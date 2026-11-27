@@ -1,19 +1,21 @@
 //! État local d'un serveur, tenu à jour à partir de `welcome` puis des
-//! événements reçus : disposition, utilisateurs en ligne, messages et
-//! non-lus. Logique pure, sans réseau.
+//! événements reçus : disposition, utilisateurs en ligne, messages,
+//! non-lus et présence vocale. Logique pure, sans réseau.
 
 mod chat;
+mod voice;
 
 use std::collections::HashMap;
 
 use disvoice_protocol::{
-    Bitrate, CategoryInfo, ChannelId, ChannelInfo, ChatMessage, MessageId, OnlineUser, Role,
-    ServerAccess, ServerMessage, ServerName, UserId,
+    Bitrate, CategoryInfo, ChannelId, ChannelInfo, ChannelKind, ChatMessage, MessageId, OnlineUser,
+    Role, ServerAccess, ServerMessage, ServerName, UserId,
 };
 
 use crate::connection::Welcome;
 use crate::requests::HistoryPage;
 use chat::ChannelChat;
+use voice::VoicePresence;
 
 /// Ce que le client sait d'un serveur auquel il est connecté.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,6 +29,7 @@ pub struct ServerState {
     channels: Vec<ChannelInfo>,
     users: Vec<OnlineUser>,
     chats: HashMap<ChannelId, ChannelChat>,
+    voice: VoicePresence,
 }
 
 impl ServerState {
@@ -48,6 +51,7 @@ impl ServerState {
             channels: server.channels.clone(),
             users: server.users.clone(),
             chats,
+            voice: VoicePresence::new(&server.voice_states),
         }
     }
 
@@ -59,9 +63,7 @@ impl ServerState {
                 self.users.push(user.clone());
                 self.users.sort_by_key(|known| known.user_id);
             }
-            ServerMessage::UserDisconnected { user_id } => {
-                self.users.retain(|known| known.user_id != *user_id);
-            }
+            ServerMessage::UserDisconnected { user_id } => self.user_left(*user_id),
             ServerMessage::RoleChanged { user_id, role } => self.role_changed(*user_id, *role),
             ServerMessage::ServerRenamed { name } => self.name = name.clone(),
             ServerMessage::ServerAccessChanged { access } => self.access = *access,
@@ -69,11 +71,7 @@ impl ServerState {
                 categories,
                 channels,
             } => self.layout_changed(categories, channels),
-            ServerMessage::MessageCreated { message } => {
-                let me = self.me;
-                self.chat_mut(message.channel_id)
-                    .created(message.clone(), me);
-            }
+            ServerMessage::MessageCreated { message } => self.message_created(message),
             ServerMessage::MessageEdited { message } => {
                 self.chat_mut(message.channel_id).edited(message.clone());
             }
@@ -92,14 +90,19 @@ impl ServerState {
             | ServerMessage::Ack { .. }
             | ServerMessage::Error { .. }
             | ServerMessage::Disconnected { .. } => {}
-            // Vocal : présence et session WebRTC relèvent du transport vocal.
-            ServerMessage::VoiceJoined { .. }
-            | ServerMessage::VoiceLeft { .. }
-            | ServerMessage::SdpOffer { .. }
+            ServerMessage::VoiceJoined {
+                user_id,
+                channel_id,
+            } => self.voice.joined(*user_id, *channel_id),
+            ServerMessage::VoiceLeft { user_id, .. } => self.voice.left(*user_id),
+            ServerMessage::SpeakingChanged { user_id, state, .. } => {
+                self.voice.speaking_changed(*user_id, *state);
+            }
+            // Session WebRTC : traitée par `VoiceSession`.
+            ServerMessage::SdpOffer { .. }
             | ServerMessage::SdpAnswer { .. }
             | ServerMessage::IceCandidate { .. }
-            | ServerMessage::VoiceTrack { .. }
-            | ServerMessage::SpeakingChanged { .. } => {}
+            | ServerMessage::VoiceTrack { .. } => {}
         }
     }
 
@@ -185,8 +188,56 @@ impl ServerState {
         self.chats.values().map(ChannelChat::unread).sum()
     }
 
+    /// Débit d'un canal vocal ; `None` pour un canal texte ou inconnu.
+    pub fn channel_bitrate(&self, channel_id: ChannelId) -> Option<Bitrate> {
+        let channel = self
+            .channels
+            .iter()
+            .find(|channel| channel.id == channel_id)?;
+        match channel.kind {
+            ChannelKind::Voice { bitrate } => Some(bitrate),
+            ChannelKind::Text => None,
+        }
+    }
+
+    /// Canal vocal d'un utilisateur (F12).
+    pub fn voice_channel_of(&self, user_id: UserId) -> Option<ChannelId> {
+        self.voice.channel_of(user_id)
+    }
+
+    /// Canal vocal où l'on se trouve soi-même.
+    pub fn active_voice_channel(&self) -> Option<ChannelId> {
+        self.voice.channel_of(self.me)
+    }
+
+    /// Débit du canal vocal actif, sur lequel régler l'encodeur (F26).
+    pub fn active_bitrate(&self) -> Option<Bitrate> {
+        self.channel_bitrate(self.active_voice_channel()?)
+    }
+
+    /// Participants d'un canal vocal, par identifiant croissant (F12).
+    pub fn voice_participants(&self, channel_id: ChannelId) -> Vec<UserId> {
+        self.voice.participants(channel_id)
+    }
+
+    /// Cet utilisateur parle-t-il (F25) ?
+    pub fn is_speaking(&self, user_id: UserId) -> bool {
+        self.voice.is_speaking(user_id)
+    }
+
     fn chat_mut(&mut self, channel_id: ChannelId) -> &mut ChannelChat {
         self.chats.entry(channel_id).or_default()
+    }
+
+    fn user_left(&mut self, user_id: UserId) {
+        self.users.retain(|known| known.user_id != user_id);
+        self.voice.left(user_id);
+    }
+
+    fn message_created(&mut self, message: &ChatMessage) {
+        let me = self.me;
+        self.chat_mut(message.channel_id)
+            .created(message.clone(), me);
     }
 
     fn role_changed(&mut self, user_id: UserId, role: Role) {
@@ -204,6 +255,8 @@ impl ServerState {
         // Un canal supprimé emporte son historique et ses non-lus.
         self.chats
             .retain(|id, _| channels.iter().any(|channel| channel.id == *id));
+        // Les participants d'un canal supprimé le quittent.
+        self.voice.layout_changed(channels);
     }
 }
 

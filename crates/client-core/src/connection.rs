@@ -266,6 +266,12 @@ impl Connection {
         self.fingerprint
     }
 
+    /// Adresse locale de la connexion : l'interface par laquelle on joint
+    /// le serveur, utilisée pour le transport vocal.
+    pub fn local_addr(&self) -> std::io::Result<std::net::SocketAddr> {
+        self.channel.ws.get_ref().get_ref().0.local_addr()
+    }
+
     /// Envoie un message ; rend le numéro de requête, repris dans une
     /// éventuelle erreur du serveur.
     pub async fn send(&mut self, message: ClientMessage) -> Result<RequestId, ConnectionError> {
@@ -284,20 +290,10 @@ impl Connection {
     /// rôle. Les autres messages reçus entre-temps restent disponibles via
     /// `next_message`.
     pub async fn redeem_admin_token(&mut self, token: AdminToken) -> Result<Role, ConnectionError> {
-        let request_id = self.send(ClientMessage::RedeemAdminToken { token }).await?;
-        loop {
-            match self.channel.receive().await? {
-                ServerMessage::Ack { request_id: id } if id == request_id => {
-                    self.welcome.role = Role::Admin;
-                    return Ok(Role::Admin);
-                }
-                ServerMessage::Error {
-                    request_id: Some(id),
-                    error,
-                } if id == request_id => return Err(ConnectionError::Rejected(error)),
-                other => self.pending.push_back(other),
-            }
-        }
+        self.request(ClientMessage::RedeemAdminToken { token })
+            .await?;
+        self.welcome.role = Role::Admin;
+        Ok(Role::Admin)
     }
 
     /// Ferme proprement la connexion.

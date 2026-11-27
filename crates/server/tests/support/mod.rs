@@ -6,21 +6,9 @@ use std::time::Duration;
 
 use disvoice_client_core::{Connection, ConnectionError};
 use disvoice_protocol::{ErrorCode, ServerMessage};
-use disvoice_server::Config;
-
-use crate::common::{Client, config};
 
 /// Délai maximal d'attente d'un événement.
 pub const EVENT_TIMEOUT: Duration = Duration::from_secs(5);
-
-/// Configuration où `admin` est admin par le fichier.
-pub fn config_with_admin(admin: &Client, extra: &str) -> Config {
-    let admins = format!(
-        "admins = [\"{}\"]\n{extra}",
-        admin.identity.public_key().to_hex()
-    );
-    config(&admins)
-}
 
 /// Attend le prochain message qui vérifie `wanted`, en ignorant les autres.
 pub async fn wait_for<F>(connection: &mut Connection, wanted: F) -> ServerMessage

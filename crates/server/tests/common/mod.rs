@@ -24,6 +24,15 @@ pub fn config(extra: &str) -> Config {
     Config::from_toml(&text).expect("configuration de test valide")
 }
 
+/// Configuration où `admin` est admin par le fichier (F50).
+pub fn config_with_admin(admin: &Client, extra: &str) -> Config {
+    let admins = format!(
+        "admins = [\"{}\"]\n{extra}",
+        admin.identity.public_key().to_hex()
+    );
+    config(&admins)
+}
+
 /// Démarre un serveur sur un dossier de données.
 pub async fn start_server(config: Config, data_dir: &Path) -> RunningServer {
     start(ServerOptions::new(config, data_dir.to_path_buf()))

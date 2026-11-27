@@ -3,12 +3,15 @@
 //! Le `match` est exhaustif et sans joker : un nouveau message du protocole
 //! oblige à décider ici de son traitement.
 
+use std::net::IpAddr;
+
 use disvoice_protocol::{AdminToken, ClientMessage, ErrorCode, Role, UserId};
 
 use super::{Context, internal};
 use crate::auth::admin_token::{RedeemError, redeem};
 use crate::layout;
-use crate::rights::{Action, authorize};
+use crate::voice::Participant;
+use crate::voice::requests as voice;
 use crate::{administration, chat, moderation};
 
 /// Ce que la session sait de son utilisateur.
@@ -18,6 +21,20 @@ pub(crate) struct Caller {
     pub(crate) user_id: UserId,
     /// Rôle courant.
     pub(crate) role: Role,
+    /// Numéro de la session dans le registre.
+    pub(crate) serial: u64,
+    /// Adresse du serveur vue par le client (candidat ICE annoncé).
+    pub(crate) local_ip: IpAddr,
+}
+
+impl Caller {
+    /// Session de l'appelant, vue par le vocal.
+    pub(crate) fn participant(self) -> Participant {
+        Participant {
+            user: self.user_id,
+            serial: self.serial,
+        }
+    }
 }
 
 /// Traite un message ; une erreur est renvoyée au client avec le numéro de
@@ -43,12 +60,14 @@ pub(crate) async fn dispatch(
         | ClientMessage::SetChannelBitrate { .. }) => {
             layout::handle(context, caller, message).await
         }
-        ClientMessage::JoinVoice { .. }
-        | ClientMessage::LeaveVoice
-        | ClientMessage::SdpOffer { .. }
-        | ClientMessage::SdpAnswer { .. }
-        | ClientMessage::IceCandidate { .. }
-        | ClientMessage::SetSpeaking { .. } => not_implemented(caller, Action::UseVoice),
+        ClientMessage::JoinVoice { channel_id } => voice::join(context, caller, channel_id).await,
+        ClientMessage::LeaveVoice => voice::leave(context, caller).await,
+        ClientMessage::SdpOffer { sdp } => voice::offer(context, caller, sdp).await,
+        ClientMessage::SdpAnswer { sdp } => voice::answer(context, caller, sdp).await,
+        ClientMessage::IceCandidate { candidate } => {
+            voice::candidate(context, caller, candidate).await
+        }
+        ClientMessage::SetSpeaking { state } => voice::speaking(context, caller, state).await,
         ClientMessage::SendMessage { channel_id, body } => {
             chat::send(context, caller, channel_id, body).await
         }
@@ -79,13 +98,6 @@ pub(crate) async fn dispatch(
             administration::set_server_password(context, caller, password).await
         }
     }
-}
-
-/// Message reconnu mais pas encore pris en charge : les droits sont tout de
-/// même vérifiés, pour qu'un membre reçoive `forbidden` dès maintenant.
-fn not_implemented(caller: Caller, action: Action) -> Result<(), ErrorCode> {
-    authorize(caller.role, action)?;
-    Err(ErrorCode::NotImplemented)
 }
 
 /// F42 : le premier qui saisit le jeton devient admin.

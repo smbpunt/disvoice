@@ -70,13 +70,25 @@ async fn answer(context: &Context, caller: Caller, frame: ClientFrame) -> Server
     }
 }
 
+/// Ce que la session sait de son utilisateur ; l'adresse locale de la
+/// connexion TCP est celle par laquelle le client joint le serveur.
+fn caller_of(context: &Context, ws: &Ws, session: &Authenticated) -> Caller {
+    let local_ip = match ws.get_ref().get_ref().0.local_addr() {
+        Ok(local) => local.ip(),
+        Err(_) => context.config.network.bind_address,
+    };
+    Caller {
+        user_id: session.user.user_id,
+        role: session.user.role,
+        serial: session.serial,
+        local_ip,
+    }
+}
+
 /// Boucle d'une session authentifiée.
 async fn serve(context: &Context, ws: &mut Ws, mut session: Authenticated) {
     let user_id = session.user.user_id;
-    let mut caller = Caller {
-        user_id,
-        role: session.user.role,
-    };
+    let mut caller = caller_of(context, ws, &session);
     let config_admin = session.user.config_admin;
     tracing::info!("{} connecté (utilisateur {user_id})", session.user.nickname);
     loop {
@@ -108,6 +120,7 @@ async fn serve(context: &Context, ws: &mut Ws, mut session: Authenticated) {
             }
         }
     }
+    let _ = context.voice.disconnect(caller.participant()).await;
     let _ = context.hub.leave(user_id, session.serial).await;
     tracing::info!(
         "{} déconnecté (utilisateur {user_id})",

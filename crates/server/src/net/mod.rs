@@ -18,6 +18,7 @@ use crate::clock::Clock;
 use crate::config::Config;
 use crate::hub::HubHandle;
 use crate::storage::Database;
+use crate::voice::VoiceHandle;
 
 /// Dépendances partagées par toutes les sessions.
 pub(crate) struct Context {
@@ -27,6 +28,8 @@ pub(crate) struct Context {
     pub(crate) database: Database,
     /// Registre des sessions.
     pub(crate) hub: HubHandle,
+    /// Tâche du vocal (présence et relais WebRTC).
+    pub(crate) voice: VoiceHandle,
     /// Horloge.
     pub(crate) clock: Arc<dyn Clock>,
     /// Accepteur TLS.

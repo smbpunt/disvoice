@@ -21,6 +21,7 @@ mod rights;
 mod server;
 mod server_info;
 mod storage;
+mod voice;
 
 pub use clock::{Clock, ManualClock, SystemClock};
 pub use config::{

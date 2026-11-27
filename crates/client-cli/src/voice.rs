@@ -1,0 +1,162 @@
+//! Sous-commande `voice` : rejoint un canal vocal, émet des trames Opus
+//! factices toutes les 20 ms et compte ce qui est reçu, par locuteur.
+
+use std::path::Path;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use anyhow::{Context, bail};
+use disvoice_client_core::{
+    ConnectRequest, Connection, KnownServers, OutgoingFrame, ServerState, VoiceSession, connect,
+};
+use disvoice_protocol::{Bitrate, ChannelId, Nickname, ServerMessage, ServerPassword};
+
+use super::synthetic::{self, Header, Tally};
+use super::{ServerArgs, explain, load_identity};
+
+/// Arguments de `disvoice-cli voice`.
+#[derive(Debug, clap::Args)]
+pub(crate) struct VoiceArgs {
+    #[command(flatten)]
+    server: ServerArgs,
+    /// Canal vocal : identifiant ou nom.
+    #[arg(long)]
+    channel: String,
+    /// Durée de présence dans le canal, en secondes.
+    #[arg(long, default_value_t = 10)]
+    seconds: u64,
+    /// Écoute seulement, sans émettre.
+    #[arg(long)]
+    listen_only: bool,
+}
+
+/// Lance la sous-commande.
+pub(crate) fn run(dir: &Path, args: VoiceArgs) -> anyhow::Result<()> {
+    let identity = load_identity(dir)?;
+    let mut known = KnownServers::load(dir)?;
+    let request = ConnectRequest {
+        address: args.server.address.parse().context("adresse invalide")?,
+        nickname: Nickname::new(args.server.nickname.as_str()).context("pseudo invalide")?,
+        password: args
+            .server
+            .password
+            .as_deref()
+            .map(ServerPassword::new)
+            .transpose()
+            .context("mot de passe invalide")?,
+    };
+    let runtime = tokio::runtime::Runtime::new()?;
+    runtime.block_on(async {
+        let mut connection = match connect(&request, &identity, &mut known).await {
+            Ok(connection) => connection,
+            Err(error) => return Err(explain(error, &request.address)),
+        };
+        let tally = speak(&mut connection, &args).await?;
+        print_tally(&tally);
+        connection.close().await?;
+        Ok(())
+    })
+}
+
+/// Trouve le canal vocal par identifiant ou par nom ; rend aussi son débit.
+fn find_channel(state: &ServerState, wanted: &str) -> anyhow::Result<(ChannelId, Bitrate)> {
+    let channel = state
+        .channels()
+        .iter()
+        .find(|channel| channel.id.to_string() == wanted || channel.name.as_str() == wanted)
+        .with_context(|| format!("canal « {wanted} » introuvable"))?;
+    match state.channel_bitrate(channel.id) {
+        Some(bitrate) => Ok((channel.id, bitrate)),
+        None => bail!("« {wanted} » n'est pas un canal vocal"),
+    }
+}
+
+/// Reste dans le canal le temps demandé : signalisation, émission, réception.
+async fn speak(connection: &mut Connection, args: &VoiceArgs) -> anyhow::Result<Tally> {
+    let mut state = ServerState::from_welcome(connection.welcome());
+    let (channel, bitrate) = find_channel(&state, &args.channel)?;
+    let me = state.user_id();
+    let mut session = VoiceSession::join(connection, channel).await?;
+    println!("Canal {channel} rejoint, débit {} kbit/s", bitrate.kbps());
+    let mut tally = Tally::default();
+    let mut sequence = 0u64;
+    let mut ticker = tokio::time::interval(Duration::from_millis(20));
+    let end = tokio::time::sleep(Duration::from_secs(args.seconds));
+    tokio::pin!(end);
+    loop {
+        tokio::select! {
+            () = &mut end => break,
+            _ = ticker.tick(), if !args.listen_only => {
+                // Le débit suit celui du canal, même s'il change en cours.
+                let size = synthetic::frame_bytes(state.active_bitrate().unwrap_or(bitrate));
+                let header = Header { sender: me.get(), sequence, sent_at_ms: now_ms() };
+                let frame = OutgoingFrame { sequence, payload: synthetic::encode(header, size) };
+                sequence += 1;
+                // Trame perdue si la file est pleine, comme en direct.
+                let _ = session.send_frame(frame);
+            }
+            message = connection.next_message() => {
+                let message = message.context("connexion interrompue")?;
+                on_message(connection, &session, &mut state, &message).await?;
+            }
+            frame = session.next_frame() => {
+                let frame = frame.context("session vocale fermée")?;
+                tally.record(frame.user_id, &frame.payload, now_ms());
+            }
+        }
+    }
+    println!("Trames émises : {sequence}");
+    session.close().await;
+    Ok(tally)
+}
+
+async fn on_message(
+    connection: &mut Connection,
+    session: &VoiceSession,
+    state: &mut ServerState,
+    message: &ServerMessage,
+) -> anyhow::Result<()> {
+    state.apply(message);
+    if let Some(reply) = session.handle_server_message(message).await? {
+        connection.send(reply).await?;
+    }
+    // Seuls quelques messages sont affichés ; l'état suit les autres.
+    if let ServerMessage::VoiceJoined {
+        user_id,
+        channel_id,
+    } = message
+    {
+        println!("{user_id} a rejoint le canal {channel_id}");
+    } else if let ServerMessage::VoiceLeft {
+        user_id,
+        channel_id,
+    } = message
+    {
+        println!("{user_id} a quitté le canal {channel_id}");
+    } else if let ServerMessage::Error { error, .. } = message {
+        println!("refusé : {error:?}");
+    } else if let ServerMessage::Disconnected { reason } = message {
+        bail!("déconnecté par le serveur : {reason:?}");
+    }
+    Ok(())
+}
+
+fn print_tally(tally: &Tally) {
+    println!("Reçu, par locuteur :");
+    for (speaker, stats) in tally.speakers() {
+        let delay = stats
+            .mean_delay_ms()
+            .map_or_else(|| "?".to_owned(), |ms| format!("{ms} ms"));
+        println!(
+            "  {speaker} : {} trames, {} manquantes, {} mal attribuées, délai moyen {delay}",
+            stats.frames, stats.missing, stats.misattributed
+        );
+    }
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| {
+            u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
+        })
+}

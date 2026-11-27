@@ -359,3 +359,16 @@ fn invalid_values_are_rejected_at_deserialization() {
         );
     }
 }
+
+/// Une description SDP de taille maximale, faite de lignes réalistes, tient
+/// dans une trame WebSocket une fois sérialisée (sauts de ligne échappés).
+#[test]
+fn largest_sdp_fits_in_a_frame() {
+    let line = "a=ssrc:3957432721 msid:user-12 zac3aKN7XnyCYIfcMkVf\r\n";
+    let text = line.repeat(MAX_SDP_CHARS / line.len());
+    let message = ServerMessage::SdpOffer {
+        sdp: SessionDescription::new(text).unwrap(),
+    };
+    let json = serde_json::to_string(&message).unwrap();
+    assert!(json.len() <= MAX_FRAME_BYTES, "{} octets", json.len());
+}

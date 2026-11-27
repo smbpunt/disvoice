@@ -30,10 +30,14 @@ pub(crate) async fn handle(
 /// Applique une modification demandée par `caller` puis diffuse la
 /// nouvelle disposition (`layout_changed`).
 ///
-/// La suppression d'un canal vocal ne fait ici que le retirer de la
-/// disposition : en sortir les participants relève du vocal.
+/// Les participants d'un canal vocal supprimé le quittent (`voice_left`).
 async fn edit(context: &Context, caller: Caller, edit: LayoutEdit) -> Result<(), ErrorCode> {
     authorize(caller.role, Action::ManageChannels)?;
+    let deleted = if let LayoutEdit::DeleteChannel { channel_id } = &edit {
+        Some(*channel_id)
+    } else {
+        None
+    };
     let default_bitrate = context.config.default_bitrate;
     let layout = context
         .database
@@ -44,6 +48,13 @@ async fn edit(context: &Context, caller: Caller, edit: LayoutEdit) -> Result<(),
             EditError::Refused(refused) => ErrorCode::from(refused),
             EditError::Store(error) => internal(error),
         })?;
+    if let Some(channel_id) = deleted {
+        context
+            .voice
+            .clear_channel(channel_id)
+            .await
+            .map_err(internal)?;
+    }
     let message = ServerMessage::LayoutChanged {
         categories: layout.categories,
         channels: layout.channels,

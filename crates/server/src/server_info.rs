@@ -1,7 +1,7 @@
 //! Réglages et disposition du serveur tels qu'envoyés aux clients.
 
 use disvoice_protocol::{
-    Bitrate, CategoryInfo, ChannelInfo, OnlineUser, ServerName, ServerSnapshot,
+    Bitrate, CategoryInfo, ChannelInfo, OnlineUser, ServerName, ServerSnapshot, VoiceState,
 };
 
 use crate::auth::password::{self, PasswordDigest};
@@ -42,6 +42,7 @@ pub(crate) fn snapshot(
     settings: &ServerSettings,
     layout: Layout,
     users: Vec<OnlineUser>,
+    voice_states: Vec<VoiceState>,
     default_bitrate: Bitrate,
 ) -> ServerSnapshot {
     ServerSnapshot {
@@ -51,9 +52,9 @@ pub(crate) fn snapshot(
         categories: layout.categories,
         channels: layout.channels,
         users,
-        // La présence vocale (T2b) s'ajoutera ici ; les non-lus sont
-        // complétés par `chat::unread_for` à l'ouverture de session.
-        voice_states: Vec::new(),
+        // Les non-lus sont complétés par `chat::unread_for` à l'ouverture
+        // de session.
+        voice_states,
         unread: Vec::new(),
     }
 }

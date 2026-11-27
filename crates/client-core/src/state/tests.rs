@@ -132,3 +132,83 @@ fn history_and_edits_update_loaded_messages() {
     assert_eq!(state.messages(id(1)), [&edited]);
     assert_eq!(state.unread(id(1)), 0);
 }
+
+fn voice_channel(value: u64, kbps: u32) -> ChannelInfo {
+    ChannelInfo {
+        kind: ChannelKind::Voice {
+            bitrate: Bitrate::from_kbps(kbps).unwrap(),
+        },
+        ..channel(value)
+    }
+}
+
+/// Canaux 1 (texte), 2 (vocal 64) et 3 (vocal 96) ; l'utilisateur 5 est
+/// dans le canal 3.
+fn voice_welcome() -> Welcome {
+    let mut welcome = welcome();
+    welcome.server.channels = vec![channel(1), voice_channel(2, 64), voice_channel(3, 96)];
+    welcome.server.voice_states = vec![disvoice_protocol::VoiceState {
+        user_id: id(5),
+        channel_id: id(3),
+    }];
+    welcome
+}
+
+fn joined(user: u64, channel: u64) -> ServerMessage {
+    ServerMessage::VoiceJoined {
+        user_id: id(user),
+        channel_id: id(channel),
+    }
+}
+
+#[test]
+fn voice_presence_comes_from_welcome_then_events() {
+    let mut state = ServerState::from_welcome(&voice_welcome());
+    assert_eq!(state.voice_participants(id(3)), [id(5)]);
+    state.apply(&joined(1, 3));
+    assert_eq!(state.voice_participants(id(3)), [id(1), id(5)]);
+    state.apply(&ServerMessage::UserDisconnected { user_id: id(5) });
+    state.apply(&ServerMessage::VoiceLeft {
+        user_id: id(1),
+        channel_id: id(3),
+    });
+    assert!(state.voice_participants(id(3)).is_empty());
+    assert_eq!(state.voice_channel_of(id(1)), None);
+}
+
+#[test]
+fn active_bitrate_follows_channel_and_layout() {
+    let mut state = ServerState::from_welcome(&voice_welcome());
+    assert_eq!(state.active_bitrate(), None);
+    assert_eq!(state.channel_bitrate(id(1)), None);
+    state.apply(&joined(1, 3));
+    assert_eq!(state.active_bitrate().map(Bitrate::kbps), Some(96));
+    state.apply(&ServerMessage::LayoutChanged {
+        categories: Vec::new(),
+        channels: vec![channel(1), voice_channel(2, 64), voice_channel(3, 48)],
+    });
+    assert_eq!(state.active_bitrate().map(Bitrate::kbps), Some(48));
+    // Canal supprimé : on n'y est plus.
+    state.apply(&ServerMessage::LayoutChanged {
+        categories: Vec::new(),
+        channels: vec![channel(1)],
+    });
+    assert_eq!(state.active_voice_channel(), None);
+}
+
+#[test]
+fn speaking_state_is_tracked() {
+    let mut state = ServerState::from_welcome(&voice_welcome());
+    let changed = |state| ServerMessage::SpeakingChanged {
+        user_id: id(5),
+        channel_id: id(3),
+        state,
+    };
+    state.apply(&changed(disvoice_protocol::SpeakingState::Speaking));
+    assert!(state.is_speaking(id(5)));
+    state.apply(&changed(disvoice_protocol::SpeakingState::Silent));
+    assert!(!state.is_speaking(id(5)));
+    state.apply(&changed(disvoice_protocol::SpeakingState::Speaking));
+    state.apply(&joined(5, 2));
+    assert!(!state.is_speaking(id(5)));
+}

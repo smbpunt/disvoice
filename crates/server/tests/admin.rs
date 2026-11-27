@@ -1,11 +1,11 @@
 //! Rôles d'admin : jeton du premier démarrage (F42), admins du fichier de
-//! configuration (F50), droits vérifiés côté serveur.
+//! configuration (F50). Les droits de chaque action : `roles.rs`.
 
 mod common;
 
-use common::{Client, config, start_server};
+use common::{Client, config, config_with_admin, start_server};
 use disvoice_client_core::ConnectionError;
-use disvoice_protocol::{CategoryName, ClientMessage, ErrorCode, Role, ServerMessage};
+use disvoice_protocol::{ErrorCode, Role, ServerMessage};
 
 /// F42 : le premier qui saisit le jeton devient admin, le jeton est ensuite
 /// invalidé, et le rôle persiste.
@@ -71,8 +71,7 @@ async fn first_redeemer_of_admin_token_becomes_admin() {
 async fn configured_admin_key_is_admin() {
     let data = tempfile::tempdir().unwrap();
     let admin = Client::new();
-    let extra = format!("admins = [\"{}\"]", admin.identity.public_key().to_hex());
-    let server = start_server(config(&extra), data.path()).await;
+    let server = start_server(config_with_admin(&admin, ""), data.path()).await;
     let connection = admin
         .connect(server.local_addr(), "chef", None)
         .await
@@ -83,58 +82,5 @@ async fn configured_admin_key_is_admin() {
         .await
         .unwrap();
     assert_eq!(member.welcome().role, Role::Member);
-    server.shutdown().await;
-}
-
-async fn request_error(
-    connection: &mut disvoice_client_core::Connection,
-    message: ClientMessage,
-) -> ErrorCode {
-    let request_id = connection.send(message).await.unwrap();
-    loop {
-        if let ServerMessage::Error {
-            request_id: Some(id),
-            error,
-        } = connection.next_message().await.unwrap()
-            && id == request_id
-        {
-            return error;
-        }
-    }
-}
-
-/// Droits vérifiés à un seul endroit : un membre reçoit `forbidden` pour une
-/// action d'admin, qu'un admin peut faire ; un message pas encore pris en
-/// charge répond `not_implemented` proprement.
-#[tokio::test]
-async fn unimplemented_messages_answer_typed_errors() {
-    let data = tempfile::tempdir().unwrap();
-    let admin = Client::new();
-    let extra = format!("admins = [\"{}\"]", admin.identity.public_key().to_hex());
-    let server = start_server(config(&extra), data.path()).await;
-    let mut member = Client::new()
-        .connect(server.local_addr(), "membre", None)
-        .await
-        .unwrap();
-    let mut chief = admin
-        .connect(server.local_addr(), "chef", None)
-        .await
-        .unwrap();
-
-    let create = || ClientMessage::CreateCategory {
-        name: CategoryName::new("Nouvelle").unwrap(),
-    };
-    assert_eq!(
-        request_error(&mut member, create()).await,
-        ErrorCode::Forbidden
-    );
-    chief
-        .create_category(CategoryName::new("Nouvelle").unwrap())
-        .await
-        .unwrap();
-    assert_eq!(
-        request_error(&mut member, ClientMessage::LeaveVoice).await,
-        ErrorCode::NotImplemented
-    );
     server.shutdown().await;
 }

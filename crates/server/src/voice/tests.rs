@@ -1,0 +1,167 @@
+//! Tâche du vocal pilotée par ses messages, sans client WebRTC : présence,
+//! diffusion et refus hors du vocal.
+
+use disvoice_protocol::{Nickname, OnlineUser, Role, ServerMessage};
+
+use super::*;
+
+fn who(id: u64) -> Participant {
+    Participant {
+        user: user(id),
+        serial: id,
+    }
+}
+use crate::hub::{self, Outbox};
+
+fn user(id: u64) -> UserId {
+    UserId::new(id).unwrap()
+}
+
+fn channel(id: u64) -> ChannelId {
+    ChannelId::new(id).unwrap()
+}
+
+/// Registre, tâche du vocal et une session inscrite par utilisateur.
+async fn setup(users: &[u64]) -> (VoiceHandle, Vec<mpsc::Receiver<ServerMessage>>) {
+    let hub = hub::spawn(10);
+    let mut inboxes = Vec::new();
+    for id in users {
+        let (outbox, inbox): (Outbox, _) = mpsc::channel(64);
+        let online = OnlineUser {
+            user_id: user(*id),
+            nickname: Nickname::new(format!("user{id}")).unwrap(),
+            role: Role::Member,
+        };
+        hub.join(online, outbox).await.unwrap().unwrap();
+        inboxes.push(inbox);
+    }
+    let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    (spawn(socket, hub).unwrap(), inboxes)
+}
+
+/// Prochain message vocal reçu (les arrivées d'utilisateurs sont ignorées).
+async fn next_voice(inbox: &mut mpsc::Receiver<ServerMessage>) -> ServerMessage {
+    loop {
+        match inbox.recv().await.unwrap() {
+            ServerMessage::UserConnected { .. } => continue,
+            message => return message,
+        }
+    }
+}
+
+#[tokio::test]
+async fn presence_is_broadcast_and_listed() {
+    let (voice, mut inboxes) = setup(&[1, 2]).await;
+    voice.join(who(1), channel(5)).await.unwrap();
+    let joined = ServerMessage::VoiceJoined {
+        user_id: user(1),
+        channel_id: channel(5),
+    };
+    assert_eq!(next_voice(&mut inboxes[1]).await, joined);
+    let states = voice.states().await.unwrap();
+    assert_eq!(
+        states,
+        vec![VoiceState {
+            user_id: user(1),
+            channel_id: channel(5)
+        }]
+    );
+    // Fin d'une ancienne session : ignorée ; fin de la bonne : départ.
+    voice
+        .disconnect(Participant {
+            user: user(1),
+            serial: 99,
+        })
+        .await
+        .unwrap();
+    assert_eq!(voice.states().await.unwrap().len(), 1);
+    voice.disconnect(who(1)).await.unwrap();
+    let left = ServerMessage::VoiceLeft {
+        user_id: user(1),
+        channel_id: channel(5),
+    };
+    assert_eq!(next_voice(&mut inboxes[1]).await, left);
+}
+
+#[tokio::test]
+async fn clearing_a_channel_makes_its_members_leave() {
+    let (voice, mut inboxes) = setup(&[1, 2, 3]).await;
+    voice.join(who(1), channel(5)).await.unwrap();
+    voice.join(who(2), channel(5)).await.unwrap();
+    voice.join(who(3), channel(6)).await.unwrap();
+    voice.clear_channel(channel(5)).await.unwrap();
+    let states = voice.states().await.unwrap();
+    assert_eq!(
+        states,
+        vec![VoiceState {
+            user_id: user(3),
+            channel_id: channel(6)
+        }]
+    );
+    let mut left = Vec::new();
+    while left.len() < 2 {
+        if let ServerMessage::VoiceLeft { user_id, .. } = next_voice(&mut inboxes[2]).await {
+            left.push(user_id);
+        }
+    }
+    left.sort();
+    assert_eq!(left, vec![user(1), user(2)]);
+}
+
+#[tokio::test]
+async fn requests_outside_voice_are_invalid() {
+    let (voice, _inboxes) = setup(&[1]).await;
+    let sdp = SessionDescription::new("v=0").unwrap();
+    let local = "127.0.0.1".parse().unwrap();
+    let refused = Err(ErrorCode::InvalidState);
+    assert_eq!(voice.offer(who(1), local, sdp.clone()).await, refused);
+    assert_eq!(voice.answer(who(1), sdp).await, refused);
+    assert_eq!(
+        voice.speaking(who(1), SpeakingState::Speaking).await,
+        refused
+    );
+    // Quitter sans être dans un canal est sans effet.
+    assert_eq!(voice.leave(user(1)).await, Ok(()));
+}
+
+#[tokio::test]
+async fn invalid_offer_is_refused_without_opening_a_session() {
+    let (voice, _inboxes) = setup(&[1]).await;
+    voice.join(who(1), channel(5)).await.unwrap();
+    let local = "127.0.0.1".parse().unwrap();
+    let garbage = SessionDescription::new("m=audio n'importe quoi").unwrap();
+    assert_eq!(
+        voice.offer(who(1), local, garbage).await,
+        Err(ErrorCode::MalformedMessage)
+    );
+    // Pas de session ouverte : une réponse reste hors d'état.
+    let answer = SessionDescription::new("v=0").unwrap();
+    assert_eq!(
+        voice.answer(who(1), answer).await,
+        Err(ErrorCode::InvalidState)
+    );
+}
+
+#[tokio::test]
+async fn only_the_joining_session_can_negotiate() {
+    let (voice, _inboxes) = setup(&[1]).await;
+    voice.join(who(1), channel(5)).await.unwrap();
+    let other_session = Participant {
+        user: user(1),
+        serial: 2,
+    };
+    let local = "127.0.0.1".parse().unwrap();
+    let sdp = SessionDescription::new("v=0").unwrap();
+    assert_eq!(
+        voice.offer(other_session, local, sdp).await,
+        Err(ErrorCode::InvalidState)
+    );
+    assert_eq!(
+        voice.speaking(other_session, SpeakingState::Speaking).await,
+        Err(ErrorCode::InvalidState)
+    );
+    assert_eq!(
+        voice.speaking(who(1), SpeakingState::Speaking).await,
+        Ok(())
+    );
+}

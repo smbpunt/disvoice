@@ -176,10 +176,13 @@ async fn admit(
         .await
         .map_err(internal)?
         .map_err(internal)?;
+    // Lu après l'inscription : un changement ultérieur arrive par diffusion.
+    let voice_states = context.voice.states().await.map_err(internal)?;
     let mut server = snapshot(
         settings,
         layout,
         ticket.users,
+        voice_states,
         context.config.default_bitrate,
     );
     server.unread = crate::chat::unread_for(context, user.user_id).await?;

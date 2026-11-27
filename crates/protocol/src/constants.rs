@@ -33,7 +33,10 @@ pub const MAX_NAME_CHARS: usize = 64;
 pub const MAX_PASSWORD_CHARS: usize = 128;
 
 /// Longueur maximale d'une description de session SDP, en caractères.
-pub const MAX_SDP_CHARS: usize = 16 * 1024;
+/// Le relais ajoute une piste audio par autre membre du canal (environ
+/// 950 caractères chacune) : 48 Kio couvrent 50 participants dans un même
+/// canal, tout en tenant dans une trame WebSocket une fois en JSON.
+pub const MAX_SDP_CHARS: usize = 48 * 1024;
 
 /// Longueur maximale d'une ligne de candidat ICE, en caractères.
 pub const MAX_ICE_CANDIDATE_CHARS: usize = 1024;

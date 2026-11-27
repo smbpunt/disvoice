@@ -6,14 +6,14 @@ mod support;
 
 use std::sync::Arc;
 
-use common::{Client, start_server, start_server_with_clock};
+use common::{Client, config_with_admin, start_server, start_server_with_clock};
 use disvoice_client_core::{ConnectError, Identity, ImportMode};
 use disvoice_protocol::{
     BanDuration, BanExpiry, BanSeconds, CategoryName, DisconnectReason, ErrorCode, Role,
     ServerAccess, ServerMessage, ServerName, ServerPassword, Timestamp, UserId,
 };
 use disvoice_server::ManualClock;
-use support::{config_with_admin, rejection, wait_for};
+use support::{rejection, wait_for};
 
 fn refused(result: Result<disvoice_client_core::Connection, ConnectError>) -> ErrorCode {
     match result {

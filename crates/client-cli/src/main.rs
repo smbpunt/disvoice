@@ -4,6 +4,8 @@ mod admin;
 mod channels;
 mod chat;
 mod online;
+mod synthetic;
+mod voice;
 
 use std::path::{Path, PathBuf};
 
@@ -67,6 +69,9 @@ enum Command {
         #[command(subcommand)]
         command: admin::AdminCommand,
     },
+    /// Rejoint un canal vocal, émet des trames Opus factices et compte
+    /// celles reçues par locuteur.
+    Voice(voice::VoiceArgs),
 }
 
 #[derive(Debug, clap::Args)]
@@ -112,6 +117,7 @@ fn main() -> anyhow::Result<()> {
         Command::Identity(command) => identity_command(&dir, command),
         Command::ForgetServer { address } => forget_server(&dir, &address),
         Command::Connect(server) => run_online(&dir, &server, None),
+        Command::Voice(args) => voice::run(&dir, args),
         Command::RedeemAdminToken { server, token } => {
             let token = AdminToken::from_hex(&token).context("jeton invalide")?;
             run_online(&dir, &server, Some(token))

@@ -39,7 +39,7 @@ Toutes les valeurs sont validées à la désérialisation, côté client comme c
 | `MessageBody` | chaîne | 1 à 2000 caractères (F30), texte brut ; sauts de ligne et tabulations autorisés, autres caractères de contrôle interdits, pas uniquement des blancs |
 | `ServerName`, `CategoryName`, `ChannelName` | chaîne | 1 à 64 caractères, une ligne, sans espace au début ni à la fin |
 | `ServerPassword` | chaîne | 1 à 128 caractères, une ligne ; transmis en clair dans le TLS |
-| `SessionDescription` | chaîne | SDP, 1 à 16 384 caractères |
+| `SessionDescription` | chaîne | SDP, 1 à 49 152 caractères (48 Kio : une piste par autre membre du canal, jusqu'à 50 participants) |
 | `IceCandidateLine` | chaîne | 1 à 1024 caractères, une ligne |
 | `MediaId` | chaîne | `mid` WebRTC, 1 à 32 caractères |
 | `PublicKey` | chaîne | clé publique Ed25519, 64 caractères hexadécimaux minuscules |
@@ -198,10 +198,19 @@ Séquence type :
 1. `join_voice` → le serveur diffuse `voice_joined`.
 2. Le client envoie `sdp_offer` (une piste audio Opus en envoi) → le serveur répond `sdp_answer`.
 3. Le serveur ajoute une piste par autre participant : `sdp_offer` du serveur → `sdp_answer` du client, et un `voice_track` par piste.
-4. Le serveur relaie les paquets RTP sans décoder l'Opus, au débit du canal (`bitrate`).
+4. Le serveur relaie l'audio Opus sans le décoder. Le client encode au débit du canal (`bitrate`) ; en V1, le serveur ne l'impose pas (seule la taille d'une trame est bornée).
 5. `leave_voice` (ou déconnexion) → `voice_left` diffusé, session WebRTC fermée.
 
 `sdp_offer`, `sdp_answer`, `ice_candidate` et `set_speaking` hors d'un canal vocal : `invalid_state`.
+
+Précisions :
+
+- Le serveur est ICE-lite et annonce un seul candidat hôte : son adresse d'écoute, ou, s'il écoute sur toutes les interfaces, l'adresse par laquelle le client l'a joint en TCP.
+- Une offre client ne contient que des m-lines audio (sinon `invalid_state`) ; un SDP illisible donne `malformed_message`.
+- Les `voice_track` d'une renégociation précèdent l'`sdp_offer` qui ajoute leurs pistes. Une piste retirée peut voir son `mid` réutilisé : le dernier `voice_track` fait foi.
+- Chaque `join_voice` (même vers le même canal) ferme la session WebRTC précédente : le client en ouvre une nouvelle par `sdp_offer`. Seule la connexion qui a rejoint le canal peut négocier ou signaler qu'elle parle (`invalid_state` sinon). Au plus 16 `ice_candidate` par session.
+- `leave_voice` hors d'un canal vocal est accepté sans effet. La déconnexion, l'expulsion, le bannissement ou la suppression du canal font quitter le canal (`voice_left`).
+- Quand le serveur ferme une session WebRTC (départ, nouveau `join_voice`), il envoie la fin DTLS (`close_notify`) : le client voit sa session se fermer aussitôt, sans attendre la perte d'ICE.
 
 ## Chat (F30–F35)
 
@@ -273,7 +282,7 @@ Pendant l'authentification, toute erreur est suivie de la fermeture de la connex
 
 ## État d'implémentation
 
-Le protocole ci-dessus est complet pour la V1. Le serveur implémente la connexion, l'authentification, le jeton admin (T1), puis les catégories et canaux, le débit par canal, le chat, la modération et l'administration (T2a), avec les non-lus dans `welcome`. Les requêtes vocales vérifient déjà les droits puis répondent `not_implemented`.
+Le protocole ci-dessus est complet pour la V1. Le serveur implémente la connexion, l'authentification, le jeton admin (T1), les catégories et canaux, le débit par canal, le chat, la modération et l'administration (T2a), avec les non-lus dans `welcome`, et le vocal (T2b) : présence, relais WebRTC, renégociation, `speaking_changed`. Aucune requête ne répond plus `not_implemented`.
 
 Précisions de comportement (T2a) :
 

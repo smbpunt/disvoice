@@ -16,6 +16,7 @@ mod known_servers;
 mod requests;
 mod state;
 mod tls;
+mod voice;
 
 pub use address::{AddressError, ServerAddress};
 pub use connection::{ConnectError, ConnectRequest, Connection, ConnectionError, Welcome, connect};
@@ -24,3 +25,4 @@ pub use identity::{IDENTITY_FILE, Identity, IdentityError, IdentityOrigin, Impor
 pub use known_servers::{KNOWN_SERVERS_FILE, KnownServers, KnownServersError};
 pub use requests::HistoryPage;
 pub use state::ServerState;
+pub use voice::{IncomingFrame, OutgoingFrame, SAMPLES_PER_FRAME, VoiceError, VoiceSession};

@@ -4,13 +4,13 @@
 mod common;
 mod support;
 
-use common::{Client, start_server};
+use common::{Client, config_with_admin, start_server};
 use disvoice_client_core::Connection;
 use disvoice_protocol::{
     Bitrate, CategoryId, CategoryName, ChannelId, ChannelInfo, ChannelKind, ChannelName,
     ChannelType, ErrorCode, MessageBody, Position, ServerMessage,
 };
-use support::{config_with_admin, rejection, wait_for};
+use support::{rejection, wait_for};
 
 fn category_name(text: &str) -> CategoryName {
     CategoryName::new(text).unwrap()

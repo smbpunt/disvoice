@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use disvoice_protocol::AdminToken;
-use tokio::net::TcpListener;
+use tokio::net::{TcpListener, UdpSocket};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 
@@ -188,9 +188,18 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
     let local_addr = tcp.local_addr()?;
     let fingerprint = prepared.tls.fingerprint();
     tracing::info!("écoute WebSocket TLS sur {local_addr}, empreinte du certificat {fingerprint}");
+    let udp = UdpSocket::bind(SocketAddr::new(
+        config.network.bind_address,
+        config.network.audio_port,
+    ))
+    .await?;
+    tracing::info!("écoute audio UDP sur {}", udp.local_addr()?);
+    let hub = crate::hub::spawn(config.max_users.get());
+    let voice = crate::voice::spawn(udp, hub.clone())?;
     let (attempts, attempt_queue) = mpsc::channel(ATTEMPT_QUEUE);
     let context = Arc::new(Context {
-        hub: crate::hub::spawn(config.max_users.get()),
+        hub,
+        voice,
         tls: prepared.tls.acceptor()?,
         database: prepared.database,
         config,

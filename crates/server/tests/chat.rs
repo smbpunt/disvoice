@@ -6,13 +6,13 @@ mod support;
 
 use std::time::{Duration, Instant};
 
-use common::{Client, start_server};
+use common::{Client, config_with_admin, start_server};
 use disvoice_client_core::{Connection, ServerState};
 use disvoice_protocol::{
     ChannelId, ChatMessage, ErrorCode, HistoryState, MessageBody, MessageId, ServerMessage,
     UnreadCount,
 };
-use support::{config_with_admin, rejection, wait_for};
+use support::{rejection, wait_for};
 
 const CHANNELS: &str = "[[channels]]\nname = \"texte\"\ntype = \"text\"\n\
                         [[channels]]\nname = \"vocal\"\ntype = \"voice\"";
