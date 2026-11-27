@@ -12,32 +12,80 @@ Documentation : [cahier des charges](docs/SPEC.md), [plan et recette](docs/PLAN.
 
 ## Installer le serveur avec Docker
 
-Le serveur ouvre **2 ports** : `7443/tcp` (WebSocket TLS : connexion, canaux, chat) et `7444/udp` (audio). Ouvrez-les dans le pare-feu et redirigez-les sur la box.
+> [!WARNING]
+> Disvoice est en bêta : le son n'a pas encore été validé en conditions réelles et le code n'a pas eu d'audit de sécurité.
+
+Pas besoin de cloner le dépôt. Tout tient dans un dossier `disvoice/` :
+
+```
+disvoice/
+├── compose.yaml
+├── disvoice.env    # vos réglages
+└── data/           # configuration, base SQLite, certificat TLS
+```
+
+```bash
+mkdir -p disvoice/data
+cd disvoice
+```
+
+Dans `disvoice/`, créez `disvoice.env` et remplacez `CHANGE_ME` :
+
+```dotenv
+# Adresse IP par laquelle les clients joignent la machine : IP publique, IP du
+# réseau local, ou 127.0.0.1 pour un essai sur la même machine. Pas de nom de domaine.
+DISVOICE_PUBLIC_AUDIO_ADDRESS=CHANGE_ME
+
+# Niveau des logs : error, warn, info, debug
+RUST_LOG=info
+```
+
+Puis `compose.yaml`, dans le même dossier :
+
+```yaml
+services:
+  disvoice:
+    image: smbpunt/disvoice-server:0.1.0-beta.1
+    container_name: disvoice
+    env_file: disvoice.env
+    # Votre utilisateur et votre groupe, donnés par la commande `id` : ils possèdent data/
+    user: "1000:1000"
+    volumes:
+      - ./data:/data # configuration, base SQLite, certificat TLS
+    ports:
+      - 7443:7443/tcp # WebSocket TLS : connexion, canaux, chat
+      - 7444:7444/udp # audio
+    stop_grace_period: 10s
+    restart: unless-stopped
+```
+
+Puis `docker compose up -d` depuis `disvoice/`, et `docker compose logs` pour lire :
+
+- l'**empreinte du certificat**, à comparer avec celle que le client affiche à la première connexion ;
+- le **jeton admin** à usage unique : le premier qui le saisit dans son client devient admin. Il est réaffiché à chaque démarrage tant qu'il n'a pas servi.
+
+Ouvrez les deux ports dans le pare-feu et redirigez-les sur la box. Dans le client, ajoutez le serveur avec son adresse et le port 7443.
+
+Pour mettre à jour : changez la version de l'image dans `compose.yaml`, puis `docker compose pull && docker compose up -d`. Pour arrêter : `docker compose down` (les données restent dans `data/`).
+
+### Autres ports
+
+Pour le port TCP, changez seulement le nombre de gauche, par exemple `8443:7443/tcp`. Pour le port audio, changez-le aussi dans `disvoice.env` : `DISVOICE_PUBLIC_AUDIO_ADDRESS=203.0.113.7:7555` avec `7555:7444/udp`.
+
+### Construire l'image soi-même
 
 ```bash
 git clone https://gitlab.com/smbpunt/disvoice.git
 cd disvoice
 echo DISVOICE_PUBLIC_AUDIO_ADDRESS=203.0.113.7 > .env
-docker compose up -d
-docker compose logs disvoice
+docker compose up -d --build
 ```
 
-- `DISVOICE_PUBLIC_AUDIO_ADDRESS` (dans `.env`, lu par toutes les commandes `docker compose`) est **obligatoire** sous Docker : l'adresse IP par laquelle les clients joignent la machine (IP publique, IP du réseau local, ou `127.0.0.1` pour un essai sur la même machine). Elle est annoncée aux clients pour l'audio, car l'adresse du conteneur n'est pas joignable. Si le port UDP vu de l'extérieur n'est pas 7444, écrivez `IP:port`. Pas de nom de domaine.
-- Les logs du premier démarrage donnent l'**empreinte du certificat** (à comparer avec celle que le client affiche) et le **jeton admin** à usage unique : le premier qui le saisit dans son client devient admin. Le jeton est réaffiché à chaque démarrage tant qu'il n'a pas servi.
-- Tout l'état est dans le volume `disvoice-data` (monté sur `/data`) : `disvoice.toml` (configuration), `disvoice.sqlite` (base), `cert.pem` et `key.pem` (certificat TLS).
-
-Arrêt : `docker compose down` (les données restent dans le volume). Tout effacer : `docker compose down -v`.
+Le [`docker-compose.yml`](docker-compose.yml) du dépôt range les données dans le volume `disvoice-data` au lieu du dossier `data/`.
 
 ### Configuration
 
-Au premier démarrage, le serveur écrit `/data/disvoice.toml`, entièrement commenté ([modèle](crates/server/config/disvoice.toml)) : nom, mot de passe, nombre maximum d'utilisateurs (50 par défaut), débit audio par défaut, clés publiques des admins, ports, adresse audio publique, canaux initiaux. Pour le modifier :
-
-```bash
-docker compose cp disvoice:/data/disvoice.toml .   # l'image n'a pas de shell : on copie le fichier
-# … éditer disvoice.toml …
-docker compose cp disvoice.toml disvoice:/data/disvoice.toml
-docker compose restart
-```
+Au premier démarrage, le serveur écrit `data/disvoice.toml`, entièrement commenté ([modèle](crates/server/config/disvoice.toml)) : nom, mot de passe, nombre maximum d'utilisateurs (50 par défaut), débit audio par défaut, clés publiques des admins, ports, adresse audio publique, canaux initiaux. Modifiez-le, puis `docker compose restart`.
 
 Nom, mot de passe et canaux ne sont lus qu'au premier démarrage (base vide) ; ensuite les admins les changent depuis le client. Ports, nombre maximum d'utilisateurs, débit par défaut et admins sont relus à chaque démarrage.
 
