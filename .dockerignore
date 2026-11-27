@@ -1,0 +1,8 @@
+# Seuls Cargo.toml, Cargo.lock et crates/ servent à la compilation.
+target
+.git
+.claude
+docs
+*.md
+Dockerfile
+docker-compose.yml

@@ -21,8 +21,9 @@ fn channel(id: u64) -> ChannelId {
     ChannelId::new(id).unwrap()
 }
 
-/// Registre, tâche du vocal et une session inscrite par utilisateur.
-async fn setup(users: &[u64]) -> (VoiceHandle, Vec<mpsc::Receiver<ServerMessage>>) {
+/// Registre, tâche du vocal et une session inscrite par utilisateur. La
+/// tâche du vocal vit tant que son `VoiceTask` est gardé.
+async fn setup(users: &[u64]) -> (VoiceHandle, VoiceTask, Vec<mpsc::Receiver<ServerMessage>>) {
     let hub = hub::spawn(10);
     let mut inboxes = Vec::new();
     for id in users {
@@ -36,7 +37,8 @@ async fn setup(users: &[u64]) -> (VoiceHandle, Vec<mpsc::Receiver<ServerMessage>
         inboxes.push(inbox);
     }
     let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
-    (spawn(socket, hub).unwrap(), inboxes)
+    let (voice, task) = spawn(socket, None, hub).unwrap();
+    (voice, task, inboxes)
 }
 
 /// Prochain message vocal reçu (les arrivées d'utilisateurs sont ignorées).
@@ -51,7 +53,7 @@ async fn next_voice(inbox: &mut mpsc::Receiver<ServerMessage>) -> ServerMessage 
 
 #[tokio::test]
 async fn presence_is_broadcast_and_listed() {
-    let (voice, mut inboxes) = setup(&[1, 2]).await;
+    let (voice, _task, mut inboxes) = setup(&[1, 2]).await;
     voice.join(who(1), channel(5)).await.unwrap();
     let joined = ServerMessage::VoiceJoined {
         user_id: user(1),
@@ -85,7 +87,7 @@ async fn presence_is_broadcast_and_listed() {
 
 #[tokio::test]
 async fn clearing_a_channel_makes_its_members_leave() {
-    let (voice, mut inboxes) = setup(&[1, 2, 3]).await;
+    let (voice, _task, mut inboxes) = setup(&[1, 2, 3]).await;
     voice.join(who(1), channel(5)).await.unwrap();
     voice.join(who(2), channel(5)).await.unwrap();
     voice.join(who(3), channel(6)).await.unwrap();
@@ -110,7 +112,7 @@ async fn clearing_a_channel_makes_its_members_leave() {
 
 #[tokio::test]
 async fn requests_outside_voice_are_invalid() {
-    let (voice, _inboxes) = setup(&[1]).await;
+    let (voice, _task, _inboxes) = setup(&[1]).await;
     let sdp = SessionDescription::new("v=0").unwrap();
     let local = "127.0.0.1".parse().unwrap();
     let refused = Err(ErrorCode::InvalidState);
@@ -126,7 +128,7 @@ async fn requests_outside_voice_are_invalid() {
 
 #[tokio::test]
 async fn invalid_offer_is_refused_without_opening_a_session() {
-    let (voice, _inboxes) = setup(&[1]).await;
+    let (voice, _task, _inboxes) = setup(&[1]).await;
     voice.join(who(1), channel(5)).await.unwrap();
     let local = "127.0.0.1".parse().unwrap();
     let garbage = SessionDescription::new("m=audio n'importe quoi").unwrap();
@@ -144,7 +146,7 @@ async fn invalid_offer_is_refused_without_opening_a_session() {
 
 #[tokio::test]
 async fn only_the_joining_session_can_negotiate() {
-    let (voice, _inboxes) = setup(&[1]).await;
+    let (voice, _task, _inboxes) = setup(&[1]).await;
     voice.join(who(1), channel(5)).await.unwrap();
     let other_session = Participant {
         user: user(1),
@@ -164,4 +166,22 @@ async fn only_the_joining_session_can_negotiate() {
         voice.speaking(who(1), SpeakingState::Speaking).await,
         Ok(())
     );
+}
+
+#[test]
+fn announced_candidate_prefers_the_public_address() {
+    let crypto = Arc::new(str0m::crypto::from_feature_flags());
+    let any: SocketAddr = "0.0.0.0:7444".parse().unwrap();
+    let client_side: IpAddr = "192.168.1.10".parse().unwrap();
+    let relay = Relay::new(Arc::clone(&crypto), any, None);
+    assert_eq!(
+        relay.candidate_for(client_side),
+        "192.168.1.10:7444".parse().unwrap()
+    );
+    let bound: SocketAddr = "10.0.0.2:7444".parse().unwrap();
+    let relay = Relay::new(Arc::clone(&crypto), bound, None);
+    assert_eq!(relay.candidate_for(client_side), bound);
+    let public: SocketAddr = "203.0.113.7:9000".parse().unwrap();
+    let relay = Relay::new(crypto, any, Some(public));
+    assert_eq!(relay.candidate_for(client_side), public);
 }

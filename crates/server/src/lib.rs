@@ -26,7 +26,7 @@ mod voice;
 pub use clock::{Clock, ManualClock, SystemClock};
 pub use config::{
     ChannelSetting, Config, ConfigError, DEFAULT_CONFIG, InitialCategory, InitialChannel, MaxUsers,
-    NetworkConfig,
+    NetworkConfig, PublicAddressError, PublicAudioAddress,
 };
 pub use net::tls::TlsError;
 pub use random::RandomError;

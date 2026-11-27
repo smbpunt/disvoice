@@ -3,6 +3,7 @@
 //! vraie trame de 20 ms au débit du canal.
 
 use std::collections::BTreeMap;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use disvoice_protocol::{Bitrate, UserId};
 
@@ -25,8 +26,8 @@ pub(crate) struct Header {
     pub(crate) sender: u64,
     /// Numéro de la trame.
     pub(crate) sequence: u64,
-    /// Heure d'envoi, en millisecondes depuis l'époque Unix.
-    pub(crate) sent_at_ms: u64,
+    /// Heure d'envoi, en microsecondes depuis l'époque Unix.
+    pub(crate) sent_at_us: u64,
 }
 
 /// Construit une trame factice de `size` octets.
@@ -35,7 +36,7 @@ pub(crate) fn encode(header: Header, size: usize) -> Vec<u8> {
     payload.extend_from_slice(&MAGIC);
     payload.extend_from_slice(&header.sender.to_be_bytes());
     payload.extend_from_slice(&header.sequence.to_be_bytes());
-    payload.extend_from_slice(&header.sent_at_ms.to_be_bytes());
+    payload.extend_from_slice(&header.sent_at_us.to_be_bytes());
     payload.resize(size.max(HEADER_BYTES), 0x5A);
     payload
 }
@@ -52,7 +53,7 @@ pub(crate) fn decode(payload: &[u8]) -> Option<Header> {
     Some(Header {
         sender: field(4)?,
         sequence: field(12)?,
-        sent_at_ms: field(20)?,
+        sent_at_us: field(20)?,
     })
 }
 
@@ -65,16 +66,28 @@ pub(crate) struct SpeakerStats {
     pub(crate) misattributed: u64,
     /// Trames manquantes d'après les numéros (pertes ou désordre).
     pub(crate) missing: u64,
-    /// Somme des délais d'acheminement, en millisecondes.
-    pub(crate) delay_sum_ms: u64,
+    /// Somme des délais d'acheminement, en microsecondes.
+    pub(crate) delay_sum_us: u64,
     last_sequence: Option<u64>,
 }
 
 impl SpeakerStats {
     /// Délai moyen d'acheminement (même horloge : mesure locale seulement).
     pub(crate) fn mean_delay_ms(&self) -> Option<u64> {
-        self.delay_sum_ms.checked_div(self.frames)
+        self.delay_sum_us
+            .checked_div(self.frames)
+            .map(|us| us / 1000)
     }
+}
+
+/// Heure courante en microsecondes depuis l'époque Unix (horloge commune
+/// à l'émetteur et au récepteur quand ils tournent sur la même machine).
+pub(crate) fn now_us() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| {
+            u64::try_from(elapsed.as_micros()).unwrap_or(u64::MAX)
+        })
 }
 
 /// Comptes de réception, par locuteur.
@@ -84,8 +97,8 @@ pub(crate) struct Tally {
 }
 
 impl Tally {
-    /// Enregistre une trame reçue de `speaker` à l'instant `now_ms`.
-    pub(crate) fn record(&mut self, speaker: UserId, payload: &[u8], now_ms: u64) {
+    /// Enregistre une trame reçue de `speaker` à l'instant `now_us`.
+    pub(crate) fn record(&mut self, speaker: UserId, payload: &[u8], now_us: u64) {
         let stats = self.speakers.entry(speaker).or_default();
         stats.frames += 1;
         let Some(header) = decode(payload) else {
@@ -101,7 +114,7 @@ impl Tally {
             stats.missing += header.sequence - last - 1;
         }
         stats.last_sequence = Some(header.sequence.max(stats.last_sequence.unwrap_or(0)));
-        stats.delay_sum_ms += now_ms.saturating_sub(header.sent_at_ms);
+        stats.delay_sum_us += now_us.saturating_sub(header.sent_at_us);
     }
 
     /// Comptes par locuteur.
@@ -125,7 +138,7 @@ mod tests {
         let header = Header {
             sender: 7,
             sequence: 42,
-            sent_at_ms: 1_000,
+            sent_at_us: 1_000,
         };
         let payload = encode(header, 160);
         assert_eq!(payload.len(), 160);
@@ -141,15 +154,15 @@ mod tests {
                 Header {
                     sender,
                     sequence,
-                    sent_at_ms: 100,
+                    sent_at_us: 100_000,
                 },
                 64,
             )
         };
         let mut tally = Tally::default();
-        tally.record(alice, &frame(7, 0), 110);
-        tally.record(alice, &frame(7, 3), 130);
-        tally.record(alice, &frame(8, 4), 130);
+        tally.record(alice, &frame(7, 0), 110_000);
+        tally.record(alice, &frame(7, 3), 130_000);
+        tally.record(alice, &frame(8, 4), 130_000);
         let (_, stats) = tally.speakers().next().unwrap();
         assert_eq!(stats.frames, 3);
         assert_eq!(stats.missing, 2);

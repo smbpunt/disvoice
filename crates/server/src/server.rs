@@ -21,6 +21,7 @@ use crate::net::tls::{TlsError, TlsIdentity};
 use crate::net::{Context, listener};
 use crate::random::{self, RandomError};
 use crate::storage::{Database, StoreError};
+use crate::voice::VoiceTask;
 
 /// Nom du fichier de base dans le dossier de données.
 const DATABASE_FILE: &str = "disvoice.sqlite";
@@ -85,6 +86,7 @@ pub struct RunningServer {
     admin_token: Option<AdminToken>,
     shutdown: oneshot::Sender<()>,
     task: JoinHandle<()>,
+    voice: VoiceTask,
 }
 
 impl RunningServer {
@@ -103,13 +105,16 @@ impl RunningServer {
         self.admin_token
     }
 
-    /// Arrête l'écoute et déconnecte les sessions.
+    /// Arrête l'écoute, déconnecte les sessions (`server_shutdown`) et
+    /// ferme le port audio : au retour, les deux ports sont libérés et un
+    /// nouveau serveur peut les reprendre.
     pub async fn shutdown(self) {
         // La boucle d'écoute a pu s'arrêter d'elle-même.
         let _ = self.shutdown.send(());
         if let Err(error) = self.task.await {
             tracing::warn!("arrêt de la boucle d'écoute : {error}");
         }
+        self.voice.stop().await;
     }
 }
 
@@ -173,6 +178,20 @@ async fn initialize_database(
     Ok(admin_token)
 }
 
+/// Ouvre le port audio ; rend aussi l'adresse publique à annoncer, s'il y
+/// en a une.
+async fn bind_audio(config: &Config) -> Result<(UdpSocket, Option<SocketAddr>), StartError> {
+    let network = &config.network;
+    let udp = UdpSocket::bind(SocketAddr::new(network.bind_address, network.audio_port)).await?;
+    let audio = udp.local_addr()?;
+    let announced = network.announced_audio_address(audio.port());
+    match announced {
+        Some(public) => tracing::info!("écoute audio UDP sur {audio}, adresse annoncée {public}"),
+        None => tracing::info!("écoute audio UDP sur {audio}"),
+    }
+    Ok((udp, announced))
+}
+
 /// Démarre le serveur : prépare données et certificat, amorce la base au
 /// premier démarrage, puis écoute.
 pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> {
@@ -188,14 +207,9 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
     let local_addr = tcp.local_addr()?;
     let fingerprint = prepared.tls.fingerprint();
     tracing::info!("écoute WebSocket TLS sur {local_addr}, empreinte du certificat {fingerprint}");
-    let udp = UdpSocket::bind(SocketAddr::new(
-        config.network.bind_address,
-        config.network.audio_port,
-    ))
-    .await?;
-    tracing::info!("écoute audio UDP sur {}", udp.local_addr()?);
+    let (udp, announced) = bind_audio(&config).await?;
     let hub = crate::hub::spawn(config.max_users.get());
-    let voice = crate::voice::spawn(udp, hub.clone())?;
+    let (voice, voice_task) = crate::voice::spawn(udp, announced, hub.clone())?;
     let (attempts, attempt_queue) = mpsc::channel(ATTEMPT_QUEUE);
     let context = Arc::new(Context {
         hub,
@@ -221,5 +235,6 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         admin_token,
         shutdown,
         task,
+        voice: voice_task,
     })
 }

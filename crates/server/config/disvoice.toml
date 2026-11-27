@@ -70,6 +70,16 @@ websocket_port = 7443
 # WebSocket, à ouvrir aussi dans le pare-feu et à rediriger sur la box.
 audio_port = 7444
 
+# Adresse audio annoncée aux clients, à renseigner seulement si le serveur est
+# derrière une box (NAT) ou dans un conteneur Docker : les clients ne peuvent
+# alors pas joindre l'adresse d'écoute et ont besoin de l'adresse publique.
+# Une adresse IP (« 203.0.113.7 ») ou une IP suivie d'un port
+# (« 203.0.113.7:7444 ») si le port vu de l'extérieur diffère de audio_port.
+# Pas de nom de domaine. Laisser en commentaire pour annoncer l'adresse
+# d'écoute. Peut aussi être donnée par la variable d'environnement
+# DISVOICE_PUBLIC_AUDIO_ADDRESS, qui l'emporte sur ce fichier.
+# public_audio_address = "203.0.113.7"
+
 # -----------------------------------------------------------------------------
 # Canaux initiaux : créés au premier démarrage seulement (base vide).
 # -----------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 //! Configuration TOML du serveur (F50, F51).
 
-use std::net::IpAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::path::Path;
 
 use disvoice_protocol::{
@@ -8,6 +8,10 @@ use disvoice_protocol::{
     ServerPassword, ValidationError,
 };
 use serde::Deserialize;
+
+pub use public_address::{PublicAddressError, PublicAudioAddress};
+
+mod public_address;
 
 /// Fichier de configuration fourni par défaut, entièrement commenté (F51).
 pub const DEFAULT_CONFIG: &str = include_str!("../config/disvoice.toml");
@@ -97,6 +101,20 @@ pub struct NetworkConfig {
     pub websocket_port: u16,
     /// Port UDP du transport audio.
     pub audio_port: u16,
+    /// Adresse UDP annoncée aux clients dans les candidats ICE, quand le
+    /// serveur est derrière un NAT ou dans un conteneur ; à défaut,
+    /// l'adresse d'écoute (ou celle par laquelle le client l'a joint).
+    #[serde(default)]
+    pub public_audio_address: Option<PublicAudioAddress>,
+}
+
+impl NetworkConfig {
+    /// Adresse UDP à annoncer, si une adresse publique est configurée ;
+    /// sans port explicite, c'est le port audio d'écoute.
+    pub fn announced_audio_address(&self, listening_port: u16) -> Option<SocketAddr> {
+        self.public_audio_address
+            .map(|public| public.resolve(listening_port))
+    }
 }
 
 /// Nombre maximum d'utilisateurs connectés, de 1 à 1000.
@@ -296,5 +314,33 @@ mod tests {
             );
         }
         assert!(Config::from_toml(&with_body("")).is_ok());
+    }
+
+    #[test]
+    fn public_audio_address_is_optional_and_validated() {
+        let config = Config::from_toml(&with_body("")).unwrap();
+        assert_eq!(config.network.announced_audio_address(2), None);
+        let read = |value: &str| {
+            Config::from_toml(&format!(
+                "{}public_audio_address = \"{value}\"\n",
+                with_body("")
+            ))
+            .map(|config| config.network.announced_audio_address(2))
+        };
+        assert_eq!(
+            read("203.0.113.7").unwrap(),
+            Some("203.0.113.7:2".parse().unwrap())
+        );
+        assert_eq!(
+            read("203.0.113.7:9000").unwrap(),
+            Some("203.0.113.7:9000".parse().unwrap())
+        );
+        assert_eq!(
+            read("[2001:db8::1]:9000").unwrap(),
+            Some("[2001:db8::1]:9000".parse().unwrap())
+        );
+        for invalid in ["0.0.0.0", "::", "1.2.3.4:0", "exemple.org", ""] {
+            assert!(read(invalid).is_err(), "devrait échouer : {invalid}");
+        }
     }
 }

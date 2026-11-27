@@ -787,7 +787,9 @@ dependencies = [
  "dirs",
  "disvoice-client-core",
  "disvoice-protocol",
+ "disvoice-server",
  "serde_json",
+ "tempfile",
  "tokio",
 ]
 

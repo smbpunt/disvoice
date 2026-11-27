@@ -38,6 +38,8 @@ pub(crate) struct Relay {
     /// Adresse d'écoute ; si elle n'est pas « toutes les interfaces », c'est
     /// elle qui est annoncée.
     bind_ip: IpAddr,
+    /// Adresse publique configurée (NAT, Docker) : annoncée en priorité.
+    announced: Option<SocketAddr>,
     presence: Presence,
     peers: HashMap<UserId, Peer>,
     demux: Demux<UserId>,
@@ -53,11 +55,16 @@ pub(crate) struct Relay {
 
 impl Relay {
     /// Relais vide.
-    pub(crate) fn new(crypto: Arc<CryptoProvider>, local: SocketAddr) -> Self {
+    pub(crate) fn new(
+        crypto: Arc<CryptoProvider>,
+        local: SocketAddr,
+        announced: Option<SocketAddr>,
+    ) -> Self {
         Self {
             crypto,
             audio_port: local.port(),
             bind_ip: local.ip(),
+            announced,
             presence: Presence::default(),
             peers: HashMap::new(),
             demux: Demux::default(),
@@ -169,14 +176,9 @@ impl Relay {
         sdp: &SessionDescription,
         now: Instant,
     ) -> Result<SessionDescription, ErrorCode> {
-        let ip = if self.bind_ip.is_unspecified() {
-            local_ip
-        } else {
-            self.bind_ip
-        };
         let setup = PeerSetup {
             crypto: Arc::clone(&self.crypto),
-            candidate: SocketAddr::new(ip, self.audio_port),
+            candidate: self.candidate_for(local_ip),
         };
         let (mut peer, answer) = Peer::open(&setup, sdp.as_str(), now)?;
         for source in self.presence.listeners_of(user) {
@@ -184,6 +186,21 @@ impl Relay {
         }
         self.peers.insert(user, peer);
         Ok(answer)
+    }
+
+    /// Candidat annoncé à un client qui joint le serveur par `local_ip` :
+    /// l'adresse publique configurée, sinon l'adresse d'écoute, sinon (écoute
+    /// sur toutes les interfaces) celle par laquelle il nous a joints.
+    pub(super) fn candidate_for(&self, local_ip: IpAddr) -> SocketAddr {
+        if let Some(announced) = self.announced {
+            return announced;
+        }
+        let ip = if self.bind_ip.is_unspecified() {
+            local_ip
+        } else {
+            self.bind_ip
+        };
+        SocketAddr::new(ip, self.audio_port)
     }
 
     /// Réponse du client à une offre du serveur.

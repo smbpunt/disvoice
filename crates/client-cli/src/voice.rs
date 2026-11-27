@@ -2,7 +2,7 @@
 //! factices toutes les 20 ms et compte ce qui est reçu, par locuteur.
 
 use std::path::Path;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use anyhow::{Context, bail};
 use disvoice_client_core::{
@@ -88,7 +88,7 @@ async fn speak(connection: &mut Connection, args: &VoiceArgs) -> anyhow::Result<
             _ = ticker.tick(), if !args.listen_only => {
                 // Le débit suit celui du canal, même s'il change en cours.
                 let size = synthetic::frame_bytes(state.active_bitrate().unwrap_or(bitrate));
-                let header = Header { sender: me.get(), sequence, sent_at_ms: now_ms() };
+                let header = Header { sender: me.get(), sequence, sent_at_us: synthetic::now_us() };
                 let frame = OutgoingFrame { sequence, payload: synthetic::encode(header, size) };
                 sequence += 1;
                 // Trame perdue si la file est pleine, comme en direct.
@@ -100,7 +100,7 @@ async fn speak(connection: &mut Connection, args: &VoiceArgs) -> anyhow::Result<
             }
             frame = session.next_frame() => {
                 let frame = frame.context("session vocale fermée")?;
-                tally.record(frame.user_id, &frame.payload, now_ms());
+                tally.record(frame.user_id, &frame.payload, synthetic::now_us());
             }
         }
     }
@@ -151,12 +151,4 @@ fn print_tally(tally: &Tally) {
             stats.frames, stats.missing, stats.misattributed
         );
     }
-}
-
-fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |elapsed| {
-            u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
-        })
 }

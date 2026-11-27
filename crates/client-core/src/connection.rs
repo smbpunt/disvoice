@@ -3,7 +3,7 @@
 
 use std::collections::VecDeque;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
     AdminToken, ClientFrame, ClientMessage, ErrorCode, MAX_FRAME_BYTES, Nickname, PROTOCOL_VERSION,
@@ -118,6 +118,8 @@ pub struct Welcome {
 struct Channel {
     ws: Ws,
     next_request: u32,
+    /// Dernière trame reçue, quelle qu'elle soit (pong compris).
+    last_received: Instant,
 }
 
 /// Connexion authentifiée à un serveur.
@@ -136,37 +138,46 @@ pub async fn connect(
     identity: &Identity,
     known: &mut KnownServers,
 ) -> Result<Connection, ConnectError> {
-    tokio::time::timeout(CONNECT_TIMEOUT, connect_inner(request, identity, known))
-        .await
-        .map_err(|_| ConnectError::Timeout)?
-}
-
-async fn connect_inner(
-    request: &ConnectRequest,
-    identity: &Identity,
-    known: &mut KnownServers,
-) -> Result<Connection, ConnectError> {
     let address = &request.address;
     let pinned = known.pinned(address);
-    let (ws, fingerprint) = open(address, pinned).await?;
+    let connection = connect_pinned(request, identity, pinned).await?;
     if pinned.is_none() {
-        known.trust(address, fingerprint);
+        known.trust(address, connection.fingerprint);
         let snapshot = known.clone();
         tokio::task::spawn_blocking(move || snapshot.save())
             .await
             .map_err(|error| ConnectError::Io(std::io::Error::other(error)))??;
     }
-    let mut channel = Channel {
-        ws,
-        next_request: 1,
+    Ok(connection)
+}
+
+/// Se connecte et s'authentifie avec une empreinte épinglée connue (ou
+/// aucune à la première connexion), sans toucher aux fichiers : c'est à
+/// l'appelant d'épingler `Connection::certificate_fingerprint`. Même délai
+/// maximal que [`connect`].
+pub(crate) async fn connect_pinned(
+    request: &ConnectRequest,
+    identity: &Identity,
+    pinned: Option<Fingerprint>,
+) -> Result<Connection, ConnectError> {
+    let connecting = async {
+        let (ws, fingerprint) = open(&request.address, pinned).await?;
+        let mut channel = Channel {
+            ws,
+            next_request: 1,
+            last_received: Instant::now(),
+        };
+        let welcome = authenticate(&mut channel, request, identity).await?;
+        Ok(Connection {
+            channel,
+            pending: VecDeque::new(),
+            welcome,
+            fingerprint,
+        })
     };
-    let welcome = authenticate(&mut channel, request, identity).await?;
-    Ok(Connection {
-        channel,
-        pending: VecDeque::new(),
-        welcome,
-        fingerprint,
-    })
+    tokio::time::timeout(CONNECT_TIMEOUT, connecting)
+        .await
+        .map_err(|_| ConnectError::Timeout)?
 }
 
 /// TCP, TLS épinglé, puis WebSocket.
@@ -296,6 +307,21 @@ impl Connection {
         Ok(Role::Admin)
     }
 
+    /// Envoie un ping WebSocket : le pong du serveur prouve que la
+    /// connexion vit (voir [`Self::idle_for`]).
+    pub(crate) async fn ping(&mut self) -> Result<(), ConnectionError> {
+        self.channel
+            .ws
+            .send(Message::Ping(Vec::new().into()))
+            .await?;
+        Ok(())
+    }
+
+    /// Temps écoulé depuis la dernière trame reçue du serveur.
+    pub(crate) fn idle_for(&self) -> Duration {
+        self.channel.last_received.elapsed()
+    }
+
     /// Ferme proprement la connexion.
     pub async fn close(mut self) -> Result<(), ConnectionError> {
         self.channel.ws.close(None).await?;
@@ -320,6 +346,7 @@ impl Channel {
     async fn receive(&mut self) -> Result<ServerMessage, ConnectionError> {
         loop {
             let message = self.ws.next().await.ok_or(ConnectionError::Closed)??;
+            self.last_received = Instant::now();
             return match message {
                 Message::Text(text) => serde_json::from_str(text.as_str())
                     .map_err(|error| ConnectionError::Protocol(error.to_string())),

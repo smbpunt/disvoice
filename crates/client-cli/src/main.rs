@@ -3,6 +3,7 @@
 mod admin;
 mod channels;
 mod chat;
+mod loadtest;
 mod online;
 mod synthetic;
 mod voice;
@@ -72,6 +73,9 @@ enum Command {
     /// Rejoint un canal vocal, émet des trames Opus factices et compte
     /// celles reçues par locuteur.
     Voice(voice::VoiceArgs),
+    /// Test de charge : N clients en vocal sur plusieurs canaux, locuteurs
+    /// simultanés ; mesure pertes, délai de relais et mémoire du serveur.
+    Loadtest(Box<loadtest::LoadtestArgs>),
 }
 
 #[derive(Debug, clap::Args)]
@@ -118,6 +122,7 @@ fn main() -> anyhow::Result<()> {
         Command::ForgetServer { address } => forget_server(&dir, &address),
         Command::Connect(server) => run_online(&dir, &server, None),
         Command::Voice(args) => voice::run(&dir, args),
+        Command::Loadtest(args) => loadtest::run(&dir, *args),
         Command::RedeemAdminToken { server, token } => {
             let token = AdminToken::from_hex(&token).context("jeton invalide")?;
             run_online(&dir, &server, Some(token))

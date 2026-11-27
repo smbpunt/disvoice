@@ -1,8 +1,9 @@
 //! Bibliothèque client Disvoice, sans interface : identité locale,
 //! connexion WebSocket TLS avec épinglage du certificat, authentification,
 //! requêtes typées (canaux, chat, administration, vocal), état local du
-//! serveur, transport vocal et chaîne audio (capture, traitement, Opus,
-//! lecture).
+//! serveur, liste des serveurs ajoutés, gestionnaire multi-serveurs avec
+//! reconnexion automatique, transport vocal et chaîne audio (capture,
+//! traitement, Opus, lecture).
 //!
 //! Les fonctions de fichiers (identité, serveurs connus) sont synchrones :
 //! les appeler hors d'une tâche asynchrone, ou via `spawn_blocking`.
@@ -17,6 +18,8 @@ mod fingerprint;
 mod identity;
 mod known_servers;
 mod requests;
+mod server_list;
+mod servers;
 mod state;
 mod tls;
 mod voice;
@@ -31,5 +34,11 @@ pub use fingerprint::{Fingerprint, FingerprintError};
 pub use identity::{IDENTITY_FILE, Identity, IdentityError, IdentityOrigin, ImportMode};
 pub use known_servers::{KNOWN_SERVERS_FILE, KnownServers, KnownServersError};
 pub use requests::HistoryPage;
+pub use server_list::{Added, SERVER_LIST_FILE, SavedServer, ServerList, ServerListError};
+pub use servers::{
+    AlreadyAdded, ConnectionStatus, Jitter, Keepalive, ManagerOptions, ReconnectPolicy,
+    RequestError, ServerEvent, ServerEventKind, ServerFrame, ServerId, ServerManager, StopReason,
+    SystemJitter, VoiceIo, VoiceSender, VoiceStatus,
+};
 pub use state::ServerState;
 pub use voice::{IncomingFrame, OutgoingFrame, SAMPLES_PER_FRAME, VoiceError, VoiceSession};

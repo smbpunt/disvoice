@@ -181,6 +181,12 @@ impl VoiceSession {
             .map_err(|_| VoiceError::Closed)
     }
 
+    /// Suivi de l'état de la session : `true` une fois établie, `false`
+    /// avant et après sa fermeture.
+    pub fn connection_state(&self) -> watch::Receiver<bool> {
+        self.connected.clone()
+    }
+
     /// Envoie une trame Opus sans attendre ; si la file est pleine, la
     /// trame est perdue (`Busy`), comme le serait un paquet audio en retard.
     pub fn send_frame(&self, frame: OutgoingFrame) -> Result<(), VoiceError> {

@@ -27,6 +27,7 @@ use str0m::Input;
 use str0m::net::{Protocol, Receive};
 use tokio::net::UdpSocket;
 use tokio::sync::{mpsc, oneshot};
+use tokio::task::JoinHandle;
 
 use crate::hub::HubHandle;
 pub(crate) use presence::Participant;
@@ -200,20 +201,47 @@ impl VoiceHandle {
     }
 }
 
-/// Démarre la tâche du vocal sur le port UDP déjà ouvert.
-pub(crate) fn spawn(socket: UdpSocket, hub: HubHandle) -> std::io::Result<VoiceHandle> {
+/// Tâche du vocal démarrée : de quoi l'arrêter et attendre qu'elle ait
+/// libéré le port UDP. L'abandonner arrête aussi la tâche, comme la boucle
+/// d'écoute quand on abandonne le serveur.
+pub(crate) struct VoiceTask {
+    stop: oneshot::Sender<()>,
+    task: JoinHandle<()>,
+}
+
+impl VoiceTask {
+    /// Arrête la tâche (les sessions WebRTC restantes sont abandonnées) et
+    /// attend la fermeture du port UDP.
+    pub(crate) async fn stop(self) {
+        // La tâche a pu s'arrêter d'elle-même.
+        let _ = self.stop.send(());
+        if let Err(error) = self.task.await {
+            tracing::warn!("arrêt de la tâche du vocal : {error}");
+        }
+    }
+}
+
+/// Démarre la tâche du vocal sur le port UDP déjà ouvert. `announced` est
+/// l'adresse publique à annoncer aux clients, s'il y en a une (NAT, Docker).
+pub(crate) fn spawn(
+    socket: UdpSocket,
+    announced: Option<SocketAddr>,
+    hub: HubHandle,
+) -> std::io::Result<(VoiceHandle, VoiceTask)> {
     let local = socket.local_addr()?;
     let crypto = Arc::new(str0m::crypto::from_feature_flags());
     let (commands, receiver) = mpsc::channel(COMMAND_CAPACITY);
-    let relay = Relay::new(crypto, local);
-    tokio::spawn(run(socket, local, receiver, relay, hub));
-    Ok(VoiceHandle { commands })
+    let (stop, stopped) = oneshot::channel();
+    let relay = Relay::new(crypto, local, announced);
+    let task = tokio::spawn(run(socket, local, receiver, stopped, relay, hub));
+    Ok((VoiceHandle { commands }, VoiceTask { stop, task }))
 }
 
 async fn run(
     socket: UdpSocket,
     local: SocketAddr,
     mut commands: mpsc::Receiver<Command>,
+    mut stopped: oneshot::Receiver<()>,
     mut relay: Relay,
     hub: HubHandle,
 ) {
@@ -224,6 +252,7 @@ async fn run(
             .unwrap_or_else(|| Instant::now() + IDLE_WAKEUP);
         let mut answered = None;
         tokio::select! {
+            _ = &mut stopped => break,
             received = socket.recv_from(&mut buffer) => match received {
                 Ok((length, source)) => {
                     if let Ok(receive) = Receive::new(Protocol::Udp, source, local, &buffer[..length]) {
