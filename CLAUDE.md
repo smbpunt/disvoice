@@ -27,6 +27,21 @@ cargo test --workspace
 - Rien hors du périmètre V1 (voir la fin de `docs/SPEC.md`).
 - Commentaires et docs en français, identifiants en anglais.
 
+## Conception
+
+Les principes SOLID, traduits en Rust. La revue de code les vérifie.
+
+- **Une responsabilité par module** : un module fait une chose (ex. `auth`, `chat`, `voice`), et un fichier dépasse rarement 400 lignes. Une fonction de plus de 50 lignes se découpe.
+- **Séparer la logique des entrées/sorties** : les règles métier (droits, validation, état des canaux, tampon de gigue) sont des fonctions ou types purs, testables sans réseau, sans base et sans carte son. Le réseau, SQLite et l'audio sont des couches fines autour.
+- **Dépendre de traits aux frontières** : stockage, horloge, périphériques audio et transport passent par un trait défini côté consommateur, pour pouvoir les remplacer en test. Pas de trait sans au moins deux implémentations (la vraie et celle de test).
+- **Traits petits et ciblés** : plusieurs traits de 2–3 méthodes plutôt qu'un gros.
+- **États invalides impossibles** : `enum` plutôt que booléens ou chaînes, types dédiés pour les identifiants (`UserId`, `ChannelId`) et les valeurs bornées (débit, longueur de message), validés à la construction.
+- **Étendre sans modifier** : un nouveau message de protocole = une variante d'`enum` et un `match` exhaustif, sans `_ =>` qui masquerait un oubli.
+- **Composition plutôt qu'état global** : pas de `static` mutable ni de singleton ; les dépendances sont passées explicitement. État partagé minimal, de préférence par messages (canaux Tokio) plutôt que par `Arc<Mutex<…>>`.
+- **Pas de duplication, pas d'abstraction anticipée** : factoriser à la troisième occurrence, ne rien ajouter « pour plus tard ».
+- **API publiques minimales** : `pub(crate)` par défaut, tout élément `pub` est documenté. Suivre les Rust API Guidelines pour le nommage.
+- **Simplicité** : pas de macro maison, de généricité ou de durée de vie explicite quand une version simple suffit.
+
 ## Commits
 
 Messages en français, courts et directs. Les agents ne commitent pas : c'est la session principale qui commite après vérification.
