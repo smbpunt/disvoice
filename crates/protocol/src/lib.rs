@@ -1,0 +1,38 @@
+//! Protocole Disvoice : messages WebSocket (JSON typés par un champ `type`),
+//! types partagés validés à la construction et constantes communes.
+//!
+//! Ce crate ne fait aucune entrée/sortie : il décrit seulement ce qui circule
+//! entre le client et le serveur. La description complète du protocole est
+//! dans `docs/PROTOCOL.md`.
+
+#![warn(missing_docs)]
+
+mod auth;
+mod constants;
+mod error;
+mod messages;
+mod types;
+
+pub use auth::{AUTH_DOMAIN, auth_payload};
+pub use constants::*;
+pub use error::{ErrorCode, ValidationError};
+pub use messages::client::{ClientFrame, ClientMessage};
+pub use messages::server::ServerMessage;
+pub use types::binary::{AdminToken, Challenge, PublicKey, Signature};
+pub use types::ids::{
+    CategoryId, CategoryMarker, ChannelId, ChannelMarker, Id, MessageId, MessageMarker, UserId,
+    UserMarker,
+};
+pub use types::model::{
+    CategoryInfo, ChannelInfo, ChannelKind, ChannelType, ChatMessage, DisconnectReason,
+    HistoryState, OnlineUser, Role, ServerAccess, ServerSnapshot, SpeakingState, UnreadCount,
+    VoiceState,
+};
+pub use types::text::{
+    BoundedText, CategoryName, ChannelName, Edges, IceCandidateLine, IceCandidateRule, Lines,
+    MediaId, MediaIdRule, MessageBody, MessageBodyRule, NameRule, Nickname, NicknameKey,
+    NicknameRule, PasswordRule, SdpRule, ServerName, ServerPassword, SessionDescription, TextRule,
+};
+pub use types::values::{
+    BanDuration, BanExpiry, BanSeconds, Bitrate, Position, RequestId, Timestamp,
+};

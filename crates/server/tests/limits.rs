@@ -1,0 +1,130 @@
+//! Limites du serveur : tentatives de connexion par IP et nombre maximum
+//! d'utilisateurs connectés.
+
+mod common;
+
+use std::sync::Arc;
+
+use common::{Client, config, start_server, start_server_with_clock};
+use disvoice_client_core::ConnectError;
+use disvoice_protocol::{ErrorCode, Timestamp};
+use disvoice_server::ManualClock;
+
+/// Après 5 échecs en une minute, l'adresse est refusée même avec le bon mot
+/// de passe ; une minute plus tard, elle peut réessayer.
+#[tokio::test]
+async fn repeated_failures_block_the_ip_for_a_while() {
+    let data = tempfile::tempdir().unwrap();
+    let clock = Arc::new(ManualClock::new(Timestamp(1_800_000_000_000)));
+    let server =
+        start_server_with_clock(config("password = \"sésame\""), data.path(), clock.clone()).await;
+    let client = Client::new();
+    for _ in 0..5 {
+        let error = client
+            .connect(server.local_addr(), "alice", Some("faux"))
+            .await
+            .err()
+            .unwrap();
+        assert!(
+            matches!(error, ConnectError::Rejected(ErrorCode::WrongPassword)),
+            "{error:?}"
+        );
+    }
+    let error = client
+        .connect(server.local_addr(), "alice", Some("sésame"))
+        .await
+        .err()
+        .unwrap();
+    assert!(
+        matches!(
+            error,
+            ConnectError::Rejected(ErrorCode::TooManyAttempts {
+                retry_after_secs: 60
+            })
+        ),
+        "{error:?}"
+    );
+    clock.advance_seconds(60);
+    assert!(
+        client
+            .connect(server.local_addr(), "alice", Some("sésame"))
+            .await
+            .is_ok()
+    );
+    server.shutdown().await;
+}
+
+/// Des tentatives lancées en parallèle ne dépassent pas la limite : chaque
+/// `auth` est compté avant la vérification du mot de passe.
+#[tokio::test]
+async fn parallel_attempts_do_not_bypass_the_limit() {
+    let data = tempfile::tempdir().unwrap();
+    let server = start_server(config("password = \"sésame\""), data.path()).await;
+    let address = server.local_addr();
+    let attempts = (0..8).map(|_| {
+        tokio::spawn(async move {
+            let client = Client::new();
+            client
+                .connect(address, "alice", Some("faux"))
+                .await
+                .err()
+                .unwrap()
+        })
+    });
+    let mut wrong_password = 0;
+    for attempt in attempts {
+        match attempt.await.unwrap() {
+            ConnectError::Rejected(ErrorCode::WrongPassword) => wrong_password += 1,
+            ConnectError::Rejected(ErrorCode::TooManyAttempts { .. }) => {}
+            other => panic!("erreur inattendue : {other:?}"),
+        }
+    }
+    assert!(
+        wrong_password <= 5,
+        "{wrong_password} essais de mot de passe"
+    );
+    server.shutdown().await;
+}
+
+/// Au-delà de `max_users` sessions, les nouvelles identités sont refusées.
+#[tokio::test]
+async fn max_users_is_enforced() {
+    let data = tempfile::tempdir().unwrap();
+    let mut limited = config("");
+    limited.max_users = disvoice_server::MaxUsers::new(2).unwrap();
+    let server = start_server(limited, data.path()).await;
+    let alice = Client::new();
+    let _a = alice
+        .connect(server.local_addr(), "alice", None)
+        .await
+        .unwrap();
+    let b = Client::new()
+        .connect(server.local_addr(), "bob", None)
+        .await
+        .unwrap();
+    let error = Client::new()
+        .connect(server.local_addr(), "carol", None)
+        .await
+        .err()
+        .unwrap();
+    assert!(
+        matches!(error, ConnectError::Rejected(ErrorCode::ServerFull)),
+        "{error:?}"
+    );
+    // Une place libérée redevient disponible.
+    b.close().await.unwrap();
+    let mut admitted = false;
+    for _ in 0..20 {
+        if Client::new()
+            .connect(server.local_addr(), "dave", None)
+            .await
+            .is_ok()
+        {
+            admitted = true;
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert!(admitted);
+    server.shutdown().await;
+}

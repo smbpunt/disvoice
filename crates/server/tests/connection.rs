@@ -1,0 +1,197 @@
+//! Connexion et authentification d'un client réel sur un serveur réel :
+//! identité (F02, F03), pseudo unique (F04), mot de passe, TLS épinglé.
+
+mod common;
+
+use common::{Client, config, start_server};
+use disvoice_client_core::{ConnectError, Identity, ImportMode, KnownServers};
+use disvoice_protocol::{ErrorCode, Role, ServerAccess, ServerMessage};
+
+#[tokio::test]
+async fn client_connects_and_receives_welcome() {
+    let data = tempfile::tempdir().unwrap();
+    let server = start_server(config(""), data.path()).await;
+    let client = Client::new();
+    let connection = client
+        .connect(server.local_addr(), "alice", None)
+        .await
+        .unwrap();
+    let welcome = connection.welcome();
+    assert_eq!(welcome.role, Role::Member);
+    assert_eq!(welcome.server.name.as_str(), "Serveur de test");
+    assert_eq!(welcome.server.access, ServerAccess::Public);
+    assert_eq!(welcome.server.users.len(), 1);
+    assert_eq!(welcome.server.users[0].user_id, welcome.user_id);
+    connection.close().await.unwrap();
+    server.shutdown().await;
+}
+
+/// F02 : la même identité retrouve le même utilisateur à chaque connexion.
+#[tokio::test]
+async fn same_identity_gets_same_user_id() {
+    let data = tempfile::tempdir().unwrap();
+    let server = start_server(config(""), data.path()).await;
+    let client = Client::new();
+    let first = client
+        .connect(server.local_addr(), "alice", None)
+        .await
+        .unwrap();
+    let user_id = first.welcome().user_id;
+    first.close().await.unwrap();
+    let second = client
+        .connect(server.local_addr(), "alice", None)
+        .await
+        .unwrap();
+    assert_eq!(second.welcome().user_id, user_id);
+    server.shutdown().await;
+}
+
+/// F03 : une identité exportée puis importée ailleurs garde son utilisateur.
+#[tokio::test]
+async fn imported_identity_keeps_its_user() {
+    let data = tempfile::tempdir().unwrap();
+    let server = start_server(config(""), data.path()).await;
+    let original = Client::new();
+    let first = original
+        .connect(server.local_addr(), "alice", None)
+        .await
+        .unwrap();
+    let user_id = first.welcome().user_id;
+    first.close().await.unwrap();
+
+    let backup = original.dir.path().join("sauvegarde.json");
+    original.identity.export_to(&backup).unwrap();
+    let mut other_machine = Client::new();
+    other_machine.identity =
+        Identity::import(&backup, other_machine.dir.path(), ImportMode::Replace).unwrap();
+    let second = other_machine
+        .connect(server.local_addr(), "alice", None)
+        .await
+        .unwrap();
+    assert_eq!(second.welcome().user_id, user_id);
+    server.shutdown().await;
+}
+
+/// F04 : un pseudo lié à une identité est refusé aux autres, même hors ligne.
+#[tokio::test]
+async fn nickname_of_another_identity_is_refused() {
+    let data = tempfile::tempdir().unwrap();
+    let server = start_server(config(""), data.path()).await;
+    let alice = Client::new();
+    alice
+        .connect(server.local_addr(), "alice", None)
+        .await
+        .unwrap()
+        .close()
+        .await
+        .unwrap();
+    let impostor = Client::new();
+    let error = impostor
+        .connect(server.local_addr(), "ALICE", None)
+        .await
+        .err()
+        .unwrap();
+    assert!(
+        matches!(error, ConnectError::Rejected(ErrorCode::NicknameTaken)),
+        "{error:?}"
+    );
+    assert!(
+        impostor
+            .connect(server.local_addr(), "bob", None)
+            .await
+            .is_ok()
+    );
+    server.shutdown().await;
+}
+
+#[tokio::test]
+async fn password_protected_server_checks_password() {
+    let data = tempfile::tempdir().unwrap();
+    let server = start_server(config("password = \"sésame\""), data.path()).await;
+    let client = Client::new();
+    for wrong in [None, Some("mauvais")] {
+        let error = client
+            .connect(server.local_addr(), "alice", wrong)
+            .await
+            .err()
+            .unwrap();
+        assert!(
+            matches!(error, ConnectError::Rejected(ErrorCode::WrongPassword)),
+            "{error:?}"
+        );
+    }
+    let connection = client
+        .connect(server.local_addr(), "alice", Some("sésame"))
+        .await
+        .unwrap();
+    assert_eq!(
+        connection.welcome().server.access,
+        ServerAccess::PasswordProtected
+    );
+    server.shutdown().await;
+}
+
+/// TLS : l'empreinte est épinglée à la première connexion ; un autre
+/// certificat sur la même adresse est refusé avec une erreur distincte.
+#[tokio::test]
+async fn changed_certificate_is_detected() {
+    let first_data = tempfile::tempdir().unwrap();
+    let server = start_server(config(""), first_data.path()).await;
+    let address = server.local_addr();
+    let client = Client::new();
+    let connection = client.connect(address, "alice", None).await.unwrap();
+    assert_eq!(
+        connection.certificate_fingerprint().to_string(),
+        server.certificate_fingerprint()
+    );
+    let known = KnownServers::load(client.dir.path()).unwrap();
+    assert_eq!(
+        known.pinned(&common::address(address)),
+        Some(connection.certificate_fingerprint())
+    );
+    connection.close().await.unwrap();
+    server.shutdown().await;
+
+    // Même adresse, autre dossier de données : nouveau certificat.
+    let second_data = tempfile::tempdir().unwrap();
+    let mut other = config("");
+    other.network.websocket_port = address.port();
+    let impostor = start_server(other, second_data.path()).await;
+    let error = client.connect(address, "alice", None).await.err().unwrap();
+    match error {
+        ConnectError::CertificateChanged {
+            expected,
+            presented,
+        } => {
+            assert_eq!(
+                expected.to_string(),
+                known.pinned(&common::address(address)).unwrap().to_string()
+            );
+            assert_eq!(presented.to_string(), impostor.certificate_fingerprint());
+        }
+        other => panic!("CertificateChanged attendu, reçu {other:?}"),
+    }
+    impostor.shutdown().await;
+}
+
+/// Une deuxième connexion de la même identité remplace la première.
+#[tokio::test]
+async fn second_session_replaces_the_first() {
+    let data = tempfile::tempdir().unwrap();
+    let server = start_server(config(""), data.path()).await;
+    let client = Client::new();
+    let mut first = client
+        .connect(server.local_addr(), "alice", None)
+        .await
+        .unwrap();
+    let _second = client
+        .connect(server.local_addr(), "alice", None)
+        .await
+        .unwrap();
+    let message = first.next_message().await.unwrap();
+    assert!(
+        matches!(message, ServerMessage::Disconnected { .. }),
+        "{message:?}"
+    );
+    server.shutdown().await;
+}

@@ -1,0 +1,61 @@
+//! Constantes partagées entre le client et le serveur.
+
+/// Version du protocole. Le client l'annonce dans `auth` ; le serveur refuse
+/// une version différente de la sienne.
+pub const PROTOCOL_VERSION: u32 = 1;
+
+/// Port TCP par défaut du WebSocket TLS (signalisation et chat).
+pub const DEFAULT_WEBSOCKET_PORT: u16 = 7443;
+
+/// Port UDP par défaut du transport audio (WebRTC).
+pub const DEFAULT_AUDIO_PORT: u16 = 7444;
+
+/// Taille maximale d'une trame WebSocket, en octets. Au-delà, la connexion
+/// est fermée.
+pub const MAX_FRAME_BYTES: usize = 64 * 1024;
+
+/// Nombre de messages par page d'historique (F32).
+pub const HISTORY_PAGE_SIZE: usize = 50;
+
+/// Longueur maximale d'un message de chat, en caractères (F30).
+pub const MAX_MESSAGE_CHARS: usize = 2000;
+
+/// Longueur minimale d'un pseudo, en caractères.
+pub const MIN_NICKNAME_CHARS: usize = 2;
+
+/// Longueur maximale d'un pseudo, en caractères.
+pub const MAX_NICKNAME_CHARS: usize = 32;
+
+/// Longueur maximale d'un nom de canal, de catégorie ou de serveur.
+pub const MAX_NAME_CHARS: usize = 64;
+
+/// Longueur maximale du mot de passe serveur, en caractères.
+pub const MAX_PASSWORD_CHARS: usize = 128;
+
+/// Longueur maximale d'une description de session SDP, en caractères.
+pub const MAX_SDP_CHARS: usize = 16 * 1024;
+
+/// Longueur maximale d'une ligne de candidat ICE, en caractères.
+pub const MAX_ICE_CANDIDATE_CHARS: usize = 1024;
+
+/// Longueur maximale d'un identifiant de média WebRTC (`mid`).
+pub const MAX_MEDIA_ID_CHARS: usize = 32;
+
+/// Débit audio minimal d'un canal vocal, en kbit/s (F26).
+pub const MIN_BITRATE_KBPS: u32 = 32;
+
+/// Débit audio maximal d'un canal vocal, en kbit/s (F26).
+pub const MAX_BITRATE_KBPS: u32 = 128;
+
+/// Débit audio par défaut d'un canal vocal, en kbit/s (F26).
+pub const DEFAULT_BITRATE_KBPS: u32 = 64;
+
+/// Durée maximale d'un bannissement temporaire, en secondes (10 ans).
+/// Au-delà, il faut un bannissement définitif.
+pub const MAX_BAN_SECONDS: u64 = 10 * 365 * 24 * 3600;
+
+/// Taille du défi d'authentification envoyé par le serveur, en octets.
+pub const CHALLENGE_BYTES: usize = 32;
+
+/// Taille du jeton admin du premier démarrage, en octets (F42).
+pub const ADMIN_TOKEN_BYTES: usize = 16;

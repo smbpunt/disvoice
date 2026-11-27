@@ -1,0 +1,133 @@
+# =============================================================================
+# Fichier de configuration d'un serveur Disvoice
+# =============================================================================
+#
+# Disvoice est un serveur vocal auto-hébergé : canaux vocaux et canaux texte
+# regroupés par catégories, chat persistant, administration depuis le client.
+#
+# Ce fichier est lu à chaque démarrage du serveur. Il est écrit en TOML :
+# - une ligne qui commence par « # » est un commentaire, ignoré ;
+# - une valeur texte s'écrit entre guillemets : name = "Mon serveur" ;
+# - un nombre s'écrit sans guillemets : max_users = 50 ;
+# - une liste s'écrit entre crochets : admins = ["…", "…"].
+#
+# IMPORTANT — premier démarrage et base de données :
+# le serveur garde son état dans une base SQLite (dossier de données, option
+# --data-dir, « /data » dans l'image Docker). Au tout premier démarrage, quand
+# la base est vide, il y recopie le nom du serveur, le mot de passe, les
+# catégories et les canaux décrits ici. Ensuite, c'est la base qui fait foi :
+# les admins changent nom, mot de passe et canaux depuis le client, et modifier
+# ces valeurs ici n'a plus d'effet. Les autres réglages (ports, nombre maximum
+# d'utilisateurs, débit par défaut, admins) sont relus à chaque démarrage.
+#
+# Au premier démarrage, le serveur affiche aussi dans ses logs un jeton admin à
+# usage unique : le premier utilisateur qui le saisit dans son client devient
+# admin. C'est la façon normale d'obtenir le premier admin si la liste
+# « admins » ci-dessous est vide.
+
+# Nom du serveur, affiché dans la barre latérale des clients.
+# Texte de 1 à 64 caractères, sans espace au début ni à la fin.
+# Recopié dans la base au premier démarrage seulement (voir plus haut).
+name = "Mon serveur Disvoice"
+
+# Mot de passe demandé aux utilisateurs pour se connecter.
+# Laisser la ligne en commentaire pour un serveur public, sans mot de passe.
+# Texte de 1 à 128 caractères. Il est stocké haché (Argon2) dans la base.
+# Recopié dans la base au premier démarrage seulement (voir plus haut).
+# password = "changez-moi"
+
+# Nombre maximum d'utilisateurs connectés en même temps.
+# Entier de 1 à 1000. Au-delà, les nouvelles connexions sont refusées.
+max_users = 50
+
+# Débit audio par défaut des nouveaux canaux vocaux, en kbit/s.
+# Entier de 32 à 128. 64 est un bon compromis qualité / bande passante.
+# Chaque canal vocal peut ensuite avoir son propre débit, réglé par un admin.
+default_bitrate_kbps = 64
+
+# Identités qui sont toujours admins de ce serveur.
+# Chaque entrée est la clé publique d'un utilisateur : 64 caractères
+# hexadécimaux (0-9, a-f), affichée par « disvoice-cli identity show ».
+# Liste vide : aucun admin imposé (utiliser le jeton admin du premier démarrage).
+# Exemple : admins = ["3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c"]
+admins = []
+
+# -----------------------------------------------------------------------------
+# Réseau : le serveur ouvre exactement deux ports.
+# -----------------------------------------------------------------------------
+[network]
+
+# Adresse IP d'écoute. « 0.0.0.0 » écoute sur toutes les interfaces IPv4,
+# « :: » sur toutes les interfaces IPv6 (et souvent IPv4 aussi).
+bind_address = "0.0.0.0"
+
+# Port TCP du WebSocket chiffré (TLS) : connexion, canaux, chat.
+# Entier de 1 à 65535, à ouvrir dans le pare-feu et à rediriger sur la box.
+# C'est ce port que les utilisateurs saisissent dans l'adresse du serveur.
+websocket_port = 7443
+
+# Port UDP du transport audio (WebRTC). Entier de 1 à 65535, différent du port
+# WebSocket, à ouvrir aussi dans le pare-feu et à rediriger sur la box.
+audio_port = 7444
+
+# -----------------------------------------------------------------------------
+# Canaux initiaux : créés au premier démarrage seulement (base vide).
+# -----------------------------------------------------------------------------
+#
+# Deux types de canal :
+# - "voice" : canal vocal, avec son propre chat ;
+# - "text"  : canal texte seul.
+#
+# Les canaux sont regroupés dans des catégories, affichées dans l'ordre de ce
+# fichier. Chaque bloc [[categories]] ouvre une nouvelle catégorie ; chaque
+# bloc [[categories.channels]] qui le suit ajoute un canal à cette catégorie.
+# Un bloc [[channels]] (sans « categories. ») crée un canal hors catégorie,
+# affiché avant les catégories.
+#
+# Champs d'une catégorie :
+#   name         nom, texte de 1 à 64 caractères (obligatoire)
+# Champs d'un canal :
+#   name         nom, texte de 1 à 64 caractères (obligatoire)
+#   type         "voice" ou "text" (obligatoire)
+#   bitrate_kbps débit audio en kbit/s, de 32 à 128, pour un canal "voice"
+#                seulement (facultatif, « default_bitrate_kbps » sinon)
+
+# Canal hors catégorie : un canal texte d'accueil.
+[[channels]]
+# Nom du canal.
+name = "accueil"
+# Type du canal : texte seul.
+type = "text"
+
+# Première catégorie.
+[[categories]]
+# Nom de la catégorie.
+name = "Général"
+
+# Canal texte de la catégorie « Général ».
+[[categories.channels]]
+# Nom du canal.
+name = "discussion"
+# Type du canal : texte seul.
+type = "text"
+
+# Canal vocal de la catégorie « Général ».
+[[categories.channels]]
+# Nom du canal.
+name = "Salon vocal"
+# Type du canal : vocal.
+type = "voice"
+
+# Deuxième catégorie.
+[[categories]]
+# Nom de la catégorie.
+name = "Jeux"
+
+# Canal vocal avec un débit plus élevé que le débit par défaut.
+[[categories.channels]]
+# Nom du canal.
+name = "Partie en cours"
+# Type du canal : vocal.
+type = "voice"
+# Débit audio de ce canal, en kbit/s.
+bitrate_kbps = 96

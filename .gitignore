@@ -1,0 +1,18 @@
+# Artefacts de compilation
+/target
+
+# Données locales du serveur et du client (base SQLite, certificats, identités)
+/data/
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.pem
+identity.json
+known_servers.json
+
+# Fichiers d'éditeur et système
+.DS_Store
+.idea/
+.vscode/

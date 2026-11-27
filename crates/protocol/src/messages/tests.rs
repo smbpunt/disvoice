@@ -1,0 +1,361 @@
+//! Tests de sérialisation des messages : aller-retour JSON de chaque variante
+//! et forme exacte de quelques trames de référence.
+
+use serde_json::{Value, json};
+
+use crate::*;
+
+fn user(id: u64) -> UserId {
+    UserId::new(id).unwrap()
+}
+fn channel(id: u64) -> ChannelId {
+    ChannelId::new(id).unwrap()
+}
+fn category(id: u64) -> CategoryId {
+    CategoryId::new(id).unwrap()
+}
+fn message_id(id: u64) -> MessageId {
+    MessageId::new(id).unwrap()
+}
+fn sdp() -> SessionDescription {
+    SessionDescription::new("v=0\r\no=- 0 0 IN IP4 127.0.0.1\r\n").unwrap()
+}
+fn candidate() -> IceCandidateLine {
+    IceCandidateLine::new("candidate:1 1 udp 2130706431 192.0.2.1 7444 typ host").unwrap()
+}
+fn chat_message() -> ChatMessage {
+    ChatMessage {
+        id: message_id(9),
+        channel_id: channel(2),
+        author_id: user(1),
+        author_nickname: Nickname::new("alice").unwrap(),
+        body: MessageBody::new("salut").unwrap(),
+        created_at: Timestamp(1_764_250_000_000),
+        edited_at: None,
+    }
+}
+fn layout() -> (Vec<CategoryInfo>, Vec<ChannelInfo>) {
+    let categories = vec![CategoryInfo {
+        id: category(1),
+        name: CategoryName::new("Jeux").unwrap(),
+        position: Position(0),
+    }];
+    let channels = vec![ChannelInfo {
+        id: channel(2),
+        category_id: Some(category(1)),
+        name: ChannelName::new("Salon").unwrap(),
+        kind: ChannelKind::Voice {
+            bitrate: Bitrate::DEFAULT,
+        },
+        position: Position(0),
+    }];
+    (categories, channels)
+}
+
+fn all_client_messages() -> Vec<ClientMessage> {
+    use ClientMessage::*;
+    let name = || CategoryName::new("Jeux").unwrap();
+    let body = || MessageBody::new("texte").unwrap();
+    vec![
+        Auth {
+            protocol_version: PROTOCOL_VERSION,
+            public_key: PublicKey::from_bytes([1; 32]),
+            nickname: Nickname::new("alice").unwrap(),
+            password: Some(ServerPassword::new("secret").unwrap()),
+            signature: Signature::from_bytes([2; 64]),
+        },
+        RedeemAdminToken {
+            token: AdminToken::from_bytes([3; 16]),
+        },
+        CreateCategory { name: name() },
+        RenameCategory {
+            category_id: category(1),
+            name: name(),
+        },
+        MoveCategory {
+            category_id: category(1),
+            position: Position(2),
+        },
+        DeleteCategory {
+            category_id: category(1),
+        },
+        CreateChannel {
+            category_id: None,
+            name: name(),
+            channel_type: ChannelType::Text,
+        },
+        RenameChannel {
+            channel_id: channel(2),
+            name: name(),
+        },
+        MoveChannel {
+            channel_id: channel(2),
+            category_id: Some(category(1)),
+            position: Position(0),
+        },
+        DeleteChannel {
+            channel_id: channel(2),
+        },
+        SetChannelBitrate {
+            channel_id: channel(2),
+            bitrate: Bitrate::from_kbps(96).unwrap(),
+        },
+        JoinVoice {
+            channel_id: channel(2),
+        },
+        LeaveVoice,
+        SdpOffer { sdp: sdp() },
+        SdpAnswer { sdp: sdp() },
+        IceCandidate {
+            candidate: candidate(),
+        },
+        SetSpeaking {
+            state: SpeakingState::Speaking,
+        },
+        SendMessage {
+            channel_id: channel(2),
+            body: body(),
+        },
+        EditMessage {
+            message_id: message_id(9),
+            body: body(),
+        },
+        DeleteMessage {
+            message_id: message_id(9),
+        },
+        FetchHistory {
+            channel_id: channel(2),
+            before: Some(message_id(9)),
+        },
+        MarkRead {
+            channel_id: channel(2),
+            message_id: message_id(9),
+        },
+        Kick { user_id: user(4) },
+        Ban {
+            user_id: user(4),
+            duration: BanDuration::Temporary {
+                seconds: BanSeconds::new(3600).unwrap(),
+            },
+        },
+        SetRole {
+            user_id: user(4),
+            role: Role::Admin,
+        },
+        SetServerName {
+            name: ServerName::new("Chez nous").unwrap(),
+        },
+        SetServerPassword { password: None },
+    ]
+}
+
+fn all_server_messages() -> Vec<ServerMessage> {
+    use ServerMessage::*;
+    let (categories, channels) = layout();
+    let snapshot = ServerSnapshot {
+        name: ServerName::new("Chez nous").unwrap(),
+        access: ServerAccess::Public,
+        default_bitrate: Bitrate::DEFAULT,
+        categories: categories.clone(),
+        channels: channels.clone(),
+        users: vec![OnlineUser {
+            user_id: user(1),
+            nickname: Nickname::new("alice").unwrap(),
+            role: Role::Member,
+        }],
+        voice_states: vec![VoiceState {
+            user_id: user(1),
+            channel_id: channel(2),
+        }],
+        unread: vec![UnreadCount {
+            channel_id: channel(2),
+            count: 3,
+        }],
+    };
+    vec![
+        Hello {
+            protocol_version: PROTOCOL_VERSION,
+            server_name: ServerName::new("Chez nous").unwrap(),
+            access: ServerAccess::PasswordProtected,
+            challenge: Challenge::from_bytes([5; 32]),
+        },
+        Welcome {
+            user_id: user(1),
+            role: Role::Admin,
+            server: snapshot,
+        },
+        Ack {
+            request_id: RequestId(7),
+        },
+        Error {
+            request_id: Some(RequestId(7)),
+            error: ErrorCode::Banned {
+                expiry: BanExpiry::Permanent,
+            },
+        },
+        Disconnected {
+            reason: DisconnectReason::Banned {
+                expiry: BanExpiry::Until {
+                    at: Timestamp(1_764_250_000_000),
+                },
+            },
+        },
+        UserConnected {
+            user: OnlineUser {
+                user_id: user(1),
+                nickname: Nickname::new("alice").unwrap(),
+                role: Role::Member,
+            },
+        },
+        UserDisconnected { user_id: user(1) },
+        RoleChanged {
+            user_id: user(1),
+            role: Role::Admin,
+        },
+        ServerRenamed {
+            name: ServerName::new("Autre").unwrap(),
+        },
+        ServerAccessChanged {
+            access: ServerAccess::Public,
+        },
+        LayoutChanged {
+            categories,
+            channels,
+        },
+        VoiceJoined {
+            user_id: user(1),
+            channel_id: channel(2),
+        },
+        VoiceLeft {
+            user_id: user(1),
+            channel_id: channel(2),
+        },
+        SdpOffer { sdp: sdp() },
+        SdpAnswer { sdp: sdp() },
+        IceCandidate {
+            candidate: candidate(),
+        },
+        VoiceTrack {
+            user_id: user(1),
+            mid: MediaId::new("0").unwrap(),
+        },
+        SpeakingChanged {
+            user_id: user(1),
+            channel_id: channel(2),
+            state: SpeakingState::Silent,
+        },
+        MessageCreated {
+            message: chat_message(),
+        },
+        MessageEdited {
+            message: ChatMessage {
+                edited_at: Some(Timestamp(1_764_250_001_000)),
+                ..chat_message()
+            },
+        },
+        MessageDeleted {
+            channel_id: channel(2),
+            message_id: message_id(9),
+        },
+        History {
+            channel_id: channel(2),
+            messages: vec![chat_message()],
+            state: HistoryState::Complete,
+        },
+    ]
+}
+
+#[test]
+fn every_client_message_round_trips_inside_a_frame() {
+    for (index, message) in all_client_messages().into_iter().enumerate() {
+        let frame = ClientFrame {
+            request_id: RequestId(u32::try_from(index).unwrap()),
+            message,
+        };
+        let json = serde_json::to_string(&frame).unwrap();
+        let back: ClientFrame = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, frame, "aller-retour de {json}");
+    }
+}
+
+#[test]
+fn every_server_message_round_trips() {
+    for message in all_server_messages() {
+        let json = serde_json::to_string(&message).unwrap();
+        let back: ServerMessage = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, message, "aller-retour de {json}");
+    }
+}
+
+#[test]
+fn client_frame_is_flat_and_typed() {
+    let frame = ClientFrame {
+        request_id: RequestId(3),
+        message: ClientMessage::JoinVoice {
+            channel_id: channel(2),
+        },
+    };
+    let value: Value = serde_json::to_value(&frame).unwrap();
+    assert_eq!(
+        value,
+        json!({"request_id": 3, "type": "join_voice", "channel_id": 2})
+    );
+}
+
+#[test]
+fn error_frame_shape() {
+    let message = ServerMessage::Error {
+        request_id: None,
+        error: ErrorCode::TooManyAttempts {
+            retry_after_secs: 30,
+        },
+    };
+    let value: Value = serde_json::to_value(&message).unwrap();
+    assert_eq!(
+        value,
+        json!({"type": "error", "request_id": null,
+               "error": {"code": "too_many_attempts", "retry_after_secs": 30}})
+    );
+}
+
+#[test]
+fn channel_kind_shape() {
+    let (_, channels) = layout();
+    let value: Value = serde_json::to_value(&channels[0]).unwrap();
+    assert_eq!(value["kind"], json!({"type": "voice", "bitrate": 64}));
+}
+
+#[test]
+fn auth_password_may_be_omitted() {
+    let json = json!({
+        "request_id": 1,
+        "type": "auth",
+        "protocol_version": 1,
+        "public_key": "01".repeat(32),
+        "nickname": "alice",
+        "signature": "02".repeat(64),
+    });
+    let frame: ClientFrame = serde_json::from_value(json).unwrap();
+    assert!(matches!(
+        frame.message,
+        ClientMessage::Auth { password: None, .. }
+    ));
+}
+
+#[test]
+fn invalid_values_are_rejected_at_deserialization() {
+    let too_long = "x".repeat(MAX_MESSAGE_CHARS + 1);
+    let cases = [
+        json!({"request_id": 1, "type": "send_message", "channel_id": 2, "body": too_long}),
+        json!({"request_id": 1, "type": "send_message", "channel_id": 0, "body": "a"}),
+        json!({"request_id": 1, "type": "set_channel_bitrate", "channel_id": 2, "bitrate": 16}),
+        json!({"request_id": 1, "type": "unknown_message"}),
+        json!({"type": "leave_voice"}),
+    ];
+    for case in cases {
+        assert!(
+            serde_json::from_value::<ClientFrame>(case.clone()).is_err(),
+            "{case} devrait être refusé"
+        );
+    }
+}

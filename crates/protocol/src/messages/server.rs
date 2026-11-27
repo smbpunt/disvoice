@@ -1,0 +1,172 @@
+//! Messages envoyés par le serveur.
+
+use serde::{Deserialize, Serialize};
+
+use crate::error::ErrorCode;
+use crate::types::binary::Challenge;
+use crate::types::ids::{ChannelId, MessageId, UserId};
+use crate::types::model::{
+    CategoryInfo, ChannelInfo, ChatMessage, DisconnectReason, HistoryState, OnlineUser, Role,
+    ServerAccess, ServerSnapshot, SpeakingState,
+};
+use crate::types::text::{IceCandidateLine, MediaId, ServerName, SessionDescription};
+use crate::types::values::RequestId;
+
+/// Message du serveur vers le client, typé par le champ `type`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ServerMessage {
+    // --- Connexion ---
+    /// Premier message après l'ouverture du WebSocket : le défi à signer.
+    Hello {
+        /// Version de protocole du serveur.
+        protocol_version: u32,
+        /// Nom du serveur.
+        server_name: ServerName,
+        /// Public ou protégé par mot de passe.
+        access: ServerAccess,
+        /// Défi aléatoire, propre à cette connexion.
+        challenge: Challenge,
+    },
+    /// Authentification réussie : identité, rôle et état complet du serveur.
+    Welcome {
+        /// Identifiant attribué à l'identité.
+        user_id: UserId,
+        /// Rôle de l'utilisateur.
+        role: Role,
+        /// État du serveur.
+        server: ServerSnapshot,
+    },
+    /// Requête réussie. Envoyé pour toute requête acceptée après `welcome` ;
+    /// les événements qu'elle provoque peuvent arriver avant ou après.
+    Ack {
+        /// Requête acceptée.
+        request_id: RequestId,
+    },
+    /// Erreur, en réponse à une requête ou spontanée (`request_id` nul).
+    Error {
+        /// Requête en cause, si l'erreur y répond.
+        request_id: Option<RequestId>,
+        /// Nature de l'erreur.
+        error: ErrorCode,
+    },
+    /// Le serveur va fermer la connexion.
+    Disconnected {
+        /// Raison de la fermeture.
+        reason: DisconnectReason,
+    },
+
+    // --- Utilisateurs et serveur ---
+    /// Un utilisateur vient de se connecter.
+    UserConnected {
+        /// Utilisateur connecté.
+        user: OnlineUser,
+    },
+    /// Un utilisateur s'est déconnecté.
+    UserDisconnected {
+        /// Utilisateur parti.
+        user_id: UserId,
+    },
+    /// Le rôle d'un utilisateur a changé (promotion, rétrogradation, jeton admin).
+    RoleChanged {
+        /// Utilisateur concerné.
+        user_id: UserId,
+        /// Nouveau rôle.
+        role: Role,
+    },
+    /// Le serveur a été renommé.
+    ServerRenamed {
+        /// Nouveau nom.
+        name: ServerName,
+    },
+    /// Le serveur est devenu public ou protégé.
+    ServerAccessChanged {
+        /// Nouvel accès.
+        access: ServerAccess,
+    },
+
+    // --- Catégories et canaux ---
+    /// Nouvelle disposition complète des catégories et canaux, envoyée après
+    /// toute création, modification, déplacement ou suppression.
+    LayoutChanged {
+        /// Catégories, dans l'ordre des positions.
+        categories: Vec<CategoryInfo>,
+        /// Canaux, triés par catégorie puis position.
+        channels: Vec<ChannelInfo>,
+    },
+
+    // --- Vocal ---
+    /// Un utilisateur a rejoint un canal vocal (F12), envoyé à tous.
+    VoiceJoined {
+        /// Utilisateur.
+        user_id: UserId,
+        /// Canal rejoint.
+        channel_id: ChannelId,
+    },
+    /// Un utilisateur a quitté un canal vocal (F12), envoyé à tous.
+    VoiceLeft {
+        /// Utilisateur.
+        user_id: UserId,
+        /// Canal quitté.
+        channel_id: ChannelId,
+    },
+    /// Offre SDP du serveur (renégociation après ajout ou retrait de pistes).
+    SdpOffer {
+        /// Description de session.
+        sdp: SessionDescription,
+    },
+    /// Réponse SDP du serveur à l'offre du client.
+    SdpAnswer {
+        /// Description de session.
+        sdp: SessionDescription,
+    },
+    /// Candidat ICE du serveur.
+    IceCandidate {
+        /// Ligne de candidat.
+        candidate: IceCandidateLine,
+    },
+    /// La piste audio `mid` transporte la voix de cet utilisateur.
+    VoiceTrack {
+        /// Utilisateur émetteur.
+        user_id: UserId,
+        /// Identifiant de média de la piste dans la session WebRTC.
+        mid: MediaId,
+    },
+    /// Un utilisateur commence ou arrête de parler (F25), envoyé à tous.
+    SpeakingChanged {
+        /// Utilisateur.
+        user_id: UserId,
+        /// Canal vocal où il parle.
+        channel_id: ChannelId,
+        /// Nouvel état.
+        state: SpeakingState,
+    },
+
+    // --- Chat ---
+    /// Nouveau message (F35), envoyé à tous, auteur compris.
+    MessageCreated {
+        /// Message créé.
+        message: ChatMessage,
+    },
+    /// Message modifié (F33), envoyé à tous.
+    MessageEdited {
+        /// Message dans sa nouvelle version.
+        message: ChatMessage,
+    },
+    /// Message supprimé (F33, F34), envoyé à tous.
+    MessageDeleted {
+        /// Canal du message.
+        channel_id: ChannelId,
+        /// Message supprimé.
+        message_id: MessageId,
+    },
+    /// Page d'historique en réponse à `fetch_history` (F32).
+    History {
+        /// Canal concerné.
+        channel_id: ChannelId,
+        /// Au plus 50 messages, du plus récent au plus ancien.
+        messages: Vec<ChatMessage>,
+        /// Reste-t-il des messages plus anciens ?
+        state: HistoryState,
+    },
+}

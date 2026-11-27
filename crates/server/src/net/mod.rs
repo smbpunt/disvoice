@@ -1,0 +1,65 @@
+//! Couche réseau : écoute TCP, TLS, WebSocket et cycle de vie des sessions.
+
+pub(crate) mod dispatch;
+pub(crate) mod handshake;
+pub(crate) mod listener;
+pub(crate) mod session;
+pub(crate) mod tls;
+pub(crate) mod transport;
+
+use std::net::IpAddr;
+use std::sync::Arc;
+
+use disvoice_protocol::ErrorCode;
+use tokio::sync::{mpsc, oneshot};
+use tokio_rustls::TlsAcceptor;
+
+use crate::clock::Clock;
+use crate::config::Config;
+use crate::hub::HubHandle;
+use crate::storage::Database;
+
+/// Dépendances partagées par toutes les sessions.
+pub(crate) struct Context {
+    /// Configuration lue au démarrage.
+    pub(crate) config: Config,
+    /// Accès à la base.
+    pub(crate) database: Database,
+    /// Registre des sessions.
+    pub(crate) hub: HubHandle,
+    /// Horloge.
+    pub(crate) clock: Arc<dyn Clock>,
+    /// Accepteur TLS.
+    pub(crate) tls: TlsAcceptor,
+    /// Comptage des tentatives par la boucle d'écoute (limite par IP).
+    pub(crate) attempts: mpsc::Sender<AttemptEvent>,
+}
+
+/// Événement de tentative de connexion, adressé à la boucle d'écoute qui
+/// possède le limiteur.
+pub(crate) enum AttemptEvent {
+    /// Une adresse présente un `auth` : la tentative est comptée d'avance,
+    /// ou refusée si l'adresse est bloquée.
+    Begin {
+        /// Adresse du client.
+        ip: IpAddr,
+        /// Accord, ou délai avant de pouvoir réessayer (secondes).
+        reply: oneshot::Sender<Result<(), u64>>,
+    },
+    /// La tentative ouverte a réussi ou n'était pas suspecte.
+    Forgive {
+        /// Adresse du client.
+        ip: IpAddr,
+    },
+    /// Échec avant même `auth` (trame illisible, délai dépassé…).
+    Fail {
+        /// Adresse du client.
+        ip: IpAddr,
+    },
+}
+
+/// Journalise une erreur interne et la masque au client.
+pub(crate) fn internal(error: impl std::fmt::Display) -> ErrorCode {
+    tracing::error!("erreur interne : {error}");
+    ErrorCode::Internal
+}

@@ -1,0 +1,57 @@
+//! Vérification de la signature du défi (identité Ed25519).
+
+use disvoice_protocol::{Challenge, PublicKey, Signature, auth_payload};
+use ed25519_dalek::VerifyingKey;
+
+/// Signature invalide ou clé publique invalide.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("signature du défi invalide")]
+pub(crate) struct BadSignature;
+
+/// Vérifie que `signature` est la signature du défi par la clé `public_key`.
+pub(crate) fn verify_challenge(
+    public_key: &PublicKey,
+    challenge: &Challenge,
+    signature: &Signature,
+) -> Result<(), BadSignature> {
+    let key = VerifyingKey::from_bytes(public_key.as_bytes()).map_err(|_| BadSignature)?;
+    let signature = ed25519_dalek::Signature::from_bytes(signature.as_bytes());
+    key.verify_strict(&auth_payload(challenge), &signature)
+        .map_err(|_| BadSignature)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ed25519_dalek::{Signer, SigningKey};
+
+    fn signed(key: &SigningKey, challenge: &Challenge) -> Signature {
+        Signature::from_bytes(key.sign(&auth_payload(challenge)).to_bytes())
+    }
+
+    #[test]
+    fn accepts_valid_signature() {
+        let key = SigningKey::from_bytes(&[9; 32]);
+        let public = PublicKey::from_bytes(key.verifying_key().to_bytes());
+        let challenge = Challenge::from_bytes([1; 32]);
+        assert!(verify_challenge(&public, &challenge, &signed(&key, &challenge)).is_ok());
+    }
+
+    #[test]
+    fn rejects_other_challenge_or_key() {
+        let key = SigningKey::from_bytes(&[9; 32]);
+        let other = SigningKey::from_bytes(&[8; 32]);
+        let public = PublicKey::from_bytes(key.verifying_key().to_bytes());
+        let challenge = Challenge::from_bytes([1; 32]);
+        let replayed = signed(&key, &Challenge::from_bytes([2; 32]));
+        assert_eq!(
+            verify_challenge(&public, &challenge, &replayed),
+            Err(BadSignature)
+        );
+        let forged = signed(&other, &challenge);
+        assert_eq!(
+            verify_challenge(&public, &challenge, &forged),
+            Err(BadSignature)
+        );
+    }
+}

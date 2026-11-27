@@ -1,0 +1,82 @@
+//! Outils des tests d'intégration : un vrai serveur sur un port libre et des
+//! clients `client-core` dans des dossiers temporaires.
+
+#![allow(dead_code)]
+
+use std::net::SocketAddr;
+use std::path::Path;
+use std::sync::Arc;
+
+use disvoice_client_core::{
+    ConnectError, ConnectRequest, Connection, Identity, KnownServers, ServerAddress, connect,
+};
+use disvoice_protocol::{Nickname, ServerPassword};
+use disvoice_server::{Clock, Config, RunningServer, ServerOptions, start};
+use tempfile::TempDir;
+
+/// Configuration minimale, écoute sur 127.0.0.1 port libre. `extra` est
+/// ajouté avant la section `[network]`.
+pub fn config(extra: &str) -> Config {
+    let text = format!(
+        "name = \"Serveur de test\"\nmax_users = 50\ndefault_bitrate_kbps = 64\n{extra}\n\
+         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n"
+    );
+    Config::from_toml(&text).expect("configuration de test valide")
+}
+
+/// Démarre un serveur sur un dossier de données.
+pub async fn start_server(config: Config, data_dir: &Path) -> RunningServer {
+    start(ServerOptions::new(config, data_dir.to_path_buf()))
+        .await
+        .expect("démarrage du serveur")
+}
+
+/// Démarre un serveur avec une horloge donnée.
+pub async fn start_server_with_clock(
+    config: Config,
+    data_dir: &Path,
+    clock: Arc<dyn Clock>,
+) -> RunningServer {
+    let options = ServerOptions {
+        config,
+        data_dir: data_dir.to_path_buf(),
+        clock,
+    };
+    start(options).await.expect("démarrage du serveur")
+}
+
+/// Client de test : un dossier avec son identité et ses serveurs connus.
+pub struct Client {
+    pub dir: TempDir,
+    pub identity: Identity,
+}
+
+impl Client {
+    /// Nouveau client, identité générée au premier lancement (F02).
+    pub fn new() -> Self {
+        let dir = tempfile::tempdir().expect("dossier temporaire");
+        let (identity, _) = Identity::load_or_create(dir.path()).expect("identité");
+        Self { dir, identity }
+    }
+
+    /// Se connecte au serveur avec ce pseudo et ce mot de passe.
+    pub async fn connect(
+        &self,
+        server: SocketAddr,
+        nickname: &str,
+        password: Option<&str>,
+    ) -> Result<Connection, ConnectError> {
+        let request = ConnectRequest {
+            address: address(server),
+            nickname: Nickname::new(nickname).expect("pseudo valide"),
+            password: password.map(|text| ServerPassword::new(text).expect("mot de passe valide")),
+        };
+        let mut known = KnownServers::load(self.dir.path()).expect("serveurs connus");
+        connect(&request, &self.identity, &mut known).await
+    }
+}
+
+/// Adresse client d'un serveur local.
+pub fn address(server: SocketAddr) -> ServerAddress {
+    ServerAddress::new(&server.ip().to_string(), server.port()).expect("adresse valide")
+}

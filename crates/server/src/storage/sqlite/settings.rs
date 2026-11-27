@@ -1,0 +1,149 @@
+//! Réglages du serveur, premier démarrage et jeton admin.
+
+use disvoice_protocol::{AdminToken, ServerName, UserId};
+use rusqlite::{OptionalExtension, params};
+
+use super::layout::insert_layout;
+use super::users::role_to_sql;
+use super::{SqliteStore, decode, id_to_sql};
+use crate::auth::admin_token::AdminTokenStore;
+use crate::auth::password::PasswordDigest;
+use crate::bootstrap::{BootstrapStore, InitialLayout, InitialSettings};
+use crate::server_info::{ServerSettings, SettingsStore};
+use crate::storage::StoreError;
+use disvoice_protocol::Role;
+
+impl BootstrapStore for SqliteStore {
+    fn is_initialized(&self) -> Result<bool, StoreError> {
+        let count: i64 = self
+            .connection
+            .query_row("SELECT COUNT(*) FROM settings", [], |row| row.get(0))?;
+        Ok(count > 0)
+    }
+
+    fn initialize(
+        &mut self,
+        settings: &InitialSettings,
+        layout: &InitialLayout,
+    ) -> Result<(), StoreError> {
+        let transaction = self.connection.transaction()?;
+        transaction.execute(
+            "INSERT INTO settings (id, name, password_hash, admin_token, created_at)
+             VALUES (1, ?1, ?2, ?3, ?4)",
+            params![
+                settings.name.as_str(),
+                settings.password.as_ref().map(PasswordDigest::as_str),
+                settings.admin_token.to_hex(),
+                settings.now.0
+            ],
+        )?;
+        insert_layout(&transaction, layout)?;
+        transaction.commit()?;
+        Ok(())
+    }
+}
+
+impl SettingsStore for SqliteStore {
+    fn server_settings(&self) -> Result<ServerSettings, StoreError> {
+        let row: Option<(String, Option<String>)> = self
+            .connection
+            .query_row(
+                "SELECT name, password_hash FROM settings WHERE id = 1",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()?;
+        let (name, password) = row.ok_or(StoreError::NotInitialized)?;
+        Ok(ServerSettings {
+            name: decode(ServerName::new(name))?,
+            password: password
+                .map(PasswordDigest::parse)
+                .transpose()
+                .map_err(|error| StoreError::Corrupt(error.to_string()))?,
+        })
+    }
+}
+
+impl AdminTokenStore for SqliteStore {
+    fn pending_admin_token(&self) -> Result<Option<AdminToken>, StoreError> {
+        let token: Option<Option<String>> = self
+            .connection
+            .query_row("SELECT admin_token FROM settings WHERE id = 1", [], |row| {
+                row.get(0)
+            })
+            .optional()?;
+        token
+            .flatten()
+            .map(|text| decode(AdminToken::from_hex(&text)))
+            .transpose()
+    }
+
+    fn consume_admin_token(&mut self, user: UserId) -> Result<(), StoreError> {
+        let transaction = self.connection.transaction()?;
+        transaction.execute("UPDATE settings SET admin_token = NULL WHERE id = 1", [])?;
+        transaction.execute(
+            "UPDATE users SET role = ?2 WHERE id = ?1",
+            params![id_to_sql(user)?, role_to_sql(Role::Admin)],
+        )?;
+        transaction.commit()?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::auth::login::{UserLookup, UserWriter};
+    use crate::auth::password;
+    use disvoice_protocol::{Nickname, PublicKey, ServerPassword, Timestamp};
+
+    fn settings() -> InitialSettings {
+        let digest = password::hash(&ServerPassword::new("secret").unwrap()).unwrap();
+        InitialSettings {
+            name: ServerName::new("Serveur").unwrap(),
+            password: Some(digest),
+            admin_token: AdminToken::from_bytes([7; 16]),
+            now: Timestamp(0),
+        }
+    }
+
+    #[test]
+    fn initialize_stores_settings_and_token() {
+        let mut store = SqliteStore::open_in_memory().unwrap();
+        assert!(matches!(
+            store.server_settings(),
+            Err(StoreError::NotInitialized)
+        ));
+        store
+            .initialize(&settings(), &InitialLayout::default())
+            .unwrap();
+        assert!(store.is_initialized().unwrap());
+        let stored = store.server_settings().unwrap();
+        assert_eq!(stored.name.as_str(), "Serveur");
+        assert!(stored.password.is_some());
+        assert_eq!(
+            store.pending_admin_token().unwrap(),
+            Some(AdminToken::from_bytes([7; 16]))
+        );
+        assert!(
+            store
+                .initialize(&settings(), &InitialLayout::default())
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn consuming_token_promotes_user_and_clears_token() {
+        let mut store = SqliteStore::open_in_memory().unwrap();
+        store
+            .initialize(&settings(), &InitialLayout::default())
+            .unwrap();
+        let key = PublicKey::from_bytes([1; 32]);
+        let user = store
+            .create_user(&key, &Nickname::new("alice").unwrap(), Timestamp(0))
+            .unwrap();
+        store.consume_admin_token(user.id).unwrap();
+        assert_eq!(store.pending_admin_token().unwrap(), None);
+        assert_eq!(store.user_by_key(&key).unwrap().unwrap().role, Role::Admin);
+    }
+}

@@ -1,0 +1,211 @@
+//! Messages envoyés par le client.
+
+use serde::{Deserialize, Serialize};
+
+use crate::types::binary::{AdminToken, PublicKey, Signature};
+use crate::types::ids::{CategoryId, ChannelId, MessageId, UserId};
+use crate::types::model::{ChannelType, Role, SpeakingState};
+use crate::types::text::{
+    CategoryName, ChannelName, IceCandidateLine, MessageBody, Nickname, ServerName, ServerPassword,
+    SessionDescription,
+};
+use crate::types::values::{BanDuration, Bitrate, Position, RequestId};
+
+/// Trame envoyée par le client : un numéro de requête et le message.
+///
+/// En JSON, les champs du message sont à plat à côté de `request_id` :
+/// `{"request_id":1,"type":"leave_voice"}`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClientFrame {
+    /// Numéro choisi par le client, renvoyé dans l'erreur éventuelle.
+    pub request_id: RequestId,
+    /// Message proprement dit.
+    #[serde(flatten)]
+    pub message: ClientMessage,
+}
+
+/// Message du client vers le serveur, typé par le champ `type`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ClientMessage {
+    // --- Connexion ---
+    /// Réponse au défi de `hello` : premier et seul message accepté avant
+    /// l'authentification.
+    Auth {
+        /// Version de protocole du client.
+        protocol_version: u32,
+        /// Clé publique de l'identité (F02).
+        public_key: PublicKey,
+        /// Pseudo demandé (unique sur le serveur, F04).
+        nickname: Nickname,
+        /// Mot de passe serveur ; `null` ou absent pour un serveur public.
+        #[serde(default)]
+        password: Option<ServerPassword>,
+        /// Signature Ed25519 de `auth_payload(challenge)`.
+        signature: Signature,
+    },
+    /// Saisie du jeton admin du premier démarrage (F42).
+    RedeemAdminToken {
+        /// Jeton affiché dans les logs du serveur.
+        token: AdminToken,
+    },
+
+    // --- Catégories et canaux (admins, F13) ---
+    /// Crée une catégorie en dernière position.
+    CreateCategory {
+        /// Nom de la catégorie.
+        name: CategoryName,
+    },
+    /// Renomme une catégorie.
+    RenameCategory {
+        /// Catégorie visée.
+        category_id: CategoryId,
+        /// Nouveau nom.
+        name: CategoryName,
+    },
+    /// Déplace une catégorie à une nouvelle position.
+    MoveCategory {
+        /// Catégorie visée.
+        category_id: CategoryId,
+        /// Nouvelle position (bornée au nombre de catégories).
+        position: Position,
+    },
+    /// Supprime une catégorie ; ses canaux passent hors catégorie.
+    DeleteCategory {
+        /// Catégorie visée.
+        category_id: CategoryId,
+    },
+    /// Crée un canal en dernière position de sa catégorie.
+    CreateChannel {
+        /// Catégorie parente ; `null` pour hors catégorie.
+        category_id: Option<CategoryId>,
+        /// Nom du canal.
+        name: ChannelName,
+        /// Vocal ou texte ; un canal vocal prend le débit par défaut.
+        channel_type: ChannelType,
+    },
+    /// Renomme un canal.
+    RenameChannel {
+        /// Canal visé.
+        channel_id: ChannelId,
+        /// Nouveau nom.
+        name: ChannelName,
+    },
+    /// Déplace un canal, éventuellement dans une autre catégorie.
+    MoveChannel {
+        /// Canal visé.
+        channel_id: ChannelId,
+        /// Catégorie de destination ; `null` pour hors catégorie.
+        category_id: Option<CategoryId>,
+        /// Position dans la catégorie de destination.
+        position: Position,
+    },
+    /// Supprime un canal et son historique.
+    DeleteChannel {
+        /// Canal visé.
+        channel_id: ChannelId,
+    },
+    /// Règle le débit audio d'un canal vocal (F26).
+    SetChannelBitrate {
+        /// Canal vocal visé.
+        channel_id: ChannelId,
+        /// Nouveau débit.
+        bitrate: Bitrate,
+    },
+
+    // --- Vocal ---
+    /// Rejoint un canal vocal ; quitte le précédent sur ce serveur (F07).
+    JoinVoice {
+        /// Canal vocal à rejoindre.
+        channel_id: ChannelId,
+    },
+    /// Quitte le canal vocal courant.
+    LeaveVoice,
+    /// Offre SDP du client (ouverture de la session WebRTC).
+    SdpOffer {
+        /// Description de session.
+        sdp: SessionDescription,
+    },
+    /// Réponse SDP du client à une offre du serveur (renégociation).
+    SdpAnswer {
+        /// Description de session.
+        sdp: SessionDescription,
+    },
+    /// Candidat ICE local du client.
+    IceCandidate {
+        /// Ligne de candidat.
+        candidate: IceCandidateLine,
+    },
+    /// Le client commence ou arrête de parler (F25).
+    SetSpeaking {
+        /// Nouvel état.
+        state: SpeakingState,
+    },
+
+    // --- Chat ---
+    /// Envoie un message dans un canal (F30).
+    SendMessage {
+        /// Canal visé.
+        channel_id: ChannelId,
+        /// Texte brut.
+        body: MessageBody,
+    },
+    /// Modifie un de ses messages (F33).
+    EditMessage {
+        /// Message visé.
+        message_id: MessageId,
+        /// Nouveau texte.
+        body: MessageBody,
+    },
+    /// Supprime un message : le sien, ou n'importe lequel pour un admin (F33, F34).
+    DeleteMessage {
+        /// Message visé.
+        message_id: MessageId,
+    },
+    /// Demande une page de 50 messages, du plus récent au plus ancien (F32).
+    FetchHistory {
+        /// Canal visé.
+        channel_id: ChannelId,
+        /// Ne renvoyer que les messages plus anciens que celui-ci ; `null`
+        /// pour la page la plus récente.
+        before: Option<MessageId>,
+    },
+    /// Marque un canal comme lu jusqu'à ce message inclus (F35).
+    MarkRead {
+        /// Canal visé.
+        channel_id: ChannelId,
+        /// Dernier message lu.
+        message_id: MessageId,
+    },
+
+    // --- Modération et administration (admins) ---
+    /// Expulse un utilisateur connecté.
+    Kick {
+        /// Utilisateur visé.
+        user_id: UserId,
+    },
+    /// Bannit une identité, définitivement ou pour une durée (F41).
+    Ban {
+        /// Utilisateur visé.
+        user_id: UserId,
+        /// Durée du bannissement.
+        duration: BanDuration,
+    },
+    /// Promeut ou rétrograde un utilisateur.
+    SetRole {
+        /// Utilisateur visé.
+        user_id: UserId,
+        /// Nouveau rôle.
+        role: Role,
+    },
+    /// Renomme le serveur.
+    SetServerName {
+        /// Nouveau nom.
+        name: ServerName,
+    },
+    /// Change le mot de passe serveur ; `null` rend le serveur public.
+    SetServerPassword {
+        /// Nouveau mot de passe.
+        password: Option<ServerPassword>,
+    },
+}
