@@ -1,0 +1,331 @@
+//! Tests du thread de traitement, étape par étape, sur périphériques de
+//! test et horloge manuelle.
+
+use std::sync::{Arc, mpsc as std_mpsc};
+
+use super::*;
+use crate::audio::clock::ManualClock;
+use crate::audio::codec::{VoiceDecoder, VoiceEncoder};
+use crate::audio::device::{CaptureSink, InputDevices, OutputDevices, PlaybackSource};
+use crate::audio::fake_device::{FakeDevices, FakeStream};
+use crate::audio::test_signals::{rising_zero_crossings, rms, sine_at, white_noise};
+use crate::audio::{DeviceChoice, FRAME_SAMPLES, MuteState};
+
+const TICK: Duration = Duration::from_millis(10);
+
+fn identity(sample: f32) -> f32 {
+    sample
+}
+
+fn user(id: u64) -> UserId {
+    UserId::new(id).unwrap()
+}
+
+/// Réglages où un sinus passe tel quel (la réduction de bruit est testée à
+/// part : elle atténue les sons purs).
+fn plain_settings() -> AudioSettings {
+    AudioSettings {
+        noise_suppression: Toggle::Off,
+        echo_cancellation: Toggle::Off,
+        ..AudioSettings::default()
+    }
+}
+
+struct Rig {
+    worker: Worker,
+    clock: ManualClock,
+    devices: FakeDevices,
+    streams: std_mpsc::Receiver<FakeStream>,
+    mic: CaptureSink,
+    speaker: PlaybackSource,
+    rate: u32,
+    channels: u16,
+    commands: mpsc::UnboundedSender<Command>,
+    incoming: mpsc::Sender<IncomingFrame>,
+    outgoing: mpsc::Receiver<OutgoingFrame>,
+    level: watch::Receiver<Level>,
+    speaking: watch::Receiver<SpeakingState>,
+    /// Ce que le haut-parleur a joué (premier canal).
+    played: Vec<f32>,
+}
+
+fn rig(settings: AudioSettings, rate: u32, channels: u16) -> Rig {
+    let (devices, streams) = FakeDevices::new(&["a", "b"], rate, channels);
+    let (commands, commands_rx) = mpsc::unbounded_channel();
+    let (outgoing_tx, outgoing) = mpsc::channel(1_000);
+    let (incoming, incoming_rx) = mpsc::channel(1_000);
+    let (level_tx, level) = watch::channel(Level::SILENCE);
+    let (speaking_tx, speaking) = watch::channel(SpeakingState::Silent);
+    let links = WorkerLinks {
+        commands: commands_rx,
+        incoming: incoming_rx,
+        outgoing: outgoing_tx,
+        level: level_tx,
+        speaking: speaking_tx,
+    };
+    let clock = ManualClock::default();
+    let input = devices.open_input(&DeviceChoice::SystemDefault).unwrap();
+    let output = devices.open_output(&DeviceChoice::SystemDefault).unwrap();
+    let worker = Worker::new(
+        &settings,
+        Bitrate::DEFAULT,
+        (input, output),
+        Box::new(clock.clone()),
+        links,
+    )
+    .unwrap();
+    let (mic, speaker) = opened(&streams);
+    Rig {
+        worker,
+        clock,
+        devices,
+        streams,
+        mic,
+        speaker,
+        rate,
+        channels,
+        commands,
+        incoming,
+        outgoing,
+        level,
+        speaking,
+        played: Vec::new(),
+    }
+}
+
+/// Micro et haut-parleur ouverts au démarrage.
+fn opened(streams: &std_mpsc::Receiver<FakeStream>) -> (CaptureSink, PlaybackSource) {
+    let Ok(FakeStream::Input { sink, .. }) = streams.try_recv() else {
+        panic!("micro attendu");
+    };
+    let Ok(FakeStream::Output { source, .. }) = streams.try_recv() else {
+        panic!("haut-parleur attendu");
+    };
+    (sink, source)
+}
+
+impl Rig {
+    fn samples_per_tick(&self) -> usize {
+        self.rate as usize / 100
+    }
+
+    /// 10 ms : le micro capte `mic` (mono), une étape, le haut-parleur
+    /// consomme 10 ms.
+    fn tick(&mut self, mic: &[f32]) {
+        let channels = usize::from(self.channels);
+        let interleaved: Vec<f32> = mic
+            .iter()
+            .flat_map(|&sample| std::iter::repeat_n(sample, channels))
+            .collect();
+        self.mic.write(&interleaved, identity);
+        self.clock.advance(TICK);
+        assert_eq!(self.worker.step(), Flow::Continue);
+        let mut out = vec![0.0; self.samples_per_tick() * channels];
+        self.speaker.fill(&mut out, identity);
+        self.played.extend(out.iter().step_by(channels));
+    }
+
+    /// Le micro capte un sinus pendant `ms` millisecondes.
+    fn speak(&mut self, frequency: f32, amplitude: f32, ms: usize) {
+        let signal = sine_at(
+            frequency,
+            amplitude,
+            self.rate as usize * ms / 1000,
+            self.rate,
+        );
+        for chunk in signal.chunks(self.samples_per_tick()) {
+            self.tick(chunk);
+        }
+    }
+
+    fn sent(&mut self) -> Vec<OutgoingFrame> {
+        std::iter::from_fn(|| self.outgoing.try_recv().ok()).collect()
+    }
+}
+
+#[test]
+fn speech_produces_frames_level_and_speaking_events() {
+    let mut rig = rig(plain_settings(), SAMPLE_RATE, 1);
+    rig.speak(440.0, 0.0, 100);
+    assert!(rig.sent().is_empty());
+    assert_eq!(*rig.level.borrow(), Level::SILENCE);
+
+    rig.speak(440.0, 0.3, 200);
+    assert_eq!(*rig.speaking.borrow(), SpeakingState::Speaking);
+    assert!((rig.level.borrow().dbfs() + 13.5).abs() < 1.0);
+    let sequences: Vec<u64> = rig.sent().iter().map(|frame| frame.sequence).collect();
+    assert_eq!(sequences, (5..15).collect::<Vec<_>>());
+
+    rig.speak(440.0, 0.0, 600);
+    assert_eq!(*rig.speaking.borrow(), SpeakingState::Silent);
+    assert_eq!(rig.sent().len(), 15, "maintien de 300 ms");
+}
+
+#[test]
+fn devices_at_other_rates_and_channel_counts_are_converted() {
+    let mut rig = rig(plain_settings(), 44_100, 2);
+    rig.speak(440.0, 0.3, 1_000);
+    let frames = rig.sent();
+    assert!((49..=50).contains(&frames.len()), "{} trames", frames.len());
+    let mut decoder = VoiceDecoder::new().unwrap();
+    let mut decoded = Vec::new();
+    for frame in &frames {
+        let mut pcm = [0.0; FRAME_SAMPLES];
+        decoder.decode(&frame.payload, &mut pcm).unwrap();
+        decoded.extend_from_slice(&pcm);
+    }
+    let tail = &decoded[9_600..];
+    let expected = 440.0 * tail.len() as f32 / SAMPLE_RATE as f32;
+    let crossings = rising_zero_crossings(tail) as f32;
+    assert!(
+        (crossings - expected).abs() <= 3.0,
+        "{crossings} / {expected}"
+    );
+}
+
+#[test]
+fn mute_and_deafen_apply_while_running() {
+    let mut rig = rig(plain_settings(), SAMPLE_RATE, 1);
+    rig.speak(440.0, 0.3, 100);
+    assert_eq!(*rig.speaking.borrow(), SpeakingState::Speaking);
+    rig.commands
+        .send(Command::Mute(MuteState::MicMuted))
+        .unwrap();
+    rig.sent();
+    rig.speak(440.0, 0.3, 300);
+    assert_eq!(*rig.speaking.borrow(), SpeakingState::Silent);
+    assert!(rig.sent().is_empty());
+
+    rig.commands.send(Command::Mute(MuteState::Open)).unwrap();
+    rig.speak(440.0, 0.3, 100);
+    assert_eq!(*rig.speaking.borrow(), SpeakingState::Speaking);
+    assert_eq!(rig.sent().len(), 5);
+
+    rig.commands
+        .send(Command::Mute(MuteState::Deafened))
+        .unwrap();
+    rig.speak(440.0, 0.3, 100);
+    assert!(rig.sent().is_empty());
+    assert_eq!(*rig.speaking.borrow(), SpeakingState::Silent);
+}
+
+/// Un autre participant envoie `far` (mono 48 kHz) pendant que le micro
+/// capte `echo × ce que joue le haut-parleur` ; rend les trames envoyées
+/// pendant la dernière seconde.
+fn talk_over_speaker(rig: &mut Rig, far: &[f32], echo: f32) -> usize {
+    let mut encoder = VoiceEncoder::new(Bitrate::DEFAULT).unwrap();
+    let mut last_second = 0;
+    let total = far.len() / FRAME_SAMPLES;
+    for (index, frame) in far.as_chunks::<FRAME_SAMPLES>().0.iter().enumerate() {
+        let payload = Arc::from(encoder.encode(frame).unwrap());
+        let incoming = IncomingFrame {
+            user_id: user(2),
+            rtp_time: index as u64 * FRAME_SAMPLES as u64,
+            payload,
+        };
+        rig.incoming.try_send(incoming).unwrap();
+        for _ in 0..2 {
+            let heard: Vec<f32> = rig.played[rig.played.len().saturating_sub(480)..]
+                .iter()
+                .map(|sample| sample * echo)
+                .collect();
+            rig.tick(&heard);
+        }
+        let sent = rig.sent().len();
+        if index + 50 >= total {
+            last_second += sent;
+        }
+    }
+    last_second
+}
+
+#[test]
+fn received_voices_are_played_with_their_volume() {
+    let far = sine_at(300.0, 0.4, 48_000, SAMPLE_RATE);
+    let mut rig = rig(plain_settings(), SAMPLE_RATE, 1);
+    talk_over_speaker(&mut rig, &far, 0.0);
+    assert!(
+        rms(&rig.played[24_000..]) > 0.2,
+        "{}",
+        rms(&rig.played[24_000..])
+    );
+
+    rig.commands
+        .send(Command::UserVolume(
+            user(2),
+            UserVolume::from_percent(0).unwrap(),
+        ))
+        .unwrap();
+    rig.played.clear();
+    talk_over_speaker(&mut rig, &far, 0.0);
+    assert_eq!(rms(&rig.played[4_800..]), 0.0);
+}
+
+#[test]
+fn echo_of_the_speaker_is_not_sent_back() {
+    // Parole lointaine simulée : bruit modulé, plus réaliste qu'un son pur.
+    let far: Vec<f32> = white_noise(0.4, 4 * 48_000, 9)
+        .iter()
+        .enumerate()
+        .map(|(index, sample)| sample * (0.6 + 0.4 * (index as f32 / 3_000.0).sin()))
+        .collect();
+    // L'écho arrive au micro vers -20 dBFS ; seuil d'activation à -40.
+    let threshold = VoiceThreshold::from_dbfs(-40.0).unwrap();
+    let settings = AudioSettings {
+        threshold,
+        ..plain_settings()
+    };
+    let mut without = rig(settings.clone(), SAMPLE_RATE, 1);
+    let echoed = talk_over_speaker(&mut without, &far, 0.5);
+    assert!(
+        echoed >= 45,
+        "sans annulation, l'écho part : {echoed} trames"
+    );
+
+    let settings = AudioSettings {
+        echo_cancellation: Toggle::On,
+        ..settings
+    };
+    let mut with = rig(settings, SAMPLE_RATE, 1);
+    let cancelled = talk_over_speaker(&mut with, &far, 0.5);
+    assert!(cancelled <= 5, "avec annulation : {cancelled} trames");
+}
+
+#[test]
+fn devices_are_switched_while_running() {
+    let mut rig = rig(plain_settings(), SAMPLE_RATE, 1);
+    let second = DeviceChoice::Device("fake:b".into());
+    let link = rig.devices.open_input(&second).unwrap();
+    rig.commands.send(Command::Input(link)).unwrap();
+    let Ok(FakeStream::Input { device, sink }) = rig.streams.try_recv() else {
+        panic!("micro attendu");
+    };
+    assert_eq!(device, "b");
+    // L'ancien micro n'est plus écouté, le nouveau l'est.
+    rig.speak(440.0, 0.3, 100);
+    assert!(rig.sent().is_empty());
+    rig.mic = sink;
+    rig.speak(440.0, 0.3, 100);
+    assert_eq!(rig.sent().len(), 5);
+
+    let link = rig.devices.open_output(&second).unwrap();
+    rig.commands.send(Command::Output(link)).unwrap();
+    let Ok(FakeStream::Output { source, .. }) = rig.streams.try_recv() else {
+        panic!("haut-parleur attendu");
+    };
+    rig.speaker = source;
+    rig.tick(&[]);
+}
+
+#[test]
+fn the_worker_stops_on_command_or_when_the_engine_is_gone() {
+    let mut stopped = rig(plain_settings(), SAMPLE_RATE, 1);
+    stopped.commands.send(Command::Stop).unwrap();
+    assert_eq!(stopped.worker.step(), Flow::Stop);
+
+    // Le moteur a disparu : plus aucun émetteur de commandes.
+    let mut orphaned = rig(plain_settings(), SAMPLE_RATE, 1);
+    let (orphan, _) = mpsc::unbounded_channel();
+    drop(std::mem::replace(&mut orphaned.commands, orphan));
+    assert_eq!(orphaned.worker.step(), Flow::Stop);
+}

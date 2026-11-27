@@ -1,0 +1,116 @@
+//! Requêtes vocales typées (`set_speaking`, `leave_voice`, F25) sur un vrai
+//! serveur, port libre.
+
+use std::time::Duration;
+
+use disvoice_client_core::{
+    ConnectRequest, Connection, ConnectionError, Identity, KnownServers, ServerAddress, connect,
+};
+use disvoice_protocol::{
+    ChannelId, ClientMessage, ErrorCode, Nickname, ServerMessage, SpeakingState,
+};
+use disvoice_server::{Config, RunningServer, ServerOptions, start};
+use tempfile::TempDir;
+
+const WAIT: Duration = Duration::from_secs(10);
+
+async fn server(data: &TempDir) -> RunningServer {
+    let config = Config::from_toml(
+        "name = \"Test\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n\
+         [[channels]]\nname = \"salon\"\ntype = \"voice\"\n\
+         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n",
+    )
+    .unwrap();
+    start(ServerOptions::new(config, data.path().to_path_buf()))
+        .await
+        .unwrap()
+}
+
+async fn client(server: &RunningServer, nickname: &str) -> (Connection, TempDir) {
+    let dir = tempfile::tempdir().unwrap();
+    let (identity, _) = Identity::load_or_create(dir.path()).unwrap();
+    let addr = server.local_addr();
+    let request = ConnectRequest {
+        address: ServerAddress::new(&addr.ip().to_string(), addr.port()).unwrap(),
+        nickname: Nickname::new(nickname).unwrap(),
+        password: None,
+    };
+    let mut known = KnownServers::load(dir.path()).unwrap();
+    let connection = connect(&request, &identity, &mut known).await.unwrap();
+    (connection, dir)
+}
+
+/// Attend le prochain message vérifiant `wanted`.
+async fn expect(
+    connection: &mut Connection,
+    wanted: impl Fn(&ServerMessage) -> bool,
+) -> ServerMessage {
+    tokio::time::timeout(WAIT, async {
+        loop {
+            let message = connection.next_message().await.unwrap();
+            if wanted(&message) {
+                return message;
+            }
+        }
+    })
+    .await
+    .unwrap()
+}
+
+fn lobby(connection: &Connection) -> ChannelId {
+    connection.welcome().server.channels[0].id
+}
+
+#[tokio::test]
+async fn speaking_and_leaving_are_broadcast() {
+    let data = tempfile::tempdir().unwrap();
+    let server = server(&data).await;
+    let (mut alice, _alice_dir) = client(&server, "alice").await;
+    let (mut bob, _bob_dir) = client(&server, "bob").await;
+    let channel_id = lobby(&alice);
+
+    // Hors d'un canal vocal, parler est refusé.
+    let refused = alice.set_speaking(SpeakingState::Speaking).await;
+    assert!(matches!(
+        refused,
+        Err(ConnectionError::Rejected(ErrorCode::InvalidState))
+    ));
+
+    alice
+        .send(ClientMessage::JoinVoice { channel_id })
+        .await
+        .unwrap();
+    expect(&mut bob, |message| {
+        matches!(message, ServerMessage::VoiceJoined { .. })
+    })
+    .await;
+
+    alice.set_speaking(SpeakingState::Speaking).await.unwrap();
+    let speaking = expect(&mut bob, |message| {
+        matches!(message, ServerMessage::SpeakingChanged { .. })
+    })
+    .await;
+    assert!(matches!(
+        speaking,
+        ServerMessage::SpeakingChanged { state: SpeakingState::Speaking, channel_id: id, .. } if id == channel_id
+    ));
+    alice.set_speaking(SpeakingState::Silent).await.unwrap();
+    let silent = expect(&mut bob, |message| {
+        matches!(message, ServerMessage::SpeakingChanged { .. })
+    })
+    .await;
+    assert!(matches!(
+        silent,
+        ServerMessage::SpeakingChanged {
+            state: SpeakingState::Silent,
+            ..
+        }
+    ));
+
+    alice.leave_voice().await.unwrap();
+    let left = expect(&mut bob, |message| {
+        matches!(message, ServerMessage::VoiceLeft { .. })
+    })
+    .await;
+    assert!(matches!(left, ServerMessage::VoiceLeft { channel_id: id, .. } if id == channel_id));
+}

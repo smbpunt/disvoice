@@ -19,12 +19,16 @@ disvoice-client-core = { path = "crates/client-core" }
 anyhow = "1.0.105"
 argon2 = "0.6.0"
 clap = { version = "4.6.10", features = ["derive", "env"] }
+cpal = "0.18.2"
 dirs = "7.0.0"
 ed25519-dalek = "3.0.0"
 futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
 getrandom = "0.4.3"
 hex = "0.4.3"
+nnnoiseless = { version = "0.5.2", default-features = false }
+opus = "0.4.0"
 rcgen = { version = "0.14.10", default-features = false, features = ["crypto", "pem", "ring"] }
+rtrb = "0.4.1"
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 serde = { version = "1.0.229", features = ["derive"] }
@@ -39,3 +43,4 @@ tokio-tungstenite = { version = "0.30.0", default-features = false, features = [
 toml = "1.2.3"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+webrtc-audio-processing = { version = "2.1.0", features = ["bundled"] }

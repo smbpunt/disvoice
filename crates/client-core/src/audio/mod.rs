@@ -1,0 +1,89 @@
+//! Chaîne audio du client, indépendante du transport.
+//!
+//! Émission : capture → gain → annulation d'écho → réduction de bruit →
+//! détection de voix → Opus → [`OutgoingFrame`]. Réception :
+//! [`IncomingFrame`] → tampon de gigue par locuteur → Opus (avec masquage
+//! des pertes) → volume par utilisateur → mixage → lecture.
+//!
+//! En interne, tout est mono à 48 kHz, en blocs de 10 ms (annulation d'écho,
+//! réduction de bruit, détection de voix) et en trames de 20 ms (Opus).
+//! Chaque étage est un petit type testable seul ; [`AudioEngine`] les
+//! assemble sur un thread de traitement, relié aux rappels temps réel des
+//! périphériques par des tampons circulaires sans verrou.
+
+mod capture;
+mod clock;
+mod codec;
+mod cpal_device;
+mod denoise;
+mod device;
+mod echo;
+mod engine;
+#[cfg(test)]
+mod fake_device;
+mod gain;
+mod jitter;
+mod level;
+mod mixer;
+mod playback;
+mod resample;
+mod settings;
+#[cfg(test)]
+mod test_signals;
+mod vad;
+mod worker;
+
+pub use device::DeviceInfo;
+pub use engine::{AudioEngine, VoiceLink};
+pub use level::Level;
+pub use settings::{
+    AudioSettings, DeviceChoice, MicGain, MuteState, Toggle, UserVolume, VoiceThreshold,
+};
+
+use crate::voice::{IncomingFrame, OutgoingFrame, SAMPLES_PER_FRAME};
+
+/// Fréquence d'échantillonnage interne.
+pub(crate) const SAMPLE_RATE: u32 = 48_000;
+
+/// Échantillons d'un bloc de 10 ms.
+pub(crate) const BLOCK_SAMPLES: usize = 480;
+
+/// Échantillons d'une trame Opus de 20 ms.
+pub(crate) const FRAME_SAMPLES: usize = SAMPLES_PER_FRAME as usize;
+
+/// Erreur de la chaîne audio.
+#[derive(Debug, thiserror::Error)]
+pub enum AudioError {
+    /// Réglage hors de ses bornes.
+    #[error("valeur hors bornes : {0}")]
+    OutOfRange(&'static str),
+    /// Périphérique demandé absent.
+    #[error("périphérique audio introuvable : {0}")]
+    UnknownDevice(String),
+    /// Erreur du système audio (ouverture, format, flux).
+    #[error("périphérique audio : {0}")]
+    Device(String),
+    /// Erreur Opus.
+    #[error("Opus : {0}")]
+    Codec(String),
+    /// Erreur du module d'annulation d'écho.
+    #[error("annulation d'écho : {0}")]
+    Echo(String),
+    /// Le moteur audio est arrêté.
+    #[error("moteur audio arrêté")]
+    Stopped,
+}
+
+impl AudioError {
+    pub(crate) fn device(error: impl std::fmt::Display) -> Self {
+        Self::Device(error.to_string())
+    }
+
+    pub(crate) fn codec(error: impl std::fmt::Display) -> Self {
+        Self::Codec(error.to_string())
+    }
+
+    pub(crate) fn echo(error: impl std::fmt::Display) -> Self {
+        Self::Echo(error.to_string())
+    }
+}
