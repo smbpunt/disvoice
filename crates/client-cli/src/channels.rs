@@ -1,0 +1,203 @@
+//! Sous-commande `channels` : affichage du serveur et gestion des
+//! catégories et canaux (F10–F13, F26 ; admins pour les modifications).
+
+use std::path::Path;
+
+use anyhow::Context;
+use clap::Subcommand;
+use disvoice_client_core::{Connection, ServerState};
+use disvoice_protocol::{Bitrate, CategoryName, ChannelKind, ChannelName, ChannelType, Position};
+
+use crate::ServerArgs;
+use crate::online::{id, with_connection};
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum ChannelCommand {
+    /// Affiche catégories, canaux (avec non-lus) et utilisateurs en ligne.
+    List,
+    /// Modifications des catégories, réservées aux admins.
+    #[command(flatten)]
+    Category(CategoryEdit),
+    /// Modifications des canaux, réservées aux admins.
+    #[command(flatten)]
+    Channel(ChannelEdit),
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum CategoryEdit {
+    /// Crée une catégorie en dernière position.
+    #[command(name = "create-category")]
+    Create {
+        /// Nom de la catégorie.
+        name: String,
+    },
+    /// Renomme une catégorie.
+    #[command(name = "rename-category")]
+    Rename {
+        /// Identifiant de la catégorie.
+        category: u64,
+        /// Nouveau nom.
+        name: String,
+    },
+    /// Déplace une catégorie.
+    #[command(name = "move-category")]
+    Move {
+        /// Identifiant de la catégorie.
+        category: u64,
+        /// Nouvelle position (0 = première).
+        position: u32,
+    },
+    /// Supprime une catégorie ; ses canaux passent hors catégorie.
+    #[command(name = "delete-category")]
+    Delete {
+        /// Identifiant de la catégorie.
+        category: u64,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum ChannelEdit {
+    /// Crée un canal texte, ou vocal avec `--voice`.
+    CreateChannel {
+        /// Nom du canal.
+        name: String,
+        /// Canal vocal (avec son propre chat) plutôt que texte seul.
+        #[arg(long)]
+        voice: bool,
+        /// Catégorie parente ; hors catégorie si absent.
+        #[arg(long)]
+        category: Option<u64>,
+    },
+    /// Renomme un canal.
+    RenameChannel {
+        /// Identifiant du canal.
+        channel: u64,
+        /// Nouveau nom.
+        name: String,
+    },
+    /// Déplace un canal, éventuellement dans une autre catégorie.
+    MoveChannel {
+        /// Identifiant du canal.
+        channel: u64,
+        /// Nouvelle position dans la catégorie (0 = premier).
+        position: u32,
+        /// Catégorie de destination ; hors catégorie si absent.
+        #[arg(long)]
+        category: Option<u64>,
+    },
+    /// Supprime un canal et son historique.
+    DeleteChannel {
+        /// Identifiant du canal.
+        channel: u64,
+    },
+    /// Règle le débit d'un canal vocal, de 32 à 128 kbit/s (F26).
+    SetBitrate {
+        /// Identifiant du canal.
+        channel: u64,
+        /// Débit en kbit/s.
+        kbps: u32,
+    },
+}
+
+/// Exécute la sous-commande sur le serveur.
+pub(crate) fn run(dir: &Path, server: &ServerArgs, command: ChannelCommand) -> anyhow::Result<()> {
+    with_connection(dir, server, |mut connection| async move {
+        match command {
+            ChannelCommand::List => print_server(&ServerState::from_welcome(connection.welcome())),
+            ChannelCommand::Category(edit) => {
+                edit_category(&mut connection, edit).await?;
+                println!("Fait.");
+            }
+            ChannelCommand::Channel(edit) => {
+                edit_channel(&mut connection, edit).await?;
+                println!("Fait.");
+            }
+        }
+        Ok(connection)
+    })
+}
+
+async fn edit_category(connection: &mut Connection, command: CategoryEdit) -> anyhow::Result<()> {
+    let category_name = |name: String| CategoryName::new(name).context("nom de catégorie invalide");
+    match command {
+        CategoryEdit::Create { name } => {
+            Ok(connection.create_category(category_name(name)?).await?)
+        }
+        CategoryEdit::Rename { category, name } => Ok(connection
+            .rename_category(id(category)?, category_name(name)?)
+            .await?),
+        CategoryEdit::Move { category, position } => Ok(connection
+            .move_category(id(category)?, Position(position))
+            .await?),
+        CategoryEdit::Delete { category } => Ok(connection.delete_category(id(category)?).await?),
+    }
+}
+
+async fn edit_channel(connection: &mut Connection, command: ChannelEdit) -> anyhow::Result<()> {
+    let channel_name = |name: String| ChannelName::new(name).context("nom de canal invalide");
+    let optional = |category: Option<u64>| category.map(id).transpose();
+    match command {
+        ChannelEdit::CreateChannel {
+            name,
+            voice,
+            category,
+        } => {
+            let kind = if voice {
+                ChannelType::Voice
+            } else {
+                ChannelType::Text
+            };
+            Ok(connection
+                .create_channel(optional(category)?, channel_name(name)?, kind)
+                .await?)
+        }
+        ChannelEdit::RenameChannel { channel, name } => Ok(connection
+            .rename_channel(id(channel)?, channel_name(name)?)
+            .await?),
+        ChannelEdit::MoveChannel {
+            channel,
+            position,
+            category,
+        } => Ok(connection
+            .move_channel(id(channel)?, optional(category)?, Position(position))
+            .await?),
+        ChannelEdit::DeleteChannel { channel } => {
+            Ok(connection.delete_channel(id(channel)?).await?)
+        }
+        ChannelEdit::SetBitrate { channel, kbps } => {
+            let bitrate = Bitrate::from_kbps(kbps).context("débit invalide")?;
+            Ok(connection
+                .set_channel_bitrate(id(channel)?, bitrate)
+                .await?)
+        }
+    }
+}
+
+fn print_server(state: &ServerState) {
+    println!(
+        "Serveur « {} » — {} non-lu(s) — vous êtes {:?}",
+        state.name(),
+        state.total_unread(),
+        state.role()
+    );
+    for channel in state.channels() {
+        let category = channel
+            .category_id
+            .and_then(|id| state.categories().iter().find(|c| c.id == id))
+            .map_or_else(|| "—".to_owned(), |c| format!("{} #{}", c.name, c.id));
+        let kind = match channel.kind {
+            ChannelKind::Voice { bitrate } => format!("vocal {} kbit/s", bitrate.kbps()),
+            ChannelKind::Text => "texte".to_owned(),
+        };
+        println!(
+            "  [{category}] #{} {} ({kind}) — {} non-lu(s)",
+            channel.id,
+            channel.name,
+            state.unread(channel.id)
+        );
+    }
+    println!("En ligne :");
+    for user in state.users() {
+        println!("  #{} {} ({:?})", user.user_id, user.nickname, user.role);
+    }
+}

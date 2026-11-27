@@ -40,6 +40,16 @@ enum Command {
         user_id: UserId,
         role: Role,
     },
+    Broadcast(ServerMessage),
+    SendTo {
+        user_id: UserId,
+        message: ServerMessage,
+    },
+    Disconnect {
+        user_id: UserId,
+        reason: DisconnectReason,
+        reply: oneshot::Sender<bool>,
+    },
     Shutdown,
 }
 
@@ -82,6 +92,37 @@ impl HubHandle {
         self.send(Command::SetRole { user_id, role }).await
     }
 
+    /// Diffuse un événement à toutes les sessions.
+    pub(crate) async fn broadcast(&self, message: ServerMessage) -> Result<(), HubClosed> {
+        self.send(Command::Broadcast(message)).await
+    }
+
+    /// Envoie un message à la seule session de cet utilisateur.
+    pub(crate) async fn send_to(
+        &self,
+        user_id: UserId,
+        message: ServerMessage,
+    ) -> Result<(), HubClosed> {
+        self.send(Command::SendTo { user_id, message }).await
+    }
+
+    /// Déconnecte un utilisateur avec cette raison ; `false` s'il était
+    /// hors ligne.
+    pub(crate) async fn disconnect(
+        &self,
+        user_id: UserId,
+        reason: DisconnectReason,
+    ) -> Result<bool, HubClosed> {
+        let (reply, response) = oneshot::channel();
+        self.send(Command::Disconnect {
+            user_id,
+            reason,
+            reply,
+        })
+        .await?;
+        response.await.map_err(|_| HubClosed)
+    }
+
     /// Prévient toutes les sessions de l'arrêt du serveur et les ferme.
     pub(crate) async fn shutdown(&self) -> Result<(), HubClosed> {
         self.send(Command::Shutdown).await
@@ -122,6 +163,16 @@ fn handle(roster: &mut Roster, command: Command) {
             if roster.set_role(user_id, role) {
                 roster.broadcast(None, &ServerMessage::RoleChanged { user_id, role });
             }
+        }
+        Command::Broadcast(message) => roster.broadcast(None, &message),
+        Command::SendTo { user_id, message } => roster.send_to(user_id, message),
+        Command::Disconnect {
+            user_id,
+            reason,
+            reply,
+        } => {
+            // Le demandeur a pu abandonner : la déconnexion a lieu quand même.
+            let _ = reply.send(roster.disconnect(user_id, reason));
         }
         Command::Shutdown => {
             let reason = DisconnectReason::ServerShutdown;

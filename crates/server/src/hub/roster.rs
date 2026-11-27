@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use disvoice_protocol::{OnlineUser, Role, ServerMessage, UserId};
+use disvoice_protocol::{DisconnectReason, OnlineUser, Role, ServerMessage, UserId};
 use tokio::sync::mpsc;
 
 /// File d'envoi d'une session.
@@ -103,6 +103,33 @@ impl Roster {
         users
     }
 
+    /// Envoie `message` à la seule session de `user_id`. Une session dont la
+    /// file est pleine ou fermée est retirée, et son départ diffusé.
+    pub(crate) fn send_to(&mut self, user_id: UserId, message: ServerMessage) {
+        let failed = self
+            .entries
+            .get(&user_id)
+            .is_some_and(|entry| entry.outbox.try_send(message).is_err());
+        if failed {
+            self.entries.remove(&user_id);
+            self.broadcast(Some(user_id), &ServerMessage::UserDisconnected { user_id });
+        }
+    }
+
+    /// Prévient la session de `user_id` de sa déconnexion, la retire et
+    /// diffuse son départ ; `false` si l'utilisateur est hors ligne.
+    pub(crate) fn disconnect(&mut self, user_id: UserId, reason: DisconnectReason) -> bool {
+        let Some(entry) = self.entries.remove(&user_id) else {
+            return false;
+        };
+        // La session peut déjà être fermée : elle part de toute façon.
+        let _ = entry
+            .outbox
+            .try_send(ServerMessage::Disconnected { reason });
+        self.broadcast(Some(user_id), &ServerMessage::UserDisconnected { user_id });
+        true
+    }
+
     /// Retire toutes les sessions ; leurs files se ferment.
     pub(crate) fn clear(&mut self) {
         self.entries.clear();
@@ -160,6 +187,42 @@ mod tests {
         assert!(!roster.leave(user(1).user_id, old.serial));
         assert!(roster.leave(user(1).user_id, new.serial));
         assert!(roster.users().is_empty());
+    }
+
+    #[test]
+    fn disconnect_warns_the_target_and_announces_its_departure() {
+        let mut roster = Roster::new(5);
+        let (target_tx, mut target_rx) = mpsc::channel(8);
+        let (other_tx, mut other_rx) = mpsc::channel(8);
+        roster.join(user(1), target_tx).unwrap();
+        roster.join(user(2), other_tx).unwrap();
+        let reason = DisconnectReason::Kicked;
+        assert!(roster.disconnect(user(1).user_id, reason));
+        assert!(!roster.disconnect(user(1).user_id, reason));
+        assert_eq!(
+            target_rx.try_recv().unwrap(),
+            ServerMessage::Disconnected { reason }
+        );
+        let gone = ServerMessage::UserDisconnected {
+            user_id: user(1).user_id,
+        };
+        assert_eq!(other_rx.try_recv().unwrap(), gone);
+        assert_eq!(roster.users(), vec![user(2)]);
+    }
+
+    #[test]
+    fn send_to_reaches_only_the_target() {
+        let mut roster = Roster::new(5);
+        let (first_tx, mut first_rx) = mpsc::channel(8);
+        let (second_tx, mut second_rx) = mpsc::channel(8);
+        roster.join(user(1), first_tx).unwrap();
+        roster.join(user(2), second_tx).unwrap();
+        let message = ServerMessage::UserDisconnected {
+            user_id: user(9).user_id,
+        };
+        roster.send_to(user(1).user_id, message.clone());
+        assert_eq!(first_rx.try_recv().unwrap(), message);
+        assert!(second_rx.try_recv().is_err());
     }
 
     #[test]

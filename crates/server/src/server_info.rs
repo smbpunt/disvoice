@@ -51,7 +51,8 @@ pub(crate) fn snapshot(
         categories: layout.categories,
         channels: layout.channels,
         users,
-        // La présence vocale (T2b) et les non-lus (T2a) s'ajouteront ici.
+        // La présence vocale (T2b) s'ajoutera ici ; les non-lus sont
+        // complétés par `chat::unread_for` à l'ouverture de session.
         voice_states: Vec::new(),
         unread: Vec::new(),
     }

@@ -1,0 +1,101 @@
+//! Traduction des messages du protocole en modifications de la disposition.
+
+use disvoice_protocol::ClientMessage;
+
+use super::plan::LayoutEdit;
+
+impl LayoutEdit {
+    /// Modification portée par un message de disposition ; `None` pour tout
+    /// autre message.
+    pub(crate) fn from_message(message: ClientMessage) -> Option<LayoutEdit> {
+        let edit = match message {
+            ClientMessage::CreateCategory { name } => LayoutEdit::CreateCategory { name },
+            ClientMessage::RenameCategory { category_id, name } => {
+                LayoutEdit::RenameCategory { category_id, name }
+            }
+            ClientMessage::MoveCategory {
+                category_id,
+                position,
+            } => LayoutEdit::MoveCategory {
+                category_id,
+                position,
+            },
+            ClientMessage::DeleteCategory { category_id } => {
+                LayoutEdit::DeleteCategory { category_id }
+            }
+            ClientMessage::CreateChannel {
+                category_id,
+                name,
+                channel_type,
+            } => LayoutEdit::CreateChannel {
+                category_id,
+                name,
+                channel_type,
+            },
+            ClientMessage::RenameChannel { channel_id, name } => {
+                LayoutEdit::RenameChannel { channel_id, name }
+            }
+            ClientMessage::MoveChannel {
+                channel_id,
+                category_id,
+                position,
+            } => LayoutEdit::MoveChannel {
+                channel_id,
+                category_id,
+                position,
+            },
+            ClientMessage::DeleteChannel { channel_id } => LayoutEdit::DeleteChannel { channel_id },
+            ClientMessage::SetChannelBitrate {
+                channel_id,
+                bitrate,
+            } => LayoutEdit::SetChannelBitrate {
+                channel_id,
+                bitrate,
+            },
+            ClientMessage::Auth { .. }
+            | ClientMessage::RedeemAdminToken { .. }
+            | ClientMessage::JoinVoice { .. }
+            | ClientMessage::LeaveVoice
+            | ClientMessage::SdpOffer { .. }
+            | ClientMessage::SdpAnswer { .. }
+            | ClientMessage::IceCandidate { .. }
+            | ClientMessage::SetSpeaking { .. }
+            | ClientMessage::SendMessage { .. }
+            | ClientMessage::EditMessage { .. }
+            | ClientMessage::DeleteMessage { .. }
+            | ClientMessage::FetchHistory { .. }
+            | ClientMessage::MarkRead { .. }
+            | ClientMessage::Kick { .. }
+            | ClientMessage::Ban { .. }
+            | ClientMessage::SetRole { .. }
+            | ClientMessage::SetServerName { .. }
+            | ClientMessage::SetServerPassword { .. } => return None,
+        };
+        Some(edit)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use disvoice_protocol::{ChannelId, Position};
+
+    #[test]
+    fn only_layout_messages_become_edits() {
+        let channel_id = ChannelId::new(3).unwrap();
+        let message = ClientMessage::MoveChannel {
+            channel_id,
+            category_id: None,
+            position: Position(1),
+        };
+        assert_eq!(
+            LayoutEdit::from_message(message),
+            Some(LayoutEdit::MoveChannel {
+                channel_id,
+                category_id: None,
+                position: Position(1)
+            })
+        );
+        assert_eq!(LayoutEdit::from_message(ClientMessage::LeaveVoice), None);
+    }
+}

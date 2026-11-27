@@ -1,5 +1,10 @@
 //! Binaire `disvoice-cli` : client Disvoice sans interface.
 
+mod admin;
+mod channels;
+mod chat;
+mod online;
+
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, bail};
@@ -41,6 +46,27 @@ enum Command {
     /// Gère l'identité locale.
     #[command(subcommand)]
     Identity(IdentityCommand),
+    /// Affiche le serveur ; gère catégories et canaux (admins).
+    Channels {
+        #[command(flatten)]
+        server: ServerArgs,
+        #[command(subcommand)]
+        command: channels::ChannelCommand,
+    },
+    /// Chat : envoyer, modifier, supprimer, historique, écoute.
+    Chat {
+        #[command(flatten)]
+        server: ServerArgs,
+        #[command(subcommand)]
+        command: chat::ChatCommand,
+    },
+    /// Modération et réglages du serveur (admins).
+    Admin {
+        #[command(flatten)]
+        server: ServerArgs,
+        #[command(subcommand)]
+        command: admin::AdminCommand,
+    },
 }
 
 #[derive(Debug, clap::Args)]
@@ -90,6 +116,9 @@ fn main() -> anyhow::Result<()> {
             let token = AdminToken::from_hex(&token).context("jeton invalide")?;
             run_online(&dir, &server, Some(token))
         }
+        Command::Channels { server, command } => channels::run(&dir, &server, command),
+        Command::Chat { server, command } => chat::run(&dir, &server, command),
+        Command::Admin { server, command } => admin::run(&dir, &server, command),
     }
 }
 

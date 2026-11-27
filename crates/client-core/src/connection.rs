@@ -24,6 +24,8 @@ use crate::identity::Identity;
 use crate::known_servers::{KnownServers, KnownServersError};
 use crate::tls::client_config;
 
+mod exchange;
+
 /// Délai maximal pour établir la connexion et s'authentifier.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 

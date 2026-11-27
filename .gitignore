@@ -16,3 +16,6 @@ known_servers.json
 .DS_Store
 .idea/
 .vscode/
+
+# Worktrees des agents
+/.claude/worktrees/

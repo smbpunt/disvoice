@@ -5,12 +5,16 @@
 
 #![warn(missing_docs)]
 
+mod administration;
 mod auth;
 mod bootstrap;
+mod chat;
 mod clock;
 mod config;
 mod files;
 mod hub;
+mod layout;
+mod moderation;
 mod net;
 mod random;
 mod rights;

@@ -1,13 +1,11 @@
 //! Rôles d'admin : jeton du premier démarrage (F42), admins du fichier de
-//! configuration (F50), droits sur les messages pas encore pris en charge.
+//! configuration (F50), droits vérifiés côté serveur.
 
 mod common;
 
 use common::{Client, config, start_server};
 use disvoice_client_core::ConnectionError;
-use disvoice_protocol::{
-    CategoryName, ChannelId, ClientMessage, ErrorCode, MessageBody, Role, ServerMessage,
-};
+use disvoice_protocol::{CategoryName, ClientMessage, ErrorCode, Role, ServerMessage};
 
 /// F42 : le premier qui saisit le jeton devient admin, le jeton est ensuite
 /// invalidé, et le rôle persiste.
@@ -106,8 +104,8 @@ async fn request_error(
 }
 
 /// Droits vérifiés à un seul endroit : un membre reçoit `forbidden` pour une
-/// action d'admin, et un message pas encore pris en charge répond
-/// `not_implemented` proprement.
+/// action d'admin, qu'un admin peut faire ; un message pas encore pris en
+/// charge répond `not_implemented` proprement.
 #[tokio::test]
 async fn unimplemented_messages_answer_typed_errors() {
     let data = tempfile::tempdir().unwrap();
@@ -126,22 +124,14 @@ async fn unimplemented_messages_answer_typed_errors() {
     let create = || ClientMessage::CreateCategory {
         name: CategoryName::new("Nouvelle").unwrap(),
     };
-    let send = ClientMessage::SendMessage {
-        channel_id: ChannelId::new(1).unwrap(),
-        body: MessageBody::new("bonjour").unwrap(),
-    };
     assert_eq!(
         request_error(&mut member, create()).await,
         ErrorCode::Forbidden
     );
-    assert_eq!(
-        request_error(&mut chief, create()).await,
-        ErrorCode::NotImplemented
-    );
-    assert_eq!(
-        request_error(&mut member, send).await,
-        ErrorCode::NotImplemented
-    );
+    chief
+        .create_category(CategoryName::new("Nouvelle").unwrap())
+        .await
+        .unwrap();
     assert_eq!(
         request_error(&mut member, ClientMessage::LeaveVoice).await,
         ErrorCode::NotImplemented

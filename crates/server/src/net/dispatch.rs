@@ -7,7 +7,9 @@ use disvoice_protocol::{AdminToken, ClientMessage, ErrorCode, Role, UserId};
 
 use super::{Context, internal};
 use crate::auth::admin_token::{RedeemError, redeem};
+use crate::layout;
 use crate::rights::{Action, authorize};
+use crate::{administration, chat, moderation};
 
 /// Ce que la session sait de son utilisateur.
 #[derive(Debug, Clone, Copy)]
@@ -30,7 +32,7 @@ pub(crate) async fn dispatch(
         ClientMessage::RedeemAdminToken { token } => {
             redeem_admin_token(context, caller, token).await
         }
-        ClientMessage::CreateCategory { .. }
+        message @ (ClientMessage::CreateCategory { .. }
         | ClientMessage::RenameCategory { .. }
         | ClientMessage::MoveCategory { .. }
         | ClientMessage::DeleteCategory { .. }
@@ -38,8 +40,8 @@ pub(crate) async fn dispatch(
         | ClientMessage::RenameChannel { .. }
         | ClientMessage::MoveChannel { .. }
         | ClientMessage::DeleteChannel { .. }
-        | ClientMessage::SetChannelBitrate { .. } => {
-            not_implemented(caller, Action::ManageChannels)
+        | ClientMessage::SetChannelBitrate { .. }) => {
+            layout::handle(context, caller, message).await
         }
         ClientMessage::JoinVoice { .. }
         | ClientMessage::LeaveVoice
@@ -47,19 +49,34 @@ pub(crate) async fn dispatch(
         | ClientMessage::SdpAnswer { .. }
         | ClientMessage::IceCandidate { .. }
         | ClientMessage::SetSpeaking { .. } => not_implemented(caller, Action::UseVoice),
-        ClientMessage::SendMessage { .. }
-        | ClientMessage::FetchHistory { .. }
-        | ClientMessage::MarkRead { .. } => not_implemented(caller, Action::Chat),
-        // Le droit dépend de l'auteur du message, connu après lecture en base.
-        ClientMessage::EditMessage { .. } | ClientMessage::DeleteMessage { .. } => {
-            Err(ErrorCode::NotImplemented)
+        ClientMessage::SendMessage { channel_id, body } => {
+            chat::send(context, caller, channel_id, body).await
         }
-        ClientMessage::Kick { .. } | ClientMessage::Ban { .. } => {
-            not_implemented(caller, Action::Moderate)
+        ClientMessage::EditMessage { message_id, body } => {
+            chat::edit(context, caller, message_id, body).await
         }
-        ClientMessage::SetRole { .. } => not_implemented(caller, Action::ManageRoles),
-        ClientMessage::SetServerName { .. } | ClientMessage::SetServerPassword { .. } => {
-            not_implemented(caller, Action::ManageServer)
+        ClientMessage::DeleteMessage { message_id } => {
+            chat::delete(context, caller, message_id).await
+        }
+        ClientMessage::FetchHistory { channel_id, before } => {
+            chat::history(context, caller, channel_id, before).await
+        }
+        ClientMessage::MarkRead {
+            channel_id,
+            message_id,
+        } => chat::mark_read(context, caller, channel_id, message_id).await,
+        ClientMessage::Kick { user_id } => moderation::kick(context, caller, user_id).await,
+        ClientMessage::Ban { user_id, duration } => {
+            moderation::ban(context, caller, user_id, duration).await
+        }
+        ClientMessage::SetRole { user_id, role } => {
+            moderation::set_role(context, caller, user_id, role).await
+        }
+        ClientMessage::SetServerName { name } => {
+            administration::set_server_name(context, caller, name).await
+        }
+        ClientMessage::SetServerPassword { password } => {
+            administration::set_server_password(context, caller, password).await
         }
     }
 }

@@ -18,7 +18,7 @@ fn position_from_sql(value: i64) -> Result<Position, StoreError> {
     decode(u32::try_from(value)).map(Position)
 }
 
-fn kind_to_sql(kind: ChannelKind) -> (&'static str, Option<u32>) {
+pub(super) fn kind_to_sql(kind: ChannelKind) -> (&'static str, Option<u32>) {
     match kind {
         ChannelKind::Voice { bitrate } => ("voice", Some(bitrate.kbps())),
         ChannelKind::Text => ("text", None),

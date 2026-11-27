@@ -1,5 +1,11 @@
 //! Stockage en mémoire, pour tester la logique sans SQLite.
 
+mod chat;
+mod layout;
+mod moderation;
+
+use std::collections::HashMap;
+
 use disvoice_protocol::{
     AdminToken, BanExpiry, CategoryId, CategoryInfo, ChannelId, ChannelInfo, Id, Nickname,
     NicknameKey, Position, PublicKey, Role, Timestamp, UserId,
@@ -19,6 +25,10 @@ pub(crate) struct MemoryStore {
     settings: Option<ServerSettings>,
     admin_token: Option<AdminToken>,
     layout: Layout,
+    messages: Vec<chat::StoredMessage>,
+    read_states: HashMap<(UserId, ChannelId), disvoice_protocol::MessageId>,
+    /// Plus grand identifiant de message supprimé, pour ne jamais le réutiliser.
+    highest_deleted_message_id: u64,
 }
 
 impl MemoryStore {

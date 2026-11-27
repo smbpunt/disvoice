@@ -176,12 +176,13 @@ async fn admit(
         .await
         .map_err(internal)?
         .map_err(internal)?;
-    let server = snapshot(
+    let mut server = snapshot(
         settings,
         layout,
         ticket.users,
         context.config.default_bitrate,
     );
+    server.unread = crate::chat::unread_for(context, user.user_id).await?;
     let welcome = ServerMessage::Welcome {
         user_id: user.user_id,
         role: user.role,

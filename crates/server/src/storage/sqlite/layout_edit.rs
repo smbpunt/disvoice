@@ -1,0 +1,135 @@
+//! Écriture des catégories et des canaux.
+
+use disvoice_protocol::{CategoryId, CategoryInfo, CategoryName, ChannelId, ChannelInfo, Position};
+use rusqlite::params;
+
+use super::layout::kind_to_sql;
+use super::{SqliteStore, id_from_sql, id_to_sql};
+use crate::layout::{CategoryWriter, ChannelDraft, ChannelWriter};
+use crate::storage::StoreError;
+
+fn position_to_sql(position: Position) -> i64 {
+    i64::from(position.0)
+}
+
+impl CategoryWriter for SqliteStore {
+    fn insert_category(
+        &mut self,
+        name: &CategoryName,
+        position: Position,
+    ) -> Result<CategoryId, StoreError> {
+        self.connection.execute(
+            "INSERT INTO categories (name, position) VALUES (?1, ?2)",
+            params![name.as_str(), position_to_sql(position)],
+        )?;
+        id_from_sql(self.connection.last_insert_rowid())
+    }
+
+    fn save_categories(&mut self, categories: &[CategoryInfo]) -> Result<(), StoreError> {
+        let transaction = self.connection.transaction()?;
+        for category in categories {
+            transaction.execute(
+                "UPDATE categories SET name = ?2, position = ?3 WHERE id = ?1",
+                params![
+                    id_to_sql(category.id)?,
+                    category.name.as_str(),
+                    position_to_sql(category.position)
+                ],
+            )?;
+        }
+        transaction.commit()?;
+        Ok(())
+    }
+
+    fn delete_category(&mut self, id: CategoryId) -> Result<(), StoreError> {
+        self.connection
+            .execute("DELETE FROM categories WHERE id = ?1", [id_to_sql(id)?])?;
+        Ok(())
+    }
+}
+
+impl ChannelWriter for SqliteStore {
+    fn insert_channel(&mut self, draft: &ChannelDraft) -> Result<ChannelId, StoreError> {
+        let (kind, bitrate) = kind_to_sql(draft.kind);
+        let category = draft.category_id.map(id_to_sql).transpose()?;
+        self.connection.execute(
+            "INSERT INTO channels (category_id, name, kind, bitrate_kbps, position)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                category,
+                draft.name.as_str(),
+                kind,
+                bitrate,
+                position_to_sql(draft.position)
+            ],
+        )?;
+        id_from_sql(self.connection.last_insert_rowid())
+    }
+
+    fn save_channels(&mut self, channels: &[ChannelInfo]) -> Result<(), StoreError> {
+        let transaction = self.connection.transaction()?;
+        for channel in channels {
+            let (kind, bitrate) = kind_to_sql(channel.kind);
+            let category = channel.category_id.map(id_to_sql).transpose()?;
+            transaction.execute(
+                "UPDATE channels SET category_id = ?2, name = ?3, kind = ?4,
+                 bitrate_kbps = ?5, position = ?6 WHERE id = ?1",
+                params![
+                    id_to_sql(channel.id)?,
+                    category,
+                    channel.name.as_str(),
+                    kind,
+                    bitrate,
+                    position_to_sql(channel.position)
+                ],
+            )?;
+        }
+        transaction.commit()?;
+        Ok(())
+    }
+
+    fn delete_channel(&mut self, id: ChannelId) -> Result<(), StoreError> {
+        // Messages et non-lus partent avec le canal (ON DELETE CASCADE).
+        self.connection
+            .execute("DELETE FROM channels WHERE id = ?1", [id_to_sql(id)?])?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::server_info::LayoutStore;
+    use disvoice_protocol::{Bitrate, ChannelKind, ChannelName};
+
+    #[test]
+    fn categories_and_channels_are_written_and_deleted() {
+        let mut store = SqliteStore::open_in_memory().unwrap();
+        let category = store
+            .insert_category(&CategoryName::new("Jeux").unwrap(), Position(0))
+            .unwrap();
+        let draft = ChannelDraft {
+            category_id: Some(category),
+            name: ChannelName::new("vocal").unwrap(),
+            kind: ChannelKind::Voice {
+                bitrate: Bitrate::DEFAULT,
+            },
+            position: Position(0),
+        };
+        let channel = store.insert_channel(&draft).unwrap();
+        let mut info = store.layout().unwrap().channels[0].clone();
+        assert_eq!(info.id, channel);
+        info.kind = ChannelKind::Voice {
+            bitrate: Bitrate::from_kbps(128).unwrap(),
+        };
+        info.category_id = None;
+        store.save_channels(&[info.clone()]).unwrap();
+        assert_eq!(store.layout().unwrap().channels, [info]);
+        store.delete_category(category).unwrap();
+        store.delete_channel(channel).unwrap();
+        assert_eq!(
+            store.layout().unwrap(),
+            crate::server_info::Layout::default()
+        );
+    }
+}

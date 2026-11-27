@@ -39,7 +39,7 @@ fn user_from_row((id, key, nickname, role): UserRow) -> Result<UserRecord, Store
 }
 
 impl SqliteStore {
-    fn user_where(
+    pub(super) fn user_where(
         &self,
         condition: &str,
         value: &dyn rusqlite::ToSql,

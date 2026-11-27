@@ -273,4 +273,12 @@ Pendant l'authentification, toute erreur est suivie de la fermeture de la connex
 
 ## État d'implémentation
 
-Le protocole ci-dessus est complet pour la V1. Le serveur actuel (tâche T1) implémente la connexion, l'authentification, le jeton admin, `ack`, `welcome` (sans présence vocale ni non-lus) et la diffusion de `user_connected`, `user_disconnected`, `role_changed` et `disconnected`. Les autres requêtes vérifient déjà les droits (`forbidden` pour un membre sur une action d'admin) puis répondent `not_implemented`.
+Le protocole ci-dessus est complet pour la V1. Le serveur implémente la connexion, l'authentification, le jeton admin (T1), puis les catégories et canaux, le débit par canal, le chat, la modération et l'administration (T2a), avec les non-lus dans `welcome`. Les requêtes vocales vérifient déjà les droits puis répondent `not_implemented`.
+
+Précisions de comportement (T2a) :
+
+- **Non-lus** : ses propres messages ne comptent jamais ; `mark_read` vers un message plus ancien que le dernier lu est sans effet ; un message d'un autre canal donne `not_found`.
+- **`kick`** : vise un utilisateur connecté ; hors ligne, `not_found`.
+- **`kick` et `ban` de soi-même** : `invalid_state`.
+- **`ban`** : une identité connue hors ligne peut être bannie ; un nouveau `ban` remplace le précédent.
+- **`set_role` sur un admin du fichier de configuration** : le rôle demandé est enregistré, mais `role_changed` annonce le rôle effectif `admin`. Pour un utilisateur hors ligne, rien n'est diffusé ; il reçoit son rôle dans `welcome`.

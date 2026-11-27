@@ -35,7 +35,7 @@ Une tâche = un agent. Les tâches d'une même étape touchent des fichiers disj
 
 ### Étape 2 — Fonctions serveur (2 agents)
 
-- [ ] **T2a** — Canaux, catégories, rôles, modération, chat : F10, F11, F13, F30–F35, F40 (côté serveur), F41, tableau des rôles. API correspondante dans `client-core`, commandes dans `client-cli`, tests d'intégration (dont historique conservé après redémarrage).
+- [x] **T2a** — Canaux, catégories, rôles, modération, chat : F10, F11, F13, F30–F35, F40 (côté serveur), F41, tableau des rôles. API correspondante dans `client-core`, commandes dans `client-cli`, tests d'intégration (dont historique conservé après redémarrage).
 - [ ] **T2b** — Vocal : relais str0m dans le serveur, transport vocal dans `client-core`, présence dans les canaux vocaux (F12), débit par canal (F26), indicateur « qui parle » côté protocole (F25). `client-cli` envoie et reçoit des trames Opus synthétiques. Test d'intégration : trois clients dans un canal, chacun reçoit l'audio des deux autres.
 
 ### Étape 3 — Audio client et exploitation (2 agents)
@@ -67,6 +67,7 @@ Le chef d'orchestre (session principale) ne code pas les tâches lui-même :
 - **T1** — Pseudo unique sans tenir compte de la casse. Une seule session par identité : une nouvelle connexion remplace l'ancienne.
 - **T1** — Limite par IP : 5 échecs par minute. Pas de message de débannissement (absent de la spec).
 - **T1** — Les admins listés dans le TOML restent admins, même après une rétrogradation depuis le client.
+- **T2a** — Ses propres messages ne comptent pas comme non-lus. Un admin ne peut ni s'expulser ni se bannir lui-même. Expulser un utilisateur hors ligne répond `not_found`. Personne ne modifie le message d'un autre, admin compris.
 - **Étapes 2 et 3** — Les deux agents en parallèle travaillent chacun dans un worktree git ; le chef d'orchestre fusionne leurs diffs avant vérification.
 
 ## Ce qui ne pourra pas être vérifié automatiquement

@@ -1,6 +1,9 @@
 //! Implémentation SQLite des traits de stockage.
 
+mod chat;
 mod layout;
+mod layout_edit;
+mod moderation;
 mod settings;
 mod users;
 

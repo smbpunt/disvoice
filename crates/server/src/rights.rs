@@ -1,8 +1,28 @@
 //! Vérification des droits : le seul endroit qui décide si un rôle peut
-//! faire une action (tableau des rôles de la spec). Les droits sur les
-//! messages d'autrui (modifier, supprimer) s'ajouteront ici avec le chat.
+//! faire une action (tableau des rôles de la spec), y compris sur les
+//! messages selon qu'ils sont ceux de l'appelant ou d'un autre.
 
-use disvoice_protocol::{ErrorCode, Role};
+use disvoice_protocol::{ErrorCode, Role, UserId};
+
+/// À qui appartient le message visé, du point de vue de l'appelant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Ownership {
+    /// Message de l'appelant.
+    Own,
+    /// Message d'un autre utilisateur.
+    Others,
+}
+
+impl Ownership {
+    /// Propriété d'un message écrit par `author`, vue par `caller`.
+    pub(crate) fn of(caller: UserId, author: UserId) -> Self {
+        if caller == author {
+            Ownership::Own
+        } else {
+            Ownership::Others
+        }
+    }
+}
 
 /// Action soumise à autorisation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,6 +39,10 @@ pub(crate) enum Action {
     ManageRoles,
     /// Changer le nom ou le mot de passe du serveur.
     ManageServer,
+    /// Modifier un message (F33).
+    EditMessage(Ownership),
+    /// Supprimer un message (F33, F34).
+    DeleteMessage(Ownership),
 }
 
 /// Action refusée pour ce rôle.
@@ -40,10 +64,17 @@ impl From<Denied> for ErrorCode {
 /// Le rôle `role` peut-il faire `action` ?
 pub(crate) fn is_allowed(role: Role, action: Action) -> bool {
     match action {
-        Action::UseVoice | Action::Chat => true,
-        Action::ManageChannels | Action::Moderate | Action::ManageRoles | Action::ManageServer => {
-            role == Role::Admin
-        }
+        Action::UseVoice
+        | Action::Chat
+        | Action::EditMessage(Ownership::Own)
+        | Action::DeleteMessage(Ownership::Own) => true,
+        // Personne ne modifie le message d'un autre, pas même un admin.
+        Action::EditMessage(Ownership::Others) => false,
+        Action::ManageChannels
+        | Action::Moderate
+        | Action::ManageRoles
+        | Action::ManageServer
+        | Action::DeleteMessage(Ownership::Others) => role == Role::Admin,
     }
 }
 
@@ -56,16 +87,32 @@ pub(crate) fn authorize(role: Role, action: Action) -> Result<(), Denied> {
     }
 }
 
+/// Autorise une action sur un message écrit par `author`.
+pub(crate) fn authorize_on_message(
+    role: Role,
+    caller: UserId,
+    author: UserId,
+    action: fn(Ownership) -> Action,
+) -> Result<(), Denied> {
+    authorize(role, action(Ownership::of(caller, author)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const EVERYONE: [Action; 2] = [Action::UseVoice, Action::Chat];
-    const ADMIN_ONLY: [Action; 4] = [
+    const EVERYONE: [Action; 4] = [
+        Action::UseVoice,
+        Action::Chat,
+        Action::EditMessage(Ownership::Own),
+        Action::DeleteMessage(Ownership::Own),
+    ];
+    const ADMIN_ONLY: [Action; 5] = [
         Action::ManageChannels,
         Action::Moderate,
         Action::ManageRoles,
         Action::ManageServer,
+        Action::DeleteMessage(Ownership::Others),
     ];
 
     #[test]
@@ -78,6 +125,26 @@ mod tests {
             assert!(!is_allowed(Role::Member, action), "{action:?}");
             assert!(is_allowed(Role::Admin, action), "{action:?}");
         }
+    }
+
+    #[test]
+    fn nobody_edits_the_message_of_another() {
+        for role in [Role::Member, Role::Admin] {
+            assert!(!is_allowed(role, Action::EditMessage(Ownership::Others)));
+        }
+    }
+
+    #[test]
+    fn message_rights_depend_on_the_author() {
+        let alice = UserId::new(1).unwrap();
+        let bob = UserId::new(2).unwrap();
+        assert_eq!(Ownership::of(alice, alice), Ownership::Own);
+        assert_eq!(Ownership::of(alice, bob), Ownership::Others);
+        assert!(authorize_on_message(Role::Member, alice, alice, Action::EditMessage).is_ok());
+        assert!(authorize_on_message(Role::Member, alice, bob, Action::EditMessage).is_err());
+        assert!(authorize_on_message(Role::Member, alice, bob, Action::DeleteMessage).is_err());
+        assert!(authorize_on_message(Role::Admin, alice, bob, Action::DeleteMessage).is_ok());
+        assert!(authorize_on_message(Role::Admin, alice, bob, Action::EditMessage).is_err());
     }
 
     #[test]

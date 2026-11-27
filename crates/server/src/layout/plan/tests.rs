@@ -1,0 +1,190 @@
+use super::*;
+
+fn category(id: u64, position: u32) -> CategoryInfo {
+    CategoryInfo {
+        id: CategoryId::new(id).unwrap(),
+        name: CategoryName::new(format!("cat{id}")).unwrap(),
+        position: Position(position),
+    }
+}
+
+fn channel(id: u64, category: Option<u64>, position: u32) -> ChannelInfo {
+    ChannelInfo {
+        id: ChannelId::new(id).unwrap(),
+        category_id: category.map(|id| CategoryId::new(id).unwrap()),
+        name: ChannelName::new(format!("chan{id}")).unwrap(),
+        kind: ChannelKind::Text,
+        position: Position(position),
+    }
+}
+
+/// Hors catégorie : canal 1 ; catégorie 1 : canaux 2, 3, 4 ; catégorie 2 : canal 5.
+fn layout() -> Layout {
+    Layout {
+        categories: vec![category(1, 0), category(2, 1)],
+        channels: vec![
+            channel(1, None, 0),
+            channel(2, Some(1), 0),
+            channel(3, Some(1), 1),
+            channel(4, Some(1), 2),
+            channel(5, Some(2), 0),
+        ],
+    }
+}
+
+fn cat(id: u64) -> CategoryId {
+    CategoryId::new(id).unwrap()
+}
+
+fn chan(id: u64) -> ChannelId {
+    ChannelId::new(id).unwrap()
+}
+
+fn run(edit: LayoutEdit) -> Result<Vec<Step>, LayoutError> {
+    plan(&layout(), edit, Bitrate::DEFAULT)
+}
+
+#[test]
+fn insert_at_clamps_to_the_end() {
+    assert_eq!(insert_at(vec![1, 2], 9, Position(0)), [9, 1, 2]);
+    assert_eq!(insert_at(vec![1, 2], 9, Position(1)), [1, 9, 2]);
+    assert_eq!(insert_at(vec![1, 2], 9, Position(99)), [1, 2, 9]);
+}
+
+#[test]
+fn new_category_and_channel_go_last() {
+    let name = CategoryName::new("Nouvelle").unwrap();
+    let steps = run(LayoutEdit::CreateCategory { name: name.clone() }).unwrap();
+    let position = Position(2);
+    assert_eq!(steps, [Step::InsertCategory { name, position }]);
+    let name = ChannelName::new("vocal").unwrap();
+    let edit = LayoutEdit::CreateChannel {
+        category_id: Some(cat(1)),
+        name: name.clone(),
+        channel_type: ChannelType::Voice,
+    };
+    let expected = Step::InsertChannel {
+        category_id: Some(cat(1)),
+        name,
+        kind: ChannelKind::Voice {
+            bitrate: Bitrate::DEFAULT,
+        },
+        position: Position(3),
+    };
+    assert_eq!(run(edit).unwrap(), [expected]);
+}
+
+#[test]
+fn unknown_ids_are_not_found() {
+    let name = ChannelName::new("x").unwrap();
+    let unknown_category = LayoutEdit::CreateChannel {
+        category_id: Some(cat(9)),
+        name: name.clone(),
+        channel_type: ChannelType::Text,
+    };
+    assert_eq!(run(unknown_category), Err(LayoutError::NotFound));
+    let unknown_channel = LayoutEdit::RenameChannel {
+        channel_id: chan(9),
+        name,
+    };
+    assert_eq!(run(unknown_channel), Err(LayoutError::NotFound));
+    let delete = LayoutEdit::DeleteCategory {
+        category_id: cat(9),
+    };
+    assert_eq!(run(delete), Err(LayoutError::NotFound));
+}
+
+#[test]
+fn moving_a_category_shifts_the_others() {
+    let edit = LayoutEdit::MoveCategory {
+        category_id: cat(2),
+        position: Position(0),
+    };
+    let expected = vec![category(2, 0), category(1, 1)];
+    assert_eq!(run(edit).unwrap(), [Step::SaveCategories(expected)]);
+}
+
+#[test]
+fn moving_a_channel_within_its_category() {
+    let edit = LayoutEdit::MoveChannel {
+        channel_id: chan(4),
+        category_id: Some(cat(1)),
+        position: Position(0),
+    };
+    let expected = vec![
+        channel(4, Some(1), 0),
+        channel(2, Some(1), 1),
+        channel(3, Some(1), 2),
+    ];
+    assert_eq!(run(edit).unwrap(), [Step::SaveChannels(expected)]);
+}
+
+#[test]
+fn moving_a_channel_to_another_category_closes_the_gap() {
+    let edit = LayoutEdit::MoveChannel {
+        channel_id: chan(2),
+        category_id: Some(cat(2)),
+        position: Position(50),
+    };
+    let expected = vec![
+        channel(2, Some(2), 1),
+        channel(3, Some(1), 0),
+        channel(4, Some(1), 1),
+    ];
+    assert_eq!(run(edit).unwrap(), [Step::SaveChannels(expected)]);
+}
+
+#[test]
+fn deleting_a_category_moves_its_channels_out() {
+    let steps = run(LayoutEdit::DeleteCategory {
+        category_id: cat(1),
+    })
+    .unwrap();
+    let orphans = vec![
+        channel(2, None, 1),
+        channel(3, None, 2),
+        channel(4, None, 3),
+    ];
+    assert_eq!(
+        steps,
+        [
+            Step::SaveChannels(orphans),
+            Step::DeleteCategory(cat(1)),
+            Step::SaveCategories(vec![category(2, 0)]),
+        ]
+    );
+}
+
+#[test]
+fn deleting_a_channel_renumbers_its_siblings() {
+    let steps = run(LayoutEdit::DeleteChannel {
+        channel_id: chan(2),
+    })
+    .unwrap();
+    let renumbered = vec![channel(3, Some(1), 0), channel(4, Some(1), 1)];
+    assert_eq!(
+        steps,
+        [Step::DeleteChannel(chan(2)), Step::SaveChannels(renumbered)]
+    );
+}
+
+#[test]
+fn bitrate_applies_to_voice_channels_only() {
+    let bitrate = Bitrate::from_kbps(96).unwrap();
+    let edit = LayoutEdit::SetChannelBitrate {
+        channel_id: chan(1),
+        bitrate,
+    };
+    assert_eq!(run(edit), Err(LayoutError::NotVoice));
+    let voice = ChannelKind::Voice {
+        bitrate: Bitrate::DEFAULT,
+    };
+    assert_eq!(
+        with_bitrate(voice, bitrate),
+        Ok(ChannelKind::Voice { bitrate })
+    );
+    assert_eq!(
+        ErrorCode::from(LayoutError::NotVoice),
+        ErrorCode::InvalidState
+    );
+}
