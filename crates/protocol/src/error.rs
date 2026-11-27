@@ -108,8 +108,6 @@ pub enum ErrorCode {
     InvalidState,
     /// Jeton admin incorrect ou déjà utilisé (F42).
     InvalidAdminToken,
-    /// Message reconnu mais pas encore pris en charge par ce serveur.
-    NotImplemented,
     /// Erreur interne du serveur.
     Internal,
 }

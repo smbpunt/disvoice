@@ -9,7 +9,7 @@ use super::{Client, channel, server, shown};
 use crate::app::intent::{AdminIntent, AdminTab, BanChoice, Field, Intent, Step};
 use crate::app::view::{AdminView, AppView, ChannelKindView, MainView, ModalView};
 
-fn admin_view(view: &AppView) -> Option<&AdminView> {
+pub(super) fn admin_view(view: &AppView) -> Option<&AdminView> {
     match &view.modal {
         Some(ModalView::Admin(admin)) => Some(admin),
         _ => None,
@@ -25,7 +25,7 @@ fn token_error(view: &AppView) -> Option<&str> {
 
 /// Devient admin par le jeton du premier démarrage ; un jeton faux est
 /// refusé lisiblement.
-async fn redeem(client: &mut Client, token: &str) {
+pub(super) async fn redeem(client: &mut Client, token: &str) {
     client.send(Intent::OpenAdminToken);
     client.send(Intent::Edit(Field::AdminToken, "00".repeat(16)));
     client.send(Intent::RedeemToken);
@@ -94,18 +94,28 @@ async fn create_voice_channel_and_raise_bitrate(alice: &mut Client, bob: &mut Cl
         .await;
 }
 
-/// F41 : bannit Bob pour deux heures ; il est déconnecté avec la date de fin.
-async fn ban_for_two_hours(alice: &mut Client, bob: &mut Client) {
-    alice.send(Intent::Admin(AdminIntent::ShowTab(AdminTab::Members)));
-    let view = alice
-        .wait("Bob parmi les membres", |view| {
-            admin_view(view).is_some_and(|admin| admin.members.iter().any(|m| m.nickname == "bob"))
+/// Identifiant d'un membre en ligne, lu dans le menu d'administration
+/// (laissé ouvert sur l'onglet des membres).
+pub(super) async fn member_id(admin: &mut Client, nickname: &str) -> UserId {
+    admin.send(Intent::Admin(AdminIntent::Open));
+    admin.send(Intent::Admin(AdminIntent::ShowTab(AdminTab::Members)));
+    let view = admin
+        .wait("membre en ligne", |view| {
+            admin_view(view).is_some_and(|panel| {
+                panel.tab == AdminTab::Members
+                    && panel.members.iter().any(|m| m.nickname == nickname)
+            })
         })
         .await;
-    let bob_id = admin_view(&view)
-        .and_then(|admin| admin.members.iter().find(|m| m.nickname == "bob"))
-        .expect("bob")
-        .id;
+    admin_view(&view)
+        .and_then(|panel| panel.members.iter().find(|m| m.nickname == nickname))
+        .expect("membre")
+        .id
+}
+
+/// F41 : bannit Bob pour deux heures ; il est déconnecté avec la date de fin.
+async fn ban_for_two_hours(alice: &mut Client, bob: &mut Client) {
+    let bob_id = member_id(alice, "bob").await;
     alice.send(Intent::Admin(AdminIntent::StartBan(bob_id)));
     alice.send(Intent::Admin(AdminIntent::SelectBan(BanChoice::Custom)));
     alice.send(Intent::Edit(Field::BanDuration, "2h".into()));
@@ -189,11 +199,23 @@ async fn exported_identity_imported_elsewhere_is_the_same_user() {
         .await;
     alice.shutdown().await;
 
-    // Un autre poste, avec sa propre identité générée au lancement.
+    // Un autre poste, avec sa propre identité générée au lancement, où le
+    // serveur est déjà enregistré sous le pseudo « carol ».
     let mut carol = Client::launch().await;
+    carol.add_server(&server, "carol").await;
     import_identity(&mut carol, &file).await;
     carol.send(Intent::Cancel);
-    // Le pseudo reste lié à l'identité (F04) : c'est bien celui d'Alice.
+    // « carol » reste lié à l'ancienne identité (F04) : la reconnexion est
+    // refusée et l'écran dit quoi faire.
+    let view = carol
+        .wait("pseudo refusé, expliqué", |view| {
+            view.servers
+                .iter()
+                .any(|item| item.status.contains("importé une identité"))
+        })
+        .await;
+    carol.send(Intent::RemoveServer(view.servers[0].id));
+    // Le pseudo de l'identité importée : c'est bien celui d'Alice.
     carol.add_server(&server, "alice").await;
     carol
         .wait("même rôle qu'Alice", |view| {

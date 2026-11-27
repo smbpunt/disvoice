@@ -9,6 +9,9 @@
 //! attente dans le tampon. Le changement de fréquence se fait côté thread de
 //! traitement.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use rtrb::{Consumer, Producer, RingBuffer};
 use serde::{Deserialize, Serialize};
 
@@ -101,12 +104,17 @@ pub(crate) fn capture_ring(
 pub(crate) struct PlaybackSource {
     consumer: Consumer<f32>,
     channels: usize,
+    /// Plus grand appel vu, partagé avec [`PlaybackLink::period`].
+    period: Arc<AtomicUsize>,
 }
 
 impl PlaybackSource {
     /// Remplit un tampon entrelacé, le même échantillon sur chaque canal ;
     /// du silence si le thread de traitement est en retard.
     pub(crate) fn fill<T: Copy>(&mut self, data: &mut [T], from_f32: fn(f32) -> T) {
+        // Opération atomique sans attente : permise dans le rappel.
+        self.period
+            .fetch_max(data.len() / self.channels, Ordering::Relaxed);
         for frame in data.chunks_exact_mut(self.channels) {
             let sample = from_f32(self.consumer.pop().unwrap_or(0.0));
             frame.fill(sample);
@@ -118,6 +126,7 @@ impl PlaybackSource {
 pub(crate) struct PlaybackLink {
     pub(crate) producer: Producer<f32>,
     pub(crate) sample_rate: u32,
+    period: Arc<AtomicUsize>,
     _stream: StreamGuard,
 }
 
@@ -125,6 +134,12 @@ impl PlaybackLink {
     /// Échantillons en attente de lecture.
     pub(crate) fn queued(&self) -> usize {
         self.producer.buffer().capacity() - self.producer.slots()
+    }
+
+    /// Plus grand nombre d'échantillons (par canal) demandés d'un coup par
+    /// le rappel du haut-parleur ; 0 avant le premier appel.
+    pub(crate) fn period(&self) -> usize {
+        self.period.load(Ordering::Relaxed)
     }
 }
 
@@ -135,13 +150,16 @@ pub(crate) fn playback_ring(
     channels: u16,
 ) -> (PlaybackSource, impl FnOnce(StreamGuard) -> PlaybackLink) {
     let (producer, consumer) = RingBuffer::new(ring_capacity(sample_rate));
+    let period = Arc::new(AtomicUsize::new(0));
     let source = PlaybackSource {
         consumer,
         channels: usize::from(channels.max(1)),
+        period: Arc::clone(&period),
     };
     let link = move |stream| PlaybackLink {
         producer,
         sample_rate,
+        period,
         _stream: stream,
     };
     (source, link)
@@ -194,5 +212,9 @@ mod tests {
         source.fill(&mut out, |sample| (sample * 32_767.0) as i16);
         assert_eq!(out, [8_191, 8_191, 0, 0]);
         assert_eq!(link.queued(), 0);
+        // Le plus gros appel du rappel est retenu, par canal.
+        assert_eq!(link.period(), 2);
+        source.fill(&mut [0i16; 2], |sample| sample as i16);
+        assert_eq!(link.period(), 2);
     }
 }

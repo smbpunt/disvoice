@@ -64,6 +64,16 @@ pub(crate) struct SendError;
 mod tests {
     use super::*;
 
+    /// Au-delà de 64 Kio, tungstenite refuse le message et la session se
+    /// ferme (`Incoming::Closed`).
+    #[test]
+    fn incoming_messages_are_capped_at_64_kib() {
+        let config = websocket_config();
+        assert_eq!(config.max_message_size, Some(MAX_FRAME_BYTES));
+        assert_eq!(config.max_frame_size, Some(MAX_FRAME_BYTES));
+        assert_eq!(MAX_FRAME_BYTES, 64 * 1024);
+    }
+
     #[test]
     fn decode_distinguishes_valid_and_malformed() {
         assert!(matches!(

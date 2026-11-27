@@ -1,5 +1,5 @@
-//! Limites du serveur : tentatives de connexion par IP et nombre maximum
-//! d'utilisateurs connectés.
+//! Limites du serveur : tentatives de connexion par IP, nombre maximum
+//! d'utilisateurs connectés et cadence des requêtes d'une session.
 
 mod common;
 
@@ -126,5 +126,28 @@ async fn max_users_is_enforced() {
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
     }
     assert!(admitted);
+    server.shutdown().await;
+}
+
+/// Anti-inondation : au-delà d'une rafale de 40 trames, une session est
+/// ramenée à 10 requêtes par seconde ; ses requêtes restent toutes servies.
+#[tokio::test]
+async fn a_flooding_session_is_slowed_down_not_refused() {
+    let data = tempfile::tempdir().unwrap();
+    let server = start_server(config(""), data.path()).await;
+    let mut alice = Client::new()
+        .connect(server.local_addr(), "alice", None)
+        .await
+        .unwrap();
+    let start = std::time::Instant::now();
+    for _ in 0..60 {
+        alice.leave_voice().await.expect("requête servie");
+    }
+    // 20 requêtes au-delà de la rafale, à 100 ms d'écart.
+    let elapsed = start.elapsed();
+    assert!(
+        elapsed >= std::time::Duration::from_millis(1800),
+        "{elapsed:?}"
+    );
     server.shutdown().await;
 }

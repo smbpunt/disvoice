@@ -3,6 +3,7 @@
 //! n'est ouvert.
 
 mod admin;
+mod moderation;
 mod voice;
 
 use std::path::Path;

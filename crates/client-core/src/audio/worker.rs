@@ -22,8 +22,10 @@ use super::{AudioError, BLOCK_SAMPLES, IncomingFrame, OutgoingFrame, SAMPLE_RATE
 /// Pause entre deux étapes.
 const POLL: Duration = Duration::from_millis(2);
 
-/// Audio gardé d'avance pour le haut-parleur, en ms.
-const OUTPUT_LEAD_MS: u32 = 30;
+/// Audio gardé d'avance pour le haut-parleur, en ms, au-delà du plus gros
+/// appel de son rappel : couvre le rythme de ce thread ([`POLL`]) et ses
+/// retards. Plus d'avance retarderait la voix d'autant (délai bouche-oreille).
+const OUTPUT_MARGIN_MS: u32 = 10;
 
 /// Ordre du moteur au thread de traitement.
 pub(crate) enum Command {
@@ -101,21 +103,23 @@ struct OutputPath {
     link: PlaybackLink,
     resampler: Resampler,
     converted: Vec<f32>,
-    lead: usize,
+    margin: usize,
 }
 
 impl OutputPath {
     fn new(link: PlaybackLink) -> Self {
         Self {
             resampler: Resampler::new(SAMPLE_RATE, link.sample_rate),
-            lead: (link.sample_rate * OUTPUT_LEAD_MS / 1000) as usize,
+            margin: (link.sample_rate * OUTPUT_MARGIN_MS / 1000) as usize,
             link,
             converted: Vec::new(),
         }
     }
 
+    /// Le haut-parleur doit toujours trouver de quoi remplir son prochain
+    /// appel, mais pas davantage : chaque échantillon d'avance est du délai.
     fn needs_more(&self) -> bool {
-        self.link.queued() < self.lead
+        self.link.queued() < self.link.period() + self.margin
     }
 
     fn write(&mut self, frame: &[f32]) {

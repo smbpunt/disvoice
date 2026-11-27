@@ -56,7 +56,9 @@ async fn message_reaches_others_within_500_ms() {
         let started = Instant::now();
         alice.send_message(channel.id, body("salut")).await.unwrap();
         let received = created(&mut bob).await;
-        assert!(started.elapsed() < Duration::from_millis(500));
+        let elapsed = started.elapsed();
+        eprintln!("message reçu par un autre client en {elapsed:?}");
+        assert!(elapsed < Duration::from_millis(500), "{elapsed:?}");
         assert_eq!(received.channel_id, channel.id);
         assert_eq!(received.author_id, alice.welcome().user_id);
         assert_eq!(received.author_nickname.as_str(), "alice");

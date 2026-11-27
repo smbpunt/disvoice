@@ -12,6 +12,7 @@ mod tooltip;
 mod views;
 
 use std::path::PathBuf;
+use std::time::Instant;
 
 use anyhow::Context as _;
 use clap::Parser;
@@ -32,6 +33,7 @@ struct Args {
 }
 
 fn main() -> anyhow::Result<()> {
+    let started = Instant::now();
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
@@ -59,12 +61,14 @@ fn main() -> anyhow::Result<()> {
         .block_on(launch(config))
         .context("lancement du client")?;
     // Le runtime vit jusqu'à la fin de la boucle de l'interface.
-    Application::new().run(move |cx| open_window(cx, handle));
+    Application::new().run(move |cx| open_window(cx, handle, started));
     drop(runtime);
     Ok(())
 }
 
-fn open_window(cx: &mut App, handle: AppHandle) {
+/// Ouvre la fenêtre principale ; le délai depuis le lancement est journalisé
+/// (exigence : démarrage du client < 2 s).
+fn open_window(cx: &mut App, handle: AppHandle, started: Instant) {
     keys::bind(cx);
     let bounds = Bounds::centered(None, size(px(1100.), px(720.)), cx);
     let options = WindowOptions {
@@ -81,4 +85,8 @@ fn open_window(cx: &mut App, handle: AppHandle) {
     }
     cx.on_window_closed(|cx| cx.quit()).detach();
     cx.activate(true);
+    tracing::info!(
+        "fenêtre ouverte {} ms après le lancement",
+        started.elapsed().as_millis()
+    );
 }

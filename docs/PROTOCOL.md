@@ -9,7 +9,8 @@ Version du protocole : **1** (`PROTOCOL_VERSION`).
 - **Signalisation et chat** : un WebSocket sur TLS, sur le port TCP du serveur (7443 par défaut). URL `wss://hôte:port/` ; le chemin est ignoré.
 - **Audio** : WebRTC (Opus 48 kHz, trames de 20 ms) sur le port UDP du serveur (7444 par défaut). La négociation SDP passe par le WebSocket (voir « Vocal »).
 - **TLS** : certificat auto-signé généré au premier démarrage du serveur. Le client ne vérifie pas d'autorité de certification : il épingle l'empreinte SHA-256 du certificat (64 caractères hexadécimaux, affichée dans les logs du serveur) à la première connexion et refuse toute connexion si elle change, comme SSH. Les signatures de la poignée de main TLS restent vérifiées.
-- **Trames** : uniquement des trames texte contenant un objet JSON. Taille maximale d'une trame : 64 Kio (`MAX_FRAME_BYTES`). Une trame binaire ou illisible reçoit l'erreur `malformed_message`.
+- **Trames** : uniquement des trames texte contenant un objet JSON. Taille maximale d'un message WebSocket : 64 Kio (`MAX_FRAME_BYTES`) ; au-delà, la connexion est fermée. Une trame binaire ou illisible reçoit l'erreur `malformed_message`.
+- **Cadence** (anti-inondation) : après `welcome`, une session peut envoyer 40 trames d'affilée, puis 10 par seconde. Au-delà, le serveur traite ses trames en retard, sans erreur ; chaque requête reçoit toujours sa réponse, et les diffusions destinées à cette session attendent pendant ce temps. Côté audio, le serveur relaie au plus 60 trames par seconde d'un participant (rafale de 50) et ignore le surplus.
 
 ## Format des trames
 
@@ -198,7 +199,7 @@ Séquence type :
 1. `join_voice` → le serveur diffuse `voice_joined`.
 2. Le client envoie `sdp_offer` (une piste audio Opus en envoi) → le serveur répond `sdp_answer`.
 3. Le serveur ajoute une piste par autre participant : `sdp_offer` du serveur → `sdp_answer` du client, et un `voice_track` par piste.
-4. Le serveur relaie l'audio Opus sans le décoder. Le client encode au débit du canal (`bitrate`) ; en V1, le serveur ne l'impose pas (seule la taille d'une trame est bornée).
+4. Le serveur relaie l'audio Opus sans le décoder. Le client encode au débit du canal (`bitrate`) ; en V1, le serveur ne l'impose pas : il borne seulement la taille d'une trame (1275 octets, le maximum d'Opus) et la cadence (voir « Transport »).
 5. `leave_voice` (ou déconnexion) → `voice_left` diffusé, session WebRTC fermée.
 
 `sdp_offer`, `sdp_answer`, `ice_candidate` et `set_speaking` hors d'un canal vocal : `invalid_state`.
@@ -275,14 +276,18 @@ Le serveur ferme la connexion juste après `disconnected`. À l'arrêt du serveu
 | `not_found` | | canal, catégorie, message ou utilisateur inconnu |
 | `invalid_state` | | action impossible dans l'état courant |
 | `invalid_admin_token` | | jeton faux ou déjà utilisé (F42) |
-| `not_implemented` | | message reconnu mais pas encore pris en charge par ce serveur |
 | `internal` | | erreur interne du serveur (détails dans ses logs) |
 
 Pendant l'authentification, toute erreur est suivie de la fermeture de la connexion. Après, une erreur ne ferme pas la session.
 
 ## État d'implémentation
 
-Le protocole ci-dessus est complet pour la V1. Le serveur implémente la connexion, l'authentification, le jeton admin (T1), les catégories et canaux, le débit par canal, le chat, la modération et l'administration (T2a), avec les non-lus dans `welcome`, et le vocal (T2b) : présence, relais WebRTC, renégociation, `speaking_changed`. Aucune requête ne répond plus `not_implemented`.
+Le protocole ci-dessus est complet pour la V1 et entièrement implémenté par le serveur et par `client-core` : connexion, authentification et jeton admin, catégories et canaux, débit par canal, chat et non-lus, modération et administration, vocal (présence, relais WebRTC, renégociation, `speaking_changed`), cadence par session. Chaque requête a au moins un test d'intégration contre un vrai serveur (`crates/server/tests`, `crates/client-core`).
+
+Limites connues de la V1 :
+
+- `welcome` ne dit pas qui parle déjà : un client qui arrive ne voit un locuteur qu'à sa prochaine prise de parole.
+- Pas de message de débannissement ; un nouveau `ban` remplace le précédent.
 
 Précisions de comportement (T2a) :
 

@@ -62,19 +62,16 @@ impl Connection {
     ) -> Result<HistoryPage, ConnectionError> {
         self.request(ClientMessage::FetchHistory { channel_id, before })
             .await?;
-        let page = self
-            .take_message(|message| {
-                matches!(message, ServerMessage::History { channel_id: id, .. } if *id == channel_id)
-            })
-            .await?;
-        match page {
+        // Filtre : un autre message est rendu intact pour `next_message`.
+        self.take_message(|message| match message {
             ServerMessage::History {
-                messages, state, ..
-            } => Ok(HistoryPage { messages, state }),
-            other => Err(ConnectionError::Protocol(format!(
-                "page d'historique attendue : {other:?}"
-            ))),
-        }
+                channel_id: id,
+                messages,
+                state,
+            } if id == channel_id => Ok(HistoryPage { messages, state }),
+            unrelated => Err(Box::new(unrelated)),
+        })
+        .await
     }
 
     /// Marque le canal lu jusqu'à ce message (F35).

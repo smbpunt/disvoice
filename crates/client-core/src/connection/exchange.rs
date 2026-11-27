@@ -1,6 +1,8 @@
 //! Requête et réponse : envoie un message, attend son `ack` ou son erreur,
 //! et garde de côté les événements reçus entre-temps pour `next_message`.
 
+use std::collections::VecDeque;
+
 use disvoice_protocol::{ClientMessage, RequestId, ServerMessage};
 
 use super::{Connection, ConnectionError};
@@ -40,26 +42,34 @@ impl Connection {
         }
     }
 
-    /// Retire et rend le premier message reçu qui vérifie `wanted`, déjà mis
-    /// de côté ou à venir ; les autres restent disponibles pour `next_message`.
-    pub(crate) async fn take_message<F>(
-        &mut self,
-        wanted: F,
-    ) -> Result<ServerMessage, ConnectionError>
+    /// Retire le premier message reçu que `extract` accepte (déjà mis de
+    /// côté ou à venir) et rend ce qu'il en tire ; `extract` rend les autres
+    /// messages intacts (en boîte), qui restent disponibles pour
+    /// `next_message`.
+    pub(crate) async fn take_message<T, F>(&mut self, extract: F) -> Result<T, ConnectionError>
     where
-        F: Fn(&ServerMessage) -> bool,
+        F: Fn(ServerMessage) -> Result<T, Box<ServerMessage>>,
     {
-        if let Some(index) = self.pending.iter().position(&wanted)
-            && let Some(message) = self.pending.remove(index)
-        {
-            return Ok(message);
+        let mut kept = VecDeque::with_capacity(self.pending.len());
+        let mut found = None;
+        while let Some(message) = self.pending.pop_front() {
+            match found {
+                Some(_) => kept.push_back(message),
+                None => match extract(message) {
+                    Ok(value) => found = Some(value),
+                    Err(message) => kept.push_back(*message),
+                },
+            }
+        }
+        self.pending = kept;
+        if let Some(value) = found {
+            return Ok(value);
         }
         loop {
-            let message = self.channel.receive().await?;
-            if wanted(&message) {
-                return Ok(message);
+            match extract(self.channel.receive().await?) {
+                Ok(value) => return Ok(value),
+                Err(message) => self.pending.push_back(*message),
             }
-            self.pending.push_back(message);
         }
     }
 }

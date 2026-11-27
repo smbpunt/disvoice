@@ -258,8 +258,7 @@ impl Online<'_> {
             | ErrorCode::ServerFull
             | ErrorCode::TooManyAttempts { .. }
             | ErrorCode::HandshakeTimeout
-            | ErrorCode::InvalidAdminToken
-            | ErrorCode::NotImplemented => {
+            | ErrorCode::InvalidAdminToken => {
                 self.link.desired_voice = None;
                 self.leg.replace(VoiceLeg::Idle).await;
                 self.emit_voice(VoiceStatus::Refused(channel, error));

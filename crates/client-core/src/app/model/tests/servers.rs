@@ -118,7 +118,7 @@ fn refused_additions_explain_why_and_are_dropped() {
         ),
         (
             ConnectionStatus::Stopped(StopReason::Refused(ErrorCode::NicknameTaken)),
-            "Ce pseudo est déjà pris sur ce serveur",
+            "Ce pseudo est lié à une autre identité sur ce serveur",
         ),
         (
             ConnectionStatus::Stopped(StopReason::Banned(BanExpiry::Permanent)),

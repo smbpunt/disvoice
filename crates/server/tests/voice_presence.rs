@@ -1,5 +1,6 @@
 //! Présence vocale (F12), « qui parle » (F25) et refus des requêtes
-//! vocales hors d'un canal vocal, sur un vrai serveur. Le débit (F26) est
+//! vocales hors d'un canal vocal, limite des candidats ICE, sur un vrai
+//! serveur. Le débit (F26) est
 //! vérifié de bout en bout dans `voice_admin.rs`.
 
 mod common;
@@ -9,7 +10,7 @@ use disvoice_protocol::{
     ChannelId, ClientMessage, ErrorCode, IceCandidateLine, ServerMessage, SessionDescription,
     SpeakingState, UserId, VoiceState,
 };
-use voice_common::{Member, start};
+use voice_common::{Member, Speaker, start};
 
 fn joined(user_id: UserId, channel_id: ChannelId) -> ServerMessage {
     ServerMessage::VoiceJoined {
@@ -149,4 +150,36 @@ async fn speaking_changes_are_broadcast() {
             }
         );
     }
+}
+
+/// Un client en vocal envoie au plus 16 candidats ICE par session ; une
+/// ligne illisible est refusée sans compter.
+#[tokio::test]
+async fn ice_candidates_are_validated_and_bounded() {
+    let server = start().await;
+    let mut alice = Speaker::join(&server, "alice", server.lobby).await;
+    let candidate = |port: u16| ClientMessage::IceCandidate {
+        candidate: IceCandidateLine::new(format!(
+            "a=candidate:{port} 1 udp 2130706431 127.0.0.1 {port} typ host"
+        ))
+        .unwrap(),
+    };
+    let garbage = ClientMessage::IceCandidate {
+        candidate: IceCandidateLine::new("n'importe quoi").unwrap(),
+    };
+    assert_eq!(
+        alice.member.request(garbage).await,
+        Err(ErrorCode::MalformedMessage)
+    );
+    for port in 0..16 {
+        alice
+            .member
+            .request(candidate(40_000 + port))
+            .await
+            .unwrap();
+    }
+    assert_eq!(
+        alice.member.request(candidate(40_016)).await,
+        Err(ErrorCode::InvalidState)
+    );
 }

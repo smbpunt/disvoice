@@ -203,19 +203,25 @@ async fn orchestrate(
     phase.send_replace(Phase::Measure);
     tokio::time::sleep(Duration::from_secs(args.seconds) + DRAIN).await;
     phase.send_replace(Phase::Done);
-    let memory = match watch {
-        Some(watch) => match tokio::task::spawn_blocking(|| watch.finish()).await? {
+    Ok(Measured {
+        memory: peak_memory(watch).await?,
+        clients: collect(tasks).await?,
+        setup,
+        frames_per_speaker: frames,
+    })
+}
+
+/// Arrête la mesure de mémoire du serveur et rend son pic.
+async fn peak_memory(watch: Option<MemoryWatch>) -> anyhow::Result<MemoryReading> {
+    let Some(watch) = watch else {
+        return Ok(MemoryReading::NotRequested);
+    };
+    Ok(
+        match tokio::task::spawn_blocking(|| watch.finish()).await? {
             Some(kib) => MemoryReading::Peak(kib),
             None => MemoryReading::Unreadable,
         },
-        None => MemoryReading::NotRequested,
-    };
-    Ok(Measured {
-        clients: collect(tasks).await?,
-        setup,
-        memory,
-        frames_per_speaker: frames,
-    })
+    )
 }
 
 /// Lance un client simulé par plan.

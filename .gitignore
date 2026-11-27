@@ -12,6 +12,9 @@
 identity.json
 known_servers.json
 
+# Adresse publique pour docker compose (propre à chaque machine)
+.env
+
 # Fichiers d'éditeur et système
 .DS_Store
 .idea/

@@ -15,8 +15,10 @@ services:
       # Obligatoire : adresse IP que les clients utilisent pour joindre ce
       # serveur (IP publique, ou IP du réseau local ; 127.0.0.1 pour un essai
       # sur la même machine). Elle est annoncée pour l'audio, car l'adresse
-      # du conteneur n'est pas joignable de l'extérieur. Exemple :
-      #   DISVOICE_PUBLIC_AUDIO_ADDRESS=203.0.113.7 docker compose up -d
+      # du conteneur n'est pas joignable de l'extérieur. La mettre dans un
+      # fichier .env à côté de ce fichier, lu par toutes les commandes
+      # `docker compose` :
+      #   echo DISVOICE_PUBLIC_AUDIO_ADDRESS=203.0.113.7 > .env
       DISVOICE_PUBLIC_AUDIO_ADDRESS: ${DISVOICE_PUBLIC_AUDIO_ADDRESS:?définir l'adresse IP publique du serveur}
       # Niveau des logs : error, warn, info, debug.
       RUST_LOG: ${RUST_LOG:-info}

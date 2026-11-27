@@ -285,7 +285,6 @@ fn counts_as_failure(error: &ErrorCode) -> bool {
         | ErrorCode::NotFound
         | ErrorCode::InvalidState
         | ErrorCode::InvalidAdminToken
-        | ErrorCode::NotImplemented
         | ErrorCode::Internal => false,
     }
 }

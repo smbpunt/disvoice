@@ -240,6 +240,8 @@ async fn authenticate(
             challenge
         }
         ServerMessage::Error { error, .. } => return Err(ConnectError::Rejected(error)),
+        // Avant l'authentification, tout autre message viole le protocole :
+        // un nouveau message n'a rien à décider ici.
         other => return Err(unexpected(&other).into()),
     };
     channel
@@ -262,6 +264,7 @@ async fn authenticate(
             server,
         }),
         ServerMessage::Error { error, .. } => Err(ConnectError::Rejected(error)),
+        // Seuls `welcome` ou `error` peuvent répondre à `auth`.
         other => Err(unexpected(&other).into()),
     }
 }

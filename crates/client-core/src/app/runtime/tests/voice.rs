@@ -1,7 +1,7 @@
 //! Vocal de bout en bout : deux clients complets dans un canal, le son
 //! généré chez l'un est restitué chez l'autre et l'indicateur de parole
 //! suit l'activation vocale (F20, F25) ; un seul canal actif entre deux
-//! serveurs (F07).
+//! serveurs (F07) ; délai logiciel de la chaîne complète.
 
 use std::time::{Duration, Instant};
 
@@ -158,6 +158,79 @@ async fn voice_from_one_client_is_heard_by_the_other_with_speaking_indicator() {
     .await;
 
     hang_up(&mut alice, &mut bob).await;
+    alice.shutdown().await;
+    bob.shutdown().await;
+    server.shutdown().await;
+}
+
+/// Joue `voice` chez Alice pendant `span` ; Bob écoute.
+async fn run_for(
+    alice: &mut Sound,
+    bob: &mut Sound,
+    voice: Option<f32>,
+    span: Duration,
+    heard: &mut Vec<f32>,
+) {
+    let end = Instant::now() + span;
+    let mut discarded = Vec::new();
+    while Instant::now() < end {
+        alice.tick(voice, &mut discarded);
+        bob.tick(None, heard);
+        discarded.clear();
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+}
+
+/// Délai entre le début d'un son au micro d'Alice et son arrivée au
+/// haut-parleur de Bob, en ms : capture → activation vocale → Opus → RTP →
+/// relais du serveur → tampon de gigue → décodage → mixage → lecture.
+async fn onset_delay_ms(alice: &mut Sound, bob: &mut Sound, heard: &mut Vec<f32>) -> f64 {
+    // Silence : fin de parole et tampon de gigue vidé.
+    run_for(alice, bob, None, Duration::from_millis(700), heard).await;
+    let onset = alice.start + Duration::from_secs_f64(alice.written as f64 / RATE as f64);
+    let from = heard.len();
+    run_for(alice, bob, Some(0.3), Duration::from_millis(400), heard).await;
+    let arrival = heard[from..]
+        .iter()
+        .position(|sample| sample.abs() > 0.05)
+        .expect("voix d'Alice entendue");
+    let arrived = bob.start + Duration::from_secs_f64((from + arrival) as f64 / RATE as f64);
+    arrived.duration_since(onset).as_secs_f64() * 1000.0
+}
+
+/// Délai logiciel de bout en bout sur la boucle locale, périphériques de
+/// test lus et écrits par pas de 5 ms (la granularité d'un vrai rappel
+/// audio). Cible de la spec : bouche-oreille < 80 ms en réseau local ; la
+/// latence matérielle (carte son, pilote) n'est pas comptée ici.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn software_delay_of_the_voice_chain_stays_under_80_ms() {
+    let data = tempfile::tempdir().expect("dossier temporaire");
+    let server = server(data.path()).await;
+    let mut alice = Client::launch().await;
+    let mut bob = Client::launch().await;
+    alice.add_server(&server, "alice").await;
+    bob.add_server(&server, "bob").await;
+    let view = alice
+        .wait("salon", |view| channel(view, "salon").is_some())
+        .await;
+    let salon = channel(&view, "salon").expect("salon").id;
+    alice.send(Intent::JoinVoice(salon));
+    let mut alice_sound = Sound::open(&alice).await;
+    bob.send(Intent::JoinVoice(salon));
+    let mut bob_sound = Sound::open(&bob).await;
+    alice.wait("Alice connectée au vocal", connected).await;
+    bob.wait("Bob connecté au vocal", connected).await;
+
+    let mut heard = Vec::new();
+    let mut delays = Vec::new();
+    for _ in 0..7 {
+        delays.push(onset_delay_ms(&mut alice_sound, &mut bob_sound, &mut heard).await);
+    }
+    delays.sort_by(f64::total_cmp);
+    let median = delays[delays.len() / 2];
+    eprintln!("délai logiciel bout en bout (ms, triés) : {delays:.1?} ; médiane {median:.1}");
+    assert!(median < 80.0, "médiane {median:.1} ms : {delays:.1?}");
+
     alice.shutdown().await;
     bob.shutdown().await;
     server.shutdown().await;

@@ -119,22 +119,9 @@ pub(crate) async fn launch_with(
     devices: Arc<Devices>,
 ) -> Result<AppHandle, LaunchError> {
     let dir = config.data_dir.clone();
-    let loaded = tokio::task::spawn_blocking(move || {
-        let (identity, _) = Identity::load_or_create(&dir)?;
-        let (prefs, prefs_error) = match AudioPrefs::load(&dir) {
-            Ok(prefs) => (prefs, None),
-            Err(error) => (AudioPrefs::default(), Some(error.to_string())),
-        };
-        Ok::<_, LaunchError>(Loaded {
-            identity,
-            known: KnownServers::load(&dir)?,
-            saved: ServerList::load(&dir)?,
-            prefs,
-            prefs_error,
-        })
-    })
-    .await
-    .map_err(|_| LaunchError::Interrupted)??;
+    let loaded = tokio::task::spawn_blocking(move || load_files(&dir))
+        .await
+        .map_err(|_| LaunchError::Interrupted)??;
     let identity = Arc::new(loaded.identity);
     let (manager, voice) =
         ServerManager::new(Arc::clone(&identity), loaded.known, config.manager.clone());
@@ -163,6 +150,23 @@ pub(crate) async fn launch_with(
         intents,
         views,
         task,
+    })
+}
+
+/// Lit les fichiers du client (appel bloquant) ; des réglages audio
+/// illisibles sont remplacés par les valeurs par défaut, avec l'erreur.
+fn load_files(dir: &std::path::Path) -> Result<Loaded, LaunchError> {
+    let (identity, _) = Identity::load_or_create(dir)?;
+    let (prefs, prefs_error) = match AudioPrefs::load(dir) {
+        Ok(prefs) => (prefs, None),
+        Err(error) => (AudioPrefs::default(), Some(error.to_string())),
+    };
+    Ok(Loaded {
+        identity,
+        known: KnownServers::load(dir)?,
+        saved: ServerList::load(dir)?,
+        prefs,
+        prefs_error,
     })
 }
 

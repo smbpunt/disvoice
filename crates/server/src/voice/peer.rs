@@ -15,6 +15,7 @@ use tokio::net::UdpSocket;
 
 use super::sdp::{SdpChanges, parse_answer, parse_offer};
 use super::tracks::OutgoingTracks;
+use crate::throttle::{Throttle, ThrottlePolicy};
 
 /// Taille maximale d'une trame relayée : une trame Opus fait au plus
 /// 1275 octets (RFC 6716) ; au-delà, le paquet est ignoré.
@@ -50,6 +51,7 @@ pub(crate) struct Peer {
     pending: Option<SdpPendingOffer>,
     remote_candidates: usize,
     deadline: Instant,
+    media: Throttle,
 }
 
 impl Peer {
@@ -78,6 +80,7 @@ impl Peer {
             pending: None,
             remote_candidates: 0,
             deadline: now,
+            media: Throttle::new(ThrottlePolicy::MEDIA, now),
         };
         let answer = peer.accept_offer(offer)?;
         Ok((peer, answer))
@@ -227,7 +230,10 @@ impl Peer {
                 }
             }
             Event::MediaData(data) => {
-                if Some(data.mid) == self.incoming && data.data.len() <= MAX_FRAME_BYTES {
+                if Some(data.mid) == self.incoming
+                    && data.data.len() <= MAX_FRAME_BYTES
+                    && self.media.try_admit(data.network_time)
+                {
                     frames.push(data);
                 }
             }

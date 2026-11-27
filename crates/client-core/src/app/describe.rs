@@ -20,9 +20,26 @@ pub(crate) fn status(status: &ConnectionStatus, zone: TimeZoneChoice) -> String 
             retry_cause(*cause),
             retry_in.as_secs().max(1)
         ),
-        ConnectionStatus::Stopped(reason) => stop_reason(reason, zone),
+        ConnectionStatus::Stopped(reason) => stopped_server(reason, zone),
     }
 }
+
+/// Arrêt d'un serveur déjà enregistré : comme [`stop_reason`], avec la
+/// marche à suivre pour un pseudo refusé (F03 + F04 : après un import, le
+/// pseudo enregistré peut appartenir à l'ancienne identité).
+fn stopped_server(reason: &StopReason, zone: TimeZoneChoice) -> String {
+    if let StopReason::Refused(ErrorCode::NicknameTaken) = reason {
+        return format!(
+            "{} : si vous avez importé une identité, retirez ce serveur puis \
+             ajoutez-le avec le pseudo de cette identité",
+            NICKNAME_TAKEN
+        );
+    }
+    stop_reason(reason, zone)
+}
+
+/// Pseudo refusé (F04).
+const NICKNAME_TAKEN: &str = "Ce pseudo est lié à une autre identité sur ce serveur";
 
 /// Pourquoi la connexion est à refaire.
 pub(crate) fn retry_cause(cause: RetryCause) -> &'static str {
@@ -59,7 +76,7 @@ pub(crate) fn stop_reason(reason: &StopReason, zone: TimeZoneChoice) -> String {
 pub(crate) fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
     let text = match code {
         ErrorCode::WrongPassword => "Mot de passe du serveur incorrect",
-        ErrorCode::NicknameTaken => "Ce pseudo est déjà pris sur ce serveur",
+        ErrorCode::NicknameTaken => NICKNAME_TAKEN,
         ErrorCode::Banned { expiry } => return banned(*expiry, zone),
         ErrorCode::ServerFull => "Le serveur est plein",
         ErrorCode::TooManyAttempts { retry_after_secs } => {
@@ -77,8 +94,7 @@ pub(crate) fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
         ErrorCode::MalformedMessage
         | ErrorCode::AuthRequired
         | ErrorCode::AlreadyAuthenticated
-        | ErrorCode::InvalidAdminToken
-        | ErrorCode::NotImplemented => "Requête refusée par le serveur",
+        | ErrorCode::InvalidAdminToken => "Requête refusée par le serveur",
     };
     text.to_owned()
 }
@@ -121,7 +137,14 @@ mod tests {
             "Mot de passe du serveur incorrect"
         );
         let taken = StopReason::Refused(ErrorCode::NicknameTaken);
-        assert!(stop_reason(&taken, UTC).contains("pseudo"));
+        assert_eq!(
+            stop_reason(&taken, UTC),
+            "Ce pseudo est lié à une autre identité sur ce serveur"
+        );
+        // Serveur de la liste : la marche à suivre est donnée.
+        let stopped = super::status(&ConnectionStatus::Stopped(taken), UTC);
+        assert!(stopped.contains("importé une identité"), "{stopped}");
+        assert!(stopped.contains("retirez ce serveur"), "{stopped}");
         let banned = StopReason::Banned(BanExpiry::Until {
             at: Timestamp(1_795_784_709_000),
         });
