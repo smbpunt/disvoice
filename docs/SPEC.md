@@ -26,7 +26,7 @@ Une installation = un serveur. Le client ouvre plusieurs serveurs comme des comm
 - **Accès** : serveur public ou protégé par mot de passe.
 - **Modération** : les admins de chaque serveur gèrent leurs membres (expulsion, bannissement).
 - **Légèreté** : pas de navigateur embarqué (ni Electron, ni Tauri). Client et serveur compilés en natif.
-- **Open source** : licence à choisir plus tard.
+- **Open source** : licence AGPL-3.0-or-later.
 
 ## Choix techniques
 

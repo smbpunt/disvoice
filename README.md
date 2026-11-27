@@ -112,5 +112,8 @@ Les tests d'intégration démarrent de vrais serveurs sur des ports libres ; la 
 - **Son réel non vérifié** : qualité audio à l'oreille, micro et haut-parleurs réels, annulation d'écho en situation, latence bouche-oreille réelle et latence sur Internet ne sont pas mesurées. Seul le délai logiciel de bout en bout est mesuré : 66 à 68 ms (voir la recette dans [docs/PLAN.md](docs/PLAN.md)), hors tampons des cartes son. Avec eux, la cible de 80 ms bouche-oreille en réseau local n'est **pas démontrée** et sera probablement dépassée.
 - **Interface non vérifiée visuellement** : le rendu GPUI n'a pas été contrôlé par capture d'écran ; seuls le modèle d'écran et ses états sont testés.
 - **« Qui parle » à la connexion** : un utilisateur qui parlait déjà quand on se connecte n'est marqué qu'à sa prochaine prise de parole.
-- **Pas de licence** : elle reste à choisir, aucun fichier LICENSE.
 - **Hors périmètre V1** : client web, push-to-talk, messages privés, Markdown, emojis, mentions, permissions par canal, partage d'écran, vidéo, fichiers, chiffrement de bout en bout, sous-canaux, recherche, bots et API publique, notifications système, compte central. Pas de débannissement non plus (un nouveau bannissement remplace le précédent).
+
+## Licence
+
+Disvoice est un logiciel libre sous [AGPL-3.0-or-later](LICENSE) : usage, modification et redistribution libres, à condition de publier les sources de toute version modifiée, y compris quand elle est proposée comme service en ligne.
