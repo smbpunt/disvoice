@@ -20,7 +20,7 @@ mod device;
 mod echo;
 mod engine;
 #[cfg(test)]
-mod fake_device;
+pub(crate) mod fake_device;
 mod gain;
 mod jitter;
 mod level;
@@ -29,12 +29,16 @@ mod playback;
 mod resample;
 mod settings;
 #[cfg(test)]
-mod test_signals;
+pub(crate) mod test_signals;
 mod vad;
 mod worker;
 
 pub use device::DeviceInfo;
+pub(crate) use device::Devices;
+#[cfg(test)]
+pub(crate) use device::{CaptureSink, PlaybackSource};
 pub use engine::{AudioEngine, VoiceLink};
+pub(crate) use engine::{list_devices, system_devices};
 pub use level::Level;
 pub use settings::{
     AudioSettings, DeviceChoice, MicGain, MuteState, Toggle, UserVolume, VoiceThreshold,

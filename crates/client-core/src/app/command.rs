@@ -1,7 +1,11 @@
 //! Effets demandés par le modèle, exécutés par le moteur de l'application
 //! (gestionnaire de serveurs, fichiers).
 
+use std::path::PathBuf;
+
 use disvoice_protocol::{ChannelId, ClientMessage, MessageBody, MessageId, ServerPassword};
+
+use super::audio_prefs::AudioPrefs;
 
 use crate::connection::ConnectRequest;
 use crate::fingerprint::Fingerprint;
@@ -28,6 +32,12 @@ pub(crate) enum Purpose {
     Delete,
     /// Page d'historique d'un canal.
     History(ChannelId),
+    /// Début ou fin de parole (F25) : un échec est sans conséquence.
+    Speaking,
+    /// Action d'administration, décrite en quelques mots.
+    Admin(&'static str),
+    /// Jeton admin du premier démarrage (F42).
+    Token,
 }
 
 /// Effet à exécuter.
@@ -66,4 +76,20 @@ pub(crate) enum Command {
     Remove(ServerId),
     /// Enregistrer la liste des serveurs (F05).
     SaveServers(ServerList),
+    /// Rejoindre un canal vocal ; l'éventuel canal actif d'un autre serveur
+    /// est quitté (F07).
+    JoinVoice {
+        server: ServerId,
+        channel: ChannelId,
+    },
+    /// Quitter le canal vocal actif.
+    LeaveVoice,
+    /// Enregistrer les réglages audio.
+    SaveAudio(Box<AudioPrefs>),
+    /// Énumérer les périphériques audio (F22).
+    ListDevices,
+    /// Exporter l'identité vers ce fichier (F03).
+    ExportIdentity(PathBuf),
+    /// Importer l'identité de ce fichier, qui remplace l'actuelle (F03).
+    ImportIdentity(PathBuf),
 }

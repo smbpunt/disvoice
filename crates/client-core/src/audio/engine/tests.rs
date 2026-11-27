@@ -31,10 +31,10 @@ async fn engine(
     std_mpsc::Receiver<FakeStream>,
 ) {
     let (devices, streams) = FakeDevices::new(&["a", "b"], rate, channels);
-    let devices = Devices {
+    let devices = Arc::new(Devices {
         inputs: Box::new(devices.clone()),
         outputs: Box::new(devices),
-    };
+    });
     let clock = Box::new(SystemClock::new());
     let (engine, link) = AudioEngine::start_with(settings, Bitrate::DEFAULT, devices, clock)
         .await
@@ -152,13 +152,29 @@ async fn settings_apply_while_running_and_are_kept_for_persistence() {
     engine.stop().await;
 }
 
+/// F24 : les volumes d'un autre serveur remplacent tous les précédents.
+#[tokio::test]
+async fn all_user_volumes_are_replaced_at_once() {
+    let (mut engine, _link, _mic, _speaker, _streams) =
+        engine(AudioSettings::default(), SAMPLE_RATE, 1).await;
+    let (first, second) = (UserId::new(1).unwrap(), UserId::new(2).unwrap());
+    engine
+        .set_user_volume(first, UserVolume::from_percent(50).unwrap())
+        .unwrap();
+    let replaced = [(second, UserVolume::from_percent(150).unwrap())].into();
+    engine.set_user_volumes(replaced).unwrap();
+    assert_eq!(engine.settings().user_volume(first), UserVolume::NORMAL);
+    assert_eq!(engine.settings().user_volume(second).percent(), 150);
+    engine.stop().await;
+}
+
 #[tokio::test]
 async fn an_unknown_device_prevents_the_start() {
     let (devices, _streams) = FakeDevices::new(&["a"], SAMPLE_RATE, 1);
-    let devices = Devices {
+    let devices = Arc::new(Devices {
         inputs: Box::new(devices.clone()),
         outputs: Box::new(devices),
-    };
+    });
     let settings = AudioSettings {
         input: DeviceChoice::Device("fake:absent".into()),
         ..AudioSettings::default()

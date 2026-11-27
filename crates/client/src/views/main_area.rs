@@ -14,13 +14,14 @@ pub(crate) fn render(view: &AppView, ctx: &Ctx, cx: &App) -> impl IntoElement {
         MainView::Empty => centered(
             "Aucun serveur",
             "Ajoutez un serveur avec le bouton + de la barre de gauche.",
-        ),
+        )
+        .child(local_actions(ctx)),
         MainView::Offline(offline) => offline_view(offline, ctx),
         MainView::Server(server) => div()
             .flex()
             .flex_1()
             .min_h_0()
-            .child(channels::render(server, ctx))
+            .child(channels::render(server, view, ctx))
             .child(chat::render(server, ctx, cx)),
     };
     div()
@@ -91,6 +92,27 @@ fn offline_view(offline: &OfflineView, ctx: &Ctx) -> Div {
                 Some(ctx.intents.on_click(Intent::RemoveServer(offline.server))),
             )),
     )
+}
+
+/// Réglages et identité, accessibles sans serveur (pour importer son
+/// identité sur un nouveau poste, par exemple).
+fn local_actions(ctx: &Ctx) -> Div {
+    div()
+        .flex()
+        .gap_2()
+        .mt_4()
+        .child(button(
+            "empty-settings",
+            "Réglages audio",
+            ButtonKind::Secondary,
+            Some(ctx.intents.on_click(Intent::OpenSettings)),
+        ))
+        .child(button(
+            "empty-identity",
+            "Identité",
+            ButtonKind::Secondary,
+            Some(ctx.intents.on_click(Intent::OpenIdentity)),
+        ))
 }
 
 fn centered(title: &str, text: &str) -> Div {

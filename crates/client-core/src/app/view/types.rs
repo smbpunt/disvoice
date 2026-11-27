@@ -1,9 +1,10 @@
 //! Ce que l'interface affiche, déjà calculé : textes formatés, compteurs,
 //! droits. L'interface n'a qu'à dessiner ces valeurs.
 
-use disvoice_protocol::{ChannelId, MessageId};
+use disvoice_protocol::{ChannelId, MessageId, UserId};
 
-use super::super::intent::Field;
+use super::super::intent::{Field, Intent};
+use super::panel_types::{AdminView, IdentityView, SettingsView, TokenView, UserCardView};
 use crate::servers::ServerId;
 
 /// Écran complet.
@@ -20,6 +21,66 @@ pub struct AppView {
     /// Champ qui doit avoir le focus : premier champ de la fenêtre ouverte,
     /// sinon la zone d'écriture.
     pub focus: Option<Field>,
+    /// Canal vocal actif, tous serveurs confondus (F07).
+    pub voice: Option<VoiceBarView>,
+    /// Boutons micro et casque (F21).
+    pub controls: ControlsView,
+}
+
+/// État de la liaison vocale.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VoiceLinkView {
+    /// Connexion au canal en cours.
+    Connecting,
+    /// L'audio passe.
+    Connected,
+    /// Liaison perdue, retour dans le canal en cours (F08).
+    Reconnecting,
+}
+
+/// Canal vocal actif, affiché quel que soit le serveur affiché (F07).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VoiceBarView {
+    /// Serveur du canal.
+    pub server: ServerId,
+    /// Canal.
+    pub channel: ChannelId,
+    /// « salon / Chez nous ».
+    pub place: String,
+    /// État de la liaison.
+    pub link: VoiceLinkView,
+    /// État en toutes lettres.
+    pub status: String,
+}
+
+/// Micro et casque (F21).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ControlsView {
+    /// Micro coupé (y compris par le casque).
+    pub mic_muted: bool,
+    /// Casque coupé.
+    pub deafened: bool,
+    /// Infobulle du bouton micro.
+    pub mic_hint: String,
+    /// Infobulle du bouton casque.
+    pub deafen_hint: String,
+}
+
+/// Participant d'un canal vocal (F12, F25).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParticipantView {
+    /// Utilisateur.
+    pub user: UserId,
+    /// Pseudo.
+    pub name: String,
+    /// Parle en ce moment (F25).
+    pub speaking: bool,
+    /// L'utilisateur lui-même.
+    pub me: bool,
+    /// Volume local s'il n'est pas de 100 % (F24).
+    pub volume: Option<String>,
+    /// Texte affiché : pseudo, « (vous) » ou volume local.
+    pub label: String,
 }
 
 /// État de connexion résumé, pour une pastille de couleur.
@@ -52,6 +113,8 @@ pub struct ServerItem {
     pub unread: Option<String>,
     /// Serveur affiché.
     pub selected: bool,
+    /// Le canal vocal actif est sur ce serveur (F07).
+    pub in_voice: bool,
 }
 
 /// Partie principale.
@@ -95,6 +158,20 @@ pub struct ServerView {
     pub me: String,
     /// L'utilisateur est admin de ce serveur.
     pub admin: bool,
+    /// Rôle en toutes lettres.
+    pub role: String,
+    /// Entrée propre au rôle : menu d'administration pour un admin (F40),
+    /// saisie du jeton admin pour un membre (F42).
+    pub role_entry: RoleEntry,
+}
+
+/// Entrée du panneau utilisateur qui dépend du rôle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RoleEntry {
+    /// Ouvrir le menu d'administration.
+    Administration,
+    /// Saisir le jeton admin du premier démarrage.
+    AdminToken,
 }
 
 /// Catégorie et ses canaux.
@@ -128,8 +205,13 @@ pub struct ChannelItem {
     pub unread: Option<String>,
     /// Canal affiché.
     pub selected: bool,
-    /// Pseudos des participants d'un canal vocal (F12).
-    pub participants: Vec<String>,
+    /// Participants d'un canal vocal (F12), et qui parle (F25).
+    pub participants: Vec<ParticipantView>,
+    /// Canal vocal actif de l'utilisateur (F07).
+    pub in_voice: bool,
+    /// Action d'un clic sur le canal : afficher un canal texte, rejoindre
+    /// un canal vocal.
+    pub action: Intent,
 }
 
 /// Chat d'un canal.
@@ -222,6 +304,16 @@ pub enum ModalView {
     Fingerprint(FingerprintView),
     /// Mot de passe du serveur redemandé.
     Password(PasswordView),
+    /// Réglages audio (F20, F22, F23).
+    Settings(Box<SettingsView>),
+    /// Menu d'administration (F13, F26, F40, F41).
+    Admin(Box<AdminView>),
+    /// Export et import de l'identité (F03).
+    Identity(IdentityView),
+    /// Jeton admin du premier démarrage (F42).
+    AdminToken(TokenView),
+    /// Fiche d'un utilisateur : volume local (F24).
+    User(UserCardView),
 }
 
 /// Formulaire d'ajout.

@@ -28,4 +28,17 @@ impl Intents {
         let intents = self.clone();
         move |_, _, _| intents.send(intent.clone())
     }
+
+    /// Gestionnaire de clic qui transmet `intent` sans que le clic
+    /// n'atteigne l'élément qui contient le bouton.
+    pub(crate) fn on_click_here(
+        &self,
+        intent: Intent,
+    ) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+        let intents = self.clone();
+        move |_, _, cx| {
+            cx.stop_propagation();
+            intents.send(intent.clone());
+        }
+    }
 }

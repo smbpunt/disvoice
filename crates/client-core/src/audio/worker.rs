@@ -4,6 +4,7 @@
 //! réel : il peut allouer (trames Opus) et tourne par petites étapes. Il
 //! n'ouvre aucun périphérique (appel lent) : il reçoit des flux déjà ouverts.
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use disvoice_protocol::{Bitrate, SpeakingState, UserId};
@@ -32,6 +33,8 @@ pub(crate) enum Command {
     EchoCancellation(Toggle),
     Mute(MuteState),
     UserVolume(UserId, UserVolume),
+    /// Tous les volumes, remplacés d'un coup.
+    Volumes(BTreeMap<UserId, UserVolume>),
     Bitrate(Bitrate),
     /// Nouveau micro, déjà ouvert : l'ancien est fermé.
     Input(CaptureLink),
@@ -203,6 +206,7 @@ impl Worker {
                 }
             }
             Command::UserVolume(user, volume) => self.playback.set_volume(user, volume),
+            Command::Volumes(volumes) => self.playback.set_volumes(volumes),
             Command::Bitrate(bitrate) => {
                 if let Err(error) = self.capture.set_bitrate(bitrate) {
                     tracing::warn!("débit de l'encodeur : {error}");

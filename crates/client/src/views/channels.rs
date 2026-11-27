@@ -1,20 +1,23 @@
 //! Colonne des canaux : nom du serveur, canaux par catégories (F10, F11),
-//! participants des canaux vocaux (F12), non-lus par canal (F35), et en
-//! bas le panneau de l'utilisateur (les commandes vocales s'y ajouteront).
+//! participants des canaux vocaux et qui parle (F12, F25), non-lus par
+//! canal (F35), et en bas le panneau vocal et utilisateur.
 
-use disvoice_client_core::app::{ChannelGroup, ChannelItem, ChannelKindView, Intent, ServerView};
+use disvoice_client_core::app::{
+    AppView, ChannelGroup, ChannelItem, ChannelKindView, Intent, ParticipantView, ServerView,
+};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, div, px, rgb,
 };
 
-use super::Ctx;
 use super::widgets::{caption, link, unread_pill};
+use super::{Ctx, user_panel};
 use crate::theme;
+use crate::tooltip::Tooltip;
 
 /// Colonne des canaux d'un serveur synchronisé.
-pub(crate) fn render(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
+pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl IntoElement {
     div()
         .flex()
         .flex_col()
@@ -32,7 +35,7 @@ pub(crate) fn render(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
                 .py_3()
                 .children(server.groups.iter().map(|group| group_view(group, ctx))),
         )
-        .child(user_panel(server))
+        .child(user_panel::render(server, view, ctx))
 }
 
 fn header(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
@@ -81,7 +84,19 @@ fn channel_view(channel: &ChannelItem, ctx: &Ctx) -> Div {
         ChannelKindView::Text => "#",
         ChannelKindView::Voice => "\u{266a}",
     };
-    let strong = channel.selected || channel.unread.is_some();
+    let strong = channel.selected || channel.unread.is_some() || channel.in_voice;
+    let color = match (channel.in_voice, strong) {
+        (true, _) => theme::ONLINE,
+        (false, true) => theme::TEXT,
+        (false, false) => theme::MUTED,
+    };
+    let chat = (channel.kind == ChannelKindView::Voice).then(|| {
+        link(
+            SharedString::from(format!("chat-{}", channel.id)),
+            "chat",
+            ctx.intents.on_click_here(Intent::SelectChannel(channel.id)),
+        )
+    });
     let row = div()
         .id(SharedString::from(format!("channel-{}", channel.id)))
         .flex()
@@ -91,7 +106,7 @@ fn channel_view(channel: &ChannelItem, ctx: &Ctx) -> Div {
         .py_1()
         .rounded_md()
         .cursor_pointer()
-        .text_color(rgb(if strong { theme::TEXT } else { theme::MUTED }))
+        .text_color(rgb(color))
         .when(channel.selected, |row| row.bg(rgb(theme::HOVER_BG)))
         .hover(|style| style.bg(rgb(theme::HOVER_BG)))
         .child(div().w(px(14.)).child(icon))
@@ -102,39 +117,51 @@ fn channel_view(channel: &ChannelItem, ctx: &Ctx) -> Div {
                 .child(SharedString::from(channel.name.clone())),
         )
         .children(channel.unread.as_deref().map(unread_pill))
-        .on_click(ctx.intents.on_click(Intent::SelectChannel(channel.id)));
-    div()
-        .child(row)
-        .children(channel.participants.iter().map(|name| participant(name)))
+        .children(chat)
+        .on_click(ctx.intents.on_click(channel.action.clone()));
+    div().child(row).children(
+        channel
+            .participants
+            .iter()
+            .map(|participant| participant_view(participant, ctx)),
+    )
 }
 
-/// Participant d'un canal vocal, sous son nom (F12).
-fn participant(name: &str) -> impl IntoElement {
+/// Participant d'un canal vocal, sous son nom (F12) : contour vert quand il
+/// parle (F25) ; un clic ouvre sa fiche (volume, F24).
+fn participant_view(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElement {
+    let ring = if participant.speaking {
+        theme::ONLINE
+    } else {
+        theme::CHANNELS_BG
+    };
     div()
+        .id(SharedString::from(format!(
+            "participant-{}",
+            participant.user
+        )))
         .flex()
         .items_center()
         .gap_2()
-        .pl(px(30.))
+        .pl(px(26.))
         .py(px(2.))
         .text_sm()
-        .text_color(rgb(theme::MUTED))
-        .child(div().size(px(6.)).rounded_full().bg(rgb(theme::ONLINE)))
-        .child(SharedString::from(name.to_owned()))
-}
-
-fn user_panel(server: &ServerView) -> impl IntoElement {
-    let role = if server.admin { "admin" } else { "membre" };
-    div()
-        .flex()
-        .flex_col()
-        .px_3()
-        .py_2()
-        .bg(rgb(theme::SERVERS_BG))
+        .cursor_pointer()
+        .text_color(rgb(if participant.speaking {
+            theme::TEXT
+        } else {
+            theme::MUTED
+        }))
+        .hover(|style| style.text_color(rgb(theme::TEXT)))
         .child(
             div()
-                .text_sm()
-                .text_color(rgb(theme::TEXT))
-                .child(SharedString::from(server.me.clone())),
+                .size(px(12.))
+                .rounded_full()
+                .border_2()
+                .border_color(rgb(ring))
+                .bg(rgb(theme::HOVER_BG)),
         )
-        .child(caption(role))
+        .child(SharedString::from(participant.label.clone()))
+        .tooltip(Tooltip::text("Volume de cet utilisateur"))
+        .on_click(ctx.intents.on_click(Intent::OpenUser(participant.user)))
 }

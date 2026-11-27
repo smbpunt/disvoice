@@ -1,11 +1,13 @@
 //! Application cliente sans interface : modèle d'écran pur (serveurs,
-//! canaux, chat, formulaires, alertes), projection en [`AppView`] et moteur
-//! qui le relie au gestionnaire de serveurs.
+//! canaux, chat, formulaires, alertes, vocal, réglages audio, identité,
+//! administration), projection en [`AppView`] et moteur qui le relie au
+//! gestionnaire de serveurs et à la chaîne audio.
 //!
 //! Une interface graphique se contente de dessiner les [`AppView`] publiés
 //! par [`AppHandle::views`] et de transmettre les actions de l'utilisateur
 //! par [`AppHandle::send`]. Toute décision d'écran se prend ici.
 
+mod audio_prefs;
 mod command;
 mod composer;
 mod describe;
@@ -14,20 +16,25 @@ mod form;
 mod intent;
 mod modal;
 mod model;
+mod panels;
 mod runtime;
+mod sliders;
 mod states;
 mod text_field;
 mod time;
 mod view;
 
-/// Identifiants du protocole présents dans les écrans.
-pub use disvoice_protocol::{ChannelId, MessageId};
-pub use intent::{Field, Intent};
+/// Identifiants et valeurs du protocole présents dans les écrans.
+pub use disvoice_protocol::{CategoryId, ChannelId, MessageId, Role, UserId};
+pub use intent::{AdminIntent, AdminTab, AdminTarget, BanChoice, Field, Intent, Slider, Step};
 pub use runtime::{AppConfig, AppHandle, LaunchError, launch};
 pub use text_field::TextField;
 pub use time::TimeZoneChoice;
 pub use view::{
-    AddServerView, AppView, ChannelGroup, ChannelItem, ChannelKindView, ChatView, ComposerView,
-    ConnectionBadge, FieldView, FingerprintView, HistoryView, MainView, MessageView, ModalView,
-    OfflineView, PasswordView, ServerItem, ServerView,
+    AddServerView, AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, AppView,
+    BanOption, BanView, ChannelGroup, ChannelItem, ChannelKindView, ChatView, ComposerView,
+    ConnectionBadge, ControlsView, DeviceOption, DevicesView, FieldView, FingerprintView,
+    HistoryView, IdentityView, LevelView, MainView, MessageView, ModalView, OfflineView,
+    ParentOption, ParticipantView, PasswordView, RoleChange, RoleEntry, ServerItem, ServerView,
+    SettingsView, SliderView, TokenView, UserCardView, VoiceBarView, VoiceLinkView,
 };

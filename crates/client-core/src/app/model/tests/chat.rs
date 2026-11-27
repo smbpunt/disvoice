@@ -74,7 +74,7 @@ fn channels_are_grouped_by_category_with_voice_participants() {
     );
     let salon = &groups[1].channels[1];
     assert_eq!(salon.kind, ChannelKindView::Voice);
-    assert_eq!(salon.participants, ["bob"]);
+    assert_eq!(participant_names(&salon.participants), ["bob"]);
     assert_eq!(groups[1].channels[0].kind, ChannelKindView::Text);
     assert_eq!(groups[1].channels[0].unread.as_deref(), Some("2"));
     assert!(groups[0].channels[0].selected);
@@ -87,7 +87,7 @@ fn channels_are_grouped_by_category_with_voice_participants() {
         },
     );
     let salon = &harness.server_view().groups[1].channels[1];
-    assert_eq!(salon.participants, ["alice", "bob"]);
+    assert_eq!(participant_names(&salon.participants), ["alice", "bob"]);
 }
 
 #[test]
@@ -307,4 +307,11 @@ fn focus_goes_to_the_open_window_then_back_to_the_composer() {
     assert_eq!(harness.view().focus, Some(Field::Host));
     harness.intent(Intent::Cancel);
     assert_eq!(harness.view().focus, Some(Field::Composer));
+}
+
+fn participant_names(participants: &[crate::app::view::ParticipantView]) -> Vec<&str> {
+    participants
+        .iter()
+        .map(|participant| participant.name.as_str())
+        .collect()
 }

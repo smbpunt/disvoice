@@ -1,45 +1,42 @@
 //! Exécution des effets demandés par le modèle. Aucune attente de réponse
 //! réseau ici : les requêtes partent, leurs refus reviennent par un canal.
+//! Les fichiers (liste des serveurs, réglages, identité) sont lus et écrits
+//! hors des tâches asynchrones.
+
+use std::collections::VecDeque;
+use std::path::PathBuf;
+use std::sync::Arc;
 
 use super::Engine;
-use crate::app::command::Command;
+use super::bridge::VoiceBridge;
+use crate::app::audio_prefs::AudioPrefs;
+use disvoice_protocol::ClientMessage;
+
+use crate::app::command::{Command, Origin, Purpose};
+use crate::audio::list_devices;
+use crate::connection::ConnectRequest;
+use crate::identity::{Identity, ImportMode};
+use crate::known_servers::KnownServers;
 use crate::server_list::{SavedServer, ServerList};
-use crate::servers::{RequestError, ServerId};
+use crate::servers::{RequestError, ServerId, ServerManager};
 
 impl Engine {
-    /// Exécute les effets dans l'ordre.
+    /// Exécute les effets dans l'ordre, puis ceux qu'ils entraînent.
     pub(super) async fn execute(&mut self, commands: Vec<Command>) {
-        for command in commands {
-            self.execute_one(command).await;
+        let mut queue = VecDeque::from(commands);
+        while let Some(command) = queue.pop_front() {
+            queue.extend(self.execute_one(command).await);
         }
     }
 
-    async fn execute_one(&mut self, command: Command) {
+    async fn execute_one(&mut self, command: Command) -> Vec<Command> {
         match command {
-            Command::Connect { request, origin } => {
-                let saved = SavedServer {
-                    address: request.address.clone(),
-                    nickname: request.nickname.clone(),
-                };
-                let result = self.manager.add_server(request);
-                self.model.server_added(saved, origin, result);
-            }
+            Command::Connect { request, origin } => self.connect(request, origin),
             Command::Request {
                 server,
                 message,
                 purpose,
-            } => match self.manager.submit(server, message) {
-                Ok(pending) => {
-                    let failures = self.failures.clone();
-                    tokio::spawn(async move {
-                        if let Err(error) = pending.await {
-                            // Moteur arrêté : plus personne à prévenir.
-                            let _ = failures.send((server, purpose, error));
-                        }
-                    });
-                }
-                Err(error) => self.model.request_failed(server, purpose, &error),
-            },
+            } => self.request(server, message, purpose),
             Command::MarkRead {
                 server,
                 channel,
@@ -66,6 +63,46 @@ impl Engine {
                 self.manager.remove_server(server).await;
             }
             Command::SaveServers(list) => self.save_servers(list).await,
+            Command::JoinVoice { server, channel } => {
+                if let Err(error) = self.manager.join_voice(server, channel) {
+                    self.model.join_failed(server, &error);
+                }
+            }
+            Command::LeaveVoice => self.manager.leave_voice(),
+            Command::SaveAudio(prefs) => self.save_audio(*prefs).await,
+            Command::ListDevices => {
+                let devices = list_devices(self.audio.devices()).await;
+                self.model.devices_listed(devices);
+            }
+            Command::ExportIdentity(path) => self.export_identity(path).await,
+            Command::ImportIdentity(path) => return self.import_identity(path).await,
+        }
+        Vec::new()
+    }
+
+    /// Ajoute un serveur au gestionnaire.
+    fn connect(&mut self, request: ConnectRequest, origin: Origin) {
+        let saved = SavedServer {
+            address: request.address.clone(),
+            nickname: request.nickname.clone(),
+        };
+        let result = self.manager.add_server(request);
+        self.model.server_added(saved, origin, result);
+    }
+
+    /// Envoie une requête ; son refus éventuel reviendra au moteur.
+    fn request(&mut self, server: ServerId, message: ClientMessage, purpose: Purpose) {
+        match self.manager.submit(server, message) {
+            Ok(pending) => {
+                let failures = self.failures.clone();
+                tokio::spawn(async move {
+                    if let Err(error) = pending.await {
+                        // Moteur arrêté : plus personne à prévenir.
+                        let _ = failures.send((server, purpose, error));
+                    }
+                });
+            }
+            Err(error) => self.model.request_failed(server, purpose, &error),
         }
     }
 
@@ -83,13 +120,81 @@ impl Engine {
     /// Enregistre la liste hors de la tâche asynchrone (F05).
     async fn save_servers(&mut self, list: ServerList) {
         let dir = self.data_dir.clone();
-        let saved = tokio::task::spawn_blocking(move || list.save(&dir)).await;
-        let error = match saved {
-            Ok(Ok(())) => return,
-            Ok(Err(error)) => error.to_string(),
-            Err(error) => error.to_string(),
+        if let Err(error) = blocking(move || list.save(&dir)).await {
+            self.model
+                .save_failed("Liste des serveurs non enregistrée", &error);
+        }
+    }
+
+    /// Enregistre les réglages audio hors de la tâche asynchrone.
+    async fn save_audio(&mut self, prefs: AudioPrefs) {
+        let dir = self.data_dir.clone();
+        if let Err(error) = blocking(move || prefs.save(&dir)).await {
+            self.model
+                .save_failed("Réglages audio non enregistrés", &error);
+        }
+    }
+
+    /// Export de l'identité (F03).
+    async fn export_identity(&mut self, path: PathBuf) {
+        let identity = Arc::clone(&self.identity);
+        let target = path.clone();
+        let outcome = blocking(move || identity.export_to(&target))
+            .await
+            .map(|()| format!("Identité exportée vers {}", path.display()))
+            .map_err(|error| format!("Export impossible : {error}"));
+        self.model.identity_finished(outcome);
+    }
+
+    /// Import de l'identité (F03) : elle remplace l'actuelle, puis toutes
+    /// les connexions sont refaites avec elle.
+    async fn import_identity(&mut self, path: PathBuf) -> Vec<Command> {
+        let dir = self.data_dir.clone();
+        let result = blocking(move || {
+            let identity = Identity::import(&path, &dir, ImportMode::Replace)
+                .map_err(|error| error.to_string())?;
+            let known = KnownServers::load(&dir).map_err(|error| error.to_string())?;
+            Ok::<_, String>((identity, known))
+        })
+        .await;
+        let (identity, known) = match result {
+            Ok(loaded) => loaded,
+            Err(error) => return self.import_failed(error),
         };
-        tracing::warn!("liste des serveurs non enregistrée : {error}");
-        self.model.notice = Some(format!("Liste des serveurs non enregistrée : {error}"));
+        let identity = Arc::new(identity);
+        let (manager, voice) =
+            ServerManager::new(Arc::clone(&identity), known, self.options.clone());
+        self.audio.stop(&mut self.bridge).await;
+        self.model.audio_stopped();
+        self.bridge = VoiceBridge::new(voice);
+        let previous = std::mem::replace(&mut self.manager, manager);
+        previous.shutdown().await;
+        self.identity = identity;
+        let commands = self
+            .model
+            .identity_switched(self.identity.public_key().to_string());
+        self.model
+            .identity_finished(Ok("Identité importée : reconnexion aux serveurs".to_owned()));
+        commands
+    }
+
+    fn import_failed(&mut self, error: String) -> Vec<Command> {
+        self.model
+            .identity_finished(Err(format!("Import impossible : {error}")));
+        Vec::new()
+    }
+}
+
+/// Appel aux fichiers hors des tâches asynchrones ; l'erreur, ou
+/// l'interruption de l'appel, est rendue en texte.
+async fn blocking<T, E, F>(call: F) -> Result<T, String>
+where
+    T: Send + 'static,
+    E: std::fmt::Display + Send + 'static,
+    F: FnOnce() -> Result<T, E> + Send + 'static,
+{
+    match tokio::task::spawn_blocking(call).await {
+        Ok(result) => result.map_err(|error| error.to_string()),
+        Err(error) => Err(error.to_string()),
     }
 }

@@ -1,0 +1,165 @@
+//! Moteur complet (modèle + gestionnaire + chaîne audio sur périphériques
+//! de test) contre un vrai serveur, sur des ports libres. Aucun vrai micro
+//! n'est ouvert.
+
+mod admin;
+mod voice;
+
+use std::path::Path;
+use std::sync::Arc;
+use std::sync::mpsc as std_mpsc;
+use std::time::Duration;
+
+use disvoice_server::{Config, RunningServer, ServerOptions, start};
+use tempfile::TempDir;
+use tokio::sync::watch;
+
+use super::{AppConfig, AppHandle, launch_with};
+use crate::app::audio_prefs::AudioPrefs;
+use crate::app::intent::{Field, Intent};
+use crate::app::time::TimeZoneChoice;
+use crate::app::view::{AppView, ChannelItem, MainView, ServerView};
+use crate::audio::fake_device::{FakeDevices, FakeStream};
+use crate::audio::{Devices, Toggle};
+use crate::servers::{ManagerOptions, ReconnectPolicy};
+
+const WAIT: Duration = Duration::from_secs(30);
+
+/// Serveur avec un canal texte et un canal vocal « salon ».
+async fn server(data: &Path) -> RunningServer {
+    server_on(data, 0).await
+}
+
+/// Même serveur, sur un port WebSocket donné (0 : port libre).
+async fn server_on(data: &Path, port: u16) -> RunningServer {
+    let config = Config::from_toml(&format!(
+        "name = \"Chez nous\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n\
+         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = {port}\naudio_port = 0\n\
+         [[channels]]\nname = \"accueil\"\ntype = \"text\"\n\
+         [[channels]]\nname = \"salon\"\ntype = \"voice\"\n"
+    ))
+    .expect("configuration de test valide");
+    start(ServerOptions::new(config, data.to_path_buf()))
+        .await
+        .expect("démarrage du serveur")
+}
+
+/// Client complet : moteur de l'application sur des périphériques audio de
+/// test, dossier de données à lui.
+struct Client {
+    app: AppHandle,
+    views: watch::Receiver<Arc<AppView>>,
+    streams: std_mpsc::Receiver<FakeStream>,
+    _dir: TempDir,
+}
+
+impl Client {
+    /// Lance un client ; la réduction de bruit est coupée (elle étoufferait
+    /// le sinus de test).
+    async fn launch() -> Self {
+        let dir = tempfile::tempdir().expect("dossier temporaire");
+        let mut prefs = AudioPrefs::default();
+        prefs.audio.noise_suppression = Toggle::Off;
+        prefs.save(dir.path()).expect("réglages de test");
+        let (fake, streams) = FakeDevices::new(&["test"], 48_000, 1);
+        let devices = Arc::new(Devices {
+            inputs: Box::new(fake.clone()),
+            outputs: Box::new(fake),
+        });
+        let config = AppConfig {
+            data_dir: dir.path().to_path_buf(),
+            zone: TimeZoneChoice::Fixed(0),
+            manager: ManagerOptions {
+                reconnect: ReconnectPolicy {
+                    initial: Duration::from_millis(100),
+                    max: Duration::from_millis(500),
+                },
+                ..ManagerOptions::default()
+            },
+        };
+        let app = launch_with(config, devices)
+            .await
+            .expect("lancement de l'application");
+        let views = app.views();
+        Self {
+            app,
+            views,
+            streams,
+            _dir: dir,
+        }
+    }
+
+    fn send(&self, intent: Intent) {
+        assert!(self.app.send(intent), "moteur arrêté");
+    }
+
+    /// Ajoute le serveur par le formulaire, comme l'utilisateur.
+    async fn add_server(&mut self, server: &RunningServer, nickname: &str) {
+        let port = server.local_addr().port();
+        self.send(Intent::OpenAddServer);
+        self.send(Intent::Edit(Field::Host, "127.0.0.1".into()));
+        self.send(Intent::Edit(Field::Port, port.to_string()));
+        self.send(Intent::Edit(Field::Nickname, nickname.into()));
+        self.send(Intent::ConfirmAddServer);
+        self.wait("serveur ajouté", |view| {
+            view.modal.is_none() && shown(view).is_some_and(|server| server.banner.is_none())
+        })
+        .await;
+    }
+
+    /// Attend un écran vérifiant `done`.
+    async fn wait(&mut self, what: &str, done: impl Fn(&AppView) -> bool) -> Arc<AppView> {
+        let views = &mut self.views;
+        let waiting = async {
+            loop {
+                let view = views.borrow_and_update().clone();
+                if done(&view) {
+                    return view;
+                }
+                views.changed().await.expect("moteur actif");
+            }
+        };
+        match tokio::time::timeout(WAIT, waiting).await {
+            Ok(view) => view,
+            Err(_) => panic!(
+                "attendu : {what} ; dernier écran : {:#?}",
+                self.views.borrow()
+            ),
+        }
+    }
+
+    /// Prochain flux ouvert par la chaîne audio.
+    async fn stream(&self) -> FakeStream {
+        let deadline = tokio::time::Instant::now() + WAIT;
+        loop {
+            match self.streams.try_recv() {
+                Ok(stream) => return stream,
+                Err(std_mpsc::TryRecvError::Empty) if tokio::time::Instant::now() < deadline => {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+                Err(error) => panic!("flux audio attendu : {error}"),
+            }
+        }
+    }
+
+    async fn shutdown(self) {
+        self.app.shutdown().await;
+    }
+}
+
+/// Serveur affiché.
+fn shown(view: &AppView) -> Option<&ServerView> {
+    match &view.main {
+        MainView::Server(server) => Some(server),
+        MainView::Empty | MainView::Offline(_) => None,
+    }
+}
+
+/// Canal du serveur affiché.
+fn channel<'a>(view: &'a AppView, name: &str) -> Option<&'a ChannelItem> {
+    shown(view)?
+        .groups
+        .iter()
+        .flat_map(|group| &group.channels)
+        .find(|item| item.name == name)
+}

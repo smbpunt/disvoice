@@ -1,0 +1,134 @@
+//! Panneaux à l'écran : réglages audio (F20, F22, F23), identité (F03),
+//! jeton admin (F42), fiche d'un utilisateur (F24) ; le menu
+//! d'administration est dans [`super::admin`].
+
+use super::super::intent::Slider;
+use super::super::model::AppModel;
+use super::super::panels::identity::{IdentityPanel, IdentityStage, Outcome};
+use super::super::panels::{DeviceList, Panel, SettingsPanel, TokenPanel, UserCard};
+use super::super::sliders;
+use super::super::states::ServerStates;
+use super::panel_types::{
+    DeviceOption, DevicesView, IdentityView, LevelView, SettingsView, SliderView, TokenView,
+    UserCardView,
+};
+use super::{ModalView, admin, field_view, voice};
+use crate::audio::{DeviceChoice, DeviceInfo};
+
+/// Panneau ouvert, à afficher par-dessus l'écran.
+pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<ModalView> {
+    let panel = model.panel.as_ref()?;
+    match panel {
+        Panel::Settings(settings) => Some(ModalView::Settings(Box::new(settings_view(
+            model, settings,
+        )))),
+        Panel::Admin(panel) => {
+            admin::view(panel, states).map(|view| ModalView::Admin(Box::new(view)))
+        }
+        Panel::Identity(identity) => Some(ModalView::Identity(identity_view(model, identity))),
+        Panel::Token(token) => Some(ModalView::AdminToken(token_view(token))),
+        Panel::User(card) => user_view(model, *card, states).map(ModalView::User),
+    }
+}
+
+fn settings_view(model: &AppModel, panel: &SettingsPanel) -> SettingsView {
+    let audio = &model.prefs.audio;
+    let devices = match &panel.devices {
+        DeviceList::Loading => DevicesView::Loading,
+        DeviceList::Failed(error) => DevicesView::Failed(error.clone()),
+        DeviceList::Ready { inputs, outputs } => DevicesView::Ready {
+            inputs: options(inputs, &audio.input),
+            outputs: options(outputs, &audio.output),
+        },
+    };
+    SettingsView {
+        devices,
+        threshold: slider(model, Slider::Threshold, "Seuil d'activation vocale"),
+        gain: slider(model, Slider::Gain, "Gain du micro"),
+        level: model.level.map(|level| LevelView {
+            permille: sliders::level_permille(level),
+            above_threshold: level.exceeds(audio.threshold),
+        }),
+        noise_suppression: audio.noise_suppression == crate::audio::Toggle::On,
+        echo_cancellation: audio.echo_cancellation == crate::audio::Toggle::On,
+    }
+}
+
+/// « Par défaut du système » puis chaque périphérique ; un choix enregistré
+/// mais absent reste affiché, pour qu'on voie ce qui est demandé.
+fn options(devices: &[DeviceInfo], current: &DeviceChoice) -> Vec<DeviceOption> {
+    let mut options = vec![DeviceOption {
+        choice: DeviceChoice::SystemDefault,
+        name: "Par défaut du système".to_owned(),
+        selected: *current == DeviceChoice::SystemDefault,
+    }];
+    options.extend(devices.iter().map(|device| {
+        let choice = DeviceChoice::Device(device.id.clone());
+        DeviceOption {
+            selected: *current == choice,
+            choice,
+            name: device.name.clone(),
+        }
+    }));
+    if !options.iter().any(|option| option.selected)
+        && let DeviceChoice::Device(id) = current
+    {
+        options.push(DeviceOption {
+            choice: current.clone(),
+            name: format!("{id} (absent)"),
+            selected: true,
+        });
+    }
+    options
+}
+
+fn slider(model: &AppModel, slider: Slider, label: &str) -> SliderView {
+    let value = model.slider_value(slider).unwrap_or_default();
+    SliderView {
+        slider,
+        label: label.to_owned(),
+        value: sliders::text(slider, value),
+        permille: sliders::permille_of(slider, value),
+    }
+}
+
+fn identity_view(model: &AppModel, panel: &IdentityPanel) -> IdentityView {
+    let confirm = match &panel.stage {
+        IdentityStage::ConfirmImport(path) => Some(format!(
+            "Importer {} remplacera votre identité actuelle. Sans export préalable, elle \
+             sera perdue, avec vos rôles sur chaque serveur. Les connexions seront refaites.",
+            path.display()
+        )),
+        IdentityStage::Editing | IdentityStage::Busy => None,
+    };
+    let (message, error) = match &panel.outcome {
+        Some(Outcome::Done(text)) => (Some(text.clone()), None),
+        Some(Outcome::Failed(text)) => (None, Some(text.clone())),
+        None => (None, None),
+    };
+    IdentityView {
+        public_key: model.public_key.clone(),
+        path: field_view(&panel.path),
+        confirm,
+        message,
+        error,
+        busy: panel.stage == IdentityStage::Busy,
+    }
+}
+
+fn token_view(panel: &TokenPanel) -> TokenView {
+    TokenView {
+        token: field_view(&panel.token),
+        error: panel.error.clone(),
+        busy: panel.sent,
+    }
+}
+
+fn user_view(model: &AppModel, card: UserCard, states: &dyn ServerStates) -> Option<UserCardView> {
+    let state = states.state(card.server)?;
+    let me = card.user == state.user_id();
+    Some(UserCardView {
+        nickname: voice::nickname(state, card.user),
+        volume: (!me).then(|| slider(model, Slider::UserVolume(card.user), "Volume")),
+    })
+}

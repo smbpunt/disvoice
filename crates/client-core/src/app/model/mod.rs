@@ -1,34 +1,45 @@
 //! Modèle de l'application, sans interface ni réseau : serveurs de la barre
 //! latérale, serveur et canal affichés, formulaire d'ajout, fenêtres
-//! bloquantes, zone d'écriture et pagination de l'historique.
+//! bloquantes, zone d'écriture, pagination de l'historique, vocal, réglages
+//! audio, identité et administration.
 //!
 //! Il reçoit les actions de l'utilisateur et les événements des serveurs,
 //! et rend les effets à exécuter ([`Command`]). L'état de chaque serveur
 //! (canaux, messages, non-lus) reste celui du gestionnaire, lu par
 //! [`ServerStates`].
 
+mod admin;
 mod chat;
 mod events;
+mod identity;
+mod input;
 mod servers;
+mod settings;
+mod voice;
 
 #[cfg(test)]
 mod tests;
 
 use std::collections::{HashMap, HashSet};
 
-use disvoice_protocol::ChannelId;
+use disvoice_protocol::{ChannelId, SpeakingState};
 
+use super::audio_prefs::AudioPrefs;
 use super::command::{Command, Origin};
 use super::composer::Composer;
 use super::field_text::Revisions;
 use super::form::{AddServerForm, FormStage};
-use super::intent::{Field, Intent};
-use super::modal::{Modal, Modals};
+use super::intent::Intent;
+use super::modal::Modals;
+use super::panels::Panel;
+use super::sliders;
 use super::states::ServerStates;
 use super::time::TimeZoneChoice;
+use crate::audio::Level;
 use crate::connection::ConnectRequest;
 use crate::server_list::{SavedServer, ServerList};
-use crate::servers::{ConnectionStatus, ServerId};
+use crate::servers::{ConnectionStatus, ServerId, VoiceStatus};
+pub(crate) use voice::AudioPlan;
 
 /// Serveur de la barre latérale et ce que l'interface en retient.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,6 +89,20 @@ pub(crate) struct AppModel {
     pub(crate) notice: Option<String>,
     pub(crate) zone: TimeZoneChoice,
     revisions: Revisions,
+    /// Panneau ouvert (réglages, administration, identité…).
+    pub(crate) panel: Option<Panel>,
+    /// Réglages audio persistés.
+    pub(crate) prefs: AudioPrefs,
+    /// Dernier état du transport vocal de chaque serveur.
+    pub(crate) voice_links: HashMap<ServerId, VoiceStatus>,
+    /// Parle-t-on, d'après l'activation vocale (F25) ?
+    pub(crate) speaking: SpeakingState,
+    /// Niveau du micro, quand la chaîne audio tourne (F20).
+    pub(crate) level: Option<Level>,
+    /// Le micro était coupé avant de couper le casque (F21).
+    muted_before_deafen: bool,
+    /// Clé publique de l'identité, affichée dans son panneau (F03).
+    pub(crate) public_key: String,
 }
 
 impl AppModel {
@@ -94,6 +119,13 @@ impl AppModel {
             notice: None,
             zone,
             revisions: Revisions::default(),
+            panel: None,
+            prefs: AudioPrefs::default(),
+            voice_links: HashMap::new(),
+            speaking: SpeakingState::Silent,
+            level: None,
+            muted_before_deafen: false,
+            public_key: String::new(),
         }
     }
 
@@ -131,16 +163,10 @@ impl AppModel {
 
     fn dispatch(&mut self, intent: Intent, states: &dyn ServerStates) -> Vec<Command> {
         match intent {
-            Intent::Edit(field, text) => {
-                self.edit(field, text);
-                Vec::new()
-            }
+            Intent::Edit(field, text) => self.edit(field, text),
             Intent::Submit(field) => self.submit(field, states),
             Intent::Cancel => self.cancel(),
-            Intent::OpenAddServer => {
-                self.form = Some(AddServerForm::new(&mut self.revisions));
-                Vec::new()
-            }
+            Intent::OpenAddServer => self.open_add_server(),
             Intent::ConfirmAddServer => self.confirm_add_server(),
             Intent::ConfirmPassword => self.confirm_password(),
             Intent::SelectServer(id) => self.select_server(id, states),
@@ -153,80 +179,39 @@ impl AppModel {
             Intent::DeleteMessage(id) => self.delete_message(id, states),
             Intent::TrustCertificate => self.trust_certificate(),
             Intent::RejectCertificate => self.reject_certificate(),
-            Intent::DismissNotice => {
-                self.notice = None;
-                Vec::new()
+            Intent::DismissNotice => self.dismiss_notice(),
+            Intent::JoinVoice(channel) => self.join_voice(channel, states),
+            Intent::LeaveVoice => self.leave_voice(states),
+            Intent::ToggleMic => self.toggle_mic(),
+            Intent::ToggleDeafen => self.toggle_deafen(),
+            Intent::OpenUser(user) => self.open_user(user, states),
+            Intent::Slide(slider, permille) => {
+                self.set_slider(slider, sliders::value_at(slider, permille))
             }
+            Intent::Nudge(slider, step) => self.nudge(slider, step),
+            Intent::OpenSettings => self.open_settings(),
+            Intent::SelectInput(choice) => self.select_input(choice),
+            Intent::SelectOutput(choice) => self.select_output(choice),
+            Intent::ToggleNoiseSuppression => self.toggle_noise_suppression(),
+            Intent::ToggleEchoCancellation => self.toggle_echo_cancellation(),
+            Intent::OpenIdentity => self.open_identity(),
+            Intent::PathChosen(path) => self.path_chosen(&path),
+            Intent::ExportIdentity => self.export_identity(),
+            Intent::ImportIdentity => self.import_identity(),
+            Intent::ConfirmImport => self.confirm_import(),
+            Intent::OpenAdminToken => self.open_token(states),
+            Intent::RedeemToken => self.redeem_token(),
+            Intent::Admin(action) => self.admin(action, states),
         }
     }
 
-    /// L'action est-elle possible avec ce qui est ouvert à l'écran ?
-    fn accepts(&self, intent: &Intent) -> bool {
-        match (self.modals.front(), &self.form) {
-            (Some(Modal::Fingerprint(_)), _) => {
-                matches!(intent, Intent::TrustCertificate | Intent::RejectCertificate)
-            }
-            (Some(Modal::Password(_)), _) => matches!(
-                intent,
-                Intent::Edit(Field::PromptPassword, _)
-                    | Intent::Submit(Field::PromptPassword)
-                    | Intent::ConfirmPassword
-                    | Intent::Cancel
-            ),
-            (None, Some(_)) => matches!(
-                intent,
-                Intent::Edit(
-                    Field::Host | Field::Port | Field::Nickname | Field::Password,
-                    _
-                ) | Intent::Submit(Field::Host | Field::Port | Field::Nickname | Field::Password)
-                    | Intent::ConfirmAddServer
-                    | Intent::Cancel
-            ),
-            (None, None) => true,
-        }
+    fn open_add_server(&mut self) -> Vec<Command> {
+        self.form = Some(AddServerForm::new(&mut self.revisions));
+        Vec::new()
     }
 
-    fn edit(&mut self, field: Field, text: String) {
-        match field {
-            Field::Composer => self.composer.edited(text),
-            Field::PromptPassword => {
-                if let Some(Modal::Password(prompt)) = self.modals.front_mut() {
-                    prompt.password.edited(text);
-                }
-            }
-            Field::Host | Field::Port | Field::Nickname | Field::Password => {
-                if let Some(form) = self.form.as_mut()
-                    && form.stage == FormStage::Editing
-                {
-                    form.edit(field, text);
-                }
-            }
-        }
-    }
-
-    fn submit(&mut self, field: Field, states: &dyn ServerStates) -> Vec<Command> {
-        match field {
-            Field::Composer => self.send_draft(states),
-            Field::PromptPassword => self.confirm_password(),
-            Field::Host | Field::Port | Field::Nickname | Field::Password => {
-                self.confirm_add_server()
-            }
-        }
-    }
-
-    /// Échap : fenêtre de mot de passe, formulaire, puis modification.
-    fn cancel(&mut self) -> Vec<Command> {
-        if let Some(Modal::Password(_)) = self.modals.front() {
-            self.modals.pop();
-            return Vec::new();
-        }
-        if let Some(form) = self.form.take() {
-            return match form.stage {
-                FormStage::Connecting(server, _) => vec![Command::Remove(server)],
-                FormStage::Editing | FormStage::Submitted => Vec::new(),
-            };
-        }
-        self.composer.cancel_edit(&mut self.revisions);
+    fn dismiss_notice(&mut self) -> Vec<Command> {
+        self.notice = None;
         Vec::new()
     }
 

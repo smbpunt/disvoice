@@ -1,13 +1,19 @@
 //! Vues : une fonction de rendu par partie de l'écran, qui dessine ce que
 //! le modèle a calculé et transmet les clics en actions.
 
+pub(crate) mod admin;
+pub(crate) mod admin_lists;
 pub(crate) mod channels;
 pub(crate) mod chat;
 pub(crate) mod composer;
+pub(crate) mod controls;
+pub(crate) mod identity;
 pub(crate) mod main_area;
 pub(crate) mod message;
 pub(crate) mod modals;
+pub(crate) mod settings;
 pub(crate) mod sidebar;
+pub(crate) mod user_panel;
 pub(crate) mod widgets;
 
 use disvoice_client_core::app::Field;

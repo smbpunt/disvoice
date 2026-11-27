@@ -69,7 +69,7 @@ fn saved_servers_are_connected_and_listed_at_startup() {
         };
         model.server_added(saved, Origin::Saved, Ok(ServerId(index as u32 + 1)));
     }
-    let view = model.view(&std::collections::HashMap::new());
+    let view = model.view(&super::TestStates::default());
     let names: Vec<&str> = view.servers.iter().map(|item| item.name.as_str()).collect();
     assert_eq!(names, ["a.example.org:7443", "b.example.org:9000"]);
     assert!(view.servers[0].selected);
@@ -93,7 +93,7 @@ fn added_server_joins_the_saved_list_once_it_answers() {
         panic!("formulaire attendu");
     };
     assert!(form.busy);
-    harness.states.insert(
+    harness.states.servers.insert(
         ServerId(1),
         ServerState::from_welcome(&welcome("Chez nous", Role::Member)),
     );

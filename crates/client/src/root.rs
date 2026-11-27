@@ -28,8 +28,10 @@ pub(crate) struct Root {
     messages_scroll: ScrollHandle,
     /// Canal affiché et son dernier message, pour suivre les nouveaux.
     anchor: Option<Anchor>,
-    /// Champ à activer au prochain dessin.
-    pending_focus: Option<Field>,
+    /// Focus à donner au prochain dessin : un champ, ou la fenêtre
+    /// elle-même quand l'écran n'a pas de champ à activer (les frappes ne
+    /// doivent pas aller à un champ caché).
+    pending_focus: Option<Option<Field>>,
     _engine: AppHandle,
     _views: Task<()>,
     _subscriptions: Vec<Subscription>,
@@ -65,7 +67,7 @@ impl Root {
             focus,
             messages_scroll: ScrollHandle::new(),
             anchor: None,
-            pending_focus: first.focus,
+            pending_focus: Some(first.focus),
             _engine: engine,
             _views: stream,
             _subscriptions: subscriptions,
@@ -91,7 +93,7 @@ impl Root {
     /// Nouvel écran publié par le moteur.
     fn show(&mut self, view: Arc<AppView>, cx: &mut Context<Self>) {
         if view.focus != self.view.focus {
-            self.pending_focus = view.focus;
+            self.pending_focus = Some(view.focus);
         }
         for input in &self.inputs {
             input.update(cx, |input, cx| {
@@ -135,10 +137,14 @@ impl Root {
 
 impl Render for Root {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if let Some(field) = self.pending_focus.take()
-            && let Some(input) = self.input(field, cx)
-        {
-            window.focus(&input.focus_handle(cx));
+        match self.pending_focus.take() {
+            Some(Some(field)) => {
+                if let Some(input) = self.input(field, cx) {
+                    window.focus(&input.focus_handle(cx));
+                }
+            }
+            Some(None) => window.focus(&self.focus),
+            None => {}
         }
         let view = Arc::clone(&self.view);
         let ctx = Ctx {

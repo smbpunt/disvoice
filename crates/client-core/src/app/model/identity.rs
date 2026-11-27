@@ -1,0 +1,177 @@
+//! Identité (F03) : export, import après avertissement ; jeton admin du
+//! premier démarrage (F42), ouvert aux membres puisqu'il sert à devenir
+//! admin.
+
+use std::path::Path;
+
+use disvoice_protocol::{AdminToken, ClientMessage, ErrorCode, Role};
+
+use super::super::audio_prefs::AudioPrefs;
+use super::super::command::{Command, Purpose};
+use super::super::describe;
+use super::super::field_text::FieldText;
+use super::super::panels::identity::{IdentityPanel, IdentityRequest, Outcome};
+use super::super::panels::{Panel, TokenPanel};
+use super::super::states::ServerStates;
+use super::{AppModel, Slot};
+use crate::servers::{RequestError, ServerId};
+
+impl AppModel {
+    /// Fichiers lus au lancement : réglages audio (ou l'erreur qui les a
+    /// fait remplacer par ceux par défaut) et clé publique.
+    pub(crate) fn loaded(
+        &mut self,
+        prefs: AudioPrefs,
+        prefs_error: Option<String>,
+        public_key: String,
+    ) {
+        self.prefs = prefs;
+        self.public_key = public_key;
+        self.notice = prefs_error.map(|error| format!("{error} : réglages par défaut"));
+    }
+
+    pub(super) fn open_identity(&mut self) -> Vec<Command> {
+        self.panel = Some(Panel::Identity(IdentityPanel::new(&mut self.revisions)));
+        Vec::new()
+    }
+
+    pub(super) fn path_chosen(&mut self, path: &Path) -> Vec<Command> {
+        if let Some(Panel::Identity(panel)) = self.panel.as_mut() {
+            panel.chosen(path, &mut self.revisions);
+        }
+        Vec::new()
+    }
+
+    pub(super) fn export_identity(&mut self) -> Vec<Command> {
+        self.identity_request(IdentityPanel::export)
+    }
+
+    /// Demande l'import : l'avertissement s'affiche d'abord.
+    pub(super) fn import_identity(&mut self) -> Vec<Command> {
+        if let Some(Panel::Identity(panel)) = self.panel.as_mut() {
+            panel.ask_import();
+        }
+        Vec::new()
+    }
+
+    pub(super) fn confirm_import(&mut self) -> Vec<Command> {
+        self.identity_request(IdentityPanel::confirm_import)
+    }
+
+    fn identity_request(
+        &mut self,
+        request: impl FnOnce(&mut IdentityPanel) -> Option<IdentityRequest>,
+    ) -> Vec<Command> {
+        let Some(Panel::Identity(panel)) = self.panel.as_mut() else {
+            return Vec::new();
+        };
+        match request(panel) {
+            Some(IdentityRequest::Export(path)) => vec![Command::ExportIdentity(path)],
+            Some(IdentityRequest::Import(path)) => vec![Command::ImportIdentity(path)],
+            None => Vec::new(),
+        }
+    }
+
+    /// Fin d'un export ou d'un import.
+    pub(crate) fn identity_finished(&mut self, outcome: Result<String, String>) {
+        let outcome = match outcome {
+            Ok(done) => Outcome::Done(done),
+            Err(error) => Outcome::Failed(error),
+        };
+        match self.panel.as_mut() {
+            Some(Panel::Identity(panel)) => panel.finished(outcome),
+            Some(_) | None => {
+                if let Outcome::Failed(error) = outcome {
+                    self.notice = Some(error);
+                }
+            }
+        }
+    }
+
+    /// Nouvelle identité : toutes les connexions sont refaites, l'écran
+    /// repart de la liste des serveurs enregistrés.
+    pub(crate) fn identity_switched(&mut self, public_key: String) -> Vec<Command> {
+        self.public_key = public_key;
+        self.slots.clear();
+        self.selected = None;
+        self.form = None;
+        self.modals = Default::default();
+        self.drafts.clear();
+        self.voice_links.clear();
+        self.composer.park(&mut self.revisions);
+        self.start()
+    }
+
+    /// Saisie du jeton admin sur le serveur affiché, connecté.
+    pub(super) fn open_token(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+        let Some(server) = self.selected else {
+            return Vec::new();
+        };
+        let online = self.slot(server).is_some_and(Slot::is_online);
+        if online && states.state(server).is_some() {
+            self.panel = Some(Panel::Token(TokenPanel {
+                server,
+                token: FieldText::written("", &mut self.revisions),
+                error: None,
+                sent: false,
+            }));
+        }
+        Vec::new()
+    }
+
+    pub(super) fn redeem_token(&mut self) -> Vec<Command> {
+        let Some(Panel::Token(panel)) = self.panel.as_mut() else {
+            return Vec::new();
+        };
+        match AdminToken::from_hex(panel.token.text().trim()) {
+            Ok(token) => {
+                panel.error = None;
+                panel.sent = true;
+                vec![Command::Request {
+                    server: panel.server,
+                    message: ClientMessage::RedeemAdminToken { token },
+                    purpose: Purpose::Token,
+                }]
+            }
+            Err(_) => {
+                panel.error = Some("Le jeton fait 32 caractères hexadécimaux".to_owned());
+                Vec::new()
+            }
+        }
+    }
+
+    /// Refus du jeton.
+    pub(super) fn token_failed(&mut self, error: &RequestError) {
+        let text = match error {
+            RequestError::Rejected(ErrorCode::InvalidAdminToken) => {
+                "Jeton invalide ou déjà utilisé".to_owned()
+            }
+            other => describe::request_error(other, self.zone),
+        };
+        match self.panel.as_mut() {
+            Some(Panel::Token(panel)) => {
+                panel.error = Some(text);
+                panel.sent = false;
+            }
+            Some(_) | None => self.notice = Some(format!("Jeton admin : {text}")),
+        }
+    }
+
+    /// Notre rôle a changé sur un serveur : le jeton accepté ferme sa
+    /// saisie, un admin rétrogradé perd le menu d'administration.
+    pub(super) fn own_role_changed(&mut self, server: ServerId, role: Role) {
+        let close = match (&self.panel, role) {
+            (Some(Panel::Token(panel)), Role::Admin) => panel.server == server,
+            (Some(Panel::Admin(panel)), Role::Member) => {
+                if panel.server == server {
+                    self.notice = Some("Vous n'êtes plus admin de ce serveur".to_owned());
+                }
+                panel.server == server
+            }
+            (Some(_) | None, Role::Admin | Role::Member) => false,
+        };
+        if close {
+            self.close_panel();
+        }
+    }
+}

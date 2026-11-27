@@ -1,19 +1,29 @@
 //! Projection du modèle en écran : ce que l'interface dessine, calculé à
 //! partir du modèle et de l'état des serveurs.
 
+mod admin;
 mod channels;
 mod chat;
 mod modal;
+mod panel_types;
+mod panels;
 mod sidebar;
 mod types;
+mod voice;
 
+pub use panel_types::{
+    AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, BanOption, BanView,
+    DeviceOption, DevicesView, IdentityView, LevelView, ParentOption, RoleChange, SettingsView,
+    SliderView, TokenView, UserCardView,
+};
 pub use types::{
     AddServerView, AppView, ChannelGroup, ChannelItem, ChannelKindView, ChatView, ComposerView,
-    ConnectionBadge, FieldView, FingerprintView, HistoryView, MainView, MessageView, ModalView,
-    OfflineView, PasswordView, ServerItem, ServerView,
+    ConnectionBadge, ControlsView, FieldView, FingerprintView, HistoryView, MainView, MessageView,
+    ModalView, OfflineView, ParticipantView, PasswordView, RoleEntry, ServerItem, ServerView,
+    VoiceBarView, VoiceLinkView,
 };
 
-use disvoice_protocol::Role;
+use disvoice_protocol::{ChannelId, Role};
 
 use super::describe;
 use super::field_text::FieldText;
@@ -27,13 +37,15 @@ impl AppModel {
     /// Écran à afficher.
     pub(crate) fn view(&self, states: &dyn ServerStates) -> AppView {
         let main = self.main_view(states);
-        let modal = modal::view(self);
+        let modal = modal::view(self).or_else(|| panels::view(self, states));
         AppView {
             servers: sidebar::items(self, states),
             focus: focus(modal.as_ref(), &main),
             main,
             modal,
             notice: self.notice.clone(),
+            voice: voice::bar(self, states),
+            controls: voice::controls(self),
         }
     }
 
@@ -44,7 +56,11 @@ impl AppModel {
         let state = states.state(slot.id);
         match (&slot.status, state) {
             (ConnectionStatus::Connected | ConnectionStatus::Reconnecting { .. }, Some(state)) => {
-                MainView::Server(Box::new(self.server_view(slot, state)))
+                let active = states
+                    .active_voice()
+                    .filter(|(server, _)| *server == slot.id)
+                    .map(|(_, channel)| channel);
+                MainView::Server(Box::new(self.server_view(slot, state, active)))
             }
             (
                 ConnectionStatus::Connecting
@@ -61,7 +77,12 @@ impl AppModel {
         }
     }
 
-    fn server_view(&self, slot: &Slot, state: &ServerState) -> ServerView {
+    fn server_view(
+        &self,
+        slot: &Slot,
+        state: &ServerState,
+        active_voice: Option<ChannelId>,
+    ) -> ServerView {
         let banner = match &slot.status {
             ConnectionStatus::Reconnecting { .. } => {
                 Some(describe::status(&slot.status, self.zone))
@@ -82,10 +103,15 @@ impl AppModel {
             id: slot.id,
             name: state.name().to_string(),
             banner,
-            groups: channels::groups(state, slot.channel),
+            groups: channels::groups(self, slot, state, active_voice),
             chat: chat::view(self, slot, state),
             me,
             admin: state.role() == Role::Admin,
+            role: role_label(state.role()).to_owned(),
+            role_entry: match state.role() {
+                Role::Admin => RoleEntry::Administration,
+                Role::Member => RoleEntry::AdminToken,
+            },
         }
     }
 }
@@ -102,17 +128,56 @@ impl AppView {
             (Field::Composer, _, MainView::Server(server)) => {
                 server.chat.as_ref().map(|chat| &chat.composer.draft)
             }
+            (Field::IdentityPath, Some(ModalView::Identity(identity)), _) => Some(&identity.path),
+            (Field::AdminToken, Some(ModalView::AdminToken(token)), _) => Some(&token.token),
+            (field, Some(ModalView::Admin(admin)), _) => admin_field(admin, field),
             (
                 Field::Host
                 | Field::Port
                 | Field::Nickname
                 | Field::Password
                 | Field::PromptPassword
-                | Field::Composer,
+                | Field::Composer
+                | Field::IdentityPath
+                | Field::AdminToken
+                | Field::NewCategory
+                | Field::NewChannel
+                | Field::Rename
+                | Field::ServerName
+                | Field::ServerPassword
+                | Field::BanDuration,
                 _,
                 _,
             ) => None,
         }
+    }
+}
+
+/// Rôle en toutes lettres.
+pub(super) fn role_label(role: Role) -> &'static str {
+    match role {
+        Role::Admin => "admin",
+        Role::Member => "membre",
+    }
+}
+
+/// Champ du menu d'administration.
+fn admin_field(admin: &AdminView, field: Field) -> Option<&FieldView> {
+    match field {
+        Field::NewCategory => Some(&admin.new_category),
+        Field::NewChannel => Some(&admin.new_channel),
+        Field::Rename => admin.rename.as_ref(),
+        Field::ServerName => Some(&admin.server_name),
+        Field::ServerPassword => Some(&admin.server_password),
+        Field::BanDuration => admin.ban.as_ref().and_then(|ban| ban.custom.as_ref()),
+        Field::Host
+        | Field::Port
+        | Field::Nickname
+        | Field::Password
+        | Field::PromptPassword
+        | Field::Composer
+        | Field::IdentityPath
+        | Field::AdminToken => None,
     }
 }
 
@@ -122,7 +187,10 @@ fn focus(modal: Option<&ModalView>, main: &MainView) -> Option<Field> {
     match (modal, main) {
         (Some(ModalView::AddServer(_)), _) => Some(Field::Host),
         (Some(ModalView::Password(_)), _) => Some(Field::PromptPassword),
-        (Some(ModalView::Fingerprint(_)), _) => None,
+        (Some(ModalView::Identity(_)), _) => Some(Field::IdentityPath),
+        (Some(ModalView::AdminToken(_)), _) => Some(Field::AdminToken),
+        (Some(ModalView::Admin(admin)), _) => admin.rename.as_ref().map(|_| Field::Rename),
+        (Some(ModalView::Fingerprint(_) | ModalView::Settings(_) | ModalView::User(_)), _) => None,
         (None, MainView::Server(server)) => server
             .chat
             .as_ref()

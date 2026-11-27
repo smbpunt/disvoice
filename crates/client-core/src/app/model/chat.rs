@@ -188,6 +188,12 @@ impl AppModel {
     ) {
         let reason = describe::request_error(error, self.zone);
         let notice = match purpose {
+            Purpose::Speaking => {
+                tracing::debug!("début ou fin de parole non annoncé : {reason}");
+                return;
+            }
+            Purpose::Admin(label) => return self.admin_failed(label, reason),
+            Purpose::Token => return self.token_failed(error),
             Purpose::Send(body) => {
                 self.composer.restore(&body, &mut self.revisions);
                 format!("Message non envoyé : {reason}")

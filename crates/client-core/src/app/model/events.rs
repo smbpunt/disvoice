@@ -1,13 +1,15 @@
 //! Événements des serveurs : état des connexions, synchronisation et
 //! messages en temps réel (F35).
 
-use disvoice_protocol::ServerMessage;
+use disvoice_protocol::{MessageId, Role, ServerMessage, UserId};
 
 use super::super::command::Command;
+use super::super::panels::Panel;
 use super::super::states::ServerStates;
 use super::chat::mark_read;
 use super::{AppModel, Slot};
 use crate::servers::{ConnectionStatus, ServerEvent, ServerEventKind, ServerId};
+use crate::state::ServerState;
 
 impl AppModel {
     /// Applique un événement de serveur, déjà appliqué à son état par le
@@ -34,12 +36,14 @@ impl AppModel {
         match &event.kind {
             ServerEventKind::Status(status) => {
                 self.status_changed(server, status);
+                if matches!(status, ConnectionStatus::Stopped(_)) {
+                    self.voice_links.remove(&server);
+                }
                 Vec::new()
             }
             ServerEventKind::Synchronized => self.synchronized(server, states),
             ServerEventKind::Message(message) => self.server_message(server, message, states),
-            // Le vocal s'affichera avec T5 ; la présence passe par `Message`.
-            ServerEventKind::Voice(_) => Vec::new(),
+            ServerEventKind::Voice(status) => self.voice_changed(server, status, states),
         }
     }
 
@@ -77,21 +81,17 @@ impl AppModel {
                 self.mark_current_read(server, message.channel_id, states)
             }
             ServerMessage::MessageDeleted { message_id, .. } => {
-                if self.selected == Some(server)
-                    && self.composer.editing() == Some(*message_id)
-                    && self.composer.cancel_edit(&mut self.revisions)
-                {
-                    self.notice = Some("Le message en cours de modification a été supprimé".into());
-                }
+                self.message_deleted(server, *message_id);
                 Vec::new()
             }
-            ServerMessage::LayoutChanged { .. } => {
-                self.ensure_channel(server, states);
-                if self.selected == Some(server) {
-                    self.refresh_current(states)
-                } else {
-                    Vec::new()
-                }
+            ServerMessage::LayoutChanged { .. } => self.layout_changed(server, states),
+            ServerMessage::RoleChanged { user_id, role } => {
+                self.role_changed(server, *user_id, *role, states);
+                Vec::new()
+            }
+            ServerMessage::UserDisconnected { user_id } => {
+                self.user_left(server, *user_id);
+                Vec::new()
             }
             ServerMessage::Hello { .. }
             | ServerMessage::Welcome { .. }
@@ -99,8 +99,6 @@ impl AppModel {
             | ServerMessage::Error { .. }
             | ServerMessage::Disconnected { .. }
             | ServerMessage::UserConnected { .. }
-            | ServerMessage::UserDisconnected { .. }
-            | ServerMessage::RoleChanged { .. }
             | ServerMessage::ServerRenamed { .. }
             | ServerMessage::ServerAccessChanged { .. }
             | ServerMessage::MessageEdited { .. }
@@ -111,6 +109,51 @@ impl AppModel {
             | ServerMessage::SdpAnswer { .. }
             | ServerMessage::IceCandidate { .. }
             | ServerMessage::VoiceTrack { .. } => Vec::new(),
+        }
+    }
+
+    /// Le message en cours de modification a été supprimé.
+    fn message_deleted(&mut self, server: ServerId, message: MessageId) {
+        if self.selected == Some(server)
+            && self.composer.editing() == Some(message)
+            && self.composer.cancel_edit(&mut self.revisions)
+        {
+            self.notice = Some("Le message en cours de modification a été supprimé".into());
+        }
+    }
+
+    /// Nouvelle disposition : le canal affiché peut avoir disparu.
+    fn layout_changed(&mut self, server: ServerId, states: &dyn ServerStates) -> Vec<Command> {
+        self.ensure_channel(server, states);
+        if self.selected == Some(server) {
+            self.refresh_current(states)
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// Un rôle change : le nôtre fait apparaître ou disparaître le menu
+    /// d'administration.
+    fn role_changed(
+        &mut self,
+        server: ServerId,
+        user: UserId,
+        role: Role,
+        states: &dyn ServerStates,
+    ) {
+        let me = states.state(server).map(ServerState::user_id);
+        if me == Some(user) {
+            self.own_role_changed(server, role);
+        }
+    }
+
+    /// Un utilisateur se déconnecte : sa fiche se ferme.
+    fn user_left(&mut self, server: ServerId, user: UserId) {
+        if let Some(Panel::User(card)) = &self.panel
+            && card.server == server
+            && card.user == user
+        {
+            self.close_panel();
         }
     }
 

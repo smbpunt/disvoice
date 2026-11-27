@@ -1,8 +1,12 @@
 //! Tests du modèle d'application, sans réseau : l'état des serveurs est une
 //! table tenue comme le ferait le gestionnaire.
 
+mod admin;
 mod chat;
+mod identity;
 mod servers;
+mod settings;
+mod voice;
 
 use std::collections::HashMap;
 
@@ -16,6 +20,7 @@ use disvoice_protocol::{
 use super::AppModel;
 use crate::app::command::{Command, Origin};
 use crate::app::intent::Intent;
+use crate::app::states::ServerStates;
 use crate::app::time::TimeZoneChoice;
 use crate::app::view::{AppView, MainView, ServerView};
 use crate::connection::Welcome;
@@ -121,17 +126,35 @@ pub(super) fn saved(address: &str) -> SavedServer {
     }
 }
 
+/// États des serveurs et canal vocal actif, tenus comme par le
+/// gestionnaire.
+#[derive(Default)]
+pub(super) struct TestStates {
+    pub(super) servers: HashMap<ServerId, ServerState>,
+    pub(super) voice: Option<(ServerId, ChannelId)>,
+}
+
+impl ServerStates for TestStates {
+    fn state(&self, server: ServerId) -> Option<&ServerState> {
+        self.servers.get(&server)
+    }
+
+    fn active_voice(&self) -> Option<(ServerId, ChannelId)> {
+        self.voice
+    }
+}
+
 /// Modèle et états des serveurs, tenus comme par le moteur.
 pub(super) struct Harness {
     pub(super) model: AppModel,
-    pub(super) states: HashMap<ServerId, ServerState>,
+    pub(super) states: TestStates,
 }
 
 impl Harness {
     pub(super) fn new() -> Self {
         Self {
             model: AppModel::new(ServerList::default(), TimeZoneChoice::Fixed(0)),
-            states: HashMap::new(),
+            states: TestStates::default(),
         }
     }
 
@@ -144,7 +167,7 @@ impl Harness {
     /// Événement d'un serveur, appliqué d'abord à son état.
     pub(super) fn event(&mut self, server: ServerId, kind: ServerEventKind) -> Vec<Command> {
         if let ServerEventKind::Message(message) = &kind
-            && let Some(state) = self.states.get_mut(&server)
+            && let Some(state) = self.states.servers.get_mut(&server)
         {
             state.apply(message);
         }
@@ -169,6 +192,7 @@ impl Harness {
             .server_added(saved(&address), Origin::Saved, Ok(server));
         self.event(server, ServerEventKind::Status(ConnectionStatus::Connected));
         self.states
+            .servers
             .insert(server, ServerState::from_welcome(&welcome(name, role)));
         self.event(server, ServerEventKind::Synchronized)
     }
@@ -186,17 +210,24 @@ impl Harness {
     }
 
     /// Effets locaux du moteur : le marquage comme lu touche l'état tout
-    /// de suite.
+    /// de suite, le canal vocal actif suit les ordres du modèle (F07).
     fn apply_local(&mut self, commands: &[Command]) {
         for command in commands {
-            if let Command::MarkRead {
-                server,
-                channel,
-                message,
-            } = command
-                && let Some(state) = self.states.get_mut(server)
-            {
-                state.mark_read(*channel, *message);
+            match command {
+                Command::MarkRead {
+                    server,
+                    channel,
+                    message,
+                } => {
+                    if let Some(state) = self.states.servers.get_mut(server) {
+                        state.mark_read(*channel, *message);
+                    }
+                }
+                Command::JoinVoice { server, channel } => {
+                    self.states.voice = Some((*server, *channel));
+                }
+                Command::LeaveVoice => self.states.voice = None,
+                _ => {}
             }
         }
     }

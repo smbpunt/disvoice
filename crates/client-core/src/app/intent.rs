@@ -1,7 +1,14 @@
 //! Actions de l'utilisateur, telles que l'interface les transmet au modèle.
 
-use disvoice_protocol::{ChannelId, MAX_MESSAGE_CHARS, MAX_PASSWORD_CHARS, MessageId};
+use std::path::PathBuf;
 
+use disvoice_protocol::{
+    ADMIN_TOKEN_BYTES, CategoryId, ChannelId, MAX_MESSAGE_CHARS, MAX_NAME_CHARS,
+    MAX_PASSWORD_CHARS, MessageId, Role, UserId,
+};
+
+use super::view::ChannelKindView;
+use crate::audio::DeviceChoice;
 use crate::servers::ServerId;
 
 /// Champ de saisie de l'application.
@@ -19,36 +26,194 @@ pub enum Field {
     PromptPassword,
     /// Message en cours d'écriture ou de modification.
     Composer,
+    /// Chemin du fichier d'identité à exporter ou importer (F03).
+    IdentityPath,
+    /// Jeton admin du premier démarrage (F42).
+    AdminToken,
+    /// Administration : nom d'une nouvelle catégorie.
+    NewCategory,
+    /// Administration : nom d'un nouveau canal.
+    NewChannel,
+    /// Administration : nouveau nom d'une catégorie ou d'un canal.
+    Rename,
+    /// Administration : nom du serveur.
+    ServerName,
+    /// Administration : nouveau mot de passe du serveur.
+    ServerPassword,
+    /// Administration : durée de bannissement saisie (ex. « 2h », « 3j »).
+    BanDuration,
 }
 
 impl Field {
     /// Tous les champs.
-    pub const ALL: [Field; 6] = [
+    pub const ALL: [Field; 14] = [
         Field::Host,
         Field::Port,
         Field::Nickname,
         Field::Password,
         Field::PromptPassword,
         Field::Composer,
+        Field::IdentityPath,
+        Field::AdminToken,
+        Field::NewCategory,
+        Field::NewChannel,
+        Field::Rename,
+        Field::ServerName,
+        Field::ServerPassword,
+        Field::BanDuration,
     ];
 
     /// Nombre maximal de caractères saisissables.
     pub fn max_chars(self) -> Option<usize> {
         match self {
             Field::Port => Some(5),
-            Field::Password | Field::PromptPassword => Some(MAX_PASSWORD_CHARS),
+            Field::Password | Field::PromptPassword | Field::ServerPassword => {
+                Some(MAX_PASSWORD_CHARS)
+            }
             Field::Composer => Some(MAX_MESSAGE_CHARS),
-            Field::Host | Field::Nickname => None,
+            Field::AdminToken => Some(ADMIN_TOKEN_BYTES * 2),
+            Field::NewCategory | Field::NewChannel | Field::Rename | Field::ServerName => {
+                Some(MAX_NAME_CHARS)
+            }
+            Field::BanDuration => Some(16),
+            Field::Host | Field::Nickname | Field::IdentityPath => None,
         }
     }
 
     /// Le texte est-il masqué à l'écran (mot de passe) ?
     pub fn masked(self) -> bool {
         match self {
-            Field::Password | Field::PromptPassword => true,
-            Field::Host | Field::Port | Field::Nickname | Field::Composer => false,
+            Field::Password | Field::PromptPassword | Field::ServerPassword => true,
+            Field::Host
+            | Field::Port
+            | Field::Nickname
+            | Field::Composer
+            | Field::IdentityPath
+            | Field::AdminToken
+            | Field::NewCategory
+            | Field::NewChannel
+            | Field::Rename
+            | Field::ServerName
+            | Field::BanDuration => false,
         }
     }
+}
+
+/// Réglage à curseur.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Slider {
+    /// Seuil d'activation vocale (F20).
+    Threshold,
+    /// Gain du micro (F23).
+    Gain,
+    /// Volume local d'un utilisateur du serveur affiché (F24).
+    UserVolume(UserId),
+}
+
+/// Sens d'un pas (curseur, déplacement, débit).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Step {
+    /// Vers le bas (valeur plus faible, ou position plus haute dans la liste).
+    Down,
+    /// Vers le haut (valeur plus forte, ou position plus basse dans la liste).
+    Up,
+}
+
+/// Onglet du menu d'administration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum AdminTab {
+    /// Catégories et canaux (F13, F26).
+    Channels,
+    /// Membres : expulser, bannir, promouvoir (F41).
+    Members,
+    /// Nom et mot de passe du serveur.
+    Server,
+}
+
+/// Catégorie ou canal visé par une action d'administration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum AdminTarget {
+    /// Catégorie.
+    Category(CategoryId),
+    /// Canal.
+    Channel(ChannelId),
+}
+
+/// Durée de bannissement proposée (F41).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum BanChoice {
+    /// Une heure.
+    Hour,
+    /// Un jour.
+    Day,
+    /// Une semaine.
+    Week,
+    /// Trente jours.
+    Month,
+    /// Durée saisie dans [`Field::BanDuration`].
+    Custom,
+    /// Définitif.
+    Permanent,
+}
+
+impl BanChoice {
+    /// Tous les choix, dans l'ordre d'affichage.
+    pub const ALL: [BanChoice; 6] = [
+        BanChoice::Hour,
+        BanChoice::Day,
+        BanChoice::Week,
+        BanChoice::Month,
+        BanChoice::Custom,
+        BanChoice::Permanent,
+    ];
+}
+
+/// Action du menu d'administration (F13, F26, F40, F41), réservé aux
+/// admins ; le serveur reste seul juge des droits.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AdminIntent {
+    /// Ouvre le menu pour le serveur affiché.
+    Open,
+    /// Change d'onglet.
+    ShowTab(AdminTab),
+    /// Crée une catégorie nommée par [`Field::NewCategory`].
+    CreateCategory,
+    /// Type du prochain canal créé.
+    SetNewChannelKind(ChannelKindView),
+    /// Catégorie du prochain canal créé (`None` : hors catégorie).
+    SetNewChannelCategory(Option<CategoryId>),
+    /// Crée un canal nommé par [`Field::NewChannel`].
+    CreateChannel,
+    /// Commence à renommer une catégorie ou un canal.
+    StartRename(AdminTarget),
+    /// Valide le nouveau nom saisi dans [`Field::Rename`].
+    ConfirmRename,
+    /// Monte ou descend une catégorie ou un canal parmi ses voisins.
+    Move(AdminTarget, Step),
+    /// Range un canal dans la catégorie suivante (puis hors catégorie).
+    MoveToNextCategory(ChannelId),
+    /// Supprime une catégorie ou un canal, après confirmation.
+    Delete(AdminTarget),
+    /// Débit d'un canal vocal, par pas de 16 kbit/s (F26).
+    StepBitrate(ChannelId, Step),
+    /// Expulse un utilisateur, après confirmation.
+    Kick(UserId),
+    /// Ouvre le choix de la durée de bannissement d'un utilisateur.
+    StartBan(UserId),
+    /// Choisit la durée du bannissement en cours.
+    SelectBan(BanChoice),
+    /// Valide le bannissement en cours.
+    ConfirmBan,
+    /// Promeut ou rétrograde un utilisateur.
+    SetRole(UserId, Role),
+    /// Renomme le serveur avec [`Field::ServerName`].
+    RenameServer,
+    /// Protège le serveur par le mot de passe de [`Field::ServerPassword`].
+    SetPassword,
+    /// Rend le serveur public (sans mot de passe).
+    MakePublic,
+    /// Confirme l'action en attente (suppression, expulsion).
+    Confirm,
 }
 
 /// Action de l'utilisateur.
@@ -58,8 +223,9 @@ pub enum Intent {
     Edit(Field, String),
     /// Entrée dans un champ : valide le formulaire ou envoie le message.
     Submit(Field),
-    /// Échap : ferme la fenêtre de saisie ouverte ou annule la modification
-    /// d'un message. L'alerte d'empreinte exige un choix explicite.
+    /// Échap : ferme la fenêtre ou le panneau ouvert, ou annule la
+    /// modification d'un message. L'alerte d'empreinte exige un choix
+    /// explicite.
     Cancel,
     /// Ouvre le formulaire d'ajout d'un serveur (F01).
     OpenAddServer,
@@ -90,4 +256,45 @@ pub enum Intent {
     RejectCertificate,
     /// Ferme le bandeau d'information.
     DismissNotice,
+    /// Rejoint un canal vocal du serveur affiché et affiche son chat ; le
+    /// canal vocal actif d'un autre serveur est quitté (F07).
+    JoinVoice(ChannelId),
+    /// Quitte le canal vocal actif (raccrocher).
+    LeaveVoice,
+    /// Coupe ou rouvre le micro (F21).
+    ToggleMic,
+    /// Coupe ou rouvre le casque ; le casque coupé coupe aussi le micro (F21).
+    ToggleDeafen,
+    /// Fiche d'un utilisateur du serveur affiché : volume local (F24).
+    OpenUser(UserId),
+    /// Place un curseur, en millièmes de sa course (0 à 1000).
+    Slide(Slider, u16),
+    /// Avance un curseur d'un pas.
+    Nudge(Slider, Step),
+    /// Ouvre les réglages audio (F20, F22, F23).
+    OpenSettings,
+    /// Choisit le micro (F22).
+    SelectInput(DeviceChoice),
+    /// Choisit la sortie audio (F22).
+    SelectOutput(DeviceChoice),
+    /// Active ou coupe la réduction de bruit (F23).
+    ToggleNoiseSuppression,
+    /// Active ou coupe l'annulation d'écho (F23).
+    ToggleEchoCancellation,
+    /// Ouvre l'export et l'import de l'identité (F03).
+    OpenIdentity,
+    /// Chemin choisi dans un sélecteur de fichier natif.
+    PathChosen(PathBuf),
+    /// Exporte l'identité vers le chemin saisi.
+    ExportIdentity,
+    /// Importe l'identité du chemin saisi ; demande d'abord confirmation.
+    ImportIdentity,
+    /// Confirme l'import qui remplace l'identité actuelle.
+    ConfirmImport,
+    /// Ouvre la saisie du jeton admin du premier démarrage (F42).
+    OpenAdminToken,
+    /// Envoie le jeton admin saisi.
+    RedeemToken,
+    /// Menu d'administration.
+    Admin(AdminIntent),
 }

@@ -1,5 +1,6 @@
-//! Fenêtres bloquantes : ajout d'un serveur (F01), alerte d'empreinte (à la
-//! SSH) et mot de passe redemandé.
+//! Fenêtres par-dessus l'écran : ajout d'un serveur (F01), alerte
+//! d'empreinte (à la SSH), mot de passe redemandé, et les panneaux
+//! (réglages, administration, identité, jeton admin, fiche d'utilisateur).
 
 use disvoice_client_core::app::{
     AddServerView, Field, FingerprintView, Intent, ModalView, PasswordView,
@@ -9,8 +10,8 @@ use gpui::{
     Styled as _, div, px, rgb, rgba,
 };
 
-use super::Ctx;
 use super::widgets::{ButtonKind, button, caption, error_text};
+use super::{Ctx, admin, identity, settings};
 use crate::theme;
 
 /// Voile sur toute la fenêtre et carte centrée.
@@ -19,6 +20,11 @@ pub(crate) fn render(modal: &ModalView, ctx: &Ctx, cx: &App) -> impl IntoElement
         ModalView::AddServer(form) => add_server(form, ctx, cx),
         ModalView::Fingerprint(alert) => fingerprint(alert, ctx),
         ModalView::Password(prompt) => password(prompt, ctx, cx),
+        ModalView::Settings(view) => settings::render(view, ctx),
+        ModalView::Admin(view) => admin::render(view, ctx, cx),
+        ModalView::Identity(view) => identity::render(view, ctx, cx),
+        ModalView::AdminToken(view) => identity::token(view, ctx, cx),
+        ModalView::User(view) => settings::user_card(view, ctx),
     };
     div()
         .id("modal")
@@ -32,7 +38,8 @@ pub(crate) fn render(modal: &ModalView, ctx: &Ctx, cx: &App) -> impl IntoElement
         .child(card)
 }
 
-fn card(title: &str) -> Div {
+/// Carte centrée, avec son titre.
+pub(crate) fn card(title: &str) -> Div {
     div()
         .flex()
         .flex_col()
@@ -45,7 +52,8 @@ fn card(title: &str) -> Div {
         .child(div().text_lg().child(SharedString::from(title.to_owned())))
 }
 
-fn labeled(label: &str, input: AnyElement, error: Option<&String>) -> Div {
+/// Champ et son libellé, avec l'erreur éventuelle.
+pub(crate) fn labeled(label: &str, input: AnyElement, error: Option<&String>) -> Div {
     div()
         .flex()
         .flex_col()
@@ -55,7 +63,8 @@ fn labeled(label: &str, input: AnyElement, error: Option<&String>) -> Div {
         .children(error_text(error))
 }
 
-fn buttons() -> Div {
+/// Rangée de boutons, à droite.
+pub(crate) fn buttons() -> Div {
     div().flex().justify_end().gap_2().mt_2()
 }
 

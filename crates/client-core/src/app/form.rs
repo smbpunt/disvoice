@@ -63,7 +63,16 @@ impl AddServerForm {
             Field::Port => &mut self.port,
             Field::Nickname => &mut self.nickname,
             Field::Password => &mut self.password,
-            Field::PromptPassword | Field::Composer => return false,
+            Field::PromptPassword
+            | Field::Composer
+            | Field::IdentityPath
+            | Field::AdminToken
+            | Field::NewCategory
+            | Field::NewChannel
+            | Field::Rename
+            | Field::ServerName
+            | Field::ServerPassword
+            | Field::BanDuration => return false,
         };
         target.edited(text);
         true

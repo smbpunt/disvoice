@@ -1,27 +1,40 @@
-//! Moteur de l'application : une tâche Tokio qui tient le modèle et le
-//! gestionnaire de serveurs, reçoit les actions de l'interface, lit les
-//! événements des serveurs, exécute les effets et publie l'écran à jour.
+//! Moteur de l'application : une tâche Tokio qui tient le modèle, le
+//! gestionnaire de serveurs et la chaîne audio, reçoit les actions de
+//! l'interface, lit les événements des serveurs et de l'activation vocale,
+//! exécute les effets et publie l'écran à jour.
 //!
 //! L'interface n'échange avec lui que par messages : elle envoie des
 //! [`Intent`] sans jamais attendre, et lit le dernier [`AppView`] publié.
 
+mod audio;
+mod bridge;
 mod execute;
+#[cfg(test)]
+mod tests;
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 
+use super::audio_prefs::AudioPrefs;
 use super::command::Purpose;
 use super::intent::Intent;
 use super::model::AppModel;
 use super::time::TimeZoneChoice;
 use super::view::AppView;
+use crate::audio::{Devices, system_devices};
 use crate::identity::{Identity, IdentityError};
 use crate::known_servers::{KnownServers, KnownServersError};
 use crate::server_list::{ServerList, ServerListError};
 use crate::servers::{ManagerOptions, RequestError, ServerId, ServerManager};
+use audio::{AudioDriver, AudioReport};
+use bridge::VoiceBridge;
+
+/// Rafraîchissement du niveau du micro affiché (F20).
+const LEVEL_REFRESH: Duration = Duration::from_millis(50);
 
 /// Réglages du lancement.
 pub struct AppConfig {
@@ -87,26 +100,60 @@ impl AppHandle {
 /// Charge les fichiers du client, démarre le moteur et la connexion aux
 /// serveurs enregistrés. À appeler dans un runtime Tokio.
 pub async fn launch(config: AppConfig) -> Result<AppHandle, LaunchError> {
+    launch_with(config, Arc::new(system_devices())).await
+}
+
+/// Fichiers lus au lancement.
+struct Loaded {
+    identity: Identity,
+    known: KnownServers,
+    saved: ServerList,
+    prefs: AudioPrefs,
+    /// Réglages audio illisibles, remplacés par ceux par défaut.
+    prefs_error: Option<String>,
+}
+
+/// Lancement sur des périphériques audio donnés.
+pub(crate) async fn launch_with(
+    config: AppConfig,
+    devices: Arc<Devices>,
+) -> Result<AppHandle, LaunchError> {
     let dir = config.data_dir.clone();
-    let (identity, known, saved) = tokio::task::spawn_blocking(move || {
+    let loaded = tokio::task::spawn_blocking(move || {
         let (identity, _) = Identity::load_or_create(&dir)?;
-        let known = KnownServers::load(&dir)?;
-        let saved = ServerList::load(&dir)?;
-        Ok::<_, LaunchError>((identity, known, saved))
+        let (prefs, prefs_error) = match AudioPrefs::load(&dir) {
+            Ok(prefs) => (prefs, None),
+            Err(error) => (AudioPrefs::default(), Some(error.to_string())),
+        };
+        Ok::<_, LaunchError>(Loaded {
+            identity,
+            known: KnownServers::load(&dir)?,
+            saved: ServerList::load(&dir)?,
+            prefs,
+            prefs_error,
+        })
     })
     .await
     .map_err(|_| LaunchError::Interrupted)??;
-    let (manager, voice) = ServerManager::new(Arc::new(identity), known, config.manager);
-    // Le vocal passera par l'interface avec T5 : rien ne lit ni n'émet de
-    // trames pour l'instant.
-    drop(voice);
-    let model = AppModel::new(saved, config.zone);
+    let identity = Arc::new(loaded.identity);
+    let (manager, voice) =
+        ServerManager::new(Arc::clone(&identity), loaded.known, config.manager.clone());
+    let mut model = AppModel::new(loaded.saved, config.zone);
+    model.loaded(
+        loaded.prefs,
+        loaded.prefs_error,
+        identity.public_key().to_string(),
+    );
     let (publish, views) = watch::channel(Arc::new(model.view(&manager)));
     let (intents, received) = mpsc::unbounded_channel();
     let (failures, failed) = mpsc::unbounded_channel();
     let engine = Engine {
         model,
         manager,
+        identity,
+        options: config.manager,
+        audio: AudioDriver::new(devices),
+        bridge: VoiceBridge::new(voice),
         data_dir: config.data_dir,
         publish,
         failures,
@@ -122,10 +169,14 @@ pub async fn launch(config: AppConfig) -> Result<AppHandle, LaunchError> {
 /// Requête refusée ou interrompue, revenue au moteur.
 type Failure = (ServerId, Purpose, RequestError);
 
-/// Modèle, gestionnaire et canaux de la tâche du moteur.
+/// Modèle, gestionnaire, chaîne audio et canaux de la tâche du moteur.
 struct Engine {
     model: AppModel,
     manager: ServerManager,
+    identity: Arc<Identity>,
+    options: ManagerOptions,
+    audio: AudioDriver,
+    bridge: VoiceBridge,
     data_dir: PathBuf,
     publish: watch::Sender<Arc<AppView>>,
     failures: mpsc::UnboundedSender<Failure>,
@@ -140,6 +191,8 @@ impl Engine {
         let start = self.model.start();
         self.execute(start).await;
         self.publish_view();
+        let mut level = tokio::time::interval(LEVEL_REFRESH);
+        level.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
             let commands = tokio::select! {
                 intent = intents.recv() => match intent {
@@ -153,11 +206,45 @@ impl Engine {
                     self.model.request_failed(server, purpose, &error);
                     Vec::new()
                 }
+                speaking = self.audio.next_speaking() => {
+                    self.model.speaking_changed(speaking, &self.manager)
+                }
+                _ = level.tick(), if self.model.wants_level() => {
+                    if let Some(current) = self.audio.level() {
+                        self.model.set_level(current);
+                    }
+                    Vec::new()
+                }
             };
             self.execute(commands).await;
+            self.drive_audio().await;
             self.publish_view();
         }
+        self.audio.stop(&mut self.bridge).await;
         self.manager.shutdown().await;
+    }
+
+    /// Démarre, arrête ou règle la chaîne audio selon le modèle.
+    async fn drive_audio(&mut self) {
+        let plan = self.model.audio_plan(&self.manager);
+        let report = self.audio.reconcile(plan, &mut self.bridge).await;
+        match report {
+            None => {}
+            Some(AudioReport::Stopped) => self.model.audio_stopped(),
+            Some(AudioReport::Failed(error)) => {
+                tracing::warn!("chaîne audio : {error}");
+                self.model.audio_failed(&error);
+            }
+            Some(AudioReport::DeviceRefused {
+                input,
+                output,
+                error,
+            }) => {
+                tracing::warn!("périphérique audio : {error}");
+                let commands = self.model.device_refused(input, output, &error);
+                self.execute(commands).await;
+            }
+        }
     }
 
     fn publish_view(&self) {

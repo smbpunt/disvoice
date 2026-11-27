@@ -23,6 +23,9 @@ pub(super) fn items(model: &AppModel, states: &dyn ServerStates) -> Vec<ServerIt
                 status: describe::status(&slot.status, model.zone),
                 unread: state.and_then(|state| badge(state.total_unread())),
                 selected: model.selected == Some(slot.id),
+                in_voice: states
+                    .active_voice()
+                    .is_some_and(|(server, _)| server == slot.id),
             }
         })
         .collect()

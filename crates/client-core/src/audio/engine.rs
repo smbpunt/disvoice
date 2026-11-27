@@ -7,6 +7,7 @@
 //! passent par `spawn_blocking`, ni sur une tâche Tokio ni sur le thread de
 //! traitement, qui reçoit ensuite les flux déjà ouverts.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use disvoice_protocol::{Bitrate, SpeakingState, UserId};
@@ -58,10 +59,16 @@ impl AudioEngine {
         settings: AudioSettings,
         bitrate: Bitrate,
     ) -> Result<(Self, VoiceLink), AudioError> {
-        let devices = Devices {
-            inputs: Box::new(CpalDevices),
-            outputs: Box::new(CpalDevices),
-        };
+        Self::start_on(settings, bitrate, Arc::new(system_devices())).await
+    }
+
+    /// Démarre le moteur sur des périphériques donnés, à l'horloge du
+    /// système.
+    pub(crate) async fn start_on(
+        settings: AudioSettings,
+        bitrate: Bitrate,
+        devices: Arc<Devices>,
+    ) -> Result<(Self, VoiceLink), AudioError> {
         Self::start_with(settings, bitrate, devices, Box::new(SystemClock::new())).await
     }
 
@@ -69,10 +76,9 @@ impl AudioEngine {
     pub(crate) async fn start_with(
         settings: AudioSettings,
         bitrate: Bitrate,
-        devices: Devices,
+        devices: Arc<Devices>,
         clock: Box<dyn Clock>,
     ) -> Result<(Self, VoiceLink), AudioError> {
-        let devices = Arc::new(devices);
         let (input, output) = (settings.input.clone(), settings.output.clone());
         let streams = blocking(&devices, move |devices| {
             let input = devices.inputs.open_input(&input)?;
@@ -169,6 +175,17 @@ impl AudioEngine {
         Ok(())
     }
 
+    /// Remplace tous les volumes par utilisateur (F24), par exemple en
+    /// passant au vocal d'un autre serveur, où les identifiants diffèrent.
+    pub fn set_user_volumes(
+        &mut self,
+        volumes: BTreeMap<UserId, UserVolume>,
+    ) -> Result<(), AudioError> {
+        self.command(Command::Volumes(volumes.clone()))?;
+        self.settings.user_volumes = volumes;
+        Ok(())
+    }
+
     /// Débit d'encodage, celui du canal vocal (F26).
     pub fn set_bitrate(&self, bitrate: Bitrate) -> Result<(), AudioError> {
         self.command(Command::Bitrate(bitrate))
@@ -220,6 +237,25 @@ impl AudioEngine {
     fn command(&self, command: Command) -> Result<(), AudioError> {
         self.commands.send(command).map_err(|_| AudioError::Stopped)
     }
+}
+
+/// Périphériques du système, par cpal.
+pub(crate) fn system_devices() -> Devices {
+    Devices {
+        inputs: Box::new(CpalDevices),
+        outputs: Box::new(CpalDevices),
+    }
+}
+
+/// Périphériques d'entrée et de sortie disponibles (F22), sans moteur en
+/// marche.
+pub(crate) async fn list_devices(
+    devices: &Arc<Devices>,
+) -> Result<(Vec<DeviceInfo>, Vec<DeviceInfo>), AudioError> {
+    blocking(devices, |devices| {
+        Ok((devices.inputs.inputs()?, devices.outputs.outputs()?))
+    })
+    .await
 }
 
 /// Appel lent aux périphériques, hors des tâches Tokio.

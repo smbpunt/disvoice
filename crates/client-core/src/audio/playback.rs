@@ -48,6 +48,11 @@ impl PlaybackPipeline {
         self.volumes.insert(user, volume);
     }
 
+    /// Remplace tous les volumes (autre serveur, autres identifiants).
+    pub(crate) fn set_volumes(&mut self, volumes: BTreeMap<UserId, UserVolume>) {
+        self.volumes = volumes;
+    }
+
     /// Casque coupé (F21) : plus rien n'est joué.
     pub(crate) fn set_mute(&mut self, mute: MuteState) {
         self.mute = mute;
