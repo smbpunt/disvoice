@@ -2,8 +2,9 @@
 //! connexion WebSocket TLS avec épinglage du certificat, authentification,
 //! requêtes typées (canaux, chat, administration, vocal), état local du
 //! serveur, liste des serveurs ajoutés, gestionnaire multi-serveurs avec
-//! reconnexion automatique, transport vocal et chaîne audio (capture,
-//! traitement, Opus, lecture).
+//! reconnexion automatique, transport vocal, chaîne audio (capture,
+//! traitement, Opus, lecture) et modèle de l'application graphique
+//! ([`app`]).
 //!
 //! Les fonctions de fichiers (identité, serveurs connus) sont synchrones :
 //! les appeler hors d'une tâche asynchrone, ou via `spawn_blocking`.
@@ -11,6 +12,7 @@
 #![warn(missing_docs)]
 
 mod address;
+pub mod app;
 mod audio;
 mod connection;
 mod files;
@@ -36,9 +38,9 @@ pub use known_servers::{KNOWN_SERVERS_FILE, KnownServers, KnownServersError};
 pub use requests::HistoryPage;
 pub use server_list::{Added, SERVER_LIST_FILE, SavedServer, ServerList, ServerListError};
 pub use servers::{
-    AlreadyAdded, ConnectionStatus, Jitter, Keepalive, ManagerOptions, ReconnectPolicy,
-    RequestError, ServerEvent, ServerEventKind, ServerFrame, ServerId, ServerManager, StopReason,
-    SystemJitter, VoiceIo, VoiceSender, VoiceStatus,
+    AlreadyAdded, ConnectionStatus, Jitter, Keepalive, ManagerOptions, PendingRequest,
+    ReconnectPolicy, RequestError, RetryCause, ServerEvent, ServerEventKind, ServerFrame, ServerId,
+    ServerManager, StopReason, SystemJitter, VoiceIo, VoiceSender, VoiceStatus,
 };
 pub use state::ServerState;
 pub use voice::{IncomingFrame, OutgoingFrame, SAMPLES_PER_FRAME, VoiceError, VoiceSession};

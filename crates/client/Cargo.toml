@@ -1,0 +1,21 @@
+[package]
+name = "disvoice-client"
+description = "Client Disvoice avec interface graphique (GPUI)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "disvoice"
+path = "src/main.rs"
+
+[dependencies]
+disvoice-client-core.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+dirs.workspace = true
+gpui.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

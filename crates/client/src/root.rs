@@ -1,0 +1,180 @@
+//! Vue racine : reçoit les écrans publiés par le moteur, les dessine, et
+//! tient les champs de saisie et le défilement des messages.
+
+use std::sync::Arc;
+
+use disvoice_client_core::ServerId;
+use disvoice_client_core::app::{
+    AppHandle, AppView, ChannelId, Field, Intent, MainView, MessageId,
+};
+use gpui::{
+    AppContext as _, Context, Entity, FocusHandle, Focusable as _, InteractiveElement as _,
+    IntoElement, ParentElement as _, Render, ScrollHandle, Styled as _, Subscription, Task, Window,
+    div, px, rgb,
+};
+
+use crate::intents::Intents;
+use crate::keys::Cancel;
+use crate::text_input::{InputEvent, TextInput};
+use crate::theme;
+use crate::views::{self, Ctx};
+
+/// Fenêtre de l'application.
+pub(crate) struct Root {
+    view: Arc<AppView>,
+    intents: Intents,
+    inputs: Vec<Entity<TextInput>>,
+    focus: FocusHandle,
+    messages_scroll: ScrollHandle,
+    /// Canal affiché et son dernier message, pour suivre les nouveaux.
+    anchor: Option<Anchor>,
+    /// Champ à activer au prochain dessin.
+    pending_focus: Option<Field>,
+    _engine: AppHandle,
+    _views: Task<()>,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl Root {
+    pub(crate) fn new(engine: AppHandle, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let intents = Intents::new(engine.sender());
+        let inputs: Vec<Entity<TextInput>> = Field::ALL
+            .into_iter()
+            .map(|field| cx.new(|cx| TextInput::new(field, cx)))
+            .collect();
+        let subscriptions = inputs
+            .iter()
+            .map(|input| cx.subscribe(input, Self::input_event))
+            .collect();
+        let mut views = engine.views();
+        let first = views.borrow_and_update().clone();
+        let stream = cx.spawn(async move |root, cx| {
+            while views.changed().await.is_ok() {
+                let view = views.borrow_and_update().clone();
+                if root.update(cx, |root, cx| root.show(view, cx)).is_err() {
+                    break;
+                }
+            }
+        });
+        let focus = cx.focus_handle();
+        window.focus(&focus);
+        let mut root = Self {
+            view: Arc::clone(&first),
+            intents,
+            inputs,
+            focus,
+            messages_scroll: ScrollHandle::new(),
+            anchor: None,
+            pending_focus: first.focus,
+            _engine: engine,
+            _views: stream,
+            _subscriptions: subscriptions,
+        };
+        root.show(first, cx);
+        root
+    }
+
+    /// Transmet au moteur ce que l'utilisateur saisit.
+    fn input_event(
+        &mut self,
+        input: Entity<TextInput>,
+        event: &InputEvent,
+        cx: &mut Context<Self>,
+    ) {
+        let field = input.read(cx).field();
+        match event {
+            InputEvent::Changed(text) => self.intents.send(Intent::Edit(field, text.clone())),
+            InputEvent::Submit => self.intents.send(Intent::Submit(field)),
+        }
+    }
+
+    /// Nouvel écran publié par le moteur.
+    fn show(&mut self, view: Arc<AppView>, cx: &mut Context<Self>) {
+        if view.focus != self.view.focus {
+            self.pending_focus = view.focus;
+        }
+        for input in &self.inputs {
+            input.update(cx, |input, cx| {
+                if let Some(field) = view.field(input.field()) {
+                    input.sync(field, cx);
+                }
+                if let (Field::Composer, MainView::Server(server)) = (input.field(), &view.main)
+                    && let Some(chat) = &server.chat
+                {
+                    input.set_placeholder(&chat.composer.placeholder, cx);
+                }
+            });
+        }
+        self.follow_new_messages(&view);
+        self.view = view;
+        cx.notify();
+    }
+
+    /// Fait défiler vers le bas quand un autre canal s'affiche, ou quand un
+    /// message arrive alors que l'on est déjà en bas de la liste.
+    fn follow_new_messages(&mut self, view: &AppView) {
+        let anchor = anchor(view);
+        let switched = anchor.map(|a| (a.0, a.1)) != self.anchor.map(|a| (a.0, a.1));
+        if switched || (anchor != self.anchor && self.at_bottom()) {
+            self.messages_scroll.scroll_to_bottom();
+        }
+        self.anchor = anchor;
+    }
+
+    fn at_bottom(&self) -> bool {
+        let below = self.messages_scroll.max_offset().height + self.messages_scroll.offset().y;
+        below <= px(48.)
+    }
+
+    fn input(&self, field: Field, cx: &gpui::App) -> Option<&Entity<TextInput>> {
+        self.inputs
+            .iter()
+            .find(|input| input.read(cx).field() == field)
+    }
+}
+
+impl Render for Root {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(field) = self.pending_focus.take()
+            && let Some(input) = self.input(field, cx)
+        {
+            window.focus(&input.focus_handle(cx));
+        }
+        let view = Arc::clone(&self.view);
+        let ctx = Ctx {
+            intents: &self.intents,
+            inputs: &self.inputs,
+            messages_scroll: &self.messages_scroll,
+        };
+        div()
+            .id("root")
+            .key_context("Root")
+            .track_focus(&self.focus)
+            .on_action(cx.listener(|root, _: &Cancel, _, _| root.intents.send(Intent::Cancel)))
+            .relative()
+            .flex()
+            .size_full()
+            .bg(rgb(theme::CHAT_BG))
+            .text_color(rgb(theme::TEXT))
+            .text_size(px(14.))
+            .child(views::sidebar::render(&view.servers, &ctx))
+            .child(views::main_area::render(&view, &ctx, cx))
+            .children(
+                view.modal
+                    .as_ref()
+                    .map(|modal| views::modals::render(modal, &ctx, cx)),
+            )
+    }
+}
+
+/// Serveur, canal et dernier message affichés.
+type Anchor = (ServerId, ChannelId, Option<MessageId>);
+
+fn anchor(view: &AppView) -> Option<Anchor> {
+    let MainView::Server(server) = &view.main else {
+        return None;
+    };
+    let chat = server.chat.as_ref()?;
+    let last = chat.messages.last().map(|message| message.id);
+    Some((server.id, chat.id, last))
+}

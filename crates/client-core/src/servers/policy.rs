@@ -22,9 +22,26 @@ pub enum ConnectionStatus {
         attempt: u32,
         /// Attente avant cet essai.
         retry_in: Duration,
+        /// Cause de l'échec précédent.
+        cause: RetryCause,
     },
     /// Arrêté pour de bon : aucune nouvelle tentative.
     Stopped(StopReason),
+}
+
+/// Pourquoi la connexion est à refaire : de quoi l'expliquer à l'utilisateur.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RetryCause {
+    /// Réseau coupé, serveur injoignable ou muet.
+    Lost,
+    /// Le serveur s'est arrêté.
+    ServerShutdown,
+    /// Le serveur a atteint son nombre maximum d'utilisateurs.
+    ServerFull,
+    /// Le serveur n'a pas pu répondre (erreur interne, délai dépassé).
+    ServerBusy,
+    /// Trop d'échecs depuis cette adresse IP : le serveur fait patienter.
+    RateLimited,
 }
 
 /// Pourquoi la connexion à un serveur est arrêtée.
@@ -76,14 +93,20 @@ pub(crate) enum Decision {
     Retry {
         /// Attente minimale imposée par le serveur.
         at_least: Duration,
+        /// Cause à annoncer pendant l'attente.
+        cause: RetryCause,
     },
     /// Ne plus réessayer.
     Stop(StopReason),
 }
 
-const RETRY: Decision = Decision::Retry {
-    at_least: Duration::ZERO,
-};
+/// Réessayer sans attente imposée.
+const fn retry(cause: RetryCause) -> Decision {
+    Decision::Retry {
+        at_least: Duration::ZERO,
+        cause,
+    }
+}
 
 impl From<&ConnectError> for Interruption {
     fn from(error: &ConnectError) -> Self {
@@ -114,7 +137,7 @@ impl From<&ConnectError> for Interruption {
 /// Décide de la suite après une coupure.
 pub(crate) fn decide(interruption: &Interruption) -> Decision {
     match interruption {
-        Interruption::Lost => RETRY,
+        Interruption::Lost => retry(RetryCause::Lost),
         Interruption::Fatal(reason) => Decision::Stop(reason.clone()),
         Interruption::Disconnected(reason) => after_disconnect(reason),
         Interruption::Refused(code) => after_refusal(code),
@@ -123,7 +146,7 @@ pub(crate) fn decide(interruption: &Interruption) -> Decision {
 
 fn after_disconnect(reason: &DisconnectReason) -> Decision {
     match reason {
-        DisconnectReason::ServerShutdown => RETRY,
+        DisconnectReason::ServerShutdown => retry(RetryCause::ServerShutdown),
         DisconnectReason::Kicked => Decision::Stop(StopReason::Kicked),
         DisconnectReason::Banned { expiry } => Decision::Stop(StopReason::Banned(*expiry)),
         DisconnectReason::SessionReplaced => Decision::Stop(StopReason::SessionReplaced),
@@ -133,9 +156,11 @@ fn after_disconnect(reason: &DisconnectReason) -> Decision {
 fn after_refusal(code: &ErrorCode) -> Decision {
     match code {
         // Passagers : le serveur est plein, occupé ou trop sollicité.
-        ErrorCode::ServerFull | ErrorCode::HandshakeTimeout | ErrorCode::Internal => RETRY,
+        ErrorCode::ServerFull => retry(RetryCause::ServerFull),
+        ErrorCode::HandshakeTimeout | ErrorCode::Internal => retry(RetryCause::ServerBusy),
         ErrorCode::TooManyAttempts { retry_after_secs } => Decision::Retry {
             at_least: Duration::from_secs(*retry_after_secs),
+            cause: RetryCause::RateLimited,
         },
         ErrorCode::Banned { expiry } => Decision::Stop(StopReason::Banned(*expiry)),
         ErrorCode::UnsupportedVersion { server_version } => {
@@ -164,10 +189,17 @@ mod tests {
 
     #[test]
     fn network_loss_and_shutdown_are_retried() {
-        assert_eq!(decide(&Interruption::Lost), RETRY);
+        assert_eq!(decide(&Interruption::Lost), retry(RetryCause::Lost));
         let shutdown = Interruption::Disconnected(DisconnectReason::ServerShutdown);
-        assert_eq!(decide(&shutdown), RETRY);
-        assert_eq!(decide(&Interruption::Refused(ErrorCode::ServerFull)), RETRY);
+        assert_eq!(decide(&shutdown), retry(RetryCause::ServerShutdown));
+        assert_eq!(
+            decide(&Interruption::Refused(ErrorCode::ServerFull)),
+            retry(RetryCause::ServerFull)
+        );
+        assert_eq!(
+            decide(&Interruption::Refused(ErrorCode::Internal)),
+            retry(RetryCause::ServerBusy)
+        );
     }
 
     #[test]
@@ -210,7 +242,8 @@ mod tests {
         assert_eq!(
             decide(&limited),
             Decision::Retry {
-                at_least: Duration::from_secs(42)
+                at_least: Duration::from_secs(42),
+                cause: RetryCause::RateLimited,
             }
         );
     }

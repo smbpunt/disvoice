@@ -2,9 +2,12 @@
 //! étiquetés par serveur et canaux des trames vocales.
 
 use std::fmt;
+use std::future::Future;
+use std::pin::Pin;
+use std::task::{Context, Poll};
 
 use disvoice_protocol::{ChannelId, ErrorCode, ServerMessage};
-use tokio::sync::{broadcast, mpsc};
+use tokio::sync::{broadcast, mpsc, oneshot};
 
 use super::policy::ConnectionStatus;
 use crate::voice::{IncomingFrame, OutgoingFrame};
@@ -67,6 +70,10 @@ pub enum RequestError {
     /// Pas connecté à ce serveur pour l'instant (reconnexion en cours).
     #[error("pas connecté")]
     NotConnected,
+    /// La connexion n'est pas arrêtée : rien à relancer, ou plus pour la
+    /// raison qui motivait la demande.
+    #[error("connexion encore active")]
+    StillRunning,
     /// La connexion a été coupée avant la réponse.
     #[error("connexion coupée avant la réponse")]
     Interrupted,
@@ -77,6 +84,22 @@ pub enum RequestError {
     /// Le serveur a refusé la requête.
     #[error("refusé par le serveur : {0:?}")]
     Rejected(ErrorCode),
+}
+
+/// Réponse attendue à une requête envoyée par
+/// [`ServerManager::submit`](super::ServerManager::submit) : se résout à
+/// l'`ack` ou au refus du serveur, sans retenir le gestionnaire.
+#[derive(Debug)]
+pub struct PendingRequest(pub(crate) oneshot::Receiver<Result<(), RequestError>>);
+
+impl Future for PendingRequest {
+    type Output = Result<(), RequestError>;
+
+    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        Pin::new(&mut self.0)
+            .poll(cx)
+            .map(|answer| answer.unwrap_or(Err(RequestError::Interrupted)))
+    }
 }
 
 /// Trame reçue sur le canal vocal actif, avec son serveur.

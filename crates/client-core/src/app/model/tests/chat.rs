@@ -1,0 +1,310 @@
+//! Canaux et chat : catégories et participants (F10–F12), messages (F30,
+//! F31), historique (F32), modification et suppression (F33, F34), temps
+//! réel et non-lus (F35), chat d'un canal vocal sans le rejoindre (F06).
+
+use disvoice_protocol::{
+    ChatMessage, ClientMessage, HistoryState, MAX_MESSAGE_CHARS, MessageBody, Role, ServerMessage,
+    Timestamp,
+};
+
+use super::{
+    ANNONCES, BOB, DISCUSSION, Harness, ME, SALON, channel, history_request, message, message_id,
+};
+use crate::app::command::{Command, Purpose};
+use crate::app::intent::{Field, Intent};
+use crate::app::view::{ChannelKindView, ChatView, HistoryView};
+use crate::servers::{RequestError, ServerId};
+
+const SERVER: ServerId = ServerId(1);
+
+fn chat(harness: &Harness) -> ChatView {
+    harness.server_view().chat.expect("chat affiché")
+}
+
+/// Page d'historique de `count` messages de bob, du plus récent au plus
+/// ancien, sous `below`.
+fn page(channel_id: u64, below: u64, count: u64, state: HistoryState) -> ServerMessage {
+    ServerMessage::History {
+        channel_id: channel(channel_id),
+        messages: (below - count..below)
+            .rev()
+            .map(|id| message(id, channel_id, BOB))
+            .collect(),
+        state,
+    }
+}
+
+fn created(harness: &mut Harness, message: ChatMessage) -> Vec<Command> {
+    harness.message(SERVER, ServerMessage::MessageCreated { message })
+}
+
+fn requests(commands: &[Command]) -> Vec<&ClientMessage> {
+    commands
+        .iter()
+        .filter_map(|command| match command {
+            Command::Request { message, .. } => Some(message),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn channels_are_grouped_by_category_with_voice_participants() {
+    let mut harness = Harness::new();
+    harness.connect(1, "Un", Role::Member);
+    let groups = harness.server_view().groups;
+    let names: Vec<(Option<&str>, Vec<&str>)> = groups
+        .iter()
+        .map(|group| {
+            let channels = group
+                .channels
+                .iter()
+                .map(|item| item.name.as_str())
+                .collect();
+            (group.name.as_deref(), channels)
+        })
+        .collect();
+    assert_eq!(
+        names,
+        [
+            (None, vec!["annonces"]),
+            (Some("Jeux"), vec!["discussion", "salon"]),
+            (Some("Vide"), vec![]),
+        ]
+    );
+    let salon = &groups[1].channels[1];
+    assert_eq!(salon.kind, ChannelKindView::Voice);
+    assert_eq!(salon.participants, ["bob"]);
+    assert_eq!(groups[1].channels[0].kind, ChannelKindView::Text);
+    assert_eq!(groups[1].channels[0].unread.as_deref(), Some("2"));
+    assert!(groups[0].channels[0].selected);
+    // Présence en direct, sans rejoindre le canal (F12).
+    harness.message(
+        SERVER,
+        ServerMessage::VoiceJoined {
+            user_id: super::user(ME),
+            channel_id: channel(SALON),
+        },
+    );
+    let salon = &harness.server_view().groups[1].channels[1];
+    assert_eq!(salon.participants, ["alice", "bob"]);
+}
+
+#[test]
+fn history_loads_by_pages_of_50_going_up() {
+    let mut harness = Harness::new();
+    let commands = harness.connect(1, "Un", Role::Member);
+    assert_eq!(history_request(&commands), Some((channel(ANNONCES), None)));
+    assert_eq!(chat(&harness).history, HistoryView::Loading);
+    assert!(harness.intent(Intent::LoadOlder).is_empty());
+    harness.message(SERVER, page(ANNONCES, 201, 50, HistoryState::More));
+    let view = chat(&harness);
+    assert_eq!(view.history, HistoryView::More);
+    assert_eq!(view.messages.len(), 50);
+    assert_eq!(view.messages[0].id, message_id(151));
+    let older = harness.intent(Intent::LoadOlder);
+    assert_eq!(
+        history_request(&older),
+        Some((channel(ANNONCES), Some(message_id(151))))
+    );
+    harness.message(SERVER, page(ANNONCES, 151, 3, HistoryState::Complete));
+    let view = chat(&harness);
+    assert_eq!(view.history, HistoryView::Complete);
+    assert_eq!(view.messages.len(), 53);
+    assert!(harness.intent(Intent::LoadOlder).is_empty());
+}
+
+#[test]
+fn messages_show_author_date_and_time() {
+    let mut harness = Harness::new();
+    harness.connect(1, "Un", Role::Member);
+    created(&mut harness, message(5, ANNONCES, BOB));
+    let shown = &chat(&harness).messages[0];
+    assert_eq!(shown.author, "bob");
+    assert_eq!(shown.time, "27/11/2026 13:05");
+    assert_eq!(shown.body, "message 5");
+    assert!(!shown.edited);
+}
+
+#[test]
+fn plain_text_drafts_are_sent_up_to_2000_chars() {
+    let mut harness = Harness::new();
+    harness.connect(1, "Un", Role::Member);
+    harness.intent(Intent::Edit(
+        Field::Composer,
+        "x".repeat(MAX_MESSAGE_CHARS + 1),
+    ));
+    assert!(harness.intent(Intent::SendDraft).is_empty());
+    let composer = chat(&harness).composer;
+    assert!(composer.over_limit && composer.error.is_some());
+    assert_eq!(composer.counter, "2001 / 2000");
+    harness.intent(Intent::Edit(Field::Composer, "salut".into()));
+    let commands = harness.intent(Intent::Submit(Field::Composer));
+    assert_eq!(
+        requests(&commands),
+        [&ClientMessage::SendMessage {
+            channel_id: channel(ANNONCES),
+            body: MessageBody::new("salut").unwrap(),
+        }]
+    );
+    let draft = chat(&harness).composer.draft;
+    assert_eq!(draft.text, "");
+    assert!(draft.revision > 0);
+}
+
+#[test]
+fn failed_send_gives_the_draft_back() {
+    let mut harness = Harness::new();
+    harness.connect(1, "Un", Role::Member);
+    harness.intent(Intent::Edit(Field::Composer, "perdu ?".into()));
+    harness.intent(Intent::SendDraft);
+    let body = MessageBody::new("perdu ?").unwrap();
+    harness
+        .model
+        .request_failed(SERVER, Purpose::Send(body), &RequestError::NotConnected);
+    let view = harness.view();
+    assert_eq!(chat(&harness).composer.draft.text, "perdu ?");
+    assert!(view.notice.unwrap().starts_with("Message non envoyé"));
+}
+
+#[test]
+fn authors_edit_their_messages_which_then_show_edited() {
+    let mut harness = Harness::new();
+    harness.connect(1, "Un", Role::Member);
+    created(&mut harness, message(5, ANNONCES, ME));
+    created(&mut harness, message(6, ANNONCES, BOB));
+    let messages = chat(&harness).messages;
+    assert!(messages[0].can_edit && messages[0].can_delete);
+    assert!(!messages[1].can_edit && !messages[1].can_delete);
+    harness.intent(Intent::StartEdit(message_id(6)));
+    assert!(!chat(&harness).composer.editing);
+    harness.intent(Intent::StartEdit(message_id(5)));
+    let view = chat(&harness);
+    assert!(view.composer.editing && view.messages[0].editing);
+    assert_eq!(view.composer.draft.text, "message 5");
+    harness.intent(Intent::Edit(Field::Composer, "corrigé".into()));
+    let commands = harness.intent(Intent::SendDraft);
+    assert_eq!(
+        requests(&commands),
+        [&ClientMessage::EditMessage {
+            message_id: message_id(5),
+            body: MessageBody::new("corrigé").unwrap(),
+        }]
+    );
+    let mut edited = message(5, ANNONCES, ME);
+    edited.body = MessageBody::new("corrigé").unwrap();
+    edited.edited_at = Some(Timestamp(1_795_784_800_000));
+    harness.message(SERVER, ServerMessage::MessageEdited { message: edited });
+    let shown = &chat(&harness).messages[0];
+    assert!(shown.edited);
+    assert_eq!(shown.body, "corrigé");
+    // Échap abandonne une modification.
+    harness.intent(Intent::StartEdit(message_id(5)));
+    harness.intent(Intent::Cancel);
+    assert!(!chat(&harness).composer.editing);
+}
+
+#[test]
+fn deletion_is_for_authors_and_admins() {
+    let mut member = Harness::new();
+    member.connect(1, "Un", Role::Member);
+    created(&mut member, message(5, ANNONCES, ME));
+    created(&mut member, message(6, ANNONCES, BOB));
+    assert!(
+        member
+            .intent(Intent::DeleteMessage(message_id(6)))
+            .is_empty()
+    );
+    let own = member.intent(Intent::DeleteMessage(message_id(5)));
+    assert_eq!(
+        requests(&own),
+        [&ClientMessage::DeleteMessage {
+            message_id: message_id(5)
+        }]
+    );
+    let mut admin = Harness::new();
+    admin.connect(1, "Un", Role::Admin);
+    created(&mut admin, message(6, ANNONCES, BOB));
+    assert!(chat(&admin).messages[0].can_delete);
+    let commands = admin.intent(Intent::DeleteMessage(message_id(6)));
+    assert_eq!(requests(&commands).len(), 1);
+    admin.message(
+        SERVER,
+        ServerMessage::MessageDeleted {
+            channel_id: channel(ANNONCES),
+            message_id: message_id(6),
+        },
+    );
+    assert!(chat(&admin).messages.is_empty());
+}
+
+#[test]
+fn live_messages_count_as_unread_until_their_channel_is_shown() {
+    let mut harness = Harness::new();
+    harness.connect(1, "Un", Role::Member);
+    // Canal affiché : lu tout de suite.
+    let commands = created(&mut harness, message(30, ANNONCES, BOB));
+    assert!(matches!(
+        commands.as_slice(),
+        [Command::MarkRead { message, .. }] if *message == message_id(30)
+    ));
+    assert_eq!(chat(&harness).messages.len(), 1);
+    // Autre canal : non-lu de plus.
+    assert!(created(&mut harness, message(31, DISCUSSION, BOB)).is_empty());
+    let unread = |harness: &Harness| {
+        let view = harness.server_view();
+        view.groups[1].channels[0].unread.clone()
+    };
+    assert_eq!(unread(&harness).as_deref(), Some("3"));
+    assert_eq!(harness.view().servers[0].unread.as_deref(), Some("3"));
+    // Ses propres messages ne comptent pas.
+    created(&mut harness, message(32, DISCUSSION, ME));
+    assert_eq!(unread(&harness).as_deref(), Some("3"));
+    // Ouvrir le canal le marque lu jusqu'au dernier message.
+    let commands = harness.intent(Intent::SelectChannel(channel(DISCUSSION)));
+    assert!(commands.iter().any(|command| matches!(
+        command,
+        Command::MarkRead { message, .. } if *message == message_id(32)
+    )));
+    assert_eq!(unread(&harness), None);
+    assert_eq!(harness.view().servers[0].unread, None);
+}
+
+#[test]
+fn voice_channel_chat_is_readable_without_joining() {
+    let mut harness = Harness::new();
+    harness.connect(1, "Un", Role::Member);
+    let commands = harness.intent(Intent::SelectChannel(channel(SALON)));
+    assert_eq!(history_request(&commands), Some((channel(SALON), None)));
+    harness.message(SERVER, page(SALON, 11, 2, HistoryState::Complete));
+    let view = chat(&harness);
+    assert_eq!(view.kind, ChannelKindView::Voice);
+    assert_eq!(view.title, "salon");
+    assert_eq!(view.messages.len(), 2);
+    assert!(view.composer.enabled);
+}
+
+#[test]
+fn each_channel_keeps_its_own_draft() {
+    let mut harness = Harness::new();
+    harness.connect(1, "Un", Role::Member);
+    harness.intent(Intent::Edit(Field::Composer, "pour annonces".into()));
+    harness.intent(Intent::SelectChannel(channel(DISCUSSION)));
+    assert_eq!(chat(&harness).composer.draft.text, "");
+    harness.intent(Intent::Edit(Field::Composer, "pour discussion".into()));
+    harness.intent(Intent::SelectChannel(channel(ANNONCES)));
+    assert_eq!(chat(&harness).composer.draft.text, "pour annonces");
+    harness.intent(Intent::SelectChannel(channel(DISCUSSION)));
+    assert_eq!(chat(&harness).composer.draft.text, "pour discussion");
+}
+
+#[test]
+fn focus_goes_to_the_open_window_then_back_to_the_composer() {
+    let mut harness = Harness::new();
+    harness.connect(1, "Un", Role::Member);
+    assert_eq!(harness.view().focus, Some(Field::Composer));
+    harness.intent(Intent::OpenAddServer);
+    assert_eq!(harness.view().focus, Some(Field::Host));
+    harness.intent(Intent::Cancel);
+    assert_eq!(harness.view().focus, Some(Field::Composer));
+}

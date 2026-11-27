@@ -1,0 +1,236 @@
+//! Canaux et chat : canal affiché (F06, F11), historique par pages de 50
+//! en remontant (F32), envoi, modification et suppression (F30, F33, F34),
+//! marquage comme lu (F35).
+
+use disvoice_protocol::{ChannelId, ChannelKind, ClientMessage, MessageId, Role};
+
+use super::super::command::{Command, Purpose};
+use super::super::composer::Outgoing;
+use super::super::describe;
+use super::super::states::ServerStates;
+use super::{AppModel, Slot};
+use crate::servers::{RequestError, ServerId};
+use crate::state::ServerState;
+
+impl AppModel {
+    pub(super) fn select_channel(
+        &mut self,
+        channel: ChannelId,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let Some(server) = self.selected else {
+            return Vec::new();
+        };
+        let exists = states
+            .state(server)
+            .is_some_and(|state| state.channels().iter().any(|known| known.id == channel));
+        let Some(slot) = self.slot_mut(server) else {
+            return Vec::new();
+        };
+        if !exists {
+            return Vec::new();
+        }
+        slot.channel = Some(channel);
+        self.refresh_current(states)
+    }
+
+    /// Donne un canal affiché au serveur s'il n'en a pas (ou plus) : le
+    /// premier canal texte, sinon le premier canal.
+    pub(super) fn ensure_channel(&mut self, server: ServerId, states: &dyn ServerStates) {
+        let Some(state) = states.state(server) else {
+            return;
+        };
+        let Some(slot) = self.slot_mut(server) else {
+            return;
+        };
+        let channels = state.channels();
+        if slot
+            .channel
+            .is_some_and(|current| channels.iter().any(|channel| channel.id == current))
+        {
+            return;
+        }
+        slot.channel = channels
+            .iter()
+            .find(|channel| channel.kind == ChannelKind::Text)
+            .or_else(|| channels.first())
+            .map(|channel| channel.id);
+        slot.fetched.clear();
+    }
+
+    /// Canal affiché : première page d'historique si elle n'a pas été
+    /// demandée, puis marquage comme lu.
+    pub(super) fn refresh_current(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+        let Some((server, channel)) = self.current() else {
+            return Vec::new();
+        };
+        let Some(state) = states.state(server) else {
+            return Vec::new();
+        };
+        let Some(slot) = self.slot_mut(server) else {
+            return Vec::new();
+        };
+        if !slot.is_online() {
+            return Vec::new();
+        }
+        let mut commands = Vec::new();
+        if slot.fetched.insert(channel) && !state.history_complete(channel) {
+            slot.loading.insert(channel);
+            commands.push(fetch(server, channel, state));
+        }
+        commands.extend(mark_read(server, channel, state));
+        commands
+    }
+
+    /// Page d'historique précédente du canal affiché (F32).
+    pub(super) fn load_older(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+        let Some((server, channel)) = self.current() else {
+            return Vec::new();
+        };
+        let Some(state) = states.state(server) else {
+            return Vec::new();
+        };
+        let Some(slot) = self.slot_mut(server) else {
+            return Vec::new();
+        };
+        let busy = slot.loading.contains(&channel) || state.history_complete(channel);
+        if busy || !slot.is_online() {
+            return Vec::new();
+        }
+        slot.loading.insert(channel);
+        slot.fetched.insert(channel);
+        vec![fetch(server, channel, state)]
+    }
+
+    pub(super) fn send_draft(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+        let Some((server, channel)) = self.current() else {
+            return Vec::new();
+        };
+        let connected = self.slot(server).is_some_and(Slot::is_online);
+        if !connected || states.state(server).is_none() {
+            self.notice = Some("Pas connecté : le message attend dans la zone d'écriture".into());
+            return Vec::new();
+        }
+        let (message, purpose) = match self.composer.take(&mut self.revisions) {
+            None => return Vec::new(),
+            Some(Outgoing::New(body)) => (
+                ClientMessage::SendMessage {
+                    channel_id: channel,
+                    body: body.clone(),
+                },
+                Purpose::Send(body),
+            ),
+            Some(Outgoing::Edit(message_id, body)) => (
+                ClientMessage::EditMessage { message_id, body },
+                Purpose::Edit,
+            ),
+        };
+        vec![Command::Request {
+            server,
+            message,
+            purpose,
+        }]
+    }
+
+    /// Modifier un de ses messages du canal affiché (F33).
+    pub(super) fn start_edit(&mut self, id: MessageId, states: &dyn ServerStates) -> Vec<Command> {
+        let Some((server, channel)) = self.current() else {
+            return Vec::new();
+        };
+        let Some(state) = states.state(server) else {
+            return Vec::new();
+        };
+        let own = state
+            .messages(channel)
+            .into_iter()
+            .find(|message| message.id == id && message.author_id == state.user_id());
+        if let Some(message) = own {
+            self.composer
+                .start_edit(id, message.body.as_str(), &mut self.revisions);
+        }
+        Vec::new()
+    }
+
+    /// Supprimer un message du canal affiché : le sien, ou n'importe lequel
+    /// pour un admin (F33, F34).
+    pub(super) fn delete_message(
+        &mut self,
+        id: MessageId,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let Some((server, channel)) = self.current() else {
+            return Vec::new();
+        };
+        let Some(state) = states.state(server) else {
+            return Vec::new();
+        };
+        let allowed = state.messages(channel).into_iter().any(|message| {
+            message.id == id
+                && (message.author_id == state.user_id() || state.role() == Role::Admin)
+        });
+        if !allowed {
+            return Vec::new();
+        }
+        vec![Command::Request {
+            server,
+            message: ClientMessage::DeleteMessage { message_id: id },
+            purpose: Purpose::Delete,
+        }]
+    }
+
+    /// Une requête a échoué : on l'explique, et le brouillon d'un message
+    /// non envoyé est rendu.
+    pub(crate) fn request_failed(
+        &mut self,
+        server: ServerId,
+        purpose: Purpose,
+        error: &RequestError,
+    ) {
+        let reason = describe::request_error(error, self.zone);
+        let notice = match purpose {
+            Purpose::Send(body) => {
+                self.composer.restore(&body, &mut self.revisions);
+                format!("Message non envoyé : {reason}")
+            }
+            Purpose::Edit => format!("Modification impossible : {reason}"),
+            Purpose::Delete => format!("Suppression impossible : {reason}"),
+            Purpose::History(channel) => {
+                if let Some(slot) = self.slot_mut(server) {
+                    slot.loading.remove(&channel);
+                    slot.fetched.remove(&channel);
+                }
+                format!("Historique indisponible : {reason}")
+            }
+        };
+        self.notice = Some(notice);
+    }
+}
+
+/// Demande la page d'historique antérieure au plus ancien message chargé.
+fn fetch(server: ServerId, channel: ChannelId, state: &ServerState) -> Command {
+    Command::Request {
+        server,
+        message: ClientMessage::FetchHistory {
+            channel_id: channel,
+            before: state.oldest_loaded(channel),
+        },
+        purpose: Purpose::History(channel),
+    }
+}
+
+/// Marque le canal lu jusqu'au dernier message chargé, s'il a des non-lus.
+pub(super) fn mark_read(
+    server: ServerId,
+    channel: ChannelId,
+    state: &ServerState,
+) -> Option<Command> {
+    if state.unread(channel) == 0 {
+        return None;
+    }
+    let last = state.messages(channel).last()?.id;
+    Some(Command::MarkRead {
+        server,
+        channel,
+        message: last,
+    })
+}

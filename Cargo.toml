@@ -5,6 +5,7 @@ members = [
     "crates/server",
     "crates/client-core",
     "crates/client-cli",
+    "crates/client",
 ]
 
 [workspace.package]
@@ -19,11 +20,13 @@ disvoice-client-core = { path = "crates/client-core" }
 anyhow = "1.0.105"
 argon2 = "0.6.0"
 clap = { version = "4.6.10", features = ["derive", "env"] }
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
 cpal = "0.18.2"
 dirs = "7.0.0"
 ed25519-dalek = "3.0.0"
 futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
 getrandom = "0.4.3"
+gpui = { version = "0.2.2", default-features = false, features = ["font-kit", "runtime_shaders"] }
 hex = "0.4.3"
 nnnoiseless = { version = "0.5.2", default-features = false }
 opus = "0.4.0"
@@ -43,4 +46,5 @@ tokio-tungstenite = { version = "0.30.0", default-features = false, features = [
 toml = "1.2.3"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+unicode-segmentation = "1.13.3"
 webrtc-audio-processing = { version = "2.1.0", features = ["bundled"] }

@@ -15,12 +15,13 @@ mod backoff;
 mod events;
 mod link;
 mod policy;
+mod recovery;
 mod voice_target;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use disvoice_protocol::{ChannelId, ClientMessage};
+use disvoice_protocol::{ChannelId, ClientMessage, MessageId};
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 
 use crate::address::ServerAddress;
@@ -31,12 +32,12 @@ use crate::known_servers::KnownServers;
 use crate::state::ServerState;
 pub use backoff::{Jitter, ReconnectPolicy, SystemJitter};
 pub use events::{
-    RequestError, ServerEvent, ServerEventKind, ServerFrame, ServerId, VoiceIo, VoiceSender,
-    VoiceStatus,
+    PendingRequest, RequestError, ServerEvent, ServerEventKind, ServerFrame, ServerId, VoiceIo,
+    VoiceSender, VoiceStatus,
 };
 pub use link::Keepalive;
 use link::{LinkCommand, LinkEvent, LinkHandle, LinkShared};
-pub use policy::{ConnectionStatus, StopReason};
+pub use policy::{ConnectionStatus, RetryCause, StopReason};
 use voice_target::VoiceTarget;
 
 /// Trames vocales reçues en attente de lecture (une seconde de cinq locuteurs).
@@ -74,6 +75,9 @@ pub struct AlreadyAdded(pub ServerId);
 /// Serveur ajouté et ce qu'on en sait.
 struct Entry {
     address: ServerAddress,
+    /// Ce qu'a saisi l'utilisateur, mot de passe compris : de quoi relancer
+    /// la connexion (nouveau mot de passe, nouveau certificat accepté).
+    request: ConnectRequest,
     link: LinkHandle,
     status: ConnectionStatus,
     state: Option<ServerState>,
@@ -139,9 +143,10 @@ impl ServerManager {
         self.next_id += 1;
         let address = request.address.clone();
         let pinned = self.known.pinned(&address);
-        let link = link::spawn(id, request, pinned, self.shared.clone());
+        let link = link::spawn(id, request.clone(), pinned, self.shared.clone());
         let entry = Entry {
             address,
+            request,
             link,
             status: ConnectionStatus::Connecting,
             state: None,
@@ -226,6 +231,17 @@ impl ServerManager {
     /// attend son `ack`. L'authentification et la signalisation vocale sont
     /// réservées au gestionnaire (`Reserved`).
     pub async fn request(&self, id: ServerId, message: ClientMessage) -> Result<(), RequestError> {
+        self.submit(id, message)?.await
+    }
+
+    /// Envoie une requête sans en attendre la réponse : la réponse se lit
+    /// sur le [`PendingRequest`] rendu, pendant que le gestionnaire
+    /// continue de lire les événements.
+    pub fn submit(
+        &self,
+        id: ServerId,
+        message: ClientMessage,
+    ) -> Result<PendingRequest, RequestError> {
         if is_reserved(&message) {
             return Err(RequestError::Reserved);
         }
@@ -234,7 +250,32 @@ impl ServerManager {
         if !entry.link.send(LinkCommand::Request { message, reply }) {
             return Err(RequestError::NotConnected);
         }
-        response.await.map_err(|_| RequestError::Interrupted)?
+        Ok(PendingRequest(response))
+    }
+
+    /// Marque un canal lu jusqu'à ce message (F35) : tout de suite dans
+    /// l'état local, puis auprès du serveur.
+    pub fn mark_read(
+        &mut self,
+        id: ServerId,
+        channel_id: ChannelId,
+        message_id: MessageId,
+    ) -> Result<PendingRequest, RequestError> {
+        let state = self
+            .servers
+            .get_mut(&id)
+            .ok_or(RequestError::UnknownServer)?
+            .state
+            .as_mut()
+            .ok_or(RequestError::NotConnected)?;
+        state.mark_read(channel_id, message_id);
+        self.submit(
+            id,
+            ClientMessage::MarkRead {
+                channel_id,
+                message_id,
+            },
+        )
     }
 
     /// Prochain événement d'un des serveurs, après l'avoir appliqué à son
@@ -299,6 +340,11 @@ impl ServerManager {
             return;
         }
         self.known.trust(address, fingerprint);
+        self.save_known(address).await;
+    }
+
+    /// Enregistre les empreintes épinglées, hors de la tâche asynchrone.
+    async fn save_known(&self, address: &ServerAddress) {
         let snapshot = self.known.clone();
         match tokio::task::spawn_blocking(move || snapshot.save()).await {
             Ok(Ok(())) => {}

@@ -1,0 +1,181 @@
+//! Fenêtres bloquantes : ajout d'un serveur (F01), alerte d'empreinte (à la
+//! SSH) et mot de passe redemandé.
+
+use disvoice_client_core::app::{
+    AddServerView, Field, FingerprintView, Intent, ModalView, PasswordView,
+};
+use gpui::{
+    AnyElement, App, Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
+    Styled as _, div, px, rgb, rgba,
+};
+
+use super::Ctx;
+use super::widgets::{ButtonKind, button, caption, error_text};
+use crate::theme;
+
+/// Voile sur toute la fenêtre et carte centrée.
+pub(crate) fn render(modal: &ModalView, ctx: &Ctx, cx: &App) -> impl IntoElement {
+    let card = match modal {
+        ModalView::AddServer(form) => add_server(form, ctx, cx),
+        ModalView::Fingerprint(alert) => fingerprint(alert, ctx),
+        ModalView::Password(prompt) => password(prompt, ctx, cx),
+    };
+    div()
+        .id("modal")
+        .absolute()
+        .inset_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .bg(rgba(theme::OVERLAY))
+        .occlude()
+        .child(card)
+}
+
+fn card(title: &str) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap_3()
+        .w(px(460.))
+        .p_6()
+        .rounded_lg()
+        .bg(rgb(theme::CHAT_BG))
+        .text_color(rgb(theme::TEXT))
+        .child(div().text_lg().child(SharedString::from(title.to_owned())))
+}
+
+fn labeled(label: &str, input: AnyElement, error: Option<&String>) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap_1()
+        .child(caption(label.to_uppercase()))
+        .child(input)
+        .children(error_text(error))
+}
+
+fn buttons() -> Div {
+    div().flex().justify_end().gap_2().mt_2()
+}
+
+fn add_server(form: &AddServerView, ctx: &Ctx, cx: &App) -> Div {
+    let confirm = (!form.busy).then(|| ctx.intents.on_click(Intent::ConfirmAddServer));
+    let label = if form.busy { "Connexion…" } else { "Ajouter" };
+    card("Ajouter un serveur")
+        .children(error_text(form.error.as_ref()))
+        .child(
+            div()
+                .flex()
+                .gap_2()
+                .child(div().flex_1().child(labeled(
+                    "Hôte",
+                    ctx.input(Field::Host, cx),
+                    form.host_error.as_ref(),
+                )))
+                .child(div().w(px(110.)).child(labeled(
+                    "Port",
+                    ctx.input(Field::Port, cx),
+                    form.port_error.as_ref(),
+                ))),
+        )
+        .child(labeled(
+            "Pseudo",
+            ctx.input(Field::Nickname, cx),
+            form.nickname_error.as_ref(),
+        ))
+        .child(labeled(
+            "Mot de passe du serveur (si besoin)",
+            ctx.input(Field::Password, cx),
+            form.password_error.as_ref(),
+        ))
+        .child(
+            buttons()
+                .child(button(
+                    "cancel-add",
+                    "Annuler",
+                    ButtonKind::Secondary,
+                    Some(ctx.intents.on_click(Intent::Cancel)),
+                ))
+                .child(button("confirm-add", label, ButtonKind::Primary, confirm)),
+        )
+}
+
+fn fingerprint(alert: &FingerprintView, ctx: &Ctx) -> Div {
+    card("Attention : le certificat du serveur a changé")
+        .child(
+            div()
+                .text_sm()
+                .whitespace_normal()
+                .child(SharedString::from(format!(
+                    "Le certificat présenté par {} n'est pas celui mémorisé à la première \
+                 connexion. Le serveur a peut-être été réinstallé, ou quelqu'un se fait \
+                 passer pour lui. Vérifiez l'empreinte auprès de l'admin du serveur \
+                 (elle est affichée dans ses logs) avant de lui faire confiance.",
+                    alert.address
+                ))),
+        )
+        .child(fingerprint_line("Empreinte mémorisée", &alert.expected))
+        .child(fingerprint_line("Empreinte présentée", &alert.presented))
+        .child(
+            buttons()
+                .child(button(
+                    "reject-certificate",
+                    "Refuser",
+                    ButtonKind::Primary,
+                    Some(ctx.intents.on_click(Intent::RejectCertificate)),
+                ))
+                .child(button(
+                    "trust-certificate",
+                    "Faire confiance au nouveau certificat",
+                    ButtonKind::Danger,
+                    Some(ctx.intents.on_click(Intent::TrustCertificate)),
+                )),
+        )
+}
+
+fn fingerprint_line(label: &str, value: &str) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap_1()
+        .child(caption(label.to_uppercase()))
+        .child(
+            div()
+                .p_2()
+                .rounded_md()
+                .bg(rgb(theme::INPUT_BG))
+                .text_sm()
+                .font_family("Menlo")
+                .whitespace_normal()
+                .child(SharedString::from(value.to_owned())),
+        )
+}
+
+fn password(prompt: &PasswordView, ctx: &Ctx, cx: &App) -> Div {
+    card("Mot de passe du serveur")
+        .child(div().text_sm().child(SharedString::from(format!(
+            "{} demande un mot de passe.",
+            prompt.address
+        ))))
+        .child(labeled(
+            "Mot de passe",
+            ctx.input(Field::PromptPassword, cx),
+            prompt.error.as_ref(),
+        ))
+        .child(
+            buttons()
+                .child(button(
+                    "cancel-password",
+                    "Plus tard",
+                    ButtonKind::Secondary,
+                    Some(ctx.intents.on_click(Intent::Cancel)),
+                ))
+                .child(button(
+                    "confirm-password",
+                    "Se connecter",
+                    ButtonKind::Primary,
+                    Some(ctx.intents.on_click(Intent::ConfirmPassword)),
+                )),
+        )
+}

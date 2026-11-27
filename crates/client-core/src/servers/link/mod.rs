@@ -163,11 +163,15 @@ impl Link {
             };
             match decide(&interruption) {
                 Decision::Stop(reason) => return self.stopped(reason),
-                Decision::Retry { at_least } => {
+                Decision::Retry { at_least, cause } => {
                     attempt += 1;
                     let jitter = self.shared.jitter.sample();
                     let retry_in = self.shared.reconnect.delay(attempt, jitter, at_least);
-                    let status = ConnectionStatus::Reconnecting { attempt, retry_in };
+                    let status = ConnectionStatus::Reconnecting {
+                        attempt,
+                        retry_in,
+                        cause,
+                    };
                     self.emit(LinkEvent::Status(status));
                     if !self.wait(retry_in).await {
                         break;

@@ -1,0 +1,37 @@
+//! Vues : une fonction de rendu par partie de l'écran, qui dessine ce que
+//! le modèle a calculé et transmet les clics en actions.
+
+pub(crate) mod channels;
+pub(crate) mod chat;
+pub(crate) mod composer;
+pub(crate) mod main_area;
+pub(crate) mod message;
+pub(crate) mod modals;
+pub(crate) mod sidebar;
+pub(crate) mod widgets;
+
+use disvoice_client_core::app::Field;
+use gpui::{AnyElement, Entity, IntoElement as _, ScrollHandle};
+
+use crate::intents::Intents;
+use crate::text_input::TextInput;
+
+/// Ce dont les vues ont besoin en plus de l'écran à dessiner.
+pub(crate) struct Ctx<'a> {
+    pub(crate) intents: &'a Intents,
+    pub(crate) inputs: &'a [Entity<TextInput>],
+    pub(crate) messages_scroll: &'a ScrollHandle,
+}
+
+impl Ctx<'_> {
+    /// Champ de saisie d'un champ du modèle.
+    pub(crate) fn input(&self, field: Field, cx: &gpui::App) -> AnyElement {
+        self.inputs
+            .iter()
+            .find(|input| input.read(cx).field() == field)
+            .map_or_else(
+                || gpui::Empty.into_any_element(),
+                |input| input.clone().into_any_element(),
+            )
+    }
+}
