@@ -2,13 +2,13 @@
 
 Serveur vocal auto-hébergé, en Rust : le modèle TeamSpeak (chacun héberge son serveur) avec l'ergonomie Discord (canaux vocaux et texte rangés par catégories, chat persistant, plusieurs serveurs ouverts à la fois dans le client).
 
-- **Serveur** `disvoice-server` : une image Docker de 16 Mo, aucune dépendance externe, SQLite dans un volume.
+- **Serveur** `disvoice-server` : une image Docker de 17 Mo, aucune dépendance externe, SQLite dans un volume.
 - **Client** `disvoice` : application native (GPUI), sans navigateur embarqué.
 - **Client en ligne de commande** `disvoice-cli` : connexion, chat, administration, vocal synthétique, test de charge.
 
 Pas de compte central : chaque utilisateur a une identité locale (paire de clés Ed25519) et chaque serveur gère ses membres. Signalisation et chat en WebSocket TLS (certificat auto-signé épinglé comme SSH), audio Opus en WebRTC chiffré (DTLS-SRTP).
 
-Documentation : [cahier des charges](docs/SPEC.md), [plan et recette](docs/PLAN.md), [protocole](docs/PROTOCOL.md).
+Documentation : [cahier des charges](docs/SPEC.md), [plan et recettes V1 et V1.1](docs/PLAN.md), [protocole](docs/PROTOCOL.md), [MCP d'administration](docs/MCP.md), [bot LLM](docs/BOT.md).
 
 ## Installer le serveur avec Docker
 
@@ -126,9 +126,8 @@ cargo run --release -p disvoice-client
 - Le binaire est `target/release/disvoice`. Identité, serveurs ajoutés, empreintes et réglages sont dans le dossier de données de l'utilisateur (`~/Library/Application Support/disvoice` sous macOS) ; `--data-dir` (ou `DISVOICE_DATA_DIR`) en choisit un autre.
 - macOS : les shaders de l'interface sont compilés au lancement (pas besoin de Xcode complet) ; la fenêtre peut mettre un peu plus longtemps à s'ouvrir la première fois.
 - Ajouter un serveur : bouton « + » de la barre latérale, puis hôte, port (7443), pseudo et mot de passe éventuel. À la première connexion, le client mémorise l'empreinte du certificat et alerte si elle change.
-- Devenir admin : bouton « Jeton admin » du panneau utilisateur, puis le jeton des logs du serveur ; le bouton « Administration » le remplace.
-- Sauvegarder son identité : bouton « Identité » (export, puis import sur un autre poste). Sans elle, on perd ses rôles.
-- Logs : fichier `disvoice.log` du dossier de données, ouvert par le bouton « Logs » du panneau utilisateur.
+- Devenir admin : menu sur le nom du serveur, en haut de la liste des canaux › « Jeton admin », puis le jeton des logs du serveur ; « Administration » le remplace dans ce menu.
+- Réglages : engrenage du panneau utilisateur, page à onglets « Audio et micro » (périphériques, gain, seuil, bruit, écho, sons d'interface), « Identité » (export, puis import sur un autre poste ; sans elle, on perd ses rôles) et « Journaux » (dernières lignes de `disvoice.log`, filtre par niveau, « Copier », « Ouvrir le fichier »).
 - « Audio injoignable » dans la barre vocale : le chat passe mais pas l'audio ; vérifier `DISVOICE_PUBLIC_AUDIO_ADDRESS` côté serveur.
 
 ## Client en ligne de commande
@@ -204,7 +203,11 @@ Les tests d'intégration démarrent de vrais serveurs sur des ports libres ; la 
 - **Son réel non vérifié** : qualité audio à l'oreille, micro et haut-parleurs réels, annulation d'écho en situation, latence bouche-oreille réelle et latence sur Internet ne sont pas mesurées. Seul le délai logiciel de bout en bout est mesuré : 66 à 68 ms (voir la recette dans [docs/PLAN.md](docs/PLAN.md)), hors tampons des cartes son. Avec eux, la cible de 80 ms bouche-oreille en réseau local n'est **pas démontrée** et sera probablement dépassée.
 - **Interface non vérifiée visuellement** : le rendu GPUI n'a pas été contrôlé par capture d'écran ; seuls le modèle d'écran et ses états sont testés.
 - **« Qui parle » à la connexion** : un utilisateur qui parlait déjà quand on se connecte n'est marqué qu'à sa prochaine prise de parole.
-- **Hors périmètre V1** : client web, push-to-talk, messages privés, Markdown, emojis, mentions, permissions par canal, partage d'écran, vidéo, fichiers, chiffrement de bout en bout, sous-canaux, recherche, bots et API publique, notifications système, compte central. Pas de débannissement non plus (un nouveau bannissement remplace le précédent).
+- **Sons d'interface sur haut-parleurs** : l'annulation d'écho n'efface pas toujours un son court ; il peut ouvrir l'activation vocale et repartir par le micro. Avec un casque, aucun effet.
+- **MCP et bot** : chacun compte comme un utilisateur connecté (maximum d'utilisateurs) ; chaque message du bot affiche « modifié », puisqu'il est édité au fil de la réponse. Les releases ne publient ni l'image du bot ni les binaires `disvoice-mcp` et `disvoice-bot` : ils se compilent depuis les sources (ou `docker compose --profile bot up -d --build`).
+- **Fichier de configuration** : un éditeur qui réenregistre un ancien contenu sans les `id` écrits par le serveur provoque une suppression suivie d'une recréation (historique perdu, base sauvegardée avant).
+- **LLM réels non vérifiés** : le MCP dans Claude Code et le bot avec un vrai fournisseur n'ont été essayés qu'avec des flux scénarisés (voir la recette V1.1).
+- **Hors périmètre** : client web, push-to-talk, messages privés, Markdown, emojis, mentions, permissions par canal au-delà de « réservé aux admins », partage d'écran, vidéo, fichiers, chiffrement de bout en bout, sous-canaux, recherche, bots non admins et API publique, notifications système, compte central. Un nouveau bannissement remplace le précédent.
 
 ## Licence
 

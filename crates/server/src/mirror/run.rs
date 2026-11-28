@@ -159,7 +159,7 @@ impl Runner {
         let now = self.context.clock.now();
         let revisions = self.context.layout_revisions.clone();
         let database = self.context.database.clone();
-        match apply_file(&database, &self.paths, change, now, &revisions).await {
+        match apply_file(&database, &self.paths, change, None, now, &revisions).await {
             Ok(applied) => {
                 if has_changes {
                     tracing::info!(

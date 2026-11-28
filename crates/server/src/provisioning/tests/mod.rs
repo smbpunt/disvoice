@@ -3,6 +3,7 @@
 
 mod failing;
 mod scenarios;
+mod seeding;
 
 use std::net::{IpAddr, Ipv4Addr};
 

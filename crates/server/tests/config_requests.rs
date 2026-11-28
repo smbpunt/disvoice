@@ -203,6 +203,47 @@ async fn invalid_configs_are_explained() {
     }
 }
 
+/// F78 : un champ `password` est refusé en renvoyant vers
+/// `DISVOICE_INITIAL_PASSWORD` ; F77 : un identifiant en double rend le
+/// TOML invalide ; retirer le dernier admin est refusé. Rien n'est appliqué.
+#[tokio::test]
+async fn password_duplicate_id_and_last_admin_are_refused() {
+    let mut setup = setup().await;
+    let base = revision(&mut setup.chief).await;
+    let with_password = Target::new(&setup.admin, "")
+        .text()
+        .as_str()
+        .replace("max_users", "password = \"secret\"\nmax_users");
+    let with_password = ConfigText::new(with_password).unwrap();
+    match rejection(setup.chief.plan_config(with_password, base).await) {
+        ErrorCode::InvalidConfig { message, .. } => {
+            assert!(message.contains("DISVOICE_INITIAL_PASSWORD"), "{message}");
+        }
+        other => panic!("invalid_config attendu : {other:?}"),
+    }
+    let twice = channel(Some(1), "un", "text") + &channel(Some(1), "deux", "text");
+    let twice = Target::new(&setup.admin, &twice);
+    let applied = setup
+        .chief
+        .apply_config(twice.text(), base, DeletionPolicy::Allow)
+        .await;
+    assert!(matches!(
+        rejection(applied),
+        ErrorCode::InvalidConfig { .. }
+    ));
+    let mut orphan = Target::new(&setup.admin, "");
+    orphan.admins.clear();
+    let applied = setup
+        .chief
+        .apply_config(orphan.text(), base, DeletionPolicy::Allow)
+        .await;
+    assert!(matches!(
+        rejection(applied),
+        ErrorCode::InvalidConfig { .. }
+    ));
+    assert_eq!(revision(&mut setup.chief).await, base, "rien d'appliqué");
+}
+
 /// Un canal renommé par son identifiant garde son historique (F77).
 #[tokio::test]
 async fn renamed_channel_keeps_its_history() {

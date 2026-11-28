@@ -7,8 +7,8 @@ mod support;
 use common::{Client, config_with_admin, start_server};
 use disvoice_client_core::Connection;
 use disvoice_protocol::{
-    Bitrate, CategoryId, CategoryName, ChannelId, ChannelInfo, ChannelKind, ChannelName,
-    ChannelType, ErrorCode, MessageBody, Position, ServerMessage,
+    Bitrate, CategoryId, CategoryName, ChannelAudience, ChannelId, ChannelInfo, ChannelKind,
+    ChannelName, ChannelType, ErrorCode, HistoryMode, MessageBody, Position, ServerMessage,
 };
 use support::{rejection, wait_for};
 
@@ -112,6 +112,11 @@ async fn admin_manages_layout_and_everyone_sees_it() {
     };
     assert_eq!(channels[1].kind, default_voice);
     assert_eq!(channels[0].kind, ChannelKind::Text);
+    // F53, F73 : un canal créé depuis le client est en « depuis l'arrivée »
+    // et ouvert à tous.
+    assert!(channels.iter().all(|channel| {
+        channel.history == HistoryMode::SinceJoin && channel.audience == ChannelAudience::Everyone
+    }));
 
     let salon = find(&channels, "salon");
     chief

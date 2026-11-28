@@ -2,12 +2,13 @@
 //! identité (F02, F03), pseudo unique (F04), mot de passe, TLS épinglé.
 
 mod common;
+mod support;
 
 use std::sync::Arc;
 
 use common::{Client, config, start_protected_server, start_server};
 use disvoice_client_core::{ConnectError, Identity, ImportMode, KnownServers};
-use disvoice_protocol::{ErrorCode, Role, ServerAccess, ServerMessage};
+use disvoice_protocol::{DisconnectReason, ErrorCode, Role, ServerAccess, ServerMessage};
 use disvoice_server::SystemClock;
 
 #[tokio::test]
@@ -27,6 +28,48 @@ async fn client_connects_and_receives_welcome() {
     assert_eq!(welcome.server.users[0].user_id, welcome.user_id);
     connection.close().await.unwrap();
     server.shutdown().await;
+}
+
+/// Les connectés voient arriver et partir les autres (`user_connected`,
+/// `user_disconnected`) ; à l'arrêt du serveur, chaque session reçoit
+/// `disconnected` (`server_shutdown`).
+#[tokio::test]
+async fn arrivals_departures_and_shutdown_are_announced() {
+    let data = tempfile::tempdir().unwrap();
+    let server = start_server(config(""), data.path()).await;
+    let mut alice = Client::new()
+        .connect(server.local_addr(), "alice", None)
+        .await
+        .unwrap();
+    let bob = Client::new()
+        .connect(server.local_addr(), "bob", None)
+        .await
+        .unwrap();
+    let bob_id = bob.welcome().user_id;
+    let arrived = support::wait_for(&mut alice, |message| {
+        matches!(message, ServerMessage::UserConnected { .. })
+    })
+    .await;
+    let ServerMessage::UserConnected { user } = arrived else {
+        unreachable!()
+    };
+    assert_eq!((user.user_id, user.nickname.as_str()), (bob_id, "bob"));
+    assert_eq!(user.role, Role::Member);
+    bob.close().await.unwrap();
+    let left = ServerMessage::UserDisconnected { user_id: bob_id };
+    support::wait_for(&mut alice, |message| *message == left).await;
+    let stopping = tokio::spawn(server.shutdown());
+    let notice = support::wait_for(&mut alice, |message| {
+        matches!(message, ServerMessage::Disconnected { .. })
+    })
+    .await;
+    assert_eq!(
+        notice,
+        ServerMessage::Disconnected {
+            reason: DisconnectReason::ServerShutdown
+        }
+    );
+    stopping.await.unwrap();
 }
 
 /// F02 : la même identité retrouve le même utilisateur à chaque connexion.

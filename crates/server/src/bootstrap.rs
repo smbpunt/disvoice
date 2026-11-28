@@ -75,24 +75,15 @@ pub(crate) enum SeedOutcome {
     AlreadyInitialized,
 }
 
-/// Initialise une base vide : nom, mot de passe initial haché (calcul
-/// bloquant, hors des tâches Tokio) et jeton admin. Le mot de passe n'est
-/// donc lu que sur une base vide (F78).
+/// Initialise une base vide : nom, mot de passe initial haché et jeton
+/// admin. Le mot de passe n'est donc lu que sur une base vide (F78).
 pub(crate) async fn seed(
     database: &Database,
     name: ServerName,
     password: Option<ServerPassword>,
     now: Timestamp,
 ) -> Result<(), StartError> {
-    let settings = tokio::task::spawn_blocking(move || -> Result<InitialSettings, StartError> {
-        Ok(InitialSettings {
-            name,
-            password: password.as_ref().map(password::hash).transpose()?,
-            admin_token: random::admin_token()?,
-            now,
-        })
-    })
-    .await??;
+    let settings = initial_settings(name, password, now).await?;
     let outcome = database
         .call(move |store| seed_if_empty(store, &settings))
         .await??;
@@ -100,6 +91,24 @@ pub(crate) async fn seed(
         tracing::info!("premier démarrage : base créée depuis la configuration");
     }
     Ok(())
+}
+
+/// Réglages d'une base neuve : mot de passe haché (calcul bloquant, hors
+/// des tâches Tokio) et jeton admin tiré au hasard.
+pub(crate) async fn initial_settings(
+    name: ServerName,
+    password: Option<ServerPassword>,
+    now: Timestamp,
+) -> Result<InitialSettings, StartError> {
+    tokio::task::spawn_blocking(move || -> Result<InitialSettings, StartError> {
+        Ok(InitialSettings {
+            name,
+            password: password.as_ref().map(password::hash).transpose()?,
+            admin_token: random::admin_token()?,
+            now,
+        })
+    })
+    .await?
 }
 
 /// Initialise la base si elle est vide.

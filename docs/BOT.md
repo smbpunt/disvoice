@@ -78,3 +78,10 @@ L'image (`Dockerfile.bot`) est un binaire statique musl dans une image vide ; l'
 - La réponse s'affiche au fil de l'eau, en éditant le message du bot au plus une fois par seconde. Au-delà de 2 000 caractères, elle continue dans un nouveau message.
 - Suppression (`apply_config` avec `allow_deletions`), expulsion et bannissement ne sont jamais faits tout de suite : le bot poste le plan en clair et un code. Un admin répond `confirmer CODE` dans le canal. C'est le bot qui vérifie le code et son expiration, jamais le LLM, qui ne voit pas le code. Un code faux ou expiré ne fait rien.
 - Au-delà de la limite de requêtes par minute, le bot le dit et indique quand réessayer. Une erreur du fournisseur (clé invalide, quota, réseau) est expliquée dans le canal.
+- Chaque message du bot affiche « modifié », puisqu'il est édité au fil de la réponse. Le bot compte comme un utilisateur connecté.
+
+## État
+
+- Vérifié par les tests, contre un vrai serveur et un fournisseur scénarisé (`crates/bot/tests/scenario.rs`, `confirmation.rs`) : réponse éditée au fil de l'eau et découpée, confirmation par code (faux, expiré, bon), messages des membres et des autres canaux ignorés, canal non réservé refusé, erreur d'API expliquée, limite par minute, clé absente du canal et des journaux, mêmes outils que le MCP. Les deux formats de flux (Anthropic, compatible OpenAI), les appels d'outils et les codes 401 et 429 sont joués par un faux serveur HTTP local (`providers.rs`).
+- Non vérifié : un vrai fournisseur (Anthropic, OpenAI, Mistral, Ollama), la qualité des réponses et la résistance à l'injection de prompt, l'image Docker en marche (certificats, accès sortant).
+- L'image du bot n'est pas publiée par les releases : elle se construit avec `docker compose --profile bot up -d --build` (`Dockerfile.bot`).

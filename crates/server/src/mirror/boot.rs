@@ -10,7 +10,7 @@ use super::sync::{FileChange, Mirror, Synced};
 use super::watch::Watcher;
 use super::write::{blocking, read_optional, set_aside, write_atomic};
 use super::{MirrorPaths, apply_file, apply_only, render_from_base, rewrite_from_base};
-use crate::bootstrap::{BootstrapStore, seed};
+use crate::bootstrap::{BootstrapStore, InitialSettings, initial_settings};
 use crate::clock::Clock;
 use crate::config::{Change, LegacyFile, NetworkConfig};
 use crate::hub::LayoutRevisions;
@@ -99,7 +99,7 @@ async fn execute(
             change: Some(change),
         } => {
             tracing::info!("{path} modifié pendant l'arrêt : changements appliqués");
-            applied(context, change).await?
+            applied(context, change, None).await?
         }
         Startup::Sync {
             synced,
@@ -148,23 +148,27 @@ async fn seed_from(
         );
     }
     let name = change.file.document.settings().name.clone();
-    seed(
-        context.database,
-        name,
-        context.password.clone(),
-        context.clock.now(),
-    )
-    .await?;
-    applied(context, change).await
+    let now = context.clock.now();
+    let settings = initial_settings(name, context.password.clone(), now).await?;
+    let synced = applied(context, change, Some(settings)).await?;
+    tracing::info!("premier démarrage : base créée depuis la configuration");
+    Ok(synced)
 }
 
-/// Applique un fichier et rend la nouvelle version synchronisée.
-async fn applied(context: &BootContext<'_>, change: FileChange) -> Result<Synced, StartError> {
+/// Applique un fichier et rend la nouvelle version synchronisée. Avec
+/// `seed` (base vide), la base est d'abord initialisée, dans la même
+/// transaction.
+async fn applied(
+    context: &BootContext<'_>,
+    change: FileChange,
+    seed: Option<InitialSettings>,
+) -> Result<Synced, StartError> {
     let now = context.clock.now();
     let applied = apply_file(
         context.database,
         context.paths,
         change,
+        seed,
         now,
         context.revisions,
     )

@@ -95,7 +95,7 @@ Règles :
 - **Limite par IP** : 5 échecs (`authentication_failed`, `wrong_password`, `malformed_message`, `auth_required`, `handshake_timeout`) en une minute bloquent l'adresse IP. `password_required` n'en est pas un : ne rien saisir n'est pas une tentative d'intrusion (F67). Chaque `auth` est compté comme un échec avant toute vérification, puis pardonné s'il réussit ou échoue pour une autre raison : des connexions parallèles ne permettent pas plus de 5 essais. Une adresse bloquée reçoit `too_many_attempts` (avec le délai en secondes) dès l'ouverture, avant `hello`, ou en réponse à `auth`.
 - **Nombre maximum d'utilisateurs** : au-delà, `server_full`. La limite est relue à chaque connexion : un changement s'applique sans redémarrage, sans déconnecter personne.
 - **Session unique** : une nouvelle connexion de la même identité remplace l'ancienne, qui reçoit `disconnected` avec `session_replaced`.
-- **Admins** : le rôle vient de la liste des clés admins du serveur. Une clé peut y être déclarée avant la première connexion de son identité, qui est alors admin dès son arrivée. Aucun admin n'est imposé par le fichier : le fichier V1 ajoute ses `admins` à la liste à chaque démarrage, sans en retirer.
+- **Admins** : le rôle vient de la liste des clés admins du serveur, dont le fichier de configuration est le miroir (`admins`). Une clé peut y être déclarée avant la première connexion de son identité, qui est alors admin dès son arrivée.
 - **Bannissement** : vérifié par clé publique, avant même la création de l'utilisateur : une identité jamais vue peut être bannie.
 
 ### Messages
@@ -359,13 +359,15 @@ Pendant l'authentification, toute erreur est suivie de la fermeture de la connex
 
 ## État d'implémentation
 
-Le protocole ci-dessus est complet pour la V1 et entièrement implémenté par le serveur et par `client-core` : connexion, authentification et jeton admin, catégories et canaux, débit par canal, chat et non-lus, modération et administration, vocal (présence, relais WebRTC, renégociation, `speaking_changed`), cadence par session. Chaque requête a au moins un test d'intégration contre un vrai serveur (`crates/server/tests`, `crates/client-core`).
+Le protocole ci-dessus (version 2, V1.1) est entièrement implémenté par le serveur et par `client-core` : connexion, authentification et jeton admin, catégories et canaux, débit, historique et accès par canal, chat et non-lus, modération, débannissement et administration, configuration en TOML, vocal (présence, relais WebRTC, renégociation, `speaking_changed`), cadence par session. Le MCP et le bot passent par `client-core` et n'ajoutent aucun message.
 
-V1.1, T7 (implémenté) : version 2, `HistoryMode` et `ChannelAudience`, `set_channel_history`, `set_channel_audience`, `view_refreshed`, `password_required`, historique « depuis l'arrivée » et canal réservé aux admins (`history_mode.rs`, `unread.rs`, `admin_channels.rs`, `limits.rs`).
+Chaque requête, chaque message du serveur et chaque code d'erreur a un test d'intégration contre un vrai serveur (`crates/server/tests`, `crates/client-core`), avec deux exceptions : le serveur n'envoie jamais `ice_candidate` (il est ICE-lite et annonce son candidat dans le SDP), et `internal` ne se produit que sur une panne de la base. La table message → test est dans la recette V1.1 de [PLAN.md](PLAN.md).
 
-V1.1, T11 (implémenté) : `unban`, `default_bitrate_changed` (pris en compte par `client-core` ; le serveur l'enverra quand le débit par défaut changera à chaud, avec l'application de la configuration), admins et bannissements par clé publique, dernier admin non rétrogradable, maximum d'utilisateurs relu à chaque connexion (`moderation.rs`, `roles.rs`, `keys_and_settings.rs`).
+Historique des versions :
 
-V1.1, T13 (implémenté) : `get_config`, `plan_config`, `apply_config`, leurs réponses (`config`, `config_plan`, `config_applied`) et leurs erreurs (`invalid_config`, `config_conflict`, `deletions_not_allowed`, `config_too_large`), le serveur envoie `default_bitrate_changed` (`config_requests.rs`).
+- **V1.1, T7** : version 2, `HistoryMode` et `ChannelAudience`, `set_channel_history`, `set_channel_audience`, `view_refreshed`, `password_required`.
+- **V1.1, T11** : `unban`, `default_bitrate_changed`, admins et bannissements par clé publique, dernier admin non rétrogradable, maximum d'utilisateurs relu à chaque connexion.
+- **V1.1, T13** : `get_config`, `plan_config`, `apply_config`, leurs réponses (`config`, `config_plan`, `config_applied`) et leurs erreurs (`invalid_config`, `config_conflict`, `deletions_not_allowed`, `config_too_large`).
 
 Limites connues de la V1 :
 
@@ -380,11 +382,9 @@ Précisions de comportement (T2a) :
 - **`ban`** : une identité connue hors ligne peut être bannie ; un nouveau `ban` remplace le précédent.
 - **`set_role` sur un utilisateur hors ligne** : rien n'est diffusé ; il reçoit son rôle dans `welcome`.
 
-## V1.1 — changements prévus
+## Limites connues (V1.1)
 
-Les changements de T7 (version 2, historique, canal réservé, `view_refreshed`, `password_required`), de T11 (`unban`, `default_bitrate_changed`, admins par clé) et de T13 (configuration par le protocole) sont faits et décrits plus haut. Il ne reste que des limites prévues pour le MCP et le bot.
-
-### Limites connues prévues (V1.1)
+Tous les changements de la V1.1 sont faits et décrits plus haut.
 
 - Un admin reçoit les événements de tous les canaux : le bot ne lit qu'un canal parce qu'il jette lui-même le reste, pas parce que le serveur le lui cache.
 - Le MCP et le bot sont des sessions ordinaires : chacun compte dans le nombre maximum d'utilisateurs et apparaît dans la liste des connectés.

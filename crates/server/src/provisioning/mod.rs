@@ -13,6 +13,7 @@ mod backup;
 mod describe;
 mod effects;
 mod requests;
+mod seed;
 mod state;
 #[cfg(test)]
 mod tests;
@@ -27,6 +28,7 @@ pub(crate) use apply::{Atomic, ConfigWriter, Effects, Stamp};
 pub(crate) use backup::Snapshot;
 pub(crate) use effects::publish;
 pub(crate) use requests::{apply_config, get_config, plan_config};
+pub(crate) use seed::seed_and_apply;
 pub(crate) use state::{ConfigStateStore, read_state};
 
 use crate::config::{
@@ -288,15 +290,26 @@ pub(crate) fn apply_changes<S>(
 where
     S: ConfigStateStore + ConfigWriter + Atomic + Snapshot,
 {
-    let current = read_state(store, network)?;
-    let target = rebase(&current, changes).map_err(conflict)?;
-    let counts = ChannelCounts::read(store)?;
-    let plan = Plan::new(&current, &target, &counts).map_err(conflict)?;
+    let (plan, target) = plan_changes(store, network, changes)?;
     let effects = execute(store, &plan, &target, stamp, backup_dir)?;
     Ok(FileApplied {
         summary: plan.text(),
         effects,
     })
+}
+
+/// Plan des changements du fichier rebasés sur l'état courant, et l'état
+/// visé.
+fn plan_changes<S: ConfigStateStore>(
+    store: &S,
+    network: &NetworkConfig,
+    changes: &[Change],
+) -> Result<(Plan, ConfigDocument), ProvisioningError> {
+    let current = read_state(store, network)?;
+    let target = rebase(&current, changes).map_err(conflict)?;
+    let counts = ChannelCounts::read(store)?;
+    let plan = Plan::new(&current, &target, &counts).map_err(conflict)?;
+    Ok((plan, target))
 }
 
 /// Sauvegarde s'il y a perte de données, puis application en une

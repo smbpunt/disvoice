@@ -69,3 +69,10 @@ Les journaux vont sur la sortie d'erreur (niveau réglable par `RUST_LOG`), la s
 - `plan_config` et `apply_config` prennent la révision lue par `read_config` : si la configuration a changé entre-temps, ils refusent et il faut relire.
 - `[network]` ne se change que dans le fichier, sur le serveur.
 - Les mêmes outils servent au bot (`disvoice-bot`) : ils sont définis une fois, dans `client-core` (`admin_tools`).
+
+## État
+
+- Vérifié par les tests, contre un vrai serveur : chaque outil, le refus sans `allow_deletions`, la révision périmée, l'identité non admin refusée et expliquée (`client-core/tests/admin_tools.rs`) ; `init`, `serve` sans `init`, et le dialogue MCP par les tubes du binaire : `initialize`, `tools/list`, `tools/call` (`crates/mcp/tests/stdio.rs`).
+- Non vérifié : l'installation et l'usage dans un vrai Claude Code, et la façon dont un vrai LLM choisit les outils et comprend le fichier commenté.
+- Le binaire n'est pas publié dans les releases : il se compile depuis les sources.
+- Le MCP compte comme un utilisateur connecté (maximum d'utilisateurs) tant qu'il tourne.

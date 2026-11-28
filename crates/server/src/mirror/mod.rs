@@ -22,10 +22,11 @@ use tokio::sync::mpsc;
 pub(crate) use boot::{BootContext, Booted, boot};
 pub(crate) use run::{MirrorTask, spawn};
 
+use crate::bootstrap::InitialSettings;
 use crate::config::{Change, NetworkConfig, render};
 use crate::hub::{LayoutRevision, LayoutRevisions};
 use crate::provisioning::{
-    BACKUP_DIR, FileApplied, ProvisioningError, Stamp, apply_changes, read_state,
+    BACKUP_DIR, FileApplied, ProvisioningError, Stamp, apply_changes, read_state, seed_and_apply,
 };
 use crate::storage::{Database, StoreError};
 use sync::{FileChange, RewriteError, Synced, rewrite};
@@ -121,11 +122,13 @@ struct Applied {
 
 /// Applique les changements du fichier à l'état courant (sauvegarde avant
 /// toute suppression), puis le réécrit pour qu'il décrive l'état :
-/// identifiants des créations, changements des clients.
+/// identifiants des créations, changements des clients. Avec `seed`, la
+/// base vide est d'abord initialisée, dans la même transaction.
 async fn apply_file(
     database: &Database,
     paths: &MirrorPaths,
     change: FileChange,
+    seed: Option<InitialSettings>,
     now: Timestamp,
     revisions: &LayoutRevisions,
 ) -> Result<Applied, MirrorError> {
@@ -134,7 +137,10 @@ async fn apply_file(
     let stamp = Stamp { now, author: None };
     let (outcome, revision, state) = database
         .call(move |store| {
-            let outcome = apply_changes(store, &network, &changes, stamp, &backups)?;
+            let outcome = match &seed {
+                Some(settings) => seed_and_apply(store, settings, &network, &changes, stamp)?,
+                None => apply_changes(store, &network, &changes, stamp, &backups)?,
+            };
             let revision = revisions.next();
             Ok::<_, ProvisioningError>((outcome, revision, read_state(store, &network)?))
         })

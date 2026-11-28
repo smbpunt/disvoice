@@ -7,13 +7,24 @@ mod support;
 use common::{Client, config_with_admin, start_server};
 use disvoice_client_core::Connection;
 use disvoice_protocol::{
-    BanDuration, Bitrate, CategoryId, CategoryName, ChannelName, ChannelType, ErrorCode,
-    MessageBody, Position, PublicKey, Role, ServerMessage, ServerName, ServerPassword,
+    BanDuration, Bitrate, CategoryId, CategoryName, ChannelAudience, ChannelName, ChannelType,
+    ConfigRevision, ConfigText, DeletionPolicy, ErrorCode, HistoryMode, MessageBody, Position,
+    PublicKey, Role, ServerMessage, ServerName, ServerPassword,
 };
 use support::{rejection, wait_for};
 
 const LAYOUT: &str = "[[channels]]\nname = \"vocal\"\ntype = \"voice\"\n\
                       [[categories]]\nname = \"Jeux\"";
+
+/// TOML quelconque : le refus précède toute analyse.
+fn config_text() -> ConfigText {
+    ConfigText::new("config_version = 2\n").unwrap()
+}
+
+/// Révision quelconque.
+fn revision() -> ConfigRevision {
+    ConfigRevision::from_bytes([0; 32])
+}
 
 /// Chaque action d'admin, tentée par `member` ; rend les refus reçus.
 async fn try_every_admin_action(
@@ -37,6 +48,21 @@ async fn try_every_admin_action(
         rejection(member.move_channel(channel, None, Position(0)).await),
         rejection(member.delete_channel(channel).await),
         rejection(member.set_channel_bitrate(channel, Bitrate::DEFAULT).await),
+        // V1.1 : historique et accès d'un canal (F57, F73), configuration
+        // (F87 à F89), débannissement (F90).
+        rejection(member.set_channel_history(channel, HistoryMode::Full).await),
+        rejection(
+            member
+                .set_channel_audience(channel, ChannelAudience::Admins)
+                .await,
+        ),
+        rejection(member.get_config().await),
+        rejection(member.plan_config(config_text(), revision()).await),
+        rejection(
+            member
+                .apply_config(config_text(), revision(), DeletionPolicy::Allow)
+                .await,
+        ),
         rejection(member.kick(target).await),
         rejection(member.ban(target, BanDuration::Permanent).await),
         rejection(member.unban(admin_key).await),
@@ -69,7 +95,7 @@ async fn member_is_forbidden_every_admin_action() {
 
     let key = admin.identity.public_key();
     let refusals = try_every_admin_action(&mut member, &chief, key).await;
-    assert_eq!(refusals.len(), 17);
+    assert_eq!(refusals.len(), 22);
     assert!(
         refusals.iter().all(|code| *code == ErrorCode::Forbidden),
         "{refusals:?}"

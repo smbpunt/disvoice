@@ -3,7 +3,9 @@
 
 #![allow(dead_code)]
 
+use std::io::Write;
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
 use disvoice_client_core::Connection;
@@ -73,6 +75,7 @@ impl Paths {
 
 /// Démarre un serveur sur ce fichier, mot de passe initial éventuel.
 pub async fn try_start(paths: &Paths, password: Option<&str>) -> Result<RunningServer, StartError> {
+    log_buffer();
     let options = ServerOptions {
         poll_interval: POLL,
         initial_password: password.map(|text| ServerPassword::new(text).expect("mot de passe")),
@@ -127,4 +130,61 @@ pub fn names(channels: &[ChannelInfo]) -> Vec<&str> {
         .iter()
         .map(|channel| channel.name.as_str())
         .collect()
+}
+
+/// Journaux de tous les tests de ce binaire (F79, F82, F84 : ce que le
+/// serveur signale dans ses logs). Chaque test a son propre dossier : il
+/// retrouve ses lignes par le chemin du fichier ou des données.
+pub fn logs() -> String {
+    let buffer = log_buffer();
+    let bytes = buffer.lock().unwrap_or_else(PoisonError::into_inner);
+    String::from_utf8_lossy(&bytes).into_owned()
+}
+
+/// Attend une ligne de journal qui vérifie `wanted`, et la rend.
+pub async fn log_until(wanted: impl Fn(&str) -> bool) -> String {
+    let waiting = async {
+        loop {
+            if let Some(line) = logs().lines().find(|line| wanted(line)) {
+                return line.to_owned();
+            }
+            tokio::time::sleep(POLL).await;
+        }
+    };
+    match tokio::time::timeout(WAIT, waiting).await {
+        Ok(line) => line,
+        Err(_) => panic!("ligne de journal attendue, journaux :\n{}", logs()),
+    }
+}
+
+fn log_buffer() -> Arc<Mutex<Vec<u8>>> {
+    static BUFFER: OnceLock<Arc<Mutex<Vec<u8>>>> = OnceLock::new();
+    BUFFER
+        .get_or_init(|| {
+            let buffer = Arc::new(Mutex::new(Vec::new()));
+            let writer = Arc::clone(&buffer);
+            let _ = tracing_subscriber::fmt()
+                .with_ansi(false)
+                .with_max_level(tracing::Level::INFO)
+                .with_writer(move || Capture(Arc::clone(&writer)))
+                .try_init();
+            buffer
+        })
+        .clone()
+}
+
+struct Capture(Arc<Mutex<Vec<u8>>>);
+
+impl Write for Capture {
+    fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .extend_from_slice(data);
+        Ok(data.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }

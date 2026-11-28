@@ -12,7 +12,7 @@ use disvoice_client_core::Connection;
 use disvoice_protocol::{ChannelId, ChannelName, ChannelType};
 use disvoice_server::RunningServer;
 use mirror_common::{
-    Paths, SETTLE, channel_block, layout_until, mirror_file, names, start_mirrored,
+    Paths, SETTLE, channel_block, layout_until, log_until, mirror_file, names, start_mirrored,
 };
 
 /// Serveur créé depuis un fichier qui décrit #accueil, et la session de
@@ -66,6 +66,17 @@ async fn an_invalid_file_is_ignored_and_left_intact() {
     let before = chief.get_config().await.unwrap();
     let invalid = synced_file(&admin, "").replace("type = \"text\"", "type = \"vidéo\"");
     paths.write(&invalid);
+    // Erreur claire dans les logs : le fichier, la ligne et la raison.
+    let file = paths.file.display().to_string();
+    let line = log_until(|line| line.contains(&file) && line.contains("invalide")).await;
+    assert!(line.contains("ERROR"), "{line}");
+    let wrong = invalid
+        .lines()
+        .position(|line| line.contains("vidéo"))
+        .map(|index| index + 1)
+        .unwrap();
+    assert!(line.contains(&format!("ligne {wrong} :")), "{line}");
+    assert!(line.contains("« type »"), "{line}");
     tokio::time::sleep(SETTLE).await;
     assert_eq!(chief.get_config().await.unwrap().revision, before.revision);
     let name = ChannelName::new("pendant").unwrap();
@@ -126,6 +137,9 @@ async fn a_removed_channel_is_deleted_after_a_backup() {
     let channels = layout_until(&mut chief, |channels| channels.len() == 1).await;
     assert_eq!(names(&channels), ["accueil"]);
     assert_eq!(paths.backups(), 1);
+    // La sauvegarde est indiquée dans les logs.
+    let backups = paths.data.join("backups").display().to_string();
+    log_until(|line| line.contains("base sauvegardée") && line.contains(&backups)).await;
     server.shutdown().await;
 }
 
@@ -141,6 +155,9 @@ async fn a_port_change_has_no_live_effect() {
         .replace("name = \"accueil\"", "name = \"bienvenue\"");
     paths.write(&edited);
     layout_until(&mut chief, |channels| names(channels) == ["bienvenue"]).await;
+    let file = paths.file.display().to_string();
+    let line = log_until(|line| line.contains("[network]") && line.contains(&file)).await;
+    assert!(line.contains("redémarrage"), "{line}");
     let other = Client::new()
         .connect(server.local_addr(), "autre", None)
         .await
