@@ -153,7 +153,7 @@ Règles des étapes à deux agents :
 
 ### Étape 7 — Moteur de configuration et page de réglages (2 agents)
 
-- [ ] **T9** — Moteur de configuration, logique pure. F76, F77, F51 étendue, et la partie pure de F79, F80, F83, F88.
+- [x] **T9** — Moteur de configuration, logique pure. F76, F77, F51 étendue, et la partie pure de F79, F80, F83, F88.
   - **Fichiers** : `crates/server/src/config.rs` devient `config/mod.rs` ; nouveaux `config/document.rs`, `parse.rs`, `diff.rs`, `plan.rs`, `describe.rs`, `render.rs`. Le chargeur V1 reste branché jusqu'à T14.
   - **Types** : `ConfigDocument` (réglages, réseau, admins, bannissements, canaux, catégories), validé à la construction ; `Change`, `enum` sans joker (créer, renommer, déplacer, modifier, supprimer un canal ou une catégorie ; nom, maximum d'utilisateurs, débit par défaut ; ajouter ou retirer un admin ; bannir, débannir ; réseau modifié) ; `Plan` (changements, texte en clair, `has_deletions`) ; `ConfigRevision` (SHA-256 de la forme canonique) ; trait `MessageCounts` (nombre de messages par canal, fourni par l'appelant).
   - **Fonctions** : `parse(texte)` avec ligne et colonne en cas d'erreur ; `diff(avant, après)`, utilisée dans les deux sens (fichier vers base, base vers fichier) ; `patch(document toml_edit, changements)` qui garde les commentaires et commente les blocs ajoutés ; `render(état)` pour un fichier neuf entièrement commenté.
@@ -161,7 +161,7 @@ Règles des étapes à deux agents :
   - **Dépendance ajoutée** : `toml_edit`.
   - **Tests** (unitaires) : aller-retour texte, document, texte ; renommage contre suppression plus recréation ; élément sans identifiant ; identifiant inconnu ou en double ; réordonnancement ; commentaires conservés après chaque sorte de changement ; fichier généré entièrement commenté ; `password` refusé avec un message qui cite `DISVOICE_INITIAL_PASSWORD` ; dernier admin ; texte du plan (« supprime #général et ses 340 messages ») ; révision stable.
   - **Dépend de** : T7 (types `HistoryMode`, `ChannelAudience`).
-- [ ] **T10** — Page de réglages à onglets, journaux, menu du serveur. F61–F65.
+- [x] **T10** — Page de réglages à onglets, journaux, menu du serveur. F61–F65.
   - **client-core** : `app/panels/mod.rs` (`Panel::Settings` et `Panel::Identity` fusionnés en une page à onglets, menu du serveur), `app/intent.rs` (`SettingsTab`, filtre de niveau), `app/model/settings.rs` (micro ouvert sur l'onglet audio seulement), nouveau `app/log_view.rs` (analyse pure d'une ligne, tampon borné des 500 dernières lignes, filtre), `logs.rs`, `app/runtime/` (lecture de la fin du fichier pendant que l'onglet est ouvert), `app/view/`.
   - **client** : `views/user_panel.rs` (engrenage à la place de `menu_row`), `views/settings.rs`, `views/identity.rs`, nouveau `views/logs.rs`, `views/channels.rs` (menu sur le nom du serveur).
   - **Types** : `SettingsTab` (`Audio`, `Identity`, `Logs`), `LogLevelFilter`, `LogLine`.
@@ -333,6 +333,15 @@ Le chef d'orchestre (session principale) ne code pas les tâches lui-même :
 - **T8** — Un nouveau son remplace celui en cours. Après un départ, la sortie reste ouverte au plus 1 s pour finir le son.
 - **T8** — Par défaut : sons cochés, volume 50 %.
 - **T8** — Écho acoustique : sur haut-parleurs, l'annulation d'écho n'efface pas toujours un son court ; il peut ouvrir l'activation vocale et repartir par le micro. Non corrigé, à trancher.
+- **T9** — Un identifiant inconnu est refusé par le plan, pas par l'analyse : il faut connaître l'état. `locate` donne sa ligne pour le message d'erreur.
+- **T9** — `has_deletions` ne compte que les canaux et les catégories (perte de données) ; retirer un admin ou débannir n'en fait pas partie.
+- **T9** — Le plan refuse de retirer le dernier admin seulement si l'état courant en a un : un serveur qui attend son jeton reste modifiable.
+- **T9** — Changer le type (texte, vocal) d'un canal existant est refusé par le plan. Un canal vocal sans `bitrate_kbps` prend le débit par défaut ; `history` et `audience` sont facultatifs.
+- **T9** — `diff` ne déplace que les éléments hors de la plus longue suite déjà dans l'ordre. Après une retouche, une section créée (par exemple `[[bans]]`) se place en fin de fichier.
+- **T9, pour T13 et T14** — La base doit rendre admins et bannissements dans un ordre stable (la révision en dépend). Le miroir construit l'état avec le `[network]` du fichier, et applique `diff(dernière version synchronisée, fichier)`, jamais `Plan::new(état, fichier)`.
+- **T10** — Le menu du serveur est un menu déroulant sous son nom, que toute autre action referme. Quitter un onglet des réglages remet son état à zéro.
+- **T10** — Journaux : ligne la plus récente en haut, « Copier » copie les lignes affichées (filtrées), une ligne sans niveau prend celui de la précédente. Lecture toutes les 300 ms, à partir des 128 derniers Kio.
+- **T10** — Sans serveur, la page de réglages s'ouvre par un bouton « Réglages » de l'écran vide et de l'écran hors ligne (`main_area.rs`).
 
 ## Ce qui ne pourra pas être vérifié automatiquement
 

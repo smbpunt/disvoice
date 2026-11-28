@@ -4,15 +4,24 @@ use disvoice_protocol::{ClientMessage, ErrorCode, Role, ServerMessage};
 
 use super::{Harness, ME, user};
 use crate::app::command::{Command, Purpose};
-use crate::app::intent::{AdminIntent, Field, Intent};
-use crate::app::view::{IdentityView, ModalView, TokenView};
+use crate::app::intent::{AdminIntent, Field, Intent, SettingsTab};
+use crate::app::view::{IdentityView, ModalView, SettingsView, TokenView};
 use crate::servers::{RequestError, ServerId};
 
 fn identity(harness: &Harness) -> IdentityView {
     match harness.view().modal {
-        Some(ModalView::Identity(view)) => view,
-        other => panic!("panneau d'identité attendu, reçu {other:?}"),
+        Some(ModalView::Settings(settings)) => match *settings {
+            SettingsView::Identity(view) => view,
+            other => panic!("onglet identité attendu, reçu {other:?}"),
+        },
+        other => panic!("page de réglages attendue, reçu {other:?}"),
     }
+}
+
+/// Page de réglages ouverte sur l'onglet « Identité » (F63).
+fn open_identity(harness: &mut Harness) {
+    harness.intent(Intent::OpenSettings);
+    harness.intent(Intent::ShowSettingsTab(SettingsTab::Identity));
 }
 
 fn token(harness: &Harness) -> TokenView {
@@ -29,7 +38,14 @@ fn export_and_import_with_warning() {
     let mut harness = Harness::new();
     harness.connect(1, "Alpha", Role::Member);
     harness.model.public_key = "abcd".into();
-    harness.intent(Intent::OpenIdentity);
+    open_identity(&mut harness);
+    assert_eq!(harness.view().focus, Some(Field::IdentityPath));
+    // Entrée ne valide rien : à l'utilisateur de choisir l'action.
+    assert!(
+        harness
+            .intent(Intent::Submit(Field::IdentityPath))
+            .is_empty()
+    );
     assert_eq!(identity(&harness).public_key, "abcd");
     harness.intent(Intent::PathChosen("/tmp/moi.json".into()));
     assert_eq!(identity(&harness).path.text, "/tmp/moi.json");

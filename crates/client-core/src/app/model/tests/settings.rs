@@ -6,12 +6,16 @@ use super::Harness;
 use crate::app::audio_prefs::AudioPrefs;
 use crate::app::command::Command;
 use crate::app::intent::{Intent, Slider, Step};
-use crate::app::view::{DevicesView, ModalView, SettingsView};
+use crate::app::view::{AudioView, DevicesView, ModalView, SettingsView};
 use crate::audio::{AudioError, DeviceChoice, DeviceInfo, Level, Toggle};
 
-fn settings(harness: &Harness) -> SettingsView {
+/// Onglet audio de la page de réglages.
+fn settings(harness: &Harness) -> AudioView {
     match harness.view().modal {
-        Some(ModalView::Settings(settings)) => *settings,
+        Some(ModalView::Settings(settings)) => match *settings {
+            SettingsView::Audio(audio) => audio,
+            other => panic!("onglet audio attendu, reçu {other:?}"),
+        },
         other => panic!("réglages attendus, reçu {other:?}"),
     }
 }

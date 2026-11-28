@@ -3,6 +3,7 @@
 //! n'est ouvert.
 
 mod admin;
+mod logs;
 mod moderation;
 mod voice;
 
@@ -51,7 +52,8 @@ struct Client {
     app: AppHandle,
     views: watch::Receiver<Arc<AppView>>,
     streams: std_mpsc::Receiver<FakeStream>,
-    _dir: TempDir,
+    /// Dossier de données du client.
+    dir: TempDir,
 }
 
 impl Client {
@@ -86,7 +88,7 @@ impl Client {
             app,
             views,
             streams,
-            _dir: dir,
+            dir,
         }
     }
 

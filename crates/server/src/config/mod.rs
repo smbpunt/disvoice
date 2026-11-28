@@ -13,8 +13,25 @@ pub use public_address::{PublicAddressError, PublicAudioAddress};
 
 mod public_address;
 
+// Moteur de configuration version 2 (F76 à F83), logique pure : analyse,
+// différence, plan, retouche et rendu. Appliqué à la base par
+// `provisioning/` (T13) et relié au fichier par `mirror/` (T14) ; le
+// chargeur V1 ci-dessous reste branché jusqu'à T14.
+mod datetime;
+mod describe;
+mod diff;
+mod document;
+#[cfg(test)]
+mod engine_tests;
+mod parse;
+mod patch;
+mod plan;
+mod render;
+mod revision;
+mod vocabulary;
+
 /// Fichier de configuration fourni par défaut, entièrement commenté (F51).
-pub const DEFAULT_CONFIG: &str = include_str!("../config/disvoice.toml");
+pub const DEFAULT_CONFIG: &str = include_str!("../../config/disvoice.toml");
 
 /// Nombre maximal d'utilisateurs autorisé dans la configuration.
 const MAX_USERS_LIMIT: u32 = 1000;
@@ -92,7 +109,7 @@ impl Config {
 }
 
 /// Adresse et ports d'écoute.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NetworkConfig {
     /// Adresse IP d'écoute.

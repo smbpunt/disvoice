@@ -9,6 +9,7 @@
 mod audio;
 mod bridge;
 mod execute;
+mod logs;
 #[cfg(test)]
 mod tests;
 
@@ -28,6 +29,7 @@ use super::view::AppView;
 use crate::audio::{Devices, system_devices};
 use crate::identity::{Identity, IdentityError};
 use crate::known_servers::{KnownServers, KnownServersError};
+use crate::logs::LogTail;
 use crate::server_list::{ServerList, ServerListError};
 use crate::servers::{ManagerOptions, RequestError, ServerId, ServerManager};
 use audio::{AudioDriver, AudioReport};
@@ -35,6 +37,9 @@ use bridge::VoiceBridge;
 
 /// Rafraîchissement du niveau du micro affiché (F20).
 const LEVEL_REFRESH: Duration = Duration::from_millis(50);
+
+/// Relecture du fichier des journaux, onglet « Journaux » ouvert (F64).
+const LOG_REFRESH: Duration = Duration::from_millis(300);
 
 /// Réglages du lancement.
 pub struct AppConfig {
@@ -144,6 +149,7 @@ pub(crate) async fn launch_with(
         data_dir: config.data_dir,
         publish,
         failures,
+        log_tail: None,
     };
     let task = tokio::spawn(engine.run(received, failed));
     Ok(AppHandle {
@@ -184,6 +190,8 @@ struct Engine {
     data_dir: PathBuf,
     publish: watch::Sender<Arc<AppView>>,
     failures: mpsc::UnboundedSender<Failure>,
+    /// Lecture du fichier des journaux, onglet « Journaux » ouvert (F64).
+    log_tail: Option<LogTail>,
 }
 
 impl Engine {
@@ -197,6 +205,8 @@ impl Engine {
         self.publish_view();
         let mut level = tokio::time::interval(LEVEL_REFRESH);
         level.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        let mut logs = tokio::time::interval(LOG_REFRESH);
+        logs.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
             let commands = tokio::select! {
                 intent = intents.recv() => match intent {
@@ -219,9 +229,14 @@ impl Engine {
                     }
                     Vec::new()
                 }
+                _ = logs.tick(), if self.model.wants_logs() => {
+                    self.read_logs().await;
+                    Vec::new()
+                }
             };
             self.execute(commands).await;
             self.drive_audio().await;
+            self.forget_logs();
             self.publish_view();
         }
         self.audio.stop(&mut self.bridge).await;

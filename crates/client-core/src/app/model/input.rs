@@ -5,7 +5,7 @@ use super::super::command::Command;
 use super::super::form::FormStage;
 use super::super::intent::{AdminIntent, Field, Intent};
 use super::super::modal::Modal;
-use super::super::panels::Panel;
+use super::super::panels::{Panel, SettingsPanel};
 use super::super::states::ServerStates;
 use super::AppModel;
 
@@ -61,7 +61,7 @@ impl AppModel {
                 }
             }
             Field::IdentityPath => {
-                if let Some(Panel::Identity(panel)) = self.panel.as_mut() {
+                if let Some(panel) = self.settings_mut().and_then(SettingsPanel::identity_mut) {
                     panel.path.edited(text);
                 }
             }
@@ -123,8 +123,8 @@ impl AppModel {
         if let Some(panel) = self.panel.as_mut() {
             let handled = match panel {
                 Panel::Admin(admin) => admin.cancel(),
-                Panel::Identity(identity) => identity.cancel(),
-                Panel::Settings(_) | Panel::Token(_) | Panel::User(_) => false,
+                Panel::Settings(settings) => settings.cancel(),
+                Panel::Token(_) | Panel::User(_) => false,
             };
             if !handled {
                 self.close_panel();

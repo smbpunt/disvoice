@@ -1,6 +1,7 @@
 //! Adresse audio publique annoncée aux clients (NAT, Docker), validée à
 //! la lecture de la configuration.
 
+use std::fmt;
 use std::net::{IpAddr, SocketAddr};
 use std::str::FromStr;
 
@@ -54,6 +55,16 @@ impl FromStr for PublicAudioAddress {
             return Err(PublicAddressError::ZeroPort);
         }
         Ok(Self { ip, port })
+    }
+}
+
+impl fmt::Display for PublicAudioAddress {
+    /// Forme relue par [`FromStr`] : `IP` ou `IP:port`.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.port {
+            Some(port) => SocketAddr::new(self.ip, port).fmt(f),
+            None => self.ip.fmt(f),
+        }
     }
 }
 

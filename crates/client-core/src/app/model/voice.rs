@@ -226,12 +226,11 @@ impl AppModel {
     }
 
     /// Ce que doit faire la chaîne audio : rien hors du vocal, sauf pendant
-    /// le test du micro des réglages ; sinon les réglages, les volumes du
-    /// serveur du vocal et le débit de son canal (F26).
+    /// le test du micro de l'onglet audio des réglages ; sinon les réglages,
+    /// les volumes du serveur du vocal et le débit de son canal (F26).
     pub(crate) fn audio_plan(&self, states: &dyn ServerStates) -> Option<AudioPlan> {
         let voice = states.active_voice();
-        let testing = matches!(self.panel, Some(Panel::Settings(_)));
-        if voice.is_none() && !testing {
+        if voice.is_none() && !self.wants_level() {
             return None;
         }
         let address = voice

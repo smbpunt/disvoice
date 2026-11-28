@@ -90,29 +90,24 @@ fn offline_view(offline: &OfflineView, ctx: &Ctx) -> Div {
                 "Retirer ce serveur",
                 ButtonKind::Secondary,
                 Some(ctx.intents.on_click(Intent::RemoveServer(offline.server))),
-            )),
+            ))
+            .child(settings_button(ctx)),
     )
 }
 
-/// Réglages et identité, accessibles sans serveur (pour importer son
-/// identité sur un nouveau poste, par exemple).
+/// Page de réglages, accessible sans serveur (pour importer son identité
+/// sur un nouveau poste, par exemple).
 fn local_actions(ctx: &Ctx) -> Div {
-    div()
-        .flex()
-        .gap_2()
-        .mt_4()
-        .child(button(
-            "empty-settings",
-            "Réglages audio",
-            ButtonKind::Secondary,
-            Some(ctx.intents.on_click(Intent::OpenSettings)),
-        ))
-        .child(button(
-            "empty-identity",
-            "Identité",
-            ButtonKind::Secondary,
-            Some(ctx.intents.on_click(Intent::OpenIdentity)),
-        ))
+    div().flex().gap_2().mt_4().child(settings_button(ctx))
+}
+
+fn settings_button(ctx: &Ctx) -> impl IntoElement {
+    button(
+        "open-settings",
+        "Réglages",
+        ButtonKind::Secondary,
+        Some(ctx.intents.on_click(Intent::OpenSettings)),
+    )
 }
 
 fn centered(title: &str, text: &str) -> Div {

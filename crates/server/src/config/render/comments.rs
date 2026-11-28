@@ -1,0 +1,87 @@
+//! Textes des commentaires du fichier : l'en-tête explique les règles, puis
+//! chaque bloc et chaque champ porte sa propre explication (F51 étendue).
+
+/// En-tête du fichier : rôle du fichier et règles à connaître.
+pub(crate) const HEADER: &str = "\
+# =============================================================================
+# Configuration d'un serveur Disvoice (format version 2)
+# =============================================================================
+#
+# Ce fichier décrit tout l'état administrable du serveur : réglages, réseau,
+# admins, bannissements, catégories et canaux. C'est un miroir vivant :
+# - une modification de ce fichier est appliquée à chaud, sans redémarrage,
+#   sauf la section [network], lue au démarrage seulement ;
+# - une modification faite depuis un client est réécrite ici, commentaires
+#   conservés ;
+# - un fichier invalide est ignoré (ligne et raison dans les logs du serveur)
+#   et n'est jamais écrasé.
+#
+# Règles à connaître avant de modifier :
+# - un élément absent du fichier est SUPPRIMÉ ; un canal supprimé perd tout son
+#   historique. La base est sauvegardée avant (10 copies gardées) ;
+# - chaque canal et chaque catégorie porte un « id » écrit par le serveur : ne
+#   jamais le changer ni le recopier sur un autre bloc. Garder l'id et changer
+#   le nom renomme sans rien perdre ; un bloc sans id est créé, et le serveur y
+#   écrit son id ;
+# - l'ordre des blocs dans le fichier est l'ordre d'affichage ;
+# - le mot de passe du serveur n'est pas ici : il se change dans le client, ou
+#   vient de la variable d'environnement DISVOICE_INITIAL_PASSWORD au premier
+#   démarrage (base vide). Un champ « password » rend le fichier invalide.
+#
+# Blocs répétables :
+# - [[bans]] : public_key (obligatoire), expires (date UTC de fin, par exemple
+#   2026-12-05T18:00:00Z ; absent : bannissement définitif) ;
+# - [[channels]] : canal hors catégorie, affiché avant les catégories ;
+# - [[categories]] : id, name ; chaque bloc [[categories.channels]] qui suit
+#   ajoute un canal à cette catégorie ;
+# - champs d'un canal : id, name, type (\"voice\" ou \"text\"), bitrate_kbps
+#   (vocal seulement, 32 à 128 ; absent : débit par défaut), history
+#   (\"since_join\" ou \"full\" ; absent : \"since_join\"), audience
+#   (\"everyone\" ou \"admins\" ; absent : \"everyone\").
+#
+# Syntaxe TOML : « # » commence un commentaire, un texte s'écrit entre
+# guillemets, un nombre sans guillemets, une liste entre crochets.
+
+";
+
+pub(crate) const VERSION: &str = "Version du format de ce fichier : toujours 2, ne pas changer.";
+pub(crate) const NAME: &str =
+    "Nom du serveur, affiché dans les clients. Texte de 1 à 64 caractères.";
+pub(crate) const MAX_USERS: &str = "Nombre maximum d'utilisateurs connectés en même temps, de 1 à 1000.\n\
+     Au-delà, les nouvelles connexions sont refusées.";
+pub(crate) const DEFAULT_BITRATE: &str =
+    "Débit audio par défaut des canaux vocaux, en kbit/s, de 32 à 128.";
+pub(crate) const ADMINS: &str = "Clés publiques des admins : 64 caractères hexadécimaux chacune, affichées\n\
+     dans l'onglet Identité du client. Retirer le dernier admin est refusé.";
+
+pub(crate) const NETWORK: &str = "Réseau : lu au démarrage du serveur seulement. Une modification faite\n\
+     pendant qu'il tourne est signalée dans les logs et prend effet au prochain\n\
+     redémarrage. Sous Docker, changer un port demande aussi de changer la\n\
+     section « ports » de docker-compose.yml.";
+pub(crate) const BIND_ADDRESS: &str =
+    "Adresse IP d'écoute : « 0.0.0.0 » pour toutes les interfaces IPv4, « :: » en IPv6.";
+pub(crate) const WEBSOCKET_PORT: &str =
+    "Port TCP du WebSocket chiffré (connexion, canaux, chat), de 1 à 65535.";
+pub(crate) const AUDIO_PORT: &str =
+    "Port UDP de l'audio, de 1 à 65535, différent du port WebSocket.";
+pub(crate) const PUBLIC_AUDIO: &str = "Adresse audio annoncée aux clients derrière une box ou sous Docker : une IP,\n\
+     ou IP:port si le port vu de l'extérieur diffère. Ligne absente : adresse d'écoute.";
+
+pub(crate) const BAN: &str = "Clé bannie : elle ne peut plus se connecter.";
+pub(crate) const BAN_KEY: &str = "Clé publique bannie, 64 caractères hexadécimaux.";
+pub(crate) const BAN_EXPIRES: &str =
+    "Fin du bannissement, date UTC. Retirer la ligne : bannissement définitif.";
+
+pub(crate) const ROOT_CHANNEL: &str = "Canal hors catégorie.";
+pub(crate) const CATEGORY: &str = "Catégorie de canaux.";
+pub(crate) const CATEGORY_CHANNEL: &str = "Canal de la catégorie ci-dessus.";
+pub(crate) const ID: &str = "Identifiant écrit par le serveur : ne pas le changer.";
+pub(crate) const CHANNEL_NAME: &str = "Nom du canal, de 1 à 64 caractères.";
+pub(crate) const CATEGORY_NAME: &str = "Nom de la catégorie, de 1 à 64 caractères.";
+pub(crate) const CHANNEL_TYPE: &str =
+    "« voice » : canal vocal, avec son chat ; « text » : canal texte seul.";
+pub(crate) const CHANNEL_BITRATE: &str = "Débit audio de ce canal vocal, en kbit/s, de 32 à 128.";
+pub(crate) const CHANNEL_HISTORY: &str = "« since_join » : chacun ne lit que les messages postés depuis son arrivée ;\n\
+     « full » : tout l'historique est lisible.";
+pub(crate) const CHANNEL_AUDIENCE: &str =
+    "« everyone » : tout le monde ; « admins » : réservé aux admins, invisible aux membres.";

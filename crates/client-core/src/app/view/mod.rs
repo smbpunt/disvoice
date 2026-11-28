@@ -12,14 +12,14 @@ mod types;
 mod voice;
 
 pub use panel_types::{
-    AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, BanOption, BanView,
-    DeviceOption, DevicesView, IdentityView, LevelView, ParentOption, RoleChange, SettingsView,
-    SliderView, TokenView, UserCardView,
+    AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, AudioView, BanOption, BanView,
+    DeviceOption, DevicesView, IdentityView, LevelView, LogsView, ParentOption, RoleChange,
+    SettingsView, SliderView, TokenView, UserCardView,
 };
 pub use types::{
     AddServerView, AppView, ChannelGroup, ChannelItem, ChannelKindView, ChatView, ComposerView,
     ConnectionBadge, ControlsView, FieldView, FingerprintView, HistoryView, MainView, MessageView,
-    ModalView, OfflineView, ParticipantView, PasswordView, RoleEntry, ServerItem, ServerView,
+    ModalView, OfflineView, ParticipantView, PasswordView, ServerItem, ServerMenuItem, ServerView,
     VoiceBarView, VoiceLinkView,
 };
 
@@ -29,6 +29,7 @@ use super::describe;
 use super::field_text::FieldText;
 use super::intent::Field;
 use super::model::{AppModel, Slot};
+use super::panels::server_menu;
 use super::states::ServerStates;
 use crate::servers::ConnectionStatus;
 use crate::state::ServerState;
@@ -108,10 +109,7 @@ impl AppModel {
             me,
             admin: state.role() == Role::Admin,
             role: role_label(state.role()).to_owned(),
-            role_entry: match state.role() {
-                Role::Admin => RoleEntry::Administration,
-                Role::Member => RoleEntry::AdminToken,
-            },
+            menu: (self.server_menu == Some(slot.id)).then(|| server_menu(state.role())),
         }
     }
 }
@@ -128,7 +126,10 @@ impl AppView {
             (Field::Composer, _, MainView::Server(server)) => {
                 server.chat.as_ref().map(|chat| &chat.composer.draft)
             }
-            (Field::IdentityPath, Some(ModalView::Identity(identity)), _) => Some(&identity.path),
+            (Field::IdentityPath, Some(ModalView::Settings(settings)), _) => match &**settings {
+                SettingsView::Identity(identity) => Some(&identity.path),
+                SettingsView::Audio(_) | SettingsView::Logs(_) => None,
+            },
             (Field::AdminToken, Some(ModalView::AdminToken(token)), _) => Some(&token.token),
             (field, Some(ModalView::Admin(admin)), _) => admin_field(admin, field),
             (
@@ -187,10 +188,13 @@ fn focus(modal: Option<&ModalView>, main: &MainView) -> Option<Field> {
     match (modal, main) {
         (Some(ModalView::AddServer(_)), _) => Some(Field::Host),
         (Some(ModalView::Password(_)), _) => Some(Field::PromptPassword),
-        (Some(ModalView::Identity(_)), _) => Some(Field::IdentityPath),
+        (Some(ModalView::Settings(settings)), _) => match **settings {
+            SettingsView::Identity(_) => Some(Field::IdentityPath),
+            SettingsView::Audio(_) | SettingsView::Logs(_) => None,
+        },
         (Some(ModalView::AdminToken(_)), _) => Some(Field::AdminToken),
         (Some(ModalView::Admin(admin)), _) => admin.rename.as_ref().map(|_| Field::Rename),
-        (Some(ModalView::Fingerprint(_) | ModalView::Settings(_) | ModalView::User(_)), _) => None,
+        (Some(ModalView::Fingerprint(_) | ModalView::User(_)), _) => None,
         (None, MainView::Server(server)) => server
             .chat
             .as_ref()

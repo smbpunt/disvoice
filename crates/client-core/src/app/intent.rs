@@ -132,6 +132,66 @@ pub enum AdminTab {
     Server,
 }
 
+/// Onglet de la page de réglages (F61).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SettingsTab {
+    /// Audio et micro (F62).
+    Audio,
+    /// Export et import de l'identité (F63).
+    Identity,
+    /// Journaux du client (F64).
+    Logs,
+}
+
+impl SettingsTab {
+    /// Tous les onglets, dans l'ordre d'affichage.
+    pub const ALL: [SettingsTab; 3] =
+        [SettingsTab::Audio, SettingsTab::Identity, SettingsTab::Logs];
+
+    /// Libellé de l'onglet.
+    pub fn label(self) -> &'static str {
+        match self {
+            SettingsTab::Audio => "Audio et micro",
+            SettingsTab::Identity => "Identité",
+            SettingsTab::Logs => "Journaux",
+        }
+    }
+}
+
+/// Filtre de niveau des journaux (F64) : niveau minimal affiché.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum LogLevelFilter {
+    /// Toutes les lignes, détails de mise au point compris.
+    #[default]
+    All,
+    /// Informations, avertissements et erreurs.
+    Info,
+    /// Avertissements et erreurs.
+    Warn,
+    /// Erreurs seules.
+    Error,
+}
+
+impl LogLevelFilter {
+    /// Tous les filtres, dans l'ordre d'affichage.
+    pub const ALL: [LogLevelFilter; 4] = [
+        LogLevelFilter::All,
+        LogLevelFilter::Info,
+        LogLevelFilter::Warn,
+        LogLevelFilter::Error,
+    ];
+
+    /// Libellé du filtre.
+    pub fn label(self) -> &'static str {
+        match self {
+            LogLevelFilter::All => "Tout",
+            LogLevelFilter::Info => "Infos",
+            LogLevelFilter::Warn => "Avertissements",
+            LogLevelFilter::Error => "Erreurs",
+        }
+    }
+}
+
 /// Catégorie ou canal visé par une action d'administration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AdminTarget {
@@ -273,8 +333,14 @@ pub enum Intent {
     Slide(Slider, u16),
     /// Avance un curseur d'un pas.
     Nudge(Slider, Step),
-    /// Ouvre les réglages audio (F20, F22, F23).
+    /// Ouvre la page de réglages, sur l'onglet audio (F61).
     OpenSettings,
+    /// Affiche un onglet de la page de réglages (F61).
+    ShowSettingsTab(SettingsTab),
+    /// Filtre les journaux par niveau (F64).
+    FilterLogs(LogLevelFilter),
+    /// Ouvre ou ferme le menu sur le nom du serveur affiché (F65).
+    ToggleServerMenu,
     /// Choisit le micro (F22).
     SelectInput(DeviceChoice),
     /// Choisit la sortie audio (F22).
@@ -285,8 +351,6 @@ pub enum Intent {
     ToggleEchoCancellation,
     /// Coche ou décoche « Sons d'interface » (F60).
     ToggleCues,
-    /// Ouvre l'export et l'import de l'identité (F03).
-    OpenIdentity,
     /// Chemin choisi dans un sélecteur de fichier natif.
     PathChosen(PathBuf),
     /// Exporte l'identité vers le chemin saisi.

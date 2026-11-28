@@ -1,40 +1,22 @@
-//! Panneaux ouverts par-dessus l'écran, un à la fois : réglages audio,
-//! administration, identité, jeton admin, fiche d'un utilisateur. Chaque
-//! panneau ne laisse passer que ses propres actions.
+//! Panneaux ouverts par-dessus l'écran, un à la fois : page de réglages à
+//! onglets, administration, jeton admin, fiche d'un utilisateur. Chaque
+//! panneau ne laisse passer que ses propres actions. Aussi : le menu sur le
+//! nom du serveur (F65), qui dépend du rôle.
 
 pub(crate) mod admin;
 pub(crate) mod identity;
+pub(crate) mod settings;
 
 use std::path::PathBuf;
 
-use disvoice_protocol::UserId;
+use disvoice_protocol::{Role, UserId};
 
 use super::field_text::FieldText;
 use super::intent::{AdminIntent, Field, Intent, Slider};
-use crate::audio::DeviceInfo;
+use super::view::ServerMenuItem;
 use crate::servers::ServerId;
 use admin::AdminPanel;
-use identity::IdentityPanel;
-
-/// Liste de périphériques proposée (F22).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum DeviceList {
-    /// Énumération en cours.
-    Loading,
-    /// Périphériques d'entrée et de sortie disponibles.
-    Ready {
-        inputs: Vec<DeviceInfo>,
-        outputs: Vec<DeviceInfo>,
-    },
-    /// Énumération impossible.
-    Failed(String),
-}
-
-/// Réglages audio (F20, F22, F23).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct SettingsPanel {
-    pub(crate) devices: DeviceList,
-}
+pub(crate) use settings::{DeviceList, SettingsPanel};
 
 /// Saisie du jeton admin du premier démarrage (F42).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -56,14 +38,21 @@ pub(crate) struct UserCard {
 /// Panneau ouvert.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Panel {
-    Settings(SettingsPanel),
+    Settings(Box<SettingsPanel>),
     Admin(Box<AdminPanel>),
-    Identity(IdentityPanel),
     Token(TokenPanel),
     User(UserCard),
 }
 
 impl Panel {
+    /// Page de réglages, si c'est elle qui est ouverte.
+    pub(crate) fn settings_mut(&mut self) -> Option<&mut SettingsPanel> {
+        match self {
+            Self::Settings(settings) => Some(settings),
+            Self::Admin(_) | Self::Token(_) | Self::User(_) => None,
+        }
+    }
+
     /// L'action est-elle possible avec ce panneau ouvert ? Les commandes
     /// vocales (micro, casque, raccrocher) restent toujours accessibles.
     pub(crate) fn accepts(&self, intent: &Intent) -> bool {
@@ -74,29 +63,11 @@ impl Panel {
             return true;
         }
         match self {
-            Self::Settings(_) => matches!(
-                intent,
-                Intent::Slide(Slider::Threshold | Slider::Gain | Slider::CueVolume, _)
-                    | Intent::Nudge(Slider::Threshold | Slider::Gain | Slider::CueVolume, _)
-                    | Intent::SelectInput(_)
-                    | Intent::SelectOutput(_)
-                    | Intent::ToggleNoiseSuppression
-                    | Intent::ToggleEchoCancellation
-                    | Intent::ToggleCues
-            ),
+            Self::Settings(settings) => settings.accepts(intent),
             Self::User(card) => matches!(
                 intent,
                 Intent::Slide(Slider::UserVolume(user), _)
                     | Intent::Nudge(Slider::UserVolume(user), _) if *user == card.user
-            ),
-            Self::Identity(_) => matches!(
-                intent,
-                Intent::Edit(Field::IdentityPath, _)
-                    | Intent::Submit(Field::IdentityPath)
-                    | Intent::PathChosen(_)
-                    | Intent::ExportIdentity
-                    | Intent::ImportIdentity
-                    | Intent::ConfirmImport
             ),
             Self::Token(_) => matches!(
                 intent,
@@ -112,6 +83,15 @@ impl Panel {
     }
 }
 
+/// Entrées du menu sur le nom du serveur (F65) : l'administration pour un
+/// admin, la saisie du jeton admin pour un membre.
+pub(crate) fn server_menu(role: Role) -> Vec<ServerMenuItem> {
+    match role {
+        Role::Admin => vec![ServerMenuItem::Administration],
+        Role::Member => vec![ServerMenuItem::AdminToken],
+    }
+}
+
 /// Chemin saisi, s'il est utilisable : absolu, une fois les blancs ôtés.
 pub(crate) fn parse_path(text: &str) -> Result<PathBuf, String> {
     let path = PathBuf::from(text.trim());
@@ -121,5 +101,50 @@ pub(crate) fn parse_path(text: &str) -> Result<PathBuf, String> {
         Err("Indiquez un chemin complet (ex. /Users/moi/identite.json)".to_owned())
     } else {
         Ok(path)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::field_text::Revisions;
+    use crate::app::intent::{LogLevelFilter, SettingsTab};
+
+    /// F65 : le menu du serveur dépend du rôle.
+    #[test]
+    fn server_menu_follows_the_role() {
+        assert_eq!(server_menu(Role::Admin), [ServerMenuItem::Administration]);
+        assert_eq!(server_menu(Role::Member), [ServerMenuItem::AdminToken]);
+    }
+
+    /// F61 : chaque onglet ne laisse passer que ses actions ; changer
+    /// d'onglet et les commandes vocales passent toujours.
+    #[test]
+    fn each_tab_accepts_its_own_actions() {
+        let mut revisions = Revisions::default();
+        let mut settings = SettingsPanel::new();
+        let audio = Intent::ToggleCues;
+        let identity = Intent::ExportIdentity;
+        let logs = Intent::FilterLogs(LogLevelFilter::Warn);
+        let accepted = |settings: &SettingsPanel| {
+            let panel = Panel::Settings(Box::new(settings.clone()));
+            [&audio, &identity, &logs].map(|intent| panel.accepts(intent))
+        };
+        assert_eq!(accepted(&settings), [true, false, false]);
+        settings.show(SettingsTab::Identity, &mut revisions);
+        assert_eq!(accepted(&settings), [false, true, false]);
+        settings.show(SettingsTab::Logs, &mut revisions);
+        assert_eq!(accepted(&settings), [false, false, true]);
+        let panel = Panel::Settings(Box::new(settings));
+        for intent in [
+            Intent::ShowSettingsTab(SettingsTab::Audio),
+            Intent::Cancel,
+            Intent::ToggleMic,
+            Intent::LeaveVoice,
+        ] {
+            assert!(panel.accepts(&intent), "{intent:?}");
+        }
+        assert!(!panel.accepts(&Intent::OpenAddServer));
+        assert!(!panel.accepts(&Intent::ToggleServerMenu));
     }
 }

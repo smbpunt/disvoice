@@ -6,6 +6,7 @@ mod chat;
 mod identity;
 mod servers;
 mod settings;
+mod settings_page;
 mod voice;
 
 use std::collections::HashMap;

@@ -1,9 +1,10 @@
-//! Colonne des canaux : nom du serveur, canaux par catégories (F10, F11),
-//! participants des canaux vocaux et qui parle (F12, F25), non-lus par
-//! canal (F35), et en bas le panneau vocal et utilisateur.
+//! Colonne des canaux : nom du serveur et son menu (F65), canaux par
+//! catégories (F10, F11), participants des canaux vocaux et qui parle (F12,
+//! F25), non-lus par canal (F35), et en bas le panneau vocal et utilisateur.
 
 use disvoice_client_core::app::{
-    AppView, ChannelGroup, ChannelItem, ChannelKindView, Intent, ParticipantView, ServerView,
+    AppView, ChannelGroup, ChannelItem, ChannelKindView, Intent, ParticipantView, ServerMenuItem,
+    ServerView,
 };
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -19,6 +20,7 @@ use crate::tooltip::Tooltip;
 /// Colonne des canaux d'un serveur synchronisé.
 pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl IntoElement {
     div()
+        .relative()
         .flex()
         .flex_col()
         .w(px(240.))
@@ -36,28 +38,78 @@ pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl Int
                 .children(server.groups.iter().map(|group| group_view(group, ctx))),
         )
         .child(user_panel::render(server, view, ctx))
+        .children(server.menu.as_deref().map(|items| server_menu(items, ctx)))
 }
 
+/// Nom du serveur, qui ouvre ou ferme son menu (F65), et « Retirer ».
 fn header(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
+    let arrow = if server.menu.is_some() {
+        "\u{25b4}"
+    } else {
+        "\u{25be}"
+    };
     div()
         .flex()
         .items_center()
         .justify_between()
+        .gap_2()
         .h(px(48.))
         .px_4()
         .border_b_1()
         .border_color(rgb(theme::SERVERS_BG))
         .child(
             div()
+                .id("server-menu")
+                .flex()
+                .items_center()
+                .gap_1()
+                .min_w_0()
+                .cursor_pointer()
                 .text_color(rgb(theme::TEXT))
-                .truncate()
-                .child(SharedString::from(server.name.clone())),
+                .hover(|style| style.text_color(rgb(0xffffff)))
+                .child(
+                    div()
+                        .truncate()
+                        .child(SharedString::from(server.name.clone())),
+                )
+                .child(div().text_xs().child(arrow))
+                .tooltip(Tooltip::text("Menu du serveur"))
+                .on_click(ctx.intents.on_click(Intent::ToggleServerMenu)),
         )
         .child(link(
             "remove-server",
             "Retirer",
             ctx.intents.on_click(Intent::RemoveServer(server.id)),
         ))
+}
+
+/// Menu ouvert sous le nom du serveur, par-dessus la liste des canaux :
+/// ses entrées dépendent du rôle (F65).
+fn server_menu(items: &[ServerMenuItem], ctx: &Ctx) -> impl IntoElement {
+    div()
+        .absolute()
+        .top(px(52.))
+        .left(px(8.))
+        .right(px(8.))
+        .flex()
+        .flex_col()
+        .p_1()
+        .rounded_md()
+        .bg(rgb(theme::SERVERS_BG))
+        .shadow_lg()
+        .children(items.iter().map(|item| {
+            div()
+                .id(SharedString::from(format!("server-menu-{item:?}")))
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .text_sm()
+                .cursor_pointer()
+                .text_color(rgb(theme::TEXT))
+                .hover(|style| style.bg(rgb(theme::ACCENT)))
+                .child(item.label())
+                .on_click(ctx.intents.on_click(item.intent()))
+        }))
 }
 
 fn group_view(group: &ChannelGroup, ctx: &Ctx) -> Div {

@@ -1,19 +1,40 @@
-//! Administration et identité de bout en bout : jeton admin → menu
-//! d'administration (F42, F40), créer un canal (F13), changer son débit
+//! Administration et identité de bout en bout : menu sur le nom du serveur
+//! selon le rôle (F65), jeton admin → menu d'administration (F42, F40),
+//! créer un canal (F13), changer son débit
 //! (F26), bannir pour une durée (F41) ; export puis import de l'identité →
 //! même utilisateur côté serveur (F03).
 
 use disvoice_protocol::UserId;
 
 use super::{Client, channel, server, shown};
-use crate::app::intent::{AdminIntent, AdminTab, BanChoice, Field, Intent, Step};
-use crate::app::view::{AdminView, AppView, ChannelKindView, MainView, ModalView};
+use crate::app::intent::{AdminIntent, AdminTab, BanChoice, Field, Intent, SettingsTab, Step};
+use crate::app::view::{
+    AdminView, AppView, ChannelKindView, IdentityView, MainView, ModalView, ServerMenuItem,
+    SettingsView,
+};
 
 pub(super) fn admin_view(view: &AppView) -> Option<&AdminView> {
     match &view.modal {
         Some(ModalView::Admin(admin)) => Some(admin),
         _ => None,
     }
+}
+
+/// Onglet « Identité » de la page de réglages (F63).
+fn identity_view(view: &AppView) -> Option<&IdentityView> {
+    match &view.modal {
+        Some(ModalView::Settings(settings)) => match &**settings {
+            SettingsView::Identity(identity) => Some(identity),
+            SettingsView::Audio(_) | SettingsView::Logs(_) => None,
+        },
+        _ => None,
+    }
+}
+
+/// Ouvre la page de réglages sur l'onglet « Identité » (F61, F63).
+fn open_identity(client: &Client) {
+    client.send(Intent::OpenSettings);
+    client.send(Intent::ShowSettingsTab(SettingsTab::Identity));
 }
 
 fn token_error(view: &AppView) -> Option<&str> {
@@ -23,10 +44,32 @@ fn token_error(view: &AppView) -> Option<&str> {
     }
 }
 
-/// Devient admin par le jeton du premier démarrage ; un jeton faux est
-/// refusé lisiblement.
+/// Entrées du menu sur le nom du serveur (F65), ouvert puis refermé.
+async fn server_menu(client: &mut Client) -> Vec<ServerMenuItem> {
+    client.send(Intent::ToggleServerMenu);
+    let view = client
+        .wait("menu du serveur ouvert", |view| {
+            shown(view).is_some_and(|server| server.menu.is_some())
+        })
+        .await;
+    client.send(Intent::ToggleServerMenu);
+    client
+        .wait("menu du serveur fermé", |view| {
+            shown(view).is_some_and(|server| server.menu.is_none())
+        })
+        .await;
+    shown(&view)
+        .and_then(|server| server.menu.clone())
+        .expect("entrées du menu")
+}
+
+/// Devient admin par le jeton du premier démarrage, saisi depuis le menu
+/// du serveur (F65), qui propose ensuite l'administration ; un jeton faux
+/// est refusé lisiblement.
 pub(super) async fn redeem(client: &mut Client, token: &str) {
-    client.send(Intent::OpenAdminToken);
+    assert_eq!(server_menu(client).await, [ServerMenuItem::AdminToken]);
+    client.send(Intent::ToggleServerMenu);
+    client.send(ServerMenuItem::AdminToken.intent());
     client.send(Intent::Edit(Field::AdminToken, "00".repeat(16)));
     client.send(Intent::RedeemToken);
     client
@@ -41,6 +84,7 @@ pub(super) async fn redeem(client: &mut Client, token: &str) {
             view.modal.is_none() && shown(view).is_some_and(|server| server.admin)
         })
         .await;
+    assert_eq!(server_menu(client).await, [ServerMenuItem::Administration]);
 }
 
 /// Identifiant de l'utilisateur, lu dans le menu d'administration.
@@ -142,6 +186,8 @@ async fn token_then_channel_bitrate_and_timed_ban() {
     alice.add_server(&server, "alice").await;
     bob.add_server(&server, "bob").await;
     redeem(&mut alice, &token.to_hex()).await;
+    // F65 : Bob, resté membre, n'a que le jeton admin dans son menu.
+    assert_eq!(server_menu(&mut bob).await, [ServerMenuItem::AdminToken]);
 
     create_voice_channel_and_raise_bitrate(&mut alice, &mut bob).await;
     ban_for_two_hours(&mut alice, &mut bob).await;
@@ -153,7 +199,7 @@ async fn token_then_channel_bitrate_and_timed_ban() {
 
 /// F03 : importe l'identité d'un fichier, après l'avertissement.
 async fn import_identity(carol: &mut Client, file: &std::path::Path) {
-    carol.send(Intent::OpenIdentity);
+    open_identity(carol);
     carol.send(Intent::Edit(
         Field::IdentityPath,
         file.display().to_string(),
@@ -161,17 +207,13 @@ async fn import_identity(carol: &mut Client, file: &std::path::Path) {
     carol.send(Intent::ImportIdentity);
     carol
         .wait("avertissement avant remplacement", |view| {
-            match &view.modal {
-                Some(ModalView::Identity(identity)) => identity.confirm.is_some(),
-                _ => false,
-            }
+            identity_view(view).is_some_and(|identity| identity.confirm.is_some())
         })
         .await;
     carol.send(Intent::ConfirmImport);
     carol
-        .wait("identité importée", |view| match &view.modal {
-            Some(ModalView::Identity(identity)) => identity.message.is_some(),
-            _ => false,
+        .wait("identité importée", |view| {
+            identity_view(view).is_some_and(|identity| identity.message.is_some())
         })
         .await;
 }
@@ -188,13 +230,12 @@ async fn exported_identity_imported_elsewhere_is_the_same_user() {
 
     let backup = tempfile::tempdir().expect("dossier temporaire");
     let file = backup.path().join("sauvegarde-identite.json");
-    alice.send(Intent::OpenIdentity);
+    open_identity(&alice);
     alice.send(Intent::PathChosen(file.clone()));
     alice.send(Intent::ExportIdentity);
     alice
-        .wait("identité exportée", |view| match &view.modal {
-            Some(ModalView::Identity(identity)) => identity.message.is_some(),
-            _ => false,
+        .wait("identité exportée", |view| {
+            identity_view(view).is_some_and(|identity| identity.message.is_some())
         })
         .await;
     alice.shutdown().await;

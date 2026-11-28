@@ -103,6 +103,8 @@ pub(crate) struct AppModel {
     muted_before_deafen: bool,
     /// Clé publique de l'identité, affichée dans son panneau (F03).
     pub(crate) public_key: String,
+    /// Serveur dont le menu sur le nom est ouvert (F65).
+    pub(crate) server_menu: Option<ServerId>,
 }
 
 impl AppModel {
@@ -126,6 +128,7 @@ impl AppModel {
             level: None,
             muted_before_deafen: false,
             public_key: String::new(),
+            server_menu: None,
         }
     }
 
@@ -154,6 +157,10 @@ impl AppModel {
     ) -> Vec<Command> {
         if !self.accepts(&intent) {
             return Vec::new();
+        }
+        // Toute autre action ferme le menu du serveur (F65).
+        if !matches!(intent, Intent::ToggleServerMenu) {
+            self.server_menu = None;
         }
         let shown = self.current();
         let commands = self.dispatch(intent, states);
@@ -190,12 +197,14 @@ impl AppModel {
             }
             Intent::Nudge(slider, step) => self.nudge(slider, step),
             Intent::OpenSettings => self.open_settings(),
+            Intent::ShowSettingsTab(tab) => self.show_settings_tab(tab),
+            Intent::FilterLogs(filter) => self.filter_logs(filter),
+            Intent::ToggleServerMenu => self.toggle_server_menu(states),
             Intent::SelectInput(choice) => self.select_input(choice),
             Intent::SelectOutput(choice) => self.select_output(choice),
             Intent::ToggleNoiseSuppression => self.toggle_noise_suppression(),
             Intent::ToggleEchoCancellation => self.toggle_echo_cancellation(),
             Intent::ToggleCues => self.toggle_cues(),
-            Intent::OpenIdentity => self.open_identity(),
             Intent::PathChosen(path) => self.path_chosen(&path),
             Intent::ExportIdentity => self.export_identity(),
             Intent::ImportIdentity => self.import_identity(),
@@ -208,6 +217,16 @@ impl AppModel {
 
     fn open_add_server(&mut self) -> Vec<Command> {
         self.form = Some(AddServerForm::new(&mut self.revisions));
+        Vec::new()
+    }
+
+    /// Ouvre ou ferme le menu sur le nom du serveur affiché, une fois son
+    /// état connu (F65).
+    fn toggle_server_menu(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+        self.server_menu = match self.server_menu {
+            Some(_) => None,
+            None => self.selected.filter(|id| states.state(*id).is_some()),
+        };
         Vec::new()
     }
 

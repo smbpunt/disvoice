@@ -1,5 +1,6 @@
-//! Export et import de l'identité (F03), avec sélecteur de fichier natif,
-//! et saisie du jeton admin du premier démarrage (F42).
+//! Onglet « Identité » des réglages : export et import (F03, F63), avec
+//! sélecteur de fichier natif ; et saisie du jeton admin du premier
+//! démarrage (F42).
 
 use std::path::PathBuf;
 
@@ -11,19 +12,47 @@ use gpui::{
 
 use super::Ctx;
 use super::modals::{buttons, card, labeled};
+use super::settings::section;
 use super::widgets::{ButtonKind, button, caption};
 use crate::intents::Intents;
 use crate::theme;
 
-/// Carte de l'identité.
+/// Explication en langage simple (F63) : à quoi sert le fichier, ce qu'on
+/// perd sans lui, où le garder.
+const EXPLANATIONS: [(&str, &str); 3] = [
+    (
+        "À quoi sert ce fichier",
+        "Votre identité est une clé gardée sur cet ordinateur. C'est elle qui vous fait \
+         reconnaître par chaque serveur : votre pseudo et vos rôles, admin compris, y sont \
+         attachés. Le fichier exporté permet de la retrouver sur un autre ordinateur ou \
+         après une réinstallation.",
+    ),
+    (
+        "Ce que vous perdez sans lui",
+        "Si cet ordinateur est perdu ou l'application réinstallée sans export, l'identité \
+         est perdue : vous revenez comme un inconnu, vos pseudos restent réservés à \
+         l'ancienne identité et vos droits d'admin disparaissent.",
+    ),
+    (
+        "Où le garder",
+        "En lieu sûr et privé : clé USB rangée, gestionnaire de mots de passe, dossier \
+         personnel sauvegardé. Ne le partagez pas : il contient votre clé secrète, et \
+         quiconque l'a peut se faire passer pour vous.",
+    ),
+];
+
+/// Onglet « Identité » de la page de réglages.
 pub(crate) fn render(identity: &IdentityView, ctx: &Ctx, cx: &App) -> Div {
     let idle = !identity.busy && identity.confirm.is_none();
-    let base = card("Identité")
-        .child(div().text_sm().whitespace_normal().child(
-            "Votre identité vous désigne sur chaque serveur, avec vos rôles. Exportez-la pour \
-             la garder ou la retrouver sur un autre poste ; le fichier contient votre clé \
-             secrète.",
-        ))
+    let base = section("Identité")
+        .children(EXPLANATIONS.iter().map(|(title, text)| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(caption(title.to_uppercase()))
+                .child(div().text_sm().whitespace_normal().child(*text))
+        }))
         .child(caption(format!("CLÉ PUBLIQUE : {}", identity.public_key)).whitespace_normal())
         .child(labeled(
             "Fichier (chemin complet)",
@@ -69,12 +98,6 @@ fn actions(idle: bool, ctx: &Ctx) -> Div {
             "Importer",
             ButtonKind::Danger,
             when_idle(Intent::ImportIdentity),
-        ))
-        .child(button(
-            "close-identity",
-            "Fermer",
-            ButtonKind::Secondary,
-            Some(ctx.intents.on_click(Intent::Cancel)),
         ))
 }
 

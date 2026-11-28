@@ -1,0 +1,122 @@
+//! Rendu d'un document en fichier TOML neuf, entièrement commenté pour
+//! qu'un LLM le comprenne sans autre doc (F51 étendue), et forme canonique
+//! sans commentaires pour la révision.
+
+use toml_edit::{ArrayOfTables, DocumentMut, Item, Table};
+
+use super::document::{ConfigDocument, SUPPORTED_VERSION};
+use super::vocabulary as word;
+
+pub(crate) use blocks::{
+    Style, admins_value, apply_ban_expiry, apply_channel_settings, apply_network, ban_table,
+    category_table, channel_table, prepend_id, set_field,
+};
+
+mod blocks;
+pub(crate) mod comments;
+
+/// Fichier neuf, entièrement commenté.
+#[allow(dead_code, reason = "appelée par provisioning/ (T13) et mirror/ (T14)")]
+pub(crate) fn render(document: &ConfigDocument) -> String {
+    build(document, Style::Commented).to_string()
+}
+
+/// Forme canonique : même contenu, sans commentaires.
+pub(crate) fn canonical(document: &ConfigDocument) -> String {
+    build(document, Style::Bare).to_string()
+}
+
+fn build(document: &ConfigDocument, style: Style) -> DocumentMut {
+    let mut toml = DocumentMut::new();
+    let root = toml.as_table_mut();
+    if style == Style::Commented {
+        root.decor_mut().set_prefix(comments::HEADER);
+    }
+    root_fields(root, document, style);
+    let network = blocks::network_table(document.network(), style);
+    root.insert(word::NETWORK, Item::Table(network));
+    let bans = document.bans().iter().map(|ban| ban_table(ban, style));
+    insert_tables(root, word::BANS, bans);
+    let channels = document.channels().iter();
+    let channels = channels.map(|channel| channel_table(channel, style, comments::ROOT_CHANNEL));
+    insert_tables(root, word::CHANNELS, channels);
+    let categories = document.categories().iter().map(|category| {
+        let mut table = category_table(category.id, &category.name, style);
+        let channels = category.channels.iter();
+        let channels =
+            channels.map(|channel| channel_table(channel, style, comments::CATEGORY_CHANNEL));
+        insert_tables(&mut table, word::CHANNELS, channels);
+        table
+    });
+    insert_tables(root, word::CATEGORIES, categories);
+    renumber(&mut toml);
+    toml
+}
+
+/// Champs de la racine : version, réglages, admins.
+fn root_fields(root: &mut Table, document: &ConfigDocument, style: Style) {
+    let settings = document.settings();
+    let version = toml_edit::Value::from(SUPPORTED_VERSION);
+    set_field(
+        root,
+        word::CONFIG_VERSION,
+        version,
+        comments::VERSION,
+        style,
+    );
+    let name = toml_edit::Value::from(settings.name.as_str());
+    set_field(root, word::NAME, name, comments::NAME, style);
+    let max_users = integer(u64::try_from(settings.max_users.get()).unwrap_or(u64::MAX));
+    set_field(root, word::MAX_USERS, max_users, comments::MAX_USERS, style);
+    let bitrate = toml_edit::Value::from(i64::from(settings.default_bitrate.kbps()));
+    set_field(
+        root,
+        word::DEFAULT_BITRATE,
+        bitrate,
+        comments::DEFAULT_BITRATE,
+        style,
+    );
+    let admins = admins_value(document.admins());
+    set_field(root, word::ADMINS, admins, comments::ADMINS, style);
+}
+
+/// Ajoute des blocs `[[key]]`, s'il y en a.
+fn insert_tables(table: &mut Table, key: &str, tables: impl Iterator<Item = Table>) {
+    let array: ArrayOfTables = tables.collect();
+    if !array.is_empty() {
+        table.insert(key, Item::ArrayOfTables(array));
+    }
+}
+
+/// Numérote les tables dans l'ordre du document : `toml_edit` les écrit
+/// dans l'ordre de ces numéros, et une table déplacée garderait sinon sa
+/// place d'origine.
+pub(crate) fn renumber(document: &mut DocumentMut) {
+    let mut next = 1;
+    number_tables(document.as_table_mut(), &mut next);
+}
+
+fn number_tables(table: &mut Table, next: &mut isize) {
+    for (_, item) in table.iter_mut() {
+        match item {
+            Item::Table(child) => number_one(child, next),
+            Item::ArrayOfTables(array) => {
+                for child in array.iter_mut() {
+                    number_one(child, next);
+                }
+            }
+            Item::None | Item::Value(_) => {}
+        }
+    }
+}
+
+fn number_one(table: &mut Table, next: &mut isize) {
+    table.set_position(Some(*next));
+    *next += 1;
+    number_tables(table, next);
+}
+
+/// Valeur TOML d'un entier positif (identifiant).
+pub(crate) fn integer(value: u64) -> toml_edit::Value {
+    toml_edit::Value::from(i64::try_from(value).unwrap_or(i64::MAX))
+}

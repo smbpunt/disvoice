@@ -8,6 +8,7 @@ pub(crate) mod chat;
 pub(crate) mod composer;
 pub(crate) mod controls;
 pub(crate) mod identity;
+pub(crate) mod logs;
 pub(crate) mod main_area;
 pub(crate) mod message;
 pub(crate) mod modals;
@@ -29,7 +30,8 @@ pub(crate) struct Ctx<'a> {
     pub(crate) intents: &'a Intents,
     pub(crate) inputs: &'a [Entity<TextInput>],
     pub(crate) messages_scroll: &'a ScrollHandle,
-    /// Fichier des journaux, ouvert par le bouton « Logs ».
+    /// Fichier des journaux, ouvert par « Ouvrir le fichier » de l'onglet
+    /// « Journaux » ; le moteur relit le même.
     pub(crate) log_file: &'a Path,
 }
 

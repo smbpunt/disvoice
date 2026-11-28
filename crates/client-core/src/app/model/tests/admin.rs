@@ -10,7 +10,7 @@ use disvoice_protocol::{
 use super::{BOB, DISCUSSION, Harness, ME, SALON, channel, user};
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{AdminIntent, AdminTab, AdminTarget, BanChoice, Field, Intent, Step};
-use crate::app::view::{AdminView, ChannelKindView, ModalView, RoleEntry};
+use crate::app::view::{AdminView, ChannelKindView, ModalView, ServerMenuItem};
 use crate::servers::{RequestError, ServerId};
 
 const A: ServerId = ServerId(1);
@@ -55,14 +55,17 @@ fn category(id: u64) -> CategoryId {
 fn admin_menu_only_for_admins() {
     let mut member = Harness::new();
     member.connect(1, "Alpha", Role::Member);
-    let view = member.server_view();
-    assert!(!view.admin && view.role_entry == RoleEntry::AdminToken);
+    assert!(!member.server_view().admin);
+    member.intent(Intent::ToggleServerMenu);
+    assert_eq!(
+        member.server_view().menu,
+        Some(vec![ServerMenuItem::AdminToken])
+    );
     member.intent(Intent::Admin(AdminIntent::Open));
     assert!(member.view().modal.is_none());
 
     let mut harness = admin_harness();
-    let view = harness.server_view();
-    assert!(view.admin && view.role_entry == RoleEntry::Administration);
+    assert!(harness.server_view().admin);
     assert_eq!(panel(&harness).title, "Alpha");
     // Rétrogradé en cours de session : le menu disparaît.
     harness.message(

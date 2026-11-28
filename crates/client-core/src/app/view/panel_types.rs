@@ -1,9 +1,10 @@
-//! Panneaux affichés, déjà calculés : réglages audio, administration,
-//! identité, jeton admin, fiche d'un utilisateur.
+//! Panneaux affichés, déjà calculés : page de réglages (audio, identité,
+//! journaux), administration, jeton admin, fiche d'un utilisateur.
 
 use disvoice_protocol::{CategoryId, ChannelId, Role, UserId};
 
-use super::super::intent::{AdminTab, BanChoice, Slider};
+use super::super::intent::{AdminTab, BanChoice, LogLevelFilter, SettingsTab, Slider};
+use super::super::log_view::LogLine;
 use super::{ChannelKindView, FieldView};
 use crate::audio::DeviceChoice;
 
@@ -58,7 +59,7 @@ pub struct LevelView {
 
 /// Réglages audio (F20, F22, F23) et sons d'interface (F60).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SettingsView {
+pub struct AudioView {
     /// Périphériques.
     pub devices: DevicesView,
     /// Seuil d'activation vocale.
@@ -75,6 +76,53 @@ pub struct SettingsView {
     pub cues: bool,
     /// Volume des sons d'interface.
     pub cue_volume: SliderView,
+}
+
+/// Page de réglages (F61) : l'onglet affiché et son contenu.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SettingsView {
+    /// Audio et micro (F62).
+    Audio(AudioView),
+    /// Export et import de l'identité (F63).
+    Identity(IdentityView),
+    /// Journaux du client (F64).
+    Logs(LogsView),
+}
+
+impl SettingsView {
+    /// Onglet affiché.
+    pub fn tab(&self) -> SettingsTab {
+        match self {
+            SettingsView::Audio(_) => SettingsTab::Audio,
+            SettingsView::Identity(_) => SettingsTab::Identity,
+            SettingsView::Logs(_) => SettingsTab::Logs,
+        }
+    }
+}
+
+/// Onglet « Journaux » (F64).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LogsView {
+    /// Filtre de niveau choisi.
+    pub filter: LogLevelFilter,
+    /// Lignes qui passent le filtre, la plus récente en tête.
+    pub lines: Vec<LogLine>,
+    /// Lecture du fichier impossible.
+    pub error: Option<String>,
+}
+
+impl LogsView {
+    /// Texte copié par « Copier » : les lignes affichées, dans l'ordre du
+    /// fichier.
+    pub fn text(&self) -> String {
+        let lines: Vec<&str> = self
+            .lines
+            .iter()
+            .rev()
+            .map(|line| line.text.as_str())
+            .collect();
+        lines.join("\n")
+    }
 }
 
 /// Catégorie possible d'un nouveau canal.

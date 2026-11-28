@@ -3,8 +3,8 @@
 
 use disvoice_protocol::{ChannelId, MessageId, UserId};
 
-use super::super::intent::{Field, Intent};
-use super::panel_types::{AdminView, IdentityView, SettingsView, TokenView, UserCardView};
+use super::super::intent::{AdminIntent, Field, Intent};
+use super::panel_types::{AdminView, SettingsView, TokenView, UserCardView};
 use crate::servers::ServerId;
 
 /// Écran complet.
@@ -163,18 +163,35 @@ pub struct ServerView {
     pub admin: bool,
     /// Rôle en toutes lettres.
     pub role: String,
-    /// Entrée propre au rôle : menu d'administration pour un admin (F40),
-    /// saisie du jeton admin pour un membre (F42).
-    pub role_entry: RoleEntry,
+    /// Menu sur le nom du serveur (F65) : ses entrées quand il est ouvert.
+    pub menu: Option<Vec<ServerMenuItem>>,
 }
 
-/// Entrée du panneau utilisateur qui dépend du rôle.
+/// Entrée du menu sur le nom du serveur (F65), selon le rôle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RoleEntry {
-    /// Ouvrir le menu d'administration.
+pub enum ServerMenuItem {
+    /// Ouvrir le menu d'administration (F40), pour un admin.
     Administration,
-    /// Saisir le jeton admin du premier démarrage.
+    /// Saisir le jeton admin du premier démarrage (F42), pour un membre.
     AdminToken,
+}
+
+impl ServerMenuItem {
+    /// Libellé de l'entrée.
+    pub fn label(self) -> &'static str {
+        match self {
+            ServerMenuItem::Administration => "Administration",
+            ServerMenuItem::AdminToken => "Jeton admin",
+        }
+    }
+
+    /// Action transmise quand l'entrée est choisie.
+    pub fn intent(self) -> Intent {
+        match self {
+            ServerMenuItem::Administration => Intent::Admin(AdminIntent::Open),
+            ServerMenuItem::AdminToken => Intent::OpenAdminToken,
+        }
+    }
 }
 
 /// Catégorie et ses canaux.
@@ -307,12 +324,10 @@ pub enum ModalView {
     Fingerprint(FingerprintView),
     /// Mot de passe du serveur redemandé.
     Password(PasswordView),
-    /// Réglages audio (F20, F22, F23).
+    /// Page de réglages à onglets, en plein écran (F61).
     Settings(Box<SettingsView>),
     /// Menu d'administration (F13, F26, F40, F41).
     Admin(Box<AdminView>),
-    /// Export et import de l'identité (F03).
-    Identity(IdentityView),
     /// Jeton admin du premier démarrage (F42).
     AdminToken(TokenView),
     /// Fiche d'un utilisateur : volume local (F24).

@@ -1,56 +1,133 @@
-//! Réglages audio (F20, F22, F23), sons d'interface (F60) et fiche d'un
-//! utilisateur (F24).
+//! Page de réglages en plein écran, onglets à gauche (F61) : audio et micro
+//! (F20, F22, F23, F60, F62), identité (F63), journaux (F64) ; et fiche
+//! d'un utilisateur (F24).
 
-use disvoice_client_core::app::{DeviceOption, DevicesView, Intent, SettingsView, UserCardView};
-use gpui::{Div, ParentElement as _, SharedString, Styled as _, div, rgb};
+use disvoice_client_core::app::{
+    AudioView, DeviceOption, DevicesView, Intent, SettingsTab, SettingsView, UserCardView,
+};
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
+    AnyElement, App, Div, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    SharedString, StatefulInteractiveElement as _, Styled as _, div, px, rgb,
+};
 
-use super::Ctx;
 use super::controls::{chip, meter, slider, toggle};
 use super::modals::{buttons, card};
 use super::widgets::{ButtonKind, button, caption, error_text};
+use super::{Ctx, identity, logs};
 use crate::theme;
 
-/// Carte des réglages audio.
-pub(crate) fn render(settings: &SettingsView, ctx: &Ctx) -> Div {
-    let level_hint = match settings.level {
+/// Page complète, par-dessus toute la fenêtre.
+pub(crate) fn page(settings: &SettingsView, ctx: &Ctx, cx: &App) -> AnyElement {
+    let content = match settings {
+        SettingsView::Audio(audio) => audio_tab(audio, ctx),
+        SettingsView::Identity(view) => identity::render(view, ctx, cx),
+        SettingsView::Logs(view) => logs::render(view, ctx),
+    };
+    div()
+        .id("settings-page")
+        .absolute()
+        .inset_0()
+        .flex()
+        .bg(rgb(theme::CHAT_BG))
+        .text_color(rgb(theme::TEXT))
+        .occlude()
+        .child(tabs(settings.tab(), ctx))
+        .child(
+            div()
+                .id("settings-content")
+                .flex_1()
+                .min_w_0()
+                .h_full()
+                .overflow_y_scroll()
+                .px_8()
+                .py_6()
+                .child(content.max_w(px(760.))),
+        )
+        .into_any_element()
+}
+
+/// Colonne des onglets, et le bouton de fermeture.
+fn tabs(current: SettingsTab, ctx: &Ctx) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap_1()
+        .w(px(220.))
+        .h_full()
+        .flex_shrink_0()
+        .p_4()
+        .bg(rgb(theme::CHANNELS_BG))
+        .child(caption("RÉGLAGES").px_2().mb_1())
+        .children(SettingsTab::ALL.into_iter().map(|tab| {
+            div()
+                .id(SharedString::from(format!("settings-tab-{tab:?}")))
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .cursor_pointer()
+                .text_color(rgb(if tab == current {
+                    theme::TEXT
+                } else {
+                    theme::MUTED
+                }))
+                .when(tab == current, |row| row.bg(rgb(theme::HOVER_BG)))
+                .hover(|style| style.bg(rgb(theme::HOVER_BG)))
+                .child(tab.label())
+                .on_click(ctx.intents.on_click(Intent::ShowSettingsTab(tab)))
+        }))
+        .child(div().flex_1())
+        .child(button(
+            "close-settings",
+            "Fermer (Échap)",
+            ButtonKind::Secondary,
+            Some(ctx.intents.on_click(Intent::Cancel)),
+        ))
+}
+
+/// Titre d'un onglet et son contenu, en colonne.
+pub(crate) fn section(title: &str) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap_3()
+        .child(div().text_xl().child(SharedString::from(title.to_owned())))
+}
+
+/// Onglet « Audio et micro ».
+fn audio_tab(audio: &AudioView, ctx: &Ctx) -> Div {
+    let level_hint = match audio.level {
         Some(_) => "Parlez : la barre passe au vert au-dessus du seuil (trait blanc).",
         None => "Niveau du micro indisponible (chaîne audio arrêtée).",
     };
-    card("Réglages audio")
-        .w(gpui::px(560.))
-        .child(devices(&settings.devices, ctx))
-        .child(slider(&settings.threshold, "threshold", ctx))
-        .child(meter(settings.level.as_ref(), settings.threshold.permille))
+    section(SettingsTab::Audio.label())
+        .child(devices(&audio.devices, ctx))
+        .child(slider(&audio.threshold, "threshold", ctx))
+        .child(meter(audio.level.as_ref(), audio.threshold.permille))
         .child(caption(level_hint))
-        .child(slider(&settings.gain, "gain", ctx))
+        .child(slider(&audio.gain, "gain", ctx))
         .child(toggle(
             "noise",
             "Réduction de bruit",
-            settings.noise_suppression,
+            audio.noise_suppression,
             Intent::ToggleNoiseSuppression,
             ctx,
         ))
         .child(toggle(
             "echo",
             "Annulation d'écho",
-            settings.echo_cancellation,
+            audio.echo_cancellation,
             Intent::ToggleEchoCancellation,
             ctx,
         ))
         .child(toggle(
             "cues",
             "Sons d'interface",
-            settings.cues,
+            audio.cues,
             Intent::ToggleCues,
             ctx,
         ))
-        .child(slider(&settings.cue_volume, "cue-volume", ctx))
-        .child(buttons().child(button(
-            "close-settings",
-            "Fermer",
-            ButtonKind::Primary,
-            Some(ctx.intents.on_click(Intent::Cancel)),
-        )))
+        .child(slider(&audio.cue_volume, "cue-volume", ctx))
 }
 
 fn devices(devices: &DevicesView, ctx: &Ctx) -> Div {

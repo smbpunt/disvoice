@@ -1,4 +1,5 @@
-//! Identité (F03) : export, import après avertissement ; jeton admin du
+//! Identité (F03), dans l'onglet de la page de réglages (F63) : export,
+//! import après avertissement ; jeton admin du
 //! premier démarrage (F42), ouvert aux membres puisqu'il sert à devenir
 //! admin.
 
@@ -30,13 +31,8 @@ impl AppModel {
         self.notice = prefs_error.map(|error| format!("{error} : réglages par défaut"));
     }
 
-    pub(super) fn open_identity(&mut self) -> Vec<Command> {
-        self.panel = Some(Panel::Identity(IdentityPanel::new(&mut self.revisions)));
-        Vec::new()
-    }
-
     pub(super) fn path_chosen(&mut self, path: &Path) -> Vec<Command> {
-        if let Some(Panel::Identity(panel)) = self.panel.as_mut() {
+        if let Some(panel) = identity_page(self.panel.as_mut()) {
             panel.chosen(path, &mut self.revisions);
         }
         Vec::new()
@@ -48,7 +44,7 @@ impl AppModel {
 
     /// Demande l'import : l'avertissement s'affiche d'abord.
     pub(super) fn import_identity(&mut self) -> Vec<Command> {
-        if let Some(Panel::Identity(panel)) = self.panel.as_mut() {
+        if let Some(panel) = identity_page(self.panel.as_mut()) {
             panel.ask_import();
         }
         Vec::new()
@@ -62,7 +58,7 @@ impl AppModel {
         &mut self,
         request: impl FnOnce(&mut IdentityPanel) -> Option<IdentityRequest>,
     ) -> Vec<Command> {
-        let Some(Panel::Identity(panel)) = self.panel.as_mut() else {
+        let Some(panel) = identity_page(self.panel.as_mut()) else {
             return Vec::new();
         };
         match request(panel) {
@@ -72,15 +68,16 @@ impl AppModel {
         }
     }
 
-    /// Fin d'un export ou d'un import.
+    /// Fin d'un export ou d'un import ; onglet quitté entre-temps, un échec
+    /// passe au bandeau d'information.
     pub(crate) fn identity_finished(&mut self, outcome: Result<String, String>) {
         let outcome = match outcome {
             Ok(done) => Outcome::Done(done),
             Err(error) => Outcome::Failed(error),
         };
-        match self.panel.as_mut() {
-            Some(Panel::Identity(panel)) => panel.finished(outcome),
-            Some(_) | None => {
+        match identity_page(self.panel.as_mut()) {
+            Some(panel) => panel.finished(outcome),
+            None => {
                 if let Outcome::Failed(error) = outcome {
                     self.notice = Some(error);
                 }
@@ -174,4 +171,9 @@ impl AppModel {
             self.close_panel();
         }
     }
+}
+
+/// Onglet « Identité » de la page de réglages, s'il est affiché.
+fn identity_page(panel: Option<&mut Panel>) -> Option<&mut IdentityPanel> {
+    panel?.settings_mut()?.identity_mut()
 }

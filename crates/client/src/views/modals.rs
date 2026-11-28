@@ -1,6 +1,6 @@
 //! Fenêtres par-dessus l'écran : ajout d'un serveur (F01), alerte
-//! d'empreinte (à la SSH), mot de passe redemandé, et les panneaux
-//! (réglages, administration, identité, jeton admin, fiche d'utilisateur).
+//! d'empreinte (à la SSH), mot de passe redemandé, et les panneaux (page
+//! de réglages, administration, jeton admin, fiche d'utilisateur).
 
 use disvoice_client_core::app::{
     AddServerView, Field, FingerprintView, Intent, ModalView, PasswordView,
@@ -14,15 +14,15 @@ use super::widgets::{ButtonKind, button, caption, error_text};
 use super::{Ctx, admin, identity, settings};
 use crate::theme;
 
-/// Voile sur toute la fenêtre et carte centrée.
-pub(crate) fn render(modal: &ModalView, ctx: &Ctx, cx: &App) -> impl IntoElement {
+/// Voile sur toute la fenêtre et carte centrée ; la page de réglages prend
+/// toute la fenêtre.
+pub(crate) fn render(modal: &ModalView, ctx: &Ctx, cx: &App) -> AnyElement {
     let card = match modal {
         ModalView::AddServer(form) => add_server(form, ctx, cx),
         ModalView::Fingerprint(alert) => fingerprint(alert, ctx),
         ModalView::Password(prompt) => password(prompt, ctx, cx),
-        ModalView::Settings(view) => settings::render(view, ctx),
+        ModalView::Settings(view) => return settings::page(view, ctx, cx),
         ModalView::Admin(view) => admin::render(view, ctx, cx),
-        ModalView::Identity(view) => identity::render(view, ctx, cx),
         ModalView::AdminToken(view) => identity::token(view, ctx, cx),
         ModalView::User(view) => settings::user_card(view, ctx),
     };
@@ -36,6 +36,7 @@ pub(crate) fn render(modal: &ModalView, ctx: &Ctx, cx: &App) -> impl IntoElement
         .bg(rgba(theme::OVERLAY))
         .occlude()
         .child(card)
+        .into_any_element()
 }
 
 /// Carte centrée, avec son titre.

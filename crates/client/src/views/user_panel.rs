@@ -1,17 +1,11 @@
 //! Panneau en bas de la colonne des canaux : canal vocal actif et état de
-//! la liaison (F07), raccrocher, micro et casque (F21), réglages, identité,
-//! jeton admin (F42) ou menu d'administration (F40) selon le rôle, et
-//! journaux du client.
-
-use std::path::PathBuf;
+//! la liaison (F07), raccrocher, micro et casque (F21), et l'engrenage de
+//! la page de réglages (F61).
 
 use disvoice_client_core::app::{
-    AdminIntent, AppView, ControlsView, Intent, RoleEntry, ServerView, VoiceBarView, VoiceLinkView,
+    AppView, ControlsView, Intent, ServerView, VoiceBarView, VoiceLinkView,
 };
-use gpui::{
-    App, ClickEvent, Div, IntoElement, ParentElement as _, SharedString, Styled as _, Window, div,
-    rgb,
-};
+use gpui::{Div, IntoElement, ParentElement as _, SharedString, Styled as _, div, rgb};
 
 use super::Ctx;
 use super::controls::{chip, danger_chip};
@@ -31,7 +25,6 @@ pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl Int
         .bg(rgb(theme::SERVERS_BG))
         .children(view.voice.as_ref().map(|voice| voice_bar(voice, ctx)))
         .child(identity_row(server, &view.controls, ctx))
-        .child(menu_row(server, ctx))
 }
 
 /// Canal vocal actif, sur n'importe quel serveur (F07).
@@ -106,7 +99,8 @@ fn identity_row(server: &ServerView, controls: &ControlsView, ctx: &Ctx) -> Div 
                     &controls.deafen_hint,
                     Intent::ToggleDeafen,
                     ctx,
-                )),
+                ))
+                .child(settings_gear(ctx)),
         )
 }
 
@@ -127,49 +121,13 @@ fn mute_chip(
     button.tooltip(Tooltip::text(hint.to_owned()))
 }
 
-/// Réglages, identité, selon le rôle administration ou jeton admin, et
-/// journaux.
-fn menu_row(server: &ServerView, ctx: &Ctx) -> Div {
-    let role_entry = match server.role_entry {
-        RoleEntry::Administration => chip(
-            "admin-menu",
-            "Administration",
-            true,
-            Some(ctx.intents.on_click(Intent::Admin(AdminIntent::Open))),
-        ),
-        RoleEntry::AdminToken => chip(
-            "admin-token",
-            "Jeton admin",
-            false,
-            Some(ctx.intents.on_click(Intent::OpenAdminToken)),
-        ),
-    };
-    div()
-        .flex()
-        .flex_wrap()
-        .gap_1()
-        .child(chip(
-            "settings",
-            "Réglages audio",
-            false,
-            Some(ctx.intents.on_click(Intent::OpenSettings)),
-        ))
-        .child(chip(
-            "identity",
-            "Identité",
-            false,
-            Some(ctx.intents.on_click(Intent::OpenIdentity)),
-        ))
-        .child(role_entry)
-        .child(chip(
-            "logs",
-            "Logs",
-            false,
-            Some(open_with_system(ctx.log_file.to_path_buf())),
-        ))
-}
-
-/// Ouvre `path` avec l'application par défaut du système.
-fn open_with_system(path: PathBuf) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
-    move |_, _, cx| cx.open_with_system(&path)
+/// Engrenage : ouvre la page de réglages (F61).
+fn settings_gear(ctx: &Ctx) -> impl IntoElement {
+    chip(
+        "settings",
+        "\u{2699}",
+        false,
+        Some(ctx.intents.on_click(Intent::OpenSettings)),
+    )
+    .tooltip(Tooltip::text("Réglages"))
 }
