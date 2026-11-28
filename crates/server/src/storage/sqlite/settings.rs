@@ -1,17 +1,16 @@
 //! Réglages du serveur, premier démarrage et jeton admin.
 
-use disvoice_protocol::{AdminToken, ServerName, UserId};
+use disvoice_protocol::{AdminToken, Bitrate, ServerName, Timestamp, UserId};
 use rusqlite::{OptionalExtension, params};
 
 use super::layout::insert_layout;
-use super::users::role_to_sql;
 use super::{SqliteStore, decode, id_to_sql};
 use crate::auth::admin_token::AdminTokenStore;
 use crate::auth::password::PasswordDigest;
 use crate::bootstrap::{BootstrapStore, InitialLayout, InitialSettings};
+use crate::config::MaxUsers;
 use crate::server_info::{ServerSettings, SettingsStore};
 use crate::storage::StoreError;
-use disvoice_protocol::Role;
 
 impl BootstrapStore for SqliteStore {
     fn is_initialized(&self) -> Result<bool, StoreError> {
@@ -43,23 +42,28 @@ impl BootstrapStore for SqliteStore {
     }
 }
 
+type SettingsRow = (String, Option<String>, u32, u32);
+
 impl SettingsStore for SqliteStore {
     fn server_settings(&self) -> Result<ServerSettings, StoreError> {
-        let row: Option<(String, Option<String>)> = self
+        let row: Option<SettingsRow> = self
             .connection
             .query_row(
-                "SELECT name, password_hash FROM settings WHERE id = 1",
+                "SELECT name, password_hash, max_users, default_bitrate_kbps
+                 FROM settings WHERE id = 1",
                 [],
-                |row| Ok((row.get(0)?, row.get(1)?)),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
             )
             .optional()?;
-        let (name, password) = row.ok_or(StoreError::NotInitialized)?;
+        let (name, password, max_users, default_bitrate) = row.ok_or(StoreError::NotInitialized)?;
         Ok(ServerSettings {
             name: decode(ServerName::new(name))?,
             password: password
                 .map(PasswordDigest::parse)
                 .transpose()
                 .map_err(|error| StoreError::Corrupt(error.to_string()))?,
+            max_users: decode(MaxUsers::new(max_users))?,
+            default_bitrate: decode(Bitrate::from_kbps(default_bitrate))?,
         })
     }
 }
@@ -78,12 +82,14 @@ impl AdminTokenStore for SqliteStore {
             .transpose()
     }
 
-    fn consume_admin_token(&mut self, user: UserId) -> Result<(), StoreError> {
+    fn consume_admin_token(&mut self, user: UserId, now: Timestamp) -> Result<(), StoreError> {
         let transaction = self.connection.transaction()?;
         transaction.execute("UPDATE settings SET admin_token = NULL WHERE id = 1", [])?;
         transaction.execute(
-            "UPDATE users SET role = ?2 WHERE id = ?1",
-            params![id_to_sql(user)?, role_to_sql(Role::Admin)],
+            "INSERT INTO admin_keys (public_key, added_at)
+             SELECT public_key, ?2 FROM users WHERE id = ?1
+             ON CONFLICT (public_key) DO NOTHING",
+            params![id_to_sql(user)?, now.0],
         )?;
         transaction.commit()?;
         Ok(())
@@ -93,9 +99,9 @@ impl AdminTokenStore for SqliteStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::auth::login::{UserLookup, UserWriter};
+    use crate::auth::login::{RoleLookup, UserWriter};
     use crate::auth::password;
-    use disvoice_protocol::{Nickname, PublicKey, ServerPassword, Timestamp};
+    use disvoice_protocol::{Nickname, PublicKey, Role, ServerPassword};
 
     fn settings() -> InitialSettings {
         let digest = password::hash(&ServerPassword::new("secret").unwrap()).unwrap();
@@ -121,6 +127,8 @@ mod tests {
         let stored = store.server_settings().unwrap();
         assert_eq!(stored.name.as_str(), "Serveur");
         assert!(stored.password.is_some());
+        assert_eq!(stored.max_users, MaxUsers::DEFAULT);
+        assert_eq!(stored.default_bitrate, Bitrate::DEFAULT);
         assert_eq!(
             store.pending_admin_token().unwrap(),
             Some(AdminToken::from_bytes([7; 16]))
@@ -142,8 +150,8 @@ mod tests {
         let user = store
             .create_user(&key, &Nickname::new("alice").unwrap(), Timestamp(0))
             .unwrap();
-        store.consume_admin_token(user.id).unwrap();
+        store.consume_admin_token(user.id, Timestamp(5)).unwrap();
         assert_eq!(store.pending_admin_token().unwrap(), None);
-        assert_eq!(store.user_by_key(&key).unwrap().unwrap().role, Role::Admin);
+        assert_eq!(store.role_of_key(&key).unwrap(), Role::Admin);
     }
 }

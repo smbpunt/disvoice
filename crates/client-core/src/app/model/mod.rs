@@ -28,6 +28,7 @@ use super::audio_prefs::AudioPrefs;
 use super::command::{Command, Origin};
 use super::composer::Composer;
 use super::field_text::Revisions;
+use super::focus::{Direction, FocusMove};
 use super::form::{AddServerForm, FormStage};
 use super::intent::Intent;
 use super::modal::Modals;
@@ -105,6 +106,9 @@ pub(crate) struct AppModel {
     pub(crate) public_key: String,
     /// Serveur dont le menu sur le nom est ouvert (F65).
     pub(crate) server_menu: Option<ServerId>,
+    /// Dernier champ où Tab a mené (F71), oublié quand le formulaire
+    /// affiché change.
+    pub(crate) focus_moved: Option<FocusMove>,
 }
 
 impl AppModel {
@@ -129,6 +133,7 @@ impl AppModel {
             muted_before_deafen: false,
             public_key: String::new(),
             server_menu: None,
+            focus_moved: None,
         }
     }
 
@@ -163,8 +168,12 @@ impl AppModel {
             self.server_menu = None;
         }
         let shown = self.current();
+        let form = self.keyboard_form();
         let commands = self.dispatch(intent, states);
         self.shown_changed(shown);
+        if self.keyboard_form() != form {
+            self.focus_moved = None;
+        }
         commands
     }
 
@@ -173,12 +182,16 @@ impl AppModel {
             Intent::Edit(field, text) => self.edit(field, text),
             Intent::Submit(field) => self.submit(field, states),
             Intent::Cancel => self.cancel(),
+            Intent::DismissOutside => self.dismiss_outside(),
+            Intent::FocusNext(field) => self.move_focus(field, Direction::Next),
+            Intent::FocusPrevious(field) => self.move_focus(field, Direction::Previous),
             Intent::OpenAddServer => self.open_add_server(),
             Intent::ConfirmAddServer => self.confirm_add_server(),
             Intent::ConfirmPassword => self.confirm_password(),
             Intent::SelectServer(id) => self.select_server(id, states),
             Intent::Reconnect(id) => self.reconnect(id),
-            Intent::RemoveServer(id) => self.remove_server(id),
+            Intent::RemoveServer(id) => self.ask_removal(id),
+            Intent::ConfirmRemoveServer => self.confirm_removal(),
             Intent::SelectChannel(channel) => self.select_channel(channel, states),
             Intent::LoadOlder => self.load_older(states),
             Intent::SendDraft => self.send_draft(states),

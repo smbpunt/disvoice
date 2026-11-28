@@ -1,5 +1,6 @@
-//! Connexion d'une identité : pseudo unique (F04), bannissement (F41),
-//! création de l'utilisateur à sa première visite et rôle effectif.
+//! Connexion d'une identité : pseudo unique (F04), bannissement par clé
+//! (F41), création de l'utilisateur à sa première visite et rôle, lu dans
+//! la liste des clés admins (F76).
 
 use disvoice_protocol::{BanExpiry, Nickname, NicknameKey, PublicKey, Role, Timestamp, UserId};
 
@@ -15,8 +16,6 @@ pub(crate) struct UserRecord {
     pub(crate) public_key: PublicKey,
     /// Dernier pseudo utilisé.
     pub(crate) nickname: Nickname,
-    /// Rôle enregistré.
-    pub(crate) role: Role,
     /// Dernier message existant à sa création (F54, F56).
     pub(crate) history_floor: HistoryFloor,
 }
@@ -31,8 +30,8 @@ pub(crate) trait UserLookup {
 
 /// Écriture des utilisateurs.
 pub(crate) trait UserWriter {
-    /// Crée l'utilisateur d'une nouvelle identité, avec le rôle membre et
-    /// pour plancher d'historique le dernier message existant.
+    /// Crée l'utilisateur d'une nouvelle identité, avec pour plancher
+    /// d'historique le dernier message existant.
     fn create_user(
         &mut self,
         key: &PublicKey,
@@ -48,19 +47,18 @@ pub(crate) trait UserWriter {
     ) -> Result<(), StoreError>;
 }
 
-/// Lecture des bannissements.
+/// Lecture des bannissements, par clé publique : une identité jamais vue
+/// peut être bannie.
 pub(crate) trait BanLookup {
-    /// Bannissement enregistré pour cet utilisateur, actif ou expiré.
-    fn ban_of(&self, user: UserId) -> Result<Option<BanExpiry>, StoreError>;
+    /// Bannissement enregistré pour cette identité, actif ou expiré.
+    fn ban_of(&self, key: &PublicKey) -> Result<Option<BanExpiry>, StoreError>;
 }
 
-/// L'identité figure-t-elle dans la liste `admins` du fichier de configuration ?
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ConfigAdmin {
-    /// Oui : toujours admin.
-    Listed,
-    /// Non : le rôle enregistré s'applique.
-    NotListed,
+/// Lecture du rôle, qui vient de la liste des clés admins : une clé peut y
+/// figurer avant la première connexion de son identité.
+pub(crate) trait RoleLookup {
+    /// Rôle de cette identité.
+    fn role_of_key(&self, key: &PublicKey) -> Result<Role, StoreError>;
 }
 
 /// Demande de connexion, signature et mot de passe déjà vérifiés.
@@ -70,8 +68,6 @@ pub(crate) struct LoginRequest {
     pub(crate) public_key: PublicKey,
     /// Pseudo demandé.
     pub(crate) nickname: Nickname,
-    /// Présence dans la liste des admins du fichier.
-    pub(crate) config_admin: ConfigAdmin,
     /// Heure de la demande.
     pub(crate) now: Timestamp,
 }
@@ -83,12 +79,10 @@ pub(crate) struct LoggedIn {
     pub(crate) user_id: UserId,
     /// Pseudo de la session.
     pub(crate) nickname: Nickname,
-    /// Rôle effectif.
+    /// Rôle, d'après les clés admins.
     pub(crate) role: Role,
     /// Plancher d'historique.
     pub(crate) history_floor: HistoryFloor,
-    /// Admin imposé par le fichier : un changement de rôle ne le rétrograde pas.
-    pub(crate) config_admin: ConfigAdmin,
 }
 
 /// Refus de connexion.
@@ -110,19 +104,12 @@ pub(crate) fn nickname_available(owner: Option<&PublicKey>, requester: &PublicKe
     owner.is_none_or(|owner| owner == requester)
 }
 
-/// Rôle effectif : les admins du fichier le sont toujours.
-pub(crate) fn effective_role(stored: Role, config_admin: ConfigAdmin) -> Role {
-    match config_admin {
-        ConfigAdmin::Listed => Role::Admin,
-        ConfigAdmin::NotListed => stored,
-    }
-}
-
-/// Connecte une identité : vérifie pseudo et bannissement, crée ou met à
-/// jour l'utilisateur. À exécuter d'un bloc dans le thread de la base.
+/// Connecte une identité : vérifie pseudo et bannissement (par clé, même
+/// pour une identité jamais vue), crée ou met à jour l'utilisateur, lit son
+/// rôle. À exécuter d'un bloc dans le thread de la base.
 pub(crate) fn login<S>(store: &mut S, request: &LoginRequest) -> Result<LoggedIn, LoginError>
 where
-    S: UserLookup + UserWriter + BanLookup,
+    S: UserLookup + UserWriter + BanLookup + RoleLookup,
 {
     let owner = store.user_by_nickname(&request.nickname.key())?;
     if !nickname_available(
@@ -131,13 +118,13 @@ where
     ) {
         return Err(LoginError::NicknameTaken);
     }
+    if let Some(expiry) = store.ban_of(&request.public_key)?
+        && expiry.is_active_at(request.now)
+    {
+        return Err(LoginError::Banned(expiry));
+    }
     let user = match store.user_by_key(&request.public_key)? {
         Some(user) => {
-            if let Some(expiry) = store.ban_of(user.id)?
-                && expiry.is_active_at(request.now)
-            {
-                return Err(LoginError::Banned(expiry));
-            }
             store.record_login(user.id, &request.nickname, request.now)?;
             user
         }
@@ -146,9 +133,8 @@ where
     Ok(LoggedIn {
         user_id: user.id,
         nickname: request.nickname.clone(),
-        role: effective_role(user.role, request.config_admin),
+        role: store.role_of_key(&request.public_key)?,
         history_floor: user.history_floor,
-        config_admin: request.config_admin,
     })
 }
 
@@ -161,7 +147,6 @@ mod tests {
         LoginRequest {
             public_key: PublicKey::from_bytes([key; 32]),
             nickname: Nickname::new(nickname).unwrap(),
-            config_admin: ConfigAdmin::NotListed,
             now: Timestamp(1_000),
         }
     }
@@ -195,11 +180,11 @@ mod tests {
     #[test]
     fn active_ban_refuses_and_expired_ban_allows() {
         let mut store = MemoryStore::default();
-        let user = login(&mut store, &request(1, "alice")).unwrap().user_id;
+        login(&mut store, &request(1, "alice")).unwrap();
         let expiry = BanExpiry::Until {
             at: Timestamp(5_000),
         };
-        store.ban(user, expiry);
+        store.ban(PublicKey::from_bytes([1; 32]), expiry);
         let error = login(&mut store, &request(1, "alice")).unwrap_err();
         assert!(matches!(error, LoginError::Banned(found) if found == expiry));
         let later = LoginRequest {
@@ -209,21 +194,27 @@ mod tests {
         assert!(login(&mut store, &later).is_ok());
     }
 
+    /// Une identité bannie avant sa première connexion est refusée, sans
+    /// qu'un utilisateur soit créé pour elle.
     #[test]
-    fn config_admin_is_always_admin() {
+    fn never_seen_key_can_be_banned() {
         let mut store = MemoryStore::default();
-        let listed = LoginRequest {
-            config_admin: ConfigAdmin::Listed,
-            ..request(1, "alice")
-        };
-        assert_eq!(login(&mut store, &listed).unwrap().role, Role::Admin);
-        assert_eq!(
-            effective_role(Role::Admin, ConfigAdmin::NotListed),
-            Role::Admin
-        );
-        assert_eq!(
-            effective_role(Role::Member, ConfigAdmin::NotListed),
-            Role::Member
-        );
+        let key = PublicKey::from_bytes([7; 32]);
+        store.ban(key, BanExpiry::Permanent);
+        let error = login(&mut store, &request(7, "inconnu")).unwrap_err();
+        assert!(matches!(error, LoginError::Banned(BanExpiry::Permanent)));
+        assert_eq!(store.user_by_key(&key).unwrap(), None);
+    }
+
+    /// Le rôle vient des clés admins, y compris pour une clé déclarée avant
+    /// la première connexion de son identité.
+    #[test]
+    fn role_comes_from_admin_keys() {
+        let mut store = MemoryStore::default();
+        store.declare_admin(PublicKey::from_bytes([1; 32]));
+        let alice = login(&mut store, &request(1, "alice")).unwrap();
+        assert_eq!(alice.role, Role::Admin);
+        let bob = login(&mut store, &request(2, "bob")).unwrap();
+        assert_eq!(bob.role, Role::Member);
     }
 }

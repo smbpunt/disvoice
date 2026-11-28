@@ -3,7 +3,7 @@
 
 use disvoice_protocol::{CategoryId, ChannelId, Role, UserId};
 
-use super::super::intent::{AdminTab, BanChoice, LogLevelFilter, SettingsTab, Slider};
+use super::super::intent::{AdminIntent, AdminTab, BanChoice, LogLevelFilter, SettingsTab, Slider};
 use super::super::log_view::LogLine;
 use super::{ChannelKindView, FieldView};
 use crate::audio::DeviceChoice;
@@ -168,12 +168,28 @@ pub struct AdminChannelView {
     pub can_slower: bool,
     /// Le débit peut monter.
     pub can_faster: bool,
+    /// Historique : complet ou depuis l'arrivée (F57).
+    pub history: ChannelSettingView,
+    /// Accès : tous ou réservé aux admins (F73).
+    pub audience: ChannelSettingView,
     /// En cours de renommage.
     pub renaming: bool,
     /// Peut monter dans sa catégorie.
     pub can_up: bool,
     /// Peut descendre dans sa catégorie.
     pub can_down: bool,
+}
+
+/// Réglage d'un canal, changé d'un clic vers l'autre valeur.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChannelSettingView {
+    /// Valeur actuelle en toutes lettres.
+    pub label: String,
+    /// La valeur diffère de celle par défaut (historique complet, canal
+    /// réservé) : à mettre en évidence.
+    pub highlighted: bool,
+    /// Action d'un clic : passer à l'autre valeur.
+    pub action: AdminIntent,
 }
 
 /// Utilisateur en ligne dans le menu d'administration.

@@ -1,13 +1,14 @@
 //! Fenêtres par-dessus l'écran : ajout d'un serveur (F01), alerte
-//! d'empreinte (à la SSH), mot de passe redemandé, et les panneaux (page
-//! de réglages, administration, jeton admin, fiche d'utilisateur).
+//! d'empreinte (à la SSH), mot de passe redemandé (F66), retrait d'un
+//! serveur (F70), et les panneaux (page de réglages, administration, jeton
+//! admin, fiche d'utilisateur).
 
 use disvoice_client_core::app::{
-    AddServerView, Field, FingerprintView, Intent, ModalView, PasswordView,
+    AddServerView, Field, FingerprintView, Intent, ModalView, PasswordView, RemoveServerView,
 };
 use gpui::{
-    AnyElement, App, Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    Styled as _, div, px, rgb, rgba,
+    AnyElement, App, Div, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
+    SharedString, Styled as _, div, px, rgb, rgba,
 };
 
 use super::widgets::{ButtonKind, button, caption, error_text};
@@ -15,17 +16,20 @@ use super::{Ctx, admin, identity, settings};
 use crate::theme;
 
 /// Voile sur toute la fenêtre et carte centrée ; la page de réglages prend
-/// toute la fenêtre.
+/// toute la fenêtre. Un clic sur le voile est signalé au modèle, qui
+/// décide de fermer ou non (F68, F69).
 pub(crate) fn render(modal: &ModalView, ctx: &Ctx, cx: &App) -> AnyElement {
     let card = match modal {
         ModalView::AddServer(form) => add_server(form, ctx, cx),
         ModalView::Fingerprint(alert) => fingerprint(alert, ctx),
         ModalView::Password(prompt) => password(prompt, ctx, cx),
+        ModalView::RemoveServer(confirm) => remove_server(confirm, ctx),
         ModalView::Settings(view) => return settings::page(view, ctx, cx),
         ModalView::Admin(view) => admin::render(view, ctx, cx),
         ModalView::AdminToken(view) => identity::token(view, ctx, cx),
         ModalView::User(view) => settings::user_card(view, ctx),
     };
+    let intents = ctx.intents.clone();
     div()
         .id("modal")
         .absolute()
@@ -35,7 +39,15 @@ pub(crate) fn render(modal: &ModalView, ctx: &Ctx, cx: &App) -> AnyElement {
         .justify_center()
         .bg(rgba(theme::OVERLAY))
         .occlude()
-        .child(card)
+        .on_mouse_down(MouseButton::Left, move |_, _, _| {
+            intents.send(Intent::DismissOutside);
+        })
+        .child(
+            // Un clic dans la carte n'atteint pas le voile.
+            div()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .child(card),
+        )
         .into_any_element()
 }
 
@@ -164,10 +176,13 @@ fn fingerprint_line(label: &str, value: &str) -> Div {
 
 fn password(prompt: &PasswordView, ctx: &Ctx, cx: &App) -> Div {
     card("Mot de passe du serveur")
-        .child(div().text_sm().child(SharedString::from(format!(
-            "{} demande un mot de passe.",
-            prompt.address
-        ))))
+        .child(caption(prompt.address.clone()))
+        .child(
+            div()
+                .text_sm()
+                .whitespace_normal()
+                .child(SharedString::from(prompt.reason.clone())),
+        )
         .child(labeled(
             "Mot de passe",
             ctx.input(Field::PromptPassword, cx),
@@ -186,6 +201,32 @@ fn password(prompt: &PasswordView, ctx: &Ctx, cx: &App) -> Div {
                     "Se connecter",
                     ButtonKind::Primary,
                     Some(ctx.intents.on_click(Intent::ConfirmPassword)),
+                )),
+        )
+}
+
+/// Confirmation avant de retirer un serveur (F70).
+fn remove_server(confirm: &RemoveServerView, ctx: &Ctx) -> Div {
+    card("Retirer le serveur")
+        .child(
+            div()
+                .text_sm()
+                .whitespace_normal()
+                .child(SharedString::from(confirm.question.clone())),
+        )
+        .child(
+            buttons()
+                .child(button(
+                    "cancel-remove",
+                    "Annuler",
+                    ButtonKind::Secondary,
+                    Some(ctx.intents.on_click(Intent::Cancel)),
+                ))
+                .child(button(
+                    "confirm-remove",
+                    "Retirer",
+                    ButtonKind::Danger,
+                    Some(ctx.intents.on_click(Intent::ConfirmRemoveServer)),
                 )),
         )
 }

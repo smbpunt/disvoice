@@ -8,7 +8,7 @@ use common::{Client, config_with_admin, start_server};
 use disvoice_client_core::Connection;
 use disvoice_protocol::{
     BanDuration, Bitrate, CategoryId, CategoryName, ChannelName, ChannelType, ErrorCode,
-    MessageBody, Position, Role, ServerMessage, ServerName, ServerPassword,
+    MessageBody, Position, PublicKey, Role, ServerMessage, ServerName, ServerPassword,
 };
 use support::{rejection, wait_for};
 
@@ -16,7 +16,11 @@ const LAYOUT: &str = "[[channels]]\nname = \"vocal\"\ntype = \"voice\"\n\
                       [[categories]]\nname = \"Jeux\"";
 
 /// Chaque action d'admin, tentée par `member` ; rend les refus reçus.
-async fn try_every_admin_action(member: &mut Connection, admin: &Connection) -> Vec<ErrorCode> {
+async fn try_every_admin_action(
+    member: &mut Connection,
+    admin: &Connection,
+    admin_key: PublicKey,
+) -> Vec<ErrorCode> {
     let server = &admin.welcome().server;
     let channel = server.channels[0].id;
     let category: CategoryId = server.categories[0].id;
@@ -35,6 +39,7 @@ async fn try_every_admin_action(member: &mut Connection, admin: &Connection) -> 
         rejection(member.set_channel_bitrate(channel, Bitrate::DEFAULT).await),
         rejection(member.kick(target).await),
         rejection(member.ban(target, BanDuration::Permanent).await),
+        rejection(member.unban(admin_key).await),
         rejection(member.set_role(target, Role::Member).await),
         rejection(member.set_role(member.welcome().user_id, Role::Admin).await),
         rejection(member.set_server_name(ServerName::new("x").unwrap()).await),
@@ -62,8 +67,9 @@ async fn member_is_forbidden_every_admin_action() {
         .await
         .unwrap();
 
-    let refusals = try_every_admin_action(&mut member, &chief).await;
-    assert_eq!(refusals.len(), 16);
+    let key = admin.identity.public_key();
+    let refusals = try_every_admin_action(&mut member, &chief, key).await;
+    assert_eq!(refusals.len(), 17);
     assert!(
         refusals.iter().all(|code| *code == ErrorCode::Forbidden),
         "{refusals:?}"

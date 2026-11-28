@@ -1,9 +1,9 @@
-//! Onglets « Canaux » (F13, F26) et « Membres » (F41) du menu
+//! Onglets « Canaux » (F13, F26, F57, F73) et « Membres » (F41) du menu
 //! d'administration.
 
 use disvoice_client_core::app::{
     AdminCategoryView, AdminChannelView, AdminIntent, AdminMemberView, AdminTarget, AdminView,
-    BanView, ChannelKindView, Field, Intent, Step,
+    BanView, ChannelKindView, ChannelSettingView, Field, Intent, Step,
 };
 use gpui::{
     AnyElement, App, Div, IntoElement as _, ParentElement as _, SharedString, Styled as _, div, rgb,
@@ -38,13 +38,19 @@ fn step_chip(
 }
 
 fn row() -> Div {
-    div()
-        .flex()
-        .items_center()
-        .gap_2()
+    separated(line())
+}
+
+/// Élément de liste, séparé du suivant par un filet.
+fn separated(element: Div) -> Div {
+    element
         .py_1()
         .border_b_1()
         .border_color(rgb(theme::INPUT_BG))
+}
+
+fn line() -> Div {
+    div().flex().items_center().gap_2()
 }
 
 /// Nom, ou champ de renommage à sa place.
@@ -210,14 +216,37 @@ fn bitrate(channel: &AdminChannelView, ctx: &Ctx) -> Option<Div> {
     )
 }
 
+/// Canal : ses actions, puis ses réglages sur une seconde ligne.
 fn channel_row(channel: &AdminChannelView, ctx: &Ctx, cx: &App) -> Div {
+    separated(div().flex().flex_col().gap_1())
+        .child(channel_actions(channel, ctx, cx))
+        .child(channel_settings(channel, ctx))
+}
+
+/// Historique (F57) et accès (F73) du canal, changés d'un clic.
+fn channel_settings(channel: &AdminChannelView, ctx: &Ctx) -> Div {
+    let setting = |what: &str, setting: &ChannelSettingView| {
+        chip(
+            SharedString::from(format!("channel-{what}-{}", channel.id)),
+            setting.label.clone(),
+            setting.highlighted,
+            Some(admin(ctx, setting.action.clone())),
+        )
+    };
+    line()
+        .pl(gpui::px(22.))
+        .child(setting("history", &channel.history))
+        .child(setting("audience", &channel.audience))
+}
+
+fn channel_actions(channel: &AdminChannelView, ctx: &Ctx, cx: &App) -> Div {
     let target = AdminTarget::Channel(channel.id);
     let id = |what: &str| format!("channel-{what}-{}", channel.id);
     let icon = match channel.kind {
         ChannelKindView::Text => "#",
         ChannelKindView::Voice => "\u{266a}",
     };
-    row()
+    line()
         .child(div().w(gpui::px(14.)).child(icon))
         .child(name_or_rename(&channel.name, channel.renaming, ctx, cx))
         .child(caption(channel.category.clone()))

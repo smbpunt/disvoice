@@ -3,8 +3,8 @@
 use std::path::PathBuf;
 
 use disvoice_protocol::{
-    ADMIN_TOKEN_BYTES, CategoryId, ChannelId, MAX_MESSAGE_CHARS, MAX_NAME_CHARS,
-    MAX_PASSWORD_CHARS, MessageId, Role, UserId,
+    ADMIN_TOKEN_BYTES, CategoryId, ChannelAudience, ChannelId, HistoryMode, MAX_MESSAGE_CHARS,
+    MAX_NAME_CHARS, MAX_PASSWORD_CHARS, MessageId, Role, UserId,
 };
 
 use super::view::ChannelKindView;
@@ -258,6 +258,10 @@ pub enum AdminIntent {
     Delete(AdminTarget),
     /// Débit d'un canal vocal, par pas de 16 kbit/s (F26).
     StepBitrate(ChannelId, Step),
+    /// Historique d'un canal : complet ou depuis l'arrivée (F57).
+    SetChannelHistory(ChannelId, HistoryMode),
+    /// Canal pour tous ou réservé aux admins (F73).
+    SetChannelAudience(ChannelId, ChannelAudience),
     /// Expulse un utilisateur, après confirmation.
     Kick(UserId),
     /// Ouvre le choix de la durée de bannissement d'un utilisateur.
@@ -289,6 +293,14 @@ pub enum Intent {
     /// modification d'un message. L'alerte d'empreinte exige un choix
     /// explicite.
     Cancel,
+    /// Clic hors de la popup ouverte : la ferme si rien n'y a été modifié
+    /// (F68), jamais pour l'alerte d'empreinte (F69).
+    DismissOutside,
+    /// Tab dans un champ : passe au champ suivant du formulaire, en
+    /// revenant au premier après le dernier (F71).
+    FocusNext(Field),
+    /// Maj+Tab dans un champ : revient au champ précédent (F71).
+    FocusPrevious(Field),
     /// Ouvre le formulaire d'ajout d'un serveur (F01).
     OpenAddServer,
     /// Valide le formulaire d'ajout d'un serveur.
@@ -299,8 +311,11 @@ pub enum Intent {
     SelectServer(ServerId),
     /// Relance la connexion arrêtée d'un serveur.
     Reconnect(ServerId),
-    /// Retire un serveur de la liste.
+    /// Demande à retirer un serveur de la liste ; une confirmation suit
+    /// (F70).
     RemoveServer(ServerId),
+    /// Confirme le retrait demandé.
+    ConfirmRemoveServer,
     /// Ouvre le chat d'un canal, texte ou vocal (F06, F11).
     SelectChannel(ChannelId),
     /// Charge la page d'historique précédente (F32).

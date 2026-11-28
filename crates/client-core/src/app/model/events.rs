@@ -124,6 +124,7 @@ impl AppModel {
             | ServerMessage::UserConnected { .. }
             | ServerMessage::ServerRenamed { .. }
             | ServerMessage::ServerAccessChanged { .. }
+            | ServerMessage::DefaultBitrateChanged { .. }
             | ServerMessage::MessageEdited { .. }
             | ServerMessage::SpeakingChanged { .. }
             | ServerMessage::SdpOffer { .. }

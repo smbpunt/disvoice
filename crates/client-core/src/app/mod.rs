@@ -11,7 +11,9 @@ mod audio_prefs;
 mod command;
 mod composer;
 mod describe;
+mod dismiss;
 mod field_text;
+mod focus;
 mod form;
 mod intent;
 mod log_view;
@@ -26,7 +28,9 @@ mod time;
 mod view;
 
 /// Identifiants et valeurs du protocole présents dans les écrans.
-pub use disvoice_protocol::{CategoryId, ChannelId, MessageId, Role, UserId};
+pub use disvoice_protocol::{
+    CategoryId, ChannelAudience, ChannelId, HistoryMode, MessageId, Role, UserId,
+};
 pub use intent::{
     AdminIntent, AdminTab, AdminTarget, BanChoice, Field, Intent, LogLevelFilter, SettingsTab,
     Slider, Step,
@@ -37,10 +41,10 @@ pub use text_field::TextField;
 pub use time::TimeZoneChoice;
 pub use view::{
     AddServerView, AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, AppView,
-    AudioView, BanOption, BanView, ChannelGroup, ChannelItem, ChannelKindView, ChatView,
-    ComposerView, ConnectionBadge, ControlsView, DeviceOption, DevicesView, FieldView,
+    AudioView, BanOption, BanView, ChannelGroup, ChannelItem, ChannelKindView, ChannelSettingView,
+    ChatView, ComposerView, ConnectionBadge, ControlsView, DeviceOption, DevicesView, FieldView,
     FingerprintView, HistoryView, IdentityView, LevelView, LogsView, MainView, MessageView,
-    ModalView, OfflineView, ParentOption, ParticipantView, PasswordView, RoleChange, ServerItem,
-    ServerMenuItem, ServerView, SettingsView, SliderView, TokenView, UserCardView, VoiceBarView,
-    VoiceLinkView,
+    ModalView, OfflineView, ParentOption, ParticipantView, PasswordView, RemoveServerView,
+    RoleChange, ServerItem, ServerMenuItem, ServerView, SettingsView, SliderView, TokenView,
+    UserCardView, VoiceBarView, VoiceLinkView,
 };

@@ -2,9 +2,10 @@
 //! Les sessions ouvertes restent connectées ; les nouvelles voient le
 //! nouveau nom dans `hello` et doivent fournir le nouveau mot de passe.
 
-use disvoice_protocol::{ErrorCode, ServerMessage, ServerName, ServerPassword};
+use disvoice_protocol::{Bitrate, ErrorCode, ServerMessage, ServerName, ServerPassword};
 
 use crate::auth::password::{self, PasswordDigest};
+use crate::config::MaxUsers;
 use crate::hub::Scope;
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
@@ -17,6 +18,16 @@ pub(crate) trait SettingsWriter {
     fn set_server_name(&mut self, name: &ServerName) -> Result<(), StoreError>;
     /// Enregistre le mot de passe haché ; `None` rend le serveur public.
     fn set_server_password(&mut self, digest: Option<&PasswordDigest>) -> Result<(), StoreError>;
+}
+
+/// Écriture des réglages modifiables à chaud : ils sont relus en base à
+/// chaque connexion (maximum d'utilisateurs) et à chaque création de canal
+/// vocal (débit par défaut).
+pub(crate) trait LimitsWriter {
+    /// Enregistre le nombre maximum d'utilisateurs connectés.
+    fn set_max_users(&mut self, max_users: MaxUsers) -> Result<(), StoreError>;
+    /// Enregistre le débit des nouveaux canaux vocaux.
+    fn set_default_bitrate(&mut self, bitrate: Bitrate) -> Result<(), StoreError>;
 }
 
 /// `set_server_name` : enregistre puis diffuse `server_renamed`.
@@ -82,7 +93,7 @@ mod tests {
     use crate::storage::memory::MemoryStore;
     use disvoice_protocol::{AdminToken, Timestamp};
 
-    fn scenario<S: SettingsWriter + SettingsStore + BootstrapStore>(mut store: S) {
+    fn scenario<S: SettingsWriter + LimitsWriter + SettingsStore + BootstrapStore>(mut store: S) {
         let initial = InitialSettings {
             name: ServerName::new("Avant").unwrap(),
             password: None,
@@ -101,6 +112,12 @@ mod tests {
         assert_eq!(settings.password, Some(digest));
         store.set_server_password(None).unwrap();
         assert_eq!(store.server_settings().unwrap().password, None);
+        let (max_users, bitrate) = (MaxUsers::new(3).unwrap(), Bitrate::from_kbps(96).unwrap());
+        store.set_max_users(max_users).unwrap();
+        store.set_default_bitrate(bitrate).unwrap();
+        let settings = store.server_settings().unwrap();
+        assert_eq!(settings.max_users, max_users);
+        assert_eq!(settings.default_bitrate, bitrate);
     }
 
     #[test]

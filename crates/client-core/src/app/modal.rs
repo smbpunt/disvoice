@@ -1,7 +1,10 @@
 //! Fenêtres bloquantes, une à la fois et dans l'ordre d'arrivée : alerte
-//! d'empreinte (certificat changé, comme SSH) et mot de passe redemandé.
+//! d'empreinte (certificat changé, comme SSH), mot de passe redemandé
+//! (absent ou faux, F66) et confirmation du retrait d'un serveur (F70).
 
 use std::collections::VecDeque;
+
+use disvoice_protocol::ErrorCode;
 
 use super::field_text::{FieldText, Revisions};
 use crate::address::ServerAddress;
@@ -19,11 +22,31 @@ pub(crate) struct FingerprintAlert {
     pub(crate) presented: Fingerprint,
 }
 
+/// Pourquoi le serveur a refusé la connexion faute de bon mot de passe.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PasswordRefusal {
+    /// Aucun mot de passe envoyé à un serveur protégé (F66).
+    Missing,
+    /// Mot de passe faux.
+    Wrong,
+}
+
+impl PasswordRefusal {
+    /// Code d'erreur du serveur correspondant.
+    pub(crate) fn code(self) -> ErrorCode {
+        match self {
+            Self::Missing => ErrorCode::PasswordRequired,
+            Self::Wrong => ErrorCode::WrongPassword,
+        }
+    }
+}
+
 /// Mot de passe redemandé pour un serveur de la liste.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct PasswordPrompt {
     pub(crate) server: ServerId,
     pub(crate) address: ServerAddress,
+    pub(crate) refusal: PasswordRefusal,
     pub(crate) password: FieldText,
     pub(crate) error: Option<String>,
 }
@@ -33,6 +56,8 @@ pub(crate) struct PasswordPrompt {
 pub(crate) enum Modal {
     Fingerprint(FingerprintAlert),
     Password(PasswordPrompt),
+    /// Retrait d'un serveur de la liste, à confirmer (F70).
+    ConfirmRemoval(ServerId),
 }
 
 impl Modal {
@@ -40,6 +65,7 @@ impl Modal {
         match self {
             Self::Fingerprint(alert) => alert.server,
             Self::Password(prompt) => prompt.server,
+            Self::ConfirmRemoval(server) => *server,
         }
     }
 }
@@ -62,15 +88,18 @@ pub(crate) fn for_stop(
             expected: *expected,
             presented: *presented,
         })),
-        StopReason::Refused(
-            disvoice_protocol::ErrorCode::WrongPassword
-            | disvoice_protocol::ErrorCode::PasswordRequired,
-        ) => Some(Modal::Password(PasswordPrompt {
+        StopReason::Refused(ErrorCode::WrongPassword) => Some(password_prompt(
             server,
-            address: address.clone(),
-            password: FieldText::written("", revisions),
-            error: None,
-        })),
+            address,
+            PasswordRefusal::Wrong,
+            revisions,
+        )),
+        StopReason::Refused(ErrorCode::PasswordRequired) => Some(password_prompt(
+            server,
+            address,
+            PasswordRefusal::Missing,
+            revisions,
+        )),
         StopReason::Removed
         | StopReason::Kicked
         | StopReason::Banned(_)
@@ -79,6 +108,21 @@ pub(crate) fn for_stop(
         | StopReason::UnsupportedVersion { .. }
         | StopReason::Unusable(_) => None,
     }
+}
+
+fn password_prompt(
+    server: ServerId,
+    address: &ServerAddress,
+    refusal: PasswordRefusal,
+    revisions: &mut Revisions,
+) -> Modal {
+    Modal::Password(PasswordPrompt {
+        server,
+        address: address.clone(),
+        refusal,
+        password: FieldText::written("", revisions),
+        error: None,
+    })
 }
 
 /// File des fenêtres bloquantes.
@@ -118,8 +162,6 @@ impl Modals {
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::ErrorCode;
-
     use super::*;
 
     fn address() -> ServerAddress {
@@ -146,7 +188,23 @@ mod tests {
         let wrong = StopReason::Refused(ErrorCode::WrongPassword);
         let mut revisions = Revisions::default();
         let modal = for_stop(ServerId(1), &address(), &wrong, &mut revisions);
-        assert!(matches!(modal, Some(Modal::Password(_))));
+        assert!(matches!(
+            modal,
+            Some(Modal::Password(PasswordPrompt {
+                refusal: PasswordRefusal::Wrong,
+                ..
+            }))
+        ));
+        // F66 : serveur protégé, aucun mot de passe envoyé.
+        let missing = StopReason::Refused(ErrorCode::PasswordRequired);
+        let modal = for_stop(ServerId(1), &address(), &missing, &mut revisions);
+        assert!(matches!(
+            modal,
+            Some(Modal::Password(PasswordPrompt {
+                refusal: PasswordRefusal::Missing,
+                ..
+            }))
+        ));
         let kicked = for_stop(ServerId(1), &address(), &StopReason::Kicked, &mut revisions);
         assert_eq!(kicked, None);
     }

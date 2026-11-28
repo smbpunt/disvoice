@@ -205,6 +205,11 @@ pub enum ClientMessage {
         /// Durée du bannissement.
         duration: BanDuration,
     },
+    /// Lève le bannissement d'une identité (F90).
+    Unban {
+        /// Identité bannie.
+        public_key: PublicKey,
+    },
     /// Promeut ou rétrograde un utilisateur.
     SetRole {
         /// Utilisateur visé.

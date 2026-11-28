@@ -53,7 +53,7 @@ fn layout() -> Layout {
 /// Registre, tâche du vocal et une session de membre inscrite par
 /// utilisateur. La tâche du vocal vit tant que son `VoiceTask` est gardé.
 async fn setup(users: &[u64]) -> (VoiceHandle, VoiceTask, Vec<mpsc::Receiver<ServerMessage>>) {
-    let hub = hub::spawn(10, &layout());
+    let hub = hub::spawn(&layout());
     let mut inboxes = Vec::new();
     for id in users {
         let (outbox, inbox): (Outbox, _) = mpsc::channel(64);
@@ -65,7 +65,10 @@ async fn setup(users: &[u64]) -> (VoiceHandle, VoiceTask, Vec<mpsc::Receiver<Ser
             },
             history_floor: HistoryFloor::default(),
         };
-        hub.join(session, outbox).await.unwrap().unwrap();
+        hub.join(session, outbox, crate::config::MaxUsers::DEFAULT)
+            .await
+            .unwrap()
+            .unwrap();
         inboxes.push(inbox);
     }
     let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();

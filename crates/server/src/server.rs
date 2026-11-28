@@ -13,7 +13,8 @@ use crate::auth::admin_token::AdminTokenStore;
 use crate::auth::limiter::{AttemptLimiter, LimiterPolicy};
 use crate::auth::password::{self, PasswordDigest, PasswordError};
 use crate::bootstrap::{
-    BootstrapStore, InitialLayout, InitialSettings, SeedOutcome, seed_if_empty,
+    BootstrapStore, CarriedSettings, InitialLayout, InitialSettings, SeedOutcome, carry_over,
+    seed_if_empty,
 };
 use crate::clock::{Clock, SystemClock};
 use crate::config::Config;
@@ -147,9 +148,10 @@ fn initial_settings(config: &Config, clock: &dyn Clock) -> Result<InitialSetting
     })
 }
 
-/// Amorce la base au premier démarrage (F52) et rend le jeton admin encore
-/// valide, affiché dans les logs (F42). Le mot de passe n'est haché que si
-/// la base est vide.
+/// Amorce la base au premier démarrage (F52), y recopie admins, maximum
+/// d'utilisateurs et débit par défaut du fichier, et rend le jeton admin
+/// encore valide, affiché dans les logs (F42). Le mot de passe n'est haché
+/// que si la base est vide.
 async fn initialize_database(
     database: &Database,
     config: &Config,
@@ -170,6 +172,10 @@ async fn initialize_database(
             );
         }
     }
+    let carried = CarriedSettings::from_config(config, clock.now());
+    database
+        .call(move |store| carry_over(store, &carried))
+        .await??;
     let admin_token = database.call(|store| store.pending_admin_token()).await??;
     if let Some(token) = admin_token {
         tracing::warn!(
@@ -218,7 +224,7 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
     tracing::info!("écoute WebSocket TLS sur {local_addr}, empreinte du certificat {fingerprint}");
     let (udp, announced) = bind_audio(&config).await?;
     let layout = prepared.database.call(|store| store.layout()).await??;
-    let hub = crate::hub::spawn(config.max_users.get(), &layout);
+    let hub = crate::hub::spawn(&layout);
     let (voice, voice_task) = crate::voice::spawn(udp, announced, hub.clone())?;
     let (attempts, attempt_queue) = mpsc::channel(ATTEMPT_QUEUE);
     let context = Arc::new(Context {
@@ -227,7 +233,7 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         layout_revisions: LayoutRevisions::default(),
         tls: prepared.tls.acceptor()?,
         database: prepared.database,
-        config,
+        network: config.network,
         clock,
         attempts,
     });

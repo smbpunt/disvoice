@@ -1,41 +1,38 @@
-//! Utilisateurs et bannissements.
+//! Utilisateurs, rôle lu dans les clés admins, bannissements par clé.
 
 use disvoice_protocol::{BanExpiry, Nickname, NicknameKey, PublicKey, Role, Timestamp, UserId};
 use rusqlite::{OptionalExtension, params};
 
 use super::{SqliteStore, decode, id_from_sql, id_to_sql};
-use crate::auth::login::{BanLookup, UserLookup, UserRecord, UserWriter};
+use crate::auth::login::{BanLookup, RoleLookup, UserLookup, UserRecord, UserWriter};
 use crate::rights::HistoryFloor;
 use crate::storage::StoreError;
 
-/// Rôle tel qu'écrit dans la colonne `users.role`.
-pub(super) fn role_to_sql(role: Role) -> &'static str {
-    match role {
-        Role::Member => "member",
-        Role::Admin => "admin",
-    }
-}
+type UserRow = (i64, Vec<u8>, String, i64);
 
-fn role_from_sql(text: &str) -> Result<Role, StoreError> {
-    match text {
-        "member" => Ok(Role::Member),
-        "admin" => Ok(Role::Admin),
-        other => Err(StoreError::Corrupt(format!("rôle inconnu : {other}"))),
-    }
-}
-
-type UserRow = (i64, Vec<u8>, String, String, i64);
-
-fn user_from_row((id, key, nickname, role, floor): UserRow) -> Result<UserRecord, StoreError> {
-    let key: [u8; 32] = decode(
-        key.try_into()
+/// Clé publique telle que lue en base.
+pub(super) fn key_from_sql(bytes: Vec<u8>) -> Result<PublicKey, StoreError> {
+    let bytes: [u8; 32] = decode(
+        bytes
+            .try_into()
             .map_err(|_| "clé publique de taille invalide"),
     )?;
+    Ok(PublicKey::from_bytes(bytes))
+}
+
+/// Fin de bannissement telle qu'en base : `None` pour un bannissement définitif.
+pub(super) fn expiry_from_sql(expires_at: Option<i64>) -> BanExpiry {
+    match expires_at {
+        None => BanExpiry::Permanent,
+        Some(at) => BanExpiry::Until { at: Timestamp(at) },
+    }
+}
+
+fn user_from_row((id, key, nickname, floor): UserRow) -> Result<UserRecord, StoreError> {
     Ok(UserRecord {
         id: id_from_sql(id)?,
-        public_key: PublicKey::from_bytes(key),
+        public_key: key_from_sql(key)?,
         nickname: decode(Nickname::new(nickname))?,
-        role: role_from_sql(&role)?,
         history_floor: HistoryFloor::new(decode(u64::try_from(floor))?),
     })
 }
@@ -46,19 +43,12 @@ impl SqliteStore {
         condition: &str,
         value: &dyn rusqlite::ToSql,
     ) -> Result<Option<UserRecord>, StoreError> {
-        let sql = format!(
-            "SELECT id, public_key, nickname, role, history_floor FROM users WHERE {condition}"
-        );
+        let sql =
+            format!("SELECT id, public_key, nickname, history_floor FROM users WHERE {condition}");
         let row: Option<UserRow> = self
             .connection
             .query_row(&sql, [value], |row| {
-                Ok((
-                    row.get(0)?,
-                    row.get(1)?,
-                    row.get(2)?,
-                    row.get(3)?,
-                    row.get(4)?,
-                ))
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
             })
             .optional()?;
         row.map(user_from_row).transpose()
@@ -84,15 +74,14 @@ impl UserWriter for SqliteStore {
     ) -> Result<UserRecord, StoreError> {
         // Plancher d'historique : le dernier message existant à la création.
         let (id, floor): (i64, i64) = self.connection.query_row(
-            "INSERT INTO users (public_key, nickname, nickname_key, role, created_at, last_seen_at,
+            "INSERT INTO users (public_key, nickname, nickname_key, created_at, last_seen_at,
                                 history_floor)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?5, (SELECT COALESCE(MAX(id), 0) FROM messages))
+             VALUES (?1, ?2, ?3, ?4, ?4, (SELECT COALESCE(MAX(id), 0) FROM messages))
              RETURNING id, history_floor",
             params![
                 key.as_bytes().as_slice(),
                 nickname.as_str(),
                 nickname.key().as_str(),
-                role_to_sql(Role::Member),
                 now.0
             ],
             |row| Ok((row.get(0)?, row.get(1)?)),
@@ -101,7 +90,6 @@ impl UserWriter for SqliteStore {
             id: id_from_sql(id)?,
             public_key: *key,
             nickname: nickname.clone(),
-            role: Role::Member,
             history_floor: HistoryFloor::new(decode(u64::try_from(floor))?),
         })
     }
@@ -125,20 +113,28 @@ impl UserWriter for SqliteStore {
     }
 }
 
+impl RoleLookup for SqliteStore {
+    fn role_of_key(&self, key: &PublicKey) -> Result<Role, StoreError> {
+        let listed: bool = self.connection.query_row(
+            "SELECT EXISTS (SELECT 1 FROM admin_keys WHERE public_key = ?1)",
+            [key.as_bytes().as_slice()],
+            |row| row.get(0),
+        )?;
+        Ok(if listed { Role::Admin } else { Role::Member })
+    }
+}
+
 impl BanLookup for SqliteStore {
-    fn ban_of(&self, user: UserId) -> Result<Option<BanExpiry>, StoreError> {
+    fn ban_of(&self, key: &PublicKey) -> Result<Option<BanExpiry>, StoreError> {
         let expires: Option<Option<i64>> = self
             .connection
             .query_row(
-                "SELECT expires_at FROM bans WHERE user_id = ?1",
-                [id_to_sql(user)?],
+                "SELECT expires_at FROM bans WHERE public_key = ?1",
+                [key.as_bytes().as_slice()],
                 |row| row.get(0),
             )
             .optional()?;
-        Ok(expires.map(|expires| match expires {
-            None => BanExpiry::Permanent,
-            Some(at) => BanExpiry::Until { at: Timestamp(at) },
-        }))
+        Ok(expires.map(expiry_from_sql))
     }
 }
 
@@ -209,35 +205,25 @@ mod tests {
     }
 
     #[test]
-    fn bans_are_read_back() {
-        let mut store = SqliteStore::open_in_memory().unwrap();
-        let alice = store
-            .create_user(
-                &PublicKey::from_bytes([1; 32]),
-                &nickname("alice"),
-                Timestamp(1),
-            )
-            .unwrap();
-        let bob = store
-            .create_user(
-                &PublicKey::from_bytes([2; 32]),
-                &nickname("bob"),
-                Timestamp(1),
-            )
-            .unwrap();
-        assert_eq!(store.ban_of(alice.id).unwrap(), None);
-        let insert = "INSERT INTO bans (user_id, created_at, expires_at) VALUES (?1, 0, ?2)";
+    fn bans_are_read_back_by_key() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let (alice, bob) = (
+            PublicKey::from_bytes([1; 32]),
+            PublicKey::from_bytes([2; 32]),
+        );
+        assert_eq!(store.ban_of(&alice).unwrap(), None);
+        let insert = "INSERT INTO bans (public_key, created_at, expires_at) VALUES (?1, 0, ?2)";
         store
             .connection
-            .execute(insert, params![id_to_sql(alice.id).unwrap(), None::<i64>])
+            .execute(insert, params![alice.as_bytes().as_slice(), None::<i64>])
             .unwrap();
         store
             .connection
-            .execute(insert, params![id_to_sql(bob.id).unwrap(), Some(99)])
+            .execute(insert, params![bob.as_bytes().as_slice(), Some(99)])
             .unwrap();
-        assert_eq!(store.ban_of(alice.id).unwrap(), Some(BanExpiry::Permanent));
+        assert_eq!(store.ban_of(&alice).unwrap(), Some(BanExpiry::Permanent));
         assert_eq!(
-            store.ban_of(bob.id).unwrap(),
+            store.ban_of(&bob).unwrap(),
             Some(BanExpiry::Until { at: Timestamp(99) })
         );
     }

@@ -1,10 +1,13 @@
 //! Saisie : quelles actions passent selon ce qui est ouvert, texte des
-//! champs, Entrée et Échap.
+//! champs, Entrée, Tab et Maj+Tab, Échap et clic hors d'une popup.
 
 use super::super::command::Command;
+use super::super::dismiss::{self, OutsideClick};
+use super::super::focus::{self, Direction, FocusMove, Form};
 use super::super::form::FormStage;
-use super::super::intent::{AdminIntent, Field, Intent};
+use super::super::intent::{Field, Intent};
 use super::super::modal::Modal;
+use super::super::panels::settings::SettingsPage;
 use super::super::panels::{Panel, SettingsPanel};
 use super::super::states::ServerStates;
 use super::AppModel;
@@ -12,26 +15,36 @@ use super::AppModel;
 impl AppModel {
     /// L'action est-elle possible avec ce qui est ouvert à l'écran ?
     pub(super) fn accepts(&self, intent: &Intent) -> bool {
+        // Tab passe là où Entrée passe : dans un champ de ce qui est ouvert.
+        if let Intent::FocusNext(field) | Intent::FocusPrevious(field) = intent {
+            return self.accepts(&Intent::Submit(*field));
+        }
         match (self.modals.front(), &self.form) {
-            (Some(Modal::Fingerprint(_)), _) => {
-                matches!(intent, Intent::TrustCertificate | Intent::RejectCertificate)
-            }
+            (Some(Modal::Fingerprint(_)), _) => matches!(
+                intent,
+                Intent::TrustCertificate | Intent::RejectCertificate | Intent::DismissOutside
+            ),
             (Some(Modal::Password(_)), _) => matches!(
                 intent,
                 Intent::Edit(Field::PromptPassword, _)
                     | Intent::Submit(Field::PromptPassword)
                     | Intent::ConfirmPassword
                     | Intent::Cancel
+                    | Intent::DismissOutside
             ),
-            (None, Some(_)) => matches!(
+            (Some(Modal::ConfirmRemoval(_)), _) => matches!(
                 intent,
-                Intent::Edit(
-                    Field::Host | Field::Port | Field::Nickname | Field::Password,
-                    _
-                ) | Intent::Submit(Field::Host | Field::Port | Field::Nickname | Field::Password)
-                    | Intent::ConfirmAddServer
-                    | Intent::Cancel
+                Intent::ConfirmRemoveServer | Intent::Cancel | Intent::DismissOutside
             ),
+            (None, Some(_)) => match intent {
+                Intent::Edit(field, _) | Intent::Submit(field) => {
+                    focus::fields(Form::AddServer).contains(field)
+                }
+                other => matches!(
+                    other,
+                    Intent::ConfirmAddServer | Intent::Cancel | Intent::DismissOutside
+                ),
+            },
             (None, None) => self
                 .panel
                 .as_ref()
@@ -85,32 +98,61 @@ impl AppModel {
         }
     }
 
-    /// Entrée dans un champ.
+    /// Entrée dans un champ : valide son formulaire (F72).
     pub(super) fn submit(&mut self, field: Field, states: &dyn ServerStates) -> Vec<Command> {
-        let admin = |action| Intent::Admin(action);
-        let intent = match field {
-            Field::Composer => return self.send_draft(states),
-            Field::PromptPassword => return self.confirm_password(),
-            Field::Host | Field::Port | Field::Nickname | Field::Password => {
-                return self.confirm_add_server();
-            }
-            // Exporter ou importer : à l'utilisateur de choisir.
-            Field::IdentityPath => return Vec::new(),
-            Field::AdminToken => return self.redeem_token(),
-            Field::NewCategory => admin(AdminIntent::CreateCategory),
-            Field::NewChannel => admin(AdminIntent::CreateChannel),
-            Field::Rename => admin(AdminIntent::ConfirmRename),
-            Field::ServerName => admin(AdminIntent::RenameServer),
-            Field::ServerPassword => admin(AdminIntent::SetPassword),
-            Field::BanDuration => admin(AdminIntent::ConfirmBan),
-        };
-        self.dispatch(intent, states)
+        match focus::on_enter(field) {
+            Some(intent) => self.dispatch(intent, states),
+            None => Vec::new(),
+        }
     }
 
-    /// Échap : fenêtre de mot de passe, formulaire, panneau (d'abord ce
-    /// qu'il a en cours), puis modification d'un message.
+    /// Formulaire affiché, tel que le clavier le parcourt (F71).
+    pub(crate) fn keyboard_form(&self) -> Option<Form> {
+        match (self.modals.front(), &self.form) {
+            (Some(Modal::Password(_)), _) => Some(Form::Password),
+            (Some(Modal::Fingerprint(_) | Modal::ConfirmRemoval(_)), _) => None,
+            (None, Some(_)) => Some(Form::AddServer),
+            (None, None) => match self.panel.as_ref()? {
+                Panel::Settings(settings) => match settings.page {
+                    SettingsPage::Identity(_) => Some(Form::Identity),
+                    SettingsPage::Audio | SettingsPage::Logs(_) => None,
+                },
+                Panel::Admin(admin) => Some(admin.form()),
+                Panel::Token(_) => Some(Form::AdminToken),
+                Panel::User(_) => None,
+            },
+        }
+    }
+
+    /// Tab ou Maj+Tab depuis `from` (F71).
+    pub(super) fn move_focus(&mut self, from: Field, direction: Direction) -> Vec<Command> {
+        if let Some(form) = self.keyboard_form()
+            && let Some(field) = focus::step(form, from, direction)
+        {
+            self.focus_moved = Some(FocusMove {
+                form,
+                field,
+                revision: self.revisions.next(),
+            });
+        }
+        Vec::new()
+    }
+
+    /// Clic hors de la popup affichée (F68, F69) : ferme comme Échap une
+    /// popup intacte.
+    pub(super) fn dismiss_outside(&mut self) -> Vec<Command> {
+        let popup = dismiss::shown(self.modals.front(), self.form.as_ref(), self.panel.as_ref());
+        match popup.map(dismiss::outside_click) {
+            Some(OutsideClick::Close) => self.cancel(),
+            Some(OutsideClick::Ignore) | None => Vec::new(),
+        }
+    }
+
+    /// Échap : fenêtre de mot de passe ou de confirmation, formulaire,
+    /// panneau (d'abord ce qu'il a en cours), puis modification d'un
+    /// message.
     pub(super) fn cancel(&mut self) -> Vec<Command> {
-        if let Some(Modal::Password(_)) = self.modals.front() {
+        if let Some(Modal::Password(_) | Modal::ConfirmRemoval(_)) = self.modals.front() {
             self.modals.pop();
             return Vec::new();
         }

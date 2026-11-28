@@ -18,6 +18,8 @@ actions!(
         Cut,
         Copy,
         Submit,
+        FocusNext,
+        FocusPrevious,
         Cancel,
         Quit,
     ]
@@ -43,6 +45,8 @@ pub(crate) fn bind(cx: &mut App) {
         KeyBinding::new("secondary-x", Cut, input),
         KeyBinding::new("secondary-c", Copy, input),
         KeyBinding::new("enter", Submit, input),
+        KeyBinding::new("tab", FocusNext, input),
+        KeyBinding::new("shift-tab", FocusPrevious, input),
         KeyBinding::new("escape", Cancel, None),
         KeyBinding::new("secondary-q", Quit, None),
     ]);

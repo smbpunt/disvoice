@@ -15,15 +15,15 @@ use tokio::sync::{mpsc, oneshot};
 use tokio_rustls::TlsAcceptor;
 
 use crate::clock::Clock;
-use crate::config::Config;
+use crate::config::NetworkConfig;
 use crate::hub::{HubHandle, LayoutRevisions};
 use crate::storage::Database;
 use crate::voice::VoiceHandle;
 
 /// Dépendances partagées par toutes les sessions.
 pub(crate) struct Context {
-    /// Configuration lue au démarrage.
-    pub(crate) config: Config,
+    /// Réseau lu au démarrage ; le reste de l'état vit en base.
+    pub(crate) network: NetworkConfig,
     /// Accès à la base.
     pub(crate) database: Database,
     /// Registre des sessions.

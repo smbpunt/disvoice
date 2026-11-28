@@ -71,6 +71,7 @@ impl ServerState {
             ServerMessage::RoleChanged { user_id, role } => self.role_changed(*user_id, *role),
             ServerMessage::ServerRenamed { name } => self.name = name.clone(),
             ServerMessage::ServerAccessChanged { access } => self.access = *access,
+            ServerMessage::DefaultBitrateChanged { bitrate } => self.default_bitrate = *bitrate,
             ServerMessage::ViewRefreshed { server } => self.view_refreshed(server),
             ServerMessage::LayoutChanged {
                 categories,

@@ -15,8 +15,8 @@ use gpui::{
 };
 
 use crate::keys::{
-    Backspace, Copy, Cut, Delete, End, Home, Left, Paste, Right, SelectAll, SelectLeft,
-    SelectRight, Submit, TEXT_INPUT,
+    Backspace, Copy, Cut, Delete, End, FocusNext, FocusPrevious, Home, Left, Paste, Right,
+    SelectAll, SelectLeft, SelectRight, Submit, TEXT_INPUT,
 };
 use crate::theme;
 use element::TextElement;
@@ -27,6 +27,10 @@ pub(crate) enum InputEvent {
     Changed(String),
     /// Entrée.
     Submit,
+    /// Tab : le modèle choisit le champ suivant.
+    FocusNext,
+    /// Maj+Tab : le modèle choisit le champ précédent.
+    FocusPrevious,
 }
 
 /// Champ de saisie.
@@ -191,6 +195,10 @@ impl Render for TextInput {
             .on_action(cx.listener(|this, _: &Home, _, cx| this.change(cx, TextField::home)))
             .on_action(cx.listener(|this, _: &End, _, cx| this.change(cx, TextField::end)))
             .on_action(cx.listener(|_, _: &Submit, _, cx| cx.emit(InputEvent::Submit)))
+            .on_action(cx.listener(|_, _: &FocusNext, _, cx| cx.emit(InputEvent::FocusNext)))
+            .on_action(
+                cx.listener(|_, _: &FocusPrevious, _, cx| cx.emit(InputEvent::FocusPrevious)),
+            )
             .on_action(cx.listener(Self::paste))
             .on_action(cx.listener(Self::copy))
             .on_action(cx.listener(Self::cut))

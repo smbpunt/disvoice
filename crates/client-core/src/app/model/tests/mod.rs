@@ -4,6 +4,7 @@
 mod admin;
 mod chat;
 mod identity;
+mod popups;
 mod servers;
 mod settings;
 mod settings_page;

@@ -10,6 +10,7 @@ use rusqlite::Connection;
 const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0001_initial.sql"),
     include_str!("../../migrations/0002_channel_policies.sql"),
+    include_str!("../../migrations/0003_keys_and_settings.sql"),
 ];
 
 /// Applique les migrations manquantes, chacune dans sa transaction.
@@ -102,6 +103,66 @@ mod tests {
             .unwrap();
         assert_eq!(floors, [(1, 0), (2, 2), (3, 0)]);
         let refused = connection.execute("UPDATE channels SET audience = 'tous'", []);
+        assert!(refused.is_err());
+    }
+
+    /// Lignes d'une requête à deux colonnes.
+    fn pairs<A: rusqlite::types::FromSql, B: rusqlite::types::FromSql>(
+        connection: &Connection,
+        sql: &str,
+    ) -> Vec<(A, B)> {
+        connection
+            .prepare(sql)
+            .unwrap()
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap()
+    }
+
+    /// Migration 0003 sur une base V1.1 peuplée d'admins et de bannis : les
+    /// rôles deviennent des clés admins, les bannissements passent par la
+    /// clé, les réglages prennent les valeurs par défaut.
+    #[test]
+    fn migration_0003_on_a_database_with_admins_and_bans() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        migrate_to(&mut connection, 2).unwrap();
+        connection
+            .execute_batch(
+                "INSERT INTO settings (id, name, created_at) VALUES (1, 'Serveur', 0);
+                 INSERT INTO users (id, public_key, nickname, nickname_key, role, created_at,
+                                    last_seen_at)
+                 VALUES (1, zeroblob(32), 'alice', 'alice', 'admin', 10, 10),
+                        (2, randomblob(32), 'bob', 'bob', 'member', 20, 20),
+                        (3, randomblob(32), 'carol', 'carol', 'admin', 30, 30);
+                 INSERT INTO bans (user_id, banned_by, created_at, expires_at)
+                 VALUES (2, 1, 40, NULL), (1, 3, 50, 99);",
+            )
+            .unwrap();
+        migrate(&mut connection).unwrap();
+        let admins: Vec<(String, i64)> = pairs(
+            &connection,
+            "SELECT u.nickname, a.added_at FROM admin_keys a
+             JOIN users u ON u.public_key = a.public_key ORDER BY u.id",
+        );
+        assert_eq!(admins, [("alice".to_owned(), 10), ("carol".to_owned(), 30)]);
+        let bans: Vec<(String, Option<i64>)> = pairs(
+            &connection,
+            "SELECT u.nickname, b.expires_at FROM bans b
+             JOIN users u ON u.public_key = b.public_key ORDER BY u.id",
+        );
+        assert_eq!(
+            bans,
+            [("alice".to_owned(), Some(99)), ("bob".to_owned(), None)]
+        );
+        let settings: Vec<(i64, i64)> = pairs(
+            &connection,
+            "SELECT max_users, default_bitrate_kbps FROM settings",
+        );
+        assert_eq!(settings, [(50, 64)]);
+        let role = connection.execute("UPDATE users SET role = 'admin'", []);
+        assert!(role.is_err(), "la colonne role a disparu");
+        let refused = connection.execute("UPDATE settings SET max_users = 0", []);
         assert!(refused.is_err());
     }
 }

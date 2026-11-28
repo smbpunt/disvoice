@@ -7,6 +7,7 @@ use disvoice_protocol::{DisconnectReason, OnlineUser, Role, ServerMessage, UserI
 use tokio::sync::mpsc;
 
 use super::scope::{LayoutRevision, Policies, Scope};
+use crate::config::MaxUsers;
 use crate::rights::{self, HistoryFloor, Viewer};
 use crate::server_info::Layout;
 
@@ -56,34 +57,32 @@ struct Entry {
 /// Sessions en ligne, une par identité.
 #[derive(Debug)]
 pub(crate) struct Roster {
-    max_users: usize,
     next_serial: u64,
     entries: HashMap<UserId, Entry>,
     policies: Policies,
 }
 
 impl Roster {
-    /// Liste vide, limitée à `max_users` sessions, avec la disposition
-    /// courante des canaux.
-    pub(crate) fn new(max_users: usize, layout: &Layout) -> Self {
+    /// Liste vide, avec la disposition courante des canaux.
+    pub(crate) fn new(layout: &Layout) -> Self {
         Self {
-            max_users,
             next_serial: 1,
             entries: HashMap::new(),
             policies: Policies::from_layout(layout),
         }
     }
 
-    /// Inscrit une session ; remplace celle de la même identité, sans
-    /// compter dans la limite.
+    /// Inscrit une session s'il y a moins de `max_users` sessions ; remplace
+    /// celle de la même identité, sans compter dans la limite.
     pub(crate) fn join(
         &mut self,
         session: OnlineSession,
         outbox: Outbox,
+        max_users: MaxUsers,
     ) -> Result<Joined, ServerFull> {
         let user_id = session.user.user_id;
         let already_online = self.entries.contains_key(&user_id);
-        if !already_online && self.entries.len() >= self.max_users {
+        if !already_online && self.entries.len() >= max_users.get() {
             return Err(ServerFull);
         }
         let serial = self.next_serial;

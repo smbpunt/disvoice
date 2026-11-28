@@ -1,15 +1,19 @@
-//! Menu d'administration à l'écran (F13, F26, F40, F41) : catégories et
-//! canaux avec ce qu'on peut en faire, membres en ligne, nom et mot de
-//! passe du serveur.
+//! Menu d'administration à l'écran (F13, F26, F40, F41, F57, F73) :
+//! catégories et canaux avec ce qu'on peut en faire, membres en ligne, nom
+//! et mot de passe du serveur.
 
-use disvoice_protocol::{ChannelInfo, ChannelKind, Role, ServerAccess};
+use disvoice_protocol::{
+    ChannelAudience, ChannelInfo, ChannelKind, HistoryMode, Role, ServerAccess,
+};
 
-use super::super::intent::{AdminTarget, BanChoice, Step};
-use super::super::panels::admin::{AdminPanel, BanDraft, Pending, moved, step_bitrate};
+use super::super::intent::{AdminIntent, AdminTarget, BanChoice, Step};
+use super::super::panels::admin::{
+    AdminPanel, BanDraft, Pending, moved, other_audience, other_history, step_bitrate,
+};
 use super::super::states::ServerStates;
 use super::panel_types::{
     AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, BanOption, BanView,
-    ParentOption, RoleChange,
+    ChannelSettingView, ParentOption, RoleChange,
 };
 use super::{channels, field_view, voice};
 use crate::state::ServerState;
@@ -134,9 +138,37 @@ fn channel_view(
         bitrate: bitrate.map(|bitrate| format!("{} kbit/s", bitrate.kbps())),
         can_slower: bitrate.and_then(|b| step_bitrate(b, Step::Down)).is_some(),
         can_faster: bitrate.and_then(|b| step_bitrate(b, Step::Up)).is_some(),
+        history: history_setting(channel),
+        audience: audience_setting(channel),
         renaming: renaming == Some(AdminTarget::Channel(channel.id)),
         can_up: moved(index, siblings.len(), Step::Down).is_some(),
         can_down: moved(index, siblings.len(), Step::Up).is_some(),
+    }
+}
+
+/// Historique d'un canal (F57).
+fn history_setting(channel: &ChannelInfo) -> ChannelSettingView {
+    let label = match channel.history {
+        HistoryMode::Full => "Historique complet",
+        HistoryMode::SinceJoin => "Historique depuis l'arrivée",
+    };
+    ChannelSettingView {
+        label: label.to_owned(),
+        highlighted: channel.history != HistoryMode::default(),
+        action: AdminIntent::SetChannelHistory(channel.id, other_history(channel.history)),
+    }
+}
+
+/// Accès à un canal (F73).
+fn audience_setting(channel: &ChannelInfo) -> ChannelSettingView {
+    let label = match channel.audience {
+        ChannelAudience::Everyone => "Pour tous",
+        ChannelAudience::Admins => "Réservé aux admins",
+    };
+    ChannelSettingView {
+        label: label.to_owned(),
+        highlighted: channel.audience != ChannelAudience::default(),
+        action: AdminIntent::SetChannelAudience(channel.id, other_audience(channel.audience)),
     }
 }
 

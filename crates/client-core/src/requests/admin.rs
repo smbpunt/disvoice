@@ -1,6 +1,9 @@
-//! Requêtes de modération et d'administration (F40, F41), réservées aux admins.
+//! Requêtes de modération et d'administration (F40, F41, F90), réservées
+//! aux admins.
 
-use disvoice_protocol::{BanDuration, ClientMessage, Role, ServerName, ServerPassword, UserId};
+use disvoice_protocol::{
+    BanDuration, ClientMessage, PublicKey, Role, ServerName, ServerPassword, UserId,
+};
 
 use crate::connection::{Connection, ConnectionError};
 
@@ -17,6 +20,12 @@ impl Connection {
         duration: BanDuration,
     ) -> Result<(), ConnectionError> {
         self.request(ClientMessage::Ban { user_id, duration }).await
+    }
+
+    /// Lève le bannissement d'une identité (F90) ; `not_found` si elle n'est
+    /// pas bannie.
+    pub async fn unban(&mut self, public_key: PublicKey) -> Result<(), ConnectionError> {
+        self.request(ClientMessage::Unban { public_key }).await
     }
 
     /// Promeut ou rétrograde un utilisateur.

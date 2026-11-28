@@ -18,9 +18,12 @@ pub struct AppView {
     pub modal: Option<ModalView>,
     /// Bandeau d'information (échec d'envoi…).
     pub notice: Option<String>,
-    /// Champ qui doit avoir le focus : premier champ de la fenêtre ouverte,
-    /// sinon la zone d'écriture.
+    /// Champ qui doit avoir le focus : celui où Tab a mené, sinon le champ
+    /// d'ouverture de la fenêtre, sinon la zone d'écriture.
     pub focus: Option<Field>,
+    /// Numéro du dernier déplacement par Tab (F71) : l'interface donne le
+    /// focus quand `focus` ou ce numéro change, même vers le même champ.
+    pub focus_revision: u64,
     /// Canal vocal actif, tous serveurs confondus (F07).
     pub voice: Option<VoiceBarView>,
     /// Boutons micro et casque (F21).
@@ -324,6 +327,8 @@ pub enum ModalView {
     Fingerprint(FingerprintView),
     /// Mot de passe du serveur redemandé.
     Password(PasswordView),
+    /// Retrait d'un serveur à confirmer (F70).
+    RemoveServer(RemoveServerView),
     /// Page de réglages à onglets, en plein écran (F61).
     Settings(Box<SettingsView>),
     /// Menu d'administration (F13, F26, F40, F41).
@@ -375,8 +380,17 @@ pub struct FingerprintView {
 pub struct PasswordView {
     /// Adresse du serveur.
     pub address: String,
+    /// Pourquoi il est demandé : aucun mot de passe saisi (F66), ou faux.
+    pub reason: String,
     /// Mot de passe.
     pub password: FieldView,
     /// Erreur de saisie.
     pub error: Option<String>,
+}
+
+/// Retrait d'un serveur à confirmer (F70).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemoveServerView {
+    /// Question posée.
+    pub question: String,
 }

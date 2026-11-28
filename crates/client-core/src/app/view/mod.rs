@@ -13,20 +13,21 @@ mod voice;
 
 pub use panel_types::{
     AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, AudioView, BanOption, BanView,
-    DeviceOption, DevicesView, IdentityView, LevelView, LogsView, ParentOption, RoleChange,
-    SettingsView, SliderView, TokenView, UserCardView,
+    ChannelSettingView, DeviceOption, DevicesView, IdentityView, LevelView, LogsView, ParentOption,
+    RoleChange, SettingsView, SliderView, TokenView, UserCardView,
 };
 pub use types::{
     AddServerView, AppView, ChannelGroup, ChannelItem, ChannelKindView, ChatView, ComposerView,
     ConnectionBadge, ControlsView, FieldView, FingerprintView, HistoryView, MainView, MessageView,
-    ModalView, OfflineView, ParticipantView, PasswordView, ServerItem, ServerMenuItem, ServerView,
-    VoiceBarView, VoiceLinkView,
+    ModalView, OfflineView, ParticipantView, PasswordView, RemoveServerView, ServerItem,
+    ServerMenuItem, ServerView, VoiceBarView, VoiceLinkView,
 };
 
 use disvoice_protocol::{ChannelId, Role};
 
 use super::describe;
 use super::field_text::FieldText;
+use super::focus;
 use super::intent::Field;
 use super::model::{AppModel, Slot};
 use super::panels::server_menu;
@@ -38,10 +39,12 @@ impl AppModel {
     /// Écran à afficher.
     pub(crate) fn view(&self, states: &dyn ServerStates) -> AppView {
         let main = self.main_view(states);
-        let modal = modal::view(self).or_else(|| panels::view(self, states));
+        let modal = modal::view(self, states).or_else(|| panels::view(self, states));
+        let (focus, focus_revision) = self.focus_target(modal.as_ref(), &main);
         AppView {
             servers: sidebar::items(self, states),
-            focus: focus(modal.as_ref(), &main),
+            focus,
+            focus_revision,
             main,
             modal,
             notice: self.notice.clone(),
@@ -182,25 +185,23 @@ fn admin_field(admin: &AdminView, field: Field) -> Option<&FieldView> {
     }
 }
 
-/// Champ à activer : premier champ de la fenêtre ouverte, sinon la zone
-/// d'écriture si l'on peut écrire.
-fn focus(modal: Option<&ModalView>, main: &MainView) -> Option<Field> {
-    match (modal, main) {
-        (Some(ModalView::AddServer(_)), _) => Some(Field::Host),
-        (Some(ModalView::Password(_)), _) => Some(Field::PromptPassword),
-        (Some(ModalView::Settings(settings)), _) => match **settings {
-            SettingsView::Identity(_) => Some(Field::IdentityPath),
-            SettingsView::Audio(_) | SettingsView::Logs(_) => None,
-        },
-        (Some(ModalView::AdminToken(_)), _) => Some(Field::AdminToken),
-        (Some(ModalView::Admin(admin)), _) => admin.rename.as_ref().map(|_| Field::Rename),
-        (Some(ModalView::Fingerprint(_) | ModalView::User(_)), _) => None,
-        (None, MainView::Server(server)) => server
-            .chat
-            .as_ref()
-            .filter(|chat| chat.composer.enabled)
-            .map(|_| Field::Composer),
-        (None, MainView::Empty | MainView::Offline(_)) => None,
+impl AppModel {
+    /// Champ à activer et numéro de son dernier déplacement par Tab : champ
+    /// du formulaire affiché (F71), sinon la zone d'écriture si l'on peut
+    /// écrire.
+    fn focus_target(&self, modal: Option<&ModalView>, main: &MainView) -> (Option<Field>, u64) {
+        if let Some(form) = self.keyboard_form() {
+            return focus::current(form, self.focus_moved);
+        }
+        let composer = match (modal, main) {
+            (None, MainView::Server(server)) => server
+                .chat
+                .as_ref()
+                .filter(|chat| chat.composer.enabled)
+                .map(|_| Field::Composer),
+            (Some(_), _) | (None, MainView::Empty | MainView::Offline(_)) => None,
+        };
+        (composer, 0)
     }
 }
 

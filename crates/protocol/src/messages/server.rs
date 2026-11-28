@@ -10,7 +10,7 @@ use crate::types::model::{
     ServerAccess, ServerSnapshot, SpeakingState,
 };
 use crate::types::text::{IceCandidateLine, MediaId, ServerName, SessionDescription};
-use crate::types::values::RequestId;
+use crate::types::values::{Bitrate, RequestId};
 
 /// Message du serveur vers le client, typé par le champ `type`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -83,6 +83,11 @@ pub enum ServerMessage {
     ServerAccessChanged {
         /// Nouvel accès.
         access: ServerAccess,
+    },
+    /// Le débit par défaut des nouveaux canaux vocaux a changé.
+    DefaultBitrateChanged {
+        /// Nouveau débit par défaut.
+        bitrate: Bitrate,
     },
     /// Ce que la session a le droit de voir a changé (rôle, canal rendu à
     /// tous) : état complet qui remplace l'état local, non-lus compris.

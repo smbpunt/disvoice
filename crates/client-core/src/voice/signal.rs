@@ -33,6 +33,7 @@ impl VoiceSignal {
             | ServerMessage::RoleChanged { .. }
             | ServerMessage::ServerRenamed { .. }
             | ServerMessage::ServerAccessChanged { .. }
+            | ServerMessage::DefaultBitrateChanged { .. }
             | ServerMessage::LayoutChanged { .. }
             | ServerMessage::ViewRefreshed { .. }
             | ServerMessage::VoiceJoined { .. }

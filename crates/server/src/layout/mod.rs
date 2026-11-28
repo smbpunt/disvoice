@@ -14,6 +14,7 @@ pub(crate) use store::{Applied, CategoryWriter, ChannelDraft, ChannelWriter};
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 use crate::rights::{Action, authorize};
+use crate::server_info::SettingsStore;
 use store::{EditError, apply};
 
 /// Traite un message de disposition reçu par `dispatch`.
@@ -36,13 +37,14 @@ pub(crate) async fn handle(
 /// canal rendu à tous reçoivent `view_refreshed` (F75).
 async fn edit(context: &Context, caller: Caller, edit: LayoutEdit) -> Result<(), ErrorCode> {
     authorize(caller.role, Action::ManageChannels)?;
-    let default_bitrate = context.config.default_bitrate;
     let revisions = context.layout_revisions.clone();
     // Numérotée dans le thread de la base : l'ordre des numéros est celui
     // des écritures, et le registre ignore une disposition périmée.
     let (applied, revision) = context
         .database
         .call(move |store| {
+            // Débit par défaut lu en base : il change à chaud.
+            let default_bitrate = store.server_settings()?.default_bitrate;
             let applied = apply(store, edit, default_bitrate)?;
             Ok::<_, EditError>((applied, revisions.next()))
         })

@@ -64,12 +64,12 @@ pub struct Config {
     /// Mot de passe serveur, recopié (haché) en base au premier démarrage.
     #[serde(default)]
     pub password: Option<ServerPassword>,
-    /// Nombre maximum d'utilisateurs connectés.
+    /// Nombre maximum d'utilisateurs connectés, recopié en base à chaque démarrage.
     pub max_users: MaxUsers,
-    /// Débit audio des nouveaux canaux vocaux.
+    /// Débit audio des nouveaux canaux vocaux, recopié en base à chaque démarrage.
     #[serde(rename = "default_bitrate_kbps")]
     pub default_bitrate: Bitrate,
-    /// Clés publiques toujours admins.
+    /// Clés publiques ajoutées aux admins de la base à chaque démarrage.
     #[serde(default)]
     pub admins: Vec<PublicKey>,
     /// Adresse et ports d'écoute.
@@ -100,11 +100,6 @@ impl Config {
             return Err(ConfigError::SamePorts);
         }
         Ok(config)
-    }
-
-    /// Cette clé publique est-elle déclarée admin dans le fichier ?
-    pub fn is_admin_key(&self, key: &PublicKey) -> bool {
-        self.admins.contains(key)
     }
 }
 
@@ -148,6 +143,9 @@ impl NetworkConfig {
 pub struct MaxUsers(u32);
 
 impl MaxUsers {
+    /// Limite d'une base neuve, avant que la configuration ne l'impose.
+    pub const DEFAULT: MaxUsers = MaxUsers(50);
+
     /// Valide et construit la limite.
     pub fn new(value: u32) -> Result<Self, ValidationError> {
         if (1..=MAX_USERS_LIMIT).contains(&value) {
@@ -165,6 +163,11 @@ impl MaxUsers {
     /// Valeur de la limite.
     pub fn get(self) -> usize {
         usize::try_from(self.0).unwrap_or(usize::MAX)
+    }
+
+    /// Valeur de la limite, telle qu'écrite en base ou dans le fichier.
+    pub fn value(self) -> u32 {
+        self.0
     }
 }
 
@@ -309,7 +312,7 @@ mod tests {
         assert_eq!(config.password.as_ref().map(|p| p.as_str()), Some("secret"));
         assert_eq!(config.max_users.get(), 3);
         assert_eq!(config.default_bitrate.kbps(), 48);
-        assert!(config.is_admin_key(&PublicKey::from_hex(&key).unwrap()));
+        assert_eq!(config.admins, [PublicKey::from_hex(&key).unwrap()]);
         assert!(config.channels.is_empty() && config.categories.is_empty());
     }
 

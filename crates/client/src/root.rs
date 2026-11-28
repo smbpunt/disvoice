@@ -31,7 +31,8 @@ pub(crate) struct Root {
     anchor: Option<Anchor>,
     /// Focus à donner au prochain dessin : un champ, ou la fenêtre
     /// elle-même quand l'écran n'a pas de champ à activer (les frappes ne
-    /// doivent pas aller à un champ caché).
+    /// doivent pas aller à un champ caché). Le modèle le décide, Tab
+    /// compris (F71).
     pending_focus: Option<Option<Field>>,
     /// Fichier des journaux du client.
     log_file: PathBuf,
@@ -93,15 +94,18 @@ impl Root {
         cx: &mut Context<Self>,
     ) {
         let field = input.read(cx).field();
-        match event {
-            InputEvent::Changed(text) => self.intents.send(Intent::Edit(field, text.clone())),
-            InputEvent::Submit => self.intents.send(Intent::Submit(field)),
-        }
+        let intent = match event {
+            InputEvent::Changed(text) => Intent::Edit(field, text.clone()),
+            InputEvent::Submit => Intent::Submit(field),
+            InputEvent::FocusNext => Intent::FocusNext(field),
+            InputEvent::FocusPrevious => Intent::FocusPrevious(field),
+        };
+        self.intents.send(intent);
     }
 
     /// Nouvel écran publié par le moteur.
     fn show(&mut self, view: Arc<AppView>, cx: &mut Context<Self>) {
-        if view.focus != self.view.focus {
+        if (view.focus, view.focus_revision) != (self.view.focus, self.view.focus_revision) {
             self.pending_focus = Some(view.focus);
         }
         for input in &self.inputs {

@@ -35,7 +35,6 @@ pub(crate) async fn snapshot_for(
         users,
         voice_states,
         unread,
-        default_bitrate: context.config.default_bitrate,
     };
     Ok(server_info::snapshot(viewer.role, view))
 }

@@ -1,4 +1,4 @@
-//! Menu d'administration (F13, F26, F40–F41) : visible des seuls admins
+//! Menu d'administration (F13, F26, F40–F41, F57, F73) : visible des seuls admins
 //! (décidé ici à partir du rôle), il traduit les formulaires en requêtes.
 //! Le serveur reste seul juge : ses refus s'affichent dans le menu.
 
@@ -103,6 +103,20 @@ fn apply(
             };
             Some((message, "Débit du canal"))
         }
+        AdminIntent::SetChannelHistory(channel_id, history) => Some((
+            ClientMessage::SetChannelHistory {
+                channel_id,
+                history,
+            },
+            "Historique du canal",
+        )),
+        AdminIntent::SetChannelAudience(channel_id, audience) => Some((
+            ClientMessage::SetChannelAudience {
+                channel_id,
+                audience,
+            },
+            "Accès au canal",
+        )),
         AdminIntent::ConfirmBan => ban(panel),
         AdminIntent::SetRole(user_id, role) => Some((
             ClientMessage::SetRole { user_id, role },
@@ -154,6 +168,8 @@ fn prepare(
         | AdminIntent::MoveToNextCategory(_)
         | AdminIntent::Confirm
         | AdminIntent::StepBitrate(..)
+        | AdminIntent::SetChannelHistory(..)
+        | AdminIntent::SetChannelAudience(..)
         | AdminIntent::ConfirmBan
         | AdminIntent::SetRole(..)
         | AdminIntent::RenameServer
@@ -320,10 +336,13 @@ fn ban(panel: &mut AdminPanel) -> Option<Request> {
 
 fn rename_server(panel: &mut AdminPanel) -> Option<Request> {
     match ServerName::new(panel.server_name.text().trim()) {
-        Ok(name) => Some((
-            ClientMessage::SetServerName { name },
-            "Renommage du serveur",
-        )),
+        Ok(name) => {
+            panel.server_name.accept();
+            Some((
+                ClientMessage::SetServerName { name },
+                "Renommage du serveur",
+            ))
+        }
         Err(_) => {
             panel.error = Some("Le nom du serveur fait de 1 à 64 caractères".to_owned());
             None

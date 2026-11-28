@@ -101,6 +101,7 @@ pub(crate) async fn dispatch(
         ClientMessage::Ban { user_id, duration } => {
             moderation::ban(context, caller, user_id, duration).await
         }
+        ClientMessage::Unban { public_key } => moderation::unban(context, caller, public_key).await,
         ClientMessage::SetRole { user_id, role } => {
             moderation::set_role(context, caller, user_id, role).await
         }
@@ -120,9 +121,10 @@ async fn redeem_admin_token(
     token: AdminToken,
 ) -> Result<(), ErrorCode> {
     let user_id = caller.user_id;
+    let now = context.clock.now();
     let result = context
         .database
-        .call(move |store| redeem(store, user_id, &token))
+        .call(move |store| redeem(store, user_id, &token, now))
         .await
         .map_err(internal)?;
     match result {

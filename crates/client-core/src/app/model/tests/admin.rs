@@ -3,8 +3,8 @@
 //! bannissement (F41), nom et mot de passe du serveur, refus lisibles.
 
 use disvoice_protocol::{
-    BanDuration, BanSeconds, CategoryId, ChannelType, ClientMessage, ErrorCode, Position, Role,
-    ServerMessage,
+    BanDuration, BanSeconds, CategoryId, ChannelAudience, ChannelType, ClientMessage, ErrorCode,
+    HistoryMode, Position, Role, ServerMessage,
 };
 
 use super::{BOB, DISCUSSION, Harness, ME, SALON, channel, user};
@@ -108,6 +108,66 @@ fn create_categories_and_channels() {
             name: disvoice_protocol::ChannelName::new("vocal 2").unwrap(),
             channel_type: ChannelType::Voice,
         })
+    );
+}
+
+/// F57, F73 : historique et accès d'un canal, réglés d'un clic ; la vue
+/// suit l'état diffusé par le serveur.
+#[test]
+fn channel_history_and_audience() {
+    let mut harness = admin_harness();
+    let shown = |harness: &Harness| {
+        let view = panel(harness);
+        let row = view
+            .channels
+            .into_iter()
+            .find(|row| row.id == channel(DISCUSSION))
+            .unwrap();
+        (row.history, row.audience)
+    };
+    let (history, audience) = shown(&harness);
+    assert_eq!(
+        (history.label.as_str(), history.highlighted),
+        ("Historique depuis l'arrivée", false)
+    );
+    assert_eq!(
+        (audience.label.as_str(), audience.highlighted),
+        ("Pour tous", false)
+    );
+    assert_eq!(
+        admin(&mut harness, history.action),
+        Some(ClientMessage::SetChannelHistory {
+            channel_id: channel(DISCUSSION),
+            history: HistoryMode::Full,
+        })
+    );
+    assert_eq!(
+        admin(&mut harness, audience.action),
+        Some(ClientMessage::SetChannelAudience {
+            channel_id: channel(DISCUSSION),
+            audience: ChannelAudience::Admins,
+        })
+    );
+    let mut layout = harness.states.servers[&A].channels().to_vec();
+    for info in &mut layout {
+        info.history = HistoryMode::Full;
+        info.audience = ChannelAudience::Admins;
+    }
+    let categories = harness.states.servers[&A].categories().to_vec();
+    harness.message(
+        A,
+        ServerMessage::LayoutChanged {
+            categories,
+            channels: layout,
+        },
+    );
+    let (history, audience) = shown(&harness);
+    assert_eq!(history.label, "Historique complet");
+    assert_eq!(audience.label, "Réservé aux admins");
+    assert!(history.highlighted && audience.highlighted);
+    assert_eq!(
+        history.action,
+        AdminIntent::SetChannelHistory(channel(DISCUSSION), HistoryMode::SinceJoin)
     );
 }
 

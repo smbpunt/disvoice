@@ -81,6 +81,7 @@ impl LayoutEdit {
             | ClientMessage::MarkRead { .. }
             | ClientMessage::Kick { .. }
             | ClientMessage::Ban { .. }
+            | ClientMessage::Unban { .. }
             | ClientMessage::SetRole { .. }
             | ClientMessage::SetServerName { .. }
             | ClientMessage::SetServerPassword { .. } => return None,

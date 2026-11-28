@@ -7,14 +7,17 @@ mod moderation;
 use std::collections::HashMap;
 
 use disvoice_protocol::{
-    AdminToken, BanExpiry, CategoryId, CategoryInfo, ChannelAudience, ChannelId, ChannelInfo,
-    HistoryMode, Id, Nickname, NicknameKey, Position, PublicKey, Role, Timestamp, UserId,
+    AdminToken, BanExpiry, Bitrate, CategoryId, CategoryInfo, ChannelAudience, ChannelId,
+    ChannelInfo, HistoryMode, Id, Nickname, NicknameKey, Position, PublicKey, Role, Timestamp,
+    UserId,
 };
 
 use super::StoreError;
 use crate::auth::admin_token::AdminTokenStore;
-use crate::auth::login::{BanLookup, UserLookup, UserRecord, UserWriter};
+use crate::auth::login::{BanLookup, RoleLookup, UserLookup, UserRecord, UserWriter};
 use crate::bootstrap::{BootstrapStore, InitialLayout, InitialSettings, NewChannel};
+use crate::config::MaxUsers;
+use crate::moderation::AdminKeys;
 use crate::rights::HistoryFloor;
 use crate::server_info::{Layout, LayoutStore, ServerSettings, SettingsStore};
 
@@ -22,7 +25,8 @@ use crate::server_info::{Layout, LayoutStore, ServerSettings, SettingsStore};
 #[derive(Debug, Default)]
 pub(crate) struct MemoryStore {
     users: Vec<UserRecord>,
-    bans: Vec<(UserId, BanExpiry)>,
+    admin_keys: Vec<PublicKey>,
+    bans: Vec<(PublicKey, BanExpiry)>,
     settings: Option<ServerSettings>,
     admin_token: Option<AdminToken>,
     layout: Layout,
@@ -41,14 +45,28 @@ impl MemoryStore {
         }
     }
 
-    /// Bannit un utilisateur.
-    pub(crate) fn ban(&mut self, user: UserId, expiry: BanExpiry) {
-        self.bans.push((user, expiry));
+    /// Bannit une identité, connue ou non.
+    pub(crate) fn ban(&mut self, key: PublicKey, expiry: BanExpiry) {
+        self.bans.push((key, expiry));
     }
 
-    /// Rôle enregistré d'un utilisateur.
+    /// Déclare une clé admin, connue ou non.
+    pub(crate) fn declare_admin(&mut self, key: PublicKey) {
+        self.admin_keys.push(key);
+    }
+
+    /// Rôle d'un utilisateur connu, d'après les clés admins.
     pub(crate) fn role_of(&self, user: UserId) -> Option<Role> {
-        self.users.iter().find(|u| u.id == user).map(|u| u.role)
+        let key = self.users.iter().find(|u| u.id == user)?.public_key;
+        Some(self.role_by_key(&key))
+    }
+
+    fn role_by_key(&self, key: &PublicKey) -> Role {
+        if self.admin_keys.contains(key) {
+            Role::Admin
+        } else {
+            Role::Member
+        }
     }
 
     fn next_id<M>(count: usize) -> Result<Id<M>, StoreError> {
@@ -101,7 +119,6 @@ impl UserWriter for MemoryStore {
             id: Self::next_id(self.users.len())?,
             public_key: *key,
             nickname: nickname.clone(),
-            role: Role::Member,
             history_floor: HistoryFloor::new(self.last_message_id()),
         };
         self.users.push(user.clone());
@@ -121,12 +138,18 @@ impl UserWriter for MemoryStore {
     }
 }
 
+impl RoleLookup for MemoryStore {
+    fn role_of_key(&self, key: &PublicKey) -> Result<Role, StoreError> {
+        Ok(self.role_by_key(key))
+    }
+}
+
 impl BanLookup for MemoryStore {
-    fn ban_of(&self, user: UserId) -> Result<Option<BanExpiry>, StoreError> {
+    fn ban_of(&self, key: &PublicKey) -> Result<Option<BanExpiry>, StoreError> {
         Ok(self
             .bans
             .iter()
-            .find(|(id, _)| *id == user)
+            .find(|(banned, _)| banned == key)
             .map(|(_, expiry)| *expiry))
     }
 }
@@ -136,12 +159,17 @@ impl AdminTokenStore for MemoryStore {
         Ok(self.admin_token)
     }
 
-    fn consume_admin_token(&mut self, user: UserId) -> Result<(), StoreError> {
+    fn consume_admin_token(&mut self, user: UserId, now: Timestamp) -> Result<(), StoreError> {
         self.admin_token = None;
-        if let Some(record) = self.users.iter_mut().find(|u| u.id == user) {
-            record.role = Role::Admin;
+        let key = self
+            .users
+            .iter()
+            .find(|u| u.id == user)
+            .map(|u| u.public_key);
+        match key {
+            Some(key) => self.add_admin_key(&key, now),
+            None => Ok(()),
         }
-        Ok(())
     }
 }
 
@@ -158,6 +186,8 @@ impl BootstrapStore for MemoryStore {
         self.settings = Some(ServerSettings {
             name: settings.name.clone(),
             password: settings.password.clone(),
+            max_users: MaxUsers::DEFAULT,
+            default_bitrate: Bitrate::DEFAULT,
         });
         self.admin_token = Some(settings.admin_token);
         self.push_channels(None, &layout.channels)?;

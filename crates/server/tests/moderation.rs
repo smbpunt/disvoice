@@ -119,6 +119,52 @@ async fn permanent_ban_follows_the_identity() {
     server.shutdown().await;
 }
 
+/// F90 : `unban` lève le bannissement d'une identité, qui peut revenir
+/// aussitôt ; il est refusé à un membre, et une clé non bannie répond
+/// `not_found`.
+#[tokio::test]
+async fn unban_lets_the_identity_back_and_is_refused_to_members() {
+    let data = tempfile::tempdir().unwrap();
+    let admin = Client::new();
+    let server = start_server(config_with_admin(&admin, ""), data.path()).await;
+    let mut chief = admin
+        .connect(server.local_addr(), "chef", None)
+        .await
+        .unwrap();
+    let target = Client::new();
+    let victim = target
+        .connect(server.local_addr(), "cible", None)
+        .await
+        .unwrap();
+    let key = target.identity.public_key();
+    chief
+        .ban(victim.welcome().user_id, BanDuration::Permanent)
+        .await
+        .unwrap();
+    let refused_while_banned = target.connect(server.local_addr(), "cible", None).await;
+    assert!(matches!(
+        refused(refused_while_banned),
+        ErrorCode::Banned { .. }
+    ));
+
+    let mut member = Client::new()
+        .connect(server.local_addr(), "membre", None)
+        .await
+        .unwrap();
+    assert_eq!(rejection(member.unban(key).await), ErrorCode::Forbidden);
+    let still_banned = target.connect(server.local_addr(), "cible", None).await;
+    assert!(matches!(refused(still_banned), ErrorCode::Banned { .. }));
+
+    chief.unban(key).await.unwrap();
+    let back = target
+        .connect(server.local_addr(), "cible", None)
+        .await
+        .unwrap();
+    assert_eq!(back.welcome().role, Role::Member);
+    assert_eq!(rejection(chief.unban(key).await), ErrorCode::NotFound);
+    server.shutdown().await;
+}
+
 /// F41 : un bannissement à durée expire (horloge manuelle).
 #[tokio::test]
 async fn temporary_ban_expires() {
@@ -162,7 +208,8 @@ async fn temporary_ban_expires() {
 }
 
 /// Promotion et rétrogradation : diffusées, persistées, effectives. Un admin
-/// du fichier de configuration reste admin.
+/// déclaré par le fichier se rétrograde comme les autres ; le dernier admin
+/// ne peut pas l'être (`invalid_state`).
 #[tokio::test]
 async fn roles_are_promoted_demoted_and_persisted() {
     let data = tempfile::tempdir().unwrap();
@@ -195,13 +242,29 @@ async fn roles_are_promoted_demoted_and_persisted() {
         .unwrap();
     assert_eq!(alice.welcome().role, Role::Admin);
 
-    // Le fichier l'emporte : le chef reste admin malgré sa rétrogradation.
+    // Le fichier n'impose plus rien : le chef rétrogradé devient membre.
     alice.set_role(chief_id, Role::Member).await.unwrap();
-    let still_admin = ServerMessage::RoleChanged {
+    let chief_demoted = ServerMessage::RoleChanged {
+        user_id: chief_id,
+        role: Role::Member,
+    };
+    wait_for(&mut chief, |m| *m == chief_demoted).await;
+    assert_eq!(
+        rejection(chief.create_category(category()).await),
+        ErrorCode::Forbidden
+    );
+    // Dernier admin : il ne peut pas être rétrogradé.
+    assert_eq!(
+        rejection(alice.set_role(alice_id, Role::Member).await),
+        ErrorCode::InvalidState
+    );
+    alice.create_category(category()).await.unwrap();
+    alice.set_role(chief_id, Role::Admin).await.unwrap();
+    let chief_promoted = ServerMessage::RoleChanged {
         user_id: chief_id,
         role: Role::Admin,
     };
-    wait_for(&mut chief, |m| *m == still_admin).await;
+    wait_for(&mut chief, |m| *m == chief_promoted).await;
     chief.create_category(category()).await.unwrap();
 
     chief.set_role(alice_id, Role::Member).await.unwrap();

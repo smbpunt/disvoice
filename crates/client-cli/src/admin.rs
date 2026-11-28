@@ -1,4 +1,4 @@
-//! Sous-commande `admin` : modération et réglages du serveur (F40, F41),
+//! Sous-commande `admin` : modération et réglages du serveur (F40, F41, F90),
 //! réservés aux admins.
 
 use std::path::Path;
@@ -6,7 +6,7 @@ use std::path::Path;
 use anyhow::Context;
 use clap::{Subcommand, ValueEnum};
 use disvoice_client_core::Connection;
-use disvoice_protocol::{BanDuration, BanSeconds, Role, ServerName, ServerPassword};
+use disvoice_protocol::{BanDuration, BanSeconds, PublicKey, Role, ServerName, ServerPassword};
 
 use crate::ServerArgs;
 use crate::online::{id, with_connection};
@@ -43,6 +43,11 @@ pub(crate) enum AdminCommand {
         /// Durée du bannissement ; définitif si absent.
         #[arg(long)]
         seconds: Option<u64>,
+    },
+    /// Lève le bannissement d'une identité (F90).
+    Unban {
+        /// Clé publique de l'identité, en hexadécimal.
+        public_key: String,
     },
     /// Promeut ou rétrograde un utilisateur.
     SetRole {
@@ -87,6 +92,10 @@ async fn execute(connection: &mut Connection, command: AdminCommand) -> anyhow::
                 None => BanDuration::Permanent,
             };
             connection.ban(id(user)?, duration).await?;
+        }
+        AdminCommand::Unban { public_key } => {
+            let key = PublicKey::from_hex(&public_key).context("clé publique invalide")?;
+            connection.unban(key).await?;
         }
         AdminCommand::SetRole { user, role } => connection.set_role(id(user)?, role.into()).await?,
         AdminCommand::SetServerName { name } => {

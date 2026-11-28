@@ -110,6 +110,9 @@ fn users_roles_and_server_settings_follow_events() {
     });
     assert_eq!(state.name(), &name);
     assert_eq!(state.access(), ServerAccess::PasswordProtected);
+    let bitrate = Bitrate::from_kbps(96).unwrap();
+    state.apply(&ServerMessage::DefaultBitrateChanged { bitrate });
+    assert_eq!(state.default_bitrate(), bitrate);
 }
 
 #[test]

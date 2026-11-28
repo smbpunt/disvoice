@@ -6,6 +6,7 @@ use disvoice_protocol::{
 };
 
 use crate::auth::password::{self, PasswordDigest};
+use crate::config::MaxUsers;
 use crate::rights;
 use crate::storage::StoreError;
 
@@ -16,6 +17,10 @@ pub(crate) struct ServerSettings {
     pub(crate) name: ServerName,
     /// Mot de passe haché ; `None` pour un serveur public.
     pub(crate) password: Option<PasswordDigest>,
+    /// Nombre maximum d'utilisateurs connectés, relu à chaque connexion.
+    pub(crate) max_users: MaxUsers,
+    /// Débit des nouveaux canaux vocaux.
+    pub(crate) default_bitrate: Bitrate,
 }
 
 /// Catégories et canaux, triés pour l'affichage.
@@ -52,8 +57,6 @@ pub(crate) struct ServerView {
     pub(crate) voice_states: Vec<VoiceState>,
     /// Non-lus de la session, tous canaux confondus.
     pub(crate) unread: Vec<UnreadCount>,
-    /// Débit des nouveaux canaux vocaux.
-    pub(crate) default_bitrate: Bitrate,
 }
 
 /// État envoyé dans `welcome` et `view_refreshed` : seuls les canaux que
@@ -74,7 +77,7 @@ pub(crate) fn snapshot(role: Role, view: ServerView) -> ServerSnapshot {
     ServerSnapshot {
         name: view.settings.name.clone(),
         access: password::access(view.settings.password.as_ref()),
-        default_bitrate: view.default_bitrate,
+        default_bitrate: view.settings.default_bitrate,
         categories: layout.categories,
         channels: layout.channels,
         users: view.users,
@@ -106,6 +109,8 @@ mod tests {
             settings: ServerSettings {
                 name: ServerName::new("s").unwrap(),
                 password: None,
+                max_users: MaxUsers::DEFAULT,
+                default_bitrate: Bitrate::DEFAULT,
             },
             layout: Layout {
                 categories: Vec::new(),
@@ -127,7 +132,6 @@ mod tests {
                     count: 1,
                 })
                 .to_vec(),
-            default_bitrate: Bitrate::DEFAULT,
         };
         let member = snapshot(Role::Member, view.clone());
         assert_eq!(member.channels.len(), 1);

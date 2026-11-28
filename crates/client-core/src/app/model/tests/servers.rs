@@ -116,6 +116,11 @@ fn refused_additions_explain_why_and_are_dropped() {
             ConnectionStatus::Stopped(StopReason::Refused(ErrorCode::WrongPassword)),
             "Mot de passe du serveur incorrect",
         ),
+        // F66 : serveur protégé, aucun mot de passe saisi.
+        (
+            ConnectionStatus::Stopped(StopReason::Refused(ErrorCode::PasswordRequired)),
+            "Serveur protégé par mot de passe. Veuillez le saisir.",
+        ),
         (
             ConnectionStatus::Stopped(StopReason::Refused(ErrorCode::NicknameTaken)),
             "Ce pseudo est lié à une autre identité sur ce serveur",
@@ -246,6 +251,35 @@ fn wrong_password_at_startup_asks_for_it() {
     assert!(matches!(harness.view().modal, Some(ModalView::Password(_))));
 }
 
+/// Raison affichée dans la fenêtre de mot de passe.
+fn prompt_reason(harness: &Harness) -> String {
+    match harness.view().modal {
+        Some(ModalView::Password(prompt)) => prompt.reason,
+        other => panic!("mot de passe attendu, reçu {other:?}"),
+    }
+}
+
+/// F66 : la fenêtre de mot de passe distingue le mot de passe absent du
+/// mot de passe faux.
+#[test]
+fn password_window_says_whether_it_was_missing_or_wrong() {
+    let mut harness = Harness::new();
+    harness
+        .model
+        .server_added(saved("prive.example.org"), Origin::Saved, Ok(ServerId(1)));
+    let missing = StopReason::Refused(ErrorCode::PasswordRequired);
+    status(&mut harness, 1, ConnectionStatus::Stopped(missing));
+    assert_eq!(
+        prompt_reason(&harness),
+        "Serveur protégé par mot de passe. Veuillez le saisir."
+    );
+    harness.intent(Intent::Edit(Field::PromptPassword, "faux".into()));
+    harness.intent(Intent::ConfirmPassword);
+    let wrong = StopReason::Refused(ErrorCode::WrongPassword);
+    status(&mut harness, 1, ConnectionStatus::Stopped(wrong));
+    assert_eq!(prompt_reason(&harness), "Mot de passe du serveur incorrect");
+}
+
 #[test]
 fn reconnection_in_progress_is_visible_over_the_last_state() {
     let mut harness = Harness::new();
@@ -286,12 +320,26 @@ fn several_servers_stay_connected_and_switch() {
     assert!(harness.view().servers[1].selected);
 }
 
+/// F70 : retirer un serveur demande une confirmation ; annulé, rien ne
+/// change ; confirmé, le serveur est oublié.
 #[test]
-fn removing_a_server_forgets_it() {
+fn removing_a_server_is_confirmed_then_forgets_it() {
     let mut harness = Harness::new();
     harness.connect(1, "Un", Role::Member);
     harness.connect(2, "Deux", Role::Member);
-    let commands = harness.intent(Intent::RemoveServer(ServerId(1)));
+    assert!(harness.intent(Intent::RemoveServer(ServerId(1))).is_empty());
+    let Some(ModalView::RemoveServer(confirm)) = harness.view().modal else {
+        panic!("confirmation attendue");
+    };
+    assert!(confirm.question.contains("« Un »"), "{}", confirm.question);
+    // Bloquante : rien d'autre ne passe, Échap annule.
+    assert!(harness.intent(Intent::SelectServer(ServerId(2))).is_empty());
+    assert!(harness.intent(Intent::Cancel).is_empty());
+    assert_eq!(harness.view().modal, None);
+    assert_eq!(harness.view().servers.len(), 2);
+    assert!(harness.intent(Intent::ConfirmRemoveServer).is_empty());
+    harness.intent(Intent::RemoveServer(ServerId(1)));
+    let commands = harness.intent(Intent::ConfirmRemoveServer);
     assert!(matches!(
         commands.as_slice(),
         [Command::Remove(ServerId(1)), Command::SaveServers(list)] if list.iter().count() == 1

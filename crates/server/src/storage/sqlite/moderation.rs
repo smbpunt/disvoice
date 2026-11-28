@@ -1,14 +1,15 @@
-//! Rôles, bannissements et réglages modifiés par les admins.
+//! Clés admins, bannissements et réglages modifiés par les admins.
 
-use disvoice_protocol::{BanExpiry, Role, ServerName, UserId};
+use disvoice_protocol::{BanExpiry, Bitrate, PublicKey, ServerName, Timestamp, UserId};
 use rusqlite::params;
 
-use super::users::role_to_sql;
+use super::users::{expiry_from_sql, key_from_sql};
 use super::{SqliteStore, id_to_sql};
-use crate::administration::SettingsWriter;
+use crate::administration::{LimitsWriter, SettingsWriter};
 use crate::auth::login::UserRecord;
 use crate::auth::password::PasswordDigest;
-use crate::moderation::{BanRecord, BanWriter, RoleWriter, UserDirectory};
+use crate::config::MaxUsers;
+use crate::moderation::{AdminKeys, BanList, BanRecord, BanWriter, KeyBan, UserDirectory};
 use crate::storage::StoreError;
 
 impl UserDirectory for SqliteStore {
@@ -17,11 +18,28 @@ impl UserDirectory for SqliteStore {
     }
 }
 
-impl RoleWriter for SqliteStore {
-    fn set_role(&mut self, user: UserId, role: Role) -> Result<(), StoreError> {
+impl AdminKeys for SqliteStore {
+    fn admin_keys(&self) -> Result<Vec<PublicKey>, StoreError> {
+        let mut statement = self
+            .connection
+            .prepare_cached("SELECT public_key FROM admin_keys ORDER BY public_key")?;
+        let rows = statement.query_map([], |row| row.get::<_, Vec<u8>>(0))?;
+        rows.map(|bytes| key_from_sql(bytes?)).collect()
+    }
+
+    fn add_admin_key(&mut self, key: &PublicKey, now: Timestamp) -> Result<(), StoreError> {
         self.connection.execute(
-            "UPDATE users SET role = ?2 WHERE id = ?1",
-            params![id_to_sql(user)?, role_to_sql(role)],
+            "INSERT INTO admin_keys (public_key, added_at) VALUES (?1, ?2)
+             ON CONFLICT (public_key) DO NOTHING",
+            params![key.as_bytes().as_slice(), now.0],
+        )?;
+        Ok(())
+    }
+
+    fn remove_admin_key(&mut self, key: &PublicKey) -> Result<(), StoreError> {
+        self.connection.execute(
+            "DELETE FROM admin_keys WHERE public_key = ?1",
+            [key.as_bytes().as_slice()],
         )?;
         Ok(())
     }
@@ -33,19 +51,47 @@ impl BanWriter for SqliteStore {
             BanExpiry::Permanent => None,
             BanExpiry::Until { at } => Some(at.0),
         };
+        let banned_by = ban.banned_by.map(id_to_sql).transpose()?;
         self.connection.execute(
-            "INSERT INTO bans (user_id, banned_by, created_at, expires_at)
+            "INSERT INTO bans (public_key, banned_by, created_at, expires_at)
              VALUES (?1, ?2, ?3, ?4)
-             ON CONFLICT (user_id) DO UPDATE SET banned_by = excluded.banned_by,
+             ON CONFLICT (public_key) DO UPDATE SET banned_by = excluded.banned_by,
              created_at = excluded.created_at, expires_at = excluded.expires_at",
             params![
-                id_to_sql(ban.user_id)?,
-                id_to_sql(ban.banned_by)?,
+                ban.public_key.as_bytes().as_slice(),
+                banned_by,
                 ban.created_at.0,
                 expires_at
             ],
         )?;
         Ok(())
+    }
+
+    fn remove_ban(&mut self, key: &PublicKey) -> Result<bool, StoreError> {
+        let removed = self.connection.execute(
+            "DELETE FROM bans WHERE public_key = ?1",
+            [key.as_bytes().as_slice()],
+        )?;
+        Ok(removed > 0)
+    }
+}
+
+impl BanList for SqliteStore {
+    fn bans(&self) -> Result<Vec<KeyBan>, StoreError> {
+        let mut statement = self
+            .connection
+            .prepare_cached("SELECT public_key, expires_at FROM bans ORDER BY public_key")?;
+        let rows = statement.query_map([], |row| {
+            Ok((row.get::<_, Vec<u8>>(0)?, row.get::<_, Option<i64>>(1)?))
+        })?;
+        rows.map(|row| {
+            let (key, expires_at) = row?;
+            Ok(KeyBan {
+                public_key: key_from_sql(key)?,
+                expiry: expiry_from_sql(expires_at),
+            })
+        })
+        .collect()
     }
 }
 
@@ -62,6 +108,24 @@ impl SettingsWriter for SqliteStore {
         self.connection.execute(
             "UPDATE settings SET password_hash = ?1 WHERE id = 1",
             [digest.map(PasswordDigest::as_str)],
+        )?;
+        Ok(())
+    }
+}
+
+impl LimitsWriter for SqliteStore {
+    fn set_max_users(&mut self, max_users: MaxUsers) -> Result<(), StoreError> {
+        self.connection.execute(
+            "UPDATE settings SET max_users = ?1 WHERE id = 1",
+            [max_users.value()],
+        )?;
+        Ok(())
+    }
+
+    fn set_default_bitrate(&mut self, bitrate: Bitrate) -> Result<(), StoreError> {
+        self.connection.execute(
+            "UPDATE settings SET default_bitrate_kbps = ?1 WHERE id = 1",
+            [bitrate.kbps()],
         )?;
         Ok(())
     }

@@ -11,9 +11,10 @@ use tokio::sync::{mpsc, oneshot};
 
 use super::transport::{Incoming, Ws, receive, send};
 use super::{AttemptEvent, Context, internal};
-use crate::auth::login::{ConfigAdmin, LoggedIn, LoginError, LoginRequest, login};
+use crate::auth::login::{LoggedIn, LoginError, LoginRequest, login};
 use crate::auth::password::{self, PasswordCheck};
 use crate::auth::signature::verify_challenge;
+use crate::config::MaxUsers;
 use crate::hub::{OUTBOX_CAPACITY, OnlineSession, Outbox, Ticket};
 use crate::random;
 use crate::rights::Viewer;
@@ -170,7 +171,7 @@ async fn admit(
         .map_err(|_| ErrorCode::AuthenticationFailed)?;
     check_password(settings, request.password).await?;
     let user = log_in(context, request.public_key, request.nickname).await?;
-    let (ticket, outbox) = register(context, &user).await?;
+    let (ticket, outbox) = register(context, &user, settings.max_users).await?;
     let viewer = Viewer {
         role: user.role,
         history_floor: user.history_floor,
@@ -201,10 +202,12 @@ async fn admit(
     })
 }
 
-/// Inscrit la session au registre ; refuse si le serveur est plein.
+/// Inscrit la session au registre ; refuse si le serveur est plein. La
+/// limite est celle lue en base pour cette connexion : elle change à chaud.
 async fn register(
     context: &Context,
     user: &LoggedIn,
+    max_users: MaxUsers,
 ) -> Result<(Ticket, mpsc::Receiver<ServerMessage>), ErrorCode> {
     let (outbox, receiver): (Outbox, _) = mpsc::channel(OUTBOX_CAPACITY);
     let session = OnlineSession {
@@ -217,7 +220,7 @@ async fn register(
     };
     let ticket = context
         .hub
-        .join(session, outbox)
+        .join(session, outbox, max_users)
         .await
         .map_err(internal)?
         .map_err(|_| ErrorCode::ServerFull)?;
@@ -246,15 +249,9 @@ async fn log_in(
     public_key: PublicKey,
     nickname: Nickname,
 ) -> Result<LoggedIn, ErrorCode> {
-    let config_admin = if context.config.is_admin_key(&public_key) {
-        ConfigAdmin::Listed
-    } else {
-        ConfigAdmin::NotListed
-    };
     let request = LoginRequest {
         public_key,
         nickname,
-        config_admin,
         now: context.clock.now(),
     };
     let result = context

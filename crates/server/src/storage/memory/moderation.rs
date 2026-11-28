@@ -1,13 +1,21 @@
-//! Rôles, bannissements et réglages en mémoire.
+//! Clés admins, bannissements et réglages en mémoire.
 
-use disvoice_protocol::{Role, ServerName, UserId};
+use disvoice_protocol::{Bitrate, PublicKey, ServerName, Timestamp, UserId};
 
 use super::MemoryStore;
-use crate::administration::SettingsWriter;
+use crate::administration::{LimitsWriter, SettingsWriter};
 use crate::auth::login::UserRecord;
 use crate::auth::password::PasswordDigest;
-use crate::moderation::{BanRecord, BanWriter, RoleWriter, UserDirectory};
+use crate::config::MaxUsers;
+use crate::moderation::{AdminKeys, BanList, BanRecord, BanWriter, KeyBan, UserDirectory};
+use crate::server_info::ServerSettings;
 use crate::storage::StoreError;
+
+impl MemoryStore {
+    fn settings_mut(&mut self) -> Result<&mut ServerSettings, StoreError> {
+        self.settings.as_mut().ok_or(StoreError::NotInitialized)
+    }
+}
 
 impl UserDirectory for MemoryStore {
     fn user_by_id(&self, id: UserId) -> Result<Option<UserRecord>, StoreError> {
@@ -15,33 +23,75 @@ impl UserDirectory for MemoryStore {
     }
 }
 
-impl RoleWriter for MemoryStore {
-    fn set_role(&mut self, user: UserId, role: Role) -> Result<(), StoreError> {
-        if let Some(record) = self.users.iter_mut().find(|record| record.id == user) {
-            record.role = role;
+impl AdminKeys for MemoryStore {
+    fn admin_keys(&self) -> Result<Vec<PublicKey>, StoreError> {
+        let mut keys = self.admin_keys.clone();
+        keys.sort_by_key(|key| *key.as_bytes());
+        Ok(keys)
+    }
+
+    fn add_admin_key(&mut self, key: &PublicKey, _: Timestamp) -> Result<(), StoreError> {
+        if !self.admin_keys.contains(key) {
+            self.admin_keys.push(*key);
         }
+        Ok(())
+    }
+
+    fn remove_admin_key(&mut self, key: &PublicKey) -> Result<(), StoreError> {
+        self.admin_keys.retain(|admin| admin != key);
         Ok(())
     }
 }
 
 impl BanWriter for MemoryStore {
     fn record_ban(&mut self, ban: &BanRecord) -> Result<(), StoreError> {
-        self.bans.retain(|(user, _)| *user != ban.user_id);
-        self.bans.push((ban.user_id, ban.expiry));
+        self.bans.retain(|(key, _)| *key != ban.public_key);
+        self.bans.push((ban.public_key, ban.expiry));
         Ok(())
+    }
+
+    fn remove_ban(&mut self, key: &PublicKey) -> Result<bool, StoreError> {
+        let before = self.bans.len();
+        self.bans.retain(|(banned, _)| banned != key);
+        Ok(self.bans.len() < before)
+    }
+}
+
+impl BanList for MemoryStore {
+    fn bans(&self) -> Result<Vec<KeyBan>, StoreError> {
+        let mut bans: Vec<KeyBan> = self
+            .bans
+            .iter()
+            .map(|(public_key, expiry)| KeyBan {
+                public_key: *public_key,
+                expiry: *expiry,
+            })
+            .collect();
+        bans.sort_by_key(|ban| *ban.public_key.as_bytes());
+        Ok(bans)
     }
 }
 
 impl SettingsWriter for MemoryStore {
     fn set_server_name(&mut self, name: &ServerName) -> Result<(), StoreError> {
-        let settings = self.settings.as_mut().ok_or(StoreError::NotInitialized)?;
-        settings.name = name.clone();
+        self.settings_mut()?.name = name.clone();
         Ok(())
     }
 
     fn set_server_password(&mut self, digest: Option<&PasswordDigest>) -> Result<(), StoreError> {
-        let settings = self.settings.as_mut().ok_or(StoreError::NotInitialized)?;
-        settings.password = digest.cloned();
+        self.settings_mut()?.password = digest.cloned();
+        Ok(())
+    }
+}
+
+impl LimitsWriter for MemoryStore {
+    fn set_max_users(&mut self, max_users: MaxUsers) -> Result<(), StoreError> {
+        self.settings_mut()?.max_users = max_users;
+        Ok(())
+    }
+
+    fn set_default_bitrate(&mut self, bitrate: Bitrate) -> Result<(), StoreError> {
+        self.settings_mut()?.default_bitrate = bitrate;
         Ok(())
     }
 }

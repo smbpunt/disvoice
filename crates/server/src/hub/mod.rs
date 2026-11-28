@@ -9,6 +9,7 @@ mod scope;
 use disvoice_protocol::{DisconnectReason, OnlineUser, Role, ServerMessage, UserId};
 use tokio::sync::{mpsc, oneshot};
 
+use crate::config::MaxUsers;
 use crate::server_info::Layout;
 use roster::Roster;
 pub(crate) use roster::{OnlineSession, Outbox, ServerFull};
@@ -34,6 +35,7 @@ enum Command {
     Join {
         session: OnlineSession,
         outbox: Outbox,
+        max_users: MaxUsers,
         reply: oneshot::Sender<Result<Ticket, ServerFull>>,
     },
     Leave {
@@ -76,17 +78,20 @@ pub(crate) struct HubHandle {
 }
 
 impl HubHandle {
-    /// Inscrit une session authentifiée. Une session plus ancienne de la même
-    /// identité est remplacée.
+    /// Inscrit une session authentifiée si le serveur compte moins de
+    /// `max_users` sessions, limite lue en base à chaque connexion. Une
+    /// session plus ancienne de la même identité est remplacée.
     pub(crate) async fn join(
         &self,
         session: OnlineSession,
         outbox: Outbox,
+        max_users: MaxUsers,
     ) -> Result<Result<Ticket, ServerFull>, HubClosed> {
         let (reply, response) = oneshot::channel();
         self.send(Command::Join {
             session,
             outbox,
+            max_users,
             reply,
         })
         .await?;
@@ -168,9 +173,9 @@ impl HubHandle {
 }
 
 /// Démarre la tâche du registre avec la disposition courante des canaux.
-pub(crate) fn spawn(max_users: usize, layout: &Layout) -> HubHandle {
+pub(crate) fn spawn(layout: &Layout) -> HubHandle {
     let (commands, receiver) = mpsc::channel(COMMAND_CAPACITY);
-    tokio::spawn(run(receiver, Roster::new(max_users, layout)));
+    tokio::spawn(run(receiver, Roster::new(layout)));
     HubHandle { commands }
 }
 
@@ -185,8 +190,9 @@ fn handle(roster: &mut Roster, command: Command) {
         Command::Join {
             session,
             outbox,
+            max_users,
             reply,
-        } => handle_join(roster, session, outbox, reply),
+        } => handle_join(roster, session, outbox, max_users, reply),
         Command::Leave { user_id, serial } => {
             if roster.leave(user_id, serial) {
                 let message = ServerMessage::UserDisconnected { user_id };
@@ -225,11 +231,12 @@ fn handle_join(
     roster: &mut Roster,
     session: OnlineSession,
     outbox: Outbox,
+    max_users: MaxUsers,
     reply: oneshot::Sender<Result<Ticket, ServerFull>>,
 ) {
     let user = session.user.clone();
     let user_id = user.user_id;
-    let joined = match roster.join(session, outbox) {
+    let joined = match roster.join(session, outbox, max_users) {
         Ok(joined) => joined,
         Err(full) => {
             // Le demandeur a pu abandonner : rien à annuler.
@@ -274,18 +281,30 @@ mod tests {
         }
     }
 
-    fn hub(max_users: usize) -> HubHandle {
-        spawn(max_users, &Layout::default())
+    fn hub() -> HubHandle {
+        spawn(&Layout::default())
+    }
+
+    fn limit(value: u32) -> MaxUsers {
+        MaxUsers::new(value).unwrap()
     }
 
     #[tokio::test]
     async fn join_broadcasts_and_respects_max_users() {
-        let hub = hub(2);
+        let hub = hub();
         let (first_tx, mut first_rx) = mpsc::channel(8);
-        let ticket = hub.join(session(1), first_tx).await.unwrap().unwrap();
+        let ticket = hub
+            .join(session(1), first_tx, limit(2))
+            .await
+            .unwrap()
+            .unwrap();
         assert_eq!(ticket.users, vec![user(1)]);
         let (second_tx, _second_rx) = mpsc::channel(8);
-        let ticket = hub.join(session(2), second_tx).await.unwrap().unwrap();
+        let ticket = hub
+            .join(session(2), second_tx, limit(2))
+            .await
+            .unwrap()
+            .unwrap();
         assert_eq!(ticket.users.len(), 2);
         assert_eq!(
             first_rx.recv().await,
@@ -293,19 +312,40 @@ mod tests {
         );
         let (third_tx, _third_rx) = mpsc::channel(8);
         assert!(matches!(
-            hub.join(session(3), third_tx).await,
+            hub.join(session(3), third_tx, limit(2)).await,
             Ok(Err(ServerFull))
         ));
         assert_eq!(hub.sessions().await.unwrap(), [session(1), session(2)]);
+        // Limite relevée à chaud : la connexion suivante passe ; abaissée,
+        // elle ne déconnecte personne mais refuse les suivantes.
+        let (third_tx, _third_rx) = mpsc::channel(8);
+        assert!(
+            hub.join(session(3), third_tx, limit(3))
+                .await
+                .unwrap()
+                .is_ok()
+        );
+        let (fourth_tx, _fourth_rx) = mpsc::channel(8);
+        let refused = hub.join(session(4), fourth_tx, limit(1)).await;
+        assert!(matches!(refused, Ok(Err(ServerFull))));
+        assert_eq!(hub.sessions().await.unwrap().len(), 3);
     }
 
     #[tokio::test]
     async fn new_session_replaces_old_one() {
-        let hub = hub(1);
+        let hub = hub();
         let (old_tx, mut old_rx) = mpsc::channel(8);
-        let old = hub.join(session(1), old_tx).await.unwrap().unwrap();
+        let old = hub
+            .join(session(1), old_tx, limit(1))
+            .await
+            .unwrap()
+            .unwrap();
         let (new_tx, mut new_rx) = mpsc::channel(8);
-        let new = hub.join(session(1), new_tx).await.unwrap().unwrap();
+        let new = hub
+            .join(session(1), new_tx, limit(1))
+            .await
+            .unwrap()
+            .unwrap();
         let reason = DisconnectReason::SessionReplaced;
         assert_eq!(
             old_rx.recv().await,
@@ -324,9 +364,9 @@ mod tests {
 
     #[tokio::test]
     async fn shutdown_disconnects_everyone() {
-        let hub = hub(5);
+        let hub = hub();
         let (tx, mut rx) = mpsc::channel(8);
-        hub.join(session(1), tx).await.unwrap().unwrap();
+        hub.join(session(1), tx, limit(2)).await.unwrap().unwrap();
         hub.shutdown().await.unwrap();
         let reason = DisconnectReason::ServerShutdown;
         assert_eq!(

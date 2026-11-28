@@ -58,7 +58,11 @@ impl Panel {
     pub(crate) fn accepts(&self, intent: &Intent) -> bool {
         if matches!(
             intent,
-            Intent::Cancel | Intent::ToggleMic | Intent::ToggleDeafen | Intent::LeaveVoice
+            Intent::Cancel
+                | Intent::DismissOutside
+                | Intent::ToggleMic
+                | Intent::ToggleDeafen
+                | Intent::LeaveVoice
         ) {
             return true;
         }

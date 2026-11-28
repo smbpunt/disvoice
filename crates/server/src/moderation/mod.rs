@@ -1,23 +1,24 @@
-//! Modération (F41, tableau des rôles) : expulsion, bannissement par
-//! identité, promotion et rétrogradation. Réservée aux admins.
+//! Modération (F41, F90, tableau des rôles) : expulsion, bannissement et
+//! débannissement par identité, promotion et rétrogradation. Réservée aux
+//! admins.
 
 mod store;
 
-use disvoice_protocol::{BanDuration, DisconnectReason, ErrorCode, Role, UserId};
+use disvoice_protocol::{BanDuration, DisconnectReason, ErrorCode, PublicKey, Role, UserId};
 
-pub(crate) use store::{BanRecord, BanWriter, RoleWriter, UserDirectory};
+pub(crate) use store::{AdminKeys, BanList, BanRecord, BanWriter, KeyBan, UserDirectory};
 
-use crate::auth::login::{ConfigAdmin, effective_role};
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 use crate::rights::{Action, authorize};
-use store::TargetError;
+use store::{BanTerms, ModerationError};
 
-impl From<TargetError> for ErrorCode {
-    fn from(error: TargetError) -> Self {
+impl From<ModerationError> for ErrorCode {
+    fn from(error: ModerationError) -> Self {
         match error {
-            TargetError::NotFound => ErrorCode::NotFound,
-            TargetError::Store(error) => internal(error),
+            ModerationError::NotFound => ErrorCode::NotFound,
+            ModerationError::LastAdmin => ErrorCode::InvalidState,
+            ModerationError::Store(error) => internal(error),
         }
     }
 }
@@ -51,7 +52,7 @@ pub(crate) async fn kick(
 
 /// `ban` : bannit l'identité (F41), définitivement ou pour une durée ; si
 /// elle est connectée, elle reçoit `disconnected` (`banned`). Le refus à la
-/// reconnexion est fait par `auth::login`.
+/// reconnexion est fait par `auth::login`, d'après la clé.
 pub(crate) async fn ban(
     context: &Context,
     caller: Caller,
@@ -61,20 +62,19 @@ pub(crate) async fn ban(
     authorize(caller.role, Action::Moderate)?;
     ensure_other(caller.user_id, target)?;
     let now = context.clock.now();
-    let record = BanRecord {
-        user_id: target,
+    let terms = BanTerms {
         banned_by: caller.user_id,
         created_at: now,
         expiry: duration.expiry_from(now),
     };
     context
         .database
-        .call(move |db| store::ban(db, &record))
+        .call(move |db| store::ban(db, target, terms))
         .await
         .map_err(internal)??;
     tracing::info!("utilisateur {target} banni par {}", caller.user_id);
     let reason = DisconnectReason::Banned {
-        expiry: record.expiry,
+        expiry: terms.expiry,
     };
     // Une cible hors ligne sera refusée à sa prochaine connexion.
     context
@@ -85,10 +85,31 @@ pub(crate) async fn ban(
         .map_err(internal)
 }
 
-/// `set_role` : enregistre le rôle et diffuse `role_changed`. Un admin du
-/// fichier de configuration reste admin : c'est ce rôle effectif qui est
-/// diffusé. La cible reçoit `view_refreshed` ; rétrogradée, elle quitte
-/// d'abord un vocal réservé (F75).
+/// `unban` : lève le bannissement de cette identité (F90) ; elle peut
+/// revenir aussitôt. Clé non bannie : `not_found`.
+pub(crate) async fn unban(
+    context: &Context,
+    caller: Caller,
+    key: PublicKey,
+) -> Result<(), ErrorCode> {
+    authorize(caller.role, Action::Moderate)?;
+    context
+        .database
+        .call(move |db| store::unban(db, &key))
+        .await
+        .map_err(internal)??;
+    tracing::info!(
+        "bannissement de {} levé par {}",
+        key.to_hex(),
+        caller.user_id
+    );
+    Ok(())
+}
+
+/// `set_role` : la clé de la cible entre dans les admins ou en sort, puis
+/// `role_changed` est diffusé. Rétrograder le dernier admin : `invalid_state`.
+/// La cible reçoit `view_refreshed` ; rétrogradée, elle quitte d'abord un
+/// vocal réservé (F75).
 pub(crate) async fn set_role(
     context: &Context,
     caller: Caller,
@@ -96,18 +117,13 @@ pub(crate) async fn set_role(
     role: Role,
 ) -> Result<(), ErrorCode> {
     authorize(caller.role, Action::ManageRoles)?;
-    let key = context
+    let now = context.clock.now();
+    context
         .database
-        .call(move |db| store::set_role(db, target, role))
+        .call(move |db| store::set_role(db, target, role, now))
         .await
         .map_err(internal)??;
-    let listed = if context.config.is_admin_key(&key) {
-        ConfigAdmin::Listed
-    } else {
-        ConfigAdmin::NotListed
-    };
-    let effective = effective_role(role, listed);
-    crate::view::change_role(context, target, effective).await
+    crate::view::change_role(context, target, role).await
 }
 
 #[cfg(test)]
@@ -119,5 +135,17 @@ mod tests {
         let (me, other) = (UserId::new(1).unwrap(), UserId::new(2).unwrap());
         assert_eq!(ensure_other(me, me), Err(ErrorCode::InvalidState));
         assert_eq!(ensure_other(me, other), Ok(()));
+    }
+
+    #[test]
+    fn last_admin_is_an_invalid_state() {
+        assert_eq!(
+            ErrorCode::from(ModerationError::LastAdmin),
+            ErrorCode::InvalidState
+        );
+        assert_eq!(
+            ErrorCode::from(ModerationError::NotFound),
+            ErrorCode::NotFound
+        );
     }
 }

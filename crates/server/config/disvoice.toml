@@ -45,11 +45,13 @@ max_users = 50
 # Chaque canal vocal peut ensuite avoir son propre débit, réglé par un admin.
 default_bitrate_kbps = 64
 
-# Identités qui sont toujours admins de ce serveur.
+# Identités déclarées admins de ce serveur, ajoutées aux admins à chaque
+# démarrage, même avant leur première connexion. Retirer une clé d'ici ne la
+# rétrograde pas : un admin le fait depuis le client.
 # Chaque entrée est la clé publique d'un utilisateur : 64 caractères
 # hexadécimaux (0-9, a-f), affichée par « disvoice-cli identity show » ou dans
 # le panneau « Identité » du client.
-# Liste vide : aucun admin imposé (utiliser le jeton admin du premier démarrage).
+# Liste vide : aucun admin ajouté (utiliser le jeton admin du premier démarrage).
 # Exemple : admins = ["3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c"]
 admins = []
 

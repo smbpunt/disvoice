@@ -170,7 +170,7 @@ Règles des étapes à deux agents :
 
 ### Étape 8 — État configurable et formulaires (2 agents)
 
-- [ ] **T11** — Admins et bannissements par clé publique, débannissement, réglages modifiables à chaud. F90 (côté serveur), socle de F76.
+- [x] **T11** — Admins et bannissements par clé publique, débannissement, réglages modifiables à chaud. F90 (côté serveur), socle de F76.
   - **Protocole** : requête `unban { public_key }` ; message `default_bitrate_changed { bitrate }`.
   - **Migration** `0003_keys_and_settings.sql` : table `admin_keys(public_key, added_at)` remplie depuis `users.role`, colonne `users.role` retirée ; table `bans` recréée avec la clé publique comme clé primaire ; `settings.max_users` et `settings.default_bitrate_kbps`.
   - **Serveur** : `auth/login.rs` (`ConfigAdmin` et `effective_role` disparaissent, le rôle vient de `admin_keys` ; bannissement vérifié par clé), `net/session.rs`, `moderation/mod.rs` et `moderation/store.rs` (`unban`, bannir une clé jamais vue), `storage/sqlite/` et `storage/memory/`, `net/mod.rs` (`Context.config` ne garde que le réseau), `net/handshake.rs` et `layout/mod.rs` (débit par défaut lu en base), `hub/` (maximum d'utilisateurs modifiable), `rights.rs`. Transition jusqu'à T14 : au démarrage, admins, maximum d'utilisateurs et débit par défaut du fichier V1 sont recopiés en base.
@@ -178,7 +178,7 @@ Règles des étapes à deux agents :
   - **Règle** : rétrograder le dernier admin répond `invalid_state`.
   - **Tests** : migration 0003 sur une base V1 avec admins et bannis ; clé admin déclarée avant sa première connexion ; dernier admin non rétrogradable ; bannissement d'une clé jamais vue ; `unban` et son refus à un membre (`moderation.rs`) ; maximum d'utilisateurs changé sans redémarrage ; `roles.rs` adapté.
   - **Dépend de** : T7, T9.
-- [ ] **T12** — Popups, formulaires, réglages de canal dans le client. F66 (affichage), F68–F72, F57 et F73 (interface).
+- [x] **T12** — Popups, formulaires, réglages de canal dans le client. F66 (affichage), F68–F72, F57 et F73 (interface).
   - **client-core** : `app/field_text.rs` (drapeau « modifié par l'utilisateur »), nouveau `app/dismiss.rs` (règle pure : cette popup se ferme-t-elle au clic extérieur ?), nouveau `app/focus.rs` (ordre des champs de chaque formulaire), `app/modal.rs` (confirmation du retrait, message F66), `app/model/input.rs`, `app/model/servers.rs`, `app/intent.rs` (`DismissOutside`, `FocusNext(Field)`, `FocusPrevious(Field)`), `app/panels/admin.rs` et `app/model/admin.rs` (historique et accès d'un canal).
   - **client** : `keys.rs` (Tab, Maj+Tab), `root.rs` (focus), `views/modals.rs` (clic sur le voile), `views/admin_lists.rs`, `text_input/`.
   - **Tests** (modèle, sans GPUI) : clic extérieur sur une popup intacte, modifiée, sur l'alerte d'empreinte ; Échap inchangé ; retrait confirmé ou annulé ; ordre Tab de chaque formulaire avec retour au premier champ ; Entrée par formulaire ; message F66 dans la fenêtre de mot de passe et dans l'ajout de serveur ; contre un vrai serveur : serveur protégé sans mot de passe (`app/runtime/tests/moderation.rs`), historique et accès réglés depuis l'application et vus par un second client (`app/runtime/tests/admin.rs`).
@@ -342,6 +342,13 @@ Le chef d'orchestre (session principale) ne code pas les tâches lui-même :
 - **T10** — Le menu du serveur est un menu déroulant sous son nom, que toute autre action referme. Quitter un onglet des réglages remet son état à zéro.
 - **T10** — Journaux : ligne la plus récente en haut, « Copier » copie les lignes affichées (filtrées), une ligne sans niveau prend celui de la précédente. Lecture toutes les 300 ms, à partir des 128 derniers Kio.
 - **T10** — Sans serveur, la page de réglages s'ouvre par un bouton « Réglages » de l'écran vide et de l'écran hors ligne (`main_area.rs`).
+- **T11** — Transition jusqu'à T14 : à chaque démarrage, les admins du fichier V1 s'ajoutent à la base (sans en retirer) et le maximum d'utilisateurs et le débit par défaut du fichier remplacent ceux de la base. Un admin du fichier rétrogradé depuis le client redevient donc admin au redémarrage, jusqu'à T14.
+- **T11** — Le maximum d'utilisateurs est relu en base à chaque connexion ; le changer ne déconnecte personne.
+- **T11** — `unban` passe par `Action::Moderate`. Débannir une clé non bannie répond `not_found` ; un bannissement expiré reste levable tant que sa ligne existe.
+- **T11, pour T13** — Le serveur n'envoie pas encore `default_bitrate_changed` : T13 l'ajoute aux effets de l'application d'une configuration. Aucune requête ne bannit une clé jamais vue ni ne change le maximum d'utilisateurs avant T13.
+- **T12** — Une saisie compte comme modifiée dès la première frappe, même effacée ensuite. Comptent aussi : un ajout de serveur en cours, un jeton envoyé, un renommage, un bannissement ou une confirmation ouverts dans l'administration.
+- **T12** — La confirmation du retrait d'un serveur n'a pas de champ : Entrée ne la valide pas, il faut cliquer « Retirer ». Un clic extérieur l'annule.
+- **T12** — En administration, aucun champ n'a le focus à l'ouverture ; la saisie qu'on vient d'ouvrir le reçoit. Historique et accès d'un canal se règlent par un bouton qui bascule.
 
 ## Ce qui ne pourra pas être vérifié automatiquement
 

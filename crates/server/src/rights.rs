@@ -90,7 +90,7 @@ pub(crate) enum Action {
     /// Créer, renommer, déplacer, supprimer canaux et catégories, régler
     /// leur débit, leur historique et leur accès.
     ManageChannels,
-    /// Expulser ou bannir un utilisateur.
+    /// Expulser, bannir ou débannir une identité (F41, F90).
     Moderate,
     /// Promouvoir ou rétrograder un admin.
     ManageRoles,

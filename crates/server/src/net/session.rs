@@ -12,7 +12,6 @@ use super::Context;
 use super::dispatch::{Caller, dispatch};
 use super::handshake::{self, Authenticated};
 use super::transport::{Incoming, Ws, receive, send, websocket_config};
-use crate::auth::login::effective_role;
 use crate::throttle::{Throttle, ThrottlePolicy};
 
 /// Délai pour établir TLS et WebSocket.
@@ -76,7 +75,7 @@ async fn answer(context: &Context, caller: Caller, frame: ClientFrame) -> Server
 fn caller_of(context: &Context, ws: &Ws, session: &Authenticated) -> Caller {
     let local_ip = match ws.get_ref().get_ref().0.local_addr() {
         Ok(local) => local.ip(),
-        Err(_) => context.config.network.bind_address,
+        Err(_) => context.network.bind_address,
     };
     Caller {
         user_id: session.user.user_id,
@@ -100,7 +99,6 @@ async fn slow_down(throttle: &mut Throttle, user_id: UserId) {
 async fn serve(context: &Context, ws: &mut Ws, mut session: Authenticated) {
     let user_id = session.user.user_id;
     let mut caller = caller_of(context, ws, &session);
-    let config_admin = session.user.config_admin;
     let mut throttle = Throttle::new(ThrottlePolicy::SIGNALING, Instant::now());
     tracing::info!("{} connecté (utilisateur {user_id})", session.user.nickname);
     loop {
@@ -129,7 +127,7 @@ async fn serve(context: &Context, ws: &mut Ws, mut session: Authenticated) {
                 if let ServerMessage::RoleChanged { user_id: changed, role } = &message
                     && *changed == user_id
                 {
-                    caller.role = effective_role(*role, config_admin);
+                    caller.role = *role;
                 }
                 let last = matches!(message, ServerMessage::Disconnected { .. });
                 if send(ws, &message).await.is_err() || last {

@@ -88,9 +88,10 @@ Règles :
 - **Pseudo (F04)** : refusé (`nickname_taken`) s'il est déjà lié à une autre identité, connectée ou non, sans tenir compte de la casse. Une identité peut changer de pseudo à la connexion ; l'ancien est alors libéré.
 - **Mot de passe** : un serveur protégé exige `password` ; absent, il répond `password_required` (F66) ; faux, `wrong_password`. Le serveur ne garde qu'un haché Argon2.
 - **Limite par IP** : 5 échecs (`authentication_failed`, `wrong_password`, `malformed_message`, `auth_required`, `handshake_timeout`) en une minute bloquent l'adresse IP. `password_required` n'en est pas un : ne rien saisir n'est pas une tentative d'intrusion (F67). Chaque `auth` est compté comme un échec avant toute vérification, puis pardonné s'il réussit ou échoue pour une autre raison : des connexions parallèles ne permettent pas plus de 5 essais. Une adresse bloquée reçoit `too_many_attempts` (avec le délai en secondes) dès l'ouverture, avant `hello`, ou en réponse à `auth`.
-- **Nombre maximum d'utilisateurs** : au-delà, `server_full`.
+- **Nombre maximum d'utilisateurs** : au-delà, `server_full`. La limite est relue à chaque connexion : un changement s'applique sans redémarrage, sans déconnecter personne.
 - **Session unique** : une nouvelle connexion de la même identité remplace l'ancienne, qui reçoit `disconnected` avec `session_replaced`.
-- **Admins** : une clé listée dans `admins` du fichier de configuration est toujours admin. Les autres ont le rôle enregistré en base.
+- **Admins** : le rôle vient de la liste des clés admins du serveur. Une clé peut y être déclarée avant la première connexion de son identité, qui est alors admin dès son arrivée. Aucun admin n'est imposé par le fichier : le fichier V1 ajoute ses `admins` à la liste à chaque démarrage, sans en retirer.
+- **Bannissement** : vérifié par clé publique, avant même la création de l'utilisateur : une identité jamais vue peut être bannie.
 
 ### Messages
 
@@ -136,7 +137,7 @@ Les droits sont vérifiés côté serveur, à un seul endroit (module `rights` d
 | Supprimer ses messages | oui | oui |
 | Supprimer le message d'un autre | non | oui |
 | Gérer canaux et catégories, régler le débit, l'historique et l'accès | non | oui |
-| Expulser ou bannir | non | oui |
+| Expulser, bannir ou débannir | non | oui |
 | Promouvoir ou rétrograder | non | oui |
 | Changer le nom ou le mot de passe du serveur | non | oui |
 
@@ -153,6 +154,7 @@ Serveur → client, diffusés à tous les connectés :
 | `role_changed` | `user_id`, `role` | promotion, rétrogradation, jeton admin |
 | `server_renamed` | `name` | après `set_server_name` |
 | `server_access_changed` | `access` | après `set_server_password` |
+| `default_bitrate_changed` | `bitrate` | le débit par défaut des nouveaux canaux vocaux a changé (remplace `default_bitrate` du `welcome`) |
 
 Serveur → client, à une seule session :
 
@@ -267,7 +269,7 @@ Changements à chaud :
 - **Promotion** (`set_role`, jeton admin) : `role_changed` diffusé, puis `view_refreshed` à la cible.
 - **Rétrogradation** : `role_changed` diffusé ; la cible quitte un vocal réservé (`voice_left`, reçu par les seuls admins), puis reçoit `view_refreshed` sans les canaux réservés.
 
-## Modération et administration (F40, F41)
+## Modération et administration (F40, F41, F90)
 
 Réservé aux admins.
 
@@ -275,7 +277,8 @@ Réservé aux admins.
 | --- | --- | --- |
 | `kick` | `user_id` | la cible reçoit `disconnected` (`kicked`) puis est déconnectée ; elle peut revenir |
 | `ban` | `user_id`, `duration: BanDuration` | bannit l'identité (pas l'IP) ; si elle est connectée, elle reçoit `disconnected` (`banned`) ; ses connexions suivantes reçoivent `banned` avec la date de fin |
-| `set_role` | `user_id`, `role` | promotion ou rétrogradation ; `role_changed` diffusé, `view_refreshed` à la cible. Un admin du fichier de configuration reste admin |
+| `unban` | `public_key: PublicKey` | lève le bannissement de cette identité, connue ou non ; elle peut revenir aussitôt. Clé non bannie : `not_found` |
+| `set_role` | `user_id`, `role` | promotion ou rétrogradation : la clé de la cible entre dans les admins ou en sort ; `role_changed` diffusé, `view_refreshed` à la cible. Rétrograder le dernier admin : `invalid_state` |
 | `set_server_name` | `name` | `server_renamed` diffusé |
 | `set_server_password` | `password` (null = serveur public) | `server_access_changed` diffusé ; les sessions ouvertes restent connectées |
 
@@ -323,10 +326,12 @@ Le protocole ci-dessus est complet pour la V1 et entièrement implémenté par l
 
 V1.1, T7 (implémenté) : version 2, `HistoryMode` et `ChannelAudience`, `set_channel_history`, `set_channel_audience`, `view_refreshed`, `password_required`, historique « depuis l'arrivée » et canal réservé aux admins (`history_mode.rs`, `unread.rs`, `admin_channels.rs`, `limits.rs`).
 
+V1.1, T11 (implémenté) : `unban`, `default_bitrate_changed` (pris en compte par `client-core` ; le serveur l'enverra quand le débit par défaut changera à chaud, avec l'application de la configuration), admins et bannissements par clé publique, dernier admin non rétrogradable, maximum d'utilisateurs relu à chaque connexion (`moderation.rs`, `roles.rs`, `keys_and_settings.rs`).
+
 Limites connues de la V1 :
 
 - `welcome` ne dit pas qui parle déjà : un client qui arrive ne voit un locuteur qu'à sa prochaine prise de parole.
-- Pas de message de débannissement ; un nouveau `ban` remplace le précédent.
+- Un nouveau `ban` remplace le précédent.
 
 Précisions de comportement (T2a) :
 
@@ -334,11 +339,11 @@ Précisions de comportement (T2a) :
 - **`kick`** : vise un utilisateur connecté ; hors ligne, `not_found`.
 - **`kick` et `ban` de soi-même** : `invalid_state`.
 - **`ban`** : une identité connue hors ligne peut être bannie ; un nouveau `ban` remplace le précédent.
-- **`set_role` sur un admin du fichier de configuration** : le rôle demandé est enregistré, mais `role_changed` annonce le rôle effectif `admin`. Pour un utilisateur hors ligne, rien n'est diffusé ; il reçoit son rôle dans `welcome`.
+- **`set_role` sur un utilisateur hors ligne** : rien n'est diffusé ; il reçoit son rôle dans `welcome`.
 
 ## V1.1 — changements prévus
 
-Rien de cette section n'est encore implémenté. Chaque changement entrera dans `crates/protocol` et dans les sections ci-dessus avec la tâche indiquée (voir `docs/PLAN.md`). Les changements de T7 (version 2, historique, canal réservé, `view_refreshed`, `password_required`) sont faits et décrits plus haut.
+Rien de cette section n'est encore implémenté. Chaque changement entrera dans `crates/protocol` et dans les sections ci-dessus avec la tâche indiquée (voir `docs/PLAN.md`). Les changements de T7 (version 2, historique, canal réservé, `view_refreshed`, `password_required`) et de T11 (`unban`, `default_bitrate_changed`, admins par clé) sont faits et décrits plus haut.
 
 ### Types (V1.1)
 
@@ -353,15 +358,10 @@ Types composés :
 
 - **`ConfigChange`** (T13) : `{"action": <ChangeAction>, "summary"}`. `summary` est une phrase en clair, 1 à 512 caractères, par exemple « supprime #général et ses 340 messages ».
 
-### Connexion (V1.1)
-
-- **Admins** (T11) : il n'y a plus d'admin imposé par le fichier. Le rôle vient de la liste des clés admins du serveur, que le fichier de configuration reflète. `set_role` sur n'importe quel admin prend effet ; retirer le dernier admin répond `invalid_state`.
-
 ### Messages client → serveur (V1.1)
 
 | Message | Champs | Effet | Tâche |
 | --- | --- | --- | --- |
-| `unban` | `public_key` | lève le bannissement de cette identité ; clé non bannie : `not_found` | T11 |
 | `get_config` | | demande la configuration courante ; réponse `config` | T13 |
 | `plan_config` | `toml`, `base_revision` | demande ce qu'appliquer ce TOML changerait, sans rien modifier ; réponse `config_plan` | T13 |
 | `apply_config` | `toml`, `base_revision`, `deletions: <DeletionPolicy>` | applique ce TOML ; réponse `config_applied` | T13 |
@@ -379,7 +379,6 @@ Règles de `plan_config` et `apply_config` :
 
 | Message | Champs | Quand | Tâche |
 | --- | --- | --- | --- |
-| `default_bitrate_changed` | `bitrate` | le débit par défaut du serveur a changé ; diffusé à tous | T11 |
 | `config` | `toml`, `revision` | réponse à `get_config`, au seul demandeur ; même texte que le fichier du serveur | T13 |
 | `config_plan` | `revision`, `changes: [<ConfigChange>…]` | réponse à `plan_config`, au seul demandeur | T13 |
 | `config_applied` | `revision`, `changes: [<ConfigChange>…]` | réponse à `apply_config`, au seul demandeur ; `revision` est la nouvelle révision | T13 |
@@ -400,7 +399,6 @@ Comme `history`, les réponses `config`, `config_plan` et `config_applied` préc
 | Action | Membre | Admin |
 | --- | --- | --- |
 | Lire, planifier et appliquer la configuration | non | oui |
-| Débannir | non | oui |
 
 ### Limites connues prévues (V1.1)
 

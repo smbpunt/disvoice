@@ -1,6 +1,6 @@
 //! Jeton admin à usage unique du premier démarrage (F42).
 
-use disvoice_protocol::{AdminToken, UserId};
+use disvoice_protocol::{AdminToken, Timestamp, UserId};
 
 use crate::storage::StoreError;
 
@@ -8,8 +8,9 @@ use crate::storage::StoreError;
 pub(crate) trait AdminTokenStore {
     /// Jeton encore valide, s'il en reste un.
     fn pending_admin_token(&self) -> Result<Option<AdminToken>, StoreError>;
-    /// Invalide le jeton et rend `user` admin, d'un seul tenant.
-    fn consume_admin_token(&mut self, user: UserId) -> Result<(), StoreError>;
+    /// Invalide le jeton et ajoute la clé de `user` aux admins, d'un seul
+    /// tenant.
+    fn consume_admin_token(&mut self, user: UserId, now: Timestamp) -> Result<(), StoreError>;
 }
 
 /// Échec de la saisie du jeton.
@@ -41,27 +42,27 @@ pub(crate) fn redeem<S: AdminTokenStore>(
     store: &mut S,
     user: UserId,
     given: &AdminToken,
+    now: Timestamp,
 ) -> Result<(), RedeemError> {
     let pending = store.pending_admin_token()?;
     if !token_matches(pending.as_ref(), given) {
         return Err(RedeemError::Invalid);
     }
-    store.consume_admin_token(user)?;
+    store.consume_admin_token(user, now)?;
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::auth::login::{ConfigAdmin, LoginRequest, login};
+    use crate::auth::login::{LoginRequest, login};
     use crate::storage::memory::MemoryStore;
-    use disvoice_protocol::{Nickname, PublicKey, Role, Timestamp};
+    use disvoice_protocol::{Nickname, PublicKey, Role};
 
     fn member(store: &mut MemoryStore, key: u8, nickname: &str) -> UserId {
         let request = LoginRequest {
             public_key: PublicKey::from_bytes([key; 32]),
             nickname: Nickname::new(nickname).unwrap(),
-            config_admin: ConfigAdmin::NotListed,
             now: Timestamp(0),
         };
         login(store, &request).unwrap().user_id
@@ -73,10 +74,10 @@ mod tests {
         let mut store = MemoryStore::with_admin_token(token);
         let alice = member(&mut store, 1, "alice");
         let bob = member(&mut store, 2, "bob");
-        redeem(&mut store, alice, &token).unwrap();
+        redeem(&mut store, alice, &token, Timestamp(0)).unwrap();
         assert_eq!(store.role_of(alice), Some(Role::Admin));
         assert!(matches!(
-            redeem(&mut store, bob, &token),
+            redeem(&mut store, bob, &token, Timestamp(0)),
             Err(RedeemError::Invalid)
         ));
         assert_eq!(store.role_of(bob), Some(Role::Member));
@@ -88,7 +89,7 @@ mod tests {
         let alice = member(&mut store, 1, "alice");
         let wrong = AdminToken::from_bytes([5; 16]);
         assert!(matches!(
-            redeem(&mut store, alice, &wrong),
+            redeem(&mut store, alice, &wrong, Timestamp(0)),
             Err(RedeemError::Invalid)
         ));
         assert_eq!(store.role_of(alice), Some(Role::Member));

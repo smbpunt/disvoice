@@ -47,8 +47,12 @@ fn layout() -> Layout {
     }
 }
 
-fn roster(max_users: usize) -> Roster {
-    Roster::new(max_users, &layout())
+fn roster() -> Roster {
+    Roster::new(&layout())
+}
+
+fn limit(value: u32) -> MaxUsers {
+    MaxUsers::new(value).unwrap()
 }
 
 fn drain(receiver: &mut mpsc::Receiver<ServerMessage>) -> Vec<ServerMessage> {
@@ -57,20 +61,23 @@ fn drain(receiver: &mut mpsc::Receiver<ServerMessage>) -> Vec<ServerMessage> {
 
 #[test]
 fn full_roster_refuses_new_identities_but_accepts_replacement() {
-    let mut roster = roster(1);
+    let mut roster = roster();
     let (tx, _rx) = mpsc::channel(1);
-    roster.join(member(1), tx.clone()).unwrap();
-    assert_eq!(roster.join(member(2), tx.clone()).unwrap_err(), ServerFull);
-    let replaced = roster.join(member(1), tx).unwrap();
+    roster.join(member(1), tx.clone(), limit(1)).unwrap();
+    assert_eq!(
+        roster.join(member(2), tx.clone(), limit(1)).unwrap_err(),
+        ServerFull
+    );
+    let replaced = roster.join(member(1), tx, limit(1)).unwrap();
     assert!(replaced.replaced.is_some());
 }
 
 #[test]
 fn stale_leave_is_ignored() {
-    let mut roster = roster(5);
+    let mut roster = roster();
     let (tx, _rx) = mpsc::channel(1);
-    let old = roster.join(member(1), tx.clone()).unwrap();
-    let new = roster.join(member(1), tx).unwrap();
+    let old = roster.join(member(1), tx.clone(), limit(5)).unwrap();
+    let new = roster.join(member(1), tx, limit(5)).unwrap();
     assert!(!roster.leave(user(1).user_id, old.serial));
     assert!(roster.leave(user(1).user_id, new.serial));
     assert!(roster.users().is_empty());
@@ -78,11 +85,11 @@ fn stale_leave_is_ignored() {
 
 #[test]
 fn disconnect_warns_the_target_and_announces_its_departure() {
-    let mut roster = roster(5);
+    let mut roster = roster();
     let (target_tx, mut target_rx) = mpsc::channel(8);
     let (other_tx, mut other_rx) = mpsc::channel(8);
-    roster.join(member(1), target_tx).unwrap();
-    roster.join(member(2), other_tx).unwrap();
+    roster.join(member(1), target_tx, limit(5)).unwrap();
+    roster.join(member(2), other_tx, limit(5)).unwrap();
     let reason = DisconnectReason::Kicked;
     assert!(roster.disconnect(user(1).user_id, reason));
     assert!(!roster.disconnect(user(1).user_id, reason));
@@ -99,11 +106,11 @@ fn disconnect_warns_the_target_and_announces_its_departure() {
 
 #[test]
 fn send_to_reaches_only_the_target() {
-    let mut roster = roster(5);
+    let mut roster = roster();
     let (first_tx, mut first_rx) = mpsc::channel(8);
     let (second_tx, mut second_rx) = mpsc::channel(8);
-    roster.join(member(1), first_tx).unwrap();
-    roster.join(member(2), second_tx).unwrap();
+    roster.join(member(1), first_tx, limit(5)).unwrap();
+    roster.join(member(2), second_tx, limit(5)).unwrap();
     let message = ServerMessage::UserDisconnected {
         user_id: user(9).user_id,
     };
@@ -114,11 +121,11 @@ fn send_to_reaches_only_the_target() {
 
 #[test]
 fn slow_session_is_dropped_and_its_departure_announced() {
-    let mut roster = roster(5);
+    let mut roster = roster();
     let (slow_tx, _slow_rx) = mpsc::channel(1);
     let (fast_tx, mut fast_rx) = mpsc::channel(8);
-    roster.join(member(1), slow_tx).unwrap();
-    roster.join(member(2), fast_tx).unwrap();
+    roster.join(member(1), slow_tx, limit(5)).unwrap();
+    roster.join(member(2), fast_tx, limit(5)).unwrap();
     let message = ServerMessage::UserDisconnected {
         user_id: user(9).user_id,
     };
@@ -135,13 +142,15 @@ fn slow_session_is_dropped_and_its_departure_announced() {
 /// message antérieur à son arrivée.
 #[test]
 fn scoped_broadcasts_follow_each_session_rights() {
-    let mut roster = roster(5);
+    let mut roster = roster();
     let (member_tx, mut member_rx) = mpsc::channel(8);
     let (admin_tx, mut admin_rx) = mpsc::channel(8);
     roster
-        .join(session(1, Role::Member, 10), member_tx)
+        .join(session(1, Role::Member, 10), member_tx, limit(5))
         .unwrap();
-    roster.join(session(2, Role::Admin, 10), admin_tx).unwrap();
+    roster
+        .join(session(2, Role::Admin, 10), admin_tx, limit(5))
+        .unwrap();
     let (public, reserved) = (ChannelId::new(1).unwrap(), ChannelId::new(2).unwrap());
     let event = |channel_id| ServerMessage::MessageDeleted {
         channel_id,
@@ -166,11 +175,13 @@ fn scoped_broadcasts_follow_each_session_rights() {
 /// les changements de politique et de rôle.
 #[test]
 fn layout_is_published_per_session_and_roles_follow() {
-    let mut roster = roster(5);
+    let mut roster = roster();
     let (member_tx, mut member_rx) = mpsc::channel(8);
     let (admin_tx, mut admin_rx) = mpsc::channel(8);
-    roster.join(member(1), member_tx).unwrap();
-    roster.join(session(2, Role::Admin, 0), admin_tx).unwrap();
+    roster.join(member(1), member_tx, limit(5)).unwrap();
+    roster
+        .join(session(2, Role::Admin, 0), admin_tx, limit(5))
+        .unwrap();
     roster.publish_layout(&layout(), super::super::LayoutRevisions::default().next());
     let shown = |channels: Vec<ChannelInfo>| ServerMessage::LayoutChanged {
         categories: Vec::new(),

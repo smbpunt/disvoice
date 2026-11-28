@@ -148,6 +148,9 @@ fn all_client_messages() -> Vec<ClientMessage> {
                 seconds: BanSeconds::new(3600).unwrap(),
             },
         },
+        Unban {
+            public_key: PublicKey::from_bytes([3; 32]),
+        },
         SetRole {
             user_id: user(4),
             role: Role::Admin,
@@ -227,6 +230,9 @@ fn all_server_messages() -> Vec<ServerMessage> {
         },
         ServerAccessChanged {
             access: ServerAccess::Public,
+        },
+        DefaultBitrateChanged {
+            bitrate: Bitrate::from_kbps(96).unwrap(),
         },
         ViewRefreshed {
             server: snapshot.clone(),
@@ -400,4 +406,22 @@ fn largest_sdp_fits_in_a_frame() {
     };
     let json = serde_json::to_string(&message).unwrap();
     assert!(json.len() <= MAX_FRAME_BYTES, "{} octets", json.len());
+}
+
+#[test]
+fn unban_and_default_bitrate_shapes() {
+    let unban = ClientMessage::Unban {
+        public_key: PublicKey::from_bytes([0xab; 32]),
+    };
+    let value: Value = serde_json::to_value(&unban).unwrap();
+    assert_eq!(value["type"], json!("unban"));
+    assert_eq!(value["public_key"], json!("ab".repeat(32)));
+    let changed = ServerMessage::DefaultBitrateChanged {
+        bitrate: Bitrate::from_kbps(96).unwrap(),
+    };
+    let value: Value = serde_json::to_value(&changed).unwrap();
+    assert_eq!(
+        value,
+        json!({"type": "default_bitrate_changed", "bitrate": 96})
+    );
 }

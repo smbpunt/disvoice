@@ -1,6 +1,6 @@
 //! Serveurs : ajout (F01), barre latérale (F05), bascule entre serveurs
-//! (F06), relance d'une connexion et fenêtres bloquantes (empreinte, mot de
-//! passe).
+//! (F06), relance d'une connexion, retrait confirmé (F70) et fenêtres
+//! bloquantes (empreinte, mot de passe).
 
 use super::super::command::{Command, Origin};
 use super::super::describe;
@@ -168,7 +168,27 @@ impl AppModel {
         vec![Command::Reconnect(id)]
     }
 
-    pub(super) fn remove_server(&mut self, id: ServerId) -> Vec<Command> {
+    /// Retirer un serveur : d'abord la confirmation (F70).
+    pub(super) fn ask_removal(&mut self, id: ServerId) -> Vec<Command> {
+        if self.slot(id).is_some() {
+            self.modals.push(Modal::ConfirmRemoval(id));
+        }
+        Vec::new()
+    }
+
+    /// Retrait confirmé.
+    pub(super) fn confirm_removal(&mut self) -> Vec<Command> {
+        match self.modals.front() {
+            Some(Modal::ConfirmRemoval(id)) => {
+                let id = *id;
+                self.modals.pop();
+                self.remove_server(id)
+            }
+            Some(Modal::Fingerprint(_) | Modal::Password(_)) | None => Vec::new(),
+        }
+    }
+
+    fn remove_server(&mut self, id: ServerId) -> Vec<Command> {
         let Some(index) = self.slots.iter().position(|slot| slot.id == id) else {
             return Vec::new();
         };

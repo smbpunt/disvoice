@@ -1,13 +1,15 @@
-//! Menu d'administration (F13, F26, F40, F41) : état des formulaires et
-//! règles pures (pas du débit, durée de bannissement, positions). Les
-//! requêtes sont construites par le modèle ; le serveur reste seul juge.
+//! Menu d'administration (F13, F26, F40, F41, F57, F73) : état des
+//! formulaires et règles pures (pas du débit, durée de bannissement,
+//! positions, réglages d'un canal). Les requêtes sont construites par le
+//! modèle ; le serveur reste seul juge.
 
 use disvoice_protocol::{
-    BanDuration, BanSeconds, Bitrate, CategoryId, CategoryInfo, MAX_BITRATE_KBPS, MIN_BITRATE_KBPS,
-    Position, ServerName, UserId,
+    BanDuration, BanSeconds, Bitrate, CategoryId, CategoryInfo, ChannelAudience, HistoryMode,
+    MAX_BITRATE_KBPS, MIN_BITRATE_KBPS, Position, ServerName, UserId,
 };
 
-use super::super::field_text::{FieldText, Revisions};
+use super::super::field_text::{Changes, FieldText, Revisions};
+use super::super::focus::{BanEntry, Form, Renaming};
 use super::super::intent::{AdminTab, AdminTarget, BanChoice, Field, Step};
 use super::super::view::ChannelKindView;
 use crate::servers::ServerId;
@@ -117,6 +119,40 @@ impl AdminPanel {
         self.rename.take().is_some()
     }
 
+    /// Le menu a-t-il une saisie en cours (F68) : champ modifié, renommage,
+    /// bannissement ou confirmation ouverts ? Le type et la catégorie du
+    /// prochain canal n'en sont pas : ils restent choisis après une
+    /// création, et se rechoisissent d'un clic.
+    pub(crate) fn changes(&self) -> Changes {
+        let in_progress = self.rename.is_some() || self.ban.is_some() || self.pending.is_some();
+        [
+            &self.new_category,
+            &self.new_channel,
+            &self.server_name,
+            &self.server_password,
+        ]
+        .into_iter()
+        .fold(Changes::when(in_progress), |changes, field| {
+            changes.or(field.changes())
+        })
+    }
+
+    /// Formulaire de l'onglet affiché, pour le clavier (F71).
+    pub(crate) fn form(&self) -> Form {
+        match self.tab {
+            AdminTab::Channels => Form::AdminChannels(match self.rename {
+                None => Renaming::Nothing,
+                Some((AdminTarget::Category(_), _)) => Renaming::Category,
+                Some((AdminTarget::Channel(_), _)) => Renaming::Channel,
+            }),
+            AdminTab::Members => Form::AdminMembers(match &self.ban {
+                Some(ban) if ban.choice == BanChoice::Custom => BanEntry::Shown,
+                Some(_) | None => BanEntry::Hidden,
+            }),
+            AdminTab::Server => Form::AdminServer,
+        }
+    }
+
     /// Prépare le bannissement d'un utilisateur.
     pub(crate) fn start_ban(&mut self, user: UserId, revisions: &mut Revisions) {
         self.pending = None;
@@ -141,6 +177,22 @@ pub(crate) fn step_bitrate(current: Bitrate, step: Step) -> Option<Bitrate> {
     (next != kbps)
         .then(|| Bitrate::from_kbps(next).ok())
         .flatten()
+}
+
+/// Historique proposé par le bouton d'un canal : l'autre réglage (F57).
+pub(crate) fn other_history(current: HistoryMode) -> HistoryMode {
+    match current {
+        HistoryMode::Full => HistoryMode::SinceJoin,
+        HistoryMode::SinceJoin => HistoryMode::Full,
+    }
+}
+
+/// Accès proposé par le bouton d'un canal : l'autre réglage (F73).
+pub(crate) fn other_audience(current: ChannelAudience) -> ChannelAudience {
+    match current {
+        ChannelAudience::Everyone => ChannelAudience::Admins,
+        ChannelAudience::Admins => ChannelAudience::Everyone,
+    }
 }
 
 /// Durée du bannissement choisi (F41).
@@ -249,6 +301,40 @@ mod tests {
             assert!(parse_duration(bad).is_err(), "{bad}");
         }
         assert!(ban_duration(BanChoice::Custom, "5000j").is_err());
+    }
+
+    /// F57, F73 : le bouton d'un canal propose l'autre réglage.
+    #[test]
+    fn channel_settings_toggle() {
+        assert_eq!(other_history(HistoryMode::SinceJoin), HistoryMode::Full);
+        assert_eq!(other_history(HistoryMode::Full), HistoryMode::SinceJoin);
+        assert_eq!(
+            other_audience(ChannelAudience::Everyone),
+            ChannelAudience::Admins
+        );
+        assert_eq!(
+            other_audience(ChannelAudience::Admins),
+            ChannelAudience::Everyone
+        );
+    }
+
+    /// F68 : le menu est modifié dès qu'une saisie ou un choix est en
+    /// cours, et redevient intact quand la saisie est envoyée.
+    #[test]
+    fn admin_panel_changes() {
+        let mut revisions = Revisions::default();
+        let name = ServerName::new("Chez nous").unwrap();
+        let mut panel = AdminPanel::new(ServerId(1), &name, &mut revisions);
+        assert_eq!(panel.changes(), Changes::Untouched);
+        panel.server_name.edited("Repaire".to_owned());
+        assert_eq!(panel.changes(), Changes::Modified);
+        panel.server_name.accept();
+        assert_eq!(panel.changes(), Changes::Untouched);
+        // Le type du prochain canal reste choisi après une création.
+        panel.new_kind = ChannelKindView::Voice;
+        assert_eq!(panel.changes(), Changes::Untouched);
+        panel.start_ban(UserId::new(2).unwrap(), &mut revisions);
+        assert_eq!(panel.changes(), Changes::Modified);
     }
 
     #[test]
