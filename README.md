@@ -45,7 +45,7 @@ Puis `compose.yaml`, dans le même dossier :
 ```yaml
 services:
   disvoice:
-    image: smbpunt/disvoice-server:0.1.0-beta.1
+    image: smbpunt/disvoice-server:0.1.0-beta.2
     container_name: disvoice
     env_file: disvoice.env
     # Votre utilisateur et votre groupe, donnés par la commande `id` : ils possèdent data/
