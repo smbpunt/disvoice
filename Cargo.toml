@@ -27,7 +27,10 @@ dirs = "7.0.0"
 ed25519-dalek = "3.0.0"
 futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
 getrandom = "0.4.3"
-gpui = { version = "0.2.2", default-features = false, features = ["font-kit", "runtime_shaders"] }
+# `windows-manifest` : manifeste d'application embarqué dans l'exe Windows
+# (Common Controls v6, DPI par écran). Sans lui, le chargeur refuse de lancer
+# l'exe (TaskDialogIndirect introuvable). Sans effet hors Windows.
+gpui = { version = "0.2.2", default-features = false, features = ["font-kit", "runtime_shaders", "windows-manifest"] }
 hex = "0.4.3"
 nnnoiseless = { version = "0.5.2", default-features = false }
 opus = "0.4.0"
