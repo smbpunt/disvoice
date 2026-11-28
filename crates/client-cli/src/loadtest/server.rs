@@ -29,7 +29,7 @@ impl SpawnedServer {
         std::fs::create_dir_all(&dir)?;
         let (websocket_port, audio_port) = free_ports()?;
         let config = format!(
-            "name = \"Test de charge\"\nmax_users = {max_users}\ndefault_bitrate_kbps = 64\n\
+            "config_version = 2\nname = \"Test de charge\"\nmax_users = {max_users}\ndefault_bitrate_kbps = 64\n\
              admins = [\"{}\"]\n[network]\nbind_address = \"127.0.0.1\"\n\
              websocket_port = {websocket_port}\naudio_port = {audio_port}\n",
             admin.to_hex()

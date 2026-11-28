@@ -5,7 +5,10 @@
 #     -e DISVOICE_PUBLIC_AUDIO_ADDRESS=<IP publique> -v disvoice-data:/data disvoice-server
 #
 # Au premier démarrage, la configuration par défaut est écrite dans
-# /data/disvoice.toml et le jeton admin s'affiche dans `docker logs`.
+# /data/disvoice.toml et le jeton admin s'affiche dans `docker logs`. Ce
+# fichier est ensuite le miroir de l'état : modifié, il est appliqué à chaud
+# (sauf [network], au redémarrage) ; un changement fait depuis un client y est
+# réécrit. Le mot de passe d'un serveur neuf vient de DISVOICE_INITIAL_PASSWORD.
 
 # --- Compilation -------------------------------------------------------------
 FROM rust:1.100-alpine AS build
@@ -33,7 +36,8 @@ LABEL org.opencontainers.image.title="Disvoice server" \
 COPY --from=build /disvoice-server /disvoice-server
 COPY --from=build --chown=10001:10001 /data /data
 USER 10001:10001
-# Configuration, base SQLite et certificat TLS dans le volume.
+# Configuration surveillée, base SQLite, sauvegardes et certificat TLS dans
+# le volume.
 ENV DISVOICE_CONFIG=/data/disvoice.toml \
     DISVOICE_DATA_DIR=/data
 VOLUME ["/data"]

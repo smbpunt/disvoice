@@ -2,6 +2,8 @@
 //! d'un serveur (F01, F05), historique paginé (F32), messages en temps réel
 //! et non-lus (F35), alerte d'empreinte quand le certificat change.
 
+#![cfg(feature = "audio")]
+
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;

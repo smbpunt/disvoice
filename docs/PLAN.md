@@ -196,14 +196,14 @@ Règles des étapes à deux agents :
 
 ### Étape 10 — Fichier miroir et MCP (2 agents)
 
-- [ ] **T14** — Fichier miroir surveillé, démarrage, mot de passe initial. F50–F52, F78–F82, F83 et F84 déclenchées par le fichier.
+- [x] **T14** — Fichier miroir surveillé, démarrage, mot de passe initial. F50–F52, F78–F82, F83 et F84 déclenchées par le fichier.
   - **Serveur seulement**, nouveau module `mirror/` : `watch.rs` (boucle qui compare taille, date puis empreinte du contenu, par `spawn_blocking` ; période dans `ServerOptions`, courte en test ; un contenu n'est appliqué qu'après deux lectures identiques) ; `sync.rs` (logique pure : que faire selon fichier changé, base changée, fichier invalide) ; `write.rs` (retouche par `config::patch`, écriture atomique par fichier temporaire puis renommage, empreinte de sa propre écriture retenue) ; `startup.rs` (décision de démarrage).
   - **Synchronisation** : le serveur garde dans le dossier de données la dernière version synchronisée du fichier. Un changement du fichier est la différence entre cette version et le fichier, appliquée à l'état courant. Les changements faits depuis un client pendant que le fichier était invalide ne sont donc pas annulés.
   - **Démarrage** : base vide, la base est créée depuis le fichier et les identifiants y sont écrits ; fichier absent, il est écrit depuis la base ; fichier V1 (sans `config_version = 2`) sur une base existante, il est mis de côté en `disvoice.toml.v1` et un miroir neuf est écrit depuis la base, en gardant son réseau et ses admins ; fichier V1 sur une base vide, démarrage refusé avec un message clair.
   - **Autres fichiers** : `server.rs` et `main.rs` (démarrage, `DISVOICE_INITIAL_PASSWORD` lu si la base est vide), `bootstrap.rs`, `net/session.rs` (après un `ack`, signal au miroir si la requête touche la configuration : fonction pure au `match` exhaustif sur `ClientMessage`), `config/mod.rs` (fin du chargeur V1 et du champ `password`), `crates/server/config/disvoice.toml` (nouveau fichier par défaut), `docker-compose.yml`, `Dockerfile` (commentaires), `README.md`, `tests/seeding.rs` réécrit.
   - **Tests** : logique de `sync.rs` et de `startup.rs` ; intégration `mirror.rs` (vrai serveur, vrai fichier) : édition appliquée à chaud et vue par un client, fichier invalide ignoré et intact, changement d'un client réécrit avec les commentaires conservés, identifiant écrit après création, canal retiré supprimé après sauvegarde, changement de port signalé sans effet, changement d'un client pendant un fichier invalide conservé une fois le fichier corrigé ; intégration `startup.rs` : les quatre cas de démarrage, mot de passe initial lu seulement sur base vide ; `default_file_is_fully_commented` étendu au fichier réécrit.
   - **Dépend de** : T13.
-- [ ] **T15** — Outils d'administration partagés et binaire `disvoice-mcp`. F85–F90.
+- [x] **T15** — Outils d'administration partagés et binaire `disvoice-mcp`. F85–F90.
   - **client-core** : feature `audio` (`Cargo.toml`, `lib.rs`) ; nouveau module `admin_tools/` : `spec.rs` (`ToolName`, `ToolSpec` avec nom, description et schéma des arguments, une seule source pour le MCP et le bot), `link.rs` (trait `AdminLink`, implémenté par la vraie connexion et par un faux de test), `execute.rs` (`read_config`, `plan_config`, `apply_config` avec `allow_deletions`, `list_users`, `kick`, `ban`, `unban`), `describe.rs` (texte rendu au LLM).
   - **Nouveau crate** `crates/mcp` : `main.rs` (sous-commandes `init` et `serve`), `init.rs` (identité dédiée dans son propre dossier, épinglage du certificat, affichage de la clé publique et de la ligne `admins` à ajouter), `server.rs` (serveur MCP stdio, outils enregistrés depuis `ToolSpec`). Journaux sur stderr uniquement. Mot de passe du serveur par `DISVOICE_SERVER_PASSWORD`.
   - **Autres fichiers** : `Cargo.toml` (membre, `rmcp`, `schemars`), `docs/MCP.md` (installation dans Claude Code, déclaration de la clé comme admin), `README.md`, `.github/workflows/ci.yml` (compilation de `disvoice-mcp` sans meson ni ninja).
@@ -354,6 +354,15 @@ Le chef d'orchestre (session principale) ne code pas les tâches lui-même :
 - **T13** — `[network]` modifié par le protocole : `invalid_config` sans ligne. Erreur d'analyse : sa ligne, la colonne dans le message.
 - **T13** — Sauvegardes dans `<data>/backups/`, nommées `disvoice-AAAAMMJJTHHMMSS.mmmZ-NNN.sqlite`. Le maximum d'utilisateurs appliqué n'est pas diffusé : il est relu à chaque connexion.
 - **T13, pour T14** — `apply` prend un `Plan` : le miroir a besoin d'un point d'entrée qui applique des changements déjà calculés (`diff(dernière version synchronisée, fichier)`).
+- **T14** — Deux sources de configuration : le fichier miroir pour le binaire, une configuration fixe sans fichier pour les tests des autres crates (`config_version` y est facultatif). Sur le disque, un fichier sans version reste un fichier V1.
+- **T14** — Démarrage, en plus des quatre cas : base existante et fichier invalide, le serveur démarre sur la dernière version synchronisée et laisse le fichier intact ; fichier valide sans version synchronisée connue, la base fait foi et le fichier est réécrit.
+- **T14** — Base vide et fichier qui contient déjà des `id` : refusé. Fichier supprimé à chaud : réécrit depuis l'état. Changement du fichier qui vise un canal supprimé entre-temps par un client : fichier refusé en entier, comme invalide.
+- **T14** — Dernière version synchronisée gardée dans `data/disvoice.synced.toml`. Le fichier V1 est copié en `.v1` puis remplacé à la fin.
+- **T14** — `DISVOICE_INITIAL_PASSWORD` sur une base existante : ignoré, avec une ligne dans les logs ; une valeur invalide bloque le démarrage.
+- **T14** — Limite connue : un éditeur qui réenregistre un ancien contenu sans les `id` écrits par le serveur provoque une suppression suivie d'une recréation.
+- **T15** — La connexion des outils passe par `ServerManager` (reconnexion, liste des connectés tenue à jour) : aucune requête ne donne la liste des connectés.
+- **T15** — `list_users` est refusé à un non-admin d'après le rôle annoncé par le serveur : seul contrôle fait côté client, il ne donne aucun droit.
+- **T15** — `read_config` rend la révision puis le TOML intact. `serve` refuse de démarrer sans `init`. Pseudo par défaut : `disvoice-mcp`.
 
 ## Ce qui ne pourra pas être vérifié automatiquement
 

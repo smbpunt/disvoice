@@ -1,0 +1,128 @@
+//! Faux lien des tests : retient les requêtes envoyées et rend des
+//! réponses préparées, ou le même refus à toutes.
+
+use disvoice_protocol::{
+    BanDuration, ConfigChange, ConfigRevision, ConfigText, DeletionPolicy, Nickname, OnlineUser,
+    PublicKey, Role, UserId,
+};
+
+use super::link::{ConfigLink, LinkError, ModerationLink, Presence, PresenceLink};
+use crate::requests::{ConfigOutcome, ServerConfig};
+
+/// Requête reçue par le faux lien.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Sent {
+    GetConfig,
+    Plan(ConfigText, ConfigRevision),
+    Apply(ConfigText, ConfigRevision, DeletionPolicy),
+    Presence,
+    Kick(UserId),
+    Ban(UserId, BanDuration),
+    Unban(PublicKey),
+}
+
+pub(super) struct FakeLink {
+    pub(super) sent: Vec<Sent>,
+    /// Refus rendu à toute requête, s'il y en a un.
+    pub(super) refusal: Option<LinkError>,
+    /// Changements rendus par le plan et l'application.
+    pub(super) changes: Vec<ConfigChange>,
+    pub(super) config: ServerConfig,
+    pub(super) presence: Presence,
+}
+
+pub(super) fn user(id: u64, nickname: &str, role: Role) -> OnlineUser {
+    OnlineUser {
+        user_id: UserId::new(id).unwrap(),
+        nickname: Nickname::new(nickname).unwrap(),
+        role,
+    }
+}
+
+pub(super) fn key() -> PublicKey {
+    PublicKey::from_hex(&"ab".repeat(32)).unwrap()
+}
+
+impl FakeLink {
+    pub(super) fn new() -> Self {
+        Self {
+            sent: Vec::new(),
+            refusal: None,
+            changes: Vec::new(),
+            config: ServerConfig {
+                toml: ConfigText::new("config_version = 2\nname = \"Test\"\n").unwrap(),
+                revision: ConfigRevision::from_bytes([7; 32]),
+            },
+            presence: Presence {
+                me: UserId::new(2).unwrap(),
+                users: vec![user(1, "alice", Role::Admin), user(2, "mcp", Role::Admin)],
+            },
+        }
+    }
+
+    fn answer<T>(&mut self, sent: Sent, value: T) -> Result<T, LinkError> {
+        self.sent.push(sent);
+        match &self.refusal {
+            Some(error) => Err(error.clone()),
+            None => Ok(value),
+        }
+    }
+
+    fn outcome(&self) -> ConfigOutcome {
+        ConfigOutcome {
+            revision: ConfigRevision::from_bytes([8; 32]),
+            changes: self.changes.clone(),
+        }
+    }
+}
+
+impl ConfigLink for FakeLink {
+    async fn get_config(&mut self) -> Result<ServerConfig, LinkError> {
+        let config = self.config.clone();
+        self.answer(Sent::GetConfig, config)
+    }
+
+    async fn plan_config(
+        &mut self,
+        toml: ConfigText,
+        base_revision: ConfigRevision,
+    ) -> Result<ConfigOutcome, LinkError> {
+        let outcome = self.outcome();
+        self.answer(Sent::Plan(toml, base_revision), outcome)
+    }
+
+    async fn apply_config(
+        &mut self,
+        toml: ConfigText,
+        base_revision: ConfigRevision,
+        deletions: DeletionPolicy,
+    ) -> Result<ConfigOutcome, LinkError> {
+        let outcome = self.outcome();
+        self.answer(Sent::Apply(toml, base_revision, deletions), outcome)
+    }
+}
+
+impl ModerationLink for FakeLink {
+    async fn kick(&mut self, user_id: UserId) -> Result<(), LinkError> {
+        self.answer(Sent::Kick(user_id), ())
+    }
+
+    async fn ban(&mut self, user_id: UserId, duration: BanDuration) -> Result<(), LinkError> {
+        self.answer(Sent::Ban(user_id, duration), ())
+    }
+
+    async fn unban(&mut self, public_key: PublicKey) -> Result<(), LinkError> {
+        self.answer(Sent::Unban(public_key), ())
+    }
+}
+
+impl PresenceLink for FakeLink {
+    fn public_key(&self) -> PublicKey {
+        key()
+    }
+
+    async fn presence(&mut self) -> Result<Presence, LinkError> {
+        let presence = self.presence.clone();
+        self.answer(Sent::Presence, presence)
+    }
+}

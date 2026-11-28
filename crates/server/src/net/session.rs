@@ -5,7 +5,7 @@ use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use disvoice_protocol::{ClientFrame, ErrorCode, ServerMessage, UserId};
+use disvoice_protocol::{ClientFrame, ClientMessage, ErrorCode, ServerMessage, UserId};
 use tokio::net::TcpStream;
 
 use super::Context;
@@ -58,15 +58,65 @@ pub(crate) async fn reject(context: Arc<Context>, tcp: TcpStream, error: ErrorCo
     let _ = ws.close(None).await;
 }
 
-/// Traite une requête et rend la réponse : `ack` ou `error`.
+/// Traite une requête et rend la réponse : `ack` ou `error`. Après un
+/// `ack`, le miroir est prévenu si la requête touche la configuration.
 async fn answer(context: &Context, caller: Caller, frame: ClientFrame) -> ServerMessage {
     let request_id = frame.request_id;
+    let changes_config = touches_config(&frame.message);
     match dispatch(context, caller, frame.message).await {
-        Ok(()) => ServerMessage::Ack { request_id },
+        Ok(()) => {
+            if changes_config {
+                context.mirror.notify();
+            }
+            ServerMessage::Ack { request_id }
+        }
         Err(error) => ServerMessage::Error {
             request_id: Some(request_id),
             error,
         },
+    }
+}
+
+/// La requête, si elle réussit, change-t-elle ce que décrit le fichier de
+/// configuration (F80) ? Exhaustif : un nouveau message oblige à trancher.
+fn touches_config(message: &ClientMessage) -> bool {
+    match message {
+        ClientMessage::RedeemAdminToken { .. }
+        | ClientMessage::CreateCategory { .. }
+        | ClientMessage::RenameCategory { .. }
+        | ClientMessage::MoveCategory { .. }
+        | ClientMessage::DeleteCategory { .. }
+        | ClientMessage::CreateChannel { .. }
+        | ClientMessage::RenameChannel { .. }
+        | ClientMessage::MoveChannel { .. }
+        | ClientMessage::DeleteChannel { .. }
+        | ClientMessage::SetChannelBitrate { .. }
+        | ClientMessage::SetChannelHistory { .. }
+        | ClientMessage::SetChannelAudience { .. }
+        | ClientMessage::Ban { .. }
+        | ClientMessage::Unban { .. }
+        | ClientMessage::SetRole { .. }
+        | ClientMessage::SetServerName { .. }
+        | ClientMessage::ApplyConfig { .. } => true,
+        // Le mot de passe n'est pas dans le fichier (F78) ; expulser ne
+        // bannit pas ; le reste ne touche ni réglages, ni admins, ni
+        // bannissements, ni disposition.
+        ClientMessage::Auth { .. }
+        | ClientMessage::SetServerPassword { .. }
+        | ClientMessage::Kick { .. }
+        | ClientMessage::GetConfig
+        | ClientMessage::PlanConfig { .. }
+        | ClientMessage::JoinVoice { .. }
+        | ClientMessage::LeaveVoice
+        | ClientMessage::SdpOffer { .. }
+        | ClientMessage::SdpAnswer { .. }
+        | ClientMessage::IceCandidate { .. }
+        | ClientMessage::SetSpeaking { .. }
+        | ClientMessage::SendMessage { .. }
+        | ClientMessage::EditMessage { .. }
+        | ClientMessage::DeleteMessage { .. }
+        | ClientMessage::FetchHistory { .. }
+        | ClientMessage::MarkRead { .. } => false,
     }
 }
 
@@ -142,4 +192,41 @@ async fn serve(context: &Context, ws: &mut Ws, mut session: Authenticated) {
         "{} déconnecté (utilisateur {user_id})",
         session.user.nickname
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use disvoice_protocol::{CategoryName, ChannelId, ChannelName, MessageBody, ServerName};
+
+    use super::*;
+
+    #[test]
+    fn only_configuration_requests_signal_the_mirror() {
+        let channel_id = ChannelId::new(1).unwrap();
+        let touching = [
+            ClientMessage::CreateCategory {
+                name: CategoryName::new("Jeux").unwrap(),
+            },
+            ClientMessage::RenameChannel {
+                channel_id,
+                name: ChannelName::new("x").unwrap(),
+            },
+            ClientMessage::SetServerName {
+                name: ServerName::new("S").unwrap(),
+            },
+            ClientMessage::Unban {
+                public_key: disvoice_protocol::PublicKey::from_bytes([1; 32]),
+            },
+        ];
+        assert!(touching.iter().all(touches_config));
+        let silent = [
+            ClientMessage::GetConfig,
+            ClientMessage::LeaveVoice,
+            ClientMessage::SendMessage {
+                channel_id,
+                body: MessageBody::new("bonjour").unwrap(),
+            },
+        ];
+        assert!(!silent.iter().any(touches_config));
+    }
 }

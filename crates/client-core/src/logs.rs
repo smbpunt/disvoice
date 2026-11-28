@@ -4,6 +4,7 @@
 //! en relit la fin pour l'onglet « Journaux » (F64).
 
 use std::fs::{File, OpenOptions};
+#[cfg(any(feature = "audio", test))]
 use std::io::{Read as _, Seek as _, SeekFrom};
 use std::path::{Path, PathBuf};
 
@@ -40,11 +41,13 @@ pub fn open_log_file(dir: &Path) -> std::io::Result<File> {
 
 /// Octets relus au plus à chaque lecture : la fin du fichier suffit pour
 /// les dernières lignes affichées.
+#[cfg(any(feature = "audio", test))]
 const TAIL_BYTES: u64 = 128 * 1024;
 
 /// Lecture de la fin du fichier des journaux, ligne par ligne, au fil de
 /// son remplissage (F64). Tenue par le moteur pendant que l'onglet est
 /// ouvert, utilisée hors des tâches asynchrones.
+#[cfg(any(feature = "audio", test))]
 #[derive(Debug)]
 pub(crate) struct LogTail {
     path: PathBuf,
@@ -54,6 +57,7 @@ pub(crate) struct LogTail {
     partial: Vec<u8>,
 }
 
+#[cfg(any(feature = "audio", test))]
 impl LogTail {
     pub(crate) fn new(path: PathBuf) -> Self {
         Self {

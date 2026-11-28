@@ -3,9 +3,12 @@
 
 mod common;
 
-use common::{Client, config, start_server};
+use std::sync::Arc;
+
+use common::{Client, config, start_protected_server, start_server};
 use disvoice_client_core::{ConnectError, Identity, ImportMode, KnownServers};
 use disvoice_protocol::{ErrorCode, Role, ServerAccess, ServerMessage};
+use disvoice_server::SystemClock;
 
 #[tokio::test]
 async fn client_connects_and_receives_welcome() {
@@ -107,7 +110,7 @@ async fn nickname_of_another_identity_is_refused() {
 #[tokio::test]
 async fn password_protected_server_checks_password() {
     let data = tempfile::tempdir().unwrap();
-    let server = start_server(config("password = \"sésame\""), data.path()).await;
+    let server = start_protected_server(config(""), data.path(), Arc::new(SystemClock)).await;
     let client = Client::new();
     // F66 : mot de passe absent et mot de passe faux sont distingués.
     for (given, expected) in [
@@ -158,8 +161,7 @@ async fn changed_certificate_is_detected() {
 
     // Même adresse, autre dossier de données : nouveau certificat.
     let second_data = tempfile::tempdir().unwrap();
-    let mut other = config("");
-    other.network.websocket_port = address.port();
+    let other = common::config_on_port(address.port(), "");
     let impostor = start_server(other, second_data.path()).await;
     let error = client.connect(address, "alice", None).await.err().unwrap();
     match error {

@@ -5,12 +5,9 @@ use std::fmt;
 use std::net::{IpAddr, SocketAddr};
 use std::str::FromStr;
 
-use serde::Deserialize;
-
 /// Adresse publique du port audio : une IP, avec un port facultatif quand
 /// le port publié diffère du port d'écoute (redirection de la box, Docker).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(try_from = "String")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PublicAudioAddress {
     ip: IpAddr,
     port: Option<u16>,

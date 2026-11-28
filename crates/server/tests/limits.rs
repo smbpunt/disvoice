@@ -5,10 +5,10 @@ mod common;
 
 use std::sync::Arc;
 
-use common::{Client, config, start_server, start_server_with_clock};
+use common::{Client, config, start_protected_server, start_server};
 use disvoice_client_core::ConnectError;
 use disvoice_protocol::{ErrorCode, Timestamp};
-use disvoice_server::ManualClock;
+use disvoice_server::{ManualClock, SystemClock};
 
 /// Après 5 échecs en une minute, l'adresse est refusée même avec le bon mot
 /// de passe ; une minute plus tard, elle peut réessayer.
@@ -16,8 +16,7 @@ use disvoice_server::ManualClock;
 async fn repeated_failures_block_the_ip_for_a_while() {
     let data = tempfile::tempdir().unwrap();
     let clock = Arc::new(ManualClock::new(Timestamp(1_800_000_000_000)));
-    let server =
-        start_server_with_clock(config("password = \"sésame\""), data.path(), clock.clone()).await;
+    let server = start_protected_server(config(""), data.path(), clock.clone()).await;
     let client = Client::new();
     for _ in 0..5 {
         let error = client
@@ -60,7 +59,7 @@ async fn repeated_failures_block_the_ip_for_a_while() {
 #[tokio::test]
 async fn auth_without_password_does_not_block_the_ip() {
     let data = tempfile::tempdir().unwrap();
-    let server = start_server(config("password = \"sésame\""), data.path()).await;
+    let server = start_protected_server(config(""), data.path(), Arc::new(SystemClock)).await;
     let client = Client::new();
     for _ in 0..6 {
         let error = client
@@ -87,7 +86,7 @@ async fn auth_without_password_does_not_block_the_ip() {
 #[tokio::test]
 async fn parallel_attempts_do_not_bypass_the_limit() {
     let data = tempfile::tempdir().unwrap();
-    let server = start_server(config("password = \"sésame\""), data.path()).await;
+    let server = start_protected_server(config(""), data.path(), Arc::new(SystemClock)).await;
     let address = server.local_addr();
     let attempts = (0..8).map(|_| {
         tokio::spawn(async move {
@@ -118,8 +117,11 @@ async fn parallel_attempts_do_not_bypass_the_limit() {
 #[tokio::test]
 async fn max_users_is_enforced() {
     let data = tempfile::tempdir().unwrap();
-    let mut limited = config("");
-    limited.max_users = disvoice_server::MaxUsers::new(2).unwrap();
+    let limited = disvoice_server::Config::from_toml(
+        "name = \"S\"\nmax_users = 2\ndefault_bitrate_kbps = 64\n\
+         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n",
+    )
+    .unwrap();
     let server = start_server(limited, data.path()).await;
     let alice = Client::new();
     let _a = alice

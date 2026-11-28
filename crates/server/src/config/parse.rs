@@ -17,8 +17,10 @@ use super::{MaxUsers, NetworkConfig};
 use fields::{Fields, convert};
 
 mod fields;
+mod legacy;
 mod locate;
 
+pub(crate) use legacy::{LegacyFile, legacy};
 pub(crate) use locate::{Element, locate};
 
 /// Position dans le texte, comptée à partir de 1.
@@ -98,14 +100,39 @@ pub(crate) enum Problem {
     Document(#[from] DocumentError),
 }
 
+/// Règle de `config_version`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum VersionRule {
+    /// Fichier sur le disque : la version est obligatoire, un fichier sans
+    /// version est à l'ancien format (V1).
+    Required,
+    /// Texte donné par le code : la version, si elle est écrite, vaut 2.
+    Implied,
+}
+
 /// Analyse et valide un fichier version 2.
 pub(crate) fn parse(text: &str) -> Result<ConfigDocument, ParseError> {
-    let toml = Document::parse(text).map_err(|error| ParseError {
+    parse_with(text, VersionRule::Required)
+}
+
+/// Analyse et valide une configuration donnée par le code, où
+/// `config_version` est facultatif.
+pub(super) fn parse_embedded(text: &str) -> Result<ConfigDocument, ParseError> {
+    parse_with(text, VersionRule::Implied)
+}
+
+/// Texte TOML, chaque erreur de syntaxe située.
+fn toml_of(text: &str) -> Result<Document<&str>, ParseError> {
+    Document::parse(text).map_err(|error| ParseError {
         location: Location::of_span(text, error.span()),
         problem: Problem::Syntax(error.message().trim().to_owned()),
-    })?;
+    })
+}
+
+fn parse_with(text: &str, rule: VersionRule) -> Result<ConfigDocument, ParseError> {
+    let toml = toml_of(text)?;
     let root = toml.as_table();
-    check_version(text, root)?;
+    check_version(text, root, rule)?;
     if let Some((key, _)) = root.get_key_value(word::PASSWORD) {
         return Err(ParseError {
             location: Location::of_span(text, key.span()),
@@ -119,13 +146,16 @@ pub(crate) fn parse(text: &str) -> Result<ConfigDocument, ParseError> {
     })
 }
 
-/// `config_version` présent et égal à 2.
-fn check_version(text: &str, root: &Table) -> Result<(), ParseError> {
+/// `config_version` égal à 2, présent si la règle l'exige.
+fn check_version(text: &str, root: &Table, rule: VersionRule) -> Result<(), ParseError> {
     let Some(item) = root.get(word::CONFIG_VERSION) else {
-        return Err(ParseError {
-            location: Location::START,
-            problem: Problem::MissingVersion,
-        });
+        return match rule {
+            VersionRule::Implied => Ok(()),
+            VersionRule::Required => Err(ParseError {
+                location: Location::START,
+                problem: Problem::MissingVersion,
+            }),
+        };
     };
     if item.as_integer() == Some(SUPPORTED_VERSION) {
         return Ok(());

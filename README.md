@@ -38,6 +38,9 @@ DISVOICE_PUBLIC_AUDIO_ADDRESS=CHANGE_ME
 
 # Niveau des logs : error, warn, info, debug
 RUST_LOG=info
+
+# Facultatif : mot de passe du serveur, lu au premier démarrage seulement.
+# DISVOICE_INITIAL_PASSWORD=
 ```
 
 Puis `compose.yaml`, dans le même dossier :
@@ -85,9 +88,17 @@ Le [`docker-compose.yml`](docker-compose.yml) du dépôt range les données dans
 
 ### Configuration
 
-Au premier démarrage, le serveur écrit `data/disvoice.toml`, entièrement commenté ([modèle](crates/server/config/disvoice.toml)) : nom, mot de passe, nombre maximum d'utilisateurs (50 par défaut), débit audio par défaut, clés publiques des admins, ports, adresse audio publique, canaux initiaux. Modifiez-le, puis `docker compose restart`.
+`data/disvoice.toml` décrit tout le serveur, entièrement commenté ([modèle](crates/server/config/disvoice.toml)) : nom, nombre maximum d'utilisateurs, débit par défaut, admins, bannissements, catégories et canaux, réseau. C'est un miroir vivant :
 
-Nom, mot de passe et canaux ne sont lus qu'au premier démarrage (base vide) ; ensuite les admins les changent depuis le client. Ports, nombre maximum d'utilisateurs, débit par défaut et admins sont relus à chaque démarrage.
+- **premier démarrage** : s'il manque, le fichier par défaut est écrit, et le serveur est créé d'après lui ;
+- **modifier le fichier** : appliqué à chaud, sans redémarrage. Seule la section `[network]` attend le prochain redémarrage ;
+- **changement depuis un client** : réécrit dans le fichier, commentaires conservés ;
+- **fichier invalide** : ignoré, jamais écrasé ; la ligne et la raison sont dans `docker compose logs` ;
+- **élément retiré du fichier** : supprimé, historique compris. La base est sauvegardée avant dans `data/backups/` (10 copies gardées).
+
+Chaque canal et chaque catégorie porte un `id` écrit par le serveur : ne pas le changer. Le mot de passe n'est pas dans le fichier : il se change dans le client, ou vient de `DISVOICE_INITIAL_PASSWORD` au premier démarrage (base vide).
+
+Un ancien fichier (sans `config_version = 2`) est mis de côté en `disvoice.toml.v1` et remplacé par un fichier écrit depuis la base, qui garde ses ports et ses admins.
 
 ### Sans Docker
 
@@ -96,7 +107,7 @@ cargo build --release -p disvoice-server
 ./target/release/disvoice-server --config disvoice.toml --data-dir data
 ```
 
-Le fichier de configuration est créé s'il n'existe pas. Derrière une box, renseignez `public_audio_address` dans le fichier (ou `--public-audio-address`).
+Le fichier de configuration est créé s'il n'existe pas, puis surveillé (voir ci-dessus). Derrière une box, renseignez `public_audio_address` dans le fichier (ou `--public-audio-address`).
 
 ## Télécharger le client
 
@@ -151,6 +162,18 @@ cargo build --release -p disvoice-server -p disvoice-client-cli
 ```
 
 Contre un serveur déjà lancé : `loadtest <hôte:port> --admin-token <jeton>` (et `--docker-container <nom>` ou `--server-pid <pid>` pour mesurer sa mémoire).
+
+## Administrer par un LLM (MCP)
+
+`disvoice-mcp` donne à un LLM (Claude Code, par exemple) les outils d'administration : lire, planifier et appliquer la configuration en TOML, lister les connectés, expulser, bannir et débannir. Il se connecte au serveur comme un client, avec sa propre identité, et le serveur vérifie ses droits.
+
+```bash
+cargo build --release -p disvoice-mcp
+./target/release/disvoice-mcp init vocal.example.org:7443   # identité, empreinte, clé à déclarer admin
+claude mcp add disvoice -- "$PWD/target/release/disvoice-mcp" serve vocal.example.org:7443
+```
+
+Ajoutez la clé affichée par `init` à `admins` dans `disvoice.toml`. Mot de passe éventuel du serveur : `DISVOICE_SERVER_PASSWORD`. Détails : [docs/MCP.md](docs/MCP.md).
 
 ## Développement
 

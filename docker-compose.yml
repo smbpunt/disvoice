@@ -22,8 +22,12 @@ services:
       DISVOICE_PUBLIC_AUDIO_ADDRESS: ${DISVOICE_PUBLIC_AUDIO_ADDRESS:?définir l'adresse IP publique du serveur}
       # Niveau des logs : error, warn, info, debug.
       RUST_LOG: ${RUST_LOG:-info}
+      # Facultatif : mot de passe du serveur, lu au premier démarrage
+      # seulement (base vide) ; ensuite, il se change dans le client.
+      DISVOICE_INITIAL_PASSWORD: ${DISVOICE_INITIAL_PASSWORD:-}
     volumes:
-      # Configuration (disvoice.toml), base SQLite et certificat TLS.
+      # Configuration (disvoice.toml, miroir vivant de l'état, relu à chaud),
+      # base SQLite, sauvegardes et certificat TLS.
       - disvoice-data:/data
     # Laisse au serveur le temps de prévenir les clients (SIGTERM).
     stop_grace_period: 10s

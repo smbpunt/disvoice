@@ -1,18 +1,22 @@
-//! F52 : les canaux (et le nom) du fichier ne sont recopiés que dans une base
-//! vide ; ensuite la base fait foi, même si le fichier change.
+//! F52 : une base vide est créée depuis la configuration, par le même
+//! moteur qu'une configuration appliquée (canaux, catégories, réglages des
+//! canaux, admins, bannissements, limites). Une base existante n'est pas
+//! recréée.
 
 mod common;
 
 use common::{Client, config, start_server};
-use disvoice_protocol::{Bitrate, ChannelKind};
+use disvoice_client_core::ConnectError;
+use disvoice_protocol::{Bitrate, ChannelAudience, ChannelKind, ErrorCode, HistoryMode, Role};
 use disvoice_server::{Config, DEFAULT_CONFIG};
 
+/// Le fichier par défaut, sur la boucle locale et des ports libres.
 fn default_config_on_free_port() -> Config {
-    let mut config = Config::from_toml(DEFAULT_CONFIG).unwrap();
-    config.network.bind_address = "127.0.0.1".parse().unwrap();
-    config.network.websocket_port = 0;
-    config.network.audio_port = 0;
-    config
+    let text = DEFAULT_CONFIG
+        .replace("bind_address = \"0.0.0.0\"", "bind_address = \"127.0.0.1\"")
+        .replace("websocket_port = 7443", "websocket_port = 0")
+        .replace("audio_port = 7444", "audio_port = 0");
+    Config::from_toml(&text).unwrap()
 }
 
 #[tokio::test]
@@ -54,7 +58,7 @@ async fn configured_channels_are_created_only_in_an_empty_database() {
     let token = server.admin_token();
     server.shutdown().await;
 
-    // Redémarrage avec un autre fichier : la base ne change pas.
+    // Redémarrage avec une autre configuration : la base ne change pas.
     let other = config("[[channels]]\nname = \"autre\"\ntype = \"text\"");
     let restarted = start_server(other, data.path()).await;
     let again = client
@@ -68,4 +72,54 @@ async fn configured_channels_are_created_only_in_an_empty_database() {
     // Le jeton admin non utilisé reste le même.
     assert_eq!(restarted.admin_token(), token);
     restarted.shutdown().await;
+}
+
+/// Tout ce que décrit le format version 2 entre dans la base neuve :
+/// admins, bannissements, historique et accès des canaux.
+#[tokio::test]
+async fn admins_bans_and_channel_settings_are_seeded() {
+    let (admin, banned, member) = (Client::new(), Client::new(), Client::new());
+    let text = format!(
+        "config_version = 2\nname = \"Neuf\"\nmax_users = 5\ndefault_bitrate_kbps = 48\n\
+         admins = [\"{}\"]\n\
+         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n\
+         [[bans]]\npublic_key = \"{}\"\n\
+         [[channels]]\nname = \"admins\"\ntype = \"text\"\naudience = \"admins\"\n\
+         [[channels]]\nname = \"annonces\"\ntype = \"text\"\nhistory = \"full\"\n",
+        admin.identity.public_key().to_hex(),
+        banned.identity.public_key().to_hex()
+    );
+    let data = tempfile::tempdir().unwrap();
+    let server = start_server(Config::from_toml(&text).unwrap(), data.path()).await;
+    let chief = admin
+        .connect(server.local_addr(), "chef", None)
+        .await
+        .unwrap();
+    assert_eq!(chief.welcome().role, Role::Admin);
+    let seen = &chief.welcome().server.channels;
+    assert_eq!(seen[0].audience, ChannelAudience::Admins);
+    assert_eq!(seen[1].history, HistoryMode::Full);
+    let error = banned
+        .connect(server.local_addr(), "banni", None)
+        .await
+        .err()
+        .unwrap();
+    assert!(
+        matches!(error, ConnectError::Rejected(ErrorCode::Banned { .. })),
+        "{error:?}"
+    );
+    let plain = member
+        .connect(server.local_addr(), "membre", None)
+        .await
+        .unwrap();
+    assert_eq!(plain.welcome().role, Role::Member);
+    let visible: Vec<&str> = plain
+        .welcome()
+        .server
+        .channels
+        .iter()
+        .map(|c| c.name.as_str())
+        .collect();
+    assert_eq!(visible, ["annonces"]);
+    server.shutdown().await;
 }

@@ -18,12 +18,14 @@ use tokio_rustls::TlsAcceptor;
 use crate::clock::Clock;
 use crate::config::NetworkConfig;
 use crate::hub::{HubHandle, LayoutRevisions};
+use crate::mirror::MirrorLink;
 use crate::storage::Database;
 use crate::voice::VoiceHandle;
 
 /// Dépendances partagées par toutes les sessions.
 pub(crate) struct Context {
-    /// Réseau lu au démarrage ; le reste de l'état vit en base.
+    /// Réseau lu au démarrage (adresse publique imposée comprise) ; le
+    /// reste de l'état vit en base.
     pub(crate) network: NetworkConfig,
     /// Dossier de données (base, certificat, sauvegardes).
     pub(crate) data_dir: PathBuf,
@@ -41,6 +43,8 @@ pub(crate) struct Context {
     pub(crate) tls: TlsAcceptor,
     /// Comptage des tentatives par la boucle d'écoute (limite par IP).
     pub(crate) attempts: mpsc::Sender<AttemptEvent>,
+    /// Signal au fichier miroir après un changement de configuration.
+    pub(crate) mirror: MirrorLink,
 }
 
 /// Événement de tentative de connexion, adressé à la boucle d'écoute qui

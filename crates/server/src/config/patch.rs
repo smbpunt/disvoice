@@ -36,7 +36,6 @@ pub(crate) enum PatchError {
 
 /// Applique les changements au fichier, qui doit correspondre au document
 /// de départ de la différence.
-#[allow(dead_code, reason = "appelée par mirror/ (T14)")]
 pub(crate) fn patch(file: &mut DocumentMut, changes: &[Change]) -> Result<(), PatchError> {
     let root = file.as_table_mut();
     let mut layout = LayoutChanges::default();

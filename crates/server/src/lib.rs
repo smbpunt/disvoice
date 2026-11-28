@@ -14,6 +14,7 @@ mod config;
 mod files;
 mod hub;
 mod layout;
+mod mirror;
 mod moderation;
 mod net;
 mod provisioning;
@@ -28,10 +29,12 @@ mod voice;
 
 pub use clock::{Clock, ManualClock, SystemClock};
 pub use config::{
-    ChannelSetting, Config, ConfigError, DEFAULT_CONFIG, InitialCategory, InitialChannel, MaxUsers,
-    NetworkConfig, PublicAddressError, PublicAudioAddress,
+    Config, ConfigError, DEFAULT_CONFIG, MaxUsers, NetworkConfig, PublicAddressError,
+    PublicAudioAddress,
 };
 pub use net::tls::TlsError;
 pub use random::RandomError;
-pub use server::{RunningServer, ServerOptions, StartError, start};
+pub use server::{
+    ConfigSource, DEFAULT_POLL_INTERVAL, RunningServer, ServerOptions, StartError, start,
+};
 pub use storage::StoreError;

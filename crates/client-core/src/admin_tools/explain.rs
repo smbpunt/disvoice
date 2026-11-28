@@ -1,0 +1,178 @@
+//! Refus expliqués au LLM : ce que le serveur a refusé, ou pourquoi il
+//! n'est pas joignable, et quoi faire ensuite. Fonctions pures.
+
+use disvoice_protocol::{ErrorCode, PublicKey};
+
+use super::link::LinkError;
+use super::spec::ToolName;
+use crate::servers::{ConnectionStatus, RetryCause, StopReason};
+
+/// Échec de `tool` ; `public_key` est l'identité de cette session.
+pub(crate) fn failure(tool: ToolName, error: &LinkError, public_key: PublicKey) -> String {
+    let reason = match error {
+        LinkError::Rejected(code) => rejection(tool, code, public_key),
+        LinkError::Unavailable(status) => unavailable(status, public_key),
+        LinkError::Interrupted => {
+            "la connexion au serveur a été coupée avant la réponse ; l'action a pu être faite \
+             ou non : vérifier (read_config, list_users) avant de réessayer."
+                .to_owned()
+        }
+        LinkError::NoResponse => {
+            "le serveur a accepté la requête sans envoyer sa réponse ; vérifier avec \
+             read_config avant de réessayer."
+                .to_owned()
+        }
+    };
+    format!("{} refusé : {reason}", tool.as_str())
+}
+
+/// Refus du serveur.
+fn rejection(tool: ToolName, code: &ErrorCode, public_key: PublicKey) -> String {
+    match code {
+        ErrorCode::Forbidden => not_admin(public_key),
+        ErrorCode::DeletionsNotAllowed => {
+            "ce TOML supprime des éléments (canal et son historique, catégorie, admin ou \
+             bannissement) et allow_deletions n'est pas à true. Rien n'a été appliqué. \
+             Montrer le plan (plan_config) à l'utilisateur ; s'il confirme ces suppressions, \
+             rappeler apply_config avec allow_deletions à true."
+                .to_owned()
+        }
+        ErrorCode::ConfigConflict { revision } => format!(
+            "la configuration du serveur a changé depuis la révision donnée (révision \
+             courante : {revision}). Rien n'a été modifié. Relire avec read_config et refaire \
+             les changements sur ce nouveau texte."
+        ),
+        ErrorCode::InvalidConfig { line, message } => match line {
+            Some(line) => format!("TOML invalide, ligne {line} : {message}. Rien n'a été modifié."),
+            None => format!("TOML invalide : {message}. Rien n'a été modifié."),
+        },
+        ErrorCode::ConfigTooLarge => {
+            "la configuration du serveur est trop grande pour être transmise.".to_owned()
+        }
+        ErrorCode::NotFound => not_found(tool),
+        ErrorCode::InvalidState => {
+            "action impossible dans l'état courant du serveur (par exemple sur cette session \
+             elle-même)."
+                .to_owned()
+        }
+        ErrorCode::Internal => "erreur interne du serveur ; réessayer plus tard.".to_owned(),
+        ErrorCode::UnsupportedVersion { .. }
+        | ErrorCode::MalformedMessage
+        | ErrorCode::AuthRequired
+        | ErrorCode::AlreadyAuthenticated
+        | ErrorCode::AuthenticationFailed
+        | ErrorCode::WrongPassword
+        | ErrorCode::PasswordRequired
+        | ErrorCode::NicknameTaken
+        | ErrorCode::Banned { .. }
+        | ErrorCode::ServerFull
+        | ErrorCode::TooManyAttempts { .. }
+        | ErrorCode::HandshakeTimeout
+        | ErrorCode::InvalidAdminToken => format!("refus inattendu du serveur ({code:?})."),
+    }
+}
+
+fn not_admin(public_key: PublicKey) -> String {
+    format!(
+        "cette identité n'est pas admin du serveur, qui vérifie les droits de chaque requête. \
+         Pour l'autoriser, un admin ajoute sa clé publique {public_key} à la liste admins du \
+         fichier de configuration du serveur (admins = [\"{public_key}\"], à côté des clés \
+         déjà présentes), ou la promeut admin depuis le client. Ne pas réessayer avant."
+    )
+}
+
+fn not_found(tool: ToolName) -> String {
+    match tool {
+        ToolName::Kick => "cet utilisateur n'est pas connecté (voir list_users).".to_owned(),
+        ToolName::Ban => "utilisateur inconnu (voir list_users).".to_owned(),
+        ToolName::Unban => {
+            "cette clé n'est pas bannie (voir les blocs [[bans]] de read_config).".to_owned()
+        }
+        ToolName::ReadConfig
+        | ToolName::PlanConfig
+        | ToolName::ApplyConfig
+        | ToolName::ListUsers => "élément introuvable sur le serveur.".to_owned(),
+    }
+}
+
+/// Connexion au serveur absente.
+fn unavailable(status: &ConnectionStatus, public_key: PublicKey) -> String {
+    match status {
+        ConnectionStatus::Connecting | ConnectionStatus::Connected => {
+            "connexion au serveur en cours ; réessayer dans un instant.".to_owned()
+        }
+        ConnectionStatus::Reconnecting { cause, .. } => format!(
+            "pas connecté au serveur ({}), reconnexion en cours ; réessayer dans un instant.",
+            retry_cause(*cause)
+        ),
+        ConnectionStatus::Stopped(reason) => format!(
+            "plus connecté au serveur : {} Relancer ce programme une fois le problème réglé.",
+            stop_reason(reason, public_key)
+        ),
+    }
+}
+
+fn retry_cause(cause: RetryCause) -> &'static str {
+    match cause {
+        RetryCause::Lost => "réseau coupé ou serveur injoignable",
+        RetryCause::ServerShutdown => "serveur arrêté",
+        RetryCause::ServerFull => "serveur plein",
+        RetryCause::ServerBusy => "serveur occupé",
+        RetryCause::RateLimited => "trop de tentatives, le serveur fait patienter",
+    }
+}
+
+fn stop_reason(reason: &StopReason, public_key: PublicKey) -> String {
+    match reason {
+        StopReason::Removed => "connexion fermée.".to_owned(),
+        StopReason::Kicked => "cette session a été expulsée par un admin.".to_owned(),
+        StopReason::Banned(_) => format!("l'identité {public_key} est bannie du serveur."),
+        StopReason::SessionReplaced => {
+            "une autre connexion avec la même identité a pris la place (deux instances ?)."
+                .to_owned()
+        }
+        StopReason::Refused(code) => connection_refused(code),
+        StopReason::CertificateChanged {
+            expected,
+            presented,
+        } => format!(
+            "le certificat du serveur a changé (épinglé {expected}, présenté {presented}) : \
+             possible usurpation. Vérifier l'empreinte auprès de l'admin du serveur avant \
+             d'oublier l'ancienne."
+        ),
+        StopReason::UnsupportedVersion { server } => {
+            format!("le serveur parle la version {server} du protocole, mettre à jour.")
+        }
+        StopReason::Unusable(why) => format!("adresse du serveur inutilisable ({why})."),
+    }
+}
+
+/// Le serveur refuse l'authentification.
+fn connection_refused(code: &ErrorCode) -> String {
+    match code {
+        ErrorCode::WrongPassword | ErrorCode::PasswordRequired => {
+            "mot de passe du serveur absent ou faux (variable DISVOICE_SERVER_PASSWORD).".to_owned()
+        }
+        ErrorCode::NicknameTaken => {
+            "ce pseudo appartient déjà à une autre identité sur le serveur.".to_owned()
+        }
+        ErrorCode::UnsupportedVersion { .. }
+        | ErrorCode::MalformedMessage
+        | ErrorCode::AuthRequired
+        | ErrorCode::AlreadyAuthenticated
+        | ErrorCode::AuthenticationFailed
+        | ErrorCode::Banned { .. }
+        | ErrorCode::ServerFull
+        | ErrorCode::TooManyAttempts { .. }
+        | ErrorCode::HandshakeTimeout
+        | ErrorCode::Forbidden
+        | ErrorCode::NotFound
+        | ErrorCode::InvalidState
+        | ErrorCode::InvalidAdminToken
+        | ErrorCode::InvalidConfig { .. }
+        | ErrorCode::ConfigConflict { .. }
+        | ErrorCode::DeletionsNotAllowed
+        | ErrorCode::ConfigTooLarge
+        | ErrorCode::Internal => format!("le serveur refuse la connexion ({code:?})."),
+    }
+}

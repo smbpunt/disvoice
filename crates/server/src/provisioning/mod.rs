@@ -1,15 +1,18 @@
-//! Configuration complète du serveur par le protocole (F83, F84, F87 à
-//! F89) : lire l'état en TOML, planifier un TOML reçu sans rien modifier,
-//! l'appliquer en entier ou pas du tout.
+//! Configuration complète du serveur (F83, F84, F87 à F89) : lire l'état
+//! en TOML, planifier un TOML sans rien modifier, l'appliquer en entier ou
+//! pas du tout.
 //!
 //! Le moteur est `crate::config` (analyse, différence, plan, révision) ; ce
 //! module le relie à la base (`state`, `apply`, `backup`) et aux sessions
-//! (`effects`). Les trois requêtes sont autorisées par
-//! `Action::ManageConfig`, et leurs réponses vont au seul demandeur.
+//! (`effects`). Deux portes d'entrée : les requêtes du protocole
+//! (`requests`, autorisées par `Action::ManageConfig`) et le fichier miroir
+//! (`apply_changes`, changements déjà calculés).
 
 mod apply;
 mod backup;
+mod describe;
 mod effects;
+mod requests;
 mod state;
 #[cfg(test)]
 mod tests;
@@ -17,25 +20,25 @@ mod tests;
 use std::path::PathBuf;
 
 use disvoice_protocol::{
-    ChangeAction, ChangeSummary, ConfigChange, ConfigText, DeletionPolicy, ErrorCode,
-    ServerMessage, ValidationError,
+    ChangeAction, ConfigChange, ConfigText, DeletionPolicy, ErrorCode, ValidationError,
 };
 
-pub(crate) use apply::{Atomic, ConfigWriter};
+pub(crate) use apply::{Atomic, ConfigWriter, Effects, Stamp};
 pub(crate) use backup::Snapshot;
-pub(crate) use state::ConfigStateStore;
+pub(crate) use effects::publish;
+pub(crate) use requests::{apply_config, get_config, plan_config};
+pub(crate) use state::{ConfigStateStore, read_state};
 
 use crate::config::{
-    Change, ConfigDocument, ConfigRevision, Element, NetworkConfig, ParseError, Plan, PlanError,
-    locate, parse, render,
+    Change, ConfigDocument, ConfigRevision, Element, MessageCounts, NetworkConfig, ParseError,
+    Plan, PlanError, locate, parse, rebase, render,
 };
-use crate::net::dispatch::Caller;
-use crate::net::{Context, internal};
-use crate::rights::{Action, authorize};
+use crate::net::internal;
 use crate::storage::StoreError;
-use apply::{ApplyError, Effects, Stamp};
+use apply::ApplyError;
 use backup::{BackupError, back_up};
-use state::{ChannelCounts, read_state};
+use describe::describe;
+use state::ChannelCounts;
 
 /// Dossier des sauvegardes, dans le dossier de données.
 pub(crate) const BACKUP_DIR: &str = "backups";
@@ -43,7 +46,25 @@ pub(crate) const BACKUP_DIR: &str = "backups";
 /// Révision telle qu'elle circule dans le protocole.
 type WireRevision = disvoice_protocol::ConfigRevision;
 
-/// Refus ou échec d'une requête de configuration.
+/// TOML refusé : sa ligne si elle est connue, et la raison en clair (F82).
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub(crate) struct InvalidConfig {
+    /// Ligne en cause.
+    pub(crate) line: Option<u32>,
+    /// Raison en clair.
+    pub(crate) message: String,
+}
+
+impl std::fmt::Display for InvalidConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.line {
+            Some(line) => write!(f, "ligne {line} : {}", self.message),
+            None => f.write_str(&self.message),
+        }
+    }
+}
+
+/// Refus ou échec d'une configuration.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum ProvisioningError {
     /// TOML refusé, avec sa ligne si elle est connue.
@@ -75,6 +96,12 @@ pub(crate) enum ProvisioningError {
     /// Erreur de stockage.
     #[error(transparent)]
     Store(#[from] StoreError),
+}
+
+impl From<InvalidConfig> for ProvisioningError {
+    fn from(InvalidConfig { line, message }: InvalidConfig) -> Self {
+        ProvisioningError::Invalid { line, message }
+    }
 }
 
 impl From<ProvisioningError> for ErrorCode {
@@ -150,6 +177,22 @@ pub(crate) fn current_config<S: ConfigStateStore>(
     Ok((text, ConfigRevision::of(&document)))
 }
 
+/// Analyse un TOML ; l'erreur porte sa ligne (F82).
+pub(crate) fn parse_text(text: &str) -> Result<ConfigDocument, InvalidConfig> {
+    Ok(parse(text)?)
+}
+
+/// Planifie `target`, lu dans `text`, sur `current`, sans rien modifier ;
+/// un refus est situé dans le texte quand il vise un élément.
+pub(crate) fn plan_for(
+    current: &ConfigDocument,
+    target: &ConfigDocument,
+    text: &str,
+    counts: &dyn MessageCounts,
+) -> Result<Plan, InvalidConfig> {
+    Plan::new(current, target, counts).map_err(|error| refused_plan(text, error))
+}
+
 /// Plan qui mène l'état courant à `text`, sans rien modifier. Refusé si
 /// l'état a changé depuis `base` ou si le TOML touche à `[network]`.
 pub(crate) fn plan_text<S: ConfigStateStore>(
@@ -158,14 +201,14 @@ pub(crate) fn plan_text<S: ConfigStateStore>(
     text: &str,
     base: WireRevision,
 ) -> Result<Planned, ProvisioningError> {
-    let target = parse(text).map_err(invalid_text)?;
+    let target = parse_text(text)?;
     let current = read_state(store, network)?;
     let revision = ConfigRevision::of(&current);
     if WireRevision::from(revision) != base {
         return Err(ProvisioningError::Conflict(revision));
     }
     let counts = ChannelCounts::read(store)?;
-    let plan = Plan::new(&current, &target, &counts).map_err(|error| refused_plan(text, error))?;
+    let plan = plan_for(&current, &target, text, &counts)?;
     let changes = describe(&plan, &current)?;
     if changes
         .iter()
@@ -206,14 +249,13 @@ where
         }
         DeletionPolicy::Refuse | DeletionPolicy::Allow => {}
     }
-    // Deux notions voulues : toute suppression (admin, bannissement compris)
-    // demande l'accord (F89) ; seule une perte de données (canal, catégorie)
-    // justifie une sauvegarde (F84, décision T9).
-    if planned.plan.has_deletions() {
-        back_up(store, &request.backup_dir, request.stamp.now)?;
-    }
-    let effects = store
-        .atomically(|store| apply::apply(store, &planned.plan, &planned.target, request.stamp))?;
+    let effects = execute(
+        store,
+        &planned.plan,
+        &planned.target,
+        request.stamp,
+        &request.backup_dir,
+    )?;
     Ok(Outcome {
         revision: ConfigRevision::of(&read_state(store, network)?),
         changes: planned.changes,
@@ -222,16 +264,85 @@ where
     })
 }
 
-/// Erreur d'analyse : ligne, raison et colonne.
-fn invalid_text(error: ParseError) -> ProvisioningError {
+/// Changements du fichier miroir appliqués : texte du plan et effets.
+#[derive(Debug)]
+pub(crate) struct FileApplied {
+    /// Texte du plan, pour les logs.
+    pub(crate) summary: String,
+    /// Ce qu'il faut annoncer aux sessions.
+    pub(crate) effects: Effects,
+}
+
+/// Applique à l'état courant des changements déjà calculés : ceux du
+/// fichier miroir depuis sa dernière version synchronisée (F81). L'état est
+/// lu avec le réseau du fichier, qui ne change donc jamais ici (F79). Ce
+/// que les clients ont changé entre-temps reste ; un changement qui vise un
+/// élément disparu est refusé en entier.
+pub(crate) fn apply_changes<S>(
+    store: &mut S,
+    network: &NetworkConfig,
+    changes: &[Change],
+    stamp: Stamp,
+    backup_dir: &std::path::Path,
+) -> Result<FileApplied, ProvisioningError>
+where
+    S: ConfigStateStore + ConfigWriter + Atomic + Snapshot,
+{
+    let current = read_state(store, network)?;
+    let target = rebase(&current, changes).map_err(conflict)?;
+    let counts = ChannelCounts::read(store)?;
+    let plan = Plan::new(&current, &target, &counts).map_err(conflict)?;
+    let effects = execute(store, &plan, &target, stamp, backup_dir)?;
+    Ok(FileApplied {
+        summary: plan.text(),
+        effects,
+    })
+}
+
+/// Sauvegarde s'il y a perte de données, puis application en une
+/// transaction.
+fn execute<S>(
+    store: &mut S,
+    plan: &Plan,
+    target: &ConfigDocument,
+    stamp: Stamp,
+    backup_dir: &std::path::Path,
+) -> Result<Effects, ProvisioningError>
+where
+    S: ConfigWriter + Atomic + Snapshot,
+{
+    if plan.changes().is_empty() {
+        return Ok(Effects::default());
+    }
+    // Deux notions voulues : toute suppression (admin, bannissement compris)
+    // demande l'accord par le protocole (F89) ; seule une perte de données
+    // (canal, catégorie) justifie une sauvegarde (F84, décision T9).
+    if plan.has_deletions() {
+        back_up(store, backup_dir, stamp.now)?;
+    }
+    Ok(store.atomically(|store| apply::apply(store, plan, target, stamp))?)
+}
+
+/// Changements du fichier inapplicables à l'état courant.
+fn conflict(error: impl std::fmt::Display) -> ProvisioningError {
     ProvisioningError::Invalid {
-        line: u32::try_from(error.location.line).ok(),
-        message: format!("{} (colonne {})", error.problem, error.location.column),
+        line: None,
+        message: format!("en conflit avec l'état du serveur : {error}"),
+    }
+}
+
+/// Erreur d'analyse : ligne, raison et colonne.
+impl From<ParseError> for InvalidConfig {
+    fn from(error: ParseError) -> Self {
+        InvalidConfig {
+            line: u32::try_from(error.location.line).ok(),
+            message: format!("{} (colonne {})", error.problem, error.location.column),
+        }
     }
 }
 
 /// Plan refusé, situé dans le texte quand il vise un élément.
-fn refused_plan(text: &str, error: PlanError) -> ProvisioningError {
+fn refused_plan(text: &str, error: PlanError) -> InvalidConfig {
     let element = match &error {
         PlanError::UnknownChannelId(id) | PlanError::ChannelTypeChanged(id) => {
             Some(Element::Channel(*id))
@@ -242,144 +353,8 @@ fn refused_plan(text: &str, error: PlanError) -> ProvisioningError {
     let line = element
         .and_then(|element| locate(text, &element, 0))
         .and_then(|location| u32::try_from(location.line).ok());
-    ProvisioningError::Invalid {
+    InvalidConfig {
         line,
         message: error.to_string(),
     }
-}
-
-/// Changements du plan tels qu'envoyés au client.
-fn describe(plan: &Plan, current: &ConfigDocument) -> Result<Vec<ConfigChange>, ValidationError> {
-    plan.changes()
-        .iter()
-        .zip(plan.lines())
-        .map(|(change, line)| {
-            Ok(ConfigChange {
-                action: action_of(change, current),
-                summary: ChangeSummary::new(line.as_str())?,
-            })
-        })
-        .collect()
-}
-
-/// Nature d'un changement ; un bannissement d'une clé déjà bannie en
-/// change la fin.
-fn action_of(change: &Change, current: &ConfigDocument) -> ChangeAction {
-    match change {
-        Change::CreateCategory { .. } | Change::CreateChannel { .. } | Change::AddAdmin(_) => {
-            ChangeAction::Create
-        }
-        Change::Ban(ban) => {
-            let known = current
-                .bans()
-                .iter()
-                .any(|b| b.public_key == ban.public_key);
-            if known {
-                ChangeAction::Modify
-            } else {
-                ChangeAction::Create
-            }
-        }
-        Change::DeleteCategory { .. }
-        | Change::DeleteChannel { .. }
-        | Change::RemoveAdmin(_)
-        | Change::Unban(_) => ChangeAction::Delete,
-        Change::SetNetwork(_) => ChangeAction::Restart,
-        Change::RenameServer { .. }
-        | Change::SetMaxUsers { .. }
-        | Change::SetDefaultBitrate { .. }
-        | Change::RenameCategory { .. }
-        | Change::MoveCategory { .. }
-        | Change::RenameChannel { .. }
-        | Change::MoveChannel { .. }
-        | Change::UpdateChannel { .. } => ChangeAction::Modify,
-    }
-}
-
-/// `get_config` : la configuration courante, au seul demandeur (F87).
-pub(crate) async fn get_config(context: &Context, caller: Caller) -> Result<(), ErrorCode> {
-    authorize(caller.role, Action::ManageConfig)?;
-    let network = context.network.clone();
-    let (toml, revision) = context
-        .database
-        .call(move |store| current_config(store, &network))
-        .await
-        .map_err(internal)??;
-    let revision = revision.into();
-    reply(context, caller, ServerMessage::Config { toml, revision }).await
-}
-
-/// `plan_config` : ce qu'appliquer ce TOML changerait, sans rien modifier
-/// (F88).
-pub(crate) async fn plan_config(
-    context: &Context,
-    caller: Caller,
-    toml: ConfigText,
-    base: WireRevision,
-) -> Result<(), ErrorCode> {
-    authorize(caller.role, Action::ManageConfig)?;
-    let network = context.network.clone();
-    let planned = context
-        .database
-        .call(move |store| plan_text(store, &network, toml.as_str(), base))
-        .await
-        .map_err(internal)??;
-    let message = ServerMessage::ConfigPlan {
-        revision: planned.revision.into(),
-        changes: planned.changes,
-    };
-    reply(context, caller, message).await
-}
-
-/// `apply_config` : applique ce TOML en entier ou pas du tout (F83, F84,
-/// F89), répond au demandeur puis annonce les effets à chacun.
-pub(crate) async fn apply_config(
-    context: &Context,
-    caller: Caller,
-    toml: ConfigText,
-    base: WireRevision,
-    deletions: DeletionPolicy,
-) -> Result<(), ErrorCode> {
-    authorize(caller.role, Action::ManageConfig)?;
-    let network = context.network.clone();
-    let request = ApplyRequest {
-        text: toml.into_inner(),
-        base,
-        deletions,
-        stamp: Stamp {
-            now: context.clock.now(),
-            author: Some(caller.user_id),
-        },
-        backup_dir: context.data_dir.join(BACKUP_DIR),
-    };
-    let revisions = context.layout_revisions.clone();
-    // Numérotée dans le thread de la base, comme toute disposition écrite.
-    let (outcome, revision) = context
-        .database
-        .call(move |store| {
-            let outcome = apply_text(store, &network, &request)?;
-            Ok::<_, ProvisioningError>((outcome, revisions.next()))
-        })
-        .await
-        .map_err(internal)??;
-    tracing::info!(
-        "configuration appliquée par l'utilisateur {} :\n{}",
-        caller.user_id,
-        outcome.summary
-    );
-    let message = ServerMessage::ConfigApplied {
-        revision: outcome.revision.into(),
-        changes: outcome.changes,
-    };
-    reply(context, caller, message).await?;
-    effects::publish(context, outcome.effects, revision).await
-}
-
-/// Réponse au seul demandeur, avant son `ack`.
-async fn reply(context: &Context, caller: Caller, message: ServerMessage) -> Result<(), ErrorCode> {
-    context
-        .hub
-        .send_to(caller.user_id, message)
-        .await
-        .map_err(internal)
 }

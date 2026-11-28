@@ -73,6 +73,38 @@ jobs:
           cargo test --workspace --exclude disvoice-client --locked --
           --skip software_delay_of_the_voice_chain_stays_under_80_ms
 
+  # `disvoice-mcp` se compile sans la chaîne audio (feature `audio` de
+  # `client-core` désactivée) : runner nu, sans ALSA, meson ni ninja.
+  mcp-without-audio:
+    name: disvoice-mcp sans chaîne audio (Linux)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Toolchain Rust
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Aucune dépendance audio
+        run: |
+          if cargo tree -p disvoice-mcp -e normal,build --locked --prefix none \
+            | grep -E '^(cpal|opus|audiopus_sys|webrtc-audio-processing|nnnoiseless|alsa)'; then
+            echo "disvoice-mcp tire la chaîne audio" >&2
+            exit 1
+          fi
+
+      - name: Compilation
+        run: cargo build -p disvoice-mcp --locked
+
   # L'interface GPUI n'est vérifiée que sous macOS, sa plateforme de développement.
   client-macos:
     name: clippy client GPUI (macOS)

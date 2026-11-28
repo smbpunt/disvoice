@@ -17,9 +17,14 @@ use tempfile::TempDir;
 /// Configuration minimale, écoute sur 127.0.0.1 port libre. `extra` est
 /// ajouté avant la section `[network]`.
 pub fn config(extra: &str) -> Config {
+    config_on_port(0, extra)
+}
+
+/// Même configuration, port WebSocket donné (0 : port libre).
+pub fn config_on_port(port: u16, extra: &str) -> Config {
     let text = format!(
         "name = \"Serveur de test\"\nmax_users = 50\ndefault_bitrate_kbps = 64\n{extra}\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n"
+         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = {port}\naudio_port = 0\n"
     );
     Config::from_toml(&text).expect("configuration de test valide")
 }
@@ -47,9 +52,25 @@ pub async fn start_server_with_clock(
     clock: Arc<dyn Clock>,
 ) -> RunningServer {
     let options = ServerOptions {
-        config,
-        data_dir: data_dir.to_path_buf(),
         clock,
+        ..ServerOptions::new(config, data_dir.to_path_buf())
+    };
+    start(options).await.expect("démarrage du serveur")
+}
+
+/// Mot de passe d'un serveur neuf (F78), comme `DISVOICE_INITIAL_PASSWORD`.
+pub const PASSWORD: &str = "sésame";
+
+/// Démarre un serveur neuf protégé par [`PASSWORD`], avec une horloge donnée.
+pub async fn start_protected_server(
+    config: Config,
+    data_dir: &Path,
+    clock: Arc<dyn Clock>,
+) -> RunningServer {
+    let options = ServerOptions {
+        clock,
+        initial_password: Some(ServerPassword::new(PASSWORD).expect("mot de passe valide")),
+        ..ServerOptions::new(config, data_dir.to_path_buf())
     };
     start(options).await.expect("démarrage du serveur")
 }

@@ -7,18 +7,34 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 
+[features]
+default = ["audio"]
+# Chaîne audio (capture, traitement, Opus, lecture) et modèle de
+# l'application graphique (`app`). Le MCP et le bot s'en passent : sans elle,
+# ni cpal, ni Opus, ni webrtc-audio-processing (donc ni meson ni ninja).
+audio = [
+    "dep:chrono",
+    "dep:cpal",
+    "dep:nnnoiseless",
+    "dep:opus",
+    "dep:rtrb",
+    "dep:unicode-segmentation",
+    "dep:webrtc-audio-processing",
+]
+
 [dependencies]
-chrono.workspace = true
-cpal.workspace = true
+chrono = { workspace = true, optional = true }
+cpal = { workspace = true, optional = true }
 disvoice-protocol.workspace = true
 ed25519-dalek.workspace = true
 futures-util.workspace = true
 getrandom.workspace = true
 hex.workspace = true
-nnnoiseless.workspace = true
-opus.workspace = true
-rtrb.workspace = true
+nnnoiseless = { workspace = true, optional = true }
+opus = { workspace = true, optional = true }
+rtrb = { workspace = true, optional = true }
 rustls.workspace = true
+schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
@@ -28,8 +44,8 @@ tokio.workspace = true
 tokio-rustls.workspace = true
 tokio-tungstenite.workspace = true
 tracing.workspace = true
-unicode-segmentation.workspace = true
-webrtc-audio-processing.workspace = true
+unicode-segmentation = { workspace = true, optional = true }
+webrtc-audio-processing = { workspace = true, optional = true }
 
 [dev-dependencies]
 disvoice-server = { path = "../server" }

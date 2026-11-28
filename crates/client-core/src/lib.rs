@@ -2,9 +2,13 @@
 //! connexion WebSocket TLS avec épinglage du certificat, authentification,
 //! requêtes typées (canaux, chat, administration, vocal), état local du
 //! serveur, liste des serveurs ajoutés, gestionnaire multi-serveurs avec
-//! reconnexion automatique, transport vocal, chaîne audio (capture,
-//! traitement, Opus, lecture) et modèle de l'application graphique
-//! ([`app`]).
+//! reconnexion automatique, transport vocal, outils d'administration
+//! partagés par le MCP et le bot ([`admin_tools`]), chaîne audio (capture,
+//! traitement, Opus, lecture) et modèle de l'application graphique (`app`).
+//!
+//! La chaîne audio et `app` dépendent de la feature `audio`, active par
+//! défaut : sans elle, la bibliothèque se compile sans cpal, Opus ni
+//! webrtc-audio-processing.
 //!
 //! Les fonctions de fichiers (identité, serveurs connus, journaux) sont
 //! synchrones :
@@ -13,7 +17,10 @@
 #![warn(missing_docs)]
 
 mod address;
+pub mod admin_tools;
+#[cfg(feature = "audio")]
 pub mod app;
+#[cfg(feature = "audio")]
 mod audio;
 mod connection;
 mod files;
@@ -29,6 +36,7 @@ mod tls;
 mod voice;
 
 pub use address::{AddressError, ServerAddress};
+#[cfg(feature = "audio")]
 pub use audio::{
     AudioEngine, AudioError, AudioSettings, CueKind, CueVolume, DeviceChoice, DeviceInfo, Level,
     MicGain, MuteState, Toggle, UserVolume, VoiceLink, VoiceThreshold,
