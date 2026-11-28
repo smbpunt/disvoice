@@ -175,6 +175,19 @@ claude mcp add disvoice -- "$PWD/target/release/disvoice-mcp" serve vocal.exampl
 
 Ajoutez la clé affichée par `init` à `admins` dans `disvoice.toml`. Mot de passe éventuel du serveur : `DISVOICE_SERVER_PASSWORD`. Détails : [docs/MCP.md](docs/MCP.md).
 
+## Bot LLM dans un canal admin
+
+`disvoice-bot` discute avec les admins dans un canal réservé aux admins, avec le LLM de votre choix (API Anthropic, ou toute API compatible OpenAI : OpenAI, Mistral, Ollama…). Il a les mêmes outils que le MCP, ne lit que son canal, n'obéit qu'aux admins, et n'expulse, ne bannit ni ne supprime rien sans « confirmer CODE » d'un admin.
+
+```bash
+cargo build --release -p disvoice-bot
+cp crates/bot/disvoice-bot.example.toml disvoice-bot.toml   # serveur, canal, fournisseur, modèle
+./target/release/disvoice-bot init                          # identité, empreinte, clé à déclarer admin
+DISVOICE_BOT_API_KEY=… ./target/release/disvoice-bot run
+```
+
+Sous Docker : service `bot` du `docker-compose.yml` (profil `bot`). Détails : [docs/BOT.md](docs/BOT.md).
+
 ## Développement
 
 ```bash

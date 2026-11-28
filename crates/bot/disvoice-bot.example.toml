@@ -1,0 +1,37 @@
+# Configuration de disvoice-bot, le bot LLM administrateur de Disvoice.
+#
+# Les secrets ne sont jamais dans ce fichier :
+#   - clé API du fournisseur : variable DISVOICE_BOT_API_KEY ;
+#   - mot de passe du serveur, s'il en a un : variable DISVOICE_SERVER_PASSWORD.
+
+[server]
+# Adresse du serveur Disvoice : hôte, hôte:port ou [ipv6]:port.
+address = "vocal.example.org:7443"
+# Pseudo du bot sur le serveur.
+nickname = "disvoice-bot"
+# Seul canal lu par le bot : son `id` dans disvoice.toml. Il doit être
+# réservé aux admins (audience = "admins"), sinon le bot refuse de servir.
+channel_id = 3
+
+[llm]
+# "anthropic" (API Messages) ou "openai" (toute API compatible Chat
+# Completions : OpenAI, Mistral, Ollama et autres modèles locaux).
+provider = "anthropic"
+# URL de base, facultative. Défauts : https://api.anthropic.com pour
+# anthropic, https://api.openai.com/v1 pour openai. Exemples :
+#   https://api.mistral.ai/v1, http://localhost:11434/v1 (Ollama).
+# url = "https://api.anthropic.com"
+model = "claude-opus-5-5"
+# Jetons de sortie au plus par réponse (256 à 128 000).
+max_tokens = 16000
+
+[limits]
+# Requêtes au fournisseur par minute, au plus (1 à 600). Un tour avec des
+# appels d'outils fait une requête par étape.
+requests_per_minute = 10
+# Contexte : derniers messages du canal (1 à 200) et caractères (2 000 à
+# 200 000) envoyés au modèle.
+context_messages = 40
+context_chars = 24000
+# Validité d'un code « confirmer CODE », en minutes (1 à 60).
+confirmation_minutes = 5

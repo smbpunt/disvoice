@@ -212,7 +212,7 @@ Règles des étapes à deux agents :
 
 ### Étape 11 — Bot (1 agent)
 
-- [ ] **T16** — Binaire `disvoice-bot`, dernière tâche de code. F91–F98.
+- [x] **T16** — Binaire `disvoice-bot`, dernière tâche de code. F91–F98.
   - **Nouveau crate** `crates/bot` : `config.rs` (son propre TOML : serveur, pseudo, canal, fournisseur, URL, modèle, limites ; clé API lue dans `DISVOICE_BOT_API_KEY`, type `ApiKey` dont l'affichage est masqué) ; `init.rs` (identité dédiée, comme le MCP) ; `llm/mod.rs` (trait `LlmProvider` : flux d'événements texte, appel d'outil, fin, erreur), `llm/anthropic.rs`, `llm/openai.rs`, `llm/scripted.rs` (tests), `llm/sse.rs` (analyseur pur) ; `conversation.rs` (pur : contexte borné, seuls les messages d'admins et du bot comptent) ; `confirm.rs` (pur : action en attente, code, expiration) ; `reply.rs` (pur : découpe à 2 000 caractères, au plus une édition par seconde) ; `limiter.rs` (pur : requêtes par minute) ; `errors.rs` (erreur d'API vers un message clair, sans la clé) ; `run.rs` (boucle autour de `ServerManager`, filtre du canal et du rôle avant tout le reste).
   - **Autres fichiers** : `Cargo.toml` (membre, `reqwest`), `Dockerfile.bot`, `docker-compose.yml` (service optionnel, profil `bot`), `docs/BOT.md`, `README.md`, `.github/workflows/`.
   - **Tests** : unités pures ci-dessus ; `crates/bot/tests/providers.rs` avec un faux serveur HTTP local qui joue les deux formats de flux, les appels d'outils et les codes 401 et 429 ; `crates/bot/tests/scenario.rs` contre un vrai serveur avec le fournisseur scénarisé : réponse éditée au fil de l'eau, réponse longue découpée, suppression non faite sans confirmation puis faite après, expulsion et bannissement confirmés, code faux ou expiré, message d'un membre ignoré, autre canal ignoré, canal non réservé refusé, erreur d'API expliquée, limite par minute, clé absente des journaux capturés, mêmes outils que le MCP.
@@ -363,6 +363,12 @@ Le chef d'orchestre (session principale) ne code pas les tâches lui-même :
 - **T15** — La connexion des outils passe par `ServerManager` (reconnexion, liste des connectés tenue à jour) : aucune requête ne donne la liste des connectés.
 - **T15** — `list_users` est refusé à un non-admin d'après le rôle annoncé par le serveur : seul contrôle fait côté client, il ne donne aucun droit.
 - **T15** — `read_config` rend la révision puis le TOML intact. `serve` refuse de démarrer sans `init`. Pseudo par défaut : `disvoice-mcp`.
+- **T16** — Le contexte est formé des messages du canal reçus depuis le lancement du bot, sans relecture de l'historique au démarrage (le rôle des auteurs hors ligne est inconnu).
+- **T16** — Actions à confirmer : `apply_config` avec suppressions, `kick` et `ban`. `unban` et `apply_config` sans suppression passent directement.
+- **T16** — Code de 6 caractères, à usage unique, valable 5 minutes par défaut ; au plus 8 actions en attente. Le plan et le code sont postés dans le canal ; le LLM apprend seulement que l'action attend un admin.
+- **T16** — Au plus 8 requêtes enchaînées par tour. Canal non réservé : le bot l'explique dans le canal et ne répond pas. Expulsé ou banni, il s'arrête en erreur.
+- **T16** — Anthropic : en-tête `anthropic-version: 2026-10-21`, `max_tokens` 16 000 par défaut. OpenAI compatible : `max_tokens`, clé facultative (modèles locaux).
+- **T16** — Deux fichiers en plus de la liste (`session.rs`, `turn.rs`) pour rester sous 400 lignes. Le fournisseur scénarisé est compilé dans la bibliothèque mais ne peut pas être choisi dans la configuration.
 
 ## Ce qui ne pourra pas être vérifié automatiquement
 

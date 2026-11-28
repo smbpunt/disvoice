@@ -32,5 +32,35 @@ services:
     # Laisse au serveur le temps de prévenir les clients (SIGTERM).
     stop_grace_period: 10s
 
+  # Facultatif : bot LLM administrateur (docs/BOT.md). Démarré seulement avec
+  # le profil `bot` :
+  #   docker compose --profile bot run --rm bot init   # identité, clé à déclarer admin
+  #   docker compose --profile bot up -d
+  # Sa configuration est le fichier disvoice-bot.toml à côté de celui-ci (copie
+  # de crates/bot/disvoice-bot.example.toml), avec `address = "disvoice:7443"`.
+  bot:
+    profiles: ["bot"]
+    build:
+      context: .
+      dockerfile: Dockerfile.bot
+    image: disvoice-bot
+    restart: unless-stopped
+    depends_on:
+      - disvoice
+    environment:
+      # Clé API du fournisseur LLM (vide pour un modèle local sans clé),
+      # dans le fichier .env : jamais dans la configuration du bot.
+      DISVOICE_BOT_API_KEY: ${DISVOICE_BOT_API_KEY:-}
+      # Mot de passe du serveur Disvoice, s'il en a un.
+      DISVOICE_SERVER_PASSWORD: ${DISVOICE_SERVER_PASSWORD:-}
+      RUST_LOG: ${RUST_LOG:-info}
+      DISVOICE_BOT_CONFIG: /config/disvoice-bot.toml
+    volumes:
+      # Identité du bot et empreinte épinglée du serveur.
+      - disvoice-bot:/data
+      # Configuration du bot, en lecture seule.
+      - ./disvoice-bot.toml:/config/disvoice-bot.toml:ro
+
 volumes:
   disvoice-data:
+  disvoice-bot:

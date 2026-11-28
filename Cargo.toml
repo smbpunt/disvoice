@@ -7,6 +7,7 @@ members = [
     "crates/client-cli",
     "crates/client",
     "crates/mcp",
+    "crates/bot",
 ]
 
 [workspace.package]
@@ -35,7 +36,11 @@ gpui = { version = "0.2.2", default-features = false, features = ["font-kit", "r
 hex = "0.4.3"
 nnnoiseless = { version = "0.5.2", default-features = false }
 opus = "0.4.0"
-rcgen = { version = "0.14.10", default-features = false, features = ["crypto", "pem", "ring"] }
+# Client HTTP des fournisseurs LLM du bot : rustls avec le fournisseur `ring`
+# (comme le reste du workspace) et des racines embarquées (`webpki-roots`),
+# configuré par le bot, pour l'image `scratch`. Ni OpenSSL, ni aws-lc.
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "http2"] }
+rcgen ={ version = "0.14.10", default-features = false, features = ["crypto", "pem", "ring"] }
 rtrb = "0.4.1"
 # Serveur MCP (stdio) : sans les macros ni chrono, les outils sont déclarés
 # depuis `client-core::admin_tools`.
@@ -58,6 +63,7 @@ tracing = "0.1.44"
 tracing-appender = "0.2.5"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 unicode-segmentation = "1.13.3"
+webpki-roots = "1.0.12"
 webrtc-audio-processing = { version = "2.1.0", features = ["bundled"] }
 
 # Correctif temporaire : webrtc-audio-processing-sys 2.1.0 (« bundled ») ne

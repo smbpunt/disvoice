@@ -73,10 +73,12 @@ jobs:
           cargo test --workspace --exclude disvoice-client --locked --
           --skip software_delay_of_the_voice_chain_stays_under_80_ms
 
-  # `disvoice-mcp` se compile sans la chaîne audio (feature `audio` de
-  # `client-core` désactivée) : runner nu, sans ALSA, meson ni ninja.
+  # `disvoice-mcp` et `disvoice-bot` se compilent sans la chaîne audio
+  # (feature `audio` de `client-core` désactivée) : runner nu, sans ALSA,
+  # meson ni ninja. Le bot se passe aussi d'OpenSSL (rustls, racines
+  # embarquées).
   mcp-without-audio:
-    name: disvoice-mcp sans chaîne audio (Linux)
+    name: disvoice-mcp et disvoice-bot sans chaîne audio (Linux)
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -96,14 +98,24 @@ jobs:
 
       - name: Aucune dépendance audio
         run: |
-          if cargo tree -p disvoice-mcp -e normal,build --locked --prefix none \
-            | grep -E '^(cpal|opus|audiopus_sys|webrtc-audio-processing|nnnoiseless|alsa)'; then
-            echo "disvoice-mcp tire la chaîne audio" >&2
+          for package in disvoice-mcp disvoice-bot; do
+            if cargo tree -p "$package" -e normal,build --locked --prefix none \
+              | grep -E '^(cpal|opus|audiopus_sys|webrtc-audio-processing|nnnoiseless|alsa)'; then
+              echo "$package tire la chaîne audio" >&2
+              exit 1
+            fi
+          done
+
+      - name: Pas d'OpenSSL dans le bot
+        run: |
+          if cargo tree -p disvoice-bot -e normal,build --locked --prefix none \
+            | grep -E '^(openssl-sys|openssl |native-tls)'; then
+            echo "disvoice-bot tire OpenSSL" >&2
             exit 1
           fi
 
       - name: Compilation
-        run: cargo build -p disvoice-mcp --locked
+        run: cargo build -p disvoice-mcp -p disvoice-bot --locked
 
   # L'interface GPUI n'est vérifiée que sous macOS, sa plateforme de développement.
   client-macos:
