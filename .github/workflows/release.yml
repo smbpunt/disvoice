@@ -265,12 +265,13 @@ jobs:
           if-no-files-found: error
 
   # --- Client Windows --------------------------------------------------------
-  # Jamais compilé avec succès à ce jour : webrtc-audio-processing-sys 2.1.0
-  # (« bundled ») ne sait pas compiler avec MSVC (options GCC passées à cl.exe,
-  # renommage des symboles COFF incomplet). Correctif proposé en amont :
+  # webrtc-audio-processing-sys 2.1.0 (« bundled ») ne sait pas compiler avec
+  # MSVC : le `Cargo.toml` racine le remplace (`[patch.crates-io]`) par le
+  # correctif proposé en amont, pas encore fusionné :
   # https://github.com/tonarino/webrtc-audio-processing/pull/102
-  # D'ici là ce job échoue sans bloquer la publication : la release sort sans
-  # .zip Windows. L'environnement ci-dessous suit ce que demande ce correctif.
+  # Ce job reste facultatif : s'il échoue, la publication continue et la
+  # release sort sans .zip Windows. L'environnement ci-dessous suit ce que
+  # demande ce correctif.
   windows:
     name: Client Windows (x86_64)
     needs: version

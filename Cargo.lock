@@ -6236,7 +6236,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand 2.5.0",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix 1.1.6",
  "windows-sys 0.61.2",
@@ -7123,8 +7123,7 @@ checksum = "142cbc598e3dcf1a71e90109b6169ca9ce28ec1910bf74eef30f3c420ce850a4"
 [[package]]
 name = "webrtc-audio-processing-sys"
 version = "2.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f8f6c2b4b20a03b165378172f0dbe23c49b2630b70091026589afbe04e79cd3e"
+source = "git+https://github.com/5060-Solutions/webrtc-audio-processing?rev=79d84c8028de1143a8b2e30506e0b6875bf2a8a9#79d84c8028de1143a8b2e30506e0b6875bf2a8a9"
 dependencies = [
  "anyhow",
  "autotools",
