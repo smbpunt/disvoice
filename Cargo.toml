@@ -50,3 +50,13 @@ tracing-appender = "0.2.5"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 unicode-segmentation = "1.13.3"
 webrtc-audio-processing = { version = "2.1.0", features = ["bundled"] }
+
+# Correctif temporaire : webrtc-audio-processing-sys 2.1.0 (« bundled ») ne
+# compile pas avec MSVC, donc pas de client Windows. On prend le build.rs de la
+# PR amont https://github.com/tonarino/webrtc-audio-processing/pull/102
+# (branche `msvc-support` du fork 5060-Solutions), épinglé sur un commit précis.
+# Même version 2.1.0 : seul le script de compilation change (options MSVC,
+# C++20, pas de préfixe des symboles sous MSVC, -ffp-contract=off ailleurs).
+# À retirer dès qu'une version publiée sur crates.io contient ce correctif.
+[patch.crates-io]
+webrtc-audio-processing-sys = { git = "https://github.com/5060-Solutions/webrtc-audio-processing", rev = "79d84c8028de1143a8b2e30506e0b6875bf2a8a9" }
