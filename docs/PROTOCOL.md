@@ -296,3 +296,110 @@ Précisions de comportement (T2a) :
 - **`kick` et `ban` de soi-même** : `invalid_state`.
 - **`ban`** : une identité connue hors ligne peut être bannie ; un nouveau `ban` remplace le précédent.
 - **`set_role` sur un admin du fichier de configuration** : le rôle demandé est enregistré, mais `role_changed` annonce le rôle effectif `admin`. Pour un utilisateur hors ligne, rien n'est diffusé ; il reçoit son rôle dans `welcome`.
+
+## V1.1 — changements prévus
+
+Rien de cette section n'est encore implémenté. Chaque changement entrera dans `crates/protocol` et dans les sections ci-dessus avec la tâche indiquée (voir `docs/PLAN.md`).
+
+### Version (V1.1, T7)
+
+`PROTOCOL_VERSION` passe à **2**. Un client en version 1 reçoit `unsupported_version` : client et serveur se mettent à jour ensemble.
+
+### Types (V1.1)
+
+| Type | JSON | Règle | Tâche |
+| --- | --- | --- | --- |
+| `HistoryMode` | chaîne | `"full"` (historique complet) ou `"since_join"` (depuis l'arrivée, par défaut) | T7 |
+| `ChannelAudience` | chaîne | `"everyone"` (par défaut) ou `"admins"` (canal réservé aux admins) | T7 |
+| `ConfigText` | chaîne | configuration TOML, 1 à 32 768 octets | T13 |
+| `ConfigRevision` | chaîne | SHA-256 de l'état configurable, 64 caractères hexadécimaux | T13 |
+| `ChangeAction` | chaîne | `"create"`, `"modify"`, `"delete"` ou `"restart"` (appliqué au redémarrage) | T13 |
+| `DeletionPolicy` | chaîne | `"refuse"` ou `"allow"` | T13 |
+
+Types composés :
+
+- **`ChannelInfo`** (T7) gagne `history: <HistoryMode>` et `audience: <ChannelAudience>`.
+- **`ConfigChange`** (T13) : `{"action": <ChangeAction>, "summary"}`. `summary` est une phrase en clair, 1 à 512 caractères, par exemple « supprime #général et ses 340 messages ».
+
+### Connexion (V1.1, T7)
+
+- Un serveur protégé qui reçoit `auth` sans `password` répond `password_required`. `wrong_password` est réservé à un mot de passe faux.
+- `password_required` ne compte pas comme un échec dans la limite par IP.
+- **Admins** (T11) : il n'y a plus d'admin imposé par le fichier. Le rôle vient de la liste des clés admins du serveur, que le fichier de configuration reflète. `set_role` sur n'importe quel admin prend effet ; retirer le dernier admin répond `invalid_state`.
+
+### Historique « depuis l'arrivée » (V1.1, T7)
+
+Chaque utilisateur a un plancher : le dernier message qui existait à sa création. Dans un canal en `since_join` :
+
+- `fetch_history` ne rend que les messages au-dessus du plancher ; `state` vaut `complete` quand il est atteint ;
+- `message_edited` et `message_deleted` d'un message sous le plancher ne lui sont pas envoyés ;
+- `mark_read`, `edit_message` et `delete_message` sur un tel message répondent `not_found`.
+
+Dans tous les canaux, quel que soit le réglage, les messages sous le plancher ne comptent pas dans `unread`.
+
+### Canal réservé aux admins (V1.1, T7)
+
+Pour un membre, un canal en `audience: "admins"` n'existe pas :
+
+- il est absent de `welcome`, `layout_changed` et `view_refreshed` (canaux, `voice_states`, `unread`) ;
+- aucun événement de ce canal ne lui est envoyé : `message_created`, `message_edited`, `message_deleted`, `voice_joined`, `voice_left`, `speaking_changed` ;
+- `fetch_history`, `send_message`, `edit_message`, `delete_message`, `mark_read` et `join_voice` y répondent `not_found`.
+
+`layout_changed` est donc filtré par destinataire. Un canal qui devient réservé fait sortir les membres de son vocal (`voice_left`).
+
+### Messages client → serveur (V1.1)
+
+| Message | Champs | Effet | Tâche |
+| --- | --- | --- | --- |
+| `set_channel_history` | `channel_id`, `history` | règle l'historique du canal ; `layout_changed` diffusé | T7 |
+| `set_channel_audience` | `channel_id`, `audience` | réserve le canal aux admins ou le rend à tous ; `layout_changed` diffusé, `view_refreshed` aux sessions qui gagnent le canal | T7 |
+| `unban` | `public_key` | lève le bannissement de cette identité ; clé non bannie : `not_found` | T11 |
+| `get_config` | | demande la configuration courante ; réponse `config` | T13 |
+| `plan_config` | `toml`, `base_revision` | demande ce qu'appliquer ce TOML changerait, sans rien modifier ; réponse `config_plan` | T13 |
+| `apply_config` | `toml`, `base_revision`, `deletions: <DeletionPolicy>` | applique ce TOML ; réponse `config_applied` | T13 |
+
+Ces six requêtes sont réservées aux admins (`forbidden` sinon). `ban` accepte toujours un `user_id` ; bannir une identité jamais connectée se fait par la configuration.
+
+Règles de `plan_config` et `apply_config` :
+
+- `base_revision` est la révision reçue dans `config`. Si l'état a changé depuis : `config_conflict`.
+- TOML invalide (syntaxe, valeur hors bornes, identifiant inconnu ou en double, dernier admin retiré, section `[network]` modifiée) : `invalid_config`.
+- `apply_config` avec `deletions: "refuse"` et un plan qui supprime un canal, une catégorie, un admin ou un bannissement : `deletions_not_allowed`, rien n'est appliqué.
+- Une application se fait en entier ou pas du tout. Les autres sessions reçoivent les événements habituels (`layout_changed`, `server_renamed`, `role_changed`, `disconnected`…).
+
+### Messages serveur → client (V1.1)
+
+| Message | Champs | Quand | Tâche |
+| --- | --- | --- | --- |
+| `view_refreshed` | `server: <ServerSnapshot>` | ce que la session a le droit de voir a changé (rôle, canal rendu à tous) ; remplace l'état local du serveur, non-lus compris | T7 |
+| `default_bitrate_changed` | `bitrate` | le débit par défaut du serveur a changé ; diffusé à tous | T11 |
+| `config` | `toml`, `revision` | réponse à `get_config`, au seul demandeur ; même texte que le fichier du serveur | T13 |
+| `config_plan` | `revision`, `changes: [<ConfigChange>…]` | réponse à `plan_config`, au seul demandeur | T13 |
+| `config_applied` | `revision`, `changes: [<ConfigChange>…]` | réponse à `apply_config`, au seul demandeur ; `revision` est la nouvelle révision | T13 |
+
+Comme `history`, les réponses `config`, `config_plan` et `config_applied` précèdent l'`ack` de leur requête.
+
+### Erreurs (V1.1)
+
+| `code` | Champs | Sens | Tâche |
+| --- | --- | --- | --- |
+| `password_required` | | serveur protégé, aucun mot de passe fourni | T7 |
+| `invalid_config` | `line` (null si inconnue), `message` | TOML refusé, avec la raison en clair | T13 |
+| `config_conflict` | `revision` | l'état a changé depuis `base_revision` ; `revision` est la révision courante | T13 |
+| `deletions_not_allowed` | | le plan supprime quelque chose et `deletions` vaut `refuse` | T13 |
+| `config_too_large` | | la configuration courante dépasse la taille de `ConfigText` | T13 |
+
+### Droits (V1.1)
+
+| Action | Membre | Admin |
+| --- | --- | --- |
+| Voir et utiliser un canal réservé aux admins | non | oui |
+| Régler l'historique et l'accès d'un canal | non | oui |
+| Lire, planifier et appliquer la configuration | non | oui |
+| Débannir | non | oui |
+
+### Limites connues prévues (V1.1)
+
+- Un admin reçoit les événements de tous les canaux : le bot ne lit qu'un canal parce qu'il jette lui-même le reste, pas parce que le serveur le lui cache.
+- Le MCP et le bot sont des sessions ordinaires : chacun compte dans le nombre maximum d'utilisateurs et apparaît dans la liste des connectés.
+- Chaque message du bot affiche « modifié », puisqu'il est édité au fil de la réponse.
