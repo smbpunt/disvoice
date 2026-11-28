@@ -1757,7 +1757,7 @@ dependencies = [
 
 [[package]]
 name = "disvoice-client"
-version = "0.1.0-beta.2"
+version = "0.1.0-beta.3"
 dependencies = [
  "anyhow",
  "clap",
@@ -1772,7 +1772,7 @@ dependencies = [
 
 [[package]]
 name = "disvoice-client-cli"
-version = "0.1.0-beta.2"
+version = "0.1.0-beta.3"
 dependencies = [
  "anyhow",
  "clap",
@@ -1787,7 +1787,7 @@ dependencies = [
 
 [[package]]
 name = "disvoice-client-core"
-version = "0.1.0-beta.2"
+version = "0.1.0-beta.3"
 dependencies = [
  "chrono",
  "cpal",
@@ -1817,7 +1817,7 @@ dependencies = [
 
 [[package]]
 name = "disvoice-protocol"
-version = "0.1.0-beta.2"
+version = "0.1.0-beta.3"
 dependencies = [
  "hex",
  "serde",
@@ -1827,7 +1827,7 @@ dependencies = [
 
 [[package]]
 name = "disvoice-server"
-version = "0.1.0-beta.2"
+version = "0.1.0-beta.3"
 dependencies = [
  "anyhow",
  "argon2",
