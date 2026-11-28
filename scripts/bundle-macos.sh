@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# Assemble Disvoice.app et son .dmg à partir du binaire `disvoice`.
+#
+#   scripts/bundle-macos.sh                     # compile en release pour ce Mac, puis assemble
+#   scripts/bundle-macos.sh --binary <chemin>   # assemble un binaire déjà compilé (ex. universel)
+#   scripts/bundle-macos.sh --out <dossier>     # dossier de sortie (défaut : dist/)
+#
+# Variables d'environnement :
+#   MACOS_SIGN_IDENTITY        identité de signature (défaut « - » : signature ad hoc)
+#   MACOSX_DEPLOYMENT_TARGET   version minimale de macOS (défaut 11.0), reportée dans Info.plist
+#
+# Étapes séparées (compilation, assemblage, signature, image disque) : la
+# signature Developer ID et la notarisation se brancheront sur `sign_app` et
+# après `make_dmg` sans toucher au reste.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+OUT="$ROOT/dist"
+BINARY=""
+IDENTITY="${MACOS_SIGN_IDENTITY:--}"
+MIN_MACOS="${MACOSX_DEPLOYMENT_TARGET:-11.0}"
+export MACOSX_DEPLOYMENT_TARGET="$MIN_MACOS"
+
+die() {
+    echo "bundle-macos : $*" >&2
+    exit 1
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --binary) BINARY="${2:?--binary attend un chemin}"; shift 2 ;;
+        --out) OUT="${2:?--out attend un dossier}"; shift 2 ;;
+        -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+        *) die "option inconnue : $1" ;;
+    esac
+done
+
+[ "$(uname -s)" = "Darwin" ] || die "à lancer sous macOS"
+
+# Version du client, telle que Cargo la voit (version du workspace).
+client_version() {
+    cargo metadata --no-deps --format-version 1 --manifest-path "$ROOT/Cargo.toml" \
+        | jq -r '.packages[] | select(.name == "disvoice-client") | .version'
+}
+
+build_binary() {
+    cargo build --release --locked -p disvoice-client --manifest-path "$ROOT/Cargo.toml"
+    BINARY="$ROOT/target/release/disvoice"
+}
+
+# Remplit Disvoice.app : binaire, Info.plist, licence.
+assemble_app() {
+    local app="$1" short="${VERSION%%-*}"
+    rm -rf "$app"
+    mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+    cp "$BINARY" "$app/Contents/MacOS/disvoice"
+    chmod 755 "$app/Contents/MacOS/disvoice"
+    sed -e "s/@VERSION@/$VERSION/g" \
+        -e "s/@SHORT_VERSION@/$short/g" \
+        -e "s/@MIN_MACOS@/$MIN_MACOS/g" \
+        "$ROOT/crates/client/macos/Info.plist" > "$app/Contents/Info.plist"
+    plutil -lint "$app/Contents/Info.plist" >/dev/null
+    printf 'APPL????' > "$app/Contents/PkgInfo"
+    cp "$ROOT/LICENSE" "$app/Contents/Resources/LICENSE"
+}
+
+# Signature ad hoc par défaut. Pour une identité Developer ID, il faudra en
+# plus `--options runtime --timestamp` et un fichier d'entitlements avec
+# `com.apple.security.device.audio-input` (sinon le micro est refusé).
+sign_app() {
+    local app="$1"
+    codesign --force --sign "$IDENTITY" "$app"
+    codesign --verify --strict --verbose=2 "$app"
+}
+
+# Image disque compressée : l'application et un raccourci vers /Applications.
+make_dmg() {
+    local app="$1" dmg="$2" staging
+    staging="$(mktemp -d)"
+    ditto "$app" "$staging/Disvoice.app"
+    ln -s /Applications "$staging/Applications"
+    rm -f "$dmg"
+    hdiutil create -volname "Disvoice" -srcfolder "$staging" -fs HFS+ -format UDZO -ov "$dmg" >/dev/null
+    rm -rf "$staging"
+    hdiutil verify "$dmg" >/dev/null
+}
+
+VERSION="$(client_version)"
+[ -n "$VERSION" ] || die "version de disvoice-client introuvable"
+
+if [ -z "$BINARY" ]; then
+    build_binary
+fi
+[ -x "$BINARY" ] || die "binaire introuvable ou non exécutable : $BINARY"
+
+ARCHS="$(lipo -archs "$BINARY")"
+case "$ARCHS" in
+    *arm64*x86_64*|*x86_64*arm64*) ARCH_LABEL="universal" ;;
+    *) ARCH_LABEL="$ARCHS" ;;
+esac
+
+mkdir -p "$OUT"
+OUT="$(cd "$OUT" && pwd)"
+APP="$OUT/Disvoice.app"
+DMG="$OUT/Disvoice-$VERSION-macos-$ARCH_LABEL.dmg"
+
+assemble_app "$APP"
+sign_app "$APP"
+make_dmg "$APP" "$DMG"
+
+echo "Version      : $VERSION ($ARCHS)"
+echo "Application  : $APP"
+echo "Image disque : $DMG"
+if [ -n "${GITHUB_OUTPUT:-}" ]; then
+    echo "dmg=$DMG" >> "$GITHUB_OUTPUT"
+fi

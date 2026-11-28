@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Info.plist de Disvoice.app. Les valeurs @…@ sont remplacées par
+  scripts/bundle-macos.sh à partir de la version de Cargo.toml.
+-->
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>fr</string>
+	<key>CFBundleDisplayName</key>
+	<string>Disvoice</string>
+	<key>CFBundleExecutable</key>
+	<string>disvoice</string>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.smbpunt.disvoice</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Disvoice</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<!-- macOS n'accepte ici que des nombres (X.Y.Z) : sans le suffixe de pré-version. -->
+	<key>CFBundleShortVersionString</key>
+	<string>@SHORT_VERSION@</string>
+	<key>CFBundleVersion</key>
+	<string>@SHORT_VERSION@</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.social-networking</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>@MIN_MACOS@</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>Disvoice @VERSION@, AGPL-3.0-or-later</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Disvoice utilise le micro pour transmettre votre voix dans les canaux vocaux.</string>
+</dict>
+</plist>

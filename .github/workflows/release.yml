@@ -1,0 +1,423 @@
+# Publication d'une version.
+#
+# - Tag `vX.Y.Z` ou `vX.Y.Z-beta.N` poussé : tout est construit, la CI repasse,
+#   puis l'image serveur part sur Docker Hub et la release GitHub est créée
+#   avec le .dmg macOS et le .zip Windows.
+# - Lancement manuel (workflow_dispatch) : tout est construit et déposé en
+#   artefacts du workflow, rien n'est publié.
+#
+# Le tag doit être exactement `v` + la version du workspace (Cargo.toml).
+# Une version avec suffixe (`-beta.1`, `-rc.1`) est une pré-version : image
+# sans `latest`, release GitHub marquée « pre-release ».
+#
+# Rien n'est publié tant que tous les builds et la CI n'ont pas réussi, sauf
+# le client Windows qui reste facultatif (voir le job `windows`).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions: {}
+
+# Deux publications de la même version ne se chevauchent jamais.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  RUST_TOOLCHAIN: "1.100"
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  IMAGE: docker.io/smbpunt/disvoice-server
+  # Reporté dans Info.plist (LSMinimumSystemVersion) par le script de bundle.
+  MACOSX_DEPLOYMENT_TARGET: "11.0"
+
+jobs:
+  # --- Version ---------------------------------------------------------------
+  version:
+    name: Version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      prerelease: ${{ steps.check.outputs.prerelease }}
+      publish: ${{ steps.check.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Contrôle du tag et de la version de Cargo.toml
+        id: check
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::version de Cargo.toml invalide : $version"
+            exit 1
+          fi
+          if [[ "$EVENT" == "push" && "$REF_TYPE" == "tag" ]]; then
+            if [[ "$REF_NAME" != "v$version" ]]; then
+              echo "::error::le tag $REF_NAME ne correspond pas à la version de Cargo.toml ($version) : attendu v$version"
+              exit 1
+            fi
+            publish=true
+          else
+            publish=false
+          fi
+          if [[ "$version" == *-* ]]; then prerelease=true; else prerelease=false; fi
+          {
+            echo "version=$version"
+            echo "prerelease=$prerelease"
+            echo "publish=$publish"
+          } >> "$GITHUB_OUTPUT"
+          echo "Version $version (pré-version : $prerelease, publication : $publish)"
+
+  # --- Tests -----------------------------------------------------------------
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  # --- Image serveur ---------------------------------------------------------
+  # Une architecture par runner natif (pas d'émulation QEMU, trop lente pour
+  # compiler du Rust en LTO) ; chaque image est poussée par son seul digest,
+  # puis `docker-merge` réunit les deux sous les tags de la version.
+  docker-build:
+    name: Image serveur (${{ matrix.platform }})
+    needs: version
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    env:
+      PUBLISH: ${{ needs.version.outputs.publish }}
+      VERSION: ${{ needs.version.outputs.version }}
+      PLATFORM: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Nom de la plateforme
+        run: echo "PLATFORM_PAIR=${PLATFORM//\//-}" >> "$GITHUB_ENV"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Connexion à Docker Hub
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # Publication : poussée par digest, sans tag. Lancement manuel : archive
+      # `docker load` déposée en artefact.
+      - name: Construction
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          labels: |
+            org.opencontainers.image.version=${{ env.VERSION }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          outputs: >-
+            ${{ env.PUBLISH == 'true'
+              && format('type=image,name={0},push-by-digest=true,name-canonical=true,push=true', env.IMAGE)
+              || format('type=docker,name={0}:{1},dest={2}/disvoice-server.tar', env.IMAGE, env.VERSION, runner.temp) }}
+          # L'exporteur `docker` (archive locale) ne prend pas les attestations.
+          provenance: ${{ env.PUBLISH == 'true' && 'mode=min' || 'false' }}
+
+      - name: Digest
+        if: env.PUBLISH == 'true'
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+
+      - name: Dépôt du digest
+        if: env.PUBLISH == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ env.PLATFORM_PAIR }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Dépôt de l'image
+        if: env.PUBLISH != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docker-image-${{ env.PLATFORM_PAIR }}
+          path: ${{ runner.temp }}/disvoice-server.tar
+          if-no-files-found: error
+
+  # --- Client macOS ----------------------------------------------------------
+  # Chaque architecture est compilée sur un runner natif : la compilation
+  # croisée x86_64 depuis arm64 échoue dans webrtc-audio-processing (meson
+  # compile pour l'hôte). `macos-bundle` réunit les deux avec `lipo`.
+  macos-build:
+    name: Client macOS (${{ matrix.arch }})
+    needs: version
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: x86_64
+            runner: macos-15-intel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Toolchain Rust
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+
+      # cmake est déjà sur le runner.
+      - name: Dépendances système
+        run: brew install meson ninja
+
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+
+      - name: Compilation
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          cargo build --release --locked -p disvoice-client
+          lipo -verify_arch "$ARCH" target/release/disvoice
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: disvoice-macos-${{ matrix.arch }}
+          path: target/release/disvoice
+          if-no-files-found: error
+          retention-days: 1
+
+  macos-bundle:
+    name: Client macOS (universel, .dmg)
+    needs: [version, macos-build]
+    runs-on: macos-15
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Seulement pour `cargo metadata` (version du client) : rien n'est compilé.
+      - name: Toolchain Rust
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: disvoice-macos-*
+          path: ${{ runner.temp }}/bin
+
+      - name: Binaire universel
+        run: |
+          bin="$RUNNER_TEMP/bin"
+          lipo -create -output "$bin/disvoice" \
+            "$bin/disvoice-macos-arm64/disvoice" "$bin/disvoice-macos-x86_64/disvoice"
+          chmod 755 "$bin/disvoice"
+          lipo -verify_arch arm64 x86_64 "$bin/disvoice"
+
+      # Signature ad hoc. Pour Developer ID : importer le certificat dans un
+      # trousseau temporaire avant cette étape et définir MACOS_SIGN_IDENTITY ;
+      # la notarisation (`xcrun notarytool submit --wait`, puis
+      # `xcrun stapler staple`) viendra après, sur le .dmg.
+      - name: Disvoice.app et .dmg
+        id: bundle
+        run: scripts/bundle-macos.sh --binary "$RUNNER_TEMP/bin/disvoice" --out dist
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: client-macos
+          path: ${{ steps.bundle.outputs.dmg }}
+          if-no-files-found: error
+
+  # --- Client Windows --------------------------------------------------------
+  # Jamais compilé avec succès à ce jour : webrtc-audio-processing-sys 2.1.0
+  # (« bundled ») ne sait pas compiler avec MSVC (options GCC passées à cl.exe,
+  # renommage des symboles COFF incomplet). Correctif proposé en amont :
+  # https://github.com/tonarino/webrtc-audio-processing/pull/102
+  # D'ici là ce job échoue sans bloquer la publication : la release sort sans
+  # .zip Windows. L'environnement ci-dessous suit ce que demande ce correctif.
+  windows:
+    name: Client Windows (x86_64)
+    needs: version
+    runs-on: windows-2025
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      # bindgen (webrtc-audio-processing-sys) : libclang de LLVM, installé sur le runner.
+      LIBCLANG_PATH: C:\Program Files\LLVM\bin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Toolchain Rust
+        run: |
+          rustup toolchain install $env:RUST_TOOLCHAIN --profile minimal
+          rustup default $env:RUST_TOOLCHAIN
+
+      # webrtc-audio-processing « bundled » → meson et ninja ; libopus → cmake
+      # (déjà sur le runner).
+      - name: Dépendances système
+        run: python -m pip install --disable-pip-version-check meson ninja
+
+      # cl.exe en tête du PATH : sinon meson choisit le g++ de MinGW, aussi
+      # présent sur le runner. Donne aussi fxc.exe (shaders HLSL de GPUI).
+      - uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c # v1.13.0
+        with:
+          arch: x64
+
+      - name: Outils trouvés
+        run: |
+          Get-Command cl, link, fxc, meson, ninja, cmake | Format-Table Name, Source -AutoSize
+          Test-Path "$env:LIBCLANG_PATH\libclang.dll"
+
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+
+      # Le script de compilation de webrtc-audio-processing-sys appelle `cp` :
+      # celui de Git est ajouté en fin de PATH, pour ne pas masquer le
+      # link.exe de MSVC (Git fournit aussi un `link`).
+      - name: Compilation
+        run: |
+          $env:Path = "$env:Path;C:\Program Files\Git\usr\bin"
+          cargo build --release --locked -p disvoice-client
+
+      - name: Archive .zip
+        id: zip
+        run: |
+          $staging = Join-Path $env:RUNNER_TEMP "disvoice"
+          New-Item -ItemType Directory -Force -Path $staging, dist | Out-Null
+          Copy-Item target\release\disvoice.exe, LICENSE -Destination $staging
+          $zip = "dist\Disvoice-$env:VERSION-windows-x86_64.zip"
+          Compress-Archive -Path "$staging\*" -DestinationPath $zip -Force
+          "zip=$zip" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: client-windows
+          path: ${{ steps.zip.outputs.zip }}
+          if-no-files-found: error
+
+  # --- Publication -----------------------------------------------------------
+  # Seulement sur un tag, et seulement si la CI, l'image et le client macOS
+  # ont réussi. `!cancelled()` permet d'attendre le job Windows sans dépendre
+  # de son succès.
+  docker-merge:
+    name: Publication Docker Hub
+    needs: [version, ci, docker-build, macos-bundle, windows]
+    if: >-
+      !cancelled()
+      && needs.version.outputs.publish == 'true'
+      && needs.ci.result == 'success'
+      && needs.docker-build.result == 'success'
+      && needs.macos-bundle.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: {}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      PRERELEASE: ${{ needs.version.outputs.prerelease }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: digest-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # `latest` ne suit que les versions stables.
+      - name: Manifeste multi-architecture
+        working-directory: ${{ runner.temp }}/digests
+        run: |
+          tags=(-t "$IMAGE:$VERSION")
+          if [[ "$PRERELEASE" != "true" ]]; then
+            tags+=(-t "$IMAGE:latest")
+          fi
+          sources=()
+          for digest in *; do
+            sources+=("$IMAGE@sha256:$digest")
+          done
+          docker buildx imagetools create "${tags[@]}" "${sources[@]}"
+
+      - name: Vérification
+        run: docker buildx imagetools inspect "$IMAGE:$VERSION"
+
+  github-release:
+    name: Release GitHub
+    needs: [version, docker-merge, macos-bundle, windows]
+    if: >-
+      !cancelled()
+      && needs.version.outputs.publish == 'true'
+      && needs.docker-merge.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      PRERELEASE: ${{ needs.version.outputs.prerelease }}
+      WINDOWS: ${{ needs.windows.result }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: client-*
+          path: dist
+          merge-multiple: true
+
+      - name: Création de la release
+        run: |
+          flags=(--verify-tag --title "Disvoice $VERSION" --generate-notes)
+          if [[ "$PRERELEASE" == "true" ]]; then
+            flags+=(--prerelease)
+          fi
+          if [[ "$WINDOWS" != "success" ]]; then
+            flags+=(--notes "Client Windows non disponible pour cette version.")
+          fi
+          ls -l dist
+          gh release create "v$VERSION" dist/* --repo "$GITHUB_REPOSITORY" "${flags[@]}"

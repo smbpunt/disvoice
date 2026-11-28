@@ -2,6 +2,12 @@
 //! `disvoice-client-core`. Le moteur de l'application tourne dans un
 //! runtime Tokio à part ; l'interface dessine ses écrans et lui transmet
 //! les actions de l'utilisateur, sans jamais attendre le réseau.
+//!
+//! Sous Windows, en release, le binaire n'ouvre pas de console. Revers :
+//! lancé depuis un terminal, `--help`, `--version`, les journaux et les
+//! erreurs de démarrage n'y sont plus affichés.
+
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod intents;
 mod keys;

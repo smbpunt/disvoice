@@ -98,6 +98,12 @@ cargo build --release -p disvoice-server
 
 Le fichier de configuration est créé s'il n'existe pas. Derrière une box, renseignez `public_audio_address` dans le fichier (ou `--public-audio-address`).
 
+## Télécharger le client
+
+Le client est publié sur la [page des releases](https://github.com/smbpunt/disvoice/releases) : `.dmg` pour macOS (Apple Silicon et Intel), `.zip` pour Windows.
+
+Les binaires ne sont pas signés par Apple ni par Microsoft. Au premier lancement, macOS bloque l'application : l'autoriser dans Réglages système › Confidentialité et sécurité › « Ouvrir quand même » ; sous Windows, SmartScreen affiche « Informations complémentaires », puis « Exécuter quand même ».
+
 ## Compiler et lancer le client
 
 Prérequis : Rust stable (1.100 ou plus récent), `cmake` (libopus), `meson` et `ninja` (annulation d'écho de WebRTC, compilée avec le client). Sous macOS : `brew install cmake meson ninja`.

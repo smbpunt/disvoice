@@ -1,5 +1,7 @@
 # Artefacts de compilation
 /target
+# Disvoice.app et .dmg (scripts/bundle-macos.sh)
+/dist
 
 # Données locales du serveur et du client (base SQLite, certificats, identités)
 /data/
