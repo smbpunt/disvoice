@@ -1,0 +1,142 @@
+# TEMPORAIRE : itération sur le job Windows de release.yml. À supprimer.
+name: Windows (temporaire)
+
+on:
+  push:
+    branches: [windows-manifest]
+
+permissions: {}
+
+env:
+  RUST_TOOLCHAIN: "1.100"
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  windows:
+    name: Client Windows (x86_64)
+    runs-on: windows-2025
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      VERSION: "0.1.0-beta.2"
+      # bindgen (webrtc-audio-processing-sys) : libclang de LLVM, installé sur le runner.
+      LIBCLANG_PATH: C:\Program Files\LLVM\bin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Toolchain Rust
+        run: |
+          rustup toolchain install $env:RUST_TOOLCHAIN --profile minimal
+          rustup default $env:RUST_TOOLCHAIN
+
+      # webrtc-audio-processing « bundled » → meson et ninja ; libopus → cmake
+      # (déjà sur le runner).
+      - name: Dépendances système
+        run: python -m pip install --disable-pip-version-check meson ninja
+
+      # cl.exe en tête du PATH : sinon meson choisit le g++ de MinGW, aussi
+      # présent sur le runner. Donne aussi fxc.exe (shaders HLSL de GPUI).
+      - uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c # v1.13.0
+        with:
+          arch: x64
+
+      - name: Outils trouvés
+        run: |
+          Get-Command cl, link, fxc, meson, ninja, cmake | Format-Table Name, Source -AutoSize
+          Test-Path "$env:LIBCLANG_PATH\libclang.dll"
+
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+
+      # Le script de compilation de webrtc-audio-processing-sys appelle `cp` :
+      # celui de Git est ajouté en fin de PATH, pour ne pas masquer le
+      # link.exe de MSVC (Git fournit aussi un `link`).
+      - name: Compilation
+        run: |
+          $env:Path = "$env:Path;C:\Program Files\Git\usr\bin"
+          cargo build --release --locked -p disvoice-client
+
+      # « Ça compile » ne suffit pas : sans manifeste (Common Controls v6),
+      # le chargeur refuse l'exe (TaskDialogIndirect introuvable). L'exe est en
+      # sous-système « windows » : rien en console, on juge sur le code de
+      # sortie, avec un délai maximal (une erreur du chargeur peut aussi
+      # ouvrir une boîte bloquante).
+      - name: Contrôle de lancement
+        run: |
+          $exe = (Resolve-Path target\release\disvoice.exe).Path
+          $failures = @()
+
+          $manifest = Join-Path $env:RUNNER_TEMP "disvoice.manifest"
+          mt.exe -nologo "-inputresource:$exe;#1" "-out:$manifest"
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $manifest)) {
+            $failures += "aucun manifeste embarqué dans l'exe"
+          } else {
+            Get-Content $manifest
+            if (-not (Select-String -Path $manifest -SimpleMatch -Quiet -Pattern "Microsoft.Windows.Common-Controls")) {
+              $failures += "le manifeste ne déclare pas Common Controls v6"
+            }
+          }
+
+          $out = Join-Path $env:RUNNER_TEMP "version.txt"
+          $p = Start-Process -FilePath $exe -ArgumentList "--version" -PassThru -NoNewWindow -RedirectStandardOutput $out
+          $null = $p.Handle  # sans lui, ExitCode reste vide après la fin
+          if (-not $p.WaitForExit(30000)) {
+            $p.Kill($true)
+            $failures += "disvoice.exe --version ne rend pas la main en 30 s"
+          } else {
+            $code = $p.ExitCode
+            $version = (Get-Content -Raw $out -ErrorAction SilentlyContinue)
+            "disvoice.exe --version : code {0} (0x{0:X8}), sortie : {1}" -f $code, $version
+            if ($code -ne 0) {
+              $failures += ("disvoice.exe --version a échoué (code 0x{0:X8})" -f $code)
+            } elseif ($version -notmatch [regex]::Escape($env:VERSION)) {
+              $failures += "disvoice.exe --version n'affiche pas la version $env:VERSION"
+            }
+          }
+
+          foreach ($failure in $failures) { "::error::$failure" }
+          if ($failures) { exit 1 }
+
+      # Lancement réel de la fenêtre, quelques secondes. Le runner n'a ni GPU
+      # ni carte son réels : informatif seulement, l'échec ne bloque pas.
+      - name: Ouverture de la fenêtre (informatif)
+        continue-on-error: true
+        run: |
+          $data = Join-Path $env:RUNNER_TEMP "disvoice-data"
+          New-Item -ItemType Directory -Force -Path $data | Out-Null
+          $p = Start-Process -FilePath target\release\disvoice.exe -ArgumentList "--data-dir", "`"$data`"" -PassThru
+          $null = $p.Handle
+          $alive = -not $p.WaitForExit(15000)
+          if ($alive) {
+            "Toujours en vie après 15 s."
+            $p.Kill($true)
+            $p.WaitForExit()
+          } else {
+            "Arrêté avant 15 s : code {0} (0x{0:X8})" -f $p.ExitCode
+          }
+          Get-ChildItem $data -Recurse | Format-Table FullName, Length -AutoSize
+          $log = Join-Path $data "disvoice.log"
+          if (Test-Path $log) { Get-Content $log } else { "Pas de journal." }
+          if (-not $alive) { exit 1 }
+
+      - name: Archive .zip
+        id: zip
+        run: |
+          $staging = Join-Path $env:RUNNER_TEMP "disvoice"
+          New-Item -ItemType Directory -Force -Path $staging, dist | Out-Null
+          Copy-Item target\release\disvoice.exe, LICENSE -Destination $staging
+          $zip = "dist\Disvoice-$env:VERSION-windows-x86_64.zip"
+          Compress-Archive -Path "$staging\*" -DestinationPath $zip -Force
+          "zip=$zip" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: client-windows
+          path: ${{ steps.zip.outputs.zip }}
+          if-no-files-found: error
