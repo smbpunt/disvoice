@@ -75,7 +75,7 @@ Pour le port TCP, changez seulement le nombre de gauche, par exemple `8443:7443/
 ### Construire l'image soi-même
 
 ```bash
-git clone https://gitlab.com/smbpunt/disvoice.git
+git clone https://github.com/smbpunt/disvoice.git
 cd disvoice
 echo DISVOICE_PUBLIC_AUDIO_ADDRESS=203.0.113.7 > .env
 docker compose up -d --build

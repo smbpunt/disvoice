@@ -29,7 +29,7 @@ RUN mkdir /data && chown 10001:10001 /data
 FROM scratch
 LABEL org.opencontainers.image.title="Disvoice server" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
-      org.opencontainers.image.source="https://gitlab.com/smbpunt/disvoice"
+      org.opencontainers.image.source="https://github.com/smbpunt/disvoice"
 COPY --from=build /disvoice-server /disvoice-server
 COPY --from=build --chown=10001:10001 /data /data
 USER 10001:10001
