@@ -11,7 +11,7 @@ use tokio::sync::{broadcast, oneshot};
 use tokio::time::{Instant, MissedTickBehavior};
 
 use super::route::{Route, route};
-use super::voice::{LegEvent, LiveSession, Seat, VoiceLeg};
+use super::voice::{LegEvent, LiveSession, Seat, VoiceLeg, is_unreachable, lost_status};
 use super::{Link, LinkCommand, LinkEvent};
 use crate::connection::{Connection, ConnectionError, Welcome};
 use crate::servers::events::{RequestError, ServerFrame, VoiceStatus};
@@ -272,11 +272,14 @@ impl Online<'_> {
                 let live = matches!(&self.leg, VoiceLeg::Live(live) if live.channel == channel);
                 self.link.desired_voice = Some(channel);
                 if !live {
+                    // Demande volontaire : repart de « Connexion au vocal… ».
+                    self.voice_attempt = 0;
                     self.join(channel).await?;
                 }
             }
             LinkCommand::LeaveVoice => {
                 self.link.desired_voice = None;
+                self.voice_attempt = 0;
                 if self.leg.channel().is_some() {
                     self.seat.will_move();
                     self.send_signal(ClientMessage::LeaveVoice).await?;
@@ -333,7 +336,7 @@ impl Online<'_> {
                 .delay(self.voice_attempt, jitter, std::time::Duration::ZERO);
         let until = Instant::now() + delay;
         self.leg.replace(VoiceLeg::Waiting { channel, until }).await;
-        self.emit_voice(VoiceStatus::Interrupted(channel));
+        self.emit_voice(lost_status(channel, self.voice_attempt));
     }
 
     /// Rejoint `channel` avec une nouvelle session WebRTC.
@@ -361,7 +364,10 @@ impl Online<'_> {
         self.pending.insert(join, Pending::Join(channel));
         self.leg = VoiceLeg::Live(LiveSession::new(channel, session));
         self.send_signal(offer).await?;
-        self.emit_voice(VoiceStatus::Joining(channel));
+        // Audio injoignable : le message reste affiché pendant les essais.
+        if !is_unreachable(self.voice_attempt) {
+            self.emit_voice(VoiceStatus::Joining(channel));
+        }
         Ok(())
     }
 

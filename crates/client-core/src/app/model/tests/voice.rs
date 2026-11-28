@@ -2,6 +2,8 @@
 //! (F25), micro et casque (F21), débit du canal (F26), volumes par serveur
 //! (F24), état de la liaison.
 
+use std::time::Duration;
+
 use disvoice_protocol::{
     Bitrate, ChannelKind, ClientMessage, ErrorCode, Role, ServerMessage, SpeakingState,
 };
@@ -11,7 +13,7 @@ use crate::app::command::Command;
 use crate::app::intent::{Intent, Slider, Step};
 use crate::app::view::{ModalView, VoiceLinkView};
 use crate::audio::{MuteState, UserVolume};
-use crate::servers::{ServerEventKind, ServerId, VoiceStatus};
+use crate::servers::{ConnectionStatus, RetryCause, ServerEventKind, ServerId, VoiceStatus};
 
 const A: ServerId = ServerId(1);
 const B: ServerId = ServerId(2);
@@ -121,6 +123,51 @@ fn voice_link_state_is_visible() {
             .notice
             .unwrap()
             .contains("Canal vocal refusé")
+    );
+}
+
+/// Échecs vocaux répétés, serveur joignable : audio injoignable affiché
+/// jusqu'au retour de la session ; une reconnexion au serveur garde son
+/// propre texte.
+#[test]
+fn unreachable_audio_is_explained() {
+    let mut harness = two_servers();
+    harness.intent(Intent::JoinVoice(channel(SALON)));
+    let bar = |harness: &Harness| harness.view().voice.map(|bar| (bar.link, bar.status));
+    harness.event(
+        A,
+        ServerEventKind::Voice(VoiceStatus::Unreachable(channel(SALON))),
+    );
+    assert_eq!(
+        bar(&harness),
+        Some((
+            VoiceLinkView::Unreachable,
+            "Audio injoignable : vérifiez l'adresse audio du serveur".to_owned()
+        ))
+    );
+    harness.event(
+        A,
+        ServerEventKind::Status(ConnectionStatus::Reconnecting {
+            attempt: 1,
+            retry_in: Duration::from_secs(1),
+            cause: RetryCause::Lost,
+        }),
+    );
+    assert_eq!(
+        bar(&harness),
+        Some((
+            VoiceLinkView::Reconnecting,
+            "Reconnexion au vocal…".to_owned()
+        ))
+    );
+    harness.event(A, ServerEventKind::Status(ConnectionStatus::Connected));
+    harness.event(
+        A,
+        ServerEventKind::Voice(VoiceStatus::Connected(channel(SALON))),
+    );
+    assert_eq!(
+        bar(&harness),
+        Some((VoiceLinkView::Connected, "Vocal connecté".to_owned()))
     );
 }
 

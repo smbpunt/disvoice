@@ -16,6 +16,8 @@ pub(crate) mod sidebar;
 pub(crate) mod user_panel;
 pub(crate) mod widgets;
 
+use std::path::Path;
+
 use disvoice_client_core::app::Field;
 use gpui::{AnyElement, Entity, IntoElement as _, ScrollHandle};
 
@@ -27,6 +29,8 @@ pub(crate) struct Ctx<'a> {
     pub(crate) intents: &'a Intents,
     pub(crate) inputs: &'a [Entity<TextInput>],
     pub(crate) messages_scroll: &'a ScrollHandle,
+    /// Fichier des journaux, ouvert par le bouton « Logs ».
+    pub(crate) log_file: &'a Path,
 }
 
 impl Ctx<'_> {

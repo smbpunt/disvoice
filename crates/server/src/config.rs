@@ -115,6 +115,14 @@ impl NetworkConfig {
         self.public_audio_address
             .map(|public| public.resolve(listening_port))
     }
+
+    /// Sans adresse publique et à l'écoute sur toutes les interfaces,
+    /// l'adresse audio annoncée sera celle par laquelle chaque client joint
+    /// le serveur : faux dans un conteneur ou derrière un NAT, d'où un
+    /// avertissement au démarrage.
+    pub fn should_warn_unannounced_audio(&self) -> bool {
+        self.public_audio_address.is_none() && self.bind_address.is_unspecified()
+    }
 }
 
 /// Nombre maximum d'utilisateurs connectés, de 1 à 1000.
@@ -342,5 +350,23 @@ mod tests {
         for invalid in ["0.0.0.0", "::", "1.2.3.4:0", "exemple.org", ""] {
             assert!(read(invalid).is_err(), "devrait échouer : {invalid}");
         }
+    }
+
+    #[test]
+    fn missing_public_audio_address_warns_only_on_all_interfaces() {
+        let warns = |bind: &str, extra: &str| {
+            let text = format!("{}{extra}", with_body("").replace("0.0.0.0", bind));
+            Config::from_toml(&text)
+                .unwrap()
+                .network
+                .should_warn_unannounced_audio()
+        };
+        assert!(warns("0.0.0.0", ""));
+        assert!(warns("::", ""));
+        assert!(!warns("192.0.2.10", ""));
+        assert!(!warns("127.0.0.1", ""));
+        let public = "public_audio_address = \"203.0.113.7\"\n";
+        assert!(!warns("0.0.0.0", public));
+        assert!(!warns("::", public));
     }
 }

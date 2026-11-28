@@ -55,6 +55,10 @@ pub enum VoiceStatus {
     /// Session perdue (connexion, ICE ou fermeture par le serveur) : le
     /// canal sera rejoint de nouveau dès que possible.
     Interrupted(ChannelId),
+    /// La session échoue à répétition alors que la connexion au serveur
+    /// vit : l'audio est sans doute injoignable (adresse audio annoncée par
+    /// le serveur). Les essais continuent en arrière-plan.
+    Unreachable(ChannelId),
     /// Plus dans aucun canal vocal sur ce serveur.
     Left,
     /// Le serveur refuse le canal (supprimé, devenu texte…) : abandon.

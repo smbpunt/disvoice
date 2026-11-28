@@ -117,6 +117,8 @@ cargo run --release -p disvoice-client
 - Ajouter un serveur : bouton « + » de la barre latérale, puis hôte, port (7443), pseudo et mot de passe éventuel. À la première connexion, le client mémorise l'empreinte du certificat et alerte si elle change.
 - Devenir admin : bouton « Jeton admin » du panneau utilisateur, puis le jeton des logs du serveur ; le bouton « Administration » le remplace.
 - Sauvegarder son identité : bouton « Identité » (export, puis import sur un autre poste). Sans elle, on perd ses rôles.
+- Logs : fichier `disvoice.log` du dossier de données, ouvert par le bouton « Logs » du panneau utilisateur.
+- « Audio injoignable » dans la barre vocale : le chat passe mais pas l'audio ; vérifier `DISVOICE_PUBLIC_AUDIO_ADDRESS` côté serveur.
 
 ## Client en ligne de commande
 

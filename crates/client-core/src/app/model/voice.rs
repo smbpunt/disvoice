@@ -123,6 +123,7 @@ impl AppModel {
             VoiceStatus::Joining(_)
             | VoiceStatus::Connected(_)
             | VoiceStatus::Interrupted(_)
+            | VoiceStatus::Unreachable(_)
             | VoiceStatus::Left => Vec::new(),
         }
     }

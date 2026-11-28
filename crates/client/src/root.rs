@@ -1,6 +1,7 @@
 //! Vue racine : reçoit les écrans publiés par le moteur, les dessine, et
 //! tient les champs de saisie et le défilement des messages.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use disvoice_client_core::ServerId;
@@ -32,13 +33,20 @@ pub(crate) struct Root {
     /// elle-même quand l'écran n'a pas de champ à activer (les frappes ne
     /// doivent pas aller à un champ caché).
     pending_focus: Option<Option<Field>>,
+    /// Fichier des journaux du client.
+    log_file: PathBuf,
     _engine: AppHandle,
     _views: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
 
 impl Root {
-    pub(crate) fn new(engine: AppHandle, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(
+        engine: AppHandle,
+        log_file: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let intents = Intents::new(engine.sender());
         let inputs: Vec<Entity<TextInput>> = Field::ALL
             .into_iter()
@@ -68,6 +76,7 @@ impl Root {
             messages_scroll: ScrollHandle::new(),
             anchor: None,
             pending_focus: Some(first.focus),
+            log_file,
             _engine: engine,
             _views: stream,
             _subscriptions: subscriptions,
@@ -151,6 +160,7 @@ impl Render for Root {
             intents: &self.intents,
             inputs: &self.inputs,
             messages_scroll: &self.messages_scroll,
+            log_file: &self.log_file,
         };
         div()
             .id("root")

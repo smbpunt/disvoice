@@ -189,6 +189,13 @@ async fn bind_audio(config: &Config) -> Result<(UdpSocket, Option<SocketAddr>), 
         Some(public) => tracing::info!("écoute audio UDP sur {audio}, adresse annoncée {public}"),
         None => tracing::info!("écoute audio UDP sur {audio}"),
     }
+    if network.should_warn_unannounced_audio() {
+        tracing::warn!(
+            "aucune adresse audio publique : chaque client recevra l'adresse par laquelle il \
+             joint le serveur, ce qui ne fonctionne pas dans Docker ni derrière un NAT ; \
+             définir DISVOICE_PUBLIC_AUDIO_ADDRESS (ou public_audio_address dans [network])"
+        );
+    }
     Ok((udp, announced))
 }
 

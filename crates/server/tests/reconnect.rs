@@ -1,8 +1,9 @@
 //! Reconnexion automatique (F08) sur de vrais serveurs : le serveur
 //! s'arrête puis repart sur les mêmes ports et les mêmes données, le client
 //! revient seul, retrouve son état et son canal vocal, et l'audio repasse ;
-//! une session WebRTC perdue alors que le WebSocket vit est rouverte ; pas
-//! de reconnexion après un bannissement.
+//! une session WebRTC perdue alors que le WebSocket vit est rouverte, et
+//! signalée injoignable après des échecs répétés ; pas de reconnexion après
+//! un bannissement.
 
 mod common;
 mod manager_common;
@@ -154,6 +155,77 @@ async fn reopens_a_lost_voice_session_while_the_websocket_lives() {
     bob.session.close().await;
     managed.manager.shutdown().await;
     server.server.shutdown().await;
+}
+
+/// Adresse audio injoignable dès le départ (cas d'un conteneur sans
+/// adresse publique) : après plusieurs échecs, le client annonce l'audio
+/// injoignable, continue d'essayer et se connecte dès que le chemin s'ouvre.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn repeated_voice_failures_are_reported_as_unreachable() {
+    let ports = free_ports();
+    let upstream = format!("127.0.0.1:{}", ports.1).parse().unwrap();
+    let relay = UdpRelay::start(upstream).await;
+    relay.cut(true);
+    let data = tempfile::tempdir().unwrap();
+    let server = start_server(config_on(ports, Some(relay.address), ""), data.path()).await;
+    let mut managed = Managed::new();
+    let id = managed.add(server.local_addr(), "alice");
+    managed.wait("connecté", |m| connected(m, id)).await;
+    let lobby = channel_named(&managed, id, "salon");
+    managed.manager.join_voice(id, lobby).unwrap();
+    // Chaque échec attend l'abandon d'ICE : une attente par échec.
+    let interrupted = |m: &Managed| {
+        m.events
+            .iter()
+            .filter(|e| e.kind == ServerEventKind::Voice(VoiceStatus::Interrupted(lobby)))
+            .count()
+    };
+    for failures in 1..=2 {
+        managed
+            .wait("échec vocal", |m| interrupted(m) == failures)
+            .await;
+    }
+    managed
+        .wait("audio injoignable", |m| {
+            m.saw(id, |e| {
+                e.kind == ServerEventKind::Voice(VoiceStatus::Unreachable(lobby))
+            })
+        })
+        .await;
+    assert_eq!(voice_connections(&managed, id, lobby), 0);
+
+    // Raccrocher puis rejoindre : nouvelle demande, de nouveau « Joining ».
+    managed.manager.leave_voice();
+    managed
+        .wait("vocal quitté", |m| {
+            m.saw(id, |e| e.kind == ServerEventKind::Voice(VoiceStatus::Left))
+        })
+        .await;
+    let before = managed.events.len();
+    managed.manager.join_voice(id, lobby).unwrap();
+    managed
+        .wait("nouvelle connexion au vocal", |m| {
+            m.events[before..].iter().any(|e| {
+                e.server == id && e.kind == ServerEventKind::Voice(VoiceStatus::Joining(lobby))
+            })
+        })
+        .await;
+
+    relay.cut(false);
+    managed
+        .wait("vocal établi après les échecs", |m| {
+            voice_connections(m, id, lobby) == 1
+        })
+        .await;
+    assert!(
+        !managed.saw(id, |e| matches!(
+            e.kind,
+            ServerEventKind::Status(ConnectionStatus::Reconnecting { .. })
+        )),
+        "le WebSocket n'aurait pas dû tomber"
+    );
+    managed.manager.shutdown().await;
+    server.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

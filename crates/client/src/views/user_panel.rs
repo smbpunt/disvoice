@@ -1,11 +1,17 @@
 //! Panneau en bas de la colonne des canaux : canal vocal actif et état de
 //! la liaison (F07), raccrocher, micro et casque (F21), réglages, identité,
-//! jeton admin (F42) ou menu d'administration (F40) selon le rôle.
+//! jeton admin (F42) ou menu d'administration (F40) selon le rôle, et
+//! journaux du client.
+
+use std::path::PathBuf;
 
 use disvoice_client_core::app::{
     AdminIntent, AppView, ControlsView, Intent, RoleEntry, ServerView, VoiceBarView, VoiceLinkView,
 };
-use gpui::{Div, IntoElement, ParentElement as _, SharedString, Styled as _, div, rgb};
+use gpui::{
+    App, ClickEvent, Div, IntoElement, ParentElement as _, SharedString, Styled as _, Window, div,
+    rgb,
+};
 
 use super::Ctx;
 use super::controls::{chip, danger_chip};
@@ -33,6 +39,7 @@ fn voice_bar(voice: &VoiceBarView, ctx: &Ctx) -> Div {
     let color = match voice.link {
         VoiceLinkView::Connected => theme::ONLINE,
         VoiceLinkView::Connecting | VoiceLinkView::Reconnecting => theme::PENDING,
+        VoiceLinkView::Unreachable => theme::DANGER,
     };
     div()
         .flex()
@@ -120,7 +127,8 @@ fn mute_chip(
     button.tooltip(Tooltip::text(hint.to_owned()))
 }
 
-/// Réglages, identité, et selon le rôle : administration ou jeton admin.
+/// Réglages, identité, selon le rôle administration ou jeton admin, et
+/// journaux.
 fn menu_row(server: &ServerView, ctx: &Ctx) -> Div {
     let role_entry = match server.role_entry {
         RoleEntry::Administration => chip(
@@ -153,4 +161,15 @@ fn menu_row(server: &ServerView, ctx: &Ctx) -> Div {
             Some(ctx.intents.on_click(Intent::OpenIdentity)),
         ))
         .child(role_entry)
+        .child(chip(
+            "logs",
+            "Logs",
+            false,
+            Some(open_with_system(ctx.log_file.to_path_buf())),
+        ))
+}
+
+/// Ouvre `path` avec l'application par défaut du système.
+fn open_with_system(path: PathBuf) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+    move |_, _, cx| cx.open_with_system(&path)
 }

@@ -29,6 +29,7 @@ pub(super) fn bar(model: &AppModel, states: &dyn ServerStates) -> Option<VoiceBa
         VoiceLinkView::Connecting => "Connexion au vocal…",
         VoiceLinkView::Connected => "Vocal connecté",
         VoiceLinkView::Reconnecting => "Reconnexion au vocal…",
+        VoiceLinkView::Unreachable => "Audio injoignable : vérifiez l'adresse audio du serveur",
     };
     Some(VoiceBarView {
         server,
@@ -43,6 +44,7 @@ fn link(status: Option<&VoiceStatus>, channel: ChannelId) -> VoiceLinkView {
     match status {
         Some(VoiceStatus::Connected(current)) if *current == channel => VoiceLinkView::Connected,
         Some(VoiceStatus::Interrupted(_)) => VoiceLinkView::Reconnecting,
+        Some(VoiceStatus::Unreachable(_)) => VoiceLinkView::Unreachable,
         Some(
             VoiceStatus::Joining(_)
             | VoiceStatus::Connected(_)

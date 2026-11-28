@@ -36,6 +36,9 @@ pub enum VoiceLinkView {
     Connected,
     /// Liaison perdue, retour dans le canal en cours (F08).
     Reconnecting,
+    /// La session vocale échoue à répétition alors que le serveur répond :
+    /// audio injoignable, essais en arrière-plan.
+    Unreachable,
 }
 
 /// Canal vocal actif, affiché quel que soit le serveur affiché (F07).

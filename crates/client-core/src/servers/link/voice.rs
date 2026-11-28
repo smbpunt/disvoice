@@ -5,7 +5,26 @@ use disvoice_protocol::ChannelId;
 use tokio::sync::watch;
 use tokio::time::Instant;
 
+use crate::servers::events::VoiceStatus;
 use crate::voice::{IncomingFrame, VoiceSession};
+
+/// Échecs consécutifs de la session vocale, connexion vivante, à partir
+/// desquels l'audio est jugé injoignable.
+const UNREACHABLE_AFTER: u32 = 3;
+
+/// Après `failures` échecs consécutifs, l'audio est-il jugé injoignable ?
+pub(super) fn is_unreachable(failures: u32) -> bool {
+    failures >= UNREACHABLE_AFTER
+}
+
+/// État annoncé après le `failures`-ième échec consécutif de la session.
+pub(super) fn lost_status(channel: ChannelId, failures: u32) -> VoiceStatus {
+    if is_unreachable(failures) {
+        VoiceStatus::Unreachable(channel)
+    } else {
+        VoiceStatus::Interrupted(channel)
+    }
+}
 
 /// Où en est le vocal sur ce serveur.
 pub(super) enum VoiceLeg {
@@ -182,6 +201,16 @@ mod tests {
         seat.joined(channel(1));
         // Puis le canal est supprimé : retrait décidé par le serveur.
         assert!(seat.left());
+    }
+
+    #[test]
+    fn repeated_failures_make_audio_unreachable() {
+        let salon = channel(1);
+        assert_eq!(lost_status(salon, 1), VoiceStatus::Interrupted(salon));
+        assert_eq!(lost_status(salon, 2), VoiceStatus::Interrupted(salon));
+        assert_eq!(lost_status(salon, 3), VoiceStatus::Unreachable(salon));
+        assert_eq!(lost_status(salon, 10), VoiceStatus::Unreachable(salon));
+        assert!(!is_unreachable(0) && is_unreachable(UNREACHABLE_AFTER));
     }
 
     #[test]
