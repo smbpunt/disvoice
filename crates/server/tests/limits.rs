@@ -54,6 +54,34 @@ async fn repeated_failures_block_the_ip_for_a_while() {
     server.shutdown().await;
 }
 
+/// F67 : se présenter sans mot de passe à un serveur protégé n'est pas une
+/// tentative d'intrusion. Six essais sans mot de passe ne bloquent pas
+/// l'adresse ; le bon mot de passe passe ensuite.
+#[tokio::test]
+async fn auth_without_password_does_not_block_the_ip() {
+    let data = tempfile::tempdir().unwrap();
+    let server = start_server(config("password = \"sésame\""), data.path()).await;
+    let client = Client::new();
+    for _ in 0..6 {
+        let error = client
+            .connect(server.local_addr(), "alice", None)
+            .await
+            .err()
+            .unwrap();
+        assert!(
+            matches!(error, ConnectError::Rejected(ErrorCode::PasswordRequired)),
+            "{error:?}"
+        );
+    }
+    assert!(
+        client
+            .connect(server.local_addr(), "alice", Some("sésame"))
+            .await
+            .is_ok()
+    );
+    server.shutdown().await;
+}
+
 /// Des tentatives lancées en parallèle ne dépassent pas la limite : chaque
 /// `auth` est compté avant la vérification du mot de passe.
 #[tokio::test]

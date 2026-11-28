@@ -7,6 +7,7 @@ use disvoice_protocol::{ChannelId, ClientMessage, MessageBody, MessageId, Server
 
 use super::audio_prefs::AudioPrefs;
 
+use crate::audio::CueKind;
 use crate::connection::ConnectRequest;
 use crate::fingerprint::Fingerprint;
 use crate::server_list::ServerList;
@@ -84,6 +85,8 @@ pub(crate) enum Command {
     },
     /// Quitter le canal vocal actif.
     LeaveVoice,
+    /// Jouer un son d'interface, localement (F58).
+    Cue(CueKind),
     /// Enregistrer les réglages audio.
     SaveAudio(Box<AudioPrefs>),
     /// Énumérer les périphériques audio (F22).

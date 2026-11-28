@@ -1,4 +1,5 @@
-//! Réglages audio persistés (F20–F24) : réglages personnels et volumes par
+//! Réglages audio persistés (F20–F24, F60) : réglages personnels (sons
+//! d'interface compris) et volumes par
 //! utilisateur, tenus par serveur puisque les identifiants d'utilisateur
 //! sont propres à chaque serveur. Type pur, plus une couche fichier fine.
 
@@ -109,7 +110,7 @@ impl AudioPrefs {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::audio::{MicGain, MuteState, Toggle};
+    use crate::audio::{CueVolume, MicGain, MuteState, Toggle};
 
     fn address(text: &str) -> ServerAddress {
         text.parse().unwrap()
@@ -138,6 +139,8 @@ mod tests {
         prefs.audio.gain = MicGain::from_db(4.0).unwrap();
         prefs.audio.noise_suppression = Toggle::Off;
         prefs.audio.mute = MuteState::MicMuted;
+        prefs.audio.cues = Toggle::Off;
+        prefs.audio.cue_volume = CueVolume::from_percent(70).unwrap();
         let user = UserId::new(3).unwrap();
         prefs.set_volume(
             &address("a.example.org"),

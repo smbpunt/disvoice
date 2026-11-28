@@ -1,19 +1,23 @@
 //! Opérations du chat sur le stockage, à exécuter d'un bloc dans le thread
-//! de la base. Les traits sont définis ici, côté consommateur.
+//! de la base. Les traits sont définis ici, côté consommateur. Ce que
+//! l'appelant voit est décidé par `rights` : un canal caché ou un message
+//! antérieur à son arrivée n'existe pas pour lui (`NotFound`).
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, HISTORY_PAGE_SIZE, HistoryState, MessageBody, MessageId, Role,
-    Timestamp, UnreadCount, UserId,
+    ChannelId, ChatMessage, HISTORY_PAGE_SIZE, HistoryState, MessageBody, MessageId, Timestamp,
+    UnreadCount, UserId,
 };
 
 use super::rules::{advance_read, page};
-use crate::rights::{Action, Denied, authorize_on_message};
+use crate::rights::{
+    self, Action, ChannelPolicy, Denied, HistoryFloor, Viewer, authorize, authorize_on_message,
+};
 use crate::storage::StoreError;
 
-/// Existence d'un canal.
+/// Politique des canaux.
 pub(crate) trait ChannelLookup {
-    /// Le canal existe-t-il ?
-    fn channel_exists(&self, id: ChannelId) -> Result<bool, StoreError>;
+    /// Historique et accès du canal ; `None` s'il n'existe pas.
+    fn channel_policy(&self, id: ChannelId) -> Result<Option<ChannelPolicy>, StoreError>;
 }
 
 /// Lecture des messages, avec le pseudo courant de leur auteur.
@@ -21,11 +25,13 @@ pub(crate) trait MessageReader {
     /// Message par identifiant.
     fn message(&self, id: MessageId) -> Result<Option<ChatMessage>, StoreError>;
     /// Au plus `limit` messages du canal antérieurs à `before` (tous si
-    /// `None`), du plus récent au plus ancien.
+    /// `None`) et postérieurs à `floor` (tous si `None`), du plus récent au
+    /// plus ancien.
     fn messages_before(
         &self,
         channel: ChannelId,
         before: Option<MessageId>,
+        floor: Option<HistoryFloor>,
         limit: usize,
     ) -> Result<Vec<ChatMessage>, StoreError>;
 }
@@ -69,17 +75,22 @@ pub(crate) trait ReadStateStore {
         channel: ChannelId,
         message: MessageId,
     ) -> Result<(), StoreError>;
-    /// Non-lus de chaque canal qui en a, selon `rules::is_unread`.
-    fn unread_counts(&self, user: UserId) -> Result<Vec<UnreadCount>, StoreError>;
+    /// Non-lus de chaque canal qui en a, selon `rules::is_unread` : les
+    /// messages sous le plancher `floor` ne comptent jamais (F56).
+    fn unread_counts(
+        &self,
+        user: UserId,
+        floor: HistoryFloor,
+    ) -> Result<Vec<UnreadCount>, StoreError>;
 }
 
 /// Requête de chat refusée.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum ChatError {
-    /// Canal ou message inconnu.
+    /// Canal ou message inconnu, ou invisible pour l'appelant.
     #[error("canal ou message introuvable")]
     NotFound,
-    /// Message d'un autre (F33, F34).
+    /// Refus des droits : message d'un autre (F33, F34), canal caché (F74).
     #[error(transparent)]
     Forbidden(#[from] Denied),
     /// Erreur de stockage.
@@ -92,28 +103,46 @@ pub(crate) enum ChatError {
 pub(crate) struct Requester {
     /// Utilisateur.
     pub(crate) user_id: UserId,
-    /// Rôle courant.
-    pub(crate) role: Role,
+    /// Rôle courant et plancher d'historique.
+    pub(crate) viewer: Viewer,
 }
 
-fn require_channel<S: ChannelLookup>(store: &S, channel: ChannelId) -> Result<(), ChatError> {
-    if store.channel_exists(channel)? {
-        Ok(())
-    } else {
-        Err(ChatError::NotFound)
-    }
+fn require_policy<S: ChannelLookup>(
+    store: &S,
+    channel: ChannelId,
+) -> Result<ChannelPolicy, ChatError> {
+    store.channel_policy(channel)?.ok_or(ChatError::NotFound)
 }
 
 fn require_message<S: MessageReader>(store: &S, id: MessageId) -> Result<ChatMessage, ChatError> {
     store.message(id)?.ok_or(ChatError::NotFound)
 }
 
+/// Message que `viewer` peut lire (F55, F74) ; `NotFound` sinon.
+fn require_readable<S>(store: &S, viewer: Viewer, id: MessageId) -> Result<ChatMessage, ChatError>
+where
+    S: ChannelLookup + MessageReader,
+{
+    let message = require_message(store, id)?;
+    let policy = require_policy(store, message.channel_id)?;
+    if rights::can_read_message(viewer, policy, id) {
+        Ok(message)
+    } else {
+        Err(ChatError::NotFound)
+    }
+}
+
 /// Enregistre un message (F30, F31) et le rend tel qu'il sera diffusé.
-pub(crate) fn send<S>(store: &mut S, draft: &MessageDraft) -> Result<ChatMessage, ChatError>
+pub(crate) fn send<S>(
+    store: &mut S,
+    viewer: Viewer,
+    draft: &MessageDraft,
+) -> Result<ChatMessage, ChatError>
 where
     S: ChannelLookup + MessageReader + MessageWriter,
 {
-    require_channel(store, draft.channel_id)?;
+    let policy = require_policy(store, draft.channel_id)?;
+    authorize(viewer.role, Action::Chat(policy))?;
     let id = store.insert_message(draft)?;
     require_message(store, id)
 }
@@ -127,11 +156,11 @@ pub(crate) fn edit<S>(
     now: Timestamp,
 ) -> Result<ChatMessage, ChatError>
 where
-    S: MessageReader + MessageWriter,
+    S: ChannelLookup + MessageReader + MessageWriter,
 {
-    let message = require_message(store, id)?;
+    let message = require_readable(store, requester.viewer, id)?;
     authorize_on_message(
-        requester.role,
+        requester.viewer.role,
         requester.user_id,
         message.author_id,
         Action::EditMessage,
@@ -148,11 +177,11 @@ pub(crate) fn delete<S>(
     id: MessageId,
 ) -> Result<ChannelId, ChatError>
 where
-    S: MessageReader + MessageWriter,
+    S: ChannelLookup + MessageReader + MessageWriter,
 {
-    let message = require_message(store, id)?;
+    let message = require_readable(store, requester.viewer, id)?;
     authorize_on_message(
-        requester.role,
+        requester.viewer.role,
         requester.user_id,
         message.author_id,
         Action::DeleteMessage,
@@ -161,34 +190,40 @@ where
     Ok(message.channel_id)
 }
 
-/// Page d'historique de 50 messages au plus, antérieurs à `before` (F32).
+/// Page d'historique de 50 messages au plus, antérieurs à `before` (F32) ;
+/// en « depuis l'arrivée », elle s'arrête au plancher de `viewer` (F54).
 pub(crate) fn history<S>(
     store: &S,
+    viewer: Viewer,
     channel: ChannelId,
     before: Option<MessageId>,
 ) -> Result<(Vec<ChatMessage>, HistoryState), ChatError>
 where
     S: ChannelLookup + MessageReader,
 {
-    require_channel(store, channel)?;
-    let rows = store.messages_before(channel, before, HISTORY_PAGE_SIZE + 1)?;
+    let policy = require_policy(store, channel)?;
+    authorize(viewer.role, Action::Chat(policy))?;
+    let floor = rights::readable_floor(viewer, policy);
+    let rows = store.messages_before(channel, before, floor, HISTORY_PAGE_SIZE + 1)?;
     Ok(page(rows, HISTORY_PAGE_SIZE))
 }
 
-/// Marque le canal lu jusqu'à `message`, qui doit en faire partie (F35).
+/// Marque le canal lu jusqu'à `message`, qui doit en faire partie et être
+/// lisible par l'appelant (F35, F55).
 pub(crate) fn mark_read<S>(
     store: &mut S,
-    user: UserId,
+    requester: Requester,
     channel: ChannelId,
     message: MessageId,
 ) -> Result<(), ChatError>
 where
-    S: MessageReader + ReadStateStore,
+    S: ChannelLookup + MessageReader + ReadStateStore,
 {
-    let found = require_message(store, message)?;
+    let found = require_readable(store, requester.viewer, message)?;
     if found.channel_id != channel {
         return Err(ChatError::NotFound);
     }
+    let user = requester.user_id;
     if let Some(read) = advance_read(store.last_read(user, channel)?, message) {
         store.set_last_read(user, channel, read)?;
     }

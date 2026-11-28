@@ -34,6 +34,7 @@ impl VoiceSignal {
             | ServerMessage::ServerRenamed { .. }
             | ServerMessage::ServerAccessChanged { .. }
             | ServerMessage::LayoutChanged { .. }
+            | ServerMessage::ViewRefreshed { .. }
             | ServerMessage::VoiceJoined { .. }
             | ServerMessage::VoiceLeft { .. }
             | ServerMessage::SpeakingChanged { .. }

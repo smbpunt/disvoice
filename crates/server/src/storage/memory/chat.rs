@@ -8,6 +8,7 @@ use super::MemoryStore;
 use crate::chat::{
     ChannelLookup, MessageDraft, MessageReader, MessageWriter, ReadStateStore, is_unread,
 };
+use crate::rights::{ChannelPolicy, HistoryFloor};
 use crate::storage::StoreError;
 
 /// Message tel que stocké : le pseudo de l'auteur est lu à l'affichage.
@@ -22,6 +23,15 @@ pub(super) struct StoredMessage {
 }
 
 impl MemoryStore {
+    /// Identifiant du dernier message existant (0 : aucun).
+    pub(super) fn last_message_id(&self) -> u64 {
+        self.messages
+            .iter()
+            .map(|message| message.id.get())
+            .max()
+            .unwrap_or(0)
+    }
+
     fn display(&self, stored: &StoredMessage) -> Result<ChatMessage, StoreError> {
         let author = self
             .users
@@ -41,8 +51,13 @@ impl MemoryStore {
 }
 
 impl ChannelLookup for MemoryStore {
-    fn channel_exists(&self, id: ChannelId) -> Result<bool, StoreError> {
-        Ok(self.layout.channels.iter().any(|channel| channel.id == id))
+    fn channel_policy(&self, id: ChannelId) -> Result<Option<ChannelPolicy>, StoreError> {
+        Ok(self
+            .layout
+            .channels
+            .iter()
+            .find(|channel| channel.id == id)
+            .map(ChannelPolicy::of))
     }
 }
 
@@ -59,6 +74,7 @@ impl MessageReader for MemoryStore {
         &self,
         channel: ChannelId,
         before: Option<MessageId>,
+        floor: Option<HistoryFloor>,
         limit: usize,
     ) -> Result<Vec<ChatMessage>, StoreError> {
         self.messages
@@ -66,6 +82,7 @@ impl MessageReader for MemoryStore {
             .rev()
             .filter(|message| message.channel_id == channel)
             .filter(|message| before.is_none_or(|before| message.id < before))
+            .filter(|message| floor.is_none_or(|floor| floor.admits(message.id)))
             .take(limit)
             .map(|message| self.display(message))
             .collect()
@@ -124,11 +141,15 @@ impl ReadStateStore for MemoryStore {
         Ok(())
     }
 
-    fn unread_counts(&self, user: UserId) -> Result<Vec<UnreadCount>, StoreError> {
+    fn unread_counts(
+        &self,
+        user: UserId,
+        floor: HistoryFloor,
+    ) -> Result<Vec<UnreadCount>, StoreError> {
         let mut counts: Vec<UnreadCount> = Vec::new();
         for message in &self.messages {
             let last_read = self.read_states.get(&(user, message.channel_id)).copied();
-            if !is_unread(message.id, message.author_id, user, last_read) {
+            if !is_unread(message.id, message.author_id, user, last_read, floor) {
                 continue;
             }
             match counts

@@ -5,8 +5,10 @@ use disvoice_protocol::{
 };
 use rusqlite::{OptionalExtension, Row, params};
 
+use super::layout::{audience_from_sql, history_from_sql};
 use super::{SqliteStore, decode, id_from_sql, id_to_sql};
 use crate::chat::{ChannelLookup, MessageDraft, MessageReader, MessageWriter, ReadStateStore};
+use crate::rights::{ChannelPolicy, HistoryFloor};
 use crate::storage::StoreError;
 
 /// Colonnes d'un message avec le pseudo courant de son auteur.
@@ -27,6 +29,11 @@ fn read_row(row: &Row<'_>) -> rusqlite::Result<MessageRow> {
     ))
 }
 
+/// Plancher d'historique en entier SQLite.
+fn floor_to_sql(floor: HistoryFloor) -> Result<i64, StoreError> {
+    decode(i64::try_from(floor.get()))
+}
+
 fn message_from_row(row: MessageRow) -> Result<ChatMessage, StoreError> {
     let (id, channel, author, nickname, body, created_at, edited_at) = row;
     Ok(ChatMessage {
@@ -41,16 +48,23 @@ fn message_from_row(row: MessageRow) -> Result<ChatMessage, StoreError> {
 }
 
 impl ChannelLookup for SqliteStore {
-    fn channel_exists(&self, id: ChannelId) -> Result<bool, StoreError> {
-        let found: Option<i64> = self
+    fn channel_policy(&self, id: ChannelId) -> Result<Option<ChannelPolicy>, StoreError> {
+        let found: Option<(String, String)> = self
             .connection
             .query_row(
-                "SELECT 1 FROM channels WHERE id = ?1",
+                "SELECT audience, history FROM channels WHERE id = ?1",
                 [id_to_sql(id)?],
-                |row| row.get(0),
+                |row| Ok((row.get(0)?, row.get(1)?)),
             )
             .optional()?;
-        Ok(found.is_some())
+        found
+            .map(|(audience, history)| {
+                Ok(ChannelPolicy {
+                    audience: audience_from_sql(&audience)?,
+                    history: history_from_sql(&history)?,
+                })
+            })
+            .transpose()
     }
 }
 
@@ -68,16 +82,19 @@ impl MessageReader for SqliteStore {
         &self,
         channel: ChannelId,
         before: Option<MessageId>,
+        floor: Option<HistoryFloor>,
         limit: usize,
     ) -> Result<Vec<ChatMessage>, StoreError> {
         let sql = format!(
             "{MESSAGE_COLUMNS} WHERE m.channel_id = ?1 AND (?2 IS NULL OR m.id < ?2)
-             ORDER BY m.id DESC LIMIT ?3"
+             AND m.id > ?3 ORDER BY m.id DESC LIMIT ?4"
         );
         let before = before.map(id_to_sql).transpose()?;
+        let floor = floor_to_sql(floor.unwrap_or_default())?;
         let limit = decode(i64::try_from(limit))?;
         let mut statement = self.connection.prepare(&sql)?;
-        let rows = statement.query_map(params![id_to_sql(channel)?, before, limit], read_row)?;
+        let channel = id_to_sql(channel)?;
+        let rows = statement.query_map(params![channel, before, floor, limit], read_row)?;
         rows.map(|row| message_from_row(row?)).collect()
     }
 }
@@ -148,15 +165,20 @@ impl ReadStateStore for SqliteStore {
     }
 
     /// Même règle que `chat::is_unread`, en SQL : messages des autres,
-    /// postérieurs au dernier lu.
-    fn unread_counts(&self, user: UserId) -> Result<Vec<UnreadCount>, StoreError> {
+    /// postérieurs au dernier lu et à l'arrivée de l'utilisateur.
+    fn unread_counts(
+        &self,
+        user: UserId,
+        floor: HistoryFloor,
+    ) -> Result<Vec<UnreadCount>, StoreError> {
         let mut statement = self.connection.prepare(
             "SELECT m.channel_id, COUNT(*) FROM messages m
              LEFT JOIN read_states r ON r.user_id = ?1 AND r.channel_id = m.channel_id
-             WHERE m.author_id != ?1 AND m.id > COALESCE(r.last_read_message_id, 0)
+             WHERE m.author_id != ?1 AND m.id > ?2
+               AND m.id > COALESCE(r.last_read_message_id, 0)
              GROUP BY m.channel_id ORDER BY m.channel_id",
         )?;
-        let rows = statement.query_map([id_to_sql(user)?], |row| {
+        let rows = statement.query_map(params![id_to_sql(user)?, floor_to_sql(floor)?], |row| {
             Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?))
         })?;
         rows.map(|row| {

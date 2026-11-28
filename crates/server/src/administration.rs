@@ -5,6 +5,7 @@
 use disvoice_protocol::{ErrorCode, ServerMessage, ServerName, ServerPassword};
 
 use crate::auth::password::{self, PasswordDigest};
+use crate::hub::Scope;
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 use crate::rights::{Action, authorize};
@@ -33,7 +34,11 @@ pub(crate) async fn set_server_name(
         .map_err(internal)?
         .map_err(internal)?;
     let message = ServerMessage::ServerRenamed { name };
-    context.hub.broadcast(message).await.map_err(internal)
+    context
+        .hub
+        .broadcast(Scope::Everyone, message)
+        .await
+        .map_err(internal)
 }
 
 /// `set_server_password` : hache (Argon2, hors des tâches Tokio), enregistre
@@ -61,7 +66,11 @@ pub(crate) async fn set_server_password(
         .map_err(internal)?
         .map_err(internal)?;
     let message = ServerMessage::ServerAccessChanged { access };
-    context.hub.broadcast(message).await.map_err(internal)
+    context
+        .hub
+        .broadcast(Scope::Everyone, message)
+        .await
+        .map_err(internal)
 }
 
 #[cfg(test)]

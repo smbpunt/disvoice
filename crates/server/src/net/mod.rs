@@ -16,7 +16,7 @@ use tokio_rustls::TlsAcceptor;
 
 use crate::clock::Clock;
 use crate::config::Config;
-use crate::hub::HubHandle;
+use crate::hub::{HubHandle, LayoutRevisions};
 use crate::storage::Database;
 use crate::voice::VoiceHandle;
 
@@ -30,6 +30,8 @@ pub(crate) struct Context {
     pub(crate) hub: HubHandle,
     /// Tâche du vocal (présence et relais WebRTC).
     pub(crate) voice: VoiceHandle,
+    /// Numéros des dispositions, dans l'ordre des écritures.
+    pub(crate) layout_revisions: LayoutRevisions,
     /// Horloge.
     pub(crate) clock: Arc<dyn Clock>,
     /// Accepteur TLS.

@@ -76,12 +76,13 @@ impl Panel {
         match self {
             Self::Settings(_) => matches!(
                 intent,
-                Intent::Slide(Slider::Threshold | Slider::Gain, _)
-                    | Intent::Nudge(Slider::Threshold | Slider::Gain, _)
+                Intent::Slide(Slider::Threshold | Slider::Gain | Slider::CueVolume, _)
+                    | Intent::Nudge(Slider::Threshold | Slider::Gain | Slider::CueVolume, _)
                     | Intent::SelectInput(_)
                     | Intent::SelectOutput(_)
                     | Intent::ToggleNoiseSuppression
                     | Intent::ToggleEchoCancellation
+                    | Intent::ToggleCues
             ),
             Self::User(card) => matches!(
                 intent,

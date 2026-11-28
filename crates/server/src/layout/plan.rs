@@ -4,8 +4,8 @@
 //! fratrie.
 
 use disvoice_protocol::{
-    Bitrate, CategoryId, CategoryInfo, CategoryName, ChannelId, ChannelInfo, ChannelKind,
-    ChannelName, ChannelType, ErrorCode, Position,
+    Bitrate, CategoryId, CategoryInfo, CategoryName, ChannelAudience, ChannelId, ChannelInfo,
+    ChannelKind, ChannelName, ChannelType, ErrorCode, HistoryMode, Position,
 };
 
 use crate::server_info::Layout;
@@ -50,6 +50,16 @@ pub(crate) enum LayoutEdit {
     SetChannelBitrate {
         channel_id: ChannelId,
         bitrate: Bitrate,
+    },
+    /// Nouvel historique d'un canal (F53, F57).
+    SetChannelHistory {
+        channel_id: ChannelId,
+        history: HistoryMode,
+    },
+    /// Nouvel accès d'un canal (F73).
+    SetChannelAudience {
+        channel_id: ChannelId,
+        audience: ChannelAudience,
     },
 }
 
@@ -134,6 +144,20 @@ pub(crate) fn plan(
             channel_id,
             bitrate,
         } => set_bitrate(layout, channel_id, bitrate),
+        LayoutEdit::SetChannelHistory {
+            channel_id,
+            history,
+        } => update_channel(layout, channel_id, |channel| ChannelInfo {
+            history,
+            ..channel
+        }),
+        LayoutEdit::SetChannelAudience {
+            channel_id,
+            audience,
+        } => update_channel(layout, channel_id, |channel| ChannelInfo {
+            audience,
+            ..channel
+        }),
     }
 }
 
@@ -261,16 +285,22 @@ fn rename_category(
     Ok(vec![Step::SaveCategories(vec![category])])
 }
 
+/// Enregistre le canal `id` modifié par `change`.
+fn update_channel(
+    layout: &Layout,
+    id: ChannelId,
+    change: impl FnOnce(ChannelInfo) -> ChannelInfo,
+) -> Result<Vec<Step>, LayoutError> {
+    let channel = change(find_channel(layout, id)?.clone());
+    Ok(vec![Step::SaveChannels(vec![channel])])
+}
+
 fn rename_channel(
     layout: &Layout,
     id: ChannelId,
     name: ChannelName,
 ) -> Result<Vec<Step>, LayoutError> {
-    let channel = ChannelInfo {
-        name,
-        ..find_channel(layout, id)?.clone()
-    };
-    Ok(vec![Step::SaveChannels(vec![channel])])
+    update_channel(layout, id, |channel| ChannelInfo { name, ..channel })
 }
 
 fn set_bitrate(layout: &Layout, id: ChannelId, bitrate: Bitrate) -> Result<Vec<Step>, LayoutError> {

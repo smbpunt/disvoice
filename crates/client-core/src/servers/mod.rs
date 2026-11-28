@@ -384,6 +384,8 @@ fn is_reserved(message: &ClientMessage) -> bool {
         | ClientMessage::MoveChannel { .. }
         | ClientMessage::DeleteChannel { .. }
         | ClientMessage::SetChannelBitrate { .. }
+        | ClientMessage::SetChannelHistory { .. }
+        | ClientMessage::SetChannelAudience { .. }
         | ClientMessage::SetSpeaking { .. }
         | ClientMessage::SendMessage { .. }
         | ClientMessage::EditMessage { .. }

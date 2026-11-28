@@ -1,8 +1,14 @@
 //! Vérification des droits : le seul endroit qui décide si un rôle peut
 //! faire une action (tableau des rôles de la spec), y compris sur les
-//! messages selon qu'ils sont ceux de l'appelant ou d'un autre.
+//! messages selon qu'ils sont ceux de l'appelant ou d'un autre, qui voit un
+//! canal réservé aux admins (F73, F74) et quel message un utilisateur peut
+//! lire selon l'historique du canal (F54, F55).
 
-use disvoice_protocol::{ErrorCode, Role, UserId};
+use disvoice_protocol::{
+    ChannelAudience, ChannelId, ChannelInfo, ErrorCode, HistoryMode, MessageId, Role, UserId,
+};
+
+use crate::server_info::Layout;
 
 /// À qui appartient le message visé, du point de vue de l'appelant.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,14 +30,65 @@ impl Ownership {
     }
 }
 
+/// Plancher d'historique d'un utilisateur : le dernier message qui existait
+/// à sa création. Les messages au-dessus sont postérieurs à son arrivée.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct HistoryFloor(u64);
+
+impl HistoryFloor {
+    /// Plancher tel qu'en base : 0 si aucun message n'existait.
+    pub(crate) fn new(last_message: u64) -> Self {
+        Self(last_message)
+    }
+
+    /// Valeur à écrire en base.
+    pub(crate) fn get(self) -> u64 {
+        self.0
+    }
+
+    /// Ce message a-t-il été posté après l'arrivée de l'utilisateur ?
+    pub(crate) fn admits(self, message: MessageId) -> bool {
+        message.get() > self.0
+    }
+}
+
+/// Ce qu'il faut savoir d'un utilisateur pour décider ce qu'il voit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Viewer {
+    /// Rôle courant.
+    pub(crate) role: Role,
+    /// Plancher d'historique.
+    pub(crate) history_floor: HistoryFloor,
+}
+
+/// Réglages d'un canal qui décident de ce que chacun en voit.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct ChannelPolicy {
+    /// Tous, ou réservé aux admins.
+    pub(crate) audience: ChannelAudience,
+    /// Historique complet ou depuis l'arrivée.
+    pub(crate) history: HistoryMode,
+}
+
+impl ChannelPolicy {
+    /// Politique d'un canal de la disposition.
+    pub(crate) fn of(channel: &ChannelInfo) -> Self {
+        Self {
+            audience: channel.audience,
+            history: channel.history,
+        }
+    }
+}
+
 /// Action soumise à autorisation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Action {
-    /// Rejoindre un canal vocal et y parler.
-    UseVoice,
-    /// Lire l'historique et écrire dans un canal.
-    Chat,
-    /// Créer, renommer, déplacer, supprimer canaux et catégories, régler leur débit.
+    /// Rejoindre ce canal vocal et y parler.
+    UseVoice(ChannelPolicy),
+    /// Lire l'historique de ce canal et y écrire.
+    Chat(ChannelPolicy),
+    /// Créer, renommer, déplacer, supprimer canaux et catégories, régler
+    /// leur débit, leur historique et leur accès.
     ManageChannels,
     /// Expulser ou bannir un utilisateur.
     Moderate,
@@ -56,18 +113,92 @@ pub(crate) struct Denied {
 }
 
 impl From<Denied> for ErrorCode {
-    fn from(_: Denied) -> Self {
-        ErrorCode::Forbidden
+    /// Un canal invisible n'existe pas pour l'appelant : `not_found`, pas
+    /// `forbidden` (F74).
+    fn from(denied: Denied) -> Self {
+        match denied.action {
+            Action::UseVoice(_) | Action::Chat(_) => ErrorCode::NotFound,
+            Action::ManageChannels
+            | Action::Moderate
+            | Action::ManageRoles
+            | Action::ManageServer
+            | Action::EditMessage(_)
+            | Action::DeleteMessage(_) => ErrorCode::Forbidden,
+        }
     }
+}
+
+/// Un utilisateur de ce rôle voit-il un canal de cette audience (F74) ?
+pub(crate) fn can_see_channel(role: Role, audience: ChannelAudience) -> bool {
+    match audience {
+        ChannelAudience::Everyone => true,
+        ChannelAudience::Admins => role == Role::Admin,
+    }
+}
+
+/// `viewer` peut-il lire ce message d'un canal réglé par `policy` ? En
+/// « depuis l'arrivée », un message antérieur à son arrivée ne l'atteint
+/// jamais (F54, F55).
+pub(crate) fn can_read_message(viewer: Viewer, policy: ChannelPolicy, message: MessageId) -> bool {
+    if !can_see_channel(viewer.role, policy.audience) {
+        return false;
+    }
+    match policy.history {
+        HistoryMode::Full => true,
+        HistoryMode::SinceJoin => viewer.history_floor.admits(message),
+    }
+}
+
+/// Premier message lisible d'un canal : les plus anciens sont cachés par
+/// le plancher en « depuis l'arrivée » (F54). `None` : tout est lisible.
+pub(crate) fn readable_floor(viewer: Viewer, policy: ChannelPolicy) -> Option<HistoryFloor> {
+    match policy.history {
+        HistoryMode::Full => None,
+        HistoryMode::SinceJoin => Some(viewer.history_floor),
+    }
+}
+
+/// Disposition telle qu'un rôle la voit : sans les canaux qui lui sont
+/// cachés, ni les catégories qui ne contiennent que de tels canaux (F74).
+/// Une catégorie vide reste visible.
+pub(crate) fn visible_layout(role: Role, layout: &Layout) -> Layout {
+    let channels: Vec<ChannelInfo> = layout
+        .channels
+        .iter()
+        .filter(|channel| can_see_channel(role, channel.audience))
+        .cloned()
+        .collect();
+    let categories = layout
+        .categories
+        .iter()
+        .filter(|category| {
+            let in_category = |channel: &&ChannelInfo| channel.category_id == Some(category.id);
+            let all_hidden = layout.channels.iter().any(|channel| in_category(&channel))
+                && !channels.iter().any(|channel| in_category(&channel));
+            !all_hidden
+        })
+        .cloned()
+        .collect();
+    Layout {
+        categories,
+        channels,
+    }
+}
+
+/// Canaux qu'un rôle voit dans une disposition.
+pub(crate) fn visible_channels(role: Role, layout: &Layout) -> Vec<ChannelId> {
+    visible_layout(role, layout)
+        .channels
+        .iter()
+        .map(|channel| channel.id)
+        .collect()
 }
 
 /// Le rôle `role` peut-il faire `action` ?
 pub(crate) fn is_allowed(role: Role, action: Action) -> bool {
     match action {
-        Action::UseVoice
-        | Action::Chat
-        | Action::EditMessage(Ownership::Own)
-        | Action::DeleteMessage(Ownership::Own) => true,
+        Action::UseVoice(policy) | Action::Chat(policy) => can_see_channel(role, policy.audience),
+        Action::EditMessage(Ownership::Own) | Action::DeleteMessage(Ownership::Own) => true,
         // Personne ne modifie le message d'un autre, pas même un admin.
         Action::EditMessage(Ownership::Others) => false,
         Action::ManageChannels
@@ -98,58 +229,4 @@ pub(crate) fn authorize_on_message(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const EVERYONE: [Action; 4] = [
-        Action::UseVoice,
-        Action::Chat,
-        Action::EditMessage(Ownership::Own),
-        Action::DeleteMessage(Ownership::Own),
-    ];
-    const ADMIN_ONLY: [Action; 5] = [
-        Action::ManageChannels,
-        Action::Moderate,
-        Action::ManageRoles,
-        Action::ManageServer,
-        Action::DeleteMessage(Ownership::Others),
-    ];
-
-    #[test]
-    fn roles_table() {
-        for action in EVERYONE {
-            assert!(is_allowed(Role::Member, action), "{action:?}");
-            assert!(is_allowed(Role::Admin, action), "{action:?}");
-        }
-        for action in ADMIN_ONLY {
-            assert!(!is_allowed(Role::Member, action), "{action:?}");
-            assert!(is_allowed(Role::Admin, action), "{action:?}");
-        }
-    }
-
-    #[test]
-    fn nobody_edits_the_message_of_another() {
-        for role in [Role::Member, Role::Admin] {
-            assert!(!is_allowed(role, Action::EditMessage(Ownership::Others)));
-        }
-    }
-
-    #[test]
-    fn message_rights_depend_on_the_author() {
-        let alice = UserId::new(1).unwrap();
-        let bob = UserId::new(2).unwrap();
-        assert_eq!(Ownership::of(alice, alice), Ownership::Own);
-        assert_eq!(Ownership::of(alice, bob), Ownership::Others);
-        assert!(authorize_on_message(Role::Member, alice, alice, Action::EditMessage).is_ok());
-        assert!(authorize_on_message(Role::Member, alice, bob, Action::EditMessage).is_err());
-        assert!(authorize_on_message(Role::Member, alice, bob, Action::DeleteMessage).is_err());
-        assert!(authorize_on_message(Role::Admin, alice, bob, Action::DeleteMessage).is_ok());
-        assert!(authorize_on_message(Role::Admin, alice, bob, Action::EditMessage).is_err());
-    }
-
-    #[test]
-    fn denial_maps_to_forbidden() {
-        let denied = authorize(Role::Member, Action::ManageServer).unwrap_err();
-        assert_eq!(ErrorCode::from(denied), ErrorCode::Forbidden);
-    }
-}
+mod tests;

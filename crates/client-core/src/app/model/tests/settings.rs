@@ -1,8 +1,9 @@
 //! Réglages audio : seuil et niveau du micro (F20), périphériques (F22),
-//! gain, réduction de bruit et annulation d'écho (F23), enregistrés à
-//! chaque changement.
+//! gain, réduction de bruit et annulation d'écho (F23), sons d'interface
+//! (F60), enregistrés à chaque changement.
 
 use super::Harness;
+use crate::app::audio_prefs::AudioPrefs;
 use crate::app::command::Command;
 use crate::app::intent::{Intent, Slider, Step};
 use crate::app::view::{DevicesView, ModalView, SettingsView};
@@ -120,5 +121,37 @@ fn gain_and_processing() {
         harness
             .intent(Intent::Slide(Slider::UserVolume(user), 0))
             .is_empty()
+    );
+}
+
+/// F60 : case « Sons d'interface » et volume, enregistrés à chaque
+/// changement et relus au lancement suivant.
+#[test]
+fn interface_sounds_are_kept_across_launches() {
+    let mut harness = Harness::new();
+    harness.intent(Intent::OpenSettings);
+    let view = settings(&harness);
+    assert!(view.cues);
+    assert_eq!(view.cue_volume.value, "50 %");
+    assert!(saved(&harness.intent(Intent::ToggleCues)));
+    harness.intent(Intent::Slide(Slider::CueVolume, 1000));
+    let commands = harness.intent(Intent::Nudge(Slider::CueVolume, Step::Down));
+    let view = settings(&harness);
+    assert!(!view.cues);
+    assert_eq!(view.cue_volume.value, "90 %");
+
+    let [Command::SaveAudio(prefs)] = commands.as_slice() else {
+        panic!("enregistrement attendu");
+    };
+    let dir = tempfile::tempdir().unwrap();
+    prefs.save(dir.path()).unwrap();
+    let reloaded = AudioPrefs::load(dir.path()).unwrap();
+    assert_eq!(reloaded.audio.cues, Toggle::Off);
+    assert_eq!(reloaded.audio.cue_volume.percent(), 90);
+    // Les réglages relus vont au moteur audio.
+    let engine = reloaded.engine_settings(None);
+    assert_eq!(
+        (engine.cues, engine.cue_volume.percent()),
+        (Toggle::Off, 90)
     );
 }

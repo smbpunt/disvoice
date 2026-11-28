@@ -108,6 +108,8 @@ pub enum Slider {
     Gain,
     /// Volume local d'un utilisateur du serveur affiché (F24).
     UserVolume(UserId),
+    /// Volume des sons d'interface (F60).
+    CueVolume,
 }
 
 /// Sens d'un pas (curseur, déplacement, débit).
@@ -281,6 +283,8 @@ pub enum Intent {
     ToggleNoiseSuppression,
     /// Active ou coupe l'annulation d'écho (F23).
     ToggleEchoCancellation,
+    /// Coche ou décoche « Sons d'interface » (F60).
+    ToggleCues,
     /// Ouvre l'export et l'import de l'identité (F03).
     OpenIdentity,
     /// Chemin choisi dans un sélecteur de fichier natif.

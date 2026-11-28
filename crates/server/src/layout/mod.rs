@@ -1,14 +1,15 @@
-//! Catégories et canaux (F10, F11, F13, F26 côté stockage) : réservés aux
-//! admins, chaque changement diffuse la disposition complète à tous.
+//! Catégories et canaux (F10, F11, F13, F26, F53, F73 côté stockage) :
+//! réservés aux admins, chaque changement diffuse à chaque session la
+//! disposition qu'elle voit.
 
 mod plan;
 mod request;
 mod store;
 
-use disvoice_protocol::{ClientMessage, ErrorCode, ServerMessage};
+use disvoice_protocol::{ClientMessage, ErrorCode};
 
 use plan::LayoutEdit;
-pub(crate) use store::{CategoryWriter, ChannelDraft, ChannelWriter};
+pub(crate) use store::{Applied, CategoryWriter, ChannelDraft, ChannelWriter};
 
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
@@ -28,36 +29,28 @@ pub(crate) async fn handle(
 }
 
 /// Applique une modification demandée par `caller` puis diffuse la
-/// nouvelle disposition (`layout_changed`).
+/// nouvelle disposition (`layout_changed`, filtré par session).
 ///
-/// Les participants d'un canal vocal supprimé le quittent (`voice_left`).
+/// Les participants d'un canal vocal supprimé, ou devenu réservé pour les
+/// membres, le quittent d'abord (`voice_left`) ; les membres qui gagnent un
+/// canal rendu à tous reçoivent `view_refreshed` (F75).
 async fn edit(context: &Context, caller: Caller, edit: LayoutEdit) -> Result<(), ErrorCode> {
     authorize(caller.role, Action::ManageChannels)?;
-    let deleted = if let LayoutEdit::DeleteChannel { channel_id } = &edit {
-        Some(*channel_id)
-    } else {
-        None
-    };
     let default_bitrate = context.config.default_bitrate;
-    let layout = context
+    let revisions = context.layout_revisions.clone();
+    // Numérotée dans le thread de la base : l'ordre des numéros est celui
+    // des écritures, et le registre ignore une disposition périmée.
+    let (applied, revision) = context
         .database
-        .call(move |store| apply(store, edit, default_bitrate))
+        .call(move |store| {
+            let applied = apply(store, edit, default_bitrate)?;
+            Ok::<_, EditError>((applied, revisions.next()))
+        })
         .await
         .map_err(internal)?
         .map_err(|error| match error {
             EditError::Refused(refused) => ErrorCode::from(refused),
             EditError::Store(error) => internal(error),
         })?;
-    if let Some(channel_id) = deleted {
-        context
-            .voice
-            .clear_channel(channel_id)
-            .await
-            .map_err(internal)?;
-    }
-    let message = ServerMessage::LayoutChanged {
-        categories: layout.categories,
-        channels: layout.channels,
-    };
-    context.hub.broadcast(message).await.map_err(internal)
+    crate::view::publish_layout(context, applied, revision).await
 }

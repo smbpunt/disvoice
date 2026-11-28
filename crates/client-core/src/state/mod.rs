@@ -8,8 +8,9 @@ mod voice;
 use std::collections::HashMap;
 
 use disvoice_protocol::{
-    Bitrate, CategoryInfo, ChannelId, ChannelInfo, ChannelKind, ChatMessage, MessageId, OnlineUser,
-    Role, ServerAccess, ServerMessage, ServerName, UserId,
+    Bitrate, CategoryInfo, ChannelAudience, ChannelId, ChannelInfo, ChannelKind, ChatMessage,
+    HistoryMode, MessageId, OnlineUser, Role, ServerAccess, ServerMessage, ServerName,
+    ServerSnapshot, UserId,
 };
 
 use crate::connection::Welcome;
@@ -35,15 +36,18 @@ pub struct ServerState {
 impl ServerState {
     /// État initial, tiré de l'accueil du serveur.
     pub fn from_welcome(welcome: &Welcome) -> Self {
-        let server = &welcome.server;
+        Self::from_snapshot(welcome.user_id, welcome.role, &welcome.server)
+    }
+
+    fn from_snapshot(me: UserId, role: Role, server: &ServerSnapshot) -> Self {
         let chats = server
             .unread
             .iter()
             .map(|unread| (unread.channel_id, ChannelChat::with_unread(unread.count)))
             .collect();
         Self {
-            me: welcome.user_id,
-            role: welcome.role,
+            me,
+            role,
             name: server.name.clone(),
             access: server.access,
             default_bitrate: server.default_bitrate,
@@ -67,6 +71,7 @@ impl ServerState {
             ServerMessage::RoleChanged { user_id, role } => self.role_changed(*user_id, *role),
             ServerMessage::ServerRenamed { name } => self.name = name.clone(),
             ServerMessage::ServerAccessChanged { access } => self.access = *access,
+            ServerMessage::ViewRefreshed { server } => self.view_refreshed(server),
             ServerMessage::LayoutChanged {
                 categories,
                 channels,
@@ -188,6 +193,22 @@ impl ServerState {
         self.chats.values().map(ChannelChat::unread).sum()
     }
 
+    /// Historique d'un canal (F53) ; `None` pour un canal inconnu.
+    pub fn channel_history(&self, channel_id: ChannelId) -> Option<HistoryMode> {
+        self.channel(channel_id).map(|channel| channel.history)
+    }
+
+    /// Accès d'un canal (F73) ; `None` pour un canal inconnu.
+    pub fn channel_audience(&self, channel_id: ChannelId) -> Option<ChannelAudience> {
+        self.channel(channel_id).map(|channel| channel.audience)
+    }
+
+    fn channel(&self, channel_id: ChannelId) -> Option<&ChannelInfo> {
+        self.channels
+            .iter()
+            .find(|channel| channel.id == channel_id)
+    }
+
     /// Débit d'un canal vocal ; `None` pour un canal texte ou inconnu.
     pub fn channel_bitrate(&self, channel_id: ChannelId) -> Option<Bitrate> {
         let channel = self
@@ -247,6 +268,18 @@ impl ServerState {
         if let Some(user) = self.users.iter_mut().find(|user| user.user_id == user_id) {
             user.role = role;
         }
+    }
+
+    /// Ce que la session voit a changé : l'état est remplacé, non-lus et
+    /// présences compris. Le rôle est celui que la liste des utilisateurs
+    /// donne pour soi.
+    fn view_refreshed(&mut self, server: &ServerSnapshot) {
+        let role = server
+            .users
+            .iter()
+            .find(|user| user.user_id == self.me)
+            .map_or(self.role, |user| user.role);
+        *self = Self::from_snapshot(self.me, role, server);
     }
 
     fn layout_changed(&mut self, categories: &[CategoryInfo], channels: &[ChannelInfo]) {

@@ -22,6 +22,7 @@ mod server;
 mod server_info;
 mod storage;
 mod throttle;
+mod view;
 mod voice;
 
 pub use clock::{Clock, ManualClock, SystemClock};

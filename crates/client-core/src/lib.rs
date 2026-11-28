@@ -30,8 +30,8 @@ mod voice;
 
 pub use address::{AddressError, ServerAddress};
 pub use audio::{
-    AudioEngine, AudioError, AudioSettings, DeviceChoice, DeviceInfo, Level, MicGain, MuteState,
-    Toggle, UserVolume, VoiceLink, VoiceThreshold,
+    AudioEngine, AudioError, AudioSettings, CueKind, CueVolume, DeviceChoice, DeviceInfo, Level,
+    MicGain, MuteState, Toggle, UserVolume, VoiceLink, VoiceThreshold,
 };
 pub use connection::{ConnectError, ConnectRequest, Connection, ConnectionError, Welcome, connect};
 pub use fingerprint::{Fingerprint, FingerprintError};

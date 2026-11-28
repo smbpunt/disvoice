@@ -16,6 +16,8 @@ fn channel(value: u64) -> ChannelInfo {
         name: ChannelName::new(format!("c{value}")).unwrap(),
         kind: ChannelKind::Text,
         position: Position(0),
+        history: HistoryMode::default(),
+        audience: ChannelAudience::default(),
     }
 }
 
@@ -211,4 +213,38 @@ fn speaking_state_is_tracked() {
     state.apply(&changed(disvoice_protocol::SpeakingState::Speaking));
     state.apply(&joined(5, 2));
     assert!(!state.is_speaking(id(5)));
+}
+
+/// `view_refreshed` remplace tout l'état : canaux, non-lus, présences et
+/// rôle (lu dans la liste des utilisateurs).
+#[test]
+fn view_refreshed_replaces_the_whole_state() {
+    let mut state = ServerState::from_welcome(&welcome());
+    state.apply(&ServerMessage::MessageCreated {
+        message: message(10, 1, 2),
+    });
+    let reserved = ChannelInfo {
+        audience: ChannelAudience::Admins,
+        history: HistoryMode::Full,
+        ..channel(3)
+    };
+    let mut server = welcome().server;
+    server.channels = vec![channel(1), reserved];
+    server.users = vec![user(1, Role::Admin)];
+    server.unread = vec![UnreadCount {
+        channel_id: id(3),
+        count: 2,
+    }];
+    server.voice_states = vec![disvoice_protocol::VoiceState {
+        user_id: id(1),
+        channel_id: id(3),
+    }];
+    state.apply(&ServerMessage::ViewRefreshed { server });
+    assert_eq!(state.role(), Role::Admin);
+    assert_eq!(state.unread(id(1)), 0);
+    assert_eq!(state.total_unread(), 2);
+    assert_eq!(state.channel_audience(id(3)), Some(ChannelAudience::Admins));
+    assert_eq!(state.channel_history(id(3)), Some(HistoryMode::Full));
+    assert_eq!(state.active_voice_channel(), Some(id(3)));
+    assert!(state.messages(id(1)).is_empty());
 }

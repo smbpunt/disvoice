@@ -84,6 +84,12 @@ pub enum ServerMessage {
         /// Nouvel accès.
         access: ServerAccess,
     },
+    /// Ce que la session a le droit de voir a changé (rôle, canal rendu à
+    /// tous) : état complet qui remplace l'état local, non-lus compris.
+    ViewRefreshed {
+        /// État du serveur vu par la session.
+        server: ServerSnapshot,
+    },
 
     // --- Catégories et canaux ---
     /// Nouvelle disposition complète des catégories et canaux, envoyée après

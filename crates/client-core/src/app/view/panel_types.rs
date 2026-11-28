@@ -56,7 +56,7 @@ pub struct LevelView {
     pub above_threshold: bool,
 }
 
-/// Réglages audio (F20, F22, F23).
+/// Réglages audio (F20, F22, F23) et sons d'interface (F60).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SettingsView {
     /// Périphériques.
@@ -71,6 +71,10 @@ pub struct SettingsView {
     pub noise_suppression: bool,
     /// Annulation d'écho activée.
     pub echo_cancellation: bool,
+    /// Case « Sons d'interface » cochée.
+    pub cues: bool,
+    /// Volume des sons d'interface.
+    pub cue_volume: SliderView,
 }
 
 /// Catégorie possible d'un nouveau canal.

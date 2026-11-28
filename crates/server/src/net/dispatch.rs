@@ -10,6 +10,7 @@ use disvoice_protocol::{AdminToken, ClientMessage, ErrorCode, Role, UserId};
 use super::{Context, internal};
 use crate::auth::admin_token::{RedeemError, redeem};
 use crate::layout;
+use crate::rights::{HistoryFloor, Viewer};
 use crate::voice::Participant;
 use crate::voice::requests as voice;
 use crate::{administration, chat, moderation};
@@ -21,6 +22,8 @@ pub(crate) struct Caller {
     pub(crate) user_id: UserId,
     /// Rôle courant.
     pub(crate) role: Role,
+    /// Plancher d'historique (F54).
+    pub(crate) history_floor: HistoryFloor,
     /// Numéro de la session dans le registre.
     pub(crate) serial: u64,
     /// Adresse du serveur vue par le client (candidat ICE annoncé).
@@ -28,6 +31,14 @@ pub(crate) struct Caller {
 }
 
 impl Caller {
+    /// Ce que l'appelant a le droit de voir.
+    pub(crate) fn viewer(self) -> Viewer {
+        Viewer {
+            role: self.role,
+            history_floor: self.history_floor,
+        }
+    }
+
     /// Session de l'appelant, vue par le vocal.
     pub(crate) fn participant(self) -> Participant {
         Participant {
@@ -57,7 +68,9 @@ pub(crate) async fn dispatch(
         | ClientMessage::RenameChannel { .. }
         | ClientMessage::MoveChannel { .. }
         | ClientMessage::DeleteChannel { .. }
-        | ClientMessage::SetChannelBitrate { .. }) => {
+        | ClientMessage::SetChannelBitrate { .. }
+        | ClientMessage::SetChannelHistory { .. }
+        | ClientMessage::SetChannelAudience { .. }) => {
             layout::handle(context, caller, message).await
         }
         ClientMessage::JoinVoice { channel_id } => voice::join(context, caller, channel_id).await,
@@ -115,11 +128,7 @@ async fn redeem_admin_token(
     match result {
         Ok(()) => {
             tracing::info!("utilisateur {user_id} devenu admin par le jeton du premier démarrage");
-            context
-                .hub
-                .set_role(user_id, Role::Admin)
-                .await
-                .map_err(internal)
+            crate::view::change_role(context, user_id, Role::Admin).await
         }
         Err(RedeemError::Invalid) => Err(ErrorCode::InvalidAdminToken),
         Err(RedeemError::Store(error)) => Err(internal(error)),

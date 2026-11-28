@@ -1,8 +1,8 @@
 //! Écriture de la disposition : traits de stockage et exécution d'un plan.
 
 use disvoice_protocol::{
-    Bitrate, CategoryId, CategoryInfo, CategoryName, ChannelId, ChannelInfo, ChannelKind,
-    ChannelName, Position,
+    Bitrate, CategoryId, CategoryInfo, CategoryName, ChannelAudience, ChannelId, ChannelInfo,
+    ChannelKind, ChannelName, HistoryMode, Position,
 };
 
 use super::plan::{LayoutEdit, LayoutError, Step, plan};
@@ -34,13 +34,18 @@ pub(crate) struct ChannelDraft {
     pub(crate) kind: ChannelKind,
     /// Position dans la catégorie.
     pub(crate) position: Position,
+    /// Historique complet ou depuis l'arrivée.
+    pub(crate) history: HistoryMode,
+    /// Tous, ou réservé aux admins.
+    pub(crate) audience: ChannelAudience,
 }
 
 /// Écriture des canaux.
 pub(crate) trait ChannelWriter {
     /// Crée un canal.
     fn insert_channel(&mut self, draft: &ChannelDraft) -> Result<ChannelId, StoreError>;
-    /// Enregistre ces canaux (nom, nature, catégorie, position), d'un seul tenant.
+    /// Enregistre ces canaux (nom, nature, catégorie, position, historique,
+    /// accès), d'un seul tenant.
     fn save_channels(&mut self, channels: &[ChannelInfo]) -> Result<(), StoreError>;
     /// Supprime un canal, son historique et ses non-lus.
     fn delete_channel(&mut self, id: ChannelId) -> Result<(), StoreError>;
@@ -57,21 +62,32 @@ pub(crate) enum EditError {
     Store(#[from] StoreError),
 }
 
-/// Applique `edit` et rend la nouvelle disposition. À exécuter d'un bloc
-/// dans le thread de la base.
+/// Disposition avant et après une modification.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Applied {
+    /// Disposition avant.
+    pub(crate) before: Layout,
+    /// Disposition après.
+    pub(crate) after: Layout,
+}
+
+/// Applique `edit` et rend la disposition avant et après. À exécuter d'un
+/// bloc dans le thread de la base.
 pub(crate) fn apply<S>(
     store: &mut S,
     edit: LayoutEdit,
     default_bitrate: Bitrate,
-) -> Result<Layout, EditError>
+) -> Result<Applied, EditError>
 where
     S: LayoutStore + CategoryWriter + ChannelWriter,
 {
-    let steps = plan(&store.layout()?, edit, default_bitrate)?;
+    let before = store.layout()?;
+    let steps = plan(&before, edit, default_bitrate)?;
     for step in steps {
         execute(store, step)?;
     }
-    Ok(store.layout()?)
+    let after = store.layout()?;
+    Ok(Applied { before, after })
 }
 
 fn execute<S: CategoryWriter + ChannelWriter>(store: &mut S, step: Step) -> Result<(), StoreError> {
@@ -90,6 +106,8 @@ fn execute<S: CategoryWriter + ChannelWriter>(store: &mut S, step: Step) -> Resu
                 name,
                 kind,
                 position,
+                history: HistoryMode::default(),
+                audience: ChannelAudience::default(),
             };
             store.insert_channel(&draft).map(|_| ())
         }
@@ -124,7 +142,7 @@ mod tests {
         let create = LayoutEdit::CreateCategory {
             name: CategoryName::new("Jeux").unwrap(),
         };
-        let layout = apply(&mut store, create, default).unwrap();
+        let layout = apply(&mut store, create, default).unwrap().after;
         let category = layout.categories[0].id;
         for name in ["a", "b"] {
             let edit = LayoutEdit::CreateChannel {
@@ -137,7 +155,7 @@ mod tests {
         let delete = LayoutEdit::DeleteCategory {
             category_id: category,
         };
-        let layout = apply(&mut store, delete, default).unwrap();
+        let layout = apply(&mut store, delete, default).unwrap().after;
         assert!(layout.categories.is_empty());
         assert_eq!(
             names(&layout),

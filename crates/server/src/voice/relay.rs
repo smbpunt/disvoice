@@ -24,8 +24,8 @@ use super::presence::{Participant, Presence};
 /// Message de signalisation à envoyer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Notice {
-    /// À tous les connectés.
-    Everyone(ServerMessage),
+    /// Aux connectés qui voient ce canal (F12, F25, F74).
+    Channel(ChannelId, ServerMessage),
     /// À un seul utilisateur.
     To(UserId, ServerMessage),
 }
@@ -101,7 +101,7 @@ impl Relay {
             user_id: user,
             channel_id: channel,
         };
-        self.notices.push(Notice::Everyone(joined));
+        self.notices.push(Notice::Channel(channel, joined));
     }
 
     /// `user` quitte le vocal (requête, expulsion…).
@@ -120,10 +120,13 @@ impl Relay {
         }
     }
 
-    /// Vide un canal vocal (canal supprimé).
-    pub(crate) fn clear_channel(&mut self, channel: ChannelId) {
-        for user in self.presence.members(channel) {
-            self.leave(user);
+    /// Libère ces places (canal supprimé ou devenu invisible pour son
+    /// occupant) ; une place déjà quittée ou changée est ignorée.
+    pub(crate) fn evict(&mut self, seats: &[VoiceState]) {
+        for seat in seats {
+            if self.presence.channel_of(seat.user_id) == Some(seat.channel_id) {
+                self.leave(seat.user_id);
+            }
         }
     }
 
@@ -145,7 +148,7 @@ impl Relay {
             user_id: user,
             channel_id: channel,
         };
-        self.notices.push(Notice::Everyone(left));
+        self.notices.push(Notice::Channel(channel, left));
     }
 
     /// Offre SDP du client : ouvre sa session, ou la renégocie.
@@ -225,7 +228,7 @@ impl Relay {
         self.peer_of(user, serial)?.add_remote_candidate(line)
     }
 
-    /// Début ou fin de parole (F25), diffusé à tous.
+    /// Début ou fin de parole (F25), diffusé à ceux qui voient le canal.
     pub(crate) fn speaking(
         &mut self,
         Participant { user, serial }: Participant,
@@ -237,7 +240,7 @@ impl Relay {
             channel_id: channel,
             state,
         };
-        self.notices.push(Notice::Everyone(changed));
+        self.notices.push(Notice::Channel(channel, changed));
         Ok(())
     }
 

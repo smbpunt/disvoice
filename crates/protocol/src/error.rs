@@ -81,8 +81,10 @@ pub enum ErrorCode {
     AlreadyAuthenticated,
     /// Signature du défi invalide ou clé publique invalide.
     AuthenticationFailed,
-    /// Mot de passe serveur absent ou incorrect.
+    /// Mot de passe serveur incorrect.
     WrongPassword,
+    /// Serveur protégé et aucun mot de passe fourni (F66).
+    PasswordRequired,
     /// Pseudo déjà lié à une autre identité (F04).
     NicknameTaken,
     /// L'identité est bannie (F41).

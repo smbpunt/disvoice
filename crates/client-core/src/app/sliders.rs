@@ -2,7 +2,7 @@
 //! millièmes) et la valeur bornée du réglage, pas et textes. Logique pure.
 
 use super::intent::{Slider, Step};
-use crate::audio::{Level, MicGain, UserVolume, VoiceThreshold};
+use crate::audio::{CueVolume, Level, MicGain, UserVolume, VoiceThreshold};
 
 /// Course complète d'un curseur, en millièmes.
 pub(crate) const FULL: u16 = 1000;
@@ -30,6 +30,11 @@ fn range(slider: Slider) -> Range {
         Slider::UserVolume(_) => Range {
             min: 0.0,
             max: f32::from(UserVolume::MAX_PERCENT),
+            step: 10.0,
+        },
+        Slider::CueVolume => Range {
+            min: 0.0,
+            max: f32::from(CueVolume::MAX_PERCENT),
             step: 10.0,
         },
     }
@@ -71,7 +76,7 @@ pub(crate) fn text(slider: Slider, value: f32) -> String {
     match slider {
         Slider::Threshold => format!("{value:.0} dBFS"),
         Slider::Gain => format!("{value:+.0} dB"),
-        Slider::UserVolume(_) => format!("{value:.0} %"),
+        Slider::UserVolume(_) | Slider::CueVolume => format!("{value:.0} %"),
     }
 }
 
@@ -93,6 +98,8 @@ mod tests {
         assert_eq!(value_at(user, 333), 70.0);
         assert_eq!(permille_of(Slider::Gain, 20.0), 1000);
         assert_eq!(permille_of(Slider::Threshold, -35.0), 500);
+        assert_eq!(value_at(Slider::CueVolume, 1000), 100.0);
+        assert_eq!(value_at(Slider::CueVolume, 333), 30.0);
     }
 
     #[test]

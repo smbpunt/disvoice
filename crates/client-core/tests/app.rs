@@ -14,17 +14,18 @@ use disvoice_client_core::{
     ConnectRequest, Connection, Identity, KnownServers, ManagerOptions, ReconnectPolicy,
     SERVER_LIST_FILE, ServerAddress, ServerList, connect,
 };
-use disvoice_protocol::{ChannelId, MessageBody, Nickname};
+use disvoice_protocol::{ChannelId, HistoryMode, MessageBody, Nickname};
 use disvoice_server::{Config, RunningServer, ServerOptions, start};
 use tempfile::TempDir;
 use tokio::sync::watch;
 
 const WAIT: Duration = Duration::from_secs(30);
 
-/// Canal texte hors catégorie, puis « Général » (texte et vocal).
-fn config(port: u16) -> Config {
+/// Canal texte hors catégorie, puis « Général » (texte et vocal) ; `admins`
+/// est la ligne `admins = […]` du fichier, ou rien.
+fn config(port: u16, admins: &str) -> Config {
     let text = format!(
-        "name = \"Chez nous\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n\
+        "name = \"Chez nous\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n{admins}\n\
          [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = {port}\naudio_port = 0\n\
          [[channels]]\nname = \"accueil\"\ntype = \"text\"\n\
          [[categories]]\nname = \"Général\"\n\
@@ -35,7 +36,11 @@ fn config(port: u16) -> Config {
 }
 
 async fn server(port: u16, data: &Path) -> RunningServer {
-    start(ServerOptions::new(config(port), data.to_path_buf()))
+    server_with_admins(port, data, "").await
+}
+
+async fn server_with_admins(port: u16, data: &Path, admins: &str) -> RunningServer {
+    start(ServerOptions::new(config(port, admins), data.to_path_buf()))
         .await
         .expect("démarrage du serveur")
 }
@@ -104,10 +109,16 @@ fn add_server(app: &AppHandle, port: u16, nickname: &str) {
     app.send(Intent::ConfirmAddServer);
 }
 
-/// Autre utilisateur, connecté directement.
-async fn other_user(port: u16, nickname: &str) -> (Connection, TempDir) {
+/// Identité d'un autre utilisateur, dans son propre dossier.
+fn other_identity() -> (Identity, TempDir) {
     let dir = tempfile::tempdir().expect("dossier temporaire");
     let (identity, _) = Identity::load_or_create(dir.path()).expect("identité");
+    (identity, dir)
+}
+
+/// Autre utilisateur, connecté directement.
+async fn other_user(port: u16, nickname: &str, user: (Identity, TempDir)) -> (Connection, TempDir) {
+    let (identity, dir) = user;
     let mut known = KnownServers::load(dir.path()).expect("serveurs connus");
     let request = ConnectRequest {
         address: ServerAddress::new("127.0.0.1", port).expect("adresse"),
@@ -151,10 +162,16 @@ fn unread(view: &AppView, channel: &str) -> Option<String> {
 async fn added_server_shows_paginated_history_live_messages_and_unread() {
     let data = tempfile::tempdir().expect("dossier temporaire");
     let port = free_port();
-    let server = server(port, data.path()).await;
-    let (mut bob, _bob_dir) = other_user(port, "bob").await;
+    let bob_identity = other_identity();
+    let admins = format!("admins = [\"{}\"]", bob_identity.0.public_key().to_hex());
+    let server = server_with_admins(port, data.path(), &admins).await;
+    let (mut bob, _bob_dir) = other_user(port, "bob", bob_identity).await;
     let accueil = channel_named(&bob, "accueil");
     let discussion = channel_named(&bob, "discussion");
+    // Historique complet (F53) : alice, arrivée après, lit les anciens messages.
+    bob.set_channel_history(accueil, HistoryMode::Full)
+        .await
+        .expect("historique complet");
     for index in 0..120 {
         say(&mut bob, accueil, &format!("ancien {index}")).await;
     }

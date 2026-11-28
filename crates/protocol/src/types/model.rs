@@ -61,6 +61,29 @@ impl ChannelKind {
     }
 }
 
+/// Historique d'un canal (F53). En JSON : `"full"` ou `"since_join"`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HistoryMode {
+    /// Tout l'historique est lisible par chacun.
+    Full,
+    /// Un utilisateur ne lit que les messages postés après son arrivée
+    /// (F54) ; valeur par défaut.
+    #[default]
+    SinceJoin,
+}
+
+/// Qui voit un canal (F73). En JSON : `"everyone"` ou `"admins"`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChannelAudience {
+    /// Tous les utilisateurs ; valeur par défaut.
+    #[default]
+    Everyone,
+    /// Réservé aux admins : pour un membre, le canal n'existe pas (F74).
+    Admins,
+}
+
 /// Catégorie de canaux (F10).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CategoryInfo {
@@ -85,6 +108,10 @@ pub struct ChannelInfo {
     pub kind: ChannelKind,
     /// Position parmi les canaux de la même catégorie.
     pub position: Position,
+    /// Historique complet ou depuis l'arrivée (F53).
+    pub history: HistoryMode,
+    /// Tous, ou réservé aux admins (F73).
+    pub audience: ChannelAudience,
 }
 
 /// Utilisateur actuellement connecté au serveur.

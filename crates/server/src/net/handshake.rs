@@ -14,9 +14,10 @@ use super::{AttemptEvent, Context, internal};
 use crate::auth::login::{ConfigAdmin, LoggedIn, LoginError, LoginRequest, login};
 use crate::auth::password::{self, PasswordCheck};
 use crate::auth::signature::verify_challenge;
-use crate::hub::{OUTBOX_CAPACITY, Outbox, Ticket};
+use crate::hub::{OUTBOX_CAPACITY, OnlineSession, Outbox, Ticket};
 use crate::random;
-use crate::server_info::{LayoutStore, ServerSettings, SettingsStore, snapshot};
+use crate::rights::Viewer;
+use crate::server_info::{ServerSettings, SettingsStore};
 
 /// Délai laissé au client pour répondre au défi.
 const AUTH_TIMEOUT: Duration = Duration::from_secs(10);
@@ -170,22 +171,20 @@ async fn admit(
     check_password(settings, request.password).await?;
     let user = log_in(context, request.public_key, request.nickname).await?;
     let (ticket, outbox) = register(context, &user).await?;
-    let layout = context
-        .database
-        .call(|store| store.layout())
-        .await
-        .map_err(internal)?
-        .map_err(internal)?;
+    let viewer = Viewer {
+        role: user.role,
+        history_floor: user.history_floor,
+    };
     // Lu après l'inscription : un changement ultérieur arrive par diffusion.
-    let voice_states = context.voice.states().await.map_err(internal)?;
-    let mut server = snapshot(
-        settings,
-        layout,
-        ticket.users,
-        voice_states,
-        context.config.default_bitrate,
-    );
-    server.unread = crate::chat::unread_for(context, user.user_id).await?;
+    let server = crate::view::snapshot_for(context, user.user_id, viewer, ticket.users).await;
+    let server = match server {
+        Ok(server) => server,
+        Err(error) => {
+            // Registre arrêté : la session n'y est plus de toute façon.
+            let _ = context.hub.leave(user.user_id, ticket.serial).await;
+            return Err(error);
+        }
+    };
     let welcome = ServerMessage::Welcome {
         user_id: user.user_id,
         role: user.role,
@@ -208,14 +207,17 @@ async fn register(
     user: &LoggedIn,
 ) -> Result<(Ticket, mpsc::Receiver<ServerMessage>), ErrorCode> {
     let (outbox, receiver): (Outbox, _) = mpsc::channel(OUTBOX_CAPACITY);
-    let online = OnlineUser {
-        user_id: user.user_id,
-        nickname: user.nickname.clone(),
-        role: user.role,
+    let session = OnlineSession {
+        user: OnlineUser {
+            user_id: user.user_id,
+            nickname: user.nickname.clone(),
+            role: user.role,
+        },
+        history_floor: user.history_floor,
     };
     let ticket = context
         .hub
-        .join(online, outbox)
+        .join(session, outbox)
         .await
         .map_err(internal)?
         .map_err(|_| ErrorCode::ServerFull)?;
@@ -234,7 +236,8 @@ async fn check_password(
             .map_err(internal)?;
     match check {
         PasswordCheck::Granted => Ok(()),
-        PasswordCheck::Denied => Err(ErrorCode::WrongPassword),
+        PasswordCheck::Missing => Err(ErrorCode::PasswordRequired),
+        PasswordCheck::Wrong => Err(ErrorCode::WrongPassword),
     }
 }
 
@@ -267,7 +270,8 @@ async fn log_in(
 }
 
 /// Erreurs qui comptent dans la limite de tentatives par IP : celles d'un
-/// client qui essaie de deviner ou envoie n'importe quoi.
+/// client qui essaie de deviner ou envoie n'importe quoi. Ne rien saisir
+/// n'est pas une tentative d'intrusion (F67).
 fn counts_as_failure(error: &ErrorCode) -> bool {
     match error {
         ErrorCode::AuthenticationFailed
@@ -276,6 +280,7 @@ fn counts_as_failure(error: &ErrorCode) -> bool {
         | ErrorCode::AuthRequired
         | ErrorCode::HandshakeTimeout => true,
         ErrorCode::UnsupportedVersion { .. }
+        | ErrorCode::PasswordRequired
         | ErrorCode::AlreadyAuthenticated
         | ErrorCode::NicknameTaken
         | ErrorCode::Banned { .. }
@@ -296,6 +301,7 @@ mod tests {
     #[test]
     fn guessing_errors_count_as_failures() {
         assert!(counts_as_failure(&ErrorCode::WrongPassword));
+        assert!(!counts_as_failure(&ErrorCode::PasswordRequired));
         assert!(counts_as_failure(&ErrorCode::AuthenticationFailed));
         assert!(!counts_as_failure(&ErrorCode::NicknameTaken));
         assert!(!counts_as_failure(&ErrorCode::ServerFull));

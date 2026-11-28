@@ -24,9 +24,9 @@ pub use types::ids::{
     UserMarker,
 };
 pub use types::model::{
-    CategoryInfo, ChannelInfo, ChannelKind, ChannelType, ChatMessage, DisconnectReason,
-    HistoryState, OnlineUser, Role, ServerAccess, ServerSnapshot, SpeakingState, UnreadCount,
-    VoiceState,
+    CategoryInfo, ChannelAudience, ChannelInfo, ChannelKind, ChannelType, ChatMessage,
+    DisconnectReason, HistoryMode, HistoryState, OnlineUser, Role, ServerAccess, ServerSnapshot,
+    SpeakingState, UnreadCount, VoiceState,
 };
 pub use types::text::{
     BoundedText, CategoryName, ChannelName, Edges, IceCandidateLine, IceCandidateRule, Lines,

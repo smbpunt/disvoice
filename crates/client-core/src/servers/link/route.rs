@@ -38,6 +38,7 @@ pub(super) fn route(message: &ServerMessage) -> Route {
         | ServerMessage::ServerRenamed { .. }
         | ServerMessage::ServerAccessChanged { .. }
         | ServerMessage::LayoutChanged { .. }
+        | ServerMessage::ViewRefreshed { .. }
         | ServerMessage::VoiceJoined { .. }
         | ServerMessage::VoiceLeft { .. }
         | ServerMessage::SpeakingChanged { .. }

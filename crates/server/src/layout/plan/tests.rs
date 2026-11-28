@@ -15,6 +15,8 @@ fn channel(id: u64, category: Option<u64>, position: u32) -> ChannelInfo {
         name: ChannelName::new(format!("chan{id}")).unwrap(),
         kind: ChannelKind::Text,
         position: Position(position),
+        history: HistoryMode::SinceJoin,
+        audience: ChannelAudience::Everyone,
     }
 }
 
@@ -187,4 +189,31 @@ fn bitrate_applies_to_voice_channels_only() {
         ErrorCode::from(LayoutError::NotVoice),
         ErrorCode::InvalidState
     );
+}
+
+#[test]
+fn history_and_audience_are_saved_on_the_channel() {
+    let edit = LayoutEdit::SetChannelHistory {
+        channel_id: chan(3),
+        history: HistoryMode::Full,
+    };
+    let full = ChannelInfo {
+        history: HistoryMode::Full,
+        ..channel(3, Some(1), 1)
+    };
+    assert_eq!(run(edit).unwrap(), [Step::SaveChannels(vec![full])]);
+    let edit = LayoutEdit::SetChannelAudience {
+        channel_id: chan(3),
+        audience: ChannelAudience::Admins,
+    };
+    let reserved = ChannelInfo {
+        audience: ChannelAudience::Admins,
+        ..channel(3, Some(1), 1)
+    };
+    assert_eq!(run(edit).unwrap(), [Step::SaveChannels(vec![reserved])]);
+    let unknown = LayoutEdit::SetChannelAudience {
+        channel_id: chan(9),
+        audience: ChannelAudience::Admins,
+    };
+    assert_eq!(run(unknown), Err(LayoutError::NotFound));
 }

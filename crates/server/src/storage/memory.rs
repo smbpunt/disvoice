@@ -7,14 +7,15 @@ mod moderation;
 use std::collections::HashMap;
 
 use disvoice_protocol::{
-    AdminToken, BanExpiry, CategoryId, CategoryInfo, ChannelId, ChannelInfo, Id, Nickname,
-    NicknameKey, Position, PublicKey, Role, Timestamp, UserId,
+    AdminToken, BanExpiry, CategoryId, CategoryInfo, ChannelAudience, ChannelId, ChannelInfo,
+    HistoryMode, Id, Nickname, NicknameKey, Position, PublicKey, Role, Timestamp, UserId,
 };
 
 use super::StoreError;
 use crate::auth::admin_token::AdminTokenStore;
 use crate::auth::login::{BanLookup, UserLookup, UserRecord, UserWriter};
 use crate::bootstrap::{BootstrapStore, InitialLayout, InitialSettings, NewChannel};
+use crate::rights::HistoryFloor;
 use crate::server_info::{Layout, LayoutStore, ServerSettings, SettingsStore};
 
 /// Base en mémoire.
@@ -67,6 +68,8 @@ impl MemoryStore {
                 name: channel.name.clone(),
                 kind: channel.kind,
                 position: Position(index as u32),
+                history: HistoryMode::default(),
+                audience: ChannelAudience::default(),
             });
         }
         Ok(())
@@ -99,6 +102,7 @@ impl UserWriter for MemoryStore {
             public_key: *key,
             nickname: nickname.clone(),
             role: Role::Member,
+            history_floor: HistoryFloor::new(self.last_message_id()),
         };
         self.users.push(user.clone());
         Ok(user)

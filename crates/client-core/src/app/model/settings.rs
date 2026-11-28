@@ -1,6 +1,6 @@
-//! Réglages audio (F20, F22, F23) et volume par utilisateur (F24) : chaque
-//! changement est validé (valeurs bornées), appliqué aux réglages et
-//! enregistré.
+//! Réglages audio (F20, F22, F23), sons d'interface (F60) et volume par
+//! utilisateur (F24) : chaque changement est validé (valeurs bornées),
+//! appliqué aux réglages et enregistré.
 
 use super::super::command::Command;
 use super::super::intent::{Slider, Step};
@@ -8,7 +8,8 @@ use super::super::panels::{DeviceList, Panel, SettingsPanel};
 use super::super::sliders;
 use super::AppModel;
 use crate::audio::{
-    AudioError, DeviceChoice, DeviceInfo, Level, MicGain, Toggle, UserVolume, VoiceThreshold,
+    AudioError, CueVolume, DeviceChoice, DeviceInfo, Level, MicGain, Toggle, UserVolume,
+    VoiceThreshold,
 };
 
 impl AppModel {
@@ -49,6 +50,7 @@ impl AppModel {
         match slider {
             Slider::Threshold => Some(self.prefs.audio.threshold.dbfs()),
             Slider::Gain => Some(self.prefs.audio.gain.db()),
+            Slider::CueVolume => Some(f32::from(self.prefs.audio.cue_volume.percent())),
             Slider::UserVolume(user) => {
                 let Some(Panel::User(card)) = &self.panel else {
                     return None;
@@ -79,6 +81,10 @@ impl AppModel {
                 Ok(gain) => self.prefs.audio.gain = gain,
                 Err(_) => return Vec::new(),
             },
+            Slider::CueVolume => match CueVolume::from_percent(percent(value)) {
+                Ok(volume) => self.prefs.audio.cue_volume = volume,
+                Err(_) => return Vec::new(),
+            },
             Slider::UserVolume(user) => {
                 let Some(Panel::User(card)) = &self.panel else {
                     return Vec::new();
@@ -89,9 +95,7 @@ impl AppModel {
                 else {
                     return Vec::new();
                 };
-                // Arrondi d'une valeur déjà bornée à 0–200.
-                let percent = value.round().clamp(0.0, f32::from(u16::MAX)) as u16;
-                match UserVolume::from_percent(percent) {
+                match UserVolume::from_percent(percent(value)) {
                     Ok(volume) if card.user == user => {
                         self.prefs.set_volume(&address, user, volume);
                     }
@@ -126,6 +130,12 @@ impl AppModel {
         vec![self.save_audio()]
     }
 
+    /// Case « Sons d'interface » (F60).
+    pub(super) fn toggle_cues(&mut self) -> Vec<Command> {
+        self.prefs.audio.cues = flip(self.prefs.audio.cues);
+        vec![self.save_audio()]
+    }
+
     /// Un périphérique choisi n'a pas pu s'ouvrir : on revient à celui qui
     /// marche, pour ne pas réessayer sans fin (F22).
     pub(crate) fn device_refused(
@@ -150,6 +160,12 @@ impl AppModel {
     pub(super) fn save_audio(&self) -> Command {
         Command::SaveAudio(Box::new(self.prefs.clone()))
     }
+}
+
+/// Pourcentage d'un curseur ; l'arrondi d'une valeur déjà bornée par la
+/// course tient dans un `u16`, la validation est faite par l'appelant.
+fn percent(value: f32) -> u16 {
+    value.round().clamp(0.0, f32::from(u16::MAX)) as u16
 }
 
 fn flip(toggle: Toggle) -> Toggle {

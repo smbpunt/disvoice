@@ -2,7 +2,7 @@
 
 /// Version du protocole. Le client l'annonce dans `auth` ; le serveur refuse
 /// une version différente de la sienne.
-pub const PROTOCOL_VERSION: u32 = 1;
+pub const PROTOCOL_VERSION: u32 = 2;
 
 /// Port TCP par défaut du WebSocket TLS (signalisation et chat).
 pub const DEFAULT_WEBSOCKET_PORT: u16 = 7443;

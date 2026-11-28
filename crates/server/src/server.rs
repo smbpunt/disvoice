@@ -17,9 +17,11 @@ use crate::bootstrap::{
 };
 use crate::clock::{Clock, SystemClock};
 use crate::config::Config;
+use crate::hub::LayoutRevisions;
 use crate::net::tls::{TlsError, TlsIdentity};
 use crate::net::{Context, listener};
 use crate::random::{self, RandomError};
+use crate::server_info::LayoutStore;
 use crate::storage::{Database, StoreError};
 use crate::voice::VoiceTask;
 
@@ -215,12 +217,14 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
     let fingerprint = prepared.tls.fingerprint();
     tracing::info!("écoute WebSocket TLS sur {local_addr}, empreinte du certificat {fingerprint}");
     let (udp, announced) = bind_audio(&config).await?;
-    let hub = crate::hub::spawn(config.max_users.get());
+    let layout = prepared.database.call(|store| store.layout()).await??;
+    let hub = crate::hub::spawn(config.max_users.get(), &layout);
     let (voice, voice_task) = crate::voice::spawn(udp, announced, hub.clone())?;
     let (attempts, attempt_queue) = mpsc::channel(ATTEMPT_QUEUE);
     let context = Arc::new(Context {
         hub,
         voice,
+        layout_revisions: LayoutRevisions::default(),
         tls: prepared.tls.acceptor()?,
         database: prepared.database,
         config,

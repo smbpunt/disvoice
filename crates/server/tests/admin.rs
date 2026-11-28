@@ -52,6 +52,20 @@ async fn first_redeemer_of_admin_token_becomes_admin() {
             };
     }
     assert!(saw_promotion);
+    // F75 : Alice reçoit l'état complet vu par un admin.
+    let refreshed = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        loop {
+            if let ServerMessage::ViewRefreshed { server } =
+                alice_connection.next_message().await.unwrap()
+            {
+                return server;
+            }
+        }
+    })
+    .await
+    .expect("view_refreshed après le jeton");
+    let me = refreshed.users.iter().find(|user| user.user_id == alice_id);
+    assert_eq!(me.map(|user| user.role), Some(Role::Admin));
 
     alice_connection.close().await.unwrap();
     let again = alice

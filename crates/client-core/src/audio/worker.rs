@@ -3,6 +3,10 @@
 //! messages et publie niveau du micro et état de parole. Il n'est pas temps
 //! réel : il peut allouer (trames Opus) et tourne par petites étapes. Il
 //! n'ouvre aucun périphérique (appel lent) : il reçoit des flux déjà ouverts.
+//!
+//! Les sons d'interface (F58) sont ajoutés ici au mixage, avant qu'il serve
+//! de référence à l'annulation d'écho, et non dans le rappel du
+//! haut-parleur : celui-ci ne fait que lire le tampon circulaire.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -12,15 +16,22 @@ use tokio::sync::{mpsc, watch};
 
 use super::capture::{BlockOutput, CapturePipeline};
 use super::clock::Clock;
+use super::cue::{CueKind, CuePlayer};
 use super::device::{CaptureLink, PlaybackLink};
 use super::level::Level;
 use super::playback::PlaybackPipeline;
 use super::resample::Resampler;
-use super::settings::{AudioSettings, MicGain, MuteState, Toggle, UserVolume, VoiceThreshold};
+use super::settings::{
+    AudioSettings, CueVolume, MicGain, MuteState, Toggle, UserVolume, VoiceThreshold,
+};
 use super::{AudioError, BLOCK_SAMPLES, IncomingFrame, OutgoingFrame, SAMPLE_RATE};
 
 /// Pause entre deux étapes.
 const POLL: Duration = Duration::from_millis(2);
+
+/// Attente maximale de la fin d'un son avant l'arrêt : un haut-parleur qui
+/// ne lit plus son tampon ne retient pas le thread.
+const FINISH_LIMIT: Duration = Duration::from_secs(1);
 
 /// Audio gardé d'avance pour le haut-parleur, en ms, au-delà du plus gros
 /// appel de son rappel : couvre le rythme de ce thread ([`POLL`]) et ses
@@ -42,6 +53,16 @@ pub(crate) enum Command {
     Input(CaptureLink),
     /// Nouveau haut-parleur, déjà ouvert : l'ancien est fermé.
     Output(PlaybackLink),
+    /// Son d'interface à jouer localement (F58).
+    Cue(CueKind),
+    /// Case « Sons d'interface » (F60).
+    CuesEnabled(Toggle),
+    /// Volume des sons d'interface (F60).
+    CueVolume(CueVolume),
+    /// Arrêt dès que le son en cours est joué : plus rien n'est capté ni
+    /// envoyé, plus aucune voix n'est jouée.
+    Finish,
+    /// Arrêt immédiat.
     Stop,
 }
 
@@ -140,10 +161,13 @@ pub(crate) struct Worker {
     output: OutputPath,
     clock: Box<dyn Clock>,
     links: WorkerLinks,
+    /// Arrêt demandé après le son en cours, au plus tard à cet instant.
+    finish_by: Option<Duration>,
 }
 
 impl Worker {
-    /// Prépare les chaînes sur des périphériques déjà ouverts.
+    /// Prépare les chaînes sur des périphériques déjà ouverts ; les formes
+    /// d'onde des sons d'interface sont calculées ici, une fois.
     pub(crate) fn new(
         settings: &AudioSettings,
         bitrate: Bitrate,
@@ -151,13 +175,15 @@ impl Worker {
         clock: Box<dyn Clock>,
         links: WorkerLinks,
     ) -> Result<Self, AudioError> {
+        let cues = CuePlayer::new(settings.cues, settings.cue_volume);
         Ok(Self {
             capture: CapturePipeline::new(settings, bitrate)?,
-            playback: PlaybackPipeline::new(settings.user_volumes.clone(), settings.mute),
+            playback: PlaybackPipeline::new(settings.user_volumes.clone(), settings.mute, cues),
             input: InputPath::new(input),
             output: OutputPath::new(output),
             clock,
             links,
+            finish_by: None,
         })
     }
 
@@ -175,6 +201,9 @@ impl Worker {
             return Flow::Stop;
         }
         let now = self.clock.now();
+        if let Some(deadline) = self.finish_by {
+            return self.finish_step(now, deadline);
+        }
         while let Ok(frame) = self.links.incoming.try_recv() {
             if let Err(error) = self.playback.push(frame, now) {
                 tracing::warn!("réception de la voix : {error}");
@@ -218,7 +247,30 @@ impl Worker {
             }
             Command::Input(link) => self.input = InputPath::new(link),
             Command::Output(link) => self.output = OutputPath::new(link),
+            Command::Cue(kind) => self.playback.play_cue(kind),
+            Command::CuesEnabled(toggle) => self.playback.set_cues(toggle),
+            Command::CueVolume(volume) => self.playback.set_cue_volume(volume),
+            Command::Finish => {
+                self.playback.forget_voices();
+                self.finish_by = Some(self.clock.now() + FINISH_LIMIT);
+            }
             Command::Stop => {}
+        }
+    }
+
+    /// Étape d'arrêt : le son en cours est écrit jusqu'au bout, puis le
+    /// thread attend que le haut-parleur l'ait lu. Ni capture ni voix
+    /// reçues : rien ne part après le départ du canal.
+    fn finish_step(&mut self, now: Duration, deadline: Duration) -> Flow {
+        while self.links.incoming.try_recv().is_ok() {}
+        if self.playback.cue_playing() {
+            self.play(now);
+        }
+        let played = !self.playback.cue_playing() && self.output.link.queued() == 0;
+        if played || now >= deadline {
+            Flow::Stop
+        } else {
+            Flow::Continue
         }
     }
 

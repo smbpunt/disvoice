@@ -3,6 +3,7 @@
 
 use disvoice_protocol::{BanExpiry, Nickname, NicknameKey, PublicKey, Role, Timestamp, UserId};
 
+use crate::rights::HistoryFloor;
 use crate::storage::StoreError;
 
 /// Utilisateur tel que stocké.
@@ -16,6 +17,8 @@ pub(crate) struct UserRecord {
     pub(crate) nickname: Nickname,
     /// Rôle enregistré.
     pub(crate) role: Role,
+    /// Dernier message existant à sa création (F54, F56).
+    pub(crate) history_floor: HistoryFloor,
 }
 
 /// Recherche d'utilisateurs.
@@ -28,7 +31,8 @@ pub(crate) trait UserLookup {
 
 /// Écriture des utilisateurs.
 pub(crate) trait UserWriter {
-    /// Crée l'utilisateur d'une nouvelle identité, avec le rôle membre.
+    /// Crée l'utilisateur d'une nouvelle identité, avec le rôle membre et
+    /// pour plancher d'historique le dernier message existant.
     fn create_user(
         &mut self,
         key: &PublicKey,
@@ -81,6 +85,8 @@ pub(crate) struct LoggedIn {
     pub(crate) nickname: Nickname,
     /// Rôle effectif.
     pub(crate) role: Role,
+    /// Plancher d'historique.
+    pub(crate) history_floor: HistoryFloor,
     /// Admin imposé par le fichier : un changement de rôle ne le rétrograde pas.
     pub(crate) config_admin: ConfigAdmin,
 }
@@ -141,6 +147,7 @@ where
         user_id: user.id,
         nickname: request.nickname.clone(),
         role: effective_role(user.role, request.config_admin),
+        history_floor: user.history_floor,
         config_admin: request.config_admin,
     })
 }

@@ -7,13 +7,22 @@ use rusqlite::Connection;
 
 /// Migrations dans l'ordre ; ne jamais modifier une migration publiée,
 /// toujours en ajouter une nouvelle.
-const MIGRATIONS: &[&str] = &[include_str!("../../migrations/0001_initial.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../../migrations/0001_initial.sql"),
+    include_str!("../../migrations/0002_channel_policies.sql"),
+];
 
 /// Applique les migrations manquantes, chacune dans sa transaction.
 pub(crate) fn migrate(connection: &mut Connection) -> rusqlite::Result<()> {
+    migrate_to(connection, MIGRATIONS.len())
+}
+
+/// Applique les migrations manquantes jusqu'à la version `target` incluse.
+fn migrate_to(connection: &mut Connection, target: usize) -> rusqlite::Result<()> {
     let current: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     let applied = usize::try_from(current).unwrap_or(0);
-    for (version, sql) in (1_i64..).zip(MIGRATIONS).skip(applied) {
+    let pending = MIGRATIONS.iter().take(target);
+    for (version, sql) in (1_i64..).zip(pending).skip(applied) {
         let transaction = connection.transaction()?;
         transaction.execute_batch(sql)?;
         transaction.pragma_update(None, "user_version", version)?;
@@ -56,5 +65,43 @@ mod tests {
         );
         assert!(connection.execute(insert, ("b", "text", Some(64))).is_err());
         assert!(connection.execute(insert, ("c", "voice", Some(64))).is_ok());
+    }
+
+    /// Migration 0002 sur une base V1 peuplée : canaux existants en « depuis
+    /// l'arrivée » et ouverts à tous, plancher de chaque utilisateur calculé
+    /// depuis sa date de création.
+    #[test]
+    fn migration_0002_on_a_populated_v1_database() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        migrate_to(&mut connection, 1).unwrap();
+        connection
+            .execute_batch(
+                "INSERT INTO users (id, public_key, nickname, nickname_key, created_at, last_seen_at)
+                 VALUES (1, zeroblob(32), 'alice', 'alice', 100, 100);
+                 INSERT INTO channels (id, name, kind, position) VALUES (1, 'général', 'text', 0);
+                 INSERT INTO messages (channel_id, author_id, body, created_at)
+                 VALUES (1, 1, 'un', 150), (1, 1, 'deux', 250), (1, 1, 'trois', 350);
+                 INSERT INTO users (id, public_key, nickname, nickname_key, created_at, last_seen_at)
+                 VALUES (2, randomblob(32), 'bob', 'bob', 300, 300),
+                        (3, randomblob(32), 'carol', 'carol', 50, 50);",
+            )
+            .unwrap();
+        migrate(&mut connection).unwrap();
+        let channel: (String, String) = connection
+            .query_row("SELECT history, audience FROM channels", [], |row| {
+                Ok((row.get(0)?, row.get(1)?))
+            })
+            .unwrap();
+        assert_eq!(channel, ("since_join".to_owned(), "everyone".to_owned()));
+        let floors: Vec<(i64, i64)> = connection
+            .prepare("SELECT id, history_floor FROM users ORDER BY id")
+            .unwrap()
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        assert_eq!(floors, [(1, 0), (2, 2), (3, 0)]);
+        let refused = connection.execute("UPDATE channels SET audience = 'tous'", []);
+        assert!(refused.is_err());
     }
 }

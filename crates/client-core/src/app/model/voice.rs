@@ -1,6 +1,7 @@
 //! Vocal : rejoindre et quitter (F07), micro et casque (F21), qui parle
-//! (F25), volume par utilisateur (F24), état du transport vocal, et ce que
-//! doit faire la chaîne audio (pilotée par le moteur).
+//! (F25), volume par utilisateur (F24), état du transport vocal, sons
+//! d'interface (F58) et ce que doit faire la chaîne audio (pilotée par le
+//! moteur).
 
 use disvoice_protocol::{Bitrate, ChannelId, ClientMessage, SpeakingState, UserId};
 
@@ -9,8 +10,9 @@ use super::super::describe;
 use super::super::panels::{Panel, UserCard};
 use super::super::states::ServerStates;
 use super::AppModel;
-use crate::audio::{AudioSettings, MuteState};
+use crate::audio::{AudioSettings, CueKind, MuteState};
 use crate::servers::{ConnectionStatus, RequestError, ServerId, VoiceStatus};
+use crate::state::ServerState;
 
 /// Ce que doit faire la chaîne audio quand elle doit tourner.
 #[derive(Debug, Clone, PartialEq)]
@@ -19,6 +21,69 @@ pub(crate) struct AudioPlan {
     pub(crate) settings: AudioSettings,
     /// Débit du canal vocal actif (F26), ou par défaut.
     pub(crate) bitrate: Bitrate,
+}
+
+/// Mouvement dans un canal vocal, qui peut donner un son (F58).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum VoiceMove {
+    /// Je rejoins un canal, à ma demande.
+    OwnJoin,
+    /// Je quitte mon canal, à ma demande.
+    OwnLeave,
+    /// Un utilisateur arrive dans un canal vocal du serveur.
+    Arrived { user: UserId, channel: ChannelId },
+    /// Un utilisateur sort d'un canal vocal du serveur.
+    Departed { user: UserId, channel: ChannelId },
+}
+
+/// Ma place sur le serveur du mouvement : mon identifiant et mon canal
+/// vocal actif.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Seat {
+    pub(crate) me: UserId,
+    pub(crate) channel: ChannelId,
+}
+
+/// Quel son pour quel mouvement (F58) : mes arrivées et départs demandés,
+/// et ceux des autres dans mon canal. Un son signale un mouvement, pas un
+/// état : rien pour les présents à mon arrivée (ils ne sont pas annoncés
+/// un par un) ni pour mon retour automatique après une coupure (seule ma
+/// demande compte pour moi). `seat` vaut `None` hors du vocal de ce
+/// serveur.
+pub(crate) fn cue_for(movement: VoiceMove, seat: Option<Seat>) -> Option<CueKind> {
+    let in_my_channel = |user: UserId, channel: ChannelId| {
+        seat.is_some_and(|seat| seat.me != user && seat.channel == channel)
+    };
+    match movement {
+        VoiceMove::OwnJoin => Some(CueKind::Joined),
+        VoiceMove::OwnLeave => Some(CueKind::Left),
+        VoiceMove::Arrived { user, channel } => {
+            in_my_channel(user, channel).then_some(CueKind::Joined)
+        }
+        VoiceMove::Departed { user, channel } => {
+            in_my_channel(user, channel).then_some(CueKind::Left)
+        }
+    }
+}
+
+/// Présence vocale diffusée par un serveur : un son si elle touche mon
+/// canal (F58).
+pub(super) fn presence_cue(
+    server: ServerId,
+    movement: VoiceMove,
+    states: &dyn ServerStates,
+) -> Vec<Command> {
+    let seat = states
+        .active_voice()
+        .filter(|(active, _)| *active == server)
+        .and_then(|(_, channel)| {
+            let me = states.state(server).map(ServerState::user_id)?;
+            Some(Seat { me, channel })
+        });
+    cue_for(movement, seat)
+        .map(Command::Cue)
+        .into_iter()
+        .collect()
 }
 
 impl AppModel {
@@ -45,14 +110,19 @@ impl AppModel {
             self.voice_links
                 .insert(server, VoiceStatus::Joining(channel));
             commands.push(Command::JoinVoice { server, channel });
+            commands.extend(cue_for(VoiceMove::OwnJoin, None).map(Command::Cue));
         }
         commands
     }
 
-    /// Raccroche.
+    /// Raccroche ; le son de départ part avant que la chaîne ne s'arrête.
     pub(super) fn leave_voice(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         match states.active_voice() {
-            Some(_) => vec![Command::LeaveVoice],
+            Some(_) => cue_for(VoiceMove::OwnLeave, None)
+                .map(Command::Cue)
+                .into_iter()
+                .chain([Command::LeaveVoice])
+                .collect(),
             None => Vec::new(),
         }
     }

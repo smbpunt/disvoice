@@ -1,8 +1,10 @@
-//! Requêtes de gestion des catégories et canaux (F13, F26), réservées aux
-//! admins. Le serveur diffuse ensuite `layout_changed` à tous.
+//! Requêtes de gestion des catégories et canaux (F13, F26, F53, F73),
+//! réservées aux admins. Le serveur diffuse ensuite `layout_changed` à
+//! chacun, avec les canaux qu'il voit.
 
 use disvoice_protocol::{
-    Bitrate, CategoryId, CategoryName, ChannelId, ChannelName, ChannelType, ClientMessage, Position,
+    Bitrate, CategoryId, CategoryName, ChannelAudience, ChannelId, ChannelName, ChannelType,
+    ClientMessage, HistoryMode, Position,
 };
 
 use crate::connection::{Connection, ConnectionError};
@@ -100,6 +102,32 @@ impl Connection {
         self.request(ClientMessage::SetChannelBitrate {
             channel_id,
             bitrate,
+        })
+        .await
+    }
+
+    /// Règle l'historique d'un canal : complet ou depuis l'arrivée (F53).
+    pub async fn set_channel_history(
+        &mut self,
+        channel_id: ChannelId,
+        history: HistoryMode,
+    ) -> Result<(), ConnectionError> {
+        self.request(ClientMessage::SetChannelHistory {
+            channel_id,
+            history,
+        })
+        .await
+    }
+
+    /// Réserve un canal aux admins ou le rend à tous (F73).
+    pub async fn set_channel_audience(
+        &mut self,
+        channel_id: ChannelId,
+        audience: ChannelAudience,
+    ) -> Result<(), ConnectionError> {
+        self.request(ClientMessage::SetChannelAudience {
+            channel_id,
+            audience,
         })
         .await
     }

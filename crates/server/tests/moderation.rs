@@ -256,7 +256,7 @@ async fn server_name_and_password_are_changed_by_admins() {
     let without = Client::new()
         .connect(server.local_addr(), "bob", None)
         .await;
-    assert_eq!(refused(without), ErrorCode::WrongPassword);
+    assert_eq!(refused(without), ErrorCode::PasswordRequired);
     let with = Client::new()
         .connect(server.local_addr(), "bob", Some("sésame"))
         .await

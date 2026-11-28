@@ -1,8 +1,8 @@
-# Disvoice — Protocole client/serveur (V1)
+# Disvoice — Protocole client/serveur
 
 Ce document décrit tout ce qui circule entre un client et un serveur Disvoice. Le code de référence est le crate `crates/protocol` : toute évolution du protocole se fait dans ce crate et dans ce fichier, dans le même changement.
 
-Version du protocole : **1** (`PROTOCOL_VERSION`).
+Version du protocole : **2** (`PROTOCOL_VERSION`, V1.1). Un client en version 1 reçoit `unsupported_version` : client et serveur se mettent à jour ensemble.
 
 ## Transport
 
@@ -55,6 +55,8 @@ Toutes les valeurs sont validées à la désérialisation, côté client comme c
 | `ChannelType` | chaîne | `"voice"` ou `"text"` (F11) |
 | `SpeakingState` | chaîne | `"speaking"` ou `"silent"` (F25) |
 | `HistoryState` | chaîne | `"more"` (messages plus anciens disponibles) ou `"complete"` |
+| `HistoryMode` | chaîne | `"full"` (historique complet) ou `"since_join"` (depuis l'arrivée, par défaut) (F53) |
+| `ChannelAudience` | chaîne | `"everyone"` (par défaut) ou `"admins"` (canal réservé aux admins) (F73) |
 
 Types composés :
 
@@ -63,12 +65,12 @@ Types composés :
 - **`BanExpiry`** : `{"kind": "permanent"}` ou `{"kind": "until", "at": <Timestamp>}`.
 - **`DisconnectReason`** : `{"kind": "kicked"}`, `{"kind": "banned", "expiry": <BanExpiry>}`, `{"kind": "session_replaced"}`, `{"kind": "server_shutdown"}`.
 - **`CategoryInfo`** : `{"id", "name", "position"}`.
-- **`ChannelInfo`** : `{"id", "category_id" (null = hors catégorie), "name", "kind": <ChannelKind>, "position"}`.
+- **`ChannelInfo`** : `{"id", "category_id" (null = hors catégorie), "name", "kind": <ChannelKind>, "position", "history": <HistoryMode>, "audience": <ChannelAudience>}`.
 - **`OnlineUser`** : `{"user_id", "nickname", "role"}`.
 - **`VoiceState`** : `{"user_id", "channel_id"}` (F12).
 - **`UnreadCount`** : `{"channel_id", "count"}` (F35).
 - **`ChatMessage`** : `{"id", "channel_id", "author_id", "author_nickname", "body", "created_at", "edited_at" (null = jamais modifié)}` (F31, F33).
-- **`ServerSnapshot`** : `{"name", "access", "default_bitrate", "categories", "channels", "users", "voice_states", "unread"}`. Catégories triées par position ; canaux triés hors catégorie d'abord, puis par position de catégorie, puis par position.
+- **`ServerSnapshot`** : `{"name", "access", "default_bitrate", "categories", "channels", "users", "voice_states", "unread"}`. Catégories triées par position ; canaux triés hors catégorie d'abord, puis par position de catégorie, puis par position. Il ne contient que ce que la session voit : un canal réservé est absent pour un membre, avec ses présences et ses non-lus.
 
 ## Connexion et authentification
 
@@ -84,8 +86,8 @@ Avant `welcome`, seul `auth` est accepté (sinon `auth_required`). Le client a 1
 Règles :
 
 - **Pseudo (F04)** : refusé (`nickname_taken`) s'il est déjà lié à une autre identité, connectée ou non, sans tenir compte de la casse. Une identité peut changer de pseudo à la connexion ; l'ancien est alors libéré.
-- **Mot de passe** : un serveur protégé exige `password` ; absent ou faux donne `wrong_password`. Le serveur ne garde qu'un haché Argon2.
-- **Limite par IP** : 5 échecs (`authentication_failed`, `wrong_password`, `malformed_message`, `auth_required`, `handshake_timeout`) en une minute bloquent l'adresse IP. Chaque `auth` est compté comme un échec avant toute vérification, puis pardonné s'il réussit ou échoue pour une autre raison : des connexions parallèles ne permettent pas plus de 5 essais. Une adresse bloquée reçoit `too_many_attempts` (avec le délai en secondes) dès l'ouverture, avant `hello`, ou en réponse à `auth`.
+- **Mot de passe** : un serveur protégé exige `password` ; absent, il répond `password_required` (F66) ; faux, `wrong_password`. Le serveur ne garde qu'un haché Argon2.
+- **Limite par IP** : 5 échecs (`authentication_failed`, `wrong_password`, `malformed_message`, `auth_required`, `handshake_timeout`) en une minute bloquent l'adresse IP. `password_required` n'en est pas un : ne rien saisir n'est pas une tentative d'intrusion (F67). Chaque `auth` est compté comme un échec avant toute vérification, puis pardonné s'il réussit ou échoue pour une autre raison : des connexions parallèles ne permettent pas plus de 5 essais. Une adresse bloquée reçoit `too_many_attempts` (avec le délai en secondes) dès l'ouverture, avant `hello`, ou en réponse à `auth`.
 - **Nombre maximum d'utilisateurs** : au-delà, `server_full`.
 - **Session unique** : une nouvelle connexion de la même identité remplace l'ancienne, qui reçoit `disconnected` avec `session_replaced`.
 - **Admins** : une clé listée dans `admins` du fichier de configuration est toujours admin. Les autres ont le rôle enregistré en base.
@@ -95,7 +97,7 @@ Règles :
 Client → serveur :
 
 ```json
-{"request_id": 1, "type": "auth", "protocol_version": 1,
+{"request_id": 1, "type": "auth", "protocol_version": 2,
  "public_key": "3d40…660c", "nickname": "alice", "password": null,
  "signature": "9a1f…0b02"}
 ```
@@ -105,7 +107,7 @@ Client → serveur :
 Serveur → client :
 
 ```json
-{"type": "hello", "protocol_version": 1, "server_name": "Chez nous",
+{"type": "hello", "protocol_version": 2, "server_name": "Chez nous",
  "access": "password_protected", "challenge": "5c0e…77aa"}
 
 {"type": "welcome", "user_id": 7, "role": "member", "server": <ServerSnapshot>}
@@ -119,7 +121,7 @@ Au premier démarrage, le serveur génère un jeton à usage unique et l'affiche
 | --- | --- | --- |
 | C → S | `redeem_admin_token` | `token: AdminToken` |
 
-Succès : `ack`, et `role_changed` diffusé à tous (dont l'auteur). Échec : `invalid_admin_token` (jeton faux ou déjà utilisé).
+Succès : `ack`, `role_changed` diffusé à tous (dont l'auteur), puis `view_refreshed` à l'auteur. Échec : `invalid_admin_token` (jeton faux ou déjà utilisé).
 
 ## Droits
 
@@ -128,16 +130,17 @@ Les droits sont vérifiés côté serveur, à un seul endroit (module `rights` d
 | Action | Membre | Admin |
 | --- | --- | --- |
 | Rejoindre un canal, parler, écrire, lire l'historique | oui | oui |
+| Voir et utiliser un canal réservé aux admins | non | oui |
 | Modifier ses messages | oui | oui |
 | Modifier le message d'un autre | non | non |
 | Supprimer ses messages | oui | oui |
 | Supprimer le message d'un autre | non | oui |
-| Gérer canaux et catégories, régler le débit | non | oui |
+| Gérer canaux et catégories, régler le débit, l'historique et l'accès | non | oui |
 | Expulser ou bannir | non | oui |
 | Promouvoir ou rétrograder | non | oui |
 | Changer le nom ou le mot de passe du serveur | non | oui |
 
-Une action interdite reçoit `forbidden`.
+Une action interdite reçoit `forbidden`. Une requête d'un membre sur un canal réservé reçoit `not_found` : le canal n'existe pas pour lui.
 
 ## Utilisateurs et serveur
 
@@ -150,6 +153,12 @@ Serveur → client, diffusés à tous les connectés :
 | `role_changed` | `user_id`, `role` | promotion, rétrogradation, jeton admin |
 | `server_renamed` | `name` | après `set_server_name` |
 | `server_access_changed` | `access` | après `set_server_password` |
+
+Serveur → client, à une seule session :
+
+| Message | Champs | Quand |
+| --- | --- | --- |
+| `view_refreshed` | `server: <ServerSnapshot>` | ce que la session a le droit de voir a changé : promotion, rétrogradation, jeton admin, canal réservé rendu à tous. Remplace l'état local du serveur, non-lus et présences compris |
 
 ## Catégories et canaux (F10, F11, F13)
 
@@ -166,8 +175,10 @@ Canaux à plat, rangés dans des catégories ou hors catégorie ; pas de sous-ca
 | `move_channel` | `channel_id`, `category_id`, `position` | déplacement éventuel vers une autre catégorie |
 | `delete_channel` | `channel_id` | supprime aussi son historique ; les présents dans un canal vocal supprimé le quittent (`voice_left`) |
 | `set_channel_bitrate` | `channel_id`, `bitrate` | canal vocal seulement (sinon `invalid_state`), F26 |
+| `set_channel_history` | `channel_id`, `history` | historique complet ou depuis l'arrivée (F53, F57) |
+| `set_channel_audience` | `channel_id`, `audience` | réserve le canal aux admins ou le rend à tous (F73) ; voir « Canal réservé aux admins » |
 
-Après chaque changement, le serveur diffuse à tous la disposition complète :
+Après chaque changement, le serveur envoie à chaque session la disposition complète, sans les canaux qu'elle ne voit pas :
 
 ```json
 {"type": "layout_changed", "categories": [<CategoryInfo>…], "channels": [<ChannelInfo>…]}
@@ -190,9 +201,9 @@ Un utilisateur est dans au plus un canal vocal par serveur ; le client garantit 
 | C → S, S → C | `ice_candidate` | `candidate` | candidat ICE (facultatif : le serveur annonce ses candidats dans le SDP) |
 | S → C | `voice_track` | `user_id`, `mid` | la piste audio `mid` porte la voix de cet utilisateur (volume par utilisateur F24, tampon de gigue par locuteur) |
 | C → S | `set_speaking` | `state` | début ou fin de parole détectée par le client (F25) |
-| S → C | `voice_joined` | `user_id`, `channel_id` | diffusé à tous (F12) |
-| S → C | `voice_left` | `user_id`, `channel_id` | diffusé à tous (F12) |
-| S → C | `speaking_changed` | `user_id`, `channel_id`, `state` | diffusé à tous (F25) |
+| S → C | `voice_joined` | `user_id`, `channel_id` | diffusé à ceux qui voient le canal (F12) |
+| S → C | `voice_left` | `user_id`, `channel_id` | diffusé à ceux qui voient le canal (F12) |
+| S → C | `speaking_changed` | `user_id`, `channel_id`, `state` | diffusé à ceux qui voient le canal (F25) |
 
 Séquence type :
 
@@ -224,12 +235,37 @@ Canaux vocaux et texte ont chacun leur chat. Messages en texte brut, 2000 caract
 | C → S | `delete_message` | `message_id` | supprime son message, ou n'importe lequel pour un admin (F33, F34) |
 | C → S | `fetch_history` | `channel_id`, `before` (null = plus récents) | demande une page de 50 messages plus anciens que `before` (F32) |
 | C → S | `mark_read` | `channel_id`, `message_id` | dernier message lu, pour les non-lus (F35) |
-| S → C | `message_created` | `message: ChatMessage` | diffusé à tous, auteur compris (F35) |
-| S → C | `message_edited` | `message: ChatMessage` | diffusé à tous ; `edited_at` renseigné |
-| S → C | `message_deleted` | `channel_id`, `message_id` | diffusé à tous |
+| S → C | `message_created` | `message: ChatMessage` | diffusé à ceux qui peuvent le lire, auteur compris (F35) |
+| S → C | `message_edited` | `message: ChatMessage` | diffusé à ceux qui peuvent le lire ; `edited_at` renseigné |
+| S → C | `message_deleted` | `channel_id`, `message_id` | diffusé à ceux qui pouvaient le lire |
 | S → C | `history` | `channel_id`, `messages`, `state` | au plus 50 messages, du plus récent au plus ancien ; `state` = `more` s'il en reste |
 
 Les identifiants de message croissent avec le temps : un client remonte l'historique en passant comme `before` l'identifiant du plus ancien message reçu. Les non-lus de chaque canal sont dans `welcome` (`unread`) ; ensuite le client les tient à jour avec `message_created` et `mark_read`.
+
+### Historique « depuis l'arrivée » (F53–F56)
+
+Chaque utilisateur a un plancher : le dernier message qui existait à sa création. Dans un canal en `since_join` :
+
+- `fetch_history` ne rend que les messages au-dessus du plancher ; `state` vaut `complete` quand il est atteint ;
+- `message_edited` et `message_deleted` d'un message sous le plancher ne lui sont pas envoyés ;
+- `mark_read`, `edit_message` et `delete_message` sur un tel message répondent `not_found` (admin compris).
+
+Dans tous les canaux, quel que soit le réglage, les messages sous le plancher ne comptent pas dans `unread`. Le plancher se mesure par identifiant de message, pas par date : les identifiants croissent toujours, une horloge peut reculer.
+
+### Canal réservé aux admins (F73–F75)
+
+Pour un membre, un canal en `audience: "admins"` n'existe pas :
+
+- il est absent de `welcome`, `layout_changed` et `view_refreshed` (canaux, `voice_states`, `unread`), tout comme une catégorie qui ne contient que des canaux réservés (une catégorie vide reste visible) ;
+- aucun événement de ce canal ne lui est envoyé : `message_created`, `message_edited`, `message_deleted`, `voice_joined`, `voice_left`, `speaking_changed` ;
+- `fetch_history`, `send_message`, `edit_message`, `delete_message`, `mark_read` et `join_voice` y répondent `not_found`.
+
+Changements à chaud :
+
+- **Canal qui devient réservé** : chacun reçoit `layout_changed` (les membres sans le canal, ce qui efface aussi ses présences), puis les membres présents dans son vocal le quittent (`voice_left`, reçu par les seuls admins).
+- **Canal rendu à tous** : `layout_changed`, puis `view_refreshed` aux membres, qui gagnent le canal avec ses non-lus et ses présences.
+- **Promotion** (`set_role`, jeton admin) : `role_changed` diffusé, puis `view_refreshed` à la cible.
+- **Rétrogradation** : `role_changed` diffusé ; la cible quitte un vocal réservé (`voice_left`, reçu par les seuls admins), puis reçoit `view_refreshed` sans les canaux réservés.
 
 ## Modération et administration (F40, F41)
 
@@ -239,7 +275,7 @@ Réservé aux admins.
 | --- | --- | --- |
 | `kick` | `user_id` | la cible reçoit `disconnected` (`kicked`) puis est déconnectée ; elle peut revenir |
 | `ban` | `user_id`, `duration: BanDuration` | bannit l'identité (pas l'IP) ; si elle est connectée, elle reçoit `disconnected` (`banned`) ; ses connexions suivantes reçoivent `banned` avec la date de fin |
-| `set_role` | `user_id`, `role` | promotion ou rétrogradation ; `role_changed` diffusé. Un admin du fichier de configuration reste admin |
+| `set_role` | `user_id`, `role` | promotion ou rétrogradation ; `role_changed` diffusé, `view_refreshed` à la cible. Un admin du fichier de configuration reste admin |
 | `set_server_name` | `name` | `server_renamed` diffusé |
 | `set_server_password` | `password` (null = serveur public) | `server_access_changed` diffusé ; les sessions ouvertes restent connectées |
 
@@ -266,14 +302,15 @@ Le serveur ferme la connexion juste après `disconnected`. À l'arrêt du serveu
 | `auth_required` | | message autre que `auth` avant l'authentification |
 | `already_authenticated` | | `auth` reçu après `welcome` |
 | `authentication_failed` | | signature ou clé publique invalide |
-| `wrong_password` | | mot de passe absent ou faux |
+| `wrong_password` | | mot de passe faux |
+| `password_required` | | serveur protégé, aucun mot de passe fourni (F66) ; ne compte pas dans la limite par IP |
 | `nickname_taken` | | pseudo lié à une autre identité (F04) |
 | `banned` | `expiry: BanExpiry` | identité bannie (F41) |
 | `server_full` | | nombre maximum d'utilisateurs atteint |
 | `too_many_attempts` | `retry_after_secs` | trop d'échecs depuis cette IP |
 | `handshake_timeout` | | pas de réponse au défi dans les 10 s |
 | `forbidden` | | action réservée aux admins |
-| `not_found` | | canal, catégorie, message ou utilisateur inconnu |
+| `not_found` | | canal, catégorie, message ou utilisateur inconnu, canal réservé pour un membre, message antérieur à l'arrivée en « depuis l'arrivée » |
 | `invalid_state` | | action impossible dans l'état courant |
 | `invalid_admin_token` | | jeton faux ou déjà utilisé (F42) |
 | `internal` | | erreur interne du serveur (détails dans ses logs) |
@@ -283,6 +320,8 @@ Pendant l'authentification, toute erreur est suivie de la fermeture de la connex
 ## État d'implémentation
 
 Le protocole ci-dessus est complet pour la V1 et entièrement implémenté par le serveur et par `client-core` : connexion, authentification et jeton admin, catégories et canaux, débit par canal, chat et non-lus, modération et administration, vocal (présence, relais WebRTC, renégociation, `speaking_changed`), cadence par session. Chaque requête a au moins un test d'intégration contre un vrai serveur (`crates/server/tests`, `crates/client-core`).
+
+V1.1, T7 (implémenté) : version 2, `HistoryMode` et `ChannelAudience`, `set_channel_history`, `set_channel_audience`, `view_refreshed`, `password_required`, historique « depuis l'arrivée » et canal réservé aux admins (`history_mode.rs`, `unread.rs`, `admin_channels.rs`, `limits.rs`).
 
 Limites connues de la V1 :
 
@@ -299,18 +338,12 @@ Précisions de comportement (T2a) :
 
 ## V1.1 — changements prévus
 
-Rien de cette section n'est encore implémenté. Chaque changement entrera dans `crates/protocol` et dans les sections ci-dessus avec la tâche indiquée (voir `docs/PLAN.md`).
-
-### Version (V1.1, T7)
-
-`PROTOCOL_VERSION` passe à **2**. Un client en version 1 reçoit `unsupported_version` : client et serveur se mettent à jour ensemble.
+Rien de cette section n'est encore implémenté. Chaque changement entrera dans `crates/protocol` et dans les sections ci-dessus avec la tâche indiquée (voir `docs/PLAN.md`). Les changements de T7 (version 2, historique, canal réservé, `view_refreshed`, `password_required`) sont faits et décrits plus haut.
 
 ### Types (V1.1)
 
 | Type | JSON | Règle | Tâche |
 | --- | --- | --- | --- |
-| `HistoryMode` | chaîne | `"full"` (historique complet) ou `"since_join"` (depuis l'arrivée, par défaut) | T7 |
-| `ChannelAudience` | chaîne | `"everyone"` (par défaut) ou `"admins"` (canal réservé aux admins) | T7 |
 | `ConfigText` | chaîne | configuration TOML, 1 à 32 768 octets | T13 |
 | `ConfigRevision` | chaîne | SHA-256 de l'état configurable, 64 caractères hexadécimaux | T13 |
 | `ChangeAction` | chaîne | `"create"`, `"modify"`, `"delete"` ou `"restart"` (appliqué au redémarrage) | T13 |
@@ -318,47 +351,22 @@ Rien de cette section n'est encore implémenté. Chaque changement entrera dans 
 
 Types composés :
 
-- **`ChannelInfo`** (T7) gagne `history: <HistoryMode>` et `audience: <ChannelAudience>`.
 - **`ConfigChange`** (T13) : `{"action": <ChangeAction>, "summary"}`. `summary` est une phrase en clair, 1 à 512 caractères, par exemple « supprime #général et ses 340 messages ».
 
-### Connexion (V1.1, T7)
+### Connexion (V1.1)
 
-- Un serveur protégé qui reçoit `auth` sans `password` répond `password_required`. `wrong_password` est réservé à un mot de passe faux.
-- `password_required` ne compte pas comme un échec dans la limite par IP.
 - **Admins** (T11) : il n'y a plus d'admin imposé par le fichier. Le rôle vient de la liste des clés admins du serveur, que le fichier de configuration reflète. `set_role` sur n'importe quel admin prend effet ; retirer le dernier admin répond `invalid_state`.
-
-### Historique « depuis l'arrivée » (V1.1, T7)
-
-Chaque utilisateur a un plancher : le dernier message qui existait à sa création. Dans un canal en `since_join` :
-
-- `fetch_history` ne rend que les messages au-dessus du plancher ; `state` vaut `complete` quand il est atteint ;
-- `message_edited` et `message_deleted` d'un message sous le plancher ne lui sont pas envoyés ;
-- `mark_read`, `edit_message` et `delete_message` sur un tel message répondent `not_found`.
-
-Dans tous les canaux, quel que soit le réglage, les messages sous le plancher ne comptent pas dans `unread`.
-
-### Canal réservé aux admins (V1.1, T7)
-
-Pour un membre, un canal en `audience: "admins"` n'existe pas :
-
-- il est absent de `welcome`, `layout_changed` et `view_refreshed` (canaux, `voice_states`, `unread`) ;
-- aucun événement de ce canal ne lui est envoyé : `message_created`, `message_edited`, `message_deleted`, `voice_joined`, `voice_left`, `speaking_changed` ;
-- `fetch_history`, `send_message`, `edit_message`, `delete_message`, `mark_read` et `join_voice` y répondent `not_found`.
-
-`layout_changed` est donc filtré par destinataire. Un canal qui devient réservé fait sortir les membres de son vocal (`voice_left`).
 
 ### Messages client → serveur (V1.1)
 
 | Message | Champs | Effet | Tâche |
 | --- | --- | --- | --- |
-| `set_channel_history` | `channel_id`, `history` | règle l'historique du canal ; `layout_changed` diffusé | T7 |
-| `set_channel_audience` | `channel_id`, `audience` | réserve le canal aux admins ou le rend à tous ; `layout_changed` diffusé, `view_refreshed` aux sessions qui gagnent le canal | T7 |
 | `unban` | `public_key` | lève le bannissement de cette identité ; clé non bannie : `not_found` | T11 |
 | `get_config` | | demande la configuration courante ; réponse `config` | T13 |
 | `plan_config` | `toml`, `base_revision` | demande ce qu'appliquer ce TOML changerait, sans rien modifier ; réponse `config_plan` | T13 |
 | `apply_config` | `toml`, `base_revision`, `deletions: <DeletionPolicy>` | applique ce TOML ; réponse `config_applied` | T13 |
 
-Ces six requêtes sont réservées aux admins (`forbidden` sinon). `ban` accepte toujours un `user_id` ; bannir une identité jamais connectée se fait par la configuration.
+Ces requêtes sont réservées aux admins (`forbidden` sinon). `ban` accepte toujours un `user_id` ; bannir une identité jamais connectée se fait par la configuration.
 
 Règles de `plan_config` et `apply_config` :
 
@@ -371,7 +379,6 @@ Règles de `plan_config` et `apply_config` :
 
 | Message | Champs | Quand | Tâche |
 | --- | --- | --- | --- |
-| `view_refreshed` | `server: <ServerSnapshot>` | ce que la session a le droit de voir a changé (rôle, canal rendu à tous) ; remplace l'état local du serveur, non-lus compris | T7 |
 | `default_bitrate_changed` | `bitrate` | le débit par défaut du serveur a changé ; diffusé à tous | T11 |
 | `config` | `toml`, `revision` | réponse à `get_config`, au seul demandeur ; même texte que le fichier du serveur | T13 |
 | `config_plan` | `revision`, `changes: [<ConfigChange>…]` | réponse à `plan_config`, au seul demandeur | T13 |
@@ -383,7 +390,6 @@ Comme `history`, les réponses `config`, `config_plan` et `config_applied` préc
 
 | `code` | Champs | Sens | Tâche |
 | --- | --- | --- | --- |
-| `password_required` | | serveur protégé, aucun mot de passe fourni | T7 |
 | `invalid_config` | `line` (null si inconnue), `message` | TOML refusé, avec la raison en clair | T13 |
 | `config_conflict` | `revision` | l'état a changé depuis `base_revision` ; `revision` est la révision courante | T13 |
 | `deletions_not_allowed` | | le plan supprime quelque chose et `deletions` vaut `refuse` | T13 |
@@ -393,8 +399,6 @@ Comme `history`, les réponses `config`, `config_plan` et `config_applied` préc
 
 | Action | Membre | Admin |
 | --- | --- | --- |
-| Voir et utiliser un canal réservé aux admins | non | oui |
-| Régler l'historique et l'accès d'un canal | non | oui |
 | Lire, planifier et appliquer la configuration | non | oui |
 | Débannir | non | oui |
 

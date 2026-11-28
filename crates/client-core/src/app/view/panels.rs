@@ -51,6 +51,8 @@ fn settings_view(model: &AppModel, panel: &SettingsPanel) -> SettingsView {
         }),
         noise_suppression: audio.noise_suppression == crate::audio::Toggle::On,
         echo_cancellation: audio.echo_cancellation == crate::audio::Toggle::On,
+        cues: audio.cues == crate::audio::Toggle::On,
+        cue_volume: slider(model, Slider::CueVolume, "Volume des sons"),
     }
 }
 

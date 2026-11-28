@@ -1,6 +1,7 @@
 //! Pilotage de la chaîne audio : le modèle dit ce qu'elle doit faire
 //! ([`AudioPlan`]), ce module la démarre, l'arrête ou lui applique les
-//! écarts. Couche fine autour d'[`AudioEngine`].
+//! écarts. Couche fine autour d'[`AudioEngine`]. Elle lui transmet aussi
+//! les sons d'interface décidés par le modèle (F58).
 
 use std::sync::Arc;
 
@@ -9,7 +10,7 @@ use tokio::sync::watch;
 
 use super::bridge::VoiceBridge;
 use crate::app::model::AudioPlan;
-use crate::audio::{AudioEngine, AudioError, AudioSettings, DeviceChoice, Devices, Level};
+use crate::audio::{AudioEngine, AudioError, AudioSettings, CueKind, DeviceChoice, Devices, Level};
 
 /// Ce qui s'est passé lors d'une mise en conformité.
 #[derive(Debug)]
@@ -45,6 +46,9 @@ pub(super) struct AudioDriver {
     /// Périphériques dont le démarrage a échoué : pas de nouvel essai tant
     /// qu'ils restent demandés.
     refused: Option<(DeviceChoice, DeviceChoice)>,
+    /// Son demandé avant le démarrage de la chaîne (arrivée dans un canal),
+    /// joué dès qu'elle tourne.
+    pending_cue: Option<CueKind>,
 }
 
 impl AudioDriver {
@@ -53,6 +57,16 @@ impl AudioDriver {
             devices,
             running: None,
             refused: None,
+            pending_cue: None,
+        }
+    }
+
+    /// Son d'interface (F58) : joué tout de suite si la chaîne tourne,
+    /// sinon dès son démarrage.
+    pub(super) fn cue(&mut self, kind: CueKind) {
+        match self.running.as_ref() {
+            Some(running) => play_cue(&running.engine, kind),
+            None => self.pending_cue = Some(kind),
         }
     }
 
@@ -68,9 +82,10 @@ impl AudioDriver {
         bridge: &mut VoiceBridge,
     ) -> Option<AudioReport> {
         match (plan, self.running.is_some()) {
-            (None, true) => self.stop(bridge).await,
+            (None, true) => self.finish(bridge),
             (None, false) => {
                 self.refused = None;
+                self.pending_cue = None;
                 None
             }
             (Some(plan), false) => self.start(plan, bridge).await,
@@ -83,6 +98,17 @@ impl AudioDriver {
         let running = self.running.take()?;
         bridge.detach();
         running.engine.stop().await;
+        Some(AudioReport::Stopped)
+    }
+
+    /// Plus besoin de la chaîne (vocal quitté) : plus rien ne part tout de
+    /// suite, mais la sortie reste ouverte le temps que le son de départ
+    /// soit joué en entier (F58). Sans attendre : le moteur continue de
+    /// suivre l'interface pendant ce temps.
+    fn finish(&mut self, bridge: &mut VoiceBridge) -> Option<AudioReport> {
+        let running = self.running.take()?;
+        bridge.detach();
+        tokio::spawn(running.engine.finish());
         Some(AudioReport::Stopped)
     }
 
@@ -103,11 +129,15 @@ impl AudioDriver {
 
     async fn start(&mut self, plan: AudioPlan, bridge: &mut VoiceBridge) -> Option<AudioReport> {
         let wanted = (plan.settings.input.clone(), plan.settings.output.clone());
+        let cue = self.pending_cue.take();
         if self.refused.as_ref() == Some(&wanted) {
             return None;
         }
         match AudioEngine::start_on(plan.settings, plan.bitrate, Arc::clone(&self.devices)).await {
             Ok((engine, link)) => {
+                if let Some(kind) = cue {
+                    play_cue(&engine, kind);
+                }
                 bridge.attach(link);
                 self.refused = None;
                 self.running = Some(Running {
@@ -152,8 +182,15 @@ impl AudioDriver {
     }
 }
 
+/// Un son perdu (thread de traitement arrêté) est sans conséquence.
+fn play_cue(engine: &AudioEngine, kind: CueKind) {
+    if let Err(error) = engine.play_cue(kind) {
+        tracing::debug!("son d'interface : {error}");
+    }
+}
+
 /// Réglages instantanés : gain, seuil, traitements, micro et casque,
-/// volumes.
+/// volumes, sons d'interface.
 fn apply_values(engine: &mut AudioEngine, wanted: &AudioSettings) -> Result<(), AudioError> {
     let current = engine.settings().clone();
     if wanted.gain != current.gain {
@@ -173,6 +210,12 @@ fn apply_values(engine: &mut AudioEngine, wanted: &AudioSettings) -> Result<(), 
     }
     if wanted.user_volumes != current.user_volumes {
         engine.set_user_volumes(wanted.user_volumes.clone())?;
+    }
+    if wanted.cues != current.cues {
+        engine.set_cues(wanted.cues)?;
+    }
+    if wanted.cue_volume != current.cue_volume {
+        engine.set_cue_volume(wanted.cue_volume)?;
     }
     Ok(())
 }

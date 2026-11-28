@@ -5,6 +5,7 @@ use rusqlite::{OptionalExtension, params};
 
 use super::{SqliteStore, decode, id_from_sql, id_to_sql};
 use crate::auth::login::{BanLookup, UserLookup, UserRecord, UserWriter};
+use crate::rights::HistoryFloor;
 use crate::storage::StoreError;
 
 /// Rôle tel qu'écrit dans la colonne `users.role`.
@@ -23,9 +24,9 @@ fn role_from_sql(text: &str) -> Result<Role, StoreError> {
     }
 }
 
-type UserRow = (i64, Vec<u8>, String, String);
+type UserRow = (i64, Vec<u8>, String, String, i64);
 
-fn user_from_row((id, key, nickname, role): UserRow) -> Result<UserRecord, StoreError> {
+fn user_from_row((id, key, nickname, role, floor): UserRow) -> Result<UserRecord, StoreError> {
     let key: [u8; 32] = decode(
         key.try_into()
             .map_err(|_| "clé publique de taille invalide"),
@@ -35,6 +36,7 @@ fn user_from_row((id, key, nickname, role): UserRow) -> Result<UserRecord, Store
         public_key: PublicKey::from_bytes(key),
         nickname: decode(Nickname::new(nickname))?,
         role: role_from_sql(&role)?,
+        history_floor: HistoryFloor::new(decode(u64::try_from(floor))?),
     })
 }
 
@@ -44,11 +46,19 @@ impl SqliteStore {
         condition: &str,
         value: &dyn rusqlite::ToSql,
     ) -> Result<Option<UserRecord>, StoreError> {
-        let sql = format!("SELECT id, public_key, nickname, role FROM users WHERE {condition}");
+        let sql = format!(
+            "SELECT id, public_key, nickname, role, history_floor FROM users WHERE {condition}"
+        );
         let row: Option<UserRow> = self
             .connection
             .query_row(&sql, [value], |row| {
-                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+                Ok((
+                    row.get(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                    row.get(4)?,
+                ))
             })
             .optional()?;
         row.map(user_from_row).transpose()
@@ -72,9 +82,12 @@ impl UserWriter for SqliteStore {
         nickname: &Nickname,
         now: Timestamp,
     ) -> Result<UserRecord, StoreError> {
-        self.connection.execute(
-            "INSERT INTO users (public_key, nickname, nickname_key, role, created_at, last_seen_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
+        // Plancher d'historique : le dernier message existant à la création.
+        let (id, floor): (i64, i64) = self.connection.query_row(
+            "INSERT INTO users (public_key, nickname, nickname_key, role, created_at, last_seen_at,
+                                history_floor)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?5, (SELECT COALESCE(MAX(id), 0) FROM messages))
+             RETURNING id, history_floor",
             params![
                 key.as_bytes().as_slice(),
                 nickname.as_str(),
@@ -82,12 +95,14 @@ impl UserWriter for SqliteStore {
                 role_to_sql(Role::Member),
                 now.0
             ],
+            |row| Ok((row.get(0)?, row.get(1)?)),
         )?;
         Ok(UserRecord {
-            id: id_from_sql(self.connection.last_insert_rowid())?,
+            id: id_from_sql(id)?,
             public_key: *key,
             nickname: nickname.clone(),
             role: Role::Member,
+            history_floor: HistoryFloor::new(decode(u64::try_from(floor))?),
         })
     }
 

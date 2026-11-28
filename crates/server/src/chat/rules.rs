@@ -1,5 +1,5 @@
 //! Règles du chat en logique pure : pagination de l'historique (F32) et
-//! non-lus (F35).
+//! non-lus (F35, F56).
 
 use disvoice_protocol::{ChatMessage, HistoryState, MessageId};
 
@@ -25,16 +25,19 @@ pub(crate) fn advance_read(current: Option<MessageId>, read: MessageId) -> Optio
 }
 
 /// Un message compte-t-il comme non lu pour `reader` ? Ses propres messages
-/// ne comptent jamais. SQLite applique la même règle dans sa requête de
-/// comptage ; les deux stockages passent les mêmes scénarios de test.
+/// ne comptent jamais, ni ceux antérieurs à son arrivée (sous `floor`),
+/// quel que soit le réglage d'historique du canal (F56). SQLite applique la
+/// même règle dans sa requête de comptage ; les deux stockages passent les
+/// mêmes scénarios de test.
 #[cfg(test)]
 pub(crate) fn is_unread(
     message: MessageId,
     author: disvoice_protocol::UserId,
     reader: disvoice_protocol::UserId,
     last_read: Option<MessageId>,
+    floor: crate::rights::HistoryFloor,
 ) -> bool {
-    author != reader && last_read.is_none_or(|last| message > last)
+    author != reader && floor.admits(message) && last_read.is_none_or(|last| message > last)
 }
 
 #[cfg(test)]
@@ -79,11 +82,17 @@ mod tests {
     }
 
     #[test]
-    fn unread_ignores_own_and_already_read_messages() {
+    fn unread_ignores_own_already_read_and_older_messages() {
+        use crate::rights::HistoryFloor;
         let (me, other) = (UserId::new(1).unwrap(), UserId::new(2).unwrap());
-        assert!(is_unread(id(4), other, me, None));
-        assert!(is_unread(id(4), other, me, Some(id(3))));
-        assert!(!is_unread(id(3), other, me, Some(id(3))));
-        assert!(!is_unread(id(9), me, me, None));
+        let none = HistoryFloor::default();
+        assert!(is_unread(id(4), other, me, None, none));
+        assert!(is_unread(id(4), other, me, Some(id(3)), none));
+        assert!(!is_unread(id(3), other, me, Some(id(3)), none));
+        assert!(!is_unread(id(9), me, me, None, none));
+        // Antérieur à l'arrivée : jamais non lu (F56).
+        let floor = HistoryFloor::new(4);
+        assert!(!is_unread(id(4), other, me, None, floor));
+        assert!(is_unread(id(5), other, me, None, floor));
     }
 }

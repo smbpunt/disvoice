@@ -77,6 +77,8 @@ impl ChannelWriter for MemoryStore {
             name: draft.name.clone(),
             kind: draft.kind,
             position: draft.position,
+            history: draft.history,
+            audience: draft.audience,
         });
         self.sort_layout();
         Ok(id)

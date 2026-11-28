@@ -3,7 +3,7 @@
 use disvoice_protocol::{CategoryId, CategoryInfo, CategoryName, ChannelId, ChannelInfo, Position};
 use rusqlite::params;
 
-use super::layout::kind_to_sql;
+use super::layout::{audience_to_sql, history_to_sql, kind_to_sql};
 use super::{SqliteStore, id_from_sql, id_to_sql};
 use crate::layout::{CategoryWriter, ChannelDraft, ChannelWriter};
 use crate::storage::StoreError;
@@ -53,14 +53,17 @@ impl ChannelWriter for SqliteStore {
         let (kind, bitrate) = kind_to_sql(draft.kind);
         let category = draft.category_id.map(id_to_sql).transpose()?;
         self.connection.execute(
-            "INSERT INTO channels (category_id, name, kind, bitrate_kbps, position)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
+            "INSERT INTO channels (category_id, name, kind, bitrate_kbps, position, history,
+                                   audience)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             params![
                 category,
                 draft.name.as_str(),
                 kind,
                 bitrate,
-                position_to_sql(draft.position)
+                position_to_sql(draft.position),
+                history_to_sql(draft.history),
+                audience_to_sql(draft.audience)
             ],
         )?;
         id_from_sql(self.connection.last_insert_rowid())
@@ -73,14 +76,16 @@ impl ChannelWriter for SqliteStore {
             let category = channel.category_id.map(id_to_sql).transpose()?;
             transaction.execute(
                 "UPDATE channels SET category_id = ?2, name = ?3, kind = ?4,
-                 bitrate_kbps = ?5, position = ?6 WHERE id = ?1",
+                 bitrate_kbps = ?5, position = ?6, history = ?7, audience = ?8 WHERE id = ?1",
                 params![
                     id_to_sql(channel.id)?,
                     category,
                     channel.name.as_str(),
                     kind,
                     bitrate,
-                    position_to_sql(channel.position)
+                    position_to_sql(channel.position),
+                    history_to_sql(channel.history),
+                    audience_to_sql(channel.audience)
                 ],
             )?;
         }
@@ -100,7 +105,7 @@ impl ChannelWriter for SqliteStore {
 mod tests {
     use super::*;
     use crate::server_info::LayoutStore;
-    use disvoice_protocol::{Bitrate, ChannelKind, ChannelName};
+    use disvoice_protocol::{Bitrate, ChannelAudience, ChannelKind, ChannelName, HistoryMode};
 
     #[test]
     fn categories_and_channels_are_written_and_deleted() {
@@ -115,6 +120,8 @@ mod tests {
                 bitrate: Bitrate::DEFAULT,
             },
             position: Position(0),
+            history: HistoryMode::default(),
+            audience: ChannelAudience::default(),
         };
         let channel = store.insert_channel(&draft).unwrap();
         let mut info = store.layout().unwrap().channels[0].clone();
@@ -123,6 +130,8 @@ mod tests {
             bitrate: Bitrate::from_kbps(128).unwrap(),
         };
         info.category_id = None;
+        info.history = HistoryMode::Full;
+        info.audience = ChannelAudience::Admins;
         store.save_channels(&[info.clone()]).unwrap();
         assert_eq!(store.layout().unwrap().channels, [info]);
         store.delete_category(category).unwrap();

@@ -9,7 +9,7 @@ use crate::audio::codec::{VoiceDecoder, VoiceEncoder};
 use crate::audio::device::{CaptureSink, InputDevices, OutputDevices, PlaybackSource};
 use crate::audio::fake_device::{FakeDevices, FakeStream};
 use crate::audio::test_signals::{rising_zero_crossings, rms, sine_at, white_noise};
-use crate::audio::{DeviceChoice, FRAME_SAMPLES, MuteState};
+use crate::audio::{CueVolume, DeviceChoice, FRAME_SAMPLES, MuteState};
 
 const TICK: Duration = Duration::from_millis(10);
 
@@ -328,4 +328,83 @@ fn the_worker_stops_on_command_or_when_the_engine_is_gone() {
     let (orphan, _) = mpsc::unbounded_channel();
     drop(std::mem::replace(&mut orphaned.commands, orphan));
     assert_eq!(orphaned.worker.step(), Flow::Stop);
+
+    // Arrêt après le son (F58) : il va au bout, le micro n'est plus écouté.
+    let mut finishing = rig(plain_settings(), SAMPLE_RATE, 1);
+    finishing
+        .commands
+        .send(Command::Cue(CueKind::Left))
+        .unwrap();
+    finishing.commands.send(Command::Finish).unwrap();
+    let voice = sine_at(440.0, 0.3, 480, SAMPLE_RATE);
+    let mut steps = 0;
+    while finishing.worker.step() == Flow::Continue {
+        finishing.mic.write(&voice, identity);
+        finishing.clock.advance(TICK);
+        finishing.speaker.fill(&mut [0.0; 480], identity);
+        steps += 1;
+    }
+    assert!((15..30).contains(&steps), "{steps} étapes");
+    assert!(finishing.sent().is_empty());
+}
+
+/// Lance un son puis fait tourner 300 ms, micro silencieux. Rend ce qui a
+/// été joué et le nombre de trames envoyées.
+fn cue_heard(rig: &mut Rig, kind: CueKind) -> (Vec<f32>, usize) {
+    rig.sent();
+    rig.played.clear();
+    rig.commands.send(Command::Cue(kind)).unwrap();
+    for _ in 0..30 {
+        rig.tick(&[0.0; 480]);
+    }
+    (std::mem::take(&mut rig.played), rig.sent().len())
+}
+
+/// F59 : le son est mixé localement et ne rejoint jamais la chaîne
+/// d'émission : ni niveau du micro, ni activation vocale, ni trame, avec
+/// ou sans annulation d'écho (dont il est la référence).
+#[test]
+fn a_cue_is_played_locally_and_never_sent() {
+    for echo_cancellation in [Toggle::Off, Toggle::On] {
+        let settings = AudioSettings {
+            echo_cancellation,
+            ..plain_settings()
+        };
+        let mut rig = rig(settings, SAMPLE_RATE, 1);
+        for kind in [CueKind::Joined, CueKind::Left] {
+            let (played, sent) = cue_heard(&mut rig, kind);
+            assert!(rms(&played) > 0.05, "{}", rms(&played));
+            assert_eq!(sent, 0, "{kind:?}");
+            assert_eq!(*rig.speaking.borrow(), SpeakingState::Silent);
+            assert!(rig.level.borrow().dbfs() < -90.0);
+        }
+    }
+}
+
+/// F60 : case décochée ou casque coupé, aucun son ; le volume s'applique.
+#[test]
+fn no_cue_when_cues_are_off_or_deafened() {
+    let mut rig = rig(plain_settings(), SAMPLE_RATE, 1);
+    rig.commands
+        .send(Command::CuesEnabled(Toggle::Off))
+        .unwrap();
+    assert_eq!(rms(&cue_heard(&mut rig, CueKind::Joined).0), 0.0);
+    rig.commands.send(Command::CuesEnabled(Toggle::On)).unwrap();
+    rig.commands
+        .send(Command::Mute(MuteState::Deafened))
+        .unwrap();
+    assert_eq!(rms(&cue_heard(&mut rig, CueKind::Left).0), 0.0);
+    rig.commands
+        .send(Command::Mute(MuteState::MicMuted))
+        .unwrap();
+    let low = CueVolume::from_percent(10).unwrap();
+    rig.commands.send(Command::CueVolume(low)).unwrap();
+    let quiet = rms(&cue_heard(&mut rig, CueKind::Left).0);
+    let normal = CueVolume::default();
+    rig.commands.send(Command::CueVolume(normal)).unwrap();
+    let loud = rms(&cue_heard(&mut rig, CueKind::Left).0);
+    assert!(
+        quiet > 0.0 && (loud / quiet - 5.0).abs() < 0.01,
+        "{quiet} / {loud}"
+    );
 }

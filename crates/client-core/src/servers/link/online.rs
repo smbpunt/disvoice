@@ -253,6 +253,7 @@ impl Online<'_> {
             | ErrorCode::AlreadyAuthenticated
             | ErrorCode::AuthenticationFailed
             | ErrorCode::WrongPassword
+            | ErrorCode::PasswordRequired
             | ErrorCode::NicknameTaken
             | ErrorCode::Banned { .. }
             | ErrorCode::ServerFull

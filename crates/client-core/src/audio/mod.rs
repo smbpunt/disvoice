@@ -3,7 +3,8 @@
 //! Émission : capture → gain → annulation d'écho → réduction de bruit →
 //! détection de voix → Opus → [`OutgoingFrame`]. Réception :
 //! [`IncomingFrame`] → tampon de gigue par locuteur → Opus (avec masquage
-//! des pertes) → volume par utilisateur → mixage → lecture.
+//! des pertes) → volume par utilisateur → mixage (avec les sons
+//! d'interface, joués localement) → lecture.
 //!
 //! En interne, tout est mono à 48 kHz, en blocs de 10 ms (annulation d'écho,
 //! réduction de bruit, détection de voix) et en trames de 20 ms (Opus).
@@ -15,6 +16,7 @@ mod capture;
 mod clock;
 mod codec;
 mod cpal_device;
+mod cue;
 mod denoise;
 mod device;
 mod echo;
@@ -33,6 +35,9 @@ pub(crate) mod test_signals;
 mod vad;
 mod worker;
 
+pub use cue::CueKind;
+#[cfg(test)]
+pub(crate) use cue::{CUE_SAMPLES, waveform};
 pub use device::DeviceInfo;
 pub(crate) use device::Devices;
 #[cfg(test)]
@@ -41,7 +46,7 @@ pub use engine::{AudioEngine, VoiceLink};
 pub(crate) use engine::{list_devices, system_devices};
 pub use level::Level;
 pub use settings::{
-    AudioSettings, DeviceChoice, MicGain, MuteState, Toggle, UserVolume, VoiceThreshold,
+    AudioSettings, CueVolume, DeviceChoice, MicGain, MuteState, Toggle, UserVolume, VoiceThreshold,
 };
 
 use crate::voice::{IncomingFrame, OutgoingFrame, SAMPLES_PER_FRAME};

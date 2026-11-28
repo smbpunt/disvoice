@@ -48,6 +48,8 @@ fn layout() -> (Vec<CategoryInfo>, Vec<ChannelInfo>) {
             bitrate: Bitrate::DEFAULT,
         },
         position: Position(0),
+        history: HistoryMode::SinceJoin,
+        audience: ChannelAudience::Admins,
     }];
     (categories, channels)
 }
@@ -99,6 +101,14 @@ fn all_client_messages() -> Vec<ClientMessage> {
         SetChannelBitrate {
             channel_id: channel(2),
             bitrate: Bitrate::from_kbps(96).unwrap(),
+        },
+        SetChannelHistory {
+            channel_id: channel(2),
+            history: HistoryMode::Full,
+        },
+        SetChannelAudience {
+            channel_id: channel(2),
+            audience: ChannelAudience::Admins,
         },
         JoinVoice {
             channel_id: channel(2),
@@ -182,7 +192,7 @@ fn all_server_messages() -> Vec<ServerMessage> {
         Welcome {
             user_id: user(1),
             role: Role::Admin,
-            server: snapshot,
+            server: snapshot.clone(),
         },
         Ack {
             request_id: RequestId(7),
@@ -217,6 +227,9 @@ fn all_server_messages() -> Vec<ServerMessage> {
         },
         ServerAccessChanged {
             access: ServerAccess::Public,
+        },
+        ViewRefreshed {
+            server: snapshot.clone(),
         },
         LayoutChanged {
             categories,
@@ -323,6 +336,22 @@ fn channel_kind_shape() {
     let (_, channels) = layout();
     let value: Value = serde_json::to_value(&channels[0]).unwrap();
     assert_eq!(value["kind"], json!({"type": "voice", "bitrate": 64}));
+}
+
+#[test]
+fn channel_policies_shape() {
+    let (_, channels) = layout();
+    let value: Value = serde_json::to_value(&channels[0]).unwrap();
+    assert_eq!(value["history"], json!("since_join"));
+    assert_eq!(value["audience"], json!("admins"));
+    assert_eq!(HistoryMode::default(), HistoryMode::SinceJoin);
+    assert_eq!(ChannelAudience::default(), ChannelAudience::Everyone);
+    let error = ServerMessage::Error {
+        request_id: None,
+        error: ErrorCode::PasswordRequired,
+    };
+    let value: Value = serde_json::to_value(&error).unwrap();
+    assert_eq!(value["error"], json!({"code": "password_required"}));
 }
 
 #[test]

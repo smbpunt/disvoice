@@ -1,9 +1,13 @@
 //! Chaque scénario tourne sur les deux stockages : mémoire et SQLite.
 
-use disvoice_protocol::{ChannelKind, ChannelName, Nickname, Position, PublicKey};
+mod policies;
+
+use disvoice_protocol::{
+    ChannelAudience, ChannelKind, ChannelName, HistoryMode, Nickname, Position, PublicKey, Role,
+};
 
 use super::*;
-use crate::auth::login::UserWriter;
+use crate::auth::login::{UserRecord, UserWriter};
 use crate::layout::{ChannelDraft, ChannelWriter};
 use crate::storage::SqliteStore;
 use crate::storage::memory::MemoryStore;
@@ -14,58 +18,82 @@ impl<S: ChannelLookup + MessageReader + MessageWriter + ReadStateStore> Store fo
 trait Setup: Store + UserWriter + ChannelWriter {}
 impl<S: Store + UserWriter + ChannelWriter> Setup for S {}
 
-/// Deux utilisateurs (alice, bob) et deux canaux.
-fn prepare<S: Setup>(store: &mut S) -> (UserId, UserId, ChannelId, ChannelId) {
-    let mut user = |key: u8, name: &str| {
-        store
-            .create_user(
-                &PublicKey::from_bytes([key; 32]),
-                &Nickname::new(name).unwrap(),
-                Timestamp(0),
-            )
-            .unwrap()
-            .id
-    };
-    let (alice, bob) = (user(1, "alice"), user(2, "bob"));
-    let mut channel = |name: &str| {
-        let draft = ChannelDraft {
-            category_id: None,
-            name: ChannelName::new(name).unwrap(),
-            kind: ChannelKind::Text,
-            position: Position(0),
-        };
-        store.insert_channel(&draft).unwrap()
-    };
-    (alice, bob, channel("un"), channel("deux"))
+fn create_user<S: Setup>(store: &mut S, key: u8, name: &str) -> UserRecord {
+    store
+        .create_user(
+            &PublicKey::from_bytes([key; 32]),
+            &Nickname::new(name).unwrap(),
+            Timestamp(0),
+        )
+        .unwrap()
 }
 
-fn post<S: Store>(store: &mut S, author: UserId, channel: ChannelId, text: &str) -> ChatMessage {
-    let draft = MessageDraft {
-        channel_id: channel,
-        author_id: author,
-        body: MessageBody::new(text).unwrap(),
-        created_at: Timestamp(1_000),
+fn create_channel<S: Setup>(
+    store: &mut S,
+    name: &str,
+    history: HistoryMode,
+    audience: ChannelAudience,
+) -> ChannelId {
+    let draft = ChannelDraft {
+        category_id: None,
+        name: ChannelName::new(name).unwrap(),
+        kind: ChannelKind::Text,
+        position: Position(0),
+        history,
+        audience,
     };
-    send(store, &draft).unwrap()
+    store.insert_channel(&draft).unwrap()
+}
+
+/// Deux utilisateurs (alice, bob) et deux canaux publics.
+fn prepare<S: Setup>(store: &mut S) -> (UserId, UserId, ChannelId, ChannelId) {
+    let (alice, bob) = (create_user(store, 1, "alice"), create_user(store, 2, "bob"));
+    let public = |store: &mut S, name| {
+        create_channel(
+            store,
+            name,
+            HistoryMode::default(),
+            ChannelAudience::Everyone,
+        )
+    };
+    let (un, deux) = (public(store, "un"), public(store, "deux"));
+    (alice.id, bob.id, un, deux)
+}
+
+fn viewer(role: Role, floor: HistoryFloor) -> Viewer {
+    Viewer {
+        role,
+        history_floor: floor,
+    }
 }
 
 fn member(user_id: UserId) -> Requester {
     Requester {
         user_id,
-        role: Role::Member,
+        viewer: viewer(Role::Member, HistoryFloor::default()),
     }
 }
 
 fn admin(user_id: UserId) -> Requester {
     Requester {
         user_id,
-        role: Role::Admin,
+        viewer: viewer(Role::Admin, HistoryFloor::default()),
     }
+}
+
+fn post<S: Store>(store: &mut S, author: Requester, channel: ChannelId, text: &str) -> ChatMessage {
+    let draft = MessageDraft {
+        channel_id: channel,
+        author_id: author.user_id,
+        body: MessageBody::new(text).unwrap(),
+        created_at: Timestamp(1_000),
+    };
+    send(store, author.viewer, &draft).unwrap()
 }
 
 fn messages_are_signed_and_editable_by_their_author<S: Setup>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
-    let sent = post(&mut store, alice, channel, "bonjour");
+    let sent = post(&mut store, member(alice), channel, "bonjour");
     assert_eq!(sent.author_nickname.as_str(), "alice");
     assert_eq!(sent.created_at, Timestamp(1_000));
     assert_eq!(sent.edited_at, None);
@@ -75,23 +103,20 @@ fn messages_are_signed_and_editable_by_their_author<S: Setup>(mut store: S) {
     let edited = edit(&mut store, member(alice), sent.id, &body, Timestamp(2_000)).unwrap();
     assert_eq!(edited.body, body);
     assert_eq!(edited.edited_at, Some(Timestamp(2_000)));
-    let unknown = ChannelId::new(99).unwrap();
     let draft = MessageDraft {
-        channel_id: unknown,
-        ..MessageDraft {
-            channel_id: channel,
-            author_id: alice,
-            body,
-            created_at: Timestamp(0),
-        }
+        channel_id: ChannelId::new(99).unwrap(),
+        author_id: alice,
+        body,
+        created_at: Timestamp(0),
     };
-    assert!(matches!(send(&mut store, &draft), Err(ChatError::NotFound)));
+    let unknown = send(&mut store, member(alice).viewer, &draft);
+    assert!(matches!(unknown, Err(ChatError::NotFound)));
 }
 
 fn deletion_by_author_or_admin<S: Setup>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
-    let first = post(&mut store, alice, channel, "un");
-    let second = post(&mut store, alice, channel, "deux");
+    let first = post(&mut store, member(alice), channel, "un");
+    let second = post(&mut store, member(alice), channel, "deux");
     let error = delete(&mut store, member(bob), first.id).unwrap_err();
     assert!(matches!(error, ChatError::Forbidden(_)));
     assert_eq!(
@@ -102,28 +127,29 @@ fn deletion_by_author_or_admin<S: Setup>(mut store: S) {
     let error = delete(&mut store, admin(bob), second.id).unwrap_err();
     assert!(matches!(error, ChatError::NotFound));
     // Un identifiant supprimé n'est jamais réutilisé.
-    assert!(post(&mut store, alice, channel, "trois").id > second.id);
+    assert!(post(&mut store, member(alice), channel, "trois").id > second.id);
 }
 
 fn history_pages_go_backwards_by_fifty<S: Setup>(mut store: S) {
     let (alice, _, channel, other) = prepare(&mut store);
-    post(&mut store, alice, other, "ailleurs");
+    post(&mut store, member(alice), other, "ailleurs");
     let sent: Vec<MessageId> = (0..120)
-        .map(|i| post(&mut store, alice, channel, &format!("m{i}")).id)
+        .map(|i| post(&mut store, member(alice), channel, &format!("m{i}")).id)
         .collect();
-    let (first, state) = history(&store, channel, None).unwrap();
+    let reader = member(alice).viewer;
+    let (first, state) = history(&store, reader, channel, None).unwrap();
     assert_eq!(state, HistoryState::More);
     assert_eq!(first.len(), 50);
     assert_eq!(first[0].id, sent[119]);
-    let (second, state) = history(&store, channel, Some(first[49].id)).unwrap();
+    let (second, state) = history(&store, reader, channel, Some(first[49].id)).unwrap();
     assert_eq!((second.len(), state), (50, HistoryState::More));
     assert_eq!(second[0].id, sent[69]);
-    let (third, state) = history(&store, channel, Some(second[49].id)).unwrap();
+    let (third, state) = history(&store, reader, channel, Some(second[49].id)).unwrap();
     assert_eq!((third.len(), state), (20, HistoryState::Complete));
     assert_eq!(third[19].id, sent[0]);
     let unknown = ChannelId::new(99).unwrap();
     assert!(matches!(
-        history(&store, unknown, None),
+        history(&store, reader, unknown, None),
         Err(ChatError::NotFound)
     ));
 }
@@ -131,27 +157,28 @@ fn history_pages_go_backwards_by_fifty<S: Setup>(mut store: S) {
 fn unread_counts_follow_mark_read<S: Setup>(mut store: S) {
     let (alice, bob, channel, other) = prepare(&mut store);
     let ids: Vec<MessageId> = (0..3)
-        .map(|i| post(&mut store, alice, channel, &format!("m{i}")).id)
+        .map(|i| post(&mut store, member(alice), channel, &format!("m{i}")).id)
         .collect();
-    post(&mut store, bob, channel, "de bob");
-    let elsewhere = post(&mut store, alice, other, "ailleurs").id;
+    post(&mut store, member(bob), channel, "de bob");
+    let elsewhere = post(&mut store, member(alice), other, "ailleurs").id;
     let count = |channel_id, count| UnreadCount { channel_id, count };
+    let none = HistoryFloor::default();
     assert_eq!(
-        store.unread_counts(bob).unwrap(),
+        store.unread_counts(bob, none).unwrap(),
         [count(channel, 3), count(other, 1)]
     );
-    assert!(store.unread_counts(alice).unwrap() == [count(channel, 1)]);
-    mark_read(&mut store, bob, channel, ids[1]).unwrap();
+    assert!(store.unread_counts(alice, none).unwrap() == [count(channel, 1)]);
+    mark_read(&mut store, member(bob), channel, ids[1]).unwrap();
     // Revenir en arrière ne fait pas réapparaître de non-lus.
-    mark_read(&mut store, bob, channel, ids[0]).unwrap();
+    mark_read(&mut store, member(bob), channel, ids[0]).unwrap();
     assert_eq!(
-        store.unread_counts(bob).unwrap(),
+        store.unread_counts(bob, none).unwrap(),
         [count(channel, 1), count(other, 1)]
     );
-    let error = mark_read(&mut store, bob, channel, elsewhere).unwrap_err();
+    let error = mark_read(&mut store, member(bob), channel, elsewhere).unwrap_err();
     assert!(matches!(error, ChatError::NotFound));
-    mark_read(&mut store, bob, other, elsewhere).unwrap();
-    assert_eq!(store.unread_counts(bob).unwrap(), [count(channel, 1)]);
+    mark_read(&mut store, member(bob), other, elsewhere).unwrap();
+    assert_eq!(store.unread_counts(bob, none).unwrap(), [count(channel, 1)]);
 }
 
 fn sqlite() -> SqliteStore {

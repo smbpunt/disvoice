@@ -62,14 +62,15 @@ pub(crate) fn for_stop(
             expected: *expected,
             presented: *presented,
         })),
-        StopReason::Refused(disvoice_protocol::ErrorCode::WrongPassword) => {
-            Some(Modal::Password(PasswordPrompt {
-                server,
-                address: address.clone(),
-                password: FieldText::written("", revisions),
-                error: None,
-            }))
-        }
+        StopReason::Refused(
+            disvoice_protocol::ErrorCode::WrongPassword
+            | disvoice_protocol::ErrorCode::PasswordRequired,
+        ) => Some(Modal::Password(PasswordPrompt {
+            server,
+            address: address.clone(),
+            password: FieldText::written("", revisions),
+            error: None,
+        })),
         StopReason::Removed
         | StopReason::Kicked
         | StopReason::Banned(_)

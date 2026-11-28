@@ -1,12 +1,16 @@
 //! Sous-commande `channels` : affichage du serveur et gestion des
-//! catégories et canaux (F10–F13, F26 ; admins pour les modifications).
+//! catégories et canaux (F10–F13, F26, F53, F73 ; admins pour les
+//! modifications).
 
 use std::path::Path;
 
 use anyhow::Context;
-use clap::Subcommand;
+use clap::{Subcommand, ValueEnum};
 use disvoice_client_core::{Connection, ServerState};
-use disvoice_protocol::{Bitrate, CategoryName, ChannelKind, ChannelName, ChannelType, Position};
+use disvoice_protocol::{
+    Bitrate, CategoryName, ChannelAudience, ChannelKind, ChannelName, ChannelType, HistoryMode,
+    Position,
+};
 
 use crate::ServerArgs;
 use crate::online::{id, with_connection};
@@ -97,6 +101,56 @@ pub(crate) enum ChannelEdit {
         /// Débit en kbit/s.
         kbps: u32,
     },
+    /// Règle l'historique d'un canal (F53).
+    SetHistory {
+        /// Identifiant du canal.
+        channel: u64,
+        /// Complet, ou depuis l'arrivée de chacun.
+        history: HistoryArg,
+    },
+    /// Réserve un canal aux admins ou le rend à tous (F73).
+    SetAudience {
+        /// Identifiant du canal.
+        channel: u64,
+        /// Tous, ou admins seulement.
+        audience: AudienceArg,
+    },
+}
+
+/// Historique d'un canal, en argument.
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub(crate) enum HistoryArg {
+    /// Tout l'historique.
+    Full,
+    /// Les messages postés après l'arrivée de chacun.
+    SinceJoin,
+}
+
+impl From<HistoryArg> for HistoryMode {
+    fn from(history: HistoryArg) -> Self {
+        match history {
+            HistoryArg::Full => HistoryMode::Full,
+            HistoryArg::SinceJoin => HistoryMode::SinceJoin,
+        }
+    }
+}
+
+/// Accès d'un canal, en argument.
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub(crate) enum AudienceArg {
+    /// Tous les utilisateurs.
+    Everyone,
+    /// Les admins seulement.
+    Admins,
+}
+
+impl From<AudienceArg> for ChannelAudience {
+    fn from(audience: AudienceArg) -> Self {
+        match audience {
+            AudienceArg::Everyone => ChannelAudience::Everyone,
+            AudienceArg::Admins => ChannelAudience::Admins,
+        }
+    }
 }
 
 /// Exécute la sous-commande sur le serveur.
@@ -170,6 +224,12 @@ async fn edit_channel(connection: &mut Connection, command: ChannelEdit) -> anyh
                 .set_channel_bitrate(id(channel)?, bitrate)
                 .await?)
         }
+        ChannelEdit::SetHistory { channel, history } => Ok(connection
+            .set_channel_history(id(channel)?, history.into())
+            .await?),
+        ChannelEdit::SetAudience { channel, audience } => Ok(connection
+            .set_channel_audience(id(channel)?, audience.into())
+            .await?),
     }
 }
 
@@ -189,8 +249,16 @@ fn print_server(state: &ServerState) {
             ChannelKind::Voice { bitrate } => format!("vocal {} kbit/s", bitrate.kbps()),
             ChannelKind::Text => "texte".to_owned(),
         };
+        let history = match channel.history {
+            HistoryMode::Full => "historique complet",
+            HistoryMode::SinceJoin => "depuis l'arrivée",
+        };
+        let audience = match channel.audience {
+            ChannelAudience::Everyone => "",
+            ChannelAudience::Admins => ", réservé aux admins",
+        };
         println!(
-            "  [{category}] #{} {} ({kind}) — {} non-lu(s)",
+            "  [{category}] #{} {} ({kind}, {history}{audience}) — {} non-lu(s)",
             channel.id,
             channel.name,
             state.unread(channel.id)

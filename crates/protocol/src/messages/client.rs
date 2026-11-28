@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::types::binary::{AdminToken, PublicKey, Signature};
 use crate::types::ids::{CategoryId, ChannelId, MessageId, UserId};
-use crate::types::model::{ChannelType, Role, SpeakingState};
+use crate::types::model::{ChannelAudience, ChannelType, HistoryMode, Role, SpeakingState};
 use crate::types::text::{
     CategoryName, ChannelName, IceCandidateLine, MessageBody, Nickname, ServerName, ServerPassword,
     SessionDescription,
@@ -111,6 +111,20 @@ pub enum ClientMessage {
         channel_id: ChannelId,
         /// Nouveau débit.
         bitrate: Bitrate,
+    },
+    /// Règle l'historique d'un canal (F53, F57).
+    SetChannelHistory {
+        /// Canal visé.
+        channel_id: ChannelId,
+        /// Nouveau réglage.
+        history: HistoryMode,
+    },
+    /// Réserve un canal aux admins ou le rend à tous (F73).
+    SetChannelAudience {
+        /// Canal visé.
+        channel_id: ChannelId,
+        /// Nouveau réglage.
+        audience: ChannelAudience,
     },
 
     // --- Vocal ---

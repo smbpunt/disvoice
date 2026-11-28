@@ -1,4 +1,5 @@
-//! Réglages audio (F20, F22, F23) et fiche d'un utilisateur (F24).
+//! Réglages audio (F20, F22, F23), sons d'interface (F60) et fiche d'un
+//! utilisateur (F24).
 
 use disvoice_client_core::app::{DeviceOption, DevicesView, Intent, SettingsView, UserCardView};
 use gpui::{Div, ParentElement as _, SharedString, Styled as _, div, rgb};
@@ -36,6 +37,14 @@ pub(crate) fn render(settings: &SettingsView, ctx: &Ctx) -> Div {
             Intent::ToggleEchoCancellation,
             ctx,
         ))
+        .child(toggle(
+            "cues",
+            "Sons d'interface",
+            settings.cues,
+            Intent::ToggleCues,
+            ctx,
+        ))
+        .child(slider(&settings.cue_volume, "cue-volume", ctx))
         .child(buttons().child(button(
             "close-settings",
             "Fermer",

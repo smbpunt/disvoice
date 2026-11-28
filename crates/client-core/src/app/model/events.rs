@@ -7,6 +7,7 @@ use super::super::command::Command;
 use super::super::panels::Panel;
 use super::super::states::ServerStates;
 use super::chat::mark_read;
+use super::voice::{VoiceMove, presence_cue};
 use super::{AppModel, Slot};
 use crate::servers::{ConnectionStatus, ServerEvent, ServerEventKind, ServerId};
 use crate::state::ServerState;
@@ -84,7 +85,9 @@ impl AppModel {
                 self.message_deleted(server, *message_id);
                 Vec::new()
             }
-            ServerMessage::LayoutChanged { .. } => self.layout_changed(server, states),
+            ServerMessage::LayoutChanged { .. } | ServerMessage::ViewRefreshed { .. } => {
+                self.layout_changed(server, states)
+            }
             ServerMessage::RoleChanged { user_id, role } => {
                 self.role_changed(server, *user_id, *role, states);
                 Vec::new()
@@ -92,6 +95,26 @@ impl AppModel {
             ServerMessage::UserDisconnected { user_id } => {
                 self.user_left(server, *user_id);
                 Vec::new()
+            }
+            ServerMessage::VoiceJoined {
+                user_id,
+                channel_id,
+            } => {
+                let movement = VoiceMove::Arrived {
+                    user: *user_id,
+                    channel: *channel_id,
+                };
+                presence_cue(server, movement, states)
+            }
+            ServerMessage::VoiceLeft {
+                user_id,
+                channel_id,
+            } => {
+                let movement = VoiceMove::Departed {
+                    user: *user_id,
+                    channel: *channel_id,
+                };
+                presence_cue(server, movement, states)
             }
             ServerMessage::Hello { .. }
             | ServerMessage::Welcome { .. }
@@ -102,8 +125,6 @@ impl AppModel {
             | ServerMessage::ServerRenamed { .. }
             | ServerMessage::ServerAccessChanged { .. }
             | ServerMessage::MessageEdited { .. }
-            | ServerMessage::VoiceJoined { .. }
-            | ServerMessage::VoiceLeft { .. }
             | ServerMessage::SpeakingChanged { .. }
             | ServerMessage::SdpOffer { .. }
             | ServerMessage::SdpAnswer { .. }

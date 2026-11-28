@@ -1,4 +1,4 @@
-//! Réglages audio personnels (F20–F24) : valeurs bornées, validées à la
+//! Réglages audio personnels (F20–F24, F60) : valeurs bornées, validées à la
 //! construction, et leur ensemble sérialisable pour être persisté par
 //! l'interface.
 
@@ -151,8 +151,57 @@ impl From<UserVolume> for u16 {
     }
 }
 
-/// Étage de traitement activé ou non (réduction de bruit, annulation
-/// d'écho, F23).
+/// Volume des sons d'interface (F60), de 0 à 100 %, 50 % par défaut.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(try_from = "u16", into = "u16")]
+pub struct CueVolume(u16);
+
+impl CueVolume {
+    /// Volume maximal, en pourcentage.
+    pub const MAX_PERCENT: u16 = 100;
+
+    /// Construit un volume ; refuse plus de 100 %.
+    pub fn from_percent(percent: u16) -> Result<Self, AudioError> {
+        if percent <= Self::MAX_PERCENT {
+            Ok(Self(percent))
+        } else {
+            Err(AudioError::OutOfRange("volume des sons d'interface"))
+        }
+    }
+
+    /// Valeur en pourcentage.
+    pub fn percent(self) -> u16 {
+        self.0
+    }
+
+    /// Facteur multiplicatif correspondant.
+    pub(crate) fn factor(self) -> f32 {
+        f32::from(self.0) / 100.0
+    }
+}
+
+impl Default for CueVolume {
+    fn default() -> Self {
+        Self(50)
+    }
+}
+
+impl TryFrom<u16> for CueVolume {
+    type Error = AudioError;
+
+    fn try_from(percent: u16) -> Result<Self, AudioError> {
+        Self::from_percent(percent)
+    }
+}
+
+impl From<CueVolume> for u16 {
+    fn from(volume: CueVolume) -> u16 {
+        volume.0
+    }
+}
+
+/// Étage ou fonction activé ou non (réduction de bruit, annulation d'écho,
+/// F23 ; sons d'interface, F60).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Toggle {
@@ -228,6 +277,10 @@ pub struct AudioSettings {
     pub echo_cancellation: Toggle,
     /// Micro et casque (F21).
     pub mute: MuteState,
+    /// Sons d'interface du canal vocal (F58, F60).
+    pub cues: Toggle,
+    /// Volume des sons d'interface (F60).
+    pub cue_volume: CueVolume,
     /// Volume par utilisateur du serveur où l'on parle (F24) ; absent :
     /// 100 %. Les identifiants étant propres à un serveur, l'interface
     /// garde une table par serveur.
@@ -254,6 +307,9 @@ mod tests {
         assert!(VoiceThreshold::from_dbfs(1.0).is_err());
         assert!(UserVolume::from_percent(200).is_ok());
         assert!(UserVolume::from_percent(201).is_err());
+        assert!(CueVolume::from_percent(100).is_ok());
+        assert!(CueVolume::from_percent(101).is_err());
+        assert_eq!(CueVolume::from_percent(25).unwrap().factor(), 0.25);
         assert_eq!(UserVolume::from_percent(50).unwrap().factor(), 0.5);
         assert!((MicGain::from_db(6.0).unwrap().factor() - 1.995).abs() < 0.01);
     }
@@ -272,6 +328,8 @@ mod tests {
             gain: MicGain::from_db(-3.5).unwrap(),
             noise_suppression: Toggle::Off,
             mute: MuteState::Deafened,
+            cues: Toggle::Off,
+            cue_volume: CueVolume::from_percent(80).unwrap(),
             ..AudioSettings::default()
         };
         let user = UserId::new(7).unwrap();
@@ -293,5 +351,8 @@ mod tests {
         let partial: AudioSettings = serde_json::from_str("{\"mute\":\"mic_muted\"}").unwrap();
         assert_eq!(partial.mute, MuteState::MicMuted);
         assert_eq!(partial.threshold, VoiceThreshold::default());
+        assert_eq!(partial.cues, Toggle::On);
+        assert_eq!(partial.cue_volume, CueVolume::default());
+        assert!(serde_json::from_str::<AudioSettings>("{\"cue_volume\":101}").is_err());
     }
 }

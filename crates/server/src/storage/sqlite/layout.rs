@@ -1,7 +1,8 @@
 //! Catégories et canaux.
 
 use disvoice_protocol::{
-    Bitrate, CategoryInfo, CategoryName, ChannelInfo, ChannelKind, ChannelName, Position,
+    Bitrate, CategoryInfo, CategoryName, ChannelAudience, ChannelInfo, ChannelKind, ChannelName,
+    HistoryMode, Position,
 };
 use rusqlite::{Connection, params};
 
@@ -35,6 +36,64 @@ fn kind_from_sql(kind: &str, bitrate: Option<u32>) -> Result<ChannelKind, StoreE
             "canal de type {other} incohérent"
         ))),
     }
+}
+
+/// Historique tel qu'écrit dans la colonne `channels.history`.
+pub(super) fn history_to_sql(history: HistoryMode) -> &'static str {
+    match history {
+        HistoryMode::Full => "full",
+        HistoryMode::SinceJoin => "since_join",
+    }
+}
+
+pub(super) fn history_from_sql(text: &str) -> Result<HistoryMode, StoreError> {
+    match text {
+        "full" => Ok(HistoryMode::Full),
+        "since_join" => Ok(HistoryMode::SinceJoin),
+        other => Err(StoreError::Corrupt(format!("historique inconnu : {other}"))),
+    }
+}
+
+/// Accès tel qu'écrit dans la colonne `channels.audience`.
+pub(super) fn audience_to_sql(audience: ChannelAudience) -> &'static str {
+    match audience {
+        ChannelAudience::Everyone => "everyone",
+        ChannelAudience::Admins => "admins",
+    }
+}
+
+pub(super) fn audience_from_sql(text: &str) -> Result<ChannelAudience, StoreError> {
+    match text {
+        "everyone" => Ok(ChannelAudience::Everyone),
+        "admins" => Ok(ChannelAudience::Admins),
+        other => Err(StoreError::Corrupt(format!("accès inconnu : {other}"))),
+    }
+}
+
+/// Ligne lue dans `channels` : identifiant, catégorie, nom, type, débit,
+/// position, historique, accès.
+type ChannelRow = (
+    i64,
+    Option<i64>,
+    String,
+    String,
+    Option<u32>,
+    i64,
+    String,
+    String,
+);
+
+fn channel_from_row(row: ChannelRow) -> Result<ChannelInfo, StoreError> {
+    let (id, category, name, kind, bitrate, position, history, audience) = row;
+    Ok(ChannelInfo {
+        id: id_from_sql(id)?,
+        category_id: category.map(id_from_sql).transpose()?,
+        name: decode(ChannelName::new(name))?,
+        kind: kind_from_sql(&kind, bitrate)?,
+        position: position_from_sql(position)?,
+        history: history_from_sql(&history)?,
+        audience: audience_from_sql(&audience)?,
+    })
 }
 
 fn insert_channels(
@@ -101,31 +160,24 @@ impl SqliteStore {
 
     fn channels(&self) -> Result<Vec<ChannelInfo>, StoreError> {
         let mut statement = self.connection.prepare(
-            "SELECT c.id, c.category_id, c.name, c.kind, c.bitrate_kbps, c.position
+            "SELECT c.id, c.category_id, c.name, c.kind, c.bitrate_kbps, c.position,
+                    c.history, c.audience
              FROM channels c LEFT JOIN categories k ON k.id = c.category_id
              ORDER BY k.position IS NOT NULL, k.position, k.id, c.position, c.id",
         )?;
         let rows = statement.query_map([], |row| {
             Ok((
-                row.get::<_, i64>(0)?,
-                row.get::<_, Option<i64>>(1)?,
-                row.get::<_, String>(2)?,
-                row.get::<_, String>(3)?,
-                row.get::<_, Option<u32>>(4)?,
-                row.get::<_, i64>(5)?,
+                row.get(0)?,
+                row.get(1)?,
+                row.get(2)?,
+                row.get(3)?,
+                row.get(4)?,
+                row.get(5)?,
+                row.get(6)?,
+                row.get(7)?,
             ))
         })?;
-        rows.map(|row| {
-            let (id, category, name, kind, bitrate, position) = row?;
-            Ok(ChannelInfo {
-                id: id_from_sql(id)?,
-                category_id: category.map(id_from_sql).transpose()?,
-                name: decode(ChannelName::new(name))?,
-                kind: kind_from_sql(&kind, bitrate)?,
-                position: position_from_sql(position)?,
-            })
-        })
-        .collect()
+        rows.map(|row| channel_from_row(row?)).collect()
     }
 }
 

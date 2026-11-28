@@ -76,6 +76,7 @@ pub(crate) fn stop_reason(reason: &StopReason, zone: TimeZoneChoice) -> String {
 pub(crate) fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
     let text = match code {
         ErrorCode::WrongPassword => "Mot de passe du serveur incorrect",
+        ErrorCode::PasswordRequired => "Serveur protégé par mot de passe. Veuillez le saisir.",
         ErrorCode::NicknameTaken => NICKNAME_TAKEN,
         ErrorCode::Banned { expiry } => return banned(*expiry, zone),
         ErrorCode::ServerFull => "Le serveur est plein",

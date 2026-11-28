@@ -138,6 +138,10 @@ async fn settings_apply_while_running_and_are_kept_for_persistence() {
         .set_user_volume(user, UserVolume::from_percent(150).unwrap())
         .unwrap();
     engine.set_bitrate(Bitrate::from_kbps(96).unwrap()).unwrap();
+    engine.set_cues(Toggle::Off).unwrap();
+    engine
+        .set_cue_volume(CueVolume::from_percent(30).unwrap())
+        .unwrap();
     let expected = AudioSettings {
         input: second.clone(),
         output: second,
@@ -146,6 +150,8 @@ async fn settings_apply_while_running_and_are_kept_for_persistence() {
         noise_suppression: Toggle::Off,
         echo_cancellation: Toggle::Off,
         mute: MuteState::Deafened,
+        cues: Toggle::Off,
+        cue_volume: CueVolume::from_percent(30).unwrap(),
         user_volumes: [(user, UserVolume::from_percent(150).unwrap())].into(),
     };
     assert_eq!(engine.settings(), &expected);
@@ -166,6 +172,36 @@ async fn all_user_volumes_are_replaced_at_once() {
     assert_eq!(engine.settings().user_volume(first), UserVolume::NORMAL);
     assert_eq!(engine.settings().user_volume(second).percent(), 150);
     engine.stop().await;
+}
+
+/// F58 : à l'arrêt après un son, le haut-parleur reste ouvert jusqu'à ce
+/// que le son entier ait été lu, puis le moteur s'arrête de lui-même.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn finishing_lets_the_cue_play_in_full() {
+    let (engine, _link, _mic, mut speaker, _streams) =
+        engine(plain_settings(), SAMPLE_RATE, 1).await;
+    engine.play_cue(CueKind::Left).unwrap();
+    let finished = tokio::spawn(engine.finish());
+    let mut heard = Vec::new();
+    while !finished.is_finished() {
+        let mut out = [0.0; 480];
+        speaker.fill(&mut out, identity);
+        heard.extend_from_slice(&out);
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    // Le son commence par un zéro (montée sans clic).
+    let start = heard.iter().position(|sample| *sample != 0.0).unwrap() - 1;
+    let expected = crate::audio::waveform(CueKind::Left);
+    let factor = CueVolume::default().factor();
+    let played = &heard[start..];
+    assert!(
+        played.len() >= expected.len(),
+        "{} échantillons",
+        played.len()
+    );
+    for (sample, wanted) in played.iter().zip(expected.iter()) {
+        assert!((sample - wanted * factor).abs() < 1e-5);
+    }
 }
 
 #[tokio::test]

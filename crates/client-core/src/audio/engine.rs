@@ -15,10 +15,11 @@ use tokio::sync::{mpsc, oneshot, watch};
 
 use super::clock::{Clock, SystemClock};
 use super::cpal_device::CpalDevices;
+use super::cue::CueKind;
 use super::device::{CaptureLink, DeviceInfo, Devices, PlaybackLink};
 use super::level::Level;
 use super::settings::{
-    AudioSettings, DeviceChoice, MicGain, MuteState, Toggle, UserVolume, VoiceThreshold,
+    AudioSettings, CueVolume, DeviceChoice, MicGain, MuteState, Toggle, UserVolume, VoiceThreshold,
 };
 use super::worker::{Command, Worker, WorkerLinks};
 use super::{AudioError, IncomingFrame, OutgoingFrame};
@@ -191,6 +192,26 @@ impl AudioEngine {
         self.command(Command::Bitrate(bitrate))
     }
 
+    /// Joue un son d'interface, localement (F58, F59) ; rien si les sons
+    /// sont coupés ou le casque coupé (F60).
+    pub fn play_cue(&self, kind: CueKind) -> Result<(), AudioError> {
+        self.command(Command::Cue(kind))
+    }
+
+    /// Case « Sons d'interface » (F60).
+    pub fn set_cues(&mut self, toggle: Toggle) -> Result<(), AudioError> {
+        self.command(Command::CuesEnabled(toggle))?;
+        self.settings.cues = toggle;
+        Ok(())
+    }
+
+    /// Volume des sons d'interface (F60).
+    pub fn set_cue_volume(&mut self, volume: CueVolume) -> Result<(), AudioError> {
+        self.command(Command::CueVolume(volume))?;
+        self.settings.cue_volume = volume;
+        Ok(())
+    }
+
     /// Périphériques d'entrée disponibles (F22).
     pub async fn input_devices(&self) -> Result<Vec<DeviceInfo>, AudioError> {
         blocking(&self.devices, |devices| devices.inputs.inputs()).await
@@ -227,8 +248,19 @@ impl AudioEngine {
     }
 
     /// Arrête le moteur et attend la fermeture des périphériques.
-    pub async fn stop(mut self) {
-        let _ = self.commands.send(Command::Stop);
+    pub async fn stop(self) {
+        self.stop_with(Command::Stop).await;
+    }
+
+    /// Arrête le moteur une fois le son d'interface en cours joué en entier
+    /// (son de départ, F58) ; dès l'appel, plus rien n'est capté ni envoyé.
+    /// Attend la fermeture des périphériques.
+    pub async fn finish(self) {
+        self.stop_with(Command::Finish).await;
+    }
+
+    async fn stop_with(mut self, command: Command) {
+        let _ = self.commands.send(command);
         if let Some(finished) = self.finished.take() {
             let _ = finished.await;
         }

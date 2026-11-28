@@ -170,6 +170,7 @@ fn after_refusal(code: &ErrorCode) -> Decision {
         }
         // Définitifs : réessayer redonnerait le même refus.
         ErrorCode::WrongPassword
+        | ErrorCode::PasswordRequired
         | ErrorCode::NicknameTaken
         | ErrorCode::AuthenticationFailed
         | ErrorCode::MalformedMessage
@@ -230,6 +231,10 @@ mod tests {
         assert_eq!(
             decide(&Interruption::Refused(ErrorCode::WrongPassword)),
             Decision::Stop(StopReason::Refused(ErrorCode::WrongPassword))
+        );
+        assert_eq!(
+            decide(&Interruption::Refused(ErrorCode::PasswordRequired)),
+            Decision::Stop(StopReason::Refused(ErrorCode::PasswordRequired))
         );
     }
 

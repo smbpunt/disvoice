@@ -15,6 +15,11 @@ fn user(id: u64) -> UserId {
     UserId::new(id).unwrap()
 }
 
+/// Sons d'interface actifs, au volume par défaut.
+fn cues() -> CuePlayer {
+    CuePlayer::new(Toggle::On, CueVolume::default())
+}
+
 /// Paquets Opus d'un sinus, une seconde.
 fn packets(frequency: f32, amplitude: f32) -> Vec<Arc<[u8]>> {
     let mut encoder = VoiceEncoder::new(Bitrate::DEFAULT).unwrap();
@@ -56,7 +61,7 @@ fn level_of(volumes: &[(u64, u16)], voice_user: u64) -> f32 {
         .iter()
         .map(|(id, percent)| (user(*id), UserVolume::from_percent(*percent).unwrap()))
         .collect();
-    let mut playback = PlaybackPipeline::new(volumes, MuteState::Open);
+    let mut playback = PlaybackPipeline::new(volumes, MuteState::Open, cues());
     let output = run(
         &mut playback,
         &[(user(voice_user), packets(440.0, 0.2))],
@@ -67,7 +72,7 @@ fn level_of(volumes: &[(u64, u16)], voice_user: u64) -> f32 {
 
 #[test]
 fn received_voice_is_decoded_and_played() {
-    let mut playback = PlaybackPipeline::new(BTreeMap::new(), MuteState::Open);
+    let mut playback = PlaybackPipeline::new(BTreeMap::new(), MuteState::Open, cues());
     let output = run(&mut playback, &[(user(1), packets(440.0, 0.4))], None);
     let tail = &output[9_600..];
     assert!(
@@ -92,7 +97,7 @@ fn each_user_has_a_local_volume() {
     assert_eq!(silenced, 0.0);
     assert_eq!(other, normal);
 
-    let mut playback = PlaybackPipeline::new(BTreeMap::new(), MuteState::Open);
+    let mut playback = PlaybackPipeline::new(BTreeMap::new(), MuteState::Open, cues());
     playback.set_volume(user(1), UserVolume::from_percent(0).unwrap());
     let output = run(&mut playback, &[(user(1), packets(440.0, 0.2))], None);
     assert_eq!(rms(&output), 0.0);
@@ -102,7 +107,7 @@ fn each_user_has_a_local_volume() {
 fn several_speakers_are_mixed_without_saturation() {
     let loud = UserVolume::from_percent(200).unwrap();
     let volumes = (1..=3).map(|id| (user(id), loud)).collect();
-    let mut playback = PlaybackPipeline::new(volumes, MuteState::Open);
+    let mut playback = PlaybackPipeline::new(volumes, MuteState::Open, cues());
     let voices = [
         (user(1), packets(220.0, 0.9)),
         (user(2), packets(330.0, 0.9)),
@@ -113,9 +118,35 @@ fn several_speakers_are_mixed_without_saturation() {
     assert!(rms(&output[9_600..]) > 0.5);
 }
 
+/// F58 : un son à plein volume par-dessus des voix fortes ne sature pas.
+#[test]
+fn a_cue_over_loud_voices_does_not_saturate() {
+    let loud = UserVolume::from_percent(200).unwrap();
+    let volumes = (1..=2).map(|id| (user(id), loud)).collect();
+    let mut playback = PlaybackPipeline::new(volumes, MuteState::Open, cues());
+    playback.set_cue_volume(CueVolume::from_percent(100).unwrap());
+    let voices = [
+        (user(1), packets(220.0, 0.9)),
+        (user(2), packets(330.0, 0.9)),
+    ];
+    playback.play_cue(CueKind::Joined);
+    let output = run(&mut playback, &voices, None);
+    assert!(!playback.cue_playing());
+    assert!(output.iter().all(|sample| sample.abs() <= 1.0));
+    assert!(rms(&output[..crate::audio::CUE_SAMPLES]) > 0.3);
+
+    // Seul, le son passe intact : sous le coude du limiteur.
+    let mut alone = PlaybackPipeline::new(BTreeMap::new(), MuteState::Open, cues());
+    alone.set_cue_volume(CueVolume::from_percent(100).unwrap());
+    alone.play_cue(CueKind::Joined);
+    let first = alone.mix(Duration::ZERO).to_vec();
+    let expected = crate::audio::waveform(CueKind::Joined);
+    assert_eq!(first[..], expected[..FRAME_SAMPLES]);
+}
+
 #[test]
 fn a_lost_frame_is_concealed() {
-    let mut playback = PlaybackPipeline::new(BTreeMap::new(), MuteState::Open);
+    let mut playback = PlaybackPipeline::new(BTreeMap::new(), MuteState::Open, cues());
     let output = run(&mut playback, &[(user(1), packets(440.0, 0.4))], Some(25));
     // La trame 25 manque à son tour de lecture : elle est masquée.
     let concealed = &output[25 * FRAME_SAMPLES..26 * FRAME_SAMPLES];
@@ -124,7 +155,7 @@ fn a_lost_frame_is_concealed() {
 
 #[test]
 fn deafened_plays_nothing() {
-    let mut playback = PlaybackPipeline::new(BTreeMap::new(), MuteState::Deafened);
+    let mut playback = PlaybackPipeline::new(BTreeMap::new(), MuteState::Deafened, cues());
     let output = run(&mut playback, &[(user(1), packets(440.0, 0.4))], None);
     assert_eq!(rms(&output), 0.0);
     playback.set_mute(MuteState::MicMuted);
@@ -135,7 +166,7 @@ fn deafened_plays_nothing() {
 
 #[test]
 fn silent_speakers_are_forgotten() {
-    let mut playback = PlaybackPipeline::new(BTreeMap::new(), MuteState::Open);
+    let mut playback = PlaybackPipeline::new(BTreeMap::new(), MuteState::Open, cues());
     run(&mut playback, &[(user(1), packets(440.0, 0.4))], None);
     assert_eq!(playback.speakers.len(), 1);
     playback.mix(Duration::from_secs(11));

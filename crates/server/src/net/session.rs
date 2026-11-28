@@ -81,6 +81,7 @@ fn caller_of(context: &Context, ws: &Ws, session: &Authenticated) -> Caller {
     Caller {
         user_id: session.user.user_id,
         role: session.user.role,
+        history_floor: session.user.history_floor,
         serial: session.serial,
         local_ip,
     }

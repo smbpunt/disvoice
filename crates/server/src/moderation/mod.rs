@@ -87,7 +87,8 @@ pub(crate) async fn ban(
 
 /// `set_role` : enregistre le rôle et diffuse `role_changed`. Un admin du
 /// fichier de configuration reste admin : c'est ce rôle effectif qui est
-/// diffusé.
+/// diffusé. La cible reçoit `view_refreshed` ; rétrogradée, elle quitte
+/// d'abord un vocal réservé (F75).
 pub(crate) async fn set_role(
     context: &Context,
     caller: Caller,
@@ -106,11 +107,7 @@ pub(crate) async fn set_role(
         ConfigAdmin::NotListed
     };
     let effective = effective_role(role, listed);
-    context
-        .hub
-        .set_role(target, effective)
-        .await
-        .map_err(internal)
+    crate::view::change_role(context, target, effective).await
 }
 
 #[cfg(test)]

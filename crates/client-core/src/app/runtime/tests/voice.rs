@@ -1,7 +1,8 @@
 //! Vocal de bout en bout : deux clients complets dans un canal, le son
 //! généré chez l'un est restitué chez l'autre et l'indicateur de parole
 //! suit l'activation vocale (F20, F25) ; un seul canal actif entre deux
-//! serveurs (F07) ; délai logiciel de la chaîne complète.
+//! serveurs (F07) ; délai logiciel de la chaîne complète ; sons d'entrée
+//! et de sortie (F58, F59).
 
 use std::time::{Duration, Instant};
 
@@ -10,7 +11,7 @@ use crate::app::intent::Intent;
 use crate::app::view::{AppView, VoiceLinkView};
 use crate::audio::fake_device::FakeStream;
 use crate::audio::test_signals::{rising_zero_crossings, rms};
-use crate::audio::{CaptureSink, PlaybackSource};
+use crate::audio::{CUE_SAMPLES, CaptureSink, CueKind, CueVolume, PlaybackSource, waveform};
 use crate::servers::ServerId;
 
 const RATE: usize = 48_000;
@@ -336,4 +337,77 @@ async fn back_in_the_voice_channel_after_a_cut() {
     assert!(alice.streams.try_recv().is_err());
     alice.shutdown().await;
     again.shutdown().await;
+}
+
+/// Écoute le haut-parleur par appels de 5 ms, comme un rappel audio,
+/// jusqu'à avoir entendu un son d'interface entier ; rend ce son, depuis
+/// son premier échantillon, suivi de 50 ms.
+async fn next_cue(sound: &mut Sound) -> Vec<f32> {
+    let deadline = Instant::now() + super::WAIT;
+    let mut heard = Vec::new();
+    loop {
+        let mut block = [0.0; RATE / 200];
+        sound.speaker.fill(&mut block, identity);
+        heard.extend_from_slice(&block);
+        // Un son commence par un zéro (montée sans clic).
+        let start = heard.iter().position(|sample| *sample != 0.0);
+        if let Some(start) = start.map(|index| index - 1)
+            && heard.len() - start >= CUE_SAMPLES + RATE / 20
+        {
+            return heard.split_off(start);
+        }
+        assert!(Instant::now() < deadline, "son d'interface attendu");
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+}
+
+/// Le son entendu est exactement `kind` au volume par défaut, en entier,
+/// suivi du silence.
+fn assert_cue(heard: &[f32], kind: CueKind) {
+    let factor = CueVolume::default().factor();
+    let expected = waveform(kind);
+    for (index, wanted) in expected.iter().enumerate() {
+        let gap = (heard[index] - wanted * factor).abs();
+        assert!(gap < 1e-5, "{kind:?} [{index}] : écart {gap}");
+    }
+    assert!(heard[CUE_SAMPLES..].iter().all(|sample| *sample == 0.0));
+}
+
+/// F58, F59 : chez Alice, son d'entrée quand elle rejoint et quand Bob la
+/// rejoint ; quand elle raccroche, le son de départ est joué en entier
+/// avant l'arrêt de la chaîne audio. Rien de cela ne part chez Bob.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn arrival_and_departure_cues_are_played_locally_in_full() {
+    let data = tempfile::tempdir().expect("dossier temporaire");
+    let server = server(data.path()).await;
+    let mut alice = Client::launch().await;
+    let mut bob = Client::launch().await;
+    alice.add_server(&server, "alice").await;
+    bob.add_server(&server, "bob").await;
+    join_salon(&mut alice).await;
+    let mut alice_sound = Sound::open(&alice).await;
+    assert_cue(&next_cue(&mut alice_sound).await, CueKind::Joined);
+
+    let view = bob
+        .wait("salon", |view| channel(view, "salon").is_some())
+        .await;
+    bob.send(Intent::JoinVoice(
+        channel(&view, "salon").expect("salon").id,
+    ));
+    let mut bob_sound = Sound::open(&bob).await;
+    assert_cue(&next_cue(&mut alice_sound).await, CueKind::Joined);
+    // Bob n'entend que son propre son d'entrée, puis le départ d'Alice :
+    // rien de ce qui est joué chez Alice ne lui parvient.
+    assert_cue(&next_cue(&mut bob_sound).await, CueKind::Joined);
+
+    alice.send(Intent::LeaveVoice);
+    assert_cue(&next_cue(&mut alice_sound).await, CueKind::Left);
+    alice
+        .wait("Alice a raccroché", |view| view.voice.is_none())
+        .await;
+    assert_cue(&next_cue(&mut bob_sound).await, CueKind::Left);
+
+    alice.shutdown().await;
+    bob.shutdown().await;
+    server.shutdown().await;
 }

@@ -109,14 +109,18 @@ async fn password_protected_server_checks_password() {
     let data = tempfile::tempdir().unwrap();
     let server = start_server(config("password = \"sésame\""), data.path()).await;
     let client = Client::new();
-    for wrong in [None, Some("mauvais")] {
+    // F66 : mot de passe absent et mot de passe faux sont distingués.
+    for (given, expected) in [
+        (None, ErrorCode::PasswordRequired),
+        (Some("mauvais"), ErrorCode::WrongPassword),
+    ] {
         let error = client
-            .connect(server.local_addr(), "alice", wrong)
+            .connect(server.local_addr(), "alice", given)
             .await
             .err()
             .unwrap();
         assert!(
-            matches!(error, ConnectError::Rejected(ErrorCode::WrongPassword)),
+            matches!(&error, ConnectError::Rejected(code) if *code == expected),
             "{error:?}"
         );
     }

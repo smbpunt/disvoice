@@ -1,9 +1,15 @@
 //! Tâche du vocal pilotée par ses messages, sans client WebRTC : présence,
 //! diffusion et refus hors du vocal.
 
-use disvoice_protocol::{Nickname, OnlineUser, Role, ServerMessage};
+use disvoice_protocol::{
+    ChannelAudience, ChannelInfo, ChannelKind, ChannelName, HistoryMode, Nickname, OnlineUser,
+    Position, Role, ServerMessage,
+};
 
 use super::*;
+use crate::hub::OnlineSession;
+use crate::rights::HistoryFloor;
+use crate::server_info::Layout;
 
 fn who(id: u64) -> Participant {
     Participant {
@@ -21,19 +27,45 @@ fn channel(id: u64) -> ChannelId {
     ChannelId::new(id).unwrap()
 }
 
-/// Registre, tâche du vocal et une session inscrite par utilisateur. La
-/// tâche du vocal vit tant que son `VoiceTask` est gardé.
+/// Canaux vocaux publics 5 et 6, et canal 7 réservé aux admins.
+fn layout() -> Layout {
+    let voice = |id, audience| ChannelInfo {
+        id: channel(id),
+        category_id: None,
+        name: ChannelName::new(format!("c{id}")).unwrap(),
+        kind: ChannelKind::Voice {
+            bitrate: disvoice_protocol::Bitrate::DEFAULT,
+        },
+        position: Position(0),
+        history: HistoryMode::SinceJoin,
+        audience,
+    };
+    Layout {
+        categories: Vec::new(),
+        channels: vec![
+            voice(5, ChannelAudience::Everyone),
+            voice(6, ChannelAudience::Everyone),
+            voice(7, ChannelAudience::Admins),
+        ],
+    }
+}
+
+/// Registre, tâche du vocal et une session de membre inscrite par
+/// utilisateur. La tâche du vocal vit tant que son `VoiceTask` est gardé.
 async fn setup(users: &[u64]) -> (VoiceHandle, VoiceTask, Vec<mpsc::Receiver<ServerMessage>>) {
-    let hub = hub::spawn(10);
+    let hub = hub::spawn(10, &layout());
     let mut inboxes = Vec::new();
     for id in users {
         let (outbox, inbox): (Outbox, _) = mpsc::channel(64);
-        let online = OnlineUser {
-            user_id: user(*id),
-            nickname: Nickname::new(format!("user{id}")).unwrap(),
-            role: Role::Member,
+        let session = OnlineSession {
+            user: OnlineUser {
+                user_id: user(*id),
+                nickname: Nickname::new(format!("user{id}")).unwrap(),
+                role: Role::Member,
+            },
+            history_floor: HistoryFloor::default(),
         };
-        hub.join(online, outbox).await.unwrap().unwrap();
+        hub.join(session, outbox).await.unwrap().unwrap();
         inboxes.push(inbox);
     }
     let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
@@ -86,12 +118,18 @@ async fn presence_is_broadcast_and_listed() {
 }
 
 #[tokio::test]
-async fn clearing_a_channel_makes_its_members_leave() {
+async fn evicted_seats_leave_and_others_stay() {
     let (voice, _task, mut inboxes) = setup(&[1, 2, 3]).await;
     voice.join(who(1), channel(5)).await.unwrap();
     voice.join(who(2), channel(5)).await.unwrap();
     voice.join(who(3), channel(6)).await.unwrap();
-    voice.clear_channel(channel(5)).await.unwrap();
+    let seat = |id, channel_id| VoiceState {
+        user_id: user(id),
+        channel_id: channel(channel_id),
+    };
+    // La place de 3 a changé entre-temps : ignorée.
+    let seats = vec![seat(1, 5), seat(2, 5), seat(3, 5)];
+    voice.evict(seats).await.unwrap();
     let states = voice.states().await.unwrap();
     assert_eq!(
         states,
@@ -108,6 +146,24 @@ async fn clearing_a_channel_makes_its_members_leave() {
     }
     left.sort();
     assert_eq!(left, vec![user(1), user(2)]);
+}
+
+/// Un membre ne reçoit ni présence ni « qui parle » d'un canal réservé.
+#[tokio::test]
+async fn reserved_channel_events_do_not_reach_members() {
+    let (voice, _task, mut inboxes) = setup(&[1, 2]).await;
+    voice.join(who(1), channel(7)).await.unwrap();
+    voice
+        .speaking(who(1), SpeakingState::Speaking)
+        .await
+        .unwrap();
+    voice.join(who(1), channel(5)).await.unwrap();
+    let joined = ServerMessage::VoiceJoined {
+        user_id: user(1),
+        channel_id: channel(5),
+    };
+    // Rien du canal 7 : le premier message vocal reçu est l'arrivée dans 5.
+    assert_eq!(next_voice(&mut inboxes[1]).await, joined);
 }
 
 #[tokio::test]

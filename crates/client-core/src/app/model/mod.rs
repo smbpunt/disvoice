@@ -194,6 +194,7 @@ impl AppModel {
             Intent::SelectOutput(choice) => self.select_output(choice),
             Intent::ToggleNoiseSuppression => self.toggle_noise_suppression(),
             Intent::ToggleEchoCancellation => self.toggle_echo_cancellation(),
+            Intent::ToggleCues => self.toggle_cues(),
             Intent::OpenIdentity => self.open_identity(),
             Intent::PathChosen(path) => self.path_chosen(&path),
             Intent::ExportIdentity => self.export_identity(),

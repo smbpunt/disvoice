@@ -1,0 +1,191 @@
+use disvoice_protocol::{
+    ChannelAudience, ChannelId, ChannelInfo, ChannelKind, ChannelName, HistoryMode, MessageId,
+    Nickname, Position,
+};
+
+use super::*;
+
+fn user(id: u64) -> OnlineUser {
+    OnlineUser {
+        user_id: UserId::new(id).unwrap(),
+        nickname: Nickname::new(format!("user{id}")).unwrap(),
+        role: Role::Member,
+    }
+}
+
+fn session(id: u64, role: Role, floor: u64) -> OnlineSession {
+    OnlineSession {
+        user: OnlineUser { role, ..user(id) },
+        history_floor: HistoryFloor::new(floor),
+    }
+}
+
+fn member(id: u64) -> OnlineSession {
+    session(id, Role::Member, 0)
+}
+
+fn channel(id: u64, audience: ChannelAudience) -> ChannelInfo {
+    ChannelInfo {
+        id: ChannelId::new(id).unwrap(),
+        category_id: None,
+        name: ChannelName::new(format!("c{id}")).unwrap(),
+        kind: ChannelKind::Text,
+        position: Position(0),
+        history: HistoryMode::SinceJoin,
+        audience,
+    }
+}
+
+/// Canal 1 public, canal 2 réservé aux admins.
+fn layout() -> Layout {
+    Layout {
+        categories: Vec::new(),
+        channels: vec![
+            channel(1, ChannelAudience::Everyone),
+            channel(2, ChannelAudience::Admins),
+        ],
+    }
+}
+
+fn roster(max_users: usize) -> Roster {
+    Roster::new(max_users, &layout())
+}
+
+fn drain(receiver: &mut mpsc::Receiver<ServerMessage>) -> Vec<ServerMessage> {
+    std::iter::from_fn(|| receiver.try_recv().ok()).collect()
+}
+
+#[test]
+fn full_roster_refuses_new_identities_but_accepts_replacement() {
+    let mut roster = roster(1);
+    let (tx, _rx) = mpsc::channel(1);
+    roster.join(member(1), tx.clone()).unwrap();
+    assert_eq!(roster.join(member(2), tx.clone()).unwrap_err(), ServerFull);
+    let replaced = roster.join(member(1), tx).unwrap();
+    assert!(replaced.replaced.is_some());
+}
+
+#[test]
+fn stale_leave_is_ignored() {
+    let mut roster = roster(5);
+    let (tx, _rx) = mpsc::channel(1);
+    let old = roster.join(member(1), tx.clone()).unwrap();
+    let new = roster.join(member(1), tx).unwrap();
+    assert!(!roster.leave(user(1).user_id, old.serial));
+    assert!(roster.leave(user(1).user_id, new.serial));
+    assert!(roster.users().is_empty());
+}
+
+#[test]
+fn disconnect_warns_the_target_and_announces_its_departure() {
+    let mut roster = roster(5);
+    let (target_tx, mut target_rx) = mpsc::channel(8);
+    let (other_tx, mut other_rx) = mpsc::channel(8);
+    roster.join(member(1), target_tx).unwrap();
+    roster.join(member(2), other_tx).unwrap();
+    let reason = DisconnectReason::Kicked;
+    assert!(roster.disconnect(user(1).user_id, reason));
+    assert!(!roster.disconnect(user(1).user_id, reason));
+    assert_eq!(
+        target_rx.try_recv().unwrap(),
+        ServerMessage::Disconnected { reason }
+    );
+    let gone = ServerMessage::UserDisconnected {
+        user_id: user(1).user_id,
+    };
+    assert_eq!(other_rx.try_recv().unwrap(), gone);
+    assert_eq!(roster.users(), vec![user(2)]);
+}
+
+#[test]
+fn send_to_reaches_only_the_target() {
+    let mut roster = roster(5);
+    let (first_tx, mut first_rx) = mpsc::channel(8);
+    let (second_tx, mut second_rx) = mpsc::channel(8);
+    roster.join(member(1), first_tx).unwrap();
+    roster.join(member(2), second_tx).unwrap();
+    let message = ServerMessage::UserDisconnected {
+        user_id: user(9).user_id,
+    };
+    roster.send_to(user(1).user_id, message.clone());
+    assert_eq!(first_rx.try_recv().unwrap(), message);
+    assert!(second_rx.try_recv().is_err());
+}
+
+#[test]
+fn slow_session_is_dropped_and_its_departure_announced() {
+    let mut roster = roster(5);
+    let (slow_tx, _slow_rx) = mpsc::channel(1);
+    let (fast_tx, mut fast_rx) = mpsc::channel(8);
+    roster.join(member(1), slow_tx).unwrap();
+    roster.join(member(2), fast_tx).unwrap();
+    let message = ServerMessage::UserDisconnected {
+        user_id: user(9).user_id,
+    };
+    roster.broadcast(None, &message);
+    roster.broadcast(None, &message);
+    assert_eq!(roster.users(), vec![user(2)]);
+    let gone = ServerMessage::UserDisconnected {
+        user_id: user(1).user_id,
+    };
+    assert_eq!(drain(&mut fast_rx), [message.clone(), message, gone]);
+}
+
+/// Diffusion filtrée : un membre ne reçoit rien d'un canal réservé, ni un
+/// message antérieur à son arrivée.
+#[test]
+fn scoped_broadcasts_follow_each_session_rights() {
+    let mut roster = roster(5);
+    let (member_tx, mut member_rx) = mpsc::channel(8);
+    let (admin_tx, mut admin_rx) = mpsc::channel(8);
+    roster
+        .join(session(1, Role::Member, 10), member_tx)
+        .unwrap();
+    roster.join(session(2, Role::Admin, 10), admin_tx).unwrap();
+    let (public, reserved) = (ChannelId::new(1).unwrap(), ChannelId::new(2).unwrap());
+    let event = |channel_id| ServerMessage::MessageDeleted {
+        channel_id,
+        message_id: MessageId::new(11).unwrap(),
+    };
+    roster.broadcast_to(Scope::Channel(reserved), &event(reserved));
+    let old = Scope::Message {
+        channel: public,
+        id: MessageId::new(10).unwrap(),
+    };
+    roster.broadcast_to(old, &event(public));
+    let recent = Scope::Message {
+        channel: public,
+        id: MessageId::new(11).unwrap(),
+    };
+    roster.broadcast_to(recent, &event(public));
+    assert_eq!(drain(&mut member_rx), [event(public)]);
+    assert_eq!(drain(&mut admin_rx), [event(reserved), event(public)]);
+}
+
+/// Chaque session reçoit la disposition qu'elle voit, et le registre suit
+/// les changements de politique et de rôle.
+#[test]
+fn layout_is_published_per_session_and_roles_follow() {
+    let mut roster = roster(5);
+    let (member_tx, mut member_rx) = mpsc::channel(8);
+    let (admin_tx, mut admin_rx) = mpsc::channel(8);
+    roster.join(member(1), member_tx).unwrap();
+    roster.join(session(2, Role::Admin, 0), admin_tx).unwrap();
+    roster.publish_layout(&layout(), super::super::LayoutRevisions::default().next());
+    let shown = |channels: Vec<ChannelInfo>| ServerMessage::LayoutChanged {
+        categories: Vec::new(),
+        channels,
+    };
+    let public = channel(1, ChannelAudience::Everyone);
+    assert_eq!(drain(&mut member_rx), [shown(vec![public.clone()])]);
+    assert_eq!(drain(&mut admin_rx), [shown(layout().channels)]);
+    let reserved = ChannelId::new(2).unwrap();
+    let event = ServerMessage::MessageDeleted {
+        channel_id: reserved,
+        message_id: MessageId::new(1).unwrap(),
+    };
+    assert!(roster.set_role(user(1).user_id, Role::Admin));
+    roster.broadcast_to(Scope::Channel(reserved), &event);
+    assert_eq!(drain(&mut member_rx), [event]);
+    assert_eq!(roster.sessions()[0].viewer().role, Role::Admin);
+}

@@ -1,5 +1,6 @@
-//! Chat des canaux (F30–F35) : envoi, modification, suppression, historique
-//! et non-lus. Les événements sont diffusés à tous, auteur compris.
+//! Chat des canaux (F30–F35, F53–F56) : envoi, modification, suppression,
+//! historique et non-lus. Les événements sont diffusés, auteur compris, aux
+//! seules sessions qui peuvent lire le message (portée `Scope::Message`).
 
 mod rules;
 mod store;
@@ -12,9 +13,10 @@ use disvoice_protocol::{
 pub(crate) use rules::is_unread;
 pub(crate) use store::{ChannelLookup, MessageDraft, MessageReader, MessageWriter, ReadStateStore};
 
+use crate::hub::Scope;
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
-use crate::rights::{Action, authorize};
+use crate::rights::HistoryFloor;
 use crate::storage::SqliteStore;
 use store::{ChatError, Requester};
 
@@ -42,14 +44,25 @@ where
         .map_err(ErrorCode::from)
 }
 
-async fn broadcast(context: &Context, message: ServerMessage) -> Result<(), ErrorCode> {
-    context.hub.broadcast(message).await.map_err(internal)
+/// Diffuse un événement du message `id` à ceux qui peuvent le lire.
+async fn broadcast(
+    context: &Context,
+    channel: ChannelId,
+    id: MessageId,
+    message: ServerMessage,
+) -> Result<(), ErrorCode> {
+    let scope = Scope::Message { channel, id };
+    context
+        .hub
+        .broadcast(scope, message)
+        .await
+        .map_err(internal)
 }
 
 fn requester(caller: Caller) -> Requester {
     Requester {
         user_id: caller.user_id,
-        role: caller.role,
+        viewer: caller.viewer(),
     }
 }
 
@@ -60,15 +73,17 @@ pub(crate) async fn send(
     channel_id: ChannelId,
     body: MessageBody,
 ) -> Result<(), ErrorCode> {
-    authorize(caller.role, Action::Chat)?;
     let draft = MessageDraft {
         channel_id,
         author_id: caller.user_id,
         body,
         created_at: context.clock.now(),
     };
-    let message = run(context, move |db| store::send(db, &draft)).await?;
-    broadcast(context, ServerMessage::MessageCreated { message }).await
+    let viewer = caller.viewer();
+    let message = run(context, move |db| store::send(db, viewer, &draft)).await?;
+    let id = message.id;
+    let created = ServerMessage::MessageCreated { message };
+    broadcast(context, channel_id, id, created).await
 }
 
 /// `edit_message` : modifie son message puis diffuse `message_edited` (F33).
@@ -83,7 +98,9 @@ pub(crate) async fn edit(
         store::edit(db, requester, message_id, &body, now)
     })
     .await?;
-    broadcast(context, ServerMessage::MessageEdited { message }).await
+    let channel = message.channel_id;
+    let edited = ServerMessage::MessageEdited { message };
+    broadcast(context, channel, message_id, edited).await
 }
 
 /// `delete_message` : supprime puis diffuse `message_deleted` (F33, F34).
@@ -98,7 +115,7 @@ pub(crate) async fn delete(
         channel_id,
         message_id,
     };
-    broadcast(context, message).await
+    broadcast(context, channel_id, message_id, message).await
 }
 
 /// `fetch_history` : envoie la page (`history`) au seul demandeur (F32).
@@ -108,8 +125,11 @@ pub(crate) async fn history(
     channel_id: ChannelId,
     before: Option<MessageId>,
 ) -> Result<(), ErrorCode> {
-    authorize(caller.role, Action::Chat)?;
-    let (messages, state) = run(context, move |db| store::history(db, channel_id, before)).await?;
+    let viewer = caller.viewer();
+    let (messages, state) = run(context, move |db| {
+        store::history(db, viewer, channel_id, before)
+    })
+    .await?;
     let page = ServerMessage::History {
         channel_id,
         messages,
@@ -129,18 +149,19 @@ pub(crate) async fn mark_read(
     channel_id: ChannelId,
     message_id: MessageId,
 ) -> Result<(), ErrorCode> {
-    authorize(caller.role, Action::Chat)?;
-    let user = caller.user_id;
+    let requester = requester(caller);
     run(context, move |db| {
-        store::mark_read(db, user, channel_id, message_id)
+        store::mark_read(db, requester, channel_id, message_id)
     })
     .await
 }
 
-/// Non-lus de l'utilisateur, envoyés dans `welcome` (F35).
+/// Non-lus de l'utilisateur, postérieurs à son arrivée (F35, F56), avant
+/// filtrage des canaux qu'il ne voit pas.
 pub(crate) async fn unread_for(
     context: &Context,
     user: UserId,
+    floor: HistoryFloor,
 ) -> Result<Vec<UnreadCount>, ErrorCode> {
-    run(context, move |db| Ok(db.unread_counts(user)?)).await
+    run(context, move |db| Ok(db.unread_counts(user, floor)?)).await
 }

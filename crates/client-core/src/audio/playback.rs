@@ -1,6 +1,7 @@
 //! Chaîne de réception, sans périphérique : trames Opus reçues → tampon de
 //! gigue par locuteur → décodage (masquage des pertes) → volume par
-//! utilisateur (F24) → mixage, par trames de 20 ms à 48 kHz.
+//! utilisateur (F24) → mixage, par trames de 20 ms à 48 kHz. Les sons
+//! d'interface (F58) s'ajoutent au mixage avant le limiteur.
 
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap};
@@ -9,9 +10,10 @@ use std::time::Duration;
 use disvoice_protocol::UserId;
 
 use super::codec::VoiceDecoder;
+use super::cue::{CueKind, CuePlayer};
 use super::jitter::{JitterBuffer, Playout};
 use super::mixer::{add_voice, limit};
-use super::settings::{MuteState, UserVolume};
+use super::settings::{CueVolume, MuteState, Toggle, UserVolume};
 use super::{AudioError, FRAME_SAMPLES, IncomingFrame};
 
 /// Un locuteur muet depuis ce délai est oublié (tampon et décodeur).
@@ -29,19 +31,53 @@ pub(crate) struct PlaybackPipeline {
     speakers: HashMap<UserId, Speaker>,
     volumes: BTreeMap<UserId, UserVolume>,
     mute: MuteState,
+    cues: CuePlayer,
     voice: [f32; FRAME_SAMPLES],
     mix: [f32; FRAME_SAMPLES],
 }
 
 impl PlaybackPipeline {
-    pub(crate) fn new(volumes: BTreeMap<UserId, UserVolume>, mute: MuteState) -> Self {
+    /// Chaîne de réception, avec son lecteur de sons d'interface.
+    pub(crate) fn new(
+        volumes: BTreeMap<UserId, UserVolume>,
+        mute: MuteState,
+        cues: CuePlayer,
+    ) -> Self {
         Self {
             speakers: HashMap::new(),
             volumes,
             mute,
+            cues,
             voice: [0.0; FRAME_SAMPLES],
             mix: [0.0; FRAME_SAMPLES],
         }
+    }
+
+    /// Case « Sons d'interface » (F60).
+    pub(crate) fn set_cues(&mut self, enabled: Toggle) {
+        self.cues.set_enabled(enabled);
+    }
+
+    /// Volume des sons d'interface (F60).
+    pub(crate) fn set_cue_volume(&mut self, volume: CueVolume) {
+        self.cues.set_volume(volume);
+    }
+
+    /// Lance un son d'interface (F58) ; casque coupé, rien n'est joué.
+    pub(crate) fn play_cue(&mut self, kind: CueKind) {
+        if self.mute.plays() {
+            self.cues.start(kind);
+        }
+    }
+
+    /// Un son d'interface est-il en cours ?
+    pub(crate) fn cue_playing(&self) -> bool {
+        self.cues.is_playing()
+    }
+
+    /// Oublie les voix reçues (canal quitté) ; un son en cours continue.
+    pub(crate) fn forget_voices(&mut self) {
+        self.speakers.clear();
     }
 
     pub(crate) fn set_volume(&mut self, user: UserId, volume: UserVolume) {
@@ -53,9 +89,12 @@ impl PlaybackPipeline {
         self.volumes = volumes;
     }
 
-    /// Casque coupé (F21) : plus rien n'est joué.
+    /// Casque coupé (F21) : plus rien n'est joué, son d'interface compris.
     pub(crate) fn set_mute(&mut self, mute: MuteState) {
         self.mute = mute;
+        if !mute.plays() {
+            self.cues.stop();
+        }
     }
 
     /// Range une trame reçue à `now`.
@@ -74,7 +113,8 @@ impl PlaybackPipeline {
         Ok(())
     }
 
-    /// Mixe les 20 ms suivantes, à `now`.
+    /// Mixe les 20 ms suivantes, à `now` : voix, puis son d'interface, puis
+    /// limiteur.
     pub(crate) fn mix(&mut self, now: Duration) -> &[f32; FRAME_SAMPLES] {
         self.mix.fill(0.0);
         self.speakers
@@ -87,6 +127,7 @@ impl PlaybackPipeline {
             let volume = self.volumes.get(user).copied().unwrap_or_default();
             add_voice(&mut self.mix, &self.voice, volume);
         }
+        self.cues.add_to(&mut self.mix);
         limit(&mut self.mix);
         &self.mix
     }

@@ -11,8 +11,9 @@ use disvoice_protocol::{
 use super::{BOB, Harness, ME, SALON, channel, user};
 use crate::app::command::Command;
 use crate::app::intent::{Intent, Slider, Step};
+use crate::app::model::voice::{Seat, VoiceMove, cue_for};
 use crate::app::view::{ModalView, VoiceLinkView};
-use crate::audio::{MuteState, UserVolume};
+use crate::audio::{CueKind, MuteState, UserVolume};
 use crate::servers::{ConnectionStatus, RetryCause, ServerEventKind, ServerId, VoiceStatus};
 
 const A: ServerId = ServerId(1);
@@ -78,12 +79,75 @@ fn one_voice_channel_across_servers() {
         .expect("salon");
     assert!(salon.in_voice && salon.selected);
 
+    // Le son de départ part avant que la chaîne audio ne s'arrête (F58).
     assert!(matches!(
         harness.intent(Intent::LeaveVoice).as_slice(),
-        [Command::LeaveVoice]
+        [Command::Cue(CueKind::Left), Command::LeaveVoice]
     ));
     assert!(harness.view().voice.is_none());
     assert!(harness.intent(Intent::LeaveVoice).is_empty());
+}
+
+/// F58 : quel son pour quel mouvement, règle pure.
+#[test]
+fn cue_rule_table() {
+    let (me, bob, salon, other) = (user(ME), user(BOB), channel(SALON), channel(9));
+    let seat = Some(Seat { me, channel: salon });
+    let arrived = |user, channel| VoiceMove::Arrived { user, channel };
+    let departed = |user, channel| VoiceMove::Departed { user, channel };
+    let table = [
+        (VoiceMove::OwnJoin, None, Some(CueKind::Joined)),
+        (VoiceMove::OwnLeave, seat, Some(CueKind::Left)),
+        (arrived(bob, salon), seat, Some(CueKind::Joined)),
+        (departed(bob, salon), seat, Some(CueKind::Left)),
+        // Pas de son pour un autre canal, ni hors du vocal de ce serveur.
+        (arrived(bob, other), seat, None),
+        (departed(bob, other), seat, None),
+        (arrived(bob, salon), None, None),
+        (departed(bob, salon), None, None),
+        // Ma propre présence diffusée (dont le retour automatique après
+        // une coupure) : seul mon geste compte.
+        (arrived(me, salon), seat, None),
+        (departed(me, salon), seat, None),
+    ];
+    for (movement, seat, expected) in table {
+        assert_eq!(cue_for(movement, seat), expected, "{movement:?} {seat:?}");
+    }
+}
+
+fn cues(commands: &[Command]) -> Vec<CueKind> {
+    commands
+        .iter()
+        .filter_map(|command| match command {
+            Command::Cue(kind) => Some(*kind),
+            _ => None,
+        })
+        .collect()
+}
+
+/// F58 : les présences diffusées par les serveurs donnent un son seulement
+/// pour mon canal vocal du serveur où je suis.
+#[test]
+fn cues_follow_my_voice_channel() {
+    let mut harness = two_servers();
+    let joined = |user, channel_id| ServerMessage::VoiceJoined {
+        user_id: super::user(user),
+        channel_id: channel(channel_id),
+    };
+    assert!(cues(&harness.message(A, joined(BOB, SALON))).is_empty());
+    let commands = harness.intent(Intent::JoinVoice(channel(SALON)));
+    assert_eq!(cues(&commands), [CueKind::Joined]);
+    assert!(cues(&harness.message(A, joined(ME, SALON))).is_empty());
+    assert_eq!(
+        cues(&harness.message(A, joined(3, SALON))),
+        [CueKind::Joined]
+    );
+    assert!(cues(&harness.message(B, joined(3, SALON))).is_empty());
+    let left = ServerMessage::VoiceLeft {
+        user_id: user(3),
+        channel_id: channel(SALON),
+    };
+    assert_eq!(cues(&harness.message(A, left)), [CueKind::Left]);
 }
 
 /// Un canal texte ne se rejoint pas.

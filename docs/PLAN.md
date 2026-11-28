@@ -130,7 +130,7 @@ Règles des étapes à deux agents :
 
 ### Étape 6 — Canaux et sons (2 agents)
 
-- [ ] **T7** — Protocole version 2 et serveur : historique par canal, non-lus, canal réservé aux admins, mot de passe absent. F53–F57, F66 (code d'erreur), F67, F73–F75 côté serveur.
+- [x] **T7** — Protocole version 2 et serveur : historique par canal, non-lus, canal réservé aux admins, mot de passe absent. F53–F57, F66 (code d'erreur), F67, F73–F75 côté serveur.
   - **Protocole** (`crates/protocol`, `docs/PROTOCOL.md`) : `PROTOCOL_VERSION = 2` (`constants.rs`) ; types `HistoryMode` (`full`, `since_join`) et `ChannelAudience` (`everyone`, `admins`) dans `types/model.rs` ; `ChannelInfo` gagne `history` et `audience` ; requêtes `set_channel_history` et `set_channel_audience` ; message `view_refreshed { server: ServerSnapshot }` ; erreur `password_required`.
   - **Migration** `0002_channel_policies.sql` : `channels.history` (défaut `since_join`), `channels.audience` (défaut `everyone`), `users.history_floor` (identifiant du dernier message existant à la création de l'utilisateur ; calculé depuis `users.created_at` pour les utilisateurs existants).
   - **Droits** (`rights.rs`) : `Viewer { role, history_floor }`, `ChannelPolicy { audience, history }`, fonctions pures `can_see_channel`, `can_read_message`, `visible_layout`. `Action::Chat` et `Action::UseVoice` prennent la politique du canal.
@@ -144,7 +144,7 @@ Règles des étapes à deux agents :
   - **Tests purs** : table des droits avec la politique de canal ; diffusion filtrée par portée ; disposition visible par rôle ; plancher d'historique et pagination ; règle des non-lus (mêmes scénarios mémoire et SQLite) ; migration 0002 sur une base V1 peuplée.
   - **Tests d'intégration** (`crates/server/tests/`) : `history_mode.rs` (nouveau venu, pagination, mode complet, modification d'un vieux message non reçue, canaux existants en « depuis l'arrivée » après migration), `unread.rs` (un nouveau venu n'a aucun non-lu, quel que soit le réglage), `admin_channels.rs` (un membre ne reçoit rien du canal réservé : `welcome`, événements, non-lus, vocal ; `not_found` sur ses requêtes ; promotion, rétrogradation et canal qui devient réservé, à chaud), `limits.rs` (six `auth` sans mot de passe ne bloquent pas l'IP).
   - **Dépend de** : rien.
-- [ ] **T8** — Sons du canal vocal dans `client-core` et réglages. F58–F60.
+- [x] **T8** — Sons du canal vocal dans `client-core` et réglages. F58–F60.
   - **Fichiers** : nouveau `client-core/src/audio/cue.rs` ; `audio/worker.rs` (`Command::Cue`), `audio/playback.rs` (mixage), `audio/settings.rs`, `audio/engine.rs` ; `app/model/voice.rs` (quel son pour quel événement), `app/runtime/audio.rs` (sortie gardée ouverte le temps du son de départ), `app/audio_prefs.rs`, `app/intent.rs`, `app/model/settings.rs`, `app/view/panel_types.rs` ; `client/src/views/settings.rs`.
   - **Types** : `CueKind` (`Joined`, `Left`), `CueVolume` (borné), `Toggle` réutilisé. Les deux formes d'onde sont calculées une fois à la création du moteur.
   - **Conception** : le son est ajouté au mixage par le thread de traitement, avant la référence de l'annulation d'écho, pas dans le rappel cpal.
@@ -320,6 +320,19 @@ Le chef d'orchestre (session principale) ne code pas les tâches lui-même :
 - **Clients LLM maison** — Un trait `LlmProvider` et deux implémentations fines, analyseur SSE pur : deux formats seulement, et le faux fournisseur de test est trivial.
 - **Confirmation par code** — Le bot donne un code, l'admin répond « confirmer CODE », et c'est le code du bot qui vérifie : le LLM ne décide jamais qu'une confirmation a eu lieu.
 - **Éditions du bot** — Au plus une par seconde : la cadence d'une session est de 10 trames par seconde.
+
+### V1.1 — en cours de route
+
+- **T7** — À chaud, le registre reçoit la nouvelle disposition ou le nouveau rôle avant les sorties du vocal : un membre qui perd un canal ne reçoit pas de `voice_left`, `layout_changed` ou `view_refreshed` l'efface déjà. Les admins reçoivent ce `voice_left`.
+- **T7** — Chaque disposition porte un numéro attribué dans le thread de la base ; le registre ignore une disposition plus ancienne que la sienne.
+- **T7** — Une catégorie dont tous les canaux sont réservés est cachée aux membres ; une catégorie vide reste visible. Un canal inconnu du registre n'est montré à personne.
+- **T7** — Le plancher d'historique s'applique aussi aux admins : modifier ou supprimer un message antérieur à son arrivée, en « depuis l'arrivée », répond `not_found`.
+- **T7** — `view_refreshed` est envoyé à chaque changement de rôle et aux membres qui gagnent un canal existant ; un canal nouvellement créé n'en déclenche pas.
+- **T7** — Seul `join_voice` vérifie l'accès au canal ; le reste de la signalisation vocale n'agit que sur la place de la session.
+- **T8** — Mes sons viennent de mon geste (rejoindre, raccrocher), pas des présences diffusées : être expulsé ou voir son canal supprimé ne joue pas de son de départ. Le son d'entrée part au clic.
+- **T8** — Un nouveau son remplace celui en cours. Après un départ, la sortie reste ouverte au plus 1 s pour finir le son.
+- **T8** — Par défaut : sons cochés, volume 50 %.
+- **T8** — Écho acoustique : sur haut-parleurs, l'annulation d'écho n'efface pas toujours un son court ; il peut ouvrir l'activation vocale et repartir par le micro. Non corrigé, à trancher.
 
 ## Ce qui ne pourra pas être vérifié automatiquement
 

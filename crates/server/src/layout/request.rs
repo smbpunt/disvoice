@@ -52,6 +52,20 @@ impl LayoutEdit {
                 channel_id,
                 bitrate,
             },
+            ClientMessage::SetChannelHistory {
+                channel_id,
+                history,
+            } => LayoutEdit::SetChannelHistory {
+                channel_id,
+                history,
+            },
+            ClientMessage::SetChannelAudience {
+                channel_id,
+                audience,
+            } => LayoutEdit::SetChannelAudience {
+                channel_id,
+                audience,
+            },
             ClientMessage::Auth { .. }
             | ClientMessage::RedeemAdminToken { .. }
             | ClientMessage::JoinVoice { .. }

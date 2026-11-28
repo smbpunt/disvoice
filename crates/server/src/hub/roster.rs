@@ -1,9 +1,14 @@
-//! Liste des sessions en ligne : logique pure, sans tâche ni réseau.
+//! Liste des sessions en ligne : logique pure, sans tâche ni réseau. Chaque
+//! diffusion est filtrée par destinataire selon sa portée.
 
 use std::collections::HashMap;
 
 use disvoice_protocol::{DisconnectReason, OnlineUser, Role, ServerMessage, UserId};
 use tokio::sync::mpsc;
+
+use super::scope::{LayoutRevision, Policies, Scope};
+use crate::rights::{self, HistoryFloor, Viewer};
+use crate::server_info::Layout;
 
 /// File d'envoi d'une session.
 pub(crate) type Outbox = mpsc::Sender<ServerMessage>;
@@ -12,6 +17,25 @@ pub(crate) type Outbox = mpsc::Sender<ServerMessage>;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("serveur plein")]
 pub(crate) struct ServerFull;
+
+/// Utilisateur d'une session en ligne, avec ce qui décide de ce qu'il voit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct OnlineSession {
+    /// Utilisateur tel qu'annoncé aux autres.
+    pub(crate) user: OnlineUser,
+    /// Plancher d'historique.
+    pub(crate) history_floor: HistoryFloor,
+}
+
+impl OnlineSession {
+    /// Ce que voit cette session.
+    pub(crate) fn viewer(&self) -> Viewer {
+        Viewer {
+            role: self.user.role,
+            history_floor: self.history_floor,
+        }
+    }
+}
 
 /// Résultat d'une inscription.
 #[derive(Debug)]
@@ -25,7 +49,7 @@ pub(crate) struct Joined {
 #[derive(Debug)]
 struct Entry {
     serial: u64,
-    user: OnlineUser,
+    session: OnlineSession,
     outbox: Outbox,
 }
 
@@ -35,22 +59,30 @@ pub(crate) struct Roster {
     max_users: usize,
     next_serial: u64,
     entries: HashMap<UserId, Entry>,
+    policies: Policies,
 }
 
 impl Roster {
-    /// Liste vide, limitée à `max_users` sessions.
-    pub(crate) fn new(max_users: usize) -> Self {
+    /// Liste vide, limitée à `max_users` sessions, avec la disposition
+    /// courante des canaux.
+    pub(crate) fn new(max_users: usize, layout: &Layout) -> Self {
         Self {
             max_users,
             next_serial: 1,
             entries: HashMap::new(),
+            policies: Policies::from_layout(layout),
         }
     }
 
     /// Inscrit une session ; remplace celle de la même identité, sans
     /// compter dans la limite.
-    pub(crate) fn join(&mut self, user: OnlineUser, outbox: Outbox) -> Result<Joined, ServerFull> {
-        let already_online = self.entries.contains_key(&user.user_id);
+    pub(crate) fn join(
+        &mut self,
+        session: OnlineSession,
+        outbox: Outbox,
+    ) -> Result<Joined, ServerFull> {
+        let user_id = session.user.user_id;
+        let already_online = self.entries.contains_key(&user_id);
         if !already_online && self.entries.len() >= self.max_users {
             return Err(ServerFull);
         }
@@ -58,13 +90,10 @@ impl Roster {
         self.next_serial += 1;
         let entry = Entry {
             serial,
-            user: user.clone(),
+            session,
             outbox,
         };
-        let replaced = self
-            .entries
-            .insert(user.user_id, entry)
-            .map(|old| old.outbox);
+        let replaced = self.entries.insert(user_id, entry).map(|old| old.outbox);
         Ok(Joined { serial, replaced })
     }
 
@@ -85,35 +114,37 @@ impl Roster {
     pub(crate) fn set_role(&mut self, user_id: UserId, role: Role) -> bool {
         match self.entries.get_mut(&user_id) {
             Some(entry) => {
-                entry.user.role = role;
+                entry.session.user.role = role;
                 true
             }
             None => false,
         }
     }
 
-    /// Utilisateurs en ligne, par identifiant croissant.
-    pub(crate) fn users(&self) -> Vec<OnlineUser> {
-        let mut users: Vec<OnlineUser> = self
+    /// Sessions en ligne, par identifiant croissant.
+    pub(crate) fn sessions(&self) -> Vec<OnlineSession> {
+        let mut sessions: Vec<OnlineSession> = self
             .entries
             .values()
-            .map(|entry| entry.user.clone())
+            .map(|entry| entry.session.clone())
             .collect();
-        users.sort_by_key(|user| user.user_id);
-        users
+        sessions.sort_by_key(|session| session.user.user_id);
+        sessions
     }
 
-    /// Envoie `message` à la seule session de `user_id`. Une session dont la
-    /// file est pleine ou fermée est retirée, et son départ diffusé.
+    /// Utilisateurs en ligne, par identifiant croissant.
+    pub(crate) fn users(&self) -> Vec<OnlineUser> {
+        self.sessions()
+            .into_iter()
+            .map(|session| session.user)
+            .collect()
+    }
+
+    /// Envoie `message` à la seule session de `user_id`.
     pub(crate) fn send_to(&mut self, user_id: UserId, message: ServerMessage) {
-        let failed = self
-            .entries
-            .get(&user_id)
-            .is_some_and(|entry| entry.outbox.try_send(message).is_err());
-        if failed {
-            self.entries.remove(&user_id);
-            self.broadcast(Some(user_id), &ServerMessage::UserDisconnected { user_id });
-        }
+        deliver(&mut self.entries, |id, _| {
+            (id == user_id).then(|| message.clone())
+        });
     }
 
     /// Prévient la session de `user_id` de sa déconnexion, la retire et
@@ -135,114 +166,67 @@ impl Roster {
         self.entries.clear();
     }
 
-    /// Envoie `message` à toutes les sessions sauf `except`. Une session dont
-    /// la file est pleine ou fermée est retirée, et son départ diffusé.
+    /// Envoie `message` à toutes les sessions sauf `except`.
     pub(crate) fn broadcast(&mut self, except: Option<UserId>, message: &ServerMessage) {
-        let mut pending = vec![(except, message.clone())];
-        while let Some((except, message)) = pending.pop() {
-            let failed: Vec<UserId> = self
-                .entries
-                .iter()
-                .filter(|(id, _)| Some(**id) != except)
-                .filter(|(_, entry)| entry.outbox.try_send(message.clone()).is_err())
-                .map(|(id, _)| *id)
-                .collect();
-            for user_id in failed {
-                self.entries.remove(&user_id);
-                pending.push((Some(user_id), ServerMessage::UserDisconnected { user_id }));
-            }
+        deliver(&mut self.entries, |id, _| {
+            (Some(id) != except).then(|| message.clone())
+        });
+    }
+
+    /// Envoie `message` aux seules sessions admises par `scope`.
+    pub(crate) fn broadcast_to(&mut self, scope: Scope, message: &ServerMessage) {
+        let policies = &self.policies;
+        deliver(&mut self.entries, |_, session| {
+            policies
+                .admits(session.viewer(), scope)
+                .then(|| message.clone())
+        });
+    }
+
+    /// Nouvelle disposition : chaque session reçoit `layout_changed` avec
+    /// les seuls canaux qu'elle voit. Une disposition périmée est ignorée.
+    pub(crate) fn publish_layout(&mut self, layout: &Layout, revision: LayoutRevision) {
+        if !self.policies.update(layout, revision) {
+            return;
         }
+        deliver(&mut self.entries, |_, session| {
+            let visible = rights::visible_layout(session.user.role, layout);
+            Some(ServerMessage::LayoutChanged {
+                categories: visible.categories,
+                channels: visible.channels,
+            })
+        });
+    }
+}
+
+/// Envoie à chaque session le message que `message_for` lui destine. Une
+/// session dont la file est pleine ou fermée est retirée, et son départ
+/// diffusé à toutes les autres.
+fn deliver<F>(entries: &mut HashMap<UserId, Entry>, message_for: F)
+where
+    F: Fn(UserId, &OnlineSession) -> Option<ServerMessage>,
+{
+    let mut failed: Vec<UserId> = entries
+        .iter()
+        .filter(|(id, entry)| {
+            message_for(**id, &entry.session)
+                .is_some_and(|message| entry.outbox.try_send(message).is_err())
+        })
+        .map(|(id, _)| *id)
+        .collect();
+    while let Some(user_id) = failed.pop() {
+        if entries.remove(&user_id).is_none() {
+            continue;
+        }
+        let gone = ServerMessage::UserDisconnected { user_id };
+        failed.extend(
+            entries
+                .iter()
+                .filter(|(_, entry)| entry.outbox.try_send(gone.clone()).is_err())
+                .map(|(id, _)| *id),
+        );
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use disvoice_protocol::Nickname;
-
-    fn user(id: u64) -> OnlineUser {
-        OnlineUser {
-            user_id: UserId::new(id).unwrap(),
-            nickname: Nickname::new(format!("user{id}")).unwrap(),
-            role: Role::Member,
-        }
-    }
-
-    #[test]
-    fn full_roster_refuses_new_identities_but_accepts_replacement() {
-        let mut roster = Roster::new(1);
-        let (tx, _rx) = mpsc::channel(1);
-        roster.join(user(1), tx.clone()).unwrap();
-        assert_eq!(roster.join(user(2), tx.clone()).unwrap_err(), ServerFull);
-        let replaced = roster.join(user(1), tx).unwrap();
-        assert!(replaced.replaced.is_some());
-    }
-
-    #[test]
-    fn stale_leave_is_ignored() {
-        let mut roster = Roster::new(5);
-        let (tx, _rx) = mpsc::channel(1);
-        let old = roster.join(user(1), tx.clone()).unwrap();
-        let new = roster.join(user(1), tx).unwrap();
-        assert!(!roster.leave(user(1).user_id, old.serial));
-        assert!(roster.leave(user(1).user_id, new.serial));
-        assert!(roster.users().is_empty());
-    }
-
-    #[test]
-    fn disconnect_warns_the_target_and_announces_its_departure() {
-        let mut roster = Roster::new(5);
-        let (target_tx, mut target_rx) = mpsc::channel(8);
-        let (other_tx, mut other_rx) = mpsc::channel(8);
-        roster.join(user(1), target_tx).unwrap();
-        roster.join(user(2), other_tx).unwrap();
-        let reason = DisconnectReason::Kicked;
-        assert!(roster.disconnect(user(1).user_id, reason));
-        assert!(!roster.disconnect(user(1).user_id, reason));
-        assert_eq!(
-            target_rx.try_recv().unwrap(),
-            ServerMessage::Disconnected { reason }
-        );
-        let gone = ServerMessage::UserDisconnected {
-            user_id: user(1).user_id,
-        };
-        assert_eq!(other_rx.try_recv().unwrap(), gone);
-        assert_eq!(roster.users(), vec![user(2)]);
-    }
-
-    #[test]
-    fn send_to_reaches_only_the_target() {
-        let mut roster = Roster::new(5);
-        let (first_tx, mut first_rx) = mpsc::channel(8);
-        let (second_tx, mut second_rx) = mpsc::channel(8);
-        roster.join(user(1), first_tx).unwrap();
-        roster.join(user(2), second_tx).unwrap();
-        let message = ServerMessage::UserDisconnected {
-            user_id: user(9).user_id,
-        };
-        roster.send_to(user(1).user_id, message.clone());
-        assert_eq!(first_rx.try_recv().unwrap(), message);
-        assert!(second_rx.try_recv().is_err());
-    }
-
-    #[test]
-    fn slow_session_is_dropped_and_its_departure_announced() {
-        let mut roster = Roster::new(5);
-        let (slow_tx, _slow_rx) = mpsc::channel(1);
-        let (fast_tx, mut fast_rx) = mpsc::channel(8);
-        roster.join(user(1), slow_tx).unwrap();
-        roster.join(user(2), fast_tx).unwrap();
-        let message = ServerMessage::UserDisconnected {
-            user_id: user(9).user_id,
-        };
-        roster.broadcast(None, &message);
-        roster.broadcast(None, &message);
-        assert_eq!(roster.users(), vec![user(2)]);
-        assert_eq!(fast_rx.try_recv().unwrap(), message);
-        assert_eq!(fast_rx.try_recv().unwrap(), message);
-        let gone = ServerMessage::UserDisconnected {
-            user_id: user(1).user_id,
-        };
-        assert_eq!(fast_rx.try_recv().unwrap(), gone);
-    }
-}
+mod tests;

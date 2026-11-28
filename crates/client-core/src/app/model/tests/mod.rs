@@ -71,6 +71,8 @@ fn channel_info(id: u64, category: Option<u64>, name: &str, kind: ChannelKind) -
         name: ChannelName::new(name).unwrap(),
         kind,
         position: Position(0),
+        history: disvoice_protocol::HistoryMode::default(),
+        audience: disvoice_protocol::ChannelAudience::default(),
     }
 }
 

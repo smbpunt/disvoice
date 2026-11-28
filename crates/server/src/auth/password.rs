@@ -35,8 +35,10 @@ pub(crate) struct PasswordError(String);
 pub(crate) enum PasswordCheck {
     /// Accès accordé.
     Granted,
-    /// Mot de passe absent ou faux.
-    Denied,
+    /// Serveur protégé, aucun mot de passe fourni (F66).
+    Missing,
+    /// Mot de passe faux.
+    Wrong,
 }
 
 /// Hache un mot de passe avec un sel aléatoire.
@@ -56,7 +58,7 @@ pub(crate) fn check(
         return PasswordCheck::Granted;
     };
     let Some(given) = given else {
-        return PasswordCheck::Denied;
+        return PasswordCheck::Missing;
     };
     let verified = PasswordHash::new(digest.as_str()).is_ok_and(|hash| {
         Argon2::default()
@@ -66,7 +68,7 @@ pub(crate) fn check(
     if verified {
         PasswordCheck::Granted
     } else {
-        PasswordCheck::Denied
+        PasswordCheck::Wrong
     }
 }
 
@@ -104,9 +106,9 @@ mod tests {
         );
         assert_eq!(
             check(Some(&digest), Some(&password("Secret"))),
-            PasswordCheck::Denied
+            PasswordCheck::Wrong
         );
-        assert_eq!(check(Some(&digest), None), PasswordCheck::Denied);
+        assert_eq!(check(Some(&digest), None), PasswordCheck::Missing);
     }
 
     #[test]

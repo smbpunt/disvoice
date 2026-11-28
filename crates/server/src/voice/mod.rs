@@ -29,7 +29,7 @@ use tokio::net::UdpSocket;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 
-use crate::hub::HubHandle;
+use crate::hub::{HubHandle, Scope};
 pub(crate) use presence::Participant;
 use relay::{Notice, Relay};
 
@@ -79,8 +79,9 @@ enum Command {
         state: SpeakingState,
         reply: Reply,
     },
-    ClearChannel {
-        channel: ChannelId,
+    Evict {
+        seats: Vec<VoiceState>,
+        reply: Reply,
     },
     States {
         reply: oneshot::Sender<Vec<VoiceState>>,
@@ -125,10 +126,12 @@ impl VoiceHandle {
         self.commands.send(command).await.map_err(|_| VoiceClosed)
     }
 
-    /// Vide un canal vocal supprimé : ses membres le quittent (`voice_left`).
-    pub(crate) async fn clear_channel(&self, channel: ChannelId) -> Result<(), VoiceClosed> {
-        let command = Command::ClearChannel { channel };
-        self.commands.send(command).await.map_err(|_| VoiceClosed)
+    /// Libère ces places (canal supprimé, devenu réservé, rôle perdu) :
+    /// leurs occupants quittent le canal (`voice_left`). La réponse arrive
+    /// une fois les départs remis au registre, avant toute diffusion
+    /// ultérieure de l'appelant.
+    pub(crate) async fn evict(&self, seats: Vec<VoiceState>) -> Result<(), ErrorCode> {
+        self.request(|reply| Command::Evict { seats, reply }).await
     }
 
     /// Offre SDP du client ; `local_ip` est l'adresse du serveur vue par lui.
@@ -310,9 +313,9 @@ fn execute(relay: &mut Relay, command: Command) -> Option<(Reply, Result<(), Err
             reply,
         } => Some((reply, relay.candidate(who, &candidate))),
         Command::Speaking { who, state, reply } => Some((reply, relay.speaking(who, state))),
-        Command::ClearChannel { channel } => {
-            relay.clear_channel(channel);
-            None
+        Command::Evict { seats, reply } => {
+            relay.evict(&seats);
+            Some((reply, Ok(())))
         }
         Command::States { reply } => {
             let _ = reply.send(relay.states());
@@ -325,7 +328,9 @@ fn execute(relay: &mut Relay, command: Command) -> Option<(Reply, Result<(), Err
 async fn deliver(hub: &HubHandle, notices: Vec<Notice>) {
     for notice in notices {
         let sent = match notice {
-            Notice::Everyone(message) => hub.broadcast(message).await,
+            Notice::Channel(channel, message) => {
+                hub.broadcast(Scope::Channel(channel), message).await
+            }
             Notice::To(user, message) => hub.send_to(user, message).await,
         };
         if sent.is_err() {
