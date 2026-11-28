@@ -1,0 +1,340 @@
+//! Configuration par le protocole (F83, F84, F87 à F89) contre un vrai
+//! serveur : `get_config`, `plan_config`, `apply_config`, leurs réponses
+//! et leurs refus.
+
+mod common;
+mod config_common;
+mod support;
+
+use common::Client;
+use config_common::{Target, apply, backups, channel, revision, setup, two_channels};
+use disvoice_client_core::ConnectError;
+use disvoice_protocol::{
+    BanExpiry, Bitrate, ChangeAction, ChannelId, ChannelName, ChannelType, ClientMessage,
+    ConfigRevision, ConfigText, DeletionPolicy, DisconnectReason, ErrorCode, Role, ServerMessage,
+    ServerName,
+};
+use support::{rejection, wait_for};
+
+/// Les trois requêtes sont réservées aux admins.
+#[tokio::test]
+async fn member_is_refused() {
+    let setup = setup().await;
+    let (_client, mut member) = setup.member("membre").await;
+    assert_eq!(rejection(member.get_config().await), ErrorCode::Forbidden);
+    let target = Target::new(&setup.admin, "");
+    let base = ConfigRevision::from_bytes([0; 32]);
+    let plan = member.plan_config(target.text(), base).await;
+    assert_eq!(rejection(plan), ErrorCode::Forbidden);
+    let applied = member
+        .apply_config(target.text(), base, DeletionPolicy::Allow)
+        .await;
+    assert_eq!(rejection(applied), ErrorCode::Forbidden);
+}
+
+/// `get_config` rend le TOML commenté de l'état ; `plan_config` dit ce qui
+/// changerait, avec le nombre de messages perdus, sans rien modifier.
+#[tokio::test]
+async fn plan_changes_nothing_and_counts_messages() {
+    let mut setup = setup().await;
+    let mut target = two_channels(&mut setup, 3).await;
+    let config = setup.chief.get_config().await.unwrap();
+    assert!(config.toml.as_str().contains("name = \"général\""));
+    assert!(config.toml.as_str().starts_with('#'));
+    target.blocks = channel(Some(2), "salon", "voice");
+    let plan = setup
+        .chief
+        .plan_config(target.text(), config.revision)
+        .await
+        .unwrap();
+    assert_eq!(plan.revision, config.revision);
+    assert_eq!(plan.changes.len(), 1);
+    assert_eq!(plan.changes[0].action, ChangeAction::Delete);
+    assert_eq!(
+        plan.changes[0].summary.as_str(),
+        "supprime #général et ses 3 messages"
+    );
+    assert_eq!(revision(&mut setup.chief).await, config.revision);
+    assert_eq!(backups(setup.data.path()), 0);
+}
+
+/// Sans `allow`, une suppression refuse tout le plan : le canal et son
+/// historique restent (F89).
+#[tokio::test]
+async fn deletions_are_refused_without_allow() {
+    let mut setup = setup().await;
+    let mut target = two_channels(&mut setup, 1).await;
+    let base = revision(&mut setup.chief).await;
+    target.name = "Renommé";
+    target.blocks = channel(Some(2), "salon", "voice");
+    let refused = setup
+        .chief
+        .apply_config(target.text(), base, DeletionPolicy::Refuse)
+        .await;
+    assert_eq!(rejection(refused), ErrorCode::DeletionsNotAllowed);
+    assert_eq!(revision(&mut setup.chief).await, base);
+    let general = ChannelId::new(1).unwrap();
+    let page = setup.chief.fetch_history(general, None).await.unwrap();
+    assert_eq!(page.messages.len(), 1);
+    assert_eq!(backups(setup.data.path()), 0);
+}
+
+/// Une application est vue par un autre client : nom, débit par défaut,
+/// disposition, vocal vidé du canal supprimé. L'historique supprimé est
+/// perdu, et la base a été sauvegardée avant (F83, F84).
+#[tokio::test]
+async fn application_is_seen_by_another_client() {
+    let mut setup = setup().await;
+    let mut target = two_channels(&mut setup, 2).await;
+    let (_client, mut member) = setup.member("membre").await;
+    let salon = ChannelId::new(2).unwrap();
+    member
+        .send(ClientMessage::JoinVoice { channel_id: salon })
+        .await
+        .unwrap();
+    wait_for(&mut member, |m| {
+        matches!(m, ServerMessage::VoiceJoined { .. })
+    })
+    .await;
+    target.name = "Nouveau nom";
+    target.bitrate = 96;
+    target.blocks = channel(Some(1), "général", "text") + &channel(None, "jeux", "voice");
+    let base = revision(&mut setup.chief).await;
+    let applied = setup
+        .chief
+        .apply_config(target.text(), base, DeletionPolicy::Allow)
+        .await
+        .unwrap();
+    assert_ne!(applied.revision, base);
+    assert_eq!(revision(&mut setup.chief).await, applied.revision);
+    let renamed = ServerName::new("Nouveau nom").unwrap();
+    wait_for(&mut member, |m| {
+        *m == ServerMessage::ServerRenamed {
+            name: renamed.clone(),
+        }
+    })
+    .await;
+    let bitrate = Bitrate::from_kbps(96).unwrap();
+    wait_for(&mut member, |m| {
+        *m == ServerMessage::DefaultBitrateChanged { bitrate }
+    })
+    .await;
+    let layout = wait_for(&mut member, |m| {
+        matches!(m, ServerMessage::LayoutChanged { .. })
+    })
+    .await;
+    let ServerMessage::LayoutChanged { channels, .. } = layout else {
+        unreachable!("filtré ci-dessus");
+    };
+    let names: Vec<&str> = channels.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, ["général", "jeux"]);
+    assert_eq!(
+        channels[1].kind,
+        disvoice_protocol::ChannelKind::Voice { bitrate }
+    );
+    let me = member.welcome().user_id;
+    let left = ServerMessage::VoiceLeft {
+        user_id: me,
+        channel_id: salon,
+    };
+    wait_for(&mut setup.chief, |m| *m == left).await;
+    let lost = member.fetch_history(salon, None).await;
+    assert_eq!(rejection(lost), ErrorCode::NotFound);
+    assert_eq!(backups(setup.data.path()), 1);
+}
+
+/// Un TOML lu avant un changement ne l'écrase pas : `config_conflict` avec
+/// la révision courante (F89).
+#[tokio::test]
+async fn stale_revision_is_a_conflict() {
+    let mut setup = setup().await;
+    let target = Target::new(&setup.admin, &channel(None, "nouveau", "text"));
+    let stale = revision(&mut setup.chief).await;
+    let name = ServerName::new("Changé entre-temps").unwrap();
+    setup.chief.set_server_name(name).await.unwrap();
+    let current = revision(&mut setup.chief).await;
+    let plan = setup.chief.plan_config(target.text(), stale).await;
+    assert_eq!(
+        rejection(plan),
+        ErrorCode::ConfigConflict { revision: current }
+    );
+    let applied = setup
+        .chief
+        .apply_config(target.text(), stale, DeletionPolicy::Allow)
+        .await;
+    assert_eq!(
+        rejection(applied),
+        ErrorCode::ConfigConflict { revision: current }
+    );
+    assert_eq!(revision(&mut setup.chief).await, current);
+}
+
+/// TOML invalide, réseau modifié, identifiant inconnu : `invalid_config`,
+/// avec la ligne quand elle est connue.
+#[tokio::test]
+async fn invalid_configs_are_explained() {
+    let mut setup = setup().await;
+    let base = revision(&mut setup.chief).await;
+    let broken = ConfigText::new("config_version = 2\nname = ").unwrap();
+    match rejection(setup.chief.plan_config(broken, base).await) {
+        ErrorCode::InvalidConfig { line, .. } => assert_eq!(line, Some(2)),
+        other => panic!("invalid_config attendu : {other:?}"),
+    }
+    let target = Target::new(&setup.admin, "");
+    let port = target
+        .text()
+        .as_str()
+        .replace("audio_port = 0", "audio_port = 9000");
+    let port = ConfigText::new(port).unwrap();
+    match rejection(setup.chief.plan_config(port, base).await) {
+        ErrorCode::InvalidConfig { message, .. } => assert!(message.contains("[network]")),
+        other => panic!("invalid_config attendu : {other:?}"),
+    }
+    let unknown = Target::new(&setup.admin, &channel(Some(42), "fantôme", "text"));
+    let applied = setup
+        .chief
+        .apply_config(unknown.text(), base, DeletionPolicy::Allow)
+        .await;
+    match rejection(applied) {
+        ErrorCode::InvalidConfig { line, message } => {
+            assert_eq!(line, Some(11), "{message}");
+        }
+        other => panic!("invalid_config attendu : {other:?}"),
+    }
+}
+
+/// Un canal renommé par son identifiant garde son historique (F77).
+#[tokio::test]
+async fn renamed_channel_keeps_its_history() {
+    let mut setup = setup().await;
+    let mut target = two_channels(&mut setup, 2).await;
+    target.blocks = channel(Some(1), "accueil", "text") + &channel(Some(2), "salon", "voice");
+    let base = revision(&mut setup.chief).await;
+    let plan = setup.chief.plan_config(target.text(), base).await.unwrap();
+    assert_eq!(plan.changes.len(), 1);
+    assert_eq!(plan.changes[0].action, ChangeAction::Modify);
+    assert_eq!(
+        plan.changes[0].summary.as_str(),
+        "renomme #général en #accueil, historique conservé"
+    );
+    setup
+        .chief
+        .apply_config(target.text(), base, DeletionPolicy::Refuse)
+        .await
+        .unwrap();
+    let general = ChannelId::new(1).unwrap();
+    let page = setup.chief.fetch_history(general, None).await.unwrap();
+    assert_eq!(page.messages.len(), 2);
+    let layout = setup.chief.get_config().await.unwrap().toml;
+    assert!(layout.as_str().contains("name = \"accueil\""));
+    assert_eq!(backups(setup.data.path()), 0);
+}
+
+/// Une clé bannie par le TOML est déconnectée si elle est en ligne, puis
+/// refusée ; une clé ajoutée aux admins le devient à chaud.
+#[tokio::test]
+async fn banned_key_is_disconnected_and_admins_follow_the_toml() {
+    let mut setup = setup().await;
+    let (banned_client, mut banned) = setup.member("banni").await;
+    let (promoted_client, mut promoted) = setup.member("promu").await;
+    let key = banned_client.identity.public_key().to_hex();
+    let mut target = Target::new(&setup.admin, &format!("[[bans]]\npublic_key = \"{key}\"\n"));
+    target.admins.push(promoted_client.identity.public_key());
+    apply(&mut setup.chief, &target).await;
+    let reason = DisconnectReason::Banned {
+        expiry: BanExpiry::Permanent,
+    };
+    wait_for(&mut banned, |m| {
+        *m == ServerMessage::Disconnected { reason }
+    })
+    .await;
+    let again = banned_client
+        .connect(setup.server.local_addr(), "banni", None)
+        .await;
+    match again {
+        Err(ConnectError::Rejected(code)) => {
+            assert_eq!(
+                code,
+                ErrorCode::Banned {
+                    expiry: BanExpiry::Permanent
+                }
+            );
+        }
+        other => panic!("bannissement attendu : {:?}", other.map(|_| ())),
+    }
+    let me = promoted.welcome().user_id;
+    let role = ServerMessage::RoleChanged {
+        user_id: me,
+        role: Role::Admin,
+    };
+    wait_for(&mut promoted, |m| *m == role).await;
+    wait_for(&mut promoted, |m| {
+        matches!(m, ServerMessage::ViewRefreshed { .. })
+    })
+    .await;
+
+    // Retirée du TOML, la clé redevient membre, à chaud.
+    target.admins.pop();
+    apply(&mut setup.chief, &target).await;
+    let role = ServerMessage::RoleChanged {
+        user_id: me,
+        role: Role::Member,
+    };
+    wait_for(&mut promoted, |m| *m == role).await;
+    wait_for(&mut promoted, |m| {
+        matches!(m, ServerMessage::ViewRefreshed { .. })
+    })
+    .await;
+    assert_eq!(rejection(promoted.get_config().await), ErrorCode::Forbidden);
+}
+
+/// Le maximum d'utilisateurs s'applique à chaud, sans déconnecter
+/// personne : la connexion suivante est refusée.
+#[tokio::test]
+async fn max_users_is_applied_hot() {
+    let mut setup = setup().await;
+    let (_client, mut member) = setup.member("membre").await;
+    let mut target = Target::new(&setup.admin, "");
+    target.max_users = 2;
+    apply(&mut setup.chief, &target).await;
+    let third = Client::new()
+        .connect(setup.server.local_addr(), "troisième", None)
+        .await;
+    match third {
+        Err(ConnectError::Rejected(code)) => assert_eq!(code, ErrorCode::ServerFull),
+        other => panic!("serveur plein attendu : {:?}", other.map(|_| ())),
+    }
+    let name = ChannelName::new("encore là").unwrap();
+    setup
+        .chief
+        .create_channel(None, name, ChannelType::Text)
+        .await
+        .unwrap();
+    wait_for(&mut member, |m| {
+        matches!(m, ServerMessage::LayoutChanged { .. })
+    })
+    .await;
+}
+
+/// Une configuration qui ne tient pas dans 32 Kio, même sans
+/// commentaires, est refusée par `config_too_large`.
+#[tokio::test]
+async fn too_large_config_is_refused() {
+    let mut setup = setup().await;
+    let database = rusqlite::Connection::open(setup.data.path().join("disvoice.sqlite")).unwrap();
+    database
+        .busy_timeout(std::time::Duration::from_secs(5))
+        .unwrap();
+    database
+        .execute_batch(&format!(
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 400)
+             INSERT INTO channels (name, kind, position)
+             SELECT '{}' || i, 'text', i FROM n;",
+            "x".repeat(60)
+        ))
+        .unwrap();
+    assert_eq!(
+        rejection(setup.chief.get_config().await),
+        ErrorCode::ConfigTooLarge
+    );
+}

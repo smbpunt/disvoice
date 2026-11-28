@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::types::binary::ConfigRevision;
 use crate::types::values::BanExpiry;
 
 /// Valeur refusée à la construction d'un type validé.
@@ -110,6 +111,23 @@ pub enum ErrorCode {
     InvalidState,
     /// Jeton admin incorrect ou déjà utilisé (F42).
     InvalidAdminToken,
+    /// Configuration TOML refusée (syntaxe, valeur hors bornes, identifiant
+    /// inconnu ou en double, dernier admin retiré, `[network]` modifié).
+    InvalidConfig {
+        /// Ligne en cause, comptée à partir de 1 ; `null` si inconnue.
+        line: Option<u32>,
+        /// Raison, en clair.
+        message: String,
+    },
+    /// L'état a changé depuis la révision de base du TOML.
+    ConfigConflict {
+        /// Révision courante.
+        revision: ConfigRevision,
+    },
+    /// Le plan supprime quelque chose et les suppressions sont refusées (F89).
+    DeletionsNotAllowed,
+    /// La configuration courante dépasse la taille d'un `ConfigText`.
+    ConfigTooLarge,
     /// Erreur interne du serveur.
     Internal,
 }

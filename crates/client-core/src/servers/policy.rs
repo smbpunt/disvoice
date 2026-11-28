@@ -179,7 +179,11 @@ fn after_refusal(code: &ErrorCode) -> Decision {
         | ErrorCode::Forbidden
         | ErrorCode::NotFound
         | ErrorCode::InvalidState
-        | ErrorCode::InvalidAdminToken => Decision::Stop(StopReason::Refused(code.clone())),
+        | ErrorCode::InvalidAdminToken
+        | ErrorCode::InvalidConfig { .. }
+        | ErrorCode::ConfigConflict { .. }
+        | ErrorCode::DeletionsNotAllowed
+        | ErrorCode::ConfigTooLarge => Decision::Stop(StopReason::Refused(code.clone())),
     }
 }
 

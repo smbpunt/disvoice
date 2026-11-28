@@ -26,7 +26,9 @@ impl CategoryWriter for SqliteStore {
     }
 
     fn save_categories(&mut self, categories: &[CategoryInfo]) -> Result<(), StoreError> {
-        let transaction = self.connection.transaction()?;
+        // Point de sauvegarde : seul, une transaction ; dans celle de
+        // l'appelant (application d'une configuration), il s'y imbrique.
+        let transaction = self.connection.savepoint()?;
         for category in categories {
             transaction.execute(
                 "UPDATE categories SET name = ?2, position = ?3 WHERE id = ?1",
@@ -70,7 +72,7 @@ impl ChannelWriter for SqliteStore {
     }
 
     fn save_channels(&mut self, channels: &[ChannelInfo]) -> Result<(), StoreError> {
-        let transaction = self.connection.transaction()?;
+        let transaction = self.connection.savepoint()?;
         for channel in channels {
             let (kind, bitrate) = kind_to_sql(channel.kind);
             let category = channel.category_id.map(id_to_sql).transpose()?;

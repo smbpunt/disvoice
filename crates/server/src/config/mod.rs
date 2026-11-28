@@ -30,6 +30,17 @@ mod render;
 mod revision;
 mod vocabulary;
 
+pub(crate) use datetime::from_timestamp;
+pub(crate) use diff::{Change, Parent};
+pub(crate) use document::{
+    BanEntry, CategoryEntry, ChannelEntry, ChannelSettings, ConfigDocument, DocumentParts,
+    ServerSettings,
+};
+pub(crate) use parse::{Element, ParseError, locate, parse};
+pub(crate) use plan::{MessageCounts, Plan, PlanError};
+pub(crate) use render::{canonical, render};
+pub(crate) use revision::ConfigRevision;
+
 /// Fichier de configuration fourni par défaut, entièrement commenté (F51).
 pub const DEFAULT_CONFIG: &str = include_str!("../../config/disvoice.toml");
 

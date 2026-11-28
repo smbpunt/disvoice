@@ -13,7 +13,7 @@ use crate::layout;
 use crate::rights::{HistoryFloor, Viewer};
 use crate::voice::Participant;
 use crate::voice::requests as voice;
-use crate::{administration, chat, moderation};
+use crate::{administration, chat, moderation, provisioning};
 
 /// Ce que la session sait de son utilisateur.
 #[derive(Debug, Clone, Copy)]
@@ -111,6 +111,16 @@ pub(crate) async fn dispatch(
         ClientMessage::SetServerPassword { password } => {
             administration::set_server_password(context, caller, password).await
         }
+        ClientMessage::GetConfig => provisioning::get_config(context, caller).await,
+        ClientMessage::PlanConfig {
+            toml,
+            base_revision,
+        } => provisioning::plan_config(context, caller, toml, base_revision).await,
+        ClientMessage::ApplyConfig {
+            toml,
+            base_revision,
+            deletions,
+        } => provisioning::apply_config(context, caller, toml, base_revision, deletions).await,
     }
 }
 

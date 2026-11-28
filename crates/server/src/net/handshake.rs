@@ -287,6 +287,10 @@ fn counts_as_failure(error: &ErrorCode) -> bool {
         | ErrorCode::NotFound
         | ErrorCode::InvalidState
         | ErrorCode::InvalidAdminToken
+        | ErrorCode::InvalidConfig { .. }
+        | ErrorCode::ConfigConflict { .. }
+        | ErrorCode::DeletionsNotAllowed
+        | ErrorCode::ConfigTooLarge
         | ErrorCode::Internal => false,
     }
 }

@@ -259,7 +259,11 @@ impl Online<'_> {
             | ErrorCode::ServerFull
             | ErrorCode::TooManyAttempts { .. }
             | ErrorCode::HandshakeTimeout
-            | ErrorCode::InvalidAdminToken => {
+            | ErrorCode::InvalidAdminToken
+            | ErrorCode::InvalidConfig { .. }
+            | ErrorCode::ConfigConflict { .. }
+            | ErrorCode::DeletionsNotAllowed
+            | ErrorCode::ConfigTooLarge => {
                 self.link.desired_voice = None;
                 self.leg.replace(VoiceLeg::Idle).await;
                 self.emit_voice(VoiceStatus::Refused(channel, error));

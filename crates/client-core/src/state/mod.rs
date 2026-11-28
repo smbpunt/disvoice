@@ -95,7 +95,10 @@ impl ServerState {
             | ServerMessage::Welcome { .. }
             | ServerMessage::Ack { .. }
             | ServerMessage::Error { .. }
-            | ServerMessage::Disconnected { .. } => {}
+            | ServerMessage::Disconnected { .. }
+            | ServerMessage::Config { .. }
+            | ServerMessage::ConfigPlan { .. }
+            | ServerMessage::ConfigApplied { .. } => {}
             ServerMessage::VoiceJoined {
                 user_id,
                 channel_id,

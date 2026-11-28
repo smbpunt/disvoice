@@ -159,7 +159,28 @@ fn all_client_messages() -> Vec<ClientMessage> {
             name: ServerName::new("Chez nous").unwrap(),
         },
         SetServerPassword { password: None },
+        GetConfig,
+        PlanConfig {
+            toml: config_text(),
+            base_revision: ConfigRevision::from_bytes([4; 32]),
+        },
+        ApplyConfig {
+            toml: config_text(),
+            base_revision: ConfigRevision::from_bytes([4; 32]),
+            deletions: DeletionPolicy::Allow,
+        },
     ]
+}
+
+fn config_text() -> ConfigText {
+    ConfigText::new("config_version = 2\nname = \"Chez nous\"\n").unwrap()
+}
+
+fn config_changes() -> Vec<ConfigChange> {
+    vec![ConfigChange {
+        action: ChangeAction::Delete,
+        summary: ChangeSummary::new("supprime #général et ses 340 messages").unwrap(),
+    }]
 }
 
 fn all_server_messages() -> Vec<ServerMessage> {
@@ -280,6 +301,39 @@ fn all_server_messages() -> Vec<ServerMessage> {
             channel_id: channel(2),
             messages: vec![chat_message()],
             state: HistoryState::Complete,
+        },
+        Config {
+            toml: config_text(),
+            revision: ConfigRevision::from_bytes([4; 32]),
+        },
+        ConfigPlan {
+            revision: ConfigRevision::from_bytes([4; 32]),
+            changes: config_changes(),
+        },
+        ConfigApplied {
+            revision: ConfigRevision::from_bytes([5; 32]),
+            changes: Vec::new(),
+        },
+        Error {
+            request_id: Some(RequestId(8)),
+            error: ErrorCode::InvalidConfig {
+                line: Some(3),
+                message: "champ inconnu « x »".to_owned(),
+            },
+        },
+        Error {
+            request_id: Some(RequestId(9)),
+            error: ErrorCode::ConfigConflict {
+                revision: ConfigRevision::from_bytes([6; 32]),
+            },
+        },
+        Error {
+            request_id: None,
+            error: ErrorCode::DeletionsNotAllowed,
+        },
+        Error {
+            request_id: None,
+            error: ErrorCode::ConfigTooLarge,
         },
     ]
 }

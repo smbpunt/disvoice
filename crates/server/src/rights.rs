@@ -96,6 +96,9 @@ pub(crate) enum Action {
     ManageRoles,
     /// Changer le nom ou le mot de passe du serveur.
     ManageServer,
+    /// Lire, planifier et appliquer la configuration complète du serveur
+    /// (F87 à F89).
+    ManageConfig,
     /// Modifier un message (F33).
     EditMessage(Ownership),
     /// Supprimer un message (F33, F34).
@@ -122,6 +125,7 @@ impl From<Denied> for ErrorCode {
             | Action::Moderate
             | Action::ManageRoles
             | Action::ManageServer
+            | Action::ManageConfig
             | Action::EditMessage(_)
             | Action::DeleteMessage(_) => ErrorCode::Forbidden,
         }
@@ -205,6 +209,7 @@ pub(crate) fn is_allowed(role: Role, action: Action) -> bool {
         | Action::Moderate
         | Action::ManageRoles
         | Action::ManageServer
+        | Action::ManageConfig
         | Action::DeleteMessage(Ownership::Others) => role == Role::Admin,
     }
 }

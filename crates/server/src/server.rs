@@ -215,7 +215,10 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         data_dir,
         clock,
     } = options;
-    let prepared = tokio::task::spawn_blocking(move || prepare(&data_dir)).await??;
+    let prepared = {
+        let data_dir = data_dir.clone();
+        tokio::task::spawn_blocking(move || prepare(&data_dir)).await??
+    };
     let admin_token = initialize_database(&prepared.database, &config, &clock).await?;
     let address = SocketAddr::new(config.network.bind_address, config.network.websocket_port);
     let tcp = TcpListener::bind(address).await?;
@@ -233,6 +236,7 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         layout_revisions: LayoutRevisions::default(),
         tls: prepared.tls.acceptor()?,
         database: prepared.database,
+        data_dir,
         network: config.network,
         clock,
         attempts,

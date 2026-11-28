@@ -130,7 +130,10 @@ impl AppModel {
             | ServerMessage::SdpOffer { .. }
             | ServerMessage::SdpAnswer { .. }
             | ServerMessage::IceCandidate { .. }
-            | ServerMessage::VoiceTrack { .. } => Vec::new(),
+            | ServerMessage::VoiceTrack { .. }
+            | ServerMessage::Config { .. }
+            | ServerMessage::ConfigPlan { .. }
+            | ServerMessage::ConfigApplied { .. } => Vec::new(),
         }
     }
 

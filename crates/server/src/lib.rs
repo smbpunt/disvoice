@@ -16,6 +16,7 @@ mod hub;
 mod layout;
 mod moderation;
 mod net;
+mod provisioning;
 mod random;
 mod rights;
 mod server;

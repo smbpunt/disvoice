@@ -99,7 +99,6 @@ pub(crate) enum Problem {
 }
 
 /// Analyse et valide un fichier version 2.
-#[allow(dead_code, reason = "appelée par provisioning/ (T13) et mirror/ (T14)")]
 pub(crate) fn parse(text: &str) -> Result<ConfigDocument, ParseError> {
     let toml = Document::parse(text).map_err(|error| ParseError {
         location: Location::of_span(text, error.span()),

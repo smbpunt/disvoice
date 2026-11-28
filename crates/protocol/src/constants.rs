@@ -57,6 +57,14 @@ pub const DEFAULT_BITRATE_KBPS: u32 = 64;
 /// Au-delà, il faut un bannissement définitif.
 pub const MAX_BAN_SECONDS: u64 = 10 * 365 * 24 * 3600;
 
+/// Taille maximale d'une configuration TOML échangée par le protocole, en
+/// octets : elle tient dans une trame WebSocket, échappement JSON compris.
+pub const MAX_CONFIG_BYTES: usize = 32 * 1024;
+
+/// Longueur maximale du résumé en clair d'un changement de configuration,
+/// en caractères.
+pub const MAX_CHANGE_SUMMARY_CHARS: usize = 512;
+
 /// Taille du défi d'authentification envoyé par le serveur, en octets.
 pub const CHALLENGE_BYTES: usize = 32;
 

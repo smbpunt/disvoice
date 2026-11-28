@@ -57,6 +57,10 @@ Toutes les valeurs sont validées à la désérialisation, côté client comme c
 | `HistoryState` | chaîne | `"more"` (messages plus anciens disponibles) ou `"complete"` |
 | `HistoryMode` | chaîne | `"full"` (historique complet) ou `"since_join"` (depuis l'arrivée, par défaut) (F53) |
 | `ChannelAudience` | chaîne | `"everyone"` (par défaut) ou `"admins"` (canal réservé aux admins) (F73) |
+| `ConfigText` | chaîne | configuration TOML, 1 à 32 768 octets, sans caractère de contrôle autre que saut de ligne, retour chariot et tabulation (elle tient dans une trame, échappement JSON compris) |
+| `ConfigRevision` | chaîne | SHA-256 de l'état configurable, 64 caractères hexadécimaux |
+| `ChangeAction` | chaîne | `"create"`, `"modify"`, `"delete"` ou `"restart"` (appliqué au redémarrage) |
+| `DeletionPolicy` | chaîne | `"refuse"` ou `"allow"` (F89) |
 
 Types composés :
 
@@ -70,6 +74,7 @@ Types composés :
 - **`VoiceState`** : `{"user_id", "channel_id"}` (F12).
 - **`UnreadCount`** : `{"channel_id", "count"}` (F35).
 - **`ChatMessage`** : `{"id", "channel_id", "author_id", "author_nickname", "body", "created_at", "edited_at" (null = jamais modifié)}` (F31, F33).
+- **`ConfigChange`** : `{"action": <ChangeAction>, "summary"}`. `summary` est une phrase en clair d'une ligne, 1 à 512 caractères, par exemple « supprime #général et ses 340 messages » (F88).
 - **`ServerSnapshot`** : `{"name", "access", "default_bitrate", "categories", "channels", "users", "voice_states", "unread"}`. Catégories triées par position ; canaux triés hors catégorie d'abord, puis par position de catégorie, puis par position. Il ne contient que ce que la session voit : un canal réservé est absent pour un membre, avec ses présences et ses non-lus.
 
 ## Connexion et authentification
@@ -140,6 +145,7 @@ Les droits sont vérifiés côté serveur, à un seul endroit (module `rights` d
 | Expulser, bannir ou débannir | non | oui |
 | Promouvoir ou rétrograder | non | oui |
 | Changer le nom ou le mot de passe du serveur | non | oui |
+| Lire, planifier et appliquer la configuration | non | oui |
 
 Une action interdite reçoit `forbidden`. Une requête d'un membre sur un canal réservé reçoit `not_found` : le canal n'existe pas pour lui.
 
@@ -290,6 +296,33 @@ Serveur → client :
 
 Le serveur ferme la connexion juste après `disconnected`. À l'arrêt du serveur, chaque session reçoit `server_shutdown`.
 
+`ban` vise un `user_id` ; bannir une identité jamais connectée se fait par la configuration.
+
+## Configuration (F83, F84, F87–F89)
+
+Tout l'état administrable du serveur (réglages, réseau, admins, bannissements, catégories et canaux) se lit et s'écrit en TOML, au format du fichier de configuration version 2. L'analyse, la différence et le plan sont faits par le serveur : un client (le MCP, le bot) envoie et reçoit du texte. Réservé aux admins (`forbidden` sinon).
+
+| Sens | Message | Champs | Rôle |
+| --- | --- | --- | --- |
+| C → S | `get_config` | | demande la configuration courante |
+| S → C | `config` | `toml: ConfigText`, `revision: ConfigRevision` | réponse à `get_config` : le fichier commenté ; sans ses commentaires s'il dépasse 32 Kio avec eux (F87) |
+| C → S | `plan_config` | `toml`, `base_revision` | demande ce qu'appliquer ce TOML changerait, sans rien modifier |
+| S → C | `config_plan` | `revision`, `changes: [<ConfigChange>…]` | réponse à `plan_config` ; `revision` est la révision courante (F88) |
+| C → S | `apply_config` | `toml`, `base_revision`, `deletions: <DeletionPolicy>` | applique ce TOML, en entier ou pas du tout |
+| S → C | `config_applied` | `revision`, `changes: [<ConfigChange>…]` | réponse à `apply_config` ; `revision` est la nouvelle révision (F89) |
+
+Les réponses `config`, `config_plan` et `config_applied` vont au seul demandeur et précèdent l'`ack` de leur requête.
+
+Règles :
+
+- **Révision** : `base_revision` est la révision reçue dans `config`. Si l'état a changé depuis, `plan_config` et `apply_config` répondent `config_conflict` avec la révision courante, avant toute écriture.
+- **TOML refusé** (`invalid_config`, avec la ligne quand elle est connue) : syntaxe, champ inconnu, valeur hors bornes, `config_version` absent ou différent de 2, champ `password`, identifiant inconnu ou en double, type d'un canal existant changé, dernier admin retiré, section `[network]` différente de celle du serveur (elle ne se change que dans le fichier sur le serveur, au redémarrage).
+- **Suppressions** (F89) : avec `deletions: "refuse"`, un plan dont un changement est `delete` (canal et son historique, catégorie, admin, bannissement) répond `deletions_not_allowed` et rien n'est appliqué.
+- **Absent = supprimé** (F83) : un canal ou une catégorie absent du TOML est supprimé ; un canal supprimé perd son historique. Un élément sans `id` est créé. Garder l'`id` et changer le nom renomme sans perte.
+- **Sauvegarde** (F84) : avant une application qui supprime un canal ou une catégorie, le serveur copie la base (`VACUUM INTO`) dans `backups/` de son dossier de données, sous un nom horodaté, garde les 10 copies les plus récentes et l'indique dans ses logs.
+- **Tout ou rien** : l'application se fait dans une seule transaction ; un échec n'écrit rien.
+- **Effets** : les sessions reçoivent les événements habituels, filtrés comme d'ordinaire : `server_renamed`, `default_bitrate_changed`, `layout_changed` (et `voice_left` pour un canal vocal supprimé ou devenu réservé, `view_refreshed` pour un canal rendu à tous), `role_changed` puis `view_refreshed` pour une clé entrée dans les admins ou sortie, `disconnected` (`banned`) pour une identité bannie connectée. Le maximum d'utilisateurs s'applique aux connexions suivantes, sans déconnecter personne.
+
 ## Erreurs
 
 ```json
@@ -316,6 +349,10 @@ Le serveur ferme la connexion juste après `disconnected`. À l'arrêt du serveu
 | `not_found` | | canal, catégorie, message ou utilisateur inconnu, canal réservé pour un membre, message antérieur à l'arrivée en « depuis l'arrivée » |
 | `invalid_state` | | action impossible dans l'état courant |
 | `invalid_admin_token` | | jeton faux ou déjà utilisé (F42) |
+| `invalid_config` | `line` (null si inconnue), `message` | TOML refusé, avec la raison en clair |
+| `config_conflict` | `revision` | l'état a changé depuis `base_revision` ; `revision` est la révision courante |
+| `deletions_not_allowed` | | le plan supprime quelque chose et `deletions` vaut `refuse` |
+| `config_too_large` | | la configuration courante dépasse la taille de `ConfigText`, même sans commentaires |
 | `internal` | | erreur interne du serveur (détails dans ses logs) |
 
 Pendant l'authentification, toute erreur est suivie de la fermeture de la connexion. Après, une erreur ne ferme pas la session.
@@ -327,6 +364,8 @@ Le protocole ci-dessus est complet pour la V1 et entièrement implémenté par l
 V1.1, T7 (implémenté) : version 2, `HistoryMode` et `ChannelAudience`, `set_channel_history`, `set_channel_audience`, `view_refreshed`, `password_required`, historique « depuis l'arrivée » et canal réservé aux admins (`history_mode.rs`, `unread.rs`, `admin_channels.rs`, `limits.rs`).
 
 V1.1, T11 (implémenté) : `unban`, `default_bitrate_changed` (pris en compte par `client-core` ; le serveur l'enverra quand le débit par défaut changera à chaud, avec l'application de la configuration), admins et bannissements par clé publique, dernier admin non rétrogradable, maximum d'utilisateurs relu à chaque connexion (`moderation.rs`, `roles.rs`, `keys_and_settings.rs`).
+
+V1.1, T13 (implémenté) : `get_config`, `plan_config`, `apply_config`, leurs réponses (`config`, `config_plan`, `config_applied`) et leurs erreurs (`invalid_config`, `config_conflict`, `deletions_not_allowed`, `config_too_large`), le serveur envoie `default_bitrate_changed` (`config_requests.rs`).
 
 Limites connues de la V1 :
 
@@ -343,62 +382,7 @@ Précisions de comportement (T2a) :
 
 ## V1.1 — changements prévus
 
-Rien de cette section n'est encore implémenté. Chaque changement entrera dans `crates/protocol` et dans les sections ci-dessus avec la tâche indiquée (voir `docs/PLAN.md`). Les changements de T7 (version 2, historique, canal réservé, `view_refreshed`, `password_required`) et de T11 (`unban`, `default_bitrate_changed`, admins par clé) sont faits et décrits plus haut.
-
-### Types (V1.1)
-
-| Type | JSON | Règle | Tâche |
-| --- | --- | --- | --- |
-| `ConfigText` | chaîne | configuration TOML, 1 à 32 768 octets | T13 |
-| `ConfigRevision` | chaîne | SHA-256 de l'état configurable, 64 caractères hexadécimaux | T13 |
-| `ChangeAction` | chaîne | `"create"`, `"modify"`, `"delete"` ou `"restart"` (appliqué au redémarrage) | T13 |
-| `DeletionPolicy` | chaîne | `"refuse"` ou `"allow"` | T13 |
-
-Types composés :
-
-- **`ConfigChange`** (T13) : `{"action": <ChangeAction>, "summary"}`. `summary` est une phrase en clair, 1 à 512 caractères, par exemple « supprime #général et ses 340 messages ».
-
-### Messages client → serveur (V1.1)
-
-| Message | Champs | Effet | Tâche |
-| --- | --- | --- | --- |
-| `get_config` | | demande la configuration courante ; réponse `config` | T13 |
-| `plan_config` | `toml`, `base_revision` | demande ce qu'appliquer ce TOML changerait, sans rien modifier ; réponse `config_plan` | T13 |
-| `apply_config` | `toml`, `base_revision`, `deletions: <DeletionPolicy>` | applique ce TOML ; réponse `config_applied` | T13 |
-
-Ces requêtes sont réservées aux admins (`forbidden` sinon). `ban` accepte toujours un `user_id` ; bannir une identité jamais connectée se fait par la configuration.
-
-Règles de `plan_config` et `apply_config` :
-
-- `base_revision` est la révision reçue dans `config`. Si l'état a changé depuis : `config_conflict`.
-- TOML invalide (syntaxe, valeur hors bornes, identifiant inconnu ou en double, dernier admin retiré, section `[network]` modifiée) : `invalid_config`.
-- `apply_config` avec `deletions: "refuse"` et un plan qui supprime un canal, une catégorie, un admin ou un bannissement : `deletions_not_allowed`, rien n'est appliqué.
-- Une application se fait en entier ou pas du tout. Les autres sessions reçoivent les événements habituels (`layout_changed`, `server_renamed`, `role_changed`, `disconnected`…).
-
-### Messages serveur → client (V1.1)
-
-| Message | Champs | Quand | Tâche |
-| --- | --- | --- | --- |
-| `config` | `toml`, `revision` | réponse à `get_config`, au seul demandeur ; même texte que le fichier du serveur | T13 |
-| `config_plan` | `revision`, `changes: [<ConfigChange>…]` | réponse à `plan_config`, au seul demandeur | T13 |
-| `config_applied` | `revision`, `changes: [<ConfigChange>…]` | réponse à `apply_config`, au seul demandeur ; `revision` est la nouvelle révision | T13 |
-
-Comme `history`, les réponses `config`, `config_plan` et `config_applied` précèdent l'`ack` de leur requête.
-
-### Erreurs (V1.1)
-
-| `code` | Champs | Sens | Tâche |
-| --- | --- | --- | --- |
-| `invalid_config` | `line` (null si inconnue), `message` | TOML refusé, avec la raison en clair | T13 |
-| `config_conflict` | `revision` | l'état a changé depuis `base_revision` ; `revision` est la révision courante | T13 |
-| `deletions_not_allowed` | | le plan supprime quelque chose et `deletions` vaut `refuse` | T13 |
-| `config_too_large` | | la configuration courante dépasse la taille de `ConfigText` | T13 |
-
-### Droits (V1.1)
-
-| Action | Membre | Admin |
-| --- | --- | --- |
-| Lire, planifier et appliquer la configuration | non | oui |
+Les changements de T7 (version 2, historique, canal réservé, `view_refreshed`, `password_required`), de T11 (`unban`, `default_bitrate_changed`, admins par clé) et de T13 (configuration par le protocole) sont faits et décrits plus haut. Il ne reste que des limites prévues pour le MCP et le bot.
 
 ### Limites connues prévues (V1.1)
 

@@ -42,7 +42,10 @@ impl VoiceSignal {
             | ServerMessage::MessageCreated { .. }
             | ServerMessage::MessageEdited { .. }
             | ServerMessage::MessageDeleted { .. }
-            | ServerMessage::History { .. } => None,
+            | ServerMessage::History { .. }
+            | ServerMessage::Config { .. }
+            | ServerMessage::ConfigPlan { .. }
+            | ServerMessage::ConfigApplied { .. } => None,
         }
     }
 }

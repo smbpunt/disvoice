@@ -4,7 +4,9 @@
 
 mod admin;
 mod chat;
+mod config;
 mod layout;
 mod voice;
 
 pub use chat::HistoryPage;
+pub use config::{ConfigOutcome, ServerConfig};

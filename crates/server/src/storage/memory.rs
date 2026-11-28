@@ -3,6 +3,7 @@
 mod chat;
 mod layout;
 mod moderation;
+mod provisioning;
 
 use std::collections::HashMap;
 
@@ -22,7 +23,7 @@ use crate::rights::HistoryFloor;
 use crate::server_info::{Layout, LayoutStore, ServerSettings, SettingsStore};
 
 /// Base en mémoire.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub(crate) struct MemoryStore {
     users: Vec<UserRecord>,
     admin_keys: Vec<PublicKey>,

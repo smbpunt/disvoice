@@ -3,7 +3,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::error::ErrorCode;
-use crate::types::binary::Challenge;
+use crate::types::binary::{Challenge, ConfigRevision};
+use crate::types::config::{ConfigChange, ConfigText};
 use crate::types::ids::{ChannelId, MessageId, UserId};
 use crate::types::model::{
     CategoryInfo, ChannelInfo, ChatMessage, DisconnectReason, HistoryState, OnlineUser, Role,
@@ -179,5 +180,28 @@ pub enum ServerMessage {
         messages: Vec<ChatMessage>,
         /// Reste-t-il des messages plus anciens ?
         state: HistoryState,
+    },
+
+    // --- Configuration (au seul demandeur) ---
+    /// Configuration courante, en réponse à `get_config` (F87).
+    Config {
+        /// Même TOML que le fichier du serveur.
+        toml: ConfigText,
+        /// Révision de l'état décrit.
+        revision: ConfigRevision,
+    },
+    /// Plan d'un TOML, en réponse à `plan_config` ; rien n'est modifié (F88).
+    ConfigPlan {
+        /// Révision courante, sur laquelle porte le plan.
+        revision: ConfigRevision,
+        /// Changements, dans l'ordre d'application.
+        changes: Vec<ConfigChange>,
+    },
+    /// Configuration appliquée, en réponse à `apply_config` (F89).
+    ConfigApplied {
+        /// Nouvelle révision.
+        revision: ConfigRevision,
+        /// Changements appliqués.
+        changes: Vec<ConfigChange>,
     },
 }

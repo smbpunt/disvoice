@@ -135,6 +135,11 @@ pub fn mentions(message: &ServerMessage, channel: ChannelId) -> bool {
         | ServerMessage::SdpAnswer { .. }
         | ServerMessage::IceCandidate { .. }
         | ServerMessage::VoiceTrack { .. } => false,
+        // Réponses aux seuls admins qui les demandent : un membre reçoit
+        // `forbidden` (voir `config_requests.rs`).
+        ServerMessage::Config { .. }
+        | ServerMessage::ConfigPlan { .. }
+        | ServerMessage::ConfigApplied { .. } => false,
     }
 }
 

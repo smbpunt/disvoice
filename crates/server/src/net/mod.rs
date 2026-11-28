@@ -8,6 +8,7 @@ pub(crate) mod tls;
 pub(crate) mod transport;
 
 use std::net::IpAddr;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use disvoice_protocol::ErrorCode;
@@ -24,6 +25,8 @@ use crate::voice::VoiceHandle;
 pub(crate) struct Context {
     /// Réseau lu au démarrage ; le reste de l'état vit en base.
     pub(crate) network: NetworkConfig,
+    /// Dossier de données (base, certificat, sauvegardes).
+    pub(crate) data_dir: PathBuf,
     /// Accès à la base.
     pub(crate) database: Database,
     /// Registre des sessions.

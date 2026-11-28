@@ -2,7 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::types::binary::{AdminToken, PublicKey, Signature};
+use crate::types::binary::{AdminToken, ConfigRevision, PublicKey, Signature};
+use crate::types::config::{ConfigText, DeletionPolicy};
 use crate::types::ids::{CategoryId, ChannelId, MessageId, UserId};
 use crate::types::model::{ChannelAudience, ChannelType, HistoryMode, Role, SpeakingState};
 use crate::types::text::{
@@ -226,5 +227,26 @@ pub enum ClientMessage {
     SetServerPassword {
         /// Nouveau mot de passe.
         password: Option<ServerPassword>,
+    },
+
+    // --- Configuration (admins, F87 à F89) ---
+    /// Demande la configuration courante ; réponse `config`.
+    GetConfig,
+    /// Demande ce qu'appliquer ce TOML changerait, sans rien modifier ;
+    /// réponse `config_plan`.
+    PlanConfig {
+        /// Configuration voulue.
+        toml: ConfigText,
+        /// Révision reçue dans `config`.
+        base_revision: ConfigRevision,
+    },
+    /// Applique ce TOML, en entier ou pas du tout ; réponse `config_applied`.
+    ApplyConfig {
+        /// Configuration voulue.
+        toml: ConfigText,
+        /// Révision reçue dans `config`.
+        base_revision: ConfigRevision,
+        /// Suppressions acceptées ou non (F89).
+        deletions: DeletionPolicy,
     },
 }

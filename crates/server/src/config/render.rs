@@ -16,7 +16,6 @@ mod blocks;
 pub(crate) mod comments;
 
 /// Fichier neuf, entièrement commenté.
-#[allow(dead_code, reason = "appelée par provisioning/ (T13) et mirror/ (T14)")]
 pub(crate) fn render(document: &ConfigDocument) -> String {
     build(document, Style::Commented).to_string()
 }

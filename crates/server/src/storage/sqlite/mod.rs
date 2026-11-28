@@ -4,6 +4,7 @@ mod chat;
 mod layout;
 mod layout_edit;
 mod moderation;
+mod provisioning;
 mod settings;
 mod users;
 

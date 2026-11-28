@@ -53,7 +53,6 @@ pub(crate) struct Plan {
     lines: Vec<String>,
 }
 
-#[allow(dead_code, reason = "appelé par provisioning/ (T13) et mirror/ (T14)")]
 impl Plan {
     /// Plan qui mène de `current` (l'état du serveur) à `target`.
     pub(crate) fn new(

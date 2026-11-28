@@ -92,6 +92,17 @@ pub(crate) fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
         ErrorCode::InvalidState => "Action impossible pour l'instant",
         ErrorCode::HandshakeTimeout => "Le serveur n'a pas reçu de réponse à temps",
         ErrorCode::Internal => "Erreur interne du serveur",
+        ErrorCode::InvalidConfig { line, message } => {
+            return match line {
+                Some(line) => format!("Configuration refusée, ligne {line} : {message}"),
+                None => format!("Configuration refusée : {message}"),
+            };
+        }
+        ErrorCode::ConfigConflict { .. } => {
+            "La configuration a changé depuis sa lecture : la relire"
+        }
+        ErrorCode::DeletionsNotAllowed => "Le plan supprime des éléments : suppressions refusées",
+        ErrorCode::ConfigTooLarge => "Configuration trop grande pour être transmise",
         ErrorCode::MalformedMessage
         | ErrorCode::AuthRequired
         | ErrorCode::AlreadyAuthenticated

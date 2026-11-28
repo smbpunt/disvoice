@@ -41,10 +41,6 @@ pub(crate) struct BanRecord {
 }
 
 /// Bannissement tel que lu en base.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "lu par l'état de la configuration (T13)")
-)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct KeyBan {
     /// Identité bannie.
@@ -62,10 +58,6 @@ pub(crate) trait BanWriter {
 }
 
 /// Liste des bannissements.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "lu par l'état de la configuration (T13)")
-)]
 pub(crate) trait BanList {
     /// Bannissements, actifs ou expirés, triés par clé : l'ordre est stable
     /// d'une lecture à l'autre (la révision de la configuration en dépend).

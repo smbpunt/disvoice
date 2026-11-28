@@ -186,7 +186,7 @@ Règles des étapes à deux agents :
 
 ### Étape 9 — Application de la configuration (1 agent)
 
-- [ ] **T13** — Le serveur lit son état en TOML, planifie et applique une configuration reçue par le protocole. F83, F84, F87–F89 côté serveur.
+- [x] **T13** — Le serveur lit son état en TOML, planifie et applique une configuration reçue par le protocole. F83, F84, F87–F89 côté serveur.
   - **Protocole** : requêtes `get_config`, `plan_config { toml, base_revision }`, `apply_config { toml, base_revision, deletions }` ; réponses `config`, `config_plan`, `config_applied`, envoyées au seul demandeur ; types `ConfigText`, `ConfigRevision`, `ConfigChange`, `ChangeAction`, `DeletionPolicy` ; erreurs `invalid_config`, `config_conflict`, `deletions_not_allowed`, `config_too_large`.
   - **Serveur**, nouveau module `provisioning/` : `state.rs` (trait `ConfigStateStore` : base vers `ConfigDocument`, implémentations SQLite et mémoire, et `MessageCounts`) ; `apply.rs` (exécute les `Change` dans une seule transaction et rend la liste des effets) ; `backup.rs` (`VACUUM INTO` avant la transaction s'il y a suppression, nom horodaté, fonction pure qui choisit les copies à effacer au-delà de 10) ; `effects.rs` (diffusions : disposition, nom, rôles, bannis déconnectés, vocal vidé, maximum d'utilisateurs) ; `mod.rs` (les trois requêtes, autorisées par une nouvelle `Action::ManageConfig` dans `rights.rs`).
   - **Autres fichiers** : `net/dispatch.rs`, `storage/sqlite/` (nouveau `provisioning.rs` ; les écrivains de `layout_edit.rs` et `settings.rs` acceptent la transaction de l'appelant), `storage/memory/`, `client-core/src/requests/config.rs` (nouveau), `client-cli` (commande `config get|plan|apply`).
@@ -349,6 +349,11 @@ Le chef d'orchestre (session principale) ne code pas les tâches lui-même :
 - **T12** — Une saisie compte comme modifiée dès la première frappe, même effacée ensuite. Comptent aussi : un ajout de serveur en cours, un jeton envoyé, un renommage, un bannissement ou une confirmation ouverts dans l'administration.
 - **T12** — La confirmation du retrait d'un serveur n'a pas de champ : Entrée ne la valide pas, il faut cliquer « Retirer ». Un clic extérieur l'annule.
 - **T12** — En administration, aucun champ n'a le focus à l'ouverture ; la saisie qu'on vient d'ouvrir le reçoit. Historique et accès d'un canal se règlent par un bouton qui bascule.
+- **T13** — Sans `allow`, `apply_config` refuse tout changement qui retire quelque chose, y compris retirer un admin ou débannir. La sauvegarde, elle, n'a lieu que s'il y a perte de données (canal ou catégorie).
+- **T13** — Si le TOML commenté dépasse 32 Kio (vers 45 canaux), `get_config` rend la forme sans commentaires ; `config_too_large` seulement si elle dépasse aussi.
+- **T13** — `[network]` modifié par le protocole : `invalid_config` sans ligne. Erreur d'analyse : sa ligne, la colonne dans le message.
+- **T13** — Sauvegardes dans `<data>/backups/`, nommées `disvoice-AAAAMMJJTHHMMSS.mmmZ-NNN.sqlite`. Le maximum d'utilisateurs appliqué n'est pas diffusé : il est relu à chaque connexion.
+- **T13, pour T14** — `apply` prend un `Plan` : le miroir a besoin d'un point d'entrée qui applique des changements déjà calculés (`diff(dernière version synchronisée, fichier)`).
 
 ## Ce qui ne pourra pas être vérifié automatiquement
 

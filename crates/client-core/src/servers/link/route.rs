@@ -46,6 +46,9 @@ pub(super) fn route(message: &ServerMessage) -> Route {
         | ServerMessage::MessageCreated { .. }
         | ServerMessage::MessageEdited { .. }
         | ServerMessage::MessageDeleted { .. }
-        | ServerMessage::History { .. } => Route::Event,
+        | ServerMessage::History { .. }
+        | ServerMessage::Config { .. }
+        | ServerMessage::ConfigPlan { .. }
+        | ServerMessage::ConfigApplied { .. } => Route::Event,
     }
 }

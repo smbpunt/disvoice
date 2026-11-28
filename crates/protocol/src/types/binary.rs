@@ -23,6 +23,45 @@ pub struct Challenge(#[serde(with = "hex_array")] [u8; CHALLENGE_BYTES]);
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AdminToken(#[serde(with = "hex_array")] [u8; ADMIN_TOKEN_BYTES]);
 
+/// Révision de la configuration : SHA-256 de la forme canonique de l'état
+/// configurable (32 octets, 64 caractères hex).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct ConfigRevision(#[serde(with = "hex_array")] [u8; 32]);
+
+impl ConfigRevision {
+    /// Construit la révision depuis ses octets bruts.
+    pub fn from_bytes(bytes: [u8; 32]) -> Self {
+        Self(bytes)
+    }
+
+    /// Octets bruts de la révision.
+    pub fn as_bytes(&self) -> &[u8; 32] {
+        &self.0
+    }
+
+    /// Lit la révision depuis 64 caractères hexadécimaux.
+    pub fn from_hex(text: &str) -> Result<Self, ValidationError> {
+        decode_hex(text, "revision").map(Self)
+    }
+
+    /// Représentation hexadécimale minuscule.
+    pub fn to_hex(&self) -> String {
+        hex::encode(self.0)
+    }
+}
+
+impl fmt::Debug for ConfigRevision {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "ConfigRevision({})", self.to_hex())
+    }
+}
+
+impl fmt::Display for ConfigRevision {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.to_hex())
+    }
+}
+
 impl PublicKey {
     /// Construit la clé depuis ses octets bruts.
     pub fn from_bytes(bytes: [u8; 32]) -> Self {

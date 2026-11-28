@@ -38,7 +38,7 @@ pub use fingerprint::{Fingerprint, FingerprintError};
 pub use identity::{IDENTITY_FILE, Identity, IdentityError, IdentityOrigin, ImportMode};
 pub use known_servers::{KNOWN_SERVERS_FILE, KnownServers, KnownServersError};
 pub use logs::{LOG_FILE, log_file, open_log_file};
-pub use requests::HistoryPage;
+pub use requests::{ConfigOutcome, HistoryPage, ServerConfig};
 pub use server_list::{Added, SERVER_LIST_FILE, SavedServer, ServerList, ServerListError};
 pub use servers::{
     AlreadyAdded, ConnectionStatus, Jitter, Keepalive, ManagerOptions, PendingRequest,

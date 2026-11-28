@@ -3,6 +3,7 @@
 mod admin;
 mod channels;
 mod chat;
+mod config;
 mod loadtest;
 mod online;
 mod synthetic;
@@ -70,6 +71,14 @@ enum Command {
         #[command(subcommand)]
         command: admin::AdminCommand,
     },
+    /// Configuration complète du serveur en TOML : lire, planifier,
+    /// appliquer (admins).
+    Config {
+        #[command(flatten)]
+        server: ServerArgs,
+        #[command(subcommand)]
+        command: config::ConfigCommand,
+    },
     /// Rejoint un canal vocal, émet des trames Opus factices et compte
     /// celles reçues par locuteur.
     Voice(voice::VoiceArgs),
@@ -130,6 +139,7 @@ fn main() -> anyhow::Result<()> {
         Command::Channels { server, command } => channels::run(&dir, &server, command),
         Command::Chat { server, command } => chat::run(&dir, &server, command),
         Command::Admin { server, command } => admin::run(&dir, &server, command),
+        Command::Config { server, command } => config::run(&dir, &server, command),
     }
 }
 

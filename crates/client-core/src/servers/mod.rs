@@ -397,6 +397,9 @@ fn is_reserved(message: &ClientMessage) -> bool {
         | ClientMessage::Unban { .. }
         | ClientMessage::SetRole { .. }
         | ClientMessage::SetServerName { .. }
-        | ClientMessage::SetServerPassword { .. } => false,
+        | ClientMessage::SetServerPassword { .. }
+        | ClientMessage::GetConfig
+        | ClientMessage::PlanConfig { .. }
+        | ClientMessage::ApplyConfig { .. } => false,
     }
 }

@@ -84,7 +84,10 @@ impl LayoutEdit {
             | ClientMessage::Unban { .. }
             | ClientMessage::SetRole { .. }
             | ClientMessage::SetServerName { .. }
-            | ClientMessage::SetServerPassword { .. } => return None,
+            | ClientMessage::SetServerPassword { .. }
+            | ClientMessage::GetConfig
+            | ClientMessage::PlanConfig { .. }
+            | ClientMessage::ApplyConfig { .. } => return None,
         };
         Some(edit)
     }

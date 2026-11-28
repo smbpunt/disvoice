@@ -12,7 +12,6 @@ use super::render::canonical;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct ConfigRevision([u8; 32]);
 
-#[allow(dead_code, reason = "appelé par provisioning/ (T13)")]
 impl ConfigRevision {
     /// Révision d'un document.
     pub(crate) fn of(document: &ConfigDocument) -> Self {
@@ -22,6 +21,12 @@ impl ConfigRevision {
     /// Forme hexadécimale, en minuscules.
     pub(crate) fn to_hex(self) -> String {
         hex::encode(self.0)
+    }
+}
+
+impl From<ConfigRevision> for disvoice_protocol::ConfigRevision {
+    fn from(revision: ConfigRevision) -> Self {
+        Self::from_bytes(revision.0)
     }
 }
 

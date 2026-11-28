@@ -25,7 +25,9 @@ impl BootstrapStore for SqliteStore {
         settings: &InitialSettings,
         layout: &InitialLayout,
     ) -> Result<(), StoreError> {
-        let transaction = self.connection.transaction()?;
+        // Point de sauvegarde : seul, une transaction ; dans celle de
+        // l'appelant (application d'une configuration), il s'y imbrique.
+        let transaction = self.connection.savepoint()?;
         transaction.execute(
             "INSERT INTO settings (id, name, password_hash, admin_token, created_at)
              VALUES (1, ?1, ?2, ?3, ?4)",
@@ -83,7 +85,7 @@ impl AdminTokenStore for SqliteStore {
     }
 
     fn consume_admin_token(&mut self, user: UserId, now: Timestamp) -> Result<(), StoreError> {
-        let transaction = self.connection.transaction()?;
+        let transaction = self.connection.savepoint()?;
         transaction.execute("UPDATE settings SET admin_token = NULL WHERE id = 1", [])?;
         transaction.execute(
             "INSERT INTO admin_keys (public_key, added_at)

@@ -1,0 +1,167 @@
+//! Tout ou rien : un stockage qui échoue à la n-ième écriture, pour chaque
+//! n, laisse la base intacte.
+
+use disvoice_protocol::{
+    Bitrate, CategoryId, CategoryInfo, CategoryName, ChannelId, ChannelInfo, Position, PublicKey,
+    ServerName, Timestamp,
+};
+
+use super::*;
+use crate::administration::{LimitsWriter, SettingsWriter};
+use crate::auth::password::PasswordDigest;
+use crate::config::MaxUsers;
+use crate::layout::{CategoryWriter, ChannelDraft, ChannelWriter};
+use crate::moderation::{BanRecord, BanWriter};
+use crate::provisioning::{apply, plan_text, read_state};
+use crate::server_info::{Layout, LayoutStore};
+use crate::storage::memory::MemoryStore;
+use crate::storage::{SqliteStore, StoreError};
+
+/// Délègue au stockage, mais refuse toute écriture après `left` réussies.
+struct Failing<'a, S> {
+    inner: &'a mut S,
+    left: usize,
+}
+
+impl<S> Failing<'_, S> {
+    fn spend(&mut self) -> Result<(), StoreError> {
+        if self.left == 0 {
+            return Err(StoreError::Unavailable);
+        }
+        self.left -= 1;
+        Ok(())
+    }
+}
+
+impl<S: LayoutStore> LayoutStore for Failing<'_, S> {
+    fn layout(&self) -> Result<Layout, StoreError> {
+        self.inner.layout()
+    }
+}
+
+impl<S: CategoryWriter> CategoryWriter for Failing<'_, S> {
+    fn insert_category(
+        &mut self,
+        name: &CategoryName,
+        position: Position,
+    ) -> Result<CategoryId, StoreError> {
+        self.spend()?;
+        self.inner.insert_category(name, position)
+    }
+    fn save_categories(&mut self, categories: &[CategoryInfo]) -> Result<(), StoreError> {
+        self.spend()?;
+        self.inner.save_categories(categories)
+    }
+    fn delete_category(&mut self, id: CategoryId) -> Result<(), StoreError> {
+        self.spend()?;
+        self.inner.delete_category(id)
+    }
+}
+
+impl<S: ChannelWriter> ChannelWriter for Failing<'_, S> {
+    fn insert_channel(&mut self, draft: &ChannelDraft) -> Result<ChannelId, StoreError> {
+        self.spend()?;
+        self.inner.insert_channel(draft)
+    }
+    fn save_channels(&mut self, channels: &[ChannelInfo]) -> Result<(), StoreError> {
+        self.spend()?;
+        self.inner.save_channels(channels)
+    }
+    fn delete_channel(&mut self, id: ChannelId) -> Result<(), StoreError> {
+        self.spend()?;
+        self.inner.delete_channel(id)
+    }
+}
+
+impl<S: AdminKeys> AdminKeys for Failing<'_, S> {
+    fn admin_keys(&self) -> Result<Vec<PublicKey>, StoreError> {
+        self.inner.admin_keys()
+    }
+    fn add_admin_key(&mut self, key: &PublicKey, now: Timestamp) -> Result<(), StoreError> {
+        self.spend()?;
+        self.inner.add_admin_key(key, now)
+    }
+    fn remove_admin_key(&mut self, key: &PublicKey) -> Result<(), StoreError> {
+        self.spend()?;
+        self.inner.remove_admin_key(key)
+    }
+}
+
+impl<S: BanWriter> BanWriter for Failing<'_, S> {
+    fn record_ban(&mut self, ban: &BanRecord) -> Result<(), StoreError> {
+        self.spend()?;
+        self.inner.record_ban(ban)
+    }
+    fn remove_ban(&mut self, key: &PublicKey) -> Result<bool, StoreError> {
+        self.spend()?;
+        self.inner.remove_ban(key)
+    }
+}
+
+impl<S: SettingsWriter> SettingsWriter for Failing<'_, S> {
+    fn set_server_name(&mut self, name: &ServerName) -> Result<(), StoreError> {
+        self.spend()?;
+        self.inner.set_server_name(name)
+    }
+    fn set_server_password(&mut self, digest: Option<&PasswordDigest>) -> Result<(), StoreError> {
+        self.spend()?;
+        self.inner.set_server_password(digest)
+    }
+}
+
+impl<S: LimitsWriter> LimitsWriter for Failing<'_, S> {
+    fn set_max_users(&mut self, max_users: MaxUsers) -> Result<(), StoreError> {
+        self.spend()?;
+        self.inner.set_max_users(max_users)
+    }
+    fn set_default_bitrate(&mut self, bitrate: Bitrate) -> Result<(), StoreError> {
+        self.spend()?;
+        self.inner.set_default_bitrate(bitrate)
+    }
+}
+
+/// Pour chaque écriture du plan complet, un échec à cet endroit laisse la
+/// base exactement comme avant ; sans échec, le plan passe.
+fn all_or_nothing<S: Store>(mut store: S) {
+    let before = read_state(&store, &network()).unwrap();
+    let counts = store.message_counts().unwrap();
+    let base = revision(&store);
+    let planned = plan_text(&store, &network(), &super::scenarios::full_target(), base).unwrap();
+    let stamp = Stamp {
+        now: Timestamp(5),
+        author: None,
+    };
+    let mut writes = 0;
+    loop {
+        let result = store.atomically(|inner| {
+            let mut failing = Failing {
+                inner,
+                left: writes,
+            };
+            apply::apply(&mut failing, &planned.plan, &planned.target, stamp)
+        });
+        if result.is_ok() {
+            break;
+        }
+        assert_eq!(
+            read_state(&store, &network()).unwrap(),
+            before,
+            "échec après {writes} écritures"
+        );
+        assert_eq!(store.message_counts().unwrap(), counts);
+        writes += 1;
+        assert!(writes < 50, "le plan devrait aboutir");
+    }
+    assert!(writes > 5, "{writes} écritures seulement");
+    assert_ne!(read_state(&store, &network()).unwrap(), before);
+}
+
+#[test]
+fn application_is_all_or_nothing_in_memory() {
+    all_or_nothing(seeded(MemoryStore::default()));
+}
+
+#[test]
+fn application_is_all_or_nothing_in_sqlite() {
+    all_or_nothing(seeded(SqliteStore::open_in_memory().unwrap()));
+}

@@ -19,13 +19,14 @@ const EVERYONE: [Action; 4] = [
     Action::EditMessage(Ownership::Own),
     Action::DeleteMessage(Ownership::Own),
 ];
-const ADMIN_ONLY: [Action; 7] = [
+const ADMIN_ONLY: [Action; 8] = [
     Action::UseVoice(RESERVED),
     Action::Chat(RESERVED),
     Action::ManageChannels,
     Action::Moderate,
     Action::ManageRoles,
     Action::ManageServer,
+    Action::ManageConfig,
     Action::DeleteMessage(Ownership::Others),
 ];
 
@@ -58,8 +59,10 @@ fn hidden_channel_is_not_found_other_refusals_are_forbidden() {
         let denied = authorize(Role::Member, action).unwrap_err();
         assert_eq!(ErrorCode::from(denied), ErrorCode::NotFound);
     }
-    let denied = authorize(Role::Member, Action::ManageServer).unwrap_err();
-    assert_eq!(ErrorCode::from(denied), ErrorCode::Forbidden);
+    for action in [Action::ManageServer, Action::ManageConfig] {
+        let denied = authorize(Role::Member, action).unwrap_err();
+        assert_eq!(ErrorCode::from(denied), ErrorCode::Forbidden);
+    }
 }
 
 #[test]

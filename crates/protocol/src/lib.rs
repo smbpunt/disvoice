@@ -18,7 +18,10 @@ pub use constants::*;
 pub use error::{ErrorCode, ValidationError};
 pub use messages::client::{ClientFrame, ClientMessage};
 pub use messages::server::ServerMessage;
-pub use types::binary::{AdminToken, Challenge, PublicKey, Signature};
+pub use types::binary::{AdminToken, Challenge, ConfigRevision, PublicKey, Signature};
+pub use types::config::{
+    ChangeAction, ChangeSummary, ChangeSummaryRule, ConfigChange, ConfigText, DeletionPolicy,
+};
 pub use types::ids::{
     CategoryId, CategoryMarker, ChannelId, ChannelMarker, Id, MessageId, MessageMarker, UserId,
     UserMarker,
