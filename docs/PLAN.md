@@ -339,7 +339,7 @@ Le chef d'orchestre renvoie une tâche, sans la cocher, dans chacun de ces cas. 
   - **Sortie** : mesures de T20, versions exactes des crates à épingler (`screencapturekit`, liaisons VideoToolbox), autorisations demandées par macOS et leur tenue après une seconde version.
   - **Refusé si** : le son d'une fenêtre n'est pas vérifié avec une autre application qui joue du son en même temps ; l'essai de la touche n'est pas fait dans un jeu en plein écran.
   - **Dépend de** : T18 (affichage par `surface`).
-- [ ] **T22** — Prototype DeepFilterNet.
+- [x] **T22** — Prototype DeepFilterNet.
   - **Fichiers** : `crates/client-core/examples/deepfilter_bench.rs`, feature `deepfilter`, tâche de compilation Windows dans la CI ; jetables.
   - **Contenu** : libDF en dépendance git épinglée sur un commit, modèle DeepFilterNet 3 embarqué, traitement par blocs de 480 échantillons hors du rappel audio.
   - **Sortie** : mesures de T22 sur macOS et sur la machine Windows de Bastien, et la décision : « Avancée » livrée ou non.
@@ -681,7 +681,7 @@ Code sur la branche `proto/v1.2` (non fusionnée). Les exécutables Windows sont
 - La taille est l'écart entre l'exemple compilé avec et sans la feature ; 7,6 Mo viennent du modèle, le reste de `tract`.
 - libDF ne compile qu'avec `tract` épinglé en `=0.21.4`. Son traitement alloue à chaque bloc.
 - **Décision : critère de taille manqué, le repli s'applique.** « Avancée » n'est pas livrée en V1.2 : pas de feature `deepfilter`, T24 livre deux niveaux (« Désactivée », « Standard ») et « Tester mon micro », et un réglage « Avancée » lu dans un fichier retombe sur « Standard » (F128). Pour la livrer plus tard, deux pistes non essayées : modèle converti en NNEF (sans l'analyse ONNX), ou un critère de taille relevé à 26 Mo. C'est un choix de Bastien.
-- Windows : temps par bloc **non mesuré**, sans objet tant que « Avancée » n'est pas livrée.
+- Compilation Windows (MSVC) prouvée par la CI ; l'artefact `deepfilter_bench-windows` existe. Temps par bloc sous Windows : **non mesuré**, sans objet tant que « Avancée » n'est pas livrée.
 
 ## Ce qui ne pourra pas être vérifié automatiquement
 
