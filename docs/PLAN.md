@@ -339,6 +339,14 @@ Le chef d'orchestre renvoie une tâche, sans la cocher, dans chacun de ces cas. 
   - **Sortie** : mesures de T20, versions exactes des crates à épingler (`screencapturekit`, liaisons VideoToolbox), autorisations demandées par macOS et leur tenue après une seconde version.
   - **Refusé si** : le son d'une fenêtre n'est pas vérifié avec une autre application qui joue du son en même temps ; l'essai de la touche n'est pas fait dans un jeu en plein écran.
   - **Dépend de** : T18 (affichage par `surface`).
+  - **BLOQUÉE** — il manque les essais à la main, à faire par Bastien sur le Mac. Le reste est mesuré (voir « V1.2 — mesures des prototypes »).
+    - Préparation, dans un checkout de `proto/v1.2` : `cargo build --release -p disvoice-platform --examples` (binaires dans `target/release/examples/`). Le terminal doit avoir « Enregistrement de l'écran » et « Surveillance des saisies ».
+    1. **Sélecteur et capture, 5 min** : `target/release/examples/macos_capture --duration 300 --interval-fps 31 --out t20_bastien.jsonl`, choisir l'écran dans le sélecteur, puis une vidéo ou un jeu en plein écran. Relever : images capturées, encodées, décodées, affichées ; attendues et rendues ; délai capture → affichage ; processeur total ; verdict du son.
+    2. **Son d'une fenêtre, 1 min** : lancer de la musique dans Musique ou Safari, puis `target/release/examples/macos_capture --duration 60 --out t20_bastien.jsonl` et choisir la fenêtre de cette application. Attendu : tonalité du processus 0/60, tonalité d'`afplay` 0/60, du son presque 60 s, verdict « son de l'application seule ».
+    3. **Touche dans un jeu en plein écran** : trouver le code avec `target/release/examples/macos_hotkey --probe --duration 30`, puis `target/release/examples/macos_hotkey --key <code> --presses 200 --out t20_bastien.jsonl` (ou `--mouse-button 3`). Dans le jeu, appuyer exactement 200 fois ; vérifier que la touche agit toujours dans le jeu. Relever : appuis vus sur 200, délai médian et maximum, nombre sous 20 ms, application au premier plan.
+    4. **Clic sur un lien** : `crates/platform/examples/macos_link_bundle.sh --version 1 --register`, puis cliquer dans Notes ou Safari sur `disvoice://exemple.org:7777?fp=` suivi de 64 caractères hexadécimaux, application fermée puis ouverte. Attendu : fenêtre de confirmation en moins de 2 s.
+    5. **Autorisations après une seconde version** (sans critère) : `open target/t20/DisvoiceT20.app`, accorder les deux autorisations, relancer ; puis `crates/platform/examples/macos_link_bundle.sh --version 2 --register` et rouvrir : noter si macOS redemande. À la fin : `crates/platform/examples/macos_link_bundle.sh --unregister`.
+    - Rendre `t20_bastien.jsonl` et les constats des essais 4 et 5.
 - [x] **T22** — Prototype DeepFilterNet.
   - **Fichiers** : `crates/client-core/examples/deepfilter_bench.rs`, feature `deepfilter`, tâche de compilation Windows dans la CI ; jetables.
   - **Contenu** : libDF en dépendance git épinglée sur un commit, modèle DeepFilterNet 3 embarqué, traitement par blocs de 480 échantillons hors du rappel audio.
@@ -682,6 +690,24 @@ Code sur la branche `proto/v1.2` (non fusionnée). Les exécutables Windows sont
 - libDF ne compile qu'avec `tract` épinglé en `=0.21.4`. Son traitement alloue à chaque bloc.
 - **Décision : critère de taille manqué, le repli s'applique.** « Avancée » n'est pas livrée en V1.2 : pas de feature `deepfilter`, T24 livre deux niveaux (« Désactivée », « Standard ») et « Tester mon micro », et un réglage « Avancée » lu dans un fichier retombe sur « Standard » (F128). Pour la livrer plus tard, deux pistes non essayées : modèle converti en NNEF (sans l'analyse ONNX), ou un critère de taille relevé à 26 Mo. C'est un choix de Bastien.
 - Compilation Windows (MSVC) prouvée par la CI ; l'artefact `deepfilter_bench-windows` existe. Temps par bloc sous Windows : **non mesuré**, sans objet tant que « Avancée » n'est pas livrée.
+
+**T20 — macOS, part mesurée sans geste humain** (29/11/2026, Apple M3 Pro, macOS 27.2.1 ; pas de M1 disponible) :
+
+| Critère | Résultat |
+| --- | --- |
+| Encodage puis décodage VideoToolbox, 1080p, 5 min | 0 image perdue sur 9 000 à 30 images par seconde et sur 17 999 à 60 ; aucune image B ; délai médian 9 ms |
+| Capture de l'écran principal → affichage, 30 images par seconde | 0 perte entre capture, encodage et décodage ; délai médian 22 ms, maximum 47 ms (critère : 150 ms) |
+| Voix de Disvoice absente du son d'un écran | absente 300 s sur 300, témoin d'une autre application présent 299 s ; contrôle sans exclusion : détectée 30 s sur 30 |
+| Processeur du partageur seul (capture et encodage, 30 images par seconde, 3,8 Mbit/s) | régulation faible latence : 17,2 à 17,7 % d'un cœur (3 passes) ; régulation normale : 12,3 % (1 passe). Critère : 15 % |
+| Boucle complète (partageur, spectateur et instruments) | 20 à 30 % d'un cœur |
+| Touche globale, 200 appuis injectés, hors jeu | 200 vus, délai maximum 0,55 ms |
+| Lien ouvert par `open` | 887 ms au premier lancement, puis 286 et 320 ms ; 108 à 116 ms application déjà lancée |
+
+- Le processeur compte le processus et les services lisibles (`VTEncoderXPCService`, `VTDecoderXPCService`, `replayd`) ; `WindowServer` n'est pas lisible. Sur M1 : non mesuré.
+- **À retenir pour T29** : régulation normale de l'encodeur (sous le critère, aucune image jetée, environ 4 ms de délai en plus) ; la régulation faible latence jette des images au-delà du débit visé (4 % à 60 images par seconde, la moitié sur du bruit blanc). `minimumFrameInterval` à 1/(images par seconde + 1), sinon ScreenCaptureKit rend 29,2 images par seconde pour 30. 60 images par seconde en capture : 52,5 rendues, non démontré.
+- **Versions à épingler** : `screencapturekit` 12.0.0 (feature `macos_14_0`, pont Swift : il faut Xcode pour compiler et le rpath `/usr/lib/swift`), `objc2-video-toolbox`, `objc2-core-media`, `objc2-core-video`, `objc2-core-foundation` et `objc2-core-graphics` 0.3.2, `objc2` 0.6.5, `block2` 0.6.2.
+- Les noms de touche de GPUI dépendent de la disposition du clavier : T26 les traduit en codes de touche du système.
+- **Non mesuré**, à faire par Bastien (voir T20 dans les tâches) : sélecteur du système, son d'une seule fenêtre, touche dans un jeu en plein écran, vrai clic sur un lien, autorisations après une seconde version.
 
 ### V1.2 — en cours de route
 
