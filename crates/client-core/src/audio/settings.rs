@@ -1,6 +1,6 @@
-//! Réglages audio personnels (F20–F24, F60) : valeurs bornées, validées à la
-//! construction, et leur ensemble sérialisable pour être persisté par
-//! l'interface.
+//! Réglages audio personnels (F20–F24, F60, F99, F126) : valeurs bornées,
+//! validées à la construction, et leur ensemble sérialisable pour être
+//! persisté par l'interface.
 
 use std::collections::BTreeMap;
 
@@ -200,8 +200,8 @@ impl From<CueVolume> for u16 {
     }
 }
 
-/// Étage ou fonction activé ou non (réduction de bruit, annulation d'écho,
-/// F23 ; sons d'interface, F60).
+/// Étage ou fonction activé ou non (annulation d'écho, F23 ; sons
+/// d'interface, F60).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Toggle {
@@ -210,6 +210,59 @@ pub enum Toggle {
     On,
     /// L'étage laisse passer le signal tel quel.
     Off,
+}
+
+/// Mode d'activation du micro (F20, F99).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Activation {
+    /// La voix est transmise quand elle dépasse le seuil.
+    #[default]
+    Voice,
+    /// La voix est transmise tant que la touche est enfoncée, et 200 ms
+    /// après (F102).
+    PushToTalk,
+}
+
+impl Activation {
+    /// Les deux modes, dans l'ordre d'affichage.
+    pub const ALL: [Activation; 2] = [Activation::Voice, Activation::PushToTalk];
+
+    /// Libellé du mode.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Voice => "Activation vocale",
+            Self::PushToTalk => "Push-to-talk",
+        }
+    }
+}
+
+/// Niveau de réduction de bruit (F126). « Avancée » (DeepFilterNet) n'est
+/// pas livrée en V1.2 (prototype T22) : un réglage `advanced` relu retombe
+/// sur « Standard » (F128), comme l'ancien réglage activé (`on`) ; l'ancien
+/// réglage désactivé (`off`) reste « Désactivée ».
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NoiseReduction {
+    /// Le signal passe tel quel.
+    Off,
+    /// RNNoise.
+    #[default]
+    #[serde(alias = "on", alias = "advanced")]
+    Standard,
+}
+
+impl NoiseReduction {
+    /// Les niveaux proposés, dans l'ordre d'affichage.
+    pub const ALL: [NoiseReduction; 2] = [NoiseReduction::Off, NoiseReduction::Standard];
+
+    /// Libellé du niveau.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Off => "Désactivée",
+            Self::Standard => "Standard",
+        }
+    }
 }
 
 /// Micro et casque (F21). Le casque coupé coupe aussi le micro : il n'existe
@@ -271,8 +324,11 @@ pub struct AudioSettings {
     pub threshold: VoiceThreshold,
     /// Gain du micro (F23).
     pub gain: MicGain,
-    /// Réduction de bruit (F23).
-    pub noise_suppression: Toggle,
+    /// Mode d'activation du micro (F99).
+    pub activation: Activation,
+    /// Réduction de bruit (F126) ; l'ancien nom du champ est repris.
+    #[serde(alias = "noise_suppression")]
+    pub noise_reduction: NoiseReduction,
     /// Annulation d'écho (F23).
     pub echo_cancellation: Toggle,
     /// Micro et casque (F21).
@@ -295,64 +351,4 @@ impl AudioSettings {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn bounded_values_are_checked_at_construction() {
-        assert!(MicGain::from_db(20.0).is_ok());
-        assert!(MicGain::from_db(20.5).is_err());
-        assert!(MicGain::from_db(f32::NAN).is_err());
-        assert!(VoiceThreshold::from_dbfs(-70.0).is_ok());
-        assert!(VoiceThreshold::from_dbfs(1.0).is_err());
-        assert!(UserVolume::from_percent(200).is_ok());
-        assert!(UserVolume::from_percent(201).is_err());
-        assert!(CueVolume::from_percent(100).is_ok());
-        assert!(CueVolume::from_percent(101).is_err());
-        assert_eq!(CueVolume::from_percent(25).unwrap().factor(), 0.25);
-        assert_eq!(UserVolume::from_percent(50).unwrap().factor(), 0.5);
-        assert!((MicGain::from_db(6.0).unwrap().factor() - 1.995).abs() < 0.01);
-    }
-
-    #[test]
-    fn deafened_also_mutes_the_microphone() {
-        assert!(MuteState::Open.transmits() && MuteState::Open.plays());
-        assert!(!MuteState::MicMuted.transmits() && MuteState::MicMuted.plays());
-        assert!(!MuteState::Deafened.transmits() && !MuteState::Deafened.plays());
-    }
-
-    #[test]
-    fn settings_round_trip_and_reject_invalid_values() {
-        let mut settings = AudioSettings {
-            input: DeviceChoice::Device("CoreAudio:micro".into()),
-            gain: MicGain::from_db(-3.5).unwrap(),
-            noise_suppression: Toggle::Off,
-            mute: MuteState::Deafened,
-            cues: Toggle::Off,
-            cue_volume: CueVolume::from_percent(80).unwrap(),
-            ..AudioSettings::default()
-        };
-        let user = UserId::new(7).unwrap();
-        settings
-            .user_volumes
-            .insert(user, UserVolume::from_percent(150).unwrap());
-        let text = serde_json::to_string(&settings).unwrap();
-        let back: AudioSettings = serde_json::from_str(&text).unwrap();
-        assert_eq!(back, settings);
-        assert_eq!(back.user_volume(user).percent(), 150);
-        assert_eq!(
-            back.user_volume(UserId::new(8).unwrap()),
-            UserVolume::NORMAL
-        );
-
-        let invalid = text.replace("\"7\":150", "\"7\":250");
-        assert_ne!(invalid, text);
-        assert!(serde_json::from_str::<AudioSettings>(&invalid).is_err());
-        let partial: AudioSettings = serde_json::from_str("{\"mute\":\"mic_muted\"}").unwrap();
-        assert_eq!(partial.mute, MuteState::MicMuted);
-        assert_eq!(partial.threshold, VoiceThreshold::default());
-        assert_eq!(partial.cues, Toggle::On);
-        assert_eq!(partial.cue_volume, CueVolume::default());
-        assert!(serde_json::from_str::<AudioSettings>("{\"cue_volume\":101}").is_err());
-    }
-}
+mod tests;

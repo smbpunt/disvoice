@@ -8,7 +8,7 @@ use disvoice_protocol::{
 };
 
 use super::view::ChannelKindView;
-use crate::audio::DeviceChoice;
+use crate::audio::{Activation, DeviceChoice, MouseButton, NoiseReduction};
 use crate::servers::ServerId;
 
 /// Champ de saisie de l'application.
@@ -192,6 +192,51 @@ impl LogLevelFilter {
     }
 }
 
+/// Modificateurs (Ctrl, Maj, Alt, Cmd) tenus lors d'un appui.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Modifiers {
+    /// Aucun.
+    None,
+    /// Au moins un : c'est une combinaison.
+    Held,
+}
+
+/// Modificateur du clavier.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ModifierKey {
+    /// Ctrl.
+    Control,
+    /// Alt (Option).
+    Alt,
+    /// Maj.
+    Shift,
+    /// Cmd (Windows).
+    Command,
+}
+
+impl ModifierKey {
+    /// Nom de touche retenu quand le modificateur sert seul de touche de
+    /// push-to-talk.
+    pub(crate) fn key_name(self) -> &'static str {
+        match self {
+            Self::Control => "ctrl",
+            Self::Alt => "alt",
+            Self::Shift => "shift",
+            Self::Command => "cmd",
+        }
+    }
+}
+
+/// Touche du clavier appuyée pendant la saisie de la touche de
+/// push-to-talk, telle que l'interface la reçoit.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct KeyPress {
+    /// Nom de la touche donné par l'interface (« f13 », « a »…).
+    pub key: String,
+    /// Modificateurs tenus.
+    pub modifiers: Modifiers,
+}
+
 /// Catégorie ou canal visé par une action d'administration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AdminTarget {
@@ -360,8 +405,25 @@ pub enum Intent {
     SelectInput(DeviceChoice),
     /// Choisit la sortie audio (F22).
     SelectOutput(DeviceChoice),
-    /// Active ou coupe la réduction de bruit (F23).
-    ToggleNoiseSuppression,
+    /// Niveau de réduction de bruit (F126).
+    SetNoiseReduction(NoiseReduction),
+    /// Mode d'activation du micro (F99).
+    SetActivation(Activation),
+    /// Attend la prochaine touche ou le prochain bouton de souris pour en
+    /// faire la touche de push-to-talk (F100).
+    StartKeyCapture,
+    /// Touche du clavier appuyée pendant la saisie (F100).
+    CaptureKey(KeyPress),
+    /// Bouton de souris appuyé pendant la saisie (F100).
+    CaptureMouse(MouseButton),
+    /// Modificateurs tenus, à chaque appui ou relâchement de l'un d'eux,
+    /// pendant la saisie (F100).
+    ModifiersChanged(Vec<ModifierKey>),
+    /// Commence le test du micro (F127).
+    StartMicTest,
+    /// Arrête l'enregistrement du test, qui est alors rejoué, ou la
+    /// relecture (F127).
+    StopMicTest,
     /// Active ou coupe l'annulation d'écho (F23).
     ToggleEchoCancellation,
     /// Coche ou décoche « Sons d'interface » (F60).

@@ -17,9 +17,13 @@ use super::clock::{Clock, SystemClock};
 use super::cpal_device::CpalDevices;
 use super::cue::CueKind;
 use super::device::{CaptureLink, DeviceInfo, Devices, PlaybackLink};
+use super::gate::AdminMute;
+use super::input::KeyState;
 use super::level::Level;
+use super::mic_test::{MicTestAction, MicTestPhase};
 use super::settings::{
-    AudioSettings, CueVolume, DeviceChoice, MicGain, MuteState, Toggle, UserVolume, VoiceThreshold,
+    Activation, AudioSettings, CueVolume, DeviceChoice, MicGain, MuteState, NoiseReduction, Toggle,
+    UserVolume, VoiceThreshold,
 };
 use super::worker::{Command, Worker, WorkerLinks};
 use super::{AudioError, IncomingFrame, OutgoingFrame};
@@ -50,17 +54,20 @@ pub struct AudioEngine {
     settings: AudioSettings,
     level: watch::Receiver<Level>,
     speaking: watch::Receiver<SpeakingState>,
+    mic_test: watch::Receiver<MicTestPhase>,
     finished: Option<oneshot::Receiver<()>>,
 }
 
 impl AudioEngine {
     /// Démarre le moteur sur les périphériques du système, avec ces
-    /// réglages et le débit du canal vocal (F26).
+    /// réglages, le débit du canal vocal (F26) et l'état de la touche de
+    /// push-to-talk (F102), écrit par une [`super::InputListener`].
     pub async fn start(
         settings: AudioSettings,
         bitrate: Bitrate,
+        key: KeyState,
     ) -> Result<(Self, VoiceLink), AudioError> {
-        Self::start_on(settings, bitrate, Arc::new(system_devices())).await
+        Self::start_on(settings, bitrate, Arc::new(system_devices()), key).await
     }
 
     /// Démarre le moteur sur des périphériques donnés, à l'horloge du
@@ -69,8 +76,10 @@ impl AudioEngine {
         settings: AudioSettings,
         bitrate: Bitrate,
         devices: Arc<Devices>,
+        key: KeyState,
     ) -> Result<(Self, VoiceLink), AudioError> {
-        Self::start_with(settings, bitrate, devices, Box::new(SystemClock::new())).await
+        let clock = Box::new(SystemClock::new());
+        Self::start_with(settings, bitrate, devices, clock, key).await
     }
 
     /// Démarre le moteur sur des périphériques et une horloge donnés.
@@ -79,6 +88,7 @@ impl AudioEngine {
         bitrate: Bitrate,
         devices: Arc<Devices>,
         clock: Box<dyn Clock>,
+        key: KeyState,
     ) -> Result<(Self, VoiceLink), AudioError> {
         let (input, output) = (settings.input.clone(), settings.output.clone());
         let streams = blocking(&devices, move |devices| {
@@ -91,12 +101,15 @@ impl AudioEngine {
         let (incoming, incoming_rx) = mpsc::channel(INCOMING_CAPACITY);
         let (level_tx, level) = watch::channel(Level::SILENCE);
         let (speaking_tx, speaking) = watch::channel(SpeakingState::Silent);
+        let (mic_test_tx, mic_test) = watch::channel(MicTestPhase::Idle);
         let links = WorkerLinks {
             commands: commands_rx,
             incoming: incoming_rx,
             outgoing: outgoing_tx,
             level: level_tx,
             speaking: speaking_tx,
+            mic_test: mic_test_tx,
+            key,
         };
         let worker = Worker::new(&settings, bitrate, streams, clock, links)?;
         let (finished_tx, finished) = oneshot::channel::<()>();
@@ -113,6 +126,7 @@ impl AudioEngine {
             settings,
             level,
             speaking,
+            mic_test,
             finished: Some(finished),
         };
         Ok((engine, VoiceLink { outgoing, incoming }))
@@ -148,11 +162,42 @@ impl AudioEngine {
         Ok(())
     }
 
-    /// Réduction de bruit (F23).
-    pub fn set_noise_suppression(&mut self, toggle: Toggle) -> Result<(), AudioError> {
-        self.command(Command::NoiseSuppression(toggle))?;
-        self.settings.noise_suppression = toggle;
+    /// Étape du test du micro (F127).
+    pub(crate) fn mic_test(&self) -> watch::Receiver<MicTestPhase> {
+        self.mic_test.clone()
+    }
+
+    /// Commence ou arrête le test du micro (F127) ; rien n'est envoyé
+    /// pendant le test.
+    pub(crate) fn drive_mic_test(&self, action: MicTestAction) -> Result<(), AudioError> {
+        self.command(Command::MicTest(action))
+    }
+
+    /// Réduction de bruit (F126).
+    pub fn set_noise_reduction(&mut self, level: NoiseReduction) -> Result<(), AudioError> {
+        self.command(Command::NoiseReduction(level))?;
+        self.settings.noise_reduction = level;
         Ok(())
+    }
+
+    /// Activation vocale ou push-to-talk (F99).
+    pub fn set_activation(&mut self, activation: Activation) -> Result<(), AudioError> {
+        self.command(Command::Activation(activation))?;
+        self.settings.activation = activation;
+        Ok(())
+    }
+
+    /// Coupure du micro par un admin (F102, F108) : elle passe avant la
+    /// touche de push-to-talk et l'activation vocale.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "relié à l'état du serveur après la fusion avec T23 (ServerMute)"
+        )
+    )]
+    pub(crate) fn set_admin_mute(&self, admin: AdminMute) -> Result<(), AudioError> {
+        self.command(Command::AdminMute(admin))
     }
 
     /// Annulation d'écho (F23).

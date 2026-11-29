@@ -8,6 +8,7 @@ use crate::audio::clock::ManualClock;
 use crate::audio::codec::{VoiceDecoder, VoiceEncoder};
 use crate::audio::device::{CaptureSink, InputDevices, OutputDevices, PlaybackSource};
 use crate::audio::fake_device::{FakeDevices, FakeStream};
+use crate::audio::input::{FakeInput, InputBinding, InputEvent, InputListener, MouseButton};
 use crate::audio::test_signals::{rising_zero_crossings, rms, sine_at, white_noise};
 use crate::audio::{CueVolume, DeviceChoice, FRAME_SAMPLES, MuteState};
 
@@ -25,7 +26,7 @@ fn user(id: u64) -> UserId {
 /// part : elle atténue les sons purs).
 fn plain_settings() -> AudioSettings {
     AudioSettings {
-        noise_suppression: Toggle::Off,
+        noise_reduction: NoiseReduction::Off,
         echo_cancellation: Toggle::Off,
         ..AudioSettings::default()
     }
@@ -45,6 +46,8 @@ struct Rig {
     outgoing: mpsc::Receiver<OutgoingFrame>,
     level: watch::Receiver<Level>,
     speaking: watch::Receiver<SpeakingState>,
+    mic_test: watch::Receiver<MicTestPhase>,
+    key: KeyState,
     /// Ce que le haut-parleur a joué (premier canal).
     played: Vec<f32>,
 }
@@ -56,12 +59,16 @@ fn rig(settings: AudioSettings, rate: u32, channels: u16) -> Rig {
     let (incoming, incoming_rx) = mpsc::channel(1_000);
     let (level_tx, level) = watch::channel(Level::SILENCE);
     let (speaking_tx, speaking) = watch::channel(SpeakingState::Silent);
+    let (mic_test_tx, mic_test) = watch::channel(MicTestPhase::Idle);
+    let key = KeyState::new();
     let links = WorkerLinks {
         commands: commands_rx,
         incoming: incoming_rx,
         outgoing: outgoing_tx,
         level: level_tx,
         speaking: speaking_tx,
+        mic_test: mic_test_tx,
+        key: key.clone(),
     };
     let clock = ManualClock::default();
     let input = devices.open_input(&DeviceChoice::SystemDefault).unwrap();
@@ -89,6 +96,8 @@ fn rig(settings: AudioSettings, rate: u32, channels: u16) -> Rig {
         outgoing,
         level,
         speaking,
+        mic_test,
+        key,
         played: Vec::new(),
     }
 }
@@ -407,4 +416,140 @@ fn no_cue_when_cues_are_off_or_deafened() {
         quiet > 0.0 && (loud / quiet - 5.0).abs() < 0.01,
         "{quiet} / {loud}"
     );
+}
+
+/// F102 : en push-to-talk, aucune trame sortante sans appui, même en
+/// parlant fort ; la touche, lue dans l'atomique à chaque bloc, ouvre le
+/// micro, qui se ferme 200 ms après le relâchement.
+#[test]
+fn push_to_talk_sends_no_frame_without_the_key() {
+    let settings = AudioSettings {
+        activation: Activation::PushToTalk,
+        ..plain_settings()
+    };
+    let mut rig = rig(settings, SAMPLE_RATE, 1);
+    rig.speak(440.0, 0.5, 2_000);
+    assert!(rig.sent().is_empty());
+    assert_eq!(*rig.speaking.borrow(), SpeakingState::Silent);
+
+    rig.key.apply(InputEvent::Pressed);
+    rig.speak(440.0, 0.5, 400);
+    assert_eq!(*rig.speaking.borrow(), SpeakingState::Speaking);
+    assert_eq!(rig.sent().len(), 20);
+
+    rig.key.apply(InputEvent::Released);
+    rig.speak(440.0, 0.5, 600);
+    assert_eq!(*rig.speaking.borrow(), SpeakingState::Silent);
+    assert_eq!(rig.sent().len(), 10, "maintien de 200 ms");
+
+    // Le mode se change à chaud.
+    rig.commands
+        .send(Command::Activation(Activation::Voice))
+        .unwrap();
+    rig.speak(440.0, 0.5, 100);
+    assert_eq!(rig.sent().len(), 5);
+}
+
+/// F102 : la coupure par un admin passe avant la touche.
+#[test]
+fn an_admin_mute_overrides_the_key() {
+    let settings = AudioSettings {
+        activation: Activation::PushToTalk,
+        ..plain_settings()
+    };
+    let mut rig = rig(settings, SAMPLE_RATE, 1);
+    rig.key.apply(InputEvent::Pressed);
+    rig.speak(440.0, 0.5, 100);
+    assert_eq!(*rig.speaking.borrow(), SpeakingState::Speaking);
+    rig.commands
+        .send(Command::AdminMute(AdminMute::Muted))
+        .unwrap();
+    rig.sent();
+    rig.speak(440.0, 0.5, 500);
+    assert!(rig.sent().is_empty());
+    assert_eq!(*rig.speaking.borrow(), SpeakingState::Silent);
+    rig.commands
+        .send(Command::AdminMute(AdminMute::Free))
+        .unwrap();
+    rig.speak(440.0, 0.5, 100);
+    assert_eq!(rig.sent().len(), 5);
+}
+
+/// F127 : le test du micro enregistre sans rien envoyer, puis rejoue
+/// l'enregistrement au haut-parleur ; son étape est publiée.
+#[test]
+fn the_mic_test_is_replayed_locally_and_never_sent() {
+    let mut rig = rig(plain_settings(), SAMPLE_RATE, 1);
+    rig.commands
+        .send(Command::MicTest(MicTestAction::Start))
+        .unwrap();
+    rig.speak(440.0, 0.3, 1_000);
+    assert_eq!(*rig.mic_test.borrow(), MicTestPhase::Recording);
+    assert!(rig.sent().is_empty());
+    assert_eq!(*rig.speaking.borrow(), SpeakingState::Silent);
+    assert_eq!(rms(&rig.played), 0.0);
+
+    rig.commands
+        .send(Command::MicTest(MicTestAction::Stop))
+        .unwrap();
+    rig.speak(440.0, 0.0, 1_200);
+    assert_eq!(*rig.mic_test.borrow(), MicTestPhase::Idle);
+    assert!(rig.sent().is_empty());
+    // Une seconde de sinus rejouée, à son niveau.
+    let loud = rig
+        .played
+        .iter()
+        .filter(|sample| sample.abs() > 0.2)
+        .count();
+    assert!(
+        (20_000..=40_000).contains(&loud),
+        "{loud} échantillons forts"
+    );
+
+    // Le test terminé, la voix repart.
+    rig.speak(440.0, 0.3, 100);
+    assert_eq!(rig.sent().len(), 5);
+}
+
+/// Contrat de l'écoute : perdue en plein appui (autorisation retirée), elle
+/// relâche la touche, et le micro se ferme après le maintien.
+#[test]
+fn losing_the_listener_while_pressed_closes_the_microphone() {
+    let settings = AudioSettings {
+        activation: Activation::PushToTalk,
+        ..plain_settings()
+    };
+    let mut rig = rig(settings, SAMPLE_RATE, 1);
+    let mut fake = FakeInput::default();
+    let binding = InputBinding::Mouse(MouseButton::Back);
+    fake.watch(&binding, rig.key.clone()).unwrap();
+    fake.send(InputEvent::Pressed);
+    rig.speak(440.0, 0.5, 200);
+    assert_eq!(rig.sent().len(), 10);
+    fake.lose();
+    rig.speak(440.0, 0.5, 300);
+    rig.sent();
+    rig.speak(440.0, 0.5, 500);
+    assert!(rig.sent().is_empty());
+    assert_eq!(*rig.speaking.borrow(), SpeakingState::Silent);
+}
+
+/// F127 : un test abandonné (réglages quittés) s'arrête sans relecture, et
+/// la voix repart.
+#[test]
+fn a_cancelled_mic_test_is_not_replayed() {
+    let mut rig = rig(plain_settings(), SAMPLE_RATE, 1);
+    rig.commands
+        .send(Command::MicTest(MicTestAction::Start))
+        .unwrap();
+    rig.speak(440.0, 0.3, 500);
+    rig.commands
+        .send(Command::MicTest(MicTestAction::Cancel))
+        .unwrap();
+    rig.speak(440.0, 0.0, 600);
+    assert_eq!(*rig.mic_test.borrow(), MicTestPhase::Idle);
+    assert_eq!(rms(&rig.played), 0.0);
+    assert!(rig.sent().is_empty());
+    rig.speak(440.0, 0.3, 100);
+    assert_eq!(rig.sent().len(), 5);
 }

@@ -1,19 +1,23 @@
 //! Réglages audio : seuil et niveau du micro (F20), périphériques (F22),
-//! gain, réduction de bruit et annulation d'écho (F23), sons d'interface
-//! (F60), enregistrés à chaque changement.
+//! gain, réduction de bruit et annulation d'écho (F23, F126), sons
+//! d'interface (F60), mode d'activation et touche de push-to-talk (F99,
+//! F100, F103), test du micro (F127), enregistrés à chaque changement.
 
 use super::Harness;
 use crate::app::audio_prefs::AudioPrefs;
 use crate::app::command::Command;
-use crate::app::intent::{Intent, Slider, Step};
+use crate::app::intent::{Intent, KeyPress, ModifierKey, Modifiers, Slider, Step};
 use crate::app::view::{AudioView, DevicesView, ModalView, SettingsView};
-use crate::audio::{AudioError, DeviceChoice, DeviceInfo, Level, Toggle};
+use crate::audio::{
+    Activation, AudioError, DeviceChoice, DeviceInfo, InputBinding, InputError, KeyName, Level,
+    MicTestAction, MicTestPhase, MouseButton, NoiseReduction, Toggle,
+};
 
 /// Onglet audio de la page de réglages.
 fn settings(harness: &Harness) -> AudioView {
     match harness.view().modal {
         Some(ModalView::Settings(settings)) => match *settings {
-            SettingsView::Audio(audio) => audio,
+            SettingsView::Audio(audio) => *audio,
             other => panic!("onglet audio attendu, reçu {other:?}"),
         },
         other => panic!("réglages attendus, reçu {other:?}"),
@@ -104,7 +108,8 @@ fn threshold_and_live_level() {
     assert!(!harness.model.wants_level());
 }
 
-/// F23 : gain borné, réduction de bruit et annulation d'écho on/off.
+/// F23 et F126 : gain borné, réduction de bruit à deux niveaux (« Avancée »
+/// n'est pas livrée), annulation d'écho on/off.
 #[test]
 fn gain_and_processing() {
     let mut harness = Harness::new();
@@ -113,11 +118,13 @@ fn gain_and_processing() {
     harness.intent(Intent::Nudge(Slider::Gain, Step::Up));
     assert_eq!(harness.model.prefs.audio.gain.db(), 20.0);
     assert_eq!(settings(&harness).gain.value, "+20 dB");
-    assert!(settings(&harness).noise_suppression);
-    assert!(saved(&harness.intent(Intent::ToggleNoiseSuppression)));
+    assert_eq!(settings(&harness).noise_reduction, NoiseReduction::Standard);
+    assert!(saved(
+        &harness.intent(Intent::SetNoiseReduction(NoiseReduction::Off))
+    ));
     assert!(saved(&harness.intent(Intent::ToggleEchoCancellation)));
     let view = settings(&harness);
-    assert!(!view.noise_suppression && !view.echo_cancellation);
+    assert!(view.noise_reduction == NoiseReduction::Off && !view.echo_cancellation);
     assert_eq!(harness.model.prefs.audio.echo_cancellation, Toggle::Off);
     // Le volume d'un utilisateur ne se règle pas depuis les réglages.
     let user = super::user(super::BOB);
@@ -158,4 +165,187 @@ fn interface_sounds_are_kept_across_launches() {
         (engine.cues, engine.cue_volume.percent()),
         (Toggle::Off, 90)
     );
+}
+
+fn press(key: &str, modifiers: Modifiers) -> Intent {
+    Intent::CaptureKey(KeyPress {
+        key: key.to_owned(),
+        modifiers,
+    })
+}
+
+/// F99 : le mode d'activation se choisit et s'enregistre ; activation
+/// vocale par défaut.
+#[test]
+fn the_activation_mode_is_chosen_and_saved() {
+    let mut harness = Harness::new();
+    harness.intent(Intent::OpenSettings);
+    assert_eq!(settings(&harness).activation, Activation::Voice);
+    assert_eq!(settings(&harness).push_to_talk.hint, None);
+    let commands = harness.intent(Intent::SetActivation(Activation::PushToTalk));
+    let [Command::SaveAudio(prefs)] = commands.as_slice() else {
+        panic!("enregistrement attendu");
+    };
+    assert_eq!(prefs.audio.activation, Activation::PushToTalk);
+    let view = settings(&harness);
+    assert_eq!(view.activation, Activation::PushToTalk);
+    assert!(
+        view.push_to_talk
+            .hint
+            .is_some_and(|hint| hint.contains("Choisissez"))
+    );
+    // Le mode part au moteur audio.
+    assert_eq!(
+        harness.model.prefs.engine_settings(None).activation,
+        Activation::PushToTalk
+    );
+}
+
+/// F100 : « appuyez sur une touche » : une touche seule ou un bouton de
+/// souris ; une combinaison est refusée, Échap annule.
+#[test]
+fn the_key_is_captured_by_pressing_it() {
+    let mut harness = Harness::new();
+    harness.intent(Intent::OpenSettings);
+    // Hors saisie, une touche ne fait rien.
+    assert!(harness.intent(press("f13", Modifiers::None)).is_empty());
+    assert!(!harness.view().captures_input());
+
+    harness.intent(Intent::StartKeyCapture);
+    assert!(harness.view().captures_input());
+    assert!(harness.intent(press("a", Modifiers::Held)).is_empty());
+    let view = settings(&harness).push_to_talk;
+    assert!(view.capturing && view.hint.is_some_and(|hint| hint.contains("Ctrl")));
+    assert!(saved(&harness.intent(press("F13", Modifiers::None))));
+    let view = settings(&harness).push_to_talk;
+    assert!(!view.capturing);
+    assert_eq!(view.key, "F13");
+    assert_eq!(
+        harness.model.prefs.push_to_talk,
+        Some(InputBinding::Key(KeyName::new("f13").unwrap()))
+    );
+
+    harness.intent(Intent::StartKeyCapture);
+    assert!(harness.intent(press("escape", Modifiers::None)).is_empty());
+    assert!(!harness.view().captures_input());
+    assert_eq!(settings(&harness).push_to_talk.key, "F13");
+
+    harness.intent(Intent::StartKeyCapture);
+    assert!(harness.intent(Intent::Cancel).is_empty());
+    assert!(
+        harness.view().modal.is_some(),
+        "Échap annule d'abord la saisie"
+    );
+    assert!(!harness.view().captures_input());
+
+    // Un modificateur seul et une touche AZERTY sont des touches valides.
+    for (key, label) in [("shift", "Maj"), ("é", "É")] {
+        harness.intent(Intent::StartKeyCapture);
+        assert!(saved(&harness.intent(press(key, Modifiers::None))));
+        assert_eq!(settings(&harness).push_to_talk.key, label);
+    }
+
+    harness.intent(Intent::StartKeyCapture);
+    assert!(saved(
+        &harness.intent(Intent::CaptureMouse(MouseButton::Back))
+    ));
+    assert_eq!(settings(&harness).push_to_talk.key, "Souris : précédent");
+}
+
+/// F100 : un modificateur seul est retenu à son relâchement ; Ctrl+A et
+/// Ctrl+Maj sont des combinaisons, refusées, et rien n'est enregistré.
+#[test]
+fn a_lone_modifier_is_kept_on_release_and_chords_are_refused() {
+    use ModifierKey::{Control, Shift};
+    let mut harness = Harness::new();
+    harness.intent(Intent::OpenSettings);
+    harness.intent(Intent::StartKeyCapture);
+    assert!(
+        harness
+            .intent(Intent::ModifiersChanged(vec![Control]))
+            .is_empty()
+    );
+    assert!(saved(&harness.intent(Intent::ModifiersChanged(vec![]))));
+    assert_eq!(settings(&harness).push_to_talk.key, "Ctrl");
+
+    // Ctrl+A : refus affiché dès l'appui sur A, rien au relâchement.
+    harness.intent(Intent::StartKeyCapture);
+    harness.intent(Intent::ModifiersChanged(vec![Control]));
+    assert!(harness.intent(press("a", Modifiers::Held)).is_empty());
+    let hint = settings(&harness).push_to_talk.hint.expect("refus");
+    assert!(hint.contains("Ctrl"), "{hint}");
+    assert!(harness.intent(Intent::ModifiersChanged(vec![])).is_empty());
+
+    // Ctrl+Maj, puis Maj relâché, puis Ctrl : rien n'est enregistré.
+    for held in [vec![Control], vec![Control, Shift], vec![Control], vec![]] {
+        assert!(harness.intent(Intent::ModifiersChanged(held)).is_empty());
+    }
+    let view = settings(&harness).push_to_talk;
+    assert!(view.capturing && view.hint.is_some_and(|hint| hint.contains("Ctrl")));
+    assert_eq!(view.key, "Ctrl");
+}
+
+/// F103 : la touche n'est suivie qu'en push-to-talk ; un refus de l'écoute
+/// est expliqué en une phrase, l'activation vocale reste possible. Saisir
+/// de nouveau la même touche fait retenter l'écoute, et l'explication ne
+/// disparaît que sur une écoute réussie.
+#[test]
+fn the_key_is_watched_only_in_push_to_talk_and_a_refusal_is_explained() {
+    let mut harness = Harness::new();
+    let middle = InputBinding::Mouse(MouseButton::Middle);
+    harness.model.prefs.push_to_talk = Some(middle.clone());
+    assert_eq!(harness.model.key_request(), None);
+    harness.model.prefs.audio.activation = Activation::PushToTalk;
+    let first = harness.model.key_request().expect("touche à suivre");
+    assert_eq!(first.binding, middle);
+    harness.model.input_watched(Err(InputError::Unavailable));
+    let notice = harness.view().notice.expect("bandeau");
+    assert_eq!(notice.matches("indisponible").count(), 1, "{notice}");
+    harness.intent(Intent::OpenSettings);
+    let hint = settings(&harness).push_to_talk.hint.expect("explication");
+    assert!(
+        hint.contains("indisponible") && hint.contains("activation vocale"),
+        "{hint}"
+    );
+
+    harness.intent(Intent::StartKeyCapture);
+    harness.intent(Intent::CaptureMouse(MouseButton::Middle));
+    let retry = harness.model.key_request().expect("touche à suivre");
+    assert_eq!(retry.binding, middle);
+    assert_ne!(retry, first, "nouvelle tentative");
+    assert!(
+        settings(&harness).push_to_talk.hint.is_some(),
+        "pas encore écoutée"
+    );
+    harness.model.input_watched(Ok(()));
+    assert_eq!(settings(&harness).push_to_talk.hint, None);
+}
+
+/// F127 : le bouton du test suit l'étape publiée par la chaîne audio.
+#[test]
+fn the_mic_test_button_follows_the_phase() {
+    let mut harness = Harness::new();
+    harness.intent(Intent::OpenSettings);
+    let test = settings(&harness).mic_test;
+    assert_eq!(test.intent, Intent::StartMicTest);
+    assert!(test.hint.contains("20 secondes") && test.hint.contains("Rien n'est envoyé"));
+    assert!(matches!(
+        harness.intent(Intent::StartMicTest).as_slice(),
+        [Command::MicTest(MicTestAction::Start)]
+    ));
+    harness.model.mic_test_changed(MicTestPhase::Recording);
+    assert_eq!(settings(&harness).mic_test.intent, Intent::StopMicTest);
+    assert!(matches!(
+        harness.intent(Intent::StopMicTest).as_slice(),
+        [Command::MicTest(MicTestAction::Stop)]
+    ));
+    harness.model.mic_test_changed(MicTestPhase::Playing);
+    assert!(
+        settings(&harness)
+            .mic_test
+            .hint
+            .contains("traitement choisi")
+    );
+    harness.model.audio_stopped();
+    assert_eq!(settings(&harness).mic_test.intent, Intent::StartMicTest);
 }

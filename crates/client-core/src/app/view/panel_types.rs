@@ -3,10 +3,12 @@
 
 use disvoice_protocol::{CategoryId, ChannelId, Role, UserId};
 
-use super::super::intent::{AdminIntent, AdminTab, BanChoice, LogLevelFilter, SettingsTab, Slider};
+use super::super::intent::{
+    AdminIntent, AdminTab, BanChoice, Intent, LogLevelFilter, SettingsTab, Slider,
+};
 use super::super::log_view::LogLine;
-use super::{ChannelKindView, FieldView};
-use crate::audio::DeviceChoice;
+use super::{AppView, ChannelKindView, FieldView, ModalView};
+use crate::audio::{Activation, DeviceChoice, NoiseReduction};
 
 /// Curseur : course en millièmes et valeur affichée.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,19 +59,52 @@ pub struct LevelView {
     pub above_threshold: bool,
 }
 
-/// Réglages audio (F20, F22, F23) et sons d'interface (F60).
+/// Touche de push-to-talk (F100, F103).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PushToTalkView {
+    /// Libellé de la touche choisie, ou « Aucune ».
+    pub key: String,
+    /// Libellé du bouton de saisie.
+    pub button: String,
+    /// En attente d'une touche : l'interface transmet la prochaine touche
+    /// ou le prochain bouton de souris.
+    pub capturing: bool,
+    /// Consigne ou problème à afficher (touche à choisir, combinaison
+    /// refusée, push-to-talk indisponible).
+    pub hint: Option<String>,
+}
+
+/// Zone « Tester mon micro » (F127).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MicTestView {
+    /// Libellé du bouton.
+    pub label: String,
+    /// Action du bouton.
+    pub intent: Intent,
+    /// Explication de l'étape en cours.
+    pub hint: String,
+}
+
+/// Réglages audio (F20, F22, F23, F99, F100, F126, F127) et sons
+/// d'interface (F60).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AudioView {
     /// Périphériques.
     pub devices: DevicesView,
+    /// Mode d'activation du micro.
+    pub activation: Activation,
+    /// Touche de push-to-talk.
+    pub push_to_talk: PushToTalkView,
     /// Seuil d'activation vocale.
     pub threshold: SliderView,
     /// Gain du micro.
     pub gain: SliderView,
     /// Niveau du micro, quand la chaîne audio tourne.
     pub level: Option<LevelView>,
-    /// Réduction de bruit activée.
-    pub noise_suppression: bool,
+    /// Niveau de réduction de bruit.
+    pub noise_reduction: NoiseReduction,
+    /// Test du micro.
+    pub mic_test: MicTestView,
     /// Annulation d'écho activée.
     pub echo_cancellation: bool,
     /// Case « Sons d'interface » cochée.
@@ -78,11 +113,34 @@ pub struct AudioView {
     pub cue_volume: SliderView,
 }
 
+impl AppView {
+    /// L'interface doit-elle transmettre la prochaine touche ou le prochain
+    /// bouton de souris (saisie de la touche de push-to-talk, F100) ?
+    pub fn captures_input(&self) -> bool {
+        match &self.modal {
+            Some(ModalView::Settings(settings)) => match settings.as_ref() {
+                SettingsView::Audio(audio) => audio.push_to_talk.capturing,
+                SettingsView::Identity(_) | SettingsView::Logs(_) => false,
+            },
+            Some(
+                ModalView::AddServer(_)
+                | ModalView::Fingerprint(_)
+                | ModalView::Password(_)
+                | ModalView::RemoveServer(_)
+                | ModalView::Admin(_)
+                | ModalView::AdminToken(_)
+                | ModalView::User(_),
+            )
+            | None => false,
+        }
+    }
+}
+
 /// Page de réglages (F61) : l'onglet affiché et son contenu.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SettingsView {
     /// Audio et micro (F62).
-    Audio(AudioView),
+    Audio(Box<AudioView>),
     /// Export et import de l'identité (F63).
     Identity(IdentityView),
     /// Journaux du client (F64).

@@ -38,8 +38,9 @@ mod voice;
 pub use address::{AddressError, ServerAddress};
 #[cfg(feature = "audio")]
 pub use audio::{
-    AudioEngine, AudioError, AudioSettings, CueKind, CueVolume, DeviceChoice, DeviceInfo, Level,
-    MicGain, MuteState, Toggle, UserVolume, VoiceLink, VoiceThreshold,
+    Activation, AudioEngine, AudioError, AudioSettings, CueKind, CueVolume, DeviceChoice,
+    DeviceInfo, InputBinding, InputError, InputEvent, InputListener, KeyName, KeyState, Level,
+    MicGain, MouseButton, MuteState, NoiseReduction, Toggle, UserVolume, VoiceLink, VoiceThreshold,
 };
 pub use connection::{ConnectError, ConnectRequest, Connection, ConnectionError, Welcome, connect};
 pub use fingerprint::{Fingerprint, FingerprintError};

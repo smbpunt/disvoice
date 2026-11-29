@@ -7,7 +7,7 @@ use disvoice_protocol::{ChannelId, ClientMessage, MessageBody, MessageId, Server
 
 use super::audio_prefs::AudioPrefs;
 
-use crate::audio::CueKind;
+use crate::audio::{CueKind, MicTestAction};
 use crate::connection::ConnectRequest;
 use crate::fingerprint::Fingerprint;
 use crate::server_list::ServerList;
@@ -91,6 +91,8 @@ pub(crate) enum Command {
     SaveAudio(Box<AudioPrefs>),
     /// Énumérer les périphériques audio (F22).
     ListDevices,
+    /// Commencer ou arrêter le test du micro (F127).
+    MicTest(MicTestAction),
     /// Exporter l'identité vers ce fichier (F03).
     ExportIdentity(PathBuf),
     /// Importer l'identité de ce fichier, qui remplace l'actuelle (F03).

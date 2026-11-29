@@ -2,7 +2,7 @@
 //! (F63), journaux (F64). Chaque onglet ne laisse passer que ses actions.
 
 use super::super::field_text::Revisions;
-use super::super::intent::{Field, Intent, LogLevelFilter, SettingsTab, Slider};
+use super::super::intent::{Field, Intent, LogLevelFilter, ModifierKey, SettingsTab, Slider};
 use super::super::log_view::LogBuffer;
 use super::identity::IdentityPanel;
 use crate::audio::DeviceInfo;
@@ -45,10 +45,68 @@ impl LogPanel {
     }
 }
 
+/// Saisie de la touche de push-to-talk (F100).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum KeyCapture {
+    /// Pas de saisie.
+    #[default]
+    Idle,
+    /// En attente d'une touche ou d'un bouton de souris, avec les
+    /// modificateurs tenus jusqu'ici.
+    Waiting(Chord),
+}
+
+/// Modificateurs tenus pendant la saisie. Un modificateur seul n'est retenu
+/// qu'à son relâchement, si rien d'autre n'a été enfoncé entre-temps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Chord {
+    /// Aucun modificateur tenu.
+    Free,
+    /// Un seul modificateur, encore tenu.
+    Single(ModifierKey),
+    /// Une autre touche ou un autre modificateur s'y est ajouté.
+    Combination,
+}
+
+/// Suite d'un changement des modificateurs tenus.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ChordStep {
+    /// La saisie continue.
+    Pending(Chord),
+    /// Modificateur relâché seul : c'est la touche choisie.
+    Chosen(ModifierKey),
+    /// Combinaison relâchée : refusée.
+    Refused,
+}
+
+impl Chord {
+    /// Modificateurs maintenant tenus : `held`.
+    pub(crate) fn next(self, held: &[ModifierKey]) -> ChordStep {
+        match (self, held) {
+            (Self::Free, []) => ChordStep::Pending(Self::Free),
+            (Self::Single(key), []) => ChordStep::Chosen(key),
+            (Self::Combination, []) => ChordStep::Refused,
+            (Self::Free, [key]) => ChordStep::Pending(Self::Single(*key)),
+            (Self::Single(kept), [key]) if kept == *key => ChordStep::Pending(self),
+            (Self::Single(_) | Self::Combination, [_]) | (_, [_, _, ..]) => {
+                ChordStep::Pending(Self::Combination)
+            }
+        }
+    }
+}
+
+/// Onglet « Audio et micro » : saisie de la touche.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct AudioPanel {
+    pub(crate) capture: KeyCapture,
+    /// Dernière touche refusée (combinaison, nom invalide).
+    pub(crate) capture_error: Option<String>,
+}
+
 /// Onglet affiché et son état.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum SettingsPage {
-    Audio,
+    Audio(AudioPanel),
     Identity(IdentityPanel),
     Logs(LogPanel),
 }
@@ -66,14 +124,14 @@ impl SettingsPanel {
     pub(crate) fn new() -> Self {
         Self {
             devices: DeviceList::Loading,
-            page: SettingsPage::Audio,
+            page: SettingsPage::Audio(AudioPanel::default()),
         }
     }
 
     /// Onglet affiché.
     pub(crate) fn tab(&self) -> SettingsTab {
         match self.page {
-            SettingsPage::Audio => SettingsTab::Audio,
+            SettingsPage::Audio(_) => SettingsTab::Audio,
             SettingsPage::Identity(_) => SettingsTab::Identity,
             SettingsPage::Logs(_) => SettingsTab::Logs,
         }
@@ -85,17 +143,25 @@ impl SettingsPanel {
             return;
         }
         self.page = match tab {
-            SettingsTab::Audio => SettingsPage::Audio,
+            SettingsTab::Audio => SettingsPage::Audio(AudioPanel::default()),
             SettingsTab::Identity => SettingsPage::Identity(IdentityPanel::new(revisions)),
             SettingsTab::Logs => SettingsPage::Logs(LogPanel::default()),
         };
+    }
+
+    /// Onglet « Audio et micro », s'il est affiché.
+    pub(crate) fn audio_mut(&mut self) -> Option<&mut AudioPanel> {
+        match &mut self.page {
+            SettingsPage::Audio(audio) => Some(audio),
+            SettingsPage::Identity(_) | SettingsPage::Logs(_) => None,
+        }
     }
 
     /// Onglet « Identité », s'il est affiché.
     pub(crate) fn identity_mut(&mut self) -> Option<&mut IdentityPanel> {
         match &mut self.page {
             SettingsPage::Identity(identity) => Some(identity),
-            SettingsPage::Audio | SettingsPage::Logs(_) => None,
+            SettingsPage::Audio(_) | SettingsPage::Logs(_) => None,
         }
     }
 
@@ -103,7 +169,7 @@ impl SettingsPanel {
     pub(crate) fn logs_mut(&mut self) -> Option<&mut LogPanel> {
         match &mut self.page {
             SettingsPage::Logs(logs) => Some(logs),
-            SettingsPage::Audio | SettingsPage::Identity(_) => None,
+            SettingsPage::Audio(_) | SettingsPage::Identity(_) => None,
         }
     }
 
@@ -112,7 +178,12 @@ impl SettingsPanel {
     pub(crate) fn cancel(&mut self) -> bool {
         match &mut self.page {
             SettingsPage::Identity(identity) => identity.cancel(),
-            SettingsPage::Audio | SettingsPage::Logs(_) => false,
+            SettingsPage::Audio(audio) => {
+                let waiting = matches!(audio.capture, KeyCapture::Waiting(_));
+                audio.capture = KeyCapture::Idle;
+                waiting
+            }
+            SettingsPage::Logs(_) => false,
         }
     }
 
@@ -123,15 +194,22 @@ impl SettingsPanel {
             return true;
         }
         match self.page {
-            SettingsPage::Audio => matches!(
+            SettingsPage::Audio(_) => matches!(
                 intent,
                 Intent::Slide(Slider::Threshold | Slider::Gain | Slider::CueVolume, _)
                     | Intent::Nudge(Slider::Threshold | Slider::Gain | Slider::CueVolume, _)
                     | Intent::SelectInput(_)
                     | Intent::SelectOutput(_)
-                    | Intent::ToggleNoiseSuppression
+                    | Intent::SetNoiseReduction(_)
                     | Intent::ToggleEchoCancellation
                     | Intent::ToggleCues
+                    | Intent::SetActivation(_)
+                    | Intent::StartKeyCapture
+                    | Intent::CaptureKey(_)
+                    | Intent::CaptureMouse(_)
+                    | Intent::ModifiersChanged(_)
+                    | Intent::StartMicTest
+                    | Intent::StopMicTest
             ),
             SettingsPage::Identity(_) => matches!(
                 intent,
@@ -144,5 +222,40 @@ impl SettingsPanel {
             ),
             SettingsPage::Logs(_) => matches!(intent, Intent::FilterLogs(_)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ModifierKey::{Control, Shift};
+
+    fn run(steps: &[&[ModifierKey]]) -> ChordStep {
+        let mut chord = Chord::Free;
+        let mut last = ChordStep::Pending(chord);
+        for held in steps {
+            last = chord.next(held);
+            if let ChordStep::Pending(next) = last {
+                chord = next;
+            }
+        }
+        last
+    }
+
+    /// F100 : un modificateur seul est retenu à son relâchement ; deux
+    /// modificateurs, même relâchés l'un après l'autre, sont refusés.
+    #[test]
+    fn a_lone_modifier_is_chosen_on_release_and_a_chord_is_refused() {
+        assert_eq!(run(&[&[Control], &[]]), ChordStep::Chosen(Control));
+        assert_eq!(
+            run(&[&[Control]]),
+            ChordStep::Pending(Chord::Single(Control))
+        );
+        assert_eq!(
+            run(&[&[Control], &[Control, Shift], &[Control], &[]]),
+            ChordStep::Refused
+        );
+        assert_eq!(run(&[&[Control], &[Shift], &[]]), ChordStep::Refused);
+        assert_eq!(run(&[&[]]), ChordStep::Pending(Chord::Free));
     }
 }

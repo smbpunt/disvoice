@@ -1,7 +1,8 @@
 //! Chaîne audio du client, indépendante du transport.
 //!
 //! Émission : capture → gain → annulation d'écho → réduction de bruit →
-//! détection de voix → Opus → [`OutgoingFrame`]. Réception :
+//! porte du micro (activation vocale ou push-to-talk) → Opus →
+//! [`OutgoingFrame`]. Réception :
 //! [`IncomingFrame`] → tampon de gigue par locuteur → Opus (avec masquage
 //! des pertes) → volume par utilisateur → mixage (avec les sons
 //! d'interface, joués localement) → lecture.
@@ -24,8 +25,11 @@ mod engine;
 #[cfg(test)]
 pub(crate) mod fake_device;
 mod gain;
+mod gate;
+mod input;
 mod jitter;
 mod level;
+mod mic_test;
 mod mixer;
 mod playback;
 mod resample;
@@ -44,9 +48,17 @@ pub(crate) use device::Devices;
 pub(crate) use device::{CaptureSink, PlaybackSource};
 pub use engine::{AudioEngine, VoiceLink};
 pub(crate) use engine::{list_devices, system_devices};
+#[cfg(test)]
+pub(crate) use input::{FakeInput, KeyPosition};
+pub use input::{
+    InputBinding, InputError, InputEvent, InputListener, KeyName, KeyState, MouseButton,
+};
 pub use level::Level;
+pub(crate) use mic_test::MicTestAction;
+pub use mic_test::MicTestPhase;
 pub use settings::{
-    AudioSettings, CueVolume, DeviceChoice, MicGain, MuteState, Toggle, UserVolume, VoiceThreshold,
+    Activation, AudioSettings, CueVolume, DeviceChoice, MicGain, MuteState, NoiseReduction, Toggle,
+    UserVolume, VoiceThreshold,
 };
 
 use crate::voice::{IncomingFrame, OutgoingFrame, SAMPLES_PER_FRAME};

@@ -55,6 +55,13 @@ impl VoiceDetector {
         }
     }
 
+    /// Passe immédiatement en parole (push-to-talk enfoncé) ; rend la
+    /// transition éventuelle.
+    pub(crate) fn speak(&mut self) -> Option<SpeakingState> {
+        self.hold = 0;
+        self.transition(SpeakingState::Speaking)
+    }
+
     /// Repasse immédiatement en silence (micro coupé) ; rend la transition
     /// éventuelle.
     pub(crate) fn silence(&mut self) -> Option<SpeakingState> {

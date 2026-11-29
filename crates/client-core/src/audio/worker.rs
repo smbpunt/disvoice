@@ -4,9 +4,13 @@
 //! réel : il peut allouer (trames Opus) et tourne par petites étapes. Il
 //! n'ouvre aucun périphérique (appel lent) : il reçoit des flux déjà ouverts.
 //!
-//! Les sons d'interface (F58) sont ajoutés ici au mixage, avant qu'il serve
-//! de référence à l'annulation d'écho, et non dans le rappel du
-//! haut-parleur : celui-ci ne fait que lire le tampon circulaire.
+//! Les sons d'interface (F58) et la relecture du test du micro (F127) sont
+//! ajoutés ici au mixage, avant qu'il serve de référence à l'annulation
+//! d'écho, et non dans le rappel du haut-parleur : celui-ci ne fait que lire
+//! le tampon circulaire.
+//!
+//! La touche de push-to-talk (F102) est lue à chaque bloc dans un atomique
+//! ([`KeyState`]), écrit par l'écoute du système, sans verrou.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -18,11 +22,15 @@ use super::capture::{BlockOutput, CapturePipeline};
 use super::clock::Clock;
 use super::cue::{CueKind, CuePlayer};
 use super::device::{CaptureLink, PlaybackLink};
+use super::gate::AdminMute;
+use super::input::KeyState;
 use super::level::Level;
+use super::mic_test::{MicTestAction, MicTestPhase};
 use super::playback::PlaybackPipeline;
 use super::resample::Resampler;
 use super::settings::{
-    AudioSettings, CueVolume, MicGain, MuteState, Toggle, UserVolume, VoiceThreshold,
+    Activation, AudioSettings, CueVolume, MicGain, MuteState, NoiseReduction, Toggle, UserVolume,
+    VoiceThreshold,
 };
 use super::{AudioError, BLOCK_SAMPLES, IncomingFrame, OutgoingFrame, SAMPLE_RATE};
 
@@ -42,9 +50,15 @@ const OUTPUT_MARGIN_MS: u32 = 10;
 pub(crate) enum Command {
     Gain(MicGain),
     Threshold(VoiceThreshold),
-    NoiseSuppression(Toggle),
+    NoiseReduction(NoiseReduction),
     EchoCancellation(Toggle),
     Mute(MuteState),
+    /// Activation vocale ou push-to-talk (F99).
+    Activation(Activation),
+    /// Coupure du micro par un admin (F102).
+    AdminMute(AdminMute),
+    /// Test du micro (F127).
+    MicTest(MicTestAction),
     UserVolume(UserId, UserVolume),
     /// Tous les volumes, remplacés d'un coup.
     Volumes(BTreeMap<UserId, UserVolume>),
@@ -80,6 +94,10 @@ pub(crate) struct WorkerLinks {
     pub(crate) outgoing: mpsc::Sender<OutgoingFrame>,
     pub(crate) level: watch::Sender<Level>,
     pub(crate) speaking: watch::Sender<SpeakingState>,
+    /// Étape du test du micro (F127).
+    pub(crate) mic_test: watch::Sender<MicTestPhase>,
+    /// Touche de push-to-talk, écrite par l'écoute du système.
+    pub(crate) key: KeyState,
 }
 
 /// Micro ouvert : échantillons à la fréquence du périphérique, convertis à
@@ -211,6 +229,10 @@ impl Worker {
         }
         self.play(now);
         self.capture();
+        let phase = self.capture.mic_test_phase();
+        self.links
+            .mic_test
+            .send_if_modified(|current| std::mem::replace(current, phase) != phase);
         Flow::Continue
     }
 
@@ -230,13 +252,21 @@ impl Worker {
         match command {
             Command::Gain(gain) => self.capture.set_gain(gain),
             Command::Threshold(threshold) => self.capture.set_threshold(threshold),
-            Command::NoiseSuppression(toggle) => self.capture.set_noise_suppression(toggle),
+            Command::NoiseReduction(level) => self.capture.set_noise_reduction(level),
             Command::EchoCancellation(toggle) => self.capture.set_echo_cancellation(toggle),
             Command::Mute(mute) => {
                 self.playback.set_mute(mute);
-                if let Some(state) = self.capture.set_mute(mute) {
-                    self.links.speaking.send_replace(state);
-                }
+                let speaking = self.capture.set_mute(mute);
+                self.announce(speaking);
+            }
+            Command::Activation(activation) => self.capture.set_activation(activation),
+            Command::AdminMute(admin) => {
+                let speaking = self.capture.set_admin_mute(admin);
+                self.announce(speaking);
+            }
+            Command::MicTest(action) => {
+                let speaking = self.capture.mic_test(action);
+                self.announce(speaking);
             }
             Command::UserVolume(user, volume) => self.playback.set_volume(user, volume),
             Command::Volumes(volumes) => self.playback.set_volumes(volumes),
@@ -258,6 +288,12 @@ impl Worker {
         }
     }
 
+    fn announce(&self, speaking: Option<SpeakingState>) {
+        if let Some(state) = speaking {
+            self.links.speaking.send_replace(state);
+        }
+    }
+
     /// Étape d'arrêt : le son en cours est écrit jusqu'au bout, puis le
     /// thread attend que le haut-parleur l'ait lu. Ni capture ni voix
     /// reçues : rien ne part après le départ du canal.
@@ -274,22 +310,24 @@ impl Worker {
         }
     }
 
-    /// Garde le haut-parleur alimenté ; chaque trame jouée sert aussi de
-    /// référence à l'annulation d'écho.
+    /// Garde le haut-parleur alimenté ; chaque trame jouée, relecture du
+    /// test du micro comprise, sert aussi de référence à l'annulation
+    /// d'écho.
     fn play(&mut self, now: Duration) {
         while self.output.needs_more() {
-            let mix = self.playback.mix(now);
+            let mut mix = *self.playback.mix(now);
+            self.capture.replay_into(&mut mix);
             for half in mix.as_chunks::<BLOCK_SAMPLES>().0 {
                 self.capture.render(half);
             }
-            self.output.write(mix);
+            self.output.write(&mix);
         }
     }
 
     fn capture(&mut self) {
         self.input.read();
         while let Some(block) = self.input.next_block() {
-            let output = self.capture.process(block);
+            let output = self.capture.process(block, self.links.key.position());
             self.publish(output);
         }
     }

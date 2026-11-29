@@ -1,14 +1,17 @@
 //! Page de réglages en plein écran, onglets à gauche (F61) : audio et micro
-//! (F20, F22, F23, F60, F62), identité (F63), journaux (F64) ; et fiche
-//! d'un utilisateur (F24).
+//! (F20, F22, F23, F60, F62, F99, F100, F126, F127), identité (F63),
+//! journaux (F64) ; et fiche d'un utilisateur (F24).
 
 use disvoice_client_core::app::{
-    AudioView, DeviceOption, DevicesView, Intent, SettingsTab, SettingsView, UserCardView,
+    AudioView, DeviceOption, DevicesView, Intent, KeyPress, MicTestView, ModifierKey, Modifiers,
+    PushToTalkView, SettingsTab, SettingsView, UserCardView,
 };
+use disvoice_client_core::{Activation, MouseButton, NoiseReduction};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, Div, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    SharedString, StatefulInteractiveElement as _, Styled as _, div, px, rgb,
+    AnyElement, App, Div, InteractiveElement as _, IntoElement as _, KeyDownEvent,
+    ModifiersChangedEvent, MouseButton as GpuiButton, NavigationDirection, ParentElement as _,
+    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, div, px, rgb,
 };
 
 use super::controls::{chip, meter, slider, toggle};
@@ -24,14 +27,16 @@ pub(crate) fn page(settings: &SettingsView, ctx: &Ctx, cx: &App) -> AnyElement {
         SettingsView::Identity(view) => identity::render(view, ctx, cx),
         SettingsView::Logs(view) => logs::render(view, ctx),
     };
-    div()
+    let page = div()
         .id("settings-page")
         .absolute()
         .inset_0()
         .flex()
         .bg(rgb(theme::CHAT_BG))
         .text_color(rgb(theme::TEXT))
-        .occlude()
+        .occlude();
+    let capturing = matches!(settings, SettingsView::Audio(audio) if audio.push_to_talk.capturing);
+    page.when(capturing, |page| capture_mouse(page, ctx))
         .child(tabs(settings.tab(), ctx))
         .child(
             // Colonne flex, et non bloc : un conteneur bloc mesure ses enfants
@@ -100,23 +105,93 @@ pub(crate) fn section(title: &str) -> Div {
         .child(div().text_xl().child(SharedString::from(title.to_owned())))
 }
 
+/// Saisie de la touche de push-to-talk (F100) : les boutons de souris
+/// autres que le clic gauche, n'importe où sur la page. Le clavier passe par
+/// la racine, qui a le focus.
+fn capture_mouse(page: Stateful<Div>, ctx: &Ctx) -> Stateful<Div> {
+    let buttons = [
+        (GpuiButton::Right, MouseButton::Right),
+        (GpuiButton::Middle, MouseButton::Middle),
+        (
+            GpuiButton::Navigate(NavigationDirection::Back),
+            MouseButton::Back,
+        ),
+        (
+            GpuiButton::Navigate(NavigationDirection::Forward),
+            MouseButton::Forward,
+        ),
+    ];
+    buttons
+        .into_iter()
+        .fold(page, |page, (gpui_button, button)| {
+            let intents = ctx.intents.clone();
+            page.on_mouse_down(gpui_button, move |_, _, cx| {
+                cx.stop_propagation();
+                intents.send(Intent::CaptureMouse(button));
+            })
+        })
+}
+
+/// Touche appuyée pendant la saisie, telle que GPUI la donne. La touche
+/// « fn » n'est pas un modificateur : macOS la signale sur les touches de
+/// fonction.
+pub(crate) fn key_press(event: &KeyDownEvent) -> Intent {
+    let modifiers = &event.keystroke.modifiers;
+    let held = modifiers.control || modifiers.alt || modifiers.shift || modifiers.platform;
+    Intent::CaptureKey(KeyPress {
+        key: event.keystroke.key.clone(),
+        modifiers: if held {
+            Modifiers::Held
+        } else {
+            Modifiers::None
+        },
+    })
+}
+
+/// Modificateurs tenus, tels que GPUI les donne (la touche « fn » n'en
+/// est pas un : macOS la signale sur les touches de fonction). Le modèle
+/// décide de ce qu'ils valent pendant la saisie.
+pub(crate) fn held_modifiers(event: &ModifiersChangedEvent) -> Intent {
+    let modifiers = &event.modifiers;
+    let held = [
+        (modifiers.control, ModifierKey::Control),
+        (modifiers.alt, ModifierKey::Alt),
+        (modifiers.shift, ModifierKey::Shift),
+        (modifiers.platform, ModifierKey::Command),
+    ];
+    Intent::ModifiersChanged(
+        held.into_iter()
+            .filter_map(|(down, key)| down.then_some(key))
+            .collect(),
+    )
+}
+
 /// Onglet « Audio et micro ».
 fn audio_tab(audio: &AudioView, ctx: &Ctx) -> Div {
-    let level_hint = match audio.level {
-        Some(_) => "Parlez : la barre passe au vert au-dessus du seuil (trait blanc).",
-        None => "Niveau du micro indisponible (chaîne audio arrêtée).",
-    };
+    let activation = activation_settings(audio, ctx);
     section(SettingsTab::Audio.label())
         .child(devices(&audio.devices, ctx))
-        .child(slider(&audio.threshold, "threshold", ctx))
-        .child(meter(audio.level.as_ref(), audio.threshold.permille))
-        .child(caption(level_hint))
+        .child(choices(
+            "MODE D'ACTIVATION",
+            "activation",
+            Activation::ALL.map(|mode| {
+                (
+                    mode.label(),
+                    mode == audio.activation,
+                    Intent::SetActivation(mode),
+                )
+            }),
+            ctx,
+        ))
+        .child(activation)
         .child(slider(&audio.gain, "gain", ctx))
-        .child(toggle(
+        .child(choices(
+            "RÉDUCTION DE BRUIT",
             "noise",
-            "Réduction de bruit",
-            audio.noise_suppression,
-            Intent::ToggleNoiseSuppression,
+            NoiseReduction::ALL.map(|level| {
+                let selected = level == audio.noise_reduction;
+                (level.label(), selected, Intent::SetNoiseReduction(level))
+            }),
             ctx,
         ))
         .child(toggle(
@@ -126,6 +201,7 @@ fn audio_tab(audio: &AudioView, ctx: &Ctx) -> Div {
             Intent::ToggleEchoCancellation,
             ctx,
         ))
+        .child(mic_test(&audio.mic_test, ctx))
         .child(toggle(
             "cues",
             "Sons d'interface",
@@ -134,6 +210,98 @@ fn audio_tab(audio: &AudioView, ctx: &Ctx) -> Div {
             ctx,
         ))
         .child(slider(&audio.cue_volume, "cue-volume", ctx))
+}
+
+/// Réglages du mode choisi : seuil et niveau (activation vocale) ou
+/// touche (push-to-talk).
+fn activation_settings(audio: &AudioView, ctx: &Ctx) -> Div {
+    let level_hint = match audio.level {
+        Some(_) => "Parlez : la barre passe au vert au-dessus du seuil (trait blanc).",
+        None => "Niveau du micro indisponible (chaîne audio arrêtée).",
+    };
+    match audio.activation {
+        Activation::Voice => div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(slider(&audio.threshold, "threshold", ctx))
+            .child(meter(audio.level.as_ref(), audio.threshold.permille))
+            .child(caption(level_hint)),
+        Activation::PushToTalk => push_to_talk(&audio.push_to_talk, ctx),
+    }
+}
+
+/// Rangée de choix exclusifs, sous un titre.
+fn choices<const N: usize>(
+    title: &str,
+    id: &str,
+    options: [(&str, bool, Intent); N],
+    ctx: &Ctx,
+) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap_1()
+        .child(caption(title.to_owned()))
+        .child(
+            div()
+                .flex()
+                .gap_2()
+                .children(options.into_iter().enumerate().map(
+                    |(index, (label, selected, intent))| {
+                        chip(
+                            SharedString::from(format!("{id}-{index}")),
+                            label.to_owned(),
+                            selected,
+                            Some(ctx.intents.on_click(intent)),
+                        )
+                    },
+                )),
+        )
+}
+
+/// Touche de push-to-talk et bouton pour la changer (F100, F103).
+fn push_to_talk(view: &PushToTalkView, ctx: &Ctx) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap_2()
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap_3()
+                .child(SharedString::from(format!("Touche : {}", view.key)))
+                .child(button(
+                    "ptt-capture",
+                    view.button.clone(),
+                    ButtonKind::Secondary,
+                    Some(ctx.intents.on_click(Intent::StartKeyCapture)),
+                )),
+        )
+        .children(view.hint.clone().map(caption))
+}
+
+/// Zone « Tester mon micro » (F127).
+fn mic_test(view: &MicTestView, ctx: &Ctx) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap_1()
+        .child(caption("TESTER MON MICRO"))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap_3()
+                .child(button(
+                    "mic-test",
+                    view.label.clone(),
+                    ButtonKind::Secondary,
+                    Some(ctx.intents.on_click(view.intent.clone())),
+                ))
+                .child(caption(view.hint.clone())),
+        )
 }
 
 fn devices(devices: &DevicesView, ctx: &Ctx) -> Div {

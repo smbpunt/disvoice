@@ -10,10 +10,10 @@ use disvoice_protocol::{
 
 use super::{BOB, Harness, ME, SALON, channel, user};
 use crate::app::command::Command;
-use crate::app::intent::{Intent, Slider, Step};
+use crate::app::intent::{Intent, SettingsTab, Slider, Step};
 use crate::app::model::voice::{Seat, VoiceMove, cue_for};
-use crate::app::view::{ModalView, VoiceLinkView};
-use crate::audio::{CueKind, MuteState, UserVolume};
+use crate::app::view::{ModalView, SettingsView, VoiceLinkView};
+use crate::audio::{CueKind, MicTestAction, MicTestPhase, MuteState, UserVolume};
 use crate::servers::{ConnectionStatus, RetryCause, ServerEventKind, ServerId, VoiceStatus};
 
 const A: ServerId = ServerId(1);
@@ -401,4 +401,51 @@ fn user_volume_is_kept_per_server() {
         panic!("fiche attendue");
     };
     assert!(card.volume.is_none());
+}
+
+fn cancels_the_mic_test(commands: &[Command]) -> bool {
+    commands
+        .iter()
+        .any(|command| matches!(command, Command::MicTest(MicTestAction::Cancel)))
+}
+
+fn mic_test_intent(harness: &Harness) -> Intent {
+    match harness.view().modal {
+        Some(ModalView::Settings(settings)) => match *settings {
+            SettingsView::Audio(audio) => audio.mic_test.intent,
+            other => panic!("onglet audio attendu, reçu {other:?}"),
+        },
+        other => panic!("réglages attendus, reçu {other:?}"),
+    }
+}
+
+/// F127 : en vocal, la chaîne audio continue après les réglages ; quitter
+/// l'onglet audio (fermeture ou autre onglet) arrête donc le test, et le
+/// bouton suit l'étape réelle publiée par la chaîne.
+#[test]
+fn leaving_the_audio_tab_stops_the_mic_test_while_in_voice() {
+    let mut harness = two_servers();
+    harness.intent(Intent::JoinVoice(channel(SALON)));
+    harness.intent(Intent::OpenSettings);
+    // Sans test en cours, rien à arrêter.
+    harness.intent(Intent::ShowSettingsTab(SettingsTab::Logs));
+    harness.intent(Intent::ShowSettingsTab(SettingsTab::Audio));
+    harness.intent(Intent::StartMicTest);
+    harness.model.mic_test_changed(MicTestPhase::Recording);
+    assert!(cancels_the_mic_test(&harness.intent(Intent::Cancel)));
+    assert!(harness.view().modal.is_none());
+    assert!(harness.model.audio_plan(&harness.states).is_some(), "vocal");
+
+    // Rouverts avant que la chaîne ait publié la fin : l'étape réelle.
+    harness.intent(Intent::OpenSettings);
+    assert_eq!(mic_test_intent(&harness), Intent::StopMicTest);
+    harness.model.mic_test_changed(MicTestPhase::Idle);
+    assert_eq!(mic_test_intent(&harness), Intent::StartMicTest);
+
+    harness.model.mic_test_changed(MicTestPhase::Playing);
+    let commands = harness.intent(Intent::ShowSettingsTab(SettingsTab::Identity));
+    assert!(cancels_the_mic_test(&commands));
+    harness.model.mic_test_changed(MicTestPhase::Idle);
+    harness.intent(Intent::ShowSettingsTab(SettingsTab::Audio));
+    assert!(!cancels_the_mic_test(&harness.intent(Intent::Cancel)));
 }

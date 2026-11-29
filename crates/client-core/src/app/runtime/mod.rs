@@ -1,7 +1,8 @@
 //! Moteur de l'application : une tâche Tokio qui tient le modèle, le
-//! gestionnaire de serveurs et la chaîne audio, reçoit les actions de
-//! l'interface, lit les événements des serveurs et de l'activation vocale,
-//! exécute les effets et publie l'écran à jour.
+//! gestionnaire de serveurs, la chaîne audio et l'écoute de la touche de
+//! push-to-talk, reçoit les actions de l'interface, lit les événements des
+//! serveurs et de la chaîne audio, exécute les effets et publie l'écran à
+//! jour.
 //!
 //! L'interface n'échange avec lui que par messages : elle envoie des
 //! [`Intent`] sans jamais attendre, et lit le dernier [`AppView`] publié.
@@ -9,6 +10,7 @@
 mod audio;
 mod bridge;
 mod execute;
+mod input;
 mod logs;
 #[cfg(test)]
 mod tests;
@@ -26,14 +28,15 @@ use super::intent::Intent;
 use super::model::AppModel;
 use super::time::TimeZoneChoice;
 use super::view::AppView;
-use crate::audio::{Devices, system_devices};
+use crate::audio::{Devices, InputListener, system_devices};
 use crate::identity::{Identity, IdentityError};
 use crate::known_servers::{KnownServers, KnownServersError};
 use crate::logs::LogTail;
 use crate::server_list::{ServerList, ServerListError};
 use crate::servers::{ManagerOptions, RequestError, ServerId, ServerManager};
-use audio::{AudioDriver, AudioReport};
+use audio::{AudioDriver, AudioEvent, AudioReport};
 use bridge::VoiceBridge;
+use input::InputDriver;
 
 /// Rafraîchissement du niveau du micro affiché (F20).
 const LEVEL_REFRESH: Duration = Duration::from_millis(50);
@@ -103,9 +106,19 @@ impl AppHandle {
 }
 
 /// Charge les fichiers du client, démarre le moteur et la connexion aux
-/// serveurs enregistrés. À appeler dans un runtime Tokio.
+/// serveurs enregistrés, sans écoute de la touche de push-to-talk (signalé
+/// indisponible, F103). À appeler dans un runtime Tokio.
 pub async fn launch(config: AppConfig) -> Result<AppHandle, LaunchError> {
-    launch_with(config, Arc::new(system_devices())).await
+    launch_with(config, Arc::new(system_devices()), None).await
+}
+
+/// Comme [`launch`], avec l'écoute de la touche de push-to-talk du système
+/// (F101).
+pub async fn launch_with_input(
+    config: AppConfig,
+    input: Box<dyn InputListener>,
+) -> Result<AppHandle, LaunchError> {
+    launch_with(config, Arc::new(system_devices()), Some(input)).await
 }
 
 /// Fichiers lus au lancement.
@@ -118,10 +131,11 @@ struct Loaded {
     prefs_error: Option<String>,
 }
 
-/// Lancement sur des périphériques audio donnés.
+/// Lancement sur des périphériques audio et une écoute de la touche donnés.
 pub(crate) async fn launch_with(
     config: AppConfig,
     devices: Arc<Devices>,
+    input: Option<Box<dyn InputListener>>,
 ) -> Result<AppHandle, LaunchError> {
     let dir = config.data_dir.clone();
     let loaded = tokio::task::spawn_blocking(move || load_files(&dir))
@@ -139,12 +153,14 @@ pub(crate) async fn launch_with(
     let (publish, views) = watch::channel(Arc::new(model.view(&manager)));
     let (intents, received) = mpsc::unbounded_channel();
     let (failures, failed) = mpsc::unbounded_channel();
+    let input = InputDriver::new(input);
     let engine = Engine {
         model,
         manager,
         identity,
         options: config.manager,
-        audio: AudioDriver::new(devices),
+        audio: AudioDriver::new(devices, input.key()),
+        input,
         bridge: VoiceBridge::new(voice),
         data_dir: config.data_dir,
         publish,
@@ -186,6 +202,8 @@ struct Engine {
     identity: Arc<Identity>,
     options: ManagerOptions,
     audio: AudioDriver,
+    /// Écoute de la touche de push-to-talk (F101).
+    input: InputDriver,
     bridge: VoiceBridge,
     data_dir: PathBuf,
     publish: watch::Sender<Arc<AppView>>,
@@ -220,9 +238,7 @@ impl Engine {
                     self.model.request_failed(server, purpose, &error);
                     Vec::new()
                 }
-                speaking = self.audio.next_speaking() => {
-                    self.model.speaking_changed(speaking, &self.manager)
-                }
+                event = self.audio.next_event() => self.audio_event(event),
                 _ = level.tick(), if self.model.wants_level() => {
                     if let Some(current) = self.audio.level() {
                         self.model.set_level(current);
@@ -243,9 +259,26 @@ impl Engine {
         self.manager.shutdown().await;
     }
 
-    /// Démarre, arrête ou règle la chaîne audio selon le modèle.
+    /// Changement publié par la chaîne audio : parole (F25), test du micro
+    /// (F127).
+    fn audio_event(&mut self, event: AudioEvent) -> Vec<super::command::Command> {
+        match event {
+            AudioEvent::Speaking(speaking) => self.model.speaking_changed(speaking, &self.manager),
+            AudioEvent::MicTest(phase) => {
+                self.model.mic_test_changed(phase);
+                Vec::new()
+            }
+        }
+    }
+
+    /// Démarre, arrête ou règle la chaîne audio selon le modèle ; la touche
+    /// de push-to-talk n'est écoutée que pendant que la chaîne tourne.
     async fn drive_audio(&mut self) {
         let plan = self.model.audio_plan(&self.manager);
+        let key = plan.as_ref().and(self.model.key_request());
+        if let Some(result) = self.input.reconcile(key.as_ref()) {
+            self.model.input_watched(result);
+        }
         let report = self.audio.reconcile(plan, &mut self.bridge).await;
         match report {
             None => {}

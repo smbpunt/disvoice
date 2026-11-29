@@ -1,7 +1,8 @@
 //! Pilotage de la chaîne audio : le modèle dit ce qu'elle doit faire
 //! ([`AudioPlan`]), ce module la démarre, l'arrête ou lui applique les
 //! écarts. Couche fine autour d'[`AudioEngine`]. Elle lui transmet aussi
-//! les sons d'interface décidés par le modèle (F58).
+//! les sons d'interface décidés par le modèle (F58) et le test du micro
+//! (F127), et lui donne l'état de la touche de push-to-talk (F102).
 
 use std::sync::Arc;
 
@@ -10,7 +11,10 @@ use tokio::sync::watch;
 
 use super::bridge::VoiceBridge;
 use crate::app::model::AudioPlan;
-use crate::audio::{AudioEngine, AudioError, AudioSettings, CueKind, DeviceChoice, Devices, Level};
+use crate::audio::{
+    AudioEngine, AudioError, AudioSettings, CueKind, DeviceChoice, Devices, KeyState, Level,
+    MicTestAction, MicTestPhase,
+};
 
 /// Ce qui s'est passé lors d'une mise en conformité.
 #[derive(Debug)]
@@ -27,6 +31,15 @@ pub(super) enum AudioReport {
     },
 }
 
+/// Changement publié par la chaîne en marche.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum AudioEvent {
+    /// Début ou fin de parole (F25).
+    Speaking(SpeakingState),
+    /// Étape du test du micro (F127).
+    MicTest(MicTestPhase),
+}
+
 /// Périphériques du système, auxquels on revient en cas d'échec.
 const SYSTEM_DEFAULT: (DeviceChoice, DeviceChoice) =
     (DeviceChoice::SystemDefault, DeviceChoice::SystemDefault);
@@ -37,11 +50,14 @@ struct Running {
     bitrate: Bitrate,
     speaking: watch::Receiver<SpeakingState>,
     level: watch::Receiver<Level>,
+    mic_test: watch::Receiver<MicTestPhase>,
 }
 
 /// Chaîne audio, démarrée seulement quand le modèle le demande.
 pub(super) struct AudioDriver {
     devices: Arc<Devices>,
+    /// Touche de push-to-talk, écrite par l'écoute du système.
+    key: KeyState,
     running: Option<Running>,
     /// Périphériques dont le démarrage a échoué : pas de nouvel essai tant
     /// qu'ils restent demandés.
@@ -52,9 +68,10 @@ pub(super) struct AudioDriver {
 }
 
 impl AudioDriver {
-    pub(super) fn new(devices: Arc<Devices>) -> Self {
+    pub(super) fn new(devices: Arc<Devices>, key: KeyState) -> Self {
         Self {
             devices,
+            key,
             running: None,
             refused: None,
             pending_cue: None,
@@ -112,14 +129,30 @@ impl AudioDriver {
         Some(AudioReport::Stopped)
     }
 
-    /// Prochain début ou fin de parole (F25) ; n'aboutit jamais à l'arrêt.
-    pub(super) async fn next_speaking(&mut self) -> SpeakingState {
-        if let Some(running) = self.running.as_mut()
-            && running.speaking.changed().await.is_ok()
-        {
-            return *running.speaking.borrow_and_update();
+    /// Prochain début ou fin de parole (F25), ou prochaine étape du test
+    /// du micro (F127) ; n'aboutit jamais à l'arrêt.
+    pub(super) async fn next_event(&mut self) -> AudioEvent {
+        let Some(Running {
+            speaking, mic_test, ..
+        }) = self.running.as_mut()
+        else {
+            return std::future::pending().await;
+        };
+        tokio::select! {
+            Ok(()) = speaking.changed() => AudioEvent::Speaking(*speaking.borrow_and_update()),
+            Ok(()) = mic_test.changed() => AudioEvent::MicTest(*mic_test.borrow_and_update()),
+            else => std::future::pending().await,
         }
-        std::future::pending().await
+    }
+
+    /// Commence ou arrête le test du micro (F127) ; sans chaîne en marche,
+    /// rien à tester.
+    pub(super) fn mic_test(&self, action: MicTestAction) {
+        if let Some(running) = self.running.as_ref()
+            && let Err(error) = running.engine.drive_mic_test(action)
+        {
+            tracing::debug!("test du micro : {error}");
+        }
     }
 
     /// Niveau actuel du micro (F20).
@@ -133,7 +166,8 @@ impl AudioDriver {
         if self.refused.as_ref() == Some(&wanted) {
             return None;
         }
-        match AudioEngine::start_on(plan.settings, plan.bitrate, Arc::clone(&self.devices)).await {
+        let devices = Arc::clone(&self.devices);
+        match AudioEngine::start_on(plan.settings, plan.bitrate, devices, self.key.clone()).await {
             Ok((engine, link)) => {
                 if let Some(kind) = cue {
                     play_cue(&engine, kind);
@@ -143,6 +177,7 @@ impl AudioDriver {
                 self.running = Some(Running {
                     speaking: engine.speaking(),
                     level: engine.level(),
+                    mic_test: engine.mic_test(),
                     engine,
                     bitrate: plan.bitrate,
                 });
@@ -189,8 +224,8 @@ fn play_cue(engine: &AudioEngine, kind: CueKind) {
     }
 }
 
-/// Réglages instantanés : gain, seuil, traitements, micro et casque,
-/// volumes, sons d'interface.
+/// Réglages instantanés : gain, seuil, traitements, mode d'activation,
+/// micro et casque, volumes, sons d'interface.
 fn apply_values(engine: &mut AudioEngine, wanted: &AudioSettings) -> Result<(), AudioError> {
     let current = engine.settings().clone();
     if wanted.gain != current.gain {
@@ -199,8 +234,11 @@ fn apply_values(engine: &mut AudioEngine, wanted: &AudioSettings) -> Result<(), 
     if wanted.threshold != current.threshold {
         engine.set_threshold(wanted.threshold)?;
     }
-    if wanted.noise_suppression != current.noise_suppression {
-        engine.set_noise_suppression(wanted.noise_suppression)?;
+    if wanted.noise_reduction != current.noise_reduction {
+        engine.set_noise_reduction(wanted.noise_reduction)?;
+    }
+    if wanted.activation != current.activation {
+        engine.set_activation(wanted.activation)?;
     }
     if wanted.echo_cancellation != current.echo_cancellation {
         engine.set_echo_cancellation(wanted.echo_cancellation)?;

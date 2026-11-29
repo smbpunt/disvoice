@@ -71,6 +71,7 @@ impl Engine {
             Command::LeaveVoice => self.manager.leave_voice(),
             Command::Cue(kind) => self.audio.cue(kind),
             Command::SaveAudio(prefs) => self.save_audio(*prefs).await,
+            Command::MicTest(action) => self.audio.mic_test(action),
             Command::ListDevices => {
                 let devices = list_devices(self.audio.devices()).await;
                 self.model.devices_listed(devices);

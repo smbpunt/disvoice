@@ -13,8 +13,8 @@ mod voice;
 
 pub use panel_types::{
     AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, AudioView, BanOption, BanView,
-    ChannelSettingView, DeviceOption, DevicesView, IdentityView, LevelView, LogsView, ParentOption,
-    RoleChange, SettingsView, SliderView, TokenView, UserCardView,
+    ChannelSettingView, DeviceOption, DevicesView, IdentityView, LevelView, LogsView, MicTestView,
+    ParentOption, PushToTalkView, RoleChange, SettingsView, SliderView, TokenView, UserCardView,
 };
 pub use types::{
     AddServerView, AppView, ChannelGroup, ChannelItem, ChannelKindView, ChatView, ComposerView,

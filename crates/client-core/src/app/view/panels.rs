@@ -2,19 +2,19 @@
 //! F03, journaux F64), jeton admin (F42), fiche d'un utilisateur (F24) ;
 //! le menu d'administration est dans [`super::admin`].
 
-use super::super::intent::Slider;
-use super::super::model::AppModel;
+use super::super::intent::{Intent, Slider};
+use super::super::model::{AppModel, input_problem};
 use super::super::panels::identity::{IdentityPanel, IdentityStage, Outcome};
-use super::super::panels::settings::{LogPanel, SettingsPage};
+use super::super::panels::settings::{AudioPanel, KeyCapture, LogPanel, SettingsPage};
 use super::super::panels::{DeviceList, Panel, SettingsPanel, TokenPanel, UserCard};
 use super::super::sliders;
 use super::super::states::ServerStates;
 use super::panel_types::{
-    AudioView, DeviceOption, DevicesView, IdentityView, LevelView, LogsView, SettingsView,
-    SliderView, TokenView, UserCardView,
+    AudioView, DeviceOption, DevicesView, IdentityView, LevelView, LogsView, MicTestView,
+    PushToTalkView, SettingsView, SliderView, TokenView, UserCardView,
 };
 use super::{ModalView, admin, field_view, voice};
-use crate::audio::{DeviceChoice, DeviceInfo, Toggle};
+use crate::audio::{Activation, DeviceChoice, DeviceInfo, MicTestPhase, Toggle};
 
 /// Panneau ouvert, à afficher par-dessus l'écran.
 pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<ModalView> {
@@ -33,13 +33,15 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<ModalV
 
 fn settings_view(model: &AppModel, panel: &SettingsPanel) -> SettingsView {
     match &panel.page {
-        SettingsPage::Audio => SettingsView::Audio(audio_view(model, &panel.devices)),
+        SettingsPage::Audio(audio) => {
+            SettingsView::Audio(Box::new(audio_view(model, &panel.devices, audio)))
+        }
         SettingsPage::Identity(identity) => SettingsView::Identity(identity_view(model, identity)),
         SettingsPage::Logs(logs) => SettingsView::Logs(logs_view(logs)),
     }
 }
 
-fn audio_view(model: &AppModel, devices: &DeviceList) -> AudioView {
+fn audio_view(model: &AppModel, devices: &DeviceList, panel: &AudioPanel) -> AudioView {
     let audio = &model.prefs.audio;
     let devices = match devices {
         DeviceList::Loading => DevicesView::Loading,
@@ -51,16 +53,79 @@ fn audio_view(model: &AppModel, devices: &DeviceList) -> AudioView {
     };
     AudioView {
         devices,
+        activation: audio.activation,
+        push_to_talk: push_to_talk_view(model, panel),
         threshold: slider(model, Slider::Threshold, "Seuil d'activation vocale"),
         gain: slider(model, Slider::Gain, "Gain du micro"),
         level: model.level.map(|level| LevelView {
             permille: sliders::level_permille(level),
             above_threshold: level.exceeds(audio.threshold),
         }),
-        noise_suppression: audio.noise_suppression == Toggle::On,
+        noise_reduction: audio.noise_reduction,
+        mic_test: mic_test_view(model.mic_test),
         echo_cancellation: audio.echo_cancellation == Toggle::On,
         cues: audio.cues == Toggle::On,
         cue_volume: slider(model, Slider::CueVolume, "Volume des sons"),
+    }
+}
+
+/// Touche choisie et consigne : saisie en cours, touche refusée, écoute
+/// indisponible (F103) ou touche à choisir.
+fn push_to_talk_view(model: &AppModel, panel: &AudioPanel) -> PushToTalkView {
+    let key = model
+        .prefs
+        .push_to_talk
+        .as_ref()
+        .map(|binding| binding.label());
+    let capturing = matches!(panel.capture, KeyCapture::Waiting(_));
+    let hint = if capturing {
+        Some(panel.capture_error.clone().unwrap_or_else(|| {
+            "Appuyez sur une touche ou un bouton de souris (Échap : annuler).".to_owned()
+        }))
+    } else if let Some(error) = &model.input_error {
+        Some(input_problem(error))
+    } else if key.is_none() && model.prefs.audio.activation == Activation::PushToTalk {
+        Some("Choisissez une touche : sans elle, le micro reste fermé.".to_owned())
+    } else {
+        None
+    };
+    PushToTalkView {
+        key: key.unwrap_or_else(|| "Aucune".to_owned()),
+        button: if capturing {
+            "Appuyez…"
+        } else {
+            "Changer la touche"
+        }
+        .to_owned(),
+        capturing,
+        hint,
+    }
+}
+
+/// Bouton et explication de la zone « Tester mon micro » (F127).
+fn mic_test_view(phase: MicTestPhase) -> MicTestView {
+    let (label, intent, hint) = match phase {
+        MicTestPhase::Idle => (
+            "Tester mon micro",
+            Intent::StartMicTest,
+            "Enregistre jusqu'à 20 secondes, puis rejoue avec le traitement choisi. \
+             Rien n'est envoyé.",
+        ),
+        MicTestPhase::Recording => (
+            "Arrêter et réécouter",
+            Intent::StopMicTest,
+            "Enregistrement : parlez (20 secondes au plus).",
+        ),
+        MicTestPhase::Playing => (
+            "Arrêter la relecture",
+            Intent::StopMicTest,
+            "Relecture avec le traitement choisi.",
+        ),
+    };
+    MicTestView {
+        label: label.to_owned(),
+        intent,
+        hint: hint.to_owned(),
     }
 }
 

@@ -36,7 +36,8 @@ async fn engine(
         outputs: Box::new(devices),
     });
     let clock = Box::new(SystemClock::new());
-    let (engine, link) = AudioEngine::start_with(settings, Bitrate::DEFAULT, devices, clock)
+    let key = KeyState::new();
+    let (engine, link) = AudioEngine::start_with(settings, Bitrate::DEFAULT, devices, clock, key)
         .await
         .unwrap();
     let Ok(FakeStream::Input { sink, .. }) = streams.recv_timeout(WAIT) else {
@@ -50,7 +51,7 @@ async fn engine(
 
 fn plain_settings() -> AudioSettings {
     AudioSettings {
-        noise_suppression: Toggle::Off,
+        noise_reduction: NoiseReduction::Off,
         ..AudioSettings::default()
     }
 }
@@ -131,7 +132,9 @@ async fn settings_apply_while_running_and_are_kept_for_persistence() {
     engine
         .set_threshold(VoiceThreshold::from_dbfs(-35.0).unwrap())
         .unwrap();
-    engine.set_noise_suppression(Toggle::Off).unwrap();
+    engine.set_noise_reduction(NoiseReduction::Off).unwrap();
+    engine.set_activation(Activation::PushToTalk).unwrap();
+    engine.set_admin_mute(AdminMute::Muted).unwrap();
     engine.set_echo_cancellation(Toggle::Off).unwrap();
     engine.set_mute(MuteState::Deafened).unwrap();
     engine
@@ -147,7 +150,8 @@ async fn settings_apply_while_running_and_are_kept_for_persistence() {
         output: second,
         threshold: VoiceThreshold::from_dbfs(-35.0).unwrap(),
         gain: MicGain::from_db(6.0).unwrap(),
-        noise_suppression: Toggle::Off,
+        activation: Activation::PushToTalk,
+        noise_reduction: NoiseReduction::Off,
         echo_cancellation: Toggle::Off,
         mute: MuteState::Deafened,
         cues: Toggle::Off,
@@ -220,6 +224,7 @@ async fn an_unknown_device_prevents_the_start() {
         Bitrate::DEFAULT,
         devices,
         Box::new(SystemClock::new()),
+        KeyState::new(),
     )
     .await;
     assert!(matches!(result, Err(AudioError::UnknownDevice(_))));

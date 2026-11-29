@@ -115,7 +115,7 @@ impl AppModel {
             (None, None) => match self.panel.as_ref()? {
                 Panel::Settings(settings) => match settings.page {
                     SettingsPage::Identity(_) => Some(Form::Identity),
-                    SettingsPage::Audio | SettingsPage::Logs(_) => None,
+                    SettingsPage::Audio(_) | SettingsPage::Logs(_) => None,
                 },
                 Panel::Admin(admin) => Some(admin.form()),
                 Panel::Token(_) => Some(Form::AdminToken),
@@ -177,8 +177,8 @@ impl AppModel {
         Vec::new()
     }
 
-    /// Ferme le panneau ouvert ; sans panneau des réglages, le test du
-    /// micro s'arrête.
+    /// Ferme le panneau ouvert ; si c'était l'onglet audio, le test du micro
+    /// est arrêté par [`AppModel::handle_intent`].
     pub(super) fn close_panel(&mut self) {
         self.panel = None;
     }

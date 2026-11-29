@@ -258,6 +258,7 @@ impl AppModel {
     pub(crate) fn audio_stopped(&mut self) {
         self.speaking = SpeakingState::Silent;
         self.level = None;
+        self.mic_test_changed(crate::audio::MicTestPhase::Idle);
     }
 
     /// Échec de la chaîne audio (périphérique absent, accès refusé…).

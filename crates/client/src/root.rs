@@ -8,10 +8,11 @@ use disvoice_client_core::ServerId;
 use disvoice_client_core::app::{
     AppHandle, AppView, ChannelId, Field, Intent, MainView, MessageId,
 };
+use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AppContext as _, Context, Entity, FocusHandle, Focusable as _, InteractiveElement as _,
-    IntoElement, ParentElement as _, Render, ScrollHandle, Styled as _, Subscription, Task, Window,
-    div, px, rgb,
+    IntoElement, KeyDownEvent, ModifiersChangedEvent, ParentElement as _, Render, ScrollHandle,
+    Styled as _, Subscription, Task, Window, div, px, rgb,
 };
 
 use crate::intents::Intents;
@@ -171,6 +172,19 @@ impl Render for Root {
             .key_context("Root")
             .track_focus(&self.focus)
             .on_action(cx.listener(|root, _: &Cancel, _, _| root.intents.send(Intent::Cancel)))
+            // Saisie de la touche de push-to-talk (F100) : la racine a le
+            // focus, elle reçoit le clavier.
+            .when(view.captures_input(), |root| {
+                root.on_key_down(cx.listener(|root, event: &KeyDownEvent, _, cx| {
+                    cx.stop_propagation();
+                    root.intents.send(views::settings::key_press(event));
+                }))
+                .on_modifiers_changed(cx.listener(
+                    |root, event: &ModifiersChangedEvent, _, _| {
+                        root.intents.send(views::settings::held_modifiers(event));
+                    },
+                ))
+            })
             .relative()
             .flex()
             .size_full()

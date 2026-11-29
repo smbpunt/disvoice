@@ -36,10 +36,11 @@ use super::panels::Panel;
 use super::sliders;
 use super::states::ServerStates;
 use super::time::TimeZoneChoice;
-use crate::audio::Level;
+use crate::audio::{InputBinding, InputError, Level, MicTestAction, MicTestPhase};
 use crate::connection::ConnectRequest;
 use crate::server_list::{SavedServer, ServerList};
 use crate::servers::{ConnectionStatus, ServerId, VoiceStatus};
+pub(crate) use settings::{KeyRequest, input_problem};
 pub(crate) use voice::AudioPlan;
 
 /// Serveur de la barre latérale et ce que l'interface en retient.
@@ -100,6 +101,12 @@ pub(crate) struct AppModel {
     pub(crate) speaking: SpeakingState,
     /// Niveau du micro, quand la chaîne audio tourne (F20).
     pub(crate) level: Option<Level>,
+    /// Dernier refus de l'écoute de la touche de push-to-talk (F103).
+    pub(crate) input_error: Option<InputError>,
+    /// Nombre de saisies de la touche de push-to-talk (F100).
+    pub(crate) input_attempt: u64,
+    /// Étape réelle du test du micro, publiée par la chaîne audio (F127).
+    pub(crate) mic_test: MicTestPhase,
     /// Le micro était coupé avant de couper le casque (F21).
     muted_before_deafen: bool,
     /// Clé publique de l'identité, affichée dans son panneau (F03).
@@ -130,6 +137,9 @@ impl AppModel {
             voice_links: HashMap::new(),
             speaking: SpeakingState::Silent,
             level: None,
+            input_error: None,
+            input_attempt: 0,
+            mic_test: MicTestPhase::Idle,
             muted_before_deafen: false,
             public_key: String::new(),
             server_menu: None,
@@ -169,8 +179,14 @@ impl AppModel {
         }
         let shown = self.current();
         let form = self.keyboard_form();
-        let commands = self.dispatch(intent, states);
+        let audio_tab = self.wants_level();
+        let mut commands = self.dispatch(intent, states);
         self.shown_changed(shown);
+        // Onglet audio quitté (fermeture, autre onglet) : le test du micro
+        // s'arrête, même si la chaîne audio continue pour le vocal (F127).
+        if audio_tab && !self.wants_level() && self.mic_test != MicTestPhase::Idle {
+            commands.push(Command::MicTest(MicTestAction::Cancel));
+        }
         if self.keyboard_form() != form {
             self.focus_moved = None;
         }
@@ -215,7 +231,14 @@ impl AppModel {
             Intent::ToggleServerMenu => self.toggle_server_menu(states),
             Intent::SelectInput(choice) => self.select_input(choice),
             Intent::SelectOutput(choice) => self.select_output(choice),
-            Intent::ToggleNoiseSuppression => self.toggle_noise_suppression(),
+            Intent::SetNoiseReduction(level) => self.set_noise_reduction(level),
+            Intent::SetActivation(activation) => self.set_activation(activation),
+            Intent::StartKeyCapture => self.start_key_capture(),
+            Intent::CaptureKey(press) => self.capture_key(&press),
+            Intent::CaptureMouse(button) => self.capture_binding(InputBinding::Mouse(button)),
+            Intent::ModifiersChanged(held) => self.modifiers_changed(&held),
+            Intent::StartMicTest => vec![Command::MicTest(MicTestAction::Start)],
+            Intent::StopMicTest => vec![Command::MicTest(MicTestAction::Stop)],
             Intent::ToggleEchoCancellation => self.toggle_echo_cancellation(),
             Intent::ToggleCues => self.toggle_cues(),
             Intent::PathChosen(path) => self.path_chosen(&path),

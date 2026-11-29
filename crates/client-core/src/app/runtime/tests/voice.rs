@@ -21,7 +21,7 @@ fn identity(sample: f32) -> f32 {
 }
 
 /// Micro et haut-parleur simulés, tenus au rythme du temps réel.
-struct Sound {
+pub(super) struct Sound {
     mic: CaptureSink,
     speaker: PlaybackSource,
     start: Instant,
@@ -30,7 +30,7 @@ struct Sound {
 }
 
 impl Sound {
-    async fn open(client: &Client) -> Self {
+    pub(super) async fn open(client: &Client) -> Self {
         let FakeStream::Input { sink: mic, .. } = client.stream().await else {
             panic!("micro attendu");
         };
@@ -69,7 +69,7 @@ impl Sound {
     }
 }
 
-fn speaking(view: &AppView, nickname: &str) -> Option<bool> {
+pub(super) fn speaking(view: &AppView, nickname: &str) -> Option<bool> {
     channel(view, "salon")?
         .participants
         .iter()
@@ -77,7 +77,7 @@ fn speaking(view: &AppView, nickname: &str) -> Option<bool> {
         .map(|participant| participant.speaking)
 }
 
-fn connected(view: &AppView) -> bool {
+pub(super) fn connected(view: &AppView) -> bool {
     view.voice
         .as_ref()
         .is_some_and(|bar| bar.link == VoiceLinkView::Connected)
@@ -85,7 +85,7 @@ fn connected(view: &AppView) -> bool {
 
 /// Fait tourner les deux chaînes audio jusqu'à ce que `done` soit vrai sur
 /// l'écran de Bob.
-async fn play_until(
+pub(super) async fn play_until(
     alice: &mut Sound,
     bob: (&mut Sound, &mut Client),
     voice: Option<f32>,
@@ -109,7 +109,7 @@ async fn play_until(
 
 /// La voix d'Alice arrive chez Bob : niveau et hauteur du dernier
 /// demi-seconde entendu.
-fn hears_alice(heard: &[f32]) -> bool {
+pub(super) fn hears_alice(heard: &[f32]) -> bool {
     let Some(tail) = heard.get(heard.len().saturating_sub(RATE / 2)..) else {
         return false;
     };
@@ -165,7 +165,7 @@ async fn voice_from_one_client_is_heard_by_the_other_with_speaking_indicator() {
 }
 
 /// Joue `voice` chez Alice pendant `span` ; Bob écoute.
-async fn run_for(
+pub(super) async fn run_for(
     alice: &mut Sound,
     bob: &mut Sound,
     voice: Option<f32>,
@@ -254,7 +254,7 @@ async fn hang_up(alice: &mut Client, bob: &mut Client) {
 
 /// Rejoint le salon du serveur affiché et attend la liaison établie ;
 /// rend le serveur.
-async fn join_salon(client: &mut Client) -> ServerId {
+pub(super) async fn join_salon(client: &mut Client) -> ServerId {
     let view = client
         .wait("salon", |view| channel(view, "salon").is_some())
         .await;

@@ -5,6 +5,7 @@
 mod admin;
 mod logs;
 mod moderation;
+mod push_to_talk;
 mod voice;
 
 use std::path::Path;
@@ -22,7 +23,7 @@ use crate::app::intent::{Field, Intent};
 use crate::app::time::TimeZoneChoice;
 use crate::app::view::{AppView, ChannelItem, MainView, ServerView};
 use crate::audio::fake_device::{FakeDevices, FakeStream};
-use crate::audio::{Devices, Toggle};
+use crate::audio::{Devices, InputListener, NoiseReduction};
 use crate::servers::{ManagerOptions, ReconnectPolicy};
 
 const WAIT: Duration = Duration::from_secs(30);
@@ -60,9 +61,14 @@ impl Client {
     /// Lance un client ; la réduction de bruit est coupée (elle étoufferait
     /// le sinus de test).
     async fn launch() -> Self {
+        Self::launch_with(AudioPrefs::default(), None).await
+    }
+
+    /// Lance un client avec ces réglages (réduction de bruit coupée) et
+    /// cette écoute de la touche de push-to-talk.
+    async fn launch_with(mut prefs: AudioPrefs, input: Option<Box<dyn InputListener>>) -> Self {
         let dir = tempfile::tempdir().expect("dossier temporaire");
-        let mut prefs = AudioPrefs::default();
-        prefs.audio.noise_suppression = Toggle::Off;
+        prefs.audio.noise_reduction = NoiseReduction::Off;
         prefs.save(dir.path()).expect("réglages de test");
         let (fake, streams) = FakeDevices::new(&["test"], 48_000, 1);
         let devices = Arc::new(Devices {
@@ -80,7 +86,7 @@ impl Client {
                 ..ManagerOptions::default()
             },
         };
-        let app = launch_with(config, devices)
+        let app = launch_with(config, devices, input)
             .await
             .expect("lancement de l'application");
         let views = app.views();

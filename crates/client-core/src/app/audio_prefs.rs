@@ -1,7 +1,12 @@
-//! Réglages audio persistés (F20–F24, F60) : réglages personnels (sons
-//! d'interface compris) et volumes par
-//! utilisateur, tenus par serveur puisque les identifiants d'utilisateur
-//! sont propres à chaque serveur. Type pur, plus une couche fichier fine.
+//! Réglages audio persistés (F20–F24, F60, F99, F100, F126) : réglages
+//! personnels (sons d'interface, mode d'activation et touche de
+//! push-to-talk compris) et volumes par utilisateur, tenus par serveur
+//! puisque les identifiants d'utilisateur sont propres à chaque serveur.
+//! Type pur, plus une couche fichier fine.
+//!
+//! Les fichiers des versions précédentes se relisent : l'ancienne case
+//! « Réduction de bruit » devient « Standard » ou « Désactivée », et un
+//! niveau « Avancée », non livré, retombe sur « Standard » (F126, F128).
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -10,7 +15,7 @@ use disvoice_protocol::UserId;
 use serde::{Deserialize, Serialize};
 
 use crate::address::ServerAddress;
-use crate::audio::{AudioSettings, UserVolume};
+use crate::audio::{AudioSettings, InputBinding, UserVolume};
 use crate::files::{Visibility, write_atomic};
 
 /// Nom du fichier des réglages audio dans le dossier du client.
@@ -37,6 +42,8 @@ pub(crate) struct AudioPrefs {
     /// Réglages personnels ; leurs volumes par utilisateur restent vides,
     /// ceux de chaque serveur sont dans `volumes`.
     pub(crate) audio: AudioSettings,
+    /// Touche de push-to-talk (F100), tant qu'aucune n'est choisie : aucune.
+    pub(crate) push_to_talk: Option<InputBinding>,
     /// Volumes par utilisateur, par adresse de serveur.
     volumes: BTreeMap<String, Volumes>,
 }
@@ -110,7 +117,9 @@ impl AudioPrefs {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::audio::{CueVolume, MicGain, MuteState, Toggle};
+    use crate::audio::{
+        Activation, CueVolume, KeyName, MicGain, MouseButton, MuteState, NoiseReduction, Toggle,
+    };
 
     fn address(text: &str) -> ServerAddress {
         text.parse().unwrap()
@@ -137,7 +146,9 @@ mod tests {
         assert_eq!(AudioPrefs::load(dir.path()).unwrap(), AudioPrefs::default());
         let mut prefs = AudioPrefs::default();
         prefs.audio.gain = MicGain::from_db(4.0).unwrap();
-        prefs.audio.noise_suppression = Toggle::Off;
+        prefs.audio.noise_reduction = NoiseReduction::Off;
+        prefs.audio.activation = Activation::PushToTalk;
+        prefs.push_to_talk = Some(InputBinding::Key(KeyName::new("f13").unwrap()));
         prefs.audio.mute = MuteState::MicMuted;
         prefs.audio.cues = Toggle::Off;
         prefs.audio.cue_volume = CueVolume::from_percent(70).unwrap();
@@ -159,5 +170,95 @@ mod tests {
             AudioPrefs::load(dir.path()),
             Err(AudioPrefsError::Invalid(_))
         ));
+    }
+
+    /// F99 et F100 : le mode et la touche sont conservés d'un lancement à
+    /// l'autre.
+    #[test]
+    fn activation_and_key_survive_a_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut prefs = AudioPrefs::default();
+        assert_eq!(prefs.audio.activation, Activation::Voice);
+        assert_eq!(prefs.push_to_talk, None);
+        prefs.audio.activation = Activation::PushToTalk;
+        prefs.push_to_talk = Some(InputBinding::Mouse(MouseButton::Back));
+        prefs.save(dir.path()).unwrap();
+        let reloaded = AudioPrefs::load(dir.path()).unwrap();
+        assert_eq!(reloaded.audio.activation, Activation::PushToTalk);
+        assert_eq!(
+            reloaded.push_to_talk,
+            Some(InputBinding::Mouse(MouseButton::Back))
+        );
+    }
+
+    /// F126 et F128 : un fichier d'une version précédente (case cochée ou
+    /// non) ou réglé sur « Avancée » se relit sans erreur.
+    #[test]
+    fn old_files_and_the_advanced_level_are_taken_over() {
+        let dir = tempfile::tempdir().unwrap();
+        let cases = [
+            (
+                "{\"audio\":{\"noise_suppression\":\"on\"}}",
+                NoiseReduction::Standard,
+            ),
+            (
+                "{\"audio\":{\"noise_suppression\":\"off\"}}",
+                NoiseReduction::Off,
+            ),
+            (
+                "{\"audio\":{\"noise_reduction\":\"advanced\"}}",
+                NoiseReduction::Standard,
+            ),
+        ];
+        for (text, expected) in cases {
+            std::fs::write(dir.path().join(AUDIO_FILE), text).unwrap();
+            let prefs = AudioPrefs::load(dir.path()).unwrap();
+            assert_eq!(prefs.audio.noise_reduction, expected, "{text}");
+            assert_eq!(prefs.audio.activation, Activation::Voice);
+        }
+    }
+
+    /// F126 et F99 : un fichier complet écrit par la V1.1 se relit en
+    /// entier ; la case de réduction de bruit devient un niveau, le mode
+    /// d'activation est l'activation vocale, aucune touche n'est choisie.
+    #[test]
+    fn a_complete_v1_1_file_is_taken_over() {
+        let server = address("a.example.org");
+        let v1_1 = format!(
+            r#"{{
+  "audio": {{
+    "input": {{ "type": "device", "id": "CoreAudio:micro" }},
+    "output": {{ "type": "system_default" }},
+    "threshold": -42.0,
+    "gain": 3.5,
+    "noise_suppression": "off",
+    "echo_cancellation": "on",
+    "mute": "mic_muted",
+    "cues": "off",
+    "cue_volume": 70,
+    "user_volumes": {{}}
+  }},
+  "volumes": {{ "{server}": {{ "3": 40 }} }}
+}}"#
+        );
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join(AUDIO_FILE), v1_1).unwrap();
+        let prefs = AudioPrefs::load(dir.path()).unwrap();
+        let audio = &prefs.audio;
+        assert_eq!(
+            audio.input,
+            crate::audio::DeviceChoice::Device("CoreAudio:micro".into())
+        );
+        assert_eq!(audio.output, crate::audio::DeviceChoice::SystemDefault);
+        assert_eq!(audio.threshold.dbfs(), -42.0);
+        assert_eq!(audio.gain.db(), 3.5);
+        assert_eq!(audio.noise_reduction, NoiseReduction::Off);
+        assert_eq!(audio.echo_cancellation, Toggle::On);
+        assert_eq!(audio.mute, MuteState::MicMuted);
+        assert_eq!(audio.cues, Toggle::Off);
+        assert_eq!(audio.cue_volume.percent(), 70);
+        assert_eq!(audio.activation, Activation::Voice);
+        assert_eq!(prefs.push_to_talk, None);
+        assert_eq!(prefs.volume(&server, UserId::new(3).unwrap()).percent(), 40);
     }
 }

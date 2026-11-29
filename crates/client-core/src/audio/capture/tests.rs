@@ -1,14 +1,15 @@
 //! Tests de la chaîne d'émission sur des signaux générés.
 
 use super::*;
-use crate::audio::test_signals::sine;
+use crate::audio::gate::RELEASE_BLOCKS;
+use crate::audio::test_signals::{rms, sine, white_noise};
 use crate::audio::vad::HOLD_BLOCKS;
 
 /// Réglages où un sinus passe tel quel : la réduction de bruit (entraînée
 /// sur de la parole) atténuerait un son pur, et elle est testée à part.
 fn plain_settings() -> AudioSettings {
     AudioSettings {
-        noise_suppression: Toggle::Off,
+        noise_reduction: NoiseReduction::Off,
         echo_cancellation: Toggle::Off,
         ..AudioSettings::default()
     }
@@ -21,12 +22,22 @@ fn pipeline(settings: &AudioSettings) -> CapturePipeline {
 /// Passe `blocks` blocs de 10 ms d'un signal (sinus d'amplitude donnée,
 /// 0 pour le silence) ; rend les sorties.
 fn feed(pipeline: &mut CapturePipeline, amplitude: f32, blocks: usize) -> Vec<BlockOutput> {
+    feed_with(pipeline, amplitude, blocks, KeyPosition::Up)
+}
+
+/// Comme [`feed`], la touche de push-to-talk étant dans `key`.
+fn feed_with(
+    pipeline: &mut CapturePipeline,
+    amplitude: f32,
+    blocks: usize,
+    key: KeyPosition,
+) -> Vec<BlockOutput> {
     let signal = sine(440.0, amplitude, blocks * BLOCK_SAMPLES);
     signal
         .as_chunks::<BLOCK_SAMPLES>()
         .0
         .iter()
-        .map(|block| pipeline.process(*block))
+        .map(|block| pipeline.process(*block, key))
         .collect()
 }
 
@@ -126,8 +137,98 @@ fn bitrate_and_processing_stages_can_change_while_running() {
     capture
         .set_bitrate(Bitrate::from_kbps(128).unwrap())
         .unwrap();
-    capture.set_noise_suppression(Toggle::Off);
+    capture.set_noise_reduction(NoiseReduction::Off);
     capture.set_echo_cancellation(Toggle::Off);
     capture.set_echo_cancellation(Toggle::On);
     assert_eq!(frames(&feed(&mut capture, 0.3, 10)).len(), 5);
+}
+
+fn push_to_talk() -> AudioSettings {
+    AudioSettings {
+        activation: Activation::PushToTalk,
+        ..plain_settings()
+    }
+}
+
+/// F102 : en push-to-talk, rien ne part sans appui, même fort ; tout part
+/// pendant l'appui, même faible, et encore 200 ms après le relâchement.
+#[test]
+fn push_to_talk_sends_only_while_pressed_and_200_ms_after() {
+    let mut capture = pipeline(&push_to_talk());
+    let loud = feed_with(&mut capture, 0.5, 100, KeyPosition::Up);
+    assert!(frames(&loud).is_empty() && transitions(&loud).is_empty());
+
+    let pressed = feed_with(&mut capture, 0.0001, 20, KeyPosition::Down);
+    assert_eq!(transitions(&pressed), [SpeakingState::Speaking]);
+    assert_eq!(frames(&pressed), (50..60).collect::<Vec<_>>());
+
+    let released = feed_with(&mut capture, 0.0001, 40, KeyPosition::Up);
+    assert_eq!(transitions(&released), [SpeakingState::Silent]);
+    let hold_frames = u64::from(RELEASE_BLOCKS / 2);
+    assert_eq!(
+        frames(&released),
+        (60..60 + hold_frames).collect::<Vec<_>>()
+    );
+}
+
+/// F102 : micro coupé ou coupure par un admin passent avant la touche.
+#[test]
+fn mutes_override_the_pressed_key() {
+    let mut capture = pipeline(&push_to_talk());
+    assert_eq!(
+        transitions(&feed_with(&mut capture, 0.3, 4, KeyPosition::Down)),
+        [SpeakingState::Speaking]
+    );
+    assert_eq!(
+        capture.set_admin_mute(AdminMute::Muted),
+        Some(SpeakingState::Silent)
+    );
+    assert!(frames(&feed_with(&mut capture, 0.3, 20, KeyPosition::Down)).is_empty());
+    assert_eq!(capture.set_admin_mute(AdminMute::Free), None);
+    assert_eq!(capture.set_mute(MuteState::MicMuted), None);
+    assert!(frames(&feed_with(&mut capture, 0.3, 20, KeyPosition::Down)).is_empty());
+    capture.set_mute(MuteState::Open);
+    assert_eq!(
+        frames(&feed_with(&mut capture, 0.3, 4, KeyPosition::Down)).len(),
+        2
+    );
+
+    capture.set_activation(Activation::Voice);
+    assert_eq!(frames(&feed(&mut capture, 0.3, 4)).len(), 2);
+}
+
+/// F127 : pendant le test, rien ne part ; la voix traitée est enregistrée,
+/// puis rejouée avec la réduction de bruit choisie.
+#[test]
+fn the_mic_test_records_the_processed_voice_and_sends_nothing() {
+    let replay = |level: NoiseReduction| {
+        let settings = AudioSettings {
+            noise_reduction: level,
+            ..plain_settings()
+        };
+        let mut capture = pipeline(&settings);
+        assert_eq!(capture.mic_test(MicTestAction::Start), None);
+        let noise = white_noise(0.05, 100 * BLOCK_SAMPLES, 3);
+        let mut sent = 0;
+        for block in noise.as_chunks::<BLOCK_SAMPLES>().0 {
+            let output = capture.process(*block, KeyPosition::Down);
+            sent += usize::from(output.frame.is_some() || output.speaking.is_some());
+        }
+        assert_eq!(sent, 0);
+        assert_eq!(capture.mic_test(MicTestAction::Stop), None);
+        let mut played = Vec::new();
+        while capture.mic_test_phase() == MicTestPhase::Playing {
+            assert!(frames(&feed(&mut capture, 0.3, 2)).is_empty());
+            let mut frame = [0.0; FRAME_SAMPLES];
+            capture.replay_into(&mut frame);
+            played.extend_from_slice(&frame);
+        }
+        assert_eq!(played.len(), noise.len());
+        (rms(&noise[24_000..]), rms(&played[24_000..]))
+    };
+    let (input, untouched) = replay(NoiseReduction::Off);
+    assert_eq!(input, untouched);
+    let (input, denoised) = replay(NoiseReduction::Standard);
+    let reduction_db = 20.0 * (input / denoised).log10();
+    assert!(reduction_db > 10.0, "réduction de {reduction_db} dB");
 }
