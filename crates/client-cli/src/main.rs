@@ -6,6 +6,7 @@ mod chat;
 mod config;
 mod loadtest;
 mod online;
+mod screen;
 mod synthetic;
 mod voice;
 

@@ -23,7 +23,7 @@ use crate::net::tls::{TlsError, TlsIdentity};
 use crate::net::{Context, listener};
 use crate::provisioning::{BACKUP_DIR, ProvisioningError, Stamp, apply_changes, read_state};
 use crate::random::RandomError;
-use crate::server_info::LayoutStore;
+use crate::server_info::{LayoutStore, SettingsStore};
 use crate::storage::{Database, StoreError};
 use crate::voice::VoiceTask;
 
@@ -303,6 +303,12 @@ async fn bind_websocket(
     Ok((tcp, local_addr))
 }
 
+/// Plafond de débit d'un partage d'écran (F125), lu en base.
+async fn share_cap(database: &Database) -> Result<disvoice_protocol::VideoBitrate, StartError> {
+    let settings = database.call(|store| store.server_settings()).await??;
+    Ok(settings.share_max_bitrate)
+}
+
 /// Démarre le serveur : prépare données et certificat, prépare la base et
 /// le fichier de configuration, puis écoute.
 pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> {
@@ -321,9 +327,10 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         .database
         .call(|store| store.muted_users())
         .await??;
+    let share_cap = share_cap(&prepared.database).await?;
     let hub = crate::hub::spawn(&layout);
     let muted = muted.into_iter().collect();
-    let (voice, voice_task) = crate::voice::spawn(udp, announced, hub.clone(), muted)?;
+    let (voice, voice_task) = crate::voice::spawn(udp, announced, hub.clone(), muted, share_cap)?;
     let (attempts, attempt_queue) = mpsc::channel(ATTEMPT_QUEUE);
     let (link, mirror) = link_mirror(mirror);
     let context = Arc::new(Context {

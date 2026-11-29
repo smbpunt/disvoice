@@ -1,19 +1,32 @@
 //! Vocal : présence dans les canaux (F12), « qui parle » (F25), relais
 //! SFU WebRTC (str0m) sur un seul port UDP, modération vocale (F108 à
-//! F111) et partages d'écran annoncés (F118, F120, F124).
+//! F111), partages d'écran (F117 à F125).
 //!
-//! Une tâche unique possède l'état (présence, sessions WebRTC, routage) et
-//! le port UDP. Les sessions WebSocket lui parlent par messages ; elle
-//! répond par le registre des sessions (`hub`). Le serveur ne décode jamais
-//! l'Opus : il relaie les trames aux autres membres du canal.
+//! Trois tâches se partagent le port UDP :
+//! - la boucle de réception, seule à lire le port : elle route chaque
+//!   datagramme par (utilisateur, session) (`demux`) vers la tâche qui
+//!   possède la session ;
+//! - la tâche du vocal possède l'état (présence, partages annoncés,
+//!   sessions `voice`). Les sessions WebSocket lui parlent par messages ;
+//!   elle répond par le registre des sessions (`hub`) et tient la tâche de
+//!   l'écran informée des places et des partages ;
+//! - la tâche de l'écran (`screen`) possède les sessions `screen` et relaie
+//!   les partages : la vidéo ne passe jamais par la tâche du vocal, et ne
+//!   retarde donc pas la voix.
+//!
+//! Le serveur ne décode jamais rien : il relaie les trames.
 
 mod demux;
+mod handle;
+mod link;
 mod mutes;
 mod orders;
 mod peer;
 mod presence;
+mod receive;
 mod relay;
 pub(crate) mod requests;
+mod screen;
 mod sdp;
 pub(crate) mod share_requests;
 mod shares;
@@ -22,20 +35,20 @@ mod tests;
 mod tracks;
 
 use std::collections::HashSet;
-use std::net::{IpAddr, SocketAddr};
+use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use disvoice_protocol::{
-    ChannelId, ErrorCode, IceCandidateLine, SessionDescription, SpeakingState, UserId, VoiceState,
-};
-use str0m::Input;
-use str0m::net::{Protocol, Receive};
+use disvoice_protocol::{ErrorCode, UserId, VideoBitrate};
 use tokio::net::UdpSocket;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 
 use crate::hub::{HubHandle, Scope};
+use demux::Datagram;
+pub(crate) use handle::VoiceHandle;
+use handle::{Command, Reply};
+use link::Endpoint;
 pub(crate) use mutes::{MuteRevision, MuteRevisions};
 pub(crate) use orders::{Moderation, ShareOrder, VoiceSnapshot};
 use orders::{moderate, share};
@@ -45,276 +58,102 @@ use relay::{Notice, Relay};
 /// Capacité de la file de commandes du vocal.
 const COMMAND_CAPACITY: usize = 1024;
 
-/// Taille du tampon de réception UDP (au-delà de la MTU usuelle).
-const DATAGRAM_BUFFER: usize = 2048;
-
 /// Attente maximale sans échéance de session.
 const IDLE_WAKEUP: Duration = Duration::from_secs(1);
 
-/// Réponse à une requête vocale.
-type Reply = oneshot::Sender<Result<(), ErrorCode>>;
+/// Datagrammes en attente vers chaque tâche ; au-delà, la boucle de
+/// réception jette le datagramme plutôt que de se bloquer.
+const DATAGRAM_QUEUE: usize = 4096;
 
-enum Command {
-    Join {
-        who: Participant,
-        channel: ChannelId,
-        reply: Reply,
-    },
-    Leave {
-        user: UserId,
-        reply: Reply,
-    },
-    Disconnect {
-        who: Participant,
-    },
-    Offer {
-        who: Participant,
-        local_ip: IpAddr,
-        sdp: SessionDescription,
-        reply: Reply,
-    },
-    Answer {
-        who: Participant,
-        sdp: SessionDescription,
-        reply: Reply,
-    },
-    Candidate {
-        who: Participant,
-        candidate: IceCandidateLine,
-        reply: Reply,
-    },
-    Speaking {
-        who: Participant,
-        state: SpeakingState,
-        reply: Reply,
-    },
-    Evict {
-        seats: Vec<VoiceState>,
-        reply: Reply,
-    },
-    Snapshot {
-        reply: oneshot::Sender<VoiceSnapshot>,
-    },
-    Moderate {
-        order: Moderation,
-        reply: Reply,
-    },
-    Share {
-        order: ShareOrder,
-        reply: Reply,
-    },
-    SeatOf {
-        who: Participant,
-        reply: oneshot::Sender<Option<ChannelId>>,
-    },
-}
+/// Datagrammes déjà arrivés traités d'affilée avant de rendre la main aux
+/// commandes et aux échéances.
+const DATAGRAM_BATCH: usize = 64;
 
-/// La tâche du vocal s'est arrêtée.
-#[derive(Debug, Clone, Copy, thiserror::Error)]
-#[error("tâche du vocal arrêtée")]
-pub(crate) struct VoiceClosed;
-
-/// Accès à la tâche du vocal, clonable entre les sessions.
-#[derive(Clone)]
-pub(crate) struct VoiceHandle {
-    commands: mpsc::Sender<Command>,
-}
-
-impl VoiceHandle {
-    /// `who` rejoint le canal vocal `channel` (déjà vérifié) ; il quitte
-    /// le précédent. `voice_joined` (et `voice_left`) diffusés.
-    pub(crate) async fn join(&self, who: Participant, channel: ChannelId) -> Result<(), ErrorCode> {
-        self.request(|reply| Command::Join {
-            who,
-            channel,
-            reply,
-        })
-        .await
-    }
-
-    /// `user` quitte le vocal, quelle que soit sa session : requête
-    /// `leave_voice`, ou `join_voice` vers un canal supprimé entre-temps.
-    /// (L'expulsion et le bannissement passent par `disconnect`, en fin de
-    /// session.)
-    pub(crate) async fn leave(&self, user: UserId) -> Result<(), ErrorCode> {
-        self.request(|reply| Command::Leave { user, reply }).await
-    }
-
-    /// Fin d'une session : l'utilisateur quitte le vocal si sa place
-    /// appartient à cette session.
-    pub(crate) async fn disconnect(&self, who: Participant) -> Result<(), VoiceClosed> {
-        let command = Command::Disconnect { who };
-        self.commands.send(command).await.map_err(|_| VoiceClosed)
-    }
-
-    /// Libère ces places (canal supprimé, devenu réservé, rôle perdu) :
-    /// leurs occupants quittent le canal (`voice_left`). La réponse arrive
-    /// une fois les départs remis au registre, avant toute diffusion
-    /// ultérieure de l'appelant.
-    pub(crate) async fn evict(&self, seats: Vec<VoiceState>) -> Result<(), ErrorCode> {
-        self.request(|reply| Command::Evict { seats, reply }).await
-    }
-
-    /// Offre SDP du client ; `local_ip` est l'adresse du serveur vue par lui.
-    pub(crate) async fn offer(
-        &self,
-        who: Participant,
-        local_ip: IpAddr,
-        sdp: SessionDescription,
-    ) -> Result<(), ErrorCode> {
-        self.request(|reply| Command::Offer {
-            who,
-            local_ip,
-            sdp,
-            reply,
-        })
-        .await
-    }
-
-    /// Réponse SDP du client à une renégociation.
-    pub(crate) async fn answer(
-        &self,
-        who: Participant,
-        sdp: SessionDescription,
-    ) -> Result<(), ErrorCode> {
-        self.request(|reply| Command::Answer { who, sdp, reply })
-            .await
-    }
-
-    /// Candidat ICE du client.
-    pub(crate) async fn candidate(
-        &self,
-        who: Participant,
-        candidate: IceCandidateLine,
-    ) -> Result<(), ErrorCode> {
-        self.request(|reply| Command::Candidate {
-            who,
-            candidate,
-            reply,
-        })
-        .await
-    }
-
-    /// Début ou fin de parole (F25).
-    pub(crate) async fn speaking(
-        &self,
-        who: Participant,
-        state: SpeakingState,
-    ) -> Result<(), ErrorCode> {
-        self.request(|reply| Command::Speaking { who, state, reply })
-            .await
-    }
-
-    /// Présences et partages actuels, pour `welcome`.
-    pub(crate) async fn snapshot(&self) -> Result<VoiceSnapshot, VoiceClosed> {
-        let (reply, response) = oneshot::channel();
-        let command = Command::Snapshot { reply };
-        self.commands.send(command).await.map_err(|_| VoiceClosed)?;
-        response.await.map_err(|_| VoiceClosed)
-    }
-
-    /// Présences actuelles.
-    pub(crate) async fn states(&self) -> Result<Vec<VoiceState>, VoiceClosed> {
-        Ok(self.snapshot().await?.states)
-    }
-
-    /// Canal vocal de la session de `who`, s'il y est.
-    pub(crate) async fn seat_of(&self, who: Participant) -> Result<Option<ChannelId>, ErrorCode> {
-        let (reply, response) = oneshot::channel();
-        let command = Command::SeatOf { who, reply };
-        self.commands
-            .send(command)
-            .await
-            .map_err(|_| crate::net::internal(VoiceClosed))?;
-        response
-            .await
-            .map_err(|_| crate::net::internal(VoiceClosed))
-    }
-
-    /// Geste d'un admin, déjà autorisé (F108, F110, F111).
-    pub(crate) async fn moderate(&self, order: Moderation) -> Result<(), ErrorCode> {
-        self.request(|reply| Command::Moderate { order, reply })
-            .await
-    }
-
-    /// Demande sur les partages, droits déjà vérifiés (F118, F120, F124).
-    pub(crate) async fn share(&self, order: ShareOrder) -> Result<(), ErrorCode> {
-        self.request(|reply| Command::Share { order, reply }).await
-    }
-
-    async fn request(&self, command: impl FnOnce(Reply) -> Command) -> Result<(), ErrorCode> {
-        let (reply, response) = oneshot::channel();
-        self.commands
-            .send(command(reply))
-            .await
-            .map_err(|_| crate::net::internal(VoiceClosed))?;
-        response
-            .await
-            .map_err(|_| crate::net::internal(VoiceClosed))?
-    }
-}
-
-/// Tâche du vocal démarrée : de quoi l'arrêter et attendre qu'elle ait
-/// libéré le port UDP. L'abandonner arrête aussi la tâche, comme la boucle
-/// d'écoute quand on abandonne le serveur.
+/// Tâches du vocal démarrées : de quoi les arrêter et attendre qu'elles
+/// aient libéré le port UDP. L'abandonner arrête aussi les tâches, comme la
+/// boucle d'écoute quand on abandonne le serveur.
 pub(crate) struct VoiceTask {
     stop: oneshot::Sender<()>,
-    task: JoinHandle<()>,
+    tasks: [JoinHandle<()>; 3],
 }
 
 impl VoiceTask {
-    /// Arrête la tâche (les sessions WebRTC restantes sont abandonnées) et
+    /// Arrête la boucle de réception, ce qui arrête les tâches du vocal et
+    /// de l'écran (les sessions WebRTC restantes sont abandonnées), et
     /// attend la fermeture du port UDP.
     pub(crate) async fn stop(self) {
-        // La tâche a pu s'arrêter d'elle-même.
+        // La boucle a pu s'arrêter d'elle-même.
         let _ = self.stop.send(());
-        if let Err(error) = self.task.await {
-            tracing::warn!("arrêt de la tâche du vocal : {error}");
+        for task in self.tasks {
+            if let Err(error) = task.await {
+                tracing::warn!("arrêt d'une tâche du vocal : {error}");
+            }
         }
     }
 }
 
-/// Démarre la tâche du vocal sur le port UDP déjà ouvert. `announced` est
-/// l'adresse publique à annoncer aux clients, s'il y en a une (NAT, Docker) ;
-/// `muted` : les coupures conservées en base (F109).
+/// Démarre les tâches du vocal sur le port UDP déjà ouvert. `announced`
+/// est l'adresse publique à annoncer aux clients, s'il y en a une (NAT,
+/// Docker) ; `muted` : les coupures conservées en base (F109) ;
+/// `share_cap` : le plafond de débit d'un partage (F125).
 pub(crate) fn spawn(
     socket: UdpSocket,
     announced: Option<SocketAddr>,
     hub: HubHandle,
     muted: HashSet<UserId>,
+    share_cap: VideoBitrate,
 ) -> std::io::Result<(VoiceHandle, VoiceTask)> {
-    let local = socket.local_addr()?;
+    let endpoint = Endpoint::new(socket.local_addr()?, announced);
+    let socket = Arc::new(socket);
     let crypto = Arc::new(str0m::crypto::from_feature_flags());
+    let (routes, route_changes) = mpsc::unbounded_channel();
+    let (voice_datagrams, voice_inbox) = mpsc::channel(DATAGRAM_QUEUE);
+    let (screen_datagrams, screen_inbox) = mpsc::channel(DATAGRAM_QUEUE);
+    let screen_setup = screen::Setup {
+        socket: Arc::clone(&socket),
+        crypto: Arc::clone(&crypto),
+        endpoint,
+        cap: share_cap,
+        routes: routes.clone(),
+    };
+    let (screen, screen_task) = screen::spawn(screen_setup, screen_inbox);
+    let relay = Relay::new(crypto, endpoint, muted, routes, screen.clone());
     let (commands, receiver) = mpsc::channel(COMMAND_CAPACITY);
+    let voice_task = tokio::spawn(run(Arc::clone(&socket), voice_inbox, receiver, relay, hub));
     let (stop, stopped) = oneshot::channel();
-    let relay = Relay::new(crypto, local, announced, muted);
-    let task = tokio::spawn(run(socket, local, receiver, stopped, relay, hub));
-    Ok((VoiceHandle { commands }, VoiceTask { stop, task }))
+    let targets = receive::Targets {
+        voice: voice_datagrams,
+        screen: screen_datagrams,
+    };
+    let receive_task = tokio::spawn(receive::run(socket, route_changes, targets, stopped));
+    let task = VoiceTask {
+        stop,
+        tasks: [receive_task, voice_task, screen_task],
+    };
+    Ok((VoiceHandle { commands, screen }, task))
 }
 
 async fn run(
-    socket: UdpSocket,
-    local: SocketAddr,
+    socket: Arc<UdpSocket>,
+    mut datagrams: mpsc::Receiver<Datagram>,
     mut commands: mpsc::Receiver<Command>,
-    mut stopped: oneshot::Receiver<()>,
     mut relay: Relay,
     hub: HubHandle,
 ) {
-    let mut buffer = vec![0u8; DATAGRAM_BUFFER];
     loop {
         let deadline = relay
             .next_deadline()
             .unwrap_or_else(|| Instant::now() + IDLE_WAKEUP);
         let mut answered = None;
         tokio::select! {
-            _ = &mut stopped => break,
-            received = socket.recv_from(&mut buffer) => match received {
-                Ok((length, source)) => {
-                    if let Ok(receive) = Receive::new(Protocol::Udp, source, local, &buffer[..length]) {
-                        relay.receive(&socket, Input::Receive(Instant::now(), receive));
-                    }
+            datagram = datagrams.recv() => {
+                // Boucle de réception arrêtée : fin de la tâche.
+                let Some(datagram) = datagram else { break };
+                relay.receive(&socket, datagram);
+                for _ in 0..DATAGRAM_BATCH {
+                    let Ok(datagram) = datagrams.try_recv() else { break };
+                    relay.receive(&socket, datagram);
                 }
-                Err(error) => tracing::debug!("réception UDP : {error}"),
             },
             command = commands.recv() => {
                 let Some(command) = command else { break };

@@ -3,13 +3,14 @@
 //!
 //! L'accès au canal est vérifié à `join_voice` ; la signalisation (`sdp_*`,
 //! `ice_candidate`, `set_speaking`, `leave_voice`) n'agit que sur la place
-//! de la session, vérifiée par le relais. Une place qui devient invisible
+//! de la session, vérifiée par le relais. La signalisation de la session
+//! `screen` va à la tâche de l'écran. Une place qui devient invisible
 //! (canal réservé, rôle perdu, canal supprimé) est libérée par `view`.
 //! Déplacer et sortir du vocal sont des gestes d'admin (F110, F111).
 
 use disvoice_protocol::{
     ChannelId, ChannelInfo, ChannelKind, ErrorCode, IceCandidateLine, MediaSession, Role,
-    SessionDescription, SpeakingState, UserId,
+    ServerMessage, SessionDescription, SpeakingState, UserId,
 };
 
 use super::Moderation;
@@ -94,15 +95,6 @@ pub(crate) fn voice_channel(
     }
 }
 
-/// La signalisation vise la session vocale : la session `screen` attend le
-/// relais d'écran (T25) et répond `invalid_state` en attendant.
-fn voice_session(session: MediaSession) -> Result<(), ErrorCode> {
-    match session {
-        MediaSession::Voice => Ok(()),
-        MediaSession::Screen => Err(ErrorCode::InvalidState),
-    }
-}
-
 /// `move_voice` (F110) : un admin déplace un utilisateur en vocal vers un
 /// autre canal vocal, réservé compris. Un membre déplacé dans un canal
 /// réservé y est invité : il reçoit `voice_moved`, les présences du
@@ -153,29 +145,47 @@ pub(crate) async fn leave(context: &Context, caller: Caller) -> Result<(), Error
     context.voice.leave(caller.user_id).await
 }
 
-/// `sdp_offer` du client.
+/// `sdp_offer` du client. Pour la session `screen`, la réponse SDP lui est
+/// envoyée par le registre, comme celle de la session vocale.
 pub(crate) async fn offer(
     context: &Context,
     caller: Caller,
     session: MediaSession,
     sdp: SessionDescription,
 ) -> Result<(), ErrorCode> {
-    voice_session(session)?;
-    context
-        .voice
-        .offer(caller.participant(), caller.local_ip, sdp)
-        .await
+    let who = caller.participant();
+    match session {
+        MediaSession::Voice => context.voice.offer(who, caller.local_ip, sdp).await,
+        MediaSession::Screen => {
+            let answer = context
+                .voice
+                .screen_offer(who, caller.local_ip, sdp)
+                .await?;
+            let answer = ServerMessage::SdpAnswer {
+                session: MediaSession::Screen,
+                sdp: answer,
+            };
+            context
+                .hub
+                .send_to(caller.user_id, answer)
+                .await
+                .map_err(internal)
+        }
+    }
 }
 
-/// `sdp_answer` du client.
+/// `sdp_answer` du client. Le serveur ne fait jamais d'offre dans la
+/// session `screen` : une réponse y est hors d'état.
 pub(crate) async fn answer(
     context: &Context,
     caller: Caller,
     session: MediaSession,
     sdp: SessionDescription,
 ) -> Result<(), ErrorCode> {
-    voice_session(session)?;
-    context.voice.answer(caller.participant(), sdp).await
+    match session {
+        MediaSession::Voice => context.voice.answer(caller.participant(), sdp).await,
+        MediaSession::Screen => Err(ErrorCode::InvalidState),
+    }
 }
 
 /// `ice_candidate` du client.
@@ -185,11 +195,11 @@ pub(crate) async fn candidate(
     session: MediaSession,
     candidate: IceCandidateLine,
 ) -> Result<(), ErrorCode> {
-    voice_session(session)?;
-    context
-        .voice
-        .candidate(caller.participant(), candidate)
-        .await
+    let who = caller.participant();
+    match session {
+        MediaSession::Voice => context.voice.candidate(who, candidate).await,
+        MediaSession::Screen => context.voice.screen_candidate(who, candidate).await,
+    }
 }
 
 /// `set_speaking` (F25).
@@ -199,18 +209,4 @@ pub(crate) async fn speaking(
     state: SpeakingState,
 ) -> Result<(), ErrorCode> {
     context.voice.speaking(caller.participant(), state).await
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn screen_signaling_waits_for_the_screen_relay() {
-        assert_eq!(voice_session(MediaSession::Voice), Ok(()));
-        assert_eq!(
-            voice_session(MediaSession::Screen),
-            Err(ErrorCode::InvalidState)
-        );
-    }
 }

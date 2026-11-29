@@ -6,6 +6,8 @@
 //!   TCP ([`Throttle::admit`]).
 //! - Audio : au-delà, les trames d'un participant sont jetées au lieu d'être
 //!   relayées à tout le canal ([`Throttle::try_admit`]).
+//! - Partage d'écran : la même règle compte des octets au lieu de trames
+//!   ([`Throttle::try_admit_many`], voir `voice::screen::budget`).
 //!
 //! Logique pure (algorithme GCRA, « seau percé ») : l'instant est passé en
 //! paramètre, pour tester sans attendre.
@@ -72,10 +74,18 @@ impl Throttle {
     /// Accepte une trame reçue à `now` si elle tient dans la cadence ; une
     /// trame refusée ne compte pas.
     pub(crate) fn try_admit(&mut self, now: Instant) -> bool {
+        self.try_admit_many(now, 1)
+    }
+
+    /// Accepte `count` unités d'un coup (les octets d'une image) si la
+    /// cadence n'est pas déjà dépassée ; refusées, elles ne comptent pas.
+    /// Acceptées, elles peuvent creuser une dette que les suivantes
+    /// rembourseront : le débit moyen reste borné.
+    pub(crate) fn try_admit_many(&mut self, now: Instant, count: u32) -> bool {
         let theoretical = self.next.max(now);
         let accepted = self.wait(theoretical, now).is_zero();
         if accepted {
-            self.next = theoretical + self.interval;
+            self.next = theoretical + self.interval * count;
         }
         accepted
     }
@@ -130,6 +140,21 @@ mod tests {
         // heure, passe.
         assert!(throttle.try_admit(start + Duration::from_millis(100)));
         assert!(!throttle.try_admit(start + Duration::from_millis(100)));
+    }
+
+    #[test]
+    fn many_units_count_as_much_as_single_ones() {
+        let start = Instant::now();
+        let mut throttle = Throttle::new(POLICY, start);
+        assert!(throttle.try_admit_many(start, 4));
+        // Rafale épuisée d'un coup : la suite attend le débit soutenu.
+        assert!(!throttle.try_admit(start));
+        assert!(throttle.try_admit(start + Duration::from_millis(100)));
+        // Un gros paquet accepté creuse une dette remboursée ensuite.
+        let later = start + Duration::from_secs(10);
+        assert!(throttle.try_admit_many(later, 30));
+        assert!(!throttle.try_admit(later + Duration::from_secs(2)));
+        assert!(throttle.try_admit(later + Duration::from_millis(2700)));
     }
 
     #[test]

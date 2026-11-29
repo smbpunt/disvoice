@@ -1,6 +1,7 @@
-//! Partages d'écran annoncés (F118, F120, F124) : signalisation et état,
-//! sans média. Les règles vivent dans `voice::shares` ; ici, leurs effets
-//! sur la présence et les diffusions.
+//! Partages d'écran annoncés (F118, F120, F124) : signalisation et état.
+//! Les règles vivent dans `voice::shares` ; ici, leurs effets sur la
+//! présence et les diffusions. La tâche de l'écran, qui relaie le média,
+//! apprend chaque changement (`VoiceEvent`).
 
 use disvoice_protocol::{
     ChannelId, ErrorCode, ServerMessage, ShareAudio, ShareSource, ShareStopReason, UserId,
@@ -9,6 +10,7 @@ use disvoice_protocol::{
 use super::{Notice, Relay};
 use crate::voice::VoiceSnapshot;
 use crate::voice::presence::Participant;
+use crate::voice::screen::VoiceEvent;
 
 impl Relay {
     /// Canal vocal de la session de `who`, s'il y est.
@@ -32,6 +34,7 @@ impl Relay {
             return Err(ErrorCode::InvalidState);
         }
         let share = self.shares.start(who.user, channel, source, audio)?;
+        self.tell_screen(VoiceEvent::ShareStarted(who.user, audio));
         let started = ServerMessage::ShareStarted { share };
         self.notices.push(Notice::Channel(channel, started));
         Ok(())
@@ -44,6 +47,7 @@ impl Relay {
         reason: ShareStopReason,
     ) -> Result<(), ErrorCode> {
         let share = self.shares.stop(sharer).ok_or(ErrorCode::NotFound)?;
+        self.tell_screen(VoiceEvent::ShareStopped(sharer));
         self.announce_stop(share.user_id, share.channel_id, reason);
         Ok(())
     }
@@ -59,12 +63,18 @@ impl Relay {
     /// `who` regarde le partage de `sharer` (F120).
     pub(crate) fn watch(&mut self, who: Participant, sharer: UserId) -> Result<(), ErrorCode> {
         let seat = self.seat_channel(who);
-        Ok(self.shares.watch(who.user, seat, sharer)?)
+        self.shares.watch(who.user, seat, sharer)?;
+        self.tell_screen(VoiceEvent::Watch {
+            viewer: who.user,
+            sharer,
+        });
+        Ok(())
     }
 
     /// `who` ne regarde plus rien.
     pub(crate) fn unwatch(&mut self, who: Participant) {
         self.shares.unwatch(who.user);
+        self.tell_screen(VoiceEvent::Unwatch(who.user));
     }
 
     /// Présences et partages, pour `welcome` et `view_refreshed`.

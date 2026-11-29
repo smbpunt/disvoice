@@ -47,6 +47,11 @@ pub async fn start() -> VoiceServer {
     launch(config(CHANNELS)).await
 }
 
+/// Démarre un serveur avec les canaux de test et ces réglages (TOML).
+pub async fn start_with_settings(settings: &str) -> VoiceServer {
+    launch(config(&format!("{settings}\n{CHANNELS}"))).await
+}
+
 /// Démarre un serveur avec les canaux de test, où `admin` est admin.
 pub async fn start_with_admin(admin: &Client) -> VoiceServer {
     launch(config_with_admin(admin, CHANNELS)).await
