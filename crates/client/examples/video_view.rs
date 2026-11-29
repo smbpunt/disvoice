@@ -480,16 +480,17 @@ impl Uploader {
 // ---------------------------------------------------------------------------
 
 /// Temps processeur du fil courant (sert à isoler la génération de la mire,
-/// qui n'existe pas dans le produit).
+/// qui n'existe pas dans le produit). `None` si l'appel système échoue : la
+/// mesure est alors marquée absente, jamais remplacée par 0.
 #[cfg(unix)]
-fn thread_cpu_time() -> Duration {
+fn thread_cpu_time() -> Option<Duration> {
     // SAFETY: `clock_gettime` remplit la structure fournie.
-    let ts = unsafe {
+    let (rc, ts) = unsafe {
         let mut ts: libc::timespec = std::mem::zeroed();
-        libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut ts);
-        ts
+        let rc = libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut ts);
+        (rc, ts)
     };
-    Duration::new(ts.tv_sec as u64, ts.tv_nsec as u32)
+    (rc == 0).then(|| Duration::new(ts.tv_sec as u64, ts.tv_nsec as u32))
 }
 
 /// Somme de deux durées Windows (unités de 100 ns).
@@ -505,7 +506,7 @@ fn kernel_plus_user(
 }
 
 #[cfg(windows)]
-fn thread_cpu_time() -> Duration {
+fn thread_cpu_time() -> Option<Duration> {
     use windows_sys::Win32::Foundation::FILETIME;
     use windows_sys::Win32::System::Threading::{GetCurrentThread, GetThreadTimes};
     let zero = FILETIME {
@@ -514,32 +515,34 @@ fn thread_cpu_time() -> Duration {
     };
     let (mut creation, mut exit, mut kernel, mut user) = (zero, zero, zero, zero);
     // SAFETY: pseudo-handle du fil courant ; quatre FILETIME valides.
-    unsafe {
+    let ok = unsafe {
         GetThreadTimes(
             GetCurrentThread(),
             &mut creation,
             &mut exit,
             &mut kernel,
             &mut user,
-        );
-    }
-    kernel_plus_user(kernel, user)
+        )
+    };
+    (ok != 0).then(|| kernel_plus_user(kernel, user))
 }
 
+/// Temps processeur du processus (utilisateur + système) ; `None` si
+/// l'appel système échoue.
 #[cfg(unix)]
-fn process_cpu_time() -> Duration {
+fn process_cpu_time() -> Option<Duration> {
     // SAFETY: `getrusage` remplit la structure fournie, initialisée à zéro.
-    let usage = unsafe {
+    let (rc, usage) = unsafe {
         let mut usage: libc::rusage = std::mem::zeroed();
-        libc::getrusage(libc::RUSAGE_SELF, &mut usage);
-        usage
+        let rc = libc::getrusage(libc::RUSAGE_SELF, &mut usage);
+        (rc, usage)
     };
     let tv = |t: libc::timeval| Duration::new(t.tv_sec as u64, t.tv_usec as u32 * 1_000);
-    tv(usage.ru_utime) + tv(usage.ru_stime)
+    (rc == 0).then(|| tv(usage.ru_utime) + tv(usage.ru_stime))
 }
 
 #[cfg(windows)]
-fn process_cpu_time() -> Duration {
+fn process_cpu_time() -> Option<Duration> {
     use windows_sys::Win32::Foundation::FILETIME;
     use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
     let zero = FILETIME {
@@ -548,16 +551,16 @@ fn process_cpu_time() -> Duration {
     };
     let (mut creation, mut exit, mut kernel, mut user) = (zero, zero, zero, zero);
     // SAFETY: pseudo-handle du processus courant ; quatre FILETIME valides.
-    unsafe {
+    let ok = unsafe {
         GetProcessTimes(
             GetCurrentProcess(),
             &mut creation,
             &mut exit,
             &mut kernel,
             &mut user,
-        );
-    }
-    kernel_plus_user(kernel, user)
+        )
+    };
+    (ok != 0).then(|| kernel_plus_user(kernel, user))
 }
 
 /// Mémoire du processus, en octets : résidente, et « privée » (empreinte
@@ -641,7 +644,24 @@ struct Shared {
     generation_cpu_us: AtomicU64,
     /// Temps processeur total du fil producteur (mire + préparation), en µs.
     producer_cpu_us: AtomicU64,
+    /// Un relevé de temps processeur du fil producteur a échoué : les deux
+    /// compteurs ci-dessus sont alors déclarés absents.
+    thread_cpu_failed: AtomicBool,
     stop: AtomicBool,
+}
+
+/// Ajoute au compteur le temps processeur du fil écoulé depuis `before`, ou
+/// marque la mesure absente si un relevé a échoué.
+fn add_thread_cpu(shared: &Shared, counter: &AtomicU64, before: Option<Duration>) {
+    match before.zip(thread_cpu_time()) {
+        Some((start, end)) => {
+            counter.fetch_add(
+                end.saturating_sub(start).as_micros() as u64,
+                Ordering::Relaxed,
+            );
+        }
+        None => shared.thread_cpu_failed.store(true, Ordering::Relaxed),
+    }
 }
 
 fn spawn_producer(
@@ -675,10 +695,7 @@ fn spawn_producer(
             while !shared.stop.load(Ordering::Relaxed) {
                 let before = thread_cpu_time();
                 pattern.render(index, &mut scratch);
-                let generated = thread_cpu_time();
-                shared
-                    .generation_cpu_us
-                    .fetch_add((generated - before).as_micros() as u64, Ordering::Relaxed);
+                add_thread_cpu(&shared, &shared.generation_cpu_us, before);
                 let picture = match uploader.upload(&scratch) {
                     Ok(picture) => picture,
                     Err(error) => {
@@ -698,10 +715,7 @@ fn spawn_producer(
                 drop(previous);
                 shared.produced.fetch_add(1, Ordering::Relaxed);
                 let _ = wake.try_send(());
-                shared.producer_cpu_us.fetch_add(
-                    (thread_cpu_time() - before).as_micros() as u64,
-                    Ordering::Relaxed,
-                );
+                add_thread_cpu(&shared, &shared.producer_cpu_us, before);
                 index += 1;
 
                 next += period;
@@ -763,6 +777,9 @@ impl VideoView {
 }
 
 impl Render for VideoView {
+    // Hors macOS, `Picture` n'a que la variante `Image` : le `if let` plus
+    // bas est alors irréfutable.
+    #[cfg_attr(not(target_os = "macos"), allow(irrefutable_let_patterns))]
     fn render(&mut self, window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
         let now = Instant::now();
         let on_quit = self.on_quit.clone();
@@ -829,7 +846,8 @@ struct Run {
     path: RenderPath,
     shared: Arc<Shared>,
     started: Instant,
-    cpu_start: Duration,
+    /// `None` si le relevé de départ a échoué.
+    cpu_start: Option<Duration>,
     memory: Arc<Mutex<Vec<MemorySample>>>,
     video: Option<Entity<VideoView>>,
     /// Relevés mémoire qui ont échoué (aucune valeur inventée à leur place).
@@ -845,6 +863,16 @@ fn percentile(sorted: &[f64], p: f64) -> f64 {
     sorted[rank.clamp(1, sorted.len()) - 1]
 }
 
+/// Valeur mesurée, ou « non mesuré » si l'appel système a échoué.
+fn text_opt(value: Option<f64>) -> String {
+    value.map_or_else(|| "non mesuré".into(), |v| format!("{v:.1}"))
+}
+
+/// Valeur mesurée, ou `null` dans la ligne JSON.
+fn json_opt(value: Option<f64>) -> String {
+    value.map_or_else(|| "null".into(), |v| format!("{v:.2}"))
+}
+
 fn mib(bytes: u64) -> f64 {
     bytes as f64 / (1024.0 * 1024.0)
 }
@@ -856,8 +884,20 @@ fn finish(run: &Arc<Mutex<Run>>, reason: &str, cx: &mut App) {
     }
     run.finished = true;
     let elapsed = run.started.elapsed().as_secs_f64();
-    let cpu = (process_cpu_time() - run.cpu_start).as_secs_f64();
+    let cpu_end = process_cpu_time();
+    // Relevé mémoire final avant tout calcul du récapitulatif (copie des
+    // horodatages, tri des intervalles), qui gonflerait la valeur.
+    let mut samples = run.memory.lock().map(|m| m.clone()).unwrap_or_default();
+    let mut memory_failures = run.memory_failures.load(Ordering::Relaxed);
+    match memory_sample(elapsed) {
+        Some(sample) => samples.push(sample),
+        None => memory_failures += 1,
+    }
     run.shared.stop.store(true, Ordering::Relaxed);
+    let cpu = run
+        .cpu_start
+        .zip(cpu_end)
+        .map(|(start, end)| end.saturating_sub(start).as_secs_f64());
 
     let (shown_at, replaced_unrendered) = run
         .video
@@ -870,11 +910,15 @@ fn finish(run: &Arc<Mutex<Run>>, reason: &str, cx: &mut App) {
     let produced = run.shared.produced.load(Ordering::Relaxed);
     let overwritten = run.shared.overwritten.load(Ordering::Relaxed);
     let late = run.shared.late.load(Ordering::Relaxed);
-    let generation_cpu = run.shared.generation_cpu_us.load(Ordering::Relaxed) as f64 / 1e6;
-    let producer_cpu = run.shared.producer_cpu_us.load(Ordering::Relaxed) as f64 / 1e6;
-    let generation_pct = generation_cpu / elapsed * 100.0;
-    let producer_pct = producer_cpu / elapsed * 100.0;
-    let without_generation_pct = (cpu - generation_cpu) / elapsed * 100.0;
+    let thread_cpu_ok = !run.shared.thread_cpu_failed.load(Ordering::Relaxed);
+    let thread_secs =
+        |counter: &AtomicU64| thread_cpu_ok.then(|| counter.load(Ordering::Relaxed) as f64 / 1e6);
+    let generation_cpu = thread_secs(&run.shared.generation_cpu_us);
+    let producer_cpu = thread_secs(&run.shared.producer_cpu_us);
+    let pct = |secs: f64| secs / elapsed * 100.0;
+    let generation_pct = generation_cpu.map(pct);
+    let producer_pct = producer_cpu.map(pct);
+    let without_generation_pct = cpu.zip(generation_cpu).map(|(c, g)| pct(c - g));
     let displayed = shown_at.len() as u64;
 
     let mut intervals: Vec<f64> = shown_at
@@ -899,14 +943,7 @@ fn finish(run: &Arc<Mutex<Run>>, reason: &str, cx: &mut App) {
         }
         _ => 0.0,
     };
-    let cpu_pct = cpu / elapsed * 100.0;
-
-    let mut samples = run.memory.lock().map(|m| m.clone()).unwrap_or_default();
-    let mut memory_failures = run.memory_failures.load(Ordering::Relaxed);
-    match memory_sample(elapsed) {
-        Some(sample) => samples.push(sample),
-        None => memory_failures += 1,
-    }
+    let cpu_pct = cpu.map(pct);
     let rss: Vec<u64> = samples.iter().map(|s| s.resident).collect();
     let rss_min = rss.iter().copied().min().unwrap_or(0);
     let rss_max = rss.iter().copied().max().unwrap_or(0);
@@ -953,9 +990,16 @@ fn finish(run: &Arc<Mutex<Run>>, reason: &str, cx: &mut App) {
         "intervalle entre images affichées : moyenne {mean:.2} ms, p95 {p95:.2} ms, p99 {p99:.2} ms, max {max:.2} ms, > 2× la cible {over_2x}"
     );
     println!("images par seconde réelles : {fps_real:.2}");
-    println!("processeur : {cpu:.1} s sur {elapsed:.1} s = {cpu_pct:.1} % d'un cœur");
     println!(
-        "  dont fil producteur {producer_pct:.1} % (génération de la mire seule {generation_pct:.1} %) ; processus hors mire {without_generation_pct:.1} %"
+        "processeur : {} s sur {elapsed:.1} s = {} % d'un cœur",
+        text_opt(cpu),
+        text_opt(cpu_pct)
+    );
+    println!(
+        "  dont fil producteur {} % (génération de la mire seule {} %) ; processus hors mire {} %",
+        text_opt(producer_pct),
+        text_opt(generation_pct),
+        text_opt(without_generation_pct)
     );
     println!(
         "mémoire résidente ({} relevés à 0 s puis toutes les 10 s, {memory_failures} échecs) : min {:.1} Mio, max {:.1} Mio, première {:.1}, dernière {:.1}, dérive {:+.1} Mio (depuis 10 s : {rss_drift_warm:+.1}), amplitude {:.1} Mio",
@@ -991,7 +1035,7 @@ fn finish(run: &Arc<Mutex<Run>>, reason: &str, cx: &mut App) {
             "\"end\":\"{}\",\"duration_s\":{:.1},\"produced\":{},\"displayed\":{},\"overwritten\":{},",
             "\"replaced_unrendered\":{},\"producer_late\":{},\"interval_mean_ms\":{:.2},\"interval_p95_ms\":{:.2},",
             "\"interval_p99_ms\":{:.2},\"interval_max_ms\":{:.2},\"intervals_over_2x\":{},\"fps_real\":{:.2},",
-            "\"cpu_s\":{:.2},\"cpu_pct_one_core\":{:.1},\"producer_cpu_pct\":{:.1},\"generation_cpu_pct\":{:.1},\"cpu_pct_without_generation\":{:.1},\"rss_min_mib\":{:.1},\"rss_max_mib\":{:.1},",
+            "\"cpu_s\":{},\"cpu_pct_one_core\":{},\"producer_cpu_pct\":{},\"generation_cpu_pct\":{},\"cpu_pct_without_generation\":{},\"rss_min_mib\":{:.1},\"rss_max_mib\":{:.1},",
             "\"rss_drift_mib\":{:.1},\"rss_drift_after_10s_mib\":{:.1},\"rss_range_mib\":{:.1},\"memory_failures\":{},\"memory_samples_s_rss_private_mib\":[{}]}}"
         ),
         os,
@@ -1013,11 +1057,11 @@ fn finish(run: &Arc<Mutex<Run>>, reason: &str, cx: &mut App) {
         max,
         over_2x,
         fps_real,
-        cpu,
-        cpu_pct,
-        producer_pct,
-        generation_pct,
-        without_generation_pct,
+        json_opt(cpu),
+        json_opt(cpu_pct),
+        json_opt(producer_pct),
+        json_opt(generation_pct),
+        json_opt(without_generation_pct),
         mib(rss_min),
         mib(rss_max),
         rss_drift,
@@ -1069,6 +1113,7 @@ fn start(args: Args, path: RenderPath, cx: &mut App) -> anyhow::Result<()> {
         late: AtomicU64::new(0),
         generation_cpu_us: AtomicU64::new(0),
         producer_cpu_us: AtomicU64::new(0),
+        thread_cpu_failed: AtomicBool::new(false),
         stop: AtomicBool::new(false),
     });
     let run = Arc::new(Mutex::new(Run {
