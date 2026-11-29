@@ -67,6 +67,10 @@ struct Args {
     /// Tampon de renvoi vidéo de str0m (paquets par piste vidéo sortante).
     #[arg(long, default_value_t = 1000)]
     send_buffer_video: usize,
+    /// Fenêtre de réordonnancement vidéo de str0m à la réception des
+    /// partages (paquets ; défaut de str0m : 30).
+    #[arg(long, default_value_t = 30)]
+    reorder_video: usize,
     /// Plafond de spectateurs par partage (repli), aucun par défaut.
     #[arg(long)]
     max_viewers: Option<usize>,
@@ -171,8 +175,8 @@ async fn serve(args: Args) -> anyhow::Result<()> {
     println!("SIGNAL {}", listener.local_addr()?);
     println!("UDP {udp}");
     println!(
-        "send_buffer_video={} max_viewers={:?}",
-        args.send_buffer_video, args.max_viewers
+        "send_buffer_video={} reorder_video={} max_viewers={:?}",
+        args.send_buffer_video, args.reorder_video, args.max_viewers
     );
     let crypto = Arc::new(str0m::crypto::from_feature_flags());
     let counters = Arc::new(RecvCounters::default());
@@ -210,6 +214,7 @@ async fn serve(args: Args) -> anyhow::Result<()> {
     let screen = ScreenTask {
         common,
         send_buffer_video: args.send_buffer_video,
+        reorder_video: args.reorder_video,
         max_viewers: args.max_viewers,
         peers: HashMap::new(),
         shares: HashMap::new(),
@@ -698,6 +703,7 @@ struct ScreenStats {
     video_frames_in: u64,
     video_bytes_in: u64,
     keyframes_in: u64,
+    noncontiguous_in: u64,
     audio_frames_in: u64,
     video_writes: u64,
     video_bytes_out: u64,
@@ -714,6 +720,7 @@ struct ScreenStats {
 struct ScreenTask {
     common: Common,
     send_buffer_video: usize,
+    reorder_video: usize,
     max_viewers: Option<usize>,
     peers: HashMap<User, ScreenConn>,
     shares: HashMap<User, Share>,
@@ -803,6 +810,7 @@ impl ScreenTask {
                     "video_frames_in": s.video_frames_in,
                     "video_bytes_in": s.video_bytes_in,
                     "keyframes_in": s.keyframes_in,
+                    "noncontiguous_in": s.noncontiguous_in,
                     "audio_frames_in": s.audio_frames_in,
                     "video_writes": s.video_writes,
                     "video_bytes_out": s.video_bytes_out,
@@ -879,7 +887,8 @@ impl ScreenTask {
         };
         let mut config = Rtc::builder()
             .clear_codecs()
-            .set_send_buffer_video(self.send_buffer_video);
+            .set_send_buffer_video(self.send_buffer_video)
+            .set_reordering_size_video(self.reorder_video);
         config.codec_config().add_h264(
             Pt::from(H264_PT),
             Some(Pt::from(H264_RTX_PT)),
@@ -974,11 +983,14 @@ impl ScreenTask {
         if keyframe {
             self.stats.keyframes_in += 1;
         }
+        if !frame.contiguous {
+            self.stats.noncontiguous_in += 1;
+        }
         let viewers = match self.shares.get(&sharer) {
             Some(share) => share.viewers.clone(),
             None => return,
         };
-        for viewer in viewers {
+        for &viewer in &viewers {
             let Some(screen) = self.peers.get_mut(&viewer) else {
                 continue;
             };
@@ -999,6 +1011,18 @@ impl ScreenTask {
                 self.stats.write_errors += 1;
             }
             self.poll_user(viewer);
+        }
+        // Une image clé arrivée sert tous les spectateurs déjà prêts : une
+        // demande en attente n'est gardée que pour ceux qui attendent encore.
+        if keyframe {
+            let waiting = viewers.iter().any(|viewer| {
+                self.peers
+                    .get(viewer)
+                    .is_some_and(|screen| screen.conn.connected && screen.peer.need_keyframe)
+            });
+            if let Some(share) = self.shares.get_mut(&sharer) {
+                share.pending_request = waiting;
+            }
         }
     }
 

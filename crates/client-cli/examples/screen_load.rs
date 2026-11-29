@@ -101,6 +101,18 @@ struct Args {
     /// PID du serveur, pour relever sa mémoire.
     #[arg(long)]
     server_pid: Option<u32>,
+    /// Horloges RTP différentes par partageur (0 : aucune ; 1 et 2 : deux
+    /// jeux de décalages), pour éprouver le changement de source.
+    #[arg(long, default_value_t = 0)]
+    rtp_skew: u8,
+    /// Datagrammes jetés (en %) à l'émission des partageurs et à la
+    /// réception des spectateurs, session écran seulement.
+    #[arg(long, default_value_t = 0.0)]
+    loss_percent: f64,
+    /// Fenêtre de réordonnancement vidéo de str0m chez le spectateur
+    /// (paquets ; défaut de str0m : 30).
+    #[arg(long, default_value_t = 30)]
+    reorder_video: usize,
     /// Dossier où écrire les SDP d'un partageur et d'un spectateur.
     #[arg(long)]
     dump_sdp: Option<PathBuf>,
@@ -242,7 +254,9 @@ async fn orchestrate(args: Args) -> anyhow::Result<()> {
     }
     phase.send_replace(Phase::Measure(measure_start));
     // Délais internes du serveur : seulement ceux de la mesure.
-    server_request(args.signal, "reset").await?;
+    if args.role != Role::Video {
+        server_request(args.signal, "reset").await?;
+    }
     tokio::time::sleep(Duration::from_secs(args.seconds) + DRAIN).await;
     let measure_end = Instant::now();
     let server = server_report(args.signal).await?;
@@ -299,9 +313,37 @@ struct ClientConn {
     connected: bool,
     pending: Option<SdpPendingOffer>,
     send_errors: u64,
+    /// Pertes simulées : seuil sur 2^32 à l'émission et à la réception.
+    drop_send: u32,
+    drop_recv: u32,
+    rng: u64,
+    dropped: u64,
 }
 
 impl ClientConn {
+    /// Pertes simulées sur cette session (en %).
+    fn simulate_loss(&mut self, send_percent: f64, recv_percent: f64) {
+        let threshold = |percent: f64| (percent / 100.0 * f64::from(u32::MAX)) as u32;
+        self.drop_send = threshold(send_percent);
+        self.drop_recv = threshold(recv_percent);
+        self.rng = 0x9E37_79B9_7F4A_7C15 ^ u64::from(self.local.port());
+    }
+
+    /// Tirage xorshift64 : vrai si le datagramme est jeté.
+    fn drops(&mut self, threshold: u32) -> bool {
+        if threshold == 0 {
+            return false;
+        }
+        self.rng ^= self.rng << 13;
+        self.rng ^= self.rng >> 7;
+        self.rng ^= self.rng << 17;
+        let dropped = (self.rng >> 32) as u32 <= threshold;
+        if dropped {
+            self.dropped += 1;
+        }
+        dropped
+    }
+
     /// Session et offre : une piste par entrée de `media`.
     async fn open(
         config: RtcConfig,
@@ -327,6 +369,10 @@ impl ClientConn {
             connected: false,
             pending: Some(pending),
             send_errors: 0,
+            drop_send: 0,
+            drop_recv: 0,
+            rng: 1,
+            dropped: 0,
         };
         Ok((conn, offer.to_sdp_string(), mids))
     }
@@ -339,6 +385,9 @@ impl ClientConn {
     }
 
     fn receive(&mut self, source: SocketAddr, data: &[u8]) {
+        if self.drops(self.drop_recv) {
+            return;
+        }
         if let Ok(receive) = Receive::new(Protocol::Udp, source, self.local, data) {
             let _ = self
                 .rtc
@@ -360,6 +409,9 @@ impl ClientConn {
                     return;
                 }
                 Ok(Output::Transmit(transmit)) => {
+                    if self.drops(self.drop_send) {
+                        continue;
+                    }
                     if self
                         .socket
                         .try_send_to(&transmit.contents, transmit.destination)
@@ -397,8 +449,10 @@ fn voice_config() -> RtcConfig {
     Rtc::builder().clear_codecs().enable_opus(true, false)
 }
 
-fn screen_config() -> RtcConfig {
-    let mut config = Rtc::builder().clear_codecs();
+fn screen_config(reorder_video: usize) -> RtcConfig {
+    let mut config = Rtc::builder()
+        .clear_codecs()
+        .set_reordering_size_video(reorder_video);
     config.codec_config().add_h264(
         Pt::from(H264_PT),
         Some(Pt::from(H264_RTX_PT)),
@@ -427,6 +481,28 @@ async fn send_line(write: &mut OwnedWriteHalf, value: Value) -> anyhow::Result<(
 
 // ---------------------------------------------------------------------------
 // Charges synthétiques
+
+/// Décalage d'horodatage RTP (vidéo 90 kHz, son 48 kHz) du partageur
+/// numéro `share`, selon `variant` : la rotation 0 → 1 → 2 → 0 des
+/// spectateurs donne des sauts différents, en avant, en arrière et à
+/// travers le repli modulo 2^32.
+fn rtp_offsets(share: usize, variant: u8) -> (u64, u64) {
+    let table: [(u64, u64); 3] = match variant {
+        // +3e9 (vu comme un recul modulo 2^32), -1,5e9, -1,5e9
+        1 => [
+            (0, 0),
+            (3_000_000_000, 2_000_000_000),
+            (1_500_000_000, 700_000_000),
+        ],
+        // +1e9 (avance), +2,5e9 (recul modulo 2^32), -3,5e9 (avance modulo 2^32)
+        _ => [
+            (0, 0),
+            (1_000_000_000, 400_000_000),
+            (3_500_000_000, 3_000_000_000),
+        ],
+    };
+    table[share % 3]
+}
 
 fn audio_frame(sender: u64, sequence: u64, sent_us: u64, size: usize) -> Vec<u8> {
     let mut payload = Vec::with_capacity(size);
@@ -550,6 +626,8 @@ struct ViewerStats {
     watch_at: Option<Instant>,
     first_frame: Option<Duration>,
     first_key: bool,
+    /// Première image clé après `watch` (première image décodable).
+    first_keyframe: Option<Duration>,
     switch_at: Option<Instant>,
     switch_latency: Option<Duration>,
     switch_key: bool,
@@ -564,10 +642,23 @@ struct ViewerStats {
     audio_frames: u64,
     audio_lost: u64,
     audio_last: Option<(u64, u64)>,
+    /// Horodatage RTP de la dernière image reçue, et saut à la bascule.
+    last_rtp: Option<u64>,
+    switch_rtp_jump: Option<i64>,
+    /// Horodatage RTP qui recule à l'intérieur d'un même partage.
+    rtp_backwards: u64,
+    /// Images plus courtes que prévu (incomplètes).
+    truncated: u64,
+    last_frame_at: Option<Instant>,
+    max_gap: Duration,
+    /// Délai entre la dernière image et la fin du test (reprise ou non).
+    silence_at_end: Option<Duration>,
+    plis_sent: u64,
+    last_pli: Option<Instant>,
 }
 
 impl ViewerStats {
-    fn record_video(&mut self, data: &MediaData, now_us: u64, in_window: bool) {
+    fn record_video(&mut self, data: &MediaData, now_us: u64, in_window: bool, p_size: usize) {
         let Some(header) = read_video(&data.data) else {
             return;
         };
@@ -576,7 +667,32 @@ impl ViewerStats {
             return;
         }
         let now = Instant::now();
-        if self.switch_at.is_some() && self.switch_latency.is_none() {
+        let rtp = data.time.numer();
+        let expected = if header.keyframe {
+            p_size * KEYFRAME_FACTOR
+        } else {
+            p_size
+        };
+        if data.data.len() * 100 < expected * 99 {
+            self.truncated += 1;
+        }
+        if header.keyframe && self.first_keyframe.is_none() {
+            self.first_keyframe = self.watch_at.map(|at| now - at);
+        }
+        if let Some(last) = self.last_frame_at {
+            self.max_gap = self.max_gap.max(now - last);
+        }
+        self.last_frame_at = Some(now);
+        let first_after_switch = self.switch_at.is_some() && self.switch_latency.is_none();
+        if let Some(last) = self.last_rtp {
+            if first_after_switch {
+                self.switch_rtp_jump = Some(rtp as i64 - last as i64);
+            } else if rtp < last {
+                self.rtp_backwards += 1;
+            }
+        }
+        self.last_rtp = Some(rtp);
+        if first_after_switch {
             self.switch_latency = self.switch_at.map(|at| now - at);
             self.switch_key = header.keyframe;
         } else if self.first_frame.is_none() {
@@ -648,6 +764,8 @@ struct UserResult {
     sdp_texts: Vec<(String, String)>,
     /// Datagrammes que la socket du client n'a pas pu envoyer.
     send_errors: u64,
+    /// Datagrammes jetés par la perte simulée.
+    dropped: u64,
 }
 
 // ---------------------------------------------------------------------------
@@ -760,6 +878,7 @@ async fn run_user(
             errors: Vec::new(),
             sdp_texts: Vec::new(),
             send_errors: 0,
+            dropped: 0,
         },
         events: Vec::new(),
     };
@@ -844,7 +963,9 @@ async fn run_user(
     }
     client.result.send_errors = client.voice.as_ref().map_or(0, |v| v.send_errors)
         + client.screen.as_ref().map_or(0, |s| s.send_errors);
+    client.result.dropped = client.screen.as_ref().map_or(0, |s| s.dropped);
     if let Some(viewer) = client.result.viewer.as_mut() {
+        viewer.silence_at_end = viewer.last_frame_at.map(|at| at.elapsed());
         let segment = viewer.segment.take();
         viewer.close_segment(segment);
     }
@@ -857,10 +978,21 @@ impl Client {
         media: &[(MediaKind, Direction)],
         sdp: &mut SdpSizes,
     ) -> anyhow::Result<()> {
-        let (screen, offer, mids) =
-            ClientConn::open(screen_config(), &self.shared.crypto, media).await?;
+        let (screen, offer, mids) = ClientConn::open(
+            screen_config(self.shared.args.reorder_video),
+            &self.shared.crypto,
+            media,
+        )
+        .await?;
         sdp.screen_offer = offer.len();
         self.dump("offer", &offer);
+        let mut screen = screen;
+        let loss = self.shared.args.loss_percent;
+        if self.plan.share {
+            screen.simulate_loss(loss, 0.0);
+        } else {
+            screen.simulate_loss(0.0, loss);
+        }
         self.screen = Some(screen);
         self.screen_video = Some(mids[0]);
         self.screen_audio = Some(mids[1]);
@@ -1007,6 +1139,7 @@ impl Client {
                 }
             }
         }
+        let audio_offset = self.rtp_offset().1;
         if self.plan.share
             && let (Some(screen), Some(mid)) = (self.screen.as_mut(), self.screen_audio)
         {
@@ -1016,14 +1149,29 @@ impl Client {
                 now_us,
                 SHARE_AUDIO_BYTES,
             );
-            let time = MediaTime::new(self.share_audio_sent * 960, Frequency::FORTY_EIGHT_KHZ);
+            let time = MediaTime::new(
+                audio_offset + self.share_audio_sent * 960,
+                Frequency::FORTY_EIGHT_KHZ,
+            );
             if screen.write(mid, time, payload) {
                 self.share_audio_sent += 1;
             }
         }
     }
 
+    /// Décalage RTP de ce partageur (aucun sans `--rtp-skew`).
+    fn rtp_offset(&self) -> (u64, u64) {
+        if self.shared.args.rtp_skew == 0 {
+            return (0, 0);
+        }
+        rtp_offsets(
+            self.shared.args.clients - self.plan.user as usize,
+            self.shared.args.rtp_skew,
+        )
+    }
+
     fn emit_video(&mut self) {
+        let offset = self.rtp_offset().0;
         let (Some(screen), Some(mid)) = (self.screen.as_mut(), self.screen_video) else {
             return;
         };
@@ -1043,7 +1191,10 @@ impl Client {
             keyframe,
             size,
         );
-        let time = MediaTime::new(sequence * (90_000 / args.fps), Frequency::NINETY_KHZ);
+        let time = MediaTime::new(
+            offset + sequence * (90_000 / args.fps),
+            Frequency::NINETY_KHZ,
+        );
         if screen.write(mid, time, payload) {
             self.keyframe_wanted = false;
             self.result.frames_sent += 1;
@@ -1081,6 +1232,9 @@ impl Client {
             screen.poll(&mut events);
         }
         let in_window = self.in_window();
+        let args = &self.shared.args;
+        let p_size = args.video_kbps * 1000 / 8 / args.fps as usize;
+        let mut ask_keyframe = false;
         for event in events.drain(..) {
             match event {
                 Event::KeyframeRequest(request) if Some(request.mid) == self.screen_video => {
@@ -1091,13 +1245,31 @@ impl Client {
                         continue;
                     };
                     if Some(data.mid) == self.screen_video {
-                        viewer.record_video(&data, now_us, in_window);
+                        viewer.record_video(&data, now_us, in_window, p_size);
+                        // Comme un vrai décodeur : image clé demandée après un
+                        // trou, au plus une fois par 500 ms.
+                        let now = Instant::now();
+                        if !data.contiguous
+                            && viewer
+                                .last_pli
+                                .is_none_or(|at| now - at >= Duration::from_millis(500))
+                        {
+                            viewer.last_pli = Some(now);
+                            viewer.plis_sent += 1;
+                            ask_keyframe = true;
+                        }
                     } else if Some(data.mid) == self.screen_audio {
                         viewer.record_audio(&data.data);
                     }
                 }
                 _ => {}
             }
+        }
+        if ask_keyframe
+            && let (Some(screen), Some(mid)) = (self.screen.as_mut(), self.screen_video)
+            && let Some(mut writer) = screen.rtc.writer(mid)
+        {
+            let _ = writer.request_keyframe(None, str0m::media::KeyframeRequestKind::Pli);
         }
         self.events = events;
         Ok(())
@@ -1345,6 +1517,12 @@ fn print_video(args: &Args, results: &[UserResult]) {
         "spectateurs sans première image : {}",
         viewers.len() - firsts.len()
     );
+    let first_keys: Vec<Duration> = viewers.iter().filter_map(|v| v.first_keyframe).collect();
+    durations_line(
+        "première image clé après watch",
+        &first_keys,
+        first_keys.len(),
+    );
     let switches: Vec<Duration> = viewers.iter().filter_map(|v| v.switch_latency).collect();
     let switch_keys = viewers
         .iter()
@@ -1354,6 +1532,59 @@ fn print_video(args: &Args, results: &[UserResult]) {
         "bascule vers un autre partage (sans renégociation)",
         &switches,
         switch_keys,
+    );
+    println!(
+        "options : rtp_skew={} loss_percent={} reorder_video={}",
+        args.rtp_skew, args.loss_percent, args.reorder_video
+    );
+    let mut jumps: Vec<i64> = viewers.iter().filter_map(|v| v.switch_rtp_jump).collect();
+    jumps.sort_unstable();
+    jumps.dedup();
+    println!(
+        "saut d'horodatage RTP vu par le spectateur à la bascule (valeurs distinctes) : {jumps:?}"
+    );
+    let backwards: u64 = viewers.iter().map(|v| v.rtp_backwards).sum();
+    let truncated: u64 = viewers.iter().map(|v| v.truncated).sum();
+    println!("horodatage qui recule hors bascule : {backwards} ; images incomplètes : {truncated}");
+    let mut gaps: Vec<u32> = viewers
+        .iter()
+        .map(|v| u32::try_from(v.max_gap.as_micros()).unwrap_or(u32::MAX))
+        .collect();
+    gaps.sort_unstable();
+    let mut silences: Vec<u32> = viewers
+        .iter()
+        .map(|v| {
+            v.silence_at_end.map_or(u32::MAX, |d| {
+                u32::try_from(d.as_micros()).unwrap_or(u32::MAX)
+            })
+        })
+        .collect();
+    silences.sort_unstable();
+    println!(
+        "plus long trou entre deux images par spectateur : médiane={:.1} ms p95={:.1} ms max={:.1} ms ; silence avant la fin du test : max={:.1} ms",
+        ms(percentile(&gaps, 0.5)),
+        ms(percentile(&gaps, 0.95)),
+        ms(gaps.last().copied().unwrap_or(0)),
+        ms(silences.last().copied().unwrap_or(0)),
+    );
+    let plis: u64 = viewers.iter().map(|v| v.plis_sent).sum();
+    let dropped_send: u64 = results
+        .iter()
+        .filter(|r| r.plan.share)
+        .map(|r| r.dropped)
+        .sum();
+    let dropped_recv: u64 = results
+        .iter()
+        .filter(|r| r.plan.watch.is_some())
+        .map(|r| r.dropped)
+        .sum();
+    let sent: u64 = results
+        .iter()
+        .filter(|r| r.plan.share)
+        .map(|r| r.frames_sent)
+        .sum();
+    println!(
+        "PLI envoyés par les spectateurs={plis} ; datagrammes jetés : émission des partageurs={dropped_send} réception des spectateurs={dropped_recv} ; images envoyées par les partageurs={sent}"
     );
     let frames: u64 = viewers.iter().map(|v| v.frames).sum();
     let lost: u64 = viewers.iter().map(|v| v.lost).sum();
