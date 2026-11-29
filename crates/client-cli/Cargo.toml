@@ -22,4 +22,5 @@ tokio.workspace = true
 
 [dev-dependencies]
 disvoice-server = { path = "../server" }
+str0m.workspace = true
 tempfile.workspace = true
