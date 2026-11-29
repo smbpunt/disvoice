@@ -324,7 +324,7 @@ Le chef d'orchestre renvoie une tâche, sans la cocher, dans chacun de ces cas. 
     5. Si le critère échoue à 30 images par seconde, relancer les deux passes à 30 avec `--resolution 720p`.
     6. Rendre `t18-windows.jsonl` en entier, les relevés de mémoire GPU, le processeur, la carte graphique et la fréquence de l'écran.
     - Chiffres lus dans le fichier : `fps_real`, `produced` et `displayed`, `interval_p95_ms` (< 40), `cpu_pct_one_core` (< 30), `rss_range_mib` (≤ 20), `memory_failures` (0). Un champ processeur à `null` : passe à refaire.
-- [ ] **T19** — Prototype de relais vidéo avec str0m 0.26. Risque principal de F117, F120 et F125.
+- [x] **T19** — Prototype de relais vidéo avec str0m 0.26. Risque principal de F117, F120 et F125.
   - **Fichiers** : `crates/server/examples/screen_relay.rs`, `crates/client-cli/examples/screen_load.rs`, jetables.
   - **Contenu** : deux `Rtc` par client sur le même port UDP ; un seul type de charge H.264 et son RTX dans l'offre ; pistes de réception proposées par le client, source changée par le serveur sans renégocier ; demande d'image clé à l'arrivée d'un spectateur ; charges vidéo synthétiques au débit voulu.
   - **Sortie** : mesures de T19, tailles de SDP, mode retenu (par trames ou RTP), taille du tampon de renvoi, et les points « à confirmer » de `docs/PROTOCOL.md` tranchés.
@@ -644,6 +644,29 @@ Code sur la branche `proto/v1.2` (non fusionnée). Les exécutables Windows sont
 - « Affichée » veut dire passée dans `render()`, pas présentée par le GPU. Mesuré sur M3 Pro, pas sur M1.
 - **Décision** : aucun repli du tableau ne s'applique à macOS (la mise à l'échelle y est faite par le GPU). 60 images par seconde restent prévues sur macOS ; le critère est refait sur le produit en T32, et si le dépassement se confirme, le levier mesuré est la copie de l'image dans le `CVPixelBuffer` (environ 3,4 points), à supprimer en passant le tampon du décodeur.
 - Compilation Windows prouvée par la CI. **Windows : non mesuré** (voir T18 dans les tâches).
+
+**T19 — relais str0m** (29/11/2026, même machine, boucle locale, 3 partages à 6 Mbit/s, 10 spectateurs chacun, en même temps que les 50 clients audio ; le relais vocal du prototype est une copie réduite de celui du serveur) :
+
+| Critère | Seuil | Un processus client, 60 s et 120 s | Deux processus clients, 60 s |
+| --- | --- | --- | --- |
+| Perte audio | 0 | 0 / 675 000 et 0 / 1 350 000 | 0 / 675 000 |
+| p95 audio de client à client | < 5 ms | 2,08 et 3,41 ms | 5,10, 4,58 et 4,81 ms |
+| p95 audio interne au serveur | — | 0,59 et 0,75 ms | 0,56, 0,49 et 0,68 ms |
+| Mémoire du serveur | < 200 Mio | 98,3 et 98,5 Mio | 97,7 à 98,7 Mio |
+| Première image après `watch_share` | < 1 s | p95 538 et 549 ms | p95 549 ms |
+| SDP de la session écran | < 10 Kio | spectateur 2,5 Ko, partageur 4,8 Ko | idem |
+
+- Vidéo : 0 image perdue sur 53 640 et 107 765 ; 180 Mbit/s relayés ; bascule d'un partage à l'autre en 39 ms au p95, sans renégociation, toujours par une image clé.
+- **Critère audio** : tenu dans la configuration du test de charge (un processus). En deux processus, une passe sur trois atteint 5,10 ms, pour 3,92 et 4,26 ms en audio seul avec le même générateur. Le délai interne ne compte pas l'attente dans la socket partagée. Verdict définitif en T25, sur le vrai serveur.
+- **Points de `PROTOCOL.md` tranchés** : pistes de réception proposées par le client et source changée par le serveur sans renégocier (confirmé aussi avec des horloges RTP différentes par partageur, sauts en avant et en arrière : 0 image perdue, bascule p95 34 ms) ; mode par trames ; SDP sous 10 Kio avec un seul type de charge H.264 (108, `42e01f`) et son RTX (109). Aucun repli, `share_track` inutile.
+- **Tampon de renvoi** : 1000 paquets par piste vidéo, valeur par défaut de str0m. Tampon réduit : non mesuré.
+- **Sous pertes simulées** (une passe par taux) : à 2 %, 0,67 % d'images perdues, délai p95 68 ms ; à 5 %, 1,8 % d'images perdues, délai p95 115 ms, première image p95 865 ms et 16 spectateurs sur 30 seulement commencent par une image clé. La vidéo reprend seule ; l'audio reste à 0 perte. Une fenêtre de réordonnancement de 200 fait pire à 5 % : on garde 30.
+- **À retenir pour T23, T25 et T27** :
+  - `watch_share` part avant l'offre de la session `screen` ; le serveur demande l'image clé quand cette session est connectée, et aussi sur un PLI du spectateur. Le son du partage n'est relayé qu'après la première image clé.
+  - Le premier paquet STUN d'une adresse est routé par son nom d'utilisateur (`ufrag` du serveur), puis l'adresse est mémorisée. Le client ouvre une socket UDP par session.
+  - str0m : `clear_codecs()` puis `add_h264` (sinon 14 types de charge) ; une écriture avant `Connected` est perdue ; un `poll` après chaque écriture.
+  - Le limiteur d'images clés se réarme seulement si un spectateur attend encore. Le client envoie un PLI sur toute image non contiguë et ne décode qu'à partir d'une image clé.
+- Non mesuré : mode RTP, plafond de spectateurs, lecture par un navigateur, serveur sur une petite machine (1 ou 2 cœurs).
 
 ## Ce qui ne pourra pas être vérifié automatiquement
 
