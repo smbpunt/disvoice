@@ -34,15 +34,21 @@ pub(crate) fn page(settings: &SettingsView, ctx: &Ctx, cx: &App) -> AnyElement {
         .occlude()
         .child(tabs(settings.tab(), ctx))
         .child(
+            // Colonne flex, et non bloc : un conteneur bloc mesure ses enfants
+            // sous une hauteur « min-content », où le texte n'est pas replié et
+            // la rangée de boutons l'est entièrement. `flex_none` empêche le
+            // contenu de rétrécir quand il dépasse : on fait défiler.
             div()
                 .id("settings-content")
+                .flex()
+                .flex_col()
                 .flex_1()
                 .min_w_0()
                 .h_full()
                 .overflow_y_scroll()
                 .px_8()
                 .py_6()
-                .child(content.max_w(px(760.))),
+                .child(content.flex_none().max_w(px(760.))),
         )
         .into_any_element()
 }
