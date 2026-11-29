@@ -93,14 +93,16 @@ fn touches_config(message: &ClientMessage) -> bool {
         | ClientMessage::SetChannelBitrate { .. }
         | ClientMessage::SetChannelHistory { .. }
         | ClientMessage::SetChannelAudience { .. }
+        | ClientMessage::SetChannelShare { .. }
         | ClientMessage::Ban { .. }
         | ClientMessage::Unban { .. }
         | ClientMessage::SetRole { .. }
         | ClientMessage::SetServerName { .. }
         | ClientMessage::ApplyConfig { .. } => true,
         // Le mot de passe n'est pas dans le fichier (F78) ; expulser ne
-        // bannit pas ; le reste ne touche ni réglages, ni admins, ni
-        // bannissements, ni disposition.
+        // bannit pas ; les coupures de micro ne sont pas dans le fichier
+        // (modération courante) ; le reste ne touche ni réglages, ni
+        // admins, ni bannissements, ni disposition.
         ClientMessage::Auth { .. }
         | ClientMessage::SetServerPassword { .. }
         | ClientMessage::Kick { .. }
@@ -112,6 +114,13 @@ fn touches_config(message: &ClientMessage) -> bool {
         | ClientMessage::SdpAnswer { .. }
         | ClientMessage::IceCandidate { .. }
         | ClientMessage::SetSpeaking { .. }
+        | ClientMessage::ServerMute { .. }
+        | ClientMessage::MoveVoice { .. }
+        | ClientMessage::RemoveFromVoice { .. }
+        | ClientMessage::StartShare { .. }
+        | ClientMessage::StopShare { .. }
+        | ClientMessage::WatchShare { .. }
+        | ClientMessage::UnwatchShare
         | ClientMessage::SendMessage { .. }
         | ClientMessage::EditMessage { .. }
         | ClientMessage::DeleteMessage { .. }
@@ -217,11 +226,19 @@ mod tests {
             ClientMessage::Unban {
                 public_key: disvoice_protocol::PublicKey::from_bytes([1; 32]),
             },
+            ClientMessage::SetChannelShare {
+                channel_id,
+                share: disvoice_protocol::SharePolicy::Admins,
+            },
         ];
         assert!(touching.iter().all(touches_config));
         let silent = [
             ClientMessage::GetConfig,
             ClientMessage::LeaveVoice,
+            ClientMessage::ServerMute {
+                user_id: disvoice_protocol::UserId::new(2).unwrap(),
+                state: disvoice_protocol::ServerMute::Muted,
+            },
             ClientMessage::SendMessage {
                 channel_id,
                 body: MessageBody::new("bonjour").unwrap(),

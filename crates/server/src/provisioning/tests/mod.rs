@@ -75,6 +75,7 @@ fn seeded<S: Store>(mut store: S) -> S {
         now: Timestamp(0),
     };
     let voice = ChannelKind::Voice {
+        share: disvoice_protocol::SharePolicy::Everyone,
         bitrate: Bitrate::DEFAULT,
     };
     let layout = InitialLayout {

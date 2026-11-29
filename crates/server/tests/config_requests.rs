@@ -130,7 +130,10 @@ async fn application_is_seen_by_another_client() {
     assert_eq!(names, ["général", "jeux"]);
     assert_eq!(
         channels[1].kind,
-        disvoice_protocol::ChannelKind::Voice { bitrate }
+        disvoice_protocol::ChannelKind::Voice {
+            share: disvoice_protocol::SharePolicy::Everyone,
+            bitrate
+        }
     );
     let me = member.welcome().user_id;
     let left = ServerMessage::VoiceLeft {

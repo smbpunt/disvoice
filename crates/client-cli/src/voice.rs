@@ -1,5 +1,6 @@
 //! Sous-commande `voice` : rejoint un canal vocal, émet des trames Opus
-//! factices toutes les 20 ms et compte ce qui est reçu, par locuteur.
+//! factices toutes les 20 ms et compte ce qui est reçu, par locuteur ;
+//! peut aussi annoncer un partage d'écran, sans média (F117, F120).
 
 use std::path::Path;
 use std::time::Duration;
@@ -8,7 +9,9 @@ use anyhow::{Context, bail};
 use disvoice_client_core::{
     ConnectRequest, Connection, KnownServers, OutgoingFrame, ServerState, VoiceSession, connect,
 };
-use disvoice_protocol::{Bitrate, ChannelId, Nickname, ServerMessage, ServerPassword};
+use disvoice_protocol::{
+    Bitrate, ChannelId, Nickname, ServerMessage, ServerPassword, ShareAudio, ShareSource,
+};
 
 use super::synthetic::{self, Header, Tally};
 use super::{ServerArgs, explain, load_identity};
@@ -27,6 +30,30 @@ pub(crate) struct VoiceArgs {
     /// Écoute seulement, sans émettre.
     #[arg(long)]
     listen_only: bool,
+    /// Annonce un partage d'écran une fois dans le canal, sans média.
+    #[arg(long)]
+    share: Option<ShareArg>,
+}
+
+/// Partage annoncé, en argument.
+#[derive(Debug, Clone, Copy, clap::ValueEnum)]
+pub(crate) enum ShareArg {
+    /// Écran entier, avec le son.
+    Screen,
+    /// Une fenêtre, avec le son.
+    Window,
+    /// Écran entier, sans son.
+    Silent,
+}
+
+impl ShareArg {
+    fn announced(self) -> (ShareSource, ShareAudio) {
+        match self {
+            ShareArg::Screen => (ShareSource::Screen, ShareAudio::WithAudio),
+            ShareArg::Window => (ShareSource::Window, ShareAudio::WithAudio),
+            ShareArg::Silent => (ShareSource::Screen, ShareAudio::Silent),
+        }
+    }
 }
 
 /// Lance la sous-commande.
@@ -77,6 +104,13 @@ async fn speak(connection: &mut Connection, args: &VoiceArgs) -> anyhow::Result<
     let me = state.user_id();
     let mut session = VoiceSession::join(connection, channel).await?;
     println!("Canal {channel} rejoint, débit {} kbit/s", bitrate.kbps());
+    if let Some(share) = args.share {
+        let (source, audio) = share.announced();
+        connection
+            .send(disvoice_protocol::ClientMessage::StartShare { source, audio })
+            .await?;
+        println!("Partage annoncé ({source:?}, {audio:?})");
+    }
     let mut tally = Tally::default();
     let mut sequence = 0u64;
     let mut ticker = tokio::time::interval(Duration::from_millis(20));
@@ -123,9 +157,22 @@ async fn on_message(
     if let ServerMessage::VoiceJoined {
         user_id,
         channel_id,
+        ..
     } = message
     {
         println!("{user_id} a rejoint le canal {channel_id}");
+    } else if let ServerMessage::ShareStarted { share } = message {
+        println!(
+            "{} partage dans le canal {}",
+            share.user_id, share.channel_id
+        );
+    } else if let ServerMessage::ShareStopped {
+        user_id, reason, ..
+    } = message
+    {
+        println!("partage de {user_id} arrêté : {reason:?}");
+    } else if let ServerMessage::ServerMuteChanged { user_id, state } = message {
+        println!("micro de {user_id} : {state:?}");
     } else if let ServerMessage::VoiceLeft {
         user_id,
         channel_id,

@@ -1,4 +1,5 @@
 use super::*;
+use disvoice_protocol::SharePolicy;
 
 fn category(id: u64, position: u32) -> CategoryInfo {
     CategoryInfo {
@@ -70,6 +71,7 @@ fn new_category_and_channel_go_last() {
         name,
         kind: ChannelKind::Voice {
             bitrate: Bitrate::DEFAULT,
+            share: SharePolicy::Everyone,
         },
         position: Position(3),
     };
@@ -180,14 +182,44 @@ fn bitrate_applies_to_voice_channels_only() {
     assert_eq!(run(edit), Err(LayoutError::NotVoice));
     let voice = ChannelKind::Voice {
         bitrate: Bitrate::DEFAULT,
+        share: SharePolicy::Admins,
     };
     assert_eq!(
         with_bitrate(voice, bitrate),
-        Ok(ChannelKind::Voice { bitrate })
+        Ok(ChannelKind::Voice {
+            bitrate,
+            share: SharePolicy::Admins
+        })
     );
     assert_eq!(
         ErrorCode::from(LayoutError::NotVoice),
         ErrorCode::InvalidState
+    );
+}
+
+/// F119 : le droit de partager se règle sur un canal vocal seulement, sans
+/// toucher à son débit.
+#[test]
+fn share_policy_applies_to_voice_channels_only() {
+    let edit = LayoutEdit::SetChannelShare {
+        channel_id: chan(1),
+        share: SharePolicy::Nobody,
+    };
+    assert_eq!(run(edit), Err(LayoutError::NotVoice));
+    let voice = ChannelKind::Voice {
+        bitrate: Bitrate::from_kbps(96).unwrap(),
+        share: SharePolicy::Everyone,
+    };
+    assert_eq!(
+        with_share(voice, SharePolicy::Nobody),
+        Ok(ChannelKind::Voice {
+            bitrate: Bitrate::from_kbps(96).unwrap(),
+            share: SharePolicy::Nobody
+        })
+    );
+    assert_eq!(
+        with_share(ChannelKind::Text, SharePolicy::Admins),
+        Err(LayoutError::NotVoice)
     );
 }
 

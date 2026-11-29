@@ -130,6 +130,7 @@ fn position(received: &[ServerMessage], wanted: &ServerMessage) -> usize {
 
 fn seat(user_id: UserId, channel_id: ChannelId) -> VoiceState {
     VoiceState {
+        server_mute: disvoice_protocol::ServerMute::Unmuted,
         user_id,
         channel_id,
     }
@@ -217,6 +218,7 @@ async fn a_member_receives_nothing_from_a_reserved_channel() {
             .contains(&seat(chief_id, setup.coulisses))
     );
     let unread = UnreadCount {
+        mentions: 0,
         channel_id: secret,
         count: 1,
     };
@@ -252,6 +254,7 @@ async fn promotion_and_demotion_are_followed_at_runtime() {
             .contains(&seat(chief_id, setup.coulisses))
     );
     let unread = UnreadCount {
+        mentions: 0,
         channel_id: setup.secret,
         count: 1,
     };
@@ -333,6 +336,7 @@ async fn a_channel_made_reserved_then_public_at_runtime() {
     assert!(!created_while_reserved, "{received:?}");
     let server = refreshed(&received);
     let unread = UnreadCount {
+        mentions: 0,
         channel_id: public,
         count: 2,
     };

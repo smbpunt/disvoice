@@ -179,3 +179,41 @@ fn joins(managed: &Managed) -> usize {
         .filter(|e| matches!(e.kind, ServerEventKind::Voice(VoiceStatus::Joining(_))))
         .count()
 }
+
+/// F110 : déplacé par un admin, le client rouvre sa session dans le
+/// nouveau canal sans quitter le vocal, et l'audio y passe.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_moved_client_follows_into_its_new_channel() {
+    let admin = Client::new();
+    let server = start_with_admin(&admin).await;
+    let mut managed = Managed::new();
+    let id = managed.add(server.server.local_addr(), "alice");
+    managed.wait("connecté", |m| connected(m, id)).await;
+    let (lobby, other) = (server.lobby, server.other);
+    managed.manager.join_voice(id, lobby).unwrap();
+    managed
+        .wait("vocal établi", |m| {
+            m.saw(id, |e| {
+                e.kind == ServerEventKind::Voice(VoiceStatus::Connected(lobby))
+            })
+        })
+        .await;
+
+    let mut chief = Member::connect_as(&server, admin, "chef").await;
+    let me = managed.me(id);
+    chief.connection.move_voice(me, other).await.unwrap();
+    managed
+        .wait("vocal rétabli dans l'autre canal", |m| {
+            m.saw(id, |e| {
+                e.kind == ServerEventKind::Voice(VoiceStatus::Connected(other))
+            })
+        })
+        .await;
+    assert!(!managed.saw(id, |e| e.kind == ServerEventKind::Voice(VoiceStatus::Left)));
+    assert_eq!(managed.manager.active_voice(), Some((id, other)));
+    let mut bob = Speaker::join(&server, "bob", other).await;
+    managed.converse(id, &mut bob).await;
+    bob.session.close().await;
+    managed.manager.shutdown().await;
+    server.server.shutdown().await;
+}

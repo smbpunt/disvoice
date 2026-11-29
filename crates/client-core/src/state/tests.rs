@@ -34,6 +34,8 @@ fn welcome() -> Welcome {
         user_id: id(1),
         role: Role::Member,
         server: ServerSnapshot {
+            share_max_bitrate: disvoice_protocol::VideoBitrate::DEFAULT,
+            shares: Vec::new(),
             name: ServerName::new("Serveur").unwrap(),
             access: ServerAccess::Public,
             default_bitrate: Bitrate::DEFAULT,
@@ -42,6 +44,7 @@ fn welcome() -> Welcome {
             users: vec![user(1, Role::Member)],
             voice_states: Vec::new(),
             unread: vec![UnreadCount {
+                mentions: 0,
                 channel_id: id(2),
                 count: 3,
             }],
@@ -51,6 +54,7 @@ fn welcome() -> Welcome {
 
 fn message(value: u64, channel: u64, author: u64) -> ChatMessage {
     ChatMessage {
+        mentions: disvoice_protocol::MentionSet::none(),
         id: id(value),
         channel_id: id(channel),
         author_id: id(author),
@@ -141,6 +145,7 @@ fn history_and_edits_update_loaded_messages() {
 fn voice_channel(value: u64, kbps: u32) -> ChannelInfo {
     ChannelInfo {
         kind: ChannelKind::Voice {
+            share: disvoice_protocol::SharePolicy::Everyone,
             bitrate: Bitrate::from_kbps(kbps).unwrap(),
         },
         ..channel(value)
@@ -153,6 +158,7 @@ fn voice_welcome() -> Welcome {
     let mut welcome = welcome();
     welcome.server.channels = vec![channel(1), voice_channel(2, 64), voice_channel(3, 96)];
     welcome.server.voice_states = vec![disvoice_protocol::VoiceState {
+        server_mute: disvoice_protocol::ServerMute::Unmuted,
         user_id: id(5),
         channel_id: id(3),
     }];
@@ -161,6 +167,7 @@ fn voice_welcome() -> Welcome {
 
 fn joined(user: u64, channel: u64) -> ServerMessage {
     ServerMessage::VoiceJoined {
+        server_mute: disvoice_protocol::ServerMute::Unmuted,
         user_id: id(user),
         channel_id: id(channel),
     }
@@ -235,10 +242,12 @@ fn view_refreshed_replaces_the_whole_state() {
     server.channels = vec![channel(1), reserved];
     server.users = vec![user(1, Role::Admin)];
     server.unread = vec![UnreadCount {
+        mentions: 0,
         channel_id: id(3),
         count: 2,
     }];
     server.voice_states = vec![disvoice_protocol::VoiceState {
+        server_mute: disvoice_protocol::ServerMute::Unmuted,
         user_id: id(1),
         channel_id: id(3),
     }];
@@ -250,4 +259,45 @@ fn view_refreshed_replaces_the_whole_state() {
     assert_eq!(state.channel_history(id(3)), Some(HistoryMode::Full));
     assert_eq!(state.active_voice_channel(), Some(id(3)));
     assert!(state.messages(id(1)).is_empty());
+}
+
+/// V1.2 : coupures, partages annoncés, plafond de débit et mentions non
+/// lues suivent les messages du serveur.
+#[test]
+fn mutes_shares_and_mentions_follow_the_server() {
+    use disvoice_protocol::{
+        MentionSet, ServerMute, ShareAudio, ShareInfo, ShareSource, ShareStopReason, VideoBitrate,
+    };
+    let mut state = ServerState::from_welcome(&welcome());
+    let channel = state.channels()[0].id;
+    let other = id(2);
+    state.apply(&ServerMessage::ServerMuteChanged {
+        user_id: other,
+        state: ServerMute::Muted,
+    });
+    assert!(state.is_server_muted(other));
+    let share = ShareInfo {
+        user_id: other,
+        channel_id: channel,
+        source: ShareSource::Window,
+        audio: ShareAudio::Silent,
+    };
+    state.apply(&ServerMessage::ShareStarted { share });
+    assert_eq!(state.shares(), [share]);
+    state.apply(&ServerMessage::ShareStopped {
+        user_id: other,
+        channel_id: channel,
+        reason: ShareStopReason::Stopped,
+    });
+    assert!(state.shares().is_empty());
+    let max_bitrate = VideoBitrate::from_kbps(4000).unwrap();
+    state.apply(&ServerMessage::ShareBitrateChanged { max_bitrate });
+    assert_eq!(state.share_max_bitrate(), max_bitrate);
+    let before = state.unread_mentions(channel);
+    let mut mentioned = message(90, channel.get(), 2);
+    mentioned.mentions = MentionSet::Everyone;
+    state.apply(&ServerMessage::MessageCreated { message: mentioned });
+    assert_eq!(state.unread_mentions(channel), before + 1);
+    state.mark_read(channel, id(90));
+    assert_eq!(state.unread_mentions(channel), 0);
 }

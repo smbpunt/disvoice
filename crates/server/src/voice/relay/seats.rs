@@ -1,0 +1,174 @@
+//! Places dans le vocal et modération vocale : rejoindre, quitter, être
+//! déplacé ou sorti par un admin (F110, F111), micro coupé (F108). Chaque
+//! départ arrête le partage du partant (F124).
+
+use disvoice_protocol::{
+    ChannelId, ErrorCode, ServerMessage, ServerMute, ShareStopReason, SpeakingState, UserId,
+    VoiceState,
+};
+
+use super::{Notice, Relay};
+use crate::voice::MuteRevision;
+use crate::voice::presence::{Participant, Seat, mute_of};
+
+impl Relay {
+    /// `user` rejoint `channel` ; il quitte d'abord son canal précédent.
+    pub(crate) fn join(&mut self, Participant { user, serial }: Participant, channel: ChannelId) {
+        let seat = Seat {
+            channel,
+            serial,
+            guest: false,
+        };
+        self.seat_in(user, seat);
+    }
+
+    /// Un admin déplace `user` vers `channel` (F110) ; `guest` : il y est
+    /// invité, sans en voir le chat, et le registre l'apprend avant tout
+    /// message de ce canal. Il en est prévenu (`voice_moved`), puis sa
+    /// session WebRTC est fermée. Hors vocal, ou déjà dans ce canal :
+    /// `invalid_state`, sans invitation.
+    pub(crate) fn move_voice(
+        &mut self,
+        user: UserId,
+        channel: ChannelId,
+        guest: bool,
+    ) -> Result<(), ErrorCode> {
+        let seat = self.presence.seat_of(user).ok_or(ErrorCode::InvalidState)?;
+        if seat.channel == channel {
+            return Err(ErrorCode::InvalidState);
+        }
+        // Invité avant les messages du canal réservé, et seulement si le
+        // déplacement a lieu : un refus ne montre rien de ce canal.
+        if guest {
+            self.notices.push(Notice::GuestEntered(user, channel));
+        }
+        // Prévenu ensuite : son client sait que le départ qui suit n'est
+        // pas une sortie du vocal, et rouvre sa session dans ce canal.
+        let moved = ServerMessage::VoiceMoved {
+            channel_id: channel,
+        };
+        self.notices.push(Notice::To(user, moved));
+        self.seat_in(
+            user,
+            Seat {
+                channel,
+                serial: seat.serial,
+                guest,
+            },
+        );
+        Ok(())
+    }
+
+    /// Un admin sort `user` du vocal (F111) ; hors vocal : `invalid_state`.
+    pub(crate) fn remove(&mut self, user: UserId) -> Result<(), ErrorCode> {
+        let seat = self
+            .presence
+            .leave(user, None)
+            .ok_or(ErrorCode::InvalidState)?;
+        self.depart(user, seat);
+        Ok(())
+    }
+
+    /// `user` quitte le vocal (requête, expulsion…).
+    pub(crate) fn leave(&mut self, user: UserId) {
+        if let Some(seat) = self.presence.leave(user, None) {
+            self.depart(user, seat);
+        }
+    }
+
+    /// Fin de la session `serial` : `user` quitte le vocal seulement si sa
+    /// place appartient à cette session (une session remplacée ne fait pas
+    /// sortir la nouvelle).
+    pub(crate) fn disconnect(&mut self, Participant { user, serial }: Participant) {
+        if let Some(seat) = self.presence.leave(user, Some(serial)) {
+            self.depart(user, seat);
+        }
+    }
+
+    /// Libère ces places (canal supprimé ou devenu invisible pour son
+    /// occupant) ; une place déjà quittée ou changée est ignorée.
+    pub(crate) fn evict(&mut self, seats: &[VoiceState]) {
+        for seat in seats {
+            if self.presence.channel_of(seat.user_id) == Some(seat.channel_id) {
+                self.leave(seat.user_id);
+            }
+        }
+    }
+
+    /// Coupe ou rétablit le micro de `user` (F108) par l'écriture numérotée
+    /// `revision` ; un ordre plus ancien que le dernier appliqué est ignoré.
+    /// Appliqué, il est annoncé à tous (`server_mute_changed`) ; coupé en
+    /// vocal, l'utilisateur est annoncé silencieux à son canal.
+    pub(crate) fn set_mute(&mut self, user: UserId, state: ServerMute, revision: MuteRevision) {
+        if !self.mutes.apply(user, state, revision) {
+            return;
+        }
+        let changed = ServerMessage::ServerMuteChanged {
+            user_id: user,
+            state,
+        };
+        self.notices.push(Notice::Everyone(changed));
+        let muted = state == ServerMute::Muted;
+        if let Some(peer) = self.peers.get_mut(&user) {
+            peer.set_muted(muted);
+        }
+        if let (true, Some(channel)) = (muted, self.presence.channel_of(user)) {
+            let silent = ServerMessage::SpeakingChanged {
+                user_id: user,
+                channel_id: channel,
+                state: SpeakingState::Silent,
+            };
+            self.notices.push(Notice::Channel(channel, silent));
+        }
+    }
+
+    /// Inscrit `user` à cette place : il quitte la précédente, les autres
+    /// membres reçoivent une piste pour sa voix et son arrivée est annoncée.
+    fn seat_in(&mut self, user: UserId, seat: Seat) {
+        if let Some(previous) = self.presence.join(user, seat) {
+            self.depart(user, previous);
+        }
+        let listeners: Vec<UserId> = self.presence.listeners_of(user).collect();
+        for listener in listeners {
+            if let Some(peer) = self.peers.get_mut(&listener) {
+                peer.tracks_mut().open(user);
+            }
+            self.renegotiate(listener);
+        }
+        let joined = ServerMessage::VoiceJoined {
+            user_id: user,
+            channel_id: seat.channel,
+            server_mute: mute_of(self.mutes.set(), user),
+        };
+        self.notices.push(Notice::Channel(seat.channel, joined));
+    }
+
+    /// Ferme la session de `user`, arrête son partage, retire sa voix des
+    /// autres membres de son canal et annonce son départ ; un invité perd
+    /// ensuite le canal. Sa place est déjà libérée.
+    fn depart(&mut self, user: UserId, seat: Seat) {
+        let channel = seat.channel;
+        if let Some(mut peer) = self.peers.remove(&user) {
+            peer.close();
+            self.demux.forget(user);
+            self.closing.push(peer);
+        }
+        if let Some(share) = self.shares.left_voice(user) {
+            self.announce_stop(share.user_id, share.channel_id, ShareStopReason::LeftVoice);
+        }
+        for member in self.presence.members(channel) {
+            if let Some(peer) = self.peers.get_mut(&member) {
+                peer.tracks_mut().stop(user);
+            }
+            self.renegotiate(member);
+        }
+        let left = ServerMessage::VoiceLeft {
+            user_id: user,
+            channel_id: channel,
+        };
+        self.notices.push(Notice::Channel(channel, left));
+        if seat.guest {
+            self.notices.push(Notice::GuestLeft(user, channel));
+        }
+    }
+}

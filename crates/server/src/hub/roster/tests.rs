@@ -14,10 +14,7 @@ fn user(id: u64) -> OnlineUser {
 }
 
 fn session(id: u64, role: Role, floor: u64) -> OnlineSession {
-    OnlineSession {
-        user: OnlineUser { role, ..user(id) },
-        history_floor: HistoryFloor::new(floor),
-    }
+    OnlineSession::new(OnlineUser { role, ..user(id) }, HistoryFloor::new(floor))
 }
 
 fn member(id: u64) -> OnlineSession {
@@ -199,4 +196,38 @@ fn layout_is_published_per_session_and_roles_follow() {
     roster.broadcast_to(Scope::Channel(reserved), &event);
     assert_eq!(drain(&mut member_rx), [event]);
     assert_eq!(roster.sessions()[0].viewer().role, Role::Admin);
+}
+
+/// F110 : l'invité d'un canal réservé en reçoit le vocal, pas le chat ; en
+/// perdant son invitation, il reçoit la disposition sans le canal.
+#[test]
+fn guest_receives_the_voice_of_its_channel_and_loses_it_on_leaving() {
+    let mut roster = roster();
+    let (member_tx, mut member_rx) = mpsc::channel(8);
+    roster.join(member(1), member_tx, limit(5)).unwrap();
+    let reserved = ChannelId::new(2).unwrap();
+    let voice = ServerMessage::VoiceLeft {
+        user_id: user(3).user_id,
+        channel_id: reserved,
+    };
+    let chat = Scope::Message {
+        channel: reserved,
+        id: MessageId::new(5).unwrap(),
+    };
+    roster.set_guest(user(1).user_id, GuestChange::Enter(reserved));
+    roster.broadcast_to(Scope::Channel(reserved), &voice);
+    roster.broadcast_to(chat, &voice);
+    assert_eq!(drain(&mut member_rx), std::slice::from_ref(&voice));
+    // Une fin d'invitation d'un autre canal ne retire rien.
+    let other = ChannelId::new(1).unwrap();
+    roster.set_guest(user(1).user_id, GuestChange::Leave(other));
+    assert!(drain(&mut member_rx).is_empty());
+    roster.set_guest(user(1).user_id, GuestChange::Leave(reserved));
+    let without = ServerMessage::LayoutChanged {
+        categories: Vec::new(),
+        channels: vec![channel(1, ChannelAudience::Everyone)],
+    };
+    assert_eq!(drain(&mut member_rx), [without]);
+    roster.broadcast_to(Scope::Channel(reserved), &voice);
+    assert!(drain(&mut member_rx).is_empty());
 }

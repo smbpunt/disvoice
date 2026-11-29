@@ -4,9 +4,9 @@
 //! inscrit avec le numéro de sa session, pour qu'une session remplacée ne
 //! fasse pas sortir la nouvelle en se fermant.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use disvoice_protocol::{ChannelId, UserId, VoiceState};
+use disvoice_protocol::{ChannelId, ServerMute, UserId, VoiceState};
 
 /// Session WebSocket d'un utilisateur : seules les requêtes de la session
 /// qui a rejoint le canal agissent sur sa place.
@@ -20,9 +20,13 @@ pub(crate) struct Participant {
 
 /// Place d'un utilisateur dans le vocal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Seat {
-    channel: ChannelId,
-    serial: u64,
+pub(crate) struct Seat {
+    /// Canal vocal.
+    pub(crate) channel: ChannelId,
+    /// Numéro de la session qui l'occupe.
+    pub(crate) serial: u64,
+    /// Un admin y a déplacé un membre qui ne voit pas ce canal (F110).
+    pub(crate) guest: bool,
 }
 
 /// Qui est dans quel canal vocal.
@@ -32,28 +36,27 @@ pub(crate) struct Presence {
 }
 
 impl Presence {
-    /// Inscrit `user` dans `channel` ; rend le canal quitté, s'il était déjà
-    /// dans un canal vocal (même le même : rejoindre réinitialise la place).
-    pub(crate) fn join(
-        &mut self,
-        user: UserId,
-        serial: u64,
-        channel: ChannelId,
-    ) -> Option<ChannelId> {
-        self.seats
-            .insert(user, Seat { channel, serial })
-            .map(|seat| seat.channel)
+    /// Inscrit `user` à cette place ; rend la place quittée, s'il était
+    /// déjà dans un canal vocal (même le même : rejoindre réinitialise la
+    /// place).
+    pub(crate) fn join(&mut self, user: UserId, seat: Seat) -> Option<Seat> {
+        self.seats.insert(user, seat)
     }
 
-    /// Retire `user` du vocal ; rend le canal quitté. Avec `serial`, ne
+    /// Retire `user` du vocal ; rend la place quittée. Avec `serial`, ne
     /// retire que si la place appartient à cette session.
-    pub(crate) fn leave(&mut self, user: UserId, serial: Option<u64>) -> Option<ChannelId> {
+    pub(crate) fn leave(&mut self, user: UserId, serial: Option<u64>) -> Option<Seat> {
         let seat = *self.seats.get(&user)?;
         if serial.is_some_and(|serial| serial != seat.serial) {
             return None;
         }
         self.seats.remove(&user);
-        Some(seat.channel)
+        Some(seat)
+    }
+
+    /// Place de `user`, quelle que soit sa session.
+    pub(crate) fn seat_of(&self, user: UserId) -> Option<Seat> {
+        self.seats.get(&user).copied()
     }
 
     /// Canal vocal de `user`.
@@ -91,18 +94,29 @@ impl Presence {
             .map(|(user, _)| *user)
     }
 
-    /// Présences, par utilisateur croissant (pour `welcome`).
-    pub(crate) fn states(&self) -> Vec<VoiceState> {
+    /// Présences, par utilisateur croissant (pour `welcome`), avec la
+    /// coupure de chacun.
+    pub(crate) fn states(&self, muted: &HashSet<UserId>) -> Vec<VoiceState> {
         let mut states: Vec<VoiceState> = self
             .seats
             .iter()
             .map(|(user, seat)| VoiceState {
                 user_id: *user,
                 channel_id: seat.channel,
+                server_mute: mute_of(muted, *user),
             })
             .collect();
         states.sort_by_key(|state| state.user_id);
         states
+    }
+}
+
+/// Coupure d'un utilisateur selon l'ensemble des coupés (F108).
+pub(crate) fn mute_of(muted: &HashSet<UserId>, user: UserId) -> ServerMute {
+    if muted.contains(&user) {
+        ServerMute::Muted
+    } else {
+        ServerMute::Unmuted
     }
 }
 
@@ -118,11 +132,19 @@ mod tests {
         ChannelId::new(id).unwrap()
     }
 
+    fn seat(serial: u64, room: u64) -> Seat {
+        Seat {
+            channel: channel(room),
+            serial,
+            guest: false,
+        }
+    }
+
     #[test]
     fn joining_another_channel_leaves_the_previous_one() {
         let mut presence = Presence::default();
-        assert_eq!(presence.join(user(1), 1, channel(10)), None);
-        assert_eq!(presence.join(user(1), 1, channel(11)), Some(channel(10)));
+        assert_eq!(presence.join(user(1), seat(1, 10)), None);
+        assert_eq!(presence.join(user(1), seat(1, 11)), Some(seat(1, 10)));
         assert!(presence.members(channel(10)).is_empty());
         assert_eq!(presence.members(channel(11)), vec![user(1)]);
     }
@@ -130,22 +152,22 @@ mod tests {
     #[test]
     fn stale_session_does_not_remove_the_new_one() {
         let mut presence = Presence::default();
-        presence.join(user(1), 2, channel(10));
+        presence.join(user(1), seat(2, 10));
         assert_eq!(presence.leave(user(1), Some(1)), None);
         assert_eq!(presence.channel_of_session(user(1), 1), None);
         assert_eq!(presence.channel_of_session(user(1), 2), Some(channel(10)));
         assert_eq!(presence.channel_of(user(1)), Some(channel(10)));
-        assert_eq!(presence.leave(user(1), Some(2)), Some(channel(10)));
+        assert_eq!(presence.leave(user(1), Some(2)), Some(seat(2, 10)));
         assert_eq!(presence.leave(user(1), None), None);
     }
 
     #[test]
     fn listeners_are_the_other_members_of_the_same_channel() {
         let mut presence = Presence::default();
-        presence.join(user(1), 1, channel(10));
-        presence.join(user(2), 2, channel(10));
-        presence.join(user(3), 3, channel(10));
-        presence.join(user(4), 4, channel(11));
+        presence.join(user(1), seat(1, 10));
+        presence.join(user(2), seat(2, 10));
+        presence.join(user(3), seat(3, 10));
+        presence.join(user(4), seat(4, 11));
         let listeners = |source| {
             let mut users: Vec<UserId> = presence.listeners_of(source).collect();
             users.sort();
@@ -154,14 +176,17 @@ mod tests {
         assert_eq!(listeners(user(1)), vec![user(2), user(3)]);
         assert!(listeners(user(4)).is_empty());
         assert!(listeners(user(9)).is_empty());
-        let states = presence.states();
+        let muted = HashSet::from([user(4)]);
+        let states = presence.states(&muted);
         assert_eq!(states.len(), 4);
         assert_eq!(
             states[3],
             VoiceState {
                 user_id: user(4),
-                channel_id: channel(11)
+                channel_id: channel(11),
+                server_mute: ServerMute::Muted,
             }
         );
+        assert_eq!(states[0].server_mute, ServerMute::Unmuted);
     }
 }

@@ -32,7 +32,7 @@ fn fixture_is_read_with_defaults_and_order() {
     let general = &document.categories()[0].channels;
     assert_eq!(general[1].name.as_str(), "Salon vocal");
     assert!(
-        matches!(general[1].settings.kind, ChannelKind::Voice { bitrate } if bitrate.kbps() == 64)
+        matches!(general[1].settings.kind, ChannelKind::Voice { bitrate, .. } if bitrate.kbps() == 64)
     );
 }
 

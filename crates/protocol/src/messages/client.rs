@@ -6,11 +6,13 @@ use crate::types::binary::{AdminToken, ConfigRevision, PublicKey, Signature};
 use crate::types::config::{ConfigText, DeletionPolicy};
 use crate::types::ids::{CategoryId, ChannelId, MessageId, UserId};
 use crate::types::model::{ChannelAudience, ChannelType, HistoryMode, Role, SpeakingState};
+use crate::types::share::{ShareAudio, SharePolicy, ShareSource};
 use crate::types::text::{
     CategoryName, ChannelName, IceCandidateLine, MessageBody, Nickname, ServerName, ServerPassword,
     SessionDescription,
 };
 use crate::types::values::{BanDuration, Bitrate, Position, RequestId};
+use crate::types::voice::{MediaSession, ServerMute};
 
 /// Trame envoyée par le client : un numéro de requête et le message.
 ///
@@ -127,6 +129,13 @@ pub enum ClientMessage {
         /// Nouveau réglage.
         audience: ChannelAudience,
     },
+    /// Règle le droit de partager son écran d'un canal vocal (F119).
+    SetChannelShare {
+        /// Canal vocal visé.
+        channel_id: ChannelId,
+        /// Nouveau réglage.
+        share: SharePolicy,
+    },
 
     // --- Vocal ---
     /// Rejoint un canal vocal ; quitte le précédent sur ce serveur (F07).
@@ -136,18 +145,24 @@ pub enum ClientMessage {
     },
     /// Quitte le canal vocal courant.
     LeaveVoice,
-    /// Offre SDP du client (ouverture de la session WebRTC).
+    /// Offre SDP du client (ouverture ou renégociation d'une session WebRTC).
     SdpOffer {
+        /// Session visée.
+        session: MediaSession,
         /// Description de session.
         sdp: SessionDescription,
     },
     /// Réponse SDP du client à une offre du serveur (renégociation).
     SdpAnswer {
+        /// Session visée.
+        session: MediaSession,
         /// Description de session.
         sdp: SessionDescription,
     },
     /// Candidat ICE local du client.
     IceCandidate {
+        /// Session visée.
+        session: MediaSession,
         /// Ligne de candidat.
         candidate: IceCandidateLine,
     },
@@ -156,6 +171,48 @@ pub enum ClientMessage {
         /// Nouvel état.
         state: SpeakingState,
     },
+
+    // --- Modération vocale (admins, F108 à F111) ---
+    /// Coupe ou rétablit le micro d'un utilisateur, connecté ou non.
+    ServerMute {
+        /// Utilisateur visé.
+        user_id: UserId,
+        /// Coupé ou rétabli.
+        state: ServerMute,
+    },
+    /// Déplace un utilisateur en vocal vers un autre canal vocal.
+    MoveVoice {
+        /// Utilisateur visé.
+        user_id: UserId,
+        /// Canal vocal de destination.
+        channel_id: ChannelId,
+    },
+    /// Sort un utilisateur du vocal ; il reste connecté.
+    RemoveFromVoice {
+        /// Utilisateur visé.
+        user_id: UserId,
+    },
+
+    // --- Partage d'écran (F117 à F124) ---
+    /// Annonce un partage dans son canal vocal.
+    StartShare {
+        /// Écran entier ou fenêtre.
+        source: ShareSource,
+        /// Avec ou sans son.
+        audio: ShareAudio,
+    },
+    /// Arrête son partage, ou celui d'un autre pour un admin.
+    StopShare {
+        /// Partageur.
+        user_id: UserId,
+    },
+    /// Regarde ce partage ; remplace celui qu'on regardait.
+    WatchShare {
+        /// Partageur.
+        user_id: UserId,
+    },
+    /// Ne regarde plus aucun partage.
+    UnwatchShare,
 
     // --- Chat ---
     /// Envoie un message dans un canal (F30).

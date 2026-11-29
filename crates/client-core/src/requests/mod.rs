@@ -6,6 +6,7 @@ mod admin;
 mod chat;
 mod config;
 mod layout;
+mod share;
 mod voice;
 
 pub use chat::HistoryPage;

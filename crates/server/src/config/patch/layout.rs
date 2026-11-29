@@ -68,6 +68,7 @@ impl<'a> LayoutChanges<'a> {
             Change::RenameServer { .. }
             | Change::SetMaxUsers { .. }
             | Change::SetDefaultBitrate { .. }
+            | Change::SetShareMaxBitrate { .. }
             | Change::SetNetwork(_)
             | Change::AddAdmin(_)
             | Change::RemoveAdmin(_)

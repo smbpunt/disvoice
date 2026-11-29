@@ -220,7 +220,12 @@ impl<P: LlmProvider> Bot<P> {
             | ServerMessage::History { .. }
             | ServerMessage::Config { .. }
             | ServerMessage::ConfigPlan { .. }
-            | ServerMessage::ConfigApplied { .. } => {}
+            | ServerMessage::ConfigApplied { .. }
+            | ServerMessage::ServerMuteChanged { .. }
+            | ServerMessage::VoiceMoved { .. }
+            | ServerMessage::ShareStarted { .. }
+            | ServerMessage::ShareStopped { .. }
+            | ServerMessage::ShareBitrateChanged { .. } => {}
         }
     }
 

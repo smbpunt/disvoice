@@ -1,16 +1,17 @@
-//! Présence vocale d'un serveur : qui est dans quel canal (F12) et qui
-//! parle (F25). Logique pure, tenue par [`super::ServerState`] qui détient
-//! déjà les canaux.
+//! Présence vocale d'un serveur : qui est dans quel canal (F12), qui
+//! parle (F25) et qui a le micro coupé par un admin (F109). Logique pure,
+//! tenue par [`super::ServerState`] qui détient déjà les canaux.
 
 use std::collections::{HashMap, HashSet};
 
-use disvoice_protocol::{ChannelId, ChannelInfo, SpeakingState, UserId, VoiceState};
+use disvoice_protocol::{ChannelId, ChannelInfo, ServerMute, SpeakingState, UserId, VoiceState};
 
-/// Canal vocal de chaque utilisateur et locuteurs en cours.
+/// Canal vocal de chaque utilisateur, locuteurs en cours et micros coupés.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct VoicePresence {
     channels: HashMap<UserId, ChannelId>,
     speaking: HashSet<UserId>,
+    muted: HashSet<UserId>,
 }
 
 impl VoicePresence {
@@ -22,13 +23,37 @@ impl VoicePresence {
                 .map(|state| (state.user_id, state.channel_id))
                 .collect(),
             speaking: HashSet::new(),
+            muted: states
+                .iter()
+                .filter(|state| state.server_mute == ServerMute::Muted)
+                .map(|state| state.user_id)
+                .collect(),
         }
     }
 
     /// `voice_joined` : on ne parle pas en arrivant.
-    pub(crate) fn joined(&mut self, user: UserId, channel: ChannelId) {
+    pub(crate) fn joined(&mut self, user: UserId, channel: ChannelId, mute: ServerMute) {
         self.channels.insert(user, channel);
         self.speaking.remove(&user);
+        self.mute_changed(user, mute);
+    }
+
+    /// `server_mute_changed` : coupé, on ne parle plus.
+    pub(crate) fn mute_changed(&mut self, user: UserId, mute: ServerMute) {
+        match mute {
+            ServerMute::Muted => {
+                self.muted.insert(user);
+                self.speaking.remove(&user);
+            }
+            ServerMute::Unmuted => {
+                self.muted.remove(&user);
+            }
+        }
+    }
+
+    /// Micro de cet utilisateur coupé par un admin ?
+    pub(crate) fn is_muted(&self, user: UserId) -> bool {
+        self.muted.contains(&user)
     }
 
     /// `voice_left` ou déconnexion.

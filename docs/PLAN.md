@@ -357,7 +357,7 @@ Le chef d'orchestre renvoie une tâche, sans la cocher, dans chacun de ces cas. 
 
 ### Étape 16 — Protocole et audio (2 agents)
 
-- [ ] **T23** — Protocole version 3 et serveur : mentions, modération vocale, droit de partager, annonce des partages. F108–F112, F114–F116, F118, F119, et la partie sans média de F117, F120 et F124.
+- [x] **T23** — Protocole version 3 et serveur : mentions, modération vocale, droit de partager, annonce des partages. F108–F112, F114–F116, F118, F119, et la partie sans média de F117, F120 et F124.
   - **Protocole** (`crates/protocol`, `docs/PROTOCOL.md`) : `PROTOCOL_VERSION = 3` ; types `MediaSession`, `SharePolicy`, `ShareSource`, `ShareAudio`, `ServerMute`, `ShareStopReason`, `VideoBitrate`, `MentionSet`, `ShareInfo` ; champs ajoutés à `ChannelKind`, `VoiceState`, `ChatMessage`, `UnreadCount`, `ServerSnapshot` ; requêtes `server_mute`, `move_voice`, `remove_from_voice`, `set_channel_share`, `start_share`, `stop_share`, `watch_share`, `unwatch_share` ; messages `server_mute_changed`, `voice_moved`, `share_started`, `share_stopped`, `share_bitrate_changed` ; champ `session` de la signalisation ; erreur `share_limit_reached`.
   - **Migration** `0004_voice_and_mentions.sql` : `channels.share` (défaut `everyone`), `voice_mutes(public_key, muted_at)`, `message_mentions(message_id, user_id)` avec son index, `messages.mentions_everyone`, `settings.share_max_bitrate_kbps`.
   - **Droits** (`rights.rs`) : `Action::ModerateVoice`, `Action::Share` (avec le droit du canal), `Action::StopShare`, `Action::MentionEveryone` ; `Viewer` gagne l'invitation dans un canal réservé (voit le canal et son vocal, pas son chat).
@@ -682,6 +682,21 @@ Code sur la branche `proto/v1.2` (non fusionnée). Les exécutables Windows sont
 - libDF ne compile qu'avec `tract` épinglé en `=0.21.4`. Son traitement alloue à chaque bloc.
 - **Décision : critère de taille manqué, le repli s'applique.** « Avancée » n'est pas livrée en V1.2 : pas de feature `deepfilter`, T24 livre deux niveaux (« Désactivée », « Standard ») et « Tester mon micro », et un réglage « Avancée » lu dans un fichier retombe sur « Standard » (F128). Pour la livrer plus tard, deux pistes non essayées : modèle converti en NNEF (sans l'analyse ONNX), ou un critère de taille relevé à 26 Mo. C'est un choix de Bastien.
 - Compilation Windows (MSVC) prouvée par la CI ; l'artefact `deepfilter_bench-windows` existe. Temps par bloc sous Windows : **non mesuré**, sans objet tant que « Avancée » n'est pas livrée.
+
+### V1.2 — en cours de route
+
+- **T23** — Session `screen` : tant que T25 n'a pas livré son relais, `sdp_offer`, `sdp_answer` et `ice_candidate` avec `session: "screen"` répondent `invalid_state` (fonction pure `voice_session` de `voice/requests.rs`). `watch_share` et `unwatch_share` tiennent déjà l'état des spectateurs.
+- **T23** — Déplacement : `voice_moved` part avant `voice_left` et `voice_joined`, pour que le client sache que le départ qui suit n'est pas une sortie du vocal ; il rouvre sa session par `sdp_offer`, sans `join_voice`. Déplacer vers son propre canal : `invalid_state`.
+- **T23** — Invité d'un canal réservé : tenu par le registre (`OnlineSession.guest`, filtre des diffusions) et par sa place vocale (`Seat.guest`). C'est la tâche du vocal qui décide : elle prévient le registre quand un déplacement réussi invite le membre (`GuestEntered`, avant les messages du canal) et quand l'invité part (`GuestLeft`). Il reçoit donc `view_refreshed` après `voice_moved`, et non avant comme prévu ; un déplacement refusé ne montre rien du canal. En partant, il reçoit `layout_changed` sans le canal, et non `view_refreshed` : c'est le message d'un membre dont le canal devient réservé, et il n'y a rien à rattraper.
+- **T23** — Coupures : chaque écriture en base est numérotée dans le thread de la base (`MuteRevisions`) ; le relais ignore un ordre plus ancien que le dernier appliqué et annonce lui-même `server_mute_changed`. Limite : l'état de coupure d'un utilisateur n'est connu des clients que lorsqu'il est en vocal (`voice_states`, `voice_joined`) ou quand il change (`server_mute_changed`) ; un client qui se connecte ignore qu'un utilisateur hors vocal est coupé.
+- **T23** — Le rôle qui décide de `@tous` et du droit de partager est celui du registre, pas celui de la session (qui n'apprend un changement qu'à la lecture de sa file).
+- **T23** — Mentions : au plus 100 `@` examinés par message (deux fois le plafond de mentions), pseudos mis en minuscules une fois par message et comparés sans allocation.
+- **T23** — Chat de l'invité : `forbidden` pour `send_message`, `fetch_history` et `mark_read` dans ce canal ; `edit_message` et `delete_message` d'un de ses messages restent `not_found` (il ne les voit pas).
+- **T23** — Personne ne se modère soi-même (`forbidden`) : ni se couper, ni se rétablir, ni se déplacer, ni se sortir. Un admin coupé par un autre admin ne lève donc pas sa coupure. Couper quelqu'un en vocal le fait annoncer silencieux (`speaking_changed`).
+- **T23** — La coupure n'est pas un signal au miroir (hors fichier). Le droit de partager est revérifié après chaque `start_share` et à chaque changement de rôle (rétrogradation d'un partageur dans un canal « admins »).
+- **T23** — Mentions : tous les utilisateurs connus sont candidats, connectés ou non ; un pseudo doit être suivi de la fin du texte ou d'un caractère qui n'est ni lettre ni chiffre ; le plus long pseudo l'emporte même s'il ne peut pas lire le message (personne n'est alors mentionné, pas un pseudo plus court) ; 50 utilisateurs au plus par message.
+- **T23** — `ConfigDocument` garde son contenu en boîte : avec le champ ajouté, les décisions du miroir dépassaient le seuil `large_enum_variant` de clippy.
+- **T23** — Le rendu du fichier écrit `share_max_bitrate_kbps` et le `share` de chaque canal vocal ; un fichier V1.1 sans ces champs n'est pas réécrit pour autant (même valeur par défaut des deux côtés).
 
 ## Ce qui ne pourra pas être vérifié automatiquement
 

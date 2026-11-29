@@ -1,18 +1,22 @@
 //! Ce que chaque session voit du serveur, et son suivi à chaud (F74, F75) :
 //! état complet pour `welcome` et `view_refreshed`, sortie du vocal d'un
-//! canal devenu invisible, changement de rôle. Les décisions viennent de
-//! `rights` ; ce module assemble et prévient.
+//! canal devenu invisible, arrêt des partages qui ne sont plus permis
+//! (F119), changement de rôle. Les décisions viennent de `rights` ; ce
+//! module assemble et prévient.
 
 use disvoice_protocol::{
-    ErrorCode, OnlineUser, Role, ServerMessage, ServerSnapshot, UserId, VoiceState,
+    ErrorCode, OnlineUser, Role, ServerMessage, ServerSnapshot, ShareInfo, ShareStopReason, UserId,
+    VoiceState,
 };
 
 use crate::hub::{LayoutRevision, OnlineSession};
 use crate::layout::Applied;
 use crate::net::{Context, internal};
-use crate::rights::{self, Viewer};
-use crate::server_info::{self, Layout, LayoutStore, ServerView, SettingsStore};
+use crate::rights::{self, Action, Viewer};
+use crate::server_info::{self, Layout, LayoutStore, ServerView, SettingsStore, share_policy};
 use crate::storage::StoreError;
+use crate::voice::ShareOrder;
+use crate::voice::requests::read_layout;
 
 /// État du serveur vu par `user`, pour `welcome` et `view_refreshed`.
 pub(crate) async fn snapshot_for(
@@ -27,16 +31,17 @@ pub(crate) async fn snapshot_for(
         .await
         .map_err(internal)?
         .map_err(internal)?;
-    let voice_states = context.voice.states().await.map_err(internal)?;
+    let voice = context.voice.snapshot().await.map_err(internal)?;
     let unread = crate::chat::unread_for(context, user, viewer.history_floor).await?;
     let view = ServerView {
         settings,
         layout,
         users,
-        voice_states,
+        voice_states: voice.states,
+        shares: voice.shares,
         unread,
     };
-    Ok(server_info::snapshot(viewer.role, view))
+    Ok(server_info::snapshot(viewer, view))
 }
 
 /// Envoie `view_refreshed` à `user` s'il est en ligne : ce qu'il a le droit
@@ -87,7 +92,51 @@ pub(crate) async fn change_role(
         .map_err(internal)?
         .map_err(internal)?;
     evict_unseen(context, &layout).await?;
+    stop_shares_against(context, &layout).await?;
     refresh(context, user).await
+}
+
+/// Arrête les partages que le droit de leur canal ne permet plus à leur
+/// partageur (F119), après un changement de droit, de rôle ou un partage
+/// annoncé pendant ce changement.
+pub(crate) async fn stop_unallowed_shares(context: &Context) -> Result<(), ErrorCode> {
+    let layout = read_layout(context).await?;
+    stop_shares_against(context, &layout).await
+}
+
+async fn stop_shares_against(context: &Context, layout: &Layout) -> Result<(), ErrorCode> {
+    let sessions = context.hub.sessions().await.map_err(internal)?;
+    let shares = context.voice.snapshot().await.map_err(internal)?.shares;
+    let unallowed = unallowed_shares(&shares, layout, &sessions);
+    if unallowed.is_empty() {
+        return Ok(());
+    }
+    let order = ShareOrder::Stop(unallowed, ShareStopReason::NotAllowed);
+    context.voice.share(order).await
+}
+
+/// Partageurs que le droit de partager de leur canal n'autorise plus. Un
+/// partageur inconnu du registre est traité comme un membre ; un canal
+/// disparu est laissé à la sortie du vocal (`left_voice`).
+fn unallowed_shares(
+    shares: &[ShareInfo],
+    layout: &Layout,
+    sessions: &[OnlineSession],
+) -> Vec<UserId> {
+    shares
+        .iter()
+        .filter(|share| {
+            let Some(channel) = layout.channels.iter().find(|c| c.id == share.channel_id) else {
+                return false;
+            };
+            let role = sessions
+                .iter()
+                .find(|session| session.user.user_id == share.user_id)
+                .map_or(Role::Member, |session| session.user.role);
+            !rights::is_allowed(role, Action::Share(share_policy(channel.kind)))
+        })
+        .map(|share| share.user_id)
+        .collect()
 }
 
 /// Nouvelle disposition, numérotée dans l'ordre des écritures : le registre
@@ -114,6 +163,7 @@ pub(crate) async fn publish_layout(
         .await
         .map_err(internal)?;
     evict_unseen(context, &after).await?;
+    stop_shares_against(context, &after).await?;
     for user in gaining {
         refresh(context, user).await?;
     }
@@ -121,8 +171,9 @@ pub(crate) async fn publish_layout(
 }
 
 /// Places du vocal à libérer : leur canal n'existe plus ou n'est plus
-/// visible par leur occupant. Un occupant inconnu du registre (session en
-/// cours de fermeture) est traité comme un membre.
+/// visible par leur occupant, invitation comprise (F110). Un occupant
+/// inconnu du registre (session en cours de fermeture) est traité comme un
+/// membre sans invitation.
 fn unseen_seats(
     states: Vec<VoiceState>,
     layout: &Layout,
@@ -131,21 +182,26 @@ fn unseen_seats(
     states
         .into_iter()
         .filter(|state| {
-            let role = sessions
+            let viewer = sessions
                 .iter()
                 .find(|session| session.user.user_id == state.user_id)
-                .map_or(Role::Member, |session| session.user.role);
-            !rights::visible_channels(role, layout).contains(&state.channel_id)
+                .map_or(Viewer::new(Role::Member, Default::default()), |session| {
+                    session.viewer()
+                });
+            !rights::visible_channels(viewer, layout).contains(&state.channel_id)
         })
         .collect()
 }
 
 /// `role` voit-il désormais un canal qui existait déjà mais lui était caché ?
 fn gains_access(role: Role, before: &Layout, after: &Layout) -> bool {
-    let seen_before = rights::visible_channels(role, before);
-    rights::visible_channels(role, after).iter().any(|channel| {
-        !seen_before.contains(channel) && before.channels.iter().any(|old| old.id == *channel)
-    })
+    let viewer = Viewer::new(role, Default::default());
+    let seen_before = rights::visible_channels(viewer, before);
+    rights::visible_channels(viewer, after)
+        .iter()
+        .any(|channel| {
+            !seen_before.contains(channel) && before.channels.iter().any(|old| old.id == *channel)
+        })
 }
 
 #[cfg(test)]
@@ -154,7 +210,7 @@ mod tests {
     use crate::rights::HistoryFloor;
     use disvoice_protocol::{
         ChannelAudience, ChannelId, ChannelInfo, ChannelKind, ChannelName, HistoryMode, Nickname,
-        Position,
+        Position, SharePolicy,
     };
 
     fn channel(id: u64, audience: ChannelAudience) -> ChannelInfo {
@@ -177,20 +233,19 @@ mod tests {
     }
 
     fn session(id: u64, role: Role) -> OnlineSession {
-        OnlineSession {
-            user: OnlineUser {
-                user_id: UserId::new(id).unwrap(),
-                nickname: Nickname::new(format!("u{id}")).unwrap(),
-                role,
-            },
-            history_floor: HistoryFloor::default(),
-        }
+        let user = OnlineUser {
+            user_id: UserId::new(id).unwrap(),
+            nickname: Nickname::new(format!("u{id}")).unwrap(),
+            role,
+        };
+        OnlineSession::new(user, HistoryFloor::default())
     }
 
     fn seat(user: u64, channel: u64) -> VoiceState {
         VoiceState {
             user_id: UserId::new(user).unwrap(),
             channel_id: ChannelId::new(channel).unwrap(),
+            server_mute: disvoice_protocol::ServerMute::Unmuted,
         }
     }
 
@@ -200,10 +255,58 @@ mod tests {
             channel(1, ChannelAudience::Everyone),
             channel(2, ChannelAudience::Admins),
         ]);
-        let sessions = [session(1, Role::Member), session(2, Role::Admin)];
-        let states = vec![seat(1, 1), seat(1, 2), seat(2, 2), seat(2, 3), seat(9, 2)];
+        let guest = OnlineSession {
+            guest: ChannelId::new(2).ok(),
+            ..session(3, Role::Member)
+        };
+        let sessions = [session(1, Role::Member), session(2, Role::Admin), guest];
+        let states = vec![
+            seat(1, 1),
+            seat(1, 2),
+            seat(2, 2),
+            seat(2, 3),
+            seat(9, 2),
+            seat(3, 2),
+        ];
         let freed = unseen_seats(states, &after, &sessions);
         assert_eq!(freed, [seat(1, 2), seat(2, 3), seat(9, 2)]);
+    }
+
+    /// F119 : un changement de droit arrête les partages qui ne sont plus
+    /// permis à leur partageur.
+    #[test]
+    fn shares_no_longer_allowed_are_listed() {
+        let voice = |id, share| ChannelInfo {
+            kind: ChannelKind::Voice {
+                bitrate: disvoice_protocol::Bitrate::DEFAULT,
+                share,
+            },
+            ..channel(id, ChannelAudience::Everyone)
+        };
+        let after = layout(vec![
+            voice(1, SharePolicy::Admins),
+            voice(2, SharePolicy::Nobody),
+            voice(3, SharePolicy::Everyone),
+        ]);
+        let share = |user, channel| ShareInfo {
+            user_id: UserId::new(user).unwrap(),
+            channel_id: ChannelId::new(channel).unwrap(),
+            source: disvoice_protocol::ShareSource::Screen,
+            audio: disvoice_protocol::ShareAudio::Silent,
+        };
+        let sessions = [session(1, Role::Member), session(2, Role::Admin)];
+        let shares = [
+            share(1, 1),
+            share(2, 1),
+            share(2, 2),
+            share(1, 3),
+            share(1, 9),
+        ];
+        let stopped: Vec<u64> = unallowed_shares(&shares, &after, &sessions)
+            .into_iter()
+            .map(UserId::get)
+            .collect();
+        assert_eq!(stopped, [1, 2]);
     }
 
     #[test]

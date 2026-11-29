@@ -53,6 +53,7 @@ async fn a_newcomer_has_no_unread_whatever_the_setting() {
         .await
         .unwrap();
     let count = |channel_id| UnreadCount {
+        mentions: 0,
         channel_id,
         count: 1,
     };

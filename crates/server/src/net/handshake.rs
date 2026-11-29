@@ -172,10 +172,7 @@ async fn admit(
     check_password(settings, request.password).await?;
     let user = log_in(context, request.public_key, request.nickname).await?;
     let (ticket, outbox) = register(context, &user, settings.max_users).await?;
-    let viewer = Viewer {
-        role: user.role,
-        history_floor: user.history_floor,
-    };
+    let viewer = Viewer::new(user.role, user.history_floor);
     // Lu après l'inscription : un changement ultérieur arrive par diffusion.
     let server = crate::view::snapshot_for(context, user.user_id, viewer, ticket.users).await;
     let server = match server {
@@ -210,14 +207,12 @@ async fn register(
     max_users: MaxUsers,
 ) -> Result<(Ticket, mpsc::Receiver<ServerMessage>), ErrorCode> {
     let (outbox, receiver): (Outbox, _) = mpsc::channel(OUTBOX_CAPACITY);
-    let session = OnlineSession {
-        user: OnlineUser {
-            user_id: user.user_id,
-            nickname: user.nickname.clone(),
-            role: user.role,
-        },
-        history_floor: user.history_floor,
+    let user_info = OnlineUser {
+        user_id: user.user_id,
+        nickname: user.nickname.clone(),
+        role: user.role,
     };
+    let session = OnlineSession::new(user_info, user.history_floor);
     let ticket = context
         .hub
         .join(session, outbox, max_users)
@@ -291,6 +286,7 @@ fn counts_as_failure(error: &ErrorCode) -> bool {
         | ErrorCode::ConfigConflict { .. }
         | ErrorCode::DeletionsNotAllowed
         | ErrorCode::ConfigTooLarge
+        | ErrorCode::ShareLimitReached
         | ErrorCode::Internal => false,
     }
 }

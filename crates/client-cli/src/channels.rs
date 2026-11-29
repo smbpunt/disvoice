@@ -9,7 +9,7 @@ use clap::{Subcommand, ValueEnum};
 use disvoice_client_core::{Connection, ServerState};
 use disvoice_protocol::{
     Bitrate, CategoryName, ChannelAudience, ChannelKind, ChannelName, ChannelType, HistoryMode,
-    Position,
+    Position, SharePolicy,
 };
 
 use crate::ServerArgs;
@@ -115,6 +115,34 @@ pub(crate) enum ChannelEdit {
         /// Tous, ou admins seulement.
         audience: AudienceArg,
     },
+    /// Règle qui peut partager son écran dans un canal vocal (F119).
+    SetShare {
+        /// Identifiant du canal vocal.
+        channel: u64,
+        /// Tout le monde, admins seulement, ou personne.
+        share: ShareArg,
+    },
+}
+
+/// Droit de partager d'un canal vocal, en argument.
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub(crate) enum ShareArg {
+    /// Tout le monde.
+    Everyone,
+    /// Les admins seulement.
+    Admins,
+    /// Personne.
+    Nobody,
+}
+
+impl From<ShareArg> for SharePolicy {
+    fn from(share: ShareArg) -> Self {
+        match share {
+            ShareArg::Everyone => SharePolicy::Everyone,
+            ShareArg::Admins => SharePolicy::Admins,
+            ShareArg::Nobody => SharePolicy::Nobody,
+        }
+    }
 }
 
 /// Historique d'un canal, en argument.
@@ -230,6 +258,9 @@ async fn edit_channel(connection: &mut Connection, command: ChannelEdit) -> anyh
         ChannelEdit::SetAudience { channel, audience } => Ok(connection
             .set_channel_audience(id(channel)?, audience.into())
             .await?),
+        ChannelEdit::SetShare { channel, share } => Ok(connection
+            .set_channel_share(id(channel)?, share.into())
+            .await?),
     }
 }
 
@@ -246,7 +277,9 @@ fn print_server(state: &ServerState) {
             .and_then(|id| state.categories().iter().find(|c| c.id == id))
             .map_or_else(|| "—".to_owned(), |c| format!("{} #{}", c.name, c.id));
         let kind = match channel.kind {
-            ChannelKind::Voice { bitrate } => format!("vocal {} kbit/s", bitrate.kbps()),
+            ChannelKind::Voice { bitrate, share } => {
+                format!("vocal {} kbit/s, partage : {share:?}", bitrate.kbps())
+            }
             ChannelKind::Text => "texte".to_owned(),
         };
         let history = match channel.history {

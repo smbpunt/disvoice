@@ -20,7 +20,7 @@ use crate::config::NetworkConfig;
 use crate::hub::{HubHandle, LayoutRevisions};
 use crate::mirror::MirrorLink;
 use crate::storage::Database;
-use crate::voice::VoiceHandle;
+use crate::voice::{MuteRevisions, VoiceHandle};
 
 /// Dépendances partagées par toutes les sessions.
 pub(crate) struct Context {
@@ -37,6 +37,8 @@ pub(crate) struct Context {
     pub(crate) voice: VoiceHandle,
     /// Numéros des dispositions, dans l'ordre des écritures.
     pub(crate) layout_revisions: LayoutRevisions,
+    /// Numéros des coupures de micro, dans l'ordre des écritures.
+    pub(crate) mute_revisions: MuteRevisions,
     /// Horloge.
     pub(crate) clock: Arc<dyn Clock>,
     /// Accepteur TLS.

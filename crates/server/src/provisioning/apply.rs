@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use disvoice_protocol::{
     Bitrate, CategoryId, CategoryInfo, ChannelId, ChannelInfo, Position, PublicKey, Role,
-    ServerName, Timestamp, UserId,
+    ServerName, Timestamp, UserId, VideoBitrate,
 };
 
 use crate::administration::{LimitsWriter, SettingsWriter};
@@ -64,6 +64,8 @@ pub(crate) struct Effects {
     pub(crate) max_users: Option<MaxUsers>,
     /// Nouveau débit par défaut.
     pub(crate) default_bitrate: Option<Bitrate>,
+    /// Nouveau plafond de débit d'un partage d'écran (F125).
+    pub(crate) share_max_bitrate: Option<VideoBitrate>,
     /// Clés entrées dans les admins ou sorties, et leur nouveau rôle.
     pub(crate) roles: Vec<(PublicKey, Role)>,
     /// Bannissements posés ou prolongés.
@@ -150,6 +152,10 @@ fn execute<S: ConfigWriter>(
             store.set_default_bitrate(*to)?;
             effects.default_bitrate = Some(*to);
         }
+        Change::SetShareMaxBitrate { to, .. } => {
+            store.set_share_max_bitrate(*to)?;
+            effects.share_max_bitrate = Some(*to);
+        }
         Change::SetNetwork(_) => return Err(ApplyError::NetworkChange),
         Change::AddAdmin(_) | Change::RemoveAdmin(_) | Change::Ban(_) | Change::Unban(_) => {
             execute_access(store, change, stamp, effects)?;
@@ -205,6 +211,7 @@ fn execute_access<S: ConfigWriter>(
         Change::RenameServer { .. }
         | Change::SetMaxUsers { .. }
         | Change::SetDefaultBitrate { .. }
+        | Change::SetShareMaxBitrate { .. }
         | Change::SetNetwork(_)
         | Change::CreateCategory { .. }
         | Change::RenameCategory { .. }

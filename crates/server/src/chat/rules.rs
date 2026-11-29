@@ -47,6 +47,7 @@ mod tests {
 
     fn message(id: u64) -> ChatMessage {
         ChatMessage {
+            mentions: disvoice_protocol::MentionSet::none(),
             id: MessageId::new(id).unwrap(),
             channel_id: ChannelId::new(1).unwrap(),
             author_id: UserId::new(1).unwrap(),

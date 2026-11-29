@@ -11,6 +11,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0001_initial.sql"),
     include_str!("../../migrations/0002_channel_policies.sql"),
     include_str!("../../migrations/0003_keys_and_settings.sql"),
+    include_str!("../../migrations/0004_voice_and_mentions.sql"),
 ];
 
 /// Applique les migrations manquantes, chacune dans sa transaction.
@@ -37,6 +38,9 @@ fn migrate_to(connection: &mut Connection, target: usize) -> rusqlite::Result<()
 pub(crate) fn latest_version() -> i64 {
     i64::try_from(MIGRATIONS.len()).unwrap_or(i64::MAX)
 }
+
+#[cfg(test)]
+mod tests_0004;
 
 #[cfg(test)]
 mod tests {

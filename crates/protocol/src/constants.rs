@@ -2,7 +2,7 @@
 
 /// Version du protocole. Le client l'annonce dans `auth` ; le serveur refuse
 /// une version différente de la sienne.
-pub const PROTOCOL_VERSION: u32 = 2;
+pub const PROTOCOL_VERSION: u32 = 3;
 
 /// Port TCP par défaut du WebSocket TLS (signalisation et chat).
 pub const DEFAULT_WEBSOCKET_PORT: u16 = 7443;
@@ -52,6 +52,26 @@ pub const MAX_BITRATE_KBPS: u32 = 128;
 
 /// Débit audio par défaut d'un canal vocal, en kbit/s (F26).
 pub const DEFAULT_BITRATE_KBPS: u32 = 64;
+
+/// Débit minimal d'un partage d'écran, en kbit/s (F125).
+pub const MIN_VIDEO_BITRATE_KBPS: u32 = 1_000;
+
+/// Débit maximal d'un partage d'écran que le plafond du serveur peut
+/// autoriser, en kbit/s (F125).
+pub const MAX_VIDEO_BITRATE_KBPS: u32 = 20_000;
+
+/// Plafond par défaut du débit d'un partage d'écran, en kbit/s (F125).
+pub const DEFAULT_VIDEO_BITRATE_KBPS: u32 = 8_000;
+
+/// Nombre maximal de partages d'écran en même temps dans un canal (F118).
+pub const MAX_SHARES_PER_CHANNEL: usize = 3;
+
+/// Nombre maximal d'utilisateurs mentionnés par un message (F112) : au-delà,
+/// les pseudos suivants restent du texte.
+pub const MAX_MENTIONS: usize = 50;
+
+/// Mot qui mentionne tous les lecteurs d'un canal, après `@` (F114).
+pub const EVERYONE_MENTION: &str = "tous";
 
 /// Durée maximale d'un bannissement temporaire, en secondes (10 ans).
 /// Au-delà, il faut un bannissement définitif.

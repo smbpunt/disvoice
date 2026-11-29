@@ -153,17 +153,20 @@ pub(crate) fn channel_table(channel: &ChannelEntry, style: Style, header: &str) 
     table
 }
 
-/// Écrit type, débit, historique et accès d'un canal.
+/// Écrit type, débit, droit de partager, historique et accès d'un canal.
 pub(crate) fn apply_channel_settings(table: &mut Table, settings: &ChannelSettings, style: Style) {
     let kind = Value::from(word::channel_type_word(settings.kind.channel_type()));
     set_field(table, word::TYPE, kind, comments::CHANNEL_TYPE, style);
     match settings.kind {
-        ChannelKind::Voice { bitrate } => {
+        ChannelKind::Voice { bitrate, share } => {
             let kbps = Value::from(i64::from(bitrate.kbps()));
             set_field(table, word::BITRATE, kbps, comments::CHANNEL_BITRATE, style);
+            let share = Value::from(word::share_word(share));
+            set_field(table, word::SHARE, share, comments::CHANNEL_SHARE, style);
         }
         ChannelKind::Text => {
             table.remove(word::BITRATE);
+            table.remove(word::SHARE);
         }
     }
     let history = Value::from(word::history_word(settings.history));

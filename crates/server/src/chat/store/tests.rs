@@ -1,5 +1,6 @@
 //! Chaque scénario tourne sur les deux stockages : mémoire et SQLite.
 
+mod mentions;
 mod policies;
 
 use disvoice_protocol::{
@@ -12,8 +13,11 @@ use crate::layout::{ChannelDraft, ChannelWriter};
 use crate::storage::SqliteStore;
 use crate::storage::memory::MemoryStore;
 
-trait Store: ChannelLookup + MessageReader + MessageWriter + ReadStateStore {}
-impl<S: ChannelLookup + MessageReader + MessageWriter + ReadStateStore> Store for S {}
+trait Store: ChannelLookup + MessageReader + MessageWriter + ReadStateStore + MentionDirectory {}
+impl<S> Store for S where
+    S: ChannelLookup + MessageReader + MessageWriter + ReadStateStore + MentionDirectory
+{
+}
 
 trait Setup: Store + UserWriter + ChannelWriter {}
 impl<S: Store + UserWriter + ChannelWriter> Setup for S {}
@@ -61,10 +65,7 @@ fn prepare<S: Setup>(store: &mut S) -> (UserId, UserId, ChannelId, ChannelId) {
 }
 
 fn viewer(role: Role, floor: HistoryFloor) -> Viewer {
-    Viewer {
-        role,
-        history_floor: floor,
-    }
+    Viewer::new(role, floor)
 }
 
 fn member(user_id: UserId) -> Requester {
@@ -161,7 +162,11 @@ fn unread_counts_follow_mark_read<S: Setup>(mut store: S) {
         .collect();
     post(&mut store, member(bob), channel, "de bob");
     let elsewhere = post(&mut store, member(alice), other, "ailleurs").id;
-    let count = |channel_id, count| UnreadCount { channel_id, count };
+    let count = |channel_id, count| UnreadCount {
+        channel_id,
+        count,
+        mentions: 0,
+    };
     let none = HistoryFloor::default();
     assert_eq!(
         store.unread_counts(bob, none).unwrap(),

@@ -18,6 +18,7 @@ use crate::clock::{Clock, SystemClock};
 use crate::config::{Config, NetworkConfig, PublicAudioAddress, diff};
 use crate::hub::LayoutRevisions;
 use crate::mirror::{self, BootContext, Booted, MirrorLink, MirrorPaths, MirrorTask};
+use crate::moderation::MuteStore;
 use crate::net::tls::{TlsError, TlsIdentity};
 use crate::net::{Context, listener};
 use crate::provisioning::{BACKUP_DIR, ProvisioningError, Stamp, apply_changes, read_state};
@@ -316,14 +317,20 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
     let (tcp, local_addr) = bind_websocket(&network, &fingerprint).await?;
     let (udp, announced) = bind_audio(&network).await?;
     let layout = prepared.database.call(|store| store.layout()).await??;
+    let muted = prepared
+        .database
+        .call(|store| store.muted_users())
+        .await??;
     let hub = crate::hub::spawn(&layout);
-    let (voice, voice_task) = crate::voice::spawn(udp, announced, hub.clone())?;
+    let muted = muted.into_iter().collect();
+    let (voice, voice_task) = crate::voice::spawn(udp, announced, hub.clone(), muted)?;
     let (attempts, attempt_queue) = mpsc::channel(ATTEMPT_QUEUE);
     let (link, mirror) = link_mirror(mirror);
     let context = Arc::new(Context {
         hub,
         voice,
         layout_revisions: revisions,
+        mute_revisions: crate::voice::MuteRevisions::default(),
         tls: prepared.tls.acceptor()?,
         database: prepared.database,
         data_dir: options.data_dir,

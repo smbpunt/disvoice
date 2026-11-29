@@ -1,16 +1,21 @@
-//! Modération (F41, F90, tableau des rôles) : expulsion, bannissement et
-//! débannissement par identité, promotion et rétrogradation. Réservée aux
-//! admins.
+//! Modération (F41, F90, F108, tableau des rôles) : expulsion,
+//! bannissement et débannissement par identité, promotion et
+//! rétrogradation, micro coupé conservé par clé. Réservée aux admins.
 
 mod store;
 
-use disvoice_protocol::{BanDuration, DisconnectReason, ErrorCode, PublicKey, Role, UserId};
+use disvoice_protocol::{
+    BanDuration, DisconnectReason, ErrorCode, PublicKey, Role, ServerMute, UserId,
+};
 
-pub(crate) use store::{AdminKeys, BanList, BanRecord, BanWriter, KeyBan, UserDirectory};
+pub(crate) use store::{
+    AdminKeys, BanList, BanRecord, BanWriter, KeyBan, MuteStore, UserDirectory,
+};
 
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
-use crate::rights::{Action, authorize};
+use crate::rights::{self, Action, authorize};
+use crate::voice::Moderation;
 use store::{BanTerms, ModerationError};
 
 impl From<ModerationError> for ErrorCode {
@@ -104,6 +109,34 @@ pub(crate) async fn unban(
         caller.user_id
     );
     Ok(())
+}
+
+/// `server_mute` (F108, F109) : coupe ou rétablit le micro d'un utilisateur,
+/// connecté ou non ; la coupure est conservée par clé et appliquée par le
+/// relais, qui jette sa voix. `server_mute_changed` est diffusé à tous. On
+/// ne se coupe ni ne se rétablit soi-même (`forbidden`).
+pub(crate) async fn server_mute(
+    context: &Context,
+    caller: Caller,
+    target: UserId,
+    state: ServerMute,
+) -> Result<(), ErrorCode> {
+    rights::authorize_voice_moderation(caller.role, caller.user_id, target)?;
+    let now = context.clock.now();
+    let revisions = context.mute_revisions.clone();
+    // Numérotée dans le thread de la base, juste après l'écriture : le
+    // relais applique les ordres dans l'ordre des écritures, et annonce
+    // lui-même `server_mute_changed`.
+    let revision = context
+        .database
+        .call(move |db| store::server_mute(db, target, state, now).map(|()| revisions.next()))
+        .await
+        .map_err(internal)??;
+    tracing::info!("micro de {target} : {state:?} par {}", caller.user_id);
+    context
+        .voice
+        .moderate(Moderation::Mute(target, state, revision))
+        .await
 }
 
 /// `set_role` : la clé de la cible entre dans les admins ou en sort, puis

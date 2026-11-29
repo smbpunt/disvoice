@@ -9,7 +9,7 @@ use disvoice_client_core::Connection;
 use disvoice_protocol::{
     BanDuration, Bitrate, CategoryId, CategoryName, ChannelAudience, ChannelName, ChannelType,
     ConfigRevision, ConfigText, DeletionPolicy, ErrorCode, HistoryMode, MessageBody, Position,
-    PublicKey, Role, ServerMessage, ServerName, ServerPassword,
+    PublicKey, Role, ServerMessage, ServerMute, ServerName, ServerPassword, SharePolicy,
 };
 use support::{rejection, wait_for};
 
@@ -75,6 +75,13 @@ async fn try_every_admin_action(
                 .await,
         ),
         rejection(member.set_server_password(None).await),
+        // V1.2 : modération vocale (F108, F110, F111), droit de partager
+        // (F119), arrêt du partage d'un autre (F124).
+        rejection(member.server_mute(target, ServerMute::Muted).await),
+        rejection(member.move_voice(target, channel).await),
+        rejection(member.remove_from_voice(target).await),
+        rejection(member.set_channel_share(channel, SharePolicy::Nobody).await),
+        rejection(member.stop_share(target).await),
     ]
 }
 
@@ -95,7 +102,7 @@ async fn member_is_forbidden_every_admin_action() {
 
     let key = admin.identity.public_key();
     let refusals = try_every_admin_action(&mut member, &chief, key).await;
-    assert_eq!(refusals.len(), 22);
+    assert_eq!(refusals.len(), 27);
     assert!(
         refusals.iter().all(|code| *code == ErrorCode::Forbidden),
         "{refusals:?}"

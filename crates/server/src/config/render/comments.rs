@@ -35,9 +35,11 @@ pub(crate) const HEADER: &str = "\
 # - [[categories]] : id, name ; chaque bloc [[categories.channels]] qui suit
 #   ajoute un canal à cette catégorie ;
 # - champs d'un canal : id, name, type (\"voice\" ou \"text\"), bitrate_kbps
-#   (vocal seulement, 32 à 128 ; absent : débit par défaut), history
-#   (\"since_join\" ou \"full\" ; absent : \"since_join\"), audience
-#   (\"everyone\" ou \"admins\" ; absent : \"everyone\").
+#   (vocal seulement, 32 à 128 ; absent : débit par défaut), share (vocal
+#   seulement : \"everyone\", \"admins\" ou \"nobody\" ; absent :
+#   \"everyone\"), history (\"since_join\" ou \"full\" ; absent :
+#   \"since_join\"), audience (\"everyone\" ou \"admins\" ; absent :
+#   \"everyone\").
 #
 # Syntaxe TOML : « # » commence un commentaire, un texte s'écrit entre
 # guillemets, un nombre sans guillemets, une liste entre crochets.
@@ -51,6 +53,8 @@ pub(crate) const MAX_USERS: &str = "Nombre maximum d'utilisateurs connectés en 
      Au-delà, les nouvelles connexions sont refusées.";
 pub(crate) const DEFAULT_BITRATE: &str =
     "Débit audio par défaut des canaux vocaux, en kbit/s, de 32 à 128.";
+pub(crate) const SHARE_MAX_BITRATE: &str = "Débit maximal d'un partage d'écran, en kbit/s, de 1000 à 20000 ; au-delà, le\n\
+     serveur ignore le surplus. Appliqué à chaud.";
 pub(crate) const ADMINS: &str = "Clés publiques des admins : 64 caractères hexadécimaux chacune, affichées\n\
      dans l'onglet Identité du client. Retirer le dernier admin est refusé.";
 
@@ -81,6 +85,8 @@ pub(crate) const CATEGORY_NAME: &str = "Nom de la catégorie, de 1 à 64 caract�
 pub(crate) const CHANNEL_TYPE: &str =
     "« voice » : canal vocal, avec son chat ; « text » : canal texte seul.";
 pub(crate) const CHANNEL_BITRATE: &str = "Débit audio de ce canal vocal, en kbit/s, de 32 à 128.";
+pub(crate) const CHANNEL_SHARE: &str = "Qui peut partager son écran dans ce canal vocal : « everyone » (tout le\n\
+     monde), « admins » (admins seulement) ou « nobody » (personne).";
 pub(crate) const CHANNEL_HISTORY: &str = "« since_join » : chacun ne lit que les messages postés depuis son arrivée ;\n\
      « full » : tout l'historique est lisible.";
 pub(crate) const CHANNEL_AUDIENCE: &str =

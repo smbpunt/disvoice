@@ -6,11 +6,12 @@
 mod roster;
 mod scope;
 
-use disvoice_protocol::{DisconnectReason, OnlineUser, Role, ServerMessage, UserId};
+use disvoice_protocol::{ChannelId, DisconnectReason, OnlineUser, Role, ServerMessage, UserId};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::config::MaxUsers;
 use crate::server_info::Layout;
+use roster::GuestChange;
 use roster::Roster;
 pub(crate) use roster::{OnlineSession, Outbox, ServerFull};
 pub(crate) use scope::{LayoutRevision, LayoutRevisions, Scope};
@@ -45,6 +46,14 @@ enum Command {
     SetRole {
         user_id: UserId,
         role: Role,
+    },
+    SetGuest {
+        user_id: UserId,
+        change: GuestChange,
+    },
+    SessionOf {
+        user_id: UserId,
+        reply: oneshot::Sender<Option<OnlineSession>>,
     },
     Broadcast {
         scope: Scope,
@@ -106,6 +115,45 @@ impl HubHandle {
     /// Change le rôle d'un utilisateur en ligne et le diffuse à tous.
     pub(crate) async fn set_role(&self, user_id: UserId, role: Role) -> Result<(), HubClosed> {
         self.send(Command::SetRole { user_id, role }).await
+    }
+
+    /// Invite `user_id` dans ce canal réservé (F110) : il en voit le vocal
+    /// jusqu'à `leave_guest`.
+    pub(crate) async fn enter_guest(
+        &self,
+        user_id: UserId,
+        channel: ChannelId,
+    ) -> Result<(), HubClosed> {
+        let command = Command::SetGuest {
+            user_id,
+            change: GuestChange::Enter(channel),
+        };
+        self.send(command).await
+    }
+
+    /// Fin de l'invitation de `user_id` dans `channel`, s'il y est encore
+    /// invité : il reçoit la disposition sans ce canal.
+    pub(crate) async fn leave_guest(
+        &self,
+        user_id: UserId,
+        channel: ChannelId,
+    ) -> Result<(), HubClosed> {
+        let command = Command::SetGuest {
+            user_id,
+            change: GuestChange::Leave(channel),
+        };
+        self.send(command).await
+    }
+
+    /// Session en ligne de cet utilisateur, avec son rôle et son invitation
+    /// à jour.
+    pub(crate) async fn session_of(
+        &self,
+        user_id: UserId,
+    ) -> Result<Option<OnlineSession>, HubClosed> {
+        let (reply, response) = oneshot::channel();
+        self.send(Command::SessionOf { user_id, reply }).await?;
+        response.await.map_err(|_| HubClosed)
     }
 
     /// Diffuse un événement aux sessions admises par `scope`.
@@ -204,6 +252,11 @@ fn handle(roster: &mut Roster, command: Command) {
                 roster.broadcast(None, &ServerMessage::RoleChanged { user_id, role });
             }
         }
+        Command::SetGuest { user_id, change } => roster.set_guest(user_id, change),
+        Command::SessionOf { user_id, reply } => {
+            // Le demandeur a pu abandonner.
+            let _ = reply.send(roster.session_of(user_id));
+        }
         Command::Broadcast { scope, message } => roster.broadcast_to(scope, &message),
         Command::Layout(layout, revision) => roster.publish_layout(&layout, revision),
         Command::SendTo { user_id, message } => roster.send_to(user_id, message),
@@ -261,118 +314,4 @@ fn handle_join(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::rights::HistoryFloor;
-    use disvoice_protocol::Nickname;
-
-    fn user(id: u64) -> OnlineUser {
-        OnlineUser {
-            user_id: UserId::new(id).unwrap(),
-            nickname: Nickname::new(format!("user{id}")).unwrap(),
-            role: Role::Member,
-        }
-    }
-
-    fn session(id: u64) -> OnlineSession {
-        OnlineSession {
-            user: user(id),
-            history_floor: HistoryFloor::default(),
-        }
-    }
-
-    fn hub() -> HubHandle {
-        spawn(&Layout::default())
-    }
-
-    fn limit(value: u32) -> MaxUsers {
-        MaxUsers::new(value).unwrap()
-    }
-
-    #[tokio::test]
-    async fn join_broadcasts_and_respects_max_users() {
-        let hub = hub();
-        let (first_tx, mut first_rx) = mpsc::channel(8);
-        let ticket = hub
-            .join(session(1), first_tx, limit(2))
-            .await
-            .unwrap()
-            .unwrap();
-        assert_eq!(ticket.users, vec![user(1)]);
-        let (second_tx, _second_rx) = mpsc::channel(8);
-        let ticket = hub
-            .join(session(2), second_tx, limit(2))
-            .await
-            .unwrap()
-            .unwrap();
-        assert_eq!(ticket.users.len(), 2);
-        assert_eq!(
-            first_rx.recv().await,
-            Some(ServerMessage::UserConnected { user: user(2) })
-        );
-        let (third_tx, _third_rx) = mpsc::channel(8);
-        assert!(matches!(
-            hub.join(session(3), third_tx, limit(2)).await,
-            Ok(Err(ServerFull))
-        ));
-        assert_eq!(hub.sessions().await.unwrap(), [session(1), session(2)]);
-        // Limite relevée à chaud : la connexion suivante passe ; abaissée,
-        // elle ne déconnecte personne mais refuse les suivantes.
-        let (third_tx, _third_rx) = mpsc::channel(8);
-        assert!(
-            hub.join(session(3), third_tx, limit(3))
-                .await
-                .unwrap()
-                .is_ok()
-        );
-        let (fourth_tx, _fourth_rx) = mpsc::channel(8);
-        let refused = hub.join(session(4), fourth_tx, limit(1)).await;
-        assert!(matches!(refused, Ok(Err(ServerFull))));
-        assert_eq!(hub.sessions().await.unwrap().len(), 3);
-    }
-
-    #[tokio::test]
-    async fn new_session_replaces_old_one() {
-        let hub = hub();
-        let (old_tx, mut old_rx) = mpsc::channel(8);
-        let old = hub
-            .join(session(1), old_tx, limit(1))
-            .await
-            .unwrap()
-            .unwrap();
-        let (new_tx, mut new_rx) = mpsc::channel(8);
-        let new = hub
-            .join(session(1), new_tx, limit(1))
-            .await
-            .unwrap()
-            .unwrap();
-        let reason = DisconnectReason::SessionReplaced;
-        assert_eq!(
-            old_rx.recv().await,
-            Some(ServerMessage::Disconnected { reason })
-        );
-        // Le départ tardif de l'ancienne session ne retire pas la nouvelle.
-        hub.leave(user(1).user_id, old.serial).await.unwrap();
-        hub.set_role(user(1).user_id, Role::Admin).await.unwrap();
-        let expected = ServerMessage::RoleChanged {
-            user_id: user(1).user_id,
-            role: Role::Admin,
-        };
-        assert_eq!(new_rx.recv().await, Some(expected));
-        assert_ne!(old.serial, new.serial);
-    }
-
-    #[tokio::test]
-    async fn shutdown_disconnects_everyone() {
-        let hub = hub();
-        let (tx, mut rx) = mpsc::channel(8);
-        hub.join(session(1), tx, limit(2)).await.unwrap().unwrap();
-        hub.shutdown().await.unwrap();
-        let reason = DisconnectReason::ServerShutdown;
-        assert_eq!(
-            rx.recv().await,
-            Some(ServerMessage::Disconnected { reason })
-        );
-        assert_eq!(rx.recv().await, None);
-    }
-}
+mod tests;

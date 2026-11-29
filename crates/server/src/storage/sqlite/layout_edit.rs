@@ -52,12 +52,12 @@ impl CategoryWriter for SqliteStore {
 
 impl ChannelWriter for SqliteStore {
     fn insert_channel(&mut self, draft: &ChannelDraft) -> Result<ChannelId, StoreError> {
-        let (kind, bitrate) = kind_to_sql(draft.kind);
+        let (kind, bitrate, share) = kind_to_sql(draft.kind);
         let category = draft.category_id.map(id_to_sql).transpose()?;
         self.connection.execute(
             "INSERT INTO channels (category_id, name, kind, bitrate_kbps, position, history,
-                                   audience)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                                   audience, share)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![
                 category,
                 draft.name.as_str(),
@@ -65,7 +65,8 @@ impl ChannelWriter for SqliteStore {
                 bitrate,
                 position_to_sql(draft.position),
                 history_to_sql(draft.history),
-                audience_to_sql(draft.audience)
+                audience_to_sql(draft.audience),
+                share
             ],
         )?;
         id_from_sql(self.connection.last_insert_rowid())
@@ -74,11 +75,12 @@ impl ChannelWriter for SqliteStore {
     fn save_channels(&mut self, channels: &[ChannelInfo]) -> Result<(), StoreError> {
         let transaction = self.connection.savepoint()?;
         for channel in channels {
-            let (kind, bitrate) = kind_to_sql(channel.kind);
+            let (kind, bitrate, share) = kind_to_sql(channel.kind);
             let category = channel.category_id.map(id_to_sql).transpose()?;
             transaction.execute(
                 "UPDATE channels SET category_id = ?2, name = ?3, kind = ?4,
-                 bitrate_kbps = ?5, position = ?6, history = ?7, audience = ?8 WHERE id = ?1",
+                 bitrate_kbps = ?5, position = ?6, history = ?7, audience = ?8, share = ?9
+                 WHERE id = ?1",
                 params![
                     id_to_sql(channel.id)?,
                     category,
@@ -87,7 +89,8 @@ impl ChannelWriter for SqliteStore {
                     bitrate,
                     position_to_sql(channel.position),
                     history_to_sql(channel.history),
-                    audience_to_sql(channel.audience)
+                    audience_to_sql(channel.audience),
+                    share
                 ],
             )?;
         }
@@ -120,6 +123,7 @@ mod tests {
             name: ChannelName::new("vocal").unwrap(),
             kind: ChannelKind::Voice {
                 bitrate: Bitrate::DEFAULT,
+                share: disvoice_protocol::SharePolicy::Everyone,
             },
             position: Position(0),
             history: HistoryMode::default(),
@@ -130,6 +134,7 @@ mod tests {
         assert_eq!(info.id, channel);
         info.kind = ChannelKind::Voice {
             bitrate: Bitrate::from_kbps(128).unwrap(),
+            share: disvoice_protocol::SharePolicy::Admins,
         };
         info.category_id = None;
         info.history = HistoryMode::Full;

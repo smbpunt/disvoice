@@ -241,7 +241,11 @@ async fn unread_counts_are_kept_per_channel() {
         .connect(server.local_addr(), "bob", None)
         .await
         .unwrap();
-    let unread = |channel_id, count| UnreadCount { channel_id, count };
+    let unread = |channel_id, count| UnreadCount {
+        mentions: 0,
+        channel_id,
+        count,
+    };
     assert_eq!(
         bob.welcome().server.unread,
         [unread(channels[0].id, 3), unread(channels[1].id, 1)]

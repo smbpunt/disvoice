@@ -2,7 +2,9 @@
 //! Les sessions ouvertes restent connectées ; les nouvelles voient le
 //! nouveau nom dans `hello` et doivent fournir le nouveau mot de passe.
 
-use disvoice_protocol::{Bitrate, ErrorCode, ServerMessage, ServerName, ServerPassword};
+use disvoice_protocol::{
+    Bitrate, ErrorCode, ServerMessage, ServerName, ServerPassword, VideoBitrate,
+};
 
 use crate::auth::password::{self, PasswordDigest};
 use crate::config::MaxUsers;
@@ -28,6 +30,8 @@ pub(crate) trait LimitsWriter {
     fn set_max_users(&mut self, max_users: MaxUsers) -> Result<(), StoreError>;
     /// Enregistre le débit des nouveaux canaux vocaux.
     fn set_default_bitrate(&mut self, bitrate: Bitrate) -> Result<(), StoreError>;
+    /// Enregistre le plafond de débit d'un partage d'écran (F125).
+    fn set_share_max_bitrate(&mut self, bitrate: VideoBitrate) -> Result<(), StoreError>;
 }
 
 /// `set_server_name` : enregistre puis diffuse `server_renamed`.
@@ -115,9 +119,16 @@ mod tests {
         let (max_users, bitrate) = (MaxUsers::new(3).unwrap(), Bitrate::from_kbps(96).unwrap());
         store.set_max_users(max_users).unwrap();
         store.set_default_bitrate(bitrate).unwrap();
+        let video = VideoBitrate::from_kbps(6000).unwrap();
+        assert_eq!(
+            store.server_settings().unwrap().share_max_bitrate,
+            VideoBitrate::DEFAULT
+        );
+        store.set_share_max_bitrate(video).unwrap();
         let settings = store.server_settings().unwrap();
         assert_eq!(settings.max_users, max_users);
         assert_eq!(settings.default_bitrate, bitrate);
+        assert_eq!(settings.share_max_bitrate, video);
     }
 
     #[test]

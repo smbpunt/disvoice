@@ -2,7 +2,7 @@
 
 use disvoice_protocol::{
     Bitrate, CategoryInfo, CategoryName, ChannelAudience, ChannelInfo, ChannelKind, ChannelName,
-    HistoryMode, Position,
+    HistoryMode, Position, SharePolicy,
 };
 use rusqlite::{Connection, params};
 
@@ -19,17 +19,22 @@ fn position_from_sql(value: i64) -> Result<Position, StoreError> {
     decode(u32::try_from(value)).map(Position)
 }
 
-pub(super) fn kind_to_sql(kind: ChannelKind) -> (&'static str, Option<u32>) {
+/// Colonnes `kind`, `bitrate_kbps` et `share` d'un canal ; un canal texte
+/// garde le droit de partager par défaut, sans effet.
+pub(super) fn kind_to_sql(kind: ChannelKind) -> (&'static str, Option<u32>, &'static str) {
     match kind {
-        ChannelKind::Voice { bitrate } => ("voice", Some(bitrate.kbps())),
-        ChannelKind::Text => ("text", None),
+        ChannelKind::Voice { bitrate, share } => {
+            ("voice", Some(bitrate.kbps()), share_to_sql(share))
+        }
+        ChannelKind::Text => ("text", None, share_to_sql(SharePolicy::default())),
     }
 }
 
-fn kind_from_sql(kind: &str, bitrate: Option<u32>) -> Result<ChannelKind, StoreError> {
+fn kind_from_sql(kind: &str, bitrate: Option<u32>, share: &str) -> Result<ChannelKind, StoreError> {
     match (kind, bitrate) {
         ("voice", Some(kbps)) => Ok(ChannelKind::Voice {
             bitrate: decode(Bitrate::from_kbps(kbps))?,
+            share: share_from_sql(share)?,
         }),
         ("text", None) => Ok(ChannelKind::Text),
         (other, _) => Err(StoreError::Corrupt(format!(
@@ -70,8 +75,28 @@ pub(super) fn audience_from_sql(text: &str) -> Result<ChannelAudience, StoreErro
     }
 }
 
+/// Droit de partager tel qu'écrit dans la colonne `channels.share`.
+fn share_to_sql(share: SharePolicy) -> &'static str {
+    match share {
+        SharePolicy::Everyone => "everyone",
+        SharePolicy::Admins => "admins",
+        SharePolicy::Nobody => "nobody",
+    }
+}
+
+fn share_from_sql(text: &str) -> Result<SharePolicy, StoreError> {
+    match text {
+        "everyone" => Ok(SharePolicy::Everyone),
+        "admins" => Ok(SharePolicy::Admins),
+        "nobody" => Ok(SharePolicy::Nobody),
+        other => Err(StoreError::Corrupt(format!(
+            "droit de partager inconnu : {other}"
+        ))),
+    }
+}
+
 /// Ligne lue dans `channels` : identifiant, catégorie, nom, type, débit,
-/// position, historique, accès.
+/// position, historique, accès, droit de partager.
 type ChannelRow = (
     i64,
     Option<i64>,
@@ -81,15 +106,16 @@ type ChannelRow = (
     i64,
     String,
     String,
+    String,
 );
 
 fn channel_from_row(row: ChannelRow) -> Result<ChannelInfo, StoreError> {
-    let (id, category, name, kind, bitrate, position, history, audience) = row;
+    let (id, category, name, kind, bitrate, position, history, audience, share) = row;
     Ok(ChannelInfo {
         id: id_from_sql(id)?,
         category_id: category.map(id_from_sql).transpose()?,
         name: decode(ChannelName::new(name))?,
-        kind: kind_from_sql(&kind, bitrate)?,
+        kind: kind_from_sql(&kind, bitrate, &share)?,
         position: position_from_sql(position)?,
         history: history_from_sql(&history)?,
         audience: audience_from_sql(&audience)?,
@@ -102,16 +128,17 @@ fn insert_channels(
     channels: &[NewChannel],
 ) -> Result<(), StoreError> {
     for (index, channel) in channels.iter().enumerate() {
-        let (kind, bitrate) = kind_to_sql(channel.kind);
+        let (kind, bitrate, share) = kind_to_sql(channel.kind);
         connection.execute(
-            "INSERT INTO channels (category_id, name, kind, bitrate_kbps, position)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
+            "INSERT INTO channels (category_id, name, kind, bitrate_kbps, position, share)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![
                 category,
                 channel.name.as_str(),
                 kind,
                 bitrate,
-                position_to_sql(index)?
+                position_to_sql(index)?,
+                share
             ],
         )?;
     }
@@ -161,7 +188,7 @@ impl SqliteStore {
     fn channels(&self) -> Result<Vec<ChannelInfo>, StoreError> {
         let mut statement = self.connection.prepare(
             "SELECT c.id, c.category_id, c.name, c.kind, c.bitrate_kbps, c.position,
-                    c.history, c.audience
+                    c.history, c.audience, c.share
              FROM channels c LEFT JOIN categories k ON k.id = c.category_id
              ORDER BY k.position IS NOT NULL, k.position, k.id, c.position, c.id",
         )?;
@@ -175,6 +202,7 @@ impl SqliteStore {
                 row.get(5)?,
                 row.get(6)?,
                 row.get(7)?,
+                row.get(8)?,
             ))
         })?;
         rows.map(|row| channel_from_row(row?)).collect()
@@ -207,6 +235,7 @@ mod tests {
         let store = SqliteStore::open_in_memory().unwrap();
         let voice = ChannelKind::Voice {
             bitrate: Bitrate::from_kbps(96).unwrap(),
+            share: SharePolicy::Nobody,
         };
         let layout = InitialLayout {
             channels: vec![channel("accueil", ChannelKind::Text)],

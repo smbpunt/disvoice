@@ -1,6 +1,6 @@
 //! Réglages du serveur, premier démarrage et jeton admin.
 
-use disvoice_protocol::{AdminToken, Bitrate, ServerName, Timestamp, UserId};
+use disvoice_protocol::{AdminToken, Bitrate, ServerName, Timestamp, UserId, VideoBitrate};
 use rusqlite::{OptionalExtension, params};
 
 use super::layout::insert_layout;
@@ -44,20 +44,30 @@ impl BootstrapStore for SqliteStore {
     }
 }
 
-type SettingsRow = (String, Option<String>, u32, u32);
+type SettingsRow = (String, Option<String>, u32, u32, u32);
 
 impl SettingsStore for SqliteStore {
     fn server_settings(&self) -> Result<ServerSettings, StoreError> {
         let row: Option<SettingsRow> = self
             .connection
             .query_row(
-                "SELECT name, password_hash, max_users, default_bitrate_kbps
+                "SELECT name, password_hash, max_users, default_bitrate_kbps,
+                        share_max_bitrate_kbps
                  FROM settings WHERE id = 1",
                 [],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+                |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                    ))
+                },
             )
             .optional()?;
-        let (name, password, max_users, default_bitrate) = row.ok_or(StoreError::NotInitialized)?;
+        let (name, password, max_users, default_bitrate, share_max_bitrate) =
+            row.ok_or(StoreError::NotInitialized)?;
         Ok(ServerSettings {
             name: decode(ServerName::new(name))?,
             password: password
@@ -66,6 +76,7 @@ impl SettingsStore for SqliteStore {
                 .map_err(|error| StoreError::Corrupt(error.to_string()))?,
             max_users: decode(MaxUsers::new(max_users))?,
             default_bitrate: decode(Bitrate::from_kbps(default_bitrate))?,
+            share_max_bitrate: decode(VideoBitrate::from_kbps(share_max_bitrate))?,
         })
     }
 }

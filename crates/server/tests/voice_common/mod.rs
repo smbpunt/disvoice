@@ -52,6 +52,29 @@ pub async fn start_with_admin(admin: &Client) -> VoiceServer {
     launch(config_with_admin(admin, CHANNELS)).await
 }
 
+impl VoiceServer {
+    /// Arrête le serveur puis le redémarre sur la même base (nouveaux
+    /// ports) ; les canaux gardent leurs identifiants.
+    pub async fn restart(self, admin: &Client) -> VoiceServer {
+        let VoiceServer {
+            server,
+            data,
+            lobby,
+            other,
+            text,
+        } = self;
+        server.shutdown().await;
+        let server = start_server(config_with_admin(admin, CHANNELS), data.path()).await;
+        VoiceServer {
+            server,
+            data,
+            lobby,
+            other,
+            text,
+        }
+    }
+}
+
 async fn launch(config: disvoice_server::Config) -> VoiceServer {
     let data = tempfile::tempdir().unwrap();
     let server = start_server(config, data.path()).await;
@@ -169,7 +192,18 @@ pub struct Speaker {
 impl Speaker {
     /// Connecte un client et le fait entrer dans `channel`.
     pub async fn join(server: &VoiceServer, nickname: &str, channel: ChannelId) -> Self {
-        let mut member = Member::connect(server, nickname).await;
+        Self::join_as(server, Client::new(), nickname, channel).await
+    }
+
+    /// Connecte ce client (un admin, une identité qui revient) et le fait
+    /// entrer dans `channel`.
+    pub async fn join_as(
+        server: &VoiceServer,
+        client: Client,
+        nickname: &str,
+        channel: ChannelId,
+    ) -> Self {
+        let mut member = Member::connect_as(server, client, nickname).await;
         let state = ServerState::from_welcome(member.connection.welcome());
         let session = VoiceSession::join(&mut member.connection, channel)
             .await
@@ -189,6 +223,23 @@ impl Speaker {
             .request(ClientMessage::LeaveVoice)
             .await
             .unwrap();
+    }
+
+    /// Fait vivre la session jusqu'à ce qu'elle soit établie (ICE et DTLS),
+    /// pour que des requêtes ultérieures ne perdent pas sa signalisation.
+    pub async fn settle(&mut self) {
+        let state = self.session.connection_state();
+        self.run_until(RUN_TIMEOUT, |_| *state.borrow()).await;
+        assert!(*state.borrow(), "session vocale non établie");
+    }
+
+    /// Après `voice_moved` (F110) : rouvre une session WebRTC dans le
+    /// nouveau canal, par une offre seule, sans `join_voice`.
+    pub async fn reopen(&mut self) {
+        let local_ip = self.member.connection.local_addr().unwrap().ip();
+        let (session, offer) = VoiceSession::start(local_ip).await.unwrap();
+        self.member.connection.send(offer).await.unwrap();
+        std::mem::replace(&mut self.session, session).close().await;
     }
 
     /// Rejoint `channel` avec une nouvelle session WebRTC.

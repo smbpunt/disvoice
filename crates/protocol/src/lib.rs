@@ -26,10 +26,14 @@ pub use types::ids::{
     CategoryId, CategoryMarker, ChannelId, ChannelMarker, Id, MessageId, MessageMarker, UserId,
     UserMarker,
 };
+pub use types::mention::{MentionSet, MentionedUsers};
 pub use types::model::{
     CategoryInfo, ChannelAudience, ChannelInfo, ChannelKind, ChannelType, ChatMessage,
     DisconnectReason, HistoryMode, HistoryState, OnlineUser, Role, ServerAccess, ServerSnapshot,
     SpeakingState, UnreadCount, VoiceState,
+};
+pub use types::share::{
+    ShareAudio, ShareInfo, SharePolicy, ShareSource, ShareStopReason, VideoBitrate,
 };
 pub use types::text::{
     BoundedText, CategoryName, ChannelName, Edges, IceCandidateLine, IceCandidateRule, Lines,
@@ -39,3 +43,4 @@ pub use types::text::{
 pub use types::values::{
     BanDuration, BanExpiry, BanSeconds, Bitrate, Position, RequestId, Timestamp,
 };
+pub use types::voice::{MediaSession, ServerMute};

@@ -106,7 +106,11 @@ fn unread_never_counts_messages_before_arrival<S: Setup>(mut store: S) {
         []
     );
     post(&mut store, member(alice), full, "nouveau");
-    let count = |channel_id, count| UnreadCount { channel_id, count };
+    let count = |channel_id, count| UnreadCount {
+        channel_id,
+        count,
+        mentions: 0,
+    };
     assert_eq!(
         store.unread_counts(carol.id, carol.history_floor).unwrap(),
         [count(full, 1)]

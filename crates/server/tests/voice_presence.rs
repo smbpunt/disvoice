@@ -14,6 +14,7 @@ use voice_common::{Member, Speaker, start};
 
 fn joined(user_id: UserId, channel_id: ChannelId) -> ServerMessage {
     ServerMessage::VoiceJoined {
+        server_mute: disvoice_protocol::ServerMute::Unmuted,
         user_id,
         channel_id,
     }
@@ -52,6 +53,7 @@ async fn presence_is_visible_without_joining_and_departures_are_broadcast() {
     assert_eq!(
         late.connection.welcome().server.voice_states,
         vec![VoiceState {
+            server_mute: disvoice_protocol::ServerMute::Unmuted,
             user_id: alice_id,
             channel_id: lobby
         }]
@@ -99,9 +101,16 @@ async fn webrtc_signaling_outside_voice_is_refused() {
     let mut alice = Member::connect(&server, "alice").await;
     let sdp = SessionDescription::new("v=0").unwrap();
     let requests = [
-        ClientMessage::SdpOffer { sdp: sdp.clone() },
-        ClientMessage::SdpAnswer { sdp: sdp.clone() },
+        ClientMessage::SdpOffer {
+            session: disvoice_protocol::MediaSession::Voice,
+            sdp: sdp.clone(),
+        },
+        ClientMessage::SdpAnswer {
+            session: disvoice_protocol::MediaSession::Voice,
+            sdp: sdp.clone(),
+        },
         ClientMessage::IceCandidate {
+            session: disvoice_protocol::MediaSession::Voice,
             candidate: IceCandidateLine::new("candidate:1 1 udp 1 127.0.0.1 9 typ host").unwrap(),
         },
         ClientMessage::SetSpeaking {
@@ -118,7 +127,10 @@ async fn webrtc_signaling_outside_voice_is_refused() {
         })
         .await
         .unwrap();
-    let answer = ClientMessage::SdpAnswer { sdp };
+    let answer = ClientMessage::SdpAnswer {
+        session: disvoice_protocol::MediaSession::Voice,
+        sdp,
+    };
     assert_eq!(alice.request(answer).await, Err(ErrorCode::InvalidState));
 }
 
@@ -159,12 +171,14 @@ async fn ice_candidates_are_validated_and_bounded() {
     let server = start().await;
     let mut alice = Speaker::join(&server, "alice", server.lobby).await;
     let candidate = |port: u16| ClientMessage::IceCandidate {
+        session: disvoice_protocol::MediaSession::Voice,
         candidate: IceCandidateLine::new(format!(
             "a=candidate:{port} 1 udp 2130706431 127.0.0.1 {port} typ host"
         ))
         .unwrap(),
     };
     let garbage = ClientMessage::IceCandidate {
+        session: disvoice_protocol::MediaSession::Voice,
         candidate: IceCandidateLine::new("n'importe quoi").unwrap(),
     };
     assert_eq!(

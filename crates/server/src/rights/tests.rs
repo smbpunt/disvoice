@@ -1,5 +1,6 @@
 use disvoice_protocol::{
     CategoryId, CategoryInfo, CategoryName, ChannelInfo, ChannelKind, ChannelName, Position,
+    SharePolicy,
 };
 
 use super::*;
@@ -13,13 +14,15 @@ const RESERVED: ChannelPolicy = ChannelPolicy {
     history: HistoryMode::SinceJoin,
 };
 
-const EVERYONE: [Action; 4] = [
+const EVERYONE: [Action; 6] = [
     Action::UseVoice(PUBLIC),
     Action::Chat(PUBLIC),
     Action::EditMessage(Ownership::Own),
     Action::DeleteMessage(Ownership::Own),
+    Action::Share(SharePolicy::Everyone),
+    Action::StopShare(Ownership::Own),
 ];
-const ADMIN_ONLY: [Action; 8] = [
+const ADMIN_ONLY: [Action; 12] = [
     Action::UseVoice(RESERVED),
     Action::Chat(RESERVED),
     Action::ManageChannels,
@@ -28,6 +31,16 @@ const ADMIN_ONLY: [Action; 8] = [
     Action::ManageServer,
     Action::ManageConfig,
     Action::DeleteMessage(Ownership::Others),
+    Action::ModerateVoice(Ownership::Others),
+    Action::Share(SharePolicy::Admins),
+    Action::StopShare(Ownership::Others),
+    Action::MentionEveryone,
+];
+const NOBODY: [Action; 4] = [
+    Action::EditMessage(Ownership::Others),
+    Action::GuestChat,
+    Action::ModerateVoice(Ownership::Own),
+    Action::Share(SharePolicy::Nobody),
 ];
 
 fn id(value: u64) -> MessageId {
@@ -35,10 +48,7 @@ fn id(value: u64) -> MessageId {
 }
 
 fn viewer(role: Role, floor: u64) -> Viewer {
-    Viewer {
-        role,
-        history_floor: HistoryFloor::new(floor),
-    }
+    Viewer::new(role, HistoryFloor::new(floor))
 }
 
 #[test]
@@ -51,6 +61,60 @@ fn roles_table() {
         assert!(!is_allowed(Role::Member, action), "{action:?}");
         assert!(is_allowed(Role::Admin, action), "{action:?}");
     }
+    for action in NOBODY {
+        assert!(!is_allowed(Role::Member, action), "{action:?}");
+        assert!(!is_allowed(Role::Admin, action), "{action:?}");
+    }
+}
+
+/// F108 à F111, F119, F124 : refus en `forbidden`, jamais en `not_found`.
+#[test]
+fn voice_and_share_refusals_are_forbidden() {
+    for action in [
+        Action::ModerateVoice(Ownership::Others),
+        Action::Share(SharePolicy::Admins),
+        Action::StopShare(Ownership::Others),
+        Action::GuestChat,
+    ] {
+        let denied = authorize(Role::Member, action).unwrap_err();
+        assert_eq!(ErrorCode::from(denied), ErrorCode::Forbidden, "{action:?}");
+    }
+}
+
+/// F110 : un membre déplacé dans un canal réservé voit ce canal et son
+/// vocal, pas son chat ; un admin n'est jamais invité.
+#[test]
+fn guest_sees_the_voice_of_a_reserved_channel_but_not_its_chat() {
+    let reserved = ChannelId::new(2).unwrap();
+    let other = ChannelId::new(3).unwrap();
+    assert_eq!(
+        guest_seat(Role::Member, reserved, ChannelAudience::Admins),
+        Some(reserved)
+    );
+    assert_eq!(
+        guest_seat(Role::Admin, reserved, ChannelAudience::Admins),
+        None
+    );
+    assert_eq!(
+        guest_seat(Role::Member, reserved, ChannelAudience::Everyone),
+        None
+    );
+    let guest = Viewer {
+        guest: Some(reserved),
+        ..viewer(Role::Member, 0)
+    };
+    assert!(can_see_voice(guest, reserved, ChannelAudience::Admins));
+    assert!(!can_see_voice(guest, other, ChannelAudience::Admins));
+    assert!(!can_read_message(guest, RESERVED, id(5)));
+    assert!(!can_read_chat(guest, RESERVED));
+    assert!(can_read_chat(guest, PUBLIC));
+    assert_eq!(chat_action(guest, reserved, RESERVED), Action::GuestChat);
+    assert_eq!(chat_action(guest, other, RESERVED), Action::Chat(RESERVED));
+    let member = viewer(Role::Member, 0);
+    assert_eq!(
+        chat_action(member, reserved, RESERVED),
+        Action::Chat(RESERVED)
+    );
 }
 
 #[test]
@@ -138,15 +202,20 @@ fn layout_is_filtered_by_role() {
             channel(3, ChannelAudience::Everyone),
         ],
     };
-    let ids = |role| -> Vec<u64> {
-        visible_channels(role, &layout)
+    let ids = |viewer| -> Vec<u64> {
+        visible_channels(viewer, &layout)
             .into_iter()
             .map(ChannelId::get)
             .collect()
     };
-    assert_eq!(ids(Role::Member), [1, 3]);
-    assert_eq!(ids(Role::Admin), [1, 2, 3]);
-    assert_eq!(visible_layout(Role::Admin, &layout), layout);
+    assert_eq!(ids(viewer(Role::Member, 0)), [1, 3]);
+    assert_eq!(ids(viewer(Role::Admin, 0)), [1, 2, 3]);
+    let guest = Viewer {
+        guest: ChannelId::new(2).ok(),
+        ..viewer(Role::Member, 0)
+    };
+    assert_eq!(ids(guest), [1, 2, 3]);
+    assert_eq!(visible_layout(viewer(Role::Admin, 0), &layout), layout);
 }
 
 /// Une catégorie qui ne contient que des canaux cachés disparaît aussi ;
@@ -175,7 +244,7 @@ fn categories_of_hidden_channels_are_hidden() {
             channel(3, 2, ChannelAudience::Everyone),
         ],
     };
-    let shown: Vec<u64> = visible_layout(Role::Member, &layout)
+    let shown: Vec<u64> = visible_layout(viewer(Role::Member, 0), &layout)
         .categories
         .iter()
         .map(|category| category.id.get())

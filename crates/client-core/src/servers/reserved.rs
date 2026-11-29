@@ -1,0 +1,51 @@
+//! Messages que seul le gestionnaire envoie, et que `submit` refuse.
+
+use disvoice_protocol::ClientMessage;
+
+/// Messages que seul le gestionnaire envoie : authentification et vocal
+/// (F07 et la renégociation en dépendent).
+pub(super) fn is_reserved(message: &ClientMessage) -> bool {
+    match message {
+        ClientMessage::Auth { .. }
+        | ClientMessage::JoinVoice { .. }
+        | ClientMessage::LeaveVoice
+        | ClientMessage::SdpOffer { .. }
+        | ClientMessage::SdpAnswer { .. }
+        | ClientMessage::IceCandidate { .. } => true,
+        ClientMessage::RedeemAdminToken { .. }
+        | ClientMessage::CreateCategory { .. }
+        | ClientMessage::RenameCategory { .. }
+        | ClientMessage::MoveCategory { .. }
+        | ClientMessage::DeleteCategory { .. }
+        | ClientMessage::CreateChannel { .. }
+        | ClientMessage::RenameChannel { .. }
+        | ClientMessage::MoveChannel { .. }
+        | ClientMessage::DeleteChannel { .. }
+        | ClientMessage::SetChannelBitrate { .. }
+        | ClientMessage::SetChannelHistory { .. }
+        | ClientMessage::SetChannelAudience { .. }
+        | ClientMessage::SetChannelShare { .. }
+        | ClientMessage::SetSpeaking { .. }
+        | ClientMessage::ServerMute { .. }
+        | ClientMessage::MoveVoice { .. }
+        | ClientMessage::RemoveFromVoice { .. }
+        | ClientMessage::StartShare { .. }
+        | ClientMessage::StopShare { .. }
+        | ClientMessage::WatchShare { .. }
+        | ClientMessage::UnwatchShare
+        | ClientMessage::SendMessage { .. }
+        | ClientMessage::EditMessage { .. }
+        | ClientMessage::DeleteMessage { .. }
+        | ClientMessage::FetchHistory { .. }
+        | ClientMessage::MarkRead { .. }
+        | ClientMessage::Kick { .. }
+        | ClientMessage::Ban { .. }
+        | ClientMessage::Unban { .. }
+        | ClientMessage::SetRole { .. }
+        | ClientMessage::SetServerName { .. }
+        | ClientMessage::SetServerPassword { .. }
+        | ClientMessage::GetConfig
+        | ClientMessage::PlanConfig { .. }
+        | ClientMessage::ApplyConfig { .. } => false,
+    }
+}

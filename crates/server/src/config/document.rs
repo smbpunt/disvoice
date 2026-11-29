@@ -6,7 +6,7 @@ use std::hash::Hash;
 
 use disvoice_protocol::{
     BanExpiry, Bitrate, CategoryId, CategoryName, ChannelAudience, ChannelId, ChannelKind,
-    ChannelName, HistoryMode, PublicKey, ServerName,
+    ChannelName, HistoryMode, PublicKey, ServerName, VideoBitrate,
 };
 
 use super::{MaxUsers, NetworkConfig};
@@ -23,6 +23,8 @@ pub(crate) struct ServerSettings {
     pub(crate) max_users: MaxUsers,
     /// Débit des nouveaux canaux vocaux.
     pub(crate) default_bitrate: Bitrate,
+    /// Plafond de débit d'un partage d'écran (F125).
+    pub(crate) share_max_bitrate: VideoBitrate,
 }
 
 /// Bannissement d'une clé publique.
@@ -37,7 +39,7 @@ pub(crate) struct BanEntry {
 /// Réglages propres d'un canal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ChannelSettings {
-    /// Texte, ou vocal avec son débit.
+    /// Texte, ou vocal avec son débit et son droit de partager.
     pub(crate) kind: ChannelKind,
     /// Historique complet ou depuis l'arrivée.
     pub(crate) history: HistoryMode,
@@ -107,9 +109,11 @@ pub(crate) enum DocumentError {
 
 /// État administrable complet du serveur, cohérent par construction :
 /// aucun identifiant, admin ou bannissement en double, ports distincts.
+/// Le contenu est en boîte : le document voyage dans des `enum` (décisions
+/// du miroir) qui restent ainsi petits.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ConfigDocument {
-    parts: DocumentParts,
+    parts: Box<DocumentParts>,
 }
 
 impl ConfigDocument {
@@ -128,7 +132,9 @@ impl ConfigDocument {
         let channel_ids = all_channels(&parts.channels, &parts.categories).filter_map(|c| c.id);
         first_duplicate(channel_ids)
             .map_or(Ok(()), |id| Err(DocumentError::DuplicateChannelId(id)))?;
-        Ok(Self { parts })
+        Ok(Self {
+            parts: Box::new(parts),
+        })
     }
 
     /// Nom, maximum d'utilisateurs, débit par défaut.

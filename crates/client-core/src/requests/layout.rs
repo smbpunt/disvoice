@@ -4,7 +4,7 @@
 
 use disvoice_protocol::{
     Bitrate, CategoryId, CategoryName, ChannelAudience, ChannelId, ChannelName, ChannelType,
-    ClientMessage, HistoryMode, Position,
+    ClientMessage, HistoryMode, Position, SharePolicy,
 };
 
 use crate::connection::{Connection, ConnectionError};
@@ -117,6 +117,16 @@ impl Connection {
             history,
         })
         .await
+    }
+
+    /// Règle le droit de partager son écran d'un canal vocal (F119).
+    pub async fn set_channel_share(
+        &mut self,
+        channel_id: ChannelId,
+        share: SharePolicy,
+    ) -> Result<(), ConnectionError> {
+        self.request(ClientMessage::SetChannelShare { channel_id, share })
+            .await
     }
 
     /// Réserve un canal aux admins ou le rend à tous (F73).

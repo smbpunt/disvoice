@@ -1,7 +1,8 @@
 //! Annonce d'une configuration appliquée : chaque session apprend ce qui a
 //! changé par les événements habituels, filtrés par le registre d'après
-//! `rights` (disposition, nom, débit par défaut, rôles), et les identités
-//! bannies connectées sont déconnectées.
+//! `rights` (disposition, nom, débits par défaut, rôles), les partages qui
+//! ne sont plus permis s'arrêtent et les identités bannies connectées sont
+//! déconnectées.
 
 use disvoice_protocol::{DisconnectReason, ErrorCode, PublicKey, ServerMessage, UserId};
 
@@ -23,6 +24,7 @@ pub(crate) async fn publish(
         server_name,
         max_users,
         default_bitrate,
+        share_max_bitrate,
         roles,
         bans,
     } = effects;
@@ -32,12 +34,16 @@ pub(crate) async fn publish(
     if let Some(bitrate) = default_bitrate {
         broadcast(context, ServerMessage::DefaultBitrateChanged { bitrate }).await?;
     }
+    if let Some(max_bitrate) = share_max_bitrate {
+        broadcast(context, ServerMessage::ShareBitrateChanged { max_bitrate }).await?;
+    }
     if let Some(max_users) = max_users {
         // Relu en base à chaque connexion : personne n'est déconnecté.
         tracing::info!("maximum d'utilisateurs porté à {}", max_users.value());
     }
     if let Some(applied) = layout {
-        // Vide aussi le vocal des canaux supprimés ou devenus invisibles.
+        // Vide aussi le vocal des canaux supprimés ou devenus invisibles,
+        // et arrête les partages que le droit de leur canal ne permet plus.
         crate::view::publish_layout(context, applied, revision).await?;
     }
     for (key, role) in roles {

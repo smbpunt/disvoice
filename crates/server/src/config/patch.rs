@@ -64,6 +64,15 @@ fn apply<'a>(
             let kbps = i64::from(to.kbps());
             set_root(root, word::DEFAULT_BITRATE, kbps, comments::DEFAULT_BITRATE);
         }
+        Change::SetShareMaxBitrate { to, .. } => {
+            let kbps = i64::from(to.kbps());
+            set_root(
+                root,
+                word::SHARE_MAX_BITRATE,
+                kbps,
+                comments::SHARE_MAX_BITRATE,
+            );
+        }
         Change::SetNetwork(network) => set_network(root, network),
         Change::AddAdmin(key) => add_admin(root, *key),
         Change::RemoveAdmin(key) => remove_admin(root, *key),

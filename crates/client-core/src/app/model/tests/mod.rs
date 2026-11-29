@@ -56,6 +56,7 @@ pub(super) fn message_id(id: u64) -> MessageId {
 /// Message `id` de `author` dans `channel_id`, à 13:05 le 27/11/2026 UTC.
 pub(super) fn message(id: u64, channel_id: u64, author: u64) -> ChatMessage {
     ChatMessage {
+        mentions: disvoice_protocol::MentionSet::none(),
         id: message_id(id),
         channel_id: channel(channel_id),
         author_id: user(author),
@@ -95,12 +96,15 @@ pub(super) fn welcome(name: &str, role: Role) -> Welcome {
         role: Role::Member,
     };
     let voice = ChannelKind::Voice {
+        share: disvoice_protocol::SharePolicy::Everyone,
         bitrate: Bitrate::DEFAULT,
     };
     Welcome {
         user_id: user(ME),
         role,
         server: ServerSnapshot {
+            share_max_bitrate: disvoice_protocol::VideoBitrate::DEFAULT,
+            shares: Vec::new(),
             name: ServerName::new(name).unwrap(),
             access: ServerAccess::Public,
             default_bitrate: Bitrate::DEFAULT,
@@ -112,10 +116,12 @@ pub(super) fn welcome(name: &str, role: Role) -> Welcome {
             ],
             users: vec![online(ME, "alice"), online(BOB, "bob")],
             voice_states: vec![VoiceState {
+                server_mute: disvoice_protocol::ServerMute::Unmuted,
                 user_id: user(BOB),
                 channel_id: channel(SALON),
             }],
             unread: vec![UnreadCount {
+                mentions: 0,
                 channel_id: channel(DISCUSSION),
                 count: 2,
             }],

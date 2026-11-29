@@ -108,6 +108,7 @@ async fn admin_manages_layout_and_everyone_sees_it() {
     );
     // F11 : un canal vocal prend le débit par défaut, un canal texte n'en a pas.
     let default_voice = ChannelKind::Voice {
+        share: disvoice_protocol::SharePolicy::Everyone,
         bitrate: Bitrate::DEFAULT,
     };
     assert_eq!(channels[1].kind, default_voice);
@@ -195,7 +196,13 @@ async fn bitrate_is_set_on_voice_channels_only() {
 
     chief.set_channel_bitrate(voice, bitrate).await.unwrap();
     let (_, channels) = next_layout(&mut chief).await;
-    assert_eq!(channels[0].kind, ChannelKind::Voice { bitrate });
+    assert_eq!(
+        channels[0].kind,
+        ChannelKind::Voice {
+            share: disvoice_protocol::SharePolicy::Everyone,
+            bitrate
+        }
+    );
     assert_eq!(
         rejection(chief.set_channel_bitrate(text, bitrate).await),
         ErrorCode::InvalidState
@@ -215,7 +222,10 @@ async fn bitrate_is_set_on_voice_channels_only() {
         .unwrap();
     assert_eq!(
         again.welcome().server.channels[0].kind,
-        ChannelKind::Voice { bitrate }
+        ChannelKind::Voice {
+            share: disvoice_protocol::SharePolicy::Everyone,
+            bitrate
+        }
     );
     restarted.shutdown().await;
 }

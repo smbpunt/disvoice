@@ -1,7 +1,9 @@
 //! Chat des canaux (F30–F35, F53–F56) : envoi, modification, suppression,
-//! historique et non-lus. Les événements sont diffusés, auteur compris, aux
-//! seules sessions qui peuvent lire le message (portée `Scope::Message`).
+//! historique, non-lus et mentions (F112, F114–F116). Les événements sont
+//! diffusés, auteur compris, aux seules sessions qui peuvent lire le
+//! message (portée `Scope::Message`).
 
+mod mentions;
 mod rules;
 mod store;
 
@@ -11,12 +13,15 @@ use disvoice_protocol::{
 
 #[cfg(test)]
 pub(crate) use rules::is_unread;
-pub(crate) use store::{ChannelLookup, MessageDraft, MessageReader, MessageWriter, ReadStateStore};
+pub(crate) use store::{
+    ChannelLookup, MentionDirectory, MentionProfile, MessageDraft, MessageReader, MessageWriter,
+    ReadStateStore,
+};
 
-use crate::hub::Scope;
+use crate::hub::{OnlineSession, Scope};
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
-use crate::rights::HistoryFloor;
+use crate::rights::{HistoryFloor, Viewer};
 use crate::storage::SqliteStore;
 use store::{ChatError, Requester};
 
@@ -66,7 +71,27 @@ fn requester(caller: Caller) -> Requester {
     }
 }
 
-/// `send_message` : enregistre puis diffuse `message_created` (F30, F31, F35).
+/// Ce que voit l'appelant selon le registre : rôle courant (un admin
+/// rétrogradé n'écrit plus `@tous`) et invitation dans un canal réservé
+/// (F110), dont le chat lui est refusé (`forbidden`) plutôt qu'inexistant.
+async fn viewer_of(context: &Context, caller: Caller) -> Result<Viewer, ErrorCode> {
+    let session = context
+        .hub
+        .session_of(caller.user_id)
+        .await
+        .map_err(internal)?;
+    Ok(current_viewer(caller.viewer(), session.as_ref()))
+}
+
+/// Ce que voit la session d'après le registre, plus récent que ce que la
+/// session sait d'elle-même ; hors registre (session qui se ferme), ce
+/// qu'elle sait.
+fn current_viewer(known: Viewer, session: Option<&OnlineSession>) -> Viewer {
+    session.map_or(known, OnlineSession::viewer)
+}
+
+/// `send_message` : enregistre avec ses mentions puis diffuse
+/// `message_created` (F30, F31, F35, F112).
 pub(crate) async fn send(
     context: &Context,
     caller: Caller,
@@ -79,14 +104,15 @@ pub(crate) async fn send(
         body,
         created_at: context.clock.now(),
     };
-    let viewer = caller.viewer();
+    let viewer = viewer_of(context, caller).await?;
     let message = run(context, move |db| store::send(db, viewer, &draft)).await?;
     let id = message.id;
     let created = ServerMessage::MessageCreated { message };
     broadcast(context, channel_id, id, created).await
 }
 
-/// `edit_message` : modifie son message puis diffuse `message_edited` (F33).
+/// `edit_message` : modifie son message, recalcule ses mentions puis
+/// diffuse `message_edited` (F33, F112).
 pub(crate) async fn edit(
     context: &Context,
     caller: Caller,
@@ -125,7 +151,7 @@ pub(crate) async fn history(
     channel_id: ChannelId,
     before: Option<MessageId>,
 ) -> Result<(), ErrorCode> {
-    let viewer = caller.viewer();
+    let viewer = viewer_of(context, caller).await?;
     let (messages, state) = run(context, move |db| {
         store::history(db, viewer, channel_id, before)
     })
@@ -149,7 +175,10 @@ pub(crate) async fn mark_read(
     channel_id: ChannelId,
     message_id: MessageId,
 ) -> Result<(), ErrorCode> {
-    let requester = requester(caller);
+    let requester = Requester {
+        viewer: viewer_of(context, caller).await?,
+        ..requester(caller)
+    };
     run(context, move |db| {
         store::mark_read(db, requester, channel_id, message_id)
     })
@@ -164,4 +193,31 @@ pub(crate) async fn unread_for(
     floor: HistoryFloor,
 ) -> Result<Vec<UnreadCount>, ErrorCode> {
     run(context, move |db| Ok(db.unread_counts(user, floor)?)).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use disvoice_protocol::{Nickname, OnlineUser, Role};
+
+    /// F114 : le rôle vient du registre ; un admin rétrogradé dont la
+    /// session ne le sait pas encore n'a plus le droit de `@tous`.
+    #[test]
+    fn the_registry_role_wins_over_the_session_one() {
+        let floor = HistoryFloor::new(3);
+        let known = Viewer::new(Role::Admin, floor);
+        let user = OnlineUser {
+            user_id: UserId::new(1).unwrap(),
+            nickname: Nickname::new("alice").unwrap(),
+            role: Role::Member,
+        };
+        let session = OnlineSession {
+            guest: disvoice_protocol::ChannelId::new(7).ok(),
+            ..OnlineSession::new(user, floor)
+        };
+        let current = current_viewer(known, Some(&session));
+        assert_eq!(current.role, Role::Member);
+        assert_eq!(current.guest, disvoice_protocol::ChannelId::new(7).ok());
+        assert_eq!(current_viewer(known, None), known);
+    }
 }

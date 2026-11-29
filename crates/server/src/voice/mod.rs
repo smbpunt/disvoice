@@ -1,5 +1,6 @@
-//! Vocal : présence dans les canaux (F12), « qui parle » (F25) et relais
-//! SFU WebRTC (str0m) sur un seul port UDP.
+//! Vocal : présence dans les canaux (F12), « qui parle » (F25), relais
+//! SFU WebRTC (str0m) sur un seul port UDP, modération vocale (F108 à
+//! F111) et partages d'écran annoncés (F118, F120, F124).
 //!
 //! Une tâche unique possède l'état (présence, sessions WebRTC, routage) et
 //! le port UDP. Les sessions WebSocket lui parlent par messages ; elle
@@ -7,15 +8,20 @@
 //! l'Opus : il relaie les trames aux autres membres du canal.
 
 mod demux;
+mod mutes;
+mod orders;
 mod peer;
 mod presence;
 mod relay;
 pub(crate) mod requests;
 mod sdp;
+pub(crate) mod share_requests;
+mod shares;
 #[cfg(test)]
 mod tests;
 mod tracks;
 
+use std::collections::HashSet;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -30,6 +36,9 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 
 use crate::hub::{HubHandle, Scope};
+pub(crate) use mutes::{MuteRevision, MuteRevisions};
+pub(crate) use orders::{Moderation, ShareOrder, VoiceSnapshot};
+use orders::{moderate, share};
 pub(crate) use presence::Participant;
 use relay::{Notice, Relay};
 
@@ -83,8 +92,20 @@ enum Command {
         seats: Vec<VoiceState>,
         reply: Reply,
     },
-    States {
-        reply: oneshot::Sender<Vec<VoiceState>>,
+    Snapshot {
+        reply: oneshot::Sender<VoiceSnapshot>,
+    },
+    Moderate {
+        order: Moderation,
+        reply: Reply,
+    },
+    Share {
+        order: ShareOrder,
+        reply: Reply,
+    },
+    SeatOf {
+        who: Participant,
+        reply: oneshot::Sender<Option<ChannelId>>,
     },
 }
 
@@ -184,12 +205,41 @@ impl VoiceHandle {
             .await
     }
 
-    /// Présences actuelles, pour `welcome`.
-    pub(crate) async fn states(&self) -> Result<Vec<VoiceState>, VoiceClosed> {
+    /// Présences et partages actuels, pour `welcome`.
+    pub(crate) async fn snapshot(&self) -> Result<VoiceSnapshot, VoiceClosed> {
         let (reply, response) = oneshot::channel();
-        let command = Command::States { reply };
+        let command = Command::Snapshot { reply };
         self.commands.send(command).await.map_err(|_| VoiceClosed)?;
         response.await.map_err(|_| VoiceClosed)
+    }
+
+    /// Présences actuelles.
+    pub(crate) async fn states(&self) -> Result<Vec<VoiceState>, VoiceClosed> {
+        Ok(self.snapshot().await?.states)
+    }
+
+    /// Canal vocal de la session de `who`, s'il y est.
+    pub(crate) async fn seat_of(&self, who: Participant) -> Result<Option<ChannelId>, ErrorCode> {
+        let (reply, response) = oneshot::channel();
+        let command = Command::SeatOf { who, reply };
+        self.commands
+            .send(command)
+            .await
+            .map_err(|_| crate::net::internal(VoiceClosed))?;
+        response
+            .await
+            .map_err(|_| crate::net::internal(VoiceClosed))
+    }
+
+    /// Geste d'un admin, déjà autorisé (F108, F110, F111).
+    pub(crate) async fn moderate(&self, order: Moderation) -> Result<(), ErrorCode> {
+        self.request(|reply| Command::Moderate { order, reply })
+            .await
+    }
+
+    /// Demande sur les partages, droits déjà vérifiés (F118, F120, F124).
+    pub(crate) async fn share(&self, order: ShareOrder) -> Result<(), ErrorCode> {
+        self.request(|reply| Command::Share { order, reply }).await
     }
 
     async fn request(&self, command: impl FnOnce(Reply) -> Command) -> Result<(), ErrorCode> {
@@ -225,17 +275,19 @@ impl VoiceTask {
 }
 
 /// Démarre la tâche du vocal sur le port UDP déjà ouvert. `announced` est
-/// l'adresse publique à annoncer aux clients, s'il y en a une (NAT, Docker).
+/// l'adresse publique à annoncer aux clients, s'il y en a une (NAT, Docker) ;
+/// `muted` : les coupures conservées en base (F109).
 pub(crate) fn spawn(
     socket: UdpSocket,
     announced: Option<SocketAddr>,
     hub: HubHandle,
+    muted: HashSet<UserId>,
 ) -> std::io::Result<(VoiceHandle, VoiceTask)> {
     let local = socket.local_addr()?;
     let crypto = Arc::new(str0m::crypto::from_feature_flags());
     let (commands, receiver) = mpsc::channel(COMMAND_CAPACITY);
     let (stop, stopped) = oneshot::channel();
-    let relay = Relay::new(crypto, local, announced);
+    let relay = Relay::new(crypto, local, announced, muted);
     let task = tokio::spawn(run(socket, local, receiver, stopped, relay, hub));
     Ok((VoiceHandle { commands }, VoiceTask { stop, task }))
 }
@@ -317,8 +369,14 @@ fn execute(relay: &mut Relay, command: Command) -> Option<(Reply, Result<(), Err
             relay.evict(&seats);
             Some((reply, Ok(())))
         }
-        Command::States { reply } => {
-            let _ = reply.send(relay.states());
+        Command::Snapshot { reply } => {
+            let _ = reply.send(relay.snapshot());
+            None
+        }
+        Command::Moderate { order, reply } => Some((reply, moderate(relay, order))),
+        Command::Share { order, reply } => Some((reply, share(relay, order))),
+        Command::SeatOf { who, reply } => {
+            let _ = reply.send(relay.seat_channel(who));
             None
         }
     }
@@ -332,6 +390,9 @@ async fn deliver(hub: &HubHandle, notices: Vec<Notice>) {
                 hub.broadcast(Scope::Channel(channel), message).await
             }
             Notice::To(user, message) => hub.send_to(user, message).await,
+            Notice::Everyone(message) => hub.broadcast(Scope::Everyone, message).await,
+            Notice::GuestEntered(user, channel) => hub.enter_guest(user, channel).await,
+            Notice::GuestLeft(user, channel) => hub.leave_guest(user, channel).await,
         };
         if sent.is_err() {
             tracing::warn!("registre des sessions arrêté : signalisation vocale perdue");

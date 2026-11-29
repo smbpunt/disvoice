@@ -66,6 +66,9 @@ impl LayoutEdit {
                 channel_id,
                 audience,
             },
+            ClientMessage::SetChannelShare { channel_id, share } => {
+                LayoutEdit::SetChannelShare { channel_id, share }
+            }
             ClientMessage::Auth { .. }
             | ClientMessage::RedeemAdminToken { .. }
             | ClientMessage::JoinVoice { .. }
@@ -74,6 +77,13 @@ impl LayoutEdit {
             | ClientMessage::SdpAnswer { .. }
             | ClientMessage::IceCandidate { .. }
             | ClientMessage::SetSpeaking { .. }
+            | ClientMessage::ServerMute { .. }
+            | ClientMessage::MoveVoice { .. }
+            | ClientMessage::RemoveFromVoice { .. }
+            | ClientMessage::StartShare { .. }
+            | ClientMessage::StopShare { .. }
+            | ClientMessage::WatchShare { .. }
+            | ClientMessage::UnwatchShare
             | ClientMessage::SendMessage { .. }
             | ClientMessage::EditMessage { .. }
             | ClientMessage::DeleteMessage { .. }

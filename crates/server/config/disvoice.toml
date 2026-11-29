@@ -52,6 +52,11 @@ max_users = 50
 # bon compromis qualité / bande passante.
 default_bitrate_kbps = 64
 
+# Débit maximal d'un partage d'écran, en kbit/s, de 1000 à 20000 : au-delà, le
+# serveur ignore le surplus. 8000 permet du 1080p fluide ; à baisser si la
+# connexion montante du serveur est faible (chaque spectateur reçoit ce débit).
+share_max_bitrate_kbps = 8000
+
 # Clés publiques des admins : 64 caractères hexadécimaux chacune, affichées
 # dans l'onglet Identité du client (ou par « disvoice-cli identity show »).
 # Une clé peut être ajoutée avant la première connexion de son utilisateur.
@@ -118,6 +123,9 @@ audio_port = 7444
 #                obligatoire, et ne change plus une fois le canal créé
 #   bitrate_kbps débit audio en kbit/s, de 32 à 128, canal "voice" seulement
 #                (absent : default_bitrate_kbps)
+#   share        qui peut partager son écran, canal "voice" seulement :
+#                "everyone" (tout le monde), "admins" ou "nobody"
+#                (absent : "everyone")
 #   history      "since_join" : chacun ne lit que les messages postés depuis
 #                son arrivée ; "full" : tout l'historique est lisible
 #                (absent : "since_join")

@@ -1,16 +1,20 @@
 //! État du relais vocal : présence, sessions WebRTC et routage des trames.
 //! Toutes les méthodes sont synchrones ; les messages à envoyer sur le
 //! WebSocket sont accumulés dans `notices`, que la boucle de la tâche
-//! transmet ensuite au registre des sessions.
+//! transmet ensuite au registre des sessions. Places et modération dans
+//! `seats`, partages annoncés dans `sharing`.
 
-use std::collections::{HashMap, VecDeque};
+mod seats;
+mod sharing;
+
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::time::Instant;
 
 use disvoice_protocol::{
-    ChannelId, ErrorCode, IceCandidateLine, ServerMessage, SessionDescription, SpeakingState,
-    UserId, VoiceState,
+    ChannelId, ErrorCode, IceCandidateLine, MediaSession, ServerMessage, SessionDescription,
+    SpeakingState, UserId,
 };
 use str0m::Input;
 use str0m::config::CryptoProvider;
@@ -18,8 +22,10 @@ use str0m::media::MediaData;
 use tokio::net::UdpSocket;
 
 use super::demux::Demux;
+use super::mutes::Mutes;
 use super::peer::{Peer, PeerSetup};
 use super::presence::{Participant, Presence};
+use super::shares::Shares;
 
 /// Message de signalisation à envoyer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,6 +34,13 @@ pub(crate) enum Notice {
     Channel(ChannelId, ServerMessage),
     /// À un seul utilisateur.
     To(UserId, ServerMessage),
+    /// À tous les connectés.
+    Everyone(ServerMessage),
+    /// Cet utilisateur vient d'être déplacé dans un canal réservé, où il
+    /// est invité (F110) : avant les messages de ce canal.
+    GuestEntered(UserId, ChannelId),
+    /// Cet utilisateur a quitté le canal réservé où il était invité (F110).
+    GuestLeft(UserId, ChannelId),
 }
 
 /// Relais vocal : un seul propriétaire, la tâche du vocal.
@@ -41,6 +54,10 @@ pub(crate) struct Relay {
     /// Adresse publique configurée (NAT, Docker) : annoncée en priorité.
     announced: Option<SocketAddr>,
     presence: Presence,
+    /// Utilisateurs dont le micro est coupé par un admin (F108).
+    mutes: Mutes,
+    /// Partages annoncés et spectateurs (F118, F120).
+    shares: Shares,
     peers: HashMap<UserId, Peer>,
     demux: Demux<UserId>,
     /// Trames reçues et pas encore relayées, avec leur locuteur.
@@ -54,11 +71,12 @@ pub(crate) struct Relay {
 }
 
 impl Relay {
-    /// Relais vide.
+    /// Relais vide ; `muted` : coupures conservées en base (F109).
     pub(crate) fn new(
         crypto: Arc<CryptoProvider>,
         local: SocketAddr,
         announced: Option<SocketAddr>,
+        muted: HashSet<UserId>,
     ) -> Self {
         Self {
             crypto,
@@ -66,6 +84,8 @@ impl Relay {
             bind_ip: local.ip(),
             announced,
             presence: Presence::default(),
+            mutes: Mutes::new(muted),
+            shares: Shares::default(),
             peers: HashMap::new(),
             demux: Demux::default(),
             queue: VecDeque::new(),
@@ -78,77 +98,6 @@ impl Relay {
     /// Messages de signalisation produits depuis le dernier appel.
     pub(crate) fn take_notices(&mut self) -> Vec<Notice> {
         std::mem::take(&mut self.notices)
-    }
-
-    /// Présences, pour `welcome`.
-    pub(crate) fn states(&self) -> Vec<VoiceState> {
-        self.presence.states()
-    }
-
-    /// `user` rejoint `channel` ; il quitte d'abord son canal précédent.
-    pub(crate) fn join(&mut self, Participant { user, serial }: Participant, channel: ChannelId) {
-        if let Some(previous) = self.presence.join(user, serial, channel) {
-            self.depart(user, previous);
-        }
-        let listeners: Vec<UserId> = self.presence.listeners_of(user).collect();
-        for listener in listeners {
-            if let Some(peer) = self.peers.get_mut(&listener) {
-                peer.tracks_mut().open(user);
-            }
-            self.renegotiate(listener);
-        }
-        let joined = ServerMessage::VoiceJoined {
-            user_id: user,
-            channel_id: channel,
-        };
-        self.notices.push(Notice::Channel(channel, joined));
-    }
-
-    /// `user` quitte le vocal (requête, expulsion…).
-    pub(crate) fn leave(&mut self, user: UserId) {
-        if let Some(channel) = self.presence.leave(user, None) {
-            self.depart(user, channel);
-        }
-    }
-
-    /// Fin de la session `serial` : `user` quitte le vocal seulement si sa
-    /// place appartient à cette session (une session remplacée ne fait pas
-    /// sortir la nouvelle).
-    pub(crate) fn disconnect(&mut self, Participant { user, serial }: Participant) {
-        if let Some(channel) = self.presence.leave(user, Some(serial)) {
-            self.depart(user, channel);
-        }
-    }
-
-    /// Libère ces places (canal supprimé ou devenu invisible pour son
-    /// occupant) ; une place déjà quittée ou changée est ignorée.
-    pub(crate) fn evict(&mut self, seats: &[VoiceState]) {
-        for seat in seats {
-            if self.presence.channel_of(seat.user_id) == Some(seat.channel_id) {
-                self.leave(seat.user_id);
-            }
-        }
-    }
-
-    /// Ferme la session de `user`, retire sa voix des autres membres de
-    /// `channel` et annonce son départ. Sa place est déjà libérée.
-    fn depart(&mut self, user: UserId, channel: ChannelId) {
-        if let Some(mut peer) = self.peers.remove(&user) {
-            peer.close();
-            self.demux.forget(user);
-            self.closing.push(peer);
-        }
-        for member in self.presence.members(channel) {
-            if let Some(peer) = self.peers.get_mut(&member) {
-                peer.tracks_mut().stop(user);
-            }
-            self.renegotiate(member);
-        }
-        let left = ServerMessage::VoiceLeft {
-            user_id: user,
-            channel_id: channel,
-        };
-        self.notices.push(Notice::Channel(channel, left));
     }
 
     /// Offre SDP du client : ouvre sa session, ou la renégocie.
@@ -166,8 +115,11 @@ impl Relay {
             Some(peer) => peer.accept_offer(sdp.as_str())?,
             None => self.open_peer(user, local_ip, sdp, now)?,
         };
-        self.notices
-            .push(Notice::To(user, ServerMessage::SdpAnswer { sdp: answer }));
+        let answer = ServerMessage::SdpAnswer {
+            session: MediaSession::Voice,
+            sdp: answer,
+        };
+        self.notices.push(Notice::To(user, answer));
         self.renegotiate(user);
         Ok(())
     }
@@ -184,6 +136,7 @@ impl Relay {
             candidate: self.candidate_for(local_ip),
         };
         let (mut peer, answer) = Peer::open(&setup, sdp.as_str(), now)?;
+        peer.set_muted(self.mutes.contains(user));
         for source in self.presence.listeners_of(user) {
             peer.tracks_mut().open(source);
         }
@@ -229,12 +182,16 @@ impl Relay {
     }
 
     /// Début ou fin de parole (F25), diffusé à ceux qui voient le canal.
+    /// Un utilisateur coupé par un admin ne parle pas (F108).
     pub(crate) fn speaking(
         &mut self,
         Participant { user, serial }: Participant,
         state: SpeakingState,
     ) -> Result<(), ErrorCode> {
         let channel = self.seat(user, serial)?;
+        if self.mutes.contains(user) {
+            return Err(ErrorCode::InvalidState);
+        }
         let changed = ServerMessage::SpeakingChanged {
             user_id: user,
             channel_id: channel,
@@ -273,6 +230,7 @@ impl Relay {
             self.notices.push(Notice::To(user, track));
         }
         let offer = ServerMessage::SdpOffer {
+            session: MediaSession::Voice,
             sdp: renegotiation.sdp,
         };
         self.notices.push(Notice::To(user, offer));

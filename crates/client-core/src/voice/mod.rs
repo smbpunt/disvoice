@@ -14,7 +14,9 @@ mod transport;
 use std::net::IpAddr;
 use std::sync::Arc;
 
-use disvoice_protocol::{ChannelId, ClientMessage, ServerMessage, SessionDescription, UserId};
+use disvoice_protocol::{
+    ChannelId, ClientMessage, MediaSession, ServerMessage, SessionDescription, UserId,
+};
 use str0m::media::Mid;
 use tokio::net::UdpSocket;
 use tokio::sync::{mpsc, oneshot, watch};
@@ -131,7 +133,11 @@ impl VoiceSession {
             connected,
             task,
         };
-        Ok((session, ClientMessage::SdpOffer { sdp }))
+        let offer = ClientMessage::SdpOffer {
+            session: MediaSession::Voice,
+            sdp,
+        };
+        Ok((session, offer))
     }
 
     /// Traite un message du serveur s'il concerne le transport vocal ;
@@ -157,7 +163,10 @@ impl VoiceSession {
                     .await?;
                 let answer = done.await.map_err(|_| VoiceError::Closed)??;
                 let sdp = SessionDescription::new(answer).map_err(VoiceError::sdp)?;
-                Ok(Some(ClientMessage::SdpAnswer { sdp }))
+                Ok(Some(ClientMessage::SdpAnswer {
+                    session: MediaSession::Voice,
+                    sdp,
+                }))
             }
             VoiceSignal::Track(user, mid) => {
                 self.command(Command::Track(user, Mid::from(mid.as_str())))

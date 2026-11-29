@@ -45,6 +45,7 @@ pub(crate) fn read_state<S: ConfigStateStore>(
             name: stored.name,
             max_users: stored.max_users,
             default_bitrate: stored.default_bitrate,
+            share_max_bitrate: stored.share_max_bitrate,
         },
         network: network.clone(),
         admins: store.admin_keys()?,

@@ -82,6 +82,7 @@ fn channels_are_grouped_by_category_with_voice_participants() {
     harness.message(
         SERVER,
         ServerMessage::VoiceJoined {
+            server_mute: disvoice_protocol::ServerMute::Unmuted,
             user_id: super::user(ME),
             channel_id: channel(SALON),
         },

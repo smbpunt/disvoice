@@ -102,6 +102,10 @@ pub fn snapshot_mentions(server: &ServerSnapshot, channel: ChannelId) -> bool {
             .unread
             .iter()
             .any(|count| count.channel_id == channel)
+        || server
+            .shares
+            .iter()
+            .any(|share| share.channel_id == channel)
 }
 
 /// Ce message du serveur trahit-il l'existence de ce canal ?
@@ -114,7 +118,10 @@ pub fn mentions(message: &ServerMessage, channel: ChannelId) -> bool {
         | ServerMessage::History { channel_id, .. }
         | ServerMessage::VoiceJoined { channel_id, .. }
         | ServerMessage::VoiceLeft { channel_id, .. }
-        | ServerMessage::SpeakingChanged { channel_id, .. } => *channel_id == channel,
+        | ServerMessage::SpeakingChanged { channel_id, .. }
+        | ServerMessage::VoiceMoved { channel_id }
+        | ServerMessage::ShareStopped { channel_id, .. } => *channel_id == channel,
+        ServerMessage::ShareStarted { share } => share.channel_id == channel,
         ServerMessage::LayoutChanged { channels, .. } => {
             channels.iter().any(|known| known.id == channel)
         }
@@ -134,7 +141,9 @@ pub fn mentions(message: &ServerMessage, channel: ChannelId) -> bool {
         | ServerMessage::SdpOffer { .. }
         | ServerMessage::SdpAnswer { .. }
         | ServerMessage::IceCandidate { .. }
-        | ServerMessage::VoiceTrack { .. } => false,
+        | ServerMessage::VoiceTrack { .. }
+        | ServerMessage::ServerMuteChanged { .. }
+        | ServerMessage::ShareBitrateChanged { .. } => false,
         // Réponses aux seuls admins qui les demandent : un membre reçoit
         // `forbidden` (voir `config_requests.rs`).
         ServerMessage::Config { .. }

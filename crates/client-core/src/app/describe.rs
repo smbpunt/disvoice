@@ -103,6 +103,7 @@ pub(crate) fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
         }
         ErrorCode::DeletionsNotAllowed => "Le plan supprime des éléments : suppressions refusées",
         ErrorCode::ConfigTooLarge => "Configuration trop grande pour être transmise",
+        ErrorCode::ShareLimitReached => "Trois partages d'écran sont déjà en cours dans ce canal",
         ErrorCode::MalformedMessage
         | ErrorCode::AuthRequired
         | ErrorCode::AlreadyAuthenticated

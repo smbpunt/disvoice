@@ -89,6 +89,16 @@ impl Client {
         Self { dir, identity }
     }
 
+    /// Même identité dans un autre dossier : un second client de la même
+    /// personne (reconnexion après un redémarrage, par exemple).
+    pub fn twin(&self) -> Self {
+        let dir = tempfile::tempdir().expect("dossier temporaire");
+        let file = disvoice_client_core::IDENTITY_FILE;
+        std::fs::copy(self.dir.path().join(file), dir.path().join(file)).expect("copie");
+        let (identity, _) = Identity::load_or_create(dir.path()).expect("identité");
+        Self { dir, identity }
+    }
+
     /// Se connecte au serveur avec ce pseudo et ce mot de passe.
     pub async fn connect(
         &self,

@@ -183,7 +183,8 @@ fn after_refusal(code: &ErrorCode) -> Decision {
         | ErrorCode::InvalidConfig { .. }
         | ErrorCode::ConfigConflict { .. }
         | ErrorCode::DeletionsNotAllowed
-        | ErrorCode::ConfigTooLarge => Decision::Stop(StopReason::Refused(code.clone())),
+        | ErrorCode::ConfigTooLarge
+        | ErrorCode::ShareLimitReached => Decision::Stop(StopReason::Refused(code.clone())),
     }
 }
 

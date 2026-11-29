@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use disvoice_protocol::{
     AdminToken, BanExpiry, Bitrate, CategoryId, CategoryInfo, ChannelAudience, ChannelId,
     ChannelInfo, HistoryMode, Id, Nickname, NicknameKey, Position, PublicKey, Role, Timestamp,
-    UserId,
+    UserId, VideoBitrate,
 };
 
 use super::StoreError;
@@ -27,6 +27,7 @@ use crate::server_info::{Layout, LayoutStore, ServerSettings, SettingsStore};
 pub(crate) struct MemoryStore {
     users: Vec<UserRecord>,
     admin_keys: Vec<PublicKey>,
+    voice_mutes: Vec<PublicKey>,
     bans: Vec<(PublicKey, BanExpiry)>,
     settings: Option<ServerSettings>,
     admin_token: Option<AdminToken>,
@@ -62,7 +63,7 @@ impl MemoryStore {
         Some(self.role_by_key(&key))
     }
 
-    fn role_by_key(&self, key: &PublicKey) -> Role {
+    pub(super) fn role_by_key(&self, key: &PublicKey) -> Role {
         if self.admin_keys.contains(key) {
             Role::Admin
         } else {
@@ -189,6 +190,7 @@ impl BootstrapStore for MemoryStore {
             password: settings.password.clone(),
             max_users: MaxUsers::DEFAULT,
             default_bitrate: Bitrate::DEFAULT,
+            share_max_bitrate: VideoBitrate::DEFAULT,
         });
         self.admin_token = Some(settings.admin_token);
         self.push_channels(None, &layout.channels)?;

@@ -1,6 +1,8 @@
 //! Messages du serveur qui concernent le transport vocal.
 
-use disvoice_protocol::{IceCandidateLine, MediaId, ServerMessage, SessionDescription, UserId};
+use disvoice_protocol::{
+    IceCandidateLine, MediaId, MediaSession, ServerMessage, SessionDescription, UserId,
+};
 
 /// Signalisation WebRTC reçue du serveur.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -16,14 +18,36 @@ pub(crate) enum VoiceSignal {
 }
 
 impl VoiceSignal {
-    /// Extrait la signalisation vocale d'un message ; `None` pour les autres.
+    /// Extrait la signalisation de la session vocale d'un message ; `None`
+    /// pour les autres, dont la session « écran » (chaîne de partage, T27).
     pub(crate) fn from_message(message: &ServerMessage) -> Option<Self> {
         match message {
-            ServerMessage::SdpAnswer { sdp } => Some(Self::Answer(sdp.clone())),
-            ServerMessage::SdpOffer { sdp } => Some(Self::Offer(sdp.clone())),
+            ServerMessage::SdpAnswer {
+                session: MediaSession::Voice,
+                sdp,
+            } => Some(Self::Answer(sdp.clone())),
+            ServerMessage::SdpOffer {
+                session: MediaSession::Voice,
+                sdp,
+            } => Some(Self::Offer(sdp.clone())),
             ServerMessage::VoiceTrack { user_id, mid } => Some(Self::Track(*user_id, mid.clone())),
-            ServerMessage::IceCandidate { candidate } => Some(Self::Candidate(candidate.clone())),
-            ServerMessage::Hello { .. }
+            ServerMessage::IceCandidate {
+                session: MediaSession::Voice,
+                candidate,
+            } => Some(Self::Candidate(candidate.clone())),
+            ServerMessage::SdpAnswer {
+                session: MediaSession::Screen,
+                ..
+            }
+            | ServerMessage::SdpOffer {
+                session: MediaSession::Screen,
+                ..
+            }
+            | ServerMessage::IceCandidate {
+                session: MediaSession::Screen,
+                ..
+            }
+            | ServerMessage::Hello { .. }
             | ServerMessage::Welcome { .. }
             | ServerMessage::Ack { .. }
             | ServerMessage::Error { .. }
@@ -45,7 +69,12 @@ impl VoiceSignal {
             | ServerMessage::History { .. }
             | ServerMessage::Config { .. }
             | ServerMessage::ConfigPlan { .. }
-            | ServerMessage::ConfigApplied { .. } => None,
+            | ServerMessage::ConfigApplied { .. }
+            | ServerMessage::ServerMuteChanged { .. }
+            | ServerMessage::VoiceMoved { .. }
+            | ServerMessage::ShareStarted { .. }
+            | ServerMessage::ShareStopped { .. }
+            | ServerMessage::ShareBitrateChanged { .. } => None,
         }
     }
 }
@@ -68,5 +97,10 @@ mod tests {
         );
         let gone = ServerMessage::UserDisconnected { user_id };
         assert_eq!(VoiceSignal::from_message(&gone), None);
+        let screen = ServerMessage::SdpAnswer {
+            session: MediaSession::Screen,
+            sdp: SessionDescription::new("v=0").unwrap(),
+        };
+        assert_eq!(VoiceSignal::from_message(&screen), None);
     }
 }

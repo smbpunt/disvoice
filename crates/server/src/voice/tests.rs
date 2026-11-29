@@ -1,9 +1,11 @@
 //! Tâche du vocal pilotée par ses messages, sans client WebRTC : présence,
-//! diffusion et refus hors du vocal.
+//! diffusion et refus hors du vocal. Modération et partages : `tests/`.
+
+mod moderation;
 
 use disvoice_protocol::{
     ChannelAudience, ChannelInfo, ChannelKind, ChannelName, HistoryMode, Nickname, OnlineUser,
-    Position, Role, ServerMessage,
+    Position, Role, ServerMessage, ServerMute,
 };
 
 use super::*;
@@ -23,6 +25,14 @@ fn user(id: u64) -> UserId {
     UserId::new(id).unwrap()
 }
 
+fn seat(id: u64, channel_id: u64) -> VoiceState {
+    VoiceState {
+        user_id: user(id),
+        channel_id: channel(channel_id),
+        server_mute: ServerMute::Unmuted,
+    }
+}
+
 fn channel(id: u64) -> ChannelId {
     ChannelId::new(id).unwrap()
 }
@@ -35,6 +45,7 @@ fn layout() -> Layout {
         name: ChannelName::new(format!("c{id}")).unwrap(),
         kind: ChannelKind::Voice {
             bitrate: disvoice_protocol::Bitrate::DEFAULT,
+            share: disvoice_protocol::SharePolicy::Everyone,
         },
         position: Position(0),
         history: HistoryMode::SinceJoin,
@@ -53,18 +64,29 @@ fn layout() -> Layout {
 /// Registre, tâche du vocal et une session de membre inscrite par
 /// utilisateur. La tâche du vocal vit tant que son `VoiceTask` est gardé.
 async fn setup(users: &[u64]) -> (VoiceHandle, VoiceTask, Vec<mpsc::Receiver<ServerMessage>>) {
+    let (voice, task, inboxes, _hub) = setup_with_hub(users).await;
+    (voice, task, inboxes)
+}
+
+/// Comme `setup`, avec le registre.
+async fn setup_with_hub(
+    users: &[u64],
+) -> (
+    VoiceHandle,
+    VoiceTask,
+    Vec<mpsc::Receiver<ServerMessage>>,
+    hub::HubHandle,
+) {
     let hub = hub::spawn(&layout());
     let mut inboxes = Vec::new();
     for id in users {
         let (outbox, inbox): (Outbox, _) = mpsc::channel(64);
-        let session = OnlineSession {
-            user: OnlineUser {
-                user_id: user(*id),
-                nickname: Nickname::new(format!("user{id}")).unwrap(),
-                role: Role::Member,
-            },
-            history_floor: HistoryFloor::default(),
+        let online = OnlineUser {
+            user_id: user(*id),
+            nickname: Nickname::new(format!("user{id}")).unwrap(),
+            role: Role::Member,
         };
+        let session = OnlineSession::new(online, HistoryFloor::default());
         hub.join(session, outbox, crate::config::MaxUsers::DEFAULT)
             .await
             .unwrap()
@@ -72,8 +94,8 @@ async fn setup(users: &[u64]) -> (VoiceHandle, VoiceTask, Vec<mpsc::Receiver<Ser
         inboxes.push(inbox);
     }
     let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
-    let (voice, task) = spawn(socket, None, hub).unwrap();
-    (voice, task, inboxes)
+    let (voice, task) = spawn(socket, None, hub.clone(), HashSet::new()).unwrap();
+    (voice, task, inboxes, hub)
 }
 
 /// Prochain message vocal reçu (les arrivées d'utilisateurs sont ignorées).
@@ -93,16 +115,11 @@ async fn presence_is_broadcast_and_listed() {
     let joined = ServerMessage::VoiceJoined {
         user_id: user(1),
         channel_id: channel(5),
+        server_mute: ServerMute::Unmuted,
     };
     assert_eq!(next_voice(&mut inboxes[1]).await, joined);
     let states = voice.states().await.unwrap();
-    assert_eq!(
-        states,
-        vec![VoiceState {
-            user_id: user(1),
-            channel_id: channel(5)
-        }]
-    );
+    assert_eq!(states, vec![seat(1, 5)]);
     // Fin d'une ancienne session : ignorée ; fin de la bonne : départ.
     voice
         .disconnect(Participant {
@@ -126,21 +143,11 @@ async fn evicted_seats_leave_and_others_stay() {
     voice.join(who(1), channel(5)).await.unwrap();
     voice.join(who(2), channel(5)).await.unwrap();
     voice.join(who(3), channel(6)).await.unwrap();
-    let seat = |id, channel_id| VoiceState {
-        user_id: user(id),
-        channel_id: channel(channel_id),
-    };
     // La place de 3 a changé entre-temps : ignorée.
     let seats = vec![seat(1, 5), seat(2, 5), seat(3, 5)];
     voice.evict(seats).await.unwrap();
     let states = voice.states().await.unwrap();
-    assert_eq!(
-        states,
-        vec![VoiceState {
-            user_id: user(3),
-            channel_id: channel(6)
-        }]
-    );
+    assert_eq!(states, vec![seat(3, 6)]);
     let mut left = Vec::new();
     while left.len() < 2 {
         if let ServerMessage::VoiceLeft { user_id, .. } = next_voice(&mut inboxes[2]).await {
@@ -164,6 +171,7 @@ async fn reserved_channel_events_do_not_reach_members() {
     let joined = ServerMessage::VoiceJoined {
         user_id: user(1),
         channel_id: channel(5),
+        server_mute: ServerMute::Unmuted,
     };
     // Rien du canal 7 : le premier message vocal reçu est l'arrivée dans 5.
     assert_eq!(next_voice(&mut inboxes[1]).await, joined);
@@ -232,15 +240,15 @@ fn announced_candidate_prefers_the_public_address() {
     let crypto = Arc::new(str0m::crypto::from_feature_flags());
     let any: SocketAddr = "0.0.0.0:7444".parse().unwrap();
     let client_side: IpAddr = "192.168.1.10".parse().unwrap();
-    let relay = Relay::new(Arc::clone(&crypto), any, None);
+    let relay = Relay::new(Arc::clone(&crypto), any, None, HashSet::new());
     assert_eq!(
         relay.candidate_for(client_side),
         "192.168.1.10:7444".parse().unwrap()
     );
     let bound: SocketAddr = "10.0.0.2:7444".parse().unwrap();
-    let relay = Relay::new(Arc::clone(&crypto), bound, None);
+    let relay = Relay::new(Arc::clone(&crypto), bound, None, HashSet::new());
     assert_eq!(relay.candidate_for(client_side), bound);
     let public: SocketAddr = "203.0.113.7:9000".parse().unwrap();
-    let relay = Relay::new(crypto, any, Some(public));
+    let relay = Relay::new(crypto, any, Some(public), HashSet::new());
     assert_eq!(relay.candidate_for(client_side), public);
 }

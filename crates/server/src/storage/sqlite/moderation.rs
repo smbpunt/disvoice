@@ -1,15 +1,19 @@
 //! Clés admins, bannissements et réglages modifiés par les admins.
 
-use disvoice_protocol::{BanExpiry, Bitrate, PublicKey, ServerName, Timestamp, UserId};
+use disvoice_protocol::{
+    BanExpiry, Bitrate, PublicKey, ServerMute, ServerName, Timestamp, UserId, VideoBitrate,
+};
 use rusqlite::params;
 
 use super::users::{expiry_from_sql, key_from_sql};
-use super::{SqliteStore, id_to_sql};
+use super::{SqliteStore, id_from_sql, id_to_sql};
 use crate::administration::{LimitsWriter, SettingsWriter};
 use crate::auth::login::UserRecord;
 use crate::auth::password::PasswordDigest;
 use crate::config::MaxUsers;
-use crate::moderation::{AdminKeys, BanList, BanRecord, BanWriter, KeyBan, UserDirectory};
+use crate::moderation::{
+    AdminKeys, BanList, BanRecord, BanWriter, KeyBan, MuteStore, UserDirectory,
+};
 use crate::storage::StoreError;
 
 impl UserDirectory for SqliteStore {
@@ -95,6 +99,37 @@ impl BanList for SqliteStore {
     }
 }
 
+impl MuteStore for SqliteStore {
+    fn set_voice_mute(
+        &mut self,
+        key: &PublicKey,
+        state: ServerMute,
+        now: Timestamp,
+    ) -> Result<(), StoreError> {
+        let key = key.as_bytes().as_slice();
+        match state {
+            ServerMute::Muted => self.connection.execute(
+                "INSERT INTO voice_mutes (public_key, muted_at) VALUES (?1, ?2)
+                 ON CONFLICT (public_key) DO NOTHING",
+                params![key, now.0],
+            )?,
+            ServerMute::Unmuted => self
+                .connection
+                .execute("DELETE FROM voice_mutes WHERE public_key = ?1", [key])?,
+        };
+        Ok(())
+    }
+
+    fn muted_users(&self) -> Result<Vec<UserId>, StoreError> {
+        let mut statement = self.connection.prepare_cached(
+            "SELECT u.id FROM voice_mutes v JOIN users u ON u.public_key = v.public_key
+             ORDER BY u.id",
+        )?;
+        let rows = statement.query_map([], |row| row.get::<_, i64>(0))?;
+        rows.map(|id| id_from_sql(id?)).collect()
+    }
+}
+
 impl SettingsWriter for SqliteStore {
     fn set_server_name(&mut self, name: &ServerName) -> Result<(), StoreError> {
         self.connection.execute(
@@ -125,6 +160,14 @@ impl LimitsWriter for SqliteStore {
     fn set_default_bitrate(&mut self, bitrate: Bitrate) -> Result<(), StoreError> {
         self.connection.execute(
             "UPDATE settings SET default_bitrate_kbps = ?1 WHERE id = 1",
+            [bitrate.kbps()],
+        )?;
+        Ok(())
+    }
+
+    fn set_share_max_bitrate(&mut self, bitrate: VideoBitrate) -> Result<(), StoreError> {
+        self.connection.execute(
+            "UPDATE settings SET share_max_bitrate_kbps = ?1 WHERE id = 1",
             [bitrate.kbps()],
         )?;
         Ok(())

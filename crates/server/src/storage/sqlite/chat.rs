@@ -1,32 +1,67 @@
-//! Messages de chat et non-lus.
+//! Messages de chat, leurs mentions et les non-lus.
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, MessageBody, MessageId, Nickname, Timestamp, UnreadCount, UserId,
+    ChannelId, ChatMessage, MentionSet, MentionedUsers, MessageBody, MessageId, Nickname, Role,
+    Timestamp, UnreadCount, UserId,
 };
 use rusqlite::{OptionalExtension, Row, params};
 
 use super::layout::{audience_from_sql, history_from_sql};
 use super::{SqliteStore, decode, id_from_sql, id_to_sql};
-use crate::chat::{ChannelLookup, MessageDraft, MessageReader, MessageWriter, ReadStateStore};
-use crate::rights::{ChannelPolicy, HistoryFloor};
+use crate::chat::{
+    ChannelLookup, MentionDirectory, MentionProfile, MessageDraft, MessageReader, MessageWriter,
+    ReadStateStore,
+};
+use crate::rights::{ChannelPolicy, HistoryFloor, Viewer};
 use crate::storage::StoreError;
 
-/// Colonnes d'un message avec le pseudo courant de son auteur.
+/// Colonnes d'un message avec le pseudo courant de son auteur et ses
+/// mentions (`@tous`, puis les identifiants séparés par des virgules).
 const MESSAGE_COLUMNS: &str = "SELECT m.id, m.channel_id, m.author_id, u.nickname, m.body,
-     m.created_at, m.edited_at FROM messages m JOIN users u ON u.id = m.author_id";
+     m.created_at, m.edited_at, m.mentions_everyone,
+     (SELECT group_concat(mm.user_id) FROM message_mentions mm WHERE mm.message_id = m.id)
+     FROM messages m JOIN users u ON u.id = m.author_id";
 
-type MessageRow = (i64, i64, i64, String, String, i64, Option<i64>);
+/// Message lu en base, mentions comprises.
+struct MessageRow {
+    id: i64,
+    channel: i64,
+    author: i64,
+    nickname: String,
+    body: String,
+    created_at: i64,
+    edited_at: Option<i64>,
+    everyone: bool,
+    mentioned: Option<String>,
+}
 
 fn read_row(row: &Row<'_>) -> rusqlite::Result<MessageRow> {
-    Ok((
-        row.get(0)?,
-        row.get(1)?,
-        row.get(2)?,
-        row.get(3)?,
-        row.get(4)?,
-        row.get(5)?,
-        row.get(6)?,
-    ))
+    Ok(MessageRow {
+        id: row.get(0)?,
+        channel: row.get(1)?,
+        author: row.get(2)?,
+        nickname: row.get(3)?,
+        body: row.get(4)?,
+        created_at: row.get(5)?,
+        edited_at: row.get(6)?,
+        everyone: row.get(7)?,
+        mentioned: row.get(8)?,
+    })
+}
+
+/// Mentions telles qu'en base.
+fn mentions_from_sql(everyone: bool, mentioned: Option<String>) -> Result<MentionSet, StoreError> {
+    if everyone {
+        return Ok(MentionSet::Everyone);
+    }
+    let users = mentioned
+        .iter()
+        .flat_map(|list| list.split(','))
+        .map(|id| id_from_sql(decode(id.parse::<i64>())?))
+        .collect::<Result<Vec<UserId>, StoreError>>()?;
+    Ok(MentionSet::Users {
+        users: decode(MentionedUsers::new(users))?,
+    })
 }
 
 /// Plancher d'historique en entier SQLite.
@@ -35,15 +70,15 @@ fn floor_to_sql(floor: HistoryFloor) -> Result<i64, StoreError> {
 }
 
 fn message_from_row(row: MessageRow) -> Result<ChatMessage, StoreError> {
-    let (id, channel, author, nickname, body, created_at, edited_at) = row;
     Ok(ChatMessage {
-        id: id_from_sql(id)?,
-        channel_id: id_from_sql(channel)?,
-        author_id: id_from_sql(author)?,
-        author_nickname: decode(Nickname::new(nickname))?,
-        body: decode(MessageBody::new(body))?,
-        created_at: Timestamp(created_at),
-        edited_at: edited_at.map(Timestamp),
+        id: id_from_sql(row.id)?,
+        channel_id: id_from_sql(row.channel)?,
+        author_id: id_from_sql(row.author)?,
+        author_nickname: decode(Nickname::new(row.nickname))?,
+        body: decode(MessageBody::new(row.body))?,
+        created_at: Timestamp(row.created_at),
+        edited_at: row.edited_at.map(Timestamp),
+        mentions: mentions_from_sql(row.everyone, row.mentioned)?,
     })
 }
 
@@ -128,9 +163,61 @@ impl MessageWriter for SqliteStore {
     }
 
     fn delete_message(&mut self, id: MessageId) -> Result<(), StoreError> {
+        // Ses mentions partent avec lui (ON DELETE CASCADE).
         self.connection
             .execute("DELETE FROM messages WHERE id = ?1", [id_to_sql(id)?])?;
         Ok(())
+    }
+
+    fn set_mentions(&mut self, id: MessageId, mentions: &MentionSet) -> Result<(), StoreError> {
+        let id = id_to_sql(id)?;
+        let transaction = self.connection.savepoint()?;
+        transaction.execute("DELETE FROM message_mentions WHERE message_id = ?1", [id])?;
+        let (everyone, users) = match mentions {
+            MentionSet::Everyone => (true, &[][..]),
+            MentionSet::Users { users } => (false, users.as_slice()),
+        };
+        transaction.execute(
+            "UPDATE messages SET mentions_everyone = ?2 WHERE id = ?1",
+            params![id, everyone],
+        )?;
+        for user in users {
+            transaction.execute(
+                "INSERT INTO message_mentions (message_id, user_id) VALUES (?1, ?2)",
+                params![id, id_to_sql(*user)?],
+            )?;
+        }
+        transaction.commit()?;
+        Ok(())
+    }
+}
+
+impl MentionDirectory for SqliteStore {
+    fn mention_profiles(&self) -> Result<Vec<MentionProfile>, StoreError> {
+        let mut statement = self.connection.prepare_cached(
+            "SELECT u.id, u.nickname, u.history_floor, a.public_key IS NOT NULL
+             FROM users u LEFT JOIN admin_keys a ON a.public_key = u.public_key
+             ORDER BY u.id",
+        )?;
+        let rows = statement.query_map([], |row| {
+            Ok((
+                row.get::<_, i64>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, i64>(2)?,
+                row.get::<_, bool>(3)?,
+            ))
+        })?;
+        rows.map(|row| {
+            let (id, nickname, floor, admin) = row?;
+            let role = if admin { Role::Admin } else { Role::Member };
+            let floor = HistoryFloor::new(decode(u64::try_from(floor))?);
+            Ok(MentionProfile {
+                user_id: id_from_sql(id)?,
+                nickname: decode(Nickname::new(nickname))?,
+                viewer: Viewer::new(role, floor),
+            })
+        })
+        .collect()
     }
 }
 
@@ -165,27 +252,36 @@ impl ReadStateStore for SqliteStore {
     }
 
     /// Même règle que `chat::is_unread`, en SQL : messages des autres,
-    /// postérieurs au dernier lu et à l'arrivée de l'utilisateur.
+    /// postérieurs au dernier lu et à l'arrivée de l'utilisateur ; parmi
+    /// eux, ceux qui le mentionnent ou mentionnent tout le monde.
     fn unread_counts(
         &self,
         user: UserId,
         floor: HistoryFloor,
     ) -> Result<Vec<UnreadCount>, StoreError> {
         let mut statement = self.connection.prepare(
-            "SELECT m.channel_id, COUNT(*) FROM messages m
+            "SELECT m.channel_id, COUNT(*),
+                    SUM(m.mentions_everyone OR EXISTS (SELECT 1 FROM message_mentions mm
+                        WHERE mm.message_id = m.id AND mm.user_id = ?1))
+             FROM messages m
              LEFT JOIN read_states r ON r.user_id = ?1 AND r.channel_id = m.channel_id
              WHERE m.author_id != ?1 AND m.id > ?2
                AND m.id > COALESCE(r.last_read_message_id, 0)
              GROUP BY m.channel_id ORDER BY m.channel_id",
         )?;
         let rows = statement.query_map(params![id_to_sql(user)?, floor_to_sql(floor)?], |row| {
-            Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?))
+            Ok((
+                row.get::<_, i64>(0)?,
+                row.get::<_, i64>(1)?,
+                row.get::<_, i64>(2)?,
+            ))
         })?;
         rows.map(|row| {
-            let (channel, count) = row?;
+            let (channel, count, mentions) = row?;
             Ok(UnreadCount {
                 channel_id: id_from_sql(channel)?,
                 count: decode(u64::try_from(count))?,
+                mentions: decode(u64::try_from(mentions))?,
             })
         })
         .collect()

@@ -153,6 +153,7 @@ fn applies_everything<S: Store>(mut store: S) {
     let created = &state.categories()[0].channels[0];
     assert_eq!(created.name.as_str(), "partie");
     let voice_96 = ChannelKind::Voice {
+        share: disvoice_protocol::SharePolicy::Everyone,
         bitrate: Bitrate::from_kbps(96).unwrap(),
     };
     assert_eq!(created.settings.kind, voice_96);

@@ -15,7 +15,8 @@ use crate::server_info::Layout;
 pub(crate) enum Scope {
     /// Toutes les sessions (utilisateurs, nom du serveur…).
     Everyone,
-    /// Les sessions qui voient ce canal (vocal, « qui parle »).
+    /// Les sessions qui voient ce canal et son vocal (présences, « qui
+    /// parle », partages), invité compris (F110).
     Channel(ChannelId),
     /// Les sessions qui peuvent lire ce message (chat).
     Message {
@@ -86,7 +87,7 @@ impl Policies {
             Scope::Channel(channel) => self
                 .channels
                 .get(&channel)
-                .is_some_and(|policy| rights::can_see_channel(viewer.role, policy.audience)),
+                .is_some_and(|policy| rights::can_see_voice(viewer, channel, policy.audience)),
             Scope::Message { channel, id } => self
                 .channels
                 .get(&channel)
@@ -116,10 +117,7 @@ mod tests {
     }
 
     fn viewer(role: Role, floor: u64) -> Viewer {
-        Viewer {
-            role,
-            history_floor: HistoryFloor::new(floor),
-        }
+        Viewer::new(role, HistoryFloor::new(floor))
     }
 
     fn layout(reserved: ChannelAudience) -> Layout {
@@ -151,6 +149,13 @@ mod tests {
         assert!(policies.admits(member, message(public, 6)));
         assert!(!policies.admits(member, message(reserved, 1)));
         assert!(policies.admits(admin, message(reserved, 1)));
+        // Invité du canal réservé : son vocal, pas son chat (F110).
+        let guest = Viewer {
+            guest: Some(reserved),
+            ..member
+        };
+        assert!(policies.admits(guest, Scope::Channel(reserved)));
+        assert!(!policies.admits(guest, message(reserved, 9)));
     }
 
     #[test]

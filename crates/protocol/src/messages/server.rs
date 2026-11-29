@@ -10,8 +10,10 @@ use crate::types::model::{
     CategoryInfo, ChannelInfo, ChatMessage, DisconnectReason, HistoryState, OnlineUser, Role,
     ServerAccess, ServerSnapshot, SpeakingState,
 };
+use crate::types::share::{ShareInfo, ShareStopReason, VideoBitrate};
 use crate::types::text::{IceCandidateLine, MediaId, ServerName, SessionDescription};
 use crate::types::values::{Bitrate, RequestId};
+use crate::types::voice::{MediaSession, ServerMute};
 
 /// Message du serveur vers le client, typé par le champ `type`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -108,12 +110,15 @@ pub enum ServerMessage {
     },
 
     // --- Vocal ---
-    /// Un utilisateur a rejoint un canal vocal (F12), envoyé à tous.
+    /// Un utilisateur a rejoint un canal vocal (F12), envoyé à ceux qui
+    /// voient le canal.
     VoiceJoined {
         /// Utilisateur.
         user_id: UserId,
         /// Canal rejoint.
         channel_id: ChannelId,
+        /// Micro coupé ou non par un admin (F109).
+        server_mute: ServerMute,
     },
     /// Un utilisateur a quitté un canal vocal (F12), envoyé à tous.
     VoiceLeft {
@@ -124,16 +129,22 @@ pub enum ServerMessage {
     },
     /// Offre SDP du serveur (renégociation après ajout ou retrait de pistes).
     SdpOffer {
+        /// Session visée.
+        session: MediaSession,
         /// Description de session.
         sdp: SessionDescription,
     },
     /// Réponse SDP du serveur à l'offre du client.
     SdpAnswer {
+        /// Session visée.
+        session: MediaSession,
         /// Description de session.
         sdp: SessionDescription,
     },
     /// Candidat ICE du serveur.
     IceCandidate {
+        /// Session visée.
+        session: MediaSession,
         /// Ligne de candidat.
         candidate: IceCandidateLine,
     },
@@ -152,6 +163,43 @@ pub enum ServerMessage {
         channel_id: ChannelId,
         /// Nouvel état.
         state: SpeakingState,
+    },
+
+    // --- Modération vocale (F108 à F111) ---
+    /// Le micro d'un utilisateur a été coupé ou rétabli par un admin,
+    /// envoyé à tous (cible comprise).
+    ServerMuteChanged {
+        /// Utilisateur concerné.
+        user_id: UserId,
+        /// Coupé ou rétabli.
+        state: ServerMute,
+    },
+    /// Un admin vient de déplacer la session vers ce canal vocal : sa
+    /// session WebRTC vocale est fermée, à rouvrir par `sdp_offer`.
+    VoiceMoved {
+        /// Canal vocal de destination.
+        channel_id: ChannelId,
+    },
+
+    // --- Partage d'écran (F117 à F125) ---
+    /// Un partage commence, envoyé à ceux qui voient le canal.
+    ShareStarted {
+        /// Partage annoncé.
+        share: ShareInfo,
+    },
+    /// Un partage s'arrête, envoyé à ceux qui voient le canal.
+    ShareStopped {
+        /// Partageur.
+        user_id: UserId,
+        /// Canal vocal du partage.
+        channel_id: ChannelId,
+        /// Raison de l'arrêt.
+        reason: ShareStopReason,
+    },
+    /// Le plafond de débit d'un partage a changé, envoyé à tous.
+    ShareBitrateChanged {
+        /// Nouveau plafond.
+        max_bitrate: VideoBitrate,
     },
 
     // --- Chat ---

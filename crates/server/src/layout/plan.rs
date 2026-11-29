@@ -5,10 +5,14 @@
 
 use disvoice_protocol::{
     Bitrate, CategoryId, CategoryInfo, CategoryName, ChannelAudience, ChannelId, ChannelInfo,
-    ChannelKind, ChannelName, ChannelType, ErrorCode, HistoryMode, Position,
+    ChannelKind, ChannelName, ChannelType, ErrorCode, HistoryMode, Position, SharePolicy,
 };
 
 use crate::server_info::Layout;
+
+mod kind;
+
+use kind::{new_channel_kind, with_bitrate, with_share};
 
 /// Modification de la disposition demandée par un admin.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -61,6 +65,11 @@ pub(crate) enum LayoutEdit {
         channel_id: ChannelId,
         audience: ChannelAudience,
     },
+    /// Nouveau droit de partager d'un canal vocal (F119).
+    SetChannelShare {
+        channel_id: ChannelId,
+        share: SharePolicy,
+    },
 }
 
 /// Modification refusée.
@@ -69,7 +78,7 @@ pub(crate) enum LayoutError {
     /// Canal ou catégorie inconnu.
     #[error("canal ou catégorie introuvable")]
     NotFound,
-    /// Débit demandé pour un canal texte.
+    /// Débit ou droit de partager demandé pour un canal texte.
     #[error("le canal n'est pas vocal")]
     NotVoice,
 }
@@ -158,27 +167,7 @@ pub(crate) fn plan(
             audience,
             ..channel
         }),
-    }
-}
-
-/// Nature d'un nouveau canal (F11) : un canal vocal prend le débit par défaut.
-pub(crate) fn new_channel_kind(channel_type: ChannelType, default_bitrate: Bitrate) -> ChannelKind {
-    match channel_type {
-        ChannelType::Voice => ChannelKind::Voice {
-            bitrate: default_bitrate,
-        },
-        ChannelType::Text => ChannelKind::Text,
-    }
-}
-
-/// Change le débit d'un canal vocal (F26) ; refusé pour un canal texte.
-pub(crate) fn with_bitrate(
-    kind: ChannelKind,
-    bitrate: Bitrate,
-) -> Result<ChannelKind, LayoutError> {
-    match kind {
-        ChannelKind::Voice { .. } => Ok(ChannelKind::Voice { bitrate }),
-        ChannelKind::Text => Err(LayoutError::NotVoice),
+        LayoutEdit::SetChannelShare { channel_id, share } => set_share(layout, channel_id, share),
     }
 }
 
@@ -307,6 +296,15 @@ fn set_bitrate(layout: &Layout, id: ChannelId, bitrate: Bitrate) -> Result<Vec<S
     let channel = find_channel(layout, id)?;
     let channel = ChannelInfo {
         kind: with_bitrate(channel.kind, bitrate)?,
+        ..channel.clone()
+    };
+    Ok(vec![Step::SaveChannels(vec![channel])])
+}
+
+fn set_share(layout: &Layout, id: ChannelId, share: SharePolicy) -> Result<Vec<Step>, LayoutError> {
+    let channel = find_channel(layout, id)?;
+    let channel = ChannelInfo {
+        kind: with_share(channel.kind, share)?,
         ..channel.clone()
     };
     Ok(vec![Step::SaveChannels(vec![channel])])

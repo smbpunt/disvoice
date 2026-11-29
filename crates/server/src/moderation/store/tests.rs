@@ -10,11 +10,20 @@ use crate::storage::memory::MemoryStore;
 use disvoice_protocol::{BanDuration, BanSeconds, Nickname};
 
 trait Store:
-    UserDirectory + AdminKeys + BanWriter + BanList + BanLookup + RoleLookup + UserLookup + UserWriter
+    UserDirectory
+    + AdminKeys
+    + BanWriter
+    + BanList
+    + BanLookup
+    + RoleLookup
+    + UserLookup
+    + UserWriter
+    + MuteStore
 {
 }
 impl<S> Store for S where
     S: UserDirectory
+        + MuteStore
         + AdminKeys
         + BanWriter
         + BanList
@@ -176,4 +185,33 @@ fn only_the_sole_admin_is_the_last_one() {
     assert!(!removes_last_admin(&[key(1), key(2)], &key(1)));
     // Un serveur sans admin (jeton pas encore utilisé) reste modifiable.
     assert!(!removes_last_admin(&[], &key(1)));
+}
+
+/// F108, F109 : la coupure est conservée par clé, levée par un admin
+/// seulement ; un utilisateur inconnu est introuvable.
+fn mutes<S: Store>(mut store: S) {
+    let alice = create(&mut store, 1, "alice");
+    let bob = create(&mut store, 2, "bob");
+    server_mute(&mut store, bob, ServerMute::Muted, Timestamp(5)).unwrap();
+    server_mute(&mut store, bob, ServerMute::Muted, Timestamp(6)).unwrap();
+    server_mute(&mut store, alice, ServerMute::Unmuted, Timestamp(6)).unwrap();
+    assert_eq!(store.muted_users().unwrap(), [bob]);
+    server_mute(&mut store, alice, ServerMute::Muted, Timestamp(7)).unwrap();
+    server_mute(&mut store, bob, ServerMute::Unmuted, Timestamp(8)).unwrap();
+    assert_eq!(store.muted_users().unwrap(), [alice]);
+    let unknown = UserId::new(99).unwrap();
+    assert!(matches!(
+        server_mute(&mut store, unknown, ServerMute::Muted, Timestamp(9)),
+        Err(ModerationError::NotFound)
+    ));
+}
+
+#[test]
+fn mutes_in_memory() {
+    mutes(MemoryStore::default());
+}
+
+#[test]
+fn mutes_in_sqlite() {
+    mutes(SqliteStore::open_in_memory().unwrap());
 }

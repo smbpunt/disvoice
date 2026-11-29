@@ -1,4 +1,5 @@
 //! Sous-commande `admin` : modération et réglages du serveur (F40, F41, F90),
+//! modération vocale et arrêt d'un partage (F108, F110, F111, F124),
 //! réservés aux admins.
 
 use std::path::Path;
@@ -6,7 +7,9 @@ use std::path::Path;
 use anyhow::Context;
 use clap::{Subcommand, ValueEnum};
 use disvoice_client_core::Connection;
-use disvoice_protocol::{BanDuration, BanSeconds, PublicKey, Role, ServerName, ServerPassword};
+use disvoice_protocol::{
+    BanDuration, BanSeconds, PublicKey, Role, ServerMute, ServerName, ServerPassword,
+};
 
 use crate::ServerArgs;
 use crate::online::{id, with_connection};
@@ -56,6 +59,33 @@ pub(crate) enum AdminCommand {
         /// Nouveau rôle.
         role: RoleArg,
     },
+    /// Coupe le micro d'un utilisateur, connecté ou non (F108).
+    Mute {
+        /// Identifiant de l'utilisateur.
+        user: u64,
+    },
+    /// Rétablit le micro d'un utilisateur (F108).
+    Unmute {
+        /// Identifiant de l'utilisateur.
+        user: u64,
+    },
+    /// Déplace un utilisateur en vocal vers un autre canal vocal (F110).
+    MoveVoice {
+        /// Identifiant de l'utilisateur.
+        user: u64,
+        /// Identifiant du canal vocal de destination.
+        channel: u64,
+    },
+    /// Sort un utilisateur du vocal ; il reste connecté (F111).
+    RemoveFromVoice {
+        /// Identifiant de l'utilisateur.
+        user: u64,
+    },
+    /// Arrête le partage d'écran d'un utilisateur (F124).
+    StopShare {
+        /// Identifiant du partageur.
+        user: u64,
+    },
     /// Renomme le serveur.
     SetServerName {
         /// Nouveau nom.
@@ -98,6 +128,17 @@ async fn execute(connection: &mut Connection, command: AdminCommand) -> anyhow::
             connection.unban(key).await?;
         }
         AdminCommand::SetRole { user, role } => connection.set_role(id(user)?, role.into()).await?,
+        AdminCommand::Mute { user } => connection.server_mute(id(user)?, ServerMute::Muted).await?,
+        AdminCommand::Unmute { user } => {
+            connection
+                .server_mute(id(user)?, ServerMute::Unmuted)
+                .await?;
+        }
+        AdminCommand::MoveVoice { user, channel } => {
+            connection.move_voice(id(user)?, id(channel)?).await?;
+        }
+        AdminCommand::RemoveFromVoice { user } => connection.remove_from_voice(id(user)?).await?,
+        AdminCommand::StopShare { user } => connection.stop_share(id(user)?).await?,
         AdminCommand::SetServerName { name } => {
             let name = ServerName::new(name).context("nom invalide")?;
             connection.set_server_name(name).await?;

@@ -3,8 +3,11 @@
 use serde::{Deserialize, Serialize};
 
 use crate::types::ids::{CategoryId, ChannelId, MessageId, UserId};
+use crate::types::mention::MentionSet;
+use crate::types::share::{ShareInfo, SharePolicy, VideoBitrate};
 use crate::types::text::{CategoryName, ChannelName, MessageBody, Nickname, ServerName};
 use crate::types::values::{BanExpiry, Bitrate, Position, Timestamp};
+use crate::types::voice::ServerMute;
 
 /// Rôle d'un utilisateur sur un serveur. En JSON : `"member"` ou `"admin"`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -38,14 +41,17 @@ pub enum ChannelType {
 
 /// Nature d'un canal existant, avec ses réglages propres.
 ///
-/// En JSON : `{"type":"text"}` ou `{"type":"voice","bitrate":64}`.
+/// En JSON : `{"type":"text"}` ou
+/// `{"type":"voice","bitrate":64,"share":"everyone"}`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ChannelKind {
-    /// Canal vocal et son débit audio (F26).
+    /// Canal vocal, son débit audio (F26) et son droit de partager (F119).
     Voice {
         /// Débit audio du canal.
         bitrate: Bitrate,
+        /// Qui peut y partager son écran.
+        share: SharePolicy,
     },
     /// Canal texte seul.
     Text,
@@ -132,6 +138,8 @@ pub struct VoiceState {
     pub user_id: UserId,
     /// Canal vocal rejoint.
     pub channel_id: ChannelId,
+    /// Micro coupé ou non par un admin (F108, F109).
+    pub server_mute: ServerMute,
 }
 
 /// Nombre de messages non lus d'un canal pour l'utilisateur connecté (F35).
@@ -141,6 +149,9 @@ pub struct UnreadCount {
     pub channel_id: ChannelId,
     /// Nombre de messages postérieurs au dernier message lu.
     pub count: u64,
+    /// Parmi eux, ceux qui mentionnent l'utilisateur, `@tous` compris
+    /// (F115, F116).
+    pub mentions: u64,
 }
 
 /// État du serveur envoyé une fois l'authentification réussie.
@@ -162,6 +173,10 @@ pub struct ServerSnapshot {
     pub voice_states: Vec<VoiceState>,
     /// Non-lus par canal ; un canal absent n'a aucun non-lu.
     pub unread: Vec<UnreadCount>,
+    /// Partages d'écran en cours (F120).
+    pub shares: Vec<ShareInfo>,
+    /// Plafond de débit d'un partage d'écran (F125).
+    pub share_max_bitrate: VideoBitrate,
 }
 
 /// Message de chat (F30, F31, F33).
@@ -181,6 +196,8 @@ pub struct ChatMessage {
     pub created_at: Timestamp,
     /// Date de la dernière modification ; `null` si jamais modifié (F33).
     pub edited_at: Option<Timestamp>,
+    /// Mentions résolues par le serveur (F112, F114).
+    pub mentions: MentionSet,
 }
 
 /// Reste-t-il des messages plus anciens après une page d'historique (F32) ?

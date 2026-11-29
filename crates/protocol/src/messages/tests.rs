@@ -32,6 +32,9 @@ fn chat_message() -> ChatMessage {
         body: MessageBody::new("salut").unwrap(),
         created_at: Timestamp(1_764_250_000_000),
         edited_at: None,
+        mentions: MentionSet::Users {
+            users: MentionedUsers::new(vec![user(4)]).unwrap(),
+        },
     }
 }
 fn layout() -> (Vec<CategoryInfo>, Vec<ChannelInfo>) {
@@ -46,6 +49,7 @@ fn layout() -> (Vec<CategoryInfo>, Vec<ChannelInfo>) {
         name: ChannelName::new("Salon").unwrap(),
         kind: ChannelKind::Voice {
             bitrate: Bitrate::DEFAULT,
+            share: SharePolicy::Admins,
         },
         position: Position(0),
         history: HistoryMode::SinceJoin,
@@ -110,18 +114,45 @@ fn all_client_messages() -> Vec<ClientMessage> {
             channel_id: channel(2),
             audience: ChannelAudience::Admins,
         },
+        SetChannelShare {
+            channel_id: channel(2),
+            share: SharePolicy::Nobody,
+        },
         JoinVoice {
             channel_id: channel(2),
         },
         LeaveVoice,
-        SdpOffer { sdp: sdp() },
-        SdpAnswer { sdp: sdp() },
+        SdpOffer {
+            session: MediaSession::Voice,
+            sdp: sdp(),
+        },
+        SdpAnswer {
+            session: MediaSession::Screen,
+            sdp: sdp(),
+        },
         IceCandidate {
+            session: MediaSession::Voice,
             candidate: candidate(),
         },
         SetSpeaking {
             state: SpeakingState::Speaking,
         },
+        ServerMute {
+            user_id: user(4),
+            state: disvoice_mute(),
+        },
+        MoveVoice {
+            user_id: user(4),
+            channel_id: channel(2),
+        },
+        RemoveFromVoice { user_id: user(4) },
+        StartShare {
+            source: ShareSource::Window,
+            audio: ShareAudio::Silent,
+        },
+        StopShare { user_id: user(4) },
+        WatchShare { user_id: user(4) },
+        UnwatchShare,
         SendMessage {
             channel_id: channel(2),
             body: body(),
@@ -172,6 +203,19 @@ fn all_client_messages() -> Vec<ClientMessage> {
     ]
 }
 
+fn disvoice_mute() -> crate::ServerMute {
+    crate::ServerMute::Muted
+}
+
+fn share_info() -> ShareInfo {
+    ShareInfo {
+        user_id: user(4),
+        channel_id: channel(2),
+        source: ShareSource::Screen,
+        audio: ShareAudio::WithAudio,
+    }
+}
+
 fn config_text() -> ConfigText {
     ConfigText::new("config_version = 2\nname = \"Chez nous\"\n").unwrap()
 }
@@ -200,11 +244,15 @@ fn all_server_messages() -> Vec<ServerMessage> {
         voice_states: vec![VoiceState {
             user_id: user(1),
             channel_id: channel(2),
+            server_mute: crate::ServerMute::Muted,
         }],
         unread: vec![UnreadCount {
             channel_id: channel(2),
             count: 3,
+            mentions: 1,
         }],
+        shares: vec![share_info()],
+        share_max_bitrate: VideoBitrate::DEFAULT,
     };
     vec![
         Hello {
@@ -265,14 +313,22 @@ fn all_server_messages() -> Vec<ServerMessage> {
         VoiceJoined {
             user_id: user(1),
             channel_id: channel(2),
+            server_mute: crate::ServerMute::Unmuted,
         },
         VoiceLeft {
             user_id: user(1),
             channel_id: channel(2),
         },
-        SdpOffer { sdp: sdp() },
-        SdpAnswer { sdp: sdp() },
+        SdpOffer {
+            session: MediaSession::Voice,
+            sdp: sdp(),
+        },
+        SdpAnswer {
+            session: MediaSession::Screen,
+            sdp: sdp(),
+        },
         IceCandidate {
+            session: MediaSession::Screen,
             candidate: candidate(),
         },
         VoiceTrack {
@@ -283,6 +339,24 @@ fn all_server_messages() -> Vec<ServerMessage> {
             user_id: user(1),
             channel_id: channel(2),
             state: SpeakingState::Silent,
+        },
+        ServerMuteChanged {
+            user_id: user(1),
+            state: crate::ServerMute::Muted,
+        },
+        VoiceMoved {
+            channel_id: channel(2),
+        },
+        ShareStarted {
+            share: share_info(),
+        },
+        ShareStopped {
+            user_id: user(4),
+            channel_id: channel(2),
+            reason: ShareStopReason::NotAllowed,
+        },
+        ShareBitrateChanged {
+            max_bitrate: VideoBitrate::from_kbps(6000).unwrap(),
         },
         MessageCreated {
             message: chat_message(),
@@ -334,6 +408,10 @@ fn all_server_messages() -> Vec<ServerMessage> {
         Error {
             request_id: None,
             error: ErrorCode::ConfigTooLarge,
+        },
+        Error {
+            request_id: Some(RequestId(10)),
+            error: ErrorCode::ShareLimitReached,
         },
     ]
 }
@@ -395,7 +473,10 @@ fn error_frame_shape() {
 fn channel_kind_shape() {
     let (_, channels) = layout();
     let value: Value = serde_json::to_value(&channels[0]).unwrap();
-    assert_eq!(value["kind"], json!({"type": "voice", "bitrate": 64}));
+    assert_eq!(
+        value["kind"],
+        json!({"type": "voice", "bitrate": 64, "share": "admins"})
+    );
 }
 
 #[test]
@@ -456,6 +537,7 @@ fn largest_sdp_fits_in_a_frame() {
     let line = "a=ssrc:3957432721 msid:user-12 zac3aKN7XnyCYIfcMkVf\r\n";
     let text = line.repeat(MAX_SDP_CHARS / line.len());
     let message = ServerMessage::SdpOffer {
+        session: MediaSession::Voice,
         sdp: SessionDescription::new(text).unwrap(),
     };
     let json = serde_json::to_string(&message).unwrap();

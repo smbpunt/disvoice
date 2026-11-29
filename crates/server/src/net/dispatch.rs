@@ -13,6 +13,7 @@ use crate::layout;
 use crate::rights::{HistoryFloor, Viewer};
 use crate::voice::Participant;
 use crate::voice::requests as voice;
+use crate::voice::share_requests as share;
 use crate::{administration, chat, moderation, provisioning};
 
 /// Ce que la session sait de son utilisateur.
@@ -32,11 +33,10 @@ pub(crate) struct Caller {
 
 impl Caller {
     /// Ce que l'appelant a le droit de voir.
+    /// Sans invitation dans un canal réservé (F110) : celle-ci est tenue
+    /// par le registre (`HubHandle::session_of`).
     pub(crate) fn viewer(self) -> Viewer {
-        Viewer {
-            role: self.role,
-            history_floor: self.history_floor,
-        }
+        Viewer::new(self.role, self.history_floor)
     }
 
     /// Session de l'appelant, vue par le vocal.
@@ -70,17 +70,36 @@ pub(crate) async fn dispatch(
         | ClientMessage::DeleteChannel { .. }
         | ClientMessage::SetChannelBitrate { .. }
         | ClientMessage::SetChannelHistory { .. }
-        | ClientMessage::SetChannelAudience { .. }) => {
-            layout::handle(context, caller, message).await
-        }
+        | ClientMessage::SetChannelAudience { .. }
+        | ClientMessage::SetChannelShare { .. }) => layout::handle(context, caller, message).await,
         ClientMessage::JoinVoice { channel_id } => voice::join(context, caller, channel_id).await,
         ClientMessage::LeaveVoice => voice::leave(context, caller).await,
-        ClientMessage::SdpOffer { sdp } => voice::offer(context, caller, sdp).await,
-        ClientMessage::SdpAnswer { sdp } => voice::answer(context, caller, sdp).await,
-        ClientMessage::IceCandidate { candidate } => {
-            voice::candidate(context, caller, candidate).await
+        ClientMessage::SdpOffer { session, sdp } => {
+            voice::offer(context, caller, session, sdp).await
+        }
+        ClientMessage::SdpAnswer { session, sdp } => {
+            voice::answer(context, caller, session, sdp).await
+        }
+        ClientMessage::IceCandidate { session, candidate } => {
+            voice::candidate(context, caller, session, candidate).await
         }
         ClientMessage::SetSpeaking { state } => voice::speaking(context, caller, state).await,
+        ClientMessage::ServerMute { user_id, state } => {
+            moderation::server_mute(context, caller, user_id, state).await
+        }
+        ClientMessage::MoveVoice {
+            user_id,
+            channel_id,
+        } => voice::move_user(context, caller, user_id, channel_id).await,
+        ClientMessage::RemoveFromVoice { user_id } => {
+            voice::remove_user(context, caller, user_id).await
+        }
+        ClientMessage::StartShare { source, audio } => {
+            share::start(context, caller, source, audio).await
+        }
+        ClientMessage::StopShare { user_id } => share::stop(context, caller, user_id).await,
+        ClientMessage::WatchShare { user_id } => share::watch(context, caller, user_id).await,
+        ClientMessage::UnwatchShare => share::unwatch(context, caller).await,
         ClientMessage::SendMessage { channel_id, body } => {
             chat::send(context, caller, channel_id, body).await
         }

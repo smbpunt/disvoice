@@ -5,6 +5,7 @@ use std::ops::Range;
 
 use disvoice_protocol::{
     Bitrate, ChannelAudience, ChannelKind, ChannelType, HistoryMode, PublicKey, ServerName,
+    SharePolicy, VideoBitrate,
 };
 use toml_edit::{Document, Table};
 
@@ -177,6 +178,9 @@ fn document_parts(root: &Fields) -> Result<DocumentParts, ParseError> {
             convert::<u32>(item).and_then(|n| MaxUsers::new(n).map_err(|e| e.to_string()))
         })?,
         default_bitrate: root.required(word::DEFAULT_BITRATE, convert::<Bitrate>)?,
+        share_max_bitrate: root
+            .optional(word::SHARE_MAX_BITRATE, convert::<VideoBitrate>)?
+            .unwrap_or_default(),
     };
     let default_bitrate = settings.default_bitrate;
     let admins = root
@@ -229,17 +233,23 @@ fn ban(fields: &Fields) -> Result<BanEntry, ParseError> {
     })
 }
 
-/// Bloc de canal ; un canal vocal sans débit prend le débit par défaut.
+/// Bloc de canal ; un canal vocal sans débit prend le débit par défaut, et
+/// sans droit de partager, « tout le monde » (F119).
 fn channel(fields: &Fields, default_bitrate: Bitrate) -> Result<ChannelEntry, ParseError> {
     let channel_type = fields.required(word::TYPE, convert::<ChannelType>)?;
     let bitrate = fields.optional(word::BITRATE, convert::<Bitrate>)?;
-    let kind = match (channel_type, bitrate) {
-        (ChannelType::Text, Some(_)) => {
+    let share = fields.optional(word::SHARE, convert::<SharePolicy>)?;
+    let kind = match (channel_type, bitrate, share) {
+        (ChannelType::Text, Some(_), _) => {
             return Err(fields.invalid(word::BITRATE, "un canal texte n'a pas de débit"));
         }
-        (ChannelType::Text, None) => ChannelKind::Text,
-        (ChannelType::Voice, bitrate) => ChannelKind::Voice {
+        (ChannelType::Text, None, Some(_)) => {
+            return Err(fields.invalid(word::SHARE, "un canal texte ne partage pas d'écran"));
+        }
+        (ChannelType::Text, None, None) => ChannelKind::Text,
+        (ChannelType::Voice, bitrate, share) => ChannelKind::Voice {
             bitrate: bitrate.unwrap_or(default_bitrate),
+            share: share.unwrap_or_default(),
         },
     };
     let history = fields.optional(word::HISTORY, convert::<HistoryMode>)?;

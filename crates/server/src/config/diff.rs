@@ -7,6 +7,7 @@
 
 use disvoice_protocol::{
     Bitrate, CategoryId, CategoryName, ChannelId, ChannelName, Position, PublicKey, ServerName,
+    VideoBitrate,
 };
 
 use super::document::{BanEntry, ChannelEntry, ChannelSettings, ConfigDocument, ServerSettings};
@@ -34,6 +35,11 @@ pub(crate) enum Change {
     SetMaxUsers { from: MaxUsers, to: MaxUsers },
     /// Nouveau débit par défaut.
     SetDefaultBitrate { from: Bitrate, to: Bitrate },
+    /// Nouveau plafond de débit d'un partage d'écran (F125).
+    SetShareMaxBitrate {
+        from: VideoBitrate,
+        to: VideoBitrate,
+    },
     /// Réseau modifié, appliqué au redémarrage seulement (F79).
     SetNetwork(NetworkConfig),
     /// Clé ajoutée aux admins.
@@ -84,7 +90,8 @@ pub(crate) enum Change {
         parent: Parent,
         position: Position,
     },
-    /// Type, débit, historique ou accès d'un canal modifié.
+    /// Type, débit, droit de partager, historique ou accès d'un canal
+    /// modifié.
     UpdateChannel {
         id: ChannelId,
         name: ChannelName,
@@ -103,6 +110,7 @@ impl Change {
             Change::RenameServer { .. }
             | Change::SetMaxUsers { .. }
             | Change::SetDefaultBitrate { .. }
+            | Change::SetShareMaxBitrate { .. }
             | Change::SetNetwork(_)
             | Change::AddAdmin(_)
             | Change::RemoveAdmin(_)
@@ -151,6 +159,12 @@ fn settings(before: &ServerSettings, after: &ServerSettings) -> Vec<Change> {
         changes.push(Change::SetDefaultBitrate {
             from: before.default_bitrate,
             to: after.default_bitrate,
+        });
+    }
+    if before.share_max_bitrate != after.share_max_bitrate {
+        changes.push(Change::SetShareMaxBitrate {
+            from: before.share_max_bitrate,
+            to: after.share_max_bitrate,
         });
     }
     changes

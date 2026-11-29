@@ -4,7 +4,7 @@
 //! Admins et bannissements sont rangés par clé publique : on peut déclarer
 //! admin ou bannir une identité qui ne s'est jamais connectée.
 
-use disvoice_protocol::{BanExpiry, PublicKey, Role, Timestamp, UserId};
+use disvoice_protocol::{BanExpiry, PublicKey, Role, ServerMute, Timestamp, UserId};
 
 use crate::auth::login::UserRecord;
 use crate::storage::StoreError;
@@ -64,6 +64,21 @@ pub(crate) trait BanList {
     fn bans(&self) -> Result<Vec<KeyBan>, StoreError>;
 }
 
+/// Micros coupés par un admin, conservés par clé publique (F109) : ni une
+/// reconnexion ni un redémarrage ne les lèvent. Hors du fichier miroir.
+pub(crate) trait MuteStore {
+    /// Coupe ou rétablit le micro de cette identité ; sans effet s'il l'est
+    /// déjà.
+    fn set_voice_mute(
+        &mut self,
+        key: &PublicKey,
+        state: ServerMute,
+        now: Timestamp,
+    ) -> Result<(), StoreError>;
+    /// Utilisateurs connus dont le micro est coupé.
+    fn muted_users(&self) -> Result<Vec<UserId>, StoreError>;
+}
+
 /// Refus d'une opération de modération, ou erreur de stockage.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum ModerationError {
@@ -115,6 +130,22 @@ pub(crate) fn unban<S: BanWriter>(store: &mut S, key: &PublicKey) -> Result<(), 
     } else {
         Err(ModerationError::NotFound)
     }
+}
+
+/// Coupe ou rétablit le micro d'un utilisateur connu, connecté ou non
+/// (F108).
+pub(crate) fn server_mute<S>(
+    store: &mut S,
+    user: UserId,
+    state: ServerMute,
+    now: Timestamp,
+) -> Result<(), ModerationError>
+where
+    S: UserDirectory + MuteStore,
+{
+    let key = require_user(store, user)?.public_key;
+    store.set_voice_mute(&key, state, now)?;
+    Ok(())
 }
 
 /// Retirer `target` des admins laisserait-il le serveur sans admin ?

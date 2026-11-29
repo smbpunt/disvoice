@@ -1,13 +1,13 @@
 //! Réglages et disposition du serveur tels qu'envoyés aux clients.
 
 use disvoice_protocol::{
-    Bitrate, CategoryInfo, ChannelInfo, OnlineUser, Role, ServerName, ServerSnapshot, UnreadCount,
-    VoiceState,
+    Bitrate, CategoryInfo, ChannelInfo, ChannelKind, OnlineUser, ServerName, ServerSnapshot,
+    ShareInfo, SharePolicy, UnreadCount, VideoBitrate, VoiceState,
 };
 
 use crate::auth::password::{self, PasswordDigest};
 use crate::config::MaxUsers;
-use crate::rights;
+use crate::rights::{self, Viewer};
 use crate::storage::StoreError;
 
 /// Réglages modifiables du serveur, tels qu'en base.
@@ -21,6 +21,8 @@ pub(crate) struct ServerSettings {
     pub(crate) max_users: MaxUsers,
     /// Débit des nouveaux canaux vocaux.
     pub(crate) default_bitrate: Bitrate,
+    /// Plafond de débit d'un partage d'écran (F125).
+    pub(crate) share_max_bitrate: VideoBitrate,
 }
 
 /// Catégories et canaux, triés pour l'affichage.
@@ -55,24 +57,38 @@ pub(crate) struct ServerView {
     pub(crate) users: Vec<OnlineUser>,
     /// Présences dans tous les canaux vocaux.
     pub(crate) voice_states: Vec<VoiceState>,
+    /// Partages d'écran en cours, tous canaux confondus.
+    pub(crate) shares: Vec<ShareInfo>,
     /// Non-lus de la session, tous canaux confondus.
     pub(crate) unread: Vec<UnreadCount>,
 }
 
 /// État envoyé dans `welcome` et `view_refreshed` : seuls les canaux que
-/// `role` voit, avec leurs présences et leurs non-lus (F74).
-pub(crate) fn snapshot(role: Role, view: ServerView) -> ServerSnapshot {
-    let layout = rights::visible_layout(role, &view.layout);
+/// `viewer` voit, avec leurs présences et leurs partages (F74), et les
+/// non-lus des seuls canaux dont il lit le chat : un invité voit le vocal
+/// d'un canal réservé, pas son chat (F110).
+pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
+    let layout = rights::visible_layout(viewer, &view.layout);
     let visible = |channel| layout.channels.iter().any(|known| known.id == channel);
+    let readable = |channel| {
+        layout.channels.iter().any(|known| {
+            known.id == channel && rights::can_read_chat(viewer, rights::ChannelPolicy::of(known))
+        })
+    };
     let voice_states = view
         .voice_states
         .into_iter()
         .filter(|state| visible(state.channel_id))
         .collect();
+    let shares = view
+        .shares
+        .into_iter()
+        .filter(|share| visible(share.channel_id))
+        .collect();
     let unread = view
         .unread
         .into_iter()
-        .filter(|count| visible(count.channel_id))
+        .filter(|count| readable(count.channel_id))
         .collect();
     ServerSnapshot {
         name: view.settings.name.clone(),
@@ -83,18 +99,29 @@ pub(crate) fn snapshot(role: Role, view: ServerView) -> ServerSnapshot {
         users: view.users,
         voice_states,
         unread,
+        shares,
+        share_max_bitrate: view.settings.share_max_bitrate,
+    }
+}
+
+/// Droit de partager d'un canal vocal ; un canal texte ne partage pas.
+pub(crate) fn share_policy(kind: ChannelKind) -> SharePolicy {
+    match kind {
+        ChannelKind::Voice { share, .. } => share,
+        ChannelKind::Text => SharePolicy::Nobody,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::rights::HistoryFloor;
     use disvoice_protocol::{
-        ChannelAudience, ChannelId, ChannelKind, ChannelName, HistoryMode, Position, UserId,
+        ChannelAudience, ChannelId, ChannelKind, ChannelName, HistoryMode, Position, Role,
+        ServerMute, ShareAudio, ShareSource, UserId,
     };
 
-    #[test]
-    fn hidden_channels_vanish_with_their_presences_and_unread() {
+    fn view() -> ServerView {
         let channel = |id: u64, audience| ChannelInfo {
             id: ChannelId::new(id).unwrap(),
             category_id: None,
@@ -104,13 +131,14 @@ mod tests {
             history: HistoryMode::SinceJoin,
             audience,
         };
-        let (public, reserved) = (ChannelId::new(1).unwrap(), ChannelId::new(2).unwrap());
-        let view = ServerView {
+        let channels = [ChannelId::new(1).unwrap(), ChannelId::new(2).unwrap()];
+        ServerView {
             settings: ServerSettings {
                 name: ServerName::new("s").unwrap(),
                 password: None,
                 max_users: MaxUsers::DEFAULT,
                 default_bitrate: Bitrate::DEFAULT,
+                share_max_bitrate: VideoBitrate::DEFAULT,
             },
             layout: Layout {
                 categories: Vec::new(),
@@ -120,32 +148,70 @@ mod tests {
                 ],
             },
             users: Vec::new(),
-            voice_states: [public, reserved]
+            voice_states: channels
                 .map(|channel_id| VoiceState {
                     user_id: UserId::new(1).unwrap(),
                     channel_id,
+                    server_mute: ServerMute::Unmuted,
                 })
                 .to_vec(),
-            unread: [public, reserved]
+            shares: channels
+                .map(|channel_id| ShareInfo {
+                    user_id: UserId::new(1).unwrap(),
+                    channel_id,
+                    source: ShareSource::Window,
+                    audio: ShareAudio::Silent,
+                })
+                .to_vec(),
+            unread: channels
                 .map(|channel_id| UnreadCount {
                     channel_id,
                     count: 1,
+                    mentions: 0,
                 })
                 .to_vec(),
-        };
-        let member = snapshot(Role::Member, view.clone());
+        }
+    }
+
+    fn viewer(role: Role) -> Viewer {
+        Viewer::new(role, HistoryFloor::default())
+    }
+
+    #[test]
+    fn hidden_channels_vanish_with_their_presences_shares_and_unread() {
+        let public = ChannelId::new(1).unwrap();
+        let member = snapshot(viewer(Role::Member), view());
         assert_eq!(member.channels.len(), 1);
         assert_eq!(member.voice_states.len(), 1);
+        assert_eq!(member.shares.len(), 1);
         assert_eq!(
             member.unread[..],
             [UnreadCount {
                 channel_id: public,
-                count: 1
+                count: 1,
+                mentions: 0,
             }]
         );
-        let admin = snapshot(Role::Admin, view);
+        let admin = snapshot(viewer(Role::Admin), view());
         assert_eq!(admin.channels.len(), 2);
         assert_eq!(admin.voice_states.len(), 2);
+        assert_eq!(admin.shares.len(), 2);
         assert_eq!(admin.unread.len(), 2);
+        assert_eq!(admin.share_max_bitrate, VideoBitrate::DEFAULT);
+    }
+
+    /// F110 : l'invité voit le canal réservé, ses présences et ses partages,
+    /// pas ses non-lus.
+    #[test]
+    fn guest_sees_the_voice_of_its_channel_without_its_unread() {
+        let guest = Viewer {
+            guest: ChannelId::new(2).ok(),
+            ..viewer(Role::Member)
+        };
+        let seen = snapshot(guest, view());
+        assert_eq!(seen.channels.len(), 2);
+        assert_eq!(seen.voice_states.len(), 2);
+        assert_eq!(seen.shares.len(), 2);
+        assert_eq!(seen.unread.len(), 1);
     }
 }

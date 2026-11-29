@@ -1,12 +1,13 @@
 //! Noms des champs et des valeurs du fichier version 2 : une seule source
 //! pour l'analyse, le rendu et la retouche.
 
-use disvoice_protocol::{ChannelAudience, ChannelType, HistoryMode};
+use disvoice_protocol::{ChannelAudience, ChannelType, HistoryMode, SharePolicy};
 
 pub(crate) const CONFIG_VERSION: &str = "config_version";
 pub(crate) const NAME: &str = "name";
 pub(crate) const MAX_USERS: &str = "max_users";
 pub(crate) const DEFAULT_BITRATE: &str = "default_bitrate_kbps";
+pub(crate) const SHARE_MAX_BITRATE: &str = "share_max_bitrate_kbps";
 pub(crate) const ADMINS: &str = "admins";
 pub(crate) const PASSWORD: &str = "password";
 pub(crate) const NETWORK: &str = "network";
@@ -27,6 +28,7 @@ pub(crate) const TYPE: &str = "type";
 pub(crate) const BITRATE: &str = "bitrate_kbps";
 pub(crate) const HISTORY: &str = "history";
 pub(crate) const AUDIENCE: &str = "audience";
+pub(crate) const SHARE: &str = "share";
 
 /// Champs admis à la racine (`password` est traité à part).
 pub(crate) const ROOT_KEYS: &[&str] = &[
@@ -34,6 +36,7 @@ pub(crate) const ROOT_KEYS: &[&str] = &[
     NAME,
     MAX_USERS,
     DEFAULT_BITRATE,
+    SHARE_MAX_BITRATE,
     ADMINS,
     NETWORK,
     BANS,
@@ -50,7 +53,7 @@ pub(crate) const NETWORK_KEYS: &[&str] = &[
 /// Champs admis dans un bloc `[[bans]]`.
 pub(crate) const BAN_KEYS: &[&str] = &[PUBLIC_KEY, EXPIRES];
 /// Champs admis dans un bloc de canal.
-pub(crate) const CHANNEL_KEYS: &[&str] = &[ID, NAME, TYPE, BITRATE, HISTORY, AUDIENCE];
+pub(crate) const CHANNEL_KEYS: &[&str] = &[ID, NAME, TYPE, BITRATE, HISTORY, AUDIENCE, SHARE];
 /// Champs admis dans un bloc `[[categories]]`.
 pub(crate) const CATEGORY_KEYS: &[&str] = &[ID, NAME, CHANNELS];
 
@@ -101,6 +104,28 @@ pub(crate) fn audience_from(word: &str) -> Option<ChannelAudience> {
     find_word(
         [ChannelAudience::Everyone, ChannelAudience::Admins],
         audience_word,
+        word,
+    )
+}
+
+/// Mot du fichier pour le droit de partager d'un canal vocal.
+pub(crate) fn share_word(share: SharePolicy) -> &'static str {
+    match share {
+        SharePolicy::Everyone => "everyone",
+        SharePolicy::Admins => "admins",
+        SharePolicy::Nobody => "nobody",
+    }
+}
+
+/// Droit de partager d'après son mot.
+pub(crate) fn share_from(word: &str) -> Option<SharePolicy> {
+    find_word(
+        [
+            SharePolicy::Everyone,
+            SharePolicy::Admins,
+            SharePolicy::Nobody,
+        ],
+        share_word,
         word,
     )
 }

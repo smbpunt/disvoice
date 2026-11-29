@@ -142,6 +142,6 @@ async fn default_bitrate_is_read_from_the_database() {
         .iter()
         .find(|c| c.name.as_str() == "salon")
         .unwrap();
-    assert!(matches!(created.kind, ChannelKind::Voice { bitrate } if bitrate.kbps() == 96));
+    assert!(matches!(created.kind, ChannelKind::Voice { bitrate, .. } if bitrate.kbps() == 96));
     server.shutdown().await;
 }

@@ -5,15 +5,18 @@
 //! `ice_candidate`, `set_speaking`, `leave_voice`) n'agit que sur la place
 //! de la session, vérifiée par le relais. Une place qui devient invisible
 //! (canal réservé, rôle perdu, canal supprimé) est libérée par `view`.
+//! Déplacer et sortir du vocal sont des gestes d'admin (F110, F111).
 
 use disvoice_protocol::{
-    ChannelId, ChannelKind, ErrorCode, IceCandidateLine, Role, SessionDescription, SpeakingState,
+    ChannelId, ChannelInfo, ChannelKind, ErrorCode, IceCandidateLine, MediaSession, Role,
+    SessionDescription, SpeakingState, UserId,
 };
 
+use super::Moderation;
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
-use crate::rights::{Action, ChannelPolicy, authorize};
-use crate::server_info::LayoutStore;
+use crate::rights::{self, Action, ChannelPolicy, authorize};
+use crate::server_info::{Layout, LayoutStore};
 
 /// `join_voice` : seul un canal vocal existant et visible est rejoignable.
 ///
@@ -37,12 +40,13 @@ pub(crate) async fn join(
 
 /// Rôle de l'appelant selon le registre, plus récent que celui de la
 /// session (qui n'apprend un changement qu'à la lecture de sa file).
-async fn current_role(context: &Context, caller: Caller) -> Result<Role, ErrorCode> {
-    let sessions = context.hub.sessions().await.map_err(internal)?;
-    Ok(sessions
-        .iter()
-        .find(|session| session.user.user_id == caller.user_id)
-        .map_or(caller.role, |session| session.user.role))
+pub(crate) async fn current_role(context: &Context, caller: Caller) -> Result<Role, ErrorCode> {
+    let session = context
+        .hub
+        .session_of(caller.user_id)
+        .await
+        .map_err(internal)?;
+    Ok(session.map_or(caller.role, |session| session.user.role))
 }
 
 /// Le canal existe, l'appelant le voit et il est vocal : `not_found` ou
@@ -52,22 +56,96 @@ async fn check_voice_channel(
     role: Role,
     channel_id: ChannelId,
 ) -> Result<(), ErrorCode> {
-    let layout = context
-        .database
-        .call(|store| store.layout())
-        .await
-        .map_err(internal)?
-        .map_err(internal)?;
+    let layout = read_layout(context).await?;
     let channel = layout
         .channels
         .iter()
         .find(|channel| channel.id == channel_id)
         .ok_or(ErrorCode::NotFound)?;
+    // Un canal caché n'existe pas (`not_found`) avant d'être texte.
     authorize(role, Action::UseVoice(ChannelPolicy::of(channel)))?;
+    voice_channel(&layout, channel_id).map(|_| ())
+}
+
+/// Disposition courante, lue en base.
+pub(crate) async fn read_layout(context: &Context) -> Result<Layout, ErrorCode> {
+    context
+        .database
+        .call(|store| store.layout())
+        .await
+        .map_err(internal)?
+        .map_err(internal)
+}
+
+/// Canal vocal de la disposition : `not_found` s'il n'existe pas,
+/// `invalid_state` s'il est texte.
+pub(crate) fn voice_channel(
+    layout: &Layout,
+    channel_id: ChannelId,
+) -> Result<&ChannelInfo, ErrorCode> {
+    let channel = layout
+        .channels
+        .iter()
+        .find(|channel| channel.id == channel_id)
+        .ok_or(ErrorCode::NotFound)?;
     match channel.kind {
-        ChannelKind::Voice { .. } => Ok(()),
+        ChannelKind::Voice { .. } => Ok(channel),
         ChannelKind::Text => Err(ErrorCode::InvalidState),
     }
+}
+
+/// La signalisation vise la session vocale : la session `screen` attend le
+/// relais d'écran (T25) et répond `invalid_state` en attendant.
+fn voice_session(session: MediaSession) -> Result<(), ErrorCode> {
+    match session {
+        MediaSession::Voice => Ok(()),
+        MediaSession::Screen => Err(ErrorCode::InvalidState),
+    }
+}
+
+/// `move_voice` (F110) : un admin déplace un utilisateur en vocal vers un
+/// autre canal vocal, réservé compris. Un membre déplacé dans un canal
+/// réservé y est invité : il reçoit `voice_moved`, les présences du
+/// déplacement, puis `view_refreshed` avec ce canal.
+pub(crate) async fn move_user(
+    context: &Context,
+    caller: Caller,
+    target: UserId,
+    channel_id: ChannelId,
+) -> Result<(), ErrorCode> {
+    rights::authorize_voice_moderation(caller.role, caller.user_id, target)?;
+    let layout = read_layout(context).await?;
+    let audience = voice_channel(&layout, channel_id)?.audience;
+    let session = context
+        .hub
+        .session_of(target)
+        .await
+        .map_err(internal)?
+        .ok_or(ErrorCode::InvalidState)?;
+    let guest = rights::guest_seat(session.user.role, channel_id, audience).is_some();
+    let order = Moderation::Move {
+        user: target,
+        channel: channel_id,
+        guest,
+    };
+    // La tâche du vocal décide : l'invitation n'est posée que si le
+    // déplacement réussit, avant les messages du canal réservé.
+    context.voice.moderate(order).await?;
+    if guest {
+        crate::view::refresh(context, target).await?;
+    }
+    Ok(())
+}
+
+/// `remove_from_voice` (F111) : un admin sort un utilisateur du vocal ; il
+/// reste connecté.
+pub(crate) async fn remove_user(
+    context: &Context,
+    caller: Caller,
+    target: UserId,
+) -> Result<(), ErrorCode> {
+    rights::authorize_voice_moderation(caller.role, caller.user_id, target)?;
+    context.voice.moderate(Moderation::Remove(target)).await
 }
 
 /// `leave_voice` : sans effet hors du vocal.
@@ -79,8 +157,10 @@ pub(crate) async fn leave(context: &Context, caller: Caller) -> Result<(), Error
 pub(crate) async fn offer(
     context: &Context,
     caller: Caller,
+    session: MediaSession,
     sdp: SessionDescription,
 ) -> Result<(), ErrorCode> {
+    voice_session(session)?;
     context
         .voice
         .offer(caller.participant(), caller.local_ip, sdp)
@@ -91,8 +171,10 @@ pub(crate) async fn offer(
 pub(crate) async fn answer(
     context: &Context,
     caller: Caller,
+    session: MediaSession,
     sdp: SessionDescription,
 ) -> Result<(), ErrorCode> {
+    voice_session(session)?;
     context.voice.answer(caller.participant(), sdp).await
 }
 
@@ -100,8 +182,10 @@ pub(crate) async fn answer(
 pub(crate) async fn candidate(
     context: &Context,
     caller: Caller,
+    session: MediaSession,
     candidate: IceCandidateLine,
 ) -> Result<(), ErrorCode> {
+    voice_session(session)?;
     context
         .voice
         .candidate(caller.participant(), candidate)
@@ -115,4 +199,18 @@ pub(crate) async fn speaking(
     state: SpeakingState,
 ) -> Result<(), ErrorCode> {
     context.voice.speaking(caller.participant(), state).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn screen_signaling_waits_for_the_screen_relay() {
+        assert_eq!(voice_session(MediaSession::Voice), Ok(()));
+        assert_eq!(
+            voice_session(MediaSession::Screen),
+            Err(ErrorCode::InvalidState)
+        );
+    }
 }

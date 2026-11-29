@@ -1,13 +1,17 @@
 //! Clés admins, bannissements et réglages en mémoire.
 
-use disvoice_protocol::{Bitrate, PublicKey, ServerName, Timestamp, UserId};
+use disvoice_protocol::{
+    Bitrate, PublicKey, ServerMute, ServerName, Timestamp, UserId, VideoBitrate,
+};
 
 use super::MemoryStore;
 use crate::administration::{LimitsWriter, SettingsWriter};
 use crate::auth::login::UserRecord;
 use crate::auth::password::PasswordDigest;
 use crate::config::MaxUsers;
-use crate::moderation::{AdminKeys, BanList, BanRecord, BanWriter, KeyBan, UserDirectory};
+use crate::moderation::{
+    AdminKeys, BanList, BanRecord, BanWriter, KeyBan, MuteStore, UserDirectory,
+};
 use crate::server_info::ServerSettings;
 use crate::storage::StoreError;
 
@@ -72,6 +76,32 @@ impl BanList for MemoryStore {
     }
 }
 
+impl MuteStore for MemoryStore {
+    fn set_voice_mute(
+        &mut self,
+        key: &PublicKey,
+        state: ServerMute,
+        _: Timestamp,
+    ) -> Result<(), StoreError> {
+        self.voice_mutes.retain(|muted| muted != key);
+        if state == ServerMute::Muted {
+            self.voice_mutes.push(*key);
+        }
+        Ok(())
+    }
+
+    fn muted_users(&self) -> Result<Vec<UserId>, StoreError> {
+        let mut users: Vec<UserId> = self
+            .users
+            .iter()
+            .filter(|user| self.voice_mutes.contains(&user.public_key))
+            .map(|user| user.id)
+            .collect();
+        users.sort();
+        Ok(users)
+    }
+}
+
 impl SettingsWriter for MemoryStore {
     fn set_server_name(&mut self, name: &ServerName) -> Result<(), StoreError> {
         self.settings_mut()?.name = name.clone();
@@ -92,6 +122,11 @@ impl LimitsWriter for MemoryStore {
 
     fn set_default_bitrate(&mut self, bitrate: Bitrate) -> Result<(), StoreError> {
         self.settings_mut()?.default_bitrate = bitrate;
+        Ok(())
+    }
+
+    fn set_share_max_bitrate(&mut self, bitrate: VideoBitrate) -> Result<(), StoreError> {
+        self.settings_mut()?.share_max_bitrate = bitrate;
         Ok(())
     }
 }

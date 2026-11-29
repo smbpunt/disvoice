@@ -49,6 +49,11 @@ pub(super) fn route(message: &ServerMessage) -> Route {
         | ServerMessage::History { .. }
         | ServerMessage::Config { .. }
         | ServerMessage::ConfigPlan { .. }
-        | ServerMessage::ConfigApplied { .. } => Route::Event,
+        | ServerMessage::ConfigApplied { .. }
+        | ServerMessage::ServerMuteChanged { .. }
+        | ServerMessage::VoiceMoved { .. }
+        | ServerMessage::ShareStarted { .. }
+        | ServerMessage::ShareStopped { .. }
+        | ServerMessage::ShareBitrateChanged { .. } => Route::Event,
     }
 }

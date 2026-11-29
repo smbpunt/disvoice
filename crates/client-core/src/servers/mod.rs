@@ -16,6 +16,7 @@ mod events;
 mod link;
 mod policy;
 mod recovery;
+mod reserved;
 mod voice_target;
 
 use std::collections::BTreeMap;
@@ -38,6 +39,7 @@ pub use events::{
 pub use link::Keepalive;
 use link::{LinkCommand, LinkEvent, LinkHandle, LinkShared};
 pub use policy::{ConnectionStatus, RetryCause, StopReason};
+use reserved::is_reserved;
 use voice_target::VoiceTarget;
 
 /// Trames vocales reçues en attente de lecture (une seconde de cinq locuteurs).
@@ -324,9 +326,16 @@ impl ServerManager {
                 ServerEventKind::Message(message)
             }
             LinkEvent::Voice(status) => {
-                if matches!(status, VoiceStatus::Left | VoiceStatus::Refused(..)) {
-                    self.voice.lost(server);
-                    self.publish_active();
+                match &status {
+                    VoiceStatus::Left | VoiceStatus::Refused(..) => {
+                        self.voice.lost(server);
+                        self.publish_active();
+                    }
+                    // Le canal visé suit la session (déplacement par un admin).
+                    VoiceStatus::Joining(channel) | VoiceStatus::Connected(channel) => {
+                        self.voice.moved(server, *channel);
+                    }
+                    VoiceStatus::Interrupted(_) | VoiceStatus::Unreachable(_) => {}
                 }
                 ServerEventKind::Voice(status)
             }
@@ -361,45 +370,5 @@ impl ServerManager {
             *active = server;
             changed
         });
-    }
-}
-
-/// Messages que seul le gestionnaire envoie : authentification et vocal
-/// (F07 et la renégociation en dépendent).
-fn is_reserved(message: &ClientMessage) -> bool {
-    match message {
-        ClientMessage::Auth { .. }
-        | ClientMessage::JoinVoice { .. }
-        | ClientMessage::LeaveVoice
-        | ClientMessage::SdpOffer { .. }
-        | ClientMessage::SdpAnswer { .. }
-        | ClientMessage::IceCandidate { .. } => true,
-        ClientMessage::RedeemAdminToken { .. }
-        | ClientMessage::CreateCategory { .. }
-        | ClientMessage::RenameCategory { .. }
-        | ClientMessage::MoveCategory { .. }
-        | ClientMessage::DeleteCategory { .. }
-        | ClientMessage::CreateChannel { .. }
-        | ClientMessage::RenameChannel { .. }
-        | ClientMessage::MoveChannel { .. }
-        | ClientMessage::DeleteChannel { .. }
-        | ClientMessage::SetChannelBitrate { .. }
-        | ClientMessage::SetChannelHistory { .. }
-        | ClientMessage::SetChannelAudience { .. }
-        | ClientMessage::SetSpeaking { .. }
-        | ClientMessage::SendMessage { .. }
-        | ClientMessage::EditMessage { .. }
-        | ClientMessage::DeleteMessage { .. }
-        | ClientMessage::FetchHistory { .. }
-        | ClientMessage::MarkRead { .. }
-        | ClientMessage::Kick { .. }
-        | ClientMessage::Ban { .. }
-        | ClientMessage::Unban { .. }
-        | ClientMessage::SetRole { .. }
-        | ClientMessage::SetServerName { .. }
-        | ClientMessage::SetServerPassword { .. }
-        | ClientMessage::GetConfig
-        | ClientMessage::PlanConfig { .. }
-        | ClientMessage::ApplyConfig { .. } => false,
     }
 }

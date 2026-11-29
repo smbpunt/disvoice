@@ -99,6 +99,7 @@ impl AppModel {
             ServerMessage::VoiceJoined {
                 user_id,
                 channel_id,
+                ..
             } => {
                 let movement = VoiceMove::Arrived {
                     user: *user_id,
@@ -133,7 +134,13 @@ impl AppModel {
             | ServerMessage::VoiceTrack { .. }
             | ServerMessage::Config { .. }
             | ServerMessage::ConfigPlan { .. }
-            | ServerMessage::ConfigApplied { .. } => Vec::new(),
+            | ServerMessage::ConfigApplied { .. }
+            // Interface de la modération et du partage : T28 et T31.
+            | ServerMessage::ServerMuteChanged { .. }
+            | ServerMessage::VoiceMoved { .. }
+            | ServerMessage::ShareStarted { .. }
+            | ServerMessage::ShareStopped { .. }
+            | ServerMessage::ShareBitrateChanged { .. } => Vec::new(),
         }
     }
 

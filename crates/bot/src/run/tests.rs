@@ -16,6 +16,7 @@ fn user(id: u64) -> UserId {
 
 fn message(channel_id: u64, author: u64) -> ChatMessage {
     ChatMessage {
+        mentions: disvoice_protocol::MentionSet::none(),
         id: Id::new(10).unwrap(),
         channel_id: channel(channel_id),
         author_id: user(author),

@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use disvoice_protocol::{DisconnectReason, OnlineUser, Role, ServerMessage, UserId};
+use disvoice_protocol::{ChannelId, DisconnectReason, OnlineUser, Role, ServerMessage, UserId};
 use tokio::sync::mpsc;
 
 use super::scope::{LayoutRevision, Policies, Scope};
@@ -26,16 +26,37 @@ pub(crate) struct OnlineSession {
     pub(crate) user: OnlineUser,
     /// Plancher d'historique.
     pub(crate) history_floor: HistoryFloor,
+    /// Canal réservé où un admin l'a déplacé (F110).
+    pub(crate) guest: Option<ChannelId>,
 }
 
 impl OnlineSession {
+    /// Session sans invitation.
+    pub(crate) fn new(user: OnlineUser, history_floor: HistoryFloor) -> Self {
+        Self {
+            user,
+            history_floor,
+            guest: None,
+        }
+    }
+
     /// Ce que voit cette session.
     pub(crate) fn viewer(&self) -> Viewer {
         Viewer {
             role: self.user.role,
             history_floor: self.history_floor,
+            guest: self.guest,
         }
     }
+}
+
+/// Invitation d'un membre dans un canal réservé (F110).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum GuestChange {
+    /// Invité dans ce canal, à la place d'une invitation précédente.
+    Enter(ChannelId),
+    /// Fin de l'invitation dans ce canal, s'il y est encore invité.
+    Leave(ChannelId),
 }
 
 /// Résultat d'une inscription.
@@ -60,6 +81,9 @@ pub(crate) struct Roster {
     next_serial: u64,
     entries: HashMap<UserId, Entry>,
     policies: Policies,
+    /// Dernière disposition reçue, pour renvoyer à un invité qui part la
+    /// disposition sans son canal.
+    layout: Layout,
 }
 
 impl Roster {
@@ -69,6 +93,7 @@ impl Roster {
             next_serial: 1,
             entries: HashMap::new(),
             policies: Policies::from_layout(layout),
+            layout: layout.clone(),
         }
     }
 
@@ -118,6 +143,38 @@ impl Roster {
             }
             None => false,
         }
+    }
+
+    /// Invite `user_id` dans un canal réservé, ou retire son invitation de
+    /// ce canal s'il y est encore invité (F110). L'invité qui perd son
+    /// canal reçoit la disposition sans lui (`layout_changed`), comme un
+    /// membre dont le canal devient réservé.
+    pub(crate) fn set_guest(&mut self, user_id: UserId, change: GuestChange) {
+        let Some(entry) = self.entries.get_mut(&user_id) else {
+            return;
+        };
+        let guest = match change {
+            GuestChange::Enter(channel) => Some(channel),
+            GuestChange::Leave(channel) if entry.session.guest == Some(channel) => None,
+            GuestChange::Leave(_) => return,
+        };
+        let lost = entry.session.guest.is_some_and(|old| Some(old) != guest);
+        entry.session.guest = guest;
+        if lost {
+            let visible = rights::visible_layout(entry.session.viewer(), &self.layout);
+            let message = ServerMessage::LayoutChanged {
+                categories: visible.categories,
+                channels: visible.channels,
+            };
+            self.send_to(user_id, message);
+        }
+    }
+
+    /// Session en ligne de cet utilisateur.
+    pub(crate) fn session_of(&self, user_id: UserId) -> Option<OnlineSession> {
+        self.entries
+            .get(&user_id)
+            .map(|entry| entry.session.clone())
     }
 
     /// Sessions en ligne, par identifiant croissant.
@@ -188,8 +245,9 @@ impl Roster {
         if !self.policies.update(layout, revision) {
             return;
         }
+        self.layout = layout.clone();
         deliver(&mut self.entries, |_, session| {
-            let visible = rights::visible_layout(session.user.role, layout);
+            let visible = rights::visible_layout(session.viewer(), layout);
             Some(ServerMessage::LayoutChanged {
                 categories: visible.categories,
                 channels: visible.channels,

@@ -25,6 +25,13 @@ const MAX_FRAME_BYTES: usize = 1275;
 /// ferait grossir sans fin la liste des paires à vérifier.
 const MAX_REMOTE_CANDIDATES: usize = 16;
 
+/// Une trame reçue du client est-elle à relayer ? Seulement sur sa piste
+/// d'émission, d'une taille d'Opus valide, et s'il n'est pas coupé par un
+/// admin (F108).
+fn admits_frame(muted: bool, on_incoming_track: bool, length: usize) -> bool {
+    !muted && on_incoming_track && length <= MAX_FRAME_BYTES
+}
+
 /// Ce qu'il faut pour ouvrir une session.
 #[derive(Clone)]
 pub(crate) struct PeerSetup {
@@ -52,6 +59,9 @@ pub(crate) struct Peer {
     remote_candidates: usize,
     deadline: Instant,
     media: Throttle,
+    /// Micro coupé par un admin (F108) : ses trames sont jetées ici, avant
+    /// tout relais, quoi que fasse le client.
+    muted: bool,
 }
 
 impl Peer {
@@ -81,6 +91,7 @@ impl Peer {
             remote_candidates: 0,
             deadline: now,
             media: Throttle::new(ThrottlePolicy::MEDIA, now),
+            muted: false,
         };
         let answer = peer.accept_offer(offer)?;
         Ok((peer, answer))
@@ -133,6 +144,11 @@ impl Peer {
         self.rtc.add_remote_candidate(candidate);
         self.remote_candidates += 1;
         Ok(())
+    }
+
+    /// Coupe ou rétablit la voix du participant (F108).
+    pub(crate) fn set_muted(&mut self, muted: bool) {
+        self.muted = muted;
     }
 
     /// Pistes sortantes, à ouvrir ou fermer quand le canal change.
@@ -230,8 +246,7 @@ impl Peer {
                 }
             }
             Event::MediaData(data) => {
-                if Some(data.mid) == self.incoming
-                    && data.data.len() <= MAX_FRAME_BYTES
+                if admits_frame(self.muted, Some(data.mid) == self.incoming, data.data.len())
                     && self.media.try_admit(data.network_time)
                 {
                     frames.push(data);
@@ -269,5 +284,19 @@ impl Peer {
         if self.rtc.close().is_err() {
             self.rtc.disconnect();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// F108 : la voix d'un utilisateur coupé est jetée avant le relais.
+    #[test]
+    fn muted_frames_are_dropped_before_relay() {
+        assert!(admits_frame(false, true, 100));
+        assert!(!admits_frame(true, true, 100));
+        assert!(!admits_frame(false, false, 100));
+        assert!(!admits_frame(false, true, MAX_FRAME_BYTES + 1));
     }
 }

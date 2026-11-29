@@ -2,12 +2,12 @@
 
 Ce document décrit tout ce qui circule entre un client et un serveur Disvoice. Le code de référence est le crate `crates/protocol` : toute évolution du protocole se fait dans ce crate et dans ce fichier, dans le même changement.
 
-Version du protocole : **2** (`PROTOCOL_VERSION`, V1.1). Un client en version 1 reçoit `unsupported_version` : client et serveur se mettent à jour ensemble.
+Version du protocole : **3** (`PROTOCOL_VERSION`, V1.2). Un client en version 2 reçoit `unsupported_version` : client et serveur se mettent à jour ensemble.
 
 ## Transport
 
 - **Signalisation et chat** : un WebSocket sur TLS, sur le port TCP du serveur (7443 par défaut). URL `wss://hôte:port/` ; le chemin est ignoré.
-- **Audio** : WebRTC (Opus 48 kHz, trames de 20 ms) sur le port UDP du serveur (7444 par défaut). La négociation SDP passe par le WebSocket (voir « Vocal »).
+- **Audio** : WebRTC (Opus 48 kHz, trames de 20 ms) sur le port UDP du serveur (7444 par défaut). La négociation SDP passe par le WebSocket (voir « Vocal »). Chaque participant a jusqu'à deux sessions WebRTC sur ce même port : la session `voice` et la session `screen` des partages d'écran (voir « Partage d'écran »).
 - **TLS** : certificat auto-signé généré au premier démarrage du serveur. Le client ne vérifie pas d'autorité de certification : il épingle l'empreinte SHA-256 du certificat (64 caractères hexadécimaux, affichée dans les logs du serveur) à la première connexion et refuse toute connexion si elle change, comme SSH. Les signatures de la poignée de main TLS restent vérifiées.
 - **Trames** : uniquement des trames texte contenant un objet JSON. Taille maximale d'un message WebSocket : 64 Kio (`MAX_FRAME_BYTES`) ; au-delà, la connexion est fermée. Une trame binaire ou illisible reçoit l'erreur `malformed_message`.
 - **Cadence** (anti-inondation) : après `welcome`, une session peut envoyer 40 trames d'affilée, puis 10 par seconde. Au-delà, le serveur traite ses trames en retard, sans erreur ; chaque requête reçoit toujours sa réponse, et les diffusions destinées à cette session attendent pendant ce temps. Côté audio, le serveur relaie au plus 60 trames par seconde d'un participant (rafale de 50) et ignore le surplus.
@@ -61,21 +61,30 @@ Toutes les valeurs sont validées à la désérialisation, côté client comme c
 | `ConfigRevision` | chaîne | SHA-256 de l'état configurable, 64 caractères hexadécimaux |
 | `ChangeAction` | chaîne | `"create"`, `"modify"`, `"delete"` ou `"restart"` (appliqué au redémarrage) |
 | `DeletionPolicy` | chaîne | `"refuse"` ou `"allow"` (F89) |
+| `MediaSession` | chaîne | `"voice"` (session vocale) ou `"screen"` (partages émis et regardés) |
+| `ServerMute` | chaîne | `"muted"` ou `"unmuted"` : micro coupé ou non par un admin (F108) |
+| `SharePolicy` | chaîne | `"everyone"` (par défaut), `"admins"` ou `"nobody"` (F119) |
+| `ShareSource` | chaîne | `"screen"` ou `"window"` |
+| `ShareAudio` | chaîne | `"with_audio"` ou `"silent"` (F122) |
+| `ShareStopReason` | chaîne | `"stopped"`, `"left_voice"`, `"not_allowed"` ou `"stopped_by_admin"` (F124) |
+| `VideoBitrate` | entier | débit maximal d'un partage en kbit/s, 1 000 à 20 000, 8 000 par défaut (F125) |
 
 Types composés :
 
-- **`ChannelKind`** : `{"type": "text"}` ou `{"type": "voice", "bitrate": 64}`.
+- **`ChannelKind`** : `{"type": "text"}` ou `{"type": "voice", "bitrate": 64, "share": <SharePolicy>}`. Un canal texte ne porte pas de droit de partager.
 - **`BanDuration`** (F41) : `{"kind": "permanent"}` ou `{"kind": "temporary", "seconds": 3600}` (1 seconde à 10 ans).
 - **`BanExpiry`** : `{"kind": "permanent"}` ou `{"kind": "until", "at": <Timestamp>}`.
 - **`DisconnectReason`** : `{"kind": "kicked"}`, `{"kind": "banned", "expiry": <BanExpiry>}`, `{"kind": "session_replaced"}`, `{"kind": "server_shutdown"}`.
 - **`CategoryInfo`** : `{"id", "name", "position"}`.
 - **`ChannelInfo`** : `{"id", "category_id" (null = hors catégorie), "name", "kind": <ChannelKind>, "position", "history": <HistoryMode>, "audience": <ChannelAudience>}`.
 - **`OnlineUser`** : `{"user_id", "nickname", "role"}`.
-- **`VoiceState`** : `{"user_id", "channel_id"}` (F12).
-- **`UnreadCount`** : `{"channel_id", "count"}` (F35).
-- **`ChatMessage`** : `{"id", "channel_id", "author_id", "author_nickname", "body", "created_at", "edited_at" (null = jamais modifié)}` (F31, F33).
+- **`VoiceState`** : `{"user_id", "channel_id", "server_mute": <ServerMute>}` (F12, F109).
+- **`UnreadCount`** : `{"channel_id", "count", "mentions"}` (F35). `mentions` compte, parmi les non-lus, ceux qui mentionnent la session, `@tous` compris (F115, F116).
+- **`MentionSet`** : `{"kind": "users", "users": [<UserId>…]}` (0 à 50 utilisateurs, sans doublon, par identifiant croissant) ou `{"kind": "everyone"}` (F112, F114).
+- **`ChatMessage`** : `{"id", "channel_id", "author_id", "author_nickname", "body", "created_at", "edited_at" (null = jamais modifié), "mentions": <MentionSet>}` (F31, F33, F112). `mentions` est calculé par le serveur.
+- **`ShareInfo`** : `{"user_id", "channel_id", "source": <ShareSource>, "audio": <ShareAudio>}` (F120).
 - **`ConfigChange`** : `{"action": <ChangeAction>, "summary"}`. `summary` est une phrase en clair d'une ligne, 1 à 512 caractères, par exemple « supprime #général et ses 340 messages » (F88).
-- **`ServerSnapshot`** : `{"name", "access", "default_bitrate", "categories", "channels", "users", "voice_states", "unread"}`. Catégories triées par position ; canaux triés hors catégorie d'abord, puis par position de catégorie, puis par position. Il ne contient que ce que la session voit : un canal réservé est absent pour un membre, avec ses présences et ses non-lus.
+- **`ServerSnapshot`** : `{"name", "access", "default_bitrate", "categories", "channels", "users", "voice_states", "unread", "shares": [<ShareInfo>…], "share_max_bitrate": <VideoBitrate>}`. Catégories triées par position ; canaux triés hors catégorie d'abord, puis par position de catégorie, puis par position. Il ne contient que ce que la session voit : un canal réservé est absent pour un membre, avec ses présences, ses partages et ses non-lus (sauf pour un membre qui y est invité, voir « Modération vocale »).
 
 ## Connexion et authentification
 
@@ -103,7 +112,7 @@ Règles :
 Client → serveur :
 
 ```json
-{"request_id": 1, "type": "auth", "protocol_version": 2,
+{"request_id": 1, "type": "auth", "protocol_version": 3,
  "public_key": "3d40…660c", "nickname": "alice", "password": null,
  "signature": "9a1f…0b02"}
 ```
@@ -113,7 +122,7 @@ Client → serveur :
 Serveur → client :
 
 ```json
-{"type": "hello", "protocol_version": 2, "server_name": "Chez nous",
+{"type": "hello", "protocol_version": 3, "server_name": "Chez nous",
  "access": "password_protected", "challenge": "5c0e…77aa"}
 
 {"type": "welcome", "user_id": 7, "role": "member", "server": <ServerSnapshot>}
@@ -146,8 +155,13 @@ Les droits sont vérifiés côté serveur, à un seul endroit (module `rights` d
 | Promouvoir ou rétrograder | non | oui |
 | Changer le nom ou le mot de passe du serveur | non | oui |
 | Lire, planifier et appliquer la configuration | non | oui |
+| Couper ou rétablir le micro, déplacer, sortir du vocal un autre utilisateur | non | oui |
+| Se couper ou se rétablir soi-même | non | non |
+| Partager son écran dans un canal « tout le monde » / « admins » / « personne » | oui / non / non | oui / oui / non |
+| Arrêter son partage / celui d'un autre | oui / non | oui / oui |
+| Mentionner tout le monde (`@tous`) | non (texte ordinaire) | oui |
 
-Une action interdite reçoit `forbidden`. Une requête d'un membre sur un canal réservé reçoit `not_found` : le canal n'existe pas pour lui.
+Une action interdite reçoit `forbidden`. Une requête d'un membre sur un canal réservé reçoit `not_found` : le canal n'existe pas pour lui ; sur le canal réservé où il est invité au vocal, les requêtes de chat reçoivent `forbidden`.
 
 ## Utilisateurs et serveur
 
@@ -161,6 +175,8 @@ Serveur → client, diffusés à tous les connectés :
 | `server_renamed` | `name` | après `set_server_name` |
 | `server_access_changed` | `access` | après `set_server_password` |
 | `default_bitrate_changed` | `bitrate` | le débit par défaut des nouveaux canaux vocaux a changé (remplace `default_bitrate` du `welcome`) |
+| `share_bitrate_changed` | `max_bitrate: VideoBitrate` | le plafond de débit d'un partage a changé (remplace `share_max_bitrate` du `welcome`, F125) |
+| `server_mute_changed` | `user_id`, `state: ServerMute` | un admin a coupé ou rétabli le micro de cet utilisateur, connecté ou non (F108, F109) |
 
 Serveur → client, à une seule session :
 
@@ -185,6 +201,7 @@ Canaux à plat, rangés dans des catégories ou hors catégorie ; pas de sous-ca
 | `set_channel_bitrate` | `channel_id`, `bitrate` | canal vocal seulement (sinon `invalid_state`), F26 |
 | `set_channel_history` | `channel_id`, `history` | historique complet ou depuis l'arrivée (F53, F57) |
 | `set_channel_audience` | `channel_id`, `audience` | réserve le canal aux admins ou le rend à tous (F73) ; voir « Canal réservé aux admins » |
+| `set_channel_share` | `channel_id`, `share: SharePolicy` | droit de partager son écran d'un canal vocal (F119) ; canal texte : `invalid_state`. Voir « Partage d'écran » |
 
 Après chaque changement, le serveur envoie à chaque session la disposition complète, sans les canaux qu'elle ne voit pas :
 
@@ -202,14 +219,14 @@ Un utilisateur est dans au plus un canal vocal par serveur ; le client garantit 
 | --- | --- | --- | --- |
 | C → S | `join_voice` | `channel_id` | rejoint un canal vocal ; quitte le précédent sur ce serveur. Canal texte : `invalid_state` |
 | C → S | `leave_voice` | | quitte le canal vocal courant |
-| C → S | `sdp_offer` | `sdp` | ouvre la session WebRTC |
-| S → C | `sdp_answer` | `sdp` | réponse du serveur |
-| S → C | `sdp_offer` | `sdp` | renégociation à l'initiative du serveur (pistes ajoutées ou retirées) |
-| C → S | `sdp_answer` | `sdp` | réponse du client à une renégociation |
-| C → S, S → C | `ice_candidate` | `candidate` | candidat ICE (facultatif : le serveur annonce ses candidats dans le SDP) |
-| S → C | `voice_track` | `user_id`, `mid` | la piste audio `mid` porte la voix de cet utilisateur (volume par utilisateur F24, tampon de gigue par locuteur) |
+| C → S | `sdp_offer` | `session`, `sdp` | ouvre la session WebRTC |
+| S → C | `sdp_answer` | `session`, `sdp` | réponse du serveur |
+| S → C | `sdp_offer` | `session`, `sdp` | renégociation à l'initiative du serveur (pistes ajoutées ou retirées) |
+| C → S | `sdp_answer` | `session`, `sdp` | réponse du client à une renégociation |
+| C → S, S → C | `ice_candidate` | `session`, `candidate` | candidat ICE (facultatif : le serveur annonce ses candidats dans le SDP) |
+| S → C | `voice_track` | `user_id`, `mid` | la piste audio `mid` de la session `voice` porte la voix de cet utilisateur (volume par utilisateur F24, tampon de gigue par locuteur) |
 | C → S | `set_speaking` | `state` | début ou fin de parole détectée par le client (F25) |
-| S → C | `voice_joined` | `user_id`, `channel_id` | diffusé à ceux qui voient le canal (F12) |
+| S → C | `voice_joined` | `user_id`, `channel_id`, `server_mute` | diffusé à ceux qui voient le canal (F12) ; `server_mute` dit si son micro est coupé par un admin (F109) |
 | S → C | `voice_left` | `user_id`, `channel_id` | diffusé à ceux qui voient le canal (F12) |
 | S → C | `speaking_changed` | `user_id`, `channel_id`, `state` | diffusé à ceux qui voient le canal (F25) |
 
@@ -223,13 +240,16 @@ Séquence type :
 
 `sdp_offer`, `sdp_answer`, `ice_candidate` et `set_speaking` hors d'un canal vocal : `invalid_state`.
 
+Le champ `session` (`MediaSession`) est obligatoire dans `sdp_offer`, `sdp_answer` et `ice_candidate`, dans les deux sens : `"voice"` pour la session vocale décrite ici, `"screen"` pour la session des partages d'écran (voir « Partage d'écran »).
+
 Précisions :
 
 - Le serveur est ICE-lite et annonce un seul candidat hôte : l'adresse publique de sa configuration (`public_audio_address`, derrière un NAT ou dans Docker) si elle est donnée, sinon son adresse d'écoute, ou, s'il écoute sur toutes les interfaces, l'adresse par laquelle le client l'a joint en TCP.
-- Une offre client ne contient que des m-lines audio (sinon `invalid_state`) ; un SDP illisible donne `malformed_message`.
+- Une offre client de la session `voice` ne contient que des m-lines audio (sinon `invalid_state`) ; un SDP illisible donne `malformed_message`.
 - Les `voice_track` d'une renégociation précèdent l'`sdp_offer` qui ajoute leurs pistes. Une piste retirée peut voir son `mid` réutilisé : le dernier `voice_track` fait foi.
 - Chaque `join_voice` (même vers le même canal) ferme la session WebRTC précédente : le client en ouvre une nouvelle par `sdp_offer`. Seule la connexion qui a rejoint le canal peut négocier ou signaler qu'elle parle (`invalid_state` sinon). Au plus 16 `ice_candidate` par session.
-- `leave_voice` hors d'un canal vocal est accepté sans effet. La déconnexion, l'expulsion, le bannissement ou la suppression du canal font quitter le canal (`voice_left`).
+- `leave_voice` hors d'un canal vocal est accepté sans effet. La déconnexion, l'expulsion, le bannissement, la sortie par un admin ou la suppression du canal font quitter le canal (`voice_left`).
+- Un utilisateur dont le micro est coupé par un admin : le serveur jette ses trames avant de les relayer, et `set_speaking` lui répond `invalid_state` (voir « Modération vocale »).
 - Quand le serveur ferme une session WebRTC (départ, nouveau `join_voice`), il envoie la fin DTLS (`close_notify`) : le client voit sa session se fermer aussitôt, sans attendre la perte d'ICE.
 
 ## Chat (F30–F35)
@@ -250,6 +270,16 @@ Canaux vocaux et texte ont chacun leur chat. Messages en texte brut, 2000 caract
 
 Les identifiants de message croissent avec le temps : un client remonte l'historique en passant comme `before` l'identifiant du plus ancien message reçu. Les non-lus de chaque canal sont dans `welcome` (`unread`) ; ensuite le client les tient à jour avec `message_created` et `mark_read`.
 
+### Mentions (F112, F114–F116)
+
+`send_message` et `edit_message` restent du texte brut : le serveur résout les mentions et les envoie dans `ChatMessage.mentions`.
+
+- Un `@` en début de message ou après un blanc, suivi d'un pseudo connu du serveur (connecté ou non), mentionne cet utilisateur. La comparaison ignore la casse et retient le plus long pseudo qui correspond (un pseudo peut contenir des espaces) ; le pseudo doit être suivi de la fin du texte ou d'un caractère qui n'est ni une lettre ni un chiffre (`@alice,` mentionne alice, `@alicex` personne).
+- Seuls les utilisateurs qui peuvent lire le message sont retenus, d'après `rights` (canal réservé, plancher d'historique). L'auteur n'est jamais retenu. Au-delà de 50 utilisateurs, les pseudos suivants restent du texte.
+- `@tous` donne `{"kind": "everyone"}` si l'auteur est admin. Pour un membre, il ne mentionne personne. `@tous` passe avant un utilisateur dont le pseudo serait « tous » (mais pas avant un pseudo plus long, « tous les jours »).
+- Une modification recalcule les mentions, avec le rôle de l'auteur au moment de la modification ; `message_edited` porte le nouveau `MentionSet`. Un message antérieur à l'arrivée d'un utilisateur, en « depuis l'arrivée », ne le mentionne jamais.
+- `unread.mentions` compte les messages non lus qui mentionnent la session, `@tous` compris ; `mark_read` le fait baisser comme `count`. Un utilisateur hors ligne retrouve ses mentions dans `welcome`.
+
 ### Historique « depuis l'arrivée » (F53–F56)
 
 Chaque utilisateur a un plancher : le dernier message qui existait à sa création. Dans un canal en `since_join` :
@@ -265,8 +295,10 @@ Dans tous les canaux, quel que soit le réglage, les messages sous le plancher n
 Pour un membre, un canal en `audience: "admins"` n'existe pas :
 
 - il est absent de `welcome`, `layout_changed` et `view_refreshed` (canaux, `voice_states`, `unread`), tout comme une catégorie qui ne contient que des canaux réservés (une catégorie vide reste visible) ;
-- aucun événement de ce canal ne lui est envoyé : `message_created`, `message_edited`, `message_deleted`, `voice_joined`, `voice_left`, `speaking_changed` ;
+- aucun événement de ce canal ne lui est envoyé : `message_created`, `message_edited`, `message_deleted`, `voice_joined`, `voice_left`, `speaking_changed`, `share_started`, `share_stopped` ;
 - `fetch_history`, `send_message`, `edit_message`, `delete_message`, `mark_read` et `join_voice` y répondent `not_found`.
+
+Un membre déplacé par un admin dans un canal réservé y est invité pour le vocal seulement : voir « Modération vocale ».
 
 Changements à chaud :
 
@@ -274,6 +306,50 @@ Changements à chaud :
 - **Canal rendu à tous** : `layout_changed`, puis `view_refreshed` aux membres, qui gagnent le canal avec ses non-lus et ses présences.
 - **Promotion** (`set_role`, jeton admin) : `role_changed` diffusé, puis `view_refreshed` à la cible.
 - **Rétrogradation** : `role_changed` diffusé ; la cible quitte un vocal réservé (`voice_left`, reçu par les seuls admins), puis reçoit `view_refreshed` sans les canaux réservés.
+
+## Modération vocale (F108–F111)
+
+Réservé aux admins (`forbidden` sinon). Personne ne se vise soi-même (`forbidden`) : une cible coupée ne lève pas sa coupure, même admin.
+
+| Sens | Message | Champs | Effet |
+| --- | --- | --- | --- |
+| C → S | `server_mute` | `user_id`, `state: ServerMute` | coupe ou rétablit le micro de cet utilisateur, connecté ou non, en vocal ou non ; utilisateur inconnu : `not_found`. Conservé par clé publique |
+| S → C | `server_mute_changed` | `user_id`, `state` | diffusé à tous les connectés, cible comprise |
+| C → S | `move_voice` | `user_id`, `channel_id` | déplace un utilisateur en vocal vers un autre canal vocal, réservé compris. Canal inconnu : `not_found` ; canal texte, cible hors vocal ou déjà dans ce canal : `invalid_state` |
+| S → C | `voice_moved` | `channel_id` | envoyé à la cible, avant son `voice_left` : sa session WebRTC vocale est fermée, son client en rouvre une par `sdp_offer`, sans `join_voice` |
+| C → S | `remove_from_voice` | `user_id` | sort un utilisateur du vocal ; il reste connecté. Cible hors vocal : `invalid_state` |
+
+Règles :
+
+- **Coupure** (F108, F109) : le serveur jette les trames audio de la session `voice` d'un utilisateur coupé avant de les relayer, et refuse son `set_speaking` (`invalid_state`) ; coupé pendant qu'il est en vocal, il est annoncé silencieux (`speaking_changed`, `silent`). Chaque coupure est numérotée dans l'ordre de son écriture en base, et le relais ignore un ordre plus ancien que le dernier appliqué : deux admins qui agissent en même temps laissent base et relais dans le même état, et `server_mute_changed` n'annonce que l'ordre appliqué. La coupure est conservée par clé publique, hors du fichier de configuration : ni une reconnexion ni un redémarrage du serveur ne la lèvent. `voice_joined` et `VoiceState` portent `server_mute`. Le son d'un partage n'est pas concerné : un admin arrête le partage à part.
+- **Déplacement** (F110) : `voice_moved` à la cible, puis `voice_left` et `voice_joined` diffusés comme pour un départ et une arrivée, à ceux qui voient chaque canal. Un partage en cours de la cible s'arrête (`left_voice`).
+- **Invité d'un canal réservé** (F110) : un membre déplacé dans un canal en `audience: "admins"` y est invité seulement si le déplacement réussit : il reçoit `voice_moved`, les présences du déplacement (son `voice_joined` dans ce canal compris), puis `view_refreshed` avec ce canal, ses présences et ses partages (sans ses non-lus). Un déplacement refusé ne lui montre rien du canal. Tant qu'il y est, il reçoit ses `voice_joined`, `voice_left`, `speaking_changed`, `share_started` et `share_stopped` ; `send_message`, `fetch_history` et `mark_read` dans ce canal lui répondent `forbidden`, et aucun message de son chat ne lui est envoyé. En le quittant (départ, déplacement, sortie, déconnexion), il reçoit `layout_changed` sans le canal, comme un membre dont le canal devient réservé. `join_voice` vers ce canal lui répond toujours `not_found`.
+- **Sortie** (F111) : la cible et ceux qui voient le canal reçoivent `voice_left`. Aucun message de plus : un `voice_left` à son propre sujet, sans `leave_voice` de sa part, existe déjà (canal supprimé).
+
+## Partage d'écran (F117–F125)
+
+Signalisation et état des partages. Le relais vidéo de la session `screen` est décrit dans « V1.2 — reste à livrer ».
+
+| Sens | Message | Champs | Rôle |
+| --- | --- | --- | --- |
+| C → S | `start_share` | `source: ShareSource`, `audio: ShareAudio` | annonce un partage dans son canal vocal |
+| C → S | `stop_share` | `user_id` | arrête son partage, ou celui d'un autre pour un admin |
+| C → S | `watch_share` | `user_id` | regarde ce partage ; remplace celui qu'on regardait |
+| C → S | `unwatch_share` | | ne regarde plus rien ; toujours accepté |
+| S → C | `share_started` | `share: ShareInfo` | diffusé à ceux qui voient le canal |
+| S → C | `share_stopped` | `user_id`, `channel_id`, `reason: ShareStopReason` | diffusé à ceux qui voient le canal |
+
+Règles :
+
+- **Limites** (F118) : `start_share` hors vocal ou déjà en partage : `invalid_state`. Droit du canal refusé : `forbidden`. Déjà 3 partages dans le canal : `share_limit_reached`.
+- **Droit du canal** (F119) : `"everyone"` permet à tous, `"admins"` aux admins, `"nobody"` à personne. Un changement à chaud (`set_channel_share`, configuration, rétrogradation du partageur) arrête les partages qui ne sont plus autorisés (`not_allowed`), après `layout_changed`.
+- **Arrêts** (F124) : `stop_share` par le partageur (`stopped`), par un admin (`stopped_by_admin`), d'un autre par un membre (`forbidden`) ; partage inconnu : `not_found`. Quitter le vocal, être déplacé, sorti ou déconnecté arrête le partage (`left_voice`), avant le `voice_left` correspondant.
+- **Regarder** (F120) : partage inconnu ou le sien : `not_found` ; spectateur hors du canal vocal du partage : `invalid_state`. Un partage arrêté n'a plus de spectateurs ; quitter le vocal fait cesser de regarder.
+- **Canal réservé** : `share_started`, `share_stopped` et `shares` suivent le filtre des présences vocales (invité compris).
+- **Débit** (F125) : le plafond (`share_max_bitrate`) est un réglage du serveur, dans le fichier de configuration (`share_max_bitrate_kbps`, 8 000 par défaut, appliqué à chaud) ; un changement est diffusé par `share_bitrate_changed`.
+- **Session `screen`** : tant que son relais n'est pas livré (T25), `sdp_offer`, `sdp_answer` et `ice_candidate` avec `session: "screen"` répondent `invalid_state`. La séquence prévue est dans « V1.2 — reste à livrer ».
+
+Fichier de configuration : un canal vocal accepte `share = "everyone" | "admins" | "nobody"` (facultatif, `everyone` par défaut ; refusé sur un canal texte), et le fichier accepte `share_max_bitrate_kbps` (facultatif, 1 000 à 20 000, 8 000 par défaut). `config_version` reste à 2 : les deux champs sont facultatifs. Les coupures de micro ne sont pas dans le fichier.
 
 ## Modération et administration (F40, F41, F90)
 
@@ -321,7 +397,7 @@ Règles :
 - **Absent = supprimé** (F83) : un canal ou une catégorie absent du TOML est supprimé ; un canal supprimé perd son historique. Un élément sans `id` est créé. Garder l'`id` et changer le nom renomme sans perte.
 - **Sauvegarde** (F84) : avant une application qui supprime un canal ou une catégorie, le serveur copie la base (`VACUUM INTO`) dans `backups/` de son dossier de données, sous un nom horodaté, garde les 10 copies les plus récentes et l'indique dans ses logs.
 - **Tout ou rien** : l'application se fait dans une seule transaction ; un échec n'écrit rien.
-- **Effets** : les sessions reçoivent les événements habituels, filtrés comme d'ordinaire : `server_renamed`, `default_bitrate_changed`, `layout_changed` (et `voice_left` pour un canal vocal supprimé ou devenu réservé, `view_refreshed` pour un canal rendu à tous), `role_changed` puis `view_refreshed` pour une clé entrée dans les admins ou sortie, `disconnected` (`banned`) pour une identité bannie connectée. Le maximum d'utilisateurs s'applique aux connexions suivantes, sans déconnecter personne.
+- **Effets** : les sessions reçoivent les événements habituels, filtrés comme d'ordinaire : `server_renamed`, `default_bitrate_changed`, `share_bitrate_changed`, `layout_changed` (et `voice_left` pour un canal vocal supprimé ou devenu réservé, `view_refreshed` pour un canal rendu à tous, `share_stopped` pour un partage que le nouveau droit ne permet plus), `role_changed` puis `view_refreshed` pour une clé entrée dans les admins ou sortie, `disconnected` (`banned`) pour une identité bannie connectée. Le maximum d'utilisateurs s'applique aux connexions suivantes, sans déconnecter personne.
 
 ## Erreurs
 
@@ -345,7 +421,7 @@ Règles :
 | `server_full` | | nombre maximum d'utilisateurs atteint |
 | `too_many_attempts` | `retry_after_secs` | trop d'échecs depuis cette IP |
 | `handshake_timeout` | | pas de réponse au défi dans les 10 s |
-| `forbidden` | | action réservée aux admins |
+| `forbidden` | | action réservée aux admins, droit de partager du canal refusé, se modérer soi-même, chat du canal réservé où l'on est invité |
 | `not_found` | | canal, catégorie, message ou utilisateur inconnu, canal réservé pour un membre, message antérieur à l'arrivée en « depuis l'arrivée » |
 | `invalid_state` | | action impossible dans l'état courant |
 | `invalid_admin_token` | | jeton faux ou déjà utilisé (F42) |
@@ -353,13 +429,14 @@ Règles :
 | `config_conflict` | `revision` | l'état a changé depuis `base_revision` ; `revision` est la révision courante |
 | `deletions_not_allowed` | | le plan supprime quelque chose et `deletions` vaut `refuse` |
 | `config_too_large` | | la configuration courante dépasse la taille de `ConfigText`, même sans commentaires |
+| `share_limit_reached` | | le canal porte déjà 3 partages d'écran (F118) |
 | `internal` | | erreur interne du serveur (détails dans ses logs) |
 
 Pendant l'authentification, toute erreur est suivie de la fermeture de la connexion. Après, une erreur ne ferme pas la session.
 
 ## État d'implémentation
 
-Le protocole ci-dessus (version 2, V1.1) est entièrement implémenté par le serveur et par `client-core` : connexion, authentification et jeton admin, catégories et canaux, débit, historique et accès par canal, chat et non-lus, modération, débannissement et administration, configuration en TOML, vocal (présence, relais WebRTC, renégociation, `speaking_changed`), cadence par session. Le MCP et le bot passent par `client-core` et n'ajoutent aucun message.
+Le protocole ci-dessus (version 3, V1.2) est implémenté par le serveur et par `client-core` : connexion, authentification et jeton admin, catégories et canaux, débit, historique, accès et droit de partager par canal, chat, non-lus et mentions, modération, débannissement et administration, modération vocale (coupure, déplacement, sortie, invité d'un canal réservé), configuration en TOML, vocal (présence, relais WebRTC, renégociation, `speaking_changed`), signalisation des partages d'écran (annonce, arrêts, spectateurs, limites), cadence par session. Seul le relais de la session `screen` reste à livrer (T25, voir la dernière section). Le MCP et le bot passent par `client-core` et n'ajoutent aucun message.
 
 Chaque requête, chaque message du serveur et chaque code d'erreur a un test d'intégration contre un vrai serveur (`crates/server/tests`, `crates/client-core`), avec deux exceptions : le serveur n'envoie jamais `ice_candidate` (il est ICE-lite et annonce son candidat dans le SDP), et `internal` ne se produit que sur une panne de la base. La table message → test est dans la recette V1.1 de [PLAN.md](PLAN.md).
 
@@ -368,6 +445,7 @@ Historique des versions :
 - **V1.1, T7** : version 2, `HistoryMode` et `ChannelAudience`, `set_channel_history`, `set_channel_audience`, `view_refreshed`, `password_required`.
 - **V1.1, T11** : `unban`, `default_bitrate_changed`, admins et bannissements par clé publique, dernier admin non rétrogradable, maximum d'utilisateurs relu à chaque connexion.
 - **V1.1, T13** : `get_config`, `plan_config`, `apply_config`, leurs réponses (`config`, `config_plan`, `config_applied`) et leurs erreurs (`invalid_config`, `config_conflict`, `deletions_not_allowed`, `config_too_large`).
+- **V1.2, T23** : version 3 ; types `MediaSession`, `ServerMute`, `SharePolicy`, `ShareSource`, `ShareAudio`, `ShareStopReason`, `VideoBitrate`, `MentionSet`, `ShareInfo` ; champs ajoutés à `ChannelKind` (`share`), `VoiceState` et `voice_joined` (`server_mute`), `ChatMessage` (`mentions`), `UnreadCount` (`mentions`), `ServerSnapshot` (`shares`, `share_max_bitrate`) ; champ `session` de la signalisation ; `server_mute`, `move_voice`, `remove_from_voice`, `set_channel_share`, `start_share`, `stop_share`, `watch_share`, `unwatch_share` ; `server_mute_changed`, `voice_moved`, `share_started`, `share_stopped`, `share_bitrate_changed` ; `share_limit_reached`.
 
 Limites connues de la V1 :
 
@@ -386,115 +464,39 @@ Précisions de comportement (T2a) :
 
 Tous les changements de la V1.1 sont faits et décrits plus haut.
 
+V1.2 :
+
+- Un invité qui quitte le canal réservé reçoit `layout_changed` sans ce canal (et non `view_refreshed`) : c'est le même message qu'un membre dont le canal devient réservé, et il n'y a rien à rattraper.
+- L'invité reçoit `view_refreshed` après `voice_moved` (et non avant) : l'invitation n'est posée que par un déplacement réussi.
+- L'état de coupure d'un utilisateur n'est connu des clients que lorsqu'il est en vocal (`voice_states`, `voice_joined`) ou au moment où il change (`server_mute_changed`) : un client qui se connecte ne sait pas qu'un utilisateur hors vocal est coupé, jusqu'à ce qu'il rejoigne un canal.
+
 - Un admin reçoit les événements de tous les canaux : le bot ne lit qu'un canal parce qu'il jette lui-même le reste, pas parce que le serveur le lui cache.
 - Le MCP et le bot sont des sessions ordinaires : chacun compte dans le nombre maximum d'utilisateurs et apparaît dans la liste des connectés.
 - Chaque message du bot affiche « modifié », puisqu'il est édité au fil de la réponse.
 
-## V1.2 — changements prévus
+## V1.2 — reste à livrer
 
-Rien de cette section n'est implémenté. Elle décrit ce que les tâches T23 et T25 de [PLAN.md](PLAN.md) ajouteront, pour les exigences F104 à F125 de [SPEC.md](SPEC.md). Chaque tâche met à jour les sections plus haut dans le même changement, puis retire ici ce qu'elle a fait.
-
-La version du protocole passe à **3** : `ChannelKind`, `ChatMessage`, `VoiceState`, `UnreadCount` et `ServerSnapshot` changent de forme, et la signalisation WebRTC porte un champ de plus. Un client en version 2 reçoit `unsupported_version`.
+Le relais vidéo de la session `screen` (tâche T25 de [PLAN.md](PLAN.md)) : tout le reste de la V1.2 est décrit plus haut. En attendant, la signalisation `session: "screen"` répond `invalid_state`.
 
 Le push-to-talk (F99–F103), le lien d'invitation (F104–F107), la réduction de bruit (F126–F128) et l'autocomplétion (F113) ne changent rien au protocole : le lien est fabriqué par le client avec l'adresse et l'empreinte qu'il connaît.
 
-### Types
-
-| Type | JSON | Règle |
-| --- | --- | --- |
-| `MediaSession` | chaîne | `"voice"` (la session vocale actuelle) ou `"screen"` (partages émis et regardés) |
-| `SharePolicy` | chaîne | `"everyone"` (par défaut), `"admins"` ou `"nobody"` (F119) |
-| `ShareSource` | chaîne | `"screen"` ou `"window"` |
-| `ShareAudio` | chaîne | `"with_audio"` ou `"silent"` (F122) |
-| `ServerMute` | chaîne | `"muted"` ou `"unmuted"` (F108) |
-| `ShareStopReason` | chaîne | `"stopped"`, `"left_voice"`, `"not_allowed"` ou `"stopped_by_admin"` (F124) |
-| `VideoBitrate` | entier | débit maximal d'un partage en kbit/s, 1 000 à 20 000, 8 000 par défaut (F125) |
-
-Types composés, nouveaux ou modifiés :
-
-- **`ChannelKind`** : le canal vocal gagne le droit de partager, `{"type": "voice", "bitrate": 64, "share": "everyone"}`. Un canal texte ne peut pas le porter.
-- **`VoiceState`** : `{"user_id", "channel_id", "server_mute": <ServerMute>}`.
-- **`MentionSet`** : `{"kind": "users", "users": [<UserId>…]}` (0 à 50 utilisateurs, sans doublon) ou `{"kind": "everyone"}` (F112, F114).
-- **`ChatMessage`** gagne `mentions: <MentionSet>`, calculé par le serveur.
-- **`UnreadCount`** : `{"channel_id", "count", "mentions"}`. `mentions` compte les messages non lus qui mentionnent la session, `@tous` compris (F115, F116).
-- **`ShareInfo`** : `{"user_id", "channel_id", "source": <ShareSource>, "audio": <ShareAudio>}`.
-- **`ServerSnapshot`** gagne `shares: [<ShareInfo>…]` et `share_max_bitrate: <VideoBitrate>`. Comme le reste, il ne contient que ce que la session voit.
-
-### Mentions (F112, F114–F116)
-
-`send_message` et `edit_message` ne changent pas : le client envoie du texte brut, le serveur résout.
-
-- Un `@` en début de message ou après un blanc, suivi d'un pseudo connu du serveur, mentionne cet utilisateur. La comparaison ignore la casse et retient le plus long pseudo qui correspond (un pseudo peut contenir des espaces).
-- Seuls les utilisateurs qui peuvent lire le message sont retenus, d'après `rights` (canal réservé, plancher d'historique). L'auteur n'est jamais retenu.
-- `@tous` donne `{"kind": "everyone"}` si l'auteur est admin. Pour un membre, il ne mentionne personne. `@tous` passe avant un utilisateur dont le pseudo serait « tous ».
-- Une modification recalcule les mentions ; `message_edited` porte le nouveau `MentionSet`.
-- `mark_read` fait baisser `mentions` comme `count`.
-
-### Modération vocale (F108–F111)
-
-Réservé aux admins (`forbidden` sinon).
-
-| Sens | Message | Champs | Effet |
-| --- | --- | --- | --- |
-| C → S | `server_mute` | `user_id`, `state: ServerMute` | coupe ou rétablit le micro de cet utilisateur, connecté ou non, en vocal ou non. Conservé par clé publique |
-| S → C | `server_mute_changed` | `user_id`, `state` | diffusé à tous les connectés, cible comprise |
-| C → S | `move_voice` | `user_id`, `channel_id` | déplace un utilisateur en vocal vers un autre canal vocal. Cible hors vocal ou canal texte : `invalid_state` |
-| S → C | `voice_moved` | `channel_id` | envoyé à la cible : sa session WebRTC est fermée, son client en rouvre une par `sdp_offer` |
-| C → S | `remove_from_voice` | `user_id` | sort un utilisateur du vocal. Cible hors vocal : `invalid_state` |
-
-Règles :
-
-- **Coupure** : le serveur jette les trames audio de la session vocale d'un utilisateur coupé avant de les relayer, et ignore son `set_speaking` (`invalid_state`). Le son d'un partage n'est pas concerné : un admin arrête le partage à part. `voice_joined` gagne `server_mute`, pour qu'un utilisateur coupé hors vocal arrive avec son icône.
-- **Déplacement** : `voice_left` puis `voice_joined` sont diffusés comme pour un départ et une arrivée, à ceux qui voient chaque canal. Un partage en cours de la cible s'arrête (`left_voice`).
-- **Invité d'un canal réservé** (F110) : un membre déplacé dans un canal en `audience: "admins"` reçoit `view_refreshed` avec ce canal et ses présences, puis `voice_moved`. Tant qu'il y est, il reçoit ses `voice_joined`, `voice_left`, `speaking_changed` et ses partages ; les requêtes de chat y répondent `forbidden`, et aucun message de ce canal ne lui est envoyé. En le quittant, il reçoit `view_refreshed` sans le canal. `join_voice` vers ce canal lui répond toujours `not_found`.
-- **Sortie** : la cible et ceux qui voient le canal reçoivent `voice_left`. Aucun message de plus : un `voice_left` à son propre sujet, sans `leave_voice` de sa part, existe déjà (canal supprimé).
-
-### Partage d'écran (F117–F125)
-
-| Sens | Message | Champs | Rôle |
-| --- | --- | --- | --- |
-| C → S | `set_channel_share` | `channel_id`, `share: SharePolicy` | droit de partager du canal (admin). Canal texte : `invalid_state` |
-| C → S | `start_share` | `source`, `audio` | annonce un partage dans son canal vocal |
-| C → S | `stop_share` | `user_id` | arrête son partage, ou celui d'un autre pour un admin |
-| C → S | `watch_share` | `user_id` | regarde ce partage ; remplace celui qu'on regardait |
-| C → S | `unwatch_share` | | ne regarde plus rien |
-| S → C | `share_started` | `share: <ShareInfo>` | diffusé à ceux qui voient le canal |
-| S → C | `share_stopped` | `user_id`, `channel_id`, `reason: <ShareStopReason>` | diffusé à ceux qui voient le canal |
-| S → C | `share_bitrate_changed` | `max_bitrate: <VideoBitrate>` | le plafond de débit du serveur a changé |
-
-`sdp_offer`, `sdp_answer` et `ice_candidate` gagnent un champ obligatoire `session: <MediaSession>`.
-
-Séquence type :
+Séquence prévue :
 
 1. Le partageur envoie `start_share` → `ack`, `share_started` diffusé.
 2. Il ouvre la session `screen` par `sdp_offer` : une piste vidéo H.264 en envoi, et une piste Opus stéréo en envoi si `audio` vaut `with_audio`. Le serveur répond `sdp_answer`.
-3. Un spectateur envoie `watch_share`. S'il n'a pas de session `screen`, il l'ouvre par `sdp_offer` avec une piste vidéo et une piste audio en réception seule.
-4. Le serveur demande une image clé au partageur (au plus une toutes les 500 ms par partage) et relaie à partir de celle-ci.
+3. Un spectateur envoie `watch_share`, avant son offre. S'il n'a pas de session `screen`, il l'ouvre par `sdp_offer` avec une piste vidéo et une piste audio en réception seule.
+4. Le serveur demande une image clé au partageur quand la session du spectateur est connectée, et sur un PLI du spectateur (au plus une toutes les 500 ms par partage), et relaie à partir de celle-ci ; le son du partage n'est relayé qu'après la première image clé.
 5. Changer de partage (`watch_share` vers un autre) ne renégocie rien : le serveur change la source des deux pistes de réception et redemande une image clé.
 6. `stop_share`, ou toute cause de F124 → `share_stopped` diffusé ; les spectateurs ne reçoivent plus rien sur leurs pistes.
 
-Règles :
+Règles prévues :
 
-- **Session `screen`** : une seconde session WebRTC par participant, sur le même port UDP que la voix. Toutes ses offres viennent du client ; le serveur n'y lance aucune renégociation. Elle porte au plus 4 lignes `m=` (vidéo et audio en envoi, vidéo et audio en réception). Elle se ferme avec le dernier usage, et à tout départ du vocal.
-- **Contenu accepté** : dans la session `screen`, H.264 sans images B et Opus seulement. Dans la session `voice`, toujours des lignes audio seulement. Sinon `invalid_state`.
-- **Limites** : `start_share` hors vocal ou déjà en partage : `invalid_state`. Droit du canal refusé : `forbidden`. Déjà 3 partages dans le canal : `share_limit_reached`.
-- **Regarder** : il faut être dans le canal vocal du partage (`invalid_state` sinon). Partage inconnu ou le sien : `not_found`. Le serveur n'envoie un partage qu'à ceux qui le regardent.
+- **Session `screen`** : une seconde session WebRTC par participant, sur le même port UDP que la voix ; le premier paquet STUN d'une adresse est routé par le nom d'utilisateur ICE du serveur, et le client ouvre une socket UDP par session. Toutes ses offres viennent du client ; le serveur n'y lance aucune renégociation. Elle porte au plus 4 lignes `m=` (vidéo et audio en envoi, vidéo et audio en réception). Elle se ferme avec le dernier usage, et à tout départ du vocal.
+- **Contenu accepté** : dans la session `screen`, un seul type de charge H.264 sans images B (108, profil `42e01f`) avec son RTX (109), et Opus. Dans la session `voice`, toujours des lignes audio seulement. Sinon `invalid_state`.
 - **Débit** : le serveur ignore ce qui dépasse le plafond (`share_max_bitrate`), comme il borne la cadence audio. Le partageur règle son encodeur sous ce plafond et suit l'estimation de bande passante de sa session.
-- **Changement de droit à chaud** : un canal qui passe à `admins` ou `nobody` arrête les partages qui ne sont plus autorisés (`not_allowed`), après `layout_changed`.
-- **Canal réservé** : `share_started`, `share_stopped` et `shares` suivent le filtre des présences vocales.
 
-Fichier de configuration : un canal vocal accepte `share = "everyone" | "admins" | "nobody"` (facultatif, `everyone` par défaut), et le fichier accepte `share_max_bitrate_kbps` (facultatif, 8 000 par défaut, appliqué à chaud). `config_version` reste à 2 : les deux champs sont facultatifs. Les coupures de micro ne sont pas dans le fichier.
+Points tranchés par le prototype de relais (T19, voir « V1.2 — mesures des prototypes » de [PLAN.md](PLAN.md)) :
 
-### Erreurs
-
-| `code` | Champs | Sens |
-| --- | --- | --- |
-| `share_limit_reached` | | le canal porte déjà 3 partages (F118) |
-
-`forbidden` gagne deux cas : partager dans un canal qui ne le permet pas, et le chat d'un canal réservé pour un membre qui y est invité.
-
-### Points à confirmer par le prototype de relais (T19)
-
-- Des pistes de réception proposées par le client, dont le serveur change la source sans renégocier. Repli : pistes ajoutées par le serveur, avec un message `share_track { user_id, video_mid, audio_mid }` envoyé avant son `sdp_offer`, comme `voice_track`.
-- Le mode de str0m pour la vidéo (par trames, comme l'audio). Repli : mode RTP dans la session `screen` seulement.
-- La taille du SDP de la session `screen` : moins de 10 Kio attendus, la limite de 48 Kio de `SessionDescription` ne change pas.
+- Pistes de réception proposées par le client, dont le serveur change la source sans renégocier : confirmé (aussi avec des horloges RTP différentes par partageur). Le repli `share_track` est inutile et n'existe pas.
+- Mode de str0m pour la vidéo : par trames, comme l'audio.
+- SDP de la session `screen` : 2,5 Ko pour un spectateur, 4,8 Ko pour un partageur ; la limite de 48 Kio de `SessionDescription` ne change pas.

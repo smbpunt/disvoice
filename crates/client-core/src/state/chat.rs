@@ -11,17 +11,23 @@ pub(crate) struct ChannelChat {
     messages: BTreeMap<MessageId, ChatMessage>,
     /// Non-lus annoncés par `welcome`, antérieurs à la session.
     unread_before_session: u64,
+    /// Parmi eux, ceux qui mentionnent l'utilisateur (F115).
+    mentions_before_session: u64,
     /// Messages d'autres reçus pendant la session et pas encore lus.
     unread_ids: BTreeSet<MessageId>,
+    /// Parmi eux, ceux qui mentionnent l'utilisateur.
+    mention_ids: BTreeSet<MessageId>,
     /// Le début du canal a été atteint en remontant l'historique.
     complete: bool,
 }
 
 impl ChannelChat {
-    /// Chat dont `welcome` annonce `unread` non-lus.
-    pub(crate) fn with_unread(unread: u64) -> Self {
+    /// Chat dont `welcome` annonce `unread` non-lus, dont `mentions` qui
+    /// mentionnent l'utilisateur.
+    pub(crate) fn with_unread(unread: u64, mentions: u64) -> Self {
         Self {
             unread_before_session: unread,
+            mentions_before_session: mentions,
             ..Self::default()
         }
     }
@@ -36,6 +42,11 @@ impl ChannelChat {
         self.unread_before_session + self.unread_ids.len() as u64
     }
 
+    /// Nombre de non-lus qui mentionnent l'utilisateur (F115).
+    pub(crate) fn unread_mentions(&self) -> u64 {
+        self.mentions_before_session + self.mention_ids.len() as u64
+    }
+
     /// Plus ancien message chargé : le `before` de la page suivante.
     pub(crate) fn oldest(&self) -> Option<MessageId> {
         self.messages.keys().next().copied()
@@ -46,16 +57,28 @@ impl ChannelChat {
         self.complete
     }
 
-    /// Nouveau message en temps réel : non lu s'il vient d'un autre.
+    /// Nouveau message en temps réel : non lu s'il vient d'un autre, et
+    /// compté à part s'il nous mentionne (mentions résolues par le serveur).
     pub(crate) fn created(&mut self, message: ChatMessage, me: UserId) {
         if message.author_id != me {
             self.unread_ids.insert(message.id);
+            if message.mentions.mentions(me) {
+                self.mention_ids.insert(message.id);
+            }
         }
         self.messages.insert(message.id, message);
     }
 
-    /// Message modifié : remplacé s'il est chargé.
-    pub(crate) fn edited(&mut self, message: ChatMessage) {
+    /// Message modifié : remplacé s'il est chargé ; encore non lu, sa
+    /// mention suit ses nouvelles mentions.
+    pub(crate) fn edited(&mut self, message: ChatMessage, me: UserId) {
+        if self.unread_ids.contains(&message.id) {
+            if message.mentions.mentions(me) {
+                self.mention_ids.insert(message.id);
+            } else {
+                self.mention_ids.remove(&message.id);
+            }
+        }
         if let Some(known) = self.messages.get_mut(&message.id) {
             *known = message;
         }
@@ -65,6 +88,7 @@ impl ChannelChat {
     pub(crate) fn deleted(&mut self, id: MessageId) {
         self.messages.remove(&id);
         self.unread_ids.remove(&id);
+        self.mention_ids.remove(&id);
     }
 
     /// Page d'historique plus ancienne : n'ajoute aucun non-lu.
@@ -79,7 +103,9 @@ impl ChannelChat {
     /// tout message reçu depuis, sont soldés avec lui.
     pub(crate) fn mark_read(&mut self, up_to: MessageId) {
         self.unread_before_session = 0;
+        self.mentions_before_session = 0;
         self.unread_ids.retain(|id| *id > up_to);
+        self.mention_ids.retain(|id| *id > up_to);
     }
 }
 
@@ -97,6 +123,7 @@ mod tests {
             body: MessageBody::new("texte").unwrap(),
             created_at: Timestamp(0),
             edited_at: None,
+            mentions: disvoice_protocol::MentionSet::none(),
         }
     }
 
@@ -106,7 +133,7 @@ mod tests {
 
     #[test]
     fn messages_of_others_are_unread_until_marked() {
-        let mut chat = ChannelChat::with_unread(2);
+        let mut chat = ChannelChat::with_unread(2, 0);
         chat.created(message(10, 2), me());
         chat.created(message(11, 1), me());
         chat.created(message(12, 3), me());
@@ -140,8 +167,8 @@ mod tests {
         chat.created(message(5, 2), me());
         let mut edited = message(5, 2);
         edited.edited_at = Some(Timestamp(9));
-        chat.edited(edited.clone());
-        chat.edited(message(6, 2));
+        chat.edited(edited.clone(), me());
+        chat.edited(message(6, 2), me());
         assert_eq!(chat.messages().collect::<Vec<_>>(), [&edited]);
     }
 }

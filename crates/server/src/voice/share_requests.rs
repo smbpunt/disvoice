@@ -1,0 +1,75 @@
+//! Requêtes de partage d'écran d'une session (F117 à F124), sans média :
+//! droits (`rights`), droit de partager du canal, puis transmission à la
+//! tâche du vocal, qui tient les règles des partages (`shares`).
+
+use disvoice_protocol::{ErrorCode, ShareAudio, ShareSource, UserId};
+
+use super::ShareOrder;
+use super::requests::{current_role, read_layout, voice_channel};
+use super::shares::stop_reason;
+use crate::net::Context;
+use crate::net::dispatch::Caller;
+use crate::rights::{Action, Ownership, authorize};
+use crate::server_info::share_policy;
+
+/// `start_share` : hors vocal ou déjà en partage, `invalid_state` ; droit
+/// du canal refusé, `forbidden` ; canal plein, `share_limit_reached`.
+///
+/// Le droit est revérifié après l'annonce : un changement de droit arrivé
+/// entre-temps arrête aussitôt le partage (`not_allowed`).
+pub(crate) async fn start(
+    context: &Context,
+    caller: Caller,
+    source: ShareSource,
+    audio: ShareAudio,
+) -> Result<(), ErrorCode> {
+    let who = caller.participant();
+    let channel = context
+        .voice
+        .seat_of(who)
+        .await?
+        .ok_or(ErrorCode::InvalidState)?;
+    let layout = read_layout(context).await?;
+    let policy = share_policy(voice_channel(&layout, channel)?.kind);
+    // Rôle du registre : une promotion ou une rétrogradation toute
+    // récente compte déjà.
+    let role = current_role(context, caller).await?;
+    authorize(role, Action::Share(policy))?;
+    let order = ShareOrder::Start {
+        who,
+        channel,
+        source,
+        audio,
+    };
+    context.voice.share(order).await?;
+    crate::view::stop_unallowed_shares(context).await
+}
+
+/// `stop_share` : son partage, ou celui d'un autre pour un admin ;
+/// `not_found` s'il n'y en a pas.
+pub(crate) async fn stop(
+    context: &Context,
+    caller: Caller,
+    sharer: UserId,
+) -> Result<(), ErrorCode> {
+    let ownership = Ownership::of(caller.user_id, sharer);
+    authorize(caller.role, Action::StopShare(ownership))?;
+    let order = ShareOrder::StopOne(sharer, stop_reason(ownership));
+    context.voice.share(order).await
+}
+
+/// `watch_share` : regarde ce partage de son canal vocal.
+pub(crate) async fn watch(
+    context: &Context,
+    caller: Caller,
+    sharer: UserId,
+) -> Result<(), ErrorCode> {
+    let order = ShareOrder::Watch(caller.participant(), sharer);
+    context.voice.share(order).await
+}
+
+/// `unwatch_share` : ne regarde plus rien ; toujours accepté.
+pub(crate) async fn unwatch(context: &Context, caller: Caller) -> Result<(), ErrorCode> {
+    let order = ShareOrder::Unwatch(caller.participant());
+    context.voice.share(order).await
+}

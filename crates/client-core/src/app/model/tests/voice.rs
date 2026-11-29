@@ -131,6 +131,7 @@ fn cues(commands: &[Command]) -> Vec<CueKind> {
 fn cues_follow_my_voice_channel() {
     let mut harness = two_servers();
     let joined = |user, channel_id| ServerMessage::VoiceJoined {
+        server_mute: disvoice_protocol::ServerMute::Unmuted,
         user_id: super::user(user),
         channel_id: channel(channel_id),
     };
@@ -262,6 +263,7 @@ fn who_is_speaking() {
     harness.message(
         A,
         ServerMessage::VoiceJoined {
+            server_mute: disvoice_protocol::ServerMute::Unmuted,
             user_id: user(ME),
             channel_id: channel(SALON),
         },
@@ -342,6 +344,7 @@ fn audio_follows_the_voice_channel_and_its_bitrate() {
     for info in &mut channels {
         if info.id == channel(SALON) {
             info.kind = ChannelKind::Voice {
+                share: disvoice_protocol::SharePolicy::Everyone,
                 bitrate: Bitrate::from_kbps(96).unwrap(),
             };
         }

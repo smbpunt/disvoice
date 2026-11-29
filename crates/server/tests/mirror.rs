@@ -9,7 +9,7 @@ mod support;
 
 use common::Client;
 use disvoice_client_core::Connection;
-use disvoice_protocol::{ChannelId, ChannelName, ChannelType};
+use disvoice_protocol::{ChannelId, ChannelKind, ChannelName, ChannelType, SharePolicy};
 use disvoice_server::RunningServer;
 use mirror_common::{
     Paths, SETTLE, channel_block, layout_until, log_until, mirror_file, names, start_mirrored,
@@ -193,5 +193,51 @@ async fn a_client_change_made_while_the_file_was_invalid_survives() {
     assert_eq!(names(&channels), ["corrigé", "du client"]);
     let text = paths.file_until(|text| text.contains("du client")).await;
     assert!(text.contains("name = \"corrigé\""), "{text}");
+    server.shutdown().await;
+}
+
+/// F119 : le droit de partager réglé depuis un client est réécrit dans le
+/// fichier, commentaires gardés ; réglé dans le fichier, il est appliqué à
+/// chaud. Le champ `share` survit à une réécriture pour une autre raison.
+#[tokio::test]
+async fn the_share_right_follows_between_the_file_and_the_clients() {
+    let (paths, admin) = (Paths::new(), Client::new());
+    paths.write(&mirror_file(&admin, &channel_block(None, "salon", "voice")));
+    let server = start_mirrored(&paths).await;
+    let mut chief = admin
+        .connect(server.local_addr(), "chef", None)
+        .await
+        .unwrap();
+    paths.file_until(|text| text.contains("id = 1")).await;
+    let salon = ChannelId::new(1).unwrap();
+    chief
+        .set_channel_share(salon, SharePolicy::Admins)
+        .await
+        .unwrap();
+    let text = paths
+        .file_until(|text| text.contains("share = \"admins\""))
+        .await;
+    assert!(text.contains("# Le canal salon."), "{text}");
+    let name = ChannelName::new("autre").unwrap();
+    chief
+        .create_channel(None, name, ChannelType::Text)
+        .await
+        .unwrap();
+    let text = paths.file_until(|text| text.contains("autre")).await;
+    assert!(text.contains("share = \"admins\""), "share perdu :\n{text}");
+
+    paths.write(&text.replace("share = \"admins\"", "share = \"nobody\""));
+    let shared = |channels: &[disvoice_protocol::ChannelInfo]| {
+        channels.iter().any(|channel| {
+            matches!(
+                channel.kind,
+                ChannelKind::Voice {
+                    share: SharePolicy::Nobody,
+                    ..
+                }
+            )
+        })
+    };
+    layout_until(&mut chief, shared).await;
     server.shutdown().await;
 }

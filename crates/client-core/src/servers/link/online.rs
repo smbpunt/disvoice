@@ -11,6 +11,8 @@ use tokio::sync::{broadcast, oneshot};
 use tokio::time::{Instant, MissedTickBehavior};
 
 use super::route::{Route, route};
+
+mod rejoin;
 use super::voice::{LegEvent, LiveSession, Seat, VoiceLeg, is_unreachable, lost_status};
 use super::{Link, LinkCommand, LinkEvent};
 use crate::connection::{Connection, ConnectionError, Welcome};
@@ -158,7 +160,7 @@ impl Online<'_> {
             }
             Route::Signal => self.signal(&message).await.map_err(lost),
             Route::Answer(..) | Route::Event => {
-                self.track_seat(&message).await;
+                self.track_seat(&message).await.map_err(lost)?;
                 self.link.emit(LinkEvent::Message(message));
                 Ok(())
             }
@@ -166,10 +168,11 @@ impl Online<'_> {
     }
 
     /// Suit notre place dans le vocal d'après la présence diffusée.
-    async fn track_seat(&mut self, message: &ServerMessage) {
+    async fn track_seat(&mut self, message: &ServerMessage) -> Result<(), ConnectionError> {
         if let ServerMessage::VoiceJoined {
             user_id,
             channel_id,
+            ..
         } = message
             && *user_id == self.me
         {
@@ -181,6 +184,10 @@ impl Online<'_> {
         {
             self.removed_from_voice().await;
         }
+        if let ServerMessage::VoiceMoved { channel_id } = message {
+            return self.moved(*channel_id).await;
+        }
+        Ok(())
     }
 
     /// Signalisation WebRTC : remise à la session ouverte, réponse renvoyée.
@@ -230,43 +237,6 @@ impl Online<'_> {
                 tracing::debug!("signalisation vocale refusée : {error:?}");
                 self.voice_lost().await;
                 Ok(())
-            }
-        }
-    }
-
-    /// `join_voice` refusé : abandon si le canal n'est plus rejoignable,
-    /// nouvel essai plus tard sinon.
-    async fn join_refused(&mut self, channel: ChannelId, error: ErrorCode) {
-        if self.leg.channel() != Some(channel) {
-            return;
-        }
-        match error {
-            // Passager : nouvel essai après une attente.
-            ErrorCode::Internal => self.voice_lost().await,
-            // Canal supprimé, devenu texte, droits… : abandon.
-            ErrorCode::NotFound
-            | ErrorCode::InvalidState
-            | ErrorCode::Forbidden
-            | ErrorCode::UnsupportedVersion { .. }
-            | ErrorCode::MalformedMessage
-            | ErrorCode::AuthRequired
-            | ErrorCode::AlreadyAuthenticated
-            | ErrorCode::AuthenticationFailed
-            | ErrorCode::WrongPassword
-            | ErrorCode::PasswordRequired
-            | ErrorCode::NicknameTaken
-            | ErrorCode::Banned { .. }
-            | ErrorCode::ServerFull
-            | ErrorCode::TooManyAttempts { .. }
-            | ErrorCode::HandshakeTimeout
-            | ErrorCode::InvalidAdminToken
-            | ErrorCode::InvalidConfig { .. }
-            | ErrorCode::ConfigConflict { .. }
-            | ErrorCode::DeletionsNotAllowed
-            | ErrorCode::ConfigTooLarge => {
-                self.link.desired_voice = None;
-                self.leg.replace(VoiceLeg::Idle).await;
-                self.emit_voice(VoiceStatus::Refused(channel, error));
             }
         }
     }

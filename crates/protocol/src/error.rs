@@ -53,6 +53,12 @@ pub enum ValidationError {
         /// Valeur reçue.
         actual: u64,
     },
+    /// Élément présent deux fois dans une liste qui n'en admet pas.
+    #[error("{field} : doublon")]
+    Duplicate {
+        /// Nom du champ concerné.
+        field: &'static str,
+    },
     /// Encodage hexadécimal invalide ou de mauvaise longueur.
     #[error("{field} : {expected_bytes} octets attendus en hexadécimal")]
     InvalidHex {
@@ -111,6 +117,8 @@ pub enum ErrorCode {
     InvalidState,
     /// Jeton admin incorrect ou déjà utilisé (F42).
     InvalidAdminToken,
+    /// Le canal porte déjà le nombre maximal de partages d'écran (F118).
+    ShareLimitReached,
     /// Configuration TOML refusée (syntaxe, valeur hors bornes, identifiant
     /// inconnu ou en double, dernier admin retiré, `[network]` modifié).
     InvalidConfig {

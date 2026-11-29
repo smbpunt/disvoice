@@ -118,6 +118,13 @@ impl<S: LimitsWriter> LimitsWriter for Failing<'_, S> {
         self.spend()?;
         self.inner.set_default_bitrate(bitrate)
     }
+    fn set_share_max_bitrate(
+        &mut self,
+        bitrate: disvoice_protocol::VideoBitrate,
+    ) -> Result<(), StoreError> {
+        self.spend()?;
+        self.inner.set_share_max_bitrate(bitrate)
+    }
 }
 
 /// Pour chaque écriture du plan complet, un échec à cet endroit laisse la

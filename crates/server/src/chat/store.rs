@@ -4,10 +4,11 @@
 //! antérieur à son arrivée n'existe pas pour lui (`NotFound`).
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, HISTORY_PAGE_SIZE, HistoryState, MessageBody, MessageId, Timestamp,
-    UnreadCount, UserId,
+    ChannelId, ChatMessage, HISTORY_PAGE_SIZE, HistoryState, MentionSet, MessageBody, MessageId,
+    Nickname, Role, Timestamp, UnreadCount, UserId,
 };
 
+use super::mentions::{Mentionable, resolve};
 use super::rules::{advance_read, page};
 use crate::rights::{
     self, Action, ChannelPolicy, Denied, HistoryFloor, Viewer, authorize, authorize_on_message,
@@ -60,8 +61,27 @@ pub(crate) trait MessageWriter {
         body: &MessageBody,
         edited_at: Timestamp,
     ) -> Result<(), StoreError>;
-    /// Supprime un message.
+    /// Supprime un message (et ses mentions).
     fn delete_message(&mut self, id: MessageId) -> Result<(), StoreError>;
+    /// Remplace les mentions d'un message (F112, F114).
+    fn set_mentions(&mut self, id: MessageId, mentions: &MentionSet) -> Result<(), StoreError>;
+}
+
+/// Utilisateur connu, candidat à une mention.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct MentionProfile {
+    /// Utilisateur.
+    pub(crate) user_id: UserId,
+    /// Son pseudo.
+    pub(crate) nickname: Nickname,
+    /// Son rôle et son plancher d'historique, connecté ou non.
+    pub(crate) viewer: Viewer,
+}
+
+/// Utilisateurs connus, connectés ou non, pour résoudre les mentions.
+pub(crate) trait MentionDirectory {
+    /// Tous les utilisateurs connus.
+    fn mention_profiles(&self) -> Result<Vec<MentionProfile>, StoreError>;
 }
 
 /// Dernier message lu par utilisateur et par canal (F35).
@@ -76,7 +96,8 @@ pub(crate) trait ReadStateStore {
         message: MessageId,
     ) -> Result<(), StoreError>;
     /// Non-lus de chaque canal qui en a, selon `rules::is_unread` : les
-    /// messages sous le plancher `floor` ne comptent jamais (F56).
+    /// messages sous le plancher `floor` ne comptent jamais (F56). Parmi
+    /// eux, ceux qui mentionnent `user`, `@tous` compris (F115, F116).
     fn unread_counts(
         &self,
         user: UserId,
@@ -132,22 +153,56 @@ where
     }
 }
 
-/// Enregistre un message (F30, F31) et le rend tel qu'il sera diffusé.
+/// Mentions de `body`, message `id` d'un canal réglé par `policy`, écrit
+/// par `author` de rôle `role` : seuls ceux qui peuvent le lire sont
+/// retenus (F112, F114, F116).
+fn mentions_of<S: MentionDirectory>(
+    store: &S,
+    (author, role): (UserId, Role),
+    body: &MessageBody,
+    policy: ChannelPolicy,
+    id: MessageId,
+) -> Result<MentionSet, StoreError> {
+    if !body.as_str().contains('@') {
+        return Ok(MentionSet::none());
+    }
+    let profiles = store.mention_profiles()?;
+    let known: Vec<Mentionable<'_>> = profiles
+        .iter()
+        .map(|profile| Mentionable {
+            user_id: profile.user_id,
+            nickname: &profile.nickname,
+            can_read: rights::can_read_message(profile.viewer, policy, id),
+        })
+        .collect();
+    let everyone = rights::is_allowed(role, Action::MentionEveryone);
+    Ok(resolve(body.as_str(), author, everyone, &known))
+}
+
+/// Enregistre un message (F30, F31) et ses mentions, et le rend tel qu'il
+/// sera diffusé.
 pub(crate) fn send<S>(
     store: &mut S,
     viewer: Viewer,
     draft: &MessageDraft,
 ) -> Result<ChatMessage, ChatError>
 where
-    S: ChannelLookup + MessageReader + MessageWriter,
+    S: ChannelLookup + MessageReader + MessageWriter + MentionDirectory,
 {
     let policy = require_policy(store, draft.channel_id)?;
-    authorize(viewer.role, Action::Chat(policy))?;
+    authorize(
+        viewer.role,
+        rights::chat_action(viewer, draft.channel_id, policy),
+    )?;
     let id = store.insert_message(draft)?;
+    let author = (draft.author_id, viewer.role);
+    let mentions = mentions_of(store, author, &draft.body, policy, id)?;
+    store.set_mentions(id, &mentions)?;
     require_message(store, id)
 }
 
-/// Modifie le texte d'un message de `requester` (F33).
+/// Modifie le texte d'un message de `requester` (F33) ; ses mentions sont
+/// recalculées.
 pub(crate) fn edit<S>(
     store: &mut S,
     requester: Requester,
@@ -156,7 +211,7 @@ pub(crate) fn edit<S>(
     now: Timestamp,
 ) -> Result<ChatMessage, ChatError>
 where
-    S: ChannelLookup + MessageReader + MessageWriter,
+    S: ChannelLookup + MessageReader + MessageWriter + MentionDirectory,
 {
     let message = require_readable(store, requester.viewer, id)?;
     authorize_on_message(
@@ -165,7 +220,11 @@ where
         message.author_id,
         Action::EditMessage,
     )?;
+    let policy = require_policy(store, message.channel_id)?;
     store.update_message(id, body, now)?;
+    let author = (requester.user_id, requester.viewer.role);
+    let mentions = mentions_of(store, author, body, policy, id)?;
+    store.set_mentions(id, &mentions)?;
     require_message(store, id)
 }
 
@@ -202,7 +261,7 @@ where
     S: ChannelLookup + MessageReader,
 {
     let policy = require_policy(store, channel)?;
-    authorize(viewer.role, Action::Chat(policy))?;
+    authorize(viewer.role, rights::chat_action(viewer, channel, policy))?;
     let floor = rights::readable_floor(viewer, policy);
     let rows = store.messages_before(channel, before, floor, HISTORY_PAGE_SIZE + 1)?;
     Ok(page(rows, HISTORY_PAGE_SIZE))
@@ -219,7 +278,10 @@ pub(crate) fn mark_read<S>(
 where
     S: ChannelLookup + MessageReader + ReadStateStore,
 {
-    let found = require_readable(store, requester.viewer, message)?;
+    let policy = require_policy(store, channel)?;
+    let viewer = requester.viewer;
+    authorize(viewer.role, rights::chat_action(viewer, channel, policy))?;
+    let found = require_readable(store, viewer, message)?;
     if found.channel_id != channel {
         return Err(ChatError::NotFound);
     }

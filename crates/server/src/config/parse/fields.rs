@@ -3,7 +3,8 @@
 use std::net::IpAddr;
 
 use disvoice_protocol::{
-    Bitrate, BoundedText, ChannelAudience, ChannelType, HistoryMode, Id, PublicKey, TextRule,
+    Bitrate, BoundedText, ChannelAudience, ChannelType, HistoryMode, Id, PublicKey, SharePolicy,
+    TextRule, VideoBitrate,
 };
 use toml_edit::{Item, Table};
 
@@ -169,6 +170,12 @@ impl FromItem for Bitrate {
     }
 }
 
+impl FromItem for VideoBitrate {
+    fn from_item(item: &Item) -> Result<Self, String> {
+        VideoBitrate::from_kbps(u32::from_item(item)?).map_err(|error| error.to_string())
+    }
+}
+
 impl<M> FromItem for Id<M> {
     fn from_item(item: &Item) -> Result<Self, String> {
         let value = integer(item)?;
@@ -241,5 +248,15 @@ impl FromItem for HistoryMode {
 impl FromItem for ChannelAudience {
     fn from_item(item: &Item) -> Result<Self, String> {
         word_of(item, word::audience_from, "\"everyone\" ou \"admins\"")
+    }
+}
+
+impl FromItem for SharePolicy {
+    fn from_item(item: &Item) -> Result<Self, String> {
+        word_of(
+            item,
+            word::share_from,
+            "\"everyone\", \"admins\" ou \"nobody\"",
+        )
     }
 }

@@ -1,6 +1,8 @@
 //! Outils des tests de configuration par le protocole : un serveur dont
 //! un client est admin, et une configuration TOML écrite à la main.
 
+#![allow(dead_code)]
+
 use std::path::Path;
 
 use disvoice_client_core::Connection;

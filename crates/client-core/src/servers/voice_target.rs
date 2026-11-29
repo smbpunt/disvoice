@@ -37,6 +37,14 @@ impl VoiceTarget {
         }
     }
 
+    /// `server` rouvre sa session dans `channel` (déplacé par un admin,
+    /// F110) : s'il est la cible, elle suit ce canal.
+    pub(crate) fn moved(&mut self, server: ServerId, channel: ChannelId) {
+        if self.server() == Some(server) {
+            self.current = Some((server, channel));
+        }
+    }
+
     /// Serveur et canal visés.
     pub(crate) fn current(&self) -> Option<(ServerId, ChannelId)> {
         self.current
@@ -72,6 +80,16 @@ mod tests {
         let mut target = VoiceTarget::default();
         target.join(A, channel(1));
         assert_eq!(target.join(A, channel(2)), None);
+        assert_eq!(target.current(), Some((A, channel(2))));
+    }
+
+    #[test]
+    fn a_move_by_an_admin_is_followed_on_the_target_server_only() {
+        let mut target = VoiceTarget::default();
+        target.join(A, channel(1));
+        target.moved(B, channel(5));
+        assert_eq!(target.current(), Some((A, channel(1))));
+        target.moved(A, channel(2));
         assert_eq!(target.current(), Some((A, channel(2))));
     }
 

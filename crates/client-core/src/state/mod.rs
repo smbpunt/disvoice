@@ -1,6 +1,7 @@
 //! État local d'un serveur, tenu à jour à partir de `welcome` puis des
 //! événements reçus : disposition, utilisateurs en ligne, messages,
-//! non-lus et présence vocale. Logique pure, sans réseau.
+//! non-lus et mentions, présence vocale, coupures et partages annoncés.
+//! Logique pure, sans réseau.
 
 mod chat;
 mod voice;
@@ -10,7 +11,7 @@ use std::collections::HashMap;
 use disvoice_protocol::{
     Bitrate, CategoryInfo, ChannelAudience, ChannelId, ChannelInfo, ChannelKind, ChatMessage,
     HistoryMode, MessageId, OnlineUser, Role, ServerAccess, ServerMessage, ServerName,
-    ServerSnapshot, UserId,
+    ServerSnapshot, ShareInfo, SharePolicy, UserId, VideoBitrate,
 };
 
 use crate::connection::Welcome;
@@ -31,6 +32,8 @@ pub struct ServerState {
     users: Vec<OnlineUser>,
     chats: HashMap<ChannelId, ChannelChat>,
     voice: VoicePresence,
+    shares: Vec<ShareInfo>,
+    share_max_bitrate: VideoBitrate,
 }
 
 impl ServerState {
@@ -43,7 +46,10 @@ impl ServerState {
         let chats = server
             .unread
             .iter()
-            .map(|unread| (unread.channel_id, ChannelChat::with_unread(unread.count)))
+            .map(|unread| {
+                let chat = ChannelChat::with_unread(unread.count, unread.mentions);
+                (unread.channel_id, chat)
+            })
             .collect();
         Self {
             me,
@@ -56,6 +62,8 @@ impl ServerState {
             users: server.users.clone(),
             chats,
             voice: VoicePresence::new(&server.voice_states),
+            shares: server.shares.clone(),
+            share_max_bitrate: server.share_max_bitrate,
         }
     }
 
@@ -79,7 +87,9 @@ impl ServerState {
             } => self.layout_changed(categories, channels),
             ServerMessage::MessageCreated { message } => self.message_created(message),
             ServerMessage::MessageEdited { message } => {
-                self.chat_mut(message.channel_id).edited(message.clone());
+                let me = self.me;
+                self.chat_mut(message.channel_id)
+                    .edited(message.clone(), me);
             }
             ServerMessage::MessageDeleted {
                 channel_id,
@@ -102,7 +112,24 @@ impl ServerState {
             ServerMessage::VoiceJoined {
                 user_id,
                 channel_id,
-            } => self.voice.joined(*user_id, *channel_id),
+                server_mute,
+            } => self.voice.joined(*user_id, *channel_id, *server_mute),
+            ServerMessage::ServerMuteChanged { user_id, state } => {
+                self.voice.mute_changed(*user_id, *state);
+            }
+            ServerMessage::ShareStarted { share } => {
+                self.shares.retain(|known| known.user_id != share.user_id);
+                self.shares.push(*share);
+            }
+            ServerMessage::ShareStopped { user_id, .. } => {
+                self.shares.retain(|share| share.user_id != *user_id);
+            }
+            ServerMessage::ShareBitrateChanged { max_bitrate } => {
+                self.share_max_bitrate = *max_bitrate;
+            }
+            // Signal au transport vocal : la présence suit par
+            // `voice_left` et `voice_joined`.
+            ServerMessage::VoiceMoved { .. } => {}
             ServerMessage::VoiceLeft { user_id, .. } => self.voice.left(*user_id),
             ServerMessage::SpeakingChanged { user_id, state, .. } => {
                 self.voice.speaking_changed(*user_id, *state);
@@ -197,6 +224,42 @@ impl ServerState {
         self.chats.values().map(ChannelChat::unread).sum()
     }
 
+    /// Non-lus d'un canal qui mentionnent l'utilisateur (F115).
+    pub fn unread_mentions(&self, channel_id: ChannelId) -> u64 {
+        self.chats
+            .get(&channel_id)
+            .map_or(0, ChannelChat::unread_mentions)
+    }
+
+    /// Non-lus de tout le serveur qui mentionnent l'utilisateur (F115).
+    pub fn total_unread_mentions(&self) -> u64 {
+        self.chats.values().map(ChannelChat::unread_mentions).sum()
+    }
+
+    /// Droit de partager d'un canal vocal (F119) ; `None` pour un canal
+    /// texte ou inconnu.
+    pub fn channel_share(&self, channel_id: ChannelId) -> Option<SharePolicy> {
+        match self.channel(channel_id)?.kind {
+            ChannelKind::Voice { share, .. } => Some(share),
+            ChannelKind::Text => None,
+        }
+    }
+
+    /// Micro de cet utilisateur coupé par un admin (F109) ?
+    pub fn is_server_muted(&self, user_id: UserId) -> bool {
+        self.voice.is_muted(user_id)
+    }
+
+    /// Partages d'écran en cours, dans l'ordre de leur annonce (F120).
+    pub fn shares(&self) -> &[ShareInfo] {
+        &self.shares
+    }
+
+    /// Plafond de débit d'un partage d'écran (F125).
+    pub fn share_max_bitrate(&self) -> VideoBitrate {
+        self.share_max_bitrate
+    }
+
     /// Historique d'un canal (F53) ; `None` pour un canal inconnu.
     pub fn channel_history(&self, channel_id: ChannelId) -> Option<HistoryMode> {
         self.channel(channel_id).map(|channel| channel.history)
@@ -220,7 +283,7 @@ impl ServerState {
             .iter()
             .find(|channel| channel.id == channel_id)?;
         match channel.kind {
-            ChannelKind::Voice { bitrate } => Some(bitrate),
+            ChannelKind::Voice { bitrate, .. } => Some(bitrate),
             ChannelKind::Text => None,
         }
     }
@@ -257,6 +320,7 @@ impl ServerState {
     fn user_left(&mut self, user_id: UserId) {
         self.users.retain(|known| known.user_id != user_id);
         self.voice.left(user_id);
+        self.shares.retain(|share| share.user_id != user_id);
     }
 
     fn message_created(&mut self, message: &ChatMessage) {
@@ -292,8 +356,14 @@ impl ServerState {
         // Un canal supprimé emporte son historique et ses non-lus.
         self.chats
             .retain(|id, _| channels.iter().any(|channel| channel.id == *id));
-        // Les participants d'un canal supprimé le quittent.
+        // Les participants d'un canal supprimé le quittent, ses partages
+        // avec eux.
         self.voice.layout_changed(channels);
+        self.shares.retain(|share| {
+            channels
+                .iter()
+                .any(|channel| channel.id == share.channel_id)
+        });
     }
 }
 

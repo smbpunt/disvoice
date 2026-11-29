@@ -1,14 +1,15 @@
-//! Messages et non-lus en mémoire.
+//! Messages, mentions et non-lus en mémoire.
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, MessageBody, MessageId, Timestamp, UnreadCount, UserId,
+    ChannelId, ChatMessage, MentionSet, MessageBody, MessageId, Timestamp, UnreadCount, UserId,
 };
 
 use super::MemoryStore;
 use crate::chat::{
-    ChannelLookup, MessageDraft, MessageReader, MessageWriter, ReadStateStore, is_unread,
+    ChannelLookup, MentionDirectory, MentionProfile, MessageDraft, MessageReader, MessageWriter,
+    ReadStateStore, is_unread,
 };
-use crate::rights::{ChannelPolicy, HistoryFloor};
+use crate::rights::{ChannelPolicy, HistoryFloor, Viewer};
 use crate::storage::StoreError;
 
 /// Message tel que stocké : le pseudo de l'auteur est lu à l'affichage.
@@ -20,6 +21,7 @@ pub(super) struct StoredMessage {
     body: MessageBody,
     created_at: Timestamp,
     edited_at: Option<Timestamp>,
+    mentions: MentionSet,
 }
 
 impl MemoryStore {
@@ -46,6 +48,7 @@ impl MemoryStore {
             body: stored.body.clone(),
             created_at: stored.created_at,
             edited_at: stored.edited_at,
+            mentions: stored.mentions.clone(),
         })
     }
 }
@@ -102,6 +105,7 @@ impl MessageWriter for MemoryStore {
             body: draft.body.clone(),
             created_at: draft.created_at,
             edited_at: None,
+            mentions: MentionSet::none(),
         });
         Ok(id)
     }
@@ -123,6 +127,27 @@ impl MessageWriter for MemoryStore {
         self.highest_deleted_message_id = self.highest_deleted_message_id.max(id.get());
         self.messages.retain(|message| message.id != id);
         Ok(())
+    }
+
+    fn set_mentions(&mut self, id: MessageId, mentions: &MentionSet) -> Result<(), StoreError> {
+        if let Some(message) = self.messages.iter_mut().find(|message| message.id == id) {
+            message.mentions = mentions.clone();
+        }
+        Ok(())
+    }
+}
+
+impl MentionDirectory for MemoryStore {
+    fn mention_profiles(&self) -> Result<Vec<MentionProfile>, StoreError> {
+        Ok(self
+            .users
+            .iter()
+            .map(|user| MentionProfile {
+                user_id: user.id,
+                nickname: user.nickname.clone(),
+                viewer: Viewer::new(self.role_by_key(&user.public_key), user.history_floor),
+            })
+            .collect())
     }
 }
 
@@ -152,14 +177,19 @@ impl ReadStateStore for MemoryStore {
             if !is_unread(message.id, message.author_id, user, last_read, floor) {
                 continue;
             }
+            let mention = u64::from(message.mentions.mentions(user));
             match counts
                 .iter_mut()
                 .find(|c| c.channel_id == message.channel_id)
             {
-                Some(count) => count.count += 1,
+                Some(count) => {
+                    count.count += 1;
+                    count.mentions += mention;
+                }
                 None => counts.push(UnreadCount {
                     channel_id: message.channel_id,
                     count: 1,
+                    mentions: mention,
                 }),
             }
         }

@@ -1,11 +1,15 @@
 //! Vérification des droits : le seul endroit qui décide si un rôle peut
 //! faire une action (tableau des rôles de la spec), y compris sur les
 //! messages selon qu'ils sont ceux de l'appelant ou d'un autre, qui voit un
-//! canal réservé aux admins (F73, F74) et quel message un utilisateur peut
-//! lire selon l'historique du canal (F54, F55).
+//! canal réservé aux admins (F73, F74), quel message un utilisateur peut
+//! lire selon l'historique du canal (F54, F55), qui modère le vocal et qui
+//! partage son écran (F108 à F111, F119, F124), qui peut mentionner tout le
+//! monde (F114) et ce que voit un membre invité dans un canal réservé
+//! (F110).
 
 use disvoice_protocol::{
-    ChannelAudience, ChannelId, ChannelInfo, ErrorCode, HistoryMode, MessageId, Role, UserId,
+    ChannelAudience, ChannelId, ChannelInfo, ErrorCode, HistoryMode, MessageId, Role, SharePolicy,
+    UserId,
 };
 
 use crate::server_info::Layout;
@@ -59,6 +63,20 @@ pub(crate) struct Viewer {
     pub(crate) role: Role,
     /// Plancher d'historique.
     pub(crate) history_floor: HistoryFloor,
+    /// Canal réservé où un admin l'a déplacé (F110) : il en voit le vocal,
+    /// pas le chat, tant qu'il y est.
+    pub(crate) guest: Option<ChannelId>,
+}
+
+impl Viewer {
+    /// Utilisateur sans invitation.
+    pub(crate) fn new(role: Role, history_floor: HistoryFloor) -> Self {
+        Self {
+            role,
+            history_floor,
+            guest: None,
+        }
+    }
 }
 
 /// Réglages d'un canal qui décident de ce que chacun en voit.
@@ -103,6 +121,19 @@ pub(crate) enum Action {
     EditMessage(Ownership),
     /// Supprimer un message (F33, F34).
     DeleteMessage(Ownership),
+    /// Écrire ou lire le chat du canal réservé où l'on n'est qu'invité au
+    /// vocal (F110) : refusé à tous.
+    GuestChat,
+    /// Couper le micro, déplacer ou sortir du vocal cet utilisateur (F108,
+    /// F110, F111). Personne ne se modère soi-même : une cible coupée ne
+    /// lève pas sa coupure.
+    ModerateVoice(Ownership),
+    /// Partager son écran dans un canal réglé ainsi (F119).
+    Share(SharePolicy),
+    /// Arrêter ce partage (F124).
+    StopShare(Ownership),
+    /// Mentionner tous les lecteurs d'un canal par `@tous` (F114).
+    MentionEveryone,
 }
 
 /// Action refusée pour ce rôle.
@@ -127,7 +158,12 @@ impl From<Denied> for ErrorCode {
             | Action::ManageServer
             | Action::ManageConfig
             | Action::EditMessage(_)
-            | Action::DeleteMessage(_) => ErrorCode::Forbidden,
+            | Action::DeleteMessage(_)
+            | Action::GuestChat
+            | Action::ModerateVoice(_)
+            | Action::Share(_)
+            | Action::StopShare(_)
+            | Action::MentionEveryone => ErrorCode::Forbidden,
         }
     }
 }
@@ -144,7 +180,7 @@ pub(crate) fn can_see_channel(role: Role, audience: ChannelAudience) -> bool {
 /// « depuis l'arrivée », un message antérieur à son arrivée ne l'atteint
 /// jamais (F54, F55).
 pub(crate) fn can_read_message(viewer: Viewer, policy: ChannelPolicy, message: MessageId) -> bool {
-    if !can_see_channel(viewer.role, policy.audience) {
+    if !can_read_chat(viewer, policy) {
         return false;
     }
     match policy.history {
@@ -162,14 +198,49 @@ pub(crate) fn readable_floor(viewer: Viewer, policy: ChannelPolicy) -> Option<Hi
     }
 }
 
-/// Disposition telle qu'un rôle la voit : sans les canaux qui lui sont
-/// cachés, ni les catégories qui ne contiennent que de tels canaux (F74).
-/// Une catégorie vide reste visible.
-pub(crate) fn visible_layout(role: Role, layout: &Layout) -> Layout {
+/// `viewer` voit-il ce canal dans la disposition, avec ses présences
+/// vocales et ses partages ? Un membre invité voit le canal réservé où il
+/// a été déplacé (F110).
+pub(crate) fn can_see_voice(viewer: Viewer, channel: ChannelId, audience: ChannelAudience) -> bool {
+    can_see_channel(viewer.role, audience) || viewer.guest == Some(channel)
+}
+
+/// Invitation d'un utilisateur de ce rôle déplacé dans ce canal (F110) :
+/// un membre dans un canal réservé y est invité, un admin n'en a pas
+/// besoin.
+pub(crate) fn guest_seat(
+    role: Role,
+    channel: ChannelId,
+    audience: ChannelAudience,
+) -> Option<ChannelId> {
+    (!can_see_channel(role, audience)).then_some(channel)
+}
+
+/// `viewer` lit-il le chat (et les non-lus) de ce canal ? Un invité du
+/// vocal d'un canal réservé n'en lit pas le chat (F110).
+pub(crate) fn can_read_chat(viewer: Viewer, policy: ChannelPolicy) -> bool {
+    can_see_channel(viewer.role, policy.audience)
+}
+
+/// Action de chat de `viewer` dans ce canal : celle d'un invité du vocal
+/// (refusée par `forbidden`) ou celle de tout le monde.
+pub(crate) fn chat_action(viewer: Viewer, channel: ChannelId, policy: ChannelPolicy) -> Action {
+    if viewer.guest == Some(channel) && !can_read_chat(viewer, policy) {
+        Action::GuestChat
+    } else {
+        Action::Chat(policy)
+    }
+}
+
+/// Disposition telle qu'un utilisateur la voit : sans les canaux qui lui
+/// sont cachés, ni les catégories qui ne contiennent que de tels canaux
+/// (F74). Une catégorie vide reste visible ; le canal où il est invité
+/// reste visible (F110).
+pub(crate) fn visible_layout(viewer: Viewer, layout: &Layout) -> Layout {
     let channels: Vec<ChannelInfo> = layout
         .channels
         .iter()
-        .filter(|channel| can_see_channel(role, channel.audience))
+        .filter(|channel| can_see_voice(viewer, channel.id, channel.audience))
         .cloned()
         .collect();
     let categories = layout
@@ -189,9 +260,9 @@ pub(crate) fn visible_layout(role: Role, layout: &Layout) -> Layout {
     }
 }
 
-/// Canaux qu'un rôle voit dans une disposition.
-pub(crate) fn visible_channels(role: Role, layout: &Layout) -> Vec<ChannelId> {
-    visible_layout(role, layout)
+/// Canaux qu'un utilisateur voit dans une disposition.
+pub(crate) fn visible_channels(viewer: Viewer, layout: &Layout) -> Vec<ChannelId> {
+    visible_layout(viewer, layout)
         .channels
         .iter()
         .map(|channel| channel.id)
@@ -205,12 +276,22 @@ pub(crate) fn is_allowed(role: Role, action: Action) -> bool {
         Action::EditMessage(Ownership::Own) | Action::DeleteMessage(Ownership::Own) => true,
         // Personne ne modifie le message d'un autre, pas même un admin.
         Action::EditMessage(Ownership::Others) => false,
+        Action::GuestChat | Action::ModerateVoice(Ownership::Own) => false,
+        Action::Share(policy) => match policy {
+            SharePolicy::Everyone => true,
+            SharePolicy::Admins => role == Role::Admin,
+            SharePolicy::Nobody => false,
+        },
+        Action::StopShare(Ownership::Own) => true,
         Action::ManageChannels
         | Action::Moderate
         | Action::ManageRoles
         | Action::ManageServer
         | Action::ManageConfig
-        | Action::DeleteMessage(Ownership::Others) => role == Role::Admin,
+        | Action::DeleteMessage(Ownership::Others)
+        | Action::ModerateVoice(Ownership::Others)
+        | Action::StopShare(Ownership::Others)
+        | Action::MentionEveryone => role == Role::Admin,
     }
 }
 
@@ -221,6 +302,16 @@ pub(crate) fn authorize(role: Role, action: Action) -> Result<(), Denied> {
     } else {
         Err(Denied { role, action })
     }
+}
+
+/// Autorise `caller`, de rôle `role`, à modérer le vocal de `target`
+/// (F108, F110, F111).
+pub(crate) fn authorize_voice_moderation(
+    role: Role,
+    caller: UserId,
+    target: UserId,
+) -> Result<(), Denied> {
+    authorize(role, Action::ModerateVoice(Ownership::of(caller, target)))
 }
 
 /// Autorise une action sur un message écrit par `author`.
