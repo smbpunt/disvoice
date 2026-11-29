@@ -1987,6 +1987,7 @@ dependencies = [
  "core-video",
  "cpal",
  "gpui",
+ "image",
  "libc",
  "objc2",
  "objc2-core-foundation",
@@ -1995,6 +1996,8 @@ dependencies = [
  "objc2-core-video",
  "objc2-video-toolbox",
  "screencapturekit",
+ "windows 0.62.2",
+ "windows-core 0.62.2",
 ]
 
 [[package]]

@@ -45,6 +45,26 @@ jobs:
             example: deepfilter_bench
             features: deepfilter
             manifest: false
+          # T21 : Media Foundation seul (images générées, console).
+          - package: disvoice-platform
+            example: windows_codec
+            features: ""
+            manifest: false
+          # T21 : capture, encodage, décodage, affichage GPUI et son.
+          - package: disvoice-platform
+            example: windows_capture
+            features: ""
+            manifest: true
+          # T21 : Raw Input et scrutation du clavier (console).
+          - package: disvoice-platform
+            example: windows_hotkey
+            features: ""
+            manifest: false
+          # T21 : schéma d'URL, instance unique, fenêtre GPUI.
+          - package: disvoice-platform
+            example: windows_link
+            features: ""
+            manifest: true
     defaults:
       run:
         shell: pwsh
