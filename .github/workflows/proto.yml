@@ -3,8 +3,9 @@
 # exécutables en artefacts, à lancer à la main sur une vraie machine.
 #
 # Ajouter un prototype : une ligne de plus dans la matrice (`package`,
-# `example`). L'artefact s'appelle `<example>-windows` et contient
-# `<example>.exe`.
+# `example`, `features` éventuelles, `manifest` si l'exe est une application
+# GPUI qui doit embarquer le manifeste Common Controls v6). L'artefact
+# s'appelle `<example>-windows` et contient `<example>.exe`.
 name: Prototypes
 
 on:
@@ -37,6 +38,13 @@ jobs:
           # T18 : affichage vidéo dans GPUI.
           - package: disvoice-client
             example: video_view
+            features: ""
+            manifest: true
+          # T22 : DeepFilterNet 3 (libDF, tract), mesures en console.
+          - package: disvoice-client-core
+            example: deepfilter_bench
+            features: deepfilter
+            manifest: false
     defaults:
       run:
         shell: pwsh
@@ -46,6 +54,8 @@ jobs:
       LIBCLANG_PATH: C:\Program Files\LLVM\bin
       PACKAGE: ${{ matrix.package }}
       EXAMPLE: ${{ matrix.example }}
+      FEATURES: ${{ matrix.features }}
+      MANIFEST: ${{ matrix.manifest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,19 +82,23 @@ jobs:
       - name: Compilation
         run: |
           $env:Path = "$env:Path;C:\Program Files\Git\usr\bin"
-          cargo build --release --locked -p $env:PACKAGE --example $env:EXAMPLE
+          $features = if ($env:FEATURES) { @("--features", $env:FEATURES) } else { @() }
+          cargo build --release --locked -p $env:PACKAGE --example $env:EXAMPLE @features
 
-      # Comme dans release.yml : manifeste Common Controls v6 embarqué (sinon
-      # le chargeur refuse l'exe), puis `--help` avec un délai maximal (une
-      # erreur du chargeur peut ouvrir une boîte bloquante). Pas de GPU réel
-      # sur le runner : la fenêtre n'est pas ouverte ici.
+      # Comme dans release.yml : manifeste Common Controls v6 embarqué pour
+      # les exe GPUI (sinon le chargeur refuse l'exe), puis `--help` avec un
+      # délai maximal (une erreur du chargeur peut ouvrir une boîte
+      # bloquante). Pas de GPU réel sur le runner : `--help` n'ouvre pas de
+      # fenêtre et ne lance aucune mesure.
       - name: Contrôle de lancement
         run: |
           $exe = (Resolve-Path "target\release\examples\$env:EXAMPLE.exe").Path
-          $manifest = Join-Path $env:RUNNER_TEMP "$env:EXAMPLE.manifest"
-          mt.exe -nologo "-inputresource:$exe;#1" "-out:$manifest"
-          if ($LASTEXITCODE -ne 0 -or -not (Select-String -Path $manifest -SimpleMatch -Quiet -Pattern "Microsoft.Windows.Common-Controls")) {
-            "::error::$env:EXAMPLE.exe n'embarque pas le manifeste Common Controls v6"; exit 1
+          if ($env:MANIFEST -eq "true") {
+            $manifest = Join-Path $env:RUNNER_TEMP "$env:EXAMPLE.manifest"
+            mt.exe -nologo "-inputresource:$exe;#1" "-out:$manifest"
+            if ($LASTEXITCODE -ne 0 -or -not (Select-String -Path $manifest -SimpleMatch -Quiet -Pattern "Microsoft.Windows.Common-Controls")) {
+              "::error::$env:EXAMPLE.exe n'embarque pas le manifeste Common Controls v6"; exit 1
+            }
           }
           $out = Join-Path $env:RUNNER_TEMP "$env:EXAMPLE-help.txt"
           $p = Start-Process -FilePath $exe -ArgumentList "--help" -PassThru -NoNewWindow -RedirectStandardOutput $out

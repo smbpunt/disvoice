@@ -25,6 +25,12 @@ argon2 = "0.6.0"
 clap = { version = "4.6.10", features = ["derive", "env"] }
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
 cpal = "0.18.2"
+# Réduction de bruit « Avancée » (DeepFilterNet 3, F126) : libDF du dépôt
+# amont, épinglé sur un commit (la version de crates.io date de 2022). Sans
+# les fonctionnalités par défaut (décodeurs vorbis/flac inutiles) ; `tract`
+# est le moteur d'inférence en Rust pur (pas de hdf5 ni de code C),
+# `default-model` embarque le modèle DeepFilterNet 3 dans le binaire.
+deep_filter = { git = "https://github.com/Rikorose/DeepFilterNet", rev = "7b14b895fe7fc42cab72b4a4c1e49c982bd6404b", default-features = false, features = ["tract", "default-model"] }
 dirs = "7.0.0"
 ed25519-dalek = "3.0.0"
 futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
@@ -62,6 +68,13 @@ toml_edit = "0.25.21"
 tracing = "0.1.44"
 tracing-appender = "0.2.5"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+# Moteur d'inférence de libDF (`deep_filter`), épinglé exactement : libDF
+# demande `^0.21.4`, mais la dernière 0.21 (0.21.10, essayée) change
+# l'API (`symbol_table` disparu) et libDF ne compile plus. Même version que le
+# Cargo.lock amont. `tract-onnx` fixe aussi tract-core, -hir, -nnef, -data et
+# -linalg (dépendances exactes entre eux).
+tract-onnx = "=0.21.4"
+tract-pulse = "=0.21.4"
 unicode-segmentation = "1.13.3"
 webpki-roots = "1.0.12"
 webrtc-audio-processing = { version = "2.1.0", features = ["bundled"] }
