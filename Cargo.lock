@@ -1784,14 +1784,20 @@ name = "disvoice-client"
 version = "0.2.0-beta.1"
 dependencies = [
  "anyhow",
+ "async-channel 2.5.0",
  "clap",
+ "core-foundation 0.10.0",
+ "core-video",
  "dirs 7.0.0",
  "disvoice-client-core",
  "gpui",
+ "image",
+ "libc",
  "tokio",
  "tracing",
  "tracing-appender",
  "tracing-subscriber",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

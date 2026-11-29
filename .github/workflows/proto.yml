@@ -1,0 +1,104 @@
+# Prototypes V1.2 (branche `proto/v1.2`, jamais fusionnée) : chaque push sur
+# `proto/**` compile les exemples jetables sous Windows (MSVC) et dépose leurs
+# exécutables en artefacts, à lancer à la main sur une vraie machine.
+#
+# Ajouter un prototype : une ligne de plus dans la matrice (`package`,
+# `example`). L'artefact s'appelle `<example>-windows` et contient
+# `<example>.exe`.
+name: Prototypes
+
+on:
+  push:
+    branches: ["proto/**"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: proto-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_TOOLCHAIN: "1.100"
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  windows:
+    name: ${{ matrix.example }} (Windows x86_64)
+    runs-on: windows-2025
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # T18 : affichage vidéo dans GPUI.
+          - package: disvoice-client
+            example: video_view
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      # Même environnement que le job `windows` de release.yml (client GPUI,
+      # webrtc-audio-processing « bundled » corrigé pour MSVC).
+      LIBCLANG_PATH: C:\Program Files\LLVM\bin
+      PACKAGE: ${{ matrix.package }}
+      EXAMPLE: ${{ matrix.example }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Toolchain Rust
+        run: |
+          rustup toolchain install $env:RUST_TOOLCHAIN --profile minimal
+          rustup default $env:RUST_TOOLCHAIN
+
+      - name: Dépendances système
+        run: python -m pip install --disable-pip-version-check meson ninja
+
+      # cl.exe en tête du PATH (sinon meson prend le g++ de MinGW) ; fxc.exe
+      # pour les shaders HLSL de GPUI.
+      - uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c # v1.13.0
+        with:
+          arch: x64
+
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+
+      # `cp` de Git en fin de PATH (script de webrtc-audio-processing-sys),
+      # sans masquer le link.exe de MSVC.
+      - name: Compilation
+        run: |
+          $env:Path = "$env:Path;C:\Program Files\Git\usr\bin"
+          cargo build --release --locked -p $env:PACKAGE --example $env:EXAMPLE
+
+      # Comme dans release.yml : manifeste Common Controls v6 embarqué (sinon
+      # le chargeur refuse l'exe), puis `--help` avec un délai maximal (une
+      # erreur du chargeur peut ouvrir une boîte bloquante). Pas de GPU réel
+      # sur le runner : la fenêtre n'est pas ouverte ici.
+      - name: Contrôle de lancement
+        run: |
+          $exe = (Resolve-Path "target\release\examples\$env:EXAMPLE.exe").Path
+          $manifest = Join-Path $env:RUNNER_TEMP "$env:EXAMPLE.manifest"
+          mt.exe -nologo "-inputresource:$exe;#1" "-out:$manifest"
+          if ($LASTEXITCODE -ne 0 -or -not (Select-String -Path $manifest -SimpleMatch -Quiet -Pattern "Microsoft.Windows.Common-Controls")) {
+            "::error::$env:EXAMPLE.exe n'embarque pas le manifeste Common Controls v6"; exit 1
+          }
+          $out = Join-Path $env:RUNNER_TEMP "$env:EXAMPLE-help.txt"
+          $p = Start-Process -FilePath $exe -ArgumentList "--help" -PassThru -NoNewWindow -RedirectStandardOutput $out
+          $null = $p.Handle  # sans lui, ExitCode reste vide après la fin
+          if (-not $p.WaitForExit(30000)) {
+            $p.Kill($true)
+            "::error::$env:EXAMPLE.exe --help ne rend pas la main en 30 s"; exit 1
+          }
+          Get-Content $out
+          if ($p.ExitCode -ne 0) { "::error::$env:EXAMPLE.exe --help a échoué ($($p.ExitCode))"; exit 1 }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.example }}-windows
+          path: target/release/examples/${{ matrix.example }}.exe
+          if-no-files-found: error
+          retention-days: 30
