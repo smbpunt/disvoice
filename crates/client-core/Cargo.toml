@@ -21,10 +21,15 @@ audio = [
     "dep:unicode-segmentation",
     "dep:webrtc-audio-processing",
 ]
+# Réduction de bruit « Avancée » (DeepFilterNet 3, libDF). Prototype T22 :
+# seul `examples/deepfilter_bench.rs` s'en sert. Jamais activée par le MCP ni
+# le bot.
+deepfilter = ["dep:deep_filter", "dep:tract-onnx", "dep:tract-pulse"]
 
 [dependencies]
 chrono = { workspace = true, optional = true }
 cpal = { workspace = true, optional = true }
+deep_filter = { workspace = true, optional = true }
 disvoice-protocol.workspace = true
 ed25519-dalek.workspace = true
 futures-util.workspace = true
@@ -44,9 +49,13 @@ tokio.workspace = true
 tokio-rustls.workspace = true
 tokio-tungstenite.workspace = true
 tracing.workspace = true
+# Pas utilisés directement : épinglent la version de tract pour libDF.
+tract-onnx = { workspace = true, optional = true }
+tract-pulse = { workspace = true, optional = true }
 unicode-segmentation = { workspace = true, optional = true }
 webrtc-audio-processing = { workspace = true, optional = true }
 
 [dev-dependencies]
+anyhow.workspace = true
 disvoice-server = { path = "../server" }
 tempfile.workspace = true
