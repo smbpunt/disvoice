@@ -668,6 +668,21 @@ Code sur la branche `proto/v1.2` (non fusionnée). Les exécutables Windows sont
   - Le limiteur d'images clés se réarme seulement si un spectateur attend encore. Le client envoie un PLI sur toute image non contiguë et ne décode qu'à partir d'une image clé.
 - Non mesuré : mode RTP, plafond de spectateurs, lecture par un navigateur, serveur sur une petite machine (1 ou 2 cœurs).
 
+**T22 — DeepFilterNet, macOS** (29/11/2026, Apple M3 Pro, libDF au commit `7b14b895`, modèle DeepFilterNet 3 embarqué, deux passes) :
+
+| Mesure | Critère | Résultat |
+| --- | --- | --- |
+| Temps par bloc de 10 ms, médiane | < 2 ms | 0,21 et 0,16 ms |
+| Temps par bloc, p99 | < 4 ms | 0,96 et 0,93 ms |
+| Latence ajoutée (annoncée par libDF et mesurée par corrélation) | ≤ 40 ms | 30,0 ms |
+| 5 min de silence numérique, échantillons invalides | 0 | 0 |
+| Binaire alourdi (profil `release` du projet) | ≤ 15 Mo | **25,8 Mo** (20,7 Mo après `strip`, 19,2 Mo avec LTO et `strip`) |
+
+- La taille est l'écart entre l'exemple compilé avec et sans la feature ; 7,6 Mo viennent du modèle, le reste de `tract`.
+- libDF ne compile qu'avec `tract` épinglé en `=0.21.4`. Son traitement alloue à chaque bloc.
+- **Décision : critère de taille manqué, le repli s'applique.** « Avancée » n'est pas livrée en V1.2 : pas de feature `deepfilter`, T24 livre deux niveaux (« Désactivée », « Standard ») et « Tester mon micro », et un réglage « Avancée » lu dans un fichier retombe sur « Standard » (F128). Pour la livrer plus tard, deux pistes non essayées : modèle converti en NNEF (sans l'analyse ONNX), ou un critère de taille relevé à 26 Mo. C'est un choix de Bastien.
+- Windows : temps par bloc **non mesuré**, sans objet tant que « Avancée » n'est pas livrée.
+
 ## Ce qui ne pourra pas être vérifié automatiquement
 
 - La qualité audio à l'oreille et la latence bouche-oreille réelle (seul le délai logiciel est mesuré).
