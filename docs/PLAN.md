@@ -312,6 +312,18 @@ Le chef d'orchestre renvoie une tâche, sans la cocher, dans chacun de ces cas. 
   - **Sortie** : le tableau de mesures de T18 rempli pour les deux systèmes, et le repli retenu s'il y en a un.
   - **Refusé si** : la mesure Windows manque ; la mémoire n'est pas relevée sur 10 min ; le compteur d'images affichées n'est pas comparé au compteur d'images produites.
   - **Dépend de** : rien.
+  - **BLOQUÉE** — il manque la mesure Windows, à faire par Bastien. macOS est mesuré (voir « V1.2 — mesures des prototypes »).
+    1. Télécharger l'artefact `video_view-windows` du workflow « Prototypes » (branche `proto/v1.2`, sur GitHub).
+    2. Dans le Gestionnaire des tâches, onglet « Détails », afficher la colonne « Mémoire GPU dédiée » (et « partagée » sur une carte intégrée).
+    3. Dans PowerShell, lancer les 4 passes de 10 min, fenêtre vidéo au premier plan, sans changer de bureau ni verrouiller l'écran :
+       - `.\video_view.exe --fps 30 --mode window --out t18-windows.jsonl`
+       - `.\video_view.exe --fps 60 --mode window --out t18-windows.jsonl`
+       - `.\video_view.exe --fps 30 --mode fullscreen --out t18-windows.jsonl`
+       - `.\video_view.exe --fps 60 --mode fullscreen --out t18-windows.jsonl`
+    4. Pendant chaque passe, noter la mémoire GPU de `video_view.exe` vers 30 s puis juste avant la fin.
+    5. Si le critère échoue à 30 images par seconde, relancer les deux passes à 30 avec `--resolution 720p`.
+    6. Rendre `t18-windows.jsonl` en entier, les relevés de mémoire GPU, le processeur, la carte graphique et la fréquence de l'écran.
+    - Chiffres lus dans le fichier : `fps_real`, `produced` et `displayed`, `interval_p95_ms` (< 40), `cpu_pct_one_core` (< 30), `rss_range_mib` (≤ 20), `memory_failures` (0). Un champ processeur à `null` : passe à refaire.
 - [ ] **T19** — Prototype de relais vidéo avec str0m 0.26. Risque principal de F117, F120 et F125.
   - **Fichiers** : `crates/server/examples/screen_relay.rs`, `crates/client-cli/examples/screen_load.rs`, jetables.
   - **Contenu** : deux `Rtc` par client sur le même port UDP ; un seul type de charge H.264 et son RTX dans l'offre ; pistes de réception proposées par le client, source changée par le serveur sans renégocier ; demande d'image clé à l'arrivée d'un spectateur ; charges vidéo synthétiques au débit voulu.
@@ -614,6 +626,24 @@ Deux études indépendantes (Fable et Opus), mêmes conclusions sauf mention.
 - **Crate `platform`** — Les appels système et leur `unsafe` y sont enfermés ; les traits restent dans `client-core`.
 - **Mémoire du client** — 150 Mo hors partage, 300 Mo en partageant ou en regardant : une image 1080p pèse 8 Mo.
 - **Signature ad hoc gardée** — Pas de Developer ID pendant le POC ; l'effet sur les autorisations macOS est mesuré en T20 et documenté.
+
+### V1.2 — mesures des prototypes
+
+Code sur la branche `proto/v1.2` (non fusionnée). Les exécutables Windows sont les artefacts du workflow « Prototypes » de cette branche.
+
+**T18 — affichage GPUI, macOS** (29/11/2026, Apple M3 Pro, macOS 27.2, écran 120 Hz, 1080p, `surface()`, 10 min par passe) :
+
+| Passe | Images produites / affichées | Images par seconde | Intervalle p95 | Processeur (un cœur) | Sans la mire générée | Mémoire résidente |
+| --- | --- | --- | --- | --- | --- | --- |
+| 30, fenêtre | 18 002 / 18 001 | 30,00 | 41,9 ms | 8,8 % | 7,6 % | 97,7 à 99,6 Mio |
+| 60, fenêtre | 36 002 / 35 996 | 60,00 | 25,2 ms | 14,9 % | 12,6 % | 93,1 à 102,3 Mio |
+| 30, plein écran | 18 001 / 17 998 | 30,00 | 41,7 ms | 9,8 % | 8,7 % | 95,5 à 99,4 Mio |
+| 60, plein écran | 36 003 / 35 995 | 59,99 | 18,5 ms | 17,5 % | 15,1 % | 97,5 à 107,5 Mio |
+
+- 60 images par seconde tenues. Le processeur dépasse 15 % en plein écran à 60 images par seconde (17,5 %, dont 2,4 points pour la mire, qui n'existe pas dans le produit). Mémoire stable ; l'empreinte avec les surfaces est de 174 Mio en fenêtre et 206 Mio en plein écran.
+- « Affichée » veut dire passée dans `render()`, pas présentée par le GPU. Mesuré sur M3 Pro, pas sur M1.
+- **Décision** : aucun repli du tableau ne s'applique à macOS (la mise à l'échelle y est faite par le GPU). 60 images par seconde restent prévues sur macOS ; le critère est refait sur le produit en T32, et si le dépassement se confirme, le levier mesuré est la copie de l'image dans le `CVPixelBuffer` (environ 3,4 points), à supprimer en passant le tampon du décodeur.
+- Compilation Windows prouvée par la CI. **Windows : non mesuré** (voir T18 dans les tâches).
 
 ## Ce qui ne pourra pas être vérifié automatiquement
 
