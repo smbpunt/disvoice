@@ -1811,6 +1811,7 @@ dependencies = [
  "disvoice-protocol",
  "disvoice-server",
  "serde_json",
+ "str0m",
  "tempfile",
  "tokio",
 ]
