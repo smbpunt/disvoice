@@ -266,6 +266,8 @@ mod audio {
                     let _ = child.kill();
                     let _ = child.wait();
                 }
+                // Rien ne reste dans $TMPDIR.
+                let _ = std::fs::remove_file(&path);
             })?;
         Ok(())
     }
@@ -285,7 +287,10 @@ mod imp {
     };
     use objc2_core_graphics::{CGPreflightScreenCaptureAccess, CGRequestScreenCaptureAccess};
     use objc2_core_media::{CMTime, CMTimeFlags};
-    use objc2_core_video::CVImageBuffer;
+    use objc2_core_video::{
+        CVImageBuffer, CVPixelBufferGetHeight, CVPixelBufferGetPixelFormatType,
+        CVPixelBufferGetWidth, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
+    };
     use screencapturekit::cm::SCFrameStatus;
     use screencapturekit::content_sharing_picker::{
         SCContentSharingPicker, SCContentSharingPickerConfiguration, SCContentSharingPickerMode,
@@ -338,6 +343,16 @@ mod imp {
         /// Ni tonalité, ni capture du son.
         #[arg(long)]
         no_audio: bool,
+        /// Partageur seul : capture → encodage, octets jetés. Ni décodage, ni
+        /// affichage vidéo, ni tonalités, ni analyse du son (le son reste
+        /// capturé : c'est le travail du partageur).
+        #[arg(long)]
+        sender_only: bool,
+        /// Rythme passé à `minimumFrameInterval` (défaut : `--fps`). Un peu
+        /// plus que `--fps` (ex. 31) pour voir si ScreenCaptureKit rend alors
+        /// le rythme demandé.
+        #[arg(long)]
+        interval_fps: Option<f64>,
         /// Contrôle positif : ne pas exclure le son de ce processus (la
         /// tonalité de 1234 Hz doit alors être détectée).
         #[arg(long)]
@@ -375,6 +390,8 @@ mod imp {
         replaced_before_render: AtomicU64,
         /// Images décodées remplacées avant d'être prises par l'interface.
         mailbox_overwritten: AtomicU64,
+        /// Images reçues dont la taille ou le format diffère de la demande.
+        format_mismatch: AtomicU64,
         /// Échantillons de son capturés (pour vérifier la fréquence).
         audio_samples: AtomicU64,
         audio_buffers: AtomicU64,
@@ -394,6 +411,8 @@ mod imp {
         pipeline_latency: Mutex<Vec<f64>>,
         mailbox: Mutex<Option<(u64, SendImage)>>,
         analyzer: Mutex<Analyzer>,
+        /// Premier écart de taille ou de format vu (texte).
+        first_mismatch: Mutex<Option<String>>,
         /// Trames jouées par la tonalité de ce processus (preuve qu'elle sort).
         self_tone_frames: Arc<AtomicU64>,
         stop: AtomicBool,
@@ -427,6 +446,8 @@ mod imp {
         shared: Arc<Shared>,
         encoder: Arc<Encoder>,
         next_id: AtomicU64,
+        width: usize,
+        height: usize,
     }
 
     impl SCStreamOutputTrait for VideoHandler {
@@ -452,6 +473,29 @@ mod imp {
             // SAFETY: tampon prêté (+0) valide tant que `sample` vit, donc
             // pendant tout l'appel à `encode` (qui le retient s'il le garde).
             let image = unsafe { &*(ptr as *const CVImageBuffer) };
+            // Ce qui est reçu : 1920 × 1080 en NV12 pleine échelle attendus.
+            let (w, h, format) = (
+                CVPixelBufferGetWidth(image),
+                CVPixelBufferGetHeight(image),
+                CVPixelBufferGetPixelFormatType(image),
+            );
+            if (w, h, format)
+                != (
+                    self.width,
+                    self.height,
+                    kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
+                )
+            {
+                c.format_mismatch.fetch_add(1, Ordering::Relaxed);
+                if let Ok(mut first) = self.shared.first_mismatch.lock()
+                    && first.is_none()
+                {
+                    *first = Some(format!(
+                        "{w}x{h} format {:?}",
+                        String::from_utf8_lossy(&format.to_be_bytes())
+                    ));
+                }
+            }
             let pts = sample.presentation_timestamp();
             let id = self.next_id.fetch_add(1, Ordering::Relaxed);
             c.captured.fetch_add(1, Ordering::Relaxed);
@@ -470,6 +514,8 @@ mod imp {
 
     struct AudioHandler {
         shared: Arc<Shared>,
+        /// Faux en mode partageur seul : on compte, on n'analyse pas.
+        analyze: bool,
     }
 
     impl SCStreamOutputTrait for AudioHandler {
@@ -490,6 +536,10 @@ mod imp {
             let data = buffer.data();
             if data.len() != frames * 4 {
                 c.audio_bad_format.fetch_add(1, Ordering::Relaxed);
+                return;
+            }
+            if !self.analyze {
+                c.audio_samples.fetch_add(frames as u64, Ordering::Relaxed);
                 return;
             }
             let samples: Vec<f32> = data
@@ -655,6 +705,7 @@ mod imp {
             mailbox: Mutex::new(None),
             analyzer: Mutex::new(Analyzer::new(48_000.0)),
             self_tone_frames: Arc::new(AtomicU64::new(0)),
+            first_mismatch: Mutex::new(None),
             stop: AtomicBool::new(false),
         });
         let run = Arc::new(Mutex::new(Run {
@@ -711,8 +762,34 @@ mod imp {
             let run = run.clone();
             Arc::new(move |cx: &mut App| finish(&run, "interrompue", cx))
         };
-        let bounds = Bounds::centered(None, size(px(1280.), px(720.)), cx);
-        let handle = cx.open_window(
+        // Partageur seul sur l'écran principal : aucune fenêtre et pas
+        // d'activation, pour ne pas faire quitter au système l'espace plein
+        // écran qu'on capture (le sélecteur, lui, a besoin de l'application).
+        let headless = args.sender_only && args.source == Source::MainDisplay;
+        let video = if headless {
+            None
+        } else {
+            let (win_w, win_h) = if args.sender_only {
+                (640., 120.)
+            } else {
+                (720., 405.)
+            };
+            // Boucle complète : vue en haut à droite de l'écran principal, pour
+            // laisser la gauche à un contenu qui bouge (`macos_mire --window`).
+            let bounds = match cx.primary_display() {
+                Some(display) if !args.sender_only => {
+                    let screen = display.bounds();
+                    Bounds::new(
+                        gpui::point(
+                            screen.origin.x + screen.size.width - px(win_w),
+                            screen.origin.y,
+                        ),
+                        size(px(win_w), px(win_h)),
+                    )
+                }
+                _ => Bounds::centered(None, size(px(win_w), px(win_h)), cx),
+            };
+            let handle = cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 ..WindowOptions::default()
@@ -736,14 +813,16 @@ mod imp {
                 }
             },
         )?;
-        let video: Entity<VideoView> = handle
-            .entity(cx)
-            .map_err(|e| anyhow::anyhow!("fenêtre : {e}"))?;
-        {
-            let on_quit = on_quit.clone();
-            cx.on_window_closed(move |cx| on_quit(cx)).detach();
-        }
-        cx.activate(true);
+            let video: Entity<VideoView> = handle
+                .entity(cx)
+                .map_err(|e| anyhow::anyhow!("fenêtre : {e}"))?;
+            {
+                let on_quit = on_quit.clone();
+                cx.on_window_closed(move |cx| on_quit(cx)).detach();
+            }
+            cx.activate(true);
+            Some(video)
+        };
 
         // Choix de la source.
         let (picked_tx, picked_rx) = async_channel::bounded::<Picked>(1);
@@ -872,7 +951,7 @@ mod imp {
         filter: SCContentFilter,
         text: String,
         kind: &'static str,
-        video: Entity<VideoView>,
+        video: Option<Entity<VideoView>>,
         cx: &mut App,
     ) -> anyhow::Result<()> {
         let mut r = run.lock().map_err(|_| anyhow::anyhow!("verrou"))?;
@@ -891,43 +970,48 @@ mod imp {
         let (wake_tx, wake_rx) = async_channel::bounded::<()>(1);
         let dec_shared = shared.clone();
         let (done_tx, done_rx) = mpsc::sync_channel(1);
-        r.decoder_done = Some(done_rx);
-        std::thread::Builder::new()
-            .name("décodeur".into())
-            .spawn(move || {
-                let sink_shared = dec_shared.clone();
-                let mut decoder = Decoder::new(Box::new(move |event: DecodeEvent| {
-                    let c = &sink_shared.counters;
-                    match event.image {
-                        Some(image) => {
-                            c.decoded.fetch_add(1, Ordering::Relaxed);
-                            if let Ok(mut slot) = sink_shared.mailbox.lock()
-                                && slot.replace((event.id, image)).is_some()
-                            {
-                                c.mailbox_overwritten.fetch_add(1, Ordering::Relaxed);
+        r.decoder_done = (!args.sender_only).then_some(done_rx);
+        // Partageur seul : pas de décodeur, les octets encodés sont jetés.
+        let decoder_rx = (!args.sender_only).then_some(rx);
+        if let Some(rx) = decoder_rx {
+            std::thread::Builder::new()
+                .name("décodeur".into())
+                .spawn(move || {
+                    let sink_shared = dec_shared.clone();
+                    let mut decoder = Decoder::new(Box::new(move |event: DecodeEvent| {
+                        let c = &sink_shared.counters;
+                        match event.image {
+                            Some(image) => {
+                                c.decoded.fetch_add(1, Ordering::Relaxed);
+                                if let Ok(mut slot) = sink_shared.mailbox.lock()
+                                    && slot.replace((event.id, image)).is_some()
+                                {
+                                    c.mailbox_overwritten.fetch_add(1, Ordering::Relaxed);
+                                }
+                                let _ = wake_tx.try_send(());
                             }
-                            let _ = wake_tx.try_send(());
+                            None => {
+                                c.decode_failed.fetch_add(1, Ordering::Relaxed);
+                            }
                         }
-                        None => {
-                            c.decode_failed.fetch_add(1, Ordering::Relaxed);
+                    }));
+                    while let Ok(frame) = rx.recv() {
+                        if let Err(error) = decoder.decode(&frame) {
+                            dec_shared
+                                .counters
+                                .decode_submit_errors
+                                .fetch_add(1, Ordering::Relaxed);
+                            eprintln!("{error:#}");
                         }
                     }
-                }));
-                while let Ok(frame) = rx.recv() {
-                    if let Err(error) = decoder.decode(&frame) {
-                        dec_shared
-                            .counters
-                            .decode_submit_errors
-                            .fetch_add(1, Ordering::Relaxed);
-                        eprintln!("{error:#}");
-                    }
-                }
-                decoder.flush();
-                let _ = done_tx.send((decoder.hardware, decoder.sessions_created));
-            })?;
+                    decoder.flush();
+                    let _ = done_tx.send((decoder.hardware, decoder.sessions_created));
+                })?;
+        }
 
         let enc_shared = shared.clone();
         let enc_tx = Mutex::new(tx.clone());
+        let sender_only = args.sender_only;
         let encoder = Arc::new(Encoder::new(
             vt::EncoderConfig {
                 width: args.width as i32,
@@ -952,7 +1036,7 @@ mod imp {
                         if let Ok(mut s) = c.slices.lock() {
                             s.add(&frame.slices);
                         }
-                        if let Ok(tx) = enc_tx.lock() {
+                        if !sender_only && let Ok(tx) = enc_tx.lock() {
                             let _ = tx.send(frame);
                         }
                     }
@@ -964,7 +1048,8 @@ mod imp {
         r.encoder = Some(encoder.clone());
 
         // Flux ScreenCaptureKit.
-        let interval = vt::CMTime_make(1, args.fps as i32);
+        let interval_fps = args.interval_fps.unwrap_or(f64::from(args.fps));
+        let interval = vt::CMTime_make((1_000_000.0 / interval_fps).round() as i64, 1_000_000);
         let mut config = SCStreamConfiguration::new()
             .with_width(args.width)
             .with_height(args.height)
@@ -992,6 +1077,8 @@ mod imp {
                     shared: shared.clone(),
                     encoder,
                     next_id: AtomicU64::new(0),
+                    width: args.width as usize,
+                    height: args.height as usize,
                 },
                 SCStreamOutputType::Screen,
             )
@@ -1001,16 +1088,20 @@ mod imp {
                 .add_output_handler(
                     AudioHandler {
                         shared: shared.clone(),
+                        analyze: !args.sender_only,
                     },
                     SCStreamOutputType::Audio,
                 )
                 .map_err(|e| anyhow::anyhow!("sortie son : {e}"))?;
-            match audio::play_self_tone(args.self_tone_db, shared.self_tone_frames.clone()) {
-                Ok(tone) => r.tone = Some(tone),
-                Err(error) => eprintln!("tonalité de ce processus impossible : {error:#}"),
-            }
-            if let Err(error) = audio::spawn_other_tone(args.other_tone_db, r.tone_stop.clone()) {
-                eprintln!("tonalité témoin impossible : {error:#}");
+            if !args.sender_only {
+                match audio::play_self_tone(args.self_tone_db, shared.self_tone_frames.clone()) {
+                    Ok(tone) => r.tone = Some(tone),
+                    Err(error) => eprintln!("tonalité de ce processus impossible : {error:#}"),
+                }
+                if let Err(error) = audio::spawn_other_tone(args.other_tone_db, r.tone_stop.clone())
+                {
+                    eprintln!("tonalité témoin impossible : {error:#}");
+                }
             }
         }
 
@@ -1029,10 +1120,9 @@ mod imp {
         drop(r);
 
         // Images décodées → vue.
-        cx.spawn({
-            let video = video.clone();
+        if let Some(video) = video.clone() {
             let shared = shared.clone();
-            async move |cx: &mut AsyncApp| {
+            cx.spawn(async move |cx: &mut AsyncApp| {
                 while wake_rx.recv().await.is_ok() {
                     let frame = shared.mailbox.lock().ok().and_then(|mut s| s.take());
                     if let Some(frame) = frame
@@ -1041,9 +1131,9 @@ mod imp {
                         break;
                     }
                 }
-            }
-        })
-        .detach();
+            })
+            .detach();
+        }
 
         // Bandeau mis à jour chaque seconde, puis fin de la mesure.
         let duration = Duration::from_secs(args.duration);
@@ -1055,14 +1145,23 @@ mod imp {
                     Timer::after(Duration::from_secs(1)).await;
                     let status =
                         status_line(&shared, started.elapsed().as_secs(), duration.as_secs());
-                    if video
-                        .update(cx, |v, cx| {
-                            v.status = status;
-                            cx.notify();
-                        })
-                        .is_err()
-                    {
-                        return;
+                    match &video {
+                        Some(video) => {
+                            if video
+                                .update(cx, |v, cx| {
+                                    v.status = status;
+                                    cx.notify();
+                                })
+                                .is_err()
+                            {
+                                return;
+                            }
+                        }
+                        None => {
+                            if started.elapsed().as_secs().is_multiple_of(30) {
+                                eprintln!("{status}");
+                            }
+                        }
                     }
                 }
                 let _ = cx.update(|cx| finish(&run, "durée écoulée", cx));
@@ -1299,20 +1398,38 @@ mod imp {
         let total_cpu = cpu_pct.zip(helper_total).map(|(a, b)| a + b);
         let audio_rate = l(&c.audio_samples) as f64 / elapsed.max(1e-9);
         let tone_frames = l(&s.self_tone_frames);
-        let verdict = audio_verdict(
-            r.source_kind,
-            r.args.no_exclude,
-            tone_frames,
-            n_sec,
-            self_present,
-            other_present,
-            with_sound,
-        );
+        let verdict = if r.args.sender_only {
+            "non analysé (partageur seul : son capturé et compté, sans analyse)".to_string()
+        } else {
+            audio_verdict(
+                r.source_kind,
+                r.args.no_exclude,
+                tone_frames,
+                n_sec,
+                self_present,
+                other_present,
+                with_sound,
+            )
+        };
+        let mode = if r.args.sender_only {
+            "partageur seul"
+        } else {
+            "boucle complète"
+        };
+        let interval_fps = r.args.interval_fps.unwrap_or(f64::from(r.args.fps));
+        let mismatch = s.first_mismatch.lock().ok().and_then(|m| m.clone());
 
         println!();
         println!(
-            "=== T20 macos_capture : {}x{} à {} i/s, source {} ({}) ===",
+            "=== T20 macos_capture : {mode}, {}x{} à {} i/s (minimumFrameInterval 1/{interval_fps}), source {} ({}) ===",
             r.args.width, r.args.height, r.args.fps, r.source_text, r.source_kind
+        );
+        println!(
+            "tampons reçus hors {}x{} NV12 pleine échelle : {} (premier : {})",
+            r.args.width,
+            r.args.height,
+            l(&c.format_mismatch),
+            mismatch.as_deref().unwrap_or("aucun")
         );
         println!("machine : {machine} (critère de processeur prévu pour un M1)");
         println!(
@@ -1364,8 +1481,13 @@ mod imp {
         );
         println!("services du système : {helper_text}");
         println!(
-            "total processus + services lisibles : {} % d'un cœur (le processus compte aussi l'affichage GPUI, les tonalités et l'analyse du son)",
-            text_opt(total_cpu, "")
+            "total processus + services lisibles : {} % d'un cœur ({})",
+            text_opt(total_cpu, ""),
+            if r.args.sender_only {
+                "partageur seul : capture, encodage, capture du son comptée sans analyse"
+            } else {
+                "le processus compte aussi l'affichage GPUI, les tonalités et l'analyse du son"
+            }
         );
         if r.args.no_audio {
             println!("son : non capturé (--no-audio)");
@@ -1407,7 +1529,8 @@ mod imp {
                 "\"audio\":{},\"audio_seconds\":{},\"audio_rms_median_db\":{},\"audio_seconds_with_sound\":{},",
                 "\"self_tone_present_s\":{},\"self_tone_max_contrast_db\":{},\"other_tone_present_s\":{},",
                 "\"expected\":{},\"delivered\":{},\"mailbox_overwritten\":{},\"total_cpu_pct\":{},",
-                "\"audio_rate_hz\":{:.0},\"self_tone_frames_played\":{},\"exclude_self\":{},\"audio_verdict\":{}}}"
+                "\"audio_rate_hz\":{:.0},\"self_tone_frames_played\":{},\"exclude_self\":{},\"audio_verdict\":{},",
+                "\"sender_only\":{},\"interval_fps\":{:.3},\"format_mismatch\":{},\"first_mismatch\":{}}}"
             ),
             json_str(&machine),
             json_str(&r.source_text),
@@ -1459,6 +1582,10 @@ mod imp {
             tone_frames,
             !r.args.no_exclude,
             json_str(&verdict),
+            r.args.sender_only,
+            interval_fps,
+            l(&c.format_mismatch),
+            mismatch.as_deref().map_or("null".into(), json_str),
         );
         measure::emit_json("T20", &json, r.args.out.as_deref());
     }

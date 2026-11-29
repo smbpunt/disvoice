@@ -268,6 +268,14 @@ unsafe impl Send for Encoder {}
 // SAFETY: voir ci-dessus ; `encode` ne modifie rien côté Rust.
 unsafe impl Sync for Encoder {}
 
+/// Rappel de sortie de `VTCompressionSessionCreate`.
+///
+/// # Safety
+///
+/// Appelé par VideoToolbox seulement : `out_refcon` est le `Box<EncodeSink>`
+/// passé à la création (libéré après `invalidate`), `source_refcon` est
+/// l'identifiant passé à `encode_frame`, et `sample` est nul ou valide
+/// pendant l'appel.
 unsafe extern "C-unwind" fn compression_output(
     out_refcon: *mut c_void,
     source_refcon: *mut c_void,
@@ -561,6 +569,14 @@ pub struct Decoder {
 // SAFETY: utilisé par un seul fil à la fois ; objets CF à compteur atomique.
 unsafe impl Send for Decoder {}
 
+/// Rappel de sortie de `VTDecompressionSessionCreate`.
+///
+/// # Safety
+///
+/// Appelé par VideoToolbox seulement : `out_refcon` est le `Box<DecodeSink>`
+/// du décodeur (libéré après `invalidate`), `source_refcon` est
+/// l'identifiant passé à `decode_frame`, et `image` est nul ou prêté (+0)
+/// pendant l'appel.
 unsafe extern "C-unwind" fn decompression_output(
     out_refcon: *mut c_void,
     source_refcon: *mut c_void,

@@ -76,10 +76,15 @@ mod imp {
         /// Durée maximale, en secondes.
         #[arg(long, default_value_t = 600)]
         duration: u64,
-        /// Code de touche à compter (code virtuel macOS). Par défaut : la
-        /// première touche ou le premier bouton (hors clic gauche) vus.
+        /// Code de touche à compter (code virtuel macOS, ex. 9 = V). Obligatoire
+        /// en mode manuel (ou `--mouse-button`) : un Cmd+Tab vers le jeu ne doit
+        /// pas devenir la touche suivie. `--probe` affiche le code d'une touche.
         #[arg(long)]
         key: Option<i64>,
+        /// Affiche le code de chaque touche ou bouton appuyé, sans rien
+        /// mesurer (pour trouver la valeur de `--key`).
+        #[arg(long)]
+        probe: bool,
         /// Bouton de souris à compter (2 = milieu, 3 et 4 = latéraux) au
         /// lieu d'une touche.
         #[arg(long, conflicts_with = "key")]
@@ -146,6 +151,8 @@ mod imp {
         last_press_ns: u64,
         /// Appels du rappel perdus faute d'accès à l'état (jamais attendu).
         busy: u32,
+        /// Mode `--probe` : touches et boutons vus, dans l'ordre.
+        probe: Option<Vec<Target>>,
     }
 
     impl State {
@@ -192,6 +199,14 @@ mod imp {
         info.split('"').nth(1).unwrap_or("inconnue").to_owned()
     }
 
+    /// Rappel de `CGEventTapCreate`.
+    ///
+    /// # Safety
+    ///
+    /// Appelé par CoreGraphics seulement, sur le fil de la boucle qui porte la
+    /// source du port, avec un `event` valide pendant l'appel et `user_info`
+    /// égal au pointeur passé à la création (un `RefCell<State>` vivant jusqu'à
+    /// l'invalidation du port).
     unsafe extern "C-unwind" fn tap_callback(
         _proxy: CGEventTapProxy,
         kind: CGEventType,
@@ -251,8 +266,11 @@ mod imp {
             }
             _ => return event.as_ptr(),
         };
-        if state.target.is_none() && is_down {
-            state.target = Some(target);
+        if let Some(seen) = state.probe.as_mut() {
+            if is_down && field(CGEventField::KeyboardEventAutorepeat) == 0 {
+                seen.push(target);
+            }
+            return event.as_ptr();
         }
         if state.target != Some(target) {
             if is_down {
@@ -351,6 +369,12 @@ mod imp {
             (None, None, Some(_)) => Some(Target::Key(105)), // F13
             _ => None,
         };
+        if target.is_none() && !args.probe {
+            anyhow::bail!(
+                "mode manuel : --key <code> ou --mouse-button <n> obligatoire (ex. --key 9 pour V). \
+                 Pour trouver un code : macos_hotkey --probe, puis appuyer sur la touche."
+            );
+        }
         let expected = args.inject.unwrap_or(args.presses);
         let state = RefCell::new(State {
             target,
@@ -371,6 +395,7 @@ mod imp {
             done: false,
             last_press_ns: 0,
             busy: 0,
+            probe: args.probe.then(Vec::new),
         });
         let location = match args.tap {
             Tap::Hid => CGEventTapLocation::HIDEventTap,
@@ -436,6 +461,10 @@ mod imp {
                 let a = args.clone();
                 std::thread::spawn(move || injector(&a, key, count));
             }
+            None if args.probe => println!(
+                "Appuyez sur les touches ou boutons dont vous voulez le code ({} s).",
+                args.duration
+            ),
             None => println!(
                 "Appuyez exactement {} fois sur la touche (ou le bouton) à essayer, dans le jeu en plein écran, en comptant vous-même. Fin {} s après le dernier appui.",
                 args.presses, args.idle_stop
@@ -452,6 +481,16 @@ mod imp {
             // SAFETY: lecture d'une constante de CoreFoundation.
             CFRunLoop::run_in_mode(unsafe { kCFRunLoopDefaultMode }, 0.25, false);
             let s = state.borrow();
+            if let Some(seen) = &s.probe {
+                for t in &seen[shown as usize..] {
+                    match t {
+                        Target::Key(k) => println!("touche : --key {k}"),
+                        Target::Mouse(b) => println!("bouton de souris : --mouse-button {b}"),
+                    }
+                }
+                shown = seen.len() as u32;
+                continue;
+            }
             if s.downs != shown {
                 if shown == 0 {
                     println!("touche suivie : {:?}", s.target);
