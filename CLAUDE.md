@@ -15,7 +15,7 @@ cargo test --workspace
 
 ## Règles de code
 
-- Rust stable, édition 2024. Pas de `unsafe` sauf FFI audio indispensable, commenté.
+- Rust stable, édition 2024. Pas de `unsafe` sauf FFI audio indispensable et appels système de `crates/platform` (capture, vidéo, saisie), commenté.
 - Pas de `unwrap()` / `expect()` hors tests et hors invariants prouvés ; erreurs typées avec `thiserror` dans les bibliothèques, `anyhow` dans les binaires.
 - Aucun appel bloquant dans une tâche Tokio (SQLite passe par `spawn_blocking` ou un thread dédié).
 - Aucune allocation ni verrou bloquant dans les callbacks audio temps réel.

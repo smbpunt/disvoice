@@ -222,6 +222,206 @@ Règles des étapes à deux agents :
 
 - [x] **T17** — Sur le modèle de T6 : passe de bout en bout sur F53 à F98 et F50 à F52, corrections, table de traçabilité exigence → test dans une section « Recette V1.1 », vérification que chaque message du protocole a un test d'intégration, non-régression des mesures V1 (test de charge, mémoire, image Docker), mesures nouvelles (durée de la sauvegarde sur une base chargée, taille de l'image du bot), essai à la main du MCP dans Claude Code et du bot avec un vrai fournisseur, mise à jour de `README.md`, `docs/PROTOCOL.md` (état d'implémentation), `docs/MCP.md`, `docs/BOT.md` et de la liste des points non vérifiables.
 
+## V1.2
+
+Exigences F99 à F129 de [SPEC.md](SPEC.md), F01, F20 et F23 modifiées. Choix fonctionnels : `SPEC-V1.2.md`. Changements de protocole prévus : section « V1.2 » de [PROTOCOL.md](PROTOCOL.md).
+
+Les choix techniques viennent de deux études indépendantes (un agent Fable, un agent Opus, même consigne, le 29/11/2026), réconciliées par le chef d'orchestre. Ce qu'aucune ne garantit sans essai est un prototype (T18 à T22), avec un critère chiffré et un repli.
+
+### Architecture V1.2
+
+Un nouveau crate, pas de nouveau binaire :
+
+| Crate | Rôle |
+| --- | --- |
+| `crates/platform` | Code propre à chaque système : capture d'écran, son d'une application, encodeur et décodeur vidéo, touche globale, schéma d'URL et instance unique. Un dossier par système (`macos/`, `windows/`), et une implémentation « indisponible » pour les autres. |
+
+- **Traits côté consommateur** : `client-core/src/media/` définit `ScreenSource`, `ShareAudioSource`, `VideoEncoder` et `VideoDecoder`, et `client-core/src/audio/input.rs` définit `InputListener` (la touche de push-to-talk), chacun de 1 à 3 méthodes, chacun avec un faux de test. `crates/platform` les implémente, `crates/client` assemble. `client-core` reste testable sans écran, sans carte graphique et sans système particulier.
+- **Images** : elles traversent les traits en mémoire, au format NV12 (`VideoFrame`). Pas de texture partagée entre crates en V1.2.
+- **Relais d'écran** : `crates/server/src/voice/screen/`, dans sa propre tâche Tokio, pour que la vidéo ne retarde jamais la voix. Une seule boucle de réception UDP ; `voice/demux.rs` route par (utilisateur, session).
+- **Deux sessions WebRTC par participant** : la session vocale ne change pas ; la session « écran » porte les partages émis et regardés, et ne s'ouvre qu'à la demande.
+- **Droits** : `rights.rs` reste le seul endroit qui décide : qui partage, qui modère le vocal, qui est mentionnable, et ce que voit un membre invité dans un canal réservé.
+- **Features Cargo de `client-core`** : `share` (module `media/`, active par défaut) et `deepfilter` (réduction de bruit « Avancée »). Le MCP et le bot désactivent les deux.
+- **`unsafe`** : autorisé dans `crates/platform` pour les appels système, commenté (`CLAUDE.md` mis à jour).
+
+Fichier miroir, champs ajoutés (facultatifs, `config_version` reste à 2) :
+
+```toml
+share_max_bitrate_kbps = 8000   # débit maximal d'un partage d'écran
+
+[[categories.channels]]
+id = 2
+name = "Salon vocal"
+type = "voice"
+share = "everyone"              # ou "admins", "nobody"
+```
+
+### Prototypes et replis
+
+Les prototypes sont du code jetable, dans des `examples/` sur une branche `proto/v1.2` qui n'est pas fusionnée. Seules leurs mesures entrent ici, dans « Décisions prises en cours de route ». Les mesures Windows sont faites par Bastien sur sa machine.
+
+| Prototype | Ce qu'on mesure | Critère de réussite | Repli si le critère n'est pas atteint |
+| --- | --- | --- | --- |
+| **T18** — affichage GPUI | Images 1080p générées, affichées 10 min à 30 puis 60 images par seconde, fenêtre et plein écran | macOS : 60 images par seconde, moins de 15 % d'un cœur. Windows : 30 images par seconde avec un intervalle p95 < 40 ms, moins de 30 % d'un cœur, mémoire stable à 20 Mo près | Dans l'ordre : image réduite à la taille de la vue avant l'envoi au GPU ; affichage limité à 720p sous Windows ; surfaces NV12 ajoutées au moteur DirectX dans une copie épinglée de GPUI |
+| **T19** — relais str0m | 3 partages synthétiques à 6 Mbit/s, 10 spectateurs chacun, en plus des 50 clients audio du test de charge | 0 perte audio ; p95 du relais audio < 5 ms ; mémoire serveur < 200 Mio ; première image < 1 s après `watch_share` ; SDP de la session écran < 10 Kio | Mode RTP dans la session écran ; tampon de renvoi vidéo réduit ; pistes ajoutées par le serveur (`share_track`) ; plafond de spectateurs par partage |
+| **T20** — macOS | Sélecteur du système → ScreenCaptureKit → VideoToolbox → boucle locale → décodage → `surface` ; son d'une fenêtre ; touche globale dans un jeu plein écran ; ouverture d'un lien | 1080p à 30 images par seconde pendant 5 min sans image perdue ; moins de 15 % d'un cœur (M1) ; capture → affichage < 150 ms ; aucune voix de Disvoice dans le son capturé ; son de la seule application pour une fenêtre ; 200 appuis sur 200 vus en moins de 20 ms ; fenêtre de confirmation du lien en moins de 2 s | Sélecteur construit dans le client, avec l'autorisation « Enregistrement de l'écran » ; « process taps » Core Audio, sinon partage de fenêtre sans son ; ajout par lien collé seulement |
+| **T21** — Windows | Capture → Media Foundation (encodage et décodage H.264) → affichage ; son par processus dans les deux modes ; touche globale dans un jeu plein écran, dont un lancé en administrateur ; registre et instance unique | Encodage 1080p à 30 images par seconde avec moins de 10 % de processeur ; le jeu partagé ne perd pas plus de 10 % de ses images par seconde ; son de la seule application ; 200 appuis sur 200 vus en moins de 20 ms ; lien ouvert dans l'instance déjà lancée en moins de 2 s | OpenH264 (binaire Cisco téléchargé avec l'accord de l'utilisateur), et 720p par défaut s'il prend plus de 30 % d'un cœur ; partage sans son ; scrutation du clavier (`GetAsyncKeyState`) à la place de Raw Input ; ajout par lien collé seulement |
+| **T22** — DeepFilterNet | Compilation macOS et Windows (MSVC) ; temps par bloc de 10 ms ; latence ajoutée ; 5 min de silence numérique ; taille du binaire | Médiane < 2 ms et p99 < 4 ms par bloc ; latence ajoutée ≤ 40 ms ; aucun échantillon invalide (NaN) ; binaire alourdi de 15 Mo au plus | « Avancée » n'est pas livrée : feature `deepfilter` désactivée, F128 s'applique, T24 ne garde que deux niveaux et « Tester mon micro » |
+
+Mesure sans critère, en T20 : installer deux versions du client à la suite et noter si macOS redemande ses autorisations (signature ad hoc). Le résultat est documenté dans le README, pas corrigé en V1.2.
+
+Si le partage reste sous ses critères sur un système après tous les replis, il n'y est pas livré en V1.2 : le bouton « Partager » y est signalé indisponible (F129), et regarder reste possible si l'affichage tient.
+
+### Ordre des tâches
+
+| Étape | Agent 1 | Agent 2 |
+| --- | --- | --- |
+| 13 | T18 — prototype d'affichage | T19 — prototype de relais |
+| 14 | T20 — prototype macOS | T22 — prototype DeepFilterNet |
+| 15 | T21 — prototype Windows (avec Bastien) | — |
+| 16 | T23 — protocole 3 et serveur | T24 — push-to-talk et réduction de bruit (audio) |
+| 17 | T25 — relais d'écran | T26 — touche globale et lien d'invitation |
+| 18 | T27 — chaîne de partage du client | T28 — interface : mentions et modération vocale |
+| 19 | T29 — capture et vidéo macOS | T30 — capture et vidéo Windows |
+| 20 | T31 — interface du partage | — |
+| 21 | T32 — recette V1.2 | — |
+
+Les règles des étapes à deux agents de la V1.1 s'appliquent : un worktree par agent, les corrections mécaniques des `match` exhaustifs à la tâche qui touche `crates/protocol`, seuls `Cargo.toml` (racine) et `Cargo.lock` peuvent se croiser.
+
+### Refus à la relecture
+
+Le chef d'orchestre renvoie une tâche, sans la cocher, dans chacun de ces cas. Chaque tâche ajoute les siens.
+
+- `cargo fmt`, `cargo clippy -- -D warnings` ou `cargo test --workspace` échoue, ou un test est ignoré sans raison écrite.
+- Une exigence F de la tâche n'a pas de test, ou son test d'intégration ne démarre pas un vrai serveur.
+- Un appel propre à un système, ou un `unsafe`, hors de `crates/platform` ; un `unsafe` sans commentaire.
+- Une règle métier (droits, limites, résolution des mentions, état d'un partage) écrite dans une couche d'entrées/sorties au lieu d'une fonction pure testée.
+- Un droit décidé ailleurs que dans `rights.rs`, ou une valeur du client crue sans validation (tailles, débit, nombre de pistes, état).
+- Le protocole modifié hors de `crates/protocol`, ou sans `docs/PROTOCOL.md` dans le même changement ; un `match` sur un message avec `_ =>`.
+- Une allocation ou un verrou dans un rappel audio ; un appel bloquant dans une tâche Tokio.
+- De la logique dans `crates/client` ; un trait sans son faux de test.
+- Une mesure de la V1.1 qui régresse (test de charge, mémoire du serveur, image Docker) sans décision écrite.
+- Un prototype rendu sans ses chiffres, ou une tâche commencée alors que le prototype dont elle dépend a échoué sans que son repli soit choisi.
+- Quelque chose hors du périmètre de `SPEC-V1.2.md`.
+
+### Étape 13 — Prototypes d'affichage et de relais (2 agents)
+
+- [ ] **T18** — Prototype d'affichage vidéo dans GPUI 0.2.2. Risque principal de F123.
+  - **Fichiers** : `crates/client/examples/video_view.rs`, jetable.
+  - **Contenu** : images NV12 générées (mire animée, compteur d'images incrusté). macOS : `surface()` avec un `CVPixelBuffer`. Windows : conversion en BGRA, `RenderImage`, `img()`, et `drop_image` de l'image précédente à chaque trame. Vue vidéo dans sa propre entité, plein écran dans une fenêtre à part.
+  - **Sortie** : le tableau de mesures de T18 rempli pour les deux systèmes, et le repli retenu s'il y en a un.
+  - **Refusé si** : la mesure Windows manque ; la mémoire n'est pas relevée sur 10 min ; le compteur d'images affichées n'est pas comparé au compteur d'images produites.
+  - **Dépend de** : rien.
+- [ ] **T19** — Prototype de relais vidéo avec str0m 0.26. Risque principal de F117, F120 et F125.
+  - **Fichiers** : `crates/server/examples/screen_relay.rs`, `crates/client-cli/examples/screen_load.rs`, jetables.
+  - **Contenu** : deux `Rtc` par client sur le même port UDP ; un seul type de charge H.264 et son RTX dans l'offre ; pistes de réception proposées par le client, source changée par le serveur sans renégocier ; demande d'image clé à l'arrivée d'un spectateur ; charges vidéo synthétiques au débit voulu.
+  - **Sortie** : mesures de T19, tailles de SDP, mode retenu (par trames ou RTP), taille du tampon de renvoi, et les points « à confirmer » de `docs/PROTOCOL.md` tranchés.
+  - **Refusé si** : la charge audio des 50 clients ne tourne pas en même temps que la vidéo ; la mémoire du serveur n'est pas mesurée.
+  - **Dépend de** : rien. Fichiers disjoints de T18.
+
+### Étape 14 — Prototypes macOS et DeepFilterNet (2 agents)
+
+- [ ] **T20** — Prototype macOS : capture, son, encodeur, touche, lien.
+  - **Fichiers** : squelette de `crates/platform` et ses `examples/macos_*.rs`, jetables.
+  - **Contenu** : `SCContentSharingPicker`, ScreenCaptureKit en NV12 avec curseur, VideoToolbox en encodage et décodage sans images B, son d'un écran et d'une fenêtre avec exclusion du processus, `CGEventTap` en écoute seule (touches et boutons de souris), `CFBundleURLTypes` et `on_open_urls` dans un bundle signé ad hoc.
+  - **Sortie** : mesures de T20, versions exactes des crates à épingler (`screencapturekit`, liaisons VideoToolbox), autorisations demandées par macOS et leur tenue après une seconde version.
+  - **Refusé si** : le son d'une fenêtre n'est pas vérifié avec une autre application qui joue du son en même temps ; l'essai de la touche n'est pas fait dans un jeu en plein écran.
+  - **Dépend de** : T18 (affichage par `surface`).
+- [ ] **T22** — Prototype DeepFilterNet.
+  - **Fichiers** : `crates/client-core/examples/deepfilter_bench.rs`, feature `deepfilter`, tâche de compilation Windows dans la CI ; jetables.
+  - **Contenu** : libDF en dépendance git épinglée sur un commit, modèle DeepFilterNet 3 embarqué, traitement par blocs de 480 échantillons hors du rappel audio.
+  - **Sortie** : mesures de T22 sur macOS et sur la machine Windows de Bastien, et la décision : « Avancée » livrée ou non.
+  - **Refusé si** : la compilation MSVC n'est pas prouvée par la CI ; l'essai de 5 min de silence manque.
+  - **Dépend de** : rien. Fichiers disjoints de T20.
+
+### Étape 15 — Prototype Windows (1 agent, mesures par Bastien)
+
+- [ ] **T21** — Prototype Windows : capture, son, encodeur, touche, lien.
+  - **Fichiers** : `crates/platform/examples/windows_*.rs`, jetables. L'agent écrit et fait compiler par la CI ; Bastien lance et relève les chiffres.
+  - **Contenu** : Windows.Graphics.Capture avec une liste d'écrans et de fenêtres construite à la main (pour garder la fenêtre choisie, donc son processus), conversion en NV12, Media Foundation en encodage et décodage H.264, bouclage WASAPI par processus (« inclure » pour une fenêtre, « exclure Disvoice » pour un écran), Raw Input et scrutation du clavier côte à côte, clé `HKCU\Software\Classes\disvoice` et instance unique.
+  - **Sortie** : mesures de T21, système et carte graphique de l'essai, choix entre Raw Input et scrutation, repli retenu pour l'encodeur s'il y en a un.
+  - **Refusé si** : un chiffre vient d'une estimation et pas de la machine ; le jeu lancé en administrateur n'est pas essayé.
+  - **Dépend de** : T18, T20 (squelette du crate).
+
+### Étape 16 — Protocole et audio (2 agents)
+
+- [ ] **T23** — Protocole version 3 et serveur : mentions, modération vocale, droit de partager, annonce des partages. F108–F112, F114–F116, F118, F119, et la partie sans média de F117, F120 et F124.
+  - **Protocole** (`crates/protocol`, `docs/PROTOCOL.md`) : `PROTOCOL_VERSION = 3` ; types `MediaSession`, `SharePolicy`, `ShareSource`, `ShareAudio`, `ServerMute`, `ShareStopReason`, `VideoBitrate`, `MentionSet`, `ShareInfo` ; champs ajoutés à `ChannelKind`, `VoiceState`, `ChatMessage`, `UnreadCount`, `ServerSnapshot` ; requêtes `server_mute`, `move_voice`, `remove_from_voice`, `set_channel_share`, `start_share`, `stop_share`, `watch_share`, `unwatch_share` ; messages `server_mute_changed`, `voice_moved`, `share_started`, `share_stopped`, `share_bitrate_changed` ; champ `session` de la signalisation ; erreur `share_limit_reached`.
+  - **Migration** `0004_voice_and_mentions.sql` : `channels.share` (défaut `everyone`), `voice_mutes(public_key, muted_at)`, `message_mentions(message_id, user_id)` avec son index, `messages.mentions_everyone`, `settings.share_max_bitrate_kbps`.
+  - **Droits** (`rights.rs`) : `Action::ModerateVoice`, `Action::Share` (avec le droit du canal), `Action::StopShare`, `Action::MentionEveryone` ; `Viewer` gagne l'invitation dans un canal réservé (voit le canal et son vocal, pas son chat).
+  - **Mentions** : nouveau `chat/mentions.rs` (fonction pure : texte, pseudos connus, rôle de l'auteur, lecteurs possibles → `MentionSet`), `chat/rules.rs`, `chat/store.rs`, `chat/mod.rs`, `storage/sqlite/chat.rs` et `storage/memory/chat.rs` (mentions stockées, compteur de mentions non lues).
+  - **Vocal** : `voice/presence.rs` (coupure, déplacement, sortie), `voice/peer.rs` (trames d'un coupé jetées avant le relais), `voice/requests.rs`, nouveau `voice/shares.rs` (pur : 3 au plus par canal, un par utilisateur, qui regarde quoi, arrêts de F124), `moderation/` (coupure conservée par clé).
+  - **Autres** : `hub/` (portée des nouvelles diffusions, invité), `net/dispatch.rs`, `net/session.rs` (signal au miroir pour `set_channel_share`), `server_info.rs`, `config/` (`share` d'un canal vocal, `share_max_bitrate_kbps`, leurs `Change` et leur texte de plan), `provisioning/`, `crates/server/config/disvoice.toml`.
+  - **Client (mécanique)** : `client-core/src/state/`, `requests/` (nouveaux `requests/share.rs`, ajouts à `requests/voice.rs` et `requests/admin.rs`), `servers/`, `app/describe.rs`, `app/modal.rs` ; `client-cli` (commandes de modération vocale et de partage annoncé, sans média).
+  - **Tests purs** : résolution des mentions (pseudo avec espaces, casse, plus long pseudo, `@tous` d'un membre, lecteur exclu, auteur exclu) ; table des droits ; règles des partages ; invité d'un canal réservé.
+  - **Tests d'intégration** : `mentions.rs` (mention reçue, compteur à la connexion d'un absent, recalcul à la modification, canal réservé), `voice_moderation.rs` (un coupé n'est plus entendu, y compris après reconnexion et redémarrage du serveur ; déplacement vers un canal réservé puis départ ; sortie ; membre refusé), `share_signaling.rs` (4ᵉ partage refusé, droit du canal, arrêt par un admin, arrêt au départ du vocal et au changement de droit), migration 0004 sur une base V1.1 peuplée, `roles.rs` étendu, `config_requests.rs` et `mirror.rs` (champ `share`).
+  - **Refusé si** : la coupure du micro repose sur le client ; un membre invité reçoit un message du chat du canal réservé ; une mention atteint quelqu'un qui ne peut pas lire le message ; le fichier miroir perd le champ `share` à la réécriture.
+  - **Dépend de** : T19 (forme de la signalisation confirmée).
+- [ ] **T24** — Push-to-talk et réduction de bruit au choix, dans la chaîne audio. F99, F100 et F102 (modèle), F126–F128.
+  - **client-core** : nouveau `audio/input.rs` (trait `InputListener`, types `InputBinding` et `InputEvent`, faux de test) ; `audio/settings.rs` (`Activation` : `Voice` ou `PushToTalk`, `NoiseReduction` : `Off`, `Standard`, `Advanced`) ; nouveau `audio/gate.rs` (pur : porte du micro selon le mode, l'appui et le maintien de 200 ms) ; `audio/denoise.rs` devient `audio/denoise/mod.rs` (trait `Denoiser`), `rnnoise.rs`, `deepfilter.rs` (feature `deepfilter`) ; nouveau `audio/mic_test.rs` (enregistrement borné à 20 s, relecture) ; `audio/worker.rs`, `audio/engine.rs` ; `app/audio_prefs.rs` (reprise de l'ancien réglage), `app/model/settings.rs`, `app/intent.rs`, `app/panels/settings.rs`.
+  - **client** : `views/settings.rs` (mode d'activation, saisie de la touche, trois niveaux, zone « Tester mon micro »).
+  - **Conception** : l'état de la touche arrive au thread de traitement par un atomique, sans verrou. DeepFilterNet tourne dans ce thread, jamais dans le rappel cpal, à la place de RNNoise : après l'annulation d'écho, avant la détection de voix.
+  - **Tests** : table de la porte (mode, appui, relâchement, maintien, micro coupé) ; aucune trame sortante sans appui en push-to-talk ; reprise des anciens réglages ; chaque réducteur baisse un bruit généré de plus de 10 dB ; `Advanced` retombe sur `Standard` sans la feature, et le crate compile sans elle ; test du micro borné à 20 s, arrêté plus tôt, rejoué avec le traitement choisi, sans trame envoyée ; moteur complet contre un vrai serveur avec le faux `InputListener`.
+  - **Refusé si** : le maintien ou la priorité du micro coupé vivent dans la vue ; une allocation de DeepFilterNet atteint le rappel audio ; `deepfilter` est requise par le MCP ou le bot.
+  - **Dépend de** : T22 (livrer ou non « Avancée »). Ne touche ni au protocole ni au serveur ; fichiers disjoints de T23.
+
+### Étape 17 — Relais d'écran, touche et lien (2 agents)
+
+- [ ] **T25** — Relais d'écran dans le serveur. F117, F120, F124 et F125 côté serveur.
+  - **Serveur** : nouveau `voice/screen/` : `mod.rs` (tâche dédiée), `peer.rs` (session `screen` d'un participant), `relay.rs` (partageur vers spectateurs), `keyframe.rs` (pur : au plus une demande par 500 ms et par partage), `budget.rs` (pur : débit plafonné) ; `voice/demux.rs` (clé utilisateur et session) ; `voice/mod.rs` (routage UDP) ; `voice/sdp.rs` (contenu accepté par session) ; `voice/requests.rs` ; `throttle.rs`.
+  - **client-cli** : `synthetic.rs` et nouveau `screen.rs` (partageur et spectateur synthétiques), `loadtest/` (option `--screen`).
+  - **Tests** : limiteur d'images clés ; budget de débit ; intégration `screen_relay.rs` : rien n'est reçu sans `watch_share`, image clé demandée à l'arrivée d'un spectateur, changement de partage sans renégociation, débit au-dessus du plafond ignoré, offre vidéo dans la session vocale refusée, session fermée au départ du vocal ; test de charge de T19 refait sur le vrai serveur.
+  - **Refusé si** : la vidéo passe par la tâche du relais vocal ; un second port UDP est ouvert ; le p95 du relais audio dépasse 5 ms sous la charge de T19 ; l'image Docker du serveur gagne une dépendance.
+  - **Dépend de** : T19, T23.
+- [ ] **T26** — Touche globale et lien d'invitation. F101, F103, F104–F107, et F129 pour ces deux fonctions.
+  - **Nouveau crate** `crates/platform` : `lib.rs`, `input/{macos,windows,unavailable}.rs` (`InputListener` réel, état de l'autorisation), `url/{macos,windows,unavailable}.rs` (inscription du schéma, instance unique, URL reçue).
+  - **client-core** : nouveau `invite.rs` (pur : fabrication et analyse du lien, bornée à 512 caractères), `app/form.rs` (lien collé dans l'ajout de serveur), `app/model/servers.rs` (fenêtre de confirmation, serveur déjà connu, empreinte épinglée), `known_servers.rs`.
+  - **client** : `main.rs` (assemblage, `on_open_urls`, argument de lancement), `macos/Info.plist` (`CFBundleURLTypes`), `views/channels.rs` (« Copier le lien d'invitation »), `views/modals.rs`, `scripts/bundle-macos.sh`.
+  - **Tests** : lien valide, tronqué, trop long, empreinte fausse, schéma étranger ; lien d'un serveur connu avec la même empreinte puis une autre ; rien n'est ajouté sans validation ; contre un vrai serveur : ajout par lien sans alerte de première connexion, et alerte si le certificat ne correspond pas ; `unavailable` rend « indisponible » sans paniquer.
+  - **Refusé si** : un lien provoque une connexion avant validation ; une empreinte connue est remplacée ; la touche est avalée ; l'analyse du lien vit dans `crates/platform` ou dans `crates/client`.
+  - **Dépend de** : T20, T21, T24 (trait `InputListener`). Fichiers disjoints de T25.
+
+### Étape 18 — Chaîne de partage et interface du chat (2 agents)
+
+- [ ] **T27** — Chaîne de partage dans `client-core`. F117, F120–F123 hors interface.
+  - **Fichiers** : nouveaux `media/frame.rs` (`VideoFrame`, formats), `media/traits.rs` (`ScreenSource`, `ShareAudioSource`, `VideoEncoder`, `VideoDecoder`), `media/fake.rs` (mire, bip stéréo, codec de test), `media/share.rs` (pur : état d'un partage émis et d'un partage regardé), `media/pacing.rs` (pur : débit et images par seconde selon l'estimation de bande passante et le plafond du serveur, sans descendre sous 1080p) ; nouveau `voice/screen_transport.rs` (second `Rtc`) ; `audio/codec.rs` (Opus stéréo), `audio/mixer.rs` et `audio/playback.rs` (lecture stéréo, volume du partage) ; feature `share`.
+  - **Dépendance de test seulement** : `openh264` compilé depuis les sources, en `dev-dependencies` : il n'est jamais dans un binaire distribué.
+  - **Tests** : règles de débit ; bout en bout contre un vrai serveur avec les faux : un second client regarde, reçoit l'image (comparée à l'image envoyée, PSNR > 30 dB) et le son stéréo ; reprise après 5 % de pertes ; bascule d'un partage à l'autre ; volume du partage et casque coupé.
+  - **Refusé si** : un type propre à un système apparaît dans `client-core` ; `openh264` sort des `dev-dependencies` ; le son du partage traverse l'annulation d'écho ou la réduction de bruit.
+  - **Dépend de** : T25.
+- [ ] **T28** — Interface des mentions et de la modération vocale. F113, F115, F108–F111 et F119 côté interface.
+  - **client-core** : `app/composer.rs` (autocomplétion pure : candidats, filtre, sélection), `app/model/chat.rs` (surlignage, pastilles), `app/model/voice.rs` et `app/model/admin.rs` (menu d'un participant, coupure subie), `app/panels/admin.rs` (droit de partager d'un canal), `audio/cue.rs` (son de mention), `app/intent.rs`, `app/view/`.
+  - **client** : `views/composer.rs`, `views/message.rs`, `views/channels.rs`, `views/sidebar.rs`, `views/admin_lists.rs`.
+  - **Tests** (modèle, sans GPUI) : autocomplétion (filtre, flèches, Entrée, Tab, Échap, pseudo avec espaces) ; pastille de mention distincte du compteur ; son de mention soumis à « Sons d'interface » ; menu de modération pour un admin seulement ; contre un vrai serveur : mention vue par un second client, coupure et déplacement faits depuis l'application.
+  - **Refusé si** : le client décide qui est mentionné ; un membre voit le menu de modération.
+  - **Dépend de** : T23, T26 (pour `app/model/servers.rs` et `views/channels.rs`). Fichiers disjoints de T27.
+
+### Étape 19 — Capture et vidéo par système (2 agents)
+
+- [ ] **T29** — Capture, son et vidéo macOS. F117, F121, F122.
+  - **Fichiers** : `crates/platform/src/macos/{picker,capture,share_audio,encoder,decoder}.rs`.
+  - **Tests** : encodage puis décodage d'images générées (sans écran) ; conversions de format ; le reste est manuel.
+  - **Refusé si** : une version de crate n'est pas épinglée exactement ; le partage est proposé sous macOS 14 au lieu d'être signalé indisponible.
+  - **Dépend de** : T20, T27.
+- [ ] **T30** — Capture, son et vidéo Windows. F117, F121, F122.
+  - **Fichiers** : `crates/platform/src/windows/{picker,capture,share_audio,encoder,decoder}.rs`. Si T21 a retenu le repli, `openh264_runtime.rs` (binaire Cisco téléchargé avec l'accord de l'utilisateur, empreinte vérifiée) et la permission additionnelle dans `LICENSE`.
+  - **Tests** : compilation et tests sans matériel par la CI Windows ; le reste est manuel, par Bastien.
+  - **Refusé si** : sous Windows 10, le partage échoue au lieu de partir sans son ; un binaire tiers est téléchargé sans accord explicite.
+  - **Dépend de** : T21, T27. Fichiers disjoints de T29.
+
+### Étape 20 — Interface du partage (1 agent)
+
+- [ ] **T31** — Interface du partage d'écran. F117–F124 côté interface.
+  - **client-core** : nouveau `app/model/share.rs` (partager, regarder, basculer, arrêter, partage sans son, indisponibilité par système), `app/intent.rs`, `app/view/`.
+  - **client** : nouveaux `views/share_picker.rs`, `views/video.rs` (affichage retenu en T18), `views/viewer_window.rs` (plein écran) ; `views/channels.rs` (partages en cours, « Regarder »), `views/controls.rs` (« Partager », indicateur permanent), `main.rs` (assemblage des implémentations de `crates/platform`).
+  - **Tests** (modèle) : états du partage et du spectateur ; refus affichés (limite, droit) ; un seul partage regardé ; contre un vrai serveur avec les faux : partager, regarder, arrêt par un admin.
+  - **Refusé si** : le chat est redessiné à chaque image vidéo ; la mémoire du client dépasse 300 Mo en regardant un partage.
+  - **Dépend de** : T18, T28, T29, T30.
+
+### Étape 21 — Recette V1.2 (1 agent)
+
+- [ ] **T32** — Sur le modèle de T17 : passe de bout en bout sur F99 à F129 et F01, F20, F23 ; table de traçabilité exigence → test dans une section « Recette V1.2 » ; chaque message du protocole a un test d'intégration ; non-régression des mesures V1.1 ; mesures nouvelles (critères de T18 à T22 refaits sur le produit, mémoire du client en partage, charge du serveur avec vidéo) ; essais à la main de la liste ci-dessous, avec Bastien pour Windows ; mise à jour de `README.md` (versions de système, débit sortant du serveur, autorisations macOS) et de `docs/PROTOCOL.md` (état d'implémentation).
+
 ## Boucle de travail
 
 Le chef d'orchestre (session principale) ne code pas les tâches lui-même :
@@ -373,6 +573,48 @@ Le chef d'orchestre (session principale) ne code pas les tâches lui-même :
 - **T17** — Essais à la main non faits (MCP dans Claude Code, bot avec un vrai fournisseur) : notés non vérifiés dans la recette.
 - **T17** — Test de charge relancé par le chef d'orchestre après fusion, serveur démarré par le test avec le fichier version 2 : 50 clients, 0 perte sur 337 500 trames, médiane 0,79 ms, p95 1,91 ms, pic mémoire 44,9 Mio.
 
+### V1.2 — choix de `SPEC-V1.2.md`
+
+- **Push-to-talk** — Au choix avec l'activation vocale, touche librement configurable, sans combinaison : c'est le réglage attendu par les joueurs, et une seule touche se lit sans rien avaler.
+- **Lien d'invitation** — Adresse et empreinte, jamais de secret : tout membre peut le donner, et il supprime l'alerte de première connexion. Les invitations à jeton attendront.
+- **Micro coupé par un admin** — Fait par le serveur et conservé : une reconnexion ne le lève pas.
+- **Déplacement** — Vers n'importe quel canal vocal, réservé compris : c'est un geste d'admin. Le membre déplacé y est invité, pour le vocal seulement.
+- **Pas de casque coupé par le serveur** — Sortir quelqu'un du vocal fait le même travail.
+- **Mentions** — `@pseudo` et `@tous` (admins) ; pastille, surlignage et son ; pas de notification système.
+- **Partage d'écran** — Relayé par le serveur, 3 par canal, un seul regardé à la fois, 1080p au minimum, avec le son, droit réglable par canal.
+- **Réduction de bruit** — Trois niveaux, « Avancée » retirable ; test du micro par enregistrement de 20 s au plus, pour éviter le larsen d'une écoute en direct.
+- **Linux** — Pas développé, mais chaque fonction propre à un système passe par un trait.
+
+### V1.2 — choix techniques
+
+Deux études indépendantes (Fable et Opus), mêmes conclusions sauf mention.
+
+- **Protocole version 3** — `ChannelKind`, `ChatMessage`, `VoiceState` et la signalisation changent de forme : client et serveur se mettent à jour ensemble, comme en V1.1.
+- **H.264 sans images B** — Seul codec avec encodeur et décodeur matériels sur Mac et PC, et lu par tous les navigateurs (client web V2). AV1 n'a pas d'encodage matériel répandu, VP8 est logiciel seulement.
+- **Encodeurs du système** — VideoToolbox et Media Foundation dans le produit : coût processeur presque nul pendant un jeu, brevets couverts par Apple et Microsoft. Les études divergeaient (Fable : OpenH264 logiciel partout, plus simple à tester) ; retenu : OpenH264 compilé pour les tests seulement, et binaire Cisco en repli si Media Foundation échoue en T21. Validé par Bastien le 29/11/2026, à confirmer par les mesures de T21.
+- **Seconde session WebRTC** — Mesuré : le SDP de la voix fait 49 106 octets pour 50 pistes, pour une limite de 49 152. La vidéo va donc dans une session à part, qui ne renégocie jamais la voix.
+- **Pistes de réception fixes** — Un seul partage regardé à la fois : le spectateur propose une piste vidéo et une piste audio, et le serveur en change la source. Aucune renégociation pour basculer. À confirmer en T19.
+- **Pas de simulcast** — 3 partages et quelques spectateurs : le partageur s'adapte à son lien montant.
+- **str0m reste en 0.26.0** — Dernière version ; H.264, NACK, RTX, estimation de bande passante et demande d'image clé y sont.
+- **Relais d'écran dans sa propre tâche** — La vidéo ne retarde jamais la voix.
+- **GPUI reste en 0.2.2** — `surface` n'existe que sur macOS ; sous Windows, le moteur DirectX ne dessine pas les surfaces, sur la branche `main` de Zed non plus. Windows passe par une image remplacée à chaque trame, comme le fait Zed.
+- **Images en mémoire entre les traits** — Une copie de 3 à 8 Mo par image garde les traits simples et testables ; le partage de textures attendra une mesure qui le demande.
+- **`screencapturekit` 12.0.0 et sélecteur du système** — Écran, fenêtre, son et curseur dans un crate actif ; le sélecteur évite d'en construire un. Partager demande donc macOS 14.
+- **`windows-capture` 2.0.1 et sélecteur maison** — Le sélecteur de Windows ne rend pas la fenêtre choisie, dont il faut le processus pour capturer son son.
+- **Son d'une application** — ScreenCaptureKit et bouclage WASAPI par processus : le système retire lui-même la voix de Disvoice. Sous Windows, il faut la build 20348, donc Windows 11.
+- **Son du partage en Opus stéréo à 128 kbit/s** — Piste à part, volume à part, sans annulation d'écho ni réduction de bruit.
+- **Débits** — 4 Mbit/s visés et 6 au plus à 30 images par seconde, 6 et 8 à 60 ; plafond du serveur à 8 Mbit/s par défaut, réglable.
+- **60 images par seconde** — Avec un encodeur matériel seulement, et si les prototypes le tiennent.
+- **Mentions résolues par le serveur** — Le client envoie du texte ; un seul endroit décide, et le MCP comme le bot en profitent. (Fable proposait une liste envoyée par le client et vérifiée.)
+- **Coupure du micro** — Elle porte sur la voix ; le son d'un partage s'arrête en arrêtant le partage. Conservée par clé publique, hors du fichier miroir : c'est de la modération courante, pas de la configuration.
+- **Droit de partager dans `ChannelKind`** — Un canal texte ne peut pas porter ce réglage.
+- **DeepFilterNet par libDF épinglé sur un commit** — La version de crates.io date de 2022. Projet en sommeil depuis 2023 : c'est pourquoi il est derrière une feature et un trait.
+- **Touche globale en écoute passive** — `CGEventTap` en écoute seule sur macOS, Raw Input sous Windows (scrutation du clavier en repli). `global-hotkey` avale la touche et ignore la souris ; `rdev` n'est plus publié depuis 2023.
+- **Schéma d'URL sous Windows** — GPUI n'y transmet pas les URL : le client s'inscrit dans `HKCU` au lancement, et une seconde instance passe le lien à la première.
+- **Crate `platform`** — Les appels système et leur `unsafe` y sont enfermés ; les traits restent dans `client-core`.
+- **Mémoire du client** — 150 Mo hors partage, 300 Mo en partageant ou en regardant : une image 1080p pèse 8 Mo.
+- **Signature ad hoc gardée** — Pas de Developer ID pendant le POC ; l'effet sur les autorisations macOS est mesuré en T20 et documenté.
+
 ## Ce qui ne pourra pas être vérifié automatiquement
 
 - La qualité audio à l'oreille et la latence bouche-oreille réelle (seul le délai logiciel est mesuré).
@@ -393,6 +635,21 @@ V1.1 :
 - La durée de la sauvegarde sur une base réelle : mesurée une fois en T17 sur une base synthétique (100 000 et 1 000 000 de messages), pas en continu.
 - L'écho d'un son d'interface dans un vrai micro sur haut-parleurs.
 - Le code d'erreur `internal` (panne de la base) : aucun test ne la provoque.
+
+V1.2, à tester à la main :
+
+- Tout le client sous Windows, sur la machine de Bastien : capture d'un écran et d'une fenêtre, son de la seule application, affichage, touche globale, lien cliqué. La CI ne prouve que la compilation.
+- Le partage sous Windows 10 (sans son) et sur une seconde marque de carte graphique : non couverts par une seule machine.
+- La qualité du partage à l'œil : texte lisible, fluidité à 30 et 60 images par seconde, décalage entre l'image et le son, plein écran.
+- Ce que le partage coûte au jeu partagé, en images par seconde.
+- Le son du partage : bonne application capturée, voix de Disvoice absente, pas d'écho chez un spectateur sur haut-parleurs.
+- La touche de push-to-talk dans de vrais jeux en plein écran, avec un jeu lancé en administrateur et sous anti-triche (Vanguard, EAC, BattlEye) ; les boutons latéraux de plusieurs souris.
+- Les autorisations macOS (partage, surveillance des saisies) : première demande, refus, et tenue après une mise à jour avec la signature ad hoc.
+- Le lien d'invitation cliqué depuis un navigateur et une messagerie, application ouverte ou fermée, sur les deux systèmes.
+- DeepFilterNet à l'oreille, et le ressenti de sa latence ; « Tester mon micro » avec un vrai micro.
+- Le débit sortant d'un vrai serveur sur une connexion domestique, avec plusieurs spectateurs par Internet.
+- La lecture du flux H.264 par un vrai navigateur (client web V2) : non vérifiée en V1.2.
+- Le rendu GPUI des nouveaux écrans : sélecteur, vidéo, autocomplétion, menu de modération, pastilles.
 
 ## Recette V1
 
