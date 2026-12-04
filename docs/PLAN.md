@@ -230,18 +230,43 @@ Les choix techniques viennent de deux études indépendantes (un agent Fable, un
 
 ### Reprise — état au 04/12/2026
 
+Le travail est en pause à la demande de Bastien. **Commencer par vérifier T26, puis relire et vérifier T27.**
+
 | Tâche | État | Où |
 | --- | --- | --- |
 | T19, T22, T23, T24, T25 | cochées | `main` |
+| T26 | implémentée, relue par un agent indépendant, corrigée ; **pas vérifiée par le chef d'orchestre**, les corrections ne sont pas relues | branche `v1.2/t26` (poussée, commit `bd5ffc9`, partie de `9249b40`, avant T25), worktree `.claude/worktrees/t26` |
+| T27 | implémentée par l'agent, **ni relue ni vérifiée** | branche `v1.2/t27` (poussée, partie de `c9d2365`), worktree `.claude/worktrees/t27` |
 | T21 | relu, corrigé, compilé et lancé (`--help`) par la CI ; **mesures à faire par Bastien** | `proto/v1.2` (poussée), consignes sous T21 |
 | T18 | macOS mesuré ; mesure Windows à faire par Bastien | `proto/v1.2`, consignes sous T18 |
 | T20 | mesuré sans geste humain ; 5 essais à la main à faire par Bastien | `proto/v1.2`, consignes sous T20 |
-| T26 | en cours | branche `v1.2/t26`, worktree `.claude/worktrees/t26` |
-| T27 à T32 | pas commencées | — |
+| T28 à T32 | pas commencées | — |
 
-Ordre : T27 (après T25), T26, puis T28, T29, T30, T31, T32, dans l'ordre du tableau des étapes.
+Ordre de reprise :
+
+1. **T26** : vérification par le chef d'orchestre (diff, fmt, clippy, tests, `main` fusionnée dans la branche), décisions notées, coche, fusion dans `main`, push, et lecture du résultat de la CI (jobs `linux` et `platform-windows`, jamais lancés).
+2. **T27** : relecture indépendante du diff (sans le rapport ci-dessous), corrections, vérification, coche, fusion (après T26 : `Cargo.toml`, `Cargo.lock`, `ci.yml` et `client-core/src/lib.rs` se croisent ; T26 a déplacé `audio/input.rs` en `src/input.rs`), CI (`client-core-windows`, jamais lancé).
+3. **T28**, puis **T29** et **T30** (deux agents), **T31**, **T32**.
+4. À refaire sur une machine au repos : le test de charge de T25 avec `--screen` (une passe sur quatre a dépassé 5 ms, voir « V1.2 — en cours de route »).
 
 **Règle levée par Bastien le 29/11/2026** : une tâche peut démarrer sans attendre les mesures à la main du prototype dont elle dépend. On construit sur le choix principal ; Bastien fait tous les essais à la main (Windows T18 et T21, Mac T20, recette) en une seule séance à la fin. Les prototypes T18, T20 et T21 restent non cochés jusqu'à ses mesures, et rien de ce qui se vérifie à la main n'est déclaré vérifié. Si un essai échoue alors, le repli du tableau s'applique à la tâche concernée.
+
+**T26, rapport de l'agent (non vérifié)** :
+
+- fmt, clippy et tests annoncés verts sous macOS ; deux tests chronométrés (`software_delay_of_the_voice_chain_stays_under_80_ms`, `eight_clients_on_two_channels_pass_the_load_test`) ont échoué une fois chacun sous charge, puis passé seuls. Code Windows : typé et passé à clippy depuis macOS avec un compilateur C factice ; rien n'est lié ni lancé, ses tests n'ont jamais tourné.
+- Décisions à noter à la coche : le lien passe par des fonctions libres choisies par `#[cfg]`, sans trait (F129 : pas de trait sans faux utile) ; `audio/input.rs` déplacé en `client-core/src/input.rs` pour que `platform` se compile sans la chaîne audio, `KeyState::is_down()` public ; un lien cliqué est ignoré avec une notice si une fenêtre bloquante est ouverte ou si un ajout est déjà saisi ; un lien (cliqué ou collé) vers un serveur listé l'ouvre, ou affiche l'alerte si l'empreinte diffère, et l'empreinte connue passe toujours avant celle du lien ; adresse affichée raccourcie par le début au-delà de 60 caractères ; relâchement garanti par une relecture de l'état réel toutes les 250 ms (et de l'autorisation sous macOS) ; Windows : Raw Input inscrit seulement pendant l'écoute, modificateurs suivis côté par côté, instance unique par dossier de données, canal nommé réservé à l'utilisateur (2048 octets, lecture bornée à 2 s), accès refusé au mutex = « déjà lancé », registre réécrit seulement s'il change ; macOS : une touche caractère est apprise par son code au premier appui.
+- Fichiers hors liste : `client-core/src/input.rs`, `app/view/modal_types.rs`, `app/model/tests/invite.rs`, `tests/common/mod.rs`, `tests/invite.rs`, `platform/src/input/{keymap.rs, macos/*, windows/*}`, `platform/src/url/windows/registry.rs`, `.github/workflows/ci.yml` (job `platform-windows`).
+- Essais à la main à reporter dans la recette (T32). macOS, app de `scripts/bundle-macos.sh` : refus puis accord de « Surveillance des saisies » ; F13, « a », Maj seule et bouton latéral dans un jeu en plein écran (le jeu reçoit la touche) ; touche tenue puis écran verrouillé (micro fermé en moins d'une seconde) ; lien cliqué dans Safari, app fermée puis ouverte ; lien alors qu'un pseudo est saisi ; lien collé avec une mauvaise empreinte. Windows : valeur de `HKCU\Software\Classes\disvoice\shell\open\command` (`"<exe>" -- "%1"`) ; lien cliqué client fermé puis ouvert (un seul processus) ; deux clients avec deux `--data-dir` ; client lancé en administrateur puis lien cliqué ; push-to-talk dans un jeu ordinaire puis lancé en administrateur ; Ctrl+Alt+Suppr pendant l'appui ; Maj gauche et droite tenues, une relâchée ; « a » et « é » en AZERTY.
+
+**T27, rapport de l'agent (non vérifié)** :
+
+- fmt, clippy et tests annoncés verts, y compris `client-core` sans la feature `share` ; OpenH264 absent de `cargo tree -e normal,build` des six binaires. PSNR : 48,3 dB relevé une fois sur la mire 640x360 après pertes ; en 1080p le seuil de 30 dB passe, valeur non relevée. Débit et taille réels des images clés de VideoToolbox et Media Foundation : non mesurés.
+- **À valider par Bastien** : le son du partage regardé est ajouté, ramené en mono, à la référence de l'annulation d'écho (il n'est pas traité lui-même). Sans cela un spectateur sur haut-parleurs renverrait ce son dans le vocal ; la relecture de l'agent juge que cela frôle le « Refusé si » de T27.
+- Laissé à T31 : routage de `sdp_answer` avec `session: "screen"` dans `ServerManager`, réouverture de la session après une perte d'ICE, volume du partage conservé dans les réglages.
+- Décisions : constantes H.264 dans `crates/protocol/src/constants.rs` ; tests réseau en 1080p pour le test principal et 640x360 pour les pertes et la bascule ; `[profile.dev.package.openh264-sys2] opt-level = 3` ; lecture en paires stéréo ; une image clé entre une demi-seconde et une seconde de plafond fait baisser le débit visé (70 % à chaque fois, 30 % au plus bas, retour après 10 s).
+- Fichiers hors liste : `media/{sender,viewer,screen}.rs`, `media/tests/`, `voice/screen_transport/{tracks,transport}.rs`, `audio/{device,worker,engine}.rs`, copies des constantes côté serveur et `client-cli`, `.github/workflows/ci.yml` (contrôle d'OpenH264, job `client-core-windows`).
+- Pour T29 et T30 : traits de `disvoice_client_core::media`, tous `Send`. `ScreenSource::start(CaptureRequest, FrameSink)` pousse depuis son fil (file de 2, jamais bloquant) ; `ShareAudioSource::start(ShareAudioSink)` écrit du stéréo entrelacé à 48 kHz en `f32`, sans allocation ni verrou ; `VideoEncoder::encode` rend de l'Annex B avec SPS et PPS avant chaque IDR (VideoToolbox sort de l'AVCC : à convertir), sans image B, profil `42e01f` ; `VideoDecoder::decode`. Images en NV12 (`VideoFrame`).
+- Pour T31 : `PreparedShare::start`, puis `start_share`, puis `ScreenShare::start_sharing` après l'`ack` ; `watch_share` puis `ScreenShare::watch` ; chaque message du serveur passe par `handle_server_message` ; `frames()` rend les images ; `AudioEngine::set_share_volume`.
 
 ### Architecture V1.2
 
