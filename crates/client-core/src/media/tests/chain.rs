@@ -7,7 +7,7 @@ use tokio::sync::mpsc;
 
 use super::super::fake::{BEEP_HZ, NoShareAudio, StereoBeep};
 use super::proxy::LossyProxy;
-use super::{FULL_HD, Peer, Seen, WAIT, first_frame_of, server, small, watch_frames};
+use super::{FULL_HD, Peer, Seen, WAIT, first_frame_of, frames_until, frames_while, server, small};
 use crate::audio::codec::{STEREO_FRAME_SAMPLES, ShareAudioDecoder};
 use crate::audio::test_signals::rising_zero_crossings;
 use crate::voice::IncomingFrame;
@@ -39,8 +39,9 @@ async fn a_viewer_sees_the_shared_screen_and_hears_it_in_stereo() {
     let first = first_frame_of(&bob, 1).await;
     assert!(first.psnr > MIN_PSNR, "première image dégradée : {first:?}");
     assert_eq!(first.size, FULL_HD, "image reçue d'une autre taille");
-    let frames = watch_frames(&bob, Duration::from_secs(2)).await;
-    assert!(frames.len() >= 5, "trop peu d'images : {}", frames.len());
+    // Cinq images de suite, sans fenêtre de temps : OpenH264 logiciel en
+    // 1080p est lent sur une petite machine.
+    let frames = frames_until(&bob, 5).await;
     assert_faithful(&frames, 1);
     assert!(frames.iter().all(|frame| frame.size == FULL_HD));
     assert!(
@@ -48,8 +49,9 @@ async fn a_viewer_sees_the_shared_screen_and_hears_it_in_stereo() {
         "images dans le désordre"
     );
 
-    let packets = collect_audio(&mut audio, alice.id(), Duration::from_secs(2)).await;
-    assert!(packets.len() >= 50, "trop peu de son : {}", packets.len());
+    // Deux secondes de son (100 trames de 20 ms), le temps qu'elles
+    // arrivent.
+    let packets = audio_until(&mut audio, alice.id(), 100).await;
     let (left, right) = decode(&packets);
     let (left_hz, right_hz) = (frequency(&left), frequency(&right));
     assert!(
@@ -81,21 +83,24 @@ async fn the_image_recovers_after_five_percent_loss() {
     let _audio = bob.watch(alice.id()).await;
     first_frame_of(&bob, 1).await;
 
-    bob.proxy.as_ref().unwrap().set_loss_percent(5);
-    let lossy = watch_frames(&bob, Duration::from_secs(3)).await;
+    // Pertes jusqu'à ce que 30 paquets aient été perdus (quelques
+    // secondes à la cadence d'une machine rapide), quelle que soit la
+    // vitesse de la machine.
     let proxy = bob.proxy.as_ref().unwrap();
+    proxy.set_loss_percent(5);
+    let lossy = frames_while(&bob, |_| proxy.dropped() < 30).await;
     proxy.set_loss_percent(0);
-    assert!(proxy.dropped() > 0, "aucun paquet perdu");
-    // Le temps d'une demande d'image clé et de sa réponse.
-    tokio::time::sleep(Duration::from_secs(1)).await;
-    let after = watch_frames(&bob, Duration::from_secs(2)).await;
+    let last_lossy = lossy.last().map_or(0, |frame| frame.index);
+    // Reprise : cinq images plus récentes que la dernière vue pendant les
+    // pertes (une demande d'image clé et sa réponse).
+    let after = frames_while(&bob, |seen| {
+        seen.iter().filter(|frame| frame.index > last_lossy).count() < 5
+    })
+    .await;
 
-    // Une image décodée après une perte n'est jamais une image abîmée.
+    // Une image décodée pendant ou après une perte n'est jamais abîmée.
     assert_faithful(&lossy, 1);
     assert_faithful(&after, 1);
-    assert!(after.len() >= 5, "pas de reprise : {} images", after.len());
-    let last_lossy = lossy.last().map_or(0, |frame| frame.index);
-    assert!(after[0].index > last_lossy, "le flux n'avance plus");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -137,8 +142,10 @@ async fn a_viewer_switches_from_one_share_to_another() {
     let offer = bob.share.watch(carol.id(), decoder, sender).await.unwrap();
     assert!(offer.is_none(), "renégociation inutile : {offer:?}");
     first_frame_of(&bob, 2).await;
-    let frames = watch_frames(&bob, Duration::from_secs(1)).await;
+    let frames = frames_until(&bob, 5).await;
     assert_faithful(&frames, 2);
+    // Absence de son : fenêtre fixe d'observation (une machine lente ne
+    // peut que la rendre plus facile, pas faire échouer le test).
     let heard = collect_audio(&mut carol_audio, carol.id(), Duration::from_secs(1)).await;
     assert!(heard.is_empty(), "son d'un partage sans son");
 
@@ -154,6 +161,27 @@ async fn a_viewer_switches_from_one_share_to_another() {
         .await;
     bob.share.handle_server_message(&stopped).await.unwrap();
     assert_eq!(bob.share.watched(), None);
+}
+
+/// Attend `count` paquets de son du partage de `sharer` ; les rend dans
+/// l'ordre. Échoue après [`WAIT`].
+async fn audio_until(
+    audio: &mut mpsc::Receiver<IncomingFrame>,
+    sharer: UserId,
+    count: usize,
+) -> Vec<IncomingFrame> {
+    let mut packets = Vec::new();
+    tokio::time::timeout(WAIT, async {
+        while packets.len() < count {
+            let frame = audio.recv().await.expect("son du partage coupé");
+            assert_eq!(frame.user_id, sharer, "son d'un autre partageur");
+            packets.push(frame);
+        }
+    })
+    .await
+    .unwrap_or_else(|_| panic!("trop peu de son : {} paquets", packets.len()));
+    packets.sort_by_key(|frame| frame.rtp_time);
+    packets
 }
 
 /// Paquets de son du partage de `sharer` reçus pendant `duration`.

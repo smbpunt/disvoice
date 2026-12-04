@@ -28,8 +28,11 @@ use crate::voice::IncomingFrame;
 use crate::{ConnectRequest, Connection, Identity, KnownServers, ServerAddress, connect};
 use proxy::LossyProxy;
 
-/// Délai maximal des attentes.
-const WAIT: Duration = Duration::from_secs(20);
+/// Délai maximal des attentes de condition : large, pour qu'une machine
+/// lente ou chargée (runner de CI à 2 cœurs, OpenH264 logiciel en 1080p)
+/// mette plus de temps sans faire échouer le test. Aucune affirmation ne
+/// compte ce qui arrive dans une fenêtre de temps fixe.
+const WAIT: Duration = Duration::from_secs(30);
 
 /// Taille de la mire : 1080p, ce que vise le partage par défaut (F121).
 const FULL_HD: FrameSize = FrameSize::FULL_HD;
@@ -62,6 +65,8 @@ struct Peer {
     proxy: Option<LossyProxy>,
     /// Retard donné à chaque réponse SDP avant de la passer à la chaîne.
     answer_delay: Duration,
+    /// Instant où la dernière réponse SDP a été passée à la chaîne.
+    answered_at: Option<Instant>,
     _dir: TempDir,
 }
 
@@ -88,6 +93,7 @@ impl Peer {
             share,
             proxy: None,
             answer_delay: Duration::ZERO,
+            answered_at: None,
             _dir: dir,
         };
         peer.request(ClientMessage::JoinVoice { channel_id }).await;
@@ -207,6 +213,7 @@ impl Peer {
             );
             tokio::time::sleep(self.answer_delay).await;
             offer = self.share.handle_server_message(&answer).await.unwrap();
+            self.answered_at = Some(Instant::now());
         }
     }
 
@@ -250,24 +257,35 @@ fn seen(frame: &VideoFrame) -> Seen {
     }
 }
 
-/// Images décodées par `viewer` pendant `duration` (chaque nouvelle image
-/// publiée).
-async fn watch_frames(viewer: &Peer, duration: Duration) -> Vec<Seen> {
+/// Images montées par `viewer` (chaque nouvelle image publiée), tant que
+/// `more` le demande ; échoue après [`WAIT`]. `more` est aussi revu sans
+/// nouvelle image : il peut attendre autre chose (paquets perdus).
+async fn frames_while(viewer: &Peer, mut more: impl FnMut(&[Seen]) -> bool) -> Vec<Seen> {
     let mut frames = viewer.share.frames().expect("partage regardé");
-    let deadline = Instant::now() + duration;
+    let deadline = Instant::now() + WAIT;
     let mut seen_frames = Vec::new();
-    // `timeout_at` rend une image prête même après l'échéance : l'échéance
-    // est vérifiée à part, sinon un relecteur plus lent que le flux ne
-    // s'arrêterait jamais.
-    while Instant::now() < deadline
-        && let Ok(Ok(())) = tokio::time::timeout_at(deadline.into(), frames.changed()).await
-    {
-        let frame: Option<Arc<VideoFrame>> = frames.borrow_and_update().clone();
-        if let Some(frame) = frame {
-            seen_frames.push(seen(&frame));
+    while more(&seen_frames) {
+        assert!(
+            Instant::now() < deadline,
+            "attente trop longue : {} images vues",
+            seen_frames.len()
+        );
+        if let Ok(changed) =
+            tokio::time::timeout(Duration::from_millis(100), frames.changed()).await
+        {
+            changed.expect("fil de décodage arrêté");
+            let frame: Option<Arc<VideoFrame>> = frames.borrow_and_update().clone();
+            if let Some(frame) = frame {
+                seen_frames.push(seen(&frame));
+            }
         }
     }
     seen_frames
+}
+
+/// Attend que `viewer` ait monté `count` images ; les rend.
+async fn frames_until(viewer: &Peer, count: usize) -> Vec<Seen> {
+    frames_while(viewer, |seen| seen.len() < count).await
 }
 
 /// Attend la première image montée par `viewer`, qui doit venir du

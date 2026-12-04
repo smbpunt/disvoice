@@ -51,6 +51,65 @@ async fn listen(speaker: &mut PlaybackSource, duration: Duration) -> (Vec<f32>, 
     (left, right)
 }
 
+/// Échantillons joués (non nuls) d'un canal : sur une machine chargée, le
+/// haut-parleur de test peut manquer d'avance et rendre des zéros, qui ne
+/// disent rien du volume.
+fn played(samples: &[f32]) -> Vec<f32> {
+    samples
+        .iter()
+        .copied()
+        .filter(|sample| *sample != 0.0)
+        .collect()
+}
+
+/// Écoute jusqu'à une seconde de son joué à gauche (échantillons non
+/// nuls, accumulés sur autant de fenêtres qu'il faut) dont le niveau vérifie
+/// `wanted` ; rend les échantillons joués des deux canaux. Une fenêtre dont
+/// le niveau ne convient pas (réglage pas encore appliqué) fait repartir de
+/// zéro. Échoue après [`WAIT`] : une machine lente met plus de temps, sans
+/// fausser le niveau.
+async fn played_second(
+    speaker: &mut PlaybackSource,
+    wanted: impl Fn(f32) -> bool,
+) -> (Vec<f32>, Vec<f32>) {
+    let deadline = tokio::time::Instant::now() + WAIT;
+    let (mut left, mut right) = (Vec::new(), Vec::new());
+    while left.len() < 48_000 {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "son attendu : {} échantillons joués",
+            left.len()
+        );
+        let (window_left, window_right) = listen(speaker, Duration::from_millis(200)).await;
+        let (window_left, window_right) = (played(&window_left), played(&window_right));
+        if window_left.len() < 960 {
+            continue;
+        }
+        if !wanted(rms(&window_left)) {
+            left.clear();
+            right.clear();
+            continue;
+        }
+        left.extend(window_left);
+        right.extend(window_right);
+    }
+    (left, right)
+}
+
+/// Attend que le haut-parleur se taise, puis vérifie une seconde de
+/// silence : une absence s'observe sur une fenêtre fixe.
+async fn silence(speaker: &mut PlaybackSource) {
+    let deadline = tokio::time::Instant::now() + WAIT;
+    while !played(&listen(speaker, Duration::from_millis(200)).await.0).is_empty() {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "le partage joue encore"
+        );
+    }
+    let (left, right) = listen(speaker, Duration::from_secs(1)).await;
+    assert_eq!((rms(&left), rms(&right)), (0.0, 0.0));
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn the_watched_share_is_played_by_the_engine_at_its_own_volume() {
     let data = tempfile::tempdir().unwrap();
@@ -71,23 +130,19 @@ async fn the_watched_share_is_played_by_the_engine_at_its_own_volume() {
         .unwrap();
     bob.negotiate(offer).await;
 
-    // Le temps que le son arrive et remplisse le tampon de gigue.
-    listen(&mut speaker, Duration::from_secs(1)).await;
-    let (left, right) = listen(&mut speaker, Duration::from_secs(1)).await;
+    // Une seconde jouée au plein volume, le temps qu'elle arrive.
+    let (left, right) = played_second(&mut speaker, |level| level > 0.1).await;
     let full = rms(&left);
-    assert!(full > 0.1, "partage inaudible : {full}");
     assert!(full > 1.5 * rms(&right), "stéréo perdue");
 
     engine
         .set_share_volume(UserVolume::from_percent(50).unwrap())
         .unwrap();
-    listen(&mut speaker, Duration::from_millis(300)).await;
-    let half = rms(&listen(&mut speaker, Duration::from_secs(1)).await.0);
+    let (left, _) = played_second(&mut speaker, |level| level < 0.75 * full).await;
+    let half = rms(&left);
     assert!((half / full - 0.5).abs() < 0.15, "{half} / {full}");
 
     engine.set_mute(MuteState::Deafened).unwrap();
-    listen(&mut speaker, Duration::from_millis(300)).await;
-    let (left, right) = listen(&mut speaker, Duration::from_secs(1)).await;
-    assert_eq!((rms(&left), rms(&right)), (0.0, 0.0));
+    silence(&mut speaker).await;
     engine.stop().await;
 }

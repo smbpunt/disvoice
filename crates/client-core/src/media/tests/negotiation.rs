@@ -3,12 +3,12 @@
 //! ajoutée à une session déjà établie, et pair qui regarde et partage.
 
 use std::sync::atomic::Ordering;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use disvoice_protocol::{ClientMessage, ErrorCode, ServerMessage};
 
 use super::super::fake::{NoShareAudio, OpenH264Encoder, StereoBeep};
-use super::{CountingEncoder, Peer, WAIT, first_frame_of, server, small, watch_frames};
+use super::{CountingEncoder, Peer, WAIT, first_frame_of, frames_until, server, small};
 
 /// Qualité minimale d'une image reçue, en dB.
 const MIN_PSNR: f64 = 30.0;
@@ -90,7 +90,9 @@ async fn a_peer_watches_then_shares_and_a_sharer_starts_watching() {
         .start_share(small(), 2, Box::new(NoShareAudio), Box::new(encoder))
         .await;
     // Session établie, mais piste pas encore négociée : rien n'est encodé
-    // (l'image clé serait perdue et comptée partie).
+    // (l'image clé serait perdue et comptée partie). Fenêtre fixe
+    // d'observation d'une absence : une machine lente ne peut pas la faire
+    // échouer à tort.
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert_eq!(encoded.load(Ordering::Relaxed), 0, "image encodée trop tôt");
     bob.negotiate(offer).await;
@@ -100,8 +102,8 @@ async fn a_peer_watches_then_shares_and_a_sharer_starts_watching() {
     let first = first_frame_of(&alice, 2).await;
     assert!(first.psnr > MIN_PSNR, "{first:?}");
     assert!(encoded.load(Ordering::Relaxed) > 0);
-    let frames = watch_frames(&bob, Duration::from_secs(1)).await;
-    assert!(!frames.is_empty(), "bob ne voit plus alice");
+    // Bob voit toujours Alice.
+    let frames = frames_until(&bob, 3).await;
     assert!(frames.iter().all(|frame| frame.tag == 1));
 }
 
@@ -136,7 +138,7 @@ async fn tracks_wanted_while_an_offer_waits_leave_with_the_next_offer() {
 /// Piste de réception ajoutée à une session déjà établie : le serveur y
 /// relaie dès sa réponse, que str0m jette tant qu'elle n'est pas appliquée.
 /// Réponse retardée de 100 ms : la première image montrée part d'une image
-/// clé (fidèle) et arrive en moins d'une seconde.
+/// clé (fidèle) et arrive vite après l'application de la réponse.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_track_added_to_an_open_session_shows_a_keyframe_quickly() {
     let data = tempfile::tempdir().unwrap();
@@ -154,13 +156,21 @@ async fn a_track_added_to_an_open_session_shows_a_keyframe_quickly() {
         .unwrap();
 
     bob.answer_delay = Duration::from_millis(100);
-    let start = Instant::now();
     let _audio = bob.watch(alice.id()).await;
     let first = first_frame_of(&bob, 1).await;
-    let elapsed = start.elapsed();
+    // Exigence : l'image arrive vite une fois la réponse appliquée, sans
+    // attendre de relances. Mesuré depuis l'application de la réponse
+    // (retard de 100 ms et allers-retours exclus) : environ 0,2 s au repos,
+    // jusqu'à 1,4 s relevé sur les seuls cœurs basse consommation avec les
+    // autres tests en parallèle (encodage et décodage logiciels). Borne à
+    // 2 s : la marge d'une machine lente, sous ce que coûteraient plusieurs
+    // relances périodiques du serveur (une toutes les 500 ms). La demande
+    // faite dès la réponse est prouvée à part, sans horloge
+    // (`an_answer_applied_before_the_first_keyframe_asks_for_one`).
+    let elapsed = bob.answered_at.expect("réponse appliquée").elapsed();
     assert!(first.psnr > MIN_PSNR, "première image abîmée : {first:?}");
     assert!(
-        elapsed < Duration::from_secs(1),
-        "première image après {elapsed:?}"
+        elapsed < Duration::from_secs(2),
+        "première image {elapsed:?} après la réponse"
     );
 }
