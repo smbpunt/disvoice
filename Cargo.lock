@@ -1866,11 +1866,13 @@ name = "disvoice-platform"
 version = "0.2.0-beta.1"
 dependencies = [
  "disvoice-client-core",
+ "disvoice-protocol",
  "objc2-core-foundation",
  "objc2-core-graphics",
  "thiserror 2.0.21",
  "tracing",
  "windows 0.62.2",
+ "windows-core 0.62.2",
 ]
 
 [[package]]

@@ -15,4 +15,6 @@
 #![deny(clippy::undocumented_unsafe_blocks)]
 
 pub mod input;
+#[cfg(feature = "share")]
+pub mod share;
 pub mod url;

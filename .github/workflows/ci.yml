@@ -165,18 +165,22 @@ jobs:
       - name: Tests disvoice-platform
         run: cargo test -p disvoice-platform --locked
 
-  # Code Windows de `disvoice-platform` (Raw Input, registre, canal nommé) :
-  # le crate se passe de la chaîne audio, donc ni meson, ni ninja, ni
-  # libclang. Le client complet est compilé par le job `windows` de
-  # `release.yml`.
+  # Code Windows de `disvoice-platform` (Raw Input, registre, canal nommé),
+  # sans puis avec la feature `share` (capture, codecs Media Foundation et
+  # son du partage, T30). `share` tire la chaîne audio de client-core, d'où
+  # meson, ninja, libclang et le `cp` de Git, comme `client-core-windows`.
+  # Le client complet est compilé par le job `windows` de `release.yml`.
   platform-windows:
     name: clippy et tests disvoice-platform (Windows)
     runs-on: windows-2025
+    timeout-minutes: 60
     permissions:
       contents: read
     defaults:
       run:
         shell: pwsh
+    env:
+      LIBCLANG_PATH: C:\Program Files\LLVM\bin
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -187,7 +191,11 @@ jobs:
           rustup toolchain install $env:RUST_TOOLCHAIN --profile minimal --component clippy
           rustup default $env:RUST_TOOLCHAIN
 
-      # cl.exe pour les dépendances en C de rustls (ring, aws-lc-sys).
+      - name: Dépendances système
+        run: python -m pip install --disable-pip-version-check meson ninja
+
+      # cl.exe en tête du PATH : dépendances en C de rustls (ring,
+      # aws-lc-sys), et meson ne choisit pas le g++ de MinGW.
       - uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c # v1.13.0
         with:
           arch: x64
@@ -197,11 +205,19 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Clippy
-        run: cargo clippy -p disvoice-platform --all-targets --locked -- -D warnings
+        run: |
+          $env:Path = "$env:Path;C:\Program Files\Git\usr\bin"
+          cargo clippy -p disvoice-platform --all-targets --locked -- -D warnings
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo clippy -p disvoice-platform --features share --all-targets --locked -- -D warnings
 
       # Crée la fenêtre cachée et l'écoute Raw Input sans attendre de touche.
+      # `--nocapture` : le saut du test des codecs (encodeur logiciel
+      # absent) doit se lire dans le journal.
       - name: Tests
-        run: cargo test -p disvoice-platform --locked
+        run: |
+          $env:Path = "$env:Path;C:\Program Files\Git\usr\bin"
+          cargo test -p disvoice-platform --features share --locked -- --nocapture
 
   # Le codec de test du partage d'écran (OpenH264, compilé depuis ses
   # sources, C++ sous MSVC) doit compiler sous Windows, où les tests de
