@@ -114,7 +114,7 @@ Ce qui n'est pas listé ici n'est pas dans la V1.
 
 ## Spécifications fonctionnelles V1.1
 
-La V1.1 s'ajoute à la V1. Les choix fonctionnels viennent de `SPEC-V1.1.md` ; le découpage en tâches est dans [PLAN.md](PLAN.md).
+La V1.1 s'ajoute à la V1. Les choix fonctionnels viennent de `SPEC-V1.1.md` ; le découpage en tâches est dans [HISTORIQUE.md](HISTORIQUE.md).
 
 ### Exigences V1 modifiées
 

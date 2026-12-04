@@ -1,6 +1,6 @@
 # Disvoice
 
-Serveur vocal self-hosted (Rust). Spec : `docs/SPEC.md`. Architecture, tâches et boucle de travail : `docs/PLAN.md`.
+Serveur vocal self-hosted (Rust). Spec : `docs/SPEC.md`. Architecture, tâches en cours et boucle de travail : `docs/PLAN.md`. Tâches terminées : `docs/HISTORIQUE.md`. Décisions et mesures : `docs/DECISIONS.md`. Essais à la main : `docs/ESSAIS.md`. Recettes : `docs/RECETTE.md`.
 
 ## Commandes
 

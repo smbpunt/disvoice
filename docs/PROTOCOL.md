@@ -459,7 +459,7 @@ Pendant l'authentification, toute erreur est suivie de la fermeture de la connex
 
 Le protocole ci-dessus (version 3, V1.2) est implémenté par le serveur : connexion, authentification et jeton admin, catégories et canaux, débit, historique, accès et droit de partager par canal, chat, non-lus et mentions, modération, débannissement et administration, modération vocale (coupure, déplacement, sortie, invité d'un canal réservé), configuration en TOML, vocal (présence, relais WebRTC, renégociation, `speaking_changed`), partages d'écran (annonce, arrêts, spectateurs, limites, relais de la session `screen` et plafond de débit), cadence par session. `client-core` implémente tout sauf la session `screen` (T27, voir la dernière section). Le MCP et le bot passent par `client-core` et n'ajoutent aucun message.
 
-Chaque requête, chaque message du serveur et chaque code d'erreur a un test d'intégration contre un vrai serveur (`crates/server/tests`, `crates/client-core`), avec deux exceptions : le serveur n'envoie jamais `ice_candidate` (il est ICE-lite et annonce son candidat dans le SDP), et `internal` ne se produit que sur une panne de la base. La table message → test est dans la recette V1.1 de [PLAN.md](PLAN.md).
+Chaque requête, chaque message du serveur et chaque code d'erreur a un test d'intégration contre un vrai serveur (`crates/server/tests`, `crates/client-core`), avec deux exceptions : le serveur n'envoie jamais `ice_candidate` (il est ICE-lite et annonce son candidat dans le SDP), et `internal` ne se produit que sur une panne de la base. La table message → test est dans la recette V1.1 de [RECETTE.md](RECETTE.md).
 
 Historique des versions :
 
@@ -502,7 +502,7 @@ Côté serveur, tout le protocole de la V1.2 est livré. Côté client, `client-
 
 Le push-to-talk (F99–F103), le lien d'invitation (F104–F107), la réduction de bruit (F126–F128) et l'autocomplétion (F113) ne changent rien au protocole : le lien est fabriqué par le client avec l'adresse et l'empreinte qu'il connaît.
 
-Points tranchés par le prototype de relais (T19, voir « V1.2 — mesures des prototypes » de [PLAN.md](PLAN.md)) :
+Points tranchés par le prototype de relais (T19, voir « V1.2 — mesures des prototypes » de [DECISIONS.md](DECISIONS.md)) :
 
 - Pistes de réception proposées par le client, dont le serveur change la source sans renégocier : confirmé (aussi avec des horloges RTP différentes par partageur). Le repli `share_track` est inutile et n'existe pas.
 - Mode de str0m pour la vidéo : par trames, comme l'audio.

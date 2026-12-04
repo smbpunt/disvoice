@@ -1,0 +1,300 @@
+# Disvoice — Décisions et mesures
+
+Décisions prises en cours de route et mesures des prototypes, par version. À consulter au besoin ; chaque nouvelle décision s'écrit ici. Le travail en cours est dans [PLAN.md](PLAN.md).
+
+## V1 — en cours de route
+
+- **T1** — Nom et mot de passe du serveur : lus dans le TOML au premier démarrage seulement, ensuite la base fait foi (les admins les changent depuis le client). Ports, maximum d'utilisateurs, débit par défaut et admins sont relus à chaque démarrage.
+- **T1** — Pseudo unique sans tenir compte de la casse. Une seule session par identité : une nouvelle connexion remplace l'ancienne.
+- **T1** — Limite par IP : 5 échecs par minute. Pas de message de débannissement (absent de la spec).
+- **T1** — Les admins listés dans le TOML restent admins, même après une rétrogradation depuis le client.
+- **T2a** — Ses propres messages ne comptent pas comme non-lus. Un admin ne peut ni s'expulser ni se bannir lui-même. Expulser un utilisateur hors ligne répond `not_found`. Personne ne modifie le message d'un autre, admin compris.
+- **T2b** — Taille maximale d'un SDP portée de 16 à 48 Kio : une piste par participant, un canal doit pouvoir tenir 50 personnes.
+- **T2b** — Débit par canal (F26) : le client encode au débit du canal, le serveur ne l'impose pas (il ne décode pas l'Opus). Serveur en ICE-lite, Opus seul.
+- **T2b** — L'adresse UDP annoncée est l'adresse d'écoute ; derrière un NAT ou dans Docker il faut une adresse publique dans la config (traité en T3b).
+- **T3a** — Annulation d'écho : AEC3 de WebRTC (crate `webrtc-audio-processing`, build embarqué). Compiler le client demande donc `meson`, `ninja` et `cmake` (pour libopus) ; le serveur n'en dépend pas.
+- **T3a** — Activation vocale : seuil de -50 dBFS par défaut, maintien de 300 ms ; seules les trames où l'on parle sont encodées et envoyées. Rééchantillonnage par interpolation linéaire.
+- **T3b** — Nouveau champ `[network] public_audio_address` (ou variable `DISVOICE_PUBLIC_AUDIO_ADDRESS`) : adresse annoncée pour l'audio, obligatoire sous Docker.
+- **T3b** — Le mot de passe serveur n'est jamais écrit sur le disque côté client. Pas de reconnexion automatique après expulsion, bannissement, session remplacée, mauvais mot de passe ou pseudo pris.
+- **T3b** — Test de charge mesuré le 27/11/2026 (50 clients, 5 canaux, 5 locuteurs par canal, 30 s) : 0 perte, p95 du relais < 3 ms, mémoire serveur 43 Mio en natif et 28 Mio sous Docker. Image Docker : 15,9 Mo (arm64).
+- **T4** — GPUI retenu (`gpui` 0.2.2 de crates.io, feature `runtime_shaders` pour ne pas dépendre de la toolchain Metal de Xcode), pas de bascule sur Iced. La logique d'écran vit dans `client-core/src/app/` ; `crates/client` ne fait que dessiner.
+- **T4** — Saisie sur une ligne (Entrée envoie), historique plus ancien chargé par un lien, dates au format `jj/mm/aaaa hh:mm` en heure locale, retrait d'un serveur de la liste possible.
+- **T5** — Le micro est ouvert en vocal, et aussi pendant que l'écran des réglages est affiché (pour l'indicateur de niveau, F20) ; hors vocal rien n'est envoyé. L'état micro/casque coupé est persisté avec les réglages.
+- **T5** — Les utilisateurs qui parlaient déjà quand on se connecte ne sont marqués qu'à leur prochaine prise de parole (le protocole ne le transmet pas dans `welcome`). Suppression et expulsion passent par une confirmation.
+- **Étapes 2 et 3** — Les deux agents en parallèle travaillent chacun dans un worktree git ; le chef d'orchestre fusionne leurs diffs avant vérification.
+
+## V1.1 — choix de `SPEC-V1.1.md`
+
+- **Historique** — Réglage par canal, « depuis l'arrivée » par défaut, y compris pour les canaux existants : un nouveau venu ne lit pas ce qui s'est dit avant lui.
+- **Non-lus** — Les messages antérieurs à l'arrivée ne comptent jamais : c'est la correction du bug où un nouveau voyait tout l'historique en non-lu.
+- **Sons** — Générés dans le code et mixés localement : aucun fichier audio, aucune licence, rien d'envoyé aux autres.
+- **Page de réglages** — Une icône engrenage et une page à onglets : les petits boutons du bas ne tenaient plus.
+- **Administration et jeton admin** — Dans un menu sur le nom du serveur : ils sont propres à chaque serveur, pas à l'application.
+- **Mot de passe absent** — Message distinct du mot de passe faux, et non compté dans la limite par IP : ne rien saisir n'est pas une tentative d'intrusion.
+- **Popups** — Le clic extérieur ne ferme qu'une popup intacte, et jamais l'alerte d'empreinte : on ne perd pas une saisie ni une alerte de sécurité par un clic à côté.
+- **Retrait d'un serveur** — Confirmation demandée : l'action efface le serveur de la liste.
+- **Formulaires** — Tab, Maj+Tab et Entrée partout : comportement attendu de tout formulaire.
+- **Fichier de configuration** — Il décrit tout l'état administrable et remplace F52 : on peut le donner à un LLM pour administrer le serveur.
+- **Mot de passe hors du fichier** — Changé dans le client, ou `DISVOICE_INITIAL_PASSWORD` sur base vide : un secret ne traîne pas dans un fichier relu par un LLM.
+- **Réseau** — Dans le fichier, appliqué au redémarrage seulement : on ne change pas un port d'écoute à chaud.
+- **Identifiants stables** — Chaque canal et catégorie en porte un : un renommage ne détruit pas l'historique.
+- **Miroir** — Le fichier suit l'état et l'état suit le fichier, à chaud : une seule description du serveur, toujours à jour.
+- **Fichier invalide** — Ignoré, signalé dans les logs, jamais écrasé : l'admin garde son travail en cours.
+- **Absent = supprimé** — Avec sauvegarde de la base avant (10 gardées) : le fichier décrit l'état complet, et une erreur reste rattrapable.
+- **MCP** — Binaire stdio lancé chez l'admin, connecté par le WebSocket comme un client : les droits restent vérifiés au même endroit, et ça marche avec un serveur distant ou sous Docker.
+- **Identité dédiée du MCP** — Une identité n'a qu'une session : réutiliser celle de l'admin déconnecterait son client.
+- **`allow_deletions`** — « Appliquer » refuse toute suppression sans cette option : un LLM ne détruit rien par accident.
+- **Canal réservé aux admins** — Réglage de canal appliqué par le serveur : il sert de salon admin et de canal du bot.
+- **Bot** — Processus séparé, identité à lui : le serveur ne contacte toujours aucun service externe.
+- **Bot, un seul canal** — Il ne lit que son canal réservé et n'obéit qu'aux admins : cela limite l'injection de prompt.
+- **Bot, confirmation** — Plan posté puis réponse explicite d'un admin avant toute action destructive : un LLM ne supprime, n'expulse ni ne bannit seul.
+- **Bot, fournisseurs** — API Anthropic et API compatible OpenAI : cela couvre les services courants et les modèles locaux.
+- **Bot, clé API** — Par variable d'environnement, jamais dans un fichier ni dans les logs : c'est un secret.
+- **Bot, garde-fous** — Requêtes par minute et taille du contexte réglables : le coût reste borné.
+- **Périmètre** — Le MCP admin et le bot admin unique entrent ; les bots non admins restent dehors.
+
+## V1.1 — choix techniques
+
+- **Protocole version 2** — `ChannelInfo` change de forme : un client V1 reçoit `unsupported_version`, client et serveur se mettent à jour ensemble.
+- **Plancher d'historique** — « Depuis l'arrivée » se mesure par l'identifiant du dernier message existant à la création de l'utilisateur, pas par la date : les identifiants croissent toujours, une horloge peut reculer.
+- **Canal réservé invisible** — Une requête d'un membre sur un canal réservé répond `not_found`, pas `forbidden` : le canal n'existe pas pour lui.
+- **Diffusions filtrées dans le registre** — Chaque diffusion porte une portée et le registre décide par destinataire avec les fonctions de `rights` : un seul endroit, impossible d'oublier un filtre dans un module.
+- **`view_refreshed`** — Quand ce qu'une session a le droit de voir change (rôle, canal rendu public), elle reçoit un état complet : pas de message dédié pour les non-lus et les présences à rattraper.
+- **Sons** — Deux sons (entrée, sortie), aucun pour les présents à mon arrivée ni au retour automatique après une coupure : un son signale un mouvement, pas un état.
+- **Journaux dans le client** — Lecture de la fin du fichier pendant que l'onglet est ouvert : même source que « Ouvrir le fichier », pas d'état global ni de dépendance en plus dans `client-core`.
+- **Entrée dans l'onglet Identité** — Elle ne valide rien : il y a deux actions (exporter, importer), à l'utilisateur de choisir.
+- **Focus** — L'ordre des champs vit dans le modèle, et le champ actif envoie son nom avec Tab : le modèle ne sait pas où l'utilisateur a cliqué.
+- **Moteur de configuration dans le serveur** — Module `config/` pur, pas un crate à part : seul le serveur analyse et applique, le MCP et le bot envoient du TOML par le protocole.
+- **`toml_edit`** — Pour réécrire le fichier en gardant commentaires et mise en forme ; régénérer le fichier les perdrait.
+- **Identifiant stable = identifiant de la base** — Écrit par le serveur dans le fichier : déjà unique, aucune colonne en plus.
+- **`config_version = 2`** — Un fichier V1 n'est jamais appliqué : « absent = supprimé » effacerait tous les canaux créés depuis le client.
+- **Bannissements avec date de fin** — Le fichier porte une date absolue, pas une durée : une durée relue repartirait de zéro à chaque application.
+- **Admins et bannissements par clé publique** — Tables `admin_keys` et `bans` indexées par la clé : on peut déclarer admin ou bannir une identité jamais connectée (la clé du MCP est ajoutée avant sa première connexion).
+- **Fin des « admins du TOML toujours admins »** (décision T1) — La liste du fichier est le miroir des rôles : rétrograder depuis le client retire la clé du fichier.
+- **Dernier admin** — Un plan ou un fichier qui retire le dernier admin est refusé : le jeton du premier démarrage ne sert qu'une fois.
+- **Maximum d'utilisateurs et débit par défaut en base** — Ils changent à chaud ; `Context.config` ne garde que le réseau.
+- **Surveillance par scrutation** — Taille, date puis empreinte toutes les 2 secondes, sans crate : fiable sur un volume Docker et avec les éditeurs qui remplacent le fichier, là où `notify` ne l'est pas.
+- **Deux lectures identiques** — Un contenu n'est appliqué qu'une fois stable : un fichier à moitié écrit ne supprime rien.
+- **Dernière version synchronisée gardée** — Un changement du fichier est sa différence avec cette version : corriger un fichier invalide n'annule pas ce que les clients ont fait entre-temps.
+- **Écriture atomique** — Fichier temporaire puis renommage : personne ne lit un fichier tronqué.
+- **Sauvegarde par `VACUUM INTO`** — Copie cohérente en mode WAL, en une instruction ; copier le fichier de la base ne le serait pas.
+- **Application en une transaction** — Les écrivains acceptent la transaction de l'appelant : un plan s'applique en entier ou pas du tout.
+- **Révision** — SHA-256 de la forme canonique de l'état, vérifiée par `plan_config` et `apply_config` : un TOML lu avant un changement ne l'écrase pas.
+- **Réseau en lecture seule par le protocole** — `[network]` ne se change que dans le fichier sur le serveur : un LLM ne rend pas le serveur injoignable.
+- **TOML borné à 32 Kio** — Il passe dans une trame de 64 Kio, échappement JSON compris.
+- **Signal au miroir** — Une fonction pure au `match` exhaustif sur `ClientMessage` dit si une requête touche la configuration : un nouveau message ne peut pas être oublié.
+- **Feature `audio` de `client-core`** — Le MCP et le bot se compilent sans cpal, Opus ni meson, et le bot tient dans une image musl.
+- **Moteur d'outils dans `client-core`** — Module `admin_tools`, pas un crate à part : c'est de la logique cliente, et deux binaires seulement s'en servent.
+- **`rmcp`** — SDK Rust officiel de MCP, transport stdio : il suit les évolutions du protocole MCP.
+- **`schemars`** — Un seul schéma d'arguments par outil, pour le MCP et les deux fournisseurs.
+- **`reqwest` avec rustls** — Client HTTP en flux pour les fournisseurs, racines de certificats embarquées pour l'image `scratch`.
+- **Clients LLM maison** — Un trait `LlmProvider` et deux implémentations fines, analyseur SSE pur : deux formats seulement, et le faux fournisseur de test est trivial.
+- **Confirmation par code** — Le bot donne un code, l'admin répond « confirmer CODE », et c'est le code du bot qui vérifie : le LLM ne décide jamais qu'une confirmation a eu lieu.
+- **Éditions du bot** — Au plus une par seconde : la cadence d'une session est de 10 trames par seconde.
+
+## V1.1 — en cours de route
+
+- **T7** — À chaud, le registre reçoit la nouvelle disposition ou le nouveau rôle avant les sorties du vocal : un membre qui perd un canal ne reçoit pas de `voice_left`, `layout_changed` ou `view_refreshed` l'efface déjà. Les admins reçoivent ce `voice_left`.
+- **T7** — Chaque disposition porte un numéro attribué dans le thread de la base ; le registre ignore une disposition plus ancienne que la sienne.
+- **T7** — Une catégorie dont tous les canaux sont réservés est cachée aux membres ; une catégorie vide reste visible. Un canal inconnu du registre n'est montré à personne.
+- **T7** — Le plancher d'historique s'applique aussi aux admins : modifier ou supprimer un message antérieur à son arrivée, en « depuis l'arrivée », répond `not_found`.
+- **T7** — `view_refreshed` est envoyé à chaque changement de rôle et aux membres qui gagnent un canal existant ; un canal nouvellement créé n'en déclenche pas.
+- **T7** — Seul `join_voice` vérifie l'accès au canal ; le reste de la signalisation vocale n'agit que sur la place de la session.
+- **T8** — Mes sons viennent de mon geste (rejoindre, raccrocher), pas des présences diffusées : être expulsé ou voir son canal supprimé ne joue pas de son de départ. Le son d'entrée part au clic.
+- **T8** — Un nouveau son remplace celui en cours. Après un départ, la sortie reste ouverte au plus 1 s pour finir le son.
+- **T8** — Par défaut : sons cochés, volume 50 %.
+- **T8** — Écho acoustique : sur haut-parleurs, l'annulation d'écho n'efface pas toujours un son court ; il peut ouvrir l'activation vocale et repartir par le micro. Non corrigé, à trancher.
+- **T9** — Un identifiant inconnu est refusé par le plan, pas par l'analyse : il faut connaître l'état. `locate` donne sa ligne pour le message d'erreur.
+- **T9** — `has_deletions` ne compte que les canaux et les catégories (perte de données) ; retirer un admin ou débannir n'en fait pas partie.
+- **T9** — Le plan refuse de retirer le dernier admin seulement si l'état courant en a un : un serveur qui attend son jeton reste modifiable.
+- **T9** — Changer le type (texte, vocal) d'un canal existant est refusé par le plan. Un canal vocal sans `bitrate_kbps` prend le débit par défaut ; `history` et `audience` sont facultatifs.
+- **T9** — `diff` ne déplace que les éléments hors de la plus longue suite déjà dans l'ordre. Après une retouche, une section créée (par exemple `[[bans]]`) se place en fin de fichier.
+- **T9, pour T13 et T14** — La base doit rendre admins et bannissements dans un ordre stable (la révision en dépend). Le miroir construit l'état avec le `[network]` du fichier, et applique `diff(dernière version synchronisée, fichier)`, jamais `Plan::new(état, fichier)`.
+- **T10** — Le menu du serveur est un menu déroulant sous son nom, que toute autre action referme. Quitter un onglet des réglages remet son état à zéro.
+- **T10** — Journaux : ligne la plus récente en haut, « Copier » copie les lignes affichées (filtrées), une ligne sans niveau prend celui de la précédente. Lecture toutes les 300 ms, à partir des 128 derniers Kio.
+- **T10** — Sans serveur, la page de réglages s'ouvre par un bouton « Réglages » de l'écran vide et de l'écran hors ligne (`main_area.rs`).
+- **T11** — Transition jusqu'à T14 : à chaque démarrage, les admins du fichier V1 s'ajoutent à la base (sans en retirer) et le maximum d'utilisateurs et le débit par défaut du fichier remplacent ceux de la base. Un admin du fichier rétrogradé depuis le client redevient donc admin au redémarrage, jusqu'à T14.
+- **T11** — Le maximum d'utilisateurs est relu en base à chaque connexion ; le changer ne déconnecte personne.
+- **T11** — `unban` passe par `Action::Moderate`. Débannir une clé non bannie répond `not_found` ; un bannissement expiré reste levable tant que sa ligne existe.
+- **T11, pour T13** — Le serveur n'envoie pas encore `default_bitrate_changed` : T13 l'ajoute aux effets de l'application d'une configuration. Aucune requête ne bannit une clé jamais vue ni ne change le maximum d'utilisateurs avant T13.
+- **T12** — Une saisie compte comme modifiée dès la première frappe, même effacée ensuite. Comptent aussi : un ajout de serveur en cours, un jeton envoyé, un renommage, un bannissement ou une confirmation ouverts dans l'administration.
+- **T12** — La confirmation du retrait d'un serveur n'a pas de champ : Entrée ne la valide pas, il faut cliquer « Retirer ». Un clic extérieur l'annule.
+- **T12** — En administration, aucun champ n'a le focus à l'ouverture ; la saisie qu'on vient d'ouvrir le reçoit. Historique et accès d'un canal se règlent par un bouton qui bascule.
+- **T13** — Sans `allow`, `apply_config` refuse tout changement qui retire quelque chose, y compris retirer un admin ou débannir. La sauvegarde, elle, n'a lieu que s'il y a perte de données (canal ou catégorie).
+- **T13** — Si le TOML commenté dépasse 32 Kio (vers 45 canaux), `get_config` rend la forme sans commentaires ; `config_too_large` seulement si elle dépasse aussi.
+- **T13** — `[network]` modifié par le protocole : `invalid_config` sans ligne. Erreur d'analyse : sa ligne, la colonne dans le message.
+- **T13** — Sauvegardes dans `<data>/backups/`, nommées `disvoice-AAAAMMJJTHHMMSS.mmmZ-NNN.sqlite`. Le maximum d'utilisateurs appliqué n'est pas diffusé : il est relu à chaque connexion.
+- **T13, pour T14** — `apply` prend un `Plan` : le miroir a besoin d'un point d'entrée qui applique des changements déjà calculés (`diff(dernière version synchronisée, fichier)`).
+- **T14** — Deux sources de configuration : le fichier miroir pour le binaire, une configuration fixe sans fichier pour les tests des autres crates (`config_version` y est facultatif). Sur le disque, un fichier sans version reste un fichier V1.
+- **T14** — Démarrage, en plus des quatre cas : base existante et fichier invalide, le serveur démarre sur la dernière version synchronisée et laisse le fichier intact ; fichier valide sans version synchronisée connue, la base fait foi et le fichier est réécrit.
+- **T14** — Base vide et fichier qui contient déjà des `id` : refusé. Fichier supprimé à chaud : réécrit depuis l'état. Changement du fichier qui vise un canal supprimé entre-temps par un client : fichier refusé en entier, comme invalide.
+- **T14** — Dernière version synchronisée gardée dans `data/disvoice.synced.toml`. Le fichier V1 est copié en `.v1` puis remplacé à la fin.
+- **T14** — `DISVOICE_INITIAL_PASSWORD` sur une base existante : ignoré, avec une ligne dans les logs ; une valeur invalide bloque le démarrage.
+- **T14** — Limite connue : un éditeur qui réenregistre un ancien contenu sans les `id` écrits par le serveur provoque une suppression suivie d'une recréation.
+- **T15** — La connexion des outils passe par `ServerManager` (reconnexion, liste des connectés tenue à jour) : aucune requête ne donne la liste des connectés.
+- **T15** — `list_users` est refusé à un non-admin d'après le rôle annoncé par le serveur : seul contrôle fait côté client, il ne donne aucun droit.
+- **T15** — `read_config` rend la révision puis le TOML intact. `serve` refuse de démarrer sans `init`. Pseudo par défaut : `disvoice-mcp`.
+- **T16** — Le contexte est formé des messages du canal reçus depuis le lancement du bot, sans relecture de l'historique au démarrage (le rôle des auteurs hors ligne est inconnu).
+- **T16** — Actions à confirmer : `apply_config` avec suppressions, `kick` et `ban`. `unban` et `apply_config` sans suppression passent directement.
+- **T16** — Code de 6 caractères, à usage unique, valable 5 minutes par défaut ; au plus 8 actions en attente. Le plan et le code sont postés dans le canal ; le LLM apprend seulement que l'action attend un admin.
+- **T16** — Au plus 8 requêtes enchaînées par tour. Canal non réservé : le bot l'explique dans le canal et ne répond pas. Expulsé ou banni, il s'arrête en erreur.
+- **T16** — Anthropic : en-tête `anthropic-version: 2026-10-21`, `max_tokens` 16 000 par défaut. OpenAI compatible : `max_tokens`, clé facultative (modèles locaux).
+- **T16** — Deux fichiers en plus de la liste (`session.rs`, `turn.rs`) pour rester sous 400 lignes. Le fournisseur scénarisé est compilé dans la bibliothèque mais ne peut pas être choisi dans la configuration.
+- **T17** — Premier démarrage : initialisation de la base et application du fichier dans une seule transaction (`provisioning/seed.rs`). Avant, un échec entre les deux laissait une base vide qui faisait ensuite foi sur le fichier.
+- **T17** — Essais à la main non faits (MCP dans Claude Code, bot avec un vrai fournisseur) : notés non vérifiés dans la recette.
+- **T17** — Test de charge relancé par le chef d'orchestre après fusion, serveur démarré par le test avec le fichier version 2 : 50 clients, 0 perte sur 337 500 trames, médiane 0,79 ms, p95 1,91 ms, pic mémoire 44,9 Mio.
+
+## V1.2 — choix de `SPEC-V1.2.md`
+
+- **Push-to-talk** — Au choix avec l'activation vocale, touche librement configurable, sans combinaison : c'est le réglage attendu par les joueurs, et une seule touche se lit sans rien avaler.
+- **Lien d'invitation** — Adresse et empreinte, jamais de secret : tout membre peut le donner, et il supprime l'alerte de première connexion. Les invitations à jeton attendront.
+- **Micro coupé par un admin** — Fait par le serveur et conservé : une reconnexion ne le lève pas.
+- **Déplacement** — Vers n'importe quel canal vocal, réservé compris : c'est un geste d'admin. Le membre déplacé y est invité, pour le vocal seulement.
+- **Pas de casque coupé par le serveur** — Sortir quelqu'un du vocal fait le même travail.
+- **Mentions** — `@pseudo` et `@tous` (admins) ; pastille, surlignage et son ; pas de notification système.
+- **Partage d'écran** — Relayé par le serveur, 3 par canal, un seul regardé à la fois, 1080p au minimum, avec le son, droit réglable par canal.
+- **Réduction de bruit** — Trois niveaux, « Avancée » retirable ; test du micro par enregistrement de 20 s au plus, pour éviter le larsen d'une écoute en direct.
+- **Linux** — Pas développé, mais chaque fonction propre à un système passe par un trait.
+
+## V1.2 — choix techniques
+
+Deux études indépendantes (Fable et Opus), mêmes conclusions sauf mention.
+
+- **Protocole version 3** — `ChannelKind`, `ChatMessage`, `VoiceState` et la signalisation changent de forme : client et serveur se mettent à jour ensemble, comme en V1.1.
+- **H.264 sans images B** — Seul codec avec encodeur et décodeur matériels sur Mac et PC, et lu par tous les navigateurs (client web V2). AV1 n'a pas d'encodage matériel répandu, VP8 est logiciel seulement.
+- **Encodeurs du système** — VideoToolbox et Media Foundation dans le produit : coût processeur presque nul pendant un jeu, brevets couverts par Apple et Microsoft. Les études divergeaient (Fable : OpenH264 logiciel partout, plus simple à tester) ; retenu : OpenH264 compilé pour les tests seulement, et binaire Cisco en repli si Media Foundation échoue en T21. Validé par Bastien le 29/11/2026, à confirmer par les mesures de T21.
+- **Seconde session WebRTC** — Mesuré : le SDP de la voix fait 49 106 octets pour 50 pistes, pour une limite de 49 152. La vidéo va donc dans une session à part, qui ne renégocie jamais la voix.
+- **Pistes de réception fixes** — Un seul partage regardé à la fois : le spectateur propose une piste vidéo et une piste audio, et le serveur en change la source. Aucune renégociation pour basculer. À confirmer en T19.
+- **Pas de simulcast** — 3 partages et quelques spectateurs : le partageur s'adapte à son lien montant.
+- **str0m reste en 0.26.0** — Dernière version ; H.264, NACK, RTX, estimation de bande passante et demande d'image clé y sont.
+- **Relais d'écran dans sa propre tâche** — La vidéo ne retarde jamais la voix.
+- **GPUI reste en 0.2.2** — `surface` n'existe que sur macOS ; sous Windows, le moteur DirectX ne dessine pas les surfaces, sur la branche `main` de Zed non plus. Windows passe par une image remplacée à chaque trame, comme le fait Zed.
+- **Images en mémoire entre les traits** — Une copie de 3 à 8 Mo par image garde les traits simples et testables ; le partage de textures attendra une mesure qui le demande.
+- **`screencapturekit` 12.0.0 et sélecteur du système** — Écran, fenêtre, son et curseur dans un crate actif ; le sélecteur évite d'en construire un. Partager demande donc macOS 14.
+- **`windows-capture` 2.0.1 et sélecteur maison** — Le sélecteur de Windows ne rend pas la fenêtre choisie, dont il faut le processus pour capturer son son.
+- **Son d'une application** — ScreenCaptureKit et bouclage WASAPI par processus : le système retire lui-même la voix de Disvoice. Sous Windows, il faut la build 20348, donc Windows 11.
+- **Son du partage en Opus stéréo à 128 kbit/s** — Piste à part, volume à part, sans annulation d'écho ni réduction de bruit.
+- **Débits** — 4 Mbit/s visés et 6 au plus à 30 images par seconde, 6 et 8 à 60 ; plafond du serveur à 8 Mbit/s par défaut, réglable.
+- **60 images par seconde** — Avec un encodeur matériel seulement, et si les prototypes le tiennent.
+- **Mentions résolues par le serveur** — Le client envoie du texte ; un seul endroit décide, et le MCP comme le bot en profitent. (Fable proposait une liste envoyée par le client et vérifiée.)
+- **Coupure du micro** — Elle porte sur la voix ; le son d'un partage s'arrête en arrêtant le partage. Conservée par clé publique, hors du fichier miroir : c'est de la modération courante, pas de la configuration.
+- **Droit de partager dans `ChannelKind`** — Un canal texte ne peut pas porter ce réglage.
+- **DeepFilterNet par libDF épinglé sur un commit** — La version de crates.io date de 2022. Projet en sommeil depuis 2023 : c'est pourquoi il est derrière une feature et un trait.
+- **Touche globale en écoute passive** — `CGEventTap` en écoute seule sur macOS, Raw Input sous Windows (scrutation du clavier en repli). `global-hotkey` avale la touche et ignore la souris ; `rdev` n'est plus publié depuis 2023.
+- **Schéma d'URL sous Windows** — GPUI n'y transmet pas les URL : le client s'inscrit dans `HKCU` au lancement, et une seconde instance passe le lien à la première.
+- **Crate `platform`** — Les appels système et leur `unsafe` y sont enfermés ; les traits restent dans `client-core`.
+- **Mémoire du client** — 150 Mo hors partage, 300 Mo en partageant ou en regardant : une image 1080p pèse 8 Mo.
+- **Signature ad hoc gardée** — Pas de Developer ID pendant le POC ; l'effet sur les autorisations macOS est mesuré en T20 et documenté.
+
+## V1.2 — mesures des prototypes
+
+Code sur la branche `proto/v1.2` (non fusionnée). Les exécutables Windows sont les artefacts du workflow « Prototypes » de cette branche.
+
+**T18 — affichage GPUI, macOS** (29/11/2026, Apple M3 Pro, macOS 27.2, écran 120 Hz, 1080p, `surface()`, 10 min par passe) :
+
+| Passe | Images produites / affichées | Images par seconde | Intervalle p95 | Processeur (un cœur) | Sans la mire générée | Mémoire résidente |
+| --- | --- | --- | --- | --- | --- | --- |
+| 30, fenêtre | 18 002 / 18 001 | 30,00 | 41,9 ms | 8,8 % | 7,6 % | 97,7 à 99,6 Mio |
+| 60, fenêtre | 36 002 / 35 996 | 60,00 | 25,2 ms | 14,9 % | 12,6 % | 93,1 à 102,3 Mio |
+| 30, plein écran | 18 001 / 17 998 | 30,00 | 41,7 ms | 9,8 % | 8,7 % | 95,5 à 99,4 Mio |
+| 60, plein écran | 36 003 / 35 995 | 59,99 | 18,5 ms | 17,5 % | 15,1 % | 97,5 à 107,5 Mio |
+
+- 60 images par seconde tenues. Le processeur dépasse 15 % en plein écran à 60 images par seconde (17,5 %, dont 2,4 points pour la mire, qui n'existe pas dans le produit). Mémoire stable ; l'empreinte avec les surfaces est de 174 Mio en fenêtre et 206 Mio en plein écran.
+- « Affichée » veut dire passée dans `render()`, pas présentée par le GPU. Mesuré sur M3 Pro, pas sur M1.
+- **Décision** : aucun repli du tableau ne s'applique à macOS (la mise à l'échelle y est faite par le GPU). 60 images par seconde restent prévues sur macOS ; le critère est refait sur le produit en T32, et si le dépassement se confirme, le levier mesuré est la copie de l'image dans le `CVPixelBuffer` (environ 3,4 points), à supprimer en passant le tampon du décodeur.
+- Compilation Windows prouvée par la CI. **Windows : non mesuré** (voir T18 dans [ESSAIS.md](ESSAIS.md)).
+
+**T19 — relais str0m** (29/11/2026, même machine, boucle locale, 3 partages à 6 Mbit/s, 10 spectateurs chacun, en même temps que les 50 clients audio ; le relais vocal du prototype est une copie réduite de celui du serveur) :
+
+| Critère | Seuil | Un processus client, 60 s et 120 s | Deux processus clients, 60 s |
+| --- | --- | --- | --- |
+| Perte audio | 0 | 0 / 675 000 et 0 / 1 350 000 | 0 / 675 000 |
+| p95 audio de client à client | < 5 ms | 2,08 et 3,41 ms | 5,10, 4,58 et 4,81 ms |
+| p95 audio interne au serveur | — | 0,59 et 0,75 ms | 0,56, 0,49 et 0,68 ms |
+| Mémoire du serveur | < 200 Mio | 98,3 et 98,5 Mio | 97,7 à 98,7 Mio |
+| Première image après `watch_share` | < 1 s | p95 538 et 549 ms | p95 549 ms |
+| SDP de la session écran | < 10 Kio | spectateur 2,5 Ko, partageur 4,8 Ko | idem |
+
+- Vidéo : 0 image perdue sur 53 640 et 107 765 ; 180 Mbit/s relayés ; bascule d'un partage à l'autre en 39 ms au p95, sans renégociation, toujours par une image clé.
+- **Critère audio** : tenu dans la configuration du test de charge (un processus). En deux processus, une passe sur trois atteint 5,10 ms, pour 3,92 et 4,26 ms en audio seul avec le même générateur. Le délai interne ne compte pas l'attente dans la socket partagée. Verdict définitif en T25, sur le vrai serveur.
+- **Points de `PROTOCOL.md` tranchés** : pistes de réception proposées par le client et source changée par le serveur sans renégocier (confirmé aussi avec des horloges RTP différentes par partageur, sauts en avant et en arrière : 0 image perdue, bascule p95 34 ms) ; mode par trames ; SDP sous 10 Kio avec un seul type de charge H.264 (108, `42e01f`) et son RTX (109). Aucun repli, `share_track` inutile.
+- **Tampon de renvoi** : 1000 paquets par piste vidéo, valeur par défaut de str0m. Tampon réduit : non mesuré.
+- **Sous pertes simulées** (une passe par taux) : à 2 %, 0,67 % d'images perdues, délai p95 68 ms ; à 5 %, 1,8 % d'images perdues, délai p95 115 ms, première image p95 865 ms et 16 spectateurs sur 30 seulement commencent par une image clé. La vidéo reprend seule ; l'audio reste à 0 perte. Une fenêtre de réordonnancement de 200 fait pire à 5 % : on garde 30.
+- **À retenir pour T23, T25 et T27** :
+  - `watch_share` part avant l'offre de la session `screen` ; le serveur demande l'image clé quand cette session est connectée, et aussi sur un PLI du spectateur. Le son du partage n'est relayé qu'après la première image clé.
+  - Le premier paquet STUN d'une adresse est routé par son nom d'utilisateur (`ufrag` du serveur), puis l'adresse est mémorisée. Le client ouvre une socket UDP par session.
+  - str0m : `clear_codecs()` puis `add_h264` (sinon 14 types de charge) ; une écriture avant `Connected` est perdue ; un `poll` après chaque écriture.
+  - Le limiteur d'images clés se réarme seulement si un spectateur attend encore. Le client envoie un PLI sur toute image non contiguë et ne décode qu'à partir d'une image clé.
+- Non mesuré : mode RTP, plafond de spectateurs, lecture par un navigateur, serveur sur une petite machine (1 ou 2 cœurs).
+
+**T22 — DeepFilterNet, macOS** (29/11/2026, Apple M3 Pro, libDF au commit `7b14b895`, modèle DeepFilterNet 3 embarqué, deux passes) :
+
+| Mesure | Critère | Résultat |
+| --- | --- | --- |
+| Temps par bloc de 10 ms, médiane | < 2 ms | 0,21 et 0,16 ms |
+| Temps par bloc, p99 | < 4 ms | 0,96 et 0,93 ms |
+| Latence ajoutée (annoncée par libDF et mesurée par corrélation) | ≤ 40 ms | 30,0 ms |
+| 5 min de silence numérique, échantillons invalides | 0 | 0 |
+| Binaire alourdi (profil `release` du projet) | ≤ 30 Mo (15 Mo à l'origine) | 25,8 Mo (20,7 Mo après `strip`, 19,2 Mo avec LTO et `strip`) |
+
+- La taille est l'écart entre l'exemple compilé avec et sans la feature ; 7,6 Mo viennent du modèle, le reste de `tract`.
+- libDF ne compile qu'avec `tract` épinglé en `=0.21.4`. Son traitement alloue à chaque bloc.
+- **Décision du 29/11/2026** : avec le critère d'origine (15 Mo), la taille était manquée et le repli s'est appliqué : T24 a livré deux niveaux (« Désactivée », « Standard ») et « Tester mon micro », sans feature `deepfilter`.
+- **Décision de Bastien le 04/12/2026** : la limite passe à 30 Mo. Tous les critères de T22 sont alors tenus sur macOS, et « Avancée » est livrée en V1.2 par la tâche T33. Le repli reste possible : F128 (client construit sans la feature).
+- Compilation Windows (MSVC) prouvée par la CI ; l'artefact `deepfilter_bench-windows` existe. Temps par bloc sous Windows : **non mesuré**, à relever par Bastien avec cet artefact pendant sa séance d'essais (commande dans la recette, T32). S'il dépasse le critère, « Avancée » est retirée du client Windows (F128).
+
+**T20 — macOS, part mesurée sans geste humain** (29/11/2026, Apple M3 Pro, macOS 27.2.1 ; pas de M1 disponible) :
+
+| Critère | Résultat |
+| --- | --- |
+| Encodage puis décodage VideoToolbox, 1080p, 5 min | 0 image perdue sur 9 000 à 30 images par seconde et sur 17 999 à 60 ; aucune image B ; délai médian 9 ms |
+| Capture de l'écran principal → affichage, 30 images par seconde | 0 perte entre capture, encodage et décodage ; délai médian 22 ms, maximum 47 ms (critère : 150 ms) |
+| Voix de Disvoice absente du son d'un écran | absente 300 s sur 300, témoin d'une autre application présent 299 s ; contrôle sans exclusion : détectée 30 s sur 30 |
+| Processeur du partageur seul (capture et encodage, 30 images par seconde, 3,8 Mbit/s) | régulation faible latence : 17,2 à 17,7 % d'un cœur (3 passes) ; régulation normale : 12,3 % (1 passe). Critère : 15 % |
+| Boucle complète (partageur, spectateur et instruments) | 20 à 30 % d'un cœur |
+| Touche globale, 200 appuis injectés, hors jeu | 200 vus, délai maximum 0,55 ms |
+| Lien ouvert par `open` | 887 ms au premier lancement, puis 286 et 320 ms ; 108 à 116 ms application déjà lancée |
+
+- Le processeur compte le processus et les services lisibles (`VTEncoderXPCService`, `VTDecoderXPCService`, `replayd`) ; `WindowServer` n'est pas lisible. Sur M1 : non mesuré.
+- **À retenir pour T29** : régulation normale de l'encodeur (sous le critère, aucune image jetée, environ 4 ms de délai en plus) ; la régulation faible latence jette des images au-delà du débit visé (4 % à 60 images par seconde, la moitié sur du bruit blanc). `minimumFrameInterval` à 1/(images par seconde + 1), sinon ScreenCaptureKit rend 29,2 images par seconde pour 30. 60 images par seconde en capture : 52,5 rendues, non démontré.
+- **Versions à épingler** : `screencapturekit` 12.0.0 (feature `macos_14_0`, pont Swift : il faut Xcode pour compiler et le rpath `/usr/lib/swift`), `objc2-video-toolbox`, `objc2-core-media`, `objc2-core-video`, `objc2-core-foundation` et `objc2-core-graphics` 0.3.2, `objc2` 0.6.5, `block2` 0.6.2.
+- Les noms de touche de GPUI dépendent de la disposition du clavier : T26 les traduit en codes de touche du système.
+- **Non mesuré**, à faire par Bastien (voir T20 dans [ESSAIS.md](ESSAIS.md)) : sélecteur du système, son d'une seule fenêtre, touche dans un jeu en plein écran, vrai clic sur un lien, autorisations après une seconde version.
+
+## V1.2 — en cours de route
+
+- **T23** — Session `screen` : tant que T25 n'a pas livré son relais, `sdp_offer`, `sdp_answer` et `ice_candidate` avec `session: "screen"` répondent `invalid_state` (fonction pure `voice_session` de `voice/requests.rs`). `watch_share` et `unwatch_share` tiennent déjà l'état des spectateurs.
+- **T23** — Déplacement : `voice_moved` part avant `voice_left` et `voice_joined`, pour que le client sache que le départ qui suit n'est pas une sortie du vocal ; il rouvre sa session par `sdp_offer`, sans `join_voice`. Déplacer vers son propre canal : `invalid_state`.
+- **T23** — Invité d'un canal réservé : tenu par le registre (`OnlineSession.guest`, filtre des diffusions) et par sa place vocale (`Seat.guest`). C'est la tâche du vocal qui décide : elle prévient le registre quand un déplacement réussi invite le membre (`GuestEntered`, avant les messages du canal) et quand l'invité part (`GuestLeft`). Il reçoit donc `view_refreshed` après `voice_moved`, et non avant comme prévu ; un déplacement refusé ne montre rien du canal. En partant, il reçoit `layout_changed` sans le canal, et non `view_refreshed` : c'est le message d'un membre dont le canal devient réservé, et il n'y a rien à rattraper.
+- **T23** — Coupures : chaque écriture en base est numérotée dans le thread de la base (`MuteRevisions`) ; le relais ignore un ordre plus ancien que le dernier appliqué et annonce lui-même `server_mute_changed`. Limite : l'état de coupure d'un utilisateur n'est connu des clients que lorsqu'il est en vocal (`voice_states`, `voice_joined`) ou quand il change (`server_mute_changed`) ; un client qui se connecte ignore qu'un utilisateur hors vocal est coupé.
+- **T23** — Le rôle qui décide de `@tous` et du droit de partager est celui du registre, pas celui de la session (qui n'apprend un changement qu'à la lecture de sa file).
+- **T23** — Mentions : au plus 100 `@` examinés par message (deux fois le plafond de mentions), pseudos mis en minuscules une fois par message et comparés sans allocation.
+- **T23** — Chat de l'invité : `forbidden` pour `send_message`, `fetch_history` et `mark_read` dans ce canal ; `edit_message` et `delete_message` d'un de ses messages restent `not_found` (il ne les voit pas).
+- **T23** — Personne ne se modère soi-même (`forbidden`) : ni se couper, ni se rétablir, ni se déplacer, ni se sortir. Un admin coupé par un autre admin ne lève donc pas sa coupure. Couper quelqu'un en vocal le fait annoncer silencieux (`speaking_changed`).
+- **T23** — La coupure n'est pas un signal au miroir (hors fichier). Le droit de partager est revérifié après chaque `start_share` et à chaque changement de rôle (rétrogradation d'un partageur dans un canal « admins »).
+- **T23** — Mentions : tous les utilisateurs connus sont candidats, connectés ou non ; un pseudo doit être suivi de la fin du texte ou d'un caractère qui n'est ni lettre ni chiffre ; le plus long pseudo l'emporte même s'il ne peut pas lire le message (personne n'est alors mentionné, pas un pseudo plus court) ; 50 utilisateurs au plus par message.
+- **T23** — `ConfigDocument` garde son contenu en boîte : avec le champ ajouté, les décisions du miroir dépassaient le seuil `large_enum_variant` de clippy.
+- **T23** — Le rendu du fichier écrit `share_max_bitrate_kbps` et le `share` de chaque canal vocal ; un fichier V1.1 sans ces champs n'est pas réécrit pour autant (même valeur par défaut des deux côtés).
+- **T24** — « Avancée » n'est pas livrée (repli de T22) : `NoiseReduction` a deux niveaux, un réglage « Avancée » ou un ancien réglage activé lu dans un fichier donne « Standard ». Le champ du fichier s'appelle `noise_reduction` ; l'ancien nom `noise_suppression` reste lu.
+- **T24** — « Tester mon micro » enregistre la voix déjà traitée (ce qui partirait) et la rejoue telle quelle. Pendant tout le test rien ne part, même en vocal. Le test est abandonné, sans relecture, dès que l'onglet audio n'est plus affiché.
+- **T24** — La touche n'est suivie que pendant que la chaîne audio tourne, en push-to-talk, avec une touche choisie. Sans touche ou sans écoute, le micro reste fermé et une consigne s'affiche : pas de retour automatique à l'activation vocale. Un refus d'écoute n'est retenté qu'à une nouvelle saisie.
+- **T24** — La touche se saisit dans la fenêtre. Un modificateur seul (Ctrl, Alt, Maj, Cmd) peut servir de touche, retenu à son relâchement ; toute combinaison est refusée ; le clic gauche ne peut pas être choisi. Les noms de touche sont ceux de GPUI : T26 les traduit en codes du système.
+- **T24** — Le maintien de 200 ms se compte en blocs de 10 ms dans le thread de traitement, sans horloge. Contrat d'`InputListener` : signaler « relâché » à toute fin ou perte d'écoute.
+- **T24** — La vraie touche globale arrive en T26 : d'ici là le push-to-talk se choisit mais s'affiche indisponible. La coupure par un admin est prioritaire dans la porte du micro, mais son branchement sur l'état du serveur (`server_mute` de T23) reste à faire en T28 (`app/model/voice.rs`).
+- **T25** — Relecture indépendante : trois défauts corrigés avant la coche. Une demande d'image clé qui ne peut pas partir (session du partageur perdue) est abandonnée au lieu de réveiller la tâche en boucle ; une image refusée ou un trou dans le flux du partageur remet ses spectateurs en attente d'image clé ; le démultiplexeur ne retient une adresse qu'après le contrôle d'intégrité du STUN par la session (16 adresses au plus par session, jamais celle d'une autre session).
+- **T25** — La session `screen` ne se ferme pas « au dernier usage » : elle reste ouverte jusqu'au départ du vocal ou à la perte d'ICE, pour regarder de nouveau sans poignée de main. Sans `watch_share`, rien n'y est relayé. **À valider par Bastien.**
+- **T25** — Plafond de débit : image et son du partage sont comptés ensemble, avec une seconde de rafale ; seul ce qui est réellement relayé est compté ; le son n'est jamais refusé (il est borné à part : 60 trames de 1 275 octets par seconde). Une image plus grosse qu'une seconde de plafond n'est jamais relayée : le partageur garde ses images clés sous une demi-seconde de plafond (contrainte pour T27, écrite dans `PROTOCOL.md`). **À valider par Bastien.**
+- **T25** — Fichiers ajoutés hors de la liste : `voice/receive.rs` (boucle de réception unique), `voice/link.rs` (partie str0m commune aux deux sessions), `voice/handle.rs` (sorti de `mod.rs`), `voice/screen/sessions.rs` (entrées/sorties, `relay.rs` reste pur) ; côté tests `screen_cap.rs` et `screen_common/`. Les constantes H.264 (108, 109, `42e01f`) existent en deux copies : T27 les met dans `crates/protocol`.
+- **T25** — Test de charge sur le vrai serveur (04/12/2026, Apple M3 Pro, boucle locale, 60 s, 50 clients audio, 3 partages à 6 Mbit/s, 10 spectateurs chacun). La machine compilait autre chose pendant les passes (charge moyenne de 5,6 à 9,4) :
+
+  | Passe | Perte audio | p95 du relais audio | Mémoire du serveur | Première image (p95) | Images perdues | Débit relayé |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | 1 | 0 / 675 000 | **7,08 ms** | 108,7 Mio | 538 ms | 0 / 53 560 | 179,5 Mbit/s |
+  | 2 | 0 / 675 000 | 2,08 ms | 104,1 Mio | 533 ms | 0 / 53 610 | 179,8 Mbit/s |
+  | 3 | 0 / 675 000 | 4,96 ms | 108,0 Mio | 519 ms | 0 / 53 766 | 180,0 Mbit/s |
+  | 4 | 0 / 675 000 | 2,70 ms | 108,4 Mio | 522 ms | 0 / 53 730 | 180,3 Mbit/s |
+
+  La passe 1 dépasse le critère de 5 ms ; les trois autres le tiennent. Deux passes d'agents le même jour : 1,53 et 1,56 ms. Décision : T25 est cochée, l'écart étant attribué à la charge de la machine (non prouvé) ; la mesure est refaite sur une machine au repos en T32, et un dépassement confirmé rouvre T25. Audio seul le même jour (passe d'agent) : p95 2,27 ms, 44,5 Mio. Taille de l'image Docker : non mesurée (aucune dépendance ajoutée au serveur, `Cargo.lock` le montre).
+- **T21** — Écarts du prototype relu : `--window-title` et `--window-pid` remplacent le numéro de fenêtre, instable ; le délai du lien n'est un critère que sur la ligne `link` (clic → fenêtre) ; une passe de capture sous 0,97 × la cadence demandée est marquée « critère non mesuré » ; « sans image B » n'est annoncé que si chaque image encodée a été lue. Le processeur est donné par `GetProcessTimes` (échantillonné au tic d'horloge) et par les cycles du processus, non convertis en pourcentage.
+- **T22, T24** — Le 04/12/2026, Bastien relève la limite de taille de T22 à 30 Mo : « Avancée » (DeepFilterNet) est livrée en V1.2. T24 reste telle que livrée (deux niveaux) ; la tâche T33 ajoute le troisième.
+

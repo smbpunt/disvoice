@@ -163,7 +163,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-Les tests d'intégration démarrent de vrais serveurs sur des ports libres. Documentation : [cahier des charges](docs/SPEC.md), [plan et recettes](docs/PLAN.md), [protocole](docs/PROTOCOL.md), [règles de code](CLAUDE.md).
+Les tests d'intégration démarrent de vrais serveurs sur des ports libres. Documentation : [cahier des charges](docs/SPEC.md), [plan](docs/PLAN.md), [décisions et mesures](docs/DECISIONS.md), [recettes](docs/RECETTE.md), [protocole](docs/PROTOCOL.md), [règles de code](CLAUDE.md).
 
 ## Limites connues
 

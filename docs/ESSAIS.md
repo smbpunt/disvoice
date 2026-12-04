@@ -1,0 +1,53 @@
+# Disvoice — Essais à la main
+
+Tout ce que Bastien doit essayer lui-même, en un seul endroit : mesures des prototypes sur ses machines, puis essais du produit. Rien de ce qui est ici n'est déclaré vérifié tant qu'il ne l'a pas fait. Les critères chiffrés et les replis sont dans le tableau « Prototypes et replis » de [PLAN.md](PLAN.md) ; les résultats entrent dans [DECISIONS.md](DECISIONS.md). La recette V1.2 (T32) complète ce fichier.
+
+Les exécutables Windows des prototypes sont les artefacts du workflow « Prototypes » de la branche `proto/v1.2`, sur GitHub.
+
+## T18 — affichage GPUI sous Windows
+
+- **BLOQUÉE** — il manque la mesure Windows, à faire par Bastien. macOS est mesuré (voir « V1.2 — mesures des prototypes » de [DECISIONS.md](DECISIONS.md)).
+  1. Télécharger l'artefact `video_view-windows` du workflow « Prototypes » (branche `proto/v1.2`, sur GitHub).
+  2. Dans le Gestionnaire des tâches, onglet « Détails », afficher la colonne « Mémoire GPU dédiée » (et « partagée » sur une carte intégrée).
+  3. Dans PowerShell, lancer les 4 passes de 10 min, fenêtre vidéo au premier plan, sans changer de bureau ni verrouiller l'écran :
+     - `.\video_view.exe --fps 30 --mode window --out t18-windows.jsonl`
+     - `.\video_view.exe --fps 60 --mode window --out t18-windows.jsonl`
+     - `.\video_view.exe --fps 30 --mode fullscreen --out t18-windows.jsonl`
+     - `.\video_view.exe --fps 60 --mode fullscreen --out t18-windows.jsonl`
+  4. Pendant chaque passe, noter la mémoire GPU de `video_view.exe` vers 30 s puis juste avant la fin.
+  5. Si le critère échoue à 30 images par seconde, relancer les deux passes à 30 avec `--resolution 720p`.
+  6. Rendre `t18-windows.jsonl` en entier, les relevés de mémoire GPU, le processeur, la carte graphique et la fréquence de l'écran.
+  - Chiffres lus dans le fichier : `fps_real`, `produced` et `displayed`, `interval_p95_ms` (< 40), `cpu_pct_one_core` (< 30), `rss_range_mib` (≤ 20), `memory_failures` (0). Un champ processeur à `null` : passe à refaire.
+
+## T20 — macOS
+
+- **BLOQUÉE** — il manque les essais à la main, à faire par Bastien sur le Mac. Le reste est mesuré (voir « V1.2 — mesures des prototypes » de [DECISIONS.md](DECISIONS.md)).
+  - Préparation, dans un checkout de `proto/v1.2` : `cargo build --release -p disvoice-platform --examples` (binaires dans `target/release/examples/`). Le terminal doit avoir « Enregistrement de l'écran » et « Surveillance des saisies ».
+  1. **Sélecteur et capture, 5 min** : `target/release/examples/macos_capture --duration 300 --interval-fps 31 --out t20_bastien.jsonl`, choisir l'écran dans le sélecteur, puis une vidéo ou un jeu en plein écran. Relever : images capturées, encodées, décodées, affichées ; attendues et rendues ; délai capture → affichage ; processeur total ; verdict du son.
+  2. **Son d'une fenêtre, 1 min** : lancer de la musique dans Musique ou Safari, puis `target/release/examples/macos_capture --duration 60 --out t20_bastien.jsonl` et choisir la fenêtre de cette application. Attendu : tonalité du processus 0/60, tonalité d'`afplay` 0/60, du son presque 60 s, verdict « son de l'application seule ».
+  3. **Touche dans un jeu en plein écran** : trouver le code avec `target/release/examples/macos_hotkey --probe --duration 30`, puis `target/release/examples/macos_hotkey --key <code> --presses 200 --out t20_bastien.jsonl` (ou `--mouse-button 3`). Dans le jeu, appuyer exactement 200 fois ; vérifier que la touche agit toujours dans le jeu. Relever : appuis vus sur 200, délai médian et maximum, nombre sous 20 ms, application au premier plan.
+  4. **Clic sur un lien** : `crates/platform/examples/macos_link_bundle.sh --version 1 --register`, puis cliquer dans Notes ou Safari sur `disvoice://exemple.org:7777?fp=` suivi de 64 caractères hexadécimaux, application fermée puis ouverte. Attendu : fenêtre de confirmation en moins de 2 s.
+  5. **Autorisations après une seconde version** (sans critère) : `open target/t20/DisvoiceT20.app`, accorder les deux autorisations, relancer ; puis `crates/platform/examples/macos_link_bundle.sh --version 2 --register` et rouvrir : noter si macOS redemande. À la fin : `crates/platform/examples/macos_link_bundle.sh --unregister`.
+  - Rendre `t20_bastien.jsonl` et les constats des essais 4 et 5.
+
+## T21 — Windows
+
+- **BLOQUÉE ensuite** — mesures à faire par Bastien sous Windows, PowerShell non élevé, dans `C:\t21\` avec les artefacts `windows_codec-windows`, `windows_capture-windows`, `windows_hotkey-windows` et `windows_link-windows` du workflow « Prototypes ». Tout s'ajoute à `t21.jsonl`, à rendre en entier avec le processeur, la build de Windows et la carte graphique.
+  - **A. Media Foundation seul** : `.\windows_codec.exe --duration 300 --out t21.jsonl`, puis la même avec `--encode-only`, puis `--fps 60 --duration 120`. Relever : « encodeur PRIS » (matériel ou logiciel), `slices.b_frames` (attendu `absent` ; `not_proven` ne prouve rien), images perdues, délais, processeur (`cpu_pct_one_core`, `cpu_pct_machine`, `cores`, `cpu_gcycles_per_s`).
+  - **B. Partageur seul** (critère : 1080p à 30 images par seconde, moins de 10 % de processeur) : `.\windows_capture.exe --list`, lancer une vidéo 1080p en plein écran, puis `.\windows_capture.exe --monitor 1 --sender-only --duration 300 --out t21.jsonl`. La vidéo doit bouger sur tout l'écran, à 30 images par seconde au moins (60 de préférence) : la capture ne livre une image que si l'écran change. Relever : `accepted_fps`, `encoded_fps`, `criterion_measured`, images jetées, processeur, `slices.b_frames`. Si la sortie dit « CRITÈRE NON MESURÉ », la passe ne compte pas : la refaire avec une source qui bouge plus.
+  - **C. Boucle avec affichage et son d'un écran** : `.\windows_capture.exe --monitor 1 --duration 300 --out t21.jsonl`. Relever : images affichées, `capture_to_render` (délai jusqu'à l'appel de dessin, pas jusqu'à l'écran), mémoire, « 1234 Hz présente 0 s », « verdict son ». Si le témoin échoue : `--witness manual`.
+  - **D. Contrôle positif du son** : `.\windows_capture.exe --monitor 1 --no-exclude --duration 60 --out t21.jsonl`. Attendu : « contrôle positif réussi ». Sans lui, C ne prouve rien.
+  - **E. Son d'une fenêtre** : une application qui joue du son, puis `.\windows_capture.exe --window-title "<partie du titre>" --duration 120 --out t21.jsonl` (ou `--window-pid <pid>`, lu dans `--list`). Attendu : « son de l'application seule ». Relever `source` et `source_pid`.
+  - **F. Coût pour le jeu** (critère : au plus 10 % d'images par seconde perdues) : noter les images par seconde du jeu pendant 60 s sans partage, puis pendant `.\windows_capture.exe --monitor 1 --sender-only --duration 120 --out t21.jsonl`.
+  - **G. Touche** (critère : 200 sur 200, moins de 20 ms) : `.\windows_hotkey.exe --probe` pour le code ; `.\windows_hotkey.exe --key 0x56 --inject 200 --out t21.jsonl` pour le délai ; `.\windows_hotkey.exe --key 0x56 --presses 200 --out t21.jsonl` avec 200 appuis dans un jeu en plein écran ; **la même dans un jeu lancé en administrateur**, sans `--inject`. Relever les appuis vus par Raw Input et par la scrutation. Ctrl+C finit l'essai avec son récapitulatif (ne pas fermer la console) ; sans aucun appui vu, l'essai s'arrête après 120 s. Dans le jeu en administrateur, seuls les comptes sont mesurables, pas le délai.
+  - **H. Lien** (critère : moins de 2 s dans l'instance déjà lancée) : `.\windows_link.exe --out t21.jsonl` dans une console, puis 5 fois `.\windows_link.exe click "disvoice://example.org:7777?fp=<64 caractères hexadécimaux>" --out t21.jsonl` dans une autre (relever `click_to_window_ms` des lignes `"test":"link"` ; la ligne `link_instance` n'est pas le critère) ; puis `.\windows_link.exe page` pour un vrai clic dans un navigateur ; à la fin `.\windows_link.exe --unregister`.
+  - **I. Windows 10**, si une machine existe : refaire A, B, C et G ; C doit annoncer un partage sans son et la vidéo doit tourner.
+  - Replis à essayer si un critère échoue : `--encoder software`, `--width 1280 --height 720`, `--cpu-input` ; `--no-audio` ; la scrutation du clavier si Raw Input rate des appuis.
+
+## T22 et T33 — DeepFilterNet sous Windows
+
+- Temps par bloc de 10 ms sous Windows : **non mesuré**. Critère : médiane < 2 ms et p99 < 4 ms. À relever avec l'artefact `deepfilter_bench-windows` ; la commande exacte est à écrire ici par T33. S'il dépasse le critère, « Avancée » est retirée du client Windows (F128).
+
+## T26 — touche globale et lien d'invitation (produit)
+
+Liste de l'agent, non vérifiée. macOS, app de `scripts/bundle-macos.sh` : refus puis accord de « Surveillance des saisies » ; F13, « a », Maj seule et bouton latéral dans un jeu en plein écran (le jeu reçoit la touche) ; touche tenue puis écran verrouillé (micro fermé en moins d'une seconde) ; lien cliqué dans Safari, app fermée puis ouverte ; lien alors qu'un pseudo est saisi ; lien collé avec une mauvaise empreinte. Windows : valeur de `HKCU\Software\Classes\disvoice\shell\open\command` (`"<exe>" -- "%1"`) ; lien cliqué client fermé puis ouvert (un seul processus) ; deux clients avec deux `--data-dir` ; client lancé en administrateur puis lien cliqué ; push-to-talk dans un jeu ordinaire puis lancé en administrateur ; Ctrl+Alt+Suppr pendant l'appui ; Maj gauche et droite tenues, une relâchée ; « a » et « é » en AZERTY.

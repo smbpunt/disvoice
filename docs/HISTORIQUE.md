@@ -1,0 +1,251 @@
+# Disvoice — Historique des tâches terminées
+
+Tâches cochées, gardées pour mémoire. Le travail en cours est dans [PLAN.md](PLAN.md), les décisions et les mesures dans [DECISIONS.md](DECISIONS.md), les recettes dans [RECETTE.md](RECETTE.md).
+
+## V1
+
+Une tâche = un agent. Les tâches d'une même étape touchent des fichiers disjoints et peuvent tourner à deux en parallèle.
+
+### Étape 1 — Socle (1 agent)
+
+- [x] **T1** — Workspace, crate `protocol` **complet** (tous les messages de la V1, vocal compris, documentés dans `docs/PROTOCOL.md`), serveur : config TOML commentée (F50–F52), schéma SQLite, écoute WebSocket TLS, authentification par défi signé, mot de passe serveur Argon2, pseudo unique (F04), jeton admin du premier démarrage (F42), limite de tentatives par IP, nombre maximum d'utilisateurs. `client-core` : identité (F02, F03), connexion, épinglage du certificat. `client-cli` : commande de connexion. Tests d'intégration serveur réel + client.
+
+### Étape 2 — Fonctions serveur (2 agents)
+
+- [x] **T2a** — Canaux, catégories, rôles, modération, chat : F10, F11, F13, F30–F35, F40 (côté serveur), F41, tableau des rôles. API correspondante dans `client-core`, commandes dans `client-cli`, tests d'intégration (dont historique conservé après redémarrage).
+- [x] **T2b** — Vocal : relais str0m dans le serveur, transport vocal dans `client-core`, présence dans les canaux vocaux (F12), débit par canal (F26), indicateur « qui parle » côté protocole (F25). `client-cli` envoie et reçoit des trames Opus synthétiques. Test d'intégration : trois clients dans un canal, chacun reçoit l'audio des deux autres.
+
+### Étape 3 — Audio client et exploitation (2 agents)
+
+- [x] **T3a** — Chaîne audio dans `client-core` : capture et lecture cpal, choix des périphériques (F22), Opus, activation vocale à seuil avec niveau du micro (F20), micro/casque coupés (F21), gain, réduction de bruit, annulation d'écho (F23), volume par utilisateur (F24), tampon de gigue adaptatif. Tests sur des signaux générés, sans carte son.
+- [x] **T3b** — Reconnexion automatique avec retour dans le canal vocal (F08), un seul canal vocal actif tous serveurs confondus (F07), multi-serveurs (F06). Dockerfile et `docker-compose.yml`. Test de charge `disvoice-cli loadtest` : 50 clients en vocal sur plusieurs canaux, 5 locuteurs par canal, mesure de la mémoire serveur et du délai de relais.
+
+### Étape 4 — Interface (1 agent à la fois)
+
+- [x] **T4** — Prototype GPUI puis coquille de l'application : fenêtre, barre latérale des serveurs (F05), ajout d'un serveur (F01), alerte d'empreinte, liste des canaux par catégories avec participants (F10–F12), vue chat complète (F30–F35, non-lus). Si GPUI bloque après un essai sérieux, basculer sur Iced et le noter ici.
+- [x] **T5** — Vocal dans l'interface : rejoindre/quitter, qui parle (F25), micro/casque (F21), réglages audio (F20, F22–F24), export/import d'identité (F03), menu admin (F13, F26, F40–F42, rôles, nom et mot de passe du serveur).
+
+### Étape 5 — Recette (1 agent)
+
+- [x] **T6** — Passe de bout en bout sur les critères de validation de la spec, corrections, README (installation Docker, lancement du client, limites connues), mise à jour de `docs/PROTOCOL.md`.
+
+## V1.1
+
+Exigences F53 à F98 de [SPEC.md](SPEC.md), F50 à F52 modifiées. Changements de protocole prévus : section « V1.1 » de [PROTOCOL.md](PROTOCOL.md).
+
+### Architecture V1.1
+
+Deux nouveaux binaires, pas de nouveau crate de bibliothèque :
+
+| Crate | Rôle |
+| --- | --- |
+| `crates/mcp` | Binaire `disvoice-mcp` : serveur MCP (stdio) au-dessus de `client-core`. |
+| `crates/bot` | Binaire `disvoice-bot` : bot LLM administrateur au-dessus de `client-core`. |
+
+- **Moteur de configuration** : une seule brique, dans le serveur. `crates/server/src/config/` est pur (format TOML, analyse, différence, plan, rendu qui garde les commentaires). `provisioning/` l'applique à la base. `mirror/` le relie au fichier. Le MCP et le bot envoient du TOML au serveur par le protocole (`get_config`, `plan_config`, `apply_config`) : ils passent donc par le même moteur et par les mêmes droits que le client.
+- **Moteur d'outils** : `client-core/src/admin_tools/`, partagé par le MCP et le bot (liste des outils, schémas, exécution).
+- **Droits** : `crates/server/src/rights.rs` reste le seul endroit qui décide, y compris qui voit un canal et quel message (canal réservé, historique « depuis l'arrivée »). Les diffusions du registre (`hub`) sont filtrées par destinataire d'après ces fonctions.
+- **`client-core` sans audio** : une feature Cargo `audio` (active par défaut) isole `audio/`, `app/` et leurs dépendances. Le MCP et le bot la désactivent.
+
+Format du fichier miroir (version 2) :
+
+```toml
+config_version = 2
+name = "Mon serveur"
+max_users = 50
+default_bitrate_kbps = 64
+admins = ["3d40…660c"]
+
+[network]            # appliqué au redémarrage seulement
+bind_address = "0.0.0.0"
+websocket_port = 7443
+audio_port = 7444
+
+[[bans]]
+public_key = "9a1f…0b02"
+expires = 2026-12-05T18:00:00Z   # absent : définitif
+
+[[channels]]         # hors catégorie
+id = 1               # écrit par le serveur, ne pas changer
+name = "accueil"
+type = "text"
+history = "since_join"   # ou "full"
+audience = "everyone"    # ou "admins"
+
+[[categories]]
+id = 1
+name = "Général"
+
+[[categories.channels]]
+id = 2
+name = "Salon vocal"
+type = "voice"
+bitrate_kbps = 64
+history = "since_join"
+audience = "everyone"
+```
+
+L'ordre du fichier est l'ordre d'affichage.
+
+### Ordre des tâches
+
+| Étape | Agent 1 | Agent 2 |
+| --- | --- | --- |
+| 6 | T7 — canaux et accès (protocole et serveur) | T8 — sons |
+| 7 | T9 — moteur de configuration (pur) | T10 — page de réglages |
+| 8 | T11 — admins et bannissements par clé, réglages à chaud | T12 — popups, formulaires, réglages de canal |
+| 9 | T13 — application de la configuration | — |
+| 10 | T14 — fichier miroir | T15 — outils d'administration et MCP |
+| 11 | T16 — bot | — |
+| 12 | T17 — recette V1.1 | — |
+
+Règles des étapes à deux agents :
+
+- chacun travaille dans un worktree git, comme aux étapes 2 et 3 ;
+- la tâche qui touche `crates/protocol` fait aussi les corrections mécaniques des `match` exhaustifs dans `client-core` (`state/`, `requests/`, `servers/`, `app/describe.rs`, `app/modal.rs`) ; l'autre tâche ne touche pas ces fichiers ;
+- seuls `Cargo.toml` (racine) et `Cargo.lock` peuvent se croiser : le chef d'orchestre les fusionne.
+
+### Étape 6 — Canaux et sons (2 agents)
+
+- [x] **T7** — Protocole version 2 et serveur : historique par canal, non-lus, canal réservé aux admins, mot de passe absent. F53–F57, F66 (code d'erreur), F67, F73–F75 côté serveur.
+  - **Protocole** (`crates/protocol`, `docs/PROTOCOL.md`) : `PROTOCOL_VERSION = 2` (`constants.rs`) ; types `HistoryMode` (`full`, `since_join`) et `ChannelAudience` (`everyone`, `admins`) dans `types/model.rs` ; `ChannelInfo` gagne `history` et `audience` ; requêtes `set_channel_history` et `set_channel_audience` ; message `view_refreshed { server: ServerSnapshot }` ; erreur `password_required`.
+  - **Migration** `0002_channel_policies.sql` : `channels.history` (défaut `since_join`), `channels.audience` (défaut `everyone`), `users.history_floor` (identifiant du dernier message existant à la création de l'utilisateur ; calculé depuis `users.created_at` pour les utilisateurs existants).
+  - **Droits** (`rights.rs`) : `Viewer { role, history_floor }`, `ChannelPolicy { audience, history }`, fonctions pures `can_see_channel`, `can_read_message`, `visible_layout`. `Action::Chat` et `Action::UseVoice` prennent la politique du canal.
+  - **Diffusion** (`hub/mod.rs`, `hub/roster.rs`) : `broadcast` prend une portée `Scope` (`Everyone`, `Channel`, `Message`) ; le registre garde un `Viewer` par session et la politique de chaque canal, et filtre par destinataire. `layout_changed` est filtré par `visible_layout`.
+  - **Chat** : `chat/mod.rs` (trois diffusions), `chat/store.rs` et `chat/rules.rs` (historique, `mark_read`, non-lus avec le plancher), `storage/sqlite/chat.rs` (`messages_before` et `unread_counts`, origine du bug des non-lus), `storage/memory/chat.rs`.
+  - **Disposition** : `layout/plan.rs` (`LayoutEdit::SetChannelHistory`, `SetChannelAudience`), `layout/request.rs`, `layout/mod.rs`, `storage/sqlite/layout*.rs`, `storage/memory/layout.rs`.
+  - **Vocal** : `voice/relay.rs` (`Notice::Everyone` devient une notice par canal), `voice/mod.rs` (diffusion, commande pour vider un canal), `voice/requests.rs` (accès vérifié).
+  - **Connexion** : `net/handshake.rs` et `server_info.rs` (`welcome` filtré : canaux, présences, non-lus) ; `auth/password.rs` (`PasswordCheck` à trois cas : accordé, absent, faux) ; `counts_as_failure` ne compte pas le mot de passe absent ; `auth/login.rs` (`LoggedIn` porte `history_floor`).
+  - **Changement de rôle** : `moderation/mod.rs` et `net/dispatch.rs` (jeton admin) envoient `view_refreshed` à la cible ; un admin rétrogradé quitte d'abord un vocal réservé.
+  - **Client (mécanique)** : `client-core/src/state/mod.rs` (`view_refreshed`, nouveaux champs), `requests/layout.rs`, `servers/policy.rs` et `servers/link/online.rs` (pas de reconnexion sur `password_required`), `app/describe.rs`, `app/modal.rs` ; `client-cli/src/channels.rs`.
+  - **Tests purs** : table des droits avec la politique de canal ; diffusion filtrée par portée ; disposition visible par rôle ; plancher d'historique et pagination ; règle des non-lus (mêmes scénarios mémoire et SQLite) ; migration 0002 sur une base V1 peuplée.
+  - **Tests d'intégration** (`crates/server/tests/`) : `history_mode.rs` (nouveau venu, pagination, mode complet, modification d'un vieux message non reçue, canaux existants en « depuis l'arrivée » après migration), `unread.rs` (un nouveau venu n'a aucun non-lu, quel que soit le réglage), `admin_channels.rs` (un membre ne reçoit rien du canal réservé : `welcome`, événements, non-lus, vocal ; `not_found` sur ses requêtes ; promotion, rétrogradation et canal qui devient réservé, à chaud), `limits.rs` (six `auth` sans mot de passe ne bloquent pas l'IP).
+  - **Dépend de** : rien.
+- [x] **T8** — Sons du canal vocal dans `client-core` et réglages. F58–F60.
+  - **Fichiers** : nouveau `client-core/src/audio/cue.rs` ; `audio/worker.rs` (`Command::Cue`), `audio/playback.rs` (mixage), `audio/settings.rs`, `audio/engine.rs` ; `app/model/voice.rs` (quel son pour quel événement), `app/runtime/audio.rs` (sortie gardée ouverte le temps du son de départ), `app/audio_prefs.rs`, `app/intent.rs`, `app/model/settings.rs`, `app/view/panel_types.rs` ; `client/src/views/settings.rs`.
+  - **Types** : `CueKind` (`Joined`, `Left`), `CueVolume` (borné), `Toggle` réutilisé. Les deux formes d'onde sont calculées une fois à la création du moteur.
+  - **Conception** : le son est ajouté au mixage par le thread de traitement, avant la référence de l'annulation d'écho, pas dans le rappel cpal.
+  - **Tests** : forme d'onde bornée et de durée attendue ; mixage sans saturation ; aucun son si case décochée ou casque coupé ; aucune trame sortante provoquée par un son (`audio/worker/tests.rs`) ; table des déclencheurs, dont « pas de son pour un autre canal » (`app/model/tests/voice.rs`) ; persistance de la case et du volume ; moteur complet contre un vrai serveur (`app/runtime/tests/voice.rs`) : un autre rejoint, je quitte et le son de départ est joué en entier.
+  - **Dépend de** : rien. Ne touche ni au protocole ni au serveur.
+
+### Étape 7 — Moteur de configuration et page de réglages (2 agents)
+
+- [x] **T9** — Moteur de configuration, logique pure. F76, F77, F51 étendue, et la partie pure de F79, F80, F83, F88.
+  - **Fichiers** : `crates/server/src/config.rs` devient `config/mod.rs` ; nouveaux `config/document.rs`, `parse.rs`, `diff.rs`, `plan.rs`, `describe.rs`, `render.rs`. Le chargeur V1 reste branché jusqu'à T14.
+  - **Types** : `ConfigDocument` (réglages, réseau, admins, bannissements, canaux, catégories), validé à la construction ; `Change`, `enum` sans joker (créer, renommer, déplacer, modifier, supprimer un canal ou une catégorie ; nom, maximum d'utilisateurs, débit par défaut ; ajouter ou retirer un admin ; bannir, débannir ; réseau modifié) ; `Plan` (changements, texte en clair, `has_deletions`) ; `ConfigRevision` (SHA-256 de la forme canonique) ; trait `MessageCounts` (nombre de messages par canal, fourni par l'appelant).
+  - **Fonctions** : `parse(texte)` avec ligne et colonne en cas d'erreur ; `diff(avant, après)`, utilisée dans les deux sens (fichier vers base, base vers fichier) ; `patch(document toml_edit, changements)` qui garde les commentaires et commente les blocs ajoutés ; `render(état)` pour un fichier neuf entièrement commenté.
+  - **Règles** : identifiant inconnu ou en double, champ `password`, `config_version` absent ou différent de 2 : fichier invalide. Retirer le dernier admin : plan refusé.
+  - **Dépendance ajoutée** : `toml_edit`.
+  - **Tests** (unitaires) : aller-retour texte, document, texte ; renommage contre suppression plus recréation ; élément sans identifiant ; identifiant inconnu ou en double ; réordonnancement ; commentaires conservés après chaque sorte de changement ; fichier généré entièrement commenté ; `password` refusé avec un message qui cite `DISVOICE_INITIAL_PASSWORD` ; dernier admin ; texte du plan (« supprime #général et ses 340 messages ») ; révision stable.
+  - **Dépend de** : T7 (types `HistoryMode`, `ChannelAudience`).
+- [x] **T10** — Page de réglages à onglets, journaux, menu du serveur. F61–F65.
+  - **client-core** : `app/panels/mod.rs` (`Panel::Settings` et `Panel::Identity` fusionnés en une page à onglets, menu du serveur), `app/intent.rs` (`SettingsTab`, filtre de niveau), `app/model/settings.rs` (micro ouvert sur l'onglet audio seulement), nouveau `app/log_view.rs` (analyse pure d'une ligne, tampon borné des 500 dernières lignes, filtre), `logs.rs`, `app/runtime/` (lecture de la fin du fichier pendant que l'onglet est ouvert), `app/view/`.
+  - **client** : `views/user_panel.rs` (engrenage à la place de `menu_row`), `views/settings.rs`, `views/identity.rs`, nouveau `views/logs.rs`, `views/channels.rs` (menu sur le nom du serveur).
+  - **Types** : `SettingsTab` (`Audio`, `Identity`, `Logs`), `LogLevelFilter`, `LogLine`.
+  - **Tests** : analyse et filtre des lignes ; tampon borné ; onglets et actions acceptées par onglet ; page accessible sans serveur ; micro ouvert sur l'onglet audio seulement ; menu du serveur (Administration pour un admin, Jeton admin pour un membre) contre un vrai serveur (`app/runtime/tests/admin.rs`) ; moteur avec un vrai fichier de journaux qui grossit.
+  - **Dépend de** : T8 (réglages des sons dans l'onglet audio).
+
+### Étape 8 — État configurable et formulaires (2 agents)
+
+- [x] **T11** — Admins et bannissements par clé publique, débannissement, réglages modifiables à chaud. F90 (côté serveur), socle de F76.
+  - **Protocole** : requête `unban { public_key }` ; message `default_bitrate_changed { bitrate }`.
+  - **Migration** `0003_keys_and_settings.sql` : table `admin_keys(public_key, added_at)` remplie depuis `users.role`, colonne `users.role` retirée ; table `bans` recréée avec la clé publique comme clé primaire ; `settings.max_users` et `settings.default_bitrate_kbps`.
+  - **Serveur** : `auth/login.rs` (`ConfigAdmin` et `effective_role` disparaissent, le rôle vient de `admin_keys` ; bannissement vérifié par clé), `net/session.rs`, `moderation/mod.rs` et `moderation/store.rs` (`unban`, bannir une clé jamais vue), `storage/sqlite/` et `storage/memory/`, `net/mod.rs` (`Context.config` ne garde que le réseau), `net/handshake.rs` et `layout/mod.rs` (débit par défaut lu en base), `hub/` (maximum d'utilisateurs modifiable), `rights.rs`. Transition jusqu'à T14 : au démarrage, admins, maximum d'utilisateurs et débit par défaut du fichier V1 sont recopiés en base.
+  - **Client** : `client-core/src/requests/admin.rs` (`unban`), `state/mod.rs`, `client-cli/src/admin.rs`.
+  - **Règle** : rétrograder le dernier admin répond `invalid_state`.
+  - **Tests** : migration 0003 sur une base V1 avec admins et bannis ; clé admin déclarée avant sa première connexion ; dernier admin non rétrogradable ; bannissement d'une clé jamais vue ; `unban` et son refus à un membre (`moderation.rs`) ; maximum d'utilisateurs changé sans redémarrage ; `roles.rs` adapté.
+  - **Dépend de** : T7, T9.
+- [x] **T12** — Popups, formulaires, réglages de canal dans le client. F66 (affichage), F68–F72, F57 et F73 (interface).
+  - **client-core** : `app/field_text.rs` (drapeau « modifié par l'utilisateur »), nouveau `app/dismiss.rs` (règle pure : cette popup se ferme-t-elle au clic extérieur ?), nouveau `app/focus.rs` (ordre des champs de chaque formulaire), `app/modal.rs` (confirmation du retrait, message F66), `app/model/input.rs`, `app/model/servers.rs`, `app/intent.rs` (`DismissOutside`, `FocusNext(Field)`, `FocusPrevious(Field)`), `app/panels/admin.rs` et `app/model/admin.rs` (historique et accès d'un canal).
+  - **client** : `keys.rs` (Tab, Maj+Tab), `root.rs` (focus), `views/modals.rs` (clic sur le voile), `views/admin_lists.rs`, `text_input/`.
+  - **Tests** (modèle, sans GPUI) : clic extérieur sur une popup intacte, modifiée, sur l'alerte d'empreinte ; Échap inchangé ; retrait confirmé ou annulé ; ordre Tab de chaque formulaire avec retour au premier champ ; Entrée par formulaire ; message F66 dans la fenêtre de mot de passe et dans l'ajout de serveur ; contre un vrai serveur : serveur protégé sans mot de passe (`app/runtime/tests/moderation.rs`), historique et accès réglés depuis l'application et vus par un second client (`app/runtime/tests/admin.rs`).
+  - **Dépend de** : T7, T10.
+
+### Étape 9 — Application de la configuration (1 agent)
+
+- [x] **T13** — Le serveur lit son état en TOML, planifie et applique une configuration reçue par le protocole. F83, F84, F87–F89 côté serveur.
+  - **Protocole** : requêtes `get_config`, `plan_config { toml, base_revision }`, `apply_config { toml, base_revision, deletions }` ; réponses `config`, `config_plan`, `config_applied`, envoyées au seul demandeur ; types `ConfigText`, `ConfigRevision`, `ConfigChange`, `ChangeAction`, `DeletionPolicy` ; erreurs `invalid_config`, `config_conflict`, `deletions_not_allowed`, `config_too_large`.
+  - **Serveur**, nouveau module `provisioning/` : `state.rs` (trait `ConfigStateStore` : base vers `ConfigDocument`, implémentations SQLite et mémoire, et `MessageCounts`) ; `apply.rs` (exécute les `Change` dans une seule transaction et rend la liste des effets) ; `backup.rs` (`VACUUM INTO` avant la transaction s'il y a suppression, nom horodaté, fonction pure qui choisit les copies à effacer au-delà de 10) ; `effects.rs` (diffusions : disposition, nom, rôles, bannis déconnectés, vocal vidé, maximum d'utilisateurs) ; `mod.rs` (les trois requêtes, autorisées par une nouvelle `Action::ManageConfig` dans `rights.rs`).
+  - **Autres fichiers** : `net/dispatch.rs`, `storage/sqlite/` (nouveau `provisioning.rs` ; les écrivains de `layout_edit.rs` et `settings.rs` acceptent la transaction de l'appelant), `storage/memory/`, `client-core/src/requests/config.rs` (nouveau), `client-cli` (commande `config get|plan|apply`).
+  - **Règles** : `[network]` n'est pas modifiable par le protocole ; la révision est vérifiée avant toute écriture.
+  - **Tests** : application en mémoire et en SQLite, mêmes scénarios ; tout ou rien si une étape échoue ; sauvegarde seulement s'il y a suppression, 10 gardées ; intégration `config_requests.rs` : un membre est refusé, le plan ne modifie rien et compte les messages, refus sans `allow`, application vue par un second client (événements reçus, historique perdu, copie présente dans `backups/`), révision périmée, canal renommé qui garde son historique, banni du TOML déconnecté, maximum d'utilisateurs appliqué à chaud.
+  - **Dépend de** : T9, T11.
+
+### Étape 10 — Fichier miroir et MCP (2 agents)
+
+- [x] **T14** — Fichier miroir surveillé, démarrage, mot de passe initial. F50–F52, F78–F82, F83 et F84 déclenchées par le fichier.
+  - **Serveur seulement**, nouveau module `mirror/` : `watch.rs` (boucle qui compare taille, date puis empreinte du contenu, par `spawn_blocking` ; période dans `ServerOptions`, courte en test ; un contenu n'est appliqué qu'après deux lectures identiques) ; `sync.rs` (logique pure : que faire selon fichier changé, base changée, fichier invalide) ; `write.rs` (retouche par `config::patch`, écriture atomique par fichier temporaire puis renommage, empreinte de sa propre écriture retenue) ; `startup.rs` (décision de démarrage).
+  - **Synchronisation** : le serveur garde dans le dossier de données la dernière version synchronisée du fichier. Un changement du fichier est la différence entre cette version et le fichier, appliquée à l'état courant. Les changements faits depuis un client pendant que le fichier était invalide ne sont donc pas annulés.
+  - **Démarrage** : base vide, la base est créée depuis le fichier et les identifiants y sont écrits ; fichier absent, il est écrit depuis la base ; fichier V1 (sans `config_version = 2`) sur une base existante, il est mis de côté en `disvoice.toml.v1` et un miroir neuf est écrit depuis la base, en gardant son réseau et ses admins ; fichier V1 sur une base vide, démarrage refusé avec un message clair.
+  - **Autres fichiers** : `server.rs` et `main.rs` (démarrage, `DISVOICE_INITIAL_PASSWORD` lu si la base est vide), `bootstrap.rs`, `net/session.rs` (après un `ack`, signal au miroir si la requête touche la configuration : fonction pure au `match` exhaustif sur `ClientMessage`), `config/mod.rs` (fin du chargeur V1 et du champ `password`), `crates/server/config/disvoice.toml` (nouveau fichier par défaut), `docker-compose.yml`, `Dockerfile` (commentaires), `README.md`, `tests/seeding.rs` réécrit.
+  - **Tests** : logique de `sync.rs` et de `startup.rs` ; intégration `mirror.rs` (vrai serveur, vrai fichier) : édition appliquée à chaud et vue par un client, fichier invalide ignoré et intact, changement d'un client réécrit avec les commentaires conservés, identifiant écrit après création, canal retiré supprimé après sauvegarde, changement de port signalé sans effet, changement d'un client pendant un fichier invalide conservé une fois le fichier corrigé ; intégration `startup.rs` : les quatre cas de démarrage, mot de passe initial lu seulement sur base vide ; `default_file_is_fully_commented` étendu au fichier réécrit.
+  - **Dépend de** : T13.
+- [x] **T15** — Outils d'administration partagés et binaire `disvoice-mcp`. F85–F90.
+  - **client-core** : feature `audio` (`Cargo.toml`, `lib.rs`) ; nouveau module `admin_tools/` : `spec.rs` (`ToolName`, `ToolSpec` avec nom, description et schéma des arguments, une seule source pour le MCP et le bot), `link.rs` (trait `AdminLink`, implémenté par la vraie connexion et par un faux de test), `execute.rs` (`read_config`, `plan_config`, `apply_config` avec `allow_deletions`, `list_users`, `kick`, `ban`, `unban`), `describe.rs` (texte rendu au LLM).
+  - **Nouveau crate** `crates/mcp` : `main.rs` (sous-commandes `init` et `serve`), `init.rs` (identité dédiée dans son propre dossier, épinglage du certificat, affichage de la clé publique et de la ligne `admins` à ajouter), `server.rs` (serveur MCP stdio, outils enregistrés depuis `ToolSpec`). Journaux sur stderr uniquement. Mot de passe du serveur par `DISVOICE_SERVER_PASSWORD`.
+  - **Autres fichiers** : `Cargo.toml` (membre, `rmcp`, `schemars`), `docs/MCP.md` (installation dans Claude Code, déclaration de la clé comme admin), `README.md`, `.github/workflows/ci.yml` (compilation de `disvoice-mcp` sans meson ni ninja).
+  - **Tests** : moteur d'outils avec le faux lien ; `client-core/tests/admin_tools.rs` contre un vrai serveur (chaque outil, refus sans `allow_deletions`, révision périmée, identité non admin refusée et expliquée) ; `crates/mcp/tests/stdio.rs` qui lance le binaire et parle MCP par ses tubes (`initialize`, `tools/list`, `tools/call`) contre un vrai serveur ; `init` crée l'identité et épingle l'empreinte.
+  - **Dépend de** : T13. Fichiers disjoints de T14.
+
+### Étape 11 — Bot (1 agent)
+
+- [x] **T16** — Binaire `disvoice-bot`, dernière tâche de code. F91–F98.
+  - **Nouveau crate** `crates/bot` : `config.rs` (son propre TOML : serveur, pseudo, canal, fournisseur, URL, modèle, limites ; clé API lue dans `DISVOICE_BOT_API_KEY`, type `ApiKey` dont l'affichage est masqué) ; `init.rs` (identité dédiée, comme le MCP) ; `llm/mod.rs` (trait `LlmProvider` : flux d'événements texte, appel d'outil, fin, erreur), `llm/anthropic.rs`, `llm/openai.rs`, `llm/scripted.rs` (tests), `llm/sse.rs` (analyseur pur) ; `conversation.rs` (pur : contexte borné, seuls les messages d'admins et du bot comptent) ; `confirm.rs` (pur : action en attente, code, expiration) ; `reply.rs` (pur : découpe à 2 000 caractères, au plus une édition par seconde) ; `limiter.rs` (pur : requêtes par minute) ; `errors.rs` (erreur d'API vers un message clair, sans la clé) ; `run.rs` (boucle autour de `ServerManager`, filtre du canal et du rôle avant tout le reste).
+  - **Autres fichiers** : `Cargo.toml` (membre, `reqwest`), `Dockerfile.bot`, `docker-compose.yml` (service optionnel, profil `bot`), `docs/BOT.md`, `README.md`, `.github/workflows/`.
+  - **Tests** : unités pures ci-dessus ; `crates/bot/tests/providers.rs` avec un faux serveur HTTP local qui joue les deux formats de flux, les appels d'outils et les codes 401 et 429 ; `crates/bot/tests/scenario.rs` contre un vrai serveur avec le fournisseur scénarisé : réponse éditée au fil de l'eau, réponse longue découpée, suppression non faite sans confirmation puis faite après, expulsion et bannissement confirmés, code faux ou expiré, message d'un membre ignoré, autre canal ignoré, canal non réservé refusé, erreur d'API expliquée, limite par minute, clé absente des journaux capturés, mêmes outils que le MCP.
+  - **Dépend de** : T15, et T7 pour le canal réservé.
+
+### Étape 12 — Recette V1.1 (1 agent)
+
+- [x] **T17** — Sur le modèle de T6 : passe de bout en bout sur F53 à F98 et F50 à F52, corrections, table de traçabilité exigence → test dans une section « Recette V1.1 », vérification que chaque message du protocole a un test d'intégration, non-régression des mesures V1 (test de charge, mémoire, image Docker), mesures nouvelles (durée de la sauvegarde sur une base chargée, taille de l'image du bot), essai à la main du MCP dans Claude Code et du bot avec un vrai fournisseur, mise à jour de `README.md`, `docs/PROTOCOL.md` (état d'implémentation), `docs/MCP.md`, `docs/BOT.md` et de la liste des points non vérifiables.
+
+## V1.2 — tâches terminées
+
+### Étape 13 — Prototypes d'affichage et de relais (2 agents)
+
+- [x] **T19** — Prototype de relais vidéo avec str0m 0.26. Risque principal de F117, F120 et F125.
+  - **Fichiers** : `crates/server/examples/screen_relay.rs`, `crates/client-cli/examples/screen_load.rs`, jetables.
+  - **Contenu** : deux `Rtc` par client sur le même port UDP ; un seul type de charge H.264 et son RTX dans l'offre ; pistes de réception proposées par le client, source changée par le serveur sans renégocier ; demande d'image clé à l'arrivée d'un spectateur ; charges vidéo synthétiques au débit voulu.
+  - **Sortie** : mesures de T19, tailles de SDP, mode retenu (par trames ou RTP), taille du tampon de renvoi, et les points « à confirmer » de `docs/PROTOCOL.md` tranchés.
+  - **Refusé si** : la charge audio des 50 clients ne tourne pas en même temps que la vidéo ; la mémoire du serveur n'est pas mesurée.
+  - **Dépend de** : rien. Fichiers disjoints de T18.
+
+### Étape 14 — Prototypes macOS et DeepFilterNet (2 agents)
+
+- [x] **T22** — Prototype DeepFilterNet.
+  - **Fichiers** : `crates/client-core/examples/deepfilter_bench.rs`, feature `deepfilter`, tâche de compilation Windows dans la CI ; jetables.
+  - **Contenu** : libDF en dépendance git épinglée sur un commit, modèle DeepFilterNet 3 embarqué, traitement par blocs de 480 échantillons hors du rappel audio.
+  - **Sortie** : mesures de T22 sur macOS et sur la machine Windows de Bastien, et la décision : « Avancée » livrée ou non.
+  - **Refusé si** : la compilation MSVC n'est pas prouvée par la CI ; l'essai de 5 min de silence manque.
+  - **Dépend de** : rien. Fichiers disjoints de T20.
+
+### Étape 16 — Protocole et audio (2 agents)
+
+- [x] **T23** — Protocole version 3 et serveur : mentions, modération vocale, droit de partager, annonce des partages. F108–F112, F114–F116, F118, F119, et la partie sans média de F117, F120 et F124.
+  - **Protocole** (`crates/protocol`, `docs/PROTOCOL.md`) : `PROTOCOL_VERSION = 3` ; types `MediaSession`, `SharePolicy`, `ShareSource`, `ShareAudio`, `ServerMute`, `ShareStopReason`, `VideoBitrate`, `MentionSet`, `ShareInfo` ; champs ajoutés à `ChannelKind`, `VoiceState`, `ChatMessage`, `UnreadCount`, `ServerSnapshot` ; requêtes `server_mute`, `move_voice`, `remove_from_voice`, `set_channel_share`, `start_share`, `stop_share`, `watch_share`, `unwatch_share` ; messages `server_mute_changed`, `voice_moved`, `share_started`, `share_stopped`, `share_bitrate_changed` ; champ `session` de la signalisation ; erreur `share_limit_reached`.
+  - **Migration** `0004_voice_and_mentions.sql` : `channels.share` (défaut `everyone`), `voice_mutes(public_key, muted_at)`, `message_mentions(message_id, user_id)` avec son index, `messages.mentions_everyone`, `settings.share_max_bitrate_kbps`.
+  - **Droits** (`rights.rs`) : `Action::ModerateVoice`, `Action::Share` (avec le droit du canal), `Action::StopShare`, `Action::MentionEveryone` ; `Viewer` gagne l'invitation dans un canal réservé (voit le canal et son vocal, pas son chat).
+  - **Mentions** : nouveau `chat/mentions.rs` (fonction pure : texte, pseudos connus, rôle de l'auteur, lecteurs possibles → `MentionSet`), `chat/rules.rs`, `chat/store.rs`, `chat/mod.rs`, `storage/sqlite/chat.rs` et `storage/memory/chat.rs` (mentions stockées, compteur de mentions non lues).
+  - **Vocal** : `voice/presence.rs` (coupure, déplacement, sortie), `voice/peer.rs` (trames d'un coupé jetées avant le relais), `voice/requests.rs`, nouveau `voice/shares.rs` (pur : 3 au plus par canal, un par utilisateur, qui regarde quoi, arrêts de F124), `moderation/` (coupure conservée par clé).
+  - **Autres** : `hub/` (portée des nouvelles diffusions, invité), `net/dispatch.rs`, `net/session.rs` (signal au miroir pour `set_channel_share`), `server_info.rs`, `config/` (`share` d'un canal vocal, `share_max_bitrate_kbps`, leurs `Change` et leur texte de plan), `provisioning/`, `crates/server/config/disvoice.toml`.
+  - **Client (mécanique)** : `client-core/src/state/`, `requests/` (nouveaux `requests/share.rs`, ajouts à `requests/voice.rs` et `requests/admin.rs`), `servers/`, `app/describe.rs`, `app/modal.rs` ; `client-cli` (commandes de modération vocale et de partage annoncé, sans média).
+  - **Tests purs** : résolution des mentions (pseudo avec espaces, casse, plus long pseudo, `@tous` d'un membre, lecteur exclu, auteur exclu) ; table des droits ; règles des partages ; invité d'un canal réservé.
+  - **Tests d'intégration** : `mentions.rs` (mention reçue, compteur à la connexion d'un absent, recalcul à la modification, canal réservé), `voice_moderation.rs` (un coupé n'est plus entendu, y compris après reconnexion et redémarrage du serveur ; déplacement vers un canal réservé puis départ ; sortie ; membre refusé), `share_signaling.rs` (4ᵉ partage refusé, droit du canal, arrêt par un admin, arrêt au départ du vocal et au changement de droit), migration 0004 sur une base V1.1 peuplée, `roles.rs` étendu, `config_requests.rs` et `mirror.rs` (champ `share`).
+  - **Refusé si** : la coupure du micro repose sur le client ; un membre invité reçoit un message du chat du canal réservé ; une mention atteint quelqu'un qui ne peut pas lire le message ; le fichier miroir perd le champ `share` à la réécriture.
+  - **Dépend de** : T19 (forme de la signalisation confirmée).
+- [x] **T24** — Push-to-talk et réduction de bruit au choix, dans la chaîne audio. F99, F100 et F102 (modèle), F126–F128.
+  - **client-core** : nouveau `audio/input.rs` (trait `InputListener`, types `InputBinding` et `InputEvent`, faux de test) ; `audio/settings.rs` (`Activation` : `Voice` ou `PushToTalk`, `NoiseReduction` : `Off`, `Standard`, `Advanced`) ; nouveau `audio/gate.rs` (pur : porte du micro selon le mode, l'appui et le maintien de 200 ms) ; `audio/denoise.rs` devient `audio/denoise/mod.rs` (trait `Denoiser`), `rnnoise.rs`, `deepfilter.rs` (feature `deepfilter`) ; nouveau `audio/mic_test.rs` (enregistrement borné à 20 s, relecture) ; `audio/worker.rs`, `audio/engine.rs` ; `app/audio_prefs.rs` (reprise de l'ancien réglage), `app/model/settings.rs`, `app/intent.rs`, `app/panels/settings.rs`.
+  - **client** : `views/settings.rs` (mode d'activation, saisie de la touche, trois niveaux, zone « Tester mon micro »).
+  - **Conception** : l'état de la touche arrive au thread de traitement par un atomique, sans verrou. DeepFilterNet tourne dans ce thread, jamais dans le rappel cpal, à la place de RNNoise : après l'annulation d'écho, avant la détection de voix.
+  - **Tests** : table de la porte (mode, appui, relâchement, maintien, micro coupé) ; aucune trame sortante sans appui en push-to-talk ; reprise des anciens réglages ; chaque réducteur baisse un bruit généré de plus de 10 dB ; `Advanced` retombe sur `Standard` sans la feature, et le crate compile sans elle ; test du micro borné à 20 s, arrêté plus tôt, rejoué avec le traitement choisi, sans trame envoyée ; moteur complet contre un vrai serveur avec le faux `InputListener`.
+  - **Refusé si** : le maintien ou la priorité du micro coupé vivent dans la vue ; une allocation de DeepFilterNet atteint le rappel audio ; `deepfilter` est requise par le MCP ou le bot.
+  - **Dépend de** : T22 (livrer ou non « Avancée »). Ne touche ni au protocole ni au serveur ; fichiers disjoints de T23.
+
+### Étape 17 — Relais d'écran, touche et lien (2 agents)
+
+- [x] **T25** — Relais d'écran dans le serveur. F117, F120, F124 et F125 côté serveur.
+  - **Serveur** : nouveau `voice/screen/` : `mod.rs` (tâche dédiée), `peer.rs` (session `screen` d'un participant), `relay.rs` (partageur vers spectateurs), `keyframe.rs` (pur : au plus une demande par 500 ms et par partage), `budget.rs` (pur : débit plafonné) ; `voice/demux.rs` (clé utilisateur et session) ; `voice/mod.rs` (routage UDP) ; `voice/sdp.rs` (contenu accepté par session) ; `voice/requests.rs` ; `throttle.rs`.
+  - **client-cli** : `synthetic.rs` et nouveau `screen.rs` (partageur et spectateur synthétiques), `loadtest/` (option `--screen`).
+  - **Tests** : limiteur d'images clés ; budget de débit ; intégration `screen_relay.rs` : rien n'est reçu sans `watch_share`, image clé demandée à l'arrivée d'un spectateur, changement de partage sans renégociation, débit au-dessus du plafond ignoré, offre vidéo dans la session vocale refusée, session fermée au départ du vocal ; test de charge de T19 refait sur le vrai serveur.
+  - **Refusé si** : la vidéo passe par la tâche du relais vocal ; un second port UDP est ouvert ; le p95 du relais audio dépasse 5 ms sous la charge de T19 ; l'image Docker du serveur gagne une dépendance.
+  - **Dépend de** : T19, T23.
