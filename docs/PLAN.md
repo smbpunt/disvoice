@@ -40,7 +40,7 @@ Les choix techniques viennent de deux études indépendantes (un agent Fable, un
 
 ### Reprise — état au 04/12/2026
 
-Reprise en cours. **Suite : T31, puis T32.**
+Reprise en cours. **Suite : T31, puis T32.** T31 est codée dans le worktree `agent-a90e9677ac481d1b7` (non commitée), en cours de correction après relecture.
 
 | Tâche | État | Où |
 | --- | --- | --- |
@@ -53,7 +53,7 @@ Reprise en cours. **Suite : T31, puis T32.**
 Ordre de reprise :
 
 1. **T31**, **T32**.
-2. À refaire sur une machine au repos : le test de charge de T25 avec `--screen` (une passe sur quatre a dépassé 5 ms, voir « V1.2 — en cours de route » de [DECISIONS.md](DECISIONS.md)).
+2. Fait le 04/12/2026 : test de charge de T25 avec `--screen` refait machine au repos, quatre passes sous 1,6 ms de p95 (voir [DECISIONS.md](DECISIONS.md)).
 
 **Règle levée par Bastien le 29/11/2026** : une tâche peut démarrer sans attendre les mesures à la main du prototype dont elle dépend. On construit sur le choix principal ; Bastien fait tous les essais à la main (Windows T18 et T21, Mac T20, recette) en une seule séance à la fin. Les prototypes T18, T20 et T21 restent non cochés jusqu'à ses mesures, et rien de ce qui se vérifie à la main n'est déclaré vérifié. Si un essai échoue alors, le repli du tableau s'applique à la tâche concernée.
 
