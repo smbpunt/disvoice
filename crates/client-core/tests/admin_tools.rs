@@ -230,6 +230,26 @@ async fn stale_revision_is_refused() {
     server.shutdown().await;
 }
 
+/// Lit les événements du gestionnaire, comme la boucle du MCP entre deux
+/// appels d'outils, jusqu'à voir `user` dans l'état du serveur `id`.
+async fn wait_online(manager: &mut ServerManager, id: ServerId, user: u64) {
+    let deadline = tokio::time::Instant::now() + WAIT;
+    let online = |manager: &ServerManager| {
+        manager.state(id).is_some_and(|state| {
+            state
+                .users()
+                .iter()
+                .any(|known| known.user_id.get() == user)
+        })
+    };
+    while !online(manager) {
+        tokio::time::timeout_at(deadline, manager.next_event())
+            .await
+            .expect("arrivée du membre attendue")
+            .unwrap();
+    }
+}
+
 /// F90 : lister les connectés, expulser, bannir et débannir.
 #[tokio::test]
 async fn moderation_tools_act_on_users() {
@@ -240,6 +260,9 @@ async fn moderation_tools_act_on_users() {
     let member = Client::new();
     let mut connection = member.connect(&server, "membre").await;
     let user = connection.welcome().user_id.get();
+    // L'arrivée du membre est un événement : la liste la montre une fois
+    // l'événement lu, pas forcément dès le retour de `connect`.
+    wait_online(&mut manager, id, user).await;
     let mut link = ManagerLink::new(&mut manager, id, admin.key());
 
     let users = tool(&mut link, "list_users", json!({})).await;

@@ -40,7 +40,7 @@ Les choix techniques viennent de deux études indépendantes (un agent Fable, un
 
 ### Reprise — état au 04/12/2026
 
-Reprise en cours. **Suite : T31, puis T32.**
+Reprise en cours. **Suite : T31, puis T32.** Arrêt du 04/12/2026 (limite d'usage) : T31 était en cours chez un agent, travail non commité et non relu dans `.claude/worktrees/` (worktree de l'agent « agent-t31 ») ; à reprendre par la relecture de ce diff ou à relancer.
 
 | Tâche | État | Où |
 | --- | --- | --- |
