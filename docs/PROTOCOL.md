@@ -328,7 +328,7 @@ Règles :
 
 ## Partage d'écran (F117–F125)
 
-Signalisation et état des partages. Le relais vidéo de la session `screen` est décrit dans « V1.2 — reste à livrer ».
+Signalisation, état des partages et relais de la session `screen`.
 
 | Sens | Message | Champs | Rôle |
 | --- | --- | --- | --- |
@@ -346,8 +346,29 @@ Règles :
 - **Arrêts** (F124) : `stop_share` par le partageur (`stopped`), par un admin (`stopped_by_admin`), d'un autre par un membre (`forbidden`) ; partage inconnu : `not_found`. Quitter le vocal, être déplacé, sorti ou déconnecté arrête le partage (`left_voice`), avant le `voice_left` correspondant.
 - **Regarder** (F120) : partage inconnu ou le sien : `not_found` ; spectateur hors du canal vocal du partage : `invalid_state`. Un partage arrêté n'a plus de spectateurs ; quitter le vocal fait cesser de regarder.
 - **Canal réservé** : `share_started`, `share_stopped` et `shares` suivent le filtre des présences vocales (invité compris).
-- **Débit** (F125) : le plafond (`share_max_bitrate`) est un réglage du serveur, dans le fichier de configuration (`share_max_bitrate_kbps`, 8 000 par défaut, appliqué à chaud) ; un changement est diffusé par `share_bitrate_changed`.
-- **Session `screen`** : tant que son relais n'est pas livré (T25), `sdp_offer`, `sdp_answer` et `ice_candidate` avec `session: "screen"` répondent `invalid_state`. La séquence prévue est dans « V1.2 — reste à livrer ».
+- **Débit** (F125) : le plafond (`share_max_bitrate`) est un réglage du serveur, dans le fichier de configuration (`share_max_bitrate_kbps`, 8 000 par défaut, appliqué à chaud) ; un changement est diffusé par `share_bitrate_changed`. Le serveur ignore les images d'un partage au-delà, comme il borne la cadence audio : une image n'est relayée que si elle tient, avec la dette des précédentes, dans une seconde de plafond (la rafale) ; en moyenne, le plafond. Le son du partage compte dans cette dette mais n'est jamais ignoré à ce titre (il est borné à part, voir « Son du partage ») : c'est l'image qui cède. Seul ce qui est relayé compte : une image qu'aucun spectateur ne peut recevoir n'use pas le plafond. Une image ignorée n'est pas renvoyée : les spectateurs du partage ne reçoivent plus que l'image clé suivante, que le serveur demande. **Une image plus grosse qu'une seconde de plafond n'est jamais relayée** (1 Mo à 8 000 kbit/s, 125 Ko au minimum de 1 000 kbit/s), et une image clé proche de cette taille ne passe que si les images précédentes n'ont laissé aucune dette : le partageur borne ses images clés à une demi-seconde de plafond, règle son encodeur sous ce plafond et suit l'estimation de bande passante de sa session. Un nouveau plafond s'applique tout de suite à chaque partage en cours, avec une rafale pleine.
+
+### Session `screen`
+
+Une seconde session WebRTC par participant, sur le même port UDP que la voix, pour les partages émis et regardés. Le serveur ne décode rien : il relaie les trames, chiffrées comme la voix (DTLS-SRTP).
+
+Séquence :
+
+1. Le partageur envoie `start_share` → `ack`, `share_started` diffusé.
+2. Il ouvre la session `screen` par `sdp_offer` : une piste vidéo H.264 en envoi, et une piste Opus stéréo en envoi si `audio` vaut `with_audio`. Le serveur répond `sdp_answer` (`session: "screen"`), qui peut arriver avant ou après l'`ack` de l'offre, comme tout événement.
+3. Un spectateur envoie `watch_share`, avant son offre. S'il n'a pas de session `screen`, il l'ouvre par `sdp_offer` avec une piste vidéo et une piste audio en réception seule.
+4. Le serveur demande une image clé au partageur (PLI) quand la session du spectateur devient capable de recevoir l'image (établie, rouverte après une perte d'ICE, ou piste vidéo de réception ajoutée par une renégociation), sur un PLI ou un FIR du spectateur, après un trou dans le flux (image ignorée par le plafond, ou trou dans ce qu'envoie le partageur), et tant qu'un spectateur prêt l'attend encore, au plus une toutes les 500 ms par partage. Il relaie au spectateur à partir de cette image clé, et après chaque trou il ne lui relaie plus rien avant la suivante (de même quand la session du partageur est rouverte après une perte d'ICE : son flux repart de zéro) ; le son du partage ne lui est relayé qu'après. Une demande que la session du partageur ne peut pas recevoir (pas établie, ou perdue) est abandonnée ; la prochaine image du partageur la refait si un spectateur attend encore.
+5. Changer de partage (`watch_share` vers un autre) ne renégocie rien : le serveur change la source des deux pistes de réception et redemande une image clé.
+6. `unwatch_share`, `stop_share` ou toute cause de F124 → les spectateurs ne reçoivent plus rien sur leurs pistes ; la session reste ouverte.
+
+Règles :
+
+- **Ouverture** : seule la connexion qui a rejoint le canal vocal, et qui partage ou regarde un partage à ce moment, peut ouvrir la session (`invalid_state` sinon). Une offre suivante sur une session ouverte la renégocie (par exemple un partageur qui se met à regarder) ; les mêmes conditions s'appliquent. Toutes les offres viennent du client : le serveur n'en fait jamais dans cette session, et `sdp_answer` avec `session: "screen"` répond `invalid_state`. `ice_candidate` sans session `screen` ouverte : `invalid_state` ; au plus 16 par session.
+- **Fermeture** : à tout départ du vocal (`leave_voice`, nouveau `join_voice`, déplacement, sortie, déconnexion), avec la fin DTLS (`close_notify`) comme la session vocale, ou à la perte d'ICE. Ne plus partager ni regarder ne la ferme pas : ses pistes restent muettes jusqu'au prochain usage.
+- **Contenu accepté** : au plus 4 lignes `m=`, une seule par genre et par sens parmi vidéo et audio, en envoi (`sendonly`) ou en réception (`recvonly`) ; `sendrecv` est refusé, une ligne `inactive` (piste arrêtée) est tolérée. Vidéo : un seul type de charge H.264 sans images B (108, `H264/90000`, `profile-level-id=42e01f`, `packetization-mode=1`), et son RTX (109) ; audio : Opus. Dans la session `voice`, toujours des lignes audio seulement. Sinon `invalid_state` ; un SDP illisible donne `malformed_message`.
+- **Routage UDP** : un paquet STUN est routé par le nom d'utilisateur ICE du serveur (`ufrag` de la réponse SDP). L'adresse source n'est mémorisée pour DTLS et SRTP qu'après que la session a vérifié l'intégrité du STUN (mot de passe ICE) ; une adresse déjà mémorisée pour une session ouverte n'est jamais donnée à une autre, et une session retient au plus 16 adresses (autant que de candidats ICE ; la moins récemment vérifiée est oubliée). Le client ouvre donc une socket UDP par session.
+- **Son du partage** : trames Opus de 1 275 octets au plus et 60 par seconde au plus (rafale de 50), comme la voix ; il n'est pas concerné par la coupure du micro (F108).
+- **Tailles** : SDP d'un spectateur 2,5 Ko, d'un partageur 4,8 Ko (mesure de T19) ; la limite de 48 Kio de `SessionDescription` ne change pas.
 
 Fichier de configuration : un canal vocal accepte `share = "everyone" | "admins" | "nobody"` (facultatif, `everyone` par défaut ; refusé sur un canal texte), et le fichier accepte `share_max_bitrate_kbps` (facultatif, 1 000 à 20 000, 8 000 par défaut). `config_version` reste à 2 : les deux champs sont facultatifs. Les coupures de micro ne sont pas dans le fichier.
 
@@ -436,7 +457,7 @@ Pendant l'authentification, toute erreur est suivie de la fermeture de la connex
 
 ## État d'implémentation
 
-Le protocole ci-dessus (version 3, V1.2) est implémenté par le serveur et par `client-core` : connexion, authentification et jeton admin, catégories et canaux, débit, historique, accès et droit de partager par canal, chat, non-lus et mentions, modération, débannissement et administration, modération vocale (coupure, déplacement, sortie, invité d'un canal réservé), configuration en TOML, vocal (présence, relais WebRTC, renégociation, `speaking_changed`), signalisation des partages d'écran (annonce, arrêts, spectateurs, limites), cadence par session. Seul le relais de la session `screen` reste à livrer (T25, voir la dernière section). Le MCP et le bot passent par `client-core` et n'ajoutent aucun message.
+Le protocole ci-dessus (version 3, V1.2) est implémenté par le serveur : connexion, authentification et jeton admin, catégories et canaux, débit, historique, accès et droit de partager par canal, chat, non-lus et mentions, modération, débannissement et administration, modération vocale (coupure, déplacement, sortie, invité d'un canal réservé), configuration en TOML, vocal (présence, relais WebRTC, renégociation, `speaking_changed`), partages d'écran (annonce, arrêts, spectateurs, limites, relais de la session `screen` et plafond de débit), cadence par session. `client-core` implémente tout sauf la session `screen` (T27, voir la dernière section). Le MCP et le bot passent par `client-core` et n'ajoutent aucun message.
 
 Chaque requête, chaque message du serveur et chaque code d'erreur a un test d'intégration contre un vrai serveur (`crates/server/tests`, `crates/client-core`), avec deux exceptions : le serveur n'envoie jamais `ice_candidate` (il est ICE-lite et annonce son candidat dans le SDP), et `internal` ne se produit que sur une panne de la base. La table message → test est dans la recette V1.1 de [PLAN.md](PLAN.md).
 
@@ -445,6 +466,7 @@ Historique des versions :
 - **V1.1, T7** : version 2, `HistoryMode` et `ChannelAudience`, `set_channel_history`, `set_channel_audience`, `view_refreshed`, `password_required`.
 - **V1.1, T11** : `unban`, `default_bitrate_changed`, admins et bannissements par clé publique, dernier admin non rétrogradable, maximum d'utilisateurs relu à chaque connexion.
 - **V1.1, T13** : `get_config`, `plan_config`, `apply_config`, leurs réponses (`config`, `config_plan`, `config_applied`) et leurs erreurs (`invalid_config`, `config_conflict`, `deletions_not_allowed`, `config_too_large`).
+- **V1.2, T25** : relais de la session `screen` (pas de nouveau message) : `sdp_offer`, `sdp_answer` et `ice_candidate` avec `session: "screen"` ne répondent plus systématiquement `invalid_state` (voir « Session `screen` »).
 - **V1.2, T23** : version 3 ; types `MediaSession`, `ServerMute`, `SharePolicy`, `ShareSource`, `ShareAudio`, `ShareStopReason`, `VideoBitrate`, `MentionSet`, `ShareInfo` ; champs ajoutés à `ChannelKind` (`share`), `VoiceState` et `voice_joined` (`server_mute`), `ChatMessage` (`mentions`), `UnreadCount` (`mentions`), `ServerSnapshot` (`shares`, `share_max_bitrate`) ; champ `session` de la signalisation ; `server_mute`, `move_voice`, `remove_from_voice`, `set_channel_share`, `start_share`, `stop_share`, `watch_share`, `unwatch_share` ; `server_mute_changed`, `voice_moved`, `share_started`, `share_stopped`, `share_bitrate_changed` ; `share_limit_reached`.
 
 Limites connues de la V1 :
@@ -476,27 +498,12 @@ V1.2 :
 
 ## V1.2 — reste à livrer
 
-Le relais vidéo de la session `screen` (tâche T25 de [PLAN.md](PLAN.md)) : tout le reste de la V1.2 est décrit plus haut. En attendant, la signalisation `session: "screen"` répond `invalid_state`.
+Côté serveur, tout le protocole de la V1.2 est livré. Côté client, `client-core` n'ouvre pas encore de session `screen` : c'est la chaîne de partage (tâche T27 de [PLAN.md](PLAN.md)), qui suit la séquence de « Session `screen` ».
 
 Le push-to-talk (F99–F103), le lien d'invitation (F104–F107), la réduction de bruit (F126–F128) et l'autocomplétion (F113) ne changent rien au protocole : le lien est fabriqué par le client avec l'adresse et l'empreinte qu'il connaît.
-
-Séquence prévue :
-
-1. Le partageur envoie `start_share` → `ack`, `share_started` diffusé.
-2. Il ouvre la session `screen` par `sdp_offer` : une piste vidéo H.264 en envoi, et une piste Opus stéréo en envoi si `audio` vaut `with_audio`. Le serveur répond `sdp_answer`.
-3. Un spectateur envoie `watch_share`, avant son offre. S'il n'a pas de session `screen`, il l'ouvre par `sdp_offer` avec une piste vidéo et une piste audio en réception seule.
-4. Le serveur demande une image clé au partageur quand la session du spectateur est connectée, et sur un PLI du spectateur (au plus une toutes les 500 ms par partage), et relaie à partir de celle-ci ; le son du partage n'est relayé qu'après la première image clé.
-5. Changer de partage (`watch_share` vers un autre) ne renégocie rien : le serveur change la source des deux pistes de réception et redemande une image clé.
-6. `stop_share`, ou toute cause de F124 → `share_stopped` diffusé ; les spectateurs ne reçoivent plus rien sur leurs pistes.
-
-Règles prévues :
-
-- **Session `screen`** : une seconde session WebRTC par participant, sur le même port UDP que la voix ; le premier paquet STUN d'une adresse est routé par le nom d'utilisateur ICE du serveur, et le client ouvre une socket UDP par session. Toutes ses offres viennent du client ; le serveur n'y lance aucune renégociation. Elle porte au plus 4 lignes `m=` (vidéo et audio en envoi, vidéo et audio en réception). Elle se ferme avec le dernier usage, et à tout départ du vocal.
-- **Contenu accepté** : dans la session `screen`, un seul type de charge H.264 sans images B (108, profil `42e01f`) avec son RTX (109), et Opus. Dans la session `voice`, toujours des lignes audio seulement. Sinon `invalid_state`.
-- **Débit** : le serveur ignore ce qui dépasse le plafond (`share_max_bitrate`), comme il borne la cadence audio. Le partageur règle son encodeur sous ce plafond et suit l'estimation de bande passante de sa session.
 
 Points tranchés par le prototype de relais (T19, voir « V1.2 — mesures des prototypes » de [PLAN.md](PLAN.md)) :
 
 - Pistes de réception proposées par le client, dont le serveur change la source sans renégocier : confirmé (aussi avec des horloges RTP différentes par partageur). Le repli `share_track` est inutile et n'existe pas.
 - Mode de str0m pour la vidéo : par trames, comme l'audio.
-- SDP de la session `screen` : 2,5 Ko pour un spectateur, 4,8 Ko pour un partageur ; la limite de 48 Kio de `SessionDescription` ne change pas.
+- Tampon de renvoi vidéo : 1 000 paquets par piste (valeur par défaut de str0m).

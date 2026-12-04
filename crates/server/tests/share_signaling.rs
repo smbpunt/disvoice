@@ -1,7 +1,8 @@
 //! Partages d'écran annoncés sur un vrai serveur, sans média (F118 à F120,
 //! F124) : 4ᵉ partage refusé, droit du canal, arrêt par un admin, arrêt au
 //! départ du vocal et au changement de droit, spectateurs, session
-//! « écran » refusée tant que son relais n'existe pas.
+//! « écran » refusée à qui ne partage ni ne regarde. Le média de la
+//! session « écran » : `screen_relay.rs`.
 
 mod common;
 mod voice_common;
@@ -187,8 +188,9 @@ async fn shares_stop_by_their_owner_an_admin_or_leaving_voice() {
     watcher.expect(|message| *message == gone).await;
 }
 
-/// F120 : on regarde un partage de son canal, pas le sien ; la session
-/// « écran » attend son relais (T25) et répond `invalid_state`.
+/// F120 : on regarde un partage de son canal, pas le sien. Qui ne regarde
+/// plus rien (et ne partage pas) ne peut pas ouvrir de session « écran » ;
+/// le serveur n'y fait jamais d'offre, une réponse y est donc hors d'état.
 #[tokio::test]
 async fn spectators_watch_shares_of_their_channel() {
     let (server, _admin) = start_with_connected_admin().await;

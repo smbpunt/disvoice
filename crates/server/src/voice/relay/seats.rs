@@ -7,9 +7,11 @@ use disvoice_protocol::{
     VoiceState,
 };
 
-use super::{Notice, Relay};
+use super::{Notice, Relay, voice_key};
 use crate::voice::MuteRevision;
+use crate::voice::demux::RouteChange;
 use crate::voice::presence::{Participant, Seat, mute_of};
+use crate::voice::screen::VoiceEvent;
 
 impl Relay {
     /// `user` rejoint `channel` ; il quitte d'abord son canal précédent.
@@ -128,6 +130,10 @@ impl Relay {
         if let Some(previous) = self.presence.join(user, seat) {
             self.depart(user, previous);
         }
+        self.tell_screen(VoiceEvent::Seated(Participant {
+            user,
+            serial: seat.serial,
+        }));
         let listeners: Vec<UserId> = self.presence.listeners_of(user).collect();
         for listener in listeners {
             if let Some(peer) = self.peers.get_mut(&listener) {
@@ -150,9 +156,12 @@ impl Relay {
         let channel = seat.channel;
         if let Some(mut peer) = self.peers.remove(&user) {
             peer.close();
-            self.demux.forget(user);
+            self.route(RouteChange::Forget(voice_key(user)));
             self.closing.push(peer);
         }
+        // La session `screen` se ferme, le partage et ce qu'il regardait
+        // s'arrêtent aussi côté écran.
+        self.tell_screen(VoiceEvent::Left(user));
         if let Some(share) = self.shares.left_voice(user) {
             self.announce_stop(share.user_id, share.channel_id, ShareStopReason::LeftVoice);
         }

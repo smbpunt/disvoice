@@ -6,6 +6,8 @@
 //!   TCP ([`Throttle::admit`]).
 //! - Audio : au-delà, les trames d'un participant sont jetées au lieu d'être
 //!   relayées à tout le canal ([`Throttle::try_admit`]).
+//! - Partage d'écran : la même règle compte des octets au lieu de trames
+//!   ([`Throttle::try_admit_many`], voir `voice::screen::budget`).
 //!
 //! Logique pure (algorithme GCRA, « seau percé ») : l'instant est passé en
 //! paramètre, pour tester sans attendre.
@@ -72,12 +74,27 @@ impl Throttle {
     /// Accepte une trame reçue à `now` si elle tient dans la cadence ; une
     /// trame refusée ne compte pas.
     pub(crate) fn try_admit(&mut self, now: Instant) -> bool {
+        self.try_admit_many(now, 1)
+    }
+
+    /// Accepte `count` unités d'un coup (les octets d'une image) si elles
+    /// tiennent entières dans la rafale, dette en cours comprise ;
+    /// refusées, elles ne comptent pas. Un paquet plus grand que la rafale
+    /// ne passe donc jamais.
+    pub(crate) fn try_admit_many(&mut self, now: Instant, count: u32) -> bool {
         let theoretical = self.next.max(now);
-        let accepted = self.wait(theoretical, now).is_zero();
+        let last_unit = theoretical + self.interval * count.saturating_sub(1);
+        let accepted = count > 0 && self.wait(last_unit, now).is_zero();
         if accepted {
-            self.next = theoretical + self.interval;
+            self.next = theoretical + self.interval * count;
         }
         accepted
+    }
+
+    /// Compte `count` unités reçues à `now` sans jamais les refuser (ce qui
+    /// est déjà borné ailleurs) : elles creusent la dette des suivantes.
+    pub(crate) fn charge(&mut self, now: Instant, count: u32) {
+        self.next = self.next.max(now) + self.interval * count;
     }
 
     /// Attente imposée à une trame dont l'instant théorique est `theoretical`.
@@ -130,6 +147,42 @@ mod tests {
         // heure, passe.
         assert!(throttle.try_admit(start + Duration::from_millis(100)));
         assert!(!throttle.try_admit(start + Duration::from_millis(100)));
+    }
+
+    #[test]
+    fn many_units_count_as_much_as_single_ones() {
+        let start = Instant::now();
+        let mut throttle = Throttle::new(POLICY, start);
+        assert!(throttle.try_admit_many(start, 4));
+        // Rafale épuisée d'un coup : la suite attend le débit soutenu.
+        assert!(!throttle.try_admit(start));
+        assert!(throttle.try_admit(start + Duration::from_millis(100)));
+        // Dette et paquet ensemble ne dépassent jamais la rafale.
+        let later = start + Duration::from_secs(10);
+        assert!(throttle.try_admit_many(later, 3));
+        assert!(!throttle.try_admit_many(later, 2));
+        assert!(throttle.try_admit_many(later, 1));
+        assert!(throttle.try_admit_many(later + Duration::from_millis(200), 2));
+    }
+
+    #[test]
+    fn a_packet_larger_than_the_burst_never_passes() {
+        let start = Instant::now();
+        let mut throttle = Throttle::new(POLICY, start);
+        assert!(!throttle.try_admit_many(start, 5));
+        assert!(!throttle.try_admit_many(start + Duration::from_secs(60), 5));
+        assert!(throttle.try_admit_many(start, 4));
+    }
+
+    #[test]
+    fn charged_units_are_never_refused_but_delay_the_next_ones() {
+        let start = Instant::now();
+        let mut throttle = Throttle::new(POLICY, start);
+        throttle.charge(start, 6);
+        assert!(!throttle.try_admit(start));
+        // Dette de 6 trames, rafale de 4 : la suivante passe à 300 ms.
+        assert!(!throttle.try_admit(start + Duration::from_millis(250)));
+        assert!(throttle.try_admit(start + Duration::from_millis(300)));
     }
 
     #[test]

@@ -35,6 +35,8 @@ pub(crate) async fn publish(
         broadcast(context, ServerMessage::DefaultBitrateChanged { bitrate }).await?;
     }
     if let Some(max_bitrate) = share_max_bitrate {
+        // Le relais applique le plafond à chaud (F125).
+        context.voice.set_share_bitrate(max_bitrate);
         broadcast(context, ServerMessage::ShareBitrateChanged { max_bitrate }).await?;
     }
     if let Some(max_users) = max_users {

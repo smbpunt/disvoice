@@ -8,6 +8,8 @@ use disvoice_protocol::{
     Position, Role, ServerMessage, ServerMute,
 };
 
+use disvoice_protocol::{ChannelId, SessionDescription, SpeakingState, VoiceState};
+
 use super::*;
 use crate::hub::OnlineSession;
 use crate::rights::HistoryFloor;
@@ -94,7 +96,14 @@ async fn setup_with_hub(
         inboxes.push(inbox);
     }
     let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
-    let (voice, task) = spawn(socket, None, hub.clone(), HashSet::new()).unwrap();
+    let (voice, task) = spawn(
+        socket,
+        None,
+        hub.clone(),
+        HashSet::new(),
+        VideoBitrate::DEFAULT,
+    )
+    .unwrap();
     (voice, task, inboxes, hub)
 }
 
@@ -233,22 +242,4 @@ async fn only_the_joining_session_can_negotiate() {
         voice.speaking(who(1), SpeakingState::Speaking).await,
         Ok(())
     );
-}
-
-#[test]
-fn announced_candidate_prefers_the_public_address() {
-    let crypto = Arc::new(str0m::crypto::from_feature_flags());
-    let any: SocketAddr = "0.0.0.0:7444".parse().unwrap();
-    let client_side: IpAddr = "192.168.1.10".parse().unwrap();
-    let relay = Relay::new(Arc::clone(&crypto), any, None, HashSet::new());
-    assert_eq!(
-        relay.candidate_for(client_side),
-        "192.168.1.10:7444".parse().unwrap()
-    );
-    let bound: SocketAddr = "10.0.0.2:7444".parse().unwrap();
-    let relay = Relay::new(Arc::clone(&crypto), bound, None, HashSet::new());
-    assert_eq!(relay.candidate_for(client_side), bound);
-    let public: SocketAddr = "203.0.113.7:9000".parse().unwrap();
-    let relay = Relay::new(crypto, any, Some(public), HashSet::new());
-    assert_eq!(relay.candidate_for(client_side), public);
 }

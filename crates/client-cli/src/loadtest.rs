@@ -7,13 +7,25 @@
 //! entrent dans leur canal, les locuteurs émettent des trames d'amorçage
 //! jusqu'à ce que chacun entende tous les locuteurs de son canal, puis
 //! chaque locuteur émet exactement `seconds × 50` trames mesurées.
+//!
+//! Avec `--screen` (charge du prototype T19), en même temps : des partages
+//! d'écran synthétiques, chacun dans son canal avec ses spectateurs, pris
+//! parmi les clients vocaux. Les partageurs partagent dès leur entrée ; les
+//! spectateurs regardent `--watch-after` secondes après le début de la
+//! mesure. Les canaux des partages ont donc plus de membres que les
+//! autres, mais chaque canal garde ses locuteurs : le nombre de trames
+//! audio relayées reste celui de la répartition égale (`Σ locuteurs ×
+//! (membres − 1)`).
 
 mod client;
 mod memory;
+mod plans;
 mod report;
 mod server;
 mod setup;
+mod sharing;
 mod stats;
+mod video;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -25,9 +37,10 @@ use disvoice_protocol::{Nickname, ServerPassword};
 use tokio::sync::{Semaphore, mpsc, watch};
 use tokio::task::JoinSet;
 
-use client::{ClientPlan, ClientResult, ClientShared, Part, Phase, Progress, Speakers};
+use client::{ClientPlan, ClientResult, ClientShared, Part, Phase, Progress, Roster};
 use memory::{MemorySource, MemoryWatch};
 use server::SpawnedServer;
+use sharing::{ScreenPart, ScreenSettings};
 use stats::MemoryReading;
 
 /// Authentifications simultanées (le serveur bloque une IP au-delà de 5).
@@ -83,6 +96,28 @@ pub(crate) struct LoadtestArgs {
     /// Mémoire maximale du serveur (pic de RSS), en Mio (spec : < 256).
     #[arg(long, default_value_t = 256.0)]
     max_rss_mib: f64,
+    /// Ajoute des partages d'écran synthétiques (charge du prototype T19).
+    #[arg(long)]
+    screen: bool,
+    /// Partages d'écran, chacun dans son canal (avec --screen).
+    #[arg(long, default_value_t = 3, requires = "screen")]
+    shares: usize,
+    /// Spectateurs par partage, pris parmi les clients (avec --screen).
+    #[arg(long, default_value_t = 10, requires = "screen")]
+    viewers_per_share: usize,
+    /// Débit d'un partage, en kbit/s (avec --screen).
+    #[arg(long, default_value_t = 6000, requires = "screen")]
+    share_kbps: u32,
+    /// Images par seconde d'un partage (avec --screen).
+    #[arg(long, default_value_t = 30, requires = "screen")]
+    share_fps: u32,
+    /// Délai entre le début de la mesure et `watch_share`, en secondes.
+    #[arg(long, default_value_t = 2, requires = "screen")]
+    watch_after: u64,
+    /// Première image après `watch_share` maximale au 95e centile, en
+    /// millisecondes (critère de T19 : < 1 s).
+    #[arg(long, default_value_t = 1000.0, requires = "screen")]
+    max_first_frame_ms: f64,
 }
 
 /// Lance la sous-commande.
@@ -178,21 +213,15 @@ async fn orchestrate(
         None => None,
     };
     let frames = args.seconds * 50;
-    let shared = Arc::new(ClientShared {
-        request: admin,
-        tag: run_tag(),
-        known,
-        connect_slots: Semaphore::new(CONNECT_SLOTS),
-        frames,
-    });
-    let plans = plans(args, &channels);
+    let shared = Arc::new(shared(args, admin, known, frames));
+    let plans = plans::of(args, &channels)?;
     let (phase, phase_rx) = watch::channel(Phase::Joining);
     let (progress_tx, mut progress) = mpsc::channel(args.clients * 2);
     let mut tasks = spawn_clients(&plans, &shared, &phase_rx, &progress_tx);
     drop(progress_tx);
     let deadline = started + Duration::from_secs(args.setup_timeout);
-    let speakers = wait_joined(&plans, &mut progress, &mut tasks, deadline).await?;
-    phase.send_replace(Phase::WarmUp(Arc::new(speakers)));
+    let roster = wait_joined(&plans, &mut progress, &mut tasks, deadline).await?;
+    phase.send_replace(Phase::WarmUp(Arc::new(roster)));
     wait_ready(args.clients, &mut progress, &mut tasks, deadline).await?;
     let setup = started.elapsed();
     println!(
@@ -209,6 +238,27 @@ async fn orchestrate(
         setup,
         frames_per_speaker: frames,
     })
+}
+
+/// Ce que partagent les clients simulés.
+fn shared(
+    args: &LoadtestArgs,
+    request: ConnectRequest,
+    known: KnownServers,
+    frames: u64,
+) -> ClientShared {
+    ClientShared {
+        request,
+        tag: run_tag(),
+        known,
+        connect_slots: Semaphore::new(CONNECT_SLOTS),
+        frames,
+        screen: ScreenSettings {
+            kbps: args.share_kbps,
+            fps: args.share_fps,
+            watch_after: Duration::from_secs(args.watch_after),
+        },
+    }
 }
 
 /// Arrête la mesure de mémoire du serveur et rend son pic.
@@ -255,26 +305,6 @@ async fn collect(
     Ok(clients)
 }
 
-/// Répartition des clients : tour à tour dans chaque canal ; les premiers
-/// arrivés de chaque canal parlent.
-fn plans(args: &LoadtestArgs, channels: &[setup::TestChannel]) -> Vec<ClientPlan> {
-    (0..args.clients)
-        .map(|index| {
-            let channel = &channels[index % channels.len()];
-            ClientPlan {
-                index,
-                channel: channel.id,
-                bitrate: channel.bitrate,
-                part: if index / channels.len() < args.speakers_per_channel {
-                    Part::Speaker
-                } else {
-                    Part::Listener
-                },
-            }
-        })
-        .collect()
-}
-
 /// Suffixe des pseudos de ce lancement : de nouvelles identités à chaque
 /// fois ne doivent pas réclamer des pseudos déjà pris (F04).
 fn run_tag() -> String {
@@ -282,26 +312,29 @@ fn run_tag() -> String {
 }
 
 /// Attend que tous les clients soient dans leur canal ; rend les
-/// locuteurs de chaque canal.
+/// locuteurs et le partageur de chaque canal.
 async fn wait_joined(
     plans: &[ClientPlan],
     progress: &mut mpsc::Receiver<Progress>,
     tasks: &mut JoinSet<anyhow::Result<ClientResult>>,
     deadline: Instant,
-) -> anyhow::Result<Speakers> {
-    let mut speakers = Speakers::new();
+) -> anyhow::Result<Roster> {
+    let mut roster = Roster::default();
     for _ in plans {
         match next_progress(progress, tasks, deadline, "entrée dans les canaux").await? {
             Progress::Joined { index, user } => {
                 let plan = plans.get(index).context("client inconnu")?;
                 if plan.part == Part::Speaker {
-                    speakers.entry(plan.channel).or_default().push(user);
+                    roster.speakers.entry(plan.channel).or_default().push(user);
+                }
+                if plan.screen == ScreenPart::Sharer {
+                    roster.sharers.insert(plan.channel, user);
                 }
             }
             Progress::Ready { .. } => bail!("client prêt avant la phase d'amorçage"),
         }
     }
-    Ok(speakers)
+    Ok(roster)
 }
 
 /// Attend que chaque client entende tous les locuteurs de son canal.

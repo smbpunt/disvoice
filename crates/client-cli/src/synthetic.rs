@@ -1,6 +1,12 @@
-//! Trames Opus factices, vérifiables à l'arrivée : en-tête (marque,
-//! émetteur, numéro, heure d'envoi) puis bourrage jusqu'à la taille d'une
-//! vraie trame de 20 ms au débit du canal.
+//! Trames factices, vérifiables à l'arrivée.
+//!
+//! - Opus : en-tête (marque, émetteur, numéro, heure d'envoi) puis
+//!   bourrage jusqu'à la taille d'une vraie trame de 20 ms au débit du
+//!   canal. Le son d'un partage d'écran a la même forme.
+//! - H.264 (partage d'écran) : une image Annex B factice, SPS, PPS et
+//!   tranche IDR pour une image clé, tranche ordinaire sinon, dont
+//!   l'en-tête est écrit en hexadécimal ASCII pour ne jamais imiter un code
+//!   de début (00 00 01).
 
 use std::collections::BTreeMap;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -55,6 +61,55 @@ pub(crate) fn decode(payload: &[u8]) -> Option<Header> {
         sequence: field(12)?,
         sent_at_us: field(20)?,
     })
+}
+
+/// Marque des images factices.
+const VIDEO_MAGIC: [u8; 4] = *b"DVV|";
+
+/// Longueur de l'en-tête ASCII d'une image : trois champs de 16 chiffres
+/// hexadécimaux, chacun suivi d'un `|`.
+const VIDEO_HEADER_BYTES: usize = 3 * 17;
+
+/// Construit une image H.264 factice de `size` octets (au moins son
+/// en-tête), image clé ou non.
+pub(crate) fn encode_video(header: Header, keyframe: bool, size: usize) -> Vec<u8> {
+    let mut data = Vec::with_capacity(size);
+    if keyframe {
+        data.extend_from_slice(&[0, 0, 0, 1, 0x67, b'S', b'P', b'S', b'!']);
+        data.extend_from_slice(&[0, 0, 0, 1, 0x68, b'P', b'P', b'S']);
+        data.extend_from_slice(&[0, 0, 0, 1, 0x65]);
+    } else {
+        data.extend_from_slice(&[0, 0, 0, 1, 0x41]);
+    }
+    data.extend_from_slice(&VIDEO_MAGIC);
+    let fields = format!(
+        "{:016x}|{:016x}|{:016x}|",
+        header.sender, header.sequence, header.sent_at_us
+    );
+    data.extend_from_slice(fields.as_bytes());
+    data.resize(size.max(data.len()), 0x5A);
+    data
+}
+
+/// Lit l'en-tête d'une image factice, et si c'est une image clé (tranche
+/// IDR) ; `None` si ce n'en est pas une.
+pub(crate) fn decode_video(data: &[u8]) -> Option<(Header, bool)> {
+    let start = data
+        .windows(VIDEO_MAGIC.len())
+        .position(|window| window == VIDEO_MAGIC)?
+        + VIDEO_MAGIC.len();
+    let text = std::str::from_utf8(data.get(start..start + VIDEO_HEADER_BYTES)?).ok()?;
+    let mut fields = text.split('|');
+    let mut next = || u64::from_str_radix(fields.next()?, 16).ok();
+    let header = Header {
+        sender: next()?,
+        sequence: next()?,
+        sent_at_us: next()?,
+    };
+    let keyframe = data[..start]
+        .windows(4)
+        .any(|window| window[..3] == [0, 0, 1] && window[3] & 0x1F == 5);
+    Some((header, keyframe))
 }
 
 /// Comptes de réception d'un locuteur.
@@ -144,6 +199,25 @@ mod tests {
         assert_eq!(payload.len(), 160);
         assert_eq!(decode(&payload), Some(header));
         assert_eq!(decode(b"autre chose"), None);
+    }
+
+    #[test]
+    fn video_header_round_trips_without_start_codes() {
+        let header = Header {
+            sender: 7,
+            sequence: 1 << 40,
+            sent_at_us: 123_456,
+        };
+        let key = encode_video(header, true, 3000);
+        assert_eq!(key.len(), 3000);
+        assert_eq!(decode_video(&key), Some((header, true)));
+        let delta = encode_video(header, false, 10);
+        assert_eq!(decode_video(&delta), Some((header, false)));
+        // Trois codes de début dans l'image clé, un seul sinon.
+        let starts = |data: &[u8]| data.windows(3).filter(|w| *w == [0, 0, 1]).count();
+        assert_eq!(starts(&key), 3);
+        assert_eq!(starts(&delta), 1);
+        assert_eq!(decode_video(b"pas une image"), None);
     }
 
     #[test]

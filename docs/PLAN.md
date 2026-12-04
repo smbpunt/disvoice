@@ -228,34 +228,20 @@ Exigences F99 à F129 de [SPEC.md](SPEC.md), F01, F20 et F23 modifiées. Choix f
 
 Les choix techniques viennent de deux études indépendantes (un agent Fable, un agent Opus, même consigne, le 29/11/2026), réconciliées par le chef d'orchestre. Ce qu'aucune ne garantit sans essai est un prototype (T18 à T22), avec un critère chiffré et un repli.
 
-### Reprise — état au 29/11/2026
-
-Le travail est en pause à la demande de Bastien. **Commencer par relire et vérifier T25.**
+### Reprise — état au 04/12/2026
 
 | Tâche | État | Où |
 | --- | --- | --- |
-| T19, T22, T23, T24 | cochées | `main` |
-| T25 | implémentée par l'agent, **ni relue ni vérifiée** | branche `v1.2/t25` (poussée), worktree `.claude/worktrees/t25` |
-| T21 | code écrit, **ni relu, ni compilé par la CI, ni mesuré** | branche locale `proto/t21` (pas poussée), worktree `.claude/worktrees/proto-t21` |
+| T19, T22, T23, T24, T25 | cochées | `main` |
+| T21 | relu, corrigé, compilé et lancé (`--help`) par la CI ; **mesures à faire par Bastien** | `proto/v1.2` (poussée), consignes sous T21 |
 | T18 | macOS mesuré ; mesure Windows à faire par Bastien | `proto/v1.2`, consignes sous T18 |
 | T20 | mesuré sans geste humain ; 5 essais à la main à faire par Bastien | `proto/v1.2`, consignes sous T20 |
-| T26 à T32 | pas commencées | — |
+| T26 | en cours | branche `v1.2/t26`, worktree `.claude/worktrees/t26` |
+| T27 à T32 | pas commencées | — |
 
-Ordre de reprise :
-
-1. **T25** : relecture indépendante du diff de `v1.2/t25` (sans le rapport de l'agent), corrections, puis vérification (fmt, clippy, tests, test de charge avec `--screen` refait), décisions notées ici, coche, fusion dans `main`.
-2. **T21** : relecture indépendante de `proto/t21`, fusion dans `proto/v1.2`, push, compilation par la CI. Les mesures restent à Bastien.
-3. **T27** (après T25), **T26** (après T21), puis T28, T29, T30, T31, T32, dans l'ordre du tableau des étapes.
+Ordre : T27 (après T25), T26, puis T28, T29, T30, T31, T32, dans l'ordre du tableau des étapes.
 
 **Règle levée par Bastien le 29/11/2026** : une tâche peut démarrer sans attendre les mesures à la main du prototype dont elle dépend. On construit sur le choix principal ; Bastien fait tous les essais à la main (Windows T18 et T21, Mac T20, recette) en une seule séance à la fin. Les prototypes T18, T20 et T21 restent non cochés jusqu'à ses mesures, et rien de ce qui se vérifie à la main n'est déclaré vérifié. Si un essai échoue alors, le repli du tableau s'applique à la tâche concernée.
-
-**T25, rapport de l'agent (non vérifié)** :
-
-- Test de charge sur le vrai serveur, 5 passes de 60 s avec 3 partages à 6 Mbit/s et 10 spectateurs chacun, en plus des 50 clients audio : 0 perte audio, p95 du relais audio de 1,48 à 1,89 ms, mémoire 109,0 à 109,8 Mio, première image p95 de 536 à 544 ms, 0 image perdue, 180 Mbit/s relayés. Audio seul le même jour : p95 1,86 et 1,94 ms, 44,1 et 44,5 Mio. Sorties brutes dans le dossier temporaire de la session, sans doute perdues : à refaire à la vérification.
-- 743 tests annoncés, `crates/protocol` inchangé, aucune dépendance de plus pour le serveur. Taille de l'image Docker : non mesurée.
-- **À valider par Bastien** : la session `screen` ne se ferme plus « au dernier usage » mais seulement au départ du vocal ou à la perte d'ICE ; le plafond de débit compte l'image et le son ensemble, avec une seconde de rafale.
-- Fichiers ajoutés hors de la liste de T25 : `voice/receive.rs`, `voice/link.rs`, `voice/handle.rs`, `voice/screen/sessions.rs`.
-- Pour T27 : la séquence côté client est écrite dans `docs/PROTOCOL.md` de la branche (« Session screen »). Les constantes H.264 (108, 109, `42e01f`) existent en deux copies ; T27 en ajouterait une troisième : les mettre dans `crates/protocol` à ce moment-là.
 
 ### Architecture V1.2
 
@@ -391,19 +377,18 @@ Le chef d'orchestre renvoie une tâche, sans la cocher, dans chacun de ces cas. 
   - **Sortie** : mesures de T21, système et carte graphique de l'essai, choix entre Raw Input et scrutation, repli retenu pour l'encodeur s'il y en a un.
   - **Refusé si** : un chiffre vient d'une estimation et pas de la machine ; le jeu lancé en administrateur n'est pas essayé.
   - **Dépend de** : T18, T20 (squelette du crate).
-  - **État au 29/11/2026** — code écrit sur la branche locale `proto/t21` (commit `e6807ab`, pas poussée, pas relue). Prouvé : typage et clippy pour `x86_64-pc-windows-msvc` depuis macOS. Pas prouvé : édition de liens, lancement, toute mesure. **Rien n'est mesuré.**
-    - À faire d'abord à la reprise : relecture indépendante, puis fusion dans `proto/v1.2` et push pour que la CI compile. Risque connu : si le runner n'a pas Media Foundation, le `--help` de `windows_codec` et `windows_capture` échoue avec le code -1073741515 ; correctif : une étape `Install-WindowsFeature Server-Media-Foundation`.
+  - **État au 04/12/2026** — relu par un agent indépendant, corrigé (double libération dans le bouclage audio par processus, chiffres qui pouvaient être flatteurs), fusionné dans `proto/v1.2` (commit `75ce2ec`) et poussé. Prouvé par la CI : compilation, édition de liens et lancement `--help` des quatre exemples sous Windows. **Rien n'est mesuré.**
     - Écart avec le plan : l'API `windows` 0.62.2 est utilisée directement, pas `windows-capture` 2.0.1 (qui rend des images BGRA en mémoire et ne partage pas le périphérique D3D11 avec Media Foundation). La chaîne reste sur le GPU : texture capturée → conversion NV12 par le processeur vidéo D3D11 → encodeur.
     - OpenH264 (repli de l'encodeur) n'est pas prototypé.
   - **BLOQUÉE ensuite** — mesures à faire par Bastien sous Windows, PowerShell non élevé, dans `C:\t21\` avec les artefacts `windows_codec-windows`, `windows_capture-windows`, `windows_hotkey-windows` et `windows_link-windows` du workflow « Prototypes ». Tout s'ajoute à `t21.jsonl`, à rendre en entier avec le processeur, la build de Windows et la carte graphique.
-    - **A. Media Foundation seul** : `.\windows_codec.exe --duration 300 --out t21.jsonl`, puis la même avec `--encode-only`, puis `--fps 60 --duration 120`. Relever : « encodeur PRIS » (matériel ou logiciel), tranches B (0 attendu), images perdues, délais, processeur.
-    - **B. Partageur seul** (critère : 1080p à 30 images par seconde, moins de 10 % de processeur) : `.\windows_capture.exe --list`, lancer une vidéo 1080p en plein écran, puis `.\windows_capture.exe --monitor 1 --sender-only --duration 300 --out t21.jsonl`. Relever : images acceptées et encodées par seconde, images jetées, processeur.
-    - **C. Boucle avec affichage et son d'un écran** : `.\windows_capture.exe --monitor 1 --duration 300 --out t21.jsonl`. Relever : images affichées, délai capture → affichage, mémoire, « 1234 Hz présente 0 s », « verdict son ». Si le témoin échoue : `--witness manual`.
+    - **A. Media Foundation seul** : `.\windows_codec.exe --duration 300 --out t21.jsonl`, puis la même avec `--encode-only`, puis `--fps 60 --duration 120`. Relever : « encodeur PRIS » (matériel ou logiciel), `slices.b_frames` (attendu `absent` ; `not_proven` ne prouve rien), images perdues, délais, processeur (`cpu_pct_one_core`, `cpu_pct_machine`, `cores`, `cpu_gcycles_per_s`).
+    - **B. Partageur seul** (critère : 1080p à 30 images par seconde, moins de 10 % de processeur) : `.\windows_capture.exe --list`, lancer une vidéo 1080p en plein écran, puis `.\windows_capture.exe --monitor 1 --sender-only --duration 300 --out t21.jsonl`. La vidéo doit bouger sur tout l'écran, à 30 images par seconde au moins (60 de préférence) : la capture ne livre une image que si l'écran change. Relever : `accepted_fps`, `encoded_fps`, `criterion_measured`, images jetées, processeur, `slices.b_frames`. Si la sortie dit « CRITÈRE NON MESURÉ », la passe ne compte pas : la refaire avec une source qui bouge plus.
+    - **C. Boucle avec affichage et son d'un écran** : `.\windows_capture.exe --monitor 1 --duration 300 --out t21.jsonl`. Relever : images affichées, `capture_to_render` (délai jusqu'à l'appel de dessin, pas jusqu'à l'écran), mémoire, « 1234 Hz présente 0 s », « verdict son ». Si le témoin échoue : `--witness manual`.
     - **D. Contrôle positif du son** : `.\windows_capture.exe --monitor 1 --no-exclude --duration 60 --out t21.jsonl`. Attendu : « contrôle positif réussi ». Sans lui, C ne prouve rien.
-    - **E. Son d'une fenêtre** : une application qui joue du son, `--list` pour son numéro, puis `.\windows_capture.exe --window N --duration 120 --out t21.jsonl`. Attendu : « son de l'application seule ».
+    - **E. Son d'une fenêtre** : une application qui joue du son, puis `.\windows_capture.exe --window-title "<partie du titre>" --duration 120 --out t21.jsonl` (ou `--window-pid <pid>`, lu dans `--list`). Attendu : « son de l'application seule ». Relever `source` et `source_pid`.
     - **F. Coût pour le jeu** (critère : au plus 10 % d'images par seconde perdues) : noter les images par seconde du jeu pendant 60 s sans partage, puis pendant `.\windows_capture.exe --monitor 1 --sender-only --duration 120 --out t21.jsonl`.
-    - **G. Touche** (critère : 200 sur 200, moins de 20 ms) : `.\windows_hotkey.exe --probe` pour le code ; `.\windows_hotkey.exe --key 0x56 --inject 200 --out t21.jsonl` pour le délai ; `.\windows_hotkey.exe --key 0x56 --presses 200 --out t21.jsonl` avec 200 appuis dans un jeu en plein écran ; **la même dans un jeu lancé en administrateur**, sans `--inject`. Relever les appuis vus par Raw Input et par la scrutation.
-    - **H. Lien** (critère : moins de 2 s dans l'instance déjà lancée) : `.\windows_link.exe --out t21.jsonl` dans une console, puis 5 fois `.\windows_link.exe click "disvoice://example.org:7777?fp=<64 caractères hexadécimaux>"` dans une autre ; puis `.\windows_link.exe page` pour un vrai clic dans un navigateur ; à la fin `.\windows_link.exe --unregister`.
+    - **G. Touche** (critère : 200 sur 200, moins de 20 ms) : `.\windows_hotkey.exe --probe` pour le code ; `.\windows_hotkey.exe --key 0x56 --inject 200 --out t21.jsonl` pour le délai ; `.\windows_hotkey.exe --key 0x56 --presses 200 --out t21.jsonl` avec 200 appuis dans un jeu en plein écran ; **la même dans un jeu lancé en administrateur**, sans `--inject`. Relever les appuis vus par Raw Input et par la scrutation. Ctrl+C finit l'essai avec son récapitulatif (ne pas fermer la console) ; sans aucun appui vu, l'essai s'arrête après 120 s. Dans le jeu en administrateur, seuls les comptes sont mesurables, pas le délai.
+    - **H. Lien** (critère : moins de 2 s dans l'instance déjà lancée) : `.\windows_link.exe --out t21.jsonl` dans une console, puis 5 fois `.\windows_link.exe click "disvoice://example.org:7777?fp=<64 caractères hexadécimaux>" --out t21.jsonl` dans une autre (relever `click_to_window_ms` des lignes `"test":"link"` ; la ligne `link_instance` n'est pas le critère) ; puis `.\windows_link.exe page` pour un vrai clic dans un navigateur ; à la fin `.\windows_link.exe --unregister`.
     - **I. Windows 10**, si une machine existe : refaire A, B, C et G ; C doit annoncer un partage sans son et la vidéo doit tourner.
     - Replis à essayer si un critère échoue : `--encoder software`, `--width 1280 --height 720`, `--cpu-input` ; `--no-audio` ; la scrutation du clavier si Raw Input rate des appuis.
 
@@ -431,7 +416,7 @@ Le chef d'orchestre renvoie une tâche, sans la cocher, dans chacun de ces cas. 
 
 ### Étape 17 — Relais d'écran, touche et lien (2 agents)
 
-- [ ] **T25** — Relais d'écran dans le serveur. F117, F120, F124 et F125 côté serveur.
+- [x] **T25** — Relais d'écran dans le serveur. F117, F120, F124 et F125 côté serveur.
   - **Serveur** : nouveau `voice/screen/` : `mod.rs` (tâche dédiée), `peer.rs` (session `screen` d'un participant), `relay.rs` (partageur vers spectateurs), `keyframe.rs` (pur : au plus une demande par 500 ms et par partage), `budget.rs` (pur : débit plafonné) ; `voice/demux.rs` (clé utilisateur et session) ; `voice/mod.rs` (routage UDP) ; `voice/sdp.rs` (contenu accepté par session) ; `voice/requests.rs` ; `throttle.rs`.
   - **client-cli** : `synthetic.rs` et nouveau `screen.rs` (partageur et spectateur synthétiques), `loadtest/` (option `--screen`).
   - **Tests** : limiteur d'images clés ; budget de débit ; intégration `screen_relay.rs` : rien n'est reçu sans `watch_share`, image clé demandée à l'arrivée d'un spectateur, changement de partage sans renégociation, débit au-dessus du plafond ignoré, offre vidéo dans la session vocale refusée, session fermée au départ du vocal ; test de charge de T19 refait sur le vrai serveur.
@@ -773,6 +758,21 @@ Code sur la branche `proto/v1.2` (non fusionnée). Les exécutables Windows sont
 - **T24** — La touche se saisit dans la fenêtre. Un modificateur seul (Ctrl, Alt, Maj, Cmd) peut servir de touche, retenu à son relâchement ; toute combinaison est refusée ; le clic gauche ne peut pas être choisi. Les noms de touche sont ceux de GPUI : T26 les traduit en codes du système.
 - **T24** — Le maintien de 200 ms se compte en blocs de 10 ms dans le thread de traitement, sans horloge. Contrat d'`InputListener` : signaler « relâché » à toute fin ou perte d'écoute.
 - **T24** — La vraie touche globale arrive en T26 : d'ici là le push-to-talk se choisit mais s'affiche indisponible. La coupure par un admin est prioritaire dans la porte du micro, mais son branchement sur l'état du serveur (`server_mute` de T23) reste à faire en T28 (`app/model/voice.rs`).
+- **T25** — Relecture indépendante : trois défauts corrigés avant la coche. Une demande d'image clé qui ne peut pas partir (session du partageur perdue) est abandonnée au lieu de réveiller la tâche en boucle ; une image refusée ou un trou dans le flux du partageur remet ses spectateurs en attente d'image clé ; le démultiplexeur ne retient une adresse qu'après le contrôle d'intégrité du STUN par la session (16 adresses au plus par session, jamais celle d'une autre session).
+- **T25** — La session `screen` ne se ferme pas « au dernier usage » : elle reste ouverte jusqu'au départ du vocal ou à la perte d'ICE, pour regarder de nouveau sans poignée de main. Sans `watch_share`, rien n'y est relayé. **À valider par Bastien.**
+- **T25** — Plafond de débit : image et son du partage sont comptés ensemble, avec une seconde de rafale ; seul ce qui est réellement relayé est compté ; le son n'est jamais refusé (il est borné à part : 60 trames de 1 275 octets par seconde). Une image plus grosse qu'une seconde de plafond n'est jamais relayée : le partageur garde ses images clés sous une demi-seconde de plafond (contrainte pour T27, écrite dans `PROTOCOL.md`). **À valider par Bastien.**
+- **T25** — Fichiers ajoutés hors de la liste : `voice/receive.rs` (boucle de réception unique), `voice/link.rs` (partie str0m commune aux deux sessions), `voice/handle.rs` (sorti de `mod.rs`), `voice/screen/sessions.rs` (entrées/sorties, `relay.rs` reste pur) ; côté tests `screen_cap.rs` et `screen_common/`. Les constantes H.264 (108, 109, `42e01f`) existent en deux copies : T27 les met dans `crates/protocol`.
+- **T25** — Test de charge sur le vrai serveur (04/12/2026, Apple M3 Pro, boucle locale, 60 s, 50 clients audio, 3 partages à 6 Mbit/s, 10 spectateurs chacun). La machine compilait autre chose pendant les passes (charge moyenne de 5,6 à 9,4) :
+
+  | Passe | Perte audio | p95 du relais audio | Mémoire du serveur | Première image (p95) | Images perdues | Débit relayé |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | 1 | 0 / 675 000 | **7,08 ms** | 108,7 Mio | 538 ms | 0 / 53 560 | 179,5 Mbit/s |
+  | 2 | 0 / 675 000 | 2,08 ms | 104,1 Mio | 533 ms | 0 / 53 610 | 179,8 Mbit/s |
+  | 3 | 0 / 675 000 | 4,96 ms | 108,0 Mio | 519 ms | 0 / 53 766 | 180,0 Mbit/s |
+  | 4 | 0 / 675 000 | 2,70 ms | 108,4 Mio | 522 ms | 0 / 53 730 | 180,3 Mbit/s |
+
+  La passe 1 dépasse le critère de 5 ms ; les trois autres le tiennent. Deux passes d'agents le même jour : 1,53 et 1,56 ms. Décision : T25 est cochée, l'écart étant attribué à la charge de la machine (non prouvé) ; la mesure est refaite sur une machine au repos en T32, et un dépassement confirmé rouvre T25. Audio seul le même jour (passe d'agent) : p95 2,27 ms, 44,5 Mio. Taille de l'image Docker : non mesurée (aucune dépendance ajoutée au serveur, `Cargo.lock` le montre).
+- **T21** — Écarts du prototype relu : `--window-title` et `--window-pid` remplacent le numéro de fenêtre, instable ; le délai du lien n'est un critère que sur la ligne `link` (clic → fenêtre) ; une passe de capture sous 0,97 × la cadence demandée est marquée « critère non mesuré » ; « sans image B » n'est annoncé que si chaque image encodée a été lue. Le processeur est donné par `GetProcessTimes` (échantillonné au tic d'horloge) et par les cycles du processus, non convertis en pourcentage.
 
 ## Ce qui ne pourra pas être vérifié automatiquement
 

@@ -1,10 +1,12 @@
 //! Un client simulé du test de charge : se connecte, rejoint son canal
 //! vocal, émet des trames factices s'il est locuteur et compte ce qu'il
-//! reçoit, au rythme des phases données par l'orchestrateur.
+//! reçoit, au rythme des phases données par l'orchestrateur. Avec
+//! `--screen`, il peut aussi partager son écran ou regarder un partage
+//! (`sharing`).
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, bail};
 use disvoice_client_core::{
@@ -13,7 +15,9 @@ use disvoice_client_core::{
 use disvoice_protocol::{Bitrate, ChannelId, Nickname, ServerMessage, UserId};
 use tokio::sync::{Semaphore, mpsc, watch};
 
+use super::sharing::{ClientScreen, ScreenPart, ScreenSettings};
 use super::stats::{Counts, ListenerStats, WARMUP_FLAG};
+use crate::screen::ScreenReport;
 use crate::synthetic::{self, Header};
 
 /// Phase du test, publiée par l'orchestrateur.
@@ -22,8 +26,9 @@ pub(super) enum Phase {
     /// Connexion et entrée dans les canaux.
     Joining,
     /// Les locuteurs émettent des trames d'amorçage ; chacun attend
-    /// d'entendre tous ceux de son canal (locuteurs par canal).
-    WarmUp(Arc<Speakers>),
+    /// d'entendre tous ceux de son canal (et un partageur, que sa session
+    /// `screen` soit établie).
+    WarmUp(Arc<Roster>),
     /// Mesure : chaque locuteur émet exactement le nombre prévu de trames.
     Measure,
     /// Fin : chacun rend ses comptes.
@@ -32,6 +37,15 @@ pub(super) enum Phase {
 
 /// Locuteurs de chaque canal.
 pub(super) type Speakers = HashMap<ChannelId, Vec<UserId>>;
+
+/// Qui fait quoi, connu une fois tout le monde entré.
+#[derive(Debug, Default)]
+pub(super) struct Roster {
+    /// Locuteurs de chaque canal.
+    pub(super) speakers: Speakers,
+    /// Partageur de chaque canal (`--screen`).
+    pub(super) sharers: HashMap<ChannelId, UserId>,
+}
 
 /// Rôle d'un client dans son canal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,6 +82,7 @@ pub(super) struct ClientPlan {
     pub(super) channel: ChannelId,
     pub(super) bitrate: Bitrate,
     pub(super) part: Part,
+    pub(super) screen: ScreenPart,
 }
 
 /// Ce que partagent tous les clients simulés.
@@ -80,6 +95,8 @@ pub(super) struct ClientShared {
     pub(super) connect_slots: Semaphore,
     /// Trames mesurées par locuteur.
     pub(super) frames: u64,
+    /// Réglages des partages d'écran synthétiques.
+    pub(super) screen: ScreenSettings,
 }
 
 /// Bilan d'un client.
@@ -89,6 +106,8 @@ pub(super) struct ClientResult {
     pub(super) user: UserId,
     pub(super) counts: Counts,
     pub(super) delays_us: Vec<u64>,
+    /// Bilan de sa session `screen`, s'il en a ouvert une.
+    pub(super) screen: Option<ScreenReport>,
 }
 
 /// Client connecté, dans son canal.
@@ -97,6 +116,9 @@ struct Simulated {
     me: UserId,
     connection: Connection,
     session: VoiceSession,
+    screen: ClientScreen,
+    /// Partageur de son canal, connu à l'amorçage.
+    sharer: Option<UserId>,
     stats: ListenerStats,
     phase: Phase,
     /// Trames émises (numérotation RTP).
@@ -124,7 +146,11 @@ pub(super) async fn run(
     let mut ticker = tokio::time::interval(Duration::from_millis(20));
     loop {
         tokio::select! {
-            _ = ticker.tick(), if plan.part == Part::Speaker => client.speak(),
+            _ = ticker.tick() => {
+                if client.tick().await? {
+                    progress.send(Progress::Ready { index: plan.index }).await?;
+                }
+            }
             message = client.connection.next_message() => {
                 let message = message.context("connexion interrompue")?;
                 client.on_message(&message).await?;
@@ -148,7 +174,7 @@ pub(super) async fn run(
             }
         }
     }
-    Ok(client.finish().await)
+    client.finish().await
 }
 
 impl Simulated {
@@ -166,11 +192,15 @@ impl Simulated {
         };
         let me = connection.welcome().user_id;
         let session = VoiceSession::join(&mut connection, plan.channel).await?;
+        let mut screen = ClientScreen::new(plan.screen, shared.screen);
+        screen.after_join(&mut connection, me).await?;
         Ok(Self {
             plan,
             me,
             connection,
             session,
+            screen,
+            sharer: None,
             stats: ListenerStats::new(shared.frames),
             phase: Phase::Joining,
             sent: 0,
@@ -180,12 +210,26 @@ impl Simulated {
         })
     }
 
+    /// Toutes les 20 ms : une trame s'il parle, ce qui est dû au partage ;
+    /// rend `true` si le client vient de devenir prêt.
+    async fn tick(&mut self) -> anyhow::Result<bool> {
+        if self.plan.part == Part::Speaker {
+            self.speak();
+        }
+        self.screen
+            .tick(&mut self.connection, self.sharer, Instant::now())
+            .await?;
+        Ok(self.warmed_up())
+    }
+
     /// Nouvelle phase ; rend `true` si le client se déclare prêt d'emblée
     /// (aucun locuteur à attendre).
     fn enter(&mut self, phase: Phase) -> bool {
-        if let Phase::WarmUp(speakers) = &phase {
+        if let Phase::WarmUp(roster) = &phase {
             let me = self.me;
-            let others = speakers
+            self.sharer = roster.sharers.get(&self.plan.channel).copied();
+            let others = roster
+                .speakers
                 .get(&self.plan.channel)
                 .into_iter()
                 .flatten()
@@ -193,13 +237,20 @@ impl Simulated {
                 .filter(|speaker| *speaker != me);
             self.stats.expect(others);
         }
+        if matches!(phase, Phase::Measure) {
+            self.screen.measure_started(Instant::now());
+        }
         self.phase = phase;
         self.warmed_up()
     }
 
     /// Vrai la première fois que le client entend tous ses locuteurs.
     fn warmed_up(&mut self) -> bool {
-        if self.ready || !matches!(self.phase, Phase::WarmUp(_)) || !self.stats.is_warm() {
+        if self.ready
+            || !matches!(self.phase, Phase::WarmUp(_))
+            || !self.stats.is_warm()
+            || !self.screen.is_ready()
+        {
             return false;
         }
         self.ready = true;
@@ -236,22 +287,25 @@ impl Simulated {
         if let Some(reply) = self.session.handle_server_message(message).await? {
             self.connection.send(reply).await?;
         }
+        self.screen.on_message(message).await?;
         if let ServerMessage::Disconnected { reason } = message {
             bail!("client {} déconnecté : {reason:?}", self.plan.index);
         }
         Ok(())
     }
 
-    async fn finish(self) -> ClientResult {
+    async fn finish(self) -> anyhow::Result<ClientResult> {
+        let screen = self.screen.finish().await?;
         self.session.close().await;
         // Fin de test : une fermeture ratée ne change rien aux comptes.
         let _ = self.connection.close().await;
         let counts = self.stats.counts();
-        ClientResult {
+        Ok(ClientResult {
             plan: self.plan,
             user: self.me,
             counts,
             delays_us: self.stats.into_delays(),
-        }
+            screen,
+        })
     }
 }

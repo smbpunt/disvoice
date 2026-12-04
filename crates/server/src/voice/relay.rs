@@ -8,7 +8,7 @@ mod seats;
 mod sharing;
 
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::net::{IpAddr, SocketAddr};
+use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -16,15 +16,17 @@ use disvoice_protocol::{
     ChannelId, ErrorCode, IceCandidateLine, MediaSession, ServerMessage, SessionDescription,
     SpeakingState, UserId,
 };
-use str0m::Input;
 use str0m::config::CryptoProvider;
 use str0m::media::MediaData;
 use tokio::net::UdpSocket;
+use tokio::sync::mpsc;
 
-use super::demux::Demux;
+use super::demux::{Datagram, RouteChange, RouteKey};
+use super::link::Endpoint;
 use super::mutes::Mutes;
-use super::peer::{Peer, PeerSetup};
+use super::peer::Peer;
 use super::presence::{Participant, Presence};
+use super::screen::{ScreenHandle, VoiceEvent};
 use super::shares::Shares;
 
 /// Message de signalisation à envoyer.
@@ -46,20 +48,18 @@ pub(crate) enum Notice {
 /// Relais vocal : un seul propriétaire, la tâche du vocal.
 pub(crate) struct Relay {
     crypto: Arc<CryptoProvider>,
-    /// Port UDP local, annoncé dans les candidats.
-    audio_port: u16,
-    /// Adresse d'écoute ; si elle n'est pas « toutes les interfaces », c'est
-    /// elle qui est annoncée.
-    bind_ip: IpAddr,
-    /// Adresse publique configurée (NAT, Docker) : annoncée en priorité.
-    announced: Option<SocketAddr>,
+    /// Adresse du port UDP annoncée aux clients.
+    endpoint: Endpoint,
     presence: Presence,
     /// Utilisateurs dont le micro est coupé par un admin (F108).
     mutes: Mutes,
     /// Partages annoncés et spectateurs (F118, F120).
     shares: Shares,
     peers: HashMap<UserId, Peer>,
-    demux: Demux<UserId>,
+    /// Table de routage de la boucle de réception.
+    routes: mpsc::UnboundedSender<RouteChange>,
+    /// Tâche de l'écran, tenue au courant des places et des partages.
+    screen: ScreenHandle,
     /// Trames reçues et pas encore relayées, avec leur locuteur.
     queue: VecDeque<(UserId, MediaData)>,
     scratch: Vec<MediaData>,
@@ -74,20 +74,20 @@ impl Relay {
     /// Relais vide ; `muted` : coupures conservées en base (F109).
     pub(crate) fn new(
         crypto: Arc<CryptoProvider>,
-        local: SocketAddr,
-        announced: Option<SocketAddr>,
+        endpoint: Endpoint,
         muted: HashSet<UserId>,
+        routes: mpsc::UnboundedSender<RouteChange>,
+        screen: ScreenHandle,
     ) -> Self {
         Self {
             crypto,
-            audio_port: local.port(),
-            bind_ip: local.ip(),
-            announced,
+            endpoint,
             presence: Presence::default(),
             mutes: Mutes::new(muted),
             shares: Shares::default(),
             peers: HashMap::new(),
-            demux: Demux::default(),
+            routes,
+            screen,
             queue: VecDeque::new(),
             scratch: Vec::new(),
             notices: Vec::new(),
@@ -112,7 +112,13 @@ impl Relay {
     ) -> Result<(), ErrorCode> {
         self.seat(user, serial)?;
         let answer = match self.peers.get_mut(&user) {
-            Some(peer) => peer.accept_offer(sdp.as_str())?,
+            Some(peer) => {
+                let answer = peer.accept_offer(sdp.as_str())?;
+                if let Some(ufrag) = peer.link().renewed_ufrag() {
+                    self.route(RouteChange::Register(ufrag, voice_key(user)));
+                }
+                answer
+            }
             None => self.open_peer(user, local_ip, sdp, now)?,
         };
         let answer = ServerMessage::SdpAnswer {
@@ -131,32 +137,27 @@ impl Relay {
         sdp: &SessionDescription,
         now: Instant,
     ) -> Result<SessionDescription, ErrorCode> {
-        let setup = PeerSetup {
-            crypto: Arc::clone(&self.crypto),
-            candidate: self.candidate_for(local_ip),
-        };
-        let (mut peer, answer) = Peer::open(&setup, sdp.as_str(), now)?;
+        let candidate = self.endpoint.candidate_for(local_ip);
+        let (mut peer, answer) = Peer::open(&self.crypto, candidate, sdp.as_str(), now)?;
         peer.set_muted(self.mutes.contains(user));
         for source in self.presence.listeners_of(user) {
             peer.tracks_mut().open(source);
         }
+        let ufrag = peer.link().ufrag().to_owned();
+        self.route(RouteChange::Register(ufrag, voice_key(user)));
         self.peers.insert(user, peer);
         Ok(answer)
     }
 
-    /// Candidat annoncé à un client qui joint le serveur par `local_ip` :
-    /// l'adresse publique configurée, sinon l'adresse d'écoute, sinon (écoute
-    /// sur toutes les interfaces) celle par laquelle il nous a joints.
-    pub(super) fn candidate_for(&self, local_ip: IpAddr) -> SocketAddr {
-        if let Some(announced) = self.announced {
-            return announced;
-        }
-        let ip = if self.bind_ip.is_unspecified() {
-            local_ip
-        } else {
-            self.bind_ip
-        };
-        SocketAddr::new(ip, self.audio_port)
+    /// Transmet un changement de routage à la boucle de réception.
+    pub(super) fn route(&self, change: RouteChange) {
+        // Boucle arrêtée : le serveur s'arrête, plus rien à router.
+        let _ = self.routes.send(change);
+    }
+
+    /// Tient la tâche de l'écran au courant des places et des partages.
+    pub(super) fn tell_screen(&self, event: VoiceEvent) {
+        self.screen.notify(event);
     }
 
     /// Réponse du client à une offre du serveur.
@@ -236,23 +237,20 @@ impl Relay {
         self.notices.push(Notice::To(user, offer));
     }
 
-    /// Datagramme reçu sur le port audio : remis à sa session, puis les
-    /// trames qu'il libère sont relayées aux autres membres du canal.
-    pub(crate) fn receive(&mut self, socket: &UdpSocket, input: Input) {
-        let Input::Receive(_, receive) = &input else {
+    /// Datagramme routé vers la session vocale d'un utilisateur : remis à
+    /// sa session, puis les trames qu'il libère sont relayées aux autres
+    /// membres du canal.
+    pub(crate) fn receive(&mut self, socket: &UdpSocket, datagram: Datagram) {
+        let user = datagram.user;
+        let Some(peer) = self.peers.get_mut(&user) else {
             return;
         };
-        let peers = &self.peers;
-        let routed = self
-            .demux
-            .route(receive.source, peers.keys().copied(), |user| {
-                peers.get(&user).is_some_and(|peer| peer.accepts(&input))
-            });
-        let Some(user) = routed else {
-            return;
-        };
-        if let Some(peer) = self.peers.get_mut(&user) {
-            peer.handle(input);
+        let verified = peer
+            .link()
+            .receive(datagram.at, datagram.source, &datagram.data);
+        if verified {
+            // Intégrité du STUN vérifiée : l'adresse est routée à la session.
+            self.route(RouteChange::Learn(datagram.source, voice_key(user)));
         }
         self.poll(socket, user);
         self.relay_queued(socket);
@@ -268,7 +266,7 @@ impl Relay {
             .collect();
         for user in due {
             if let Some(peer) = self.peers.get_mut(&user) {
-                peer.handle(Input::Timeout(now));
+                peer.link().timeout(now);
             }
             self.poll(socket, user);
         }
@@ -338,7 +336,15 @@ impl Relay {
             .collect();
         for user in dead {
             self.peers.remove(&user);
-            self.demux.forget(user);
+            self.route(RouteChange::Forget(voice_key(user)));
         }
+    }
+}
+
+/// Clé de routage de la session vocale de `user`.
+pub(super) fn voice_key(user: UserId) -> RouteKey {
+    RouteKey {
+        user,
+        session: MediaSession::Voice,
     }
 }

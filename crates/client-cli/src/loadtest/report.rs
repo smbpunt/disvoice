@@ -1,12 +1,13 @@
 //! Rapport du test de charge : une ligne par auditeur, les totaux, le délai
-//! de relais, la mémoire du serveur et le verdict.
+//! de relais, la mémoire du serveur, le bilan vidéo (`--screen`) et le
+//! verdict.
 
 use anyhow::bail;
 
 use super::client::Part;
 use super::memory::MemorySource;
 use super::stats::{self, Counts, Delays, Failure, Limits, MemoryReading, mib, ms};
-use super::{LoadtestArgs, Measured};
+use super::{LoadtestArgs, Measured, video};
 
 /// Affiche le rapport ; erreur (code de sortie non nul) si un seuil est franchi.
 pub(super) fn print(
@@ -21,13 +22,24 @@ pub(super) fn print(
         max_p95_delay_ms: args.max_p95_delay_ms,
         max_rss_mib: args.max_rss_mib,
     };
-    let failures = stats::verdict(totals, delays, measured.memory, limits);
+    let mut failures: Vec<String> = stats::verdict(totals, delays, measured.memory, limits)
+        .iter()
+        .map(|failure| describe(failure, limits))
+        .collect();
+    if let Some(summary) = video::summarize(&measured.clients) {
+        video::print(&summary);
+        failures.extend(
+            video::verdict(&summary, args.max_first_frame_ms)
+                .iter()
+                .map(|failure| failure.describe(args.max_first_frame_ms)),
+        );
+    }
     if failures.is_empty() {
         println!("Verdict : RÉUSSI");
         return Ok(());
     }
     for failure in &failures {
-        println!("  échec : {}", describe(failure, limits));
+        println!("  échec : {failure}");
     }
     bail!(
         "test de charge ÉCHOUÉ ({} seuil(s) franchi(s))",
@@ -42,7 +54,9 @@ fn print_listeners(measured: &Measured) -> (Counts, Option<Delays>) {
         "Par auditeur ({} trames mesurées par locuteur) :",
         measured.frames_per_speaker
     );
-    println!("  client  utilisateur  canal  rôle      attendues  reçues  perdues  mal attribuées");
+    println!(
+        "  client  utilisateur  canal  rôle      attendues  reçues  perdues  mal attribuées  partage"
+    );
     let mut totals = Counts::default();
     let mut delays = Vec::new();
     for client in &measured.clients {
@@ -50,7 +64,7 @@ fn print_listeners(measured: &Measured) -> (Counts, Option<Delays>) {
         totals += counts;
         delays.extend_from_slice(&client.delays_us);
         println!(
-            "  {:>6}  {:>11}  {:>5}  {:<8}  {:>9}  {:>6}  {:>7}  {:>14}",
+            "  {:>6}  {:>11}  {:>5}  {:<8}  {:>9}  {:>6}  {:>7}  {:>14}  {}",
             client.plan.index,
             client.user.get(),
             client.plan.channel.get(),
@@ -58,7 +72,8 @@ fn print_listeners(measured: &Measured) -> (Counts, Option<Delays>) {
             counts.expected,
             counts.received,
             counts.lost,
-            counts.misattributed
+            counts.misattributed,
+            client.plan.screen.label()
         );
     }
     (totals, Delays::of(delays))
