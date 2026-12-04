@@ -28,6 +28,8 @@ pub struct AppView {
     pub voice: Option<VoiceBarView>,
     /// Boutons micro et casque (F21).
     pub controls: ControlsView,
+    /// Partage d'écran émis et regardé (F117–F125).
+    pub share: super::ShareView,
 }
 
 /// État de la liaison vocale.
@@ -249,6 +251,8 @@ pub struct ChannelItem {
     pub participants: Vec<ParticipantView>,
     /// Canal vocal actif de l'utilisateur (F07).
     pub in_voice: bool,
+    /// Partages d'écran en cours dans un canal vocal (F120).
+    pub shares: Vec<super::ShareItemView>,
     /// Action d'un clic sur le canal : afficher un canal texte, rejoindre
     /// un canal vocal.
     pub action: Intent,

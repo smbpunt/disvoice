@@ -12,6 +12,8 @@ mod bridge;
 mod execute;
 mod input;
 mod logs;
+mod share;
+mod share_exec;
 #[cfg(test)]
 mod tests;
 
@@ -32,11 +34,14 @@ use crate::audio::{Devices, InputListener, system_devices};
 use crate::identity::{Identity, IdentityError};
 use crate::known_servers::{KnownServers, KnownServersError};
 use crate::logs::LogTail;
+use crate::media::ShareSupport;
 use crate::server_list::{ServerList, ServerListError};
 use crate::servers::{ManagerOptions, RequestError, ServerId, ServerManager};
 use audio::{AudioDriver, AudioEvent, AudioReport};
 use bridge::VoiceBridge;
 use input::InputDriver;
+use share::ShareDriver;
+pub use share::{ShareBackend, VideoFeed};
 
 /// Rafraîchissement du niveau du micro affiché (F20).
 const LEVEL_REFRESH: Duration = Duration::from_millis(50);
@@ -52,6 +57,9 @@ pub struct AppConfig {
     pub zone: TimeZoneChoice,
     /// Réglages du gestionnaire de serveurs.
     pub manager: ManagerOptions,
+    /// Partage d'écran du système (F117, F129) ; `None` : ni partager ni
+    /// regarder.
+    pub share: Option<ShareBackend>,
 }
 
 /// Échec du lancement.
@@ -75,7 +83,12 @@ pub enum LaunchError {
 pub struct AppHandle {
     intents: mpsc::UnboundedSender<Intent>,
     views: watch::Receiver<Arc<AppView>>,
+    video: VideoFeed,
     task: JoinHandle<()>,
+    /// Boîte aux lettres de la chaîne de partage, pour provoquer en test ce
+    /// que le réseau ou le système feraient.
+    #[cfg(test)]
+    share_probe: mpsc::UnboundedSender<share::Wake>,
 }
 
 impl AppHandle {
@@ -94,6 +107,18 @@ impl AppHandle {
     /// Écrans publiés : le dernier est toujours disponible.
     pub fn views(&self) -> watch::Receiver<Arc<AppView>> {
         self.views.clone()
+    }
+
+    /// Image du partage regardé (F120), à part des écrans : seule la vue
+    /// vidéo se redessine à chaque image.
+    pub fn video(&self) -> VideoFeed {
+        self.video.clone()
+    }
+
+    /// Provoque la perte de la session `screen` sous la chaîne (tests).
+    #[cfg(test)]
+    pub(crate) fn lose_screen_session(&self) {
+        let _ = self.share_probe.send(share::Wake::LoseSession);
     }
 
     /// Arrête le moteur et ferme les connexions.
@@ -145,15 +170,18 @@ pub(crate) async fn launch_with(
     let (manager, voice) =
         ServerManager::new(Arc::clone(&identity), loaded.known, config.manager.clone());
     let mut model = AppModel::new(loaded.saved, config.zone);
-    model.loaded(
-        loaded.prefs,
-        loaded.prefs_error,
-        identity.public_key().to_string(),
-    );
+    if let Some(backend) = config.share.clone() {
+        model.set_share_support(share_support(backend).await?, true);
+    }
+    let key = identity.public_key().to_string();
+    model.loaded(loaded.prefs, loaded.prefs_error, key);
     let (publish, views) = watch::channel(Arc::new(model.view(&manager)));
     let (intents, received) = mpsc::unbounded_channel();
-    let (failures, failed) = mpsc::unbounded_channel();
+    let (answers, answered) = mpsc::unbounded_channel();
     let input = InputDriver::new(input);
+    let (share, video) = ShareDriver::new(config.share);
+    #[cfg(test)]
+    let share_probe = share.inbox.clone();
     let engine = Engine {
         model,
         manager,
@@ -164,15 +192,27 @@ pub(crate) async fn launch_with(
         bridge: VoiceBridge::new(voice),
         data_dir: config.data_dir,
         publish,
-        failures,
+        answers,
         log_tail: None,
+        share,
     };
-    let task = tokio::spawn(engine.run(received, failed));
+    let task = tokio::spawn(engine.run(received, answered));
     Ok(AppHandle {
         intents,
         views,
+        video,
         task,
+        #[cfg(test)]
+        share_probe,
     })
+}
+
+/// F129 : partager dépend du système, lu hors des tâches Tokio. Regarder
+/// dépend d'un décodeur, vérifié ensuite sans retarder la fenêtre.
+async fn share_support(backend: ShareBackend) -> Result<ShareSupport, LaunchError> {
+    tokio::task::spawn_blocking(move || backend.picker.support())
+        .await
+        .map_err(|_| LaunchError::Interrupted)
 }
 
 /// Lit les fichiers du client (appel bloquant) ; des réglages audio
@@ -192,8 +232,9 @@ fn load_files(dir: &std::path::Path) -> Result<Loaded, LaunchError> {
     })
 }
 
-/// Requête refusée ou interrompue, revenue au moteur.
-type Failure = (ServerId, Purpose, RequestError);
+/// Réponse à une requête revenue au moteur : un refus, ou un `ack` attendu
+/// par le modèle ([`Purpose::wants_ack`]).
+type Answer = (ServerId, Purpose, Result<(), RequestError>);
 
 /// Modèle, gestionnaire, chaîne audio et canaux de la tâche du moteur.
 struct Engine {
@@ -207,16 +248,18 @@ struct Engine {
     bridge: VoiceBridge,
     data_dir: PathBuf,
     publish: watch::Sender<Arc<AppView>>,
-    failures: mpsc::UnboundedSender<Failure>,
+    answers: mpsc::UnboundedSender<Answer>,
     /// Lecture du fichier des journaux, onglet « Journaux » ouvert (F64).
     log_tail: Option<LogTail>,
+    /// Partage d'écran (F117–F125).
+    share: ShareDriver,
 }
 
 impl Engine {
     async fn run(
         mut self,
         mut intents: mpsc::UnboundedReceiver<Intent>,
-        mut failed: mpsc::UnboundedReceiver<Failure>,
+        mut answered: mpsc::UnboundedReceiver<Answer>,
     ) {
         let start = self.model.start();
         self.execute(start).await;
@@ -232,12 +275,14 @@ impl Engine {
                     None => break,
                 },
                 Some(event) = self.manager.next_event() => {
-                    self.model.handle_event(&event, &self.manager)
+                    let mut commands = self.model.handle_event(&event, &self.manager);
+                    commands.extend(self.share_message(&event).await);
+                    commands
                 }
-                Some((server, purpose, error)) = failed.recv() => {
-                    self.model.request_failed(server, purpose, &error);
-                    Vec::new()
+                Some((server, purpose, result)) = answered.recv() => {
+                    self.model.request_answered(server, purpose, result, &self.manager)
                 }
+                wake = self.share.next_wake() => self.share_wake(wake).await,
                 event = self.audio.next_event() => self.audio_event(event),
                 _ = level.tick(), if self.model.wants_level() => {
                     if let Some(current) = self.audio.level() {
@@ -255,6 +300,8 @@ impl Engine {
             self.forget_logs();
             self.publish_view();
         }
+        self.share.discard();
+        self.share.close_screen().await;
         self.audio.stop(&mut self.bridge).await;
         self.manager.shutdown().await;
     }

@@ -97,6 +97,13 @@ impl Sessions {
             serial,
             self.fanout.has_use(user),
         )?;
+        if self
+            .peers
+            .get(&user)
+            .is_some_and(|peer| peer.is_from_another_session(sdp.as_str()))
+        {
+            self.close(user);
+        }
         if let Some(peer) = self.peers.get_mut(&user) {
             may_open(Some(peer.serial()), serial, true)?;
             let answer = peer.accept_offer(sdp.as_str())?;

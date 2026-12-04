@@ -74,3 +74,14 @@ fn tracks_are_bounded() {
     assert_eq!(tracks.lines.len(), MAX_TRACKS);
     assert_eq!(tracks.video_out(), None);
 }
+
+/// Une offre d'une nouvelle session du client se reconnaît à son empreinte
+/// DTLS ; une renégociation garde la sienne.
+#[test]
+fn the_dtls_fingerprint_tells_a_new_session_from_a_renegotiation() {
+    let first = "v=0\r\na=fingerprint:sha-256 AA:BB\r\nm=video 9\r\n";
+    let other = "v=0\r\na=fingerprint:sha-256 CC:DD\r\n";
+    assert_eq!(dtls_fingerprint(first), Some("sha-256 AA:BB"));
+    assert_eq!(dtls_fingerprint(other), Some("sha-256 CC:DD"));
+    assert_eq!(dtls_fingerprint("v=0\r\n"), None);
+}

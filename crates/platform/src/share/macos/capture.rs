@@ -52,15 +52,18 @@ pub(crate) struct Running(SCStream);
 impl Running {
     /// Crée un flux sur la sélection et le démarre ; `outputs` y branche
     /// ses rappels. Une erreur du système qui l'arrête ensuite (fenêtre
-    /// fermée, autorisation retirée) est journalisée.
+    /// fermée, autorisation retirée, « Arrêter le partage » du système) est
+    /// journalisée, puis `stopped` est appelé (depuis un fil du système).
     pub(crate) fn start(
         selection: &Selection,
         config: &SCStreamConfiguration,
         name: &'static str,
         outputs: impl FnOnce(&mut SCStream) -> Result<(), SCError>,
+        stopped: impl Fn() + Send + Sync + 'static,
     ) -> Result<Self, MediaError> {
         let callbacks = StreamCallbacks::new().on_error(move |error| {
             tracing::warn!("capture {name} arrêtée par le système : {error}");
+            stopped();
         });
         let mut stream = SCStream::new_with_delegate(&selection.filter, config, callbacks)
             .map_err(|error| capture_error("création du flux", error))?;
@@ -218,16 +221,21 @@ impl ScreenSource for MacScreen {
             .with_minimum_frame_interval(&frame_interval(request.frame_rate))
             .with_preserves_aspect_ratio(true)
             .map_err(|error| capture_error("configuration", error))?;
+        // Flux arrêté par le système : le partage s'arrête et l'annonce.
+        let ended = sink.clone();
         let state = Mutex::new(VideoState {
             sink,
             pacer: Pacer::default(),
             last: None,
         });
-        let running = Running::start(&self.selection, &config, "de l'image", |stream| {
+        let outputs = |stream: &mut SCStream| {
             let handler = move |sample: CMSampleBuffer, _| on_frame(&state, &sample);
             stream
                 .add_output_handler(handler, SCStreamOutputType::Screen)
                 .map(drop)
+        };
+        let running = Running::start(&self.selection, &config, "de l'image", outputs, move || {
+            ended.end();
         })?;
         self.stream = Some(running);
         Ok(())

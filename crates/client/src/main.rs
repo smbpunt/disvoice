@@ -18,18 +18,23 @@
 mod intents;
 mod keys;
 mod root;
+mod shell;
 mod text_input;
 mod theme;
 mod tooltip;
 mod views;
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Instant;
 
 use anyhow::Context as _;
 use clap::Parser;
 use disvoice_client_core::ManagerOptions;
-use disvoice_client_core::app::{AppConfig, AppHandle, Intent, TimeZoneChoice, launch_with_input};
+use disvoice_client_core::app::{
+    AppConfig, AppHandle, Intent, ShareBackend, TimeZoneChoice, launch_with_input,
+};
+use disvoice_platform::share::SystemShare;
 use disvoice_platform::url::{self, Instance, Received, UrlError};
 use gpui::{App, AppContext as _, Application, Bounds, WindowBounds, WindowOptions, px, size};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -38,7 +43,7 @@ use tracing_subscriber::Layer as _;
 use tracing_subscriber::layer::SubscriberExt as _;
 use tracing_subscriber::util::SubscriberInitExt as _;
 
-use crate::root::Root;
+use crate::shell::Shell;
 
 /// Client vocal Disvoice.
 #[derive(Parser)]
@@ -103,10 +108,17 @@ fn start_engine(data_dir: PathBuf) -> anyhow::Result<(tokio::runtime::Runtime, A
         .enable_all()
         .build()
         .context("démarrage du runtime Tokio")?;
+    // Partage d'écran du système (F117, F129) : sélecteur, capture et
+    // codecs de `disvoice-platform`, indisponible là où il n'existe pas.
+    let system = Arc::new(SystemShare::new());
     let config = AppConfig {
         data_dir,
         zone: TimeZoneChoice::Local,
         manager: ManagerOptions::default(),
+        share: Some(ShareBackend {
+            picker: system.clone(),
+            codecs: system,
+        }),
     };
     let input = disvoice_platform::input::listener();
     let handle = runtime
@@ -201,14 +213,24 @@ fn open_window(cx: &mut App, handle: AppHandle, log_file: PathBuf, started: Inst
         ..WindowOptions::default()
     };
     let opened = cx.open_window(options, |window, cx| {
-        cx.new(|cx| Root::new(handle, log_file, window, cx))
+        cx.new(|cx| Shell::new(handle, log_file, window, cx))
     });
-    if let Err(error) = opened {
-        tracing::error!("ouverture de la fenêtre impossible : {error}");
-        cx.quit();
-        return;
-    }
-    cx.on_window_closed(|cx| cx.quit()).detach();
+    let main = match opened {
+        Ok(main) => main.window_id(),
+        Err(error) => {
+            tracing::error!("ouverture de la fenêtre impossible : {error}");
+            cx.quit();
+            return;
+        }
+    };
+    // Seule la fenêtre principale fait quitter : fermer le plein écran
+    // d'un partage regardé n'arrête pas l'application.
+    cx.on_window_closed(move |cx| {
+        if !cx.windows().iter().any(|window| window.window_id() == main) {
+            cx.quit();
+        }
+    })
+    .detach();
     cx.activate(true);
     tracing::info!(
         "fenêtre ouverte {} ms après le lancement",

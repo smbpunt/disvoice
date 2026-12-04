@@ -14,8 +14,12 @@ pub(crate) mod message;
 pub(crate) mod modals;
 pub(crate) mod moderation;
 pub(crate) mod settings;
+pub(crate) mod share_picker;
 pub(crate) mod sidebar;
 pub(crate) mod user_panel;
+pub(crate) mod video;
+pub(crate) mod viewer;
+pub(crate) mod viewer_window;
 pub(crate) mod widgets;
 
 use std::path::Path;

@@ -20,7 +20,10 @@ mod picker;
 mod pixels;
 mod share_audio;
 mod stereo;
+mod surface;
 mod version;
+
+pub(crate) use surface::pixel_buffer;
 
 #[cfg(test)]
 mod tests;

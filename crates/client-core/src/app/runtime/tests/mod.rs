@@ -10,6 +10,8 @@ mod moderation;
 #[cfg(feature = "deepfilter")]
 mod noise;
 mod push_to_talk;
+mod share;
+mod share_faults;
 mod voice;
 
 use std::path::Path;
@@ -21,7 +23,7 @@ use disvoice_server::{Config, RunningServer, ServerOptions, start};
 use tempfile::TempDir;
 use tokio::sync::watch;
 
-use super::{AppConfig, AppHandle, launch_with};
+use super::{AppConfig, AppHandle, ShareBackend, launch_with};
 use crate::app::audio_prefs::AudioPrefs;
 use crate::app::intent::{Field, Intent};
 use crate::app::time::TimeZoneChoice;
@@ -70,7 +72,20 @@ impl Client {
 
     /// Lance un client avec ces réglages (réduction de bruit coupée) et
     /// cette écoute de la touche de push-to-talk.
-    async fn launch_with(mut prefs: AudioPrefs, input: Option<Box<dyn InputListener>>) -> Self {
+    async fn launch_with(prefs: AudioPrefs, input: Option<Box<dyn InputListener>>) -> Self {
+        Self::launch_full(prefs, input, None).await
+    }
+
+    /// Lance un client avec ce système de partage d'écran.
+    async fn launch_sharing(share: ShareBackend) -> Self {
+        Self::launch_full(AudioPrefs::default(), None, Some(share)).await
+    }
+
+    async fn launch_full(
+        mut prefs: AudioPrefs,
+        input: Option<Box<dyn InputListener>>,
+        share: Option<ShareBackend>,
+    ) -> Self {
         let dir = tempfile::tempdir().expect("dossier temporaire");
         prefs.audio.noise_reduction = NoiseReduction::Off;
         prefs.save(dir.path()).expect("réglages de test");
@@ -89,6 +104,7 @@ impl Client {
                 },
                 ..ManagerOptions::default()
             },
+            share,
         };
         let app = launch_with(config, devices, input)
             .await

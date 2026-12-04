@@ -9,10 +9,11 @@
 //! contrat de l'écoute de la touche de push-to-talk ([`InputListener`]),
 //! implémenté pour chaque système par `disvoice-platform`.
 //!
-//! La chaîne audio et `app` dépendent de la feature `audio`, active par
-//! défaut : sans elle, la bibliothèque se compile sans cpal, Opus ni
-//! webrtc-audio-processing. La chaîne de partage d'écran ([`media`]) dépend
-//! de la feature `share`, active par défaut, qui implique `audio`. La
+//! La chaîne audio dépend de la feature `audio`, active par défaut : sans
+//! elle, la bibliothèque se compile sans cpal, Opus ni
+//! webrtc-audio-processing. La chaîne de partage d'écran ([`media`]) et
+//! `app`, qui s'en sert, dépendent de la feature `share`, active par défaut,
+//! qui implique `audio`. La
 //! réduction de bruit « Avancée » (DeepFilterNet, [`DeepFilter`]) dépend de
 //! la feature `deepfilter`, que seul le client graphique active.
 //!
@@ -24,7 +25,7 @@
 
 mod address;
 pub mod admin_tools;
-#[cfg(feature = "audio")]
+#[cfg(feature = "share")]
 pub mod app;
 #[cfg(feature = "audio")]
 mod audio;

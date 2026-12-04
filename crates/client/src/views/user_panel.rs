@@ -1,15 +1,17 @@
 //! Panneau en bas de la colonne des canaux : canal vocal actif et état de
-//! la liaison (F07), raccrocher, micro et casque (F21), et l'engrenage de
-//! la page de réglages (F61).
+//! la liaison (F07), raccrocher, partage d'écran (« Partager » F117, F129 ;
+//! indicateur permanent et « Arrêter » F122, F124, F125), micro et casque
+//! (F21), et l'engrenage de la page de réglages (F61).
 
 use disvoice_client_core::app::{
-    AppView, ControlsView, Intent, ServerView, VoiceBarView, VoiceLinkView,
+    AppView, ControlsView, Intent, SendingView, ServerView, ShareIntent, ShareView, VoiceBarView,
+    VoiceLinkView,
 };
 use gpui::{Div, IntoElement, ParentElement as _, SharedString, Styled as _, div, rgb};
 
 use super::Ctx;
 use super::controls::{chip, danger_chip};
-use super::widgets::caption;
+use super::widgets::{caption, error_text};
 use crate::theme;
 use crate::tooltip::Tooltip;
 use gpui::StatefulInteractiveElement as _;
@@ -24,6 +26,7 @@ pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl Int
         .py_2()
         .bg(rgb(theme::SERVERS_BG))
         .children(view.voice.as_ref().map(|voice| voice_bar(voice, ctx)))
+        .children(share_bar(&view.share, ctx))
         .child(identity_row(server, &view.controls, ctx))
 }
 
@@ -56,6 +59,57 @@ fn voice_bar(voice: &VoiceBarView, ctx: &Ctx) -> Div {
             "hang-up",
             "Raccrocher",
             ctx.intents.on_click(Intent::LeaveVoice),
+        ))
+}
+
+/// « Partager », ou l'indicateur du partage émis tant qu'il dure.
+fn share_bar(share: &ShareView, ctx: &Ctx) -> Option<Div> {
+    if let Some(sending) = &share.sending {
+        return Some(sending_bar(sending, ctx));
+    }
+    let button = share.button.as_ref()?;
+    let on_click = button
+        .enabled
+        .then(|| ctx.intents.on_click(Intent::Share(ShareIntent::Open)));
+    Some(
+        div().flex().child(
+            chip("share-open", "Partager l'écran", false, on_click)
+                .tooltip(Tooltip::text(button.hint.clone())),
+        ),
+    )
+}
+
+/// Indicateur permanent : ce qui est partagé, « sans son » (F122), le
+/// problème en cours (F125), et « Arrêter ».
+fn sending_bar(sending: &SendingView, ctx: &Ctx) -> Div {
+    let color = if sending.live {
+        theme::ONLINE
+    } else {
+        theme::PENDING
+    };
+    div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap_2()
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .min_w_0()
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(rgb(color))
+                        .child(SharedString::from(sending.label.clone())),
+                )
+                .children(sending.silent.clone().map(caption))
+                .children(error_text(sending.error.as_ref())),
+        )
+        .child(danger_chip(
+            "share-stop",
+            "Arrêter",
+            ctx.intents.on_click(Intent::Share(ShareIntent::Stop)),
         ))
 }
 

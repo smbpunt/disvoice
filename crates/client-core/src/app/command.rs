@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use disvoice_protocol::{ChannelId, ClientMessage, MessageBody, MessageId, ServerPassword};
+use disvoice_protocol::{ChannelId, ClientMessage, MessageBody, MessageId, ServerPassword, UserId};
 
 use super::audio_prefs::AudioPrefs;
 
@@ -39,6 +39,62 @@ pub(crate) enum Purpose {
     Admin(&'static str),
     /// Jeton admin du premier démarrage (F42).
     Token,
+    /// Partage d'écran (F117–F124) : la réponse compte, `ack` compris.
+    Share(ShareRequest),
+}
+
+impl Purpose {
+    /// Le modèle attend-il aussi l'`ack` de cette requête ?
+    pub(crate) fn wants_ack(&self) -> bool {
+        matches!(
+            self,
+            Self::Share(ShareRequest::Start | ShareRequest::Watch(_))
+        )
+    }
+}
+
+/// Requête du partage d'écran.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ShareRequest {
+    /// `start_share` : annonce du partage.
+    Start,
+    /// `stop_share` de son propre partage.
+    Stop,
+    /// `stop_share` du partage d'un autre, par un admin (F124).
+    StopOther,
+    /// `watch_share` vers ce partageur.
+    Watch(UserId),
+    /// `unwatch_share`.
+    Unwatch,
+}
+
+/// Effet du partage d'écran, exécuté par la chaîne de partage du moteur.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum ShareCommand {
+    /// Lister les sources du sélecteur dessiné par le client.
+    ListSources,
+    /// Ouvrir la source `choice` de la liste, ou le sélecteur du système,
+    /// et démarrer sa capture à cette qualité.
+    Open {
+        choice: Option<crate::media::SourceKey>,
+        quality: crate::media::ShareQuality,
+    },
+    /// Lâcher la source ouverte, jamais annoncée.
+    Discard,
+    /// Relier la capture à la session `screen` de ce serveur (après l'`ack`
+    /// de `start_share`).
+    Begin(ServerId),
+    /// Arrêter la capture et l'encodage du partage émis.
+    StopSending,
+    /// Ne plus rien montrer et demander à regarder ce partage
+    /// (`watch_share`).
+    RequestWatch { server: ServerId, sharer: UserId },
+    /// Décoder et montrer ce partage (après l'`ack` de `watch_share`).
+    View { server: ServerId, sharer: UserId },
+    /// Ne plus décoder ni montrer de partage.
+    Unwatch,
+    /// Fermer la session `screen` : vocal quitté ou perdu.
+    Close,
 }
 
 /// Effet à exécuter.
@@ -99,4 +155,6 @@ pub(crate) enum Command {
     ExportIdentity(PathBuf),
     /// Importer l'identité de ce fichier, qui remplace l'actuelle (F03).
     ImportIdentity(PathBuf),
+    /// Partage d'écran (F117–F124).
+    Share(ShareCommand),
 }

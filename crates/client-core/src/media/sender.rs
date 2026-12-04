@@ -14,6 +14,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{ShareAudio, ShareSource, VideoBitrate};
+use tokio::sync::watch;
 
 use super::pacing::{EncoderTarget, FrameGate, KeyframeVerdict, Pacing, ShareQuality};
 use super::share::{FramePlan, OutgoingShare, announced_audio};
@@ -147,6 +148,8 @@ pub(crate) struct ShareSender {
     audio: Option<JoinHandle<()>>,
     /// Gardées vivantes : les lâcher arrête la capture.
     sources: Option<Sources>,
+    /// Fin de la source signalée par elle-même ([`super::FrameSink::end`]).
+    ended: watch::Receiver<bool>,
 }
 
 impl ShareSender {
@@ -164,6 +167,7 @@ impl ShareSender {
             None => (None, None),
         };
         let mut sender = Self {
+            ended: prepared.frames.ended.clone(),
             stop: Arc::new(AtomicBool::new(false)),
             cap: Arc::new(AtomicU32::new(cap.kbps())),
             blocked: Arc::new(AtomicBool::new(false)),
@@ -200,6 +204,11 @@ impl ShareSender {
     /// Nouveau plafond du serveur (`share_bitrate_changed`).
     pub(crate) fn set_cap(&self, cap: VideoBitrate) {
         self.cap.store(cap.kbps(), Ordering::Relaxed);
+    }
+
+    /// Fin de la source : passe à `true` quand elle s'arrête d'elle-même.
+    pub(crate) fn ended(&self) -> watch::Receiver<bool> {
+        self.ended.clone()
     }
 
     /// État du partage.

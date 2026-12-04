@@ -9,7 +9,9 @@ mod voice;
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::{ChannelId, ClientMessage, ServerMessage};
+use std::net::IpAddr;
+
+use disvoice_protocol::{ChannelId, ClientMessage, RequestId, ServerMessage};
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 
@@ -51,6 +53,13 @@ pub(crate) enum LinkCommand {
         message: ClientMessage,
         reply: oneshot::Sender<Result<(), RequestError>>,
     },
+    /// Envoyer une offre de la session `screen` et rendre l'identifiant de
+    /// sa requête : sa réponse (`ack`, `error`, `sdp_answer`) arrive comme
+    /// un événement, pour la chaîne de partage.
+    Signal {
+        message: ClientMessage,
+        sent: oneshot::Sender<Result<RequestId, RequestError>>,
+    },
     /// Se déconnecter et arrêter la tâche.
     Stop,
 }
@@ -58,10 +67,12 @@ pub(crate) enum LinkCommand {
 /// Événement d'une connexion pour le gestionnaire.
 pub(crate) enum LinkEvent {
     Status(ConnectionStatus),
-    /// Connexion établie : état complet du serveur et certificat présenté.
+    /// Connexion établie : état complet du serveur, certificat présenté et
+    /// adresse locale vers le serveur (pour les sessions WebRTC).
     Welcome {
         welcome: Box<Welcome>,
         fingerprint: Fingerprint,
+        local_ip: Option<IpAddr>,
     },
     Message(ServerMessage),
     Voice(VoiceStatus),
@@ -230,6 +241,9 @@ impl Link {
             }
             Some(LinkCommand::Request { reply, .. }) => {
                 let _ = reply.send(Err(RequestError::NotConnected));
+            }
+            Some(LinkCommand::Signal { sent, .. }) => {
+                let _ = sent.send(Err(RequestError::NotConnected));
             }
         }
         Flow::Continue

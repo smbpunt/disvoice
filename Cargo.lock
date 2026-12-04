@@ -1895,6 +1895,7 @@ dependencies = [
  "disvoice-client-core",
  "disvoice-platform",
  "gpui",
+ "image",
  "tokio",
  "tracing",
  "tracing-appender",
@@ -1975,6 +1976,8 @@ dependencies = [
 name = "disvoice-platform"
 version = "0.2.0-beta.1"
 dependencies = [
+ "core-foundation 0.10.0",
+ "core-video",
  "disvoice-client-core",
  "disvoice-protocol",
  "libc",

@@ -79,7 +79,7 @@ impl ScreenShare {
         // Le partage n'est noté en cours qu'une fois son offre faite : en
         // cas d'échec, rien ne reste branché.
         let offer = match self.session.set_sender(Some(signals)).await {
-            Ok(()) => self.offer(tracks).await,
+            Ok(()) => offer(&self.session, tracks).await,
             Err(error) => Err(error.into()),
         };
         match offer {
@@ -132,7 +132,7 @@ impl ScreenShare {
             .await?;
         self.session.watch(Some(sharer)).await?;
         self.viewer = Some((sharer, viewer));
-        self.offer(ScreenTracks::watching()).await
+        offer(&self.session, ScreenTracks::watching()).await
     }
 
     /// Ne regarde plus rien. Le `unwatch_share` reste à envoyer par
@@ -161,6 +161,13 @@ impl ScreenShare {
     /// plus bas.
     pub fn send_state(&self) -> Option<SendState> {
         self.sender.as_ref().map(ShareSender::state)
+    }
+
+    /// Fin de la source du partage émis, s'il y en a un : passe à `true`
+    /// quand la fenêtre partagée se ferme ou que l'écran disparaît. Le
+    /// partage est alors à arrêter et à annoncer (`stop_share`).
+    pub fn source_ended(&self) -> Option<watch::Receiver<bool>> {
+        self.sender.as_ref().map(ShareSender::ended)
     }
 
     /// L'offre rendue est partie dans la requête `request` : un refus du
@@ -229,13 +236,31 @@ impl ScreenShare {
     /// Session perdue sous la chaîne (tests).
     #[cfg(test)]
     pub(crate) async fn lose_session(&self) {
-        self.session.shut_down().await;
+        lose(&self.session).await;
     }
 
-    async fn offer(&self, tracks: ScreenTracks) -> Result<Option<ClientMessage>, MediaError> {
-        let offer = self.session.want(tracks).await?;
-        offer_message(offer)
+    /// Session, pour la couper sans tenir la chaîne pendant l'attente : la
+    /// chaîne n'est pas partageable entre fils (tests).
+    #[cfg(test)]
+    pub(crate) fn session(&self) -> &ScreenSession {
+        &self.session
     }
+}
+
+/// Coupe la session sous la chaîne (tests).
+#[cfg(test)]
+pub(crate) async fn lose(session: &ScreenSession) {
+    session.shut_down().await;
+}
+
+/// Offre des pistes voulues, s'il en faut une. Ne tient que la session
+/// pendant l'attente : la chaîne, qui garde des sources non partageables
+/// entre fils, peut vivre dans une tâche Tokio.
+async fn offer(
+    session: &ScreenSession,
+    tracks: ScreenTracks,
+) -> Result<Option<ClientMessage>, MediaError> {
+    offer_message(session.want(tracks).await?)
 }
 
 impl std::fmt::Debug for ScreenShare {

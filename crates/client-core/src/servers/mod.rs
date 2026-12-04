@@ -14,9 +14,11 @@
 mod backoff;
 mod events;
 mod link;
+mod options;
 mod policy;
 mod recovery;
 mod reserved;
+mod screen;
 mod voice_target;
 
 use std::collections::BTreeMap;
@@ -38,6 +40,7 @@ pub use events::{
 };
 pub use link::Keepalive;
 use link::{LinkCommand, LinkEvent, LinkHandle, LinkShared};
+pub use options::ManagerOptions;
 pub use policy::{ConnectionStatus, RetryCause, StopReason};
 use reserved::is_reserved;
 use voice_target::VoiceTarget;
@@ -47,27 +50,6 @@ const INCOMING_FRAMES: usize = 256;
 
 /// Trames à émettre en attente, par serveur.
 const OUTGOING_FRAMES: usize = 64;
-
-/// Réglages du gestionnaire.
-#[derive(Clone)]
-pub struct ManagerOptions {
-    /// Attente entre deux tentatives de reconnexion.
-    pub reconnect: ReconnectPolicy,
-    /// Détection d'une connexion devenue muette.
-    pub keepalive: Keepalive,
-    /// Gigue des attentes.
-    pub jitter: Arc<dyn Jitter>,
-}
-
-impl Default for ManagerOptions {
-    fn default() -> Self {
-        Self {
-            reconnect: ReconnectPolicy::default(),
-            keepalive: Keepalive::default(),
-            jitter: Arc::new(SystemJitter),
-        }
-    }
-}
 
 /// Le serveur est déjà ajouté.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -86,6 +68,8 @@ struct Entry {
     link: LinkHandle,
     status: ConnectionStatus,
     state: Option<ServerState>,
+    /// Adresse locale de la dernière connexion établie (session `screen`).
+    local_ip: Option<std::net::IpAddr>,
 }
 
 /// Connexions à plusieurs serveurs à la fois (F06).
@@ -168,6 +152,7 @@ impl ServerManager {
             link,
             status: ConnectionStatus::Connecting,
             state: None,
+            local_ip: None,
         };
         self.servers.insert(id, entry);
         Ok(id)
@@ -334,8 +319,10 @@ impl ServerManager {
             LinkEvent::Welcome {
                 welcome,
                 fingerprint,
+                local_ip,
             } => {
                 entry.state = Some(ServerState::from_welcome(&welcome));
+                entry.local_ip = local_ip;
                 let address = entry.address.clone();
                 self.pin(&address, fingerprint).await;
                 ServerEventKind::Synchronized

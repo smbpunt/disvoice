@@ -10,6 +10,8 @@ mod modal_types;
 mod moderation;
 mod panel_types;
 mod panels;
+mod share;
+mod share_types;
 mod sidebar;
 mod types;
 mod voice;
@@ -23,12 +25,18 @@ pub use panel_types::{
     ChannelSettingView, DeviceOption, DevicesView, IdentityView, LevelView, LogsView, MicTestView,
     ParentOption, PushToTalkView, RoleChange, SettingsView, SliderView, TokenView, UserCardView,
 };
+pub use share_types::{
+    PickerStageView, PickerView, SendingView, ShareButtonView, ShareItemView, ShareView,
+    SourceItemView, ViewerView,
+};
 pub use types::{
     AppView, ChannelGroup, ChannelItem, ChannelKindView, ChatView, ComposerView, ConnectionBadge,
     ControlsView, FieldView, HistoryView, MainView, MessageView, OfflineView, ParticipantView,
     ServerItem, ServerMenuItem, ServerView, SuggestionView, TextSegment, VoiceBarView,
     VoiceLinkView,
 };
+
+pub(crate) use voice::nickname;
 
 use disvoice_protocol::{ChannelId, Role};
 
@@ -58,6 +66,7 @@ impl AppModel {
             notice: self.notice.clone(),
             voice: voice::bar(self, states),
             controls: voice::controls(self, states),
+            share: share::view(self, states),
         }
     }
 

@@ -2,11 +2,12 @@
 //! lien d'invitation F104), canaux par
 //! catégories (F10, F11), participants des canaux vocaux et qui parle (F12,
 //! F25), micro coupé par un admin (F109), non-lus par canal (F35) et
-//! mentions à part (F115), et en bas le panneau vocal et utilisateur.
+//! mentions à part (F115), partages d'écran en cours (F120, F124), et en
+//! bas le panneau vocal et utilisateur.
 
 use disvoice_client_core::app::{
     AppView, ChannelGroup, ChannelItem, ChannelKindView, Intent, ParticipantView, ServerMenuItem,
-    ServerView,
+    ServerView, ShareIntent, ShareItemView,
 };
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -14,6 +15,7 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, div, px, rgb,
 };
 
+use super::controls::{chip, danger_chip};
 use super::widgets::{caption, link, mention_pill, unread_pill};
 use super::{Ctx, user_panel};
 use crate::theme;
@@ -151,12 +153,62 @@ fn group_view(group: &ChannelGroup, ctx: &Ctx) -> Div {
 
 /// Canal, puis les participants d'un canal vocal.
 fn channel_view(channel: &ChannelItem, ctx: &Ctx) -> Div {
-    div().child(channel_row(channel, ctx)).children(
-        channel
-            .participants
-            .iter()
-            .map(|participant| participant_view(participant, ctx)),
-    )
+    div()
+        .child(channel_row(channel, ctx))
+        .children(
+            channel
+                .participants
+                .iter()
+                .map(|participant| participant_view(participant, ctx)),
+        )
+        .children(channel.shares.iter().map(|share| share_row(share, ctx)))
+}
+
+/// Partage en cours dans ce canal (F120) : « Regarder », « Arrêter » pour
+/// un admin (F124), « sans son » (F122).
+fn share_row(share: &ShareItemView, ctx: &Ctx) -> impl IntoElement {
+    let id = |what: &str| SharedString::from(format!("share-{what}-{}", share.sharer));
+    let action = |intent| ctx.intents.on_click_here(Intent::Share(intent));
+    let watch = if share.watching {
+        chip(
+            id("watching"),
+            "Ne plus regarder",
+            true,
+            Some(action(ShareIntent::StopWatching)),
+        )
+    } else {
+        chip(
+            id("watch"),
+            "Regarder",
+            false,
+            share
+                .can_watch
+                .then(|| action(ShareIntent::Watch(share.sharer))),
+        )
+    };
+    div()
+        .flex()
+        .items_center()
+        .gap_1()
+        .pl(px(26.))
+        .py(px(2.))
+        .text_xs()
+        .text_color(rgb(theme::ONLINE))
+        .child(
+            div()
+                .flex_1()
+                .truncate()
+                .child(SharedString::from(share.label.clone())),
+        )
+        .when(share.silent, |row| row.child(caption("sans son")))
+        .when(share.can_watch || share.watching, |row| row.child(watch))
+        .when(share.can_stop, |row| {
+            row.child(danger_chip(
+                id("stop"),
+                "Arrêter",
+                action(ShareIntent::StopOther(share.sharer)),
+            ))
+        })
 }
 
 /// Couleur du nom : vert dans le vocal, clair s'il y a du nouveau ou s'il

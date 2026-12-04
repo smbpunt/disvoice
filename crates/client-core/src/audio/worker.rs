@@ -130,9 +130,12 @@ impl Worker {
         links: WorkerLinks,
     ) -> Result<Self, AudioError> {
         let cues = CuePlayer::new(settings.cues, settings.cue_volume);
+        let mut playback =
+            PlaybackPipeline::new(settings.user_volumes.clone(), settings.mute, cues);
+        playback.set_share_volume(settings.share_volume);
         Ok(Self {
             capture: CapturePipeline::new(settings, bitrate)?,
-            playback: PlaybackPipeline::new(settings.user_volumes.clone(), settings.mute, cues),
+            playback,
             input: InputPath::new(input),
             output: OutputPath::new(output),
             clock,

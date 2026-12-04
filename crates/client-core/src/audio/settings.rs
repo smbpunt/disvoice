@@ -370,6 +370,8 @@ pub struct AudioSettings {
     /// 100 %. Les identifiants étant propres à un serveur, l'interface
     /// garde une table par serveur.
     pub user_volumes: BTreeMap<UserId, UserVolume>,
+    /// Volume du partage regardé (F123), à part de celui des voix.
+    pub share_volume: UserVolume,
 }
 
 impl AudioSettings {

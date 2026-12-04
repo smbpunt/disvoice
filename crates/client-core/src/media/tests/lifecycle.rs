@@ -126,3 +126,34 @@ async fn a_share_that_cannot_start_leaves_nothing_behind() {
     assert_eq!(share.send_state(), None);
     probe.wait_closed().await;
 }
+
+/// Une source qui s'arrête d'elle-même (fenêtre fermée, écran débranché) le
+/// dit à la chaîne, qui le dit à l'appelant ; après l'arrêt du partage, plus
+/// rien n'est suivi.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_source_that_ends_by_itself_is_reported() {
+    let mut share = open().await;
+    assert!(share.source_ended().is_none());
+    let probe = Probe::default();
+    share
+        .start_sharing(prepared(&probe).await, VideoBitrate::DEFAULT)
+        .await
+        .unwrap();
+    let mut ended = share.source_ended().expect("partage en cours");
+    assert!(!*ended.borrow());
+    let sink = probe
+        .frames
+        .lock()
+        .unwrap()
+        .clone()
+        .expect("capture démarrée");
+    sink.end();
+    tokio::time::timeout(WAIT, ended.wait_for(|ended| *ended))
+        .await
+        .expect("fin de la source signalée")
+        .unwrap();
+    share.stop_sharing().await;
+    assert!(share.source_ended().is_none());
+    probe.wait_closed().await;
+    share.close().await;
+}

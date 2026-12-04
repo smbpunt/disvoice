@@ -184,7 +184,7 @@ fn audio_tab(audio: &AudioView, ctx: &Ctx) -> Div {
             ctx,
         ))
         .child(activation)
-        .child(slider(&audio.gain, "gain", ctx))
+        .child(slider(&audio.gain, "gain", ctx.intents))
         .child(choices(
             "RÉDUCTION DE BRUIT",
             "noise",
@@ -216,7 +216,7 @@ fn audio_tab(audio: &AudioView, ctx: &Ctx) -> Div {
             Intent::ToggleCues,
             ctx,
         ))
-        .child(slider(&audio.cue_volume, "cue-volume", ctx))
+        .child(slider(&audio.cue_volume, "cue-volume", ctx.intents))
 }
 
 /// Réglages du mode choisi : seuil et niveau (activation vocale) ou
@@ -231,7 +231,7 @@ fn activation_settings(audio: &AudioView, ctx: &Ctx) -> Div {
             .flex()
             .flex_col()
             .gap_3()
-            .child(slider(&audio.threshold, "threshold", ctx))
+            .child(slider(&audio.threshold, "threshold", ctx.intents))
             .child(meter(audio.level.as_ref(), audio.threshold.permille))
             .child(caption(level_hint)),
         Activation::PushToTalk => push_to_talk(&audio.push_to_talk, ctx),
@@ -378,7 +378,7 @@ fn device_list(
 /// (F109) et, pour un admin, la modération vocale (F108, F110, F111).
 pub(crate) fn user_card(user: &UserCardView, ctx: &Ctx) -> Div {
     let body = match &user.volume {
-        Some(volume) => slider(volume, "user-volume", ctx),
+        Some(volume) => slider(volume, "user-volume", ctx.intents),
         None => div()
             .text_sm()
             .text_color(rgb(theme::MUTED))

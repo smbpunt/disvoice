@@ -105,6 +105,8 @@ fn run(
     stopped: &Receiver<StopReason>,
     ready: &Ready,
 ) {
+    // Gardée pour dire à la chaîne que la source s'est arrêtée seule.
+    let ended = sink.clone();
     let started = ComApartment::multithreaded()
         .and_then(|com| Ok((com, Capture::start(&target, request, sink, handler_stop)?)));
     let (_com, capture) = match started {
@@ -122,8 +124,12 @@ fn run(
     match stopped.recv().unwrap_or(StopReason::Dropped) {
         StopReason::SourceClosed => {
             tracing::warn!("source du partage fermée (fenêtre fermée ou écran débranché)");
+            ended.end();
         }
-        StopReason::DeviceLost => tracing::warn!("partage arrêté : périphérique graphique perdu"),
+        StopReason::DeviceLost => {
+            tracing::warn!("partage arrêté : périphérique graphique perdu");
+            ended.end();
+        }
         StopReason::Dropped | StopReason::SinkClosed => {}
     }
     capture.stop();

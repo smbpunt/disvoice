@@ -19,11 +19,15 @@ deepfilter = ["disvoice-client-core/deepfilter"]
 
 [dependencies]
 disvoice-client-core.workspace = true
-disvoice-platform.workspace = true
+# `share` : partage d'écran du système (T31).
+disvoice-platform = { workspace = true, features = ["share"] }
 anyhow.workspace = true
 clap.workspace = true
 dirs.workspace = true
 gpui.workspace = true
+# Image BGRA d'un partage regardé (`gpui::RenderImage`), même version que
+# celle de GPUI.
+image = { version = "0.25", default-features = false }
 tokio.workspace = true
 tracing.workspace = true
 tracing-appender.workspace = true
