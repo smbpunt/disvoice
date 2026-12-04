@@ -8,7 +8,7 @@
 use disvoice_protocol::{Bitrate, SpeakingState};
 
 use super::codec::VoiceEncoder;
-use super::denoise::NoiseStage;
+use super::denoise::{NoiseStage, NoiseStatus};
 use super::echo::EchoCanceller;
 use super::gain::apply_gain;
 use super::gate::{AdminMute, MicGate, Testing, Transmit};
@@ -76,6 +76,17 @@ impl CapturePipeline {
 
     pub(crate) fn set_noise_reduction(&mut self, level: NoiseReduction) {
         self.denoise.set(level);
+    }
+
+    /// État de la réduction de bruit, pour l'interface (F126).
+    pub(crate) fn noise_status(&self) -> NoiseStatus {
+        self.denoise.status()
+    }
+
+    /// Remplace l'étage de réduction de bruit (tests à faux réducteurs).
+    #[cfg(all(test, feature = "deepfilter"))]
+    pub(crate) fn replace_noise_stage(&mut self, stage: NoiseStage) {
+        self.denoise = stage;
     }
 
     pub(crate) fn set_echo_cancellation(&mut self, toggle: Toggle) {

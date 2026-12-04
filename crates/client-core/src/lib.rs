@@ -12,7 +12,9 @@
 //! La chaîne audio et `app` dépendent de la feature `audio`, active par
 //! défaut : sans elle, la bibliothèque se compile sans cpal, Opus ni
 //! webrtc-audio-processing. La chaîne de partage d'écran ([`media`]) dépend
-//! de la feature `share`, active par défaut, qui implique `audio`.
+//! de la feature `share`, active par défaut, qui implique `audio`. La
+//! réduction de bruit « Avancée » (DeepFilterNet, [`DeepFilter`]) dépend de
+//! la feature `deepfilter`, que seul le client graphique active.
 //!
 //! Les fonctions de fichiers (identité, serveurs connus, journaux) sont
 //! synchrones :
@@ -51,6 +53,8 @@ pub use audio::{
     DeviceInfo, Level, MicGain, MuteState, NoiseReduction, Toggle, UserVolume, VoiceLink,
     VoiceThreshold,
 };
+#[cfg(feature = "deepfilter")]
+pub use audio::{DeepFilter, HostedDeepFilter};
 pub use connection::{ConnectError, ConnectRequest, Connection, ConnectionError, Welcome, connect};
 pub use fingerprint::{Fingerprint, FingerprintError};
 pub use identity::{IDENTITY_FILE, Identity, IdentityError, IdentityOrigin, ImportMode};

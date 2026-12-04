@@ -11,6 +11,12 @@ license.workspace = true
 name = "disvoice"
 path = "src/main.rs"
 
+[features]
+default = ["deepfilter"]
+# Réduction de bruit « Avancée » (DeepFilterNet, F126). Un client construit
+# sans elle (`--no-default-features`) ne la propose pas (F128).
+deepfilter = ["disvoice-client-core/deepfilter"]
+
 [dependencies]
 disvoice-client-core.workspace = true
 disvoice-platform.workspace = true

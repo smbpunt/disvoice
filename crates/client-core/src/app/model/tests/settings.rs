@@ -108,8 +108,8 @@ fn threshold_and_live_level() {
     assert!(!harness.model.wants_level());
 }
 
-/// F23 et F126 : gain borné, réduction de bruit à deux niveaux (« Avancée »
-/// n'est pas livrée), annulation d'écho on/off.
+/// F23 et F126 : gain borné, réduction de bruit par niveaux, annulation
+/// d'écho on/off.
 #[test]
 fn gain_and_processing() {
     let mut harness = Harness::new();
@@ -119,6 +119,17 @@ fn gain_and_processing() {
     assert_eq!(harness.model.prefs.audio.gain.db(), 20.0);
     assert_eq!(settings(&harness).gain.value, "+20 dB");
     assert_eq!(settings(&harness).noise_reduction, NoiseReduction::Standard);
+    #[cfg(feature = "deepfilter")]
+    {
+        assert!(saved(
+            &harness.intent(Intent::SetNoiseReduction(NoiseReduction::Advanced))
+        ));
+        assert_eq!(settings(&harness).noise_reduction, NoiseReduction::Advanced);
+        assert_eq!(
+            harness.model.prefs.audio.noise_reduction,
+            NoiseReduction::Advanced
+        );
+    }
     assert!(saved(
         &harness.intent(Intent::SetNoiseReduction(NoiseReduction::Off))
     ));

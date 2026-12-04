@@ -25,7 +25,7 @@ use super::settings::{
     UserVolume, VoiceThreshold,
 };
 use super::worker::{Command, Worker, WorkerLinks};
-use super::{AudioError, IncomingFrame, OutgoingFrame};
+use super::{AudioError, IncomingFrame, NoiseStatus, OutgoingFrame};
 use crate::input::KeyState;
 
 /// Trames à envoyer en attente (un peu plus d'une seconde).
@@ -59,6 +59,7 @@ pub struct AudioEngine {
     level: watch::Receiver<Level>,
     speaking: watch::Receiver<SpeakingState>,
     mic_test: watch::Receiver<MicTestPhase>,
+    noise: watch::Receiver<NoiseStatus>,
     finished: Option<oneshot::Receiver<()>>,
 }
 
@@ -107,6 +108,7 @@ impl AudioEngine {
         let (level_tx, level) = watch::channel(Level::SILENCE);
         let (speaking_tx, speaking) = watch::channel(SpeakingState::Silent);
         let (mic_test_tx, mic_test) = watch::channel(MicTestPhase::Idle);
+        let (noise_tx, noise) = watch::channel(NoiseStatus::AsChosen);
         let links = WorkerLinks {
             commands: commands_rx,
             incoming: incoming_rx,
@@ -115,6 +117,7 @@ impl AudioEngine {
             level: level_tx,
             speaking: speaking_tx,
             mic_test: mic_test_tx,
+            noise: noise_tx,
             key,
         };
         let worker = Worker::new(&settings, bitrate, streams, clock, links)?;
@@ -126,6 +129,7 @@ impl AudioEngine {
             level,
             speaking,
             mic_test,
+            noise,
             finished: Some(finished),
         };
         let link = VoiceLink {
@@ -169,6 +173,11 @@ impl AudioEngine {
     /// Étape du test du micro (F127).
     pub(crate) fn mic_test(&self) -> watch::Receiver<MicTestPhase> {
         self.mic_test.clone()
+    }
+
+    /// État de la réduction de bruit : « Avancée » indisponible (F126).
+    pub(crate) fn noise_status(&self) -> watch::Receiver<NoiseStatus> {
+        self.noise.clone()
     }
 
     /// Commence ou arrête le test du micro (F127) ; rien n'est envoyé

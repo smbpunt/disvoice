@@ -25,10 +25,17 @@ audio = [
 # capture et de codec vidéo, rythme du débit, son du partage en Opus stéréo.
 # Le MCP et le bot s'en passent.
 share = ["audio"]
+# Réduction de bruit « Avancée » (DeepFilterNet 3 par libDF, F126) : modèle
+# et `tract` alourdissent le binaire d'environ 25 Mo. Activée par le client
+# graphique (feature par défaut de `disvoice-client`) ; jamais par le MCP, le
+# bot, `disvoice-client-cli`, `disvoice-platform` ni le serveur (vérifié par
+# la CI). Sans elle, le niveau « Avancée » n'existe pas (F128).
+deepfilter = ["audio", "dep:deep_filter", "dep:tract-onnx", "dep:tract-pulse"]
 
 [dependencies]
 chrono = { workspace = true, optional = true }
 cpal = { workspace = true, optional = true }
+deep_filter = { workspace = true, optional = true }
 disvoice-protocol.workspace = true
 ed25519-dalek.workspace = true
 futures-util.workspace = true
@@ -48,13 +55,29 @@ tokio.workspace = true
 tokio-rustls.workspace = true
 tokio-tungstenite.workspace = true
 tracing.workspace = true
+# `tract-onnx` donne le type des tampons de libDF (`ndarray`) ; les deux
+# épinglent la version de `tract` que libDF sait compiler.
+tract-onnx = { workspace = true, optional = true }
+tract-pulse = { workspace = true, optional = true }
 unicode-segmentation = { workspace = true, optional = true }
 webrtc-audio-processing = { workspace = true, optional = true }
 
 [dev-dependencies]
 disvoice-server = { path = "../server" }
+# Journal de libDF (crate `log`) observé par les tests de la réduction
+# « Avancée ».
+log = "0.4"
 # Codec H.264 des tests de la chaîne de partage, compilé depuis les sources
 # (C et C++, sans assembleur). Jamais dans un binaire distribué : les vrais
 # encodeurs et décodeurs sont ceux du système (`crates/platform`).
 openh264 = { version = "=0.9.10", default-features = false, features = ["source"] }
 tempfile.workspace = true
+
+# Banc de mesure de la réduction « Avancée » (T33) : temps par bloc, latence,
+# silence. Construit pour Windows par `release.yml` (artefact
+# `deepfilter_bench-windows`). Binaire plutôt qu'exemple : sa construction
+# ne compile pas les dépendances de développement (serveur, openh264).
+[[bin]]
+name = "deepfilter_bench"
+path = "src/bin/deepfilter_bench.rs"
+required-features = ["deepfilter"]

@@ -5,8 +5,9 @@
 //! Type pur, plus une couche fichier fine.
 //!
 //! Les fichiers des versions précédentes se relisent : l'ancienne case
-//! « Réduction de bruit » devient « Standard » ou « Désactivée », et un
-//! niveau « Avancée », non livré, retombe sur « Standard » (F126, F128).
+//! « Réduction de bruit » devient « Standard » ou « Désactivée », et le
+//! niveau « Avancée » retombe sur « Standard » dans un client construit sans
+//! la feature `deepfilter` (F126, F128).
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -192,10 +193,15 @@ mod tests {
     }
 
     /// F126 et F128 : un fichier d'une version précédente (case cochée ou
-    /// non) ou réglé sur « Avancée » se relit sans erreur.
+    /// non) ou réglé sur « Avancée » se relit sans erreur ; « Avancée » est
+    /// gardée par un client qui la propose, « Standard » sinon.
     #[test]
     fn old_files_and_the_advanced_level_are_taken_over() {
         let dir = tempfile::tempdir().unwrap();
+        #[cfg(feature = "deepfilter")]
+        let advanced = NoiseReduction::Advanced;
+        #[cfg(not(feature = "deepfilter"))]
+        let advanced = NoiseReduction::Standard;
         let cases = [
             (
                 "{\"audio\":{\"noise_suppression\":\"on\"}}",
@@ -205,10 +211,7 @@ mod tests {
                 "{\"audio\":{\"noise_suppression\":\"off\"}}",
                 NoiseReduction::Off,
             ),
-            (
-                "{\"audio\":{\"noise_reduction\":\"advanced\"}}",
-                NoiseReduction::Standard,
-            ),
+            ("{\"audio\":{\"noise_reduction\":\"advanced\"}}", advanced),
         ];
         for (text, expected) in cases {
             std::fs::write(dir.path().join(AUDIO_FILE), text).unwrap();

@@ -260,12 +260,16 @@ impl Engine {
     }
 
     /// Changement publié par la chaîne audio : parole (F25), test du micro
-    /// (F127).
+    /// (F127), réduction de bruit (F126).
     fn audio_event(&mut self, event: AudioEvent) -> Vec<super::command::Command> {
         match event {
             AudioEvent::Speaking(speaking) => self.model.speaking_changed(speaking, &self.manager),
             AudioEvent::MicTest(phase) => {
                 self.model.mic_test_changed(phase);
+                Vec::new()
+            }
+            AudioEvent::Noise(status) => {
+                self.model.noise_status_changed(status);
                 Vec::new()
             }
         }

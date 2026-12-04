@@ -271,6 +271,7 @@ impl AppModel {
         self.speaking = SpeakingState::Silent;
         self.level = None;
         self.mic_test_changed(crate::audio::MicTestPhase::Idle);
+        self.noise_status_changed(crate::audio::NoiseStatus::AsChosen);
     }
 
     /// Échec de la chaîne audio (périphérique absent, accès refusé…).

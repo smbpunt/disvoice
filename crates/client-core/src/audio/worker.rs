@@ -38,7 +38,10 @@ use super::settings::{
     Activation, AudioSettings, CueVolume, MicGain, MuteState, NoiseReduction, Toggle, UserVolume,
     VoiceThreshold,
 };
-use super::{AudioError, BLOCK_SAMPLES, FRAME_SAMPLES, IncomingFrame, OutgoingFrame, SAMPLE_RATE};
+use super::{
+    AudioError, BLOCK_SAMPLES, FRAME_SAMPLES, IncomingFrame, NoiseStatus, OutgoingFrame,
+    SAMPLE_RATE,
+};
 use crate::input::KeyState;
 
 /// Pause entre deux étapes.
@@ -107,6 +110,8 @@ pub(crate) struct WorkerLinks {
     pub(crate) speaking: watch::Sender<SpeakingState>,
     /// Étape du test du micro (F127).
     pub(crate) mic_test: watch::Sender<MicTestPhase>,
+    /// État de la réduction de bruit (F126).
+    pub(crate) noise: watch::Sender<NoiseStatus>,
     /// Touche de push-to-talk, écrite par l'écoute du système.
     pub(crate) key: KeyState,
 }
@@ -271,6 +276,10 @@ impl Worker {
         self.links
             .mic_test
             .send_if_modified(|current| std::mem::replace(current, phase) != phase);
+        let noise = self.capture.noise_status();
+        self.links
+            .noise
+            .send_if_modified(|current| std::mem::replace(current, noise) != noise);
         Flow::Continue
     }
 

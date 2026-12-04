@@ -237,10 +237,11 @@ impl Activation {
     }
 }
 
-/// Niveau de réduction de bruit (F126). « Avancée » (DeepFilterNet) n'est
-/// pas livrée en V1.2 (prototype T22) : un réglage `advanced` relu retombe
-/// sur « Standard » (F128), comme l'ancien réglage activé (`on`) ; l'ancien
-/// réglage désactivé (`off`) reste « Désactivée ».
+/// Niveau de réduction de bruit (F126). « Avancée » (DeepFilterNet) n'existe
+/// que dans un client construit avec la feature `deepfilter` : sans elle, un
+/// réglage `advanced` relu retombe sur « Standard » (F128). L'ancien réglage
+/// activé (`on`) devient « Standard », l'ancien réglage désactivé (`off`)
+/// reste « Désactivée ».
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum NoiseReduction {
@@ -248,19 +249,47 @@ pub enum NoiseReduction {
     Off,
     /// RNNoise.
     #[default]
-    #[serde(alias = "on", alias = "advanced")]
+    #[serde(alias = "on")]
+    #[cfg_attr(not(feature = "deepfilter"), serde(alias = "advanced"))]
     Standard,
+    /// DeepFilterNet 3 : filtre mieux, mais ajoute 30 ms de latence.
+    #[cfg(feature = "deepfilter")]
+    Advanced,
 }
 
 impl NoiseReduction {
-    /// Les niveaux proposés, dans l'ordre d'affichage.
-    pub const ALL: [NoiseReduction; 2] = [NoiseReduction::Off, NoiseReduction::Standard];
+    /// Les niveaux proposés par ce client, dans l'ordre d'affichage.
+    #[cfg(feature = "deepfilter")]
+    pub const AVAILABLE: &'static [NoiseReduction] = &[
+        NoiseReduction::Off,
+        NoiseReduction::Standard,
+        NoiseReduction::Advanced,
+    ];
+
+    /// Les niveaux proposés par ce client, dans l'ordre d'affichage.
+    #[cfg(not(feature = "deepfilter"))]
+    pub const AVAILABLE: &'static [NoiseReduction] =
+        &[NoiseReduction::Off, NoiseReduction::Standard];
 
     /// Libellé du niveau.
     pub fn label(self) -> &'static str {
         match self {
             Self::Off => "Désactivée",
             Self::Standard => "Standard",
+            #[cfg(feature = "deepfilter")]
+            Self::Advanced => "Avancée",
+        }
+    }
+
+    /// Mise en garde à afficher sous les niveaux quand celui-ci est
+    /// proposé (F126 : « Avancée » peut ajouter de la latence).
+    pub fn caveat(self) -> Option<&'static str> {
+        match self {
+            Self::Off | Self::Standard => None,
+            #[cfg(feature = "deepfilter")]
+            Self::Advanced => {
+                Some("« Avancée » filtre mieux les bruits, mais peut ajouter de la latence.")
+            }
         }
     }
 }
