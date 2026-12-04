@@ -25,6 +25,10 @@ pub struct SourceEntry {
     /// Exécutable de la fenêtre (`firefox.exe`) ; `None` pour un écran ou
     /// un processus illisible.
     pub process: Option<String>,
+    /// Fenêtre réduite dans la barre des tâches : listée, mais sa capture
+    /// ne montre rien tant qu'elle n'est pas restaurée (à signaler à
+    /// l'utilisateur). Toujours `false` pour un écran.
+    pub minimized: bool,
     /// Ce qu'il faut rendre à [`open`](super::open) pour partager cette
     /// source.
     pub choice: SourceChoice,
@@ -73,15 +77,21 @@ pub(super) struct RawWindow {
     pub(super) owned: bool,
     /// Masquée par DWM (application suspendue, autre bureau virtuel).
     pub(super) cloaked: bool,
+    /// Bureau du shell (« Program Manager », classes `Progman`, `WorkerW`).
+    pub(super) shell: bool,
+    /// Réduite dans la barre des tâches.
+    pub(super) minimized: bool,
     pub(super) width: i32,
     pub(super) height: i32,
 }
 
 impl RawWindow {
     /// Une fenêtre qu'un utilisateur reconnaît et peut vouloir partager ;
-    /// jamais celles de Disvoice (`own_pid`).
+    /// jamais le bureau du shell (c'est un écran, pas une fenêtre) ni
+    /// celles de Disvoice (`own_pid`).
     fn is_shareable(&self, own_pid: u32) -> bool {
         self.visible
+            && !self.shell
             && !self.tool
             && !self.owned
             && !self.cloaked
@@ -90,6 +100,11 @@ impl RawWindow {
             && self.height > 0
             && !self.title.trim().is_empty()
     }
+}
+
+/// Classe de fenêtre du bureau du shell (fond d'écran et icônes).
+pub(super) fn is_shell_class(class: &str) -> bool {
+    matches!(class, "Progman" | "WorkerW")
 }
 
 /// Construit la liste du sélecteur : écrans d'abord (le principal en
@@ -114,6 +129,7 @@ pub(super) fn build_list(
                 monitor.height
             ),
             process: None,
+            minimized: false,
             choice: SourceChoice(Target::Monitor {
                 handle: monitor.handle,
                 device: monitor.device,
@@ -126,6 +142,7 @@ pub(super) fn build_list(
             kind: ShareSource::Window,
             title: window.title.trim().to_owned(),
             process: window.exe,
+            minimized: window.minimized,
             choice: SourceChoice(Target::Window {
                 hwnd: window.hwnd,
                 pid: window.pid,
@@ -169,6 +186,8 @@ mod tests {
             tool: false,
             owned: false,
             cloaked: false,
+            shell: false,
+            minimized: false,
             width: 800,
             height: 600,
         }
@@ -232,6 +251,10 @@ mod tests {
             width: 0,
             ..window(5, "vide", 2)
         };
+        let desktop = RawWindow {
+            shell: true,
+            ..window(9, "Program Manager", 3)
+        };
         let list = build_list(
             Vec::new(),
             vec![
@@ -240,6 +263,7 @@ mod tests {
                 owned,
                 cloaked,
                 empty,
+                desktop,
                 window(6, "   ", 2),
                 window(7, "Disvoice", 99),
                 window(8, "Navigateur", 2),
@@ -248,6 +272,33 @@ mod tests {
         );
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].title, "Navigateur");
+        assert!(is_shell_class("Progman") && is_shell_class("WorkerW"));
+        assert!(!is_shell_class("Chrome_WidgetWin_1"));
+    }
+
+    #[test]
+    fn minimized_windows_are_listed_and_marked() {
+        let reduced = RawWindow {
+            minimized: true,
+            ..window(1, "Lecteur", 2)
+        };
+        let list = build_list(
+            vec![monitor(1, 0, true)],
+            vec![reduced, window(2, "Éditeur", 2)],
+            99,
+        );
+        let marks: Vec<_> = list
+            .iter()
+            .map(|entry| (entry.title.as_str(), entry.minimized))
+            .collect();
+        assert_eq!(
+            marks,
+            [
+                ("Écran 1 (principal) — 1920 × 1080", false),
+                ("Lecteur", true),
+                ("Éditeur", false)
+            ]
+        );
     }
 
     #[test]

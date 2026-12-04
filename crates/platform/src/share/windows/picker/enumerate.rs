@@ -11,15 +11,19 @@ use windows::Win32::System::Threading::{
     OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GW_OWNER, GWL_EXSTYLE, GetWindow, GetWindowLongW, GetWindowRect, GetWindowTextW,
-    GetWindowThreadProcessId, IsWindow, IsWindowVisible, MONITORINFOF_PRIMARY, WS_EX_TOOLWINDOW,
+    EnumWindows, GW_OWNER, GWL_EXSTYLE, GetClassNameW, GetShellWindow, GetWindow, GetWindowLongW,
+    GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
+    MONITORINFOF_PRIMARY, WS_EX_TOOLWINDOW,
 };
 use windows::core::{BOOL, PWSTR};
 
-use super::{RawMonitor, RawWindow};
+use super::{RawMonitor, RawWindow, is_shell_class};
 
 /// Caractères lus d'un titre de fenêtre.
 const TITLE_CHARS: usize = 256;
+
+/// Caractères lus d'un nom de classe (256 au plus selon Win32).
+const CLASS_CHARS: usize = 257;
 
 /// Caractères d'un chemin d'exécutable (chemins longs compris).
 const PATH_CHARS: usize = 1024;
@@ -115,6 +119,9 @@ unsafe fn read_window(hwnd: HWND) -> RawWindow {
         )
         .is_ok()
             && cloaked != 0;
+        let mut class = [0u16; CLASS_CHARS];
+        let class_length = usize::try_from(GetClassNameW(hwnd, &mut class)).unwrap_or(0);
+        let class = String::from_utf16_lossy(&class[..class_length.min(CLASS_CHARS)]);
         RawWindow {
             hwnd: hwnd.0 as isize,
             title: String::from_utf16_lossy(&title[..length.min(TITLE_CHARS)]),
@@ -124,6 +131,8 @@ unsafe fn read_window(hwnd: HWND) -> RawWindow {
             tool: GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW.0 != 0,
             owned: GetWindow(hwnd, GW_OWNER).is_ok_and(|owner| !owner.0.is_null()),
             cloaked,
+            shell: hwnd == GetShellWindow() || is_shell_class(&class),
+            minimized: IsIconic(hwnd).as_bool(),
             width: rect.right - rect.left,
             height: rect.bottom - rect.top,
         }

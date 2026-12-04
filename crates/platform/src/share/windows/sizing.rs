@@ -24,9 +24,53 @@ pub(super) fn output_size(
     FrameSize::new(even(fitted_width), even(fitted_height))
 }
 
+/// Taille paire d'au moins 2 × 2 d'une taille rendue par le système
+/// (négative ou nulle : 2).
+pub(super) fn even_size(width: i32, height: i32) -> (u32, u32) {
+    let even = |side: i32| (side.max(0).unsigned_abs() & !1).max(2);
+    (even(width), even(height))
+}
+
+/// Zone à convertir en haut à gauche de l'image capturée : le contenu,
+/// borné par la texture du système et par la texture de copie (taille
+/// adoptée), dimensions paires.
+pub(super) fn visible_region(
+    content: (i32, i32),
+    texture: (u32, u32),
+    stage: (u32, u32),
+) -> (u32, u32) {
+    let (width, height) = even_size(content.0, content.1);
+    let bound = |side: u32, texture: u32, stage: u32| (side.min(texture).min(stage) & !1).max(2);
+    (
+        bound(width, texture.0, stage.0),
+        bound(height, texture.1, stage.1),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_visible_region_fits_in_both_textures() {
+        assert_eq!(even_size(1365, 767), (1364, 766));
+        assert_eq!(even_size(-4, 0), (2, 2));
+        // Fenêtre agrandie pendant le délai : coupée à la copie.
+        assert_eq!(
+            visible_region((1000, 800), (1024, 1024), (900, 700)),
+            (900, 700)
+        );
+        // Rétrécie : seulement le contenu.
+        assert_eq!(
+            visible_region((601, 401), (900, 700), (900, 700)),
+            (600, 400)
+        );
+        // Texture du système plus petite que le contenu annoncé.
+        assert_eq!(
+            visible_region((1000, 800), (999, 640), (1000, 800)),
+            (998, 640)
+        );
+    }
 
     fn size(width: u32, height: u32) -> FrameSize {
         FrameSize::new(width, height).unwrap()

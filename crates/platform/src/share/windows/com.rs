@@ -7,13 +7,15 @@
 //! y sont libérés, avant `MFShutdown` et `CoUninitialize` du même fil.
 
 use std::marker::PhantomData;
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, SyncSender, channel, sync_channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, sync_channel};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
 use disvoice_client_core::media::MediaError;
-use windows::Win32::Media::MediaFoundation::{MF_VERSION, MFSTARTUP_LITE, MFShutdown, MFStartup};
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
+
+use super::exchange::{CallError, Exchange, Server, exchange};
+use super::mfplat::{MediaFoundation, Mfplat};
 
 /// Attente maximale du démarrage d'un fil (création des objets COM ; pour
 /// le son, activation comprise, elle-même bornée à 5 s).
@@ -49,27 +51,6 @@ impl Drop for ComApartment {
     fn drop(&mut self) {
         // SAFETY: équilibre le `CoInitializeEx` réussi de ce fil.
         unsafe { CoUninitialize() };
-    }
-}
-
-/// Media Foundation démarré, arrêté au `Drop` (`MFStartup` et
-/// `MFShutdown` sont comptés par le système).
-pub(super) struct MediaFoundation(());
-
-impl MediaFoundation {
-    /// `MFStartup` sans les sources réseau (inutiles ici).
-    pub(super) fn start() -> Result<Self, MediaError> {
-        // SAFETY: démarrage de Media Foundation, équilibré par `Drop`
-        // seulement s'il a réussi.
-        unsafe { MFStartup(MF_VERSION, MFSTARTUP_LITE) }.map_err(failed("MFStartup"))?;
-        Ok(Self(()))
-    }
-}
-
-impl Drop for MediaFoundation {
-    fn drop(&mut self) {
-        // SAFETY: équilibre le `MFStartup` réussi.
-        let _ = unsafe { MFShutdown() };
     }
 }
 
@@ -139,38 +120,37 @@ impl Drop for ComThread {
 /// Fil qui possède un état fait d'objets COM et traite des requêtes une à
 /// une. Lâcher le `Worker` arrête le fil : il libère son état, puis Media
 /// Foundation et COM ; on l'attend au plus [`STOP_WAIT`].
+///
+/// Les requêtes sont numérotées ([`Exchange`]) : une réponse en retard est
+/// jetée, et l'appel suivant attend la sienne ; le fil n'est jamais tenu
+/// pour mort après un dépassement.
 pub(super) struct Worker<Request, Reply> {
-    requests: Option<Sender<Request>>,
-    replies: Receiver<Reply>,
-    /// Après `requests` : le fil est arrêté avant d'être attendu.
+    exchange: Exchange<Request, Reply>,
+    /// Après `exchange` : le fil est arrêté avant d'être attendu.
     _thread: ComThread,
-    /// Une réponse n'est pas venue à temps : les suivantes seraient
-    /// décalées, le fil n'est plus utilisé.
-    broken: bool,
 }
 
 impl<Request: Send + 'static, Reply: Send + 'static> Worker<Request, Reply> {
     /// Démarre le fil `name` : COM, Media Foundation, puis `init` crée
-    /// l'état ; chaque requête passe par `handle`. Rend l'erreur de `init`.
+    /// l'état avec les fonctions de Media Foundation ; chaque requête passe
+    /// par `handle`. Rend l'erreur de `init` (ou `Unavailable` sans Media
+    /// Foundation).
     pub(super) fn spawn<State, Init, Handle>(
         name: &str,
         init: Init,
         mut handle: Handle,
     ) -> Result<Self, MediaError>
     where
-        Init: FnOnce() -> Result<State, MediaError> + Send + 'static,
+        Init: FnOnce(Mfplat) -> Result<State, MediaError> + Send + 'static,
         Handle: FnMut(&mut State, Request) -> Reply + Send + 'static,
     {
-        let (requests, inbox) = channel::<Request>();
-        let (outbox, replies) = channel::<Reply>();
+        let (exchange, server) = exchange::<Request, Reply>();
         let thread = ComThread::spawn(name, move |ready| {
-            run(init, &mut handle, &inbox, &outbox, ready);
+            run(init, &mut handle, server, ready);
         })?;
         Ok(Self {
-            requests: Some(requests),
-            replies,
+            exchange,
             _thread: thread,
-            broken: false,
         })
     }
 
@@ -180,35 +160,26 @@ impl<Request: Send + 'static, Reply: Send + 'static> Worker<Request, Reply> {
         request: Request,
         timeout: Duration,
     ) -> Result<Reply, MediaError> {
-        let stopped = || MediaError::Codec("fil du codec arrêté".into());
-        if self.broken {
-            return Err(stopped());
-        }
-        let sender = self.requests.as_ref().ok_or_else(stopped)?;
-        sender.send(request).map_err(|_| stopped())?;
-        match self.replies.recv_timeout(timeout) {
-            Ok(reply) => Ok(reply),
-            Err(RecvTimeoutError::Timeout) => {
-                self.broken = true;
-                Err(MediaError::Codec("le codec ne répond plus".into()))
-            }
-            Err(RecvTimeoutError::Disconnected) => Err(stopped()),
-        }
+        self.exchange
+            .call(request, timeout)
+            .map_err(|error| match error {
+                CallError::Late => MediaError::Codec("le codec n'a pas répondu à temps".into()),
+                CallError::Stopped => MediaError::Codec("fil du codec arrêté".into()),
+            })
     }
 }
 
 /// Corps du fil : les gardes sont créées d'abord, donc libérées en
 /// dernier, après l'état.
 fn run<Request, Reply, State>(
-    init: impl FnOnce() -> Result<State, MediaError>,
+    init: impl FnOnce(Mfplat) -> Result<State, MediaError>,
     handle: &mut impl FnMut(&mut State, Request) -> Reply,
-    inbox: &Receiver<Request>,
-    outbox: &Sender<Reply>,
+    server: Server<Request, Reply>,
     ready: &Ready,
 ) {
     let started = ComApartment::multithreaded().and_then(|com| {
         let media = MediaFoundation::start()?;
-        let state = init()?;
+        let state = init(media.api())?;
         Ok((com, media, state))
     });
     let (_com, _media, mut state) = match started {
@@ -218,12 +189,10 @@ fn run<Request, Reply, State>(
             return;
         }
     };
-    let _ = ready.send(Ok(()));
-    for request in inbox {
-        if outbox.send(handle(&mut state, request)).is_err() {
-            break;
-        }
+    if ready.send(Ok(())).is_err() {
+        return;
     }
+    server.serve(|request| handle(&mut state, request));
     drop(state);
 }
 
@@ -231,6 +200,6 @@ impl<Request, Reply> Drop for Worker<Request, Reply> {
     fn drop(&mut self) {
         // Plus de requêtes : la boucle du fil se termine, puis le champ
         // `_thread` l'attend.
-        self.requests = None;
+        self.exchange.close();
     }
 }

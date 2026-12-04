@@ -184,3 +184,85 @@ fn the_picture_size_comes_from_the_sps_with_cropping() {
 fn escaped_bytes_are_removed_before_reading() {
     assert_eq!(sps::unescape(&[0, 0, 3, 1, 0, 0, 3]), vec![0, 0, 1, 0, 0]);
 }
+
+/// PPS d'identifiant `id`, suivi de l'octet `tail` pour les distinguer.
+fn pps(id: u32, tail: u8) -> Vec<u8> {
+    let mut nal = vec![0x68];
+    nal.extend(Writer::default().ue(id).ue(0).finish());
+    nal.push(tail);
+    nal
+}
+
+#[test]
+fn every_parameter_set_is_kept_once_per_identifier() {
+    let mut params = ParameterSets::default();
+    let sps = baseline_sps(0xc0, 40, 23, 0);
+    // Deux PPS (identifiants 0 et 1), puis le PPS 0 remplacé.
+    let (pps_0, pps_1, pps_0_bis) = (pps(0, 1), pps(1, 2), pps(0, 3));
+    params.remember(&annex_b(&[&sps, &pps_0, &pps_1, &pps_0_bis], true));
+    let (data, _) = access_unit(&annex_b(&[&slice(true, 7)], true), &mut params).unwrap();
+    let nals = nal_units(&data);
+    assert_eq!(nals.len(), 4, "SPS, deux PPS, IDR");
+    assert_eq!(nals[1], &pps_1[..]);
+    assert_eq!(nals[2], &pps_0_bis[..]);
+    // Bornés en nombre et en taille.
+    for id in 0..20 {
+        params.remember(&annex_b(&[&pps(id, 4)], true));
+    }
+    let mut huge = pps(30, 5);
+    huge.resize(MAX_SET_BYTES + 1, 7);
+    params.remember(&annex_b(&[&huge], true));
+    assert_eq!(params.pps.len(), MAX_SETS);
+    assert!(params.pps.iter().all(|(id, _)| (12..20).contains(id)));
+}
+
+/// Générateur pseudo-aléatoire déterministe (congruence linéaire).
+fn noise(seed: u64, length: usize) -> Vec<u8> {
+    let mut state = seed;
+    (0..length)
+        .map(|_| {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (state >> 56) as u8
+        })
+        .collect()
+}
+
+#[test]
+fn malformed_streams_give_errors_without_panicking() {
+    let sps = baseline_sps(0xc0, 120, 68, 4);
+    let mut cases: Vec<Vec<u8>> = vec![
+        Vec::new(),
+        vec![0, 0, 1],
+        vec![0, 0, 0, 1, 0x67],
+        vec![0, 0, 1, 0x65],
+        vec![0, 0, 1, 0x41, 0xff, 0xff, 0xff, 0xff],
+        // Exp-Golomb démesurés : longs préfixes de zéros.
+        vec![0, 0, 1, 0x67, 66, 0xe0, 0x28, 0, 0, 3, 0, 0, 3, 0, 1],
+        vec![0, 0, 1, 0x67, 66, 0xe0, 0x28, 0x00, 0x00, 0x03, 0x00, 0x80],
+        vec![0, 0, 1, 0x41, 0x00, 0x00, 0x03, 0x00, 0x00, 0x03, 0x01],
+    ];
+    for cut in 0..sps.len() {
+        cases.push(annex_b(&[&sps[..cut], &pps(0, 1), &slice(true, 7)], true));
+    }
+    for seed in 0..300u64 {
+        let mut data = noise(seed, (seed as usize * 7) % 200);
+        if seed % 3 == 0 {
+            data.splice(0..0, [0, 0, 0, 1, 0x67, 66]);
+        }
+        cases.push(data);
+    }
+    for data in &cases {
+        for nal in nal_units(data) {
+            let _ = picture_size(nal);
+        }
+        let mut params = ParameterSets::default();
+        let _ = access_unit(data, &mut params);
+        let _ = access_unit(data, &mut params);
+    }
+    let mut params = ParameterSets::default();
+    assert_eq!(access_unit(&[], &mut params), Err(StreamError::NoNal));
+    assert_eq!(picture_size(&[0x67]), None);
+    assert_eq!(first_sps(&[0, 0, 1, 0x67]).and_then(picture_size), None);
+}

@@ -4,13 +4,20 @@
 //!
 //! Le contexte immédiat n'est pas libre de fil : le périphérique est créé
 //! avec la protection multithread (`ID3D11Multithread`), et la conversion
-//! est de plus sérialisée par son propre verrou (`capture/session.rs`). Couleurs :
-//! RVB pleine échelle en entrée, YUV BT.709 plage limitée en sortie
-//! ([`ColorRange::Limited`]).
+//! est de plus sérialisée par son propre verrou (`capture/frames.rs`).
+//! Couleurs : RVB pleine échelle en entrée, YUV BT.709 plage limitée en
+//! sortie.
+//!
+//! Texture d'entrée du processeur vidéo : `D3D11_BIND_RENDER_TARGET` et
+//! `D3D11_USAGE_DEFAULT` suffisent. La documentation de
+//! `CreateVideoProcessorInputView` admet toute combinaison qui comprend
+//! `RENDER_TARGET`, `DECODER`, `VIDEO_ENCODER` ou `UNORDERED_ACCESS`, ou
+//! aucun drapeau, sans multiéchantillonnage et en `USAGE_DEFAULT` ;
+//! `SHADER_RESOURCE` n'y est pas exigé.
 
 use std::time::Duration;
 
-use disvoice_client_core::media::{ColorRange, FrameSize, MediaError, VideoFrame};
+use disvoice_client_core::media::{FrameSize, MediaError, VideoFrame};
 use windows::Win32::Foundation::HMODULE;
 use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_HARDWARE;
 use windows::Win32::Graphics::Direct3D11::{
@@ -25,6 +32,7 @@ use windows::Win32::Graphics::Dxgi::Common::{
 use windows::core::Interface as _;
 
 use super::com::failed;
+use super::nv12::{frame_from_planes, plane_len};
 
 mod processor;
 
@@ -134,6 +142,24 @@ impl Converter {
         Self { gpu, stage: None }
     }
 
+    /// Le périphérique a-t-il été perdu (pilote mis à jour, carte retirée,
+    /// `DXGI_ERROR_DEVICE_REMOVED`) ? Rien ne peut alors continuer.
+    pub(super) fn device_lost(&self) -> bool {
+        // SAFETY: simple lecture de l'état d'un périphérique vivant.
+        unsafe { self.gpu.device.GetDeviceRemovedReason() }.is_err()
+    }
+
+    /// Prépare les textures et le processeur pour une copie de taille
+    /// `input` convertie en `output` : appelé au démarrage pour qu'une
+    /// erreur remonte à `start`, puis à chaque taille adoptée.
+    pub(super) fn prepare(
+        &mut self,
+        input: (u32, u32),
+        output: FrameSize,
+    ) -> Result<(), MediaError> {
+        self.stage(input, output).map(drop)
+    }
+
     fn stage(&mut self, input: (u32, u32), output: FrameSize) -> Result<&Stage, MediaError> {
         let ready = self
             .stage
@@ -159,12 +185,14 @@ impl Converter {
             .ok_or_else(|| MediaError::Codec("conversion non préparée".into()))
     }
 
-    /// Convertit la zone `input` (largeur, hauteur) en haut à gauche de
-    /// `source` en une image NV12 de taille `output`, image entière.
+    /// Convertit la zone `visible` en haut à gauche de `source` en une
+    /// image NV12 de taille `output`, mise à l'échelle. `input` est la
+    /// taille de la copie (taille adoptée) ; `visible` y tient (voir
+    /// `sizing::visible_region`).
     pub(super) fn convert(
         &mut self,
         source: &ID3D11Texture2D,
-        input: (u32, u32),
+        (input, visible): ((u32, u32), (u32, u32)),
         output: FrameSize,
         timestamp: Duration,
     ) -> Result<VideoFrame, MediaError> {
@@ -174,15 +202,15 @@ impl Converter {
             left: 0,
             top: 0,
             front: 0,
-            right: input.0,
-            bottom: input.1,
+            right: visible.0.min(input.0),
+            bottom: visible.1.min(input.1),
             back: 1,
         };
         // SAFETY: textures vivantes du même périphérique ; la zone copiée
-        // tient dans la source (taille du contenu, bornée par l'appelant à
-        // celle de la texture) et dans la copie (même taille).
+        // tient dans la source (bornée par l'appelant à sa taille) et dans
+        // la copie (bornée ci-dessus).
         unsafe { context.CopySubresourceRegion(&stage.copy, 0, 0, 0, 0, source, 0, Some(&region)) };
-        stage.processor.blit()?;
+        stage.processor.blit((region.right, region.bottom))?;
         // SAFETY: copie GPU vers la texture de relecture, de même taille et
         // de même format.
         unsafe { context.CopyResource(&stage.staging, &stage.nv12) };
@@ -203,27 +231,24 @@ fn read_nv12(
     unsafe { context.Map(staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped)) }
         .map_err(failed("Map (NV12)"))?;
     let pitch = mapped.RowPitch as usize;
-    let rows = size.height() as usize;
-    let frame = if mapped.pData.is_null() || pitch < size.width() as usize {
-        Err(MediaError::Codec("texture NV12 illisible".into()))
-    } else {
-        // SAFETY: disposition documentée d'une texture NV12 verrouillée :
-        // `rows` lignes de luminance de `pitch` octets, puis `rows / 2`
-        // lignes de chrominance au même pas, dans la mémoire verrouillée.
-        let (luma, chroma) = unsafe {
-            let base = mapped.pData.cast::<u8>().cast_const();
-            (
-                std::slice::from_raw_parts(base, pitch * rows),
-                std::slice::from_raw_parts(base.add(pitch * rows), pitch * (rows / 2)),
-            )
-        };
-        VideoFrame::from_planes(
-            size,
-            ColorRange::Limited,
-            timestamp,
-            (luma, pitch),
-            (chroma, pitch),
-        )
+    let (width, rows) = (size.width() as usize, size.height() as usize);
+    let lengths = plane_len(pitch, width, rows).zip(plane_len(pitch, width, rows / 2));
+    let frame = match lengths {
+        Some((luma_len, chroma_len)) if !mapped.pData.is_null() && pitch >= width => {
+            // SAFETY: disposition documentée d'une texture NV12 verrouillée :
+            // `rows` lignes de luminance de `pitch` octets, puis `rows / 2`
+            // lignes de chrominance au même pas ; la dernière ligne de
+            // chaque plan n'est lue que sur `width` octets.
+            let (luma, chroma) = unsafe {
+                let base = mapped.pData.cast::<u8>().cast_const();
+                (
+                    std::slice::from_raw_parts(base, luma_len),
+                    std::slice::from_raw_parts(base.add(pitch * rows), chroma_len),
+                )
+            };
+            frame_from_planes(size, timestamp, (luma, pitch), (chroma, pitch))
+        }
+        _ => Err(MediaError::Codec("texture NV12 illisible".into())),
     };
     // SAFETY: équilibre le `Map` réussi ; les tranches ne servent plus.
     unsafe { context.Unmap(staging, 0) };

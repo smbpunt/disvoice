@@ -8,7 +8,6 @@
 //! demande est perdue (l'encodeur est en retard), et la sortie d'une image
 //! est attendue au plus la durée d'une image.
 
-use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use disvoice_client_core::media::{EncodedFrame, EncoderTarget, FrameSize, MediaError, VideoFrame};
@@ -22,12 +21,19 @@ use windows::core::Interface as _;
 
 use super::super::com::failed;
 use super::super::h264::{self, ParameterSets, StreamError};
+use super::super::keyframes::Outbox;
 use super::super::mf::{
-    Output, blob, frame_ticks, from_ticks, memory_sample, process_output, sample_bytes,
-    set_codec_value, to_ticks,
+    MAX_OUTPUTS_PER_DRAIN, Output, blob, memory_sample, process_output, sample_bytes,
+    set_codec_value,
 };
+use super::super::mfplat::Mfplat;
+use super::super::rates::Rates;
+use super::super::ticks::{frame_ticks, from_ticks, to_ticks};
 use super::EncoderChoice;
 use super::mft::{self, Mft};
+
+/// File des images encodées prêtes.
+pub(super) type Pending = Outbox<EncodedFrame>;
 
 /// Pause entre deux lectures des événements d'un MFT asynchrone.
 const EVENT_POLL: Duration = Duration::from_millis(1);
@@ -44,11 +50,15 @@ struct Events {
     have_output: u32,
 }
 
-/// MFT encodeur ouvert pour une taille et une cadence.
+/// MFT encodeur ouvert pour une taille.
 pub(super) struct Session {
+    api: Mfplat,
     mft: Mft,
     events: Option<IMFMediaEventGenerator>,
     size: FrameSize,
+    /// Cadence du type négocié à l'ouverture.
+    nominal_rate: u32,
+    /// Cadence courante demandée par la chaîne.
     frame_rate: u32,
     need_input: u32,
     /// Images données à un MFT asynchrone sans qu'aucune sortie ne
@@ -58,11 +68,12 @@ pub(super) struct Session {
 
 impl Session {
     pub(super) fn open(
+        api: Mfplat,
         choice: EncoderChoice,
         size: FrameSize,
         target: EncoderTarget,
     ) -> Result<Self, MediaError> {
-        let mft = mft::open(choice, size, target)?;
+        let mft = mft::open(api, choice, size, target)?;
         let events = if mft.asynchronous {
             Some(
                 mft.transform
@@ -73,10 +84,12 @@ impl Session {
             None
         };
         Ok(Self {
+            api,
             mft,
             events,
             size,
-            frame_rate: target.frame_rate,
+            nominal_rate: target.frame_rate.max(1),
+            frame_rate: target.frame_rate.max(1),
             need_input: 0,
             silent_frames: 0,
         })
@@ -94,16 +107,28 @@ impl Session {
         self.mft.hardware
     }
 
-    /// Nouveau débit, et nouvelle cadence à chaud : le type négocié garde
-    /// la cadence d'ouverture (rouvrir le MFT forcerait une image clé à
-    /// chaque baisse de cadence), seules les durées des images suivent.
+    /// Nouveau débit et nouvelle cadence, à chaud : le type négocié garde
+    /// la cadence d'ouverture (le changer forcerait une image clé), le
+    /// débit donné est corrigé du rapport des cadences ([`Rates`]).
     pub(super) fn retarget(&mut self, target: EncoderTarget) {
         self.frame_rate = target.frame_rate.max(1);
         if let Some(codec) = &self.mft.codec
-            && !mft::apply_bitrate(codec, target.bitrate_kbps)
+            && !mft::apply_rates(codec, Rates::for_target(target, self.nominal_rate))
         {
             tracing::debug!("nouveau débit refusé par l'encodeur");
         }
+    }
+
+    /// Demande une image clé ; `false` si l'encodeur ne l'a pas acceptée
+    /// (pas d'`ICodecAPI`, ou refus).
+    fn force_keyframe(&self) -> bool {
+        self.mft.codec.as_ref().is_some_and(|codec| {
+            set_codec_value(
+                codec,
+                &CODECAPI_AVEncVideoForceKeyFrame,
+                VARIANT::from(1u32),
+            )
+        })
     }
 
     /// Donne une image ; les images encodées prêtes vont dans `pending`.
@@ -112,16 +137,17 @@ impl Session {
         frame: &VideoFrame,
         key: bool,
         params: &mut ParameterSets,
-        pending: &mut VecDeque<EncodedFrame>,
+        pending: &mut Pending,
     ) -> Result<(), MediaError> {
         let duration = frame_ticks(self.frame_rate);
-        let sample = memory_sample(frame.data(), to_ticks(frame.timestamp()), duration)?;
-        if key && let Some(codec) = &self.mft.codec {
-            set_codec_value(
-                codec,
-                &CODECAPI_AVEncVideoForceKeyFrame,
-                VARIANT::from(1u32),
-            );
+        let sample = memory_sample(
+            self.api,
+            frame.data(),
+            to_ticks(frame.timestamp()),
+            duration,
+        )?;
+        if key && !self.force_keyframe() {
+            tracing::debug!("demande d'image clé refusée par {}", self.mft.name);
         }
         if self.events.is_some() {
             return self.encode_async(&sample, params, pending);
@@ -146,9 +172,9 @@ impl Session {
         &mut self,
         sample: &IMFSample,
         params: &mut ParameterSets,
-        pending: &mut VecDeque<EncodedFrame>,
+        pending: &mut Pending,
     ) -> Result<(), MediaError> {
-        let before = pending.len();
+        let before = pending.accepted();
         self.poll(params, pending)?;
         if self.need_input == 0 {
             tracing::trace!("encodeur matériel en retard : image perdue");
@@ -158,12 +184,12 @@ impl Session {
             unsafe { self.mft.transform.ProcessInput(0, sample, 0) }
                 .map_err(failed("ProcessInput"))?;
             let deadline = Instant::now() + from_ticks(frame_ticks(self.frame_rate));
-            while pending.len() == before && Instant::now() < deadline {
+            while pending.accepted() == before && Instant::now() < deadline {
                 std::thread::sleep(EVENT_POLL);
                 self.poll(params, pending)?;
             }
         }
-        if pending.len() > before {
+        if pending.accepted() > before {
             self.silent_frames = 0;
         } else {
             self.silent_frames += 1;
@@ -182,7 +208,7 @@ impl Session {
     fn poll(
         &mut self,
         params: &mut ParameterSets,
-        pending: &mut VecDeque<EncodedFrame>,
+        pending: &mut Pending,
     ) -> Result<(), MediaError> {
         let events = self.read_events()?;
         self.need_input += events.need_input;
@@ -190,7 +216,7 @@ impl Session {
             // Un changement de type est suivi d'une nouvelle lecture : deux
             // essais au plus, pour ne jamais tourner en rond.
             for _ in 0..2 {
-                match process_output(&self.mft.transform)? {
+                match process_output(self.api, &self.mft.transform)? {
                     Output::Sample(sample) => {
                         self.push(&sample, params, pending)?;
                         break;
@@ -227,19 +253,24 @@ impl Session {
         }
     }
 
-    /// MFT synchrone : lit toutes les sorties prêtes.
+    /// MFT synchrone : lit les sorties prêtes, [`MAX_OUTPUTS_PER_DRAIN`] au
+    /// plus.
     fn drain(
         &mut self,
         params: &mut ParameterSets,
-        pending: &mut VecDeque<EncodedFrame>,
+        pending: &mut Pending,
     ) -> Result<(), MediaError> {
-        loop {
-            match process_output(&self.mft.transform)? {
+        for _ in 0..MAX_OUTPUTS_PER_DRAIN {
+            match process_output(self.api, &self.mft.transform)? {
                 Output::NeedMoreInput => return Ok(()),
                 Output::StreamChange => self.renegotiate()?,
                 Output::Sample(sample) => self.push(&sample, params, pending)?,
             }
         }
+        Err(MediaError::Codec(format!(
+            "encodeur {} : sorties sans fin",
+            self.mft.name
+        )))
     }
 
     /// Le MFT a changé son type de sortie : on prend celui qu'il propose.
@@ -263,7 +294,7 @@ impl Session {
         &self,
         sample: &IMFSample,
         params: &mut ParameterSets,
-        pending: &mut VecDeque<EncodedFrame>,
+        pending: &mut Pending,
     ) -> Result<(), MediaError> {
         let (data, time) = sample_bytes(sample)?;
         let shaped = match h264::access_unit(&data, params) {
@@ -280,7 +311,9 @@ impl Session {
             other => other,
         };
         let (bytes, kind) = shaped.map_err(|error| MediaError::Codec(error.to_string()))?;
-        pending.push_back(EncodedFrame::new(bytes, kind, from_ticks(time))?);
+        let frame = EncodedFrame::new(bytes, kind, from_ticks(time))?;
+        let is_key = frame.is_keyframe();
+        pending.push(frame, is_key);
         Ok(())
     }
 }

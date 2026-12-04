@@ -184,8 +184,20 @@ fn configure(
 }
 
 impl Processor {
-    /// Convertit l'entrée dans la sortie.
-    pub(super) fn blit(&self) -> Result<(), MediaError> {
+    /// Convertit la zone `source` (en haut à gauche) de l'entrée dans toute
+    /// la sortie.
+    pub(super) fn blit(&self, source: (u32, u32)) -> Result<(), MediaError> {
+        let source = rect(source);
+        // SAFETY: réglage d'un processeur vivant ; rectangle local lu
+        // pendant l'appel.
+        unsafe {
+            self.video_context.VideoProcessorSetStreamSourceRect(
+                &self.processor,
+                0,
+                true,
+                Some(&source),
+            );
+        }
         let mut stream = D3D11_VIDEO_PROCESSOR_STREAM {
             Enable: true.into(),
             pInputSurface: ManuallyDrop::new(Some(self.input_view.clone())),

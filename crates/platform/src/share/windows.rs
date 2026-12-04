@@ -25,10 +25,18 @@
 #![cfg_attr(not(windows), allow(dead_code, unused_imports))]
 
 mod audio_format;
+#[cfg(test)]
+mod codec_skip;
+mod exchange;
 mod h264;
+mod keyframes;
+mod nv12;
 mod pacing;
 mod picker;
+mod rates;
 mod sizing;
+mod stable_size;
+mod ticks;
 mod version;
 
 #[cfg(windows)]
@@ -43,6 +51,8 @@ mod encoder;
 mod gpu;
 #[cfg(windows)]
 mod mf;
+#[cfg(windows)]
+mod mfplat;
 #[cfg(windows)]
 mod share_audio;
 #[cfg(all(test, windows))]
@@ -64,7 +74,7 @@ mod platform {
     use super::encoder::{EncoderChoice, MfEncoder};
     use super::picker::{self, SourceChoice, SourceEntry, Target};
     use super::share_audio::{Loopback, ProcessLoopback};
-    use super::{capture, decoder, version};
+    use super::{capture, decoder, mfplat, version};
     use crate::share::{PickDone, PickedShare, ShareError, ShareSupport, UnavailableReason};
 
     /// Partager est-il possible ? Windows 10 1903 au moins, et
@@ -77,6 +87,15 @@ mod platform {
             });
         }
         if !capture::is_supported() {
+            return ShareSupport::Unavailable(UnavailableReason::NotSupported);
+        }
+        if !mfplat::is_present() {
+            // `UnavailableReason` (T29) n'a pas de cas « composant
+            // manquant » : la raison précise va au journal.
+            tracing::warn!(
+                "partage indisponible : Media Foundation absent \
+                 (édition N de Windows sans le Media Feature Pack)"
+            );
             return ShareSupport::Unavailable(UnavailableReason::NotSupported);
         }
         ShareSupport::Available

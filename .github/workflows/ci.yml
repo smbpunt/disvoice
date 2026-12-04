@@ -212,12 +212,30 @@ jobs:
           cargo clippy -p disvoice-platform --features share --all-targets --locked -- -D warnings
 
       # Crée la fenêtre cachée et l'écoute Raw Input sans attendre de touche.
-      # `--nocapture` : le saut du test des codecs (encodeur logiciel
-      # absent) doit se lire dans le journal.
+      # Encodeur H.264 logiciel absent : échec, car `CI` est posé ici (poser
+      # `DISVOICE_ALLOW_CODEC_SKIP: true` pour autoriser le saut).
       - name: Tests
         run: |
           $env:Path = "$env:Path;C:\Program Files\Git\usr\bin"
           cargo test -p disvoice-platform --features share --locked -- --nocapture
+
+      # Media Foundation est chargé à l'exécution (absent des éditions N) :
+      # aucun binaire ne doit l'importer, sinon il ne démarre pas sans lui.
+      - name: Pas d'import statique de Media Foundation
+        run: |
+          $env:Path = "$env:Path;C:\Program Files\Git\usr\bin"
+          $exes = cargo test -p disvoice-platform --features share --locked --no-run --message-format=json |
+            ForEach-Object { $_ | ConvertFrom-Json } |
+            Where-Object { $_.reason -eq 'compiler-artifact' -and $_.executable } |
+            ForEach-Object { $_.executable }
+          if (-not $exes) { Write-Error 'aucun exécutable de test'; exit 1 }
+          foreach ($exe in $exes) {
+            $deps = dumpbin /dependents $exe
+            $deps
+            if ($deps -match '^\s*(mfplat|mfreadwrite|mf)\.dll\s*$') {
+              Write-Error "$exe importe Media Foundation"; exit 1
+            }
+          }
 
   # Le codec de test du partage d'écran (OpenH264, compilé depuis ses
   # sources, C++ sous MSVC) doit compiler sous Windows, où les tests de

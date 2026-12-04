@@ -4,25 +4,29 @@
 
 use disvoice_client_core::media::{EncoderTarget, FrameSize, MediaError};
 use windows::Win32::Media::MediaFoundation::{
-    CODECAPI_AVEncCommonMeanBitRate, CODECAPI_AVEncCommonRateControlMode,
-    CODECAPI_AVEncMPVDefaultBPictureCount, CODECAPI_AVEncMPVGOPSize, CODECAPI_AVLowLatencyMode,
-    ICodecAPI, IMFActivate, IMFTransform, MF_LOW_LATENCY, MF_MT_AVG_BITRATE, MF_MT_MPEG2_PROFILE,
-    MF_MT_VIDEO_NOMINAL_RANGE, MF_MT_YUV_MATRIX, MF_TRANSFORM_ASYNC, MF_TRANSFORM_ASYNC_UNLOCK,
-    MFMediaType_Video, MFNominalRange_16_235, MFT_CATEGORY_VIDEO_ENCODER, MFT_ENUM_FLAG,
-    MFT_ENUM_FLAG_HARDWARE, MFT_ENUM_FLAG_SORTANDFILTER, MFT_ENUM_FLAG_SYNCMFT,
-    MFT_FRIENDLY_NAME_Attribute, MFT_MESSAGE_NOTIFY_BEGIN_STREAMING,
-    MFT_MESSAGE_NOTIFY_START_OF_STREAM, MFT_REGISTER_TYPE_INFO, MFTEnumEx, MFVideoFormat_H264,
-    MFVideoFormat_NV12, MFVideoTransferMatrix_BT709, eAVEncCommonRateControlMode_CBR,
-    eAVEncH264VProfile_Base,
+    CODECAPI_AVEncCommonMaxBitRate, CODECAPI_AVEncCommonMeanBitRate,
+    CODECAPI_AVEncCommonRateControlMode, CODECAPI_AVEncMPVDefaultBPictureCount,
+    CODECAPI_AVEncMPVGOPSize, CODECAPI_AVLowLatencyMode, ICodecAPI, IMFActivate, IMFTransform,
+    MF_LOW_LATENCY, MF_MT_AVG_BITRATE, MF_MT_MPEG2_PROFILE, MF_MT_VIDEO_NOMINAL_RANGE,
+    MF_MT_YUV_MATRIX, MF_TRANSFORM_ASYNC, MF_TRANSFORM_ASYNC_UNLOCK, MFMediaType_Video,
+    MFNominalRange_16_235, MFT_CATEGORY_VIDEO_ENCODER, MFT_ENUM_FLAG, MFT_ENUM_FLAG_HARDWARE,
+    MFT_ENUM_FLAG_SORTANDFILTER, MFT_ENUM_FLAG_SYNCMFT, MFT_FRIENDLY_NAME_Attribute,
+    MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, MFT_MESSAGE_NOTIFY_START_OF_STREAM, MFT_REGISTER_TYPE_INFO,
+    MFVideoFormat_H264, MFVideoFormat_NV12, MFVideoTransferMatrix_BT709,
+    eAVEncCommonRateControlMode_CBR, eAVEncH264VProfile_Base,
 };
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::Variant::VARIANT;
 use windows::core::{Interface as _, PWSTR};
 
-use super::super::com::failed;
 #[cfg(test)]
-use super::super::com::{ComApartment, MediaFoundation};
+use super::super::com::ComApartment;
+use super::super::com::failed;
 use super::super::mf::{set_codec_value, video_type};
+#[cfg(test)]
+use super::super::mfplat::MediaFoundation;
+use super::super::mfplat::Mfplat;
+use super::super::rates::Rates;
 use super::EncoderChoice;
 
 /// Images entre deux images clés imposées par l'encodeur : une minute.
@@ -49,7 +53,7 @@ struct Candidate {
 }
 
 /// Encodeurs H.264 NV12 → H.264 du système, pour `flags`.
-fn enumerate(flags: MFT_ENUM_FLAG, hardware: bool) -> Vec<Candidate> {
+fn enumerate(api: Mfplat, flags: MFT_ENUM_FLAG, hardware: bool) -> Vec<Candidate> {
     let input = MFT_REGISTER_TYPE_INFO {
         guidMajorType: MFMediaType_Video,
         guidSubtype: MFVideoFormat_NV12,
@@ -58,37 +62,21 @@ fn enumerate(flags: MFT_ENUM_FLAG, hardware: bool) -> Vec<Candidate> {
         guidMajorType: MFMediaType_Video,
         guidSubtype: MFVideoFormat_H264,
     };
-    let mut list: *mut Option<IMFActivate> = std::ptr::null_mut();
-    let mut count = 0u32;
-    let mut found = Vec::new();
-    // SAFETY: le tableau rendu (alloué par COM) contient `count` pointeurs
-    // retenus ; chacun est repris une fois (`take`, sa libération nous
-    // revient), puis le tableau lui-même est libéré par `CoTaskMemFree`.
-    unsafe {
-        let listed = MFTEnumEx(
-            MFT_CATEGORY_VIDEO_ENCODER,
-            flags | MFT_ENUM_FLAG_SORTANDFILTER,
-            Some(&input),
-            Some(&output),
-            &mut list,
-            &mut count,
-        );
-        if listed.is_err() || list.is_null() {
-            return found;
-        }
-        for index in 0..count as usize {
-            if let Some(activate) = (*list.add(index)).take() {
-                let name = friendly_name(&activate).unwrap_or_else(|| "encodeur sans nom".into());
-                found.push(Candidate {
-                    activate,
-                    name,
-                    hardware,
-                });
-            }
-        }
-        CoTaskMemFree(Some(list.cast_const().cast()));
-    }
-    found
+    let listed = api.enum_ex(
+        MFT_CATEGORY_VIDEO_ENCODER,
+        flags | MFT_ENUM_FLAG_SORTANDFILTER,
+        &input,
+        &output,
+    );
+    listed
+        .unwrap_or_default()
+        .into_iter()
+        .map(|activate| Candidate {
+            name: friendly_name(&activate).unwrap_or_else(|| "encodeur sans nom".into()),
+            activate,
+            hardware,
+        })
+        .collect()
 }
 
 fn friendly_name(activate: &IMFActivate) -> Option<String> {
@@ -111,25 +99,26 @@ fn friendly_name(activate: &IMFActivate) -> Option<String> {
 #[cfg(test)]
 pub(in crate::share::windows) fn software_encoder_present() -> Result<bool, MediaError> {
     let _com = ComApartment::multithreaded()?;
-    let _media = MediaFoundation::start()?;
-    Ok(!enumerate(MFT_ENUM_FLAG_SYNCMFT, false).is_empty())
+    let media = MediaFoundation::start()?;
+    Ok(!enumerate(media.api(), MFT_ENUM_FLAG_SYNCMFT, false).is_empty())
 }
 
 /// Premier encodeur qui accepte la taille et le débit : matériel d'abord
 /// si `choice` le permet. Les refusés sont fermés.
 pub(super) fn open(
+    api: Mfplat,
     choice: EncoderChoice,
     size: FrameSize,
     target: EncoderTarget,
 ) -> Result<Mft, MediaError> {
     let mut candidates = Vec::new();
     if choice == EncoderChoice::HardwareFirst {
-        candidates.extend(enumerate(MFT_ENUM_FLAG_HARDWARE, true));
+        candidates.extend(enumerate(api, MFT_ENUM_FLAG_HARDWARE, true));
     }
-    candidates.extend(enumerate(MFT_ENUM_FLAG_SYNCMFT, false));
+    candidates.extend(enumerate(api, MFT_ENUM_FLAG_SYNCMFT, false));
     let mut refused = Vec::new();
     for candidate in candidates {
-        match configure(&candidate, size, target) {
+        match configure(api, &candidate, size, target) {
             Ok((transform, codec, asynchronous)) => {
                 return Ok(Mft {
                     transform,
@@ -161,6 +150,7 @@ pub(super) fn open(
 /// Active et règle un encodeur ; rend le MFT, son `ICodecAPI` et s'il est
 /// asynchrone.
 fn configure(
+    api: Mfplat,
     candidate: &Candidate,
     size: FrameSize,
     target: EncoderTarget,
@@ -189,7 +179,7 @@ fn configure(
         if let Some(codec) = &codec {
             apply_rate_settings(codec, target);
         }
-        set_media_types(&transform, size, target)?;
+        set_media_types(api, &transform, size, target)?;
         transform
             .ProcessMessage(MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, 0)
             .and_then(|()| transform.ProcessMessage(MFT_MESSAGE_NOTIFY_START_OF_STREAM, 0))
@@ -201,17 +191,19 @@ fn configure(
 /// Sortie H.264 Baseline, puis entrée NV12 (dans cet ordre pour un
 /// encodeur).
 fn set_media_types(
+    api: Mfplat,
     transform: &IMFTransform,
     size: FrameSize,
     target: EncoderTarget,
 ) -> Result<(), MediaError> {
-    let output = video_type(&MFVideoFormat_H264, size, target.frame_rate)?;
-    let input = video_type(&MFVideoFormat_NV12, size, target.frame_rate)?;
+    let output = video_type(api, &MFVideoFormat_H264, size, target.frame_rate)?;
+    let input = video_type(api, &MFVideoFormat_NV12, size, target.frame_rate)?;
+    let rates = Rates::for_target(target, target.frame_rate);
     // SAFETY: types neufs possédés ici, réglés sur un MFT vivant dans le
     // fil qui le possède.
     unsafe {
         output
-            .SetUINT32(&MF_MT_AVG_BITRATE, bits_per_second(target.bitrate_kbps))
+            .SetUINT32(&MF_MT_AVG_BITRATE, rates.mean_bps)
             .and_then(|()| output.SetUINT32(&MF_MT_MPEG2_PROFILE, eAVEncH264VProfile_Base.0 as u32))
             .map_err(failed("type de sortie"))?;
         transform
@@ -226,27 +218,16 @@ fn set_media_types(
     }
 }
 
-/// kbit/s → bit/s, sans débordement.
-fn bits_per_second(kbps: u32) -> u32 {
-    kbps.saturating_mul(1000)
-}
-
 /// Débit constant, faible latence, ni image B ni image clé périodique
 /// rapprochée. La taille du tampon (`AVEncCommonBufferSize`) reste celle de
 /// l'encodeur : son unité n'est pas sûre, et la chaîne régule déjà les
 /// images clés trop grosses. Chaque réglage refusé est journalisé.
 fn apply_rate_settings(codec: &ICodecAPI, target: EncoderTarget) {
-    let bits = bits_per_second(target.bitrate_kbps);
     let settings = [
         (
             "RateControlMode",
             &CODECAPI_AVEncCommonRateControlMode,
             VARIANT::from(eAVEncCommonRateControlMode_CBR.0 as u32),
-        ),
-        (
-            "MeanBitRate",
-            &CODECAPI_AVEncCommonMeanBitRate,
-            VARIANT::from(bits),
         ),
         (
             "LowLatencyMode",
@@ -269,13 +250,23 @@ fn apply_rate_settings(codec: &ICodecAPI, target: EncoderTarget) {
             tracing::debug!("réglage {name} refusé par l'encodeur");
         }
     }
+    apply_rates(codec, Rates::for_target(target, target.frame_rate));
 }
 
-/// Nouveau débit moyen, pris en compte à chaud.
-pub(super) fn apply_bitrate(codec: &ICodecAPI, kbps: u32) -> bool {
+/// Débit moyen et débit maximal, pris en compte à chaud. Le maximal
+/// (`AVEncCommonMaxBitRate`) n'est pas accepté par tous les encodeurs : un
+/// refus est sans conséquence. Rend `false` si le débit moyen est refusé.
+pub(super) fn apply_rates(codec: &ICodecAPI, rates: Rates) -> bool {
+    if !set_codec_value(
+        codec,
+        &CODECAPI_AVEncCommonMaxBitRate,
+        VARIANT::from(rates.max_bps),
+    ) {
+        tracing::debug!("débit maximal refusé par l'encodeur");
+    }
     set_codec_value(
         codec,
         &CODECAPI_AVEncCommonMeanBitRate,
-        VARIANT::from(bits_per_second(kbps)),
+        VARIANT::from(rates.mean_bps),
     )
 }

@@ -1,9 +1,7 @@
 //! Sortie NV12 du décodeur : choix du type proposé, et lecture d'un
 //! tampon décodé (pas des lignes, hauteur alignée) en [`VideoFrame`].
 
-use std::time::Duration;
-
-use disvoice_client_core::media::{ColorRange, FrameSize, MediaError, VideoFrame};
+use disvoice_client_core::media::{FrameSize, MediaError, VideoFrame};
 use windows::Win32::Media::MediaFoundation::{
     IMF2DBuffer2, IMFSample, IMFTransform, MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_SIZE, MF_MT_SUBTYPE,
     MF2DBuffer_LockFlags_Read, MFVideoFormat_NV12,
@@ -11,13 +9,17 @@ use windows::Win32::Media::MediaFoundation::{
 use windows::core::Interface as _;
 
 use super::super::com::failed;
+use super::super::nv12::{contiguous_pitch, frame_from_buffer};
+use super::super::ticks::unpack;
 
-/// Disposition des tampons rendus par le décodeur.
+/// Disposition des tampons rendus par le décodeur. Un tampon à accès 2D
+/// (`IMF2DBuffer2`, le cas des décodeurs de Microsoft) donne son pas réel
+/// au verrou ; `stride` ne sert qu'aux tampons contigus.
 pub(super) struct OutputLayout {
     /// Lignes du plan de luminance dans le tampon (alignées sur 16).
     plane_height: usize,
-    /// Pas des lignes annoncé par le type, pour un tampon sans accès 2D.
-    stride: Option<usize>,
+    /// Pas des lignes d'un tampon contigu.
+    stride: usize,
 }
 
 impl OutputLayout {
@@ -39,16 +41,13 @@ impl OutputLayout {
                 transform
                     .SetOutputType(0, &proposed, 0)
                     .map_err(failed("SetOutputType (NV12)"))?;
-                let plane_height = proposed
+                let (buffer_width, plane_height) = proposed
                     .GetUINT64(&MF_MT_FRAME_SIZE)
-                    .map_or(size.height(), |packed| packed as u32);
-                let stride = proposed
-                    .GetUINT32(&MF_MT_DEFAULT_STRIDE)
-                    .ok()
-                    .and_then(|stride| usize::try_from(stride as i32).ok());
+                    .map_or((size.width(), size.height()), unpack);
+                let default_stride = proposed.GetUINT32(&MF_MT_DEFAULT_STRIDE).ok();
                 return Ok(Self {
                     plane_height: (plane_height as usize).max(size.height() as usize),
-                    stride,
+                    stride: contiguous_pitch(default_stride, buffer_width, size.width()),
                 });
             }
         }
@@ -72,7 +71,7 @@ impl OutputLayout {
         // courante est rendue par le verrou ; déverrouillé ensuite.
         unsafe { buffer.Lock(&mut data, None, Some(&mut length)) }
             .map_err(failed("IMFMediaBuffer::Lock"))?;
-        let pitch = self.stride.unwrap_or(size.width() as usize);
+        let pitch = self.stride;
         let frame = if data.is_null() {
             Err(MediaError::Codec("tampon décodé vide".into()))
         } else {
@@ -117,20 +116,9 @@ impl OutputLayout {
         frame
     }
 
-    /// Plans NV12 d'un tampon de pas `pitch` : luminance sur
-    /// `plane_height` lignes, puis chrominance. Les bornes sont vérifiées
-    /// par [`VideoFrame::from_planes`] et par les découpes ci-dessous.
+    /// Plans NV12 d'un tampon de pas `pitch` (bornes vérifiées par
+    /// [`frame_from_buffer`]).
     fn copy(&self, bytes: &[u8], pitch: usize, size: FrameSize) -> Result<VideoFrame, MediaError> {
-        let short = || MediaError::Codec("tampon décodé trop court".into());
-        let chroma_start = pitch.checked_mul(self.plane_height).ok_or_else(short)?;
-        let luma = bytes.get(..chroma_start).ok_or_else(short)?;
-        let chroma = bytes.get(chroma_start..).ok_or_else(short)?;
-        VideoFrame::from_planes(
-            size,
-            ColorRange::Limited,
-            Duration::ZERO,
-            (luma, pitch),
-            (chroma, pitch),
-        )
+        frame_from_buffer(bytes, pitch, self.plane_height, size)
     }
 }

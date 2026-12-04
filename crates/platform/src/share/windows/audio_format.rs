@@ -53,17 +53,67 @@ impl CaptureFormat {
     }
 }
 
-/// Formats essayés, dans l'ordre, à l'initialisation du bouclage : le
-/// format de la chaîne d'abord (aucune conversion), puis des entiers
-/// 16 bits (ce que demande l'exemple « ApplicationLoopback » de
-/// Microsoft). Le booléen demande la conversion par WASAPI
-/// (`AUTOCONVERTPCM`).
-pub(super) const ATTEMPTS: [(CaptureFormat, bool); 4] = [
-    (STEREO_F32, true),
-    (STEREO_I16, true),
-    (STEREO_F32, false),
-    (STEREO_I16, false),
-];
+/// Formats essayés, dans l'ordre, à l'initialisation du bouclage, tous
+/// avec la conversion de WASAPI (`AUTOCONVERTPCM`) comme dans l'exemple
+/// « ApplicationLoopback » de Microsoft : le format de la chaîne d'abord,
+/// puis des entiers 16 bits (le format de l'exemple, le plus sûr).
+pub(super) const ATTEMPTS: [CaptureFormat; 2] = [STEREO_F32, STEREO_I16];
+
+/// Champs du `WAVEFORMATEX` d'un format, à 48 kHz.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct WaveFields {
+    pub(super) tag: u16,
+    pub(super) channels: u16,
+    pub(super) samples_per_sec: u32,
+    pub(super) avg_bytes_per_sec: u32,
+    pub(super) block_align: u16,
+    pub(super) bits_per_sample: u16,
+}
+
+impl CaptureFormat {
+    /// Champs du `WAVEFORMATEX` demandé pour ce format.
+    pub(super) fn wave_fields(self) -> WaveFields {
+        let block = self.frame_bytes() as u16;
+        WaveFields {
+            tag: self.format_tag(),
+            channels: self.channels,
+            samples_per_sec: SAMPLE_RATE,
+            avg_bytes_per_sec: SAMPLE_RATE * u32::from(block),
+            block_align: block,
+            bits_per_sample: (self.sample_bytes() * 8) as u16,
+        }
+    }
+}
+
+/// Convertit un paquet de `frames` trames (`bytes` vide : silence) et le
+/// passe à `write` par morceaux de la taille de `scratch` (stéréo
+/// entrelacé). N'alloue rien.
+pub(super) fn write_packet(
+    format: CaptureFormat,
+    bytes: &[u8],
+    frames: usize,
+    scratch: &mut [f32],
+    mut write: impl FnMut(&[f32]),
+) {
+    let chunk_frames = scratch.len() / 2;
+    if chunk_frames == 0 {
+        return;
+    }
+    let mut remaining = frames;
+    let mut chunks = bytes.chunks(chunk_frames * format.frame_bytes().max(1));
+    while remaining > 0 {
+        let count = remaining.min(chunk_frames);
+        let written = match chunks.next() {
+            Some(chunk) if !bytes.is_empty() => to_stereo(format, chunk, scratch),
+            _ => {
+                scratch[..count * 2].fill(0.0);
+                count
+            }
+        };
+        write(&scratch[..written * 2]);
+        remaining -= count;
+    }
+}
 
 const STEREO_F32: CaptureFormat = CaptureFormat {
     sample: SampleType::F32,
@@ -183,9 +233,59 @@ mod tests {
 
     #[test]
     fn the_chain_format_is_tried_first() {
-        assert_eq!(ATTEMPTS[0], (STEREO_F32, true));
-        assert_eq!(STEREO_F32.frame_bytes(), 8);
-        assert_eq!(STEREO_F32.format_tag(), WAVE_FORMAT_IEEE_FLOAT);
-        assert_eq!(STEREO_I16.format_tag(), WAVE_FORMAT_PCM);
+        assert_eq!(ATTEMPTS, [STEREO_F32, STEREO_I16]);
+        assert_eq!(
+            STEREO_F32.wave_fields(),
+            WaveFields {
+                tag: WAVE_FORMAT_IEEE_FLOAT,
+                channels: 2,
+                samples_per_sec: 48_000,
+                avg_bytes_per_sec: 384_000,
+                block_align: 8,
+                bits_per_sample: 32,
+            }
+        );
+        let fields = STEREO_I16.wave_fields();
+        assert_eq!(
+            (fields.tag, fields.block_align, fields.bits_per_sample),
+            (WAVE_FORMAT_PCM, 4, 16)
+        );
+    }
+
+    /// Tout ce que `write_packet` écrit, morceau par morceau.
+    fn written(
+        format: CaptureFormat,
+        bytes: &[u8],
+        frames: usize,
+        scratch: usize,
+    ) -> Vec<Vec<f32>> {
+        let mut scratch = vec![0.0; scratch];
+        let mut chunks = Vec::new();
+        write_packet(format, bytes, frames, &mut scratch, |chunk| {
+            chunks.push(chunk.to_vec())
+        });
+        chunks
+    }
+
+    #[test]
+    fn packets_are_cut_to_the_scratch_buffer() {
+        let input = bytes_f32(&[0.1, 0.2, 0.3, 0.4, 0.5, 0.6]);
+        // Trois trames, place pour deux : deux morceaux.
+        assert_eq!(
+            written(STEREO_F32, &input, 3, 4),
+            vec![vec![0.1, 0.2, 0.3, 0.4], vec![0.5, 0.6]]
+        );
+        assert!(written(STEREO_F32, &input, 0, 4).is_empty());
+        assert!(
+            written(STEREO_F32, &input, 3, 1).is_empty(),
+            "tampon sans trame entière"
+        );
+    }
+
+    #[test]
+    fn silent_packets_become_zeros_of_the_announced_length() {
+        // Paquet marqué silencieux : aucun octet, mais cinq trames de zéros.
+        let chunks = written(STEREO_I16, &[], 5, 4);
+        assert_eq!(chunks, vec![vec![0.0; 4], vec![0.0; 4], vec![0.0; 2]]);
     }
 }

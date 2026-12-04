@@ -3,55 +3,37 @@
 //! seulement depuis le fil COM qui possède le MFT ([`super::com::Worker`]).
 
 use std::mem::ManuallyDrop;
-use std::time::Duration;
 
 use disvoice_client_core::media::{FrameSize, MediaError};
 use windows::Win32::Media::MediaFoundation::{
     ICodecAPI, IMFMediaType, IMFSample, IMFTransform, MF_E_TRANSFORM_NEED_MORE_INPUT,
     MF_E_TRANSFORM_STREAM_CHANGE, MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE, MF_MT_INTERLACE_MODE,
-    MF_MT_MAJOR_TYPE, MF_MT_PIXEL_ASPECT_RATIO, MF_MT_SUBTYPE, MFCreateMediaType,
-    MFCreateMemoryBuffer, MFCreateSample, MFMediaType_Video, MFT_OUTPUT_DATA_BUFFER,
-    MFT_OUTPUT_STREAM_CAN_PROVIDE_SAMPLES, MFT_OUTPUT_STREAM_PROVIDES_SAMPLES,
-    MFVideoInterlace_Progressive,
+    MF_MT_MAJOR_TYPE, MF_MT_PIXEL_ASPECT_RATIO, MF_MT_SUBTYPE, MFMediaType_Video,
+    MFT_OUTPUT_DATA_BUFFER, MFT_OUTPUT_STREAM_CAN_PROVIDE_SAMPLES,
+    MFT_OUTPUT_STREAM_PROVIDES_SAMPLES, MFVideoInterlace_Progressive,
 };
 use windows::Win32::System::Variant::VARIANT;
 use windows::core::GUID;
 
 use super::com::failed;
+use super::mfplat::Mfplat;
+use super::ticks::pack;
 
-/// Unités de Media Foundation par seconde (100 ns).
-const TICKS_PER_SECOND: u64 = 10_000_000;
-
-/// Deux `u32` dans un `u64` (taille, fréquence d'un type de média).
-pub(super) fn pack(high: u32, low: u32) -> u64 {
-    u64::from(high) << 32 | u64::from(low)
-}
-
-/// Instant en unités de 100 ns.
-pub(super) fn to_ticks(time: Duration) -> i64 {
-    i64::try_from(time.as_nanos() / 100).unwrap_or(i64::MAX)
-}
-
-/// Instant depuis des unités de 100 ns (négatif : zéro).
-pub(super) fn from_ticks(ticks: i64) -> Duration {
-    Duration::from_nanos(u64::try_from(ticks).unwrap_or(0).saturating_mul(100))
-}
-
-/// Durée d'une image à `frame_rate` images par seconde, en 100 ns.
-pub(super) fn frame_ticks(frame_rate: u32) -> i64 {
-    (TICKS_PER_SECOND / u64::from(frame_rate.max(1))) as i64
-}
+/// Sorties lues d'affilée au plus par un `drain` (un MFT qui annoncerait
+/// sans fin des changements de type ne bloque pas le fil).
+pub(super) const MAX_OUTPUTS_PER_DRAIN: usize = 64;
 
 /// Type vidéo : `subtype` (NV12, H.264), taille et fréquence, progressif.
 pub(super) fn video_type(
+    api: Mfplat,
     subtype: &GUID,
     size: FrameSize,
     frame_rate: u32,
 ) -> Result<IMFMediaType, MediaError> {
+    let media_type = api.create_media_type()?;
     // SAFETY: type de média neuf, possédé ici ; attributs et valeurs du
     // type attendu par chaque clé.
     unsafe {
-        let media_type = MFCreateMediaType().map_err(failed("MFCreateMediaType"))?;
         media_type
             .SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)
             .and_then(|()| media_type.SetGUID(&MF_MT_SUBTYPE, subtype))
@@ -70,17 +52,19 @@ pub(super) fn video_type(
 
 /// Échantillon en mémoire qui contient une copie de `data`.
 pub(super) fn memory_sample(
+    api: Mfplat,
     data: &[u8],
     time: i64,
     duration: i64,
 ) -> Result<IMFSample, MediaError> {
     let length = u32::try_from(data.len())
         .map_err(|_| MediaError::InvalidFrame("échantillon trop grand"))?;
+    let buffer = api.create_memory_buffer(length)?;
+    let sample = api.create_sample()?;
     // SAFETY: tampon neuf d'au moins `length` octets, verrouillé pendant la
     // copie de `length` octets puis déverrouillé ; l'échantillon retient le
     // tampon.
     unsafe {
-        let buffer = MFCreateMemoryBuffer(length).map_err(failed("MFCreateMemoryBuffer"))?;
         let mut target = std::ptr::null_mut();
         buffer
             .Lock(&mut target, None, None)
@@ -90,7 +74,6 @@ pub(super) fn memory_sample(
         buffer
             .SetCurrentLength(length)
             .map_err(failed("SetCurrentLength"))?;
-        let sample = MFCreateSample().map_err(failed("MFCreateSample"))?;
         sample
             .AddBuffer(&buffer)
             .and_then(|()| sample.SetSampleTime(time))
@@ -112,25 +95,25 @@ pub(super) enum Output {
 
 /// Un appel à `ProcessOutput` sur le flux 0, avec notre échantillon si le
 /// MFT ne fournit pas les siens.
-pub(super) fn process_output(transform: &IMFTransform) -> Result<Output, MediaError> {
+pub(super) fn process_output(api: Mfplat, transform: &IMFTransform) -> Result<Output, MediaError> {
+    // SAFETY: lecture des besoins du flux 0 d'un MFT vivant, dans son fil.
+    let info =
+        unsafe { transform.GetOutputStreamInfo(0) }.map_err(failed("GetOutputStreamInfo"))?;
+    let provided =
+        (MFT_OUTPUT_STREAM_PROVIDES_SAMPLES.0 | MFT_OUTPUT_STREAM_CAN_PROVIDE_SAMPLES.0) as u32;
+    let ours = if info.dwFlags & provided != 0 {
+        None
+    } else {
+        let buffer = api.create_memory_buffer(info.cbSize.max(1))?;
+        let sample = api.create_sample()?;
+        // SAFETY: échantillon et tampon neufs, possédés ici.
+        unsafe { sample.AddBuffer(&buffer) }.map_err(failed("AddBuffer"))?;
+        Some(sample)
+    };
     // SAFETY: la structure de sortie est possédée ici ; ses deux champs
     // `ManuallyDrop` sont repris (donc libérés une fois) juste après
     // l'appel, que le MFT ait rempli notre échantillon ou fourni le sien.
     unsafe {
-        let info = transform
-            .GetOutputStreamInfo(0)
-            .map_err(failed("GetOutputStreamInfo"))?;
-        let provided =
-            (MFT_OUTPUT_STREAM_PROVIDES_SAMPLES.0 | MFT_OUTPUT_STREAM_CAN_PROVIDE_SAMPLES.0) as u32;
-        let ours = if info.dwFlags & provided != 0 {
-            None
-        } else {
-            let buffer =
-                MFCreateMemoryBuffer(info.cbSize.max(1)).map_err(failed("MFCreateMemoryBuffer"))?;
-            let sample = MFCreateSample().map_err(failed("MFCreateSample"))?;
-            sample.AddBuffer(&buffer).map_err(failed("AddBuffer"))?;
-            Some(sample)
-        };
         let mut buffers = [MFT_OUTPUT_DATA_BUFFER {
             dwStreamID: 0,
             pSample: ManuallyDrop::new(ours),

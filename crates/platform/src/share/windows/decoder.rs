@@ -25,10 +25,18 @@ use windows::core::Interface as _;
 use self::output::OutputLayout;
 use super::com::{Worker, failed};
 use super::h264::{first_sps, picture_size};
-use super::mf::{Output, frame_ticks, memory_sample, process_output, set_codec_value, video_type};
+use super::mf::{
+    MAX_OUTPUTS_PER_DRAIN, Output, memory_sample, process_output, set_codec_value, video_type,
+};
+use super::mfplat::Mfplat;
+use super::ticks::frame_ticks;
 
-/// Attente maximale d'une réponse du décodeur (création comprise).
+/// Attente maximale d'une réponse du décodeur.
 const CALL_WAIT: Duration = Duration::from_secs(3);
+
+/// Attente maximale quand l'image porte un SPS : le décodeur peut être
+/// (re)créé pendant l'appel.
+const OPEN_WAIT: Duration = Duration::from_secs(10);
 
 /// Cadence annoncée au décodeur (sans effet sur le décodage).
 const NOMINAL_RATE: u32 = 30;
@@ -46,7 +54,7 @@ impl MfDecoder {
     pub(super) fn new() -> Result<Self, MediaError> {
         let worker = Worker::spawn(
             "décodeur H.264",
-            || Ok(DecoderState { session: None }),
+            |api| Ok(DecoderState { api, session: None }),
             |state: &mut DecoderState, data: Vec<u8>| state.decode(&data),
         )?;
         Ok(Self { worker })
@@ -55,11 +63,17 @@ impl MfDecoder {
 
 impl VideoDecoder for MfDecoder {
     fn decode(&mut self, data: &[u8]) -> Result<Option<VideoFrame>, MediaError> {
-        self.worker.call(data.to_vec(), CALL_WAIT)?
+        let wait = if first_sps(data).is_some() {
+            OPEN_WAIT
+        } else {
+            CALL_WAIT
+        };
+        self.worker.call(data.to_vec(), wait)?
     }
 }
 
 struct DecoderState {
+    api: Mfplat,
     session: Option<DecodeSession>,
 }
 
@@ -75,18 +89,25 @@ impl DecoderState {
                 .is_none_or(|session| session.size != size)
             {
                 self.session = None;
-                self.session = Some(DecodeSession::open(size)?);
+                self.session = Some(DecodeSession::open(self.api, size)?);
             }
         }
         let Some(session) = self.session.as_mut() else {
             return Err(MediaError::Codec("en attente d'une image clé".into()));
         };
-        session.decode(data)
+        let decoded = session.decode(data);
+        if decoded.is_err() {
+            // MFT en erreur : recréé à la prochaine image clé (la chaîne en
+            // redemande une sur cette erreur).
+            self.session = None;
+        }
+        decoded
     }
 }
 
 /// MFT décodeur ouvert pour une taille.
 struct DecodeSession {
+    api: Mfplat,
     transform: IMFTransform,
     size: FrameSize,
     layout: OutputLayout,
@@ -95,7 +116,7 @@ struct DecodeSession {
 }
 
 impl DecodeSession {
-    fn open(size: FrameSize) -> Result<Self, MediaError> {
+    fn open(api: Mfplat, size: FrameSize) -> Result<Self, MediaError> {
         // SAFETY: MFT créé, réglé et utilisé dans ce fil (appartement
         // multithread du `Worker`) ; types de média complets.
         let transform = unsafe {
@@ -109,7 +130,7 @@ impl DecodeSession {
             if let Ok(codec) = transform.cast::<ICodecAPI>() {
                 set_codec_value(&codec, &CODECAPI_AVLowLatencyMode, VARIANT::from(true));
             }
-            let input = video_type(&MFVideoFormat_H264, size, NOMINAL_RATE)?;
+            let input = video_type(api, &MFVideoFormat_H264, size, NOMINAL_RATE)?;
             transform
                 .SetInputType(0, &input, 0)
                 .map_err(failed("SetInputType (H.264)"))?;
@@ -124,6 +145,7 @@ impl DecodeSession {
                 .map_err(failed("début du flux"))?;
         }
         Ok(Self {
+            api,
             transform,
             size,
             layout,
@@ -134,7 +156,7 @@ impl DecodeSession {
     /// Donne une image ; rend la dernière image décodée prête.
     fn decode(&mut self, data: &[u8]) -> Reply {
         let duration = frame_ticks(NOMINAL_RATE);
-        let sample = memory_sample(data, self.index * duration, duration)?;
+        let sample = memory_sample(self.api, data, self.index * duration, duration)?;
         self.index += 1;
         let mut latest = None;
         // SAFETY: échantillon complet, MFT en cours de flux, dans son fil.
@@ -153,10 +175,11 @@ impl DecodeSession {
         Ok(latest)
     }
 
-    /// Lit toutes les sorties prêtes ; garde la plus récente.
+    /// Lit les sorties prêtes ([`MAX_OUTPUTS_PER_DRAIN`] au plus) ; garde
+    /// la plus récente.
     fn drain(&mut self, latest: &mut Option<VideoFrame>) -> Result<(), MediaError> {
-        loop {
-            match process_output(&self.transform)? {
+        for _ in 0..MAX_OUTPUTS_PER_DRAIN {
+            match process_output(self.api, &self.transform)? {
                 Output::NeedMoreInput => return Ok(()),
                 Output::StreamChange => {
                     self.layout = OutputLayout::negotiate(&self.transform, self.size)?;
@@ -164,5 +187,8 @@ impl DecodeSession {
                 Output::Sample(sample) => *latest = Some(self.layout.read(&sample, self.size)?),
             }
         }
+        Err(MediaError::Codec(
+            "le décodeur ne cesse de rendre des sorties".into(),
+        ))
     }
 }
