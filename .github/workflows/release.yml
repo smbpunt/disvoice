@@ -401,6 +401,37 @@ jobs:
           path: ${{ steps.zip.outputs.zip }}
           if-no-files-found: error
 
+      # Banc de la réduction « Avancée » (DeepFilterNet), à lancer à la main
+      # par Bastien (docs/ESSAIS.md, « T22 et T33 ») : construit après
+      # l'archive du client, avec les dépendances déjà compilées pour lui,
+      # puis `--help` avec un délai maximal (aucune mesure sur le runner).
+      # Son échec n'empêche pas la release.
+      - name: Banc deepfilter_bench
+        id: bench
+        continue-on-error: true
+        run: |
+          $env:Path = "$env:Path;C:\Program Files\Git\usr\bin"
+          cargo build --release --locked -p disvoice-client-core --features deepfilter --bin deepfilter_bench
+          $exe = (Resolve-Path target\release\deepfilter_bench.exe).Path
+          $out = Join-Path $env:RUNNER_TEMP "deepfilter_bench-help.txt"
+          $p = Start-Process -FilePath $exe -ArgumentList "--help" -PassThru -NoNewWindow -RedirectStandardOutput $out
+          $null = $p.Handle  # sans lui, ExitCode reste vide après la fin
+          if (-not $p.WaitForExit(30000)) {
+            $p.Kill($true)
+            "::error::deepfilter_bench.exe --help ne rend pas la main en 30 s"; exit 1
+          }
+          Get-Content $out
+          if ($p.ExitCode -ne 0) { "::error::deepfilter_bench.exe --help a échoué ($($p.ExitCode))"; exit 1 }
+
+      - if: steps.bench.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deepfilter_bench-windows
+          path: target/release/deepfilter_bench.exe
+          if-no-files-found: error
+          retention-days: 30
+
   # --- Publication -----------------------------------------------------------
   # Seulement sur un tag, et seulement si la CI, l'image et le client macOS
   # ont réussi. `!cancelled()` permet d'attendre le job Windows sans dépendre

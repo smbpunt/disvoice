@@ -69,33 +69,32 @@ fn voice_activation_and_standard_noise_reduction_by_default() {
     assert_eq!(settings.activation, Activation::Voice);
     assert_eq!(settings.noise_reduction, NoiseReduction::Standard);
     assert_eq!(
-        NoiseReduction::ALL.map(NoiseReduction::label),
-        ["Désactivée", "Standard"]
-    );
-    assert_eq!(
         Activation::ALL.map(Activation::label),
         ["Activation vocale", "Push-to-talk"]
     );
 }
 
-/// F126 et F128 : l'ancien réglage booléen est repris, « Avancée » retombe
-/// sur « Standard », sans erreur.
+fn read(text: &str) -> NoiseReduction {
+    serde_json::from_str::<AudioSettings>(text)
+        .unwrap()
+        .noise_reduction
+}
+
+fn labels() -> Vec<&'static str> {
+    NoiseReduction::AVAILABLE
+        .iter()
+        .map(|level| level.label())
+        .collect()
+}
+
+/// F126 : l'ancien réglage booléen est repris, sans erreur.
 #[test]
-fn old_and_advanced_noise_settings_are_taken_over() {
-    let read = |text: &str| {
-        serde_json::from_str::<AudioSettings>(text)
-            .unwrap()
-            .noise_reduction
-    };
+fn old_noise_settings_are_taken_over() {
     assert_eq!(
         read("{\"noise_suppression\":\"on\"}"),
         NoiseReduction::Standard
     );
     assert_eq!(read("{\"noise_suppression\":\"off\"}"), NoiseReduction::Off);
-    assert_eq!(
-        read("{\"noise_reduction\":\"advanced\"}"),
-        NoiseReduction::Standard
-    );
     assert_eq!(read("{\"noise_reduction\":\"off\"}"), NoiseReduction::Off);
     assert_eq!(read("{}"), NoiseReduction::Standard);
     let written = serde_json::to_string(&AudioSettings::default()).unwrap();
@@ -104,4 +103,48 @@ fn old_and_advanced_noise_settings_are_taken_over() {
         "{written}"
     );
     assert!(written.contains("\"activation\":\"voice\""), "{written}");
+}
+
+/// F126 : avec la feature, trois niveaux ; « Avancée » relue est gardée et
+/// réécrite telle quelle ; elle seule porte la mise en garde de latence.
+#[cfg(feature = "deepfilter")]
+#[test]
+fn advanced_is_offered_and_kept_with_the_feature() {
+    assert_eq!(labels(), ["Désactivée", "Standard", "Avancée"]);
+    let caveats: Vec<_> = NoiseReduction::AVAILABLE
+        .iter()
+        .filter_map(|level| level.caveat())
+        .collect();
+    assert_eq!(caveats.len(), 1);
+    assert!(caveats[0].contains("latence"), "{caveats:?}");
+    assert_eq!(
+        read("{\"noise_reduction\":\"advanced\"}"),
+        NoiseReduction::Advanced
+    );
+    let settings = AudioSettings {
+        noise_reduction: NoiseReduction::Advanced,
+        ..AudioSettings::default()
+    };
+    let written = serde_json::to_string(&settings).unwrap();
+    assert!(
+        written.contains("\"noise_reduction\":\"advanced\""),
+        "{written}"
+    );
+}
+
+/// F128 : sans la feature, « Avancée » n'est pas proposée et un réglage
+/// « Avancée » relu retombe sur « Standard », sans erreur.
+#[cfg(not(feature = "deepfilter"))]
+#[test]
+fn advanced_falls_back_to_standard_without_the_feature() {
+    assert_eq!(labels(), ["Désactivée", "Standard"]);
+    assert!(
+        NoiseReduction::AVAILABLE
+            .iter()
+            .all(|level| level.caveat().is_none())
+    );
+    assert_eq!(
+        read("{\"noise_reduction\":\"advanced\"}"),
+        NoiseReduction::Standard
+    );
 }

@@ -207,6 +207,7 @@ fn the_mic_test_records_the_processed_voice_and_sends_nothing() {
             ..plain_settings()
         };
         let mut capture = pipeline(&settings);
+        wait_until_applied(&mut capture, level);
         assert_eq!(capture.mic_test(MicTestAction::Start), None);
         let noise = white_noise(0.05, 100 * BLOCK_SAMPLES, 3);
         let mut sent = 0;
@@ -229,6 +230,31 @@ fn the_mic_test_records_the_processed_voice_and_sends_nothing() {
     let (input, untouched) = replay(NoiseReduction::Off);
     assert_eq!(input, untouched);
     let (input, denoised) = replay(NoiseReduction::Standard);
-    let reduction_db = 20.0 * (input / denoised).log10();
-    assert!(reduction_db > 10.0, "réduction de {reduction_db} dB");
+    let standard_db = 20.0 * (input / denoised).log10();
+    assert!(standard_db > 10.0, "réduction de {standard_db} dB");
+    // « Avancée » (DeepFilterNet) : la relecture est celle de ce niveau,
+    // qui étouffe ce bruit bien plus que RNNoise.
+    #[cfg(feature = "deepfilter")]
+    {
+        let (input, denoised) = replay(NoiseReduction::Advanced);
+        let advanced_db = 20.0 * (input / denoised.max(1e-9)).log10();
+        assert!(
+            advanced_db > standard_db + 10.0,
+            "« Avancée » {advanced_db} dB, « Standard » {standard_db} dB"
+        );
+    }
+}
+
+/// Fait tourner la chaîne sur du silence jusqu'à ce que le niveau de
+/// réduction choisi soit appliqué (« Avancée » se construit à part).
+fn wait_until_applied(capture: &mut CapturePipeline, level: NoiseReduction) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while capture.denoise.applied() != level {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "{level:?} jamais appliquée"
+        );
+        feed(capture, 0.0, 1);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
 }

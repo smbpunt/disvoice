@@ -3,6 +3,8 @@
 
 mod activation;
 mod cues;
+#[cfg(feature = "deepfilter")]
+mod noise;
 #[cfg(feature = "share")]
 mod share;
 mod voice;
@@ -15,7 +17,7 @@ use crate::audio::codec::{VoiceDecoder, VoiceEncoder};
 use crate::audio::device::{CaptureSink, InputDevices, OutputDevices, PlaybackSource};
 use crate::audio::fake_device::{FakeDevices, FakeStream};
 use crate::audio::test_signals::{rising_zero_crossings, rms, sine_at, white_noise};
-use crate::audio::{CueVolume, DeviceChoice, FRAME_SAMPLES, MuteState};
+use crate::audio::{CueVolume, DeviceChoice, FRAME_SAMPLES, MuteState, SAMPLE_RATE};
 use crate::input::{FakeInput, InputBinding, InputEvent, InputListener, MouseButton};
 
 const TICK: Duration = Duration::from_millis(10);
@@ -56,6 +58,8 @@ struct Rig {
     level: watch::Receiver<Level>,
     speaking: watch::Receiver<SpeakingState>,
     mic_test: watch::Receiver<MicTestPhase>,
+    #[cfg_attr(not(feature = "deepfilter"), allow(dead_code))]
+    noise: watch::Receiver<NoiseStatus>,
     key: KeyState,
     /// Ce que le haut-parleur a joué (premier canal).
     played: Vec<f32>,
@@ -72,6 +76,7 @@ struct Ends {
     level: watch::Receiver<Level>,
     speaking: watch::Receiver<SpeakingState>,
     mic_test: watch::Receiver<MicTestPhase>,
+    noise: watch::Receiver<NoiseStatus>,
     key: KeyState,
 }
 
@@ -83,6 +88,7 @@ fn links() -> (WorkerLinks, Ends) {
     let (level_tx, level) = watch::channel(Level::SILENCE);
     let (speaking_tx, speaking) = watch::channel(SpeakingState::Silent);
     let (mic_test_tx, mic_test) = watch::channel(MicTestPhase::Idle);
+    let (noise_tx, noise) = watch::channel(NoiseStatus::AsChosen);
     let key = KeyState::new();
     let links = WorkerLinks {
         commands: commands_rx,
@@ -92,6 +98,7 @@ fn links() -> (WorkerLinks, Ends) {
         level: level_tx,
         speaking: speaking_tx,
         mic_test: mic_test_tx,
+        noise: noise_tx,
         key: key.clone(),
     };
     let ends = Ends {
@@ -102,6 +109,7 @@ fn links() -> (WorkerLinks, Ends) {
         level,
         speaking,
         mic_test,
+        noise,
         key,
     };
     (links, ends)
@@ -131,6 +139,7 @@ fn rig(settings: AudioSettings, rate: u32, channels: u16) -> Rig {
         level,
         speaking,
         mic_test,
+        noise,
         key,
     } = ends;
     Rig {
@@ -149,6 +158,7 @@ fn rig(settings: AudioSettings, rate: u32, channels: u16) -> Rig {
         level,
         speaking,
         mic_test,
+        noise,
         key,
         played: Vec::new(),
         played_right: Vec::new(),

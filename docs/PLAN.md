@@ -40,20 +40,19 @@ Les choix techniques viennent de deux études indépendantes (un agent Fable, un
 
 ### Reprise — état au 04/12/2026
 
-Reprise en cours. **Suite : T33 à vérifier (branche `v1.2/t33`, poussée), puis T31 et T32.**
+Reprise en cours. **Suite : T31, puis T32.**
 
 | Tâche | État | Où |
 | --- | --- | --- |
-| T19, T22, T23, T24, T25, T26, T27, T28, T29, T30 | cochées | `main`, détail dans [HISTORIQUE.md](HISTORIQUE.md) |
+| T19, T22 à T30, T33 | cochées | `main`, détail dans [HISTORIQUE.md](HISTORIQUE.md) |
 | T21 | relu, corrigé, compilé et lancé (`--help`) par la CI ; **mesures à faire par Bastien** | `proto/v1.2` (poussée), consignes dans [ESSAIS.md](ESSAIS.md) |
 | T18 | macOS mesuré ; mesure Windows à faire par Bastien | `proto/v1.2`, consignes dans [ESSAIS.md](ESSAIS.md) |
 | T20 | mesuré sans geste humain ; 5 essais à la main à faire par Bastien | `proto/v1.2`, consignes dans [ESSAIS.md](ESSAIS.md) |
-| T33 | implémentée, relue, corrigée ; **tests complets et mesures à refaire** (interrompus par un disque plein) | branche `v1.2/t33` (poussée), worktree `.claude/worktrees/agent-a40d41f709237eba4` |
 | T31, T32 | pas commencées | — |
 
 Ordre de reprise :
 
-1. **T33** (vérification), **T31**, **T32**.
+1. **T31**, **T32**.
 2. À refaire sur une machine au repos : le test de charge de T25 avec `--screen` (une passe sur quatre a dépassé 5 ms, voir « V1.2 — en cours de route » de [DECISIONS.md](DECISIONS.md)).
 
 **Règle levée par Bastien le 29/11/2026** : une tâche peut démarrer sans attendre les mesures à la main du prototype dont elle dépend. On construit sur le choix principal ; Bastien fait tous les essais à la main (Windows T18 et T21, Mac T20, recette) en une seule séance à la fin. Les prototypes T18, T20 et T21 restent non cochés jusqu'à ses mesures, et rien de ce qui se vérifie à la main n'est déclaré vérifié. Si un essai échoue alors, le repli du tableau s'applique à la tâche concernée.
@@ -183,17 +182,6 @@ Le chef d'orchestre renvoie une tâche, sans la cocher, dans chacun de ces cas. 
   - **Tests** (modèle) : états du partage et du spectateur ; refus affichés (limite, droit) ; un seul partage regardé ; contre un vrai serveur avec les faux : partager, regarder, arrêt par un admin.
   - **Refusé si** : le chat est redessiné à chaque image vidéo ; la mémoire du client dépasse 300 Mo en regardant un partage.
   - **Dépend de** : T18, T28, T29, T30.
-
-### Étape 20 bis — Réduction de bruit « Avancée » (1 agent)
-
-- [ ] **T33** — Troisième niveau de réduction de bruit, DeepFilterNet. F23, F126, F128. Ajoutée le 04/12/2026 (limite de taille de T22 relevée à 30 Mo).
-  - **client-core** : feature Cargo `deepfilter` (active par défaut dans le client, désactivée par le MCP et le bot) ; libDF en dépendance git épinglée sur le commit `7b14b895`, `tract` en `=0.21.4`, modèle DeepFilterNet 3 embarqué ; nouveau `audio/denoise/deepfilter.rs` (implémentation du trait `Denoiser`) ; `audio/settings.rs` (`NoiseReduction::Advanced`, et sans la feature un réglage « Avancée » lu donne « Standard ») ; `audio/worker.rs` ; `app/audio_prefs.rs`, `app/model/settings.rs`, `app/panels/settings.rs`.
-  - **client** : `views/settings.rs` (troisième niveau, avec la mention qu'il peut ajouter de la latence ; absent d'un client construit sans la feature).
-  - **Conception** : DeepFilterNet tourne dans le thread de traitement, jamais dans le rappel cpal, à la place de RNNoise : après l'annulation d'écho, avant la détection de voix. libDF alloue à chaque bloc : c'est permis dans ce thread, pas dans le rappel. « Tester mon micro » rejoue avec le niveau choisi.
-  - **Tests** : « Avancée » baisse un bruit généré de plus de 10 dB ; aucun échantillon invalide sur du silence ; changement de niveau en cours d'appel ; sans la feature, le crate compile, l'option n'apparaît pas et le réglage retombe sur « Standard » ; le MCP et le bot ne tirent ni libDF ni `tract` (`cargo tree`) ; moteur complet contre un vrai serveur avec « Avancée ».
-  - **Mesures** : temps par bloc et taille du binaire du client refaits sur le produit (macOS) ; compilation Windows par la CI ; temps par bloc sous Windows : à relever par Bastien, sinon « non mesuré ».
-  - **Refusé si** : une allocation de DeepFilterNet atteint le rappel audio ; `deepfilter` est requise par le MCP ou le bot ; le client alourdi dépasse 30 Mo ; une version de crate n'est pas épinglée exactement.
-  - **Dépend de** : T22, T24, T31 (pour `app/panels/settings.rs` et `views/settings.rs`, à ne pas croiser avec une autre tâche d'interface).
 
 ### Étape 21 — Recette V1.2 (1 agent)
 

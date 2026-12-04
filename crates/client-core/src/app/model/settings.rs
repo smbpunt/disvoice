@@ -14,7 +14,7 @@ use super::super::sliders;
 use super::AppModel;
 use crate::audio::{
     Activation, AudioError, CueVolume, DeviceChoice, DeviceInfo, InputBinding, InputError, KeyName,
-    Level, MicGain, MicTestPhase, NoiseReduction, Toggle, UserVolume, VoiceThreshold,
+    Level, MicGain, MicTestPhase, NoiseReduction, NoiseStatus, Toggle, UserVolume, VoiceThreshold,
 };
 
 /// Touche de push-to-talk à suivre, et la saisie dont elle vient : une
@@ -291,6 +291,11 @@ impl AppModel {
     /// Étape du test du micro publiée par la chaîne audio (F127).
     pub(crate) fn mic_test_changed(&mut self, phase: MicTestPhase) {
         self.mic_test = phase;
+    }
+
+    /// État de la réduction de bruit publié par la chaîne audio (F126).
+    pub(crate) fn noise_status_changed(&mut self, status: NoiseStatus) {
+        self.noise_status = status;
     }
 
     fn audio_panel_mut(&mut self) -> Option<&mut AudioPanel> {

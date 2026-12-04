@@ -106,6 +106,9 @@ pub struct AudioView {
     pub level: Option<LevelView>,
     /// Niveau de réduction de bruit.
     pub noise_reduction: NoiseReduction,
+    /// Le niveau choisi n'est pas celui appliqué (« Avancée » indisponible
+    /// sur cette machine) : phrase à afficher sous le choix.
+    pub noise_notice: Option<String>,
     /// Test du micro.
     pub mic_test: MicTestView,
     /// Annulation d'écho activée.

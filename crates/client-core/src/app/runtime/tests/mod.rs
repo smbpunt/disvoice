@@ -7,6 +7,8 @@ mod admin_mute;
 mod logs;
 mod mentions;
 mod moderation;
+#[cfg(feature = "deepfilter")]
+mod noise;
 mod push_to_talk;
 mod voice;
 

@@ -27,6 +27,12 @@ argon2 = "0.6.0"
 clap = { version = "4.6.10", features = ["derive", "env"] }
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
 cpal = "0.18.2"
+# Réduction de bruit « Avancée » (DeepFilterNet 3, F126, T22) : libDF du dépôt
+# amont, épinglé sur un commit (la version de crates.io date de 2022). Sans
+# les fonctionnalités par défaut (décodeurs vorbis/flac inutiles) ; `tract`
+# est le moteur d'inférence en Rust pur (ni hdf5 ni code C) ;
+# `default-model` embarque le modèle DeepFilterNet 3 (7,6 Mo) dans le binaire.
+deep_filter = { git = "https://github.com/Rikorose/DeepFilterNet", rev = "7b14b895fe7fc42cab72b4a4c1e49c982bd6404b", default-features = false, features = ["tract", "default-model"] }
 dirs = "7.0.0"
 ed25519-dalek = "3.0.0"
 futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
@@ -64,6 +70,12 @@ toml_edit = "0.25.21"
 tracing = "0.1.44"
 tracing-appender = "0.2.5"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+# Moteur d'inférence de libDF, épinglé exactement : libDF demande `^0.21.4`,
+# mais les 0.21 suivantes changent l'API et libDF ne compile plus (T22).
+# `tract-onnx` fixe aussi tract-core, -hir, -nnef, -data et -linalg
+# (dépendances exactes entre eux).
+tract-onnx = "=0.21.4"
+tract-pulse = "=0.21.4"
 unicode-segmentation = "1.13.3"
 webpki-roots = "1.0.12"
 webrtc-audio-processing = { version = "2.1.0", features = ["bundled"] }
@@ -82,3 +94,52 @@ webrtc-audio-processing-sys = { git = "https://github.com/5060-Solutions/webrtc-
 # optimisé même en test : non optimisé, il n'encode pas du 1080p en temps réel.
 [profile.dev.package.openh264-sys2]
 opt-level = 3
+
+# DeepFilterNet (feature `deepfilter`) compilé comme en release même en test :
+# non optimisé, un bloc de 10 ms prend plus de 10 ms et les tests de la chaîne
+# complète ne tiennent plus le temps réel. Sans assertions de débogage :
+# avec elles (vérifié le 2026-12-04, test
+# `advanced_reduces_generated_noise_by_more_than_10_db`), `tract` 0.21.4 ne
+# prépare pas le modèle, `DfTract::new` échoue avec
+# `Denoise("running pass codegen")`, le noyau empaqueté du nœud
+# `/conv0_out/0/Conv.prep_kernel.pack` étant rempli de NaN. Les contrôles de
+# débordement, eux, ne gênent pas : laissés tels quels.
+[profile.dev.package.deep_filter]
+opt-level = 3
+debug-assertions = false
+[profile.dev.package.tract-core]
+opt-level = 3
+debug-assertions = false
+[profile.dev.package.tract-data]
+opt-level = 3
+debug-assertions = false
+[profile.dev.package.tract-linalg]
+opt-level = 3
+debug-assertions = false
+[profile.dev.package.tract-onnx]
+opt-level = 3
+debug-assertions = false
+[profile.dev.package.tract-onnx-opl]
+opt-level = 3
+debug-assertions = false
+[profile.dev.package.tract-hir]
+opt-level = 3
+debug-assertions = false
+[profile.dev.package.tract-nnef]
+opt-level = 3
+debug-assertions = false
+[profile.dev.package.tract-pulse]
+opt-level = 3
+debug-assertions = false
+[profile.dev.package.tract-pulse-opl]
+opt-level = 3
+debug-assertions = false
+[profile.dev.package.ndarray]
+opt-level = 3
+debug-assertions = false
+[profile.dev.package.realfft]
+opt-level = 3
+debug-assertions = false
+[profile.dev.package.rustfft]
+opt-level = 3
+debug-assertions = false

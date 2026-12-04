@@ -14,7 +14,7 @@ use super::bridge::VoiceBridge;
 use crate::app::model::AudioPlan;
 use crate::audio::{
     AdminMute, AudioEngine, AudioError, AudioSettings, CueKind, DeviceChoice, Devices, KeyState,
-    Level, LoneCue, MicTestAction, MicTestPhase,
+    Level, LoneCue, MicTestAction, MicTestPhase, NoiseStatus,
 };
 
 /// Ce qui s'est passé lors d'une mise en conformité.
@@ -39,6 +39,8 @@ pub(super) enum AudioEvent {
     Speaking(SpeakingState),
     /// Étape du test du micro (F127).
     MicTest(MicTestPhase),
+    /// « Avancée » indisponible, ou de nouveau comme choisie (F126).
+    Noise(NoiseStatus),
 }
 
 /// Périphériques du système, auxquels on revient en cas d'échec.
@@ -54,6 +56,7 @@ struct Running {
     speaking: watch::Receiver<SpeakingState>,
     level: watch::Receiver<Level>,
     mic_test: watch::Receiver<MicTestPhase>,
+    noise: watch::Receiver<NoiseStatus>,
 }
 
 /// Chaîne audio, démarrée seulement quand le modèle le demande.
@@ -145,11 +148,15 @@ impl AudioDriver {
         Some(AudioReport::Stopped)
     }
 
-    /// Prochain début ou fin de parole (F25), ou prochaine étape du test
-    /// du micro (F127) ; n'aboutit jamais à l'arrêt.
+    /// Prochain début ou fin de parole (F25), prochaine étape du test du
+    /// micro (F127) ou changement d'état de la réduction de bruit (F126) ;
+    /// n'aboutit jamais à l'arrêt.
     pub(super) async fn next_event(&mut self) -> AudioEvent {
         let Some(Running {
-            speaking, mic_test, ..
+            speaking,
+            mic_test,
+            noise,
+            ..
         }) = self.running.as_mut()
         else {
             return std::future::pending().await;
@@ -157,6 +164,7 @@ impl AudioDriver {
         tokio::select! {
             Ok(()) = speaking.changed() => AudioEvent::Speaking(*speaking.borrow_and_update()),
             Ok(()) = mic_test.changed() => AudioEvent::MicTest(*mic_test.borrow_and_update()),
+            Ok(()) = noise.changed() => AudioEvent::Noise(*noise.borrow_and_update()),
             else => std::future::pending().await,
         }
     }
@@ -195,6 +203,7 @@ impl AudioDriver {
                     speaking: engine.speaking(),
                     level: engine.level(),
                     mic_test: engine.mic_test(),
+                    noise: engine.noise_status(),
                     engine,
                     bitrate: plan.bitrate,
                     admin_mute: plan.admin_mute,

@@ -48,6 +48,9 @@ pub use cue::CueKind;
 #[cfg(test)]
 pub(crate) use cue::{CUE_SAMPLES, waveform};
 pub(crate) use cue_output::LoneCue;
+pub(crate) use denoise::NoiseStatus;
+#[cfg(feature = "deepfilter")]
+pub use denoise::{DeepFilter, HostedDeepFilter};
 pub use device::DeviceInfo;
 pub(crate) use device::Devices;
 #[cfg(test)]
@@ -92,6 +95,9 @@ pub enum AudioError {
     /// Erreur du module d'annulation d'écho.
     #[error("annulation d'écho : {0}")]
     Echo(String),
+    /// Erreur du réducteur de bruit (chargement du modèle « Avancée »).
+    #[error("réduction de bruit : {0}")]
+    Denoise(String),
     /// Le moteur audio est arrêté.
     #[error("moteur audio arrêté")]
     Stopped,
@@ -108,5 +114,10 @@ impl AudioError {
 
     pub(crate) fn echo(error: impl std::fmt::Display) -> Self {
         Self::Echo(error.to_string())
+    }
+
+    #[cfg(feature = "deepfilter")]
+    pub(crate) fn denoise(error: impl std::fmt::Display) -> Self {
+        Self::Denoise(error.to_string())
     }
 }

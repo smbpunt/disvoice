@@ -1,5 +1,6 @@
 //! Page de réglages à onglets (F61), micro ouvert sur l'onglet audio
-//! seulement (F62), journaux (F64) et menu sur le nom du serveur (F65).
+//! seulement (F62), journaux (F64), menu sur le nom du serveur (F65) et
+//! réduction « Avancée » indisponible (F126).
 
 use disvoice_protocol::{Role, ServerMessage};
 
@@ -8,6 +9,7 @@ use crate::app::command::Command;
 use crate::app::intent::{Intent, LogLevelFilter, SettingsTab};
 use crate::app::log_view::LogLevel;
 use crate::app::view::{LogsView, ModalView, ServerMenuItem, SettingsView};
+use crate::audio::NoiseStatus;
 use crate::servers::ServerId;
 
 fn page(harness: &Harness) -> SettingsView {
@@ -150,4 +152,29 @@ fn server_menu_follows_the_role() {
     harness.intent(menu[0].intent());
     assert!(matches!(harness.view().modal, Some(ModalView::Admin(_))));
     assert_eq!(harness.server_view().menu, None);
+}
+
+/// F126 : « Avancée » indisponible sur cette machine (publié par la chaîne
+/// audio) : l'onglet audio le dit, jusqu'à l'arrêt de la chaîne.
+#[test]
+fn an_unavailable_advanced_level_is_shown() {
+    let notice = |harness: &Harness| match page(harness) {
+        SettingsView::Audio(audio) => audio.noise_notice,
+        other => panic!("onglet audio attendu, reçu {other:?}"),
+    };
+    let mut harness = Harness::new();
+    harness.intent(Intent::OpenSettings);
+    assert_eq!(notice(&harness), None);
+    harness
+        .model
+        .noise_status_changed(NoiseStatus::AdvancedUnavailable);
+    let shown = notice(&harness).expect("avertissement");
+    assert!(shown.contains("indisponible") && shown.contains("« Standard » est appliqué"));
+    harness.model.noise_status_changed(NoiseStatus::AsChosen);
+    assert_eq!(notice(&harness), None);
+    harness
+        .model
+        .noise_status_changed(NoiseStatus::AdvancedUnavailable);
+    harness.model.audio_stopped();
+    assert_eq!(notice(&harness), None);
 }

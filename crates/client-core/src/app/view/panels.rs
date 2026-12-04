@@ -14,7 +14,7 @@ use super::panel_types::{
     PushToTalkView, SettingsView, SliderView, TokenView, UserCardView,
 };
 use super::{ModalView, admin, field_view, moderation, voice};
-use crate::audio::{Activation, DeviceChoice, DeviceInfo, MicTestPhase, Toggle};
+use crate::audio::{Activation, DeviceChoice, DeviceInfo, MicTestPhase, NoiseStatus, Toggle};
 use crate::input::InputError;
 
 /// Panneau ouvert, à afficher par-dessus l'écran.
@@ -63,10 +63,21 @@ fn audio_view(model: &AppModel, devices: &DeviceList, panel: &AudioPanel) -> Aud
             above_threshold: level.exceeds(audio.threshold),
         }),
         noise_reduction: audio.noise_reduction,
+        noise_notice: noise_notice(model.noise_status),
         mic_test: mic_test_view(model.mic_test),
         echo_cancellation: audio.echo_cancellation == Toggle::On,
         cues: audio.cues == Toggle::On,
         cue_volume: slider(model, Slider::CueVolume, "Volume des sons"),
+    }
+}
+
+/// Avertissement quand « Avancée » est choisie mais indisponible (F126).
+fn noise_notice(status: NoiseStatus) -> Option<String> {
+    match status {
+        NoiseStatus::AsChosen => None,
+        NoiseStatus::AdvancedUnavailable => Some(
+            "« Avancée » indisponible sur cette machine : « Standard » est appliqué.".to_owned(),
+        ),
     }
 }
 

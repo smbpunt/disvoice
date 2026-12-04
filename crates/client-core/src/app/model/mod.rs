@@ -38,7 +38,7 @@ use super::panels::Panel;
 use super::sliders;
 use super::states::ServerStates;
 use super::time::TimeZoneChoice;
-use crate::audio::{InputBinding, InputError, Level, MicTestAction, MicTestPhase};
+use crate::audio::{InputBinding, InputError, Level, MicTestAction, MicTestPhase, NoiseStatus};
 use crate::connection::ConnectRequest;
 use crate::server_list::{SavedServer, ServerList};
 use crate::servers::{ConnectionStatus, ServerId, VoiceStatus};
@@ -111,6 +111,8 @@ pub(crate) struct AppModel {
     pub(crate) input_attempt: u64,
     /// Étape réelle du test du micro, publiée par la chaîne audio (F127).
     pub(crate) mic_test: MicTestPhase,
+    /// État de la réduction de bruit, publié par la chaîne audio (F126).
+    pub(crate) noise_status: NoiseStatus,
     /// Le micro était coupé avant de couper le casque (F21).
     muted_before_deafen: bool,
     /// Clé publique de l'identité, affichée dans son panneau (F03).
@@ -144,6 +146,7 @@ impl AppModel {
             input_error: None,
             input_attempt: 0,
             mic_test: MicTestPhase::Idle,
+            noise_status: NoiseStatus::AsChosen,
             muted_before_deafen: false,
             public_key: String::new(),
             server_menu: None,

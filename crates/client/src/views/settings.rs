@@ -188,12 +188,19 @@ fn audio_tab(audio: &AudioView, ctx: &Ctx) -> Div {
         .child(choices(
             "RÉDUCTION DE BRUIT",
             "noise",
-            NoiseReduction::ALL.map(|level| {
+            NoiseReduction::AVAILABLE.iter().map(|&level| {
                 let selected = level == audio.noise_reduction;
                 (level.label(), selected, Intent::SetNoiseReduction(level))
             }),
             ctx,
         ))
+        .children(
+            NoiseReduction::AVAILABLE
+                .iter()
+                .filter_map(|level| level.caveat())
+                .map(caption),
+        )
+        .children(error_text(audio.noise_notice.as_ref()))
         .child(toggle(
             "echo",
             "Annulation d'écho",
@@ -232,10 +239,10 @@ fn activation_settings(audio: &AudioView, ctx: &Ctx) -> Div {
 }
 
 /// Rangée de choix exclusifs, sous un titre.
-fn choices<const N: usize>(
+fn choices<'a>(
     title: &str,
     id: &str,
-    options: [(&str, bool, Intent); N],
+    options: impl IntoIterator<Item = (&'a str, bool, Intent)>,
     ctx: &Ctx,
 ) -> Div {
     div()

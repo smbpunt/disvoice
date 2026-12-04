@@ -26,20 +26,19 @@ use tokio::sync::{mpsc, watch};
 
 use super::capture::{BlockOutput, CapturePipeline};
 use super::clock::Clock;
-use super::codec::STEREO_FRAME_SAMPLES;
 use super::cue::{CueKind, CuePlayer};
 use super::device::{CaptureLink, PlaybackLink};
 use super::gate::AdminMute;
 use super::level::Level;
 use super::mic_test::{MicTestAction, MicTestPhase};
 use super::playback::PlaybackPipeline;
-use super::resample::Resampler;
 use super::settings::{
     Activation, AudioSettings, CueVolume, MicGain, MuteState, NoiseReduction, Toggle, UserVolume,
     VoiceThreshold,
 };
-use super::{AudioError, BLOCK_SAMPLES, FRAME_SAMPLES, IncomingFrame, OutgoingFrame, SAMPLE_RATE};
+use super::{AudioError, BLOCK_SAMPLES, FRAME_SAMPLES, IncomingFrame, NoiseStatus, OutgoingFrame};
 use crate::input::KeyState;
+use paths::{InputPath, OutputPath};
 
 /// Pause entre deux étapes.
 const POLL: Duration = Duration::from_millis(2);
@@ -47,11 +46,6 @@ const POLL: Duration = Duration::from_millis(2);
 /// Attente maximale de la fin d'un son avant l'arrêt : un haut-parleur qui
 /// ne lit plus son tampon ne retient pas le thread.
 const FINISH_LIMIT: Duration = Duration::from_secs(1);
-
-/// Audio gardé d'avance pour le haut-parleur, en ms, au-delà du plus gros
-/// appel de son rappel : couvre le rythme de ce thread ([`POLL`]) et ses
-/// retards. Plus d'avance retarderait la voix d'autant (délai bouche-oreille).
-const OUTPUT_MARGIN_MS: u32 = 10;
 
 /// Ordre du moteur au thread de traitement.
 pub(crate) enum Command {
@@ -107,101 +101,10 @@ pub(crate) struct WorkerLinks {
     pub(crate) speaking: watch::Sender<SpeakingState>,
     /// Étape du test du micro (F127).
     pub(crate) mic_test: watch::Sender<MicTestPhase>,
+    /// État de la réduction de bruit (F126).
+    pub(crate) noise: watch::Sender<NoiseStatus>,
     /// Touche de push-to-talk, écrite par l'écoute du système.
     pub(crate) key: KeyState,
-}
-
-/// Micro ouvert : échantillons à la fréquence du périphérique, convertis à
-/// 48 kHz puis découpés en blocs de 10 ms.
-struct InputPath {
-    link: CaptureLink,
-    resampler: Resampler,
-    raw: Vec<f32>,
-    pending: Vec<f32>,
-}
-
-impl InputPath {
-    fn new(link: CaptureLink) -> Self {
-        Self {
-            resampler: Resampler::new(link.sample_rate, SAMPLE_RATE),
-            link,
-            raw: Vec::new(),
-            pending: Vec::new(),
-        }
-    }
-
-    /// Lit tout ce que le rappel du micro a écrit.
-    fn read(&mut self) {
-        while let Ok(sample) = self.link.consumer.pop() {
-            self.raw.push(sample);
-        }
-        self.resampler.process(&self.raw, &mut self.pending);
-        self.raw.clear();
-    }
-
-    fn next_block(&mut self) -> Option<[f32; BLOCK_SAMPLES]> {
-        let chunk = self.pending.get(..BLOCK_SAMPLES)?;
-        let mut block = [0.0; BLOCK_SAMPLES];
-        block.copy_from_slice(chunk);
-        self.pending.drain(..BLOCK_SAMPLES);
-        Some(block)
-    }
-}
-
-/// Haut-parleur ouvert : trames stéréo de 48 kHz converties à sa
-/// fréquence, canal par canal.
-struct OutputPath {
-    link: PlaybackLink,
-    resamplers: [Resampler; 2],
-    /// Trame en cours, canal par canal.
-    channels: [Vec<f32>; 2],
-    converted: [Vec<f32>; 2],
-    margin: usize,
-}
-
-impl OutputPath {
-    fn new(link: PlaybackLink) -> Self {
-        let resampler = Resampler::new(SAMPLE_RATE, link.sample_rate);
-        Self {
-            resamplers: [resampler.clone(), resampler],
-            margin: (link.sample_rate * OUTPUT_MARGIN_MS / 1000) as usize,
-            link,
-            channels: [Vec::new(), Vec::new()],
-            converted: [Vec::new(), Vec::new()],
-        }
-    }
-
-    /// Le haut-parleur doit toujours trouver de quoi remplir son prochain
-    /// appel, mais pas davantage : chaque échantillon d'avance est du délai.
-    fn needs_more(&self) -> bool {
-        self.link.queued() < self.link.period() + self.margin
-    }
-
-    /// Écrit une trame stéréo entrelacée.
-    fn write(&mut self, frame: &[f32; STEREO_FRAME_SAMPLES]) {
-        let [left, right] = &mut self.channels;
-        for pair in frame.as_chunks::<2>().0 {
-            left.push(pair[0]);
-            right.push(pair[1]);
-        }
-        for ((resampler, input), output) in self
-            .resamplers
-            .iter_mut()
-            .zip(&mut self.channels)
-            .zip(&mut self.converted)
-        {
-            resampler.process(input, output);
-            input.clear();
-        }
-        let [left, right] = &mut self.converted;
-        for (left, right) in left.drain(..).zip(right.drain(..)) {
-            if self.link.producer.push([left, right]).is_err() {
-                break;
-            }
-        }
-        left.clear();
-        right.clear();
-    }
 }
 
 /// État du thread de traitement.
@@ -271,6 +174,10 @@ impl Worker {
         self.links
             .mic_test
             .send_if_modified(|current| std::mem::replace(current, phase) != phase);
+        let noise = self.capture.noise_status();
+        self.links
+            .noise
+            .send_if_modified(|current| std::mem::replace(current, noise) != noise);
         Flow::Continue
     }
 
@@ -390,5 +297,6 @@ impl Worker {
     }
 }
 
+mod paths;
 #[cfg(test)]
 mod tests;
