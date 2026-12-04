@@ -59,6 +59,10 @@ pub(super) struct Mfplat {
     enum_ex: EnumExFn,
 }
 
+/// Composant manquant, tel que l'interface l'affiche.
+pub(super) const COMPONENT: &str =
+    "Media Foundation (édition N de Windows : installer le Media Feature Pack)";
+
 /// `mfplat.dll` est-elle présente ? (chargée puis libérée aussitôt)
 pub(super) fn is_present() -> bool {
     load_module().is_ok_and(|module| {
@@ -71,11 +75,8 @@ pub(super) fn is_present() -> bool {
 fn load_module() -> Result<HMODULE, MediaError> {
     // SAFETY: bibliothèque système chargée par son nom, dans le dossier
     // système seulement (pas de détournement par le dossier courant).
-    unsafe { LoadLibraryExW(w!("mfplat.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32) }.map_err(|_| {
-        MediaError::Unavailable(
-            "Media Foundation absent (édition N de Windows sans le Media Feature Pack)".into(),
-        )
-    })
+    unsafe { LoadLibraryExW(w!("mfplat.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32) }
+        .map_err(|_| MediaError::Unavailable(format!("{COMPONENT} absent")))
 }
 
 /// Résout `name` dans `module`, au type `F` (pointeur de fonction).

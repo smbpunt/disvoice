@@ -90,13 +90,10 @@ mod platform {
             return ShareSupport::Unavailable(UnavailableReason::NotSupported);
         }
         if !mfplat::is_present() {
-            // `UnavailableReason` (T29) n'a pas de cas « composant
-            // manquant » : la raison précise va au journal.
-            tracing::warn!(
-                "partage indisponible : Media Foundation absent \
-                 (édition N de Windows sans le Media Feature Pack)"
-            );
-            return ShareSupport::Unavailable(UnavailableReason::NotSupported);
+            tracing::warn!("partage indisponible : {}", mfplat::COMPONENT);
+            return ShareSupport::Unavailable(UnavailableReason::MissingComponent {
+                component: mfplat::COMPONENT,
+            });
         }
         ShareSupport::Available
     }
