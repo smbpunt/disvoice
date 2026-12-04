@@ -295,6 +295,16 @@ Code sur la branche `proto/v1.2` (non fusionnée). Les exécutables Windows sont
   | 4 | 0 / 675 000 | 2,70 ms | 108,4 Mio | 522 ms | 0 / 53 730 | 180,3 Mbit/s |
 
   La passe 1 dépasse le critère de 5 ms ; les trois autres le tiennent. Deux passes d'agents le même jour : 1,53 et 1,56 ms. Décision : T25 est cochée, l'écart étant attribué à la charge de la machine (non prouvé) ; la mesure est refaite sur une machine au repos en T32, et un dépassement confirmé rouvre T25. Audio seul le même jour (passe d'agent) : p95 2,27 ms, 44,5 Mio. Taille de l'image Docker : non mesurée (aucune dépendance ajoutée au serveur, `Cargo.lock` le montre).
+- **T25** — Test de charge refait machine au repos (04/12/2026, Apple M3 Pro, `main` à c6d9b83, aucune compilation en cours, charge moyenne sur 1 min de 3,1 à 3,3 ; `disvoice-cli loadtest --server-bin target/release/disvoice-server --seconds 60 --screen` : 50 clients audio, 3 partages à 6 Mbit/s, 10 spectateurs chacun) :
+
+  | Passe | Perte audio | p95 du relais audio | Mémoire du serveur | Première image (p95) | Images perdues | Débit relayé |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | 1 | 0 / 675 000 | 1,56 ms | 108,1 Mio | 546 ms | 0 / 53 790 | 180,4 Mbit/s |
+  | 2 | 0 / 675 000 | 1,36 ms | 109,9 Mio | 534 ms | 0 / 53 837 | 180,5 Mbit/s |
+  | 3 | 0 / 675 000 | 1,57 ms | 109,5 Mio | 536 ms | 0 / 53 725 | 180,4 Mbit/s |
+  | 4 | 0 / 675 000 | 1,58 ms | 109,3 Mio | 535 ms | 0 / 53 895 | 180,4 Mbit/s |
+
+  Les quatre passes tiennent le critère de 5 ms : le dépassement du matin venait bien de la charge de la machine, T25 reste cochée. Audio seul juste après (30 s) : 0 perte sur 337 500, p95 2,39 ms, pic 44,7 Mio (charge 3,0).
 - **T21** — Écarts du prototype relu : `--window-title` et `--window-pid` remplacent le numéro de fenêtre, instable ; le délai du lien n'est un critère que sur la ligne `link` (clic → fenêtre) ; une passe de capture sous 0,97 × la cadence demandée est marquée « critère non mesuré » ; « sans image B » n'est annoncé que si chaque image encodée a été lue. Le processeur est donné par `GetProcessTimes` (échantillonné au tic d'horloge) et par les cycles du processus, non convertis en pourcentage.
 - **T22, T24** — Le 04/12/2026, Bastien relève la limite de taille de T22 à 30 Mo : « Avancée » (DeepFilterNet) est livrée en V1.2. T24 reste telle que livrée (deux niveaux) ; la tâche T33 ajoute le troisième.
 - **T26** — Vérifiée le 04/12/2026 après fusion de `main` : fmt, clippy et 836 tests verts sous macOS. Le code Windows n'a tourné que dans la CI (job `platform-windows`).
