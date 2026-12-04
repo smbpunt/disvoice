@@ -204,7 +204,13 @@ impl Transport {
                 self.publish_sender_state();
             }
             Command::Viewer(routes) => self.viewer = routes,
-            Command::Watch(sharer) => self.gate = sharer.map(WatchGate::new),
+            Command::Watch(sharer) => {
+                // Ce qui attend déjà dans la socket vient du partage d'avant :
+                // lu maintenant, avant de changer de porte, pour ne pas être
+                // pris pour le nouveau (la tâche a pu prendre du retard).
+                self.drain();
+                self.gate = sharer.map(WatchGate::new);
+            }
             Command::DecodeFailed => {
                 if let Some(gate) = &mut self.gate
                     && gate.lost(Instant::now())
@@ -214,6 +220,14 @@ impl Transport {
             }
             // Traitée par la boucle.
             Command::Close => {}
+        }
+    }
+
+    /// Traite tous les datagrammes déjà reçus, sans attendre.
+    fn drain(&mut self) {
+        let mut buffer = [0u8; DATAGRAM_BUFFER];
+        while let Ok((length, source)) = self.socket.try_recv_from(&mut buffer) {
+            self.receive(source, &buffer[..length]);
         }
     }
 
