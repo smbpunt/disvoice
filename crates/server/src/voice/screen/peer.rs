@@ -150,6 +150,9 @@ pub(crate) struct ScreenPeer {
     connected: bool,
     /// Cadence du son du partage reçu.
     audio: Throttle,
+    /// Empreinte DTLS de l'offre qui l'a ouverte : une offre d'une autre
+    /// empreinte vient d'une nouvelle session du client.
+    remote_fingerprint: Option<String>,
 }
 
 impl ScreenPeer {
@@ -176,6 +179,7 @@ impl ScreenPeer {
             tracks: Tracks::default(),
             connected: false,
             audio: Throttle::new(ThrottlePolicy::MEDIA, now),
+            remote_fingerprint: dtls_fingerprint(offer).map(str::to_owned),
         };
         let answer = peer.accept_offer(offer)?;
         Ok((peer, answer))
@@ -192,6 +196,14 @@ impl ScreenPeer {
             .accept_offer(offer)
             .map_err(|_| ErrorCode::InvalidState)?;
         SessionDescription::new(answer.to_sdp_string()).map_err(crate::net::internal)
+    }
+
+    /// L'offre vient-elle d'une autre session du client (nouvelle empreinte
+    /// DTLS) ? Le client rouvre sa session après une perte que le serveur
+    /// n'a pas encore vue : l'ancienne est alors à remplacer, une
+    /// renégociation n'y suffirait pas.
+    pub(crate) fn is_from_another_session(&self, offer: &str) -> bool {
+        dtls_fingerprint(offer) != self.remote_fingerprint.as_deref()
     }
 
     /// Session WebSocket qui a ouvert la session.
@@ -321,6 +333,12 @@ impl ScreenPeer {
     pub(crate) fn close(&mut self) {
         self.link.close();
     }
+}
+
+/// Empreinte DTLS d'une offre SDP (ligne `a=fingerprint:`).
+fn dtls_fingerprint(sdp: &str) -> Option<&str> {
+    sdp.lines()
+        .find_map(|line| line.trim_end().strip_prefix("a=fingerprint:"))
 }
 
 #[cfg(test)]

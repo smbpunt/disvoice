@@ -29,50 +29,13 @@ use unavailable as imp;
 #[cfg(windows)]
 pub use self::windows::{SourceChoice, SourceEntry, open, sources};
 
-use disvoice_client_core::media::{
-    MediaError, ScreenSource, ShareAudioSource, VideoDecoder, VideoEncoder,
-};
+mod system;
 
-/// Le partage d'écran est-il possible sur ce système ?
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ShareSupport {
-    /// Partager est possible : le bouton « Partager » est proposé.
-    Available,
-    /// Partager est impossible : le bouton est signalé indisponible (F129).
-    Unavailable(UnavailableReason),
-}
-
-/// Pourquoi le partage est indisponible.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum UnavailableReason {
-    /// Le système est trop ancien ; `minimum` est la première version qui
-    /// convient, telle qu'on l'affiche (par exemple « macOS 14 »).
-    SystemTooOld {
-        /// Version minimale, en clair.
-        minimum: &'static str,
-    },
-    /// Ce système n'a pas d'implémentation (Linux en V1.2).
-    NotSupported,
-    /// Un composant du système manque ; `component` dit lequel, tel qu'on
-    /// l'affiche (Media Foundation, absente des éditions N de Windows sans
-    /// le Media Feature Pack).
-    MissingComponent {
-        /// Composant manquant, en clair.
-        component: &'static str,
-    },
-}
-
-impl std::fmt::Display for UnavailableReason {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::SystemTooOld { minimum } => write!(formatter, "il faut {minimum} ou plus"),
-            Self::NotSupported => formatter.write_str("non pris en charge sur ce système"),
-            Self::MissingComponent { component } => {
-                write!(formatter, "composant du système manquant : {component}")
-            }
-        }
-    }
-}
+use disvoice_client_core::media::{MediaError, PickError, VideoDecoder, VideoEncoder};
+/// Disponibilité du partage (F129) et source choisie, au contrat de
+/// `client-core`.
+pub use disvoice_client_core::media::{PickedShare, ShareSupport, UnavailableReason};
+pub use system::SystemShare;
 
 /// Erreur d'une fabrique du partage.
 #[derive(Debug, thiserror::Error)]
@@ -88,32 +51,22 @@ pub enum ShareError {
     System(String),
 }
 
+impl From<ShareError> for PickError {
+    fn from(error: ShareError) -> Self {
+        match error {
+            ShareError::Unavailable(reason) => PickError::Unavailable(reason),
+            ShareError::Cancelled => PickError::Cancelled,
+            ShareError::System(message) => PickError::Failed(message),
+        }
+    }
+}
+
 impl From<ShareError> for MediaError {
     fn from(error: ShareError) -> Self {
         match error {
             ShareError::System(message) => MediaError::Codec(message),
             other => MediaError::Unavailable(other.to_string()),
         }
-    }
-}
-
-/// Source choisie dans le sélecteur : l'image, et le son s'il peut être
-/// capturé (F122).
-pub struct PickedShare {
-    /// Écran ou fenêtre choisi.
-    pub video: Box<dyn ScreenSource>,
-    /// Son de l'écran (sans Disvoice) ou de l'application de la fenêtre ;
-    /// `None` : le partage part sans son.
-    pub audio: Option<Box<dyn ShareAudioSource>>,
-}
-
-impl std::fmt::Debug for PickedShare {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter
-            .debug_struct("PickedShare")
-            .field("video", &self.video.kind())
-            .field("audio", &self.audio.is_some())
-            .finish()
     }
 }
 
@@ -142,6 +95,19 @@ pub fn video_encoder() -> Result<Box<dyn VideoEncoder>, ShareError> {
 /// [`support`] : regarder marche partout où le décodeur existe.
 pub fn video_decoder() -> Result<Box<dyn VideoDecoder>, ShareError> {
     imp::video_decoder()
+}
+
+/// Tampon d'image de `core-video`, celui que dessine `gpui::surface`.
+#[cfg(target_os = "macos")]
+pub use core_video::pixel_buffer::CVPixelBuffer;
+
+/// Copie une image décodée dans un tampon que `gpui::surface` dessine sans
+/// conversion (macOS) : NV12 pleine plage, adossé à une IOSurface.
+#[cfg(target_os = "macos")]
+pub fn video_surface(
+    frame: &disvoice_client_core::media::VideoFrame,
+) -> Result<CVPixelBuffer, MediaError> {
+    macos::pixel_buffer(frame)
 }
 
 #[cfg(test)]

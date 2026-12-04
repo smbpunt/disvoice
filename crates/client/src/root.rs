@@ -194,14 +194,31 @@ impl Render for Root {
             .bg(rgb(theme::CHAT_BG))
             .text_color(rgb(theme::TEXT))
             .text_size(px(14.))
-            .child(views::sidebar::render(&view.servers, &ctx))
-            .child(views::main_area::render(&view, &ctx, cx))
-            .children(
-                view.modal
-                    .as_ref()
-                    .map(|modal| views::modals::render(modal, &ctx, cx)),
-            )
+            .children(screen(&view, &ctx, cx))
     }
+}
+
+/// Barre des serveurs, partie principale, puis ce qui passe par-dessus :
+/// fenêtre modale et sélecteur de source du partage.
+fn screen(view: &AppView, ctx: &Ctx, cx: &gpui::App) -> Vec<gpui::AnyElement> {
+    let modal = view
+        .modal
+        .as_ref()
+        .map(|modal| views::modals::render(modal, ctx, cx));
+    let picker = view
+        .share
+        .picker
+        .as_ref()
+        .map(|picker| views::share_picker::render(picker, ctx));
+    [
+        Some(views::sidebar::render(&view.servers, ctx).into_any_element()),
+        Some(views::main_area::render(view, ctx, cx).into_any_element()),
+        modal,
+        picker,
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 /// Serveur, canal et dernier message affichés.

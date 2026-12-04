@@ -1,0 +1,383 @@
+//! Partage d'écran : réponses du serveur (`ack`, refus, `share_stopped`),
+//! de la chaîne de partage du moteur, et mise en accord avec le vocal
+//! (quitter le vocal ferme la session `screen`).
+
+use disvoice_protocol::{ClientMessage, ErrorCode, ShareStopReason, UserId};
+
+use super::super::command::{Command, Purpose, ShareCommand, ShareRequest};
+use super::super::describe;
+use super::super::states::ServerStates;
+use super::super::view::nickname;
+use super::AppModel;
+use super::share::{MAX_RETRIES, Outgoing, PickerStage, ShareEvent, Watching, request, shares_in};
+use crate::media::{PickError, SendState};
+use crate::servers::{RequestError, ServerId};
+
+/// Refus de `start_share` en clair (F118, F119).
+fn start_refusal(error: &RequestError, zone: crate::app::time::TimeZoneChoice) -> String {
+    match error {
+        RequestError::Rejected(ErrorCode::ShareLimitReached) => {
+            "trois partages sont déjà en cours dans ce canal".to_owned()
+        }
+        RequestError::Rejected(ErrorCode::Forbidden) => {
+            "le droit de partager de ce canal ne vous le permet pas".to_owned()
+        }
+        RequestError::Rejected(ErrorCode::InvalidState) => {
+            "rejoignez d'abord le canal vocal, ou arrêtez votre partage en cours".to_owned()
+        }
+        other => describe::request_error(other, zone),
+    }
+}
+
+/// Refus de `watch_share` en clair (F120).
+fn watch_refusal(error: &RequestError, zone: crate::app::time::TimeZoneChoice) -> String {
+    match error {
+        RequestError::Rejected(ErrorCode::NotFound) => "ce partage s'est arrêté".to_owned(),
+        RequestError::Rejected(ErrorCode::InvalidState) => {
+            "rejoignez le canal vocal de ce partage".to_owned()
+        }
+        other => describe::request_error(other, zone),
+    }
+}
+
+impl AppModel {
+    /// Réponse à une requête : celles du partage d'écran comptent, `ack`
+    /// compris ; pour les autres, seul un refus est rendu ici.
+    pub(crate) fn request_answered(
+        &mut self,
+        server: ServerId,
+        purpose: Purpose,
+        result: Result<(), RequestError>,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let mut commands = match (purpose, result) {
+            (Purpose::Share(why), Ok(())) => self.share_acked(server, why),
+            (Purpose::Share(why), Err(error)) => self.share_failed(server, why, &error, states),
+            (other, Err(error)) => {
+                self.request_failed(server, other, &error);
+                Vec::new()
+            }
+            (_, Ok(())) => Vec::new(),
+        };
+        commands.extend(self.share_reconcile(states));
+        commands
+    }
+
+    /// `ack` d'une requête du partage.
+    fn share_acked(&mut self, server: ServerId, why: ShareRequest) -> Vec<Command> {
+        if self.share.place.map(|(at, _)| at) != Some(server) {
+            return Vec::new();
+        }
+        match (why, &self.share.outgoing, self.share.watching) {
+            (ShareRequest::Start, Outgoing::Announcing { source, audio }, _) => {
+                self.share.outgoing = Outgoing::Live {
+                    source: *source,
+                    audio: *audio,
+                    too_large: false,
+                };
+                vec![Command::Share(ShareCommand::Begin(server))]
+            }
+            (ShareRequest::Watch(wanted), _, Watching::Requested { sharer, .. })
+                if wanted == sharer =>
+            {
+                self.share.watching = Watching::Viewing { sharer };
+                vec![Command::Share(ShareCommand::View { server, sharer })]
+            }
+            // Demande dépassée par une autre, mais acceptée : c'est ce
+            // partage que le serveur envoie désormais, à reprendre si la
+            // dernière demande est refusée.
+            (ShareRequest::Watch(accepted), _, Watching::Requested { sharer, .. }) => {
+                self.share.watching = Watching::Requested {
+                    sharer,
+                    previous: Some(accepted),
+                };
+                Vec::new()
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// Refus ou échec d'une requête du partage.
+    fn share_failed(
+        &mut self,
+        server: ServerId,
+        why: ShareRequest,
+        error: &RequestError,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let reason = describe::request_error(error, self.zone);
+        match why {
+            ShareRequest::Start => {
+                if !matches!(self.share.outgoing, Outgoing::Announcing { .. }) {
+                    return Vec::new();
+                }
+                self.share.outgoing = Outgoing::Idle;
+                let refusal = start_refusal(error, self.zone);
+                self.notice = Some(format!("Partage refusé : {refusal}"));
+                vec![Command::Share(ShareCommand::Discard)]
+            }
+            ShareRequest::Watch(sharer) => self.watch_refused(server, sharer, error, states),
+            ShareRequest::Stop | ShareRequest::StopOther => {
+                self.notice = Some(format!("Arrêt du partage impossible : {reason}"));
+                Vec::new()
+            }
+            ShareRequest::Unwatch => {
+                tracing::debug!("unwatch_share sans réponse : {reason}");
+                Vec::new()
+            }
+        }
+    }
+
+    /// `watch_share` refusé : l'ancien partage reprend s'il est encore là.
+    fn watch_refused(
+        &mut self,
+        server: ServerId,
+        wanted: UserId,
+        error: &RequestError,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let Watching::Requested { sharer, previous } = self.share.watching else {
+            return Vec::new();
+        };
+        if sharer != wanted {
+            return Vec::new();
+        }
+        let refusal = watch_refusal(error, self.zone);
+        self.notice = Some(format!("Impossible de regarder ce partage : {refusal}"));
+        let channel = self.share.place.map(|(_, channel)| channel);
+        let resumed = previous.filter(|previous| {
+            let state = states.state(server);
+            channel
+                .zip(state)
+                .is_some_and(|(channel, state)| shares_in(state, channel, *previous))
+        });
+        match resumed {
+            Some(sharer) => {
+                self.share.watching = Watching::Viewing { sharer };
+                vec![Command::Share(ShareCommand::View { server, sharer })]
+            }
+            None => {
+                self.unwatched();
+                vec![Command::Share(ShareCommand::Unwatch)]
+            }
+        }
+    }
+
+    /// `share_stopped` (F124) : le sien, ou celui qu'on regarde.
+    pub(super) fn share_stopped(
+        &mut self,
+        server: ServerId,
+        sharer: UserId,
+        reason: ShareStopReason,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        if self.share.place.map(|(at, _)| at) != Some(server) {
+            return Vec::new();
+        }
+        let Some(state) = states.state(server) else {
+            return Vec::new();
+        };
+        let mut commands = Vec::new();
+        // Annoncé mais pas encore accepté : la source attend encore d'être
+        // reliée, elle est lâchée ; en cours : la capture s'arrête.
+        let local = match self.share.outgoing {
+            Outgoing::Announcing { .. } => Some(ShareCommand::Discard),
+            Outgoing::Live { .. } => Some(ShareCommand::StopSending),
+            Outgoing::Idle | Outgoing::Picker(_) => None,
+        };
+        if let Some(local) = local.filter(|_| sharer == state.user_id()) {
+            self.share.outgoing = Outgoing::Idle;
+            commands.push(Command::Share(local));
+            match reason {
+                ShareStopReason::StoppedByAdmin => {
+                    self.notice = Some("Un admin a arrêté votre partage d'écran".into());
+                }
+                ShareStopReason::NotAllowed => {
+                    self.notice = Some("Le partage d'écran n'est plus permis dans ce canal".into());
+                }
+                ShareStopReason::Stopped | ShareStopReason::LeftVoice => {}
+            }
+        }
+        if self.share.watching.sharer() == Some(sharer) {
+            self.unwatched();
+            commands.push(Command::Share(ShareCommand::Unwatch));
+            if reason == ShareStopReason::StoppedByAdmin {
+                let name = nickname(state, sharer);
+                self.notice = Some(format!("Un admin a arrêté le partage de {name}"));
+            }
+        }
+        commands
+    }
+
+    /// Réponse de la chaîne de partage du moteur.
+    pub(crate) fn share_event(
+        &mut self,
+        event: ShareEvent,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let mut commands = match event {
+            ShareEvent::Listed(sources) => self.sources_listed(sources),
+            ShareEvent::Opened(result) => self.source_opened(result),
+            ShareEvent::BeginFailed(error) => {
+                self.sending_stopped(states, &format!("Partage interrompu : {error}"))
+            }
+            ShareEvent::SourceEnded => {
+                self.sending_stopped(states, "La source partagée s'est fermée : partage arrêté")
+            }
+            ShareEvent::ViewFailed(error) => self.view_failed(&error),
+            ShareEvent::SendState(state) => {
+                if let Outgoing::Live { too_large, .. } = &mut self.share.outgoing {
+                    *too_large = state == SendState::TooLargeForCap;
+                }
+                Vec::new()
+            }
+            ShareEvent::SessionUp => {
+                self.share.retries = 0;
+                Vec::new()
+            }
+            ShareEvent::SessionLost => self.session_lost(states),
+            ShareEvent::WatchSupport(available) => {
+                self.share.can_watch = available;
+                Vec::new()
+            }
+        };
+        commands.extend(self.share_reconcile(states));
+        commands
+    }
+
+    fn sources_listed(&mut self, sources: Option<Vec<crate::media::SourceOption>>) -> Vec<Command> {
+        if self.share.outgoing != Outgoing::Picker(PickerStage::Loading) {
+            return Vec::new();
+        }
+        match sources {
+            Some(list) => {
+                self.share.outgoing = Outgoing::Picker(PickerStage::List(list));
+                Vec::new()
+            }
+            None => {
+                self.share.outgoing = Outgoing::Picker(PickerStage::SystemReady);
+                Vec::new()
+            }
+        }
+    }
+
+    /// Source ouverte : le partage est annoncé, avec le son réellement
+    /// capturé (F122). Sinon, l'échec est dit, sauf un choix annulé.
+    fn source_opened(
+        &mut self,
+        result: Result<
+            (
+                disvoice_protocol::ShareSource,
+                disvoice_protocol::ShareAudio,
+            ),
+            PickError,
+        >,
+    ) -> Vec<Command> {
+        let waiting = matches!(
+            self.share.outgoing,
+            Outgoing::Picker(PickerStage::Opening { .. })
+        );
+        let place = self.share.place.filter(|_| waiting);
+        match (result, place) {
+            (Ok((source, audio)), Some((server, _))) => {
+                self.share.outgoing = Outgoing::Announcing { source, audio };
+                let message = ClientMessage::StartShare { source, audio };
+                vec![request(server, message, ShareRequest::Start)]
+            }
+            (Ok(_), None) => vec![Command::Share(ShareCommand::Discard)],
+            (Err(error), _) if waiting => {
+                self.share.outgoing = Outgoing::Idle;
+                self.notice = match error {
+                    PickError::Cancelled => None,
+                    PickError::Unavailable(reason) => {
+                        Some(format!("Partage d'écran indisponible : {reason}"))
+                    }
+                    PickError::Failed(why) => Some(format!("Source impossible à partager : {why}")),
+                };
+                Vec::new()
+            }
+            (Err(_), _) => Vec::new(),
+        }
+    }
+
+    /// Le partage émis s'arrête de notre côté : le serveur est prévenu.
+    fn sending_stopped(&mut self, states: &dyn ServerStates, notice: &str) -> Vec<Command> {
+        let commands = self.stop_own_share(states);
+        if !commands.is_empty() {
+            self.notice = Some(notice.to_owned());
+        }
+        commands
+    }
+
+    fn view_failed(&mut self, error: &str) -> Vec<Command> {
+        let Some((server, _)) = self.share.place else {
+            return Vec::new();
+        };
+        if !matches!(self.share.watching, Watching::Viewing { .. }) {
+            return Vec::new();
+        }
+        self.unwatched();
+        self.notice = Some(format!("Impossible d'afficher le partage : {error}"));
+        vec![
+            Command::Share(ShareCommand::Unwatch),
+            request(server, ClientMessage::UnwatchShare, ShareRequest::Unwatch),
+        ]
+    }
+
+    /// Session `screen` perdue : le partage émis s'arrête (ses fils sont
+    /// partis avec la session), le partage regardé est redemandé, au plus
+    /// [`MAX_RETRIES`] fois d'affilée.
+    fn session_lost(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+        let mut commands = Vec::new();
+        if matches!(self.share.outgoing, Outgoing::Live { .. }) {
+            commands = self.sending_stopped(states, "Partage interrompu : liaison vidéo perdue");
+        }
+        let (Some(sharer), Some((server, _))) = (self.share.watching.sharer(), self.share.place)
+        else {
+            return commands;
+        };
+        if self.share.retries < MAX_RETRIES {
+            self.share.retries += 1;
+            self.share.watching = Watching::Requested {
+                sharer,
+                previous: None,
+            };
+            commands.push(Command::Share(ShareCommand::RequestWatch {
+                server,
+                sharer,
+            }));
+        } else {
+            self.unwatched();
+            self.notice = Some("Partage regardé interrompu : liaison vidéo perdue".into());
+            let message = ClientMessage::UnwatchShare;
+            commands.push(request(server, message, ShareRequest::Unwatch));
+        }
+        commands
+    }
+
+    /// Le vocal où vit la session `screen` est quitté, perdu ou déplacé :
+    /// tout s'arrête, la session se ferme (le serveur l'a déjà fermée).
+    pub(super) fn share_reconcile(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+        let Some(place) = self.share.place else {
+            return Vec::new();
+        };
+        if self.voice_place(states) == Some(place) {
+            return Vec::new();
+        }
+        // Liaison vocale tombée mais place gardée côté serveur, joint : il
+        // apprend l'arrêt, sans quoi le partage resterait annoncé sans
+        // image. Vocal quitté ou serveur hors ligne : il l'a déjà arrêté.
+        let online = self.slot(place.0).is_some_and(super::Slot::is_online);
+        let mut commands = if online && states.active_voice() == Some(place) {
+            self.stop_own_share(states)
+        } else {
+            Vec::new()
+        };
+        self.share.place = None;
+        self.share.outgoing = Outgoing::Idle;
+        self.share.retries = 0;
+        self.unwatched();
+        commands.push(Command::Share(ShareCommand::Close));
+        commands
+    }
+}

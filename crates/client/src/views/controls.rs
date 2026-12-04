@@ -12,6 +12,7 @@ use gpui::{
 
 use super::Ctx;
 use super::widgets::caption;
+use crate::intents::Intents;
 use crate::theme;
 
 /// Segments d'un curseur.
@@ -83,7 +84,7 @@ pub(crate) fn toggle(
 
 /// Curseur : libellé, valeur, segments cliquables et pas de part et
 /// d'autre.
-pub(crate) fn slider(view: &SliderView, id: &str, ctx: &Ctx) -> Div {
+pub(crate) fn slider(view: &SliderView, id: &str, intents: &Intents) -> Div {
     let segments = (0..SEGMENTS).map(|index| {
         let permille = index * 1000 / (SEGMENTS - 1);
         div()
@@ -97,7 +98,7 @@ pub(crate) fn slider(view: &SliderView, id: &str, ctx: &Ctx) -> Div {
             } else {
                 theme::INPUT_BG
             }))
-            .on_click(ctx.intents.on_click(Intent::Slide(view.slider, permille)))
+            .on_click(intents.on_click(Intent::Slide(view.slider, permille)))
     });
     div()
         .flex()
@@ -119,14 +120,14 @@ pub(crate) fn slider(view: &SliderView, id: &str, ctx: &Ctx) -> Div {
                     SharedString::from(format!("{id}-down")),
                     "−",
                     false,
-                    Some(ctx.intents.on_click(Intent::Nudge(view.slider, Step::Down))),
+                    Some(intents.on_click(Intent::Nudge(view.slider, Step::Down))),
                 ))
                 .children(segments)
                 .child(chip(
                     SharedString::from(format!("{id}-up")),
                     "+",
                     false,
-                    Some(ctx.intents.on_click(Intent::Nudge(view.slider, Step::Up))),
+                    Some(intents.on_click(Intent::Nudge(view.slider, Step::Up))),
                 )),
         )
 }

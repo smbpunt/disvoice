@@ -58,6 +58,7 @@ pub async fn app(dir: &Path) -> AppHandle {
         data_dir: dir.to_path_buf(),
         zone: TimeZoneChoice::Fixed(0),
         manager,
+        share: None,
     })
     .await
     .expect("lancement de l'application")

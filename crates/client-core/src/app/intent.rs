@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 mod admin;
+mod share;
 
 use disvoice_protocol::{
     ADMIN_TOKEN_BYTES, ChannelId, MAX_MESSAGE_CHARS, MAX_NAME_CHARS, MAX_PASSWORD_CHARS, MessageId,
@@ -12,6 +13,7 @@ use disvoice_protocol::{
 use crate::audio::{Activation, DeviceChoice, MouseButton, NoiseReduction};
 use crate::servers::ServerId;
 pub use admin::{AdminIntent, AdminTab, AdminTarget, BanChoice, Moderation};
+pub use share::ShareIntent;
 
 /// Champ de saisie de l'application.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -112,6 +114,8 @@ pub enum Slider {
     UserVolume(UserId),
     /// Volume des sons d'interface (F60).
     CueVolume,
+    /// Volume du partage regardé (F123).
+    ShareVolume,
 }
 
 /// Sens d'un pas (curseur, déplacement, débit).
@@ -363,4 +367,6 @@ pub enum Intent {
     /// Modération vocale depuis la fiche d'un participant, pour un admin
     /// (F108, F110, F111) ; le serveur reste seul juge des droits.
     Moderate(Moderation),
+    /// Partage d'écran (F117–F124).
+    Share(ShareIntent),
 }

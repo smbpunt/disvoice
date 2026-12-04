@@ -118,7 +118,7 @@ pub(super) fn participants(
 }
 
 /// Pseudo d'un utilisateur en ligne, sinon son identifiant.
-pub(super) fn nickname(state: &ServerState, user: UserId) -> String {
+pub(crate) fn nickname(state: &ServerState, user: UserId) -> String {
     state
         .users()
         .iter()

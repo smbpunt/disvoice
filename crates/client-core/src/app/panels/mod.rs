@@ -56,6 +56,7 @@ impl Panel {
     /// L'action est-elle possible avec ce panneau ouvert ? Les commandes
     /// vocales (micro, casque, raccrocher) restent toujours accessibles.
     pub(crate) fn accepts(&self, intent: &Intent) -> bool {
+        // Le vocal et le partage d'écran restent à portée sous un panneau.
         if matches!(
             intent,
             Intent::Cancel
@@ -63,6 +64,9 @@ impl Panel {
                 | Intent::ToggleMic
                 | Intent::ToggleDeafen
                 | Intent::LeaveVoice
+                | Intent::Share(_)
+                | Intent::Slide(Slider::ShareVolume, _)
+                | Intent::Nudge(Slider::ShareVolume, _)
         ) {
             return true;
         }

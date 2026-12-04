@@ -13,8 +13,12 @@
 //! Disponible avec la feature `share` (par défaut) ; le MCP et le bot s'en
 //! passent.
 
+mod backend;
+mod bgra;
 #[cfg(test)]
 pub(crate) mod fake;
+#[cfg(test)]
+pub(crate) mod fake_backend;
 mod frame;
 mod pacing;
 mod screen;
@@ -26,9 +30,15 @@ mod viewer;
 #[cfg(test)]
 mod tests;
 
+pub use backend::{
+    PickDone, PickError, PickedShare, ShareSupport, SourceKey, SourceOption, SourcePicker,
+    UnavailableReason, VideoCodecs,
+};
 pub use frame::{ColorRange, EncodedFrame, FrameKind, FrameSize, MAX_DIMENSION, VideoFrame};
 pub use pacing::{Definition, EncoderTarget, ShareQuality, Smoothness};
 pub use screen::ScreenShare;
+#[cfg(test)]
+pub(crate) use screen::lose;
 pub use sender::{PreparedShare, SendState, ShareInputs};
 pub use traits::{
     CaptureRequest, Delivery, FrameSink, ScreenSource, ShareAudioSink, ShareAudioSource,

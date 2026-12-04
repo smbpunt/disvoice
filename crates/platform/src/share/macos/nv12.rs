@@ -102,9 +102,50 @@ pub(crate) fn unpack_plane(
     Ok(())
 }
 
+/// Extension d'une plage limitée (16 à 235, chrominance 16 à 240) à la
+/// pleine plage : l'affichage de GPUI ne lit que du `420f`. Table calculée
+/// une fois par plan, appliquée ligne par ligne.
+pub(crate) struct FullRange([u8; 256]);
+
+impl FullRange {
+    /// Table d'un plan de luminance, ou de chrominance (`chroma`) ; `None`
+    /// pour une image déjà en pleine plage.
+    pub(crate) fn for_plane(range: ColorRange, chroma: bool) -> Option<Self> {
+        if range == ColorRange::Full {
+            return None;
+        }
+        let (offset, span) = if chroma { (128, 224) } else { (16, 219) };
+        let center = if chroma { 128 } else { 0 };
+        Some(Self(std::array::from_fn(|value| {
+            let scaled = (value as i32 - offset) * 255 / span + center;
+            scaled.clamp(0, 255) as u8
+        })))
+    }
+
+    /// Étend ces valeurs en place.
+    pub(crate) fn apply(&self, values: &mut [u8]) {
+        for value in values {
+            *value = self.0[usize::from(*value)];
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn limited_range_is_stretched_to_full() {
+        let mut luma = [16, 235, 0, 255, 126];
+        let table = FullRange::for_plane(ColorRange::Limited, false).unwrap();
+        table.apply(&mut luma);
+        assert_eq!(luma, [0, 255, 0, 255, 128]);
+        let mut chroma = [16, 128, 240];
+        let table = FullRange::for_plane(ColorRange::Limited, true).unwrap();
+        table.apply(&mut chroma);
+        assert_eq!(chroma, [1, 128, 255]);
+        assert!(FullRange::for_plane(ColorRange::Full, false).is_none());
+    }
 
     #[test]
     fn pixel_formats_map_to_ranges() {

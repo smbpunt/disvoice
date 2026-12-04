@@ -1,7 +1,8 @@
 //! Application cliente sans interface : modèle d'écran pur (serveurs,
 //! canaux, chat, formulaires, alertes, vocal, réglages audio, identité,
-//! administration), projection en [`AppView`] et moteur qui le relie au
-//! gestionnaire de serveurs et à la chaîne audio.
+//! administration, partage d'écran), projection en [`AppView`] et moteur
+//! qui le relie au gestionnaire de serveurs, à la chaîne audio et à la
+//! chaîne de partage d'écran.
 //!
 //! Une interface graphique se contente de dessiner les [`AppView`] publiés
 //! par [`AppHandle::views`] et de transmettre les actions de l'utilisateur
@@ -36,10 +37,12 @@ pub use disvoice_protocol::{
 pub use disvoice_protocol::{ServerMute, SharePolicy};
 pub use intent::{
     AdminIntent, AdminTab, AdminTarget, BanChoice, Field, Intent, KeyPress, LogLevelFilter,
-    Moderation, ModifierKey, Modifiers, SettingsTab, Slider, Step,
+    Moderation, ModifierKey, Modifiers, SettingsTab, ShareIntent, Slider, Step,
 };
 pub use log_view::{LogLevel, LogLine};
-pub use runtime::{AppConfig, AppHandle, LaunchError, launch, launch_with_input};
+pub use runtime::{
+    AppConfig, AppHandle, LaunchError, ShareBackend, VideoFeed, launch, launch_with_input,
+};
 pub use text_field::TextField;
 pub use time::TimeZoneChoice;
 pub use view::{
@@ -48,7 +51,8 @@ pub use view::{
     ChatView, ComposerView, ConnectionBadge, ControlsView, DeviceOption, DevicesView, FieldView,
     FingerprintView, HistoryView, IdentityView, LevelView, LogsView, MainView, MessageView,
     MicTestView, ModalView, ModerationAction, ModerationView, OfflineView, ParentOption,
-    ParticipantView, PasswordView, PushToTalkView, RemoveServerView, RoleChange, ServerItem,
-    ServerMenuItem, ServerView, SettingsView, SliderView, SuggestionView, TextSegment, TokenView,
-    UserCardView, VoiceBarView, VoiceLinkView,
+    ParticipantView, PasswordView, PickerStageView, PickerView, PushToTalkView, RemoveServerView,
+    RoleChange, SendingView, ServerItem, ServerMenuItem, ServerView, SettingsView, ShareButtonView,
+    ShareItemView, ShareView, SliderView, SourceItemView, SuggestionView, TextSegment, TokenView,
+    UserCardView, ViewerView, VoiceBarView, VoiceLinkView,
 };

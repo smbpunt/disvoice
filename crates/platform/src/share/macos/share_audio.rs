@@ -78,7 +78,7 @@ impl ShareAudioSource for MacShareAudio {
             scratch: [0.0; CHUNK_FRAMES * 2],
             refused: false,
         });
-        let running = Running::start(&self.selection, &config, "du son", move |stream| {
+        let outputs = move |stream: &mut SCStream| {
             stream.add_output_handler(
                 move |sample: CMSampleBuffer, _| {
                     writer.try_with(|writer| writer.write(&sample));
@@ -88,7 +88,9 @@ impl ShareAudioSource for MacShareAudio {
             // Sans sortie image, ScreenCaptureKit se plaint à chaque image.
             stream.add_output_handler(|_: CMSampleBuffer, _| {}, SCStreamOutputType::Screen)?;
             Ok(())
-        })?;
+        };
+        // L'arrêt de la source se dit par le flux de l'image.
+        let running = Running::start(&self.selection, &config, "du son", outputs, || {})?;
         self.stream = Some(running);
         Ok(())
     }

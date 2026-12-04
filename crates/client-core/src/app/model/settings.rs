@@ -111,6 +111,7 @@ impl AppModel {
             Slider::Threshold => Some(self.prefs.audio.threshold.dbfs()),
             Slider::Gain => Some(self.prefs.audio.gain.db()),
             Slider::CueVolume => Some(f32::from(self.prefs.audio.cue_volume.percent())),
+            Slider::ShareVolume => Some(f32::from(self.prefs.audio.share_volume.percent())),
             Slider::UserVolume(user) => {
                 let Some(Panel::User(card)) = &self.panel else {
                     return None;
@@ -143,6 +144,10 @@ impl AppModel {
             },
             Slider::CueVolume => match CueVolume::from_percent(percent(value)) {
                 Ok(volume) => self.prefs.audio.cue_volume = volume,
+                Err(_) => return Vec::new(),
+            },
+            Slider::ShareVolume => match UserVolume::from_percent(percent(value)) {
+                Ok(volume) => self.prefs.audio.share_volume = volume,
                 Err(_) => return Vec::new(),
             },
             Slider::UserVolume(user) => {

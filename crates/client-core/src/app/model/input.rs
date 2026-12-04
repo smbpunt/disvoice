@@ -139,10 +139,13 @@ impl AppModel {
         }
     }
 
-    /// Échap : fenêtre de mot de passe ou de confirmation, formulaire,
-    /// panneau (d'abord ce qu'il a en cours), puis modification d'un
-    /// message.
+    /// Échap : sélecteur de source du partage, fenêtre de mot de passe ou
+    /// de confirmation, formulaire, panneau (d'abord ce qu'il a en cours),
+    /// puis modification d'un message.
     pub(super) fn cancel(&mut self) -> Vec<Command> {
+        if self.share.picker_open() {
+            return self.cancel_picker();
+        }
         if let Some(Modal::Password(_) | Modal::ConfirmRemoval(_) | Modal::InviteMismatch(_)) =
             self.modals.front()
         {

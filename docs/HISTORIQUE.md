@@ -285,6 +285,15 @@ Règles des étapes à deux agents :
   - **Refusé si** : sous Windows 10, le partage échoue au lieu de partir sans son ; un binaire tiers est téléchargé sans accord explicite.
   - **Dépend de** : T21, T27. Fichiers disjoints de T29.
 
+### Étape 20 — Interface du partage (1 agent)
+
+- [x] **T31** — Interface du partage d'écran. F117–F124 côté interface.
+  - **client-core** : nouveau `app/model/share.rs` (partager, regarder, basculer, arrêter, partage sans son, indisponibilité par système), `app/intent.rs`, `app/view/`.
+  - **client** : nouveaux `views/share_picker.rs`, `views/video.rs` (affichage retenu en T18), `views/viewer_window.rs` (plein écran) ; `views/channels.rs` (partages en cours, « Regarder »), `views/controls.rs` (« Partager », indicateur permanent), `main.rs` (assemblage des implémentations de `crates/platform`).
+  - **Tests** (modèle) : états du partage et du spectateur ; refus affichés (limite, droit) ; un seul partage regardé ; contre un vrai serveur avec les faux : partager, regarder, arrêt par un admin.
+  - **Refusé si** : le chat est redessiné à chaque image vidéo ; la mémoire du client dépasse 300 Mo en regardant un partage.
+  - **Dépend de** : T18, T28, T29, T30.
+
 ### Étape 20 bis — Réduction de bruit « Avancée » (1 agent)
 
 - [x] **T33** — Troisième niveau de réduction de bruit, DeepFilterNet. F23, F126, F128. Ajoutée le 04/12/2026 (limite de taille de T22 relevée à 30 Mo).

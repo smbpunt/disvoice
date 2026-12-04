@@ -40,19 +40,19 @@ Les choix techniques viennent de deux études indépendantes (un agent Fable, un
 
 ### Reprise — état au 04/12/2026
 
-Reprise en cours. **Suite : T31, puis T32.** T31 est codée dans le worktree `agent-a90e9677ac481d1b7` (non commitée), en cours de correction après relecture.
+Reprise en cours. **Suite : T32.** Elle est la dernière tâche de code ; il restera les essais à la main de Bastien ([ESSAIS.md](ESSAIS.md)).
 
 | Tâche | État | Où |
 | --- | --- | --- |
-| T19, T22 à T30, T33 | cochées | `main`, détail dans [HISTORIQUE.md](HISTORIQUE.md) |
+| T19, T22 à T31, T33 | cochées | `main`, détail dans [HISTORIQUE.md](HISTORIQUE.md) |
 | T21 | relu, corrigé, compilé et lancé (`--help`) par la CI ; **mesures à faire par Bastien** | `proto/v1.2` (poussée), consignes dans [ESSAIS.md](ESSAIS.md) |
 | T18 | macOS mesuré ; mesure Windows à faire par Bastien | `proto/v1.2`, consignes dans [ESSAIS.md](ESSAIS.md) |
 | T20 | mesuré sans geste humain ; 5 essais à la main à faire par Bastien | `proto/v1.2`, consignes dans [ESSAIS.md](ESSAIS.md) |
-| T31, T32 | pas commencées | — |
+| T32 | pas commencée | — |
 
 Ordre de reprise :
 
-1. **T31**, **T32**.
+1. **T32**.
 2. Fait le 04/12/2026 : test de charge de T25 avec `--screen` refait machine au repos, quatre passes sous 1,6 ms de p95 (voir [DECISIONS.md](DECISIONS.md)).
 
 **Règle levée par Bastien le 29/11/2026** : une tâche peut démarrer sans attendre les mesures à la main du prototype dont elle dépend. On construit sur le choix principal ; Bastien fait tous les essais à la main (Windows T18 et T21, Mac T20, recette) en une seule séance à la fin. Les prototypes T18, T20 et T21 restent non cochés jusqu'à ses mesures, et rien de ce qui se vérifie à la main n'est déclaré vérifié. Si un essai échoue alors, le repli du tableau s'applique à la tâche concernée.
@@ -173,15 +173,6 @@ Le chef d'orchestre renvoie une tâche, sans la cocher, dans chacun de ces cas. 
     - Écart avec le plan : l'API `windows` 0.62.2 est utilisée directement, pas `windows-capture` 2.0.1 (qui rend des images BGRA en mémoire et ne partage pas le périphérique D3D11 avec Media Foundation). La chaîne reste sur le GPU : texture capturée → conversion NV12 par le processeur vidéo D3D11 → encodeur.
     - OpenH264 (repli de l'encodeur) n'est pas prototypé.
   - **Reste à faire par Bastien** : les mesures et essais à la main, décrits dans [ESSAIS.md](ESSAIS.md), section T21.
-
-### Étape 20 — Interface du partage (1 agent)
-
-- [ ] **T31** — Interface du partage d'écran. F117–F124 côté interface.
-  - **client-core** : nouveau `app/model/share.rs` (partager, regarder, basculer, arrêter, partage sans son, indisponibilité par système), `app/intent.rs`, `app/view/`.
-  - **client** : nouveaux `views/share_picker.rs`, `views/video.rs` (affichage retenu en T18), `views/viewer_window.rs` (plein écran) ; `views/channels.rs` (partages en cours, « Regarder »), `views/controls.rs` (« Partager », indicateur permanent), `main.rs` (assemblage des implémentations de `crates/platform`).
-  - **Tests** (modèle) : états du partage et du spectateur ; refus affichés (limite, droit) ; un seul partage regardé ; contre un vrai serveur avec les faux : partager, regarder, arrêt par un admin.
-  - **Refusé si** : le chat est redessiné à chaque image vidéo ; la mémoire du client dépasse 300 Mo en regardant un partage.
-  - **Dépend de** : T18, T28, T29, T30.
 
 ### Étape 21 — Recette V1.2 (1 agent)
 

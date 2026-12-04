@@ -51,6 +51,14 @@ pub(crate) enum LinkCommand {
         message: ClientMessage,
         reply: oneshot::Sender<Result<(), RequestError>>,
     },
+    /// Envoyer une offre de la session `screen` et rendre l'identifiant de
+    /// sa requête : sa réponse (`ack`, `error`, `sdp_answer`) arrive comme
+    /// un événement, pour la chaîne de partage.
+    #[cfg(feature = "share")]
+    Signal {
+        message: ClientMessage,
+        sent: oneshot::Sender<Result<disvoice_protocol::RequestId, RequestError>>,
+    },
     /// Se déconnecter et arrêter la tâche.
     Stop,
 }
@@ -58,10 +66,13 @@ pub(crate) enum LinkCommand {
 /// Événement d'une connexion pour le gestionnaire.
 pub(crate) enum LinkEvent {
     Status(ConnectionStatus),
-    /// Connexion établie : état complet du serveur et certificat présenté.
+    /// Connexion établie : état complet du serveur, certificat présenté et
+    /// adresse locale vers le serveur (pour les sessions WebRTC).
     Welcome {
         welcome: Box<Welcome>,
         fingerprint: Fingerprint,
+        #[cfg(feature = "share")]
+        local_ip: Option<std::net::IpAddr>,
     },
     Message(ServerMessage),
     Voice(VoiceStatus),
@@ -230,6 +241,10 @@ impl Link {
             }
             Some(LinkCommand::Request { reply, .. }) => {
                 let _ = reply.send(Err(RequestError::NotConnected));
+            }
+            #[cfg(feature = "share")]
+            Some(LinkCommand::Signal { sent, .. }) => {
+                let _ = sent.send(Err(RequestError::NotConnected));
             }
         }
         Flow::Continue

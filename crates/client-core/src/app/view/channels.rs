@@ -6,7 +6,7 @@ use disvoice_protocol::{ChannelId, ChannelInfo, ChannelKind};
 
 use super::super::intent::Intent;
 use super::super::model::{AppModel, Slot};
-use super::{ChannelGroup, ChannelItem, ChannelKindView, badge, voice};
+use super::{ChannelGroup, ChannelItem, ChannelKindView, badge, share, voice};
 use crate::state::ServerState;
 
 /// Canaux hors catégorie d'abord, puis chaque catégorie dans l'ordre,
@@ -17,19 +17,23 @@ pub(super) fn groups(
     state: &ServerState,
     active_voice: Option<ChannelId>,
 ) -> Vec<ChannelGroup> {
-    let item = |channel: &ChannelInfo| ChannelItem {
-        id: channel.id,
-        name: channel.name.to_string(),
-        kind: kind(&channel.kind),
-        unread: badge(state.unread(channel.id)),
-        mentions: badge(state.unread_mentions(channel.id)),
-        selected: slot.channel == Some(channel.id),
-        participants: voice::participants(model, slot.id, state, channel.id),
-        in_voice: active_voice == Some(channel.id),
-        action: match channel.kind {
-            ChannelKind::Text => Intent::SelectChannel(channel.id),
-            ChannelKind::Voice { .. } => Intent::JoinVoice(channel.id),
-        },
+    let item = |channel: &ChannelInfo| {
+        let in_voice = active_voice == Some(channel.id);
+        ChannelItem {
+            id: channel.id,
+            name: channel.name.to_string(),
+            kind: kind(&channel.kind),
+            unread: badge(state.unread(channel.id)),
+            mentions: badge(state.unread_mentions(channel.id)),
+            selected: slot.channel == Some(channel.id),
+            participants: voice::participants(model, slot.id, state, channel.id),
+            in_voice,
+            shares: share::items(model, slot.id, state, channel.id, in_voice),
+            action: match channel.kind {
+                ChannelKind::Text => Intent::SelectChannel(channel.id),
+                ChannelKind::Voice { .. } => Intent::JoinVoice(channel.id),
+            },
+        }
     };
     let loose: Vec<ChannelItem> = state
         .channels()

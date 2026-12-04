@@ -27,7 +27,7 @@ fn range(slider: Slider) -> Range {
             max: MicGain::MAX_DB,
             step: 1.0,
         },
-        Slider::UserVolume(_) => Range {
+        Slider::UserVolume(_) | Slider::ShareVolume => Range {
             min: 0.0,
             max: f32::from(UserVolume::MAX_PERCENT),
             step: 10.0,
@@ -76,7 +76,9 @@ pub(crate) fn text(slider: Slider, value: f32) -> String {
     match slider {
         Slider::Threshold => format!("{value:.0} dBFS"),
         Slider::Gain => format!("{value:+.0} dB"),
-        Slider::UserVolume(_) | Slider::CueVolume => format!("{value:.0} %"),
+        Slider::UserVolume(_) | Slider::CueVolume | Slider::ShareVolume => {
+            format!("{value:.0} %")
+        }
     }
 }
 

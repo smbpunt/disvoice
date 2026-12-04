@@ -17,6 +17,7 @@ use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
 
 use disvoice_protocol::ShareSource;
 use rtrb::{Producer, RingBuffer};
+use tokio::sync::watch;
 
 use super::MediaError;
 use super::frame::{EncodedFrame, FrameKind, FrameSize, VideoFrame};
@@ -50,6 +51,7 @@ pub enum Delivery {
 pub struct FrameSink {
     frames: SyncSender<VideoFrame>,
     dropped: Arc<AtomicU64>,
+    ended: Arc<watch::Sender<bool>>,
 }
 
 impl FrameSink {
@@ -64,25 +66,38 @@ impl FrameSink {
             Err(TrySendError::Disconnected(_)) => Delivery::Closed,
         }
     }
+
+    /// La source s'est arrêtée d'elle-même (fenêtre fermée, écran
+    /// débranché, arrêt par le système) : la chaîne arrête alors le
+    /// partage et l'annonce (F124). Appelable depuis n'importe quel fil,
+    /// sans attente ; sans effet après la fin du partage.
+    pub fn end(&self) {
+        self.ended.send_replace(true);
+    }
 }
 
 /// Fin « encodeur » d'un [`FrameSink`].
 pub(crate) struct FrameQueue {
     pub(crate) frames: Receiver<VideoFrame>,
     pub(crate) dropped: Arc<AtomicU64>,
+    /// Passe à `true` quand la source signale sa fin ([`FrameSink::end`]).
+    pub(crate) ended: watch::Receiver<bool>,
 }
 
 /// File entre une source et le fil d'encodage.
 pub(crate) fn frame_queue() -> (FrameSink, FrameQueue) {
     let (frames, receiver) = sync_channel(FRAME_QUEUE);
     let dropped = Arc::new(AtomicU64::new(0));
+    let (ended_tx, ended) = watch::channel(false);
     let sink = FrameSink {
         frames,
         dropped: Arc::clone(&dropped),
+        ended: Arc::new(ended_tx),
     };
     let queue = FrameQueue {
         frames: receiver,
         dropped,
+        ended,
     };
     (sink, queue)
 }
@@ -164,7 +179,9 @@ pub trait ScreenSource: Send {
     /// Démarre la capture : la source pousse ses images NV12 dans `sink`,
     /// depuis son propre fil, au plus au rythme demandé, jusqu'à ce que
     /// `sink` rende [`Delivery::Closed`] ou qu'elle soit lâchée. La taille
-    /// des images peut changer en cours (fenêtre redimensionnée).
+    /// des images peut changer en cours (fenêtre redimensionnée). Une
+    /// source qui s'arrête d'elle-même (fenêtre fermée, écran débranché)
+    /// le dit par [`FrameSink::end`].
     fn start(&mut self, request: CaptureRequest, sink: FrameSink) -> Result<(), MediaError>;
 }
 
@@ -222,8 +239,13 @@ mod tests {
         assert_eq!(sink.push(frame.clone()), Delivery::Dropped);
         assert_eq!(queue.dropped.load(Ordering::Relaxed), 1);
         assert!(queue.frames.try_recv().is_ok());
+        assert!(!*queue.ended.borrow());
+        sink.clone().end();
+        assert!(*queue.ended.borrow());
         drop(queue);
         assert_eq!(sink.push(frame), Delivery::Closed);
+        // Sans effet une fois le partage fini.
+        sink.end();
     }
 
     #[test]

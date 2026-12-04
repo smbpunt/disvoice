@@ -267,7 +267,7 @@ fn apply_admin(engine: &AudioEngine, admin: AdminMute) {
 }
 
 /// Réglages instantanés : gain, seuil, traitements, mode d'activation,
-/// micro et casque, volumes, sons d'interface.
+/// micro et casque, volumes (dont celui du partage), sons d'interface.
 fn apply_values(engine: &mut AudioEngine, wanted: &AudioSettings) -> Result<(), AudioError> {
     let current = engine.settings().clone();
     if wanted.gain != current.gain {
@@ -296,6 +296,9 @@ fn apply_values(engine: &mut AudioEngine, wanted: &AudioSettings) -> Result<(), 
     }
     if wanted.cue_volume != current.cue_volume {
         engine.set_cue_volume(wanted.cue_volume)?;
+    }
+    if wanted.share_volume != current.share_volume {
+        engine.set_share_volume(wanted.share_volume)?;
     }
     Ok(())
 }

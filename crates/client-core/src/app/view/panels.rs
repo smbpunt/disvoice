@@ -170,7 +170,7 @@ fn options(devices: &[DeviceInfo], current: &DeviceChoice) -> Vec<DeviceOption> 
     options
 }
 
-fn slider(model: &AppModel, slider: Slider, label: &str) -> SliderView {
+pub(super) fn slider(model: &AppModel, slider: Slider, label: &str) -> SliderView {
     let value = model.slider_value(slider).unwrap_or_default();
     SliderView {
         slider,

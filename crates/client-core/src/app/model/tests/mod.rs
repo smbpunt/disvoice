@@ -11,6 +11,9 @@ mod popups;
 mod servers;
 mod settings;
 mod settings_page;
+mod share;
+mod share_picker;
+mod share_watch;
 mod voice;
 
 use std::collections::HashMap;

@@ -4,6 +4,7 @@
 mod audio;
 mod chain;
 mod lifecycle;
+mod memory;
 mod negotiation;
 mod proxy;
 
@@ -67,6 +68,8 @@ struct Peer {
     answer_delay: Duration,
     /// Instant où la dernière réponse SDP a été passée à la chaîne.
     answered_at: Option<Instant>,
+    /// Qualité des partages lancés par ce participant.
+    quality: ShareQuality,
     _dir: TempDir,
 }
 
@@ -94,6 +97,7 @@ impl Peer {
             proxy: None,
             answer_delay: Duration::ZERO,
             answered_at: None,
+            quality: ShareQuality::default(),
             _dir: dir,
         };
         peer.request(ClientMessage::JoinVoice { channel_id }).await;
@@ -145,7 +149,7 @@ impl Peer {
             screen: Box::new(TestPattern::new(size, tag)),
             audio: Some(audio),
             encoder,
-            quality: ShareQuality::default(),
+            quality: self.quality,
         };
         let prepared = PreparedShare::start(inputs).await.unwrap();
         let announced = prepared.audio();

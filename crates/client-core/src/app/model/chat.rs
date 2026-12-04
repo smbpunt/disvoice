@@ -188,6 +188,11 @@ impl AppModel {
     ) {
         let reason = describe::request_error(error, self.zone);
         let notice = match purpose {
+            Purpose::Share(why) => {
+                // Refus du partage : passés par `request_answered`.
+                tracing::debug!("requête du partage refusée ({why:?}) : {reason}");
+                return;
+            }
             Purpose::Speaking => {
                 tracing::debug!("début ou fin de parole non annoncé : {reason}");
                 return;

@@ -76,7 +76,7 @@ Liste de l'agent, non vérifiée. macOS et Windows, deux clients sur le même se
 7. Membre simple : aucune action de modération dans la fiche d'un participant.
 8. Menu d'administration d'un canal vocal : « Partage d'écran » fait le tour des trois réglages.
 
-## T29 — partage d'écran macOS (produit, après T31)
+## T29 — partage d'écran macOS (produit)
 
 Liste de l'agent, non vérifiée. macOS 14 ou plus, app de `scripts/bundle-macos.sh`, un second client qui regarde.
 
@@ -89,7 +89,7 @@ Liste de l'agent, non vérifiée. macOS 14 ou plus, app de `scripts/bundle-macos
 7. Couleurs justes chez un spectateur Windows (niveau H.264 4.0 annoncé 3.1 : l'image doit se décoder).
 8. Sous macOS 13, si une machine existe : le client démarre et le partage est indiqué indisponible.
 
-## T30 — partage d'écran Windows (produit, après T31)
+## T30 — partage d'écran Windows (produit)
 
 Liste de l'agent, non vérifiée. Rien de ce code n'a tourné hors des tests de la CI. Windows 11 puis Windows 10, un second client qui regarde.
 
@@ -104,3 +104,21 @@ Liste de l'agent, non vérifiée. Rien de ce code n'a tourné hors des tests de 
 9. Réseau dégradé (limiter le débit montant) : la cadence baisse sans image figée.
 10. Couleurs justes chez un spectateur macOS, et image d'un partageur macOS bien décodée ici.
 11. Si une édition N de Windows sans pack multimédia existe : le client démarre et le partage est indiqué indisponible.
+
+## T31 — interface du partage d'écran (produit)
+
+Liste de l'agent, non vérifiée : le partage n'a jamais tourné pour de vrai. Deux postes dans le même canal vocal, un troisième compte admin pour l'essai 8. À faire sous macOS, puis sous Windows (là, l'image passe par un autre chemin d'affichage et la liste des sources est dessinée par Disvoice).
+
+1. « Partager » : choisir la définition et le rythme, puis la source. Annuler à chaque étape (bouton et Échap) : rien ne part, le bouton « Partager » revient.
+2. Pendant le partage : indicateur permanent avec « Arrêter » ; dans la liste des canaux, le partage apparaît chez les autres avec « Regarder ».
+3. Regarder : image nette, couleurs justes ; plein écran dans une fenêtre à part, Échap pour en sortir ; fermer cette fenêtre ne quitte pas l'application.
+4. Deux partages dans le canal : regarder l'un puis l'autre, un seul s'affiche à la fois.
+5. Volume du partage : le curseur agit, et la valeur est retrouvée après relance du client.
+6. Source sans son (Windows 10, ou source muette) : « sans son » affiché chez le partageur et chez les spectateurs.
+7. Fermer la fenêtre partagée : le partage s'arrête avec un avis, et disparaît chez les spectateurs.
+8. Arrêt par un admin : le partageur en est averti. Canal passé à « partage réservé aux admins » : un membre voit le refus en clair. Quatrième partage dans un canal : refus en clair.
+9. Couper le réseau du spectateur dix secondes : l'image revient seule. Couper celui du partageur : le partage s'arrête avec un avis.
+10. **Mémoire** (critère : moins de 300 Mo) : regarder un partage 1440p pendant 10 min, relever la mémoire de Disvoice au début et à la fin (Moniteur d'activité, Gestionnaire des tâches).
+11. **Redessin** : pendant qu'un partage est regardé, faire défiler le chat et écrire : tout reste fluide ; relever la charge du processeur de Disvoice en regardant (1 min).
+12. Système sans capture (macOS 13, Windows sans Media Foundation), si une machine existe : « Partager » est grisé avec la raison en infobulle, « Regarder » marche encore.
+

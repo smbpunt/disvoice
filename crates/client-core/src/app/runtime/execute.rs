@@ -83,6 +83,7 @@ impl Engine {
             }
             Command::ExportIdentity(path) => self.export_identity(path).await,
             Command::ImportIdentity(path) => return self.import_identity(path).await,
+            Command::Share(command) => return self.share_command(command).await,
         }
         Vec::new()
     }
@@ -98,19 +99,24 @@ impl Engine {
         self.model.server_added(saved, origin, result);
     }
 
-    /// Envoie une requête ; son refus éventuel reviendra au moteur.
-    fn request(&mut self, server: ServerId, message: ClientMessage, purpose: Purpose) {
+    /// Envoie une requête ; son refus éventuel, ou son `ack` si le modèle
+    /// l'attend, reviendra au moteur.
+    pub(super) fn request(&mut self, server: ServerId, message: ClientMessage, purpose: Purpose) {
         match self.manager.submit(server, message) {
             Ok(pending) => {
-                let failures = self.failures.clone();
+                let answers = self.answers.clone();
                 tokio::spawn(async move {
-                    if let Err(error) = pending.await {
+                    let result = pending.await;
+                    if result.is_err() || purpose.wants_ack() {
                         // Moteur arrêté : plus personne à prévenir.
-                        let _ = failures.send((server, purpose, error));
+                        let _ = answers.send((server, purpose, result));
                     }
                 });
             }
-            Err(error) => self.model.request_failed(server, purpose, &error),
+            Err(error) => {
+                // Rendu par le même chemin qu'un refus du serveur.
+                let _ = self.answers.send((server, purpose, Err(error)));
+            }
         }
     }
 

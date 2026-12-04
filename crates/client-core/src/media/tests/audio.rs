@@ -138,6 +138,8 @@ async fn the_watched_share_is_played_by_the_engine_at_its_own_volume() {
     engine
         .set_share_volume(UserVolume::from_percent(50).unwrap())
         .unwrap();
+    // Gardé dans les réglages, enregistrés par l'interface (F123).
+    assert_eq!(engine.settings().share_volume.percent(), 50);
     let (left, _) = played_second(&mut speaker, |level| level < 0.75 * full).await;
     let half = rms(&left);
     assert!((half / full - 0.5).abs() < 0.15, "{half} / {full}");

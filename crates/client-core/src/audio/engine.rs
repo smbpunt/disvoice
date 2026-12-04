@@ -228,9 +228,11 @@ impl AudioEngine {
     }
 
     /// Volume du partage regardé (F123), à part de celui des voix ;
-    /// « Casque coupé » le coupe aussi. 100 % au démarrage du moteur.
-    pub fn set_share_volume(&self, volume: UserVolume) -> Result<(), AudioError> {
-        self.command(Command::ShareVolume(volume))
+    /// « Casque coupé » le coupe aussi.
+    pub fn set_share_volume(&mut self, volume: UserVolume) -> Result<(), AudioError> {
+        self.command(Command::ShareVolume(volume))?;
+        self.settings.share_volume = volume;
+        Ok(())
     }
 
     /// Remplace tous les volumes par utilisateur (F24), par exemple en

@@ -82,6 +82,8 @@ impl Online<'_> {
     /// canal vocal s'il existe encore (F08).
     async fn synchronize(&mut self, welcome: Welcome) -> Result<(), ConnectionError> {
         let fingerprint = self.connection.certificate_fingerprint();
+        #[cfg(feature = "share")]
+        let local_ip = self.connection.local_addr().ok().map(|local| local.ip());
         let rejoin = self.link.desired_voice;
         let exists =
             rejoin.is_some_and(|channel| {
@@ -92,6 +94,8 @@ impl Online<'_> {
         self.link.emit(LinkEvent::Welcome {
             welcome: Box::new(welcome),
             fingerprint,
+            #[cfg(feature = "share")]
+            local_ip,
         });
         self.link
             .emit(LinkEvent::Status(ConnectionStatus::Connected));
@@ -265,6 +269,13 @@ impl Online<'_> {
             LinkCommand::Request { message, reply } => {
                 let request_id = self.connection.send(message).await?;
                 self.pending.insert(request_id, Pending::Caller(reply));
+            }
+            #[cfg(feature = "share")]
+            LinkCommand::Signal { message, sent } => {
+                // Connexion fermée pendant l'envoi : `sent` lâché, l'appelant
+                // l'entend comme « pas connecté ».
+                let request_id = self.connection.send(message).await?;
+                let _ = sent.send(Ok(request_id));
             }
             // Traité par la boucle.
             LinkCommand::Stop => {}

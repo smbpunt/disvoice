@@ -17,6 +17,8 @@ mod mentions;
 mod moderation;
 mod servers;
 mod settings;
+pub(crate) mod share;
+mod share_events;
 mod voice;
 
 #[cfg(test)]
@@ -45,6 +47,7 @@ use crate::servers::{ConnectionStatus, ServerId, VoiceStatus};
 pub(crate) use mentions::{candidates, mentions_me};
 pub(crate) use moderation::can_moderate;
 pub(crate) use settings::{KeyRequest, input_problem};
+pub(crate) use share::{Outgoing, PickerStage, ShareEvent, ShareModel, Watching};
 pub(crate) use voice::{AudioPlan, server_muted};
 
 /// Serveur de la barre latérale et ce que l'interface en retient.
@@ -122,6 +125,8 @@ pub(crate) struct AppModel {
     /// Dernier champ où Tab a mené (F71), oublié quand le formulaire
     /// affiché change.
     pub(crate) focus_moved: Option<FocusMove>,
+    /// Partage d'écran émis et regardé (F117–F125).
+    pub(crate) share: ShareModel,
 }
 
 impl AppModel {
@@ -151,6 +156,7 @@ impl AppModel {
             public_key: String::new(),
             server_menu: None,
             focus_moved: None,
+            share: ShareModel::default(),
         }
     }
 
@@ -198,6 +204,7 @@ impl AppModel {
         if self.keyboard_form() != form {
             self.focus_moved = None;
         }
+        commands.extend(self.share_reconcile(states));
         commands
     }
 
@@ -266,6 +273,7 @@ impl AppModel {
             Intent::RedeemToken => self.redeem_token(),
             Intent::Admin(action) => self.admin(action, states),
             Intent::Moderate(action) => self.moderate(action, states),
+            Intent::Share(action) => self.share_intent(action, states),
         }
     }
 

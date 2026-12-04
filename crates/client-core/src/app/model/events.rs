@@ -21,8 +21,9 @@ impl AppModel {
         states: &dyn ServerStates,
     ) -> Vec<Command> {
         let shown = self.current();
-        let commands = self.apply_event(event, states);
+        let mut commands = self.apply_event(event, states);
         self.shown_changed(shown);
+        commands.extend(self.share_reconcile(states));
         commands
     }
 
@@ -130,6 +131,9 @@ impl AppModel {
                 self.voice_moved(server, *channel_id, states);
                 Vec::new()
             }
+            ServerMessage::ShareStopped {
+                user_id, reason, ..
+            } => self.share_stopped(server, *user_id, *reason, states),
             ServerMessage::Hello { .. }
             | ServerMessage::Welcome { .. }
             | ServerMessage::Ack { .. }
@@ -148,9 +152,9 @@ impl AppModel {
             | ServerMessage::Config { .. }
             | ServerMessage::ConfigPlan { .. }
             | ServerMessage::ConfigApplied { .. }
-            // Interface du partage : T31.
+            // Suivis par l'état du serveur ; la chaîne de partage lit le
+            // plafond elle-même.
             | ServerMessage::ShareStarted { .. }
-            | ServerMessage::ShareStopped { .. }
             | ServerMessage::ShareBitrateChanged { .. } => Vec::new(),
         }
     }
