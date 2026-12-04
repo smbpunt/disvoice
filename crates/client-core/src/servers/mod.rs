@@ -18,6 +18,7 @@ mod options;
 mod policy;
 mod recovery;
 mod reserved;
+#[cfg(feature = "share")]
 mod screen;
 mod voice_target;
 
@@ -69,6 +70,7 @@ struct Entry {
     status: ConnectionStatus,
     state: Option<ServerState>,
     /// Adresse locale de la dernière connexion établie (session `screen`).
+    #[cfg(feature = "share")]
     local_ip: Option<std::net::IpAddr>,
 }
 
@@ -152,6 +154,7 @@ impl ServerManager {
             link,
             status: ConnectionStatus::Connecting,
             state: None,
+            #[cfg(feature = "share")]
             local_ip: None,
         };
         self.servers.insert(id, entry);
@@ -319,10 +322,14 @@ impl ServerManager {
             LinkEvent::Welcome {
                 welcome,
                 fingerprint,
+                #[cfg(feature = "share")]
                 local_ip,
             } => {
                 entry.state = Some(ServerState::from_welcome(&welcome));
-                entry.local_ip = local_ip;
+                #[cfg(feature = "share")]
+                {
+                    entry.local_ip = local_ip;
+                }
                 let address = entry.address.clone();
                 self.pin(&address, fingerprint).await;
                 ServerEventKind::Synchronized

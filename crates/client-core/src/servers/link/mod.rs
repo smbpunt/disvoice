@@ -9,9 +9,7 @@ mod voice;
 use std::sync::Arc;
 use std::time::Duration;
 
-use std::net::IpAddr;
-
-use disvoice_protocol::{ChannelId, ClientMessage, RequestId, ServerMessage};
+use disvoice_protocol::{ChannelId, ClientMessage, ServerMessage};
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 
@@ -56,9 +54,10 @@ pub(crate) enum LinkCommand {
     /// Envoyer une offre de la session `screen` et rendre l'identifiant de
     /// sa requête : sa réponse (`ack`, `error`, `sdp_answer`) arrive comme
     /// un événement, pour la chaîne de partage.
+    #[cfg(feature = "share")]
     Signal {
         message: ClientMessage,
-        sent: oneshot::Sender<Result<RequestId, RequestError>>,
+        sent: oneshot::Sender<Result<disvoice_protocol::RequestId, RequestError>>,
     },
     /// Se déconnecter et arrêter la tâche.
     Stop,
@@ -72,7 +71,8 @@ pub(crate) enum LinkEvent {
     Welcome {
         welcome: Box<Welcome>,
         fingerprint: Fingerprint,
-        local_ip: Option<IpAddr>,
+        #[cfg(feature = "share")]
+        local_ip: Option<std::net::IpAddr>,
     },
     Message(ServerMessage),
     Voice(VoiceStatus),
@@ -242,6 +242,7 @@ impl Link {
             Some(LinkCommand::Request { reply, .. }) => {
                 let _ = reply.send(Err(RequestError::NotConnected));
             }
+            #[cfg(feature = "share")]
             Some(LinkCommand::Signal { sent, .. }) => {
                 let _ = sent.send(Err(RequestError::NotConnected));
             }

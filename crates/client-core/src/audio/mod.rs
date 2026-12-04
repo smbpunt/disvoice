@@ -18,6 +18,7 @@ mod clock;
 pub(crate) mod codec;
 mod cpal_device;
 mod cue;
+#[cfg(feature = "share")]
 mod cue_output;
 mod denoise;
 mod device;
@@ -41,25 +42,32 @@ mod worker;
 
 #[cfg(test)]
 pub(crate) use crate::input::{FakeInput, KeyPosition};
+#[cfg(feature = "share")]
 pub use crate::input::{
     InputBinding, InputError, InputEvent, InputListener, KeyName, KeyState, MouseButton,
 };
 pub use cue::CueKind;
 #[cfg(test)]
 pub(crate) use cue::{CUE_SAMPLES, waveform};
+#[cfg(feature = "share")]
 pub(crate) use cue_output::LoneCue;
 pub(crate) use denoise::NoiseStatus;
 #[cfg(feature = "deepfilter")]
 pub use denoise::{DeepFilter, HostedDeepFilter};
 pub use device::DeviceInfo;
+#[cfg(feature = "share")]
 pub(crate) use device::Devices;
 #[cfg(test)]
 pub(crate) use device::{CaptureSink, PlaybackSource};
 pub use engine::{AudioEngine, VoiceLink};
+#[cfg(feature = "share")]
 pub(crate) use engine::{list_devices, system_devices};
+#[cfg(feature = "share")]
 pub(crate) use gate::AdminMute;
 pub use level::Level;
+#[cfg(feature = "share")]
 pub(crate) use mic_test::MicTestAction;
+#[cfg(feature = "share")]
 pub use mic_test::MicTestPhase;
 pub use settings::{
     Activation, AudioSettings, CueVolume, DeviceChoice, MicGain, MuteState, NoiseReduction, Toggle,

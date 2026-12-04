@@ -12,19 +12,18 @@ default = ["audio", "share"]
 # Chaîne audio (capture, traitement, Opus, lecture). Le MCP et le bot s'en passent : sans elle,
 # ni cpal, ni Opus, ni webrtc-audio-processing (donc ni meson ni ninja).
 audio = [
-    "dep:chrono",
     "dep:cpal",
     "dep:nnnoiseless",
     "dep:opus",
     "dep:rtrb",
-    "dep:unicode-segmentation",
     "dep:webrtc-audio-processing",
 ]
 # Chaîne de partage d'écran (module `media`, session `screen`) : traits de
 # capture et de codec vidéo, rythme du débit, son du partage en Opus stéréo ;
-# et modèle de l'application graphique (`app`), qui s'en sert. Le MCP et le
-# bot s'en passent.
-share = ["audio"]
+# et modèle de l'application graphique (`app`), qui s'en sert (dates et
+# découpage du texte : chrono, unicode-segmentation). Le MCP et le bot s'en
+# passent.
+share = ["audio", "dep:chrono", "dep:unicode-segmentation"]
 # Réduction de bruit « Avancée » (DeepFilterNet 3 par libDF, F126) : modèle
 # et `tract` alourdissent le binaire d'environ 25 Mo. Activée par le client
 # graphique (feature par défaut de `disvoice-client`) ; jamais par le MCP, le

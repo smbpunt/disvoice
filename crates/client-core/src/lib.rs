@@ -34,7 +34,7 @@ mod files;
 mod fingerprint;
 mod identity;
 mod input;
-#[cfg(feature = "audio")]
+#[cfg(feature = "share")]
 mod invite;
 mod known_servers;
 mod logs;
