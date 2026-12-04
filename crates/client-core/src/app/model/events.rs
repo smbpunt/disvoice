@@ -79,7 +79,12 @@ impl AppModel {
                 self.mark_current_read(server, *channel_id, states)
             }
             ServerMessage::MessageCreated { message } => {
-                self.mark_current_read(server, message.channel_id, states)
+                let cue = states
+                    .state(server)
+                    .and_then(|state| self.mention_cue(state, message));
+                let mut commands = self.mark_current_read(server, message.channel_id, states);
+                commands.extend(cue);
+                commands
             }
             ServerMessage::MessageDeleted { message_id, .. } => {
                 self.message_deleted(server, *message_id);
@@ -117,6 +122,14 @@ impl AppModel {
                 };
                 presence_cue(server, movement, states)
             }
+            ServerMessage::ServerMuteChanged { user_id, state } => {
+                self.server_mute_changed(server, *user_id, *state, states);
+                Vec::new()
+            }
+            ServerMessage::VoiceMoved { channel_id } => {
+                self.voice_moved(server, *channel_id, states);
+                Vec::new()
+            }
             ServerMessage::Hello { .. }
             | ServerMessage::Welcome { .. }
             | ServerMessage::Ack { .. }
@@ -135,9 +148,7 @@ impl AppModel {
             | ServerMessage::Config { .. }
             | ServerMessage::ConfigPlan { .. }
             | ServerMessage::ConfigApplied { .. }
-            // Interface de la modération et du partage : T28 et T31.
-            | ServerMessage::ServerMuteChanged { .. }
-            | ServerMessage::VoiceMoved { .. }
+            // Interface du partage : T31.
             | ServerMessage::ShareStarted { .. }
             | ServerMessage::ShareStopped { .. }
             | ServerMessage::ShareBitrateChanged { .. } => Vec::new(),

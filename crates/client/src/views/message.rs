@@ -1,11 +1,12 @@
-//! Un message : auteur, date et heure (F31), texte brut, marque « modifié »
-//! et actions permises (F33, F34).
+//! Un message : auteur, date et heure (F31), texte brut avec ses mentions
+//! mises en évidence (F112), surligné s'il me mentionne (F115), marque
+//! « modifié » et actions permises (F33, F34).
 
-use disvoice_client_core::app::{Intent, MessageView};
+use disvoice_client_core::app::{Intent, MessageView, TextSegment};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString, Styled as _, div,
-    rgb,
+    Div, FontWeight, HighlightStyle, InteractiveElement as _, IntoElement, ParentElement as _,
+    SharedString, Styled as _, StyledText, div, rgb, rgba,
 };
 
 use super::Ctx;
@@ -23,14 +24,38 @@ pub(crate) fn render(message: &MessageView, ctx: &Ctx) -> impl IntoElement {
         .py_1()
         .rounded_md()
         .hover(|style| style.bg(rgb(theme::CHANNELS_BG)))
+        .when(message.mentions_me, |row| {
+            row.bg(rgba(theme::MENTIONED_BG))
+                .border_l_2()
+                .border_color(rgb(theme::PENDING))
+        })
         .when(message.editing, |row| row.bg(rgb(theme::INPUT_BG)))
         .child(heading(message, ctx, group))
         .child(
             div()
                 .text_color(rgb(theme::TEXT))
                 .whitespace_normal()
-                .child(SharedString::from(message.body.clone())),
+                .child(body(&message.segments)),
         )
+}
+
+/// Texte du message, chaque mention sur fond d'accent (F112).
+fn body(segments: &[TextSegment]) -> StyledText {
+    let mut text = String::new();
+    let mut highlights = Vec::new();
+    for segment in segments {
+        let start = text.len();
+        text.push_str(&segment.text);
+        if segment.mention {
+            let style = HighlightStyle {
+                background_color: Some(rgba(theme::MENTION_BG).into()),
+                font_weight: Some(FontWeight::SEMIBOLD),
+                ..HighlightStyle::default()
+            };
+            highlights.push((start..text.len(), style));
+        }
+    }
+    StyledText::new(text).with_highlights(highlights)
 }
 
 fn heading(message: &MessageView, ctx: &Ctx, group: SharedString) -> Div {

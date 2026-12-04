@@ -1,4 +1,5 @@
-//! Barre latérale des serveurs (F05) : icône, état, non-lus (F35).
+//! Barre latérale des serveurs (F05) : icône, état, non-lus (F35) et
+//! mentions non lues (F115).
 
 use super::super::describe;
 use super::super::model::{AppModel, Slot};
@@ -22,6 +23,7 @@ pub(super) fn items(model: &AppModel, states: &dyn ServerStates) -> Vec<ServerIt
                 badge: connection_badge(&slot.status),
                 status: describe::status(&slot.status, model.zone),
                 unread: state.and_then(|state| badge(state.total_unread())),
+                mentions: state.and_then(|state| badge(state.total_unread_mentions())),
                 selected: model.selected == Some(slot.id),
                 in_voice: states
                     .active_voice()

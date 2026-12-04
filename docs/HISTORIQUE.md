@@ -265,3 +265,9 @@ Règles des étapes à deux agents :
   - **Tests** : règles de débit ; bout en bout contre un vrai serveur avec les faux : un second client regarde, reçoit l'image (comparée à l'image envoyée, PSNR > 30 dB) et le son stéréo ; reprise après 5 % de pertes ; bascule d'un partage à l'autre ; volume du partage et casque coupé.
   - **Refusé si** : un type propre à un système apparaît dans `client-core` ; `openh264` sort des `dev-dependencies` ; le son du partage traverse l'annulation d'écho ou la réduction de bruit.
   - **Dépend de** : T25.
+- [x] **T28** — Interface des mentions et de la modération vocale. F113, F115, F108–F111 et F119 côté interface.
+  - **client-core** : `app/composer.rs` (autocomplétion pure : candidats, filtre, sélection), `app/model/chat.rs` (surlignage, pastilles), `app/model/voice.rs` et `app/model/admin.rs` (menu d'un participant, coupure subie), `app/panels/admin.rs` (droit de partager d'un canal), `audio/cue.rs` (son de mention), `app/intent.rs`, `app/view/`.
+  - **client** : `views/composer.rs`, `views/message.rs`, `views/channels.rs`, `views/sidebar.rs`, `views/admin_lists.rs`.
+  - **Tests** (modèle, sans GPUI) : autocomplétion (filtre, flèches, Entrée, Tab, Échap, pseudo avec espaces) ; pastille de mention distincte du compteur ; son de mention soumis à « Sons d'interface » ; menu de modération pour un admin seulement ; contre un vrai serveur : mention vue par un second client, coupure et déplacement faits depuis l'application.
+  - **Refusé si** : le client décide qui est mentionné ; un membre voit le menu de modération.
+  - **Dépend de** : T23, T26 (pour `app/model/servers.rs` et `views/channels.rs`). Fichiers disjoints de T27.

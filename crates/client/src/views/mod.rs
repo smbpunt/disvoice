@@ -12,6 +12,7 @@ pub(crate) mod logs;
 pub(crate) mod main_area;
 pub(crate) mod message;
 pub(crate) mod modals;
+pub(crate) mod moderation;
 pub(crate) mod settings;
 pub(crate) mod sidebar;
 pub(crate) mod user_panel;

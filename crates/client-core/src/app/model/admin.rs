@@ -1,4 +1,4 @@
-//! Menu d'administration (F13, F26, F40–F41, F57, F73) : visible des seuls admins
+//! Menu d'administration (F13, F26, F40–F41, F57, F73, F119) : visible des seuls admins
 //! (décidé ici à partir du rôle), il traduit les formulaires en requêtes.
 //! Le serveur reste seul juge : ses refus s'affichent dans le menu.
 
@@ -117,6 +117,10 @@ fn apply(
             },
             "Accès au canal",
         )),
+        AdminIntent::SetChannelShare(channel_id, share) => Some((
+            ClientMessage::SetChannelShare { channel_id, share },
+            "Droit de partager l'écran",
+        )),
         AdminIntent::ConfirmBan => ban(panel),
         AdminIntent::SetRole(user_id, role) => Some((
             ClientMessage::SetRole { user_id, role },
@@ -170,6 +174,7 @@ fn prepare(
         | AdminIntent::StepBitrate(..)
         | AdminIntent::SetChannelHistory(..)
         | AdminIntent::SetChannelAudience(..)
+        | AdminIntent::SetChannelShare(..)
         | AdminIntent::ConfirmBan
         | AdminIntent::SetRole(..)
         | AdminIntent::RenameServer

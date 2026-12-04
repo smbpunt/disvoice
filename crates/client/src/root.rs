@@ -100,6 +100,9 @@ impl Root {
             InputEvent::Submit => Intent::Submit(field),
             InputEvent::FocusNext => Intent::FocusNext(field),
             InputEvent::FocusPrevious => Intent::FocusPrevious(field),
+            InputEvent::ArrowUp => Intent::ArrowUp(field),
+            InputEvent::ArrowDown => Intent::ArrowDown(field),
+            InputEvent::Caret(caret) => Intent::Caret(field, *caret),
         };
         self.intents.send(intent);
     }

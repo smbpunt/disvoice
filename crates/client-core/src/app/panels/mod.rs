@@ -68,11 +68,14 @@ impl Panel {
         }
         match self {
             Self::Settings(settings) => settings.accepts(intent),
-            Self::User(card) => matches!(
-                intent,
-                Intent::Slide(Slider::UserVolume(user), _)
-                    | Intent::Nudge(Slider::UserVolume(user), _) if *user == card.user
-            ),
+            Self::User(card) => match intent {
+                Intent::Moderate(action) => action.target() == card.user,
+                other => matches!(
+                    other,
+                    Intent::Slide(Slider::UserVolume(user), _)
+                        | Intent::Nudge(Slider::UserVolume(user), _) if *user == card.user
+                ),
+            },
             Self::Token(_) => matches!(
                 intent,
                 Intent::Edit(Field::AdminToken, _)

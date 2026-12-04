@@ -15,8 +15,8 @@ use gpui::{
 };
 
 use crate::keys::{
-    Backspace, Copy, Cut, Delete, End, FocusNext, FocusPrevious, Home, Left, Paste, Right,
-    SelectAll, SelectLeft, SelectRight, Submit, TEXT_INPUT,
+    Backspace, Copy, Cut, Delete, Down, End, FocusNext, FocusPrevious, Home, Left, Paste, Right,
+    SelectAll, SelectLeft, SelectRight, Submit, TEXT_INPUT, Up,
 };
 use crate::theme;
 use element::TextElement;
@@ -31,6 +31,12 @@ pub(crate) enum InputEvent {
     FocusNext,
     /// Maj+Tab : le modèle choisit le champ précédent.
     FocusPrevious,
+    /// Flèche haut : le modèle parcourt la liste proposée, s'il y en a une.
+    ArrowUp,
+    /// Flèche bas : idem, dans l'autre sens.
+    ArrowDown,
+    /// Le curseur a bougé : sa place, en octets.
+    Caret(usize),
 }
 
 /// Champ de saisie.
@@ -71,11 +77,15 @@ impl TextInput {
         self.field
     }
 
-    /// Reprend le texte du modèle s'il l'a réécrit depuis.
+    /// Reprend le texte du modèle s'il l'a réécrit depuis, curseur à la
+    /// place qu'il demande.
     pub(crate) fn sync(&mut self, view: &FieldView, cx: &mut Context<Self>) {
         if view.revision > self.applied {
             self.applied = view.revision;
             self.state.set_text(&view.text);
+            if let Some(cursor) = view.cursor {
+                self.state.move_to(cursor);
+            }
             cx.notify();
         }
     }
@@ -88,12 +98,18 @@ impl TextInput {
         }
     }
 
-    /// Modifie l'état et signale le nouveau texte s'il a changé.
+    /// Modifie l'état et signale le nouveau texte s'il a changé, puis la
+    /// place du curseur si elle a changé ou si le texte a changé.
     fn change(&mut self, cx: &mut Context<Self>, edit: impl FnOnce(&mut TextField)) {
         let before = self.state.text().to_owned();
+        let cursor = self.state.cursor();
         edit(&mut self.state);
-        if self.state.text() != before {
+        let changed = self.state.text() != before;
+        if changed {
             cx.emit(InputEvent::Changed(self.state.text().to_owned()));
+        }
+        if changed || self.state.cursor() != cursor {
+            cx.emit(InputEvent::Caret(self.state.cursor()));
         }
         cx.notify();
     }
@@ -199,6 +215,8 @@ impl Render for TextInput {
             .on_action(
                 cx.listener(|_, _: &FocusPrevious, _, cx| cx.emit(InputEvent::FocusPrevious)),
             )
+            .on_action(cx.listener(|_, _: &Up, _, cx| cx.emit(InputEvent::ArrowUp)))
+            .on_action(cx.listener(|_, _: &Down, _, cx| cx.emit(InputEvent::ArrowDown)))
             .on_action(cx.listener(Self::paste))
             .on_action(cx.listener(Self::copy))
             .on_action(cx.listener(Self::cut))

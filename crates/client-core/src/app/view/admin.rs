@@ -1,14 +1,14 @@
-//! Menu d'administration à l'écran (F13, F26, F40, F41, F57, F73) :
+//! Menu d'administration à l'écran (F13, F26, F40, F41, F57, F73, F119) :
 //! catégories et canaux avec ce qu'on peut en faire, membres en ligne, nom
 //! et mot de passe du serveur.
 
 use disvoice_protocol::{
-    ChannelAudience, ChannelInfo, ChannelKind, HistoryMode, Role, ServerAccess,
+    ChannelAudience, ChannelInfo, ChannelKind, HistoryMode, Role, ServerAccess, SharePolicy,
 };
 
 use super::super::intent::{AdminIntent, AdminTarget, BanChoice, Step};
 use super::super::panels::admin::{
-    AdminPanel, BanDraft, Pending, moved, other_audience, other_history, step_bitrate,
+    AdminPanel, BanDraft, Pending, moved, next_share, other_audience, other_history, step_bitrate,
 };
 use super::super::states::ServerStates;
 use super::panel_types::{
@@ -119,9 +119,9 @@ fn channel_view(
         .iter()
         .position(|id| *id == channel.id)
         .unwrap_or_default();
-    let bitrate = match channel.kind {
-        ChannelKind::Voice { bitrate, .. } => Some(bitrate),
-        ChannelKind::Text => None,
+    let (bitrate, share) = match channel.kind {
+        ChannelKind::Voice { bitrate, share } => (Some(bitrate), Some(share)),
+        ChannelKind::Text => (None, None),
     };
     let category = channel
         .category_id
@@ -140,6 +140,7 @@ fn channel_view(
         can_faster: bitrate.and_then(|b| step_bitrate(b, Step::Up)).is_some(),
         history: history_setting(channel),
         audience: audience_setting(channel),
+        share: share.map(|share| share_setting(channel, share)),
         renaming: renaming == Some(AdminTarget::Channel(channel.id)),
         can_up: moved(index, siblings.len(), Step::Down).is_some(),
         can_down: moved(index, siblings.len(), Step::Up).is_some(),
@@ -169,6 +170,20 @@ fn audience_setting(channel: &ChannelInfo) -> ChannelSettingView {
         label: label.to_owned(),
         highlighted: channel.audience != ChannelAudience::default(),
         action: AdminIntent::SetChannelAudience(channel.id, other_audience(channel.audience)),
+    }
+}
+
+/// Droit de partager l'écran d'un canal vocal (F119).
+fn share_setting(channel: &ChannelInfo, share: SharePolicy) -> ChannelSettingView {
+    let label = match share {
+        SharePolicy::Everyone => "Partage d'écran : tout le monde",
+        SharePolicy::Admins => "Partage d'écran : admins seulement",
+        SharePolicy::Nobody => "Partage d'écran : personne",
+    };
+    ChannelSettingView {
+        label: label.to_owned(),
+        highlighted: share != SharePolicy::default(),
+        action: AdminIntent::SetChannelShare(channel.id, next_share(share)),
     }
 }
 

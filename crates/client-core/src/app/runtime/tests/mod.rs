@@ -3,7 +3,9 @@
 //! n'est ouvert.
 
 mod admin;
+mod admin_mute;
 mod logs;
+mod mentions;
 mod moderation;
 mod push_to_talk;
 mod voice;

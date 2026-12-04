@@ -40,19 +40,19 @@ Les choix techniques viennent de deux études indépendantes (un agent Fable, un
 
 ### Reprise — état au 04/12/2026
 
-Reprise en cours. **Suite : T28 (en relecture), puis T29 et T30.**
+Reprise en cours. **Suite : T29 et T30 (en cours), puis T31.**
 
 | Tâche | État | Où |
 | --- | --- | --- |
-| T19, T22, T23, T24, T25, T26, T27 | cochées | `main`, détail dans [HISTORIQUE.md](HISTORIQUE.md) |
+| T19, T22, T23, T24, T25, T26, T27, T28 | cochées | `main`, détail dans [HISTORIQUE.md](HISTORIQUE.md) |
 | T21 | relu, corrigé, compilé et lancé (`--help`) par la CI ; **mesures à faire par Bastien** | `proto/v1.2` (poussée), consignes dans [ESSAIS.md](ESSAIS.md) |
 | T18 | macOS mesuré ; mesure Windows à faire par Bastien | `proto/v1.2`, consignes dans [ESSAIS.md](ESSAIS.md) |
 | T20 | mesuré sans geste humain ; 5 essais à la main à faire par Bastien | `proto/v1.2`, consignes dans [ESSAIS.md](ESSAIS.md) |
-| T28 à T33 | pas commencées (T33 ajoutée le 04/12/2026 : réduction de bruit « Avancée ») | — |
+| T29 à T33 | T29 et T30 en cours, le reste pas commencé (T33 ajoutée le 04/12/2026 : réduction de bruit « Avancée ») | — |
 
 Ordre de reprise :
 
-1. **T28**, puis **T29** et **T30** (deux agents), **T31**, **T33**, **T32**.
+1. **T29** et **T30** (deux agents), **T31**, **T33**, **T32**.
 2. À refaire sur une machine au repos : le test de charge de T25 avec `--screen` (une passe sur quatre a dépassé 5 ms, voir « V1.2 — en cours de route » de [DECISIONS.md](DECISIONS.md)).
 
 **Règle levée par Bastien le 29/11/2026** : une tâche peut démarrer sans attendre les mesures à la main du prototype dont elle dépend. On construit sur le choix principal ; Bastien fait tous les essais à la main (Windows T18 et T21, Mac T20, recette) en une seule séance à la fin. Les prototypes T18, T20 et T21 restent non cochés jusqu'à ses mesures, et rien de ce qui se vérifie à la main n'est déclaré vérifié. Si un essai échoue alors, le repli du tableau s'applique à la tâche concernée.
@@ -171,15 +171,6 @@ Le chef d'orchestre renvoie une tâche, sans la cocher, dans chacun de ces cas. 
     - Écart avec le plan : l'API `windows` 0.62.2 est utilisée directement, pas `windows-capture` 2.0.1 (qui rend des images BGRA en mémoire et ne partage pas le périphérique D3D11 avec Media Foundation). La chaîne reste sur le GPU : texture capturée → conversion NV12 par le processeur vidéo D3D11 → encodeur.
     - OpenH264 (repli de l'encodeur) n'est pas prototypé.
   - **Reste à faire par Bastien** : les mesures et essais à la main, décrits dans [ESSAIS.md](ESSAIS.md), section T21.
-
-### Étape 18 — Chaîne de partage et interface du chat (2 agents)
-
-- [ ] **T28** — Interface des mentions et de la modération vocale. F113, F115, F108–F111 et F119 côté interface.
-  - **client-core** : `app/composer.rs` (autocomplétion pure : candidats, filtre, sélection), `app/model/chat.rs` (surlignage, pastilles), `app/model/voice.rs` et `app/model/admin.rs` (menu d'un participant, coupure subie), `app/panels/admin.rs` (droit de partager d'un canal), `audio/cue.rs` (son de mention), `app/intent.rs`, `app/view/`.
-  - **client** : `views/composer.rs`, `views/message.rs`, `views/channels.rs`, `views/sidebar.rs`, `views/admin_lists.rs`.
-  - **Tests** (modèle, sans GPUI) : autocomplétion (filtre, flèches, Entrée, Tab, Échap, pseudo avec espaces) ; pastille de mention distincte du compteur ; son de mention soumis à « Sons d'interface » ; menu de modération pour un admin seulement ; contre un vrai serveur : mention vue par un second client, coupure et déplacement faits depuis l'application.
-  - **Refusé si** : le client décide qui est mentionné ; un membre voit le menu de modération.
-  - **Dépend de** : T23, T26 (pour `app/model/servers.rs` et `views/channels.rs`). Fichiers disjoints de T27.
 
 ### Étape 19 — Capture et vidéo par système (2 agents)
 

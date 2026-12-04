@@ -62,8 +62,11 @@ pub struct VoiceBarView {
 /// Micro et casque (F21).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ControlsView {
-    /// Micro coupé (y compris par le casque).
+    /// Micro coupé (par le casque ou par un admin compris).
     pub mic_muted: bool,
+    /// Micro coupé par un admin dans le vocal actif (F109) : rien ne part,
+    /// quel que soit le bouton.
+    pub server_muted: bool,
     /// Casque coupé.
     pub deafened: bool,
     /// Infobulle du bouton micro.
@@ -81,6 +84,8 @@ pub struct ParticipantView {
     pub name: String,
     /// Parle en ce moment (F25).
     pub speaking: bool,
+    /// Micro coupé par un admin (F109), visible de tous.
+    pub server_muted: bool,
     /// L'utilisateur lui-même.
     pub me: bool,
     /// Volume local s'il n'est pas de 100 % (F24).
@@ -117,6 +122,8 @@ pub struct ServerItem {
     pub status: String,
     /// Non-lus de tout le serveur (F35), absent s'il n'y en a pas.
     pub unread: Option<String>,
+    /// Non-lus du serveur qui me mentionnent (F115), à part du compteur.
+    pub mentions: Option<String>,
     /// Serveur affiché.
     pub selected: bool,
     /// Le canal vocal actif est sur ce serveur (F07).
@@ -234,6 +241,8 @@ pub struct ChannelItem {
     pub kind: ChannelKindView,
     /// Non-lus (F35), absent s'il n'y en a pas.
     pub unread: Option<String>,
+    /// Non-lus qui me mentionnent (F115), à part du compteur.
+    pub mentions: Option<String>,
     /// Canal affiché.
     pub selected: bool,
     /// Participants d'un canal vocal (F12), et qui parle (F25).
@@ -284,6 +293,10 @@ pub struct MessageView {
     pub time: String,
     /// Texte brut.
     pub body: String,
+    /// Le même texte découpé, les mentions mises en évidence (F112).
+    pub segments: Vec<TextSegment>,
+    /// Le message me mentionne : il est surligné (F115).
+    pub mentions_me: bool,
     /// Affiche « modifié ».
     pub edited: bool,
     /// Message de l'utilisateur.
@@ -296,6 +309,26 @@ pub struct MessageView {
     pub editing: bool,
 }
 
+/// Morceau du texte d'un message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TextSegment {
+    /// Texte.
+    pub text: String,
+    /// `@pseudo` ou `@tous` retenu par le serveur (F112).
+    pub mention: bool,
+}
+
+/// Pseudo proposé sous la zone d'écriture (F113).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SuggestionView {
+    /// « @pseudo ».
+    pub label: String,
+    /// Choisi aux flèches : Entrée ou Tab le valide.
+    pub selected: bool,
+    /// Action d'un clic.
+    pub intent: Intent,
+}
+
 /// Texte d'un champ et révision de sa dernière réécriture par le modèle :
 /// l'interface reprend ce texte quand la révision dépasse celle qu'elle a
 /// déjà appliquée.
@@ -305,6 +338,9 @@ pub struct FieldView {
     pub text: String,
     /// Révision.
     pub revision: u64,
+    /// Place du curseur à reprendre avec le texte, en octets ; `None` : en
+    /// fin de texte.
+    pub cursor: Option<usize>,
 }
 
 /// Zone d'écriture (F30).
@@ -324,4 +360,7 @@ pub struct ComposerView {
     pub error: Option<String>,
     /// Écriture possible (serveur connecté).
     pub enabled: bool,
+    /// Pseudos proposés après `@` (F113) ; vide si la liste est fermée.
+    /// Ouverte, l'interface transmet les flèches haut et bas.
+    pub suggestions: Vec<SuggestionView>,
 }

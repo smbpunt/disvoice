@@ -26,5 +26,9 @@ pub(crate) const ONLINE: u32 = 0x23a55a;
 pub(crate) const PENDING: u32 = 0xf0b232;
 /// Fond de la fenêtre bloquante.
 pub(crate) const OVERLAY: u32 = 0x000000b3;
+/// Fond d'un message qui me mentionne (F115).
+pub(crate) const MENTIONED_BG: u32 = 0xf0b2321f;
+/// Fond d'une mention dans un message (F112).
+pub(crate) const MENTION_BG: u32 = 0x5865f24d;
 /// Sélection de texte.
 pub(crate) const SELECTION: u32 = 0x5865f266;

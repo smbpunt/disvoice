@@ -76,6 +76,17 @@ pub(crate) fn unread_pill(count: &str) -> Div {
         .child(SharedString::from(count.to_owned()))
 }
 
+/// Pastille jaune des mentions non lues (F115), distincte des non-lus.
+pub(crate) fn mention_pill(count: &str) -> Div {
+    div()
+        .px(px(6.))
+        .rounded_full()
+        .bg(rgb(theme::PENDING))
+        .text_color(rgb(theme::SERVERS_BG))
+        .text_xs()
+        .child(SharedString::from(format!("@{count}")))
+}
+
 /// Couleur de la pastille d'état de connexion.
 pub(crate) fn badge_color(badge: ConnectionBadge) -> u32 {
     match badge {

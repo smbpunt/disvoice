@@ -193,13 +193,6 @@ impl AudioEngine {
 
     /// Coupure du micro par un admin (F102, F108) : elle passe avant la
     /// touche de push-to-talk et l'activation vocale.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "relié à l'état du serveur après la fusion avec T23 (ServerMute)"
-        )
-    )]
     pub(crate) fn set_admin_mute(&self, admin: AdminMute) -> Result<(), AudioError> {
         self.command(Command::AdminMute(admin))
     }

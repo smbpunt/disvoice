@@ -4,8 +4,10 @@
 mod admin;
 mod channels;
 mod chat;
+mod mentions;
 mod modal;
 mod modal_types;
+mod moderation;
 mod panel_types;
 mod panels;
 mod sidebar;
@@ -15,6 +17,7 @@ mod voice;
 pub use modal_types::{
     AddServerView, FingerprintView, InviteView, ModalView, PasswordView, RemoveServerView,
 };
+pub use moderation::{ModerationAction, ModerationView};
 pub use panel_types::{
     AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, AudioView, BanOption, BanView,
     ChannelSettingView, DeviceOption, DevicesView, IdentityView, LevelView, LogsView, MicTestView,
@@ -23,7 +26,8 @@ pub use panel_types::{
 pub use types::{
     AppView, ChannelGroup, ChannelItem, ChannelKindView, ChatView, ComposerView, ConnectionBadge,
     ControlsView, FieldView, HistoryView, MainView, MessageView, OfflineView, ParticipantView,
-    ServerItem, ServerMenuItem, ServerView, VoiceBarView, VoiceLinkView,
+    ServerItem, ServerMenuItem, ServerView, SuggestionView, TextSegment, VoiceBarView,
+    VoiceLinkView,
 };
 
 use disvoice_protocol::{ChannelId, Role};
@@ -53,7 +57,7 @@ impl AppModel {
             modal,
             notice: self.notice.clone(),
             voice: voice::bar(self, states),
-            controls: voice::controls(self),
+            controls: voice::controls(self, states),
         }
     }
 
@@ -220,6 +224,7 @@ fn field_view(field: &FieldText) -> FieldView {
     FieldView {
         text: field.text().to_owned(),
         revision: field.revision(),
+        cursor: None,
     }
 }
 

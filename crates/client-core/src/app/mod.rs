@@ -31,9 +31,12 @@ mod view;
 pub use disvoice_protocol::{
     CategoryId, ChannelAudience, ChannelId, HistoryMode, MessageId, Role, UserId,
 };
+/// Droit de partager l'écran d'un canal (F119) et coupure par un admin
+/// (F108), présents dans les actions.
+pub use disvoice_protocol::{ServerMute, SharePolicy};
 pub use intent::{
     AdminIntent, AdminTab, AdminTarget, BanChoice, Field, Intent, KeyPress, LogLevelFilter,
-    ModifierKey, Modifiers, SettingsTab, Slider, Step,
+    Moderation, ModifierKey, Modifiers, SettingsTab, Slider, Step,
 };
 pub use log_view::{LogLevel, LogLine};
 pub use runtime::{AppConfig, AppHandle, LaunchError, launch, launch_with_input};
@@ -44,7 +47,8 @@ pub use view::{
     AudioView, BanOption, BanView, ChannelGroup, ChannelItem, ChannelKindView, ChannelSettingView,
     ChatView, ComposerView, ConnectionBadge, ControlsView, DeviceOption, DevicesView, FieldView,
     FingerprintView, HistoryView, IdentityView, LevelView, LogsView, MainView, MessageView,
-    MicTestView, ModalView, OfflineView, ParentOption, ParticipantView, PasswordView,
-    PushToTalkView, RemoveServerView, RoleChange, ServerItem, ServerMenuItem, ServerView,
-    SettingsView, SliderView, TokenView, UserCardView, VoiceBarView, VoiceLinkView,
+    MicTestView, ModalView, ModerationAction, ModerationView, OfflineView, ParentOption,
+    ParticipantView, PasswordView, PushToTalkView, RemoveServerView, RoleChange, ServerItem,
+    ServerMenuItem, ServerView, SettingsView, SliderView, SuggestionView, TextSegment, TokenView,
+    UserCardView, VoiceBarView, VoiceLinkView,
 };

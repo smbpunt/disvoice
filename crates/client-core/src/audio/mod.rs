@@ -18,6 +18,7 @@ mod clock;
 pub(crate) mod codec;
 mod cpal_device;
 mod cue;
+mod cue_output;
 mod denoise;
 mod device;
 mod echo;
@@ -46,12 +47,14 @@ pub use crate::input::{
 pub use cue::CueKind;
 #[cfg(test)]
 pub(crate) use cue::{CUE_SAMPLES, waveform};
+pub(crate) use cue_output::LoneCue;
 pub use device::DeviceInfo;
 pub(crate) use device::Devices;
 #[cfg(test)]
 pub(crate) use device::{CaptureSink, PlaybackSource};
 pub use engine::{AudioEngine, VoiceLink};
 pub(crate) use engine::{list_devices, system_devices};
+pub(crate) use gate::AdminMute;
 pub use level::Level;
 pub(crate) use mic_test::MicTestAction;
 pub use mic_test::MicTestPhase;

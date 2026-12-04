@@ -1,7 +1,8 @@
 //! Colonne des canaux : nom du serveur et son menu (F65, dont la copie du
 //! lien d'invitation F104), canaux par
 //! catégories (F10, F11), participants des canaux vocaux et qui parle (F12,
-//! F25), non-lus par canal (F35), et en bas le panneau vocal et utilisateur.
+//! F25), micro coupé par un admin (F109), non-lus par canal (F35) et
+//! mentions à part (F115), et en bas le panneau vocal et utilisateur.
 
 use disvoice_client_core::app::{
     AppView, ChannelGroup, ChannelItem, ChannelKindView, Intent, ParticipantView, ServerMenuItem,
@@ -13,7 +14,7 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, div, px, rgb,
 };
 
-use super::widgets::{caption, link, unread_pill};
+use super::widgets::{caption, link, mention_pill, unread_pill};
 use super::{Ctx, user_panel};
 use crate::theme;
 use crate::tooltip::Tooltip;
@@ -148,16 +149,36 @@ fn group_view(group: &ChannelGroup, ctx: &Ctx) -> Div {
         )
 }
 
+/// Canal, puis les participants d'un canal vocal.
 fn channel_view(channel: &ChannelItem, ctx: &Ctx) -> Div {
-    let icon = match channel.kind {
-        ChannelKindView::Text => "#",
-        ChannelKindView::Voice => "\u{266a}",
-    };
-    let strong = channel.selected || channel.unread.is_some() || channel.in_voice;
-    let color = match (channel.in_voice, strong) {
+    div().child(channel_row(channel, ctx)).children(
+        channel
+            .participants
+            .iter()
+            .map(|participant| participant_view(participant, ctx)),
+    )
+}
+
+/// Couleur du nom : vert dans le vocal, clair s'il y a du nouveau ou s'il
+/// est affiché, atténué sinon.
+fn channel_color(channel: &ChannelItem) -> u32 {
+    let strong = channel.selected
+        || channel.unread.is_some()
+        || channel.mentions.is_some()
+        || channel.in_voice;
+    match (channel.in_voice, strong) {
         (true, _) => theme::ONLINE,
         (false, true) => theme::TEXT,
         (false, false) => theme::MUTED,
+    }
+}
+
+/// Ligne d'un canal : icône, nom, pastilles de mention et de non-lus, et
+/// lien vers le chat d'un canal vocal.
+fn channel_row(channel: &ChannelItem, ctx: &Ctx) -> impl IntoElement {
+    let icon = match channel.kind {
+        ChannelKindView::Text => "#",
+        ChannelKindView::Voice => "\u{266a}",
     };
     let chat = (channel.kind == ChannelKindView::Voice).then(|| {
         link(
@@ -166,7 +187,7 @@ fn channel_view(channel: &ChannelItem, ctx: &Ctx) -> Div {
             ctx.intents.on_click_here(Intent::SelectChannel(channel.id)),
         )
     });
-    let row = div()
+    div()
         .id(SharedString::from(format!("channel-{}", channel.id)))
         .flex()
         .items_center()
@@ -175,7 +196,7 @@ fn channel_view(channel: &ChannelItem, ctx: &Ctx) -> Div {
         .py_1()
         .rounded_md()
         .cursor_pointer()
-        .text_color(rgb(color))
+        .text_color(rgb(channel_color(channel)))
         .when(channel.selected, |row| row.bg(rgb(theme::HOVER_BG)))
         .hover(|style| style.bg(rgb(theme::HOVER_BG)))
         .child(div().w(px(14.)).child(icon))
@@ -185,19 +206,15 @@ fn channel_view(channel: &ChannelItem, ctx: &Ctx) -> Div {
                 .truncate()
                 .child(SharedString::from(channel.name.clone())),
         )
+        .children(channel.mentions.as_deref().map(mention_pill))
         .children(channel.unread.as_deref().map(unread_pill))
         .children(chat)
-        .on_click(ctx.intents.on_click(channel.action.clone()));
-    div().child(row).children(
-        channel
-            .participants
-            .iter()
-            .map(|participant| participant_view(participant, ctx)),
-    )
+        .on_click(ctx.intents.on_click(channel.action.clone()))
 }
 
 /// Participant d'un canal vocal, sous son nom (F12) : contour vert quand il
-/// parle (F25) ; un clic ouvre sa fiche (volume, F24).
+/// parle (F25), « micro coupé » quand un admin l'a coupé (F109) ; un clic
+/// ouvre sa fiche (volume F24, modération pour un admin F108–F111).
 fn participant_view(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElement {
     let ring = if participant.speaking {
         theme::ONLINE
@@ -231,6 +248,14 @@ fn participant_view(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElemen
                 .bg(rgb(theme::HOVER_BG)),
         )
         .child(SharedString::from(participant.label.clone()))
-        .tooltip(Tooltip::text("Volume de cet utilisateur"))
+        .when(participant.server_muted, |row| {
+            row.child(
+                div()
+                    .text_xs()
+                    .text_color(rgb(theme::DANGER))
+                    .child("micro coupé"),
+            )
+        })
+        .tooltip(Tooltip::text("Fiche de cet utilisateur"))
         .on_click(ctx.intents.on_click(Intent::OpenUser(participant.user)))
 }

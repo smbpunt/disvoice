@@ -14,7 +14,7 @@ use crate::audio::{Activation, FakeInput, InputBinding, InputEvent, MouseButton}
 const KEY: InputBinding = InputBinding::Mouse(MouseButton::Back);
 
 /// Attend que l'écoute suive `wanted`.
-async fn watched(fake: &FakeInput, wanted: Option<InputBinding>) {
+pub(super) async fn watched(fake: &FakeInput, wanted: Option<InputBinding>) {
     let deadline = tokio::time::Instant::now() + super::WAIT;
     while fake.watched() != wanted {
         assert!(

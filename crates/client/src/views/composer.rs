@@ -1,8 +1,11 @@
 //! Zone d'écriture (F30) : champ, compteur sur 2 000, erreur, mode
-//! modification (F33).
+//! modification (F33), pseudos proposés après `@` (F113).
 
-use disvoice_client_core::app::{ChatView, Field};
-use gpui::{App, IntoElement, ParentElement as _, SharedString, Styled as _, div, rgb};
+use disvoice_client_core::app::{ChatView, Field, SuggestionView};
+use gpui::{
+    App, Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
+    StatefulInteractiveElement as _, Styled as _, div, rgb,
+};
 
 use super::Ctx;
 use super::widgets::error_text;
@@ -35,6 +38,7 @@ pub(crate) fn render(chat: &ChatView, ctx: &Ctx, cx: &App) -> impl IntoElement {
         .flex_shrink_0()
         .px_4()
         .pb_4()
+        .children(suggestions(&composer.suggestions, ctx))
         .children(composer.editing.then(|| {
             div()
                 .text_xs()
@@ -54,4 +58,40 @@ pub(crate) fn render(chat: &ChatView, ctx: &Ctx, cx: &App) -> impl IntoElement {
                         .child(SharedString::from(composer.counter.clone())),
                 ),
         )
+}
+
+/// Liste des pseudos proposés, au-dessus du champ : le choisi aux flèches
+/// en accent, un clic en choisit un (F113). Rien quand elle est fermée.
+fn suggestions(list: &[SuggestionView], ctx: &Ctx) -> Option<Div> {
+    if list.is_empty() {
+        return None;
+    }
+    let items = list.iter().enumerate().map(|(index, item)| {
+        let background = if item.selected {
+            theme::ACCENT
+        } else {
+            theme::INPUT_BG
+        };
+        div()
+            .id(SharedString::from(format!("suggestion-{index}")))
+            .px_2()
+            .py_1()
+            .rounded_md()
+            .text_sm()
+            .cursor_pointer()
+            .text_color(rgb(theme::TEXT))
+            .bg(rgb(background))
+            .hover(|style| style.bg(rgb(theme::HOVER_BG)))
+            .child(SharedString::from(item.label.clone()))
+            .on_click(ctx.intents.on_click_here(item.intent.clone()))
+    });
+    Some(
+        div()
+            .flex()
+            .flex_col()
+            .p_1()
+            .rounded_md()
+            .bg(rgb(theme::SERVERS_BG))
+            .children(items),
+    )
 }

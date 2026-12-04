@@ -2,14 +2,16 @@
 
 use std::path::PathBuf;
 
+mod admin;
+
 use disvoice_protocol::{
-    ADMIN_TOKEN_BYTES, CategoryId, ChannelAudience, ChannelId, HistoryMode, MAX_MESSAGE_CHARS,
-    MAX_NAME_CHARS, MAX_PASSWORD_CHARS, MessageId, Role, UserId,
+    ADMIN_TOKEN_BYTES, ChannelId, MAX_MESSAGE_CHARS, MAX_NAME_CHARS, MAX_PASSWORD_CHARS, MessageId,
+    UserId,
 };
 
-use super::view::ChannelKindView;
 use crate::audio::{Activation, DeviceChoice, MouseButton, NoiseReduction};
 use crate::servers::ServerId;
+pub use admin::{AdminIntent, AdminTab, AdminTarget, BanChoice, Moderation};
 
 /// Champ de saisie de l'application.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -121,17 +123,6 @@ pub enum Step {
     Up,
 }
 
-/// Onglet du menu d'administration.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum AdminTab {
-    /// Catégories et canaux (F13, F26).
-    Channels,
-    /// Membres : expulser, bannir, promouvoir (F41).
-    Members,
-    /// Nom et mot de passe du serveur.
-    Server,
-}
-
 /// Onglet de la page de réglages (F61).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SettingsTab {
@@ -237,96 +228,6 @@ pub struct KeyPress {
     pub modifiers: Modifiers,
 }
 
-/// Catégorie ou canal visé par une action d'administration.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum AdminTarget {
-    /// Catégorie.
-    Category(CategoryId),
-    /// Canal.
-    Channel(ChannelId),
-}
-
-/// Durée de bannissement proposée (F41).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum BanChoice {
-    /// Une heure.
-    Hour,
-    /// Un jour.
-    Day,
-    /// Une semaine.
-    Week,
-    /// Trente jours.
-    Month,
-    /// Durée saisie dans [`Field::BanDuration`].
-    Custom,
-    /// Définitif.
-    Permanent,
-}
-
-impl BanChoice {
-    /// Tous les choix, dans l'ordre d'affichage.
-    pub const ALL: [BanChoice; 6] = [
-        BanChoice::Hour,
-        BanChoice::Day,
-        BanChoice::Week,
-        BanChoice::Month,
-        BanChoice::Custom,
-        BanChoice::Permanent,
-    ];
-}
-
-/// Action du menu d'administration (F13, F26, F40, F41), réservé aux
-/// admins ; le serveur reste seul juge des droits.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum AdminIntent {
-    /// Ouvre le menu pour le serveur affiché.
-    Open,
-    /// Change d'onglet.
-    ShowTab(AdminTab),
-    /// Crée une catégorie nommée par [`Field::NewCategory`].
-    CreateCategory,
-    /// Type du prochain canal créé.
-    SetNewChannelKind(ChannelKindView),
-    /// Catégorie du prochain canal créé (`None` : hors catégorie).
-    SetNewChannelCategory(Option<CategoryId>),
-    /// Crée un canal nommé par [`Field::NewChannel`].
-    CreateChannel,
-    /// Commence à renommer une catégorie ou un canal.
-    StartRename(AdminTarget),
-    /// Valide le nouveau nom saisi dans [`Field::Rename`].
-    ConfirmRename,
-    /// Monte ou descend une catégorie ou un canal parmi ses voisins.
-    Move(AdminTarget, Step),
-    /// Range un canal dans la catégorie suivante (puis hors catégorie).
-    MoveToNextCategory(ChannelId),
-    /// Supprime une catégorie ou un canal, après confirmation.
-    Delete(AdminTarget),
-    /// Débit d'un canal vocal, par pas de 16 kbit/s (F26).
-    StepBitrate(ChannelId, Step),
-    /// Historique d'un canal : complet ou depuis l'arrivée (F57).
-    SetChannelHistory(ChannelId, HistoryMode),
-    /// Canal pour tous ou réservé aux admins (F73).
-    SetChannelAudience(ChannelId, ChannelAudience),
-    /// Expulse un utilisateur, après confirmation.
-    Kick(UserId),
-    /// Ouvre le choix de la durée de bannissement d'un utilisateur.
-    StartBan(UserId),
-    /// Choisit la durée du bannissement en cours.
-    SelectBan(BanChoice),
-    /// Valide le bannissement en cours.
-    ConfirmBan,
-    /// Promeut ou rétrograde un utilisateur.
-    SetRole(UserId, Role),
-    /// Renomme le serveur avec [`Field::ServerName`].
-    RenameServer,
-    /// Protège le serveur par le mot de passe de [`Field::ServerPassword`].
-    SetPassword,
-    /// Rend le serveur public (sans mot de passe).
-    MakePublic,
-    /// Confirme l'action en attente (suppression, expulsion).
-    Confirm,
-}
-
 /// Action de l'utilisateur.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Intent {
@@ -346,6 +247,17 @@ pub enum Intent {
     FocusNext(Field),
     /// Maj+Tab dans un champ : revient au champ précédent (F71).
     FocusPrevious(Field),
+    /// Flèche haut dans un champ : pseudo précédent de la liste proposée
+    /// par la zone d'écriture (F113) ; sans liste, rien.
+    ArrowUp(Field),
+    /// Flèche bas dans un champ : pseudo suivant de la liste proposée
+    /// (F113) ; sans liste, rien.
+    ArrowDown(Field),
+    /// Clic sur un pseudo de la liste proposée, par sa place (F113).
+    PickSuggestion(usize),
+    /// Le curseur d'un champ est à cette place, en octets ; la zone
+    /// d'écriture s'en sert pour trouver la mention en cours (F113).
+    Caret(Field, usize),
     /// Ouvre le formulaire d'ajout d'un serveur (F01).
     OpenAddServer,
     /// Valide le formulaire d'ajout d'un serveur.
@@ -448,4 +360,7 @@ pub enum Intent {
     RedeemToken,
     /// Menu d'administration.
     Admin(AdminIntent),
+    /// Modération vocale depuis la fiche d'un participant, pour un admin
+    /// (F108, F110, F111) ; le serveur reste seul juge des droits.
+    Moderate(Moderation),
 }

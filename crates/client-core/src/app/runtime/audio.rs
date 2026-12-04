@@ -1,8 +1,9 @@
 //! Pilotage de la chaîne audio : le modèle dit ce qu'elle doit faire
 //! ([`AudioPlan`]), ce module la démarre, l'arrête ou lui applique les
 //! écarts. Couche fine autour d'[`AudioEngine`]. Elle lui transmet aussi
-//! les sons d'interface décidés par le modèle (F58) et le test du micro
-//! (F127), et lui donne l'état de la touche de push-to-talk (F102).
+//! les sons d'interface décidés par le modèle (F58, F115), le test du micro
+//! (F127) et la coupure par un admin (F108), et lui donne l'état de la
+//! touche de push-to-talk (F102).
 
 use std::sync::Arc;
 
@@ -12,8 +13,8 @@ use tokio::sync::watch;
 use super::bridge::VoiceBridge;
 use crate::app::model::AudioPlan;
 use crate::audio::{
-    AudioEngine, AudioError, AudioSettings, CueKind, DeviceChoice, Devices, KeyState, Level,
-    MicTestAction, MicTestPhase,
+    AdminMute, AudioEngine, AudioError, AudioSettings, CueKind, DeviceChoice, Devices, KeyState,
+    Level, LoneCue, MicTestAction, MicTestPhase,
 };
 
 /// Ce qui s'est passé lors d'une mise en conformité.
@@ -48,6 +49,8 @@ const SYSTEM_DEFAULT: (DeviceChoice, DeviceChoice) =
 struct Running {
     engine: AudioEngine,
     bitrate: Bitrate,
+    /// Coupure par un admin appliquée à la porte du micro (F108).
+    admin_mute: AdminMute,
     speaking: watch::Receiver<SpeakingState>,
     level: watch::Receiver<Level>,
     mic_test: watch::Receiver<MicTestPhase>,
@@ -65,6 +68,8 @@ pub(super) struct AudioDriver {
     /// Son demandé avant le démarrage de la chaîne (arrivée dans un canal),
     /// joué dès qu'elle tourne.
     pending_cue: Option<CueKind>,
+    /// Son de mention hors du vocal, un seul à la fois (F115).
+    lone_cue: LoneCue,
 }
 
 impl AudioDriver {
@@ -75,15 +80,26 @@ impl AudioDriver {
             running: None,
             refused: None,
             pending_cue: None,
+            lone_cue: LoneCue::default(),
         }
     }
 
-    /// Son d'interface (F58) : joué tout de suite si la chaîne tourne,
-    /// sinon dès son démarrage.
-    pub(super) fn cue(&mut self, kind: CueKind) {
-        match self.running.as_ref() {
-            Some(running) => play_cue(&running.engine, kind),
-            None => self.pending_cue = Some(kind),
+    /// Son d'interface (F58, F115) : joué tout de suite si la chaîne
+    /// tourne. Sinon, l'arrivée dans un canal attend son démarrage, et la
+    /// mention est jouée seule sur la sortie choisie (`settings`).
+    pub(super) fn cue(&mut self, kind: CueKind, settings: &AudioSettings) {
+        match (self.running.as_ref(), kind) {
+            (Some(running), _) => play_cue(&running.engine, kind),
+            (None, CueKind::Mention) => {
+                // Un son joue déjà : celui-ci est abandonné.
+                self.lone_cue.play(
+                    Arc::clone(&self.devices),
+                    settings.output.clone(),
+                    settings.cue_volume,
+                    kind,
+                );
+            }
+            (None, CueKind::Joined | CueKind::Left) => self.pending_cue = Some(kind),
         }
     }
 
@@ -172,6 +188,7 @@ impl AudioDriver {
                 if let Some(kind) = cue {
                     play_cue(&engine, kind);
                 }
+                apply_admin(&engine, plan.admin_mute);
                 bridge.attach(link);
                 self.refused = None;
                 self.running = Some(Running {
@@ -180,6 +197,7 @@ impl AudioDriver {
                     mic_test: engine.mic_test(),
                     engine,
                     bitrate: plan.bitrate,
+                    admin_mute: plan.admin_mute,
                 });
                 None
             }
@@ -205,6 +223,10 @@ impl AudioDriver {
                 running.engine.set_bitrate(plan.bitrate)?;
                 running.bitrate = plan.bitrate;
             }
+            if plan.admin_mute != running.admin_mute {
+                running.engine.set_admin_mute(plan.admin_mute)?;
+                running.admin_mute = plan.admin_mute;
+            }
             Ok(())
         });
         if let Err(error) = applied {
@@ -221,6 +243,17 @@ impl AudioDriver {
 fn play_cue(engine: &AudioEngine, kind: CueKind) {
     if let Err(error) = engine.play_cue(kind) {
         tracing::debug!("son d'interface : {error}");
+    }
+}
+
+/// Coupure par un admin dès le démarrage (F108) ; sans elle, rien à
+/// faire : la porte part libre. Un son perdu ou un ordre perdu (thread de
+/// traitement arrêté) est rattrapé au tour suivant, qui arrête la chaîne.
+fn apply_admin(engine: &AudioEngine, admin: AdminMute) {
+    if admin == AdminMute::Muted
+        && let Err(error) = engine.set_admin_mute(admin)
+    {
+        tracing::debug!("coupure par un admin : {error}");
     }
 }
 
