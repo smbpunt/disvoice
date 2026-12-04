@@ -9,24 +9,23 @@
 //! Regarder un partage (décodeur) ne dépend pas de [`support`] : il reste
 //! possible là où partager ne l'est pas.
 
-// COPIE PROVISOIRE (worktree T30) du `share/mod.rs` écrit par T29 : à la
-// fusion, garder celui de T29 et n'y ajouter que les lignes marquées
-// « Jonction T30 ». Ici, sans le module `macos` de T29, macOS prend
-// l'implémentation indisponible.
+#[cfg(target_os = "macos")]
+mod macos;
 // Compilée aussi en test partout, pour vérifier qu'elle ne panique pas.
-#[cfg(any(test, not(windows)))]
+#[cfg(any(test, not(any(target_os = "macos", windows))))]
 mod unavailable;
-// Jonction T30 : compilé aussi en test partout, pour que ses règles pures
-// (sans appel au système) se vérifient sur tout poste de développement.
+// Compilé aussi en test partout, pour que ses règles pures (sans appel au
+// système) se vérifient sur tout poste de développement.
 #[cfg(any(windows, test))]
 mod windows;
 
-#[cfg(not(windows))]
-use unavailable as imp;
-// Jonction T30.
+#[cfg(target_os = "macos")]
+use macos as imp;
 #[cfg(windows)]
 use self::windows as imp;
-// Jonction T30 : sélecteur dessiné par le client sous Windows.
+#[cfg(not(any(target_os = "macos", windows)))]
+use unavailable as imp;
+// Sélecteur dessiné par le client sous Windows (voir `windows`).
 #[cfg(windows)]
 pub use self::windows::{SourceChoice, SourceEntry, open, sources};
 

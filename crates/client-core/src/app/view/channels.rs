@@ -1,5 +1,6 @@
 //! Liste des canaux par catégories (F10, F11), avec les participants des
-//! canaux vocaux (F12) et les non-lus par canal (F35).
+//! canaux vocaux (F12), les non-lus par canal (F35) et, à part, ceux qui me
+//! mentionnent (F115).
 
 use disvoice_protocol::{ChannelId, ChannelInfo, ChannelKind};
 
@@ -21,6 +22,7 @@ pub(super) fn groups(
         name: channel.name.to_string(),
         kind: kind(&channel.kind),
         unread: badge(state.unread(channel.id)),
+        mentions: badge(state.unread_mentions(channel.id)),
         selected: slot.channel == Some(channel.id),
         participants: voice::participants(model, slot.id, state, channel.id),
         in_voice: active_voice == Some(channel.id),

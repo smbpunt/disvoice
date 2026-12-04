@@ -15,34 +15,15 @@ use super::AppModel;
 impl AppModel {
     /// L'action est-elle possible avec ce qui est ouvert à l'écran ?
     pub(super) fn accepts(&self, intent: &Intent) -> bool {
-        // Tab passe là où Entrée passe : dans un champ de ce qui est ouvert.
-        if let Intent::FocusNext(field) | Intent::FocusPrevious(field) = intent {
-            return self.accepts(&Intent::Submit(*field));
+        if let Some(same) = same_rights_as(intent) {
+            return self.accepts(&same);
         }
         // Un lien cliqué arrive à tout moment : le modèle décide (F105).
         if let Intent::OpenInvite(_) = intent {
             return true;
         }
         match (self.modals.front(), &self.form) {
-            (Some(Modal::Fingerprint(_)), _) => matches!(
-                intent,
-                Intent::TrustCertificate | Intent::RejectCertificate | Intent::DismissOutside
-            ),
-            (Some(Modal::InviteMismatch(_)), _) => {
-                matches!(intent, Intent::Cancel | Intent::DismissOutside)
-            }
-            (Some(Modal::Password(_)), _) => matches!(
-                intent,
-                Intent::Edit(Field::PromptPassword, _)
-                    | Intent::Submit(Field::PromptPassword)
-                    | Intent::ConfirmPassword
-                    | Intent::Cancel
-                    | Intent::DismissOutside
-            ),
-            (Some(Modal::ConfirmRemoval(_)), _) => matches!(
-                intent,
-                Intent::ConfirmRemoveServer | Intent::Cancel | Intent::DismissOutside
-            ),
+            (Some(modal), _) => modal_accepts(modal, intent),
             (None, Some(_)) => match intent {
                 Intent::Edit(field, _) | Intent::Submit(field) => {
                     focus::fields(Form::AddServer).contains(field)
@@ -193,5 +174,46 @@ impl AppModel {
     /// est arrêté par [`AppModel::handle_intent`].
     pub(super) fn close_panel(&mut self) {
         self.panel = None;
+    }
+}
+
+/// Action qui passe là où en passe une autre : Tab, les flèches et le
+/// curseur là où Entrée passe dans ce champ ; un pseudo proposé, là où
+/// passe la zone d'écriture (F113).
+fn same_rights_as(intent: &Intent) -> Option<Intent> {
+    if let Intent::FocusNext(field)
+    | Intent::FocusPrevious(field)
+    | Intent::ArrowUp(field)
+    | Intent::ArrowDown(field)
+    | Intent::Caret(field, _) = intent
+    {
+        return Some(Intent::Submit(*field));
+    }
+    if let Intent::PickSuggestion(_) = intent {
+        return Some(Intent::Submit(Field::Composer));
+    }
+    None
+}
+
+/// Seules les actions de la popup ouverte passent.
+fn modal_accepts(modal: &Modal, intent: &Intent) -> bool {
+    match modal {
+        Modal::Fingerprint(_) => matches!(
+            intent,
+            Intent::TrustCertificate | Intent::RejectCertificate | Intent::DismissOutside
+        ),
+        Modal::InviteMismatch(_) => matches!(intent, Intent::Cancel | Intent::DismissOutside),
+        Modal::Password(_) => matches!(
+            intent,
+            Intent::Edit(Field::PromptPassword, _)
+                | Intent::Submit(Field::PromptPassword)
+                | Intent::ConfirmPassword
+                | Intent::Cancel
+                | Intent::DismissOutside
+        ),
+        Modal::ConfirmRemoval(_) => matches!(
+            intent,
+            Intent::ConfirmRemoveServer | Intent::Cancel | Intent::DismissOutside
+        ),
     }
 }

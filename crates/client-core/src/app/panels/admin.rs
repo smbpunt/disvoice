@@ -1,11 +1,11 @@
-//! Menu d'administration (F13, F26, F40, F41, F57, F73) : état des
+//! Menu d'administration (F13, F26, F40, F41, F57, F73, F119) : état des
 //! formulaires et règles pures (pas du débit, durée de bannissement,
 //! positions, réglages d'un canal). Les requêtes sont construites par le
 //! modèle ; le serveur reste seul juge.
 
 use disvoice_protocol::{
     BanDuration, BanSeconds, Bitrate, CategoryId, CategoryInfo, ChannelAudience, HistoryMode,
-    MAX_BITRATE_KBPS, MIN_BITRATE_KBPS, Position, ServerName, UserId,
+    MAX_BITRATE_KBPS, MIN_BITRATE_KBPS, Position, ServerName, SharePolicy, UserId,
 };
 
 use super::super::field_text::{Changes, FieldText, Revisions};
@@ -195,6 +195,16 @@ pub(crate) fn other_audience(current: ChannelAudience) -> ChannelAudience {
     }
 }
 
+/// Droit de partager proposé par le bouton d'un canal vocal : le réglage
+/// suivant, « tout le monde » après « personne » (F119).
+pub(crate) fn next_share(current: SharePolicy) -> SharePolicy {
+    match current {
+        SharePolicy::Everyone => SharePolicy::Admins,
+        SharePolicy::Admins => SharePolicy::Nobody,
+        SharePolicy::Nobody => SharePolicy::Everyone,
+    }
+}
+
 /// Durée du bannissement choisi (F41).
 pub(crate) fn ban_duration(choice: BanChoice, custom: &str) -> Result<BanDuration, String> {
     let seconds = match choice {
@@ -315,6 +325,21 @@ mod tests {
         assert_eq!(
             other_audience(ChannelAudience::Admins),
             ChannelAudience::Everyone
+        );
+        // F119 : les trois droits de partager, à tour de rôle.
+        let mut share = SharePolicy::default();
+        let mut seen = Vec::new();
+        for _ in 0..3 {
+            share = next_share(share);
+            seen.push(share);
+        }
+        assert_eq!(
+            seen,
+            [
+                SharePolicy::Admins,
+                SharePolicy::Nobody,
+                SharePolicy::Everyone
+            ]
         );
     }
 

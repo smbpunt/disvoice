@@ -51,3 +51,29 @@ Les exécutables Windows des prototypes sont les artefacts du workflow « Protot
 ## T26 — touche globale et lien d'invitation (produit)
 
 Liste de l'agent, non vérifiée. macOS, app de `scripts/bundle-macos.sh` : refus puis accord de « Surveillance des saisies » ; F13, « a », Maj seule et bouton latéral dans un jeu en plein écran (le jeu reçoit la touche) ; touche tenue puis écran verrouillé (micro fermé en moins d'une seconde) ; lien cliqué dans Safari, app fermée puis ouverte ; lien alors qu'un pseudo est saisi ; lien collé avec une mauvaise empreinte. Windows : valeur de `HKCU\Software\Classes\disvoice\shell\open\command` (`"<exe>" -- "%1"`) ; lien cliqué client fermé puis ouvert (un seul processus) ; deux clients avec deux `--data-dir` ; client lancé en administrateur puis lien cliqué ; push-to-talk dans un jeu ordinaire puis lancé en administrateur ; Ctrl+Alt+Suppr pendant l'appui ; Maj gauche et droite tenues, une relâchée ; « a » et « é » en AZERTY.
+
+## T28 — mentions et modération vocale (produit)
+
+Liste de l'agent, non vérifiée. macOS et Windows, deux clients sur le même serveur, dont un admin.
+
+1. Taper `@` dans la zone d'écriture : la liste s'affiche au-dessus. Flèches haut et bas (le choix fait le tour), Entrée et Tab complètent sans envoyer, Échap ferme sans toucher au brouillon, un clic choisit. Avec un pseudo à espaces : le curseur se place après le pseudo et le champ garde le focus après un clic dans la liste.
+2. Remonter le curseur au milieu du texte, taper `@` et choisir : la suite du texte est gardée.
+3. Recevoir une mention : fond et bord du message, mention en gras, pastille « @1 » à côté du compteur rouge, sur le canal et sur l'icône du serveur ; elle disparaît à la lecture.
+4. Son de mention à l'oreille : hors du vocal (aucune demande d'accès au micro, pas d'indicateur de micro sous macOS), puis en vocal. Silence si « Sons d'interface » est décoché ou le casque coupé.
+5. Coupé par un admin, en vocal : bouton micro rouge et inactif, avis affiché, plus aucune voix ne part, y compris en push-to-talk touche enfoncée. Après rétablissement, la voix repart.
+6. Être déplacé vers un canal réservé aux admins : la barre vocale et l'audio suivent. Être sorti du vocal : on reste connecté.
+7. Membre simple : aucune action de modération dans la fiche d'un participant.
+8. Menu d'administration d'un canal vocal : « Partage d'écran » fait le tour des trois réglages.
+
+## T29 — partage d'écran macOS (produit, après T31)
+
+Liste de l'agent, non vérifiée. macOS 14 ou plus, app de `scripts/bundle-macos.sh`, un second client qui regarde.
+
+1. « Partager » : le sélecteur du système s'ouvre ; choisir un écran, puis recommencer avec une fenêtre. Annuler le sélecteur : rien ne part, aucune erreur.
+2. Écran partagé : 1080p, 30 images par seconde, curseur visible chez le spectateur. Sur un écran 4K ou 5K : image réduite sans bandes noires.
+3. Écran immobile, puis un nouveau spectateur arrive : il reçoit une image en moins d'une seconde.
+4. Son d'un écran : la musique passe, la voix des participants Disvoice n'y est pas.
+5. Son d'une fenêtre pendant qu'une autre application joue du son : seul le son de la fenêtre passe.
+6. Redimensionner la fenêtre partagée, puis la fermer : rien ne plante, le journal le dit.
+7. Couleurs justes chez un spectateur Windows (niveau H.264 4.0 annoncé 3.1 : l'image doit se décoder).
+8. Sous macOS 13, si une machine existe : le client démarre et le partage est indiqué indisponible.

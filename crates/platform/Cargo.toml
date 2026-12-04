@@ -7,11 +7,27 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 
-# Sans la chaîne audio de `client-core` : seuls les types de la touche
-# (`InputListener`…) servent ici. Le crate se vérifie ainsi pour Windows
-# sans compilateur C ni outils de la chaîne audio.
+# `share` : partage d'écran (module `share`). Les traits du partage vivent
+# dans la feature `share` de `client-core`, qui tire la chaîne audio : sans
+# elle, le crate (touche, lien) se vérifie encore sans compilateur C ni
+# outils de la chaîne audio. Le client ne l'active pas encore : T31 le fera.
+[features]
+share = [
+    "disvoice-client-core/share",
+    "dep:disvoice-protocol",
+    "dep:libc",
+    "dep:objc2-core-audio-types",
+    "dep:objc2-core-media",
+    "dep:objc2-core-video",
+    "dep:objc2-video-toolbox",
+    "dep:screencapturekit",
+]
+
+# Sans la chaîne audio de `client-core` hors de la feature `share` : seuls
+# les types de la touche (`InputListener`…) servent alors.
 [dependencies]
 disvoice-client-core = { path = "../client-core", default-features = false }
+# `ShareSource` (écran ou fenêtre), feature `share`.
 disvoice-protocol = { workspace = true, optional = true }
 thiserror.workspace = true
 tracing.workspace = true
@@ -20,6 +36,14 @@ tracing.workspace = true
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-core-foundation = "=0.3.2"
 objc2-core-graphics = "=0.3.2"
+# Partage d'écran (T29), feature `share` : versions du prototype T20.
+libc = { version = "=0.2.191", optional = true }
+objc2-core-audio-types = { version = "=0.3.2", optional = true }
+objc2-core-media = { version = "=0.3.2", optional = true }
+objc2-core-video = { version = "=0.3.2", optional = true }
+objc2-video-toolbox = { version = "=0.3.2", optional = true }
+# Pont Swift : il faut Xcode pour compiler (voir `build.rs`).
+screencapturekit = { version = "=12.0.0", features = ["macos_14_0"], optional = true }
 
 # `windows-core` direct pour `#[implement]` (rappel de l'activation du
 # bouclage audio par processus, partage d'écran).
@@ -67,6 +91,3 @@ features = [
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ]
-
-[features]
-share = ["disvoice-client-core/share", "dep:disvoice-protocol"]

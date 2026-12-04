@@ -1,8 +1,9 @@
-//! Sons d'interface du canal vocal (F58, F59) : deux courtes formes d'onde
+//! Sons d'interface (F58, F59, F115) : trois courtes formes d'onde
 //! générées dans le code (aucun fichier audio), calculées une fois à la
 //! création du moteur, puis ajoutées au mixage local par le thread de
 //! traitement. Elles ne passent jamais par l'encodeur : rien n'est envoyé
-//! aux autres.
+//! aux autres. Hors du vocal, le son de mention est joué seul (voir
+//! `cue_output`).
 
 use std::f32::consts::TAU;
 
@@ -16,6 +17,8 @@ pub enum CueKind {
     Joined,
     /// Départ du canal : deux notes descendantes.
     Left,
+    /// Message qui me mentionne (F115) : deux notes aiguës montantes.
+    Mention,
 }
 
 /// Échantillons par milliseconde, à 48 kHz.
@@ -37,6 +40,9 @@ const RELEASE_MS: usize = 30;
 const LOW_HZ: f32 = 587.33;
 const HIGH_HZ: f32 = 880.0;
 
+/// Note la plus aiguë (ré 6), en Hz, propre au son de mention.
+const TOP_HZ: f32 = 1174.66;
+
 /// Crête d'un son à 100 % : sous le coude du limiteur, il passe intact
 /// quand personne ne parle.
 const PEAK: f32 = 0.5;
@@ -44,10 +50,11 @@ const PEAK: f32 = 0.5;
 /// Longueur d'un son, en échantillons à 48 kHz (155 ms).
 pub(crate) const CUE_SAMPLES: usize = (2 * NOTE_MS + GAP_MS) * PER_MS;
 
-/// Formes d'onde des deux sons, calculées une fois.
+/// Formes d'onde des trois sons, calculées une fois.
 struct CueBank {
     joined: Box<[f32]>,
     left: Box<[f32]>,
+    mention: Box<[f32]>,
 }
 
 impl CueBank {
@@ -55,6 +62,7 @@ impl CueBank {
         Self {
             joined: waveform(CueKind::Joined),
             left: waveform(CueKind::Left),
+            mention: waveform(CueKind::Mention),
         }
     }
 
@@ -62,6 +70,7 @@ impl CueBank {
         match kind {
             CueKind::Joined => &self.joined,
             CueKind::Left => &self.left,
+            CueKind::Mention => &self.mention,
         }
     }
 }
@@ -71,6 +80,7 @@ pub(crate) fn waveform(kind: CueKind) -> Box<[f32]> {
     let (first, second) = match kind {
         CueKind::Joined => (LOW_HZ, HIGH_HZ),
         CueKind::Left => (HIGH_HZ, LOW_HZ),
+        CueKind::Mention => (HIGH_HZ, TOP_HZ),
     };
     let gap = std::iter::repeat_n(0.0, GAP_MS * PER_MS);
     let mut samples = Vec::with_capacity(CUE_SAMPLES);
@@ -180,7 +190,8 @@ mod tests {
     #[test]
     fn waveforms_are_bounded_short_and_distinct() {
         let (joined, left) = (waveform(CueKind::Joined), waveform(CueKind::Left));
-        for samples in [&joined, &left] {
+        let mention = waveform(CueKind::Mention);
+        for samples in [&joined, &left, &mention] {
             assert_eq!(samples.len(), CUE_SAMPLES);
             assert_eq!(CUE_SAMPLES, 155 * 48);
             assert!(samples.iter().all(|sample| sample.abs() <= PEAK));
@@ -196,6 +207,10 @@ mod tests {
         assert!(low < high, "{low} / {high}");
         assert_eq!(rising_zero_crossings(&left[..note]), high);
         assert_ne!(joined, left);
+        // F115 : la mention commence là où l'arrivée finit, et monte plus haut.
+        assert_eq!(rising_zero_crossings(&mention[..note]), high);
+        let top = rising_zero_crossings(&mention[CUE_SAMPLES - note..]);
+        assert!(top > high, "{top} / {high}");
     }
 
     #[test]

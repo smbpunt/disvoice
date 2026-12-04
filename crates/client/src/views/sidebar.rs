@@ -1,5 +1,6 @@
 //! Barre latérale des serveurs, à la Discord (F05) : icône, pastille d'état,
-//! non-lus du serveur (F35), bouton d'ajout (F01).
+//! non-lus du serveur (F35) et ses mentions à part (F115), bouton d'ajout
+//! (F01).
 
 use disvoice_client_core::app::{Intent, ServerItem};
 use gpui::{
@@ -8,7 +9,7 @@ use gpui::{
 };
 
 use super::Ctx;
-use super::widgets::{badge_color, unread_pill};
+use super::widgets::{badge_color, mention_pill, unread_pill};
 use crate::theme;
 use crate::tooltip::Tooltip;
 
@@ -56,6 +57,12 @@ fn server_icon(server: &ServerItem, ctx: &Ctx) -> impl IntoElement {
                 .unread
                 .as_deref()
                 .map(|count| unread_pill(count).absolute().bottom(px(-2.)).right(px(-4.))),
+        )
+        .children(
+            server
+                .mentions
+                .as_deref()
+                .map(|count| mention_pill(count).absolute().bottom(px(-2.)).left(px(-4.))),
         )
         .tooltip(Tooltip::text(tooltip))
         .on_click(ctx.intents.on_click(Intent::SelectServer(server.id)))

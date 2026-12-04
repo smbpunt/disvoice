@@ -13,7 +13,7 @@ use super::panel_types::{
     AudioView, DeviceOption, DevicesView, IdentityView, LevelView, LogsView, MicTestView,
     PushToTalkView, SettingsView, SliderView, TokenView, UserCardView,
 };
-use super::{ModalView, admin, field_view, voice};
+use super::{ModalView, admin, field_view, moderation, voice};
 use crate::audio::{Activation, DeviceChoice, DeviceInfo, MicTestPhase, Toggle};
 use crate::input::InputError;
 
@@ -215,5 +215,7 @@ fn user_view(model: &AppModel, card: UserCard, states: &dyn ServerStates) -> Opt
     Some(UserCardView {
         nickname: voice::nickname(state, card.user),
         volume: (!me).then(|| slider(model, Slider::UserVolume(card.user), "Volume")),
+        server_muted: state.is_server_muted(card.user),
+        moderation: moderation::menu(state, card.user),
     })
 }

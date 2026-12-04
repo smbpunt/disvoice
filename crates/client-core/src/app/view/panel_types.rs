@@ -234,6 +234,8 @@ pub struct AdminChannelView {
     pub history: ChannelSettingView,
     /// Accès : tous ou réservé aux admins (F73).
     pub audience: ChannelSettingView,
+    /// Droit de partager l'écran d'un canal vocal (F119).
+    pub share: Option<ChannelSettingView>,
     /// En cours de renommage.
     pub renaming: bool,
     /// Peut monter dans sa catégorie.
@@ -248,9 +250,10 @@ pub struct ChannelSettingView {
     /// Valeur actuelle en toutes lettres.
     pub label: String,
     /// La valeur diffère de celle par défaut (historique complet, canal
-    /// réservé) : à mettre en évidence.
+    /// réservé, partage restreint) : à mettre en évidence.
     pub highlighted: bool,
-    /// Action d'un clic : passer à l'autre valeur.
+    /// Action d'un clic : passer à l'autre valeur (à la suivante pour le
+    /// droit de partager).
     pub action: AdminIntent,
 }
 
@@ -367,11 +370,16 @@ pub struct TokenView {
     pub busy: bool,
 }
 
-/// Fiche d'un utilisateur (F24).
+/// Fiche d'un utilisateur (F24), avec le menu de modération vocale pour
+/// un admin (F108, F110, F111).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UserCardView {
     /// Pseudo.
     pub nickname: String,
     /// Volume local ; absent pour soi-même.
     pub volume: Option<SliderView>,
+    /// Micro coupé par un admin (F109).
+    pub server_muted: bool,
+    /// Modération vocale ; absente pour un membre et sur soi-même.
+    pub moderation: Option<super::ModerationView>,
 }

@@ -223,7 +223,8 @@ fn channel_row(channel: &AdminChannelView, ctx: &Ctx, cx: &App) -> Div {
         .child(channel_settings(channel, ctx))
 }
 
-/// Historique (F57) et accès (F73) du canal, changés d'un clic.
+/// Historique (F57), accès (F73) et, pour un canal vocal, droit de
+/// partager l'écran (F119), changés d'un clic.
 fn channel_settings(channel: &AdminChannelView, ctx: &Ctx) -> Div {
     let setting = |what: &str, setting: &ChannelSettingView| {
         chip(
@@ -237,6 +238,7 @@ fn channel_settings(channel: &AdminChannelView, ctx: &Ctx) -> Div {
         .pl(gpui::px(22.))
         .child(setting("history", &channel.history))
         .child(setting("audience", &channel.audience))
+        .children(channel.share.as_ref().map(|share| setting("share", share)))
 }
 
 fn channel_actions(channel: &AdminChannelView, ctx: &Ctx, cx: &App) -> Div {

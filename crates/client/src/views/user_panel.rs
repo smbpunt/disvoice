@@ -89,7 +89,7 @@ fn identity_row(server: &ServerView, controls: &ControlsView, ctx: &Ctx) -> Div 
                     "Micro",
                     controls.mic_muted,
                     &controls.mic_hint,
-                    Intent::ToggleMic,
+                    (!controls.server_muted).then_some(Intent::ToggleMic),
                     ctx,
                 ))
                 .child(mute_chip(
@@ -97,26 +97,29 @@ fn identity_row(server: &ServerView, controls: &ControlsView, ctx: &Ctx) -> Div 
                     "Casque",
                     controls.deafened,
                     &controls.deafen_hint,
-                    Intent::ToggleDeafen,
+                    Some(Intent::ToggleDeafen),
                     ctx,
                 ))
                 .child(settings_gear(ctx)),
         )
 }
 
-/// Bouton micro ou casque : rouge quand il est coupé.
+/// Bouton micro ou casque : rouge quand il est coupé, inactif sans
+/// `intent` (micro coupé par un admin).
 fn mute_chip(
     id: &'static str,
     label: &'static str,
     muted: bool,
     hint: &str,
-    intent: Intent,
+    intent: Option<Intent>,
     ctx: &Ctx,
 ) -> impl IntoElement {
+    let on_click = intent.map(|intent| ctx.intents.on_click(intent));
+    let button = chip(id, label, false, on_click);
     let button = if muted {
-        danger_chip(id, label, ctx.intents.on_click(intent))
+        button.bg(rgb(theme::DANGER))
     } else {
-        chip(id, label, false, Some(ctx.intents.on_click(intent)))
+        button
     };
     button.tooltip(Tooltip::text(hint.to_owned()))
 }

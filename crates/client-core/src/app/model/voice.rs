@@ -10,7 +10,7 @@ use super::super::describe;
 use super::super::panels::{Panel, UserCard};
 use super::super::states::ServerStates;
 use super::AppModel;
-use crate::audio::{AudioSettings, CueKind, MuteState};
+use crate::audio::{AdminMute, AudioSettings, CueKind, MuteState};
 use crate::servers::{ConnectionStatus, RequestError, ServerId, VoiceStatus};
 use crate::state::ServerState;
 
@@ -21,6 +21,8 @@ pub(crate) struct AudioPlan {
     pub(crate) settings: AudioSettings,
     /// Débit du canal vocal actif (F26), ou par défaut.
     pub(crate) bitrate: Bitrate,
+    /// Micro coupé par un admin sur le serveur du vocal actif (F108).
+    pub(crate) admin_mute: AdminMute,
 }
 
 /// Mouvement dans un canal vocal, qui peut donner un son (F58).
@@ -128,7 +130,12 @@ impl AppModel {
     }
 
     /// Micro coupé ou ouvert ; avec le casque coupé, rouvre tout (F21).
-    pub(super) fn toggle_mic(&mut self) -> Vec<Command> {
+    /// Sans effet tant qu'un admin a coupé le micro (F109) : le réglage
+    /// local changerait sans que rien ne se voie.
+    pub(super) fn toggle_mic(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+        if server_muted(states) {
+            return Vec::new();
+        }
         let mute = match self.prefs.audio.mute {
             MuteState::Open => MuteState::MicMuted,
             MuteState::MicMuted | MuteState::Deafened => MuteState::Open,
@@ -242,6 +249,11 @@ impl AppModel {
         Some(AudioPlan {
             settings: self.prefs.engine_settings(address),
             bitrate,
+            admin_mute: if server_muted(states) {
+                AdminMute::Muted
+            } else {
+                AdminMute::Free
+            },
         })
     }
 
@@ -265,4 +277,13 @@ impl AppModel {
     pub(crate) fn audio_failed(&mut self, error: &crate::audio::AudioError) {
         self.notice = Some(format!("Audio indisponible : {error}"));
     }
+}
+
+/// Mon micro est-il coupé par un admin sur le serveur du vocal actif
+/// (F108) ?
+pub(crate) fn server_muted(states: &dyn ServerStates) -> bool {
+    states
+        .active_voice()
+        .and_then(|(server, _)| states.state(server))
+        .is_some_and(|state| state.is_server_muted(state.user_id()))
 }

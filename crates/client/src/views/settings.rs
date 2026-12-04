@@ -367,7 +367,8 @@ fn device_list(
         }))
 }
 
-/// Fiche d'un utilisateur : volume local (F24).
+/// Fiche d'un utilisateur : volume local (F24), micro coupé par un admin
+/// (F109) et, pour un admin, la modération vocale (F108, F110, F111).
 pub(crate) fn user_card(user: &UserCardView, ctx: &Ctx) -> Div {
     let body = match &user.volume {
         Some(volume) => slider(volume, "user-volume", ctx),
@@ -378,6 +379,7 @@ pub(crate) fn user_card(user: &UserCardView, ctx: &Ctx) -> Div {
     };
     card(&user.nickname)
         .child(body)
+        .children(super::moderation::render(user, ctx))
         .child(buttons().child(button(
             "close-user",
             "Fermer",

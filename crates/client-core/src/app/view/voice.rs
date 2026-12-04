@@ -1,9 +1,10 @@
 //! Vocal à l'écran : canal actif tous serveurs confondus (F07), état de la
-//! liaison, boutons micro et casque (F21), participants et qui parle (F25).
+//! liaison, boutons micro et casque (F21), participants et qui parle (F25),
+//! micro coupé par un admin (F109).
 
 use disvoice_protocol::{ChannelId, UserId};
 
-use super::super::model::AppModel;
+use super::super::model::{AppModel, server_muted};
 use super::super::states::ServerStates;
 use super::{ControlsView, ParticipantView, VoiceBarView, VoiceLinkView};
 use crate::audio::MuteState;
@@ -55,16 +56,24 @@ fn link(status: Option<&VoiceStatus>, channel: ChannelId) -> VoiceLinkView {
     }
 }
 
-/// Boutons micro et casque (F21).
-pub(super) fn controls(model: &AppModel) -> ControlsView {
+/// Boutons micro et casque (F21) ; tant qu'un admin a coupé le micro dans
+/// le vocal actif, le bouton micro est inactif et le dit (F109).
+pub(super) fn controls(model: &AppModel, states: &dyn ServerStates) -> ControlsView {
     let mute = model.prefs.audio.mute;
+    let server_muted = server_muted(states);
     let (mic_hint, deafen_hint) = match mute {
         MuteState::Open => ("Couper le micro", "Couper le casque"),
         MuteState::MicMuted => ("Rouvrir le micro", "Couper le casque"),
         MuteState::Deafened => ("Rouvrir le micro et le casque", "Rouvrir le casque"),
     };
+    let mic_hint = if server_muted {
+        "Micro coupé par un admin"
+    } else {
+        mic_hint
+    };
     ControlsView {
-        mic_muted: !mute.transmits(),
+        mic_muted: !mute.transmits() || server_muted,
+        server_muted,
         deafened: !mute.plays(),
         mic_hint: mic_hint.to_owned(),
         deafen_hint: deafen_hint.to_owned(),
@@ -99,6 +108,7 @@ pub(super) fn participants(
                 user,
                 name,
                 speaking: state.is_speaking(user),
+                server_muted: state.is_server_muted(user),
                 me,
                 volume,
                 label,

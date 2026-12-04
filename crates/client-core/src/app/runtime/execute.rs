@@ -74,7 +74,7 @@ impl Engine {
                 }
             }
             Command::LeaveVoice => self.manager.leave_voice(),
-            Command::Cue(kind) => self.audio.cue(kind),
+            Command::Cue(kind) => self.audio.cue(kind, &self.model.prefs.audio),
             Command::SaveAudio(prefs) => self.save_audio(*prefs).await,
             Command::MicTest(action) => self.audio.mic_test(action),
             Command::ListDevices => {

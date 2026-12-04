@@ -1,9 +1,27 @@
 //! Zone d'écriture du chat : brouillon en texte brut limité à 2 000
-//! caractères (F30) et modification d'un de ses messages (F33).
+//! caractères (F30), modification d'un de ses messages (F33) et liste des
+//! pseudos proposés après `@` (F113).
+
+mod mention;
 
 use disvoice_protocol::{MAX_MESSAGE_CHARS, MessageBody, MessageId};
 
 use super::field_text::{FieldText, Revisions};
+use mention::Suggestions;
+
+/// Pseudos proposés pour la mention en cours de frappe, et le choisi.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Proposed<'a> {
+    pub(crate) names: Vec<&'a str>,
+    pub(crate) selected: usize,
+}
+
+/// Flèche dans la liste proposée.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Arrow {
+    Up,
+    Down,
+}
 
 /// Ce que l'envoi du brouillon doit produire.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,6 +41,10 @@ pub(crate) struct Composer {
     /// Brouillon mis de côté pendant une modification, rendu après.
     saved: String,
     error: Option<String>,
+    suggestions: Suggestions,
+    /// Place du curseur dans le brouillon, en octets, signalée par
+    /// l'interface ou fixée par une complétion ; `None` : en fin de texte.
+    caret: Option<usize>,
 }
 
 impl Composer {
@@ -46,10 +68,105 @@ impl Composer {
         self.draft.text().chars().count()
     }
 
-    /// Saisie de l'utilisateur.
+    /// Saisie de l'utilisateur ; le curseur suit en fin de texte jusqu'à ce
+    /// que l'interface signale sa place.
     pub(crate) fn edited(&mut self, text: String) {
         self.draft.edited(text);
         self.error = None;
+        self.suggestions.reset();
+        self.caret = None;
+    }
+
+    /// L'interface signale la place du curseur, en octets.
+    pub(crate) fn moved(&mut self, caret: usize) {
+        self.caret = Some(caret);
+    }
+
+    /// Place du curseur, en octets ; la fin du texte si celle connue n'y
+    /// tombe pas sur un caractère.
+    pub(crate) fn caret(&self) -> usize {
+        let text = self.draft.text();
+        self.caret
+            .filter(|caret| text.is_char_boundary(*caret))
+            .unwrap_or(text.len())
+    }
+
+    /// Une mention est-elle en cours de frappe, liste non fermée ? Sans
+    /// elle, inutile de chercher les pseudos à proposer.
+    pub(crate) fn mentioning(&self) -> bool {
+        !self.suggestions.dismissed() && mention::typed(self.draft.text(), self.caret()).is_some()
+    }
+
+    /// Pseudos proposés parmi `candidates` pour la mention en cours de
+    /// frappe devant le curseur ; `None` sans mention en cours, sans pseudo
+    /// qui corresponde, pour une mention déjà complète
+    /// ([`mention::settled`]) ou après Échap (F113).
+    pub(crate) fn proposed<'a>(&self, candidates: &'a [String]) -> Option<Proposed<'a>> {
+        if self.suggestions.dismissed() {
+            return None;
+        }
+        let typed = mention::typed(self.draft.text(), self.caret())?;
+        if mention::settled(candidates, typed.text) {
+            return None;
+        }
+        let names = mention::filter(candidates, typed.text);
+        let selected = self.suggestions.selected(names.len());
+        (!names.is_empty()).then_some(Proposed { names, selected })
+    }
+
+    /// Flèche haut ou bas : change de pseudo choisi ; `false` sans liste.
+    pub(crate) fn arrow(&mut self, arrow: Arrow, candidates: &[String]) -> bool {
+        let Some(count) = self.proposed(candidates).map(|list| list.names.len()) else {
+            return false;
+        };
+        match arrow {
+            Arrow::Up => self.suggestions.previous(count),
+            Arrow::Down => self.suggestions.next(count),
+        }
+        true
+    }
+
+    /// Entrée, Tab ou clic : le pseudo choisi (ou celui à la place `pick`)
+    /// remplace la mention tapée ; `false` sans liste.
+    pub(crate) fn accept(
+        &mut self,
+        pick: Option<usize>,
+        candidates: &[String],
+        revisions: &mut Revisions,
+    ) -> bool {
+        let Some(list) = self.proposed(candidates) else {
+            return false;
+        };
+        let index = pick.unwrap_or(list.selected);
+        let draft = self.draft.text();
+        let typed = mention::typed(draft, self.caret());
+        let (Some(typed), Some(name)) = (typed, list.names.get(index)) else {
+            return false;
+        };
+        let (completed, caret) = mention::complete(draft, typed, name);
+        self.rewrite(&completed, revisions);
+        self.caret = Some(caret);
+        true
+    }
+
+    /// Le modèle réécrit le brouillon : curseur en fin de texte, liste
+    /// fermée jusqu'à la prochaine frappe. Sinon un brouillon repris
+    /// (« salut @bob » à modifier, brouillon d'un autre canal) rouvrirait
+    /// la liste et la première Entrée compléterait au lieu d'envoyer ; de
+    /// même « @jean » complété rouvrirait « Jean Pierre ».
+    fn rewrite(&mut self, text: &str, revisions: &mut Revisions) {
+        self.draft.write(text, revisions);
+        self.suggestions.dismiss();
+        self.caret = None;
+    }
+
+    /// Échap : ferme la liste ouverte ; `false` s'il n'y en avait pas.
+    pub(crate) fn dismiss(&mut self, candidates: &[String]) -> bool {
+        if self.proposed(candidates).is_none() {
+            return false;
+        }
+        self.suggestions.dismiss();
+        true
     }
 
     /// Valide le brouillon et le vide ; `None` s'il est vide ou invalide
@@ -71,7 +188,7 @@ impl Composer {
             None => Outgoing::New(body),
         };
         let saved = std::mem::take(&mut self.saved);
-        self.draft.write(&saved, revisions);
+        self.rewrite(&saved, revisions);
         Some(outgoing)
     }
 
@@ -82,7 +199,7 @@ impl Composer {
             self.saved = self.draft.text().to_owned();
         }
         self.error = None;
-        self.draft.write(body, revisions);
+        self.rewrite(body, revisions);
     }
 
     /// Abandonne la modification en cours et rend le brouillon mis de
@@ -93,7 +210,7 @@ impl Composer {
         }
         self.error = None;
         let saved = std::mem::take(&mut self.saved);
-        self.draft.write(&saved, revisions);
+        self.rewrite(&saved, revisions);
         true
     }
 
@@ -103,19 +220,19 @@ impl Composer {
         self.cancel_edit(revisions);
         self.error = None;
         let text = self.draft.text().to_owned();
-        self.draft.write("", revisions);
+        self.rewrite("", revisions);
         text
     }
 
     /// Reprend le brouillon gardé du canal qui s'affiche.
     pub(crate) fn unpark(&mut self, text: &str, revisions: &mut Revisions) {
-        self.draft.write(text, revisions);
+        self.rewrite(text, revisions);
     }
 
     /// Rend au brouillon le texte d'un envoi échoué, s'il est resté vide.
     pub(crate) fn restore(&mut self, body: &MessageBody, revisions: &mut Revisions) {
         if self.editing.is_none() && self.draft.text().is_empty() {
-            self.draft.write(body.as_str(), revisions);
+            self.rewrite(body.as_str(), revisions);
         }
     }
 }
@@ -194,6 +311,52 @@ mod tests {
         assert_eq!((composer.draft().text(), composer.editing()), ("", None));
         composer.unpark("pour #b", &mut revisions);
         assert_eq!(composer.draft().text(), "pour #b");
+    }
+
+    fn names(list: &[&str]) -> Vec<String> {
+        list.iter().map(|name| (*name).to_owned()).collect()
+    }
+
+    /// F113 : un brouillon réécrit par le modèle (message à modifier,
+    /// modification abandonnée, brouillon d'un autre canal) n'ouvre pas la
+    /// liste : Entrée envoie au lieu de compléter.
+    #[test]
+    fn a_rewritten_draft_keeps_the_list_closed() {
+        let mut revisions = Revisions::default();
+        let candidates = names(&["bob", "bobby"]);
+        let mut composer = Composer::default();
+        composer.start_edit(id(4), "salut @bob", &mut revisions);
+        assert_eq!(composer.proposed(&candidates), None);
+        assert!(!composer.accept(None, &candidates, &mut revisions));
+        composer.edited("salut @bo".to_owned());
+        assert!(composer.proposed(&candidates).is_some());
+        composer.cancel_edit(&mut revisions);
+        composer.edited("@b".to_owned());
+        assert_eq!(composer.park(&mut revisions), "@b");
+        composer.unpark("@b", &mut revisions);
+        assert_eq!(composer.proposed(&candidates), None);
+        assert!(!composer.mentioning());
+    }
+
+    /// F113 : la mention complétée est celle devant le curseur, et le
+    /// curseur passe après elle ; curseur en début de texte, rien à
+    /// compléter.
+    #[test]
+    fn the_mention_at_the_caret_is_completed() {
+        let mut revisions = Revisions::default();
+        let candidates = names(&["bob", "carol"]);
+        let mut composer = Composer::default();
+        composer.edited("@bo et @carol".to_owned());
+        composer.moved(0);
+        assert_eq!(composer.proposed(&candidates), None);
+        composer.moved(3);
+        assert!(composer.accept(None, &candidates, &mut revisions));
+        assert_eq!(composer.draft().text(), "@bob et @carol");
+        assert_eq!(&composer.draft().text()[composer.caret()..], "et @carol");
+        // Curseur signalé hors d'un caractère : fin du texte.
+        composer.edited("é".to_owned());
+        composer.moved(1);
+        assert_eq!(composer.caret(), 2);
     }
 
     #[test]

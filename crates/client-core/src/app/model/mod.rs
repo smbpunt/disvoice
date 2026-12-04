@@ -13,6 +13,8 @@ mod chat;
 mod events;
 mod identity;
 mod input;
+mod mentions;
+mod moderation;
 mod servers;
 mod settings;
 mod voice;
@@ -26,7 +28,7 @@ use disvoice_protocol::{ChannelId, SpeakingState};
 
 use super::audio_prefs::AudioPrefs;
 use super::command::{Command, Origin};
-use super::composer::Composer;
+use super::composer::{Arrow, Composer};
 use super::field_text::Revisions;
 use super::focus::{Direction, FocusMove};
 use super::form::{AddServerForm, FormStage};
@@ -40,8 +42,10 @@ use crate::audio::{InputBinding, InputError, Level, MicTestAction, MicTestPhase}
 use crate::connection::ConnectRequest;
 use crate::server_list::{SavedServer, ServerList};
 use crate::servers::{ConnectionStatus, ServerId, VoiceStatus};
+pub(crate) use mentions::{candidates, mentions_me};
+pub(crate) use moderation::can_moderate;
 pub(crate) use settings::{KeyRequest, input_problem};
-pub(crate) use voice::AudioPlan;
+pub(crate) use voice::{AudioPlan, server_muted};
 
 /// Serveur de la barre latérale et ce que l'interface en retient.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -195,6 +199,9 @@ impl AppModel {
     }
 
     fn dispatch(&mut self, intent: Intent, states: &dyn ServerStates) -> Vec<Command> {
+        if self.handled_by_suggestions(&intent, states) {
+            return Vec::new();
+        }
         match intent {
             Intent::Edit(field, text) => self.edit(field, text),
             Intent::Submit(field) => self.submit(field, states),
@@ -202,6 +209,10 @@ impl AppModel {
             Intent::DismissOutside => self.dismiss_outside(),
             Intent::FocusNext(field) => self.move_focus(field, Direction::Next),
             Intent::FocusPrevious(field) => self.move_focus(field, Direction::Previous),
+            Intent::ArrowUp(field) => self.arrow(field, Arrow::Up, states),
+            Intent::ArrowDown(field) => self.arrow(field, Arrow::Down, states),
+            Intent::PickSuggestion(index) => self.pick_suggestion(index, states),
+            Intent::Caret(field, caret) => self.caret(field, caret),
             Intent::OpenAddServer => self.open_add_server(),
             Intent::ConfirmAddServer => self.confirm_add_server(states),
             Intent::OpenInvite(link) => self.open_invite(&link, states),
@@ -221,7 +232,7 @@ impl AppModel {
             Intent::DismissNotice => self.dismiss_notice(),
             Intent::JoinVoice(channel) => self.join_voice(channel, states),
             Intent::LeaveVoice => self.leave_voice(states),
-            Intent::ToggleMic => self.toggle_mic(),
+            Intent::ToggleMic => self.toggle_mic(states),
             Intent::ToggleDeafen => self.toggle_deafen(),
             Intent::OpenUser(user) => self.open_user(user, states),
             Intent::Slide(slider, permille) => {
@@ -251,6 +262,7 @@ impl AppModel {
             Intent::OpenAdminToken => self.open_token(states),
             Intent::RedeemToken => self.redeem_token(),
             Intent::Admin(action) => self.admin(action, states),
+            Intent::Moderate(action) => self.moderate(action, states),
         }
     }
 

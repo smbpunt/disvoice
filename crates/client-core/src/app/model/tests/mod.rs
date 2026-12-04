@@ -5,6 +5,8 @@ mod admin;
 mod chat;
 mod identity;
 mod invite;
+mod mentions;
+mod moderation;
 mod popups;
 mod servers;
 mod settings;
