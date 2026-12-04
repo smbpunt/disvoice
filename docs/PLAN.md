@@ -240,13 +240,13 @@ Le travail est en pause à la demande de Bastien. **Commencer par vérifier T26,
 | T21 | relu, corrigé, compilé et lancé (`--help`) par la CI ; **mesures à faire par Bastien** | `proto/v1.2` (poussée), consignes sous T21 |
 | T18 | macOS mesuré ; mesure Windows à faire par Bastien | `proto/v1.2`, consignes sous T18 |
 | T20 | mesuré sans geste humain ; 5 essais à la main à faire par Bastien | `proto/v1.2`, consignes sous T20 |
-| T28 à T32 | pas commencées | — |
+| T28 à T33 | pas commencées (T33 ajoutée le 04/12/2026 : réduction de bruit « Avancée ») | — |
 
 Ordre de reprise :
 
 1. **T26** : vérification par le chef d'orchestre (diff, fmt, clippy, tests, `main` fusionnée dans la branche), décisions notées, coche, fusion dans `main`, push, et lecture du résultat de la CI (jobs `linux` et `platform-windows`, jamais lancés).
 2. **T27** : relecture indépendante du diff (sans le rapport ci-dessous), corrections, vérification, coche, fusion (après T26 : `Cargo.toml`, `Cargo.lock`, `ci.yml` et `client-core/src/lib.rs` se croisent ; T26 a déplacé `audio/input.rs` en `src/input.rs`), CI (`client-core-windows`, jamais lancé).
-3. **T28**, puis **T29** et **T30** (deux agents), **T31**, **T32**.
+3. **T28**, puis **T29** et **T30** (deux agents), **T31**, **T33**, **T32**.
 4. À refaire sur une machine au repos : le test de charge de T25 avec `--screen` (une passe sur quatre a dépassé 5 ms, voir « V1.2 — en cours de route »).
 
 **Règle levée par Bastien le 29/11/2026** : une tâche peut démarrer sans attendre les mesures à la main du prototype dont elle dépend. On construit sur le choix principal ; Bastien fait tous les essais à la main (Windows T18 et T21, Mac T20, recette) en une seule séance à la fin. Les prototypes T18, T20 et T21 restent non cochés jusqu'à ses mesures, et rien de ce qui se vérifie à la main n'est déclaré vérifié. Si un essai échoue alors, le repli du tableau s'applique à la tâche concernée.
@@ -306,7 +306,7 @@ Les prototypes sont du code jetable, dans des `examples/` sur une branche `proto
 | **T19** — relais str0m | 3 partages synthétiques à 6 Mbit/s, 10 spectateurs chacun, en plus des 50 clients audio du test de charge | 0 perte audio ; p95 du relais audio < 5 ms ; mémoire serveur < 200 Mio ; première image < 1 s après `watch_share` ; SDP de la session écran < 10 Kio | Mode RTP dans la session écran ; tampon de renvoi vidéo réduit ; pistes ajoutées par le serveur (`share_track`) ; plafond de spectateurs par partage |
 | **T20** — macOS | Sélecteur du système → ScreenCaptureKit → VideoToolbox → boucle locale → décodage → `surface` ; son d'une fenêtre ; touche globale dans un jeu plein écran ; ouverture d'un lien | 1080p à 30 images par seconde pendant 5 min sans image perdue ; moins de 15 % d'un cœur (M1) ; capture → affichage < 150 ms ; aucune voix de Disvoice dans le son capturé ; son de la seule application pour une fenêtre ; 200 appuis sur 200 vus en moins de 20 ms ; fenêtre de confirmation du lien en moins de 2 s | Sélecteur construit dans le client, avec l'autorisation « Enregistrement de l'écran » ; « process taps » Core Audio, sinon partage de fenêtre sans son ; ajout par lien collé seulement |
 | **T21** — Windows | Capture → Media Foundation (encodage et décodage H.264) → affichage ; son par processus dans les deux modes ; touche globale dans un jeu plein écran, dont un lancé en administrateur ; registre et instance unique | Encodage 1080p à 30 images par seconde avec moins de 10 % de processeur ; le jeu partagé ne perd pas plus de 10 % de ses images par seconde ; son de la seule application ; 200 appuis sur 200 vus en moins de 20 ms ; lien ouvert dans l'instance déjà lancée en moins de 2 s | OpenH264 (binaire Cisco téléchargé avec l'accord de l'utilisateur), et 720p par défaut s'il prend plus de 30 % d'un cœur ; partage sans son ; scrutation du clavier (`GetAsyncKeyState`) à la place de Raw Input ; ajout par lien collé seulement |
-| **T22** — DeepFilterNet | Compilation macOS et Windows (MSVC) ; temps par bloc de 10 ms ; latence ajoutée ; 5 min de silence numérique ; taille du binaire | Médiane < 2 ms et p99 < 4 ms par bloc ; latence ajoutée ≤ 40 ms ; aucun échantillon invalide (NaN) ; binaire alourdi de 15 Mo au plus | « Avancée » n'est pas livrée : feature `deepfilter` désactivée, F128 s'applique, T24 ne garde que deux niveaux et « Tester mon micro » |
+| **T22** — DeepFilterNet | Compilation macOS et Windows (MSVC) ; temps par bloc de 10 ms ; latence ajoutée ; 5 min de silence numérique ; taille du binaire | Médiane < 2 ms et p99 < 4 ms par bloc ; latence ajoutée ≤ 40 ms ; aucun échantillon invalide (NaN) ; binaire alourdi de 30 Mo au plus (15 Mo à l'origine, relevé par Bastien le 04/12/2026) | « Avancée » n'est pas livrée : feature `deepfilter` désactivée, F128 s'applique, T24 ne garde que deux niveaux et « Tester mon micro » |
 
 Mesure sans critère, en T20 : installer deux versions du client à la suite et noter si macOS redemande ses autorisations (signature ad hoc). Le résultat est documenté dans le README, pas corrigé en V1.2.
 
@@ -324,6 +324,7 @@ Si le partage reste sous ses critères sur un système après tous les replis, i
 | 18 | T27 — chaîne de partage du client | T28 — interface : mentions et modération vocale |
 | 19 | T29 — capture et vidéo macOS | T30 — capture et vidéo Windows |
 | 20 | T31 — interface du partage | — |
+| 20 bis | T33 — réduction de bruit « Avancée » | — |
 | 21 | T32 — recette V1.2 | — |
 
 Les règles des étapes à deux agents de la V1.1 s'appliquent : un worktree par agent, les corrections mécaniques des `match` exhaustifs à la tâche qui touche `crates/protocol`, seuls `Cargo.toml` (racine) et `Cargo.lock` peuvent se croiser.
@@ -492,9 +493,20 @@ Le chef d'orchestre renvoie une tâche, sans la cocher, dans chacun de ces cas. 
   - **Refusé si** : le chat est redessiné à chaque image vidéo ; la mémoire du client dépasse 300 Mo en regardant un partage.
   - **Dépend de** : T18, T28, T29, T30.
 
+### Étape 20 bis — Réduction de bruit « Avancée » (1 agent)
+
+- [ ] **T33** — Troisième niveau de réduction de bruit, DeepFilterNet. F23, F126, F128. Ajoutée le 04/12/2026 (limite de taille de T22 relevée à 30 Mo).
+  - **client-core** : feature Cargo `deepfilter` (active par défaut dans le client, désactivée par le MCP et le bot) ; libDF en dépendance git épinglée sur le commit `7b14b895`, `tract` en `=0.21.4`, modèle DeepFilterNet 3 embarqué ; nouveau `audio/denoise/deepfilter.rs` (implémentation du trait `Denoiser`) ; `audio/settings.rs` (`NoiseReduction::Advanced`, et sans la feature un réglage « Avancée » lu donne « Standard ») ; `audio/worker.rs` ; `app/audio_prefs.rs`, `app/model/settings.rs`, `app/panels/settings.rs`.
+  - **client** : `views/settings.rs` (troisième niveau, avec la mention qu'il peut ajouter de la latence ; absent d'un client construit sans la feature).
+  - **Conception** : DeepFilterNet tourne dans le thread de traitement, jamais dans le rappel cpal, à la place de RNNoise : après l'annulation d'écho, avant la détection de voix. libDF alloue à chaque bloc : c'est permis dans ce thread, pas dans le rappel. « Tester mon micro » rejoue avec le niveau choisi.
+  - **Tests** : « Avancée » baisse un bruit généré de plus de 10 dB ; aucun échantillon invalide sur du silence ; changement de niveau en cours d'appel ; sans la feature, le crate compile, l'option n'apparaît pas et le réglage retombe sur « Standard » ; le MCP et le bot ne tirent ni libDF ni `tract` (`cargo tree`) ; moteur complet contre un vrai serveur avec « Avancée ».
+  - **Mesures** : temps par bloc et taille du binaire du client refaits sur le produit (macOS) ; compilation Windows par la CI ; temps par bloc sous Windows : à relever par Bastien, sinon « non mesuré ».
+  - **Refusé si** : une allocation de DeepFilterNet atteint le rappel audio ; `deepfilter` est requise par le MCP ou le bot ; le client alourdi dépasse 30 Mo ; une version de crate n'est pas épinglée exactement.
+  - **Dépend de** : T22, T24, T31 (pour `app/panels/settings.rs` et `views/settings.rs`, à ne pas croiser avec une autre tâche d'interface).
+
 ### Étape 21 — Recette V1.2 (1 agent)
 
-- [ ] **T32** — Sur le modèle de T17 : passe de bout en bout sur F99 à F129 et F01, F20, F23 ; table de traçabilité exigence → test dans une section « Recette V1.2 » ; chaque message du protocole a un test d'intégration ; non-régression des mesures V1.1 ; mesures nouvelles (critères de T18 à T22 refaits sur le produit, mémoire du client en partage, charge du serveur avec vidéo) ; essais à la main de la liste ci-dessous, avec Bastien pour Windows ; mise à jour de `README.md` (versions de système, débit sortant du serveur, autorisations macOS) et de `docs/PROTOCOL.md` (état d'implémentation).
+- [ ] **T32** — Sur le modèle de T17 (après T33) : passe de bout en bout sur F99 à F129 et F01, F20, F23 ; table de traçabilité exigence → test dans une section « Recette V1.2 » ; chaque message du protocole a un test d'intégration ; non-régression des mesures V1.1 ; mesures nouvelles (critères de T18 à T22 refaits sur le produit, mémoire du client en partage, charge du serveur avec vidéo) ; essais à la main de la liste ci-dessous, avec Bastien pour Windows ; mise à jour de `README.md` (versions de système, débit sortant du serveur, autorisations macOS) et de `docs/PROTOCOL.md` (état d'implémentation).
 
 ## Boucle de travail
 
@@ -738,12 +750,13 @@ Code sur la branche `proto/v1.2` (non fusionnée). Les exécutables Windows sont
 | Temps par bloc, p99 | < 4 ms | 0,96 et 0,93 ms |
 | Latence ajoutée (annoncée par libDF et mesurée par corrélation) | ≤ 40 ms | 30,0 ms |
 | 5 min de silence numérique, échantillons invalides | 0 | 0 |
-| Binaire alourdi (profil `release` du projet) | ≤ 15 Mo | **25,8 Mo** (20,7 Mo après `strip`, 19,2 Mo avec LTO et `strip`) |
+| Binaire alourdi (profil `release` du projet) | ≤ 30 Mo (15 Mo à l'origine) | 25,8 Mo (20,7 Mo après `strip`, 19,2 Mo avec LTO et `strip`) |
 
 - La taille est l'écart entre l'exemple compilé avec et sans la feature ; 7,6 Mo viennent du modèle, le reste de `tract`.
 - libDF ne compile qu'avec `tract` épinglé en `=0.21.4`. Son traitement alloue à chaque bloc.
-- **Décision : critère de taille manqué, le repli s'applique.** « Avancée » n'est pas livrée en V1.2 : pas de feature `deepfilter`, T24 livre deux niveaux (« Désactivée », « Standard ») et « Tester mon micro », et un réglage « Avancée » lu dans un fichier retombe sur « Standard » (F128). Pour la livrer plus tard, deux pistes non essayées : modèle converti en NNEF (sans l'analyse ONNX), ou un critère de taille relevé à 26 Mo. C'est un choix de Bastien.
-- Compilation Windows (MSVC) prouvée par la CI ; l'artefact `deepfilter_bench-windows` existe. Temps par bloc sous Windows : **non mesuré**, sans objet tant que « Avancée » n'est pas livrée.
+- **Décision du 29/11/2026** : avec le critère d'origine (15 Mo), la taille était manquée et le repli s'est appliqué : T24 a livré deux niveaux (« Désactivée », « Standard ») et « Tester mon micro », sans feature `deepfilter`.
+- **Décision de Bastien le 04/12/2026** : la limite passe à 30 Mo. Tous les critères de T22 sont alors tenus sur macOS, et « Avancée » est livrée en V1.2 par la tâche T33. Le repli reste possible : F128 (client construit sans la feature).
+- Compilation Windows (MSVC) prouvée par la CI ; l'artefact `deepfilter_bench-windows` existe. Temps par bloc sous Windows : **non mesuré**, à relever par Bastien avec cet artefact pendant sa séance d'essais (commande dans la recette, T32). S'il dépasse le critère, « Avancée » est retirée du client Windows (F128).
 
 **T20 — macOS, part mesurée sans geste humain** (29/11/2026, Apple M3 Pro, macOS 27.2.1 ; pas de M1 disponible) :
 
@@ -798,6 +811,7 @@ Code sur la branche `proto/v1.2` (non fusionnée). Les exécutables Windows sont
 
   La passe 1 dépasse le critère de 5 ms ; les trois autres le tiennent. Deux passes d'agents le même jour : 1,53 et 1,56 ms. Décision : T25 est cochée, l'écart étant attribué à la charge de la machine (non prouvé) ; la mesure est refaite sur une machine au repos en T32, et un dépassement confirmé rouvre T25. Audio seul le même jour (passe d'agent) : p95 2,27 ms, 44,5 Mio. Taille de l'image Docker : non mesurée (aucune dépendance ajoutée au serveur, `Cargo.lock` le montre).
 - **T21** — Écarts du prototype relu : `--window-title` et `--window-pid` remplacent le numéro de fenêtre, instable ; le délai du lien n'est un critère que sur la ligne `link` (clic → fenêtre) ; une passe de capture sous 0,97 × la cadence demandée est marquée « critère non mesuré » ; « sans image B » n'est annoncé que si chaque image encodée a été lue. Le processeur est donné par `GetProcessTimes` (échantillonné au tic d'horloge) et par les cycles du processus, non convertis en pourcentage.
+- **T22, T24** — Le 04/12/2026, Bastien relève la limite de taille de T22 à 30 Mo : « Avancée » (DeepFilterNet) est livrée en V1.2. T24 reste telle que livrée (deux niveaux) ; la tâche T33 ajoute le troisième.
 
 ## Ce qui ne pourra pas être vérifié automatiquement
 
