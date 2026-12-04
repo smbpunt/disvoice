@@ -10,8 +10,10 @@
 //! - manuel (défaut) : on appuie soi-même `--presses` fois en comptant
 //!   soi-même (par exemple 20 séries de 10), dans un jeu en plein écran, puis
 //!   dans un jeu lancé en administrateur ; l'essai s'arrête quand les deux
-//!   méthodes ont vu `--presses` appuis, ou après `--idle-stop` secondes sans
-//!   appui. Windows ne date pas finement les saisies : le délai absolu
+//!   méthodes ont vu `--presses` appuis, après `--idle-stop` secondes sans
+//!   appui, après `--first-press-timeout` secondes si aucun appui n'est vu
+//!   depuis le départ, ou sur Ctrl+C (récapitulatif et ligne JSON écrits
+//!   dans tous les cas). Windows ne date pas finement les saisies : le délai absolu
 //!   n'est pas mesurable dans ce mode (seul l'écart entre les deux méthodes
 //!   l'est) ;
 //! - `--inject N` : l'exemple poste lui-même N appuis (`SendInput`) et
@@ -43,7 +45,7 @@ fn main() -> anyhow::Result<()> {
 #[cfg(windows)]
 mod imp {
     use std::cell::RefCell;
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
     use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
 
@@ -52,6 +54,7 @@ mod imp {
     use windows::Win32::Graphics::Gdi::{
         GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
     };
+    use windows::Win32::System::Console::SetConsoleCtrlHandler;
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::System::SystemInformation::GetTickCount;
     use windows::Win32::System::Threading::{
@@ -69,11 +72,11 @@ mod imp {
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DispatchMessageW, GetForegroundWindow, GetMessageTime,
-        GetMessageW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, MSG, PostQuitMessage,
-        RI_KEY_BREAK, RegisterClassW, SetTimer, TranslateMessage, WINDOW_EX_STYLE, WM_INPUT,
-        WM_TIMER, WNDCLASSW, WS_OVERLAPPED,
+        GetMessageW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, MSG, PostMessageW,
+        PostQuitMessage, RI_KEY_BREAK, RegisterClassW, SetTimer, TranslateMessage, WINDOW_EX_STYLE,
+        WM_APP, WM_INPUT, WM_TIMER, WNDCLASSW, WS_OVERLAPPED,
     };
-    use windows::core::{PWSTR, w};
+    use windows::core::{BOOL, PWSTR, w};
 
     use crate::measure::{self, Stats, host_ns, json_bool, json_str};
 
@@ -154,6 +157,10 @@ mod imp {
         /// Mode manuel : fin de l'essai après N secondes sans appui suivi.
         #[arg(long, default_value_t = 15)]
         idle_stop: u64,
+        /// Mode manuel : fin de l'essai si aucun appui n'est vu dans les N
+        /// premières secondes (touche mal choisie, jeu qui avale tout).
+        #[arg(long, default_value_t = 120)]
+        first_press_timeout: u64,
         /// Fichier où ajouter la ligne JSON.
         #[arg(long)]
         out: Option<std::path::PathBuf>,
@@ -347,6 +354,36 @@ mod imp {
         static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
     }
 
+    /// Message posté à la fenêtre cachée par le gestionnaire de Ctrl+C.
+    const WM_QUIT_REQUEST: u32 = WM_APP + 1;
+
+    /// Fenêtre cachée, pour le gestionnaire de Ctrl+C : il tourne sur un fil
+    /// créé par le système et ne reçoit aucun contexte, d'où cet atomique
+    /// global (prototype jetable ; 0 tant que la fenêtre n'existe pas).
+    static QUIT_HWND: AtomicIsize = AtomicIsize::new(0);
+
+    /// Ctrl+C ou Ctrl+Pause : demande la fin propre de l'essai
+    /// (récapitulatif et ligne JSON) au lieu de tuer le processus. La
+    /// fermeture de la console n'est pas couverte : Windows termine le
+    /// processus dès que le gestionnaire rend la main.
+    unsafe extern "system" fn on_console_ctrl(_kind: u32) -> BOOL {
+        let hwnd = QUIT_HWND.load(Ordering::Acquire);
+        if hwnd == 0 {
+            return false.into();
+        }
+        // SAFETY: fenêtre créée par ce processus, vivante jusqu'à la fin de
+        // `main` ; poster un message est permis depuis n'importe quel fil.
+        let posted = unsafe {
+            PostMessageW(
+                Some(HWND(hwnd as *mut _)),
+                WM_QUIT_REQUEST,
+                WPARAM(0),
+                LPARAM(0),
+            )
+        };
+        posted.is_ok().into()
+    }
+
     // -----------------------------------------------------------------------
     // Raw Input
     // -----------------------------------------------------------------------
@@ -488,6 +525,9 @@ mod imp {
                 let idle = s.args.inject.is_none()
                     && s.last_press
                         .is_some_and(|t| t.elapsed() >= Duration::from_secs(s.args.idle_stop));
+                let never = s.args.inject.is_none()
+                    && s.last_press.is_none()
+                    && elapsed >= Duration::from_secs(s.args.first_press_timeout);
                 // Injection : on attend que les envois soient finis.
                 let inject_done = s.args.inject.is_some()
                     && s.stop.load(Ordering::Relaxed)
@@ -500,6 +540,11 @@ mod imp {
                     s.end = Some("tous les appuis vus".into());
                 } else if idle {
                     s.end = Some(format!("{} s sans appui", s.args.idle_stop));
+                } else if never {
+                    s.end = Some(format!(
+                        "aucun appui vu en {} s depuis le départ",
+                        s.args.first_press_timeout
+                    ));
                 } else if inject_done {
                     s.end = Some("injection terminée".into());
                 }
@@ -520,6 +565,18 @@ mod imp {
             }
             WM_TIMER => {
                 on_timer();
+                LRESULT(0)
+            }
+            WM_QUIT_REQUEST => {
+                STATE.with_borrow_mut(|state| {
+                    if let Some(s) = state.as_mut()
+                        && s.end.is_none()
+                    {
+                        s.end = Some("interrompu (Ctrl+C)".into());
+                    }
+                });
+                // SAFETY: termine la boucle de messages de ce fil.
+                unsafe { PostQuitMessage(0) };
                 LRESULT(0)
             }
             // SAFETY: traitement par défaut des autres messages.
@@ -729,6 +786,12 @@ mod imp {
                 hwndTarget: hwnd,
             },
         ];
+        QUIT_HWND.store(hwnd.0 as isize, Ordering::Release);
+        // SAFETY: gestionnaire `extern "system"` qui ne lit qu'un atomique et
+        // poste un message.
+        if let Err(e) = unsafe { SetConsoleCtrlHandler(Some(on_console_ctrl), true) } {
+            eprintln!("SetConsoleCtrlHandler a échoué ({e}) : Ctrl+C tuera sans récapitulatif.");
+        }
         // SAFETY: tableau de deux descripteurs complets visant notre fenêtre.
         let registered = unsafe {
             RegisterRawInputDevices(&devices, std::mem::size_of::<RAWINPUTDEVICE>() as u32)
@@ -777,7 +840,7 @@ mod imp {
             );
         } else if let Some(t) = target {
             println!(
-                "Suivi de {} : {} appuis attendus. Mode {}. Fin après {} s sans appui.",
+                "Suivi de {} : {} appuis attendus. Mode {}. Fin après {} s sans appui, ou {} s sans aucun appui depuis le départ ; Ctrl+C finit l'essai avec son récapitulatif.",
                 t.label(),
                 expected,
                 if args.inject.is_some() {
@@ -785,7 +848,8 @@ mod imp {
                 } else {
                     "manuel (comptez vos appuis)"
                 },
-                args.idle_stop
+                args.idle_stop,
+                args.first_press_timeout
             );
         }
         STATE.with_borrow_mut(|s| {

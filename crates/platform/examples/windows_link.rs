@@ -15,13 +15,15 @@
 //! - `click <lien>` : note l'heure, ouvre le lien par le shell
 //!   (`ShellExecuteW`, comme un clic) et attend la fenêtre de confirmation.
 //! - `page` : écrit une page HTML de liens et l'ouvre dans le navigateur.
-//! - `--unregister` : retire la clé du registre.
+//! - `--unregister` : retire la clé du registre et supprime les fichiers
+//!   temporaires (`%TEMP%\disvoice_t21_link.jsonl`,
+//!   `%TEMP%\disvoice_t21_links.html`).
 //!
 //! Le lien spécial `disvoice://t21-quit` ferme l'instance.
 //!
 //! ```text
 //! windows_link.exe
-//! windows_link.exe click "disvoice://example.org:7777?fp=<64 hex>"
+//! windows_link.exe click "disvoice://example.org:7777?fp=<64 hex>" --out t21.jsonl
 //! ```
 
 #[cfg(windows)]
@@ -83,11 +85,13 @@ mod imp {
     struct Args {
         #[command(subcommand)]
         command: Option<Command>,
-        /// Retire la clé `HKCU\Software\Classes\disvoice` et quitte.
+        /// Retire la clé `HKCU\Software\Classes\disvoice`, supprime les
+        /// fichiers temporaires du prototype et quitte.
         #[arg(long)]
         unregister: bool,
-        /// Fichier où ajouter les lignes JSON (instance principale).
-        #[arg(long)]
+        /// Fichier où ajouter les lignes JSON. Accepté avant ou après la
+        /// sous-commande (`--out f click …` comme `click … --out f`).
+        #[arg(long, global = true)]
         out: Option<PathBuf>,
     }
 
@@ -102,9 +106,6 @@ mod imp {
             /// Attente maximale, en secondes.
             #[arg(long, default_value_t = 10)]
             timeout: u64,
-            /// Fichier où ajouter la ligne JSON.
-            #[arg(long = "out", id = "click_out")]
-            out: Option<PathBuf>,
         },
         /// Écrit une page HTML de liens et l'ouvre dans le navigateur.
         Page,
@@ -112,6 +113,22 @@ mod imp {
 
     fn link_log() -> PathBuf {
         std::env::temp_dir().join("disvoice_t21_link.jsonl")
+    }
+
+    fn links_page() -> PathBuf {
+        std::env::temp_dir().join("disvoice_t21_links.html")
+    }
+
+    /// Supprime les fichiers temporaires du prototype (journal des liens,
+    /// page de liens) ; un fichier absent n'est pas une erreur.
+    fn remove_temp_files() {
+        for path in [link_log(), links_page()] {
+            match std::fs::remove_file(&path) {
+                Ok(()) => println!("supprimé : {}", path.display()),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => eprintln!("suppression de {} : {e}", path.display()),
+            }
+        }
     }
 
     fn append(path: &Path, line: &str) {
@@ -460,8 +477,11 @@ mod imp {
             json_opt(received_to_shown),
         );
         append(&link_log(), &line);
+        // Pas le critère : l'origine est la création du processus lancé par
+        // le shell, donc le temps du shell avant elle n'est pas compté. Le
+        // critère est le délai clic → fenêtre que mesure `click`.
         println!(
-            "lien {} ({}) : processus lancé par le lien → fenêtre dessinée {} ms (critère < 2000 ms) ; envoi → réception {} ms ; réception → fenêtre {} ms",
+            "lien {} ({}) : processus lancé par le lien → fenêtre dessinée {} ms (sans le temps du shell, pas le critère : voir la sortie de `click`) ; envoi → réception {} ms ; réception → fenêtre {} ms",
             item.url,
             if item.cold {
                 "à froid, aucune instance"
@@ -473,7 +493,7 @@ mod imp {
             measure::text_opt(received_to_shown, "")
         );
         let json = format!(
-            "{{\"test\":\"link_instance\",\"machine\":{},\"record\":{line}}}",
+            "{{\"test\":\"link_instance\",\"criterion\":false,\"machine\":{},\"record\":{line}}}",
             json_str(&measure::machine())
         );
         measure::emit_json(&json, out);
@@ -631,7 +651,7 @@ mod imp {
                 "non mesuré : pas de fenêtre de confirmation en {timeout} s (schéma inscrit ? lancer d'abord windows_link.exe sans argument)"
             );
             let json = format!(
-                "{{\"test\":\"link\",\"machine\":{},\"measured\":false,\"url\":{},\"app_was_running\":{running}}}",
+                "{{\"test\":\"link\",\"criterion\":true,\"machine\":{},\"measured\":false,\"url\":{},\"app_was_running\":{running}}}",
                 json_str(&machine),
                 json_str(url)
             );
@@ -662,7 +682,7 @@ mod imp {
             measure::text_opt(process_to_window, "")
         );
         let json = format!(
-            "{{\"test\":\"link\",\"machine\":{},\"measured\":true,\"url\":{},\"app_was_running\":{running},\"click_to_window_ms\":{},\"click_to_process_ms\":{},\"process_to_window_ms\":{},\"record\":{line}}}",
+            "{{\"test\":\"link\",\"criterion\":true,\"machine\":{},\"measured\":true,\"url\":{},\"app_was_running\":{running},\"click_to_window_ms\":{},\"click_to_process_ms\":{},\"process_to_window_ms\":{},\"record\":{line}}}",
             json_str(&machine),
             json_str(url),
             json_opt(click_to_window),
@@ -675,7 +695,7 @@ mod imp {
 
     fn page() -> anyhow::Result<()> {
         let fp = "ab".repeat(32);
-        let path = std::env::temp_dir().join("disvoice_t21_links.html");
+        let path = links_page();
         let html = format!(
             "<!doctype html><meta charset=\"utf-8\"><title>Disvoice T21</title>\
              <h1>Liens Disvoice (prototype T21)</h1>\
@@ -694,13 +714,14 @@ mod imp {
         let launched = measure::now_filetime();
         let args = Args::parse();
         if args.unregister {
+            remove_temp_files();
             unregister()?;
             println!("clé HKCU\\{KEY} retirée.");
             return Ok(());
         }
         match args.command {
-            Some(Command::Click { url, timeout, out }) => {
-                return click(&url, timeout, out.as_deref());
+            Some(Command::Click { url, timeout }) => {
+                return click(&url, timeout, args.out.as_deref());
             }
             Some(Command::Page) => return page(),
             Some(Command::Open { url }) => match take_mutex()? {

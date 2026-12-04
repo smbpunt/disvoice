@@ -9,6 +9,7 @@
 
 #![allow(dead_code)]
 
+use std::mem::ManuallyDrop;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
@@ -42,7 +43,7 @@ const REF_OFFSET_HZ: f64 = 37.0;
 pub const PRESENT_CONTRAST_DB: f64 = 20.0;
 /// … et −80 dBFS.
 const PRESENT_FLOOR_DB: f64 = -80.0;
-/// Fréquence du son capturé (conversion par le système, AUTOCONVERTPCM).
+/// Fréquence du son capturé (format demandé à `Initialize`).
 pub const CAPTURE_RATE: u32 = 48_000;
 
 fn db(amplitude: f64) -> f64 {
@@ -273,10 +274,16 @@ fn activate_process_loopback(pid: u32, include: bool) -> anyhow::Result<IAudioCl
             },
         },
     });
-    let mut prop = Box::new(PROPVARIANT::default());
+    // `ManuallyDrop` : `windows` 0.62.2 implémente `Drop for PROPVARIANT`
+    // par `PropVariantClear`, qui libérerait `pBlobData` avec
+    // `CoTaskMemFree` alors qu'il pointe sur le `Box` `params` (double
+    // libération). Le PROPVARIANT n'est donc jamais « vidé » : seul le `Box`
+    // qui le contient est libéré.
+    let mut prop = Box::new(ManuallyDrop::new(PROPVARIANT::default()));
     // SAFETY: PROPVARIANT de type VT_BLOB qui pointe sur `params`, vivant
     // jusqu'à la fin de l'activation (on attend sa fin plus bas). Le blob
-    // n'appartient pas au PROPVARIANT : pas de `PropVariantClear`.
+    // n'appartient pas au PROPVARIANT, et `ManuallyDrop` empêche
+    // `PropVariantClear` de le libérer.
     unsafe {
         let inner = &mut *prop.Anonymous.Anonymous;
         inner.vt = VT_BLOB;
@@ -299,7 +306,7 @@ fn activate_process_loopback(pid: u32, include: bool) -> anyhow::Result<IAudioCl
         let operation = ActivateAudioInterfaceAsync(
             VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK,
             &IAudioClient::IID,
-            Some(&*prop),
+            Some(&**prop),
             &handler,
         )
         .context("ActivateAudioInterfaceAsync")?;
@@ -357,10 +364,12 @@ pub fn spawn_loopback(
                     cbSize: 0,
                 };
                 // Bouclage par processus : drapeaux du modèle de Microsoft
-                // (« ApplicationLoopback »), sans conversion demandée ;
-                // sortie entière : conversion par le système vers ce
-                // format. L'autre jeu de drapeaux est essayé si le premier
-                // est refusé.
+                // (« ApplicationLoopback »), sans AUTOCONVERTPCM ; le
+                // périphérique virtuel accepte d'ordinaire le format PCM
+                // demandé tel quel. Sortie entière : AUTOCONVERTPCM, car le
+                // format de mixage (souvent float 32 bits) diffère de ce PCM
+                // 16 bits et serait refusé sans conversion. L'autre jeu de
+                // drapeaux est essayé si le premier est refusé.
                 let plain = AUDCLNT_STREAMFLAGS_LOOPBACK;
                 let convert = AUDCLNT_STREAMFLAGS_LOOPBACK
                     | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM
@@ -470,6 +479,16 @@ pub fn witness_file(parent_pid: u32) -> std::path::PathBuf {
     std::env::temp_dir().join(format!("disvoice_t21_witness_{parent_pid}.txt"))
 }
 
+/// Supprime le fichier du témoin (fin de la capture) ; absent : rien à faire.
+pub fn remove_witness_file(parent_pid: u32) {
+    let path = witness_file(parent_pid);
+    match std::fs::remove_file(&path) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => eprintln!("suppression de {} : {e}", path.display()),
+    }
+}
+
 /// Trames jouées par le témoin, lues dans son fichier.
 pub fn witness_frames(parent_pid: u32) -> Option<u64> {
     std::fs::read_to_string(witness_file(parent_pid))
@@ -505,15 +524,23 @@ pub fn run_witness(
     let started = std::time::Instant::now();
     while started.elapsed() < Duration::from_secs(seconds) {
         std::thread::sleep(Duration::from_millis(500));
-        if let Some(path) = &file {
-            let _ = std::fs::write(path, frames.load(Ordering::Relaxed).to_string());
-        }
+        // Parent terminé : il a lu le compte (ou ne le lira plus).
         // SAFETY: attente nulle sur un handle valide.
         if let Some(h) = parent
             && unsafe { WaitForSingleObject(h, 0) } == WAIT_OBJECT_0
         {
             break;
         }
+        if let Some(path) = &file {
+            let _ = std::fs::write(path, frames.load(Ordering::Relaxed).to_string());
+        }
+    }
+    // Fichier supprimé à toute sortie (parent fini, délai écoulé, parent
+    // illisible) : le parent le supprime aussi après lecture, mais une
+    // écriture de ce fil a pu suivre. Le délai (`--duration` + 120 s) laisse
+    // au parent le temps de lire avant.
+    if let Some(path) = &file {
+        let _ = std::fs::remove_file(path);
     }
     if let Some(h) = parent {
         // SAFETY: handle ouvert plus haut.

@@ -14,6 +14,22 @@ pub struct SliceCounts {
     pub other: u32,
     /// En-tête de tranche illisible.
     pub unparsed: u32,
+    /// Images encodées où aucune tranche n'a été trouvée (flux pas en
+    /// Annex B, ou NAL d'un autre type seulement).
+    pub frames_without_slice: u32,
+}
+
+/// Absence d'images B : prouvée seulement si chaque image encodée a été lue.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BFrames {
+    /// Au moins une tranche B vue.
+    Present,
+    /// Aucune tranche B, et le flux a été lu en entier : I + P ≥ images
+    /// encodées, aucune tranche illisible, aucune image sans tranche.
+    Absent,
+    /// Aucune tranche B vue, mais le flux n'a pas été lu en entier : rien
+    /// n'est prouvé (un « B : 0 » d'un flux illisible ne vaut rien).
+    NotProven,
 }
 
 impl SliceCounts {
@@ -23,6 +39,53 @@ impl SliceCounts {
         self.b += other.b;
         self.other += other.other;
         self.unparsed += other.unparsed;
+        self.frames_without_slice += other.frames_without_slice;
+    }
+
+    /// Verdict sur les images B pour `encoded` images encodées.
+    pub fn b_frames(&self, encoded: u64) -> BFrames {
+        if self.b > 0 {
+            BFrames::Present
+        } else if encoded > 0
+            && self.unparsed == 0
+            && self.frames_without_slice == 0
+            && u64::from(self.i) + u64::from(self.p) >= encoded
+        {
+            BFrames::Absent
+        } else {
+            BFrames::NotProven
+        }
+    }
+
+    /// Ligne de récapitulatif (console).
+    pub fn text(&self, encoded: u64) -> String {
+        let verdict = match self.b_frames(encoded) {
+            BFrames::Present => "IMAGES B PRÉSENTES".to_string(),
+            BFrames::Absent => "sans images B (prouvé : chaque image encodée a été lue)".into(),
+            BFrames::NotProven => format!(
+                "sans images B NON PROUVÉ (I + P = {} pour {encoded} images encodées, {} illisibles, {} images sans tranche)",
+                u64::from(self.i) + u64::from(self.p),
+                self.unparsed,
+                self.frames_without_slice
+            ),
+        };
+        format!(
+            "tranches : I {}, P {}, B {}, autres {}, illisibles {}, images sans tranche {} — {verdict}",
+            self.i, self.p, self.b, self.other, self.unparsed, self.frames_without_slice
+        )
+    }
+
+    /// Objet JSON (`b_frames` : `"absent"`, `"present"` ou `"not_proven"`).
+    pub fn json(&self, encoded: u64) -> String {
+        let verdict = match self.b_frames(encoded) {
+            BFrames::Present => "present",
+            BFrames::Absent => "absent",
+            BFrames::NotProven => "not_proven",
+        };
+        format!(
+            "{{\"i\":{},\"p\":{},\"b\":{},\"other\":{},\"unparsed\":{},\"frames_without_slice\":{},\"b_frames\":\"{verdict}\"}}",
+            self.i, self.p, self.b, self.other, self.unparsed, self.frames_without_slice
+        )
     }
 }
 
@@ -98,7 +161,9 @@ impl Bits {
     }
 }
 
-/// Image IDR présente, SPS présent, et types des tranches.
+/// Image IDR présente, SPS présent, et types des tranches. `data` est une
+/// image encodée : si aucune tranche n'y est trouvée, elle est comptée dans
+/// `frames_without_slice`.
 pub fn analyse(data: &[u8]) -> (bool, bool, SliceCounts) {
     let mut counts = SliceCounts::default();
     let mut idr = false;
@@ -123,6 +188,9 @@ pub fn analyse(data: &[u8]) -> (bool, bool, SliceCounts) {
             Some(_) => counts.other += 1,
             None => counts.unparsed += 1,
         }
+    }
+    if counts.i + counts.p + counts.b + counts.other + counts.unparsed == 0 {
+        counts.frames_without_slice = 1;
     }
     (idr, sps, counts)
 }

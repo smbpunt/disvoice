@@ -1,5 +1,5 @@
 //! Mesures communes aux exemples T21 (jetable) : horloge haute résolution
-//! (QPC), temps processeur du processus et d'un fil, mémoire, version de
+//! (QPC), temps processeur du processus (et ses cycles) et d'un fil, mémoire, version de
 //! Windows, cartes graphiques, centiles et ligne `T21_JSON`.
 //!
 //! Aucune valeur n'est inventée : un relevé qui échoue donne `None`, affiché
@@ -76,6 +76,95 @@ pub fn process_cpu_time() -> Option<Duration> {
     Some(Duration::from_nanos(
         (filetime_ticks(k) + filetime_ticks(u)) * 100,
     ))
+}
+
+/// Cycles processeur consommés par le processus (`QueryProcessCycleTime`),
+/// relevés à chaque changement de contexte : pas d'échantillonnage à
+/// l'horloge système comme `GetProcessTimes`.
+pub fn process_cycles() -> Option<u64> {
+    let mut cycles = 0u64;
+    // SAFETY: pseudo-handle du processus courant ; écrit un entier.
+    unsafe {
+        windows::Win32::System::WindowsProgramming::QueryProcessCycleTime(
+            GetCurrentProcess(),
+            &mut cycles,
+        )
+    }
+    .ok()?;
+    Some(cycles)
+}
+
+/// Fréquence nominale du premier processeur (`~MHz` du registre).
+pub fn cpu_mhz() -> Option<u32> {
+    reg_dword("HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", "~MHz")
+}
+
+/// Relevé du processeur du processus : temps (`GetProcessTimes`) et cycles
+/// (`QueryProcessCycleTime`), pris ensemble.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct CpuSample {
+    pub time: Option<Duration>,
+    pub cycles: Option<u64>,
+}
+
+impl CpuSample {
+    pub fn now() -> Self {
+        Self {
+            time: process_cpu_time(),
+            cycles: process_cycles(),
+        }
+    }
+
+    /// Consommation depuis `start`.
+    pub fn since(&self, start: &CpuSample) -> CpuUsage {
+        CpuUsage {
+            seconds: start
+                .time
+                .zip(self.time)
+                .map(|(a, b)| b.saturating_sub(a).as_secs_f64()),
+            cycles: start
+                .cycles
+                .zip(self.cycles)
+                .map(|(a, b)| b.saturating_sub(a)),
+        }
+    }
+}
+
+/// Consommation du processus entre deux relevés.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct CpuUsage {
+    /// Temps processeur (noyau + utilisateur), en secondes.
+    pub seconds: Option<f64>,
+    /// Cycles processeur.
+    pub cycles: Option<u64>,
+}
+
+impl CpuUsage {
+    /// Cycles par seconde écoulée, en milliards (Gcycles/s). Pas converti
+    /// en pourcentage : Microsoft déconseille de convertir les cycles en
+    /// temps (fréquence variable). À comparer à `cpu_mhz` à titre indicatif.
+    pub fn gcycles_per_s(&self, elapsed: f64) -> Option<f64> {
+        self.cycles.map(|c| c as f64 / elapsed / 1e9)
+    }
+
+    /// Texte des cycles pour le récapitulatif.
+    pub fn cycles_text(&self, elapsed: f64) -> String {
+        format!(
+            "cycles (QueryProcessCycleTime) : {} Gcycles/s, fréquence nominale {} (indicatif : Microsoft déconseille de convertir les cycles en temps)",
+            text_opt(self.gcycles_per_s(elapsed), ""),
+            cpu_mhz().map_or("non lue".into(), |m| format!("{m} MHz"))
+        )
+    }
+
+    /// Champs JSON des cycles (sans accolades) : `"cpu_cycles":…,…`.
+    pub fn cycles_json(&self, elapsed: f64) -> String {
+        format!(
+            "\"cpu_cycles\":{},\"cpu_gcycles_per_s\":{},\"cpu_mhz_nominal\":{}",
+            self.cycles.map_or("null".into(), |c| c.to_string()),
+            json_opt(self.gcycles_per_s(elapsed)),
+            cpu_mhz().map_or("null".into(), |m| m.to_string())
+        )
+    }
 }
 
 /// Heure de création du processus, en unités de 100 ns depuis 1601 (UTC).

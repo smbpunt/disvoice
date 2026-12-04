@@ -105,6 +105,32 @@ jobs:
           $features = if ($env:FEATURES) { @("--features", $env:FEATURES) } else { @() }
           cargo build --release --locked -p $env:PACKAGE --example $env:EXAMPLE @features
 
+      # Artefact publié avant le contrôle de lancement : un échec du contrôle
+      # sur le runner (Media Foundation absent, pas de GPU) ne doit pas priver
+      # des exécutables à essayer sur une vraie machine.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.example }}-windows
+          path: target/release/examples/${{ matrix.example }}.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      # Windows Server n'a pas Media Foundation par défaut : sans lui,
+      # windows_codec et windows_capture ne se chargent pas (code
+      # -1073741515, DLL absente). Tolérant : si l'installation échoue, le
+      # contrôle qui suit le dira.
+      - name: Media Foundation (Windows Server)
+        if: matrix.example == 'windows_codec' || matrix.example == 'windows_capture'
+        continue-on-error: true
+        run: |
+          $f = Get-WindowsFeature -Name Server-Media-Foundation
+          if (-not $f.Installed) {
+            $r = Install-WindowsFeature -Name Server-Media-Foundation
+            "Server-Media-Foundation : succès $($r.Success), redémarrage demandé $($r.RestartNeeded)"
+          } else {
+            "Server-Media-Foundation déjà installé"
+          }
+
       # Comme dans release.yml : manifeste Common Controls v6 embarqué pour
       # les exe GPUI (sinon le chargeur refuse l'exe), puis `--help` avec un
       # délai maximal (une erreur du chargeur peut ouvrir une boîte
@@ -130,9 +156,3 @@ jobs:
           Get-Content $out
           if ($p.ExitCode -ne 0) { "::error::$env:EXAMPLE.exe --help a échoué ($($p.ExitCode))"; exit 1 }
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ matrix.example }}-windows
-          path: target/release/examples/${{ matrix.example }}.exe
-          if-no-files-found: error
-          retention-days: 30

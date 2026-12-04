@@ -860,49 +860,86 @@ impl EncodeState {
         }
     }
 
+    /// Encode une image (MFT synchrone), puis vide les sorties prêtes.
+    fn encode_sync(&mut self, frame: InputFrame, sink: &mut dyn FnMut(EncoderEvent)) {
+        let id = frame.id;
+        let result = match self.feed(frame) {
+            // Sorties en attente : on les vide, puis on renvoie la même
+            // image une fois.
+            Ok(Fed::NotAccepting(frame)) => {
+                self.drain_outputs(sink);
+                self.feed(frame)
+            }
+            other => other,
+        };
+        match result {
+            Ok(Fed::Accepted) => {}
+            Ok(Fed::NotAccepting(_)) => {
+                sink(EncoderEvent::Dropped { id, by_mft: false });
+            }
+            Err(e) => {
+                sink(EncoderEvent::Error(format!("image {id} : {e:#}")));
+                sink(EncoderEvent::Dropped { id, by_mft: false });
+            }
+        }
+        self.drain_outputs(sink);
+    }
+
+    /// MFT synchrone (encodeur logiciel) : la file d'entrée est bornée
+    /// comme en asynchrone. Un encodeur plus lent que la capture voit ses
+    /// images les plus anciennes jetées (comptées « file de l'encodeur »)
+    /// au lieu de s'accumuler sans fin dans le canal.
     fn run_sync(&mut self, rx: &Receiver<Msg>, sink: &mut dyn FnMut(EncoderEvent)) {
-        while let Ok(msg) = rx.recv() {
-            match msg {
-                Msg::Frame(frame) => {
-                    let id = frame.id;
-                    let result = match self.feed(frame) {
-                        // Sorties en attente : on les vide, puis on renvoie
-                        // la même image une fois.
-                        Ok(Fed::NotAccepting(frame)) => {
-                            self.drain_outputs(sink);
-                            self.feed(frame)
-                        }
-                        other => other,
-                    };
-                    match result {
-                        Ok(Fed::Accepted) => {}
-                        Ok(Fed::NotAccepting(_)) => {
-                            sink(EncoderEvent::Dropped { id, by_mft: false });
-                        }
-                        Err(e) => {
-                            sink(EncoderEvent::Error(format!("image {id} : {e:#}")));
-                            sink(EncoderEvent::Dropped { id, by_mft: false });
-                        }
-                    }
-                    self.drain_outputs(sink);
+        let mut queue: VecDeque<InputFrame> = VecDeque::new();
+        loop {
+            // Attente seulement si rien n'est en file ; sinon on relève ce
+            // qui est arrivé pendant l'encodage précédent.
+            let first = if queue.is_empty() {
+                match rx.recv() {
+                    Ok(m) => Some(m),
+                    Err(_) => return,
                 }
-                Msg::Stop => {
-                    // SAFETY: fin de flux puis vidage d'un MFT vivant.
-                    unsafe {
-                        let _ = self
-                            .mft
-                            .transform
-                            .ProcessMessage(MFT_MESSAGE_NOTIFY_END_OF_STREAM, 0);
-                        let _ = self
-                            .mft
-                            .transform
-                            .ProcessMessage(MFT_MESSAGE_COMMAND_DRAIN, 0);
-                    }
-                    self.drain_outputs(sink);
-                    self.stats.drain_complete = true;
-                    return;
+            } else {
+                None
+            };
+            let mut stop = false;
+            for msg in first.into_iter().chain(rx.try_iter()) {
+                match msg {
+                    Msg::Frame(frame) => queue.push_back(frame),
+                    Msg::Stop => stop = true,
+                    Msg::Event(_) | Msg::EventsEnded(_) => {}
                 }
-                Msg::Event(_) | Msg::EventsEnded(_) => {}
+            }
+            while queue.len() > MAX_QUEUE {
+                if let Some(old) = queue.pop_front() {
+                    sink(EncoderEvent::Dropped {
+                        id: old.id,
+                        by_mft: false,
+                    });
+                }
+            }
+            self.stats.max_queue = self.stats.max_queue.max(queue.len());
+            if stop {
+                while let Some(frame) = queue.pop_front() {
+                    self.encode_sync(frame, sink);
+                }
+                // SAFETY: fin de flux puis vidage d'un MFT vivant.
+                unsafe {
+                    let _ = self
+                        .mft
+                        .transform
+                        .ProcessMessage(MFT_MESSAGE_NOTIFY_END_OF_STREAM, 0);
+                    let _ = self
+                        .mft
+                        .transform
+                        .ProcessMessage(MFT_MESSAGE_COMMAND_DRAIN, 0);
+                }
+                self.drain_outputs(sink);
+                self.stats.drain_complete = true;
+                return;
+            }
+            if let Some(frame) = queue.pop_front() {
+                self.encode_sync(frame, sink);
             }
         }
     }

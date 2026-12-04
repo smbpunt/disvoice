@@ -501,7 +501,7 @@ mod imp {
         );
 
         // Début de la mesure : encodeur prêt (sa création n'est pas comptée).
-        let cpu_start = measure::process_cpu_time();
+        let cpu_start = measure::CpuSample::now();
         let started = Instant::now();
         let producer_thread = {
             let args = args.clone();
@@ -536,7 +536,7 @@ mod imp {
             }
         }
         let elapsed = started.elapsed().as_secs_f64();
-        let cpu_end = measure::process_cpu_time();
+        let cpu_end = measure::CpuSample::now();
         let memory = measure::process_memory();
         shared.stop.store(true, Ordering::Relaxed);
         let encoder = producer_thread
@@ -562,9 +562,7 @@ mod imp {
             bitrate_bps,
             shared: &shared,
             elapsed,
-            cpu: cpu_start
-                .zip(cpu_end)
-                .map(|(a, b)| b.saturating_sub(a).as_secs_f64()),
+            cpu: cpu_end.since(&cpu_start),
             memory,
             info: &info,
             gpu_input,
@@ -580,7 +578,7 @@ mod imp {
         bitrate_bps: u32,
         shared: &'a Shared,
         elapsed: f64,
-        cpu: Option<f64>,
+        cpu: measure::CpuUsage,
         memory: Option<(u64, u64)>,
         info: &'a EncoderInfo,
         gpu_input: bool,
@@ -625,10 +623,11 @@ mod imp {
         let upload = thread_ok.then(|| load(&c.upload_cpu_us) as f64 / 1e6);
         let pct = |secs: f64| secs / elapsed * 100.0;
         let cores = std::thread::available_parallelism().map_or(1, |n| n.get()) as f64;
-        let cpu_pct = r.cpu.map(pct);
-        let cpu_wo_gen = r.cpu.zip(generation).map(|(a, g)| pct(a - g));
+        let cpu_pct = r.cpu.seconds.map(pct);
+        let cpu_wo_gen = r.cpu.seconds.zip(generation).map(|(a, g)| pct(a - g));
         let cpu_wo_gen_upload = r
             .cpu
+            .seconds
             .zip(generation)
             .zip(upload)
             .map(|((a, g), u)| pct(a - g - u));
@@ -721,12 +720,8 @@ mod imp {
             args.fps
         );
         println!(
-            "tranches : I {}, P {}, B {}, autres {}, illisibles {} ; images clés {} (IDR {})",
-            slices.i,
-            slices.p,
-            slices.b,
-            slices.other,
-            slices.unparsed,
+            "{} ; images clés {} (IDR {})",
+            slices.text(encoded),
             load(&c.keyframes),
             load(&c.idr)
         );
@@ -745,6 +740,7 @@ mod imp {
             text_opt(cpu_wo_gen, ""),
             text_opt(cpu_wo_gen_upload, "")
         );
+        println!("  {}", r.cpu.cycles_text(elapsed));
         println!(
             "  ({})",
             if args.encode_only {
@@ -792,9 +788,9 @@ mod imp {
                 "\"upload_errors\":{},\"decoded\":{},\"decoded_verified\":{},\"decoded_wrong\":{},\"decode_errors\":{},",
                 "\"decoded_out_of_order\":{},\"chroma_ok\":{},\"chroma_bad\":{},\"lost\":{},\"producer_late\":{},",
                 "\"expected\":{},\"fps_decoded\":{:.2},",
-                "\"slices\":{{\"i\":{},\"p\":{},\"b\":{},\"other\":{},\"unparsed\":{}}},\"keyframes\":{},\"idr\":{},",
+                "\"slices\":{},\"keyframes\":{},\"idr\":{},",
                 "\"kbps_real\":{:.0},\"encode_latency\":{},\"decode_latency\":{},\"total_latency\":{},",
-                "\"cpu_pct_one_core\":{},\"cpu_pct_without_generation\":{},\"cpu_pct_without_generation_upload\":{},",
+                "\"cpu_pct_one_core\":{},\"cpu_pct_machine\":{},\"cores\":{},\"cpu_pct_without_generation\":{},\"cpu_pct_without_generation_upload\":{},{},",
                 "\"memory_ws_bytes\":{},\"memory_private_bytes\":{},\"first_error\":{}}}"
             ),
             args.encode_only,
@@ -850,11 +846,7 @@ mod imp {
             load(&c.producer_late),
             expected,
             fps_real,
-            slices.i,
-            slices.p,
-            slices.b,
-            slices.other,
-            slices.unparsed,
+            slices.json(encoded),
             load(&c.keyframes),
             load(&c.idr),
             kbps,
@@ -862,8 +854,11 @@ mod imp {
             decode.json(),
             total.json(),
             json_opt(cpu_pct),
+            json_opt(cpu_pct.map(|p| p / cores)),
+            cores,
             json_opt(cpu_wo_gen),
             json_opt(cpu_wo_gen_upload),
+            r.cpu.cycles_json(elapsed),
             r.memory.map_or("null".into(), |m| m.0.to_string()),
             r.memory.map_or("null".into(), |m| m.1.to_string()),
             first_error.as_deref().map_or("null".into(), json_str),

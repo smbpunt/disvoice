@@ -2,7 +2,8 @@
 //! en boucle locale, son compris.
 //!
 //! Chaîne : écran ou fenêtre choisi dans une liste construite à la main
-//! (`--list`, puis `--monitor N` ou `--window N`) → Windows.Graphics.Capture
+//! (`--list`, puis `--monitor N`, `--window-title <texte>`, `--window-pid
+//! <pid>` ou `--window N`) → Windows.Graphics.Capture
 //! (BGRA, curseur visible) → processeur vidéo du GPU (BGRA → NV12, 1080p,
 //! proportions gardées) → encodeur Media Foundation H.264 sans images B
 //! (matériel d'abord, logiciel sinon) → octets Annex B → décodeur H.264 de
@@ -112,11 +113,21 @@ mod imp {
         #[arg(long)]
         list: bool,
         /// Écran à partager (numéro de `--list`).
-        #[arg(long, conflicts_with = "window")]
+        #[arg(long, conflicts_with_all = ["window", "window_title", "window_pid"])]
         monitor: Option<usize>,
-        /// Fenêtre à partager (numéro de `--list`).
-        #[arg(long)]
+        /// Fenêtre à partager (numéro de `--list`, qui peut changer d'un
+        /// lancement à l'autre : préférer `--window-title` ou `--window-pid`).
+        #[arg(long, conflicts_with_all = ["window_title", "window_pid"])]
         window: Option<usize>,
+        /// Fenêtre à partager : sous-chaîne de son titre (sans tenir compte
+        /// de la casse) ; doit désigner une seule fenêtre de `--list`.
+        #[arg(long)]
+        window_title: Option<String>,
+        /// Fenêtre à partager : processus propriétaire (pid de `--list`) ;
+        /// combinable avec `--window-title` si le processus a plusieurs
+        /// fenêtres.
+        #[arg(long)]
+        window_pid: Option<u32>,
         /// Images par seconde (30 ou 60).
         #[arg(long, default_value_t = 30)]
         fps: u32,
@@ -523,13 +534,50 @@ mod imp {
         }
     }
 
+    /// Fenêtre désignée par une sous-chaîne du titre et/ou un pid : une
+    /// seule doit correspondre.
+    fn find_window<'a>(
+        windows: &'a [sources::Window],
+        title: Option<&str>,
+        pid: Option<u32>,
+    ) -> anyhow::Result<&'a sources::Window> {
+        let needle = title.map(str::to_lowercase);
+        let matches: Vec<&sources::Window> = windows
+            .iter()
+            .filter(|w| pid.is_none_or(|p| w.pid == p))
+            .filter(|w| {
+                needle
+                    .as_deref()
+                    .is_none_or(|n| w.title.to_lowercase().contains(n))
+            })
+            .collect();
+        match matches.as_slice() {
+            [one] => Ok(one),
+            [] => anyhow::bail!(
+                "aucune fenêtre ne correspond (titre {title:?}, pid {pid:?}) : voir --list"
+            ),
+            many => anyhow::bail!(
+                "{} fenêtres correspondent (titre {title:?}, pid {pid:?}), préciser : {}",
+                many.len(),
+                many.iter()
+                    .map(|w| format!("« {} » (pid {})", w.title, w.pid))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        }
+    }
+
     fn choose(args: &Args) -> anyhow::Result<Option<Chosen>> {
         let monitors = sources::monitors();
         let windows = sources::windows();
-        if args.list || (args.monitor.is_none() && args.window.is_none()) {
+        let by_window =
+            args.window.is_some() || args.window_title.is_some() || args.window_pid.is_some();
+        if args.list || (args.monitor.is_none() && !by_window) {
             print_list(&monitors, &windows);
             if !args.list {
-                println!("\nChoisir avec --monitor N ou --window N.");
+                println!(
+                    "\nChoisir avec --monitor N, --window-title <texte>, --window-pid <pid> ou --window N."
+                );
             }
             return Ok(None);
         }
@@ -550,11 +598,13 @@ mod imp {
                 window_pid: None,
             }));
         }
-        let n = args.window.unwrap_or(0);
-        let w = n
-            .checked_sub(1)
-            .and_then(|i| windows.get(i))
-            .ok_or_else(|| anyhow::anyhow!("fenêtre {n} absente de la liste (--list)"))?;
+        let w = match args.window {
+            Some(n) => n
+                .checked_sub(1)
+                .and_then(|i| windows.get(i))
+                .ok_or_else(|| anyhow::anyhow!("fenêtre {n} absente de la liste (--list)"))?,
+            None => find_window(&windows, args.window_title.as_deref(), args.window_pid)?,
+        };
         Ok(Some(Chosen {
             label: format!("fenêtre « {} » — {} (pid {})", w.title, w.exe, w.pid),
             target: Target::Window(w.hwnd),
@@ -567,6 +617,8 @@ mod imp {
         args: Args,
         shared: Arc<Shared>,
         source: String,
+        /// Processus de la fenêtre partagée (`None` pour un écran).
+        source_pid: Option<u32>,
         adapter: String,
         info: EncoderInfo,
         gpu_input: bool,
@@ -575,7 +627,7 @@ mod imp {
         audio_status: String,
         witness: String,
         started: Instant,
-        cpu_start: Option<Duration>,
+        cpu_start: measure::CpuSample,
         memory_start: Option<(u64, u64)>,
         capture_stop: Option<mpsc::Sender<()>>,
         capture_done: Option<mpsc::Receiver<()>>,
@@ -858,7 +910,10 @@ mod imp {
             // processus.
             let (cap_gpu, target) =
                 unsafe { (SendCom::new(gpu.clone()), SendCom::new(chosen.target)) };
-            let interval = 10_000_000 / i64::from(args.fps);
+            // Demi-période : le système ne livre une image que si l'écran a
+            // changé, au plus une par intervalle ; à une période pleine, la
+            // gigue fait sauter des images. Le rythme est tenu par `on_frame`.
+            let interval = 10_000_000 / i64::from(args.fps) / 2;
             std::thread::Builder::new()
                 .name("capture".into())
                 .spawn(move || {
@@ -906,13 +961,14 @@ mod imp {
 
         // Début de la mesure.
         let memory_start = measure::process_memory();
-        let cpu_start = measure::process_cpu_time();
+        let cpu_start = measure::CpuSample::now();
         let started = Instant::now();
         shared.measuring.store(true, Ordering::Release);
         let run = Arc::new(Mutex::new(Run {
             args,
             shared,
             source: chosen.label,
+            source_pid: chosen.window_pid,
             adapter,
             info,
             gpu_input,
@@ -1109,7 +1165,7 @@ mod imp {
         r.finished = true;
         // Relevés de fin avant tout arrêt.
         let elapsed = r.started.elapsed().as_secs_f64();
-        let cpu_end = measure::process_cpu_time();
+        let cpu_end = measure::CpuSample::now();
         let memory_end = measure::process_memory();
         r.shared.stop.store(true, Ordering::Relaxed);
         if let Some(stop) = r.capture_stop.take() {
@@ -1139,10 +1195,7 @@ mod imp {
             (Some(video), Some(cx)) => Some(video.read(cx).replaced_unrendered),
             _ => None,
         };
-        let cpu = r
-            .cpu_start
-            .zip(cpu_end)
-            .map(|(a, b)| b.saturating_sub(a).as_secs_f64());
+        let cpu = cpu_end.since(&r.cpu_start);
         report(
             &r,
             reason,
@@ -1212,7 +1265,7 @@ mod imp {
         r: &Run,
         reason: &str,
         elapsed: f64,
-        cpu: Option<f64>,
+        cpu: measure::CpuUsage,
         memory_end: Option<(u64, u64)>,
         enc_stats: Option<EncoderStats>,
         decoder: Option<DecoderSummary>,
@@ -1257,11 +1310,20 @@ mod imp {
                 .unwrap_or_default(),
         );
         let cores = std::thread::available_parallelism().map_or(1, |n| n.get()) as f64;
-        let cpu_pct = cpu.map(|c| c / elapsed * 100.0);
+        let cpu_pct = cpu.seconds.map(|c| c / elapsed * 100.0);
         let convert_pct = (!c.thread_cpu_failed.load(Ordering::Relaxed))
             .then(|| l(&c.convert_cpu_us) as f64 / 1e6 / elapsed * 100.0);
         let kbps = l(&c.bytes) as f64 * 8.0 / elapsed / 1000.0;
         let per_s = |n: u64| n as f64 / elapsed;
+        // WGC ne livre une image que si la source a changé : une source
+        // trop calme donne moins d'images que visé, et un processeur bas
+        // qui ne prouve rien. Le critère n'est mesuré qu'à 97 % du rythme.
+        // Les images encodées comptent aussi : une image acceptée peut être
+        // jetée ensuite (anneau plein, conversion, file, MFT).
+        let accepted_fps = per_s(accepted);
+        let encoded_fps = per_s(encoded);
+        let full_rate =
+            accepted_fps >= 0.97 * f64::from(args.fps) && encoded_fps >= 0.97 * f64::from(args.fps);
         let machine = measure::machine();
         let first_error = c.first_error.lock().ok().and_then(|e| e.clone());
         let last_size = c.last_size.lock().map(|s| *s).unwrap_or_default();
@@ -1279,6 +1341,9 @@ mod imp {
         let with_sound = judged.iter().filter(|x| x.rms_db > -60.0).count();
         let tone_frames = s.self_tone_frames.load(Ordering::Relaxed);
         let witness_frames = audio::witness_frames(std::process::id());
+        // Lu : le fichier temporaire du témoin n'a plus d'usage (le témoin
+        // le supprime aussi en voyant ce processus finir).
+        audio::remove_witness_file(std::process::id());
         let verdict = if args.sender_only {
             "non jugé (--sender-only : pas de tonalités)".to_string()
         } else if r.audio_thread.is_none() {
@@ -1361,6 +1426,12 @@ mod imp {
             per_s(encoded),
             per_s(displayed)
         );
+        if !full_rate {
+            println!(
+                "ATTENTION : {accepted_fps:.2} images acceptées et {encoded_fps:.2} encodées par seconde, moins de 97 % des {} visées. Windows.Graphics.Capture ne livre une image que si la source change, et une image acceptée peut être jetée avant l'encodage : CRITÈRE NON MESURÉ (processeur et images par seconde non représentatifs). Refaire avec une vidéo ou un jeu en mouvement sur toute la source ; si les images sont jetées après acceptation, voir « images jetées ».",
+                args.fps
+            );
+        }
         println!(
             "images jetées : anneau plein {}, erreurs de conversion {}, de relecture {}, file de l'encodeur {}, sautées par le MFT {}, erreurs de décodage {}, remplacées avant l'interface {}, remplacées avant dessin {}",
             l(&c.ring_full),
@@ -1379,19 +1450,18 @@ mod imp {
             l(&c.encoder_errors)
         );
         println!(
-            "tranches : I {}, P {}, B {}, autres {}, illisibles {} ; images clés {} ; débit réel {kbps:.0} kbit/s",
-            slices.i,
-            slices.p,
-            slices.b,
-            slices.other,
-            slices.unparsed,
+            "{} ; images clés {} ; débit réel {kbps:.0} kbit/s",
+            slices.text(encoded),
             l(&c.keyframes)
         );
         println!("délai capture → notre rappel : {}", cap_arrival.text());
         println!("délai capture → image encodée : {}", cap_enc.text());
         if !args.sender_only {
-            println!("délai capture → affichage (render) : {}", display.text());
-            println!("délai rappel → affichage : {}", pipeline.text());
+            println!(
+                "délai capture → affichage (render : appel de `render` de GPUI, pas la présentation à l'écran) : {}",
+                display.text()
+            );
+            println!("délai rappel → affichage (render) : {}", pipeline.text());
         }
         println!(
             "processeur du processus : {} % d'un cœur, soit {} % de la machine ({cores:.0} fils logiques ; le critère « < 10 % » n'est pas tranché ici : les deux chiffres sont donnés) ; dont rappel de capture (copie, conversion, envoi) {} % d'un cœur",
@@ -1399,6 +1469,7 @@ mod imp {
             text_opt(cpu_pct.map(|p| p / cores), ""),
             text_opt(convert_pct, "")
         );
+        println!("  {}", cpu.cycles_text(elapsed));
         if let (Some(a), Some(b)) = (r.memory_start, memory_end) {
             println!(
                 "mémoire : ensemble de travail {} → {} Mio, privée {} → {} Mio",
@@ -1445,22 +1516,29 @@ mod imp {
             println!("première erreur : {e}");
         }
         println!(
-            "→ critères T21 : encodage {}x{} à {} i/s avec moins de 10 % de processeur (--sender-only) ; images du jeu (compteur du jeu) avec et sans partage ; son de la seule application.",
-            args.width, args.height, args.fps
+            "→ critères T21 : encodage {}x{} à {} i/s avec moins de 10 % de processeur (--sender-only) — {} ; images du jeu (compteur du jeu) avec et sans partage ; son de la seule application.",
+            args.width,
+            args.height,
+            args.fps,
+            if full_rate {
+                "rythme atteint, mesure valable"
+            } else {
+                "NON MESURÉ : rythme visé non atteint"
+            }
         );
 
         let json = format!(
             concat!(
-                "{{\"test\":\"capture\",\"machine\":{},\"measured\":true,\"sender_only\":{},\"adapter\":{},\"source\":{},",
-                "\"width\":{},\"height\":{},\"fps_target\":{},\"duration_s\":{:.1},\"end\":{},\"capture_settings\":[{}],",
+                "{{\"test\":\"capture\",\"machine\":{},\"measured\":true,\"sender_only\":{},\"adapter\":{},\"source\":{},\"source_pid\":{},",
+                "\"width\":{},\"height\":{},\"fps_target\":{},\"accepted_fps\":{:.2},\"encoded_fps\":{:.2},\"criterion_measured\":{},\"duration_s\":{:.1},\"end\":{},\"capture_settings\":[{}],",
                 "\"encoder\":{},\"encoder_hw\":{},\"encoder_async\":{},\"gpu_input\":{},\"encoder_settings\":[{}],\"encoders_rejected\":[{}],",
                 "\"decoder_d3d\":{},\"decoder_gpu_output\":{},\"decoder_stream_changes\":{},",
                 "\"arrived\":{},\"skipped_pacing\":{},\"accepted\":{},\"submitted\":{},\"encoded\":{},\"decoded\":{},\"displayed\":{},",
                 "\"ring_full\":{},\"convert_errors\":{},\"readback_errors\":{},\"dropped_queue\":{},\"dropped_by_mft\":{},",
                 "\"decode_errors\":{},\"mailbox_overwritten\":{},\"replaced_unrendered\":{},\"capture_errors\":{},\"pool_recreated\":{},",
-                "\"encoder_errors\":{},\"slices\":{{\"i\":{},\"p\":{},\"b\":{},\"other\":{},\"unparsed\":{}}},\"keyframes\":{},",
-                "\"kbps_real\":{:.0},\"capture_to_callback\":{},\"capture_to_encoded\":{},\"capture_to_display\":{},\"callback_to_display\":{},",
-                "\"cpu_pct_one_core\":{},\"cpu_pct_machine\":{},\"callback_cpu_pct_one_core\":{},\"cores\":{},",
+                "\"encoder_errors\":{},\"slices\":{},\"keyframes\":{},",
+                "\"kbps_real\":{:.0},\"capture_to_callback\":{},\"capture_to_encoded\":{},\"capture_to_render\":{},\"callback_to_render\":{},",
+                "\"cpu_pct_one_core\":{},\"cpu_pct_machine\":{},\"callback_cpu_pct_one_core\":{},\"cores\":{},{},",
                 "\"memory_start\":{},\"memory_end\":{},",
                 "\"audio\":{{\"target\":{},\"status\":{},\"packets\":{},\"frames\":{},\"silent_packets\":{},\"discontinuities\":{},",
                 "\"seconds\":{},\"self_present_s\":{},\"other_present_s\":{},\"with_sound_s\":{},\"self_tone_frames\":{},",
@@ -1470,9 +1548,13 @@ mod imp {
             args.sender_only,
             json_str(&r.adapter),
             json_str(&r.source),
+            r.source_pid.map_or("null".into(), |p| p.to_string()),
             args.width,
             args.height,
             args.fps,
+            accepted_fps,
+            encoded_fps,
+            full_rate,
             elapsed,
             json_str(reason),
             r.applied
@@ -1517,11 +1599,7 @@ mod imp {
             l(&c.capture_errors),
             l(&c.pool_recreated),
             l(&c.encoder_errors),
-            slices.i,
-            slices.p,
-            slices.b,
-            slices.other,
-            slices.unparsed,
+            slices.json(encoded),
             l(&c.keyframes),
             kbps,
             cap_arrival.json(),
@@ -1540,6 +1618,7 @@ mod imp {
             json_opt(cpu_pct.map(|p| p / cores)),
             json_opt(convert_pct),
             cores,
+            cpu.cycles_json(elapsed),
             r.memory_start
                 .map_or("null".into(), |m| format!("[{},{}]", m.0, m.1)),
             memory_end.map_or("null".into(), |m| format!("[{},{}]", m.0, m.1)),
