@@ -23,7 +23,6 @@ use super::clock::Clock;
 use super::cue::{CueKind, CuePlayer};
 use super::device::{CaptureLink, PlaybackLink};
 use super::gate::AdminMute;
-use super::input::KeyState;
 use super::level::Level;
 use super::mic_test::{MicTestAction, MicTestPhase};
 use super::playback::PlaybackPipeline;
@@ -33,6 +32,7 @@ use super::settings::{
     VoiceThreshold,
 };
 use super::{AudioError, BLOCK_SAMPLES, IncomingFrame, OutgoingFrame, SAMPLE_RATE};
+use crate::input::KeyState;
 
 /// Pause entre deux étapes.
 const POLL: Duration = Duration::from_millis(2);

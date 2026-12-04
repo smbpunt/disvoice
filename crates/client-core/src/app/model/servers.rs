@@ -1,13 +1,15 @@
-//! Serveurs : ajout (F01), barre latérale (F05), bascule entre serveurs
-//! (F06), relance d'une connexion, retrait confirmé (F70) et fenêtres
-//! bloquantes (empreinte, mot de passe).
+//! Serveurs : ajout (F01), lien d'invitation (F104 à F107), barre latérale
+//! (F05), bascule entre serveurs (F06), relance d'une connexion, retrait
+//! confirmé (F70) et fenêtres bloquantes (empreinte, mot de passe).
 
 use super::super::command::{Command, Origin};
 use super::super::describe;
-use super::super::form::{FormStage, parse_password};
-use super::super::modal::{self, Modal};
+use super::super::form::{AddServerForm, FormStage, link_error, parse_password};
+use super::super::modal::{self, FingerprintAlert, Modal};
 use super::super::states::ServerStates;
 use super::{AppModel, Slot};
+use crate::invite::Invite;
+use crate::known_servers::{PinCheck, check_pin};
 use crate::server_list::SavedServer;
 use crate::servers::{AlreadyAdded, ConnectionStatus, ServerEventKind, ServerId, StopReason};
 
@@ -41,21 +43,111 @@ impl AppModel {
         }
     }
 
-    pub(super) fn confirm_add_server(&mut self) -> Vec<Command> {
-        let Some(form) = self.form.as_mut() else {
+    /// Validation du formulaire. Un lien collé (F106) vers un serveur déjà
+    /// listé suit la règle du lien cliqué (F107), sans exiger le reste du
+    /// formulaire : le serveur est ouvert, avec l'alerte si l'empreinte
+    /// diffère, sans rien ajouter.
+    pub(super) fn confirm_add_server(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+        let Some(form) = self.form.as_ref() else {
             return Vec::new();
         };
         if form.stage != FormStage::Editing {
             return Vec::new();
         }
-        let Some(request) = form.validate() else {
+        if let Some(invite) = form.invite.clone()
+            && let Some(server) = self.listed(&invite)
+        {
+            self.form = None;
+            return self.open_listed(server, &invite, states);
+        }
+        let Some(form) = self.form.as_mut() else {
+            return Vec::new();
+        };
+        let Some(validated) = form.validate() else {
             return Vec::new();
         };
         form.stage = FormStage::Submitted;
         vec![Command::Connect {
-            request,
+            request: validated.request,
             origin: Origin::Form,
+            pin: validated.pin,
         }]
+    }
+
+    /// Lien d'invitation cliqué (F105, F107). Rien n'est ajouté ni
+    /// contacté ici : un nouveau serveur ouvre le formulaire prérempli, à
+    /// valider ; un serveur de la liste est affiché, avec l'alerte
+    /// d'empreinte si le lien en porte une autre que celle connue, qui est
+    /// gardée. Une fenêtre ouverte ou un ajout déjà saisi ne sont jamais
+    /// remplacés : le lien est ignoré, avec une notice.
+    pub(super) fn open_invite(&mut self, text: &str, states: &dyn ServerStates) -> Vec<Command> {
+        let invite = match text.parse::<Invite>() {
+            Ok(invite) => invite,
+            Err(error) => {
+                self.notice = Some(link_error(error));
+                return Vec::new();
+            }
+        };
+        let typed = self.form.as_ref().is_some_and(|form| !form.is_blank());
+        if self.modals.front().is_some() || typed {
+            self.notice = Some(
+                "Lien d'invitation ignoré : terminez d'abord la fenêtre ou l'ajout en cours, \
+                 puis rouvrez le lien."
+                    .to_owned(),
+            );
+            return Vec::new();
+        }
+        self.close_panel();
+        match self.listed(&invite) {
+            Some(server) => {
+                self.form = None;
+                self.open_listed(server, &invite, states)
+            }
+            None => {
+                self.form = Some(AddServerForm::from_invite(invite, &mut self.revisions));
+                Vec::new()
+            }
+        }
+    }
+
+    /// Serveur de la liste à l'adresse du lien.
+    fn listed(&self, invite: &Invite) -> Option<ServerId> {
+        self.slots
+            .iter()
+            .find(|slot| slot.saved.address == *invite.address())
+            .map(|slot| slot.id)
+    }
+
+    /// Ouvre un serveur de la liste désigné par un lien ; l'alerte
+    /// s'affiche si le lien porte une autre empreinte que celle connue,
+    /// qui est gardée (F107).
+    fn open_listed(
+        &mut self,
+        server: ServerId,
+        invite: &Invite,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let address = invite.address().clone();
+        if let PinCheck::Mismatch {
+            expected,
+            presented,
+        } = check_pin(states.pinned(&address), invite.fingerprint())
+        {
+            self.modals.push(Modal::InviteMismatch(FingerprintAlert {
+                server,
+                address,
+                expected,
+                presented,
+            }));
+        }
+        self.select_server(server, states)
+    }
+
+    /// Le lien d'invitation vient d'être copié par l'interface (F104).
+    pub(super) fn invite_copied(&mut self) -> Vec<Command> {
+        self.notice =
+            Some("Lien d'invitation copié. Il ne contient ni mot de passe ni pseudo.".to_owned());
+        Vec::new()
     }
 
     /// Événement du serveur en cours d'ajout : il rejoint la liste une fois
@@ -184,7 +276,9 @@ impl AppModel {
                 self.modals.pop();
                 self.remove_server(id)
             }
-            Some(Modal::Fingerprint(_) | Modal::Password(_)) | None => Vec::new(),
+            Some(Modal::Fingerprint(_) | Modal::InviteMismatch(_) | Modal::Password(_)) | None => {
+                Vec::new()
+            }
         }
     }
 

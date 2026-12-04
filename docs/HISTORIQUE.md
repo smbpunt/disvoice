@@ -249,3 +249,10 @@ Règles des étapes à deux agents :
   - **Tests** : limiteur d'images clés ; budget de débit ; intégration `screen_relay.rs` : rien n'est reçu sans `watch_share`, image clé demandée à l'arrivée d'un spectateur, changement de partage sans renégociation, débit au-dessus du plafond ignoré, offre vidéo dans la session vocale refusée, session fermée au départ du vocal ; test de charge de T19 refait sur le vrai serveur.
   - **Refusé si** : la vidéo passe par la tâche du relais vocal ; un second port UDP est ouvert ; le p95 du relais audio dépasse 5 ms sous la charge de T19 ; l'image Docker du serveur gagne une dépendance.
   - **Dépend de** : T19, T23.
+- [x] **T26** — Touche globale et lien d'invitation. F101, F103, F104–F107, et F129 pour ces deux fonctions.
+  - **Nouveau crate** `crates/platform` : `lib.rs`, `input/{macos,windows,unavailable}.rs` (`InputListener` réel, état de l'autorisation), `url/{macos,windows,unavailable}.rs` (inscription du schéma, instance unique, URL reçue).
+  - **client-core** : nouveau `invite.rs` (pur : fabrication et analyse du lien, bornée à 512 caractères), `app/form.rs` (lien collé dans l'ajout de serveur), `app/model/servers.rs` (fenêtre de confirmation, serveur déjà connu, empreinte épinglée), `known_servers.rs`.
+  - **client** : `main.rs` (assemblage, `on_open_urls`, argument de lancement), `macos/Info.plist` (`CFBundleURLTypes`), `views/channels.rs` (« Copier le lien d'invitation »), `views/modals.rs`, `scripts/bundle-macos.sh`.
+  - **Tests** : lien valide, tronqué, trop long, empreinte fausse, schéma étranger ; lien d'un serveur connu avec la même empreinte puis une autre ; rien n'est ajouté sans validation ; contre un vrai serveur : ajout par lien sans alerte de première connexion, et alerte si le certificat ne correspond pas ; `unavailable` rend « indisponible » sans paniquer.
+  - **Refusé si** : un lien provoque une connexion avant validation ; une empreinte connue est remplacée ; la touche est avalée ; l'analyse du lien vit dans `crates/platform` ou dans `crates/client`.
+  - **Dépend de** : T20, T21, T24 (trait `InputListener`). Fichiers disjoints de T25.

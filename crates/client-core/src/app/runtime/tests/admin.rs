@@ -68,7 +68,10 @@ async fn server_menu(client: &mut Client) -> Vec<ServerMenuItem> {
 /// du serveur (F65), qui propose ensuite l'administration ; un jeton faux
 /// est refusé lisiblement.
 pub(super) async fn redeem(client: &mut Client, token: &str) {
-    assert_eq!(server_menu(client).await, [ServerMenuItem::AdminToken]);
+    assert_eq!(
+        server_menu(client).await,
+        [ServerMenuItem::CopyInvite, ServerMenuItem::AdminToken]
+    );
     client.send(Intent::ToggleServerMenu);
     client.send(ServerMenuItem::AdminToken.intent());
     client.send(Intent::Edit(Field::AdminToken, "00".repeat(16)));
@@ -85,7 +88,10 @@ pub(super) async fn redeem(client: &mut Client, token: &str) {
             view.modal.is_none() && shown(view).is_some_and(|server| server.admin)
         })
         .await;
-    assert_eq!(server_menu(client).await, [ServerMenuItem::Administration]);
+    assert_eq!(
+        server_menu(client).await,
+        [ServerMenuItem::CopyInvite, ServerMenuItem::Administration]
+    );
 }
 
 /// Identifiant de l'utilisateur, lu dans le menu d'administration.
@@ -188,7 +194,10 @@ async fn token_then_channel_bitrate_and_timed_ban() {
     bob.add_server(&server, "bob").await;
     redeem(&mut alice, &token.to_hex()).await;
     // F65 : Bob, resté membre, n'a que le jeton admin dans son menu.
-    assert_eq!(server_menu(&mut bob).await, [ServerMenuItem::AdminToken]);
+    assert_eq!(
+        server_menu(&mut bob).await,
+        [ServerMenuItem::CopyInvite, ServerMenuItem::AdminToken]
+    );
 
     create_voice_channel_and_raise_bitrate(&mut alice, &mut bob).await;
     ban_for_two_hours(&mut alice, &mut bob).await;

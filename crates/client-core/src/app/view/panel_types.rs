@@ -72,6 +72,9 @@ pub struct PushToTalkView {
     /// Consigne ou problème à afficher (touche à choisir, combinaison
     /// refusée, push-to-talk indisponible).
     pub hint: Option<String>,
+    /// Le système refuse la lecture des touches : l'interface propose
+    /// d'ouvrir ses réglages (F103).
+    pub system_settings: bool,
 }
 
 /// Zone « Tester mon micro » (F127).
@@ -125,6 +128,7 @@ impl AppView {
             Some(
                 ModalView::AddServer(_)
                 | ModalView::Fingerprint(_)
+                | ModalView::InviteMismatch(_)
                 | ModalView::Password(_)
                 | ModalView::RemoveServer(_)
                 | ModalView::Admin(_)

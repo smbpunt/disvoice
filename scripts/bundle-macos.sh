@@ -60,6 +60,10 @@ assemble_app() {
         -e "s/@MIN_MACOS@/$MIN_MACOS/g" \
         "$ROOT/crates/client/macos/Info.plist" > "$app/Contents/Info.plist"
     plutil -lint "$app/Contents/Info.plist" >/dev/null
+    # Schéma des liens d'invitation, inscrit par LaunchServices quand
+    # l'application est ouverte ou copiée dans /Applications.
+    [ "$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$app/Contents/Info.plist")" = "disvoice" ] \
+        || die "schéma disvoice:// absent de Info.plist"
     printf 'APPL????' > "$app/Contents/PkgInfo"
     cp "$ROOT/LICENSE" "$app/Contents/Resources/LICENSE"
 }

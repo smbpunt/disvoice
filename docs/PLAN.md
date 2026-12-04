@@ -40,12 +40,11 @@ Les choix techniques viennent de deux études indépendantes (un agent Fable, un
 
 ### Reprise — état au 04/12/2026
 
-Le travail est en pause à la demande de Bastien. **Commencer par vérifier T26, puis relire et vérifier T27.**
+Reprise en cours. **Suite : relire et vérifier T27.**
 
 | Tâche | État | Où |
 | --- | --- | --- |
-| T19, T22, T23, T24, T25 | cochées | `main`, détail dans [HISTORIQUE.md](HISTORIQUE.md) |
-| T26 | implémentée, relue par un agent indépendant, corrigée ; **pas vérifiée par le chef d'orchestre**, les corrections ne sont pas relues | branche `v1.2/t26` (poussée, commit `bd5ffc9`, partie de `9249b40`, avant T25), worktree `.claude/worktrees/t26` |
+| T19, T22, T23, T24, T25, T26 | cochées | `main`, détail dans [HISTORIQUE.md](HISTORIQUE.md) |
 | T27 | implémentée par l'agent, **ni relue ni vérifiée** | branche `v1.2/t27` (poussée, partie de `c9d2365`), worktree `.claude/worktrees/t27` |
 | T21 | relu, corrigé, compilé et lancé (`--help`) par la CI ; **mesures à faire par Bastien** | `proto/v1.2` (poussée), consignes dans [ESSAIS.md](ESSAIS.md) |
 | T18 | macOS mesuré ; mesure Windows à faire par Bastien | `proto/v1.2`, consignes dans [ESSAIS.md](ESSAIS.md) |
@@ -54,19 +53,11 @@ Le travail est en pause à la demande de Bastien. **Commencer par vérifier T26,
 
 Ordre de reprise :
 
-1. **T26** : vérification par le chef d'orchestre (diff, fmt, clippy, tests, `main` fusionnée dans la branche), décisions notées, coche, fusion dans `main`, push, et lecture du résultat de la CI (jobs `linux` et `platform-windows`, jamais lancés).
-2. **T27** : relecture indépendante du diff (sans le rapport ci-dessous), corrections, vérification, coche, fusion (après T26 : `Cargo.toml`, `Cargo.lock`, `ci.yml` et `client-core/src/lib.rs` se croisent ; T26 a déplacé `audio/input.rs` en `src/input.rs`), CI (`client-core-windows`, jamais lancé).
-3. **T28**, puis **T29** et **T30** (deux agents), **T31**, **T33**, **T32**.
-4. À refaire sur une machine au repos : le test de charge de T25 avec `--screen` (une passe sur quatre a dépassé 5 ms, voir « V1.2 — en cours de route » de [DECISIONS.md](DECISIONS.md)).
+1. **T27** : relecture indépendante du diff (sans le rapport ci-dessous), corrections, vérification, coche, fusion (après T26 : `Cargo.toml`, `Cargo.lock`, `ci.yml` et `client-core/src/lib.rs` se croisent ; T26 a déplacé `audio/input.rs` en `src/input.rs`), CI (`client-core-windows`, jamais lancé).
+2. **T28**, puis **T29** et **T30** (deux agents), **T31**, **T33**, **T32**.
+3. À refaire sur une machine au repos : le test de charge de T25 avec `--screen` (une passe sur quatre a dépassé 5 ms, voir « V1.2 — en cours de route » de [DECISIONS.md](DECISIONS.md)).
 
 **Règle levée par Bastien le 29/11/2026** : une tâche peut démarrer sans attendre les mesures à la main du prototype dont elle dépend. On construit sur le choix principal ; Bastien fait tous les essais à la main (Windows T18 et T21, Mac T20, recette) en une seule séance à la fin. Les prototypes T18, T20 et T21 restent non cochés jusqu'à ses mesures, et rien de ce qui se vérifie à la main n'est déclaré vérifié. Si un essai échoue alors, le repli du tableau s'applique à la tâche concernée.
-
-**T26, rapport de l'agent (non vérifié)** :
-
-- fmt, clippy et tests annoncés verts sous macOS ; deux tests chronométrés (`software_delay_of_the_voice_chain_stays_under_80_ms`, `eight_clients_on_two_channels_pass_the_load_test`) ont échoué une fois chacun sous charge, puis passé seuls. Code Windows : typé et passé à clippy depuis macOS avec un compilateur C factice ; rien n'est lié ni lancé, ses tests n'ont jamais tourné.
-- Décisions à noter à la coche : le lien passe par des fonctions libres choisies par `#[cfg]`, sans trait (F129 : pas de trait sans faux utile) ; `audio/input.rs` déplacé en `client-core/src/input.rs` pour que `platform` se compile sans la chaîne audio, `KeyState::is_down()` public ; un lien cliqué est ignoré avec une notice si une fenêtre bloquante est ouverte ou si un ajout est déjà saisi ; un lien (cliqué ou collé) vers un serveur listé l'ouvre, ou affiche l'alerte si l'empreinte diffère, et l'empreinte connue passe toujours avant celle du lien ; adresse affichée raccourcie par le début au-delà de 60 caractères ; relâchement garanti par une relecture de l'état réel toutes les 250 ms (et de l'autorisation sous macOS) ; Windows : Raw Input inscrit seulement pendant l'écoute, modificateurs suivis côté par côté, instance unique par dossier de données, canal nommé réservé à l'utilisateur (2048 octets, lecture bornée à 2 s), accès refusé au mutex = « déjà lancé », registre réécrit seulement s'il change ; macOS : une touche caractère est apprise par son code au premier appui.
-- Fichiers hors liste : `client-core/src/input.rs`, `app/view/modal_types.rs`, `app/model/tests/invite.rs`, `tests/common/mod.rs`, `tests/invite.rs`, `platform/src/input/{keymap.rs, macos/*, windows/*}`, `platform/src/url/windows/registry.rs`, `.github/workflows/ci.yml` (job `platform-windows`).
-- Essais à la main de T26 : dans [ESSAIS.md](ESSAIS.md), à reporter dans la recette (T32).
 
 **T27, rapport de l'agent (non vérifié)** :
 
@@ -187,16 +178,6 @@ Le chef d'orchestre renvoie une tâche, sans la cocher, dans chacun de ces cas. 
     - Écart avec le plan : l'API `windows` 0.62.2 est utilisée directement, pas `windows-capture` 2.0.1 (qui rend des images BGRA en mémoire et ne partage pas le périphérique D3D11 avec Media Foundation). La chaîne reste sur le GPU : texture capturée → conversion NV12 par le processeur vidéo D3D11 → encodeur.
     - OpenH264 (repli de l'encodeur) n'est pas prototypé.
   - **Reste à faire par Bastien** : les mesures et essais à la main, décrits dans [ESSAIS.md](ESSAIS.md), section T21.
-
-### Étape 17 — Relais d'écran, touche et lien (2 agents)
-
-- [ ] **T26** — Touche globale et lien d'invitation. F101, F103, F104–F107, et F129 pour ces deux fonctions.
-  - **Nouveau crate** `crates/platform` : `lib.rs`, `input/{macos,windows,unavailable}.rs` (`InputListener` réel, état de l'autorisation), `url/{macos,windows,unavailable}.rs` (inscription du schéma, instance unique, URL reçue).
-  - **client-core** : nouveau `invite.rs` (pur : fabrication et analyse du lien, bornée à 512 caractères), `app/form.rs` (lien collé dans l'ajout de serveur), `app/model/servers.rs` (fenêtre de confirmation, serveur déjà connu, empreinte épinglée), `known_servers.rs`.
-  - **client** : `main.rs` (assemblage, `on_open_urls`, argument de lancement), `macos/Info.plist` (`CFBundleURLTypes`), `views/channels.rs` (« Copier le lien d'invitation »), `views/modals.rs`, `scripts/bundle-macos.sh`.
-  - **Tests** : lien valide, tronqué, trop long, empreinte fausse, schéma étranger ; lien d'un serveur connu avec la même empreinte puis une autre ; rien n'est ajouté sans validation ; contre un vrai serveur : ajout par lien sans alerte de première connexion, et alerte si le certificat ne correspond pas ; `unavailable` rend « indisponible » sans paniquer.
-  - **Refusé si** : un lien provoque une connexion avant validation ; une empreinte connue est remplacée ; la touche est avalée ; l'analyse du lien vit dans `crates/platform` ou dans `crates/client`.
-  - **Dépend de** : T20, T21, T24 (trait `InputListener`). Fichiers disjoints de T25.
 
 ### Étape 18 — Chaîne de partage et interface du chat (2 agents)
 

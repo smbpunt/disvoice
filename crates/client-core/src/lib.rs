@@ -5,6 +5,9 @@
 //! reconnexion automatique, transport vocal, outils d'administration
 //! partagés par le MCP et le bot ([`admin_tools`]), chaîne audio (capture,
 //! traitement, Opus, lecture) et modèle de l'application graphique (`app`).
+//! Aussi : analyse du lien d'invitation `disvoice://` (module `invite`) et
+//! contrat de l'écoute de la touche de push-to-talk ([`InputListener`]),
+//! implémenté pour chaque système par `disvoice-platform`.
 //!
 //! La chaîne audio et `app` dépendent de la feature `audio`, active par
 //! défaut : sans elle, la bibliothèque se compile sans cpal, Opus ni
@@ -26,6 +29,9 @@ mod connection;
 mod files;
 mod fingerprint;
 mod identity;
+mod input;
+#[cfg(feature = "audio")]
+mod invite;
 mod known_servers;
 mod logs;
 mod requests;
@@ -39,12 +45,15 @@ pub use address::{AddressError, ServerAddress};
 #[cfg(feature = "audio")]
 pub use audio::{
     Activation, AudioEngine, AudioError, AudioSettings, CueKind, CueVolume, DeviceChoice,
-    DeviceInfo, InputBinding, InputError, InputEvent, InputListener, KeyName, KeyState, Level,
-    MicGain, MouseButton, MuteState, NoiseReduction, Toggle, UserVolume, VoiceLink, VoiceThreshold,
+    DeviceInfo, Level, MicGain, MuteState, NoiseReduction, Toggle, UserVolume, VoiceLink,
+    VoiceThreshold,
 };
 pub use connection::{ConnectError, ConnectRequest, Connection, ConnectionError, Welcome, connect};
 pub use fingerprint::{Fingerprint, FingerprintError};
 pub use identity::{IDENTITY_FILE, Identity, IdentityError, IdentityOrigin, ImportMode};
+pub use input::{
+    InputBinding, InputError, InputEvent, InputListener, KeyName, KeyState, MouseButton,
+};
 pub use known_servers::{KNOWN_SERVERS_FILE, KnownServers, KnownServersError};
 pub use logs::{LOG_FILE, log_file, open_log_file};
 pub use requests::{ConfigOutcome, HistoryPage, ServerConfig};

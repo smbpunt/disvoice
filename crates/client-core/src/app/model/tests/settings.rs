@@ -321,6 +321,31 @@ fn the_key_is_watched_only_in_push_to_talk_and_a_refusal_is_explained() {
     assert_eq!(settings(&harness).push_to_talk.hint, None);
 }
 
+/// F103 : sans l'autorisation du système, le client explique où la donner
+/// et propose d'ouvrir ses réglages ; un système sans écoute ne le propose
+/// pas.
+#[test]
+fn a_missing_permission_offers_the_system_settings() {
+    let mut harness = Harness::new();
+    harness.model.prefs.push_to_talk = Some(InputBinding::Mouse(MouseButton::Middle));
+    harness.model.prefs.audio.activation = Activation::PushToTalk;
+    harness.intent(Intent::OpenSettings);
+    harness.model.input_watched(Err(InputError::Unavailable));
+    assert!(!settings(&harness).push_to_talk.system_settings);
+    harness
+        .model
+        .input_watched(Err(InputError::PermissionDenied));
+    let view = settings(&harness).push_to_talk;
+    assert!(view.system_settings);
+    let hint = view.hint.expect("explication");
+    assert!(
+        hint.contains("Surveillance des saisies") && hint.contains("activation vocale"),
+        "{hint}"
+    );
+    harness.model.input_watched(Ok(()));
+    assert!(!settings(&harness).push_to_talk.system_settings);
+}
+
 /// F127 : le bouton du test suit l'étape publiée par la chaîne audio.
 #[test]
 fn the_mic_test_button_follows_the_phase() {

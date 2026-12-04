@@ -4,22 +4,21 @@
 
 use super::super::describe;
 use super::super::form::FormStage;
-use super::super::modal::Modal;
+use super::super::modal::{FingerprintAlert, Modal};
 use super::super::model::AppModel;
 use super::super::states::ServerStates;
 use super::{
-    AddServerView, FingerprintView, ModalView, PasswordView, RemoveServerView, field_view, sidebar,
+    AddServerView, FingerprintView, InviteView, ModalView, PasswordView, RemoveServerView,
+    field_view, sidebar,
 };
+use crate::invite::shown_address;
 use crate::servers::ServerId;
 
 pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<ModalView> {
     if let Some(modal) = model.modals.front() {
         return Some(match modal {
-            Modal::Fingerprint(alert) => ModalView::Fingerprint(FingerprintView {
-                address: alert.address.to_string(),
-                expected: alert.expected.to_string(),
-                presented: alert.presented.to_string(),
-            }),
+            Modal::Fingerprint(alert) => ModalView::Fingerprint(fingerprint(alert)),
+            Modal::InviteMismatch(alert) => ModalView::InviteMismatch(fingerprint(alert)),
             Modal::Password(prompt) => ModalView::Password(PasswordView {
                 address: prompt.address.to_string(),
                 reason: describe::refusal(&prompt.refusal.code(), model.zone),
@@ -43,7 +42,19 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<ModalV
         password_error: form.errors.password.clone(),
         error: form.errors.general.clone(),
         busy: form.stage != FormStage::Editing,
+        invite: form.invite.as_ref().map(|invite| InviteView {
+            server: shown_address(invite.address()),
+            fingerprint: invite.fingerprint().to_string(),
+        }),
     }))
+}
+
+fn fingerprint(alert: &FingerprintAlert) -> FingerprintView {
+    FingerprintView {
+        address: shown_address(&alert.address),
+        expected: alert.expected.to_string(),
+        presented: alert.presented.to_string(),
+    }
 }
 
 /// Question avant de retirer un serveur (F70).

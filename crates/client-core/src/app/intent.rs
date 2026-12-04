@@ -350,6 +350,12 @@ pub enum Intent {
     OpenAddServer,
     /// Valide le formulaire d'ajout d'un serveur.
     ConfirmAddServer,
+    /// Lien d'invitation cliqué, transmis tel quel par le système (F105) :
+    /// le modèle l'analyse, et rien n'est ajouté ni contacté sans
+    /// validation.
+    OpenInvite(String),
+    /// Le lien d'invitation du serveur affiché vient d'être copié (F104).
+    InviteCopied,
     /// Valide le mot de passe redemandé.
     ConfirmPassword,
     /// Affiche un serveur de la barre latérale (F05, F06).

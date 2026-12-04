@@ -1,4 +1,5 @@
-//! Colonne des canaux : nom du serveur et son menu (F65), canaux par
+//! Colonne des canaux : nom du serveur et son menu (F65, dont la copie du
+//! lien d'invitation F104), canaux par
 //! catégories (F10, F11), participants des canaux vocaux et qui parle (F12,
 //! F25), non-lus par canal (F35), et en bas le panneau vocal et utilisateur.
 
@@ -8,7 +9,7 @@ use disvoice_client_core::app::{
 };
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
+    ClipboardItem, Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, div, px, rgb,
 };
 
@@ -38,7 +39,12 @@ pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl Int
                 .children(server.groups.iter().map(|group| group_view(group, ctx))),
         )
         .child(user_panel::render(server, view, ctx))
-        .children(server.menu.as_deref().map(|items| server_menu(items, ctx)))
+        .children(
+            server
+                .menu
+                .as_deref()
+                .map(|items| server_menu(items, server.invite.as_deref(), ctx)),
+        )
 }
 
 /// Nom du serveur, qui ouvre ou ferme son menu (F65), et « Retirer ».
@@ -84,8 +90,9 @@ fn header(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
 }
 
 /// Menu ouvert sous le nom du serveur, par-dessus la liste des canaux :
-/// ses entrées dépendent du rôle (F65).
-fn server_menu(items: &[ServerMenuItem], ctx: &Ctx) -> impl IntoElement {
+/// ses entrées dépendent du rôle (F65). « Copier le lien d'invitation »
+/// écrit `invite` dans le presse-papiers avant de transmettre l'action.
+fn server_menu(items: &[ServerMenuItem], invite: Option<&str>, ctx: &Ctx) -> impl IntoElement {
     div()
         .absolute()
         .top(px(52.))
@@ -97,7 +104,12 @@ fn server_menu(items: &[ServerMenuItem], ctx: &Ctx) -> impl IntoElement {
         .rounded_md()
         .bg(rgb(theme::SERVERS_BG))
         .shadow_lg()
-        .children(items.iter().map(|item| {
+        .children(items.iter().map(|&item| {
+            let intents = ctx.intents.clone();
+            let copied = match item {
+                ServerMenuItem::CopyInvite => invite.map(str::to_owned),
+                ServerMenuItem::Administration | ServerMenuItem::AdminToken => None,
+            };
             div()
                 .id(SharedString::from(format!("server-menu-{item:?}")))
                 .px_2()
@@ -108,7 +120,12 @@ fn server_menu(items: &[ServerMenuItem], ctx: &Ctx) -> impl IntoElement {
                 .text_color(rgb(theme::TEXT))
                 .hover(|style| style.bg(rgb(theme::ACCENT)))
                 .child(item.label())
-                .on_click(ctx.intents.on_click(item.intent()))
+                .on_click(move |_, _, cx| {
+                    if let Some(link) = &copied {
+                        cx.write_to_clipboard(ClipboardItem::new_string(link.clone()));
+                    }
+                    intents.send(item.intent());
+                })
         }))
 }
 

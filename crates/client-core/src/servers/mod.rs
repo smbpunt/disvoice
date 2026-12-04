@@ -80,6 +80,9 @@ struct Entry {
     /// Ce qu'a saisi l'utilisateur, mot de passe compris : de quoi relancer
     /// la connexion (nouveau mot de passe, nouveau certificat accepté).
     request: ConnectRequest,
+    /// Empreinte d'un lien d'invitation, épinglée tant que le serveur n'a
+    /// pas d'empreinte enregistrée (F107).
+    invite_pin: Option<Fingerprint>,
     link: LinkHandle,
     status: ConnectionStatus,
     state: Option<ServerState>,
@@ -138,17 +141,30 @@ impl ServerManager {
     /// Ajoute un serveur et commence à s'y connecter (F01). Le mot de passe
     /// éventuel reste en mémoire pour les reconnexions.
     pub fn add_server(&mut self, request: ConnectRequest) -> Result<ServerId, AlreadyAdded> {
+        self.add_server_pinned(request, None)
+    }
+
+    /// Comme [`Self::add_server`], avec l'empreinte d'un lien d'invitation
+    /// (F107) : épinglée dès la première connexion, sans alerte, un autre
+    /// certificat arrêtant la connexion. Une empreinte déjà enregistrée
+    /// pour cette adresse passe avant : jamais remplacée en silence.
+    pub fn add_server_pinned(
+        &mut self,
+        request: ConnectRequest,
+        invite_pin: Option<Fingerprint>,
+    ) -> Result<ServerId, AlreadyAdded> {
         if let Some(id) = self.find(&request.address) {
             return Err(AlreadyAdded(id));
         }
         let id = ServerId(self.next_id);
         self.next_id += 1;
         let address = request.address.clone();
-        let pinned = self.known.pinned(&address);
+        let pinned = self.known.pinned(&address).or(invite_pin);
         let link = link::spawn(id, request.clone(), pinned, self.shared.clone());
         let entry = Entry {
             address,
             request,
+            invite_pin,
             link,
             status: ConnectionStatus::Connecting,
             state: None,
@@ -174,6 +190,11 @@ impl ServerManager {
             .iter()
             .find(|(_, entry)| entry.address == *address)
             .map(|(id, _)| *id)
+    }
+
+    /// Empreinte enregistrée pour cette adresse (F104, F107).
+    pub fn pinned(&self, address: &ServerAddress) -> Option<Fingerprint> {
+        self.known.pinned(address)
     }
 
     /// Serveurs ajoutés, dans l'ordre d'ajout.

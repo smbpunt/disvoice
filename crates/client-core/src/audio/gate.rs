@@ -3,8 +3,8 @@
 //! maintien de 200 ms, elle dit si la voix peut partir. Micro coupé, casque
 //! coupé, coupure par un admin et test du micro passent avant la touche.
 
-use super::input::KeyPosition;
 use super::settings::{Activation, MuteState};
+use crate::input::KeyPosition;
 
 /// Maintien après le relâchement de la touche, en blocs de 10 ms (200 ms).
 pub(crate) const RELEASE_BLOCKS: u32 = 20;

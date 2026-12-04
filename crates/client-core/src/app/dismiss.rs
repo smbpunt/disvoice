@@ -46,7 +46,7 @@ pub(crate) fn shown(
 ) -> Option<Popup> {
     if let Some(modal) = modal {
         return Some(match modal {
-            Modal::Fingerprint(_) => Popup::CertificateAlert,
+            Modal::Fingerprint(_) | Modal::InviteMismatch(_) => Popup::CertificateAlert,
             Modal::Password(prompt) => Popup::Window(prompt.password.changes()),
             Modal::ConfirmRemoval(_) => Popup::Window(Changes::Untouched),
         });

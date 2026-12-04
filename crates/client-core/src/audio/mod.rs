@@ -26,7 +26,6 @@ mod engine;
 pub(crate) mod fake_device;
 mod gain;
 mod gate;
-mod input;
 mod jitter;
 mod level;
 mod mic_test;
@@ -39,6 +38,11 @@ pub(crate) mod test_signals;
 mod vad;
 mod worker;
 
+#[cfg(test)]
+pub(crate) use crate::input::{FakeInput, KeyPosition};
+pub use crate::input::{
+    InputBinding, InputError, InputEvent, InputListener, KeyName, KeyState, MouseButton,
+};
 pub use cue::CueKind;
 #[cfg(test)]
 pub(crate) use cue::{CUE_SAMPLES, waveform};
@@ -48,11 +52,6 @@ pub(crate) use device::Devices;
 pub(crate) use device::{CaptureSink, PlaybackSource};
 pub use engine::{AudioEngine, VoiceLink};
 pub(crate) use engine::{list_devices, system_devices};
-#[cfg(test)]
-pub(crate) use input::{FakeInput, KeyPosition};
-pub use input::{
-    InputBinding, InputError, InputEvent, InputListener, KeyName, KeyState, MouseButton,
-};
 pub use level::Level;
 pub(crate) use mic_test::MicTestAction;
 pub use mic_test::MicTestPhase;

@@ -30,7 +30,12 @@ fn fill_form(harness: &mut Harness, host: &str, nickname: &str, password: &str) 
 /// Formulaire validé et confié au gestionnaire sous l'identifiant `id`.
 fn submit_form(harness: &mut Harness, id: u32) {
     let commands = harness.intent(Intent::ConfirmAddServer);
-    let [Command::Connect { request, origin }] = commands.as_slice() else {
+    let [
+        Command::Connect {
+            request, origin, ..
+        },
+    ] = commands.as_slice()
+    else {
         panic!("connexion attendue : {commands:?}");
     };
     assert_eq!(*origin, Origin::Form);
@@ -59,7 +64,10 @@ fn saved_servers_are_connected_and_listed_at_startup() {
     let commands = model.start();
     assert_eq!(commands.len(), 2);
     for (index, command) in commands.into_iter().enumerate() {
-        let Command::Connect { request, origin } = command else {
+        let Command::Connect {
+            request, origin, ..
+        } = command
+        else {
             panic!("connexion attendue");
         };
         assert_eq!((origin, request.password), (Origin::Saved, None));

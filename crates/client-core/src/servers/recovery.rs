@@ -71,7 +71,7 @@ impl ServerManager {
         if let Some(password) = password {
             entry.request.password = Some(password);
         }
-        let pinned = self.known.pinned(&entry.address);
+        let pinned = self.known.pinned(&entry.address).or(entry.invite_pin);
         let fresh = link::spawn(id, entry.request.clone(), pinned, self.shared.clone());
         let previous = std::mem::replace(&mut entry.link, fresh);
         entry.status = ConnectionStatus::Connecting;

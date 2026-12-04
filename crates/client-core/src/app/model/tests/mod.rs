@@ -4,6 +4,7 @@
 mod admin;
 mod chat;
 mod identity;
+mod invite;
 mod popups;
 mod servers;
 mod settings;
@@ -20,12 +21,14 @@ use disvoice_protocol::{
 };
 
 use super::AppModel;
+use crate::address::ServerAddress;
 use crate::app::command::{Command, Origin};
 use crate::app::intent::Intent;
 use crate::app::states::ServerStates;
 use crate::app::time::TimeZoneChoice;
 use crate::app::view::{AppView, MainView, ServerView};
 use crate::connection::Welcome;
+use crate::fingerprint::Fingerprint;
 use crate::server_list::{SavedServer, ServerList};
 use crate::servers::{ConnectionStatus, ServerEvent, ServerEventKind, ServerId};
 use crate::state::ServerState;
@@ -142,6 +145,8 @@ pub(super) fn saved(address: &str) -> SavedServer {
 pub(super) struct TestStates {
     pub(super) servers: HashMap<ServerId, ServerState>,
     pub(super) voice: Option<(ServerId, ChannelId)>,
+    /// Empreintes enregistrées, par adresse.
+    pub(super) pins: HashMap<ServerAddress, Fingerprint>,
 }
 
 impl ServerStates for TestStates {
@@ -151,6 +156,10 @@ impl ServerStates for TestStates {
 
     fn active_voice(&self) -> Option<(ServerId, ChannelId)> {
         self.voice
+    }
+
+    fn pinned(&self, address: &ServerAddress) -> Option<Fingerprint> {
+        self.pins.get(address).copied()
     }
 }
 

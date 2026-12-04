@@ -134,6 +134,7 @@ pub enum InputEvent {
 }
 
 /// Position de la touche lue par le thread de traitement.
+#[cfg_attr(not(feature = "audio"), allow(dead_code))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum KeyPosition {
     Up,
@@ -161,8 +162,15 @@ impl KeyState {
         self.0.store(down, Ordering::Release);
     }
 
+    /// La touche est-elle enfoncée ? Lecture pour les écoutes du système
+    /// (leur garde-fou et leurs tests) ; l'audio lit la position.
+    pub fn is_down(&self) -> bool {
+        self.0.load(Ordering::Acquire)
+    }
+
+    #[cfg_attr(not(feature = "audio"), allow(dead_code))]
     pub(crate) fn position(&self) -> KeyPosition {
-        if self.0.load(Ordering::Acquire) {
+        if self.is_down() {
             KeyPosition::Down
         } else {
             KeyPosition::Up
@@ -241,6 +249,7 @@ impl FakeInput {
     }
 
     /// Fait refuser (ou accepter) les prochaines écoutes.
+    #[cfg_attr(not(feature = "audio"), allow(dead_code))]
     pub(crate) fn set_refusal(&self, refusal: Option<InputError>) {
         self.state().refusal = refusal;
     }
@@ -341,8 +350,10 @@ mod tests {
         shared.apply(InputEvent::Pressed);
         shared.apply(InputEvent::Pressed);
         assert_eq!(key.position(), KeyPosition::Down);
+        assert!(key.is_down());
         shared.apply(InputEvent::Released);
         assert_eq!(key.position(), KeyPosition::Up);
+        assert!(!key.is_down());
     }
 
     #[test]

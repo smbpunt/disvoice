@@ -3,6 +3,8 @@
 
 use disvoice_protocol::ChannelId;
 
+use crate::address::ServerAddress;
+use crate::fingerprint::Fingerprint;
 use crate::servers::{ServerId, ServerManager};
 use crate::state::ServerState;
 
@@ -12,6 +14,8 @@ pub(crate) trait ServerStates {
     fn state(&self, server: ServerId) -> Option<&ServerState>;
     /// Canal vocal actif, tous serveurs confondus (F07).
     fn active_voice(&self) -> Option<(ServerId, ChannelId)>;
+    /// Empreinte enregistrée pour cette adresse (F104, F107).
+    fn pinned(&self, address: &ServerAddress) -> Option<Fingerprint>;
 }
 
 impl ServerStates for ServerManager {
@@ -21,5 +25,9 @@ impl ServerStates for ServerManager {
 
     fn active_voice(&self) -> Option<(ServerId, ChannelId)> {
         ServerManager::active_voice(self)
+    }
+
+    fn pinned(&self, address: &ServerAddress) -> Option<Fingerprint> {
+        ServerManager::pinned(self, address)
     }
 }
