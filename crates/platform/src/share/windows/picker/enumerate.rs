@@ -1,0 +1,180 @@
+//! Énumération des écrans et des fenêtres par le système, traduite en
+//! [`RawMonitor`] et [`RawWindow`] ; le tri et le filtre sont dans
+//! `picker.rs`.
+
+use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, RECT};
+use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
+use windows::Win32::Graphics::Gdi::{
+    EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW,
+};
+use windows::Win32::System::Threading::{
+    OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    EnumWindows, GW_OWNER, GWL_EXSTYLE, GetClassNameW, GetShellWindow, GetWindow, GetWindowLongW,
+    GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
+    MONITORINFOF_PRIMARY, WS_EX_TOOLWINDOW,
+};
+use windows::core::{BOOL, PWSTR};
+
+use super::{RawMonitor, RawWindow, is_shell_class};
+
+/// Caractères lus d'un titre de fenêtre.
+const TITLE_CHARS: usize = 256;
+
+/// Caractères lus d'un nom de classe (256 au plus selon Win32).
+const CLASS_CHARS: usize = 257;
+
+/// Caractères d'un chemin d'exécutable (chemins longs compris).
+const PATH_CHARS: usize = 1024;
+
+/// Rappel de `EnumDisplayMonitors`.
+unsafe extern "system" fn on_monitor(handle: HMONITOR, _: HDC, _: *mut RECT, data: LPARAM) -> BOOL {
+    // SAFETY: `data` est le `&mut Vec<RawMonitor>` de `monitors()`, vivant
+    // et non partagé pendant toute l'énumération (appel synchrone) ;
+    // `MONITORINFOEXW` commence par un `MONITORINFO` dont `cbSize` annonce
+    // la taille complète.
+    unsafe {
+        let list = &mut *(data.0 as *mut Vec<RawMonitor>);
+        let mut info = MONITORINFOEXW::default();
+        info.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
+        let info_ptr = (&raw mut info).cast::<MONITORINFO>();
+        if GetMonitorInfoW(handle, info_ptr).as_bool() {
+            let device = &info.szDevice;
+            let end = device.iter().position(|&c| c == 0).unwrap_or(device.len());
+            let rect = info.monitorInfo.rcMonitor;
+            list.push(RawMonitor {
+                handle: handle.0 as isize,
+                device: String::from_utf16_lossy(&device[..end]),
+                left: rect.left,
+                top: rect.top,
+                width: rect.right - rect.left,
+                height: rect.bottom - rect.top,
+                primary: info.monitorInfo.dwFlags & MONITORINFOF_PRIMARY != 0,
+            });
+        }
+    }
+    true.into()
+}
+
+/// Écrans branchés (liste vide si le système n'en rend aucun).
+pub(in crate::share::windows) fn monitors() -> Vec<RawMonitor> {
+    let mut list: Vec<RawMonitor> = Vec::new();
+    // SAFETY: le rappel ne reçoit que ce pointeur, valide pendant tout
+    // l'appel synchrone.
+    let _ = unsafe {
+        EnumDisplayMonitors(
+            None,
+            None,
+            Some(on_monitor),
+            LPARAM((&raw mut list) as isize),
+        )
+    };
+    list
+}
+
+/// Nom de l'exécutable d'un processus, `None` s'il n'est pas lisible
+/// (processus protégé, d'un autre utilisateur).
+fn process_name(pid: u32) -> Option<String> {
+    // SAFETY: poignée ouverte en lecture limitée, fermée une fois avant de
+    // rendre la main ; tampon local de `length` caractères.
+    unsafe {
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let mut buffer = [0u16; PATH_CHARS];
+        let mut length = buffer.len() as u32;
+        let read = QueryFullProcessImageNameW(
+            process,
+            PROCESS_NAME_WIN32,
+            PWSTR(buffer.as_mut_ptr()),
+            &mut length,
+        );
+        let _ = CloseHandle(process);
+        read.ok()?;
+        let path = String::from_utf16_lossy(&buffer[..(length as usize).min(buffer.len())]);
+        path.rsplit('\\').next().map(str::to_owned)
+    }
+}
+
+/// Lit une fenêtre de premier niveau.
+///
+/// # Safety
+///
+/// `hwnd` est une fenêtre rendue par `EnumWindows` pendant l'énumération.
+unsafe fn read_window(hwnd: HWND) -> RawWindow {
+    // SAFETY: lectures sur une fenêtre existante (garantie de l'appelant),
+    // dans des tampons locaux de la taille annoncée.
+    unsafe {
+        let mut title = [0u16; TITLE_CHARS];
+        let length = usize::try_from(GetWindowTextW(hwnd, &mut title)).unwrap_or(0);
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(hwnd, Some(&mut pid));
+        let mut rect = RECT::default();
+        let _ = GetWindowRect(hwnd, &mut rect);
+        let mut cloaked = 0u32;
+        let cloaked = DwmGetWindowAttribute(
+            hwnd,
+            DWMWA_CLOAKED,
+            (&raw mut cloaked).cast(),
+            std::mem::size_of::<u32>() as u32,
+        )
+        .is_ok()
+            && cloaked != 0;
+        let mut class = [0u16; CLASS_CHARS];
+        let class_length = usize::try_from(GetClassNameW(hwnd, &mut class)).unwrap_or(0);
+        let class = String::from_utf16_lossy(&class[..class_length.min(CLASS_CHARS)]);
+        RawWindow {
+            hwnd: hwnd.0 as isize,
+            title: String::from_utf16_lossy(&title[..length.min(TITLE_CHARS)]),
+            pid,
+            exe: None,
+            visible: IsWindowVisible(hwnd).as_bool(),
+            tool: GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW.0 != 0,
+            owned: GetWindow(hwnd, GW_OWNER).is_ok_and(|owner| !owner.0.is_null()),
+            cloaked,
+            shell: hwnd == GetShellWindow() || is_shell_class(&class),
+            minimized: IsIconic(hwnd).as_bool(),
+            width: rect.right - rect.left,
+            height: rect.bottom - rect.top,
+        }
+    }
+}
+
+/// Rappel de `EnumWindows`.
+unsafe extern "system" fn on_window(hwnd: HWND, data: LPARAM) -> BOOL {
+    // SAFETY: `data` est le `&mut Vec<RawWindow>` de `windows()`, vivant et
+    // non partagé pendant l'énumération ; `hwnd` vient d'`EnumWindows`.
+    unsafe {
+        let list = &mut *(data.0 as *mut Vec<RawWindow>);
+        list.push(read_window(hwnd));
+    }
+    true.into()
+}
+
+/// Fenêtres de premier niveau, dans l'ordre d'empilement, avec le nom de
+/// leur exécutable (lu seulement pour les fenêtres visibles).
+pub(in crate::share::windows) fn windows() -> Vec<RawWindow> {
+    let mut list: Vec<RawWindow> = Vec::new();
+    // SAFETY: le rappel ne reçoit que ce pointeur, valide pendant tout
+    // l'appel synchrone.
+    let _ = unsafe { EnumWindows(Some(on_window), LPARAM((&raw mut list) as isize)) };
+    for window in list.iter_mut().filter(|window| window.visible) {
+        window.exe = process_name(window.pid);
+    }
+    list
+}
+
+/// La fenêtre `hwnd` existe-t-elle encore, et appartient-elle toujours au
+/// processus `pid` (une poignée peut être réutilisée) ?
+pub(in crate::share::windows) fn window_exists(hwnd: isize, pid: u32) -> bool {
+    let hwnd = HWND(hwnd as *mut _);
+    // SAFETY: `IsWindow` accepte toute valeur ; la lecture du processus
+    // ne se fait que sur une fenêtre existante.
+    unsafe {
+        if !IsWindow(Some(hwnd)).as_bool() {
+            return false;
+        }
+        let mut owner = 0u32;
+        GetWindowThreadProcessId(hwnd, Some(&mut owner));
+        owner == pid
+    }
+}

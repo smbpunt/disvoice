@@ -77,3 +77,19 @@ Liste de l'agent, non vérifiée. macOS 14 ou plus, app de `scripts/bundle-macos
 6. Redimensionner la fenêtre partagée, puis la fermer : rien ne plante, le journal le dit.
 7. Couleurs justes chez un spectateur Windows (niveau H.264 4.0 annoncé 3.1 : l'image doit se décoder).
 8. Sous macOS 13, si une machine existe : le client démarre et le partage est indiqué indisponible.
+
+## T30 — partage d'écran Windows (produit, après T31)
+
+Liste de l'agent, non vérifiée. Rien de ce code n'a tourné hors des tests de la CI. Windows 11 puis Windows 10, un second client qui regarde.
+
+1. « Partager » : la liste montre les écrans (le principal en premier) puis les fenêtres ; ni Disvoice, ni fenêtre cachée, ni le bureau ; une fenêtre réduite est marquée.
+2. Partager un écran : curseur visible, 1080p à 30 images par seconde, pas de bordure jaune. Sur un écran 4K ou 5K, l'image est réduite sans déformation.
+3. Partager une fenêtre : la redimensionner à la souris (l'image suit après une demi-seconde, sans saccade chez le spectateur), la réduire, puis la fermer : le partage s'arrête proprement.
+4. Dans `disvoice.log`, ligne « encodeur H.264 ouvert » : relever `hardware=true` ou `false`, le processeur et la carte graphique.
+5. Charge du processeur de `disvoice.exe` pendant un partage 1080p (Gestionnaire des tâches, 1 min) : à relever, critère de T21 : moins de 10 % ; images par seconde d'un jeu avec et sans partage (au plus 10 % perdues).
+6. Son d'une fenêtre : seul le son de cette application passe. Son d'un écran : tout passe sauf la voix des participants Disvoice.
+7. Fenêtre d'une application du Store (Calculatrice, Films et TV) : noter si le son passe.
+8. Windows 10 : le partage part sans son, l'interface le dit.
+9. Réseau dégradé (limiter le débit montant) : la cadence baisse sans image figée.
+10. Couleurs justes chez un spectateur macOS, et image d'un partageur macOS bien décodée ici.
+11. Si une édition N de Windows sans pack multimédia existe : le client démarre et le partage est indiqué indisponible.

@@ -12,14 +12,22 @@
 #[cfg(target_os = "macos")]
 mod macos;
 // Compilée aussi en test partout, pour vérifier qu'elle ne panique pas.
-#[cfg(any(test, not(target_os = "macos")))]
+#[cfg(any(test, not(any(target_os = "macos", windows))))]
 mod unavailable;
+// Compilé aussi en test partout, pour que ses règles pures (sans appel au
+// système) se vérifient sur tout poste de développement.
+#[cfg(any(windows, test))]
+mod windows;
 
+#[cfg(windows)]
+use self::windows as imp;
 #[cfg(target_os = "macos")]
 use macos as imp;
-// Windows passe par `unavailable` en attendant `windows/` (T30).
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", windows)))]
 use unavailable as imp;
+// Sélecteur dessiné par le client sous Windows (voir `windows`).
+#[cfg(windows)]
+pub use self::windows::{SourceChoice, SourceEntry, open, sources};
 
 use disvoice_client_core::media::{
     MediaError, ScreenSource, ShareAudioSource, VideoDecoder, VideoEncoder,
@@ -45,6 +53,13 @@ pub enum UnavailableReason {
     },
     /// Ce système n'a pas d'implémentation (Linux en V1.2).
     NotSupported,
+    /// Un composant du système manque ; `component` dit lequel, tel qu'on
+    /// l'affiche (Media Foundation, absente des éditions N de Windows sans
+    /// le Media Feature Pack).
+    MissingComponent {
+        /// Composant manquant, en clair.
+        component: &'static str,
+    },
 }
 
 impl std::fmt::Display for UnavailableReason {
@@ -52,6 +67,9 @@ impl std::fmt::Display for UnavailableReason {
         match self {
             Self::SystemTooOld { minimum } => write!(formatter, "il faut {minimum} ou plus"),
             Self::NotSupported => formatter.write_str("non pris en charge sur ce système"),
+            Self::MissingComponent { component } => {
+                write!(formatter, "composant du système manquant : {component}")
+            }
         }
     }
 }
@@ -124,4 +142,32 @@ pub fn video_encoder() -> Result<Box<dyn VideoEncoder>, ShareError> {
 /// [`support`] : regarder marche partout où le décodeur existe.
 pub fn video_decoder() -> Result<Box<dyn VideoDecoder>, ShareError> {
     imp::video_decoder()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_unavailable_reason_reads_as_a_sentence() {
+        let too_old = UnavailableReason::SystemTooOld {
+            minimum: "macOS 14",
+        };
+        assert_eq!(too_old.to_string(), "il faut macOS 14 ou plus");
+        assert_eq!(
+            UnavailableReason::NotSupported.to_string(),
+            "non pris en charge sur ce système"
+        );
+        let missing = UnavailableReason::MissingComponent {
+            component: "Media Foundation",
+        };
+        assert_eq!(
+            missing.to_string(),
+            "composant du système manquant : Media Foundation"
+        );
+        assert_eq!(
+            ShareError::Unavailable(missing).to_string(),
+            "partage indisponible : composant du système manquant : Media Foundation"
+        );
+    }
 }

@@ -279,3 +279,8 @@ Règles des étapes à deux agents :
   - **Tests** : encodage puis décodage d'images générées (sans écran) ; conversions de format ; le reste est manuel.
   - **Refusé si** : une version de crate n'est pas épinglée exactement ; le partage est proposé sous macOS 14 au lieu d'être signalé indisponible.
   - **Dépend de** : T20, T27.
+- [x] **T30** — Capture, son et vidéo Windows. F117, F121, F122.
+  - **Fichiers** : `crates/platform/src/windows/{picker,capture,share_audio,encoder,decoder}.rs`. Si T21 a retenu le repli, `openh264_runtime.rs` (binaire Cisco téléchargé avec l'accord de l'utilisateur, empreinte vérifiée) et la permission additionnelle dans `LICENSE`.
+  - **Tests** : compilation et tests sans matériel par la CI Windows ; le reste est manuel, par Bastien.
+  - **Refusé si** : sous Windows 10, le partage échoue au lieu de partir sans son ; un binaire tiers est téléchargé sans accord explicite.
+  - **Dépend de** : T21, T27. Fichiers disjoints de T29.
