@@ -5,9 +5,13 @@
 //!
 //! Côté rappel temps réel, [`CaptureSink::write`] et [`PlaybackSource::fill`]
 //! n'allouent pas et ne prennent aucun verrou : conversion d'échantillons,
-//! passage en mono ou duplication sur les canaux, puis `push`/`pop` sans
-//! attente dans le tampon. Le changement de fréquence se fait côté thread de
-//! traitement.
+//! passage en mono (micro) ou répartition d'une image stéréo sur les canaux
+//! (haut-parleur), puis `push`/`pop` sans attente dans le tampon. Le
+//! changement de fréquence se fait côté thread de traitement.
+//!
+//! La lecture est stéréo (son d'un partage d'écran, F123) : le tampon du
+//! haut-parleur porte des images `[gauche, droite]`, écrites d'un bloc, pour
+//! que le rappel ne lise jamais une moitié d'image.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -100,38 +104,52 @@ pub(crate) fn capture_ring(
     (sink, link)
 }
 
+/// Image stéréo jouée : gauche, droite.
+pub(crate) type StereoSample = [f32; 2];
+
 /// Extrémité temps réel de la lecture : rappel du haut-parleur.
 pub(crate) struct PlaybackSource {
-    consumer: Consumer<f32>,
+    consumer: Consumer<StereoSample>,
     channels: usize,
     /// Plus grand appel vu, partagé avec [`PlaybackLink::period`].
     period: Arc<AtomicUsize>,
 }
 
 impl PlaybackSource {
-    /// Remplit un tampon entrelacé, le même échantillon sur chaque canal ;
-    /// du silence si le thread de traitement est en retard.
+    /// Remplit un tampon entrelacé : un périphérique mono reçoit la moyenne
+    /// des deux canaux, un périphérique stéréo ou plus reçoit gauche et
+    /// droite sur ses deux premiers canaux et la moyenne sur les autres ; du
+    /// silence si le thread de traitement est en retard.
     pub(crate) fn fill<T: Copy>(&mut self, data: &mut [T], from_f32: fn(f32) -> T) {
         // Opération atomique sans attente : permise dans le rappel.
         self.period
             .fetch_max(data.len() / self.channels, Ordering::Relaxed);
         for frame in data.chunks_exact_mut(self.channels) {
-            let sample = from_f32(self.consumer.pop().unwrap_or(0.0));
-            frame.fill(sample);
+            let [left, right] = self.consumer.pop().unwrap_or([0.0; 2]);
+            let middle = from_f32((left + right) * 0.5);
+            match frame {
+                [only] => *only = middle,
+                [first, second, rest @ ..] => {
+                    *first = from_f32(left);
+                    *second = from_f32(right);
+                    rest.fill(middle);
+                }
+                [] => {}
+            }
         }
     }
 }
 
 /// Extrémité « traitement » de la lecture.
 pub(crate) struct PlaybackLink {
-    pub(crate) producer: Producer<f32>,
+    pub(crate) producer: Producer<StereoSample>,
     pub(crate) sample_rate: u32,
     period: Arc<AtomicUsize>,
     _stream: StreamGuard,
 }
 
 impl PlaybackLink {
-    /// Échantillons en attente de lecture.
+    /// Images stéréo en attente de lecture.
     pub(crate) fn queued(&self) -> usize {
         self.producer.buffer().capacity() - self.producer.slots()
     }
@@ -149,7 +167,7 @@ pub(crate) fn playback_ring(
     sample_rate: u32,
     channels: u16,
 ) -> (PlaybackSource, impl FnOnce(StreamGuard) -> PlaybackLink) {
-    let (producer, consumer) = RingBuffer::new(ring_capacity(sample_rate));
+    let (producer, consumer) = RingBuffer::<StereoSample>::new(ring_capacity(sample_rate));
     let period = Arc::new(AtomicUsize::new(0));
     let source = PlaybackSource {
         consumer,
@@ -203,18 +221,32 @@ mod tests {
     }
 
     #[test]
-    fn playback_is_copied_to_every_channel_with_silence_on_underrun() {
+    fn stereo_is_spread_over_the_device_channels_with_silence_on_underrun() {
         let (mut source, link) = playback_ring(48_000, 2);
         let mut link = link(Box::new(()));
-        link.producer.push(0.25).unwrap();
+        link.producer.push([0.25, 0.5]).unwrap();
         assert_eq!(link.queued(), 1);
         let mut out = [9i16; 4];
         source.fill(&mut out, |sample| (sample * 32_767.0) as i16);
-        assert_eq!(out, [8_191, 8_191, 0, 0]);
+        assert_eq!(out, [8_191, 16_383, 0, 0]);
         assert_eq!(link.queued(), 0);
         // Le plus gros appel du rappel est retenu, par canal.
         assert_eq!(link.period(), 2);
         source.fill(&mut [0i16; 2], |sample| sample as i16);
         assert_eq!(link.period(), 2);
+
+        // Mono : la moyenne ; au-delà de deux canaux, la moyenne aussi.
+        let (mut mono, link) = playback_ring(48_000, 1);
+        let mut link = link(Box::new(()));
+        link.producer.push([0.25, 0.75]).unwrap();
+        let mut out = [0.0f32; 1];
+        mono.fill(&mut out, identity);
+        assert_eq!(out, [0.5]);
+        let (mut surround, link) = playback_ring(48_000, 4);
+        let mut link = link(Box::new(()));
+        link.producer.push([0.25, 0.75]).unwrap();
+        let mut out = [0.0f32; 4];
+        surround.fill(&mut out, identity);
+        assert_eq!(out, [0.25, 0.75, 0.5, 0.5]);
     }
 }

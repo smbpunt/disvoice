@@ -20,7 +20,8 @@ use tokio::net::UdpSocket;
 use tokio::sync::{mpsc, oneshot};
 
 use super::{
-    AUDIO_BYTES, H264_PROFILE, H264_PT, H264_RTX_PT, Part, Received, Stats, read_video, video_frame,
+    AUDIO_BYTES, H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE, Part, Received,
+    Stats, read_video, video_frame,
 };
 
 /// Datagrammes retenus au plus pendant une renégociation (au-delà, le
@@ -64,10 +65,10 @@ impl Session {
         let local = socket.local_addr().unwrap();
         let mut config = Rtc::builder().clear_codecs();
         config.codec_config().add_h264(
-            Pt::from(H264_PT),
-            Some(Pt::from(H264_RTX_PT)),
+            Pt::from(H264_PAYLOAD_TYPE),
+            Some(Pt::from(H264_RTX_PAYLOAD_TYPE)),
             true,
-            H264_PROFILE,
+            H264_PROFILE_LEVEL_ID,
         );
         let mut rtc = config.enable_opus(true, false).build(Instant::now());
         rtc.add_local_candidate(Candidate::host(local, "udp").unwrap());

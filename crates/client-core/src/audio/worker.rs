@@ -11,6 +11,12 @@
 //!
 //! La touche de push-to-talk (F102) est lue à chaque bloc dans un atomique
 //! ([`KeyState`]), écrit par l'écoute du système, sans verrou.
+//!
+//! Le son du partage regardé (F123) est ajouté après la voix, en stéréo. Il
+//! ne passe jamais par l'annulation d'écho ni par la réduction de bruit :
+//! la trame jouée, ramenée en mono, sert seulement de référence à
+//! l'annulation d'écho, pour que le micro d'un spectateur sur haut-parleurs
+//! ne renvoie pas ce son dans le vocal.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -20,6 +26,7 @@ use tokio::sync::{mpsc, watch};
 
 use super::capture::{BlockOutput, CapturePipeline};
 use super::clock::Clock;
+use super::codec::STEREO_FRAME_SAMPLES;
 use super::cue::{CueKind, CuePlayer};
 use super::device::{CaptureLink, PlaybackLink};
 use super::gate::AdminMute;
@@ -31,7 +38,7 @@ use super::settings::{
     Activation, AudioSettings, CueVolume, MicGain, MuteState, NoiseReduction, Toggle, UserVolume,
     VoiceThreshold,
 };
-use super::{AudioError, BLOCK_SAMPLES, IncomingFrame, OutgoingFrame, SAMPLE_RATE};
+use super::{AudioError, BLOCK_SAMPLES, FRAME_SAMPLES, IncomingFrame, OutgoingFrame, SAMPLE_RATE};
 use crate::input::KeyState;
 
 /// Pause entre deux étapes.
@@ -60,6 +67,8 @@ pub(crate) enum Command {
     /// Test du micro (F127).
     MicTest(MicTestAction),
     UserVolume(UserId, UserVolume),
+    /// Volume du partage regardé (F123).
+    ShareVolume(UserVolume),
     /// Tous les volumes, remplacés d'un coup.
     Volumes(BTreeMap<UserId, UserVolume>),
     Bitrate(Bitrate),
@@ -91,6 +100,8 @@ pub(crate) enum Flow {
 pub(crate) struct WorkerLinks {
     pub(crate) commands: mpsc::UnboundedReceiver<Command>,
     pub(crate) incoming: mpsc::Receiver<IncomingFrame>,
+    /// Son du partage regardé, le partageur dans `user_id`.
+    pub(crate) share: mpsc::Receiver<IncomingFrame>,
     pub(crate) outgoing: mpsc::Sender<OutgoingFrame>,
     pub(crate) level: watch::Sender<Level>,
     pub(crate) speaking: watch::Sender<SpeakingState>,
@@ -137,21 +148,26 @@ impl InputPath {
     }
 }
 
-/// Haut-parleur ouvert : trames de 48 kHz converties à sa fréquence.
+/// Haut-parleur ouvert : trames stéréo de 48 kHz converties à sa
+/// fréquence, canal par canal.
 struct OutputPath {
     link: PlaybackLink,
-    resampler: Resampler,
-    converted: Vec<f32>,
+    resamplers: [Resampler; 2],
+    /// Trame en cours, canal par canal.
+    channels: [Vec<f32>; 2],
+    converted: [Vec<f32>; 2],
     margin: usize,
 }
 
 impl OutputPath {
     fn new(link: PlaybackLink) -> Self {
+        let resampler = Resampler::new(SAMPLE_RATE, link.sample_rate);
         Self {
-            resampler: Resampler::new(SAMPLE_RATE, link.sample_rate),
+            resamplers: [resampler.clone(), resampler],
             margin: (link.sample_rate * OUTPUT_MARGIN_MS / 1000) as usize,
             link,
-            converted: Vec::new(),
+            channels: [Vec::new(), Vec::new()],
+            converted: [Vec::new(), Vec::new()],
         }
     }
 
@@ -161,13 +177,30 @@ impl OutputPath {
         self.link.queued() < self.link.period() + self.margin
     }
 
-    fn write(&mut self, frame: &[f32]) {
-        self.resampler.process(frame, &mut self.converted);
-        for sample in self.converted.drain(..) {
-            if self.link.producer.push(sample).is_err() {
+    /// Écrit une trame stéréo entrelacée.
+    fn write(&mut self, frame: &[f32; STEREO_FRAME_SAMPLES]) {
+        let [left, right] = &mut self.channels;
+        for pair in frame.as_chunks::<2>().0 {
+            left.push(pair[0]);
+            right.push(pair[1]);
+        }
+        for ((resampler, input), output) in self
+            .resamplers
+            .iter_mut()
+            .zip(&mut self.channels)
+            .zip(&mut self.converted)
+        {
+            resampler.process(input, output);
+            input.clear();
+        }
+        let [left, right] = &mut self.converted;
+        for (left, right) in left.drain(..).zip(right.drain(..)) {
+            if self.link.producer.push([left, right]).is_err() {
                 break;
             }
         }
+        left.clear();
+        right.clear();
     }
 }
 
@@ -227,6 +260,11 @@ impl Worker {
                 tracing::warn!("réception de la voix : {error}");
             }
         }
+        while let Ok(frame) = self.links.share.try_recv() {
+            if let Err(error) = self.playback.push_share(frame, now) {
+                tracing::warn!("réception du son du partage : {error}");
+            }
+        }
         self.play(now);
         self.capture();
         let phase = self.capture.mic_test_phase();
@@ -269,6 +307,7 @@ impl Worker {
                 self.announce(speaking);
             }
             Command::UserVolume(user, volume) => self.playback.set_volume(user, volume),
+            Command::ShareVolume(volume) => self.playback.set_share_volume(volume),
             Command::Volumes(volumes) => self.playback.set_volumes(volumes),
             Command::Bitrate(bitrate) => {
                 if let Err(error) = self.capture.set_bitrate(bitrate) {
@@ -299,6 +338,7 @@ impl Worker {
     /// reçues : rien ne part après le départ du canal.
     fn finish_step(&mut self, now: Duration, deadline: Duration) -> Flow {
         while self.links.incoming.try_recv().is_ok() {}
+        while self.links.share.try_recv().is_ok() {}
         if self.playback.cue_playing() {
             self.play(now);
         }
@@ -311,16 +351,21 @@ impl Worker {
     }
 
     /// Garde le haut-parleur alimenté ; chaque trame jouée, relecture du
-    /// test du micro comprise, sert aussi de référence à l'annulation
-    /// d'écho.
+    /// test du micro et son du partage compris, sert aussi de référence à
+    /// l'annulation d'écho (ramenée en mono).
     fn play(&mut self, now: Duration) {
         while self.output.needs_more() {
-            let mut mix = *self.playback.mix(now);
+            let mut mix = *self.playback.voices(now);
             self.capture.replay_into(&mut mix);
-            for half in mix.as_chunks::<BLOCK_SAMPLES>().0 {
+            let stereo = *self.playback.render(&mix, now);
+            let mut reference = [0.0; FRAME_SAMPLES];
+            for (sample, pair) in reference.iter_mut().zip(stereo.as_chunks::<2>().0) {
+                *sample = (pair[0] + pair[1]) * 0.5;
+            }
+            for half in reference.as_chunks::<BLOCK_SAMPLES>().0 {
                 self.capture.render(half);
             }
-            self.output.write(&mix);
+            self.output.write(&stereo);
         }
     }
 

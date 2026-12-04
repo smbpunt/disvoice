@@ -40,12 +40,11 @@ Les choix techniques viennent de deux études indépendantes (un agent Fable, un
 
 ### Reprise — état au 04/12/2026
 
-Reprise en cours. **Suite : relire et vérifier T27.**
+Reprise en cours. **Suite : T28 (en relecture), puis T29 et T30.**
 
 | Tâche | État | Où |
 | --- | --- | --- |
-| T19, T22, T23, T24, T25, T26 | cochées | `main`, détail dans [HISTORIQUE.md](HISTORIQUE.md) |
-| T27 | implémentée par l'agent, **ni relue ni vérifiée** | branche `v1.2/t27` (poussée, partie de `c9d2365`), worktree `.claude/worktrees/t27` |
+| T19, T22, T23, T24, T25, T26, T27 | cochées | `main`, détail dans [HISTORIQUE.md](HISTORIQUE.md) |
 | T21 | relu, corrigé, compilé et lancé (`--help`) par la CI ; **mesures à faire par Bastien** | `proto/v1.2` (poussée), consignes dans [ESSAIS.md](ESSAIS.md) |
 | T18 | macOS mesuré ; mesure Windows à faire par Bastien | `proto/v1.2`, consignes dans [ESSAIS.md](ESSAIS.md) |
 | T20 | mesuré sans geste humain ; 5 essais à la main à faire par Bastien | `proto/v1.2`, consignes dans [ESSAIS.md](ESSAIS.md) |
@@ -53,21 +52,15 @@ Reprise en cours. **Suite : relire et vérifier T27.**
 
 Ordre de reprise :
 
-1. **T27** : relecture indépendante du diff (sans le rapport ci-dessous), corrections, vérification, coche, fusion (après T26 : `Cargo.toml`, `Cargo.lock`, `ci.yml` et `client-core/src/lib.rs` se croisent ; T26 a déplacé `audio/input.rs` en `src/input.rs`), CI (`client-core-windows`, jamais lancé).
-2. **T28**, puis **T29** et **T30** (deux agents), **T31**, **T33**, **T32**.
-3. À refaire sur une machine au repos : le test de charge de T25 avec `--screen` (une passe sur quatre a dépassé 5 ms, voir « V1.2 — en cours de route » de [DECISIONS.md](DECISIONS.md)).
+1. **T28**, puis **T29** et **T30** (deux agents), **T31**, **T33**, **T32**.
+2. À refaire sur une machine au repos : le test de charge de T25 avec `--screen` (une passe sur quatre a dépassé 5 ms, voir « V1.2 — en cours de route » de [DECISIONS.md](DECISIONS.md)).
 
 **Règle levée par Bastien le 29/11/2026** : une tâche peut démarrer sans attendre les mesures à la main du prototype dont elle dépend. On construit sur le choix principal ; Bastien fait tous les essais à la main (Windows T18 et T21, Mac T20, recette) en une seule séance à la fin. Les prototypes T18, T20 et T21 restent non cochés jusqu'à ses mesures, et rien de ce qui se vérifie à la main n'est déclaré vérifié. Si un essai échoue alors, le repli du tableau s'applique à la tâche concernée.
 
-**T27, rapport de l'agent (non vérifié)** :
+**Ce que T27 laisse aux tâches suivantes** :
 
-- fmt, clippy et tests annoncés verts, y compris `client-core` sans la feature `share` ; OpenH264 absent de `cargo tree -e normal,build` des six binaires. PSNR : 48,3 dB relevé une fois sur la mire 640x360 après pertes ; en 1080p le seuil de 30 dB passe, valeur non relevée. Débit et taille réels des images clés de VideoToolbox et Media Foundation : non mesurés.
-- **À valider par Bastien** : le son du partage regardé est ajouté, ramené en mono, à la référence de l'annulation d'écho (il n'est pas traité lui-même). Sans cela un spectateur sur haut-parleurs renverrait ce son dans le vocal ; la relecture de l'agent juge que cela frôle le « Refusé si » de T27.
-- Laissé à T31 : routage de `sdp_answer` avec `session: "screen"` dans `ServerManager`, réouverture de la session après une perte d'ICE, volume du partage conservé dans les réglages.
-- Décisions : constantes H.264 dans `crates/protocol/src/constants.rs` ; tests réseau en 1080p pour le test principal et 640x360 pour les pertes et la bascule ; `[profile.dev.package.openh264-sys2] opt-level = 3` ; lecture en paires stéréo ; une image clé entre une demi-seconde et une seconde de plafond fait baisser le débit visé (70 % à chaque fois, 30 % au plus bas, retour après 10 s).
-- Fichiers hors liste : `media/{sender,viewer,screen}.rs`, `media/tests/`, `voice/screen_transport/{tracks,transport}.rs`, `audio/{device,worker,engine}.rs`, copies des constantes côté serveur et `client-cli`, `.github/workflows/ci.yml` (contrôle d'OpenH264, job `client-core-windows`).
-- Pour T29 et T30 : traits de `disvoice_client_core::media`, tous `Send`. `ScreenSource::start(CaptureRequest, FrameSink)` pousse depuis son fil (file de 2, jamais bloquant) ; `ShareAudioSource::start(ShareAudioSink)` écrit du stéréo entrelacé à 48 kHz en `f32`, sans allocation ni verrou ; `VideoEncoder::encode` rend de l'Annex B avec SPS et PPS avant chaque IDR (VideoToolbox sort de l'AVCC : à convertir), sans image B, profil `42e01f` ; `VideoDecoder::decode`. Images en NV12 (`VideoFrame`).
-- Pour T31 : `PreparedShare::start`, puis `start_share`, puis `ScreenShare::start_sharing` après l'`ack` ; `watch_share` puis `ScreenShare::watch` ; chaque message du serveur passe par `handle_server_message` ; `frames()` rend les images ; `AudioEngine::set_share_volume`.
+- Pour T29 et T30 : traits de `disvoice_client_core::media`, tous `Send`. `ScreenSource::start(CaptureRequest, FrameSink)` pousse depuis son fil (file de 2, jamais bloquant) ; `ShareAudioSource::start(ShareAudioSink)` écrit du stéréo entrelacé à 48 kHz en `f32`, sans allocation ni verrou ; `VideoEncoder::encode` rend de l'Annex B avec SPS et PPS avant chaque IDR (VideoToolbox sort de l'AVCC : à convertir), sans image B, profil `42e01f`, débit jamais demandé sous 250 kbit/s ; `VideoDecoder::decode`. Images en NV12 (`VideoFrame`) ; `VideoFrame::from_planes` exige `lignes × pas` octets par plan.
+- Pour T31 : `PreparedShare::start`, puis `start_share`, puis `ScreenShare::start_sharing` après l'`ack` ; `ScreenShare::request_watch` rend le `watch_share`, puis `ScreenShare::watch` après l'`ack` (ou `watch(ancien)` / `unwatch()` si le serveur refuse) ; **`ScreenShare::offer_sent(RequestId)` après chaque offre envoyée**, sinon une offre refusée bloque la session ; chaque message du serveur passe par `handle_server_message` ; `frames()` rend les images ; `send_state()` dit si le partage ne peut pas partir au plafond du serveur ; `AudioEngine::set_share_volume`. Restent à faire en T31 : routage de `sdp_answer` avec `session: "screen"` dans `ServerManager`, réouverture de la session après une perte d'ICE ou une réponse SDP inacceptable, volume du partage conservé dans les réglages.
 
 ### Architecture V1.2
 
@@ -181,12 +174,6 @@ Le chef d'orchestre renvoie une tâche, sans la cocher, dans chacun de ces cas. 
 
 ### Étape 18 — Chaîne de partage et interface du chat (2 agents)
 
-- [ ] **T27** — Chaîne de partage dans `client-core`. F117, F120–F123 hors interface.
-  - **Fichiers** : nouveaux `media/frame.rs` (`VideoFrame`, formats), `media/traits.rs` (`ScreenSource`, `ShareAudioSource`, `VideoEncoder`, `VideoDecoder`), `media/fake.rs` (mire, bip stéréo, codec de test), `media/share.rs` (pur : état d'un partage émis et d'un partage regardé), `media/pacing.rs` (pur : débit et images par seconde selon l'estimation de bande passante et le plafond du serveur, sans descendre sous 1080p) ; nouveau `voice/screen_transport.rs` (second `Rtc`) ; `audio/codec.rs` (Opus stéréo), `audio/mixer.rs` et `audio/playback.rs` (lecture stéréo, volume du partage) ; feature `share`.
-  - **Dépendance de test seulement** : `openh264` compilé depuis les sources, en `dev-dependencies` : il n'est jamais dans un binaire distribué.
-  - **Tests** : règles de débit ; bout en bout contre un vrai serveur avec les faux : un second client regarde, reçoit l'image (comparée à l'image envoyée, PSNR > 30 dB) et le son stéréo ; reprise après 5 % de pertes ; bascule d'un partage à l'autre ; volume du partage et casque coupé.
-  - **Refusé si** : un type propre à un système apparaît dans `client-core` ; `openh264` sort des `dev-dependencies` ; le son du partage traverse l'annulation d'écho ou la réduction de bruit.
-  - **Dépend de** : T25.
 - [ ] **T28** — Interface des mentions et de la modération vocale. F113, F115, F108–F111 et F119 côté interface.
   - **client-core** : `app/composer.rs` (autocomplétion pure : candidats, filtre, sélection), `app/model/chat.rs` (surlignage, pastilles), `app/model/voice.rs` et `app/model/admin.rs` (menu d'un participant, coupure subie), `app/panels/admin.rs` (droit de partager d'un canal), `audio/cue.rs` (son de mention), `app/intent.rs`, `app/view/`.
   - **client** : `views/composer.rs`, `views/message.rs`, `views/channels.rs`, `views/sidebar.rs`, `views/admin_lists.rs`.

@@ -15,7 +15,7 @@
 
 mod capture;
 mod clock;
-mod codec;
+pub(crate) mod codec;
 mod cpal_device;
 mod cue;
 mod denoise;

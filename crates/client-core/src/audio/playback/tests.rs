@@ -51,9 +51,17 @@ fn run(
                 playback.push(frame, now).unwrap();
             }
         }
-        output.extend_from_slice(playback.mix(now));
+        output.extend(left(&mut *playback, now));
     }
     output
+}
+
+/// Trame jouée à `now` (canal gauche : sans partage, la voix est la même
+/// des deux côtés).
+fn left(playback: &mut PlaybackPipeline, now: Duration) -> Vec<f32> {
+    let voices = *playback.voices(now);
+    let stereo = playback.render(&voices, now);
+    stereo.iter().step_by(2).copied().collect()
 }
 
 fn level_of(volumes: &[(u64, u16)], voice_user: u64) -> f32 {
@@ -139,7 +147,7 @@ fn a_cue_over_loud_voices_does_not_saturate() {
     let mut alone = PlaybackPipeline::new(BTreeMap::new(), MuteState::Open, cues());
     alone.set_cue_volume(CueVolume::from_percent(100).unwrap());
     alone.play_cue(CueKind::Joined);
-    let first = alone.mix(Duration::ZERO).to_vec();
+    let first = left(&mut alone, Duration::ZERO);
     let expected = crate::audio::waveform(CueKind::Joined);
     assert_eq!(first[..], expected[..FRAME_SAMPLES]);
 }
@@ -169,6 +177,39 @@ fn silent_speakers_are_forgotten() {
     let mut playback = PlaybackPipeline::new(BTreeMap::new(), MuteState::Open, cues());
     run(&mut playback, &[(user(1), packets(440.0, 0.4))], None);
     assert_eq!(playback.speakers.len(), 1);
-    playback.mix(Duration::from_secs(11));
+    playback.voices(Duration::from_secs(11));
     assert!(playback.speakers.is_empty());
+}
+
+/// Une voix forte, sans partage, passe une seule fois au limiteur : la
+/// trame jouée est celle d'avant le son du partage, la même à gauche et à
+/// droite.
+#[test]
+fn a_loud_voice_alone_is_limited_once() {
+    let loud = UserVolume::from_percent(200).unwrap();
+    let volumes: BTreeMap<_, _> = [(user(1), loud)].into_iter().collect();
+    let mut played = PlaybackPipeline::new(volumes.clone(), MuteState::Open, cues());
+    let mut reference = PlaybackPipeline::new(volumes, MuteState::Open, cues());
+    let voice = packets(440.0, 0.9);
+    let mut compressed = 0;
+    for (index, packet) in voice.iter().enumerate().take(20) {
+        let now = TICK * index as u32;
+        let frame = IncomingFrame {
+            user_id: user(1),
+            rtp_time: (1_000 + index as u64) * FRAME_SAMPLES as u64,
+            payload: packet.clone(),
+        };
+        played.push(frame.clone(), now).unwrap();
+        reference.push(frame, now).unwrap();
+        let mut expected = *reference.voices(now);
+        compressed += expected.iter().filter(|sample| sample.abs() > 0.8).count();
+        limit(&mut expected);
+        let voices = *played.voices(now);
+        let stereo = played.render(&voices, now);
+        for (pair, sample) in stereo.as_chunks::<2>().0.iter().zip(expected) {
+            assert_eq!(*pair, [sample, sample]);
+        }
+    }
+    // La voix dépasse bien le coude : le second passage l'aurait changée.
+    assert!(compressed > 1_000, "{compressed}");
 }

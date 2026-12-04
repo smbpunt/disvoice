@@ -7,20 +7,14 @@
 //! B (type de charge 108, profil `42e01f`, et son RTX 109), l'audio en
 //! Opus. Le reste répond `invalid_state`.
 
-use disvoice_protocol::{ErrorCode, MediaSession, UserId};
+use disvoice_protocol::{
+    ErrorCode, H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE, MediaSession,
+    UserId,
+};
 use str0m::change::{SdpAnswer, SdpApi, SdpOffer};
 use str0m::media::{Direction, MediaKind, Mid};
 
 use super::tracks::OfferBuilder;
-
-/// Type de charge H.264 de la session `screen`.
-pub(crate) const H264_PT: u8 = 108;
-
-/// Type de charge du RTX de la vidéo.
-pub(crate) const H264_RTX_PT: u8 = 109;
-
-/// Profil H.264 accepté : Constrained Baseline 3.1, sans images B.
-pub(crate) const H264_PROFILE: u32 = 0x42_e0_1f;
 
 /// Lignes `m=` au plus dans la session `screen` : vidéo et audio, en envoi
 /// et en réception.
@@ -139,8 +133,8 @@ fn screen_content_allowed(sections: &[Section<'_>]) -> bool {
 
 /// Vidéo : le seul type de charge H.264 permis, et éventuellement son RTX.
 fn video_formats_allowed(section: &Section<'_>) -> bool {
-    let h264 = H264_PT.to_string();
-    let rtx = H264_RTX_PT.to_string();
+    let h264 = H264_PAYLOAD_TYPE.to_string();
+    let rtx = H264_RTX_PAYLOAD_TYPE.to_string();
     let only_known = section
         .formats
         .iter()
@@ -161,7 +155,7 @@ fn video_formats_allowed(section: &Section<'_>) -> bool {
 
 /// Paramètres `fmtp` du H.264 : profil `42e01f` et mode de paquétisation 1.
 fn h264_parameters_allowed(parameters: &str) -> bool {
-    let profile = format!("{H264_PROFILE:06x}");
+    let profile = format!("{H264_PROFILE_LEVEL_ID:06x}");
     let mut profile_ok = false;
     let mut mode_ok = false;
     for parameter in parameters.split(';').map(str::trim) {
@@ -218,8 +212,8 @@ mod tests {
     fn client_offer(media: &[(MediaKind, Direction)], profile: u32) -> String {
         let mut config = Rtc::builder().clear_codecs();
         config.codec_config().add_h264(
-            Pt::from(H264_PT),
-            Some(Pt::from(H264_RTX_PT)),
+            Pt::from(H264_PAYLOAD_TYPE),
+            Some(Pt::from(H264_RTX_PAYLOAD_TYPE)),
             true,
             profile,
         );
@@ -250,7 +244,7 @@ mod tests {
         assert_eq!(parse_offer(MediaSession::Voice, video).map(|_| ()), refused);
         let data = "v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n";
         assert_eq!(parse_offer(MediaSession::Voice, data).map(|_| ()), refused);
-        let sharer = client_offer(&SHARER, H264_PROFILE);
+        let sharer = client_offer(&SHARER, H264_PROFILE_LEVEL_ID);
         assert_eq!(
             parse_offer(MediaSession::Voice, &sharer).map(|_| ()),
             refused
@@ -260,7 +254,7 @@ mod tests {
     #[test]
     fn screen_session_accepts_the_disvoice_client_offers() {
         for media in [&SHARER[..], &ALL[..], &ALL[2..]] {
-            let offer = client_offer(media, H264_PROFILE);
+            let offer = client_offer(media, H264_PROFILE_LEVEL_ID);
             assert!(parse_offer(MediaSession::Screen, &offer).is_ok(), "{offer}");
         }
     }
@@ -277,16 +271,16 @@ mod tests {
             (MediaKind::Video, Direction::SendOnly),
             (MediaKind::Video, Direction::SendOnly),
         ];
-        assert!(refused(&client_offer(&twice, H264_PROFILE)));
+        assert!(refused(&client_offer(&twice, H264_PROFILE_LEVEL_ID)));
         // Envoi et réception sur la même piste.
         assert!(refused(&client_offer(
             &[(MediaKind::Video, Direction::SendRecv)],
-            H264_PROFILE
+            H264_PROFILE_LEVEL_ID
         )));
         // Cinq lignes.
         let mut five = ALL.to_vec();
         five.push((MediaKind::Audio, Direction::Inactive));
-        assert!(refused(&client_offer(&five, H264_PROFILE)));
+        assert!(refused(&client_offer(&five, H264_PROFILE_LEVEL_ID)));
         // Autre codec vidéo, canal de données.
         let vp8 = "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=sendonly\r\n\
                    a=rtpmap:96 VP8/90000\r\n";

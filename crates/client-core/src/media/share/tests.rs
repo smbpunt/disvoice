@@ -1,0 +1,182 @@
+//! Tests de l'état des partages émis et regardés.
+
+use disvoice_protocol::{ChannelId, ErrorCode};
+
+use super::*;
+
+fn user(id: u64) -> UserId {
+    UserId::new(id).unwrap()
+}
+
+#[test]
+fn audio_is_announced_only_if_its_capture_started() {
+    assert_eq!(announced_audio(true), ShareAudio::WithAudio);
+    assert_eq!(announced_audio(false), ShareAudio::Silent);
+}
+
+#[test]
+fn the_sharer_starts_and_restarts_on_keyframes() {
+    let mut share = OutgoingShare::default();
+    // Rien avant la session établie : str0m perdrait l'écriture.
+    assert_eq!(share.plan(), FramePlan::Skip);
+    share.set_connected(true);
+    assert_eq!(share.plan(), FramePlan::Encode { keyframe: true });
+    // Une image non clé ne satisfait pas la demande.
+    share.sent(false);
+    assert_eq!(share.plan(), FramePlan::Encode { keyframe: true });
+    share.sent(true);
+    assert_eq!(share.plan(), FramePlan::Encode { keyframe: false });
+    share.keyframe_requested();
+    assert_eq!(share.plan(), FramePlan::Encode { keyframe: true });
+    share.sent(true);
+    share.keyframe_lost();
+    assert_eq!(share.plan(), FramePlan::Encode { keyframe: true });
+    share.sent(true);
+    // Session perdue puis rouverte : le flux repart de zéro.
+    share.set_connected(false);
+    assert_eq!(share.plan(), FramePlan::Skip);
+    share.set_connected(true);
+    assert_eq!(share.plan(), FramePlan::Encode { keyframe: true });
+}
+
+#[test]
+fn the_viewer_decodes_from_a_keyframe_and_asks_again_after_a_loss() {
+    let start = Instant::now();
+    let mut gate = WatchGate::new(user(2));
+    assert_eq!(gate.sharer(), user(2));
+    // Avant la première image clé : ignorées, et demandée tout de suite
+    // (celle du serveur a pu se perdre pendant une bascule), puis pas
+    // plus d'une fois par intervalle. Pas de son non plus.
+    assert_eq!(
+        gate.on_frame(true, false, start),
+        FrameVerdict::SkipAndRequest
+    );
+    assert_eq!(gate.on_frame(true, false, start), FrameVerdict::Skip);
+    assert!(!gate.audio_allowed());
+    let missed = start + KEYFRAME_REQUEST_INTERVAL;
+    assert_eq!(
+        gate.on_frame(true, false, missed),
+        FrameVerdict::SkipAndRequest
+    );
+    assert_eq!(gate.on_frame(true, true, missed), FrameVerdict::Decode);
+    assert!(gate.audio_allowed());
+    assert_eq!(gate.on_frame(true, false, missed), FrameVerdict::Decode);
+    // Paquets perdus : PLI, puis attente de l'image clé ; le son
+    // continue.
+    let lost = missed + KEYFRAME_REQUEST_INTERVAL;
+    assert_eq!(
+        gate.on_frame(false, false, lost),
+        FrameVerdict::SkipAndRequest
+    );
+    assert_eq!(gate.on_frame(true, false, lost), FrameVerdict::Skip);
+    assert!(gate.audio_allowed());
+    // La demande est répétée si l'image clé tarde, pas plus d'une fois
+    // par intervalle.
+    let later = lost + KEYFRAME_REQUEST_INTERVAL;
+    assert_eq!(
+        gate.on_frame(true, false, later),
+        FrameVerdict::SkipAndRequest
+    );
+    assert_eq!(gate.on_frame(true, true, later), FrameVerdict::Decode);
+    // Erreur de décodage : même chose.
+    let broken = later + Duration::from_millis(1);
+    assert!(!gate.lost(broken));
+    assert_eq!(gate.on_frame(true, false, broken), FrameVerdict::Skip);
+    assert!(gate.lost(broken + KEYFRAME_REQUEST_INTERVAL));
+}
+
+#[test]
+fn an_answer_applied_before_the_first_keyframe_asks_for_one() {
+    let start = Instant::now();
+    let mut gate = WatchGate::new(user(2));
+    assert!(gate.answered(start));
+    // Pas deux fois dans l'intervalle, ni une fois l'image clé reçue.
+    assert!(!gate.answered(start));
+    assert_eq!(gate.on_frame(true, true, start), FrameVerdict::Decode);
+    assert!(!gate.answered(start + KEYFRAME_REQUEST_INTERVAL));
+}
+
+fn context(watched: Option<u64>, offer: Option<u32>) -> SignalContext {
+    SignalContext {
+        me: user(1),
+        watched: watched.map(user),
+        offer: offer.map(RequestId),
+    }
+}
+
+#[test]
+fn screen_signals_are_told_apart() {
+    let stopped = |id, reason| ServerMessage::ShareStopped {
+        user_id: user(id),
+        channel_id: ChannelId::new(1).unwrap(),
+        reason,
+    };
+    let admin = stopped(1, ShareStopReason::StoppedByAdmin);
+    assert_eq!(
+        ScreenSignal::from_message(&admin, &context(None, None)),
+        Some(ScreenSignal::OwnShareEnded(ShareStopReason::StoppedByAdmin))
+    );
+    let other = stopped(2, ShareStopReason::LeftVoice);
+    assert_eq!(
+        ScreenSignal::from_message(&other, &context(Some(2), None)),
+        Some(ScreenSignal::WatchedShareEnded)
+    );
+    assert_eq!(
+        ScreenSignal::from_message(&other, &context(Some(3), None)),
+        None
+    );
+    let sdp = SessionDescription::new("v=0").unwrap();
+    let screen = ServerMessage::SdpAnswer {
+        session: MediaSession::Screen,
+        sdp: sdp.clone(),
+    };
+    assert_eq!(
+        ScreenSignal::from_message(&screen, &context(None, None)),
+        Some(ScreenSignal::Answer(sdp.clone()))
+    );
+    let voice = ServerMessage::SdpAnswer {
+        session: MediaSession::Voice,
+        sdp,
+    };
+    assert_eq!(
+        ScreenSignal::from_message(&voice, &context(None, None)),
+        None
+    );
+    let cap = ServerMessage::ShareBitrateChanged {
+        max_bitrate: VideoBitrate::DEFAULT,
+    };
+    assert_eq!(
+        ScreenSignal::from_message(&cap, &context(None, None)),
+        Some(ScreenSignal::Cap(VideoBitrate::DEFAULT))
+    );
+    let unrelated = ServerMessage::UserDisconnected { user_id: user(2) };
+    assert_eq!(
+        ScreenSignal::from_message(&unrelated, &context(Some(2), None)),
+        None
+    );
+}
+
+#[test]
+fn only_the_error_of_the_pending_offer_refuses_it() {
+    let error = |request: Option<u32>| ServerMessage::Error {
+        request_id: request.map(RequestId),
+        error: ErrorCode::InvalidState,
+    };
+    assert_eq!(
+        ScreenSignal::from_message(&error(Some(7)), &context(None, Some(7))),
+        Some(ScreenSignal::OfferRefused)
+    );
+    // Erreur d'une autre requête, sans requête, ou sans offre en attente.
+    assert_eq!(
+        ScreenSignal::from_message(&error(Some(6)), &context(None, Some(7))),
+        None
+    );
+    assert_eq!(
+        ScreenSignal::from_message(&error(None), &context(None, Some(7))),
+        None
+    );
+    assert_eq!(
+        ScreenSignal::from_message(&error(Some(7)), &context(None, None)),
+        None
+    );
+}

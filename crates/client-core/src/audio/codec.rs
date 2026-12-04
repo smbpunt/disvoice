@@ -1,5 +1,7 @@
-//! Codec Opus (libopus compilée par le crate `opus`) : mono, 48 kHz, trames
-//! de 20 ms, débit réglé sur celui du canal (F26).
+//! Codec Opus (libopus compilée par le crate `opus`), 48 kHz, trames de
+//! 20 ms : la voix en mono, au débit du canal (F26) ; le son d'un partage
+//! d'écran en stéréo à 128 kbit/s (F122, F123), sans aucun traitement de la
+//! voix (ni annulation d'écho, ni réduction de bruit).
 
 use disvoice_protocol::Bitrate;
 use opus::{Application, Channels, Decoder, Encoder};
@@ -8,6 +10,13 @@ use super::{AudioError, FRAME_SAMPLES, SAMPLE_RATE};
 
 /// Taille maximale d'un paquet Opus.
 const MAX_PACKET: usize = 1275;
+
+/// Échantillons entrelacés (gauche, droite) d'une trame stéréo de 20 ms.
+pub(crate) const STEREO_FRAME_SAMPLES: usize = 2 * FRAME_SAMPLES;
+
+/// Débit du son d'un partage d'écran, en bit/s.
+#[cfg(feature = "share")]
+const SHARE_AUDIO_BITS: i32 = 128_000;
 
 /// Encodeur de la voix locale.
 pub(crate) struct VoiceEncoder {
@@ -87,6 +96,70 @@ impl VoiceDecoder {
     }
 }
 
+/// Encodeur du son d'un partage d'écran : stéréo, 128 kbit/s, réglé pour
+/// la musique et le son des applications plutôt que pour la voix.
+#[cfg(feature = "share")]
+pub(crate) struct ShareAudioEncoder {
+    encoder: Encoder,
+    packet: [u8; MAX_PACKET],
+}
+
+#[cfg(feature = "share")]
+impl ShareAudioEncoder {
+    pub(crate) fn new() -> Result<Self, AudioError> {
+        let mut encoder = Encoder::new(SAMPLE_RATE, Channels::Stereo, Application::Audio)
+            .map_err(AudioError::codec)?;
+        encoder
+            .set_bitrate(opus::Bitrate::Bits(SHARE_AUDIO_BITS))
+            .map_err(AudioError::codec)?;
+        Ok(Self {
+            encoder,
+            packet: [0; MAX_PACKET],
+        })
+    }
+
+    /// Encode une trame stéréo entrelacée de 20 ms ; rend le paquet.
+    pub(crate) fn encode(
+        &mut self,
+        frame: &[f32; STEREO_FRAME_SAMPLES],
+    ) -> Result<&[u8], AudioError> {
+        let len = self
+            .encoder
+            .encode_float(frame, &mut self.packet)
+            .map_err(AudioError::codec)?;
+        Ok(&self.packet[..len])
+    }
+}
+
+/// Décodeur du son d'un partage d'écran, stéréo.
+pub(crate) struct ShareAudioDecoder {
+    decoder: Decoder,
+}
+
+impl ShareAudioDecoder {
+    pub(crate) fn new() -> Result<Self, AudioError> {
+        let decoder = Decoder::new(SAMPLE_RATE, Channels::Stereo).map_err(AudioError::codec)?;
+        Ok(Self { decoder })
+    }
+
+    /// Décode un paquet en une trame stéréo entrelacée de 20 ms ; un paquet
+    /// vide masque une trame perdue.
+    pub(crate) fn decode(
+        &mut self,
+        packet: &[u8],
+        frame: &mut [f32; STEREO_FRAME_SAMPLES],
+    ) -> Result<(), AudioError> {
+        // `decode_float` compte les échantillons par canal.
+        let per_channel = self
+            .decoder
+            .decode_float(packet, frame, false)
+            .map_err(AudioError::codec)?;
+        let len = (2 * per_channel).min(STEREO_FRAME_SAMPLES);
+        frame[len..].fill(0.0);
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -150,5 +223,38 @@ mod tests {
         assert!(rms(&frame) > 0.05, "masquage {}", rms(&frame));
         assert!(frame.iter().all(|sample| sample.abs() <= 1.0));
         assert!(decoder.decode(&[0xFF; 3], &mut frame).is_err());
+    }
+
+    #[cfg(feature = "share")]
+    #[test]
+    fn share_audio_keeps_left_and_right_apart() {
+        let (left, right) = (sine(440.0, 0.4, 48_000), sine(1_000.0, 0.2, 48_000));
+        let mut encoder = ShareAudioEncoder::new().unwrap();
+        let mut decoder = ShareAudioDecoder::new().unwrap();
+        let (mut decoded_left, mut decoded_right) = (Vec::new(), Vec::new());
+        for (left, right) in frames(&left).zip(frames(&right)) {
+            let mut stereo = [0.0; STEREO_FRAME_SAMPLES];
+            for (index, pair) in stereo.as_chunks_mut::<2>().0.iter_mut().enumerate() {
+                pair.copy_from_slice(&[left[index], right[index]]);
+            }
+            let packet = encoder.encode(&stereo).unwrap().to_vec();
+            // 128 kbit/s : environ 320 octets par trame de 20 ms.
+            assert!(packet.len() <= MAX_PACKET);
+            let mut out = [0.0; STEREO_FRAME_SAMPLES];
+            decoder.decode(&packet, &mut out).unwrap();
+            decoded_left.extend(out.iter().step_by(2));
+            decoded_right.extend(out.iter().skip(1).step_by(2));
+        }
+        // Après la mise en route du codec : chaque canal garde sa hauteur
+        // et son niveau.
+        let (decoded_left, decoded_right) = (&decoded_left[9_600..], &decoded_right[9_600..]);
+        let crossings = |signal: &[f32]| rising_zero_crossings(signal) as i64;
+        assert!((crossings(decoded_left) - crossings(&left[9_600..])).abs() <= 2);
+        assert!((crossings(decoded_right) - crossings(&right[9_600..])).abs() <= 2);
+        assert!(rms(decoded_left) > 1.5 * rms(decoded_right));
+        // Trame perdue : masquée, sans saturation.
+        let mut out = [0.0; STEREO_FRAME_SAMPLES];
+        decoder.decode(&[], &mut out).unwrap();
+        assert!(out.iter().all(|sample| sample.abs() <= 1.0));
     }
 }
