@@ -73,6 +73,13 @@ jobs:
           cargo test --workspace --exclude disvoice-client --locked --
           --skip software_delay_of_the_voice_chain_stays_under_80_ms
 
+      # Partage d'écran (feature `share`, hors défaut) : sous Linux, seule
+      # l'implémentation « indisponible » se compile et se teste.
+      - name: Partage indisponible
+        run: |
+          cargo clippy -p disvoice-platform --features share --all-targets --locked -- -D warnings
+          cargo test -p disvoice-platform --features share --locked -- share::
+
   # `disvoice-mcp` et `disvoice-bot` se compilent sans la chaîne audio
   # (feature `audio` de `client-core` désactivée) : runner nu, sans ALSA,
   # meson ni ninja. Le bot se passe aussi d'OpenSSL (rustls, racines
@@ -157,13 +164,17 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
+      # Avec la feature `share` (partage d'écran : ScreenCaptureKit, pont
+      # Swift compilé avec le Xcode du runner, et VideoToolbox).
       - name: Clippy
-        run: cargo clippy -p disvoice-client -p disvoice-platform --all-targets --locked -- -D warnings
+        run: cargo clippy -p disvoice-client -p disvoice-platform --features disvoice-platform/share --all-targets --locked -- -D warnings
 
-      # Touche globale et liens (code macOS de `disvoice-platform`) : aucun
-      # test n'attend de vraie touche ni d'autorisation du système.
+      # Touche globale, liens et partage d'écran (code macOS de
+      # `disvoice-platform`) : aucun test n'attend de vraie touche, d'écran
+      # ni d'autorisation du système. Sans codec H.264 sur le runner, les
+      # tests de VideoToolbox l'écrivent (« TEST SAUTÉ ») au lieu de passer.
       - name: Tests disvoice-platform
-        run: cargo test -p disvoice-platform --locked
+        run: cargo test -p disvoice-platform --features share --locked -- --nocapture
 
   # Code Windows de `disvoice-platform` (Raw Input, registre, canal nommé) :
   # le crate se passe de la chaîne audio, donc ni meson, ni ninja, ni

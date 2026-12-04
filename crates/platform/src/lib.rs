@@ -1,5 +1,7 @@
 //! Code propre à chaque système (F129) : touche de push-to-talk globale
-//! ([`input`]), schéma d'URL `disvoice://` et instance unique ([`url`]).
+//! ([`input`]), schéma d'URL `disvoice://` et instance unique ([`url`]),
+//! et, avec la feature `share`, partage d'écran (`share` : sélecteur,
+//! capture, son, encodeur et décodeur vidéo).
 //!
 //! Un fichier par système (`macos`, `windows`) et une implémentation
 //! « indisponible » pour les autres : le client Linux n'est pas développé,
@@ -15,4 +17,6 @@
 #![deny(clippy::undocumented_unsafe_blocks)]
 
 pub mod input;
+#[cfg(feature = "share")]
+pub mod share;
 pub mod url;

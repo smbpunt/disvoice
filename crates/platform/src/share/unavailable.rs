@@ -1,0 +1,53 @@
+//! Partage sur un système sans implémentation (Linux en V1.2) : tout est
+//! signalé indisponible, rien ne panique (F129).
+
+use disvoice_client_core::media::{VideoDecoder, VideoEncoder};
+
+use super::{PickDone, ShareError, ShareSupport, UnavailableReason};
+
+pub(crate) fn support() -> ShareSupport {
+    ShareSupport::Unavailable(UnavailableReason::NotSupported)
+}
+
+pub(crate) fn pick(done: PickDone) {
+    done(Err(ShareError::Unavailable(
+        UnavailableReason::NotSupported,
+    )));
+}
+
+pub(crate) fn video_encoder() -> Result<Box<dyn VideoEncoder>, ShareError> {
+    Err(ShareError::Unavailable(UnavailableReason::NotSupported))
+}
+
+pub(crate) fn video_decoder() -> Result<Box<dyn VideoDecoder>, ShareError> {
+    Err(ShareError::Unavailable(UnavailableReason::NotSupported))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::mpsc::channel;
+
+    use disvoice_client_core::media::MediaError;
+
+    use super::*;
+
+    #[test]
+    fn everything_is_reported_unavailable_without_panicking() {
+        assert_eq!(
+            support(),
+            ShareSupport::Unavailable(UnavailableReason::NotSupported)
+        );
+        let (sender, receiver) = channel();
+        pick(Box::new(move |result| {
+            let _ = sender.send(result.err().map(|error| error.to_string()));
+        }));
+        let message = receiver.recv().unwrap().unwrap();
+        assert!(message.contains("non pris en charge"), "{message}");
+        assert!(matches!(
+            video_encoder(),
+            Err(ShareError::Unavailable(UnavailableReason::NotSupported))
+        ));
+        let error = MediaError::from(video_decoder().err().unwrap());
+        assert!(matches!(error, MediaError::Unavailable(_)), "{error}");
+    }
+}

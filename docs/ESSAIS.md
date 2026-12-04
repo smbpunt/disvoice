@@ -64,3 +64,16 @@ Liste de l'agent, non vérifiée. macOS et Windows, deux clients sur le même se
 6. Être déplacé vers un canal réservé aux admins : la barre vocale et l'audio suivent. Être sorti du vocal : on reste connecté.
 7. Membre simple : aucune action de modération dans la fiche d'un participant.
 8. Menu d'administration d'un canal vocal : « Partage d'écran » fait le tour des trois réglages.
+
+## T29 — partage d'écran macOS (produit, après T31)
+
+Liste de l'agent, non vérifiée. macOS 14 ou plus, app de `scripts/bundle-macos.sh`, un second client qui regarde.
+
+1. « Partager » : le sélecteur du système s'ouvre ; choisir un écran, puis recommencer avec une fenêtre. Annuler le sélecteur : rien ne part, aucune erreur.
+2. Écran partagé : 1080p, 30 images par seconde, curseur visible chez le spectateur. Sur un écran 4K ou 5K : image réduite sans bandes noires.
+3. Écran immobile, puis un nouveau spectateur arrive : il reçoit une image en moins d'une seconde.
+4. Son d'un écran : la musique passe, la voix des participants Disvoice n'y est pas.
+5. Son d'une fenêtre pendant qu'une autre application joue du son : seul le son de la fenêtre passe.
+6. Redimensionner la fenêtre partagée, puis la fermer : rien ne plante, le journal le dit.
+7. Couleurs justes chez un spectateur Windows (niveau H.264 4.0 annoncé 3.1 : l'image doit se décoder).
+8. Sous macOS 13, si une machine existe : le client démarre et le partage est indiqué indisponible.

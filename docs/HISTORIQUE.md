@@ -271,3 +271,11 @@ Règles des étapes à deux agents :
   - **Tests** (modèle, sans GPUI) : autocomplétion (filtre, flèches, Entrée, Tab, Échap, pseudo avec espaces) ; pastille de mention distincte du compteur ; son de mention soumis à « Sons d'interface » ; menu de modération pour un admin seulement ; contre un vrai serveur : mention vue par un second client, coupure et déplacement faits depuis l'application.
   - **Refusé si** : le client décide qui est mentionné ; un membre voit le menu de modération.
   - **Dépend de** : T23, T26 (pour `app/model/servers.rs` et `views/channels.rs`). Fichiers disjoints de T27.
+
+### Étape 19 — Capture et vidéo par système (2 agents)
+
+- [x] **T29** — Capture, son et vidéo macOS. F117, F121, F122.
+  - **Fichiers** : `crates/platform/src/macos/{picker,capture,share_audio,encoder,decoder}.rs`.
+  - **Tests** : encodage puis décodage d'images générées (sans écran) ; conversions de format ; le reste est manuel.
+  - **Refusé si** : une version de crate n'est pas épinglée exactement ; le partage est proposé sous macOS 14 au lieu d'être signalé indisponible.
+  - **Dépend de** : T20, T27.
