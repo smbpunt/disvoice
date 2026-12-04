@@ -1,5 +1,12 @@
 //! Session str0m du client de test et sa boucle : réception, envoi des
 //! images et du son factices, renégociation.
+//!
+//! Pendant une renégociation, le client doit pouvoir recevoir sur les
+//! pistes qu'il offre dès que son offre est appliquée (JSEP) : le serveur
+//! y relaie dès qu'il a répondu, avant que la réponse ne parvienne au
+//! client. str0m ne connaît ces pistes qu'à la réponse et jetterait ce qui
+//! arrive entre-temps (l'image clé demandée pour le nouveau spectateur) :
+//! les datagrammes sont retenus jusqu'à la réponse, puis passés à str0m.
 
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};
@@ -15,6 +22,10 @@ use tokio::sync::{mpsc, oneshot};
 use super::{
     AUDIO_BYTES, H264_PROFILE, H264_PT, H264_RTX_PT, Part, Received, Stats, read_video, video_frame,
 };
+
+/// Datagrammes retenus au plus pendant une renégociation (au-delà, le
+/// test a un autre problème).
+const MAX_HELD: usize = 4096;
 
 /// Pistes à ajouter par renégociation ; l'offre revient par `reply`.
 pub(super) struct Renegotiation {
@@ -33,6 +44,9 @@ pub(super) struct Session {
     audio: Option<Mid>,
     /// Pistes de réception ajoutées par renégociation.
     received: Vec<Mid>,
+    /// Datagrammes arrivés pendant une renégociation, passés à str0m après
+    /// la réponse : source et contenu.
+    held: Vec<(SocketAddr, Vec<u8>)>,
     connected: bool,
     wants_keyframe: bool,
     sequence: u64,
@@ -72,6 +86,7 @@ impl Session {
             video: mids[0],
             audio: mids.get(1).copied(),
             received: Vec::new(),
+            held: Vec::new(),
             connected: false,
             wants_keyframe: true,
             sequence: 0,
@@ -102,16 +117,10 @@ impl Session {
             tokio::select! {
                 received = self.socket.recv_from(&mut buffer) => {
                     let (length, source) = received.unwrap();
-                    if let Ok(receive) = Receive::new(Protocol::Udp, source, self.local, &buffer[..length]) {
-                        let _ = self.rtc.handle_input(Input::Receive(Instant::now(), receive));
-                    }
+                    self.receive(source, &buffer[..length]);
                 }
                 answer = answers.recv() => match answer {
-                    Some(sdp) => {
-                        let answer = SdpAnswer::from_sdp_string(&sdp).unwrap();
-                        let pending = self.pending.take().unwrap();
-                        self.rtc.sdp_api().accept_answer(pending, answer).unwrap();
-                    }
+                    Some(sdp) => self.accept_answer(&sdp),
                     None => return,
                 },
                 Some(request) = renegotiations.recv() => self.renegotiate(request),
@@ -121,6 +130,32 @@ impl Session {
                     let _ = self.rtc.handle_input(Input::Timeout(Instant::now()));
                 }
             }
+        }
+    }
+
+    /// Passe un datagramme à str0m, ou le retient si une renégociation de
+    /// la session établie attend sa réponse.
+    fn receive(&mut self, source: SocketAddr, datagram: &[u8]) {
+        if self.connected && self.pending.is_some() {
+            assert!(self.held.len() < MAX_HELD, "renégociation sans réponse");
+            self.held.push((source, datagram.to_vec()));
+            return;
+        }
+        if let Ok(receive) = Receive::new(Protocol::Udp, source, self.local, datagram) {
+            let _ = self
+                .rtc
+                .handle_input(Input::Receive(Instant::now(), receive));
+        }
+    }
+
+    /// Applique la réponse du serveur, puis passe à str0m ce qui a été
+    /// retenu pendant la renégociation, dans l'ordre d'arrivée.
+    fn accept_answer(&mut self, sdp: &str) {
+        let answer = SdpAnswer::from_sdp_string(sdp).unwrap();
+        let pending = self.pending.take().unwrap();
+        self.rtc.sdp_api().accept_answer(pending, answer).unwrap();
+        for (source, datagram) in std::mem::take(&mut self.held) {
+            self.receive(source, &datagram);
         }
     }
 
