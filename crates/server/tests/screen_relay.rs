@@ -238,10 +238,10 @@ async fn a_video_offer_in_the_voice_session_is_refused() {
     alice.request(start).await.unwrap();
     let mut config = Rtc::builder().clear_codecs();
     config.codec_config().add_h264(
-        screen_common::H264_PT.into(),
-        Some(screen_common::H264_RTX_PT.into()),
+        screen_common::H264_PAYLOAD_TYPE.into(),
+        Some(screen_common::H264_RTX_PAYLOAD_TYPE.into()),
         true,
-        screen_common::H264_PROFILE,
+        screen_common::H264_PROFILE_LEVEL_ID,
     );
     let mut rtc = config.build(Instant::now());
     let mut changes = rtc.sdp_api();

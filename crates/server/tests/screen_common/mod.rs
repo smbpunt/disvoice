@@ -21,13 +21,7 @@ use tokio::task::JoinHandle;
 use crate::voice_common::{Member, VoiceServer};
 use session::{Renegotiation, Session};
 
-/// Type de charge H.264 accepté par le serveur (copie de `voice::sdp`,
-/// interne au serveur ; à prendre dans `crates/protocol` en T27).
-pub const H264_PT: u8 = 108;
-/// Type de charge RTX de la vidéo H.264.
-pub const H264_RTX_PT: u8 = 109;
-/// Profil H.264 accepté : Constrained Baseline 3.1.
-pub const H264_PROFILE: u32 = 0x42_e0_1f;
+pub use disvoice_protocol::{H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE};
 
 /// Délai maximal des attentes de média.
 pub const MEDIA_WAIT: Duration = Duration::from_secs(10);

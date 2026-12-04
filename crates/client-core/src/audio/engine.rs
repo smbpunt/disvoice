@@ -44,6 +44,10 @@ pub struct VoiceLink {
     pub outgoing: mpsc::Receiver<OutgoingFrame>,
     /// Trames Opus des autres participants.
     pub incoming: mpsc::Sender<IncomingFrame>,
+    /// Trames Opus stéréo du son du partage regardé (F122, F123), le
+    /// partageur dans `user_id` : jouées à leur propre volume, sans
+    /// annulation d'écho ni réduction de bruit.
+    pub share: mpsc::Sender<IncomingFrame>,
 }
 
 /// Chaîne audio en marche : capture, traitement, lecture. Les réglages
@@ -99,12 +103,14 @@ impl AudioEngine {
         let (commands, commands_rx) = mpsc::unbounded_channel();
         let (outgoing_tx, outgoing) = mpsc::channel(OUTGOING_CAPACITY);
         let (incoming, incoming_rx) = mpsc::channel(INCOMING_CAPACITY);
+        let (share, share_rx) = mpsc::channel(INCOMING_CAPACITY);
         let (level_tx, level) = watch::channel(Level::SILENCE);
         let (speaking_tx, speaking) = watch::channel(SpeakingState::Silent);
         let (mic_test_tx, mic_test) = watch::channel(MicTestPhase::Idle);
         let links = WorkerLinks {
             commands: commands_rx,
             incoming: incoming_rx,
+            share: share_rx,
             outgoing: outgoing_tx,
             level: level_tx,
             speaking: speaking_tx,
@@ -112,14 +118,7 @@ impl AudioEngine {
             key,
         };
         let worker = Worker::new(&settings, bitrate, streams, clock, links)?;
-        let (finished_tx, finished) = oneshot::channel::<()>();
-        std::thread::Builder::new()
-            .name("disvoice-audio".into())
-            .spawn(move || {
-                let _finished = finished_tx;
-                worker.run();
-            })
-            .map_err(AudioError::device)?;
+        let finished = spawn_worker(worker)?;
         let engine = Self {
             devices,
             commands,
@@ -129,7 +128,12 @@ impl AudioEngine {
             mic_test,
             finished: Some(finished),
         };
-        Ok((engine, VoiceLink { outgoing, incoming }))
+        let link = VoiceLink {
+            outgoing,
+            incoming,
+            share,
+        };
+        Ok((engine, link))
     }
 
     /// Réglages en vigueur, à persister.
@@ -219,6 +223,12 @@ impl AudioEngine {
         self.command(Command::UserVolume(user, volume))?;
         self.settings.user_volumes.insert(user, volume);
         Ok(())
+    }
+
+    /// Volume du partage regardé (F123), à part de celui des voix ;
+    /// « Casque coupé » le coupe aussi. 100 % au démarrage du moteur.
+    pub fn set_share_volume(&self, volume: UserVolume) -> Result<(), AudioError> {
+        self.command(Command::ShareVolume(volume))
     }
 
     /// Remplace tous les volumes par utilisateur (F24), par exemple en
@@ -333,6 +343,19 @@ pub(crate) async fn list_devices(
         Ok((devices.inputs.inputs()?, devices.outputs.outputs()?))
     })
     .await
+}
+
+/// Lance le fil du moteur ; le récepteur rendu se ferme quand il s'arrête.
+fn spawn_worker(worker: Worker) -> Result<oneshot::Receiver<()>, AudioError> {
+    let (finished_tx, finished) = oneshot::channel::<()>();
+    std::thread::Builder::new()
+        .name("disvoice-audio".into())
+        .spawn(move || {
+            let _finished = finished_tx;
+            worker.run();
+        })
+        .map_err(AudioError::device)?;
+    Ok(finished)
 }
 
 /// Appel lent aux périphériques, hors des tâches Tokio.

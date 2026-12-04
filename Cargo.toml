@@ -75,3 +75,8 @@ webrtc-audio-processing = { version = "2.1.0", features = ["bundled"] }
 # À retirer dès qu'une version publiée sur crates.io contient ce correctif.
 [patch.crates-io]
 webrtc-audio-processing-sys = { git = "https://github.com/5060-Solutions/webrtc-audio-processing", rev = "79d84c8028de1143a8b2e30506e0b6875bf2a8a9" }
+
+# OpenH264 (codec de test du partage d'écran, jamais distribué) compilé
+# optimisé même en test : non optimisé, il n'encode pas du 1080p en temps réel.
+[profile.dev.package.openh264-sys2]
+opt-level = 3

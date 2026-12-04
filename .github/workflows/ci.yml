@@ -106,6 +106,18 @@ jobs:
             fi
           done
 
+      # OpenH264 sert seulement aux tests du partage d'écran (dépendance de
+      # développement de client-core) : aucun binaire distribué ne l'embarque.
+      - name: Aucun binaire n'embarque OpenH264
+        run: |
+          for package in disvoice-server disvoice-client disvoice-client-cli disvoice-cli disvoice-mcp disvoice-bot; do
+            if cargo tree -p "$package" -e normal,build --locked --prefix none \
+              | grep -E '^openh264'; then
+              echo "$package embarque OpenH264" >&2
+              exit 1
+            fi
+          done
+
       - name: Pas d'OpenSSL dans le bot
         run: |
           if cargo tree -p disvoice-bot -e normal,build --locked --prefix none \
@@ -143,3 +155,48 @@ jobs:
 
       - name: Clippy
         run: cargo clippy -p disvoice-client --all-targets --locked -- -D warnings
+
+  # Le codec de test du partage d'écran (OpenH264, compilé depuis ses
+  # sources, C++ sous MSVC) doit compiler sous Windows, où les tests de
+  # client-core tourneront aussi. Même environnement que le job `windows` de
+  # `release.yml`. nasm est facultatif : sans lui, OpenH264 se rabat sur sa
+  # version C.
+  client-core-windows:
+    name: tests de la chaîne de partage (Windows)
+    runs-on: windows-2025
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      LIBCLANG_PATH: C:\Program Files\LLVM\bin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Toolchain Rust
+        run: |
+          rustup toolchain install $env:RUST_TOOLCHAIN --profile minimal
+          rustup default $env:RUST_TOOLCHAIN
+
+      - name: Dépendances système
+        run: python -m pip install --disable-pip-version-check meson ninja
+
+      # cl.exe en tête du PATH : sinon meson choisit le g++ de MinGW.
+      - uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c # v1.13.0
+        with:
+          arch: x64
+
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # `cp` de Git en fin de PATH pour webrtc-audio-processing-sys (voir
+      # `release.yml`).
+      - name: Tests de la chaîne de partage
+        run: |
+          $env:Path = "$env:Path;C:\Program Files\Git\usr\bin"
+          cargo test -p disvoice-client-core --locked -- media::

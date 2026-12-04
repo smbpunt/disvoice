@@ -43,6 +43,9 @@ struct Rig {
     channels: u16,
     commands: mpsc::UnboundedSender<Command>,
     incoming: mpsc::Sender<IncomingFrame>,
+    /// Son du partage regardé (tests de la fonctionnalité `share`).
+    #[cfg_attr(not(feature = "share"), allow(dead_code))]
+    share: mpsc::Sender<IncomingFrame>,
     outgoing: mpsc::Receiver<OutgoingFrame>,
     level: watch::Receiver<Level>,
     speaking: watch::Receiver<SpeakingState>,
@@ -50,6 +53,8 @@ struct Rig {
     key: KeyState,
     /// Ce que le haut-parleur a joué (premier canal).
     played: Vec<f32>,
+    /// Second canal joué, pour un haut-parleur stéréo.
+    played_right: Vec<f32>,
 }
 
 fn rig(settings: AudioSettings, rate: u32, channels: u16) -> Rig {
@@ -57,6 +62,7 @@ fn rig(settings: AudioSettings, rate: u32, channels: u16) -> Rig {
     let (commands, commands_rx) = mpsc::unbounded_channel();
     let (outgoing_tx, outgoing) = mpsc::channel(1_000);
     let (incoming, incoming_rx) = mpsc::channel(1_000);
+    let (share, share_rx) = mpsc::channel(1_000);
     let (level_tx, level) = watch::channel(Level::SILENCE);
     let (speaking_tx, speaking) = watch::channel(SpeakingState::Silent);
     let (mic_test_tx, mic_test) = watch::channel(MicTestPhase::Idle);
@@ -64,6 +70,7 @@ fn rig(settings: AudioSettings, rate: u32, channels: u16) -> Rig {
     let links = WorkerLinks {
         commands: commands_rx,
         incoming: incoming_rx,
+        share: share_rx,
         outgoing: outgoing_tx,
         level: level_tx,
         speaking: speaking_tx,
@@ -93,12 +100,14 @@ fn rig(settings: AudioSettings, rate: u32, channels: u16) -> Rig {
         channels,
         commands,
         incoming,
+        share,
         outgoing,
         level,
         speaking,
         mic_test,
         key,
         played: Vec::new(),
+        played_right: Vec::new(),
     }
 }
 
@@ -132,6 +141,10 @@ impl Rig {
         let mut out = vec![0.0; self.samples_per_tick() * channels];
         self.speaker.fill(&mut out, identity);
         self.played.extend(out.iter().step_by(channels));
+        if channels > 1 {
+            self.played_right
+                .extend(out.iter().skip(1).step_by(channels));
+        }
     }
 
     /// Le micro capte un sinus pendant `ms` millisecondes.
@@ -552,4 +565,101 @@ fn a_cancelled_mic_test_is_not_replayed() {
     assert!(rig.sent().is_empty());
     rig.speak(440.0, 0.3, 100);
     assert_eq!(rig.sent().len(), 5);
+}
+
+/// Le partage de `sharer` joue deux secondes stéréo à partir de la trame
+/// `first` : 440 Hz à gauche, rien à droite, pendant que le micro capte
+/// `echo × ce que joue le haut-parleur` ; rend les trames de voix envoyées.
+#[cfg(feature = "share")]
+fn share_over_speaker(rig: &mut Rig, sharer: UserId, first: u64, echo: f32) -> usize {
+    use crate::audio::codec::{STEREO_FRAME_SAMPLES, ShareAudioEncoder};
+    let left = sine_at(440.0, 0.5, 2 * 48_000, SAMPLE_RATE);
+    let mut encoder = ShareAudioEncoder::new().unwrap();
+    let mut sent = 0;
+    for (index, frame) in left.as_chunks::<FRAME_SAMPLES>().0.iter().enumerate() {
+        let mut stereo = [0.0; STEREO_FRAME_SAMPLES];
+        for (pair, sample) in stereo.as_chunks_mut::<2>().0.iter_mut().zip(frame) {
+            pair[0] = *sample;
+        }
+        let incoming = IncomingFrame {
+            user_id: sharer,
+            rtp_time: (first + index as u64) * FRAME_SAMPLES as u64,
+            payload: Arc::from(encoder.encode(&stereo).unwrap()),
+        };
+        rig.share.try_send(incoming).unwrap();
+        for _ in 0..2 {
+            let heard: Vec<f32> = rig.played[rig.played.len().saturating_sub(480)..]
+                .iter()
+                .map(|sample| sample * echo)
+                .collect();
+            rig.tick(&heard);
+        }
+        sent += rig.sent().len();
+    }
+    sent
+}
+
+#[cfg(feature = "share")]
+#[test]
+fn the_share_is_played_in_stereo_at_its_own_volume_and_cut_when_deafened() {
+    let mut rig = rig(plain_settings(), SAMPLE_RATE, 2);
+    share_over_speaker(&mut rig, user(7), 0, 0.0);
+    let (left, right) = (&rig.played[24_000..], &rig.played_right[24_000..]);
+    assert!(rms(left) > 0.25, "gauche {}", rms(left));
+    assert!(rms(right) < 0.02, "droite {}", rms(right));
+    assert!((rising_zero_crossings(left) as i64 - 660).abs() <= 3);
+
+    // Volume du partage à 50 % : le volume des voix n'y change rien.
+    rig.commands
+        .send(Command::UserVolume(
+            user(7),
+            UserVolume::from_percent(0).unwrap(),
+        ))
+        .unwrap();
+    rig.commands
+        .send(Command::ShareVolume(UserVolume::from_percent(50).unwrap()))
+        .unwrap();
+    let full = rms(left);
+    rig.played.clear();
+    rig.played_right.clear();
+    share_over_speaker(&mut rig, user(7), 100, 0.0);
+    let half = rms(&rig.played[24_000..]);
+    assert!((half / full - 0.5).abs() < 0.05, "{half} / {full}");
+
+    // Casque coupé : plus rien du partage.
+    rig.commands
+        .send(Command::Mute(MuteState::Deafened))
+        .unwrap();
+    rig.played.clear();
+    rig.played_right.clear();
+    share_over_speaker(&mut rig, user(7), 200, 0.0);
+    assert_eq!(rms(&rig.played[4_800..]), 0.0);
+    assert_eq!(rms(&rig.played_right[4_800..]), 0.0);
+}
+
+#[cfg(feature = "share")]
+#[test]
+fn the_share_heard_by_the_microphone_is_cancelled_like_a_voice() {
+    // Le son du partage n'est pas traité, mais il sert de référence à
+    // l'annulation d'écho : un spectateur sur haut-parleurs ne le renvoie
+    // pas dans le vocal.
+    let threshold = VoiceThreshold::from_dbfs(-40.0).unwrap();
+    let settings = AudioSettings {
+        threshold,
+        echo_cancellation: Toggle::On,
+        ..plain_settings()
+    };
+    let mut with = rig(settings.clone(), SAMPLE_RATE, 2);
+    let cancelled = share_over_speaker(&mut with, user(7), 0, 0.5);
+    let settings = AudioSettings {
+        echo_cancellation: Toggle::Off,
+        ..settings
+    };
+    let mut without = rig(settings, SAMPLE_RATE, 2);
+    let echoed = share_over_speaker(&mut without, user(7), 0, 0.5);
+    assert!(echoed >= 80, "sans annulation : {echoed} trames");
+    assert!(
+        cancelled * 4 <= echoed,
+        "avec annulation : {cancelled} trames sur {echoed}"
+    );
 }

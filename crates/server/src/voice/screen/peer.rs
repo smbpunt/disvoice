@@ -9,7 +9,10 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Instant;
 
-use disvoice_protocol::{ErrorCode, MediaSession, SessionDescription};
+use disvoice_protocol::{
+    ErrorCode, H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE, MediaSession,
+    SessionDescription,
+};
 use str0m::config::CryptoProvider;
 use str0m::media::{Direction, KeyframeRequestKind, MediaData, MediaKind, Mid, Pt};
 use str0m::{Event, Rtc};
@@ -18,7 +21,7 @@ use tokio::net::UdpSocket;
 use crate::throttle::{Throttle, ThrottlePolicy};
 use crate::voice::link::Link;
 use crate::voice::peer::MAX_FRAME_BYTES;
-use crate::voice::sdp::{H264_PROFILE, H264_PT, H264_RTX_PT, parse_offer};
+use crate::voice::sdp::parse_offer;
 
 /// Ce que la session rend à la tâche de l'écran.
 #[derive(Debug)]
@@ -161,10 +164,10 @@ impl ScreenPeer {
     ) -> Result<(Self, SessionDescription), ErrorCode> {
         let mut config = Rtc::builder().clear_codecs();
         config.codec_config().add_h264(
-            Pt::from(H264_PT),
-            Some(Pt::from(H264_RTX_PT)),
+            Pt::from(H264_PAYLOAD_TYPE),
+            Some(Pt::from(H264_RTX_PAYLOAD_TYPE)),
             true,
-            H264_PROFILE,
+            H264_PROFILE_LEVEL_ID,
         );
         let config = config.enable_opus(true, false);
         let mut peer = Self {

@@ -90,3 +90,15 @@ pub const CHALLENGE_BYTES: usize = 32;
 
 /// Taille du jeton admin du premier démarrage, en octets (F42).
 pub const ADMIN_TOKEN_BYTES: usize = 16;
+
+/// Type de charge RTP de la vidéo d'un partage d'écran dans la session
+/// `screen` : H.264 (`H264/90000`, `packetization-mode=1`), seul accepté
+/// par le serveur (F117).
+pub const H264_PAYLOAD_TYPE: u8 = 108;
+
+/// Type de charge RTP du renvoi (RTX) de la vidéo H.264.
+pub const H264_RTX_PAYLOAD_TYPE: u8 = 109;
+
+/// `profile-level-id` de la vidéo H.264 : Constrained Baseline, niveau 3.1
+/// (`42e01f`), donc sans images B.
+pub const H264_PROFILE_LEVEL_ID: u32 = 0x42_e0_1f;

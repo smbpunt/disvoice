@@ -8,7 +8,7 @@ publish.workspace = true
 license.workspace = true
 
 [features]
-default = ["audio"]
+default = ["audio", "share"]
 # Chaîne audio (capture, traitement, Opus, lecture) et modèle de
 # l'application graphique (`app`). Le MCP et le bot s'en passent : sans elle,
 # ni cpal, ni Opus, ni webrtc-audio-processing (donc ni meson ni ninja).
@@ -21,6 +21,10 @@ audio = [
     "dep:unicode-segmentation",
     "dep:webrtc-audio-processing",
 ]
+# Chaîne de partage d'écran (module `media`, session `screen`) : traits de
+# capture et de codec vidéo, rythme du débit, son du partage en Opus stéréo.
+# Le MCP et le bot s'en passent.
+share = ["audio"]
 
 [dependencies]
 chrono = { workspace = true, optional = true }
@@ -49,4 +53,8 @@ webrtc-audio-processing = { workspace = true, optional = true }
 
 [dev-dependencies]
 disvoice-server = { path = "../server" }
+# Codec H.264 des tests de la chaîne de partage, compilé depuis les sources
+# (C et C++, sans assembleur). Jamais dans un binaire distribué : les vrais
+# encodeurs et décodeurs sont ceux du système (`crates/platform`).
+openh264 = { version = "=0.9.10", default-features = false, features = ["source"] }
 tempfile.workspace = true

@@ -8,7 +8,8 @@
 //!
 //! La chaîne audio et `app` dépendent de la feature `audio`, active par
 //! défaut : sans elle, la bibliothèque se compile sans cpal, Opus ni
-//! webrtc-audio-processing.
+//! webrtc-audio-processing. La chaîne de partage d'écran ([`media`]) dépend
+//! de la feature `share`, active par défaut, qui implique `audio`.
 //!
 //! Les fonctions de fichiers (identité, serveurs connus, journaux) sont
 //! synchrones :
@@ -28,6 +29,8 @@ mod fingerprint;
 mod identity;
 mod known_servers;
 mod logs;
+#[cfg(feature = "share")]
+pub mod media;
 mod requests;
 mod server_list;
 mod servers;

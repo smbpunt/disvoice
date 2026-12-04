@@ -8,6 +8,8 @@
 //! messages du serveur et donne chacun à [`VoiceSession::handle_server_message`],
 //! qui rend éventuellement une réponse à renvoyer.
 
+#[cfg(feature = "share")]
+pub(crate) mod screen_transport;
 mod signal;
 mod transport;
 

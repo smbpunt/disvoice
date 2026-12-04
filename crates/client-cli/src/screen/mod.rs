@@ -15,7 +15,10 @@ use std::net::{IpAddr, SocketAddr};
 use std::time::{Duration, Instant};
 
 use anyhow::Context;
-use disvoice_protocol::{ClientMessage, MediaSession, SessionDescription, UserId};
+use disvoice_protocol::{
+    ClientMessage, H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE, MediaSession,
+    SessionDescription, UserId,
+};
 use str0m::change::{SdpAnswer, SdpPendingOffer};
 use str0m::media::{Direction, Frequency, MediaData, MediaKind, MediaTime, Mid, Pt};
 use str0m::net::{Protocol, Receive};
@@ -27,12 +30,6 @@ use tokio::task::JoinHandle;
 pub(crate) use report::{ScreenReport, SharerReport, ViewerReport};
 
 use crate::synthetic::{self, Header};
-
-/// Type de charge H.264 et son RTX : ceux qu'accepte le serveur.
-const H264_PT: u8 = 108;
-const H264_RTX_PT: u8 = 109;
-/// Constrained Baseline 3.1 : sans images B.
-const H264_PROFILE: u32 = 0x42_e0_1f;
 
 /// Une image clé pèse autant que trois images ordinaires.
 const KEYFRAME_FACTOR: usize = 3;
@@ -133,10 +130,10 @@ impl Session {
         let local = socket.local_addr()?;
         let mut config = Rtc::builder().clear_codecs();
         config.codec_config().add_h264(
-            Pt::from(H264_PT),
-            Some(Pt::from(H264_RTX_PT)),
+            Pt::from(H264_PAYLOAD_TYPE),
+            Some(Pt::from(H264_RTX_PAYLOAD_TYPE)),
             true,
-            H264_PROFILE,
+            H264_PROFILE_LEVEL_ID,
         );
         let opened = Instant::now();
         let mut rtc = config.enable_opus(true, false).build(opened);
