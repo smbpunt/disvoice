@@ -44,9 +44,20 @@ Les exécutables Windows des prototypes sont les artefacts du workflow « Protot
   - **I. Windows 10**, si une machine existe : refaire A, B, C et G ; C doit annoncer un partage sans son et la vidéo doit tourner.
   - Replis à essayer si un critère échoue : `--encoder software`, `--width 1280 --height 720`, `--cpu-input` ; `--no-audio` ; la scrutation du clavier si Raw Input rate des appuis.
 
-## T22 et T33 — DeepFilterNet sous Windows
+## T22 et T33 — DeepFilterNet (réduction de bruit « Avancée »)
 
-- Temps par bloc de 10 ms sous Windows : **non mesuré**. Critère : médiane < 2 ms et p99 < 4 ms. À relever avec l'artefact `deepfilter_bench-windows` ; la commande exacte est à écrire ici par T33. S'il dépasse le critère, « Avancée » est retirée du client Windows (F128).
+- Temps par bloc de 10 ms sous Windows : **non mesuré**. Critère : médiane < 2 ms et p99 < 4 ms en appel direct. S'il est dépassé, « Avancée » est retirée du client Windows (F128).
+  1. Sur GitHub, lancer le workflow « Release » à la main (`workflow_dispatch` : il construit tout et ne publie rien), puis télécharger l'artefact `deepfilter_bench-windows`.
+  2. Machine au repos, dans PowerShell : `.\deepfilter_bench.exe --out t33-windows.jsonl` (1,5 à 2,5 min).
+  3. Relever dans la ligne `T33_JSON` : `timing_60s_voice_noise` (`median_ms` < 2, `p99_ms` < 4, `max_ms`) ; `hosted.timing` (`median_ms`, `p99_ms`, `max_ms` : chemin réel du client, 4,3 ms de p99 sur le Mac) et `hosted.abandoned` (doit valoir `null`) ; `latency.reported_ms` et `latency.measured_ms` (≤ 40) ; `invalid_samples_total` (0) ; `model_load_ms`.
+  4. Rendre `t33-windows.jsonl` avec le processeur.
+- Essais à la main (macOS et Windows), client en vocal avec un second client à l'écoute :
+  1. Réglages → Audio : trois niveaux, la mention de latence sous les choix.
+  2. Passer de « Standard » à « Avancée » en parlant : ni coupure ni claquement chez l'autre ; un ventilateur ou un clavier disparaît.
+  3. Revenir à « Standard » puis à « Désactivée » en parlant : pas de claquement.
+  4. « Tester mon micro » avec chacun des trois niveaux : la relecture suit le niveau.
+  5. Relancer le client réglé sur « Avancée » : le réglage est gardé.
+  6. Micro saturé (parler très fort, gain au maximum) avec « Avancée » : `disvoice.log` ne se remplit pas d'avertissements.
 
 ## T26 — touche globale et lien d'invitation (produit)
 
