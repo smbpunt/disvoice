@@ -25,6 +25,18 @@
 	<string>@SHORT_VERSION@</string>
 	<key>CFBundleVersion</key>
 	<string>@SHORT_VERSION@</string>
+	<!-- Liens d'invitation disvoice:// (F105) : macOS les remet à l'application déjà lancée. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>io.github.smbpunt.disvoice.invite</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>disvoice</string>
+			</array>
+		</dict>
+	</array>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.social-networking</string>
 	<key>LSMinimumSystemVersion</key>

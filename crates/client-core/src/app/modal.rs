@@ -1,6 +1,7 @@
 //! Fenêtres bloquantes, une à la fois et dans l'ordre d'arrivée : alerte
-//! d'empreinte (certificat changé, comme SSH), mot de passe redemandé
-//! (absent ou faux, F66) et confirmation du retrait d'un serveur (F70).
+//! d'empreinte (certificat changé, comme SSH, ou lien d'invitation qui ne
+//! porte pas l'empreinte connue, F107), mot de passe redemandé (absent ou
+//! faux, F66) et confirmation du retrait d'un serveur (F70).
 
 use std::collections::VecDeque;
 
@@ -55,6 +56,10 @@ pub(crate) struct PasswordPrompt {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Modal {
     Fingerprint(FingerprintAlert),
+    /// Lien d'invitation d'un serveur de la liste, avec une autre empreinte
+    /// que celle connue (F107) : `expected` est l'empreinte connue, gardée,
+    /// `presented` celle du lien.
+    InviteMismatch(FingerprintAlert),
     Password(PasswordPrompt),
     /// Retrait d'un serveur de la liste, à confirmer (F70).
     ConfirmRemoval(ServerId),
@@ -63,7 +68,7 @@ pub(crate) enum Modal {
 impl Modal {
     fn server(&self) -> ServerId {
         match self {
-            Self::Fingerprint(alert) => alert.server,
+            Self::Fingerprint(alert) | Self::InviteMismatch(alert) => alert.server,
             Self::Password(prompt) => prompt.server,
             Self::ConfirmRemoval(server) => *server,
         }

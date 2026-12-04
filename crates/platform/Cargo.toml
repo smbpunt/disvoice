@@ -1,0 +1,42 @@
+[package]
+name = "disvoice-platform"
+description = "Code propre à chaque système : touche globale, lien d'invitation et instance unique"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+# Sans la chaîne audio de `client-core` : seuls les types de la touche
+# (`InputListener`…) servent ici. Le crate se vérifie ainsi pour Windows
+# sans compilateur C ni outils de la chaîne audio.
+[dependencies]
+disvoice-client-core = { path = "../client-core", default-features = false }
+thiserror.workspace = true
+tracing.workspace = true
+
+# Versions épinglées comme dans le prototype T20.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-foundation = "=0.3.2"
+objc2-core-graphics = "=0.3.2"
+
+# Même version que celle de cpal et du prototype T21.
+[target.'cfg(windows)'.dependencies.windows]
+version = "=0.62.2"
+features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Pipes",
+    "Win32_System_Registry",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_Threading",
+    "Win32_UI_Input",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+]

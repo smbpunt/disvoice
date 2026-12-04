@@ -15,6 +15,7 @@ use disvoice_protocol::ClientMessage;
 use crate::app::command::{Command, Origin, Purpose};
 use crate::audio::list_devices;
 use crate::connection::ConnectRequest;
+use crate::fingerprint::Fingerprint;
 use crate::identity::{Identity, ImportMode};
 use crate::known_servers::KnownServers;
 use crate::server_list::{SavedServer, ServerList};
@@ -31,7 +32,11 @@ impl Engine {
 
     async fn execute_one(&mut self, command: Command) -> Vec<Command> {
         match command {
-            Command::Connect { request, origin } => self.connect(request, origin),
+            Command::Connect {
+                request,
+                origin,
+                pin,
+            } => self.connect(request, origin, pin),
             Command::Request {
                 server,
                 message,
@@ -82,13 +87,14 @@ impl Engine {
         Vec::new()
     }
 
-    /// Ajoute un serveur au gestionnaire.
-    fn connect(&mut self, request: ConnectRequest, origin: Origin) {
+    /// Ajoute un serveur au gestionnaire, avec l'empreinte d'un lien
+    /// d'invitation s'il y en a une (F107).
+    fn connect(&mut self, request: ConnectRequest, origin: Origin, pin: Option<Fingerprint>) {
         let saved = SavedServer {
             address: request.address.clone(),
             nickname: request.nickname.clone(),
         };
-        let result = self.manager.add_server(request);
+        let result = self.manager.add_server_pinned(request, pin);
         self.model.server_added(saved, origin, result);
     }
 

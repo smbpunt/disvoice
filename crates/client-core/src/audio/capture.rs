@@ -12,7 +12,6 @@ use super::denoise::NoiseStage;
 use super::echo::EchoCanceller;
 use super::gain::apply_gain;
 use super::gate::{AdminMute, MicGate, Testing, Transmit};
-use super::input::KeyPosition;
 use super::level::Level;
 use super::mic_test::{MicTest, MicTestAction, MicTestPhase};
 use super::settings::{
@@ -20,6 +19,7 @@ use super::settings::{
 };
 use super::vad::VoiceDetector;
 use super::{AudioError, BLOCK_SAMPLES, FRAME_SAMPLES, OutgoingFrame};
+use crate::input::KeyPosition;
 
 /// Résultat d'un bloc de 10 ms.
 #[derive(Debug)]

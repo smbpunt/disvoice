@@ -353,7 +353,14 @@ fn flip(toggle: Toggle) -> Toggle {
 pub(crate) fn input_problem(error: &InputError) -> String {
     let cause = match error {
         InputError::Unavailable => "pas d'écoute des touches sur ce système",
-        InputError::PermissionDenied => "le système n'autorise pas la lecture des touches",
+        InputError::PermissionDenied => {
+            // F103 : ce qu'il faut faire, puis réessayer par une saisie.
+            return "Push-to-talk indisponible : le système n'autorise pas Disvoice à lire les \
+                    touches. Autorisez-le dans les réglages du système (Confidentialité et \
+                    sécurité, Surveillance des saisies), puis choisissez de nouveau la touche. \
+                    L'activation vocale reste utilisable."
+                .to_owned();
+        }
         InputError::InvalidKey => "touche invalide, choisissez-en une autre",
     };
     format!("Push-to-talk indisponible ({cause}). L'activation vocale reste utilisable.")

@@ -15,6 +15,7 @@ use super::panel_types::{
 };
 use super::{ModalView, admin, field_view, voice};
 use crate::audio::{Activation, DeviceChoice, DeviceInfo, MicTestPhase, Toggle};
+use crate::input::InputError;
 
 /// Panneau ouvert, à afficher par-dessus l'écran.
 pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<ModalView> {
@@ -99,6 +100,7 @@ fn push_to_talk_view(model: &AppModel, panel: &AudioPanel) -> PushToTalkView {
         .to_owned(),
         capturing,
         hint,
+        system_settings: !capturing && model.input_error == Some(InputError::PermissionDenied),
     }
 }
 

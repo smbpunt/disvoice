@@ -7,6 +7,11 @@
 //! lancé depuis un terminal, `--help`, `--version`, les journaux et les
 //! erreurs de démarrage n'y sont plus affichés. Les journaux restent dans
 //! le fichier `disvoice.log` du dossier du client.
+//!
+//! Un lien `disvoice://` arrive par le système (macOS : `on_open_urls`) ou
+//! en argument après `--` (Windows), éventuellement transmis par une
+//! seconde instance. Son texte va tel quel au moteur, qui l'analyse et ne
+//! connecte rien sans confirmation (F105).
 
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
@@ -24,8 +29,10 @@ use std::time::Instant;
 use anyhow::Context as _;
 use clap::Parser;
 use disvoice_client_core::ManagerOptions;
-use disvoice_client_core::app::{AppConfig, AppHandle, TimeZoneChoice, launch};
+use disvoice_client_core::app::{AppConfig, AppHandle, Intent, TimeZoneChoice, launch_with_input};
+use disvoice_platform::url::{self, Instance, Received, UrlError};
 use gpui::{App, AppContext as _, Application, Bounds, WindowBounds, WindowOptions, px, size};
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tracing_appender::non_blocking::WorkerGuard;
 use tracing_subscriber::Layer as _;
 use tracing_subscriber::layer::SubscriberExt as _;
@@ -41,6 +48,10 @@ struct Args {
     /// données de l'utilisateur.
     #[arg(long, env = "DISVOICE_DATA_DIR")]
     data_dir: Option<PathBuf>,
+    /// Lien d'invitation `disvoice://…`, toujours après `--` : quoi qu'il
+    /// contienne, il n'est jamais lu comme une option.
+    #[arg(last = true)]
+    link: Option<String>,
 }
 
 fn main() -> anyhow::Result<()> {
@@ -54,7 +65,38 @@ fn main() -> anyhow::Result<()> {
     };
     // Vit jusqu'à la fin : vide le reste des journaux dans le fichier.
     let _log_guard = init_logs(&data_dir);
+    let (links, received) = unbounded_channel();
+    if !claim_instance(args.link.as_deref(), &data_dir, &links) {
+        return Ok(());
+    }
+    match url::register_scheme() {
+        Ok(()) | Err(UrlError::Unavailable) => {}
+        Err(error) => tracing::warn!("{error}"),
+    }
+    if let Some(link) = args.link {
+        let _ = links.send(Received::Link(link));
+    }
     let log_file = disvoice_client_core::log_file(&data_dir);
+    let (runtime, handle) = start_engine(data_dir)?;
+    let app = Application::new();
+    app.on_open_urls(move |opened| {
+        for link in opened {
+            let _ = links.send(Received::Link(link));
+        }
+    });
+    // Le runtime vit jusqu'à la fin de la boucle de l'interface.
+    app.run(move |cx| {
+        let intents = handle.sender();
+        open_window(cx, handle, log_file, started);
+        follow_links(cx, received, intents);
+    });
+    drop(runtime);
+    Ok(())
+}
+
+/// Démarre le moteur de l'application dans son runtime Tokio, avec
+/// l'écoute de la touche de push-to-talk du système (F101).
+fn start_engine(data_dir: PathBuf) -> anyhow::Result<(tokio::runtime::Runtime, AppHandle)> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .thread_name("disvoice-moteur")
@@ -66,13 +108,59 @@ fn main() -> anyhow::Result<()> {
         zone: TimeZoneChoice::Local,
         manager: ManagerOptions::default(),
     };
+    let input = disvoice_platform::input::listener();
     let handle = runtime
-        .block_on(launch(config))
+        .block_on(launch_with_input(config, input))
         .context("lancement du client")?;
-    // Le runtime vit jusqu'à la fin de la boucle de l'interface.
-    Application::new().run(move |cx| open_window(cx, handle, log_file, started));
-    drop(runtime);
-    Ok(())
+    Ok((runtime, handle))
+}
+
+/// Prend la place de première instance pour ce dossier de données
+/// (`true`), ou passe le lien à celle qui tourne déjà (`false` : ce
+/// processus quitte). Instance unique indisponible : ce processus continue
+/// seul.
+fn claim_instance(link: Option<&str>, data_dir: &Path, links: &UnboundedSender<Received>) -> bool {
+    let data_dir = std::path::absolute(data_dir).unwrap_or_else(|_| data_dir.to_path_buf());
+    let links = links.clone();
+    let deliver = move |received| {
+        let _ = links.send(received);
+    };
+    match url::claim_instance(link, &data_dir, deliver) {
+        Ok(Instance::Primary) => true,
+        Ok(Instance::Forwarded) => {
+            tracing::info!("client déjà lancé : lien transmis, fin de ce processus");
+            false
+        }
+        Err(error) => {
+            tracing::warn!("{error}");
+            true
+        }
+    }
+}
+
+/// Passe la fenêtre au premier plan à chaque lien ou relance reçus, et
+/// transmet le texte des liens au moteur.
+fn follow_links(
+    cx: &mut App,
+    mut received: UnboundedReceiver<Received>,
+    intents: UnboundedSender<Intent>,
+) {
+    cx.spawn(async move |cx| {
+        while let Some(received) = received.recv().await {
+            let _ = cx.update(|cx| {
+                cx.activate(true);
+                if let Some(window) = cx.windows().first() {
+                    let _ = window.update(cx, |_, window, _| window.activate_window());
+                }
+            });
+            if let Received::Link(link) = received
+                && intents.send(Intent::OpenInvite(link)).is_err()
+            {
+                break;
+            }
+        }
+    })
+    .detach();
 }
 
 /// Journaux vers la console et vers le fichier du dossier du client,

@@ -1,6 +1,7 @@
 //! Fenêtres par-dessus l'écran : ajout d'un serveur (F01), alerte
 //! d'empreinte (à la SSH), mot de passe redemandé (F66), retrait d'un
-//! serveur (F70), et les panneaux (page de réglages, administration, jeton
+//! serveur (F70), lien d'invitation contredit par l'empreinte connue
+//! (F107), et les panneaux (page de réglages, administration, jeton
 //! admin, fiche d'utilisateur).
 
 use disvoice_client_core::app::{
@@ -22,6 +23,7 @@ pub(crate) fn render(modal: &ModalView, ctx: &Ctx, cx: &App) -> AnyElement {
     let card = match modal {
         ModalView::AddServer(form) => add_server(form, ctx, cx),
         ModalView::Fingerprint(alert) => fingerprint(alert, ctx),
+        ModalView::InviteMismatch(alert) => invite_mismatch(alert, ctx),
         ModalView::Password(prompt) => password(prompt, ctx, cx),
         ModalView::RemoveServer(confirm) => remove_server(confirm, ctx),
         ModalView::Settings(view) => return settings::page(view, ctx, cx),
@@ -111,6 +113,20 @@ fn add_server(form: &AddServerView, ctx: &Ctx, cx: &App) -> Div {
             ctx.input(Field::Password, cx),
             form.password_error.as_ref(),
         ))
+        .children(form.invite.as_ref().map(|invite| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_3()
+                .child(fingerprint_line(
+                    "Serveur du lien d'invitation",
+                    &invite.server,
+                ))
+                .child(fingerprint_line(
+                    "Empreinte du lien d'invitation",
+                    &invite.fingerprint,
+                ))
+        }))
         .child(
             buttons()
                 .child(button(
@@ -154,6 +170,32 @@ fn fingerprint(alert: &FingerprintView, ctx: &Ctx) -> Div {
                     Some(ctx.intents.on_click(Intent::TrustCertificate)),
                 )),
         )
+}
+
+/// Lien d'invitation dont l'empreinte contredit celle déjà mémorisée
+/// (F107) : l'empreinte connue est gardée, le lien n'a rien changé.
+fn invite_mismatch(alert: &FingerprintView, ctx: &Ctx) -> Div {
+    card("Attention : le lien d'invitation ne correspond pas")
+        .child(
+            div()
+                .text_sm()
+                .whitespace_normal()
+                .child(SharedString::from(format!(
+                    "Le lien d'invitation pour {} porte une autre empreinte que celle \
+                 mémorisée pour ce serveur. Le lien est peut-être ancien, ou falsifié. \
+                 L'empreinte mémorisée est gardée ; vérifiez auprès de l'admin du \
+                 serveur.",
+                    alert.address
+                ))),
+        )
+        .child(fingerprint_line("Empreinte mémorisée", &alert.expected))
+        .child(fingerprint_line("Empreinte du lien", &alert.presented))
+        .child(buttons().child(button(
+            "keep-fingerprint",
+            "Garder l'empreinte mémorisée",
+            ButtonKind::Primary,
+            Some(ctx.intents.on_click(Intent::Cancel)),
+        )))
 }
 
 fn fingerprint_line(label: &str, value: &str) -> Div {

@@ -19,11 +19,18 @@ impl AppModel {
         if let Intent::FocusNext(field) | Intent::FocusPrevious(field) = intent {
             return self.accepts(&Intent::Submit(*field));
         }
+        // Un lien cliqué arrive à tout moment : le modèle décide (F105).
+        if let Intent::OpenInvite(_) = intent {
+            return true;
+        }
         match (self.modals.front(), &self.form) {
             (Some(Modal::Fingerprint(_)), _) => matches!(
                 intent,
                 Intent::TrustCertificate | Intent::RejectCertificate | Intent::DismissOutside
             ),
+            (Some(Modal::InviteMismatch(_)), _) => {
+                matches!(intent, Intent::Cancel | Intent::DismissOutside)
+            }
             (Some(Modal::Password(_)), _) => matches!(
                 intent,
                 Intent::Edit(Field::PromptPassword, _)
@@ -70,7 +77,7 @@ impl AppModel {
                 if let Some(form) = self.form.as_mut()
                     && form.stage == FormStage::Editing
                 {
-                    form.edit(field, text);
+                    form.edit(field, text, &mut self.revisions);
                 }
             }
             Field::IdentityPath => {
@@ -110,7 +117,10 @@ impl AppModel {
     pub(crate) fn keyboard_form(&self) -> Option<Form> {
         match (self.modals.front(), &self.form) {
             (Some(Modal::Password(_)), _) => Some(Form::Password),
-            (Some(Modal::Fingerprint(_) | Modal::ConfirmRemoval(_)), _) => None,
+            (
+                Some(Modal::Fingerprint(_) | Modal::InviteMismatch(_) | Modal::ConfirmRemoval(_)),
+                _,
+            ) => None,
             (None, Some(_)) => Some(Form::AddServer),
             (None, None) => match self.panel.as_ref()? {
                 Panel::Settings(settings) => match settings.page {
@@ -152,7 +162,9 @@ impl AppModel {
     /// panneau (d'abord ce qu'il a en cours), puis modification d'un
     /// message.
     pub(super) fn cancel(&mut self) -> Vec<Command> {
-        if let Some(Modal::Password(_) | Modal::ConfirmRemoval(_)) = self.modals.front() {
+        if let Some(Modal::Password(_) | Modal::ConfirmRemoval(_) | Modal::InviteMismatch(_)) =
+            self.modals.front()
+        {
             self.modals.pop();
             return Vec::new();
         }

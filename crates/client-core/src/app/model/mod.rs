@@ -159,6 +159,7 @@ impl AppModel {
                     password: None,
                 },
                 origin: Origin::Saved,
+                pin: None,
             })
             .collect()
     }
@@ -202,7 +203,9 @@ impl AppModel {
             Intent::FocusNext(field) => self.move_focus(field, Direction::Next),
             Intent::FocusPrevious(field) => self.move_focus(field, Direction::Previous),
             Intent::OpenAddServer => self.open_add_server(),
-            Intent::ConfirmAddServer => self.confirm_add_server(),
+            Intent::ConfirmAddServer => self.confirm_add_server(states),
+            Intent::OpenInvite(link) => self.open_invite(&link, states),
+            Intent::InviteCopied => self.invite_copied(),
             Intent::ConfirmPassword => self.confirm_password(),
             Intent::SelectServer(id) => self.select_server(id, states),
             Intent::Reconnect(id) => self.reconnect(id),

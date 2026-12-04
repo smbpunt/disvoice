@@ -89,11 +89,13 @@ impl Panel {
 
 /// Entrées du menu sur le nom du serveur (F65) : l'administration pour un
 /// admin, la saisie du jeton admin pour un membre.
-pub(crate) fn server_menu(role: Role) -> Vec<ServerMenuItem> {
-    match role {
-        Role::Admin => vec![ServerMenuItem::Administration],
-        Role::Member => vec![ServerMenuItem::AdminToken],
-    }
+pub(crate) fn server_menu(role: Role, invite: bool) -> Vec<ServerMenuItem> {
+    let copy = invite.then_some(ServerMenuItem::CopyInvite);
+    let by_role = match role {
+        Role::Admin => ServerMenuItem::Administration,
+        Role::Member => ServerMenuItem::AdminToken,
+    };
+    copy.into_iter().chain([by_role]).collect()
 }
 
 /// Chemin saisi, s'il est utilisable : absolu, une fois les blancs ôtés.
@@ -117,8 +119,21 @@ mod tests {
     /// F65 : le menu du serveur dépend du rôle.
     #[test]
     fn server_menu_follows_the_role() {
-        assert_eq!(server_menu(Role::Admin), [ServerMenuItem::Administration]);
-        assert_eq!(server_menu(Role::Member), [ServerMenuItem::AdminToken]);
+        assert_eq!(
+            server_menu(Role::Admin, false),
+            [ServerMenuItem::Administration]
+        );
+        assert_eq!(
+            server_menu(Role::Member, false),
+            [ServerMenuItem::AdminToken]
+        );
+        // F104 : tout membre copie le lien, dès que l'empreinte est connue.
+        for (role, own) in [
+            (Role::Admin, ServerMenuItem::Administration),
+            (Role::Member, ServerMenuItem::AdminToken),
+        ] {
+            assert_eq!(server_menu(role, true), [ServerMenuItem::CopyInvite, own]);
+        }
     }
 
     /// F61 : chaque onglet ne laisse passer que ses actions ; changer

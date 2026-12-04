@@ -5,22 +5,25 @@ mod admin;
 mod channels;
 mod chat;
 mod modal;
+mod modal_types;
 mod panel_types;
 mod panels;
 mod sidebar;
 mod types;
 mod voice;
 
+pub use modal_types::{
+    AddServerView, FingerprintView, InviteView, ModalView, PasswordView, RemoveServerView,
+};
 pub use panel_types::{
     AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, AudioView, BanOption, BanView,
     ChannelSettingView, DeviceOption, DevicesView, IdentityView, LevelView, LogsView, MicTestView,
     ParentOption, PushToTalkView, RoleChange, SettingsView, SliderView, TokenView, UserCardView,
 };
 pub use types::{
-    AddServerView, AppView, ChannelGroup, ChannelItem, ChannelKindView, ChatView, ComposerView,
-    ConnectionBadge, ControlsView, FieldView, FingerprintView, HistoryView, MainView, MessageView,
-    ModalView, OfflineView, ParticipantView, PasswordView, RemoveServerView, ServerItem,
-    ServerMenuItem, ServerView, VoiceBarView, VoiceLinkView,
+    AppView, ChannelGroup, ChannelItem, ChannelKindView, ChatView, ComposerView, ConnectionBadge,
+    ControlsView, FieldView, HistoryView, MainView, MessageView, OfflineView, ParticipantView,
+    ServerItem, ServerMenuItem, ServerView, VoiceBarView, VoiceLinkView,
 };
 
 use disvoice_protocol::{ChannelId, Role};
@@ -32,6 +35,7 @@ use super::intent::Field;
 use super::model::{AppModel, Slot};
 use super::panels::server_menu;
 use super::states::ServerStates;
+use crate::invite::Invite;
 use crate::servers::ConnectionStatus;
 use crate::state::ServerState;
 
@@ -64,7 +68,10 @@ impl AppModel {
                     .active_voice()
                     .filter(|(server, _)| *server == slot.id)
                     .map(|(_, channel)| channel);
-                MainView::Server(Box::new(self.server_view(slot, state, active)))
+                let invite = states
+                    .pinned(&slot.saved.address)
+                    .map(|pin| Invite::new(slot.saved.address.clone(), pin).to_string());
+                MainView::Server(Box::new(self.server_view(slot, state, active, invite)))
             }
             (
                 ConnectionStatus::Connecting
@@ -86,6 +93,7 @@ impl AppModel {
         slot: &Slot,
         state: &ServerState,
         active_voice: Option<ChannelId>,
+        invite: Option<String>,
     ) -> ServerView {
         let banner = match &slot.status {
             ConnectionStatus::Reconnecting { .. } => {
@@ -112,7 +120,9 @@ impl AppModel {
             me,
             admin: state.role() == Role::Admin,
             role: role_label(state.role()).to_owned(),
-            menu: (self.server_menu == Some(slot.id)).then(|| server_menu(state.role())),
+            menu: (self.server_menu == Some(slot.id))
+                .then(|| server_menu(state.role(), invite.is_some())),
+            invite,
         }
     }
 }

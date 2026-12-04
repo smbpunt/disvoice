@@ -18,7 +18,6 @@ use super::cpal_device::CpalDevices;
 use super::cue::CueKind;
 use super::device::{CaptureLink, DeviceInfo, Devices, PlaybackLink};
 use super::gate::AdminMute;
-use super::input::KeyState;
 use super::level::Level;
 use super::mic_test::{MicTestAction, MicTestPhase};
 use super::settings::{
@@ -27,6 +26,7 @@ use super::settings::{
 };
 use super::worker::{Command, Worker, WorkerLinks};
 use super::{AudioError, IncomingFrame, OutgoingFrame};
+use crate::input::KeyState;
 
 /// Trames à envoyer en attente (un peu plus d'une seconde).
 const OUTGOING_CAPACITY: usize = 64;

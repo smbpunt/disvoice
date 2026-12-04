@@ -48,6 +48,8 @@ pub(crate) enum Command {
     Connect {
         request: ConnectRequest,
         origin: Origin,
+        /// Empreinte d'un lien d'invitation, à épingler (F107).
+        pin: Option<Fingerprint>,
     },
     /// Envoyer une requête au serveur.
     Request {

@@ -9,9 +9,9 @@ use disvoice_client_core::app::{
 use disvoice_client_core::{Activation, MouseButton, NoiseReduction};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, Div, InteractiveElement as _, IntoElement as _, KeyDownEvent,
+    AnyElement, App, ClickEvent, Div, InteractiveElement as _, IntoElement, KeyDownEvent,
     ModifiersChangedEvent, MouseButton as GpuiButton, NavigationDirection, ParentElement as _,
-    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, div, px, rgb,
+    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div, px, rgb,
 };
 
 use super::controls::{chip, meter, slider, toggle};
@@ -280,6 +280,20 @@ fn push_to_talk(view: &PushToTalkView, ctx: &Ctx) -> Div {
                 )),
         )
         .children(view.hint.clone().map(caption))
+        .children(system_settings(view))
+}
+
+/// Bouton qui ouvre les réglages du système où autoriser la lecture des
+/// touches, quand le système l'a refusée et sait l'ouvrir (F103).
+fn system_settings(view: &PushToTalkView) -> Option<impl IntoElement> {
+    let url =
+        disvoice_platform::input::permission_settings_url().filter(|_| view.system_settings)?;
+    Some(div().child(button(
+        "ptt-system-settings",
+        "Ouvrir les réglages du système",
+        ButtonKind::Secondary,
+        Some(move |_: &ClickEvent, _: &mut Window, cx: &mut App| cx.open_url(url)),
+    )))
 }
 
 /// Zone « Tester mon micro » (F127).

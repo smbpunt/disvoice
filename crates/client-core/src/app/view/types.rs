@@ -4,7 +4,7 @@
 use disvoice_protocol::{ChannelId, MessageId, UserId};
 
 use super::super::intent::{AdminIntent, Field, Intent};
-use super::panel_types::{AdminView, SettingsView, TokenView, UserCardView};
+use super::modal_types::ModalView;
 use crate::servers::ServerId;
 
 /// Écran complet.
@@ -168,11 +168,17 @@ pub struct ServerView {
     pub role: String,
     /// Menu sur le nom du serveur (F65) : ses entrées quand il est ouvert.
     pub menu: Option<Vec<ServerMenuItem>>,
+    /// Lien d'invitation du serveur (F104), dès que son empreinte est
+    /// connue.
+    pub invite: Option<String>,
 }
 
 /// Entrée du menu sur le nom du serveur (F65), selon le rôle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ServerMenuItem {
+    /// Copier le lien d'invitation (F104), pour tout membre : l'interface
+    /// copie [`ServerView::invite`] puis transmet l'action.
+    CopyInvite,
     /// Ouvrir le menu d'administration (F40), pour un admin.
     Administration,
     /// Saisir le jeton admin du premier démarrage (F42), pour un membre.
@@ -183,6 +189,7 @@ impl ServerMenuItem {
     /// Libellé de l'entrée.
     pub fn label(self) -> &'static str {
         match self {
+            ServerMenuItem::CopyInvite => "Copier le lien d'invitation",
             ServerMenuItem::Administration => "Administration",
             ServerMenuItem::AdminToken => "Jeton admin",
         }
@@ -191,6 +198,7 @@ impl ServerMenuItem {
     /// Action transmise quand l'entrée est choisie.
     pub fn intent(self) -> Intent {
         match self {
+            ServerMenuItem::CopyInvite => Intent::InviteCopied,
             ServerMenuItem::Administration => Intent::Admin(AdminIntent::Open),
             ServerMenuItem::AdminToken => Intent::OpenAdminToken,
         }
@@ -316,81 +324,4 @@ pub struct ComposerView {
     pub error: Option<String>,
     /// Écriture possible (serveur connecté).
     pub enabled: bool,
-}
-
-/// Fenêtre bloquante.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ModalView {
-    /// Formulaire d'ajout d'un serveur (F01).
-    AddServer(AddServerView),
-    /// Alerte : le certificat du serveur a changé.
-    Fingerprint(FingerprintView),
-    /// Mot de passe du serveur redemandé.
-    Password(PasswordView),
-    /// Retrait d'un serveur à confirmer (F70).
-    RemoveServer(RemoveServerView),
-    /// Page de réglages à onglets, en plein écran (F61).
-    Settings(Box<SettingsView>),
-    /// Menu d'administration (F13, F26, F40, F41).
-    Admin(Box<AdminView>),
-    /// Jeton admin du premier démarrage (F42).
-    AdminToken(TokenView),
-    /// Fiche d'un utilisateur : volume local (F24).
-    User(UserCardView),
-}
-
-/// Formulaire d'ajout.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AddServerView {
-    /// Hôte.
-    pub host: FieldView,
-    /// Port.
-    pub port: FieldView,
-    /// Pseudo.
-    pub nickname: FieldView,
-    /// Mot de passe facultatif.
-    pub password: FieldView,
-    /// Erreur sous l'hôte.
-    pub host_error: Option<String>,
-    /// Erreur sous le port.
-    pub port_error: Option<String>,
-    /// Erreur sous le pseudo.
-    pub nickname_error: Option<String>,
-    /// Erreur sous le mot de passe.
-    pub password_error: Option<String>,
-    /// Refus du serveur ou échec de connexion.
-    pub error: Option<String>,
-    /// Connexion en cours : saisie verrouillée.
-    pub busy: bool,
-}
-
-/// Alerte d'empreinte, à la SSH.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FingerprintView {
-    /// Adresse du serveur.
-    pub address: String,
-    /// Empreinte mémorisée à la première connexion.
-    pub expected: String,
-    /// Empreinte présentée maintenant.
-    pub presented: String,
-}
-
-/// Mot de passe redemandé.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PasswordView {
-    /// Adresse du serveur.
-    pub address: String,
-    /// Pourquoi il est demandé : aucun mot de passe saisi (F66), ou faux.
-    pub reason: String,
-    /// Mot de passe.
-    pub password: FieldView,
-    /// Erreur de saisie.
-    pub error: Option<String>,
-}
-
-/// Retrait d'un serveur à confirmer (F70).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RemoveServerView {
-    /// Question posée.
-    pub question: String,
 }
