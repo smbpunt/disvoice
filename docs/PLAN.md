@@ -40,7 +40,9 @@ La V1.3 est une version d'interface : pas de prototype, pas de changement audio,
 
 ### Reprise — état au 05/12/2026
 
-Étapes 22 et 23 terminées, et T38 cochée : T34 à T38 sont sur `main` (détail dans [HISTORIQUE.md](HISTORIQUE.md)). T41 est en correction après relecture sur la branche `v1.3/t41` (worktree `.claude/worktrees/v13-t41`). Ensuite : étape 25.
+Étapes 22 à 24 terminées : T34 à T38 et T41 sont cochées et sur `main` (détail dans [HISTORIQUE.md](HISTORIQUE.md)). Étape 25 en cours : T39 sur la branche `v1.3/t39`, T40 sur `v1.3/t40` (worktrees `.claude/worktrees/v13-t39` et `v13-t40`). Ensuite : étape 26 (T42).
+
+**Ce que T41 laisse à T39** : les curseurs passent par `client-core/src/app/sliders.rs` (`cells`, `cell_value`, `lit_cells`) ; `Intent::Slide(Slider, u16)` prend un indice de case ; `SliderView` porte `cells` et `lit` ; `controls::slider` ne fait aucun arrondi.
 
 **Ce que T38 laisse à T40** : l'icône `crate::icons::HOUSE` (`crates/client/src/icons.rs`) est embarquée et servie par `Assets` ; `svg().path(icons::HOUSE)` suffit.
 
@@ -81,15 +83,6 @@ Ceux de la V1.2 (section suivante) s'appliquent, avec `SPEC-V1.3.md` comme péri
 - Une dépendance ajoutée au serveur, ou au client sans ligne dans [DECISIONS.md](DECISIONS.md).
 - Un comportement décidé dans `crates/client` (tri des serveurs actifs, choix du canal, son d'un événement, validité d'un raccourci) au lieu d'une fonction pure testée de `client-core`.
 - Un essai à la main déclaré fait : il va dans [ESSAIS.md](ESSAIS.md), section V1.3.
-
-### Étape 24 — Icônes, fenêtre du partage (2 agents)
-
-- [ ] **T41** — Partage dans une fenêtre, curseurs. F154, F155.
-  - **Fichiers** : `views/viewer.rs`, `views/viewer_window.rs` (ou un nouveau fichier de fenêtre), `views/controls.rs`, `views/main_area.rs` (rappel « ouvert dans une fenêtre »), modèle et vue du partage de `client-core`, `client-core/src/app/sliders.rs`, préférences (taille et position).
-  - **Contenu** : où est regardé le partage (panneau, fenêtre, plein écran) tenu par le modèle ; ouverture, « Ramener », fermeture par le système, changement de partage, fin de regard ; taille et position gardées, écran disparu → centre de l'écran principal. Correctif des cases : la valeur d'une case et l'allumage des cases viennent du même calcul de `client-core`.
-  - **Sortie** : tests du modèle pour chaque transition de F154 ; pour chaque curseur, un test par case (la case cliquée est la dernière allumée et la valeur affichée est la sienne). Essais à la main dans [ESSAIS.md](ESSAIS.md) : fenêtre sur un second écran, plein écran depuis la fenêtre, Échap, relance.
-  - **Refusé si** : le bug est corrigé pour le seul volume du partage ; la vidéo est décodée deux fois quand la fenêtre est ouverte.
-  - **Dépend de** : rien.
 
 ### Étape 25 — Réglages et accueil (2 agents)
 
