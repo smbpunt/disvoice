@@ -1,29 +1,47 @@
-//! Écoute de la touche de push-to-talk (F101, F103) : le modèle dit quelle
-//! touche suivre, ce module la confie à l'écoute du système, qui écrit son
-//! état dans le [`KeyState`] lu par la chaîne audio. Couche fine autour
-//! d'une [`InputListener`].
+//! Écoute de la touche de push-to-talk et des raccourcis (F101, F103,
+//! F145) : le modèle dit quoi suivre, ce module le confie à l'écoute du
+//! système, qui écrit l'état de la touche dans le [`KeyState`] lu par la
+//! chaîne audio et transmet les appuis sur les raccourcis au moteur.
+//! Couche fine autour d'une [`InputListener`].
 
-use crate::app::model::KeyRequest;
-use crate::audio::{InputBinding, InputError, InputEvent, InputListener, KeyState};
+use tokio::sync::mpsc;
 
-/// Écoute de la touche, démarrée seulement quand le modèle le demande.
+use crate::app::model::WatchRequest;
+use crate::audio::{InputError, InputListener, KeyState};
+use crate::input::{InputSink, Refusals, ShortcutAction};
+
+/// Écoute, démarrée seulement quand le modèle le demande.
 pub(super) struct InputDriver {
-    /// Écoute du système ; aucune là où le push-to-talk n'existe pas.
+    /// Écoute du système ; aucune là où elle n'existe pas.
     listener: Option<Box<dyn InputListener>>,
     key: KeyState,
-    watched: Option<InputBinding>,
-    /// Demande dont l'écoute a été refusée : pas de nouvel essai avant une
-    /// autre saisie.
-    refused: Option<KeyRequest>,
+    sink: InputSink,
+    hits: mpsc::UnboundedReceiver<ShortcutAction>,
+    /// Dernière demande essayée, et son issue. Une demande refusée, même
+    /// en partie, n'est retentée qu'à une nouvelle saisie (autre tentative)
+    /// ou si ce qu'elle suit change.
+    current: Option<(WatchRequest, Outcome)>,
+}
+
+/// Issue d'une écoute.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Outcome {
+    /// Tout est suivi.
+    Watched,
+    /// Au moins une ligne a été refusée.
+    Refused,
 }
 
 impl InputDriver {
     pub(super) fn new(listener: Option<Box<dyn InputListener>>) -> Self {
+        let key = KeyState::new();
+        let (sink, hits) = InputSink::new(key.clone());
         Self {
             listener,
-            key: KeyState::new(),
-            watched: None,
-            refused: None,
+            key,
+            sink,
+            hits,
+            current: None,
         }
     }
 
@@ -32,114 +50,55 @@ impl InputDriver {
         self.key.clone()
     }
 
-    /// Suit la touche demandée (ou plus aucune) ; rend le résultat d'une
-    /// nouvelle écoute, s'il y en a eu une. Une touche refusée n'est
-    /// retentée qu'à une nouvelle saisie (autre tentative).
-    pub(super) fn reconcile(
-        &mut self,
-        wanted: Option<&KeyRequest>,
-    ) -> Option<Result<(), InputError>> {
+    /// Prochain appui sur un raccourci suivi.
+    pub(super) async fn next_hit(&mut self) -> Option<ShortcutAction> {
+        self.hits.recv().await
+    }
+
+    /// Suit ce qui est demandé (ou plus rien) ; rend les refus d'une
+    /// nouvelle écoute, s'il y en a eu une.
+    pub(super) fn reconcile(&mut self, wanted: Option<&WatchRequest>) -> Option<Refusals> {
         let Some(request) = wanted else {
             self.stop();
-            self.refused = None;
             return None;
         };
-        if self.watched.as_ref() == Some(&request.binding) || self.refused.as_ref() == Some(request)
+        if let Some((current, outcome)) = &self.current
+            && current.list == request.list
+            && (*outcome == Outcome::Watched || current.attempt == request.attempt)
         {
             return None;
         }
         self.stop();
-        let result = match self.listener.as_mut() {
-            Some(listener) => listener.watch(&request.binding, self.key.clone()),
-            None => Err(InputError::Unavailable),
+        let refusals = match self.listener.as_mut() {
+            Some(listener) => listener.watch(&request.list, self.sink.clone()),
+            None => request
+                .list
+                .lines()
+                .map(|line| (line, InputError::Unavailable))
+                .collect(),
         };
-        match &result {
-            Ok(()) => {
-                self.watched = Some(request.binding.clone());
-                self.refused = None;
-            }
-            Err(_) => self.refused = Some(request.clone()),
-        }
-        Some(result)
+        let outcome = if refusals.is_empty() {
+            Outcome::Watched
+        } else {
+            Outcome::Refused
+        };
+        self.current = Some((request.clone(), outcome));
+        Some(refusals)
     }
 
-    /// Arrête l'écoute, puis écrit « relâché » : dans cet ordre, un appui
-    /// tardif de l'ancienne écoute ne peut pas laisser la touche enfoncée.
+    /// Arrête l'écoute, puis écrit « relâché » partout et oublie les appuis
+    /// en attente : dans cet ordre, un appui tardif de l'ancienne écoute ne
+    /// peut ni laisser la touche enfoncée ni basculer le micro.
     fn stop(&mut self) {
-        if self.watched.take().is_some()
+        if self.current.take().is_some()
             && let Some(listener) = self.listener.as_mut()
         {
             listener.unwatch();
         }
-        self.key.apply(InputEvent::Released);
+        self.sink.release_all();
+        while self.hits.try_recv().is_ok() {}
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::audio::{FakeInput, KeyPosition, MouseButton};
-
-    fn request(button: MouseButton, attempt: u64) -> KeyRequest {
-        KeyRequest {
-            binding: InputBinding::Mouse(button),
-            attempt,
-        }
-    }
-
-    #[test]
-    fn the_wanted_key_is_watched_then_released() {
-        let (back, middle) = (
-            request(MouseButton::Back, 0),
-            request(MouseButton::Middle, 1),
-        );
-        let fake = FakeInput::default();
-        let mut driver = InputDriver::new(Some(Box::new(fake.clone())));
-        assert_eq!(driver.reconcile(None), None);
-        assert_eq!(driver.reconcile(Some(&back)), Some(Ok(())));
-        assert_eq!(fake.watched(), Some(back.binding.clone()));
-        assert_eq!(driver.reconcile(Some(&back)), None);
-        fake.send(InputEvent::Pressed);
-        assert_eq!(driver.key().position(), KeyPosition::Down);
-        assert_eq!(driver.reconcile(Some(&middle)), Some(Ok(())));
-        assert_eq!(fake.watched(), Some(middle.binding.clone()));
-        assert_eq!(driver.key().position(), KeyPosition::Up);
-        // Plus de touche à suivre, en plein appui : relâchée.
-        fake.send(InputEvent::Pressed);
-        assert_eq!(driver.reconcile(None), None);
-        assert_eq!(fake.watched(), None);
-        assert_eq!(driver.key().position(), KeyPosition::Up);
-    }
-
-    /// F103 : sans écoute (système sans implémentation, autorisation
-    /// refusée), le refus est rapporté une fois par saisie.
-    #[test]
-    fn a_refused_watch_is_reported_once_per_attempt() {
-        let back = request(MouseButton::Back, 0);
-        let mut none = InputDriver::new(None);
-        assert_eq!(
-            none.reconcile(Some(&back)),
-            Some(Err(InputError::Unavailable))
-        );
-        assert_eq!(none.reconcile(Some(&back)), None);
-        assert_eq!(none.reconcile(None), None);
-        assert_eq!(
-            none.reconcile(Some(&back)),
-            Some(Err(InputError::Unavailable))
-        );
-
-        let fake = FakeInput::refusing(InputError::PermissionDenied);
-        let mut driver = InputDriver::new(Some(Box::new(fake.clone())));
-        assert_eq!(
-            driver.reconcile(Some(&back)),
-            Some(Err(InputError::PermissionDenied))
-        );
-        assert_eq!(driver.reconcile(Some(&back)), None);
-        // Autorisation accordée puis même touche saisie de nouveau :
-        // l'écoute est retentée et réussit.
-        fake.set_refusal(None);
-        let again = request(MouseButton::Back, 1);
-        assert_eq!(driver.reconcile(Some(&again)), Some(Ok(())));
-        assert_eq!(fake.watched(), Some(again.binding));
-    }
-}
+mod tests;

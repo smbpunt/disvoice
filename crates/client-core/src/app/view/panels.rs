@@ -13,7 +13,7 @@ use super::panel_types::{
     AudioView, DeviceOption, DevicesView, IdentityView, LevelView, LogsView, MicTestView,
     PushToTalkView, SettingsView, SliderView, TokenView, UserCardView,
 };
-use super::{ModalView, admin, field_view, moderation, voice};
+use super::{ModalView, admin, field_view, moderation, shortcuts, voice};
 use crate::audio::{Activation, DeviceChoice, DeviceInfo, MicTestPhase, NoiseStatus, Toggle};
 use crate::input::InputError;
 
@@ -56,6 +56,7 @@ fn audio_view(model: &AppModel, devices: &DeviceList, panel: &AudioPanel) -> Aud
         devices,
         activation: audio.activation,
         push_to_talk: push_to_talk_view(model, panel),
+        shortcuts: shortcuts::view(model, panel),
         threshold: slider(model, Slider::Threshold, "Seuil d'activation vocale"),
         gain: slider(model, Slider::Gain, "Gain du micro"),
         level: model.level.map(|level| LevelView {
@@ -89,7 +90,7 @@ fn push_to_talk_view(model: &AppModel, panel: &AudioPanel) -> PushToTalkView {
         .push_to_talk
         .as_ref()
         .map(|binding| binding.label());
-    let capturing = matches!(panel.capture, KeyCapture::Waiting(_));
+    let capturing = matches!(panel.capture, KeyCapture::PushToTalk(_));
     let hint = if capturing {
         Some(panel.capture_error.clone().unwrap_or_else(|| {
             "Appuyez sur une touche ou un bouton de souris (Échap : annuler).".to_owned()

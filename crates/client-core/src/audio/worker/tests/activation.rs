@@ -69,8 +69,12 @@ fn losing_the_listener_while_pressed_closes_the_microphone() {
     };
     let mut rig = rig(settings, SAMPLE_RATE, 1);
     let mut fake = FakeInput::default();
-    let binding = InputBinding::Mouse(MouseButton::Back);
-    fake.watch(&binding, rig.key.clone()).unwrap();
+    let list = WatchList {
+        push_to_talk: Some(InputBinding::Mouse(MouseButton::Back)),
+        ..WatchList::default()
+    };
+    let (sink, _hits) = InputSink::new(rig.key.clone());
+    assert!(fake.watch(&list, sink).is_empty());
     fake.send(InputEvent::Pressed);
     rig.speak(440.0, 0.5, 200);
     assert_eq!(rig.sent().len(), 10);

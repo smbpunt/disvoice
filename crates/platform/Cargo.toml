@@ -38,6 +38,9 @@ tracing.workspace = true
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-core-foundation = "=0.3.2"
 objc2-core-graphics = "=0.3.2"
+# Lecture de la disposition du clavier sur le fil principal (T36) : même
+# version que celle déjà tirée par objc2.
+dispatch2 = "=0.3.1"
 # Partage d'écran (T29), feature `share` : versions du prototype T20.
 libc = { version = "=0.2.191", optional = true }
 objc2-core-audio-types = { version = "=0.3.2", optional = true }

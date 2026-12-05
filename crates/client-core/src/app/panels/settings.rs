@@ -2,7 +2,9 @@
 //! (F63), journaux (F64). Chaque onglet ne laisse passer que ses actions.
 
 use super::super::field_text::Revisions;
-use super::super::intent::{Field, Intent, LogLevelFilter, ModifierKey, SettingsTab, Slider};
+use super::super::intent::{
+    Field, Intent, LogLevelFilter, ModifierKey, SettingsTab, ShortcutAction, ShortcutLine, Slider,
+};
 use super::super::log_view::LogBuffer;
 use super::identity::IdentityPanel;
 use crate::audio::DeviceInfo;
@@ -45,15 +47,29 @@ impl LogPanel {
     }
 }
 
-/// Saisie de la touche de push-to-talk (F100).
+/// Saisie de la touche de push-to-talk (F100) ou d'un raccourci (F143).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum KeyCapture {
     /// Pas de saisie.
     #[default]
     Idle,
-    /// En attente d'une touche ou d'un bouton de souris, avec les
-    /// modificateurs tenus jusqu'ici.
-    Waiting(Chord),
+    /// Push-to-talk : en attente d'une touche ou d'un bouton de souris,
+    /// avec les modificateurs tenus jusqu'ici.
+    PushToTalk(Chord),
+    /// Raccourci du micro ou du casque : en attente d'une touche ou d'un
+    /// bouton de souris, avec les modificateurs tenus lors de l'appui.
+    Shortcut(ShortcutAction),
+}
+
+impl KeyCapture {
+    /// Ligne en cours de saisie.
+    pub(crate) fn line(self) -> Option<ShortcutLine> {
+        match self {
+            Self::Idle => None,
+            Self::PushToTalk(_) => Some(ShortcutLine::PushToTalk),
+            Self::Shortcut(action) => Some(ShortcutLine::Toggle(action)),
+        }
+    }
 }
 
 /// Modificateurs tenus pendant la saisie. Un modificateur seul n'est retenu
@@ -95,11 +111,13 @@ impl Chord {
     }
 }
 
-/// Onglet « Audio et micro » : saisie de la touche.
+/// Onglet « Audio et micro » : saisie de la touche et des raccourcis
+/// (l'onglet « Raccourcis » de F142 les reprendra).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct AudioPanel {
     pub(crate) capture: KeyCapture,
-    /// Dernière touche refusée (combinaison, nom invalide).
+    /// Dernière touche refusée pendant la saisie (combinaison, nom
+    /// invalide, déjà prise par une autre ligne).
     pub(crate) capture_error: Option<String>,
 }
 
@@ -149,6 +167,14 @@ impl SettingsPanel {
         };
     }
 
+    /// Ligne en cours de saisie dans l'onglet audio, s'il y en a une.
+    pub(crate) fn capture_line(&self) -> Option<ShortcutLine> {
+        match &self.page {
+            SettingsPage::Audio(audio) => audio.capture.line(),
+            SettingsPage::Identity(_) | SettingsPage::Logs(_) => None,
+        }
+    }
+
     /// Onglet « Audio et micro », s'il est affiché.
     pub(crate) fn audio_mut(&mut self) -> Option<&mut AudioPanel> {
         match &mut self.page {
@@ -179,7 +205,7 @@ impl SettingsPanel {
         match &mut self.page {
             SettingsPage::Identity(identity) => identity.cancel(),
             SettingsPage::Audio(audio) => {
-                let waiting = matches!(audio.capture, KeyCapture::Waiting(_));
+                let waiting = audio.capture != KeyCapture::Idle;
                 audio.capture = KeyCapture::Idle;
                 waiting
             }
@@ -206,8 +232,10 @@ impl SettingsPanel {
                     | Intent::SetActivation(_)
                     | Intent::StartKeyCapture
                     | Intent::CaptureKey(_)
-                    | Intent::CaptureMouse(_)
+                    | Intent::CaptureMouse(..)
                     | Intent::ModifiersChanged(_)
+                    | Intent::EditShortcut(_)
+                    | Intent::ClearShortcut(_)
                     | Intent::StartMicTest
                     | Intent::StopMicTest
             ),

@@ -1,12 +1,50 @@
 //! Traduction de la touche choisie (noms de GPUI, F100) en codes de chaque
-//! système. Données pures, testées sur tous les systèmes.
+//! système, et ce que chaque ligne suivie exige des modificateurs (F143).
+//! Données pures, testées sur tous les systèmes.
 //!
 //! Les touches nommées (F1 à F24, flèches, Espace…) ont la même place sur
 //! toutes les dispositions de clavier : leur code est fixe. Une touche
-//! caractère (« a », « é », « & »…) dépend de la disposition : macOS la
-//! reconnaît au caractère produit, Windows la traduit à l'écoute.
+//! caractère (« a », « é », « & »…) dépend de la disposition : chaque
+//! système la traduit en codes à chaque écoute, d'après la disposition
+//! active (voir `layer`).
 
-use disvoice_client_core::{InputBinding, MouseButton};
+use disvoice_client_core::{
+    InputBinding, InputEvent, Modifiers, MouseButton, ShortcutLine, WatchList,
+};
+
+/// Lignes à suivre : la touche de push-to-talk, modificateurs ignorés
+/// (`None`, F100), puis chaque raccourci avec exactement ses
+/// modificateurs (F143).
+pub(crate) fn entries(
+    list: &WatchList,
+) -> impl Iterator<Item = (ShortcutLine, &InputBinding, Option<Modifiers>)> {
+    let push_to_talk = list
+        .push_to_talk
+        .as_ref()
+        .map(|binding| (ShortcutLine::PushToTalk, binding, None));
+    let shortcuts = list.shortcuts().map(|(action, shortcut)| {
+        (
+            ShortcutLine::Toggle(action),
+            shortcut.key(),
+            Some(shortcut.modifiers()),
+        )
+    });
+    push_to_talk.into_iter().chain(shortcuts)
+}
+
+/// Effet d'un mouvement de la touche d'une ligne, selon les modificateurs
+/// tenus : un raccourci n'est « appuyé » qu'avec exactement ses
+/// modificateurs ; un relâchement compte toujours.
+pub(crate) fn gate(
+    event: InputEvent,
+    required: Option<Modifiers>,
+    held: Modifiers,
+) -> Option<InputEvent> {
+    match (event, required) {
+        (InputEvent::Released, _) | (InputEvent::Pressed, None) => Some(event),
+        (InputEvent::Pressed, Some(required)) => (required == held).then_some(event),
+    }
+}
 
 /// Touche choisie, classée : nommée, caractère, modificateur seul, ou
 /// bouton de souris.
@@ -214,7 +252,56 @@ impl Modifier {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use disvoice_client_core::KeyName;
+    use disvoice_client_core::{KeyName, ModifierKey, Shortcut, ShortcutAction};
+
+    /// F100 et F143 : le push-to-talk ignore les modificateurs, un
+    /// raccourci exige exactement les siens.
+    #[test]
+    fn a_shortcut_needs_exactly_its_modifiers() {
+        let ctrl_shift = Modifiers::from_keys([ModifierKey::Control, ModifierKey::Shift]);
+        let ctrl = Modifiers::from_keys([ModifierKey::Control]);
+        let pressed = InputEvent::Pressed;
+        assert_eq!(gate(pressed, None, ctrl), Some(pressed));
+        assert_eq!(gate(pressed, Some(ctrl_shift), ctrl_shift), Some(pressed));
+        assert_eq!(gate(pressed, Some(ctrl_shift), ctrl), None);
+        assert_eq!(
+            gate(pressed, Some(ctrl), ctrl_shift),
+            None,
+            "un modificateur de trop"
+        );
+        assert_eq!(gate(pressed, Some(Modifiers::NONE), ctrl), None);
+        assert_eq!(
+            gate(InputEvent::Released, Some(ctrl_shift), Modifiers::NONE),
+            Some(InputEvent::Released)
+        );
+    }
+
+    #[test]
+    fn every_watched_line_is_listed() {
+        let m = InputBinding::Key(KeyName::new("m").unwrap());
+        let shortcut = Shortcut::new(m.clone(), Modifiers::NONE).unwrap();
+        let list = WatchList {
+            push_to_talk: Some(InputBinding::Mouse(MouseButton::Back)),
+            mic: None,
+            deafen: Some(shortcut),
+        };
+        let lines: Vec<_> = entries(&list).collect();
+        assert_eq!(
+            lines,
+            [
+                (
+                    ShortcutLine::PushToTalk,
+                    &InputBinding::Mouse(MouseButton::Back),
+                    None
+                ),
+                (
+                    ShortcutLine::Toggle(ShortcutAction::ToggleDeafen),
+                    &m,
+                    Some(Modifiers::NONE)
+                ),
+            ]
+        );
+    }
 
     fn key(name: &str) -> Option<Target> {
         target(&InputBinding::Key(KeyName::new(name).unwrap()))

@@ -11,6 +11,7 @@ use disvoice_protocol::{
 };
 
 use crate::audio::{Activation, DeviceChoice, MouseButton, NoiseReduction};
+pub use crate::input::{ModifierKey, Modifiers, ShortcutAction, ShortcutLine};
 use crate::servers::ServerId;
 pub use admin::{AdminIntent, AdminTab, AdminTarget, BanChoice, Moderation};
 pub use share::ShareIntent;
@@ -187,43 +188,8 @@ impl LogLevelFilter {
     }
 }
 
-/// Modificateurs (Ctrl, Maj, Alt, Cmd) tenus lors d'un appui.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Modifiers {
-    /// Aucun.
-    None,
-    /// Au moins un : c'est une combinaison.
-    Held,
-}
-
-/// Modificateur du clavier.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum ModifierKey {
-    /// Ctrl.
-    Control,
-    /// Alt (Option).
-    Alt,
-    /// Maj.
-    Shift,
-    /// Cmd (Windows).
-    Command,
-}
-
-impl ModifierKey {
-    /// Nom de touche retenu quand le modificateur sert seul de touche de
-    /// push-to-talk.
-    pub(crate) fn key_name(self) -> &'static str {
-        match self {
-            Self::Control => "ctrl",
-            Self::Alt => "alt",
-            Self::Shift => "shift",
-            Self::Command => "cmd",
-        }
-    }
-}
-
 /// Touche du clavier appuyée pendant la saisie de la touche de
-/// push-to-talk, telle que l'interface la reçoit.
+/// push-to-talk ou d'un raccourci, telle que l'interface la reçoit.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct KeyPress {
     /// Nom de la touche donné par l'interface (« f13 », « a »…).
@@ -336,11 +302,18 @@ pub enum Intent {
     StartKeyCapture,
     /// Touche du clavier appuyée pendant la saisie (F100).
     CaptureKey(KeyPress),
-    /// Bouton de souris appuyé pendant la saisie (F100).
-    CaptureMouse(MouseButton),
+    /// Bouton de souris appuyé pendant la saisie, avec les modificateurs
+    /// tenus lors du clic (F100, F143).
+    CaptureMouse(MouseButton, Modifiers),
     /// Modificateurs tenus, à chaque appui ou relâchement de l'un d'eux,
-    /// pendant la saisie (F100).
+    /// pendant la saisie (F100, F143).
     ModifiersChanged(Vec<ModifierKey>),
+    /// « Modifier » sur une ligne des raccourcis : attend la prochaine
+    /// touche ou le prochain bouton de souris, avec ses modificateurs pour
+    /// le micro et le casque (F142, F143).
+    EditShortcut(ShortcutLine),
+    /// « Effacer » sur une ligne des raccourcis (F142).
+    ClearShortcut(ShortcutLine),
     /// Commence le test du micro (F127).
     StartMicTest,
     /// Arrête l'enregistrement du test, qui est alors rejoué, ou la

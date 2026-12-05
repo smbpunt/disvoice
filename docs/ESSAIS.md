@@ -289,3 +289,32 @@ Une séance, à faire après la V1.3 complète. Rien ici n'est vérifié.
 - Un admin change le mot de passe ; relancer le client : « Mot de passe du serveur incorrect », saisie, connexion ; à la relance suivante, aucune demande.
 - Retirer le serveur : `passwords.json` n'a plus d'entrée pour lui.
 - Sous Windows : même parcours (les droits du fichier n'y sont pas restreints, comme pour la clé d'identité).
+
+### T36 — raccourcis globaux
+
+Avec les valeurs par défaut (« ⌘⇧M » et « ⌘⇧D » sous macOS, « Ctrl+Maj+M » et « Ctrl+Maj+D » sous Windows), dans un canal vocal, un second client qui écoute. Changer un raccourci demande l'onglet « Raccourcis » (T39).
+
+macOS, app de `scripts/bundle-macos.sh` :
+
+- **T36.1** — Sans « Surveillance des saisies » : rejoindre le vocal ouvre la demande du système ; l'accorder, puis quitter et rejoindre le vocal : les raccourcis marchent. Résultat :
+- **T36.2** — Dans un jeu en plein écran : « ⌘⇧M » coupe puis rétablit le micro (le second client n'entend plus, puis entend), « ⌘⇧D » coupe puis rétablit le son ; le jeu reçoit aussi la touche. Résultat :
+- **T36.3** — « ⌘⇧M » tenu deux secondes : une seule bascule. Résultat :
+- **T36.4** — « M » seul, « ⌘M » et « ⌃⇧M » : aucune bascule. Résultat :
+- **T36.5** — Un raccourci avec Ctrl ou Option sur une lettre (par exemple « ⌃⌥K », après T39) : il marche dès le premier appui après l'entrée dans le vocal, sans avoir tapé la lettre seule. Résultat :
+- **T36.6** — Micro coupé par un admin : « ⌘⇧M » ne fait rien ; « ⌘⇧D » coupe toujours le son. Résultat :
+- **T36.7** — Push-to-talk (F13, puis bouton latéral) dans le même jeu, raccourcis actifs : comme T26.2. Résultat :
+- **T36.12** — Première entrée dans le vocal, « Surveillance des saisies » jamais demandée, en activation vocale (pas de push-to-talk) : la demande du système apparaît-elle pour les raccourcis ? Noter ce qui s'affiche dans Disvoice. Résultat :
+- **T36.13** — « Surveillance des saisies » refusée, en activation vocale : les raccourcis ne marchent pas, la voix part toujours ; noter ce que Disvoice affiche (aucun texte prévu avant T39). Résultat :
+- **T36.14** — Raccourci « Ctrl+Maj+1 » (après T39), clavier QWERTY puis AZERTY (sur AZERTY : Ctrl+Maj+&, qui s'affiche « ⌃1 ») : Ctrl+Maj sur la touche 1 bascule ; Ctrl seul sur la même touche ne fait rien. Résultat :
+- **T36.15** — Raccourci sur un bouton de souris avec un modificateur (après T39, par exemple Maj tenue avant de cliquer sur « Modifier », puis bouton latéral) : enregistré avec Maj ; Maj + bouton bascule, le bouton seul ne fait rien. Résultat :
+- **T36.16** — Hors du vocal, « ⌘⇧M » : rien ne bascule (les raccourcis ne sont écoutés que dans le vocal, à valider par Bastien). Résultat :
+
+Windows :
+
+- **T36.8** — Dans un jeu en plein écran : « Ctrl+Maj+M » et « Ctrl+Maj+D », comme T36.2, puis tenu (T36.3) et sans l'un des modificateurs (T36.4). Résultat :
+- **T36.9** — Même essai dans un jeu lancé en administrateur (comme T26.11) : noter ce qui marche. Résultat :
+- **T36.10** — Ctrl droite et Maj droite au lieu de gauche : la bascule a lieu. Résultat :
+- **T36.11** — Push-to-talk, raccourcis actifs : comme T26.11 à T26.13. Résultat :
+- **T36.17** — Raccourci « Ctrl+Maj+1 » (après T39), clavier QWERTY puis AZERTY (sur AZERTY : Ctrl+Maj+&, qui s'affiche « Ctrl+1 ») : Ctrl+Maj sur la touche 1 bascule ; Ctrl seul sur la même touche ne fait rien. Résultat :
+- **T36.18** — Raccourci sur un bouton de souris avec Ctrl (après T39, Ctrl tenu avant le clic sur « Modifier ») : comme T36.15. Résultat :
+- **T36.19** — Hors du vocal, « Ctrl+Maj+M » : rien ne bascule. Résultat :

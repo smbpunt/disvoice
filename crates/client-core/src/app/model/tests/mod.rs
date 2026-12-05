@@ -14,6 +14,7 @@ mod settings_page;
 mod share;
 mod share_picker;
 mod share_watch;
+mod shortcuts;
 mod voice;
 
 use std::collections::HashMap;

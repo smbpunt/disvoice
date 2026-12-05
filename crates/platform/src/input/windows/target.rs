@@ -1,7 +1,9 @@
 //! Traduction des saisies Windows : ce que l'écoute guette et l'effet de
 //! chaque saisie reçue, testables sans clavier.
 
-use disvoice_client_core::{InputBinding, InputError, InputEvent, MouseButton};
+use disvoice_client_core::{
+    InputBinding, InputError, InputEvent, ModifierKey, Modifiers, MouseButton,
+};
 use windows::Win32::UI::Input::KeyboardAndMouse::VkKeyScanW;
 use windows::Win32::UI::WindowsAndMessaging::{
     RI_MOUSE_BUTTON_4_DOWN, RI_MOUSE_BUTTON_4_UP, RI_MOUSE_BUTTON_5_DOWN, RI_MOUSE_BUTTON_5_UP,
@@ -10,6 +12,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use super::super::keymap::{self, Target};
+use super::super::layer::{Layer, split_vk_scan};
 
 /// Usage Raw Input du clavier.
 const USAGE_KEYBOARD: u16 = 0x06;
@@ -30,14 +33,19 @@ const VK_LCONTROL: u16 = 0xA2;
 const VK_RCONTROL: u16 = 0xA3;
 const VK_LMENU: u16 = 0xA4;
 const VK_RMENU: u16 = 0xA5;
+/// Codes virtuels des touches Windows gauche et droite.
+const VK_LWIN: u16 = 0x5B;
+const VK_RWIN: u16 = 0x5C;
 /// Code de balayage de Maj droite.
 const SCAN_RSHIFT: u16 = 0x36;
 
 /// Ce que l'écoute guette, en termes de Windows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum WinTarget {
-    /// Codes virtuels de la touche (deux pour la touche Windows).
-    Keys(Vec<u16>),
+    /// Codes virtuels de la touche (deux pour la touche Windows), et la
+    /// couche de la disposition qui porte le caractère choisi (touche
+    /// nommée ou modificateur : sans modificateur).
+    Keys(Vec<u16>, Layer),
     /// Bouton de souris : drapeaux Raw Input d'appui et de relâchement,
     /// et code virtuel du bouton pour relire son état.
     Mouse { down: u16, up: u16, vk: u16 },
@@ -47,9 +55,14 @@ impl WinTarget {
     pub(super) fn of(binding: &InputBinding) -> Result<Self, InputError> {
         Ok(
             match keymap::target(binding).ok_or(InputError::InvalidKey)? {
-                Target::Named(key) => Self::Keys(vec![key.windows_vk()]),
-                Target::Modifier(modifier) => Self::Keys(modifier.windows_vks().to_vec()),
-                Target::Char(single) => Self::Keys(vec![char_vk(single)?]),
+                Target::Named(key) => Self::Keys(vec![key.windows_vk()], Layer::Base),
+                Target::Modifier(modifier) => {
+                    Self::Keys(modifier.windows_vks().to_vec(), Layer::Base)
+                }
+                Target::Char(single) => {
+                    let (vk, layer) = char_vk(single)?;
+                    Self::Keys(vec![vk], layer)
+                }
                 Target::Mouse(button) => {
                     let (down, up, vk) = match button {
                         MouseButton::Right => (
@@ -84,7 +97,7 @@ impl WinTarget {
     /// souris (2), page « pupitre générique ».
     pub(super) fn usage(&self) -> u16 {
         match self {
-            Self::Keys(_) => USAGE_KEYBOARD,
+            Self::Keys(..) => USAGE_KEYBOARD,
             Self::Mouse { .. } => USAGE_MOUSE,
         }
     }
@@ -92,27 +105,34 @@ impl WinTarget {
     /// Codes virtuels dont l'état réel se relit.
     pub(super) fn virtual_keys(&self) -> &[u16] {
         match self {
-            Self::Keys(codes) => codes,
+            Self::Keys(codes, _) => codes,
             Self::Mouse { vk, .. } => std::slice::from_ref(vk),
+        }
+    }
+
+    /// Couche de la touche, qui fixe les modificateurs exigés d'un
+    /// raccourci.
+    pub(super) fn layer(&self) -> Layer {
+        match self {
+            Self::Keys(_, layer) => *layer,
+            Self::Mouse { .. } => Layer::Base,
         }
     }
 }
 
 /// Code virtuel de la touche qui produit ce caractère sur la disposition
-/// du clavier active.
-fn char_vk(single: char) -> Result<u16, InputError> {
+/// du clavier active, et sa couche (avec Maj ou non).
+fn char_vk(single: char) -> Result<(u16, Layer), InputError> {
     let mut units = [0u16; 2];
     let [unit] = single.encode_utf16(&mut units) else {
         return Err(InputError::InvalidKey);
     };
     // SAFETY: simple lecture de la disposition du clavier.
     let scan = unsafe { VkKeyScanW(*unit) };
-    // -1 : aucune touche ne produit ce caractère. L'octet haut porte les
-    // modificateurs, ignorés : la touche suffit.
-    match u16::try_from(scan) {
-        Ok(scan) => Ok(scan & 0xFF),
-        Err(_) => Err(InputError::InvalidKey),
-    }
+    // -1 : aucune touche ne produit ce caractère.
+    u16::try_from(scan)
+        .map(split_vk_scan)
+        .map_err(|_| InputError::InvalidKey)
 }
 
 /// Saisie reçue, réduite à ce qui compte pour la décision.
@@ -125,11 +145,13 @@ pub(super) enum Seen {
 /// Effet d'une saisie sur la touche suivie.
 pub(super) fn decide(target: &WinTarget, seen: Seen) -> Option<InputEvent> {
     match (target, seen) {
-        (WinTarget::Keys(codes), Seen::Key { vk, down }) if codes.contains(&vk) => Some(if down {
-            InputEvent::Pressed
-        } else {
-            InputEvent::Released
-        }),
+        (WinTarget::Keys(codes, _), Seen::Key { vk, down }) if codes.contains(&vk) => {
+            Some(if down {
+                InputEvent::Pressed
+            } else {
+                InputEvent::Released
+            })
+        }
         (WinTarget::Mouse { down, .. }, Seen::Mouse { flags }) if flags & down != 0 => {
             Some(InputEvent::Pressed)
         }
@@ -162,4 +184,21 @@ pub(super) fn settle(event: InputEvent, others_down: bool) -> Option<InputEvent>
         InputEvent::Released if others_down => None,
         InputEvent::Pressed | InputEvent::Released => Some(event),
     }
+}
+
+/// Modificateurs tenus, d'après `down`, qui dit si un code virtuel est
+/// enfoncé (n'importe quel côté compte).
+pub(super) fn modifiers_from(down: impl Fn(u16) -> bool) -> Modifiers {
+    Modifiers::from_keys(
+        [
+            (VK_CONTROL, ModifierKey::Control),
+            (VK_MENU, ModifierKey::Alt),
+            (VK_SHIFT, ModifierKey::Shift),
+            (VK_LWIN, ModifierKey::Command),
+            (VK_RWIN, ModifierKey::Command),
+        ]
+        .into_iter()
+        .filter(|(code, _)| down(*code))
+        .map(|(_, key)| key),
+    )
 }

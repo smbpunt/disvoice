@@ -18,7 +18,9 @@ use crate::audio::device::{CaptureSink, InputDevices, OutputDevices, PlaybackSou
 use crate::audio::fake_device::{FakeDevices, FakeStream};
 use crate::audio::test_signals::{rising_zero_crossings, rms, sine_at, white_noise};
 use crate::audio::{CueVolume, DeviceChoice, FRAME_SAMPLES, MuteState, SAMPLE_RATE};
-use crate::input::{FakeInput, InputBinding, InputEvent, InputListener, MouseButton};
+use crate::input::{
+    FakeInput, InputBinding, InputEvent, InputListener, InputSink, MouseButton, WatchList,
+};
 
 const TICK: Duration = Duration::from_millis(10);
 

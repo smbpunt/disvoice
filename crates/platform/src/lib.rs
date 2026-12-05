@@ -1,5 +1,5 @@
-//! Code propre à chaque système (F129) : touche de push-to-talk globale
-//! ([`input`]), schéma d'URL `disvoice://` et instance unique ([`url`]),
+//! Code propre à chaque système (F129) : touche de push-to-talk et
+//! raccourcis globaux ([`input`]), schéma d'URL `disvoice://` et instance unique ([`url`]),
 //! et, avec la feature `share`, partage d'écran (`share` : sélecteur,
 //! capture, son, encodeur et décodeur vidéo).
 //!

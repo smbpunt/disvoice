@@ -1,12 +1,29 @@
-//! Touche de push-to-talk (F100, F102) : la touche choisie, la frontière
-//! avec l'écoute propre à chaque système ([`InputListener`], implémentée
-//! par `crates/platform`) et l'état de la touche, partagé sans verrou avec
-//! le thread de traitement ([`KeyState`]).
+//! Touche de push-to-talk (F100, F102) et raccourcis du micro et du casque
+//! (F143 à F145) : la touche et les raccourcis choisis ([`shortcut`]), la
+//! frontière avec l'écoute propre à chaque système ([`InputListener`],
+//! implémentée par `crates/platform`), l'état de la touche, partagé sans
+//! verrou avec le thread de traitement ([`KeyState`]), et les appuis sur
+//! les raccourcis ([`InputSink`]).
+
+#[cfg(test)]
+mod fake;
+mod shortcut;
+mod watch;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::{Deserialize, Serialize};
+
+#[cfg(all(test, feature = "audio"))]
+pub(crate) use fake::FakeInput;
+pub use shortcut::{
+    KeyboardStyle, ModifierKey, Modifiers, Shortcut, ShortcutAction, ShortcutError, ShortcutLine,
+    Shortcuts,
+};
+#[cfg(feature = "share")]
+pub(crate) use shortcut::{taken_by, taken_message};
+pub use watch::{InputSink, Refusals, WatchList};
 
 /// Longueur maximale d'un nom de touche.
 const MAX_KEY_NAME: usize = 24;
@@ -192,98 +209,27 @@ pub enum InputError {
     Unavailable,
 }
 
-/// Écoute globale de la touche de push-to-talk, propre à chaque système
-/// (F101) : elle voit la touche quand une autre application a le focus, et
-/// ne l'avale pas.
+/// Écoute globale de la touche de push-to-talk et des raccourcis, propre à
+/// chaque système (F101, F145) : elle les voit quand une autre application
+/// a le focus, et ne les avale pas.
 ///
-/// Contrat : la touche ne doit jamais rester enfoncée sans écoute.
-/// L'implémentation écrit [`InputEvent::Released`] dans le [`KeyState`]
-/// reçu à toute fin ou perte de l'écoute (autorisation retirée, crochet
-/// désactivé par le système…) et dans [`InputListener::unwatch`], et
-/// n'écrit plus rien dans ce [`KeyState`] ensuite.
+/// Contrat : rien ne doit rester enfoncé sans écoute. L'implémentation
+/// écrit [`InputEvent::Released`] pour chaque ligne dans l'[`InputSink`]
+/// reçu ([`InputSink::release_all`]) à toute fin ou perte de l'écoute
+/// (autorisation retirée, crochet désactivé par le système…) et dans
+/// [`InputListener::unwatch`], et n'écrit plus rien dans cet [`InputSink`]
+/// ensuite.
+///
+/// Push-to-talk : chaque appui et relâchement de la touche, modificateurs
+/// ignorés (F100). Raccourci : « appuyé » quand sa touche s'enfonce avec
+/// exactement ses modificateurs, « relâché » quand elle remonte.
 pub trait InputListener: Send {
-    /// Suit `binding` à la place de la touche suivie jusque-là : chaque
-    /// appui et relâchement est écrit dans `key`.
-    fn watch(&mut self, binding: &InputBinding, key: KeyState) -> Result<(), InputError>;
+    /// Suit `list` à la place de ce qui l'était jusque-là, en écrivant dans
+    /// `sink` ; rend les lignes refusées (les autres sont suivies).
+    fn watch(&mut self, list: &WatchList, sink: InputSink) -> Refusals;
 
-    /// Ne suit plus aucune touche.
+    /// Ne suit plus rien.
     fn unwatch(&mut self);
-}
-
-/// Écoute de test : le test appuie et relâche à la main, ou fait refuser
-/// l'écoute.
-#[cfg(test)]
-#[derive(Clone, Default)]
-pub(crate) struct FakeInput {
-    shared: Arc<std::sync::Mutex<FakeInputState>>,
-}
-
-#[cfg(test)]
-#[derive(Default)]
-struct FakeInputState {
-    watched: Option<(InputBinding, KeyState)>,
-    refusal: Option<InputError>,
-}
-
-#[cfg(test)]
-impl FakeInput {
-    /// Écoute qui refuse toujours, avec cette erreur.
-    pub(crate) fn refusing(error: InputError) -> Self {
-        let fake = Self::default();
-        fake.state().refusal = Some(error);
-        fake
-    }
-
-    fn state(&self) -> std::sync::MutexGuard<'_, FakeInputState> {
-        self.shared
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-    }
-
-    /// Touche suivie.
-    pub(crate) fn watched(&self) -> Option<InputBinding> {
-        self.state()
-            .watched
-            .as_ref()
-            .map(|(binding, _)| binding.clone())
-    }
-
-    /// Fait refuser (ou accepter) les prochaines écoutes.
-    #[cfg_attr(not(feature = "audio"), allow(dead_code))]
-    pub(crate) fn set_refusal(&self, refusal: Option<InputError>) {
-        self.state().refusal = refusal;
-    }
-
-    /// Le système retire l'écoute en cours (autorisation révoquée) : la
-    /// touche est relâchée, comme le contrat l'exige.
-    pub(crate) fn lose(&self) {
-        if let Some((_, key)) = self.state().watched.take() {
-            key.apply(InputEvent::Released);
-        }
-    }
-
-    /// Appuie (ou relâche) la touche suivie, comme le ferait le système.
-    pub(crate) fn send(&self, event: InputEvent) {
-        if let Some((_, key)) = &self.state().watched {
-            key.apply(event);
-        }
-    }
-}
-
-#[cfg(test)]
-impl InputListener for FakeInput {
-    fn watch(&mut self, binding: &InputBinding, key: KeyState) -> Result<(), InputError> {
-        let mut state = self.state();
-        if let Some(error) = &state.refusal {
-            return Err(error.clone());
-        }
-        state.watched = Some((binding.clone(), key));
-        Ok(())
-    }
-
-    fn unwatch(&mut self) {
-        self.lose();
-    }
 }
 
 #[cfg(test)]
@@ -354,23 +300,5 @@ mod tests {
         shared.apply(InputEvent::Released);
         assert_eq!(key.position(), KeyPosition::Up);
         assert!(!key.is_down());
-    }
-
-    #[test]
-    fn the_fake_listener_writes_the_watched_key() {
-        let mut fake = FakeInput::default();
-        let key = KeyState::new();
-        let binding = InputBinding::Mouse(MouseButton::Forward);
-        fake.watch(&binding, key.clone()).unwrap();
-        assert_eq!(fake.watched(), Some(binding));
-        fake.send(InputEvent::Pressed);
-        assert_eq!(key.position(), KeyPosition::Down);
-        fake.unwatch();
-        assert_eq!(fake.watched(), None);
-        assert_eq!(key.position(), KeyPosition::Up, "relâchée à l'arrêt");
-
-        let mut refusing = FakeInput::refusing(InputError::PermissionDenied);
-        let refused = refusing.watch(&InputBinding::Mouse(MouseButton::Right), key);
-        assert_eq!(refused, Err(InputError::PermissionDenied));
     }
 }

@@ -1,4 +1,5 @@
-//! Touche globale sous Windows (F101) : Raw Input avec `RIDEV_INPUTSINK`.
+//! Touche de push-to-talk et raccourcis globaux sous Windows (F101, F145) :
+//! Raw Input avec `RIDEV_INPUTSINK`.
 //! Une fenêtre cachée, jamais affichée, reçoit une copie des saisies du
 //! clavier et de la souris même quand une autre application a le focus ;
 //! rien n'est avalé, le jeu au premier plan reçoit la touche. La fenêtre a
@@ -6,24 +7,24 @@
 //!
 //! Raw Input ne garantit pas le relâchement : un jeu lancé en
 //! administrateur au premier plan ou le bureau sécurisé (Ctrl+Alt+Suppr)
-//! le retiennent. Un minuteur (4 fois par seconde, sans effet si la touche
-//! n'est pas tenue) relit donc l'état réel des touches tenues
+//! le retiennent. Un minuteur (4 fois par seconde, sans effet si rien
+//! n'est tenu) relit donc l'état réel des touches tenues
 //! (`GetAsyncKeyState`) et signale « relâché » si plus aucune n'est
-//! enfoncée : le micro ne reste jamais ouvert.
+//! enfoncée : le micro ne reste jamais ouvert. Les modificateurs d'un
+//! raccourci se lisent de même, à l'appui de sa touche.
 //!
-//! Le périphérique (clavier ou souris) n'est inscrit à Raw Input que
-//! pendant l'écoute d'une touche, et retiré (`RIDEV_REMOVE`) ensuite : en
-//! activation vocale, rien n'est lu. L'inscription vaut pour tout le
+//! Le périphérique (clavier, souris, ou les deux) n'est inscrit à Raw
+//! Input que pendant l'écoute, et retiré (`RIDEV_REMOVE`) ensuite : hors
+//! du vocal, rien n'est lu. L'inscription vaut pour tout le
 //! processus : une seule écoute à la fois (le client n'en crée qu'une, par
 //! `listener()`). Elle est faite sur le fil de la fenêtre, par message.
 
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::thread;
 
-use disvoice_client_core::{InputBinding, InputError, InputEvent, InputListener, KeyState};
+use disvoice_client_core::{InputError, InputListener, InputSink, Refusals, WatchList};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
 use windows::Win32::UI::Input::{
     GetRawInputData, HRAWINPUT, RAWINPUT, RAWINPUTDEVICE, RAWINPUTDEVICE_FLAGS, RAWINPUTHEADER,
     RID_INPUT, RIDEV_INPUTSINK, RIDEV_REMOVE, RIM_TYPEKEYBOARD, RIM_TYPEMOUSE,
@@ -38,8 +39,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::w;
 
 mod target;
+mod watched;
 
-use target::{Seen, WinTarget, decide, settle, side_vk};
+use target::{Seen, side_vk};
+use watched::{Watched, entries};
 
 /// Code virtuel factice de Raw Input (partie d'une séquence échappée).
 const VK_FAKE: u16 = 0xFF;
@@ -61,57 +64,10 @@ const WM_LISTEN: u32 = WM_APP + 1;
 /// usage Raw Input).
 const WM_STOP: u32 = WM_APP + 2;
 
-/// Une des touches est-elle enfoncée, hors `except` ? Lecture de l'état
-/// réel du clavier et de la souris.
-fn any_down(codes: &[u16], except: Option<u16>) -> bool {
-    codes
-        .iter()
-        .filter(|&&code| Some(code) != except)
-        .any(|&code| {
-            // SAFETY: simple lecture de l'état d'une touche.
-            let state = unsafe { GetAsyncKeyState(i32::from(code)) };
-            state < 0
-        })
-}
-
-/// Touche suivie, où écrire son état, et si elle est tenue.
-struct Watched {
-    target: WinTarget,
-    key: KeyState,
-    held: bool,
-}
-
-impl Watched {
-    /// Saisie reçue par Raw Input.
-    fn on_input(&mut self, seen: Seen) {
-        let Some(event) = decide(&self.target, seen) else {
-            return;
-        };
-        let released = match seen {
-            Seen::Key { vk, .. } => Some(vk),
-            Seen::Mouse { .. } => None,
-        };
-        let others = matches!(self.target, WinTarget::Keys(_))
-            && any_down(self.target.virtual_keys(), released);
-        if let Some(event) = settle(event, others) {
-            self.held = event == InputEvent::Pressed;
-            self.key.apply(event);
-        }
-    }
-
-    /// Relecture périodique : relâchement manqué par Raw Input.
-    fn check(&mut self) {
-        if self.held && !any_down(self.target.virtual_keys(), None) {
-            self.held = false;
-            self.key.apply(InputEvent::Released);
-        }
-    }
-}
-
 /// État partagé entre l'écoute et la fenêtre cachée.
 type Shared = Mutex<Option<Watched>>;
 
-/// Écoute globale de la touche sous Windows.
+/// Écoute globale de la touche et des raccourcis sous Windows.
 pub(crate) struct WindowsInput {
     shared: Arc<Shared>,
     /// Fenêtre cachée, pour l'arrêter (`HWND` n'est pas `Send`).
@@ -156,28 +112,38 @@ impl WindowsInput {
 }
 
 impl InputListener for WindowsInput {
-    fn watch(&mut self, binding: &InputBinding, key: KeyState) -> Result<(), InputError> {
+    fn watch(&mut self, list: &WatchList, sink: InputSink) -> Refusals {
         self.unwatch();
-        let target = WinTarget::of(binding)?;
-        let usage = target.usage();
-        *self.watched() = Some(Watched {
-            target,
-            key,
-            held: false,
-        });
-        if !self.post(WM_LISTEN, usize::from(usage)) {
-            self.unwatch();
-            return Err(InputError::Unavailable);
+        let (entries, mut refusals) = entries(list);
+        if entries.is_empty() {
+            return refusals;
         }
-        Ok(())
+        let watched = Watched { entries, sink };
+        let usages = watched.usages();
+        let lines: Vec<_> = watched.entries.iter().map(|entry| entry.line).collect();
+        *self.watched() = Some(watched);
+        if !usages
+            .iter()
+            .all(|usage| self.post(WM_LISTEN, usize::from(*usage)))
+        {
+            self.unwatch();
+            refusals.extend(
+                lines
+                    .into_iter()
+                    .map(|line| (line, InputError::Unavailable)),
+            );
+        }
+        refusals
     }
 
     fn unwatch(&mut self) {
         let Some(watched) = self.watched().take() else {
             return;
         };
-        watched.key.apply(InputEvent::Released);
-        self.post(WM_STOP, usize::from(watched.target.usage()));
+        watched.sink.release_all();
+        for usage in watched.usages() {
+            self.post(WM_STOP, usize::from(usage));
+        }
     }
 }
 
@@ -293,14 +259,14 @@ fn register(window: HWND, usage: u16, listen: bool) {
 }
 
 /// Applique `action` à la touche suivie, s'il y en a une.
-fn with_watched(window: HWND, action: impl FnOnce(&mut Watched)) {
+fn with_watched(window: HWND, action: impl FnOnce(&Watched)) {
     // SAFETY: valeur rangée par `create_window`, valide jusqu'à
     // `WM_NCDESTROY` ; lue sur le fil de la fenêtre.
     let state = unsafe { GetWindowLongPtrW(window, GWLP_USERDATA) } as *const Arc<Shared>;
     // SAFETY: nul avant le rangement, sinon la boîte vivante.
     if let Some(shared) = unsafe { state.as_ref() } {
-        let mut watched = shared.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(watched) = watched.as_mut() {
+        let watched = shared.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(watched) = watched.as_ref() {
             action(watched);
         }
     }
