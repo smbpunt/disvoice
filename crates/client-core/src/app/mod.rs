@@ -52,11 +52,12 @@ pub use view::{
     AddServerView, AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, AppView,
     AudioView, BanOption, BanView, ChannelGroup, ChannelItem, ChannelKindView, ChannelSettingView,
     ChatView, ComposerView, ConnectionBadge, ControlsView, DeviceOption, DevicesView, FieldView,
-    FingerprintView, HistoryView, IdentityView, LevelView, LogsView, MainView, MessageView,
-    MicTestView, ModalView, ModerationAction, ModerationView, OfflineView, ParentOption,
-    ParticipantView, PasswordView, PickerStageView, PickerView, PushToTalkView, RemoveServerView,
-    RoleChange, SendingView, ServerItem, ServerMenuItem, ServerView, SettingsView, ShareButtonView,
-    ShareItemView, ShareView, ShortcutRowView, ShortcutsView, SliderView, SourceItemView,
-    SuggestionView, TextSegment, TokenView, UserCardView, ViewerView, VoiceBarView, VoiceLinkView,
+    FingerprintView, HistoryView, IconTone, IdentityView, LevelView, LogsView, MainView,
+    MessageView, MicTestView, ModalView, ModerationAction, ModerationView, OfflineView,
+    ParentOption, ParticipantIcon, ParticipantView, PasswordView, PickerStageView, PickerView,
+    PushToTalkView, RemoveServerView, RoleChange, SendingView, ServerItem, ServerMenuItem,
+    ServerView, SettingsView, ShareButtonView, ShareItemView, ShareView, ShortcutRowView,
+    ShortcutsView, SliderView, SourceItemView, SuggestionView, TextSegment, TokenView,
+    UserCardView, ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView,
 };
 pub use viewer_window::{Screen, ScreenRect, WindowPlacement, viewer_window_placement};

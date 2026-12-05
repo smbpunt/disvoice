@@ -403,7 +403,7 @@ Code sur la branche `proto/v1.2` (non fusionnée). Les exécutables Windows sont
   - Les raccourcis ne sont écoutés qu'en vocal (ou onglet audio ouvert), comme le push-to-talk : hors vocal, le raccourci ne fait rien alors que le bouton bascule.
   - Un raccourci bascule même sous une fenêtre modale du client, là où le bouton est refusé (il doit marcher depuis un jeu) ; il ne fait rien pendant une saisie de touche.
   - Sous macOS, avec les raccourcis par défaut, la demande « Surveillance des saisies » apparaît à la première entrée en vocal, même en activation vocale. Un refus d'écoute n'a pas encore de texte : T39 l'affiche (`ShortcutsView.unavailable`).
-  - Conflits : la touche de push-to-talk est prise pour tout raccourci sur la même touche, quels que soient ses modificateurs ; un push-to-talk sur une touche de modification refuse tout raccourci qui l'exige (Maj seule est donc refusée en push-to-talk tant que les défauts sont là).
+  - Conflits : la touche de push-to-talk est prise pour tout raccourci sur la même touche, quels que soient ses modificateurs. Un push-to-talk sur une touche de modification (Ctrl, Maj) reste permis : Ctrl+Maj+M ouvre alors aussi le push-to-talk le temps de l'appui. La règle inverse, essayée d'abord, refusait Ctrl en push-to-talk sous Windows tant que les raccourcis par défaut existaient ; retirée le 05/12/2026 après l'échec de la CI Linux.
   - Libellés : macOS « ⌃⌥⌘⇧ » sans séparateur, ailleurs « Ctrl », « Alt », « Maj », « Win » séparés par « + ». Le libellé d'une touche hors lettres est celui de GPUI (« Ctrl+! » pour Ctrl+Maj+1 en QWERTY).
   - Saisie invalide (modificateur seul, quatre modificateurs, touche inconnue) : la saisie attend toujours, sans texte. Échap annule, donc ne peut pas être choisi.
   - Un raccourci invalide dans `audio.json` fait rejeter tout le fichier (réglages audio par défaut), comme une touche de push-to-talk invalide avant.
@@ -420,3 +420,9 @@ Code sur la branche `proto/v1.2` (non fusionnée). Les exécutables Windows sont
   - Un admin rétrogradé qui partageait dans un canal où seuls les admins partagent lit le message « non autorisé » du partage, puis le bandeau du rôle.
 - **T37, ordre des messages** — Le modèle s'appuie sur l'ordre du serveur : `role_changed` puis `voice_left` (`restricted`) puis `view_refreshed` pour une rétrogradation (canal encore connu au départ → seul « retiré le rôle admin ») ; `layout_changed` avant l'éviction pour un canal devenu réservé ; `role_changed` avant l'`ack` du jeton admin.
 - **T37, sons** — 18 sons de 155 ms, mélodies dans `CueKind::melody` (`crates/client-core/src/audio/cue.rs`). « Sorti du vocal », « Déplacé (départ) » et « Départ » sont proches : à juger à l'oreille (essai T37).
+- **T38, à valider par Bastien** — Choix faits là où `SPEC-V1.3.md` ne dit rien :
+  - Micro coupé à la fois par l'utilisateur et par un admin : seul le micro barré rouge s'affiche.
+  - Ma propre ligne de participant montre mon état tel que le serveur me le renvoie, pas mes réglages locaux.
+  - Icônes de 16 px dans les boutons du bas, 14 px à côté des noms ; le bouton peut être un peu plus haut qu'avec le texte (essai T38.1).
+  - `mute_button` (`views/user_panel.rs`) recopie le style de `chip` (`views/controls.rs`) : à factoriser plus tard.
+- **T38, envoi de `self_voice`** — L'état choisi passe par un `watch` du gestionnaire, lu par chaque connexion. Un `set_self_voice` refusé est seulement journalisé. `VoiceSession::join` (ligne de commande, test de charge, tests du serveur) envoie toujours `open`. Aucune dépendance ajoutée.

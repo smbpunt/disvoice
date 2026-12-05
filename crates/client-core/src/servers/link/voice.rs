@@ -1,7 +1,7 @@
 //! Session vocale d'une connexion : ouverte, établie, ou en attente d'être
 //! rouverte après une perte (fermeture par le serveur, ICE tombé).
 
-use disvoice_protocol::ChannelId;
+use disvoice_protocol::{ChannelId, SelfVoice};
 use tokio::sync::watch;
 use tokio::time::Instant;
 
@@ -61,18 +61,20 @@ pub(super) enum LegEvent {
 /// `voice_left` provoqué par notre propre requête (`join_voice` fait
 /// d'abord quitter l'ancienne place, même dans le même canal) d'un retrait
 /// décidé par le serveur. L'`ack` de la requête peut arriver avant ce
-/// `voice_left` : il ne suffit pas à les distinguer.
+/// `voice_left` : il ne suffit pas à les distinguer. Garde aussi le
+/// dernier état micro/casque que le serveur a annoncé pour nous (F140).
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(super) struct Seat {
-    channel: Option<ChannelId>,
+    /// Canal où l'on est assis et notre état micro/casque connu du serveur.
+    place: Option<(ChannelId, SelfVoice)>,
     expected_departures: u32,
 }
 
 impl Seat {
     /// Place d'après `welcome`.
-    pub(super) fn new(channel: Option<ChannelId>) -> Self {
+    pub(super) fn new(place: Option<(ChannelId, SelfVoice)>) -> Self {
         Self {
-            channel,
+            place,
             expected_departures: 0,
         }
     }
@@ -80,20 +82,34 @@ impl Seat {
     /// On envoie `join_voice` ou `leave_voice` : si l'on est assis, le
     /// serveur annoncera notre départ.
     pub(super) fn will_move(&mut self) {
-        if self.channel.is_some() {
+        if self.place.is_some() {
             self.expected_departures += 1;
         }
     }
 
+    /// Notre état micro/casque tel que le serveur l'a annoncé en dernier ;
+    /// `None` si l'on n'est pas assis.
+    pub(super) fn known_self_voice(&self) -> Option<SelfVoice> {
+        self.place.map(|(_, state)| state)
+    }
+
     /// `voice_joined` nous concernant.
-    pub(super) fn joined(&mut self, channel: ChannelId) {
-        self.channel = Some(channel);
+    pub(super) fn joined(&mut self, channel: ChannelId, state: SelfVoice) {
+        self.place = Some((channel, state));
+    }
+
+    /// `self_voice_changed` nous concernant : ignoré si l'on n'est plus
+    /// assis (annonce d'une place déjà quittée).
+    pub(super) fn self_voice_changed(&mut self, state: SelfVoice) {
+        if let Some((_, known)) = self.place.as_mut() {
+            *known = state;
+        }
     }
 
     /// `voice_left` nous concernant ; `true` si c'est le serveur qui nous a
     /// retirés.
     pub(super) fn left(&mut self) -> bool {
-        self.channel = None;
+        self.place = None;
         if self.expected_departures > 0 {
             self.expected_departures -= 1;
             false
@@ -194,11 +210,11 @@ mod tests {
     fn own_moves_are_not_removals() {
         let mut seat = Seat::new(None);
         seat.will_move();
-        seat.joined(channel(1));
+        seat.joined(channel(1), SelfVoice::Open);
         // Rejoindre le même canal : le serveur annonce d'abord le départ.
         seat.will_move();
         assert!(!seat.left());
-        seat.joined(channel(1));
+        seat.joined(channel(1), SelfVoice::Open);
         // Puis le canal est supprimé : retrait décidé par le serveur.
         assert!(seat.left());
     }
@@ -215,7 +231,7 @@ mod tests {
 
     #[test]
     fn seat_from_welcome_counts_the_next_move() {
-        let mut seat = Seat::new(Some(channel(2)));
+        let mut seat = Seat::new(Some((channel(2), SelfVoice::Muted)));
         seat.will_move();
         assert!(!seat.left());
         assert_eq!(seat, Seat::new(None));

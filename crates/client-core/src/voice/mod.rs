@@ -111,8 +111,10 @@ impl VoiceSession {
         connection
             .send(ClientMessage::JoinVoice {
                 channel_id: channel,
-                // En attendant T38, qui enverra l'état réel du micro et du
-                // casque (F140).
+                // Sans boutons micro ni casque (outil en ligne de commande,
+                // test de charge, tests du serveur) : toujours ouverts. Le
+                // client graphique passe par le gestionnaire de serveurs,
+                // qui envoie l'état choisi (F140).
                 self_voice: SelfVoice::Open,
             })
             .await?;

@@ -65,10 +65,11 @@ fn the_three_lines_start_with_the_system_defaults() {
     let lines: Vec<_> = view.rows.iter().map(|row| row.line).collect();
     assert_eq!(lines, ShortcutLine::ALL);
     let defaults = Shortcuts::default();
-    let expected = if cfg!(target_os = "macos") {
-        ["⌘⇧M", "⌘⇧D"]
-    } else {
-        ["Ctrl+Maj+M", "Ctrl+Maj+D"]
+    // Valeurs du style de clavier du système (`KeyboardStyle::current`,
+    // vérifié à part) : le test vaut sur Mac comme sur PC.
+    let expected = match KeyboardStyle::current() {
+        KeyboardStyle::Mac => ["⌘⇧M", "⌘⇧D"],
+        KeyboardStyle::Pc => ["Ctrl+Maj+M", "Ctrl+Maj+D"],
     };
     assert_eq!(row(&harness, MIC).shortcut.as_deref(), Some(expected[0]));
     assert_eq!(row(&harness, DEAFEN).shortcut.as_deref(), Some(expected[1]));

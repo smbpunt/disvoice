@@ -40,7 +40,9 @@ La V1.3 est une version d'interface : pas de prototype, pas de changement audio,
 
 ### Reprise — état au 05/12/2026
 
-Étapes 22 et 23 terminées : T34 à T37 sont cochées et sur `main` (détail dans [HISTORIQUE.md](HISTORIQUE.md)). Étape 24 en cours : T38 sur la branche `v1.3/t38`, T41 sur `v1.3/t41` (worktrees `.claude/worktrees/v13-t38` et `v13-t41`). Ensuite : étape 25.
+Étapes 22 et 23 terminées, et T38 cochée : T34 à T38 sont sur `main` (détail dans [HISTORIQUE.md](HISTORIQUE.md)). T41 est en correction après relecture sur la branche `v1.3/t41` (worktree `.claude/worktrees/v13-t41`). Ensuite : étape 25.
+
+**Ce que T38 laisse à T40** : l'icône `crate::icons::HOUSE` (`crates/client/src/icons.rs`) est embarquée et servie par `Assets` ; `svg().path(icons::HOUSE)` suffit.
 
 **Ce que T36 laisse à T39** (onglet « Raccourcis ») : `AudioView.shortcuts: ShortcutsView` (`app/view/shortcuts.rs` : `rows` dans l'ordre de `ShortcutLine::ALL`, chacune avec `line`, `shortcut`, `capturing`, `error` ; `unavailable: Option<InputError>` pour un refus d'écoute, à afficher avec le texte de F103) ; intentions `Intent::EditShortcut(ShortcutLine)` et `Intent::ClearShortcut(ShortcutLine)`, aujourd'hui acceptées par la page Audio : à déplacer vers le nouvel onglet ; `ShortcutLine::label()` et `Shortcut::label(KeyboardStyle)` ; saisie par `KeyCapture::Shortcut` et `Intent::CaptureMouse(MouseButton, Modifiers)`.
 
@@ -81,13 +83,6 @@ Ceux de la V1.2 (section suivante) s'appliquent, avec `SPEC-V1.3.md` comme péri
 - Un essai à la main déclaré fait : il va dans [ESSAIS.md](ESSAIS.md), section V1.3.
 
 ### Étape 24 — Icônes, fenêtre du partage (2 agents)
-
-- [ ] **T38** — Icônes et état micro/casque. F139 à F141, et l'envoi de `self_voice`.
-  - **Fichiers** : `crates/client/assets/icons/` (`mic`, `mic-off`, `headphones`, `headphone-off`, `house`, et la licence), l'`AssetSource` du client, `views/user_panel.rs`, `views/channels.rs`, `client-core/src/app/view/voice.rs`, modèle vocal de `client-core`, README (ligne Lucide).
-  - **Contenu** : boutons en icônes ; `join_voice` avec l'état réel et `set_self_voice` à chaque bascule en vocal ; icônes des participants (gris, rouge) ; pourcentage retiré du libellé.
-  - **Sortie** : tests de la vue (libellé sans pourcentage, icône de chaque cas) et contre un vrai serveur (l'état d'un client apparaît chez l'autre, à l'arrivée et en direct, et après reconnexion).
-  - **Refusé si** : une icône lue sur le disque au lancement ; une couleur hors de `theme.rs`.
-  - **Dépend de** : T34.
 
 - [ ] **T41** — Partage dans une fenêtre, curseurs. F154, F155.
   - **Fichiers** : `views/viewer.rs`, `views/viewer_window.rs` (ou un nouveau fichier de fenêtre), `views/controls.rs`, `views/main_area.rs` (rappel « ouvert dans une fenêtre »), modèle et vue du partage de `client-core`, `client-core/src/app/sliders.rs`, préférences (taille et position).

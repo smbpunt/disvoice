@@ -1,9 +1,9 @@
-//! Vocal : rejoindre et quitter (F07), micro et casque (F21), qui parle
-//! (F25), volume par utilisateur (F24), état du transport vocal, sons
-//! d'interface de mes gestes (F58, F137) et ce que doit faire la chaîne
-//! audio (pilotée par le moteur).
+//! Vocal : rejoindre et quitter (F07), micro et casque (F21) et leur état
+//! annoncé au serveur (F140), qui parle (F25), volume par utilisateur
+//! (F24), état du transport vocal, sons d'interface de mes gestes (F58,
+//! F137) et ce que doit faire la chaîne audio (pilotée par le moteur).
 
-use disvoice_protocol::{Bitrate, ChannelId, ClientMessage, SpeakingState, UserId};
+use disvoice_protocol::{Bitrate, ChannelId, ClientMessage, SelfVoice, SpeakingState, UserId};
 
 use super::super::command::{Command, Purpose};
 use super::super::describe;
@@ -114,6 +114,17 @@ impl AppModel {
         let mut commands = vec![self.save_audio()];
         commands.extend(self.cue_command(cue));
         commands
+    }
+
+    /// Micro et casque à annoncer au serveur (F140) : `join_voice`, puis
+    /// `set_self_voice` à chaque bascule, reconnexion comprise. Le moteur
+    /// le donne au gestionnaire de serveurs après chaque changement.
+    pub(crate) fn self_voice(&self) -> SelfVoice {
+        match self.prefs.audio.mute {
+            MuteState::Open => SelfVoice::Open,
+            MuteState::MicMuted => SelfVoice::Muted,
+            MuteState::Deafened => SelfVoice::Deafened,
+        }
     }
 
     /// Fiche d'un utilisateur en ligne du serveur affiché (F24).

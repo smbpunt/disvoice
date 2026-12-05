@@ -236,6 +236,7 @@ Dépendances tierces notables, embarquées dans le client :
 - **DeepFilterNet 3** (libDF et les poids du modèle, embarqués pour « Avancée ») : MIT ou Apache-2.0, au choix. Commit `7b14b895` du dépôt [Rikorose/DeepFilterNet](https://github.com/Rikorose/DeepFilterNet).
 - **tract** (`tract-onnx`, `tract-pulse` et leurs dépendances, 0.21.4), moteur d'inférence du modèle : MIT ou Apache-2.0.
 - **RNNoise** (`nnnoiseless`) : BSD-3-Clause ; **WebRTC Audio Processing** (annulation d'écho) : licence BSD de Google ; **GPUI** : Apache-2.0 ; **str0m** et **screencapturekit** : MIT ou Apache-2.0.
+- **Lucide** (icônes du micro, du casque et de l'accueil, fichiers SVG copiés dans `crates/client/assets/icons/`) : ISC, et MIT pour les icônes issues de Feather (dont `headphones`) ; textes dans [`crates/client/assets/icons/LICENSE`](crates/client/assets/icons/LICENSE).
 - **OpenH264** (BSD-2-Clause) ne sert qu'aux tests : il n'est dans aucun binaire distribué. Le partage utilise les encodeurs du système (VideoToolbox, Media Foundation).
 
 Les autres dépendances sont sous licences permissives (MIT, Apache-2.0, BSD, ISC, Zlib, Unicode, CC0) ou MPL-2.0. Liste complète : `cargo tree -p disvoice-client -e normal --format '{p} {l}'`. Les textes de ces licences ne sont pas encore joints aux archives du client.

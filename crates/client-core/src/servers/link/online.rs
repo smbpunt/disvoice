@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 
 use disvoice_protocol::{
-    ChannelId, ChannelKind, ClientMessage, ErrorCode, RequestId, SelfVoice, ServerMessage, UserId,
+    ChannelId, ChannelKind, ClientMessage, ErrorCode, RequestId, ServerMessage, UserId,
 };
 use tokio::sync::broadcast;
 use tokio::time::{Instant, MissedTickBehavior};
@@ -14,6 +14,7 @@ use super::route::{Route, route};
 
 mod pending;
 mod rejoin;
+mod self_voice;
 use super::voice::{LegEvent, LiveSession, Seat, VoiceLeg, is_unreachable, lost_status};
 use super::{Link, LinkCommand, LinkEvent};
 use crate::connection::{Connection, ConnectionError, Welcome};
@@ -45,7 +46,7 @@ pub(super) async fn run(link: &mut Link, connection: Connection) -> Option<Inter
         .voice_states
         .iter()
         .find(|state| state.user_id == me)
-        .map(|state| state.channel_id);
+        .map(|state| (state.channel_id, state.self_voice));
     let mut online = Online {
         me,
         link,
@@ -109,6 +110,11 @@ impl Online<'_> {
             tokio::time::interval_at(Instant::now() + keepalive.interval, keepalive.interval);
         ping.set_missed_tick_behavior(MissedTickBehavior::Delay);
         let mut outgoing_open = true;
+        // Changements de micro et casque à venir : celui déjà envoyé dans
+        // `join_voice` est vérifié à l'arrivée dans le canal (F140).
+        let mut self_voice = self.link.shared.self_voice.clone();
+        self_voice.mark_unchanged();
+        let mut self_voice_open = true;
         loop {
             let step = tokio::select! {
                 message = self.connection.next_message() => match message {
@@ -128,6 +134,13 @@ impl Online<'_> {
                     }
                     Ok(())
                 }
+                changed = self_voice.changed(), if self_voice_open => match changed {
+                    Ok(()) => self.announce_self_voice().await.map_err(|_| Interruption::Lost),
+                    Err(_) => {
+                        self_voice_open = false;
+                        Ok(())
+                    }
+                },
                 _ = ping.tick() => self.keep_alive().await,
             };
             if let Err(interruption) = step {
@@ -172,11 +185,19 @@ impl Online<'_> {
         if let ServerMessage::VoiceJoined {
             user_id,
             channel_id,
+            self_voice,
             ..
         } = message
             && *user_id == self.me
         {
-            self.seat.joined(*channel_id);
+            self.seat.joined(*channel_id, *self_voice);
+            self.announce_self_voice().await?;
+        }
+        if let ServerMessage::SelfVoiceChanged { user_id, state, .. } = message
+            && *user_id == self.me
+        {
+            self.seat.self_voice_changed(*state);
+            self.announce_self_voice().await?;
         }
         if let ServerMessage::VoiceLeft { user_id, .. } = message
             && *user_id == self.me
@@ -313,13 +334,14 @@ impl Online<'_> {
             }
         };
         self.seat.will_move();
+        // Micro et casque choisis (F140) ; un changement d'ici l'arrivée
+        // dans le canal est rattrapé par `announce_self_voice`.
+        let self_voice = self.chosen_self_voice();
         let join = self
             .connection
             .send(ClientMessage::JoinVoice {
                 channel_id: channel,
-                // En attendant T38, qui enverra l'état réel du micro et du
-                // casque (F140).
-                self_voice: SelfVoice::Open,
+                self_voice,
             })
             .await?;
         self.pending.insert(join, Pending::Join(channel));

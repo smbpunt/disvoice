@@ -9,7 +9,9 @@ mod voice;
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::{ChannelId, ClientMessage, ServerAccess, ServerMessage, ServerPassword};
+use disvoice_protocol::{
+    ChannelId, ClientMessage, SelfVoice, ServerAccess, ServerMessage, ServerPassword,
+};
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 
@@ -94,6 +96,8 @@ pub(crate) struct LinkShared {
     /// Serveur dont le canal vocal est actif (F07) : seul lui émet et rend
     /// des trames.
     pub(crate) active: watch::Receiver<Option<ServerId>>,
+    /// Micro et casque choisis (F140), annoncés au serveur.
+    pub(crate) self_voice: watch::Receiver<SelfVoice>,
 }
 
 /// Accès du gestionnaire à une connexion.

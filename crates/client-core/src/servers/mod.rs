@@ -26,7 +26,7 @@ mod voice_target;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use disvoice_protocol::{ChannelId, ClientMessage, MessageId};
+use disvoice_protocol::{ChannelId, ClientMessage, MessageId, SelfVoice};
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 
 use crate::address::ServerAddress;
@@ -87,6 +87,7 @@ pub struct ServerManager {
     events: mpsc::UnboundedReceiver<(ServerId, LinkEvent)>,
     voice: VoiceTarget,
     active: watch::Sender<Option<ServerId>>,
+    self_voice: watch::Sender<SelfVoice>,
     next_id: u32,
 }
 
@@ -103,6 +104,7 @@ impl ServerManager {
         let (frames_in, incoming) = mpsc::channel(INCOMING_FRAMES);
         let (frames_out, _) = broadcast::channel(OUTGOING_FRAMES);
         let (active, active_rx) = watch::channel(None);
+        let (self_voice, self_voice_rx) = watch::channel(SelfVoice::Open);
         let shared = LinkShared {
             identity,
             reconnect: options.reconnect,
@@ -112,6 +114,7 @@ impl ServerManager {
             frames_in,
             frames_out: frames_out.clone(),
             active: active_rx,
+            self_voice: self_voice_rx,
         };
         let manager = Self {
             shared,
@@ -121,6 +124,7 @@ impl ServerManager {
             events,
             voice: VoiceTarget::default(),
             active,
+            self_voice,
             next_id: 1,
         };
         let io = VoiceIo {

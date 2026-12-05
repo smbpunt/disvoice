@@ -12,7 +12,6 @@ use crate::audio::{
     Activation, AudioError, DeviceChoice, DeviceInfo, InputBinding, InputError, KeyName, Level,
     MicTestAction, MicTestPhase, MouseButton, NoiseReduction, Toggle,
 };
-use crate::input::Shortcuts;
 
 /// Onglet audio de la page de réglages.
 fn settings(harness: &Harness) -> AudioView {
@@ -252,17 +251,8 @@ fn the_key_is_captured_by_pressing_it() {
     );
     assert!(!harness.view().captures_input());
 
-    // Maj seule est prise par les raccourcis par défaut, qui l'exigent
-    // (F145) ; sans eux, un modificateur seul et une touche AZERTY sont des
-    // touches valides.
-    harness.intent(Intent::StartKeyCapture);
-    assert!(harness.intent(press("shift", Modifiers::NONE)).is_empty());
-    assert!(settings(&harness).push_to_talk.capturing);
-    harness.intent(Intent::Cancel);
-    harness.model.prefs.shortcuts = Shortcuts {
-        mic: None,
-        deafen: None,
-    };
+    // Un modificateur seul et une touche AZERTY sont des touches valides,
+    // même avec les raccourcis par défaut, qui exigent Maj (F100, F145).
     for (key, label) in [("shift", "Maj"), ("é", "É")] {
         harness.intent(Intent::StartKeyCapture);
         assert!(saved(&harness.intent(press(key, Modifiers::NONE))));

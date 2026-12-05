@@ -21,6 +21,7 @@ mod share_window;
 mod shortcuts;
 mod sliders;
 mod voice;
+mod voice_icons;
 
 use std::collections::HashMap;
 

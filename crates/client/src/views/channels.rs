@@ -1,25 +1,26 @@
 //! Colonne des canaux : nom du serveur et son menu (F65, dont la copie du
 //! lien d'invitation F104), canaux par
 //! catégories (F10, F11), participants des canaux vocaux et qui parle (F12,
-//! F25), micro coupé par un admin (F109), non-lus par canal (F35) et
+//! F25), leur état micro/casque et la coupure par un admin en icônes (F109,
+//! F140), non-lus par canal (F35) et
 //! mentions à part (F115), partages d'écran en cours (F120, F124), et en
 //! bas le panneau vocal et utilisateur.
 
 use disvoice_client_core::app::{
-    AppView, ChannelGroup, ChannelItem, ChannelKindView, Intent, ParticipantView, ServerMenuItem,
-    ServerView, ShareIntent, ShareItemView,
+    AppView, ChannelGroup, ChannelItem, ChannelKindView, IconTone, Intent, ParticipantIcon,
+    ParticipantView, ServerMenuItem, ServerView, ShareIntent, ShareItemView,
 };
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     ClipboardItem, Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, div, px, rgb,
+    StatefulInteractiveElement as _, Styled as _, div, px, rgb, svg,
 };
 
 use super::controls::{chip, danger_chip};
 use super::widgets::{caption, link, mention_pill, unread_pill};
 use super::{Ctx, user_panel};
-use crate::theme;
 use crate::tooltip::Tooltip;
+use crate::{icons, theme};
 
 /// Colonne des canaux d'un serveur synchronisé.
 pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl IntoElement {
@@ -265,8 +266,9 @@ fn channel_row(channel: &ChannelItem, ctx: &Ctx) -> impl IntoElement {
 }
 
 /// Participant d'un canal vocal, sous son nom (F12) : contour vert quand il
-/// parle (F25), « micro coupé » quand un admin l'a coupé (F109) ; un clic
-/// ouvre sa fiche (volume F24, modération pour un admin F108–F111).
+/// parle (F25), à droite du nom les icônes de son micro et de son casque
+/// (F109, F140) ; un clic ouvre sa fiche (volume F24, modération pour un
+/// admin F108–F111).
 fn participant_view(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElement {
     let ring = if participant.speaking {
         theme::ONLINE
@@ -300,14 +302,21 @@ fn participant_view(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElemen
                 .bg(rgb(theme::HOVER_BG)),
         )
         .child(SharedString::from(participant.label.clone()))
-        .when(participant.server_muted, |row| {
-            row.child(
-                div()
-                    .text_xs()
-                    .text_color(rgb(theme::DANGER))
-                    .child("micro coupé"),
-            )
-        })
+        .children(participant.icons.iter().map(participant_icon))
         .tooltip(Tooltip::text("Fiche de cet utilisateur"))
         .on_click(ctx.intents.on_click(Intent::OpenUser(participant.user)))
+}
+
+/// Icône d'état d'un participant (F140) : grise s'il s'est coupé lui-même,
+/// rouge s'il est coupé par un admin.
+fn participant_icon(icon: &ParticipantIcon) -> impl IntoElement {
+    let color = match icon.tone {
+        IconTone::Muted => theme::MUTED,
+        IconTone::Danger => theme::DANGER,
+    };
+    svg()
+        .path(icons::path(icon.icon))
+        .size(px(14.))
+        .flex_none()
+        .text_color(rgb(color))
 }
