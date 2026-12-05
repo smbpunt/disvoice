@@ -40,9 +40,9 @@ La V1.3 est une version d'interface : pas de prototype, pas de changement audio,
 
 ### Reprise — état au 05/12/2026
 
-Étapes 22 à 25 terminées : T34 à T41 sont cochées et sur `main` (détail dans [HISTORIQUE.md](HISTORIQUE.md)). Reste l'étape 26 : T42 (recette V1.3, tables exigence → test et message → test, test de charge machine au repos, version `0.3.0-beta.1`).
+V1.3 terminée côté code : T34 à T42 sont cochées et sur `main`, version `0.3.0-beta.1` (détail dans [HISTORIQUE.md](HISTORIQUE.md), recette dans [RECETTE.md](RECETTE.md)). Aucune tâche en cours.
 
-**Pour T42** : les tests de chaque exigence F130 à F155 sont nommés dans HISTORIQUE.md, tâche par tâche, avec la table message du protocole 4 → test (T34) ; les essais à la main sont dans [ESSAIS.md](ESSAIS.md) § 7, aucun n'est fait ; les choix « à valider par Bastien » sont dans [DECISIONS.md](DECISIONS.md), section « V1.3 — en cours de route ».
+**Reste à Bastien** : la séance d'essais à la main ([ESSAIS.md](ESSAIS.md) § 7, aucun essai fait) ; les « Choix à valider (V1.3) » à la fin du même § 7 ; le tag `v0.3.0-beta.1`, qui publie l'image et les binaires (changer alors l'image du README, encore en `0.2.0-beta.3`).
 
 ### Architecture V1.3
 
@@ -79,14 +79,6 @@ Ceux de la V1.2 (section suivante) s'appliquent, avec `SPEC-V1.3.md` comme péri
 - Une dépendance ajoutée au serveur, ou au client sans ligne dans [DECISIONS.md](DECISIONS.md).
 - Un comportement décidé dans `crates/client` (tri des serveurs actifs, choix du canal, son d'un événement, validité d'un raccourci) au lieu d'une fonction pure testée de `client-core`.
 - Un essai à la main déclaré fait : il va dans [ESSAIS.md](ESSAIS.md), section V1.3.
-
-### Étape 26 — Recette (1 agent)
-
-- [ ] **T42** — Recette V1.3 et version.
-  - **Fichiers** : [RECETTE.md](RECETTE.md) (section « Recette V1.3 »), [ESSAIS.md](ESSAIS.md) (section V1.3, une séance à la main), `Cargo.toml` (version `0.3.0-beta.1`), README.
-  - **Contenu** : table exigence → test pour F130 à F155 et les exigences modifiées ; table message du protocole 4 → test d'intégration ; test de charge relancé machine au repos et comparé à la V1.2 ; écarts et limites connus.
-  - **Refusé si** : une exigence n'a ni test ni essai à la main nommé ; une mesure est estimée au lieu d'être faite.
-  - **Dépend de** : T34 à T41.
 
 ## V1.2
 

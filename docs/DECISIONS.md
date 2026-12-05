@@ -458,3 +458,6 @@ Code sur la branche `proto/v1.2` (non fusionnée). Les exécutables Windows sont
   - Replier les réglages avancés arrête « Tester mon micro ».
 - **T39, hors des fichiers prévus** — `crates/client/src/main.rs`, `crates/platform/src/share/*` (version du système), `client-core/src/logs.rs`, `app/time.rs`, `app/command.rs`, le runtime (commande d'export).
 - **T39, non fait** — Pas de test du runtime pour l'état « en cours » de l'export (testé dans le modèle seulement). Pas de vérification `cargo tree` de `zip` dans la CI. `SOURCE_DATE_EPOCH` n'est pas lu : la date de construction n'est pas reproductible.
+- **T42, image Docker du README** — Laissée en `0.2.0-beta.3` : l'image n'est publiée qu'au push d'un tag `vX.Y.Z`, et aucun tag n'est créé ici. Un client 0.3 (protocole 4) est refusé par ce serveur ; le README le dit. À changer dans le commit tagué `v0.3.0-beta.1`.
+- **T42, test de charge** — Machine pas tout à fait au repos (charge 2,78 et 2,62 juste avant les passes, contre 2,17 et 2,54 en V1.2). Une seule passe par test.
+- **T42, noms périmés dans les recettes V1.1 et V1.2** — `logs_tab_follows_the_growing_file` s'appelle maintenant `the_hidden_logs_view_follows_the_growing_file` (T39) et `every_key_is_unavailable` s'appelle `every_line_is_unavailable` (T36). Les anciennes recettes ne sont pas retouchées.
