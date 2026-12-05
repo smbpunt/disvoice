@@ -251,6 +251,12 @@ pub enum Intent {
     ConfirmPassword,
     /// Affiche un serveur de la barre latérale (F05, F06).
     SelectServer(ServerId),
+    /// Affiche l'accueil : icône « Accueil » de la barre des serveurs
+    /// (F150).
+    OpenHome,
+    /// Clic sur une carte de l'accueil : affiche ce serveur sur son canal
+    /// le plus actif (F153).
+    OpenHomeCard(ServerId),
     /// Relance la connexion arrêtée d'un serveur.
     Reconnect(ServerId),
     /// Demande à retirer un serveur de la liste ; une confirmation suit

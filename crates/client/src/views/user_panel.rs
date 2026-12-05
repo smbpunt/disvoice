@@ -2,6 +2,8 @@
 //! la liaison (F07), raccrocher, partage d'écran (« Partager » F117, F129 ;
 //! indicateur permanent et « Arrêter » F122, F124, F125), micro et casque
 //! en icônes (F21, F139), et l'engrenage de la page de réglages (F61).
+//! Aussi dessiné sur l'accueil (F150), sans pseudo ni rôle : il n'y a pas
+//! de serveur affiché.
 
 use disvoice_client_core::app::{
     AppView, ControlsView, Intent, SendingView, ServerView, ShareIntent, ShareView, VoiceBarView,
@@ -19,8 +21,9 @@ use crate::tooltip::Tooltip;
 use crate::{icons, theme};
 use gpui::StatefulInteractiveElement as _;
 
-/// Panneau complet.
-pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl IntoElement {
+/// Panneau complet ; `server` est le serveur affiché, dont le pseudo et le
+/// rôle sont montrés (aucun sur l'accueil).
+pub(crate) fn render(server: Option<&ServerView>, view: &AppView, ctx: &Ctx) -> impl IntoElement {
     div()
         .flex()
         .flex_col()
@@ -116,8 +119,9 @@ fn sending_bar(sending: &SendingView, ctx: &Ctx) -> Div {
         ))
 }
 
-/// Pseudo et rôle, boutons micro et casque (F21, F139).
-fn identity_row(server: &ServerView, controls: &ControlsView, ctx: &Ctx) -> Div {
+/// Pseudo et rôle du serveur affiché, boutons micro et casque (F21,
+/// F139).
+fn identity_row(server: Option<&ServerView>, controls: &ControlsView, ctx: &Ctx) -> Div {
     div()
         .flex()
         .items_center()
@@ -128,14 +132,14 @@ fn identity_row(server: &ServerView, controls: &ControlsView, ctx: &Ctx) -> Div 
                 .flex()
                 .flex_col()
                 .min_w_0()
-                .child(
+                .children(server.map(|server| {
                     div()
                         .text_sm()
                         .text_color(rgb(theme::TEXT))
                         .truncate()
-                        .child(SharedString::from(server.me.clone())),
-                )
-                .child(caption(server.role.clone())),
+                        .child(SharedString::from(server.me.clone()))
+                }))
+                .children(server.map(|server| caption(server.role.clone()))),
         )
         .child(
             div()

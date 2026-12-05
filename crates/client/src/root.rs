@@ -211,7 +211,7 @@ fn screen(view: &AppView, ctx: &Ctx, cx: &gpui::App) -> Vec<gpui::AnyElement> {
         .as_ref()
         .map(|picker| views::share_picker::render(picker, ctx));
     [
-        Some(views::sidebar::render(&view.servers, ctx).into_any_element()),
+        Some(views::sidebar::render(view, ctx).into_any_element()),
         Some(views::main_area::render(view, ctx, cx).into_any_element()),
         modal,
         picker,

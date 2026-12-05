@@ -1,0 +1,128 @@
+//! Récap, tri des cartes et choix du canal de l'accueil (F151, F153), sans
+//! réseau.
+
+use super::{Activity, MAX_CARDS, Reach, Summary, best_channel, most_active, summary};
+
+fn activity(personal: u64, everyone: u64, unread: u64) -> Activity {
+    Activity {
+        personal,
+        everyone,
+        unread,
+    }
+}
+
+#[test]
+fn summary_adds_up_connected_servers_only() {
+    let servers = [
+        Reach::Online(activity(1, 0, 4)),
+        Reach::Unreachable,
+        Reach::Online(activity(0, 2, 3)),
+        Reach::Online(Activity::default()),
+        Reach::Unreachable,
+    ];
+    assert_eq!(
+        summary(&servers),
+        Summary {
+            active_servers: 2,
+            total: activity(1, 2, 7),
+            unreachable: 2,
+        }
+    );
+    assert!(!summary(&servers).all_read());
+}
+
+#[test]
+fn unreachable_servers_never_count_in_the_figures() {
+    // Un serveur hors ligne ou en connexion n'a pas de chiffres à donner :
+    // il ne compte que dans « injoignable(s) ».
+    let away = summary(&[Reach::Unreachable, Reach::Unreachable]);
+    assert_eq!(away.active_servers, 0);
+    assert_eq!(away.total, Activity::default());
+    assert_eq!(away.unreachable, 2);
+    assert!(away.all_read());
+}
+
+#[test]
+fn everything_at_zero_is_all_read() {
+    let quiet = summary(&[
+        Reach::Online(Activity::default()),
+        Reach::Online(Activity::default()),
+    ]);
+    assert!(quiet.all_read());
+    assert_eq!(quiet.unreachable, 0);
+    assert!(summary(&[]).all_read());
+}
+
+#[test]
+fn cards_rank_personal_then_everyone_then_unread() {
+    let servers = vec![
+        ('a', activity(0, 0, 9)),
+        ('b', activity(0, 1, 1)),
+        ('c', activity(1, 0, 1)),
+        ('d', activity(0, 1, 2)),
+        ('e', activity(1, 0, 3)),
+    ];
+    let order: Vec<char> = most_active(servers).into_iter().map(|(id, _)| id).collect();
+    // Mentions personnelles d'abord (e, c : 3 non-lus contre 1), puis
+    // `@tous` (d, b : 2 non-lus contre 1), puis non-lus (a).
+    assert_eq!(order, ['e', 'c', 'd', 'b', 'a']);
+}
+
+#[test]
+fn full_ties_keep_the_bar_order() {
+    let servers = vec![
+        ('a', activity(1, 1, 2)),
+        ('b', activity(2, 0, 2)),
+        ('c', activity(1, 1, 2)),
+        ('d', activity(1, 1, 2)),
+    ];
+    let order: Vec<char> = most_active(servers).into_iter().map(|(id, _)| id).collect();
+    assert_eq!(order, ['b', 'a', 'c', 'd']);
+}
+
+#[test]
+fn cards_need_an_unread_message_and_stop_at_five() {
+    let mut servers: Vec<(u32, Activity)> = (0..7).map(|id| (id, activity(0, 0, 1))).collect();
+    servers.insert(2, (99, Activity::default()));
+    let cards = most_active(servers);
+    assert_eq!(cards.len(), MAX_CARDS);
+    let ids: Vec<u32> = cards.into_iter().map(|(id, _)| id).collect();
+    assert_eq!(ids, [0, 1, 2, 3, 4]);
+    assert!(most_active(vec![(1, Activity::default())]).is_empty());
+}
+
+#[test]
+fn best_channel_ranks_like_the_cards() {
+    let channels = vec![
+        ("général", activity(0, 0, 8)),
+        ("jeux", activity(0, 2, 2)),
+        ("annonces", activity(0, 2, 5)),
+        ("perso", activity(1, 0, 1)),
+    ];
+    assert_eq!(best_channel(channels), Some("perso"));
+    let channels = vec![
+        ("général", activity(0, 0, 8)),
+        ("jeux", activity(0, 2, 2)),
+        ("annonces", activity(0, 2, 5)),
+    ];
+    assert_eq!(best_channel(channels), Some("annonces"));
+    let channels = vec![("général", activity(0, 0, 1)), ("jeux", activity(0, 0, 3))];
+    assert_eq!(best_channel(channels), Some("jeux"));
+}
+
+#[test]
+fn best_channel_ties_go_to_the_first_in_the_list() {
+    let channels = vec![
+        ("calme", Activity::default()),
+        ("un", activity(1, 1, 2)),
+        ("deux", activity(1, 1, 2)),
+    ];
+    assert_eq!(best_channel(channels), Some("un"));
+    let quiet = vec![
+        ("premier", Activity::default()),
+        ("second", Activity::default()),
+    ];
+    // Plus rien à lire : aucun canal n'est imposé.
+    assert_eq!(best_channel(quiet), None);
+    assert_eq!(best_channel::<&str>(Vec::new()), None);
+}

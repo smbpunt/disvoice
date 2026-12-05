@@ -7,6 +7,8 @@ mod alert_cues;
 mod alert_memory;
 mod alerts;
 mod chat;
+mod home;
+mod home_limits;
 mod identity;
 mod invite;
 mod mentions;
@@ -217,8 +219,26 @@ impl Harness {
     }
 
     /// Serveur de la liste, connecté et synchronisé ; rend les effets de la
-    /// synchronisation.
+    /// synchronisation. Le client s'ouvre sur l'accueil (F150) : le premier
+    /// serveur connecté est ensuite affiché comme par un clic dans la
+    /// barre, et les effets de ce clic sont rendus aussi.
     pub(super) fn connect(&mut self, id: u32, name: &str, role: Role) -> Vec<Command> {
+        let first = self.model.slots.is_empty();
+        let mut commands = self.connect_in_background(id, name, role);
+        if first {
+            commands.extend(self.intent(Intent::SelectServer(ServerId(id))));
+        }
+        commands
+    }
+
+    /// Serveur de la liste, connecté et synchronisé, sans rien changer à
+    /// ce qui est affiché.
+    pub(super) fn connect_in_background(
+        &mut self,
+        id: u32,
+        name: &str,
+        role: Role,
+    ) -> Vec<Command> {
         let server = ServerId(id);
         let address = format!("serveur{id}.example.org");
         self.model.saved.add(saved(&address));

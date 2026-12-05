@@ -40,11 +40,11 @@ La V1.3 est une version d'interface : pas de prototype, pas de changement audio,
 
 ### Reprise — état au 05/12/2026
 
-Étapes 22 à 24 terminées : T34 à T38 et T41 sont cochées et sur `main` (détail dans [HISTORIQUE.md](HISTORIQUE.md)). Étape 25 en cours : T39 sur la branche `v1.3/t39`, T40 sur `v1.3/t40` (worktrees `.claude/worktrees/v13-t39` et `v13-t40`). Ensuite : étape 26 (T42).
+Étapes 22 à 24 terminées, et T40 (étape 25) : T34 à T38, T40 et T41 sont cochées et sur `main` (détail dans [HISTORIQUE.md](HISTORIQUE.md)). Étape 25 en cours : T39 sur la branche `v1.3/t39` (worktree `.claude/worktrees/v13-t39`), à fusionner après `main` (T40 a touché `views/user_panel.rs`, `views/main_area.rs` et les types de vue). Ensuite : étape 26 (T42).
+
+**Ce que T40 laisse** : `MainView::Home(HomeView)` ; `AppModel.selected: Option<ServerId>` vaut `None` sur l'accueil ; `Intent::OpenHome` et `Intent::OpenHomeCard(ServerId)` ; `sidebar::render` reçoit `&AppView` ; `user_panel::render` prend `Option<&ServerView>` (`None` sur l'accueil).
 
 **Ce que T41 laisse à T39** : les curseurs passent par `client-core/src/app/sliders.rs` (`cells`, `cell_value`, `lit_cells`) ; `Intent::Slide(Slider, u16)` prend un indice de case ; `SliderView` porte `cells` et `lit` ; `controls::slider` ne fait aucun arrondi.
-
-**Ce que T38 laisse à T40** : l'icône `crate::icons::HOUSE` (`crates/client/src/icons.rs`) est embarquée et servie par `Assets` ; `svg().path(icons::HOUSE)` suffit.
 
 **Ce que T36 laisse à T39** (onglet « Raccourcis ») : `AudioView.shortcuts: ShortcutsView` (`app/view/shortcuts.rs` : `rows` dans l'ordre de `ShortcutLine::ALL`, chacune avec `line`, `shortcut`, `capturing`, `error` ; `unavailable: Option<InputError>` pour un refus d'écoute, à afficher avec le texte de F103) ; intentions `Intent::EditShortcut(ShortcutLine)` et `Intent::ClearShortcut(ShortcutLine)`, aujourd'hui acceptées par la page Audio : à déplacer vers le nouvel onglet ; `ShortcutLine::label()` et `Shortcut::label(KeyboardStyle)` ; saisie par `KeyCapture::Shortcut` et `Intent::CaptureMouse(MouseButton, Modifiers)`.
 
@@ -92,13 +92,6 @@ Ceux de la V1.2 (section suivante) s'appliquent, avec `SPEC-V1.3.md` comme péri
   - **Sortie** : tests du modèle (ordre des onglets, état replié gardé, conflits affichés, contenu du `resume.txt` sans clé ni mot de passe et avec les serveurs, nom du fichier exporté, triple clic) ; test que le `.zip` écrit contient les journaux et `resume.txt`. Essais à la main : sélecteur de dossier sous macOS et Windows, « Ouvrir le dossier », lien GitHub.
   - **Refusé si** : un réglage audio disparaît ; la vue des journaux perd une fonction de F64.
   - **Dépend de** : T36.
-
-- [ ] **T40** — Accueil. F150 à F153.
-  - **Fichiers** : `views/sidebar.rs`, `views/main_area.rs`, nouveau `views/home.rs`, vue et modèle de `client-core` (écran d'accueil, sélection du serveur et du canal).
-  - **Contenu** : icône « Accueil » (`house`), accueil au lancement, récap, cartes, clic sur une carte. Les chiffres et le tri sont des fonctions pures de `client-core`.
-  - **Sortie** : tests purs du récap, du tri des cartes (avec égalités), du choix du canal ; tests contre un vrai serveur : une mention `@tous` et une mention personnelle comptées à part ; lire un canal met l'accueil à jour.
-  - **Refusé si** : un serveur hors ligne compte dans les chiffres ; une égalité de tri n'est pas départagée par l'ordre de la barre.
-  - **Dépend de** : T34, T38 (icône `house`).
 
 ### Étape 26 — Recette (1 agent)
 

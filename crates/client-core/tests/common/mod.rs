@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use disvoice_client_core::app::{
-    AppConfig, AppHandle, AppView, MainView, ServerView, TimeZoneChoice, launch,
+    AppConfig, AppHandle, AppView, ConnectionBadge, MainView, ServerView, TimeZoneChoice, launch,
 };
 use disvoice_client_core::{ManagerOptions, ReconnectPolicy};
 use disvoice_server::{Config, RunningServer, ServerOptions, start};
@@ -89,6 +89,17 @@ pub async fn wait(
 pub fn shown_server(view: &AppView) -> Option<&ServerView> {
     match &view.main {
         MainView::Server(server) => Some(server),
-        MainView::Empty | MainView::Offline(_) => None,
+        MainView::Empty | MainView::Home(_) | MainView::Offline(_) => None,
     }
+}
+
+/// Premier serveur de la barre connecté et synchronisé (son nom est
+/// connu), sans fenêtre ouverte. Le client s'ouvre sur l'accueil (F150) :
+/// l'état se lit sur la barre, pas sur le serveur affiché.
+pub fn listed_and_connected(view: &AppView, name: &str) -> bool {
+    view.modal.is_none()
+        && view
+            .servers
+            .first()
+            .is_some_and(|server| server.badge == ConnectionBadge::Online && server.name == name)
 }

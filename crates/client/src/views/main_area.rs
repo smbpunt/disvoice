@@ -1,13 +1,14 @@
-//! Partie principale : invitation à ajouter un serveur, serveur hors ligne,
-//! ou canaux et chat d'un serveur synchronisé ; bandeaux d'information, et
-//! rappel du partage regardé dans sa fenêtre à part (F154).
+//! Partie principale : accueil (F150), ou invitation à ajouter un serveur
+//! quand il n'y en a aucun, serveur hors ligne, ou canaux et chat d'un
+//! serveur synchronisé ; bandeaux d'information, et rappel du partage
+//! regardé dans sa fenêtre à part (F154).
 
 use disvoice_client_core::app::{AppView, Intent, MainView, OfflineView, ShareIntent};
 use gpui::{App, Div, IntoElement, ParentElement as _, SharedString, Styled as _, div, rgb};
 
 use super::controls::chip;
 use super::widgets::{ButtonKind, button, link};
-use super::{Ctx, channels, chat};
+use super::{Ctx, channels, chat, home};
 use crate::theme;
 
 /// Tout ce qui est à droite de la barre des serveurs.
@@ -22,6 +23,7 @@ pub(crate) fn render(view: &AppView, ctx: &Ctx, cx: &App) -> impl IntoElement {
             view,
             ctx,
         ),
+        MainView::Home(page) => with_reminder(home::render(page, view, ctx), view, ctx),
         MainView::Offline(offline) => with_reminder(offline_view(offline, ctx), view, ctx),
         MainView::Server(server) => div()
             .flex()
@@ -75,8 +77,8 @@ fn notice_bar(notice: &str, ctx: &Ctx) -> impl IntoElement {
         ))
 }
 
-/// Écran sans chat (aucun serveur, serveur hors ligne) : le rappel du
-/// partage passe au-dessus.
+/// Écran sans chat (accueil, aucun serveur, serveur hors ligne) : le
+/// rappel du partage passe au-dessus.
 fn with_reminder(body: Div, view: &AppView, ctx: &Ctx) -> Div {
     div()
         .flex()
