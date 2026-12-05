@@ -47,6 +47,7 @@ fn welcome() -> Welcome {
                 mentions: 0,
                 channel_id: id(2),
                 count: 3,
+                everyone_mentions: 0,
             }],
         },
     }
@@ -161,6 +162,7 @@ fn voice_welcome() -> Welcome {
         server_mute: disvoice_protocol::ServerMute::Unmuted,
         user_id: id(5),
         channel_id: id(3),
+        self_voice: disvoice_protocol::SelfVoice::Open,
     }];
     welcome
 }
@@ -170,6 +172,8 @@ fn joined(user: u64, channel: u64) -> ServerMessage {
         server_mute: disvoice_protocol::ServerMute::Unmuted,
         user_id: id(user),
         channel_id: id(channel),
+        self_voice: disvoice_protocol::SelfVoice::Open,
+        reason: disvoice_protocol::VoiceJoinReason::Joined,
     }
 }
 
@@ -183,6 +187,7 @@ fn voice_presence_comes_from_welcome_then_events() {
     state.apply(&ServerMessage::VoiceLeft {
         user_id: id(1),
         channel_id: id(3),
+        reason: disvoice_protocol::VoiceLeaveReason::Left,
     });
     assert!(state.voice_participants(id(3)).is_empty());
     assert_eq!(state.voice_channel_of(id(1)), None);
@@ -245,11 +250,13 @@ fn view_refreshed_replaces_the_whole_state() {
         mentions: 0,
         channel_id: id(3),
         count: 2,
+        everyone_mentions: 0,
     }];
     server.voice_states = vec![disvoice_protocol::VoiceState {
         server_mute: disvoice_protocol::ServerMute::Unmuted,
         user_id: id(1),
         channel_id: id(3),
+        self_voice: disvoice_protocol::SelfVoice::Open,
     }];
     state.apply(&ServerMessage::ViewRefreshed { server });
     assert_eq!(state.role(), Role::Admin);
@@ -299,5 +306,80 @@ fn mutes_shares_and_mentions_follow_the_server() {
     state.apply(&ServerMessage::MessageCreated { message: mentioned });
     assert_eq!(state.unread_mentions(channel), before + 1);
     state.mark_read(channel, id(90));
+    assert_eq!(state.unread_mentions(channel), 0);
+}
+
+/// F140 : l'état micro/casque vient de l'instantané, de `voice_joined` et
+/// de `self_voice_changed` ; il est oublié à la sortie du vocal.
+#[test]
+fn self_voice_follows_presence() {
+    use disvoice_protocol::{SelfVoice, VoiceJoinReason, VoiceLeaveReason};
+    let mut welcome = voice_welcome();
+    welcome.server.voice_states[0].self_voice = SelfVoice::Muted;
+    let mut state = ServerState::from_welcome(&welcome);
+    assert_eq!(state.self_voice(id(5)), Some(SelfVoice::Muted));
+    assert_eq!(state.self_voice(id(1)), None);
+    state.apply(&ServerMessage::VoiceJoined {
+        user_id: id(1),
+        channel_id: id(3),
+        server_mute: disvoice_protocol::ServerMute::Unmuted,
+        self_voice: SelfVoice::Deafened,
+        reason: VoiceJoinReason::Moved,
+    });
+    assert_eq!(state.self_voice(id(1)), Some(SelfVoice::Deafened));
+    let changed = |user, state| ServerMessage::SelfVoiceChanged {
+        user_id: id(user),
+        channel_id: id(3),
+        state,
+    };
+    state.apply(&changed(1, SelfVoice::Open));
+    assert_eq!(state.self_voice(id(1)), Some(SelfVoice::Open));
+    // Hors du vocal, un changement est ignoré.
+    state.apply(&changed(9, SelfVoice::Muted));
+    assert_eq!(state.self_voice(id(9)), None);
+    state.apply(&ServerMessage::VoiceLeft {
+        user_id: id(1),
+        channel_id: id(3),
+        reason: VoiceLeaveReason::Kicked,
+    });
+    assert_eq!(state.self_voice(id(1)), None);
+}
+
+/// F152 : mentions `@pseudo` et `@tous` comptées à part, depuis
+/// l'instantané puis en direct ; les pastilles gardent leur total.
+#[test]
+fn personal_and_everyone_mentions_are_counted_apart() {
+    use disvoice_protocol::{MentionSet, MentionedUsers};
+    let mut welcome = welcome();
+    welcome.server.unread = vec![UnreadCount {
+        channel_id: id(2),
+        count: 4,
+        mentions: 1,
+        everyone_mentions: 2,
+    }];
+    let mut state = ServerState::from_welcome(&welcome);
+    let channel = id(2);
+    assert_eq!(state.unread_personal_mentions(channel), 1);
+    assert_eq!(state.unread_everyone_mentions(channel), 2);
+    assert_eq!(state.unread_mentions(channel), 3);
+    let mut personal = message(90, 2, 2);
+    personal.mentions = MentionSet::Users {
+        users: MentionedUsers::new(vec![id(1)]).unwrap(),
+    };
+    let mut loud = message(91, 2, 2);
+    loud.mentions = MentionSet::Everyone;
+    state.apply(&ServerMessage::MessageCreated {
+        message: personal.clone(),
+    });
+    state.apply(&ServerMessage::MessageCreated { message: loud });
+    assert_eq!(state.unread_personal_mentions(channel), 2);
+    assert_eq!(state.unread_everyone_mentions(channel), 3);
+    assert_eq!(state.total_unread_mentions(), 5);
+    // Modifié par un admin en `@tous`, le message change de compteur.
+    personal.mentions = MentionSet::Everyone;
+    state.apply(&ServerMessage::MessageEdited { message: personal });
+    assert_eq!(state.unread_personal_mentions(channel), 1);
+    assert_eq!(state.unread_everyone_mentions(channel), 4);
+    state.mark_read(channel, id(91));
     assert_eq!(state.unread_mentions(channel), 0);
 }

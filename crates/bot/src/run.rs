@@ -212,6 +212,7 @@ impl<P: LlmProvider> Bot<P> {
             | ServerMessage::DefaultBitrateChanged { .. }
             | ServerMessage::VoiceJoined { .. }
             | ServerMessage::VoiceLeft { .. }
+            | ServerMessage::SelfVoiceChanged { .. }
             | ServerMessage::SdpOffer { .. }
             | ServerMessage::SdpAnswer { .. }
             | ServerMessage::IceCandidate { .. }

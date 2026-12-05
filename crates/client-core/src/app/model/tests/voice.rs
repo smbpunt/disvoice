@@ -134,6 +134,8 @@ fn cues_follow_my_voice_channel() {
         server_mute: disvoice_protocol::ServerMute::Unmuted,
         user_id: super::user(user),
         channel_id: channel(channel_id),
+        self_voice: disvoice_protocol::SelfVoice::Open,
+        reason: disvoice_protocol::VoiceJoinReason::Joined,
     };
     assert!(cues(&harness.message(A, joined(BOB, SALON))).is_empty());
     let commands = harness.intent(Intent::JoinVoice(channel(SALON)));
@@ -147,6 +149,7 @@ fn cues_follow_my_voice_channel() {
     let left = ServerMessage::VoiceLeft {
         user_id: user(3),
         channel_id: channel(SALON),
+        reason: disvoice_protocol::VoiceLeaveReason::Left,
     };
     assert_eq!(cues(&harness.message(A, left)), [CueKind::Left]);
 }
@@ -266,6 +269,8 @@ fn who_is_speaking() {
             server_mute: disvoice_protocol::ServerMute::Unmuted,
             user_id: user(ME),
             channel_id: channel(SALON),
+            self_voice: disvoice_protocol::SelfVoice::Open,
+            reason: disvoice_protocol::VoiceJoinReason::Joined,
         },
     );
     assert!(

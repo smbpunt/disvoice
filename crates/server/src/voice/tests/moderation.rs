@@ -32,7 +32,10 @@ async fn muted_user_is_silenced_and_flagged() {
     let (voice, _task, mut inboxes) = setup(&[1, 2]).await;
     let revisions = MuteRevisions::default();
     let mute = |state| Moderation::Mute(user(1), state, revisions.next());
-    voice.join(who(2), channel(5)).await.unwrap();
+    voice
+        .join(who(2), channel(5), SelfVoice::Open)
+        .await
+        .unwrap();
     next_voice(&mut inboxes[1]).await;
     voice.moderate(mute(ServerMute::Muted)).await.unwrap();
     let changed = ServerMessage::ServerMuteChanged {
@@ -40,11 +43,16 @@ async fn muted_user_is_silenced_and_flagged() {
         state: ServerMute::Muted,
     };
     assert_eq!(next_voice(&mut inboxes[1]).await, changed);
-    voice.join(who(1), channel(5)).await.unwrap();
+    voice
+        .join(who(1), channel(5), SelfVoice::Open)
+        .await
+        .unwrap();
     let joined = ServerMessage::VoiceJoined {
         user_id: user(1),
         channel_id: channel(5),
         server_mute: ServerMute::Muted,
+        self_voice: SelfVoice::Open,
+        reason: disvoice_protocol::VoiceJoinReason::Joined,
     };
     assert_eq!(next_voice(&mut inboxes[1]).await, joined);
     let refused = voice.speaking(who(1), SpeakingState::Speaking).await;
@@ -88,7 +96,10 @@ async fn the_last_written_mute_wins_whatever_the_arrival_order() {
         .moderate(order(ServerMute::Unmuted, first))
         .await
         .unwrap();
-    voice.join(who(1), channel(5)).await.unwrap();
+    voice
+        .join(who(1), channel(5), SelfVoice::Open)
+        .await
+        .unwrap();
     assert_eq!(
         voice.states().await.unwrap()[0].server_mute,
         ServerMute::Muted
@@ -109,7 +120,10 @@ async fn the_last_written_mute_wins_whatever_the_arrival_order() {
 #[tokio::test]
 async fn moved_and_removed_users_leave_with_their_share() {
     let (voice, _task, mut inboxes) = setup(&[1, 2]).await;
-    voice.join(who(1), channel(5)).await.unwrap();
+    voice
+        .join(who(1), channel(5), SelfVoice::Open)
+        .await
+        .unwrap();
     voice.share(start(who(1), 5)).await.unwrap();
     let order = |channel_id| Moderation::Move {
         user: user(1),
@@ -136,11 +150,14 @@ async fn moved_and_removed_users_leave_with_their_share() {
             ServerMessage::VoiceLeft {
                 user_id: user(1),
                 channel_id: channel(5),
+                reason: VoiceLeaveReason::Moved,
             },
             ServerMessage::VoiceJoined {
                 user_id: user(1),
                 channel_id: channel(6),
                 server_mute: ServerMute::Unmuted,
+                self_voice: SelfVoice::Open,
+                reason: disvoice_protocol::VoiceJoinReason::Moved,
             },
         ]
     );
@@ -157,9 +174,15 @@ async fn moved_and_removed_users_leave_with_their_share() {
 async fn shares_follow_their_limits() {
     let (voice, _task, _inboxes) = setup(&[1, 2, 3, 4, 5]).await;
     for id in 1..=4 {
-        voice.join(who(id), channel(5)).await.unwrap();
+        voice
+            .join(who(id), channel(5), SelfVoice::Open)
+            .await
+            .unwrap();
     }
-    voice.join(who(5), channel(6)).await.unwrap();
+    voice
+        .join(who(5), channel(6), SelfVoice::Open)
+        .await
+        .unwrap();
     for id in 1..=3 {
         voice.share(start(who(id), 5)).await.unwrap();
     }
@@ -195,7 +218,10 @@ async fn shares_follow_their_limits() {
 #[tokio::test]
 async fn guest_receives_its_reserved_channel_until_it_leaves() {
     let (voice, _task, mut inboxes) = setup(&[1]).await;
-    voice.join(who(1), channel(5)).await.unwrap();
+    voice
+        .join(who(1), channel(5), SelfVoice::Open)
+        .await
+        .unwrap();
     next_voice(&mut inboxes[0]).await;
     voice.moderate(move_to(7, true)).await.unwrap();
     let mut seen = Vec::new();
@@ -210,6 +236,7 @@ async fn guest_receives_its_reserved_channel_until_it_leaves() {
     let left = ServerMessage::VoiceLeft {
         user_id: user(1),
         channel_id: channel(7),
+        reason: VoiceLeaveReason::Removed,
     };
     assert_eq!(next_voice(&mut inboxes[0]).await, left);
     assert_eq!(layout_ids(next_voice(&mut inboxes[0]).await), [5, 6]);
@@ -222,12 +249,18 @@ async fn a_refused_move_changes_no_invitation() {
     let (voice, _task, mut inboxes) = setup(&[1, 2]).await;
     let refused = voice.moderate(move_to(7, true)).await;
     assert_eq!(refused, Err(ErrorCode::InvalidState), "hors vocal");
-    voice.join(who(1), channel(5)).await.unwrap();
+    voice
+        .join(who(1), channel(5), SelfVoice::Open)
+        .await
+        .unwrap();
     voice.moderate(move_to(7, true)).await.unwrap();
     let again = voice.moderate(move_to(7, true)).await;
     assert_eq!(again, Err(ErrorCode::InvalidState), "déjà dans ce canal");
     // Toujours invité : il reçoit l'arrivée d'un autre dans le canal 7.
-    voice.join(who(2), channel(7)).await.unwrap();
+    voice
+        .join(who(2), channel(7), SelfVoice::Open)
+        .await
+        .unwrap();
     let mut joined = false;
     while !joined {
         let message = next_voice(&mut inboxes[0]).await;
@@ -245,7 +278,10 @@ async fn a_refused_move_changes_no_invitation() {
 #[tokio::test]
 async fn successive_moves_leave_no_seated_guest_without_invitation() {
     let (voice, _task, mut inboxes) = setup(&[1]).await;
-    voice.join(who(1), channel(5)).await.unwrap();
+    voice
+        .join(who(1), channel(5), SelfVoice::Open)
+        .await
+        .unwrap();
     voice.moderate(move_to(7, true)).await.unwrap();
     voice.moderate(move_to(6, false)).await.unwrap();
     let mut layout = None;

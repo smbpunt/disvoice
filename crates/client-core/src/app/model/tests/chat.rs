@@ -85,6 +85,8 @@ fn channels_are_grouped_by_category_with_voice_participants() {
             server_mute: disvoice_protocol::ServerMute::Unmuted,
             user_id: super::user(ME),
             channel_id: channel(SALON),
+            self_voice: disvoice_protocol::SelfVoice::Open,
+            reason: disvoice_protocol::VoiceJoinReason::Joined,
         },
     );
     let salon = &harness.server_view().groups[1].channels[1];

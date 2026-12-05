@@ -209,6 +209,7 @@ fn guest_receives_the_voice_of_its_channel_and_loses_it_on_leaving() {
     let voice = ServerMessage::VoiceLeft {
         user_id: user(3).user_id,
         channel_id: reserved,
+        reason: disvoice_protocol::VoiceLeaveReason::Left,
     };
     let chat = Scope::Message {
         channel: reserved,

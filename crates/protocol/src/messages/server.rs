@@ -13,7 +13,7 @@ use crate::types::model::{
 use crate::types::share::{ShareInfo, ShareStopReason, VideoBitrate};
 use crate::types::text::{IceCandidateLine, MediaId, ServerName, SessionDescription};
 use crate::types::values::{Bitrate, RequestId};
-use crate::types::voice::{MediaSession, ServerMute};
+use crate::types::voice::{MediaSession, SelfVoice, ServerMute, VoiceJoinReason, VoiceLeaveReason};
 
 /// Message du serveur vers le client, typé par le champ `type`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -119,13 +119,30 @@ pub enum ServerMessage {
         channel_id: ChannelId,
         /// Micro coupé ou non par un admin (F109).
         server_mute: ServerMute,
+        /// Micro et casque choisis par l'utilisateur (F140).
+        self_voice: SelfVoice,
+        /// Arrivée volontaire ou déplacement par un admin (F136).
+        reason: VoiceJoinReason,
     },
-    /// Un utilisateur a quitté un canal vocal (F12), envoyé à tous.
+    /// Un utilisateur a quitté un canal vocal (F12), envoyé à ceux qui
+    /// voient le canal.
     VoiceLeft {
         /// Utilisateur.
         user_id: UserId,
         /// Canal quitté.
         channel_id: ChannelId,
+        /// Raison de la sortie (F136).
+        reason: VoiceLeaveReason,
+    },
+    /// Un utilisateur en vocal a changé son état micro/casque (F140),
+    /// envoyé à ceux qui voient le canal.
+    SelfVoiceChanged {
+        /// Utilisateur.
+        user_id: UserId,
+        /// Canal vocal où il est.
+        channel_id: ChannelId,
+        /// Nouvel état.
+        state: SelfVoice,
     },
     /// Offre SDP du serveur (renégociation après ajout ou retrait de pistes).
     SdpOffer {

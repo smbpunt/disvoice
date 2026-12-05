@@ -73,6 +73,7 @@ impl LayoutEdit {
             | ClientMessage::RedeemAdminToken { .. }
             | ClientMessage::JoinVoice { .. }
             | ClientMessage::LeaveVoice
+            | ClientMessage::SetSelfVoice { .. }
             | ClientMessage::SdpOffer { .. }
             | ClientMessage::SdpAnswer { .. }
             | ClientMessage::IceCandidate { .. }

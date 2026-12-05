@@ -2,11 +2,12 @@
 //!
 //! Un utilisateur est dans au plus un canal vocal par serveur ; il y est
 //! inscrit avec le numéro de sa session, pour qu'une session remplacée ne
-//! fasse pas sortir la nouvelle en se fermant.
+//! fasse pas sortir la nouvelle en se fermant. Sa place garde l'état
+//! micro/casque qu'il a choisi (F140), oublié à sa sortie du vocal.
 
 use std::collections::{HashMap, HashSet};
 
-use disvoice_protocol::{ChannelId, ServerMute, UserId, VoiceState};
+use disvoice_protocol::{ChannelId, SelfVoice, ServerMute, UserId, VoiceState};
 
 /// Session WebSocket d'un utilisateur : seules les requêtes de la session
 /// qui a rejoint le canal agissent sur sa place.
@@ -27,6 +28,8 @@ pub(crate) struct Seat {
     pub(crate) serial: u64,
     /// Un admin y a déplacé un membre qui ne voit pas ce canal (F110).
     pub(crate) guest: bool,
+    /// Micro et casque choisis par l'utilisateur (F140), pour l'affichage.
+    pub(crate) self_voice: SelfVoice,
 }
 
 /// Qui est dans quel canal vocal.
@@ -72,6 +75,23 @@ impl Presence {
             .map(|seat| seat.channel)
     }
 
+    /// Change l'état micro/casque de la place de la session `serial` ; rend
+    /// son canal et si l'état a changé. Hors du vocal : `None`.
+    pub(crate) fn set_self_voice(
+        &mut self,
+        user: UserId,
+        serial: u64,
+        state: SelfVoice,
+    ) -> Option<(ChannelId, bool)> {
+        let seat = self
+            .seats
+            .get_mut(&user)
+            .filter(|seat| seat.serial == serial)?;
+        let changed = seat.self_voice != state;
+        seat.self_voice = state;
+        Some((seat.channel, changed))
+    }
+
     /// Membres de `channel`, par identifiant croissant.
     pub(crate) fn members(&self, channel: ChannelId) -> Vec<UserId> {
         let mut members: Vec<UserId> = self
@@ -95,7 +115,7 @@ impl Presence {
     }
 
     /// Présences, par utilisateur croissant (pour `welcome`), avec la
-    /// coupure de chacun.
+    /// coupure et l'état micro/casque de chacun.
     pub(crate) fn states(&self, muted: &HashSet<UserId>) -> Vec<VoiceState> {
         let mut states: Vec<VoiceState> = self
             .seats
@@ -104,6 +124,7 @@ impl Presence {
                 user_id: *user,
                 channel_id: seat.channel,
                 server_mute: mute_of(muted, *user),
+                self_voice: seat.self_voice,
             })
             .collect();
         states.sort_by_key(|state| state.user_id);
@@ -137,6 +158,7 @@ mod tests {
             channel: channel(room),
             serial,
             guest: false,
+            self_voice: SelfVoice::Open,
         }
     }
 
@@ -185,8 +207,37 @@ mod tests {
                 user_id: user(4),
                 channel_id: channel(11),
                 server_mute: ServerMute::Muted,
+                self_voice: SelfVoice::Open,
             }
         );
         assert_eq!(states[0].server_mute, ServerMute::Unmuted);
+    }
+
+    /// F140 : l'état micro/casque appartient à la session qui a rejoint, et
+    /// se perd avec la place.
+    #[test]
+    fn self_voice_follows_the_seat_of_the_session() {
+        let mut presence = Presence::default();
+        assert_eq!(presence.set_self_voice(user(1), 1, SelfVoice::Muted), None);
+        presence.join(user(1), seat(2, 10));
+        assert_eq!(presence.set_self_voice(user(1), 1, SelfVoice::Muted), None);
+        assert_eq!(
+            presence.set_self_voice(user(1), 2, SelfVoice::Deafened),
+            Some((channel(10), true))
+        );
+        assert_eq!(
+            presence.set_self_voice(user(1), 2, SelfVoice::Deafened),
+            Some((channel(10), false))
+        );
+        assert_eq!(
+            presence.states(&HashSet::new())[0].self_voice,
+            SelfVoice::Deafened
+        );
+        presence.leave(user(1), None);
+        presence.join(user(1), seat(2, 10));
+        assert_eq!(
+            presence.seat_of(user(1)).unwrap().self_voice,
+            SelfVoice::Open
+        );
     }
 }

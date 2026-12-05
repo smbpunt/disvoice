@@ -89,7 +89,10 @@ async fn application_is_seen_by_another_client() {
     let (_client, mut member) = setup.member("membre").await;
     let salon = ChannelId::new(2).unwrap();
     member
-        .send(ClientMessage::JoinVoice { channel_id: salon })
+        .send(ClientMessage::JoinVoice {
+            channel_id: salon,
+            self_voice: disvoice_protocol::SelfVoice::Open,
+        })
         .await
         .unwrap();
     wait_for(&mut member, |m| {
@@ -139,6 +142,7 @@ async fn application_is_seen_by_another_client() {
     let left = ServerMessage::VoiceLeft {
         user_id: me,
         channel_id: salon,
+        reason: disvoice_protocol::VoiceLeaveReason::Deleted,
     };
     wait_for(&mut setup.chief, |m| *m == left).await;
     let lost = member.fetch_history(salon, None).await;

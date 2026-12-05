@@ -280,6 +280,7 @@ async fn the_screen_session_closes_when_leaving_voice() {
     // Revenu dans le vocal sans partager, bob ne peut pas rouvrir de session.
     let join = ClientMessage::JoinVoice {
         channel_id: server.lobby,
+        self_voice: disvoice_protocol::SelfVoice::Open,
     };
     bob.request(join).await.unwrap();
     let (_, offer) = ScreenClient::start(&bob, Part::Viewer).await;

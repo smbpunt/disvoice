@@ -46,6 +46,7 @@ pub(super) fn route(message: &ServerMessage) -> Route {
         | ServerMessage::ViewRefreshed { .. }
         | ServerMessage::VoiceJoined { .. }
         | ServerMessage::VoiceLeft { .. }
+        | ServerMessage::SelfVoiceChanged { .. }
         | ServerMessage::SpeakingChanged { .. }
         | ServerMessage::MessageCreated { .. }
         | ServerMessage::MessageEdited { .. }

@@ -22,8 +22,9 @@ fn users(ids: &[UserId]) -> MentionSet {
     }
 }
 
-/// Non-lus d'un canal annoncés à la connexion : (messages, mentions).
-fn unread_of(connection: &Connection, channel: ChannelId) -> (u64, u64) {
+/// Non-lus d'un canal annoncés à la connexion : (messages, mentions
+/// `@pseudo`, mentions `@tous`).
+fn unread_of(connection: &Connection, channel: ChannelId) -> (u64, u64, u64) {
     connection
         .welcome()
         .server
@@ -31,10 +32,13 @@ fn unread_of(connection: &Connection, channel: ChannelId) -> (u64, u64) {
         .iter()
         .find(|count| count.channel_id == channel)
         .map_or(
-            (0, 0),
+            (0, 0, 0),
             |UnreadCount {
-                 count, mentions, ..
-             }| (*count, *mentions),
+                 count,
+                 mentions,
+                 everyone_mentions,
+                 ..
+             }| (*count, *mentions, *everyone_mentions),
         )
 }
 
@@ -70,7 +74,7 @@ async fn mentions_reach_their_target_now_or_later_and_follow_edits() {
         .connect(address, "Carol M", None)
         .await
         .unwrap();
-    assert_eq!(unread_of(&carol, general), (1, 1));
+    assert_eq!(unread_of(&carol, general), (1, 1, 0));
     carol.close().await.unwrap();
 
     alice
@@ -89,7 +93,7 @@ async fn mentions_reach_their_target_now_or_later_and_follow_edits() {
         .connect(address, "Carol M", None)
         .await
         .unwrap();
-    assert_eq!(unread_of(&carol, general), (1, 0));
+    assert_eq!(unread_of(&carol, general), (1, 0, 0));
 }
 
 /// F114, F116 : `@tous` d'un admin mentionne chaque lecteur, d'un membre
@@ -122,6 +126,6 @@ async fn everyone_is_for_admins_and_reserved_channels_mention_only_readers() {
 
     bob.close().await.unwrap();
     let bob = bob_client.connect(address, "bob", None).await.unwrap();
-    assert_eq!(unread_of(&bob, general), (1, 1), "le @tous du chef");
-    assert_eq!(unread_of(&bob, reserved), (0, 0));
+    assert_eq!(unread_of(&bob, general), (1, 0, 1), "le @tous du chef");
+    assert_eq!(unread_of(&bob, reserved), (0, 0, 0));
 }

@@ -232,9 +232,9 @@ impl Roster {
     /// Envoie `message` aux seules sessions admises par `scope`.
     pub(crate) fn broadcast_to(&mut self, scope: Scope, message: &ServerMessage) {
         let policies = &self.policies;
-        deliver(&mut self.entries, |_, session| {
+        deliver(&mut self.entries, |user_id, session| {
             policies
-                .admits(session.viewer(), scope)
+                .admits(user_id, session.viewer(), scope)
                 .then(|| message.clone())
         });
     }

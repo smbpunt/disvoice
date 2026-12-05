@@ -43,4 +43,4 @@ pub use types::text::{
 pub use types::values::{
     BanDuration, BanExpiry, BanSeconds, Bitrate, Position, RequestId, Timestamp,
 };
-pub use types::voice::{MediaSession, ServerMute};
+pub use types::voice::{MediaSession, SelfVoice, ServerMute, VoiceJoinReason, VoiceLeaveReason};

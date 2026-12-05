@@ -13,13 +13,16 @@ fn users(ids: &[UserId]) -> MentionSet {
     }
 }
 
-fn unread(store: &impl ReadStateStore, user: UserId, channel: ChannelId) -> (u64, u64) {
+/// Non-lus d'un canal : (messages, mentions `@pseudo`, mentions `@tous`).
+fn unread(store: &impl ReadStateStore, user: UserId, channel: ChannelId) -> (u64, u64, u64) {
     store
         .unread_counts(user, HistoryFloor::default())
         .unwrap()
         .into_iter()
         .find(|count| count.channel_id == channel)
-        .map_or((0, 0), |count| (count.count, count.mentions))
+        .map_or((0, 0, 0), |count| {
+            (count.count, count.mentions, count.everyone_mentions)
+        })
 }
 
 /// La mention est rendue avec le message, comptée à part des non-lus, et
@@ -29,31 +32,33 @@ fn mentions_are_stored_counted_and_recomputed<S: Setup>(mut store: S) {
     let sent = post(&mut store, member(alice), channel, "@bob @alice on y va ?");
     assert_eq!(sent.mentions, users(&[bob]));
     post(&mut store, member(alice), channel, "sans mention");
-    assert_eq!(unread(&store, bob, channel), (2, 1));
+    assert_eq!(unread(&store, bob, channel), (2, 1, 0));
     let (page, _) = history(&store, member(bob).viewer, channel, None).unwrap();
     assert_eq!(page[1].mentions, users(&[bob]));
     let body = MessageBody::new("finalement non").unwrap();
     let edited = edit(&mut store, member(alice), sent.id, &body, Timestamp(5)).unwrap();
     assert_eq!(edited.mentions, MentionSet::none());
-    assert_eq!(unread(&store, bob, channel), (2, 0));
+    assert_eq!(unread(&store, bob, channel), (2, 0, 0));
     let body = MessageBody::new("@BOB finalement oui").unwrap();
     let edited = edit(&mut store, member(alice), sent.id, &body, Timestamp(6)).unwrap();
     assert_eq!(edited.mentions, users(&[bob]));
     mark_read(&mut store, member(bob), channel, edited.id).unwrap();
-    assert_eq!(unread(&store, bob, channel), (1, 0));
+    assert_eq!(unread(&store, bob, channel), (1, 0, 0));
 }
 
-/// F114 : `@tous` d'un admin compte pour chaque lecteur ; d'un membre, ce
-/// n'est que du texte.
+/// F114, F152 : `@tous` d'un admin compte pour chaque lecteur, à part des
+/// mentions `@pseudo` ; d'un membre, ce n'est que du texte.
 fn everyone_is_reserved_to_admins<S: Setup>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
     let plain = post(&mut store, member(alice), channel, "@tous ce soir ?");
     assert_eq!(plain.mentions, MentionSet::none());
     let loud = post(&mut store, admin(alice), channel, "@tous ce soir !");
     assert_eq!(loud.mentions, MentionSet::Everyone);
-    assert_eq!(unread(&store, bob, channel), (2, 1));
+    assert_eq!(unread(&store, bob, channel), (2, 0, 1));
     let (page, _) = history(&store, member(bob).viewer, channel, None).unwrap();
     assert_eq!(page[0].mentions, MentionSet::Everyone);
+    post(&mut store, member(alice), channel, "@bob à toi");
+    assert_eq!(unread(&store, bob, channel), (3, 1, 1));
 }
 
 /// F116 : un membre n'est pas mentionné dans un canal réservé ; un

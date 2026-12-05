@@ -51,8 +51,8 @@ use link::Endpoint;
 
 use crate::announce::Announced;
 pub(crate) use mutes::{MuteRevision, MuteRevisions};
-pub(crate) use orders::{Moderation, ShareOrder, VoiceSnapshot};
-use orders::{moderate, share};
+pub(crate) use orders::{Eviction, Moderation, ShareOrder, VoiceSnapshot};
+use orders::{moderate, seat, share};
 pub(crate) use presence::Participant;
 use relay::{Notice, Relay};
 
@@ -176,22 +176,7 @@ async fn run(
 fn execute(relay: &mut Relay, command: Command) -> Option<(Reply, Result<(), ErrorCode>)> {
     let now = Instant::now();
     match command {
-        Command::Join {
-            who,
-            channel,
-            reply,
-        } => {
-            relay.join(who, channel);
-            Some((reply, Ok(())))
-        }
-        Command::Leave { user, reply } => {
-            relay.leave(user);
-            Some((reply, Ok(())))
-        }
-        Command::Disconnect { who } => {
-            relay.disconnect(who);
-            None
-        }
+        Command::Seat { change, reply } => Some((reply, seat(relay, change))),
         Command::Offer {
             who,
             local_ip,
@@ -205,10 +190,6 @@ fn execute(relay: &mut Relay, command: Command) -> Option<(Reply, Result<(), Err
             reply,
         } => Some((reply, relay.candidate(who, &candidate))),
         Command::Speaking { who, state, reply } => Some((reply, relay.speaking(who, state))),
-        Command::Evict { seats, reply } => {
-            relay.evict(&seats);
-            Some((reply, Ok(())))
-        }
         Command::Snapshot { reply } => {
             let _ = reply.send(relay.snapshot());
             None
@@ -228,6 +209,10 @@ async fn deliver(hub: &HubHandle, notices: Vec<Notice>) {
         let sent = match notice {
             Notice::Channel(channel, message) => {
                 hub.broadcast(Scope::Channel(channel), message).await
+            }
+            Notice::Departure(channel, user, message) => {
+                hub.broadcast(Scope::Departure { channel, user }, message)
+                    .await
             }
             Notice::To(user, message) => hub.send_to(user, message).await,
             Notice::Everyone(message) => hub.broadcast(Scope::Everyone, message).await,

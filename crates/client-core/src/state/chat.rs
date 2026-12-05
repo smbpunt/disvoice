@@ -1,8 +1,9 @@
-//! Messages connus et non-lus d'un canal (F32, F33, F35), en logique pure.
+//! Messages connus et non-lus d'un canal (F32, F33, F35), mentions
+//! `@pseudo` et `@tous` comptées à part (F152), en logique pure.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use disvoice_protocol::{ChatMessage, HistoryState, MessageId, UserId};
+use disvoice_protocol::{ChatMessage, HistoryState, MentionSet, MessageId, UnreadCount, UserId};
 
 /// Chat d'un canal tel que le client le connaît.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -11,23 +12,27 @@ pub(crate) struct ChannelChat {
     messages: BTreeMap<MessageId, ChatMessage>,
     /// Non-lus annoncés par `welcome`, antérieurs à la session.
     unread_before_session: u64,
-    /// Parmi eux, ceux qui mentionnent l'utilisateur (F115).
+    /// Parmi eux, ceux qui mentionnent l'utilisateur par `@pseudo` (F115).
     mentions_before_session: u64,
+    /// Parmi eux, ceux qui portent `@tous` (F116, F152).
+    everyone_before_session: u64,
     /// Messages d'autres reçus pendant la session et pas encore lus.
     unread_ids: BTreeSet<MessageId>,
-    /// Parmi eux, ceux qui mentionnent l'utilisateur.
+    /// Parmi eux, ceux qui mentionnent l'utilisateur par `@pseudo`.
     mention_ids: BTreeSet<MessageId>,
+    /// Parmi eux, ceux qui portent `@tous`.
+    everyone_ids: BTreeSet<MessageId>,
     /// Le début du canal a été atteint en remontant l'historique.
     complete: bool,
 }
 
 impl ChannelChat {
-    /// Chat dont `welcome` annonce `unread` non-lus, dont `mentions` qui
-    /// mentionnent l'utilisateur.
-    pub(crate) fn with_unread(unread: u64, mentions: u64) -> Self {
+    /// Chat dont `welcome` annonce ces non-lus et ces mentions.
+    pub(crate) fn with_unread(unread: &UnreadCount) -> Self {
         Self {
-            unread_before_session: unread,
-            mentions_before_session: mentions,
+            unread_before_session: unread.count,
+            mentions_before_session: unread.mentions,
+            everyone_before_session: unread.everyone_mentions,
             ..Self::default()
         }
     }
@@ -42,9 +47,20 @@ impl ChannelChat {
         self.unread_before_session + self.unread_ids.len() as u64
     }
 
-    /// Nombre de non-lus qui mentionnent l'utilisateur (F115).
+    /// Nombre de non-lus qui mentionnent l'utilisateur, `@tous` compris
+    /// (F115) : le total des pastilles.
     pub(crate) fn unread_mentions(&self) -> u64 {
+        self.personal_mentions() + self.everyone_mentions()
+    }
+
+    /// Nombre de non-lus qui mentionnent l'utilisateur par `@pseudo` (F152).
+    pub(crate) fn personal_mentions(&self) -> u64 {
         self.mentions_before_session + self.mention_ids.len() as u64
+    }
+
+    /// Nombre de non-lus qui portent `@tous` (F152).
+    pub(crate) fn everyone_mentions(&self) -> u64 {
+        self.everyone_before_session + self.everyone_ids.len() as u64
     }
 
     /// Plus ancien message chargé : le `before` de la page suivante.
@@ -62,22 +78,32 @@ impl ChannelChat {
     pub(crate) fn created(&mut self, message: ChatMessage, me: UserId) {
         if message.author_id != me {
             self.unread_ids.insert(message.id);
-            if message.mentions.mentions(me) {
-                self.mention_ids.insert(message.id);
-            }
+            self.count_mention(&message, me);
         }
         self.messages.insert(message.id, message);
+    }
+
+    /// Range un non-lu parmi les mentions `@pseudo` ou `@tous`, ou nulle
+    /// part s'il ne nous mentionne plus.
+    fn count_mention(&mut self, message: &ChatMessage, me: UserId) {
+        self.mention_ids.remove(&message.id);
+        self.everyone_ids.remove(&message.id);
+        match &message.mentions {
+            MentionSet::Users { users } if users.contains(me) => {
+                self.mention_ids.insert(message.id);
+            }
+            MentionSet::Users { .. } => {}
+            MentionSet::Everyone => {
+                self.everyone_ids.insert(message.id);
+            }
+        }
     }
 
     /// Message modifié : remplacé s'il est chargé ; encore non lu, sa
     /// mention suit ses nouvelles mentions.
     pub(crate) fn edited(&mut self, message: ChatMessage, me: UserId) {
         if self.unread_ids.contains(&message.id) {
-            if message.mentions.mentions(me) {
-                self.mention_ids.insert(message.id);
-            } else {
-                self.mention_ids.remove(&message.id);
-            }
+            self.count_mention(&message, me);
         }
         if let Some(known) = self.messages.get_mut(&message.id) {
             *known = message;
@@ -89,6 +115,7 @@ impl ChannelChat {
         self.messages.remove(&id);
         self.unread_ids.remove(&id);
         self.mention_ids.remove(&id);
+        self.everyone_ids.remove(&id);
     }
 
     /// Page d'historique plus ancienne : n'ajoute aucun non-lu.
@@ -104,8 +131,10 @@ impl ChannelChat {
     pub(crate) fn mark_read(&mut self, up_to: MessageId) {
         self.unread_before_session = 0;
         self.mentions_before_session = 0;
+        self.everyone_before_session = 0;
         self.unread_ids.retain(|id| *id > up_to);
         self.mention_ids.retain(|id| *id > up_to);
+        self.everyone_ids.retain(|id| *id > up_to);
     }
 }
 
@@ -133,7 +162,12 @@ mod tests {
 
     #[test]
     fn messages_of_others_are_unread_until_marked() {
-        let mut chat = ChannelChat::with_unread(2, 0);
+        let mut chat = ChannelChat::with_unread(&UnreadCount {
+            channel_id: ChannelId::new(1).unwrap(),
+            count: 2,
+            mentions: 0,
+            everyone_mentions: 0,
+        });
         chat.created(message(10, 2), me());
         chat.created(message(11, 1), me());
         chat.created(message(12, 3), me());

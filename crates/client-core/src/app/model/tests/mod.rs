@@ -127,11 +127,13 @@ pub(super) fn welcome(name: &str, role: Role) -> Welcome {
                 server_mute: disvoice_protocol::ServerMute::Unmuted,
                 user_id: user(BOB),
                 channel_id: channel(SALON),
+                self_voice: disvoice_protocol::SelfVoice::Open,
             }],
             unread: vec![UnreadCount {
                 mentions: 0,
                 channel_id: channel(DISCUSSION),
                 count: 2,
+                everyone_mentions: 0,
             }],
         },
     }

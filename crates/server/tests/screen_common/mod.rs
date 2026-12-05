@@ -34,6 +34,7 @@ pub async fn seated(server: &VoiceServer, nickname: &str, channel: ChannelId) ->
     let mut member = Member::connect(server, nickname).await;
     let join = ClientMessage::JoinVoice {
         channel_id: channel,
+        self_voice: disvoice_protocol::SelfVoice::Open,
     };
     member.request(join).await.unwrap();
     member

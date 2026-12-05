@@ -8,22 +8,17 @@ mod voice_common;
 
 use disvoice_protocol::{
     ChannelId, ClientMessage, ErrorCode, IceCandidateLine, ServerMessage, SessionDescription,
-    SpeakingState, UserId, VoiceState,
+    SpeakingState, UserId, VoiceLeaveReason, VoiceState,
 };
-use voice_common::{Member, Speaker, start};
+use voice_common::{Member, Speaker, left, start};
 
 fn joined(user_id: UserId, channel_id: ChannelId) -> ServerMessage {
     ServerMessage::VoiceJoined {
         server_mute: disvoice_protocol::ServerMute::Unmuted,
         user_id,
         channel_id,
-    }
-}
-
-fn left(user_id: UserId, channel_id: ChannelId) -> ServerMessage {
-    ServerMessage::VoiceLeft {
-        user_id,
-        channel_id,
+        self_voice: disvoice_protocol::SelfVoice::Open,
+        reason: disvoice_protocol::VoiceJoinReason::Joined,
     }
 }
 
@@ -43,7 +38,10 @@ async fn presence_is_visible_without_joining_and_departures_are_broadcast() {
     let alice_id = alice.user_id;
 
     alice
-        .request(ClientMessage::JoinVoice { channel_id: lobby })
+        .request(ClientMessage::JoinVoice {
+            channel_id: lobby,
+            self_voice: disvoice_protocol::SelfVoice::Open,
+        })
         .await
         .unwrap();
     assert_eq!(watcher.expect(voice_event).await, joined(alice_id, lobby));
@@ -55,30 +53,46 @@ async fn presence_is_visible_without_joining_and_departures_are_broadcast() {
         vec![VoiceState {
             server_mute: disvoice_protocol::ServerMute::Unmuted,
             user_id: alice_id,
-            channel_id: lobby
+            channel_id: lobby,
+            self_voice: disvoice_protocol::SelfVoice::Open,
         }]
     );
 
     // Rejoindre un autre canal quitte le précédent.
     alice
-        .request(ClientMessage::JoinVoice { channel_id: other })
+        .request(ClientMessage::JoinVoice {
+            channel_id: other,
+            self_voice: disvoice_protocol::SelfVoice::Open,
+        })
         .await
         .unwrap();
-    assert_eq!(watcher.expect(voice_event).await, left(alice_id, lobby));
+    assert_eq!(
+        watcher.expect(voice_event).await,
+        left(alice_id, lobby, VoiceLeaveReason::Left)
+    );
     assert_eq!(watcher.expect(voice_event).await, joined(alice_id, other));
 
     alice.request(ClientMessage::LeaveVoice).await.unwrap();
-    assert_eq!(watcher.expect(voice_event).await, left(alice_id, other));
+    assert_eq!(
+        watcher.expect(voice_event).await,
+        left(alice_id, other, VoiceLeaveReason::Left)
+    );
 
     // La déconnexion fait sortir du canal.
     let mut bob = Member::connect(&server, "bob").await;
     let bob_id = bob.user_id;
-    bob.request(ClientMessage::JoinVoice { channel_id: lobby })
-        .await
-        .unwrap();
+    bob.request(ClientMessage::JoinVoice {
+        channel_id: lobby,
+        self_voice: disvoice_protocol::SelfVoice::Open,
+    })
+    .await
+    .unwrap();
     assert_eq!(watcher.expect(voice_event).await, joined(bob_id, lobby));
     bob.connection.close().await.unwrap();
-    assert_eq!(watcher.expect(voice_event).await, left(bob_id, lobby));
+    assert_eq!(
+        watcher.expect(voice_event).await,
+        left(bob_id, lobby, VoiceLeaveReason::Disconnected)
+    );
 }
 
 #[tokio::test]
@@ -87,10 +101,12 @@ async fn only_existing_voice_channels_can_be_joined() {
     let mut alice = Member::connect(&server, "alice").await;
     let text = ClientMessage::JoinVoice {
         channel_id: server.text,
+        self_voice: disvoice_protocol::SelfVoice::Open,
     };
     assert_eq!(alice.request(text).await, Err(ErrorCode::InvalidState));
     let unknown = ClientMessage::JoinVoice {
         channel_id: ChannelId::new(999).unwrap(),
+        self_voice: disvoice_protocol::SelfVoice::Open,
     };
     assert_eq!(alice.request(unknown).await, Err(ErrorCode::NotFound));
 }
@@ -124,6 +140,7 @@ async fn webrtc_signaling_outside_voice_is_refused() {
     alice
         .request(ClientMessage::JoinVoice {
             channel_id: server.lobby,
+            self_voice: disvoice_protocol::SelfVoice::Open,
         })
         .await
         .unwrap();
@@ -142,6 +159,7 @@ async fn speaking_changes_are_broadcast() {
     alice
         .request(ClientMessage::JoinVoice {
             channel_id: server.lobby,
+            self_voice: disvoice_protocol::SelfVoice::Open,
         })
         .await
         .unwrap();

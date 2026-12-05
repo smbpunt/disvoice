@@ -113,9 +113,11 @@ impl AppModel {
                 };
                 presence_cue(server, movement, states)
             }
+            // La raison (F136) sert aux sons et au bandeau de T37.
             ServerMessage::VoiceLeft {
                 user_id,
                 channel_id,
+                ..
             } => {
                 let movement = VoiceMove::Departed {
                     user: *user_id,
@@ -145,6 +147,8 @@ impl AppModel {
             | ServerMessage::DefaultBitrateChanged { .. }
             | ServerMessage::MessageEdited { .. }
             | ServerMessage::SpeakingChanged { .. }
+            // Suivi par l'état du serveur, sans rien afficher (T38).
+            | ServerMessage::SelfVoiceChanged { .. }
             | ServerMessage::SdpOffer { .. }
             | ServerMessage::SdpAnswer { .. }
             | ServerMessage::IceCandidate { .. }

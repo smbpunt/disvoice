@@ -9,6 +9,7 @@ pub(super) fn is_reserved(message: &ClientMessage) -> bool {
         ClientMessage::Auth { .. }
         | ClientMessage::JoinVoice { .. }
         | ClientMessage::LeaveVoice
+        | ClientMessage::SetSelfVoice { .. }
         | ClientMessage::SdpOffer { .. }
         | ClientMessage::SdpAnswer { .. }
         | ClientMessage::IceCandidate { .. } => true,

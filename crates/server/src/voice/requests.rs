@@ -2,15 +2,15 @@
 //! puis transmission à la tâche du vocal.
 //!
 //! L'accès au canal est vérifié à `join_voice` ; la signalisation (`sdp_*`,
-//! `ice_candidate`, `set_speaking`, `leave_voice`) n'agit que sur la place
-//! de la session, vérifiée par le relais. La signalisation de la session
+//! `ice_candidate`, `set_speaking`, `set_self_voice`, `leave_voice`) n'agit
+//! que sur la place de la session, vérifiée par le relais. La signalisation de la session
 //! `screen` va à la tâche de l'écran. Une place qui devient invisible
 //! (canal réservé, rôle perdu, canal supprimé) est libérée par `view`.
 //! Déplacer et sortir du vocal sont des gestes d'admin (F110, F111).
 
 use disvoice_protocol::{
     ChannelId, ChannelInfo, ChannelKind, ErrorCode, IceCandidateLine, MediaSession, Role,
-    ServerMessage, SessionDescription, SpeakingState, UserId,
+    SelfVoice, ServerMessage, SessionDescription, SpeakingState, UserId, VoiceLeaveReason,
 };
 
 use super::Moderation;
@@ -20,20 +20,26 @@ use crate::rights::{self, Action, ChannelPolicy, authorize};
 use crate::server_info::{Layout, LayoutStore};
 
 /// `join_voice` : seul un canal vocal existant et visible est rejoignable.
+/// L'état micro/casque (F140) est gardé avec la place.
 ///
 /// Le canal est revérifié après l'inscription, avec le rôle tenu par le
-/// registre : s'il a été supprimé ou réservé entre-temps, ou si
-/// l'utilisateur a été rétrogradé, il en ressort.
+/// registre : s'il a été supprimé (`deleted`) ou réservé entre-temps, ou
+/// si l'utilisateur a été rétrogradé (`restricted`), il en ressort.
 pub(crate) async fn join(
     context: &Context,
     caller: Caller,
     channel_id: ChannelId,
+    self_voice: SelfVoice,
 ) -> Result<(), ErrorCode> {
-    check_voice_channel(context, caller.role, channel_id).await?;
-    context.voice.join(caller.participant(), channel_id).await?;
+    let layout = read_layout(context).await?;
+    check_voice_channel(&layout, caller.role, channel_id)?;
+    let who = caller.participant();
+    context.voice.join(who, channel_id, self_voice).await?;
     let role = current_role(context, caller).await?;
-    if let Err(error) = check_voice_channel(context, role, channel_id).await {
-        context.voice.leave(caller.user_id).await?;
+    let layout = read_layout(context).await?;
+    if let Err(error) = check_voice_channel(&layout, role, channel_id) {
+        let reason = crate::view::lost_seat_reason(&layout, channel_id);
+        context.voice.leave(caller.user_id, reason).await?;
         return Err(error);
     }
     Ok(())
@@ -52,12 +58,11 @@ pub(crate) async fn current_role(context: &Context, caller: Caller) -> Result<Ro
 
 /// Le canal existe, l'appelant le voit et il est vocal : `not_found` ou
 /// `invalid_state` sinon.
-async fn check_voice_channel(
-    context: &Context,
+fn check_voice_channel(
+    layout: &Layout,
     role: Role,
     channel_id: ChannelId,
 ) -> Result<(), ErrorCode> {
-    let layout = read_layout(context).await?;
     let channel = layout
         .channels
         .iter()
@@ -65,7 +70,7 @@ async fn check_voice_channel(
         .ok_or(ErrorCode::NotFound)?;
     // Un canal caché n'existe pas (`not_found`) avant d'être texte.
     authorize(role, Action::UseVoice(ChannelPolicy::of(channel)))?;
-    voice_channel(&layout, channel_id).map(|_| ())
+    voice_channel(layout, channel_id).map(|_| ())
 }
 
 /// Disposition courante, lue en base.
@@ -142,7 +147,24 @@ pub(crate) async fn remove_user(
 
 /// `leave_voice` : sans effet hors du vocal.
 pub(crate) async fn leave(context: &Context, caller: Caller) -> Result<(), ErrorCode> {
-    context.voice.leave(caller.user_id).await
+    context
+        .voice
+        .leave(caller.user_id, VoiceLeaveReason::Left)
+        .await
+}
+
+/// `set_self_voice` (F140) : pour tous les rôles, seulement en vocal
+/// (`invalid_state` sinon, vérifié par le relais). Ce n'est qu'un
+/// affichage : rien n'est coupé par le serveur.
+pub(crate) async fn self_voice(
+    context: &Context,
+    caller: Caller,
+    state: SelfVoice,
+) -> Result<(), ErrorCode> {
+    context
+        .voice
+        .set_self_voice(caller.participant(), state)
+        .await
 }
 
 /// `sdp_offer` du client. Pour la session `screen`, la réponse SDP lui est

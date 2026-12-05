@@ -12,7 +12,7 @@ use crate::types::text::{
     SessionDescription,
 };
 use crate::types::values::{BanDuration, Bitrate, Position, RequestId};
-use crate::types::voice::{MediaSession, ServerMute};
+use crate::types::voice::{MediaSession, SelfVoice, ServerMute};
 
 /// Trame envoyée par le client : un numéro de requête et le message.
 ///
@@ -142,9 +142,16 @@ pub enum ClientMessage {
     JoinVoice {
         /// Canal vocal à rejoindre.
         channel_id: ChannelId,
+        /// Micro et casque choisis, connus dès l'arrivée (F140).
+        self_voice: SelfVoice,
     },
     /// Quitte le canal vocal courant.
     LeaveVoice,
+    /// Change son état micro/casque pendant qu'on est en vocal (F140).
+    SetSelfVoice {
+        /// Nouvel état.
+        state: SelfVoice,
+    },
     /// Offre SDP du client (ouverture ou renégociation d'une session WebRTC).
     SdpOffer {
         /// Session visée.

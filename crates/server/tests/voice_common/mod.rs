@@ -8,7 +8,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use disvoice_client_core::{Connection, OutgoingFrame, ServerState, VoiceSession};
-use disvoice_protocol::{ChannelId, ClientMessage, ErrorCode, ServerMessage, UserId};
+use disvoice_protocol::{
+    ChannelId, ClientMessage, ErrorCode, SelfVoice, ServerMessage, UserId, VoiceLeaveReason,
+};
 use disvoice_server::RunningServer;
 use tempfile::TempDir;
 
@@ -32,6 +34,23 @@ pub const RUN_TIMEOUT: Duration = Duration::from_secs(30);
 const CHANNELS: &str = "[[channels]]\nname = \"salon\"\ntype = \"voice\"\n\
                         [[channels]]\nname = \"autre\"\ntype = \"voice\"\nbitrate_kbps = 96\n\
                         [[channels]]\nname = \"texte\"\ntype = \"text\"\n";
+
+/// `join_voice` vers ce canal, micro et casque ouverts.
+pub fn join(channel_id: ChannelId) -> ClientMessage {
+    ClientMessage::JoinVoice {
+        channel_id,
+        self_voice: SelfVoice::Open,
+    }
+}
+
+/// `voice_left` attendu (F136).
+pub fn left(user_id: UserId, channel_id: ChannelId, reason: VoiceLeaveReason) -> ServerMessage {
+    ServerMessage::VoiceLeft {
+        user_id,
+        channel_id,
+        reason,
+    }
+}
 
 /// Serveur de test et ses canaux.
 pub struct VoiceServer {
