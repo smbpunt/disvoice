@@ -142,8 +142,10 @@ pub struct ServerItem {
 /// Partie principale.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MainView {
-    /// Aucun serveur : inviter à en ajouter un.
+    /// Accueil sans serveur : inviter à en ajouter un (F150).
     Empty,
+    /// Accueil (F150, F151, F153).
+    Home(super::HomeView),
     /// Serveur pas (encore) synchronisé, ou arrêté.
     Offline(OfflineView),
     /// Serveur synchronisé.

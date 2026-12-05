@@ -16,6 +16,7 @@ mod dismiss;
 mod field_text;
 mod focus;
 mod form;
+mod home;
 mod intent;
 mod log_view;
 mod modal;
@@ -52,12 +53,12 @@ pub use view::{
     AddServerView, AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, AppView,
     AudioView, BanOption, BanView, ChannelGroup, ChannelItem, ChannelKindView, ChannelSettingView,
     ChatView, ComposerView, ConnectionBadge, ControlsView, DeviceOption, DevicesView, FieldView,
-    FingerprintView, HistoryView, IconTone, IdentityView, LevelView, LogsView, MainView,
-    MessageView, MicTestView, ModalView, ModerationAction, ModerationView, OfflineView,
-    ParentOption, ParticipantIcon, ParticipantView, PasswordView, PickerStageView, PickerView,
-    PushToTalkView, RemoveServerView, RoleChange, SendingView, ServerItem, ServerMenuItem,
-    ServerView, SettingsView, ShareButtonView, ShareItemView, ShareView, ShortcutRowView,
-    ShortcutsView, SliderView, SourceItemView, SuggestionView, TextSegment, TokenView,
-    UserCardView, ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView,
+    FingerprintView, HistoryView, HomeCardView, HomeView, IconTone, IdentityView, LevelView,
+    LogsView, MainView, MessageView, MicTestView, ModalView, ModerationAction, ModerationView,
+    OfflineView, ParentOption, ParticipantIcon, ParticipantView, PasswordView, PickerStageView,
+    PickerView, PushToTalkView, ReadingView, RemoveServerView, RoleChange, SendingView, ServerItem,
+    ServerMenuItem, ServerView, SettingsView, ShareButtonView, ShareItemView, ShareView,
+    ShortcutRowView, ShortcutsView, SliderView, SourceItemView, SuggestionView, TextSegment,
+    TokenView, UserCardView, ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView,
 };
 pub use viewer_window::{Screen, ScreenRect, WindowPlacement, viewer_window_placement};

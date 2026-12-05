@@ -14,7 +14,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use common::{WAIT, app, free_port, server_with_admins, shown_server, wait};
+use common::{WAIT, app, free_port, listed_and_connected, server_with_admins, wait};
 use disvoice_client_core::app::{
     AdminIntent, AppHandle, AppView, Field, Intent, ModalView, SettingsTab, SettingsView,
 };
@@ -102,9 +102,9 @@ fn kept_in(dir: &Path) -> Vec<(String, String)> {
         .collect()
 }
 
-/// Serveur affiché, connecté, sans fenêtre ni bandeau.
+/// Le serveur « Chez nous » est connecté, sans fenêtre.
 fn connected(view: &AppView) -> bool {
-    view.modal.is_none() && shown_server(view).is_some_and(|server| server.banner.is_none())
+    listed_and_connected(view, "Chez nous")
 }
 
 fn prompt_reason(view: &AppView) -> Option<&str> {

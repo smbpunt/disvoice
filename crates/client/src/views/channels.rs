@@ -42,7 +42,7 @@ pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl Int
                 .py_3()
                 .children(server.groups.iter().map(|group| group_view(group, ctx))),
         )
-        .child(user_panel::render(server, view, ctx))
+        .child(user_panel::render(Some(server), view, ctx))
         .children(
             server
                 .menu

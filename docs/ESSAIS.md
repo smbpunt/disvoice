@@ -356,3 +356,16 @@ Deux postes dans le même canal vocal, l'un partage, l'autre regarde ; un troisi
 - **T41.8** — Fenêtre laissée sur le second écran, client quitté, écran débranché, client relancé : la fenêtre s'ouvre au centre de l'écran principal. Résultat :
 - **T41.9** — Mémoire et processeur, fenêtre ouverte, comparés au panneau (comme T31.10 et T31.11) : pas de hausse notable (une seule image décodée). Résultat :
 - **T41.10** — Un clic sur chaque case de chaque curseur : volume du partage (panneau et fenêtre), volume d'un utilisateur (sa fiche), volume des sons, gain, seuil. Chaque fois, la case cliquée est la dernière allumée et la valeur affichée est la sienne (10e case du volume du partage : 100 %). Résultat :
+
+### T40 — accueil
+
+Trois serveurs dans la barre (dont un arrêté), deux postes : Bob regarde l'accueil, Alice (admin) écrit. Sous macOS, puis sous Windows. Non fait.
+
+- **T40.1** — Lancer le client : il s'ouvre sur l'accueil, l'icône « Accueil » (maison) en haut de la barre, mise en avant, séparée des serveurs par un trait, nette (Retina et écran 100 %). Le survol dit « Accueil ». Résultat :
+- **T40.2** — Retirer tous les serveurs : l'accueil montre « Aucun serveur » et « Ajoutez un serveur… », comme avant. Résultat :
+- **T40.3** — Alice écrit « @tous », puis « @bob », puis un message sans mention : chez Bob, sans rien toucher, « Serveurs actifs » 1, « Messages non lus » 3, « Mentions @tous » 1, « Mentions personnelles » 1, et une carte avec les mêmes chiffres. Un serveur arrêté ou en reconnexion : « 1 serveur(s) injoignable(s) » sous le récap, ses non-lus ne comptent pas. Résultat :
+- **T40.4** — Clic sur la carte : le serveur s'ouvre sur le canal de la mention personnelle (pas le premier canal) ; retour à l'accueil par l'icône : les chiffres ont baissé. Tout lu : « Tout est lu », sans carte. Résultat :
+- **T40.5** — Alice rejoint un canal vocal : la carte de Bob affiche « 1 en vocal ». Six serveurs avec des non-lus : 5 cartes au plus, la plus mentionnée en premier. Résultat :
+- **T40.6** — Partage regardé dans sa fenêtre à part, puis clic sur l'icône « Accueil » : le rappel « Partage de {pseudo} ouvert dans une fenêtre » reste au-dessus de l'accueil, avec « Ramener ». Résultat :
+- **T40.8** — En vocal sur un serveur, en partageant son écran et en regardant un autre partage dans le panneau : clic sur « Accueil ». À gauche de l'accueil, le panneau du bas reste (canal vocal et « Raccrocher », partage émis et « Arrêter », micro, casque, engrenage), sans pseudo ni rôle ; le partage regardé reste dans son panneau à droite. Micro, casque, « Raccrocher » et « Arrêter » marchent depuis l'accueil. Relancer le client avec des serveurs enregistrés : l'engrenage de l'accueil ouvre les réglages. Résultat :
+- **T40.7** — Les libellés des chiffres d'une carte (ceux du récap) et la mise en page de l'accueil conviennent (à valider par Bastien). Résultat :

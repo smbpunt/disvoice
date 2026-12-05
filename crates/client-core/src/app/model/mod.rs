@@ -12,6 +12,7 @@ mod admin;
 mod alerts;
 mod chat;
 mod events;
+mod home;
 mod identity;
 mod input;
 mod mentions;
@@ -91,6 +92,7 @@ impl Slot {
 pub(crate) struct AppModel {
     pub(crate) saved: ServerList,
     pub(crate) slots: Vec<Slot>,
+    /// Serveur affiché ; `None` : l'accueil (F150), où le client s'ouvre.
     pub(crate) selected: Option<ServerId>,
     pub(crate) form: Option<AddServerForm>,
     pub(crate) modals: Modals,
@@ -246,6 +248,8 @@ impl AppModel {
             Intent::InviteCopied => self.invite_copied(),
             Intent::ConfirmPassword => self.confirm_password(),
             Intent::SelectServer(id) => self.select_server(id, states),
+            Intent::OpenHome => self.open_home(),
+            Intent::OpenHomeCard(id) => self.open_home_card(id, states),
             Intent::Reconnect(id) => self.reconnect(id),
             Intent::RemoveServer(id) => self.ask_removal(id),
             Intent::ConfirmRemoveServer => self.confirm_removal(),

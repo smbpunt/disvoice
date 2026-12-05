@@ -80,9 +80,10 @@ fn saved_servers_are_connected_and_listed_at_startup() {
     let view = model.view(&super::TestStates::default());
     let names: Vec<&str> = view.servers.iter().map(|item| item.name.as_str()).collect();
     assert_eq!(names, ["a.example.org:7443", "b.example.org:9000"]);
-    assert!(view.servers[0].selected);
+    // Le client s'ouvre sur l'accueil (F150) : aucun serveur affiché.
+    assert!(view.servers.iter().all(|item| !item.selected));
     assert_eq!(view.servers[0].badge, ConnectionBadge::Connecting);
-    assert!(matches!(view.main, MainView::Offline(_)));
+    assert!(matches!(view.main, MainView::Home(_)));
 }
 
 #[test]
@@ -352,7 +353,9 @@ fn removing_a_server_is_confirmed_then_forgets_it() {
         commands.as_slice(),
         [Command::Remove(ServerId(1)), Command::SaveServers(list)] if list.iter().count() == 1
     ));
+    // Le serveur affiché retiré, l'accueil revient (F150).
     let view = harness.view();
     assert_eq!(view.servers.len(), 1);
-    assert!(view.servers[0].selected);
+    assert!(!view.servers[0].selected);
+    assert!(matches!(view.main, MainView::Home(_)));
 }

@@ -7,6 +7,7 @@ pub(crate) mod channels;
 pub(crate) mod chat;
 pub(crate) mod composer;
 pub(crate) mod controls;
+pub(crate) mod home;
 pub(crate) mod identity;
 pub(crate) mod logs;
 pub(crate) mod main_area;

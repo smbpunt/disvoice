@@ -4,6 +4,7 @@
 mod admin;
 mod channels;
 mod chat;
+mod home;
 mod mentions;
 mod modal;
 mod modal_types;
@@ -18,6 +19,7 @@ mod types;
 mod voice;
 mod voice_types;
 
+pub use home::{HomeCardView, HomeView, ReadingView};
 pub use modal_types::{
     AddServerView, FingerprintView, InviteView, ModalView, PasswordView, RemoveServerView,
 };
@@ -74,7 +76,11 @@ impl AppModel {
 
     fn main_view(&self, states: &dyn ServerStates) -> MainView {
         let Some(slot) = self.selected.and_then(|id| self.slot(id)) else {
-            return MainView::Empty;
+            return if self.slots.is_empty() {
+                MainView::Empty
+            } else {
+                MainView::Home(home::view(self, states))
+            };
         };
         let state = states.state(slot.id);
         match (&slot.status, state) {
@@ -224,7 +230,9 @@ impl AppModel {
                 .as_ref()
                 .filter(|chat| chat.composer.enabled)
                 .map(|_| Field::Composer),
-            (Some(_), _) | (None, MainView::Empty | MainView::Offline(_)) => None,
+            (Some(_), _) | (None, MainView::Empty | MainView::Home(_) | MainView::Offline(_)) => {
+                None
+            }
         };
         (composer, 0)
     }

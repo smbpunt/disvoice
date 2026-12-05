@@ -24,9 +24,10 @@ impl AppModel {
     ) {
         match (origin, result) {
             (Origin::Saved, Ok(id)) => {
+                // Le client s'ouvre sur l'accueil (F150) : rien n'est
+                // affiché d'office.
                 self.slots
                     .push(Slot::new(id, saved, ConnectionStatus::Connecting));
-                self.selected.get_or_insert(id);
             }
             // Deux entrées de la liste ont la même adresse : impossible.
             (Origin::Saved, Err(_)) => {}
@@ -291,8 +292,9 @@ impl AppModel {
         self.modals.forget(id);
         self.alerts.forget(id);
         self.drafts.retain(|(server, _), _| *server != id);
+        // Le serveur affiché est retiré : retour à l'accueil (F150).
         if self.selected == Some(id) {
-            self.selected = self.slots.first().map(|slot| slot.id);
+            self.selected = None;
         }
         vec![
             Command::Remove(id),
