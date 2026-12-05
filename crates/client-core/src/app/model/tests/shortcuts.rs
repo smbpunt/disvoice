@@ -253,9 +253,7 @@ fn a_cleared_shortcut_is_no_longer_watched() {
     assert_eq!(watched(&harness), None);
 }
 
-/// F145 : un appui fait exactement ce que fait le bouton, même sous une
-/// fenêtre ouverte ; pendant une saisie, il ne fait rien.
-/// F145 : l'action du bouton. Choix assumé : contrairement au bouton, le
+/// F145 : l'action du bouton, son de la bascule compris (F137). Choix assumé : contrairement au bouton, le
 /// raccourci agit aussi sous une fenêtre modale (il sert depuis un jeu) ;
 /// il ne fait rien pendant une saisie.
 #[test]
@@ -263,7 +261,13 @@ fn a_shortcut_does_what_the_button_does_even_under_a_modal() {
     let mut harness = Harness::new();
     let (mic, deafen) = (ShortcutAction::ToggleMic, ShortcutAction::ToggleDeafen);
     let commands = harness.model.shortcut_pressed(mic, &harness.states);
-    assert!(saved(&commands));
+    assert!(matches!(
+        commands.as_slice(),
+        [
+            Command::SaveAudio(_),
+            Command::Cue(crate::audio::CueKind::MicMuted)
+        ]
+    ));
     assert_eq!(harness.model.prefs.audio.mute, MuteState::MicMuted);
     harness.model.shortcut_pressed(deafen, &harness.states);
     assert_eq!(harness.model.prefs.audio.mute, MuteState::Deafened);
