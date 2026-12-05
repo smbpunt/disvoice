@@ -508,3 +508,39 @@ Points tranchés par le prototype de relais (T19, voir « V1.2 — mesures des p
 - Pistes de réception proposées par le client, dont le serveur change la source sans renégocier : confirmé (aussi avec des horloges RTP différentes par partageur). Le repli `share_track` est inutile et n'existe pas.
 - Mode de str0m pour la vidéo : par trames, comme l'audio.
 - Tampon de renvoi vidéo : 1 000 paquets par piste (valeur par défaut de str0m).
+
+## V1.3 — prévu (version 4)
+
+À livrer par T34 ([PLAN.md](PLAN.md)). Tant que T34 n'est pas cochée, ce qui précède décrit la version 3 en service. T34 reporte ces changements dans les sections ci-dessus, passe `PROTOCOL_VERSION` à 4 et retire cette section. Un client en version 3 reçoit `unsupported_version`.
+
+Types ajoutés :
+
+| Type | Valeurs (JSON) | Rôle |
+| --- | --- | --- |
+| `SelfVoice` | `"open"`, `"muted"`, `"deafened"` | micro et casque choisis par l'utilisateur (F140). `deafened` vaut micro et casque coupés : l'état « casque coupé, micro ouvert » n'existe pas |
+| `VoiceJoinReason` | `"joined"`, `"moved"` | `moved` : déplacé par un admin (`move_voice`) |
+| `VoiceLeaveReason` | `"left"`, `"moved"`, `"removed"`, `"kicked"`, `"banned"`, `"restricted"`, `"disconnected"`, `"deleted"` | `left` : `leave_voice` ou `join_voice` ailleurs ; `moved` : déplacé par un admin ; `removed` : `remove_from_voice` ; `kicked`, `banned` : expulsé ou banni du serveur ; `restricted` : canal devenu réservé, admin rétrogradé ou invité qui perd l'accès ; `disconnected` : connexion perdue ou remplacée, serveur arrêté ; `deleted` : canal supprimé |
+
+Messages modifiés :
+
+| Sens | Message | Changement |
+| --- | --- | --- |
+| C → S | `join_voice` | + `self_voice: SelfVoice` : l'état est connu dès l'arrivée |
+| S → C | `voice_joined` | + `self_voice`, + `reason: VoiceJoinReason` |
+| S → C | `voice_left` | + `reason: VoiceLeaveReason`. Expulsion et bannissement : le `voice_left` (`kicked`, `banned`) part avant `user_disconnected` |
+| — | `VoiceState` (instantané, `view_refreshed`) | + `self_voice` |
+| — | `UnreadCount` | `mentions` ne compte plus que les mentions par `@pseudo` ; + `everyone_mentions: u64`, les non-lus qui portent `@tous` (F152). Un message ne porte jamais les deux (`MentionSet`) |
+
+Messages ajoutés :
+
+| Sens | Message | Champs | Rôle |
+| --- | --- | --- | --- |
+| C → S | `set_self_voice` | `state: SelfVoice` | change l'état pendant qu'on est en vocal. Hors vocal : `invalid_state` |
+| S → C | `self_voice_changed` | `user_id`, `channel_id`, `state` | diffusé à ceux qui voient le canal |
+
+Règles :
+
+- `self_voice` n'est qu'un affichage : le serveur ne coupe rien (le client cesse déjà d'envoyer sa voix, F21). Il est gardé pour la session vocale et oublié à la sortie du vocal ; le client le renvoie dans chaque `join_voice`, reconnexion comprise. Il ne remplace pas `server_mute`, qui reste à part.
+- Un déplacement (`move_voice`) diffuse `voice_left` (`moved`) dans le canal de départ et `voice_joined` (`moved`) dans celui d'arrivée ; `voice_moved` à la cible ne change pas.
+- La cible d'un `remove_from_voice` reçoit son propre `voice_left` (`removed`) ; celle d'un canal devenu réservé, son `voice_left` (`restricted`).
+- Le serveur ne dit jamais quel admin a agi.
