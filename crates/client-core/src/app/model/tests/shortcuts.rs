@@ -304,6 +304,8 @@ fn the_mic_shortcut_does_nothing_while_muted_by_an_admin() {
             user_id: user(ME),
             channel_id: channel(SALON),
             server_mute: ServerMute::Muted,
+            self_voice: disvoice_protocol::SelfVoice::Open,
+            reason: disvoice_protocol::VoiceJoinReason::Joined,
         },
     );
     assert!(harness.view().controls.server_muted);
