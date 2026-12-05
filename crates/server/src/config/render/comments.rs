@@ -68,8 +68,9 @@ pub(crate) const WEBSOCKET_PORT: &str =
     "Port TCP du WebSocket chiffré (connexion, canaux, chat), de 1 à 65535.";
 pub(crate) const AUDIO_PORT: &str =
     "Port UDP de l'audio, de 1 à 65535, différent du port WebSocket.";
-pub(crate) const PUBLIC_AUDIO: &str = "Adresse audio annoncée aux clients derrière une box ou sous Docker : une IP,\n\
-     ou IP:port si le port vu de l'extérieur diffère. Ligne absente : adresse d'écoute.";
+pub(crate) const PUBLIC_AUDIO: &str = "Adresse audio annoncée aux clients derrière une box ou sous Docker : une IP ou\n\
+     un nom d'hôte (résolu chaque minute), suivi de :port si le port vu de l'extérieur\n\
+     diffère. Ligne absente : adresse d'écoute.";
 
 pub(crate) const BAN: &str = "Clé bannie : elle ne peut plus se connecter.";
 pub(crate) const BAN_KEY: &str = "Clé publique bannie, 64 caractères hexadécimaux.";

@@ -3,10 +3,11 @@
 //! Moteur pur : analyse, différence, plan, retouche et rendu. Appliqué à la
 //! base par `provisioning/`, relié au fichier par `mirror/`.
 
-use std::net::{IpAddr, SocketAddr};
+use std::net::IpAddr;
 
 use disvoice_protocol::ValidationError;
 
+pub(crate) use public_address::{HostName, PublicHost};
 pub use public_address::{PublicAddressError, PublicAudioAddress};
 
 mod datetime;
@@ -92,13 +93,6 @@ pub struct NetworkConfig {
 }
 
 impl NetworkConfig {
-    /// Adresse UDP à annoncer, si une adresse publique est configurée ;
-    /// sans port explicite, c'est le port audio d'écoute.
-    pub fn announced_audio_address(&self, listening_port: u16) -> Option<SocketAddr> {
-        self.public_audio_address
-            .map(|public| public.resolve(listening_port))
-    }
-
     /// Sans adresse publique et à l'écoute sur toutes les interfaces,
     /// l'adresse audio annoncée sera celle par laquelle chaque client joint
     /// le serveur : faux dans un conteneur ou derrière un NAT, d'où un
@@ -258,27 +252,31 @@ mod tests {
     #[test]
     fn public_audio_address_is_optional_and_validated() {
         let config = Config::from_toml(&with_body("")).unwrap();
-        assert_eq!(config.network().announced_audio_address(2), None);
+        assert_eq!(config.network().public_audio_address, None);
         let read = |value: &str| {
             Config::from_toml(&format!(
                 "{}public_audio_address = \"{value}\"\n",
                 with_body("")
             ))
-            .map(|config| config.network().announced_audio_address(2))
+            .map(|config| {
+                let public = config.network().public_audio_address.clone().unwrap();
+                (public.to_string(), public.port_or(2))
+            })
         };
-        assert_eq!(
-            read("203.0.113.7").unwrap(),
-            Some("203.0.113.7:2".parse().unwrap())
-        );
+        assert_eq!(read("203.0.113.7").unwrap(), ("203.0.113.7".into(), 2));
         assert_eq!(
             read("203.0.113.7:9000").unwrap(),
-            Some("203.0.113.7:9000".parse().unwrap())
+            ("203.0.113.7:9000".into(), 9000)
         );
         assert_eq!(
             read("[2001:db8::1]:9000").unwrap(),
-            Some("[2001:db8::1]:9000".parse().unwrap())
+            ("[2001:db8::1]:9000".into(), 9000)
         );
-        for invalid in ["0.0.0.0", "::", "1.2.3.4:0", "exemple.org", ""] {
+        assert_eq!(
+            read("ts.exemple.org").unwrap(),
+            ("ts.exemple.org".into(), 2)
+        );
+        for invalid in ["0.0.0.0", "::", "1.2.3.4:0", "exemple_org", ""] {
             assert!(read(invalid).is_err(), "devrait échouer : {invalid}");
         }
     }

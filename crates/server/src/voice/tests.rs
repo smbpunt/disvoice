@@ -98,7 +98,7 @@ async fn setup_with_hub(
     let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
     let (voice, task) = spawn(
         socket,
-        None,
+        crate::announce::fixed(None),
         hub.clone(),
         HashSet::new(),
         VideoBitrate::DEFAULT,

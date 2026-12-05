@@ -35,7 +35,6 @@ mod tests;
 mod tracks;
 
 use std::collections::HashSet;
-use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -49,6 +48,8 @@ use demux::Datagram;
 pub(crate) use handle::VoiceHandle;
 use handle::{Command, Reply};
 use link::Endpoint;
+
+use crate::announce::Announced;
 pub(crate) use mutes::{MuteRevision, MuteRevisions};
 pub(crate) use orders::{Moderation, ShareOrder, VoiceSnapshot};
 use orders::{moderate, share};
@@ -93,12 +94,12 @@ impl VoiceTask {
 }
 
 /// Démarre les tâches du vocal sur le port UDP déjà ouvert. `announced`
-/// est l'adresse publique à annoncer aux clients, s'il y en a une (NAT,
+/// est l'adresse publique à annoncer aux clients, tenue à jour (NAT,
 /// Docker) ; `muted` : les coupures conservées en base (F109) ;
 /// `share_cap` : le plafond de débit d'un partage (F125).
 pub(crate) fn spawn(
     socket: UdpSocket,
-    announced: Option<SocketAddr>,
+    announced: Announced,
     hub: HubHandle,
     muted: HashSet<UserId>,
     share_cap: VideoBitrate,
@@ -112,7 +113,7 @@ pub(crate) fn spawn(
     let screen_setup = screen::Setup {
         socket: Arc::clone(&socket),
         crypto: Arc::clone(&crypto),
-        endpoint,
+        endpoint: endpoint.clone(),
         cap: share_cap,
         routes: routes.clone(),
     };

@@ -2,7 +2,7 @@
 #
 #   docker build -t disvoice-server .
 #   docker run -d --name disvoice -p 7443:7443/tcp -p 7444:7444/udp \
-#     -e DISVOICE_PUBLIC_AUDIO_ADDRESS=<IP publique> -v disvoice-data:/data disvoice-server
+#     -e DISVOICE_PUBLIC_AUDIO_ADDRESS=<IP publique ou nom d'hôte> -v disvoice-data:/data disvoice-server
 #
 # Au premier démarrage, la configuration par défaut est écrite dans
 # /data/disvoice.toml et le jeton admin s'affiche dans `docker logs`. Ce

@@ -6,6 +6,7 @@
 #![warn(missing_docs)]
 
 mod administration;
+mod announce;
 mod auth;
 mod bootstrap;
 mod chat;

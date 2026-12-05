@@ -38,7 +38,7 @@ services:
     # Votre utilisateur et votre groupe (commande `id`) : ils possèdent data/
     user: "1000:1000"
     environment:
-      # IP par laquelle les clients joignent la machine. Pas de nom de domaine.
+      # IP ou nom d'hôte par lequel les clients joignent la machine.
       DISVOICE_PUBLIC_AUDIO_ADDRESS: 203.0.113.7
     volumes:
       - ./data:/data
@@ -70,7 +70,7 @@ docker compose up -d --build
 
 | Variable | Rôle |
 | --- | --- |
-| `DISVOICE_PUBLIC_AUDIO_ADDRESS` | Obligatoire. IP annoncée aux clients pour l'audio, `IP` ou `IP:port` si le port UDP publié n'est pas 7444 |
+| `DISVOICE_PUBLIC_AUDIO_ADDRESS` | Obligatoire. Adresse annoncée aux clients pour l'audio : une IP ou un nom d'hôte (DNS dynamique compris, résolu chaque minute), suivi de `:port` si le port UDP publié n'est pas 7444. Le nom doit pointer directement vers l'IP publique, sans proxy |
 | `DISVOICE_INITIAL_PASSWORD` | Mot de passe du serveur, lu au premier démarrage seulement |
 | `RUST_LOG` | Niveau des logs : `error`, `warn`, `info` (défaut), `debug` |
 

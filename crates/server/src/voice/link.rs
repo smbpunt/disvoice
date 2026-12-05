@@ -14,26 +14,28 @@ use str0m::{Candidate, Event, IceConnectionState, Input, Output, Rtc, RtcConfig}
 use tokio::net::UdpSocket;
 
 use super::demux::is_ice_check;
+use crate::announce::Announced;
 
 /// Candidats ICE acceptés d'un client par session : au-delà, un client
 /// ferait grossir sans fin la liste des paires à vérifier.
 const MAX_REMOTE_CANDIDATES: usize = 16;
 
 /// Adresse annoncée aux clients pour le port UDP du serveur.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub(crate) struct Endpoint {
     /// Port UDP local.
     port: u16,
     /// Adresse d'écoute ; si elle n'est pas « toutes les interfaces »,
     /// c'est elle qui est annoncée.
     bind_ip: IpAddr,
-    /// Adresse publique configurée (NAT, Docker) : annoncée en priorité.
-    announced: Option<SocketAddr>,
+    /// Adresse publique configurée (NAT, Docker), tenue à jour quand
+    /// c'est un nom d'hôte : annoncée en priorité quand elle est connue.
+    announced: Announced,
 }
 
 impl Endpoint {
     /// Port écoutant sur `local`, annoncé comme `announced` s'il y en a une.
-    pub(crate) fn new(local: SocketAddr, announced: Option<SocketAddr>) -> Self {
+    pub(crate) fn new(local: SocketAddr, announced: Announced) -> Self {
         Self {
             port: local.port(),
             bind_ip: local.ip(),
@@ -45,7 +47,7 @@ impl Endpoint {
     /// l'adresse publique configurée, sinon l'adresse d'écoute, sinon (écoute
     /// sur toutes les interfaces) celle par laquelle il nous a joints.
     pub(crate) fn candidate_for(&self, local_ip: IpAddr) -> SocketAddr {
-        if let Some(announced) = self.announced {
+        if let Some(announced) = *self.announced.borrow() {
             return announced;
         }
         let ip = if self.bind_ip.is_unspecified() {
@@ -207,21 +209,40 @@ impl Link {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::announce::fixed;
 
     #[test]
     fn announced_candidate_prefers_the_public_address() {
         let any: SocketAddr = "0.0.0.0:7444".parse().unwrap();
         let client_side: IpAddr = "192.168.1.10".parse().unwrap();
         assert_eq!(
-            Endpoint::new(any, None).candidate_for(client_side),
+            Endpoint::new(any, fixed(None)).candidate_for(client_side),
             "192.168.1.10:7444".parse().unwrap()
         );
         let bound: SocketAddr = "10.0.0.2:7444".parse().unwrap();
-        assert_eq!(Endpoint::new(bound, None).candidate_for(client_side), bound);
+        assert_eq!(
+            Endpoint::new(bound, fixed(None)).candidate_for(client_side),
+            bound
+        );
         let public: SocketAddr = "203.0.113.7:9000".parse().unwrap();
         assert_eq!(
-            Endpoint::new(any, Some(public)).candidate_for(client_side),
+            Endpoint::new(any, fixed(Some(public))).candidate_for(client_side),
             public
         );
+    }
+
+    #[test]
+    fn candidate_follows_a_refreshed_public_address() {
+        let any: SocketAddr = "0.0.0.0:7444".parse().unwrap();
+        let client_side: IpAddr = "192.168.1.10".parse().unwrap();
+        let (sender, announced) = tokio::sync::watch::channel(None);
+        let endpoint = Endpoint::new(any, announced);
+        assert_eq!(
+            endpoint.candidate_for(client_side),
+            "192.168.1.10:7444".parse().unwrap()
+        );
+        let public: SocketAddr = "198.51.100.9:7444".parse().unwrap();
+        sender.send_replace(Some(public));
+        assert_eq!(endpoint.candidate_for(client_side), public);
     }
 }

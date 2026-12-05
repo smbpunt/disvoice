@@ -100,7 +100,7 @@ pub(crate) fn apply_network(table: &mut Table, network: &NetworkConfig, style: S
     );
     let audio = Value::from(i64::from(network.audio_port));
     set_field(table, word::AUDIO_PORT, audio, comments::AUDIO_PORT, style);
-    match network.public_audio_address {
+    match &network.public_audio_address {
         Some(public) => {
             let public = Value::from(public.to_string());
             set_field(

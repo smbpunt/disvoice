@@ -10,8 +10,11 @@
 # Une version avec suffixe (`-beta.1`, `-rc.1`) est une pré-version : image
 # sans `latest`, release GitHub marquée « pre-release ».
 #
-# Rien n'est publié tant que tous les builds et la CI n'ont pas réussi, sauf
-# le client Windows qui reste facultatif (voir le job `windows`).
+# L'image serveur part sur Docker Hub dès que la CI et ses deux builds ont
+# réussi, sans attendre les clients : elle n'en dépend pas, et un client d'une
+# version précédente reste compatible tant que `PROTOCOL_VERSION` ne change
+# pas. La release GitHub attend en plus le client macOS ; le client Windows
+# reste facultatif (voir le job `windows`).
 name: Release
 
 on:
@@ -442,13 +445,12 @@ jobs:
   # de son succès.
   docker-merge:
     name: Publication Docker Hub
-    needs: [version, ci, docker-build, macos-bundle, windows]
+    needs: [version, ci, docker-build]
     if: >-
       !cancelled()
       && needs.version.outputs.publish == 'true'
       && needs.ci.result == 'success'
       && needs.docker-build.result == 'success'
-      && needs.macos-bundle.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: {}
@@ -493,6 +495,7 @@ jobs:
       !cancelled()
       && needs.version.outputs.publish == 'true'
       && needs.docker-merge.result == 'success'
+      && needs.macos-bundle.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

@@ -89,8 +89,11 @@ audio_port = 7444
 
 # Adresse audio annoncée aux clients, à renseigner seulement si le serveur est
 # derrière une box (NAT) ou dans un conteneur Docker : une IP (« 203.0.113.7 »)
-# ou IP:port (« 203.0.113.7:7444 ») si le port vu de l'extérieur diffère. Pas
-# de nom de domaine. Ligne absente : adresse d'écoute. La variable
+# ou un nom d'hôte (« vocal.exemple.org », DNS dynamique compris), suivi de
+# :port (« 203.0.113.7:7444 ») si le port vu de l'extérieur diffère. Un nom est
+# résolu au démarrage puis chaque minute : un changement d'IP de la box est
+# suivi sans redémarrer. Il doit pointer directement vers l'IP publique (pas
+# de proxy type Cloudflare). Ligne absente : adresse d'écoute. La variable
 # d'environnement DISVOICE_PUBLIC_AUDIO_ADDRESS l'emporte sur ce fichier.
 # public_audio_address = "203.0.113.7"
 

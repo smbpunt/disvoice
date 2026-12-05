@@ -10,6 +10,7 @@ use tokio::net::{TcpListener, UdpSocket};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 
+use crate::announce::{self, Announced, SystemResolver};
 use crate::auth::admin_token::AdminTokenStore;
 use crate::auth::limiter::{AttemptLimiter, LimiterPolicy};
 use crate::auth::password::PasswordError;
@@ -225,18 +226,11 @@ async fn pending_admin_token(database: &Database) -> Result<Option<AdminToken>, 
     Ok(admin_token)
 }
 
-/// Ouvre le port audio ; rend aussi l'adresse publique à annoncer, s'il y
-/// en a une.
-async fn bind_audio(
-    network: &NetworkConfig,
-) -> Result<(UdpSocket, Option<SocketAddr>), StartError> {
+/// Ouvre le port audio et prépare l'adresse publique à annoncer.
+async fn bind_audio(network: &NetworkConfig) -> Result<(UdpSocket, Announced), StartError> {
     let udp = UdpSocket::bind(SocketAddr::new(network.bind_address, network.audio_port)).await?;
     let audio = udp.local_addr()?;
-    let announced = network.announced_audio_address(audio.port());
-    match announced {
-        Some(public) => tracing::info!("écoute audio UDP sur {audio}, adresse annoncée {public}"),
-        None => tracing::info!("écoute audio UDP sur {audio}"),
-    }
+    tracing::info!("écoute audio UDP sur {audio}");
     if network.should_warn_unannounced_audio() {
         tracing::warn!(
             "aucune adresse audio publique : chaque client recevra l'adresse par laquelle il \
@@ -244,6 +238,8 @@ async fn bind_audio(
              définir DISVOICE_PUBLIC_AUDIO_ADDRESS (ou public_audio_address dans [network])"
         );
     }
+    let public = network.public_audio_address.as_ref();
+    let announced = announce::start(public, audio, SystemResolver).await;
     Ok((udp, announced))
 }
 
@@ -271,8 +267,8 @@ async fn configure(
             (booted.network.clone(), Some((paths, booted)))
         }
     };
-    if let Some(public) = options.public_audio_address {
-        network.public_audio_address = Some(public);
+    if let Some(public) = &options.public_audio_address {
+        network.public_audio_address = Some(public.clone());
     }
     Ok((network, mirror))
 }

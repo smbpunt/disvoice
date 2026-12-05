@@ -177,8 +177,9 @@ const CHANNELS: &str = "[[channels]]\nname = \"salon\"\ntype = \"voice\"\n\
 
 /// Configuration sur des ports fixes (pour redémarrer au même endroit),
 /// avec les canaux des tests vocaux et une adresse audio publique
-/// éventuelle. `extra` est ajouté avant les canaux.
-pub fn config_on(ports: (u16, u16), public: Option<SocketAddr>, extra: &str) -> Config {
+/// éventuelle (IP ou nom, avec ou sans port). `extra` est ajouté avant les
+/// canaux.
+pub fn config_on(ports: (u16, u16), public: Option<&str>, extra: &str) -> Config {
     let public = public
         .map(|address| format!("public_audio_address = \"{address}\"\n"))
         .unwrap_or_default();

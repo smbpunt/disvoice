@@ -9,17 +9,18 @@ services:
       # WebSocket TLS : connexion, canaux, chat.
       - "7443:7443/tcp"
       # Audio (WebRTC). Le port publié doit être le même que dans le conteneur,
-      # ou être précisé dans DISVOICE_PUBLIC_AUDIO_ADDRESS (IP:port).
+      # ou être précisé dans DISVOICE_PUBLIC_AUDIO_ADDRESS (adresse:port).
       - "7444:7444/udp"
     environment:
-      # Obligatoire : adresse IP que les clients utilisent pour joindre ce
-      # serveur (IP publique, ou IP du réseau local ; 127.0.0.1 pour un essai
-      # sur la même machine). Elle est annoncée pour l'audio, car l'adresse
-      # du conteneur n'est pas joignable de l'extérieur. La mettre dans un
+      # Obligatoire : adresse que les clients utilisent pour joindre ce
+      # serveur : IP publique ou nom d'hôte (DNS dynamique compris, résolu
+      # chaque minute), IP du réseau local, 127.0.0.1 pour un essai sur la
+      # même machine. Elle est annoncée pour l'audio, car l'adresse du
+      # conteneur n'est pas joignable de l'extérieur. La mettre dans un
       # fichier .env à côté de ce fichier, lu par toutes les commandes
       # `docker compose` :
       #   echo DISVOICE_PUBLIC_AUDIO_ADDRESS=203.0.113.7 > .env
-      DISVOICE_PUBLIC_AUDIO_ADDRESS: ${DISVOICE_PUBLIC_AUDIO_ADDRESS:?définir l'adresse IP publique du serveur}
+      DISVOICE_PUBLIC_AUDIO_ADDRESS: ${DISVOICE_PUBLIC_AUDIO_ADDRESS:?définir l'adresse publique du serveur (IP ou nom d'hôte)}
       # Niveau des logs : error, warn, info, debug.
       RUST_LOG: ${RUST_LOG:-info}
       # Facultatif : mot de passe du serveur, lu au premier démarrage

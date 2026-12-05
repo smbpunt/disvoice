@@ -113,7 +113,7 @@ async fn reopens_a_lost_voice_session_while_the_websocket_lives() {
     let upstream = format!("127.0.0.1:{}", ports.1).parse().unwrap();
     let relay = UdpRelay::start(upstream).await;
     let data = tempfile::tempdir().unwrap();
-    let config = config_on(ports, Some(relay.address), "");
+    let config = config_on(ports, Some(&relay.address.to_string()), "");
     let server = start_server(config, data.path()).await;
     let mut managed = Managed::new();
     let id = managed.add(server.local_addr(), "alice");
@@ -167,7 +167,11 @@ async fn repeated_voice_failures_are_reported_as_unreachable() {
     let relay = UdpRelay::start(upstream).await;
     relay.cut(true);
     let data = tempfile::tempdir().unwrap();
-    let server = start_server(config_on(ports, Some(relay.address), ""), data.path()).await;
+    let server = start_server(
+        config_on(ports, Some(&relay.address.to_string()), ""),
+        data.path(),
+    )
+    .await;
     let mut managed = Managed::new();
     let id = managed.add(server.local_addr(), "alice");
     managed.wait("connecté", |m| connected(m, id)).await;
