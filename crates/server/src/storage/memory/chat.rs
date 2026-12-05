@@ -177,7 +177,12 @@ impl ReadStateStore for MemoryStore {
             if !is_unread(message.id, message.author_id, user, last_read, floor) {
                 continue;
             }
-            let mention = u64::from(message.mentions.mentions(user));
+            // Les deux compteurs sont séparés (F152) : un message porte
+            // soit `@tous`, soit des `@pseudo`, jamais les deux.
+            let (mention, everyone) = match &message.mentions {
+                MentionSet::Users { users } => (u64::from(users.contains(user)), 0),
+                MentionSet::Everyone => (0, 1),
+            };
             match counts
                 .iter_mut()
                 .find(|c| c.channel_id == message.channel_id)
@@ -185,11 +190,13 @@ impl ReadStateStore for MemoryStore {
                 Some(count) => {
                     count.count += 1;
                     count.mentions += mention;
+                    count.everyone_mentions += everyone;
                 }
                 None => counts.push(UnreadCount {
                     channel_id: message.channel_id,
                     count: 1,
                     mentions: mention,
+                    everyone_mentions: everyone,
                 }),
             }
         }

@@ -5,8 +5,8 @@
 //! module assemble et prévient.
 
 use disvoice_protocol::{
-    ErrorCode, OnlineUser, Role, ServerMessage, ServerSnapshot, ShareInfo, ShareStopReason, UserId,
-    VoiceState,
+    ChannelId, ErrorCode, OnlineUser, Role, ServerMessage, ServerSnapshot, ShareInfo,
+    ShareStopReason, UserId, VoiceLeaveReason, VoiceState,
 };
 
 use crate::hub::{LayoutRevision, OnlineSession};
@@ -15,8 +15,8 @@ use crate::net::{Context, internal};
 use crate::rights::{self, Action, Viewer};
 use crate::server_info::{self, Layout, LayoutStore, ServerView, SettingsStore, share_policy};
 use crate::storage::StoreError;
-use crate::voice::ShareOrder;
 use crate::voice::requests::read_layout;
+use crate::voice::{Eviction, ShareOrder};
 
 /// État du serveur vu par `user`, pour `welcome` et `view_refreshed`.
 pub(crate) async fn snapshot_for(
@@ -170,27 +170,44 @@ pub(crate) async fn publish_layout(
     Ok(())
 }
 
-/// Places du vocal à libérer : leur canal n'existe plus ou n'est plus
-/// visible par leur occupant, invitation comprise (F110). Un occupant
-/// inconnu du registre (session en cours de fermeture) est traité comme un
-/// membre sans invitation.
+/// Places du vocal à libérer : leur canal n'existe plus (`deleted`) ou
+/// n'est plus visible par leur occupant, invitation comprise (F110,
+/// `restricted`). Un occupant inconnu du registre (session en cours de
+/// fermeture) est traité comme un membre sans invitation.
 fn unseen_seats(
     states: Vec<VoiceState>,
     layout: &Layout,
     sessions: &[OnlineSession],
-) -> Vec<VoiceState> {
+) -> Vec<Eviction> {
     states
         .into_iter()
-        .filter(|state| {
+        .filter_map(|state| {
             let viewer = sessions
                 .iter()
                 .find(|session| session.user.user_id == state.user_id)
                 .map_or(Viewer::new(Role::Member, Default::default()), |session| {
                     session.viewer()
                 });
-            !rights::visible_channels(viewer, layout).contains(&state.channel_id)
+            if rights::visible_channels(viewer, layout).contains(&state.channel_id) {
+                return None;
+            }
+            Some(Eviction {
+                user: state.user_id,
+                channel: state.channel_id,
+                reason: lost_seat_reason(layout, state.channel_id),
+            })
         })
         .collect()
+}
+
+/// Raison du départ d'une place devenue inaccessible (F136) : canal
+/// disparu (`deleted`) ou caché à son occupant (`restricted`).
+pub(crate) fn lost_seat_reason(layout: &Layout, channel: ChannelId) -> VoiceLeaveReason {
+    if layout.channels.iter().any(|known| known.id == channel) {
+        VoiceLeaveReason::Restricted
+    } else {
+        VoiceLeaveReason::Deleted
+    }
 }
 
 /// `role` voit-il désormais un canal qui existait déjà mais lui était caché ?
@@ -246,6 +263,15 @@ mod tests {
             user_id: UserId::new(user).unwrap(),
             channel_id: ChannelId::new(channel).unwrap(),
             server_mute: disvoice_protocol::ServerMute::Unmuted,
+            self_voice: disvoice_protocol::SelfVoice::Open,
+        }
+    }
+
+    fn eviction(user: u64, channel: u64, reason: VoiceLeaveReason) -> Eviction {
+        Eviction {
+            user: UserId::new(user).unwrap(),
+            channel: ChannelId::new(channel).unwrap(),
+            reason,
         }
     }
 
@@ -269,7 +295,15 @@ mod tests {
             seat(3, 2),
         ];
         let freed = unseen_seats(states, &after, &sessions);
-        assert_eq!(freed, [seat(1, 2), seat(2, 3), seat(9, 2)]);
+        // F136 : canal réservé → `restricted`, canal disparu → `deleted`.
+        assert_eq!(
+            freed,
+            [
+                eviction(1, 2, VoiceLeaveReason::Restricted),
+                eviction(2, 3, VoiceLeaveReason::Deleted),
+                eviction(9, 2, VoiceLeaveReason::Restricted),
+            ]
+        );
     }
 
     /// F119 : un changement de droit arrête les partages qui ne sont plus

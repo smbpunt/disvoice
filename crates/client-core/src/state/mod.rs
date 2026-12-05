@@ -1,6 +1,7 @@
 //! État local d'un serveur, tenu à jour à partir de `welcome` puis des
 //! événements reçus : disposition, utilisateurs en ligne, messages,
-//! non-lus et mentions, présence vocale, coupures et partages annoncés.
+//! non-lus et mentions (F152), présence vocale, coupures, état
+//! micro/casque (F140) et partages annoncés.
 //! Logique pure, sans réseau.
 
 mod chat;
@@ -10,7 +11,7 @@ use std::collections::HashMap;
 
 use disvoice_protocol::{
     Bitrate, CategoryInfo, ChannelAudience, ChannelId, ChannelInfo, ChannelKind, ChatMessage,
-    HistoryMode, MessageId, OnlineUser, Role, ServerAccess, ServerMessage, ServerName,
+    HistoryMode, MessageId, OnlineUser, Role, SelfVoice, ServerAccess, ServerMessage, ServerName,
     ServerSnapshot, ShareInfo, SharePolicy, UserId, VideoBitrate,
 };
 
@@ -47,7 +48,7 @@ impl ServerState {
             .unread
             .iter()
             .map(|unread| {
-                let chat = ChannelChat::with_unread(unread.count, unread.mentions);
+                let chat = ChannelChat::with_unread(unread);
                 (unread.channel_id, chat)
             })
             .collect();
@@ -109,11 +110,19 @@ impl ServerState {
             | ServerMessage::Config { .. }
             | ServerMessage::ConfigPlan { .. }
             | ServerMessage::ConfigApplied { .. } => {}
+            // La raison (F136) ne change pas la présence (sons : T37).
             ServerMessage::VoiceJoined {
                 user_id,
                 channel_id,
                 server_mute,
-            } => self.voice.joined(*user_id, *channel_id, *server_mute),
+                self_voice,
+                ..
+            } => self
+                .voice
+                .joined(*user_id, *channel_id, *server_mute, *self_voice),
+            ServerMessage::SelfVoiceChanged { user_id, state, .. } => {
+                self.voice.self_voice_changed(*user_id, *state);
+            }
             ServerMessage::ServerMuteChanged { user_id, state } => {
                 self.voice.mute_changed(*user_id, *state);
             }
@@ -224,16 +233,31 @@ impl ServerState {
         self.chats.values().map(ChannelChat::unread).sum()
     }
 
-    /// Non-lus d'un canal qui mentionnent l'utilisateur (F115).
+    /// Non-lus d'un canal qui mentionnent l'utilisateur, `@tous` compris
+    /// (F115) : le total des pastilles (F152).
     pub fn unread_mentions(&self, channel_id: ChannelId) -> u64 {
         self.chats
             .get(&channel_id)
             .map_or(0, ChannelChat::unread_mentions)
     }
 
-    /// Non-lus de tout le serveur qui mentionnent l'utilisateur (F115).
+    /// Non-lus du serveur qui le mentionnent, `@tous` compris (F115).
     pub fn total_unread_mentions(&self) -> u64 {
         self.chats.values().map(ChannelChat::unread_mentions).sum()
+    }
+
+    /// Non-lus d'un canal qui le mentionnent par `@pseudo` (F152).
+    pub fn unread_personal_mentions(&self, channel_id: ChannelId) -> u64 {
+        self.chats
+            .get(&channel_id)
+            .map_or(0, ChannelChat::personal_mentions)
+    }
+
+    /// Non-lus d'un canal qui portent `@tous` (F152).
+    pub fn unread_everyone_mentions(&self, channel_id: ChannelId) -> u64 {
+        self.chats
+            .get(&channel_id)
+            .map_or(0, ChannelChat::everyone_mentions)
     }
 
     /// Droit de partager d'un canal vocal (F119) ; `None` pour un canal
@@ -248,6 +272,11 @@ impl ServerState {
     /// Micro de cet utilisateur coupé par un admin (F109) ?
     pub fn is_server_muted(&self, user_id: UserId) -> bool {
         self.voice.is_muted(user_id)
+    }
+
+    /// Micro et casque choisis en vocal (F140) ; `None` hors du vocal.
+    pub fn self_voice(&self, user_id: UserId) -> Option<SelfVoice> {
+        self.voice.self_voice(user_id)
     }
 
     /// Partages d'écran en cours, dans l'ordre de leur annonce (F120).

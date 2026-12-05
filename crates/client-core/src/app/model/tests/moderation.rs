@@ -116,6 +116,7 @@ fn an_admin_moderates_a_participant_from_his_card() {
         ServerMessage::VoiceLeft {
             user_id: user(BOB),
             channel_id: channel(SALON),
+            reason: disvoice_protocol::VoiceLeaveReason::Left,
         },
     );
     let menu = moderation_menu(&harness).expect("menu");
@@ -173,6 +174,8 @@ fn a_server_mute_is_shown_and_closes_my_microphone() {
             user_id: user(ME),
             channel_id: channel(SALON),
             server_mute: ServerMute::Unmuted,
+            self_voice: disvoice_protocol::SelfVoice::Open,
+            reason: disvoice_protocol::VoiceJoinReason::Joined,
         },
     );
     let plan = |harness: &Harness| {

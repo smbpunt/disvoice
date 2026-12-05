@@ -266,6 +266,7 @@ impl ScreenSignal {
             | ServerMessage::ViewRefreshed { .. }
             | ServerMessage::VoiceJoined { .. }
             | ServerMessage::VoiceLeft { .. }
+            | ServerMessage::SelfVoiceChanged { .. }
             | ServerMessage::SpeakingChanged { .. }
             | ServerMessage::MessageCreated { .. }
             | ServerMessage::MessageEdited { .. }

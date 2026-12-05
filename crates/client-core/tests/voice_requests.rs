@@ -77,7 +77,10 @@ async fn speaking_and_leaving_are_broadcast() {
     ));
 
     alice
-        .send(ClientMessage::JoinVoice { channel_id })
+        .send(ClientMessage::JoinVoice {
+            channel_id,
+            self_voice: disvoice_protocol::SelfVoice::Open,
+        })
         .await
         .unwrap();
     expect(&mut bob, |message| {

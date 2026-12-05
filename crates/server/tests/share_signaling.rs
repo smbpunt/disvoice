@@ -42,6 +42,7 @@ async fn seated(server: &VoiceServer, nickname: &str, channel: ChannelId) -> Mem
     member
         .request(ClientMessage::JoinVoice {
             channel_id: channel,
+            self_voice: disvoice_protocol::SelfVoice::Open,
         })
         .await
         .unwrap();
@@ -96,7 +97,10 @@ async fn channel_right_is_enforced_and_its_change_stops_shares() {
     let (server, mut admin) = start_with_connected_admin().await;
     let lobby = server.lobby;
     admin
-        .request(ClientMessage::JoinVoice { channel_id: lobby })
+        .request(ClientMessage::JoinVoice {
+            channel_id: lobby,
+            self_voice: disvoice_protocol::SelfVoice::Open,
+        })
         .await
         .unwrap();
     let mut alice = seated(&server, "alice", lobby).await;

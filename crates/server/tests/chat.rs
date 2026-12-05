@@ -245,6 +245,7 @@ async fn unread_counts_are_kept_per_channel() {
         mentions: 0,
         channel_id,
         count,
+        everyone_mentions: 0,
     };
     assert_eq!(
         bob.welcome().server.unread,

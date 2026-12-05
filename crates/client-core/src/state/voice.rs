@@ -1,17 +1,23 @@
 //! Présence vocale d'un serveur : qui est dans quel canal (F12), qui
-//! parle (F25) et qui a le micro coupé par un admin (F109). Logique pure,
-//! tenue par [`super::ServerState`] qui détient déjà les canaux.
+//! parle (F25), qui a le micro coupé par un admin (F109) et l'état
+//! micro/casque choisi par chacun (F140). Logique pure, tenue par
+//! [`super::ServerState`] qui détient déjà les canaux.
 
 use std::collections::{HashMap, HashSet};
 
-use disvoice_protocol::{ChannelId, ChannelInfo, ServerMute, SpeakingState, UserId, VoiceState};
+use disvoice_protocol::{
+    ChannelId, ChannelInfo, SelfVoice, ServerMute, SpeakingState, UserId, VoiceState,
+};
 
-/// Canal vocal de chaque utilisateur, locuteurs en cours et micros coupés.
+/// Canal vocal de chaque utilisateur, locuteurs en cours, micros coupés
+/// et état micro/casque.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct VoicePresence {
     channels: HashMap<UserId, ChannelId>,
     speaking: HashSet<UserId>,
     muted: HashSet<UserId>,
+    /// État micro/casque des présents ; oublié à la sortie du vocal.
+    self_voice: HashMap<UserId, SelfVoice>,
 }
 
 impl VoicePresence {
@@ -28,14 +34,37 @@ impl VoicePresence {
                 .filter(|state| state.server_mute == ServerMute::Muted)
                 .map(|state| state.user_id)
                 .collect(),
+            self_voice: states
+                .iter()
+                .map(|state| (state.user_id, state.self_voice))
+                .collect(),
         }
     }
 
     /// `voice_joined` : on ne parle pas en arrivant.
-    pub(crate) fn joined(&mut self, user: UserId, channel: ChannelId, mute: ServerMute) {
+    pub(crate) fn joined(
+        &mut self,
+        user: UserId,
+        channel: ChannelId,
+        mute: ServerMute,
+        self_voice: SelfVoice,
+    ) {
         self.channels.insert(user, channel);
         self.speaking.remove(&user);
+        self.self_voice.insert(user, self_voice);
         self.mute_changed(user, mute);
+    }
+
+    /// `self_voice_changed` : ignoré pour un utilisateur hors du vocal.
+    pub(crate) fn self_voice_changed(&mut self, user: UserId, state: SelfVoice) {
+        if self.channels.contains_key(&user) {
+            self.self_voice.insert(user, state);
+        }
+    }
+
+    /// État micro/casque de cet utilisateur, s'il est en vocal.
+    pub(crate) fn self_voice(&self, user: UserId) -> Option<SelfVoice> {
+        self.self_voice.get(&user).copied()
     }
 
     /// `server_mute_changed` : coupé, on ne parle plus.
@@ -60,6 +89,7 @@ impl VoicePresence {
     pub(crate) fn left(&mut self, user: UserId) {
         self.channels.remove(&user);
         self.speaking.remove(&user);
+        self.self_voice.remove(&user);
     }
 
     /// `speaking_changed`.
@@ -76,6 +106,7 @@ impl VoicePresence {
         self.channels.retain(|_, channel| known.contains(channel));
         let present = &self.channels;
         self.speaking.retain(|user| present.contains_key(user));
+        self.self_voice.retain(|user, _| present.contains_key(user));
     }
 
     /// Canal vocal d'un utilisateur.

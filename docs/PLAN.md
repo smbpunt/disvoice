@@ -40,7 +40,7 @@ La V1.3 est une version d'interface : pas de prototype, pas de changement audio,
 
 ### Reprise — état au 05/12/2026
 
-T35 est cochée et sur `main` (détail dans [HISTORIQUE.md](HISTORIQUE.md)). T34 est en cours sur la branche `v1.3/t34` (worktree `.claude/worktrees/v13-t34`). Ensuite : étape 23.
+Étape 22 terminée : T34 et T35 sont cochées et sur `main` (détail dans [HISTORIQUE.md](HISTORIQUE.md)). Étape 23 en cours : T36 sur la branche `v1.3/t36`, T37 sur `v1.3/t37` (worktrees `.claude/worktrees/v13-t36` et `v13-t37`). Ensuite : étape 24.
 
 ### Architecture V1.3
 
@@ -77,15 +77,6 @@ Ceux de la V1.2 (section suivante) s'appliquent, avec `SPEC-V1.3.md` comme péri
 - Une dépendance ajoutée au serveur, ou au client sans ligne dans [DECISIONS.md](DECISIONS.md).
 - Un comportement décidé dans `crates/client` (tri des serveurs actifs, choix du canal, son d'un événement, validité d'un raccourci) au lieu d'une fonction pure testée de `client-core`.
 - Un essai à la main déclaré fait : il va dans [ESSAIS.md](ESSAIS.md), section V1.3.
-
-### Étape 22 — Protocole et mot de passe (2 agents)
-
-- [ ] **T34** — Protocole 4 et serveur. F140 (transport), F136 (raisons), F152.
-  - **Fichiers** : `crates/protocol`, `crates/server`, `docs/PROTOCOL.md` ; dans `crates/client-core`, `crates/client-cli`, MCP et bot, seulement les corrections mécaniques (nouveaux champs reçus et gardés dans l'état connu, `join_voice` qui envoie `self_voice: "open"` en attendant T38).
-  - **Contenu** : la section « V1.3 — prévu » de `PROTOCOL.md`, reportée dans ses sections et retirée ; `PROTOCOL_VERSION` à 4. Le serveur garde `self_voice` par session vocale et le diffuse ; chaque sortie du vocal porte sa raison ; `UnreadCount` sépare `mentions` et `everyone_mentions`, dans l'instantané comme dans `view_refreshed`. L'état connu de `client-core` (`state/`) suit `self_voice`, les raisons et les deux compteurs, sans rien afficher.
-  - **Sortie** : un test d'intégration contre un vrai serveur pour `set_self_voice`, `self_voice_changed`, chaque `VoiceJoinReason` et chaque `VoiceLeaveReason`, et les deux compteurs de mentions ; la table message → test pour la recette.
-  - **Refusé si** : une raison de sortie n'a pas son test ; `set_self_voice` hors vocal n'est pas refusé ; l'ordre `voice_left` puis `user_disconnected` n'est pas testé pour l'expulsion et le bannissement ; le test de charge régresse.
-  - **Dépend de** : rien.
 
 ### Étape 23 — Raccourcis et événements (2 agents)
 

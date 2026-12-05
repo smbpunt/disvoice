@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use disvoice_protocol::{ChannelId, MessageId};
+use disvoice_protocol::{ChannelId, MessageId, UserId};
 
 use crate::rights::{self, ChannelPolicy, Viewer};
 use crate::server_info::Layout;
@@ -18,6 +18,15 @@ pub(crate) enum Scope {
     /// Les sessions qui voient ce canal et son vocal (présences, « qui
     /// parle », partages), invité compris (F110).
     Channel(ChannelId),
+    /// Départ du vocal (F136) : les sessions qui voient ce canal, plus
+    /// celle de l'utilisateur qui part, une seule fois même s'il voit
+    /// encore le canal.
+    Departure {
+        /// Canal quitté.
+        channel: ChannelId,
+        /// Utilisateur qui part.
+        user: UserId,
+    },
     /// Les sessions qui peuvent lire ce message (chat).
     Message {
         /// Canal du message.
@@ -80,19 +89,27 @@ impl Policies {
         }
     }
 
-    /// `viewer` doit-il recevoir une diffusion de cette portée ?
-    pub(crate) fn admits(&self, viewer: Viewer, scope: Scope) -> bool {
+    /// La session de `user`, vue comme `viewer`, doit-elle recevoir une
+    /// diffusion de cette portée ?
+    pub(crate) fn admits(&self, user: UserId, viewer: Viewer, scope: Scope) -> bool {
         match scope {
             Scope::Everyone => true,
-            Scope::Channel(channel) => self
-                .channels
-                .get(&channel)
-                .is_some_and(|policy| rights::can_see_voice(viewer, channel, policy.audience)),
+            Scope::Channel(channel) => self.sees_voice(viewer, channel),
+            Scope::Departure {
+                channel,
+                user: leaving,
+            } => user == leaving || self.sees_voice(viewer, channel),
             Scope::Message { channel, id } => self
                 .channels
                 .get(&channel)
                 .is_some_and(|policy| rights::can_read_message(viewer, *policy, id)),
         }
+    }
+
+    fn sees_voice(&self, viewer: Viewer, channel: ChannelId) -> bool {
+        self.channels
+            .get(&channel)
+            .is_some_and(|policy| rights::can_see_voice(viewer, channel, policy.audience))
     }
 }
 
@@ -120,6 +137,10 @@ mod tests {
         Viewer::new(role, HistoryFloor::new(floor))
     }
 
+    fn other() -> UserId {
+        UserId::new(99).unwrap()
+    }
+
     fn layout(reserved: ChannelAudience) -> Layout {
         Layout {
             categories: Vec::new(),
@@ -140,22 +161,22 @@ mod tests {
             channel,
             id: MessageId::new(id).unwrap(),
         };
-        assert!(policies.admits(member, Scope::Everyone));
-        assert!(policies.admits(member, Scope::Channel(public)));
-        assert!(!policies.admits(member, Scope::Channel(reserved)));
-        assert!(policies.admits(admin, Scope::Channel(reserved)));
+        assert!(policies.admits(other(), member, Scope::Everyone));
+        assert!(policies.admits(other(), member, Scope::Channel(public)));
+        assert!(!policies.admits(other(), member, Scope::Channel(reserved)));
+        assert!(policies.admits(other(), admin, Scope::Channel(reserved)));
         // Plancher : depuis l'arrivée dans le canal 1, complet dans le 2.
-        assert!(!policies.admits(member, message(public, 5)));
-        assert!(policies.admits(member, message(public, 6)));
-        assert!(!policies.admits(member, message(reserved, 1)));
-        assert!(policies.admits(admin, message(reserved, 1)));
+        assert!(!policies.admits(other(), member, message(public, 5)));
+        assert!(policies.admits(other(), member, message(public, 6)));
+        assert!(!policies.admits(other(), member, message(reserved, 1)));
+        assert!(policies.admits(other(), admin, message(reserved, 1)));
         // Invité du canal réservé : son vocal, pas son chat (F110).
         let guest = Viewer {
             guest: Some(reserved),
             ..member
         };
-        assert!(policies.admits(guest, Scope::Channel(reserved)));
-        assert!(!policies.admits(guest, message(reserved, 9)));
+        assert!(policies.admits(other(), guest, Scope::Channel(reserved)));
+        assert!(!policies.admits(other(), guest, message(reserved, 9)));
     }
 
     #[test]
@@ -163,18 +184,35 @@ mod tests {
         let mut policies = Policies::from_layout(&layout(ChannelAudience::Admins));
         let member = viewer(Role::Member, 0);
         let unknown = ChannelId::new(9).unwrap();
-        assert!(!policies.admits(member, Scope::Channel(unknown)));
+        assert!(!policies.admits(other(), member, Scope::Channel(unknown)));
         let revisions = LayoutRevisions::default();
         assert!(policies.update(&Layout::default(), revisions.next()));
         let reserved = ChannelId::new(2).unwrap();
-        assert!(!policies.admits(member, Scope::Channel(reserved)));
+        assert!(!policies.admits(other(), member, Scope::Channel(reserved)));
         let public = revisions.next();
         let stale = revisions.next();
         assert!(policies.update(&layout(ChannelAudience::Everyone), public));
-        assert!(policies.admits(member, Scope::Channel(reserved)));
+        assert!(policies.admits(other(), member, Scope::Channel(reserved)));
         // Une disposition plus ancienne arrivée en retard est ignorée.
         assert!(!policies.update(&layout(ChannelAudience::Admins), public));
         assert!(policies.update(&layout(ChannelAudience::Admins), stale));
-        assert!(!policies.admits(member, Scope::Channel(reserved)));
+        assert!(!policies.admits(other(), member, Scope::Channel(reserved)));
+    }
+
+    /// Qui perd l'accès au canal apprend son propre départ, et une seule
+    /// fois s'il le voit encore (disposition pas encore reçue, course).
+    #[test]
+    fn departures_reach_the_leaving_user_exactly_once() {
+        let policies = Policies::from_layout(&layout(ChannelAudience::Admins));
+        let reserved = ChannelId::new(2).unwrap();
+        let (leaving, member) = (UserId::new(7).unwrap(), viewer(Role::Member, 0));
+        let departure = Scope::Departure {
+            channel: reserved,
+            user: leaving,
+        };
+        assert!(policies.admits(leaving, member, departure));
+        assert!(!policies.admits(other(), member, departure));
+        assert!(policies.admits(other(), viewer(Role::Admin, 0), departure));
+        assert!(policies.admits(leaving, viewer(Role::Admin, 0), departure));
     }
 }

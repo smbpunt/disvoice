@@ -72,8 +72,12 @@ pub(crate) async fn dispatch(
         | ClientMessage::SetChannelHistory { .. }
         | ClientMessage::SetChannelAudience { .. }
         | ClientMessage::SetChannelShare { .. }) => layout::handle(context, caller, message).await,
-        ClientMessage::JoinVoice { channel_id } => voice::join(context, caller, channel_id).await,
+        ClientMessage::JoinVoice {
+            channel_id,
+            self_voice,
+        } => voice::join(context, caller, channel_id, self_voice).await,
         ClientMessage::LeaveVoice => voice::leave(context, caller).await,
+        ClientMessage::SetSelfVoice { state } => voice::self_voice(context, caller, state).await,
         ClientMessage::SdpOffer { session, sdp } => {
             voice::offer(context, caller, session, sdp).await
         }

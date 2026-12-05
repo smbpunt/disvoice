@@ -2,8 +2,8 @@
 //! et leur exécution par le relais.
 
 use disvoice_protocol::{
-    ChannelId, ErrorCode, ServerMute, ShareAudio, ShareInfo, ShareSource, ShareStopReason, UserId,
-    VoiceState,
+    ChannelId, ErrorCode, SelfVoice, ServerMute, ShareAudio, ShareInfo, ShareSource,
+    ShareStopReason, UserId, VoiceLeaveReason, VoiceState,
 };
 
 use super::mutes::MuteRevision;
@@ -26,6 +26,33 @@ pub(crate) enum Moderation {
     },
     /// Le sort du vocal (F111).
     Remove(UserId),
+}
+
+/// Changement de place d'une session dans le vocal, droits déjà vérifiés.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum SeatChange {
+    /// Rejoint ce canal avec cet état micro/casque (F140).
+    Join(Participant, ChannelId, SelfVoice),
+    /// Quitte le vocal, quelle que soit sa session, pour cette raison.
+    Leave(UserId, VoiceLeaveReason),
+    /// Fin de cette session, pour cette raison.
+    Disconnect(Participant, VoiceLeaveReason),
+    /// Change son état micro/casque (F140) ; hors du vocal, refusé.
+    SetSelfVoice(Participant, SelfVoice),
+    /// Libère ces places (F74, F110).
+    Evict(Vec<Eviction>),
+}
+
+/// Place du vocal à libérer : son canal a disparu ou n'est plus visible
+/// par son occupant (F74, F110).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Eviction {
+    /// Occupant.
+    pub(crate) user: UserId,
+    /// Canal qu'il quitte ; une place déjà changée n'est pas libérée.
+    pub(crate) channel: ChannelId,
+    /// `deleted` ou `restricted` (F136).
+    pub(crate) reason: VoiceLeaveReason,
 }
 
 /// Demande sur les partages annoncés, droits déjà vérifiés.
@@ -59,6 +86,17 @@ pub(crate) struct VoiceSnapshot {
     pub(crate) states: Vec<VoiceState>,
     /// Partages, dans l'ordre de leur annonce.
     pub(crate) shares: Vec<ShareInfo>,
+}
+
+pub(super) fn seat(relay: &mut Relay, change: SeatChange) -> Result<(), ErrorCode> {
+    match change {
+        SeatChange::Join(who, channel, self_voice) => relay.join(who, channel, self_voice),
+        SeatChange::Leave(user, reason) => relay.leave(user, reason),
+        SeatChange::Disconnect(who, reason) => relay.disconnect(who, reason),
+        SeatChange::SetSelfVoice(who, state) => return relay.set_self_voice(who, state),
+        SeatChange::Evict(evictions) => relay.evict(&evictions),
+    };
+    Ok(())
 }
 
 pub(super) fn moderate(relay: &mut Relay, order: Moderation) -> Result<(), ErrorCode> {

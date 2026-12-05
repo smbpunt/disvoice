@@ -166,6 +166,7 @@ fn unread_counts_follow_mark_read<S: Setup>(mut store: S) {
         channel_id,
         count,
         mentions: 0,
+        everyone_mentions: 0,
     };
     let none = HistoryFloor::default();
     assert_eq!(

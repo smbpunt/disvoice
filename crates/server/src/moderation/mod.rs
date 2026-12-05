@@ -5,7 +5,7 @@
 mod store;
 
 use disvoice_protocol::{
-    BanDuration, DisconnectReason, ErrorCode, PublicKey, Role, ServerMute, UserId,
+    BanDuration, DisconnectReason, ErrorCode, PublicKey, Role, ServerMute, UserId, VoiceLeaveReason,
 };
 
 pub(crate) use store::{
@@ -47,12 +47,45 @@ pub(crate) async fn kick(
 ) -> Result<(), ErrorCode> {
     authorize(caller.role, Action::Moderate)?;
     ensure_other(caller.user_id, target)?;
-    let reason = DisconnectReason::Kicked;
-    match context.hub.disconnect(target, reason).await {
-        Ok(true) => Ok(()),
-        Ok(false) => Err(ErrorCode::NotFound),
-        Err(error) => Err(internal(error)),
+    if expel(context, target, DisconnectReason::Kicked).await? {
+        Ok(())
+    } else {
+        Err(ErrorCode::NotFound)
     }
+}
+
+/// Raison du départ du vocal d'un utilisateur déconnecté par le serveur.
+fn leave_reason(reason: DisconnectReason) -> VoiceLeaveReason {
+    match reason {
+        DisconnectReason::Kicked => VoiceLeaveReason::Kicked,
+        DisconnectReason::Banned { .. } => VoiceLeaveReason::Banned,
+        DisconnectReason::SessionReplaced | DisconnectReason::ServerShutdown => {
+            VoiceLeaveReason::Disconnected
+        }
+    }
+}
+
+/// Déconnecte `target` pour cette raison ; `false` s'il est hors ligne.
+/// Il quitte d'abord le vocal, avec la raison correspondante (`kicked`,
+/// `banned`) : `voice_left` part avant `user_disconnected` (F136). Si la
+/// tâche du vocal ne répond plus, la déconnexion a lieu quand même.
+pub(crate) async fn expel(
+    context: &Context,
+    target: UserId,
+    reason: DisconnectReason,
+) -> Result<bool, ErrorCode> {
+    if let Err(code) = context.voice.leave(target, leave_reason(reason)).await {
+        tracing::warn!(
+            ?target,
+            ?code,
+            "départ du vocal impossible, déconnexion quand même"
+        );
+    }
+    context
+        .hub
+        .disconnect(target, reason)
+        .await
+        .map_err(internal)
 }
 
 /// `ban` : bannit l'identité (F41), définitivement ou pour une durée ; si
@@ -82,12 +115,7 @@ pub(crate) async fn ban(
         expiry: terms.expiry,
     };
     // Une cible hors ligne sera refusée à sa prochaine connexion.
-    context
-        .hub
-        .disconnect(target, reason)
-        .await
-        .map(|_| ())
-        .map_err(internal)
+    expel(context, target, reason).await.map(|_| ())
 }
 
 /// `unban` : lève le bannissement de cette identité (F90) ; elle peut

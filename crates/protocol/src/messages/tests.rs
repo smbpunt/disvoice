@@ -120,8 +120,12 @@ fn all_client_messages() -> Vec<ClientMessage> {
         },
         JoinVoice {
             channel_id: channel(2),
+            self_voice: crate::SelfVoice::Muted,
         },
         LeaveVoice,
+        SetSelfVoice {
+            state: crate::SelfVoice::Deafened,
+        },
         SdpOffer {
             session: MediaSession::Voice,
             sdp: sdp(),
@@ -245,11 +249,13 @@ fn all_server_messages() -> Vec<ServerMessage> {
             user_id: user(1),
             channel_id: channel(2),
             server_mute: crate::ServerMute::Muted,
+            self_voice: crate::SelfVoice::Deafened,
         }],
         unread: vec![UnreadCount {
             channel_id: channel(2),
             count: 3,
             mentions: 1,
+            everyone_mentions: 1,
         }],
         shares: vec![share_info()],
         share_max_bitrate: VideoBitrate::DEFAULT,
@@ -314,10 +320,18 @@ fn all_server_messages() -> Vec<ServerMessage> {
             user_id: user(1),
             channel_id: channel(2),
             server_mute: crate::ServerMute::Unmuted,
+            self_voice: crate::SelfVoice::Open,
+            reason: crate::VoiceJoinReason::Moved,
         },
         VoiceLeft {
             user_id: user(1),
             channel_id: channel(2),
+            reason: crate::VoiceLeaveReason::Kicked,
+        },
+        SelfVoiceChanged {
+            user_id: user(1),
+            channel_id: channel(2),
+            state: crate::SelfVoice::Muted,
         },
         SdpOffer {
             session: MediaSession::Voice,
@@ -444,12 +458,13 @@ fn client_frame_is_flat_and_typed() {
         request_id: RequestId(3),
         message: ClientMessage::JoinVoice {
             channel_id: channel(2),
+            self_voice: crate::SelfVoice::Open,
         },
     };
     let value: Value = serde_json::to_value(&frame).unwrap();
     assert_eq!(
         value,
-        json!({"request_id": 3, "type": "join_voice", "channel_id": 2})
+        json!({"request_id": 3, "type": "join_voice", "channel_id": 2, "self_voice": "open"})
     );
 }
 

@@ -7,7 +7,7 @@ use crate::types::mention::MentionSet;
 use crate::types::share::{ShareInfo, SharePolicy, VideoBitrate};
 use crate::types::text::{CategoryName, ChannelName, MessageBody, Nickname, ServerName};
 use crate::types::values::{BanExpiry, Bitrate, Position, Timestamp};
-use crate::types::voice::ServerMute;
+use crate::types::voice::{SelfVoice, ServerMute};
 
 /// Rôle d'un utilisateur sur un serveur. En JSON : `"member"` ou `"admin"`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -140,6 +140,8 @@ pub struct VoiceState {
     pub channel_id: ChannelId,
     /// Micro coupé ou non par un admin (F108, F109).
     pub server_mute: ServerMute,
+    /// Micro et casque choisis par l'utilisateur (F140).
+    pub self_voice: SelfVoice,
 }
 
 /// Nombre de messages non lus d'un canal pour l'utilisateur connecté (F35).
@@ -149,9 +151,12 @@ pub struct UnreadCount {
     pub channel_id: ChannelId,
     /// Nombre de messages postérieurs au dernier message lu.
     pub count: u64,
-    /// Parmi eux, ceux qui mentionnent l'utilisateur, `@tous` compris
-    /// (F115, F116).
+    /// Parmi eux, ceux qui mentionnent l'utilisateur par `@pseudo`
+    /// (F115, F152).
     pub mentions: u64,
+    /// Parmi eux, ceux qui portent `@tous` (F116, F152). Un message ne
+    /// compte jamais dans les deux.
+    pub everyone_mentions: u64,
 }
 
 /// État du serveur envoyé une fois l'authentification réussie.

@@ -176,6 +176,7 @@ async fn on_message(
     } else if let ServerMessage::VoiceLeft {
         user_id,
         channel_id,
+        ..
     } = message
     {
         println!("{user_id} a quitté le canal {channel_id}");

@@ -253,7 +253,8 @@ impl ReadStateStore for SqliteStore {
 
     /// Même règle que `chat::is_unread`, en SQL : messages des autres,
     /// postérieurs au dernier lu et à l'arrivée de l'utilisateur ; parmi
-    /// eux, ceux qui le mentionnent ou mentionnent tout le monde.
+    /// eux, ceux qui le mentionnent par `@pseudo`, et à part ceux qui
+    /// mentionnent tout le monde (F152).
     fn unread_counts(
         &self,
         user: UserId,
@@ -261,8 +262,9 @@ impl ReadStateStore for SqliteStore {
     ) -> Result<Vec<UnreadCount>, StoreError> {
         let mut statement = self.connection.prepare(
             "SELECT m.channel_id, COUNT(*),
-                    SUM(m.mentions_everyone OR EXISTS (SELECT 1 FROM message_mentions mm
-                        WHERE mm.message_id = m.id AND mm.user_id = ?1))
+                    SUM(NOT m.mentions_everyone AND EXISTS (SELECT 1 FROM message_mentions mm
+                        WHERE mm.message_id = m.id AND mm.user_id = ?1)),
+                    SUM(m.mentions_everyone)
              FROM messages m
              LEFT JOIN read_states r ON r.user_id = ?1 AND r.channel_id = m.channel_id
              WHERE m.author_id != ?1 AND m.id > ?2
@@ -274,14 +276,16 @@ impl ReadStateStore for SqliteStore {
                 row.get::<_, i64>(0)?,
                 row.get::<_, i64>(1)?,
                 row.get::<_, i64>(2)?,
+                row.get::<_, i64>(3)?,
             ))
         })?;
         rows.map(|row| {
-            let (channel, count, mentions) = row?;
+            let (channel, count, mentions, everyone) = row?;
             Ok(UnreadCount {
                 channel_id: id_from_sql(channel)?,
                 count: decode(u64::try_from(count))?,
                 mentions: decode(u64::try_from(mentions))?,
+                everyone_mentions: decode(u64::try_from(everyone))?,
             })
         })
         .collect()

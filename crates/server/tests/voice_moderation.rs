@@ -213,6 +213,7 @@ async fn member_moved_into_a_reserved_channel_is_a_guest_until_leaving() {
         .member
         .request(ClientMessage::JoinVoice {
             channel_id: reserved,
+            self_voice: disvoice_protocol::SelfVoice::Open,
         })
         .await;
     assert_eq!(back, Err(ErrorCode::NotFound));
@@ -226,9 +227,12 @@ async fn removal_keeps_the_user_connected_and_members_are_refused() {
     let lobby = server.lobby;
     let mut bob = Member::connect(&server, "bob").await;
     let bob_id = bob.user_id;
-    bob.request(ClientMessage::JoinVoice { channel_id: lobby })
-        .await
-        .unwrap();
+    bob.request(ClientMessage::JoinVoice {
+        channel_id: lobby,
+        self_voice: disvoice_protocol::SelfVoice::Open,
+    })
+    .await
+    .unwrap();
     let mut carol = Member::connect(&server, "carol").await;
 
     for order in [
@@ -258,6 +262,7 @@ async fn removal_keeps_the_user_connected_and_members_are_refused() {
     let left = ServerMessage::VoiceLeft {
         user_id: bob_id,
         channel_id: lobby,
+        reason: disvoice_protocol::VoiceLeaveReason::Removed,
     };
     bob.expect(|message| *message == left).await;
     carol.expect(|message| *message == left).await;
@@ -283,9 +288,12 @@ async fn impossible_moderation_targets_are_refused() {
     let (server, _admin_client, mut admin) = start_with_connected_admin().await;
     let lobby = server.lobby;
     let mut bob = Member::connect(&server, "bob").await;
-    bob.request(ClientMessage::JoinVoice { channel_id: lobby })
-        .await
-        .unwrap();
+    bob.request(ClientMessage::JoinVoice {
+        channel_id: lobby,
+        self_voice: disvoice_protocol::SelfVoice::Open,
+    })
+    .await
+    .unwrap();
     let same_channel = ClientMessage::MoveVoice {
         user_id: bob.user_id,
         channel_id: lobby,
@@ -314,9 +322,12 @@ async fn an_admin_can_mute_another_admin() {
         .set_role(bob_id, Role::Admin)
         .await
         .unwrap();
-    bob.request(ClientMessage::JoinVoice { channel_id: lobby })
-        .await
-        .unwrap();
+    bob.request(ClientMessage::JoinVoice {
+        channel_id: lobby,
+        self_voice: disvoice_protocol::SelfVoice::Open,
+    })
+    .await
+    .unwrap();
     admin
         .request(mute(bob_id, ServerMute::Muted))
         .await
@@ -358,9 +369,12 @@ async fn an_offline_user_is_muted_and_comes_back_muted() {
     watcher.expect(|message| *message == changed).await;
 
     let mut bob = Member::connect_as(&server, bob_client.twin(), "bob").await;
-    bob.request(ClientMessage::JoinVoice { channel_id: lobby })
-        .await
-        .unwrap();
+    bob.request(ClientMessage::JoinVoice {
+        channel_id: lobby,
+        self_voice: disvoice_protocol::SelfVoice::Open,
+    })
+    .await
+    .unwrap();
     let joined = watcher
         .expect(|message| matches!(message, ServerMessage::VoiceJoined { user_id, .. } if *user_id == bob_id))
         .await;

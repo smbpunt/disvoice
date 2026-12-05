@@ -10,10 +10,10 @@ use std::time::Duration;
 
 use common::Client;
 use disvoice_protocol::{
-    BanDuration, Bitrate, ChannelId, ClientMessage, ErrorCode, MessageBody, ServerMessage,
-    SpeakingState, UserId,
+    BanDuration, Bitrate, ClientMessage, ErrorCode, MessageBody, SelfVoice, ServerMessage,
+    SpeakingState, UserId, VoiceLeaveReason,
 };
-use voice_common::{Member, Speaker, VoiceServer, WAIT, converse, start, start_with_admin};
+use voice_common::{Member, Speaker, VoiceServer, WAIT, converse, left, start, start_with_admin};
 
 /// Délai laissé au client pour constater la fermeture de sa session
 /// WebRTC : bien moins que la perte d'ICE (une vingtaine de secondes), le
@@ -26,13 +26,6 @@ async fn start_with_connected_admin() -> (VoiceServer, Member) {
     let server = start_with_admin(&client).await;
     let admin = Member::connect_as(&server, client, "chef").await;
     (server, admin)
-}
-
-fn left(user_id: UserId, channel_id: ChannelId) -> ServerMessage {
-    ServerMessage::VoiceLeft {
-        user_id,
-        channel_id,
-    }
 }
 
 /// Prochain `voice_left` reçu.
@@ -65,7 +58,8 @@ async fn deleting_an_occupied_voice_channel_empties_it() {
     let first = next_departure(&mut watcher).await;
     let second = next_departure(&mut watcher).await;
     let (alice_id, bob_id) = (alice.member.user_id, bob.member.user_id);
-    let (alice_left, bob_left) = (left(alice_id, lobby), left(bob_id, lobby));
+    let deleted = VoiceLeaveReason::Deleted;
+    let (alice_left, bob_left) = (left(alice_id, lobby, deleted), left(bob_id, lobby, deleted));
     assert!(
         (first == alice_left && second == bob_left) || (first == bob_left && second == alice_left),
         "départs reçus : {first:?}, {second:?}"
@@ -77,7 +71,7 @@ async fn deleting_an_occupied_voice_channel_empties_it() {
             .member
             .expect(|message| matches!(message, ServerMessage::VoiceLeft { user_id, .. } if *user_id == me))
             .await;
-        assert_eq!(own, left(me, lobby));
+        assert_eq!(own, left(me, lobby, deleted));
         // Plus de place dans le vocal côté serveur…
         let speaking = ClientMessage::SetSpeaking {
             state: SpeakingState::Speaking,
@@ -95,7 +89,9 @@ async fn deleting_an_occupied_voice_channel_empties_it() {
     assert_eq!(presence_seen_by(&server, "carole").await, 0);
 }
 
-/// L'expulsion et le bannissement font quitter le vocal (`voice_left`).
+/// L'expulsion et le bannissement font quitter le vocal (F136) : le
+/// `voice_left` porte sa raison et part avant `user_disconnected`, pour
+/// les témoins comme pour la cible, qui le reçoit avant `disconnected`.
 #[tokio::test]
 async fn kicked_or_banned_users_leave_voice() {
     let (server, mut admin) = start_with_connected_admin().await;
@@ -104,21 +100,58 @@ async fn kicked_or_banned_users_leave_voice() {
     let mut alice = Member::connect(&server, "alice").await;
     let mut bob = Member::connect(&server, "bob").await;
     for member in [&mut alice, &mut bob] {
-        let join = ClientMessage::JoinVoice { channel_id: lobby };
+        let join = ClientMessage::JoinVoice {
+            channel_id: lobby,
+            self_voice: SelfVoice::Open,
+        };
         member.request(join).await.unwrap();
     }
     assert_eq!(presence_seen_by(&server, "carole").await, 2);
 
     admin.connection.kick(alice.user_id).await.unwrap();
+    let kicked = left(alice.user_id, lobby, VoiceLeaveReason::Kicked);
     assert_eq!(
-        next_departure(&mut watcher).await,
-        left(alice.user_id, lobby)
+        departure_then_gone(&mut watcher, alice.user_id).await,
+        kicked
     );
+    assert_eq!(own_departure_then_end(&mut alice).await, kicked);
 
     let ban = BanDuration::Permanent;
     admin.connection.ban(bob.user_id, ban).await.unwrap();
-    assert_eq!(next_departure(&mut watcher).await, left(bob.user_id, lobby));
+    let banned = left(bob.user_id, lobby, VoiceLeaveReason::Banned);
+    assert_eq!(departure_then_gone(&mut watcher, bob.user_id).await, banned);
+    assert_eq!(own_departure_then_end(&mut bob).await, banned);
     assert_eq!(presence_seen_by(&server, "dave").await, 0);
+}
+
+/// Premier message reçu sur le départ de `user` : son `voice_left`, que
+/// `user_disconnected` doit suivre.
+async fn departure_then_gone(watcher: &mut Member, user: UserId) -> ServerMessage {
+    let about = |message: &ServerMessage| {
+        matches!(message,
+            ServerMessage::VoiceLeft { user_id, .. } | ServerMessage::UserDisconnected { user_id }
+                if *user_id == user)
+    };
+    let first = watcher.expect(about).await;
+    let then = watcher.expect(about).await;
+    assert_eq!(then, ServerMessage::UserDisconnected { user_id: user });
+    first
+}
+
+/// Côté cible : son propre `voice_left`, puis `disconnected`.
+async fn own_departure_then_end(target: &mut Member) -> ServerMessage {
+    let me = target.user_id;
+    let ending = |message: &ServerMessage| {
+        matches!(message, ServerMessage::VoiceLeft { user_id, .. } if *user_id == me)
+            || matches!(message, ServerMessage::Disconnected { .. })
+    };
+    let first = target.expect(ending).await;
+    let then = target.expect(ending).await;
+    assert!(
+        matches!(then, ServerMessage::Disconnected { .. }),
+        "{then:?}"
+    );
+    first
 }
 
 /// F26 de bout en bout : un client en vocal voit le débit réglé par un

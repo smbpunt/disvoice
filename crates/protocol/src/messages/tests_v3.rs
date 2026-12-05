@@ -63,21 +63,3 @@ fn moderation_and_share_shapes() {
         json!({"code": "share_limit_reached"})
     );
 }
-
-#[test]
-fn unread_counts_mentions_apart() {
-    let unread = UnreadCount {
-        channel_id: ChannelId::new(2).unwrap(),
-        count: 5,
-        mentions: 2,
-    };
-    assert_eq!(
-        serde_json::to_value(unread).unwrap(),
-        json!({"channel_id": 2, "count": 5, "mentions": 2})
-    );
-}
-
-#[test]
-fn version_is_three() {
-    assert_eq!(PROTOCOL_VERSION, 3);
-}

@@ -153,6 +153,7 @@ mod tests {
                     user_id: UserId::new(1).unwrap(),
                     channel_id,
                     server_mute: ServerMute::Unmuted,
+                    self_voice: disvoice_protocol::SelfVoice::Open,
                 })
                 .to_vec(),
             shares: channels
@@ -168,6 +169,7 @@ mod tests {
                     channel_id,
                     count: 1,
                     mentions: 0,
+                    everyone_mentions: 0,
                 })
                 .to_vec(),
         }
@@ -190,6 +192,7 @@ mod tests {
                 channel_id: public,
                 count: 1,
                 mentions: 0,
+                everyone_mentions: 0,
             }]
         );
         let admin = snapshot(viewer(Role::Admin), view());

@@ -4,12 +4,12 @@
 use std::net::IpAddr;
 
 use disvoice_protocol::{
-    ChannelId, ErrorCode, IceCandidateLine, SessionDescription, SpeakingState, UserId,
-    VideoBitrate, VoiceState,
+    ChannelId, ErrorCode, IceCandidateLine, SelfVoice, SessionDescription, SpeakingState, UserId,
+    VideoBitrate, VoiceLeaveReason, VoiceState,
 };
 use tokio::sync::{mpsc, oneshot};
 
-use super::orders::{Moderation, ShareOrder, VoiceSnapshot};
+use super::orders::{Eviction, Moderation, SeatChange, ShareOrder, VoiceSnapshot};
 use super::presence::Participant;
 use super::screen::ScreenHandle;
 
@@ -18,17 +18,9 @@ pub(super) type Reply = oneshot::Sender<Result<(), ErrorCode>>;
 
 /// Commande passée à la tâche du vocal.
 pub(super) enum Command {
-    Join {
-        who: Participant,
-        channel: ChannelId,
+    Seat {
+        change: SeatChange,
         reply: Reply,
-    },
-    Leave {
-        user: UserId,
-        reply: Reply,
-    },
-    Disconnect {
-        who: Participant,
     },
     Offer {
         who: Participant,
@@ -49,10 +41,6 @@ pub(super) enum Command {
     Speaking {
         who: Participant,
         state: SpeakingState,
-        reply: Reply,
-    },
-    Evict {
-        seats: Vec<VoiceState>,
         reply: Reply,
     },
     Snapshot {
@@ -85,38 +73,65 @@ pub(crate) struct VoiceHandle {
 }
 
 impl VoiceHandle {
-    /// `who` rejoint le canal vocal `channel` (déjà vérifié) ; il quitte
-    /// le précédent. `voice_joined` (et `voice_left`) diffusés.
-    pub(crate) async fn join(&self, who: Participant, channel: ChannelId) -> Result<(), ErrorCode> {
-        self.request(|reply| Command::Join {
-            who,
-            channel,
-            reply,
-        })
-        .await
+    /// `who` rejoint le canal vocal `channel` (déjà vérifié) avec son état
+    /// micro/casque ; il quitte le précédent. `voice_joined` (et
+    /// `voice_left`) diffusés.
+    pub(crate) async fn join(
+        &self,
+        who: Participant,
+        channel: ChannelId,
+        self_voice: SelfVoice,
+    ) -> Result<(), ErrorCode> {
+        self.seat(SeatChange::Join(who, channel, self_voice)).await
     }
 
-    /// `user` quitte le vocal, quelle que soit sa session : requête
-    /// `leave_voice`, ou `join_voice` vers un canal supprimé entre-temps.
-    /// (L'expulsion et le bannissement passent par `disconnect`, en fin de
-    /// session.)
-    pub(crate) async fn leave(&self, user: UserId) -> Result<(), ErrorCode> {
-        self.request(|reply| Command::Leave { user, reply }).await
+    /// `user` quitte le vocal pour cette raison, quelle que soit sa
+    /// session : requête `leave_voice`, `join_voice` vers un canal supprimé
+    /// ou réservé entre-temps, expulsion ou bannissement. La réponse arrive
+    /// une fois `voice_left` remis au registre : l'appelant peut ensuite
+    /// annoncer la déconnexion (`user_disconnected`).
+    pub(crate) async fn leave(
+        &self,
+        user: UserId,
+        reason: VoiceLeaveReason,
+    ) -> Result<(), ErrorCode> {
+        self.seat(SeatChange::Leave(user, reason)).await
     }
 
     /// Fin d'une session : l'utilisateur quitte le vocal si sa place
-    /// appartient à cette session.
-    pub(crate) async fn disconnect(&self, who: Participant) -> Result<(), VoiceClosed> {
-        let command = Command::Disconnect { who };
-        self.commands.send(command).await.map_err(|_| VoiceClosed)
+    /// appartient à cette session. La réponse arrive une fois `voice_left`
+    /// remis au registre, avant que la session n'en sorte.
+    pub(crate) async fn disconnect(
+        &self,
+        who: Participant,
+        reason: VoiceLeaveReason,
+    ) -> Result<(), VoiceClosed> {
+        // Pas d'erreur journalisée : à l'arrêt du serveur, la tâche du
+        // vocal peut s'arrêter avant les sessions.
+        let (reply, response) = oneshot::channel();
+        let change = SeatChange::Disconnect(who, reason);
+        let command = Command::Seat { change, reply };
+        self.commands.send(command).await.map_err(|_| VoiceClosed)?;
+        // Une fin de session est toujours acceptée par le relais.
+        let _accepted = response.await.map_err(|_| VoiceClosed)?;
+        Ok(())
+    }
+
+    /// `set_self_voice` (F140) ; hors du vocal, `invalid_state`.
+    pub(crate) async fn set_self_voice(
+        &self,
+        who: Participant,
+        state: SelfVoice,
+    ) -> Result<(), ErrorCode> {
+        self.seat(SeatChange::SetSelfVoice(who, state)).await
     }
 
     /// Libère ces places (canal supprimé, devenu réservé, rôle perdu) :
-    /// leurs occupants quittent le canal (`voice_left`). La réponse arrive
-    /// une fois les départs remis au registre, avant toute diffusion
-    /// ultérieure de l'appelant.
-    pub(crate) async fn evict(&self, seats: Vec<VoiceState>) -> Result<(), ErrorCode> {
-        self.request(|reply| Command::Evict { seats, reply }).await
+    /// leurs occupants quittent le canal (`voice_left`, avec la raison de
+    /// chacune). La réponse arrive une fois les départs remis au registre,
+    /// avant toute diffusion ultérieure de l'appelant.
+    pub(crate) async fn evict(&self, evictions: Vec<Eviction>) -> Result<(), ErrorCode> {
+        self.seat(SeatChange::Evict(evictions)).await
     }
 
     /// Offre SDP du client pour sa session `screen` (F117, F120) ; rend la
@@ -229,6 +244,10 @@ impl VoiceHandle {
     /// Demande sur les partages, droits déjà vérifiés (F118, F120, F124).
     pub(crate) async fn share(&self, order: ShareOrder) -> Result<(), ErrorCode> {
         self.request(|reply| Command::Share { order, reply }).await
+    }
+
+    async fn seat(&self, change: SeatChange) -> Result<(), ErrorCode> {
+        self.request(|reply| Command::Seat { change, reply }).await
     }
 
     async fn request(&self, command: impl FnOnce(Reply) -> Command) -> Result<(), ErrorCode> {

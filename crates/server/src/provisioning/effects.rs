@@ -74,11 +74,7 @@ async fn disconnect_banned(context: &Context, bans: Vec<BanEntry>) -> Result<(),
         }
         if let Some(user) = user_of(context, ban.public_key).await? {
             let reason = DisconnectReason::Banned { expiry: ban.expiry };
-            context
-                .hub
-                .disconnect(user, reason)
-                .await
-                .map_err(internal)?;
+            crate::moderation::expel(context, user, reason).await?;
         }
     }
     Ok(())

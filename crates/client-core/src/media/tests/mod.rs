@@ -100,7 +100,11 @@ impl Peer {
             quality: ShareQuality::default(),
             _dir: dir,
         };
-        peer.request(ClientMessage::JoinVoice { channel_id }).await;
+        peer.request(ClientMessage::JoinVoice {
+            channel_id,
+            self_voice: disvoice_protocol::SelfVoice::Open,
+        })
+        .await;
         peer
     }
 

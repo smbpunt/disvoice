@@ -5,7 +5,9 @@ use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use disvoice_protocol::{ClientFrame, ClientMessage, ErrorCode, ServerMessage, UserId};
+use disvoice_protocol::{
+    ClientFrame, ClientMessage, ErrorCode, ServerMessage, UserId, VoiceLeaveReason,
+};
 use tokio::net::TcpStream;
 
 use super::Context;
@@ -110,6 +112,7 @@ fn touches_config(message: &ClientMessage) -> bool {
         | ClientMessage::PlanConfig { .. }
         | ClientMessage::JoinVoice { .. }
         | ClientMessage::LeaveVoice
+        | ClientMessage::SetSelfVoice { .. }
         | ClientMessage::SdpOffer { .. }
         | ClientMessage::SdpAnswer { .. }
         | ClientMessage::IceCandidate { .. }
@@ -195,7 +198,17 @@ async fn serve(context: &Context, ws: &mut Ws, mut session: Authenticated) {
             }
         }
     }
-    let _ = context.voice.disconnect(caller.participant()).await;
+    end(context, caller, &session).await;
+}
+
+/// Fin d'une session : `voice_left` (`disconnected`) part avant
+/// `user_disconnected`.
+async fn end(context: &Context, caller: Caller, session: &Authenticated) {
+    let _ = context
+        .voice
+        .disconnect(caller.participant(), VoiceLeaveReason::Disconnected)
+        .await;
+    let user_id = session.user.user_id;
     let _ = context.hub.leave(user_id, session.serial).await;
     tracing::info!(
         "{} déconnecté (utilisateur {user_id})",

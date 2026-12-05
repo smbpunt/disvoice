@@ -17,7 +17,7 @@ use std::net::IpAddr;
 use std::sync::Arc;
 
 use disvoice_protocol::{
-    ChannelId, ClientMessage, MediaSession, ServerMessage, SessionDescription, UserId,
+    ChannelId, ClientMessage, MediaSession, SelfVoice, ServerMessage, SessionDescription, UserId,
 };
 use str0m::media::Mid;
 use tokio::net::UdpSocket;
@@ -111,6 +111,9 @@ impl VoiceSession {
         connection
             .send(ClientMessage::JoinVoice {
                 channel_id: channel,
+                // En attendant T38, qui enverra l'état réel du micro et du
+                // casque (F140).
+                self_voice: SelfVoice::Open,
             })
             .await?;
         let (session, offer) = Self::start(local_ip).await?;

@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 
 use disvoice_protocol::{
-    ChannelId, ChannelKind, ClientMessage, ErrorCode, RequestId, ServerMessage, UserId,
+    ChannelId, ChannelKind, ClientMessage, ErrorCode, RequestId, SelfVoice, ServerMessage, UserId,
 };
 use tokio::sync::broadcast;
 use tokio::time::{Instant, MissedTickBehavior};
@@ -317,6 +317,9 @@ impl Online<'_> {
             .connection
             .send(ClientMessage::JoinVoice {
                 channel_id: channel,
+                // En attendant T38, qui enverra l'état réel du micro et du
+                // casque (F140).
+                self_voice: SelfVoice::Open,
             })
             .await?;
         self.pending.insert(join, Pending::Join(channel));

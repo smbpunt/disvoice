@@ -131,6 +131,7 @@ fn position(received: &[ServerMessage], wanted: &ServerMessage) -> usize {
 fn seat(user_id: UserId, channel_id: ChannelId) -> VoiceState {
     VoiceState {
         server_mute: disvoice_protocol::ServerMute::Unmuted,
+        self_voice: disvoice_protocol::SelfVoice::Open,
         user_id,
         channel_id,
     }
@@ -148,6 +149,7 @@ async fn reserved_activity(setup: &mut Setup, deputy: &mut Connection) {
     chief.delete_message(gone.id).await.unwrap();
     let join = ClientMessage::JoinVoice {
         channel_id: coulisses,
+        self_voice: disvoice_protocol::SelfVoice::Open,
     };
     assert_eq!(ask(chief, join).await.0, Ok(()));
     let speaking = ClientMessage::SetSpeaking {
@@ -199,6 +201,7 @@ async fn a_member_receives_nothing_from_a_reserved_channel() {
     assert_eq!(rejection(member.delete_message(kept).await), not_found);
     let join = ClientMessage::JoinVoice {
         channel_id: setup.coulisses,
+        self_voice: disvoice_protocol::SelfVoice::Open,
     };
     let (answer, during) = ask(&mut member, join).await;
     assert_eq!(answer, Err(not_found));
@@ -221,6 +224,7 @@ async fn a_member_receives_nothing_from_a_reserved_channel() {
         mentions: 0,
         channel_id: secret,
         count: 1,
+        everyone_mentions: 0,
     };
     assert!(server.unread.contains(&unread), "{:?}", server.unread);
     setup.server.shutdown().await;
@@ -237,7 +241,10 @@ async fn promotion_and_demotion_are_followed_at_runtime() {
     let member_id = member.welcome().user_id;
     let chief_id = setup.chief.welcome().user_id;
     post(&mut setup.chief, setup.secret, "avant la promotion").await;
-    let join = |channel_id| ClientMessage::JoinVoice { channel_id };
+    let join = |channel_id| ClientMessage::JoinVoice {
+        channel_id,
+        self_voice: disvoice_protocol::SelfVoice::Open,
+    };
     assert_eq!(ask(&mut setup.chief, join(setup.coulisses)).await.0, Ok(()));
 
     setup.chief.set_role(member_id, Role::Admin).await.unwrap();
@@ -257,6 +264,7 @@ async fn promotion_and_demotion_are_followed_at_runtime() {
         mentions: 0,
         channel_id: setup.secret,
         count: 1,
+        everyone_mentions: 0,
     };
     assert!(server.unread.contains(&unread), "{:?}", server.unread);
     assert_eq!(ask(&mut member, join(setup.coulisses)).await.0, Ok(()));
@@ -267,15 +275,22 @@ async fn promotion_and_demotion_are_followed_at_runtime() {
         user_id: member_id,
         role: Role::Member,
     };
-    // Après sa rétrogradation, plus rien du canal réservé (pas même son
-    // propre départ : l'état complet suivant ne le montre plus).
-    let after = position(&received, &demoted) + 1;
-    setup.assert_hidden(&received[after..received.len() - 1]);
-    setup.assert_snapshot_hidden(refreshed(&received));
+    // Après sa rétrogradation, plus rien du canal réservé, sauf son propre
+    // départ (`restricted`, F136) : l'état complet suivant ne le montre plus.
     let left = ServerMessage::VoiceLeft {
         user_id: member_id,
         channel_id: setup.coulisses,
+        reason: disvoice_protocol::VoiceLeaveReason::Restricted,
     };
+    let after = position(&received, &demoted) + 1;
+    let others: Vec<ServerMessage> = received[after..received.len() - 1]
+        .iter()
+        .filter(|message| **message != left)
+        .cloned()
+        .collect();
+    assert!(received.contains(&left), "{received:?}");
+    setup.assert_hidden(&others);
+    setup.assert_snapshot_hidden(refreshed(&received));
     collect_until(&mut setup.chief, |message| *message == left).await;
     let (answer, _) = ask(&mut member, join(setup.coulisses)).await;
     assert_eq!(answer, Err(ErrorCode::NotFound));
@@ -299,7 +314,10 @@ async fn a_channel_made_reserved_then_public_at_runtime() {
     let mut bob = setup.connect(&Client::new(), "bob").await;
     let alice_id = alice.welcome().user_id;
     let (salon, public) = (setup.salon, setup.public);
-    let join = ClientMessage::JoinVoice { channel_id: salon };
+    let join = ClientMessage::JoinVoice {
+        channel_id: salon,
+        self_voice: disvoice_protocol::SelfVoice::Open,
+    };
     assert_eq!(ask(&mut alice, join.clone()).await.0, Ok(()));
 
     let chief = &mut setup.chief;
@@ -310,6 +328,7 @@ async fn a_channel_made_reserved_then_public_at_runtime() {
     let left = ServerMessage::VoiceLeft {
         user_id: alice_id,
         channel_id: salon,
+        reason: disvoice_protocol::VoiceLeaveReason::Restricted,
     };
     collect_until(chief, |message| *message == left).await;
     for member in [&mut alice, &mut bob] {
@@ -339,6 +358,7 @@ async fn a_channel_made_reserved_then_public_at_runtime() {
         mentions: 0,
         channel_id: public,
         count: 2,
+        everyone_mentions: 0,
     };
     assert!(server.unread.contains(&unread), "{:?}", server.unread);
     let page = alice.fetch_history(public, None).await.unwrap();

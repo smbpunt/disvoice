@@ -34,6 +34,9 @@ use super::shares::Shares;
 pub(crate) enum Notice {
     /// Aux connectés qui voient ce canal (F12, F25, F74).
     Channel(ChannelId, ServerMessage),
+    /// Départ du vocal de cet utilisateur : aux connectés qui voient ce
+    /// canal, et à lui une seule fois même s'il ne le voit plus (F136).
+    Departure(ChannelId, UserId, ServerMessage),
     /// À un seul utilisateur.
     To(UserId, ServerMessage),
     /// À tous les connectés.
