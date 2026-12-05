@@ -182,7 +182,16 @@ impl Engine {
         self.model.audio_stopped();
         self.bridge = VoiceBridge::new(voice);
         let previous = std::mem::replace(&mut self.manager, manager);
+        // Relus une fois les dernières écritures de l'ancien gestionnaire
+        // faites, avant toute connexion du nouveau.
         previous.shutdown().await;
+        let dir = self.data_dir.clone();
+        let passwords = match tokio::task::spawn_blocking(move || super::load_passwords(&dir)).await
+        {
+            Ok(passwords) => passwords,
+            Err(error) => return self.import_failed(error.to_string()),
+        };
+        self.manager.keep_passwords(passwords);
         self.identity = identity;
         let commands = self
             .model

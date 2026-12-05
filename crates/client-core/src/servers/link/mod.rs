@@ -9,7 +9,7 @@ mod voice;
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::{ChannelId, ClientMessage, ServerMessage};
+use disvoice_protocol::{ChannelId, ClientMessage, ServerAccess, ServerMessage, ServerPassword};
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 
@@ -76,6 +76,9 @@ pub(crate) enum LinkEvent {
     },
     Message(ServerMessage),
     Voice(VoiceStatus),
+    /// `set_server_password` de ce client accepté (F133) : la connexion
+    /// envoie désormais ce mot de passe (`None` : serveur public).
+    PasswordSet(Option<ServerPassword>),
 }
 
 /// Dépendances communes à toutes les connexions.
@@ -257,6 +260,22 @@ impl Link {
     fn emit(&self, event: LinkEvent) {
         // Gestionnaire fermé : plus personne n'écoute.
         let _ = self.shared.events.send((self.id, event));
+    }
+
+    /// Accès du serveur lu à la connexion ou annoncé : un serveur public ne
+    /// reçoit plus de mot de passe, ni maintenant ni aux reconnexions
+    /// (F132).
+    fn follow_access(&mut self, access: ServerAccess) {
+        if access == ServerAccess::Public {
+            self.request.password = None;
+        }
+    }
+
+    /// `set_server_password` de ce client accepté (F133) : le nouveau mot
+    /// de passe sert aux reconnexions, et le gestionnaire le garde.
+    fn password_set(&mut self, password: Option<ServerPassword>) {
+        self.request.password = password.clone();
+        self.emit(LinkEvent::PasswordSet(password));
     }
 
     /// Le canal vocal de ce serveur est-il le canal actif (F07) ?

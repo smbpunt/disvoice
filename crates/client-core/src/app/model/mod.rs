@@ -161,7 +161,8 @@ impl AppModel {
     }
 
     /// Connexions à ouvrir au lancement : tous les serveurs enregistrés,
-    /// sans mot de passe (il est redemandé si le serveur l'exige).
+    /// sans mot de passe saisi ; le gestionnaire envoie celui gardé (F130),
+    /// et il est redemandé si le serveur le refuse (F131).
     pub(crate) fn start(&self) -> Vec<Command> {
         self.saved
             .iter()

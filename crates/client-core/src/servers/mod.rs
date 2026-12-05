@@ -15,6 +15,7 @@ mod backoff;
 mod events;
 mod link;
 mod options;
+mod passwords;
 mod policy;
 mod recovery;
 mod reserved;
@@ -33,6 +34,7 @@ use crate::connection::ConnectRequest;
 use crate::fingerprint::Fingerprint;
 use crate::identity::Identity;
 use crate::known_servers::KnownServers;
+use crate::passwords::PasswordEvent;
 use crate::state::ServerState;
 pub use backoff::{Jitter, ReconnectPolicy, SystemJitter};
 pub use events::{
@@ -60,8 +62,9 @@ pub struct AlreadyAdded(pub ServerId);
 /// Serveur ajouté et ce qu'on en sait.
 struct Entry {
     address: ServerAddress,
-    /// Ce qu'a saisi l'utilisateur, mot de passe compris : de quoi relancer
-    /// la connexion (nouveau mot de passe, nouveau certificat accepté).
+    /// Ce qu'a saisi l'utilisateur, mot de passe (saisi ou gardé) compris :
+    /// de quoi relancer la connexion (nouveau mot de passe, nouveau
+    /// certificat accepté).
     request: ConnectRequest,
     /// Empreinte d'un lien d'invitation, épinglée tant que le serveur n'a
     /// pas d'empreinte enregistrée (F107).
@@ -78,6 +81,8 @@ struct Entry {
 pub struct ServerManager {
     shared: LinkShared,
     known: KnownServers,
+    /// Mots de passe gardés (F130) ; `None` : aucun n'est gardé.
+    passwords: Option<passwords::PasswordStore>,
     servers: BTreeMap<ServerId, Entry>,
     events: mpsc::UnboundedReceiver<(ServerId, LinkEvent)>,
     voice: VoiceTarget,
@@ -111,6 +116,7 @@ impl ServerManager {
         let manager = Self {
             shared,
             known,
+            passwords: None,
             servers: BTreeMap::new(),
             events,
             voice: VoiceTarget::default(),
@@ -124,8 +130,9 @@ impl ServerManager {
         (manager, io)
     }
 
-    /// Ajoute un serveur et commence à s'y connecter (F01). Le mot de passe
-    /// éventuel reste en mémoire pour les reconnexions.
+    /// Ajoute un serveur et commence à s'y connecter (F01). Sans mot de
+    /// passe saisi, celui gardé est envoyé (F130) ; il reste en mémoire pour
+    /// les reconnexions.
     pub fn add_server(&mut self, request: ConnectRequest) -> Result<ServerId, AlreadyAdded> {
         self.add_server_pinned(request, None)
     }
@@ -136,11 +143,14 @@ impl ServerManager {
     /// pour cette adresse passe avant : jamais remplacée en silence.
     pub fn add_server_pinned(
         &mut self,
-        request: ConnectRequest,
+        mut request: ConnectRequest,
         invite_pin: Option<Fingerprint>,
     ) -> Result<ServerId, AlreadyAdded> {
         if let Some(id) = self.find(&request.address) {
             return Err(AlreadyAdded(id));
+        }
+        if request.password.is_none() {
+            request.password = self.kept_password(&request.address);
         }
         let id = ServerId(self.next_id);
         self.next_id += 1;
@@ -161,12 +171,16 @@ impl ServerManager {
         Ok(id)
     }
 
-    /// Se déconnecte d'un serveur et l'oublie ; `false` s'il était inconnu.
+    /// Se déconnecte d'un serveur et l'oublie, mot de passe gardé compris
+    /// (F132) ; `false` s'il était inconnu.
     pub async fn remove_server(&mut self, id: ServerId) -> bool {
         let Some(entry) = self.servers.remove(&id) else {
             return false;
         };
         entry.link.stop().await;
+        if let Some(store) = self.passwords.as_mut() {
+            store.apply(&entry.address, PasswordEvent::Removed);
+        }
         self.voice.lost(id);
         self.publish_active();
         true
@@ -300,15 +314,21 @@ impl ServerManager {
         }
     }
 
-    /// Ferme toutes les connexions.
+    /// Ferme toutes les connexions, et attend l'écriture des mots de passe
+    /// gardés.
     pub async fn shutdown(mut self) {
         for (_, entry) in std::mem::take(&mut self.servers) {
             entry.link.stop().await;
         }
+        if let Some(store) = self.passwords.take() {
+            store.close().await;
+        }
     }
 
-    /// Applique un événement de connexion ; `None` pour un serveur retiré.
+    /// Applique un événement de connexion ; `None` pour un serveur retiré
+    /// ou un événement sans intérêt pour l'application.
     async fn apply(&mut self, server: ServerId, event: LinkEvent) -> Option<ServerEventKind> {
+        self.track_password(server, &event);
         let entry = self.servers.get_mut(&server)?;
         let kind = match event {
             LinkEvent::Status(status) => {
@@ -341,39 +361,26 @@ impl ServerManager {
                 ServerEventKind::Message(message)
             }
             LinkEvent::Voice(status) => {
-                match &status {
-                    VoiceStatus::Left | VoiceStatus::Refused(..) => {
-                        self.voice.lost(server);
-                        self.publish_active();
-                    }
-                    // Le canal visé suit la session (déplacement par un admin).
-                    VoiceStatus::Joining(channel) | VoiceStatus::Connected(channel) => {
-                        self.voice.moved(server, *channel);
-                    }
-                    VoiceStatus::Interrupted(_) | VoiceStatus::Unreachable(_) => {}
-                }
+                self.voice_changed(server, &status);
                 ServerEventKind::Voice(status)
             }
+            LinkEvent::PasswordSet(_) => return None,
         };
         Some(kind)
     }
 
-    /// Épingle le certificat d'un serveur à sa première connexion.
-    async fn pin(&mut self, address: &ServerAddress, fingerprint: Fingerprint) {
-        if self.known.pinned(address).is_some() {
-            return;
-        }
-        self.known.trust(address, fingerprint);
-        self.save_known(address).await;
-    }
-
-    /// Enregistre les empreintes épinglées, hors de la tâche asynchrone.
-    async fn save_known(&self, address: &ServerAddress) {
-        let snapshot = self.known.clone();
-        match tokio::task::spawn_blocking(move || snapshot.save()).await {
-            Ok(Ok(())) => {}
-            Ok(Err(error)) => tracing::warn!("empreinte de {address} non enregistrée : {error}"),
-            Err(error) => tracing::warn!("empreinte de {address} non enregistrée : {error}"),
+    /// Suit le canal vocal actif d'après la session vocale d'un serveur.
+    fn voice_changed(&mut self, server: ServerId, status: &VoiceStatus) {
+        match status {
+            VoiceStatus::Left | VoiceStatus::Refused(..) => {
+                self.voice.lost(server);
+                self.publish_active();
+            }
+            // Le canal visé suit la session (déplacement par un admin).
+            VoiceStatus::Joining(channel) | VoiceStatus::Connected(channel) => {
+                self.voice.moved(server, *channel);
+            }
+            VoiceStatus::Interrupted(_) | VoiceStatus::Unreachable(_) => {}
         }
     }
 

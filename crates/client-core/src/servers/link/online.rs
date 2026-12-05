@@ -7,28 +7,20 @@ use std::collections::HashMap;
 use disvoice_protocol::{
     ChannelId, ChannelKind, ClientMessage, ErrorCode, RequestId, SelfVoice, ServerMessage, UserId,
 };
-use tokio::sync::{broadcast, oneshot};
+use tokio::sync::broadcast;
 use tokio::time::{Instant, MissedTickBehavior};
 
 use super::route::{Route, route};
 
+mod pending;
 mod rejoin;
 use super::voice::{LegEvent, LiveSession, Seat, VoiceLeg, is_unreachable, lost_status};
 use super::{Link, LinkCommand, LinkEvent};
 use crate::connection::{Connection, ConnectionError, Welcome};
-use crate::servers::events::{RequestError, ServerFrame, VoiceStatus};
+use crate::servers::events::{ServerFrame, VoiceStatus};
 use crate::servers::policy::{ConnectionStatus, Interruption};
 use crate::voice::VoiceSession;
-
-/// Requête envoyée dont on attend la réponse.
-enum Pending {
-    /// Requête du gestionnaire : la réponse lui revient.
-    Caller(oneshot::Sender<Result<(), RequestError>>),
-    /// `join_voice` vers ce canal.
-    Join(ChannelId),
-    /// Signalisation (offre, réponse SDP, départ) : seul un refus compte.
-    Signal,
-}
+use pending::Pending;
 
 /// Connexion établie et ce qui en dépend.
 struct Online<'a> {
@@ -91,6 +83,7 @@ impl Online<'_> {
                     known.id == channel && matches!(known.kind, ChannelKind::Voice { .. })
                 })
             });
+        self.link.follow_access(welcome.server.access);
         self.link.emit(LinkEvent::Welcome {
             welcome: Box::new(welcome),
             fingerprint,
@@ -165,6 +158,9 @@ impl Online<'_> {
             Route::Signal => self.signal(&message).await.map_err(lost),
             Route::Answer(..) | Route::Event => {
                 self.track_seat(&message).await.map_err(lost)?;
+                if let ServerMessage::ServerAccessChanged { access } = &message {
+                    self.link.follow_access(*access);
+                }
                 self.link.emit(LinkEvent::Message(message));
                 Ok(())
             }
@@ -220,31 +216,6 @@ impl Online<'_> {
         self.emit_voice(VoiceStatus::Left);
     }
 
-    /// Réponse du serveur à une requête envoyée.
-    async fn answered(
-        &mut self,
-        request_id: RequestId,
-        result: Result<(), ErrorCode>,
-    ) -> Result<(), ConnectionError> {
-        match (self.pending.remove(&request_id), result) {
-            (None, _) | (Some(Pending::Signal), Ok(())) => Ok(()),
-            (Some(Pending::Caller(reply)), result) => {
-                let _ = reply.send(result.map_err(RequestError::Rejected));
-                Ok(())
-            }
-            (Some(Pending::Join(_)), Ok(())) => Ok(()),
-            (Some(Pending::Join(channel)), Err(error)) => {
-                self.join_refused(channel, error).await;
-                Ok(())
-            }
-            (Some(Pending::Signal), Err(error)) => {
-                tracing::debug!("signalisation vocale refusée : {error:?}");
-                self.voice_lost().await;
-                Ok(())
-            }
-        }
-    }
-
     async fn on_command(&mut self, command: LinkCommand) -> Result<(), ConnectionError> {
         match command {
             LinkCommand::JoinVoice(channel) => {
@@ -267,8 +238,9 @@ impl Online<'_> {
                 }
             }
             LinkCommand::Request { message, reply } => {
+                let pending = Pending::for_request(&message, reply);
                 let request_id = self.connection.send(message).await?;
-                self.pending.insert(request_id, Pending::Caller(reply));
+                self.pending.insert(request_id, pending);
             }
             #[cfg(feature = "share")]
             LinkCommand::Signal { message, sent } => {
