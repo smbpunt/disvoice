@@ -344,8 +344,9 @@ impl Shortcuts {
 /// Ligne qui a déjà ce raccourci, autre que `line` (F145). L'écoute ouvre
 /// le push-to-talk quels que soient les modificateurs tenus : sa touche
 /// est donc prise pour tout raccourci sur la même touche, avec ou sans
-/// modificateurs, et un push-to-talk sur un modificateur (« Maj ») prend
-/// tout raccourci qui exige ce modificateur.
+/// modificateurs, dans les deux sens. Un push-to-talk sur un modificateur
+/// (« Ctrl ») ne prend pas les raccourcis qui l'exigent : ceux-ci ouvrent
+/// alors aussi le push-to-talk le temps de l'appui (choix assumé).
 #[cfg_attr(not(feature = "share"), allow(dead_code))]
 pub(crate) fn taken_by(
     line: ShortcutLine,
@@ -357,29 +358,15 @@ pub(crate) fn taken_by(
     ShortcutLine::ALL.into_iter().find(|other| {
         *other != line
             && match (line, other) {
-                (_, ShortcutLine::PushToTalk) => {
-                    push_to_talk.is_some_and(|ptt| opens_push_to_talk(ptt, key, modifiers))
-                }
+                (_, ShortcutLine::PushToTalk) => push_to_talk == Some(key),
                 (ShortcutLine::PushToTalk, ShortcutLine::Toggle(action)) => shortcuts
                     .get(*action)
-                    .is_some_and(|taken| opens_push_to_talk(key, taken.key(), taken.modifiers())),
+                    .is_some_and(|taken| taken.key() == key),
                 (ShortcutLine::Toggle(_), ShortcutLine::Toggle(action)) => shortcuts
                     .get(*action)
                     .is_some_and(|taken| taken.key() == key && taken.modifiers() == modifiers),
             }
     })
-}
-
-/// Appuyer le raccourci (`key` avec `modifiers`) ouvre-t-il aussi le
-/// push-to-talk posé sur `push_to_talk` ?
-fn opens_push_to_talk(
-    push_to_talk: &InputBinding,
-    key: &InputBinding,
-    modifiers: Modifiers,
-) -> bool {
-    push_to_talk == key
-        || matches!(push_to_talk, InputBinding::Key(name)
-            if ModifierKey::of_key_name(name).is_some_and(|modifier| modifiers.contains(modifier)))
 }
 
 /// Refus d'un raccourci déjà pris (F145).
