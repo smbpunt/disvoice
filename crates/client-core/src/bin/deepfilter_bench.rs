@@ -123,6 +123,27 @@ fn formant(f: f32, center: f32, width: f32) -> f32 {
     1.0 / (1.0 + d * d)
 }
 
+/// Valeur efficace de sortie sous laquelle la sortie est tenue pour nulle
+/// (-180 dBFS) : en dessous, un rapport d'entrée sur sortie mesure ce
+/// plancher et non le réducteur.
+const SILENT_OUTPUT_RMS: f32 = 1e-9;
+
+/// Baisse d'un bruit, en dB ; `None` si la sortie est nulle, le rapport
+/// n'ayant alors pas de sens.
+fn white_noise_reduction_db(input_rms: f32, output_rms: f32) -> Option<f64> {
+    (output_rms >= SILENT_OUTPUT_RMS).then(|| 20.0 * f64::from(input_rms / output_rms).log10())
+}
+
+/// Bruit blanc seul pendant 20 s : valeur efficace de sortie (hors première
+/// seconde), baisse en dB et échantillons invalides.
+fn white_noise_pass(filter: &mut DeepFilter) -> (f32, Option<f64>, usize) {
+    let white = white_noise(0.05, 20 * RATE, 6);
+    let reduced = run(filter, &white);
+    let output_rms = rms(&reduced.output[RATE..]);
+    let reduction_db = white_noise_reduction_db(rms(&white[RATE..]), output_rms);
+    (output_rms, reduction_db, reduced.invalid)
+}
+
 fn rms(samples: &[f32]) -> f32 {
     let energy: f64 = samples.iter().map(|&x| f64::from(x).powi(2)).sum();
     (energy / samples.len().max(1) as f64).sqrt() as f32
@@ -259,10 +280,7 @@ fn measure(options: &Options) -> Result<Value> {
     let silence = run(&mut filter, &vec![0.0; options.silence_seconds * RATE]);
     let resumed = run(&mut filter, &noisy[..10 * RATE]);
 
-    let white = white_noise(0.05, 20 * RATE, 6);
-    let reduced = run(&mut filter, &white);
-    let reduction_db =
-        20.0 * f64::from(rms(&white[RATE..]) / rms(&reduced.output[RATE..]).max(1e-12)).log10();
+    let (white_out_rms, reduction_db, white_invalid) = white_noise_pass(&mut filter);
 
     let start = Instant::now();
     drop(filter);
@@ -290,8 +308,9 @@ fn measure(options: &Options) -> Result<Value> {
             "timing": stats(&silence.times_us),
             "after_silence_invalid_samples": resumed.invalid,
         },
-        "white_noise_reduction_db": round3(reduction_db),
-        "invalid_samples_total": timing.invalid + silence.invalid + resumed.invalid + reduced.invalid,
+        "white_noise_output_rms": f64::from(white_out_rms),
+        "white_noise_reduction_db": reduction_db.map(round3),
+        "invalid_samples_total": timing.invalid + silence.invalid + resumed.invalid + white_invalid,
     }))
 }
 
@@ -330,10 +349,14 @@ fn print_summary(report: &Value) {
         silence["timing"]["p99_ms"],
         silence["after_silence_invalid_samples"]
     );
-    println!(
-        "baisse d'un bruit blanc : {} dB",
-        report["white_noise_reduction_db"]
-    );
+    match report["white_noise_reduction_db"].as_f64() {
+        Some(db) => println!("baisse d'un bruit blanc : {db} dB"),
+        None => println!(
+            "baisse d'un bruit blanc : non chiffrable, sortie nulle (valeur efficace {}) : \
+             le bruit seul est entièrement retiré",
+            report["white_noise_output_rms"]
+        ),
+    }
     println!(
         "échantillons invalides au total : {} (0)",
         report["invalid_samples_total"]

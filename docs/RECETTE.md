@@ -1,6 +1,6 @@
 # Disvoice — Recettes
 
-Recettes de la V1 et de la V1.1, et ce qui ne se vérifie pas automatiquement. La recette V1.2 (T32) s'ajoute ici. Les essais à la main en attente sont dans [ESSAIS.md](ESSAIS.md).
+Recettes de la V1, de la V1.1 et de la V1.2, et ce qui ne se vérifie pas automatiquement. Les essais à la main en attente sont dans [ESSAIS.md](ESSAIS.md), numérotés ; la recette V1.2 y renvoie pour chacun.
 
 ## Ce qui ne pourra pas être vérifié automatiquement
 
@@ -23,20 +23,20 @@ V1.1 :
 - L'écho d'un son d'interface dans un vrai micro sur haut-parleurs.
 - Le code d'erreur `internal` (panne de la base) : aucun test ne la provoque.
 
-V1.2, à tester à la main :
+V1.2, à tester à la main (essais de [ESSAIS.md](ESSAIS.md) entre parenthèses) :
 
-- Tout le client sous Windows, sur la machine de Bastien : capture d'un écran et d'une fenêtre, son de la seule application, affichage, touche globale, lien cliqué. La CI ne prouve que la compilation.
-- Le partage sous Windows 10 (sans son) et sur une seconde marque de carte graphique : non couverts par une seule machine.
-- La qualité du partage à l'œil : texte lisible, fluidité à 30 et 60 images par seconde, décalage entre l'image et le son, plein écran.
-- Ce que le partage coûte au jeu partagé, en images par seconde.
-- Le son du partage : bonne application capturée, voix de Disvoice absente, pas d'écho chez un spectateur sur haut-parleurs.
-- La touche de push-to-talk dans de vrais jeux en plein écran, avec un jeu lancé en administrateur et sous anti-triche (Vanguard, EAC, BattlEye) ; les boutons latéraux de plusieurs souris.
-- Les autorisations macOS (partage, surveillance des saisies) : première demande, refus, et tenue après une mise à jour avec la signature ad hoc.
-- Le lien d'invitation cliqué depuis un navigateur et une messagerie, application ouverte ou fermée, sur les deux systèmes.
-- DeepFilterNet à l'oreille, et le ressenti de sa latence ; « Tester mon micro » avec un vrai micro.
-- Le débit sortant d'un vrai serveur sur une connexion domestique, avec plusieurs spectateurs par Internet.
-- La lecture du flux H.264 par un vrai navigateur (client web V2) : non vérifiée en V1.2.
-- Le rendu GPUI des nouveaux écrans : sélecteur, vidéo, autocomplétion, menu de modération, pastilles.
+- Tout le client sous Windows, sur la machine de Bastien : capture d'un écran et d'une fenêtre, son de la seule application, affichage, touche globale, lien cliqué. La CI ne prouve que la compilation et les tests sans matériel (T21, T26.7 à T26.14, T30, T31).
+- Le partage sous Windows 10 (sans son) et sur une seconde marque de carte graphique : non couverts par une seule machine (T21.I, T30.8, R6).
+- La qualité du partage à l'œil : texte lisible, fluidité à 30 et 60 images par seconde, décalage entre l'image et le son, plein écran (T29.2, T30.2, T31.3, M3, M4).
+- Ce que le partage coûte au jeu partagé, en images par seconde (T21.F, T30.5).
+- Le son du partage : bonne application capturée, voix de Disvoice absente, pas d'écho chez un spectateur sur haut-parleurs (T20.2, T21.C à E, T29.4, T29.5, T30.6, R4).
+- La touche de push-to-talk dans de vrais jeux en plein écran, avec un jeu lancé en administrateur et sous anti-triche (Vanguard, EAC, BattlEye) ; les boutons latéraux de plusieurs souris (T20.3, T21.G, T26.2, T26.11, R1, R2).
+- Les autorisations macOS (partage, surveillance des saisies) : première demande, refus, et tenue après une mise à jour avec la signature ad hoc (T20.5, T26.1, T29.1).
+- Le lien d'invitation cliqué depuis un navigateur et une messagerie, application ouverte ou fermée, sur les deux systèmes (T20.4, T21.H, T26.4, T26.8, R3).
+- DeepFilterNet à l'oreille, et le ressenti de sa latence ; « Tester mon micro » avec un vrai micro (T33.1 à T33.6).
+- Le débit sortant d'un vrai serveur sur une connexion domestique, avec plusieurs spectateurs par Internet (M7, R5).
+- La lecture du flux H.264 par un vrai navigateur (client web V2) : non vérifiée en V1.2, sans essai prévu.
+- Le rendu GPUI des nouveaux écrans : sélecteur, vidéo, autocomplétion, menu de modération, pastilles (T28, T29, T30, T31).
 
 ## Recette V1
 
@@ -255,3 +255,195 @@ Sauvegarde : base créée par le vrai serveur release (fichier miroir, deux cana
 - Sons à l'oreille (agrément, niveau, clics) et leur écho dans un vrai micro.
 - Surveillance du fichier sur un vrai volume Docker et avec chaque éditeur.
 - « Aucune allocation ni verrou dans les rappels audio » (F59) : vérifié à la relecture, pas par un test.
+
+## Recette V1.2
+
+Passe T32, mesures du 05/12/2026 sur macOS 27.2 (Apple M3 Pro), binaires `--release` sauf mention, `main` à `16aa570` plus les tests de T32 et la correction du banc DeepFilterNet (`deepfilter_bench`), sans autre code du serveur ni du client changé. Charge de la machine relevée avant chaque mesure (`uptime`, moyenne sur 1 min), aucune compilation pendant les mesures. Mêmes emplacements de tests que les recettes précédentes ; en plus : `crates/server/tests/` (`mentions.rs`, `voice_moderation.rs`, `share_signaling.rs`, `screen_relay.rs`, `screen_cap.rs`, `config_share.rs`), `crates/client-core/tests/invite.rs`, `crates/client-core/src/media/tests/` (chaîne de partage contre un vrai serveur, codec OpenH264 de test), `crates/platform/src/` (testé avec `--features share`, hors de `cargo test --workspace` : jobs macOS, Windows et Linux de la CI).
+
+Rien de ce qui demande un écran, un clic, une autorisation du système, un vrai micro ou Windows n'est vérifié ici : ces essais sont dans [ESSAIS.md](ESSAIS.md), cités par leur numéro.
+
+### Traçabilité exigence → test
+
+Chaque test cité a été relu : il prouve ce qui est écrit en face. « Moteur » = moteur complet du client (`app/runtime/tests/`) contre un vrai serveur, avec les faux périphériques et codecs.
+
+| Exigence | Tests | À la main |
+| --- | --- | --- |
+| F01 serveur ajouté par un lien | `client-core/tests/invite.rs` `an_invite_link_adds_the_server_pinned_and_never_replaces_the_pin` (vrai serveur), `app/form.rs` `a_pasted_link_fills_the_address_and_pins_its_fingerprint`, `model/tests/invite.rs` `a_clicked_link_prefills_the_form_and_pins_on_confirmation` | T20.4, T26.4 |
+| F20 deux modes d'activation | `audio/settings/tests.rs` `voice_activation_and_standard_noise_reduction_by_default`, `audio/gate.rs` `voice_activation_ignores_the_key`, `model/tests/settings.rs` `the_activation_mode_is_chosen_and_saved`, `threshold_and_live_level` | — |
+| F23 bruit à trois niveaux, gain et écho inchangés | `model/tests/settings.rs` `gain_and_processing`, `audio/settings/tests.rs` `advanced_is_offered_and_kept_with_the_feature`, `audio/denoise/tests.rs` `the_level_chooses_whether_the_denoiser_runs` | T33.1 |
+| F99 mode choisi et conservé | `model/tests/settings.rs` `the_activation_mode_is_chosen_and_saved`, `app/audio_prefs.rs` `activation_and_key_survive_a_restart` | — |
+| F100 touche par « appuyez sur une touche », sans combinaison ni clic gauche | `model/tests/settings.rs` `the_key_is_captured_by_pressing_it`, `a_lone_modifier_is_kept_on_release_and_chords_are_refused`, `panels/settings.rs` `a_lone_modifier_is_chosen_on_release_and_a_chord_is_refused`, `input.rs` `key_names_are_single_keys`, `bindings_round_trip_and_reject_invalid_names` (clic gauche refusé) | T26.2 |
+| F101 touche globale, non avalée | `platform/src/input/macos/tests.rs` (9 tests, dont `modifiers_and_mouse_buttons`, `the_check_releases_a_key_no_longer_down`), `input/windows/tests.rs` (5 tests) ; « non avalée » : écoute seule par construction (`CGEventTapOptions::ListenOnly`, Raw Input), relu, pas testé | T20.3, T21.G, T26.2, T26.11 |
+| F102 ouverture à l'appui, fermeture 200 ms après ; coupures prioritaires | `audio/gate.rs` `push_to_talk_opens_on_press_and_closes_200_ms_after_release`, `a_new_press_during_the_hold_restarts_it`, `mutes_and_the_mic_test_take_priority_over_the_key` ; `worker/tests/activation.rs` `push_to_talk_sends_no_frame_without_the_key`, `an_admin_mute_overrides_the_key`, `losing_the_listener_while_pressed_closes_the_microphone` ; moteur : `push_to_talk.rs` `push_to_talk_sends_nothing_without_the_key`, `admin_mute.rs` `a_server_muted_user_sends_no_frame_even_with_the_key_down` | T26.3, T28.5 |
+| F103 autorisation expliquée, réglages proposés, voix restante | `model/tests/settings.rs` `a_missing_permission_offers_the_system_settings`, `the_key_is_watched_only_in_push_to_talk_and_a_refusal_is_explained`, `runtime/input.rs` `a_refused_watch_is_reported_once_per_attempt`, `platform/src/input/macos/tests.rs` `watching_a_mouse_button_creates_a_tap_or_reports_the_refusal` | T26.1 |
+| F104 « Copier le lien », sans secret | `model/tests/invite.rs` `the_server_menu_copies_the_invite_link` (membre), `invite.rs` `a_made_link_reads_back`, `anything_else_in_the_link_is_refused` | — |
+| F105 lien cliqué, prérempli, rien sans validation ; lien invalide refusé | `model/tests/invite.rs` `a_clicked_link_prefills_the_form_and_pins_on_confirmation`, `a_cancelled_link_adds_nothing`, `an_invalid_link_is_refused_clearly`, `a_link_does_not_overwrite_a_typed_form` ; `invite.rs` (10 tests : tronqué, trop long, empreinte fausse, schéma étranger, hôte trompeur) ; `platform/src/url/mod.rs` `the_instance_follows_the_data_directory`, `url/unavailable.rs` `links_are_unavailable_but_the_client_starts`. « Lancé ou non » : à la main | T20.4, T21.H, T26.4, T26.8, R3 |
+| F106 lien collé | `app/form.rs` `a_pasted_link_fills_the_address_and_pins_its_fingerprint`, `an_invalid_pasted_link_is_explained`, `editing_the_address_forgets_the_link`, `model/tests/invite.rs` `a_pasted_link_to_a_listed_server_opens_it` | T26.6 |
+| F107 empreinte épinglée, jamais remplacée | `client-core/tests/invite.rs` `an_invite_link_adds_the_server_pinned_and_never_replaces_the_pin`, `an_invite_link_with_the_wrong_fingerprint_raises_the_alert` (vrai serveur), `model/tests/invite.rs` `a_link_with_another_fingerprint_raises_the_alert_and_keeps_the_known_one`, `a_pasted_link_with_another_fingerprint_raises_the_alert` | T26.6 |
+| F108 coupure par le serveur, admin compris, cible impuissante, membre refusé | `voice_moderation.rs` `muted_user_is_not_heard_even_after_reconnection_and_restart`, `removal_keeps_the_user_connected_and_members_are_refused`, `impossible_moderation_targets_are_refused`, `an_admin_can_mute_another_admin` (admin compris) et `an_offline_user_is_muted_and_comes_back_muted` (T32) ; `voice/peer.rs` `muted_frames_are_dropped_before_relay`, `voice/mutes.rs` `an_older_order_arriving_late_is_ignored`, `rights/tests.rs` `roles_table` ; moteur : `mentions.rs` `voice_moderation_is_done_from_the_app` | T28.5 |
+| F109 visible de tous, cible prévenue, survit à reconnexion et redémarrage | `voice_moderation.rs` `muted_user_is_not_heard_even_after_reconnection_and_restart`, `an_offline_user_is_muted_and_comes_back_muted` (coupé hors ligne, revenu coupé) ; `moderation/store/tests.rs` `mutes_in_sqlite` ; `model/tests/moderation.rs` `a_server_mute_is_shown_and_closes_my_microphone`. L'« icône » est un texte « micro coupé » (écart ci-dessous) | T28.5 |
+| F110 déplacement, invité d'un canal réservé | `voice_moderation.rs` `member_moved_into_a_reserved_channel_is_a_guest_until_leaving`, `voice/tests/moderation.rs` `guest_receives_its_reserved_channel_until_it_leaves`, `a_refused_move_changes_no_invitation`, `rights/tests.rs` `guest_sees_the_voice_of_a_reserved_channel_but_not_its_chat`, `hub/roster/tests.rs` `guest_receives_the_voice_of_its_channel_and_loses_it_on_leaving`, `model/tests/moderation.rs` `a_moved_user_is_told_where` | T28.6 |
+| F111 sortie du vocal, reste connecté | `voice_moderation.rs` `removal_keeps_the_user_connected_and_members_are_refused`, `model/tests/moderation.rs` `an_admin_moderates_a_participant_from_his_card` | T28.6 |
+| F112 `@pseudo` résolu par le serveur, mis en évidence | `server/tests/mentions.rs` `mentions_reach_their_target_now_or_later_and_follow_edits`, `chat/mentions.rs` (6 tests), `chat/store/tests/mentions.rs` `mentions_are_stored_counted_and_recomputed_in_sqlite`, `app/view/mentions.rs` `mentions_are_cut_out_of_the_text` ; moteur : `mentions.rs` `a_mention_typed_in_the_app_is_seen_by_the_other_client` | T28.3 |
+| F113 autocomplétion | `app/composer/mention.rs` (6 tests, dont `candidates_are_filtered_as_you_type`, `arrows_wrap_around_the_list`), `model/tests/mentions.rs` `typing_at_proposes_nicknames_and_enter_picks_one`, `tab_completes_a_nickname_with_spaces`, `escape_closes_the_list`, `the_caret_decides_which_mention_is_completed` | T28.1, T28.2 |
+| F114 `@tous` réservé aux admins | `server/tests/mentions.rs` `everyone_is_for_admins_and_reserved_channels_mention_only_readers`, `chat/mentions.rs` `everyone_is_reserved_to_admins_and_beats_a_user_named_tous`, `chat/store/tests/mentions.rs` `everyone_is_reserved_to_admins_in_sqlite`, `model/tests/mentions.rs` `everyone_is_proposed_to_admins_only` | — |
+| F115 surlignage, pastille distincte, son | `model/tests/mentions.rs` `a_message_that_mentions_me_is_highlighted`, `mention_badge_is_distinct_from_the_unread_counter`, `the_mention_cue_follows_the_interface_sounds_setting`, `state/tests.rs` `mutes_shares_and_mentions_follow_the_server` ; moteur : `mentions.rs` `a_mention_typed_in_the_app_is_seen_by_the_other_client` (son joué sur la sortie simulée) | T28.3, T28.4 |
+| F116 hors ligne, lecteurs seulement, pas soi-même | `server/tests/mentions.rs` (les deux tests : absent compté à sa connexion, canal réservé), `chat/mentions.rs` `author_and_unreadable_users_are_excluded`, `chat/store/tests/mentions.rs` `only_readers_are_mentioned_in_sqlite` | — |
+| F117 partage d'un écran ou d'une fenêtre, relayé | `screen_relay.rs` (7 tests), `media/tests/chain.rs` `a_viewer_sees_the_shared_screen_and_hears_it_in_stereo` (image comparée, PSNR > 30 dB), moteur : `share.rs` `alice_shares_bob_watches_and_an_admin_stops_it`, `client_drawn_picker_and_unavailable_system` ; `model/tests/share_picker.rs` (4 tests), `platform/src/share/macos/picker.rs` `a_window_filter_is_announced_as_a_window`, `share/windows/picker.rs` (4 tests). Capture réelle : à la main | T29.1, T30.1, T31.1 |
+| F118 3 par canal, un par utilisateur | `share_signaling.rs` `fourth_share_is_refused_and_shares_are_announced`, `voice/shares.rs` `three_shares_per_channel_and_one_per_user`, moteur : `share_faults.rs` `a_fourth_share_in_a_channel_is_refused_by_the_server`, `model/tests/share.rs` `refusals_are_readable` | T31.8 |
+| F119 droit de partager par canal, à chaud | `share_signaling.rs` `channel_right_is_enforced_and_its_change_stops_shares`, `share_right_is_refused_on_a_text_or_unknown_channel`, `a_demoted_sharer_loses_a_share_reserved_to_admins`, `config_share.rs` `share_right_and_share_bitrate_are_configured`, `mirror.rs` `the_share_right_follows_between_the_file_and_the_clients`, `rights/tests.rs` `voice_and_share_refusals_are_forbidden`, `view.rs` `shares_no_longer_allowed_are_listed`, `config/describe.rs` `share_right_is_spelled_out`, `model/tests/moderation.rs` `an_admin_sets_the_share_right_of_a_voice_channel` | T28.8, T31.8 |
+| F120 partages signalés, « Regarder », envoi aux seuls spectateurs, un à la fois | `screen_relay.rs` `nothing_is_received_without_watch_share`, `switching_shares_needs_no_renegotiation`, `a_keyframe_is_requested_when_a_spectator_arrives`, `share_signaling.rs` `spectators_watch_shares_of_their_channel`, `voice/shares.rs` `spectators_watch_one_share_of_their_channel`, `server_info.rs` `hidden_channels_vanish_with_their_presences_shares_and_unread`, `model/tests/share_watch.rs` `one_share_is_watched_at_a_time`, `media/tests/chain.rs` `a_viewer_switches_from_one_share_to_another` | T31.2, T31.4 |
+| F121 1080p30, « Source » 1440p, « Fluide » 60 ; images par seconde qui baissent, pas la résolution ; curseur | `media/pacing/tests.rs` `a_weak_network_lowers_the_frame_rate_not_the_bitrate_floor`, `nominal_bitrates_under_the_default_cap`, `media/frame.rs` `a_source_is_fitted_without_upscaling`, `sizes_are_even_and_bounded`, `model/tests/share_picker.rs` `quality_is_chosen_before_the_system_picker_opens`. La résolution ne descend pas sous 1080p : vrai par construction, pas testé à part : la taille vient de la qualité choisie et de la source (`FrameSize::fit_within`, `media/frame.rs`), et la cible que la régulation donne à l'encodeur (`EncoderTarget`) n'a pas de champ de taille, seulement le débit et les images par seconde, que le réseau fait baisser. Curseur : posé dans la capture (`with_shows_cursor(true)`, `SetIsCursorCaptureEnabled(true)`), relu, pas testé. 60 images par seconde en capture : non démontré (T20 : 52,5) | T29.2, T30.2, T30.9, M3 |
+| F122 son du partage, sinon « sans son » visible | `media/tests/chain.rs` `a_viewer_sees_the_shared_screen_and_hears_it_in_stereo`, `voice/screen/relay/tests.rs` `a_silent_share_relays_no_sound`, `media/share/tests.rs` `audio_is_announced_only_if_its_capture_started`, `model/tests/share.rs` `a_silent_share_is_announced_and_shown`, moteur : `share.rs` `switching_silent_share_source_end_and_leaving_voice`, `share/windows/version.rs` `windows_10_shares_without_sound_and_windows_11_with_it`. Voix de Disvoice absente, son de la seule fenêtre : à la main (prototype T20 mesuré pour un écran) | T20.2, T21.C à E, T29.4, T29.5, T30.6 à T30.8 |
+| F123 volume du partage à part, casque coupé, plein écran | `worker/tests/share.rs` `the_share_is_played_in_stereo_at_its_own_volume_and_cut_when_deafened`, `media/tests/audio.rs` `the_watched_share_is_played_by_the_engine_at_its_own_volume`, `model/tests/share_watch.rs` `the_share_volume_is_saved`, `an_admin_stop_is_seen_by_the_viewer` (plein écran quitté avec le partage) | T31.3, T31.5 |
+| F124 indicateur permanent, arrêts | `share_signaling.rs` `shares_stop_by_their_owner_an_admin_or_leaving_voice`, `screen_relay.rs` `the_screen_session_closes_when_leaving_voice`, `voice/tests/moderation.rs` `moved_and_removed_users_leave_with_their_share`, `model/tests/share.rs` `sharing_goes_from_the_button_to_the_permanent_indicator`, `leaving_voice_closes_everything`, `an_admin_stop_is_announced_to_the_sharer`, `a_source_that_ends_stops_and_announces_the_share`, `model/tests/share_watch.rs` `an_admin_can_stop_another_share` | T31.2, T31.7, T31.8 |
+| F125 chiffré, non décodé, plafond du serveur | `screen_cap.rs` `bitrate_above_the_cap_is_ignored`, `a_cap_changed_by_the_configuration_applies_live`, `voice/screen/budget.rs` (6 tests), `config_share.rs` `share_right_and_share_bitrate_are_configured`, `media/pacing/tests.rs` `the_server_cap_bounds_everything_and_follows_its_changes`, `keyframes_stay_under_half_a_second_of_cap`, moteur : `share_faults.rs` `a_share_too_large_for_the_cap_is_reported_to_the_sharer`. Chiffrement : session str0m DTLS-SRTP (sans mode en clair), établie dans chaque test de `screen_relay.rs` ; « ne décode rien » : par construction (str0m réassemble les images en mode par trames et dit si c'est une image clé d'après le type des unités H.264 ; le serveur n'a aucun décodeur vidéo), relu | M7 |
+| F126 trois niveaux, mention de latence, ancien réglage repris | `audio/settings/tests.rs` `old_noise_settings_are_taken_over`, `advanced_is_offered_and_kept_with_the_feature` (seul « Avancée » porte la mention de latence), `app/audio_prefs.rs` `old_files_and_the_advanced_level_are_taken_over`, `denoise/deepfilter.rs` `advanced_reduces_generated_noise_by_more_than_10_db`, `silence_and_overload_give_no_invalid_sample`, `denoise/tests/advanced.rs` (7 tests), moteur : `noise.rs` `advanced_noise_reduction_is_applied_mid_call_by_the_full_engine` | T33.1 à T33.6 |
+| F127 « Tester mon micro », 20 s, rien d'envoyé | `audio/mic_test.rs` (4 tests, dont `the_recording_is_bounded_to_20_seconds`), `audio/capture/tests.rs` `the_mic_test_records_the_processed_voice_and_sends_nothing`, `worker/tests/cues.rs` `the_mic_test_is_replayed_locally_and_never_sent`, `model/tests/settings.rs` `the_mic_test_button_follows_the_phase`, `model/tests/voice.rs` `leaving_the_audio_tab_stops_the_mic_test_while_in_voice` | T33.4 |
+| F128 « Avancée » retirable | `audio/settings/tests.rs` `advanced_falls_back_to_standard_without_the_feature` : compilé seulement sans la feature, donc absent de `cargo test --workspace` (le client l'active) ; lancé par le job Linux de la CI (workspace sans le client) et par T32 (`cargo test -p disvoice-client-core --lib advanced_falls_back`, réussi). Compilation sans la feature : clippy du client en `--no-default-features` (CI) et client construit sans elle par T32 | — |
+| F129 code système derrière un trait, indisponible ailleurs | `platform/src/share/unavailable.rs` `everything_is_reported_unavailable_without_panicking`, `input/unavailable.rs` `every_key_is_unavailable`, `url/unavailable.rs` `links_are_unavailable_but_the_client_starts`, `share/macos/version.rs` `sharing_needs_macos_14`, `share/mod.rs` `every_unavailable_reason_reads_as_a_sentence`, `model/tests/share.rs` `unavailability_is_shown_with_its_reason`, moteur : `share.rs` `client_drawn_picker_and_unavailable_system` | T29.8, T30.11, T31.12 |
+| Rôles V1.2 | `rights/tests.rs` `roles_table`, `voice_and_share_refusals_are_forbidden`, `roles.rs` `member_is_forbidden_every_admin_action` (dont `server_mute`, `move_voice`, `remove_from_voice`, `set_channel_share`, `stop_share` d'un autre) | T28.7 |
+| Migration de la base | `storage/migrations/tests_0004.rs` `migration_0004_on_a_populated_v1_1_database` | — |
+
+Aucune exigence F99 à F129 n'est sans test. Ne sont prouvés qu'à la main (ou par relecture) : la touche vue par un jeu et non avalée (F101), le lien cliqué application fermée (F105), la capture réelle, le curseur et le son réellement capturé (F117, F121, F122), le plein écran affiché (F123), le chiffrement et l'absence de décodage (F125, par construction).
+
+Tests ajoutés par T32 :
+
+- `voice_moderation.rs` `an_offline_user_is_muted_and_comes_back_muted` : `server_mute` d'un utilisateur hors ligne (accepté, annoncé, revenu coupé dans `voice_joined`, `set_speaking` refusé).
+- `voice_moderation.rs` `an_admin_can_mute_another_admin` : un admin coupe un autre admin, la coupure lui est annoncée et `set_speaking` lui est refusé (F108, « admin compris »).
+- `voice_moderation.rs` `impossible_moderation_targets_are_refused` : `server_mute` d'un utilisateur inconnu (`not_found`), déplacement vers son propre canal (`invalid_state`).
+- `screen_relay.rs` `screen_ice_candidates_are_validated_and_bounded` : `ice_candidate` de la session `screen` sur une session ouverte (accepté, illisible : `malformed_message`, 17ᵉ : `invalid_state`).
+- `share_signaling.rs` `share_right_is_refused_on_a_text_or_unknown_channel` (sorti de `channel_right_is_enforced_and_its_change_stops_shares`) : `set_channel_share` sur un canal texte répond exactement `invalid_state`, sur un canal inconnu `not_found` (avant : « une erreur »).
+
+### Messages du protocole V1.2 → test d'intégration
+
+Tous contre un vrai serveur. Messages ajoutés ou modifiés par la version 3 (les autres : recette V1.1, inchangée). Requêtes du client :
+
+| Message | Tests |
+| --- | --- |
+| `auth` (version 3) | toute connexion ; `handshake.rs` (`unsupported_version`) |
+| `server_mute` | `voice_moderation.rs` `muted_user_is_not_heard_even_after_reconnection_and_restart`, `removal_keeps_the_user_connected_and_members_are_refused` (membre refusé), `impossible_moderation_targets_are_refused`, `an_admin_can_mute_another_admin`, `an_offline_user_is_muted_and_comes_back_muted`, `roles.rs`, moteur `admin_mute.rs` |
+| `move_voice` | `voice_moderation.rs`, `share_signaling.rs`, `roles.rs`, `manager.rs` |
+| `remove_from_voice` | `voice_moderation.rs`, `roles.rs`, moteur `mentions.rs` |
+| `set_channel_share` | `share_signaling.rs`, `mirror.rs`, `roles.rs` |
+| `start_share` | `share_signaling.rs`, `screen_relay.rs`, `screen_cap.rs`, `media/tests/` |
+| `stop_share` | `share_signaling.rs`, `roles.rs`, `media/tests/chain.rs` |
+| `watch_share`, `unwatch_share` | `share_signaling.rs`, `screen_relay.rs` |
+| `sdp_offer` (`session: "screen"`) | `screen_relay.rs` (acceptée, refusée hors partage, contenu refusé), `share_signaling.rs` |
+| `sdp_answer` (`session: "screen"`) | `share_signaling.rs` `spectators_watch_shares_of_their_channel` (`invalid_state` : le serveur n'offre jamais dans cette session) |
+| `ice_candidate` (`session: "screen"`) | `screen_relay.rs` `screen_ice_candidates_are_validated_and_bounded` (T32), `share_signaling.rs` (sans session) |
+| `send_message`, `edit_message` (mentions) | `mentions.rs` |
+
+Messages du serveur :
+
+| Message | Tests |
+| --- | --- |
+| `server_mute_changed` | `voice_moderation.rs` |
+| `voice_moved` | `voice_moderation.rs` `member_moved_into_a_reserved_channel_is_a_guest_until_leaving` |
+| `voice_joined` (`server_mute`), `VoiceState` | `voice_moderation.rs` |
+| `share_started`, `share_stopped` (quatre raisons) | `share_signaling.rs`, `media/tests/chain.rs` |
+| `share_bitrate_changed`, `share_max_bitrate` de `welcome` | `config_share.rs` |
+| `shares` de `welcome` | `share_signaling.rs` `fourth_share_is_refused_and_shares_are_announced` |
+| `sdp_answer` (`session: "screen"`) | `screen_relay.rs` (toute ouverture de session) |
+| `message_created`, `message_edited` (`mentions`), `unread.mentions` | `mentions.rs` |
+| `view_refreshed` d'un invité | `voice_moderation.rs` |
+| `sdp_offer` (`session: "screen"`) | **aucun** : le serveur ne fait jamais d'offre dans cette session (règle du protocole) |
+| `ice_candidate` (`session: "screen"`) | **aucun** : comme pour la voix, ICE-lite, candidat annoncé dans le SDP |
+
+Codes d'erreur :
+
+| Code | Tests |
+| --- | --- |
+| `share_limit_reached` | `share_signaling.rs`, moteur `share_faults.rs` |
+| `forbidden` (droit de partager, se modérer soi-même, membre qui modère, chat de l'invité) | `share_signaling.rs`, `voice_moderation.rs`, `roles.rs` |
+| `not_found` (partage, utilisateur, canal) | `share_signaling.rs`, `voice_moderation.rs` |
+| `invalid_state` (partage hors vocal, session `screen`, canal texte, même canal) | `share_signaling.rs`, `screen_relay.rs`, `voice_moderation.rs` |
+
+Avant T32, trois points n'avaient pas de test d'intégration : `ice_candidate` sur une session `screen` ouverte, `server_mute` d'un utilisateur hors ligne ou inconnu, `move_voice` vers son propre canal ; `set_channel_share` sur un canal texte n'était vérifié qu'en « erreur quelconque ». Ils en ont un.
+
+### Mesures
+
+| Mesure | Cible | V1.1 (28/11) | V1.2 (05/12) | Charge avant |
+| --- | --- | --- | --- | --- |
+| Test de charge audio : 50 clients, 5 canaux, 25 locuteurs, 30 s | 0 perte | 0 / 337 500 | **0 / 337 500** | 2,17 |
+| Délai de relais (médiane / p95 / max) | p95 < 40 ms | 0,81 / 1,98 / 7,10 ms | **0,60 / 1,73 / 8,85 ms** | 2,17 |
+| Mémoire serveur à 50 utilisateurs (pic) | < 256 Mo | 44,0 Mio | **44,8 Mio** | 2,17 |
+| Test de charge avec vidéo (`--seconds 60 --screen`) : perte audio | 0 | — | **0 / 675 000** | 2,54 |
+| Même charge : p95 du relais audio | < 5 ms | — | **2,23 ms** (médiane 0,41, max 10,41) | 2,54 |
+| Même charge : mémoire du serveur (pic) | < 256 Mo | — | **109,3 Mio** | 2,54 |
+| Même charge : première image après `watch_share` (médiane / p95 / max) | p95 < 1 s | — | **515 / 536 / 539 ms** | 2,54 |
+| Même charge : images perdues, débit relayé | — | — | **0 / 53 725**, 180,4 Mbit/s | 2,54 |
+| Image Docker du serveur | < 50 Mo | 16,9 Mo | **non mesuré** (Docker ne tournait pas ; aucune dépendance ajoutée au serveur) | — |
+| Ports ouverts | 1 TCP + 1 UDP | — | **1 TCP + 1 UDP** (`lsof`, partages compris dans le même port UDP) | — |
+| Client au repos, sans serveur (mémoire) | < 150 Mo | 89 Mio (V1) | **96,0 à 96,2 Mio** (trois lancements) | 3,18 / 2,27 / 2,37 |
+| Client connecté à un serveur, hors vocal | < 150 Mo | 93 Mio (V1) | **102,6 Mio** | 2,50 |
+| Démarrage du client (fenêtre ouverte) | < 2 s | 130–180 ms (V1) | **443 ms** au premier lancement, puis **139 et 135 ms** | 3,18 / 2,27 / 2,37 |
+| Client en vocal, en partageant, en regardant | < 150 / < 300 Mo | — | **non mesuré** (demande un clic : M6, M1, T31.10) | — |
+| Chaîne du spectateur, 1440p, 180 s (`the_viewer_memory_stays_stable_at_1440p`) | stable | — | **5 401 images ; 189 664 Kio au début, 189 872 Kio à la fin et au pic** (processus de test entier : serveur et encodeur compris) | 2,28 |
+| Binaire `disvoice` (client), avec / sans « Avancée » | écart ≤ 30 Mo | — | **52 530 416 / 27 275 168 octets**, soit 25,3 Mo de plus (`cargo build --release -p disvoice-client`, puis la même avec `--no-default-features`, 05/12/2026 vers 01 h 30, `ls -l`). Une construction antérieure du même jour (00 h 50) donnait 52 533 520 octets avec « Avancée » : 3 104 octets d'écart, sans effet sur le critère | — |
+| Binaires `disvoice-server`, `disvoice-cli`, `disvoice-mcp`, `disvoice-bot` | — | — | 17 325 664, 13 158 784, 17 452 288, 18 187 056 octets | — |
+
+- Test de charge avec vidéo : passe de contrôle sur le commit final. Les quatre passes machine au repos du 04/12/2026 (entrée T25 de [DECISIONS.md](DECISIONS.md), `c6d9b83`, charge 3,1 à 3,3) donnaient un p95 de 1,36 à 1,58 ms et 108,1 à 109,9 Mio : la passe de contrôle reste sous le critère, avec un p95 un peu plus haut (2,23 ms, une passe).
+- Critère de délai du relais audio sous la charge avec partages : vérifié par ces mesures à la main, pas par le test automatique `screen_shares_run_alongside_the_audio_load` (`crates/client-cli/tests/loadtest.rs`), qui tolère un p95 de 250 ms (écart ci-dessous). Les autres seuils de ce test, et tous ceux de `eight_clients_on_two_channels_pass_the_load_test`, restent ceux de l'outil.
+- Client : le binaire a gagné 4,7 Mo depuis la mesure de T33 (47 847 664 octets) : le partage d'écran (feature `share` de `disvoice-platform`, T31). L'écart dû à DeepFilterNet est inchangé (25,3 Mo).
+- Mémoire du client au repos : 96 Mio contre 89 en V1 (partage, DeepFilterNet non chargé tant qu'« Avancée » n'est pas choisie). Mémoire relevée par `ps` (RSS) 10 et 30 s après le lancement, identique aux deux instants ; connecté : `servers.json` préparé à la main vers un serveur local, connexion vue dans les logs du serveur.
+
+**DeepFilterNet** (`deepfilter_bench`, release, charge 1,60 avant et 1,69 après) :
+
+| Mesure | Critère | T33 (04/12) | T32 (05/12) |
+| --- | --- | --- | --- |
+| Temps par bloc de 10 ms, appel direct (médiane / p95 / p99 / max) | médiane < 2 ms, p99 < 4 ms | 0,205 / 0,935 / 0,947 / 1,302 ms | **0,206 / 0,948 / 0,963 / 1,167 ms** |
+| Aller-retour par le thread du réducteur (médiane / p95 / p99 / max) | pas de critère | 1,11 / 3,506 / 4,324 / 5,036 ms | **1,219 / 3,501 / 4,433 / 4,95 ms**, aucun abandon |
+| Latence ajoutée, annoncée et retrouvée | ≤ 40 ms | 30,0 ms | **30,0 / 30,0 ms** (corrélation 0,946) |
+| Échantillons invalides (300 s de silence, puis voix) | 0 | 0 | **0** |
+| Chargement du modèle | — | 218,9 ms | **220,0 ms** (191,2 ms sur son thread) |
+
+Le banc affichait « 213,984 dB » de baisse d'un bruit blanc : c'était le rapport entre la valeur efficace du bruit d'entrée (0,05) et un plancher de 10⁻¹² mis au dénominateur, la sortie de DeepFilterNet étant nulle (valeur efficace 0,0 relevée par T32) : 20 log₁₀(0,05 / 10⁻¹²) ≈ 214 dB, pas une mesure. **Corrigé** dans le banc : la baisse n'est chiffrée que si la sortie dépasse -180 dBFS, sinon le banc dit « non chiffrable, sortie nulle » et donne la valeur efficace de sortie (`white_noise_output_rms`).
+
+### Critères des prototypes refaits sur le produit
+
+| Prototype | Critère | Mesuré (prototype, date) | Sur le produit |
+| --- | --- | --- | --- |
+| T18 macOS | 60 images par seconde, < 15 % d'un cœur | 60,00 ; 14,9 % en fenêtre, 17,5 % en plein écran (29/11) | **non mesuré**, essai M3 |
+| T18 Windows | 30 images par seconde, p95 < 40 ms, < 30 % d'un cœur, mémoire à 20 Mo près | non mesuré | **non mesuré**, essais T18.1 et T31.3, T31.11 sous Windows |
+| T19 | 0 perte audio, p95 < 5 ms, mémoire < 200 Mio, première image < 1 s, SDP < 10 Kio | voir T19 (29/11) | **mesuré** (tableau ci-dessus) : 0 perte, 2,23 ms, 109,3 Mio, p95 536 ms ; SDP non remesuré |
+| T20 | 1080p30 5 min sans perte ; < 15 % d'un cœur (M1) ; capture → affichage < 150 ms ; voix de Disvoice absente ; son d'une seule application ; touche 200/200 < 20 ms ; lien < 2 s | sans geste humain : 0 perte, délai médian 22 ms, voix absente 300/300, partageur 12,3 % (régulation normale), touche 200/200 en 0,55 ms au plus, lien 108 à 887 ms (29/11) | **non mesuré** : M1, M2, M4 (capture et affichage), T29.4, T29.5 (son), T26.2 (touche), T26.4 (lien) |
+| T21 | encodage 1080p30 < 10 % ; jeu ≤ 10 % d'images perdues ; son d'une application ; touche 200/200 < 20 ms ; lien < 2 s | non mesuré | **non mesuré** : T21.A à I, puis T30.4 à T30.6, T26.8, T26.11 |
+| T22 | médiane < 2 ms, p99 < 4 ms ; latence ≤ 40 ms ; 0 invalide ; binaire ≤ 30 Mo de plus | mesurés le 29/11 ; tous tenus depuis la limite de 30 Mo (04/12) | **mesuré** sur macOS (tableaux ci-dessus) ; Windows : **non mesuré**, essai T22.1 |
+| Mémoire du client | < 150 Mo hors partage, < 300 Mo en partageant ou en regardant | — | au repos et connecté : mesuré (tableau) ; en vocal, en partageant, en regardant : **non mesuré**, essais M6, M1, T31.10 |
+
+### Essais à la main
+
+Aucun essai à la main n'est fait par T32. Ils sont tous dans [ESSAIS.md](ESSAIS.md), dans l'ordre de la séance : prototypes macOS (T20.1 à T20.5), prototypes et banc Windows (T18, T21.A à I, T22.1), produit à deux postes (T26.1 à T26.14, T28.1 à T28.8, T29.1 à T29.8, T30.1 à T30.11, T31.1 à T31.12, T33.1 à T33.7), mesures du produit (M1 à M7), restes de la recette (R1 à R7), puis les choix à valider. T18, T20 et T21 restent non cochés tant que ces essais ne sont pas faits.
+
+### Écarts et limites connus
+
+- **Bascule d'un partage regardé (T27), gardé** : un paquet de l'ancien partage encore en vol peut s'afficher sous l'étiquette du nouveau ; le client vide sa socket au changement, vu une fois sous charge avant ce correctif, plus depuis. Une correction complète demande un marqueur du serveur ou du protocole, hors V1.2. Essai T31.4.
+- **Estimation de bande passante (T27), à décider** : elle part de 6 Mbit/s et `rtc.bwe()` n'est pas appelé ; remonter au-dessus de 6 Mbit/s n'est pas prouvé. Le mode « Fluide » (6 visés, 8 au plus, 6,7 environ sous le plafond par défaut) peut donc rester sous sa cible ; à 30 images par seconde (4 visés, 6 au plus) l'effet est nul. Essais T30.9, M3.
+- **Niveau H.264 (T29, T30), gardé** : VideoToolbox sort un SPS de niveau 4.0 en 1080p (Media Foundation choisit aussi le sien) alors que le SDP annonce `42e01f` (niveau 3.1). Le serveur ne lit que le SDP ; le décodage croisé est à vérifier, essais T29.7, T30.10.
+- **Couleurs de l'affichage Metal (T31), gardé** : GPUI applique les coefficients BT.601 à une image BT.709, léger écart de couleurs sous macOS. Essai T31.3.
+- **Code Windows jamais lancé hors CI (T26, T30, T31), à décider après les essais** : capture, son, encodeur matériel, affichage BGRA, liste des sources, touche et lien sous Windows ne sont prouvés que par la compilation et les tests sans matériel de la CI. Si un essai échoue, le repli du tableau de [PLAN.md](PLAN.md) s'applique (F129 : partage signalé indisponible). Essais §2 et §3 de [ESSAIS.md](ESSAIS.md).
+- **Combinaison de features `audio` sans `share` (T31), à décider** : le module `app` dépend de `share` ; aucun paquet n'utilise `audio` seul, qui n'est plus vérifié (7 éléments du moteur audio y sont du code mort).
+- **p99 de DeepFilterNet par son thread (T33), à décider** : 4,43 ms (T32) et 4,32 ms (T33) au p99 de l'aller-retour, au-dessus des 4 ms du critère, qui ne porte que sur l'appel direct (0,96 ms). Au-delà de 30 ms d'attente, « Standard » prend le relais. Windows non mesuré (T22.1).
+- **Choix « à valider par Bastien » (T25, T27, T31, T33), à décider** : listés en fin de [ESSAIS.md](ESSAIS.md) (§6), une ligne chacun.
+- **Coupure d'un utilisateur hors vocal (T23), gardé** : un client qui se connecte ne sait pas qu'un utilisateur hors vocal est coupé, jusqu'à ce qu'il rejoigne un canal. Écrit dans `PROTOCOL.md`. Le test de T32 montre seulement qu'une coupure hors ligne est annoncée aux clients déjà connectés et portée par `voice_joined` au retour ; le cas d'un client qui se connecte après la coupure n'est pas testé.
+- **« Icône » de coupure (F109, T28), à décider** : la spec demande une icône, le client affiche le texte « micro coupé » à côté du participant.
+- **Autocomplétion (F113, T28), gardé** : seuls les pseudos que le client connaît (connectés, auteurs des messages chargés) sont proposés ; le serveur accepte aussi un pseudo hors ligne tapé en entier.
+- **60 images par seconde en capture (F121, T20), à décider** : le prototype macOS n'a rendu que 52,5 images par seconde pour 60 demandées ; « Fluide » est proposé sans preuve. Essai M3.
+- **Notices des dépendances tierces (T33), à décider** : libDF et son modèle, `tract`, et les autres dépendances sous MIT, Apache-2.0 ou BSD sont nommés dans le README ; les textes de leurs licences ne sont pas joints au client distribué (le `.zip` Windows et le `.app` ne contiennent que `LICENSE`). Rien n'est changé à la publication par T32.
+- **Seuil de délai du test de charge automatique avec partages (T25), gardé** : `screen_shares_run_alongside_the_audio_load` tolère un p95 de relais de 250 ms au lieu de 40. Sur la CI Linux de `16aa570`, il était tombé sur « délai p95 48,20 ms > 40 ms » (première image à 398 ms dans le même passage) sans aucune trame ni image perdue : le runner est lent, pas le relais. Le critère de 40 ms est vérifié par le test de charge lancé à la main (mesures ci-dessus) ; les autres seuils de l'outil restent appliqués.
+- **macOS 11 à 13 (T29, T31), gardé** : le client n'y a jamais été lancé. Il lie `libswift_Concurrency` par `/usr/lib/swift` (`crates/client/build.rs`) : la présence de cette bibliothèque sous macOS 11 à 13 n'est pas vérifiée, le lancement peut y échouer. Le README dit « macOS 14 ou plus (essayé) ; macOS 11 à 13 : lancement non vérifié ». Essais T29.8, T31.12.
+- **OpenH264 (T27, T30), gardé** : dépendance de test seulement (absente des binaires, vérifié par `cargo tree` en T27) ; le repli Windows par le binaire de Cisco n'est pas écrit.
+- **Tests faibles connus (T27, T31), gardé** : la bascule passerait aussi sans `request_watch` ; `BeginFailed` et l'offre refusée ne sont couverts qu'au niveau du modèle et de la chaîne (`a_share_that_cannot_begin_is_withdrawn_and_explained`, `a_refused_offer_does_not_block_the_next_watch`), pas depuis l'application.
+- **Messages sans test d'intégration, gardé** : le serveur n'envoie jamais `sdp_offer` ni `ice_candidate` dans la session `screen`, il n'y a donc rien à tester ; `internal` ne se produit que sur une panne de la base. Écrit dans `PROTOCOL.md`.
+- **Spec, plan et code, à décider** : le « Refusé si » de T29 dans [HISTORIQUE.md](HISTORIQUE.md) dit « le partage est proposé sous macOS 14 au lieu d'être signalé indisponible » ; la spec et le code donnent macOS 14 comme minimum pour partager (sans doute « sous macOS 13 »). Aucun écart trouvé entre `PROTOCOL.md` et le code sur les règles vérifiées par les tests.
+
+### Non vérifié ou non vérifiable
+
+- Tout ce qui est listé plus haut sous « V1.2, à tester à la main », avec le numéro de l'essai.
+- Image Docker du serveur : non mesurée en T32 (Docker ne tournait pas). Aucune dépendance n'a été ajoutée au serveur en V1.2.
+- Mémoire du vrai client graphique en vocal, en partageant et en regardant (essais M6, M1, T31.10) ; seule la chaîne du spectateur est mesurée, sans interface.
+- Délai de la touche de push-to-talk et capture → affichage sur le produit : seuls les prototypes ont des chiffres (T20), aucun instrument dans le produit.
+- Lecture du flux H.264 par un navigateur (client web V2).
+- Tampon de renvoi réduit, mode RTP, plafond de spectateurs, serveur sur une petite machine (T19) : non mesurés.
+- « Aucune allocation ni verrou » dans les rappels du son du partage (macOS) : vérifié à la relecture (T29), pas par un test ; la crate `screencapturekit` alloue avant d'appeler le rappel, sur une file qui n'est pas temps réel.

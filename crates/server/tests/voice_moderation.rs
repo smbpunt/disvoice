@@ -1,7 +1,8 @@
 //! Modération vocale sur un vrai serveur (F108 à F111) : un coupé n'est
 //! plus entendu, y compris après reconnexion et redémarrage du serveur ;
 //! déplacement vers un canal réservé puis départ ; sortie du vocal ; refus
-//! d'un membre.
+//! d'un membre ; coupure d'un admin et d'un utilisateur hors ligne ; cibles
+//! impossibles.
 
 mod common;
 mod voice_common;
@@ -10,8 +11,8 @@ use std::time::Duration;
 
 use common::Client;
 use disvoice_protocol::{
-    ChannelAudience, ChannelId, ClientMessage, ErrorCode, MessageBody, ServerMessage, ServerMute,
-    UserId,
+    ChannelAudience, ChannelId, ClientMessage, ErrorCode, MessageBody, Role, ServerMessage,
+    ServerMute, SpeakingState, UserId,
 };
 use voice_common::{Member, Speaker, VoiceServer, converse, start_with_admin};
 
@@ -273,4 +274,108 @@ async fn removal_keeps_the_user_connected_and_members_are_refused() {
         channel_id: unknown,
     };
     assert_eq!(admin.request(nowhere).await, Err(ErrorCode::NotFound));
+}
+
+/// F108, F110 : couper un utilisateur inconnu donne `not_found` ; déplacer
+/// quelqu'un vers le canal où il est déjà donne `invalid_state`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn impossible_moderation_targets_are_refused() {
+    let (server, _admin_client, mut admin) = start_with_connected_admin().await;
+    let lobby = server.lobby;
+    let mut bob = Member::connect(&server, "bob").await;
+    bob.request(ClientMessage::JoinVoice { channel_id: lobby })
+        .await
+        .unwrap();
+    let same_channel = ClientMessage::MoveVoice {
+        user_id: bob.user_id,
+        channel_id: lobby,
+    };
+    assert_eq!(
+        admin.request(same_channel).await,
+        Err(ErrorCode::InvalidState)
+    );
+    let unknown = UserId::new(999).unwrap();
+    assert_eq!(
+        admin.request(mute(unknown, ServerMute::Muted)).await,
+        Err(ErrorCode::NotFound)
+    );
+}
+
+/// F108 : un admin peut couper un autre admin ; en vocal, celui-ci ne peut
+/// plus se dire en train de parler.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_admin_can_mute_another_admin() {
+    let (server, _admin_client, mut admin) = start_with_connected_admin().await;
+    let lobby = server.lobby;
+    let mut bob = Member::connect(&server, "bob").await;
+    let bob_id = bob.user_id;
+    admin
+        .connection
+        .set_role(bob_id, Role::Admin)
+        .await
+        .unwrap();
+    bob.request(ClientMessage::JoinVoice { channel_id: lobby })
+        .await
+        .unwrap();
+    admin
+        .request(mute(bob_id, ServerMute::Muted))
+        .await
+        .unwrap();
+    let changed = ServerMessage::ServerMuteChanged {
+        user_id: bob_id,
+        state: ServerMute::Muted,
+    };
+    bob.expect(|message| *message == changed).await;
+    let speaking = ClientMessage::SetSpeaking {
+        state: SpeakingState::Speaking,
+    };
+    assert_eq!(bob.request(speaking).await, Err(ErrorCode::InvalidState));
+}
+
+/// F108, F109 : un utilisateur connu hors ligne peut être coupé ; la
+/// coupure est annoncée à tous, et il revient en vocal coupé, sans pouvoir
+/// se dire en train de parler.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_offline_user_is_muted_and_comes_back_muted() {
+    let (server, _admin_client, mut admin) = start_with_connected_admin().await;
+    let lobby = server.lobby;
+    let mut watcher = Member::connect(&server, "temoin").await;
+    let bob_client = Client::new();
+    let bob = Member::connect_as(&server, bob_client.twin(), "bob").await;
+    let bob_id = bob.user_id;
+
+    bob.connection.close().await.unwrap();
+    let gone = ServerMessage::UserDisconnected { user_id: bob_id };
+    watcher.expect(|message| *message == gone).await;
+    admin
+        .request(mute(bob_id, ServerMute::Muted))
+        .await
+        .unwrap();
+    let changed = ServerMessage::ServerMuteChanged {
+        user_id: bob_id,
+        state: ServerMute::Muted,
+    };
+    watcher.expect(|message| *message == changed).await;
+
+    let mut bob = Member::connect_as(&server, bob_client.twin(), "bob").await;
+    bob.request(ClientMessage::JoinVoice { channel_id: lobby })
+        .await
+        .unwrap();
+    let joined = watcher
+        .expect(|message| matches!(message, ServerMessage::VoiceJoined { user_id, .. } if *user_id == bob_id))
+        .await;
+    assert!(
+        matches!(
+            joined,
+            ServerMessage::VoiceJoined {
+                server_mute: ServerMute::Muted,
+                ..
+            }
+        ),
+        "{joined:?}"
+    );
+    let speaking = ClientMessage::SetSpeaking {
+        state: SpeakingState::Speaking,
+    };
+    assert_eq!(bob.request(speaking).await, Err(ErrorCode::InvalidState));
 }

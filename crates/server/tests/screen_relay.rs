@@ -3,7 +3,8 @@
 //! `watch_share`, image clé demandée à l'arrivée d'un spectateur (et à un
 //! partageur qui se met à regarder), bascule d'un partage à l'autre sans
 //! renégociation, vidéo refusée dans la session vocale, session `screen`
-//! fermée au départ du vocal. Le plafond de débit : `screen_cap.rs`.
+//! fermée au départ du vocal, candidats ICE validés et limités à 16. Le
+//! plafond de débit : `screen_cap.rs`.
 
 mod common;
 mod screen_common;
@@ -12,8 +13,8 @@ mod voice_common;
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, MediaSession, ServerMessage, SessionDescription, ShareAudio,
-    ShareSource,
+    ClientMessage, ErrorCode, IceCandidateLine, MediaSession, ServerMessage, SessionDescription,
+    ShareAudio, ShareSource,
 };
 use screen_common::{
     KBPS, MEDIA_WAIT, Part, ScreenClient, Stats, frames_from, seated, share, watch,
@@ -283,4 +284,40 @@ async fn the_screen_session_closes_when_leaving_voice() {
     bob.request(join).await.unwrap();
     let (_, offer) = ScreenClient::start(&bob, Part::Viewer).await;
     assert_eq!(bob.request(offer).await, Err(ErrorCode::InvalidState));
+}
+
+/// Signalisation de la session `screen` : sur une session ouverte, un
+/// candidat ICE est accepté, un candidat illisible donne
+/// `malformed_message`, et au plus 16 sont acceptés, comme pour la voix.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn screen_ice_candidates_are_validated_and_bounded() {
+    let server = start().await;
+    let mut alice = seated(&server, "alice", server.lobby).await;
+    let sharer = share(&mut alice, KBPS, false).await;
+    let candidate = |port: u16| ClientMessage::IceCandidate {
+        session: MediaSession::Screen,
+        candidate: IceCandidateLine::new(format!(
+            "a=candidate:{port} 1 udp 2130706431 127.0.0.1 {port} typ host"
+        ))
+        .unwrap(),
+    };
+    let garbage = ClientMessage::IceCandidate {
+        session: MediaSession::Screen,
+        candidate: IceCandidateLine::new("n'importe quoi").unwrap(),
+    };
+    assert_eq!(
+        alice.request(garbage).await,
+        Err(ErrorCode::MalformedMessage)
+    );
+    // Limite du serveur par session, la même que pour la voix.
+    const MAX_CANDIDATES: u16 = 16;
+    const FIRST_PORT: u16 = 41_000;
+    for port in FIRST_PORT..FIRST_PORT + MAX_CANDIDATES {
+        alice.request(candidate(port)).await.unwrap();
+    }
+    assert_eq!(
+        alice.request(candidate(FIRST_PORT + MAX_CANDIDATES)).await,
+        Err(ErrorCode::InvalidState)
+    );
+    sharer.stop().await;
 }

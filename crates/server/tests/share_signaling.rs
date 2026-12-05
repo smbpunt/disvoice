@@ -131,11 +131,28 @@ async fn channel_right_is_enforced_and_its_change_stops_shares() {
         admin.request(start_share()).await,
         Err(ErrorCode::Forbidden)
     );
-    let on_text = admin
-        .connection
-        .set_channel_share(server.text, SharePolicy::Admins)
-        .await;
-    assert!(on_text.is_err(), "un canal texte ne partage pas");
+}
+
+/// F119 : le droit de partager ne se règle que sur un canal vocal qui
+/// existe.
+#[tokio::test]
+async fn share_right_is_refused_on_a_text_or_unknown_channel() {
+    let (server, mut admin) = start_with_connected_admin().await;
+    let share_right = |channel_id| ClientMessage::SetChannelShare {
+        channel_id,
+        share: SharePolicy::Admins,
+    };
+    assert_eq!(
+        admin.request(share_right(server.text)).await,
+        Err(ErrorCode::InvalidState),
+        "un canal texte ne partage pas"
+    );
+    assert_eq!(
+        admin
+            .request(share_right(ChannelId::new(999).unwrap()))
+            .await,
+        Err(ErrorCode::NotFound)
+    );
 }
 
 /// F124 : arrêt par le partageur ou par un admin, jamais par un autre
