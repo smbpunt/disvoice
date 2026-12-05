@@ -27,6 +27,7 @@ mod states;
 mod text_field;
 mod time;
 mod view;
+mod viewer_window;
 
 /// Identifiants et valeurs du protocole présents dans les écrans.
 pub use disvoice_protocol::{
@@ -41,6 +42,7 @@ pub use intent::{
     Slider, Step,
 };
 pub use log_view::{LogLevel, LogLine};
+pub use model::share_viewer::{ViewerOrigin, ViewerPlace};
 pub use runtime::{
     AppConfig, AppHandle, LaunchError, ShareBackend, VideoFeed, launch, launch_with_input,
 };
@@ -57,3 +59,4 @@ pub use view::{
     ShareItemView, ShareView, ShortcutRowView, ShortcutsView, SliderView, SourceItemView,
     SuggestionView, TextSegment, TokenView, UserCardView, ViewerView, VoiceBarView, VoiceLinkView,
 };
+pub use viewer_window::{Screen, ScreenRect, WindowPlacement, viewer_window_placement};

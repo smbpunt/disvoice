@@ -328,3 +328,20 @@ Trois clients (un admin, deux membres), « Sons d'interface » coché, volume pa
 - « Casque coupé » s'entend en entier, puis plus rien ; casque coupé, aucun autre son.
 - « Sons d'interface » décoché : aucun son, les bandeaux restent.
 - Hors du vocal, le son d'une action qui me vise sort sur la sortie choisie, sans ouvrir le micro.
+
+### T41 — partage dans une fenêtre, curseurs
+
+Deux postes dans le même canal vocal, l'un partage, l'autre regarde ; un troisième partage pour l'essai 6. Le poste qui regarde a deux écrans. Sous macOS, puis sous Windows. Non fait.
+
+- **T41.1** — Plein écran depuis le panneau : « Ouvrir dans une fenêtre » est inactif. « Ouvrir dans une fenêtre » : une fenêtre normale « {pseudo} — partage d'écran » s'ouvre avec la vidéo, le volume, « Plein écran », « Ramener » et « Arrêter de regarder » ; elle se redimensionne, se déplace sur le second écran et passe derrière la fenêtre principale quand on clique dans celle-ci. La fenêtre principale n'a plus de panneau de partage, le chat prend la place, et « Partage de {pseudo} ouvert dans une fenêtre » avec « Ramener » est au-dessus du chat. Résultat :
+- **T41.2** — « Plein écran » depuis la fenêtre (le bouton de la fenêtre devient « Quitter le plein écran »), puis Échap : retour dans la fenêtre, à sa place sur le second écran, l'image continue. Même chose en fermant le plein écran par le système. Résultat :
+- **T41.3** — « Ramener » (dans la fenêtre, puis dans le rappel) : la fenêtre se ferme, le partage revient dans le panneau sans coupure de regard. Résultat :
+- **T41.4** — Fermer la fenêtre par sa croix (et par Alt+F4 sous Windows), aussi avec une popup ouverte dans la fenêtre principale : le partage revient dans le panneau, toujours regardé. Résultat :
+- **T41.5** — Redimensionner la fenêtre à une taille repérable (noter largeur et hauteur du contenu, sous la barre de titre), « Ramener », rouvrir ; refaire trois fois : même taille au point près, même place, la hauteur ne grandit pas d'une barre de titre à chaque fois (macOS surtout). Puis « Ramener », quitter le client, le relancer, regarder, rouvrir : même taille, même place. Résultat :
+- **T41.5b** — Déplacer la fenêtre puis quitter le client fenêtre ouverte (⌘Q, ou fin forcée) : à la relance, la fenêtre reprend la place de sa dernière fermeture, pas celle d'avant l'arrêt (perte attendue). Pendant un long glisser de la fenêtre, basculer le micro au raccourci : aucune latence perceptible. Résultat :
+- **T41.6** — Fenêtre ouverte, regarder l'autre partage : la vidéo change dans la même fenêtre, le titre et le rappel suivent. Résultat :
+- **T41.6b** — Fenêtre ouverte, afficher un serveur hors ligne puis aucun serveur : le rappel reste avec « Ramener ». Résultat :
+- **T41.7** — Fenêtre ouverte (puis en plein écran depuis la fenêtre) : arrêt du partage regardé, sortie du vocal, coupure du réseau, « Arrêter de regarder » : la fenêtre se ferme chaque fois. Résultat :
+- **T41.8** — Fenêtre laissée sur le second écran, client quitté, écran débranché, client relancé : la fenêtre s'ouvre au centre de l'écran principal. Résultat :
+- **T41.9** — Mémoire et processeur, fenêtre ouverte, comparés au panneau (comme T31.10 et T31.11) : pas de hausse notable (une seule image décodée). Résultat :
+- **T41.10** — Un clic sur chaque case de chaque curseur : volume du partage (panneau et fenêtre), volume d'un utilisateur (sa fiche), volume des sons, gain, seuil. Chaque fois, la case cliquée est la dernière allumée et la valeur affichée est la sienne (10e case du volume du partage : 100 %). Résultat :

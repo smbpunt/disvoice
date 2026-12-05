@@ -94,9 +94,7 @@ fn threshold_and_live_level() {
     harness.intent(Intent::OpenSettings);
     assert!(harness.model.wants_level());
     assert_eq!(settings(&harness).threshold.value, "-50 dBFS");
-    assert!(saved(
-        &harness.intent(Intent::Slide(Slider::Threshold, 500))
-    ));
+    assert!(saved(&harness.intent(Intent::Slide(Slider::Threshold, 9))));
     assert_eq!(harness.model.prefs.audio.threshold.dbfs(), -35.0);
     harness.intent(Intent::Nudge(Slider::Threshold, Step::Up));
     assert_eq!(settings(&harness).threshold.value, "-34 dBFS");
@@ -115,7 +113,7 @@ fn threshold_and_live_level() {
 fn gain_and_processing() {
     let mut harness = Harness::new();
     harness.intent(Intent::OpenSettings);
-    harness.intent(Intent::Slide(Slider::Gain, 1000));
+    harness.intent(Intent::Slide(Slider::Gain, 19));
     harness.intent(Intent::Nudge(Slider::Gain, Step::Up));
     assert_eq!(harness.model.prefs.audio.gain.db(), 20.0);
     assert_eq!(settings(&harness).gain.value, "+20 dB");
@@ -157,7 +155,7 @@ fn interface_sounds_are_kept_across_launches() {
     assert!(view.cues);
     assert_eq!(view.cue_volume.value, "50 %");
     assert!(saved(&harness.intent(Intent::ToggleCues)));
-    harness.intent(Intent::Slide(Slider::CueVolume, 1000));
+    harness.intent(Intent::Slide(Slider::CueVolume, 9));
     let commands = harness.intent(Intent::Nudge(Slider::CueVolume, Step::Down));
     let view = settings(&harness);
     assert!(!view.cues);

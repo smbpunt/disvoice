@@ -1,21 +1,28 @@
-//! Panneau du partage regardé (F120, F123), à droite de la fenêtre : titre,
-//! « Sans son » (F122), volume du partage, plein écran et « Ne plus
-//! regarder », puis l'image. Entité à part de la racine, et l'image dans
-//! la sienne : une nouvelle image ne redessine ni ce panneau ni le chat
-//! (un réglage, lui, passe par un nouvel écran du moteur et redessine
-//! tout, comme le reste de l'interface). Il ouvre et ferme aussi la
-//! fenêtre plein écran ([`super::viewer_window`]).
+//! Partage regardé (F120, F123, F154) : panneau à droite de la fenêtre
+//! principale (titre, « Sans son » (F122), volume du partage, plein écran,
+//! fenêtre à part et « Ne plus regarder », puis l'image). Entité à part de
+//! la racine, et l'image dans la sienne : une nouvelle image ne redessine
+//! ni ce panneau ni le chat (un réglage, lui, passe par un nouvel écran du
+//! moteur et redessine tout, comme le reste de l'interface).
+//!
+//! Il ouvre et ferme aussi, d'après le modèle, la fenêtre à part
+//! ([`super::share_window`]) et la fenêtre plein écran
+//! ([`super::viewer_window`]). Une seule chaîne de décodage (celle du
+//! moteur) et une seule image affichée à la fois : chaque changement
+//! retire d'abord l'image de là où elle n'est plus, puis la montre là où
+//! elle va.
 
 use std::sync::Arc;
 
-use disvoice_client_core::app::{AppView, Intent, ShareIntent, VideoFeed, ViewerView};
+use disvoice_client_core::app::{AppView, Intent, ShareIntent, VideoFeed, ViewerPlace, ViewerView};
 use gpui::{
-    AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, SharedString,
-    Styled as _, Task, Window, WindowHandle, div, px, rgb,
+    Context, Entity, IntoElement, ParentElement as _, Render, SharedString, Styled as _, Task,
+    Window, WindowHandle, div, px, rgb,
 };
 use tokio::sync::watch;
 
 use super::controls::{chip, slider};
+use super::share_window::{self, ShareWindow, show_video};
 use super::video::VideoSurface;
 use super::viewer_window::{self, FullscreenViewer};
 use super::widgets::caption;
@@ -27,8 +34,9 @@ pub(crate) struct ViewerPanel {
     intents: Intents,
     feed: VideoFeed,
     viewer: Option<ViewerView>,
-    /// Image dans ce panneau ; absente en plein écran.
+    /// Image dans ce panneau ; absente ailleurs.
     surface: Option<Entity<VideoSurface>>,
+    window: Option<WindowHandle<ShareWindow>>,
     fullscreen: Option<WindowHandle<FullscreenViewer>>,
     _views: Task<()>,
 }
@@ -56,55 +64,99 @@ impl ViewerPanel {
             feed,
             viewer: None,
             surface: None,
+            window: None,
             fullscreen: None,
             _views: task,
         }
     }
 
     /// Nouvel état du partage regardé ; rien à faire s'il n'a pas changé.
+    /// Retire l'image de là où elle n'est plus avant de la montrer ailleurs.
     fn set(&mut self, viewer: Option<ViewerView>, window: &mut Window, cx: &mut Context<Self>) {
         if viewer == self.viewer {
             return;
         }
-        let fullscreen = viewer.as_ref().is_some_and(|viewer| viewer.fullscreen);
-        let inline = viewer.is_some() && !fullscreen;
-        match (inline, self.surface.take()) {
-            (true, Some(surface)) => self.surface = Some(surface),
-            (true, None) => {
-                let feed = self.feed.clone();
-                self.surface = Some(cx.new(|cx| VideoSurface::new(feed, window, cx)));
-            }
-            (false, Some(surface)) => surface.update(cx, |surface, _| surface.release(window)),
-            (false, None) => {}
+        let place = viewer.as_ref().map(|viewer| viewer.place);
+        let fullscreen = viewer.as_ref().filter(|viewer| viewer.place.fullscreen());
+        if fullscreen.is_none()
+            && let Some(handle) = self.fullscreen.take()
+        {
+            viewer_window::close(handle, cx);
         }
-        self.follow_fullscreen(viewer.as_ref(), cx);
+        let in_panel = place == Some(ViewerPlace::Panel);
+        if !in_panel {
+            show_video(&mut self.surface, false, &self.feed, window, cx);
+        }
+        self.follow_window(viewer.as_ref(), cx);
+        if in_panel {
+            show_video(&mut self.surface, true, &self.feed, window, cx);
+        }
+        if let Some(viewer) = fullscreen
+            && self.fullscreen.is_none()
+        {
+            self.open_fullscreen(viewer, cx);
+        }
         self.viewer = viewer;
         cx.notify();
     }
 
-    /// Ouvre ou ferme la fenêtre plein écran.
-    fn follow_fullscreen(&mut self, viewer: Option<&ViewerView>, cx: &mut Context<Self>) {
-        let wanted = viewer.filter(|viewer| viewer.fullscreen);
-        match (wanted, self.fullscreen.take()) {
-            (Some(_), Some(handle)) => self.fullscreen = Some(handle),
-            (Some(viewer), None) => {
-                self.fullscreen =
-                    viewer_window::open(&viewer.title, self.feed.clone(), &self.intents, cx);
-                // Fenêtre refusée : le modèle revient au panneau.
-                if self.fullscreen.is_none() {
-                    self.intents
-                        .send(Intent::Share(ShareIntent::ExitFullscreen));
+    /// Ouvre, met à jour ou ferme la fenêtre à part (F154).
+    fn follow_window(&mut self, viewer: Option<&ViewerView>, cx: &mut Context<Self>) {
+        let wanted = viewer.filter(|viewer| viewer.place.window_open());
+        match (wanted, self.window.take()) {
+            (Some(viewer), Some(handle)) => {
+                let updated = handle.update(cx, |share, window, cx| {
+                    share.set(viewer.clone(), window, cx);
+                });
+                // Fenêtre disparue sans passer par le modèle : il ramène le
+                // partage au panneau, comme pour une fermeture par le système.
+                match updated {
+                    Ok(()) => self.window = Some(handle),
+                    Err(_) => self.intents.send(Intent::Share(ShareIntent::BringBack)),
                 }
             }
-            (None, Some(handle)) => viewer_window::close(handle, cx),
+            (Some(viewer), None) => {
+                self.window = share_window::open(viewer, self.feed.clone(), &self.intents, cx);
+                // Fenêtre refusée : le modèle ramène le partage au panneau.
+                if self.window.is_none() {
+                    self.intents.send(Intent::Share(ShareIntent::BringBack));
+                }
+            }
+            (None, Some(handle)) => share_window::close(handle, cx),
             (None, None) => {}
+        }
+    }
+
+    /// Ouvre la fenêtre plein écran, sur l'écran de la fenêtre à part si
+    /// elle est ouverte, sinon sur l'écran principal.
+    fn open_fullscreen(&mut self, viewer: &ViewerView, cx: &mut Context<Self>) {
+        let display = self.window.and_then(|handle| {
+            handle
+                .update(cx, |_, window, cx| {
+                    window.display(cx).map(|display| display.id())
+                })
+                .ok()
+                .flatten()
+        });
+        let feed = self.feed.clone();
+        self.fullscreen = viewer_window::open(&viewer.title, feed, &self.intents, display, cx);
+        // Fenêtre refusée : le modèle revient d'où il venait.
+        if self.fullscreen.is_none() {
+            self.intents
+                .send(Intent::Share(ShareIntent::ExitFullscreen));
         }
     }
 }
 
 impl Render for ViewerPanel {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let Some(viewer) = &self.viewer else {
+        // Rien de regardé, ou regardé dans sa fenêtre à part : pas de
+        // panneau, le chat et les canaux reprennent la place (F154).
+        let Some(viewer) = self
+            .viewer
+            .as_ref()
+            .filter(|viewer| !viewer.place.window_open())
+        else {
             return div();
         };
         let body = match &self.surface {
@@ -133,16 +185,6 @@ impl Render for ViewerPanel {
 /// Titre, état et commandes du partage regardé.
 fn header(viewer: &ViewerView, intents: &Intents) -> impl IntoElement {
     let share = |intent| intents.on_click(Intent::Share(intent));
-    let fullscreen_label = if viewer.fullscreen {
-        "Quitter le plein écran"
-    } else {
-        "Plein écran"
-    };
-    let status = viewer
-        .waiting
-        .then_some("Demande de l'image…")
-        .map(str::to_owned)
-        .or_else(|| viewer.silent.clone());
     div()
         .flex()
         .flex_col()
@@ -166,9 +208,16 @@ fn header(viewer: &ViewerView, intents: &Intents) -> impl IntoElement {
                         .gap_1()
                         .child(chip(
                             "viewer-fullscreen",
-                            fullscreen_label,
+                            viewer.fullscreen_button.clone(),
                             false,
                             Some(share(ShareIntent::ToggleFullscreen)),
+                        ))
+                        .child(chip(
+                            "viewer-window",
+                            "Ouvrir dans une fenêtre",
+                            false,
+                            // Inactif en plein écran (F154).
+                            viewer.window_button.then(|| share(ShareIntent::OpenWindow)),
                         ))
                         .child(chip(
                             "viewer-stop",
@@ -178,6 +227,6 @@ fn header(viewer: &ViewerView, intents: &Intents) -> impl IntoElement {
                         )),
                 ),
         )
-        .children(status.map(caption))
+        .children(viewer.status.clone().map(caption))
         .child(slider(&viewer.volume, "share-volume", intents))
 }

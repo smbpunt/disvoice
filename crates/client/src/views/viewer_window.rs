@@ -4,7 +4,7 @@
 
 use disvoice_client_core::app::{Intent, ShareIntent, VideoFeed};
 use gpui::{
-    App, AppContext as _, Bounds, Context, Entity, FocusHandle, InteractiveElement as _,
+    App, AppContext as _, Bounds, Context, DisplayId, Entity, FocusHandle, InteractiveElement as _,
     IntoElement, ParentElement as _, Render, Styled as _, Window, WindowBounds, WindowHandle,
     WindowOptions, div, px, size,
 };
@@ -43,20 +43,26 @@ fn exit() -> Intent {
     Intent::Share(ShareIntent::ExitFullscreen)
 }
 
-/// Ouvre la fenêtre plein écran sur l'écran principal ; `None` si le
-/// système la refuse (le panneau reste alors sans image, journalisé).
+/// Ouvre la fenêtre plein écran sur l'écran donné (celui de la fenêtre du
+/// partage, F154), sinon sur l'écran principal ; `None` si le système la
+/// refuse (le panneau reste alors sans image, journalisé).
 pub(crate) fn open(
     title: &str,
     feed: VideoFeed,
     intents: &Intents,
+    display: Option<DisplayId>,
     cx: &mut App,
 ) -> Option<WindowHandle<FullscreenViewer>> {
-    let bounds = cx
-        .primary_display()
-        .map(|display| display.bounds())
+    let screen = display
+        .and_then(|id| cx.find_display(id))
+        .or_else(|| cx.primary_display());
+    let bounds = screen
+        .as_ref()
+        .map(|screen| screen.bounds())
         .unwrap_or_else(|| Bounds::centered(None, size(px(1280.), px(720.)), cx));
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Fullscreen(bounds)),
+        display_id: screen.map(|screen| screen.id()),
         titlebar: Some(gpui::TitlebarOptions {
             title: Some(title.to_owned().into()),
             ..gpui::TitlebarOptions::default()

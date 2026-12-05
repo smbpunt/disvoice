@@ -4,6 +4,7 @@
 use disvoice_protocol::{ChannelId, Role, ShareAudio, ShareSource};
 
 use super::super::intent::Slider;
+use super::super::model::share_viewer::ViewerPlace;
 use super::super::model::{AppModel, Outgoing, PickerStage, Watching};
 use super::super::states::ServerStates;
 use super::panels::slider;
@@ -172,14 +173,31 @@ fn viewer(model: &AppModel, states: &dyn ServerStates) -> Option<ViewerView> {
         Some(ShareSource::Screen) | None => format!("Écran de {name}"),
     };
     let silent = info.is_some_and(|share| share.audio == ShareAudio::Silent);
+    let place = model.share.viewer;
     Some(ViewerView {
         server,
         sharer,
         title,
-        silent: silent.then(|| "Sans son".to_owned()),
         waiting,
+        status: if waiting {
+            Some("Demande de l'image…".to_owned())
+        } else {
+            silent.then(|| "Sans son".to_owned())
+        },
         volume: slider(model, Slider::ShareVolume, "Volume du partage"),
-        fullscreen: model.share.fullscreen,
+        place,
+        fullscreen_button: if place.fullscreen() {
+            "Quitter le plein écran"
+        } else {
+            "Plein écran"
+        }
+        .to_owned(),
+        window_button: place == ViewerPlace::Panel,
+        window_title: format!("{name} — partage d'écran"),
+        reminder: place
+            .window_open()
+            .then(|| format!("Partage de {name} ouvert dans une fenêtre")),
+        window: model.prefs.viewer_window.clone(),
     })
 }
 

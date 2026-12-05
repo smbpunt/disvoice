@@ -15,9 +15,6 @@ use super::widgets::caption;
 use crate::intents::Intents;
 use crate::theme;
 
-/// Segments d'un curseur.
-const SEGMENTS: u16 = 20;
-
 /// Petit bouton ; `active` le met en avant ; inactif sans gestionnaire.
 pub(crate) fn chip(
     id: impl Into<ElementId>,
@@ -82,23 +79,22 @@ pub(crate) fn toggle(
         .on_click(ctx.intents.on_click(intent))
 }
 
-/// Curseur : libellé, valeur, segments cliquables et pas de part et
-/// d'autre.
+/// Curseur : libellé, valeur, cases cliquables et pas de part et
+/// d'autre. Nombre de cases et cases allumées viennent du modèle (F155).
 pub(crate) fn slider(view: &SliderView, id: &str, intents: &Intents) -> Div {
-    let segments = (0..SEGMENTS).map(|index| {
-        let permille = index * 1000 / (SEGMENTS - 1);
+    let segments = (0..view.cells).map(|index| {
         div()
             .id(SharedString::from(format!("{id}-{index}")))
             .flex_1()
             .h(px(10.))
             .rounded_sm()
             .cursor_pointer()
-            .bg(rgb(if permille <= view.permille {
+            .bg(rgb(if index < view.lit {
                 theme::ACCENT
             } else {
                 theme::INPUT_BG
             }))
-            .on_click(intents.on_click(Intent::Slide(view.slider, permille)))
+            .on_click(intents.on_click(Intent::Slide(view.slider, index)))
     });
     div()
         .flex()

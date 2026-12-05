@@ -346,9 +346,17 @@ impl AppModel {
         commands
     }
 
+    /// Après chaque action ou événement : session `screen` perdue, puis
+    /// place de la fenêtre du partage à garder si elle s'est fermée.
+    pub(super) fn share_reconcile(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+        let mut commands = self.close_lost_share(states);
+        commands.extend(self.keep_window_place());
+        commands
+    }
+
     /// Le vocal où vit la session `screen` est quitté, perdu ou déplacé :
     /// tout s'arrête, la session se ferme (le serveur l'a déjà fermée).
-    pub(super) fn share_reconcile(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+    fn close_lost_share(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let Some(place) = self.share.place else {
             return Vec::new();
         };

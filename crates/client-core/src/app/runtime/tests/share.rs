@@ -200,7 +200,11 @@ async fn switching_silent_share_source_end_and_leaving_voice() {
     watch(&mut bob, alice_id, 1).await;
     let view = bob.views.borrow().clone();
     let viewer = view.share.viewer.as_ref().expect("partage regardé");
-    assert!(viewer.silent.is_some(), "partage sans son signalé");
+    assert_eq!(
+        viewer.status.as_deref(),
+        Some("Sans son"),
+        "partage sans son signalé"
+    );
     assert!(
         shares(&view)
             .iter()

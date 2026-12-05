@@ -1,9 +1,11 @@
 //! Partie principale : invitation à ajouter un serveur, serveur hors ligne,
-//! ou canaux et chat d'un serveur synchronisé ; bandeaux d'information.
+//! ou canaux et chat d'un serveur synchronisé ; bandeaux d'information, et
+//! rappel du partage regardé dans sa fenêtre à part (F154).
 
-use disvoice_client_core::app::{AppView, Intent, MainView, OfflineView};
+use disvoice_client_core::app::{AppView, Intent, MainView, OfflineView, ShareIntent};
 use gpui::{App, Div, IntoElement, ParentElement as _, SharedString, Styled as _, div, rgb};
 
+use super::controls::chip;
 use super::widgets::{ButtonKind, button, link};
 use super::{Ctx, channels, chat};
 use crate::theme;
@@ -11,18 +13,37 @@ use crate::theme;
 /// Tout ce qui est à droite de la barre des serveurs.
 pub(crate) fn render(view: &AppView, ctx: &Ctx, cx: &App) -> impl IntoElement {
     let body = match &view.main {
-        MainView::Empty => centered(
-            "Aucun serveur",
-            "Ajoutez un serveur avec le bouton + de la barre de gauche.",
-        )
-        .child(local_actions(ctx)),
-        MainView::Offline(offline) => offline_view(offline, ctx),
+        MainView::Empty => with_reminder(
+            centered(
+                "Aucun serveur",
+                "Ajoutez un serveur avec le bouton + de la barre de gauche.",
+            )
+            .child(local_actions(ctx)),
+            view,
+            ctx,
+        ),
+        MainView::Offline(offline) => with_reminder(offline_view(offline, ctx), view, ctx),
         MainView::Server(server) => div()
             .flex()
             .flex_1()
             .min_h_0()
             .child(channels::render(server, view, ctx))
-            .child(chat::render(server, ctx, cx)),
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .children(share_reminder(view, ctx))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_1()
+                            .min_h_0()
+                            .child(chat::render(server, ctx, cx)),
+                    ),
+            ),
     };
     div()
         .flex()
@@ -52,6 +73,40 @@ fn notice_bar(notice: &str, ctx: &Ctx) -> impl IntoElement {
             "Fermer",
             ctx.intents.on_click(Intent::DismissNotice),
         ))
+}
+
+/// Écran sans chat (aucun serveur, serveur hors ligne) : le rappel du
+/// partage passe au-dessus.
+fn with_reminder(body: Div, view: &AppView, ctx: &Ctx) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .children(share_reminder(view, ctx))
+        .child(body.flex_1().min_h_0())
+}
+
+/// Partage regardé dans sa fenêtre à part : rappel au-dessus du chat, avec
+/// « Ramener », tant que la vue le donne (F154).
+fn share_reminder(view: &AppView, ctx: &Ctx) -> Option<Div> {
+    let reminder = view.share.viewer.as_ref()?.reminder.as_ref()?;
+    Some(
+        div()
+            .flex()
+            .justify_between()
+            .items_center()
+            .gap_2()
+            .px_4()
+            .py_2()
+            .bg(rgb(theme::CHANNELS_BG))
+            .text_sm()
+            .child(SharedString::from(reminder.clone()))
+            .child(chip(
+                "share-reminder-bring-back",
+                "Ramener",
+                false,
+                Some(ctx.intents.on_click(Intent::Share(ShareIntent::BringBack))),
+            )),
+    )
 }
 
 /// Reconnexion en cours sur le serveur affiché.

@@ -10,7 +10,7 @@ use super::super::log_view::LogLine;
 use super::{AppView, ChannelKindView, FieldView, ModalView, ShortcutsView};
 use crate::audio::{Activation, DeviceChoice, NoiseReduction};
 
-/// Curseur : course en millièmes et valeur affichée.
+/// Curseur : cases allumées, valeur affichée et place sur la course.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SliderView {
     /// Réglage.
@@ -19,8 +19,13 @@ pub struct SliderView {
     pub label: String,
     /// Valeur lisible.
     pub value: String,
-    /// Position sur la course, de 0 à 1000.
+    /// Position sur la course, de 0 à 1000 (repère du seuil sur le niveau
+    /// du micro).
     pub permille: u16,
+    /// Nombre de cases, chacune cliquable par `Intent::Slide`.
+    pub cells: u16,
+    /// Cases allumées, en partant de la première (F155).
+    pub lit: u16,
 }
 
 /// Périphérique proposé (F22).

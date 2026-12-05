@@ -20,6 +20,7 @@ mod servers;
 mod settings;
 pub(crate) mod share;
 mod share_events;
+pub(crate) mod share_viewer;
 mod shortcuts;
 mod voice;
 
@@ -198,8 +199,12 @@ impl AppModel {
         if !self.accepts(&intent) {
             return Vec::new();
         }
-        // Toute autre action ferme le menu du serveur (F65).
-        if !matches!(intent, Intent::ToggleServerMenu) {
+        // Toute autre action ferme le menu du serveur (F65) ; la fenêtre
+        // du partage qui bouge n'en est pas une.
+        if !matches!(
+            intent,
+            Intent::ToggleServerMenu | Intent::PlaceViewerWindow(_)
+        ) {
             self.server_menu = None;
         }
         let shown = self.current();
@@ -257,10 +262,12 @@ impl AppModel {
             Intent::ToggleMic => self.toggle_mic(states),
             Intent::ToggleDeafen => self.toggle_deafen(),
             Intent::OpenUser(user) => self.open_user(user, states),
-            Intent::Slide(slider, permille) => {
-                self.set_slider(slider, sliders::value_at(slider, permille))
-            }
+            Intent::Slide(slider, cell) => match sliders::cell_value(slider, cell) {
+                Some(value) => self.set_slider(slider, value),
+                None => Vec::new(),
+            },
             Intent::Nudge(slider, step) => self.nudge(slider, step),
+            Intent::PlaceViewerWindow(placement) => self.place_viewer_window(placement),
             Intent::OpenSettings => self.open_settings(),
             Intent::ShowSettingsTab(tab) => self.show_settings_tab(tab),
             Intent::FilterLogs(filter) => self.filter_logs(filter),

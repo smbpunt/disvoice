@@ -1,17 +1,19 @@
 //! Partage d'écran côté interface (F117–F125, F129) : partage émis (choix
 //! de la source, annonce, indicateur permanent, arrêt), partage regardé (un
-//! seul à la fois, bascule, plein écran) et refus du serveur en clair. Le
-//! serveur décide de tout ; ce module tient l'état affiché et rend les
-//! effets que la chaîne de partage du moteur exécute
-//! ([`ShareCommand`]). Les réponses du serveur et de la chaîne sont dans
-//! `share_events`.
+//! seul à la fois, bascule) et refus du serveur en clair. Le serveur décide
+//! de tout ; ce module tient l'état affiché et rend les effets que la
+//! chaîne de partage du moteur exécute ([`ShareCommand`]). Les réponses du
+//! serveur et de la chaîne sont dans `share_events` ; où le partage est
+//! regardé (panneau, fenêtre, plein écran), dans `share_viewer`.
 
 use disvoice_protocol::{ChannelId, ClientMessage, ShareAudio, ShareSource, UserId};
 
 use super::super::command::{Command, Purpose, ShareCommand, ShareRequest};
 use super::super::intent::ShareIntent;
 use super::super::states::ServerStates;
+use super::super::viewer_window::WindowPlacement;
 use super::AppModel;
+use super::share_viewer::ViewerPlace;
 use crate::media::{
     Definition, PickError, SendState, ShareQuality, ShareSupport, Smoothness, SourceOption,
 };
@@ -119,8 +121,10 @@ pub(crate) struct ShareModel {
     pub(crate) quality: ShareQuality,
     pub(crate) outgoing: Outgoing,
     pub(crate) watching: Watching,
-    /// Partage regardé en plein écran.
-    pub(crate) fullscreen: bool,
+    /// Où est regardé le partage : panneau, fenêtre ou plein écran (F154).
+    pub(crate) viewer: ViewerPlace,
+    /// Dernière place de la fenêtre du partage, gardée à sa fermeture.
+    pub(crate) window_moved: Option<WindowPlacement>,
     /// Lieu de la session `screen`, tant qu'elle peut servir.
     pub(crate) place: Option<Place>,
     /// Réouvertures de la session depuis la dernière établie.
@@ -135,7 +139,8 @@ impl Default for ShareModel {
             quality: ShareQuality::default(),
             outgoing: Outgoing::Idle,
             watching: Watching::None,
-            fullscreen: false,
+            viewer: ViewerPlace::Panel,
+            window_moved: None,
             place: None,
             retries: 0,
         }
@@ -231,13 +236,11 @@ impl AppModel {
             ShareIntent::Watch(sharer) => self.watch(sharer, states),
             ShareIntent::StopWatching => self.stop_watching(),
             ShareIntent::StopOther(user) => self.stop_other(user, states),
-            ShareIntent::ToggleFullscreen => {
-                let viewing = matches!(self.share.watching, Watching::Viewing { .. });
-                self.share.fullscreen = viewing && !self.share.fullscreen;
-                Vec::new()
-            }
-            ShareIntent::ExitFullscreen => {
-                self.share.fullscreen = false;
+            ShareIntent::ToggleFullscreen
+            | ShareIntent::ExitFullscreen
+            | ShareIntent::OpenWindow
+            | ShareIntent::BringBack => {
+                self.move_viewer(action);
                 Vec::new()
             }
         }
@@ -370,10 +373,11 @@ impl AppModel {
         ]
     }
 
-    /// Plus rien de regardé.
+    /// Plus rien de regardé : la fenêtre du partage et le plein écran se
+    /// ferment (F154).
     pub(super) fn unwatched(&mut self) {
         self.share.watching = Watching::None;
-        self.share.fullscreen = false;
+        self.share.viewer = ViewerPlace::Panel;
     }
 
     /// Arrêt du partage d'un autre par un admin (F124), depuis la liste du

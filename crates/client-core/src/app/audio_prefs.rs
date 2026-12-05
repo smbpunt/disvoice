@@ -2,7 +2,8 @@
 //! réglages personnels (sons d'interface, mode d'activation, touche de
 //! push-to-talk et raccourcis du micro et du casque compris) et volumes par utilisateur, tenus par serveur
 //! puisque les identifiants d'utilisateur sont propres à chaque serveur.
-//! Type pur, plus une couche fichier fine.
+//! S'y ajoute la place de la fenêtre du partage regardé (F154), le seul
+//! réglage d'affichage gardé. Type pur, plus une couche fichier fine.
 //!
 //! Les fichiers des versions précédentes se relisent : l'ancienne case
 //! « Réduction de bruit » devient « Standard » ou « Désactivée », et le
@@ -15,6 +16,7 @@ use std::path::Path;
 use disvoice_protocol::UserId;
 use serde::{Deserialize, Serialize};
 
+use super::viewer_window::WindowPlacement;
 use crate::address::ServerAddress;
 use crate::audio::{AudioSettings, InputBinding, UserVolume};
 use crate::files::{Visibility, write_atomic};
@@ -49,8 +51,24 @@ pub(crate) struct AudioPrefs {
     /// Raccourcis du micro et du casque (F143, F144) ; ceux du système par
     /// défaut, y compris pour un fichier d'une version précédente.
     pub(crate) shortcuts: Shortcuts,
+    /// Dernière place de la fenêtre du partage regardé (F154), gardée d'un
+    /// lancement à l'autre. Illisible ou absurde : aucune place gardée,
+    /// sans perdre les autres réglages.
+    #[serde(deserialize_with = "lenient_placement")]
+    pub(crate) viewer_window: Option<WindowPlacement>,
     /// Volumes par utilisateur, par adresse de serveur.
     volumes: BTreeMap<String, Volumes>,
+}
+
+/// Place de la fenêtre du partage relue sans faire échouer le fichier :
+/// une valeur invalide (taille nulle ou négative, champ manquant) vaut
+/// « pas de place gardée ».
+fn lenient_placement<'de, D>(deserializer: D) -> Result<Option<WindowPlacement>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(serde_json::from_value(value).ok())
 }
 
 impl AudioPrefs {
@@ -165,6 +183,35 @@ mod tests {
         );
         prefs.save(dir.path()).unwrap();
         assert_eq!(AudioPrefs::load(dir.path()).unwrap(), prefs);
+    }
+
+    /// F154 : une place de la fenêtre du partage illisible ou absurde est
+    /// oubliée, les réglages audio restent ; une place valide est relue.
+    #[test]
+    fn an_invalid_window_place_keeps_the_audio_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let place = |bounds: &str| {
+            format!(
+                "{{\"audio\":{{\"cue_volume\":70}},\"viewer_window\":\
+                 {{\"screen\":\"a\",\"bounds\":{bounds}}}}}"
+            )
+        };
+        for bounds in [
+            r#"{"x":0,"y":0,"width":0,"height":5}"#,
+            r#"{"x":0,"y":0,"width":-800,"height":600}"#,
+            r#"{"x":0,"y":0}"#,
+            r#""ailleurs""#,
+        ] {
+            std::fs::write(dir.path().join(AUDIO_FILE), place(bounds)).unwrap();
+            let prefs = AudioPrefs::load(dir.path()).unwrap();
+            assert_eq!(prefs.viewer_window, None, "{bounds}");
+            assert_eq!(prefs.audio.cue_volume.percent(), 70, "{bounds}");
+        }
+        let valid = r#"{"x":-10,"y":20,"width":800,"height":600}"#;
+        std::fs::write(dir.path().join(AUDIO_FILE), place(valid)).unwrap();
+        let prefs = AudioPrefs::load(dir.path()).unwrap();
+        let bounds = prefs.viewer_window.expect("place relue").bounds;
+        assert_eq!((bounds.x(), bounds.width()), (-10, 800));
     }
 
     #[test]

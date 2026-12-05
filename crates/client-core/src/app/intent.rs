@@ -10,6 +10,7 @@ use disvoice_protocol::{
     UserId,
 };
 
+use super::viewer_window::WindowPlacement;
 use crate::audio::{Activation, DeviceChoice, MouseButton, NoiseReduction};
 pub use crate::input::{ModifierKey, Modifiers, ShortcutAction, ShortcutLine};
 use crate::servers::ServerId;
@@ -277,10 +278,14 @@ pub enum Intent {
     ToggleDeafen,
     /// Fiche d'un utilisateur du serveur affiché : volume local (F24).
     OpenUser(UserId),
-    /// Place un curseur, en millièmes de sa course (0 à 1000).
+    /// Clic sur une case d'un curseur, comptée de 0 : elle devient la
+    /// dernière case allumée (F155). Hors du curseur : ignoré.
     Slide(Slider, u16),
     /// Avance un curseur d'un pas.
     Nudge(Slider, Step),
+    /// La fenêtre du partage regardé a bougé ou changé de taille : sa
+    /// place est gardée (F154).
+    PlaceViewerWindow(WindowPlacement),
     /// Ouvre la page de réglages, sur l'onglet audio (F61).
     OpenSettings,
     /// Affiche un onglet de la page de réglages (F61).

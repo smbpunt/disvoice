@@ -15,6 +15,7 @@ pub(crate) mod modals;
 pub(crate) mod moderation;
 pub(crate) mod settings;
 pub(crate) mod share_picker;
+pub(crate) mod share_window;
 pub(crate) mod sidebar;
 pub(crate) mod user_panel;
 pub(crate) mod video;

@@ -1,11 +1,20 @@
-//! Curseurs des réglages : correspondance entre la course affichée (en
-//! millièmes) et la valeur bornée du réglage, pas et textes. Logique pure.
+//! Curseurs des réglages : cases cliquables et valeur bornée du réglage,
+//! place sur la course (en millièmes), pas et textes. Logique pure.
+//!
+//! F155 : la valeur d'une case et l'allumage des cases viennent du même
+//! calcul ([`cell_value`]) : la case cliquée devient la dernière allumée
+//! et la valeur affichée est la sienne. L'interface ne refait aucun
+//! arrondi.
 
 use super::intent::{Slider, Step};
 use crate::audio::{CueVolume, Level, MicGain, UserVolume, VoiceThreshold};
 
 /// Course complète d'un curseur, en millièmes.
 pub(crate) const FULL: u16 = 1000;
+
+/// Cases d'un curseur, au plus : moins s'il a moins de pas, pour que deux
+/// cases n'aient jamais la même valeur.
+const MAX_CELLS: u16 = 20;
 
 /// Bornes et pas d'un curseur.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -40,12 +49,40 @@ fn range(slider: Slider) -> Range {
     }
 }
 
-/// Valeur au point `permille` de la course, arrondie au pas.
-pub(crate) fn value_at(slider: Slider, permille: u16) -> f32 {
+/// Nombre de pas entre les bornes.
+fn steps(range: Range) -> u16 {
+    // Bornes et pas des réglages : au plus quelques centaines de pas.
+    ((range.max - range.min) / range.step).round() as u16
+}
+
+/// Nombre de cases du curseur.
+pub(crate) fn cells(slider: Slider) -> u16 {
+    steps(range(slider)).min(MAX_CELLS)
+}
+
+/// Valeur de la case `cell` (comptée de 0), sur un pas : la dernière vaut
+/// le maximum, et aucune ne vaut le minimum (aucune case allumée).
+/// `None` hors du curseur.
+pub(crate) fn cell_value(slider: Slider, cell: u16) -> Option<f32> {
     let range = range(slider);
-    let fraction = f32::from(permille.min(FULL)) / f32::from(FULL);
-    let raw = range.min + (range.max - range.min) * fraction;
-    snap(range, raw)
+    let (steps, cells) = (u32::from(steps(range)), u32::from(cells(slider)));
+    if u32::from(cell) >= cells {
+        return None;
+    }
+    // Arrondi entier au plus proche : au moins un pas d'une case à l'autre.
+    let step = ((u32::from(cell) + 1) * steps * 2 + cells) / (cells * 2);
+    Some(range.min + range.step * step as f32)
+}
+
+/// Nombre de cases allumées pour une valeur : celles dont la valeur ne la
+/// dépasse pas.
+pub(crate) fn lit_cells(slider: Slider, value: f32) -> u16 {
+    let count = (0..cells(slider))
+        .filter_map(|cell| cell_value(slider, cell))
+        .take_while(|cell| *cell <= value)
+        .count();
+    // Au plus `MAX_CELLS` cases.
+    u16::try_from(count).unwrap_or(MAX_CELLS)
 }
 
 /// Valeur avancée d'un pas, dans les bornes.
@@ -90,18 +127,44 @@ fn snap(range: Range, value: f32) -> f32 {
 mod tests {
     use super::*;
 
-    #[test]
-    fn course_maps_to_bounded_values() {
-        assert_eq!(value_at(Slider::Threshold, 0), -70.0);
-        assert_eq!(value_at(Slider::Threshold, 1000), 0.0);
-        assert_eq!(value_at(Slider::Threshold, 2000), 0.0);
-        assert_eq!(value_at(Slider::Gain, 500), 0.0);
+    fn all() -> [Slider; 5] {
         let user = Slider::UserVolume(disvoice_protocol::UserId::new(1).unwrap());
-        assert_eq!(value_at(user, 333), 70.0);
+        [
+            Slider::Threshold,
+            Slider::Gain,
+            user,
+            Slider::CueVolume,
+            Slider::ShareVolume,
+        ]
+    }
+
+    #[test]
+    fn cells_map_to_bounded_values() {
+        assert_eq!(cells(Slider::Threshold), 20);
+        assert_eq!(cell_value(Slider::Threshold, 0), Some(-66.0));
+        assert_eq!(cell_value(Slider::Threshold, 19), Some(0.0));
+        assert_eq!(cell_value(Slider::Threshold, 20), None);
+        assert_eq!(cell_value(Slider::Gain, 9), Some(0.0));
+        assert_eq!(cell_value(Slider::ShareVolume, 9), Some(100.0));
+        assert_eq!(cells(Slider::CueVolume), 10);
+        assert_eq!(cell_value(Slider::CueVolume, 9), Some(100.0));
         assert_eq!(permille_of(Slider::Gain, 20.0), 1000);
         assert_eq!(permille_of(Slider::Threshold, -35.0), 500);
-        assert_eq!(value_at(Slider::CueVolume, 1000), 100.0);
-        assert_eq!(value_at(Slider::CueVolume, 333), 30.0);
+    }
+
+    /// F155 : deux cases n'ont jamais la même valeur, et chaque case
+    /// cliquée est la dernière allumée.
+    #[test]
+    fn every_cell_lights_up_to_itself() {
+        for slider in all() {
+            let range = range(slider);
+            assert_eq!(lit_cells(slider, range.min), 0, "{slider:?}");
+            for cell in 0..cells(slider) {
+                let value = cell_value(slider, cell).unwrap();
+                assert_eq!(snap(range, value), value, "{slider:?} {cell}");
+                assert_eq!(lit_cells(slider, value), cell + 1, "{slider:?} {cell}");
+            }
+        }
     }
 
     #[test]

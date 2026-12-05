@@ -10,7 +10,7 @@ use super::super::modal::Modal;
 use super::super::panels::settings::SettingsPage;
 use super::super::panels::{Panel, SettingsPanel};
 use super::super::states::ServerStates;
-use super::AppModel;
+use super::{AppModel, share_viewer};
 
 impl AppModel {
     /// L'action est-elle possible avec ce qui est ouvert à l'écran ?
@@ -19,7 +19,9 @@ impl AppModel {
             return self.accepts(&same);
         }
         // Un lien cliqué arrive à tout moment : le modèle décide (F105).
-        if let Intent::OpenInvite(_) = intent {
+        // Les fenêtres du partage regardé ne sont pas sous les popups de la
+        // fenêtre principale (F154).
+        if matches!(intent, Intent::OpenInvite(_)) || share_viewer::from_viewer_windows(intent) {
             return true;
         }
         match (self.modals.front(), &self.form) {

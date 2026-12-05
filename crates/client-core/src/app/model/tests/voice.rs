@@ -356,7 +356,7 @@ fn user_volume_is_kept_per_server() {
     assert_eq!(card.nickname, "bob");
     let slider = Slider::UserVolume(user(BOB));
     assert_eq!(card.volume.expect("volume").value, "100 %");
-    let commands = harness.intent(Intent::Slide(slider, 250));
+    let commands = harness.intent(Intent::Slide(slider, 4));
     assert!(matches!(commands.as_slice(), [Command::SaveAudio(_)]));
     harness.intent(Intent::Nudge(slider, Step::Up));
     let a = harness.model.slot(A).unwrap().saved.address.clone();

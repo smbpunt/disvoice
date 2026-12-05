@@ -15,13 +15,13 @@ use crate::app::model::share::MAX_RETRIES;
 use crate::servers::{RequestError, ServerEventKind, VoiceStatus};
 
 /// Troisième participant, qui partage aussi.
-const CAROLE: u64 = 3;
+pub(super) const CAROLE: u64 = 3;
 
 /// Quatrième participant.
 const DAVE: u64 = 4;
 
 /// Dans le salon, Bob et Carole partagent.
-fn two_shares() -> Harness {
+pub(super) fn two_shares() -> Harness {
     let mut harness = in_voice(Role::Member);
     harness.message(A, started(BOB, ShareAudio::WithAudio));
     harness.message(A, started(CAROLE, ShareAudio::Silent));
@@ -40,7 +40,7 @@ fn watch_answer(
 }
 
 /// Demande et acceptation du partage de `sharer`.
-fn watch(harness: &mut Harness, sharer: u64) {
+pub(super) fn watch(harness: &mut Harness, sharer: u64) {
     let commands = harness.intent(Intent::Share(ShareIntent::Watch(user(sharer))));
     let request = ShareCommand::RequestWatch {
         server: A,
@@ -62,10 +62,9 @@ fn one_share_is_watched_at_a_time() {
     watch(&mut harness, BOB);
     let viewer = harness.view().share.viewer.expect("partage regardé");
     assert_eq!(
-        (viewer.title.as_str(), viewer.waiting),
-        ("Écran de bob", false)
+        (viewer.title.as_str(), viewer.status),
+        ("Écran de bob", None)
     );
-    assert!(viewer.silent.is_none());
     // Le même : rien à refaire.
     assert!(
         harness
@@ -77,7 +76,7 @@ fn one_share_is_watched_at_a_time() {
     let view = harness.view();
     let viewer = view.share.viewer.expect("partage regardé");
     assert_eq!(viewer.sharer, user(CAROLE));
-    assert_eq!(viewer.silent.as_deref(), Some("Sans son"));
+    assert_eq!(viewer.status.as_deref(), Some("Sans son"));
     let salon = harness
         .server_view()
         .groups
@@ -155,7 +154,8 @@ fn a_lost_session_is_resumed_a_few_times() {
             sharer: user(BOB),
         };
         assert_eq!(share_commands(&commands), [again]);
-        assert!(harness.view().share.viewer.expect("en reprise").waiting);
+        let viewer = harness.view().share.viewer.expect("en reprise");
+        assert_eq!(viewer.status.as_deref(), Some("Demande de l'image…"));
         watch_answer(&mut harness, BOB, Ok(()));
     }
     harness
@@ -187,7 +187,15 @@ fn an_admin_stop_is_seen_by_the_viewer() {
     let mut harness = two_shares();
     watch(&mut harness, BOB);
     harness.intent(Intent::Share(ShareIntent::ToggleFullscreen));
-    assert!(harness.view().share.viewer.expect("regardé").fullscreen);
+    assert!(
+        harness
+            .view()
+            .share
+            .viewer
+            .expect("regardé")
+            .place
+            .fullscreen()
+    );
     let stopped = ServerMessage::ShareStopped {
         user_id: user(BOB),
         channel_id: channel(SALON),
@@ -196,7 +204,7 @@ fn an_admin_stop_is_seen_by_the_viewer() {
     let commands = harness.message(A, stopped);
     assert_eq!(share_commands(&commands), [ShareCommand::Unwatch]);
     let view = harness.view();
-    assert!(view.share.viewer.is_none() && !harness.model.share.fullscreen);
+    assert!(view.share.viewer.is_none() && !harness.model.share.viewer.fullscreen());
     // Témoin : rien d'affiché, seulement le son (F136).
     assert_eq!(view.notice, None);
     assert!(commands.iter().any(|command| matches!(
@@ -235,13 +243,14 @@ fn an_admin_can_stop_another_share() {
 fn the_share_volume_is_saved() {
     let mut harness = two_shares();
     watch(&mut harness, BOB);
-    let commands = harness.intent(Intent::Slide(Slider::ShareVolume, 250));
+    let commands = harness.intent(Intent::Slide(Slider::ShareVolume, 4));
     let [Command::SaveAudio(prefs)] = commands.as_slice() else {
         panic!("enregistrement attendu : {commands:?}");
     };
     assert_eq!(prefs.audio.share_volume.percent(), 50);
     let volume = harness.view().share.viewer.expect("regardé").volume;
     assert_eq!((volume.value.as_str(), volume.permille), ("50 %", 250));
+    assert_eq!(volume.lit, 5);
 }
 
 /// Bascule rapide : Bob regarde Carole, demande un autre partage puis un

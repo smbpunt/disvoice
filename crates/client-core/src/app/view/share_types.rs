@@ -4,6 +4,8 @@
 
 use disvoice_protocol::UserId;
 
+use super::super::model::share_viewer::ViewerPlace;
+use super::super::viewer_window::WindowPlacement;
 use super::panel_types::SliderView;
 use crate::servers::ServerId;
 
@@ -105,12 +107,29 @@ pub struct ViewerView {
     pub sharer: UserId,
     /// « Écran de alice ».
     pub title: String,
-    /// « Sans son » (F122).
-    pub silent: Option<String>,
     /// Image demandée, pas encore acceptée par le serveur.
     pub waiting: bool,
+    /// Ligne d'état sous le titre : « Demande de l'image… », sinon « Sans
+    /// son » (F122), sinon rien.
+    pub status: Option<String>,
     /// Volume du partage, à part des voix (F123).
     pub volume: SliderView,
-    /// Affiché en plein écran, dans sa propre fenêtre.
-    pub fullscreen: bool,
+    /// Où il est regardé : panneau, fenêtre à part ou plein écran (F154).
+    pub place: ViewerPlace,
+    /// Bouton du plein écran : « Plein écran », ou « Quitter le plein
+    /// écran » quand il est ouvert.
+    pub fullscreen_button: String,
+    /// « Ouvrir dans une fenêtre » proposé : partage dans le panneau, hors
+    /// plein écran.
+    pub window_button: bool,
+    /// Titre de la fenêtre à part : « alice — partage d'écran ».
+    pub window_title: String,
+    /// Rappel de la fenêtre principale tant que la fenêtre à part est
+    /// ouverte, quoi que montre la fenêtre principale : « Partage de alice
+    /// ouvert dans une fenêtre ».
+    pub reminder: Option<String>,
+    /// Place gardée de la fenêtre à part (celle de sa dernière fermeture),
+    /// à passer à [`crate::app::viewer_window_placement`] avec les écrans
+    /// branchés. Ne change pas pendant qu'elle bouge.
+    pub window: Option<WindowPlacement>,
 }
