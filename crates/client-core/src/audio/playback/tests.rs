@@ -172,6 +172,33 @@ fn deafened_plays_nothing() {
     assert!(rms(&output[9_600..]) > 0.1);
 }
 
+/// F137, F138 : « Casque coupé » passe en entier, que la coupure arrive
+/// avant ou après lui ; les voix et tout autre son se taisent aussitôt.
+#[test]
+fn the_deafened_cue_is_played_in_full() {
+    for cue_first in [true, false] {
+        let mut playback = PlaybackPipeline::new(BTreeMap::new(), MuteState::Open, cues());
+        playback.set_cue_volume(CueVolume::from_percent(100).unwrap());
+        playback.play_cue(CueKind::Joined);
+        if cue_first {
+            playback.play_cue(CueKind::Deafened);
+            playback.set_mute(MuteState::Deafened);
+        } else {
+            playback.set_mute(MuteState::Deafened);
+            assert!(!playback.cue_playing(), "le son d'arrivée se tait");
+            playback.play_cue(CueKind::Deafened);
+        }
+        let output = run(&mut playback, &[(user(1), packets(440.0, 0.4))], None);
+        let expected = crate::audio::waveform(CueKind::Deafened);
+        let cue = crate::audio::CUE_SAMPLES;
+        assert_eq!(output[..cue], expected[..], "son coupé ({cue_first})");
+        assert_eq!(rms(&output[cue..]), 0.0, "voix coupée ({cue_first})");
+        // Casque coupé, aucun autre son.
+        playback.play_cue(CueKind::Undeafened);
+        assert!(!playback.cue_playing());
+    }
+}
+
 #[test]
 fn silent_speakers_are_forgotten() {
     let mut playback = PlaybackPipeline::new(BTreeMap::new(), MuteState::Open, cues());

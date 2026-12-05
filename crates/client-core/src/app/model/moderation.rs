@@ -1,16 +1,15 @@
 //! Modération vocale côté interface (F108–F111) : menu d'un participant,
 //! proposé aux seuls admins et jamais sur soi-même (décidé ici, à partir du
-//! rôle), traduit en requêtes ; la cible est prévenue d'une coupure ou d'un
-//! déplacement subi (F109, F110). Le serveur reste seul juge des droits.
+//! rôle), traduit en requêtes. La cible est prévenue par le bandeau des
+//! événements (`alerts`, F134). Le serveur reste seul juge des droits.
 
-use disvoice_protocol::{ChannelId, ClientMessage, Role, ServerMute, UserId};
+use disvoice_protocol::{ClientMessage, Role, ServerMute, UserId};
 
 use super::super::command::{Command, Purpose};
 use super::super::intent::Moderation;
 use super::super::panels::Panel;
 use super::super::states::ServerStates;
 use super::AppModel;
-use crate::servers::ServerId;
 use crate::state::ServerState;
 
 /// Un admin peut-il modérer cet utilisateur depuis sa fiche ? Jamais
@@ -68,51 +67,5 @@ impl AppModel {
             message,
             purpose: Purpose::Admin(label),
         }]
-    }
-
-    /// `server_mute_changed` : la cible est prévenue (F109).
-    pub(super) fn server_mute_changed(
-        &mut self,
-        server: ServerId,
-        user: UserId,
-        mute: ServerMute,
-        states: &dyn ServerStates,
-    ) {
-        let Some(state) = states.state(server) else {
-            return;
-        };
-        if state.user_id() != user {
-            return;
-        }
-        let name = state.name();
-        self.notice = Some(match mute {
-            ServerMute::Muted => format!(
-                "Un admin de « {name} » a coupé votre micro : seul un admin peut le rétablir"
-            ),
-            ServerMute::Unmuted => format!("Un admin de « {name} » a rétabli votre micro"),
-        });
-    }
-
-    /// `voice_moved` : on est déplacé par un admin (F110).
-    pub(super) fn voice_moved(
-        &mut self,
-        server: ServerId,
-        channel: ChannelId,
-        states: &dyn ServerStates,
-    ) {
-        let name = states
-            .state(server)
-            .and_then(|state| {
-                state
-                    .channels()
-                    .iter()
-                    .find(|known| known.id == channel)
-                    .map(|known| known.name.to_string())
-            })
-            .map_or_else(
-                || "un autre canal vocal".to_owned(),
-                |name| format!("« {name} »"),
-            );
-        self.notice = Some(format!("Un admin vous a déplacé dans {name}"));
     }
 }

@@ -85,9 +85,10 @@ impl PlaybackPipeline {
         self.cues.set_volume(volume);
     }
 
-    /// Lance un son d'interface (F58) ; casque coupé, rien n'est joué.
+    /// Lance un son d'interface (F58) ; casque coupé, rien n'est joué, sauf
+    /// « Casque coupé » lui-même (F138).
     pub(crate) fn play_cue(&mut self, kind: CueKind) {
-        if self.mute.plays() {
+        if self.mute.plays() || kind.plays_when_deafened() {
             self.cues.start(kind);
         }
     }
@@ -172,11 +173,12 @@ impl PlaybackPipeline {
         self.volumes = volumes;
     }
 
-    /// Casque coupé (F21) : plus rien n'est joué, son d'interface compris.
+    /// Casque coupé (F21) : plus rien n'est joué, son d'interface compris,
+    /// sauf « Casque coupé » qui finit de passer (F137).
     pub(crate) fn set_mute(&mut self, mute: MuteState) {
         self.mute = mute;
         if !mute.plays() {
-            self.cues.stop();
+            self.cues.deafen();
         }
     }
 

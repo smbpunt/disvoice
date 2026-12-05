@@ -4,6 +4,8 @@
 
 mod admin;
 mod admin_mute;
+mod alert_moderation;
+mod alerts;
 mod logs;
 mod mentions;
 mod moderation;

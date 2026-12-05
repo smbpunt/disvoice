@@ -9,6 +9,7 @@
 //! [`ServerStates`].
 
 mod admin;
+mod alerts;
 mod chat;
 mod events;
 mod identity;
@@ -127,6 +128,8 @@ pub(crate) struct AppModel {
     pub(crate) focus_moved: Option<FocusMove>,
     /// Partage d'écran émis et regardé (F117–F125).
     pub(crate) share: ShareModel,
+    /// Ce que retiennent les bandeaux des événements (F134).
+    alerts: alerts::AlertMemory,
 }
 
 impl AppModel {
@@ -157,6 +160,7 @@ impl AppModel {
             server_menu: None,
             focus_moved: None,
             share: ShareModel::default(),
+            alerts: alerts::AlertMemory::default(),
         }
     }
 
@@ -196,6 +200,7 @@ impl AppModel {
         let form = self.keyboard_form();
         let audio_tab = self.wants_level();
         let mut commands = self.dispatch(intent, states);
+        self.remember_room(states);
         self.shown_changed(shown);
         // Onglet audio quitté (fermeture, autre onglet) : le test du micro
         // s'arrête, même si la chaîne audio continue pour le vocal (F127).

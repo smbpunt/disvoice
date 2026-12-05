@@ -289,6 +289,7 @@ impl AppModel {
         let slot = self.slots.remove(index);
         self.saved.remove(&slot.saved.address);
         self.modals.forget(id);
+        self.alerts.forget(id);
         self.drafts.retain(|(server, _), _| *server != id);
         if self.selected == Some(id) {
             self.selected = self.slots.first().map(|slot| slot.id);

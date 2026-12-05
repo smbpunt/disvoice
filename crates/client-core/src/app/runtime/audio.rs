@@ -71,7 +71,8 @@ pub(super) struct AudioDriver {
     /// Son demandé avant le démarrage de la chaîne (arrivée dans un canal),
     /// joué dès qu'elle tourne.
     pending_cue: Option<CueKind>,
-    /// Son de mention hors du vocal, un seul à la fois (F115).
+    /// Son joué hors du vocal (mention, action d'un admin, bascule), un
+    /// seul à la fois (F115, F135, F137).
     lone_cue: LoneCue,
 }
 
@@ -87,13 +88,42 @@ impl AudioDriver {
         }
     }
 
-    /// Son d'interface (F58, F115) : joué tout de suite si la chaîne
-    /// tourne. Sinon, l'arrivée dans un canal attend son démarrage, et la
-    /// mention est jouée seule sur la sortie choisie (`settings`).
+    /// Son d'interface (F58, F115, F135 à F137) : joué tout de suite si la
+    /// chaîne tourne, après lui avoir donné l'état du micro et du casque
+    /// déjà choisi (`settings`) : « Casque rétabli » ne doit pas tomber
+    /// sur un casque encore coupé. Sinon, l'arrivée dans un canal (et le
+    /// départ) attend son démarrage, et tout autre son est joué seul sur la
+    /// sortie choisie.
     pub(super) fn cue(&mut self, kind: CueKind, settings: &AudioSettings) {
-        match (self.running.as_ref(), kind) {
-            (Some(running), _) => play_cue(&running.engine, kind),
-            (None, CueKind::Mention) => {
+        match (self.running.as_mut(), kind) {
+            (Some(running), _) => {
+                if settings.mute != running.engine.settings().mute
+                    && let Err(error) = running.engine.set_mute(settings.mute)
+                {
+                    tracing::debug!("micro et casque : {error}");
+                }
+                play_cue(&running.engine, kind);
+            }
+            (None, CueKind::Joined | CueKind::Left) => self.pending_cue = Some(kind),
+            (
+                None,
+                CueKind::Mention
+                | CueKind::MovedIn
+                | CueKind::MovedOut
+                | CueKind::AdminMuted
+                | CueKind::AdminUnmuted
+                | CueKind::Removed
+                | CueKind::Kicked
+                | CueKind::Banned
+                | CueKind::ShareStarted
+                | CueKind::ShareStoppedByAdmin
+                | CueKind::Promoted
+                | CueKind::Demoted
+                | CueKind::MicMuted
+                | CueKind::MicUnmuted
+                | CueKind::Deafened
+                | CueKind::Undeafened,
+            ) => {
                 // Un son joue déjà : celui-ci est abandonné.
                 self.lone_cue.play(
                     Arc::clone(&self.devices),
@@ -102,7 +132,6 @@ impl AudioDriver {
                     kind,
                 );
             }
-            (None, CueKind::Joined | CueKind::Left) => self.pending_cue = Some(kind),
         }
     }
 

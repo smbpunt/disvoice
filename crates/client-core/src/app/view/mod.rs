@@ -36,8 +36,6 @@ pub use types::{
     VoiceLinkView,
 };
 
-pub(crate) use voice::nickname;
-
 use disvoice_protocol::{ChannelId, Role};
 
 use super::describe;

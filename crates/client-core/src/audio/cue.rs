@@ -1,16 +1,20 @@
-//! Sons d'interface (F58, F59, F115) : trois courtes formes d'onde
-//! générées dans le code (aucun fichier audio), calculées une fois à la
-//! création du moteur, puis ajoutées au mixage local par le thread de
-//! traitement. Elles ne passent jamais par l'encodeur : rien n'est envoyé
-//! aux autres. Hors du vocal, le son de mention est joué seul (voir
-//! `cue_output`).
+//! Sons d'interface (F58, F59, F115, F135 à F138) : courtes formes d'onde
+//! générées dans le code (aucun fichier audio), une par événement,
+//! calculées une fois à la création du moteur, puis ajoutées au mixage
+//! local par le thread de traitement. Elles ne passent jamais par
+//! l'encodeur : rien n'est envoyé aux autres. Hors du vocal, un son est
+//! joué seul (voir `cue_output`).
+//!
+//! Chaque son est une courte mélodie de deux ou trois notes, toutes de la
+//! même durée totale ; deux événements n'ont jamais la même mélodie
+//! (F138).
 
 use std::f32::consts::TAU;
 
 use super::SAMPLE_RATE;
 use super::settings::{CueVolume, Toggle};
 
-/// Son d'interface.
+/// Son d'interface : un par événement (F138).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CueKind {
     /// Arrivée dans le canal : deux notes montantes.
@@ -19,16 +23,111 @@ pub enum CueKind {
     Left,
     /// Message qui me mentionne (F115) : deux notes aiguës montantes.
     Mention,
+    /// Déplacé par un admin dans mon canal (F135, F136).
+    MovedIn,
+    /// Déplacé par un admin hors de mon canal (F136).
+    MovedOut,
+    /// Micro coupé par un admin (F135, F136).
+    AdminMuted,
+    /// Micro rétabli par un admin (F135, F136).
+    AdminUnmuted,
+    /// Sorti du vocal par un admin, ou canal devenu réservé (F135, F136).
+    Removed,
+    /// Expulsé du serveur (F135, F136).
+    Kicked,
+    /// Banni du serveur (F135, F136).
+    Banned,
+    /// Partage d'écran démarré dans mon canal (F136).
+    ShareStarted,
+    /// Partage d'écran arrêté par un admin (F135, F136).
+    ShareStoppedByAdmin,
+    /// Nommé admin (F135).
+    Promoted,
+    /// Rôle admin retiré (F135).
+    Demoted,
+    /// Mon micro coupé par ma bascule (F137).
+    MicMuted,
+    /// Mon micro rétabli par ma bascule (F137).
+    MicUnmuted,
+    /// Mon casque coupé par ma bascule (F137) : seul son joué casque coupé.
+    Deafened,
+    /// Mon casque rétabli par ma bascule (F137).
+    Undeafened,
+}
+
+impl CueKind {
+    /// Tous les sons, dans l'ordre de leur déclaration.
+    pub(crate) const ALL: [CueKind; 18] = [
+        Self::Joined,
+        Self::Left,
+        Self::Mention,
+        Self::MovedIn,
+        Self::MovedOut,
+        Self::AdminMuted,
+        Self::AdminUnmuted,
+        Self::Removed,
+        Self::Kicked,
+        Self::Banned,
+        Self::ShareStarted,
+        Self::ShareStoppedByAdmin,
+        Self::Promoted,
+        Self::Demoted,
+        Self::MicMuted,
+        Self::MicUnmuted,
+        Self::Deafened,
+        Self::Undeafened,
+    ];
+
+    /// Rang dans [`Self::ALL`].
+    fn index(self) -> usize {
+        self as usize
+    }
+
+    /// Le son est-il joué casque coupé (F138) ? Seul « Casque coupé ».
+    pub(crate) fn plays_when_deafened(self) -> bool {
+        self == Self::Deafened
+    }
+
+    /// Notes de la mélodie, en Hz.
+    fn melody(self) -> &'static [f32] {
+        match self {
+            Self::Joined => &[D5, A5],
+            Self::Left => &[A5, D5],
+            Self::Mention => &[A5, D6],
+            Self::MovedIn => &[D5, FS5, A5],
+            Self::MovedOut => &[A5, FS5, D5],
+            Self::AdminMuted => &[E5, A4],
+            Self::AdminUnmuted => &[A4, E5],
+            Self::Removed => &[A5, A5, D5],
+            Self::Kicked => &[D6, A5, D5],
+            Self::Banned => &[A4, A4, A4],
+            Self::ShareStarted => &[E5, B5, E6],
+            Self::ShareStoppedByAdmin => &[E6, B5, E5],
+            Self::Promoted => &[D5, A5, D6],
+            Self::Demoted => &[D6, D6, A5],
+            Self::MicMuted => &[G5, D5],
+            Self::MicUnmuted => &[D5, G5],
+            Self::Deafened => &[B5, E5],
+            Self::Undeafened => &[E5, B5],
+        }
+    }
 }
 
 /// Échantillons par milliseconde, à 48 kHz.
 const PER_MS: usize = SAMPLE_RATE as usize / 1000;
 
-/// Durée de chaque note, en ms.
+/// Durée de chaque note d'une mélodie de deux notes, en ms.
 const NOTE_MS: usize = 70;
 
-/// Silence entre les deux notes, en ms.
+/// Silence entre deux notes d'une mélodie de deux notes, en ms.
 const GAP_MS: usize = 15;
+
+/// Durée de chaque note d'une mélodie de trois notes, en ms : même durée
+/// totale qu'avec deux notes.
+const SHORT_NOTE_MS: usize = 45;
+
+/// Silence entre deux notes d'une mélodie de trois notes, en ms.
+const SHORT_GAP_MS: usize = 10;
 
 /// Montée au début d'une note, en ms : évite le clic d'attaque.
 const ATTACK_MS: usize = 5;
@@ -36,62 +135,68 @@ const ATTACK_MS: usize = 5;
 /// Extinction à la fin d'une note, en ms.
 const RELEASE_MS: usize = 30;
 
-/// Note grave (ré 5) et note aiguë (la 5), en Hz.
-const LOW_HZ: f32 = 587.33;
-const HIGH_HZ: f32 = 880.0;
-
-/// Note la plus aiguë (ré 6), en Hz, propre au son de mention.
-const TOP_HZ: f32 = 1174.66;
+/// Notes utilisées, en Hz (gamme tempérée, la 4 à 440 Hz).
+const A4: f32 = 440.0;
+const D5: f32 = 587.33;
+const E5: f32 = 659.26;
+const FS5: f32 = 739.99;
+const G5: f32 = 783.99;
+const A5: f32 = 880.0;
+const B5: f32 = 987.77;
+const D6: f32 = 1174.66;
+const E6: f32 = 1318.51;
 
 /// Crête d'un son à 100 % : sous le coude du limiteur, il passe intact
 /// quand personne ne parle.
 const PEAK: f32 = 0.5;
 
-/// Longueur d'un son, en échantillons à 48 kHz (155 ms).
+/// Longueur d'un son, en échantillons à 48 kHz (155 ms), quel qu'il soit.
 pub(crate) const CUE_SAMPLES: usize = (2 * NOTE_MS + GAP_MS) * PER_MS;
 
-/// Formes d'onde des trois sons, calculées une fois.
+/// Formes d'onde de tous les sons, calculées une fois, rangées dans
+/// l'ordre de [`CueKind::ALL`].
 struct CueBank {
-    joined: Box<[f32]>,
-    left: Box<[f32]>,
-    mention: Box<[f32]>,
+    waveforms: Box<[Box<[f32]>]>,
 }
 
 impl CueBank {
     fn new() -> Self {
         Self {
-            joined: waveform(CueKind::Joined),
-            left: waveform(CueKind::Left),
-            mention: waveform(CueKind::Mention),
+            waveforms: CueKind::ALL.into_iter().map(waveform).collect(),
         }
     }
 
     fn samples(&self, kind: CueKind) -> &[f32] {
-        match kind {
-            CueKind::Joined => &self.joined,
-            CueKind::Left => &self.left,
-            CueKind::Mention => &self.mention,
-        }
+        self.waveforms
+            .get(kind.index())
+            .map(|samples| &samples[..])
+            .unwrap_or_default()
     }
 }
 
-/// Forme d'onde d'un son, à 48 kHz, crête [`PEAK`].
+/// Forme d'onde d'un son, à 48 kHz, crête [`PEAK`], longue de
+/// [`CUE_SAMPLES`].
 pub(crate) fn waveform(kind: CueKind) -> Box<[f32]> {
-    let (first, second) = match kind {
-        CueKind::Joined => (LOW_HZ, HIGH_HZ),
-        CueKind::Left => (HIGH_HZ, LOW_HZ),
-        CueKind::Mention => (HIGH_HZ, TOP_HZ),
+    let melody = kind.melody();
+    let (note_ms, gap_ms) = match melody.len() {
+        2 => (NOTE_MS, GAP_MS),
+        _ => (SHORT_NOTE_MS, SHORT_GAP_MS),
     };
-    let gap = std::iter::repeat_n(0.0, GAP_MS * PER_MS);
     let mut samples = Vec::with_capacity(CUE_SAMPLES);
-    samples.extend(note(first).chain(gap).chain(note(second)));
+    for (rank, frequency) in melody.iter().enumerate() {
+        if rank > 0 {
+            samples.extend(std::iter::repeat_n(0.0, gap_ms * PER_MS));
+        }
+        samples.extend(note(*frequency, note_ms * PER_MS));
+    }
+    samples.resize(CUE_SAMPLES, 0.0);
     samples.into_boxed_slice()
 }
 
-/// Une note : fondamentale et deux harmoniques (timbre plus doux qu'un
-/// sinus pur), sous une enveloppe montée puis extinction.
-fn note(frequency: f32) -> impl Iterator<Item = f32> {
-    let len = NOTE_MS * PER_MS;
+/// Une note de `len` échantillons : fondamentale et deux harmoniques
+/// (timbre plus doux qu'un sinus pur), sous une enveloppe montée puis
+/// extinction.
+fn note(frequency: f32, len: usize) -> impl Iterator<Item = f32> {
     (0..len).map(move |index| {
         let attack = index as f32 / (ATTACK_MS * PER_MS) as f32;
         let release = (len - 1 - index) as f32 / (RELEASE_MS * PER_MS) as f32;
@@ -149,6 +254,17 @@ impl CuePlayer {
         self.playing = None;
     }
 
+    /// Casque coupé (F138) : le son en cours se tait, sauf « Casque coupé »
+    /// lui-même, qui passe en entier.
+    pub(crate) fn deafen(&mut self) {
+        if self
+            .playing
+            .is_some_and(|(kind, _)| !kind.plays_when_deafened())
+        {
+            self.stop();
+        }
+    }
+
     /// Un son est-il en cours ?
     pub(crate) fn is_playing(&self) -> bool {
         self.playing.is_some()
@@ -171,73 +287,4 @@ impl CuePlayer {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::audio::FRAME_SAMPLES;
-    use crate::audio::test_signals::{rising_zero_crossings, rms};
-
-    /// Joue un son entier par trames de 20 ms.
-    fn play(player: &mut CuePlayer) -> Vec<f32> {
-        let mut output = Vec::new();
-        while player.is_playing() {
-            let mut frame = [0.0; FRAME_SAMPLES];
-            player.add_to(&mut frame);
-            output.extend_from_slice(&frame);
-        }
-        output
-    }
-
-    #[test]
-    fn waveforms_are_bounded_short_and_distinct() {
-        let (joined, left) = (waveform(CueKind::Joined), waveform(CueKind::Left));
-        let mention = waveform(CueKind::Mention);
-        for samples in [&joined, &left, &mention] {
-            assert_eq!(samples.len(), CUE_SAMPLES);
-            assert_eq!(CUE_SAMPLES, 155 * 48);
-            assert!(samples.iter().all(|sample| sample.abs() <= PEAK));
-            assert!(rms(samples) > 0.15, "{}", rms(samples));
-            // Sans clic : le son part et finit au silence.
-            assert_eq!(samples[0], 0.0);
-            assert!(samples[CUE_SAMPLES - 1].abs() < 1e-3);
-        }
-        // Entrée : grave puis aigu ; sortie : l'inverse.
-        let note = NOTE_MS * PER_MS;
-        let low = rising_zero_crossings(&joined[..note]);
-        let high = rising_zero_crossings(&joined[CUE_SAMPLES - note..]);
-        assert!(low < high, "{low} / {high}");
-        assert_eq!(rising_zero_crossings(&left[..note]), high);
-        assert_ne!(joined, left);
-        // F115 : la mention commence là où l'arrivée finit, et monte plus haut.
-        assert_eq!(rising_zero_crossings(&mention[..note]), high);
-        let top = rising_zero_crossings(&mention[CUE_SAMPLES - note..]);
-        assert!(top > high, "{top} / {high}");
-    }
-
-    #[test]
-    fn a_cue_is_played_once_in_full_at_its_volume() {
-        let volume = CueVolume::from_percent(40).unwrap();
-        let mut player = CuePlayer::new(Toggle::On, volume);
-        assert!(play(&mut player).is_empty());
-        player.start(CueKind::Left);
-        let output = play(&mut player);
-        let expected = waveform(CueKind::Left);
-        assert!(output.len() >= CUE_SAMPLES && output.len() < CUE_SAMPLES + FRAME_SAMPLES);
-        for (played, sample) in output.iter().zip(expected.iter()) {
-            assert!((played - sample * 0.4).abs() < 1e-6);
-        }
-        assert!(output[CUE_SAMPLES..].iter().all(|sample| *sample == 0.0));
-        assert!(play(&mut player).is_empty());
-    }
-
-    #[test]
-    fn nothing_is_played_when_cues_are_off() {
-        let mut player = CuePlayer::new(Toggle::Off, CueVolume::default());
-        player.start(CueKind::Joined);
-        assert!(!player.is_playing());
-        player.set_enabled(Toggle::On);
-        player.start(CueKind::Joined);
-        assert!(player.is_playing());
-        player.set_enabled(Toggle::Off);
-        assert!(!player.is_playing());
-    }
-}
+mod tests;

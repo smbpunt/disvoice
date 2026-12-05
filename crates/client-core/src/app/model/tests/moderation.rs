@@ -244,7 +244,7 @@ fn a_moved_user_is_told_where() {
     );
     assert_eq!(
         harness.view().notice.as_deref(),
-        Some("Un admin vous a déplacé dans « jeux »")
+        Some("Un admin de « Un » vous a déplacé dans « jeux »")
     );
 }
 

@@ -6,10 +6,10 @@ use disvoice_protocol::{MessageId, Role, ServerMessage, UserId};
 use super::super::command::Command;
 use super::super::panels::Panel;
 use super::super::states::ServerStates;
+use super::alerts::{Alert, Known, alert, channel_info, moved_banner, stop_alert};
 use super::chat::mark_read;
-use super::voice::{VoiceMove, presence_cue};
 use super::{AppModel, Slot};
-use crate::servers::{ConnectionStatus, ServerEvent, ServerEventKind, ServerId};
+use crate::servers::{ConnectionStatus, ServerEvent, ServerEventKind, ServerId, StopReason};
 use crate::state::ServerState;
 
 impl AppModel {
@@ -22,6 +22,7 @@ impl AppModel {
     ) -> Vec<Command> {
         let shown = self.current();
         let mut commands = self.apply_event(event, states);
+        self.remember_room(states);
         self.shown_changed(shown);
         commands.extend(self.share_reconcile(states));
         commands
@@ -37,14 +38,33 @@ impl AppModel {
         }
         match &event.kind {
             ServerEventKind::Status(status) => {
+                // Seule une session ouverte est fermée par un admin : un
+                // bannissement lu à la connexion n'est pas une action (F134).
+                let live = self.slot(server).is_some_and(Slot::is_online);
                 self.status_changed(server, status);
-                if matches!(status, ConnectionStatus::Stopped(_)) {
-                    self.voice_links.remove(&server);
+                match status {
+                    ConnectionStatus::Stopped(reason) => {
+                        self.voice_links.remove(&server);
+                        self.alerts.drop_move(server);
+                        if live {
+                            self.stopped_alert(server, reason, states)
+                        } else {
+                            Vec::new()
+                        }
+                    }
+                    ConnectionStatus::Reconnecting { .. } => {
+                        self.alerts.drop_move(server);
+                        Vec::new()
+                    }
+                    ConnectionStatus::Connecting | ConnectionStatus::Connected => Vec::new(),
                 }
-                Vec::new()
             }
             ServerEventKind::Synchronized => self.synchronized(server, states),
-            ServerEventKind::Message(message) => self.server_message(server, message, states),
+            ServerEventKind::Message(message) => {
+                let mut commands = self.server_message(server, message, states);
+                commands.extend(self.message_alert(server, message, states));
+                commands
+            }
             ServerEventKind::Voice(status) => self.voice_changed(server, status, states),
         }
     }
@@ -58,6 +78,9 @@ impl AppModel {
             slot.loading.clear();
         }
         self.modals.forget(server);
+        if let Some(state) = states.state(server) {
+            self.alerts.roles.insert(server, state.role());
+        }
         self.ensure_channel(server, states);
         if self.selected == Some(server) {
             self.refresh_current(states)
@@ -102,37 +125,6 @@ impl AppModel {
                 self.user_left(server, *user_id);
                 Vec::new()
             }
-            ServerMessage::VoiceJoined {
-                user_id,
-                channel_id,
-                ..
-            } => {
-                let movement = VoiceMove::Arrived {
-                    user: *user_id,
-                    channel: *channel_id,
-                };
-                presence_cue(server, movement, states)
-            }
-            // La raison (F136) sert aux sons et au bandeau de T37.
-            ServerMessage::VoiceLeft {
-                user_id,
-                channel_id,
-                ..
-            } => {
-                let movement = VoiceMove::Departed {
-                    user: *user_id,
-                    channel: *channel_id,
-                };
-                presence_cue(server, movement, states)
-            }
-            ServerMessage::ServerMuteChanged { user_id, state } => {
-                self.server_mute_changed(server, *user_id, *state, states);
-                Vec::new()
-            }
-            ServerMessage::VoiceMoved { channel_id } => {
-                self.voice_moved(server, *channel_id, states);
-                Vec::new()
-            }
             ServerMessage::ShareStopped {
                 user_id, reason, ..
             } => self.share_stopped(server, *user_id, *reason, states),
@@ -147,6 +139,11 @@ impl AppModel {
             | ServerMessage::DefaultBitrateChanged { .. }
             | ServerMessage::MessageEdited { .. }
             | ServerMessage::SpeakingChanged { .. }
+            // Sons et bandeau : `message_alert`.
+            | ServerMessage::VoiceJoined { .. }
+            | ServerMessage::VoiceLeft { .. }
+            | ServerMessage::VoiceMoved { .. }
+            | ServerMessage::ServerMuteChanged { .. }
             // Suivi par l'état du serveur, sans rien afficher (T38).
             | ServerMessage::SelfVoiceChanged { .. }
             | ServerMessage::SdpOffer { .. }
@@ -220,6 +217,129 @@ impl AppModel {
         match states.state(server) {
             Some(state) if shown => mark_read(server, channel, state).into_iter().collect(),
             Some(_) | None => Vec::new(),
+        }
+    }
+}
+
+/// Sons et bandeau des événements (F134 à F138) : la règle est dans
+/// `alerts`, ici ce qu'elle lit et ce qu'elle change.
+impl AppModel {
+    /// Son et bandeau d'un message, d'après ce que je sais.
+    fn message_alert(
+        &mut self,
+        server: ServerId,
+        message: &ServerMessage,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let Some(state) = states.state(server) else {
+            return Vec::new();
+        };
+        let memory = &self.alerts;
+        let known = Known {
+            state,
+            my_channel: states
+                .active_voice()
+                .filter(|(active, _)| *active == server)
+                .map(|(_, channel)| channel),
+            last_room: memory
+                .room
+                .as_ref()
+                .filter(|(at, ..)| *at == server)
+                .map(|(_, channel, name)| (*channel, name.as_str())),
+            redeeming: memory.redeeming == Some(server),
+            previous_role: memory.roles.get(&server).copied(),
+        };
+        let mut found = alert(message, &known);
+        self.alerts.roles.insert(server, state.role());
+        self.follow_alert(server, message, state, &mut found);
+        self.raise(found)
+    }
+
+    /// Ce que le modèle retient d'un message pour la suite : le jeton a eu
+    /// sa réponse ; le nom d'un canal où l'on m'a déplacé, encore inconnu,
+    /// arrive avec la vue rafraîchie.
+    fn follow_alert(
+        &mut self,
+        server: ServerId,
+        message: &ServerMessage,
+        state: &ServerState,
+        found: &mut Alert,
+    ) {
+        if let ServerMessage::RoleChanged { user_id, .. } = message
+            && *user_id == state.user_id()
+        {
+            self.alerts.redeeming = None;
+        }
+        if let ServerMessage::VoiceMoved { channel_id } = message {
+            self.alerts.pending_move = found.banner.is_none().then_some((server, *channel_id));
+        }
+        if matches!(
+            message,
+            ServerMessage::ViewRefreshed { .. } | ServerMessage::LayoutChanged { .. }
+        ) && let Some(banner) = self.pending_move_banner(server, state)
+        {
+            found.banner = Some(banner);
+        }
+    }
+
+    /// Bandeau « déplacé » en attente, si le canal est maintenant connu.
+    fn pending_move_banner(&mut self, server: ServerId, state: &ServerState) -> Option<String> {
+        let (at, channel) = self.alerts.pending_move?;
+        let banner = channel_info(state, channel)
+            .filter(|_| at == server)
+            .map(|info| moved_banner(&state.name().to_string(), &info.name.to_string()))?;
+        self.alerts.pending_move = None;
+        Some(banner)
+    }
+
+    /// Fin de session annoncée : expulsé ou banni (F134, F135).
+    fn stopped_alert(
+        &mut self,
+        server: ServerId,
+        reason: &StopReason,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let name = match (states.state(server), self.slot(server)) {
+            (Some(state), _) => state.name().to_string(),
+            (None, Some(slot)) => slot.saved.address.to_string(),
+            (None, None) => return Vec::new(),
+        };
+        let found = stop_alert(&name, reason, self.zone);
+        self.raise(found)
+    }
+
+    /// Affiche le bandeau (il remplace le précédent) et rend le son, s'il
+    /// doit être joué.
+    fn raise(&mut self, found: Alert) -> Vec<Command> {
+        if let Some(banner) = found.banner {
+            self.notice = Some(banner);
+        }
+        found
+            .cue
+            .and_then(|kind| self.cue_command(kind))
+            .into_iter()
+            .collect()
+    }
+
+    /// Garde le nom de mon canal vocal : un canal devenu réservé disparaît
+    /// de l'état avant que j'en sorte (F134). Un bandeau « déplacé » en
+    /// attente sur un serveur où je ne suis plus en vocal est oublié.
+    pub(super) fn remember_room(&mut self, states: &dyn ServerStates) {
+        let active = states.active_voice();
+        if let Some((at, _)) = self.alerts.pending_move
+            && active.map(|(server, _)| server) != Some(at)
+        {
+            self.alerts.pending_move = None;
+        }
+        let Some((server, channel)) = active else {
+            return;
+        };
+        let name = states
+            .state(server)
+            .and_then(|state| channel_info(state, channel))
+            .map(|info| info.name.to_string());
+        if let Some(name) = name {
+            self.alerts.room = Some((server, channel, name));
         }
     }
 }

@@ -23,7 +23,7 @@ fn identity(sample: f32) -> f32 {
 /// Micro et haut-parleur simulés, tenus au rythme du temps réel.
 pub(super) struct Sound {
     mic: CaptureSink,
-    speaker: PlaybackSource,
+    pub(super) speaker: PlaybackSource,
     start: Instant,
     written: usize,
     read: usize,
@@ -342,7 +342,7 @@ async fn back_in_the_voice_channel_after_a_cut() {
 /// Écoute le haut-parleur par appels de 5 ms, comme un rappel audio,
 /// jusqu'à avoir entendu un son d'interface entier ; rend ce son, depuis
 /// son premier échantillon, suivi de 50 ms.
-async fn next_cue(sound: &mut Sound) -> Vec<f32> {
+pub(super) async fn next_cue(sound: &mut Sound) -> Vec<f32> {
     let deadline = Instant::now() + super::WAIT;
     let mut heard = Vec::new();
     loop {

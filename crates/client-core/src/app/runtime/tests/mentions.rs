@@ -197,7 +197,8 @@ async fn voice_moderation_is_done_from_the_app() {
     alice.send(Intent::Moderate(Moderation::Move(bob_id, jeux)));
     bob.wait("Bob déplacé", |view| {
         bob_voice(view) == Some(jeux)
-            && view.notice.as_deref() == Some("Un admin vous a déplacé dans « jeux »")
+            && view.notice.as_deref()
+                == Some("Un admin de « Chez nous » vous a déplacé dans « jeux »")
     })
     .await;
 

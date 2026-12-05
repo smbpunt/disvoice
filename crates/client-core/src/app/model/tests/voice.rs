@@ -11,7 +11,6 @@ use disvoice_protocol::{
 use super::{BOB, Harness, ME, SALON, channel, user};
 use crate::app::command::Command;
 use crate::app::intent::{Intent, SettingsTab, Slider, Step};
-use crate::app::model::voice::{Seat, VoiceMove, cue_for};
 use crate::app::view::{ModalView, SettingsView, VoiceLinkView};
 use crate::audio::{CueKind, MicTestAction, MicTestPhase, MuteState, UserVolume};
 use crate::servers::{ConnectionStatus, RetryCause, ServerEventKind, ServerId, VoiceStatus};
@@ -86,33 +85,6 @@ fn one_voice_channel_across_servers() {
     ));
     assert!(harness.view().voice.is_none());
     assert!(harness.intent(Intent::LeaveVoice).is_empty());
-}
-
-/// F58 : quel son pour quel mouvement, règle pure.
-#[test]
-fn cue_rule_table() {
-    let (me, bob, salon, other) = (user(ME), user(BOB), channel(SALON), channel(9));
-    let seat = Some(Seat { me, channel: salon });
-    let arrived = |user, channel| VoiceMove::Arrived { user, channel };
-    let departed = |user, channel| VoiceMove::Departed { user, channel };
-    let table = [
-        (VoiceMove::OwnJoin, None, Some(CueKind::Joined)),
-        (VoiceMove::OwnLeave, seat, Some(CueKind::Left)),
-        (arrived(bob, salon), seat, Some(CueKind::Joined)),
-        (departed(bob, salon), seat, Some(CueKind::Left)),
-        // Pas de son pour un autre canal, ni hors du vocal de ce serveur.
-        (arrived(bob, other), seat, None),
-        (departed(bob, other), seat, None),
-        (arrived(bob, salon), None, None),
-        (departed(bob, salon), None, None),
-        // Ma propre présence diffusée (dont le retour automatique après
-        // une coupure) : seul mon geste compte.
-        (arrived(me, salon), seat, None),
-        (departed(me, salon), seat, None),
-    ];
-    for (movement, seat, expected) in table {
-        assert_eq!(cue_for(movement, seat), expected, "{movement:?} {seat:?}");
-    }
 }
 
 fn cues(commands: &[Command]) -> Vec<CueKind> {
@@ -320,7 +292,10 @@ fn microphone_and_headphones() {
     let mut harness = two_servers();
     let mute = |harness: &Harness| harness.model.prefs.audio.mute;
     let commands = harness.intent(Intent::ToggleMic);
-    assert!(matches!(commands.as_slice(), [Command::SaveAudio(_)]));
+    assert!(matches!(
+        commands.as_slice(),
+        [Command::SaveAudio(_), Command::Cue(CueKind::MicMuted)]
+    ));
     assert_eq!(mute(&harness), MuteState::MicMuted);
     harness.intent(Intent::ToggleDeafen);
     let controls = harness.view().controls;

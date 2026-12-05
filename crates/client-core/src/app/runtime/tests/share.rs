@@ -152,13 +152,13 @@ async fn alice_shares_bob_watches_and_an_admin_stops_it() {
     alice
         .wait("Alice prévenue", |view| {
             view.share.sending.is_none()
-                && view.notice.as_deref() == Some("Un admin a arrêté votre partage d'écran")
+                && view.notice.as_deref()
+                    == Some("Un admin de « Chez nous » a arrêté votre partage d'écran")
         })
         .await;
+    // Témoin : il le voit, sans bandeau (F136).
     bob.wait("Bob le voit", |view| {
-        view.share.viewer.is_none()
-            && shares(view).is_empty()
-            && view.notice.as_deref() == Some("Un admin a arrêté le partage de alice")
+        view.share.viewer.is_none() && shares(view).is_empty() && view.notice.is_none()
     })
     .await;
     assert!(bob.app.video().borrow().is_none(), "plus d'image montrée");

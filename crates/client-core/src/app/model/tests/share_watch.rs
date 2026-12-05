@@ -197,10 +197,12 @@ fn an_admin_stop_is_seen_by_the_viewer() {
     assert_eq!(share_commands(&commands), [ShareCommand::Unwatch]);
     let view = harness.view();
     assert!(view.share.viewer.is_none() && !harness.model.share.fullscreen);
-    assert_eq!(
-        view.notice.as_deref(),
-        Some("Un admin a arrêté le partage de bob")
-    );
+    // Témoin : rien d'affiché, seulement le son (F136).
+    assert_eq!(view.notice, None);
+    assert!(commands.iter().any(|command| matches!(
+        command,
+        Command::Cue(crate::audio::CueKind::ShareStoppedByAdmin)
+    )));
 }
 
 /// F124 : un admin voit « Arrêter » sur le partage d'un autre.

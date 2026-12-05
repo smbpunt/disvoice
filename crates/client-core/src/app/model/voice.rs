@@ -1,7 +1,7 @@
 //! Vocal : rejoindre et quitter (F07), micro et casque (F21), qui parle
 //! (F25), volume par utilisateur (F24), état du transport vocal, sons
-//! d'interface (F58) et ce que doit faire la chaîne audio (pilotée par le
-//! moteur).
+//! d'interface de mes gestes (F58, F137) et ce que doit faire la chaîne
+//! audio (pilotée par le moteur).
 
 use disvoice_protocol::{Bitrate, ChannelId, ClientMessage, SpeakingState, UserId};
 
@@ -10,9 +10,9 @@ use super::super::describe;
 use super::super::panels::{Panel, UserCard};
 use super::super::states::ServerStates;
 use super::AppModel;
+use super::alerts::cue_allowed;
 use crate::audio::{AdminMute, AudioSettings, CueKind, MuteState};
 use crate::servers::{ConnectionStatus, RequestError, ServerId, VoiceStatus};
-use crate::state::ServerState;
 
 /// Ce que doit faire la chaîne audio quand elle doit tourner.
 #[derive(Debug, Clone, PartialEq)]
@@ -23,69 +23,6 @@ pub(crate) struct AudioPlan {
     pub(crate) bitrate: Bitrate,
     /// Micro coupé par un admin sur le serveur du vocal actif (F108).
     pub(crate) admin_mute: AdminMute,
-}
-
-/// Mouvement dans un canal vocal, qui peut donner un son (F58).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum VoiceMove {
-    /// Je rejoins un canal, à ma demande.
-    OwnJoin,
-    /// Je quitte mon canal, à ma demande.
-    OwnLeave,
-    /// Un utilisateur arrive dans un canal vocal du serveur.
-    Arrived { user: UserId, channel: ChannelId },
-    /// Un utilisateur sort d'un canal vocal du serveur.
-    Departed { user: UserId, channel: ChannelId },
-}
-
-/// Ma place sur le serveur du mouvement : mon identifiant et mon canal
-/// vocal actif.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Seat {
-    pub(crate) me: UserId,
-    pub(crate) channel: ChannelId,
-}
-
-/// Quel son pour quel mouvement (F58) : mes arrivées et départs demandés,
-/// et ceux des autres dans mon canal. Un son signale un mouvement, pas un
-/// état : rien pour les présents à mon arrivée (ils ne sont pas annoncés
-/// un par un) ni pour mon retour automatique après une coupure (seule ma
-/// demande compte pour moi). `seat` vaut `None` hors du vocal de ce
-/// serveur.
-pub(crate) fn cue_for(movement: VoiceMove, seat: Option<Seat>) -> Option<CueKind> {
-    let in_my_channel = |user: UserId, channel: ChannelId| {
-        seat.is_some_and(|seat| seat.me != user && seat.channel == channel)
-    };
-    match movement {
-        VoiceMove::OwnJoin => Some(CueKind::Joined),
-        VoiceMove::OwnLeave => Some(CueKind::Left),
-        VoiceMove::Arrived { user, channel } => {
-            in_my_channel(user, channel).then_some(CueKind::Joined)
-        }
-        VoiceMove::Departed { user, channel } => {
-            in_my_channel(user, channel).then_some(CueKind::Left)
-        }
-    }
-}
-
-/// Présence vocale diffusée par un serveur : un son si elle touche mon
-/// canal (F58).
-pub(super) fn presence_cue(
-    server: ServerId,
-    movement: VoiceMove,
-    states: &dyn ServerStates,
-) -> Vec<Command> {
-    let seat = states
-        .active_voice()
-        .filter(|(active, _)| *active == server)
-        .and_then(|(_, channel)| {
-            let me = states.state(server).map(ServerState::user_id)?;
-            Some(Seat { me, channel })
-        });
-    cue_for(movement, seat)
-        .map(Command::Cue)
-        .into_iter()
-        .collect()
 }
 
 impl AppModel {
@@ -112,7 +49,7 @@ impl AppModel {
             self.voice_links
                 .insert(server, VoiceStatus::Joining(channel));
             commands.push(Command::JoinVoice { server, channel });
-            commands.extend(cue_for(VoiceMove::OwnJoin, None).map(Command::Cue));
+            commands.extend(self.cue_command(CueKind::Joined));
         }
         commands
     }
@@ -120,8 +57,8 @@ impl AppModel {
     /// Raccroche ; le son de départ part avant que la chaîne ne s'arrête.
     pub(super) fn leave_voice(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         match states.active_voice() {
-            Some(_) => cue_for(VoiceMove::OwnLeave, None)
-                .map(Command::Cue)
+            Some(_) => self
+                .cue_command(CueKind::Left)
                 .into_iter()
                 .chain([Command::LeaveVoice])
                 .collect(),
@@ -129,38 +66,54 @@ impl AppModel {
         }
     }
 
+    /// Son d'interface, s'il doit être joué : « Sons d'interface » coché,
+    /// casque ouvert sauf pour « Casque coupé » (F138).
+    pub(super) fn cue_command(&self, kind: CueKind) -> Option<Command> {
+        let audio = &self.prefs.audio;
+        cue_allowed(kind, audio.cues, audio.mute).then_some(Command::Cue(kind))
+    }
+
     /// Micro coupé ou ouvert ; avec le casque coupé, rouvre tout (F21).
-    /// Sans effet tant qu'un admin a coupé le micro (F109) : le réglage
-    /// local changerait sans que rien ne se voie.
+    /// Sans effet ni son tant qu'un admin a coupé le micro (F109) : le
+    /// réglage local changerait sans que rien ne se voie. Joue « Micro
+    /// coupé » ou « Micro rétabli », au clic comme au raccourci (F137).
     pub(super) fn toggle_mic(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         if server_muted(states) {
             return Vec::new();
         }
-        let mute = match self.prefs.audio.mute {
-            MuteState::Open => MuteState::MicMuted,
-            MuteState::MicMuted | MuteState::Deafened => MuteState::Open,
+        let (mute, cue) = match self.prefs.audio.mute {
+            MuteState::Open => (MuteState::MicMuted, CueKind::MicMuted),
+            MuteState::MicMuted | MuteState::Deafened => (MuteState::Open, CueKind::MicUnmuted),
         };
         self.muted_before_deafen = false;
-        self.set_mute(mute)
+        self.set_mute(mute, cue)
     }
 
     /// Casque coupé (micro compris) ou rouvert, en retrouvant l'état du
-    /// micro d'avant (F21).
+    /// micro d'avant (F21). Joue « Casque coupé » ou « Casque rétabli »
+    /// (F137).
     pub(super) fn toggle_deafen(&mut self) -> Vec<Command> {
-        let mute = match self.prefs.audio.mute {
-            MuteState::Deafened if self.muted_before_deafen => MuteState::MicMuted,
-            MuteState::Deafened => MuteState::Open,
+        let (mute, cue) = match self.prefs.audio.mute {
+            MuteState::Deafened if self.muted_before_deafen => {
+                (MuteState::MicMuted, CueKind::Undeafened)
+            }
+            MuteState::Deafened => (MuteState::Open, CueKind::Undeafened),
             current @ (MuteState::Open | MuteState::MicMuted) => {
                 self.muted_before_deafen = current == MuteState::MicMuted;
-                MuteState::Deafened
+                (MuteState::Deafened, CueKind::Deafened)
             }
         };
-        self.set_mute(mute)
+        self.set_mute(mute, cue)
     }
 
-    fn set_mute(&mut self, mute: MuteState) -> Vec<Command> {
+    /// Nouvel état du micro et du casque, enregistré, puis son de la
+    /// bascule, décidé avec le nouvel état : le moteur le donne à la
+    /// chaîne audio avant de jouer le son.
+    fn set_mute(&mut self, mute: MuteState, cue: CueKind) -> Vec<Command> {
         self.prefs.audio.mute = mute;
-        vec![self.save_audio()]
+        let mut commands = vec![self.save_audio()];
+        commands.extend(self.cue_command(cue));
+        commands
     }
 
     /// Fiche d'un utilisateur en ligne du serveur affiché (F24).

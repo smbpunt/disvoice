@@ -7,7 +7,6 @@ use disvoice_protocol::{ClientMessage, ErrorCode, ShareStopReason, UserId};
 use super::super::command::{Command, Purpose, ShareCommand, ShareRequest};
 use super::super::describe;
 use super::super::states::ServerStates;
-use super::super::view::nickname;
 use super::AppModel;
 use super::share::{MAX_RETRIES, Outgoing, PickerStage, ShareEvent, Watching, request, shares_in};
 use crate::media::{PickError, SendState};
@@ -185,26 +184,18 @@ impl AppModel {
             Outgoing::Live { .. } => Some(ShareCommand::StopSending),
             Outgoing::Idle | Outgoing::Picker(_) => None,
         };
+        // L'arrêt par un admin a son bandeau (le mien) ou son seul son (celui
+        // d'un autre) : voir `alerts` (F134, F136).
         if let Some(local) = local.filter(|_| sharer == state.user_id()) {
             self.share.outgoing = Outgoing::Idle;
             commands.push(Command::Share(local));
-            match reason {
-                ShareStopReason::StoppedByAdmin => {
-                    self.notice = Some("Un admin a arrêté votre partage d'écran".into());
-                }
-                ShareStopReason::NotAllowed => {
-                    self.notice = Some("Le partage d'écran n'est plus permis dans ce canal".into());
-                }
-                ShareStopReason::Stopped | ShareStopReason::LeftVoice => {}
+            if reason == ShareStopReason::NotAllowed {
+                self.notice = Some("Le partage d'écran n'est plus permis dans ce canal".into());
             }
         }
         if self.share.watching.sharer() == Some(sharer) {
             self.unwatched();
             commands.push(Command::Share(ShareCommand::Unwatch));
-            if reason == ShareStopReason::StoppedByAdmin {
-                let name = nickname(state, sharer);
-                self.notice = Some(format!("Un admin a arrêté le partage de {name}"));
-            }
         }
         commands
     }

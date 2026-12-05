@@ -124,6 +124,9 @@ impl AppModel {
             Ok(token) => {
                 panel.error = None;
                 panel.sent = true;
+                // Devenir admin par son propre jeton n'est pas « nommé
+                // admin » (F134).
+                self.alerts.redeeming = Some(panel.server);
                 vec![Command::Request {
                     server: panel.server,
                     message: ClientMessage::RedeemAdminToken { token },
@@ -139,6 +142,7 @@ impl AppModel {
 
     /// Refus du jeton.
     pub(super) fn token_failed(&mut self, error: &RequestError) {
+        self.alerts.redeeming = None;
         let text = match error {
             RequestError::Rejected(ErrorCode::InvalidAdminToken) => {
                 "Jeton invalide ou déjà utilisé".to_owned()
@@ -155,16 +159,12 @@ impl AppModel {
     }
 
     /// Notre rôle a changé sur un serveur : le jeton accepté ferme sa
-    /// saisie, un admin rétrogradé perd le menu d'administration.
+    /// saisie, un admin rétrogradé perd le menu d'administration (le
+    /// bandeau vient de `alerts`, F134).
     pub(super) fn own_role_changed(&mut self, server: ServerId, role: Role) {
         let close = match (&self.panel, role) {
             (Some(Panel::Token(panel)), Role::Admin) => panel.server == server,
-            (Some(Panel::Admin(panel)), Role::Member) => {
-                if panel.server == server {
-                    self.notice = Some("Vous n'êtes plus admin de ce serveur".to_owned());
-                }
-                panel.server == server
-            }
+            (Some(Panel::Admin(panel)), Role::Member) => panel.server == server,
             (Some(_) | None, Role::Admin | Role::Member) => false,
         };
         if close {

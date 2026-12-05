@@ -2,6 +2,9 @@
 //! table tenue comme le ferait le gestionnaire.
 
 mod admin;
+mod alert_cues;
+mod alert_memory;
+mod alerts;
 mod chat;
 mod identity;
 mod invite;
