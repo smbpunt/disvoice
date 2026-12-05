@@ -40,7 +40,9 @@ La V1.3 est une version d'interface : pas de prototype, pas de changement audio,
 
 ### Reprise — état au 05/12/2026
 
-Étape 22 terminée : T34 et T35 sont cochées et sur `main` (détail dans [HISTORIQUE.md](HISTORIQUE.md)). Étape 23 en cours : T36 sur la branche `v1.3/t36`, T37 sur `v1.3/t37` (worktrees `.claude/worktrees/v13-t36` et `v13-t37`). Ensuite : étape 24.
+Étape 22 terminée (T34, T35) et T36 cochée, sur `main` (détail dans [HISTORIQUE.md](HISTORIQUE.md)). T37 est codée et relue sur la branche `v1.3/t37` (worktree `.claude/worktrees/v13-t37`) : reste à la fusionner sur `main` et à la vérifier. Ensuite : étape 24.
+
+**Ce que T36 laisse à T39** (onglet « Raccourcis ») : `AudioView.shortcuts: ShortcutsView` (`app/view/shortcuts.rs` : `rows` dans l'ordre de `ShortcutLine::ALL`, chacune avec `line`, `shortcut`, `capturing`, `error` ; `unavailable: Option<InputError>` pour un refus d'écoute, à afficher avec le texte de F103) ; intentions `Intent::EditShortcut(ShortcutLine)` et `Intent::ClearShortcut(ShortcutLine)`, aujourd'hui acceptées par la page Audio : à déplacer vers le nouvel onglet ; `ShortcutLine::label()` et `Shortcut::label(KeyboardStyle)` ; saisie par `KeyCapture::Shortcut` et `Intent::CaptureMouse(MouseButton, Modifiers)`.
 
 ### Architecture V1.3
 
@@ -79,13 +81,6 @@ Ceux de la V1.2 (section suivante) s'appliquent, avec `SPEC-V1.3.md` comme péri
 - Un essai à la main déclaré fait : il va dans [ESSAIS.md](ESSAIS.md), section V1.3.
 
 ### Étape 23 — Raccourcis et événements (2 agents)
-
-- [ ] **T36** — Raccourcis globaux, cœur et systèmes. F143 à F145 (sans l'onglet, fait par T39).
-  - **Fichiers** : `client-core/src/input.rs`, modèle et préférences de `client-core` (raccourcis gardés, saisie « appuyez sur une touche » avec modificateurs), `crates/platform` (macOS et Windows), [ESSAIS.md](ESSAIS.md).
-  - **Contenu** : `Shortcut` validé ; valeurs par défaut par système ; refus d'un raccourci déjà pris avec le texte de F145 ; un raccourci produit la même intention que le bouton (`ToggleMic`, `ToggleDeafen`) ; micro coupé par un admin : rien. Le push-to-talk marche comme avant, sur la nouvelle écoute.
-  - **Sortie** : tests du modèle avec le faux d'écoute (défauts, conflits, modificateur seul refusé, clic gauche refusé, coupure admin) ; essais à la main écrits dans [ESSAIS.md](ESSAIS.md) : chaque raccourci dans un jeu en plein écran sous macOS et Windows, touche non avalée, push-to-talk toujours bon.
-  - **Refusé si** : la touche de push-to-talk change de comportement ; un appel système hors de `crates/platform` ; la CI Windows ne compile pas.
-  - **Dépend de** : rien.
 
 - [ ] **T37** — Bandeau et sons des événements. F134 à F138.
   - **Fichiers** : `client-core/src/audio/cue.rs` et le mixage des sons, modèle de `client-core` (`moderation.rs`, `voice.rs`, `events.rs`, `identity.rs`, `share_events.rs`, et un module pour la fonction événement → son et bandeau), [ESSAIS.md](ESSAIS.md).
