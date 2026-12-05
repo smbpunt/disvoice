@@ -1,13 +1,12 @@
-//! Panneaux affichés, déjà calculés : page de réglages (audio, identité,
-//! journaux), administration, jeton admin, fiche d'un utilisateur.
+//! Panneaux affichés, déjà calculés : page de réglages (audio, raccourcis,
+//! identité, à propos), administration, jeton admin, fiche d'un
+//! utilisateur.
 
 use disvoice_protocol::{CategoryId, ChannelId, Role, UserId};
 
-use super::super::intent::{
-    AdminIntent, AdminTab, BanChoice, Intent, LogLevelFilter, SettingsTab, Slider,
-};
-use super::super::log_view::LogLine;
-use super::{AppView, ChannelKindView, FieldView, ModalView, ShortcutsView};
+use super::super::intent::{AdminIntent, AdminTab, BanChoice, Intent, SettingsTab, Slider};
+use super::{AboutView, AppView, ChannelKindView, FieldView, ModalView, ShortcutsView};
+use crate::app::audio_prefs::Disclosure;
 use crate::audio::{Activation, DeviceChoice, NoiseReduction};
 
 /// Curseur : cases allumées, valeur affichée et place sur la course.
@@ -64,18 +63,18 @@ pub struct LevelView {
     pub above_threshold: bool,
 }
 
-/// Touche de push-to-talk (F100, F103).
+/// Touche de push-to-talk dans l'onglet audio (F100, F103, F142).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PushToTalkView {
     /// Libellé de la touche choisie, ou « Aucune ».
     pub key: String,
-    /// Libellé du bouton de saisie.
-    pub button: String,
-    /// En attente d'une touche : l'interface transmet la prochaine touche
-    /// ou le prochain bouton de souris.
-    pub capturing: bool,
-    /// Consigne ou problème à afficher (touche à choisir, combinaison
-    /// refusée, push-to-talk indisponible).
+    /// Libellé du lien vers l'onglet « Raccourcis ».
+    pub link: String,
+    /// Action du lien : ouvre l'onglet « Raccourcis », où la touche se
+    /// change.
+    pub intent: Intent,
+    /// Consigne ou problème à afficher (touche à choisir, push-to-talk
+    /// indisponible).
     pub hint: Option<String>,
     /// Le système refuse la lecture des touches : l'interface propose
     /// d'ouvrir ses réglages (F103).
@@ -94,7 +93,9 @@ pub struct MicTestView {
 }
 
 /// Réglages audio (F20, F22, F23, F99, F100, F126, F127) et sons
-/// d'interface (F60).
+/// d'interface (F60). Toujours affichés : périphériques, mode d'activation,
+/// seuil et niveau ou touche ; le reste est replié tant que `advanced` le
+/// dit (F146).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AudioView {
     /// Périphériques.
@@ -103,8 +104,9 @@ pub struct AudioView {
     pub activation: Activation,
     /// Touche de push-to-talk.
     pub push_to_talk: PushToTalkView,
-    /// Raccourcis (F142 à F145), en attendant leur onglet.
-    pub shortcuts: ShortcutsView,
+    /// Réglages avancés repliés ou ouverts ; le libellé du lien est
+    /// [`Disclosure::toggle_label`], son action `Intent::ToggleAdvancedAudio`.
+    pub advanced: Disclosure,
     /// Seuil d'activation vocale.
     pub threshold: SliderView,
     /// Gain du micro.
@@ -133,10 +135,10 @@ impl AppView {
     pub fn captures_input(&self) -> bool {
         match &self.modal {
             Some(ModalView::Settings(settings)) => match settings.as_ref() {
-                SettingsView::Audio(audio) => {
-                    audio.push_to_talk.capturing || audio.shortcuts.capturing()
+                SettingsView::Shortcuts(shortcuts) => shortcuts.capturing(),
+                SettingsView::Audio(_) | SettingsView::Identity(_) | SettingsView::About(_) => {
+                    false
                 }
-                SettingsView::Identity(_) | SettingsView::Logs(_) => false,
             },
             Some(
                 ModalView::AddServer(_)
@@ -156,12 +158,14 @@ impl AppView {
 /// Page de réglages (F61) : l'onglet affiché et son contenu.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SettingsView {
-    /// Audio et micro (F62).
+    /// Audio et micro (F62, F146).
     Audio(Box<AudioView>),
+    /// Raccourcis (F142).
+    Shortcuts(ShortcutsView),
     /// Export et import de l'identité (F63).
     Identity(IdentityView),
-    /// Journaux du client (F64).
-    Logs(LogsView),
+    /// À propos (F147 à F149).
+    About(Box<AboutView>),
 }
 
 impl SettingsView {
@@ -169,34 +173,10 @@ impl SettingsView {
     pub fn tab(&self) -> SettingsTab {
         match self {
             SettingsView::Audio(_) => SettingsTab::Audio,
+            SettingsView::Shortcuts(_) => SettingsTab::Shortcuts,
             SettingsView::Identity(_) => SettingsTab::Identity,
-            SettingsView::Logs(_) => SettingsTab::Logs,
+            SettingsView::About(_) => SettingsTab::About,
         }
-    }
-}
-
-/// Onglet « Journaux » (F64).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LogsView {
-    /// Filtre de niveau choisi.
-    pub filter: LogLevelFilter,
-    /// Lignes qui passent le filtre, la plus récente en tête.
-    pub lines: Vec<LogLine>,
-    /// Lecture du fichier impossible.
-    pub error: Option<String>,
-}
-
-impl LogsView {
-    /// Texte copié par « Copier » : les lignes affichées, dans l'ordre du
-    /// fichier.
-    pub fn text(&self) -> String {
-        let lines: Vec<&str> = self
-            .lines
-            .iter()
-            .rev()
-            .map(|line| line.text.as_str())
-            .collect();
-        lines.join("\n")
     }
 }
 

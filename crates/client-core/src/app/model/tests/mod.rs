@@ -1,6 +1,7 @@
 //! Tests du modèle d'application, sans réseau : l'état des serveurs est une
 //! table tenue comme le ferait le gestionnaire.
 
+mod about;
 mod admin;
 mod alert_cues;
 mod alert_memory;

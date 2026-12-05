@@ -1,15 +1,15 @@
 //! Page de réglages à onglets (F61), micro ouvert sur l'onglet audio
-//! seulement (F62), journaux (F64), menu sur le nom du serveur (F65) et
-//! réduction « Avancée » indisponible (F126).
+//! seulement (F62), menu sur le nom du serveur (F65) et réduction
+//! « Avancée » indisponible (F126), « Tester mon micro » (F127). Les
+//! journaux (F64, F149) sont dans `about`.
 
 use disvoice_protocol::{Role, ServerMessage};
 
 use super::{Harness, ME, user};
 use crate::app::command::Command;
-use crate::app::intent::{Intent, LogLevelFilter, SettingsTab};
-use crate::app::log_view::LogLevel;
-use crate::app::view::{LogsView, ModalView, ServerMenuItem, SettingsView};
-use crate::audio::NoiseStatus;
+use crate::app::intent::{Intent, SettingsTab};
+use crate::app::view::{AudioView, ModalView, ServerMenuItem, SettingsView};
+use crate::audio::{MicTestAction, MicTestPhase, NoiseStatus};
 use crate::servers::ServerId;
 
 fn page(harness: &Harness) -> SettingsView {
@@ -19,10 +19,10 @@ fn page(harness: &Harness) -> SettingsView {
     }
 }
 
-fn logs(harness: &Harness) -> LogsView {
+fn audio(harness: &Harness) -> AudioView {
     match page(harness) {
-        SettingsView::Logs(logs) => logs,
-        other => panic!("onglet journaux attendu, reçu {other:?}"),
+        SettingsView::Audio(audio) => *audio,
+        other => panic!("onglet audio attendu, reçu {other:?}"),
     }
 }
 
@@ -55,7 +55,11 @@ fn microphone_opens_on_the_audio_tab_only() {
     harness.intent(Intent::OpenSettings);
     assert!(harness.model.wants_level());
     assert!(harness.model.audio_plan(&harness.states).is_some());
-    for tab in [SettingsTab::Identity, SettingsTab::Logs] {
+    for tab in [
+        SettingsTab::Shortcuts,
+        SettingsTab::Identity,
+        SettingsTab::About,
+    ] {
         harness.intent(Intent::ShowSettingsTab(tab));
         assert!(!harness.model.wants_level(), "{tab:?}");
         assert!(
@@ -65,52 +69,6 @@ fn microphone_opens_on_the_audio_tab_only() {
     }
     harness.intent(Intent::ShowSettingsTab(SettingsTab::Audio));
     assert!(harness.model.audio_plan(&harness.states).is_some());
-}
-
-/// F64 : les lignes lues s'affichent tant que l'onglet est ouvert, la plus
-/// récente en tête, filtrées par niveau ; « Copier » rend l'ordre du
-/// fichier.
-#[test]
-fn logs_tab_shows_filtered_lines() {
-    let mut harness = Harness::new();
-    harness.intent(Intent::OpenSettings);
-    assert!(!harness.model.wants_logs());
-    harness.intent(Intent::ShowSettingsTab(SettingsTab::Logs));
-    assert!(harness.model.wants_logs());
-    harness.model.logs_read(Ok(vec![
-        "2026-11-28T10:00:00Z  INFO a: un".to_owned(),
-        "2026-11-28T10:00:01Z  WARN a: deux".to_owned(),
-    ]));
-    harness
-        .model
-        .logs_read(Ok(vec!["2026-11-28T10:00:02Z ERROR a: trois".to_owned()]));
-    let view = logs(&harness);
-    assert_eq!(view.filter, LogLevelFilter::All);
-    assert_eq!(view.lines.len(), 3);
-    assert_eq!(view.lines[0].level, Some(LogLevel::Error));
-    assert!(
-        view.text()
-            .starts_with("2026-11-28T10:00:00Z  INFO a: un\n")
-    );
-    assert!(view.text().ends_with("ERROR a: trois"));
-
-    harness.intent(Intent::FilterLogs(LogLevelFilter::Warn));
-    let view = logs(&harness);
-    assert_eq!(view.filter, LogLevelFilter::Warn);
-    assert_eq!(view.lines.len(), 2);
-
-    harness.model.logs_read(Err("illisible".to_owned()));
-    assert_eq!(logs(&harness).error.as_deref(), Some("illisible"));
-    assert_eq!(logs(&harness).lines.len(), 2);
-
-    // Onglet quitté : plus de lecture, et il repart de zéro au retour.
-    harness.intent(Intent::ShowSettingsTab(SettingsTab::Audio));
-    assert!(!harness.model.wants_logs());
-    harness.model.logs_read(Ok(vec!["perdue".to_owned()]));
-    harness.intent(Intent::ShowSettingsTab(SettingsTab::Logs));
-    assert!(logs(&harness).lines.is_empty());
-    harness.intent(Intent::Cancel);
-    assert!(!harness.model.wants_logs());
 }
 
 /// F65 : le menu sur le nom du serveur propose le jeton admin à un membre
@@ -177,4 +135,28 @@ fn an_unavailable_advanced_level_is_shown() {
         .noise_status_changed(NoiseStatus::AdvancedUnavailable);
     harness.model.audio_stopped();
     assert_eq!(notice(&harness), None);
+}
+
+/// F127 : le bouton du test suit l'étape publiée par la chaîne audio.
+#[test]
+fn the_mic_test_button_follows_the_phase() {
+    let mut harness = Harness::new();
+    harness.intent(Intent::OpenSettings);
+    let test = audio(&harness).mic_test;
+    assert_eq!(test.intent, Intent::StartMicTest);
+    assert!(test.hint.contains("20 secondes") && test.hint.contains("Rien n'est envoyé"));
+    assert!(matches!(
+        harness.intent(Intent::StartMicTest).as_slice(),
+        [Command::MicTest(MicTestAction::Start)]
+    ));
+    harness.model.mic_test_changed(MicTestPhase::Recording);
+    assert_eq!(audio(&harness).mic_test.intent, Intent::StopMicTest);
+    assert!(matches!(
+        harness.intent(Intent::StopMicTest).as_slice(),
+        [Command::MicTest(MicTestAction::Stop)]
+    ));
+    harness.model.mic_test_changed(MicTestPhase::Playing);
+    assert!(audio(&harness).mic_test.hint.contains("traitement choisi"));
+    harness.model.audio_stopped();
+    assert_eq!(audio(&harness).mic_test.intent, Intent::StartMicTest);
 }

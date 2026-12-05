@@ -26,6 +26,17 @@ pub(super) fn app_audio_allowed(build: Option<u32>) -> bool {
     build.is_none_or(|build| build >= PROCESS_LOOPBACK_MIN_BUILD)
 }
 
+/// Première build de Windows 11.
+const WINDOWS_11_BUILD: u32 = 22_000;
+
+/// Version affichée par « À propos » (F147) : « 11 (26100) » ou
+/// « 10 (19045) », d'après la build (le nom de produit du registre dit
+/// « Windows 10 » même sous Windows 11).
+pub(super) fn label(build: u32) -> String {
+    let major = if build >= WINDOWS_11_BUILD { 11 } else { 10 };
+    format!("{major} ({build})")
+}
+
 /// Build lue dans le registre (`CurrentBuildNumber`, texte décimal).
 pub(super) fn parse_build(text: &str) -> Option<u32> {
     text.trim_end_matches('\0').trim().parse().ok()
@@ -79,6 +90,13 @@ mod tests {
         // Build illisible : on essaie.
         assert!(capture_allowed(None));
         assert!(app_audio_allowed(None));
+    }
+
+    #[test]
+    fn the_version_label_tells_windows_10_from_11() {
+        assert_eq!(label(19_045), "10 (19045)");
+        assert_eq!(label(22_000), "11 (22000)");
+        assert_eq!(label(26_100), "11 (26100)");
     }
 
     #[test]

@@ -143,24 +143,30 @@ mod tests {
         }
     }
 
-    /// F61 : chaque onglet ne laisse passer que ses actions ; changer
-    /// d'onglet et les commandes vocales passent toujours.
+    /// F61, F142, F147 : chaque onglet ne laisse passer que ses actions ;
+    /// changer d'onglet et les commandes vocales passent toujours.
     #[test]
     fn each_tab_accepts_its_own_actions() {
         let mut revisions = Revisions::default();
         let mut settings = SettingsPanel::new();
-        let audio = Intent::ToggleCues;
-        let identity = Intent::ExportIdentity;
-        let logs = Intent::FilterLogs(LogLevelFilter::Warn);
+        let intents = [
+            Intent::ToggleCues,
+            Intent::EditShortcut(crate::input::ShortcutLine::PushToTalk),
+            Intent::ExportIdentity,
+            Intent::ExportLogs(PathBuf::from("/tmp")),
+        ];
         let accepted = |settings: &SettingsPanel| {
             let panel = Panel::Settings(Box::new(settings.clone()));
-            [&audio, &identity, &logs].map(|intent| panel.accepts(intent))
+            intents.clone().map(|intent| panel.accepts(&intent))
         };
-        assert_eq!(accepted(&settings), [true, false, false]);
-        settings.show(SettingsTab::Identity, &mut revisions);
-        assert_eq!(accepted(&settings), [false, true, false]);
-        settings.show(SettingsTab::Logs, &mut revisions);
-        assert_eq!(accepted(&settings), [false, false, true]);
+        assert_eq!(accepted(&settings), [true, false, false, false]);
+        for (index, tab) in SettingsTab::ALL.into_iter().enumerate() {
+            settings.show(tab, &mut revisions);
+            let expected: [bool; 4] = std::array::from_fn(|other| other == index);
+            assert_eq!(accepted(&settings), expected, "{tab:?}");
+        }
+        let logs = Intent::FilterLogs(LogLevelFilter::Warn);
+        assert!(Panel::Settings(Box::new(settings.clone())).accepts(&logs));
         let panel = Panel::Settings(Box::new(settings));
         for intent in [
             Intent::ShowSettingsTab(SettingsTab::Audio),

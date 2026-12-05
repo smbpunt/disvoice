@@ -90,6 +90,7 @@ impl Engine {
             Command::ExportIdentity(path) => self.export_identity(path).await,
             Command::ImportIdentity(path) => return self.import_identity(path).await,
             Command::Share(command) => return self.share_command(command).await,
+            Command::ExportLogs(request) => self.export_logs(*request),
         }
         Vec::new()
     }
@@ -216,7 +217,7 @@ impl Engine {
 
 /// Appel aux fichiers hors des tâches asynchrones ; l'erreur, ou
 /// l'interruption de l'appel, est rendue en texte.
-async fn blocking<T, E, F>(call: F) -> Result<T, String>
+pub(super) async fn blocking<T, E, F>(call: F) -> Result<T, String>
 where
     T: Send + 'static,
     E: std::fmt::Display + Send + 'static,

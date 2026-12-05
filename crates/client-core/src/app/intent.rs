@@ -129,28 +129,36 @@ pub enum Step {
     Up,
 }
 
-/// Onglet de la page de réglages (F61).
+/// Onglet de la page de réglages (F61, F142, F147).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SettingsTab {
-    /// Audio et micro (F62).
+    /// Audio et micro (F62, F146).
     Audio,
+    /// Push-to-talk et raccourcis du micro et du casque (F142).
+    Shortcuts,
     /// Export et import de l'identité (F63).
     Identity,
-    /// Journaux du client (F64).
-    Logs,
+    /// Version, licence, système, dossier des données et export des
+    /// journaux (F147, F148) ; journaux cachés (F149).
+    About,
 }
 
 impl SettingsTab {
     /// Tous les onglets, dans l'ordre d'affichage.
-    pub const ALL: [SettingsTab; 3] =
-        [SettingsTab::Audio, SettingsTab::Identity, SettingsTab::Logs];
+    pub const ALL: [SettingsTab; 4] = [
+        SettingsTab::Audio,
+        SettingsTab::Shortcuts,
+        SettingsTab::Identity,
+        SettingsTab::About,
+    ];
 
     /// Libellé de l'onglet.
     pub fn label(self) -> &'static str {
         match self {
             SettingsTab::Audio => "Audio et micro",
+            SettingsTab::Shortcuts => "Raccourcis",
             SettingsTab::Identity => "Identité",
-            SettingsTab::Logs => "Journaux",
+            SettingsTab::About => "À propos",
         }
     }
 }
@@ -292,6 +300,13 @@ pub enum Intent {
     ShowSettingsTab(SettingsTab),
     /// Filtre les journaux par niveau (F64).
     FilterLogs(LogLevelFilter),
+    /// Ouvre ou referme les réglages audio avancés (F146).
+    ToggleAdvancedAudio,
+    /// Clic sur le numéro de version, avec le nombre de clics rapprochés
+    /// compté par le système : le troisième ouvre les journaux (F149).
+    ClickVersion(usize),
+    /// Dossier choisi pour l'export des journaux (F148).
+    ExportLogs(PathBuf),
     /// Ouvre ou ferme le menu sur le nom du serveur affiché (F65).
     ToggleServerMenu,
     /// Choisit le micro (F22).
@@ -303,7 +318,8 @@ pub enum Intent {
     /// Mode d'activation du micro (F99).
     SetActivation(Activation),
     /// Attend la prochaine touche ou le prochain bouton de souris pour en
-    /// faire la touche de push-to-talk (F100).
+    /// faire la touche de push-to-talk (F100), comme « Modifier » sur sa
+    /// ligne de l'onglet « Raccourcis ».
     StartKeyCapture,
     /// Touche du clavier appuyée pendant la saisie (F100).
     CaptureKey(KeyPress),

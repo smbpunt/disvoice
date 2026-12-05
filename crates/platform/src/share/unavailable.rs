@@ -9,6 +9,10 @@ pub(crate) fn support() -> ShareSupport {
     ShareSupport::Unavailable(UnavailableReason::NotSupported)
 }
 
+pub(crate) fn system_version() -> Option<String> {
+    None
+}
+
 pub(crate) fn pick(done: PickDone) {
     done(Err(ShareError::Unavailable(
         UnavailableReason::NotSupported,
@@ -37,6 +41,7 @@ mod tests {
             support(),
             ShareSupport::Unavailable(UnavailableReason::NotSupported)
         );
+        assert_eq!(system_version(), None);
         let (sender, receiver) = channel();
         pick(Box::new(move |result| {
             let _ = sender.send(result.err().map(|error| error.to_string()));

@@ -1,5 +1,9 @@
-//! Page de réglages à onglets (F61) : audio et micro (F62), identité
-//! (F63), journaux (F64). Chaque onglet ne laisse passer que ses actions.
+//! Page de réglages à onglets (F61) : audio et micro (F62, F146),
+//! raccourcis (F142), identité (F63), à propos (F147, F148) avec les
+//! journaux cachés (F64, F149). Chaque onglet ne laisse passer que ses
+//! actions.
+
+use std::path::PathBuf;
 
 use super::super::field_text::Revisions;
 use super::super::intent::{
@@ -111,22 +115,37 @@ impl Chord {
     }
 }
 
-/// Onglet « Audio et micro » : saisie de la touche et des raccourcis
-/// (l'onglet « Raccourcis » de F142 les reprendra).
+/// Onglet « Raccourcis » : saisie de la touche de push-to-talk et des
+/// raccourcis (F142).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct AudioPanel {
+pub(crate) struct ShortcutsPanel {
     pub(crate) capture: KeyCapture,
     /// Dernière touche refusée pendant la saisie (combinaison, nom
     /// invalide, déjà prise par une autre ligne).
     pub(crate) capture_error: Option<String>,
 }
 
+/// Export des journaux (F148).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) enum ExportState {
+    /// Rien d'exporté depuis l'ouverture des réglages.
+    #[default]
+    Idle,
+    /// Archive en cours d'écriture.
+    Running,
+    /// Archive écrite à ce chemin.
+    Written(PathBuf),
+    /// Échec, expliqué.
+    Failed(String),
+}
+
 /// Onglet affiché et son état.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum SettingsPage {
-    Audio(AudioPanel),
+    Audio,
+    Shortcuts(ShortcutsPanel),
     Identity(IdentityPanel),
-    Logs(LogPanel),
+    About,
 }
 
 /// Page de réglages.
@@ -135,6 +154,13 @@ pub(crate) struct SettingsPanel {
     /// Périphériques, énumérés à l'ouverture de la page.
     pub(crate) devices: DeviceList,
     pub(crate) page: SettingsPage,
+    /// Export des journaux (F148), gardé d'un onglet à l'autre : son issue
+    /// s'affiche au retour sur « À propos ».
+    pub(crate) export: ExportState,
+    /// Journaux ouverts par le triple clic sur la version (F149) : `None`
+    /// jusque-là, puis affichés sous « À propos » jusqu'à la sortie des
+    /// réglages.
+    logs: Option<LogPanel>,
 }
 
 impl SettingsPanel {
@@ -142,44 +168,69 @@ impl SettingsPanel {
     pub(crate) fn new() -> Self {
         Self {
             devices: DeviceList::Loading,
-            page: SettingsPage::Audio(AudioPanel::default()),
+            page: SettingsPage::Audio,
+            export: ExportState::Idle,
+            logs: None,
         }
     }
 
     /// Onglet affiché.
     pub(crate) fn tab(&self) -> SettingsTab {
         match self.page {
-            SettingsPage::Audio(_) => SettingsTab::Audio,
+            SettingsPage::Audio => SettingsTab::Audio,
+            SettingsPage::Shortcuts(_) => SettingsTab::Shortcuts,
             SettingsPage::Identity(_) => SettingsTab::Identity,
-            SettingsPage::Logs(_) => SettingsTab::Logs,
+            SettingsPage::About => SettingsTab::About,
         }
     }
 
-    /// Change d'onglet ; l'onglet quitté repart de zéro au retour.
+    /// Change d'onglet ; l'onglet quitté repart de zéro au retour (les
+    /// journaux ouverts restent ouverts, relus depuis la fin du fichier).
     pub(crate) fn show(&mut self, tab: SettingsTab, revisions: &mut Revisions) {
         if tab == self.tab() {
             return;
         }
         self.page = match tab {
-            SettingsTab::Audio => SettingsPage::Audio(AudioPanel::default()),
+            SettingsTab::Audio => SettingsPage::Audio,
+            SettingsTab::Shortcuts => SettingsPage::Shortcuts(ShortcutsPanel::default()),
             SettingsTab::Identity => SettingsPage::Identity(IdentityPanel::new(revisions)),
-            SettingsTab::Logs => SettingsPage::Logs(LogPanel::default()),
+            SettingsTab::About => {
+                // Le suivi du fichier reprend depuis la fin : la vue repart
+                // de zéro, comme l'ancien onglet « Journaux ».
+                if let Some(logs) = &mut self.logs {
+                    *logs = LogPanel::default();
+                }
+                SettingsPage::About
+            }
         };
     }
 
-    /// Ligne en cours de saisie dans l'onglet audio, s'il y en a une.
-    pub(crate) fn capture_line(&self) -> Option<ShortcutLine> {
-        match &self.page {
-            SettingsPage::Audio(audio) => audio.capture.line(),
-            SettingsPage::Identity(_) | SettingsPage::Logs(_) => None,
+    /// Ouvre les journaux sous « À propos » (F149) ; déjà ouverts, rien ne
+    /// change.
+    pub(crate) fn reveal_logs(&mut self) {
+        if self.logs.is_none() {
+            self.logs = Some(LogPanel::default());
         }
     }
 
-    /// Onglet « Audio et micro », s'il est affiché.
-    pub(crate) fn audio_mut(&mut self) -> Option<&mut AudioPanel> {
+    /// Ligne en cours de saisie dans l'onglet « Raccourcis », s'il y en a
+    /// une.
+    pub(crate) fn capture_line(&self) -> Option<ShortcutLine> {
+        self.shortcuts().and_then(|panel| panel.capture.line())
+    }
+
+    fn shortcuts(&self) -> Option<&ShortcutsPanel> {
+        match &self.page {
+            SettingsPage::Shortcuts(panel) => Some(panel),
+            SettingsPage::Audio | SettingsPage::Identity(_) | SettingsPage::About => None,
+        }
+    }
+
+    /// Onglet « Raccourcis », s'il est affiché.
+    pub(crate) fn shortcuts_mut(&mut self) -> Option<&mut ShortcutsPanel> {
         match &mut self.page {
-            SettingsPage::Audio(audio) => Some(audio),
-            SettingsPage::Identity(_) | SettingsPage::Logs(_) => None,
+            SettingsPage::Shortcuts(panel) => Some(panel),
+            SettingsPage::Audio | SettingsPage::Identity(_) | SettingsPage::About => None,
         }
     }
 
@@ -187,15 +238,28 @@ impl SettingsPanel {
     pub(crate) fn identity_mut(&mut self) -> Option<&mut IdentityPanel> {
         match &mut self.page {
             SettingsPage::Identity(identity) => Some(identity),
-            SettingsPage::Audio(_) | SettingsPage::Logs(_) => None,
+            SettingsPage::Audio | SettingsPage::Shortcuts(_) | SettingsPage::About => None,
         }
     }
 
-    /// Onglet « Journaux », s'il est affiché.
+    /// Journaux affichés sous « À propos », s'ils le sont.
+    pub(crate) fn logs(&self) -> Option<&LogPanel> {
+        match self.page {
+            SettingsPage::About => self.logs.as_ref(),
+            SettingsPage::Audio | SettingsPage::Shortcuts(_) | SettingsPage::Identity(_) => None,
+        }
+    }
+
+    /// La vue des journaux est-elle affichée ?
+    pub(crate) fn logs_shown(&self) -> bool {
+        self.logs().is_some()
+    }
+
+    /// Journaux affichés sous « À propos », s'ils le sont.
     pub(crate) fn logs_mut(&mut self) -> Option<&mut LogPanel> {
-        match &mut self.page {
-            SettingsPage::Logs(logs) => Some(logs),
-            SettingsPage::Audio(_) | SettingsPage::Identity(_) => None,
+        match self.page {
+            SettingsPage::About => self.logs.as_mut(),
+            SettingsPage::Audio | SettingsPage::Shortcuts(_) | SettingsPage::Identity(_) => None,
         }
     }
 
@@ -204,12 +268,12 @@ impl SettingsPanel {
     pub(crate) fn cancel(&mut self) -> bool {
         match &mut self.page {
             SettingsPage::Identity(identity) => identity.cancel(),
-            SettingsPage::Audio(audio) => {
-                let waiting = audio.capture != KeyCapture::Idle;
-                audio.capture = KeyCapture::Idle;
+            SettingsPage::Shortcuts(shortcuts) => {
+                let waiting = shortcuts.capture != KeyCapture::Idle;
+                shortcuts.capture = KeyCapture::Idle;
                 waiting
             }
-            SettingsPage::Logs(_) => false,
+            SettingsPage::Audio | SettingsPage::About => false,
         }
     }
 
@@ -220,24 +284,15 @@ impl SettingsPanel {
             return true;
         }
         match self.page {
-            SettingsPage::Audio(_) => matches!(
+            SettingsPage::Audio => audio_accepts(intent),
+            SettingsPage::Shortcuts(_) => matches!(
                 intent,
-                Intent::Slide(Slider::Threshold | Slider::Gain | Slider::CueVolume, _)
-                    | Intent::Nudge(Slider::Threshold | Slider::Gain | Slider::CueVolume, _)
-                    | Intent::SelectInput(_)
-                    | Intent::SelectOutput(_)
-                    | Intent::SetNoiseReduction(_)
-                    | Intent::ToggleEchoCancellation
-                    | Intent::ToggleCues
-                    | Intent::SetActivation(_)
-                    | Intent::StartKeyCapture
+                Intent::StartKeyCapture
                     | Intent::CaptureKey(_)
                     | Intent::CaptureMouse(..)
                     | Intent::ModifiersChanged(_)
                     | Intent::EditShortcut(_)
                     | Intent::ClearShortcut(_)
-                    | Intent::StartMicTest
-                    | Intent::StopMicTest
             ),
             SettingsPage::Identity(_) => matches!(
                 intent,
@@ -248,9 +303,31 @@ impl SettingsPanel {
                     | Intent::ImportIdentity
                     | Intent::ConfirmImport
             ),
-            SettingsPage::Logs(_) => matches!(intent, Intent::FilterLogs(_)),
+            SettingsPage::About => matches!(
+                intent,
+                Intent::ClickVersion(_) | Intent::ExportLogs(_) | Intent::FilterLogs(_)
+            ),
         }
     }
+}
+
+/// Actions de l'onglet « Audio et micro », réglages avancés compris
+/// (F146).
+fn audio_accepts(intent: &Intent) -> bool {
+    matches!(
+        intent,
+        Intent::Slide(Slider::Threshold | Slider::Gain | Slider::CueVolume, _)
+            | Intent::Nudge(Slider::Threshold | Slider::Gain | Slider::CueVolume, _)
+            | Intent::SelectInput(_)
+            | Intent::SelectOutput(_)
+            | Intent::SetNoiseReduction(_)
+            | Intent::ToggleEchoCancellation
+            | Intent::ToggleCues
+            | Intent::SetActivation(_)
+            | Intent::ToggleAdvancedAudio
+            | Intent::StartMicTest
+            | Intent::StopMicTest
+    )
 }
 
 #[cfg(test)]

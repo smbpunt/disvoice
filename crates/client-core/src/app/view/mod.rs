@@ -1,6 +1,7 @@
 //! Projection du modèle en écran : ce que l'interface dessine, calculé à
 //! partir du modèle et de l'état des serveurs.
 
+mod about;
 mod admin;
 mod channels;
 mod chat;
@@ -18,13 +19,14 @@ mod types;
 mod voice;
 mod voice_types;
 
+pub use about::{AboutView, ExportStatus, ExportView, LogsView};
 pub use modal_types::{
     AddServerView, FingerprintView, InviteView, ModalView, PasswordView, RemoveServerView,
 };
 pub use moderation::{ModerationAction, ModerationView};
 pub use panel_types::{
     AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, AudioView, BanOption, BanView,
-    ChannelSettingView, DeviceOption, DevicesView, IdentityView, LevelView, LogsView, MicTestView,
+    ChannelSettingView, DeviceOption, DevicesView, IdentityView, LevelView, MicTestView,
     ParentOption, PushToTalkView, RoleChange, SettingsView, SliderView, TokenView, UserCardView,
 };
 pub use share_types::{
@@ -156,7 +158,9 @@ impl AppView {
             }
             (Field::IdentityPath, Some(ModalView::Settings(settings)), _) => match &**settings {
                 SettingsView::Identity(identity) => Some(&identity.path),
-                SettingsView::Audio(_) | SettingsView::Logs(_) => None,
+                SettingsView::Audio(_) | SettingsView::Shortcuts(_) | SettingsView::About(_) => {
+                    None
+                }
             },
             (Field::AdminToken, Some(ModalView::AdminToken(token)), _) => Some(&token.token),
             (field, Some(ModalView::Admin(admin)), _) => admin_field(admin, field),

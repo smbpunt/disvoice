@@ -1,12 +1,12 @@
 //! Page de réglages en plein écran, onglets à gauche (F61) : audio et micro
-//! (F20, F22, F23, F60, F62, F99, F100, F126, F127), identité (F63),
-//! journaux (F64) ; et fiche d'un utilisateur (F24).
+//! ([`super::audio_settings`]), raccourcis ([`super::shortcuts`]), identité
+//! (F63), à propos ([`super::about`]) ; saisie d'une touche (F100, F143) ;
+//! et fiche d'un utilisateur (F24).
 
+use disvoice_client_core::MouseButton;
 use disvoice_client_core::app::{
-    AudioView, DeviceOption, DevicesView, Intent, KeyPress, MicTestView, ModifierKey, Modifiers,
-    PushToTalkView, SettingsTab, SettingsView, UserCardView,
+    Intent, KeyPress, ModifierKey, Modifiers, SettingsTab, SettingsView, UserCardView,
 };
-use disvoice_client_core::{Activation, MouseButton, NoiseReduction};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, ClickEvent, Div, InteractiveElement as _, IntoElement, KeyDownEvent,
@@ -14,18 +14,19 @@ use gpui::{
     SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div, px, rgb,
 };
 
-use super::controls::{chip, meter, slider, toggle};
+use super::controls::slider;
 use super::modals::{buttons, card};
-use super::widgets::{ButtonKind, button, caption, error_text};
-use super::{Ctx, identity, logs};
+use super::widgets::{ButtonKind, button, caption};
+use super::{Ctx, about, audio_settings, identity, shortcuts};
 use crate::theme;
 
 /// Page complète, par-dessus toute la fenêtre.
 pub(crate) fn page(settings: &SettingsView, ctx: &Ctx, cx: &App) -> AnyElement {
     let content = match settings {
-        SettingsView::Audio(audio) => audio_tab(audio, ctx),
+        SettingsView::Audio(audio) => audio_settings::render(audio, ctx),
+        SettingsView::Shortcuts(view) => shortcuts::render(view, ctx),
         SettingsView::Identity(view) => identity::render(view, ctx, cx),
-        SettingsView::Logs(view) => logs::render(view, ctx),
+        SettingsView::About(view) => about::render(view, ctx),
     };
     let page = div()
         .id("settings-page")
@@ -35,7 +36,7 @@ pub(crate) fn page(settings: &SettingsView, ctx: &Ctx, cx: &App) -> AnyElement {
         .bg(rgb(theme::CHAT_BG))
         .text_color(rgb(theme::TEXT))
         .occlude();
-    let capturing = matches!(settings, SettingsView::Audio(audio) if audio.push_to_talk.capturing);
+    let capturing = matches!(settings, SettingsView::Shortcuts(view) if view.capturing());
     page.when(capturing, |page| capture_mouse(page, ctx))
         .child(tabs(settings.tab(), ctx))
         .child(
@@ -105,8 +106,9 @@ pub(crate) fn section(title: &str) -> Div {
         .child(div().text_xl().child(SharedString::from(title.to_owned())))
 }
 
-/// Saisie de la touche de push-to-talk (F100) : les boutons de souris
-/// autres que le clic gauche, n'importe où sur la page. Le clavier passe par
+/// Saisie de la touche de push-to-talk (F100) ou d'un raccourci (F143) :
+/// les boutons de souris autres que le clic gauche, n'importe où sur la
+/// page. Le clavier passe par
 /// la racine, qui a le focus.
 fn capture_mouse(page: Stateful<Div>, ctx: &Ctx) -> Stateful<Div> {
     let buttons = [
@@ -163,212 +165,16 @@ pub(crate) fn held_modifiers(event: &ModifiersChangedEvent) -> Intent {
     Intent::ModifiersChanged(held(&event.modifiers))
 }
 
-/// Onglet « Audio et micro ».
-fn audio_tab(audio: &AudioView, ctx: &Ctx) -> Div {
-    let activation = activation_settings(audio, ctx);
-    section(SettingsTab::Audio.label())
-        .child(devices(&audio.devices, ctx))
-        .child(choices(
-            "MODE D'ACTIVATION",
-            "activation",
-            Activation::ALL.map(|mode| {
-                (
-                    mode.label(),
-                    mode == audio.activation,
-                    Intent::SetActivation(mode),
-                )
-            }),
-            ctx,
-        ))
-        .child(activation)
-        .child(slider(&audio.gain, "gain", ctx.intents))
-        .child(choices(
-            "RÉDUCTION DE BRUIT",
-            "noise",
-            NoiseReduction::AVAILABLE.iter().map(|&level| {
-                let selected = level == audio.noise_reduction;
-                (level.label(), selected, Intent::SetNoiseReduction(level))
-            }),
-            ctx,
-        ))
-        .children(
-            NoiseReduction::AVAILABLE
-                .iter()
-                .filter_map(|level| level.caveat())
-                .map(caption),
-        )
-        .children(error_text(audio.noise_notice.as_ref()))
-        .child(toggle(
-            "echo",
-            "Annulation d'écho",
-            audio.echo_cancellation,
-            Intent::ToggleEchoCancellation,
-            ctx,
-        ))
-        .child(mic_test(&audio.mic_test, ctx))
-        .child(toggle(
-            "cues",
-            "Sons d'interface",
-            audio.cues,
-            Intent::ToggleCues,
-            ctx,
-        ))
-        .child(slider(&audio.cue_volume, "cue-volume", ctx.intents))
-}
-
-/// Réglages du mode choisi : seuil et niveau (activation vocale) ou
-/// touche (push-to-talk).
-fn activation_settings(audio: &AudioView, ctx: &Ctx) -> Div {
-    let level_hint = match audio.level {
-        Some(_) => "Parlez : la barre passe au vert au-dessus du seuil (trait blanc).",
-        None => "Niveau du micro indisponible (chaîne audio arrêtée).",
-    };
-    match audio.activation {
-        Activation::Voice => div()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .child(slider(&audio.threshold, "threshold", ctx.intents))
-            .child(meter(audio.level.as_ref(), audio.threshold.permille))
-            .child(caption(level_hint)),
-        Activation::PushToTalk => push_to_talk(&audio.push_to_talk, ctx),
-    }
-}
-
-/// Rangée de choix exclusifs, sous un titre.
-fn choices<'a>(
-    title: &str,
-    id: &str,
-    options: impl IntoIterator<Item = (&'a str, bool, Intent)>,
-    ctx: &Ctx,
-) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap_1()
-        .child(caption(title.to_owned()))
-        .child(
-            div()
-                .flex()
-                .gap_2()
-                .children(options.into_iter().enumerate().map(
-                    |(index, (label, selected, intent))| {
-                        chip(
-                            SharedString::from(format!("{id}-{index}")),
-                            label.to_owned(),
-                            selected,
-                            Some(ctx.intents.on_click(intent)),
-                        )
-                    },
-                )),
-        )
-}
-
-/// Touche de push-to-talk et bouton pour la changer (F100, F103).
-fn push_to_talk(view: &PushToTalkView, ctx: &Ctx) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap_2()
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap_3()
-                .child(SharedString::from(format!("Touche : {}", view.key)))
-                .child(button(
-                    "ptt-capture",
-                    view.button.clone(),
-                    ButtonKind::Secondary,
-                    Some(ctx.intents.on_click(Intent::StartKeyCapture)),
-                )),
-        )
-        .children(view.hint.clone().map(caption))
-        .children(system_settings(view))
-}
-
 /// Bouton qui ouvre les réglages du système où autoriser la lecture des
 /// touches, quand le système l'a refusée et sait l'ouvrir (F103).
-fn system_settings(view: &PushToTalkView) -> Option<impl IntoElement> {
-    let url =
-        disvoice_platform::input::permission_settings_url().filter(|_| view.system_settings)?;
+pub(crate) fn system_settings(id: &'static str, shown: bool) -> Option<impl IntoElement> {
+    let url = disvoice_platform::input::permission_settings_url().filter(|_| shown)?;
     Some(div().child(button(
-        "ptt-system-settings",
+        id,
         "Ouvrir les réglages du système",
         ButtonKind::Secondary,
         Some(move |_: &ClickEvent, _: &mut Window, cx: &mut App| cx.open_url(url)),
     )))
-}
-
-/// Zone « Tester mon micro » (F127).
-fn mic_test(view: &MicTestView, ctx: &Ctx) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap_1()
-        .child(caption("TESTER MON MICRO"))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap_3()
-                .child(button(
-                    "mic-test",
-                    view.label.clone(),
-                    ButtonKind::Secondary,
-                    Some(ctx.intents.on_click(view.intent.clone())),
-                ))
-                .child(caption(view.hint.clone())),
-        )
-}
-
-fn devices(devices: &DevicesView, ctx: &Ctx) -> Div {
-    match devices {
-        DevicesView::Loading => div().child(caption("Recherche des périphériques…")),
-        DevicesView::Failed(error) => div().children(error_text(Some(error))),
-        DevicesView::Ready { inputs, outputs } => div()
-            .flex()
-            .gap_4()
-            .child(device_list(
-                "Micro",
-                "input",
-                inputs,
-                Intent::SelectInput,
-                ctx,
-            ))
-            .child(device_list(
-                "Sortie",
-                "output",
-                outputs,
-                Intent::SelectOutput,
-                ctx,
-            )),
-    }
-}
-
-fn device_list(
-    title: &str,
-    id: &str,
-    options: &[DeviceOption],
-    intent: fn(disvoice_client_core::DeviceChoice) -> Intent,
-    ctx: &Ctx,
-) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .flex_1()
-        .min_w_0()
-        .gap_1()
-        .child(caption(title.to_uppercase()))
-        .children(options.iter().enumerate().map(|(index, option)| {
-            chip(
-                SharedString::from(format!("{id}-{index}")),
-                option.name.clone(),
-                option.selected,
-                Some(ctx.intents.on_click(intent(option.choice.clone()))),
-            )
-            .truncate()
-        }))
 }
 
 /// Fiche d'un utilisateur : volume local (F24), micro coupé par un admin

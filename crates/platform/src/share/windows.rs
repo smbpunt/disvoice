@@ -63,7 +63,7 @@ pub use picker::{SourceChoice, SourceEntry};
 #[cfg(windows)]
 pub use platform::{open, sources};
 #[cfg(windows)]
-pub(crate) use platform::{pick, support, video_decoder, video_encoder};
+pub(crate) use platform::{pick, support, system_version, video_decoder, video_encoder};
 
 #[cfg(windows)]
 mod platform {
@@ -76,6 +76,11 @@ mod platform {
     use super::share_audio::{Loopback, ProcessLoopback};
     use super::{capture, decoder, mfplat, version};
     use crate::share::{PickDone, PickedShare, ShareError, ShareSupport, UnavailableReason};
+
+    /// Version de Windows, pour « À propos » (F147).
+    pub(crate) fn system_version() -> Option<String> {
+        version::current_build().map(version::label)
+    }
 
     /// Partager est-il possible ? Windows 10 1903 au moins, et
     /// Windows.Graphics.Capture présent (absent de certaines éditions

@@ -33,7 +33,8 @@ use anyhow::Context as _;
 use clap::Parser;
 use disvoice_client_core::ManagerOptions;
 use disvoice_client_core::app::{
-    AppConfig, AppHandle, Intent, ShareBackend, TimeZoneChoice, launch_with_input,
+    AboutInfo, AppConfig, AppHandle, BuildInfo, Intent, ShareBackend, SystemInfo, TimeZoneChoice,
+    launch_with_input,
 };
 use disvoice_platform::share::SystemShare;
 use disvoice_platform::url::{self, Instance, Received, UrlError};
@@ -41,6 +42,7 @@ use gpui::{App, AppContext as _, Application, Bounds, WindowBounds, WindowOption
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tracing_appender::non_blocking::WorkerGuard;
 use tracing_subscriber::Layer as _;
+use tracing_subscriber::filter::{FilterExt as _, filter_fn};
 use tracing_subscriber::layer::SubscriberExt as _;
 use tracing_subscriber::util::SubscriberInitExt as _;
 
@@ -121,12 +123,26 @@ fn start_engine(data_dir: PathBuf) -> anyhow::Result<(tokio::runtime::Runtime, A
             picker: system.clone(),
             codecs: system,
         }),
+        about: about(),
     };
     let input = disvoice_platform::input::listener();
     let handle = runtime
         .block_on(launch_with_input(config, input))
         .context("lancement du client")?;
     Ok((runtime, handle))
+}
+
+/// Version, commit et date de construction (`build.rs`), système et sa
+/// version (`disvoice-platform`), pour « À propos » (F147).
+fn about() -> AboutInfo {
+    AboutInfo {
+        build: BuildInfo {
+            version: env!("CARGO_PKG_VERSION").to_owned(),
+            commit: env!("DISVOICE_COMMIT").to_owned(),
+            built_at: env!("DISVOICE_BUILT_AT").to_owned(),
+        },
+        system: SystemInfo::current(disvoice_platform::share::system_version()),
+    }
 }
 
 /// Prend la place de première instance pour ce dossier de données
@@ -190,7 +206,7 @@ fn init_logs(data_dir: &Path) -> Option<WorkerGuard> {
             let file = tracing_subscriber::fmt::layer()
                 .with_ansi(false)
                 .with_writer(writer)
-                .with_filter(filter());
+                .with_filter(filter().and(filter_fn(quiet_websocket)));
             tracing_subscriber::registry()
                 .with(console)
                 .with(file)
@@ -203,6 +219,23 @@ fn init_logs(data_dir: &Path) -> Option<WorkerGuard> {
             None
         }
     }
+}
+
+/// Fichier des journaux : rien de plus bavard que `info` pour la couche
+/// WebSocket, quel que soit `RUST_LOG`. En `trace`, tungstenite écrit le
+/// contenu de chaque trame, donc le `hello` et le mot de passe du serveur ;
+/// or ce fichier part dans l'export de débogage, qui ne doit jamais en
+/// contenir (F132, F148). Un filtre à part, et non une directive ajoutée
+/// au filtre de `RUST_LOG`, qu'une directive plus précise contournerait.
+/// La console garde le filtre demandé.
+fn quiet_websocket(metadata: &tracing::Metadata<'_>) -> bool {
+    let websocket = ["tungstenite", "tokio_tungstenite"].iter().any(|name| {
+        metadata
+            .target()
+            .strip_prefix(name)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with("::"))
+    });
+    !websocket || *metadata.level() <= tracing::Level::INFO
 }
 
 /// Ouvre la fenêtre principale ; le délai depuis le lancement est journalisé

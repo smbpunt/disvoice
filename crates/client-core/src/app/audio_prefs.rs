@@ -2,8 +2,9 @@
 //! réglages personnels (sons d'interface, mode d'activation, touche de
 //! push-to-talk et raccourcis du micro et du casque compris) et volumes par utilisateur, tenus par serveur
 //! puisque les identifiants d'utilisateur sont propres à chaque serveur.
-//! S'y ajoute la place de la fenêtre du partage regardé (F154), le seul
-//! réglage d'affichage gardé. Type pur, plus une couche fichier fine.
+//! S'y ajoutent deux réglages d'affichage : la place de la fenêtre du
+//! partage regardé (F154) et les réglages audio avancés ouverts ou repliés
+//! (F146). Type pur, plus une couche fichier fine.
 //!
 //! Les fichiers des versions précédentes se relisent : l'ancienne case
 //! « Réduction de bruit » devient « Standard » ou « Désactivée », et le
@@ -27,6 +28,37 @@ pub(crate) const AUDIO_FILE: &str = "audio.json";
 
 /// Volumes locaux des utilisateurs d'un serveur (F24).
 pub(crate) type Volumes = BTreeMap<UserId, UserVolume>;
+
+/// Réglages audio avancés de l'onglet « Audio et micro » : repliés ou
+/// ouverts (F146). Repliés par défaut, y compris pour un fichier d'une
+/// version précédente.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Disclosure {
+    /// Repliés sous « Afficher les réglages avancés ».
+    #[default]
+    Collapsed,
+    /// Ouverts, avec « Masquer les réglages avancés ».
+    Expanded,
+}
+
+impl Disclosure {
+    /// L'autre état.
+    pub(crate) fn toggled(self) -> Self {
+        match self {
+            Self::Collapsed => Self::Expanded,
+            Self::Expanded => Self::Collapsed,
+        }
+    }
+
+    /// Libellé du lien qui change d'état.
+    pub fn toggle_label(self) -> &'static str {
+        match self {
+            Self::Collapsed => "Afficher les réglages avancés",
+            Self::Expanded => "Masquer les réglages avancés",
+        }
+    }
+}
 
 /// Erreur de lecture ou d'écriture des réglages audio.
 #[derive(Debug, thiserror::Error)]
@@ -54,21 +86,28 @@ pub(crate) struct AudioPrefs {
     /// Dernière place de la fenêtre du partage regardé (F154), gardée d'un
     /// lancement à l'autre. Illisible ou absurde : aucune place gardée,
     /// sans perdre les autres réglages.
-    #[serde(deserialize_with = "lenient_placement")]
+    #[serde(deserialize_with = "lenient")]
     pub(crate) viewer_window: Option<WindowPlacement>,
+    /// Réglages audio avancés ouverts ou repliés (F146), gardés d'un
+    /// lancement à l'autre. Illisible : repliés, sans perdre les autres
+    /// réglages.
+    #[serde(deserialize_with = "lenient")]
+    pub(crate) advanced: Disclosure,
     /// Volumes par utilisateur, par adresse de serveur.
     volumes: BTreeMap<String, Volumes>,
 }
 
-/// Place de la fenêtre du partage relue sans faire échouer le fichier :
-/// une valeur invalide (taille nulle ou négative, champ manquant) vaut
-/// « pas de place gardée ».
-fn lenient_placement<'de, D>(deserializer: D) -> Result<Option<WindowPlacement>, D::Error>
+/// Champ relu sans faire échouer le fichier : une valeur invalide (pour
+/// la place de la fenêtre, taille nulle ou négative, champ manquant ; pour
+/// les réglages avancés, autre chose que `collapsed` ou `expanded`) vaut
+/// la valeur par défaut.
+fn lenient<'de, D, T>(deserializer: D) -> Result<T, D::Error>
 where
     D: serde::Deserializer<'de>,
+    T: serde::de::DeserializeOwned + Default,
 {
     let value = serde_json::Value::deserialize(deserializer)?;
-    Ok(serde_json::from_value(value).ok())
+    Ok(serde_json::from_value(value).unwrap_or_default())
 }
 
 impl AudioPrefs {
@@ -138,207 +177,4 @@ impl AudioPrefs {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::audio::{
-        Activation, CueVolume, KeyName, MicGain, MouseButton, MuteState, NoiseReduction, Toggle,
-    };
-
-    fn address(text: &str) -> ServerAddress {
-        text.parse().unwrap()
-    }
-
-    /// F24 : un même identifiant n'a pas le même volume sur deux serveurs.
-    #[test]
-    fn volumes_are_kept_per_server() {
-        let (a, b) = (address("a.example.org"), address("b.example.org"));
-        let user = UserId::new(7).unwrap();
-        let mut prefs = AudioPrefs::default();
-        prefs.set_volume(&a, user, UserVolume::from_percent(150).unwrap());
-        assert_eq!(prefs.volume(&a, user).percent(), 150);
-        assert_eq!(prefs.volume(&b, user), UserVolume::NORMAL);
-        assert_eq!(prefs.engine_settings(Some(&b)).user_volumes.len(), 0);
-        assert_eq!(prefs.engine_settings(Some(&a)).user_volumes.len(), 1);
-        prefs.set_volume(&a, user, UserVolume::NORMAL);
-        assert_eq!(prefs, AudioPrefs::default());
-    }
-
-    #[test]
-    fn saved_then_reloaded() {
-        let dir = tempfile::tempdir().unwrap();
-        assert_eq!(AudioPrefs::load(dir.path()).unwrap(), AudioPrefs::default());
-        let mut prefs = AudioPrefs::default();
-        prefs.audio.gain = MicGain::from_db(4.0).unwrap();
-        prefs.audio.noise_reduction = NoiseReduction::Off;
-        prefs.audio.activation = Activation::PushToTalk;
-        prefs.push_to_talk = Some(InputBinding::Key(KeyName::new("f13").unwrap()));
-        prefs.audio.mute = MuteState::MicMuted;
-        prefs.audio.cues = Toggle::Off;
-        prefs.audio.cue_volume = CueVolume::from_percent(70).unwrap();
-        let user = UserId::new(3).unwrap();
-        prefs.set_volume(
-            &address("a.example.org"),
-            user,
-            UserVolume::from_percent(40).unwrap(),
-        );
-        prefs.save(dir.path()).unwrap();
-        assert_eq!(AudioPrefs::load(dir.path()).unwrap(), prefs);
-    }
-
-    /// F154 : une place de la fenêtre du partage illisible ou absurde est
-    /// oubliée, les réglages audio restent ; une place valide est relue.
-    #[test]
-    fn an_invalid_window_place_keeps_the_audio_settings() {
-        let dir = tempfile::tempdir().unwrap();
-        let place = |bounds: &str| {
-            format!(
-                "{{\"audio\":{{\"cue_volume\":70}},\"viewer_window\":\
-                 {{\"screen\":\"a\",\"bounds\":{bounds}}}}}"
-            )
-        };
-        for bounds in [
-            r#"{"x":0,"y":0,"width":0,"height":5}"#,
-            r#"{"x":0,"y":0,"width":-800,"height":600}"#,
-            r#"{"x":0,"y":0}"#,
-            r#""ailleurs""#,
-        ] {
-            std::fs::write(dir.path().join(AUDIO_FILE), place(bounds)).unwrap();
-            let prefs = AudioPrefs::load(dir.path()).unwrap();
-            assert_eq!(prefs.viewer_window, None, "{bounds}");
-            assert_eq!(prefs.audio.cue_volume.percent(), 70, "{bounds}");
-        }
-        let valid = r#"{"x":-10,"y":20,"width":800,"height":600}"#;
-        std::fs::write(dir.path().join(AUDIO_FILE), place(valid)).unwrap();
-        let prefs = AudioPrefs::load(dir.path()).unwrap();
-        let bounds = prefs.viewer_window.expect("place relue").bounds;
-        assert_eq!((bounds.x(), bounds.width()), (-10, 800));
-    }
-
-    #[test]
-    fn invalid_file_is_reported() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join(AUDIO_FILE), "{\"audio\":{\"gain\":99}}").unwrap();
-        assert!(matches!(
-            AudioPrefs::load(dir.path()),
-            Err(AudioPrefsError::Invalid(_))
-        ));
-    }
-
-    /// F99 et F100 : le mode et la touche sont conservés d'un lancement à
-    /// l'autre.
-    #[test]
-    fn activation_and_key_survive_a_restart() {
-        let dir = tempfile::tempdir().unwrap();
-        let mut prefs = AudioPrefs::default();
-        assert_eq!(prefs.audio.activation, Activation::Voice);
-        assert_eq!(prefs.push_to_talk, None);
-        prefs.audio.activation = Activation::PushToTalk;
-        prefs.push_to_talk = Some(InputBinding::Mouse(MouseButton::Back));
-        prefs.save(dir.path()).unwrap();
-        let reloaded = AudioPrefs::load(dir.path()).unwrap();
-        assert_eq!(reloaded.audio.activation, Activation::PushToTalk);
-        assert_eq!(
-            reloaded.push_to_talk,
-            Some(InputBinding::Mouse(MouseButton::Back))
-        );
-    }
-
-    /// F144 : les raccourcis choisis, et un raccourci effacé, sont gardés
-    /// d'un lancement à l'autre ; un fichier sans raccourci (version
-    /// précédente) prend les valeurs par défaut du système.
-    #[test]
-    fn shortcuts_survive_a_restart() {
-        use crate::input::{ModifierKey, Modifiers, Shortcut, ShortcutAction, Shortcuts};
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join(AUDIO_FILE), "{\"push_to_talk\":null}").unwrap();
-        assert_eq!(
-            AudioPrefs::load(dir.path()).unwrap().shortcuts,
-            Shortcuts::default()
-        );
-        let mut prefs = AudioPrefs::default();
-        let chosen = Shortcut::new(
-            InputBinding::Mouse(MouseButton::Forward),
-            Modifiers::from_keys([ModifierKey::Alt]),
-        )
-        .unwrap();
-        prefs.shortcuts.set(ShortcutAction::ToggleMic, Some(chosen));
-        prefs.shortcuts.set(ShortcutAction::ToggleDeafen, None);
-        prefs.save(dir.path()).unwrap();
-        let reloaded = AudioPrefs::load(dir.path()).unwrap();
-        assert_eq!(reloaded.shortcuts, prefs.shortcuts);
-        assert_eq!(reloaded.shortcuts.deafen, None, "effacé, pas remis");
-    }
-
-    /// F126 et F128 : un fichier d'une version précédente (case cochée ou
-    /// non) ou réglé sur « Avancée » se relit sans erreur ; « Avancée » est
-    /// gardée par un client qui la propose, « Standard » sinon.
-    #[test]
-    fn old_files_and_the_advanced_level_are_taken_over() {
-        let dir = tempfile::tempdir().unwrap();
-        #[cfg(feature = "deepfilter")]
-        let advanced = NoiseReduction::Advanced;
-        #[cfg(not(feature = "deepfilter"))]
-        let advanced = NoiseReduction::Standard;
-        let cases = [
-            (
-                "{\"audio\":{\"noise_suppression\":\"on\"}}",
-                NoiseReduction::Standard,
-            ),
-            (
-                "{\"audio\":{\"noise_suppression\":\"off\"}}",
-                NoiseReduction::Off,
-            ),
-            ("{\"audio\":{\"noise_reduction\":\"advanced\"}}", advanced),
-        ];
-        for (text, expected) in cases {
-            std::fs::write(dir.path().join(AUDIO_FILE), text).unwrap();
-            let prefs = AudioPrefs::load(dir.path()).unwrap();
-            assert_eq!(prefs.audio.noise_reduction, expected, "{text}");
-            assert_eq!(prefs.audio.activation, Activation::Voice);
-        }
-    }
-
-    /// F126 et F99 : un fichier complet écrit par la V1.1 se relit en
-    /// entier ; la case de réduction de bruit devient un niveau, le mode
-    /// d'activation est l'activation vocale, aucune touche n'est choisie.
-    #[test]
-    fn a_complete_v1_1_file_is_taken_over() {
-        let server = address("a.example.org");
-        let v1_1 = format!(
-            r#"{{
-  "audio": {{
-    "input": {{ "type": "device", "id": "CoreAudio:micro" }},
-    "output": {{ "type": "system_default" }},
-    "threshold": -42.0,
-    "gain": 3.5,
-    "noise_suppression": "off",
-    "echo_cancellation": "on",
-    "mute": "mic_muted",
-    "cues": "off",
-    "cue_volume": 70,
-    "user_volumes": {{}}
-  }},
-  "volumes": {{ "{server}": {{ "3": 40 }} }}
-}}"#
-        );
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join(AUDIO_FILE), v1_1).unwrap();
-        let prefs = AudioPrefs::load(dir.path()).unwrap();
-        let audio = &prefs.audio;
-        assert_eq!(
-            audio.input,
-            crate::audio::DeviceChoice::Device("CoreAudio:micro".into())
-        );
-        assert_eq!(audio.output, crate::audio::DeviceChoice::SystemDefault);
-        assert_eq!(audio.threshold.dbfs(), -42.0);
-        assert_eq!(audio.gain.db(), 3.5);
-        assert_eq!(audio.noise_reduction, NoiseReduction::Off);
-        assert_eq!(audio.echo_cancellation, Toggle::On);
-        assert_eq!(audio.mute, MuteState::MicMuted);
-        assert_eq!(audio.cues, Toggle::Off);
-        assert_eq!(audio.cue_volume.percent(), 70);
-        assert_eq!(audio.activation, Activation::Voice);
-        assert_eq!(prefs.push_to_talk, None);
-        assert_eq!(prefs.volume(&server, UserId::new(3).unwrap()).percent(), 40);
-    }
-}
+mod tests;

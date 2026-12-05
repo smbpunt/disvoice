@@ -59,6 +59,7 @@ pub async fn app(dir: &Path) -> AppHandle {
         zone: TimeZoneChoice::Fixed(0),
         manager,
         share: None,
+        about: disvoice_client_core::app::AboutInfo::default(),
     })
     .await
     .expect("lancement de l'application")

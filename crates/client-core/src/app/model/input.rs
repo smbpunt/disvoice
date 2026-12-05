@@ -108,7 +108,7 @@ impl AppModel {
             (None, None) => match self.panel.as_ref()? {
                 Panel::Settings(settings) => match settings.page {
                     SettingsPage::Identity(_) => Some(Form::Identity),
-                    SettingsPage::Audio(_) | SettingsPage::Logs(_) => None,
+                    SettingsPage::Audio | SettingsPage::Shortcuts(_) | SettingsPage::About => None,
                 },
                 Panel::Admin(admin) => Some(admin.form()),
                 Panel::Token(_) => Some(Form::AdminToken),

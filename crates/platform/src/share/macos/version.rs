@@ -51,6 +51,12 @@ pub(crate) fn support_for(version: Option<OsVersion>) -> ShareSupport {
 
 /// Version du système en cours (`kern.osproductversion`).
 pub(crate) fn current() -> Option<OsVersion> {
+    parse(&current_text()?)
+}
+
+/// Version du système en cours telle que macOS l'écrit (« 15.2.1 »),
+/// affichée par « À propos » (F147).
+pub(crate) fn current_text() -> Option<String> {
     let mut buffer = [0u8; 32];
     let mut len = buffer.len();
     // SAFETY: nom terminé par un zéro ; `buffer` fait `len` octets
@@ -68,7 +74,7 @@ pub(crate) fn current() -> Option<OsVersion> {
         return None;
     }
     let text = CStr::from_bytes_until_nul(buffer.get(..len)?).ok()?;
-    parse(text.to_str().ok()?)
+    Some(text.to_str().ok()?.trim().to_owned())
 }
 
 #[cfg(test)]
@@ -122,5 +128,6 @@ mod tests {
     #[test]
     fn the_running_system_has_a_readable_version() {
         assert!(current().is_some());
+        assert!(current_text().is_some_and(|text| parse(&text).is_some()));
     }
 }

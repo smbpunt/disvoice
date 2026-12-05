@@ -24,6 +24,7 @@ use std::time::Duration;
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 
+use super::about::AboutInfo;
 use super::audio_prefs::AudioPrefs;
 use super::command::Purpose;
 use super::intent::Intent;
@@ -41,13 +42,14 @@ use crate::servers::{ManagerOptions, RequestError, ServerId, ServerManager};
 use audio::{AudioDriver, AudioEvent, AudioReport};
 use bridge::VoiceBridge;
 use input::InputDriver;
+use logs::Exports;
 use share::ShareDriver;
 pub use share::{ShareBackend, VideoFeed};
 
 /// Rafraîchissement du niveau du micro affiché (F20).
 const LEVEL_REFRESH: Duration = Duration::from_millis(50);
 
-/// Relecture du fichier des journaux, onglet « Journaux » ouvert (F64).
+/// Relecture du fichier des journaux, vue des journaux ouverte (F64).
 const LOG_REFRESH: Duration = Duration::from_millis(300);
 
 /// Réglages du lancement.
@@ -61,6 +63,9 @@ pub struct AppConfig {
     /// Partage d'écran du système (F117, F129) ; `None` : ni partager ni
     /// regarder.
     pub share: Option<ShareBackend>,
+    /// Construction du client et système, pour « À propos » et l'export des
+    /// journaux (F147, F148).
+    pub about: AboutInfo,
 }
 
 /// Échec du lancement.
@@ -178,6 +183,7 @@ pub(crate) async fn launch_with(
     }
     let key = identity.public_key().to_string();
     model.loaded(loaded.prefs, loaded.prefs_error, key);
+    model.set_about(config.about, config.data_dir.clone());
     let (publish, views) = watch::channel(Arc::new(model.view(&manager)));
     let (intents, received) = mpsc::unbounded_channel();
     let (answers, answered) = mpsc::unbounded_channel();
@@ -197,6 +203,7 @@ pub(crate) async fn launch_with(
         publish,
         answers,
         log_tail: None,
+        exports: Exports::new(),
         share,
     };
     let task = tokio::spawn(engine.run(received, answered));
@@ -263,8 +270,10 @@ struct Engine {
     data_dir: PathBuf,
     publish: watch::Sender<Arc<AppView>>,
     answers: mpsc::UnboundedSender<Answer>,
-    /// Lecture du fichier des journaux, onglet « Journaux » ouvert (F64).
+    /// Lecture du fichier des journaux, leur vue affichée (F64, F149).
     log_tail: Option<LogTail>,
+    /// Exports des journaux en cours d'écriture (F148).
+    exports: Exports,
     /// Partage d'écran (F117–F125).
     share: ShareDriver,
 }
@@ -298,6 +307,10 @@ impl Engine {
                 }
                 Some(action) = self.input.next_hit() => {
                     self.model.shortcut_pressed(action, &self.manager)
+                }
+                Some(result) = self.exports.next() => {
+                    self.model.logs_exported(result);
+                    Vec::new()
                 }
                 wake = self.share.next_wake() => self.share_wake(wake).await,
                 event = self.audio.next_event() => self.audio_event(event),
@@ -340,11 +353,11 @@ impl Engine {
     }
 
     /// Démarre, arrête ou règle la chaîne audio selon le modèle ; la touche
-    /// de push-to-talk et les raccourcis ne sont écoutés que pendant que la
-    /// chaîne tourne.
+    /// de push-to-talk et les raccourcis sont écoutés pendant que la chaîne
+    /// tourne, et sur l'onglet « Raccourcis ».
     async fn drive_audio(&mut self) {
         let plan = self.model.audio_plan(&self.manager);
-        let wanted = plan.as_ref().and(self.model.watch_request());
+        let wanted = self.model.inputs_wanted(plan.is_some());
         if let Some(refusals) = self.input.reconcile(wanted.as_ref())
             && let Some(wanted) = &wanted
         {

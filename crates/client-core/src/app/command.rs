@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use disvoice_protocol::{ChannelId, ClientMessage, MessageBody, MessageId, ServerPassword, UserId};
 
 use super::audio_prefs::AudioPrefs;
+use super::debug_export::ExportRequest;
 
 use crate::audio::{CueKind, MicTestAction};
 use crate::connection::ConnectRequest;
@@ -157,4 +158,6 @@ pub(crate) enum Command {
     ImportIdentity(PathBuf),
     /// Partage d'écran (F117–F124).
     Share(ShareCommand),
+    /// Écrire l'archive de débogage dans le dossier choisi (F148).
+    ExportLogs(Box<ExportRequest>),
 }

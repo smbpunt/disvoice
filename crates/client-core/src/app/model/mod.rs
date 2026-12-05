@@ -8,6 +8,7 @@
 //! (canaux, messages, non-lus) reste celui du gestionnaire, lu par
 //! [`ServerStates`].
 
+mod about;
 mod admin;
 mod alerts;
 mod chat;
@@ -28,9 +29,11 @@ mod voice;
 mod tests;
 
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 
 use disvoice_protocol::{ChannelId, SpeakingState};
 
+use super::about::AboutInfo;
 use super::audio_prefs::AudioPrefs;
 use super::command::{Command, Origin};
 use super::composer::{Arrow, Composer};
@@ -136,6 +139,11 @@ pub(crate) struct AppModel {
     pub(crate) share: ShareModel,
     /// Ce que retiennent les bandeaux des événements (F134).
     alerts: alerts::AlertMemory,
+    /// Construction et système, pour « À propos » et l'export (F147,
+    /// F148).
+    pub(crate) about: AboutInfo,
+    /// Dossier des données du client (F147).
+    pub(crate) data_dir: PathBuf,
 }
 
 impl AppModel {
@@ -168,6 +176,8 @@ impl AppModel {
             focus_moved: None,
             share: ShareModel::default(),
             alerts: alerts::AlertMemory::default(),
+            about: AboutInfo::default(),
+            data_dir: PathBuf::new(),
         }
     }
 
@@ -271,6 +281,9 @@ impl AppModel {
             Intent::OpenSettings => self.open_settings(),
             Intent::ShowSettingsTab(tab) => self.show_settings_tab(tab),
             Intent::FilterLogs(filter) => self.filter_logs(filter),
+            Intent::ToggleAdvancedAudio => self.toggle_advanced_audio(),
+            Intent::ClickVersion(clicks) => self.click_version(clicks),
+            Intent::ExportLogs(dir) => self.export_logs(dir),
             Intent::ToggleServerMenu => self.toggle_server_menu(states),
             Intent::SelectInput(choice) => self.select_input(choice),
             Intent::SelectOutput(choice) => self.select_output(choice),

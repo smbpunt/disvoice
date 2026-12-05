@@ -6,7 +6,7 @@
 
 use super::super::command::Command;
 use super::super::intent::{Intent, KeyPress, ModifierKey, Modifiers};
-use super::super::panels::settings::{AudioPanel, Chord, ChordStep, KeyCapture};
+use super::super::panels::settings::{Chord, ChordStep, KeyCapture, ShortcutsPanel};
 use super::super::panels::{Panel, SettingsPanel};
 use super::super::states::ServerStates;
 use super::AppModel;
@@ -33,9 +33,9 @@ const CANCEL_KEY: &str = "escape";
 impl AppModel {
     /// Attend la touche de push-to-talk (F100).
     pub(super) fn start_key_capture(&mut self) -> Vec<Command> {
-        if let Some(audio) = self.audio_panel_mut() {
-            audio.capture = KeyCapture::PushToTalk(Chord::Free);
-            audio.capture_error = None;
+        if let Some(panel) = self.shortcuts_panel_mut() {
+            panel.capture = KeyCapture::PushToTalk(Chord::Free);
+            panel.capture_error = None;
         }
         Vec::new()
     }
@@ -47,9 +47,9 @@ impl AppModel {
             ShortcutLine::PushToTalk => return self.start_key_capture(),
             ShortcutLine::Toggle(action) => action,
         };
-        if let Some(audio) = self.audio_panel_mut() {
-            audio.capture = KeyCapture::Shortcut(action);
-            audio.capture_error = None;
+        if let Some(panel) = self.shortcuts_panel_mut() {
+            panel.capture = KeyCapture::Shortcut(action);
+            panel.capture_error = None;
         }
         Vec::new()
     }
@@ -57,11 +57,11 @@ impl AppModel {
     /// « Effacer » sur une ligne (F142) : plus de touche ni de raccourci,
     /// et plus rien à suivre pour elle.
     pub(super) fn clear_shortcut(&mut self, line: ShortcutLine) -> Vec<Command> {
-        if let Some(audio) = self.audio_panel_mut()
-            && audio.capture.line() == Some(line)
+        if let Some(panel) = self.shortcuts_panel_mut()
+            && panel.capture.line() == Some(line)
         {
-            audio.capture = KeyCapture::Idle;
-            audio.capture_error = None;
+            panel.capture = KeyCapture::Idle;
+            panel.capture_error = None;
         }
         match line {
             ShortcutLine::PushToTalk => self.prefs.push_to_talk = None,
@@ -80,12 +80,12 @@ impl AppModel {
     /// Touche du clavier pendant la saisie : Échap annule ; sinon, touche
     /// de push-to-talk ou raccourci de la ligne en cours.
     pub(super) fn capture_key(&mut self, press: &KeyPress) -> Vec<Command> {
-        let Some(audio) = self.audio_panel_mut() else {
+        let Some(panel) = self.shortcuts_panel_mut() else {
             return Vec::new();
         };
-        let capture = audio.capture;
+        let capture = panel.capture;
         if capture != KeyCapture::Idle && press.key.eq_ignore_ascii_case(CANCEL_KEY) {
-            audio.capture = KeyCapture::Idle;
+            panel.capture = KeyCapture::Idle;
             return Vec::new();
         }
         match capture {
@@ -102,7 +102,7 @@ impl AppModel {
     /// Touche du push-to-talk : une touche appuyée avec un modificateur est
     /// une combinaison, refusée (F100).
     fn capture_push_to_talk_key(&mut self, press: &KeyPress) -> Vec<Command> {
-        let Some(audio) = self.audio_panel_mut() else {
+        let Some(panel) = self.shortcuts_panel_mut() else {
             return Vec::new();
         };
         // Une touche sans modificateur prouve qu'aucun n'est tenu : l'état
@@ -110,12 +110,12 @@ impl AppModel {
         let refused = match (press.modifiers.is_empty(), KeyName::new(&press.key)) {
             (true, Ok(name)) => return self.capture_binding(InputBinding::Key(name)),
             (false, _) => {
-                audio.capture = KeyCapture::PushToTalk(Chord::Combination);
+                panel.capture = KeyCapture::PushToTalk(Chord::Combination);
                 COMBINATION_REFUSED
             }
             (true, Err(_)) => "Cette touche ne peut pas servir de push-to-talk.",
         };
-        audio.capture_error = Some(refused.to_owned());
+        panel.capture_error = Some(refused.to_owned());
         Vec::new()
     }
 
@@ -127,7 +127,7 @@ impl AppModel {
         button: crate::input::MouseButton,
         modifiers: Modifiers,
     ) -> Vec<Command> {
-        match self.audio_panel_mut().map(|audio| audio.capture) {
+        match self.shortcuts_panel_mut().map(|panel| panel.capture) {
             Some(KeyCapture::PushToTalk(_)) => self.capture_binding(InputBinding::Mouse(button)),
             Some(KeyCapture::Shortcut(action)) => {
                 self.capture_shortcut(action, InputBinding::Mouse(button), modifiers)
@@ -141,18 +141,18 @@ impl AppModel {
     /// relâchée est refusée (F100). Raccourci : seuls, ils ne font pas un
     /// raccourci (F143) ; la touche ou le clic les apporte.
     pub(super) fn modifiers_changed(&mut self, held: &[ModifierKey]) -> Vec<Command> {
-        let Some(audio) = self.audio_panel_mut() else {
+        let Some(panel) = self.shortcuts_panel_mut() else {
             return Vec::new();
         };
-        let chord = match audio.capture {
+        let chord = match panel.capture {
             KeyCapture::Idle | KeyCapture::Shortcut(_) => return Vec::new(),
             KeyCapture::PushToTalk(chord) => chord,
         };
         match chord.next(held) {
-            ChordStep::Pending(next) => audio.capture = KeyCapture::PushToTalk(next),
+            ChordStep::Pending(next) => panel.capture = KeyCapture::PushToTalk(next),
             ChordStep::Refused => {
-                audio.capture = KeyCapture::PushToTalk(Chord::Free);
-                audio.capture_error = Some(COMBINATION_REFUSED.to_owned());
+                panel.capture = KeyCapture::PushToTalk(Chord::Free);
+                panel.capture_error = Some(COMBINATION_REFUSED.to_owned());
             }
             ChordStep::Chosen(key) => match KeyName::new(key.key_name()) {
                 Ok(name) => return self.capture_binding(InputBinding::Key(name)),
@@ -172,15 +172,15 @@ impl AppModel {
             self.prefs.push_to_talk.as_ref(),
             &self.prefs.shortcuts,
         );
-        match self.audio_panel_mut() {
-            Some(audio) if matches!(audio.capture, KeyCapture::PushToTalk(_)) => {
+        match self.shortcuts_panel_mut() {
+            Some(panel) if matches!(panel.capture, KeyCapture::PushToTalk(_)) => {
                 if let Some(line) = taken {
-                    audio.capture = KeyCapture::PushToTalk(Chord::Free);
-                    audio.capture_error = Some(taken_message(line));
+                    panel.capture = KeyCapture::PushToTalk(Chord::Free);
+                    panel.capture_error = Some(taken_message(line));
                     return Vec::new();
                 }
-                audio.capture = KeyCapture::Idle;
-                audio.capture_error = None;
+                panel.capture = KeyCapture::Idle;
+                panel.capture_error = None;
             }
             Some(_) | None => return Vec::new(),
         }
@@ -211,15 +211,15 @@ impl AppModel {
             self.prefs.push_to_talk.as_ref(),
             &self.prefs.shortcuts,
         );
-        let Some(audio) = self.audio_panel_mut() else {
+        let Some(panel) = self.shortcuts_panel_mut() else {
             return Vec::new();
         };
         if let Some(other) = taken {
-            audio.capture_error = Some(taken_message(other));
+            panel.capture_error = Some(taken_message(other));
             return Vec::new();
         }
-        audio.capture = KeyCapture::Idle;
-        audio.capture_error = None;
+        panel.capture = KeyCapture::Idle;
+        panel.capture_error = None;
         self.prefs.shortcuts.set(action, Some(shortcut));
         self.input_attempt += 1;
         vec![self.save_audio()]
@@ -310,8 +310,8 @@ impl AppModel {
         }
     }
 
-    fn audio_panel_mut(&mut self) -> Option<&mut AudioPanel> {
-        self.settings_mut().and_then(SettingsPanel::audio_mut)
+    fn shortcuts_panel_mut(&mut self) -> Option<&mut ShortcutsPanel> {
+        self.settings_mut().and_then(SettingsPanel::shortcuts_mut)
     }
 }
 

@@ -1,5 +1,6 @@
-//! Onglet « Journaux » des réglages (F64) : dernières lignes, la plus
-//! récente en tête, filtre par niveau, « Copier » et « Ouvrir le fichier ».
+//! Vue « Journaux » (F64), sous « À propos » après un triple clic sur la
+//! version (F149) : dernières lignes, la plus récente en tête, filtre par
+//! niveau, « Copier » et « Ouvrir le fichier ».
 
 use std::path::PathBuf;
 
@@ -15,7 +16,7 @@ use super::settings::section;
 use super::widgets::{ButtonKind, button, caption, error_text};
 use crate::theme;
 
-/// Contenu de l'onglet.
+/// Vue des journaux.
 pub(crate) fn render(logs: &LogsView, ctx: &Ctx) -> Div {
     section("Journaux")
         .child(caption(

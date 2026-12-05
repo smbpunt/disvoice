@@ -1,18 +1,21 @@
 //! Page de réglages à onglets (F61) : réglages audio (F20, F22, F23), mode
 //! d'activation (F99 ; la touche et les raccourcis sont dans
-//! [`super::shortcuts`]), réduction de bruit
-//! (F126), test du micro (F127), sons d'interface (F60), journaux (F64) ;
-//! et volume par utilisateur (F24). Chaque changement de réglage est validé
-//! (valeurs bornées), appliqué et enregistré.
+//! [`super::shortcuts`]), réduction de bruit (F126), test du micro (F127),
+//! sons d'interface (F60), réglages avancés repliés (F146), journaux (F64 ;
+//! « À propos » est dans [`super::about`]) ; et volume par utilisateur
+//! (F24). Chaque changement de réglage est validé (valeurs bornées),
+//! appliqué et enregistré.
 
+use super::super::audio_prefs::Disclosure;
 use super::super::command::Command;
 use super::super::intent::{LogLevelFilter, SettingsTab, Slider, Step};
 use super::super::panels::{DeviceList, Panel, SettingsPanel};
 use super::super::sliders;
 use super::AppModel;
+use super::shortcuts::WatchRequest;
 use crate::audio::{
-    Activation, AudioError, CueVolume, DeviceChoice, DeviceInfo, Level, MicGain, MicTestPhase,
-    NoiseReduction, NoiseStatus, Toggle, UserVolume, VoiceThreshold,
+    Activation, AudioError, CueVolume, DeviceChoice, DeviceInfo, Level, MicGain, MicTestAction,
+    MicTestPhase, NoiseReduction, NoiseStatus, Toggle, UserVolume, VoiceThreshold,
 };
 
 impl AppModel {
@@ -39,10 +42,26 @@ impl AppModel {
         Vec::new()
     }
 
-    /// Lit-on la fin du fichier des journaux ? Seulement pendant que
-    /// l'onglet « Journaux » est affiché (F64).
+    /// Lit-on la fin du fichier des journaux ? Seulement pendant que leur
+    /// vue est affichée sous « À propos » (F64, F149).
     pub(crate) fn wants_logs(&self) -> bool {
-        self.settings_tab() == Some(SettingsTab::Logs)
+        match &self.panel {
+            Some(Panel::Settings(settings)) => settings.logs_shown(),
+            Some(Panel::Admin(_) | Panel::Token(_) | Panel::User(_)) | None => false,
+        }
+    }
+
+    /// Ouvre ou replie les réglages audio avancés ; l'état est gardé d'un
+    /// lancement à l'autre (F146).
+    pub(super) fn toggle_advanced_audio(&mut self) -> Vec<Command> {
+        self.prefs.advanced = self.prefs.advanced.toggled();
+        let mut commands = vec![self.save_audio()];
+        // Replié : « Tester mon micro » et son bouton d'arrêt disparaissent,
+        // le test s'arrête comme à la sortie de l'onglet (F127).
+        if self.prefs.advanced == Disclosure::Collapsed && self.mic_test != MicTestPhase::Idle {
+            commands.push(Command::MicTest(MicTestAction::Cancel));
+        }
+        commands
     }
 
     /// Lignes ajoutées au fichier des journaux, ou l'erreur de lecture.
@@ -74,6 +93,15 @@ impl AppModel {
     /// Seulement sur l'onglet audio de la page de réglages.
     pub(crate) fn wants_level(&self) -> bool {
         self.settings_tab() == Some(SettingsTab::Audio)
+    }
+
+    /// Ce que l'écoute doit suivre maintenant : rien hors de la chaîne
+    /// audio (`chain`), sauf sur l'onglet « Raccourcis », pour qu'une touche
+    /// ou un raccourci choisi là soit écouté, ou son refus expliqué, tout de
+    /// suite (F103, F142).
+    pub(crate) fn inputs_wanted(&self, chain: bool) -> Option<WatchRequest> {
+        let shown = self.settings_tab() == Some(SettingsTab::Shortcuts);
+        (chain || shown).then(|| self.watch_request()).flatten()
     }
 
     /// Onglet affiché, si la page de réglages est ouverte.

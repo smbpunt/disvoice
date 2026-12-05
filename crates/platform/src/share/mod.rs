@@ -78,6 +78,13 @@ pub fn support() -> ShareSupport {
     imp::support()
 }
 
+/// Version du système, celle que lit la règle du partage, pour « À propos »
+/// (F147) : « 15.2.1 » sous macOS, « 11 (26100) » sous Windows ; `None`
+/// ailleurs ou si le système ne la donne pas.
+pub fn system_version() -> Option<String> {
+    imp::system_version()
+}
+
 /// Ouvre le sélecteur du système (écran ou fenêtre) ; rend la main
 /// aussitôt, `done` reçoit le choix, [`ShareError::Cancelled`] si
 /// l'utilisateur ferme le sélecteur, ou [`ShareError::Unavailable`] si

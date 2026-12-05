@@ -22,8 +22,9 @@ audio = [
 # capture et de codec vidéo, rythme du débit, son du partage en Opus stéréo ;
 # et modèle de l'application graphique (`app`), qui s'en sert (dates et
 # découpage du texte : chrono, unicode-segmentation). Le MCP et le bot s'en
-# passent.
-share = ["audio", "dep:chrono", "dep:unicode-segmentation"]
+# passent. L'export de débogage de l'application (F148) y écrit son archive
+# `.zip` (`zip`).
+share = ["audio", "dep:chrono", "dep:unicode-segmentation", "dep:zip"]
 # Réduction de bruit « Avancée » (DeepFilterNet 3 par libDF, F126) : modèle
 # et `tract` alourdissent le binaire d'environ 25 Mo. Activée par le client
 # graphique (feature par défaut de `disvoice-client`) ; jamais par le MCP, le
@@ -60,6 +61,10 @@ tract-onnx = { workspace = true, optional = true }
 tract-pulse = { workspace = true, optional = true }
 unicode-segmentation = { workspace = true, optional = true }
 webrtc-audio-processing = { workspace = true, optional = true }
+# Archive de l'export de débogage (F148), feature `share` : écriture et
+# lecture (tests), compression « deflate » en Rust pur, sans chiffrement ni
+# autre format.
+zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"], optional = true }
 
 [dev-dependencies]
 disvoice-server = { path = "../server" }

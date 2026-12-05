@@ -1,19 +1,20 @@
-//! Panneaux à l'écran : page de réglages (audio F20 F22 F23 F60, identité
-//! F03, journaux F64), jeton admin (F42), fiche d'un utilisateur (F24) ;
-//! le menu d'administration est dans [`super::admin`].
+//! Panneaux à l'écran : page de réglages (audio F20 F22 F23 F60 F146,
+//! raccourcis F142, identité F03, à propos F147 à F149), jeton admin (F42),
+//! fiche d'un utilisateur (F24) ; le menu d'administration est dans
+//! [`super::admin`].
 
-use super::super::intent::{Intent, Slider};
+use super::super::intent::{Intent, SettingsTab, Slider};
 use super::super::model::{AppModel, input_problem};
 use super::super::panels::identity::{IdentityPanel, IdentityStage, Outcome};
-use super::super::panels::settings::{AudioPanel, KeyCapture, LogPanel, SettingsPage};
+use super::super::panels::settings::SettingsPage;
 use super::super::panels::{DeviceList, Panel, SettingsPanel, TokenPanel, UserCard};
 use super::super::sliders;
 use super::super::states::ServerStates;
 use super::panel_types::{
-    AudioView, DeviceOption, DevicesView, IdentityView, LevelView, LogsView, MicTestView,
-    PushToTalkView, SettingsView, SliderView, TokenView, UserCardView,
+    AudioView, DeviceOption, DevicesView, IdentityView, LevelView, MicTestView, PushToTalkView,
+    SettingsView, SliderView, TokenView, UserCardView,
 };
-use super::{ModalView, admin, field_view, moderation, shortcuts, voice};
+use super::{ModalView, about, admin, field_view, moderation, shortcuts, voice};
 use crate::audio::{Activation, DeviceChoice, DeviceInfo, MicTestPhase, NoiseStatus, Toggle};
 use crate::input::InputError;
 
@@ -34,15 +35,16 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<ModalV
 
 fn settings_view(model: &AppModel, panel: &SettingsPanel) -> SettingsView {
     match &panel.page {
-        SettingsPage::Audio(audio) => {
-            SettingsView::Audio(Box::new(audio_view(model, &panel.devices, audio)))
+        SettingsPage::Audio => SettingsView::Audio(Box::new(audio_view(model, &panel.devices))),
+        SettingsPage::Shortcuts(shortcuts) => {
+            SettingsView::Shortcuts(shortcuts::view(model, shortcuts))
         }
         SettingsPage::Identity(identity) => SettingsView::Identity(identity_view(model, identity)),
-        SettingsPage::Logs(logs) => SettingsView::Logs(logs_view(logs)),
+        SettingsPage::About => SettingsView::About(Box::new(about::view(model, panel))),
     }
 }
 
-fn audio_view(model: &AppModel, devices: &DeviceList, panel: &AudioPanel) -> AudioView {
+fn audio_view(model: &AppModel, devices: &DeviceList) -> AudioView {
     let audio = &model.prefs.audio;
     let devices = match devices {
         DeviceList::Loading => DevicesView::Loading,
@@ -55,8 +57,8 @@ fn audio_view(model: &AppModel, devices: &DeviceList, panel: &AudioPanel) -> Aud
     AudioView {
         devices,
         activation: audio.activation,
-        push_to_talk: push_to_talk_view(model, panel),
-        shortcuts: shortcuts::view(model, panel),
+        push_to_talk: push_to_talk_view(model),
+        advanced: model.prefs.advanced,
         threshold: slider(model, Slider::Threshold, "Seuil d'activation vocale"),
         gain: slider(model, Slider::Gain, "Gain du micro"),
         level: model.level.map(|level| LevelView {
@@ -82,20 +84,15 @@ fn noise_notice(status: NoiseStatus) -> Option<String> {
     }
 }
 
-/// Touche choisie et consigne : saisie en cours, touche refusée, écoute
-/// indisponible (F103) ou touche à choisir.
-fn push_to_talk_view(model: &AppModel, panel: &AudioPanel) -> PushToTalkView {
+/// Touche choisie, lien vers l'onglet « Raccourcis » où elle se change
+/// (F142) et consigne : écoute indisponible (F103) ou touche à choisir.
+fn push_to_talk_view(model: &AppModel) -> PushToTalkView {
     let key = model
         .prefs
         .push_to_talk
         .as_ref()
         .map(|binding| binding.label());
-    let capturing = matches!(panel.capture, KeyCapture::PushToTalk(_));
-    let hint = if capturing {
-        Some(panel.capture_error.clone().unwrap_or_else(|| {
-            "Appuyez sur une touche ou un bouton de souris (Échap : annuler).".to_owned()
-        }))
-    } else if let Some(error) = &model.input_error {
+    let hint = if let Some(error) = &model.input_error {
         Some(input_problem(error))
     } else if key.is_none() && model.prefs.audio.activation == Activation::PushToTalk {
         Some("Choisissez une touche : sans elle, le micro reste fermé.".to_owned())
@@ -103,16 +100,11 @@ fn push_to_talk_view(model: &AppModel, panel: &AudioPanel) -> PushToTalkView {
         None
     };
     PushToTalkView {
-        key: key.unwrap_or_else(|| "Aucune".to_owned()),
-        button: if capturing {
-            "Appuyez…"
-        } else {
-            "Changer la touche"
-        }
-        .to_owned(),
-        capturing,
+        key: key.unwrap_or_else(|| shortcuts::NO_KEY.to_owned()),
+        link: "Changer la touche".to_owned(),
+        intent: Intent::ShowSettingsTab(SettingsTab::Shortcuts),
         hint,
-        system_settings: !capturing && model.input_error == Some(InputError::PermissionDenied),
+        system_settings: model.input_error == Some(InputError::PermissionDenied),
     }
 }
 
@@ -204,14 +196,6 @@ fn identity_view(model: &AppModel, panel: &IdentityPanel) -> IdentityView {
         message,
         error,
         busy: panel.stage == IdentityStage::Busy,
-    }
-}
-
-fn logs_view(panel: &LogPanel) -> LogsView {
-    LogsView {
-        filter: panel.filter,
-        lines: panel.buffer.newest_first(panel.filter),
-        error: panel.error.clone(),
     }
 }
 

@@ -1,8 +1,10 @@
 //! Vues : une fonction de rendu par partie de l'écran, qui dessine ce que
 //! le modèle a calculé et transmet les clics en actions.
 
+pub(crate) mod about;
 pub(crate) mod admin;
 pub(crate) mod admin_lists;
+pub(crate) mod audio_settings;
 pub(crate) mod channels;
 pub(crate) mod chat;
 pub(crate) mod composer;
@@ -16,6 +18,7 @@ pub(crate) mod moderation;
 pub(crate) mod settings;
 pub(crate) mod share_picker;
 pub(crate) mod share_window;
+pub(crate) mod shortcuts;
 pub(crate) mod sidebar;
 pub(crate) mod user_panel;
 pub(crate) mod video;
@@ -36,8 +39,8 @@ pub(crate) struct Ctx<'a> {
     pub(crate) intents: &'a Intents,
     pub(crate) inputs: &'a [Entity<TextInput>],
     pub(crate) messages_scroll: &'a ScrollHandle,
-    /// Fichier des journaux, ouvert par « Ouvrir le fichier » de l'onglet
-    /// « Journaux » ; le moteur relit le même.
+    /// Fichier des journaux, ouvert par « Ouvrir le fichier » de la vue
+    /// des journaux (F64, F149) ; le moteur relit le même.
     pub(crate) log_file: &'a Path,
 }
 

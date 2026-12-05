@@ -1,5 +1,5 @@
 //! Affichage des dates et heures des messages (F31) et des fins de
-//! bannissement.
+//! bannissement ; horodatage du nom de l'export des journaux (F148).
 
 use chrono::{DateTime, FixedOffset, Local, Utc};
 use disvoice_protocol::Timestamp;
@@ -19,12 +19,20 @@ impl TimeZoneChoice {
         let Some(utc) = DateTime::<Utc>::from_timestamp_millis(timestamp.0) else {
             return "date inconnue".to_owned();
         };
-        const PATTERN: &str = "%d/%m/%Y %H:%M";
+        self.render(utc, "%d/%m/%Y %H:%M")
+    }
+
+    /// Instant au format `AAAAMMJJ-HHMMSS`, pour un nom de fichier (F148).
+    pub(crate) fn file_stamp(self, utc: DateTime<Utc>) -> String {
+        self.render(utc, "%Y%m%d-%H%M%S")
+    }
+
+    fn render(self, utc: DateTime<Utc>, pattern: &str) -> String {
         match self {
-            Self::Local => utc.with_timezone(&Local).format(PATTERN).to_string(),
+            Self::Local => utc.with_timezone(&Local).format(pattern).to_string(),
             Self::Fixed(seconds) => match FixedOffset::east_opt(seconds) {
-                Some(offset) => utc.with_timezone(&offset).format(PATTERN).to_string(),
-                None => utc.format(PATTERN).to_string(),
+                Some(offset) => utc.with_timezone(&offset).format(pattern).to_string(),
+                None => utc.format(pattern).to_string(),
             },
         }
     }
@@ -46,6 +54,20 @@ mod tests {
         assert_eq!(
             TimeZoneChoice::Fixed(0).format(Timestamp(i64::MAX)),
             "date inconnue"
+        );
+    }
+
+    /// F148 : horodatage du nom de l'export, dans le fuseau choisi.
+    #[test]
+    fn file_stamp_has_date_and_second() {
+        let instant = DateTime::<Utc>::from_timestamp_millis(1_795_784_709_000).unwrap();
+        assert_eq!(
+            TimeZoneChoice::Fixed(0).file_stamp(instant),
+            "20261127-130509"
+        );
+        assert_eq!(
+            TimeZoneChoice::Fixed(3600).file_stamp(instant),
+            "20261127-140509"
         );
     }
 }

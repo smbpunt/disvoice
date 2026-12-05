@@ -8,9 +8,11 @@
 //! par [`AppHandle::views`] et de transmettre les actions de l'utilisateur
 //! par [`AppHandle::send`]. Toute décision d'écran se prend ici.
 
+mod about;
 mod audio_prefs;
 mod command;
 mod composer;
+mod debug_export;
 mod describe;
 mod dismiss;
 mod field_text;
@@ -29,6 +31,8 @@ mod time;
 mod view;
 mod viewer_window;
 
+pub use about::{AboutInfo, BuildInfo, SystemInfo};
+pub use audio_prefs::Disclosure;
 /// Identifiants et valeurs du protocole présents dans les écrans.
 pub use disvoice_protocol::{
     CategoryId, ChannelAudience, ChannelId, HistoryMode, MessageId, Role, UserId,
@@ -49,15 +53,16 @@ pub use runtime::{
 pub use text_field::TextField;
 pub use time::TimeZoneChoice;
 pub use view::{
-    AddServerView, AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, AppView,
-    AudioView, BanOption, BanView, ChannelGroup, ChannelItem, ChannelKindView, ChannelSettingView,
-    ChatView, ComposerView, ConnectionBadge, ControlsView, DeviceOption, DevicesView, FieldView,
-    FingerprintView, HistoryView, IconTone, IdentityView, LevelView, LogsView, MainView,
-    MessageView, MicTestView, ModalView, ModerationAction, ModerationView, OfflineView,
-    ParentOption, ParticipantIcon, ParticipantView, PasswordView, PickerStageView, PickerView,
-    PushToTalkView, RemoveServerView, RoleChange, SendingView, ServerItem, ServerMenuItem,
-    ServerView, SettingsView, ShareButtonView, ShareItemView, ShareView, ShortcutRowView,
-    ShortcutsView, SliderView, SourceItemView, SuggestionView, TextSegment, TokenView,
-    UserCardView, ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView,
+    AboutView, AddServerView, AdminCategoryView, AdminChannelView, AdminMemberView, AdminView,
+    AppView, AudioView, BanOption, BanView, ChannelGroup, ChannelItem, ChannelKindView,
+    ChannelSettingView, ChatView, ComposerView, ConnectionBadge, ControlsView, DeviceOption,
+    DevicesView, ExportStatus, ExportView, FieldView, FingerprintView, HistoryView, IconTone,
+    IdentityView, LevelView, LogsView, MainView, MessageView, MicTestView, ModalView,
+    ModerationAction, ModerationView, OfflineView, ParentOption, ParticipantIcon, ParticipantView,
+    PasswordView, PickerStageView, PickerView, PushToTalkView, RemoveServerView, RoleChange,
+    SendingView, ServerItem, ServerMenuItem, ServerView, SettingsView, ShareButtonView,
+    ShareItemView, ShareView, ShortcutRowView, ShortcutsView, SliderView, SourceItemView,
+    SuggestionView, TextSegment, TokenView, UserCardView, ViewerView, VoiceBarView, VoiceIcon,
+    VoiceLinkView,
 };
 pub use viewer_window::{Screen, ScreenRect, WindowPlacement, viewer_window_placement};

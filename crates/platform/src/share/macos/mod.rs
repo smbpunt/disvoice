@@ -36,6 +36,10 @@ pub(crate) fn support() -> ShareSupport {
     version::support_for(version::current())
 }
 
+pub(crate) fn system_version() -> Option<String> {
+    version::current_text()
+}
+
 pub(crate) fn pick(done: PickDone) {
     match support() {
         ShareSupport::Available => picker::show(done),

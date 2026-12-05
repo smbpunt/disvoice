@@ -86,11 +86,21 @@ impl Client {
     }
 
     async fn launch_full(
-        mut prefs: AudioPrefs,
+        prefs: AudioPrefs,
         input: Option<Box<dyn InputListener>>,
         share: Option<ShareBackend>,
     ) -> Self {
         let dir = tempfile::tempdir().expect("dossier temporaire");
+        Self::launch_in(dir, prefs, input, share).await
+    }
+
+    /// Lance un client sur ce dossier de données, déjà rempli par le test.
+    async fn launch_in(
+        dir: TempDir,
+        mut prefs: AudioPrefs,
+        input: Option<Box<dyn InputListener>>,
+        share: Option<ShareBackend>,
+    ) -> Self {
         prefs.audio.noise_reduction = NoiseReduction::Off;
         prefs.save(dir.path()).expect("réglages de test");
         let (fake, streams) = FakeDevices::new(&["test"], 48_000, 1);
@@ -109,6 +119,7 @@ impl Client {
                 ..ManagerOptions::default()
             },
             share,
+            about: crate::app::about::AboutInfo::default(),
         };
         let app = launch_with(config, devices, input)
             .await

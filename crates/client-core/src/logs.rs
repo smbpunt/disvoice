@@ -1,7 +1,8 @@
 //! Fichier des journaux du client, dans son dossier de données. Au
 //! lancement, un fichier devenu trop gros est mis de côté (il remplace le
 //! précédent) : au plus deux fichiers, sans croissance sans fin. Le client
-//! en relit la fin pour l'onglet « Journaux » (F64).
+//! en relit la fin pour la vue des journaux (F64) et les joint à l'export de
+//! débogage (F148).
 
 use std::fs::{File, OpenOptions};
 #[cfg(any(feature = "share", test))]
@@ -20,6 +21,17 @@ const MAX_LOG_SIZE: u64 = 5 * 1024 * 1024;
 /// Chemin du fichier des journaux dans le dossier du client `dir`.
 pub fn log_file(dir: &Path) -> PathBuf {
     dir.join(LOG_FILE)
+}
+
+/// Fichiers des journaux du client qui existent dans `dir`, le précédent
+/// d'abord, pour l'export de débogage (F148). Appel bloquant.
+#[cfg(feature = "share")]
+pub(crate) fn log_files(dir: &Path) -> Vec<PathBuf> {
+    [PREVIOUS_LOG_FILE, LOG_FILE]
+        .into_iter()
+        .map(|name| dir.join(name))
+        .filter(|path| path.is_file())
+        .collect()
 }
 
 /// Un fichier de cette taille doit-il être mis de côté au lancement ?

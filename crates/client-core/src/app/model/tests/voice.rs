@@ -408,7 +408,7 @@ fn leaving_the_audio_tab_stops_the_mic_test_while_in_voice() {
     harness.intent(Intent::JoinVoice(channel(SALON)));
     harness.intent(Intent::OpenSettings);
     // Sans test en cours, rien à arrêter.
-    harness.intent(Intent::ShowSettingsTab(SettingsTab::Logs));
+    harness.intent(Intent::ShowSettingsTab(SettingsTab::About));
     harness.intent(Intent::ShowSettingsTab(SettingsTab::Audio));
     harness.intent(Intent::StartMicTest);
     harness.model.mic_test_changed(MicTestPhase::Recording);

@@ -6,12 +6,13 @@
 use super::Harness;
 use crate::app::audio_prefs::AudioPrefs;
 use crate::app::command::Command;
-use crate::app::intent::{Intent, KeyPress, ModifierKey, Modifiers, Slider, Step};
-use crate::app::view::{AudioView, DevicesView, ModalView, SettingsView};
+use crate::app::intent::{Intent, KeyPress, ModifierKey, Modifiers, SettingsTab, Slider, Step};
+use crate::app::view::{AudioView, DevicesView, ModalView, SettingsView, ShortcutRowView};
 use crate::audio::{
     Activation, AudioError, DeviceChoice, DeviceInfo, InputBinding, InputError, KeyName, Level,
-    MicTestAction, MicTestPhase, MouseButton, NoiseReduction, Toggle,
+    MouseButton, NoiseReduction, Toggle,
 };
+use crate::input::ShortcutLine;
 
 /// Onglet audio de la page de réglages.
 fn settings(harness: &Harness) -> AudioView {
@@ -19,6 +20,21 @@ fn settings(harness: &Harness) -> AudioView {
         Some(ModalView::Settings(settings)) => match *settings {
             SettingsView::Audio(audio) => *audio,
             other => panic!("onglet audio attendu, reçu {other:?}"),
+        },
+        other => panic!("réglages attendus, reçu {other:?}"),
+    }
+}
+
+/// Ligne du push-to-talk de l'onglet « Raccourcis » (F142).
+fn ptt(harness: &Harness) -> ShortcutRowView {
+    match harness.view().modal {
+        Some(ModalView::Settings(settings)) => match *settings {
+            SettingsView::Shortcuts(shortcuts) => shortcuts
+                .rows
+                .into_iter()
+                .find(|row| row.line == ShortcutLine::PushToTalk)
+                .expect("ligne du push-to-talk"),
+            other => panic!("onglet raccourcis attendu, reçu {other:?}"),
         },
         other => panic!("réglages attendus, reçu {other:?}"),
     }
@@ -216,6 +232,7 @@ fn the_activation_mode_is_chosen_and_saved() {
 fn the_key_is_captured_by_pressing_it() {
     let mut harness = Harness::new();
     harness.intent(Intent::OpenSettings);
+    harness.intent(Intent::ShowSettingsTab(SettingsTab::Shortcuts));
     // Hors saisie, une touche ne fait rien.
     assert!(harness.intent(press("f13", Modifiers::NONE)).is_empty());
     assert!(!harness.view().captures_input());
@@ -227,12 +244,12 @@ fn the_key_is_captured_by_pressing_it() {
             .intent(press("a", Modifiers::from_keys([ModifierKey::Control])))
             .is_empty()
     );
-    let view = settings(&harness).push_to_talk;
+    let view = ptt(&harness);
     assert!(view.capturing && view.hint.is_some_and(|hint| hint.contains("Ctrl")));
     assert!(saved(&harness.intent(press("F13", Modifiers::NONE))));
-    let view = settings(&harness).push_to_talk;
+    let view = ptt(&harness);
     assert!(!view.capturing);
-    assert_eq!(view.key, "F13");
+    assert_eq!(view.shortcut, "F13");
     assert_eq!(
         harness.model.prefs.push_to_talk,
         Some(InputBinding::Key(KeyName::new("f13").unwrap()))
@@ -241,7 +258,7 @@ fn the_key_is_captured_by_pressing_it() {
     harness.intent(Intent::StartKeyCapture);
     assert!(harness.intent(press("escape", Modifiers::NONE)).is_empty());
     assert!(!harness.view().captures_input());
-    assert_eq!(settings(&harness).push_to_talk.key, "F13");
+    assert_eq!(ptt(&harness).shortcut, "F13");
 
     harness.intent(Intent::StartKeyCapture);
     assert!(harness.intent(Intent::Cancel).is_empty());
@@ -256,7 +273,7 @@ fn the_key_is_captured_by_pressing_it() {
     for (key, label) in [("shift", "Maj"), ("é", "É")] {
         harness.intent(Intent::StartKeyCapture);
         assert!(saved(&harness.intent(press(key, Modifiers::NONE))));
-        assert_eq!(settings(&harness).push_to_talk.key, label);
+        assert_eq!(ptt(&harness).shortcut, label);
     }
 
     harness.intent(Intent::StartKeyCapture);
@@ -264,7 +281,7 @@ fn the_key_is_captured_by_pressing_it() {
         MouseButton::Back,
         Modifiers::NONE
     ))));
-    assert_eq!(settings(&harness).push_to_talk.key, "Souris : précédent");
+    assert_eq!(ptt(&harness).shortcut, "Souris : précédent");
 }
 
 /// F100 : un modificateur seul est retenu à son relâchement ; Ctrl+A et
@@ -274,6 +291,7 @@ fn a_lone_modifier_is_kept_on_release_and_chords_are_refused() {
     use ModifierKey::{Control, Shift};
     let mut harness = Harness::new();
     harness.intent(Intent::OpenSettings);
+    harness.intent(Intent::ShowSettingsTab(SettingsTab::Shortcuts));
     harness.intent(Intent::StartKeyCapture);
     assert!(
         harness
@@ -281,7 +299,7 @@ fn a_lone_modifier_is_kept_on_release_and_chords_are_refused() {
             .is_empty()
     );
     assert!(saved(&harness.intent(Intent::ModifiersChanged(vec![]))));
-    assert_eq!(settings(&harness).push_to_talk.key, "Ctrl");
+    assert_eq!(ptt(&harness).shortcut, "Ctrl");
 
     // Ctrl+A : refus affiché dès l'appui sur A, rien au relâchement.
     harness.intent(Intent::StartKeyCapture);
@@ -291,7 +309,7 @@ fn a_lone_modifier_is_kept_on_release_and_chords_are_refused() {
             .intent(press("a", Modifiers::from_keys([ModifierKey::Control])))
             .is_empty()
     );
-    let hint = settings(&harness).push_to_talk.hint.expect("refus");
+    let hint = ptt(&harness).hint.expect("refus");
     assert!(hint.contains("Ctrl"), "{hint}");
     assert!(harness.intent(Intent::ModifiersChanged(vec![])).is_empty());
 
@@ -299,9 +317,9 @@ fn a_lone_modifier_is_kept_on_release_and_chords_are_refused() {
     for held in [vec![Control], vec![Control, Shift], vec![Control], vec![]] {
         assert!(harness.intent(Intent::ModifiersChanged(held)).is_empty());
     }
-    let view = settings(&harness).push_to_talk;
+    let view = ptt(&harness);
     assert!(view.capturing && view.hint.is_some_and(|hint| hint.contains("Ctrl")));
-    assert_eq!(view.key, "Ctrl");
+    assert_eq!(view.shortcut, "Ctrl");
 }
 
 /// F103 : la touche n'est suivie qu'en push-to-talk ; un refus de l'écoute
@@ -328,11 +346,15 @@ fn the_key_is_watched_only_in_push_to_talk_and_a_refusal_is_explained() {
         "{hint}"
     );
 
+    harness.intent(Intent::ShowSettingsTab(SettingsTab::Shortcuts));
     harness.intent(Intent::StartKeyCapture);
     harness.intent(Intent::CaptureMouse(MouseButton::Middle, Modifiers::NONE));
     let retry = watched(&harness);
     assert_eq!(retry.list.push_to_talk, Some(middle));
     assert_ne!(retry, first, "nouvelle tentative");
+    assert_eq!(harness.model.inputs_wanted(false), Some(retry));
+    // L'explication de l'onglet audio, en attendant le résultat.
+    harness.intent(Intent::ShowSettingsTab(SettingsTab::Audio));
     assert!(
         settings(&harness).push_to_talk.hint.is_some(),
         "pas encore écoutée"
@@ -364,33 +386,4 @@ fn a_missing_permission_offers_the_system_settings() {
     );
     harness.model.input_watched(Ok(()));
     assert!(!settings(&harness).push_to_talk.system_settings);
-}
-
-/// F127 : le bouton du test suit l'étape publiée par la chaîne audio.
-#[test]
-fn the_mic_test_button_follows_the_phase() {
-    let mut harness = Harness::new();
-    harness.intent(Intent::OpenSettings);
-    let test = settings(&harness).mic_test;
-    assert_eq!(test.intent, Intent::StartMicTest);
-    assert!(test.hint.contains("20 secondes") && test.hint.contains("Rien n'est envoyé"));
-    assert!(matches!(
-        harness.intent(Intent::StartMicTest).as_slice(),
-        [Command::MicTest(MicTestAction::Start)]
-    ));
-    harness.model.mic_test_changed(MicTestPhase::Recording);
-    assert_eq!(settings(&harness).mic_test.intent, Intent::StopMicTest);
-    assert!(matches!(
-        harness.intent(Intent::StopMicTest).as_slice(),
-        [Command::MicTest(MicTestAction::Stop)]
-    ));
-    harness.model.mic_test_changed(MicTestPhase::Playing);
-    assert!(
-        settings(&harness)
-            .mic_test
-            .hint
-            .contains("traitement choisi")
-    );
-    harness.model.audio_stopped();
-    assert_eq!(settings(&harness).mic_test.intent, Intent::StartMicTest);
 }

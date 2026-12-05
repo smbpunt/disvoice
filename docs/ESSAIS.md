@@ -356,3 +356,16 @@ Deux postes dans le même canal vocal, l'un partage, l'autre regarde ; un troisi
 - **T41.8** — Fenêtre laissée sur le second écran, client quitté, écran débranché, client relancé : la fenêtre s'ouvre au centre de l'écran principal. Résultat :
 - **T41.9** — Mémoire et processeur, fenêtre ouverte, comparés au panneau (comme T31.10 et T31.11) : pas de hausse notable (une seule image décodée). Résultat :
 - **T41.10** — Un clic sur chaque case de chaque curseur : volume du partage (panneau et fenêtre), volume d'un utilisateur (sa fiche), volume des sons, gain, seuil. Chaque fois, la case cliquée est la dernière allumée et la valeur affichée est la sienne (10e case du volume du partage : 100 %). Résultat :
+
+### T39 — réglages et À propos
+
+Un client relié à deux serveurs, sous macOS puis sous Windows. Non fait.
+
+- **T39.1** — Réglages : onglets « Audio et micro », « Raccourcis », « Identité », « À propos », dans cet ordre. Résultat :
+- **T39.2** — « Audio et micro » au premier lancement : périphériques, mode d'activation, seuil et niveau, puis « Afficher les réglages avancés » ; rien d'autre. Un clic déplie gain, réduction de bruit (et son avertissement), annulation d'écho, « Tester mon micro », « Sons d'interface » et son volume, et le lien devient « Masquer les réglages avancés ». Quitter et relancer : l'état est gardé. Noter l'aspect, replié et déplié. Résultat :
+- **T39.3** — Push-to-talk : la touche s'affiche avec « Changer la touche », qui ouvre « Raccourcis ». Résultat :
+- **T39.4** — « Raccourcis » : pour chaque ligne, « Modifier », appuyer sur une touche, puis sur un bouton de souris : le raccourci s'affiche. Donner à une ligne le raccourci d'une autre : « Déjà utilisé par « {ligne} » ». « Effacer » vide la ligne. Le raccourci marche hors de la fenêtre. Résultat :
+- **T39.5** — « À propos » : version, commit et date (comparer avec `git log -1` et l'heure de la construction), licence, système, version et architecture justes. Un client construit hors d'un dépôt git (depuis une archive des sources) affiche « inconnu » pour le commit. Résultat :
+- **T39.6** — Le lien du dépôt s'ouvre dans le navigateur ; « Ouvrir le dossier » ouvre le dossier des données dans le Finder (l'Explorateur sous Windows). Résultat :
+- **T39.7** — « Exporter les journaux » : le sélecteur de dossier du système s'ouvre ; après choix, le chemin du zip s'affiche sous le bouton. Ouvrir le zip : `disvoice.log` (et `disvoice.log.1` s'il existe) et `resume.txt` (version, commit, date, système, architecture, périphériques, réglages audio, serveurs avec adresse, pseudo et état) ; ni clé d'identité ni mot de passe. Exporter vers un dossier en lecture seule : l'erreur s'affiche sous le bouton. Annuler le sélecteur : rien ne change. Résultat :
+- **T39.8** — Triple clic sur la version : la vue des journaux s'ouvre sous la page, rien ne l'annonçait ; le filtre et le suivi du fichier marchent comme avant. Fermer les réglages et les rouvrir : la vue est cachée. Résultat :

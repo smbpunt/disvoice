@@ -330,7 +330,7 @@ fn identity_message(view: &AppView) -> Option<&str> {
     match &view.modal {
         Some(ModalView::Settings(settings)) => match &**settings {
             SettingsView::Identity(identity) => identity.message.as_deref(),
-            SettingsView::Audio(_) | SettingsView::Logs(_) => None,
+            SettingsView::Audio(_) | SettingsView::Shortcuts(_) | SettingsView::About(_) => None,
         },
         _ => None,
     }
