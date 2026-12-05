@@ -457,9 +457,9 @@ Pendant l'authentification, toute erreur est suivie de la fermeture de la connex
 
 ## État d'implémentation
 
-Le protocole ci-dessus (version 3, V1.2) est implémenté par le serveur : connexion, authentification et jeton admin, catégories et canaux, débit, historique, accès et droit de partager par canal, chat, non-lus et mentions, modération, débannissement et administration, modération vocale (coupure, déplacement, sortie, invité d'un canal réservé), configuration en TOML, vocal (présence, relais WebRTC, renégociation, `speaking_changed`), partages d'écran (annonce, arrêts, spectateurs, limites, relais de la session `screen` et plafond de débit), cadence par session. `client-core` implémente tout, dont la session `screen` et la chaîne de partage (T27) ; l'interface qui s'en sert reste à faire (voir la dernière section). Le MCP et le bot passent par `client-core` et n'ajoutent aucun message.
+Le protocole ci-dessus (version 3, V1.2) est implémenté par le serveur : connexion, authentification et jeton admin, catégories et canaux, débit, historique, accès et droit de partager par canal, chat, non-lus et mentions, modération, débannissement et administration, modération vocale (coupure, déplacement, sortie, invité d'un canal réservé), configuration en TOML, vocal (présence, relais WebRTC, renégociation, `speaking_changed`), partages d'écran (annonce, arrêts, spectateurs, limites, relais de la session `screen` et plafond de débit), cadence par session. `client-core` implémente tout, dont la session `screen` et la chaîne de partage (T27), et l'interface s'en sert (T31). Le MCP et le bot passent par `client-core` et n'ajoutent aucun message.
 
-Chaque requête, chaque message du serveur et chaque code d'erreur a un test d'intégration contre un vrai serveur (`crates/server/tests`, `crates/client-core`), avec deux exceptions : le serveur n'envoie jamais `ice_candidate` (il est ICE-lite et annonce son candidat dans le SDP), et `internal` ne se produit que sur une panne de la base. La table message → test est dans la recette V1.1 de [RECETTE.md](RECETTE.md).
+Chaque requête, chaque message du serveur et chaque code d'erreur a un test d'intégration contre un vrai serveur (`crates/server/tests`, `crates/client-core`), avec trois exceptions : le serveur n'envoie jamais `ice_candidate` (il est ICE-lite et annonce son candidat dans le SDP), il n'envoie jamais `sdp_offer` dans la session `screen` (c'est toujours le client qui offre), et `internal` ne se produit que sur une panne de la base. La table message → test est dans les recettes V1.1 et V1.2 de [RECETTE.md](RECETTE.md).
 
 Historique des versions :
 
@@ -499,7 +499,7 @@ V1.2 :
 
 ## V1.2 — reste à livrer
 
-Tout le protocole de la V1.2 est livré, côté serveur et dans `client-core` (session `screen` : tâche T27 de [PLAN.md](PLAN.md)). Restent les captures et codecs de chaque système (T29, T30) et l'interface (T31).
+Tout le protocole de la V1.2 est livré : serveur, `client-core` (session `screen`, T27), captures et codecs de macOS et Windows (T29, T30) et interface (T31). Il ne reste que les essais à la main de [ESSAIS.md](ESSAIS.md).
 
 Le push-to-talk (F99–F103), le lien d'invitation (F104–F107), la réduction de bruit (F126–F128) et l'autocomplétion (F113) ne changent rien au protocole : le lien est fabriqué par le client avec l'adresse et l'empreinte qu'il connaît.
 

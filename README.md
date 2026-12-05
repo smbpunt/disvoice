@@ -8,8 +8,12 @@ Serveur vocal auto-hébergé, écrit en Rust : chacun héberge son serveur, comm
 ## Fonctionnalités
 
 - Canaux vocaux (Opus, WebRTC chiffré DTLS-SRTP) et canaux texte avec historique persistant.
+- Activation vocale ou push-to-talk, touche globale (clavier ou bouton de souris).
+- Partage d'écran ou de fenêtre avec le son, relayé et plafonné par le serveur (H.264).
+- Réduction de bruit à trois niveaux, dont « Avancée » (DeepFilterNet), et « Tester mon micro ».
 - Pas de compte central : une identité locale par utilisateur (clés Ed25519), des membres et des admins par serveur.
-- Signalisation en WebSocket TLS, certificat auto-signé épinglé à la première connexion, comme SSH.
+- Signalisation en WebSocket TLS, certificat auto-signé épinglé à la première connexion, comme SSH ; lien d'invitation `disvoice://` qui porte l'empreinte.
+- Mentions (`@pseudo`, `@tous` pour les admins), modération vocale (couper, déplacer, sortir du vocal).
 - Canaux réservés aux admins, historique complet ou visible depuis l'arrivée, messages non lus.
 - Configuration dans un fichier TOML, appliquée à chaud et tenue à jour par le serveur.
 - Administration par un LLM : serveur MCP ou bot dans un canal admin.
@@ -79,6 +83,19 @@ docker compose up -d --build
 - Un fichier invalide est ignoré, jamais écrasé : la ligne et la raison sont dans les logs.
 - Retirer un canal du fichier le supprime avec son historique. La base est sauvegardée avant dans `data/backups/`.
 - Chaque canal et chaque catégorie porte un `id` écrit par le serveur : ne pas le changer.
+- `share = "everyone" | "admins" | "nobody"` règle qui peut partager son écran dans un canal vocal.
+
+### Débit sortant pour le partage d'écran
+
+Le serveur relaie chaque partage à chacun de ses spectateurs, sans le décoder : le débit sortant est celui d'un partage multiplié par le nombre de spectateurs. Un partage est plafonné par `share_max_bitrate_kbps` (8 000 kbit/s par défaut, image et son compris, de 1 000 à 20 000) ; le client vise 4 Mbit/s à 30 images par seconde (6 au plus), 6 Mbit/s en mode « Fluide » à 60 (8 au plus, ramenés à 6,7 environ sous le plafond par défaut, qui compte aussi le son et garde une marge).
+
+| Exemple | Débit sortant du serveur |
+| --- | --- |
+| 1 partage à 4 Mbit/s, 5 spectateurs | environ 20 Mbit/s |
+| 1 partage au plafond par défaut, 5 spectateurs | jusqu'à 40 Mbit/s |
+| 3 partages à 6 Mbit/s, 10 spectateurs chacun (test de charge) | 180 Mbit/s mesurés |
+
+La voix reste négligeable à côté (64 kbit/s par locuteur et par auditeur, par défaut). Sur une connexion montante modeste, baissez `share_max_bitrate_kbps` ou réservez le partage aux admins.
 
 ### Sans Docker
 
@@ -97,9 +114,39 @@ Depuis les sources, avec Rust 1.100 ou plus récent, `cmake`, `meson` et `ninja`
 cargo run --release -p disvoice-client
 ```
 
-- **Ajouter un serveur** : bouton « + », puis hôte, port (7443), pseudo et mot de passe éventuel.
+- **Ajouter un serveur** : bouton « + », puis hôte, port (7443), pseudo et mot de passe éventuel ; ou un lien d'invitation, cliqué ou collé à la place de l'adresse.
+- **Inviter** : menu sur le nom du serveur › « Copier le lien d'invitation ». Le lien contient l'adresse et l'empreinte du certificat, jamais de mot de passe.
 - **Devenir admin** : menu sur le nom du serveur › « Jeton admin ».
 - **Réglages** : engrenage du panneau utilisateur (audio, identité, journaux). Exportez votre identité pour la retrouver sur un autre poste.
+
+### Systèmes
+
+| | macOS | Windows |
+| --- | --- | --- |
+| Client, vocal, chat, regarder un partage | macOS 14 ou plus (essayé) ; macOS 11 à 13 : lancement non vérifié | Windows 10 et 11 (x86_64) |
+| Partager son écran | macOS 14 ou plus | Windows 10 (1903) ou plus ; pas sur une édition N sans le pack multimédia |
+| Son d'une application partagée | macOS 14 ou plus | Windows 11 seulement : sous Windows 10, le partage part sans son, et c'est affiché |
+| Touche de push-to-talk globale | oui, avec l'autorisation ci-dessous | oui (non essayé sur un vrai poste) |
+
+Sur un système qui ne sait pas partager, le bouton « Partager » est grisé avec la raison ; le reste du client marche. Ce comportement n'a été essayé ni sous macOS 13 ou plus ancien, ni sur une édition N de Windows. Le client Linux n'est pas développé.
+
+### Autorisations macOS
+
+- **Micro** : demandé à la première utilisation (vocal, ou réglages audio pour l'indicateur de niveau).
+- **Surveillance des saisies** (Réglages système › Confidentialité et sécurité) : seulement pour une touche du clavier en push-to-talk ; un bouton de souris n'en a pas besoin. Sans elle, le client l'explique, propose d'ouvrir les réglages, et l'activation vocale reste utilisable. L'accessibilité n'est pas demandée : la touche est écoutée sans être interceptée, le jeu la reçoit aussi.
+- **Partage d'écran** : il passe par le sélecteur du système (macOS 14), qui ne devrait pas demander l'autorisation « Enregistrement de l'écran » pour la source choisie (non vérifié).
+
+Les binaires sont signés ad hoc : après une mise à jour du client, macOS peut redemander ces autorisations (non vérifié).
+
+### Réduction de bruit « Avancée »
+
+Trois niveaux dans Réglages › Audio : « Désactivée », « Standard » (RNNoise, par défaut) et « Avancée » (DeepFilterNet 3), qui filtre mieux mais ajoute 30 ms de latence. Le modèle est embarqué : il alourdit le client d'environ 25 Mo. Pour construire un client sans elle :
+
+```bash
+cargo build --release -p disvoice-client --no-default-features
+```
+
+L'option n'apparaît alors pas, et un réglage « Avancée » retombe sur « Standard ».
 
 ## Ligne de commande
 
@@ -125,6 +172,8 @@ cargo build --release -p disvoice-server -p disvoice-client-cli
 ./target/release/disvoice-cli --data-dir "$(mktemp -d)" loadtest \
   --server-bin ./target/release/disvoice-server --seconds 30
 ```
+
+`--screen` ajoute 3 partages d'écran synthétiques à 6 Mbit/s, regardés par 10 clients chacun.
 
 ## Administration par un LLM
 
@@ -167,13 +216,26 @@ Les tests d'intégration démarrent de vrais serveurs sur des ports libres. Docu
 
 ## Limites connues
 
-- Développé et testé sous macOS seulement. Le client Windows n'est pas testé.
-- Qualité du son, annulation d'écho et latence réelle non mesurées. Le délai logiciel de bout en bout est de 66 à 68 ms, hors cartes son.
-- Rendu de l'interface non contrôlé visuellement.
+- Développé et testé sous macOS seulement. Le client Windows est compilé et testé sans matériel par la CI, jamais lancé sur un vrai poste.
+- Partage d'écran jamais essayé de bout en bout sur de vrais écrans : la chaîne est testée avec des sources et des codecs simulés, le relais avec des partages synthétiques (3 partages, 30 spectateurs, 0 perte de voix).
+- Qualité du son, annulation d'écho et latence réelle non mesurées. Le délai logiciel de bout en bout est de 66 à 68 ms, hors cartes son ; « Avancée » y ajoute 30 ms.
+- Rendu de l'interface non contrôlé visuellement. Sous macOS, les couleurs d'un partage regardé peuvent être légèrement décalées (conversion BT.601 au lieu de BT.709).
+- En changeant de partage regardé, une image de l'ancien peut s'afficher brièvement.
+- Le mode « Fluide » (60 images par seconde) n'est pas prouvé : la capture et le débit au-delà de 6 Mbit/s restent à mesurer.
+- Un client qui se connecte ne voit qu'un utilisateur est coupé par un admin que lorsque celui-ci rejoint un canal vocal.
 - MCP et bot testés avec des flux scénarisés seulement, pas avec un vrai LLM.
 - Sur haut-parleurs, un son d'interface peut repartir par le micro.
-- Hors périmètre : client web, push-to-talk, messages privés, Markdown, partage d'écran, vidéo, fichiers, chiffrement de bout en bout.
+- Hors périmètre : client web, client Linux, messages privés, Markdown, webcam, mosaïque de partages, notifications système, fichiers, chiffrement de bout en bout.
 
 ## Licence
 
 [AGPL-3.0-or-later](LICENSE).
+
+Dépendances tierces notables, embarquées dans le client :
+
+- **DeepFilterNet 3** (libDF et les poids du modèle, embarqués pour « Avancée ») : MIT ou Apache-2.0, au choix. Commit `7b14b895` du dépôt [Rikorose/DeepFilterNet](https://github.com/Rikorose/DeepFilterNet).
+- **tract** (`tract-onnx`, `tract-pulse` et leurs dépendances, 0.21.4), moteur d'inférence du modèle : MIT ou Apache-2.0.
+- **RNNoise** (`nnnoiseless`) : BSD-3-Clause ; **WebRTC Audio Processing** (annulation d'écho) : licence BSD de Google ; **GPUI** : Apache-2.0 ; **str0m** et **screencapturekit** : MIT ou Apache-2.0.
+- **OpenH264** (BSD-2-Clause) ne sert qu'aux tests : il n'est dans aucun binaire distribué. Le partage utilise les encodeurs du système (VideoToolbox, Media Foundation).
+
+Les autres dépendances sont sous licences permissives (MIT, Apache-2.0, BSD, ISC, Zlib, Unicode, CC0) ou MPL-2.0. Liste complète : `cargo tree -p disvoice-client -e normal --format '{p} {l}'`. Les textes de ces licences ne sont pas encore joints aux archives du client.

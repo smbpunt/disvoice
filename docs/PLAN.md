@@ -38,22 +38,22 @@ Exigences F99 à F129 de [SPEC.md](SPEC.md), F01, F20 et F23 modifiées. Choix f
 
 Les choix techniques viennent de deux études indépendantes (un agent Fable, un agent Opus, même consigne, le 29/11/2026), réconciliées par le chef d'orchestre. Ce qu'aucune ne garantit sans essai est un prototype (T18 à T22), avec un critère chiffré et un repli.
 
-### Reprise — état au 04/12/2026
+### Reprise — état au 05/12/2026
 
-Reprise en cours. **Suite : T32.** Elle est la dernière tâche de code ; il restera les essais à la main de Bastien ([ESSAIS.md](ESSAIS.md)).
+**Arrêt sur essais.** Toutes les tâches de code de la V1.2 (T19, T22 à T33) sont cochées et sur `main`. Il ne reste que les essais à la main de Bastien, tous dans [ESSAIS.md](ESSAIS.md) (une séance : un Mac, un PC Windows 11, si possible Windows 10). T18, T20 et T21 restent non cochées jusqu'à ces essais ; les choix à valider sont au §6 du même document.
 
 | Tâche | État | Où |
 | --- | --- | --- |
-| T19, T22 à T31, T33 | cochées | `main`, détail dans [HISTORIQUE.md](HISTORIQUE.md) |
+| T19, T22 à T33 | cochées | `main`, détail dans [HISTORIQUE.md](HISTORIQUE.md) |
 | T21 | relu, corrigé, compilé et lancé (`--help`) par la CI ; **mesures à faire par Bastien** | `proto/v1.2` (poussée), consignes dans [ESSAIS.md](ESSAIS.md) |
 | T18 | macOS mesuré ; mesure Windows à faire par Bastien | `proto/v1.2`, consignes dans [ESSAIS.md](ESSAIS.md) |
 | T20 | mesuré sans geste humain ; 5 essais à la main à faire par Bastien | `proto/v1.2`, consignes dans [ESSAIS.md](ESSAIS.md) |
-| T32 | pas commencée | — |
 
 Ordre de reprise :
 
-1. **T32**.
-2. Fait le 04/12/2026 : test de charge de T25 avec `--screen` refait machine au repos, quatre passes sous 1,6 ms de p95 (voir [DECISIONS.md](DECISIONS.md)).
+1. Essais à la main de Bastien ([ESSAIS.md](ESSAIS.md)).
+2. Selon leurs résultats : cocher T18, T20, T21, ou rouvrir la tâche concernée (replis dans « Prototypes et replis »).
+3. Trancher les points « à décider » de la recette V1.2 ([RECETTE.md](RECETTE.md), « Écarts et limites connus »).
 
 **Règle levée par Bastien le 29/11/2026** : une tâche peut démarrer sans attendre les mesures à la main du prototype dont elle dépend. On construit sur le choix principal ; Bastien fait tous les essais à la main (Windows T18 et T21, Mac T20, recette) en une seule séance à la fin. Les prototypes T18, T20 et T21 restent non cochés jusqu'à ses mesures, et rien de ce qui se vérifie à la main n'est déclaré vérifié. Si un essai échoue alors, le repli du tableau s'applique à la tâche concernée.
 
@@ -173,10 +173,6 @@ Le chef d'orchestre renvoie une tâche, sans la cocher, dans chacun de ces cas. 
     - Écart avec le plan : l'API `windows` 0.62.2 est utilisée directement, pas `windows-capture` 2.0.1 (qui rend des images BGRA en mémoire et ne partage pas le périphérique D3D11 avec Media Foundation). La chaîne reste sur le GPU : texture capturée → conversion NV12 par le processeur vidéo D3D11 → encodeur.
     - OpenH264 (repli de l'encodeur) n'est pas prototypé.
   - **Reste à faire par Bastien** : les mesures et essais à la main, décrits dans [ESSAIS.md](ESSAIS.md), section T21.
-
-### Étape 21 — Recette V1.2 (1 agent)
-
-- [ ] **T32** — Sur le modèle de T17 (après T33) : passe de bout en bout sur F99 à F129 et F01, F20, F23 ; table de traçabilité exigence → test dans une section « Recette V1.2 » de [RECETTE.md](RECETTE.md) ; chaque message du protocole a un test d'intégration ; non-régression des mesures V1.1 ; mesures nouvelles (critères de T18 à T22 refaits sur le produit, mémoire du client en partage, charge du serveur avec vidéo) ; essais à la main de [ESSAIS.md](ESSAIS.md) et de [RECETTE.md](RECETTE.md), avec Bastien pour Windows ; mise à jour de `README.md` (versions de système, débit sortant du serveur, autorisations macOS) et de `docs/PROTOCOL.md` (état d'implémentation).
 
 ## Boucle de travail
 
