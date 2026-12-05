@@ -40,13 +40,9 @@ La V1.3 est une version d'interface : pas de prototype, pas de changement audio,
 
 ### Reprise — état au 05/12/2026
 
-Étapes 22 à 24 terminées, et T40 (étape 25) : T34 à T38, T40 et T41 sont cochées et sur `main` (détail dans [HISTORIQUE.md](HISTORIQUE.md)). Étape 25 en cours : T39 sur la branche `v1.3/t39` (worktree `.claude/worktrees/v13-t39`), à fusionner après `main` (T40 a touché `views/user_panel.rs`, `views/main_area.rs` et les types de vue). Ensuite : étape 26 (T42).
+Étapes 22 à 25 terminées : T34 à T41 sont cochées et sur `main` (détail dans [HISTORIQUE.md](HISTORIQUE.md)). Reste l'étape 26 : T42 (recette V1.3, tables exigence → test et message → test, test de charge machine au repos, version `0.3.0-beta.1`).
 
-**Ce que T40 laisse** : `MainView::Home(HomeView)` ; `AppModel.selected: Option<ServerId>` vaut `None` sur l'accueil ; `Intent::OpenHome` et `Intent::OpenHomeCard(ServerId)` ; `sidebar::render` reçoit `&AppView` ; `user_panel::render` prend `Option<&ServerView>` (`None` sur l'accueil).
-
-**Ce que T41 laisse à T39** : les curseurs passent par `client-core/src/app/sliders.rs` (`cells`, `cell_value`, `lit_cells`) ; `Intent::Slide(Slider, u16)` prend un indice de case ; `SliderView` porte `cells` et `lit` ; `controls::slider` ne fait aucun arrondi.
-
-**Ce que T36 laisse à T39** (onglet « Raccourcis ») : `AudioView.shortcuts: ShortcutsView` (`app/view/shortcuts.rs` : `rows` dans l'ordre de `ShortcutLine::ALL`, chacune avec `line`, `shortcut`, `capturing`, `error` ; `unavailable: Option<InputError>` pour un refus d'écoute, à afficher avec le texte de F103) ; intentions `Intent::EditShortcut(ShortcutLine)` et `Intent::ClearShortcut(ShortcutLine)`, aujourd'hui acceptées par la page Audio : à déplacer vers le nouvel onglet ; `ShortcutLine::label()` et `Shortcut::label(KeyboardStyle)` ; saisie par `KeyCapture::Shortcut` et `Intent::CaptureMouse(MouseButton, Modifiers)`.
+**Pour T42** : les tests de chaque exigence F130 à F155 sont nommés dans HISTORIQUE.md, tâche par tâche, avec la table message du protocole 4 → test (T34) ; les essais à la main sont dans [ESSAIS.md](ESSAIS.md) § 7, aucun n'est fait ; les choix « à valider par Bastien » sont dans [DECISIONS.md](DECISIONS.md), section « V1.3 — en cours de route ».
 
 ### Architecture V1.3
 
@@ -83,15 +79,6 @@ Ceux de la V1.2 (section suivante) s'appliquent, avec `SPEC-V1.3.md` comme péri
 - Une dépendance ajoutée au serveur, ou au client sans ligne dans [DECISIONS.md](DECISIONS.md).
 - Un comportement décidé dans `crates/client` (tri des serveurs actifs, choix du canal, son d'un événement, validité d'un raccourci) au lieu d'une fonction pure testée de `client-core`.
 - Un essai à la main déclaré fait : il va dans [ESSAIS.md](ESSAIS.md), section V1.3.
-
-### Étape 25 — Réglages et accueil (2 agents)
-
-- [ ] **T39** — Réglages : Raccourcis, Audio simple/avancé, À propos. F142, F146 à F149.
-  - **Fichiers** : `views/settings.rs` (découpé si besoin, 400 lignes au plus), nouveaux fichiers de vue pour « Raccourcis » et « À propos », `views/logs.rs`, `crates/client/build.rs`, `SettingsTab` et vues des réglages dans `client-core`, export de débogage dans `client-core`.
-  - **Contenu** : onglets dans l'ordre « Audio et micro », « Raccourcis », « Identité », « À propos » ; saisie des raccourcis sur la logique de T36 ; partie avancée repliée, état gardé ; À propos, export `.zip` (choix d'un dossier par le sélecteur du système), triple clic sur la version.
-  - **Sortie** : tests du modèle (ordre des onglets, état replié gardé, conflits affichés, contenu du `resume.txt` sans clé ni mot de passe et avec les serveurs, nom du fichier exporté, triple clic) ; test que le `.zip` écrit contient les journaux et `resume.txt`. Essais à la main : sélecteur de dossier sous macOS et Windows, « Ouvrir le dossier », lien GitHub.
-  - **Refusé si** : un réglage audio disparaît ; la vue des journaux perd une fonction de F64.
-  - **Dépend de** : T36.
 
 ### Étape 26 — Recette (1 agent)
 
