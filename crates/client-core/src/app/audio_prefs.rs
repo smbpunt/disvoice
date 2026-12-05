@@ -1,6 +1,6 @@
-//! Réglages audio persistés (F20–F24, F60, F99, F100, F126) : réglages
-//! personnels (sons d'interface, mode d'activation et touche de
-//! push-to-talk compris) et volumes par utilisateur, tenus par serveur
+//! Réglages audio persistés (F20–F24, F60, F99, F100, F126, F144) :
+//! réglages personnels (sons d'interface, mode d'activation, touche de
+//! push-to-talk et raccourcis du micro et du casque compris) et volumes par utilisateur, tenus par serveur
 //! puisque les identifiants d'utilisateur sont propres à chaque serveur.
 //! Type pur, plus une couche fichier fine.
 //!
@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use crate::address::ServerAddress;
 use crate::audio::{AudioSettings, InputBinding, UserVolume};
 use crate::files::{Visibility, write_atomic};
+use crate::input::Shortcuts;
 
 /// Nom du fichier des réglages audio dans le dossier du client.
 pub(crate) const AUDIO_FILE: &str = "audio.json";
@@ -45,6 +46,9 @@ pub(crate) struct AudioPrefs {
     pub(crate) audio: AudioSettings,
     /// Touche de push-to-talk (F100), tant qu'aucune n'est choisie : aucune.
     pub(crate) push_to_talk: Option<InputBinding>,
+    /// Raccourcis du micro et du casque (F143, F144) ; ceux du système par
+    /// défaut, y compris pour un fichier d'une version précédente.
+    pub(crate) shortcuts: Shortcuts,
     /// Volumes par utilisateur, par adresse de serveur.
     volumes: BTreeMap<String, Volumes>,
 }
@@ -190,6 +194,32 @@ mod tests {
             reloaded.push_to_talk,
             Some(InputBinding::Mouse(MouseButton::Back))
         );
+    }
+
+    /// F144 : les raccourcis choisis, et un raccourci effacé, sont gardés
+    /// d'un lancement à l'autre ; un fichier sans raccourci (version
+    /// précédente) prend les valeurs par défaut du système.
+    #[test]
+    fn shortcuts_survive_a_restart() {
+        use crate::input::{ModifierKey, Modifiers, Shortcut, ShortcutAction, Shortcuts};
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join(AUDIO_FILE), "{\"push_to_talk\":null}").unwrap();
+        assert_eq!(
+            AudioPrefs::load(dir.path()).unwrap().shortcuts,
+            Shortcuts::default()
+        );
+        let mut prefs = AudioPrefs::default();
+        let chosen = Shortcut::new(
+            InputBinding::Mouse(MouseButton::Forward),
+            Modifiers::from_keys([ModifierKey::Alt]),
+        )
+        .unwrap();
+        prefs.shortcuts.set(ShortcutAction::ToggleMic, Some(chosen));
+        prefs.shortcuts.set(ShortcutAction::ToggleDeafen, None);
+        prefs.save(dir.path()).unwrap();
+        let reloaded = AudioPrefs::load(dir.path()).unwrap();
+        assert_eq!(reloaded.shortcuts, prefs.shortcuts);
+        assert_eq!(reloaded.shortcuts.deafen, None, "effacé, pas remis");
     }
 
     /// F126 et F128 : un fichier d'une version précédente (case cochée ou

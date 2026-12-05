@@ -12,6 +12,7 @@ mod panel_types;
 mod panels;
 mod share;
 mod share_types;
+mod shortcuts;
 mod sidebar;
 mod types;
 mod voice;
@@ -29,6 +30,7 @@ pub use share_types::{
     PickerStageView, PickerView, SendingView, ShareButtonView, ShareItemView, ShareView,
     SourceItemView, ViewerView,
 };
+pub use shortcuts::{ShortcutRowView, ShortcutsView};
 pub use types::{
     AppView, ChannelGroup, ChannelItem, ChannelKindView, ChatView, ComposerView, ConnectionBadge,
     ControlsView, FieldView, HistoryView, MainView, MessageView, OfflineView, ParticipantView,

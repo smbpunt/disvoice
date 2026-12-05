@@ -1,35 +1,19 @@
 //! Page de réglages à onglets (F61) : réglages audio (F20, F22, F23), mode
-//! d'activation et touche de push-to-talk (F99, F100), réduction de bruit
+//! d'activation (F99 ; la touche et les raccourcis sont dans
+//! [`super::shortcuts`]), réduction de bruit
 //! (F126), test du micro (F127), sons d'interface (F60), journaux (F64) ;
 //! et volume par utilisateur (F24). Chaque changement de réglage est validé
 //! (valeurs bornées), appliqué et enregistré.
 
 use super::super::command::Command;
-use super::super::intent::{
-    KeyPress, LogLevelFilter, ModifierKey, Modifiers, SettingsTab, Slider, Step,
-};
-use super::super::panels::settings::{AudioPanel, Chord, ChordStep, KeyCapture};
+use super::super::intent::{LogLevelFilter, SettingsTab, Slider, Step};
 use super::super::panels::{DeviceList, Panel, SettingsPanel};
 use super::super::sliders;
 use super::AppModel;
 use crate::audio::{
-    Activation, AudioError, CueVolume, DeviceChoice, DeviceInfo, InputBinding, InputError, KeyName,
-    Level, MicGain, MicTestPhase, NoiseReduction, NoiseStatus, Toggle, UserVolume, VoiceThreshold,
+    Activation, AudioError, CueVolume, DeviceChoice, DeviceInfo, Level, MicGain, MicTestPhase,
+    NoiseReduction, NoiseStatus, Toggle, UserVolume, VoiceThreshold,
 };
-
-/// Touche de push-to-talk à suivre, et la saisie dont elle vient : une
-/// nouvelle saisie retente une écoute refusée.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct KeyRequest {
-    pub(crate) binding: InputBinding,
-    pub(crate) attempt: u64,
-}
-
-/// Refus d'une combinaison pendant la saisie (F100).
-const COMBINATION_REFUSED: &str = "Une seule touche, sans Ctrl, Maj, Alt ni Cmd.";
-
-/// Touche qui annule la saisie de la touche de push-to-talk.
-const CANCEL_KEY: &str = "escape";
 
 impl AppModel {
     /// Ouvre la page de réglages sur l'onglet audio ; les périphériques sont
@@ -195,104 +179,6 @@ impl AppModel {
         vec![self.save_audio()]
     }
 
-    /// Attend la touche de push-to-talk (F100).
-    pub(super) fn start_key_capture(&mut self) -> Vec<Command> {
-        if let Some(audio) = self.audio_panel_mut() {
-            audio.capture = KeyCapture::Waiting(Chord::Free);
-            audio.capture_error = None;
-        }
-        Vec::new()
-    }
-
-    /// Touche du clavier pendant la saisie : Échap annule, une touche
-    /// appuyée avec un modificateur est une combinaison, refusée (F100).
-    pub(super) fn capture_key(&mut self, press: &KeyPress) -> Vec<Command> {
-        let Some(audio) = self.audio_panel_mut() else {
-            return Vec::new();
-        };
-        if !matches!(audio.capture, KeyCapture::Waiting(_)) {
-            return Vec::new();
-        }
-        if press.key.eq_ignore_ascii_case(CANCEL_KEY) {
-            audio.capture = KeyCapture::Idle;
-            return Vec::new();
-        }
-        // Une touche sans modificateur prouve qu'aucun n'est tenu : l'état
-        // des modificateurs vu jusqu'ici ne compte plus.
-        let refused = match (press.modifiers, KeyName::new(&press.key)) {
-            (Modifiers::None, Ok(name)) => return self.capture_binding(InputBinding::Key(name)),
-            (Modifiers::Held, _) => {
-                audio.capture = KeyCapture::Waiting(Chord::Combination);
-                COMBINATION_REFUSED
-            }
-            (Modifiers::None, Err(_)) => "Cette touche ne peut pas servir de push-to-talk.",
-        };
-        audio.capture_error = Some(refused.to_owned());
-        Vec::new()
-    }
-
-    /// Modificateurs tenus pendant la saisie : un modificateur relâché seul
-    /// devient la touche, une combinaison relâchée est refusée (F100).
-    pub(super) fn modifiers_changed(&mut self, held: &[ModifierKey]) -> Vec<Command> {
-        let Some(audio) = self.audio_panel_mut() else {
-            return Vec::new();
-        };
-        let KeyCapture::Waiting(chord) = audio.capture else {
-            return Vec::new();
-        };
-        match chord.next(held) {
-            ChordStep::Pending(next) => audio.capture = KeyCapture::Waiting(next),
-            ChordStep::Refused => {
-                audio.capture = KeyCapture::Waiting(Chord::Free);
-                audio.capture_error = Some(COMBINATION_REFUSED.to_owned());
-            }
-            ChordStep::Chosen(key) => match KeyName::new(key.key_name()) {
-                Ok(name) => return self.capture_binding(InputBinding::Key(name)),
-                Err(error) => tracing::warn!("nom de modificateur refusé : {error}"),
-            },
-        }
-        Vec::new()
-    }
-
-    /// Touche ou bouton choisi pendant la saisie (F100).
-    pub(super) fn capture_binding(&mut self, binding: InputBinding) -> Vec<Command> {
-        match self.audio_panel_mut() {
-            Some(audio) if matches!(audio.capture, KeyCapture::Waiting(_)) => {
-                audio.capture = KeyCapture::Idle;
-                audio.capture_error = None;
-            }
-            Some(_) | None => return Vec::new(),
-        }
-        self.prefs.push_to_talk = Some(binding);
-        // Nouvelle saisie : l'écoute est retentée, même pour une touche
-        // refusée ; l'erreur ne s'efface que sur une écoute réussie.
-        self.input_attempt += 1;
-        vec![self.save_audio()]
-    }
-
-    /// Touche à suivre : en push-to-talk, une fois la touche choisie.
-    pub(crate) fn key_request(&self) -> Option<KeyRequest> {
-        match self.prefs.audio.activation {
-            Activation::PushToTalk => self.prefs.push_to_talk.clone().map(|binding| KeyRequest {
-                binding,
-                attempt: self.input_attempt,
-            }),
-            Activation::Voice => None,
-        }
-    }
-
-    /// Résultat de l'écoute de la touche (F103) : sans elle, le
-    /// push-to-talk est indisponible, l'activation vocale reste possible.
-    pub(crate) fn input_watched(&mut self, result: Result<(), InputError>) {
-        match result {
-            Ok(()) => self.input_error = None,
-            Err(error) => {
-                self.notice = Some(input_problem(&error));
-                self.input_error = Some(error);
-            }
-        }
-    }
-
     /// Étape du test du micro publiée par la chaîne audio (F127).
     pub(crate) fn mic_test_changed(&mut self, phase: MicTestPhase) {
         self.mic_test = phase;
@@ -301,10 +187,6 @@ impl AppModel {
     /// État de la réduction de bruit publié par la chaîne audio (F126).
     pub(crate) fn noise_status_changed(&mut self, status: NoiseStatus) {
         self.noise_status = status;
-    }
-
-    fn audio_panel_mut(&mut self) -> Option<&mut AudioPanel> {
-        self.settings_mut().and_then(SettingsPanel::audio_mut)
     }
 
     /// Annulation d'écho (F23).
@@ -356,22 +238,4 @@ fn flip(toggle: Toggle) -> Toggle {
         Toggle::On => Toggle::Off,
         Toggle::Off => Toggle::On,
     }
-}
-
-/// Phrase unique qui explique un refus de l'écoute de la touche (F103),
-/// pour le bandeau comme pour l'onglet audio.
-pub(crate) fn input_problem(error: &InputError) -> String {
-    let cause = match error {
-        InputError::Unavailable => "pas d'écoute des touches sur ce système",
-        InputError::PermissionDenied => {
-            // F103 : ce qu'il faut faire, puis réessayer par une saisie.
-            return "Push-to-talk indisponible : le système n'autorise pas Disvoice à lire les \
-                    touches. Autorisez-le dans les réglages du système (Confidentialité et \
-                    sécurité, Surveillance des saisies), puis choisissez de nouveau la touche. \
-                    L'activation vocale reste utilisable."
-                .to_owned();
-        }
-        InputError::InvalidKey => "touche invalide, choisissez-en une autre",
-    };
-    format!("Push-to-talk indisponible ({cause}). L'activation vocale reste utilisable.")
 }

@@ -1,9 +1,11 @@
-//! Touche de push-to-talk globale (F101, F103) : l'[`InputListener`] de
-//! chaque système, en écoute seule (la touche n'est jamais avalée), et
-//! l'écoute « indisponible » des autres systèmes (F129).
+//! Touche de push-to-talk et raccourcis globaux (F101, F103, F145) :
+//! l'[`InputListener`] de chaque système, en écoute seule (rien n'est
+//! jamais avalé), et l'écoute « indisponible » des autres systèmes (F129).
 
 #[cfg(any(target_os = "macos", windows, test))]
 mod keymap;
+#[cfg(any(target_os = "macos", windows, test))]
+mod layer;
 #[cfg(target_os = "macos")]
 mod macos;
 mod unavailable;
@@ -12,10 +14,10 @@ mod windows;
 
 use disvoice_client_core::InputListener;
 
-/// Écoute globale de la touche sur ce système ; sur un système sans
-/// implémentation (ou si elle ne démarre pas), une écoute qui répond
-/// toujours [`disvoice_client_core::InputError::Unavailable`] : le
-/// push-to-talk est signalé indisponible et le reste du client marche.
+/// Écoute globale de la touche et des raccourcis sur ce système ; sur un
+/// système sans implémentation (ou si elle ne démarre pas), une écoute
+/// qui répond toujours [`disvoice_client_core::InputError::Unavailable`] :
+/// le push-to-talk est signalé indisponible et le reste du client marche.
 pub fn listener() -> Box<dyn InputListener> {
     #[cfg(target_os = "macos")]
     match macos::MacInput::start() {

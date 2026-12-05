@@ -7,7 +7,7 @@ use super::super::intent::{
     AdminIntent, AdminTab, BanChoice, Intent, LogLevelFilter, SettingsTab, Slider,
 };
 use super::super::log_view::LogLine;
-use super::{AppView, ChannelKindView, FieldView, ModalView};
+use super::{AppView, ChannelKindView, FieldView, ModalView, ShortcutsView};
 use crate::audio::{Activation, DeviceChoice, NoiseReduction};
 
 /// Curseur : course en millièmes et valeur affichée.
@@ -98,6 +98,8 @@ pub struct AudioView {
     pub activation: Activation,
     /// Touche de push-to-talk.
     pub push_to_talk: PushToTalkView,
+    /// Raccourcis (F142 à F145), en attendant leur onglet.
+    pub shortcuts: ShortcutsView,
     /// Seuil d'activation vocale.
     pub threshold: SliderView,
     /// Gain du micro.
@@ -121,11 +123,14 @@ pub struct AudioView {
 
 impl AppView {
     /// L'interface doit-elle transmettre la prochaine touche ou le prochain
-    /// bouton de souris (saisie de la touche de push-to-talk, F100) ?
+    /// bouton de souris (saisie de la touche de push-to-talk, F100, ou d'un
+    /// raccourci, F143) ?
     pub fn captures_input(&self) -> bool {
         match &self.modal {
             Some(ModalView::Settings(settings)) => match settings.as_ref() {
-                SettingsView::Audio(audio) => audio.push_to_talk.capturing,
+                SettingsView::Audio(audio) => {
+                    audio.push_to_talk.capturing || audio.shortcuts.capturing()
+                }
                 SettingsView::Identity(_) | SettingsView::Logs(_) => false,
             },
             Some(

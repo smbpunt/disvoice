@@ -125,9 +125,10 @@ fn capture_mouse(page: Stateful<Div>, ctx: &Ctx) -> Stateful<Div> {
         .into_iter()
         .fold(page, |page, (gpui_button, button)| {
             let intents = ctx.intents.clone();
-            page.on_mouse_down(gpui_button, move |_, _, cx| {
+            page.on_mouse_down(gpui_button, move |event, _, cx| {
                 cx.stop_propagation();
-                intents.send(Intent::CaptureMouse(button));
+                let modifiers = Modifiers::from_keys(held(&event.modifiers));
+                intents.send(Intent::CaptureMouse(button, modifiers));
             })
         })
 }
@@ -136,34 +137,30 @@ fn capture_mouse(page: Stateful<Div>, ctx: &Ctx) -> Stateful<Div> {
 /// « fn » n'est pas un modificateur : macOS la signale sur les touches de
 /// fonction.
 pub(crate) fn key_press(event: &KeyDownEvent) -> Intent {
-    let modifiers = &event.keystroke.modifiers;
-    let held = modifiers.control || modifiers.alt || modifiers.shift || modifiers.platform;
     Intent::CaptureKey(KeyPress {
         key: event.keystroke.key.clone(),
-        modifiers: if held {
-            Modifiers::Held
-        } else {
-            Modifiers::None
-        },
+        modifiers: Modifiers::from_keys(held(&event.keystroke.modifiers)),
     })
+}
+
+/// Modificateurs tenus d'après GPUI (sans « fn »).
+fn held(modifiers: &gpui::Modifiers) -> Vec<ModifierKey> {
+    [
+        (modifiers.control, ModifierKey::Control),
+        (modifiers.alt, ModifierKey::Alt),
+        (modifiers.shift, ModifierKey::Shift),
+        (modifiers.platform, ModifierKey::Command),
+    ]
+    .into_iter()
+    .filter_map(|(down, key)| down.then_some(key))
+    .collect()
 }
 
 /// Modificateurs tenus, tels que GPUI les donne (la touche « fn » n'en
 /// est pas un : macOS la signale sur les touches de fonction). Le modèle
 /// décide de ce qu'ils valent pendant la saisie.
 pub(crate) fn held_modifiers(event: &ModifiersChangedEvent) -> Intent {
-    let modifiers = &event.modifiers;
-    let held = [
-        (modifiers.control, ModifierKey::Control),
-        (modifiers.alt, ModifierKey::Alt),
-        (modifiers.shift, ModifierKey::Shift),
-        (modifiers.platform, ModifierKey::Command),
-    ];
-    Intent::ModifiersChanged(
-        held.into_iter()
-            .filter_map(|(down, key)| down.then_some(key))
-            .collect(),
-    )
+    Intent::ModifiersChanged(held(&event.modifiers))
 }
 
 /// Onglet « Audio et micro ».

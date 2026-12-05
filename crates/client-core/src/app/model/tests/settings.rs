@@ -12,6 +12,7 @@ use crate::audio::{
     Activation, AudioError, DeviceChoice, DeviceInfo, InputBinding, InputError, KeyName, Level,
     MicTestAction, MicTestPhase, MouseButton, NoiseReduction, Toggle,
 };
+use crate::input::Shortcuts;
 
 /// Onglet audio de la page de réglages.
 fn settings(harness: &Harness) -> AudioView {
@@ -219,15 +220,19 @@ fn the_key_is_captured_by_pressing_it() {
     let mut harness = Harness::new();
     harness.intent(Intent::OpenSettings);
     // Hors saisie, une touche ne fait rien.
-    assert!(harness.intent(press("f13", Modifiers::None)).is_empty());
+    assert!(harness.intent(press("f13", Modifiers::NONE)).is_empty());
     assert!(!harness.view().captures_input());
 
     harness.intent(Intent::StartKeyCapture);
     assert!(harness.view().captures_input());
-    assert!(harness.intent(press("a", Modifiers::Held)).is_empty());
+    assert!(
+        harness
+            .intent(press("a", Modifiers::from_keys([ModifierKey::Control])))
+            .is_empty()
+    );
     let view = settings(&harness).push_to_talk;
     assert!(view.capturing && view.hint.is_some_and(|hint| hint.contains("Ctrl")));
-    assert!(saved(&harness.intent(press("F13", Modifiers::None))));
+    assert!(saved(&harness.intent(press("F13", Modifiers::NONE))));
     let view = settings(&harness).push_to_talk;
     assert!(!view.capturing);
     assert_eq!(view.key, "F13");
@@ -237,7 +242,7 @@ fn the_key_is_captured_by_pressing_it() {
     );
 
     harness.intent(Intent::StartKeyCapture);
-    assert!(harness.intent(press("escape", Modifiers::None)).is_empty());
+    assert!(harness.intent(press("escape", Modifiers::NONE)).is_empty());
     assert!(!harness.view().captures_input());
     assert_eq!(settings(&harness).push_to_talk.key, "F13");
 
@@ -249,17 +254,28 @@ fn the_key_is_captured_by_pressing_it() {
     );
     assert!(!harness.view().captures_input());
 
-    // Un modificateur seul et une touche AZERTY sont des touches valides.
+    // Maj seule est prise par les raccourcis par défaut, qui l'exigent
+    // (F145) ; sans eux, un modificateur seul et une touche AZERTY sont des
+    // touches valides.
+    harness.intent(Intent::StartKeyCapture);
+    assert!(harness.intent(press("shift", Modifiers::NONE)).is_empty());
+    assert!(settings(&harness).push_to_talk.capturing);
+    harness.intent(Intent::Cancel);
+    harness.model.prefs.shortcuts = Shortcuts {
+        mic: None,
+        deafen: None,
+    };
     for (key, label) in [("shift", "Maj"), ("é", "É")] {
         harness.intent(Intent::StartKeyCapture);
-        assert!(saved(&harness.intent(press(key, Modifiers::None))));
+        assert!(saved(&harness.intent(press(key, Modifiers::NONE))));
         assert_eq!(settings(&harness).push_to_talk.key, label);
     }
 
     harness.intent(Intent::StartKeyCapture);
-    assert!(saved(
-        &harness.intent(Intent::CaptureMouse(MouseButton::Back))
-    ));
+    assert!(saved(&harness.intent(Intent::CaptureMouse(
+        MouseButton::Back,
+        Modifiers::NONE
+    ))));
     assert_eq!(settings(&harness).push_to_talk.key, "Souris : précédent");
 }
 
@@ -282,7 +298,11 @@ fn a_lone_modifier_is_kept_on_release_and_chords_are_refused() {
     // Ctrl+A : refus affiché dès l'appui sur A, rien au relâchement.
     harness.intent(Intent::StartKeyCapture);
     harness.intent(Intent::ModifiersChanged(vec![Control]));
-    assert!(harness.intent(press("a", Modifiers::Held)).is_empty());
+    assert!(
+        harness
+            .intent(press("a", Modifiers::from_keys([ModifierKey::Control])))
+            .is_empty()
+    );
     let hint = settings(&harness).push_to_talk.hint.expect("refus");
     assert!(hint.contains("Ctrl"), "{hint}");
     assert!(harness.intent(Intent::ModifiersChanged(vec![])).is_empty());
@@ -305,10 +325,11 @@ fn the_key_is_watched_only_in_push_to_talk_and_a_refusal_is_explained() {
     let mut harness = Harness::new();
     let middle = InputBinding::Mouse(MouseButton::Middle);
     harness.model.prefs.push_to_talk = Some(middle.clone());
-    assert_eq!(harness.model.key_request(), None);
+    let watched = |harness: &Harness| harness.model.watch_request().expect("raccourcis à suivre");
+    assert_eq!(watched(&harness).list.push_to_talk, None);
     harness.model.prefs.audio.activation = Activation::PushToTalk;
-    let first = harness.model.key_request().expect("touche à suivre");
-    assert_eq!(first.binding, middle);
+    let first = watched(&harness);
+    assert_eq!(first.list.push_to_talk, Some(middle.clone()));
     harness.model.input_watched(Err(InputError::Unavailable));
     let notice = harness.view().notice.expect("bandeau");
     assert_eq!(notice.matches("indisponible").count(), 1, "{notice}");
@@ -320,9 +341,9 @@ fn the_key_is_watched_only_in_push_to_talk_and_a_refusal_is_explained() {
     );
 
     harness.intent(Intent::StartKeyCapture);
-    harness.intent(Intent::CaptureMouse(MouseButton::Middle));
-    let retry = harness.model.key_request().expect("touche à suivre");
-    assert_eq!(retry.binding, middle);
+    harness.intent(Intent::CaptureMouse(MouseButton::Middle, Modifiers::NONE));
+    let retry = watched(&harness);
+    assert_eq!(retry.list.push_to_talk, Some(middle));
     assert_ne!(retry, first, "nouvelle tentative");
     assert!(
         settings(&harness).push_to_talk.hint.is_some(),

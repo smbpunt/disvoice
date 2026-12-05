@@ -20,6 +20,7 @@ mod servers;
 mod settings;
 pub(crate) mod share;
 mod share_events;
+mod shortcuts;
 mod voice;
 
 #[cfg(test)]
@@ -41,14 +42,14 @@ use super::panels::Panel;
 use super::sliders;
 use super::states::ServerStates;
 use super::time::TimeZoneChoice;
-use crate::audio::{InputBinding, InputError, Level, MicTestAction, MicTestPhase, NoiseStatus};
+use crate::audio::{InputError, Level, MicTestAction, MicTestPhase, NoiseStatus};
 use crate::connection::ConnectRequest;
 use crate::server_list::{SavedServer, ServerList};
 use crate::servers::{ConnectionStatus, ServerId, VoiceStatus};
 pub(crate) use mentions::{candidates, mentions_me};
 pub(crate) use moderation::can_moderate;
-pub(crate) use settings::{KeyRequest, input_problem};
 pub(crate) use share::{Outgoing, PickerStage, ShareEvent, ShareModel, Watching};
+pub(crate) use shortcuts::{WatchRequest, input_problem};
 pub(crate) use voice::{AudioPlan, server_muted};
 
 /// Serveur de la barre latérale et ce que l'interface en retient.
@@ -111,7 +112,11 @@ pub(crate) struct AppModel {
     pub(crate) level: Option<Level>,
     /// Dernier refus de l'écoute de la touche de push-to-talk (F103).
     pub(crate) input_error: Option<InputError>,
-    /// Nombre de saisies de la touche de push-to-talk (F100).
+    /// Dernier refus de l'écoute des raccourcis du micro et du casque
+    /// (F145, même autorisation que F103).
+    pub(crate) shortcut_error: Option<InputError>,
+    /// Nombre de saisies de la touche de push-to-talk et des raccourcis
+    /// (F100, F143) : une nouvelle saisie retente une écoute refusée.
     pub(crate) input_attempt: u64,
     /// Étape réelle du test du micro, publiée par la chaîne audio (F127).
     pub(crate) mic_test: MicTestPhase,
@@ -152,6 +157,7 @@ impl AppModel {
             speaking: SpeakingState::Silent,
             level: None,
             input_error: None,
+            shortcut_error: None,
             input_attempt: 0,
             mic_test: MicTestPhase::Idle,
             noise_status: NoiseStatus::AsChosen,
@@ -265,8 +271,10 @@ impl AppModel {
             Intent::SetActivation(activation) => self.set_activation(activation),
             Intent::StartKeyCapture => self.start_key_capture(),
             Intent::CaptureKey(press) => self.capture_key(&press),
-            Intent::CaptureMouse(button) => self.capture_binding(InputBinding::Mouse(button)),
+            Intent::CaptureMouse(button, modifiers) => self.capture_mouse(button, modifiers),
             Intent::ModifiersChanged(held) => self.modifiers_changed(&held),
+            Intent::EditShortcut(line) => self.edit_shortcut(line),
+            Intent::ClearShortcut(line) => self.clear_shortcut(line),
             Intent::StartMicTest => vec![Command::MicTest(MicTestAction::Start)],
             Intent::StopMicTest => vec![Command::MicTest(MicTestAction::Stop)],
             Intent::ToggleEchoCancellation => self.toggle_echo_cancellation(),

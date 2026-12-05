@@ -41,11 +41,9 @@ mod vad;
 mod worker;
 
 #[cfg(test)]
-pub(crate) use crate::input::{FakeInput, KeyPosition};
+pub(crate) use crate::input::{FakeInput, InputEvent, KeyName, KeyPosition};
 #[cfg(feature = "share")]
-pub use crate::input::{
-    InputBinding, InputError, InputEvent, InputListener, KeyName, KeyState, MouseButton,
-};
+pub use crate::input::{InputBinding, InputError, InputListener, KeyState, MouseButton};
 pub use cue::CueKind;
 #[cfg(test)]
 pub(crate) use cue::{CUE_SAMPLES, waveform};

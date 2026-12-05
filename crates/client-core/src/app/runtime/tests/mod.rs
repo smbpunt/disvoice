@@ -14,6 +14,7 @@ mod noise;
 mod push_to_talk;
 mod share;
 mod share_faults;
+mod shortcuts;
 mod voice;
 
 use std::path::Path;

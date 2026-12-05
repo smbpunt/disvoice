@@ -6,7 +6,8 @@
 //! partagés par le MCP et le bot ([`admin_tools`]), chaîne audio (capture,
 //! traitement, Opus, lecture) et modèle de l'application graphique (`app`).
 //! Aussi : analyse du lien d'invitation `disvoice://` (module `invite`) et
-//! contrat de l'écoute de la touche de push-to-talk ([`InputListener`]),
+//! contrat de l'écoute de la touche de push-to-talk et des raccourcis
+//! globaux ([`InputListener`]),
 //! implémenté pour chaque système par `disvoice-platform`.
 //!
 //! La chaîne audio dépend de la feature `audio`, active par défaut : sans
@@ -61,7 +62,9 @@ pub use connection::{ConnectError, ConnectRequest, Connection, ConnectionError, 
 pub use fingerprint::{Fingerprint, FingerprintError};
 pub use identity::{IDENTITY_FILE, Identity, IdentityError, IdentityOrigin, ImportMode};
 pub use input::{
-    InputBinding, InputError, InputEvent, InputListener, KeyName, KeyState, MouseButton,
+    InputBinding, InputError, InputEvent, InputListener, InputSink, KeyName, KeyState,
+    KeyboardStyle, ModifierKey, Modifiers, MouseButton, Refusals, Shortcut, ShortcutAction,
+    ShortcutError, ShortcutLine, Shortcuts, WatchList,
 };
 pub use known_servers::{KNOWN_SERVERS_FILE, KnownServers, KnownServersError};
 pub use logs::{LOG_FILE, log_file, open_log_file};

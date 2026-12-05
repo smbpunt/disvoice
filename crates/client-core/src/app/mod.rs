@@ -37,7 +37,8 @@ pub use disvoice_protocol::{
 pub use disvoice_protocol::{ServerMute, SharePolicy};
 pub use intent::{
     AdminIntent, AdminTab, AdminTarget, BanChoice, Field, Intent, KeyPress, LogLevelFilter,
-    Moderation, ModifierKey, Modifiers, SettingsTab, ShareIntent, Slider, Step,
+    Moderation, ModifierKey, Modifiers, SettingsTab, ShareIntent, ShortcutAction, ShortcutLine,
+    Slider, Step,
 };
 pub use log_view::{LogLevel, LogLine};
 pub use runtime::{
@@ -53,6 +54,6 @@ pub use view::{
     MicTestView, ModalView, ModerationAction, ModerationView, OfflineView, ParentOption,
     ParticipantView, PasswordView, PickerStageView, PickerView, PushToTalkView, RemoveServerView,
     RoleChange, SendingView, ServerItem, ServerMenuItem, ServerView, SettingsView, ShareButtonView,
-    ShareItemView, ShareView, SliderView, SourceItemView, SuggestionView, TextSegment, TokenView,
-    UserCardView, ViewerView, VoiceBarView, VoiceLinkView,
+    ShareItemView, ShareView, ShortcutRowView, ShortcutsView, SliderView, SourceItemView,
+    SuggestionView, TextSegment, TokenView, UserCardView, ViewerView, VoiceBarView, VoiceLinkView,
 };

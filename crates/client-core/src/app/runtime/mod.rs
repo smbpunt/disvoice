@@ -257,7 +257,7 @@ struct Engine {
     identity: Arc<Identity>,
     options: ManagerOptions,
     audio: AudioDriver,
-    /// Écoute de la touche de push-to-talk (F101).
+    /// Écoute de la touche de push-to-talk et des raccourcis (F101, F145).
     input: InputDriver,
     bridge: VoiceBridge,
     data_dir: PathBuf,
@@ -295,6 +295,9 @@ impl Engine {
                 }
                 Some((server, purpose, result)) = answered.recv() => {
                     self.model.request_answered(server, purpose, result, &self.manager)
+                }
+                Some(action) = self.input.next_hit() => {
+                    self.model.shortcut_pressed(action, &self.manager)
                 }
                 wake = self.share.next_wake() => self.share_wake(wake).await,
                 event = self.audio.next_event() => self.audio_event(event),
@@ -337,12 +340,15 @@ impl Engine {
     }
 
     /// Démarre, arrête ou règle la chaîne audio selon le modèle ; la touche
-    /// de push-to-talk n'est écoutée que pendant que la chaîne tourne.
+    /// de push-to-talk et les raccourcis ne sont écoutés que pendant que la
+    /// chaîne tourne.
     async fn drive_audio(&mut self) {
         let plan = self.model.audio_plan(&self.manager);
-        let key = plan.as_ref().and(self.model.key_request());
-        if let Some(result) = self.input.reconcile(key.as_ref()) {
-            self.model.input_watched(result);
+        let wanted = plan.as_ref().and(self.model.watch_request());
+        if let Some(refusals) = self.input.reconcile(wanted.as_ref())
+            && let Some(wanted) = &wanted
+        {
+            self.model.inputs_watched(&wanted.list, &refusals);
         }
         let report = self.audio.reconcile(plan, &mut self.bridge).await;
         match report {
