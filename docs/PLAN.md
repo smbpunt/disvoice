@@ -40,7 +40,7 @@ La V1.3 est une version d'interface : pas de prototype, pas de changement audio,
 
 ### Reprise — état au 05/12/2026
 
-Étape 22 terminée (T34, T35) et T36 cochée, sur `main` (détail dans [HISTORIQUE.md](HISTORIQUE.md)). T37 est codée et relue sur la branche `v1.3/t37` (worktree `.claude/worktrees/v13-t37`) : reste à la fusionner sur `main` et à la vérifier. Ensuite : étape 24.
+Étapes 22 et 23 terminées : T34 à T37 sont cochées et sur `main` (détail dans [HISTORIQUE.md](HISTORIQUE.md)). Étape 24 en cours : T38 sur la branche `v1.3/t38`, T41 sur `v1.3/t41` (worktrees `.claude/worktrees/v13-t38` et `v13-t41`). Ensuite : étape 25.
 
 **Ce que T36 laisse à T39** (onglet « Raccourcis ») : `AudioView.shortcuts: ShortcutsView` (`app/view/shortcuts.rs` : `rows` dans l'ordre de `ShortcutLine::ALL`, chacune avec `line`, `shortcut`, `capturing`, `error` ; `unavailable: Option<InputError>` pour un refus d'écoute, à afficher avec le texte de F103) ; intentions `Intent::EditShortcut(ShortcutLine)` et `Intent::ClearShortcut(ShortcutLine)`, aujourd'hui acceptées par la page Audio : à déplacer vers le nouvel onglet ; `ShortcutLine::label()` et `Shortcut::label(KeyboardStyle)` ; saisie par `KeyCapture::Shortcut` et `Intent::CaptureMouse(MouseButton, Modifiers)`.
 
@@ -79,15 +79,6 @@ Ceux de la V1.2 (section suivante) s'appliquent, avec `SPEC-V1.3.md` comme péri
 - Une dépendance ajoutée au serveur, ou au client sans ligne dans [DECISIONS.md](DECISIONS.md).
 - Un comportement décidé dans `crates/client` (tri des serveurs actifs, choix du canal, son d'un événement, validité d'un raccourci) au lieu d'une fonction pure testée de `client-core`.
 - Un essai à la main déclaré fait : il va dans [ESSAIS.md](ESSAIS.md), section V1.3.
-
-### Étape 23 — Raccourcis et événements (2 agents)
-
-- [ ] **T37** — Bandeau et sons des événements. F134 à F138.
-  - **Fichiers** : `client-core/src/audio/cue.rs` et le mixage des sons, modèle de `client-core` (`moderation.rs`, `voice.rs`, `events.rs`, `identity.rs`, `share_events.rs`, et un module pour la fonction événement → son et bandeau), [ESSAIS.md](ESSAIS.md).
-  - **Contenu** : les textes du § 2 et les sons du § 3 de `SPEC-V1.3.md`, y compris les quatre sons de bascule (joués par l'intention, donc au clic comme au raccourci) ; « Casque coupé » joué en entier avant la coupure.
-  - **Sortie** : un test par ligne des tableaux du § 2 et du § 3 (cible et témoin), avec un vrai serveur pour expulsion, bannissement, déplacement, sortie et canal devenu réservé ; un test que tous les sons sont deux à deux différents ; un test « Sons d'interface » décoché et casque coupé. Essai à l'oreille dans [ESSAIS.md](ESSAIS.md) : les sons se distinguent.
-  - **Refusé si** : une allocation ou un verrou dans le rappel audio ; un bandeau ou un son pour un événement hors de mon canal vocal (hors ceux qui me visent).
-  - **Dépend de** : T34.
 
 ### Étape 24 — Icônes, fenêtre du partage (2 agents)
 

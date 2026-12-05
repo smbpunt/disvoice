@@ -408,3 +408,15 @@ Code sur la branche `proto/v1.2` (non fusionnée). Les exécutables Windows sont
   - Saisie invalide (modificateur seul, quatre modificateurs, touche inconnue) : la saisie attend toujours, sans texte. Échap annule, donc ne peut pas être choisi.
   - Un raccourci invalide dans `audio.json` fait rejeter tout le fichier (réglages audio par défaut), comme une touche de push-to-talk invalide avant.
 - **T36, limites connues** — Un push-to-talk posé sur un caractère de la couche Maj (« ! ») réagit aussi à la touche sans Maj. « Ctrl+Maj+1 » relu d'un fichier et « Ctrl+! » ne sont pas vus en conflit. Disposition de clavier changée en plein vocal : relue à la prochaine écoute. Cmd ou AltGr sur une touche hors lettres : non vérifié.
+- **T37, à valider par Bastien** — Choix faits là où `SPEC-V1.3.md` ne dit rien :
+  - « Casque coupé » : les voix se coupent dès la bascule, et le son « Casque coupé » joue seul, en entier (autre lecture possible de F137 : les voix continuent pendant le son).
+  - Hors du vocal, les sons qui me visent et ceux des bascules jouent seuls ; si deux arrivent presque ensemble, le premier gagne et le second est perdu (en vocal, le dernier remplace).
+  - Textes retirés : « Un admin a arrêté le partage de {pseudo} » montré aux spectateurs (ils n'ont plus que le son, § 3 : rien n'est affiché aux témoins) ; « Vous n'êtes plus admin de ce serveur », remplacé par le bandeau « … vous a retiré le rôle admin » ; le repli « un autre canal vocal » du bandeau « déplacé ».
+  - Déplacé dans un canal dont le nom n'est pas encore connu (invité d'un canal réservé) : le son tout de suite, le bandeau à la vue rafraîchie qui suit.
+  - Canal supprimé : « Départ » pour les témoins, rien pour celui qui y était.
+  - Bannissement lu à la connexion, sans session ouverte : ni bandeau ni son, la page hors ligne le dit.
+  - Clic sur le micro pendant que le casque est coupé : tout se rouvre (comme avant) avec « Micro rétabli ».
+  - Un admin qui se retire lui-même le rôle lit « Un admin … vous a retiré le rôle admin » : le serveur ne dit pas qui a agi. Un `role_changed` qui ne change pas mon rôle ne donne rien.
+  - Un admin rétrogradé qui partageait dans un canal où seuls les admins partagent lit le message « non autorisé » du partage, puis le bandeau du rôle.
+- **T37, ordre des messages** — Le modèle s'appuie sur l'ordre du serveur : `role_changed` puis `voice_left` (`restricted`) puis `view_refreshed` pour une rétrogradation (canal encore connu au départ → seul « retiré le rôle admin ») ; `layout_changed` avant l'éviction pour un canal devenu réservé ; `role_changed` avant l'`ack` du jeton admin.
+- **T37, sons** — 18 sons de 155 ms, mélodies dans `CueKind::melody` (`crates/client-core/src/audio/cue.rs`). « Sorti du vocal », « Déplacé (départ) » et « Départ » sont proches : à juger à l'oreille (essai T37).
