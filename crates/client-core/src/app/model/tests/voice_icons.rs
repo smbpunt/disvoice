@@ -126,7 +126,8 @@ fn participant_icons_are_shown_on_arrival() {
 fn participant_label_has_no_volume() {
     let mut harness = connected();
     harness.intent(Intent::OpenUser(user(BOB)));
-    harness.intent(Intent::Slide(Slider::UserVolume(user(BOB)), 250));
+    // Case 4 du volume de Bob : 50 % (indice de case depuis T41).
+    harness.intent(Intent::Slide(Slider::UserVolume(user(BOB)), 4));
     harness.intent(Intent::Cancel);
     let address = harness.model.slot(SERVER).unwrap().saved.address.clone();
     assert_ne!(
