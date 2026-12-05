@@ -8,8 +8,10 @@ Serveur vocal auto-hébergé, écrit en Rust : chacun héberge son serveur, comm
 ## Fonctionnalités
 
 - Canaux vocaux (Opus, WebRTC chiffré DTLS-SRTP) et canaux texte avec historique persistant.
-- Activation vocale ou push-to-talk, touche globale (clavier ou bouton de souris).
-- Partage d'écran ou de fenêtre avec le son, relayé et plafonné par le serveur (H.264).
+- Activation vocale ou push-to-talk, touche globale (clavier ou bouton de souris) ; raccourcis globaux pour couper ou rétablir le micro et le son.
+- Accueil qui résume les messages non lus et les mentions de tous vos serveurs.
+- Un son et un bandeau quand un admin agit sur vous (micro coupé, déplacé, expulsé…), un son quand cela arrive à quelqu'un de votre canal vocal ; micro et casque coupés visibles à côté de chaque participant.
+- Partage d'écran ou de fenêtre avec le son, relayé et plafonné par le serveur (H.264), regardé dans le client ou dans une fenêtre à part.
 - Réduction de bruit à trois niveaux, dont « Avancée » (DeepFilterNet), et « Tester mon micro ».
 - Pas de compte central : une identité locale par utilisateur (clés Ed25519), des membres et des admins par serveur.
 - Signalisation en WebSocket TLS, certificat auto-signé épinglé à la première connexion, comme SSH ; lien d'invitation `disvoice://` qui porte l'empreinte.
@@ -53,6 +55,8 @@ mkdir data
 docker compose up -d
 docker compose logs
 ```
+
+La 0.3 n'est pas encore publiée : l'image et les téléchargements sont en 0.2.0-beta.3. Un client 0.3 construit depuis les sources est refusé par ce serveur : construisez alors aussi le serveur depuis les sources (plus bas).
 
 Les logs donnent :
 
@@ -114,10 +118,11 @@ Depuis les sources, avec Rust 1.100 ou plus récent, `cmake`, `meson` et `ninja`
 cargo run --release -p disvoice-client
 ```
 
-- **Ajouter un serveur** : bouton « + », puis hôte, port (7443), pseudo et mot de passe éventuel ; ou un lien d'invitation, cliqué ou collé à la place de l'adresse.
+- **Ajouter un serveur** : bouton « + », puis hôte, port (7443), pseudo et mot de passe éventuel ; ou un lien d'invitation, cliqué ou collé à la place de l'adresse. Un mot de passe accepté est gardé en clair dans un fichier du client, et n'est plus demandé. Ce fichier est lisible par vous seul sous macOS ; sous Windows, ses droits ne sont pas restreints.
 - **Inviter** : menu sur le nom du serveur › « Copier le lien d'invitation ». Le lien contient l'adresse et l'empreinte du certificat, jamais de mot de passe.
 - **Devenir admin** : menu sur le nom du serveur › « Jeton admin ».
-- **Réglages** : engrenage du panneau utilisateur (audio, identité, journaux). Exportez votre identité pour la retrouver sur un autre poste.
+- **Réglages** : engrenage du panneau utilisateur (audio, raccourcis, identité, à propos). Exportez votre identité pour la retrouver sur un autre poste. « À propos » › « Exporter les journaux » écrit un `.zip` à joindre à un signalement de bug, sans clé ni mot de passe.
+- **Raccourcis** par défaut : « ⌘⇧M » (micro) et « ⌘⇧D » (son) sous macOS, « Ctrl+Maj+M » et « Ctrl+Maj+D » sous Windows. Ils ne marchent que pendant qu'on est en vocal.
 
 ### Systèmes
 
@@ -126,14 +131,14 @@ cargo run --release -p disvoice-client
 | Client, vocal, chat, regarder un partage | macOS 14 ou plus (essayé) ; macOS 11 à 13 : lancement non vérifié | Windows 10 et 11 (x86_64) |
 | Partager son écran | macOS 14 ou plus | Windows 10 (1903) ou plus ; pas sur une édition N sans le pack multimédia |
 | Son d'une application partagée | macOS 14 ou plus | Windows 11 seulement : sous Windows 10, le partage part sans son, et c'est affiché |
-| Touche de push-to-talk globale | oui, avec l'autorisation ci-dessous | oui (non essayé sur un vrai poste) |
+| Touche de push-to-talk et raccourcis globaux | oui, avec l'autorisation ci-dessous (raccourcis micro et son : non essayés dans l'application) | oui (non essayé sur un vrai poste) |
 
 Sur un système qui ne sait pas partager, le bouton « Partager » est grisé avec la raison ; le reste du client marche. Ce comportement n'a été essayé ni sous macOS 13 ou plus ancien, ni sur une édition N de Windows. Le client Linux n'est pas développé.
 
 ### Autorisations macOS
 
 - **Micro** : demandé à la première utilisation (vocal, ou réglages audio pour l'indicateur de niveau).
-- **Surveillance des saisies** (Réglages système › Confidentialité et sécurité) : seulement pour une touche du clavier en push-to-talk ; un bouton de souris n'en a pas besoin. Sans elle, le client l'explique, propose d'ouvrir les réglages, et l'activation vocale reste utilisable. L'accessibilité n'est pas demandée : la touche est écoutée sans être interceptée, le jeu la reçoit aussi.
+- **Surveillance des saisies** (Réglages système › Confidentialité et sécurité) : pour une touche du clavier en push-to-talk, et pour les raccourcis du micro et du son ; un bouton de souris n'en a pas besoin. Avec les raccourcis par défaut, elle est demandée à la première entrée en vocal, même en activation vocale (non vérifié). Sans elle, le client l'explique, propose d'ouvrir les réglages, et l'activation vocale reste utilisable. L'accessibilité n'est pas demandée : la touche est écoutée sans être interceptée, le jeu la reçoit aussi.
 - **Partage d'écran** : il passe par le sélecteur du système (macOS 14), qui ne devrait pas demander l'autorisation « Enregistrement de l'écran » pour la source choisie (non vérifié).
 
 Les binaires sont signés ad hoc : après une mise à jour du client, macOS peut redemander ces autorisations (non vérifié).
@@ -219,7 +224,7 @@ Les tests d'intégration démarrent de vrais serveurs sur des ports libres. Docu
 - Développé et testé sous macOS seulement. Le client Windows est compilé et testé sans matériel par la CI, jamais lancé sur un vrai poste.
 - Partage d'écran jamais essayé de bout en bout sur de vrais écrans : la chaîne est testée avec des sources et des codecs simulés, le relais avec des partages synthétiques (3 partages, 30 spectateurs, 0 perte de voix).
 - Qualité du son, annulation d'écho et latence réelle non mesurées. Le délai logiciel de bout en bout est de 66 à 68 ms, hors cartes son ; « Avancée » y ajoute 30 ms.
-- Rendu de l'interface non contrôlé visuellement. Sous macOS, les couleurs d'un partage regardé peuvent être légèrement décalées (conversion BT.601 au lieu de BT.709).
+- Rendu de l'interface non contrôlé visuellement. Les écrans de la 0.3 (accueil, icônes, raccourcis, « À propos », fenêtre du partage) n'ont jamais été affichés : seul leur comportement est testé, sans fenêtre. Sous macOS, les couleurs d'un partage regardé peuvent être légèrement décalées (conversion BT.601 au lieu de BT.709).
 - En changeant de partage regardé, une image de l'ancien peut s'afficher brièvement.
 - Le mode « Fluide » (60 images par seconde) n'est pas prouvé : la capture et le débit au-delà de 6 Mbit/s restent à mesurer.
 - Un client qui se connecte ne voit qu'un utilisateur est coupé par un admin que lorsque celui-ci rejoint un canal vocal.

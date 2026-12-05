@@ -282,6 +282,27 @@ Décisions marquées « à valider par Bastien » dans [DECISIONS.md](DECISIONS.
 
 Une séance, à faire après la V1.3 complète. Rien ici n'est vérifié.
 
+### Déroulé de la séance (T42)
+
+Les essais T35 à T41 ci-dessous, enchaînés dans un ordre pratique. Chaque étape renvoie aux essais par leur numéro ; T35 et T37 n'ont pas de numéros, leurs points sont cités « point n » dans l'ordre de leur liste. Rien n'est fait.
+
+**Matériel** : le Mac (macOS 14 ou plus, deux écrans pour T41) et un PC sous Windows 11 ; un jeu en plein écran sur chacun, dont un lancé en administrateur sous Windows ; un clavier QWERTY et un AZERTY (ou les deux dispositions du système) ; une souris à boutons latéraux ; un casque.
+
+**Comptes et serveurs** : un serveur sur le Mac, protégé par mot de passe, préparé comme au début de ce fichier (« Préparation », binaires du produit en version `0.3.0-beta.1`) ; deux comptes, Alice (admin) sur le Mac et Bob (membre) sur le PC ; un troisième client sur le Mac (`--data-dir`, membre) pour T37 et le troisième partage de T41.6, qui reste hors du vocal quand on essaie les raccourcis (deux clients du même Mac en vocal basculeraient ensemble) ; deux serveurs de plus pour T40 (un second lancé sur le Mac avec un autre `--data-dir` et d'autres ports, un troisième arrêté).
+
+1. **Mac, premier lancement, sans serveur** : T40.2 (accueil sans serveur), T40.1, puis les réglages : T39.1, T39.2, T39.5, T39.6, T39.8. T39 demande par ailleurs un client relié à deux serveurs : refaire T39.5 à T39.8 à l'étape 6, serveurs ajoutés.
+2. **Mac, mot de passe** : T35 points 1 et 2 (serveur protégé ajouté, relance sans demande, droits de `passwords.json`).
+3. **Mac, autorisation et raccourcis** (Alice seule en vocal) : T36.12 avant toute autorisation, puis T36.1 (accorder) ; T36.13 ensuite, en retirant l'autorisation dans Réglages système › Confidentialité et sécurité › Surveillance des saisies (après un refus, macOS ne redemande pas), puis la rendre ; T39.3, T39.4 ; T36.3, T36.4, T36.5, T36.14, T36.15, T36.16.
+4. **Deux postes** (Bob rejoint sur le PC, avec son mot de passe) : T36.2 et T36.7 (Bob écoute) ; T38.1 à T38.6 ; T36.6 (Alice nomme Bob admin, Bob coupe le micro d'Alice et le rétablit, Alice lui retire le rôle) ; T41.10 sur les curseurs hors partage (volume d'un utilisateur, volume des sons, gain, seuil).
+5. **Trois clients** (le troisième sur le Mac) : T37 points 1 à 5 (Alice agit sur Bob, puis sur le troisième client vu de Bob).
+6. **Accueil** : T40.3, T40.4, T40.5 (Alice écrit, Bob regarde l'accueil ; les serveurs de plus servent aux cartes et à « injoignable »), T40.7. Pour les six serveurs de T40.5, lancer trois serveurs de plus sur le Mac, chacun avec son `--config`, son `--data-dir` et d'autres ports dans `[network]` ; sinon la limite de cinq cartes reste couverte par les seuls tests `home_shows_five_cards_at_most` et `cards_need_an_unread_message_and_stop_at_five`.
+7. **Partage** (Alice partage, Bob regarde, puis l'inverse ; le troisième client partage pour T41.6) : T41.1 à T41.4, T41.6, T41.6b, T41.7, T41.9, T41.10 pour le volume du partage (panneau et fenêtre), T40.6, T40.8 ; puis T41.5 et T41.5b (relances).
+8. **Export** : T39.7 (après la séance, les journaux sont pleins).
+9. **Windows** (Bob) : T35 point 5 ; T36.8 à T36.11, T36.17, T36.18, T36.19 ; refaire sous Windows les étapes 1, 4, 6 et 7 pour T38, T39, T40 et T41 (chacun se fait « sous macOS, puis sous Windows »).
+10. **Fin** : T41.8 (écran débranché, relance) ; puis T35 point 3 (Alice change le mot de passe, Bob relance son client) et T35 point 4 (Bob retire le serveur, en dernier).
+
+Les résultats vont dans la case « Résultat » de chaque essai (T35 et T37 n'en ont pas : noter à la suite du point). Les choix « à valider par Bastien » de la V1.3 sont listés à la fin de ce §, avec leur détail dans [DECISIONS.md](DECISIONS.md), section « V1.3 — en cours de route ».
+
 ### T35 — mot de passe gardé
 
 - Ajouter un serveur protégé, quitter le client, le relancer : aucune demande de mot de passe.
@@ -382,3 +403,61 @@ Un client relié à deux serveurs, sous macOS puis sous Windows. Non fait.
 - **T39.6** — Le lien du dépôt s'ouvre dans le navigateur ; « Ouvrir le dossier » ouvre le dossier des données dans le Finder (l'Explorateur sous Windows). Résultat :
 - **T39.7** — « Exporter les journaux » : le sélecteur de dossier du système s'ouvre ; après choix, le chemin du zip s'affiche sous le bouton. Ouvrir le zip : `disvoice.log` (et `disvoice.log.1` s'il existe) et `resume.txt` (version, commit, date, système, architecture, périphériques, réglages audio, serveurs avec adresse, pseudo et état) ; ni clé d'identité ni mot de passe. Exporter vers un dossier en lecture seule : l'erreur s'affiche sous le bouton. Annuler le sélecteur : rien ne change. Résultat :
 - **T39.8** — Triple clic sur la version : la vue des journaux s'ouvre sous la page, rien ne l'annonçait ; le filtre et le suivi du fichier marchent comme avant. Fermer les réglages et les rouvrir : la vue est cachée. Résultat :
+
+### Choix à valider (V1.3)
+
+Décisions marquées « à valider par Bastien » dans [DECISIONS.md](DECISIONS.md), section « V1.3 — en cours de route ». Répondre « gardé » ou « à changer » pour chacune. Rien n'est validé.
+
+- **T34** — Celui qui sort d'un canal devenu réservé reçoit son propre `voice_left` (`restricted`), admin rétrogradé compris. Réponse :
+- **T34** — `set_self_voice` vers l'état déjà connu est accepté sans rien diffuser ; un déplacement par un admin garde l'état micro/casque. Réponse :
+- **T34** — Tous les rôles peuvent envoyer `set_self_voice`, depuis la seule session qui a rejoint le vocal, sans passer par les droits. Réponse :
+- **T34** — Un message d'admin qui porte `@pseudo` et `@tous` ne compte qu'en `@tous`. Réponse :
+- **T34** — Les raisons d'entrée et de sortie ne sont pas gardées dans l'état du client, seulement lues sur le message. Réponse :
+- **T34** — Un `join_voice` perdu dans une course (canal supprimé ou réservé entre-temps) ressort avec `deleted` ou `restricted`. Réponse :
+- **T35** — Seul le client graphique garde les mots de passe ; `disvoice-cli`, le MCP et le bot ne lisent ni n'écrivent `passwords.json`. Réponse :
+- **T35** — Un `passwords.json` illisible est remplacé à la prochaine écriture : ses autres entrées sont perdues. Réponse :
+- **T35** — Une entrée dont le serveur n'est plus dans `servers.json` n'est pas nettoyée, et resert si l'adresse est rajoutée. Réponse :
+- **T35** — `server_access_changed` vers « public », reçu en direct, efface le mot de passe gardé. Réponse :
+- **T35** — Un mot de passe gardé puis refusé est redemandé avec « Mot de passe du serveur incorrect ». Réponse :
+- **T35** — Mot de passe changé par un autre admin : rien ne bouge tant que la session vit ; l'ancien est refusé puis effacé à la reconnexion. Réponse :
+- **T36** — Les raccourcis ne sont écoutés qu'en vocal (ou onglet audio ouvert) : hors vocal, le raccourci ne fait rien alors que le bouton bascule. Réponse :
+- **T36** — Un raccourci bascule même sous une fenêtre modale du client, et ne fait rien pendant une saisie de touche. Réponse :
+- **T36** — Sous macOS, avec les raccourcis par défaut, « Surveillance des saisies » est demandée à la première entrée en vocal, même en activation vocale. Réponse :
+- **T36** — La touche de push-to-talk est prise pour tout raccourci sur la même touche ; un push-to-talk sur Ctrl ou Maj reste permis. Réponse :
+- **T36** — Libellés : « ⌃⌥⌘⇧ » sans séparateur sous macOS ; « Ctrl », « Alt », « Maj », « Win » séparés par « + » ailleurs. Réponse :
+- **T36** — Saisie invalide : la saisie attend toujours, sans texte ; Échap annule et ne peut pas être choisi. Réponse :
+- **T36** — Un raccourci invalide dans `audio.json` fait rejeter tout le fichier (réglages audio par défaut). Réponse :
+- **T37** — « Casque coupé » coupe les voix dès la bascule, et le son joue seul, en entier. Réponse :
+- **T37** — Hors du vocal, deux sons presque simultanés : le premier gagne, le second est perdu. Réponse :
+- **T37** — Textes retirés : « Un admin a arrêté le partage de {pseudo} », « Vous n'êtes plus admin de ce serveur », et le repli « un autre canal vocal ». Réponse :
+- **T37** — Déplacé dans un canal au nom encore inconnu : le son tout de suite, le bandeau à la vue rafraîchie. Réponse :
+- **T37** — Canal supprimé : « Départ » pour les témoins, rien pour celui qui y était. Réponse :
+- **T37** — Bannissement lu à la connexion : ni bandeau ni son, la page hors ligne le dit. Réponse :
+- **T37** — Clic sur le micro casque coupé : tout se rouvre avec « Micro rétabli ». Réponse :
+- **T37** — Un admin qui se retire lui-même le rôle lit « Un admin … vous a retiré le rôle admin ». Réponse :
+- **T37** — Admin rétrogradé qui partageait là où seuls les admins partagent : message « non autorisé » du partage, puis bandeau du rôle. Réponse :
+- **T38** — Micro coupé à la fois par l'utilisateur et par un admin : seul le micro barré rouge s'affiche. Réponse :
+- **T38** — Ma propre ligne de participant montre l'état renvoyé par le serveur, pas mes réglages locaux. Réponse :
+- **T38** — Icônes de 16 px dans les boutons du bas, 14 px à côté des noms. Réponse :
+- **T38** — `mute_button` recopie le style de `chip`, à factoriser plus tard. Réponse :
+- **T39** — Raccourci effacé : « Aucune » ; erreur d'export : « Export impossible : … », détail du système en anglais. Réponse :
+- **T39** — Intitulés de `resume.txt` ; raccourcis et touche de push-to-talk rangés dans les réglages audio. Réponse :
+- **T39** — « À propos » : commit et date sur une ligne, « inconnu » sans git, Windows sous la forme « 11 (26100) ». Réponse :
+- **T39** — Le nom du fichier exporté porte l'heure locale. Réponse :
+- **T39** — Journaux ouverts par le triple clic : ouverts d'un onglet à l'autre jusqu'à la sortie des réglages, repartis de la fin à chaque retour. Réponse :
+- **T39** — Refus d'écoute : l'onglet « Raccourcis » reprend le texte F103 même quand seuls les raccourcis micro et casque sont refusés. Réponse :
+- **T39** — Replier les réglages avancés arrête « Tester mon micro ». Réponse :
+- **T40** — Chiffres d'une carte avec les libellés du récap (« 3 Messages non lus »…) ; infobulle « Accueil ». Réponse :
+- **T40** — « {n} en vocal » me compte si je suis en vocal sur ce serveur. Réponse :
+- **T40** — Connecté = connexion établie et état reçu ; le reste est « injoignable ». Réponse :
+- **T40** — Retirer le serveur affiché ou importer une identité ramène à l'accueil ; un serveur ajouté s'ouvre directement. Réponse :
+- **T40** — Une carte dont tout a été lu entre-temps ouvre le serveur comme depuis la barre. Réponse :
+- **T40** — Une carte peut ouvrir le chat d'un canal vocal, sans rejoindre le vocal. Réponse :
+- **T40** — Sur l'accueil, une colonne de gauche garde la barre vocale, le partage émis, micro, casque et « Réglages », sans pseudo ni rôle. Réponse :
+- **T40** — Serveur arrêté au lancement : son motif se lit en cliquant dessus ; la fenêtre du mot de passe s'ouvre par-dessus l'accueil. Réponse :
+- **T41** — Curseurs : le minimum n'est plus sur aucune case ; « Volume des sons » passe à 10 cases ; cases du seuil de 4 dB. Réponse :
+- **T41** — Fenêtre du partage : 960 × 540 au centre à la première ouverture ; place reprise si 64 points restent sur son écran. Réponse :
+- **T41** — Place écrite à la fermeture de la fenêtre, pas pendant le glisser. Réponse :
+- **T41** — Fenêtre fermée par le système pendant le plein écran : le plein écran reste, Échap mène au panneau. Réponse :
+- **T41** — Les actions des fenêtres du partage passent même sous une fenêtre modale de la fenêtre principale. Réponse :
+- **T41** — Le panneau garde « Ne plus regarder » ; « Arrêter de regarder » seulement dans la fenêtre ; « Ouvrir dans une fenêtre » grisé en plein écran. Réponse :
