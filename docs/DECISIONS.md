@@ -420,3 +420,9 @@ Code sur la branche `proto/v1.2` (non fusionnée). Les exécutables Windows sont
   - Un admin rétrogradé qui partageait dans un canal où seuls les admins partagent lit le message « non autorisé » du partage, puis le bandeau du rôle.
 - **T37, ordre des messages** — Le modèle s'appuie sur l'ordre du serveur : `role_changed` puis `voice_left` (`restricted`) puis `view_refreshed` pour une rétrogradation (canal encore connu au départ → seul « retiré le rôle admin ») ; `layout_changed` avant l'éviction pour un canal devenu réservé ; `role_changed` avant l'`ack` du jeton admin.
 - **T37, sons** — 18 sons de 155 ms, mélodies dans `CueKind::melody` (`crates/client-core/src/audio/cue.rs`). « Sorti du vocal », « Déplacé (départ) » et « Départ » sont proches : à juger à l'oreille (essai T37).
+- **T38, à valider par Bastien** — Choix faits là où `SPEC-V1.3.md` ne dit rien :
+  - Micro coupé à la fois par l'utilisateur et par un admin : seul le micro barré rouge s'affiche.
+  - Ma propre ligne de participant montre mon état tel que le serveur me le renvoie, pas mes réglages locaux.
+  - Icônes de 16 px dans les boutons du bas, 14 px à côté des noms ; le bouton peut être un peu plus haut qu'avec le texte (essai T38.1).
+  - `mute_button` (`views/user_panel.rs`) recopie le style de `chip` (`views/controls.rs`) : à factoriser plus tard.
+- **T38, envoi de `self_voice`** — L'état choisi passe par un `watch` du gestionnaire, lu par chaque connexion. Un `set_self_voice` refusé est seulement journalisé. `VoiceSession::join` (ligne de commande, test de charge, tests du serveur) envoie toujours `open`. Aucune dépendance ajoutée.
