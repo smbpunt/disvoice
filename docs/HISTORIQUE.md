@@ -308,3 +308,16 @@ Règles des étapes à deux agents :
 ### Étape 21 — Recette V1.2 (1 agent)
 
 - [x] **T32** — Sur le modèle de T17 (après T33) : passe de bout en bout sur F99 à F129 et F01, F20, F23 ; table de traçabilité exigence → test dans une section « Recette V1.2 » de [RECETTE.md](RECETTE.md) ; chaque message du protocole a un test d'intégration ; non-régression des mesures V1.1 ; mesures nouvelles (critères de T18 à T22 refaits sur le produit, mémoire du client en partage, charge du serveur avec vidéo) ; essais à la main de [ESSAIS.md](ESSAIS.md) et de [RECETTE.md](RECETTE.md), avec Bastien pour Windows ; mise à jour de `README.md` (versions de système, débit sortant du serveur, autorisations macOS) et de `docs/PROTOCOL.md` (état d'implémentation).
+
+## V1.3 — tâches terminées
+
+### Étape 22 — Protocole et mot de passe (2 agents)
+
+- [x] **T35** — Mot de passe gardé. F130 à F133.
+  - **Fichiers** : `crates/client-core` (nouveau module des mots de passe, `servers/`, `server_list.rs` pour son commentaire, modèle des serveurs et de l'administration), [DECISIONS.md](DECISIONS.md).
+  - **Contenu** : lecture au lancement, envoi à l'authentification et aux reconnexions, effacement sur refus, sur retrait du serveur et quand l'instantané dit le serveur public, remplacement après `set_server_password` accepté.
+  - **Sortie** : tests contre un vrai serveur : relance du client sans saisie ; mot de passe changé par un admin → demande puis remplacement ; serveur retiré → entrée effacée ; serveur devenu public → entrée effacée. Tests : droits `0600` du fichier sous Unix ; `servers.json` et les journaux d'un parcours complet ne contiennent pas le mot de passe.
+  - **Refusé si** : un mot de passe refusé reste dans le fichier ; une écriture du fichier se fait dans une tâche Tokio sans `spawn_blocking`.
+  - **Dépend de** : rien.
+  - **Fait le 05/12/2026** : `client-core/src/passwords/` (fichier `passwords.json`, règle pure `effect`), `servers/passwords/` (événements d'une connexion → mot de passe, tâche d'écriture à part : la dernière image du fichier gagne, aucune attente d'écriture dans la lecture des événements), `link/online/pending.rs` (`set_server_password` accepté → nouveau mot de passe pour les reconnexions).
+  - **Tests** : F130 `kept_password_survives_relaunch_and_is_replaced_after_a_change`, `file_survives_save_and_load_and_is_private` ; F131 `only_a_password_refusal_forgets_it`, `a_refusal_survives_an_interrupted_read`, `unreadable_password_file_asks_again` ; F132 `kept_password_is_forgotten_when_public_or_removed`, `a_public_server_no_longer_receives_the_old_password`, `password_never_shown_by_debug_or_errors`, `connect_request_debug_hides_the_password` ; F133 `access_changes_and_own_changes_are_followed`, `a_refused_password_change_keeps_everything` ; import d'identité `kept_password_survives_an_identity_import`. Tests d'intégration dans `crates/client-core/tests/passwords.rs`.

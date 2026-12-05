@@ -277,3 +277,15 @@ Décisions marquées « à valider par Bastien » dans [DECISIONS.md](DECISIONS.
 - **T31** — Panneau du spectateur fixé à 520 px à droite. Réponse :
 - **T31** — Le module `app` de `client-core` dépend de la feature `share` ; `audio` sans `share` n'est plus une combinaison vérifiée. Réponse :
 - **T33** — Le p99 de l'aller-retour par le thread du réducteur (4,3 ms) dépasse les 4 ms du critère, qui ne porte que sur l'appel direct ; au-delà de 30 ms d'attente, « Standard » prend le relais. Réponse :
+
+## 7. V1.3
+
+Une séance, à faire après la V1.3 complète. Rien ici n'est vérifié.
+
+### T35 — mot de passe gardé
+
+- Ajouter un serveur protégé, quitter le client, le relancer : aucune demande de mot de passe.
+- Dans le dossier du client : `ls -l passwords.json` montre `-rw-------` (macOS) ; `servers.json` ne contient pas le mot de passe.
+- Un admin change le mot de passe ; relancer le client : « Mot de passe du serveur incorrect », saisie, connexion ; à la relance suivante, aucune demande.
+- Retirer le serveur : `passwords.json` n'a plus d'entrée pour lui.
+- Sous Windows : même parcours (les droits du fichier n'y sont pas restreints, comme pour la clé d'identité).

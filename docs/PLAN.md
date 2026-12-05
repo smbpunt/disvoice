@@ -40,7 +40,7 @@ La V1.3 est une version d'interface : pas de prototype, pas de changement audio,
 
 ### Reprise — état au 05/12/2026
 
-Rien n'est commencé. Commencer par l'étape 22.
+T35 est cochée et sur `main` (détail dans [HISTORIQUE.md](HISTORIQUE.md)). T34 est en cours sur la branche `v1.3/t34` (worktree `.claude/worktrees/v13-t34`). Ensuite : étape 23.
 
 ### Architecture V1.3
 
@@ -85,13 +85,6 @@ Ceux de la V1.2 (section suivante) s'appliquent, avec `SPEC-V1.3.md` comme péri
   - **Contenu** : la section « V1.3 — prévu » de `PROTOCOL.md`, reportée dans ses sections et retirée ; `PROTOCOL_VERSION` à 4. Le serveur garde `self_voice` par session vocale et le diffuse ; chaque sortie du vocal porte sa raison ; `UnreadCount` sépare `mentions` et `everyone_mentions`, dans l'instantané comme dans `view_refreshed`. L'état connu de `client-core` (`state/`) suit `self_voice`, les raisons et les deux compteurs, sans rien afficher.
   - **Sortie** : un test d'intégration contre un vrai serveur pour `set_self_voice`, `self_voice_changed`, chaque `VoiceJoinReason` et chaque `VoiceLeaveReason`, et les deux compteurs de mentions ; la table message → test pour la recette.
   - **Refusé si** : une raison de sortie n'a pas son test ; `set_self_voice` hors vocal n'est pas refusé ; l'ordre `voice_left` puis `user_disconnected` n'est pas testé pour l'expulsion et le bannissement ; le test de charge régresse.
-  - **Dépend de** : rien.
-
-- [ ] **T35** — Mot de passe gardé. F130 à F133.
-  - **Fichiers** : `crates/client-core` (nouveau module des mots de passe, `servers/`, `server_list.rs` pour son commentaire, modèle des serveurs et de l'administration), [DECISIONS.md](DECISIONS.md).
-  - **Contenu** : lecture au lancement, envoi à l'authentification et aux reconnexions, effacement sur refus, sur retrait du serveur et quand l'instantané dit le serveur public, remplacement après `set_server_password` accepté.
-  - **Sortie** : tests contre un vrai serveur : relance du client sans saisie ; mot de passe changé par un admin → demande puis remplacement ; serveur retiré → entrée effacée ; serveur devenu public → entrée effacée. Tests : droits `0600` du fichier sous Unix ; `servers.json` et les journaux d'un parcours complet ne contiennent pas le mot de passe.
-  - **Refusé si** : un mot de passe refusé reste dans le fichier ; une écriture du fichier se fait dans une tâche Tokio sans `spawn_blocking`.
   - **Dépend de** : rien.
 
 ### Étape 23 — Raccourcis et événements (2 agents)
