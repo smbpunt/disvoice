@@ -434,3 +434,13 @@ Code sur la branche `proto/v1.2` (non fusionnée). Les exécutables Windows sont
   - Les actions venues des fenêtres du partage (place, plein écran, « Ramener », « Arrêter de regarder », volume) passent même avec une fenêtre modale ouverte dans la fenêtre principale.
   - Le panneau garde « Ne plus regarder » ; « Arrêter de regarder » n'est que dans la fenêtre à part. En plein écran, « Ouvrir dans une fenêtre » est grisé, et la fenêtre à part dit « Quitter le plein écran ».
 - **T41, non vérifié** — Sous Windows, GPUI refuse des bornes dont le centre n'est pas sur l'écran demandé : une fenêtre à cheval sur deux écrans peut s'y rouvrir ailleurs. L'aller-retour exact de la taille sous macOS (cadre et contenu) est déduit des sources de GPUI 0.2.2 : essai T41.5.
+- **T40, à valider par Bastien** — Choix faits là où `SPEC-V1.3.md` ne dit rien :
+  - Chiffres d'une carte : les libellés du récap, sous la forme « 3 Messages non lus », « 1 Mentions personnelles », « 2 Mentions @tous ». Infobulle de l'icône : « Accueil ».
+  - « {n} en vocal » me compte si je suis en vocal sur ce serveur.
+  - Connecté = connexion établie et état reçu ; en connexion, en reconnexion ou arrêté = « injoignable ». Aucun serveur joignable : « Tout est lu » et « {n} serveur(s) injoignable(s) ».
+  - Retirer le serveur affiché, ou importer une identité, ramène à l'accueil. Un serveur ajouté par le formulaire ou une invitation s'ouvre directement.
+  - Une carte dont tout a été lu entre-temps ouvre le serveur comme depuis la barre, sans imposer de canal.
+  - Un canal vocal qui a des non-lus peut être le canal ouvert par une carte : son chat s'affiche, sans rejoindre le vocal.
+  - Sur l'accueil, une colonne de gauche garde la barre vocale, le partage émis, le micro, le casque et « Réglages », sans pseudo ni rôle (aucun serveur n'est affiché).
+  - Serveur arrêté au lancement (banni, mot de passe refusé) : son motif se lit en cliquant sur le serveur, plus d'emblée ; la fenêtre du mot de passe s'ouvre toujours par-dessus l'accueil.
+- **T40, hors des fichiers prévus** — `crates/client/src/root.rs` (une ligne : `sidebar::render` reçoit la vue entière), `views/user_panel.rs` et `views/channels.rs` (panneau du bas réutilisé sur l'accueil). Aucune dépendance ajoutée.
