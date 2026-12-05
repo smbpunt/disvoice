@@ -181,6 +181,10 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
+    # `screencapturekit` (via `apple-metal`) exige le SDK de macOS 26 ;
+    # le Xcode par défaut des runners macOS 15 est le 16.4.
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     strategy:
       fail-fast: true
       matrix:
