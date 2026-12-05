@@ -85,8 +85,22 @@ fn defaults_follow_the_system() {
     );
     assert_eq!(mac.mic, Some(shortcut("m", &[Command, Shift])));
     assert_eq!(pc.deafen, Some(shortcut("d", &[Control, Shift])));
-    let expected = if cfg!(target_os = "macos") { mac } else { pc };
+    let expected = match KeyboardStyle::current() {
+        KeyboardStyle::Mac => mac,
+        KeyboardStyle::Pc => pc,
+    };
     assert_eq!(Shortcuts::default(), expected);
+}
+
+/// Style de clavier : Mac sous macOS, PC ailleurs.
+#[test]
+fn the_keyboard_style_follows_the_system() {
+    let expected = if cfg!(target_os = "macos") {
+        KeyboardStyle::Mac
+    } else {
+        KeyboardStyle::Pc
+    };
+    assert_eq!(KeyboardStyle::current(), expected);
 }
 
 #[test]
@@ -145,25 +159,31 @@ fn a_shortcut_taken_by_another_line_is_refused() {
     assert_eq!(taken_by_ptt(&key("f14")), Some(deafen));
     assert_eq!(taken_by_ptt(&key("m")), Some(mic), "Ctrl+Maj+M");
     assert_eq!(taken_by_ptt(&key("k")), None);
-    // Push-to-talk sur Maj : pris par tout raccourci qui exige Maj, dans
-    // les deux sens.
-    assert_eq!(taken_by_ptt(&key("shift")), Some(mic));
-    assert_eq!(taken_by_ptt(&key("alt")), None);
-    let shift = key("shift");
-    assert_eq!(
-        taken_by(mic, &key("k"), ctrl_shift, Some(&shift), &shortcuts),
-        Some(ShortcutLine::PushToTalk)
-    );
-    assert_eq!(
-        taken_by(
-            mic,
-            &key("k"),
-            Modifiers::from_keys([Control]),
-            Some(&shift),
-            &shortcuts
-        ),
-        None
-    );
+    // Push-to-talk sur un modificateur : jamais en conflit avec un
+    // raccourci qui l'exige, dans les deux sens, sur les deux jeux de
+    // défauts.
+    for style in [KeyboardStyle::Mac, KeyboardStyle::Pc] {
+        let defaults = Shortcuts::defaults(style);
+        for modifier in ["ctrl", "shift", "cmd"] {
+            let ptt = key(modifier);
+            assert_eq!(
+                taken_by(
+                    ShortcutLine::PushToTalk,
+                    &ptt,
+                    Modifiers::NONE,
+                    None,
+                    &defaults
+                ),
+                None,
+                "{modifier}"
+            );
+            assert_eq!(
+                taken_by(mic, &key("k"), ctrl_shift, Some(&ptt), &defaults),
+                None,
+                "{modifier}"
+            );
+        }
+    }
     assert_eq!(
         taken_message(mic),
         "Déjà utilisé par « Couper ou rétablir le micro »"
