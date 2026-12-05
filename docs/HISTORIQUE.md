@@ -313,6 +313,28 @@ Règles des étapes à deux agents :
 
 ### Étape 22 — Protocole et mot de passe (2 agents)
 
+- [x] **T34** — Protocole 4 et serveur. F140 (transport), F136 (raisons), F152.
+  - **Fichiers** : `crates/protocol`, `crates/server`, `docs/PROTOCOL.md` ; dans `crates/client-core`, `crates/client-cli`, MCP et bot, seulement les corrections mécaniques (nouveaux champs reçus et gardés dans l'état connu, `join_voice` qui envoie `self_voice: "open"` en attendant T38).
+  - **Contenu** : la section « V1.3 — prévu » de `PROTOCOL.md`, reportée dans ses sections et retirée ; `PROTOCOL_VERSION` à 4. Le serveur garde `self_voice` par session vocale et le diffuse ; chaque sortie du vocal porte sa raison ; `UnreadCount` sépare `mentions` et `everyone_mentions`, dans l'instantané comme dans `view_refreshed`. L'état connu de `client-core` (`state/`) suit `self_voice`, les raisons et les deux compteurs, sans rien afficher.
+  - **Sortie** : un test d'intégration contre un vrai serveur pour `set_self_voice`, `self_voice_changed`, chaque `VoiceJoinReason` et chaque `VoiceLeaveReason`, et les deux compteurs de mentions ; la table message → test pour la recette.
+  - **Refusé si** : une raison de sortie n'a pas son test ; `set_self_voice` hors vocal n'est pas refusé ; l'ordre `voice_left` puis `user_disconnected` n'est pas testé pour l'expulsion et le bannissement ; le test de charge régresse.
+  - **Dépend de** : rien.
+  - **Fait le 05/12/2026** : `crates/protocol` (`SelfVoice`, `VoiceJoinReason`, `VoiceLeaveReason`, `set_self_voice`, `self_voice_changed`, `UnreadCount.everyone_mentions`, version 4) ; serveur : `self_voice` gardé avec la place (`voice/presence.rs`), raisons portées par `SeatChange` et `Eviction` (`voice/orders.rs`), `moderation::expel` (vocal d'abord, puis déconnexion), portée `Scope::Departure` (le partant reçoit son départ une seule fois), non-lus séparés en SQLite et en mémoire ; `client-core` : `state/` suit `self_voice` et les deux compteurs, `join_voice` envoie `open` en attendant T38.
+  - **Table message du protocole 4 → test d'intégration** (pour T42), fichiers de `crates/server/tests/` :
+
+    | Message / champ | Test |
+    | --- | --- |
+    | `join_voice.self_voice`, `voice_joined.self_voice`, `VoiceState.self_voice` (`welcome`), `set_self_voice`, `self_voice_changed` | `self_voice.rs::self_voice_is_known_on_arrival_and_followed_live` |
+    | `set_self_voice` hors vocal → `invalid_state` | `self_voice.rs::set_self_voice_outside_voice_is_refused` |
+    | `self_voice_changed` filtré par la visibilité, `VoiceState.self_voice` (`view_refreshed`) | `self_voice.rs::self_voice_follows_channel_visibility` |
+    | `joined`, `left`, `disconnected` | `voice_reasons.rs::joining_leaving_and_disconnecting_carry_their_reasons` |
+    | `moved` (arrivée et départ), `removed` | `voice_reasons.rs::moved_and_removed_users_carry_their_reasons` |
+    | `restricted` | `voice_reasons.rs::losing_access_to_the_channel_is_restricted` |
+    | `kicked`, `banned`, ordre `voice_left` puis `user_disconnected` | `voice_admin.rs::kicked_or_banned_users_leave_voice` |
+    | `deleted` | `voice_admin.rs::deleting_an_occupied_voice_channel_empties_it` |
+    | `UnreadCount.mentions` / `everyone_mentions` (`welcome`, `view_refreshed`) | `unread.rs::personal_and_everyone_mentions_are_counted_apart` |
+  - **Test de charge** (audio seul, 50 clients, 30 s, binaires `--release`, machine chargée : `uptime` 4,71 avant et 5,57 après) : 0 perte sur 337 500 trames, relais médiane 0,25 ms, p95 0,46 ms, max 4,13 ms, mémoire du serveur 44,3 Mio au pic. Avec vidéo (`--screen`) : non mesuré. À refaire machine au repos en T42.
+
 - [x] **T35** — Mot de passe gardé. F130 à F133.
   - **Fichiers** : `crates/client-core` (nouveau module des mots de passe, `servers/`, `server_list.rs` pour son commentaire, modèle des serveurs et de l'administration), [DECISIONS.md](DECISIONS.md).
   - **Contenu** : lecture au lancement, envoi à l'authentification et aux reconnexions, effacement sur refus, sur retrait du serveur et quand l'instantané dit le serveur public, remplacement après `set_server_password` accepté.
