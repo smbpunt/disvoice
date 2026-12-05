@@ -35,6 +35,7 @@ use crate::identity::{Identity, IdentityError};
 use crate::known_servers::{KnownServers, KnownServersError};
 use crate::logs::LogTail;
 use crate::media::ShareSupport;
+use crate::passwords::SavedPasswords;
 use crate::server_list::{ServerList, ServerListError};
 use crate::servers::{ManagerOptions, RequestError, ServerId, ServerManager};
 use audio::{AudioDriver, AudioEvent, AudioReport};
@@ -151,6 +152,7 @@ struct Loaded {
     identity: Identity,
     known: KnownServers,
     saved: ServerList,
+    passwords: SavedPasswords,
     prefs: AudioPrefs,
     /// Réglages audio illisibles, remplacés par ceux par défaut.
     prefs_error: Option<String>,
@@ -167,8 +169,9 @@ pub(crate) async fn launch_with(
         .await
         .map_err(|_| LaunchError::Interrupted)??;
     let identity = Arc::new(loaded.identity);
-    let (manager, voice) =
+    let (mut manager, voice) =
         ServerManager::new(Arc::clone(&identity), loaded.known, config.manager.clone());
+    manager.keep_passwords(loaded.passwords);
     let mut model = AppModel::new(loaded.saved, config.zone);
     if let Some(backend) = config.share.clone() {
         model.set_share_support(share_support(backend).await?, true);
@@ -216,7 +219,8 @@ async fn share_support(backend: ShareBackend) -> Result<ShareSupport, LaunchErro
 }
 
 /// Lit les fichiers du client (appel bloquant) ; des réglages audio
-/// illisibles sont remplacés par les valeurs par défaut, avec l'erreur.
+/// illisibles sont remplacés par les valeurs par défaut, avec l'erreur, et
+/// des mots de passe illisibles par aucun (ils seront redemandés).
 fn load_files(dir: &std::path::Path) -> Result<Loaded, LaunchError> {
     let (identity, _) = Identity::load_or_create(dir)?;
     let (prefs, prefs_error) = match AudioPrefs::load(dir) {
@@ -227,8 +231,18 @@ fn load_files(dir: &std::path::Path) -> Result<Loaded, LaunchError> {
         identity,
         known: KnownServers::load(dir)?,
         saved: ServerList::load(dir)?,
+        passwords: load_passwords(dir),
         prefs,
         prefs_error,
+    })
+}
+
+/// Mots de passe gardés (F130) ; un fichier illisible n'empêche pas le
+/// lancement : les mots de passe seront redemandés. Appel bloquant.
+pub(super) fn load_passwords(dir: &std::path::Path) -> SavedPasswords {
+    SavedPasswords::load(dir).unwrap_or_else(|error| {
+        tracing::warn!("{error}");
+        SavedPasswords::empty(dir)
     })
 }
 

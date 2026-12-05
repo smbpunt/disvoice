@@ -31,8 +31,9 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 
 type Ws = WebSocketStream<TlsStream<TcpStream>>;
 
-/// Ce que l'utilisateur saisit pour se connecter (F01).
-#[derive(Debug, Clone)]
+/// Ce que l'utilisateur saisit pour se connecter (F01). Son `Debug` ne
+/// montre pas le mot de passe (F132).
+#[derive(Clone)]
 pub struct ConnectRequest {
     /// Hôte et port.
     pub address: ServerAddress,
@@ -40,6 +41,17 @@ pub struct ConnectRequest {
     pub nickname: Nickname,
     /// Mot de passe serveur, si le serveur en demande un.
     pub password: Option<ServerPassword>,
+}
+
+impl std::fmt::Debug for ConnectRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let password = self.password.as_ref().map(|_| "…");
+        f.debug_struct("ConnectRequest")
+            .field("address", &self.address)
+            .field("nickname", &self.nickname)
+            .field("password", &password)
+            .finish()
+    }
 }
 
 /// Échec de connexion.

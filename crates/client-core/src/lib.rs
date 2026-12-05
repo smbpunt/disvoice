@@ -40,6 +40,7 @@ mod known_servers;
 mod logs;
 #[cfg(feature = "share")]
 pub mod media;
+mod passwords;
 mod requests;
 mod server_list;
 mod servers;

@@ -1,12 +1,11 @@
 //! Serveurs ajoutés par l'utilisateur (F01, F05), dans l'ordre de la barre
 //! latérale, gardés d'un lancement à l'autre.
 //!
-//! Le mot de passe serveur n'est jamais écrit sur le disque : il ne sert
-//! qu'à l'authentification, le gestionnaire de serveurs le garde en mémoire
-//! pour les reconnexions, et l'interface le redemande au lancement quand le
-//! serveur répond `wrong_password`. Un fichier en clair dans le dossier du
-//! client ne protégerait rien de plus qu'une saisie, et exposerait un secret
-//! partagé par tous les membres du serveur.
+//! Le mot de passe serveur n'est jamais écrit dans ce fichier. Depuis la
+//! V1.3, un mot de passe accepté est gardé à part, dans `passwords.json`,
+//! lisible par le seul propriétaire (module `passwords`, F130 à F132) : ce
+//! fichier-ci reste lisible par tous et peut être copié ou partagé sans
+//! secret.
 
 use std::path::Path;
 

@@ -1,6 +1,7 @@
 //! Relance d'une connexion arrêtée, à la demande de l'utilisateur : après
 //! une expulsion, avec un nouveau mot de passe, ou après avoir accepté le
-//! nouveau certificat d'un serveur (alerte d'empreinte, comme SSH).
+//! nouveau certificat d'un serveur (alerte d'empreinte, comme SSH) ;
+//! épinglage du certificat à la première connexion.
 
 use disvoice_protocol::ServerPassword;
 
@@ -8,6 +9,7 @@ use super::events::{RequestError, ServerId};
 use super::link;
 use super::policy::ConnectionStatus;
 use super::{ServerManager, StopReason};
+use crate::address::ServerAddress;
 use crate::fingerprint::Fingerprint;
 
 impl ServerManager {
@@ -18,7 +20,8 @@ impl ServerManager {
     }
 
     /// Relance la connexion avec un autre mot de passe (le serveur avait
-    /// répondu `wrong_password`). Le mot de passe reste en mémoire.
+    /// répondu `wrong_password`). Le mot de passe reste en mémoire, et il
+    /// est gardé dès que le serveur l'accepte (F131).
     pub async fn reconnect_with_password(
         &mut self,
         id: ServerId,
@@ -79,5 +82,24 @@ impl ServerManager {
         self.voice.lost(id);
         self.publish_active();
         Ok(())
+    }
+
+    /// Épingle le certificat d'un serveur à sa première connexion.
+    pub(super) async fn pin(&mut self, address: &ServerAddress, fingerprint: Fingerprint) {
+        if self.known.pinned(address).is_some() {
+            return;
+        }
+        self.known.trust(address, fingerprint);
+        self.save_known(address).await;
+    }
+
+    /// Enregistre les empreintes épinglées, hors de la tâche asynchrone.
+    pub(super) async fn save_known(&self, address: &ServerAddress) {
+        let snapshot = self.known.clone();
+        match tokio::task::spawn_blocking(move || snapshot.save()).await {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => tracing::warn!("empreinte de {address} non enregistrée : {error}"),
+            Err(error) => tracing::warn!("empreinte de {address} non enregistrée : {error}"),
+        }
     }
 }
