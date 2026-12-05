@@ -328,3 +328,14 @@ Trois clients (un admin, deux membres), « Sons d'interface » coché, volume pa
 - « Casque coupé » s'entend en entier, puis plus rien ; casque coupé, aucun autre son.
 - « Sons d'interface » décoché : aucun son, les bandeaux restent.
 - Hors du vocal, le son d'une action qui me vise sort sur la sortie choisie, sans ouvrir le micro.
+
+### T38 — icônes et état micro/casque
+
+Deux clients sur le même serveur (Alice, admin, et Bob), sous macOS puis sous Windows. Non fait.
+
+- **T38.1** — Panneau du bas : micro et casque sont des icônes sans texte, nettes (Retina et écran 100 %), de la taille des autres boutons du panneau ; le survol montre l'infobulle d'avant (« Couper le micro », « Couper le casque »…). Résultat :
+- **T38.2** — Micro coupé : icône barrée sur fond rouge. Casque coupé : les deux icônes barrées, les deux fonds rouges. Rouvert : icônes normales, fond d'origine. Résultat :
+- **T38.3** — Alice coupe le micro de Bob : chez Bob, icône barrée, bouton grisé et sans effet, infobulle « Micro coupé par un admin ». Résultat :
+- **T38.4** — Chez Alice, à droite du nom de Bob : micro barré gris quand Bob coupe son micro ; casque barré gris (sans micro gris) quand il coupe son casque ; micro barré rouge quand Alice le coupe, à côté du casque gris si son casque est coupé. Plus de texte « micro coupé ». Résultat :
+- **T38.5** — Bob coupe son micro avant de rejoindre le salon : Alice voit le micro gris dès son arrivée. Bob bascule au raccourci : même mise à jour qu'au clic. Résultat :
+- **T38.6** — Volume de Bob réglé à 60 % dans sa fiche : le pourcentage ne s'affiche plus à côté de son nom ; la fiche le montre toujours. Résultat :

@@ -1,19 +1,22 @@
 //! Panneau en bas de la colonne des canaux : canal vocal actif et état de
 //! la liaison (F07), raccrocher, partage d'écran (« Partager » F117, F129 ;
 //! indicateur permanent et « Arrêter » F122, F124, F125), micro et casque
-//! (F21), et l'engrenage de la page de réglages (F61).
+//! en icônes (F21, F139), et l'engrenage de la page de réglages (F61).
 
 use disvoice_client_core::app::{
     AppView, ControlsView, Intent, SendingView, ServerView, ShareIntent, ShareView, VoiceBarView,
-    VoiceLinkView,
+    VoiceIcon, VoiceLinkView,
 };
-use gpui::{Div, IntoElement, ParentElement as _, SharedString, Styled as _, div, rgb};
+use gpui::{
+    Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString, Styled as _, div,
+    px, rgb, svg,
+};
 
 use super::Ctx;
 use super::controls::{chip, danger_chip};
 use super::widgets::{caption, error_text};
-use crate::theme;
 use crate::tooltip::Tooltip;
+use crate::{icons, theme};
 use gpui::StatefulInteractiveElement as _;
 
 /// Panneau complet.
@@ -113,7 +116,7 @@ fn sending_bar(sending: &SendingView, ctx: &Ctx) -> Div {
         ))
 }
 
-/// Pseudo et rôle, boutons micro et casque (F21).
+/// Pseudo et rôle, boutons micro et casque (F21, F139).
 fn identity_row(server: &ServerView, controls: &ControlsView, ctx: &Ctx) -> Div {
     div()
         .flex()
@@ -138,17 +141,17 @@ fn identity_row(server: &ServerView, controls: &ControlsView, ctx: &Ctx) -> Div 
             div()
                 .flex()
                 .gap_1()
-                .child(mute_chip(
+                .child(mute_button(
                     "mic",
-                    "Micro",
+                    controls.mic_icon,
                     controls.mic_muted,
                     &controls.mic_hint,
                     (!controls.server_muted).then_some(Intent::ToggleMic),
                     ctx,
                 ))
-                .child(mute_chip(
+                .child(mute_button(
                     "deafen",
-                    "Casque",
+                    controls.deafen_icon,
                     controls.deafened,
                     &controls.deafen_hint,
                     Some(Intent::ToggleDeafen),
@@ -158,22 +161,39 @@ fn identity_row(server: &ServerView, controls: &ControlsView, ctx: &Ctx) -> Div 
         )
 }
 
-/// Bouton micro ou casque : rouge quand il est coupé, inactif sans
-/// `intent` (micro coupé par un admin).
-fn mute_chip(
+/// Bouton micro ou casque (F139) : une icône sans texte, sur le fond et
+/// avec les marges des autres boutons du panneau ; fond rouge quand il est
+/// coupé, inactif sans `intent` (micro coupé par un admin).
+fn mute_button(
     id: &'static str,
-    label: &'static str,
+    icon: VoiceIcon,
     muted: bool,
     hint: &str,
     intent: Option<Intent>,
     ctx: &Ctx,
 ) -> impl IntoElement {
-    let on_click = intent.map(|intent| ctx.intents.on_click(intent));
-    let button = chip(id, label, false, on_click);
-    let button = if muted {
-        button.bg(rgb(theme::DANGER))
-    } else {
-        button
+    let button = div()
+        .id(id)
+        .px_2()
+        .py(px(2.))
+        .rounded_md()
+        .bg(rgb(if muted {
+            theme::DANGER
+        } else {
+            theme::HOVER_BG
+        }))
+        .child(
+            svg()
+                .path(icons::path(icon))
+                .size(px(16.))
+                .text_color(rgb(theme::TEXT)),
+        );
+    let button = match intent {
+        Some(intent) => button
+            .cursor_pointer()
+            .hover(|style| style.opacity(0.85))
+            .on_click(ctx.intents.on_click(intent)),
+        None => button.opacity(0.4),
     };
     button.tooltip(Tooltip::text(hint.to_owned()))
 }

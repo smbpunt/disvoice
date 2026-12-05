@@ -16,6 +16,7 @@ mod shortcuts;
 mod sidebar;
 mod types;
 mod voice;
+mod voice_types;
 
 pub use modal_types::{
     AddServerView, FingerprintView, InviteView, ModalView, PasswordView, RemoveServerView,
@@ -37,6 +38,7 @@ pub use types::{
     ServerItem, ServerMenuItem, ServerView, SuggestionView, TextSegment, VoiceBarView,
     VoiceLinkView,
 };
+pub use voice_types::{IconTone, ParticipantIcon, VoiceIcon};
 
 use disvoice_protocol::{ChannelId, Role};
 

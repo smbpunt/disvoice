@@ -144,7 +144,8 @@ impl AppModel {
             | ServerMessage::VoiceLeft { .. }
             | ServerMessage::VoiceMoved { .. }
             | ServerMessage::ServerMuteChanged { .. }
-            // Suivi par l'état du serveur, sans rien afficher (T38).
+            // Suivi par l'état du serveur, montré par les icônes des
+            // participants (F140).
             | ServerMessage::SelfVoiceChanged { .. }
             | ServerMessage::SdpOffer { .. }
             | ServerMessage::SdpAnswer { .. }

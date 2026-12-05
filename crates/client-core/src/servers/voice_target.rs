@@ -1,9 +1,25 @@
 //! Un seul canal vocal actif à la fois, tous serveurs confondus (F07).
 //! Logique pure : dit quel serveur quitter quand on en rejoint un autre.
+//! Avec, côté gestionnaire, l'état micro/casque choisi, commun à tous les
+//! serveurs (F140).
 
-use disvoice_protocol::ChannelId;
+use disvoice_protocol::{ChannelId, SelfVoice};
 
+use super::ServerManager;
 use super::events::ServerId;
+
+impl ServerManager {
+    /// Micro et casque choisis (F140), `open` au départ : envoyés dans
+    /// chaque `join_voice`, reconnexion comprise, et par `set_self_voice`
+    /// au serveur où l'on est assis dès qu'ils changent.
+    pub fn set_self_voice(&self, state: SelfVoice) {
+        self.self_voice.send_if_modified(|current| {
+            let changed = *current != state;
+            *current = state;
+            changed
+        });
+    }
+}
 
 /// Canal vocal où l'utilisateur veut être, s'il y en a un.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

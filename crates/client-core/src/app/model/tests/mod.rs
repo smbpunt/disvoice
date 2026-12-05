@@ -19,6 +19,7 @@ mod share_picker;
 mod share_watch;
 mod shortcuts;
 mod voice;
+mod voice_icons;
 
 use std::collections::HashMap;
 

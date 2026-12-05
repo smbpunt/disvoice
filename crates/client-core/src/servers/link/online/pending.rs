@@ -1,6 +1,6 @@
 //! Requêtes envoyées dont la connexion attend la réponse : requêtes du
-//! gestionnaire (dont `set_server_password`, F133), `join_voice` et
-//! signalisation vocale.
+//! gestionnaire (dont `set_server_password`, F133), `join_voice`,
+//! `set_self_voice` (F140) et signalisation vocale.
 
 use disvoice_protocol::{ChannelId, ClientMessage, ErrorCode, RequestId, ServerPassword};
 use tokio::sync::oneshot;
@@ -23,6 +23,9 @@ pub(super) enum Pending {
     Join(ChannelId),
     /// Signalisation (offre, réponse SDP, départ) : seul un refus compte.
     Signal,
+    /// `set_self_voice` (F140) : un refus (sorti du vocal entre-temps) est
+    /// sans suite, l'état repart dans le prochain `join_voice`.
+    SelfVoice,
 }
 
 impl Pending {
@@ -40,6 +43,16 @@ impl Pending {
             Self::Caller(reply)
         }
     }
+
+    /// Un refus du serveur fait-il rouvrir la session vocale ? Oui pour la
+    /// signalisation ; non pour `set_self_voice`, refusé seulement si l'on
+    /// a quitté le vocal entre-temps : journalisé, sans suite.
+    fn refusal_reopens_voice(&self) -> bool {
+        match self {
+            Self::Signal => true,
+            Self::SelfVoice | Self::Caller(_) | Self::PasswordSet { .. } | Self::Join(_) => false,
+        }
+    }
 }
 
 impl Online<'_> {
@@ -50,7 +63,7 @@ impl Online<'_> {
         result: Result<(), ErrorCode>,
     ) -> Result<(), ConnectionError> {
         match (self.pending.remove(&request_id), result) {
-            (None, _) | (Some(Pending::Signal), Ok(())) => Ok(()),
+            (None, _) | (Some(Pending::Signal | Pending::SelfVoice), Ok(())) => Ok(()),
             (Some(Pending::Caller(reply)), result) => {
                 let _ = reply.send(result.map_err(RequestError::Rejected));
                 Ok(())
@@ -67,11 +80,28 @@ impl Online<'_> {
                 self.join_refused(channel, error).await;
                 Ok(())
             }
-            (Some(Pending::Signal), Err(error)) => {
-                tracing::debug!("signalisation vocale refusée : {error:?}");
-                self.voice_lost().await;
+            (Some(pending @ (Pending::Signal | Pending::SelfVoice)), Err(error)) => {
+                if pending.refusal_reopens_voice() {
+                    tracing::debug!("signalisation vocale refusée : {error:?}");
+                    self.voice_lost().await;
+                } else {
+                    tracing::debug!("état micro/casque refusé : {error:?}");
+                }
                 Ok(())
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Un `set_self_voice` refusé ne touche pas à la session vocale ; une
+    /// signalisation refusée la rouvre.
+    #[test]
+    fn a_refused_self_voice_has_no_follow_up() {
+        assert!(!Pending::SelfVoice.refusal_reopens_voice());
+        assert!(Pending::Signal.refusal_reopens_voice());
     }
 }

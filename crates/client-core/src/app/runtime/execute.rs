@@ -22,10 +22,16 @@ use crate::server_list::{SavedServer, ServerList};
 use crate::servers::{RequestError, ServerId, ServerManager};
 
 impl Engine {
-    /// Exécute les effets dans l'ordre, puis ceux qu'ils entraînent.
+    /// Exécute les effets dans l'ordre, puis ceux qu'ils entraînent. Avant
+    /// chacun, le gestionnaire (même tout juste remplacé) reprend mon état
+    /// micro/casque, pour `join_voice` et `set_self_voice` (F140).
     pub(super) async fn execute(&mut self, commands: Vec<Command>) {
         let mut queue = VecDeque::from(commands);
-        while let Some(command) = queue.pop_front() {
+        loop {
+            self.manager.set_self_voice(self.model.self_voice());
+            let Some(command) = queue.pop_front() else {
+                break;
+            };
             queue.extend(self.execute_one(command).await);
         }
     }

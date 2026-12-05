@@ -15,6 +15,7 @@
 
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod icons;
 mod intents;
 mod keys;
 mod root;
@@ -83,7 +84,8 @@ fn main() -> anyhow::Result<()> {
     }
     let log_file = disvoice_client_core::log_file(&data_dir);
     let (runtime, handle) = start_engine(data_dir)?;
-    let app = Application::new();
+    // Icônes embarquées dans le binaire, jamais lues sur le disque (F139).
+    let app = Application::new().with_assets(icons::Assets);
     app.on_open_urls(move |opened| {
         for link in opened {
             let _ = links.send(Received::Link(link));

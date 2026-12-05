@@ -12,6 +12,7 @@ mod moderation;
 #[cfg(feature = "deepfilter")]
 mod noise;
 mod push_to_talk;
+mod self_voice;
 mod share;
 mod share_faults;
 mod shortcuts;

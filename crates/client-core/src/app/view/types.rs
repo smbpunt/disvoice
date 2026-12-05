@@ -5,6 +5,7 @@ use disvoice_protocol::{ChannelId, MessageId, UserId};
 
 use super::super::intent::{AdminIntent, Field, Intent};
 use super::modal_types::ModalView;
+use super::voice_types::{ParticipantIcon, VoiceIcon};
 use crate::servers::ServerId;
 
 /// Écran complet.
@@ -75,6 +76,11 @@ pub struct ControlsView {
     pub mic_hint: String,
     /// Infobulle du bouton casque.
     pub deafen_hint: String,
+    /// Icône du bouton micro (F139) : barrée dès que le micro est coupé,
+    /// par le casque ou par un admin compris.
+    pub mic_icon: VoiceIcon,
+    /// Icône du bouton casque (F139).
+    pub deafen_icon: VoiceIcon,
 }
 
 /// Participant d'un canal vocal (F12, F25).
@@ -90,10 +96,11 @@ pub struct ParticipantView {
     pub server_muted: bool,
     /// L'utilisateur lui-même.
     pub me: bool,
-    /// Volume local s'il n'est pas de 100 % (F24).
-    pub volume: Option<String>,
-    /// Texte affiché : pseudo, « (vous) » ou volume local.
+    /// Texte affiché : pseudo, suivi de « (vous) » pour soi (F141 : jamais
+    /// le volume local).
     pub label: String,
+    /// État micro/casque à droite du nom, dans l'ordre d'affichage (F140).
+    pub icons: Vec<ParticipantIcon>,
 }
 
 /// État de connexion résumé, pour une pastille de couleur.
