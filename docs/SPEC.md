@@ -450,7 +450,7 @@ La V1.4 s'ajoute à la V1.3 et porte sur l'identité visuelle, la navigation et 
 
 - **F186** — L'onglet « Apparence » propose « Langue » : « Système » (par défaut), « Français » ou « English ». Avec « Système », le client prend le français si la langue du système est le français, l'anglais dans tous les autres cas. Le choix s'applique tout de suite, sans relancer, et il est gardé.
 - **F187** — Tout texte de l'interface vient des catalogues de traduction, un par langue. Une clé absente d'une langue empêche la construction, et un test échoue si un texte d'interface est écrit hors des catalogues.
-- **F188** — Les erreurs et raisons envoyées par le serveur (codes) et les erreurs du client affichées à l'utilisateur sont traduites par le client. Nombres, pluriels, dates et heures suivent la langue (« 21 h 40 », « 9:40 PM »).
+- **F188** — Les erreurs et raisons envoyées par le serveur (codes) et les erreurs du client affichées à l'utilisateur sont traduites par le client. Nombres, pluriels, dates et heures suivent la langue. Les heures déjà affichées gardent leur forme en français (« 27/11/2026 21:40 ») et prennent la forme américaine en anglais (« 11/27/2026 9:40 PM ») ; « 21 h 40 » ne vaut que pour la phrase de la dernière visite (F167).
 - **F189** — Le bot, le MCP, `disvoice-cli`, les journaux et l'export de débogage ne sont pas traduits ; les messages du bot dans le chat restent en français.
 
 ### Rôles (V1.4)
