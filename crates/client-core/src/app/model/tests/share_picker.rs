@@ -9,7 +9,7 @@ use crate::app::command::ShareCommand;
 use crate::app::intent::{Intent, ShareIntent};
 use crate::app::model::ShareEvent;
 use crate::app::view::PickerStageView;
-use crate::media::{Definition, PickError, Smoothness, SourceKey, SourceOption};
+use crate::media::{Definition, PickError, Smoothness, SourceKey, SourceOption, SourceTitle};
 use crate::servers::{ServerEventKind, VoiceStatus};
 
 /// Fenêtre listée par le sélecteur du client.
@@ -17,7 +17,7 @@ fn window(key: u64, title: &str) -> SourceOption {
     SourceOption {
         key: SourceKey(key),
         kind: ShareSource::Window,
-        title: title.into(),
+        title: SourceTitle::Window(title.into()),
         process: Some("notes.exe".into()),
         minimized: true,
     }

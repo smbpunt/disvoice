@@ -87,6 +87,44 @@ impl SettingsLabel {
     }
 }
 
+/// Libellé de la page de réglages hors des onglets : colonne des
+/// onglets, fiche d'un utilisateur, journaux (F61, F64, F147).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SettingsPageLabel {
+    /// Titre de la colonne des onglets, en capitales.
+    Title,
+    /// Bouton qui ferme la page de réglages.
+    CloseWithEscape,
+    /// Bouton qui ouvre les réglages du système (F103).
+    OpenSystemSettings,
+    /// Fiche de l'utilisateur lui-même, sans volume (F24).
+    OwnCard,
+    /// Bouton qui efface un raccourci (F143).
+    ClearShortcut,
+    /// Titre de la vue des journaux (F64).
+    LogsTitle,
+    /// Explication de la vue des journaux.
+    LogsHint,
+    /// Bouton qui copie les journaux.
+    CopyLogs,
+    /// Bouton qui ouvre le fichier des journaux.
+    OpenLogFile,
+    /// Aucune ligne de journal à montrer.
+    NoLogLine,
+    /// Bouton qui ouvre le dossier des données (F147).
+    OpenDataDir,
+}
+
+impl SettingsPageLabel {
+    /// Texte dans la langue demandée.
+    pub fn text(self, lang: Lang) -> &'static str {
+        match lang {
+            Lang::Fr => fr::settings::page(self),
+            Lang::En => en::settings::page(self),
+        }
+    }
+}
+
 /// Fichier du client qui n'a pas pu être écrit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SavedFile {
@@ -123,6 +161,8 @@ pub enum SettingsText {
     LogsUnreadable(String),
     /// Lecture des journaux interrompue.
     LogsInterrupted(String),
+    /// Touche du push-to-talk, en toutes lettres (F100).
+    PushToTalkKey(String),
 }
 
 impl SettingsText {

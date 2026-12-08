@@ -13,5 +13,15 @@ pub(crate) fn label(label: AudioLabel) -> &'static str {
         AudioLabel::Noise(NoiseReduction::Advanced) => "Advanced",
         #[cfg(feature = "deepfilter")]
         AudioLabel::AdvancedCaveat => "“Advanced” filters noise better, but may add latency.",
+        AudioLabel::ActivationTitle => "ACTIVATION MODE",
+        AudioLabel::NoiseReductionTitle => "NOISE REDUCTION",
+        AudioLabel::EchoCancellation => "Echo cancellation",
+        AudioLabel::InterfaceSounds => "Interface sounds",
+        AudioLabel::LevelHint => "Speak: the bar turns green above the threshold (white line).",
+        AudioLabel::LevelUnavailable => "Mic level unavailable (audio engine stopped).",
+        AudioLabel::MicTestTitle => "TEST MY MIC",
+        AudioLabel::SearchingDevices => "Looking for devices…",
+        AudioLabel::InputDevices => "Mic",
+        AudioLabel::OutputDevices => "Output",
     }
 }

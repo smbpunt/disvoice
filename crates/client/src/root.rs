@@ -165,6 +165,7 @@ impl Render for Root {
         }
         let view = Arc::clone(&self.view);
         let ctx = Ctx {
+            lang: view.lang,
             intents: &self.intents,
             inputs: &self.inputs,
             messages_scroll: &self.messages_scroll,

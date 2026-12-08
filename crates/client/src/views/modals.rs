@@ -12,6 +12,8 @@ use gpui::{
     SharedString, Styled as _, div, px, rgb, rgba,
 };
 
+use disvoice_client_core::i18n::{CommonLabel, DialogLabel, Lang, ServersLabel, ServersText};
+
 use super::widgets::{ButtonKind, button, caption, error_text};
 use super::{Ctx, admin, identity, settings};
 use crate::theme;
@@ -85,87 +87,104 @@ pub(crate) fn buttons() -> Div {
 
 fn add_server(form: &AddServerView, ctx: &Ctx, cx: &App) -> Div {
     let confirm = (!form.busy).then(|| ctx.intents.on_click(Intent::ConfirmAddServer));
-    let label = if form.busy { "Connexion…" } else { "Ajouter" };
-    card("Ajouter un serveur")
+    let label = if form.busy {
+        DialogLabel::Connecting
+    } else {
+        DialogLabel::Add
+    };
+    card(ServersLabel::AddServer.text(ctx.lang))
         .children(error_text(form.error.as_ref()))
         .child(
             div()
                 .flex()
                 .gap_2()
                 .child(div().flex_1().child(labeled(
-                    "Hôte",
+                    DialogLabel::Host.text(ctx.lang),
                     ctx.input(Field::Host, cx),
                     form.host_error.as_ref(),
                 )))
                 .child(div().w(px(110.)).child(labeled(
-                    "Port",
+                    DialogLabel::Port.text(ctx.lang),
                     ctx.input(Field::Port, cx),
                     form.port_error.as_ref(),
                 ))),
         )
         .child(labeled(
-            "Pseudo",
+            DialogLabel::Nickname.text(ctx.lang),
             ctx.input(Field::Nickname, cx),
             form.nickname_error.as_ref(),
         ))
         .child(labeled(
-            "Mot de passe du serveur (si besoin)",
+            DialogLabel::OptionalPassword.text(ctx.lang),
             ctx.input(Field::Password, cx),
             form.password_error.as_ref(),
         ))
-        .children(form.invite.as_ref().map(|invite| {
-            div()
-                .flex()
-                .flex_col()
-                .gap_3()
-                .child(fingerprint_line(
-                    "Serveur du lien d'invitation",
-                    &invite.server,
-                ))
-                .child(fingerprint_line(
-                    "Empreinte du lien d'invitation",
-                    &invite.fingerprint,
-                ))
-        }))
+        .children(
+            form.invite
+                .as_ref()
+                .map(|invite| invite_lines(&invite.server, &invite.fingerprint, ctx.lang)),
+        )
         .child(
             buttons()
                 .child(button(
                     "cancel-add",
-                    "Annuler",
+                    CommonLabel::Cancel.text(ctx.lang),
                     ButtonKind::Secondary,
                     Some(ctx.intents.on_click(Intent::Cancel)),
                 ))
-                .child(button("confirm-add", label, ButtonKind::Primary, confirm)),
+                .child(button(
+                    "confirm-add",
+                    label.text(ctx.lang),
+                    ButtonKind::Primary,
+                    confirm,
+                )),
         )
 }
 
+/// Serveur et empreinte donnés par un lien d'invitation (F105).
+fn invite_lines(server: &str, fingerprint: &str, lang: Lang) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap_3()
+        .child(fingerprint_line(
+            DialogLabel::InviteServer.text(lang),
+            server,
+        ))
+        .child(fingerprint_line(
+            DialogLabel::InviteFingerprint.text(lang),
+            fingerprint,
+        ))
+}
+
 fn fingerprint(alert: &FingerprintView, ctx: &Ctx) -> Div {
-    card("Attention : le certificat du serveur a changé")
+    let lang = ctx.lang;
+    card(DialogLabel::CertificateChanged.text(lang))
         .child(
             div()
                 .text_sm()
                 .whitespace_normal()
-                .child(SharedString::from(format!(
-                    "Le certificat présenté par {} n'est pas celui mémorisé à la première \
-                 connexion. Le serveur a peut-être été réinstallé, ou quelqu'un se fait \
-                 passer pour lui. Vérifiez l'empreinte auprès de l'admin du serveur \
-                 (elle est affichée dans ses logs) avant de lui faire confiance.",
-                    alert.address
-                ))),
+                .child(ServersText::CertificateChanged(alert.address.clone()).text(lang)),
         )
-        .child(fingerprint_line("Empreinte mémorisée", &alert.expected))
-        .child(fingerprint_line("Empreinte présentée", &alert.presented))
+        .child(fingerprint_line(
+            DialogLabel::StoredFingerprint.text(lang),
+            &alert.expected,
+        ))
+        .child(fingerprint_line(
+            DialogLabel::PresentedFingerprint.text(lang),
+            &alert.presented,
+        ))
         .child(
             buttons()
                 .child(button(
                     "reject-certificate",
-                    "Refuser",
+                    DialogLabel::Reject.text(lang),
                     ButtonKind::Primary,
                     Some(ctx.intents.on_click(Intent::RejectCertificate)),
                 ))
                 .child(button(
                     "trust-certificate",
-                    "Faire confiance au nouveau certificat",
+                    DialogLabel::TrustCertificate.text(lang),
                     ButtonKind::Danger,
                     Some(ctx.intents.on_click(Intent::TrustCertificate)),
                 )),
@@ -175,24 +194,25 @@ fn fingerprint(alert: &FingerprintView, ctx: &Ctx) -> Div {
 /// Lien d'invitation dont l'empreinte contredit celle déjà mémorisée
 /// (F107) : l'empreinte connue est gardée, le lien n'a rien changé.
 fn invite_mismatch(alert: &FingerprintView, ctx: &Ctx) -> Div {
-    card("Attention : le lien d'invitation ne correspond pas")
+    let lang = ctx.lang;
+    card(DialogLabel::InviteMismatch.text(lang))
         .child(
             div()
                 .text_sm()
                 .whitespace_normal()
-                .child(SharedString::from(format!(
-                    "Le lien d'invitation pour {} porte une autre empreinte que celle \
-                 mémorisée pour ce serveur. Le lien est peut-être ancien, ou falsifié. \
-                 L'empreinte mémorisée est gardée ; vérifiez auprès de l'admin du \
-                 serveur.",
-                    alert.address
-                ))),
+                .child(ServersText::InviteMismatch(alert.address.clone()).text(lang)),
         )
-        .child(fingerprint_line("Empreinte mémorisée", &alert.expected))
-        .child(fingerprint_line("Empreinte du lien", &alert.presented))
+        .child(fingerprint_line(
+            DialogLabel::StoredFingerprint.text(lang),
+            &alert.expected,
+        ))
+        .child(fingerprint_line(
+            DialogLabel::LinkFingerprint.text(lang),
+            &alert.presented,
+        ))
         .child(buttons().child(button(
             "keep-fingerprint",
-            "Garder l'empreinte mémorisée",
+            DialogLabel::KeepFingerprint.text(lang),
             ButtonKind::Primary,
             Some(ctx.intents.on_click(Intent::Cancel)),
         )))
@@ -217,7 +237,7 @@ fn fingerprint_line(label: &str, value: &str) -> Div {
 }
 
 fn password(prompt: &PasswordView, ctx: &Ctx, cx: &App) -> Div {
-    card("Mot de passe du serveur")
+    card(DialogLabel::PasswordTitle.text(ctx.lang))
         .child(caption(prompt.address.clone()))
         .child(
             div()
@@ -226,7 +246,7 @@ fn password(prompt: &PasswordView, ctx: &Ctx, cx: &App) -> Div {
                 .child(SharedString::from(prompt.reason.clone())),
         )
         .child(labeled(
-            "Mot de passe",
+            DialogLabel::Password.text(ctx.lang),
             ctx.input(Field::PromptPassword, cx),
             prompt.error.as_ref(),
         ))
@@ -234,13 +254,13 @@ fn password(prompt: &PasswordView, ctx: &Ctx, cx: &App) -> Div {
             buttons()
                 .child(button(
                     "cancel-password",
-                    "Plus tard",
+                    DialogLabel::Later.text(ctx.lang),
                     ButtonKind::Secondary,
                     Some(ctx.intents.on_click(Intent::Cancel)),
                 ))
                 .child(button(
                     "confirm-password",
-                    "Se connecter",
+                    DialogLabel::SignIn.text(ctx.lang),
                     ButtonKind::Primary,
                     Some(ctx.intents.on_click(Intent::ConfirmPassword)),
                 )),
@@ -249,7 +269,7 @@ fn password(prompt: &PasswordView, ctx: &Ctx, cx: &App) -> Div {
 
 /// Confirmation avant de retirer un serveur (F70).
 fn remove_server(confirm: &RemoveServerView, ctx: &Ctx) -> Div {
-    card("Retirer le serveur")
+    card(DialogLabel::RemoveServerTitle.text(ctx.lang))
         .child(
             div()
                 .text_sm()
@@ -260,13 +280,13 @@ fn remove_server(confirm: &RemoveServerView, ctx: &Ctx) -> Div {
             buttons()
                 .child(button(
                     "cancel-remove",
-                    "Annuler",
+                    CommonLabel::Cancel.text(ctx.lang),
                     ButtonKind::Secondary,
                     Some(ctx.intents.on_click(Intent::Cancel)),
                 ))
                 .child(button(
                     "confirm-remove",
-                    "Retirer",
+                    CommonLabel::Remove.text(ctx.lang),
                     ButtonKind::Danger,
                     Some(ctx.intents.on_click(Intent::ConfirmRemoveServer)),
                 )),

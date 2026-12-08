@@ -16,5 +16,14 @@ pub(crate) fn text(text: &ChatText) -> String {
         ChatText::EditedMessageDeleted => "The message being edited was deleted".into(),
         ChatText::EditPlaceholder => "Edit the message (Esc to cancel)".to_owned(),
         ChatText::WritePlaceholder(channel) => format!("Message #{channel}"),
+        ChatText::NoChannel => "No channels on this server".to_owned(),
+        ChatText::VoiceChannelChat => "Voice channel chat".to_owned(),
+        ChatText::ChatLink => "chat".to_owned(),
+        ChatText::LoadOlder => "Load earlier messages".to_owned(),
+        ChatText::Loading => "Loading…".to_owned(),
+        ChatText::ChannelStart(channel) => format!("Start of channel {channel}"),
+        ChatText::Offline => "Not connected: you can't send messages right now".to_owned(),
+        ChatText::EditingHint => "Editing a message — Enter to save, Esc to cancel".to_owned(),
+        ChatText::Edited => "(edited)".to_owned(),
     }
 }

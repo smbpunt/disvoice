@@ -85,6 +85,44 @@ pub enum AdminLabel {
     GiveRole(Role),
     /// Durée de bannissement proposée.
     BanChoice(BanChoice),
+    /// Onglet des canaux.
+    ChannelsTab,
+    /// Onglet des membres.
+    MembersTab,
+    /// Onglet du serveur.
+    ServerTab,
+    /// Champ du nom du serveur.
+    ServerName,
+    /// Bouton qui renomme le serveur.
+    RenameServer,
+    /// Champ du nouveau mot de passe.
+    NewPassword,
+    /// Bouton qui retire le mot de passe.
+    MakePublic,
+    /// Bouton qui change le mot de passe.
+    SetPassword,
+    /// Titre des catégories, en capitales.
+    Categories,
+    /// Titre des canaux, en capitales.
+    Channels,
+    /// Canal à placer dans la catégorie suivante.
+    NextCategory,
+    /// Nouveau canal textuel.
+    TextKind,
+    /// Nouveau canal vocal.
+    VoiceKind,
+    /// Catégorie du nouveau canal, en capitales.
+    ParentCategory,
+    /// Titre des membres en ligne, en capitales.
+    Online,
+    /// Bouton qui expulse un membre.
+    KickButton,
+    /// Bouton qui ouvre le bannissement d'un membre.
+    StartBan,
+    /// Bouton qui confirme le bannissement.
+    ConfirmBan,
+    /// Champ de la durée, en capitales.
+    DurationHint,
 }
 
 impl AdminLabel {
@@ -113,6 +151,10 @@ pub enum AdminText {
     ConfirmDeleteChannel(String),
     /// Confirmation avant d'expulser ce membre.
     ConfirmKick(String),
+    /// Titre du menu, avec le nom du serveur.
+    Title(String),
+    /// Titre du bannissement de ce membre.
+    BanWho(String),
 }
 
 impl AdminText {

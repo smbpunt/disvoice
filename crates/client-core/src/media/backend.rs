@@ -99,13 +99,37 @@ pub struct SourceOption {
     pub key: SourceKey,
     /// Écran entier ou fenêtre.
     pub kind: ShareSource,
-    /// Libellé : nom de l'écran ou titre de la fenêtre.
-    pub title: String,
+    /// Nom de l'écran ou titre de la fenêtre.
+    pub title: SourceTitle,
     /// Exécutable de la fenêtre, s'il est connu.
     pub process: Option<String>,
     /// Fenêtre réduite : sa capture ne montre rien tant qu'elle n'est pas
     /// restaurée.
     pub minimized: bool,
+}
+
+/// Nom d'une source du sélecteur. Un écran est décrit par des données, et
+/// son libellé se forme dans la langue affichée (F187) ; une fenêtre garde
+/// le titre que lui donne le système.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SourceTitle {
+    /// Écran entier.
+    Screen(ScreenName),
+    /// Fenêtre, avec son titre.
+    Window(String),
+}
+
+/// Ce qui nomme un écran dans le sélecteur.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScreenName {
+    /// Rang dans la liste : 1 pour le principal, puis de gauche à droite.
+    pub rank: usize,
+    /// Écran principal du système.
+    pub primary: bool,
+    /// Largeur, en pixels.
+    pub width: u32,
+    /// Hauteur, en pixels.
+    pub height: u32,
 }
 
 /// Rappel du choix d'une source, appelé une fois, depuis n'importe quel fil.

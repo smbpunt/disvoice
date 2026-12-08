@@ -7,6 +7,7 @@ use disvoice_protocol::UserId;
 use super::super::model::share_viewer::ViewerPlace;
 use super::super::viewer_window::WindowPlacement;
 use super::panel_types::SliderView;
+use crate::i18n::Lang;
 use crate::servers::ServerId;
 
 /// Partage d'écran, hors de la liste des canaux.
@@ -132,4 +133,7 @@ pub struct ViewerView {
     /// à passer à [`crate::app::viewer_window_placement`] avec les écrans
     /// branchés. Ne change pas pendant qu'elle bouge.
     pub window: Option<WindowPlacement>,
+    /// Langue affichée, pour les textes que les fenêtres du partage
+    /// demandent elles-mêmes aux catalogues (F187).
+    pub lang: Lang,
 }

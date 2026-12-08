@@ -292,11 +292,6 @@ impl ShortcutLine {
         Self::Toggle(ShortcutAction::ToggleDeafen),
     ];
 
-    /// Nom de la ligne, en français ; l'interface prend [`Self::text`].
-    pub fn label(self) -> &'static str {
-        self.text(Lang::Fr)
-    }
-
     /// Nom de la ligne dans la langue de l'interface.
     pub fn text(self, lang: Lang) -> &'static str {
         InputLabel::Line(self).text(lang)

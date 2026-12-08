@@ -14,7 +14,7 @@ use super::share_types::{
 };
 use super::voice::nickname;
 use crate::i18n::{Lang, ShareLabel, ShareText};
-use crate::media::{ShareSupport, SourceOption};
+use crate::media::{ShareSupport, SourceOption, SourceTitle};
 use crate::servers::ServerId;
 use crate::state::ServerState;
 
@@ -127,7 +127,10 @@ fn source_item((index, source): (usize, &SourceOption), lang: Lang) -> SourceIte
     };
     SourceItemView {
         index,
-        title: source.title.clone(),
+        title: match &source.title {
+            SourceTitle::Screen(screen) => ShareText::Screen(*screen).text(lang),
+            SourceTitle::Window(title) => title.clone(),
+        },
         detail: format!("{kind}{}{minimized}", process.unwrap_or_default()),
     }
 }
@@ -178,6 +181,7 @@ fn viewer(model: &AppModel, states: &dyn ServerStates) -> Option<ViewerView> {
             .window_open()
             .then(|| ShareText::OpenInWindow(name).text(lang)),
         window: model.prefs.viewer_window.clone(),
+        lang,
     })
 }
 

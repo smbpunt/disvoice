@@ -18,6 +18,7 @@ mod alerts;
 mod audio;
 #[cfg(feature = "share")]
 mod chat;
+mod common;
 #[cfg(feature = "share")]
 mod connection;
 mod en;
@@ -26,6 +27,7 @@ mod errors;
 #[cfg(feature = "share")]
 mod format;
 mod fr;
+mod identity;
 mod input;
 #[cfg(feature = "share")]
 mod servers;
@@ -50,6 +52,7 @@ pub use alerts::AlertText;
 pub use audio::AudioLabel;
 #[cfg(feature = "share")]
 pub use chat::ChatText;
+pub use common::CommonLabel;
 #[cfg(feature = "share")]
 pub use connection::ConnectionText;
 #[cfg(feature = "share")]
@@ -58,13 +61,14 @@ pub(crate) use errors::ErrorText;
 pub use format::FormatText;
 #[cfg(feature = "share")]
 pub(crate) use format::percent;
+pub use identity::{IdentityLabel, IdentityText};
 pub use input::{InputLabel, InputText, NamedKey};
 #[cfg(feature = "share")]
-pub use servers::{ServersLabel, ServersText};
+pub use servers::{DialogLabel, HomeLabel, ServersLabel, ServersText};
 #[cfg(feature = "share")]
-pub use settings::{SavedFile, SettingsLabel, SettingsText};
+pub use settings::{SavedFile, SettingsLabel, SettingsPageLabel, SettingsText};
 #[cfg(feature = "share")]
-pub use share::{ShareLabel, ShareText};
+pub use share::{ShareLabel, ShareText, ViewerLabel};
 pub use translated::Translated;
 #[cfg(feature = "share")]
 pub use voice::{VoiceLabel, VoiceText};

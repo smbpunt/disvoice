@@ -9,10 +9,12 @@ pub(super) mod alerts;
 pub(super) mod audio;
 #[cfg(feature = "share")]
 pub(super) mod chat;
+pub(super) mod common;
 #[cfg(feature = "share")]
 pub(super) mod connection;
 #[cfg(feature = "share")]
 pub(super) mod format;
+pub(super) mod identity;
 pub(super) mod input;
 #[cfg(feature = "share")]
 pub(super) mod servers;

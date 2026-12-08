@@ -6,6 +6,7 @@
 use std::path::PathBuf;
 
 use disvoice_client_core::app::{AboutView, ExportStatus, ExportView, Intent, SettingsTab};
+use disvoice_client_core::i18n::{Lang, SettingsPageLabel};
 use gpui::{
     App, ClickEvent, Div, InteractiveElement as _, ParentElement as _, PathPromptOptions,
     SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, rgb,
@@ -19,7 +20,7 @@ use crate::theme;
 
 /// Contenu de l'onglet, et les journaux dessous s'ils sont ouverts.
 pub(crate) fn render(about: &AboutView, ctx: &Ctx) -> Div {
-    section(SettingsTab::About.label())
+    section(SettingsTab::About.text(ctx.lang))
         .child(title(about, ctx))
         .child(text(format!("{} · {}", about.commit, about.built_at)))
         .child(
@@ -35,7 +36,7 @@ pub(crate) fn render(about: &AboutView, ctx: &Ctx) -> Div {
                 )),
         )
         .child(text(about.system.clone()))
-        .child(data_dir(about.data_dir.clone()))
+        .child(data_dir(about.data_dir.clone(), ctx.lang))
         .child(export(&about.export, ctx))
         .children(about.logs.as_ref().map(|view| logs::render(view, ctx)))
 }
@@ -64,7 +65,7 @@ fn text(value: String) -> Div {
 }
 
 /// Dossier des données du client et « Ouvrir le dossier ».
-fn data_dir(path: PathBuf) -> Div {
+fn data_dir(path: PathBuf, lang: Lang) -> Div {
     div()
         .flex()
         .items_center()
@@ -76,7 +77,7 @@ fn data_dir(path: PathBuf) -> Div {
         )
         .child(button(
             "about-open-dir",
-            "Ouvrir le dossier",
+            SettingsPageLabel::OpenDataDir.text(lang),
             ButtonKind::Secondary,
             Some(move |_: &ClickEvent, _: &mut Window, cx: &mut App| cx.open_with_system(&path)),
         ))

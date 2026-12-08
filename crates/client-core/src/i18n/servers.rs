@@ -35,6 +35,16 @@ pub enum ServersLabel {
     Role(Role),
     /// Entrée du menu du serveur (F65).
     MenuItem(ServerMenuItem),
+    /// Accueil (F150).
+    Home,
+    /// Bouton et fenêtre d'ajout d'un serveur (F01).
+    AddServer,
+    /// Reconnexion à un serveur hors ligne.
+    Retry,
+    /// Retrait d'un serveur hors ligne (F70).
+    RemoveThisServer,
+    /// Bulle du nom du serveur, qui ouvre son menu (F65).
+    ServerMenu,
 }
 
 impl ServersLabel {
@@ -43,6 +53,98 @@ impl ServersLabel {
         match lang {
             Lang::Fr => fr::servers::label(self),
             Lang::En => en::servers::label(self),
+        }
+    }
+}
+
+/// Libellé de l'accueil (F150, F151, F153) et de l'écran sans serveur.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HomeLabel {
+    /// Aucun serveur dans la liste : titre.
+    NoServer,
+    /// Aucun serveur dans la liste : marche à suivre.
+    NoServerHint,
+    /// Titre du récap de l'accueil (F151).
+    ToRead,
+    /// Rien à lire.
+    AllRead,
+    /// Chiffre : serveurs actifs.
+    ActiveServers,
+    /// Chiffre : messages non lus.
+    UnreadMessages,
+    /// Chiffre : mentions de tout le serveur.
+    EveryoneMentions,
+    /// Chiffre : mentions personnelles.
+    PersonalMentions,
+    /// Titre des cartes de l'accueil (F153).
+    MostActive,
+}
+
+impl HomeLabel {
+    /// Texte dans la langue demandée.
+    pub fn text(self, lang: Lang) -> &'static str {
+        match lang {
+            Lang::Fr => fr::servers::home(self),
+            Lang::En => en::servers::home(self),
+        }
+    }
+}
+
+/// Libellé des fenêtres sur un serveur : ajout (F01), certificat changé
+/// (F07), lien contredit (F107), mot de passe redemandé (F66), retrait
+/// (F70).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DialogLabel {
+    /// Ajout en cours.
+    Connecting,
+    /// Bouton d'ajout.
+    Add,
+    /// Champ de l'hôte.
+    Host,
+    /// Champ du port.
+    Port,
+    /// Champ du pseudo.
+    Nickname,
+    /// Champ du mot de passe, à l'ajout (F02).
+    OptionalPassword,
+    /// Serveur donné par un lien d'invitation (F105).
+    InviteServer,
+    /// Empreinte donnée par un lien d'invitation.
+    InviteFingerprint,
+    /// Titre de l'alerte d'empreinte (F07).
+    CertificateChanged,
+    /// Empreinte gardée à la première connexion.
+    StoredFingerprint,
+    /// Empreinte présentée par le serveur.
+    PresentedFingerprint,
+    /// Refus du nouveau certificat.
+    Reject,
+    /// Acceptation du nouveau certificat.
+    TrustCertificate,
+    /// Titre de l'alerte de lien contredit (F107).
+    InviteMismatch,
+    /// Empreinte du lien contredit.
+    LinkFingerprint,
+    /// Bouton qui garde l'empreinte connue.
+    KeepFingerprint,
+    /// Titre du mot de passe redemandé (F66).
+    PasswordTitle,
+    /// Champ du mot de passe redemandé.
+    Password,
+    /// Remet le mot de passe à plus tard.
+    Later,
+    /// Connexion avec le mot de passe saisi.
+    SignIn,
+    /// Titre de la confirmation du retrait (F70).
+    RemoveServerTitle,
+}
+
+impl DialogLabel {
+    /// Texte dans la langue demandée.
+    pub fn text(self, lang: Lang) -> &'static str {
+        match lang {
+            Lang::Fr => fr::servers::dialog(self),
+            Lang::En => en::servers::dialog(self),
         }
     }
 }
@@ -60,6 +162,10 @@ pub enum ServersText {
     InVoice(usize),
     /// Question avant de retirer ce serveur (F70).
     ConfirmRemoval(String),
+    /// Certificat changé pour cette adresse (F07).
+    CertificateChanged(String),
+    /// Lien d'invitation contredit pour cette adresse (F107).
+    InviteMismatch(String),
 }
 
 impl ServersText {

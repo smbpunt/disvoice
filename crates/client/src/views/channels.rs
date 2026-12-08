@@ -10,6 +10,9 @@ use disvoice_client_core::app::{
     AppView, ChannelGroup, ChannelItem, ChannelKindView, IconTone, Intent, ParticipantIcon,
     ParticipantView, ServerMenuItem, ServerView, ShareIntent, ShareItemView,
 };
+use disvoice_client_core::i18n::{
+    ChatText, CommonLabel, ServersLabel, ShareLabel, ViewerLabel, VoiceLabel,
+};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     ClipboardItem, Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
@@ -83,12 +86,12 @@ fn header(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
                         .child(SharedString::from(server.name.clone())),
                 )
                 .child(div().text_xs().child(arrow))
-                .tooltip(Tooltip::text("Menu du serveur"))
+                .tooltip(Tooltip::text(ServersLabel::ServerMenu.text(ctx.lang)))
                 .on_click(ctx.intents.on_click(Intent::ToggleServerMenu)),
         )
         .child(link(
             "remove-server",
-            "Retirer",
+            CommonLabel::Remove.text(ctx.lang),
             ctx.intents.on_click(Intent::RemoveServer(server.id)),
         ))
 }
@@ -123,7 +126,7 @@ fn server_menu(items: &[ServerMenuItem], invite: Option<&str>, ctx: &Ctx) -> imp
                 .cursor_pointer()
                 .text_color(rgb(theme::TEXT))
                 .hover(|style| style.bg(rgb(theme::ACCENT)))
-                .child(item.label())
+                .child(item.text(ctx.lang))
                 .on_click(move |_, _, cx| {
                     if let Some(link) = &copied {
                         cx.write_to_clipboard(ClipboardItem::new_string(link.clone()));
@@ -173,14 +176,14 @@ fn share_row(share: &ShareItemView, ctx: &Ctx) -> impl IntoElement {
     let watch = if share.watching {
         chip(
             id("watching"),
-            "Ne plus regarder",
+            ViewerLabel::StopWatching.text(ctx.lang),
             true,
             Some(action(ShareIntent::StopWatching)),
         )
     } else {
         chip(
             id("watch"),
-            "Regarder",
+            ViewerLabel::Watch.text(ctx.lang),
             false,
             share
                 .can_watch
@@ -201,12 +204,14 @@ fn share_row(share: &ShareItemView, ctx: &Ctx) -> impl IntoElement {
                 .truncate()
                 .child(SharedString::from(share.label.clone())),
         )
-        .when(share.silent, |row| row.child(caption("sans son")))
+        .when(share.silent, |row| {
+            row.child(caption(ViewerLabel::SilentInList.text(ctx.lang)))
+        })
         .when(share.can_watch || share.watching, |row| row.child(watch))
         .when(share.can_stop, |row| {
             row.child(danger_chip(
                 id("stop"),
-                "Arrêter",
+                ShareLabel::Stop.text(ctx.lang),
                 action(ShareIntent::StopOther(share.sharer)),
             ))
         })
@@ -236,7 +241,7 @@ fn channel_row(channel: &ChannelItem, ctx: &Ctx) -> impl IntoElement {
     let chat = (channel.kind == ChannelKindView::Voice).then(|| {
         link(
             SharedString::from(format!("chat-{}", channel.id)),
-            "chat",
+            ChatText::ChatLink.text(ctx.lang),
             ctx.intents.on_click_here(Intent::SelectChannel(channel.id)),
         )
     });
@@ -303,7 +308,7 @@ fn participant_view(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElemen
         )
         .child(SharedString::from(participant.label.clone()))
         .children(participant.icons.iter().map(participant_icon))
-        .tooltip(Tooltip::text("Fiche de cet utilisateur"))
+        .tooltip(Tooltip::text(VoiceLabel::UserCard.text(ctx.lang)))
         .on_click(ctx.intents.on_click(Intent::OpenUser(participant.user)))
 }
 

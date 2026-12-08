@@ -31,6 +31,7 @@ pub(crate) mod widgets;
 use std::path::Path;
 
 use disvoice_client_core::app::Field;
+use disvoice_client_core::i18n::Lang;
 use gpui::{AnyElement, Entity, IntoElement as _, ScrollHandle};
 
 use crate::intents::Intents;
@@ -38,6 +39,9 @@ use crate::text_input::TextInput;
 
 /// Ce dont les vues ont besoin en plus de l'écran à dessiner.
 pub(crate) struct Ctx<'a> {
+    /// Langue affichée (F186), celle de l'écran : les vues demandent leurs
+    /// textes aux catalogues dans cette langue (F187).
+    pub(crate) lang: Lang,
     pub(crate) intents: &'a Intents,
     pub(crate) inputs: &'a [Entity<TextInput>],
     pub(crate) messages_scroll: &'a ScrollHandle,

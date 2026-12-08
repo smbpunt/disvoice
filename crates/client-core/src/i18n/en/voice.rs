@@ -22,6 +22,9 @@ pub(crate) fn label(label: VoiceLabel) -> &'static str {
         VoiceLabel::ServerUnmute => "Unmute their mic",
         VoiceLabel::ServerMute => "Mute their mic",
         VoiceLabel::RemoveFromVoice => "Remove from voice",
+        VoiceLabel::HangUp => "Hang up",
+        VoiceLabel::ModerationTitle => "VOICE MODERATION",
+        VoiceLabel::UserCard => "User profile",
     }
 }
 

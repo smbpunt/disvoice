@@ -8,6 +8,7 @@ use disvoice_client_core::MouseButton;
 use disvoice_client_core::app::{
     Intent, KeyPress, ModifierKey, Modifiers, SettingsTab, SettingsView, UserCardView,
 };
+use disvoice_client_core::i18n::{CommonLabel, Lang, SettingsPageLabel};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, ClickEvent, Div, InteractiveElement as _, IntoElement, KeyDownEvent,
@@ -72,7 +73,11 @@ fn tabs(current: SettingsTab, ctx: &Ctx) -> Div {
         .flex_shrink_0()
         .p_4()
         .bg(rgb(theme::CHANNELS_BG))
-        .child(caption("RÉGLAGES").px_2().mb_1())
+        .child(
+            caption(SettingsPageLabel::Title.text(ctx.lang))
+                .px_2()
+                .mb_1(),
+        )
         .children(SettingsTab::ALL.into_iter().map(|tab| {
             div()
                 .id(SharedString::from(format!("settings-tab-{tab:?}")))
@@ -87,13 +92,13 @@ fn tabs(current: SettingsTab, ctx: &Ctx) -> Div {
                 }))
                 .when(tab == current, |row| row.bg(rgb(theme::HOVER_BG)))
                 .hover(|style| style.bg(rgb(theme::HOVER_BG)))
-                .child(tab.label())
+                .child(tab.text(ctx.lang))
                 .on_click(ctx.intents.on_click(Intent::ShowSettingsTab(tab)))
         }))
         .child(div().flex_1())
         .child(button(
             "close-settings",
-            "Fermer (Échap)",
+            SettingsPageLabel::CloseWithEscape.text(ctx.lang),
             ButtonKind::Secondary,
             Some(ctx.intents.on_click(Intent::Cancel)),
         ))
@@ -169,11 +174,15 @@ pub(crate) fn held_modifiers(event: &ModifiersChangedEvent) -> Intent {
 
 /// Bouton qui ouvre les réglages du système où autoriser la lecture des
 /// touches, quand le système l'a refusée et sait l'ouvrir (F103).
-pub(crate) fn system_settings(id: &'static str, shown: bool) -> Option<impl IntoElement> {
+pub(crate) fn system_settings(
+    id: &'static str,
+    shown: bool,
+    lang: Lang,
+) -> Option<impl IntoElement> {
     let url = disvoice_platform::input::permission_settings_url().filter(|_| shown)?;
     Some(div().child(button(
         id,
-        "Ouvrir les réglages du système",
+        SettingsPageLabel::OpenSystemSettings.text(lang),
         ButtonKind::Secondary,
         Some(move |_: &ClickEvent, _: &mut Window, cx: &mut App| cx.open_url(url)),
     )))
@@ -187,14 +196,14 @@ pub(crate) fn user_card(user: &UserCardView, ctx: &Ctx) -> Div {
         None => div()
             .text_sm()
             .text_color(rgb(theme::MUTED))
-            .child("C'est vous : le volume des autres se règle sur leur fiche."),
+            .child(SettingsPageLabel::OwnCard.text(ctx.lang)),
     };
     card(&user.nickname)
         .child(body)
         .children(super::moderation::render(user, ctx))
         .child(buttons().child(button(
             "close-user",
-            "Fermer",
+            CommonLabel::Close.text(ctx.lang),
             ButtonKind::Primary,
             Some(ctx.intents.on_click(Intent::Cancel)),
         )))

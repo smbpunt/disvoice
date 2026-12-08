@@ -5,6 +5,7 @@
 use std::path::PathBuf;
 
 use disvoice_client_core::app::{Intent, LogLevel, LogLevelFilter, LogLine, LogsView};
+use disvoice_client_core::i18n::{Lang, SettingsPageLabel};
 use gpui::{
     App, ClickEvent, ClipboardItem, Div, ParentElement as _, SharedString, Styled as _, Window,
     div, rgb,
@@ -18,14 +19,11 @@ use crate::theme;
 
 /// Vue des journaux.
 pub(crate) fn render(logs: &LogsView, ctx: &Ctx) -> Div {
-    section("Journaux")
-        .child(caption(
-            "Dernières lignes du fichier des journaux, mises à jour tant que cet onglet est \
-             ouvert.",
-        ))
+    section(SettingsPageLabel::LogsTitle.text(ctx.lang))
+        .child(caption(SettingsPageLabel::LogsHint.text(ctx.lang)))
         .child(toolbar(logs, ctx))
         .children(error_text(logs.error.as_ref()))
-        .child(lines(&logs.lines))
+        .child(lines(&logs.lines, ctx.lang))
 }
 
 /// Filtres de niveau à gauche, « Copier » et « Ouvrir le fichier » à droite.
@@ -37,7 +35,7 @@ fn toolbar(logs: &LogsView, ctx: &Ctx) -> Div {
         .children(LogLevelFilter::ALL.into_iter().map(|filter| {
             chip(
                 SharedString::from(format!("log-filter-{filter:?}")),
-                filter.label(),
+                filter.text(ctx.lang),
                 filter == logs.filter,
                 Some(ctx.intents.on_click(Intent::FilterLogs(filter))),
             )
@@ -55,20 +53,20 @@ fn toolbar(logs: &LogsView, ctx: &Ctx) -> Div {
                 .gap_2()
                 .child(button(
                     "copy-logs",
-                    "Copier",
+                    SettingsPageLabel::CopyLogs.text(ctx.lang),
                     ButtonKind::Secondary,
                     Some(copy(logs.text())),
                 ))
                 .child(button(
                     "open-logs",
-                    "Ouvrir le fichier",
+                    SettingsPageLabel::OpenLogFile.text(ctx.lang),
                     ButtonKind::Secondary,
                     Some(open_with_system(ctx.log_file.to_path_buf())),
                 )),
         )
 }
 
-fn lines(lines: &[LogLine]) -> Div {
+fn lines(lines: &[LogLine], lang: Lang) -> Div {
     let list = div()
         .flex()
         .flex_col()
@@ -79,7 +77,7 @@ fn lines(lines: &[LogLine]) -> Div {
         .font_family("Menlo")
         .text_xs();
     if lines.is_empty() {
-        return list.child(caption("Aucune ligne pour l'instant."));
+        return list.child(caption(SettingsPageLabel::NoLogLine.text(lang)));
     }
     list.children(lines.iter().map(|line| {
         div()

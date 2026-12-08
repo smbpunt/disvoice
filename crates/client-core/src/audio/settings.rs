@@ -287,13 +287,8 @@ impl NoiseReduction {
     }
 
     /// Mise en garde à afficher sous les niveaux quand celui-ci est
-    /// proposé (F126 : « Avancée » peut ajouter de la latence), en
-    /// français ; l'interface prend [`Self::caveat_text`].
-    pub fn caveat(self) -> Option<&'static str> {
-        self.caveat_text(Lang::Fr)
-    }
-
-    /// Mise en garde dans la langue de l'interface.
+    /// proposé (F126 : « Avancée » peut ajouter de la latence), dans la
+    /// langue de l'interface.
     #[cfg_attr(not(feature = "deepfilter"), allow(unused_variables))]
     pub fn caveat_text(self, lang: Lang) -> Option<&'static str> {
         match self {

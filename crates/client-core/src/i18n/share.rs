@@ -5,7 +5,7 @@
 use disvoice_protocol::ShareSource;
 
 use super::{Lang, Translated, en, fr};
-use crate::media::{Definition, Smoothness, UnavailableReason};
+use crate::media::{Definition, ScreenName, Smoothness, UnavailableReason};
 
 /// Libellé court du partage d'écran.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -74,6 +74,16 @@ pub enum ShareLabel {
     DecoderInterrupted,
     /// Fenêtre de choix du système interrompue.
     PickerInterrupted,
+    /// Bouton qui ouvre le choix de la source, et titre du choix (F117).
+    ShareScreen,
+    /// Arrêt du partage émis, ou d'un autre par un admin (F124).
+    Stop,
+    /// Sources en cours de recherche.
+    SearchingSources,
+    /// Bouton qui ouvre le choix du système (macOS).
+    ChooseSource,
+    /// Aucune source à partager.
+    NoSource,
 }
 
 impl ShareLabel {
@@ -92,6 +102,40 @@ impl ShareLabel {
     }
 }
 
+/// Libellé du partage regardé : liste des canaux, panneau, fenêtre à
+/// part et plein écran (F120, F122, F154).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ViewerLabel {
+    /// Regarder un partage (F120).
+    Watch,
+    /// Ne plus regarder, depuis la liste ou le panneau.
+    StopWatching,
+    /// Ne plus regarder, depuis la fenêtre à part (F154).
+    StopWatchingWindow,
+    /// Partage sans son, dans la liste des canaux (F122).
+    SilentInList,
+    /// Ouvre le partage regardé dans une fenêtre à part (F154).
+    OpenInWindow,
+    /// Ramène le partage regardé de sa fenêtre à part.
+    BringBack,
+    /// Image montrée dans la fenêtre plein écran.
+    ShownFullscreen,
+    /// Image pas encore arrivée.
+    WaitingForImage,
+    /// Rappel de la fenêtre plein écran.
+    EscapeFullscreen,
+}
+
+impl ViewerLabel {
+    /// Texte dans la langue demandée.
+    pub fn text(self, lang: Lang) -> &'static str {
+        match lang {
+            Lang::Fr => fr::share::viewer(self),
+            Lang::En => en::share::viewer(self),
+        }
+    }
+}
+
 /// Phrase du partage d'écran, avec ses paramètres.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ShareText {
@@ -104,6 +148,9 @@ pub enum ShareText {
     SharedBy(Option<ShareSource>, String),
     /// Titre de la fenêtre détachée du partage.
     WindowTitle(String),
+    /// Écran dans la liste du choix de la source : rang, « principal »,
+    /// définition.
+    Screen(ScreenName),
     /// Rappel : le partage est ouvert dans une fenêtre.
     OpenInWindow(String),
     /// Partage d'un autre, dans la liste des canaux.

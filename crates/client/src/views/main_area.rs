@@ -4,6 +4,7 @@
 //! regardé dans sa fenêtre à part (F154).
 
 use disvoice_client_core::app::{AppView, Intent, MainView, OfflineView, ShareIntent};
+use disvoice_client_core::i18n::{CommonLabel, HomeLabel, ServersLabel, ViewerLabel};
 use gpui::{App, Div, IntoElement, ParentElement as _, SharedString, Styled as _, div, rgb};
 
 use super::controls::chip;
@@ -16,8 +17,8 @@ pub(crate) fn render(view: &AppView, ctx: &Ctx, cx: &App) -> impl IntoElement {
     let body = match &view.main {
         MainView::Empty => with_reminder(
             centered(
-                "Aucun serveur",
-                "Ajoutez un serveur avec le bouton + de la barre de gauche.",
+                HomeLabel::NoServer.text(ctx.lang),
+                HomeLabel::NoServerHint.text(ctx.lang),
             )
             .child(local_actions(ctx)),
             view,
@@ -72,7 +73,7 @@ fn notice_bar(notice: &str, ctx: &Ctx) -> impl IntoElement {
         .child(SharedString::from(notice.to_owned()))
         .child(link(
             "dismiss-notice",
-            "Fermer",
+            CommonLabel::Close.text(ctx.lang),
             ctx.intents.on_click(Intent::DismissNotice),
         ))
 }
@@ -104,7 +105,7 @@ fn share_reminder(view: &AppView, ctx: &Ctx) -> Option<Div> {
             .child(SharedString::from(reminder.clone()))
             .child(chip(
                 "share-reminder-bring-back",
-                "Ramener",
+                ViewerLabel::BringBack.text(ctx.lang),
                 false,
                 Some(ctx.intents.on_click(Intent::Share(ShareIntent::BringBack))),
             )),
@@ -137,14 +138,17 @@ fn offline_view(offline: &OfflineView, ctx: &Ctx) -> Div {
             .flex()
             .gap_2()
             .mt_4()
-            .children(
-                offline
-                    .can_reconnect
-                    .then(|| button("reconnect", "Réessayer", ButtonKind::Primary, reconnect)),
-            )
+            .children(offline.can_reconnect.then(|| {
+                button(
+                    "reconnect",
+                    ServersLabel::Retry.text(ctx.lang),
+                    ButtonKind::Primary,
+                    reconnect,
+                )
+            }))
             .child(button(
                 "remove-offline",
-                "Retirer ce serveur",
+                ServersLabel::RemoveThisServer.text(ctx.lang),
                 ButtonKind::Secondary,
                 Some(ctx.intents.on_click(Intent::RemoveServer(offline.server))),
             ))
@@ -161,7 +165,7 @@ fn local_actions(ctx: &Ctx) -> Div {
 fn settings_button(ctx: &Ctx) -> impl IntoElement {
     button(
         "open-settings",
-        "Réglages",
+        CommonLabel::Settings.text(ctx.lang),
         ButtonKind::Secondary,
         Some(ctx.intents.on_click(Intent::OpenSettings)),
     )

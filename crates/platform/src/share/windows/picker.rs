@@ -12,6 +12,7 @@ mod enumerate;
 #[cfg(windows)]
 pub(super) use enumerate::{monitors, window_exists, windows};
 
+use disvoice_client_core::media::{ScreenName, SourceTitle};
 use disvoice_protocol::ShareSource;
 
 /// Source partageable, telle que le sélecteur du client la montre.
@@ -19,9 +20,9 @@ use disvoice_protocol::ShareSource;
 pub struct SourceEntry {
     /// Écran entier ou fenêtre.
     pub kind: ShareSource,
-    /// Libellé : « Écran 1 (principal) — 2560 × 1440 », ou titre de la
-    /// fenêtre.
-    pub title: String,
+    /// Écran (rang, principal, définition), dont le client forme le
+    /// libellé dans sa langue, ou titre de la fenêtre.
+    pub title: SourceTitle,
     /// Exécutable de la fenêtre (`firefox.exe`) ; `None` pour un écran ou
     /// un processus illisible.
     pub process: Option<String>,
@@ -121,13 +122,12 @@ pub(super) fn build_list(
         .enumerate()
         .map(|(index, monitor)| SourceEntry {
             kind: ShareSource::Screen,
-            title: format!(
-                "Écran {}{} — {} × {}",
-                index + 1,
-                if monitor.primary { " (principal)" } else { "" },
-                monitor.width,
-                monitor.height
-            ),
+            title: SourceTitle::Screen(ScreenName {
+                rank: index + 1,
+                primary: monitor.primary,
+                width: monitor.width.unsigned_abs(),
+                height: monitor.height.unsigned_abs(),
+            }),
             process: None,
             minimized: false,
             choice: SourceChoice(Target::Monitor {
@@ -140,7 +140,7 @@ pub(super) fn build_list(
         .filter(|window| window.is_shareable(own_pid))
         .map(|window| SourceEntry {
             kind: ShareSource::Window,
-            title: window.title.trim().to_owned(),
+            title: SourceTitle::Window(window.title.trim().to_owned()),
             process: window.exe,
             minimized: window.minimized,
             choice: SourceChoice(Target::Window {
@@ -162,7 +162,17 @@ pub(super) fn find_monitor(monitors: &[RawMonitor], device: &str) -> Option<isiz
 
 #[cfg(test)]
 mod tests {
+    use disvoice_client_core::i18n::{Lang, ShareText};
+
     use super::*;
+
+    /// Libellé d'une source tel que le client le montre en français.
+    fn french(title: &SourceTitle) -> String {
+        match title {
+            SourceTitle::Screen(screen) => ShareText::Screen(*screen).text(Lang::Fr),
+            SourceTitle::Window(title) => title.clone(),
+        }
+    }
 
     fn monitor(handle: isize, left: i32, primary: bool) -> RawMonitor {
         RawMonitor {
@@ -204,7 +214,7 @@ mod tests {
             vec![window(10, " Jeu ", 42)],
             7,
         );
-        let titles: Vec<_> = list.iter().map(|entry| entry.title.as_str()).collect();
+        let titles: Vec<_> = list.iter().map(|entry| french(&entry.title)).collect();
         assert_eq!(
             titles,
             [
@@ -271,7 +281,7 @@ mod tests {
             99,
         );
         assert_eq!(list.len(), 1);
-        assert_eq!(list[0].title, "Navigateur");
+        assert_eq!(french(&list[0].title), "Navigateur");
         assert!(is_shell_class("Progman") && is_shell_class("WorkerW"));
         assert!(!is_shell_class("Chrome_WidgetWin_1"));
     }
@@ -287,9 +297,11 @@ mod tests {
             vec![reduced, window(2, "Éditeur", 2)],
             99,
         );
-        let marks: Vec<_> = list
+        let titles: Vec<_> = list.iter().map(|entry| french(&entry.title)).collect();
+        let marks: Vec<_> = titles
             .iter()
-            .map(|entry| (entry.title.as_str(), entry.minimized))
+            .zip(&list)
+            .map(|(title, entry)| (title.as_str(), entry.minimized))
             .collect();
         assert_eq!(
             marks,
