@@ -2,6 +2,7 @@
 //! modification (F33), pseudos proposés après `@` (F113).
 
 use disvoice_client_core::app::{ChatView, Field, SuggestionView};
+use disvoice_client_core::i18n::ChatText;
 use gpui::{
     App, Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, div, rgb,
@@ -28,7 +29,7 @@ pub(crate) fn render(chat: &ChatView, ctx: &Ctx, cx: &App) -> impl IntoElement {
             .rounded_md()
             .bg(rgb(theme::INPUT_BG))
             .text_color(rgb(theme::MUTED))
-            .child("Pas connecté : écriture impossible pour l'instant")
+            .child(ChatText::Offline.text(ctx.lang))
             .into_any_element()
     };
     div()
@@ -43,7 +44,7 @@ pub(crate) fn render(chat: &ChatView, ctx: &Ctx, cx: &App) -> impl IntoElement {
             div()
                 .text_xs()
                 .text_color(rgb(theme::ACCENT))
-                .child("Modification d'un message — Entrée pour enregistrer, Échap pour annuler")
+                .child(ChatText::EditingHint.text(ctx.lang))
         }))
         .child(field)
         .child(

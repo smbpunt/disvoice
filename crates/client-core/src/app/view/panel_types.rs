@@ -107,7 +107,7 @@ pub struct AudioView {
     /// Touche de push-to-talk.
     pub push_to_talk: PushToTalkView,
     /// Réglages avancés repliés ou ouverts ; le libellé du lien est
-    /// [`Disclosure::toggle_label`], son action `Intent::ToggleAdvancedAudio`.
+    /// [`Disclosure::toggle_text`], son action `Intent::ToggleAdvancedAudio`.
     pub advanced: Disclosure,
     /// Seuil d'activation vocale.
     pub threshold: SliderView,

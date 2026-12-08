@@ -3,6 +3,7 @@
 //! rejoindre (F06, F11).
 
 use disvoice_client_core::app::{ChannelKindView, ChatView, HistoryView, Intent, ServerView};
+use disvoice_client_core::i18n::ChatText;
 use gpui::{
     App, Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, div, px, rgb,
@@ -21,7 +22,7 @@ pub(crate) fn render(server: &ServerView, ctx: &Ctx, cx: &App) -> impl IntoEleme
             .items_center()
             .justify_center()
             .text_color(rgb(theme::MUTED))
-            .child("Aucun canal sur ce serveur");
+            .child(ChatText::NoChannel.text(ctx.lang));
     };
     div()
         .flex()
@@ -29,15 +30,15 @@ pub(crate) fn render(server: &ServerView, ctx: &Ctx, cx: &App) -> impl IntoEleme
         .flex_1()
         .min_w_0()
         .h_full()
-        .child(header(chat))
+        .child(header(chat, ctx))
         .child(messages(chat, ctx))
         .child(composer::render(chat, ctx, cx))
 }
 
-fn header(chat: &ChatView) -> impl IntoElement {
+fn header(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
     let (icon, note) = match chat.kind {
         ChannelKindView::Text => ("#", None),
-        ChannelKindView::Voice => ("\u{266a}", Some("Chat du canal vocal")),
+        ChannelKindView::Voice => ("\u{266a}", Some(ChatText::VoiceChannelChat.text(ctx.lang))),
     };
     div()
         .flex()
@@ -82,12 +83,14 @@ fn history(chat: &ChatView, ctx: &Ctx) -> Div {
     match chat.history {
         HistoryView::More => row.child(link(
             "load-older",
-            "Charger les messages précédents",
+            ChatText::LoadOlder.text(ctx.lang),
             ctx.intents.on_click(Intent::LoadOlder),
         )),
-        HistoryView::Loading => row.text_color(rgb(theme::MUTED)).child("Chargement…"),
+        HistoryView::Loading => row
+            .text_color(rgb(theme::MUTED))
+            .child(ChatText::Loading.text(ctx.lang)),
         HistoryView::Complete => row
             .text_color(rgb(theme::MUTED))
-            .child(SharedString::from(format!("Début du canal {}", chat.title))),
+            .child(ChatText::ChannelStart(chat.title.clone()).text(ctx.lang)),
     }
 }

@@ -20,6 +20,7 @@ use crate::app::view::{
 use crate::audio::{
     Activation, InputBinding, InputError, MicTestAction, MicTestPhase, MouseButton,
 };
+use crate::i18n::Lang;
 use crate::input::{KeyboardStyle, ShortcutAction, ShortcutLine, Shortcuts};
 
 fn page(harness: &Harness) -> SettingsView {
@@ -59,7 +60,7 @@ fn open(harness: &mut Harness, tab: SettingsTab) {
 /// « Identité », « À propos », dans cet ordre ; plus d'onglet « Journaux ».
 #[test]
 fn the_tabs_come_in_the_spec_order() {
-    let labels = SettingsTab::ALL.map(SettingsTab::label);
+    let labels = SettingsTab::ALL.map(|tab| tab.text(Lang::Fr));
     assert_eq!(
         labels,
         [
@@ -83,14 +84,20 @@ fn the_advanced_audio_settings_are_collapsed_and_their_state_is_saved() {
     harness.intent(Intent::OpenSettings);
     let collapsed = audio(&harness).advanced;
     assert_eq!(collapsed, Disclosure::Collapsed);
-    assert_eq!(collapsed.toggle_label(), "Afficher les réglages avancés");
+    assert_eq!(
+        collapsed.toggle_text(Lang::Fr),
+        "Afficher les réglages avancés"
+    );
     let commands = harness.intent(Intent::ToggleAdvancedAudio);
     let [Command::SaveAudio(prefs)] = commands.as_slice() else {
         panic!("enregistrement attendu");
     };
     assert_eq!(prefs.advanced, Disclosure::Expanded);
     let expanded = audio(&harness).advanced;
-    assert_eq!(expanded.toggle_label(), "Masquer les réglages avancés");
+    assert_eq!(
+        expanded.toggle_text(Lang::Fr),
+        "Masquer les réglages avancés"
+    );
     // Fermer et rouvrir la page ne change rien : c'est un réglage.
     harness.intent(Intent::Cancel);
     harness.intent(Intent::OpenSettings);
@@ -147,7 +154,7 @@ fn change_the_key_opens_the_shortcuts_tab() {
         .collect();
     assert_eq!(lines, ShortcutLine::ALL);
     assert_eq!(
-        ShortcutLine::ALL.map(ShortcutLine::label),
+        ShortcutLine::ALL.map(|line| line.text(Lang::Fr)),
         [
             "Push-to-talk",
             "Couper ou rétablir le micro",

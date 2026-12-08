@@ -26,6 +26,24 @@ pub enum ChatText {
     EditPlaceholder,
     /// Indication de la zone d'écriture, avec le nom du canal.
     WritePlaceholder(String),
+    /// Serveur sans canal.
+    NoChannel,
+    /// En-tête du chat d'un canal vocal (F11).
+    VoiceChannelChat,
+    /// Lien vers le chat d'un canal vocal, dans la liste des canaux.
+    ChatLink,
+    /// Chargement de l'historique plus ancien (F32).
+    LoadOlder,
+    /// Historique en cours de chargement.
+    Loading,
+    /// Début de l'historique de ce canal.
+    ChannelStart(String),
+    /// Zone d'écriture hors connexion.
+    Offline,
+    /// Bandeau de la modification d'un message (F33).
+    EditingHint,
+    /// Marque d'un message modifié.
+    Edited,
 }
 
 impl ChatText {

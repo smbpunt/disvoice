@@ -15,6 +15,7 @@
 use std::sync::Arc;
 
 use disvoice_client_core::app::{AppView, Intent, ShareIntent, VideoFeed, ViewerPlace, ViewerView};
+use disvoice_client_core::i18n::ViewerLabel;
 use gpui::{
     Context, Entity, IntoElement, ParentElement as _, Render, SharedString, Styled as _, Task,
     Window, WindowHandle, div, px, rgb,
@@ -85,16 +86,19 @@ impl ViewerPanel {
         }
         let in_panel = place == Some(ViewerPlace::Panel);
         if !in_panel {
-            show_video(&mut self.surface, false, &self.feed, window, cx);
+            show_video(&mut self.surface, None, &self.feed, window, cx);
         }
         self.follow_window(viewer.as_ref(), cx);
         if in_panel {
-            show_video(&mut self.surface, true, &self.feed, window, cx);
+            let lang = viewer.as_ref().map(|viewer| viewer.lang);
+            show_video(&mut self.surface, lang, &self.feed, window, cx);
         }
-        if let Some(viewer) = fullscreen
-            && self.fullscreen.is_none()
-        {
-            self.open_fullscreen(viewer, cx);
+        match (fullscreen, self.fullscreen) {
+            (Some(viewer), Some(handle)) => {
+                viewer_window::follow_lang(handle, &viewer.title, viewer.lang, cx);
+            }
+            (Some(viewer), None) => self.open_fullscreen(viewer, cx),
+            (None, _) => {}
         }
         self.viewer = viewer;
         cx.notify();
@@ -139,7 +143,8 @@ impl ViewerPanel {
                 .flatten()
         });
         let feed = self.feed.clone();
-        self.fullscreen = viewer_window::open(&viewer.title, feed, &self.intents, display, cx);
+        self.fullscreen =
+            viewer_window::open(&viewer.title, viewer.lang, feed, &self.intents, display, cx);
         // Fenêtre refusée : le modèle revient d'où il venait.
         if self.fullscreen.is_none() {
             self.intents
@@ -166,7 +171,7 @@ impl Render for ViewerPanel {
                 .flex_1()
                 .items_center()
                 .justify_center()
-                .child(caption("Affiché en plein écran")),
+                .child(caption(ViewerLabel::ShownFullscreen.text(viewer.lang))),
         };
         div()
             .flex()
@@ -214,14 +219,14 @@ fn header(viewer: &ViewerView, intents: &Intents) -> impl IntoElement {
                         ))
                         .child(chip(
                             "viewer-window",
-                            "Ouvrir dans une fenêtre",
+                            ViewerLabel::OpenInWindow.text(viewer.lang),
                             false,
                             // Inactif en plein écran (F154).
                             viewer.window_button.then(|| share(ShareIntent::OpenWindow)),
                         ))
                         .child(chip(
                             "viewer-stop",
-                            "Ne plus regarder",
+                            ViewerLabel::StopWatching.text(viewer.lang),
                             false,
                             Some(share(ShareIntent::StopWatching)),
                         )),

@@ -16,7 +16,7 @@ use crate::app::view::{AppView, PickerStageView, ShareItemView};
 use crate::media::fake::read_pattern;
 use crate::media::fake_backend::{FakePick, FakeShareSystem};
 use crate::media::{
-    CaptureRequest, Definition, ShareSupport, Smoothness, SourceKey, SourceOption,
+    CaptureRequest, Definition, ShareSupport, Smoothness, SourceKey, SourceOption, SourceTitle,
     UnavailableReason,
 };
 
@@ -260,7 +260,7 @@ async fn client_drawn_picker_and_unavailable_system() {
     let window = |key: u64, title: &str| SourceOption {
         key: SourceKey(key),
         kind: ShareSource::Window,
-        title: title.to_owned(),
+        title: SourceTitle::Window(title.to_owned()),
         process: Some("notes.exe".to_owned()),
         minimized: false,
     };

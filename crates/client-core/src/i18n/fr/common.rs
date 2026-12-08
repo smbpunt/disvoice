@@ -1,0 +1,18 @@
+//! Libellés communs, en français.
+
+use crate::i18n::common::CommonLabel;
+
+pub(crate) fn label(label: CommonLabel) -> &'static str {
+    match label {
+        CommonLabel::Cancel => "Annuler",
+        CommonLabel::Close => "Fermer",
+        CommonLabel::Confirm => "Confirmer",
+        CommonLabel::Validate => "Valider",
+        CommonLabel::Create => "Créer",
+        CommonLabel::Delete => "Supprimer",
+        CommonLabel::Edit => "Modifier",
+        CommonLabel::Rename => "Renommer",
+        CommonLabel::Remove => "Retirer",
+        CommonLabel::Settings => "Réglages",
+    }
+}

@@ -29,6 +29,25 @@ pub(crate) fn label(label: AdminLabel) -> &'static str {
         AdminLabel::GiveRole(Role::Member) => "Demote",
         AdminLabel::GiveRole(Role::Admin) => "Promote",
         AdminLabel::BanChoice(choice) => ban_choice(choice),
+        AdminLabel::ChannelsTab => "Channels",
+        AdminLabel::MembersTab => "Members",
+        AdminLabel::ServerTab => "Server",
+        AdminLabel::ServerName => "Server name",
+        AdminLabel::RenameServer => "Rename server",
+        AdminLabel::NewPassword => "New password",
+        AdminLabel::MakePublic => "Make public",
+        AdminLabel::SetPassword => "Set password",
+        AdminLabel::Categories => "CATEGORIES",
+        AdminLabel::Channels => "CHANNELS",
+        AdminLabel::NextCategory => "Category →",
+        AdminLabel::TextKind => "Text",
+        AdminLabel::VoiceKind => "Voice",
+        AdminLabel::ParentCategory => "IN:",
+        AdminLabel::Online => "ONLINE",
+        AdminLabel::KickButton => "Kick",
+        AdminLabel::StartBan => "Ban…",
+        AdminLabel::ConfirmBan => "Ban",
+        AdminLabel::DurationHint => "DURATION (E.G. 45M, 2H, 3D)",
     }
 }
 
@@ -79,5 +98,7 @@ pub(crate) fn text(text: &AdminText) -> String {
             format!("Delete the channel “{name}” and all its history?")
         }
         AdminText::ConfirmKick(name) => format!("Kick {name}? They can come back."),
+        AdminText::Title(server) => format!("Administration — {server}"),
+        AdminText::BanWho(name) => format!("Ban {name}:"),
     }
 }

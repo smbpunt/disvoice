@@ -12,6 +12,7 @@
 use std::sync::Arc;
 
 use disvoice_client_core::app::VideoFeed;
+use disvoice_client_core::i18n::{Lang, ViewerLabel};
 use disvoice_client_core::media::VideoFrame;
 use gpui::{
     AnyElement, AppContext as _, Context, IntoElement, ObjectFit, ParentElement as _, Render,
@@ -36,12 +37,19 @@ enum Picture {
 /// Dernière image d'un partage regardé.
 pub(crate) struct VideoSurface {
     picture: Option<Picture>,
+    /// Langue de l'attente de la première image (F187).
+    lang: Lang,
     _feed: Task<()>,
 }
 
 impl VideoSurface {
     /// Suit le flux d'images du moteur dans cette fenêtre.
-    pub(crate) fn new(feed: VideoFeed, window: &Window, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(
+        feed: VideoFeed,
+        lang: Lang,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let as_image = !cfg!(target_os = "macos") || std::env::var_os(FORCE_IMAGE).is_some();
         let task = cx.spawn_in(window, async move |this, cx| {
             let mut feed = feed;
@@ -63,7 +71,16 @@ impl VideoSurface {
         });
         Self {
             picture: None,
+            lang,
             _feed: task,
+        }
+    }
+
+    /// Langue affichée, suivie quand elle change.
+    pub(crate) fn set_lang(&mut self, lang: Lang, cx: &mut Context<Self>) {
+        if lang != self.lang {
+            self.lang = lang;
+            cx.notify();
         }
     }
 
@@ -136,7 +153,7 @@ impl Render for VideoSurface {
                 .object_fit(ObjectFit::Contain)
                 .size_full()
                 .into_any_element(),
-            None => caption("En attente de l'image…").into_any_element(),
+            None => caption(ViewerLabel::WaitingForImage.text(self.lang)).into_any_element(),
         };
         div()
             .flex()

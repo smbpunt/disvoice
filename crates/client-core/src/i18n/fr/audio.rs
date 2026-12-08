@@ -15,5 +15,17 @@ pub(crate) fn label(label: AudioLabel) -> &'static str {
         AudioLabel::AdvancedCaveat => {
             "« Avancée » filtre mieux les bruits, mais peut ajouter de la latence."
         }
+        AudioLabel::ActivationTitle => "MODE D'ACTIVATION",
+        AudioLabel::NoiseReductionTitle => "RÉDUCTION DE BRUIT",
+        AudioLabel::EchoCancellation => "Annulation d'écho",
+        AudioLabel::InterfaceSounds => "Sons d'interface",
+        AudioLabel::LevelHint => {
+            "Parlez : la barre passe au vert au-dessus du seuil (trait blanc)."
+        }
+        AudioLabel::LevelUnavailable => "Niveau du micro indisponible (chaîne audio arrêtée).",
+        AudioLabel::MicTestTitle => "TESTER MON MICRO",
+        AudioLabel::SearchingDevices => "Recherche des périphériques…",
+        AudioLabel::InputDevices => "Micro",
+        AudioLabel::OutputDevices => "Sortie",
     }
 }

@@ -207,7 +207,10 @@ fn missing_shortcuts_take_the_defaults_and_cleared_ones_stay_cleared() {
 
 #[test]
 fn the_lines_are_named_as_in_the_tab() {
-    let labels: Vec<_> = ShortcutLine::ALL.iter().map(|line| line.label()).collect();
+    let labels: Vec<_> = ShortcutLine::ALL
+        .iter()
+        .map(|line| line.text(Lang::Fr))
+        .collect();
     assert_eq!(
         labels,
         [

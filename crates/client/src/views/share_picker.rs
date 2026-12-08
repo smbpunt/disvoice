@@ -3,6 +3,7 @@
 //! sélecteur du système (macOS) ; définition et rythme ; « Annuler ».
 
 use disvoice_client_core::app::{Intent, PickerStageView, PickerView, ShareIntent, SourceItemView};
+use disvoice_client_core::i18n::{CommonLabel, ShareLabel};
 use gpui::{
     AnyElement, Div, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
     SharedString, StatefulInteractiveElement as _, Styled as _, div, px, rgb, rgba,
@@ -42,12 +43,12 @@ fn picker_card(picker: &PickerView, ctx: &Ctx) -> Div {
     let share = |intent| ctx.intents.on_click(Intent::Share(intent));
     let body = match &picker.stage {
         PickerStageView::Loading => {
-            caption("Recherche des écrans et des fenêtres…").into_any_element()
+            caption(ShareLabel::SearchingSources.text(ctx.lang)).into_any_element()
         }
         PickerStageView::List(items) => source_list(items, ctx),
         PickerStageView::System => button(
             "share-system-picker",
-            "Choisir l'écran ou la fenêtre…",
+            ShareLabel::ChooseSource.text(ctx.lang),
             ButtonKind::Primary,
             Some(share(ShareIntent::OpenSystemPicker)),
         )
@@ -64,7 +65,7 @@ fn picker_card(picker: &PickerView, ctx: &Ctx) -> Div {
             picker.can_change_quality.then(|| share(intent)),
         )
     };
-    card("Partager l'écran")
+    card(ShareLabel::ShareScreen.text(ctx.lang))
         .child(body)
         .child(
             div()
@@ -83,7 +84,7 @@ fn picker_card(picker: &PickerView, ctx: &Ctx) -> Div {
         )
         .child(div().flex().justify_end().child(button(
             "share-cancel",
-            "Annuler",
+            CommonLabel::Cancel.text(ctx.lang),
             ButtonKind::Secondary,
             Some(share(ShareIntent::CancelPicker)),
         )))
@@ -92,7 +93,7 @@ fn picker_card(picker: &PickerView, ctx: &Ctx) -> Div {
 /// Sources proposées par le client : un clic partage la source.
 fn source_list(items: &[SourceItemView], ctx: &Ctx) -> AnyElement {
     if items.is_empty() {
-        return caption("Aucun écran ni fenêtre à partager.").into_any_element();
+        return caption(ShareLabel::NoSource.text(ctx.lang)).into_any_element();
     }
     div()
         .id("share-sources")

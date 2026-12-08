@@ -27,6 +27,25 @@ pub(crate) fn label(label: AdminLabel) -> &'static str {
         AdminLabel::GiveRole(Role::Member) => "Rétrograder",
         AdminLabel::GiveRole(Role::Admin) => "Promouvoir",
         AdminLabel::BanChoice(choice) => ban_choice(choice),
+        AdminLabel::ChannelsTab => "Canaux",
+        AdminLabel::MembersTab => "Membres",
+        AdminLabel::ServerTab => "Serveur",
+        AdminLabel::ServerName => "Nom du serveur",
+        AdminLabel::RenameServer => "Renommer le serveur",
+        AdminLabel::NewPassword => "Nouveau mot de passe",
+        AdminLabel::MakePublic => "Rendre public",
+        AdminLabel::SetPassword => "Définir le mot de passe",
+        AdminLabel::Categories => "CATÉGORIES",
+        AdminLabel::Channels => "CANAUX",
+        AdminLabel::NextCategory => "Catégorie →",
+        AdminLabel::TextKind => "Texte",
+        AdminLabel::VoiceKind => "Vocal",
+        AdminLabel::ParentCategory => "DANS :",
+        AdminLabel::Online => "EN LIGNE",
+        AdminLabel::KickButton => "Expulser",
+        AdminLabel::StartBan => "Bannir…",
+        AdminLabel::ConfirmBan => "Bannir",
+        AdminLabel::DurationHint => "DURÉE (EX. 45M, 2H, 3J)",
     }
 }
 
@@ -77,5 +96,7 @@ pub(crate) fn text(text: &AdminText) -> String {
             format!("Supprimer le canal « {name} » et tout son historique ?")
         }
         AdminText::ConfirmKick(name) => format!("Expulser {name} ? Il pourra revenir."),
+        AdminText::Title(server) => format!("Administration — {server}"),
+        AdminText::BanWho(name) => format!("Bannir {name} :"),
     }
 }

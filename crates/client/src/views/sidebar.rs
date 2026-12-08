@@ -4,6 +4,7 @@
 //! (F115), et le bouton d'ajout (F01).
 
 use disvoice_client_core::app::{AppView, Intent, MainView, ServerItem};
+use disvoice_client_core::i18n::ServersLabel;
 use gpui::{
     InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, div, px, rgb, svg,
@@ -106,7 +107,7 @@ fn home_button(view: &AppView, ctx: &Ctx) -> impl IntoElement {
                 .size(px(24.))
                 .text_color(rgb(theme::TEXT)),
         )
-        .tooltip(Tooltip::text("Accueil"))
+        .tooltip(Tooltip::text(ServersLabel::Home.text(ctx.lang)))
         .on_click(ctx.intents.on_click(Intent::OpenHome))
 }
 
@@ -141,6 +142,6 @@ fn add_button(ctx: &Ctx) -> impl IntoElement {
                 .text_color(rgb(0xffffff))
         })
         .child("+")
-        .tooltip(Tooltip::text("Ajouter un serveur"))
+        .tooltip(Tooltip::text(ServersLabel::AddServer.text(ctx.lang)))
         .on_click(ctx.intents.on_click(Intent::OpenAddServer))
 }

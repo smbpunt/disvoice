@@ -2,7 +2,7 @@
 
 use crate::app::{Disclosure, LogLevelFilter, SettingsTab, ThemeChoice};
 use crate::i18n::LanguageChoice;
-use crate::i18n::settings::{SavedFile, SettingsLabel, SettingsText};
+use crate::i18n::settings::{SavedFile, SettingsLabel, SettingsPageLabel, SettingsText};
 use crate::input::InputError;
 
 pub(crate) fn label(label: SettingsLabel) -> &'static str {
@@ -46,6 +46,24 @@ pub(crate) fn label(label: SettingsLabel) -> &'static str {
         SettingsLabel::PathMissing => "Enter the file path",
         SettingsLabel::PathNotAbsolute => "Enter a full path (e.g. /Users/me/identity.json)",
         SettingsLabel::IdentityImported => "Identity imported: reconnecting to servers",
+    }
+}
+
+pub(crate) fn page(label: SettingsPageLabel) -> &'static str {
+    match label {
+        SettingsPageLabel::Title => "SETTINGS",
+        SettingsPageLabel::CloseWithEscape => "Close (Esc)",
+        SettingsPageLabel::OpenSystemSettings => "Open system settings",
+        SettingsPageLabel::OwnCard => "This is you: set other people's volume on their profile.",
+        SettingsPageLabel::ClearShortcut => "Clear",
+        SettingsPageLabel::LogsTitle => "Logs",
+        SettingsPageLabel::LogsHint => {
+            "Latest lines of the log file, updated while this tab is open."
+        }
+        SettingsPageLabel::CopyLogs => "Copy",
+        SettingsPageLabel::OpenLogFile => "Open file",
+        SettingsPageLabel::NoLogLine => "No lines yet.",
+        SettingsPageLabel::OpenDataDir => "Open folder",
     }
 }
 
@@ -102,6 +120,7 @@ pub(crate) fn text(text: &SettingsText) -> String {
         SettingsText::LogsInterrupted(error) => {
             format!("Reading the logs was interrupted: {error}")
         }
+        SettingsText::PushToTalkKey(key) => format!("Key: {key}"),
     }
 }
 

@@ -5,6 +5,7 @@
 //! casque, réglages) reste à portée.
 
 use disvoice_client_core::app::{AppView, HomeCardView, HomeView, Intent, ReadingView};
+use disvoice_client_core::i18n::{HomeLabel, Lang};
 use gpui::{
     Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, div, px, rgb,
@@ -41,8 +42,13 @@ fn page(home: &HomeView, ctx: &Ctx) -> Div {
         .gap_4()
         .w_full()
         .max_w(px(720.))
-        .child(div().text_xl().text_color(rgb(theme::TEXT)).child("À lire"))
-        .child(reading(home.reading))
+        .child(
+            div()
+                .text_xl()
+                .text_color(rgb(theme::TEXT))
+                .child(HomeLabel::ToRead.text(ctx.lang)),
+        )
+        .child(reading(home.reading, ctx.lang))
         .children(home.unreachable.as_ref().map(|text| {
             div()
                 .text_sm()
@@ -64,9 +70,11 @@ fn page(home: &HomeView, ctx: &Ctx) -> Div {
 }
 
 /// Récap « À lire » (F151) : quatre chiffres, ou « Tout est lu ».
-fn reading(reading: ReadingView) -> Div {
+fn reading(reading: ReadingView, lang: Lang) -> Div {
     match reading {
-        ReadingView::AllRead => div().text_color(rgb(theme::MUTED)).child("Tout est lu"),
+        ReadingView::AllRead => div()
+            .text_color(rgb(theme::MUTED))
+            .child(HomeLabel::AllRead.text(lang)),
         ReadingView::Figures {
             active_servers,
             unread,
@@ -75,10 +83,16 @@ fn reading(reading: ReadingView) -> Div {
         } => div()
             .flex()
             .gap_3()
-            .child(figure(active_servers, "Serveurs actifs"))
-            .child(figure(unread, "Messages non lus"))
-            .child(figure(everyone_mentions, "Mentions @tous"))
-            .child(figure(personal_mentions, "Mentions personnelles")),
+            .child(figure(active_servers, HomeLabel::ActiveServers.text(lang)))
+            .child(figure(unread, HomeLabel::UnreadMessages.text(lang)))
+            .child(figure(
+                everyone_mentions,
+                HomeLabel::EveryoneMentions.text(lang),
+            ))
+            .child(figure(
+                personal_mentions,
+                HomeLabel::PersonalMentions.text(lang),
+            )),
     }
 }
 
@@ -115,7 +129,7 @@ fn cards(cards: &[HomeCardView], ctx: &Ctx) -> Option<Div> {
             .child(
                 div()
                     .text_color(rgb(theme::TEXT))
-                    .child("Serveurs les plus actifs"),
+                    .child(HomeLabel::MostActive.text(ctx.lang)),
             )
             .children(cards.iter().map(|card| card_view(card, ctx))),
     )
@@ -154,15 +168,23 @@ fn card_view(card: &HomeCardView, ctx: &Ctx) -> impl IntoElement {
             div()
                 .flex()
                 .gap_4()
-                .child(card_figure(card.unread, "Messages non lus"))
-                .child(card_figure(card.personal_mentions, "Mentions personnelles"))
-                .child(card_figure(card.everyone_mentions, "Mentions @tous")),
+                .child(card_figure(card.unread, HomeLabel::UnreadMessages, ctx))
+                .child(card_figure(
+                    card.personal_mentions,
+                    HomeLabel::PersonalMentions,
+                    ctx,
+                ))
+                .child(card_figure(
+                    card.everyone_mentions,
+                    HomeLabel::EveryoneMentions,
+                    ctx,
+                )),
         )
         .on_click(ctx.intents.on_click(Intent::OpenHomeCard(card.server)))
 }
 
 /// Chiffre d'une carte : « 3 Messages non lus ».
-fn card_figure(value: u64, label: &'static str) -> Div {
+fn card_figure(value: u64, label: HomeLabel, ctx: &Ctx) -> Div {
     div()
         .flex()
         .gap_1()
@@ -172,5 +194,9 @@ fn card_figure(value: u64, label: &'static str) -> Div {
                 .text_color(rgb(theme::TEXT))
                 .child(SharedString::from(value.to_string())),
         )
-        .child(div().text_color(rgb(theme::MUTED)).child(label))
+        .child(
+            div()
+                .text_color(rgb(theme::MUTED))
+                .child(label.text(ctx.lang)),
+        )
 }

@@ -4,7 +4,8 @@
 
 use std::path::PathBuf;
 
-use disvoice_client_core::app::{Field, IdentityView, Intent, TokenView};
+use disvoice_client_core::app::{Field, IdentityView, Intent, SettingsTab, TokenView};
+use disvoice_client_core::i18n::{CommonLabel, IdentityLabel, IdentityText};
 use gpui::{
     App, ClickEvent, Div, ParentElement as _, PathPromptOptions, SharedString, Styled as _, Window,
     div, rgb,
@@ -19,43 +20,35 @@ use crate::theme;
 
 /// Explication en langage simple (F63) : à quoi sert le fichier, ce qu'on
 /// perd sans lui, où le garder.
-const EXPLANATIONS: [(&str, &str); 3] = [
-    (
-        "À quoi sert ce fichier",
-        "Votre identité est une clé gardée sur cet ordinateur. C'est elle qui vous fait \
-         reconnaître par chaque serveur : votre pseudo et vos rôles, admin compris, y sont \
-         attachés. Le fichier exporté permet de la retrouver sur un autre ordinateur ou \
-         après une réinstallation.",
-    ),
-    (
-        "Ce que vous perdez sans lui",
-        "Si cet ordinateur est perdu ou l'application réinstallée sans export, l'identité \
-         est perdue : vous revenez comme un inconnu, vos pseudos restent réservés à \
-         l'ancienne identité et vos droits d'admin disparaissent.",
-    ),
-    (
-        "Où le garder",
-        "En lieu sûr et privé : clé USB rangée, gestionnaire de mots de passe, dossier \
-         personnel sauvegardé. Ne le partagez pas : il contient votre clé secrète, et \
-         quiconque l'a peut se faire passer pour vous.",
-    ),
+const EXPLANATIONS: [(IdentityLabel, IdentityLabel); 3] = [
+    (IdentityLabel::PurposeTitle, IdentityLabel::Purpose),
+    (IdentityLabel::LossTitle, IdentityLabel::Loss),
+    (IdentityLabel::KeepTitle, IdentityLabel::Keep),
 ];
 
 /// Onglet « Identité » de la page de réglages.
 pub(crate) fn render(identity: &IdentityView, ctx: &Ctx, cx: &App) -> Div {
     let idle = !identity.busy && identity.confirm.is_none();
-    let base = section("Identité")
+    let base = section(SettingsTab::Identity.text(ctx.lang))
         .children(EXPLANATIONS.iter().map(|(title, text)| {
             div()
                 .flex()
                 .flex_col()
                 .gap_1()
-                .child(caption(title.to_uppercase()))
-                .child(div().text_sm().whitespace_normal().child(*text))
+                .child(caption(title.text(ctx.lang).to_uppercase()))
+                .child(
+                    div()
+                        .text_sm()
+                        .whitespace_normal()
+                        .child(text.text(ctx.lang)),
+                )
         }))
-        .child(caption(format!("CLÉ PUBLIQUE : {}", identity.public_key)).whitespace_normal())
+        .child(
+            caption(IdentityText::PublicKey(identity.public_key.clone()).text(ctx.lang))
+                .whitespace_normal(),
+        )
         .child(labeled(
-            "Fichier (chemin complet)",
+            IdentityLabel::Path.text(ctx.lang),
             ctx.input(Field::IdentityPath, cx),
             identity.error.as_ref(),
         ))
@@ -77,25 +70,25 @@ fn actions(idle: bool, ctx: &Ctx) -> Div {
         .flex_wrap()
         .child(button(
             "pick-export",
-            "Choisir où exporter…",
+            IdentityLabel::PickExport.text(ctx.lang),
             ButtonKind::Secondary,
             idle.then(|| pick_new(ctx.intents.clone())),
         ))
         .child(button(
             "pick-import",
-            "Choisir un fichier…",
+            IdentityLabel::PickImport.text(ctx.lang),
             ButtonKind::Secondary,
             idle.then(|| pick_existing(ctx.intents.clone())),
         ))
         .child(button(
             "export-identity",
-            "Exporter",
+            IdentityLabel::Export.text(ctx.lang),
             ButtonKind::Primary,
             when_idle(Intent::ExportIdentity),
         ))
         .child(button(
             "import-identity",
-            "Importer",
+            IdentityLabel::Import.text(ctx.lang),
             ButtonKind::Danger,
             when_idle(Intent::ImportIdentity),
         ))
@@ -117,13 +110,13 @@ fn confirm(warning: &str, ctx: &Ctx) -> Div {
             buttons()
                 .child(button(
                     "cancel-import",
-                    "Annuler",
+                    CommonLabel::Cancel.text(ctx.lang),
                     ButtonKind::Secondary,
                     Some(ctx.intents.on_click(Intent::Cancel)),
                 ))
                 .child(button(
                     "confirm-import",
-                    "Remplacer mon identité",
+                    IdentityLabel::Replace.text(ctx.lang),
                     ButtonKind::Danger,
                     Some(ctx.intents.on_click(Intent::ConfirmImport)),
                 )),
@@ -173,13 +166,15 @@ fn dirs_home() -> PathBuf {
 /// Carte du jeton admin.
 pub(crate) fn token(token: &TokenView, ctx: &Ctx, cx: &App) -> Div {
     let send = (!token.busy).then(|| ctx.intents.on_click(Intent::RedeemToken));
-    card("Devenir admin")
-        .child(div().text_sm().whitespace_normal().child(
-            "Au premier démarrage, le serveur affiche dans ses logs un jeton à usage unique. \
-             Le premier qui le saisit devient admin.",
-        ))
+    card(IdentityLabel::BecomeAdmin.text(ctx.lang))
+        .child(
+            div()
+                .text_sm()
+                .whitespace_normal()
+                .child(IdentityLabel::TokenHelp.text(ctx.lang)),
+        )
         .child(labeled(
-            "Jeton",
+            IdentityLabel::TokenField.text(ctx.lang),
             ctx.input(Field::AdminToken, cx),
             token.error.as_ref(),
         ))
@@ -187,10 +182,15 @@ pub(crate) fn token(token: &TokenView, ctx: &Ctx, cx: &App) -> Div {
             buttons()
                 .child(button(
                     "cancel-token",
-                    "Annuler",
+                    CommonLabel::Cancel.text(ctx.lang),
                     ButtonKind::Secondary,
                     Some(ctx.intents.on_click(Intent::Cancel)),
                 ))
-                .child(button("send-token", "Valider", ButtonKind::Primary, send)),
+                .child(button(
+                    "send-token",
+                    CommonLabel::Validate.text(ctx.lang),
+                    ButtonKind::Primary,
+                    send,
+                )),
         )
 }

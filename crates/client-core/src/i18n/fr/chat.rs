@@ -18,5 +18,16 @@ pub(crate) fn text(text: &ChatText) -> String {
         }
         ChatText::EditPlaceholder => "Modifier le message (Échap pour annuler)".to_owned(),
         ChatText::WritePlaceholder(channel) => format!("Écrire dans #{channel}"),
+        ChatText::NoChannel => "Aucun canal sur ce serveur".to_owned(),
+        ChatText::VoiceChannelChat => "Chat du canal vocal".to_owned(),
+        ChatText::ChatLink => "chat".to_owned(),
+        ChatText::LoadOlder => "Charger les messages précédents".to_owned(),
+        ChatText::Loading => "Chargement…".to_owned(),
+        ChatText::ChannelStart(channel) => format!("Début du canal {channel}"),
+        ChatText::Offline => "Pas connecté : écriture impossible pour l'instant".to_owned(),
+        ChatText::EditingHint => {
+            "Modification d'un message — Entrée pour enregistrer, Échap pour annuler".to_owned()
+        }
+        ChatText::Edited => "(modifié)".to_owned(),
     }
 }

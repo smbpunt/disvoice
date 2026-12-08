@@ -52,12 +52,6 @@ impl Disclosure {
         }
     }
 
-    /// Libellé du lien qui change d'état, en français ; l'interface prend
-    /// [`Self::toggle_text`].
-    pub fn toggle_label(self) -> &'static str {
-        self.toggle_text(Lang::Fr)
-    }
-
     /// Libellé du lien dans la langue de l'interface.
     pub fn toggle_text(self, lang: Lang) -> &'static str {
         SettingsLabel::AdvancedToggle(self).text(lang)

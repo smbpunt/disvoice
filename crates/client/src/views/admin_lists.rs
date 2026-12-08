@@ -5,6 +5,7 @@ use disvoice_client_core::app::{
     AdminCategoryView, AdminChannelView, AdminIntent, AdminMemberView, AdminTarget, AdminView,
     BanView, ChannelKindView, ChannelSettingView, Field, Intent, Step,
 };
+use disvoice_client_core::i18n::{AdminLabel, AdminText, CommonLabel};
 use gpui::{
     AnyElement, App, Div, IntoElement as _, ParentElement as _, SharedString, Styled as _, div, rgb,
 };
@@ -75,13 +76,13 @@ pub(crate) fn channels_tab(view: &AdminView, ctx: &Ctx, cx: &App) -> Div {
         .flex()
         .flex_col()
         .gap_2()
-        .child(caption("CATÉGORIES"))
+        .child(caption(AdminLabel::Categories.text(ctx.lang)))
         .child(
             row()
                 .child(div().flex_1().child(ctx.input(Field::NewCategory, cx)))
                 .child(chip(
                     "create-category",
-                    "Créer",
+                    CommonLabel::Create.text(ctx.lang),
                     true,
                     Some(admin(ctx, AdminIntent::CreateCategory)),
                 )),
@@ -91,7 +92,7 @@ pub(crate) fn channels_tab(view: &AdminView, ctx: &Ctx, cx: &App) -> Div {
                 .iter()
                 .map(|category| category_row(category, ctx, cx)),
         )
-        .child(caption("CANAUX").mt_2())
+        .child(caption(AdminLabel::Channels.text(ctx.lang)).mt_2())
         .child(new_channel(view, ctx, cx))
         .children(
             view.channels
@@ -122,7 +123,7 @@ fn category_row(category: &AdminCategoryView, ctx: &Ctx, cx: &App) -> Div {
         .child(rename_chip(id("rename"), category.renaming, target, ctx))
         .child(danger_chip(
             SharedString::from(id("delete")),
-            "Supprimer",
+            CommonLabel::Delete.text(ctx.lang),
             admin(ctx, AdminIntent::Delete(target)),
         ))
 }
@@ -134,23 +135,23 @@ fn rename_chip(
     ctx: &Ctx,
 ) -> impl gpui::IntoElement {
     let (label, action) = if renaming {
-        ("Valider", AdminIntent::ConfirmRename)
+        (CommonLabel::Validate, AdminIntent::ConfirmRename)
     } else {
-        ("Renommer", AdminIntent::StartRename(target))
+        (CommonLabel::Rename, AdminIntent::StartRename(target))
     };
     chip(
         SharedString::from(id),
-        label,
+        label.text(ctx.lang),
         renaming,
         Some(admin(ctx, action)),
     )
 }
 
 fn new_channel(view: &AdminView, ctx: &Ctx, cx: &App) -> Div {
-    let kind = |id: &'static str, label: &'static str, kind: ChannelKindView| {
+    let kind = |id: &'static str, label: AdminLabel, kind: ChannelKindView| {
         chip(
             id,
-            label,
+            label.text(ctx.lang),
             view.new_kind == kind,
             Some(admin(ctx, AdminIntent::SetNewChannelKind(kind))),
         )
@@ -170,11 +171,19 @@ fn new_channel(view: &AdminView, ctx: &Ctx, cx: &App) -> Div {
         .child(
             row()
                 .child(div().flex_1().child(ctx.input(Field::NewChannel, cx)))
-                .child(kind("kind-text", "Texte", ChannelKindView::Text))
-                .child(kind("kind-voice", "Vocal", ChannelKindView::Voice))
+                .child(kind(
+                    "kind-text",
+                    AdminLabel::TextKind,
+                    ChannelKindView::Text,
+                ))
+                .child(kind(
+                    "kind-voice",
+                    AdminLabel::VoiceKind,
+                    ChannelKindView::Voice,
+                ))
                 .child(chip(
                     "create-channel",
-                    "Créer",
+                    CommonLabel::Create.text(ctx.lang),
                     true,
                     Some(admin(ctx, AdminIntent::CreateChannel)),
                 )),
@@ -184,7 +193,7 @@ fn new_channel(view: &AdminView, ctx: &Ctx, cx: &App) -> Div {
                 .flex()
                 .flex_wrap()
                 .gap_1()
-                .child(caption("DANS :"))
+                .child(caption(AdminLabel::ParentCategory.text(ctx.lang)))
                 .children(parents),
         )
 }
@@ -269,14 +278,14 @@ fn channel_actions(channel: &AdminChannelView, ctx: &Ctx, cx: &App) -> Div {
         ))
         .child(chip(
             SharedString::from(id("move")),
-            "Catégorie →",
+            AdminLabel::NextCategory.text(ctx.lang),
             false,
             Some(admin(ctx, AdminIntent::MoveToNextCategory(channel.id))),
         ))
         .child(rename_chip(id("rename"), channel.renaming, target, ctx))
         .child(danger_chip(
             SharedString::from(id("delete")),
-            "Supprimer",
+            CommonLabel::Delete.text(ctx.lang),
             admin(ctx, AdminIntent::Delete(target)),
         ))
 }
@@ -288,7 +297,7 @@ pub(crate) fn members_tab(view: &AdminView, ctx: &Ctx, cx: &App) -> Div {
         .flex_col()
         .gap_2()
         .children(view.ban.as_ref().map(|ban| ban_box(ban, ctx, cx)))
-        .child(caption("EN LIGNE"))
+        .child(caption(AdminLabel::Online.text(ctx.lang)))
         .children(view.members.iter().map(|member| member_row(member, ctx)))
 }
 
@@ -309,13 +318,13 @@ fn member_row(member: &AdminMemberView, ctx: &Ctx) -> Div {
             ))
             .child(chip(
                 id("kick"),
-                "Expulser",
+                AdminLabel::KickButton.text(ctx.lang),
                 false,
                 Some(admin(ctx, AdminIntent::Kick(member.id))),
             ))
             .child(danger_chip(
                 id("ban"),
-                "Bannir…",
+                AdminLabel::StartBan.text(ctx.lang),
                 admin(ctx, AdminIntent::StartBan(member.id)),
             ))
     });
@@ -349,7 +358,7 @@ fn ban_box(ban: &BanView, ctx: &Ctx, cx: &App) -> Div {
         .child(
             div()
                 .text_sm()
-                .child(SharedString::from(format!("Bannir {} :", ban.nickname))),
+                .child(AdminText::BanWho(ban.nickname.clone()).text(ctx.lang)),
         )
         .child(div().flex().flex_wrap().gap_1().children(choices))
         .children(ban.custom.as_ref().map(|_| {
@@ -357,7 +366,7 @@ fn ban_box(ban: &BanView, ctx: &Ctx, cx: &App) -> Div {
                 .flex()
                 .flex_col()
                 .gap_1()
-                .child(caption("DURÉE (EX. 45M, 2H, 3J)"))
+                .child(caption(AdminLabel::DurationHint.text(ctx.lang)))
                 .child(ctx.input(Field::BanDuration, cx))
         }))
         .children(error_text(ban.error.as_ref()))
@@ -368,13 +377,13 @@ fn ban_box(ban: &BanView, ctx: &Ctx, cx: &App) -> Div {
                 .gap_1()
                 .child(chip(
                     "cancel-ban",
-                    "Annuler",
+                    CommonLabel::Cancel.text(ctx.lang),
                     false,
                     Some(ctx.intents.on_click(Intent::Cancel)),
                 ))
                 .child(danger_chip(
                     "confirm-ban",
-                    "Bannir",
+                    AdminLabel::ConfirmBan.text(ctx.lang),
                     admin(ctx, AdminIntent::ConfirmBan),
                 )),
         )

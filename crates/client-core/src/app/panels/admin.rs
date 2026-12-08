@@ -222,8 +222,8 @@ pub(crate) fn ban_duration(choice: BanChoice, custom: &str) -> Result<BanDuratio
         .map_err(|_| AdminLabel::DurationTooLong)
 }
 
-/// Durée saisie : un nombre suivi de `m` (minutes), `h` (heures) ou `j`
-/// (jours), par exemple « 45m », « 2h », « 3j ».
+/// Durée saisie : un nombre suivi de `m` (minutes), `h` (heures), `j` ou `d`
+/// (jours), par exemple « 45m », « 2h », « 3j » ou « 3d ».
 pub(crate) fn parse_duration(text: &str) -> Result<u64, AdminLabel> {
     let invalid = || AdminLabel::DurationInvalid;
     let text = text.trim().to_lowercase();
@@ -308,6 +308,7 @@ mod tests {
         assert_eq!(ban_duration(BanChoice::Hour, "ignoré"), Ok(hour));
         assert_eq!(ban_duration(BanChoice::Custom, " 60M "), Ok(hour));
         assert_eq!(parse_duration("3j"), Ok(3 * 86_400));
+        assert_eq!(parse_duration("3d"), Ok(3 * 86_400));
         assert_eq!(parse_duration("2h"), Ok(7_200));
         for bad in ["", "h", "0h", "2", "deux h", "5s"] {
             assert!(parse_duration(bad).is_err(), "{bad}");

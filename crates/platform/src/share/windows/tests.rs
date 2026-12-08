@@ -232,7 +232,10 @@ fn listing_sources_does_not_panic_without_a_screen() {
     let sources = super::sources();
     eprintln!("{} sources partageables", sources.len());
     for source in &sources {
-        assert!(!source.title.is_empty());
+        // Un écran est nommé par ses données ; une fenêtre a un titre.
+        if let disvoice_client_core::media::SourceTitle::Window(title) = &source.title {
+            assert!(!title.is_empty());
+        }
     }
     // Ne panique pas non plus, avec ou sans Windows.Graphics.Capture.
     eprintln!("partage : {:?}", super::support());

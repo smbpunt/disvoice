@@ -9,6 +9,7 @@ use disvoice_client_core::app::{
     AudioView, DeviceOption, DevicesView, Disclosure, Intent, MicTestView, PushToTalkView,
     SettingsTab,
 };
+use disvoice_client_core::i18n::{AudioLabel, SettingsText};
 use disvoice_client_core::{Activation, NoiseReduction};
 use gpui::{Div, ParentElement as _, SharedString, Styled as _, div};
 
@@ -19,14 +20,14 @@ use super::widgets::{ButtonKind, button, caption, error_text, link};
 
 /// Contenu de l'onglet.
 pub(crate) fn render(audio: &AudioView, ctx: &Ctx) -> Div {
-    let simple = section(SettingsTab::Audio.label())
+    let simple = section(SettingsTab::Audio.text(ctx.lang))
         .child(devices(&audio.devices, ctx))
         .child(choices(
-            "MODE D'ACTIVATION",
+            AudioLabel::ActivationTitle.text(ctx.lang),
             "activation",
             Activation::ALL.map(|mode| {
                 (
-                    mode.label(),
+                    mode.text(ctx.lang),
                     mode == audio.activation,
                     Intent::SetActivation(mode),
                 )
@@ -36,7 +37,7 @@ pub(crate) fn render(audio: &AudioView, ctx: &Ctx) -> Div {
         .child(activation_settings(audio, ctx))
         .child(div().child(link(
             "audio-advanced",
-            audio.advanced.toggle_label(),
+            audio.advanced.toggle_text(ctx.lang),
             ctx.intents.on_click(Intent::ToggleAdvancedAudio),
         )));
     match audio.advanced {
@@ -53,24 +54,28 @@ fn advanced(audio: &AudioView, ctx: &Ctx) -> Div {
         .gap_3()
         .child(slider(&audio.gain, "gain", ctx.intents))
         .child(choices(
-            "RÉDUCTION DE BRUIT",
+            AudioLabel::NoiseReductionTitle.text(ctx.lang),
             "noise",
             NoiseReduction::AVAILABLE.iter().map(|&level| {
                 let selected = level == audio.noise_reduction;
-                (level.label(), selected, Intent::SetNoiseReduction(level))
+                (
+                    level.text(ctx.lang),
+                    selected,
+                    Intent::SetNoiseReduction(level),
+                )
             }),
             ctx,
         ))
         .children(
             NoiseReduction::AVAILABLE
                 .iter()
-                .filter_map(|level| level.caveat())
+                .filter_map(|level| level.caveat_text(ctx.lang))
                 .map(caption),
         )
         .children(error_text(audio.noise_notice.as_ref()))
         .child(toggle(
             "echo",
-            "Annulation d'écho",
+            AudioLabel::EchoCancellation.text(ctx.lang),
             audio.echo_cancellation,
             Intent::ToggleEchoCancellation,
             ctx,
@@ -78,7 +83,7 @@ fn advanced(audio: &AudioView, ctx: &Ctx) -> Div {
         .child(mic_test(&audio.mic_test, ctx))
         .child(toggle(
             "cues",
-            "Sons d'interface",
+            AudioLabel::InterfaceSounds.text(ctx.lang),
             audio.cues,
             Intent::ToggleCues,
             ctx,
@@ -90,8 +95,8 @@ fn advanced(audio: &AudioView, ctx: &Ctx) -> Div {
 /// touche (push-to-talk).
 fn activation_settings(audio: &AudioView, ctx: &Ctx) -> Div {
     let level_hint = match audio.level {
-        Some(_) => "Parlez : la barre passe au vert au-dessus du seuil (trait blanc).",
-        None => "Niveau du micro indisponible (chaîne audio arrêtée).",
+        Some(_) => AudioLabel::LevelHint,
+        None => AudioLabel::LevelUnavailable,
     };
     match audio.activation {
         Activation::Voice => div()
@@ -100,7 +105,7 @@ fn activation_settings(audio: &AudioView, ctx: &Ctx) -> Div {
             .gap_3()
             .child(slider(&audio.threshold, "threshold", ctx.intents))
             .child(meter(audio.level.as_ref(), audio.threshold.permille))
-            .child(caption(level_hint)),
+            .child(caption(level_hint.text(ctx.lang))),
         Activation::PushToTalk => push_to_talk(&audio.push_to_talk, ctx),
     }
 }
@@ -146,7 +151,7 @@ fn push_to_talk(view: &PushToTalkView, ctx: &Ctx) -> Div {
                 .flex()
                 .items_center()
                 .gap_3()
-                .child(SharedString::from(format!("Touche : {}", view.key)))
+                .child(SettingsText::PushToTalkKey(view.key.clone()).text(ctx.lang))
                 .child(link(
                     "ptt-change",
                     view.link.clone(),
@@ -154,7 +159,11 @@ fn push_to_talk(view: &PushToTalkView, ctx: &Ctx) -> Div {
                 )),
         )
         .children(view.hint.clone().map(caption))
-        .children(system_settings("ptt-system-settings", view.system_settings))
+        .children(system_settings(
+            "ptt-system-settings",
+            view.system_settings,
+            ctx.lang,
+        ))
 }
 
 /// Zone « Tester mon micro » (F127).
@@ -163,7 +172,7 @@ fn mic_test(view: &MicTestView, ctx: &Ctx) -> Div {
         .flex()
         .flex_col()
         .gap_1()
-        .child(caption("TESTER MON MICRO"))
+        .child(caption(AudioLabel::MicTestTitle.text(ctx.lang)))
         .child(
             div()
                 .flex()
@@ -181,20 +190,20 @@ fn mic_test(view: &MicTestView, ctx: &Ctx) -> Div {
 
 fn devices(devices: &DevicesView, ctx: &Ctx) -> Div {
     match devices {
-        DevicesView::Loading => div().child(caption("Recherche des périphériques…")),
+        DevicesView::Loading => div().child(caption(AudioLabel::SearchingDevices.text(ctx.lang))),
         DevicesView::Failed(error) => div().children(error_text(Some(error))),
         DevicesView::Ready { inputs, outputs } => div()
             .flex()
             .gap_4()
             .child(device_list(
-                "Micro",
+                AudioLabel::InputDevices.text(ctx.lang),
                 "input",
                 inputs,
                 Intent::SelectInput,
                 ctx,
             ))
             .child(device_list(
-                "Sortie",
+                AudioLabel::OutputDevices.text(ctx.lang),
                 "output",
                 outputs,
                 Intent::SelectOutput,

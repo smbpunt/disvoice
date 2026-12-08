@@ -2,6 +2,7 @@
 //! F111), tel que le modèle le donne : il n'existe que pour un admin.
 
 use disvoice_client_core::app::{ModerationAction, UserCardView};
+use disvoice_client_core::i18n::VoiceLabel;
 use gpui::{Div, IntoElement as _, ParentElement as _, SharedString, Styled as _, div, rgb};
 
 use super::Ctx;
@@ -16,7 +17,7 @@ pub(crate) fn render(user: &UserCardView, ctx: &Ctx) -> Option<Div> {
         div()
             .text_sm()
             .text_color(rgb(theme::DANGER))
-            .child("Micro coupé par un admin")
+            .child(VoiceLabel::MicMutedByAdmin.text(ctx.lang))
     });
     let menu = user.moderation.as_ref().map(|menu| {
         let actions = std::iter::once(&menu.mute)
@@ -28,7 +29,7 @@ pub(crate) fn render(user: &UserCardView, ctx: &Ctx) -> Option<Div> {
             .flex()
             .flex_col()
             .gap_1()
-            .child(caption("MODÉRATION VOCALE"))
+            .child(caption(VoiceLabel::ModerationTitle.text(ctx.lang)))
             .child(div().flex().flex_wrap().gap_1().children(actions))
     });
     if muted.is_none() && menu.is_none() {

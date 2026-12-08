@@ -4,6 +4,7 @@
 //! [`super::admin_lists`].
 
 use disvoice_client_core::app::{AdminIntent, AdminTab, AdminView, Field, Intent};
+use disvoice_client_core::i18n::{AdminLabel, AdminText, CommonLabel};
 use gpui::{
     App, Div, InteractiveElement as _, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, div, px, rgb,
@@ -23,7 +24,7 @@ pub(crate) fn render(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
         AdminTab::Members => admin_lists::members_tab(admin, ctx, cx),
         AdminTab::Server => server_tab(admin, ctx, cx),
     };
-    card(&format!("Administration — {}", admin.title))
+    card(&AdminText::Title(admin.title.clone()).text(ctx.lang))
         .w(px(640.))
         .child(tabs(admin.tab, ctx))
         .children(error_text(admin.error.as_ref()))
@@ -37,17 +38,17 @@ pub(crate) fn render(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
         )
         .child(buttons().child(button(
             "close-admin",
-            "Fermer",
+            CommonLabel::Close.text(ctx.lang),
             ButtonKind::Secondary,
             Some(ctx.intents.on_click(Intent::Cancel)),
         )))
 }
 
 fn tabs(current: AdminTab, ctx: &Ctx) -> Div {
-    let tab = |id: &'static str, label: &'static str, tab: AdminTab| {
+    let tab = |id: &'static str, label: AdminLabel, tab: AdminTab| {
         chip(
             id,
-            label,
+            label.text(ctx.lang),
             current == tab,
             Some(
                 ctx.intents
@@ -58,9 +59,17 @@ fn tabs(current: AdminTab, ctx: &Ctx) -> Div {
     div()
         .flex()
         .gap_2()
-        .child(tab("tab-channels", "Canaux", AdminTab::Channels))
-        .child(tab("tab-members", "Membres", AdminTab::Members))
-        .child(tab("tab-server", "Serveur", AdminTab::Server))
+        .child(tab(
+            "tab-channels",
+            AdminLabel::ChannelsTab,
+            AdminTab::Channels,
+        ))
+        .child(tab(
+            "tab-members",
+            AdminLabel::MembersTab,
+            AdminTab::Members,
+        ))
+        .child(tab("tab-server", AdminLabel::ServerTab, AdminTab::Server))
 }
 
 /// Confirmation avant une suppression ou une expulsion.
@@ -85,14 +94,14 @@ fn confirm(text: &str, ctx: &Ctx) -> Div {
                 .gap_1()
                 .child(chip(
                     "cancel-pending",
-                    "Annuler",
+                    CommonLabel::Cancel.text(ctx.lang),
                     false,
                     Some(ctx.intents.on_click(Intent::Cancel)),
                 ))
                 .child(
                     chip(
                         "confirm-pending",
-                        "Confirmer",
+                        CommonLabel::Confirm.text(ctx.lang),
                         true,
                         Some(ctx.intents.on_click(Intent::Admin(AdminIntent::Confirm))),
                     )
@@ -109,19 +118,19 @@ fn server_tab(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
         .flex_col()
         .gap_3()
         .child(labeled(
-            "Nom du serveur",
+            AdminLabel::ServerName.text(ctx.lang),
             ctx.input(Field::ServerName, cx),
             None,
         ))
         .child(buttons().child(button(
             "rename-server",
-            "Renommer le serveur",
+            AdminLabel::RenameServer.text(ctx.lang),
             ButtonKind::Primary,
             action(AdminIntent::RenameServer),
         )))
         .child(caption(admin.access.to_uppercase()))
         .child(labeled(
-            "Nouveau mot de passe",
+            AdminLabel::NewPassword.text(ctx.lang),
             ctx.input(Field::ServerPassword, cx),
             None,
         ))
@@ -129,13 +138,13 @@ fn server_tab(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
             buttons()
                 .child(button(
                     "make-public",
-                    "Rendre public",
+                    AdminLabel::MakePublic.text(ctx.lang),
                     ButtonKind::Secondary,
                     action(AdminIntent::MakePublic),
                 ))
                 .child(button(
                     "set-password",
-                    "Définir le mot de passe",
+                    AdminLabel::SetPassword.text(ctx.lang),
                     ButtonKind::Primary,
                     action(AdminIntent::SetPassword),
                 )),

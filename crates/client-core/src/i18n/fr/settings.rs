@@ -2,7 +2,7 @@
 
 use crate::app::{Disclosure, LogLevelFilter, SettingsTab, ThemeChoice};
 use crate::i18n::LanguageChoice;
-use crate::i18n::settings::{SavedFile, SettingsLabel, SettingsText};
+use crate::i18n::settings::{SavedFile, SettingsLabel, SettingsPageLabel, SettingsText};
 use crate::input::InputError;
 
 pub(crate) fn label(label: SettingsLabel) -> &'static str {
@@ -50,6 +50,25 @@ pub(crate) fn label(label: SettingsLabel) -> &'static str {
             "Indiquez un chemin complet (ex. /Users/moi/identite.json)"
         }
         SettingsLabel::IdentityImported => "Identité importée : reconnexion aux serveurs",
+    }
+}
+
+pub(crate) fn page(label: SettingsPageLabel) -> &'static str {
+    match label {
+        SettingsPageLabel::Title => "RÉGLAGES",
+        SettingsPageLabel::CloseWithEscape => "Fermer (Échap)",
+        SettingsPageLabel::OpenSystemSettings => "Ouvrir les réglages du système",
+        SettingsPageLabel::OwnCard => "C'est vous : le volume des autres se règle sur leur fiche.",
+        SettingsPageLabel::ClearShortcut => "Effacer",
+        SettingsPageLabel::LogsTitle => "Journaux",
+        SettingsPageLabel::LogsHint => {
+            "Dernières lignes du fichier des journaux, mises à jour tant que cet onglet est \
+             ouvert."
+        }
+        SettingsPageLabel::CopyLogs => "Copier",
+        SettingsPageLabel::OpenLogFile => "Ouvrir le fichier",
+        SettingsPageLabel::NoLogLine => "Aucune ligne pour l'instant.",
+        SettingsPageLabel::OpenDataDir => "Ouvrir le dossier",
     }
 }
 
@@ -106,6 +125,7 @@ pub(crate) fn text(text: &SettingsText) -> String {
         SettingsText::LogsInterrupted(error) => {
             format!("Lecture des journaux interrompue : {error}")
         }
+        SettingsText::PushToTalkKey(key) => format!("Touche : {key}"),
     }
 }
 

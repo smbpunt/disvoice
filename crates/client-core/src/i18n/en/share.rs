@@ -2,7 +2,7 @@
 
 use disvoice_protocol::ShareSource;
 
-use crate::i18n::share::{ShareLabel, ShareText};
+use crate::i18n::share::{ShareLabel, ShareText, ViewerLabel};
 use crate::i18n::{ErrorText, Lang};
 use crate::media::{Definition, Smoothness};
 
@@ -43,7 +43,26 @@ pub(crate) fn label(label: ShareLabel) -> &'static str {
         ShareLabel::VideoLinkFailed => "video link unavailable",
         ShareLabel::NoDecoder => "no video decoder on this system",
         ShareLabel::DecoderInterrupted => "decoder interrupted",
+        ShareLabel::ShareScreen => "Share screen",
+        ShareLabel::Stop => "Stop",
+        ShareLabel::SearchingSources => "Looking for screens and windows…",
+        ShareLabel::ChooseSource => "Choose the screen or window…",
+        ShareLabel::NoSource => "No screen or window to share.",
         ShareLabel::PickerInterrupted => "picker interrupted",
+    }
+}
+
+pub(crate) fn viewer(label: ViewerLabel) -> &'static str {
+    match label {
+        ViewerLabel::Watch => "Watch",
+        ViewerLabel::StopWatching => "Stop watching",
+        ViewerLabel::StopWatchingWindow => "Stop watching",
+        ViewerLabel::SilentInList => "no sound",
+        ViewerLabel::OpenInWindow => "Open in a window",
+        ViewerLabel::BringBack => "Dock back",
+        ViewerLabel::ShownFullscreen => "Shown in full screen",
+        ViewerLabel::WaitingForImage => "Waiting for the image…",
+        ViewerLabel::EscapeFullscreen => "Esc: exit full screen",
     }
 }
 
@@ -72,5 +91,12 @@ pub(crate) fn text(text: &ShareText) -> String {
         ShareText::Interrupted(reason) => format!("Share interrupted: {reason}"),
         ShareText::PickFailed(reason) => format!("Cannot share this source: {reason}"),
         ShareText::ViewFailed(reason) => format!("Cannot display the share: {reason}"),
+        ShareText::Screen(screen) => {
+            let primary = if screen.primary { " (primary)" } else { "" };
+            format!(
+                "Screen {}{primary} — {} × {}",
+                screen.rank, screen.width, screen.height
+            )
+        }
     }
 }

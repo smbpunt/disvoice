@@ -212,11 +212,6 @@ pub enum ServerMenuItem {
 }
 
 impl ServerMenuItem {
-    /// Libellé de l'entrée, en français.
-    pub fn label(self) -> &'static str {
-        self.text(Lang::Fr)
-    }
-
     /// Libellé de l'entrée dans la langue de l'interface (F188).
     pub fn text(self, lang: Lang) -> &'static str {
         ServersLabel::MenuItem(self).text(lang)

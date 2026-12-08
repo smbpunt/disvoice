@@ -115,7 +115,7 @@ fn advanced_is_offered_and_kept_with_the_feature() {
     assert_eq!(labels(), ["Désactivée", "Standard", "Avancée"]);
     let caveats: Vec<_> = NoiseReduction::AVAILABLE
         .iter()
-        .filter_map(|level| level.caveat())
+        .filter_map(|level| level.caveat_text(Lang::Fr))
         .collect();
     assert_eq!(caveats.len(), 1);
     assert!(caveats[0].contains("latence"), "{caveats:?}");
@@ -143,7 +143,7 @@ fn advanced_falls_back_to_standard_without_the_feature() {
     assert!(
         NoiseReduction::AVAILABLE
             .iter()
-            .all(|level| level.caveat().is_none())
+            .all(|level| level.caveat_text(Lang::Fr).is_none())
     );
     assert_eq!(
         read("{\"noise_reduction\":\"advanced\"}"),

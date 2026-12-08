@@ -4,6 +4,7 @@
 //! le refus d'écoute du système (F103).
 
 use disvoice_client_core::app::{Intent, SettingsTab, ShortcutRowView, ShortcutsView};
+use disvoice_client_core::i18n::SettingsPageLabel;
 use gpui::{Div, ParentElement as _, SharedString, Styled as _, div};
 
 use super::Ctx;
@@ -12,7 +13,7 @@ use super::widgets::{ButtonKind, button, caption, error_text};
 
 /// Contenu de l'onglet.
 pub(crate) fn render(view: &ShortcutsView, ctx: &Ctx) -> Div {
-    section(SettingsTab::Shortcuts.label())
+    section(SettingsTab::Shortcuts.text(ctx.lang))
         .children(
             view.rows
                 .iter()
@@ -23,6 +24,7 @@ pub(crate) fn render(view: &ShortcutsView, ctx: &Ctx) -> Div {
         .children(system_settings(
             "shortcuts-system-settings",
             view.system_settings,
+            ctx.lang,
         ))
 }
 
@@ -43,7 +45,7 @@ fn line(index: usize, row: &ShortcutRowView, ctx: &Ctx) -> Div {
                 .flex()
                 .items_center()
                 .gap_3()
-                .child(div().w_56().child(row.line.label()))
+                .child(div().w_56().child(row.line.text(ctx.lang)))
                 .child(
                     div()
                         .flex_1()
@@ -57,7 +59,7 @@ fn line(index: usize, row: &ShortcutRowView, ctx: &Ctx) -> Div {
                 ))
                 .child(button(
                     SharedString::from(format!("shortcut-clear-{index}")),
-                    "Effacer",
+                    SettingsPageLabel::ClearShortcut.text(ctx.lang),
                     ButtonKind::Secondary,
                     Some(ctx.intents.on_click(Intent::ClearShortcut(row.line))),
                 )),

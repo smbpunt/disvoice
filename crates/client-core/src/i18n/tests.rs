@@ -212,3 +212,101 @@ mod named {
         );
     }
 }
+
+/// F187 : un même mot commun a une seule traduction, où qu'il s'affiche.
+#[test]
+fn common_words_are_translated_once() {
+    use super::CommonLabel;
+    assert_eq!(CommonLabel::Cancel.text(Lang::Fr), "Annuler");
+    assert_eq!(CommonLabel::Cancel.text(Lang::En), "Cancel");
+    assert_eq!(CommonLabel::Edit.text(Lang::Fr), "Modifier");
+    assert_eq!(CommonLabel::Edit.text(Lang::En), "Edit");
+}
+
+/// F187 : les textes des vues, paramétrés, dans les deux langues.
+#[cfg(feature = "share")]
+mod views {
+    use super::super::{
+        AdminText, ChatText, IdentityLabel, IdentityText, ServersText, SettingsText,
+    };
+    use super::Lang;
+
+    #[test]
+    fn view_texts_take_their_parameters_in_both_languages() {
+        let title = AdminText::Title("Repaire".into());
+        assert_eq!(title.text(Lang::Fr), "Administration — Repaire");
+        assert_eq!(title.text(Lang::En), "Administration — Repaire");
+        let ban = AdminText::BanWho("bob".into());
+        assert_eq!(ban.text(Lang::Fr), "Bannir bob :");
+        assert_eq!(ban.text(Lang::En), "Ban bob:");
+        let start = ChatText::ChannelStart("général".into());
+        assert_eq!(start.text(Lang::Fr), "Début du canal général");
+        assert_eq!(start.text(Lang::En), "Start of channel général");
+        let key = SettingsText::PushToTalkKey("F13".into());
+        assert_eq!(key.text(Lang::Fr), "Touche : F13");
+        assert_eq!(key.text(Lang::En), "Key: F13");
+        let public = IdentityText::PublicKey("ab12".into());
+        assert_eq!(public.text(Lang::Fr), "CLÉ PUBLIQUE : ab12");
+        assert_eq!(public.text(Lang::En), "PUBLIC KEY: ab12");
+    }
+
+    /// F187 : l'écran listé sous Windows est nommé par le client, dans la
+    /// langue affichée, à partir des données du système.
+    #[test]
+    fn a_listed_screen_is_named_in_both_languages() {
+        use super::super::ShareText;
+        use crate::media::ScreenName;
+        let primary = ScreenName {
+            rank: 1,
+            primary: true,
+            width: 2560,
+            height: 1440,
+        };
+        let other = ScreenName {
+            rank: 2,
+            primary: false,
+            ..primary
+        };
+        let fr = |screen| ShareText::Screen(screen).text(Lang::Fr);
+        let en = |screen| ShareText::Screen(screen).text(Lang::En);
+        assert_eq!(fr(primary), "Écran 1 (principal) — 2560 × 1440");
+        assert_eq!(fr(other), "Écran 2 — 2560 × 1440");
+        assert_eq!(en(primary), "Screen 1 (primary) — 2560 × 1440");
+        assert_eq!(en(other), "Screen 2 — 2560 × 1440");
+    }
+
+    /// Les longs textes repris des vues gardent leurs mots et leurs
+    /// espaces, coupures de ligne du source comprises.
+    #[test]
+    fn long_texts_keep_their_words() {
+        let changed = ServersText::CertificateChanged("jeux.example.org:9000".into());
+        assert_eq!(
+            changed.text(Lang::Fr),
+            "Le certificat présenté par jeux.example.org:9000 n'est pas celui mémorisé à la \
+             première connexion. Le serveur a peut-être été réinstallé, ou quelqu'un se fait \
+             passer pour lui. Vérifiez l'empreinte auprès de l'admin du serveur (elle est \
+             affichée dans ses logs) avant de lui faire confiance."
+        );
+        assert!(
+            changed
+                .text(Lang::En)
+                .starts_with("The certificate presented by jeux.example.org:9000 is not")
+        );
+        let mismatch = ServersText::InviteMismatch("h:1".into());
+        assert!(
+            mismatch
+                .text(Lang::Fr)
+                .ends_with("vérifiez auprès de l'admin du serveur.")
+        );
+        assert!(
+            mismatch
+                .text(Lang::En)
+                .ends_with("check with the server's admin.")
+        );
+        assert_eq!(
+            IdentityLabel::TokenHelp.text(Lang::Fr),
+            "Au premier démarrage, le serveur affiche dans ses logs un jeton à usage unique. Le \
+             premier qui le saisit devient admin."
+        );
+    }
+}

@@ -24,6 +24,12 @@ pub enum VoiceLabel {
     ServerMute,
     /// Modération : sortir du vocal (F111).
     RemoveFromVoice,
+    /// Bouton qui quitte le canal vocal.
+    HangUp,
+    /// Titre du menu de modération vocale, en capitales (F108).
+    ModerationTitle,
+    /// Bulle d'un participant, qui ouvre sa fiche (F24).
+    UserCard,
 }
 
 impl VoiceLabel {

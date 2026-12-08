@@ -31,8 +31,8 @@ mod viewer;
 mod tests;
 
 pub use backend::{
-    PickDone, PickError, PickedShare, ShareSupport, SourceKey, SourceOption, SourcePicker,
-    UnavailableReason, VideoCodecs,
+    PickDone, PickError, PickedShare, ScreenName, ShareSupport, SourceKey, SourceOption,
+    SourcePicker, SourceTitle, UnavailableReason, VideoCodecs,
 };
 pub use frame::{ColorRange, EncodedFrame, FrameKind, FrameSize, MAX_DIMENSION, VideoFrame};
 pub use pacing::{Definition, EncoderTarget, ShareQuality, Smoothness};

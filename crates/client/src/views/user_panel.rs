@@ -9,6 +9,7 @@ use disvoice_client_core::app::{
     AppView, ControlsView, Intent, SendingView, ServerView, ShareIntent, ShareView, VoiceBarView,
     VoiceIcon, VoiceLinkView,
 };
+use disvoice_client_core::i18n::{CommonLabel, ShareLabel, VoiceLabel};
 use gpui::{
     Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString, Styled as _, div,
     px, rgb, svg,
@@ -63,7 +64,7 @@ fn voice_bar(voice: &VoiceBarView, ctx: &Ctx) -> Div {
         )
         .child(danger_chip(
             "hang-up",
-            "Raccrocher",
+            VoiceLabel::HangUp.text(ctx.lang),
             ctx.intents.on_click(Intent::LeaveVoice),
         ))
 }
@@ -79,8 +80,13 @@ fn share_bar(share: &ShareView, ctx: &Ctx) -> Option<Div> {
         .then(|| ctx.intents.on_click(Intent::Share(ShareIntent::Open)));
     Some(
         div().flex().child(
-            chip("share-open", "Partager l'écran", false, on_click)
-                .tooltip(Tooltip::text(button.hint.clone())),
+            chip(
+                "share-open",
+                ShareLabel::ShareScreen.text(ctx.lang),
+                false,
+                on_click,
+            )
+            .tooltip(Tooltip::text(button.hint.clone())),
         ),
     )
 }
@@ -114,7 +120,7 @@ fn sending_bar(sending: &SendingView, ctx: &Ctx) -> Div {
         )
         .child(danger_chip(
             "share-stop",
-            "Arrêter",
+            ShareLabel::Stop.text(ctx.lang),
             ctx.intents.on_click(Intent::Share(ShareIntent::Stop)),
         ))
 }
@@ -210,5 +216,5 @@ fn settings_gear(ctx: &Ctx) -> impl IntoElement {
         false,
         Some(ctx.intents.on_click(Intent::OpenSettings)),
     )
-    .tooltip(Tooltip::text("Réglages"))
+    .tooltip(Tooltip::text(CommonLabel::Settings.text(ctx.lang)))
 }

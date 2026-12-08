@@ -3,6 +3,7 @@
 //! « modifié » et actions permises (F33, F34).
 
 use disvoice_client_core::app::{Intent, MessageView, TextSegment};
+use disvoice_client_core::i18n::{ChatText, CommonLabel};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     Div, FontWeight, HighlightStyle, InteractiveElement as _, IntoElement, ParentElement as _,
@@ -84,7 +85,7 @@ fn heading(message: &MessageView, ctx: &Ctx, group: SharedString) -> Div {
                 div()
                     .text_xs()
                     .text_color(rgb(theme::MUTED))
-                    .child("(modifié)"),
+                    .child(ChatText::Edited.text(ctx.lang)),
             )
         })
         .child(actions(message, ctx, group))
@@ -102,14 +103,14 @@ fn actions(message: &MessageView, ctx: &Ctx, group: SharedString) -> impl IntoEl
         .when(message.can_edit, |row| {
             row.child(link(
                 SharedString::from(format!("edit-{id}")),
-                "Modifier",
+                CommonLabel::Edit.text(ctx.lang),
                 ctx.intents.on_click(Intent::StartEdit(id)),
             ))
         })
         .when(message.can_delete, |row| {
             row.child(link(
                 SharedString::from(format!("delete-{id}")),
-                "Supprimer",
+                CommonLabel::Delete.text(ctx.lang),
                 ctx.intents.on_click(Intent::DeleteMessage(id)),
             ))
         })

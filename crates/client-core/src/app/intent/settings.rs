@@ -29,11 +29,6 @@ impl SettingsTab {
         SettingsTab::About,
     ];
 
-    /// Libellé de l'onglet en français ; l'interface prend [`Self::text`].
-    pub fn label(self) -> &'static str {
-        self.text(Lang::Fr)
-    }
-
     /// Libellé de l'onglet dans la langue de l'interface.
     pub fn text(self, lang: Lang) -> &'static str {
         SettingsLabel::Tab(self).text(lang)
@@ -62,11 +57,6 @@ impl LogLevelFilter {
         LogLevelFilter::Warn,
         LogLevelFilter::Error,
     ];
-
-    /// Libellé du filtre en français ; l'interface prend [`Self::text`].
-    pub fn label(self) -> &'static str {
-        self.text(Lang::Fr)
-    }
 
     /// Libellé du filtre dans la langue de l'interface.
     pub fn text(self, lang: Lang) -> &'static str {

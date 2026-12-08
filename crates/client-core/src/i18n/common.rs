@@ -1,0 +1,39 @@
+//! Boutons et mots communs à plusieurs vues : un même mot français y a
+//! une seule traduction, où qu'il s'affiche (F187).
+
+use super::{Lang, en, fr};
+
+/// Libellé commun à plusieurs vues.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CommonLabel {
+    /// Abandonne la fenêtre ou l'action en cours.
+    Cancel,
+    /// Ferme une fenêtre ou un bandeau.
+    Close,
+    /// Confirme une action destructrice.
+    Confirm,
+    /// Valide une saisie (renommage, jeton admin).
+    Validate,
+    /// Crée une catégorie ou un canal.
+    Create,
+    /// Supprime un message, une catégorie ou un canal.
+    Delete,
+    /// Modifie un message.
+    Edit,
+    /// Renomme une catégorie ou un canal.
+    Rename,
+    /// Retire un serveur de la liste.
+    Remove,
+    /// Ouvre la page de réglages.
+    Settings,
+}
+
+impl CommonLabel {
+    /// Texte dans la langue demandée.
+    pub fn text(self, lang: Lang) -> &'static str {
+        match lang {
+            Lang::Fr => fr::common::label(self),
+            Lang::En => en::common::label(self),
+        }
+    }
+}

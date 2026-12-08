@@ -9,6 +9,7 @@ use disvoice_client_core::app::{
     Intent, Screen, ScreenRect, ShareIntent, VideoFeed, ViewerPlace, ViewerView, WindowPlacement,
     viewer_window_placement,
 };
+use disvoice_client_core::i18n::{Lang, ViewerLabel};
 use gpui::{
     App, AppContext as _, Bounds, Context, Entity, IntoElement, ParentElement as _,
     PlatformDisplay, Render, Styled as _, Subscription, Window, WindowBounds, WindowHandle,
@@ -66,7 +67,7 @@ impl ShareWindow {
     /// Nouvel état du partage regardé : image montrée ici seulement hors
     /// du plein écran ; titre suivant le partage regardé.
     pub(crate) fn set(&mut self, viewer: ViewerView, window: &mut Window, cx: &mut Context<Self>) {
-        let shown = viewer.place == ViewerPlace::Window;
+        let shown = (viewer.place == ViewerPlace::Window).then_some(viewer.lang);
         show_video(&mut self.surface, shown, &self.feed, window, cx);
         if viewer.window_title != self.viewer.window_title {
             window.set_window_title(&viewer.window_title);
@@ -76,24 +77,28 @@ impl ShareWindow {
     }
 }
 
-/// Montre l'image à un emplacement (`shown`), ou l'en retire : la surface
-/// est créée quand l'image arrive et retirée de l'atlas quand elle part.
-/// Le flux est celui, unique, du moteur : rien n'est décodé ici.
+/// Montre l'image à un emplacement (`shown` donne alors la langue
+/// affichée), ou l'en retire (`None`) : la surface est créée quand l'image
+/// arrive et retirée de l'atlas quand elle part. Le flux est celui, unique,
+/// du moteur : rien n'est décodé ici.
 pub(crate) fn show_video<T>(
     slot: &mut Option<Entity<VideoSurface>>,
-    shown: bool,
+    shown: Option<Lang>,
     feed: &VideoFeed,
     window: &mut Window,
     cx: &mut Context<T>,
 ) {
     match (shown, slot.take()) {
-        (true, Some(surface)) => *slot = Some(surface),
-        (true, None) => {
-            let feed = feed.clone();
-            *slot = Some(cx.new(|cx| VideoSurface::new(feed, window, cx)));
+        (Some(lang), Some(surface)) => {
+            surface.update(cx, |surface, cx| surface.set_lang(lang, cx));
+            *slot = Some(surface);
         }
-        (false, Some(surface)) => surface.update(cx, |surface, _| surface.release(window)),
-        (false, None) => {}
+        (Some(lang), None) => {
+            let feed = feed.clone();
+            *slot = Some(cx.new(|cx| VideoSurface::new(feed, lang, window, cx)));
+        }
+        (None, Some(surface)) => surface.update(cx, |surface, _| surface.release(window)),
+        (None, None) => {}
     }
 }
 
@@ -148,7 +153,7 @@ pub(crate) fn open(
 /// Ferme la fenêtre du partage.
 pub(crate) fn close(handle: WindowHandle<ShareWindow>, cx: &mut App) {
     let closed = handle.update(cx, |share, window, cx| {
-        show_video(&mut share.surface, false, &share.feed, window, cx);
+        show_video(&mut share.surface, None, &share.feed, window, cx);
         window.remove_window();
     });
     if closed.is_err() {
@@ -224,7 +229,7 @@ impl Render for ShareWindow {
                 .flex_1()
                 .items_center()
                 .justify_center()
-                .child(caption("Affiché en plein écran")),
+                .child(caption(ViewerLabel::ShownFullscreen.text(self.viewer.lang))),
         };
         div()
             .flex()
@@ -241,6 +246,7 @@ impl Render for ShareWindow {
 /// État, volume et commandes du partage, sous l'image.
 fn controls(viewer: &ViewerView, intents: &Intents) -> impl IntoElement {
     let share = |intent| intents.on_click(Intent::Share(intent));
+    let lang = viewer.lang;
     div()
         .flex()
         .flex_col()
@@ -260,13 +266,13 @@ fn controls(viewer: &ViewerView, intents: &Intents) -> impl IntoElement {
                 ))
                 .child(chip(
                     "window-bring-back",
-                    "Ramener",
+                    ViewerLabel::BringBack.text(lang),
                     false,
                     Some(share(ShareIntent::BringBack)),
                 ))
                 .child(chip(
                     "window-stop",
-                    "Arrêter de regarder",
+                    ViewerLabel::StopWatchingWindow.text(lang),
                     false,
                     Some(share(ShareIntent::StopWatching)),
                 )),
