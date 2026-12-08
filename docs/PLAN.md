@@ -32,6 +32,14 @@ Décisions :
 - **Bannissement** : par identité seule. **Licence** : AGPL-3.0-or-later (choisie le 28/11/2026, fichier `LICENSE`).
 - **Docker** : build multi-étapes, binaire statique (musl), image finale minimale, données dans un volume `/data`.
 
+## V1.4
+
+Identité visuelle, navigation et traduction. Choix fonctionnels arrêtés : `SPEC-V1.4.md`. Maquette : `docs/design/v1.4/`. Version visée à la fin : `0.4.0-beta.1`.
+
+### Reprise — état au 08/12/2026
+
+À cadrer : exigences F156 et suivantes dans [SPEC.md](SPEC.md), puis architecture, tâches (T43 et suivantes), ordre et « Refus à la relecture » dans cette section. Aucune tâche commencée.
+
 ## V1.3
 
 Exigences F130 à F155 de [SPEC.md](SPEC.md), F01, F21, F24, F61, F62, F64 et F109 modifiées. Choix fonctionnels, textes exacts de l'interface et tableau des sons : `SPEC-V1.3.md`. Protocole 4 prévu : section « V1.3 — prévu » de [PROTOCOL.md](PROTOCOL.md). Version visée à la fin : `0.3.0-beta.1`.

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Accueil Disvoice</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#F6F5F2}
+a{color:#15161A;text-decoration:none}a:hover{color:#B23A17}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="position: relative; min-height: 1180px; overflow: hidden; background: #F6F5F2; font-family: Geist, 'Helvetica Neue', Arial, sans-serif; color: #15161A">
+  <div aria-hidden="true" style="position: absolute; top: -260px; right: -180px; width: 980px; height: 720px; border-radius: 50%; background: radial-gradient(closest-side, rgba(240,128,96,.75), rgba(246,168,140,.45) 55%, rgba(246,245,242,0)); filter: blur(30px)"></div>
+  <div aria-hidden="true" style="position: absolute; bottom: -200px; left: -260px; width: 1000px; height: 640px; border-radius: 50%; background: radial-gradient(closest-side, rgba(150,165,230,.6), rgba(190,200,240,.35) 60%, rgba(246,245,242,0)); filter: blur(30px)"></div>
+  <svg aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: multiply; opacity: {{grain}}"><filter id="grainHome"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" stitchTiles="stitch"></feTurbulence><feColorMatrix type="saturate" values="0"></feColorMatrix></filter><rect width="100%" height="100%" filter="url(#grainHome)"></rect></svg>
+
+  <div style="position: relative; max-width: 1240px; margin: 0 auto; padding: 28px 40px 64px; display: flex; flex-direction: column; gap: 56px">
+    <header style="display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap">
+      <div style="display: flex; align-items: center; gap: 10px">
+        <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="3" y="11" width="4" height="8" rx="2" fill="#15161A"></rect><rect x="10" y="6" width="4" height="18" rx="2" fill="#15161A"></rect><rect x="17" y="9" width="4" height="12" rx="2" fill="#15161A"></rect><circle cx="25.5" cy="15" r="2.5" fill="{{accent}}"></circle></svg>
+        <span style="font-size: 24px; font-weight: 600; letter-spacing: -0.03em">disvoice</span>
+      </div>
+      <label style="flex: 0 1 460px; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border-radius: 14px; background: rgba(255,255,255,.7); border: 1px solid rgba(21,22,26,.08); color: #5A5F73; font-size: 14px">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+        <input placeholder="Rechercher un serveur, un salon, un message…" aria-label="Rechercher" style="flex: 1; border: 0; background: transparent; font: inherit; color: #15161A; outline: none">
+      </label>
+      <div style="display: flex; align-items: center; gap: 8px">
+        <button aria-label="Notifications" style="width: 44px; height: 44px; border-radius: 14px; border: 1px solid rgba(21,22,26,.08); background: rgba(255,255,255,.7); display: grid; place-items: center; color: #15161A"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"></path></svg></button>
+        <button aria-label="Réglages" style="width: 44px; height: 44px; border-radius: 14px; border: 1px solid rgba(21,22,26,.08); background: rgba(255,255,255,.7); display: grid; place-items: center; color: #15161A"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
+        <div style="position: relative; width: 44px; height: 44px; border-radius: 50%; background: #E9DCF5; color: #4B2D73; display: grid; place-items: center; font-weight: 600; font-size: 15px">CA<span style="position: absolute; right: 0; bottom: 0; width: 12px; height: 12px; border-radius: 50%; background: #2E9E6B; border: 2px solid #F6F5F2"></span></div>
+      </div>
+    </header>
+
+    <section style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 22px">
+      <span style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 999px; background: rgba(255,255,255,.75); border: 1px solid rgba(21,22,26,.07); font-size: 14px; color: #3F4355"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{accent}}"></span>Depuis votre dernier passage · mardi, 21 h 40</span>
+      <h1 style="margin: 0; font-size: 68px; line-height: 1.02; font-weight: 600; letter-spacing: -0.045em; text-wrap: balance">Bon retour, Camille.<br><span style="color: #5A5F73">Voici ce qui vous attend.</span></h1>
+      <p style="margin: 0; max-width: 620px; font-size: 19px; line-height: 1.5; color: #3F4355; text-wrap: pretty">Trois de vos serveurs ont bougé pendant votre absence, et on vous a mentionné six fois. Un salon vocal est animé en ce moment.</p>
+    </section>
+
+    <section aria-label="Résumé" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); background: rgba(255,255,255,.72); border: 1px solid rgba(21,22,26,.07); border-radius: 24px; box-shadow: 0 20px 50px -24px rgba(60,50,90,.25); backdrop-filter: blur(14px)">
+      <sc-for list="{{stats}}" as="s" hint-placeholder-count="4">
+        <div style="padding: 26px 28px; display: flex; flex-direction: column; gap: 6px; border-right: 1px solid rgba(21,22,26,.06)">
+          <span style="font-size: 44px; font-weight: 600; letter-spacing: -0.04em; color: {{s.color}}">{{s.value}}</span>
+          <span style="font-size: 15px; color: #3F4355">{{s.label}}</span>
+        </div>
+      </sc-for>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start">
+      <section style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+          <h2 style="margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em">Vos serveurs</h2>
+          <div style="display: flex; gap: 8px">
+            <a href="Serveurs.dc.html" style="height: 40px; padding: 0 14px; display: flex; align-items: center; font-size: 14px; font-weight: 500; color: #3F4355; text-decoration: underline">Tout voir et ranger</a>
+            <button style="height: 40px; padding: 0 16px; border-radius: 12px; border: 1px solid rgba(21,22,26,.12); background: rgba(255,255,255,.7); font-size: 14px; font-weight: 500; color: #15161A">Rejoindre avec une invitation</button>
+            <button style="height: 40px; padding: 0 16px; border-radius: 12px; border: 0; background: #15161A; color: #FFFFFF; font-size: 14px; font-weight: 500">Créer un serveur</button>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px">
+          <sc-for list="{{servers}}" as="sv" hint-placeholder-count="4">
+            <a href="Appel.dc.html" style="display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 20px; background: rgba(255,255,255,.78); border: 1px solid rgba(21,22,26,.07); box-shadow: 0 10px 30px -18px rgba(60,50,90,.3)">
+              <div style="display: flex; align-items: center; gap: 12px">
+                <span style="width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-weight: 600; font-size: 15px; background: {{sv.tint}}; color: {{sv.ink}}">{{sv.initials}}</span>
+                <span style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0">
+                  <span style="font-size: 16px; font-weight: 600">{{sv.name}}</span>
+                  <span style="font-size: 13px; color: #5A5F73">{{sv.online}}</span>
+                </span>
+                <sc-if value="{{sv.hasMentions}}" hint-placeholder-val="{{ true }}"><span style="height: 26px; padding: 0 10px; border-radius: 999px; background: #C9431F; color: #FFFFFF; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center">@ {{sv.mentions}}</span></sc-if>
+              </div>
+              <p style="margin: 0; font-size: 14px; line-height: 1.45; color: #3F4355"><strong style="font-weight: 600; color: #15161A">{{sv.unread}}</strong> · {{sv.last}}</p>
+              <sc-if value="{{sv.hasVoice}}" hint-placeholder-val="{{ true }}">
+                <span style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: #FCEDE7; color: #8E2F13; font-size: 13px; font-weight: 500">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7"></path></svg>
+                  <span style="flex: 1">{{sv.voice}}</span>
+                  <span style="text-decoration: underline">Rejoindre</span>
+                </span>
+              </sc-if>
+            </a>
+          </sc-for>
+        </div>
+      </section>
+
+      <aside style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+        <h2 style="margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em">On parle de vous</h2>
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{mentions}}" as="m" hint-placeholder-count="3">
+            <div style="display: flex; gap: 12px; padding: 16px; border-radius: 18px; background: rgba(255,255,255,.82); border: 1px solid rgba(21,22,26,.07)">
+              <span style="flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600; background: {{m.tint}}; color: {{m.ink}}">{{m.initials}}</span>
+              <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+                <span style="font-size: 13px; color: #5A5F73"><strong style="color: #15161A; font-weight: 600">{{m.who}}</strong> · {{m.where}} · {{m.when}}</span>
+                <span style="font-size: 14px; line-height: 1.45; color: #2A2D38">{{m.text}}</span>
+              </div>
+            </div>
+          </sc-for>
+          <button style="height: 44px; border-radius: 14px; border: 1px dashed rgba(21,22,26,.2); background: transparent; font-size: 14px; color: #3F4355">Voir les 3 autres mentions</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#E2552F","options":["#E2552F","#5466C8","#1F8A70"]},"grain":{"editor":"range","default":0.22,"min":0,"max":0.5,"step":0.01},"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#E2552F';
+    return {
+      accent,
+      grain: this.props.grain ?? 0.22,
+      stats: [
+        { value: '128', label: 'messages non lus', color: '#15161A' },
+        { value: '6', label: 'mentions de votre nom', color: '#C9431F' },
+        { value: '3', label: 'serveurs actifs', color: '#15161A' },
+        { value: '5', label: 'personnes en vocal', color: '#15161A' }
+      ],
+      servers: [
+        { name: 'Les Veilleurs', initials: 'LV', tint: '#FBE0D6', ink: '#8E2F13', online: '12 en ligne · 41 membres', unread: '64 non lus', last: 'Shadow : on lance la partie à 21 h ?', mentions: 4, hasMentions: true, hasVoice: true, voice: 'Général · 5 en vocal' },
+        { name: 'Atelier Rust', initials: 'AR', tint: '#DDE3F8', ink: '#2E3C82', online: '4 en ligne · 18 membres', unread: '39 non lus', last: 'Kita a partagé un fichier dans #entraide', mentions: 2, hasMentions: true, hasVoice: false, voice: '' },
+        { name: 'Famille', initials: 'FA', tint: '#DCEFE5', ink: '#1C5E43', online: '2 en ligne · 7 membres', unread: '25 non lus', last: 'Maman : photos du week-end dans #souvenirs', mentions: 0, hasMentions: false, hasVoice: false, voice: '' },
+        { name: 'Club ciné', initials: 'CC', tint: '#EFE6D3', ink: '#5E4716', online: 'Aucun en ligne · 23 membres', unread: 'Rien de neuf', last: 'dernier message il y a 5 jours', mentions: 0, hasMentions: false, hasVoice: false, voice: '' }
+      ],
+      mentions: [
+        { who: 'Shadow', where: 'Les Veilleurs · #général', when: 'il y a 20 min', initials: 'SH', tint: '#DDE3F8', ink: '#2E3C82', text: '@Camille tu nous rejoins ce soir ? Il nous manque une personne.' },
+        { who: 'Kita', where: 'Atelier Rust · #entraide', when: 'hier', initials: 'KI', tint: '#DCEFE5', ink: '#1C5E43', text: '@Camille ton correctif sur le tampon de gigue marche, merci !' },
+        { who: 'Rom', where: 'Les Veilleurs · #annonces', when: 'hier', initials: 'RO', tint: '#FBE0D6', ink: '#8E2F13', text: '@Camille peux-tu relire le règlement avant vendredi ?' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
