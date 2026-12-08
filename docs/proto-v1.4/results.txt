@@ -1,0 +1,120 @@
+=== a light 1440x900
+piste=A theme=Light demande=1440x900 fenetre=1440x900 echelle=2 pixels=2880x1800 fils=11
+memoire_avant rss=94944 Ko footprint=185 MB ; apres rss=136992 Ko footprint=131 MB ; ajout_rss=42048 Ko
+repos_10s renders=0 paints=0
+capture /private/tmp/claude-501/s/471622431620/scratchpad/t43/shot-a-light.png : Ok(true)
+redim_5s demandes=599 images=567 renders=567 intervalle_ms p50=8.33 p95=9.52 max=52.24 changements_taille=567 images_fond_installees=2
+calcul_ms median=14.16 min=13.70 max=27.10 (10 calculs, 11 fils) ; 1 fil median=46.57
+memoire_fin rss=160464 Ko footprint=134 MB
+=== a dark 1440x900
+piste=A theme=Dark demande=1440x900 fenetre=1440x900 echelle=2 pixels=2880x1800 fils=11
+memoire_avant rss=95024 Ko footprint=185 MB ; apres rss=137088 Ko footprint=131 MB ; ajout_rss=42064 Ko
+repos_10s renders=0 paints=0
+capture /private/tmp/claude-501/s/471622431620/scratchpad/t43/shot-a-dark.png : Ok(true)
+redim_5s demandes=600 images=563 renders=563 intervalle_ms p50=8.33 p95=9.08 max=49.63 changements_taille=563 images_fond_installees=2
+calcul_ms median=18.89 min=18.44 max=42.82 (10 calculs, 11 fils) ; 1 fil median=73.87
+memoire_fin rss=160784 Ko footprint=134 MB
+=== b light 1440x900
+piste=B theme=Light demande=1440x900 fenetre=1440x900 echelle=2 pixels=2880x1800 fils=11
+memoire_avant rss=94848 Ko footprint=185 MB ; apres rss=95904 Ko footprint=94 MB ; ajout_rss=1056 Ko
+repos_10s renders=2 paints=2
+capture /private/tmp/claude-501/s/471622431620/scratchpad/t43/shot-b-light.png : Ok(true)
+redim_5s demandes=598 images=566 renders=566 intervalle_ms p50=8.33 p95=8.98 max=54.05 changements_taille=0 images_fond_installees=1
+calcul_ms median=6.90 min=5.36 max=19.73 (10 calculs, 11 fils) ; 1 fil median=-
+memoire_fin rss=100128 Ko footprint=83 MB
+=== b dark 1440x900
+piste=B theme=Dark demande=1440x900 fenetre=1440x900 echelle=2 pixels=2880x1800 fils=11
+memoire_avant rss=95120 Ko footprint=185 MB ; apres rss=96224 Ko footprint=95 MB ; ajout_rss=1104 Ko
+repos_10s renders=0 paints=0
+capture /private/tmp/claude-501/s/471622431620/scratchpad/t43/shot-b-dark.png : Ok(true)
+redim_5s demandes=599 images=567 renders=567 intervalle_ms p50=8.32 p95=10.00 max=45.88 changements_taille=0 images_fond_installees=1
+calcul_ms median=6.94 min=5.46 max=20.32 (10 calculs, 11 fils) ; 1 fil median=-
+memoire_fin rss=99936 Ko footprint=78 MB
+=== c light 1440x900
+piste=C theme=Light demande=1440x900 fenetre=1440x900 echelle=2 pixels=2880x1800 fils=11
+memoire_avant rss=95296 Ko footprint=193 MB ; apres rss=95328 Ko footprint=95 MB ; ajout_rss=32 Ko
+repos_10s renders=0 paints=0
+capture /private/tmp/claude-501/s/471622431620/scratchpad/t43/shot-c-light.png : Ok(true)
+redim_5s demandes=597 images=566 renders=566 intervalle_ms p50=8.33 p95=11.17 max=45.78 changements_taille=0 images_fond_installees=0
+calcul_ms median=0.00 min=0.00 max=0.00 (10 calculs, 11 fils) ; 1 fil median=-
+memoire_fin rss=98048 Ko footprint=78 MB
+=== c dark 1440x900
+piste=C theme=Dark demande=1440x900 fenetre=1440x900 echelle=2 pixels=2880x1800 fils=11
+memoire_avant rss=95184 Ko footprint=185 MB ; apres rss=95232 Ko footprint=90 MB ; ajout_rss=48 Ko
+repos_10s renders=0 paints=0
+capture /private/tmp/claude-501/s/471622431620/scratchpad/t43/shot-c-dark.png : Ok(true)
+redim_5s demandes=597 images=563 renders=563 intervalle_ms p50=8.33 p95=12.19 max=45.62 changements_taille=0 images_fond_installees=0
+calcul_ms median=0.00 min=0.00 max=0.00 (10 calculs, 11 fils) ; 1 fil median=-
+memoire_fin rss=98112 Ko footprint=78 MB
+=== d light 1440x900
+piste=D theme=Light demande=1440x900 fenetre=1440x900 echelle=2 pixels=2880x1800 fils=11
+memoire_avant rss=94880 Ko footprint=185 MB ; apres rss=94928 Ko footprint=90 MB ; ajout_rss=48 Ko
+repos_10s renders=0 paints=0
+capture /private/tmp/claude-501/s/471622431620/scratchpad/t43/shot-d-light.png : Ok(true)
+redim_5s demandes=599 images=566 renders=566 intervalle_ms p50=8.33 p95=9.49 max=58.54 changements_taille=0 images_fond_installees=0
+calcul_ms median=0.00 min=0.00 max=0.00 (10 calculs, 11 fils) ; 1 fil median=-
+memoire_fin rss=97856 Ko footprint=78 MB
+=== d dark 1440x900
+piste=D theme=Dark demande=1440x900 fenetre=1440x900 echelle=2 pixels=2880x1800 fils=11
+memoire_avant rss=95360 Ko footprint=193 MB ; apres rss=95376 Ko footprint=95 MB ; ajout_rss=16 Ko
+repos_10s renders=0 paints=0
+capture /private/tmp/claude-501/s/471622431620/scratchpad/t43/shot-d-dark.png : Ok(true)
+redim_5s demandes=595 images=565 renders=565 intervalle_ms p50=8.33 p95=9.83 max=54.11 changements_taille=0 images_fond_installees=0
+calcul_ms median=0.00 min=0.00 max=0.00 (10 calculs, 11 fils) ; 1 fil median=-
+memoire_fin rss=98096 Ko footprint=78 MB
+=== a light 2560x1440
+piste=A theme=Light demande=2560x1440 fenetre=1512x916 echelle=2 pixels=3024x1832 fils=11
+memoire_avant rss=95280 Ko footprint=198 MB ; apres rss=140080 Ko footprint=143 MB ; ajout_rss=44800 Ko
+repos_10s renders=0 paints=0
+redim_5s demandes=592 images=565 renders=565 intervalle_ms p50=8.33 p95=11.87 max=49.60 changements_taille=565 images_fond_installees=2
+calcul_ms median=21.28 min=20.64 max=37.93 (10 calculs, 11 fils) ; 1 fil median=85.18
+memoire_fin rss=223264 Ko footprint=259 MB
+=== a dark 2560x1440
+piste=A theme=Dark demande=2560x1440 fenetre=1512x916 echelle=2 pixels=3024x1832 fils=11
+memoire_avant rss=95024 Ko footprint=198 MB ; apres rss=139904 Ko footprint=143 MB ; ajout_rss=44880 Ko
+repos_10s renders=0 paints=0
+redim_5s demandes=597 images=571 renders=571 intervalle_ms p50=8.33 p95=9.86 max=45.85 changements_taille=571 images_fond_installees=2
+calcul_ms median=35.48 min=32.11 max=60.00 (10 calculs, 11 fils) ; 1 fil median=161.99
+memoire_fin rss=222960 Ko footprint=203 MB
+=== b light 2560x1440
+piste=B theme=Light demande=2560x1440 fenetre=1512x916 echelle=2 pixels=3024x1832 fils=11
+memoire_avant rss=94992 Ko footprint=195 MB ; apres rss=96096 Ko footprint=104 MB ; ajout_rss=1104 Ko
+repos_10s renders=0 paints=0
+redim_5s demandes=597 images=568 renders=568 intervalle_ms p50=8.33 p95=9.91 max=45.56 changements_taille=0 images_fond_installees=1
+calcul_ms median=6.62 min=5.31 max=17.42 (10 calculs, 11 fils) ; 1 fil median=-
+memoire_fin rss=100144 Ko footprint=175 MB
+=== b dark 2560x1440
+piste=B theme=Dark demande=2560x1440 fenetre=1512x916 echelle=2 pixels=3024x1832 fils=11
+memoire_avant rss=95296 Ko footprint=198 MB ; apres rss=96400 Ko footprint=104 MB ; ajout_rss=1104 Ko
+repos_10s renders=0 paints=0
+redim_5s demandes=594 images=563 renders=563 intervalle_ms p50=8.33 p95=12.19 max=54.38 changements_taille=0 images_fond_installees=1
+calcul_ms median=6.22 min=5.16 max=15.57 (10 calculs, 11 fils) ; 1 fil median=-
+memoire_fin rss=100272 Ko footprint=86 MB
+=== c light 2560x1440
+piste=C theme=Light demande=2560x1440 fenetre=1512x916 echelle=2 pixels=3024x1832 fils=11
+memoire_avant rss=95088 Ko footprint=196 MB ; apres rss=95104 Ko footprint=99 MB ; ajout_rss=16 Ko
+repos_10s renders=0 paints=0
+redim_5s demandes=597 images=568 renders=568 intervalle_ms p50=8.34 p95=9.76 max=49.96 changements_taille=0 images_fond_installees=0
+calcul_ms median=0.00 min=0.00 max=0.00 (10 calculs, 11 fils) ; 1 fil median=-
+memoire_fin rss=98000 Ko footprint=81 MB
+=== c dark 2560x1440
+piste=C theme=Dark demande=2560x1440 fenetre=1512x916 echelle=2 pixels=3024x1832 fils=11
+memoire_avant rss=95280 Ko footprint=198 MB ; apres rss=95328 Ko footprint=100 MB ; ajout_rss=48 Ko
+repos_10s renders=0 paints=0
+redim_5s demandes=597 images=568 renders=568 intervalle_ms p50=8.33 p95=9.79 max=49.93 changements_taille=0 images_fond_installees=0
+calcul_ms median=0.00 min=0.00 max=0.00 (10 calculs, 11 fils) ; 1 fil median=-
+memoire_fin rss=97872 Ko footprint=80 MB
+=== d light 2560x1440
+piste=D theme=Light demande=2560x1440 fenetre=1512x916 echelle=2 pixels=3024x1832 fils=11
+memoire_avant rss=95376 Ko footprint=198 MB ; apres rss=95392 Ko footprint=100 MB ; ajout_rss=16 Ko
+repos_10s renders=0 paints=0
+redim_5s demandes=599 images=570 renders=570 intervalle_ms p50=8.33 p95=9.87 max=49.73 changements_taille=0 images_fond_installees=0
+calcul_ms median=0.00 min=0.00 max=0.00 (10 calculs, 11 fils) ; 1 fil median=-
+memoire_fin rss=97808 Ko footprint=161 MB
+=== d dark 2560x1440
+piste=D theme=Dark demande=2560x1440 fenetre=1512x916 echelle=2 pixels=3024x1832 fils=11
+memoire_avant rss=95136 Ko footprint=198 MB ; apres rss=95136 Ko footprint=99 MB ; ajout_rss=0 Ko
+repos_10s renders=0 paints=0
+redim_5s demandes=597 images=568 renders=568 intervalle_ms p50=8.33 p95=10.01 max=49.59 changements_taille=0 images_fond_installees=0
+calcul_ms median=0.00 min=0.00 max=0.00 (10 calculs, 11 fils) ; 1 fil median=-
+memoire_fin rss=97584 Ko footprint=80 MB
