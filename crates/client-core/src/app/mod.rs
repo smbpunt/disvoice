@@ -34,6 +34,7 @@ mod text_field;
 mod time;
 mod view;
 mod viewer_window;
+mod voice_volume;
 
 pub use about::{AboutInfo, BuildInfo, SystemInfo};
 pub(crate) use audio_prefs::AudioPrefsError;
@@ -67,15 +68,16 @@ pub use text_field::TextField;
 pub use time::TimeZoneChoice;
 pub use view::{
     AboutView, AddServerView, AdminCategoryView, AdminChannelView, AdminMemberView, AdminView,
-    AppView, AppearanceOption, AppearanceView, AudioView, BanOption, BanView, ChannelGroup,
-    ChannelItem, ChannelKindView, ChannelSettingView, ChatView, ComposerView, ConnectionBadge,
-    ControlsView, DeviceOption, DevicesView, ExportStatus, ExportView, FieldView, FingerprintView,
-    HistoryView, HomeCardView, HomeView, IconTone, IdentityView, LevelView, LogsView, MainView,
-    MessageView, MicTestView, ModalView, ModerationAction, ModerationView, OfflineView,
-    ParentOption, ParticipantIcon, ParticipantView, PasswordView, PickerStageView, PickerView,
-    PushToTalkView, ReadingView, RemoveServerView, RoleChange, SendingView, ServerItem,
-    ServerMenuItem, ServerView, SettingsView, ShareButtonView, ShareItemView, ShareView,
-    ShortcutRowView, ShortcutsView, SliderView, SourceItemView, SuggestionView, TextSegment,
-    TokenView, UserCardView, ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView,
+    AppView, AppearanceOption, AppearanceView, AudioView, BanOption, BanView, CallBarView,
+    ChannelGroup, ChannelItem, ChannelKindView, ChannelSettingView, ChatView, ComposerView,
+    ConnectionBadge, ControlsView, DeviceOption, DevicesView, ExportStatus, ExportView, FieldView,
+    FingerprintView, HistoryView, HomeCardView, HomeView, IconTone, IdentityView, LevelView,
+    LogsView, MainView, MessageView, MicTestView, ModalView, ModerationAction, ModerationView,
+    NavTab, OfflineView, ParentOption, ParticipantIcon, ParticipantView, PasswordView,
+    PickerStageView, PickerView, PushToTalkView, ReadingView, RemoveServerView, RoleChange,
+    SendingView, ServerItem, ServerMenuItem, ServerView, SettingsView, ShareButtonView,
+    ShareItemView, ShareView, ShortcutRowView, ShortcutsView, SliderView, SourceItemView,
+    SuggestionView, TextSegment, TokenView, UserCardView, ViewerView, VoiceBarView, VoiceIcon,
+    VoiceLinkView,
 };
 pub use viewer_window::{Screen, ScreenRect, WindowPlacement, viewer_window_placement};

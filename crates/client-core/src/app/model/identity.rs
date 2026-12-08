@@ -13,7 +13,7 @@ use super::super::field_text::FieldText;
 use super::super::panels::identity::{IdentityPanel, IdentityRequest, Outcome, Reason};
 use super::super::panels::{Panel, TokenPanel};
 use super::super::states::ServerStates;
-use super::{AppModel, Slot};
+use super::{AppModel, Screen, Slot};
 use crate::i18n::{ConnectionText, ErrorText, Lang, SettingsLabel, SettingsText, Translated};
 use crate::servers::{RequestError, ServerId};
 
@@ -94,7 +94,7 @@ impl AppModel {
     pub(crate) fn identity_switched(&mut self, public_key: String) -> Vec<Command> {
         self.public_key = public_key;
         self.slots.clear();
-        self.selected = None;
+        self.screen = Screen::Home;
         self.form = None;
         self.modals = Default::default();
         self.drafts.clear();
@@ -105,7 +105,7 @@ impl AppModel {
 
     /// Saisie du jeton admin sur le serveur affiché, connecté.
     pub(super) fn open_token(&mut self, states: &dyn ServerStates) -> Vec<Command> {
-        let Some(server) = self.selected else {
+        let Some(server) = self.selected() else {
             return Vec::new();
         };
         let online = self.slot(server).is_some_and(Slot::is_online);

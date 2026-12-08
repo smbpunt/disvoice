@@ -14,6 +14,7 @@ mod interface;
 mod invite;
 mod mentions;
 mod moderation;
+mod navigation;
 mod popups;
 mod servers;
 mod settings;
@@ -221,8 +222,8 @@ impl Harness {
 
     /// Serveur de la liste, connecté et synchronisé ; rend les effets de la
     /// synchronisation. Le client s'ouvre sur l'accueil (F150) : le premier
-    /// serveur connecté est ensuite affiché comme par un clic dans la
-    /// barre, et les effets de ce clic sont rendus aussi.
+    /// serveur connecté est ensuite affiché comme par un clic dans « Vos
+    /// serveurs », et les effets de ce clic sont rendus aussi.
     pub(super) fn connect(&mut self, id: u32, name: &str, role: Role) -> Vec<Command> {
         let first = self.model.slots.is_empty();
         let mut commands = self.connect_in_background(id, name, role);

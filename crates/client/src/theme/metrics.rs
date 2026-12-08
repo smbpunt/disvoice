@@ -101,14 +101,14 @@ pub(crate) struct Sizes {
     pub(crate) dot: Pixels,
     /// Avatar d'un participant dans la liste des salons.
     pub(crate) avatar_sm: Pixels,
-    /// Tuile d'un serveur dans la barre des serveurs.
+    /// Tuile d'initiales d'un serveur.
     pub(crate) tile: Pixels,
     /// Hauteur minimale d'une pastille de compteur.
     pub(crate) pill: Pixels,
     /// Hauteur d'une barre d'en-tête (chat, serveur).
     pub(crate) header: Pixels,
-    /// Largeur de la barre des serveurs.
-    pub(crate) servers_column: Pixels,
+    /// Logo de la barre du haut (F163, F164), carré.
+    pub(crate) logo: Pixels,
     /// Largeur de la colonne des canaux (et du panneau de l'accueil).
     pub(crate) channels_column: Pixels,
     /// Largeur de la colonne des onglets des réglages.
@@ -143,10 +143,8 @@ pub(crate) struct Sizes {
     pub(crate) meter: Pixels,
     /// Largeur et hauteur d'une bascule.
     pub(crate) switch: (Pixels, Pixels),
-    /// Séparateur sous l'icône « Accueil » : largeur.
-    pub(crate) separator: Pixels,
-    /// Décalage d'une pastille posée sur le coin d'une tuile.
-    pub(crate) badge_offset: Pixels,
+    /// Largeur du curseur du volume des voix de la barre d'appel (F182).
+    pub(crate) call_volume: Pixels,
 }
 
 /// Opacités d'un élément entier.
@@ -256,7 +254,7 @@ impl Sizes {
             tile: px(44.),
             pill: px(20.),
             header: px(52.),
-            servers_column: px(72.),
+            logo: px(30.),
             channels_column: px(248.),
             settings_column: px(220.),
             viewer_column: px(520.),
@@ -274,8 +272,7 @@ impl Sizes {
             slider: px(10.),
             meter: px(8.),
             switch: (px(32.), px(18.)),
-            separator: px(32.),
-            badge_offset: px(-4.),
+            call_volume: px(200.),
         }
     }
 }

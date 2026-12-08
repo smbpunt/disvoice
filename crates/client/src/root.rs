@@ -208,9 +208,10 @@ impl Render for Root {
     }
 }
 
-/// Barre des serveurs et partie principale, avec une marge qui laisse
-/// voir le fond autour des panneaux (F158), puis ce qui passe par-dessus :
-/// fenêtre modale et sélecteur de source du partage.
+/// Barre du haut hors d'un serveur (F164), partie principale et barre
+/// d'appel en vocal (F166), avec une marge qui laisse voir le fond autour
+/// des panneaux (F158), puis ce qui passe par-dessus : fenêtre modale et
+/// sélecteur de source du partage.
 fn screen(view: &AppView, ctx: &Ctx, cx: &gpui::App) -> Vec<gpui::AnyElement> {
     let modal = view
         .modal
@@ -224,11 +225,19 @@ fn screen(view: &AppView, ctx: &Ctx, cx: &gpui::App) -> Vec<gpui::AnyElement> {
     let t = ctx.theme;
     let panels = div()
         .flex()
+        .flex_col()
         .size_full()
         .gap(t.space.md)
         .p(t.space.md)
-        .child(views::sidebar::render(view, ctx))
-        .child(views::main_area::render(view, ctx, cx));
+        .children(view.tab.map(|open| views::top_bar::render(open, ctx)))
+        .child(
+            div()
+                .flex()
+                .flex_1()
+                .min_h_0()
+                .child(views::main_area::render(view, ctx, cx)),
+        )
+        .children(views::call_bar::render(view, ctx));
     [Some(panels.into_any_element()), modal, picker]
         .into_iter()
         .flatten()

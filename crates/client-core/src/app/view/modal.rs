@@ -8,7 +8,7 @@ use super::super::model::AppModel;
 use super::super::states::ServerStates;
 use super::{
     AddServerView, FingerprintView, InviteView, ModalView, PasswordView, RemoveServerView,
-    field_view, sidebar,
+    field_view, server_items,
 };
 use crate::i18n::{ConnectionText, ServersText};
 use crate::invite::shown_address;
@@ -64,7 +64,7 @@ fn fingerprint(alert: &FingerprintAlert) -> FingerprintView {
 /// Question avant de retirer un serveur (F70).
 fn removal(model: &AppModel, server: ServerId, states: &dyn ServerStates) -> RemoveServerView {
     let name = model.slot(server).map_or_else(String::new, |slot| {
-        sidebar::name(slot, states.state(server))
+        server_items::name(slot, states.state(server))
     });
     RemoveServerView {
         question: ServersText::ConfirmRemoval(name).text(model.lang()),

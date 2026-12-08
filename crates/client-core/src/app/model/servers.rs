@@ -1,12 +1,12 @@
-//! Serveurs : ajout (F01), lien d'invitation (F104 à F107), barre latérale
-//! (F05), bascule entre serveurs (F06), relance d'une connexion, retrait
+//! Serveurs : ajout (F01), lien d'invitation (F104 à F107), liste des
+//! serveurs ajoutés (F05), bascule entre serveurs (F06), relance d'une connexion, retrait
 //! confirmé (F70) et fenêtres bloquantes (empreinte, mot de passe).
 
 use super::super::command::{Command, Origin};
 use super::super::form::{AddServerForm, FormStage, link_error, parse_password};
 use super::super::modal::{self, FingerprintAlert, Modal};
 use super::super::states::ServerStates;
-use super::{AppModel, Slot};
+use super::{AppModel, Screen, Slot};
 use crate::i18n::{ConnectionText, ServersLabel, ServersText, Translated};
 use crate::invite::Invite;
 use crate::known_servers::{PinCheck, check_pin};
@@ -212,7 +212,7 @@ impl AppModel {
         self.saved.add(saved.clone());
         self.slots
             .push(Slot::new(id, saved, ConnectionStatus::Connected));
-        self.selected = Some(id);
+        self.screen = Screen::Server(id);
         vec![Command::SaveServers(self.saved.clone())]
     }
 
@@ -239,7 +239,7 @@ impl AppModel {
         if self.slot(id).is_none() {
             return Vec::new();
         }
-        self.selected = Some(id);
+        self.screen = Screen::Server(id);
         self.ensure_channel(id, states);
         self.refresh_current(states)
     }
@@ -296,9 +296,9 @@ impl AppModel {
         self.modals.forget(id);
         self.alerts.forget(id);
         self.drafts.retain(|(server, _), _| *server != id);
-        // Le serveur affiché est retiré : retour à l'accueil (F150).
-        if self.selected == Some(id) {
-            self.selected = None;
+        // Le serveur affiché est retiré : retour à l'accueil (F164).
+        if self.selected() == Some(id) {
+            self.screen = Screen::Home;
         }
         vec![
             Command::Remove(id),

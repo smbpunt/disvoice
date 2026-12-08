@@ -137,7 +137,7 @@ fn a_link_to_a_listed_server_with_the_same_fingerprint_opens_it() {
     harness.connect(1, "Un", Role::Member);
     harness.connect(2, "Deux", Role::Member);
     harness.intent(Intent::SelectServer(ServerId(2)));
-    assert_eq!(harness.model.selected, Some(ServerId(2)));
+    assert_eq!(harness.model.selected(), Some(ServerId(2)));
     let (invite, text) = link("serveur1.example.org", b"serveur 1");
     harness
         .states
@@ -145,7 +145,7 @@ fn a_link_to_a_listed_server_with_the_same_fingerprint_opens_it() {
         .insert(invite.address().clone(), invite.fingerprint());
     let commands = harness.intent(Intent::OpenInvite(text));
     nothing_contacted(&commands);
-    assert_eq!(harness.model.selected, Some(ServerId(1)));
+    assert_eq!(harness.model.selected(), Some(ServerId(1)));
     assert!(harness.view().modal.is_none());
 }
 
@@ -176,7 +176,7 @@ fn a_link_with_another_fingerprint_raises_the_alert_and_keeps_the_known_one() {
     ));
     nothing_contacted(&harness.intent(Intent::Cancel));
     assert!(harness.view().modal.is_none());
-    assert_eq!(harness.model.selected, Some(ServerId(1)));
+    assert_eq!(harness.model.selected(), Some(ServerId(1)));
 }
 
 /// Un lien qui arrive pendant un ajout en cours ne l'écrase pas.
@@ -252,7 +252,7 @@ fn a_pasted_link_to_a_listed_server_opens_it() {
     // Sans pseudo : ouvrir un serveur connu ne demande rien d'autre.
     nothing_contacted(&harness.intent(Intent::ConfirmAddServer));
     assert!(harness.view().modal.is_none());
-    assert_eq!(harness.model.selected, Some(ServerId(1)));
+    assert_eq!(harness.model.selected(), Some(ServerId(1)));
 }
 
 /// F106, F107 : un lien collé vers un serveur de la liste avec une autre

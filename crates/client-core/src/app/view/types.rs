@@ -14,9 +14,14 @@ use crate::servers::ServerId;
 /// Écran complet.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppView {
-    /// Barre latérale des serveurs, dans l'ordre de la liste (F05).
+    /// Serveurs ajoutés, dans l'ordre de la liste (F05), montrés par
+    /// l'onglet « Vos serveurs ».
     pub servers: Vec<ServerItem>,
-    /// Partie principale : canaux et chat du serveur affiché.
+    /// Onglet ouvert de la barre du haut ; pas de barre du haut dans un
+    /// serveur (F164, F165).
+    pub tab: Option<super::NavTab>,
+    /// Partie principale : accueil, « Vos serveurs », ou canaux et chat du
+    /// serveur affiché.
     pub main: MainView,
     /// Fenêtre bloquante ouverte par-dessus.
     pub modal: Option<ModalView>,
@@ -30,6 +35,9 @@ pub struct AppView {
     pub focus_revision: u64,
     /// Canal vocal actif, tous serveurs confondus (F07).
     pub voice: Option<VoiceBarView>,
+    /// Barre d'appel en bas de l'écran, tant qu'on est en vocal, réglages
+    /// exclus (F166, F182).
+    pub call: Option<super::CallBarView>,
     /// Boutons micro et casque (F21).
     pub controls: ControlsView,
     /// Partage d'écran émis et regardé (F117–F125).
@@ -127,7 +135,7 @@ pub enum ConnectionBadge {
     Offline,
 }
 
-/// Serveur de la barre latérale.
+/// Serveur ajouté, dans l'onglet « Vos serveurs ».
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServerItem {
     /// Serveur.
@@ -145,8 +153,6 @@ pub struct ServerItem {
     pub unread: Option<String>,
     /// Non-lus du serveur qui me mentionnent (F115), à part du compteur.
     pub mentions: Option<String>,
-    /// Serveur affiché.
-    pub selected: bool,
     /// Le canal vocal actif est sur ce serveur (F07).
     pub in_voice: bool,
 }
@@ -158,6 +164,8 @@ pub enum MainView {
     Empty,
     /// Accueil (F150, F151, F153).
     Home(super::HomeView),
+    /// Onglet « Vos serveurs » : la liste [`AppView::servers`] (F164).
+    Servers,
     /// Serveur pas (encore) synchronisé, ou arrêté.
     Offline(OfflineView),
     /// Serveur synchronisé.

@@ -120,6 +120,9 @@ pub enum Slider {
     UserVolume(UserId),
     /// Volume des sons d'interface (F60).
     CueVolume,
+    /// Volume des voix de la barre d'appel, appliqué par-dessus le volume
+    /// de chaque utilisateur (F182).
+    VoiceVolume,
     /// Volume du partage regardé (F123).
     ShareVolume,
 }
@@ -185,11 +188,16 @@ pub enum Intent {
     InviteCopied,
     /// Valide le mot de passe redemandé.
     ConfirmPassword,
-    /// Affiche un serveur de la barre latérale (F05, F06).
+    /// Affiche un serveur, seul à l'écran (F06, F165).
     SelectServer(ServerId),
-    /// Affiche l'accueil : icône « Accueil » de la barre des serveurs
-    /// (F150).
+    /// Affiche l'accueil : onglet « Accueil » de la barre du haut, ou
+    /// « ← Accueil » dans un serveur (F164, F165).
     OpenHome,
+    /// Affiche l'onglet « Vos serveurs » de la barre du haut (F164).
+    OpenServers,
+    /// Clic sur le salon nommé par la barre d'appel : ramène à la vue
+    /// d'appel (F166).
+    OpenCall,
     /// Clic sur une carte de l'accueil : affiche ce serveur sur son canal
     /// le plus actif (F153).
     OpenHomeCard(ServerId),

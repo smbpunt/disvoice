@@ -63,7 +63,7 @@ async fn kick_bob(alice: &mut Client, bob: &mut Client) {
 fn offline_status(view: &AppView) -> Option<&str> {
     match &view.main {
         MainView::Offline(offline) => Some(&offline.status),
-        MainView::Empty | MainView::Home(_) | MainView::Server(_) => None,
+        MainView::Empty | MainView::Home(_) | MainView::Servers | MainView::Server(_) => None,
     }
 }
 

@@ -28,6 +28,7 @@ pub(crate) fn label(label: ServersLabel) -> &'static str {
         ServersLabel::MenuItem(ServerMenuItem::Administration) => "Administration",
         ServersLabel::MenuItem(ServerMenuItem::AdminToken) => "Admin token",
         ServersLabel::Home => "Home",
+        ServersLabel::YourServers => "Your servers",
         ServersLabel::AddServer => "Add a server",
         ServersLabel::Retry => "Retry",
         ServersLabel::RemoveThisServer => "Remove this server",
@@ -38,7 +39,7 @@ pub(crate) fn label(label: ServersLabel) -> &'static str {
 pub(crate) fn home(label: HomeLabel) -> &'static str {
     match label {
         HomeLabel::NoServer => "No servers",
-        HomeLabel::NoServerHint => "Add a server with the + button in the left bar.",
+        HomeLabel::NoServerHint => "Add a server to get started.",
         HomeLabel::ToRead => "Unread",
         HomeLabel::AllRead => "All caught up",
         HomeLabel::ActiveServers => "Active servers",

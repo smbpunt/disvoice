@@ -1,5 +1,5 @@
-//! Modèle de l'application, sans interface ni réseau : serveurs de la barre
-//! latérale, serveur et canal affichés, formulaire d'ajout, fenêtres
+//! Modèle de l'application, sans interface ni réseau : serveurs ajoutés,
+//! écran, serveur et canal affichés, formulaire d'ajout, fenêtres
 //! bloquantes, zone d'écriture, pagination de l'historique, vocal, réglages
 //! audio, identité et administration.
 //!
@@ -19,6 +19,7 @@ mod input;
 mod interface;
 mod mentions;
 mod moderation;
+mod navigation;
 mod servers;
 mod settings;
 pub(crate) mod share;
@@ -56,11 +57,12 @@ use crate::server_list::{SavedServer, ServerList};
 use crate::servers::{ConnectionStatus, ServerId, VoiceStatus};
 pub(crate) use mentions::{candidates, mentions_me};
 pub(crate) use moderation::can_moderate;
+pub(crate) use navigation::Screen;
 pub(crate) use share::{Outgoing, PickerStage, ShareEvent, ShareModel, Watching};
 pub(crate) use shortcuts::WatchRequest;
 pub(crate) use voice::{AudioPlan, server_muted};
 
-/// Serveur de la barre latérale et ce que l'interface en retient.
+/// Serveur ajouté et ce que l'interface en retient.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Slot {
     pub(crate) id: ServerId,
@@ -98,8 +100,9 @@ impl Slot {
 pub(crate) struct AppModel {
     pub(crate) saved: ServerList,
     pub(crate) slots: Vec<Slot>,
-    /// Serveur affiché ; `None` : l'accueil (F150), où le client s'ouvre.
-    pub(crate) selected: Option<ServerId>,
+    /// Écran affiché : accueil (où le client s'ouvre), « Vos serveurs » ou
+    /// un serveur (F164, F165).
+    pub(crate) screen: Screen,
     pub(crate) form: Option<AddServerForm>,
     pub(crate) modals: Modals,
     /// Zone d'écriture du canal affiché.
@@ -165,7 +168,7 @@ impl AppModel {
         Self {
             saved,
             slots: Vec::new(),
-            selected: None,
+            screen: Screen::Home,
             form: None,
             modals: Modals::default(),
             composer: Composer::default(),
@@ -273,6 +276,8 @@ impl AppModel {
             Intent::ConfirmPassword => self.confirm_password(),
             Intent::SelectServer(id) => self.select_server(id, states),
             Intent::OpenHome => self.open_home(),
+            Intent::OpenServers => self.open_servers(),
+            Intent::OpenCall => self.open_call(states),
             Intent::OpenHomeCard(id) => self.open_home_card(id, states),
             Intent::Reconnect(id) => self.reconnect(id),
             Intent::RemoveServer(id) => self.ask_removal(id),
@@ -342,7 +347,7 @@ impl AppModel {
     fn toggle_server_menu(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         self.server_menu = match self.server_menu {
             Some(_) => None,
-            None => self.selected.filter(|id| states.state(*id).is_some()),
+            None => self.selected().filter(|id| states.state(*id).is_some()),
         };
         Vec::new()
     }
@@ -381,7 +386,7 @@ impl AppModel {
 
     /// Serveur affiché et son canal affiché.
     pub(crate) fn current(&self) -> Option<(ServerId, ChannelId)> {
-        let slot = self.slot(self.selected?)?;
+        let slot = self.slot(self.selected()?)?;
         Some((slot.id, slot.channel?))
     }
 

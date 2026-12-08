@@ -46,7 +46,7 @@ fn speaking_request(commands: &[Command]) -> Option<(ServerId, SpeakingState)> {
 }
 
 /// F07 : rejoindre un canal d'un autre serveur remplace le canal actif,
-/// indiqué dans la barre vocale et sur l'icône du serveur.
+/// indiqué dans la barre d'appel et dans la liste des serveurs.
 #[test]
 fn one_voice_channel_across_servers() {
     let mut harness = two_servers();

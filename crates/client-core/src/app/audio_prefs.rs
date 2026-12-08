@@ -2,6 +2,7 @@
 //! réglages personnels (sons d'interface, mode d'activation, touche de
 //! push-to-talk et raccourcis du micro et du casque compris) et volumes par utilisateur, tenus par serveur
 //! puisque les identifiants d'utilisateur sont propres à chaque serveur.
+//! Le volume des voix de la barre d'appel (F182) y est aussi.
 //! S'y ajoutent deux réglages d'affichage : la place de la fenêtre du
 //! partage regardé (F154) et les réglages audio avancés ouverts ou repliés
 //! (F146). Type pur, plus une couche fichier fine.
@@ -18,6 +19,7 @@ use disvoice_protocol::UserId;
 use serde::{Deserialize, Serialize};
 
 use super::viewer_window::WindowPlacement;
+use super::voice_volume::VoiceVolume;
 use crate::address::ServerAddress;
 use crate::audio::{AudioSettings, InputBinding, UserVolume};
 use crate::files::{Visibility, write_atomic};
@@ -91,6 +93,11 @@ pub(crate) struct AudioPrefs {
     /// réglages.
     #[serde(deserialize_with = "lenient")]
     pub(crate) advanced: Disclosure,
+    /// Volume des voix de la barre d'appel (F182), gardé d'un lancement à
+    /// l'autre. Illisible ou au-delà de 100 % : 100 %, sans perdre les
+    /// autres réglages.
+    #[serde(deserialize_with = "lenient")]
+    pub(crate) voice_volume: VoiceVolume,
     /// Volumes par utilisateur, par adresse de serveur.
     volumes: BTreeMap<String, Volumes>,
 }

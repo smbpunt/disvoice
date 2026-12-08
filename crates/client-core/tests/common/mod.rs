@@ -91,13 +91,13 @@ pub async fn wait(
 pub fn shown_server(view: &AppView) -> Option<&ServerView> {
     match &view.main {
         MainView::Server(server) => Some(server),
-        MainView::Empty | MainView::Home(_) | MainView::Offline(_) => None,
+        MainView::Empty | MainView::Home(_) | MainView::Servers | MainView::Offline(_) => None,
     }
 }
 
-/// Premier serveur de la barre connecté et synchronisé (son nom est
+/// Premier serveur de la liste connecté et synchronisé (son nom est
 /// connu), sans fenêtre ouverte. Le client s'ouvre sur l'accueil (F150) :
-/// l'état se lit sur la barre, pas sur le serveur affiché.
+/// l'état se lit sur la liste des serveurs, pas sur le serveur affiché.
 pub fn listed_and_connected(view: &AppView, name: &str) -> bool {
     view.modal.is_none()
         && view

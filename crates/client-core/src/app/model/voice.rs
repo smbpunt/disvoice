@@ -1,18 +1,21 @@
 //! Vocal : rejoindre et quitter (F07), micro et casque (F21) et leur état
 //! annoncé au serveur (F140), qui parle (F25), volume par utilisateur
-//! (F24), état du transport vocal, sons d'interface de mes gestes (F58,
-//! F137) et ce que doit faire la chaîne audio (pilotée par le moteur).
+//! (F24) et volume des voix (F182), état du transport vocal, sons
+//! d'interface de mes gestes (F58, F137) et ce que doit faire la chaîne
+//! audio (pilotée par le moteur).
 
 use disvoice_protocol::{Bitrate, ChannelId, ClientMessage, SelfVoice, SpeakingState, UserId};
 
 use super::super::command::{Command, Purpose};
 use super::super::panels::{Panel, UserCard};
 use super::super::states::ServerStates;
+use super::super::voice_volume::audible_volumes;
 use super::AppModel;
 use super::alerts::cue_allowed;
 use crate::audio::{AdminMute, AudioSettings, CueKind, MuteState};
 use crate::i18n::{ConnectionText, ErrorText, Translated, VoiceText};
 use crate::servers::{ConnectionStatus, RequestError, ServerId, VoiceStatus};
+use crate::state::ServerState;
 
 /// Ce que doit faire la chaîne audio quand elle doit tourner.
 #[derive(Debug, Clone, PartialEq)]
@@ -32,7 +35,7 @@ impl AppModel {
         channel: ChannelId,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
-        let Some(server) = self.selected else {
+        let Some(server) = self.selected() else {
             return Vec::new();
         };
         let is_voice = states
@@ -129,7 +132,7 @@ impl AppModel {
 
     /// Fiche d'un utilisateur en ligne du serveur affiché (F24).
     pub(super) fn open_user(&mut self, user: UserId, states: &dyn ServerStates) -> Vec<Command> {
-        let Some(server) = self.selected else {
+        let Some(server) = self.selected() else {
             return Vec::new();
         };
         let known = states
@@ -199,7 +202,8 @@ impl AppModel {
 
     /// Ce que doit faire la chaîne audio : rien hors du vocal, sauf pendant
     /// le test du micro de l'onglet audio des réglages ; sinon les réglages,
-    /// les volumes du serveur du vocal et le débit de son canal (F26).
+    /// les volumes du serveur du vocal, multipliés par le volume des voix
+    /// (F182), et le débit de son canal (F26).
     pub(crate) fn audio_plan(&self, states: &dyn ServerStates) -> Option<AudioPlan> {
         let voice = states.active_voice();
         if voice.is_none() && !self.wants_level() {
@@ -211,8 +215,18 @@ impl AppModel {
         let bitrate = voice
             .and_then(|(server, channel)| states.state(server)?.channel_bitrate(channel))
             .unwrap_or(Bitrate::DEFAULT);
+        // Volume des voix (F182) : multiplié ici, la chaîne audio reçoit
+        // des volumes par utilisateur comme avant. Tous les utilisateurs en
+        // ligne du serveur sont réglés, pas seulement ceux du canal : une
+        // voix qui arrive avant son `VoiceJoined` est déjà atténuée.
+        let present = voice
+            .and_then(|(server, channel)| Some(audible_users(states.state(server)?, channel)))
+            .unwrap_or_default();
+        let mut settings = self.prefs.engine_settings(address);
+        settings.user_volumes =
+            audible_volumes(&settings.user_volumes, &present, self.prefs.voice_volume);
         Some(AudioPlan {
-            settings: self.prefs.engine_settings(address),
+            settings,
             bitrate,
             admin_mute: if server_muted(states) {
                 AdminMute::Muted
@@ -255,4 +269,12 @@ pub(crate) fn server_muted(states: &dyn ServerStates) -> bool {
         .active_voice()
         .and_then(|(server, _)| states.state(server))
         .is_some_and(|state| state.is_server_muted(state.user_id()))
+}
+
+/// Utilisateurs que le volume des voix doit régler (F182) : ceux en ligne
+/// sur le serveur et ceux du canal vocal, même pas encore annoncés en ligne.
+fn audible_users(state: &ServerState, channel: ChannelId) -> Vec<UserId> {
+    let mut users: Vec<UserId> = state.users().iter().map(|user| user.user_id).collect();
+    users.extend(state.voice_participants(channel));
+    users
 }

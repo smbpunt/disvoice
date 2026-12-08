@@ -176,7 +176,7 @@ async fn ban_for_two_hours(alice: &mut Client, bob: &mut Client) {
     alice.send(Intent::Submit(Field::BanDuration));
     bob.wait("Bob banni pour une durée", |view| match &view.main {
         MainView::Offline(offline) => offline.status.starts_with("Banni jusqu'au"),
-        MainView::Empty | MainView::Home(_) | MainView::Server(_) => false,
+        MainView::Empty | MainView::Home(_) | MainView::Servers | MainView::Server(_) => false,
     })
     .await;
     alice

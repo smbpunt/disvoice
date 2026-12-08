@@ -1,5 +1,5 @@
-//! Serveurs ajoutés par l'utilisateur (F01, F05), dans l'ordre de la barre
-//! latérale, gardés d'un lancement à l'autre.
+//! Serveurs ajoutés par l'utilisateur (F01, F05), dans l'ordre de la liste
+//! « Vos serveurs » (F164), gardés d'un lancement à l'autre.
 //!
 //! Le mot de passe serveur n'est jamais écrit dans ce fichier. Depuis la
 //! V1.3, un mot de passe accepté est gardé à part, dans `passwords.json`,

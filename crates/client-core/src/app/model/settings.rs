@@ -11,6 +11,7 @@ use super::super::command::Command;
 use super::super::intent::{LogLevelFilter, SettingsTab, Slider, Step};
 use super::super::panels::{DeviceList, Panel, SettingsPanel};
 use super::super::sliders;
+use super::super::voice_volume::VoiceVolume;
 use super::AppModel;
 use super::shortcuts::WatchRequest;
 use crate::audio::{
@@ -127,6 +128,7 @@ impl AppModel {
             Slider::Gain => Some(self.prefs.audio.gain.db()),
             Slider::CueVolume => Some(f32::from(self.prefs.audio.cue_volume.percent())),
             Slider::ShareVolume => Some(f32::from(self.prefs.audio.share_volume.percent())),
+            Slider::VoiceVolume => Some(f32::from(self.prefs.voice_volume.percent())),
             Slider::UserVolume(user) => {
                 let Some(Panel::User(card)) = &self.panel else {
                     return None;
@@ -163,6 +165,10 @@ impl AppModel {
             },
             Slider::ShareVolume => match UserVolume::from_percent(percent(value)) {
                 Ok(volume) => self.prefs.audio.share_volume = volume,
+                Err(_) => return Vec::new(),
+            },
+            Slider::VoiceVolume => match VoiceVolume::from_percent(percent(value)) {
+                Ok(volume) => self.prefs.voice_volume = volume,
                 Err(_) => return Vec::new(),
             },
             Slider::UserVolume(user) => {

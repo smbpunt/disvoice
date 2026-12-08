@@ -1,5 +1,5 @@
-//! Barre latérale des serveurs (F05) : icône, état, non-lus (F35) et
-//! mentions non lues (F115).
+//! Serveurs ajoutés (F05), montrés par l'onglet « Vos serveurs » (F164) :
+//! initiales, état, non-lus (F35) et mentions non lues (F115).
 
 use super::super::model::{AppModel, Slot};
 use super::super::monogram::Monogram;
@@ -25,7 +25,6 @@ pub(super) fn items(model: &AppModel, states: &dyn ServerStates) -> Vec<ServerIt
                 status: ConnectionText::Status(slot.status.clone(), model.zone).text(model.lang()),
                 unread: state.and_then(|state| badge(state.total_unread())),
                 mentions: state.and_then(|state| badge(state.total_unread_mentions())),
-                selected: model.selected == Some(slot.id),
                 in_voice: states
                     .active_voice()
                     .is_some_and(|(server, _)| server == slot.id),
