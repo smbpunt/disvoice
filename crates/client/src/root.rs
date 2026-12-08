@@ -12,7 +12,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AppContext as _, Context, Entity, FocusHandle, Focusable as _, InteractiveElement as _,
     IntoElement, KeyDownEvent, ModifiersChangedEvent, ParentElement as _, Render, ScrollHandle,
-    Styled as _, Subscription, Task, Window, div, px, rgb,
+    Styled as _, Subscription, Task, Window, div, px,
 };
 
 use crate::intents::Intents;
@@ -20,6 +20,10 @@ use crate::keys::Cancel;
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme;
 use crate::views::{self, Ctx};
+
+/// Distance au bas de la liste des messages, en points, sous laquelle un
+/// nouveau message la fait défiler.
+const FOLLOW_MARGIN: f32 = 48.;
 
 /// Fenêtre de l'application.
 pub(crate) struct Root {
@@ -125,6 +129,9 @@ impl Root {
             });
         }
         self.follow_new_messages(&view);
+        // Thème décidé par le modèle (F161, F162), appliqué à toutes les
+        // fenêtres.
+        theme::apply(view.appearance, cx);
         self.view = view;
         cx.notify();
     }
@@ -142,7 +149,7 @@ impl Root {
 
     fn at_bottom(&self) -> bool {
         let below = self.messages_scroll.max_offset().height + self.messages_scroll.offset().y;
-        below <= px(48.)
+        below <= px(FOLLOW_MARGIN)
     }
 
     fn input(&self, field: Field, cx: &gpui::App) -> Option<&Entity<TextInput>> {
@@ -164,7 +171,9 @@ impl Render for Root {
             None => {}
         }
         let view = Arc::clone(&self.view);
+        let theme = theme::current(cx);
         let ctx = Ctx {
+            theme: &theme,
             lang: view.lang,
             intents: &self.intents,
             inputs: &self.inputs,
@@ -192,14 +201,15 @@ impl Render for Root {
             .relative()
             .flex()
             .size_full()
-            .bg(rgb(theme::CHAT_BG))
-            .text_color(rgb(theme::TEXT))
-            .text_size(px(14.))
+            .font_family(theme.font.ui)
+            .text_color(theme.color.text)
+            .text_size(theme.text.md)
             .children(screen(&view, &ctx, cx))
     }
 }
 
-/// Barre des serveurs, partie principale, puis ce qui passe par-dessus :
+/// Barre des serveurs et partie principale, avec une marge qui laisse
+/// voir le fond autour des panneaux (F158), puis ce qui passe par-dessus :
 /// fenêtre modale et sélecteur de source du partage.
 fn screen(view: &AppView, ctx: &Ctx, cx: &gpui::App) -> Vec<gpui::AnyElement> {
     let modal = view
@@ -211,15 +221,18 @@ fn screen(view: &AppView, ctx: &Ctx, cx: &gpui::App) -> Vec<gpui::AnyElement> {
         .picker
         .as_ref()
         .map(|picker| views::share_picker::render(picker, ctx));
-    [
-        Some(views::sidebar::render(view, ctx).into_any_element()),
-        Some(views::main_area::render(view, ctx, cx).into_any_element()),
-        modal,
-        picker,
-    ]
-    .into_iter()
-    .flatten()
-    .collect()
+    let t = ctx.theme;
+    let panels = div()
+        .flex()
+        .size_full()
+        .gap(t.space.md)
+        .p(t.space.md)
+        .child(views::sidebar::render(view, ctx))
+        .child(views::main_area::render(view, ctx, cx));
+    [Some(panels.into_any_element()), modal, picker]
+        .into_iter()
+        .flatten()
+        .collect()
 }
 
 /// Serveur, canal et dernier message affichés.

@@ -115,7 +115,7 @@ fn added_server_joins_the_saved_list_once_it_answers() {
     let view = harness.view();
     assert_eq!(view.modal, None);
     assert_eq!(view.servers[0].name, "Chez nous");
-    assert_eq!(view.servers[0].initials, "CN");
+    assert_eq!(view.servers[0].monogram.initials, "CN");
 }
 
 #[test]

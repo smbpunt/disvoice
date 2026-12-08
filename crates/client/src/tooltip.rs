@@ -2,7 +2,7 @@
 
 use gpui::{
     AnyView, App, AppContext as _, Context, IntoElement, ParentElement as _, Render, SharedString,
-    Styled as _, Window, div, rgb,
+    Styled as _, Window, div,
 };
 
 use crate::theme;
@@ -19,14 +19,19 @@ impl Tooltip {
 }
 
 impl Render for Tooltip {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme::current(cx);
         div()
-            .px_2()
-            .py_1()
-            .rounded_md()
-            .bg(rgb(theme::SERVERS_BG))
-            .text_color(rgb(theme::TEXT))
-            .text_sm()
+            .px(t.space.md)
+            .py(t.space.xs)
+            .rounded(t.radius.md)
+            .border(t.size.border)
+            .border_color(t.color.border)
+            .bg(t.color.raised)
+            .shadow(vec![t.shadow.card.clone()])
+            .font_family(t.font.ui)
+            .text_color(t.color.text)
+            .text_size(t.text.sm)
             .child(self.0.clone())
     }
 }

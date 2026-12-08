@@ -31,6 +31,7 @@ async fn launch(dir: &Path, locale: &str) -> AppHandle {
         share: None,
         about: crate::app::about::AboutInfo::default(),
         locale: locale.to_owned(),
+        appearance: crate::app::interface_prefs::Appearance::Dark,
     };
     launch_with(config, devices, None)
         .await

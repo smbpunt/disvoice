@@ -1,59 +1,114 @@
-//! Commandes compactes : petits boutons, cases à cocher, curseurs à
-//! segments et barre de niveau. Elles dessinent ce que le modèle a calculé
-//! et transmettent les clics.
+//! Commandes compactes : puces (petits boutons à choix), onglets, bascule,
+//! curseur à segments et barre de niveau. Elles dessinent ce que le modèle
+//! a calculé et transmettent les clics ; le style vient du thème.
 
 use disvoice_client_core::app::{Intent, LevelView, SliderView, Step};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, ClickEvent, Div, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
-    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div, px,
-    relative, rgb,
+    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div, relative,
 };
 
 use super::Ctx;
 use super::widgets::caption;
 use crate::intents::Intents;
-use crate::theme;
+use crate::theme::Theme;
 
-/// Petit bouton ; `active` le met en avant ; inactif sans gestionnaire.
+/// Puce : petit bouton ; `active` la met en avant (bouton plein) ;
+/// inactive sans gestionnaire.
 pub(crate) fn chip(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
     active: bool,
     on_click: Option<impl Fn(&ClickEvent, &mut Window, &mut App) + 'static>,
+    t: &Theme,
 ) -> Stateful<Div> {
+    let c = &t.color;
+    let (background, text, border) = if active {
+        (c.solid, c.on_solid, c.solid)
+    } else {
+        (c.field, c.text, c.border_strong)
+    };
     let base = div()
         .id(id.into())
-        .px_2()
-        .py(px(2.))
-        .rounded_md()
-        .text_xs()
-        .text_color(rgb(if active { 0xffffff } else { theme::TEXT }))
-        .bg(rgb(if active {
-            theme::ACCENT
-        } else {
-            theme::HOVER_BG
-        }))
+        .px(t.space.md)
+        .py(t.space.hair)
+        .rounded(t.radius.sm)
+        .border(t.size.border)
+        .border_color(border)
+        .bg(background)
+        .text_color(text)
+        .text_size(t.text.sm)
+        .font_weight(t.weight.medium)
         .child(label.into());
+    let (hover, disabled) = (t.opacity.hover, t.opacity.disabled);
     match on_click {
         Some(handler) => base
             .cursor_pointer()
-            .hover(|style| style.opacity(0.85))
+            .hover(move |style| style.opacity(hover))
             .on_click(handler),
-        None => base.opacity(0.4),
+        None => base.opacity(disabled),
     }
 }
 
-/// Petit bouton d'alerte (micro coupé, suppression).
+/// Puce d'une action risquée (raccrocher, supprimer).
 pub(crate) fn danger_chip(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    t: &Theme,
 ) -> Stateful<Div> {
-    chip(id, label, false, Some(on_click)).bg(rgb(theme::DANGER))
+    chip(id, label, false, Some(on_click), t)
+        .bg(t.color.danger)
+        .border_color(t.color.danger)
+        .text_color(t.color.on_danger)
 }
 
-/// Case à cocher avec son libellé.
+/// Barre d'onglets : les onglets côte à côte dans un cadre translucide.
+pub(crate) fn tab_bar(t: &Theme) -> Div {
+    div()
+        .flex()
+        .gap(t.space.xs)
+        .p(t.space.xs)
+        .rounded(t.radius.xl)
+        .border(t.size.border)
+        .border_color(t.color.border_strong)
+        .bg(t.color.field)
+}
+
+/// Onglet d'une barre ; l'onglet ouvert est plein.
+pub(crate) fn tab(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    active: bool,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    t: &Theme,
+) -> Stateful<Div> {
+    let c = &t.color;
+    let hover = c.hover;
+    div()
+        .id(id.into())
+        .px(t.space.x2l)
+        .py(t.space.sm)
+        .rounded(t.radius.md)
+        .text_size(t.text.md)
+        .cursor_pointer()
+        .map(|tab| {
+            if active {
+                tab.bg(c.solid)
+                    .text_color(c.on_solid)
+                    .font_weight(t.weight.semibold)
+            } else {
+                tab.text_color(c.secondary)
+                    .font_weight(t.weight.medium)
+                    .hover(move |style| style.bg(hover))
+            }
+        })
+        .child(label.into())
+        .on_click(on_click)
+}
+
+/// Bascule avec son libellé.
 pub(crate) fn toggle(
     id: impl Into<ElementId>,
     label: &str,
@@ -61,19 +116,33 @@ pub(crate) fn toggle(
     intent: Intent,
     ctx: &Ctx,
 ) -> impl IntoElement {
+    let t = ctx.theme;
+    let (width, height) = t.size.switch;
+    let knob = height - t.space.xs;
     div()
         .id(id.into())
         .flex()
         .items_center()
-        .gap_2()
+        .gap(t.space.md)
         .cursor_pointer()
         .child(
             div()
-                .size(px(16.))
-                .rounded_sm()
-                .border_1()
-                .border_color(rgb(theme::MUTED))
-                .when(on, |check| check.bg(rgb(theme::ACCENT))),
+                .flex()
+                .flex_none()
+                .items_center()
+                .when(on, |track| track.justify_end())
+                .w(width)
+                .h(height)
+                .px(t.space.hair)
+                .rounded_full()
+                .bg(if on { t.color.accent } else { t.color.selected })
+                .child(
+                    div()
+                        .size(knob)
+                        .rounded_full()
+                        .bg(t.color.on_accent)
+                        .shadow(vec![t.shadow.card.clone()]),
+                ),
         )
         .child(SharedString::from(label.to_owned()))
         .on_click(ctx.intents.on_click(intent))
@@ -81,42 +150,43 @@ pub(crate) fn toggle(
 
 /// Curseur : libellé, valeur, cases cliquables et pas de part et
 /// d'autre. Nombre de cases et cases allumées viennent du modèle (F155).
-pub(crate) fn slider(view: &SliderView, id: &str, intents: &Intents) -> Div {
+pub(crate) fn slider(view: &SliderView, id: &str, intents: &Intents, t: &Theme) -> Div {
     let segments = (0..view.cells).map(|index| {
         div()
             .id(SharedString::from(format!("{id}-{index}")))
             .flex_1()
-            .h(px(10.))
-            .rounded_sm()
+            .h(t.size.slider)
+            .rounded(t.radius.xs)
             .cursor_pointer()
-            .bg(rgb(if index < view.lit {
-                theme::ACCENT
+            .bg(if index < view.lit {
+                t.color.accent
             } else {
-                theme::INPUT_BG
-            }))
+                t.color.selected
+            })
             .on_click(intents.on_click(Intent::Slide(view.slider, index)))
     });
     div()
         .flex()
         .flex_col()
-        .gap_1()
+        .gap(t.space.xs)
         .child(
             div()
                 .flex()
                 .justify_between()
-                .child(caption(view.label.to_uppercase()))
-                .child(caption(view.value.clone())),
+                .child(caption(view.label.to_uppercase(), t))
+                .child(caption(view.value.clone(), t)),
         )
         .child(
             div()
                 .flex()
                 .items_center()
-                .gap_1()
+                .gap(t.space.xs)
                 .child(chip(
                     SharedString::from(format!("{id}-down")),
                     "−",
                     false,
                     Some(intents.on_click(Intent::Nudge(view.slider, Step::Down))),
+                    t,
                 ))
                 .children(segments)
                 .child(chip(
@@ -124,18 +194,19 @@ pub(crate) fn slider(view: &SliderView, id: &str, intents: &Intents) -> Div {
                     "+",
                     false,
                     Some(intents.on_click(Intent::Nudge(view.slider, Step::Up))),
+                    t,
                 )),
         )
 }
 
 /// Niveau du micro en direct, avec le seuil marqué (F20).
-pub(crate) fn meter(level: Option<&LevelView>, threshold: u16) -> Div {
+pub(crate) fn meter(level: Option<&LevelView>, threshold: u16, t: &Theme) -> Div {
     let fraction = |permille: u16| relative(f32::from(permille) / 1000.);
     let fill = level.map(|level| {
         let color = if level.above_threshold {
-            theme::ONLINE
+            t.color.online
         } else {
-            theme::MUTED
+            t.color.muted
         };
         div()
             .absolute()
@@ -143,23 +214,23 @@ pub(crate) fn meter(level: Option<&LevelView>, threshold: u16) -> Div {
             .left_0()
             .h_full()
             .w(fraction(level.permille))
-            .rounded_sm()
-            .bg(rgb(color))
+            .rounded(t.radius.xs)
+            .bg(color)
     });
     div()
         .relative()
         .w_full()
-        .h(px(8.))
-        .rounded_sm()
-        .bg(rgb(theme::INPUT_BG))
+        .h(t.size.meter)
+        .rounded(t.radius.xs)
+        .bg(t.color.selected)
         .children(fill)
         .child(
             div()
                 .absolute()
                 .top_0()
                 .h_full()
-                .w(px(2.))
+                .w(t.size.caret)
                 .left(fraction(threshold))
-                .bg(rgb(theme::TEXT)),
+                .bg(t.color.text),
         )
 }

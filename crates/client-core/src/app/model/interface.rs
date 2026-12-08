@@ -9,11 +9,18 @@ use super::AppModel;
 use crate::i18n::{Lang, LanguageChoice};
 
 impl AppModel {
-    /// Réglages d'interface relus au lancement, et langue du système telle
-    /// que le système la rend, avant tout message (F186).
-    pub(crate) fn set_interface(&mut self, prefs: InterfacePrefs, locale: &str) {
+    /// Réglages d'interface relus au lancement, langue du système telle
+    /// que le système la rend (F186) et apparence du système (F162), avant
+    /// tout message.
+    pub(crate) fn set_interface(
+        &mut self,
+        prefs: InterfacePrefs,
+        locale: &str,
+        appearance: Appearance,
+    ) {
         self.interface = prefs;
         self.system_language(locale);
+        self.system_appearance = appearance;
     }
 
     /// Langue affichée : celle choisie, ou celle du système (F186).

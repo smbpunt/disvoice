@@ -61,6 +61,7 @@ pub async fn app(dir: &Path) -> AppHandle {
         share: None,
         about: disvoice_client_core::app::AboutInfo::default(),
         locale: "fr-FR".into(),
+        appearance: disvoice_client_core::app::Appearance::Dark,
     })
     .await
     .expect("lancement de l'application")

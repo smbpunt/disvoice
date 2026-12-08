@@ -3,22 +3,24 @@
 //! serveur synchronisé ; bandeaux d'information, et rappel du partage
 //! regardé dans sa fenêtre à part (F154).
 
-use disvoice_client_core::app::{AppView, Intent, MainView, OfflineView, ShareIntent};
+use disvoice_client_core::app::{AppView, Intent, MainView, OfflineView, ServerView, ShareIntent};
 use disvoice_client_core::i18n::{CommonLabel, HomeLabel, ServersLabel, ViewerLabel};
-use gpui::{App, Div, IntoElement, ParentElement as _, SharedString, Styled as _, div, rgb};
+use gpui::{App, Div, IntoElement, ParentElement as _, SharedString, Styled as _, div};
 
 use super::controls::chip;
-use super::widgets::{ButtonKind, button, link};
+use super::widgets::{ButtonKind, LinkGround, button, link_on, panel, two_tone};
 use super::{Ctx, channels, chat, home};
-use crate::theme;
+use crate::theme::Theme;
 
 /// Tout ce qui est à droite de la barre des serveurs.
 pub(crate) fn render(view: &AppView, ctx: &Ctx, cx: &App) -> impl IntoElement {
+    let t = ctx.theme;
     let body = match &view.main {
         MainView::Empty => with_reminder(
             centered(
                 HomeLabel::NoServer.text(ctx.lang),
                 HomeLabel::NoServerHint.text(ctx.lang),
+                t,
             )
             .child(local_actions(ctx)),
             view,
@@ -26,55 +28,71 @@ pub(crate) fn render(view: &AppView, ctx: &Ctx, cx: &App) -> impl IntoElement {
         ),
         MainView::Home(page) => with_reminder(home::render(page, view, ctx), view, ctx),
         MainView::Offline(offline) => with_reminder(offline_view(offline, ctx), view, ctx),
-        MainView::Server(server) => div()
-            .flex()
-            .flex_1()
-            .min_h_0()
-            .child(channels::render(server, view, ctx))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .children(share_reminder(view, ctx))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_1()
-                            .min_h_0()
-                            .child(chat::render(server, ctx, cx)),
-                    ),
-            ),
+        MainView::Server(server) => server_view(server, view, ctx, cx),
     };
     div()
         .flex()
         .flex_col()
+        .gap(t.space.md)
         .flex_1()
         .h_full()
         .min_w_0()
-        .bg(rgb(theme::CHAT_BG))
         .children(view.notice.as_ref().map(|notice| notice_bar(notice, ctx)))
-        .children(banner(view))
+        .children(banner(view, t))
         .child(body.flex_1().min_h_0())
 }
 
-fn notice_bar(notice: &str, ctx: &Ctx) -> impl IntoElement {
+/// Serveur synchronisé : colonne des canaux, puis le chat dans son
+/// panneau, sous le rappel du partage.
+fn server_view(server: &ServerView, view: &AppView, ctx: &Ctx, cx: &App) -> Div {
+    let t = ctx.theme;
     div()
         .flex()
+        .gap(t.space.md)
+        .flex_1()
+        .min_h_0()
+        .child(channels::render(server, view, ctx))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(t.space.md)
+                .flex_1()
+                .min_w_0()
+                .h_full()
+                .children(share_reminder(view, ctx))
+                .child(
+                    panel(t)
+                        .flex()
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_hidden()
+                        .child(chat::render(server, ctx, cx)),
+                ),
+        )
+}
+
+fn notice_bar(notice: &str, ctx: &Ctx) -> impl IntoElement {
+    let t = ctx.theme;
+    div()
+        .flex()
+        .flex_none()
         .justify_between()
         .items_center()
-        .px_4()
-        .py_2()
-        .bg(rgb(theme::DANGER))
-        .text_sm()
-        .text_color(rgb(0xffffff))
+        .gap(t.space.md)
+        .px(t.space.x2l)
+        .py(t.space.md)
+        .rounded(t.radius.xl)
+        .bg(t.color.danger)
+        .text_size(t.text.md)
+        .text_color(t.color.on_danger)
         .child(SharedString::from(notice.to_owned()))
-        .child(link(
+        .child(link_on(
             "dismiss-notice",
             CommonLabel::Close.text(ctx.lang),
             ctx.intents.on_click(Intent::DismissNotice),
+            LinkGround::Danger,
+            t,
         ))
 }
 
@@ -84,6 +102,7 @@ fn with_reminder(body: Div, view: &AppView, ctx: &Ctx) -> Div {
     div()
         .flex()
         .flex_col()
+        .gap(ctx.theme.space.md)
         .children(share_reminder(view, ctx))
         .child(body.flex_1().min_h_0())
 }
@@ -91,59 +110,67 @@ fn with_reminder(body: Div, view: &AppView, ctx: &Ctx) -> Div {
 /// Partage regardé dans sa fenêtre à part : rappel au-dessus du chat, avec
 /// « Ramener », tant que la vue le donne (F154).
 fn share_reminder(view: &AppView, ctx: &Ctx) -> Option<Div> {
+    let t = ctx.theme;
     let reminder = view.share.viewer.as_ref()?.reminder.as_ref()?;
     Some(
-        div()
+        panel(t)
             .flex()
+            .flex_none()
             .justify_between()
             .items_center()
-            .gap_2()
-            .px_4()
-            .py_2()
-            .bg(rgb(theme::CHANNELS_BG))
-            .text_sm()
+            .gap(t.space.md)
+            .px(t.space.x2l)
+            .py(t.space.md)
+            .rounded(t.radius.xl)
+            .text_size(t.text.md)
             .child(SharedString::from(reminder.clone()))
             .child(chip(
                 "share-reminder-bring-back",
                 ViewerLabel::BringBack.text(ctx.lang),
                 false,
                 Some(ctx.intents.on_click(Intent::Share(ShareIntent::BringBack))),
+                t,
             )),
     )
 }
 
 /// Reconnexion en cours sur le serveur affiché.
-fn banner(view: &AppView) -> Option<Div> {
+fn banner(view: &AppView, t: &Theme) -> Option<Div> {
     let MainView::Server(server) = &view.main else {
         return None;
     };
     let text = server.banner.as_ref()?;
     Some(
         div()
-            .px_4()
-            .py_1()
-            .bg(rgb(theme::PENDING))
-            .text_sm()
-            .text_color(rgb(theme::SERVERS_BG))
+            .flex_none()
+            .px(t.space.x2l)
+            .py(t.space.sm)
+            .rounded(t.radius.xl)
+            .bg(t.color.pending_soft)
+            .text_size(t.text.md)
+            .font_weight(t.weight.medium)
+            .text_color(t.color.pending_ink)
             .child(SharedString::from(text.clone())),
     )
 }
 
 fn offline_view(offline: &OfflineView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
     let reconnect = offline
         .can_reconnect
         .then(|| ctx.intents.on_click(Intent::Reconnect(offline.server)));
-    centered(&offline.title, &offline.status).child(
+    centered(&offline.title, &offline.status, t).child(
         div()
             .flex()
-            .gap_2()
-            .mt_4()
+            .gap(t.space.md)
+            .mt(t.space.x2l)
             .children(offline.can_reconnect.then(|| {
                 button(
                     "reconnect",
                     ServersLabel::Retry.text(ctx.lang),
                     ButtonKind::Primary,
                     reconnect,
+                    t,
                 )
             }))
             .child(button(
@@ -151,6 +178,7 @@ fn offline_view(offline: &OfflineView, ctx: &Ctx) -> Div {
                 ServersLabel::RemoveThisServer.text(ctx.lang),
                 ButtonKind::Secondary,
                 Some(ctx.intents.on_click(Intent::RemoveServer(offline.server))),
+                t,
             ))
             .child(settings_button(ctx)),
     )
@@ -159,7 +187,11 @@ fn offline_view(offline: &OfflineView, ctx: &Ctx) -> Div {
 /// Page de réglages, accessible sans serveur (pour importer son identité
 /// sur un nouveau poste, par exemple).
 fn local_actions(ctx: &Ctx) -> Div {
-    div().flex().gap_2().mt_4().child(settings_button(ctx))
+    div()
+        .flex()
+        .gap(ctx.theme.space.md)
+        .mt(ctx.theme.space.x2l)
+        .child(settings_button(ctx))
 }
 
 fn settings_button(ctx: &Ctx) -> impl IntoElement {
@@ -168,26 +200,22 @@ fn settings_button(ctx: &Ctx) -> impl IntoElement {
         CommonLabel::Settings.text(ctx.lang),
         ButtonKind::Secondary,
         Some(ctx.intents.on_click(Intent::OpenSettings)),
+        ctx.theme,
     )
 }
 
-fn centered(title: &str, text: &str) -> Div {
+/// Écran vide, au centre : titre en deux tons (F158).
+fn centered(title: &str, text: &str, t: &Theme) -> Div {
     div()
         .flex()
         .flex_col()
         .items_center()
         .justify_center()
-        .gap_2()
+        .gap(t.space.md)
         .size_full()
         .child(
-            div()
-                .text_xl()
-                .text_color(rgb(theme::TEXT))
-                .child(SharedString::from(title.to_owned())),
-        )
-        .child(
-            div()
-                .text_color(rgb(theme::MUTED))
-                .child(SharedString::from(text.to_owned())),
+            two_tone(title.to_owned(), text.to_owned(), t.text.title, t)
+                .items_center()
+                .text_center(),
         )
 }

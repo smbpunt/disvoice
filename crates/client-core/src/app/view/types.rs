@@ -7,6 +7,7 @@ use super::super::intent::{AdminIntent, Field, Intent};
 use super::modal_types::ModalView;
 use super::voice_types::{ParticipantIcon, VoiceIcon};
 use crate::app::interface_prefs::Appearance;
+use crate::app::monogram::Monogram;
 use crate::i18n::{Lang, ServersLabel};
 use crate::servers::ServerId;
 
@@ -98,6 +99,8 @@ pub struct ParticipantView {
     pub user: UserId,
     /// Pseudo.
     pub name: String,
+    /// Initiales et teinte de son avatar (F160), tirées du pseudo.
+    pub monogram: Monogram,
     /// Parle en ce moment (F25).
     pub speaking: bool,
     /// Micro coupé par un admin (F109), visible de tous.
@@ -129,8 +132,9 @@ pub enum ConnectionBadge {
 pub struct ServerItem {
     /// Serveur.
     pub id: ServerId,
-    /// Une ou deux lettres pour l'icône.
-    pub initials: String,
+    /// Initiales et teinte de la tuile du serveur (F160), tirées de son
+    /// nom (de son adresse avant la première connexion).
+    pub monogram: Monogram,
     /// Nom du serveur, ou son adresse avant la première connexion.
     pub name: String,
     /// Pastille d'état.

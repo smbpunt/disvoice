@@ -3,47 +3,43 @@
 
 use disvoice_client_core::app::{ChatView, Field, SuggestionView};
 use disvoice_client_core::i18n::ChatText;
+use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, div, rgb,
+    App, Div, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
+    StatefulInteractiveElement as _, Styled as _, div,
 };
 
 use super::Ctx;
-use super::widgets::error_text;
-use crate::theme;
+use super::widgets::{error_text, raised};
+use crate::theme::Theme;
 
 /// Zone d'écriture sous les messages.
 pub(crate) fn render(chat: &ChatView, ctx: &Ctx, cx: &App) -> impl IntoElement {
+    let t = ctx.theme;
     let composer = &chat.composer;
     let counter_color = if composer.over_limit {
-        theme::DANGER
+        t.color.danger_text
     } else {
-        theme::MUTED
+        t.color.muted
     };
     let field = if composer.enabled {
         ctx.input(Field::Composer, cx)
     } else {
-        div()
-            .px_3()
-            .py_2()
-            .rounded_md()
-            .bg(rgb(theme::INPUT_BG))
-            .text_color(rgb(theme::MUTED))
-            .child(ChatText::Offline.text(ctx.lang))
-            .into_any_element()
+        offline_field(ctx).into_any_element()
     };
     div()
         .flex()
         .flex_col()
-        .gap_1()
+        .gap(t.space.xs)
         .flex_shrink_0()
-        .px_4()
-        .pb_4()
+        .px(t.space.x2l)
+        .pb(t.space.x2l)
         .children(suggestions(&composer.suggestions, ctx))
         .children(composer.editing.then(|| {
             div()
-                .text_xs()
-                .text_color(rgb(theme::ACCENT))
+                .text_size(t.text.xs)
+                .font_weight(t.weight.medium)
+                .text_color(t.color.accent_text)
                 .child(ChatText::EditingHint.text(ctx.lang))
         }))
         .child(field)
@@ -51,48 +47,69 @@ pub(crate) fn render(chat: &ChatView, ctx: &Ctx, cx: &App) -> impl IntoElement {
             div()
                 .flex()
                 .justify_between()
-                .child(div().children(error_text(composer.error.as_ref())))
+                .child(div().children(error_text(composer.error.as_ref(), t)))
                 .child(
                     div()
-                        .text_xs()
-                        .text_color(rgb(counter_color))
+                        .text_size(t.text.xs)
+                        .text_color(counter_color)
                         .child(SharedString::from(composer.counter.clone())),
                 ),
         )
 }
 
+/// Champ inactif, serveur hors ligne.
+fn offline_field(ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    div()
+        .px(t.space.xl)
+        .py(t.space.md)
+        .rounded(t.radius.lg)
+        .border(t.size.border)
+        .border_color(t.color.border_strong)
+        .bg(t.color.field)
+        .text_color(t.color.muted)
+        .child(ChatText::Offline.text(ctx.lang))
+}
+
+/// Fond, texte et fond au survol d'un pseudo proposé : la ligne choisie
+/// garde son fond d'accent au survol, sans quoi son texte blanc
+/// disparaîtrait.
+pub(crate) fn suggestion_colors(selected: bool, t: &Theme) -> (Hsla, Hsla, Option<Hsla>) {
+    if selected {
+        (t.color.accent, t.color.on_accent, None)
+    } else {
+        (t.color.transparent, t.color.text, Some(t.color.hover))
+    }
+}
+
 /// Liste des pseudos proposés, au-dessus du champ : le choisi aux flèches
 /// en accent, un clic en choisit un (F113). Rien quand elle est fermée.
 fn suggestions(list: &[SuggestionView], ctx: &Ctx) -> Option<Div> {
+    let t = ctx.theme;
     if list.is_empty() {
         return None;
     }
     let items = list.iter().enumerate().map(|(index, item)| {
-        let background = if item.selected {
-            theme::ACCENT
-        } else {
-            theme::INPUT_BG
-        };
+        let (background, text, hover) = suggestion_colors(item.selected, t);
         div()
             .id(SharedString::from(format!("suggestion-{index}")))
-            .px_2()
-            .py_1()
-            .rounded_md()
-            .text_sm()
+            .px(t.space.md)
+            .py(t.space.xs)
+            .rounded(t.radius.md)
+            .text_size(t.text.sm)
             .cursor_pointer()
-            .text_color(rgb(theme::TEXT))
-            .bg(rgb(background))
-            .hover(|style| style.bg(rgb(theme::HOVER_BG)))
+            .text_color(text)
+            .bg(background)
+            .when_some(hover, |row, hover| row.hover(move |style| style.bg(hover)))
             .child(SharedString::from(item.label.clone()))
             .on_click(ctx.intents.on_click_here(item.intent.clone()))
     });
     Some(
-        div()
+        raised(t)
             .flex()
             .flex_col()
-            .p_1()
-            .rounded_md()
-            .bg(rgb(theme::SERVERS_BG))
+            .p(t.space.xs)
+            .rounded(t.radius.xl)
             .children(items),
     )
 }

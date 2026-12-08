@@ -14,6 +14,10 @@ use super::video::VideoSurface;
 use super::widgets::caption;
 use crate::intents::Intents;
 use crate::keys::Cancel;
+use crate::theme;
+
+/// Taille de la fenêtre quand le système ne donne aucun écran.
+const FALLBACK_SIZE: (f32, f32) = (1280., 720.);
 
 /// Contenu de la fenêtre plein écran.
 pub(crate) struct FullscreenViewer {
@@ -83,7 +87,9 @@ pub(crate) fn open(
     let bounds = screen
         .as_ref()
         .map(|screen| screen.bounds())
-        .unwrap_or_else(|| Bounds::centered(None, size(px(1280.), px(720.)), cx));
+        .unwrap_or_else(|| {
+            Bounds::centered(None, size(px(FALLBACK_SIZE.0), px(FALLBACK_SIZE.1)), cx)
+        });
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Fullscreen(bounds)),
         display_id: screen.map(|screen| screen.id()),
@@ -137,19 +143,21 @@ pub(crate) fn close(handle: WindowHandle<FullscreenViewer>, cx: &mut App) {
 
 impl Render for FullscreenViewer {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme::current(cx);
         div()
             .id("fullscreen-viewer")
             .track_focus(&self.focus)
             .on_action(cx.listener(|viewer, _: &Cancel, _, _| viewer.intents.send(exit())))
             .relative()
             .size_full()
+            .font_family(t.font.ui)
+            .text_size(t.text.md)
             .child(self.surface.clone())
             .child(
-                div()
-                    .absolute()
-                    .top(px(8.))
-                    .left(px(12.))
-                    .child(caption(ViewerLabel::EscapeFullscreen.text(self.lang))),
+                div().absolute().top(t.space.md).left(t.space.xl).child(
+                    caption(ViewerLabel::EscapeFullscreen.text(self.lang), &t)
+                        .text_color(t.color.on_video),
+                ),
             )
     }
 }

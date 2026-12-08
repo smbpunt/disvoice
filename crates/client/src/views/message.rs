@@ -6,42 +6,44 @@ use disvoice_client_core::app::{Intent, MessageView, TextSegment};
 use disvoice_client_core::i18n::{ChatText, CommonLabel};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    Div, FontWeight, HighlightStyle, InteractiveElement as _, IntoElement, ParentElement as _,
-    SharedString, Styled as _, StyledText, div, rgb, rgba,
+    Div, HighlightStyle, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
+    Styled as _, StyledText, div,
 };
 
 use super::Ctx;
 use super::widgets::link;
-use crate::theme;
+use crate::theme::Theme;
 
 /// Ligne d'un message.
 pub(crate) fn render(message: &MessageView, ctx: &Ctx) -> impl IntoElement {
+    let t = ctx.theme;
     let group = SharedString::from(format!("message-{}", message.id));
+    let hover = t.color.hover;
     div()
         .group(group.clone())
         .flex()
         .flex_col()
-        .px_2()
-        .py_1()
-        .rounded_md()
-        .hover(|style| style.bg(rgb(theme::CHANNELS_BG)))
+        .px(t.space.md)
+        .py(t.space.xs)
+        .rounded(t.radius.md)
+        .hover(move |style| style.bg(hover))
         .when(message.mentions_me, |row| {
-            row.bg(rgba(theme::MENTIONED_BG))
-                .border_l_2()
-                .border_color(rgb(theme::PENDING))
+            row.bg(t.color.mentioned)
+                .border_l(t.size.border_thick)
+                .border_color(t.color.accent)
         })
-        .when(message.editing, |row| row.bg(rgb(theme::INPUT_BG)))
+        .when(message.editing, |row| row.bg(t.color.selected))
         .child(heading(message, ctx, group))
         .child(
             div()
-                .text_color(rgb(theme::TEXT))
+                .text_color(t.color.body)
                 .whitespace_normal()
-                .child(body(&message.segments)),
+                .child(body(&message.segments, t)),
         )
 }
 
-/// Texte du message, chaque mention sur fond d'accent (F112).
-fn body(segments: &[TextSegment]) -> StyledText {
+/// Texte du message, chaque mention sur son fond (F112).
+fn body(segments: &[TextSegment], t: &Theme) -> StyledText {
     let mut text = String::new();
     let mut highlights = Vec::new();
     for segment in segments {
@@ -49,8 +51,9 @@ fn body(segments: &[TextSegment]) -> StyledText {
         text.push_str(&segment.text);
         if segment.mention {
             let style = HighlightStyle {
-                background_color: Some(rgba(theme::MENTION_BG).into()),
-                font_weight: Some(FontWeight::SEMIBOLD),
+                color: Some(t.color.mention_ink),
+                background_color: Some(t.color.mention_chip),
+                font_weight: Some(t.weight.semibold),
                 ..HighlightStyle::default()
             };
             highlights.push((start..text.len(), style));
@@ -60,44 +63,43 @@ fn body(segments: &[TextSegment]) -> StyledText {
 }
 
 fn heading(message: &MessageView, ctx: &Ctx, group: SharedString) -> Div {
+    let t = ctx.theme;
     let author = if message.own {
-        theme::ACCENT
+        t.color.accent_text
     } else {
-        theme::TEXT
+        t.color.text
+    };
+    let small = |text: SharedString| {
+        div()
+            .text_size(t.text.xs)
+            .text_color(t.color.muted)
+            .child(text)
     };
     div()
         .flex()
         .items_center()
-        .gap_2()
+        .gap(t.space.md)
         .child(
             div()
-                .text_color(rgb(author))
+                .font_weight(t.weight.semibold)
+                .text_color(author)
                 .child(SharedString::from(message.author.clone())),
         )
-        .child(
-            div()
-                .text_xs()
-                .text_color(rgb(theme::MUTED))
-                .child(SharedString::from(message.time.clone())),
-        )
+        .child(small(SharedString::from(message.time.clone())))
         .when(message.edited, |row| {
-            row.child(
-                div()
-                    .text_xs()
-                    .text_color(rgb(theme::MUTED))
-                    .child(ChatText::Edited.text(ctx.lang)),
-            )
+            row.child(small(ChatText::Edited.text(ctx.lang).into()))
         })
         .child(actions(message, ctx, group))
 }
 
 /// Modifier et supprimer, visibles au survol du message.
 fn actions(message: &MessageView, ctx: &Ctx, group: SharedString) -> impl IntoElement {
+    let t = ctx.theme;
     let id = message.id;
     div()
         .flex()
-        .gap_3()
-        .ml_4()
+        .gap(t.space.xl)
+        .ml(t.space.x2l)
         .invisible()
         .group_hover(group, |style| style.visible())
         .when(message.can_edit, |row| {
@@ -105,6 +107,7 @@ fn actions(message: &MessageView, ctx: &Ctx, group: SharedString) -> impl IntoEl
                 SharedString::from(format!("edit-{id}")),
                 CommonLabel::Edit.text(ctx.lang),
                 ctx.intents.on_click(Intent::StartEdit(id)),
+                t,
             ))
         })
         .when(message.can_delete, |row| {
@@ -112,6 +115,7 @@ fn actions(message: &MessageView, ctx: &Ctx, group: SharedString) -> impl IntoEl
                 SharedString::from(format!("delete-{id}")),
                 CommonLabel::Delete.text(ctx.lang),
                 ctx.intents.on_click(Intent::DeleteMessage(id)),
+                t,
             ))
         })
 }

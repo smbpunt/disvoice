@@ -16,11 +16,12 @@ use gpui::{Div, ParentElement as _, SharedString, Styled as _, div};
 use super::Ctx;
 use super::controls::{chip, meter, slider, toggle};
 use super::settings::{section, system_settings};
-use super::widgets::{ButtonKind, button, caption, error_text, link};
+use super::widgets::{ButtonKind, button, caption, error_text, link, section_label};
 
 /// Contenu de l'onglet.
 pub(crate) fn render(audio: &AudioView, ctx: &Ctx) -> Div {
-    let simple = section(SettingsTab::Audio.text(ctx.lang))
+    let t = ctx.theme;
+    let simple = section(SettingsTab::Audio.text(ctx.lang), ctx)
         .child(devices(&audio.devices, ctx))
         .child(choices(
             AudioLabel::ActivationTitle.text(ctx.lang),
@@ -39,6 +40,7 @@ pub(crate) fn render(audio: &AudioView, ctx: &Ctx) -> Div {
             "audio-advanced",
             audio.advanced.toggle_text(ctx.lang),
             ctx.intents.on_click(Intent::ToggleAdvancedAudio),
+            t,
         )));
     match audio.advanced {
         Disclosure::Collapsed => simple,
@@ -48,11 +50,12 @@ pub(crate) fn render(audio: &AudioView, ctx: &Ctx) -> Div {
 
 /// Réglages avancés, une fois ouverts (F146).
 fn advanced(audio: &AudioView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
     div()
         .flex()
         .flex_col()
-        .gap_3()
-        .child(slider(&audio.gain, "gain", ctx.intents))
+        .gap(t.space.xl)
+        .child(slider(&audio.gain, "gain", ctx.intents, t))
         .child(choices(
             AudioLabel::NoiseReductionTitle.text(ctx.lang),
             "noise",
@@ -70,9 +73,9 @@ fn advanced(audio: &AudioView, ctx: &Ctx) -> Div {
             NoiseReduction::AVAILABLE
                 .iter()
                 .filter_map(|level| level.caveat_text(ctx.lang))
-                .map(caption),
+                .map(|text| caption(text, t)),
         )
-        .children(error_text(audio.noise_notice.as_ref()))
+        .children(error_text(audio.noise_notice.as_ref(), t))
         .child(toggle(
             "echo",
             AudioLabel::EchoCancellation.text(ctx.lang),
@@ -88,12 +91,13 @@ fn advanced(audio: &AudioView, ctx: &Ctx) -> Div {
             Intent::ToggleCues,
             ctx,
         ))
-        .child(slider(&audio.cue_volume, "cue-volume", ctx.intents))
+        .child(slider(&audio.cue_volume, "cue-volume", ctx.intents, t))
 }
 
 /// Réglages du mode choisi : seuil et niveau (activation vocale) ou
 /// touche (push-to-talk).
 fn activation_settings(audio: &AudioView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
     let level_hint = match audio.level {
         Some(_) => AudioLabel::LevelHint,
         None => AudioLabel::LevelUnavailable,
@@ -102,10 +106,10 @@ fn activation_settings(audio: &AudioView, ctx: &Ctx) -> Div {
         Activation::Voice => div()
             .flex()
             .flex_col()
-            .gap_3()
-            .child(slider(&audio.threshold, "threshold", ctx.intents))
-            .child(meter(audio.level.as_ref(), audio.threshold.permille))
-            .child(caption(level_hint.text(ctx.lang))),
+            .gap(t.space.xl)
+            .child(slider(&audio.threshold, "threshold", ctx.intents, t))
+            .child(meter(audio.level.as_ref(), audio.threshold.permille, t))
+            .child(caption(level_hint.text(ctx.lang), t)),
         Activation::PushToTalk => push_to_talk(&audio.push_to_talk, ctx),
     }
 }
@@ -117,15 +121,16 @@ fn choices<'a>(
     options: impl IntoIterator<Item = (&'a str, bool, Intent)>,
     ctx: &Ctx,
 ) -> Div {
+    let t = ctx.theme;
     div()
         .flex()
         .flex_col()
-        .gap_1()
-        .child(caption(title.to_owned()))
+        .gap(t.space.sm)
+        .child(caption(title.to_owned(), t).font_weight(t.weight.semibold))
         .child(
             div()
                 .flex()
-                .gap_2()
+                .gap(t.space.md)
                 .children(options.into_iter().enumerate().map(
                     |(index, (label, selected, intent))| {
                         chip(
@@ -133,6 +138,7 @@ fn choices<'a>(
                             label.to_owned(),
                             selected,
                             Some(ctx.intents.on_click(intent)),
+                            t,
                         )
                     },
                 )),
@@ -142,59 +148,66 @@ fn choices<'a>(
 /// Touche de push-to-talk et lien « Changer la touche » vers l'onglet
 /// « Raccourcis » (F100, F103, F142).
 fn push_to_talk(view: &PushToTalkView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
     div()
         .flex()
         .flex_col()
-        .gap_2()
+        .gap(t.space.md)
         .child(
             div()
                 .flex()
                 .items_center()
-                .gap_3()
+                .gap(t.space.xl)
                 .child(SettingsText::PushToTalkKey(view.key.clone()).text(ctx.lang))
                 .child(link(
                     "ptt-change",
                     view.link.clone(),
                     ctx.intents.on_click(view.intent.clone()),
+                    t,
                 )),
         )
-        .children(view.hint.clone().map(caption))
+        .children(view.hint.clone().map(|hint| caption(hint, t)))
         .children(system_settings(
             "ptt-system-settings",
             view.system_settings,
-            ctx.lang,
+            ctx,
         ))
 }
 
 /// Zone « Tester mon micro » (F127).
 fn mic_test(view: &MicTestView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
     div()
         .flex()
         .flex_col()
-        .gap_1()
-        .child(caption(AudioLabel::MicTestTitle.text(ctx.lang)))
+        .gap(t.space.sm)
+        .child(caption(AudioLabel::MicTestTitle.text(ctx.lang), t).font_weight(t.weight.semibold))
         .child(
             div()
                 .flex()
                 .items_center()
-                .gap_3()
+                .gap(t.space.xl)
                 .child(button(
                     "mic-test",
                     view.label.clone(),
                     ButtonKind::Secondary,
                     Some(ctx.intents.on_click(view.intent.clone())),
+                    t,
                 ))
-                .child(caption(view.hint.clone())),
+                .child(caption(view.hint.clone(), t)),
         )
 }
 
 fn devices(devices: &DevicesView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
     match devices {
-        DevicesView::Loading => div().child(caption(AudioLabel::SearchingDevices.text(ctx.lang))),
-        DevicesView::Failed(error) => div().children(error_text(Some(error))),
+        DevicesView::Loading => {
+            div().child(caption(AudioLabel::SearchingDevices.text(ctx.lang), t))
+        }
+        DevicesView::Failed(error) => div().children(error_text(Some(error), t)),
         DevicesView::Ready { inputs, outputs } => div()
             .flex()
-            .gap_4()
+            .gap(t.space.x2l)
             .child(device_list(
                 AudioLabel::InputDevices.text(ctx.lang),
                 "input",
@@ -219,19 +232,21 @@ fn device_list(
     intent: fn(disvoice_client_core::DeviceChoice) -> Intent,
     ctx: &Ctx,
 ) -> Div {
+    let t = ctx.theme;
     div()
         .flex()
         .flex_col()
         .flex_1()
         .min_w_0()
-        .gap_1()
-        .child(caption(title.to_uppercase()))
+        .gap(t.space.sm)
+        .child(section_label(title, t))
         .children(options.iter().enumerate().map(|(index, option)| {
             chip(
                 SharedString::from(format!("{id}-{index}")),
                 option.name.clone(),
                 option.selected,
                 Some(ctx.intents.on_click(intent(option.choice.clone()))),
+                t,
             )
             .truncate()
         }))

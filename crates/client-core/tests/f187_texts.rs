@@ -192,6 +192,13 @@ fn lowercase_words_are_found_where_they_are_shown() {
         r#"chip("mute", "muet", false, None)"#,
         r#"danger_chip("delete", "supprimer", on_click)"#,
         r#"toggle("echo", "son", on, intent, ctx)"#,
+        r#"heading("salons")"#,
+        r#"section_label("audio")"#,
+        r#"paragraph("attente")"#,
+        r#"two_tone(first, "suite", size, t)"#,
+        r#"card("titre", t)"#,
+        r#"labeled("nom", input, None, t)"#,
+        r#"input.set_placeholder("message", cx)"#,
     ];
     for source in shown {
         assert_eq!(found(source).len(), 1, "{source}");

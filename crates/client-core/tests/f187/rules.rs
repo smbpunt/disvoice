@@ -32,14 +32,28 @@ const DATE_FORMATS: [&str; 2] = ["render", "format"];
 
 /// Fonctions de `views/widgets.rs` et `views/controls.rs` dont le premier
 /// argument est l'identifiant de l'élément et le deuxième son libellé.
-const WIDGETS: [&str; 5] = ["button", "link", "chip", "danger_chip", "toggle"];
+const WIDGETS: [&str; 7] = [
+    "button",
+    "link",
+    "link_on",
+    "chip",
+    "danger_chip",
+    "toggle",
+    "tab",
+];
 
 /// Noms propres, unités, niveaux du format des journaux et textes jamais
 /// affichés, tels quels dans toutes les langues.
-pub const NAMES: [&str; 15] = [
+pub const NAMES: [&str; 19] = [
     // Nom de l'application et sa licence (F147).
     "Disvoice",
     "AGPL-3.0-or-later",
+    // Polices du thème (F159) : celle de l'interface, embarquée, et celle
+    // à chasse fixe de chaque système (`theme/metrics.rs`).
+    "Geist",
+    "Menlo",
+    "Consolas",
+    "DejaVu Sans Mono",
     // Systèmes, dans « À propos » (F147).
     "macOS",
     "Windows",
@@ -85,11 +99,35 @@ pub fn is_date_format(call: &Call) -> bool {
     call.method && DATE_FORMATS.contains(&call.name.as_str())
 }
 
-/// Position d'affichage : enfant d'un élément, légende, bulle d'aide,
-/// libellé d'un widget (son deuxième argument ou au-delà).
+/// Composants des vues qui affichent leurs premiers arguments, avec leur
+/// nombre : titres, légendes, paragraphes, libellés de champs.
+const TEXT_COMPONENTS: [(&str, usize); 11] = [
+    ("caption", 1),
+    ("heading", 1),
+    ("section_label", 1),
+    ("paragraph", 1),
+    ("two_tone", 2),
+    ("card", 1),
+    ("labeled", 1),
+    ("section", 1),
+    ("centered", 2),
+    ("confirm", 1),
+    ("fingerprint_line", 1),
+];
+
+/// Méthodes qui affichent leur premier argument : texte d'attente d'un
+/// champ, titre d'une fenêtre.
+const TEXT_METHODS: [&str; 2] = ["set_placeholder", "set_window_title"];
+
+/// Position d'affichage : enfant d'un élément, composant qui affiche du
+/// texte, bulle d'aide, libellé d'un widget (son deuxième argument ou
+/// au-delà).
 pub fn is_shown(call: &Call) -> bool {
     call.is_method("child")
-        || call.is_function("caption")
+        || TEXT_COMPONENTS
+            .iter()
+            .any(|(name, count)| call.is_function(name) && call.arg < *count)
+        || (call.arg == 0 && TEXT_METHODS.iter().any(|name| call.is_method(name)))
         || call.is_associated("Tooltip", "text")
         || (is_widget(call) && call.arg >= 1)
 }

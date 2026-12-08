@@ -13,14 +13,14 @@ use disvoice_client_core::i18n::{Lang, ViewerLabel};
 use gpui::{
     App, AppContext as _, Bounds, Context, Entity, IntoElement, ParentElement as _,
     PlatformDisplay, Render, Styled as _, Subscription, Window, WindowBounds, WindowHandle,
-    WindowOptions, div, point, px, rgb, size,
+    WindowOptions, div, point, px, size,
 };
 
 use super::controls::{chip, slider};
 use super::video::VideoSurface;
 use super::widgets::caption;
 use crate::intents::Intents;
-use crate::theme;
+use crate::theme::{self, Theme};
 
 /// Contenu de la fenêtre du partage.
 pub(crate) struct ShareWindow {
@@ -221,7 +221,8 @@ fn bounds_of(rect: ScreenRect) -> Bounds<gpui::Pixels> {
 }
 
 impl Render for ShareWindow {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme::current(cx);
         let body = match &self.surface {
             Some(surface) => div().flex_1().min_h_0().child(surface.clone()),
             None => div()
@@ -229,52 +230,62 @@ impl Render for ShareWindow {
                 .flex_1()
                 .items_center()
                 .justify_center()
-                .child(caption(ViewerLabel::ShownFullscreen.text(self.viewer.lang))),
+                .child(caption(
+                    ViewerLabel::ShownFullscreen.text(self.viewer.lang),
+                    &t,
+                )),
         };
         div()
             .flex()
             .flex_col()
             .size_full()
-            .bg(rgb(theme::CHANNELS_BG))
-            .text_color(rgb(theme::TEXT))
-            .text_size(px(14.))
+            .bg(t.color.background)
+            .font_family(t.font.ui)
+            .text_color(t.color.text)
+            .text_size(t.text.md)
             .child(body)
-            .child(controls(&self.viewer, &self.intents))
+            .child(controls(&self.viewer, &self.intents, &t))
     }
 }
 
 /// État, volume et commandes du partage, sous l'image.
-fn controls(viewer: &ViewerView, intents: &Intents) -> impl IntoElement {
+fn controls(viewer: &ViewerView, intents: &Intents, t: &Theme) -> impl IntoElement {
     let share = |intent| intents.on_click(Intent::Share(intent));
     let lang = viewer.lang;
     div()
         .flex()
         .flex_col()
-        .gap_2()
-        .p_3()
-        .children(viewer.status.clone().map(caption))
-        .child(slider(&viewer.volume, "window-share-volume", intents))
+        .gap(t.space.md)
+        .p(t.space.xl)
+        .border_t(t.size.border)
+        .border_color(t.color.divider)
+        .bg(t.color.panel)
+        .children(viewer.status.clone().map(|text| caption(text, t)))
+        .child(slider(&viewer.volume, "window-share-volume", intents, t))
         .child(
             div()
                 .flex()
-                .gap_1()
+                .gap(t.space.xs)
                 .child(chip(
                     "window-fullscreen",
                     viewer.fullscreen_button.clone(),
                     false,
                     Some(share(ShareIntent::ToggleFullscreen)),
+                    t,
                 ))
                 .child(chip(
                     "window-bring-back",
                     ViewerLabel::BringBack.text(lang),
                     false,
                     Some(share(ShareIntent::BringBack)),
+                    t,
                 ))
                 .child(chip(
                     "window-stop",
                     ViewerLabel::StopWatchingWindow.text(lang),
                     false,
                     Some(share(ShareIntent::StopWatching)),
+                    t,
                 )),
         )
 }
