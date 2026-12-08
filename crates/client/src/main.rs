@@ -15,6 +15,8 @@
 
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod backdrop;
+mod fonts;
 mod icons;
 mod intents;
 mod keys;
@@ -75,7 +77,7 @@ fn main() -> anyhow::Result<()> {
             .join("disvoice"),
     };
     // Vit jusqu'à la fin : vide le reste des journaux dans le fichier.
-    let _log_guard = init_logs(&data_dir);
+    let log_guard = init_logs(&data_dir);
     let (links, received) = unbounded_channel();
     if !claim_instance(args.link.as_deref(), &data_dir, &links) {
         return Ok(());
@@ -88,7 +90,6 @@ fn main() -> anyhow::Result<()> {
         let _ = links.send(Received::Link(link));
     }
     let log_file = disvoice_client_core::log_file(&data_dir);
-    let (runtime, handle) = start_engine(data_dir)?;
     // Icônes embarquées dans le binaire, jamais lues sur le disque (F139).
     let app = Application::new().with_assets(icons::Assets);
     app.on_open_urls(move |opened| {
@@ -96,19 +97,69 @@ fn main() -> anyhow::Result<()> {
             let _ = links.send(Received::Link(link));
         }
     });
-    // Le runtime vit jusqu'à la fin de la boucle de l'interface.
-    app.run(move |cx| {
-        let intents = handle.sender();
-        open_window(cx, handle, log_file, started);
-        follow_links(cx, received, intents);
-    });
-    drop(runtime);
+    let launch = Launch {
+        data_dir,
+        log_guard,
+        log_file,
+        started,
+        received,
+    };
+    app.run(move |cx| launch.run(cx));
     Ok(())
 }
 
+/// Ce que le lancement passe à la boucle de l'interface.
+struct Launch {
+    data_dir: PathBuf,
+    log_guard: Option<WorkerGuard>,
+    log_file: PathBuf,
+    started: Instant,
+    received: UnboundedReceiver<Received>,
+}
+
+impl Launch {
+    /// Démarre le moteur puis ouvre la fenêtre ; un échec du moteur est
+    /// écrit sur la sortie d'erreur et termine le processus en échec.
+    fn run(self, cx: &mut App) {
+        // Apparence du système (F162), lue avant le moteur : sa première
+        // vue a déjà le bon thème, sans éclair du thème sombre par défaut.
+        let system = appearance(cx.window_appearance());
+        let (runtime, handle) = match start_engine(self.data_dir, system) {
+            Ok(started) => started,
+            Err(error) => {
+                tracing::error!("{error:#}");
+                eprintln!("{error:#}");
+                // Vide les journaux avant de quitter en échec.
+                drop(self.log_guard);
+                std::process::exit(1);
+            }
+        };
+        // Le runtime et les journaux vivent autant que l'application.
+        cx.set_global(Engine {
+            _runtime: runtime,
+            _logs: self.log_guard,
+        });
+        let intents = handle.sender();
+        open_window(cx, handle, self.log_file, self.started);
+        follow_links(cx, self.received, intents);
+    }
+}
+
+/// Runtime Tokio du moteur et écriture des journaux, gardés par
+/// l'application GPUI jusqu'à la fin.
+struct Engine {
+    _runtime: tokio::runtime::Runtime,
+    _logs: Option<WorkerGuard>,
+}
+
+impl gpui::Global for Engine {}
+
 /// Démarre le moteur de l'application dans son runtime Tokio, avec
 /// l'écoute de la touche de push-to-talk du système (F101).
-fn start_engine(data_dir: PathBuf) -> anyhow::Result<(tokio::runtime::Runtime, AppHandle)> {
+fn start_engine(
+    data_dir: PathBuf,
+    appearance: Appearance,
+) -> anyhow::Result<(tokio::runtime::Runtime, AppHandle)> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .thread_name("disvoice-moteur")
@@ -130,6 +181,7 @@ fn start_engine(data_dir: PathBuf) -> anyhow::Result<(tokio::runtime::Runtime, A
         // Langue du système (F186) : lue une fois au lancement, avant le
         // premier message. Inconnue : chaîne vide, donc l'anglais.
         locale: sys_locale::get_locale().unwrap_or_default(),
+        appearance,
     };
     let input = disvoice_platform::input::listener();
     let handle = runtime
@@ -265,11 +317,18 @@ fn appearance(system: WindowAppearance) -> Appearance {
     }
 }
 
+/// Taille de la fenêtre principale à son ouverture.
+const WINDOW_SIZE: (f32, f32) = (1100., 720.);
+
 /// Ouvre la fenêtre principale ; le délai depuis le lancement est journalisé
 /// (exigence : démarrage du client < 2 s).
 fn open_window(cx: &mut App, handle: AppHandle, log_file: PathBuf, started: Instant) {
     keys::bind(cx);
-    let bounds = Bounds::centered(None, size(px(1100.), px(720.)), cx);
+    // Police embarquée (F159) et thème, avant la première fenêtre (F156).
+    fonts::load(cx);
+    theme::install(handle.views().borrow().appearance, cx);
+    let (width, height) = WINDOW_SIZE;
+    let bounds = Bounds::centered(None, size(px(width), px(height)), cx);
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         ..WindowOptions::default()

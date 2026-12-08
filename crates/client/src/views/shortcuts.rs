@@ -13,42 +13,51 @@ use super::widgets::{ButtonKind, button, caption, error_text};
 
 /// Contenu de l'onglet.
 pub(crate) fn render(view: &ShortcutsView, ctx: &Ctx) -> Div {
-    section(SettingsTab::Shortcuts.text(ctx.lang))
+    section(SettingsTab::Shortcuts.text(ctx.lang), ctx)
         .children(
             view.rows
                 .iter()
                 .enumerate()
                 .map(|(index, row)| line(index, row, ctx)),
         )
-        .children(error_text(view.notice.as_ref()).map(|text| text.whitespace_normal()))
+        .children(error_text(view.notice.as_ref(), ctx.theme).map(|text| text.whitespace_normal()))
         .children(system_settings(
             "shortcuts-system-settings",
             view.system_settings,
-            ctx.lang,
+            ctx,
         ))
 }
 
 /// Une ligne : nom, raccourci, « Modifier », « Effacer », puis la consigne
 /// ou le refus pendant sa saisie.
 fn line(index: usize, row: &ShortcutRowView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
     let hint = match (&row.error, &row.hint) {
-        (Some(error), _) => error_text(Some(error)),
-        (None, Some(hint)) => Some(caption(hint.clone())),
+        (Some(error), _) => error_text(Some(error), t),
+        (None, Some(hint)) => Some(caption(hint.clone(), t)),
         (None, None) => None,
     };
     div()
         .flex()
         .flex_col()
-        .gap_1()
+        .gap(t.space.xs)
         .child(
             div()
                 .flex()
                 .items_center()
-                .gap_3()
-                .child(div().w_56().child(row.line.text(ctx.lang)))
+                .gap(t.space.xl)
+                .child(
+                    div()
+                        .w(t.size.shortcut_label)
+                        .text_color(t.color.body)
+                        .child(row.line.text(ctx.lang)),
+                )
                 .child(
                     div()
                         .flex_1()
+                        .font_family(t.font.mono)
+                        .text_size(t.text.sm)
+                        .text_color(t.color.text)
                         .child(SharedString::from(row.shortcut.clone())),
                 )
                 .child(button(
@@ -56,12 +65,14 @@ fn line(index: usize, row: &ShortcutRowView, ctx: &Ctx) -> Div {
                     row.button.clone(),
                     ButtonKind::Secondary,
                     Some(ctx.intents.on_click(Intent::EditShortcut(row.line))),
+                    t,
                 ))
                 .child(button(
                     SharedString::from(format!("shortcut-clear-{index}")),
                     SettingsPageLabel::ClearShortcut.text(ctx.lang),
                     ButtonKind::Secondary,
                     Some(ctx.intents.on_click(Intent::ClearShortcut(row.line))),
+                    t,
                 )),
         )
         .children(hint)

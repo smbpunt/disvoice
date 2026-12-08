@@ -28,6 +28,7 @@ use tokio::task::JoinHandle;
 use super::about::AboutInfo;
 use super::command::Purpose;
 use super::intent::Intent;
+use super::interface_prefs::Appearance;
 use super::model::AppModel;
 use super::time::TimeZoneChoice;
 use super::view::AppView;
@@ -68,6 +69,9 @@ pub struct AppConfig {
     /// Langue du système, telle que le système la rend (`fr-FR`,
     /// `en_US.UTF-8`…), lue avant la fenêtre (F186) ; vide : l'anglais.
     pub locale: String,
+    /// Apparence claire ou sombre du système, lue avant la fenêtre
+    /// (F162) : la première vue a déjà le bon thème, sans éclair.
+    pub appearance: Appearance,
 }
 
 /// Échec du lancement.
@@ -172,7 +176,7 @@ pub(crate) async fn launch_with(
     if let Some(backend) = config.share.clone() {
         model.set_share_support(share_support(backend).await?, true);
     }
-    model.set_interface(loaded.interface, &config.locale);
+    model.set_interface(loaded.interface, &config.locale, config.appearance);
     let key = identity.public_key().to_string();
     model.loaded(loaded.prefs, loaded.prefs_error, key);
     model.set_about(config.about, config.data_dir.clone());

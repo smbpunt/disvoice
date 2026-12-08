@@ -11,27 +11,31 @@ use disvoice_client_core::app::{
 };
 use disvoice_client_core::i18n::{CommonLabel, ShareLabel, VoiceLabel};
 use gpui::{
-    Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString, Styled as _, div,
-    px, rgb, svg,
+    Div, IntoElement, ParentElement as _, SharedString, StatefulInteractiveElement as _,
+    Styled as _, div,
 };
 
 use super::Ctx;
 use super::controls::{chip, danger_chip};
-use super::widgets::{caption, error_text};
+use super::widgets::{caption, error_text, icon_button};
+use crate::icons;
 use crate::tooltip::Tooltip;
-use crate::{icons, theme};
-use gpui::StatefulInteractiveElement as _;
 
 /// Panneau complet ; `server` est le serveur affiché, dont le pseudo et le
 /// rôle sont montrés (aucun sur l'accueil).
 pub(crate) fn render(server: Option<&ServerView>, view: &AppView, ctx: &Ctx) -> impl IntoElement {
+    let t = ctx.theme;
     div()
         .flex()
         .flex_col()
-        .gap_2()
-        .px_3()
-        .py_2()
-        .bg(rgb(theme::SERVERS_BG))
+        .flex_none()
+        .gap(t.space.md)
+        .m(t.space.md)
+        .p(t.space.lg)
+        .rounded(t.radius.card)
+        .border(t.size.border)
+        .border_color(t.color.border)
+        .bg(t.color.raised)
         .children(view.voice.as_ref().map(|voice| voice_bar(voice, ctx)))
         .children(share_bar(&view.share, ctx))
         .child(identity_row(server, &view.controls, ctx))
@@ -39,16 +43,17 @@ pub(crate) fn render(server: Option<&ServerView>, view: &AppView, ctx: &Ctx) -> 
 
 /// Canal vocal actif, sur n'importe quel serveur (F07).
 fn voice_bar(voice: &VoiceBarView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
     let color = match voice.link {
-        VoiceLinkView::Connected => theme::ONLINE,
-        VoiceLinkView::Connecting | VoiceLinkView::Reconnecting => theme::PENDING,
-        VoiceLinkView::Unreachable => theme::DANGER,
+        VoiceLinkView::Connected => t.color.online_text,
+        VoiceLinkView::Connecting | VoiceLinkView::Reconnecting => t.color.pending_ink,
+        VoiceLinkView::Unreachable => t.color.danger_text,
     };
     div()
         .flex()
         .items_center()
         .justify_between()
-        .gap_2()
+        .gap(t.space.md)
         .child(
             div()
                 .flex()
@@ -56,16 +61,18 @@ fn voice_bar(voice: &VoiceBarView, ctx: &Ctx) -> Div {
                 .min_w_0()
                 .child(
                     div()
-                        .text_sm()
-                        .text_color(rgb(color))
+                        .text_size(t.text.sm)
+                        .font_weight(t.weight.medium)
+                        .text_color(color)
                         .child(SharedString::from(voice.status.clone())),
                 )
-                .child(caption(voice.place.clone()).truncate()),
+                .child(caption(voice.place.clone(), t).truncate()),
         )
         .child(danger_chip(
             "hang-up",
             VoiceLabel::HangUp.text(ctx.lang),
             ctx.intents.on_click(Intent::LeaveVoice),
+            t,
         ))
 }
 
@@ -85,6 +92,7 @@ fn share_bar(share: &ShareView, ctx: &Ctx) -> Option<Div> {
                 ShareLabel::ShareScreen.text(ctx.lang),
                 false,
                 on_click,
+                ctx.theme,
             )
             .tooltip(Tooltip::text(button.hint.clone())),
         ),
@@ -94,16 +102,17 @@ fn share_bar(share: &ShareView, ctx: &Ctx) -> Option<Div> {
 /// Indicateur permanent : ce qui est partagé, « sans son » (F122), le
 /// problème en cours (F125), et « Arrêter ».
 fn sending_bar(sending: &SendingView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
     let color = if sending.live {
-        theme::ONLINE
+        t.color.online_text
     } else {
-        theme::PENDING
+        t.color.pending_ink
     };
     div()
         .flex()
         .items_center()
         .justify_between()
-        .gap_2()
+        .gap(t.space.md)
         .child(
             div()
                 .flex()
@@ -111,28 +120,31 @@ fn sending_bar(sending: &SendingView, ctx: &Ctx) -> Div {
                 .min_w_0()
                 .child(
                     div()
-                        .text_sm()
-                        .text_color(rgb(color))
+                        .text_size(t.text.sm)
+                        .font_weight(t.weight.medium)
+                        .text_color(color)
                         .child(SharedString::from(sending.label.clone())),
                 )
-                .children(sending.silent.clone().map(caption))
-                .children(error_text(sending.error.as_ref())),
+                .children(sending.silent.clone().map(|text| caption(text, t)))
+                .children(error_text(sending.error.as_ref(), t)),
         )
         .child(danger_chip(
             "share-stop",
             ShareLabel::Stop.text(ctx.lang),
             ctx.intents.on_click(Intent::Share(ShareIntent::Stop)),
+            t,
         ))
 }
 
 /// Pseudo et rôle du serveur affiché, boutons micro et casque (F21,
 /// F139).
 fn identity_row(server: Option<&ServerView>, controls: &ControlsView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
     div()
         .flex()
         .items_center()
         .justify_between()
-        .gap_2()
+        .gap(t.space.md)
         .child(
             div()
                 .flex()
@@ -140,17 +152,18 @@ fn identity_row(server: Option<&ServerView>, controls: &ControlsView, ctx: &Ctx)
                 .min_w_0()
                 .children(server.map(|server| {
                     div()
-                        .text_sm()
-                        .text_color(rgb(theme::TEXT))
+                        .text_size(t.text.md)
+                        .font_weight(t.weight.semibold)
+                        .text_color(t.color.text)
                         .truncate()
                         .child(SharedString::from(server.me.clone()))
                 }))
-                .children(server.map(|server| caption(server.role.clone()))),
+                .children(server.map(|server| caption(server.role.clone(), t))),
         )
         .child(
             div()
                 .flex()
-                .gap_1()
+                .gap(t.space.xs)
                 .child(mute_button(
                     "mic",
                     controls.mic_icon,
@@ -171,9 +184,8 @@ fn identity_row(server: Option<&ServerView>, controls: &ControlsView, ctx: &Ctx)
         )
 }
 
-/// Bouton micro ou casque (F139) : une icône sans texte, sur le fond et
-/// avec les marges des autres boutons du panneau ; fond rouge quand il est
-/// coupé, inactif sans `intent` (micro coupé par un admin).
+/// Bouton micro ou casque (F139) : une icône sans texte ; rouge quand il
+/// est coupé, inactif sans `intent` (micro coupé par un admin).
 fn mute_button(
     id: &'static str,
     icon: VoiceIcon,
@@ -182,30 +194,9 @@ fn mute_button(
     intent: Option<Intent>,
     ctx: &Ctx,
 ) -> impl IntoElement {
-    let button = div()
-        .id(id)
-        .px_2()
-        .py(px(2.))
-        .rounded_md()
-        .bg(rgb(if muted {
-            theme::DANGER
-        } else {
-            theme::HOVER_BG
-        }))
-        .child(
-            svg()
-                .path(icons::path(icon))
-                .size(px(16.))
-                .text_color(rgb(theme::TEXT)),
-        );
-    let button = match intent {
-        Some(intent) => button
-            .cursor_pointer()
-            .hover(|style| style.opacity(0.85))
-            .on_click(ctx.intents.on_click(intent)),
-        None => button.opacity(0.4),
-    };
-    button.tooltip(Tooltip::text(hint.to_owned()))
+    let on_click = intent.map(|intent| ctx.intents.on_click(intent));
+    icon_button(id, icons::path(icon), muted, on_click, ctx.theme)
+        .tooltip(Tooltip::text(hint.to_owned()))
 }
 
 /// Engrenage : ouvre la page de réglages (F61).
@@ -215,6 +206,7 @@ fn settings_gear(ctx: &Ctx) -> impl IntoElement {
         "\u{2699}",
         false,
         Some(ctx.intents.on_click(Intent::OpenSettings)),
+        ctx.theme,
     )
     .tooltip(Tooltip::text(CommonLabel::Settings.text(ctx.lang)))
 }

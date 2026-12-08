@@ -6,6 +6,7 @@
 use disvoice_protocol::{ChannelId, SelfVoice, UserId};
 
 use super::super::model::{AppModel, server_muted};
+use super::super::monogram::Monogram;
 use super::super::states::ServerStates;
 use super::{
     ControlsView, IconTone, ParticipantIcon, ParticipantView, VoiceBarView, VoiceIcon,
@@ -148,6 +149,7 @@ pub(super) fn participants(
                 } else {
                     name.clone()
                 },
+                monogram: Monogram::of(&name),
                 name,
                 speaking: state.is_speaking(user),
                 server_muted,

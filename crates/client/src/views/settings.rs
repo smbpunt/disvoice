@@ -8,22 +8,23 @@ use disvoice_client_core::MouseButton;
 use disvoice_client_core::app::{
     Intent, KeyPress, ModifierKey, Modifiers, SettingsTab, SettingsView, UserCardView,
 };
-use disvoice_client_core::i18n::{CommonLabel, Lang, SettingsPageLabel};
+use disvoice_client_core::i18n::{CommonLabel, SettingsPageLabel};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, ClickEvent, Div, InteractiveElement as _, IntoElement, KeyDownEvent,
     ModifiersChangedEvent, MouseButton as GpuiButton, NavigationDirection, ParentElement as _,
-    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div, px, rgb,
+    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div,
 };
 
 use super::controls::slider;
 use super::modals::{buttons, card};
-use super::widgets::{ButtonKind, button, caption};
+use super::widgets::{ButtonKind, button, caption, heading, panel};
 use super::{Ctx, about, appearance, audio_settings, identity, shortcuts};
-use crate::theme;
 
-/// Page complète, par-dessus toute la fenêtre.
+/// Page complète, par-dessus toute la fenêtre : fond uni du thème, onglets
+/// et contenu sur deux panneaux.
 pub(crate) fn page(settings: &SettingsView, ctx: &Ctx, cx: &App) -> AnyElement {
+    let t = ctx.theme;
     let content = match settings {
         SettingsView::Audio(audio) => audio_settings::render(audio, ctx),
         SettingsView::Shortcuts(view) => shortcuts::render(view, ctx),
@@ -36,8 +37,10 @@ pub(crate) fn page(settings: &SettingsView, ctx: &Ctx, cx: &App) -> AnyElement {
         .absolute()
         .inset_0()
         .flex()
-        .bg(rgb(theme::CHAT_BG))
-        .text_color(rgb(theme::TEXT))
+        .gap(t.space.md)
+        .p(t.space.md)
+        .bg(t.color.background)
+        .text_color(t.color.text)
         .occlude();
     let capturing = matches!(settings, SettingsView::Shortcuts(view) if view.capturing());
     page.when(capturing, |page| capture_mouse(page, ctx))
@@ -47,51 +50,62 @@ pub(crate) fn page(settings: &SettingsView, ctx: &Ctx, cx: &App) -> AnyElement {
             // sous une hauteur « min-content », où le texte n'est pas replié et
             // la rangée de boutons l'est entièrement. `flex_none` empêche le
             // contenu de rétrécir quand il dépasse : on fait défiler.
-            div()
-                .id("settings-content")
-                .flex()
-                .flex_col()
-                .flex_1()
-                .min_w_0()
-                .h_full()
-                .overflow_y_scroll()
-                .px_8()
-                .py_6()
-                .child(content.flex_none().max_w(px(760.))),
+            panel(t).flex().flex_1().min_w_0().h_full().child(
+                div()
+                    .id("settings-content")
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .overflow_y_scroll()
+                    .px(t.space.x5l)
+                    .py(t.space.x4l)
+                    .child(content.flex_none().max_w(t.size.settings_page)),
+            ),
         )
         .into_any_element()
 }
 
 /// Colonne des onglets, et le bouton de fermeture.
 fn tabs(current: SettingsTab, ctx: &Ctx) -> Div {
-    div()
+    let t = ctx.theme;
+    let hover = t.color.hover;
+    panel(t)
         .flex()
         .flex_col()
-        .gap_1()
-        .w(px(220.))
+        .gap(t.space.xs)
+        .w(t.size.settings_column)
         .h_full()
         .flex_shrink_0()
-        .p_4()
-        .bg(rgb(theme::CHANNELS_BG))
+        .p(t.space.x2l)
         .child(
-            caption(SettingsPageLabel::Title.text(ctx.lang))
-                .px_2()
-                .mb_1(),
+            caption(SettingsPageLabel::Title.text(ctx.lang), t)
+                .font_weight(t.weight.semibold)
+                .px(t.space.md)
+                .mb(t.space.xs),
         )
         .children(SettingsTab::ALL.into_iter().map(|tab| {
+            let open = tab == current;
             div()
                 .id(SharedString::from(format!("settings-tab-{tab:?}")))
-                .px_2()
-                .py_1()
-                .rounded_md()
+                .px(t.space.md)
+                .py(t.space.sm)
+                .rounded(t.radius.md)
                 .cursor_pointer()
-                .text_color(rgb(if tab == current {
-                    theme::TEXT
+                .text_size(t.text.md)
+                .font_weight(if open {
+                    t.weight.semibold
                 } else {
-                    theme::MUTED
-                }))
-                .when(tab == current, |row| row.bg(rgb(theme::HOVER_BG)))
-                .hover(|style| style.bg(rgb(theme::HOVER_BG)))
+                    t.weight.medium
+                })
+                .text_color(if open {
+                    t.color.text
+                } else {
+                    t.color.secondary
+                })
+                .when(open, |row| row.bg(t.color.selected))
+                .hover(move |style| style.bg(hover))
                 .child(tab.text(ctx.lang))
                 .on_click(ctx.intents.on_click(Intent::ShowSettingsTab(tab)))
         }))
@@ -101,16 +115,18 @@ fn tabs(current: SettingsTab, ctx: &Ctx) -> Div {
             SettingsPageLabel::CloseWithEscape.text(ctx.lang),
             ButtonKind::Secondary,
             Some(ctx.intents.on_click(Intent::Cancel)),
+            t,
         ))
 }
 
 /// Titre d'un onglet et son contenu, en colonne.
-pub(crate) fn section(title: &str) -> Div {
+pub(crate) fn section(title: &str, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
     div()
         .flex()
         .flex_col()
-        .gap_3()
-        .child(div().text_xl().child(SharedString::from(title.to_owned())))
+        .gap(t.space.xl)
+        .child(heading(title.to_owned(), t))
 }
 
 /// Saisie de la touche de push-to-talk (F100) ou d'un raccourci (F143) :
@@ -177,34 +193,37 @@ pub(crate) fn held_modifiers(event: &ModifiersChangedEvent) -> Intent {
 pub(crate) fn system_settings(
     id: &'static str,
     shown: bool,
-    lang: Lang,
+    ctx: &Ctx,
 ) -> Option<impl IntoElement> {
     let url = disvoice_platform::input::permission_settings_url().filter(|_| shown)?;
     Some(div().child(button(
         id,
-        SettingsPageLabel::OpenSystemSettings.text(lang),
+        SettingsPageLabel::OpenSystemSettings.text(ctx.lang),
         ButtonKind::Secondary,
         Some(move |_: &ClickEvent, _: &mut Window, cx: &mut App| cx.open_url(url)),
+        ctx.theme,
     )))
 }
 
 /// Fiche d'un utilisateur : volume local (F24), micro coupé par un admin
 /// (F109) et, pour un admin, la modération vocale (F108, F110, F111).
 pub(crate) fn user_card(user: &UserCardView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
     let body = match &user.volume {
-        Some(volume) => slider(volume, "user-volume", ctx.intents),
+        Some(volume) => slider(volume, "user-volume", ctx.intents, t),
         None => div()
-            .text_sm()
-            .text_color(rgb(theme::MUTED))
+            .text_size(t.text.sm)
+            .text_color(t.color.muted)
             .child(SettingsPageLabel::OwnCard.text(ctx.lang)),
     };
-    card(&user.nickname)
+    card(&user.nickname, t)
         .child(body)
         .children(super::moderation::render(user, ctx))
-        .child(buttons().child(button(
+        .child(buttons(t).child(button(
             "close-user",
             CommonLabel::Close.text(ctx.lang),
             ButtonKind::Primary,
             Some(ctx.intents.on_click(Intent::Cancel)),
+            t,
         )))
 }

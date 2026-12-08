@@ -4,6 +4,7 @@
 pub(crate) mod about;
 pub(crate) mod admin;
 pub(crate) mod admin_lists;
+pub(crate) mod admin_members;
 pub(crate) mod appearance;
 pub(crate) mod audio_settings;
 pub(crate) mod channels;
@@ -36,9 +37,12 @@ use gpui::{AnyElement, Entity, IntoElement as _, ScrollHandle};
 
 use crate::intents::Intents;
 use crate::text_input::TextInput;
+use crate::theme::Theme;
 
 /// Ce dont les vues ont besoin en plus de l'écran à dessiner.
 pub(crate) struct Ctx<'a> {
+    /// Thème appliqué (F156) : toute valeur de style en vient.
+    pub(crate) theme: &'a Theme,
     /// Langue affichée (F186), celle de l'écran : les vues demandent leurs
     /// textes aux catalogues dans cette langue (F187).
     pub(crate) lang: Lang,

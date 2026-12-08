@@ -18,7 +18,7 @@ use disvoice_client_core::app::{AppView, Intent, ShareIntent, VideoFeed, ViewerP
 use disvoice_client_core::i18n::ViewerLabel;
 use gpui::{
     Context, Entity, IntoElement, ParentElement as _, Render, SharedString, Styled as _, Task,
-    Window, WindowHandle, div, px, rgb,
+    Window, WindowHandle, div,
 };
 use tokio::sync::watch;
 
@@ -26,9 +26,9 @@ use super::controls::{chip, slider};
 use super::share_window::{self, ShareWindow, show_video};
 use super::video::VideoSurface;
 use super::viewer_window::{self, FullscreenViewer};
-use super::widgets::caption;
+use super::widgets::{caption, panel};
 use crate::intents::Intents;
-use crate::theme;
+use crate::theme::{self, Theme};
 
 /// Partage regardé, s'il y en a un.
 pub(crate) struct ViewerPanel {
@@ -154,7 +154,8 @@ impl ViewerPanel {
 }
 
 impl Render for ViewerPanel {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme::current(cx);
         // Rien de regardé, ou regardé dans sa fenêtre à part : pas de
         // panneau, le chat et les canaux reprennent la place (F154).
         let Some(viewer) = self
@@ -171,67 +172,73 @@ impl Render for ViewerPanel {
                 .flex_1()
                 .items_center()
                 .justify_center()
-                .child(caption(ViewerLabel::ShownFullscreen.text(viewer.lang))),
+                .child(caption(ViewerLabel::ShownFullscreen.text(viewer.lang), &t)),
         };
-        div()
+        panel(&t)
             .flex()
             .flex_col()
-            .w(px(520.))
-            .h_full()
+            .w(t.size.viewer_column)
             .flex_shrink_0()
-            .border_l_1()
-            .border_color(rgb(theme::SERVERS_BG))
-            .bg(rgb(theme::CHANNELS_BG))
-            .child(header(viewer, &self.intents))
-            .child(body)
+            .my(t.space.md)
+            .mr(t.space.md)
+            .overflow_hidden()
+            .child(header(viewer, &self.intents, &t))
+            .child(body.bg(t.color.video))
     }
 }
 
 /// Titre, état et commandes du partage regardé.
-fn header(viewer: &ViewerView, intents: &Intents) -> impl IntoElement {
-    let share = |intent| intents.on_click(Intent::Share(intent));
+fn header(viewer: &ViewerView, intents: &Intents, t: &Theme) -> impl IntoElement {
     div()
         .flex()
         .flex_col()
-        .gap_2()
-        .p_3()
+        .gap(t.space.md)
+        .p(t.space.xl)
         .child(
             div()
                 .flex()
                 .items_center()
                 .justify_between()
-                .gap_2()
+                .gap(t.space.md)
                 .child(
                     div()
-                        .text_sm()
+                        .text_size(t.text.sm)
+                        .font_weight(t.weight.semibold)
                         .truncate()
                         .child(SharedString::from(viewer.title.clone())),
                 )
-                .child(
-                    div()
-                        .flex()
-                        .gap_1()
-                        .child(chip(
-                            "viewer-fullscreen",
-                            viewer.fullscreen_button.clone(),
-                            false,
-                            Some(share(ShareIntent::ToggleFullscreen)),
-                        ))
-                        .child(chip(
-                            "viewer-window",
-                            ViewerLabel::OpenInWindow.text(viewer.lang),
-                            false,
-                            // Inactif en plein écran (F154).
-                            viewer.window_button.then(|| share(ShareIntent::OpenWindow)),
-                        ))
-                        .child(chip(
-                            "viewer-stop",
-                            ViewerLabel::StopWatching.text(viewer.lang),
-                            false,
-                            Some(share(ShareIntent::StopWatching)),
-                        )),
-                ),
+                .child(commands(viewer, intents, t)),
         )
-        .children(viewer.status.clone().map(caption))
-        .child(slider(&viewer.volume, "share-volume", intents))
+        .children(viewer.status.clone().map(|text| caption(text, t)))
+        .child(slider(&viewer.volume, "share-volume", intents, t))
+}
+
+/// Plein écran, fenêtre à part et « Ne plus regarder ».
+fn commands(viewer: &ViewerView, intents: &Intents, t: &Theme) -> impl IntoElement {
+    let share = |intent| intents.on_click(Intent::Share(intent));
+    div()
+        .flex()
+        .gap(t.space.xs)
+        .child(chip(
+            "viewer-fullscreen",
+            viewer.fullscreen_button.clone(),
+            false,
+            Some(share(ShareIntent::ToggleFullscreen)),
+            t,
+        ))
+        .child(chip(
+            "viewer-window",
+            ViewerLabel::OpenInWindow.text(viewer.lang),
+            false,
+            // Inactif en plein écran (F154).
+            viewer.window_button.then(|| share(ShareIntent::OpenWindow)),
+            t,
+        ))
+        .child(chip(
+            "viewer-stop",
+            ViewerLabel::StopWatching.text(viewer.lang),
+            false,
+            Some(share(ShareIntent::StopWatching)),
+            t,
+        ))
 }

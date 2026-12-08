@@ -1,51 +1,119 @@
-//! Petits éléments réutilisés : boutons, pastilles, textes d'erreur.
+//! Composants communs (F158, F160) : panneau translucide, boutons, lien,
+//! pastilles, tuile d'initiales, avatar, titre en deux tons, légende et
+//! texte d'erreur. Ils portent tout le style, pris dans le thème ; les
+//! vues les assemblent.
 
-use disvoice_client_core::app::ConnectionBadge;
+use disvoice_client_core::app::{ConnectionBadge, Monogram};
 use gpui::{
-    App, ClickEvent, Div, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px, rgb,
+    App, ClickEvent, Div, ElementId, Hsla, InteractiveElement as _, ParentElement as _, Pixels,
+    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div, svg,
 };
 
-use crate::theme;
+use crate::theme::Theme;
 
 /// Apparence d'un bouton.
 #[derive(Clone, Copy)]
 pub(crate) enum ButtonKind {
-    /// Action principale.
+    /// Action principale : bouton plein.
     Primary,
-    /// Action secondaire.
+    /// Action secondaire : bouton discret.
     Secondary,
     /// Action risquée.
     Danger,
 }
 
-/// Bouton texte ; inactif sans gestionnaire de clic.
+/// Bouton texte ; inactif (atténué) sans gestionnaire de clic.
 pub(crate) fn button(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
     kind: ButtonKind,
     on_click: Option<impl Fn(&ClickEvent, &mut Window, &mut App) + 'static>,
-) -> impl IntoElement {
-    let background = match kind {
-        ButtonKind::Primary => theme::ACCENT,
-        ButtonKind::Secondary => theme::HOVER_BG,
-        ButtonKind::Danger => theme::DANGER,
+    t: &Theme,
+) -> Stateful<Div> {
+    let c = &t.color;
+    let (background, text, border) = match kind {
+        ButtonKind::Primary => (c.solid, c.on_solid, c.solid),
+        ButtonKind::Secondary => (c.field, c.text, c.border_strong),
+        ButtonKind::Danger => (c.danger, c.on_danger, c.danger),
     };
     let base = div()
         .id(id.into())
-        .px_4()
-        .py_2()
-        .rounded_md()
-        .text_sm()
-        .text_color(rgb(0xffffff))
-        .bg(rgb(background))
+        .flex()
+        .items_center()
+        .justify_center()
+        .px(t.space.x2l)
+        .py(t.space.md)
+        .rounded(t.radius.lg)
+        .border(t.size.border)
+        .border_color(border)
+        .bg(background)
+        .text_color(text)
+        .text_size(t.text.md)
+        .font_weight(t.weight.medium)
         .child(label.into());
+    clickable(base, on_click, t)
+}
+
+/// Clic, curseur et survol d'un bouton ; inactif sans gestionnaire.
+fn clickable(
+    base: Stateful<Div>,
+    on_click: Option<impl Fn(&ClickEvent, &mut Window, &mut App) + 'static>,
+    t: &Theme,
+) -> Stateful<Div> {
+    let (hover, disabled) = (t.opacity.hover, t.opacity.disabled);
     match on_click {
         Some(handler) => base
             .cursor_pointer()
-            .hover(|style| style.opacity(0.85))
+            .hover(move |style| style.opacity(hover))
             .on_click(handler),
-        None => base.opacity(0.5),
+        None => base.opacity(disabled),
+    }
+}
+
+/// Bouton d'icône carré (micro, casque) ; `alert` le met en rouge (coupé),
+/// inactif sans gestionnaire.
+pub(crate) fn icon_button(
+    id: impl Into<ElementId>,
+    icon: &'static str,
+    alert: bool,
+    on_click: Option<impl Fn(&ClickEvent, &mut Window, &mut App) + 'static>,
+    t: &Theme,
+) -> Stateful<Div> {
+    let c = &t.color;
+    let (background, ink) = if alert {
+        (c.danger, c.on_danger)
+    } else {
+        (c.field, c.text)
+    };
+    let base = div()
+        .id(id.into())
+        .flex()
+        .items_center()
+        .justify_center()
+        .p(t.space.sm)
+        .rounded(t.radius.md)
+        .border(t.size.border)
+        .border_color(if alert { c.danger } else { c.border_strong })
+        .bg(background)
+        .child(svg().path(icon).size(t.size.icon).text_color(ink));
+    clickable(base, on_click, t)
+}
+
+/// Fond sous un lien.
+#[derive(Clone, Copy)]
+pub(crate) enum LinkGround {
+    /// Fond, panneau, carte : fonds clairs en clair, sombres en sombre.
+    Panel,
+    /// Bandeau plein d'erreur.
+    Danger,
+}
+
+/// Couleur d'un lien au repos et au survol, sur son fond : sur un fond
+/// plein, le lien garde l'encre de ce fond.
+pub(crate) fn link_colors(ground: LinkGround, t: &Theme) -> (Hsla, Hsla) {
+    match ground {
+        LinkGround::Panel => (t.color.secondary, t.color.accent_text),
+        LinkGround::Danger => (t.color.on_danger, t.color.on_danger),
     }
 }
 
@@ -54,62 +122,188 @@ pub(crate) fn link(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-) -> impl IntoElement {
+    t: &Theme,
+) -> Stateful<Div> {
+    link_on(id, label, on_click, LinkGround::Panel, t)
+}
+
+/// Lien posé sur `ground`.
+pub(crate) fn link_on(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ground: LinkGround,
+    t: &Theme,
+) -> Stateful<Div> {
+    let (rest, hover) = link_colors(ground, t);
     div()
         .id(id.into())
-        .text_xs()
-        .text_color(rgb(theme::MUTED))
+        .text_size(t.text.sm)
+        .font_weight(t.weight.medium)
+        .text_color(rest)
+        .underline()
         .cursor_pointer()
-        .hover(|style| style.text_color(rgb(theme::TEXT)))
+        .hover(move |style| style.text_color(hover))
         .child(label.into())
         .on_click(on_click)
 }
 
-/// Pastille rouge de non-lus.
-pub(crate) fn unread_pill(count: &str) -> Div {
+/// Panneau translucide, arrondi, bordé d'un trait fin, qui flotte au-dessus
+/// du fond (F158).
+pub(crate) fn panel(t: &Theme) -> Div {
     div()
-        .px(px(6.))
-        .rounded_full()
-        .bg(rgb(theme::DANGER))
-        .text_color(rgb(0xffffff))
-        .text_xs()
-        .child(SharedString::from(count.to_owned()))
+        .rounded(t.radius.panel)
+        .border(t.size.border)
+        .border_color(t.color.border)
+        .bg(t.color.panel)
 }
 
-/// Pastille jaune des mentions non lues (F115), distincte des non-lus.
-pub(crate) fn mention_pill(count: &str) -> Div {
+/// Élément qui flotte au-dessus des panneaux : menu, fenêtre bloquante.
+pub(crate) fn raised(t: &Theme) -> Div {
     div()
-        .px(px(6.))
+        .rounded(t.radius.panel)
+        .border(t.size.border)
+        .border_color(t.color.border)
+        .bg(t.color.raised)
+        .shadow(vec![t.shadow.floating.clone()])
+}
+
+/// Carte posée dans une page (carte d'un serveur, chiffre du récap).
+pub(crate) fn card_surface(t: &Theme) -> Div {
+    div()
+        .rounded(t.radius.card)
+        .border(t.size.border)
+        .border_color(t.color.border)
+        .bg(t.color.card)
+        .shadow(vec![t.shadow.card.clone()])
+}
+
+/// Pastille de compteur (non-lus).
+pub(crate) fn unread_pill(count: &str, t: &Theme) -> Div {
+    pill(t.color.solid, t.color.on_solid, t).child(SharedString::from(count.to_owned()))
+}
+
+/// Pastille des mentions non lues (F115), distincte des non-lus.
+pub(crate) fn mention_pill(count: &str, t: &Theme) -> Div {
+    pill(t.color.mention, t.color.on_mention, t).child(SharedString::from(format!("@{count}")))
+}
+
+fn pill(background: Hsla, text: Hsla, t: &Theme) -> Div {
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .min_w(t.size.pill)
+        .h(t.size.pill)
+        .px(t.space.sm)
         .rounded_full()
-        .bg(rgb(theme::PENDING))
-        .text_color(rgb(theme::SERVERS_BG))
-        .text_xs()
-        .child(SharedString::from(format!("@{count}")))
+        .bg(background)
+        .text_color(text)
+        .text_size(t.text.xs)
+        .font_weight(t.weight.semibold)
+}
+
+/// Pastille d'état ronde, bordée de la couleur de ce qu'elle recouvre.
+pub(crate) fn status_dot(color: Hsla, t: &Theme) -> Div {
+    div()
+        .size(t.size.dot)
+        .rounded_full()
+        .border(t.size.border_thick)
+        .border_color(t.color.background)
+        .bg(color)
 }
 
 /// Couleur de la pastille d'état de connexion.
-pub(crate) fn badge_color(badge: ConnectionBadge) -> u32 {
+pub(crate) fn badge_color(badge: ConnectionBadge, t: &Theme) -> Hsla {
     match badge {
-        ConnectionBadge::Online => theme::ONLINE,
-        ConnectionBadge::Connecting | ConnectionBadge::Reconnecting => theme::PENDING,
-        ConnectionBadge::Offline => theme::DANGER,
+        ConnectionBadge::Online => t.color.online,
+        ConnectionBadge::Connecting | ConnectionBadge::Reconnecting => t.color.pending,
+        ConnectionBadge::Offline => t.color.danger,
     }
 }
 
+/// Tuile d'initiales d'un serveur (F160) : carré arrondi, fond et encre de
+/// sa teinte.
+pub(crate) fn monogram_tile(monogram: &Monogram, t: &Theme) -> Div {
+    let tint = t.color.tint(monogram.tint);
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(t.size.tile)
+        .rounded(t.radius.xl)
+        .bg(tint.fill)
+        .text_color(tint.ink)
+        .text_size(t.text.lg)
+        .font_weight(t.weight.semibold)
+        .child(SharedString::from(monogram.initials.clone()))
+}
+
+/// Avatar rond d'une personne (F160) : initiales sur sa teinte.
+pub(crate) fn avatar(monogram: &Monogram, diameter: Pixels, text: Pixels, t: &Theme) -> Div {
+    let tint = t.color.tint(monogram.tint);
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(diameter)
+        .rounded_full()
+        .bg(tint.fill)
+        .text_color(tint.ink)
+        .text_size(text)
+        .font_weight(t.weight.semibold)
+        .child(SharedString::from(monogram.initials.clone()))
+}
+
+/// Titre en deux tons (F158) : la première phrase dans la couleur du
+/// texte, la seconde atténuée.
+pub(crate) fn two_tone(
+    first: impl Into<SharedString>,
+    second: impl Into<SharedString>,
+    size: Pixels,
+    t: &Theme,
+) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .text_size(size)
+        .font_weight(t.weight.semibold)
+        .text_color(t.color.text)
+        .child(first.into())
+        .child(div().text_color(t.color.muted).child(second.into()))
+}
+
+/// Titre d'une page ou d'une section.
+pub(crate) fn heading(text: impl Into<SharedString>, t: &Theme) -> Div {
+    div()
+        .text_size(t.text.title)
+        .font_weight(t.weight.semibold)
+        .text_color(t.color.text)
+        .child(text.into())
+}
+
 /// Texte d'erreur sous un champ ou en tête d'une fenêtre.
-pub(crate) fn error_text(text: Option<&String>) -> Option<Div> {
+pub(crate) fn error_text(text: Option<&String>, t: &Theme) -> Option<Div> {
     text.map(|text| {
         div()
-            .text_xs()
-            .text_color(rgb(theme::DANGER))
+            .text_size(t.text.caption)
+            .text_color(t.color.danger_text)
             .child(SharedString::from(text.clone()))
     })
 }
 
-/// Petit titre en capitales (catégories, libellés de champs).
-pub(crate) fn caption(text: impl Into<SharedString>) -> Div {
+/// Petite légende atténuée (libellés de champs, titres de catégories).
+pub(crate) fn caption(text: impl Into<SharedString>, t: &Theme) -> Div {
     div()
-        .text_xs()
-        .text_color(rgb(theme::MUTED))
+        .text_size(t.text.caption)
+        .text_color(t.color.muted)
         .child(text.into())
+}
+
+/// Titre de section en capitales (catégories, groupes de réglages).
+pub(crate) fn section_label(text: &str, t: &Theme) -> Div {
+    caption(text.to_uppercase(), t).font_weight(t.weight.semibold)
 }

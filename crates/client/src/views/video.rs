@@ -16,11 +16,12 @@ use disvoice_client_core::i18n::{Lang, ViewerLabel};
 use disvoice_client_core::media::VideoFrame;
 use gpui::{
     AnyElement, AppContext as _, Context, IntoElement, ObjectFit, ParentElement as _, Render,
-    RenderImage, Styled as _, StyledImage as _, Task, Window, div, img, rgb,
+    RenderImage, Styled as _, StyledImage as _, Task, Window, div, img,
 };
 use image::{Frame, RgbaImage};
 
 use super::widgets::caption;
+use crate::theme;
 
 /// Variable d'environnement qui force l'affichage par image sous macOS.
 const FORCE_IMAGE: &str = "DISVOICE_VIDEO_IMAGE";
@@ -142,7 +143,8 @@ fn surface_of(frame: &VideoFrame) -> Option<Picture> {
 }
 
 impl Render for VideoSurface {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme::current(cx);
         let content: AnyElement = match &self.picture {
             #[cfg(target_os = "macos")]
             Some(Picture::Surface(buffer)) => gpui::surface(buffer.clone())
@@ -153,14 +155,16 @@ impl Render for VideoSurface {
                 .object_fit(ObjectFit::Contain)
                 .size_full()
                 .into_any_element(),
-            None => caption(ViewerLabel::WaitingForImage.text(self.lang)).into_any_element(),
+            None => caption(ViewerLabel::WaitingForImage.text(self.lang), &t)
+                .text_color(t.color.on_video)
+                .into_any_element(),
         };
         div()
             .flex()
             .items_center()
             .justify_center()
             .size_full()
-            .bg(rgb(0x000000))
+            .bg(t.color.video)
             .child(content)
     }
 }

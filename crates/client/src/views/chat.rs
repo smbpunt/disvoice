@@ -6,22 +6,22 @@ use disvoice_client_core::app::{ChannelKindView, ChatView, HistoryView, Intent, 
 use disvoice_client_core::i18n::ChatText;
 use gpui::{
     App, Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, div, px, rgb,
+    StatefulInteractiveElement as _, Styled as _, div,
 };
 
 use super::widgets::link;
 use super::{Ctx, composer, message};
-use crate::theme;
 
 /// Colonne du chat.
 pub(crate) fn render(server: &ServerView, ctx: &Ctx, cx: &App) -> impl IntoElement {
+    let t = ctx.theme;
     let Some(chat) = &server.chat else {
         return div()
             .flex_1()
             .flex()
             .items_center()
             .justify_center()
-            .text_color(rgb(theme::MUTED))
+            .text_color(t.color.muted)
             .child(ChatText::NoChannel.text(ctx.lang));
     };
     div()
@@ -36,6 +36,7 @@ pub(crate) fn render(server: &ServerView, ctx: &Ctx, cx: &App) -> impl IntoEleme
 }
 
 fn header(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
+    let t = ctx.theme;
     let (icon, note) = match chat.kind {
         ChannelKindView::Text => ("#", None),
         ChannelKindView::Voice => ("\u{266a}", Some(ChatText::VoiceChannelChat.text(ctx.lang))),
@@ -43,22 +44,30 @@ fn header(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
     div()
         .flex()
         .items_center()
-        .gap_2()
-        .h(px(48.))
+        .gap(t.space.md)
+        .h(t.size.header)
         .flex_shrink_0()
-        .px_4()
-        .border_b_1()
-        .border_color(rgb(theme::SERVERS_BG))
-        .child(div().text_color(rgb(theme::MUTED)).child(icon))
+        .px(t.space.x3l)
+        .border_b(t.size.border)
+        .border_color(t.color.divider)
+        .child(div().text_color(t.color.faint).child(icon))
         .child(
             div()
-                .text_color(rgb(theme::TEXT))
+                .text_size(t.text.lg)
+                .font_weight(t.weight.semibold)
+                .text_color(t.color.text)
                 .child(SharedString::from(chat.title.clone())),
         )
-        .children(note.map(|note| div().text_sm().text_color(rgb(theme::MUTED)).child(note)))
+        .children(note.map(|note| {
+            div()
+                .text_size(t.text.sm)
+                .text_color(t.color.muted)
+                .child(note)
+        }))
 }
 
 fn messages(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
+    let t = ctx.theme;
     div()
         .id("messages")
         .flex()
@@ -67,8 +76,8 @@ fn messages(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
         .min_h_0()
         .overflow_y_scroll()
         .track_scroll(ctx.messages_scroll)
-        .px_4()
-        .py_2()
+        .px(t.space.x2l)
+        .py(t.space.md)
         .child(history(chat, ctx))
         .children(
             chat.messages
@@ -79,18 +88,24 @@ fn messages(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
 
 /// Haut de l'historique : charger plus ancien, chargement, ou début.
 fn history(chat: &ChatView, ctx: &Ctx) -> Div {
-    let row = div().flex().justify_center().py_2().text_sm();
+    let t = ctx.theme;
+    let row = div()
+        .flex()
+        .justify_center()
+        .py(t.space.md)
+        .text_size(t.text.sm);
     match chat.history {
         HistoryView::More => row.child(link(
             "load-older",
             ChatText::LoadOlder.text(ctx.lang),
             ctx.intents.on_click(Intent::LoadOlder),
+            t,
         )),
         HistoryView::Loading => row
-            .text_color(rgb(theme::MUTED))
+            .text_color(t.color.muted)
             .child(ChatText::Loading.text(ctx.lang)),
         HistoryView::Complete => row
-            .text_color(rgb(theme::MUTED))
+            .text_color(t.color.muted)
             .child(ChatText::ChannelStart(chat.title.clone()).text(ctx.lang)),
     }
 }

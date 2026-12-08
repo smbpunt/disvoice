@@ -123,6 +123,7 @@ impl Client {
             share,
             about: crate::app::about::AboutInfo::default(),
             locale: "fr-FR".into(),
+            appearance: crate::app::interface_prefs::Appearance::Dark,
         };
         let app = launch_with(config, devices, input)
             .await

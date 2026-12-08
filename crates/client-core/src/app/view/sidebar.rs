@@ -2,6 +2,7 @@
 //! mentions non lues (F115).
 
 use super::super::model::{AppModel, Slot};
+use super::super::monogram::Monogram;
 use super::super::states::ServerStates;
 use super::{ConnectionBadge, ServerItem, badge};
 use crate::i18n::ConnectionText;
@@ -18,7 +19,7 @@ pub(super) fn items(model: &AppModel, states: &dyn ServerStates) -> Vec<ServerIt
             let name = name(slot, state);
             ServerItem {
                 id: slot.id,
-                initials: initials(&name),
+                monogram: Monogram::of(&name),
                 name,
                 badge: connection_badge(&slot.status),
                 status: ConnectionText::Status(slot.status.clone(), model.zone).text(model.lang()),
@@ -41,32 +42,11 @@ pub(super) fn name(slot: &Slot, state: Option<&ServerState>) -> String {
     )
 }
 
-/// Premières lettres des deux premiers mots, en majuscules.
-fn initials(name: &str) -> String {
-    name.split_whitespace()
-        .take(2)
-        .filter_map(|word| word.chars().next())
-        .flat_map(char::to_uppercase)
-        .collect()
-}
-
 fn connection_badge(status: &ConnectionStatus) -> ConnectionBadge {
     match status {
         ConnectionStatus::Connecting => ConnectionBadge::Connecting,
         ConnectionStatus::Connected => ConnectionBadge::Online,
         ConnectionStatus::Reconnecting { .. } => ConnectionBadge::Reconnecting,
         ConnectionStatus::Stopped(_) => ConnectionBadge::Offline,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn initials_take_two_words() {
-        assert_eq!(initials("chez nous les amis"), "CN");
-        assert_eq!(initials("éclair"), "É");
-        assert_eq!(initials("127.0.0.1:7443"), "1");
     }
 }

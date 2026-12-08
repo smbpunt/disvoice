@@ -74,6 +74,20 @@ fn the_theme_follows_the_system_until_chosen() {
     assert_eq!(harness.view().appearance, Appearance::Light);
 }
 
+/// F162 : l'apparence du système est donnée au lancement ; avec
+/// « Système », la première vue est déjà claire en clair, sans passer par
+/// le sombre par défaut.
+#[test]
+fn the_first_view_uses_the_launch_appearance() {
+    let mut harness = Harness::new();
+    let prefs = InterfacePrefs::default();
+    assert_eq!(prefs.theme, ThemeChoice::System);
+    harness
+        .model
+        .set_interface(prefs, "fr-FR", Appearance::Light);
+    assert_eq!(harness.view().appearance, Appearance::Light);
+}
+
 /// F161, F186 : l'onglet montre « Thème » et « Langue » avec leurs choix,
 /// le choix actuel marqué ; un clic change le choix.
 #[test]

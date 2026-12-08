@@ -11,7 +11,7 @@ use gpui::{
     App, Bounds, ClipboardItem, Context, CursorStyle, EventEmitter, FocusHandle, Focusable,
     InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, ParentElement as _, Pixels, Point, Render, ShapedLine, SharedString, Styled as _,
-    Window, div, px, rgb,
+    Window, div,
 };
 
 use crate::keys::{
@@ -173,13 +173,17 @@ impl TextInput {
     }
 
     fn render_line(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme::current(cx);
         div()
             .w_full()
-            .px_3()
-            .py_2()
-            .rounded_md()
-            .bg(rgb(theme::INPUT_BG))
-            .line_height(px(20.))
+            .px(t.space.xl)
+            .py(t.space.md)
+            .rounded(t.radius.lg)
+            .border(t.size.border)
+            .border_color(t.color.border_strong)
+            .bg(t.color.field)
+            .text_color(t.color.text)
+            .line_height(t.size.line)
             .child(TextElement::new(cx.entity()))
     }
 }

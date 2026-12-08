@@ -1,21 +1,22 @@
-//! Onglets « Canaux » (F13, F26, F57, F73) et « Membres » (F41) du menu
-//! d'administration.
+//! Onglet « Canaux » (F13, F26, F57, F73) du menu d'administration, et les
+//! lignes de liste qu'il partage avec l'onglet « Membres »
+//! ([`super::admin_members`]).
 
 use disvoice_client_core::app::{
-    AdminCategoryView, AdminChannelView, AdminIntent, AdminMemberView, AdminTarget, AdminView,
-    BanView, ChannelKindView, ChannelSettingView, Field, Intent, Step,
+    AdminCategoryView, AdminChannelView, AdminIntent, AdminTarget, AdminView, ChannelKindView,
+    ChannelSettingView, Field, Intent, Step,
 };
-use disvoice_client_core::i18n::{AdminLabel, AdminText, CommonLabel};
+use disvoice_client_core::i18n::{AdminLabel, CommonLabel};
 use gpui::{
-    AnyElement, App, Div, IntoElement as _, ParentElement as _, SharedString, Styled as _, div, rgb,
+    AnyElement, App, Div, IntoElement as _, ParentElement as _, SharedString, Styled as _, div,
 };
 
 use super::Ctx;
 use super::controls::{chip, danger_chip};
-use super::widgets::{caption, error_text};
-use crate::theme;
+use super::widgets::caption;
 
-fn admin(
+/// Clic qui transmet une action d'administration.
+pub(super) fn admin(
     ctx: &Ctx,
     action: AdminIntent,
 ) -> impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut App) + 'static {
@@ -35,23 +36,26 @@ fn step_chip(
         label,
         false,
         enabled.then(|| admin(ctx, action)),
+        ctx.theme,
     )
 }
 
-fn row() -> Div {
-    separated(line())
+/// Ligne de liste, séparée de la suivante par un filet.
+pub(super) fn row(ctx: &Ctx) -> Div {
+    separated(line(ctx), ctx)
 }
 
 /// Élément de liste, séparé du suivant par un filet.
-fn separated(element: Div) -> Div {
+fn separated(element: Div, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
     element
-        .py_1()
-        .border_b_1()
-        .border_color(rgb(theme::INPUT_BG))
+        .py(t.space.xs)
+        .border_b(t.size.border)
+        .border_color(t.color.divider)
 }
 
-fn line() -> Div {
-    div().flex().items_center().gap_2()
+fn line(ctx: &Ctx) -> Div {
+    div().flex().items_center().gap(ctx.theme.space.md)
 }
 
 /// Nom, ou champ de renommage à sa place.
@@ -72,19 +76,21 @@ fn name_or_rename(name: &str, renaming: bool, ctx: &Ctx, cx: &App) -> AnyElement
 
 /// Catégories et canaux.
 pub(crate) fn channels_tab(view: &AdminView, ctx: &Ctx, cx: &App) -> Div {
+    let t = ctx.theme;
     div()
         .flex()
         .flex_col()
-        .gap_2()
-        .child(caption(AdminLabel::Categories.text(ctx.lang)))
+        .gap(t.space.md)
+        .child(caption(AdminLabel::Categories.text(ctx.lang), t))
         .child(
-            row()
+            row(ctx)
                 .child(div().flex_1().child(ctx.input(Field::NewCategory, cx)))
                 .child(chip(
                     "create-category",
                     CommonLabel::Create.text(ctx.lang),
                     true,
                     Some(admin(ctx, AdminIntent::CreateCategory)),
+                    t,
                 )),
         )
         .children(
@@ -92,7 +98,7 @@ pub(crate) fn channels_tab(view: &AdminView, ctx: &Ctx, cx: &App) -> Div {
                 .iter()
                 .map(|category| category_row(category, ctx, cx)),
         )
-        .child(caption(AdminLabel::Channels.text(ctx.lang)).mt_2())
+        .child(caption(AdminLabel::Channels.text(ctx.lang), t).mt(t.space.md))
         .child(new_channel(view, ctx, cx))
         .children(
             view.channels
@@ -104,7 +110,7 @@ pub(crate) fn channels_tab(view: &AdminView, ctx: &Ctx, cx: &App) -> Div {
 fn category_row(category: &AdminCategoryView, ctx: &Ctx, cx: &App) -> Div {
     let target = AdminTarget::Category(category.id);
     let id = |what: &str| format!("category-{what}-{}", category.id);
-    row()
+    row(ctx)
         .child(name_or_rename(&category.name, category.renaming, ctx, cx))
         .child(step_chip(
             id("up"),
@@ -125,6 +131,7 @@ fn category_row(category: &AdminCategoryView, ctx: &Ctx, cx: &App) -> Div {
             SharedString::from(id("delete")),
             CommonLabel::Delete.text(ctx.lang),
             admin(ctx, AdminIntent::Delete(target)),
+            ctx.theme,
         ))
 }
 
@@ -144,32 +151,27 @@ fn rename_chip(
         label.text(ctx.lang),
         renaming,
         Some(admin(ctx, action)),
+        ctx.theme,
     )
 }
 
 fn new_channel(view: &AdminView, ctx: &Ctx, cx: &App) -> Div {
+    let t = ctx.theme;
     let kind = |id: &'static str, label: AdminLabel, kind: ChannelKindView| {
         chip(
             id,
             label.text(ctx.lang),
             view.new_kind == kind,
             Some(admin(ctx, AdminIntent::SetNewChannelKind(kind))),
+            t,
         )
     };
-    let parents = view.parents.iter().enumerate().map(|(index, parent)| {
-        chip(
-            SharedString::from(format!("parent-{index}")),
-            parent.name.clone(),
-            parent.selected,
-            Some(admin(ctx, AdminIntent::SetNewChannelCategory(parent.id))),
-        )
-    });
     div()
         .flex()
         .flex_col()
-        .gap_1()
+        .gap(t.space.xs)
         .child(
-            row()
+            row(ctx)
                 .child(div().flex_1().child(ctx.input(Field::NewChannel, cx)))
                 .child(kind(
                     "kind-text",
@@ -186,16 +188,30 @@ fn new_channel(view: &AdminView, ctx: &Ctx, cx: &App) -> Div {
                     CommonLabel::Create.text(ctx.lang),
                     true,
                     Some(admin(ctx, AdminIntent::CreateChannel)),
+                    t,
                 )),
         )
-        .child(
-            div()
-                .flex()
-                .flex_wrap()
-                .gap_1()
-                .child(caption(AdminLabel::ParentCategory.text(ctx.lang)))
-                .children(parents),
+        .child(parents(view, ctx))
+}
+
+/// Catégorie du nouveau canal, au choix.
+fn parents(view: &AdminView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    let parents = view.parents.iter().enumerate().map(|(index, parent)| {
+        chip(
+            SharedString::from(format!("parent-{index}")),
+            parent.name.clone(),
+            parent.selected,
+            Some(admin(ctx, AdminIntent::SetNewChannelCategory(parent.id))),
+            t,
         )
+    });
+    div()
+        .flex()
+        .flex_wrap()
+        .gap(t.space.xs)
+        .child(caption(AdminLabel::ParentCategory.text(ctx.lang), t))
+        .children(parents)
 }
 
 /// Débit d'un canal vocal, par pas (F26).
@@ -206,7 +222,7 @@ fn bitrate(channel: &AdminChannelView, ctx: &Ctx) -> Option<Div> {
         div()
             .flex()
             .items_center()
-            .gap_1()
+            .gap(ctx.theme.space.xs)
             .child(step_chip(
                 id("slower"),
                 "−",
@@ -214,7 +230,7 @@ fn bitrate(channel: &AdminChannelView, ctx: &Ctx) -> Option<Div> {
                 AdminIntent::StepBitrate(channel.id, Step::Down),
                 ctx,
             ))
-            .child(caption(text.clone()))
+            .child(caption(text.clone(), ctx.theme))
             .child(step_chip(
                 id("faster"),
                 "+",
@@ -227,7 +243,7 @@ fn bitrate(channel: &AdminChannelView, ctx: &Ctx) -> Option<Div> {
 
 /// Canal : ses actions, puis ses réglages sur une seconde ligne.
 fn channel_row(channel: &AdminChannelView, ctx: &Ctx, cx: &App) -> Div {
-    separated(div().flex().flex_col().gap_1())
+    separated(div().flex().flex_col().gap(ctx.theme.space.xs), ctx)
         .child(channel_actions(channel, ctx, cx))
         .child(channel_settings(channel, ctx))
 }
@@ -241,26 +257,33 @@ fn channel_settings(channel: &AdminChannelView, ctx: &Ctx) -> Div {
             setting.label.clone(),
             setting.highlighted,
             Some(admin(ctx, setting.action.clone())),
+            ctx.theme,
         )
     };
-    line()
-        .pl(gpui::px(22.))
+    line(ctx)
+        .pl(ctx.theme.size.admin_indent)
         .child(setting("history", &channel.history))
         .child(setting("audience", &channel.audience))
         .children(channel.share.as_ref().map(|share| setting("share", share)))
 }
 
 fn channel_actions(channel: &AdminChannelView, ctx: &Ctx, cx: &App) -> Div {
+    let t = ctx.theme;
     let target = AdminTarget::Channel(channel.id);
     let id = |what: &str| format!("channel-{what}-{}", channel.id);
     let icon = match channel.kind {
         ChannelKindView::Text => "#",
         ChannelKindView::Voice => "\u{266a}",
     };
-    line()
-        .child(div().w(gpui::px(14.)).child(icon))
+    line(ctx)
+        .child(
+            div()
+                .w(t.size.channel_mark)
+                .text_color(t.color.faint)
+                .child(icon),
+        )
         .child(name_or_rename(&channel.name, channel.renaming, ctx, cx))
-        .child(caption(channel.category.clone()))
+        .child(caption(channel.category.clone(), t))
         .children(bitrate(channel, ctx))
         .child(step_chip(
             id("up"),
@@ -281,110 +304,13 @@ fn channel_actions(channel: &AdminChannelView, ctx: &Ctx, cx: &App) -> Div {
             AdminLabel::NextCategory.text(ctx.lang),
             false,
             Some(admin(ctx, AdminIntent::MoveToNextCategory(channel.id))),
+            t,
         ))
         .child(rename_chip(id("rename"), channel.renaming, target, ctx))
         .child(danger_chip(
             SharedString::from(id("delete")),
             CommonLabel::Delete.text(ctx.lang),
             admin(ctx, AdminIntent::Delete(target)),
+            t,
         ))
-}
-
-/// Membres en ligne : rôle, expulsion, bannissement (F41).
-pub(crate) fn members_tab(view: &AdminView, ctx: &Ctx, cx: &App) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap_2()
-        .children(view.ban.as_ref().map(|ban| ban_box(ban, ctx, cx)))
-        .child(caption(AdminLabel::Online.text(ctx.lang)))
-        .children(view.members.iter().map(|member| member_row(member, ctx)))
-}
-
-fn member_row(member: &AdminMemberView, ctx: &Ctx) -> Div {
-    let id = |what: &str| SharedString::from(format!("member-{what}-{}", member.id));
-    let actions = (!member.me).then(|| {
-        div()
-            .flex()
-            .gap_1()
-            .child(chip(
-                id("role"),
-                member.role_change.label.clone(),
-                false,
-                Some(admin(
-                    ctx,
-                    AdminIntent::SetRole(member.id, member.role_change.role),
-                )),
-            ))
-            .child(chip(
-                id("kick"),
-                AdminLabel::KickButton.text(ctx.lang),
-                false,
-                Some(admin(ctx, AdminIntent::Kick(member.id))),
-            ))
-            .child(danger_chip(
-                id("ban"),
-                AdminLabel::StartBan.text(ctx.lang),
-                admin(ctx, AdminIntent::StartBan(member.id)),
-            ))
-    });
-    row()
-        .child(
-            div()
-                .flex_1()
-                .truncate()
-                .child(SharedString::from(member.nickname.clone())),
-        )
-        .child(caption(member.role.clone()))
-        .children(actions)
-}
-
-fn ban_box(ban: &BanView, ctx: &Ctx, cx: &App) -> Div {
-    let choices = ban.choices.iter().enumerate().map(|(index, option)| {
-        chip(
-            SharedString::from(format!("ban-choice-{index}")),
-            option.label.clone(),
-            option.selected,
-            Some(admin(ctx, AdminIntent::SelectBan(option.choice))),
-        )
-    });
-    div()
-        .flex()
-        .flex_col()
-        .gap_2()
-        .p_2()
-        .rounded_md()
-        .bg(rgb(theme::INPUT_BG))
-        .child(
-            div()
-                .text_sm()
-                .child(AdminText::BanWho(ban.nickname.clone()).text(ctx.lang)),
-        )
-        .child(div().flex().flex_wrap().gap_1().children(choices))
-        .children(ban.custom.as_ref().map(|_| {
-            div()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(caption(AdminLabel::DurationHint.text(ctx.lang)))
-                .child(ctx.input(Field::BanDuration, cx))
-        }))
-        .children(error_text(ban.error.as_ref()))
-        .child(
-            div()
-                .flex()
-                .justify_end()
-                .gap_1()
-                .child(chip(
-                    "cancel-ban",
-                    CommonLabel::Cancel.text(ctx.lang),
-                    false,
-                    Some(ctx.intents.on_click(Intent::Cancel)),
-                ))
-                .child(danger_chip(
-                    "confirm-ban",
-                    AdminLabel::ConfirmBan.text(ctx.lang),
-                    admin(ctx, AdminIntent::ConfirmBan),
-                )),
-        )
 }

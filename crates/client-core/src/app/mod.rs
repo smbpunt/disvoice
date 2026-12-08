@@ -10,6 +10,7 @@
 
 mod about;
 mod audio_prefs;
+mod backdrop;
 mod command;
 mod composer;
 mod debug_export;
@@ -24,6 +25,7 @@ mod interface_prefs;
 mod log_view;
 mod modal;
 mod model;
+mod monogram;
 mod panels;
 mod runtime;
 mod sliders;
@@ -36,6 +38,11 @@ mod viewer_window;
 pub use about::{AboutInfo, BuildInfo, SystemInfo};
 pub(crate) use audio_prefs::AudioPrefsError;
 pub use audio_prefs::Disclosure;
+/// Fond de la fenêtre (F157), calculé sans interface.
+pub use backdrop::{
+    BLOB_STEP, BlobImage, BlobRect, GrainTile, TILE, TileSpan, base_color, blob_images, grain_tile,
+    tile_spans,
+};
 /// Identifiants et valeurs du protocole présents dans les écrans.
 pub use disvoice_protocol::{
     CategoryId, ChannelAudience, ChannelId, HistoryMode, MessageId, Role, UserId,
@@ -52,6 +59,7 @@ pub(crate) use interface_prefs::InterfacePrefsError;
 pub use interface_prefs::{Appearance, ThemeChoice};
 pub use log_view::{LogLevel, LogLine};
 pub use model::share_viewer::{ViewerOrigin, ViewerPlace};
+pub use monogram::{Monogram, Tint};
 pub use runtime::{
     AppConfig, AppHandle, LaunchError, ShareBackend, VideoFeed, launch, launch_with_input,
 };

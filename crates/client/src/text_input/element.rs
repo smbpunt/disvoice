@@ -1,14 +1,16 @@
 //! Dessin du champ : texte (ou invite), sélection, composition soulignée et
 //! curseur.
 
+use std::ops::Range;
+
 use gpui::{
     App, Bounds, Element, ElementId, ElementInputHandler, Entity, GlobalElementId, Hsla,
     InspectorElementId, IntoElement, LayoutId, PaintQuad, Pixels, ShapedLine, Style, TextRun,
-    UnderlineStyle, Window, fill, point, px, relative, rgb, rgba, size,
+    UnderlineStyle, Window, fill, point, relative, size,
 };
 
 use super::TextInput;
-use crate::theme;
+use crate::theme::{self, Theme};
 
 /// Élément dessinant un [`TextInput`].
 pub(super) struct TextElement {
@@ -70,23 +72,24 @@ impl Element for TextElement {
         window: &mut Window,
         cx: &mut App,
     ) -> Self::PrepaintState {
+        let t = theme::current(cx);
         let input = self.input.read(cx);
-        let line = shape(input, window);
+        let line = shape(input, &t, window);
         let state = &input.state;
         let x = |offset| line.x_for_index(state.to_display(offset, input.masked));
         let selection = state.selection();
         let (selection, cursor) = if selection.is_empty() {
             let cursor = Bounds::new(
                 point(bounds.left() + x(state.cursor()), bounds.top()),
-                size(px(2.), bounds.size.height),
+                size(t.size.caret, bounds.size.height),
             );
-            (None, Some(fill(cursor, rgb(theme::TEXT))))
+            (None, Some(fill(cursor, t.color.text)))
         } else {
             let area = Bounds::from_corners(
                 point(bounds.left() + x(selection.start), bounds.top()),
                 point(bounds.left() + x(selection.end), bounds.bottom()),
             );
-            (Some(fill(area, rgba(theme::SELECTION))), None)
+            (Some(fill(area, t.color.selection)), None)
         };
         Prepared {
             line,
@@ -132,14 +135,11 @@ impl Element for TextElement {
 }
 
 /// Met en forme le texte affiché, ou l'invite si le champ est vide.
-fn shape(input: &TextInput, window: &mut Window) -> ShapedLine {
+fn shape(input: &TextInput, t: &Theme, window: &mut Window) -> ShapedLine {
     let style = window.text_style();
     let state = &input.state;
     let (text, color): (String, Hsla) = if state.text().is_empty() {
-        (
-            input.placeholder.to_string(),
-            rgb(theme::PLACEHOLDER).into(),
-        )
+        (input.placeholder.to_string(), t.color.placeholder)
     } else {
         (state.display_text(input.masked), style.color)
     };
@@ -157,27 +157,10 @@ fn shape(input: &TextInput, window: &mut Window) -> ShapedLine {
             let end = state.to_display(marked.end, input.masked);
             let underline = UnderlineStyle {
                 color: Some(color),
-                thickness: px(1.),
+                thickness: t.size.border,
                 wavy: false,
             };
-            [
-                TextRun {
-                    len: start,
-                    ..run.clone()
-                },
-                TextRun {
-                    len: end - start,
-                    underline: Some(underline),
-                    ..run.clone()
-                },
-                TextRun {
-                    len: text.len() - end,
-                    ..run
-                },
-            ]
-            .into_iter()
-            .filter(|run| run.len > 0)
-            .collect()
+            marked_runs(run, start..end, underline)
         }
         None => vec![run],
     };
@@ -185,4 +168,28 @@ fn shape(input: &TextInput, window: &mut Window) -> ShapedLine {
     window
         .text_system()
         .shape_line(text.into(), font_size, &runs, None)
+}
+
+/// Découpe `run` en trois : avant, pendant (souligné) et après la
+/// composition en cours ; les morceaux vides sont retirés.
+fn marked_runs(run: TextRun, marked: Range<usize>, underline: UnderlineStyle) -> Vec<TextRun> {
+    let total = run.len;
+    [
+        TextRun {
+            len: marked.start,
+            ..run.clone()
+        },
+        TextRun {
+            len: marked.end - marked.start,
+            underline: Some(underline),
+            ..run.clone()
+        },
+        TextRun {
+            len: total - marked.end,
+            ..run
+        },
+    ]
+    .into_iter()
+    .filter(|run| run.len > 0)
+    .collect()
 }
