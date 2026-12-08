@@ -516,6 +516,24 @@ Rien n'est fait.
 | T46.4 | Windows, barre des tâches : icône du client lancé, puis épinglé ; Alt+Tab ; barre de titre. | |
 | T46.5 | Windows : même icône sur la fenêtre du partage d'écran. | |
 
+### T47 — thème, police, fond
+
+Rien n'est fait.
+
+| N° | Essai | Résultat |
+| --- | --- | --- |
+| T47.1 | Thème clair puis sombre : chaque écran lisible (accueil, serveur, chat, réglages et ses onglets, administration, fenêtres bloquantes, sélecteur de partage). | |
+| T47.2 | Changer « Thème » dans les réglages : la fenêtre principale, la fenêtre du partage, le plein écran et les infobulles changent tout de suite. | |
+| T47.3 | « Système » : changer le thème de macOS puis de Windows pendant que le client est ouvert ; le client suit. | |
+| T47.4 | Lancer le client avec un système en clair : pas d'éclair sombre à l'ouverture. | |
+| T47.5 | Police Geist partout, y compris en graisses moyenne et demi-grasse ; sous Windows, vérifier ces deux graisses (familles « Geist Medium » et « Geist SemiBold » dans les fichiers) et la police à chasse fixe Consolas. | |
+| T47.6 | Fond : taches corail et pervenche, grain léger, comparés à la maquette, en clair et en sombre ; pas de couture entre les tuiles. | |
+| T47.7 | Fond : déplacer la fenêtre d'un écran Retina à un écran non Retina ; le grain reste net. | |
+| T47.8 | Fond : fenêtre au repos, aucun redessin (processeur du client proche de zéro). | |
+| T47.9 | Mesures : relever dans les journaux « taches du fond calculées en N ms », « grain du fond calculé en N ms » et le délai de démarrage ; mémoire du processus. | |
+| T47.10 | Survol : suggestion choisie après `@`, « Fermer » du bandeau d'erreur, boutons et liens, lisibles dans les deux thèmes. | |
+| T47.11 | Tuiles d'initiales et avatars : même nom, même teinte ; anneau d'accent sur celui qui parle. | |
+
 ### Choix à valider (V1.4)
 
 Décisions marquées « à valider par Bastien » dans [DECISIONS.md](DECISIONS.md), section « V1.4 — choix du cadrage ». Répondre « gardé » ou « à changer » pour chacune. Rien n'est validé.
@@ -544,3 +562,10 @@ Décisions marquées « à valider par Bastien » dans [DECISIONS.md](DECISIONS.
 - **T44** — « Français » et « English » s'écrivent dans leur langue. Réponse :
 - **T46** — Icône Windows sur la grille macOS (tuile avec marge), liseré léger autour de la tuile. Réponse :
 - **T45** — Anglais : « Valider » → « Save », « fiche » → « User profile », « Ramener » → « Dock back », « Mentions @tous » → « @tous mentions », durées en `m`, `h`, `d`. Réponse :
+- **T47** — Couleurs ajoutées hors maquette : danger, attente, voile, survol, sélection, texte sur la vidéo. Réponse :
+- **T47** — La bascule devient un interrupteur ; onglets d'administration en barre, ceux des réglages en colonne. Réponse :
+- **T47** — Page des réglages et fenêtres du partage sur fond uni : le fond à taches n'existe que dans la fenêtre principale. Réponse :
+- **T47** — Colonne des canaux à 248 pixels. Réponse :
+- **T47** — Initiales sans emoji (tuile vide pour un nom tout en emoji), « ß » devient « S ». Réponse :
+- **T47** — Blanc sur l'accent corail gardé malgré un contraste de 3,77. Réponse :
+- **T47** — Si le moteur ne démarre pas, le client sort avec le code 1 après avoir écrit l'erreur. Réponse :

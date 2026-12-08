@@ -38,7 +38,7 @@ Identité visuelle, navigation et traduction. Choix fonctionnels arrêtés : `SP
 
 ### Reprise — état au 08/12/2026
 
-Cadrage fait : exigences F156 à F189 dans [SPEC.md](SPEC.md), choix « à valider par Bastien » dans [DECISIONS.md](DECISIONS.md) (« V1.4 — choix du cadrage »). Terminées et sur `main` : T43 (prototype du fond, piste B retenue), T44 et T45 (traduction : cœur, réglages « Thème » et « Langue », vues du client, test des textes en dur) et T46 (icône). En cours : T47. Ensuite : étape 30 (T48). Le client est traduit mais encore sombre : le thème choisi est calculé (`AppView.appearance`) et s'applique en T47. Tout texte nouveau passe par `client-core/src/i18n/` (`Message::Variante(..).text(lang)`, langue dans `Ctx.lang` côté vues) ; le test `interface_texts_come_from_the_catalogs` (`crates/client-core/tests/f187_texts.rs`) refuse un texte en dur.
+Cadrage fait : exigences F156 à F189 dans [SPEC.md](SPEC.md), choix « à valider par Bastien » dans [DECISIONS.md](DECISIONS.md) (« V1.4 — choix du cadrage »). Terminées et sur `main` : T43 (prototype du fond, piste B retenue), T44 et T45 (traduction : cœur, réglages « Thème » et « Langue », vues du client, test des textes en dur) T46 (icône) et T47 (thème clair et sombre, police Geist, fond, composants). En cours : T48. Ensuite : étape 31 (T49 et T50). Aucune valeur de style ne s'écrit dans une vue : tout vient de `crates/client/src/theme/` (`Ctx.theme`, ou `theme::current(cx)` hors des vues) et des composants de `views/widgets.rs` et `views/controls.rs` ; le test `f156_style` (`crates/client-core/tests/f156_style.rs`) lit tout `crates/client/src` et refuse une couleur, une taille ou une police en dur. Tout texte nouveau passe par `client-core/src/i18n/` (`Message::Variante(..).text(lang)`, langue dans `Ctx.lang` côté vues) ; le test `interface_texts_come_from_the_catalogs` (`crates/client-core/tests/f187_texts.rs`) refuse un texte en dur.
 
 ### Architecture V1.4
 
@@ -96,15 +96,6 @@ Ceux de la V1.2 et de la V1.3 s'appliquent (sauf « un changement visuel hors de
 - Quelque chose qui se redessine en continu fenêtre au repos (fond, animation).
 - Une dépendance ajoutée sans ligne dans [DECISIONS.md](DECISIONS.md).
 - Un essai à la main, un rendu ou une mesure déclarés vérifiés sans l'avoir été : essais dans [ESSAIS.md](ESSAIS.md) § 8, chiffres « non mesuré » sinon.
-
-### Étape 29 — Thème (1 agent)
-
-- [ ] **T47** — Thème, police, fond et composants. F156 à F160, F161 et F162 (application).
-  - **Fichiers** : `crates/client/src/theme.rs` (découpé si besoin), `views/widgets.rs`, `views/controls.rs`, nouvelle entité du fond, toutes les vues pour leur style, `icons.rs` et `assets/fonts/` (Geist et sa licence), `README.md` ; dans `client-core` : la fonction des initiales et des teintes.
-  - **Contenu** : `Theme` clair et sombre ; Geist embarquée ; fond selon T43 (piste B, avec les sept consignes d'intégration de [DECISIONS.md](DECISIONS.md), dont le grain à recaler sur la maquette) ; composants communs (panneau, bouton plein, bouton discret, pastille, puce, tuile d'initiales, avatar, onglets, titre en deux tons) ; toutes les vues existantes passent par le thème et ces composants, sans changer de disposition (c'est T48 à T52) ; le thème suit le choix et le système à chaud, fenêtres du partage comprises.
-  - **Sortie** : un test de `client-core` qui lit `crates/client/src/views` et échoue sur `rgb(`, `rgba(`, `hsla(`, `px(` avec un littéral ou un raccourci de taille ; tests des teintes (même nom, même teinte ; initiales d'un nom d'un mot, de deux mots, vide, avec accents) ; les mesures du fond reprises dans le client (calcul, mémoire), « non mesuré » pour ce qui ne l'est pas.
-  - **Refusé si** : une vue garde une valeur en dur ; le fond se redessine au repos ; une police est lue sur le disque ; un texte devient illisible en sombre faute de couleur du thème (contrôle par relecture des couples fond/encre).
-  - **Dépend de** : T43, T45.
 
 ### Étape 30 — Navigation (1 agent)
 
