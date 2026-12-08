@@ -12,6 +12,8 @@ mod home_limits;
 mod identity;
 mod interface;
 mod invite;
+mod library;
+mod library_edit;
 mod mentions;
 mod moderation;
 mod navigation;

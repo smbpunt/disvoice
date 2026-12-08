@@ -41,7 +41,7 @@ pub(super) fn name(slot: &Slot, state: Option<&ServerState>) -> String {
     )
 }
 
-fn connection_badge(status: &ConnectionStatus) -> ConnectionBadge {
+pub(super) fn connection_badge(status: &ConnectionStatus) -> ConnectionBadge {
     match status {
         ConnectionStatus::Connecting => ConnectionBadge::Connecting,
         ConnectionStatus::Connected => ConnectionBadge::Online,

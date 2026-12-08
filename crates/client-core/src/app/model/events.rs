@@ -25,6 +25,7 @@ impl AppModel {
         let mut commands = self.apply_event(event, states);
         self.remember_room(states);
         self.shown_changed(shown);
+        commands.extend(self.end_rename_out_of_focus());
         commands.extend(self.share_reconcile(states));
         commands
     }

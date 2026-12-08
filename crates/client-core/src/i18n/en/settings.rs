@@ -129,6 +129,7 @@ fn saved_file(file: SavedFile) -> &'static str {
         SavedFile::Servers => "Server list not saved",
         SavedFile::Audio => "Audio settings not saved",
         SavedFile::Interface => "Interface settings not saved",
+        SavedFile::Library => "Server arrangement not saved",
     }
 }
 

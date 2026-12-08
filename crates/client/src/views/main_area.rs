@@ -28,7 +28,7 @@ pub(crate) fn render(view: &AppView, ctx: &Ctx, cx: &App) -> impl IntoElement {
             ctx,
         ),
         MainView::Home(page) => with_reminder(home::render(page, ctx), view, ctx),
-        MainView::Servers => with_reminder(servers::render(view, ctx), view, ctx),
+        MainView::Servers(library) => with_reminder(servers::render(library, ctx, cx), view, ctx),
         MainView::Offline(offline) => with_reminder(offline_view(offline, ctx), view, ctx),
         MainView::Server(server) => server_view(server, view, ctx, cx),
     };

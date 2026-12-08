@@ -134,6 +134,8 @@ pub enum SavedFile {
     Audio,
     /// Réglages d'interface (F161, F186).
     Interface,
+    /// Rangement de « Vos serveurs » (F179).
+    Library,
 }
 
 /// Phrase de la page de réglages, avec ses paramètres.

@@ -11,6 +11,7 @@ use super::Engine;
 use super::bridge::VoiceBridge;
 use crate::app::audio_prefs::AudioPrefs;
 use crate::app::interface_prefs::InterfacePrefs;
+use crate::app::library::Library;
 use crate::i18n::{ErrorText, Lang, SavedFile, SettingsLabel, SettingsText, Translated};
 use disvoice_protocol::ClientMessage;
 
@@ -94,6 +95,7 @@ impl Engine {
             Command::ImportIdentity(path) => return self.import_identity(path).await,
             Command::Share(command) => return self.share_command(command).await,
             Command::ExportLogs(request) => self.export_logs(*request),
+            Command::SaveLibrary(library) => self.save_library(*library).await,
         }
         Vec::new()
     }
@@ -175,6 +177,19 @@ impl Engine {
         );
         if let Err(error) = saved.await {
             self.model.save_failed(SavedFile::Interface, &error);
+        }
+    }
+
+    /// Enregistre le rangement de « Vos serveurs » hors de la tâche
+    /// asynchrone, dans le dossier du client seulement (F179).
+    async fn save_library(&mut self, library: Library) {
+        let dir = self.data_dir.clone();
+        let saved = translated(
+            move || library.save(&dir),
+            |error, lang| ErrorText::Library(error).text(lang),
+        );
+        if let Err(error) = saved.await {
+            self.model.save_failed(SavedFile::Library, &error);
         }
     }
 

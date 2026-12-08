@@ -113,7 +113,7 @@ pub(super) async fn notice_is(client: &mut Client, text: &str) -> std::sync::Arc
 fn offline_status(view: &AppView) -> Option<&str> {
     match &view.main {
         MainView::Offline(offline) => Some(&offline.status),
-        MainView::Empty | MainView::Home(_) | MainView::Servers | MainView::Server(_) => None,
+        MainView::Empty | MainView::Home(_) | MainView::Servers(_) | MainView::Server(_) => None,
     }
 }
 

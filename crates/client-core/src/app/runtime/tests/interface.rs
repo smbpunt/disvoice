@@ -18,7 +18,7 @@ use crate::i18n::{Lang, LanguageChoice};
 use crate::servers::ManagerOptions;
 
 /// Lance le moteur sur ce dossier, avec cette langue du système.
-async fn launch(dir: &Path, locale: &str) -> AppHandle {
+pub(super) async fn launch(dir: &Path, locale: &str) -> AppHandle {
     let (fake, _streams) = FakeDevices::new(&["test"], 48_000, 1);
     let devices = Arc::new(Devices {
         inputs: Box::new(fake.clone()),

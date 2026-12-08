@@ -8,6 +8,7 @@ use disvoice_protocol::{ChannelId, ClientMessage, MessageBody, MessageId, Server
 use super::audio_prefs::AudioPrefs;
 use super::debug_export::ExportRequest;
 use super::interface_prefs::InterfacePrefs;
+use super::library::Library;
 
 use crate::audio::{CueKind, MicTestAction};
 use crate::connection::ConnectRequest;
@@ -164,4 +165,7 @@ pub(crate) enum Command {
     Share(ShareCommand),
     /// Écrire l'archive de débogage dans le dossier choisi (F148).
     ExportLogs(Box<ExportRequest>),
+    /// Enregistrer le rangement de « Vos serveurs », dans le dossier du
+    /// client seulement (F179).
+    SaveLibrary(Box<Library>),
 }

@@ -69,7 +69,8 @@ pub(crate) fn owns(field: Field) -> bool {
         | Field::PromptPassword
         | Field::Composer
         | Field::IdentityPath
-        | Field::AdminToken => false,
+        | Field::AdminToken
+        | Field::FolderName => false,
     }
 }
 
@@ -107,7 +108,8 @@ impl AdminPanel {
             | Field::PromptPassword
             | Field::Composer
             | Field::IdentityPath
-            | Field::AdminToken => None,
+            | Field::AdminToken
+            | Field::FolderName => None,
         }
     }
 

@@ -1,6 +1,6 @@
 //! Erreurs du client, en anglais.
 
-use crate::app::{AudioPrefsError, InterfacePrefsError};
+use crate::app::{AudioPrefsError, InterfacePrefsError, LibraryError};
 use crate::audio::{AudioError, BoundedSetting};
 use crate::connection::ConnectionError;
 use crate::i18n::errors::ErrorText;
@@ -22,6 +22,17 @@ pub(crate) fn text(text: &ErrorText<'_>) -> String {
         ErrorText::ServerList(error) => server_list(error),
         ErrorText::KnownServers(error) => known_servers(error),
         ErrorText::Media(error) => media(error),
+        ErrorText::Library(error) => library(error),
+    }
+}
+
+fn library(error: &LibraryError) -> String {
+    match error {
+        LibraryError::Io(error) => format!("server arrangement file: {error}"),
+        LibraryError::Invalid(detail) => format!("invalid server arrangement: {detail}"),
+        LibraryError::Version(version) => {
+            format!("invalid server arrangement: unknown version {version}")
+        }
     }
 }
 

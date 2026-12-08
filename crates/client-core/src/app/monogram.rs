@@ -2,8 +2,11 @@
 //! deux lettres et une teinte parmi cinq, toujours les mêmes pour un même
 //! nom. Le thème de l'interface fait de la teinte un fond et une encre.
 
-/// Teinte d'une tuile d'initiales ou d'un avatar (F160).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+/// Teinte d'une tuile d'initiales ou d'un avatar (F160), et couleur d'un
+/// dossier de « Vos serveurs » (F176), gardée par son nom dans
+/// `library.json`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Tint {
     /// Corail.
     Coral,

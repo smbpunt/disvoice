@@ -72,6 +72,10 @@ pub use share::{ShareLabel, ShareText, ViewerLabel};
 pub use translated::Translated;
 #[cfg(feature = "share")]
 pub use voice::{VoiceLabel, VoiceText};
+#[cfg(feature = "share")]
+mod library;
+#[cfg(feature = "share")]
+pub use library::{LibraryLabel, LibraryText};
 
 /// Langue de l'interface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

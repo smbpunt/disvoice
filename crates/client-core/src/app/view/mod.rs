@@ -7,6 +7,7 @@ mod appearance;
 mod channels;
 mod chat;
 mod home;
+mod library;
 mod mentions;
 mod modal;
 mod modal_types;
@@ -25,6 +26,7 @@ mod voice_types;
 pub use about::{AboutView, ExportStatus, ExportView, LogsView};
 pub use appearance::{AppearanceOption, AppearanceView};
 pub use home::{HomeCardView, HomeView, ReadingView};
+pub use library::{FolderView, LibraryCard, LibraryView, RenamingView};
 pub use modal_types::{
     AddServerView, FingerprintView, InviteView, ModalView, PasswordView, RemoveServerView,
 };
@@ -89,7 +91,7 @@ impl AppModel {
 
     fn main_view(&self, states: &dyn ServerStates) -> MainView {
         if self.screen == Screen::Servers {
-            return MainView::Servers;
+            return MainView::Servers(Box::new(library::view(self, states)));
         }
         let Some(slot) = self.selected().and_then(|id| self.slot(id)) else {
             return if self.slots.is_empty() {
@@ -187,6 +189,10 @@ impl AppView {
             },
             (Field::AdminToken, Some(ModalView::AdminToken(token)), _) => Some(&token.token),
             (field, Some(ModalView::Admin(admin)), _) => admin_field(admin, field),
+            (Field::FolderName, None, MainView::Servers(library)) => library
+                .folders
+                .iter()
+                .find_map(|folder| folder.renaming.as_ref().map(|renaming| &renaming.name)),
             (
                 Field::Host
                 | Field::Port
@@ -201,7 +207,8 @@ impl AppView {
                 | Field::Rename
                 | Field::ServerName
                 | Field::ServerPassword
-                | Field::BanDuration,
+                | Field::BanDuration
+                | Field::FolderName,
                 _,
                 _,
             ) => None,
@@ -225,7 +232,8 @@ fn admin_field(admin: &AdminView, field: Field) -> Option<&FieldView> {
         | Field::PromptPassword
         | Field::Composer
         | Field::IdentityPath
-        | Field::AdminToken => None,
+        | Field::AdminToken
+        | Field::FolderName => None,
     }
 }
 
@@ -246,7 +254,7 @@ impl AppModel {
             (Some(_), _)
             | (
                 None,
-                MainView::Empty | MainView::Home(_) | MainView::Servers | MainView::Offline(_),
+                MainView::Empty | MainView::Home(_) | MainView::Servers(_) | MainView::Offline(_),
             ) => None,
         };
         (composer, 0)

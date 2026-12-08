@@ -17,6 +17,7 @@ mod home;
 mod identity;
 mod input;
 mod interface;
+mod library;
 mod mentions;
 mod moderation;
 mod navigation;
@@ -160,6 +161,8 @@ pub(crate) struct AppModel {
     /// Apparence du système ; sombre tant que l'interface ne l'a pas
     /// donnée.
     system_appearance: Appearance,
+    /// Rangement de « Vos serveurs » et ce que l'onglet a en cours (F173).
+    pub(crate) shelf: library::Shelf,
 }
 
 impl AppModel {
@@ -197,6 +200,7 @@ impl AppModel {
             interface: InterfacePrefs::default(),
             system_lang: Lang::Fr,
             system_appearance: Appearance::Dark,
+            shelf: library::Shelf::default(),
         }
     }
 
@@ -235,6 +239,7 @@ impl AppModel {
             Intent::ToggleServerMenu | Intent::PlaceViewerWindow(_) | Intent::SystemAppearance(_)
         ) {
             self.server_menu = None;
+            self.shelf.close_menu_unless(&intent);
         }
         let shown = self.current();
         let form = self.keyboard_form();
@@ -250,6 +255,7 @@ impl AppModel {
         if self.keyboard_form() != form {
             self.focus_moved = None;
         }
+        commands.extend(self.end_rename_out_of_focus());
         commands.extend(self.share_reconcile(states));
         commands
     }
@@ -334,26 +340,12 @@ impl AppModel {
             Intent::Admin(action) => self.admin(action, states),
             Intent::Moderate(action) => self.moderate(action, states),
             Intent::Share(action) => self.share_intent(action, states),
+            Intent::Library(action) => self.library_intent(action),
         }
     }
 
     fn open_add_server(&mut self) -> Vec<Command> {
         self.form = Some(AddServerForm::new(&mut self.revisions));
-        Vec::new()
-    }
-
-    /// Ouvre ou ferme le menu sur le nom du serveur affiché, une fois son
-    /// état connu (F65).
-    fn toggle_server_menu(&mut self, states: &dyn ServerStates) -> Vec<Command> {
-        self.server_menu = match self.server_menu {
-            Some(_) => None,
-            None => self.selected().filter(|id| states.state(*id).is_some()),
-        };
-        Vec::new()
-    }
-
-    fn dismiss_notice(&mut self) -> Vec<Command> {
-        self.notice = None;
         Vec::new()
     }
 

@@ -177,6 +177,7 @@ pub(crate) async fn launch_with(
         model.set_share_support(share_support(backend).await?, true);
     }
     model.set_interface(loaded.interface, &config.locale, config.appearance);
+    model.set_library(loaded.library);
     let key = identity.public_key().to_string();
     model.loaded(loaded.prefs, loaded.prefs_error, key);
     model.set_about(config.about, config.data_dir.clone());

@@ -10,7 +10,7 @@ use crate::app::view::{AppView, HomeCardView, HomeView, MainView, ReadingView};
 fn home(view: &AppView) -> Option<&HomeView> {
     match &view.main {
         MainView::Home(home) => Some(home),
-        MainView::Empty | MainView::Servers | MainView::Offline(_) | MainView::Server(_) => None,
+        MainView::Empty | MainView::Servers(_) | MainView::Offline(_) | MainView::Server(_) => None,
     }
 }
 

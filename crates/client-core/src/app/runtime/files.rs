@@ -4,6 +4,7 @@
 use super::LaunchError;
 use crate::app::audio_prefs::{AudioPrefs, AudioPrefsError};
 use crate::app::interface_prefs::InterfacePrefs;
+use crate::app::library::Library;
 use crate::identity::Identity;
 use crate::known_servers::KnownServers;
 use crate::passwords::SavedPasswords;
@@ -20,6 +21,8 @@ pub(super) struct Loaded {
     pub(super) prefs_error: Option<AudioPrefsError>,
     /// Réglages d'interface (F161, F186).
     pub(super) interface: InterfacePrefs,
+    /// Rangement de « Vos serveurs » (F179).
+    pub(super) library: Library,
 }
 
 /// Lit les fichiers du client (appel bloquant) ; des réglages audio
@@ -39,6 +42,7 @@ pub(super) fn load_files(dir: &std::path::Path) -> Result<Loaded, LaunchError> {
         prefs,
         prefs_error,
         interface: InterfacePrefs::load_or_default(dir),
+        library: Library::load_or_default(dir),
     })
 }
 

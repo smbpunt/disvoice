@@ -145,6 +145,13 @@ pub(crate) struct Sizes {
     pub(crate) switch: (Pixels, Pixels),
     /// Largeur du curseur du volume des voix de la barre d'appel (F182).
     pub(crate) call_volume: Pixels,
+    /// Largeur de lecture de « Vos serveurs », plus large pour les cartes
+    /// côte à côte (F173).
+    pub(crate) library_page: Pixels,
+    /// Largeur d'une carte de « Vos serveurs » (F174).
+    pub(crate) library_card: Pixels,
+    /// Largeur du menu d'un dossier (F176).
+    pub(crate) folder_menu: Pixels,
 }
 
 /// Opacités d'un élément entier.
@@ -273,6 +280,9 @@ impl Sizes {
             meter: px(8.),
             switch: (px(32.), px(18.)),
             call_volume: px(200.),
+            library_page: px(1080.),
+            library_card: px(320.),
+            folder_menu: px(220.),
         }
     }
 }

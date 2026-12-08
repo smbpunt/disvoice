@@ -5,7 +5,7 @@
 //! quel.
 
 use super::{Lang, en};
-use crate::app::{AudioPrefsError, InterfacePrefsError};
+use crate::app::{AudioPrefsError, InterfacePrefsError, LibraryError};
 use crate::audio::AudioError;
 use crate::identity::IdentityError;
 use crate::invite::InviteError;
@@ -34,6 +34,8 @@ pub(crate) enum ErrorText<'a> {
     KnownServers(&'a KnownServersError),
     /// Chaîne de partage d'écran (F117, F120).
     Media(&'a MediaError),
+    /// Rangement de « Vos serveurs » non enregistré (F179).
+    Library(&'a LibraryError),
 }
 
 impl ErrorText<'_> {
@@ -58,5 +60,6 @@ fn french(text: &ErrorText<'_>) -> String {
         ErrorText::ServerList(error) => error.to_string(),
         ErrorText::KnownServers(error) => error.to_string(),
         ErrorText::Media(error) => error.to_string(),
+        ErrorText::Library(error) => error.to_string(),
     }
 }

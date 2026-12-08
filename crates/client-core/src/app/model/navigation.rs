@@ -41,6 +41,21 @@ impl AppModel {
         Vec::new()
     }
 
+    /// Ouvre ou ferme le menu sur le nom du serveur affiché, une fois son
+    /// état connu (F65).
+    pub(super) fn toggle_server_menu(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+        self.server_menu = match self.server_menu {
+            Some(_) => None,
+            None => self.selected().filter(|id| states.state(*id).is_some()),
+        };
+        Vec::new()
+    }
+
+    pub(super) fn dismiss_notice(&mut self) -> Vec<Command> {
+        self.notice = None;
+        Vec::new()
+    }
+
     /// Clic sur le salon de la barre d'appel (F166) : le serveur du vocal
     /// s'affiche, sur son salon vocal.
     pub(super) fn open_call(&mut self, states: &dyn ServerStates) -> Vec<Command> {

@@ -300,10 +300,15 @@ impl AppModel {
         if self.selected() == Some(id) {
             self.screen = Screen::Home;
         }
-        vec![
+        let mut commands = vec![
             Command::Remove(id),
             Command::SaveServers(self.saved.clone()),
-        ]
+        ];
+        // Le serveur retiré disparaît aussi du rangement (F179).
+        if self.shelf.library.forget(&slot.saved.address) {
+            commands.push(self.save_library());
+        }
+        commands
     }
 
     pub(super) fn confirm_password(&mut self) -> Vec<Command> {

@@ -22,6 +22,7 @@ mod form;
 mod home;
 mod intent;
 mod interface_prefs;
+mod library;
 mod log_view;
 mod modal;
 mod model;
@@ -56,8 +57,12 @@ pub use intent::{
     Moderation, ModifierKey, Modifiers, SettingsTab, ShareIntent, ShortcutAction, ShortcutLine,
     Slider, Step,
 };
+/// Rangement de « Vos serveurs » (F173 à F179).
+pub use intent::{DropTarget, LibraryIntent};
 pub(crate) use interface_prefs::InterfacePrefsError;
 pub use interface_prefs::{Appearance, ThemeChoice};
+pub(crate) use library::LibraryError;
+pub use library::{FolderId, Section, SortMode};
 pub use log_view::{LogLevel, LogLine};
 pub use model::share_viewer::{ViewerOrigin, ViewerPlace};
 pub use monogram::{Monogram, Tint};
@@ -80,4 +85,5 @@ pub use view::{
     SuggestionView, TextSegment, TokenView, UserCardView, ViewerView, VoiceBarView, VoiceIcon,
     VoiceLinkView,
 };
+pub use view::{FolderView, LibraryCard, LibraryView, RenamingView};
 pub use viewer_window::{Screen, ScreenRect, WindowPlacement, viewer_window_placement};
