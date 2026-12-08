@@ -491,3 +491,27 @@ Tranché au plus simple :
 - **Catalogues (F187)** : les textes sont des types Rust, avec une fonction par langue et un `match` exhaustif. Une clé qui manque dans une langue empêche de compiler, ce qui est plus fort que le test demandé par `SPEC-V1.4.md` § 8 ; le test, lui, cherche les textes écrits hors des catalogues. Aucune dépendance de traduction.
 - **Non traduit (F189)** : les journaux et le `resume.txt` de l'export restent en français, comme le bot et le MCP.
 - **Traduction anglaise** : écrite par les agents, à relire par Bastien.
+
+## V1.4 — mesures du prototype
+
+**T43 — fond dans GPUI 0.2.2** (08/12/2026, Apple M3 Pro, 18 Go, écran intégré 3024×1964 à l'échelle 2 ; chiffres bruts dans `docs/proto-v1.4/results.txt` de la branche `proto/v1.4`). Fenêtre de 1440×900, thème clair / sombre :
+
+| Piste | Calcul (médiane de 10) | Mémoire ajoutée (RSS) | Images au repos sur 10 s | Redimensionnement, intervalle p95 |
+| --- | --- | --- | --- | --- |
+| A — image entière | 14,2 / 18,9 ms sur 11 fils (46,6 / 73,9 ms sur un fil) | 42,0 / 42,1 Mo | 0 / 0 | 9,5 / 9,1 ms |
+| B — taches étirées, tuile de grain | 6,9 / 6,9 ms sur un fil | 1,1 / 1,1 Mo | 0 / 0 (un essai en clair a compté 2, deux relances 0) | 9,0 / 10,0 ms |
+| C — dégradés linéaires | aucun | moins de 0,1 Mo | 0 / 0 | 11,2 / 12,2 ms |
+| D — ombres floues | aucun | moins de 0,1 Mo | 0 / 0 | 9,5 / 9,8 ms |
+
+- **Piste retenue : B.** Critères tenus : calcul sous 100 ms, moins de 20 Mo, rien au repos, p95 sous 33 ms. A échoue sur la mémoire. C et D n'ont pas de grain ; D ressemble à la maquette, C donne des bandes : D remplace C comme repli.
+- **2560×1440** : seul le calcul est mesuré à cette taille (A : 21,3 / 35,5 ms sur 11 fils, 162 ms sur un fil en sombre ; B : 6,6 / 6,2 ms). L'écran a ramené la fenêtre à 1512×916 : mémoire, repos et redimensionnement à 2560×1440 sont **non mesurés**. À la relecture, B relancée avec 1 305 tuiles (plus que les 240 d'un écran 2560×1440 à l'échelle 2) donne un p95 de 11,5 ms et 0 image au repos.
+- **Réserves sur les chiffres** (relecture) : l'intervalle est pris entre deux dessins, pas entre deux images présentées, pendant un redimensionnement piloté par le programme, pas à la souris ; il ne départage pas les pistes (toutes à la cadence de l'écran, avec un maximum isolé de 45 à 58 ms non expliqué). La mémoire est un RSS lu une fois, 2,5 s après l'affichage. Windows : non mesuré.
+- **Écarts avec la maquette** : pas de flou d'arrière-plan sous les panneaux ; `soft-light` (sombre) calculé sur le fond uni, soit environ un niveau sur 255 d'erreur sur les taches ; grain du prototype trop marqué en clair (zone sans tache : moyenne 232,5 et écart type 4,6, contre 238,5 et 2,4 pour la maquette rendue dans Chromium) et trop faible en sombre (16,3 contre 17,9), parce que le bruit est traité en sRGB au lieu du RGB linéaire.
+- **Consignes pour T47** :
+  1. Recaler la tuile de grain sur la maquette (conversion linéaire → sRGB du gris), et le vérifier par un test sur la moyenne et l'écart type de la tuile.
+  2. Calculer les images des deux thèmes une fois et les garder : `drop_image` ne rend la place dans l'atlas que quand toute la texture est vide, et un second `drop_image` de la même image peut libérer une texture encore utilisée (Metal).
+  3. Recalculer la tuile quand le facteur d'échelle change (fenêtre déplacée sur un autre écran), pas quand la taille change.
+  4. Placer les tuiles à partir des pixels de l'écran, pas de points multipliés, pour ne pas ouvrir de couture aux échelles fractionnaires de Windows.
+  5. Rentrer le dessin des taches d'un demi-texel (masque de contenu) : l'atlas n'a pas de marge et une tache étirée peut baver sur sa voisine.
+  6. Tenir compte de l'origine des bornes du `canvas`.
+  7. Ne pas reprendre du prototype : les commandes système lancées sur le fil de l'interface, `thread::scope` dans une tâche de l'exécuteur, les erreurs avalées.

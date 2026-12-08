@@ -38,7 +38,7 @@ Identité visuelle, navigation et traduction. Choix fonctionnels arrêtés : `SP
 
 ### Reprise — état au 08/12/2026
 
-Cadrage fait : exigences F156 à F189 dans [SPEC.md](SPEC.md), choix « à valider par Bastien » dans [DECISIONS.md](DECISIONS.md) (« V1.4 — choix du cadrage »). Aucune tâche commencée. Prochaine étape : 27 (T43 et T44).
+Cadrage fait : exigences F156 à F189 dans [SPEC.md](SPEC.md), choix « à valider par Bastien » dans [DECISIONS.md](DECISIONS.md) (« V1.4 — choix du cadrage »). T43 (prototype du fond) est terminée : piste B retenue, mesures dans [DECISIONS.md](DECISIONS.md) (« V1.4 — mesures du prototype »). En cours : T44. Ensuite : étape 28.
 
 ### Architecture V1.4
 
@@ -62,7 +62,9 @@ Code jetable, dans `crates/client/examples/` sur une branche `proto/v1.4` qui n'
 
 | Prototype | Ce qu'on mesure | Critère de réussite | Repli si le critère n'est pas atteint |
 | --- | --- | --- | --- |
-| **T43** — fond dans GPUI | Fond clair et sombre (deux taches, grain 0,22), un panneau translucide et un titre par-dessus, fenêtre de 1440×900 et de 2560×1440. Pistes : (A) une image entière calculée hors du fil de l'interface ; (B) taches calculées en basse résolution puis étirées, et une tuile de grain répétée dans un `canvas` ; (C) dégradés linéaires de GPUI superposés, sans grain | Calcul du fond à 2560×1440 en moins de 100 ms, hors du fil de l'interface ; mémoire ajoutée de moins de 20 Mo ; aucune image redessinée fenêtre au repos ; pendant un redimensionnement continu, intervalle p95 entre deux images sous 33 ms | Dans l'ordre : fond sans grain ; piste C ; fond uni `#F6F5F2` / `#101115` |
+| **T43** — fond dans GPUI | Fond clair et sombre (deux taches, grain 0,22), un panneau translucide et un titre par-dessus, fenêtre de 1440×900 et de 2560×1440. Pistes : (A) une image entière calculée hors du fil de l'interface ; (B) taches calculées en basse résolution puis étirées, et une tuile de grain répétée dans un `canvas` ; (C) dégradés linéaires de GPUI superposés, sans grain | Calcul du fond à 2560×1440 en moins de 100 ms, hors du fil de l'interface ; mémoire ajoutée de moins de 20 Mo ; aucune image redessinée fenêtre au repos ; pendant un redimensionnement continu, intervalle p95 entre deux images sous 33 ms | Dans l'ordre : fond sans grain ; piste D (taches en ombres floues, ajoutée par T43 et préférée à C, qui donne des bandes) ; fond uni `#F6F5F2` / `#101115` |
+
+**Résultat (08/12/2026)** : piste B retenue (taches calculées en basse résolution et étirées, tuile de grain de 256 pixels répétée). Elle tient les quatre critères sur le Mac de l'essai ; la piste A échoue sur la mémoire. Chiffres, réserves et consignes d'intégration pour T47 dans [DECISIONS.md](DECISIONS.md).
 
 Les mesures sont prises sous macOS par l'agent. La ressemblance avec la maquette et le rendu sous Windows sont des essais à la main ([ESSAIS.md](ESSAIS.md), § 8) : la V1.4 ne les attend pas, et changer de piste après coup reste un changement de la seule entité du fond.
 
@@ -95,15 +97,7 @@ Ceux de la V1.2 et de la V1.3 s'appliquent (sauf « un changement visuel hors de
 - Une dépendance ajoutée sans ligne dans [DECISIONS.md](DECISIONS.md).
 - Un essai à la main, un rendu ou une mesure déclarés vérifiés sans l'avoir été : essais dans [ESSAIS.md](ESSAIS.md) § 8, chiffres « non mesuré » sinon.
 
-### Étape 27 — Prototype du fond, traduction du cœur (2 agents)
-
-- [ ] **T43** — Prototype du fond dans GPUI 0.2.2. Risque principal de F157.
-  - **Fichiers** : `crates/client/examples/backdrop.rs` (et ses modules), jetable, sur `proto/v1.4`.
-  - **Contenu** : les trois pistes du tableau, en clair et en sombre, avec les couleurs et positions de `Main.dc.html` et `MainSombre.dc.html` ; un panneau translucide et un titre en deux tons par-dessus ; mesures écrites sur la sortie standard (temps de calcul, mémoire du processus avant et après, images dessinées au repos sur 10 s, intervalles pendant un redimensionnement piloté par le programme).
-  - **Sortie** : le tableau de mesures par piste et par taille, la piste retenue, la façon de l'intégrer (API, fichiers) pour T47, une capture d'écran par thème si le système le permet.
-  - **Refusé si** : un chiffre vient d'une estimation ; le repos n'est pas mesuré ; le thème sombre manque.
-  - **Dépend de** : rien.
-  - **Reste à faire par Bastien** : comparer le rendu à la maquette et l'essayer sous Windows ([ESSAIS.md](ESSAIS.md), § 8).
+### Étape 27 — Traduction du cœur (T43 terminée : voir l'historique)
 
 - [ ] **T44** — Traduction : cœur et réglages d'interface. F161, F162, F186 à F189 (côté `client-core`).
   - **Fichiers** : `client-core/src/i18n/` (nouveau), tout `client-core/src/app/`, les `label()` de `audio/settings.rs` et `input/shortcut.rs`, `client-core/src/app/interface_prefs.rs` (nouveau) ; dans `crates/client` : `main.rs` (langue et apparence du système), `views/settings.rs` et une vue `views/appearance.rs` pour l'onglet. `sys-locale` s'ajoute à `crates/client`.
@@ -133,7 +127,7 @@ Ceux de la V1.2 et de la V1.3 s'appliquent (sauf « un changement visuel hors de
 
 - [ ] **T47** — Thème, police, fond et composants. F156 à F160, F161 et F162 (application).
   - **Fichiers** : `crates/client/src/theme.rs` (découpé si besoin), `views/widgets.rs`, `views/controls.rs`, nouvelle entité du fond, toutes les vues pour leur style, `icons.rs` et `assets/fonts/` (Geist et sa licence), `README.md` ; dans `client-core` : la fonction des initiales et des teintes.
-  - **Contenu** : `Theme` clair et sombre ; Geist embarquée ; fond selon T43 ; composants communs (panneau, bouton plein, bouton discret, pastille, puce, tuile d'initiales, avatar, onglets, titre en deux tons) ; toutes les vues existantes passent par le thème et ces composants, sans changer de disposition (c'est T48 à T52) ; le thème suit le choix et le système à chaud, fenêtres du partage comprises.
+  - **Contenu** : `Theme` clair et sombre ; Geist embarquée ; fond selon T43 (piste B, avec les sept consignes d'intégration de [DECISIONS.md](DECISIONS.md), dont le grain à recaler sur la maquette) ; composants communs (panneau, bouton plein, bouton discret, pastille, puce, tuile d'initiales, avatar, onglets, titre en deux tons) ; toutes les vues existantes passent par le thème et ces composants, sans changer de disposition (c'est T48 à T52) ; le thème suit le choix et le système à chaud, fenêtres du partage comprises.
   - **Sortie** : un test de `client-core` qui lit `crates/client/src/views` et échoue sur `rgb(`, `rgba(`, `hsla(`, `px(` avec un littéral ou un raccourci de taille ; tests des teintes (même nom, même teinte ; initiales d'un nom d'un mot, de deux mots, vide, avec accents) ; les mesures du fond reprises dans le client (calcul, mémoire), « non mesuré » pour ce qui ne l'est pas.
   - **Refusé si** : une vue garde une valeur en dur ; le fond se redessine au repos ; une police est lue sur le disque ; un texte devient illisible en sombre faute de couleur du thème (contrôle par relecture des couples fond/encre).
   - **Dépend de** : T43, T45.

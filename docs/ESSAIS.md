@@ -466,6 +466,18 @@ Décisions marquées « à valider par Bastien » dans [DECISIONS.md](DECISIONS.
 
 Une séance, à faire après la V1.4 complète. Rien ici n'est vérifié. Les essais de chaque tâche s'ajoutent ci-dessous au fil de la V1.4.
 
+### T43 — fond (prototype, branche `proto/v1.4`)
+
+`git switch proto/v1.4`, puis `cargo run --release -p disvoice-client --example backdrop -- --track b --theme light --size 1440x900` (`--theme dark`, `--track d` pour le repli). Rien n'est fait.
+
+| N° | Essai | Résultat |
+| --- | --- | --- |
+| T43.1 | Mac : comparer la piste B, en clair puis en sombre, à `Main.dc.html` et `MainSombre.dc.html` ouverts dans un navigateur (taches, grain, panneaux sans flou d'arrière-plan). Dire si le grain et les taches conviennent. | |
+| T43.2 | Mac : redimensionner la fenêtre à la souris pendant 10 s. Aucune saccade, aucune couture dans le grain. | |
+| T43.3 | Mac avec un écran externe : fenêtre en 2560×1440, puis la glisser d'un écran à l'autre. Le grain garde sa finesse. | |
+| T43.4 | Windows 11, échelle 100 %, 125 % et 150 % : même essai que T43.1 et T43.2. Noter une couture, un liseré ou une couleur différente. | |
+| T43.5 | Si B ne convient pas sur un système : essayer `--track d` et dire si ce repli suffit. | |
+
 ### Choix à valider (V1.4)
 
 Décisions marquées « à valider par Bastien » dans [DECISIONS.md](DECISIONS.md), section « V1.4 — choix du cadrage ». Répondre « gardé » ou « à changer » pour chacune. Rien n'est validé.

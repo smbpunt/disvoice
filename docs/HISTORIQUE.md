@@ -420,3 +420,17 @@ Règles des étapes à deux agents :
   - **Fait le 05/12/2026** : section « Recette V1.3 » de [RECETTE.md](RECETTE.md) (exigence → test pour F130 à F155 et les exigences modifiées, message du protocole 4 → test, mesures, écarts) ; déroulé d'une séance d'essais et liste « Choix à valider (V1.3) » dans [ESSAIS.md](ESSAIS.md) § 7 ; version `0.3.0-beta.1` ; README. Tous les noms de tests cités existent dans le code.
   - **Mesures** (une passe par test, détail et charge de la machine dans la recette) : audio 30 s, 0 perte sur 337 500 trames, relais 0,80 / 2,05 / 6,16 ms (médiane / p95 / max), 44,6 Mio, charge 2,78 ; avec `--screen` 60 s, 0 perte sur 675 000 trames, relais 0,39 / 1,69 / 9,58 ms, 108,3 Mio, charge 2,62. Aucun critère dépassé ; une passe ne démontre ni régression ni son absence. Non mesuré : image Docker, ports ouverts, binaire du client, mémoire et démarrage du client.
   - **Vérification** : `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --no-fail-fast` : 1 264 réussis, 0 échec, 1 ignoré (`the_viewer_memory_stays_stable_at_1440p`). Aucun essai à la main n'est fait.
+
+## V1.4 — tâches terminées
+
+### Étape 27 — Prototype du fond, traduction du cœur (2 agents)
+
+- [x] **T43** — Prototype du fond dans GPUI 0.2.2. Risque principal de F157.
+  - **Fichiers** : `crates/client/examples/backdrop.rs` (et ses modules), jetable, sur `proto/v1.4`.
+  - **Contenu** : les trois pistes du tableau, en clair et en sombre, avec les couleurs et positions de `Main.dc.html` et `MainSombre.dc.html` ; un panneau translucide et un titre en deux tons par-dessus ; mesures écrites sur la sortie standard (temps de calcul, mémoire du processus avant et après, images dessinées au repos sur 10 s, intervalles pendant un redimensionnement piloté par le programme).
+  - **Sortie** : le tableau de mesures par piste et par taille, la piste retenue, la façon de l'intégrer (API, fichiers) pour T47, une capture d'écran par thème si le système le permet.
+  - **Refusé si** : un chiffre vient d'une estimation ; le repos n'est pas mesuré ; le thème sombre manque.
+  - **Dépend de** : rien.
+  - **Reste à faire par Bastien** : comparer le rendu à la maquette et l'essayer sous Windows ([ESSAIS.md](ESSAIS.md), § 8).
+  - **Fait le 08/12/2026** : `crates/client/examples/backdrop/` sur `proto/v1.4` (commit `04248a7`, non fusionné), quatre pistes (A, B, C, et D ajoutée : taches en ombres floues), mode `--measure` qui se ferme seul. Relu par un agent indépendant. Piste B retenue ; repli « piste C » remplacé par D. Mesures, réserves et consignes pour T47 dans [DECISIONS.md](DECISIONS.md), « V1.4 — mesures du prototype ».
+  - **Non mesuré** : une vraie fenêtre de 2560×1440 (pas d'écran externe), un redimensionnement à la souris, Windows. Essais à la main dans [ESSAIS.md](ESSAIS.md) (§ 8, T43), non faits.
