@@ -461,3 +461,33 @@ Code sur la branche `proto/v1.2` (non fusionnée). Les exécutables Windows sont
 - **T42, image Docker du README** — Laissée en `0.2.0-beta.3` : l'image n'est publiée qu'au push d'un tag `vX.Y.Z`, et aucun tag n'est créé ici. Un client 0.3 (protocole 4) est refusé par ce serveur ; le README le dit. À changer dans le commit tagué `v0.3.0-beta.1`.
 - **T42, test de charge** — Machine pas tout à fait au repos (charge 2,78 et 2,62 juste avant les passes, contre 2,17 et 2,54 en V1.2). Une seule passe par test.
 - **T42, noms périmés dans les recettes V1.1 et V1.2** — `logs_tab_follows_the_growing_file` s'appelle maintenant `the_hidden_logs_view_follows_the_growing_file` (T39) et `every_key_is_unavailable` s'appelle `every_line_is_unavailable` (T36). Les anciennes recettes ne sont pas retouchées.
+
+## V1.4 — choix du cadrage
+
+Choix faits le 08/12/2026 en écrivant F156 à F189, là où `SPEC-V1.4.md` et la maquette ne disent rien ou se heurtent au protocole. **Tous sont à valider par Bastien** (liste à cocher dans [ESSAIS.md](ESSAIS.md), § 8).
+
+Retiré de la maquette, parce que le protocole ou le client ne le donne pas (le protocole ne change pas en V1.4) :
+
+- La recherche, les notifications, « Créer un serveur », « Inviter dans le serveur » et « Plus d'options ».
+- L'aperçu du dernier message et le nombre total de membres sur les cartes (`welcome` ne donne ni l'un ni l'autre) ; il reste « {n} en ligne ».
+- La durée d'un vocal (« depuis 42 min »), la capacité d'un salon (« 5 / 12 » devient « 5 »), la description d'un salon, la latence (« 32 ms ») : l'état de la liaison garde son texte actuel.
+- Les membres hors ligne (F183) : le serveur n'envoie que les connectés. `SPEC-V1.4.md` § 7 les demandait ; les afficher voudrait un message de protocole de plus.
+- Le flou d'arrière-plan des panneaux (`backdrop-filter`) : GPUI 0.2.2 n'en a pas. Les panneaux sont translucides sans flou, sur un fond déjà flou.
+
+Tranché au plus simple :
+
+- **Seuil de l'accueil calme (F171)** : aucune mention non lue et 10 non-lus au plus, tous serveurs connectés confondus.
+- **Pseudo du bonjour (F167)** : celui du premier serveur de `servers.json` (le pseudo est propre à chaque serveur) ; sans serveur, « Bienvenue. ».
+- **Dernière visite (F167)** : la date est écrite au lancement (après lecture de l'ancienne) et à la fermeture. Après un arrêt brutal, c'est donc l'heure du dernier lancement.
+- **« On parle de vous » (F170)** : une entrée par salon et non par message. Le texte d'une mention n'est connu que si elle est arrivée depuis le lancement ; avant, le serveur ne donne que des compteurs.
+- **Chiffres de l'accueil (F168)** : les quatre de la V1.3 (mentions personnelles et `@tous` à part) plus les personnes en vocal, soit cinq et non quatre.
+- **Catégories (F180)** : le panneau des salons garde les catégories du serveur, au lieu des deux groupes « Salons textuels » et « Salons vocaux » de la maquette, qui feraient perdre le rangement choisi par l'admin.
+- **Barre d'appel (F166)** : visible sur tous les écrans tant qu'on est en vocal, pour garder micro, casque et « Quitter » sous la main depuis l'accueil.
+- **Volume de la barre (F182)** : un « volume des voix » de 0 à 100 %, que le modèle multiplie par le volume de chaque utilisateur avant de l'envoyer au moteur audio. La chaîne audio ne change pas.
+- **Réglages (F161, F186)** : « Thème » et « Langue » dans un nouvel onglet « Apparence », entre « Raccourcis » et « Identité ».
+- **Tri « Activité » (F177)** : l'ordre des cartes de l'accueil (mentions, puis non-lus), pas une date de dernier message, que le client n'a pas.
+- **Favoris (F175)** : un favori reste aussi dans son dossier, comme dans la maquette.
+- **Dossiers (F176)** : supprimer un dossier ne demande pas de confirmation (rien n'est perdu) ; deux dossiers peuvent porter le même nom.
+- **Catalogues (F187)** : les textes sont des types Rust, avec une fonction par langue et un `match` exhaustif. Une clé qui manque dans une langue empêche de compiler, ce qui est plus fort que le test demandé par `SPEC-V1.4.md` § 8 ; le test, lui, cherche les textes écrits hors des catalogues. Aucune dépendance de traduction.
+- **Non traduit (F189)** : les journaux et le `resume.txt` de l'export restent en français, comme le bot et le MCP.
+- **Traduction anglaise** : écrite par les agents, à relire par Bastien.
