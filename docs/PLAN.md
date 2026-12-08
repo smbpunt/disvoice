@@ -38,7 +38,7 @@ Identité visuelle, navigation et traduction. Choix fonctionnels arrêtés : `SP
 
 ### Reprise — état au 08/12/2026
 
-Cadrage fait : exigences F156 à F189 dans [SPEC.md](SPEC.md), choix « à valider par Bastien » dans [DECISIONS.md](DECISIONS.md) (« V1.4 — choix du cadrage »). Terminées et sur `main` : T43 (prototype du fond, piste B retenue), T44 et T45 (traduction : cœur, réglages « Thème » et « Langue », vues du client, test des textes en dur) T46 (icône), T47 (thème clair et sombre, police Geist, fond, composants) et T48 (onglets « Accueil » et « Vos serveurs », « ← Accueil », barre d'appel, volume des voix). T49 (accueil) est terminée et sur `main`. En cours : T50. Ensuite : étape 32 (T51). L'écran affiché est `Screen::{Home, Servers, Server}` (`client-core/src/app/model/navigation.rs`) ; l'onglet « Vos serveurs » est une liste simple (`views/servers.rs`) que T50 remplace ; jusqu'à T51, la « vue d'appel » est le serveur du vocal affiché sur son salon vocal. Aucune valeur de style ne s'écrit dans une vue : tout vient de `crates/client/src/theme/` (`Ctx.theme`, ou `theme::current(cx)` hors des vues) et des composants de `views/widgets.rs` et `views/controls.rs` ; le test `f156_style` (`crates/client-core/tests/f156_style.rs`) lit tout `crates/client/src` et refuse une couleur, une taille ou une police en dur. Tout texte nouveau passe par `client-core/src/i18n/` (`Message::Variante(..).text(lang)`, langue dans `Ctx.lang` côté vues) ; le test `interface_texts_come_from_the_catalogs` (`crates/client-core/tests/f187_texts.rs`) refuse un texte en dur.
+Cadrage fait : exigences F156 à F189 dans [SPEC.md](SPEC.md), choix « à valider par Bastien » dans [DECISIONS.md](DECISIONS.md) (« V1.4 — choix du cadrage »). Terminées et sur `main` : T43 (prototype du fond, piste B retenue), T44 et T45 (traduction : cœur, réglages « Thème » et « Langue », vues du client, test des textes en dur) T46 (icône), T47 (thème clair et sombre, police Geist, fond, composants) et T48 (onglets « Accueil » et « Vos serveurs », « ← Accueil », barre d'appel, volume des voix). T49 (accueil) et T50 (« Vos serveurs » : favoris, dossiers, tri, glisser-déposer, `library.json`) sont terminées et sur `main`. En cours : T51. Ensuite : étape 33 (T52). Le rangement des serveurs est le type pur `Library` (`client-core/src/app/library/`), piloté par `Intent::Library` ; les menus flottants passent par `widgets::floating_menu`, les cartes cliquables par `widgets::clickable_card`. L'écran affiché est `Screen::{Home, Servers, Server}` (`client-core/src/app/model/navigation.rs`) ; l'onglet « Vos serveurs » est une liste simple (`views/servers.rs`) que T50 remplace ; jusqu'à T51, la « vue d'appel » est le serveur du vocal affiché sur son salon vocal. Aucune valeur de style ne s'écrit dans une vue : tout vient de `crates/client/src/theme/` (`Ctx.theme`, ou `theme::current(cx)` hors des vues) et des composants de `views/widgets.rs` et `views/controls.rs` ; le test `f156_style` (`crates/client-core/tests/f156_style.rs`) lit tout `crates/client/src` et refuse une couleur, une taille ou une police en dur. Tout texte nouveau passe par `client-core/src/i18n/` (`Message::Variante(..).text(lang)`, langue dans `Ctx.lang` côté vues) ; le test `interface_texts_come_from_the_catalogs` (`crates/client-core/tests/f187_texts.rs`) refuse un texte en dur.
 
 ### Architecture V1.4
 
@@ -96,15 +96,6 @@ Ceux de la V1.2 et de la V1.3 s'appliquent (sauf « un changement visuel hors de
 - Quelque chose qui se redessine en continu fenêtre au repos (fond, animation).
 - Une dépendance ajoutée sans ligne dans [DECISIONS.md](DECISIONS.md).
 - Un essai à la main, un rendu ou une mesure déclarés vérifiés sans l'avoir été : essais dans [ESSAIS.md](ESSAIS.md) § 8, chiffres « non mesuré » sinon.
-
-### Étape 31 — Accueil et Vos serveurs (2 agents)
-
-- [ ] **T50** — Vos serveurs. F173 à F179.
-  - **Fichiers** : nouveau module de rangement dans `client-core` (type `Library`, fichier `library.json`), ses intents et sa vue ; `crates/client/src/views/` : nouvelle vue de l'onglet et de ses cartes.
-  - **Contenu** : sections, cartes, étoile, dossiers (créer, renommer, couleur, replier, supprimer), tri, glisser-déposer, persistance.
-  - **Sortie** : tests purs de `Library` (chaque opération, les trois tris avec égalités, favori gardé dans son dossier, serveur retiré ou ajouté, dossier supprimé, dépôt sur une carte en ordre manuel et hors ordre manuel, nom de dossier refusé) ; `library.json` relu après relance, abîmé toléré, entrée d'un serveur inconnu ignorée.
-  - **Refusé si** : le rangement est décidé dans une vue ; quelque chose du rangement part vers un serveur ; un serveur peut se trouver dans deux dossiers.
-  - **Dépend de** : T48.
 
 ### Étape 32 — Dans un serveur (1 agent)
 

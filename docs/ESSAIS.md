@@ -569,6 +569,24 @@ Rien n'est fait.
 | T49.9 | Accueil en anglais : phrases, pluriels, heure « 9:40 PM ». | |
 | T49.10 | Écran sans serveur : « Bienvenue. » et « Ajouter un serveur ». | |
 
+### T50 — Vos serveurs
+
+Rien n'est fait.
+
+| N° | Essai | Résultat |
+| --- | --- | --- |
+| T50.1 | Onglet comparé à `Serveurs` et `ServeursSombre` : sections, cartes, phrase de résumé, fenêtre étroite. | |
+| T50.2 | Étoile : le serveur apparaît dans « Favoris » et reste dans son dossier ; gardé après relance. | |
+| T50.3 | « Nouveau dossier » : champ en saisie avec le focus ; Entrée valide, Échap abandonne, nom vide ou trop long refusé avec son message. | |
+| T50.4 | Menu « … » d'un dossier vide puis plein : il passe au-dessus des cartes et des dossiers suivants ; un clic dans le menu n'ouvre pas la carte dessous ; couleur, renommer, supprimer. | |
+| T50.5 | Glisser une carte vers un dossier, vers « Sans dossier », vers la zone qui crée un dossier ; la carte glissée ne s'éclaire pas sur elle-même. | |
+| T50.6 | Ordre manuel : déposer une carte sur une autre la place avant ; l'ordre est gardé après relance. | |
+| T50.7 | Tris « Activité », « Nom », « Ordre manuel » ; serveur hors ligne en dernier. | |
+| T50.8 | Replier un dossier, relancer : il reste replié. | |
+| T50.9 | Renommage en cours, changer d'onglet puis revenir : le champ est fermé. | |
+| T50.10 | Abîmer `library.json` à la main, relancer : rangement vide, `library.json.bak` présent. | |
+| T50.11 | Depuis l'accueil, « Voir tous vos serveurs » ouvre l'onglet ; menu du serveur (« Retirer ») toujours au-dessus des salons. | |
+
 ### Choix à valider (V1.4)
 
 Décisions marquées « à valider par Bastien » dans [DECISIONS.md](DECISIONS.md), section « V1.4 — choix du cadrage ». Répondre « gardé » ou « à changer » pour chacune. Rien n'est validé.
@@ -615,3 +633,8 @@ Décisions marquées « à valider par Bastien » dans [DECISIONS.md](DECISIONS.
 - **T49** — « Salons qui parlent » = salons vocaux occupés. Réponse :
 - **T49** — Jusqu'à 4 personnes tous les noms, au-delà 3 noms et « et n autres ». Réponse :
 - **T49** — Pas de bandeau si la date du dernier passage ne s'écrit pas. Réponse :
+- **T50** — Tri en onglets ; « Sans dossier » toujours affiché ; « Favoris » n'est pas une cible de dépôt. Réponse :
+- **T50** — Hors ordre manuel, déposer sur une carte range dans sa section sans changer l'ordre. Réponse :
+- **T50** — Renommage clos quand on quitte le champ : validé si le nom convient, abandonné sinon. Réponse :
+- **T50** — `library.json` illisible : rangement vide, copie `.bak`, pas de bandeau. Réponse :
+- **T50** — Deux dossiers peuvent porter le même nom ; couleur d'un nouveau dossier prise à tour de rôle. Réponse :
