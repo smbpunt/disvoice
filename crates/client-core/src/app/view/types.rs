@@ -14,8 +14,9 @@ use crate::servers::ServerId;
 /// Écran complet.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppView {
-    /// Serveurs ajoutés, dans l'ordre de la liste (F05) ; l'onglet « Vos
-    /// serveurs » montre, lui, [`MainView::Servers`] (F173).
+    /// Serveurs ajoutés, dans l'ordre de la liste (F05). Plus lue par
+    /// l'interface, qui montre [`MainView::Servers`] (F173) : vue gardée
+    /// pour les tests du modèle et du moteur.
     pub servers: Vec<ServerItem>,
     /// Onglet ouvert de la barre du haut ; pas de barre du haut dans un
     /// serveur (F164, F165).
@@ -135,7 +136,8 @@ pub enum ConnectionBadge {
     Offline,
 }
 
-/// Serveur ajouté, dans l'onglet « Vos serveurs ».
+/// Serveur ajouté, tel que le lisent les tests ; l'interface montre
+/// [`LibraryCard`](super::LibraryCard).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServerItem {
     /// Serveur.

@@ -38,15 +38,7 @@ pub(crate) fn label(label: ServersLabel) -> &'static str {
 
 pub(crate) fn home(label: HomeLabel) -> &'static str {
     match label {
-        HomeLabel::NoServer => "No servers",
         HomeLabel::NoServerHint => "Add a server to get started.",
-        HomeLabel::ToRead => "Unread",
-        HomeLabel::AllRead => "All caught up",
-        HomeLabel::ActiveServers => "Active servers",
-        HomeLabel::UnreadMessages => "Unread messages",
-        HomeLabel::EveryoneMentions => "@tous mentions",
-        HomeLabel::PersonalMentions => "Personal mentions",
-        HomeLabel::MostActive => "Most active servers",
     }
 }
 
@@ -88,7 +80,6 @@ pub(crate) fn text(text: &ServersText) -> String {
         ),
         ServersText::Unreachable(1) => "1 server unreachable".to_owned(),
         ServersText::Unreachable(count) => format!("{count} servers unreachable"),
-        ServersText::InVoice(count) => format!("{count} in voice"),
         ServersText::ConfirmRemoval(name) => format!(
             "Remove “{name}” from the list? You can add it again later, with the same nickname."
         ),

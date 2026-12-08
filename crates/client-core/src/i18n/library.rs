@@ -70,6 +70,8 @@ pub enum LibraryText {
     },
     /// Nombre de serveurs d'un dossier.
     FolderCount(usize),
+    /// Personnes en vocal sur un serveur (F174).
+    InVoice(usize),
 }
 
 impl LibraryText {

@@ -43,6 +43,7 @@ pub(crate) fn text(text: LibraryText) -> String {
         LibraryText::FolderCount(count) => {
             format!("{count} {}", plural(count, "server", "servers"))
         }
+        LibraryText::InVoice(count) => format!("{count} in voice"),
     }
 }
 

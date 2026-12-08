@@ -161,6 +161,8 @@ pub(crate) struct AppModel {
     /// Apparence du système ; sombre tant que l'interface ne l'a pas
     /// donnée.
     system_appearance: Appearance,
+    /// Mentions dépliées et dernière visite de l'accueil (F167, F170).
+    pub(crate) home: home::HomeMemory,
     /// Rangement de « Vos serveurs » et ce que l'onglet a en cours (F173).
     pub(crate) shelf: library::Shelf,
 }
@@ -200,6 +202,7 @@ impl AppModel {
             interface: InterfacePrefs::default(),
             system_lang: Lang::Fr,
             system_appearance: Appearance::Dark,
+            home: home::HomeMemory::default(),
             shelf: library::Shelf::default(),
         }
     }
@@ -340,13 +343,11 @@ impl AppModel {
             Intent::Admin(action) => self.admin(action, states),
             Intent::Moderate(action) => self.moderate(action, states),
             Intent::Share(action) => self.share_intent(action, states),
+            Intent::OpenHomeChannel(id, channel) => self.open_home_channel(id, channel, states),
+            Intent::JoinFromHome(id, channel) => self.join_from_home(id, channel, states),
+            Intent::ShowAllMentions => self.show_all_mentions(),
             Intent::Library(action) => self.library_intent(action),
         }
-    }
-
-    fn open_add_server(&mut self) -> Vec<Command> {
-        self.form = Some(AddServerForm::new(&mut self.revisions));
-        Vec::new()
     }
 
     /// Après une action ou un événement : si le canal affiché a changé, son

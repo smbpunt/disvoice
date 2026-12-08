@@ -15,7 +15,7 @@ use gpui::{
 };
 
 use super::super::Ctx;
-use super::super::widgets::{badge_color, card_surface, monogram_tile, status_dot};
+use super::super::widgets::{badge_color, card_surface, clickable_card, monogram_tile, status_dot};
 use crate::icons;
 use crate::theme;
 use crate::tooltip::Tooltip;
@@ -53,22 +53,20 @@ impl Render for DraggedCard {
 /// Carte montrée dans `section`.
 pub(super) fn render(card: &LibraryCard, section: Section, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
-    let (hover, accent) = (t.color.border_strong, t.color.accent);
+    let accent = t.color.accent;
     let dragged = DraggedCard {
         server: card.server,
         name: card.name.clone(),
         monogram: card.monogram.clone(),
     };
     let server = card.server;
-    let surface = card_surface(t)
-        .id(SharedString::from(format!("library-{section:?}-{server}")))
+    let id = SharedString::from(format!("library-{section:?}-{server}"));
+    let surface = clickable_card(id, t)
         .flex()
         .items_center()
         .gap(t.space.xl)
         .p(t.space.xl)
         .w(t.size.library_card)
-        .cursor_pointer()
-        .hover(move |style| style.border_color(hover))
         // Sous la carte, le panneau de sa section n'est pas survolé : il ne
         // prend pas la bordure d'un dépôt en même temps qu'elle.
         .block_mouse_except_scroll()

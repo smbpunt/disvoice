@@ -7,7 +7,7 @@ use super::super::model::{AppModel, Slot};
 use super::super::monogram::{Monogram, Tint};
 use super::super::states::ServerStates;
 use super::{ConnectionBadge, FieldView, field_view, server_items};
-use crate::i18n::{ConnectionText, Lang, LibraryLabel, LibraryText, ServersText};
+use crate::i18n::{ConnectionText, Lang, LibraryLabel, LibraryText};
 use crate::servers::ServerId;
 use crate::state::ServerState;
 
@@ -182,7 +182,7 @@ fn card(
         in_voice: online
             .map(home::in_voice)
             .filter(|count| *count > 0)
-            .map(|count| ServersText::InVoice(count).text(lang)),
+            .map(|count| LibraryText::InVoice(count).text(lang)),
         favorite: library.is_favorite(&entry.address),
     }
 }

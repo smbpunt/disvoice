@@ -1,38 +1,28 @@
-//! Accueil (F150, F151, F153) : récap « À lire », serveurs injoignables et
-//! cartes des « Serveurs les plus actifs ». Tout est calculé par
-//! `client-core` ; cette vue ne fait que dessiner. Les réglages sont dans
-//! la barre du haut, le vocal dans la barre d'appel (F164, F166).
+//! Accueil (F167 à F171) : bonjour et dernière visite, puis l'accueil
+//! ordinaire (bande de chiffres, cartes, « On parle de vous ») ou calme
+//! (`home_calm`). Tout est calculé par `client-core` ; cette vue ne fait
+//! que dessiner. Les réglages sont dans la barre du haut, le vocal dans la
+//! barre d'appel (F164, F166).
 
-use disvoice_client_core::app::{HomeCardView, HomeView, Intent, ReadingView};
-use disvoice_client_core::i18n::HomeLabel;
+use disvoice_client_core::app::{BusyHomeView, FigureView, HomePage, HomeView};
+use disvoice_client_core::i18n::WelcomeLabel;
 use gpui::{
-    Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
+    Div, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, div,
 };
 
-use super::Ctx;
-use super::widgets::{caption, card_surface, heading, panel};
+use super::widgets::{caption, card_surface, panel, two_tone};
+use super::{Ctx, home_calm, home_cards};
 use crate::theme::Theme;
 
-/// Écran d'accueil, quand au moins un serveur est ajouté : récap et
-/// cartes, centrés et défilants.
+/// Écran d'accueil, quand au moins un serveur est ajouté : centré et
+/// défilant.
 pub(crate) fn render(home: &HomeView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
-    let column = div()
-        .flex()
-        .flex_col()
-        .gap(t.space.x2l)
-        .w_full()
-        .max_w(t.size.page)
-        .child(heading(HomeLabel::ToRead.text(ctx.lang), t))
-        .child(reading(home.reading, ctx))
-        .children(home.unreachable.as_ref().map(|text| {
-            div()
-                .text_size(t.text.sm)
-                .text_color(t.color.muted)
-                .child(SharedString::from(text.clone()))
-        }))
-        .children(cards(&home.cards, ctx));
+    let body = match &home.page {
+        HomePage::Busy(busy) => busy_page(home, busy, ctx),
+        HomePage::Calm(calm) => home_calm::render(home, calm, ctx),
+    };
     panel(t).flex().flex_1().min_w_0().h_full().child(
         div()
             .id("home-page")
@@ -42,146 +32,124 @@ pub(crate) fn render(home: &HomeView, ctx: &Ctx) -> Div {
             .size_full()
             .p(t.space.x5l)
             .overflow_y_scroll()
-            .child(column),
-    )
-}
-
-/// Récap « À lire » (F151) : quatre chiffres, ou « Tout est lu ».
-fn reading(reading: ReadingView, ctx: &Ctx) -> Div {
-    let (t, lang) = (ctx.theme, ctx.lang);
-    match reading {
-        ReadingView::AllRead => div()
-            .text_color(t.color.muted)
-            .child(HomeLabel::AllRead.text(lang)),
-        ReadingView::Figures {
-            active_servers,
-            unread,
-            everyone_mentions,
-            personal_mentions,
-        } => div()
-            .flex()
-            .gap(t.space.xl)
-            .child(figure(
-                active_servers,
-                HomeLabel::ActiveServers.text(lang),
-                t,
-            ))
-            .child(figure(unread, HomeLabel::UnreadMessages.text(lang), t))
-            .child(figure(
-                everyone_mentions,
-                HomeLabel::EveryoneMentions.text(lang),
-                t,
-            ))
-            .child(figure(
-                personal_mentions,
-                HomeLabel::PersonalMentions.text(lang),
-                t,
-            )),
-    }
-}
-
-/// Un chiffre du récap, avec son libellé.
-fn figure(value: u64, label: &'static str, t: &Theme) -> Div {
-    card_surface(t)
-        .flex()
-        .flex_col()
-        .flex_1()
-        .gap(t.space.xs)
-        .p(t.space.x2l)
-        .child(
-            div()
-                .text_size(t.text.title)
-                .font_weight(t.weight.semibold)
-                .text_color(t.color.text)
-                .child(SharedString::from(value.to_string())),
-        )
-        .child(caption(label, t))
-}
-
-/// « Serveurs les plus actifs » (F153), s'il y en a.
-fn cards(cards: &[HomeCardView], ctx: &Ctx) -> Option<Div> {
-    let t = ctx.theme;
-    if cards.is_empty() {
-        return None;
-    }
-    Some(
-        div()
-            .flex()
-            .flex_col()
-            .gap(t.space.md)
-            .mt(t.space.x2l)
             .child(
-                div()
-                    .text_size(t.text.lg)
-                    .font_weight(t.weight.semibold)
-                    .text_color(t.color.text)
-                    .child(HomeLabel::MostActive.text(ctx.lang)),
-            )
-            .children(cards.iter().map(|card| card_view(card, ctx))),
+                body.flex()
+                    .flex_col()
+                    .gap(t.space.x5l)
+                    .w_full()
+                    .max_w(t.size.home_page),
+            ),
     )
 }
 
-/// Carte d'un serveur : nom, non-lus, mentions, présence en vocal ; un
-/// clic l'ouvre (F153).
-fn card_view(card: &HomeCardView, ctx: &Ctx) -> impl IntoElement {
+/// Accueil ordinaire : bonjour, chiffres, cartes et mentions.
+fn busy_page(home: &HomeView, busy: &BusyHomeView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
-    let hover = t.color.border_strong;
-    card_surface(t)
-        .id(SharedString::from(format!("home-card-{}", card.server)))
-        .flex()
-        .flex_col()
-        .gap(t.space.md)
-        .p(t.space.x2l)
-        .cursor_pointer()
-        .hover(move |style| style.border_color(hover))
+    let greeting = greeting(
+        home,
+        busy.title.clone(),
+        WelcomeLabel::WhatAwaits.text(ctx.lang).into(),
+        t.color.accent,
+        ctx,
+    );
+    div()
+        .child(greeting)
+        .child(figures(&busy.figures, ctx))
         .child(
             div()
                 .flex()
-                .justify_between()
-                .child(
-                    div()
-                        .font_weight(t.weight.semibold)
-                        .text_color(t.color.text)
-                        .child(SharedString::from(card.name.clone())),
-                )
-                .children(card.in_voice.as_ref().map(|text| {
-                    div()
-                        .text_size(t.text.sm)
-                        .text_color(t.color.online_text)
-                        .child(SharedString::from(text.clone()))
-                })),
+                .flex_wrap()
+                .items_start()
+                .gap(t.space.x4l)
+                .child(home_cards::servers(&busy.cards, ctx))
+                .children(home_cards::mentions(busy, ctx)),
         )
-        .child(
-            div()
-                .flex()
-                .gap(t.space.x2l)
-                .child(card_figure(card.unread, HomeLabel::UnreadMessages, ctx))
-                .child(card_figure(
-                    card.personal_mentions,
-                    HomeLabel::PersonalMentions,
-                    ctx,
-                ))
-                .child(card_figure(
-                    card.everyone_mentions,
-                    HomeLabel::EveryoneMentions,
-                    ctx,
-                )),
-        )
-        .on_click(ctx.intents.on_click(Intent::OpenHomeCard(card.server)))
 }
 
-/// Chiffre d'une carte : « 3 Messages non lus ».
-fn card_figure(value: u64, label: HomeLabel, ctx: &Ctx) -> Div {
+/// Bonjour en deux tons, centré, sous la dernière visite marquée d'un
+/// point de couleur `dot`, et la ligne des serveurs injoignables.
+pub(crate) fn greeting(
+    home: &HomeView,
+    title: String,
+    second: SharedString,
+    dot: Hsla,
+    ctx: &Ctx,
+) -> Div {
     let t = ctx.theme;
     div()
         .flex()
-        .gap(t.space.xs)
-        .text_size(t.text.sm)
-        .child(
-            div()
-                .font_weight(t.weight.semibold)
-                .text_color(t.color.text)
-                .child(SharedString::from(value.to_string())),
+        .flex_col()
+        .items_center()
+        .gap(t.space.x3l)
+        .text_center()
+        .children(
+            home.last_visit
+                .as_ref()
+                .map(|text| last_visit(text, dot, t)),
         )
-        .child(div().text_color(t.color.muted).child(label.text(ctx.lang)))
+        .child(two_tone(title, second, t.text.display, t).items_center())
+        .children(
+            home.unreachable
+                .as_ref()
+                .map(|text| caption(text.clone(), t)),
+        )
+}
+
+/// « Depuis votre dernier passage · {jour}, {heure} », en pastille.
+fn last_visit(text: &str, dot: Hsla, t: &Theme) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(t.space.md)
+        .px(t.space.x2l)
+        .py(t.space.md)
+        .rounded_full()
+        .border(t.size.border)
+        .border_color(t.color.border)
+        .bg(t.color.card)
+        .text_size(t.text.md)
+        .text_color(t.color.secondary)
+        .child(dot_mark(dot, t))
+        .child(SharedString::from(text.to_owned()))
+}
+
+/// Petit point de couleur devant un texte.
+pub(crate) fn dot_mark(color: Hsla, t: &Theme) -> Div {
+    div().flex_none().size(t.space.md).rounded_full().bg(color)
+}
+
+/// Bande des cinq chiffres (F168) ; les mentions de votre nom en corail
+/// quand il y en a.
+fn figures(figures: &[FigureView], ctx: &Ctx) -> impl IntoElement {
+    let t = ctx.theme;
+    card_surface(t)
+        .flex()
+        .flex_wrap()
+        .children(figures.iter().map(|figure| {
+            let color = if figure.alert {
+                t.color.accent_text
+            } else {
+                t.color.text
+            };
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .gap(t.space.sm)
+                .px(t.space.x4l)
+                .py(t.space.x4l)
+                .child(
+                    div()
+                        .text_size(t.text.figure)
+                        .font_weight(t.weight.semibold)
+                        .text_color(color)
+                        .child(SharedString::from(figure.value.to_string())),
+                )
+                .child(
+                    div()
+                        .text_size(t.text.lg)
+                        .text_color(t.color.secondary)
+                        .child(WelcomeLabel::Figure(figure.figure).text(ctx.lang)),
+                )
+        }))
 }

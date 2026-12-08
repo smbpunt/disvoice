@@ -28,3 +28,5 @@ pub(super) mod settings;
 pub(super) mod share;
 #[cfg(feature = "share")]
 pub(super) mod voice;
+#[cfg(feature = "share")]
+pub(super) mod welcome;

@@ -7,6 +7,9 @@ mod appearance;
 mod channels;
 mod chat;
 mod home;
+mod home_busy;
+mod home_calm;
+mod home_types;
 mod library;
 mod mentions;
 mod modal;
@@ -25,7 +28,10 @@ mod voice_types;
 
 pub use about::{AboutView, ExportStatus, ExportView, LogsView};
 pub use appearance::{AppearanceOption, AppearanceView};
-pub use home::{HomeCardView, HomeView, ReadingView};
+pub use home_types::{
+    BusyHomeView, CalmHomeView, CardVoiceView, FigureView, HomeCardView, HomeFigure, HomePage,
+    HomeView, LiveRoomView, MentionEntryView, MentionMessageView, ServerChipView,
+};
 pub use library::{FolderView, LibraryCard, LibraryView, RenamingView};
 pub use modal_types::{
     AddServerView, FingerprintView, InviteView, ModalView, PasswordView, RemoveServerView,

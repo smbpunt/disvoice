@@ -32,22 +32,13 @@ impl AppModel {
     /// Onglet « Accueil » ou « ← Accueil » (F164, F165).
     pub(super) fn open_home(&mut self) -> Vec<Command> {
         self.screen = Screen::Home;
+        self.home.expanded = false;
         Vec::new()
     }
 
     /// Onglet « Vos serveurs » (F164).
     pub(super) fn open_servers(&mut self) -> Vec<Command> {
         self.screen = Screen::Servers;
-        Vec::new()
-    }
-
-    /// Ouvre ou ferme le menu sur le nom du serveur affiché, une fois son
-    /// état connu (F65).
-    pub(super) fn toggle_server_menu(&mut self, states: &dyn ServerStates) -> Vec<Command> {
-        self.server_menu = match self.server_menu {
-            Some(_) => None,
-            None => self.selected().filter(|id| states.state(*id).is_some()),
-        };
         Vec::new()
     }
 
