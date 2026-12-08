@@ -587,6 +587,23 @@ Rien n'est fait.
 | T50.10 | Abîmer `library.json` à la main, relancer : rangement vide, `library.json.bak` présent. | |
 | T50.11 | Depuis l'accueil, « Voir tous vos serveurs » ouvre l'onglet ; menu du serveur (« Retirer ») toujours au-dessus des salons. | |
 
+### T51 — dans un serveur
+
+Rien n'est fait.
+
+| N° | Essai | Résultat |
+| --- | --- | --- |
+| T51.1 | Serveur en appel comparé à `Appel` et `AppelSombre` : panneau des salons, vue d'appel, colonne des membres, barre d'appel. | |
+| T51.2 | Vue d'appel à deux machines : anneau corail sur celui qui parle ; pictogramme et état pour un micro coupé, un casque coupé, « Coupé par un admin », « Partage son écran ». | |
+| T51.3 | Cliquer un salon textuel pendant l'appel : son chat s'ouvre, l'appel continue, la barre d'appel nomme le salon ; cliquer le salon vocal ramène la vue d'appel. | |
+| T51.4 | Bouton du chat du salon vocal depuis la vue d'appel, puis retour par le salon vocal et par la barre d'appel. | |
+| T51.5 | Quitter le vocal depuis la vue d'appel après des messages reçus dans son chat : le chat s'affiche et n'a plus de non-lus. | |
+| T51.6 | Être déplacé par un admin pendant la vue d'appel : la vue d'appel montre le nouveau salon. | |
+| T51.7 | Colonne des membres : « En ligne · n », « En vocal · {salon} », clic sur un membre pour sa fiche ; elle disparaît quand un partage est regardé à droite et revient ensuite. | |
+| T51.8 | Menu du serveur (F65) et fiche utilisateur (modération comprise) depuis la vue d'appel. | |
+| T51.9 | Serveur avec catégories, salons hors catégorie et catégorie vide : rien ne manque. | |
+| T51.10 | Fenêtre étroite : le centre reste utilisable. | |
+
 ### Choix à valider (V1.4)
 
 Décisions marquées « à valider par Bastien » dans [DECISIONS.md](DECISIONS.md), section « V1.4 — choix du cadrage ». Répondre « gardé » ou « à changer » pour chacune. Rien n'est validé.
@@ -638,3 +655,7 @@ Décisions marquées « à valider par Bastien » dans [DECISIONS.md](DECISIONS.
 - **T50** — Renommage clos quand on quitte le champ : validé si le nom convient, abandonné sinon. Réponse :
 - **T50** — `library.json` illisible : rangement vide, copie `.bak`, pas de bandeau. Réponse :
 - **T50** — Deux dossiers peuvent porter le même nom ; couleur d'un nouveau dossier prise à tour de rôle. Réponse :
+- **T51** — État sous un avatar, un seul : admin, casque, micro, partage, parle, vous, écoute. Réponse :
+- **T51** — Le chat du salon vocal n'est pas marqué lu tant que la vue d'appel le cache. Réponse :
+- **T51** — Colonne des membres cachée pendant qu'un partage est regardé à droite. Réponse :
+- **T51** — Participants listés sous chaque salon vocal ; pas de nombre sur un salon vocal vide. Réponse :
