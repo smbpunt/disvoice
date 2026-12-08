@@ -7,6 +7,7 @@ use disvoice_protocol::{ChannelKind, ServerMute, UserId};
 
 use super::super::intent::{Intent, Moderation};
 use super::super::model::can_moderate;
+use crate::i18n::{Lang, VoiceLabel, VoiceText};
 use crate::state::ServerState;
 
 /// Action du menu de modération.
@@ -32,18 +33,18 @@ pub struct ModerationView {
 
 /// Menu de `user` vu par l'utilisateur de `state` ; `None` pour un membre
 /// ou sur soi-même.
-pub(super) fn menu(state: &ServerState, user: UserId) -> Option<ModerationView> {
+pub(super) fn menu(state: &ServerState, user: UserId, lang: Lang) -> Option<ModerationView> {
     if !can_moderate(state, user) {
         return None;
     }
     let mute = if state.is_server_muted(user) {
         action(
-            "Rétablir son micro",
+            VoiceLabel::ServerUnmute.text(lang),
             Moderation::ServerMute(user, ServerMute::Unmuted),
         )
     } else {
         action(
-            "Couper son micro",
+            VoiceLabel::ServerMute.text(lang),
             Moderation::ServerMute(user, ServerMute::Muted),
         )
     };
@@ -55,12 +56,17 @@ pub(super) fn menu(state: &ServerState, user: UserId) -> Option<ModerationView> 
         .filter(|channel| current.is_some_and(|current| current != channel.id))
         .map(|channel| {
             action(
-                &format!("Déplacer vers « {} »", channel.name),
+                &VoiceText::MoveTo(channel.name.to_string()).text(lang),
                 Moderation::Move(user, channel.id),
             )
         })
         .collect();
-    let remove = current.map(|_| action("Sortir du vocal", Moderation::RemoveFromVoice(user)));
+    let remove = current.map(|_| {
+        action(
+            VoiceLabel::RemoveFromVoice.text(lang),
+            Moderation::RemoveFromVoice(user),
+        )
+    });
     Some(ModerationView {
         mute,
         moves,

@@ -10,6 +10,7 @@ use super::super::debug_export::{ExportRequest, ServerLine};
 use super::super::describe;
 use super::super::panels::settings::ExportState;
 use super::AppModel;
+use crate::i18n::{SettingsText, Translated};
 
 /// Nombre de clics rapprochés sur la version qui ouvre les journaux (F149).
 const REVEAL_CLICKS: usize = 3;
@@ -58,7 +59,9 @@ impl AppModel {
         if let Some(settings) = self.settings_mut() {
             settings.export = match result {
                 Ok(path) => ExportState::Written(path),
-                Err(error) => ExportState::Failed(format!("Export impossible : {error}")),
+                Err(error) => ExportState::Failed(Translated::new(|lang| {
+                    SettingsText::ExportFailed(error.clone()).text(lang)
+                })),
             };
         }
     }

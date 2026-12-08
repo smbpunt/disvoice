@@ -7,7 +7,8 @@ use std::collections::BTreeMap;
 use disvoice_protocol::UserId;
 use serde::{Deserialize, Serialize};
 
-use super::AudioError;
+use super::{AudioError, BoundedSetting};
+use crate::i18n::{AudioLabel, Lang};
 
 /// Gain du micro en décibels (F23), de -20 à +20 dB, 0 par défaut.
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Default, Serialize, Deserialize)]
@@ -25,7 +26,7 @@ impl MicGain {
         if (Self::MIN_DB..=Self::MAX_DB).contains(&db) {
             Ok(Self(db))
         } else {
-            Err(AudioError::OutOfRange("gain du micro"))
+            Err(AudioError::OutOfRange(BoundedSetting::MicGain))
         }
     }
 
@@ -70,7 +71,7 @@ impl VoiceThreshold {
         if (Self::MIN_DBFS..=Self::MAX_DBFS).contains(&dbfs) {
             Ok(Self(dbfs))
         } else {
-            Err(AudioError::OutOfRange("seuil d'activation vocale"))
+            Err(AudioError::OutOfRange(BoundedSetting::VoiceThreshold))
         }
     }
 
@@ -116,7 +117,7 @@ impl UserVolume {
         if percent <= Self::MAX_PERCENT {
             Ok(Self(percent))
         } else {
-            Err(AudioError::OutOfRange("volume d'un utilisateur"))
+            Err(AudioError::OutOfRange(BoundedSetting::UserVolume))
         }
     }
 
@@ -165,7 +166,7 @@ impl CueVolume {
         if percent <= Self::MAX_PERCENT {
             Ok(Self(percent))
         } else {
-            Err(AudioError::OutOfRange("volume des sons d'interface"))
+            Err(AudioError::OutOfRange(BoundedSetting::CueVolume))
         }
     }
 
@@ -228,12 +229,15 @@ impl Activation {
     /// Les deux modes, dans l'ordre d'affichage.
     pub const ALL: [Activation; 2] = [Activation::Voice, Activation::PushToTalk];
 
-    /// Libellé du mode.
+    /// Libellé du mode en français (export de débogage, F189) ;
+    /// l'interface prend [`Self::text`].
     pub fn label(self) -> &'static str {
-        match self {
-            Self::Voice => "Activation vocale",
-            Self::PushToTalk => "Push-to-talk",
-        }
+        self.text(Lang::Fr)
+    }
+
+    /// Libellé du mode dans la langue de l'interface.
+    pub fn text(self, lang: Lang) -> &'static str {
+        AudioLabel::Activation(self).text(lang)
     }
 }
 
@@ -271,25 +275,31 @@ impl NoiseReduction {
     pub const AVAILABLE: &'static [NoiseReduction] =
         &[NoiseReduction::Off, NoiseReduction::Standard];
 
-    /// Libellé du niveau.
+    /// Libellé du niveau en français (export de débogage, F189) ;
+    /// l'interface prend [`Self::text`].
     pub fn label(self) -> &'static str {
-        match self {
-            Self::Off => "Désactivée",
-            Self::Standard => "Standard",
-            #[cfg(feature = "deepfilter")]
-            Self::Advanced => "Avancée",
-        }
+        self.text(Lang::Fr)
+    }
+
+    /// Libellé du niveau dans la langue de l'interface.
+    pub fn text(self, lang: Lang) -> &'static str {
+        AudioLabel::Noise(self).text(lang)
     }
 
     /// Mise en garde à afficher sous les niveaux quand celui-ci est
-    /// proposé (F126 : « Avancée » peut ajouter de la latence).
+    /// proposé (F126 : « Avancée » peut ajouter de la latence), en
+    /// français ; l'interface prend [`Self::caveat_text`].
     pub fn caveat(self) -> Option<&'static str> {
+        self.caveat_text(Lang::Fr)
+    }
+
+    /// Mise en garde dans la langue de l'interface.
+    #[cfg_attr(not(feature = "deepfilter"), allow(unused_variables))]
+    pub fn caveat_text(self, lang: Lang) -> Option<&'static str> {
         match self {
             Self::Off | Self::Standard => None,
             #[cfg(feature = "deepfilter")]
-            Self::Advanced => {
-                Some("« Avancée » filtre mieux les bruits, mais peut ajouter de la latence.")
-            }
+            Self::Advanced => Some(AudioLabel::AdvancedCaveat.text(lang)),
         }
     }
 }

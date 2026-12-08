@@ -6,9 +6,9 @@ use disvoice_protocol::{ChannelId, ChannelKind, ClientMessage, MessageId, Role};
 
 use super::super::command::{Command, Purpose};
 use super::super::composer::Outgoing;
-use super::super::describe;
 use super::super::states::ServerStates;
 use super::{AppModel, Slot};
+use crate::i18n::{ChatText, ConnectionText, Translated};
 use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
 
@@ -108,7 +108,7 @@ impl AppModel {
         };
         let connected = self.slot(server).is_some_and(Slot::is_online);
         if !connected || states.state(server).is_none() {
-            self.notice = Some("Pas connecté : le message attend dans la zone d'écriture".into());
+            self.notice = Some(Translated::new(|lang| ChatText::NotConnected.text(lang)));
             return Vec::new();
         }
         let (message, purpose) = match self.composer.take(&mut self.revisions) {
@@ -186,34 +186,36 @@ impl AppModel {
         purpose: Purpose,
         error: &RequestError,
     ) {
-        let reason = describe::request_error(error, self.zone);
-        let notice = match purpose {
+        let failed: fn(String) -> ChatText = match purpose {
             Purpose::Share(why) => {
                 // Refus du partage : passés par `request_answered`.
-                tracing::debug!("requête du partage refusée ({why:?}) : {reason}");
+                tracing::debug!("requête du partage refusée ({why:?}) : {error}");
                 return;
             }
             Purpose::Speaking => {
-                tracing::debug!("début ou fin de parole non annoncé : {reason}");
+                tracing::debug!("début ou fin de parole non annoncé : {error}");
                 return;
             }
-            Purpose::Admin(label) => return self.admin_failed(label, reason),
+            Purpose::Admin(action) => return self.admin_failed(action, error),
             Purpose::Token => return self.token_failed(error),
             Purpose::Send(body) => {
                 self.composer.restore(&body, &mut self.revisions);
-                format!("Message non envoyé : {reason}")
+                ChatText::SendFailed
             }
-            Purpose::Edit => format!("Modification impossible : {reason}"),
-            Purpose::Delete => format!("Suppression impossible : {reason}"),
+            Purpose::Edit => ChatText::EditFailed,
+            Purpose::Delete => ChatText::DeleteFailed,
             Purpose::History(channel) => {
                 if let Some(slot) = self.slot_mut(server) {
                     slot.loading.remove(&channel);
                     slot.fetched.remove(&channel);
                 }
-                format!("Historique indisponible : {reason}")
+                ChatText::HistoryFailed
             }
         };
-        self.notice = Some(notice);
+        let zone = self.zone;
+        self.notice = Some(Translated::new(|lang| {
+            failed(ConnectionText::Request(error.clone(), zone).text(lang)).text(lang)
+        }));
     }
 }
 

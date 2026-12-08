@@ -26,7 +26,10 @@ fn identity_view(view: &AppView) -> Option<&IdentityView> {
     match &view.modal {
         Some(ModalView::Settings(settings)) => match &**settings {
             SettingsView::Identity(identity) => Some(identity),
-            SettingsView::Audio(_) | SettingsView::Shortcuts(_) | SettingsView::About(_) => None,
+            SettingsView::Audio(_)
+            | SettingsView::Shortcuts(_)
+            | SettingsView::Appearance(_)
+            | SettingsView::About(_) => None,
         },
         _ => None,
     }

@@ -1,0 +1,39 @@
+//! Bandeaux des actions d'un admin, en anglais.
+
+use disvoice_protocol::BanExpiry;
+
+use crate::i18n::Lang;
+use crate::i18n::alerts::AlertText;
+
+pub(crate) fn text(text: &AlertText) -> String {
+    match text {
+        AlertText::Kicked(server) => format!("An admin on “{server}” kicked you from the server"),
+        AlertText::Banned(server, BanExpiry::Permanent, _) => {
+            format!("An admin on “{server}” banned you permanently")
+        }
+        AlertText::Banned(server, BanExpiry::Until { at }, zone) => format!(
+            "An admin on “{server}” banned you until {}",
+            zone.format_in(*at, Lang::En)
+        ),
+        AlertText::Moved { server, channel } => {
+            format!("An admin on “{server}” moved you to “{channel}”")
+        }
+        AlertText::Removed(server) => {
+            format!("An admin on “{server}” removed you from the voice channel")
+        }
+        AlertText::Restricted { server, channel } => format!(
+            "The channel “{channel}” of “{server}” is now reserved for admins: you were removed from voice"
+        ),
+        AlertText::Muted(server) => {
+            format!("An admin on “{server}” muted your mic: only an admin can unmute it")
+        }
+        AlertText::Unmuted(server) => format!("An admin on “{server}” unmuted your mic"),
+        AlertText::ShareStopped(server) => {
+            format!("An admin on “{server}” stopped your screen share")
+        }
+        AlertText::Promoted(server) => format!("An admin on “{server}” made you an admin"),
+        AlertText::Demoted(server) => {
+            format!("An admin on “{server}” removed your admin role")
+        }
+    }
+}

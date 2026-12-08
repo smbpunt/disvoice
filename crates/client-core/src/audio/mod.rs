@@ -83,12 +83,33 @@ pub(crate) const BLOCK_SAMPLES: usize = 480;
 /// Échantillons d'une trame Opus de 20 ms.
 pub(crate) const FRAME_SAMPLES: usize = SAMPLES_PER_FRAME as usize;
 
+/// Réglage audio borné, nommé quand une valeur sort de ses bornes ; son
+/// nom, en français, est celui des journaux.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum BoundedSetting {
+    /// Gain du micro.
+    #[error("gain du micro")]
+    MicGain,
+    /// Seuil d'activation vocale.
+    #[error("seuil d'activation vocale")]
+    VoiceThreshold,
+    /// Volume d'un utilisateur.
+    #[error("volume d'un utilisateur")]
+    UserVolume,
+    /// Volume des sons d'interface.
+    #[error("volume des sons d'interface")]
+    CueVolume,
+    /// Débit Opus.
+    #[error("débit")]
+    Bitrate,
+}
+
 /// Erreur de la chaîne audio.
 #[derive(Debug, thiserror::Error)]
 pub enum AudioError {
     /// Réglage hors de ses bornes.
     #[error("valeur hors bornes : {0}")]
-    OutOfRange(&'static str),
+    OutOfRange(BoundedSetting),
     /// Périphérique demandé absent.
     #[error("périphérique audio introuvable : {0}")]
     UnknownDevice(String),

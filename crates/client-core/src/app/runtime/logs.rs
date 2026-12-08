@@ -12,6 +12,7 @@ use super::Engine;
 use super::execute::blocking;
 use crate::app::debug_export::{self, ExportRequest, Report};
 use crate::audio::{Devices, list_devices};
+use crate::i18n::SettingsText;
 use crate::logs::{LogTail, log_file, log_files};
 
 impl Engine {
@@ -30,13 +31,17 @@ impl Engine {
         match read {
             Ok((tail, lines)) => {
                 self.log_tail = Some(tail);
+                let lang = self.model.lang();
                 self.model.logs_read(
-                    lines.map_err(|error| format!("Fichier des journaux illisible : {error}")),
+                    lines.map_err(|error| {
+                        SettingsText::LogsUnreadable(error.to_string()).text(lang)
+                    }),
                 );
             }
-            Err(error) => self
-                .model
-                .logs_read(Err(format!("Lecture des journaux interrompue : {error}"))),
+            Err(error) => {
+                let text = SettingsText::LogsInterrupted(error.to_string());
+                self.model.logs_read(Err(text.text(self.model.lang())));
+            }
         }
     }
 

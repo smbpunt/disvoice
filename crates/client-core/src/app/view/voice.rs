@@ -12,6 +12,7 @@ use super::{
     VoiceLinkView,
 };
 use crate::audio::MuteState;
+use crate::i18n::{Lang, VoiceLabel, VoiceText};
 use crate::servers::{ConnectionStatus, VoiceStatus};
 use crate::state::ServerState;
 
@@ -20,9 +21,13 @@ pub(super) fn bar(model: &AppModel, states: &dyn ServerStates) -> Option<VoiceBa
     let (server, channel) = states.active_voice()?;
     let slot = model.slot(server)?;
     let state = states.state(server);
+    let lang = model.lang();
     let channel_name = state
         .and_then(|state| state.channels().iter().find(|c| c.id == channel))
-        .map_or_else(|| "canal vocal".to_owned(), |c| c.name.to_string());
+        .map_or_else(
+            || VoiceLabel::UnnamedChannel.text(lang).to_owned(),
+            |c| c.name.to_string(),
+        );
     let server_name = super::sidebar::name(slot, state);
     let reconnecting = matches!(slot.status, ConnectionStatus::Reconnecting { .. });
     let link = if reconnecting {
@@ -30,18 +35,16 @@ pub(super) fn bar(model: &AppModel, states: &dyn ServerStates) -> Option<VoiceBa
     } else {
         link(model.voice_links.get(&server), channel)
     };
-    let status = match link {
-        VoiceLinkView::Connecting => "Connexion au vocal…",
-        VoiceLinkView::Connected => "Vocal connecté",
-        VoiceLinkView::Reconnecting => "Reconnexion au vocal…",
-        VoiceLinkView::Unreachable => "Audio injoignable : vérifiez l'adresse audio du serveur",
+    let place = VoiceText::Place {
+        channel: channel_name,
+        server: server_name,
     };
     Some(VoiceBarView {
         server,
         channel,
-        place: format!("{channel_name} / {server_name}"),
+        place: place.text(lang),
         link,
-        status: status.to_owned(),
+        status: VoiceLabel::Link(link).text(lang).to_owned(),
     })
 }
 
@@ -65,23 +68,19 @@ fn link(status: Option<&VoiceStatus>, channel: ChannelId) -> VoiceLinkView {
 pub(super) fn controls(model: &AppModel, states: &dyn ServerStates) -> ControlsView {
     let mute = model.prefs.audio.mute;
     let server_muted = server_muted(states);
-    let (mic_hint, deafen_hint) = match mute {
-        MuteState::Open => ("Couper le micro", "Couper le casque"),
-        MuteState::MicMuted => ("Rouvrir le micro", "Couper le casque"),
-        MuteState::Deafened => ("Rouvrir le micro et le casque", "Rouvrir le casque"),
-    };
+    let lang = model.lang();
     let mic_hint = if server_muted {
-        "Micro coupé par un admin"
+        VoiceLabel::MicMutedByAdmin
     } else {
-        mic_hint
+        VoiceLabel::MicHint(mute)
     };
     let (mic_icon, deafen_icon) = control_icons(mute, server_muted);
     ControlsView {
         mic_muted: !mute.transmits() || server_muted,
         server_muted,
         deafened: !mute.plays(),
-        mic_hint: mic_hint.to_owned(),
-        deafen_hint: deafen_hint.to_owned(),
+        mic_hint: mic_hint.text(lang).to_owned(),
+        deafen_hint: VoiceLabel::DeafenHint(mute).text(lang).to_owned(),
         mic_icon,
         deafen_icon,
     }
@@ -130,7 +129,11 @@ pub(super) fn participant_icons(
 /// Participants d'un canal vocal (F12), qui parle (F25) et leur état
 /// micro/casque (F140). Le volume local (F24) n'est plus affiché à côté du
 /// nom (F141) : il se règle dans la fiche.
-pub(super) fn participants(state: &ServerState, channel: ChannelId) -> Vec<ParticipantView> {
+pub(super) fn participants(
+    state: &ServerState,
+    channel: ChannelId,
+    lang: Lang,
+) -> Vec<ParticipantView> {
     state
         .voice_participants(channel)
         .into_iter()
@@ -141,7 +144,7 @@ pub(super) fn participants(state: &ServerState, channel: ChannelId) -> Vec<Parti
             ParticipantView {
                 user,
                 label: if me {
-                    format!("{name} (vous)")
+                    VoiceText::Me(name.clone()).text(lang)
                 } else {
                     name.clone()
                 },

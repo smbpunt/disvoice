@@ -6,12 +6,12 @@
 use disvoice_protocol::{Bitrate, ChannelId, ClientMessage, SelfVoice, SpeakingState, UserId};
 
 use super::super::command::{Command, Purpose};
-use super::super::describe;
 use super::super::panels::{Panel, UserCard};
 use super::super::states::ServerStates;
 use super::AppModel;
 use super::alerts::cue_allowed;
 use crate::audio::{AdminMute, AudioSettings, CueKind, MuteState};
+use crate::i18n::{ConnectionText, ErrorText, Translated, VoiceText};
 use crate::servers::{ConnectionStatus, RequestError, ServerId, VoiceStatus};
 
 /// Ce que doit faire la chaîne audio quand elle doit tourner.
@@ -152,10 +152,11 @@ impl AppModel {
         self.voice_links.insert(server, status.clone());
         match status {
             VoiceStatus::Refused(_, code) => {
-                self.notice = Some(format!(
-                    "Canal vocal refusé : {}",
-                    describe::refusal(code, self.zone)
-                ));
+                let zone = self.zone;
+                self.notice = Some(Translated::new(|lang| {
+                    let reason = ConnectionText::Refusal(code.clone(), zone).text(lang);
+                    VoiceText::Refused(reason).text(lang)
+                }));
                 Vec::new()
             }
             VoiceStatus::Connected(_) if self.speaking == SpeakingState::Speaking => {
@@ -224,10 +225,11 @@ impl AppModel {
     /// Le gestionnaire refuse de rejoindre le canal (serveur arrêté…).
     pub(crate) fn join_failed(&mut self, server: ServerId, error: &RequestError) {
         self.voice_links.remove(&server);
-        self.notice = Some(format!(
-            "Vocal impossible : {}",
-            describe::request_error(error, self.zone)
-        ));
+        let zone = self.zone;
+        self.notice = Some(Translated::new(|lang| {
+            let reason = ConnectionText::Request(error.clone(), zone).text(lang);
+            VoiceText::JoinFailed(reason).text(lang)
+        }));
     }
 
     /// La chaîne audio s'est arrêtée : on ne parle plus, plus de niveau.
@@ -240,7 +242,9 @@ impl AppModel {
 
     /// Échec de la chaîne audio (périphérique absent, accès refusé…).
     pub(crate) fn audio_failed(&mut self, error: &crate::audio::AudioError) {
-        self.notice = Some(format!("Audio indisponible : {error}"));
+        self.notice = Some(Translated::new(|lang| {
+            VoiceText::AudioFailed(ErrorText::Audio(error).text(lang)).text(lang)
+        }));
     }
 }
 

@@ -17,10 +17,12 @@ use super::super::panels::admin::{
 use super::super::states::ServerStates;
 use super::super::view::ChannelKindView;
 use super::AppModel;
+use crate::i18n::{AdminAction, AdminLabel, AdminText, ConnectionText, Translated};
+use crate::servers::RequestError;
 use crate::state::ServerState;
 
-/// Requête d'administration et sa description, pour expliquer un refus.
-type Request = (ClientMessage, &'static str);
+/// Requête d'administration et son nom, pour expliquer un refus.
+type Request = (ClientMessage, AdminAction);
 
 impl AppModel {
     pub(super) fn admin(&mut self, action: AdminIntent, states: &dyn ServerStates) -> Vec<Command> {
@@ -32,16 +34,22 @@ impl AppModel {
             return Vec::new();
         };
         let Some(state) = states.state(panel.server) else {
-            panel.error = Some("Pas connecté au serveur".to_owned());
+            panel.error = Some(Translated::new(|lang| {
+                AdminLabel::NotConnected.text(lang).to_owned()
+            }));
             return Vec::new();
         };
         panel.error = None;
         let server = panel.server;
-        apply(panel, action, state, &mut self.revisions)
-            .map(|(message, label)| Command::Request {
+        let form = Form {
+            panel,
+            revisions: &mut self.revisions,
+        };
+        apply(form, action, state)
+            .map(|(message, action)| Command::Request {
                 server,
                 message,
-                purpose: Purpose::Admin(label),
+                purpose: Purpose::Admin(action),
             })
             .into_iter()
             .collect()
@@ -62,20 +70,33 @@ impl AppModel {
     }
 
     /// Refus du serveur (`forbidden`, `invalid_state`, `not_found`…).
-    pub(super) fn admin_failed(&mut self, label: &str, reason: String) {
+    pub(super) fn admin_failed(&mut self, action: AdminAction, error: &RequestError) {
+        let zone = self.zone;
+        let text = Translated::new(|lang| {
+            let reason = ConnectionText::Request(error.clone(), zone).text(lang);
+            AdminText::Failed { action, reason }.text(lang)
+        });
         match self.panel.as_mut() {
-            Some(Panel::Admin(panel)) => panel.error = Some(format!("{label} : {reason}")),
-            Some(_) | None => self.notice = Some(format!("{label} : {reason}")),
+            Some(Panel::Admin(panel)) => panel.error = Some(text),
+            Some(_) | None => self.notice = Some(text),
         }
     }
 }
 
-fn apply(
-    panel: &mut AdminPanel,
-    action: AdminIntent,
-    state: &ServerState,
-    revisions: &mut Revisions,
-) -> Option<Request> {
+/// Le menu ouvert et de quoi réécrire ses champs.
+struct Form<'a> {
+    panel: &'a mut AdminPanel,
+    revisions: &'a mut Revisions,
+}
+
+impl Form<'_> {
+    /// Saisie refusée : la règle à suivre, affichée dans le menu.
+    fn refuse(&mut self, rule: AdminLabel) {
+        self.panel.error = Some(Translated::new(|lang| rule.text(lang).to_owned()));
+    }
+}
+
+fn apply(form: Form<'_>, action: AdminIntent, state: &ServerState) -> Option<Request> {
     match action {
         AdminIntent::Open
         | AdminIntent::ShowTab(_)
@@ -86,51 +107,51 @@ fn apply(
         | AdminIntent::Kick(_)
         | AdminIntent::StartBan(_)
         | AdminIntent::SelectBan(_) => {
-            prepare(panel, action, state, revisions);
+            prepare(form.panel, action, state, form.revisions);
             None
         }
-        AdminIntent::CreateCategory => create_category(panel, revisions),
-        AdminIntent::CreateChannel => create_channel(panel, state, revisions),
-        AdminIntent::ConfirmRename => rename(panel),
+        AdminIntent::CreateCategory => create_category(form),
+        AdminIntent::CreateChannel => create_channel(form, state),
+        AdminIntent::ConfirmRename => rename(form),
         AdminIntent::Move(target, step) => move_target(state, target, step),
         AdminIntent::MoveToNextCategory(channel) => move_to_next_category(state, channel),
-        AdminIntent::Confirm => confirm(panel),
+        AdminIntent::Confirm => confirm(form.panel),
         AdminIntent::StepBitrate(channel_id, step) => {
             let bitrate = step_bitrate(state.channel_bitrate(channel_id)?, step)?;
             let message = ClientMessage::SetChannelBitrate {
                 channel_id,
                 bitrate,
             };
-            Some((message, "Débit du canal"))
+            Some((message, AdminAction::Bitrate))
         }
         AdminIntent::SetChannelHistory(channel_id, history) => Some((
             ClientMessage::SetChannelHistory {
                 channel_id,
                 history,
             },
-            "Historique du canal",
+            AdminAction::History,
         )),
         AdminIntent::SetChannelAudience(channel_id, audience) => Some((
             ClientMessage::SetChannelAudience {
                 channel_id,
                 audience,
             },
-            "Accès au canal",
+            AdminAction::Audience,
         )),
         AdminIntent::SetChannelShare(channel_id, share) => Some((
             ClientMessage::SetChannelShare { channel_id, share },
-            "Droit de partager l'écran",
+            AdminAction::SharePolicy,
         )),
-        AdminIntent::ConfirmBan => ban(panel),
+        AdminIntent::ConfirmBan => ban(form),
         AdminIntent::SetRole(user_id, role) => Some((
             ClientMessage::SetRole { user_id, role },
-            "Changement de rôle",
+            AdminAction::SetRole,
         )),
-        AdminIntent::RenameServer => rename_server(panel),
-        AdminIntent::SetPassword => set_password(panel, revisions),
+        AdminIntent::RenameServer => rename_server(form),
+        AdminIntent::SetPassword => set_password(form),
         AdminIntent::MakePublic => {
             let message = ClientMessage::SetServerPassword { password: None };
-            Some((message, "Suppression du mot de passe"))
+            Some((message, AdminAction::RemovePassword))
         }
     }
 }
@@ -183,27 +204,24 @@ fn prepare(
     }
 }
 
-fn create_category(panel: &mut AdminPanel, revisions: &mut Revisions) -> Option<Request> {
-    let Ok(name) = CategoryName::new(panel.new_category.text().trim()) else {
-        panel.error = Some(NAME_RULE.to_owned());
+fn create_category(mut form: Form<'_>) -> Option<Request> {
+    let Ok(name) = CategoryName::new(form.panel.new_category.text().trim()) else {
+        form.refuse(AdminLabel::NameRule);
         return None;
     };
-    panel.new_category.write("", revisions);
+    form.panel.new_category.write("", form.revisions);
     Some((
         ClientMessage::CreateCategory { name },
-        "Création de la catégorie",
+        AdminAction::CreateCategory,
     ))
 }
 
-fn create_channel(
-    panel: &mut AdminPanel,
-    state: &ServerState,
-    revisions: &mut Revisions,
-) -> Option<Request> {
-    let Ok(name) = ChannelName::new(panel.new_channel.text().trim()) else {
-        panel.error = Some(NAME_RULE.to_owned());
+fn create_channel(mut form: Form<'_>, state: &ServerState) -> Option<Request> {
+    let Ok(name) = ChannelName::new(form.panel.new_channel.text().trim()) else {
+        form.refuse(AdminLabel::NameRule);
         return None;
     };
+    let panel = form.panel;
     let category_id = panel
         .new_parent
         .filter(|id| state.categories().iter().any(|category| category.id == *id));
@@ -211,20 +229,17 @@ fn create_channel(
         ChannelKindView::Text => ChannelType::Text,
         ChannelKindView::Voice => ChannelType::Voice,
     };
-    panel.new_channel.write("", revisions);
+    panel.new_channel.write("", form.revisions);
     let message = ClientMessage::CreateChannel {
         category_id,
         name,
         channel_type,
     };
-    Some((message, "Création du canal"))
+    Some((message, AdminAction::CreateChannel))
 }
 
-/// Règle commune des noms de catégorie et de canal.
-const NAME_RULE: &str = "Le nom fait de 1 à 64 caractères, sur une ligne";
-
-fn rename(panel: &mut AdminPanel) -> Option<Request> {
-    let (target, text) = panel.rename.as_ref()?;
+fn rename(mut form: Form<'_>) -> Option<Request> {
+    let (target, text) = form.panel.rename.as_ref()?;
     let text = text.text().trim();
     let message = match *target {
         AdminTarget::Category(category_id) => {
@@ -235,11 +250,11 @@ fn rename(panel: &mut AdminPanel) -> Option<Request> {
         }
     };
     let Ok(message) = message else {
-        panel.error = Some(NAME_RULE.to_owned());
+        form.refuse(AdminLabel::NameRule);
         return None;
     };
-    panel.rename = None;
-    Some((message, "Renommage"))
+    form.panel.rename = None;
+    Some((message, AdminAction::Rename))
 }
 
 /// Nom actuel d'une catégorie ou d'un canal ; `None` s'il n'existe plus.
@@ -270,7 +285,7 @@ fn move_target(state: &ServerState, target: AdminTarget, step: Step) -> Option<R
                 category_id,
                 position,
             };
-            Some((message, "Déplacement de la catégorie"))
+            Some((message, AdminAction::MoveCategory))
         }
         AdminTarget::Channel(channel_id) => {
             let channel = state.channels().iter().find(|c| c.id == channel_id)?;
@@ -287,7 +302,7 @@ fn move_target(state: &ServerState, target: AdminTarget, step: Step) -> Option<R
                 category_id: channel.category_id,
                 position,
             };
-            Some((message, "Déplacement du canal"))
+            Some((message, AdminAction::MoveChannel))
         }
     }
 }
@@ -306,67 +321,66 @@ fn move_to_next_category(state: &ServerState, channel_id: ChannelId) -> Option<R
         category_id,
         position: disvoice_protocol::Position(u32::try_from(count).ok()?),
     };
-    Some((message, "Déplacement du canal"))
+    Some((message, AdminAction::MoveChannel))
 }
 
 fn confirm(panel: &mut AdminPanel) -> Option<Request> {
     let request = match panel.pending.take()? {
         Pending::Delete(AdminTarget::Category(category_id)) => (
             ClientMessage::DeleteCategory { category_id },
-            "Suppression de la catégorie",
+            AdminAction::DeleteCategory,
         ),
         Pending::Delete(AdminTarget::Channel(channel_id)) => (
             ClientMessage::DeleteChannel { channel_id },
-            "Suppression du canal",
+            AdminAction::DeleteChannel,
         ),
-        Pending::Kick(user_id) => (ClientMessage::Kick { user_id }, "Expulsion"),
+        Pending::Kick(user_id) => (ClientMessage::Kick { user_id }, AdminAction::Kick),
     };
     Some(request)
 }
 
-fn ban(panel: &mut AdminPanel) -> Option<Request> {
-    let draft = panel.ban.as_mut()?;
+fn ban(form: Form<'_>) -> Option<Request> {
+    let draft = form.panel.ban.as_mut()?;
     match ban_duration(draft.choice, draft.custom.text()) {
         Ok(duration) => {
             let user_id = draft.user;
-            panel.ban = None;
-            Some((ClientMessage::Ban { user_id, duration }, "Bannissement"))
+            form.panel.ban = None;
+            Some((ClientMessage::Ban { user_id, duration }, AdminAction::Ban))
         }
         Err(error) => {
-            draft.error = Some(error);
+            draft.error = Some(Translated::new(|lang| error.text(lang).to_owned()));
             None
         }
     }
 }
 
-fn rename_server(panel: &mut AdminPanel) -> Option<Request> {
-    match ServerName::new(panel.server_name.text().trim()) {
+fn rename_server(mut form: Form<'_>) -> Option<Request> {
+    match ServerName::new(form.panel.server_name.text().trim()) {
         Ok(name) => {
-            panel.server_name.accept();
+            form.panel.server_name.accept();
             Some((
                 ClientMessage::SetServerName { name },
-                "Renommage du serveur",
+                AdminAction::RenameServer,
             ))
         }
         Err(_) => {
-            panel.error = Some("Le nom du serveur fait de 1 à 64 caractères".to_owned());
+            form.refuse(AdminLabel::ServerNameRule);
             None
         }
     }
 }
 
-fn set_password(panel: &mut AdminPanel, revisions: &mut Revisions) -> Option<Request> {
-    match ServerPassword::new(panel.server_password.text()) {
+fn set_password(mut form: Form<'_>) -> Option<Request> {
+    match ServerPassword::new(form.panel.server_password.text()) {
         Ok(password) => {
-            panel.server_password.write("", revisions);
+            form.panel.server_password.write("", form.revisions);
             let message = ClientMessage::SetServerPassword {
                 password: Some(password),
             };
-            Some((message, "Changement du mot de passe"))
+            Some((message, AdminAction::SetPassword))
         }
         Err(_) => {
-            panel.error =
-                Some("Le mot de passe fait de 1 à 128 caractères, sur une ligne".to_owned());
+            form.refuse(AdminLabel::PasswordRule);
             None
         }
     }

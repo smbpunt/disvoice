@@ -7,10 +7,12 @@ use disvoice_protocol::{ChannelId, ClientMessage, MessageBody, MessageId, Server
 
 use super::audio_prefs::AudioPrefs;
 use super::debug_export::ExportRequest;
+use super::interface_prefs::InterfacePrefs;
 
 use crate::audio::{CueKind, MicTestAction};
 use crate::connection::ConnectRequest;
 use crate::fingerprint::Fingerprint;
+use crate::i18n::AdminAction;
 use crate::server_list::ServerList;
 use crate::servers::ServerId;
 
@@ -36,8 +38,8 @@ pub(crate) enum Purpose {
     History(ChannelId),
     /// Début ou fin de parole (F25) : un échec est sans conséquence.
     Speaking,
-    /// Action d'administration, décrite en quelques mots.
-    Admin(&'static str),
+    /// Action d'administration, nommée dans l'explication d'un refus.
+    Admin(AdminAction),
     /// Jeton admin du premier démarrage (F42).
     Token,
     /// Partage d'écran (F117–F124) : la réponse compte, `ack` compris.
@@ -148,6 +150,8 @@ pub(crate) enum Command {
     Cue(CueKind),
     /// Enregistrer les réglages audio.
     SaveAudio(Box<AudioPrefs>),
+    /// Enregistrer les réglages d'interface (F161, F186).
+    SaveInterface(InterfacePrefs),
     /// Énumérer les périphériques audio (F22).
     ListDevices,
     /// Commencer ou arrêter le test du micro (F127).

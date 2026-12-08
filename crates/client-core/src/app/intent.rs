@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 mod admin;
+mod settings;
 mod share;
 
 use disvoice_protocol::{
@@ -10,11 +11,14 @@ use disvoice_protocol::{
     UserId,
 };
 
+use super::interface_prefs::{Appearance, ThemeChoice};
 use super::viewer_window::WindowPlacement;
 use crate::audio::{Activation, DeviceChoice, MouseButton, NoiseReduction};
+use crate::i18n::LanguageChoice;
 pub use crate::input::{ModifierKey, Modifiers, ShortcutAction, ShortcutLine};
 use crate::servers::ServerId;
 pub use admin::{AdminIntent, AdminTab, AdminTarget, BanChoice, Moderation};
+pub use settings::{LogLevelFilter, SettingsTab};
 pub use share::ShareIntent;
 
 /// Champ de saisie de l'application.
@@ -127,74 +131,6 @@ pub enum Step {
     Down,
     /// Vers le haut (valeur plus forte, ou position plus basse dans la liste).
     Up,
-}
-
-/// Onglet de la page de réglages (F61, F142, F147).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum SettingsTab {
-    /// Audio et micro (F62, F146).
-    Audio,
-    /// Push-to-talk et raccourcis du micro et du casque (F142).
-    Shortcuts,
-    /// Export et import de l'identité (F63).
-    Identity,
-    /// Version, licence, système, dossier des données et export des
-    /// journaux (F147, F148) ; journaux cachés (F149).
-    About,
-}
-
-impl SettingsTab {
-    /// Tous les onglets, dans l'ordre d'affichage.
-    pub const ALL: [SettingsTab; 4] = [
-        SettingsTab::Audio,
-        SettingsTab::Shortcuts,
-        SettingsTab::Identity,
-        SettingsTab::About,
-    ];
-
-    /// Libellé de l'onglet.
-    pub fn label(self) -> &'static str {
-        match self {
-            SettingsTab::Audio => "Audio et micro",
-            SettingsTab::Shortcuts => "Raccourcis",
-            SettingsTab::Identity => "Identité",
-            SettingsTab::About => "À propos",
-        }
-    }
-}
-
-/// Filtre de niveau des journaux (F64) : niveau minimal affiché.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub enum LogLevelFilter {
-    /// Toutes les lignes, détails de mise au point compris.
-    #[default]
-    All,
-    /// Informations, avertissements et erreurs.
-    Info,
-    /// Avertissements et erreurs.
-    Warn,
-    /// Erreurs seules.
-    Error,
-}
-
-impl LogLevelFilter {
-    /// Tous les filtres, dans l'ordre d'affichage.
-    pub const ALL: [LogLevelFilter; 4] = [
-        LogLevelFilter::All,
-        LogLevelFilter::Info,
-        LogLevelFilter::Warn,
-        LogLevelFilter::Error,
-    ];
-
-    /// Libellé du filtre.
-    pub fn label(self) -> &'static str {
-        match self {
-            LogLevelFilter::All => "Tout",
-            LogLevelFilter::Info => "Infos",
-            LogLevelFilter::Warn => "Avertissements",
-            LogLevelFilter::Error => "Erreurs",
-        }
-    }
 }
 
 /// Touche du clavier appuyée pendant la saisie de la touche de
@@ -350,6 +286,13 @@ pub enum Intent {
     ToggleEchoCancellation,
     /// Coche ou décoche « Sons d'interface » (F60).
     ToggleCues,
+    /// Thème choisi dans l'onglet « Apparence » (F161).
+    SetTheme(ThemeChoice),
+    /// Langue choisie dans l'onglet « Apparence » (F186).
+    SetLanguage(LanguageChoice),
+    /// Apparence du système, donnée par l'interface au lancement et à
+    /// chacun de ses changements (F162).
+    SystemAppearance(Appearance),
     /// Chemin choisi dans un sélecteur de fichier natif.
     PathChosen(PathBuf),
     /// Exporte l'identité vers le chemin saisi.

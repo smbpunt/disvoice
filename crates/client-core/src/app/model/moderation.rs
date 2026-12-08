@@ -10,6 +10,7 @@ use super::super::intent::Moderation;
 use super::super::panels::Panel;
 use super::super::states::ServerStates;
 use super::AppModel;
+use crate::i18n::AdminAction;
 use crate::state::ServerState;
 
 /// Un admin peut-il modérer cet utilisateur depuis sa fiche ? Jamais
@@ -18,14 +19,13 @@ pub(crate) fn can_moderate(state: &ServerState, target: UserId) -> bool {
     state.role() == Role::Admin && target != state.user_id()
 }
 
-/// Requête d'une action de modération et sa description, pour expliquer
-/// un refus.
-fn request(action: Moderation) -> (ClientMessage, &'static str) {
+/// Requête d'une action de modération et son nom, pour expliquer un refus.
+fn request(action: Moderation) -> (ClientMessage, AdminAction) {
     match action {
         Moderation::ServerMute(user_id, state) => {
             let label = match state {
-                ServerMute::Muted => "Coupure du micro",
-                ServerMute::Unmuted => "Rétablissement du micro",
+                ServerMute::Muted => AdminAction::ServerMute,
+                ServerMute::Unmuted => AdminAction::ServerUnmute,
             };
             (ClientMessage::ServerMute { user_id, state }, label)
         }
@@ -34,11 +34,11 @@ fn request(action: Moderation) -> (ClientMessage, &'static str) {
                 user_id,
                 channel_id,
             },
-            "Déplacement",
+            AdminAction::MoveVoice,
         ),
         Moderation::RemoveFromVoice(user_id) => (
             ClientMessage::RemoveFromVoice { user_id },
-            "Sortie du vocal",
+            AdminAction::RemoveFromVoice,
         ),
     }
 }
@@ -61,11 +61,11 @@ impl AppModel {
         if action.target() != card.user || !allowed {
             return Vec::new();
         }
-        let (message, label) = request(action);
+        let (message, action) = request(action);
         vec![Command::Request {
             server: card.server,
             message,
-            purpose: Purpose::Admin(label),
+            purpose: Purpose::Admin(action),
         }]
     }
 }

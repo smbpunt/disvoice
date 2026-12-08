@@ -11,9 +11,10 @@ use super::super::panels::{Panel, SettingsPanel};
 use super::super::states::ServerStates;
 use super::AppModel;
 use crate::audio::Activation;
+use crate::i18n::{SettingsLabel, SettingsText, Translated};
 use crate::input::{
     InputBinding, InputError, KeyName, Refusals, Shortcut, ShortcutAction, ShortcutLine, WatchList,
-    taken_by, taken_message,
+    taken_by, taken_text,
 };
 
 /// Ce que l'écoute du système doit suivre, et la saisie dont cela vient :
@@ -23,9 +24,6 @@ pub(crate) struct WatchRequest {
     pub(crate) list: WatchList,
     pub(crate) attempt: u64,
 }
-
-/// Refus d'une combinaison pendant la saisie du push-to-talk (F100).
-const COMBINATION_REFUSED: &str = "Une seule touche, sans Ctrl, Maj, Alt ni Cmd.";
 
 /// Touche qui annule la saisie.
 const CANCEL_KEY: &str = "escape";
@@ -111,11 +109,11 @@ impl AppModel {
             (true, Ok(name)) => return self.capture_binding(InputBinding::Key(name)),
             (false, _) => {
                 panel.capture = KeyCapture::PushToTalk(Chord::Combination);
-                COMBINATION_REFUSED
+                SettingsLabel::CombinationRefused
             }
-            (true, Err(_)) => "Cette touche ne peut pas servir de push-to-talk.",
+            (true, Err(_)) => SettingsLabel::KeyRefused,
         };
-        panel.capture_error = Some(refused.to_owned());
+        panel.capture_error = Some(Translated::new(|lang| refused.text(lang).to_owned()));
         Vec::new()
     }
 
@@ -152,7 +150,9 @@ impl AppModel {
             ChordStep::Pending(next) => panel.capture = KeyCapture::PushToTalk(next),
             ChordStep::Refused => {
                 panel.capture = KeyCapture::PushToTalk(Chord::Free);
-                panel.capture_error = Some(COMBINATION_REFUSED.to_owned());
+                panel.capture_error = Some(Translated::new(|lang| {
+                    SettingsLabel::CombinationRefused.text(lang).to_owned()
+                }));
             }
             ChordStep::Chosen(key) => match KeyName::new(key.key_name()) {
                 Ok(name) => return self.capture_binding(InputBinding::Key(name)),
@@ -176,7 +176,7 @@ impl AppModel {
             Some(panel) if matches!(panel.capture, KeyCapture::PushToTalk(_)) => {
                 if let Some(line) = taken {
                     panel.capture = KeyCapture::PushToTalk(Chord::Free);
-                    panel.capture_error = Some(taken_message(line));
+                    panel.capture_error = Some(Translated::new(|lang| taken_text(line, lang)));
                     return Vec::new();
                 }
                 panel.capture = KeyCapture::Idle;
@@ -215,7 +215,7 @@ impl AppModel {
             return Vec::new();
         };
         if let Some(other) = taken {
-            panel.capture_error = Some(taken_message(other));
+            panel.capture_error = Some(Translated::new(|lang| taken_text(other, lang)));
             return Vec::new();
         }
         panel.capture = KeyCapture::Idle;
@@ -275,7 +275,9 @@ impl AppModel {
         match result {
             Ok(()) => self.input_error = None,
             Err(error) => {
-                self.notice = Some(input_problem(&error));
+                self.notice = Some(Translated::new(|lang| {
+                    SettingsText::InputProblem(error.clone()).text(lang)
+                }));
                 self.input_error = Some(error);
             }
         }
@@ -313,22 +315,4 @@ impl AppModel {
     fn shortcuts_panel_mut(&mut self) -> Option<&mut ShortcutsPanel> {
         self.settings_mut().and_then(SettingsPanel::shortcuts_mut)
     }
-}
-
-/// Phrase unique qui explique un refus de l'écoute de la touche (F103),
-/// pour le bandeau comme pour l'onglet audio.
-pub(crate) fn input_problem(error: &InputError) -> String {
-    let cause = match error {
-        InputError::Unavailable => "pas d'écoute des touches sur ce système",
-        InputError::PermissionDenied => {
-            // F103 : ce qu'il faut faire, puis réessayer par une saisie.
-            return "Push-to-talk indisponible : le système n'autorise pas Disvoice à lire les \
-                    touches. Autorisez-le dans les réglages du système (Confidentialité et \
-                    sécurité, Surveillance des saisies), puis choisissez de nouveau la touche. \
-                    L'activation vocale reste utilisable."
-                .to_owned();
-        }
-        InputError::InvalidKey => "touche invalide, choisissez-en une autre",
-    };
-    format!("Push-to-talk indisponible ({cause}). L'activation vocale reste utilisable.")
 }

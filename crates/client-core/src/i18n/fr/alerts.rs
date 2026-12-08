@@ -1,0 +1,40 @@
+//! Bandeaux des actions d'un admin, en français (tableau du § 2 de
+//! `SPEC-V1.3.md`, mot pour mot).
+
+use disvoice_protocol::BanExpiry;
+
+use crate::i18n::Lang;
+use crate::i18n::alerts::AlertText;
+
+pub(crate) fn text(text: &AlertText) -> String {
+    match text {
+        AlertText::Kicked(server) => format!("Un admin de « {server} » vous a expulsé du serveur"),
+        AlertText::Banned(server, BanExpiry::Permanent, _) => {
+            format!("Un admin de « {server} » vous a banni définitivement")
+        }
+        AlertText::Banned(server, BanExpiry::Until { at }, zone) => format!(
+            "Un admin de « {server} » vous a banni jusqu'au {}",
+            zone.format_in(*at, Lang::Fr)
+        ),
+        AlertText::Moved { server, channel } => {
+            format!("Un admin de « {server} » vous a déplacé dans « {channel} »")
+        }
+        AlertText::Removed(server) => {
+            format!("Un admin de « {server} » vous a sorti du canal vocal")
+        }
+        AlertText::Restricted { server, channel } => format!(
+            "Le canal « {channel} » de « {server} » est maintenant réservé aux admins : vous avez quitté son vocal"
+        ),
+        AlertText::Muted(server) => {
+            format!("Un admin de « {server} » a coupé votre micro : seul un admin peut le rétablir")
+        }
+        AlertText::Unmuted(server) => format!("Un admin de « {server} » a rétabli votre micro"),
+        AlertText::ShareStopped(server) => {
+            format!("Un admin de « {server} » a arrêté votre partage d'écran")
+        }
+        AlertText::Promoted(server) => format!("Un admin de « {server} » vous a nommé admin"),
+        AlertText::Demoted(server) => {
+            format!("Un admin de « {server} » vous a retiré le rôle admin")
+        }
+    }
+}

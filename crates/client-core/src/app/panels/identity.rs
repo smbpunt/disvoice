@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use super::super::field_text::{FieldText, Revisions};
 use super::parse_path;
+use crate::i18n::{SettingsLabel, Translated};
 
 /// Où en est le panneau d'identité.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21,8 +22,16 @@ pub(crate) enum IdentityStage {
 /// Résultat de la dernière opération.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Outcome {
-    Done(String),
-    Failed(String),
+    Done(Translated),
+    Failed(Reason),
+}
+
+/// Raison d'un échec : un chemin à corriger, ou l'échec de l'export ou de
+/// l'import ; l'un et l'autre sont écrits dans la langue affichée.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Reason {
+    Path(SettingsLabel),
+    Said(Translated),
 }
 
 /// Panneau d'identité.
@@ -109,7 +118,7 @@ impl IdentityPanel {
                 Some(path)
             }
             Err(error) => {
-                self.outcome = Some(Outcome::Failed(error));
+                self.outcome = Some(Outcome::Failed(Reason::Path(error)));
                 None
             }
         }

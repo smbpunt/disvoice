@@ -7,6 +7,7 @@ mod mention;
 use disvoice_protocol::{MAX_MESSAGE_CHARS, MessageBody, MessageId};
 
 use super::field_text::{FieldText, Revisions};
+use crate::i18n::{ChatText, Lang};
 use mention::Suggestions;
 
 /// Pseudos proposés pour la mention en cours de frappe, et le choisi.
@@ -40,7 +41,7 @@ pub(crate) struct Composer {
     editing: Option<MessageId>,
     /// Brouillon mis de côté pendant une modification, rendu après.
     saved: String,
-    error: Option<String>,
+    error: Option<ChatText>,
     suggestions: Suggestions,
     /// Place du curseur dans le brouillon, en octets, signalée par
     /// l'interface ou fixée par une complétion ; `None` : en fin de texte.
@@ -58,9 +59,16 @@ impl Composer {
         self.editing
     }
 
-    /// Erreur de validation à afficher.
-    pub(crate) fn error(&self) -> Option<&str> {
-        self.error.as_deref()
+    /// Erreur de validation à afficher, dans la langue de l'interface.
+    pub(crate) fn error_in(&self, lang: Lang) -> Option<String> {
+        self.error.as_ref().map(|error| error.text(lang))
+    }
+
+    /// La même erreur, en français, telle que les tests du module la
+    /// vérifient.
+    #[cfg(test)]
+    fn error(&self) -> Option<String> {
+        self.error_in(Lang::Fr)
     }
 
     /// Nombre de caractères du brouillon.
@@ -237,11 +245,11 @@ impl Composer {
     }
 }
 
-fn invalid_reason(text: &str) -> String {
+fn invalid_reason(text: &str) -> ChatText {
     if text.chars().count() > MAX_MESSAGE_CHARS {
-        format!("Message trop long : {MAX_MESSAGE_CHARS} caractères au plus")
+        ChatText::TooLong
     } else {
-        "Caractère de contrôle interdit dans le message".to_owned()
+        ChatText::ControlChar
     }
 }
 
@@ -276,6 +284,21 @@ mod tests {
         assert_eq!(composer.take(&mut revisions), None);
         assert!(composer.error().unwrap().contains("2000"));
         assert_eq!(composer.chars(), MAX_MESSAGE_CHARS + 1);
+    }
+
+    /// F188 : l'erreur est gardée telle quelle et écrite dans la langue
+    /// affichée.
+    #[test]
+    fn the_error_follows_the_language() {
+        let mut revisions = Revisions::default();
+        let mut composer = Composer::default();
+        composer.edited("a".repeat(MAX_MESSAGE_CHARS + 1));
+        assert_eq!(composer.take(&mut revisions), None);
+        assert_eq!(
+            composer.error_in(Lang::En).as_deref(),
+            Some("Message too long: 2000 characters at most")
+        );
+        assert!(composer.error_in(Lang::Fr).unwrap().contains("2000"));
     }
 
     #[test]

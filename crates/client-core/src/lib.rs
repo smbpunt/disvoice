@@ -33,6 +33,7 @@ mod audio;
 mod connection;
 mod files;
 mod fingerprint;
+pub mod i18n;
 mod identity;
 mod input;
 #[cfg(feature = "share")]
@@ -52,9 +53,9 @@ mod voice;
 pub use address::{AddressError, ServerAddress};
 #[cfg(feature = "audio")]
 pub use audio::{
-    Activation, AudioEngine, AudioError, AudioSettings, CueKind, CueVolume, DeviceChoice,
-    DeviceInfo, Level, MicGain, MuteState, NoiseReduction, Toggle, UserVolume, VoiceLink,
-    VoiceThreshold,
+    Activation, AudioEngine, AudioError, AudioSettings, BoundedSetting, CueKind, CueVolume,
+    DeviceChoice, DeviceInfo, Level, MicGain, MuteState, NoiseReduction, Toggle, UserVolume,
+    VoiceLink, VoiceThreshold,
 };
 #[cfg(feature = "deepfilter")]
 pub use audio::{DeepFilter, HostedDeepFilter};
@@ -73,7 +74,7 @@ pub use server_list::{Added, SERVER_LIST_FILE, SavedServer, ServerList, ServerLi
 pub use servers::{
     AlreadyAdded, ConnectionStatus, Jitter, Keepalive, ManagerOptions, PendingRequest,
     ReconnectPolicy, RequestError, RetryCause, ServerEvent, ServerEventKind, ServerFrame, ServerId,
-    ServerManager, StopReason, SystemJitter, VoiceIo, VoiceSender, VoiceStatus,
+    ServerManager, StopReason, SystemJitter, UnusableAddress, VoiceIo, VoiceSender, VoiceStatus,
 };
 pub use state::ServerState;
 pub use voice::{IncomingFrame, OutgoingFrame, SAMPLES_PER_FRAME, VoiceError, VoiceSession};

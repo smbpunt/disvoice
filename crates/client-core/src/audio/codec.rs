@@ -6,7 +6,7 @@
 use disvoice_protocol::Bitrate;
 use opus::{Application, Channels, Decoder, Encoder};
 
-use super::{AudioError, FRAME_SAMPLES, SAMPLE_RATE};
+use super::{AudioError, BoundedSetting, FRAME_SAMPLES, SAMPLE_RATE};
 
 /// Taille maximale d'un paquet Opus.
 const MAX_PACKET: usize = 1275;
@@ -39,7 +39,8 @@ impl VoiceEncoder {
     /// Règle le débit (F26).
     pub(crate) fn set_bitrate(&mut self, bitrate: Bitrate) -> Result<(), AudioError> {
         let bits = u32::from(bitrate) * 1000;
-        let bits = i32::try_from(bits).map_err(|_| AudioError::OutOfRange("débit"))?;
+        let bits =
+            i32::try_from(bits).map_err(|_| AudioError::OutOfRange(BoundedSetting::Bitrate))?;
         self.encoder
             .set_bitrate(opus::Bitrate::Bits(bits))
             .map_err(AudioError::codec)

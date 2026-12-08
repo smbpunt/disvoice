@@ -3,6 +3,7 @@
 
 mod about;
 mod admin;
+mod appearance;
 mod channels;
 mod chat;
 mod home;
@@ -21,6 +22,7 @@ mod voice;
 mod voice_types;
 
 pub use about::{AboutView, ExportStatus, ExportView, LogsView};
+pub use appearance::{AppearanceOption, AppearanceView};
 pub use home::{HomeCardView, HomeView, ReadingView};
 pub use modal_types::{
     AddServerView, FingerprintView, InviteView, ModalView, PasswordView, RemoveServerView,
@@ -46,13 +48,13 @@ pub use voice_types::{IconTone, ParticipantIcon, VoiceIcon};
 
 use disvoice_protocol::{ChannelId, Role};
 
-use super::describe;
 use super::field_text::FieldText;
 use super::focus;
 use super::intent::Field;
 use super::model::{AppModel, Slot};
 use super::panels::server_menu;
 use super::states::ServerStates;
+use crate::i18n::{ConnectionText, ServersLabel};
 use crate::invite::Invite;
 use crate::servers::ConnectionStatus;
 use crate::state::ServerState;
@@ -69,10 +71,15 @@ impl AppModel {
             focus_revision,
             main,
             modal,
-            notice: self.notice.clone(),
+            notice: self
+                .notice
+                .as_ref()
+                .map(|notice| notice.text(self.lang()).to_owned()),
             voice: voice::bar(self, states),
             controls: voice::controls(self, states),
             share: share::view(self, states),
+            lang: self.lang(),
+            appearance: self.appearance(),
         }
     }
 
@@ -105,7 +112,7 @@ impl AppModel {
             ) => MainView::Offline(OfflineView {
                 server: slot.id,
                 title: sidebar::name(slot, state),
-                status: describe::status(&slot.status, self.zone),
+                status: ConnectionText::Status(slot.status.clone(), self.zone).text(self.lang()),
                 can_reconnect: matches!(slot.status, ConnectionStatus::Stopped(_)),
             }),
         }
@@ -120,7 +127,7 @@ impl AppModel {
     ) -> ServerView {
         let banner = match &slot.status {
             ConnectionStatus::Reconnecting { .. } => {
-                Some(describe::status(&slot.status, self.zone))
+                Some(ConnectionText::Status(slot.status.clone(), self.zone).text(self.lang()))
             }
             ConnectionStatus::Connecting
             | ConnectionStatus::Connected
@@ -142,7 +149,9 @@ impl AppModel {
             chat: chat::view(self, slot, state),
             me,
             admin: state.role() == Role::Admin,
-            role: role_label(state.role()).to_owned(),
+            role: ServersLabel::Role(state.role())
+                .text(self.lang())
+                .to_owned(),
             menu: (self.server_menu == Some(slot.id))
                 .then(|| server_menu(state.role(), invite.is_some())),
             invite,
@@ -164,9 +173,10 @@ impl AppView {
             }
             (Field::IdentityPath, Some(ModalView::Settings(settings)), _) => match &**settings {
                 SettingsView::Identity(identity) => Some(&identity.path),
-                SettingsView::Audio(_) | SettingsView::Shortcuts(_) | SettingsView::About(_) => {
-                    None
-                }
+                SettingsView::Audio(_)
+                | SettingsView::Shortcuts(_)
+                | SettingsView::Appearance(_)
+                | SettingsView::About(_) => None,
             },
             (Field::AdminToken, Some(ModalView::AdminToken(token)), _) => Some(&token.token),
             (field, Some(ModalView::Admin(admin)), _) => admin_field(admin, field),
@@ -189,14 +199,6 @@ impl AppView {
                 _,
             ) => None,
         }
-    }
-}
-
-/// Rôle en toutes lettres.
-pub(super) fn role_label(role: Role) -> &'static str {
-    match role {
-        Role::Admin => "admin",
-        Role::Member => "membre",
     }
 }
 

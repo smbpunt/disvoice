@@ -10,9 +10,7 @@ use super::super::log_view::LogLine;
 use super::super::model::AppModel;
 use super::super::panels::SettingsPanel;
 use super::super::panels::settings::{ExportState, LogPanel};
-
-/// Libellé du bouton d'export (F148).
-const EXPORT_LABEL: &str = "Exporter les journaux";
+use crate::i18n::{Lang, SettingsLabel};
 
 /// Onglet « À propos ».
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -102,19 +100,19 @@ pub(super) fn view(model: &AppModel, panel: &SettingsPanel) -> AboutView {
         system: model.about.system.label(),
         data_dir: model.data_dir.clone(),
         export: ExportView {
-            label: EXPORT_LABEL.to_owned(),
-            status: export_status(&panel.export),
+            label: SettingsLabel::ExportLogs.text(model.lang()).to_owned(),
+            status: export_status(&panel.export, model.lang()),
         },
         logs: panel.logs().map(logs_view),
     }
 }
 
-fn export_status(state: &ExportState) -> ExportStatus {
+fn export_status(state: &ExportState, lang: Lang) -> ExportStatus {
     match state {
         ExportState::Idle => ExportStatus::Idle,
         ExportState::Running => ExportStatus::Running,
         ExportState::Written(path) => ExportStatus::Written(path.display().to_string()),
-        ExportState::Failed(error) => ExportStatus::Failed(error.clone()),
+        ExportState::Failed(error) => ExportStatus::Failed(error.text(lang).to_owned()),
     }
 }
 

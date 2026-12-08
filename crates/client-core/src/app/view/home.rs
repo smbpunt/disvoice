@@ -5,6 +5,7 @@ use super::super::home::{self, Activity, Reach};
 use super::super::model::{AppModel, Slot};
 use super::super::states::ServerStates;
 use super::sidebar;
+use crate::i18n::{Lang, ServersText};
 use crate::servers::ServerId;
 use crate::state::ServerState;
 
@@ -98,16 +99,16 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> HomeView {
     HomeView {
         reading,
         unreachable: (summary.unreachable > 0)
-            .then(|| format!("{} serveur(s) injoignable(s)", summary.unreachable)),
+            .then(|| ServersText::Unreachable(summary.unreachable).text(model.lang())),
         cards: home::most_active(online)
             .into_iter()
-            .map(|((slot, state), activity)| card(slot, state, activity))
+            .map(|((slot, state), activity)| card(slot, state, activity, model.lang()))
             .collect(),
     }
 }
 
 /// Carte d'un serveur actif (F153).
-fn card(slot: &Slot, state: &ServerState, activity: Activity) -> HomeCardView {
+fn card(slot: &Slot, state: &ServerState, activity: Activity, lang: Lang) -> HomeCardView {
     HomeCardView {
         server: slot.id,
         name: sidebar::name(slot, Some(state)),
@@ -116,7 +117,7 @@ fn card(slot: &Slot, state: &ServerState, activity: Activity) -> HomeCardView {
         everyone_mentions: activity.everyone,
         in_voice: match home::in_voice(state) {
             0 => None,
-            count => Some(format!("{count} en vocal")),
+            count => Some(ServersText::InVoice(count).text(lang)),
         },
     }
 }

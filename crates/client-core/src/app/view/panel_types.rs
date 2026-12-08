@@ -5,7 +5,9 @@
 use disvoice_protocol::{CategoryId, ChannelId, Role, UserId};
 
 use super::super::intent::{AdminIntent, AdminTab, BanChoice, Intent, SettingsTab, Slider};
-use super::{AboutView, AppView, ChannelKindView, FieldView, ModalView, ShortcutsView};
+use super::{
+    AboutView, AppView, AppearanceView, ChannelKindView, FieldView, ModalView, ShortcutsView,
+};
 use crate::app::audio_prefs::Disclosure;
 use crate::audio::{Activation, DeviceChoice, NoiseReduction};
 
@@ -136,9 +138,10 @@ impl AppView {
         match &self.modal {
             Some(ModalView::Settings(settings)) => match settings.as_ref() {
                 SettingsView::Shortcuts(shortcuts) => shortcuts.capturing(),
-                SettingsView::Audio(_) | SettingsView::Identity(_) | SettingsView::About(_) => {
-                    false
-                }
+                SettingsView::Audio(_)
+                | SettingsView::Appearance(_)
+                | SettingsView::Identity(_)
+                | SettingsView::About(_) => false,
             },
             Some(
                 ModalView::AddServer(_)
@@ -162,6 +165,8 @@ pub enum SettingsView {
     Audio(Box<AudioView>),
     /// Raccourcis (F142).
     Shortcuts(ShortcutsView),
+    /// Thème et langue (F161, F186).
+    Appearance(AppearanceView),
     /// Export et import de l'identité (F63).
     Identity(IdentityView),
     /// À propos (F147 à F149).
@@ -174,6 +179,7 @@ impl SettingsView {
         match self {
             SettingsView::Audio(_) => SettingsTab::Audio,
             SettingsView::Shortcuts(_) => SettingsTab::Shortcuts,
+            SettingsView::Appearance(_) => SettingsTab::Appearance,
             SettingsView::Identity(_) => SettingsTab::Identity,
             SettingsView::About(_) => SettingsTab::About,
         }

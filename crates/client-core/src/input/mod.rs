@@ -15,6 +15,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::{Deserialize, Serialize};
 
+use crate::i18n::{InputLabel, Lang, NamedKey};
+
 #[cfg(all(test, feature = "audio"))]
 pub(crate) use fake::FakeInput;
 pub use shortcut::{
@@ -22,7 +24,7 @@ pub use shortcut::{
     Shortcuts,
 };
 #[cfg(feature = "share")]
-pub(crate) use shortcut::{taken_by, taken_message};
+pub(crate) use shortcut::{taken_by, taken_text};
 pub use watch::{InputSink, Refusals, WatchList};
 
 /// Longueur maximale d'un nom de touche.
@@ -41,17 +43,6 @@ pub enum MouseButton {
     Back,
     /// Bouton latéral « suivant ».
     Forward,
-}
-
-impl MouseButton {
-    fn label(self) -> &'static str {
-        match self {
-            Self::Right => "Clic droit",
-            Self::Middle => "Clic du milieu",
-            Self::Back => "Souris : précédent",
-            Self::Forward => "Souris : suivant",
-        }
-    }
 }
 
 /// Nom d'une touche du clavier : celui que donne l'interface (« f13 »,
@@ -109,36 +100,45 @@ pub enum InputBinding {
 }
 
 impl InputBinding {
-    /// Libellé affiché : « F13 », « Espace », « Clic du milieu »…
+    /// Libellé en français (« F13 », « Espace », « Clic du milieu »…),
+    /// pour l'export de débogage, qui n'est pas traduit (F189) ;
+    /// l'interface prend [`Self::text`].
     pub fn label(&self) -> String {
+        self.text(Lang::Fr)
+    }
+
+    /// Libellé affiché dans la langue de l'interface.
+    pub fn text(&self, lang: Lang) -> String {
         match self {
-            Self::Key(name) => key_label(name.as_str()),
-            Self::Mouse(button) => button.label().to_owned(),
+            Self::Key(name) => key_label(name.as_str(), lang),
+            Self::Mouse(button) => InputLabel::Mouse(*button).text(lang).to_owned(),
         }
     }
 }
 
-fn key_label(name: &str) -> String {
-    match name {
-        "space" => "Espace".to_owned(),
-        "enter" => "Entrée".to_owned(),
-        "tab" => "Tab".to_owned(),
-        "backspace" => "Retour arrière".to_owned(),
-        "ctrl" => "Ctrl".to_owned(),
-        "alt" => "Alt".to_owned(),
-        "shift" => "Maj".to_owned(),
-        "cmd" => "Cmd".to_owned(),
+fn key_label(name: &str, lang: Lang) -> String {
+    let named = match name {
+        "space" => NamedKey::Space,
+        "enter" => NamedKey::Enter,
+        "tab" => NamedKey::Tab,
+        "backspace" => NamedKey::Backspace,
+        "ctrl" => NamedKey::Control,
+        "alt" => NamedKey::Alt,
+        "shift" => NamedKey::Shift,
+        "cmd" => NamedKey::Command,
         // Touches courtes (« a », « f13 ») en capitales, les autres avec
-        // une capitale initiale.
-        _ if name.chars().count() <= 3 => name.to_uppercase(),
+        // une capitale initiale : le nom vient du système, pas d'un
+        // catalogue.
+        _ if name.chars().count() <= 3 => return name.to_uppercase(),
         _ => {
             let mut chars = name.chars();
-            chars
+            return chars
                 .next()
                 .map(|first| first.to_ascii_uppercase().to_string() + chars.as_str())
-                .unwrap_or_default()
+                .unwrap_or_default();
         }
-    }
+    };
+    InputLabel::Key(named).text(lang).to_owned()
 }
 
 /// Mouvement de la touche suivie, tel que l'écoute du système le rapporte.

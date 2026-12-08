@@ -21,7 +21,10 @@ impl AppModel {
         // Un lien cliqué arrive à tout moment : le modèle décide (F105).
         // Les fenêtres du partage regardé ne sont pas sous les popups de la
         // fenêtre principale (F154).
-        if matches!(intent, Intent::OpenInvite(_)) || share_viewer::from_viewer_windows(intent) {
+        // Ce que dit le système (apparence) passe toujours.
+        if matches!(intent, Intent::OpenInvite(_) | Intent::SystemAppearance(_))
+            || share_viewer::from_viewer_windows(intent)
+        {
             return true;
         }
         match (self.modals.front(), &self.form) {
@@ -108,7 +111,10 @@ impl AppModel {
             (None, None) => match self.panel.as_ref()? {
                 Panel::Settings(settings) => match settings.page {
                     SettingsPage::Identity(_) => Some(Form::Identity),
-                    SettingsPage::Audio | SettingsPage::Shortcuts(_) | SettingsPage::About => None,
+                    SettingsPage::Audio
+                    | SettingsPage::Shortcuts(_)
+                    | SettingsPage::Appearance
+                    | SettingsPage::About => None,
                 },
                 Panel::Admin(admin) => Some(admin.form()),
                 Panel::Token(_) => Some(Form::AdminToken),

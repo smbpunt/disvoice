@@ -6,6 +6,8 @@ use disvoice_protocol::{ChannelId, MessageId, UserId};
 use super::super::intent::{AdminIntent, Field, Intent};
 use super::modal_types::ModalView;
 use super::voice_types::{ParticipantIcon, VoiceIcon};
+use crate::app::interface_prefs::Appearance;
+use crate::i18n::{Lang, ServersLabel};
 use crate::servers::ServerId;
 
 /// Écran complet.
@@ -31,6 +33,12 @@ pub struct AppView {
     pub controls: ControlsView,
     /// Partage d'écran émis et regardé (F117–F125).
     pub share: super::ShareView,
+    /// Langue affichée (F186) : les vues de l'interface demandent leurs
+    /// textes au module `i18n` dans cette langue.
+    pub lang: Lang,
+    /// Apparence à appliquer (F161, F162). Appliquée à partir de T47 : le
+    /// client reste sombre jusque-là.
+    pub appearance: Appearance,
 }
 
 /// État de la liaison vocale.
@@ -204,13 +212,14 @@ pub enum ServerMenuItem {
 }
 
 impl ServerMenuItem {
-    /// Libellé de l'entrée.
+    /// Libellé de l'entrée, en français.
     pub fn label(self) -> &'static str {
-        match self {
-            ServerMenuItem::CopyInvite => "Copier le lien d'invitation",
-            ServerMenuItem::Administration => "Administration",
-            ServerMenuItem::AdminToken => "Jeton admin",
-        }
+        self.text(Lang::Fr)
+    }
+
+    /// Libellé de l'entrée dans la langue de l'interface (F188).
+    pub fn text(self, lang: Lang) -> &'static str {
+        ServersLabel::MenuItem(self).text(lang)
     }
 
     /// Action transmise quand l'entrée est choisie.

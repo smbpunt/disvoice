@@ -70,7 +70,19 @@ pub enum StopReason {
         server: u32,
     },
     /// Adresse inutilisable ou serveur sans certificat.
-    Unusable(String),
+    Unusable(UnusableAddress),
+}
+
+/// Pourquoi l'adresse d'un serveur est inutilisable ; le message, en
+/// français, est celui des journaux et de l'interface en français.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum UnusableAddress {
+    /// Nom d'hôte inutilisable pour TLS.
+    #[error("nom d'hôte invalide : {0}")]
+    InvalidHost(String),
+    /// Le serveur n'a présenté aucun certificat.
+    #[error("le serveur n'a présenté aucun certificat")]
+    MissingCertificate,
 }
 
 /// Cause d'une coupure ou d'un échec de connexion.
@@ -127,8 +139,11 @@ impl From<&ConnectError> for Interruption {
             ConnectError::UnsupportedVersion { server } => {
                 Self::Fatal(StopReason::UnsupportedVersion { server: *server })
             }
-            ConnectError::InvalidHost(_) | ConnectError::MissingCertificate => {
-                Self::Fatal(StopReason::Unusable(error.to_string()))
+            ConnectError::InvalidHost(host) => Self::Fatal(StopReason::Unusable(
+                UnusableAddress::InvalidHost(host.clone()),
+            )),
+            ConnectError::MissingCertificate => {
+                Self::Fatal(StopReason::Unusable(UnusableAddress::MissingCertificate))
             }
         }
     }

@@ -9,6 +9,7 @@ use super::super::states::ServerStates;
 use super::alerts::{Alert, Known, alert, channel_info, moved_banner, stop_alert};
 use super::chat::mark_read;
 use super::{AppModel, Slot};
+use crate::i18n::{AlertText, ChatText, Translated};
 use crate::servers::{ConnectionStatus, ServerEvent, ServerEventKind, ServerId, StopReason};
 use crate::state::ServerState;
 
@@ -167,7 +168,9 @@ impl AppModel {
             && self.composer.editing() == Some(message)
             && self.composer.cancel_edit(&mut self.revisions)
         {
-            self.notice = Some("Le message en cours de modification a été supprimé".into());
+            self.notice = Some(Translated::new(|lang| {
+                ChatText::EditedMessageDeleted.text(lang)
+            }));
         }
     }
 
@@ -284,7 +287,7 @@ impl AppModel {
     }
 
     /// Bandeau « déplacé » en attente, si le canal est maintenant connu.
-    fn pending_move_banner(&mut self, server: ServerId, state: &ServerState) -> Option<String> {
+    fn pending_move_banner(&mut self, server: ServerId, state: &ServerState) -> Option<AlertText> {
         let (at, channel) = self.alerts.pending_move?;
         let banner = channel_info(state, channel)
             .filter(|_| at == server)
@@ -313,7 +316,7 @@ impl AppModel {
     /// doit être joué.
     fn raise(&mut self, found: Alert) -> Vec<Command> {
         if let Some(banner) = found.banner {
-            self.notice = Some(banner);
+            self.notice = Some(Translated::new(|lang| banner.text(lang)));
         }
         found
             .cue

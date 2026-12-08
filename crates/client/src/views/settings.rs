@@ -1,7 +1,8 @@
 //! Page de réglages en plein écran, onglets à gauche (F61) : audio et micro
-//! ([`super::audio_settings`]), raccourcis ([`super::shortcuts`]), identité
-//! (F63), à propos ([`super::about`]) ; saisie d'une touche (F100, F143) ;
-//! et fiche d'un utilisateur (F24).
+//! ([`super::audio_settings`]), raccourcis ([`super::shortcuts`]),
+//! apparence ([`super::appearance`]), identité (F63), à propos
+//! ([`super::about`]) ; saisie d'une touche (F100, F143) ; et fiche d'un
+//! utilisateur (F24).
 
 use disvoice_client_core::MouseButton;
 use disvoice_client_core::app::{
@@ -17,7 +18,7 @@ use gpui::{
 use super::controls::slider;
 use super::modals::{buttons, card};
 use super::widgets::{ButtonKind, button, caption};
-use super::{Ctx, about, audio_settings, identity, shortcuts};
+use super::{Ctx, about, appearance, audio_settings, identity, shortcuts};
 use crate::theme;
 
 /// Page complète, par-dessus toute la fenêtre.
@@ -25,6 +26,7 @@ pub(crate) fn page(settings: &SettingsView, ctx: &Ctx, cx: &App) -> AnyElement {
     let content = match settings {
         SettingsView::Audio(audio) => audio_settings::render(audio, ctx),
         SettingsView::Shortcuts(view) => shortcuts::render(view, ctx),
+        SettingsView::Appearance(view) => appearance::render(view, ctx),
         SettingsView::Identity(view) => identity::render(view, ctx, cx),
         SettingsView::About(view) => about::render(view, ctx),
     };

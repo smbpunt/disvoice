@@ -10,6 +10,7 @@
 mod audio;
 mod bridge;
 mod execute;
+mod files;
 mod input;
 mod logs;
 mod share;
@@ -25,7 +26,6 @@ use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 
 use super::about::AboutInfo;
-use super::audio_prefs::AudioPrefs;
 use super::command::Purpose;
 use super::intent::Intent;
 use super::model::AppModel;
@@ -33,11 +33,10 @@ use super::time::TimeZoneChoice;
 use super::view::AppView;
 use crate::audio::{Devices, InputListener, system_devices};
 use crate::identity::{Identity, IdentityError};
-use crate::known_servers::{KnownServers, KnownServersError};
+use crate::known_servers::KnownServersError;
 use crate::logs::LogTail;
 use crate::media::ShareSupport;
-use crate::passwords::SavedPasswords;
-use crate::server_list::{ServerList, ServerListError};
+use crate::server_list::ServerListError;
 use crate::servers::{ManagerOptions, RequestError, ServerId, ServerManager};
 use audio::{AudioDriver, AudioEvent, AudioReport};
 use bridge::VoiceBridge;
@@ -66,6 +65,9 @@ pub struct AppConfig {
     /// Construction du client et système, pour « À propos » et l'export des
     /// journaux (F147, F148).
     pub about: AboutInfo,
+    /// Langue du système, telle que le système la rend (`fr-FR`,
+    /// `en_US.UTF-8`…), lue avant la fenêtre (F186) ; vide : l'anglais.
+    pub locale: String,
 }
 
 /// Échec du lancement.
@@ -152,17 +154,6 @@ pub async fn launch_with_input(
     launch_with(config, Arc::new(system_devices()), Some(input)).await
 }
 
-/// Fichiers lus au lancement.
-struct Loaded {
-    identity: Identity,
-    known: KnownServers,
-    saved: ServerList,
-    passwords: SavedPasswords,
-    prefs: AudioPrefs,
-    /// Réglages audio illisibles, remplacés par ceux par défaut.
-    prefs_error: Option<String>,
-}
-
 /// Lancement sur des périphériques audio et une écoute de la touche donnés.
 pub(crate) async fn launch_with(
     config: AppConfig,
@@ -170,7 +161,7 @@ pub(crate) async fn launch_with(
     input: Option<Box<dyn InputListener>>,
 ) -> Result<AppHandle, LaunchError> {
     let dir = config.data_dir.clone();
-    let loaded = tokio::task::spawn_blocking(move || load_files(&dir))
+    let loaded = tokio::task::spawn_blocking(move || files::load_files(&dir))
         .await
         .map_err(|_| LaunchError::Interrupted)??;
     let identity = Arc::new(loaded.identity);
@@ -181,6 +172,7 @@ pub(crate) async fn launch_with(
     if let Some(backend) = config.share.clone() {
         model.set_share_support(share_support(backend).await?, true);
     }
+    model.set_interface(loaded.interface, &config.locale);
     let key = identity.public_key().to_string();
     model.loaded(loaded.prefs, loaded.prefs_error, key);
     model.set_about(config.about, config.data_dir.clone());
@@ -223,34 +215,6 @@ async fn share_support(backend: ShareBackend) -> Result<ShareSupport, LaunchErro
     tokio::task::spawn_blocking(move || backend.picker.support())
         .await
         .map_err(|_| LaunchError::Interrupted)
-}
-
-/// Lit les fichiers du client (appel bloquant) ; des réglages audio
-/// illisibles sont remplacés par les valeurs par défaut, avec l'erreur, et
-/// des mots de passe illisibles par aucun (ils seront redemandés).
-fn load_files(dir: &std::path::Path) -> Result<Loaded, LaunchError> {
-    let (identity, _) = Identity::load_or_create(dir)?;
-    let (prefs, prefs_error) = match AudioPrefs::load(dir) {
-        Ok(prefs) => (prefs, None),
-        Err(error) => (AudioPrefs::default(), Some(error.to_string())),
-    };
-    Ok(Loaded {
-        identity,
-        known: KnownServers::load(dir)?,
-        saved: ServerList::load(dir)?,
-        passwords: load_passwords(dir),
-        prefs,
-        prefs_error,
-    })
-}
-
-/// Mots de passe gardés (F130) ; un fichier illisible n'empêche pas le
-/// lancement : les mots de passe seront redemandés. Appel bloquant.
-pub(super) fn load_passwords(dir: &std::path::Path) -> SavedPasswords {
-    SavedPasswords::load(dir).unwrap_or_else(|error| {
-        tracing::warn!("{error}");
-        SavedPasswords::empty(dir)
-    })
 }
 
 /// Réponse à une requête revenue au moteur : un refus, ou un `ack` attendu

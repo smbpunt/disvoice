@@ -2,7 +2,6 @@
 //! confirmation d'un retrait d'abord, dans l'ordre d'arrivée, puis le
 //! formulaire d'ajout.
 
-use super::super::describe;
 use super::super::form::FormStage;
 use super::super::modal::{FingerprintAlert, Modal};
 use super::super::model::AppModel;
@@ -11,6 +10,7 @@ use super::{
     AddServerView, FingerprintView, InviteView, ModalView, PasswordView, RemoveServerView,
     field_view, sidebar,
 };
+use crate::i18n::{ConnectionText, ServersText};
 use crate::invite::shown_address;
 use crate::servers::ServerId;
 
@@ -21,9 +21,13 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<ModalV
             Modal::InviteMismatch(alert) => ModalView::InviteMismatch(fingerprint(alert)),
             Modal::Password(prompt) => ModalView::Password(PasswordView {
                 address: prompt.address.to_string(),
-                reason: describe::refusal(&prompt.refusal.code(), model.zone),
+                reason: ConnectionText::Refusal(prompt.refusal.code(), model.zone)
+                    .text(model.lang()),
                 password: field_view(&prompt.password),
-                error: prompt.error.clone(),
+                error: prompt
+                    .error
+                    .as_ref()
+                    .map(|error| error.text(model.lang()).to_owned()),
             }),
             Modal::ConfirmRemoval(server) => {
                 ModalView::RemoveServer(removal(model, *server, states))
@@ -63,9 +67,6 @@ fn removal(model: &AppModel, server: ServerId, states: &dyn ServerStates) -> Rem
         sidebar::name(slot, states.state(server))
     });
     RemoveServerView {
-        question: format!(
-            "Retirer « {name} » de la liste ? Vous pourrez l'ajouter de nouveau, avec le même \
-             pseudo."
-        ),
+        question: ServersText::ConfirmRemoval(name).text(model.lang()),
     }
 }

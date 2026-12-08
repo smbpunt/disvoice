@@ -1,135 +1,25 @@
-//! Textes lisibles pour l'utilisateur : état des connexions, refus du
-//! serveur, échecs des requêtes.
-
-use disvoice_protocol::{BanExpiry, ErrorCode};
+//! État des connexions en français, pour l'export de débogage, qui n'est
+//! pas traduit (F189). L'interface prend ces textes dans sa langue par
+//! [`ConnectionText`] (F188).
 
 use super::time::TimeZoneChoice;
-use crate::servers::{ConnectionStatus, RequestError, RetryCause, StopReason};
+use crate::i18n::{ConnectionText, Lang};
+use crate::servers::ConnectionStatus;
+#[cfg(test)]
+use crate::servers::{RetryCause, StopReason};
+#[cfg(test)]
+use disvoice_protocol::{BanExpiry, ErrorCode};
 
-/// État d'une connexion, en quelques mots.
+/// État d'une connexion, en quelques mots, en français.
 pub(crate) fn status(status: &ConnectionStatus, zone: TimeZoneChoice) -> String {
-    match status {
-        ConnectionStatus::Connecting => "Connexion…".to_owned(),
-        ConnectionStatus::Connected => "Connecté".to_owned(),
-        ConnectionStatus::Reconnecting {
-            attempt,
-            retry_in,
-            cause,
-        } => format!(
-            "Reconnexion en cours ({}) : essai {attempt} dans {} s",
-            retry_cause(*cause),
-            retry_in.as_secs().max(1)
-        ),
-        ConnectionStatus::Stopped(reason) => stopped_server(reason, zone),
-    }
+    ConnectionText::Status(status.clone(), zone).text(Lang::Fr)
 }
 
-/// Arrêt d'un serveur déjà enregistré : comme [`stop_reason`], avec la
-/// marche à suivre pour un pseudo refusé (F03 + F04 : après un import, le
-/// pseudo enregistré peut appartenir à l'ancienne identité).
-fn stopped_server(reason: &StopReason, zone: TimeZoneChoice) -> String {
-    if let StopReason::Refused(ErrorCode::NicknameTaken) = reason {
-        return format!(
-            "{} : si vous avez importé une identité, retirez ce serveur puis \
-             ajoutez-le avec le pseudo de cette identité",
-            NICKNAME_TAKEN
-        );
-    }
-    stop_reason(reason, zone)
-}
-
-/// Pseudo refusé (F04).
-const NICKNAME_TAKEN: &str = "Ce pseudo est lié à une autre identité sur ce serveur";
-
-/// Pourquoi la connexion est à refaire.
-pub(crate) fn retry_cause(cause: RetryCause) -> &'static str {
-    match cause {
-        RetryCause::Lost => "serveur injoignable",
-        RetryCause::ServerShutdown => "serveur arrêté",
-        RetryCause::ServerFull => "serveur plein",
-        RetryCause::ServerBusy => "le serveur ne répond pas",
-        RetryCause::RateLimited => "trop de tentatives, le serveur fait patienter",
-    }
-}
-
-/// Pourquoi la connexion est arrêtée.
-pub(crate) fn stop_reason(reason: &StopReason, zone: TimeZoneChoice) -> String {
-    match reason {
-        StopReason::Removed => "Déconnecté".to_owned(),
-        StopReason::Kicked => "Expulsé par un admin".to_owned(),
-        StopReason::Banned(expiry) => banned(*expiry, zone),
-        StopReason::SessionReplaced => {
-            "Déconnecté : votre identité s'est connectée ailleurs".to_owned()
-        }
-        StopReason::Refused(code) => refusal(code, zone),
-        StopReason::CertificateChanged { .. } => {
-            "Connexion bloquée : le certificat du serveur a changé".to_owned()
-        }
-        StopReason::UnsupportedVersion { server } => {
-            format!("Version du serveur incompatible ({server})")
-        }
-        StopReason::Unusable(detail) => format!("Adresse inutilisable : {detail}"),
-    }
-}
-
-/// Refus du serveur, à la connexion ou à une requête.
-pub(crate) fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
-    let text = match code {
-        ErrorCode::WrongPassword => "Mot de passe du serveur incorrect",
-        ErrorCode::PasswordRequired => "Serveur protégé par mot de passe. Veuillez le saisir.",
-        ErrorCode::NicknameTaken => NICKNAME_TAKEN,
-        ErrorCode::Banned { expiry } => return banned(*expiry, zone),
-        ErrorCode::ServerFull => "Le serveur est plein",
-        ErrorCode::TooManyAttempts { retry_after_secs } => {
-            return format!("Trop de tentatives : réessayer dans {retry_after_secs} s");
-        }
-        ErrorCode::UnsupportedVersion { server_version } => {
-            return format!("Version du serveur incompatible ({server_version})");
-        }
-        ErrorCode::AuthenticationFailed => "Identité refusée par le serveur",
-        ErrorCode::Forbidden => "Action réservée aux admins",
-        ErrorCode::NotFound => "Introuvable (supprimé entre-temps ?)",
-        ErrorCode::InvalidState => "Action impossible pour l'instant",
-        ErrorCode::HandshakeTimeout => "Le serveur n'a pas reçu de réponse à temps",
-        ErrorCode::Internal => "Erreur interne du serveur",
-        ErrorCode::InvalidConfig { line, message } => {
-            return match line {
-                Some(line) => format!("Configuration refusée, ligne {line} : {message}"),
-                None => format!("Configuration refusée : {message}"),
-            };
-        }
-        ErrorCode::ConfigConflict { .. } => {
-            "La configuration a changé depuis sa lecture : la relire"
-        }
-        ErrorCode::DeletionsNotAllowed => "Le plan supprime des éléments : suppressions refusées",
-        ErrorCode::ConfigTooLarge => "Configuration trop grande pour être transmise",
-        ErrorCode::ShareLimitReached => "Trois partages d'écran sont déjà en cours dans ce canal",
-        ErrorCode::MalformedMessage
-        | ErrorCode::AuthRequired
-        | ErrorCode::AlreadyAuthenticated
-        | ErrorCode::InvalidAdminToken => "Requête refusée par le serveur",
-    };
-    text.to_owned()
-}
-
-/// Échec d'une requête passée par le gestionnaire.
-pub(crate) fn request_error(error: &RequestError, zone: TimeZoneChoice) -> String {
-    match error {
-        RequestError::UnknownServer => "Serveur retiré".to_owned(),
-        RequestError::NotConnected | RequestError::StillRunning => {
-            "Pas connecté au serveur".to_owned()
-        }
-        RequestError::Interrupted => "Connexion coupée avant la réponse".to_owned(),
-        RequestError::Reserved => "Action indisponible ici".to_owned(),
-        RequestError::Rejected(code) => refusal(code, zone),
-    }
-}
-
-fn banned(expiry: BanExpiry, zone: TimeZoneChoice) -> String {
-    match expiry {
-        BanExpiry::Permanent => "Banni définitivement de ce serveur".to_owned(),
-        BanExpiry::Until { at } => format!("Banni jusqu'au {}", zone.format(at)),
-    }
+/// Pourquoi la connexion est arrêtée, en français, tel que les tests du
+/// module le vérifient.
+#[cfg(test)]
+fn stop_reason(reason: &StopReason, zone: TimeZoneChoice) -> String {
+    ConnectionText::Stopped(reason.clone(), zone).text(Lang::Fr)
 }
 
 #[cfg(test)]

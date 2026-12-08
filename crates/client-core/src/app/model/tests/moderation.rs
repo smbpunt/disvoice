@@ -12,6 +12,7 @@ use crate::app::command::{Command, Purpose};
 use crate::app::intent::{AdminIntent, Intent, Moderation};
 use crate::app::view::{ModalView, ModerationView, UserCardView};
 use crate::audio::{AdminMute, MuteState};
+use crate::i18n::AdminAction;
 use crate::servers::ServerId;
 
 const SERVER: ServerId = ServerId(1);
@@ -86,7 +87,7 @@ fn an_admin_moderates_a_participant_from_his_card() {
                 user_id: user(BOB),
                 state: ServerMute::Muted
             },
-            &Purpose::Admin("Coupure du micro")
+            &Purpose::Admin(AdminAction::ServerMute)
         ))
     );
     let commands = harness.intent(menu.moves[0].intent.clone());
@@ -284,7 +285,7 @@ fn an_admin_sets_the_share_right_of_a_voice_channel() {
                 channel_id: channel(SALON),
                 share: SharePolicy::Admins
             },
-            &Purpose::Admin("Droit de partager l'écran")
+            &Purpose::Admin(AdminAction::SharePolicy)
         ))
     );
 }

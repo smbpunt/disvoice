@@ -16,6 +16,7 @@ mod events;
 mod home;
 mod identity;
 mod input;
+mod interface;
 mod mentions;
 mod moderation;
 mod servers;
@@ -42,6 +43,7 @@ use super::field_text::Revisions;
 use super::focus::{Direction, FocusMove};
 use super::form::{AddServerForm, FormStage};
 use super::intent::Intent;
+use super::interface_prefs::{Appearance, InterfacePrefs};
 use super::modal::Modals;
 use super::panels::Panel;
 use super::sliders;
@@ -49,12 +51,13 @@ use super::states::ServerStates;
 use super::time::TimeZoneChoice;
 use crate::audio::{InputError, Level, MicTestAction, MicTestPhase, NoiseStatus};
 use crate::connection::ConnectRequest;
+use crate::i18n::{Lang, Translated};
 use crate::server_list::{SavedServer, ServerList};
 use crate::servers::{ConnectionStatus, ServerId, VoiceStatus};
 pub(crate) use mentions::{candidates, mentions_me};
 pub(crate) use moderation::can_moderate;
 pub(crate) use share::{Outgoing, PickerStage, ShareEvent, ShareModel, Watching};
-pub(crate) use shortcuts::{WatchRequest, input_problem};
+pub(crate) use shortcuts::WatchRequest;
 pub(crate) use voice::{AudioPlan, server_muted};
 
 /// Serveur de la barre latérale et ce que l'interface en retient.
@@ -103,7 +106,7 @@ pub(crate) struct AppModel {
     pub(crate) composer: Composer,
     /// Brouillons des autres canaux, gardés pendant qu'ils sont cachés.
     drafts: HashMap<(ServerId, ChannelId), String>,
-    pub(crate) notice: Option<String>,
+    pub(crate) notice: Option<Translated>,
     pub(crate) zone: TimeZoneChoice,
     revisions: Revisions,
     /// Panneau ouvert (réglages, administration, identité…).
@@ -146,6 +149,14 @@ pub(crate) struct AppModel {
     pub(crate) about: AboutInfo,
     /// Dossier des données du client (F147).
     pub(crate) data_dir: PathBuf,
+    /// Thème et langue choisis (F161, F186).
+    pub(crate) interface: InterfacePrefs,
+    /// Langue du système, résolue ; le français tant que l'interface ne
+    /// l'a pas donnée.
+    system_lang: Lang,
+    /// Apparence du système ; sombre tant que l'interface ne l'a pas
+    /// donnée.
+    system_appearance: Appearance,
 }
 
 impl AppModel {
@@ -180,6 +191,9 @@ impl AppModel {
             alerts: alerts::AlertMemory::default(),
             about: AboutInfo::default(),
             data_dir: PathBuf::new(),
+            interface: InterfacePrefs::default(),
+            system_lang: Lang::Fr,
+            system_appearance: Appearance::Dark,
         }
     }
 
@@ -212,10 +226,10 @@ impl AppModel {
             return Vec::new();
         }
         // Toute autre action ferme le menu du serveur (F65) ; la fenêtre
-        // du partage qui bouge n'en est pas une.
+        // du partage qui bouge et ce que dit le système n'en sont pas.
         if !matches!(
             intent,
-            Intent::ToggleServerMenu | Intent::PlaceViewerWindow(_)
+            Intent::ToggleServerMenu | Intent::PlaceViewerWindow(_) | Intent::SystemAppearance(_)
         ) {
             self.server_menu = None;
         }
@@ -303,6 +317,9 @@ impl AppModel {
             Intent::StopMicTest => vec![Command::MicTest(MicTestAction::Stop)],
             Intent::ToggleEchoCancellation => self.toggle_echo_cancellation(),
             Intent::ToggleCues => self.toggle_cues(),
+            Intent::SetTheme(theme) => self.set_theme(theme),
+            Intent::SetLanguage(language) => self.set_language(language),
+            Intent::SystemAppearance(appearance) => self.system_appearance_changed(appearance),
             Intent::PathChosen(path) => self.path_chosen(&path),
             Intent::ExportIdentity => self.export_identity(),
             Intent::ImportIdentity => self.import_identity(),

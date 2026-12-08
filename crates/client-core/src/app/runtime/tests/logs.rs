@@ -25,7 +25,10 @@ fn about(view: &AppView) -> Option<&AboutView> {
     match &view.modal {
         Some(ModalView::Settings(settings)) => match &**settings {
             SettingsView::About(about) => Some(about),
-            SettingsView::Audio(_) | SettingsView::Shortcuts(_) | SettingsView::Identity(_) => None,
+            SettingsView::Audio(_)
+            | SettingsView::Shortcuts(_)
+            | SettingsView::Appearance(_)
+            | SettingsView::Identity(_) => None,
         },
         _ => None,
     }
