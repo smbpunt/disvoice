@@ -38,7 +38,7 @@ Identité visuelle, navigation et traduction. Choix fonctionnels arrêtés : `SP
 
 ### Reprise — état au 08/12/2026
 
-Cadrage fait : exigences F156 à F189 dans [SPEC.md](SPEC.md), choix « à valider par Bastien » dans [DECISIONS.md](DECISIONS.md) (« V1.4 — choix du cadrage »). Terminées et sur `main` : T43 (prototype du fond, piste B retenue), T44 et T45 (traduction : cœur, réglages « Thème » et « Langue », vues du client, test des textes en dur) T46 (icône) et T47 (thème clair et sombre, police Geist, fond, composants). En cours : T48. Ensuite : étape 31 (T49 et T50). Aucune valeur de style ne s'écrit dans une vue : tout vient de `crates/client/src/theme/` (`Ctx.theme`, ou `theme::current(cx)` hors des vues) et des composants de `views/widgets.rs` et `views/controls.rs` ; le test `f156_style` (`crates/client-core/tests/f156_style.rs`) lit tout `crates/client/src` et refuse une couleur, une taille ou une police en dur. Tout texte nouveau passe par `client-core/src/i18n/` (`Message::Variante(..).text(lang)`, langue dans `Ctx.lang` côté vues) ; le test `interface_texts_come_from_the_catalogs` (`crates/client-core/tests/f187_texts.rs`) refuse un texte en dur.
+Cadrage fait : exigences F156 à F189 dans [SPEC.md](SPEC.md), choix « à valider par Bastien » dans [DECISIONS.md](DECISIONS.md) (« V1.4 — choix du cadrage »). Terminées et sur `main` : T43 (prototype du fond, piste B retenue), T44 et T45 (traduction : cœur, réglages « Thème » et « Langue », vues du client, test des textes en dur) T46 (icône), T47 (thème clair et sombre, police Geist, fond, composants) et T48 (onglets « Accueil » et « Vos serveurs », « ← Accueil », barre d'appel, volume des voix). En cours : T49 et T50 en parallèle. Ensuite : étape 32 (T51). L'écran affiché est `Screen::{Home, Servers, Server}` (`client-core/src/app/model/navigation.rs`) ; l'onglet « Vos serveurs » est une liste simple (`views/servers.rs`) que T50 remplace ; jusqu'à T51, la « vue d'appel » est le serveur du vocal affiché sur son salon vocal. Aucune valeur de style ne s'écrit dans une vue : tout vient de `crates/client/src/theme/` (`Ctx.theme`, ou `theme::current(cx)` hors des vues) et des composants de `views/widgets.rs` et `views/controls.rs` ; le test `f156_style` (`crates/client-core/tests/f156_style.rs`) lit tout `crates/client/src` et refuse une couleur, une taille ou une police en dur. Tout texte nouveau passe par `client-core/src/i18n/` (`Message::Variante(..).text(lang)`, langue dans `Ctx.lang` côté vues) ; le test `interface_texts_come_from_the_catalogs` (`crates/client-core/tests/f187_texts.rs`) refuse un texte en dur.
 
 ### Architecture V1.4
 
@@ -96,15 +96,6 @@ Ceux de la V1.2 et de la V1.3 s'appliquent (sauf « un changement visuel hors de
 - Quelque chose qui se redessine en continu fenêtre au repos (fond, animation).
 - Une dépendance ajoutée sans ligne dans [DECISIONS.md](DECISIONS.md).
 - Un essai à la main, un rendu ou une mesure déclarés vérifiés sans l'avoir été : essais dans [ESSAIS.md](ESSAIS.md) § 8, chiffres « non mesuré » sinon.
-
-### Étape 30 — Navigation (1 agent)
-
-- [ ] **T48** — Navigation et barre d'appel. F164 à F166, F182.
-  - **Fichiers** : modèle et vue de `client-core` (écran, intents, volume des voix), `crates/client` : `root.rs`, `shell.rs`, `views/main_area.rs`, nouvelles vues de la barre du haut et de la barre d'appel, `views/sidebar.rs` supprimé, `views/user_panel.rs`.
-  - **Contenu** : `Screen` ; barre du haut (logo, onglets, « Réglages ») ; « ← Accueil » ; barre d'appel flottante sur tous les écrans ; volume des voix ; l'onglet « Vos serveurs » montre en attendant T50 une liste simple des serveurs, qui les ouvre.
-  - **Sortie** : tests du modèle (le client s'ouvre sur l'accueil ; chaque onglet ; ouvrir un serveur et en sortir ; la barre d'appel présente sur chaque écran en vocal et absente sinon ; clic sur le nom du salon ; volume des voix multiplié, borné, gardé après relance, appliqué à un participant qui arrive) ; les tests F150 et F07 existants adaptés à l'écran.
-  - **Refusé si** : micro, casque, partage ou « Quitter » ne sont plus atteignables depuis un écran ; le volume des voix touche à la chaîne audio.
-  - **Dépend de** : T46, T47.
 
 ### Étape 31 — Accueil et Vos serveurs (2 agents)
 

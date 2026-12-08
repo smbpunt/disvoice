@@ -534,6 +534,24 @@ Rien n'est fait.
 | T47.10 | Survol : suggestion choisie après `@`, « Fermer » du bandeau d'erreur, boutons et liens, lisibles dans les deux thèmes. | |
 | T47.11 | Tuiles d'initiales et avatars : même nom, même teinte ; anneau d'accent sur celui qui parle. | |
 
+### T48 — navigation et barre d'appel
+
+Rien n'est fait.
+
+| N° | Essai | Résultat |
+| --- | --- | --- |
+| T48.1 | Lancement : accueil avec la barre du haut (logo, point corail, onglets, engrenage), en clair et en sombre. | |
+| T48.2 | « Vos serveurs » : la liste s'affiche ; un clic ouvre le serveur, sans barre du haut ; « ← Accueil » ramène à l'accueil. | |
+| T48.3 | Serveur hors ligne : il s'ouvre sur son état, avec « ← Accueil ». | |
+| T48.4 | Rejoindre un vocal : la barre d'appel apparaît ; elle reste sur l'accueil, « Vos serveurs », un autre serveur et un salon textuel, avec « salon / serveur » ; elle disparaît dans les réglages. | |
+| T48.5 | Clic sur « salon / serveur » : retour au salon vocal. | |
+| T48.6 | Volume des voix à 50 % puis 0 % : les voix baissent puis se taisent ; valeur gardée après relance. | |
+| T48.7 | Micro, casque, « Partager », « Arrêter » et « Quitter » dans la barre ; micro inactif quand un admin l'a coupé. | |
+| T48.8 | Fenêtre très étroite en vocal, avec un partage en erreur : « Quitter » reste visible. | |
+| T48.9 | La barre d'appel ne cache ni la zone d'écriture ni une fenêtre bloquante. | |
+| T48.10 | Client en anglais : nouveaux textes traduits. | |
+| T48.11 | Écran sans serveur : phrase et bouton « Ajouter un serveur ». | |
+
 ### Choix à valider (V1.4)
 
 Décisions marquées « à valider par Bastien » dans [DECISIONS.md](DECISIONS.md), section « V1.4 — choix du cadrage ». Répondre « gardé » ou « à changer » pour chacune. Rien n'est validé.
@@ -569,3 +587,8 @@ Décisions marquées « à valider par Bastien » dans [DECISIONS.md](DECISIONS.
 - **T47** — Initiales sans emoji (tuile vide pour un nom tout en emoji), « ß » devient « S ». Réponse :
 - **T47** — Blanc sur l'accent corail gardé malgré un contraste de 3,77. Réponse :
 - **T47** — Si le moteur ne démarre pas, le client sort avec le code 1 après avoir écrit l'erreur. Réponse :
+- **T48** — Barre d'appel sous la partie principale et non par-dessus ; absente des réglages. Réponse :
+- **T48** — Hors vocal, micro et casque ne sont plus sur l'accueil ni sur « Vos serveurs ». Réponse :
+- **T48** — « Volume des voix » plutôt que « Volume du salon », par pas de 10 %. Réponse :
+- **T48** — « Ajoutez un serveur pour commencer. » remplace la phrase qui parlait de la barre de gauche ; « Quitter » remplace « Raccrocher ». Réponse :
+- **T48** — « Réglages » en engrenage avec bulle ; « disvoice » en minuscules dans la barre du haut. Réponse :
