@@ -13,7 +13,7 @@ fn busy(view: &AppView) -> Option<&BusyHomeView> {
             HomePage::Busy(busy) => Some(busy),
             HomePage::Calm(_) => None,
         },
-        MainView::Empty | MainView::Servers | MainView::Offline(_) | MainView::Server(_) => None,
+        MainView::Empty | MainView::Servers(_) | MainView::Offline(_) | MainView::Server(_) => None,
     }
 }
 
@@ -23,7 +23,7 @@ fn calm(view: &AppView) -> Option<&CalmHomeView> {
             HomePage::Calm(calm) => Some(calm),
             HomePage::Busy(_) => None,
         },
-        MainView::Empty | MainView::Servers | MainView::Offline(_) | MainView::Server(_) => None,
+        MainView::Empty | MainView::Servers(_) | MainView::Offline(_) | MainView::Server(_) => None,
     }
 }
 

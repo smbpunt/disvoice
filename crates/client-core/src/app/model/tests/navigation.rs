@@ -28,7 +28,7 @@ fn shown_server(view: &AppView) -> Option<ServerId> {
     match &view.main {
         MainView::Server(server) => Some(server.id),
         MainView::Offline(offline) => Some(offline.server),
-        MainView::Empty | MainView::Home(_) | MainView::Servers => None,
+        MainView::Empty | MainView::Home(_) | MainView::Servers(_) => None,
     }
 }
 
@@ -62,7 +62,7 @@ fn each_tab_shows_its_screen() {
     assert!(harness.intent(Intent::OpenServers).is_empty());
     let view = harness.view();
     assert_eq!(view.tab, Some(NavTab::Servers));
-    assert_eq!(view.main, MainView::Servers);
+    assert!(matches!(view.main, MainView::Servers(_)));
     let names: Vec<_> = view.servers.iter().map(|item| item.name.as_str()).collect();
     assert_eq!(names, ["Alpha", "Bravo"]);
     assert_eq!(harness.model.selected(), None);
@@ -74,7 +74,7 @@ fn each_tab_shows_its_screen() {
     // Sans serveur, « Vos serveurs » reste une liste, vide.
     let mut empty = Harness::new();
     empty.intent(Intent::OpenServers);
-    assert_eq!(empty.view().main, MainView::Servers);
+    assert!(matches!(empty.view().main, MainView::Servers(_)));
     assert!(empty.view().servers.is_empty());
 }
 

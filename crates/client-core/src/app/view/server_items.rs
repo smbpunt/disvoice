@@ -1,5 +1,7 @@
-//! Serveurs ajoutés (F05), montrés par l'onglet « Vos serveurs » (F164) :
-//! initiales, état, non-lus (F35) et mentions non lues (F115).
+//! Serveurs ajoutés (F05) : initiales, état, non-lus (F35) et mentions non
+//! lues (F115). La liste n'est plus lue par l'interface, seulement par les
+//! tests ; nom et pastille d'état servent aussi aux cartes de « Vos
+//! serveurs ».
 
 use super::super::model::{AppModel, Slot};
 use super::super::monogram::Monogram;
@@ -41,7 +43,7 @@ pub(super) fn name(slot: &Slot, state: Option<&ServerState>) -> String {
     )
 }
 
-fn connection_badge(status: &ConnectionStatus) -> ConnectionBadge {
+pub(super) fn connection_badge(status: &ConnectionStatus) -> ConnectionBadge {
     match status {
         ConnectionStatus::Connecting => ConnectionBadge::Connecting,
         ConnectionStatus::Connected => ConnectionBadge::Online,

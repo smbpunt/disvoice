@@ -3,7 +3,7 @@
 //! action d'Entrée dans chaque champ. Le champ actif envoie son nom avec
 //! Tab : le modèle ne sait pas où l'utilisateur a cliqué.
 
-use super::intent::{AdminIntent, Field, Intent};
+use super::intent::{AdminIntent, Field, Intent, LibraryIntent};
 
 /// Formulaire affiché, tel que le clavier le parcourt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,6 +22,8 @@ pub(crate) enum Form {
     AdminMembers(BanEntry),
     /// Administration, onglet « Serveur ».
     AdminServer,
+    /// « Vos serveurs » : nom d'un dossier en renommage (F176).
+    FolderName,
 }
 
 /// Renommage en cours dans l'onglet « Canaux » : le champ s'affiche à la
@@ -76,6 +78,7 @@ pub(crate) fn fields(form: Form) -> &'static [Field] {
         Form::AdminMembers(BanEntry::Hidden) => &[],
         Form::AdminMembers(BanEntry::Shown) => &[Field::BanDuration],
         Form::AdminServer => &[Field::ServerName, Field::ServerPassword],
+        Form::FolderName => &[Field::FolderName],
     }
 }
 
@@ -83,7 +86,7 @@ pub(crate) fn fields(form: Form) -> &'static [Field] {
 /// active un que pour la saisie qu'on vient d'ouvrir (renommage, durée).
 pub(crate) fn initial(form: Form) -> Option<Field> {
     match form {
-        Form::AddServer | Form::Password | Form::AdminToken | Form::Identity => {
+        Form::AddServer | Form::Password | Form::AdminToken | Form::Identity | Form::FolderName => {
             fields(form).first().copied()
         }
         Form::AdminChannels(Renaming::Category | Renaming::Channel) => Some(Field::Rename),
@@ -138,6 +141,7 @@ pub(crate) fn on_enter(field: Field) -> Option<Intent> {
         Field::ServerName => admin(AdminIntent::RenameServer),
         Field::ServerPassword => admin(AdminIntent::SetPassword),
         Field::BanDuration => admin(AdminIntent::ConfirmBan),
+        Field::FolderName => Some(Intent::Library(LibraryIntent::ConfirmRename)),
     }
 }
 
@@ -146,7 +150,8 @@ mod tests {
     use super::*;
 
     /// Tous les formulaires, dans chacun de leurs états.
-    const FORMS: [Form; 10] = [
+    const FORMS: [Form; 11] = [
+        Form::FolderName,
         Form::AddServer,
         Form::Password,
         Form::AdminToken,
@@ -225,7 +230,12 @@ mod tests {
     /// formulaire, Tab va au premier et Maj+Tab au dernier.
     #[test]
     fn single_field_forms_and_foreign_fields() {
-        for form in [Form::Password, Form::AdminToken, Form::Identity] {
+        for form in [
+            Form::Password,
+            Form::AdminToken,
+            Form::Identity,
+            Form::FolderName,
+        ] {
             let only = fields(form)[0];
             assert_eq!(tour(form, Direction::Next), [only, only]);
         }
@@ -284,6 +294,10 @@ mod tests {
             (Field::ServerName, admin(AdminIntent::RenameServer)),
             (Field::ServerPassword, admin(AdminIntent::SetPassword)),
             (Field::BanDuration, admin(AdminIntent::ConfirmBan)),
+            (
+                Field::FolderName,
+                Some(Intent::Library(LibraryIntent::ConfirmRename)),
+            ),
         ];
         assert_eq!(cases.len(), Field::ALL.len());
         for (field, intent) in cases {

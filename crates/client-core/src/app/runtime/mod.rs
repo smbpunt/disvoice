@@ -184,6 +184,7 @@ pub(crate) async fn launch_with(
         ServerManager::new(Arc::clone(&identity), loaded.known, config.manager.clone());
     manager.keep_passwords(loaded.passwords);
     let mut model = start::initial_model(&config, loaded.saved, loaded.interface).await?;
+    model.set_library(loaded.library);
     let key = identity.public_key().to_string();
     model.loaded(loaded.prefs, loaded.prefs_error, key);
     let (publish, views) = watch::channel(Arc::new(model.view(&manager)));

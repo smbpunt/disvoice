@@ -42,6 +42,11 @@ impl AppModel {
         Vec::new()
     }
 
+    pub(super) fn dismiss_notice(&mut self) -> Vec<Command> {
+        self.notice = None;
+        Vec::new()
+    }
+
     /// Clic sur le salon de la barre d'appel (F166) : le serveur du vocal
     /// s'affiche, sur son salon vocal.
     pub(super) fn open_call(&mut self, states: &dyn ServerStates) -> Vec<Command> {

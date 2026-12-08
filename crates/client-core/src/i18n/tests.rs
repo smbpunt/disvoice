@@ -123,6 +123,17 @@ mod errors {
     }
 
     #[test]
+    fn library_errors_are_translated() {
+        use crate::app::LibraryError;
+        let error = LibraryError::Io(std::io::Error::other("disque plein"));
+        let text = english(ErrorText::Library(&error), error.to_string());
+        assert_eq!(text, "server arrangement file: disque plein");
+        let error = LibraryError::Version(2);
+        let text = english(ErrorText::Library(&error), error.to_string());
+        assert_eq!(text, "invalid server arrangement: unknown version 2");
+    }
+
+    #[test]
     fn server_list_errors_are_translated() {
         let error = ServerListError::Invalid("champ manquant".into());
         let text = english(ErrorText::ServerList(&error), error.to_string());

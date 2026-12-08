@@ -10,7 +10,7 @@ use super::super::modal::Modal;
 use super::super::panels::settings::SettingsPage;
 use super::super::panels::{Panel, SettingsPanel};
 use super::super::states::ServerStates;
-use super::{AppModel, share_viewer};
+use super::{AppModel, Screen, share_viewer};
 
 impl AppModel {
     /// L'action est-elle possible avec ce qui est ouvert à l'écran ?
@@ -88,6 +88,7 @@ impl AppModel {
                     target.edited(text);
                 }
             }
+            Field::FolderName => self.shelf.edit_name(text),
         }
     }
 
@@ -108,17 +109,20 @@ impl AppModel {
                 _,
             ) => None,
             (None, Some(_)) => Some(Form::AddServer),
-            (None, None) => match self.panel.as_ref()? {
-                Panel::Settings(settings) => match settings.page {
+            (None, None) => match self.panel.as_ref() {
+                // Dossier en renommage sur « Vos serveurs » (F176).
+                None => (self.screen == Screen::Servers && self.shelf.renaming.is_some())
+                    .then_some(Form::FolderName),
+                Some(Panel::Settings(settings)) => match settings.page {
                     SettingsPage::Identity(_) => Some(Form::Identity),
                     SettingsPage::Audio
                     | SettingsPage::Shortcuts(_)
                     | SettingsPage::Appearance
                     | SettingsPage::About => None,
                 },
-                Panel::Admin(admin) => Some(admin.form()),
-                Panel::Token(_) => Some(Form::AdminToken),
-                Panel::User(_) => None,
+                Some(Panel::Admin(admin)) => Some(admin.form()),
+                Some(Panel::Token(_)) => Some(Form::AdminToken),
+                Some(Panel::User(_)) => None,
             },
         }
     }
@@ -175,6 +179,9 @@ impl AppModel {
             if !handled {
                 self.close_panel();
             }
+            return Vec::new();
+        }
+        if self.screen == Screen::Servers && self.shelf.cancel() {
             return Vec::new();
         }
         self.composer.cancel_edit(&mut self.revisions);

@@ -21,7 +21,7 @@ use crate::servers::ManagerOptions;
 use disvoice_protocol::{Nickname, Timestamp};
 
 /// Lance le moteur sur ce dossier, avec cette langue du système.
-async fn launch(dir: &Path, locale: &str) -> AppHandle {
+pub(super) async fn launch(dir: &Path, locale: &str) -> AppHandle {
     let (fake, _streams) = FakeDevices::new(&["test"], 48_000, 1);
     let devices = Arc::new(Devices {
         inputs: Box::new(fake.clone()),
@@ -146,7 +146,7 @@ fn with_a_server(dir: &Path) {
 fn shown_last_visit(app: &AppHandle) -> Option<String> {
     match &app.views().borrow().main {
         MainView::Home(home) => home.last_visit.clone(),
-        MainView::Empty | MainView::Servers | MainView::Offline(_) | MainView::Server(_) => None,
+        MainView::Empty | MainView::Servers(_) | MainView::Offline(_) | MainView::Server(_) => None,
     }
 }
 

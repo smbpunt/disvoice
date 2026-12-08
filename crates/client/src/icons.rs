@@ -20,8 +20,19 @@ pub(crate) const LOGO_BARS: &str = "logo/bars.svg";
 /// Logo : le point, dans la couleur de l'accent.
 pub(crate) const LOGO_DOT: &str = "logo/dot.svg";
 
+/// Étoile d'une carte de « Vos serveurs », vide et pleine (F175).
+pub(crate) const STAR: &str = "icons/star.svg";
+pub(crate) const STAR_FILLED: &str = "icons/star-filled.svg";
+/// Dossier déplié et replié (F176).
+pub(crate) const CHEVRON_DOWN: &str = "icons/chevron-down.svg";
+pub(crate) const CHEVRON_RIGHT: &str = "icons/chevron-right.svg";
+/// Menu d'un dossier (F176).
+pub(crate) const ELLIPSIS: &str = "icons/ellipsis.svg";
+/// « Nouveau dossier » (F176).
+pub(crate) const FOLDER_PLUS: &str = "icons/folder-plus.svg";
+
 /// Fichiers embarqués, par chemin.
-const EMBEDDED: [(&str, &[u8]); 7] = [
+const EMBEDDED: [(&str, &[u8]); 13] = [
     (MIC, include_bytes!("../assets/icons/mic.svg")),
     (MIC_OFF, include_bytes!("../assets/icons/mic-off.svg")),
     (HEADPHONES, include_bytes!("../assets/icons/headphones.svg")),
@@ -35,6 +46,24 @@ const EMBEDDED: [(&str, &[u8]); 7] = [
     ),
     (LOGO_BARS, include_bytes!("../assets/logo/bars.svg")),
     (LOGO_DOT, include_bytes!("../assets/logo/dot.svg")),
+    (STAR, include_bytes!("../assets/icons/star.svg")),
+    (
+        STAR_FILLED,
+        include_bytes!("../assets/icons/star-filled.svg"),
+    ),
+    (
+        CHEVRON_DOWN,
+        include_bytes!("../assets/icons/chevron-down.svg"),
+    ),
+    (
+        CHEVRON_RIGHT,
+        include_bytes!("../assets/icons/chevron-right.svg"),
+    ),
+    (ELLIPSIS, include_bytes!("../assets/icons/ellipsis.svg")),
+    (
+        FOLDER_PLUS,
+        include_bytes!("../assets/icons/folder-plus.svg"),
+    ),
 ];
 
 /// Source des fichiers de l'interface, donnée à GPUI au lancement.
@@ -82,7 +111,20 @@ mod tests {
     /// les octets embarqués, sans lecture de fichier), et c'est un SVG.
     #[test]
     fn every_embedded_icon_loads_from_the_binary() {
-        let icons: Vec<&str> = ALL.map(path).into_iter().chain([CHEVRON_LEFT]).collect();
+        let library = [
+            STAR,
+            STAR_FILLED,
+            CHEVRON_DOWN,
+            CHEVRON_RIGHT,
+            ELLIPSIS,
+            FOLDER_PLUS,
+        ];
+        let icons: Vec<&str> = ALL
+            .map(path)
+            .into_iter()
+            .chain([CHEVRON_LEFT])
+            .chain(library)
+            .collect();
         for path in &icons {
             let text = loaded_svg(path);
             assert!(text.contains("viewBox=\"0 0 24 24\""), "{path}");

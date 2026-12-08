@@ -8,6 +8,7 @@ mod alert_moderation;
 mod alerts;
 mod home;
 mod interface;
+mod library;
 mod logs;
 mod mentions;
 mod moderation;
@@ -199,7 +200,7 @@ impl Client {
 fn shown(view: &AppView) -> Option<&ServerView> {
     match &view.main {
         MainView::Server(server) => Some(server),
-        MainView::Empty | MainView::Home(_) | MainView::Servers | MainView::Offline(_) => None,
+        MainView::Empty | MainView::Home(_) | MainView::Servers(_) | MainView::Offline(_) => None,
     }
 }
 

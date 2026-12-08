@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 mod admin;
+mod library;
 mod settings;
 mod share;
 
@@ -12,12 +13,14 @@ use disvoice_protocol::{
 };
 
 use super::interface_prefs::{Appearance, ThemeChoice};
+use super::library::MAX_FOLDER_NAME_CHARS;
 use super::viewer_window::WindowPlacement;
 use crate::audio::{Activation, DeviceChoice, MouseButton, NoiseReduction};
 use crate::i18n::LanguageChoice;
 pub use crate::input::{ModifierKey, Modifiers, ShortcutAction, ShortcutLine};
 use crate::servers::ServerId;
 pub use admin::{AdminIntent, AdminTab, AdminTarget, BanChoice, Moderation};
+pub use library::{DropTarget, LibraryIntent};
 pub use settings::{LogLevelFilter, SettingsTab};
 pub use share::ShareIntent;
 
@@ -52,11 +55,13 @@ pub enum Field {
     ServerPassword,
     /// Administration : durée de bannissement saisie (ex. « 2h », « 3j »).
     BanDuration,
+    /// « Vos serveurs » : nom du dossier en cours de renommage (F176).
+    FolderName,
 }
 
 impl Field {
     /// Tous les champs.
-    pub const ALL: [Field; 14] = [
+    pub const ALL: [Field; 15] = [
         Field::Host,
         Field::Port,
         Field::Nickname,
@@ -71,6 +76,7 @@ impl Field {
         Field::ServerName,
         Field::ServerPassword,
         Field::BanDuration,
+        Field::FolderName,
     ];
 
     /// Nombre maximal de caractères saisissables.
@@ -86,6 +92,7 @@ impl Field {
                 Some(MAX_NAME_CHARS)
             }
             Field::BanDuration => Some(16),
+            Field::FolderName => Some(MAX_FOLDER_NAME_CHARS),
             Field::Host | Field::Nickname | Field::IdentityPath => None,
         }
     }
@@ -104,7 +111,8 @@ impl Field {
             | Field::NewChannel
             | Field::Rename
             | Field::ServerName
-            | Field::BanDuration => false,
+            | Field::BanDuration
+            | Field::FolderName => false,
         }
     }
 }
@@ -330,4 +338,6 @@ pub enum Intent {
     /// « Voir les {n} autres mentions » : déplie « On parle de vous »
     /// (F170).
     ShowAllMentions,
+    /// Rangement de l'onglet « Vos serveurs » (F173 à F179).
+    Library(LibraryIntent),
 }

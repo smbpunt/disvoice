@@ -5,8 +5,9 @@
 
 use disvoice_client_core::app::{ConnectionBadge, Monogram};
 use gpui::{
-    App, ClickEvent, Div, ElementId, Hsla, InteractiveElement as _, ParentElement as _, Pixels,
-    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div, svg,
+    App, ClickEvent, Deferred, Div, ElementId, Hsla, InteractiveElement as _, ParentElement as _,
+    Pixels, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, deferred,
+    div, svg,
 };
 
 use crate::theme::Theme;
@@ -315,4 +316,14 @@ pub(crate) fn clickable_card(id: SharedString, t: &Theme) -> Stateful<Div> {
         .id(id)
         .cursor_pointer()
         .hover(move |style| style.border_color(hover))
+}
+
+/// Rang de peinture des menus déroulants, au-dessus du reste de la page.
+const MENU_LAYER: usize = 1;
+
+/// Menu déroulant (menu du serveur, menu d'un dossier) : peint après la
+/// page (`deferred`), à la place que lui donne la mise en page, et qui
+/// arrête les clics destinés à ce qu'il couvre.
+pub(crate) fn floating_menu(menu: Div) -> Deferred {
+    deferred(menu.occlude()).with_priority(MENU_LAYER)
 }

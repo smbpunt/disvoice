@@ -164,6 +164,13 @@ pub(crate) struct Sizes {
     pub(crate) live_card: Pixels,
     /// Lignes au plus du texte d'une mention de l'accueil (F170).
     pub(crate) mention_lines: usize,
+    /// Largeur de lecture de « Vos serveurs », plus large pour les cartes
+    /// côte à côte (F173).
+    pub(crate) library_page: Pixels,
+    /// Largeur d'une carte de « Vos serveurs » (F174).
+    pub(crate) library_card: Pixels,
+    /// Largeur du menu d'un dossier (F176).
+    pub(crate) folder_menu: Pixels,
 }
 
 /// Opacités d'un élément entier.
@@ -301,6 +308,9 @@ impl Sizes {
             mention_column: px(340.),
             live_card: px(420.),
             mention_lines: 2,
+            library_page: px(1080.),
+            library_card: px(320.),
+            folder_menu: px(220.),
         }
     }
 }

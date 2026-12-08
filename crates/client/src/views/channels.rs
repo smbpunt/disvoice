@@ -20,7 +20,7 @@ use gpui::{
 
 use super::controls::{chip, danger_chip};
 use super::widgets::{
-    avatar, caption, link, mention_pill, panel, raised, section_label, unread_pill,
+    avatar, caption, floating_menu, link, mention_pill, panel, raised, section_label, unread_pill,
 };
 use super::{Ctx, top_bar, user_panel};
 use crate::icons;
@@ -53,7 +53,7 @@ pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl Int
             server
                 .menu
                 .as_deref()
-                .map(|items| server_menu(items, server.invite.as_deref(), ctx)),
+                .map(|items| floating_menu(server_menu(items, server.invite.as_deref(), ctx))),
         )
 }
 
@@ -108,7 +108,7 @@ fn header(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
 /// Menu ouvert sous le nom du serveur, par-dessus la liste des canaux :
 /// ses entrées dépendent du rôle (F65). « Copier le lien d'invitation »
 /// écrit `invite` dans le presse-papiers avant de transmettre l'action.
-fn server_menu(items: &[ServerMenuItem], invite: Option<&str>, ctx: &Ctx) -> impl IntoElement {
+fn server_menu(items: &[ServerMenuItem], invite: Option<&str>, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let hover = t.color.hover;
     raised(t)

@@ -91,7 +91,7 @@ pub async fn wait(
 pub fn shown_server(view: &AppView) -> Option<&ServerView> {
     match &view.main {
         MainView::Server(server) => Some(server),
-        MainView::Empty | MainView::Home(_) | MainView::Servers | MainView::Offline(_) => None,
+        MainView::Empty | MainView::Home(_) | MainView::Servers(_) | MainView::Offline(_) => None,
     }
 }
 

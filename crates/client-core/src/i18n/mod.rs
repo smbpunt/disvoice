@@ -78,6 +78,10 @@ pub use voice::{VoiceLabel, VoiceText};
 pub use welcome::WelcomeLabel;
 #[cfg(feature = "share")]
 pub(crate) use welcome::WelcomeText;
+#[cfg(feature = "share")]
+mod library;
+#[cfg(feature = "share")]
+pub use library::{LibraryLabel, LibraryText};
 
 /// Langue de l'interface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

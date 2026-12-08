@@ -35,7 +35,7 @@ pub struct CallBarView {
 pub(super) fn tab(main: &MainView) -> Option<NavTab> {
     match main {
         MainView::Empty | MainView::Home(_) => Some(NavTab::Home),
-        MainView::Servers => Some(NavTab::Servers),
+        MainView::Servers(_) => Some(NavTab::Servers),
         MainView::Offline(_) | MainView::Server(_) => None,
     }
 }
