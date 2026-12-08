@@ -480,7 +480,7 @@ Une séance, à faire après la V1.4 complète. Rien ici n'est vérifié. Les es
 
 ### T44 — langue et réglages d'interface
 
-Rien n'est fait. Tant que T45 et T47 ne sont pas là, seuls les textes venus du modèle changent de langue, et le client reste sombre.
+Rien n'est fait. Tant que T47 n'est pas là, le client reste sombre.
 
 | N° | Essai | Résultat |
 | --- | --- | --- |
@@ -491,6 +491,18 @@ Rien n'est fait. Tant que T45 et T47 ne sont pas là, seuls les textes venus du 
 | T44.5 | En anglais : mot de passe refusé, serveur injoignable sur l'accueil (« 1 server unreachable », « 2 servers unreachable »), heure d'un message en 12 h, réglage hors bornes, partage interrompu. Aucun mot français dans ces phrases. | |
 | T44.6 | Client en anglais : le MCP et le bot répondent en français, les journaux et le `resume.txt` de l'export restent en français. | |
 | T44.7 | Relire toute la traduction anglaise (`crates/client-core/src/i18n/en/`). | |
+
+### T45 — vues traduites
+
+Rien n'est fait.
+
+| N° | Essai | Résultat |
+| --- | --- | --- |
+| T45.1 | Passer en « English » et parcourir chaque écran : accueil, canaux, chat, réglages (tous les onglets), identité, administration (les trois onglets). Aucun mot français, aucun texte qui déborde d'un bouton, d'un onglet ou d'un titre en majuscules. | |
+| T45.2 | En anglais, ouvrir chaque fenêtre : ajout d'un serveur, lien d'invitation, certificat changé, mot de passe, retrait d'un serveur, fiche d'un utilisateur avec la modération vocale, menu du serveur. | |
+| T45.3 | En anglais, partage : choix de la source (sous Windows, « Screen 1 (primary) — 2560 × 1440 »), image en attente, « Open in a window », « Dock back », plein écran (« Esc: exit full screen »). | |
+| T45.4 | Changer de langue pendant qu'un partage est regardé dans une fenêtre à part, puis en plein écran : titre et textes suivent tout de suite. | |
+| T45.5 | Relire l'anglais des vues : `crates/client-core/src/i18n/en/` — `common.rs`, `identity.rs` (trois paragraphes), `settings.rs` (`SettingsPageLabel`), `audio.rs`, `servers.rs` (`HomeLabel`, `DialogLabel`, et les deux longs textes du certificat et du lien), `chat.rs`, `voice.rs`, `share.rs` (`ViewerLabel`), `admin.rs`. | |
 
 ### T46 — icône
 
@@ -531,3 +543,4 @@ Décisions marquées « à valider par Bastien » dans [DECISIONS.md](DECISIONS.
 - **T44** — Un `interface.json` illisible donne les valeurs par défaut, sans bandeau. Réponse :
 - **T44** — « Français » et « English » s'écrivent dans leur langue. Réponse :
 - **T46** — Icône Windows sur la grille macOS (tuile avec marge), liseré léger autour de la tuile. Réponse :
+- **T45** — Anglais : « Valider » → « Save », « fiche » → « User profile », « Ramener » → « Dock back », « Mentions @tous » → « @tous mentions », durées en `m`, `h`, `d`. Réponse :

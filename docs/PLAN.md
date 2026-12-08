@@ -38,7 +38,7 @@ Identité visuelle, navigation et traduction. Choix fonctionnels arrêtés : `SP
 
 ### Reprise — état au 08/12/2026
 
-Cadrage fait : exigences F156 à F189 dans [SPEC.md](SPEC.md), choix « à valider par Bastien » dans [DECISIONS.md](DECISIONS.md) (« V1.4 — choix du cadrage »). Terminées et sur `main` : T43 (prototype du fond, piste B retenue), T44 (traduction du cœur, réglages « Thème » et « Langue ») et T46 (icône). En cours : T45. Ensuite : étape 29 (T47). Le client est encore sombre et ses vues encore en français seulement : le thème s'applique en T47, les vues se traduisent en T45. Pour T45 : un texte se demande par `Message::Variante(..).text(lang)` (`client-core/src/i18n/`), la langue affichée est `AppView.lang` ; les `label()` français de `audio/settings.rs`, `input/` et `SettingsTab` ont un `text(lang)` à côté et peuvent disparaître une fois les vues passées.
+Cadrage fait : exigences F156 à F189 dans [SPEC.md](SPEC.md), choix « à valider par Bastien » dans [DECISIONS.md](DECISIONS.md) (« V1.4 — choix du cadrage »). Terminées et sur `main` : T43 (prototype du fond, piste B retenue), T44 et T45 (traduction : cœur, réglages « Thème » et « Langue », vues du client, test des textes en dur) et T46 (icône). En cours : T47. Ensuite : étape 30 (T48). Le client est traduit mais encore sombre : le thème choisi est calculé (`AppView.appearance`) et s'applique en T47. Tout texte nouveau passe par `client-core/src/i18n/` (`Message::Variante(..).text(lang)`, langue dans `Ctx.lang` côté vues) ; le test `interface_texts_come_from_the_catalogs` (`crates/client-core/tests/f187_texts.rs`) refuse un texte en dur.
 
 ### Architecture V1.4
 
@@ -96,15 +96,6 @@ Ceux de la V1.2 et de la V1.3 s'appliquent (sauf « un changement visuel hors de
 - Quelque chose qui se redessine en continu fenêtre au repos (fond, animation).
 - Une dépendance ajoutée sans ligne dans [DECISIONS.md](DECISIONS.md).
 - Un essai à la main, un rendu ou une mesure déclarés vérifiés sans l'avoir été : essais dans [ESSAIS.md](ESSAIS.md) § 8, chiffres « non mesuré » sinon.
-
-### Étape 28 — Traduction des vues (T46 terminée : voir l'historique)
-
-- [ ] **T45** — Traduction : vues du client. F187 (côté `crates/client`).
-  - **Fichiers** : `crates/client/src/` (toutes les vues), catalogues de `client-core/src/i18n/`, un test de `client-core` qui lit les sources.
-  - **Contenu** : chaque texte écrit dans une vue passe par les catalogues ; le test de F187 parcourt `crates/client/src` et `client-core/src/app` (hors tests et hors `i18n/`) et échoue sur un littéral affichable hors catalogue, avec une liste d'exceptions courte et commentée (identifiants d'éléments, chemins d'icônes, noms de polices, journaux).
-  - **Sortie** : le test de F187, et la preuve qu'il échoue quand on remet un texte en dur (essai noté dans le rapport) ; la liste des textes anglais à relire, dans [ESSAIS.md](ESSAIS.md) § 8.
-  - **Refusé si** : le test passe par une exception large (un fichier entier, tout littéral avec espace) ; un texte français change.
-  - **Dépend de** : T44.
 
 ### Étape 29 — Thème (1 agent)
 
