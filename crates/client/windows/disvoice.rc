@@ -1,0 +1,8 @@
+// Ressources Windows de disvoice.exe, compilées par build.rs (embed-resource).
+//
+// Icône (F163) sous l'identifiant 1 : l'explorateur prend le premier groupe
+// d'icônes de l'exe, et GPUI charge l'icône 1 de l'exe pour ses fenêtres
+// (`load_icon`, src/platform/windows/platform.rs). Le manifeste vient de GPUI
+// (`1 RT_MANIFEST`, feature `windows-manifest`) : type différent, pas de
+// conflit d'identifiant. Chemin relatif au dossier de crates/client.
+1 ICON "assets/app-icon/disvoice.ico"

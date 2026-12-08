@@ -48,7 +48,7 @@ build_binary() {
     BINARY="$ROOT/target/release/disvoice"
 }
 
-# Remplit Disvoice.app : binaire, Info.plist, licence.
+# Remplit Disvoice.app : binaire, Info.plist, icône, licence.
 assemble_app() {
     local app="$1" short="${VERSION%%-*}"
     rm -rf "$app"
@@ -65,6 +65,12 @@ assemble_app() {
     [ "$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$app/Contents/Info.plist")" = "disvoice" ] \
         || die "schéma disvoice:// absent de Info.plist"
     printf 'APPL????' > "$app/Contents/PkgInfo"
+    # Icône (F163), produite par scripts/make-icons.sh ; son nom est celui de
+    # CFBundleIconFile, sans l'extension.
+    local icon
+    icon="$(plutil -extract CFBundleIconFile raw "$app/Contents/Info.plist")"
+    cp "$ROOT/crates/client/assets/app-icon/$icon.icns" "$app/Contents/Resources/$icon.icns" \
+        || die "icône $icon.icns introuvable (scripts/make-icons.sh)"
     cp "$ROOT/LICENSE" "$app/Contents/Resources/LICENSE"
 }
 

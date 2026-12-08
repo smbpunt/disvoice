@@ -10,14 +10,19 @@
 //! `DISVOICE_COMMIT` (`git rev-parse --short=7 HEAD`, « inconnu » sans git
 //! ni dépôt, par exemple depuis une archive des sources) et `DISVOICE_BUILT_AT` (date UTC,
 //! `AAAA-MM-JJ HH:MM UTC`). Le script est relancé quand `HEAD` bouge.
+//!
+//! Sous Windows, l'icône de l'application (F163) est embarquée dans l'exe
+//! (`windows/disvoice.rc`), à côté du manifeste que GPUI embarque déjà.
 
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-fn main() {
+fn main() -> Result<(), embed_resource::CompilationResult> {
     println!("cargo:rerun-if-changed=build.rs");
-    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
-        println!("cargo:rustc-link-arg=-Wl,-rpath,/usr/lib/swift");
+    match std::env::var("CARGO_CFG_TARGET_OS").as_deref() {
+        Ok("macos") => println!("cargo:rustc-link-arg=-Wl,-rpath,/usr/lib/swift"),
+        Ok("windows") => embed_windows_resources()?,
+        _ => {}
     }
     // `--short=7` peut rendre plus long pour lever une ambiguïté : on garde
     // 7 caractères.
@@ -27,6 +32,16 @@ fn main() {
     println!("cargo:rustc-env=DISVOICE_COMMIT={commit}");
     println!("cargo:rustc-env=DISVOICE_BUILT_AT={}", built_at());
     watch_head();
+    Ok(())
+}
+
+/// Compile `windows/disvoice.rc` (icône) et la lie à l'exe. Requise comme le
+/// manifeste de GPUI : sans compilateur de ressources, la construction
+/// échoue au lieu de produire un exe sans icône.
+fn embed_windows_resources() -> Result<(), embed_resource::CompilationResult> {
+    println!("cargo:rerun-if-changed=windows/disvoice.rc");
+    println!("cargo:rerun-if-changed=assets/app-icon/disvoice.ico");
+    embed_resource::compile("windows/disvoice.rc", embed_resource::NONE).manifest_required()
 }
 
 /// Sortie d'une commande git, sans retour à la ligne ; `None` sans git,

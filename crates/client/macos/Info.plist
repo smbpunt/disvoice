@@ -12,6 +12,9 @@
 	<string>Disvoice</string>
 	<key>CFBundleExecutable</key>
 	<string>disvoice</string>
+	<!-- Icône (F163) : Contents/Resources/disvoice.icns, copiée par scripts/bundle-macos.sh. -->
+	<key>CFBundleIconFile</key>
+	<string>disvoice</string>
 	<key>CFBundleIdentifier</key>
 	<string>io.github.smbpunt.disvoice</string>
 	<key>CFBundleInfoDictionaryVersion</key>
