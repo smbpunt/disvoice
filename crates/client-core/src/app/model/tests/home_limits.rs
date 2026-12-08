@@ -38,8 +38,8 @@ fn the_draft_survives_a_visit_home() {
     harness.intent(Intent::SelectServer(ServerId(1)));
     let draft = harness
         .server_view()
-        .chat
-        .map(|chat| chat.composer.draft.text);
+        .chat()
+        .map(|chat| chat.composer.draft.text.clone());
     assert_eq!(draft.as_deref(), Some("à finir"));
 }
 

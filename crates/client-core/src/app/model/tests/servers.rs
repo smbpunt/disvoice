@@ -303,7 +303,7 @@ fn reconnection_in_progress_is_visible_over_the_last_state() {
     assert_eq!(view.servers[0].badge, ConnectionBadge::Reconnecting);
     let banner = harness.server_view().banner.unwrap();
     assert!(banner.starts_with("Reconnexion en cours"));
-    let composer = harness.server_view().chat.unwrap().composer;
+    let composer = harness.server_view().chat().cloned().unwrap().composer;
     assert!(!composer.enabled);
 }
 

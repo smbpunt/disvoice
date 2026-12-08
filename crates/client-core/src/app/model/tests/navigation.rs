@@ -9,7 +9,7 @@ use disvoice_protocol::{
 use super::{BOB, DISCUSSION, Harness, SALON, channel, user};
 use crate::app::intent::{Intent, Slider, Step};
 use crate::app::model::Screen;
-use crate::app::view::{AppView, MainView, NavTab};
+use crate::app::view::{AppView, CenterView, MainView, NavTab};
 use crate::servers::{ConnectionStatus, ServerEventKind, ServerId, StopReason};
 
 const A: ServerId = ServerId(1);
@@ -32,8 +32,13 @@ fn shown_server(view: &AppView) -> Option<ServerId> {
     }
 }
 
+/// Canal affiché au centre, en chat ou en vue d'appel.
 fn shown_channel(harness: &Harness) -> Option<u64> {
-    harness.server_view().chat.map(|chat| chat.id.get())
+    match harness.server_view().center {
+        CenterView::Chat(chat) => Some(chat.id.get()),
+        CenterView::Call(call) => Some(call.channel.get()),
+        CenterView::NoChannel => None,
+    }
 }
 
 /// Salon et serveur nommés par la barre d'appel ; `None` sans barre.
@@ -146,7 +151,8 @@ fn the_call_bar_is_on_every_screen_in_voice() {
 }
 
 /// F166 : un clic sur le salon de la barre d'appel ramène au serveur du
-/// vocal, sur son salon vocal, d'où qu'on vienne ; hors vocal, rien.
+/// vocal, sur la vue d'appel de son salon vocal, d'où qu'on vienne, chat
+/// du salon vocal compris (F184) ; hors vocal, rien.
 #[test]
 fn the_call_place_returns_to_the_call() {
     let mut harness = two_servers_at_home();
@@ -159,12 +165,17 @@ fn the_call_place_returns_to_the_call() {
         Intent::OpenServers,
         Intent::SelectServer(B),
         Intent::SelectChannel(channel(DISCUSSION)),
+        Intent::SelectChannel(channel(SALON)),
     ] {
         harness.intent(Intent::SelectServer(A));
         harness.intent(Intent::SelectChannel(channel(DISCUSSION)));
         harness.intent(away.clone());
         harness.intent(Intent::OpenCall);
         assert_eq!(harness.model.screen, Screen::Server(A), "{away:?}");
+        assert!(
+            matches!(harness.server_view().center, CenterView::Call(_)),
+            "{away:?}"
+        );
         assert_eq!(shown_channel(&harness), Some(SALON), "{away:?}");
         assert_eq!(call_place(&harness), Some(None), "{away:?}");
     }

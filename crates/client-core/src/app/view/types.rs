@@ -3,12 +3,13 @@
 
 use disvoice_protocol::{ChannelId, MessageId, UserId};
 
-use super::super::intent::{AdminIntent, Field, Intent};
+use super::super::intent::{Field, Intent};
 use super::modal_types::ModalView;
-use super::voice_types::{ParticipantIcon, VoiceIcon};
+use super::server_types::{ChannelKindView, ServerView};
+use super::voice_types::{CallStatus, ParticipantIcon, VoiceIcon};
 use crate::app::interface_prefs::Appearance;
 use crate::app::monogram::Monogram;
-use crate::i18n::{Lang, ServersLabel};
+use crate::i18n::Lang;
 use crate::servers::ServerId;
 
 /// Écran complet.
@@ -121,6 +122,8 @@ pub struct ParticipantView {
     pub label: String,
     /// État micro/casque à droite du nom, dans l'ordre d'affichage (F140).
     pub icons: Vec<ParticipantIcon>,
+    /// État affiché sous son nom dans la vue d'appel (F181).
+    pub status: CallStatus,
 }
 
 /// État de connexion résumé, pour une pastille de couleur.
@@ -185,104 +188,6 @@ pub struct OfflineView {
     pub status: String,
     /// La connexion est arrêtée et peut être relancée.
     pub can_reconnect: bool,
-}
-
-/// Serveur synchronisé.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServerView {
-    /// Serveur.
-    pub id: ServerId,
-    /// Nom du serveur.
-    pub name: String,
-    /// Reconnexion en cours : l'état affiché peut être en retard.
-    pub banner: Option<String>,
-    /// Canaux par catégories (F10).
-    pub groups: Vec<ChannelGroup>,
-    /// Chat du canal affiché.
-    pub chat: Option<ChatView>,
-    /// Pseudo de l'utilisateur sur ce serveur.
-    pub me: String,
-    /// L'utilisateur est admin de ce serveur.
-    pub admin: bool,
-    /// Rôle en toutes lettres.
-    pub role: String,
-    /// Menu sur le nom du serveur (F65) : ses entrées quand il est ouvert.
-    pub menu: Option<Vec<ServerMenuItem>>,
-    /// Lien d'invitation du serveur (F104), dès que son empreinte est
-    /// connue.
-    pub invite: Option<String>,
-}
-
-/// Entrée du menu sur le nom du serveur (F65), selon le rôle.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ServerMenuItem {
-    /// Copier le lien d'invitation (F104), pour tout membre : l'interface
-    /// copie [`ServerView::invite`] puis transmet l'action.
-    CopyInvite,
-    /// Ouvrir le menu d'administration (F40), pour un admin.
-    Administration,
-    /// Saisir le jeton admin du premier démarrage (F42), pour un membre.
-    AdminToken,
-}
-
-impl ServerMenuItem {
-    /// Libellé de l'entrée dans la langue de l'interface (F188).
-    pub fn text(self, lang: Lang) -> &'static str {
-        ServersLabel::MenuItem(self).text(lang)
-    }
-
-    /// Action transmise quand l'entrée est choisie.
-    pub fn intent(self) -> Intent {
-        match self {
-            ServerMenuItem::CopyInvite => Intent::InviteCopied,
-            ServerMenuItem::Administration => Intent::Admin(AdminIntent::Open),
-            ServerMenuItem::AdminToken => Intent::OpenAdminToken,
-        }
-    }
-}
-
-/// Catégorie et ses canaux.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ChannelGroup {
-    /// Nom de la catégorie ; absent pour les canaux hors catégorie.
-    pub name: Option<String>,
-    /// Canaux, dans l'ordre.
-    pub channels: Vec<ChannelItem>,
-}
-
-/// Type de canal (F11).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ChannelKindView {
-    /// Texte seul.
-    Text,
-    /// Vocal, avec son propre chat.
-    Voice,
-}
-
-/// Canal de la liste.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ChannelItem {
-    /// Canal.
-    pub id: ChannelId,
-    /// Nom.
-    pub name: String,
-    /// Texte ou vocal.
-    pub kind: ChannelKindView,
-    /// Non-lus (F35), absent s'il n'y en a pas.
-    pub unread: Option<String>,
-    /// Non-lus qui me mentionnent (F115), à part du compteur.
-    pub mentions: Option<String>,
-    /// Canal affiché.
-    pub selected: bool,
-    /// Participants d'un canal vocal (F12), et qui parle (F25).
-    pub participants: Vec<ParticipantView>,
-    /// Canal vocal actif de l'utilisateur (F07).
-    pub in_voice: bool,
-    /// Partages d'écran en cours dans un canal vocal (F120).
-    pub shares: Vec<super::ShareItemView>,
-    /// Action d'un clic sur le canal : afficher un canal texte, rejoindre
-    /// un canal vocal.
-    pub action: Intent,
 }
 
 /// Chat d'un canal.

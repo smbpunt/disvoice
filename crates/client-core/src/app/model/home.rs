@@ -11,7 +11,7 @@ use super::super::home;
 use super::super::home::visit::{self, LastVisit};
 use super::super::states::ServerStates;
 use super::super::time::TimeZoneChoice;
-use super::{AppModel, Screen};
+use super::{AppModel, Pane, Screen};
 use crate::servers::ServerId;
 
 /// Ce que l'accueil retient entre deux écrans.
@@ -65,8 +65,8 @@ impl AppModel {
         let Some(slot) = self.slot_mut(id) else {
             return Vec::new();
         };
-        if best.is_some() {
-            slot.channel = best;
+        if let Some(best) = best {
+            slot.show(best, Pane::Chat);
         }
         self.select_server(id, states)
     }
@@ -97,6 +97,12 @@ impl AppModel {
             return Vec::new();
         }
         self.remember_channel(id, channel, states);
+        if let Some(slot) = self
+            .slot_mut(id)
+            .filter(|slot| slot.channel == Some(channel))
+        {
+            slot.show(channel, Pane::Call);
+        }
         self.screen = Screen::Server(id);
         self.ensure_channel(id, states);
         // `join_voice` montre le salon (historique, lu) puis le rejoint ;
@@ -119,7 +125,7 @@ impl AppModel {
             .state(id)
             .is_some_and(|state| state.channels().iter().any(|known| known.id == channel));
         if let Some(slot) = self.slot_mut(id).filter(|_| exists) {
-            slot.channel = Some(channel);
+            slot.show(channel, Pane::Chat);
         }
     }
 

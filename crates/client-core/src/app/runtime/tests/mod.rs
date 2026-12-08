@@ -6,6 +6,7 @@ mod admin;
 mod admin_mute;
 mod alert_moderation;
 mod alerts;
+mod call;
 mod home;
 mod interface;
 mod library;

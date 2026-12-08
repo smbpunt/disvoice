@@ -23,6 +23,7 @@ impl AppModel {
     ) -> Vec<Command> {
         let shown = self.current();
         let mut commands = self.apply_event(event, states);
+        commands.extend(self.follow_voice(states));
         self.remember_room(states);
         self.shown_changed(shown);
         commands.extend(self.end_rename_out_of_focus());
@@ -210,7 +211,8 @@ impl AppModel {
         }
     }
 
-    /// Le canal affiché reçoit des messages : ils sont lus (F35).
+    /// Le canal affiché reçoit des messages : ils sont lus (F35), sauf
+    /// derrière la vue d'appel (F181).
     fn mark_current_read(
         &self,
         server: ServerId,
@@ -218,6 +220,7 @@ impl AppModel {
         states: &dyn ServerStates,
     ) -> Vec<Command> {
         let shown = self.current() == Some((server, channel))
+            && !self.call_shown(states)
             && self.slot(server).is_some_and(Slot::is_online);
         match states.state(server) {
             Some(state) if shown => mark_read(server, channel, state).into_iter().collect(),

@@ -79,7 +79,7 @@ impl Engine {
             Command::SaveServers(list) => self.save_servers(list).await,
             Command::JoinVoice { server, channel } => {
                 if let Err(error) = self.manager.join_voice(server, channel) {
-                    self.model.join_failed(server, &error);
+                    return self.model.join_failed(server, &error, &self.manager);
                 }
             }
             Command::LeaveVoice => self.manager.leave_voice(),

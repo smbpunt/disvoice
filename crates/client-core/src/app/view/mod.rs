@@ -4,6 +4,8 @@
 mod about;
 mod admin;
 mod appearance;
+mod call;
+mod call_types;
 mod channels;
 mod chat;
 mod home;
@@ -18,7 +20,9 @@ mod moderation;
 mod navigation;
 mod panel_types;
 mod panels;
+mod server;
 mod server_items;
+mod server_types;
 mod share;
 mod share_types;
 mod shortcuts;
@@ -28,6 +32,7 @@ mod voice_types;
 
 pub use about::{AboutView, ExportStatus, ExportView, LogsView};
 pub use appearance::{AppearanceOption, AppearanceView};
+pub use call_types::{CallView, MemberView, MembersView};
 pub use home_types::{
     BusyHomeView, CalmHomeView, CardVoiceView, FigureView, HomeCardView, HomeFigure, HomePage,
     HomeView, LiveRoomView, MentionEntryView, MentionMessageView, ServerChipView,
@@ -43,31 +48,29 @@ pub use panel_types::{
     ChannelSettingView, DeviceOption, DevicesView, IdentityView, LevelView, MicTestView,
     ParentOption, PushToTalkView, RoleChange, SettingsView, SliderView, TokenView, UserCardView,
 };
+pub use server_types::{
+    CenterView, ChannelGroup, ChannelItem, ChannelKindView, ServerMenuItem, ServerView,
+};
 pub use share_types::{
     PickerStageView, PickerView, SendingView, ShareButtonView, ShareItemView, ShareView,
     SourceItemView, ViewerView,
 };
 pub use shortcuts::{ShortcutRowView, ShortcutsView};
 pub use types::{
-    AppView, ChannelGroup, ChannelItem, ChannelKindView, ChatView, ComposerView, ConnectionBadge,
-    ControlsView, FieldView, HistoryView, MainView, MessageView, OfflineView, ParticipantView,
-    ServerItem, ServerMenuItem, ServerView, SuggestionView, TextSegment, VoiceBarView,
-    VoiceLinkView,
+    AppView, ChatView, ComposerView, ConnectionBadge, ControlsView, FieldView, HistoryView,
+    MainView, MessageView, OfflineView, ParticipantView, ServerItem, SuggestionView, TextSegment,
+    VoiceBarView, VoiceLinkView,
 };
-pub use voice_types::{IconTone, ParticipantIcon, VoiceIcon};
-
-use disvoice_protocol::{ChannelId, Role};
+pub use voice_types::{CallStatus, IconTone, ParticipantIcon, StatusTone, VoiceIcon};
 
 use super::field_text::FieldText;
 use super::focus;
 use super::intent::Field;
-use super::model::{AppModel, Screen, Slot};
-use super::panels::server_menu;
+use super::model::{AppModel, Screen};
 use super::states::ServerStates;
-use crate::i18n::{ConnectionText, ServersLabel};
+use crate::i18n::ConnectionText;
 use crate::invite::Invite;
 use crate::servers::ConnectionStatus;
-use crate::state::ServerState;
 
 impl AppModel {
     /// Écran à afficher.
@@ -109,14 +112,10 @@ impl AppModel {
         let state = states.state(slot.id);
         match (&slot.status, state) {
             (ConnectionStatus::Connected | ConnectionStatus::Reconnecting { .. }, Some(state)) => {
-                let active = states
-                    .active_voice()
-                    .filter(|(server, _)| *server == slot.id)
-                    .map(|(_, channel)| channel);
                 let invite = states
                     .pinned(&slot.saved.address)
                     .map(|pin| Invite::new(slot.saved.address.clone(), pin).to_string());
-                MainView::Server(Box::new(self.server_view(slot, state, active, invite)))
+                MainView::Server(Box::new(self.server_view(slot, state, states, invite)))
             }
             (
                 ConnectionStatus::Connecting
@@ -132,46 +131,6 @@ impl AppModel {
             }),
         }
     }
-
-    fn server_view(
-        &self,
-        slot: &Slot,
-        state: &ServerState,
-        active_voice: Option<ChannelId>,
-        invite: Option<String>,
-    ) -> ServerView {
-        let banner = match &slot.status {
-            ConnectionStatus::Reconnecting { .. } => {
-                Some(ConnectionText::Status(slot.status.clone(), self.zone).text(self.lang()))
-            }
-            ConnectionStatus::Connecting
-            | ConnectionStatus::Connected
-            | ConnectionStatus::Stopped(_) => None,
-        };
-        let me = state
-            .users()
-            .iter()
-            .find(|user| user.user_id == state.user_id())
-            .map_or_else(
-                || slot.saved.nickname.to_string(),
-                |user| user.nickname.to_string(),
-            );
-        ServerView {
-            id: slot.id,
-            name: state.name().to_string(),
-            banner,
-            groups: channels::groups(self, slot, state, active_voice),
-            chat: chat::view(self, slot, state),
-            me,
-            admin: state.role() == Role::Admin,
-            role: ServersLabel::Role(state.role())
-                .text(self.lang())
-                .to_owned(),
-            menu: (self.server_menu == Some(slot.id))
-                .then(|| server_menu(state.role(), invite.is_some())),
-            invite,
-        }
-    }
 }
 
 impl AppView {
@@ -184,7 +143,7 @@ impl AppView {
             (Field::Password, Some(ModalView::AddServer(form)), _) => Some(&form.password),
             (Field::PromptPassword, Some(ModalView::Password(prompt)), _) => Some(&prompt.password),
             (Field::Composer, _, MainView::Server(server)) => {
-                server.chat.as_ref().map(|chat| &chat.composer.draft)
+                server.chat().map(|chat| &chat.composer.draft)
             }
             (Field::IdentityPath, Some(ModalView::Settings(settings)), _) => match &**settings {
                 SettingsView::Identity(identity) => Some(&identity.path),
@@ -253,8 +212,7 @@ impl AppModel {
         }
         let composer = match (modal, main) {
             (None, MainView::Server(server)) => server
-                .chat
-                .as_ref()
+                .chat()
                 .filter(|chat| chat.composer.enabled)
                 .map(|_| Field::Composer),
             (Some(_), _)

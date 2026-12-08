@@ -1,6 +1,6 @@
-//! Liste des canaux par catégories (F10, F11), avec les participants des
-//! canaux vocaux (F12), les non-lus par canal (F35) et, à part, ceux qui me
-//! mentionnent (F115).
+//! Liste des canaux par catégories (F10, F11, F180), avec les participants
+//! des canaux vocaux et leur nombre (F12, F180), les non-lus par canal
+//! (F35) et, à part, ceux qui me mentionnent (F115).
 
 use disvoice_protocol::{ChannelId, ChannelInfo, ChannelKind};
 
@@ -10,36 +10,19 @@ use super::{ChannelGroup, ChannelItem, ChannelKindView, badge, share, voice};
 use crate::state::ServerState;
 
 /// Canaux hors catégorie d'abord, puis chaque catégorie dans l'ordre,
-/// même vide.
+/// même vide : les catégories du serveur sont gardées (F180).
 pub(super) fn groups(
     model: &AppModel,
     slot: &Slot,
     state: &ServerState,
     active_voice: Option<ChannelId>,
 ) -> Vec<ChannelGroup> {
-    let item = |channel: &ChannelInfo| {
-        let in_voice = active_voice == Some(channel.id);
-        ChannelItem {
-            id: channel.id,
-            name: channel.name.to_string(),
-            kind: kind(&channel.kind),
-            unread: badge(state.unread(channel.id)),
-            mentions: badge(state.unread_mentions(channel.id)),
-            selected: slot.channel == Some(channel.id),
-            participants: voice::participants(state, channel.id, model.lang()),
-            in_voice,
-            shares: share::items(model, slot.id, state, channel.id, in_voice),
-            action: match channel.kind {
-                ChannelKind::Text => Intent::SelectChannel(channel.id),
-                ChannelKind::Voice { .. } => Intent::JoinVoice(channel.id),
-            },
-        }
-    };
+    let line = |channel: &ChannelInfo| item(model, slot, state, channel, active_voice);
     let loose: Vec<ChannelItem> = state
         .channels()
         .iter()
         .filter(|channel| channel.category_id.is_none())
-        .map(item)
+        .map(line)
         .collect();
     let mut groups = Vec::new();
     if !loose.is_empty() {
@@ -55,11 +38,47 @@ pub(super) fn groups(
                 .channels()
                 .iter()
                 .filter(|channel| channel.category_id == Some(category.id))
-                .map(item)
+                .map(line)
                 .collect(),
         }
     }));
     groups
+}
+
+/// Ligne d'un canal de la liste.
+fn item(
+    model: &AppModel,
+    slot: &Slot,
+    state: &ServerState,
+    channel: &ChannelInfo,
+    active_voice: Option<ChannelId>,
+) -> ChannelItem {
+    let in_voice = active_voice == Some(channel.id);
+    let participants = voice::participants(state, channel.id, model.lang());
+    ChannelItem {
+        id: channel.id,
+        name: channel.name.to_string(),
+        kind: kind(&channel.kind),
+        unread: badge(state.unread(channel.id)),
+        mentions: badge(state.unread_mentions(channel.id)),
+        // Salon vocal vide : aucun nombre, plutôt qu'un « 0 » (F180).
+        count: match channel.kind {
+            ChannelKind::Text => None,
+            ChannelKind::Voice { .. } => {
+                (!participants.is_empty()).then(|| participants.len().to_string())
+            }
+        },
+        selected: slot.channel == Some(channel.id),
+        participants,
+        in_voice,
+        shares: share::items(model, slot.id, state, channel.id, in_voice),
+        // Un salon vocal cliqué est rejoint, ou ramène sa vue d'appel si
+        // l'on y est déjà (F184).
+        action: match channel.kind {
+            ChannelKind::Text => Intent::SelectChannel(channel.id),
+            ChannelKind::Voice { .. } => Intent::JoinVoice(channel.id),
+        },
+    }
 }
 
 pub(super) fn kind(kind: &ChannelKind) -> ChannelKindView {

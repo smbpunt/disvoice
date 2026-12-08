@@ -122,7 +122,7 @@ impl Root {
                     input.sync(field, cx);
                 }
                 if let (Field::Composer, MainView::Server(server)) = (input.field(), &view.main)
-                    && let Some(chat) = &server.chat
+                    && let Some(chat) = server.chat()
                 {
                     input.set_placeholder(&chat.composer.placeholder, cx);
                 }
@@ -251,7 +251,7 @@ fn anchor(view: &AppView) -> Option<Anchor> {
     let MainView::Server(server) = &view.main else {
         return None;
     };
-    let chat = server.chat.as_ref()?;
+    let chat = server.chat()?;
     let last = chat.messages.last().map(|message| message.id);
     Some((server.id, chat.id, last))
 }

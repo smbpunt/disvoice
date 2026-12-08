@@ -16,7 +16,7 @@ use disvoice_protocol::{ChannelId, HistoryMode, MessageBody, Nickname};
 use tempfile::TempDir;
 
 fn history(view: &AppView) -> Option<(usize, HistoryView)> {
-    let chat = shown_server(view)?.chat.as_ref()?;
+    let chat = shown_server(view)?.chat()?;
     Some((chat.messages.len(), chat.history))
 }
 
@@ -121,8 +121,7 @@ async fn added_server_shows_paginated_history_live_messages_and_unread() {
     .await;
     let first = &shown_server(&view)
         .expect("serveur")
-        .chat
-        .as_ref()
+        .chat()
         .expect("chat")
         .messages[0];
     assert_eq!(

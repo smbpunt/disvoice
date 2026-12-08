@@ -1,9 +1,9 @@
 //! Vocal : barre du canal actif, boutons micro et casque, participants et
 //! modération vocale (F07, F12, F21, F108 à F111, F139), barre d'appel
-//! (F166, F182).
+//! (F166, F182), vue d'appel et membres en ligne (F181, F183).
 
 use super::{Lang, en, fr};
-use crate::app::VoiceLinkView;
+use crate::app::{CallStatus, VoiceLinkView};
 use crate::audio::MuteState;
 
 /// Libellé court du vocal.
@@ -36,6 +36,10 @@ pub enum VoiceLabel {
     /// Bulle du salon nommé par la barre d'appel, qui ramène à la vue
     /// d'appel (F166).
     BackToCall,
+    /// État sous le nom d'un participant de la vue d'appel (F181).
+    Status(CallStatus),
+    /// Bulle du bouton de la vue d'appel qui ouvre le chat du salon (F184).
+    OpenChat,
 }
 
 impl VoiceLabel {
@@ -60,6 +64,10 @@ pub enum VoiceText {
     },
     /// Mon nom dans la liste des participants.
     Me(String),
+    /// Titre de la colonne des membres en ligne, avec leur nombre (F183).
+    OnlineTitle(usize),
+    /// Salon vocal où est un membre, ou moi (F180, F183).
+    InVoice(String),
     /// Modération : déplacer vers ce canal (F110).
     MoveTo(String),
     /// Canal vocal refusé par le serveur, avec la raison.

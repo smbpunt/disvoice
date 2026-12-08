@@ -18,7 +18,7 @@ use crate::servers::{RequestError, ServerId};
 const SERVER: ServerId = ServerId(1);
 
 fn chat(harness: &Harness) -> ChatView {
-    harness.server_view().chat.expect("chat affiché")
+    harness.server_view().chat().cloned().expect("chat affiché")
 }
 
 /// Page d'historique de `count` messages de bob, du plus récent au plus

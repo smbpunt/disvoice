@@ -1,14 +1,15 @@
-//! Panneau en bas de la colonne des canaux : pseudo et rôle sur le serveur
-//! affiché, micro et casque en icônes (F21, F139), réglables ici hors
-//! appel, et l'engrenage de la page de réglages (F61). Le vocal et le
-//! partage d'écran sont dans la barre d'appel (F166, F182).
+//! Panneau en bas de la colonne des canaux : mon avatar, mon pseudo, mon
+//! rôle et « En vocal · {salon} » sur le serveur affiché (F180), micro et
+//! casque en icônes (F21, F139), réglables ici hors appel, et l'engrenage
+//! de la page de réglages (F61). Le vocal et le partage d'écran sont dans
+//! la barre d'appel (F166, F182).
 
 use disvoice_client_core::app::{AppView, ServerView};
 use gpui::{Div, IntoElement, ParentElement as _, SharedString, Styled as _, div};
 
 use super::Ctx;
 use super::controls::{mute_buttons, settings_gear};
-use super::widgets::caption;
+use super::widgets::{avatar, caption};
 
 /// Panneau complet ; `server` est le serveur affiché, dont le pseudo et le
 /// rôle sont montrés.
@@ -28,19 +29,26 @@ pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl Int
         .child(identity_row(server, view, ctx))
 }
 
-/// Pseudo et rôle du serveur affiché, boutons micro et casque (F21,
-/// F139) quand la barre d'appel n'est pas là : sinon, ils y sont.
+/// Avatar, pseudo, rôle et salon vocal sur le serveur affiché, boutons
+/// micro et casque (F21, F139) quand la barre d'appel n'est pas là :
+/// sinon, ils y sont.
 fn identity_row(server: &ServerView, view: &AppView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
         .flex()
         .items_center()
-        .justify_between()
         .gap(t.space.md)
+        .child(avatar(
+            &server.me_monogram,
+            t.size.avatar_md,
+            t.text.caption,
+            t,
+        ))
         .child(
             div()
                 .flex()
                 .flex_col()
+                .flex_1()
                 .min_w_0()
                 .child(
                     div()
@@ -50,7 +58,13 @@ fn identity_row(server: &ServerView, view: &AppView, ctx: &Ctx) -> Div {
                         .truncate()
                         .child(SharedString::from(server.me.clone())),
                 )
-                .child(caption(server.role.clone(), t)),
+                .child(caption(server.role.clone(), t).truncate())
+                .children(
+                    server
+                        .my_voice
+                        .clone()
+                        .map(|place| caption(place, t).text_color(t.color.online_text).truncate()),
+                ),
         )
         .child(
             div()

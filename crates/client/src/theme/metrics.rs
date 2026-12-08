@@ -27,6 +27,10 @@ pub(crate) struct TextSizes {
     pub(crate) figure: Pixels,
     /// Bonjour de l'accueil, en deux tons (56).
     pub(crate) display: Pixels,
+    /// Initiales d'un avatar de la vue d'appel (40).
+    pub(crate) avatar: Pixels,
+    /// Nom du salon en tête de la vue d'appel (34).
+    pub(crate) call_title: Pixels,
 }
 
 /// Graisses de Geist embarquées (F159).
@@ -171,6 +175,16 @@ pub(crate) struct Sizes {
     pub(crate) library_card: Pixels,
     /// Largeur du menu d'un dossier (F176).
     pub(crate) folder_menu: Pixels,
+    /// Avatar de la vue d'appel (F181).
+    pub(crate) avatar_xl: Pixels,
+    /// Pastille du pictogramme micro ou casque coupé sur un avatar de la
+    /// vue d'appel (F181).
+    pub(crate) avatar_badge: Pixels,
+    /// Anneau d'accent autour de celui qui parle, dans la vue d'appel
+    /// (F181).
+    pub(crate) ring: Pixels,
+    /// Largeur de la colonne des membres en ligne (F183).
+    pub(crate) members_column: Pixels,
 }
 
 /// Opacités d'un élément entier.
@@ -222,6 +236,8 @@ impl TextSizes {
             title: px(22.),
             figure: px(44.),
             display: px(56.),
+            avatar: px(40.),
+            call_title: px(34.),
         }
     }
 }
@@ -311,6 +327,10 @@ impl Sizes {
             library_page: px(1080.),
             library_card: px(320.),
             folder_menu: px(220.),
+            avatar_xl: px(132.),
+            avatar_badge: px(34.),
+            ring: px(3.),
+            members_column: px(248.),
         }
     }
 }
