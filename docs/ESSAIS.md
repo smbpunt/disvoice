@@ -552,6 +552,23 @@ Rien n'est fait.
 | T48.10 | Client en anglais : nouveaux textes traduits. | |
 | T48.11 | Écran sans serveur : phrase et bouton « Ajouter un serveur ». | |
 
+### T49 — accueil
+
+Rien n'est fait.
+
+| N° | Essai | Résultat |
+| --- | --- | --- |
+| T49.1 | Quitter le client, le relancer : « Depuis votre dernier passage · aujourd'hui, 21 h 40 » donne l'heure de la fermeture. Premier lancement : pas de phrase. | |
+| T49.2 | Accueil ordinaire comparé à `Main` et `MainSombre` : bonjour, cinq chiffres, cartes, « On parle de vous », avec des noms longs. | |
+| T49.3 | Accueil calme comparé à `Calme` et `CalmeSombre` : cartes « En direct », avatars, pastilles. | |
+| T49.4 | « Rejoindre » sur une carte et « Rejoindre l'appel » sur l'accueil calme : on entre dans le salon ; aucun salon textuel ne perd ses non-lus. | |
+| T49.5 | Une mention reçue en direct : entrée avec auteur, heure et texte sur deux lignes ; le clic ouvre le salon et l'entrée disparaît ; les non-lus des autres salons restent. | |
+| T49.6 | Plus de trois salons avec mention : « Voir les n autres mentions ». | |
+| T49.7 | Passage du calme à l'ordinaire : 11e non-lu ou première mention. | |
+| T49.8 | Un serveur hors ligne : absent des chiffres. | |
+| T49.9 | Accueil en anglais : phrases, pluriels, heure « 9:40 PM ». | |
+| T49.10 | Écran sans serveur : « Bienvenue. » et « Ajouter un serveur ». | |
+
 ### Choix à valider (V1.4)
 
 Décisions marquées « à valider par Bastien » dans [DECISIONS.md](DECISIONS.md), section « V1.4 — choix du cadrage ». Répondre « gardé » ou « à changer » pour chacune. Rien n'est validé.
@@ -592,3 +609,9 @@ Décisions marquées « à valider par Bastien » dans [DECISIONS.md](DECISIONS.
 - **T48** — « Volume des voix » plutôt que « Volume du salon », par pas de 10 %. Réponse :
 - **T48** — « Ajoutez un serveur pour commencer. » remplace la phrase qui parlait de la barre de gauche ; « Quitter » remplace « Raccrocher ». Réponse :
 - **T48** — « Réglages » en engrenage avec bulle ; « disvoice » en minuscules dans la barre du haut. Réponse :
+- **T49** — Textes de l'accueil repris de la maquette (« Bienvenue. », « messages non lus », « mentions de votre nom », « Tout est lu. »…), à la place de ceux de la V1.3. Réponse :
+- **T49** — Nom du jour de 2 à 6 jours, date à partir de 7 jours ; jour compté par rapport au lancement. Réponse :
+- **T49** — « Voir les n autres mentions » compte des salons ; texte d'une mention perdu après une reconnexion. Réponse :
+- **T49** — « Salons qui parlent » = salons vocaux occupés. Réponse :
+- **T49** — Jusqu'à 4 personnes tous les noms, au-delà 3 noms et « et n autres ». Réponse :
+- **T49** — Pas de bandeau si la date du dernier passage ne s'écrit pas. Réponse :
