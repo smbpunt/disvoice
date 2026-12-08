@@ -320,4 +320,14 @@ pub enum Intent {
     Moderate(Moderation),
     /// Partage d'écran (F117–F124).
     Share(ShareIntent),
+    /// Clic sur une entrée de « On parle de vous » : affiche ce salon de ce
+    /// serveur (F170).
+    OpenHomeChannel(ServerId, ChannelId),
+    /// « Rejoindre » d'une carte de l'accueil, « Rejoindre l'appel » ou
+    /// « Revenir à l'appel » de l'accueil calme : affiche le serveur et
+    /// rejoint ce salon vocal (F169, F171).
+    JoinFromHome(ServerId, ChannelId),
+    /// « Voir les {n} autres mentions » : déplie « On parle de vous »
+    /// (F170).
+    ShowAllMentions,
 }

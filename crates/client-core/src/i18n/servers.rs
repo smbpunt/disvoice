@@ -59,27 +59,11 @@ impl ServersLabel {
     }
 }
 
-/// Libellé de l'accueil (F150, F151, F153) et de l'écran sans serveur.
+/// Libellé de l'écran sans serveur (F150, F172).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HomeLabel {
-    /// Aucun serveur dans la liste : titre.
-    NoServer,
     /// Aucun serveur dans la liste : marche à suivre.
     NoServerHint,
-    /// Titre du récap de l'accueil (F151).
-    ToRead,
-    /// Rien à lire.
-    AllRead,
-    /// Chiffre : serveurs actifs.
-    ActiveServers,
-    /// Chiffre : messages non lus.
-    UnreadMessages,
-    /// Chiffre : mentions de tout le serveur.
-    EveryoneMentions,
-    /// Chiffre : mentions personnelles.
-    PersonalMentions,
-    /// Titre des cartes de l'accueil (F153).
-    MostActive,
 }
 
 impl HomeLabel {
@@ -158,10 +142,8 @@ pub enum ServersText {
     InviteInvalid(InviteError),
     /// Ajout impossible : le serveur ne répond pas comme il faut.
     ConnectFailed(RetryCause),
-    /// Serveurs injoignables, sur l'accueil (F153).
+    /// Serveurs injoignables, sur l'accueil (F151, F168).
     Unreachable(u64),
-    /// Personnes en vocal sur un serveur, sur l'accueil.
-    InVoice(usize),
     /// Question avant de retirer ce serveur (F70).
     ConfirmRemoval(String),
     /// Certificat changé pour cette adresse (F07).

@@ -307,3 +307,12 @@ pub(crate) fn caption(text: impl Into<SharedString>, t: &Theme) -> Div {
 pub(crate) fn section_label(text: &str, t: &Theme) -> Div {
     caption(text.to_uppercase(), t).font_weight(t.weight.semibold)
 }
+
+/// Carte cliquable : main au survol et bordure plus marquée.
+pub(crate) fn clickable_card(id: SharedString, t: &Theme) -> Stateful<Div> {
+    let hover = t.color.border_strong;
+    card_surface(t)
+        .id(id)
+        .cursor_pointer()
+        .hover(move |style| style.border_color(hover))
+}

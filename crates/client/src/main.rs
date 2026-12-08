@@ -334,6 +334,9 @@ fn open_window(cx: &mut App, handle: AppHandle, log_file: PathBuf, started: Inst
         ..WindowOptions::default()
     };
     let intents = handle.sender();
+    // Dernière visite (F167) : écrite par le moteur avant de quitter.
+    let closing = handle.closing();
+    cx.on_app_quit(move |_| closing.record_visit()).detach();
     let opened = cx.open_window(options, |window, cx| {
         follow_appearance(window, intents);
         cx.new(|cx| Shell::new(handle, log_file, window, cx))

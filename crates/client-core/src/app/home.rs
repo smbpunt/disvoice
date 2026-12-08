@@ -1,7 +1,13 @@
-//! Accueil, logique pure (F151, F153) : chiffres du récap « À lire », tri
-//! des « Serveurs les plus actifs » et canal ouvert par le clic sur une
-//! carte. Rien ici ne lit le réseau : les chiffres viennent des non-lus
-//! que le serveur compte déjà (F35, F152).
+//! Accueil, logique pure (F151, F153, F167 à F171) : chiffres de
+//! l'accueil, tri des cartes et canal ouvert par le clic sur une carte,
+//! accueil calme ou non ; salons en direct, « On parle de vous » et
+//! dernière visite dans les modules voisins. Rien ici ne lit le réseau :
+//! les chiffres viennent des non-lus que le serveur compte déjà (F35,
+//! F152).
+
+pub(crate) mod live;
+pub(crate) mod mentions;
+pub(crate) mod visit;
 
 use disvoice_protocol::ChannelId;
 
@@ -39,6 +45,11 @@ impl Activity {
     pub(crate) fn has_unread(self) -> bool {
         self.unread > 0
     }
+
+    /// Mentions non lues, personnelles et `@tous` ensemble (F169).
+    pub(crate) fn mentions(self) -> u64 {
+        self.personal + self.everyone
+    }
 }
 
 /// Ce que l'accueil sait d'un serveur ajouté.
@@ -59,13 +70,6 @@ pub(crate) struct Summary {
     pub(crate) total: Activity,
     /// Serveurs hors ligne ou en connexion.
     pub(crate) unreachable: u64,
-}
-
-impl Summary {
-    /// « Tout est lu » : tous les chiffres du récap sont à zéro.
-    pub(crate) fn all_read(&self) -> bool {
-        self.active_servers == 0 && self.total == Activity::default()
-    }
 }
 
 /// Récap « À lire » : seuls les serveurs connectés comptent, les autres
@@ -154,6 +158,16 @@ pub(crate) fn in_voice(state: &ServerState) -> usize {
         .iter()
         .map(|channel| state.voice_participants(channel.id).len())
         .sum()
+}
+
+/// Non-lus au plus, tous serveurs connectés confondus, pour l'accueil
+/// calme (F171).
+pub(crate) const CALM_UNREAD_MAX: u64 = 10;
+
+/// Accueil calme (F171) : aucune mention non lue et 10 non-lus au plus
+/// sur l'ensemble des serveurs connectés.
+pub(crate) fn is_calm(total: Activity) -> bool {
+    total.mentions() == 0 && total.unread <= CALM_UNREAD_MAX
 }
 
 #[cfg(test)]

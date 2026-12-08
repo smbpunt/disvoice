@@ -32,6 +32,7 @@ impl AppModel {
     /// Onglet « Accueil » ou « ← Accueil » (F164, F165).
     pub(super) fn open_home(&mut self) -> Vec<Command> {
         self.screen = Screen::Home;
+        self.home.expanded = false;
         Vec::new()
     }
 

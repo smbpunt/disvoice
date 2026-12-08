@@ -1,7 +1,7 @@
 //! Affichage des dates et heures des messages (F31) et des fins de
 //! bannissement ; horodatage du nom de l'export des journaux (F148).
 
-use chrono::{DateTime, FixedOffset, Local, Utc};
+use chrono::{DateTime, FixedOffset, Local, NaiveDateTime, Utc};
 use disvoice_protocol::Timestamp;
 
 use crate::i18n::{FormatText, Lang};
@@ -36,6 +36,18 @@ impl TimeZoneChoice {
     /// Instant au format `AAAAMMJJ-HHMMSS`, pour un nom de fichier (F148).
     pub(crate) fn file_stamp(self, utc: DateTime<Utc>) -> String {
         self.render(utc, "%Y%m%d-%H%M%S")
+    }
+
+    /// Date et heure d'un instant dans ce fuseau, pour les calculs de jour
+    /// (dernière visite, F167).
+    pub(crate) fn local(self, utc: DateTime<Utc>) -> NaiveDateTime {
+        match self {
+            Self::Local => utc.with_timezone(&Local).naive_local(),
+            Self::Fixed(seconds) => match FixedOffset::east_opt(seconds) {
+                Some(offset) => utc.with_timezone(&offset).naive_local(),
+                None => utc.naive_utc(),
+            },
+        }
     }
 
     fn render(self, utc: DateTime<Utc>, pattern: &str) -> String {

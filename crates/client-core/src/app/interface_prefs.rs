@@ -1,12 +1,15 @@
 //! Réglages d'interface persistés (F161, F186) : thème et langue choisis,
-//! gardés dans `interface.json` du dossier du client. Lecture tolérante :
-//! une valeur inconnue vaut celle par défaut sans perdre l'autre réglage.
+//! et date de la dernière visite, qui ne sert qu'à la phrase du bonjour
+//! (F167), gardés dans `interface.json` du dossier du client. Lecture
+//! tolérante : une valeur inconnue vaut celle par défaut sans perdre
+//! l'autre réglage.
 //! Le thème appliqué et la langue affichée se déduisent du choix et du
 //! système par des fonctions pures ([`ThemeChoice::resolve`],
 //! [`LanguageChoice::resolve`](crate::i18n::LanguageChoice::resolve)).
 
 use std::path::Path;
 
+use disvoice_protocol::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use super::audio_prefs::lenient;
@@ -74,6 +77,10 @@ pub(crate) struct InterfacePrefs {
     /// Langue choisie ; illisible : « Système ».
     #[serde(deserialize_with = "lenient")]
     pub(crate) language: LanguageChoice,
+    /// Dernière visite : lancement, puis fermeture (F167) ; illisible ou
+    /// absente : aucune.
+    #[serde(deserialize_with = "lenient")]
+    pub(crate) last_visit: Option<Timestamp>,
 }
 
 impl InterfacePrefs {
@@ -136,6 +143,7 @@ mod tests {
         let chosen = InterfacePrefs {
             theme: ThemeChoice::Light,
             language: LanguageChoice::En,
+            last_visit: Some(Timestamp(1_796_161_200_000)),
         };
         chosen.save(dir.path()).unwrap();
         assert_eq!(InterfacePrefs::load(dir.path()).unwrap(), chosen);
@@ -147,10 +155,15 @@ mod tests {
     fn a_damaged_file_is_tolerated() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join(INTERFACE_FILE);
-        std::fs::write(&path, r#"{"theme":"violet","language":"en","extra":1}"#).unwrap();
+        std::fs::write(
+            &path,
+            r#"{"theme":"violet","language":"en","last_visit":"hier","extra":1}"#,
+        )
+        .unwrap();
         let read = InterfacePrefs::load(dir.path()).unwrap();
         assert_eq!(read.theme, ThemeChoice::System);
         assert_eq!(read.language, LanguageChoice::En);
+        assert_eq!(read.last_visit, None);
         std::fs::write(&path, "{ pas du json").unwrap();
         assert!(InterfacePrefs::load(dir.path()).is_err());
         assert_eq!(

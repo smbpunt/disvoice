@@ -5,7 +5,7 @@
 //! fenêtre à part (F154).
 
 use disvoice_client_core::app::{AppView, Intent, MainView, OfflineView, ServerView, ShareIntent};
-use disvoice_client_core::i18n::{CommonLabel, HomeLabel, ServersLabel, ViewerLabel};
+use disvoice_client_core::i18n::{CommonLabel, HomeLabel, ServersLabel, ViewerLabel, WelcomeLabel};
 use gpui::{App, Div, IntoElement, ParentElement as _, SharedString, Styled as _, div};
 
 use super::controls::chip;
@@ -19,7 +19,7 @@ pub(crate) fn render(view: &AppView, ctx: &Ctx, cx: &App) -> impl IntoElement {
     let body = match &view.main {
         MainView::Empty => with_reminder(
             centered(
-                HomeLabel::NoServer.text(ctx.lang),
+                WelcomeLabel::Welcome.text(ctx.lang),
                 HomeLabel::NoServerHint.text(ctx.lang),
                 t,
             )
