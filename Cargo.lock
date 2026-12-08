@@ -1905,6 +1905,7 @@ dependencies = [
  "dirs 7.0.0",
  "disvoice-client-core",
  "disvoice-platform",
+ "embed-resource",
  "gpui",
  "image",
  "sys-locale",

@@ -208,7 +208,7 @@ jobs:
   # sans puis avec la feature `share` (capture, codecs Media Foundation et
   # son du partage, T30). `share` tire la chaîne audio de client-core, d'où
   # meson, ninja, libclang et le `cp` de Git, comme `client-core-windows`.
-  # Le client complet est compilé par le job `windows` de `release.yml`.
+  # Le client complet est compilé par le job `client-windows`.
   platform-windows:
     name: clippy et tests disvoice-platform (Windows)
     runs-on: windows-2025
@@ -321,3 +321,78 @@ jobs:
         run: |
           $env:Path = "$env:Path;C:\Program Files\Git\usr\bin"
           cargo test -p disvoice-client-core --features deepfilter --locked -- media:: denoise
+
+  # Le client complet sous Windows à chaque push (compilé jusque-là par le
+  # seul job `windows` de `release.yml`), et ses ressources : l'icône (F163,
+  # `crates/client/windows/disvoice.rc`) sous l'identifiant 1, celui que
+  # GPUI charge pour ses fenêtres, et le manifeste de GPUI, lu par Windows.
+  # Même environnement que le job `windows` de `release.yml`, en profil `dev`.
+  client-windows:
+    name: compilation du client et de ses ressources (Windows)
+    runs-on: windows-2025
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      LIBCLANG_PATH: C:\Program Files\LLVM\bin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Toolchain Rust
+        run: |
+          rustup toolchain install $env:RUST_TOOLCHAIN --profile minimal
+          rustup default $env:RUST_TOOLCHAIN
+
+      - name: Dépendances système
+        run: python -m pip install --disable-pip-version-check meson ninja
+
+      # cl.exe en tête du PATH : sinon meson choisit le g++ de MinGW. Donne
+      # aussi rc.exe (ressources de GPUI et du client).
+      - uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c # v1.13.0
+        with:
+          arch: x64
+
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # `cp` de Git en fin de PATH pour webrtc-audio-processing-sys (voir
+      # `release.yml`).
+      - name: Compilation
+        run: |
+          $env:Path = "$env:Path;C:\Program Files\Git\usr\bin"
+          cargo build -p disvoice-client --locked
+
+      # Cherche les ressources dans l'exe chargé comme simple fichier de
+      # données : groupe d'icônes 1 (RT_GROUP_ICON = 14) et manifeste 1
+      # (RT_MANIFEST = 24).
+      - name: Icône et manifeste embarqués
+        run: |
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class ExeResources {
+              [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+              public static extern IntPtr LoadLibraryExW(string path, IntPtr file, uint flags);
+              [DllImport("kernel32.dll", SetLastError = true)]
+              public static extern IntPtr FindResourceW(IntPtr module, IntPtr name, IntPtr type);
+          }
+          '@
+          $exe = (Resolve-Path target\debug\disvoice.exe).Path
+          $module = [ExeResources]::LoadLibraryExW($exe, [IntPtr]::Zero, 0x2) # LOAD_LIBRARY_AS_DATAFILE
+          if ($module -eq [IntPtr]::Zero) { "::error::$exe illisible"; exit 1 }
+          $failures = @()
+          if ([ExeResources]::FindResourceW($module, [IntPtr]1, [IntPtr]14) -eq [IntPtr]::Zero) {
+            $failures += "pas d'icône 1 dans disvoice.exe"
+          }
+          if ([ExeResources]::FindResourceW($module, [IntPtr]1, [IntPtr]24) -eq [IntPtr]::Zero) {
+            $failures += "pas de manifeste 1 dans disvoice.exe"
+          }
+          foreach ($failure in $failures) { "::error::$failure" }
+          if ($failures) { exit 1 }
+          "Icône 1 et manifeste 1 présents."
