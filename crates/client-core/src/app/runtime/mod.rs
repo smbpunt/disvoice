@@ -15,14 +15,16 @@ mod input;
 mod logs;
 mod share;
 mod share_exec;
+mod start;
 #[cfg(test)]
 mod tests;
+mod visit;
 
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 
 use super::about::AboutInfo;
@@ -36,7 +38,6 @@ use crate::audio::{Devices, InputListener, system_devices};
 use crate::identity::{Identity, IdentityError};
 use crate::known_servers::KnownServersError;
 use crate::logs::LogTail;
-use crate::media::ShareSupport;
 use crate::server_list::ServerListError;
 use crate::servers::{ManagerOptions, RequestError, ServerId, ServerManager};
 use audio::{AudioDriver, AudioEvent, AudioReport};
@@ -45,6 +46,8 @@ use input::InputDriver;
 use logs::Exports;
 use share::ShareDriver;
 pub use share::{ShareBackend, VideoFeed};
+pub use visit::Closing;
+use visit::now;
 
 /// Rafraîchissement du niveau du micro affiché (F20).
 const LEVEL_REFRESH: Duration = Duration::from_millis(50);
@@ -96,6 +99,8 @@ pub struct AppHandle {
     intents: mpsc::UnboundedSender<Intent>,
     views: watch::Receiver<Arc<AppView>>,
     video: VideoFeed,
+    /// Demandes d'enregistrer la dernière visite, à la fermeture (F167).
+    visits: mpsc::UnboundedSender<oneshot::Sender<()>>,
     task: JoinHandle<()>,
     /// Boîte aux lettres de la chaîne de partage, pour provoquer en test ce
     /// que le réseau ou le système feraient.
@@ -125,6 +130,12 @@ impl AppHandle {
     /// vidéo se redessine à chaque image.
     pub fn video(&self) -> VideoFeed {
         self.video.clone()
+    }
+
+    /// Enregistrement de la dernière visite, à demander à la fermeture du
+    /// client (F167).
+    pub fn closing(&self) -> Closing {
+        Closing::new(self.visits.clone())
     }
 
     /// Provoque la perte de la session `screen` sous la chaîne (tests).
@@ -172,17 +183,13 @@ pub(crate) async fn launch_with(
     let (mut manager, voice) =
         ServerManager::new(Arc::clone(&identity), loaded.known, config.manager.clone());
     manager.keep_passwords(loaded.passwords);
-    let mut model = AppModel::new(loaded.saved, config.zone);
-    if let Some(backend) = config.share.clone() {
-        model.set_share_support(share_support(backend).await?, true);
-    }
-    model.set_interface(loaded.interface, &config.locale, config.appearance);
+    let mut model = start::initial_model(&config, loaded.saved, loaded.interface).await?;
     let key = identity.public_key().to_string();
     model.loaded(loaded.prefs, loaded.prefs_error, key);
-    model.set_about(config.about, config.data_dir.clone());
     let (publish, views) = watch::channel(Arc::new(model.view(&manager)));
     let (intents, received) = mpsc::unbounded_channel();
     let (answers, answered) = mpsc::unbounded_channel();
+    let (visits, visit_requests) = mpsc::unbounded_channel();
     let input = InputDriver::new(input);
     let (share, video) = ShareDriver::new(config.share);
     #[cfg(test)]
@@ -202,23 +209,23 @@ pub(crate) async fn launch_with(
         exports: Exports::new(),
         share,
     };
-    let task = tokio::spawn(engine.run(received, answered));
+    let task = tokio::spawn(engine.run(received, answered, visit_requests));
     Ok(AppHandle {
         intents,
         views,
         video,
+        visits,
         task,
         #[cfg(test)]
         share_probe,
     })
 }
 
-/// F129 : partager dépend du système, lu hors des tâches Tokio. Regarder
-/// dépend d'un décodeur, vérifié ensuite sans retarder la fenêtre.
-async fn share_support(backend: ShareBackend) -> Result<ShareSupport, LaunchError> {
-    tokio::task::spawn_blocking(move || backend.picker.support())
-        .await
-        .map_err(|_| LaunchError::Interrupted)
+/// Minuterie qui saute les tops manqués.
+fn ticker(period: Duration) -> tokio::time::Interval {
+    let mut ticker = tokio::time::interval(period);
+    ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    ticker
 }
 
 /// Réponse à une requête revenue au moteur : un refus, ou un `ack` attendu
@@ -251,14 +258,13 @@ impl Engine {
         mut self,
         mut intents: mpsc::UnboundedReceiver<Intent>,
         mut answered: mpsc::UnboundedReceiver<Answer>,
+        mut visits: mpsc::UnboundedReceiver<oneshot::Sender<()>>,
     ) {
-        let start = self.model.start();
+        let mut start = self.model.visit_started(now());
+        start.extend(self.model.start());
         self.execute(start).await;
         self.publish_view();
-        let mut level = tokio::time::interval(LEVEL_REFRESH);
-        level.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-        let mut logs = tokio::time::interval(LOG_REFRESH);
-        logs.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        let (mut level, mut logs) = (ticker(LEVEL_REFRESH), ticker(LOG_REFRESH));
         loop {
             let commands = tokio::select! {
                 intent = intents.recv() => match intent {
@@ -270,6 +276,7 @@ impl Engine {
                     commands.extend(self.share_message(&event).await);
                     commands
                 }
+                Some(done) = visits.recv() => self.record_visit(done).await,
                 Some((server, purpose, result)) = answered.recv() => {
                     self.model.request_answered(server, purpose, result, &self.manager)
                 }
@@ -293,11 +300,22 @@ impl Engine {
                     Vec::new()
                 }
             };
-            self.execute(commands).await;
-            self.drive_audio().await;
-            self.forget_logs();
-            self.publish_view();
+            self.settle(commands).await;
         }
+        self.stop().await;
+    }
+
+    /// Après chaque réveil : effets exécutés, chaîne audio réglée,
+    /// journaux oubliés s'ils ne sont plus affichés, écran publié.
+    async fn settle(&mut self, commands: Vec<super::command::Command>) {
+        self.execute(commands).await;
+        self.drive_audio().await;
+        self.forget_logs();
+        self.publish_view();
+    }
+
+    /// Ferme le partage, la chaîne audio et les connexions.
+    async fn stop(mut self) {
         self.share.discard();
         self.share.close_screen().await;
         self.audio.stop(&mut self.bridge).await;

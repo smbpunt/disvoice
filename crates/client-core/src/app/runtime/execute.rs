@@ -94,6 +94,7 @@ impl Engine {
             Command::ImportIdentity(path) => return self.import_identity(path).await,
             Command::Share(command) => return self.share_command(command).await,
             Command::ExportLogs(request) => self.export_logs(*request),
+            Command::SaveVisit(prefs) => self.save_visit(prefs).await,
         }
         Vec::new()
     }

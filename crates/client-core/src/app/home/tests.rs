@@ -1,7 +1,10 @@
 //! Récap, tri des cartes et choix du canal de l'accueil (F151, F153), sans
 //! réseau.
 
-use super::{Activity, MAX_CARDS, Reach, Summary, best_channel, most_active, summary};
+use super::{
+    Activity, CALM_UNREAD_MAX, MAX_CARDS, Reach, Summary, best_channel, is_calm, most_active,
+    summary,
+};
 
 fn activity(personal: u64, everyone: u64, unread: u64) -> Activity {
     Activity {
@@ -28,7 +31,7 @@ fn summary_adds_up_connected_servers_only() {
             unreachable: 2,
         }
     );
-    assert!(!summary(&servers).all_read());
+    assert!(!is_calm(summary(&servers).total));
 }
 
 #[test]
@@ -39,18 +42,18 @@ fn unreachable_servers_never_count_in_the_figures() {
     assert_eq!(away.active_servers, 0);
     assert_eq!(away.total, Activity::default());
     assert_eq!(away.unreachable, 2);
-    assert!(away.all_read());
+    assert!(is_calm(away.total));
 }
 
 #[test]
-fn everything_at_zero_is_all_read() {
+fn everything_at_zero_is_calm() {
     let quiet = summary(&[
         Reach::Online(Activity::default()),
         Reach::Online(Activity::default()),
     ]);
-    assert!(quiet.all_read());
+    assert!(is_calm(quiet.total));
     assert_eq!(quiet.unreachable, 0);
-    assert!(summary(&[]).all_read());
+    assert!(is_calm(summary(&[]).total));
 }
 
 #[test]
@@ -125,4 +128,18 @@ fn best_channel_ties_go_to_the_first_in_the_list() {
     // Plus rien à lire : aucun canal n'est imposé.
     assert_eq!(best_channel(quiet), None);
     assert_eq!(best_channel::<&str>(Vec::new()), None);
+}
+
+/// F171 : calme à 10 non-lus, plus à 11 ; une seule mention, personnelle
+/// ou `@tous`, suffit à quitter le calme.
+#[test]
+fn calm_threshold_is_ten_unread_and_no_mention() {
+    assert_eq!(CALM_UNREAD_MAX, 10);
+    assert!(is_calm(Activity::default()));
+    assert!(is_calm(activity(0, 0, 10)));
+    assert!(!is_calm(activity(0, 0, 11)));
+    assert!(!is_calm(activity(1, 0, 1)));
+    assert!(!is_calm(activity(0, 1, 1)));
+    assert!(!is_calm(activity(1, 0, 10)));
+    assert!(!is_calm(activity(0, 1, 11)));
 }

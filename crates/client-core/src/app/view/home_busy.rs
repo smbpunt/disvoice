@@ -1,0 +1,140 @@
+//! Accueil ordinaire (F168 à F170) : bande de cinq chiffres, cartes des
+//! serveurs actifs et « On parle de vous ».
+
+use disvoice_protocol::ChannelId;
+
+use super::super::home::live::busiest;
+use super::super::home::mentions::{mention_entries, shown};
+use super::super::home::{self, Activity, Summary};
+use super::super::model::{AppModel, Slot};
+use super::super::monogram::Monogram;
+use super::home::{Online, voice_rooms};
+use super::{
+    BusyHomeView, CardVoiceView, FigureView, HomeCardView, HomeFigure, MentionEntryView,
+    MentionMessageView, badge, server_items,
+};
+use crate::i18n::{Lang, WelcomeText};
+use crate::state::ServerState;
+
+/// Accueil ordinaire, sous le titre `title`.
+pub(super) fn view(
+    model: &AppModel,
+    online: &[Online],
+    summary: Summary,
+    title: String,
+) -> BusyHomeView {
+    let lang = model.lang();
+    let active = online
+        .iter()
+        .map(|(slot, state, activity)| ((*slot, *state), *activity))
+        .collect();
+    let (mentions, hidden) = mentions(model, online);
+    BusyHomeView {
+        title,
+        figures: figures(online, summary),
+        cards: home::most_active(active)
+            .into_iter()
+            .map(|((slot, state), activity)| card(slot, state, activity, lang))
+            .collect(),
+        mentions,
+        more_mentions: (hidden > 0).then(|| WelcomeText::MoreMentions(hidden).text(lang)),
+    }
+}
+
+/// Les cinq chiffres, sur les serveurs connectés seuls (F168).
+fn figures(online: &[Online], summary: Summary) -> Vec<FigureView> {
+    let total = summary.total;
+    let in_voice: usize = online
+        .iter()
+        .map(|(_, state, _)| home::in_voice(state))
+        .sum();
+    let figure = |figure, value, alert| FigureView {
+        figure,
+        value,
+        alert,
+    };
+    vec![
+        figure(HomeFigure::Unread, total.unread, false),
+        figure(
+            HomeFigure::PersonalMentions,
+            total.personal,
+            total.personal > 0,
+        ),
+        figure(HomeFigure::EveryoneMentions, total.everyone, false),
+        figure(HomeFigure::ActiveServers, summary.active_servers, false),
+        figure(HomeFigure::InVoice, in_voice as u64, false),
+    ]
+}
+
+/// Carte d'un serveur actif (F169).
+fn card(slot: &Slot, state: &ServerState, activity: Activity, lang: Lang) -> HomeCardView {
+    let name = server_items::name(slot, Some(state));
+    HomeCardView {
+        server: slot.id,
+        monogram: Monogram::of(&name),
+        name,
+        online: WelcomeText::Online(state.users().len()).text(lang),
+        unread: WelcomeText::Unread(activity.unread).text(lang),
+        mentions: badge(activity.mentions()),
+        voice: busiest(voice_rooms(state)).map(|((channel, room), count)| CardVoiceView {
+            channel,
+            text: WelcomeText::RoomInVoice(room, count).text(lang),
+        }),
+    }
+}
+
+/// Entrées montrées de « On parle de vous » et nombre des cachées (F170).
+fn mentions(model: &AppModel, online: &[Online]) -> (Vec<MentionEntryView>, usize) {
+    let channels = online
+        .iter()
+        .flat_map(|(slot, state, _)| {
+            home::channels_in_list_order(state)
+                .into_iter()
+                .map(|(channel, activity)| ((*slot, *state, channel), activity))
+        })
+        .collect();
+    let (entries, hidden) = shown(mention_entries(channels), model.home.expanded);
+    let entries = entries
+        .into_iter()
+        .map(|((slot, state, channel), activity)| {
+            mention_entry(model, slot, state, channel, activity)
+        })
+        .collect();
+    (entries, hidden)
+}
+
+/// Entrée d'un salon, avec son dernier message qui me mentionne s'il a
+/// été reçu depuis le lancement.
+fn mention_entry(
+    model: &AppModel,
+    slot: &Slot,
+    state: &ServerState,
+    channel: ChannelId,
+    activity: Activity,
+) -> MentionEntryView {
+    let lang = model.lang();
+    let server = server_items::name(slot, Some(state));
+    let room = state
+        .channels()
+        .iter()
+        .find(|known| known.id == channel)
+        .map(|known| known.name.to_string())
+        .unwrap_or_default();
+    let message = state
+        .last_unread_mention(channel)
+        .map(|message| MentionMessageView {
+            author: message.author_nickname.to_string(),
+            time: model.zone.format_in(message.created_at, lang),
+            text: message.body.to_string(),
+        });
+    let monogram = Monogram::of(message.as_ref().map_or(&server, |message| &message.author));
+    MentionEntryView {
+        server: slot.id,
+        channel,
+        monogram,
+        place: WelcomeText::Place(server, room).text(lang),
+        // Les entrées n'ont que des salons mentionnés : jamais vide.
+        count: badge(activity.mentions()).unwrap_or_default(),
+        message,
+    }
+}

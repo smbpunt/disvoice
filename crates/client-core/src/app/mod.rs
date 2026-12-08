@@ -19,7 +19,7 @@ mod dismiss;
 mod field_text;
 mod focus;
 mod form;
-mod home;
+pub(crate) mod home;
 mod intent;
 mod interface_prefs;
 mod log_view;
@@ -62,7 +62,7 @@ pub use log_view::{LogLevel, LogLine};
 pub use model::share_viewer::{ViewerOrigin, ViewerPlace};
 pub use monogram::{Monogram, Tint};
 pub use runtime::{
-    AppConfig, AppHandle, LaunchError, ShareBackend, VideoFeed, launch, launch_with_input,
+    AppConfig, AppHandle, Closing, LaunchError, ShareBackend, VideoFeed, launch, launch_with_input,
 };
 pub use text_field::TextField;
 pub use time::TimeZoneChoice;
@@ -74,10 +74,14 @@ pub use view::{
     FingerprintView, HistoryView, HomeCardView, HomeView, IconTone, IdentityView, LevelView,
     LogsView, MainView, MessageView, MicTestView, ModalView, ModerationAction, ModerationView,
     NavTab, OfflineView, ParentOption, ParticipantIcon, ParticipantView, PasswordView,
-    PickerStageView, PickerView, PushToTalkView, ReadingView, RemoveServerView, RoleChange,
-    SendingView, ServerItem, ServerMenuItem, ServerView, SettingsView, ShareButtonView,
-    ShareItemView, ShareView, ShortcutRowView, ShortcutsView, SliderView, SourceItemView,
-    SuggestionView, TextSegment, TokenView, UserCardView, ViewerView, VoiceBarView, VoiceIcon,
-    VoiceLinkView,
+    PickerStageView, PickerView, PushToTalkView, RemoveServerView, RoleChange, SendingView,
+    ServerItem, ServerMenuItem, ServerView, SettingsView, ShareButtonView, ShareItemView,
+    ShareView, ShortcutRowView, ShortcutsView, SliderView, SourceItemView, SuggestionView,
+    TextSegment, TokenView, UserCardView, ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView,
+};
+/// Accueil (F167 à F171).
+pub use view::{
+    BusyHomeView, CalmHomeView, CardVoiceView, FigureView, HomeFigure, HomePage, LiveRoomView,
+    MentionEntryView, MentionMessageView, ServerChipView,
 };
 pub use viewer_window::{Screen, ScreenRect, WindowPlacement, viewer_window_placement};

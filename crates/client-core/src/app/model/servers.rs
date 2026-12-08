@@ -231,6 +231,22 @@ impl AppModel {
         }
     }
 
+    /// Ouvre le formulaire d'ajout d'un serveur (F01).
+    pub(super) fn open_add_server(&mut self) -> Vec<Command> {
+        self.form = Some(AddServerForm::new(&mut self.revisions));
+        Vec::new()
+    }
+
+    /// Ouvre ou ferme le menu sur le nom du serveur affiché, une fois son
+    /// état connu (F65).
+    pub(super) fn toggle_server_menu(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+        self.server_menu = match self.server_menu {
+            Some(_) => None,
+            None => self.selected().filter(|id| states.state(*id).is_some()),
+        };
+        Vec::new()
+    }
+
     pub(super) fn select_server(
         &mut self,
         id: ServerId,
@@ -298,7 +314,7 @@ impl AppModel {
         self.drafts.retain(|(server, _), _| *server != id);
         // Le serveur affiché est retiré : retour à l'accueil (F164).
         if self.selected() == Some(id) {
-            self.screen = Screen::Home;
+            self.open_home();
         }
         vec![
             Command::Remove(id),

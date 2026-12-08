@@ -41,15 +41,7 @@ pub(crate) fn label(label: ServersLabel) -> &'static str {
 
 pub(crate) fn home(label: HomeLabel) -> &'static str {
     match label {
-        HomeLabel::NoServer => "Aucun serveur",
         HomeLabel::NoServerHint => "Ajoutez un serveur pour commencer.",
-        HomeLabel::ToRead => "À lire",
-        HomeLabel::AllRead => "Tout est lu",
-        HomeLabel::ActiveServers => "Serveurs actifs",
-        HomeLabel::UnreadMessages => "Messages non lus",
-        HomeLabel::EveryoneMentions => "Mentions @tous",
-        HomeLabel::PersonalMentions => "Mentions personnelles",
-        HomeLabel::MostActive => "Serveurs les plus actifs",
     }
 }
 
@@ -90,7 +82,6 @@ pub(crate) fn text(text: &ServersText) -> String {
             ConnectionText::Retry(*cause).text(Lang::Fr)
         ),
         ServersText::Unreachable(count) => format!("{count} serveur(s) injoignable(s)"),
-        ServersText::InVoice(count) => format!("{count} en vocal"),
         ServersText::ConfirmRemoval(name) => format!(
             "Retirer « {name} » de la liste ? Vous pourrez l'ajouter de nouveau, avec le même \
              pseudo."

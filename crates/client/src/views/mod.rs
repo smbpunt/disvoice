@@ -13,6 +13,8 @@ pub(crate) mod chat;
 pub(crate) mod composer;
 pub(crate) mod controls;
 pub(crate) mod home;
+pub(crate) mod home_calm;
+pub(crate) mod home_cards;
 pub(crate) mod identity;
 pub(crate) mod logs;
 pub(crate) mod main_area;

@@ -164,4 +164,7 @@ pub(crate) enum Command {
     Share(ShareCommand),
     /// Écrire l'archive de débogage dans le dossier choisi (F148).
     ExportLogs(Box<ExportRequest>),
+    /// Enregistrer les réglages d'interface pour la seule date de la
+    /// dernière visite (F167) : un échec n'est que journalisé.
+    SaveVisit(InterfacePrefs),
 }

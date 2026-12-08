@@ -3,7 +3,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use disvoice_protocol::{ChatMessage, HistoryState, MentionSet, MessageId, UnreadCount, UserId};
+use disvoice_protocol::{
+    ChannelId, ChatMessage, HistoryState, MentionSet, MessageId, UnreadCount, UserId,
+};
 
 /// Chat d'un canal tel que le client le connaît.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -61,6 +63,19 @@ impl ChannelChat {
     /// Nombre de non-lus qui portent `@tous` (F152).
     pub(crate) fn everyone_mentions(&self) -> u64 {
         self.everyone_before_session + self.everyone_ids.len() as u64
+    }
+
+    /// Dernier non-lu reçu pendant la session qui mentionne l'utilisateur,
+    /// par `@pseudo` ou `@tous` (F170) ; ceux d'avant la session ne sont
+    /// connus que par leur nombre.
+    pub(crate) fn last_mention(&self) -> Option<&ChatMessage> {
+        let last = self
+            .mention_ids
+            .last()
+            .into_iter()
+            .chain(self.everyone_ids.last())
+            .max()?;
+        self.messages.get(last)
     }
 
     /// Plus ancien message chargé : le `before` de la page suivante.
@@ -138,10 +153,18 @@ impl ChannelChat {
     }
 }
 
+impl super::ServerState {
+    /// Dernier message non lu d'un canal qui mentionne l'utilisateur,
+    /// `@tous` compris, s'il a été reçu pendant la session (F170).
+    pub fn last_unread_mention(&self, channel_id: ChannelId) -> Option<&ChatMessage> {
+        self.chats.get(&channel_id)?.last_mention()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use disvoice_protocol::{ChannelId, MessageBody, Nickname, Timestamp};
+    use disvoice_protocol::{MessageBody, Nickname, Timestamp};
 
     fn message(id: u64, author: u64) -> ChatMessage {
         ChatMessage {
@@ -178,6 +201,36 @@ mod tests {
         assert_eq!(chat.unread(), 0);
         chat.created(message(13, 2), me());
         assert_eq!(chat.unread(), 1);
+    }
+
+    /// F170 : le texte d'une mention n'est connu que pour celles reçues
+    /// pendant la session ; la plus récente, `@tous` compris, jusqu'à la
+    /// lecture.
+    #[test]
+    fn the_last_mention_is_known_only_for_this_session() {
+        let mut chat = ChannelChat::with_unread(&UnreadCount {
+            channel_id: ChannelId::new(1).unwrap(),
+            count: 3,
+            mentions: 2,
+            everyone_mentions: 1,
+        });
+        assert_eq!(
+            chat.last_mention(),
+            None,
+            "compteurs seuls avant la session"
+        );
+        let mut personal = message(10, 2);
+        personal.mentions = MentionSet::Users {
+            users: disvoice_protocol::MentionedUsers::new(vec![me()]).unwrap(),
+        };
+        let mut everyone = message(11, 2);
+        everyone.mentions = MentionSet::Everyone;
+        chat.created(personal, me());
+        chat.created(everyone, me());
+        chat.created(message(12, 2), me());
+        assert_eq!(chat.last_mention().map(|m| m.id.get()), Some(11));
+        chat.mark_read(MessageId::new(11).unwrap());
+        assert_eq!(chat.last_mention(), None);
     }
 
     #[test]

@@ -38,6 +38,8 @@ mod share;
 mod translated;
 #[cfg(feature = "share")]
 mod voice;
+#[cfg(feature = "share")]
+mod welcome;
 
 #[cfg(test)]
 mod tests;
@@ -72,6 +74,10 @@ pub use share::{ShareLabel, ShareText, ViewerLabel};
 pub use translated::Translated;
 #[cfg(feature = "share")]
 pub use voice::{VoiceLabel, VoiceText};
+#[cfg(feature = "share")]
+pub use welcome::WelcomeLabel;
+#[cfg(feature = "share")]
+pub(crate) use welcome::WelcomeText;
 
 /// Langue de l'interface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

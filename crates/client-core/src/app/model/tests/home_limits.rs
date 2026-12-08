@@ -3,22 +3,12 @@
 
 use disvoice_protocol::Role;
 
+use super::home::{busy, figures};
 use super::{Harness, saved};
 use crate::app::command::Origin;
 use crate::app::intent::{Field, Intent};
-use crate::app::view::{HomeView, MainView, ReadingView};
+use crate::app::view::MainView;
 use crate::servers::ServerId;
-
-fn home(harness: &Harness) -> HomeView {
-    match harness.view().main {
-        MainView::Home(home) => home,
-        other => panic!("accueil attendu, reçu {other:?}"),
-    }
-}
-
-fn card_names(home: &HomeView) -> Vec<&str> {
-    home.cards.iter().map(|card| card.name.as_str()).collect()
-}
 
 /// F153 : une carte vers un serveur retiré entre-temps ne fait rien ; vers
 /// un serveur sans état (en connexion), il s'ouvre comme depuis la liste.
@@ -76,10 +66,11 @@ fn home_shows_five_cards_at_most() {
         harness.connect(id, &format!("Serveur {id}"), Role::Member);
     }
     harness.intent(Intent::OpenHome);
-    let view = home(&harness);
+    let view = busy(&harness);
     assert_eq!(view.cards.len(), 5);
+    let names: Vec<&str> = view.cards.iter().map(|card| card.name.as_str()).collect();
     assert_eq!(
-        card_names(&view),
+        names,
         [
             "Serveur 1",
             "Serveur 2",
@@ -88,15 +79,8 @@ fn home_shows_five_cards_at_most() {
             "Serveur 5"
         ]
     );
-    assert_eq!(
-        view.reading,
-        ReadingView::Figures {
-            active_servers: 7,
-            unread: 14,
-            everyone_mentions: 0,
-            personal_mentions: 0,
-        }
-    );
+    // 14 non-lus, 7 serveurs actifs, Bob en vocal sur chacun.
+    assert_eq!(figures(&view), [14, 0, 0, 7, 7]);
 }
 
 /// F150, F166 : sur l'accueil, le vocal reste visible et réglable (barre

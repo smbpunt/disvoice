@@ -160,6 +160,8 @@ pub(crate) struct AppModel {
     /// Apparence du système ; sombre tant que l'interface ne l'a pas
     /// donnée.
     system_appearance: Appearance,
+    /// Mentions dépliées et dernière visite de l'accueil (F167, F170).
+    pub(crate) home: home::HomeMemory,
 }
 
 impl AppModel {
@@ -197,6 +199,7 @@ impl AppModel {
             interface: InterfacePrefs::default(),
             system_lang: Lang::Fr,
             system_appearance: Appearance::Dark,
+            home: home::HomeMemory::default(),
         }
     }
 
@@ -334,22 +337,10 @@ impl AppModel {
             Intent::Admin(action) => self.admin(action, states),
             Intent::Moderate(action) => self.moderate(action, states),
             Intent::Share(action) => self.share_intent(action, states),
+            Intent::OpenHomeChannel(id, channel) => self.open_home_channel(id, channel, states),
+            Intent::JoinFromHome(id, channel) => self.join_from_home(id, channel, states),
+            Intent::ShowAllMentions => self.show_all_mentions(),
         }
-    }
-
-    fn open_add_server(&mut self) -> Vec<Command> {
-        self.form = Some(AddServerForm::new(&mut self.revisions));
-        Vec::new()
-    }
-
-    /// Ouvre ou ferme le menu sur le nom du serveur affiché, une fois son
-    /// état connu (F65).
-    fn toggle_server_menu(&mut self, states: &dyn ServerStates) -> Vec<Command> {
-        self.server_menu = match self.server_menu {
-            Some(_) => None,
-            None => self.selected().filter(|id| states.state(*id).is_some()),
-        };
-        Vec::new()
     }
 
     fn dismiss_notice(&mut self) -> Vec<Command> {

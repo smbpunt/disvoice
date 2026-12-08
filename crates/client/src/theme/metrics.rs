@@ -23,6 +23,10 @@ pub(crate) struct TextSizes {
     pub(crate) xl: Pixels,
     /// Titre d'une page ou d'une section, grand titre en deux tons (22).
     pub(crate) title: Pixels,
+    /// Chiffre de la bande de l'accueil (44).
+    pub(crate) figure: Pixels,
+    /// Bonjour de l'accueil, en deux tons (56).
+    pub(crate) display: Pixels,
 }
 
 /// Graisses de Geist embarquées (F159).
@@ -145,6 +149,21 @@ pub(crate) struct Sizes {
     pub(crate) switch: (Pixels, Pixels),
     /// Largeur du curseur du volume des voix de la barre d'appel (F182).
     pub(crate) call_volume: Pixels,
+    /// Avatar de l'auteur d'une mention, tuile d'une pastille de serveur
+    /// (accueil).
+    pub(crate) avatar_md: Pixels,
+    /// Avatar d'une carte « En direct » de l'accueil calme.
+    pub(crate) avatar_lg: Pixels,
+    /// Largeur de lecture de l'accueil (F167 à F171).
+    pub(crate) home_page: Pixels,
+    /// Largeur minimale d'une carte de serveur de l'accueil (F169).
+    pub(crate) home_card: Pixels,
+    /// Largeur de la colonne « On parle de vous » (F170).
+    pub(crate) mention_column: Pixels,
+    /// Largeur minimale d'une carte « En direct » (F171).
+    pub(crate) live_card: Pixels,
+    /// Lignes au plus du texte d'une mention de l'accueil (F170).
+    pub(crate) mention_lines: usize,
 }
 
 /// Opacités d'un élément entier.
@@ -194,6 +213,8 @@ impl TextSizes {
             lg: px(15.),
             xl: px(17.),
             title: px(22.),
+            figure: px(44.),
+            display: px(56.),
         }
     }
 }
@@ -273,6 +294,13 @@ impl Sizes {
             meter: px(8.),
             switch: (px(32.), px(18.)),
             call_volume: px(200.),
+            avatar_md: px(36.),
+            avatar_lg: px(56.),
+            home_page: px(1240.),
+            home_card: px(300.),
+            mention_column: px(340.),
+            live_card: px(420.),
+            mention_lines: 2,
         }
     }
 }
