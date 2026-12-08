@@ -4,7 +4,7 @@ La spec est dans [SPEC.md](SPEC.md). Ce fichier ne contient que le travail en co
 
 | Fichier | Contenu |
 | --- | --- |
-| [HISTORIQUE.md](HISTORIQUE.md) | Tâches terminées (V1, V1.1, V1.2, puis V1.3), avec l'architecture de la V1.1 |
+| [HISTORIQUE.md](HISTORIQUE.md) | Tâches terminées (V1, V1.1, V1.2, V1.3, puis V1.4), avec l'architecture de la V1.1 |
 | [DECISIONS.md](DECISIONS.md) | Décisions prises en cours de route et mesures des prototypes |
 | [ESSAIS.md](ESSAIS.md) | Tout ce que Bastien doit essayer à la main, avec les commandes et les chiffres à relever |
 | [RECETTE.md](RECETTE.md) | Recettes V1 et V1.1, et ce qui ne se vérifie pas automatiquement |
@@ -38,7 +38,156 @@ Identité visuelle, navigation et traduction. Choix fonctionnels arrêtés : `SP
 
 ### Reprise — état au 08/12/2026
 
-À cadrer : exigences F156 et suivantes dans [SPEC.md](SPEC.md), puis architecture, tâches (T43 et suivantes), ordre et « Refus à la relecture » dans cette section. Aucune tâche commencée.
+Cadrage fait : exigences F156 à F189 dans [SPEC.md](SPEC.md), choix « à valider par Bastien » dans [DECISIONS.md](DECISIONS.md) (« V1.4 — choix du cadrage »). Aucune tâche commencée. Prochaine étape : 27 (T43 et T44).
+
+### Architecture V1.4
+
+Pas de nouveau crate ni de nouveau binaire. `crates/protocol` et `crates/server` ne changent pas.
+
+- **Thème** : `crates/client/src/theme.rs` devient un type `Theme` (couleurs, tailles de texte, graisses, rayons, espacements, ombres, polices), avec deux valeurs, claire et sombre, relevées sur la maquette. Il est tenu par GPUI comme valeur globale et passé aux vues ; une vue ne contient plus ni `rgb(`, ni `px(` avec un littéral, ni raccourci de taille (`p_2`, `text_sm`, `rounded_md`…). Quel thème s'applique (choix « Système », « Clair », « Sombre » et apparence du système) est une fonction pure de `client-core` ; `crates/client` lit `Window::appearance`, s'abonne à ses changements et les envoie au modèle.
+- **Fond** : une entité à part dessine le fond (taches et grain) sous le reste, avec la technique retenue par T43. Elle ne se redessine que si la taille de la fenêtre ou le thème change.
+- **Police et logo** : fichiers Geist et SVG du logo dans `crates/client/assets/`, embarqués par l'`AssetSource` existante (`include_bytes!`), polices chargées par `TextSystem::add_fonts` au lancement.
+- **Teintes** : une fonction pure de `client-core` rend, pour un nom, ses initiales et une teinte (`enum` à cinq valeurs) ; le thème en fait deux couleurs (fond et encre).
+- **Réglages d'interface** : un fichier `interface.json` du dossier du client (thème, langue, date de la dernière visite), lu avec tolérance et écrit par `files::write_atomic`, sur le modèle de `audio_prefs.rs`. Le volume des voix (F182) va dans `audio.json`.
+- **Traduction** : un module `client-core/src/i18n/`. `Lang` (`Fr`, `En`) et `LanguageChoice` (`System`, `Fr`, `En`) ; un type de message par domaine (accueil, serveurs, appel, chat, réglages, administration, partage, erreurs…), variantes avec leurs paramètres typés ; une fonction par langue, dans son fichier, avec un `match` exhaustif sans `_ =>`. Le modèle tient la langue et fabrique ses textes avec ; les vues de `crates/client` demandent les leurs au même module. `describe.rs` et les erreurs affichées (`thiserror`, `ValidationError`) passent par là. `admin_tools` (bot, MCP) demande toujours le français. La langue du système est lue dans `crates/client` (crate `sys-locale`) et donnée au modèle ; le choix de la langue est une fonction pure.
+- **Navigation** : `selected: Option<ServerId>` devient un écran, `Screen::{Home, Servers, Server(ServerId)}`. `MainView` suit. La barre du haut, les onglets et la barre d'appel sont des vues de `crates/client` sans logique.
+- **Rangement des serveurs** : un fichier `library.json` à côté de `servers.json` (favoris, dossiers, tri, ordre manuel), les serveurs désignés par leur adresse. Un module de `client-core` le lit et l'écrit ; ranger, trier et déplacer sont des fonctions pures sur un type `Library`, testées sans disque. `FolderName` et `FolderColor` sont validés à la construction. Le glisser-déposer GPUI (`on_drag`, `on_drop`) ne fait qu'envoyer un intent.
+- **Accueil** : `app/home.rs` gagne les fonctions pures de F168 à F171 (calme ou non, salons en direct, entrées de « On parle de vous », phrase de la dernière visite). L'horloge passe par le trait existant.
+- **Vue d'appel** : ce qu'on regarde dans un serveur (chat d'un salon, vue d'appel, partage) est un état du modèle. La vidéo reste dans sa propre entité (`VideoSurface`), placée au centre au lieu du panneau de droite.
+- **Icône** : un SVG source dans `crates/client/assets/app-icon/`, d'où un script tire `disvoice.icns` et `disvoice.ico`, commités. `Info.plist` et `scripts/bundle-macos.sh` pour macOS ; ressource embarquée par `crates/client/build.rs` pour Windows. La CI construit le client sous Windows pour le prouver.
+
+### Prototype et replis
+
+Code jetable, dans `crates/client/examples/` sur une branche `proto/v1.4` qui n'est pas fusionnée. Seules ses mesures entrent dans [DECISIONS.md](DECISIONS.md). Relevé du 08/12/2026 : GPUI 0.2.2 n'a ni dégradé radial (linéaire à deux arrêts seulement), ni flou d'élément, ni image répétée, ni mode de fusion.
+
+| Prototype | Ce qu'on mesure | Critère de réussite | Repli si le critère n'est pas atteint |
+| --- | --- | --- | --- |
+| **T43** — fond dans GPUI | Fond clair et sombre (deux taches, grain 0,22), un panneau translucide et un titre par-dessus, fenêtre de 1440×900 et de 2560×1440. Pistes : (A) une image entière calculée hors du fil de l'interface ; (B) taches calculées en basse résolution puis étirées, et une tuile de grain répétée dans un `canvas` ; (C) dégradés linéaires de GPUI superposés, sans grain | Calcul du fond à 2560×1440 en moins de 100 ms, hors du fil de l'interface ; mémoire ajoutée de moins de 20 Mo ; aucune image redessinée fenêtre au repos ; pendant un redimensionnement continu, intervalle p95 entre deux images sous 33 ms | Dans l'ordre : fond sans grain ; piste C ; fond uni `#F6F5F2` / `#101115` |
+
+Les mesures sont prises sous macOS par l'agent. La ressemblance avec la maquette et le rendu sous Windows sont des essais à la main ([ESSAIS.md](ESSAIS.md), § 8) : la V1.4 ne les attend pas, et changer de piste après coup reste un changement de la seule entité du fond.
+
+### Ordre des tâches
+
+| Étape | Agent 1 | Agent 2 |
+| --- | --- | --- |
+| 27 | T43 — prototype du fond | T44 — traduction : cœur et réglages d'interface |
+| 28 | T45 — traduction : vues du client | T46 — icône de l'application |
+| 29 | T47 — thème, police, fond, composants | — |
+| 30 | T48 — navigation et barre d'appel | — |
+| 31 | T49 — accueil | T50 — Vos serveurs |
+| 32 | T51 — dans un serveur : salons, appel, membres | — |
+| 33 | T52 — partage dans la vue d'appel | — |
+| 34 | T53 — recette V1.4 et version 0.4.0-beta.1 | — |
+
+Les règles des étapes à deux agents s'appliquent : un worktree par agent (branche `v1.4/tNN`), seuls `Cargo.toml` (racine) et `Cargo.lock` peuvent se croiser, et le chef d'orchestre fusionne le second après le premier. Étape 31 : T49 et T50 ajoutent chacun des intents et un écran ; `intent.rs`, `model/mod.rs` et `views/main_area.rs` se croisent sur quelques lignes.
+
+### Refus à la relecture
+
+Ceux de la V1.2 et de la V1.3 s'appliquent (sauf « un changement visuel hors des icônes », levé), avec `SPEC-V1.4.md` et la maquette comme périmètre, plus :
+
+- Un changement dans `crates/protocol`, `crates/server`, la chaîne audio ou la chaîne vidéo.
+- Une couleur, une taille, un rayon, un espacement ou une police écrits dans une vue au lieu du thème (à partir de T47).
+- Un texte d'interface écrit hors des catalogues, un `match` de catalogue avec `_ =>`, ou un texte français qui change sans décision écrite (à partir de T44).
+- Un élément de la maquette que le protocole ne donne pas (liste dans [DECISIONS.md](DECISIONS.md)), ou un réglage d'accent ou de grain.
+- Une fonction de la V1.3 qui disparaît de l'interface (menu du serveur, administration, fiche utilisateur, volumes, raccourcis, partage, journaux) sans décision écrite.
+- Un comportement décidé dans `crates/client` (thème appliqué, langue choisie, accueil calme ou non, tri et rangement des serveurs, état affiché sous un avatar) au lieu d'une fonction pure testée de `client-core`.
+- Quelque chose qui se redessine en continu fenêtre au repos (fond, animation).
+- Une dépendance ajoutée sans ligne dans [DECISIONS.md](DECISIONS.md).
+- Un essai à la main, un rendu ou une mesure déclarés vérifiés sans l'avoir été : essais dans [ESSAIS.md](ESSAIS.md) § 8, chiffres « non mesuré » sinon.
+
+### Étape 27 — Prototype du fond, traduction du cœur (2 agents)
+
+- [ ] **T43** — Prototype du fond dans GPUI 0.2.2. Risque principal de F157.
+  - **Fichiers** : `crates/client/examples/backdrop.rs` (et ses modules), jetable, sur `proto/v1.4`.
+  - **Contenu** : les trois pistes du tableau, en clair et en sombre, avec les couleurs et positions de `Main.dc.html` et `MainSombre.dc.html` ; un panneau translucide et un titre en deux tons par-dessus ; mesures écrites sur la sortie standard (temps de calcul, mémoire du processus avant et après, images dessinées au repos sur 10 s, intervalles pendant un redimensionnement piloté par le programme).
+  - **Sortie** : le tableau de mesures par piste et par taille, la piste retenue, la façon de l'intégrer (API, fichiers) pour T47, une capture d'écran par thème si le système le permet.
+  - **Refusé si** : un chiffre vient d'une estimation ; le repos n'est pas mesuré ; le thème sombre manque.
+  - **Dépend de** : rien.
+  - **Reste à faire par Bastien** : comparer le rendu à la maquette et l'essayer sous Windows ([ESSAIS.md](ESSAIS.md), § 8).
+
+- [ ] **T44** — Traduction : cœur et réglages d'interface. F161, F162, F186 à F189 (côté `client-core`).
+  - **Fichiers** : `client-core/src/i18n/` (nouveau), tout `client-core/src/app/`, les `label()` de `audio/settings.rs` et `input/shortcut.rs`, `client-core/src/app/interface_prefs.rs` (nouveau) ; dans `crates/client` : `main.rs` (langue et apparence du système), `views/settings.rs` et une vue `views/appearance.rs` pour l'onglet. `sys-locale` s'ajoute à `crates/client`.
+  - **Contenu** : `Lang`, `LanguageChoice`, `ThemeChoice`, leurs fonctions pures de résolution ; `interface.json` ; onglet « Apparence » avec « Thème » et « Langue » ; tous les textes fabriqués par `client-core/src/app` et les erreurs affichées passent par les catalogues, en français (inchangé) et en anglais ; la langue change à chaud. Le thème choisi est calculé et exposé dans `AppView`, mais le client reste sombre jusqu'à T47.
+  - **Sortie** : tests du modèle (résolution de la langue : `fr-FR`, `fr-CA`, `en-US`, `de-DE`, vide ; résolution du thème ; choix gardés après relance ; `interface.json` abîmé toléré ; changer de langue change les textes de la vue sans relance ; un refus du serveur, un pluriel et une heure rendus dans les deux langues) ; les tests existants qui comparent un texte français passent sans être modifiés.
+  - **Refusé si** : un texte français existant change ; un test existant est réécrit pour passer ; `admin_tools`, le bot ou le MCP changent de langue ; un catalogue dépasse 400 lignes au lieu d'être découpé par domaine.
+  - **Dépend de** : rien.
+
+### Étape 28 — Traduction des vues, icône (2 agents)
+
+- [ ] **T45** — Traduction : vues du client. F187 (côté `crates/client`).
+  - **Fichiers** : `crates/client/src/` (toutes les vues), catalogues de `client-core/src/i18n/`, un test de `client-core` qui lit les sources.
+  - **Contenu** : chaque texte écrit dans une vue passe par les catalogues ; le test de F187 parcourt `crates/client/src` et `client-core/src/app` (hors tests et hors `i18n/`) et échoue sur un littéral affichable hors catalogue, avec une liste d'exceptions courte et commentée (identifiants d'éléments, chemins d'icônes, noms de polices, journaux).
+  - **Sortie** : le test de F187, et la preuve qu'il échoue quand on remet un texte en dur (essai noté dans le rapport) ; la liste des textes anglais à relire, dans [ESSAIS.md](ESSAIS.md) § 8.
+  - **Refusé si** : le test passe par une exception large (un fichier entier, tout littéral avec espace) ; un texte français change.
+  - **Dépend de** : T44.
+
+- [ ] **T46** — Icône de l'application. F163.
+  - **Fichiers** : `crates/client/assets/app-icon/` (SVG source, `disvoice.icns`, `disvoice.ico`), `crates/client/assets/logo/` (SVG du logo pour le client), `scripts/make-icons.sh`, `crates/client/macos/Info.plist`, `scripts/bundle-macos.sh`, `crates/client/build.rs`, `crates/client/Cargo.toml`, `.github/workflows/ci.yml`.
+  - **Contenu** : icône tirée du logo de la maquette (barres sombres et point corail sur une tuile claire arrondie), aux tailles demandées par macOS et Windows ; `CFBundleIconFile` et copie dans `Resources` ; ressource d'icône Windows embarquée sans casser le manifeste de GPUI ; un job de CI qui construit `disvoice-client` sous Windows. Le logo n'est pas encore affiché dans le client (T48).
+  - **Sortie** : `scripts/bundle-macos.sh` produit un `.app` qui contient l'icône (vérifié par l'agent sur ce Mac) ; le job Windows passe après le push.
+  - **Refusé si** : les fichiers d'icône ne sont pas reproductibles par le script ; le job Windows n'existe pas.
+  - **Dépend de** : rien.
+  - **Reste à faire par Bastien** : voir l'icône dans le Dock, le Finder, la barre des tâches et l'explorateur Windows ([ESSAIS.md](ESSAIS.md), § 8).
+
+### Étape 29 — Thème (1 agent)
+
+- [ ] **T47** — Thème, police, fond et composants. F156 à F160, F161 et F162 (application).
+  - **Fichiers** : `crates/client/src/theme.rs` (découpé si besoin), `views/widgets.rs`, `views/controls.rs`, nouvelle entité du fond, toutes les vues pour leur style, `icons.rs` et `assets/fonts/` (Geist et sa licence), `README.md` ; dans `client-core` : la fonction des initiales et des teintes.
+  - **Contenu** : `Theme` clair et sombre ; Geist embarquée ; fond selon T43 ; composants communs (panneau, bouton plein, bouton discret, pastille, puce, tuile d'initiales, avatar, onglets, titre en deux tons) ; toutes les vues existantes passent par le thème et ces composants, sans changer de disposition (c'est T48 à T52) ; le thème suit le choix et le système à chaud, fenêtres du partage comprises.
+  - **Sortie** : un test de `client-core` qui lit `crates/client/src/views` et échoue sur `rgb(`, `rgba(`, `hsla(`, `px(` avec un littéral ou un raccourci de taille ; tests des teintes (même nom, même teinte ; initiales d'un nom d'un mot, de deux mots, vide, avec accents) ; les mesures du fond reprises dans le client (calcul, mémoire), « non mesuré » pour ce qui ne l'est pas.
+  - **Refusé si** : une vue garde une valeur en dur ; le fond se redessine au repos ; une police est lue sur le disque ; un texte devient illisible en sombre faute de couleur du thème (contrôle par relecture des couples fond/encre).
+  - **Dépend de** : T43, T45.
+
+### Étape 30 — Navigation (1 agent)
+
+- [ ] **T48** — Navigation et barre d'appel. F164 à F166, F182.
+  - **Fichiers** : modèle et vue de `client-core` (écran, intents, volume des voix), `crates/client` : `root.rs`, `shell.rs`, `views/main_area.rs`, nouvelles vues de la barre du haut et de la barre d'appel, `views/sidebar.rs` supprimé, `views/user_panel.rs`.
+  - **Contenu** : `Screen` ; barre du haut (logo, onglets, « Réglages ») ; « ← Accueil » ; barre d'appel flottante sur tous les écrans ; volume des voix ; l'onglet « Vos serveurs » montre en attendant T50 une liste simple des serveurs, qui les ouvre.
+  - **Sortie** : tests du modèle (le client s'ouvre sur l'accueil ; chaque onglet ; ouvrir un serveur et en sortir ; la barre d'appel présente sur chaque écran en vocal et absente sinon ; clic sur le nom du salon ; volume des voix multiplié, borné, gardé après relance, appliqué à un participant qui arrive) ; les tests F150 et F07 existants adaptés à l'écran.
+  - **Refusé si** : micro, casque, partage ou « Quitter » ne sont plus atteignables depuis un écran ; le volume des voix touche à la chaîne audio.
+  - **Dépend de** : T46, T47.
+
+### Étape 31 — Accueil et Vos serveurs (2 agents)
+
+- [ ] **T49** — Accueil. F167 à F172.
+  - **Fichiers** : `client-core/src/app/home.rs` et ses voisins (`view/home.rs`, `model/home.rs`), `interface_prefs.rs` (dernière visite), `state/` pour les mentions reçues ; `crates/client/src/views/home.rs` (découpé : accueil, accueil calme).
+  - **Contenu** : bonjour et dernière visite ; bande de cinq chiffres ; cartes ; « On parle de vous » ; accueil calme et ses cartes « En direct » ; pastilles ; accueil sans serveur.
+  - **Sortie** : tests purs (seuil du calme à 10 et 11 non-lus, avec et sans mention ; phrase de la dernière visite pour aujourd'hui, hier, six jours, huit jours, jamais, dans les deux langues ; tri et contenu des entrées de mentions, avec et sans texte connu ; salons en direct triés ; noms « et n autres ») ; contre un vrai serveur : une mention reçue en direct apparaît avec son texte et disparaît quand le salon est lu ; « Rejoindre » rejoint le salon.
+  - **Refusé si** : un serveur hors ligne compte dans un chiffre ; la date de dernière visite sort du dossier du client ou sert à autre chose que la phrase.
+  - **Dépend de** : T48.
+
+- [ ] **T50** — Vos serveurs. F173 à F179.
+  - **Fichiers** : nouveau module de rangement dans `client-core` (type `Library`, fichier `library.json`), ses intents et sa vue ; `crates/client/src/views/` : nouvelle vue de l'onglet et de ses cartes.
+  - **Contenu** : sections, cartes, étoile, dossiers (créer, renommer, couleur, replier, supprimer), tri, glisser-déposer, persistance.
+  - **Sortie** : tests purs de `Library` (chaque opération, les trois tris avec égalités, favori gardé dans son dossier, serveur retiré ou ajouté, dossier supprimé, dépôt sur une carte en ordre manuel et hors ordre manuel, nom de dossier refusé) ; `library.json` relu après relance, abîmé toléré, entrée d'un serveur inconnu ignorée.
+  - **Refusé si** : le rangement est décidé dans une vue ; quelque chose du rangement part vers un serveur ; un serveur peut se trouver dans deux dossiers.
+  - **Dépend de** : T48.
+
+### Étape 32 — Dans un serveur (1 agent)
+
+- [ ] **T51** — Dans un serveur : salons, appel, membres, chat pendant l'appel. F180, F181, F183, F184.
+  - **Fichiers** : `client-core` : vue du serveur (`view/voice.rs`, `view/channels.rs`, types), modèle du salon affiché ; `crates/client/src/views/channels.rs`, `chat.rs`, nouvelles vues de l'appel et des membres.
+  - **Contenu** : panneau des salons ; vue d'appel (avatars, anneau, pictogrammes, état sous le nom) ; colonne des membres en ligne ; chat d'un salon textuel sans quitter l'appel et retour par le salon vocal ; chat du salon vocal par un bouton.
+  - **Sortie** : tests purs de l'état affiché sous un avatar (priorité : coupé par un admin, casque coupé, micro coupé, partage, parle, vous, écoute — ordre à fixer et à noter) ; tests du modèle (ouvrir un chat garde l'appel ; clic sur le salon vocal ramène la vue d'appel ; membres « En vocal · {salon} ») ; contre un vrai serveur : celui qui parle porte l'anneau, un micro coupé se voit.
+  - **Refusé si** : une catégorie du serveur disparaît ; le menu du serveur (F65) ou la fiche utilisateur ne sont plus atteignables ; des membres hors ligne sont inventés.
+  - **Dépend de** : T48.
+
+### Étape 33 — Partage (1 agent)
+
+- [ ] **T52** — Partage dans la vue d'appel. F185.
+  - **Fichiers** : `crates/client/src/views/viewer.rs`, `shell.rs`, vue d'appel ; `client-core` : `model/share_viewer.rs`, `view/share*.rs`.
+  - **Contenu** : la vidéo au centre, les avatars en petit au-dessus, les commandes de F123 et F154 ; le panneau de droite disparaît ; hors de la vue d'appel, la barre d'appel dit qu'un partage est regardé.
+  - **Sortie** : tests du modèle (regarder place le partage au centre ; « Ramener » depuis la fenêtre à part ; ouvrir un chat ne coupe pas le partage ; fin du partage rend les avatars) ; les tests F120, F123 et F154 existants adaptés.
+  - **Refusé si** : la vidéo fait redessiner tout l'écran à chaque image ; la fenêtre à part ou le plein écran changent.
+  - **Dépend de** : T51.
+
+### Étape 34 — Recette (1 agent)
+
+- [ ] **T53** — Recette V1.4 et version `0.4.0-beta.1`.
+  - **Fichiers** : `Cargo.toml`, `Cargo.lock`, `README.md`, [RECETTE.md](RECETTE.md), [ESSAIS.md](ESSAIS.md) § 8.
+  - **Contenu** : version ; tableau F156 à F189 avec le test de chacune ; déroulé de la séance d'essais à la main ; mesures du client (mémoire, démarrage) relevées ou « non mesuré ».
+  - **Sortie** : `cargo fmt`, `clippy -D warnings` et `cargo test --workspace` passent ; chaque exigence a son test ou son essai à la main nommé.
+  - **Dépend de** : T43 à T52.
 
 ## V1.3
 

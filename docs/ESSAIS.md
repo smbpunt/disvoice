@@ -461,3 +461,28 @@ Décisions marquées « à valider par Bastien » dans [DECISIONS.md](DECISIONS.
 - **T41** — Fenêtre fermée par le système pendant le plein écran : le plein écran reste, Échap mène au panneau. Réponse :
 - **T41** — Les actions des fenêtres du partage passent même sous une fenêtre modale de la fenêtre principale. Réponse :
 - **T41** — Le panneau garde « Ne plus regarder » ; « Arrêter de regarder » seulement dans la fenêtre ; « Ouvrir dans une fenêtre » grisé en plein écran. Réponse :
+
+## 8. V1.4
+
+Une séance, à faire après la V1.4 complète. Rien ici n'est vérifié. Les essais de chaque tâche s'ajoutent ci-dessous au fil de la V1.4.
+
+### Choix à valider (V1.4)
+
+Décisions marquées « à valider par Bastien » dans [DECISIONS.md](DECISIONS.md), section « V1.4 — choix du cadrage ». Répondre « gardé » ou « à changer » pour chacune. Rien n'est validé.
+
+- **Cadrage** — Retirés de la maquette : recherche, notifications, « Créer un serveur », « Inviter », « Plus d'options », aperçu du dernier message, nombre total de membres, durée d'un vocal, capacité d'un salon, description d'un salon, latence. Réponse :
+- **Cadrage** — Les membres hors ligne ne sont pas affichés (F183) : le protocole ne les donne pas. Réponse :
+- **Cadrage** — Panneaux translucides sans flou d'arrière-plan (GPUI n'en a pas). Réponse :
+- **Cadrage** — Accueil calme : aucune mention et 10 non-lus au plus. Réponse :
+- **Cadrage** — Pseudo du bonjour : celui du premier serveur de la liste. Réponse :
+- **Cadrage** — Dernière visite écrite au lancement et à la fermeture. Réponse :
+- **Cadrage** — « On parle de vous » : une entrée par salon, texte montré seulement pour une mention reçue depuis le lancement. Réponse :
+- **Cadrage** — Cinq chiffres sur l'accueil (mentions personnelles et `@tous` à part). Réponse :
+- **Cadrage** — Le panneau des salons garde les catégories du serveur. Réponse :
+- **Cadrage** — Barre d'appel visible sur tous les écrans en vocal. Réponse :
+- **Cadrage** — Volume de la barre : « volume des voix », 0 à 100 %, multiplié par le volume de chacun. Réponse :
+- **Cadrage** — « Thème » et « Langue » dans un onglet « Apparence ». Réponse :
+- **Cadrage** — Tri « Activité » : mentions puis non-lus, pas la date du dernier message. Réponse :
+- **Cadrage** — Un favori reste aussi dans son dossier ; supprimer un dossier ne demande pas de confirmation. Réponse :
+- **Cadrage** — Catalogues en types Rust : une clé manquante empêche de compiler. Réponse :
+- **Cadrage** — Journaux et `resume.txt` restent en français. Réponse :
