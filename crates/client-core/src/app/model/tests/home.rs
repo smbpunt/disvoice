@@ -1,4 +1,4 @@
-//! Accueil (F150 à F153) : lancement sur l'accueil, icône « Accueil »,
+//! Accueil (F150 à F153) : lancement sur l'accueil, « ← Accueil »,
 //! récap des serveurs connectés seuls, cartes et clic sur une carte.
 
 use disvoice_protocol::{HistoryState, Role, ServerMessage, UnreadCount};
@@ -86,7 +86,7 @@ fn the_client_opens_on_home() {
     let commands = harness.event(ServerId(1), ServerEventKind::Synchronized);
     assert!(!marked_read(&commands), "{commands:?}");
     assert_eq!(history_request(&commands), None);
-    assert!(harness.view().servers.iter().all(|item| !item.selected));
+    assert_eq!(harness.model.selected(), None);
     // Les 2 non-lus de « discussion » restent à lire.
     assert_eq!(
         home(&harness).reading,
@@ -99,16 +99,16 @@ fn the_client_opens_on_home() {
     );
 }
 
-/// F150 : l'icône « Accueil » quitte le serveur affiché pour l'accueil.
+/// F150, F165 : « ← Accueil » quitte le serveur affiché pour l'accueil.
 #[test]
-fn the_home_icon_opens_home() {
+fn back_to_home_opens_home() {
     let mut harness = Harness::new();
     harness.connect(1, "Un", Role::Member);
     assert!(matches!(harness.view().main, MainView::Server(_)));
     assert!(harness.intent(Intent::OpenHome).is_empty());
     assert!(matches!(harness.view().main, MainView::Home(_)));
-    assert!(harness.view().servers.iter().all(|item| !item.selected));
-    // Le serveur s'affiche de nouveau par la barre.
+    assert_eq!(harness.model.selected(), None);
+    // Le serveur s'affiche de nouveau depuis « Vos serveurs ».
     harness.intent(Intent::SelectServer(ServerId(1)));
     assert_eq!(harness.server_view().name, "Un");
 }
@@ -181,7 +181,7 @@ fn all_read_shows_no_card() {
 }
 
 /// F151, F153 : chiffres additionnés, cartes triées par mentions
-/// personnelles, puis `@tous`, puis non-lus, puis ordre de la barre.
+/// personnelles, puis `@tous`, puis non-lus, puis ordre de la liste.
 #[test]
 fn cards_are_ranked_and_show_their_figures() {
     let mut harness = Harness::new();
@@ -316,7 +316,7 @@ fn mention_pills_keep_the_total() {
 }
 
 /// F153 : tout lu depuis l'affichage de la carte, le serveur s'ouvre comme
-/// depuis la barre, sur son canal texte habituel.
+/// depuis « Vos serveurs », sur son canal texte habituel.
 #[test]
 fn a_card_with_nothing_left_opens_like_the_bar() {
     let mut harness = Harness::new();

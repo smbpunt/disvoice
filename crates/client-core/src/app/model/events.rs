@@ -83,7 +83,7 @@ impl AppModel {
             self.alerts.roles.insert(server, state.role());
         }
         self.ensure_channel(server, states);
-        if self.selected == Some(server) {
+        if self.selected() == Some(server) {
             self.refresh_current(states)
         } else {
             Vec::new()
@@ -164,7 +164,7 @@ impl AppModel {
 
     /// Le message en cours de modification a été supprimé.
     fn message_deleted(&mut self, server: ServerId, message: MessageId) {
-        if self.selected == Some(server)
+        if self.selected() == Some(server)
             && self.composer.editing() == Some(message)
             && self.composer.cancel_edit(&mut self.revisions)
         {
@@ -177,7 +177,7 @@ impl AppModel {
     /// Nouvelle disposition : le canal affiché peut avoir disparu.
     fn layout_changed(&mut self, server: ServerId, states: &dyn ServerStates) -> Vec<Command> {
         self.ensure_channel(server, states);
-        if self.selected == Some(server) {
+        if self.selected() == Some(server) {
             self.refresh_current(states)
         } else {
             Vec::new()

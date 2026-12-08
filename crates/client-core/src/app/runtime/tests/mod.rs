@@ -199,7 +199,7 @@ impl Client {
 fn shown(view: &AppView) -> Option<&ServerView> {
     match &view.main {
         MainView::Server(server) => Some(server),
-        MainView::Empty | MainView::Home(_) | MainView::Offline(_) => None,
+        MainView::Empty | MainView::Home(_) | MainView::Servers | MainView::Offline(_) => None,
     }
 }
 

@@ -1,7 +1,8 @@
 //! Partie principale : accueil (F150), ou invitation à ajouter un serveur
-//! quand il n'y en a aucun, serveur hors ligne, ou canaux et chat d'un
-//! serveur synchronisé ; bandeaux d'information, et rappel du partage
-//! regardé dans sa fenêtre à part (F154).
+//! quand il n'y en a aucun, onglet « Vos serveurs » (F164), serveur hors
+//! ligne, ou canaux et chat d'un serveur synchronisé, avec « ← Accueil »
+//! (F165) ; bandeaux d'information, et rappel du partage regardé dans sa
+//! fenêtre à part (F154).
 
 use disvoice_client_core::app::{AppView, Intent, MainView, OfflineView, ServerView, ShareIntent};
 use disvoice_client_core::i18n::{CommonLabel, HomeLabel, ServersLabel, ViewerLabel};
@@ -9,10 +10,10 @@ use gpui::{App, Div, IntoElement, ParentElement as _, SharedString, Styled as _,
 
 use super::controls::chip;
 use super::widgets::{ButtonKind, LinkGround, button, link_on, panel, two_tone};
-use super::{Ctx, channels, chat, home};
+use super::{Ctx, channels, chat, home, servers, top_bar};
 use crate::theme::Theme;
 
-/// Tout ce qui est à droite de la barre des serveurs.
+/// Tout ce qui est sous la barre du haut, ou tout l'écran d'un serveur.
 pub(crate) fn render(view: &AppView, ctx: &Ctx, cx: &App) -> impl IntoElement {
     let t = ctx.theme;
     let body = match &view.main {
@@ -26,7 +27,8 @@ pub(crate) fn render(view: &AppView, ctx: &Ctx, cx: &App) -> impl IntoElement {
             view,
             ctx,
         ),
-        MainView::Home(page) => with_reminder(home::render(page, view, ctx), view, ctx),
+        MainView::Home(page) => with_reminder(home::render(page, ctx), view, ctx),
+        MainView::Servers => with_reminder(servers::render(view, ctx), view, ctx),
         MainView::Offline(offline) => with_reminder(offline_view(offline, ctx), view, ctx),
         MainView::Server(server) => server_view(server, view, ctx, cx),
     };
@@ -159,7 +161,7 @@ fn offline_view(offline: &OfflineView, ctx: &Ctx) -> Div {
     let reconnect = offline
         .can_reconnect
         .then(|| ctx.intents.on_click(Intent::Reconnect(offline.server)));
-    centered(&offline.title, &offline.status, t).child(
+    let page = centered(&offline.title, &offline.status, t).child(
         div()
             .flex()
             .gap(t.space.md)
@@ -181,16 +183,31 @@ fn offline_view(offline: &OfflineView, ctx: &Ctx) -> Div {
                 t,
             ))
             .child(settings_button(ctx)),
-    )
+    );
+    // Hors ligne, le serveur s'ouvre sur son état, avec « ← Accueil »
+    // (F165).
+    panel(t)
+        .flex()
+        .flex_col()
+        .child(top_bar::back_home(ctx))
+        .child(page.flex_1().min_h_0())
 }
 
-/// Page de réglages, accessible sans serveur (pour importer son identité
-/// sur un nouveau poste, par exemple).
+/// Ajout d'un serveur (F01) et page de réglages, accessible sans serveur
+/// (pour importer son identité sur un nouveau poste, par exemple).
 fn local_actions(ctx: &Ctx) -> Div {
+    let t = ctx.theme;
     div()
         .flex()
-        .gap(ctx.theme.space.md)
-        .mt(ctx.theme.space.x2l)
+        .gap(t.space.md)
+        .mt(t.space.x2l)
+        .child(button(
+            "empty-add-server",
+            ServersLabel::AddServer.text(ctx.lang),
+            ButtonKind::Primary,
+            Some(ctx.intents.on_click(Intent::OpenAddServer)),
+            t,
+        ))
         .child(settings_button(ctx))
 }
 

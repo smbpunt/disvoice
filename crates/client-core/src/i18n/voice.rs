@@ -1,5 +1,6 @@
 //! Vocal : barre du canal actif, boutons micro et casque, participants et
-//! modération vocale (F07, F12, F21, F108 à F111, F139).
+//! modération vocale (F07, F12, F21, F108 à F111, F139), barre d'appel
+//! (F166, F182).
 
 use super::{Lang, en, fr};
 use crate::app::VoiceLinkView;
@@ -24,12 +25,17 @@ pub enum VoiceLabel {
     ServerMute,
     /// Modération : sortir du vocal (F111).
     RemoveFromVoice,
-    /// Bouton qui quitte le canal vocal.
-    HangUp,
     /// Titre du menu de modération vocale, en capitales (F108).
     ModerationTitle,
     /// Bulle d'un participant, qui ouvre sa fiche (F24).
     UserCard,
+    /// Bouton de la barre d'appel qui quitte le vocal (F182).
+    Leave,
+    /// Curseur du volume des voix de la barre d'appel (F182).
+    VoiceVolume,
+    /// Bulle du salon nommé par la barre d'appel, qui ramène à la vue
+    /// d'appel (F166).
+    BackToCall,
 }
 
 impl VoiceLabel {

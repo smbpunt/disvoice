@@ -41,7 +41,7 @@ impl Activity {
     }
 }
 
-/// Ce que l'accueil sait d'un serveur de la barre.
+/// Ce que l'accueil sait d'un serveur ajouté.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Reach {
     /// Connecté et synchronisé : ses non-lus comptent.
@@ -94,7 +94,7 @@ fn ranked<T>(mut items: Vec<(T, Activity)>) -> Vec<(T, Activity)> {
 }
 
 /// « Serveurs les plus actifs » (F153) : serveurs avec au moins un non-lu,
-/// donnés dans l'ordre de la barre, triés, 5 au plus.
+/// donnés dans l'ordre de la liste, triés, 5 au plus.
 pub(crate) fn most_active<T>(servers: Vec<(T, Activity)>) -> Vec<(T, Activity)> {
     let mut active = ranked(
         servers
@@ -109,7 +109,7 @@ pub(crate) fn most_active<T>(servers: Vec<(T, Activity)>) -> Vec<(T, Activity)> 
 /// Canal ouvert par le clic sur une carte (F153), parmi les canaux donnés
 /// dans l'ordre de la liste : le plus actif, le premier à égalité. Aucun,
 /// si plus rien n'est à lire (tout a été lu depuis l'affichage de la
-/// carte) : le serveur s'ouvre alors comme depuis la barre.
+/// carte) : le serveur s'ouvre alors comme depuis « Vos serveurs ».
 pub(crate) fn best_channel<T>(channels: Vec<(T, Activity)>) -> Option<T> {
     ranked(channels)
         .into_iter()

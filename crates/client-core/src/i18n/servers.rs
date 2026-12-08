@@ -35,8 +35,10 @@ pub enum ServersLabel {
     Role(Role),
     /// Entrée du menu du serveur (F65).
     MenuItem(ServerMenuItem),
-    /// Accueil (F150).
+    /// Accueil : onglet de la barre du haut et « ← Accueil » (F164, F165).
     Home,
+    /// Onglet de la barre du haut et titre de la liste des serveurs (F164).
+    YourServers,
     /// Bouton et fenêtre d'ajout d'un serveur (F01).
     AddServer,
     /// Reconnexion à un serveur hors ligne.

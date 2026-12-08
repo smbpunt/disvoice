@@ -14,5 +14,6 @@ pub(crate) fn label(label: CommonLabel) -> &'static str {
         CommonLabel::Rename => "Rename",
         CommonLabel::Remove => "Remove",
         CommonLabel::Settings => "Settings",
+        CommonLabel::AppName => "disvoice",
     }
 }

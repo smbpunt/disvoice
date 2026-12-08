@@ -18,7 +18,7 @@ impl AppModel {
         channel: ChannelId,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
-        let Some(server) = self.selected else {
+        let Some(server) = self.selected() else {
             return Vec::new();
         };
         let exists = states

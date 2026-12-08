@@ -31,6 +31,7 @@ pub(crate) fn label(label: ServersLabel) -> &'static str {
         ServersLabel::MenuItem(ServerMenuItem::Administration) => "Administration",
         ServersLabel::MenuItem(ServerMenuItem::AdminToken) => "Jeton admin",
         ServersLabel::Home => "Accueil",
+        ServersLabel::YourServers => "Vos serveurs",
         ServersLabel::AddServer => "Ajouter un serveur",
         ServersLabel::Retry => "Réessayer",
         ServersLabel::RemoveThisServer => "Retirer ce serveur",
@@ -41,7 +42,7 @@ pub(crate) fn label(label: ServersLabel) -> &'static str {
 pub(crate) fn home(label: HomeLabel) -> &'static str {
     match label {
         HomeLabel::NoServer => "Aucun serveur",
-        HomeLabel::NoServerHint => "Ajoutez un serveur avec le bouton + de la barre de gauche.",
+        HomeLabel::NoServerHint => "Ajoutez un serveur pour commencer.",
         HomeLabel::ToRead => "À lire",
         HomeLabel::AllRead => "Tout est lu",
         HomeLabel::ActiveServers => "Serveurs actifs",

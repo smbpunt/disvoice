@@ -1,6 +1,7 @@
 //! Tests des réglages audio gardés (`audio.json`).
 
 use super::*;
+use crate::app::voice_volume::VoiceVolume;
 use crate::audio::{
     Activation, CueVolume, KeyName, MicGain, MouseButton, MuteState, NoiseReduction, Toggle,
 };
@@ -245,4 +246,34 @@ fn a_complete_v1_1_file_is_taken_over() {
     assert_eq!(audio.activation, Activation::Voice);
     assert_eq!(prefs.push_to_talk, None);
     assert_eq!(prefs.volume(&server, UserId::new(3).unwrap()).percent(), 40);
+}
+
+/// F182 : le volume des voix est gardé d'un lancement à l'autre ; absent
+/// (fichier d'une version précédente), illisible ou au-delà de 100 %, il
+/// vaut 100 % sans perdre le reste du fichier.
+#[test]
+fn the_voice_volume_is_kept_after_a_relaunch() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut prefs = AudioPrefs::default();
+    assert_eq!(prefs.voice_volume.percent(), 100);
+    prefs.voice_volume = VoiceVolume::from_percent(40).unwrap();
+    prefs.audio.cue_volume = CueVolume::from_percent(70).unwrap();
+    prefs.save(dir.path()).unwrap();
+    assert_eq!(AudioPrefs::load(dir.path()).unwrap(), prefs);
+
+    let path = dir.path().join(AUDIO_FILE);
+    for invalid in [serde_json::json!(250), serde_json::json!("fort")] {
+        let mut file: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        file["voice_volume"] = invalid.clone();
+        std::fs::write(&path, file.to_string()).unwrap();
+        let reloaded = AudioPrefs::load(dir.path()).unwrap();
+        assert_eq!(reloaded.voice_volume.percent(), 100, "{invalid}");
+        assert_eq!(reloaded.audio.cue_volume.percent(), 70, "{invalid}");
+    }
+    std::fs::write(&path, "{\"audio\":{\"cue_volume\":70}}").unwrap();
+    assert_eq!(
+        AudioPrefs::load(dir.path()).unwrap().voice_volume.percent(),
+        100
+    );
 }

@@ -29,7 +29,7 @@ pub(super) fn bar(model: &AppModel, states: &dyn ServerStates) -> Option<VoiceBa
             || VoiceLabel::UnnamedChannel.text(lang).to_owned(),
             |c| c.name.to_string(),
         );
-    let server_name = super::sidebar::name(slot, state);
+    let server_name = super::server_items::name(slot, state);
     let reconnecting = matches!(slot.status, ConnectionStatus::Reconnecting { .. });
     let link = if reconnecting {
         VoiceLinkView::Reconnecting

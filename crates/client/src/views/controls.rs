@@ -1,8 +1,10 @@
 //! Commandes compactes : puces (petits boutons à choix), onglets, bascule,
-//! curseur à segments et barre de niveau. Elles dessinent ce que le modèle
-//! a calculé et transmettent les clics ; le style vient du thème.
+//! curseur à segments, barre de niveau, boutons micro et casque et
+//! engrenage des réglages. Elles dessinent ce que le modèle a calculé et
+//! transmettent les clics ; le style vient du thème.
 
-use disvoice_client_core::app::{Intent, LevelView, SliderView, Step};
+use disvoice_client_core::app::{ControlsView, Intent, LevelView, SliderView, Step, VoiceIcon};
+use disvoice_client_core::i18n::CommonLabel;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, ClickEvent, Div, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
@@ -10,9 +12,11 @@ use gpui::{
 };
 
 use super::Ctx;
-use super::widgets::caption;
+use super::widgets::{caption, icon_button};
+use crate::icons;
 use crate::intents::Intents;
 use crate::theme::Theme;
+use crate::tooltip::Tooltip;
 
 /// Puce : petit bouton ; `active` la met en avant (bouton plein) ;
 /// inactive sans gestionnaire.
@@ -233,4 +237,56 @@ pub(crate) fn meter(level: Option<&LevelView>, threshold: u16, t: &Theme) -> Div
                 .left(fraction(threshold))
                 .bg(t.color.text),
         )
+}
+
+/// Boutons micro et casque (F21, F139), côte à côte ; `place` distingue
+/// leurs identifiants d'un panneau à l'autre.
+pub(crate) fn mute_buttons(place: &str, controls: &ControlsView, ctx: &Ctx) -> Div {
+    div()
+        .flex()
+        .gap(ctx.theme.space.xs)
+        .child(mute_button(
+            SharedString::from(format!("{place}-mic")),
+            controls.mic_icon,
+            controls.mic_muted,
+            &controls.mic_hint,
+            (!controls.server_muted).then_some(Intent::ToggleMic),
+            ctx,
+        ))
+        .child(mute_button(
+            SharedString::from(format!("{place}-deafen")),
+            controls.deafen_icon,
+            controls.deafened,
+            &controls.deafen_hint,
+            Some(Intent::ToggleDeafen),
+            ctx,
+        ))
+}
+
+/// Bouton micro ou casque (F139) : une icône sans texte ; rouge quand il
+/// est coupé, inactif sans `intent` (micro coupé par un admin).
+fn mute_button(
+    id: SharedString,
+    icon: VoiceIcon,
+    muted: bool,
+    hint: &str,
+    intent: Option<Intent>,
+    ctx: &Ctx,
+) -> impl IntoElement {
+    let on_click = intent.map(|intent| ctx.intents.on_click(intent));
+    icon_button(id, icons::path(icon), muted, on_click, ctx.theme)
+        .tooltip(Tooltip::text(hint.to_owned()))
+}
+
+/// Engrenage : ouvre la page de réglages (F61) ; aussi dans la barre du
+/// haut (F164).
+pub(crate) fn settings_gear(id: &'static str, ctx: &Ctx) -> impl IntoElement {
+    chip(
+        id,
+        "\u{2699}",
+        false,
+        Some(ctx.intents.on_click(Intent::OpenSettings)),
+        ctx.theme,
+    )
+    .tooltip(Tooltip::text(CommonLabel::Settings.text(ctx.lang)))
 }

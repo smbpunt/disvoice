@@ -11,12 +11,13 @@ mod mentions;
 mod modal;
 mod modal_types;
 mod moderation;
+mod navigation;
 mod panel_types;
 mod panels;
+mod server_items;
 mod share;
 mod share_types;
 mod shortcuts;
-mod sidebar;
 mod types;
 mod voice;
 mod voice_types;
@@ -28,6 +29,7 @@ pub use modal_types::{
     AddServerView, FingerprintView, InviteView, ModalView, PasswordView, RemoveServerView,
 };
 pub use moderation::{ModerationAction, ModerationView};
+pub use navigation::{CallBarView, NavTab};
 pub use panel_types::{
     AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, AudioView, BanOption, BanView,
     ChannelSettingView, DeviceOption, DevicesView, IdentityView, LevelView, MicTestView,
@@ -51,7 +53,7 @@ use disvoice_protocol::{ChannelId, Role};
 use super::field_text::FieldText;
 use super::focus;
 use super::intent::Field;
-use super::model::{AppModel, Slot};
+use super::model::{AppModel, Screen, Slot};
 use super::panels::server_menu;
 use super::states::ServerStates;
 use crate::i18n::{ConnectionText, ServersLabel};
@@ -66,7 +68,8 @@ impl AppModel {
         let modal = modal::view(self, states).or_else(|| panels::view(self, states));
         let (focus, focus_revision) = self.focus_target(modal.as_ref(), &main);
         AppView {
-            servers: sidebar::items(self, states),
+            servers: server_items::items(self, states),
+            tab: navigation::tab(&main),
             focus,
             focus_revision,
             main,
@@ -76,6 +79,7 @@ impl AppModel {
                 .as_ref()
                 .map(|notice| notice.text(self.lang()).to_owned()),
             voice: voice::bar(self, states),
+            call: navigation::call_bar(self, states),
             controls: voice::controls(self, states),
             share: share::view(self, states),
             lang: self.lang(),
@@ -84,7 +88,10 @@ impl AppModel {
     }
 
     fn main_view(&self, states: &dyn ServerStates) -> MainView {
-        let Some(slot) = self.selected.and_then(|id| self.slot(id)) else {
+        if self.screen == Screen::Servers {
+            return MainView::Servers;
+        }
+        let Some(slot) = self.selected().and_then(|id| self.slot(id)) else {
             return if self.slots.is_empty() {
                 MainView::Empty
             } else {
@@ -111,7 +118,7 @@ impl AppModel {
                 _,
             ) => MainView::Offline(OfflineView {
                 server: slot.id,
-                title: sidebar::name(slot, state),
+                title: server_items::name(slot, state),
                 status: ConnectionText::Status(slot.status.clone(), self.zone).text(self.lang()),
                 can_reconnect: matches!(slot.status, ConnectionStatus::Stopped(_)),
             }),
@@ -236,9 +243,11 @@ impl AppModel {
                 .as_ref()
                 .filter(|chat| chat.composer.enabled)
                 .map(|_| Field::Composer),
-            (Some(_), _) | (None, MainView::Empty | MainView::Home(_) | MainView::Offline(_)) => {
-                None
-            }
+            (Some(_), _)
+            | (
+                None,
+                MainView::Empty | MainView::Home(_) | MainView::Servers | MainView::Offline(_),
+            ) => None,
         };
         (composer, 0)
     }

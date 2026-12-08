@@ -57,7 +57,7 @@ impl AppModel {
 
     /// Ouvre le menu du serveur affiché, pour un admin seulement (F40).
     fn open_admin(&mut self, states: &dyn ServerStates) {
-        let Some(server) = self.selected else {
+        let Some(server) = self.selected() else {
             return;
         };
         let Some(state) = states.state(server) else {

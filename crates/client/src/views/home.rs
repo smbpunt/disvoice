@@ -1,42 +1,22 @@
 //! Accueil (F150, F151, F153) : récap « À lire », serveurs injoignables et
 //! cartes des « Serveurs les plus actifs ». Tout est calculé par
-//! `client-core` ; cette vue ne fait que dessiner. À gauche, à la place de
-//! la colonne des canaux, le panneau du bas (vocal, partage émis, micro,
-//! casque, réglages) reste à portée.
+//! `client-core` ; cette vue ne fait que dessiner. Les réglages sont dans
+//! la barre du haut, le vocal dans la barre d'appel (F164, F166).
 
-use disvoice_client_core::app::{AppView, HomeCardView, HomeView, Intent, ReadingView};
+use disvoice_client_core::app::{HomeCardView, HomeView, Intent, ReadingView};
 use disvoice_client_core::i18n::HomeLabel;
 use gpui::{
     Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, div,
 };
 
+use super::Ctx;
 use super::widgets::{caption, card_surface, heading, panel};
-use super::{Ctx, user_panel};
 use crate::theme::Theme;
 
-/// Écran d'accueil, quand au moins un serveur est dans la barre.
-pub(crate) fn render(home: &HomeView, view: &AppView, ctx: &Ctx) -> Div {
-    let t = ctx.theme;
-    div()
-        .flex()
-        .gap(t.space.md)
-        .size_full()
-        .child(
-            panel(t)
-                .flex()
-                .flex_col()
-                .justify_end()
-                .w(t.size.channels_column)
-                .h_full()
-                .flex_shrink_0()
-                .child(user_panel::render(None, view, ctx)),
-        )
-        .child(page(home, ctx))
-}
-
-/// Récap et cartes, centrés et défilants.
-fn page(home: &HomeView, ctx: &Ctx) -> Div {
+/// Écran d'accueil, quand au moins un serveur est ajouté : récap et
+/// cartes, centrés et défilants.
+pub(crate) fn render(home: &HomeView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let column = div()
         .flex()

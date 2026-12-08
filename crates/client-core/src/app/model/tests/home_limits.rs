@@ -21,7 +21,7 @@ fn card_names(home: &HomeView) -> Vec<&str> {
 }
 
 /// F153 : une carte vers un serveur retiré entre-temps ne fait rien ; vers
-/// un serveur sans état (en connexion), il s'ouvre comme depuis la barre.
+/// un serveur sans état (en connexion), il s'ouvre comme depuis la liste.
 #[test]
 fn a_card_to_a_removed_or_unsynced_server() {
     let mut harness = Harness::new();
@@ -35,7 +35,7 @@ fn a_card_to_a_removed_or_unsynced_server() {
         .server_added(saved("b.example.org"), Origin::Saved, Ok(ServerId(2)));
     assert!(harness.intent(Intent::OpenHomeCard(ServerId(2))).is_empty());
     assert!(matches!(harness.view().main, MainView::Offline(_)));
-    assert!(harness.view().servers[1].selected);
+    assert_eq!(harness.model.selected(), Some(ServerId(2)));
 }
 
 /// F150 : le brouillon du canal affiché est gardé pendant l'accueil.
@@ -53,7 +53,7 @@ fn the_draft_survives_a_visit_home() {
     assert_eq!(draft.as_deref(), Some("à finir"));
 }
 
-/// F150, F153 : sous une fenêtre bloquante, ni l'icône ni une carte ne
+/// F153, F164 : sous une fenêtre bloquante, ni les onglets ni une carte ne
 /// changent l'écran.
 #[test]
 fn home_and_cards_wait_for_a_modal() {
@@ -62,6 +62,7 @@ fn home_and_cards_wait_for_a_modal() {
     harness.connect(2, "Deux", Role::Member);
     harness.intent(Intent::RemoveServer(ServerId(1)));
     assert!(harness.intent(Intent::OpenHome).is_empty());
+    assert!(harness.intent(Intent::OpenServers).is_empty());
     assert!(harness.intent(Intent::OpenHomeCard(ServerId(2))).is_empty());
     assert_eq!(harness.server_view().id, ServerId(1));
     assert!(harness.view().modal.is_some());
@@ -98,8 +99,8 @@ fn home_shows_five_cards_at_most() {
     );
 }
 
-/// F150 : sur l'accueil, le vocal reste visible et réglable (barre
-/// vocale, micro), comme sur un serveur.
+/// F150, F166 : sur l'accueil, le vocal reste visible et réglable (barre
+/// d'appel, micro), comme sur un serveur.
 #[test]
 fn voice_stays_at_hand_on_home() {
     let mut harness = Harness::new();
@@ -108,6 +109,7 @@ fn voice_stays_at_hand_on_home() {
     harness.intent(Intent::OpenHome);
     let view = harness.view();
     assert!(matches!(view.main, MainView::Home(_)));
+    assert!(view.call.is_some());
     assert_eq!(view.voice.map(|bar| bar.server), Some(ServerId(1)));
     assert!(!view.controls.mic_muted);
     harness.intent(Intent::ToggleMic);

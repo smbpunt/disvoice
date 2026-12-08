@@ -1,10 +1,9 @@
-//! Colonne des canaux : nom du serveur et son menu (F65, dont la copie du
-//! lien d'invitation F104), canaux par
-//! catégories (F10, F11), participants des canaux vocaux et qui parle (F12,
-//! F25), leur état micro/casque et la coupure par un admin en icônes (F109,
-//! F140), non-lus par canal (F35) et
-//! mentions à part (F115), partages d'écran en cours (F120, F124), et en
-//! bas le panneau vocal et utilisateur.
+//! Colonne des canaux : « ← Accueil » (F165), nom du serveur et son menu
+//! (F65, dont la copie du lien d'invitation F104), canaux par catégories
+//! (F10, F11), participants des canaux vocaux et qui parle (F12, F25), leur
+//! état micro/casque et la coupure par un admin en icônes (F109, F140),
+//! non-lus par canal (F35) et mentions à part (F115), partages d'écran en
+//! cours (F120, F124), et en bas le panneau utilisateur.
 
 use disvoice_client_core::app::{
     AppView, ChannelGroup, ChannelItem, ChannelKindView, IconTone, Intent, ParticipantIcon,
@@ -23,7 +22,7 @@ use super::controls::{chip, danger_chip};
 use super::widgets::{
     avatar, caption, link, mention_pill, panel, raised, section_label, unread_pill,
 };
-use super::{Ctx, user_panel};
+use super::{Ctx, top_bar, user_panel};
 use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
@@ -38,6 +37,7 @@ pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl Int
         .w(t.size.channels_column)
         .h_full()
         .flex_shrink_0()
+        .child(top_bar::back_home(ctx))
         .child(header(server, ctx))
         .child(
             div()
@@ -48,7 +48,7 @@ pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl Int
                 .py(t.space.xl)
                 .children(server.groups.iter().map(|group| group_view(group, ctx))),
         )
-        .child(user_panel::render(Some(server), view, ctx))
+        .child(user_panel::render(server, view, ctx))
         .children(
             server
                 .menu

@@ -4,12 +4,12 @@
 use super::super::home::{self, Activity, Reach};
 use super::super::model::{AppModel, Slot};
 use super::super::states::ServerStates;
-use super::sidebar;
+use super::server_items;
 use crate::i18n::{Lang, ServersText};
 use crate::servers::ServerId;
 use crate::state::ServerState;
 
-/// Écran d'accueil, quand au moins un serveur est dans la barre.
+/// Écran d'accueil, quand au moins un serveur est ajouté.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HomeView {
     /// Récap « À lire ».
@@ -57,11 +57,11 @@ pub struct HomeCardView {
     pub in_voice: Option<String>,
 }
 
-/// Serveur de la barre et, s'il est connecté et synchronisé, son état et
+/// Serveur ajouté et, s'il est connecté et synchronisé, son état et
 /// ses non-lus.
 type Listed<'a> = (&'a Slot, Option<(&'a ServerState, Activity)>);
 
-/// Accueil, d'après les non-lus actuels des serveurs de la barre.
+/// Accueil, d'après les non-lus actuels des serveurs ajoutés.
 pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> HomeView {
     let listed: Vec<Listed> = model
         .slots
@@ -111,7 +111,7 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> HomeView {
 fn card(slot: &Slot, state: &ServerState, activity: Activity, lang: Lang) -> HomeCardView {
     HomeCardView {
         server: slot.id,
-        name: sidebar::name(slot, Some(state)),
+        name: server_items::name(slot, Some(state)),
         unread: activity.unread,
         personal_mentions: activity.personal,
         everyone_mentions: activity.everyone,

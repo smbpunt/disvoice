@@ -1,6 +1,7 @@
 //! Icônes du jeu Lucide (https://lucide.dev, licence ISC, texte dans
-//! `assets/icons/LICENSE`), embarquées dans le binaire par `include_bytes!` :
-//! GPUI les lit par cette source, rien n'est lu sur le disque (F139, F140).
+//! `assets/icons/LICENSE`) et logo de l'application (F163), embarqués dans
+//! le binaire par `include_bytes!` : GPUI les lit par cette source, rien
+//! n'est lu sur le disque (F139, F140).
 
 use std::borrow::Cow;
 
@@ -11,11 +12,16 @@ const MIC: &str = "icons/mic.svg";
 const MIC_OFF: &str = "icons/mic-off.svg";
 const HEADPHONES: &str = "icons/headphones.svg";
 const HEADPHONE_OFF: &str = "icons/headphone-off.svg";
-/// Icône « Accueil » de la barre des serveurs (F150).
-pub(crate) const HOUSE: &str = "icons/house.svg";
+/// Chevron de « ← Accueil », en haut d'un serveur (F165).
+pub(crate) const CHEVRON_LEFT: &str = "icons/chevron-left.svg";
+/// Logo de la barre du haut (F163, F164) : les barres de son, dans la
+/// couleur du texte.
+pub(crate) const LOGO_BARS: &str = "logo/bars.svg";
+/// Logo : le point, dans la couleur de l'accent.
+pub(crate) const LOGO_DOT: &str = "logo/dot.svg";
 
 /// Fichiers embarqués, par chemin.
-const EMBEDDED: [(&str, &[u8]); 5] = [
+const EMBEDDED: [(&str, &[u8]); 7] = [
     (MIC, include_bytes!("../assets/icons/mic.svg")),
     (MIC_OFF, include_bytes!("../assets/icons/mic-off.svg")),
     (HEADPHONES, include_bytes!("../assets/icons/headphones.svg")),
@@ -23,7 +29,12 @@ const EMBEDDED: [(&str, &[u8]); 5] = [
         HEADPHONE_OFF,
         include_bytes!("../assets/icons/headphone-off.svg"),
     ),
-    (HOUSE, include_bytes!("../assets/icons/house.svg")),
+    (
+        CHEVRON_LEFT,
+        include_bytes!("../assets/icons/chevron-left.svg"),
+    ),
+    (LOGO_BARS, include_bytes!("../assets/logo/bars.svg")),
+    (LOGO_DOT, include_bytes!("../assets/logo/dot.svg")),
 ];
 
 /// Source des fichiers de l'interface, donnée à GPUI au lancement.
@@ -71,15 +82,30 @@ mod tests {
     /// les octets embarqués, sans lecture de fichier), et c'est un SVG.
     #[test]
     fn every_embedded_icon_loads_from_the_binary() {
-        let paths = ALL.map(path);
-        for path in paths.iter().copied().chain([HOUSE]) {
-            let loaded = Assets.load(path).expect("chargement").expect(path);
-            assert!(matches!(loaded, Cow::Borrowed(_)), "{path} lu ailleurs");
-            let text = std::str::from_utf8(&loaded).expect("texte");
-            assert!(text.trim_start().starts_with("<svg"), "{path}");
+        let icons: Vec<&str> = ALL.map(path).into_iter().chain([CHEVRON_LEFT]).collect();
+        for path in &icons {
+            let text = loaded_svg(path);
             assert!(text.contains("viewBox=\"0 0 24 24\""), "{path}");
         }
-        assert_eq!(Assets.list("icons/").expect("liste").len(), EMBEDDED.len());
+        let logo = [LOGO_BARS, LOGO_DOT];
+        for path in logo {
+            assert!(loaded_svg(path).contains("viewBox=\"0 0 30 30\""), "{path}");
+        }
+        // Chaque fichier embarqué est vérifié ci-dessus, et listé.
+        assert_eq!(icons.len() + logo.len(), EMBEDDED.len());
+        let icons_listed = Assets.list("icons/").expect("liste").len();
+        let logo_listed = Assets.list("logo/").expect("liste").len();
+        assert_eq!(icons_listed + logo_listed, EMBEDDED.len());
+    }
+
+    /// Fichier chargé par la source, depuis le binaire (`Borrowed`), et
+    /// qui est un SVG.
+    fn loaded_svg(path: &str) -> String {
+        let loaded = Assets.load(path).expect("chargement").expect(path);
+        assert!(matches!(loaded, Cow::Borrowed(_)), "{path} lu ailleurs");
+        let text = std::str::from_utf8(&loaded).expect("texte");
+        assert!(text.trim_start().starts_with("<svg"), "{path}");
+        text.to_owned()
     }
 
     #[test]

@@ -26,6 +26,9 @@ pub enum CommonLabel {
     Remove,
     /// Ouvre la page de réglages.
     Settings,
+    /// Nom de l'application à côté du logo, en minuscules comme sur la
+    /// maquette (F163, F164).
+    AppName,
 }
 
 impl CommonLabel {

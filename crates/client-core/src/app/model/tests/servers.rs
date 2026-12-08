@@ -81,7 +81,7 @@ fn saved_servers_are_connected_and_listed_at_startup() {
     let names: Vec<&str> = view.servers.iter().map(|item| item.name.as_str()).collect();
     assert_eq!(names, ["a.example.org:7443", "b.example.org:9000"]);
     // Le client s'ouvre sur l'accueil (F150) : aucun serveur affiché.
-    assert!(view.servers.iter().all(|item| !item.selected));
+    assert_eq!(model.selected(), None);
     assert_eq!(view.servers[0].badge, ConnectionBadge::Connecting);
     assert!(matches!(view.main, MainView::Home(_)));
 }
@@ -198,7 +198,7 @@ fn changed_certificate_blocks_until_an_explicit_choice() {
     // Bloquante : ni Échap ni autre action ne passent.
     assert!(harness.intent(Intent::Cancel).is_empty());
     harness.intent(Intent::SelectServer(ServerId(2)));
-    assert!(harness.view().servers[0].selected);
+    assert_eq!(harness.model.selected(), Some(ServerId(1)));
     let commands = harness.intent(Intent::TrustCertificate);
     assert!(matches!(
         commands.as_slice(),
@@ -326,7 +326,7 @@ fn several_servers_stay_connected_and_switch() {
     let commands = harness.intent(Intent::SelectServer(ServerId(2)));
     assert!(super::history_request(&commands).is_some());
     assert_eq!(harness.server_view().name, "Deux");
-    assert!(harness.view().servers[1].selected);
+    assert_eq!(harness.model.selected(), Some(ServerId(2)));
 }
 
 /// F70 : retirer un serveur demande une confirmation ; annulé, rien ne
@@ -356,6 +356,6 @@ fn removing_a_server_is_confirmed_then_forgets_it() {
     // Le serveur affiché retiré, l'accueil revient (F150).
     let view = harness.view();
     assert_eq!(view.servers.len(), 1);
-    assert!(!view.servers[0].selected);
+    assert_eq!(harness.model.selected(), None);
     assert!(matches!(view.main, MainView::Home(_)));
 }

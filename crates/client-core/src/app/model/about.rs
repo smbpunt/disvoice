@@ -66,7 +66,7 @@ impl AppModel {
         }
     }
 
-    /// Serveurs de la barre, pour le résumé : adresse, pseudo et état de
+    /// Serveurs ajoutés, pour le résumé : adresse, pseudo et état de
     /// la connexion, jamais de mot de passe.
     fn server_lines(&self) -> Vec<ServerLine> {
         self.slots

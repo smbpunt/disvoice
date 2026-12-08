@@ -7,6 +7,7 @@
 //! arrondi.
 
 use super::intent::{Slider, Step};
+use super::voice_volume::VoiceVolume;
 use crate::audio::{CueVolume, Level, MicGain, UserVolume, VoiceThreshold};
 use crate::i18n::{Lang, percent};
 
@@ -45,6 +46,11 @@ fn range(slider: Slider) -> Range {
         Slider::CueVolume => Range {
             min: 0.0,
             max: f32::from(CueVolume::MAX_PERCENT),
+            step: 10.0,
+        },
+        Slider::VoiceVolume => Range {
+            min: 0.0,
+            max: f32::from(VoiceVolume::MAX_PERCENT),
             step: 10.0,
         },
     }
@@ -116,7 +122,9 @@ pub(crate) fn text_in(slider: Slider, value: f32, lang: Lang) -> String {
     match slider {
         Slider::Threshold => format!("{value:.0} dBFS"),
         Slider::Gain => format!("{value:+.0} dB"),
-        Slider::UserVolume(_) | Slider::CueVolume | Slider::ShareVolume => percent(lang, value),
+        Slider::UserVolume(_) | Slider::CueVolume | Slider::ShareVolume | Slider::VoiceVolume => {
+            percent(lang, value)
+        }
     }
 }
 
@@ -134,7 +142,7 @@ fn snap(range: Range, value: f32) -> f32 {
 mod tests {
     use super::*;
 
-    fn all() -> [Slider; 5] {
+    fn all() -> [Slider; 6] {
         let user = Slider::UserVolume(disvoice_protocol::UserId::new(1).unwrap());
         [
             Slider::Threshold,
@@ -142,6 +150,7 @@ mod tests {
             user,
             Slider::CueVolume,
             Slider::ShareVolume,
+            Slider::VoiceVolume,
         ]
     }
 
@@ -155,6 +164,10 @@ mod tests {
         assert_eq!(cell_value(Slider::ShareVolume, 9), Some(100.0));
         assert_eq!(cells(Slider::CueVolume), 10);
         assert_eq!(cell_value(Slider::CueVolume, 9), Some(100.0));
+        // F182 : le volume des voix, de 0 à 100 % par pas de 10.
+        assert_eq!(cells(Slider::VoiceVolume), 10);
+        assert_eq!(cell_value(Slider::VoiceVolume, 4), Some(50.0));
+        assert_eq!(nudged(Slider::VoiceVolume, 100.0, Step::Up), 100.0);
         assert_eq!(permille_of(Slider::Gain, 20.0), 1000);
         assert_eq!(permille_of(Slider::Threshold, -35.0), 500);
     }

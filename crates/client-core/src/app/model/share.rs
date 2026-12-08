@@ -378,7 +378,7 @@ impl AppModel {
     /// Arrêt du partage d'un autre par un admin (F124), depuis la liste du
     /// serveur affiché ; le serveur reste seul juge du droit.
     fn stop_other(&mut self, user: UserId, states: &dyn ServerStates) -> Vec<Command> {
-        let Some(server) = self.selected else {
+        let Some(server) = self.selected() else {
             return Vec::new();
         };
         let Some(state) = states.state(server) else {

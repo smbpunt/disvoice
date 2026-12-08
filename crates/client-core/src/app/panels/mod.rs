@@ -66,8 +66,8 @@ impl Panel {
                 | Intent::ToggleDeafen
                 | Intent::LeaveVoice
                 | Intent::Share(_)
-                | Intent::Slide(Slider::ShareVolume, _)
-                | Intent::Nudge(Slider::ShareVolume, _)
+                | Intent::Slide(Slider::ShareVolume | Slider::VoiceVolume, _)
+                | Intent::Nudge(Slider::ShareVolume | Slider::VoiceVolume, _)
         ) {
             return true;
         }
