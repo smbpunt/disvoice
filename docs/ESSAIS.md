@@ -478,6 +478,32 @@ Une séance, à faire après la V1.4 complète. Rien ici n'est vérifié. Les es
 | T43.4 | Windows 11, échelle 100 %, 125 % et 150 % : même essai que T43.1 et T43.2. Noter une couture, un liseré ou une couleur différente. | |
 | T43.5 | Si B ne convient pas sur un système : essayer `--track d` et dire si ce repli suffit. | |
 
+### T44 — langue et réglages d'interface
+
+Rien n'est fait. Tant que T45 et T47 ne sont pas là, seuls les textes venus du modèle changent de langue, et le client reste sombre.
+
+| N° | Essai | Résultat |
+| --- | --- | --- |
+| T44.1 | Système en français, « Système » choisi : interface en français. Système en anglais : interface en anglais dès le premier écran, bandeau du lancement compris. | |
+| T44.2 | Réglages, onglet « Apparence » entre « Raccourcis » et « Identité » : choisir « English » change les textes tout de suite, sans relance ; revenir sur « Système ». | |
+| T44.3 | Relancer : thème et langue choisis sont gardés. Abîmer `interface.json` à la main : le client démarre avec « Système », sans bandeau. | |
+| T44.4 | « Système » choisi, changer l'apparence de macOS puis de Windows pendant que le client tourne : le client suit (visible à partir de T47). | |
+| T44.5 | En anglais : mot de passe refusé, serveur injoignable sur l'accueil (« 1 server unreachable », « 2 servers unreachable »), heure d'un message en 12 h, réglage hors bornes, partage interrompu. Aucun mot français dans ces phrases. | |
+| T44.6 | Client en anglais : le MCP et le bot répondent en français, les journaux et le `resume.txt` de l'export restent en français. | |
+| T44.7 | Relire toute la traduction anglaise (`crates/client-core/src/i18n/en/`). | |
+
+### T46 — icône
+
+Rien n'est fait.
+
+| N° | Essai | Résultat |
+| --- | --- | --- |
+| T46.1 | macOS, Dock : `Disvoice.app` lancée depuis le `.dmg` ou `/Applications` montre la tuile claire, les trois barres et le point corail, nette sur un écran Retina. | |
+| T46.2 | macOS, Finder : icône en vues icônes, liste et colonnes, et dans le `.dmg` monté. | |
+| T46.3 | Windows, explorateur : `disvoice.exe` aux tailles petite, moyenne, grande et très grande. Dire si la marge autour de la tuile la rend trop petite. | |
+| T46.4 | Windows, barre des tâches : icône du client lancé, puis épinglé ; Alt+Tab ; barre de titre. | |
+| T46.5 | Windows : même icône sur la fenêtre du partage d'écran. | |
+
 ### Choix à valider (V1.4)
 
 Décisions marquées « à valider par Bastien » dans [DECISIONS.md](DECISIONS.md), section « V1.4 — choix du cadrage ». Répondre « gardé » ou « à changer » pour chacune. Rien n'est validé.
@@ -498,3 +524,10 @@ Décisions marquées « à valider par Bastien » dans [DECISIONS.md](DECISIONS.
 - **Cadrage** — Un favori reste aussi dans son dossier ; supprimer un dossier ne demande pas de confirmation. Réponse :
 - **Cadrage** — Catalogues en types Rust : une clé manquante empêche de compiler. Réponse :
 - **Cadrage** — Journaux et `resume.txt` restent en français. Réponse :
+- **T44** — Un message gardé (bandeau, erreurs des panneaux) suit la langue affichée ; les erreurs du formulaire d'ajout d'un serveur et de la lecture des journaux restent dans la langue du moment. Réponse :
+- **T44** — La langue du système est lue une fois au lancement : en changer demande de relancer le client. Réponse :
+- **T44** — Heures : « 27/11/2026 21:40 » en français, « 11/27/2026 9:40 PM » en anglais, quelle que soit la région. Réponse :
+- **T44** — Le détail brut d'une erreur du système, d'un fichier ou d'un codec est repris tel quel dans la phrase traduite. Réponse :
+- **T44** — Un `interface.json` illisible donne les valeurs par défaut, sans bandeau. Réponse :
+- **T44** — « Français » et « English » s'écrivent dans leur langue. Réponse :
+- **T46** — Icône Windows sur la grille macOS (tuile avec marge), liseré léger autour de la tuile. Réponse :

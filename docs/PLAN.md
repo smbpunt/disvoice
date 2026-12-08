@@ -38,7 +38,7 @@ Identité visuelle, navigation et traduction. Choix fonctionnels arrêtés : `SP
 
 ### Reprise — état au 08/12/2026
 
-Cadrage fait : exigences F156 à F189 dans [SPEC.md](SPEC.md), choix « à valider par Bastien » dans [DECISIONS.md](DECISIONS.md) (« V1.4 — choix du cadrage »). T43 (prototype du fond) est terminée : piste B retenue, mesures dans [DECISIONS.md](DECISIONS.md) (« V1.4 — mesures du prototype »). En cours : T44. Ensuite : étape 28.
+Cadrage fait : exigences F156 à F189 dans [SPEC.md](SPEC.md), choix « à valider par Bastien » dans [DECISIONS.md](DECISIONS.md) (« V1.4 — choix du cadrage »). Terminées et sur `main` : T43 (prototype du fond, piste B retenue), T44 (traduction du cœur, réglages « Thème » et « Langue ») et T46 (icône). En cours : T45. Ensuite : étape 29 (T47). Le client est encore sombre et ses vues encore en français seulement : le thème s'applique en T47, les vues se traduisent en T45. Pour T45 : un texte se demande par `Message::Variante(..).text(lang)` (`client-core/src/i18n/`), la langue affichée est `AppView.lang` ; les `label()` français de `audio/settings.rs`, `input/` et `SettingsTab` ont un `text(lang)` à côté et peuvent disparaître une fois les vues passées.
 
 ### Architecture V1.4
 
@@ -97,16 +97,7 @@ Ceux de la V1.2 et de la V1.3 s'appliquent (sauf « un changement visuel hors de
 - Une dépendance ajoutée sans ligne dans [DECISIONS.md](DECISIONS.md).
 - Un essai à la main, un rendu ou une mesure déclarés vérifiés sans l'avoir été : essais dans [ESSAIS.md](ESSAIS.md) § 8, chiffres « non mesuré » sinon.
 
-### Étape 27 — Traduction du cœur (T43 terminée : voir l'historique)
-
-- [ ] **T44** — Traduction : cœur et réglages d'interface. F161, F162, F186 à F189 (côté `client-core`).
-  - **Fichiers** : `client-core/src/i18n/` (nouveau), tout `client-core/src/app/`, les `label()` de `audio/settings.rs` et `input/shortcut.rs`, `client-core/src/app/interface_prefs.rs` (nouveau) ; dans `crates/client` : `main.rs` (langue et apparence du système), `views/settings.rs` et une vue `views/appearance.rs` pour l'onglet. `sys-locale` s'ajoute à `crates/client`.
-  - **Contenu** : `Lang`, `LanguageChoice`, `ThemeChoice`, leurs fonctions pures de résolution ; `interface.json` ; onglet « Apparence » avec « Thème » et « Langue » ; tous les textes fabriqués par `client-core/src/app` et les erreurs affichées passent par les catalogues, en français (inchangé) et en anglais ; la langue change à chaud. Le thème choisi est calculé et exposé dans `AppView`, mais le client reste sombre jusqu'à T47.
-  - **Sortie** : tests du modèle (résolution de la langue : `fr-FR`, `fr-CA`, `en-US`, `de-DE`, vide ; résolution du thème ; choix gardés après relance ; `interface.json` abîmé toléré ; changer de langue change les textes de la vue sans relance ; un refus du serveur, un pluriel et une heure rendus dans les deux langues) ; les tests existants qui comparent un texte français passent sans être modifiés.
-  - **Refusé si** : un texte français existant change ; un test existant est réécrit pour passer ; `admin_tools`, le bot ou le MCP changent de langue ; un catalogue dépasse 400 lignes au lieu d'être découpé par domaine.
-  - **Dépend de** : rien.
-
-### Étape 28 — Traduction des vues, icône (2 agents)
+### Étape 28 — Traduction des vues (T46 terminée : voir l'historique)
 
 - [ ] **T45** — Traduction : vues du client. F187 (côté `crates/client`).
   - **Fichiers** : `crates/client/src/` (toutes les vues), catalogues de `client-core/src/i18n/`, un test de `client-core` qui lit les sources.
@@ -114,14 +105,6 @@ Ceux de la V1.2 et de la V1.3 s'appliquent (sauf « un changement visuel hors de
   - **Sortie** : le test de F187, et la preuve qu'il échoue quand on remet un texte en dur (essai noté dans le rapport) ; la liste des textes anglais à relire, dans [ESSAIS.md](ESSAIS.md) § 8.
   - **Refusé si** : le test passe par une exception large (un fichier entier, tout littéral avec espace) ; un texte français change.
   - **Dépend de** : T44.
-
-- [ ] **T46** — Icône de l'application. F163.
-  - **Fichiers** : `crates/client/assets/app-icon/` (SVG source, `disvoice.icns`, `disvoice.ico`), `crates/client/assets/logo/` (SVG du logo pour le client), `scripts/make-icons.sh`, `crates/client/macos/Info.plist`, `scripts/bundle-macos.sh`, `crates/client/build.rs`, `crates/client/Cargo.toml`, `.github/workflows/ci.yml`.
-  - **Contenu** : icône tirée du logo de la maquette (barres sombres et point corail sur une tuile claire arrondie), aux tailles demandées par macOS et Windows ; `CFBundleIconFile` et copie dans `Resources` ; ressource d'icône Windows embarquée sans casser le manifeste de GPUI ; un job de CI qui construit `disvoice-client` sous Windows. Le logo n'est pas encore affiché dans le client (T48).
-  - **Sortie** : `scripts/bundle-macos.sh` produit un `.app` qui contient l'icône (vérifié par l'agent sur ce Mac) ; le job Windows passe après le push.
-  - **Refusé si** : les fichiers d'icône ne sont pas reproductibles par le script ; le job Windows n'existe pas.
-  - **Dépend de** : rien.
-  - **Reste à faire par Bastien** : voir l'icône dans le Dock, le Finder, la barre des tâches et l'explorateur Windows ([ESSAIS.md](ESSAIS.md), § 8).
 
 ### Étape 29 — Thème (1 agent)
 
