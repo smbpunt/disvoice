@@ -31,3 +31,50 @@ pub struct ParticipantIcon {
     /// Couleur.
     pub tone: IconTone,
 }
+
+/// État affiché sous le nom d'un participant dans la vue d'appel (F181) :
+/// un seul, le premier vrai dans l'ordre des variantes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CallStatus {
+    /// « Coupé par un admin » (F108, F109).
+    AdminMuted,
+    /// « Casque coupé ».
+    Deafened,
+    /// « Micro coupé ».
+    Muted,
+    /// « Partage son écran » (F117).
+    Sharing,
+    /// « Parle » (F25).
+    Speaking,
+    /// « Vous ».
+    You,
+    /// « Écoute ».
+    Listening,
+}
+
+/// Couleur de l'état sous un nom de la vue d'appel (F181).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StatusTone {
+    /// Accent : il parle.
+    Accent,
+    /// Rouge : coupé par un admin.
+    Danger,
+    /// Atténuée : tout le reste.
+    Muted,
+}
+
+impl CallStatus {
+    /// Couleur de cet état : l'accent pour la parole, comme l'anneau, le
+    /// rouge pour la coupure par un admin, comme son pictogramme (F140).
+    pub fn tone(self) -> StatusTone {
+        match self {
+            CallStatus::Speaking => StatusTone::Accent,
+            CallStatus::AdminMuted => StatusTone::Danger,
+            CallStatus::Deafened
+            | CallStatus::Muted
+            | CallStatus::Sharing
+            | CallStatus::You
+            | CallStatus::Listening => StatusTone::Muted,
+        }
+    }
+}

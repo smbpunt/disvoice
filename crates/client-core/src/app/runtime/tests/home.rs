@@ -60,7 +60,7 @@ async fn post(alice: &mut Client, body: &str) {
     alice
         .wait("message envoyé", |view| {
             shown(view)
-                .and_then(|server| server.chat.as_ref())
+                .and_then(|server| server.chat())
                 .is_some_and(|chat| {
                     chat.composer.draft.text.is_empty()
                         && chat.messages.iter().any(|message| {
@@ -131,9 +131,11 @@ async fn join_from_home_joins_the_room() {
     let data = tempfile::tempdir().expect("dossier temporaire");
     let (server, mut alice, mut bob) = alice_and_bob(data.path()).await;
     let view = alice.views.borrow().clone();
-    alice.send(Intent::JoinVoice(
-        channel(&view, "salon").expect("salon").id,
-    ));
+    let salon = channel(&view, "salon").expect("salon").id;
+    alice.send(Intent::JoinVoice(salon));
+    // Alice écrit dans le chat du salon vocal, ouvert depuis la vue
+    // d'appel (F184).
+    alice.send(Intent::SelectChannel(salon));
     bob.wait("Alice en direct", |view| {
         calm(view).is_some_and(|calm| {
             calm.talking == "Un salon parle en ce moment."

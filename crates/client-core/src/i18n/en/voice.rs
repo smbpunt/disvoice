@@ -1,6 +1,6 @@
 //! Vocal, en anglais.
 
-use crate::app::VoiceLinkView;
+use crate::app::{CallStatus, VoiceLinkView};
 use crate::audio::MuteState;
 use crate::i18n::voice::{VoiceLabel, VoiceText};
 
@@ -27,12 +27,22 @@ pub(crate) fn label(label: VoiceLabel) -> &'static str {
         VoiceLabel::Leave => "Leave",
         VoiceLabel::VoiceVolume => "Voice volume",
         VoiceLabel::BackToCall => "Back to the call",
+        VoiceLabel::Status(CallStatus::AdminMuted) => "Muted by an admin",
+        VoiceLabel::Status(CallStatus::Deafened) => "Headphones muted",
+        VoiceLabel::Status(CallStatus::Muted) => "Mic muted",
+        VoiceLabel::Status(CallStatus::Sharing) => "Sharing their screen",
+        VoiceLabel::Status(CallStatus::Speaking) => "Speaking",
+        VoiceLabel::Status(CallStatus::You) => "You",
+        VoiceLabel::Status(CallStatus::Listening) => "Listening",
+        VoiceLabel::OpenChat => "Open the channel chat",
     }
 }
 
 pub(crate) fn text(text: &VoiceText) -> String {
     match text {
         VoiceText::Place { channel, server } => format!("{channel} / {server}"),
+        VoiceText::OnlineTitle(count) => format!("Online · {count}"),
+        VoiceText::InVoice(channel) => format!("In voice · {channel}"),
         VoiceText::Me(name) => format!("{name} (you)"),
         VoiceText::MoveTo(channel) => format!("Move to “{channel}”"),
         VoiceText::Refused(reason) => format!("Voice channel refused: {reason}"),

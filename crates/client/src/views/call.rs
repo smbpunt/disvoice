@@ -1,0 +1,183 @@
+//! Vue d'appel (F181) : le nom du salon vocal où l'on est, son nombre de
+//! participants, le bouton de son chat (F184), puis les avatars en grand,
+//! cerclés d'accent quand ils parlent, avec le pictogramme d'un micro ou
+//! d'un casque coupé et un seul état sous le nom. Un clic sur un avatar
+//! ouvre la fiche (F24). Tout est calculé par `client-core`.
+
+use disvoice_client_core::app::{CallView, Intent, ParticipantView, StatusTone};
+use disvoice_client_core::i18n::VoiceLabel;
+use gpui::{
+    Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
+    StatefulInteractiveElement as _, Styled as _, div,
+};
+
+use super::widgets::{avatar, icon_button, raised};
+use super::{Ctx, participants};
+use crate::icons;
+use crate::theme::Theme;
+use crate::tooltip::Tooltip;
+
+/// Vue d'appel, à la place du chat.
+pub(crate) fn render(call: &CallView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    div()
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_w_0()
+        .h_full()
+        .child(header(call, ctx))
+        .child(
+            div()
+                .id("call-avatars")
+                .flex()
+                .flex_wrap()
+                .flex_1()
+                .min_h_0()
+                .overflow_y_scroll()
+                .content_center()
+                .justify_center()
+                .gap(t.space.x5l)
+                .p(t.space.x4l)
+                .children(
+                    call.participants
+                        .iter()
+                        .map(|participant| person(participant, ctx)),
+                ),
+        )
+}
+
+/// Nom du salon, nombre de participants, et le bouton qui ouvre le chat
+/// du salon sans quitter l'appel (F184).
+fn header(call: &CallView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    let open_chat = icon_button(
+        "call-open-chat",
+        icons::MESSAGE_SQUARE,
+        false,
+        Some(ctx.intents.on_click(Intent::SelectChannel(call.channel))),
+        t,
+    )
+    .tooltip(Tooltip::text(VoiceLabel::OpenChat.text(ctx.lang)));
+    div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(t.space.x2l)
+        .flex_none()
+        .px(t.space.md)
+        .py(t.space.xl)
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(t.space.xl)
+                .min_w_0()
+                .child(
+                    div()
+                        .truncate()
+                        .text_size(t.text.call_title)
+                        .font_weight(t.weight.semibold)
+                        .text_color(t.color.text)
+                        .child(SharedString::from(call.title.clone())),
+                )
+                .child(
+                    raised(t)
+                        .flex_none()
+                        .px(t.space.lg)
+                        .py(t.space.hair)
+                        .rounded_full()
+                        .text_size(t.text.sm)
+                        .font_weight(t.weight.medium)
+                        .child(SharedString::from(call.count.clone())),
+                ),
+        )
+        .child(open_chat)
+}
+
+/// Un participant : grand avatar, nom, état ; un clic ouvre sa fiche.
+fn person(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElement {
+    let t = ctx.theme;
+    let status_color = match participant.status.tone() {
+        StatusTone::Accent => t.color.accent_text,
+        StatusTone::Danger => t.color.danger_text,
+        StatusTone::Muted => t.color.muted,
+    };
+    div()
+        .id(SharedString::from(format!(
+            "call-avatar-{}",
+            participant.user
+        )))
+        .flex()
+        .flex_col()
+        .items_center()
+        .gap(t.space.xl)
+        .cursor_pointer()
+        .child(ringed(participant, t))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(t.space.hair)
+                .child(
+                    div()
+                        .text_size(t.text.lg)
+                        .font_weight(t.weight.semibold)
+                        .text_color(t.color.text)
+                        .child(SharedString::from(participant.name.clone())),
+                )
+                .child(
+                    div()
+                        .text_size(t.text.sm)
+                        .text_color(status_color)
+                        .child(VoiceLabel::Status(participant.status).text(ctx.lang)),
+                ),
+        )
+        .tooltip(Tooltip::text(VoiceLabel::UserCard.text(ctx.lang)))
+        .on_click(ctx.intents.on_click(Intent::OpenUser(participant.user)))
+}
+
+/// Grand avatar cerclé d'accent quand il parle (F25), avec en bas à
+/// droite le pictogramme de son micro ou de son casque coupé (F140).
+fn ringed(participant: &ParticipantView, t: &Theme) -> Div {
+    let ring = if participant.speaking {
+        t.color.accent
+    } else {
+        t.color.transparent
+    };
+    let badge = (!participant.icons.is_empty()).then(|| {
+        raised(t)
+            .absolute()
+            .right(t.space.xs)
+            .bottom(t.space.xs)
+            .flex()
+            .items_center()
+            .justify_center()
+            .gap(t.space.hair)
+            .min_w(t.size.avatar_badge)
+            .h(t.size.avatar_badge)
+            .px(t.space.sm)
+            .rounded_full()
+            .children(
+                participant
+                    .icons
+                    .iter()
+                    .map(|state| participants::icon(state, t)),
+            )
+    });
+    div()
+        .relative()
+        .flex_none()
+        .p(t.space.xs)
+        .rounded_full()
+        .border(t.size.ring)
+        .border_color(ring)
+        .child(avatar(
+            &participant.monogram,
+            t.size.avatar_xl,
+            t.text.avatar,
+            t,
+        ))
+        .children(badge)
+}

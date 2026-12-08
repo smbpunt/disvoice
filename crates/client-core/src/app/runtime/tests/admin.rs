@@ -251,7 +251,7 @@ async fn toggle_channel(
 /// Le chat affiché montre un message de ce texte.
 fn chat_shows(view: &AppView, body: &str) -> bool {
     shown(view)
-        .and_then(|server| server.chat.as_ref())
+        .and_then(|server| server.chat())
         .is_some_and(|chat| chat.messages.iter().any(|message| message.body == body))
 }
 

@@ -8,6 +8,7 @@ use disvoice_protocol::{ChannelId, SelfVoice, UserId};
 use super::super::model::{AppModel, server_muted};
 use super::super::monogram::Monogram;
 use super::super::states::ServerStates;
+use super::call::{Presence, status};
 use super::{
     ControlsView, IconTone, ParticipantIcon, ParticipantView, VoiceBarView, VoiceIcon,
     VoiceLinkView,
@@ -127,9 +128,10 @@ pub(super) fn participant_icons(
     own.into_iter().chain(admin).collect()
 }
 
-/// Participants d'un canal vocal (F12), qui parle (F25) et leur état
-/// micro/casque (F140). Le volume local (F24) n'est plus affiché à côté du
-/// nom (F141) : il se règle dans la fiche.
+/// Participants d'un canal vocal (F12), qui parle (F25), leur état
+/// micro/casque (F140) et l'état sous leur nom dans la vue d'appel
+/// (F181). Le volume local (F24) n'est plus affiché à côté du nom (F141) :
+/// il se règle dans la fiche.
 pub(super) fn participants(
     state: &ServerState,
     channel: ChannelId,
@@ -140,21 +142,30 @@ pub(super) fn participants(
         .into_iter()
         .map(|user| {
             let name = nickname(state, user);
-            let me = user == state.user_id();
-            let server_muted = state.is_server_muted(user);
+            let presence = Presence {
+                me: user == state.user_id(),
+                speaking: state.is_speaking(user),
+                self_voice: state.self_voice(user),
+                server_muted: state.is_server_muted(user),
+                sharing: state
+                    .shares()
+                    .iter()
+                    .any(|share| share.user_id == user && share.channel_id == channel),
+            };
             ParticipantView {
                 user,
-                label: if me {
+                label: if presence.me {
                     VoiceText::Me(name.clone()).text(lang)
                 } else {
                     name.clone()
                 },
                 monogram: Monogram::of(&name),
                 name,
-                speaking: state.is_speaking(user),
-                server_muted,
-                me,
-                icons: participant_icons(state.self_voice(user), server_muted),
+                speaking: presence.speaking,
+                server_muted: presence.server_muted,
+                me: presence.me,
+                icons: participant_icons(presence.self_voice, presence.server_muted),
+                status: status(presence),
             }
         })
         .collect()

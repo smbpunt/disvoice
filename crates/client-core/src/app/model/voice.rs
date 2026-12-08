@@ -10,8 +10,8 @@ use super::super::command::{Command, Purpose};
 use super::super::panels::{Panel, UserCard};
 use super::super::states::ServerStates;
 use super::super::voice_volume::audible_volumes;
-use super::AppModel;
 use super::alerts::cue_allowed;
+use super::{AppModel, Pane};
 use crate::audio::{AdminMute, AudioSettings, CueKind, MuteState};
 use crate::i18n::{ConnectionText, ErrorText, Translated, VoiceText};
 use crate::servers::{ConnectionStatus, RequestError, ServerId, VoiceStatus};
@@ -29,7 +29,8 @@ pub(crate) struct AudioPlan {
 }
 
 impl AppModel {
-    /// Rejoint un canal vocal du serveur affiché et l'affiche (F07).
+    /// Rejoint un canal vocal du serveur affiché et montre sa vue d'appel
+    /// (F07, F181) ; déjà rejoint, ramène seulement la vue d'appel (F184).
     pub(super) fn join_voice(
         &mut self,
         channel: ChannelId,
@@ -47,10 +48,16 @@ impl AppModel {
         if !is_voice || stopped {
             return Vec::new();
         }
-        let mut commands = self.select_channel(channel, states);
-        if states.active_voice() != Some((server, channel)) {
+        let joining = states.active_voice() != Some((server, channel));
+        if joining {
             self.voice_links
                 .insert(server, VoiceStatus::Joining(channel));
+        }
+        if let Some(slot) = self.slot_mut(server) {
+            slot.show(channel, Pane::Call);
+        }
+        let mut commands = self.refresh_current(states);
+        if joining {
             commands.push(Command::JoinVoice { server, channel });
             commands.extend(self.cue_command(CueKind::Joined));
         }
@@ -236,14 +243,21 @@ impl AppModel {
         })
     }
 
-    /// Le gestionnaire refuse de rejoindre le canal (serveur arrêté…).
-    pub(crate) fn join_failed(&mut self, server: ServerId, error: &RequestError) {
+    /// Le gestionnaire refuse de rejoindre le canal (serveur arrêté…) : la
+    /// vue d'appel laisse place au chat.
+    pub(crate) fn join_failed(
+        &mut self,
+        server: ServerId,
+        error: &RequestError,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
         self.voice_links.remove(&server);
         let zone = self.zone;
         self.notice = Some(Translated::new(|lang| {
             let reason = ConnectionText::Request(error.clone(), zone).text(lang);
             VoiceText::JoinFailed(reason).text(lang)
         }));
+        self.follow_voice(states)
     }
 
     /// La chaîne audio s'est arrêtée : on ne parle plus, plus de niveau.

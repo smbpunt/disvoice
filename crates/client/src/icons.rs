@@ -30,9 +30,11 @@ pub(crate) const CHEVRON_RIGHT: &str = "icons/chevron-right.svg";
 pub(crate) const ELLIPSIS: &str = "icons/ellipsis.svg";
 /// « Nouveau dossier » (F176).
 pub(crate) const FOLDER_PLUS: &str = "icons/folder-plus.svg";
+/// Chat du salon vocal, ouvert depuis la vue d'appel (F184).
+pub(crate) const MESSAGE_SQUARE: &str = "icons/message-square.svg";
 
 /// Fichiers embarqués, par chemin.
-const EMBEDDED: [(&str, &[u8]); 13] = [
+const EMBEDDED: [(&str, &[u8]); 14] = [
     (MIC, include_bytes!("../assets/icons/mic.svg")),
     (MIC_OFF, include_bytes!("../assets/icons/mic-off.svg")),
     (HEADPHONES, include_bytes!("../assets/icons/headphones.svg")),
@@ -63,6 +65,10 @@ const EMBEDDED: [(&str, &[u8]); 13] = [
     (
         FOLDER_PLUS,
         include_bytes!("../assets/icons/folder-plus.svg"),
+    ),
+    (
+        MESSAGE_SQUARE,
+        include_bytes!("../assets/icons/message-square.svg"),
     ),
 ];
 
@@ -118,6 +124,7 @@ mod tests {
             CHEVRON_RIGHT,
             ELLIPSIS,
             FOLDER_PLUS,
+            MESSAGE_SQUARE,
         ];
         let icons: Vec<&str> = ALL
             .map(path)

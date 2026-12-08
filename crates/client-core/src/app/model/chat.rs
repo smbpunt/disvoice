@@ -7,12 +7,14 @@ use disvoice_protocol::{ChannelId, ChannelKind, ClientMessage, MessageId, Role};
 use super::super::command::{Command, Purpose};
 use super::super::composer::Outgoing;
 use super::super::states::ServerStates;
-use super::{AppModel, Slot};
+use super::{AppModel, Pane, Slot};
 use crate::i18n::{ChatText, ConnectionText, Translated};
 use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
 
 impl AppModel {
+    /// Affiche le chat d'un canal du serveur affiché, salon vocal compris :
+    /// l'appel continue, réduit à sa barre (F184).
     pub(super) fn select_channel(
         &mut self,
         channel: ChannelId,
@@ -30,7 +32,7 @@ impl AppModel {
         if !exists {
             return Vec::new();
         }
-        slot.channel = Some(channel);
+        slot.show(channel, Pane::Chat);
         self.refresh_current(states)
     }
 
@@ -55,11 +57,13 @@ impl AppModel {
             .find(|channel| channel.kind == ChannelKind::Text)
             .or_else(|| channels.first())
             .map(|channel| channel.id);
+        slot.pane = Pane::Chat;
         slot.fetched.clear();
     }
 
     /// Canal affiché : première page d'historique si elle n'a pas été
-    /// demandée, puis marquage comme lu.
+    /// demandée, puis marquage comme lu, sauf derrière la vue d'appel, qui
+    /// cache son chat (F181).
     pub(super) fn refresh_current(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let Some((server, channel)) = self.current() else {
             return Vec::new();
@@ -67,6 +71,7 @@ impl AppModel {
         let Some(state) = states.state(server) else {
             return Vec::new();
         };
+        let hidden = self.call_shown(states);
         let Some(slot) = self.slot_mut(server) else {
             return Vec::new();
         };
@@ -78,7 +83,9 @@ impl AppModel {
             slot.loading.insert(channel);
             commands.push(fetch(server, channel, state));
         }
-        commands.extend(mark_read(server, channel, state));
+        if !hidden {
+            commands.extend(mark_read(server, channel, state));
+        }
         commands
     }
 

@@ -37,7 +37,7 @@ fn channel_id(view: &AppView, name: &str) -> ChannelId {
 
 fn suggestions(view: &AppView) -> Vec<String> {
     shown(view)
-        .and_then(|server| server.chat.as_ref())
+        .and_then(|server| server.chat())
         .map(|chat| {
             chat.composer
                 .suggestions
@@ -50,8 +50,7 @@ fn suggestions(view: &AppView) -> Vec<String> {
 
 fn draft(view: &AppView) -> Option<&str> {
     shown(view)?
-        .chat
-        .as_ref()
+        .chat()
         .map(|chat| chat.composer.draft.text.as_str())
 }
 
@@ -76,7 +75,7 @@ async fn mention_bob(alice: &mut Client) {
 /// Le message affiché chez Bob le mentionne, mention mise en évidence.
 fn mention_seen(view: &AppView) -> bool {
     shown(view)
-        .and_then(|server| server.chat.as_ref())
+        .and_then(|server| server.chat())
         .is_some_and(|chat| {
             chat.messages.iter().any(|message| {
                 message.mentions_me

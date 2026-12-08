@@ -346,3 +346,15 @@ fn moving_the_window_passes_any_popup() {
     assert!(matches!(commands.as_slice(), [Command::SaveAudio(_)]));
     assert_eq!(harness.model.prefs.viewer_window, Some(other));
 }
+
+/// F154 : la colonne des membres laisse la place au panneau du partage
+/// regardé ; le partage parti dans sa fenêtre, elle revient.
+#[test]
+fn the_members_column_gives_way_to_the_viewer_panel() {
+    let mut harness = two_shares();
+    assert!(harness.server_view().members.is_some());
+    watch(&mut harness, BOB);
+    assert!(harness.server_view().members.is_none());
+    harness.intent(share(ShareIntent::OpenWindow));
+    assert!(harness.server_view().members.is_some());
+}

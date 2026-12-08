@@ -58,7 +58,7 @@ use crate::server_list::{SavedServer, ServerList};
 use crate::servers::{ConnectionStatus, ServerId, VoiceStatus};
 pub(crate) use mentions::{candidates, mentions_me};
 pub(crate) use moderation::can_moderate;
-pub(crate) use navigation::Screen;
+pub(crate) use navigation::{Pane, Screen};
 pub(crate) use share::{Outgoing, PickerStage, ShareEvent, ShareModel, Watching};
 pub(crate) use shortcuts::WatchRequest;
 pub(crate) use voice::{AudioPlan, server_muted};
@@ -71,6 +71,8 @@ pub(crate) struct Slot {
     pub(crate) status: ConnectionStatus,
     /// Canal affiché sur ce serveur.
     pub(crate) channel: Option<ChannelId>,
+    /// Chat ou vue d'appel, quand ce canal est le vocal où l'on est (F184).
+    pub(crate) pane: Pane,
     /// Canaux dont la première page d'historique a été demandée depuis la
     /// dernière synchronisation.
     fetched: HashSet<ChannelId>,
@@ -90,6 +92,7 @@ impl Slot {
             saved,
             status,
             channel: None,
+            pane: Pane::Chat,
             fetched: HashSet::new(),
             loading: HashSet::new(),
         }
@@ -248,6 +251,7 @@ impl AppModel {
         let form = self.keyboard_form();
         let audio_tab = self.wants_level();
         let mut commands = self.dispatch(intent, states);
+        commands.extend(self.follow_voice(states));
         self.remember_room(states);
         self.shown_changed(shown);
         // Onglet audio quitté (fermeture, autre onglet) : le test du micro

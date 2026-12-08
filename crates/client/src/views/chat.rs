@@ -15,7 +15,7 @@ use super::{Ctx, composer, message};
 /// Colonne du chat.
 pub(crate) fn render(server: &ServerView, ctx: &Ctx, cx: &App) -> impl IntoElement {
     let t = ctx.theme;
-    let Some(chat) = &server.chat else {
+    let Some(chat) = server.chat() else {
         return div()
             .flex_1()
             .flex()

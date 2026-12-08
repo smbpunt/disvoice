@@ -41,16 +41,15 @@ pub(super) fn tab(main: &MainView) -> Option<NavTab> {
 }
 
 /// Barre d'appel : tant qu'on est en vocal, sauf sur la page de réglages
-/// (F166). La vue d'appel est, jusqu'à T51, le serveur du vocal affiché
-/// sur son salon vocal.
+/// (F166). Hors de la vue d'appel (F181), chat du salon vocal compris
+/// (F184), elle nomme le salon et le serveur.
 pub(super) fn call_bar(model: &AppModel, states: &dyn ServerStates) -> Option<CallBarView> {
     match model.panel {
         Some(Panel::Settings(_)) => return None,
         Some(Panel::Admin(_) | Panel::Token(_) | Panel::User(_)) | None => {}
     }
-    let voice = states.active_voice()?;
     let bar = super::voice::bar(model, states)?;
-    let on_call = model.current() == Some(voice);
+    let on_call = model.call_shown(states);
     let label = VoiceLabel::VoiceVolume.text(model.lang());
     Some(CallBarView {
         volume: slider(model, Slider::VoiceVolume, label),

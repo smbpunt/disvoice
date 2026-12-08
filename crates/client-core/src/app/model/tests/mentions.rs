@@ -36,7 +36,12 @@ fn harness(role: Role) -> Harness {
 }
 
 fn composer(harness: &Harness) -> ComposerView {
-    harness.server_view().chat.expect("chat affiché").composer
+    harness
+        .server_view()
+        .chat()
+        .cloned()
+        .expect("chat affiché")
+        .composer
 }
 
 /// Pseudos proposés et place du choisi.
@@ -186,7 +191,8 @@ fn everyone_is_proposed_to_admins_only() {
 fn shown_message(harness: &Harness, id: u64) -> MessageView {
     harness
         .server_view()
-        .chat
+        .chat()
+        .cloned()
         .expect("chat affiché")
         .messages
         .into_iter()

@@ -1,29 +1,28 @@
-//! Colonne des canaux : « ← Accueil » (F165), nom du serveur et son menu
-//! (F65, dont la copie du lien d'invitation F104), canaux par catégories
-//! (F10, F11), participants des canaux vocaux et qui parle (F12, F25), leur
-//! état micro/casque et la coupure par un admin en icônes (F109, F140),
-//! non-lus par canal (F35) et mentions à part (F115), partages d'écran en
-//! cours (F120, F124), et en bas le panneau utilisateur.
+//! Colonne des salons (F180) : « ← Accueil » (F165), le serveur (initiales,
+//! nom, « {n} en ligne ») et son menu (F65, dont la copie du lien
+//! d'invitation F104), canaux par catégories (F10, F11), participants des
+//! canaux vocaux et leur nombre, qui parle (F12, F25), leur état
+//! micro/casque et la coupure par un admin en icônes (F109, F140), non-lus
+//! par canal (F35) et mentions à part (F115), partages d'écran en cours
+//! (F120, F124), et en bas le panneau utilisateur.
 
 use disvoice_client_core::app::{
-    AppView, ChannelGroup, ChannelItem, ChannelKindView, IconTone, Intent, ParticipantIcon,
-    ParticipantView, ServerMenuItem, ServerView, ShareIntent, ShareItemView,
+    AppView, ChannelGroup, ChannelItem, ChannelKindView, Intent, ServerMenuItem, ServerView,
+    ShareIntent, ShareItemView,
 };
-use disvoice_client_core::i18n::{
-    ChatText, CommonLabel, ServersLabel, ShareLabel, ViewerLabel, VoiceLabel,
-};
+use disvoice_client_core::i18n::{ChatText, CommonLabel, ServersLabel, ShareLabel, ViewerLabel};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     ClipboardItem, Div, Hsla, InteractiveElement as _, IntoElement, ParentElement as _,
-    SharedString, StatefulInteractiveElement as _, Styled as _, div, svg,
+    SharedString, StatefulInteractiveElement as _, Styled as _, div,
 };
 
 use super::controls::{chip, danger_chip};
 use super::widgets::{
-    avatar, caption, floating_menu, link, mention_pill, panel, raised, section_label, unread_pill,
+    caption, floating_menu, link, mention_pill, monogram_tile, panel, raised, section_label,
+    unread_pill,
 };
-use super::{Ctx, top_bar, user_panel};
-use crate::icons;
+use super::{Ctx, participants, top_bar, user_panel};
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
@@ -57,8 +56,39 @@ pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl Int
         )
 }
 
-/// Nom du serveur, qui ouvre ou ferme son menu (F65), et « Retirer ».
+/// Le serveur : ses initiales, son nom qui ouvre ou ferme son menu,
+/// « {n} en ligne » (F180), et « Retirer ».
 fn header(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
+    let t = ctx.theme;
+    div()
+        .flex()
+        .items_center()
+        .gap(t.space.lg)
+        .h(t.size.header)
+        .flex_none()
+        .px(t.space.x2l)
+        .border_b(t.size.border)
+        .border_color(t.color.divider)
+        .child(monogram_tile(&server.monogram, t))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_w_0()
+                .child(menu_toggle(server, ctx))
+                .child(caption(server.online.clone(), t).truncate()),
+        )
+        .child(link(
+            "remove-server",
+            CommonLabel::Remove.text(ctx.lang),
+            ctx.intents.on_click(Intent::RemoveServer(server.id)),
+            t,
+        ))
+}
+
+/// Nom du serveur, qui ouvre ou ferme son menu (F65).
+fn menu_toggle(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let arrow = if server.menu.is_some() {
         "\u{25b4}"
@@ -67,42 +97,24 @@ fn header(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
     };
     let hover = t.color.accent_text;
     div()
+        .id("server-menu")
         .flex()
         .items_center()
-        .justify_between()
-        .gap(t.space.md)
-        .h(t.size.header)
-        .flex_none()
-        .px(t.space.x2l)
-        .border_b(t.size.border)
-        .border_color(t.color.divider)
+        .gap(t.space.xs)
+        .min_w_0()
+        .cursor_pointer()
+        .text_size(t.text.xl)
+        .font_weight(t.weight.semibold)
+        .text_color(t.color.text)
+        .hover(move |style| style.text_color(hover))
         .child(
             div()
-                .id("server-menu")
-                .flex()
-                .items_center()
-                .gap(t.space.xs)
-                .min_w_0()
-                .cursor_pointer()
-                .text_size(t.text.xl)
-                .font_weight(t.weight.semibold)
-                .text_color(t.color.text)
-                .hover(move |style| style.text_color(hover))
-                .child(
-                    div()
-                        .truncate()
-                        .child(SharedString::from(server.name.clone())),
-                )
-                .child(div().text_size(t.text.caption).child(arrow))
-                .tooltip(Tooltip::text(ServersLabel::ServerMenu.text(ctx.lang)))
-                .on_click(ctx.intents.on_click(Intent::ToggleServerMenu)),
+                .truncate()
+                .child(SharedString::from(server.name.clone())),
         )
-        .child(link(
-            "remove-server",
-            CommonLabel::Remove.text(ctx.lang),
-            ctx.intents.on_click(Intent::RemoveServer(server.id)),
-            t,
-        ))
+        .child(div().text_size(t.text.caption).child(arrow))
+        .tooltip(Tooltip::text(ServersLabel::ServerMenu.text(ctx.lang)))
+        .on_click(ctx.intents.on_click(Intent::ToggleServerMenu))
 }
 
 /// Menu ouvert sous le nom du serveur, par-dessus la liste des canaux :
@@ -174,7 +186,7 @@ fn channel_view(channel: &ChannelItem, ctx: &Ctx) -> Div {
             channel
                 .participants
                 .iter()
-                .map(|participant| participant_view(participant, ctx)),
+                .map(|participant| participants::row(participant, ctx)),
         )
         .children(channel.shares.iter().map(|share| share_row(share, ctx)))
 }
@@ -243,9 +255,10 @@ fn channel_color(channel: &ChannelItem, t: &Theme) -> Hsla {
     }
 }
 
-/// Ligne d'un canal : icône, nom, pastilles de mention et de non-lus, et
-/// lien vers le chat d'un canal vocal. Le salon vocal où l'on est est mis
-/// en avant sur le fond doux de l'accent.
+/// Ligne d'un canal : icône, nom, pastilles de mention et de non-lus,
+/// nombre de participants et lien vers le chat d'un canal vocal (F180).
+/// Le salon vocal où l'on est est mis en avant sur le fond doux de
+/// l'accent.
 fn channel_row(channel: &ChannelItem, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let chat = (channel.kind == ChannelKindView::Voice).then(|| {
@@ -287,6 +300,7 @@ fn channel_row(channel: &ChannelItem, ctx: &Ctx) -> impl IntoElement {
                 .map(|count| mention_pill(count, t)),
         )
         .children(channel.unread.as_deref().map(|count| unread_pill(count, t)))
+        .children(channel.count.clone().map(|count| caption(count, t)))
         .children(chat)
         .on_click(ctx.intents.on_click(channel.action.clone()))
 }
@@ -308,81 +322,4 @@ fn channel_mark(channel: &ChannelItem, t: &Theme) -> Div {
         .text_color(color)
         .font_weight(t.weight.medium)
         .child(icon)
-}
-
-/// Participant d'un canal vocal, sous son nom (F12) : son avatar (F160),
-/// entouré d'un anneau d'accent quand il parle (F25), à droite du nom les
-/// icônes de son micro et de son casque (F109, F140) ; un clic ouvre sa
-/// fiche (volume F24, modération pour un admin F108–F111).
-fn participant_view(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElement {
-    let t = ctx.theme;
-    let text = t.color.text;
-    div()
-        .id(SharedString::from(format!(
-            "participant-{}",
-            participant.user
-        )))
-        .flex()
-        .items_center()
-        .gap(t.space.md)
-        .pl(t.size.indent)
-        .py(t.space.hair)
-        .text_size(t.text.md)
-        .cursor_pointer()
-        .text_color(if participant.speaking {
-            t.color.text
-        } else {
-            t.color.body
-        })
-        .hover(move |style| style.text_color(text))
-        .child(ringed_avatar(participant, t))
-        .child(
-            div()
-                .flex_1()
-                .truncate()
-                .child(SharedString::from(participant.label.clone())),
-        )
-        .children(
-            participant
-                .icons
-                .iter()
-                .map(|icon| participant_icon(icon, t)),
-        )
-        .tooltip(Tooltip::text(VoiceLabel::UserCard.text(ctx.lang)))
-        .on_click(ctx.intents.on_click(Intent::OpenUser(participant.user)))
-}
-
-/// Avatar d'un participant, entouré d'un anneau d'accent quand il parle
-/// (F25).
-fn ringed_avatar(participant: &ParticipantView, t: &Theme) -> Div {
-    let ring = if participant.speaking {
-        t.color.accent
-    } else {
-        t.color.transparent
-    };
-    div()
-        .flex_none()
-        .rounded_full()
-        .border(t.size.border_thick)
-        .border_color(ring)
-        .child(avatar(
-            &participant.monogram,
-            t.size.avatar_sm,
-            t.text.micro,
-            t,
-        ))
-}
-
-/// Icône d'état d'un participant (F140) : atténuée s'il s'est coupé
-/// lui-même, rouge s'il est coupé par un admin.
-fn participant_icon(icon: &ParticipantIcon, t: &Theme) -> impl IntoElement {
-    let color = match icon.tone {
-        IconTone::Muted => t.color.muted,
-        IconTone::Danger => t.color.danger_text,
-    };
-    svg()
-        .path(icons::path(icon.icon))
-        .size(t.size.icon_sm)
-        .flex_none()
-        .text_color(color)
 }
