@@ -1,0 +1,83 @@
+//! Administration, en anglais.
+
+use disvoice_protocol::{ChannelAudience, HistoryMode, Role, ServerAccess, SharePolicy};
+
+use crate::app::BanChoice;
+use crate::i18n::admin::{AdminAction, AdminLabel, AdminText};
+
+pub(crate) fn label(label: AdminLabel) -> &'static str {
+    match label {
+        AdminLabel::Action(action) => action_label(action),
+        AdminLabel::NotConnected => "Not connected to the server",
+        AdminLabel::NameRule => "The name must be 1 to 64 characters, on one line",
+        AdminLabel::ServerNameRule => "The server name must be 1 to 64 characters",
+        AdminLabel::PasswordRule => "The password must be 1 to 128 characters, on one line",
+        AdminLabel::DurationTooLong => "Duration too long (10 years at most)",
+        AdminLabel::DurationInvalid => {
+            "Invalid duration: a number followed by m, h or d (e.g. 2h, 3d)"
+        }
+        AdminLabel::Access(ServerAccess::Public) => "Public server",
+        AdminLabel::Access(ServerAccess::PasswordProtected) => "Password-protected server",
+        AdminLabel::NoCategory => "No category",
+        AdminLabel::HistoryMode(HistoryMode::Full) => "Full history",
+        AdminLabel::HistoryMode(HistoryMode::SinceJoin) => "History since joining",
+        AdminLabel::ChannelAudience(ChannelAudience::Everyone) => "Everyone",
+        AdminLabel::ChannelAudience(ChannelAudience::Admins) => "Admins only",
+        AdminLabel::SharePolicy(SharePolicy::Everyone) => "Screen sharing: everyone",
+        AdminLabel::SharePolicy(SharePolicy::Admins) => "Screen sharing: admins only",
+        AdminLabel::SharePolicy(SharePolicy::Nobody) => "Screen sharing: nobody",
+        AdminLabel::GiveRole(Role::Member) => "Demote",
+        AdminLabel::GiveRole(Role::Admin) => "Promote",
+        AdminLabel::BanChoice(choice) => ban_choice(choice),
+    }
+}
+
+fn action_label(action: AdminAction) -> &'static str {
+    match action {
+        AdminAction::Bitrate => "Channel bitrate",
+        AdminAction::History => "Channel history",
+        AdminAction::Audience => "Channel access",
+        AdminAction::SharePolicy => "Screen sharing permission",
+        AdminAction::SetRole => "Role change",
+        AdminAction::RemovePassword => "Password removal",
+        AdminAction::CreateCategory => "Category creation",
+        AdminAction::CreateChannel => "Channel creation",
+        AdminAction::Rename => "Renaming",
+        AdminAction::MoveCategory => "Category move",
+        AdminAction::MoveChannel => "Channel move",
+        AdminAction::DeleteCategory => "Category deletion",
+        AdminAction::DeleteChannel => "Channel deletion",
+        AdminAction::Kick => "Kick",
+        AdminAction::Ban => "Ban",
+        AdminAction::RenameServer => "Server renaming",
+        AdminAction::SetPassword => "Password change",
+        AdminAction::ServerMute => "Mute mic",
+        AdminAction::ServerUnmute => "Unmute mic",
+        AdminAction::MoveVoice => "Move",
+        AdminAction::RemoveFromVoice => "Removal from voice",
+    }
+}
+
+fn ban_choice(choice: BanChoice) -> &'static str {
+    match choice {
+        BanChoice::Hour => "1 hour",
+        BanChoice::Day => "1 day",
+        BanChoice::Week => "7 days",
+        BanChoice::Month => "30 days",
+        BanChoice::Custom => "Other duration",
+        BanChoice::Permanent => "Permanent",
+    }
+}
+
+pub(crate) fn text(text: &AdminText) -> String {
+    match text {
+        AdminText::Failed { action, reason } => format!("{}: {reason}", action_label(*action)),
+        AdminText::ConfirmDeleteCategory(name) => {
+            format!("Delete the category “{name}”? Its channels will have no category.")
+        }
+        AdminText::ConfirmDeleteChannel(name) => {
+            format!("Delete the channel “{name}” and all its history?")
+        }
+        AdminText::ConfirmKick(name) => format!("Kick {name}? They can come back."),
+    }
+}

@@ -4,8 +4,8 @@
 //! [`super::admin`].
 
 use super::super::intent::{Intent, SettingsTab, Slider};
-use super::super::model::{AppModel, input_problem};
-use super::super::panels::identity::{IdentityPanel, IdentityStage, Outcome};
+use super::super::model::AppModel;
+use super::super::panels::identity::{IdentityPanel, IdentityStage, Outcome, Reason};
 use super::super::panels::settings::SettingsPage;
 use super::super::panels::{DeviceList, Panel, SettingsPanel, TokenPanel, UserCard};
 use super::super::sliders;
@@ -14,8 +14,9 @@ use super::panel_types::{
     AudioView, DeviceOption, DevicesView, IdentityView, LevelView, MicTestView, PushToTalkView,
     SettingsView, SliderView, TokenView, UserCardView,
 };
-use super::{ModalView, about, admin, field_view, moderation, shortcuts, voice};
+use super::{ModalView, about, admin, appearance, field_view, moderation, shortcuts, voice};
 use crate::audio::{Activation, DeviceChoice, DeviceInfo, MicTestPhase, NoiseStatus, Toggle};
+use crate::i18n::{Lang, SettingsLabel, SettingsText};
 use crate::input::InputError;
 
 /// Panneau ouvert, à afficher par-dessus l'écran.
@@ -26,9 +27,9 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<ModalV
             model, settings,
         )))),
         Panel::Admin(panel) => {
-            admin::view(panel, states).map(|view| ModalView::Admin(Box::new(view)))
+            admin::view(panel, states, model.lang()).map(|view| ModalView::Admin(Box::new(view)))
         }
-        Panel::Token(token) => Some(ModalView::AdminToken(token_view(token))),
+        Panel::Token(token) => Some(ModalView::AdminToken(token_view(token, model.lang()))),
         Panel::User(card) => user_view(model, *card, states).map(ModalView::User),
     }
 }
@@ -39,6 +40,7 @@ fn settings_view(model: &AppModel, panel: &SettingsPanel) -> SettingsView {
         SettingsPage::Shortcuts(shortcuts) => {
             SettingsView::Shortcuts(shortcuts::view(model, shortcuts))
         }
+        SettingsPage::Appearance => SettingsView::Appearance(appearance::view(model)),
         SettingsPage::Identity(identity) => SettingsView::Identity(identity_view(model, identity)),
         SettingsPage::About => SettingsView::About(Box::new(about::view(model, panel))),
     }
@@ -46,12 +48,13 @@ fn settings_view(model: &AppModel, panel: &SettingsPanel) -> SettingsView {
 
 fn audio_view(model: &AppModel, devices: &DeviceList) -> AudioView {
     let audio = &model.prefs.audio;
+    let lang = model.lang();
     let devices = match devices {
         DeviceList::Loading => DevicesView::Loading,
-        DeviceList::Failed(error) => DevicesView::Failed(error.clone()),
+        DeviceList::Failed(error) => DevicesView::Failed(error.text(lang).to_owned()),
         DeviceList::Ready { inputs, outputs } => DevicesView::Ready {
-            inputs: options(inputs, &audio.input),
-            outputs: options(outputs, &audio.output),
+            inputs: options(inputs, &audio.input, lang),
+            outputs: options(outputs, &audio.output, lang),
         },
     };
     AudioView {
@@ -59,49 +62,58 @@ fn audio_view(model: &AppModel, devices: &DeviceList) -> AudioView {
         activation: audio.activation,
         push_to_talk: push_to_talk_view(model),
         advanced: model.prefs.advanced,
-        threshold: slider(model, Slider::Threshold, "Seuil d'activation vocale"),
-        gain: slider(model, Slider::Gain, "Gain du micro"),
+        threshold: slider(
+            model,
+            Slider::Threshold,
+            SettingsLabel::ThresholdSlider.text(lang),
+        ),
+        gain: slider(model, Slider::Gain, SettingsLabel::GainSlider.text(lang)),
         level: model.level.map(|level| LevelView {
             permille: sliders::level_permille(level),
             above_threshold: level.exceeds(audio.threshold),
         }),
         noise_reduction: audio.noise_reduction,
-        noise_notice: noise_notice(model.noise_status),
-        mic_test: mic_test_view(model.mic_test),
+        noise_notice: noise_notice(model.noise_status, lang),
+        mic_test: mic_test_view(model.mic_test, lang),
         echo_cancellation: audio.echo_cancellation == Toggle::On,
         cues: audio.cues == Toggle::On,
-        cue_volume: slider(model, Slider::CueVolume, "Volume des sons"),
+        cue_volume: slider(
+            model,
+            Slider::CueVolume,
+            SettingsLabel::CueVolumeSlider.text(lang),
+        ),
     }
 }
 
 /// Avertissement quand « Avancée » est choisie mais indisponible (F126).
-fn noise_notice(status: NoiseStatus) -> Option<String> {
+fn noise_notice(status: NoiseStatus, lang: Lang) -> Option<String> {
     match status {
         NoiseStatus::AsChosen => None,
-        NoiseStatus::AdvancedUnavailable => Some(
-            "« Avancée » indisponible sur cette machine : « Standard » est appliqué.".to_owned(),
-        ),
+        NoiseStatus::AdvancedUnavailable => {
+            Some(SettingsLabel::AdvancedUnavailable.text(lang).to_owned())
+        }
     }
 }
 
 /// Touche choisie, lien vers l'onglet « Raccourcis » où elle se change
 /// (F142) et consigne : écoute indisponible (F103) ou touche à choisir.
 fn push_to_talk_view(model: &AppModel) -> PushToTalkView {
+    let lang = model.lang();
     let key = model
         .prefs
         .push_to_talk
         .as_ref()
-        .map(|binding| binding.label());
+        .map(|binding| binding.text(lang));
     let hint = if let Some(error) = &model.input_error {
-        Some(input_problem(error))
+        Some(SettingsText::InputProblem(error.clone()).text(lang))
     } else if key.is_none() && model.prefs.audio.activation == Activation::PushToTalk {
-        Some("Choisissez une touche : sans elle, le micro reste fermé.".to_owned())
+        Some(SettingsLabel::ChooseKey.text(lang).to_owned())
     } else {
         None
     };
     PushToTalkView {
-        key: key.unwrap_or_else(|| shortcuts::NO_KEY.to_owned()),
-        link: "Changer la touche".to_owned(),
+        key: key.unwrap_or_else(|| SettingsLabel::NoKey.text(lang).to_owned()),
+        link: SettingsLabel::ChangeKey.text(lang).to_owned(),
         intent: Intent::ShowSettingsTab(SettingsTab::Shortcuts),
         hint,
         system_settings: model.input_error == Some(InputError::PermissionDenied),
@@ -109,38 +121,37 @@ fn push_to_talk_view(model: &AppModel) -> PushToTalkView {
 }
 
 /// Bouton et explication de la zone « Tester mon micro » (F127).
-fn mic_test_view(phase: MicTestPhase) -> MicTestView {
+fn mic_test_view(phase: MicTestPhase, lang: Lang) -> MicTestView {
     let (label, intent, hint) = match phase {
         MicTestPhase::Idle => (
-            "Tester mon micro",
+            SettingsLabel::MicTestStart,
             Intent::StartMicTest,
-            "Enregistre jusqu'à 20 secondes, puis rejoue avec le traitement choisi. \
-             Rien n'est envoyé.",
+            SettingsLabel::MicTestIdleHint,
         ),
         MicTestPhase::Recording => (
-            "Arrêter et réécouter",
+            SettingsLabel::MicTestStop,
             Intent::StopMicTest,
-            "Enregistrement : parlez (20 secondes au plus).",
+            SettingsLabel::MicTestRecordingHint,
         ),
         MicTestPhase::Playing => (
-            "Arrêter la relecture",
+            SettingsLabel::MicTestStopPlayback,
             Intent::StopMicTest,
-            "Relecture avec le traitement choisi.",
+            SettingsLabel::MicTestPlayingHint,
         ),
     };
     MicTestView {
-        label: label.to_owned(),
+        label: label.text(lang).to_owned(),
         intent,
-        hint: hint.to_owned(),
+        hint: hint.text(lang).to_owned(),
     }
 }
 
 /// « Par défaut du système » puis chaque périphérique ; un choix enregistré
 /// mais absent reste affiché, pour qu'on voie ce qui est demandé.
-fn options(devices: &[DeviceInfo], current: &DeviceChoice) -> Vec<DeviceOption> {
+fn options(devices: &[DeviceInfo], current: &DeviceChoice, lang: Lang) -> Vec<DeviceOption> {
     let mut options = vec![DeviceOption {
         choice: DeviceChoice::SystemDefault,
-        name: "Par défaut du système".to_owned(),
+        name: SettingsLabel::SystemDefaultDevice.text(lang).to_owned(),
         selected: *current == DeviceChoice::SystemDefault,
     }];
     options.extend(devices.iter().map(|device| {
@@ -156,7 +167,7 @@ fn options(devices: &[DeviceInfo], current: &DeviceChoice) -> Vec<DeviceOption> 
     {
         options.push(DeviceOption {
             choice: current.clone(),
-            name: format!("{id} (absent)"),
+            name: SettingsText::AbsentDevice(id.clone()).text(lang),
             selected: true,
         });
     }
@@ -165,10 +176,11 @@ fn options(devices: &[DeviceInfo], current: &DeviceChoice) -> Vec<DeviceOption> 
 
 pub(super) fn slider(model: &AppModel, slider: Slider, label: &str) -> SliderView {
     let value = model.slider_value(slider).unwrap_or_default();
+    let lang = model.lang();
     SliderView {
         slider,
         label: label.to_owned(),
-        value: sliders::text(slider, value),
+        value: sliders::text_in(slider, value, lang),
         permille: sliders::permille_of(slider, value),
         cells: sliders::cells(slider),
         lit: sliders::lit_cells(slider, value),
@@ -176,17 +188,17 @@ pub(super) fn slider(model: &AppModel, slider: Slider, label: &str) -> SliderVie
 }
 
 fn identity_view(model: &AppModel, panel: &IdentityPanel) -> IdentityView {
+    let lang = model.lang();
     let confirm = match &panel.stage {
-        IdentityStage::ConfirmImport(path) => Some(format!(
-            "Importer {} remplacera votre identité actuelle. Sans export préalable, elle \
-             sera perdue, avec vos rôles sur chaque serveur. Les connexions seront refaites.",
-            path.display()
-        )),
+        IdentityStage::ConfirmImport(path) => {
+            Some(SettingsText::ConfirmImport(path.display().to_string()).text(lang))
+        }
         IdentityStage::Editing | IdentityStage::Busy => None,
     };
     let (message, error) = match &panel.outcome {
-        Some(Outcome::Done(text)) => (Some(text.clone()), None),
-        Some(Outcome::Failed(text)) => (None, Some(text.clone())),
+        Some(Outcome::Done(text)) => (Some(text.text(lang).to_owned()), None),
+        Some(Outcome::Failed(Reason::Path(label))) => (None, Some(label.text(lang).to_owned())),
+        Some(Outcome::Failed(Reason::Said(text))) => (None, Some(text.text(lang).to_owned())),
         None => (None, None),
     };
     IdentityView {
@@ -199,10 +211,13 @@ fn identity_view(model: &AppModel, panel: &IdentityPanel) -> IdentityView {
     }
 }
 
-fn token_view(panel: &TokenPanel) -> TokenView {
+fn token_view(panel: &TokenPanel, lang: Lang) -> TokenView {
     TokenView {
         token: field_view(&panel.token),
-        error: panel.error.clone(),
+        error: panel
+            .error
+            .as_ref()
+            .map(|error| error.text(lang).to_owned()),
         busy: panel.sent,
     }
 }
@@ -212,8 +227,11 @@ fn user_view(model: &AppModel, card: UserCard, states: &dyn ServerStates) -> Opt
     let me = card.user == state.user_id();
     Some(UserCardView {
         nickname: voice::nickname(state, card.user),
-        volume: (!me).then(|| slider(model, Slider::UserVolume(card.user), "Volume")),
+        volume: (!me).then(|| {
+            let label = SettingsLabel::UserVolumeSlider.text(model.lang());
+            slider(model, Slider::UserVolume(card.user), label)
+        }),
         server_muted: state.is_server_muted(card.user),
-        moderation: moderation::menu(state, card.user),
+        moderation: moderation::menu(state, card.user, model.lang()),
     })
 }

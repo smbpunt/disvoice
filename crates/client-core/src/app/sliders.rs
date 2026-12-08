@@ -8,6 +8,7 @@
 
 use super::intent::{Slider, Step};
 use crate::audio::{CueVolume, Level, MicGain, UserVolume, VoiceThreshold};
+use crate::i18n::{Lang, percent};
 
 /// Course complète d'un curseur, en millièmes.
 pub(crate) const FULL: u16 = 1000;
@@ -108,15 +109,21 @@ pub(crate) fn level_permille(level: Level) -> u16 {
     permille_of(Slider::Threshold, level.dbfs())
 }
 
-/// Texte de la valeur d'un curseur.
-pub(crate) fn text(slider: Slider, value: f32) -> String {
+/// Texte de la valeur d'un curseur, dans la langue de l'interface : les
+/// unités ne changent pas, le pourcentage suit la langue (« 150 % »,
+/// « 150% », F188).
+pub(crate) fn text_in(slider: Slider, value: f32, lang: Lang) -> String {
     match slider {
         Slider::Threshold => format!("{value:.0} dBFS"),
         Slider::Gain => format!("{value:+.0} dB"),
-        Slider::UserVolume(_) | Slider::CueVolume | Slider::ShareVolume => {
-            format!("{value:.0} %")
-        }
+        Slider::UserVolume(_) | Slider::CueVolume | Slider::ShareVolume => percent(lang, value),
     }
+}
+
+/// La même valeur en français, telle que les tests du module la vérifient.
+#[cfg(test)]
+fn text(slider: Slider, value: f32) -> String {
+    text_in(slider, value, Lang::Fr)
 }
 
 fn snap(range: Range, value: f32) -> f32 {
@@ -175,6 +182,16 @@ mod tests {
         assert_eq!(nudged(user, 0.0, Step::Down), 0.0);
         assert_eq!(text(Slider::Gain, 3.0), "+3 dB");
         assert_eq!(text(user, 150.0), "150 %");
+    }
+
+    /// F188 : les pourcentages suivent la langue, les décibels non.
+    #[test]
+    fn values_follow_the_language() {
+        let user = Slider::UserVolume(disvoice_protocol::UserId::new(1).unwrap());
+        assert_eq!(text_in(user, 150.0, Lang::En), "150%");
+        assert_eq!(text_in(Slider::ShareVolume, 50.0, Lang::En), "50%");
+        assert_eq!(text_in(Slider::Gain, 3.0, Lang::En), "+3 dB");
+        assert_eq!(text_in(Slider::Threshold, -35.0, Lang::En), "-35 dBFS");
     }
 
     #[test]

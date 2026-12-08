@@ -11,6 +11,7 @@ use super::{BOB, DISCUSSION, Harness, ME, SALON, channel, user};
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{AdminIntent, AdminTab, AdminTarget, BanChoice, Field, Intent, Step};
 use crate::app::view::{AdminView, ChannelKindView, ModalView, ServerMenuItem};
+use crate::i18n::AdminAction;
 use crate::servers::{RequestError, ServerId};
 
 const A: ServerId = ServerId(1);
@@ -361,7 +362,7 @@ fn refusals_are_readable() {
     ] {
         harness.model.request_failed(
             A,
-            Purpose::Admin("Suppression du canal"),
+            Purpose::Admin(AdminAction::DeleteChannel),
             &RequestError::Rejected(code),
         );
         let error = panel(&harness).error.expect("refus affiché");
@@ -371,7 +372,7 @@ fn refusals_are_readable() {
     harness.intent(Intent::Cancel);
     harness.model.request_failed(
         A,
-        Purpose::Admin("Expulsion"),
+        Purpose::Admin(AdminAction::Kick),
         &RequestError::Rejected(ErrorCode::Forbidden),
     );
     assert!(harness.view().notice.unwrap().starts_with("Expulsion"));

@@ -10,6 +10,7 @@ use disvoice_protocol::ErrorCode;
 use super::field_text::{FieldText, Revisions};
 use crate::address::ServerAddress;
 use crate::fingerprint::Fingerprint;
+use crate::i18n::Translated;
 use crate::servers::{ServerId, StopReason};
 
 /// Le certificat d'un serveur a changé depuis la première connexion.
@@ -49,7 +50,7 @@ pub(crate) struct PasswordPrompt {
     pub(crate) address: ServerAddress,
     pub(crate) refusal: PasswordRefusal,
     pub(crate) password: FieldText,
-    pub(crate) error: Option<String>,
+    pub(crate) error: Option<Translated>,
 }
 
 /// Fenêtre bloquante.

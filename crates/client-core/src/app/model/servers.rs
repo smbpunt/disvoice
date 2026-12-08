@@ -3,11 +3,11 @@
 //! confirmé (F70) et fenêtres bloquantes (empreinte, mot de passe).
 
 use super::super::command::{Command, Origin};
-use super::super::describe;
 use super::super::form::{AddServerForm, FormStage, link_error, parse_password};
 use super::super::modal::{self, FingerprintAlert, Modal};
 use super::super::states::ServerStates;
 use super::{AppModel, Slot};
+use crate::i18n::{ConnectionText, ServersLabel, ServersText, Translated};
 use crate::invite::Invite;
 use crate::known_servers::{PinCheck, check_pin};
 use crate::server_list::SavedServer;
@@ -37,8 +37,9 @@ impl AppModel {
                 }
             }
             (Origin::Form, Err(_)) => {
+                let text = ServersLabel::AlreadyListed.text(self.lang());
                 if let Some(form) = self.form.as_mut() {
-                    form.fail("Ce serveur est déjà dans la liste".to_owned());
+                    form.fail(text.to_owned());
                 }
             }
         }
@@ -61,10 +62,11 @@ impl AppModel {
             self.form = None;
             return self.open_listed(server, &invite, states);
         }
+        let lang = self.lang();
         let Some(form) = self.form.as_mut() else {
             return Vec::new();
         };
-        let Some(validated) = form.validate() else {
+        let Some(validated) = form.validate_in(lang) else {
             return Vec::new();
         };
         form.stage = FormStage::Submitted;
@@ -85,17 +87,15 @@ impl AppModel {
         let invite = match text.parse::<Invite>() {
             Ok(invite) => invite,
             Err(error) => {
-                self.notice = Some(link_error(error));
+                self.notice = Some(Translated::new(|lang| link_error(error, lang)));
                 return Vec::new();
             }
         };
         let typed = self.form.as_ref().is_some_and(|form| !form.is_blank());
         if self.modals.front().is_some() || typed {
-            self.notice = Some(
-                "Lien d'invitation ignoré : terminez d'abord la fenêtre ou l'ajout en cours, \
-                 puis rouvrez le lien."
-                    .to_owned(),
-            );
+            self.notice = Some(Translated::new(|lang| {
+                ServersLabel::InviteIgnored.text(lang).to_owned()
+            }));
             return Vec::new();
         }
         self.close_panel();
@@ -146,8 +146,9 @@ impl AppModel {
 
     /// Le lien d'invitation vient d'être copié par l'interface (F104).
     pub(super) fn invite_copied(&mut self) -> Vec<Command> {
-        self.notice =
-            Some("Lien d'invitation copié. Il ne contient ni mot de passe ni pseudo.".to_owned());
+        self.notice = Some(Translated::new(|lang| {
+            ServersLabel::InviteCopied.text(lang).to_owned()
+        }));
         Vec::new()
     }
 
@@ -172,10 +173,11 @@ impl AppModel {
     }
 
     fn form_status(&mut self, server: ServerId, status: &ConnectionStatus) -> Vec<Command> {
+        let lang = self.lang();
         let failure = match status {
             ConnectionStatus::Connecting | ConnectionStatus::Connected => return Vec::new(),
             ConnectionStatus::Reconnecting { cause, .. } => {
-                format!("Connexion impossible : {}", describe::retry_cause(*cause))
+                ServersText::ConnectFailed(*cause).text(lang)
             }
             ConnectionStatus::Stopped(reason @ StopReason::CertificateChanged { .. }) => {
                 if let Some(FormStage::Connecting(_, saved)) =
@@ -187,7 +189,9 @@ impl AppModel {
                 }
                 return Vec::new();
             }
-            ConnectionStatus::Stopped(reason) => describe::stop_reason(reason, self.zone),
+            ConnectionStatus::Stopped(reason) => {
+                ConnectionText::Stopped(reason.clone(), self.zone).text(lang)
+            }
         };
         if let Some(form) = self.form.as_mut() {
             form.fail(failure);
@@ -303,17 +307,22 @@ impl AppModel {
     }
 
     pub(super) fn confirm_password(&mut self) -> Vec<Command> {
+        let lang = self.lang();
         let Some(Modal::Password(prompt)) = self.modals.front_mut() else {
             return Vec::new();
         };
-        let password = match parse_password(prompt.password.text()) {
+        let password = match parse_password(prompt.password.text(), lang) {
             Ok(Some(password)) => password,
             Ok(None) => {
-                prompt.error = Some("Indiquez le mot de passe du serveur".to_owned());
+                prompt.error = Some(Translated::new(|lang| {
+                    ServersLabel::PasswordMissing.text(lang).to_owned()
+                }));
                 return Vec::new();
             }
-            Err(error) => {
-                prompt.error = Some(error);
+            Err(_) => {
+                prompt.error = Some(Translated::new(|lang| {
+                    ServersLabel::PasswordInvalid.text(lang).to_owned()
+                }));
                 return Vec::new();
             }
         };
@@ -348,8 +357,9 @@ impl AppModel {
         if self.form_server() != Some(alert.server) {
             return Vec::new();
         }
+        let text = ServersLabel::CertificateRefused.text(self.lang());
         if let Some(form) = self.form.as_mut() {
-            form.fail("Certificat refusé : le serveur n'a pas été ajouté".to_owned());
+            form.fail(text.to_owned());
         }
         vec![Command::Remove(alert.server)]
     }

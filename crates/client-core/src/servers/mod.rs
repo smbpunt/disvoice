@@ -44,7 +44,7 @@ pub use events::{
 pub use link::Keepalive;
 use link::{LinkCommand, LinkEvent, LinkHandle, LinkShared};
 pub use options::ManagerOptions;
-pub use policy::{ConnectionStatus, RetryCause, StopReason};
+pub use policy::{ConnectionStatus, RetryCause, StopReason, UnusableAddress};
 use reserved::is_reserved;
 use voice_target::VoiceTarget;
 

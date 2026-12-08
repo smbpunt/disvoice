@@ -10,6 +10,7 @@ mod chat;
 mod home;
 mod home_limits;
 mod identity;
+mod interface;
 mod invite;
 mod mentions;
 mod moderation;

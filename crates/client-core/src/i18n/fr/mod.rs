@@ -1,0 +1,24 @@
+//! Catalogue français : une fonction par domaine, un `match` exhaustif
+//! sans `_ =>`. Les textes sont ceux de la spécification, mot pour mot.
+
+#[cfg(feature = "share")]
+pub(super) mod admin;
+#[cfg(feature = "share")]
+pub(super) mod alerts;
+#[cfg(feature = "audio")]
+pub(super) mod audio;
+#[cfg(feature = "share")]
+pub(super) mod chat;
+#[cfg(feature = "share")]
+pub(super) mod connection;
+#[cfg(feature = "share")]
+pub(super) mod format;
+pub(super) mod input;
+#[cfg(feature = "share")]
+pub(super) mod servers;
+#[cfg(feature = "share")]
+pub(super) mod settings;
+#[cfg(feature = "share")]
+pub(super) mod share;
+#[cfg(feature = "share")]
+pub(super) mod voice;

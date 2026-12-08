@@ -26,7 +26,7 @@ pub(super) fn groups(
             unread: badge(state.unread(channel.id)),
             mentions: badge(state.unread_mentions(channel.id)),
             selected: slot.channel == Some(channel.id),
-            participants: voice::participants(state, channel.id),
+            participants: voice::participants(state, channel.id, model.lang()),
             in_voice,
             shares: share::items(model, slot.id, state, channel.id, in_voice),
             action: match channel.kind {

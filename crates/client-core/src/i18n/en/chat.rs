@@ -1,0 +1,20 @@
+//! Chat, en anglais.
+
+use disvoice_protocol::MAX_MESSAGE_CHARS;
+
+use crate::i18n::chat::ChatText;
+
+pub(crate) fn text(text: &ChatText) -> String {
+    match text {
+        ChatText::NotConnected => "Not connected: the message is waiting in the message box".into(),
+        ChatText::TooLong => format!("Message too long: {MAX_MESSAGE_CHARS} characters at most"),
+        ChatText::ControlChar => "Control characters are not allowed in a message".to_owned(),
+        ChatText::SendFailed(reason) => format!("Message not sent: {reason}"),
+        ChatText::EditFailed(reason) => format!("Cannot edit: {reason}"),
+        ChatText::DeleteFailed(reason) => format!("Cannot delete: {reason}"),
+        ChatText::HistoryFailed(reason) => format!("History unavailable: {reason}"),
+        ChatText::EditedMessageDeleted => "The message being edited was deleted".into(),
+        ChatText::EditPlaceholder => "Edit the message (Esc to cancel)".to_owned(),
+        ChatText::WritePlaceholder(channel) => format!("Message #{channel}"),
+    }
+}

@@ -3,7 +3,7 @@
 //! et mot de passe du serveur.
 
 use disvoice_protocol::{
-    ChannelAudience, ChannelInfo, ChannelKind, HistoryMode, Role, ServerAccess, SharePolicy,
+    ChannelAudience, ChannelInfo, ChannelKind, HistoryMode, Role, SharePolicy,
 };
 
 use super::super::intent::{AdminIntent, AdminTarget, BanChoice, Step};
@@ -16,39 +16,42 @@ use super::panel_types::{
     ChannelSettingView, ParentOption, RoleChange,
 };
 use super::{channels, field_view, voice};
+use crate::i18n::{AdminLabel, AdminText, Lang, ServersLabel, VoiceText};
 use crate::state::ServerState;
 
-pub(super) fn view(panel: &AdminPanel, states: &dyn ServerStates) -> Option<AdminView> {
+pub(super) fn view(panel: &AdminPanel, states: &dyn ServerStates, lang: Lang) -> Option<AdminView> {
     let state = states.state(panel.server)?;
     let renaming = panel.rename.as_ref().map(|(target, _)| *target);
     Some(AdminView {
         title: state.name().to_string(),
         tab: panel.tab,
-        error: panel.error.clone(),
-        confirm: panel.pending.map(|pending| confirm_text(pending, state)),
+        error: panel
+            .error
+            .as_ref()
+            .map(|error| error.text(lang).to_owned()),
+        confirm: panel
+            .pending
+            .map(|pending| confirm_text(pending, state).text(lang)),
         new_category: field_view(&panel.new_category),
         new_channel: field_view(&panel.new_channel),
         new_kind: panel.new_kind,
-        parents: parents(panel, state),
+        parents: parents(panel, state, lang),
         categories: categories(state, renaming),
         channels: state
             .channels()
             .iter()
-            .map(|channel| channel_view(state, channel, renaming))
+            .map(|channel| channel_view(state, channel, renaming, lang))
             .collect(),
         rename: panel.rename.as_ref().map(|(_, text)| field_view(text)),
-        members: members(state),
-        ban: panel.ban.as_ref().map(|draft| ban_view(draft, state)),
+        members: members(state, lang),
+        ban: panel.ban.as_ref().map(|draft| ban_view(draft, state, lang)),
         server_name: field_view(&panel.server_name),
         server_password: field_view(&panel.server_password),
-        access: match state.access() {
-            ServerAccess::Public => "Serveur public".to_owned(),
-            ServerAccess::PasswordProtected => "Serveur protégé par mot de passe".to_owned(),
-        },
+        access: AdminLabel::Access(state.access()).text(lang).to_owned(),
     })
 }
 
-fn confirm_text(pending: Pending, state: &ServerState) -> String {
+fn confirm_text(pending: Pending, state: &ServerState) -> AdminText {
     match pending {
         Pending::Delete(AdminTarget::Category(id)) => {
             let name = state
@@ -56,7 +59,7 @@ fn confirm_text(pending: Pending, state: &ServerState) -> String {
                 .iter()
                 .find(|category| category.id == id)
                 .map_or_else(String::new, |category| category.name.to_string());
-            format!("Supprimer la catégorie « {name} » ? Ses canaux passeront hors catégorie.")
+            AdminText::ConfirmDeleteCategory(name)
         }
         Pending::Delete(AdminTarget::Channel(id)) => {
             let name = state
@@ -64,19 +67,16 @@ fn confirm_text(pending: Pending, state: &ServerState) -> String {
                 .iter()
                 .find(|channel| channel.id == id)
                 .map_or_else(String::new, |channel| channel.name.to_string());
-            format!("Supprimer le canal « {name} » et tout son historique ?")
+            AdminText::ConfirmDeleteChannel(name)
         }
-        Pending::Kick(user) => format!(
-            "Expulser {} ? Il pourra revenir.",
-            voice::nickname(state, user)
-        ),
+        Pending::Kick(user) => AdminText::ConfirmKick(voice::nickname(state, user)),
     }
 }
 
-fn parents(panel: &AdminPanel, state: &ServerState) -> Vec<ParentOption> {
+fn parents(panel: &AdminPanel, state: &ServerState, lang: Lang) -> Vec<ParentOption> {
     let loose = ParentOption {
         id: None,
-        name: "Hors catégorie".to_owned(),
+        name: AdminLabel::NoCategory.text(lang).to_owned(),
         selected: panel.new_parent.is_none(),
     };
     std::iter::once(loose)
@@ -108,6 +108,7 @@ fn channel_view(
     state: &ServerState,
     channel: &ChannelInfo,
     renaming: Option<AdminTarget>,
+    lang: Lang,
 ) -> AdminChannelView {
     let siblings: Vec<_> = state
         .channels()
@@ -127,7 +128,7 @@ fn channel_view(
         .category_id
         .and_then(|id| state.categories().iter().find(|category| category.id == id))
         .map_or_else(
-            || "Hors catégorie".to_owned(),
+            || AdminLabel::NoCategory.text(lang).to_owned(),
             |category| category.name.to_string(),
         );
     AdminChannelView {
@@ -138,9 +139,9 @@ fn channel_view(
         bitrate: bitrate.map(|bitrate| format!("{} kbit/s", bitrate.kbps())),
         can_slower: bitrate.and_then(|b| step_bitrate(b, Step::Down)).is_some(),
         can_faster: bitrate.and_then(|b| step_bitrate(b, Step::Up)).is_some(),
-        history: history_setting(channel),
-        audience: audience_setting(channel),
-        share: share.map(|share| share_setting(channel, share)),
+        history: history_setting(channel, lang),
+        audience: audience_setting(channel, lang),
+        share: share.map(|share| share_setting(channel, share, lang)),
         renaming: renaming == Some(AdminTarget::Channel(channel.id)),
         can_up: moved(index, siblings.len(), Step::Down).is_some(),
         can_down: moved(index, siblings.len(), Step::Up).is_some(),
@@ -148,69 +149,58 @@ fn channel_view(
 }
 
 /// Historique d'un canal (F57).
-fn history_setting(channel: &ChannelInfo) -> ChannelSettingView {
-    let label = match channel.history {
-        HistoryMode::Full => "Historique complet",
-        HistoryMode::SinceJoin => "Historique depuis l'arrivée",
-    };
+fn history_setting(channel: &ChannelInfo, lang: Lang) -> ChannelSettingView {
     ChannelSettingView {
-        label: label.to_owned(),
+        label: AdminLabel::HistoryMode(channel.history)
+            .text(lang)
+            .to_owned(),
         highlighted: channel.history != HistoryMode::default(),
         action: AdminIntent::SetChannelHistory(channel.id, other_history(channel.history)),
     }
 }
 
 /// Accès à un canal (F73).
-fn audience_setting(channel: &ChannelInfo) -> ChannelSettingView {
-    let label = match channel.audience {
-        ChannelAudience::Everyone => "Pour tous",
-        ChannelAudience::Admins => "Réservé aux admins",
-    };
+fn audience_setting(channel: &ChannelInfo, lang: Lang) -> ChannelSettingView {
     ChannelSettingView {
-        label: label.to_owned(),
+        label: AdminLabel::ChannelAudience(channel.audience)
+            .text(lang)
+            .to_owned(),
         highlighted: channel.audience != ChannelAudience::default(),
         action: AdminIntent::SetChannelAudience(channel.id, other_audience(channel.audience)),
     }
 }
 
 /// Droit de partager l'écran d'un canal vocal (F119).
-fn share_setting(channel: &ChannelInfo, share: SharePolicy) -> ChannelSettingView {
-    let label = match share {
-        SharePolicy::Everyone => "Partage d'écran : tout le monde",
-        SharePolicy::Admins => "Partage d'écran : admins seulement",
-        SharePolicy::Nobody => "Partage d'écran : personne",
-    };
+fn share_setting(channel: &ChannelInfo, share: SharePolicy, lang: Lang) -> ChannelSettingView {
     ChannelSettingView {
-        label: label.to_owned(),
+        label: AdminLabel::SharePolicy(share).text(lang).to_owned(),
         highlighted: share != SharePolicy::default(),
         action: AdminIntent::SetChannelShare(channel.id, next_share(share)),
     }
 }
 
-fn members(state: &ServerState) -> Vec<AdminMemberView> {
+fn members(state: &ServerState, lang: Lang) -> Vec<AdminMemberView> {
     state
         .users()
         .iter()
         .map(|user| {
             let me = user.user_id == state.user_id();
-            let role = super::role_label(user.role);
-            let role_change = match user.role {
-                Role::Admin => RoleChange {
-                    label: "Rétrograder".to_owned(),
-                    role: Role::Member,
-                },
-                Role::Member => RoleChange {
-                    label: "Promouvoir".to_owned(),
-                    role: Role::Admin,
-                },
+            let role_name = ServersLabel::Role(user.role).text(lang);
+            let role = match user.role {
+                Role::Admin => Role::Member,
+                Role::Member => Role::Admin,
+            };
+            let role_change = RoleChange {
+                label: AdminLabel::GiveRole(role).text(lang).to_owned(),
+                role,
             };
             AdminMemberView {
                 id: user.user_id,
                 nickname: user.nickname.to_string(),
                 role: if me {
-                    format!("{role} (vous)")
+                    VoiceText::Me(role_name.to_owned()).text(lang)
                 } else {
-                    role.to_owned()
+                    role_name.to_owned()
                 },
                 role_change,
                 me,
@@ -219,29 +209,21 @@ fn members(state: &ServerState) -> Vec<AdminMemberView> {
         .collect()
 }
 
-fn ban_view(draft: &BanDraft, state: &ServerState) -> BanView {
+fn ban_view(draft: &BanDraft, state: &ServerState, lang: Lang) -> BanView {
     BanView {
         nickname: voice::nickname(state, draft.user),
         choices: BanChoice::ALL
             .into_iter()
             .map(|choice| BanOption {
                 choice,
-                label: ban_label(choice).to_owned(),
+                label: AdminLabel::BanChoice(choice).text(lang).to_owned(),
                 selected: draft.choice == choice,
             })
             .collect(),
         custom: (draft.choice == BanChoice::Custom).then(|| field_view(&draft.custom)),
-        error: draft.error.clone(),
-    }
-}
-
-fn ban_label(choice: BanChoice) -> &'static str {
-    match choice {
-        BanChoice::Hour => "1 heure",
-        BanChoice::Day => "1 jour",
-        BanChoice::Week => "7 jours",
-        BanChoice::Month => "30 jours",
-        BanChoice::Custom => "Autre durée",
-        BanChoice::Permanent => "Définitif",
+        error: draft
+            .error
+            .as_ref()
+            .map(|error| error.text(lang).to_owned()),
     }
 }

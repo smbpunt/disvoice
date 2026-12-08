@@ -7,6 +7,7 @@ mod admin_mute;
 mod alert_moderation;
 mod alerts;
 mod home;
+mod interface;
 mod logs;
 mod mentions;
 mod moderation;
@@ -121,6 +122,7 @@ impl Client {
             },
             share,
             about: crate::app::about::AboutInfo::default(),
+            locale: "fr-FR".into(),
         };
         let app = launch_with(config, devices, input)
             .await

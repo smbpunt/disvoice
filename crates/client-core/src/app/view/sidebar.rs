@@ -1,10 +1,10 @@
 //! Barre latérale des serveurs (F05) : icône, état, non-lus (F35) et
 //! mentions non lues (F115).
 
-use super::super::describe;
 use super::super::model::{AppModel, Slot};
 use super::super::states::ServerStates;
 use super::{ConnectionBadge, ServerItem, badge};
+use crate::i18n::ConnectionText;
 use crate::servers::ConnectionStatus;
 use crate::state::ServerState;
 
@@ -21,7 +21,7 @@ pub(super) fn items(model: &AppModel, states: &dyn ServerStates) -> Vec<ServerIt
                 initials: initials(&name),
                 name,
                 badge: connection_badge(&slot.status),
-                status: describe::status(&slot.status, model.zone),
+                status: ConnectionText::Status(slot.status.clone(), model.zone).text(model.lang()),
                 unread: state.and_then(|state| badge(state.total_unread())),
                 mentions: state.and_then(|state| badge(state.total_unread_mentions())),
                 selected: model.selected == Some(slot.id),

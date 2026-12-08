@@ -202,3 +202,25 @@ async fn lost_connection_is_explained() {
     let reply = run(&mut link, "kick", json!({ "user_id": 3 })).await;
     assert!(reply.text().contains("a pu être faite ou non"));
 }
+
+/// F189 : les outils d'administration (MCP, bot) parlent français, même
+/// quand l'interface du client est en anglais : ils ne passent pas par les
+/// catalogues de l'interface.
+#[cfg(feature = "share")]
+#[tokio::test]
+async fn tools_stay_in_french_when_the_client_is_in_english() {
+    use crate::i18n::{ConnectionText, Lang};
+    use crate::servers::RetryCause;
+
+    let cause = RetryCause::ServerFull;
+    assert_eq!(ConnectionText::Retry(cause).text(Lang::En), "server full");
+    let mut link = FakeLink::new();
+    link.refusal = Some(LinkError::Unavailable(ConnectionStatus::Reconnecting {
+        attempt: 1,
+        retry_in: std::time::Duration::from_secs(1),
+        cause,
+    }));
+    let reply = run(&mut link, "list_users", json!({})).await;
+    assert!(reply.text().contains("serveur plein"), "{}", reply.text());
+    assert!(!reply.text().contains("server full"));
+}

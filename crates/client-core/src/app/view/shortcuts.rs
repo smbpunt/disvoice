@@ -4,23 +4,18 @@
 //! « Effacer » envoient [`Intent::EditShortcut`] et [`Intent::ClearShortcut`]
 //! avec la ligne.
 
-use super::super::model::{AppModel, input_problem};
+use super::super::model::AppModel;
 use super::super::panels::settings::ShortcutsPanel;
+use crate::i18n::{Lang, SettingsLabel, SettingsText};
 use crate::input::{InputError, KeyboardStyle, ShortcutLine};
 
 #[cfg(doc)]
 use super::super::intent::Intent;
 
-/// Consigne pendant la saisie, la même pour chaque ligne (F100, F143).
-const CAPTURE_HINT: &str = "Appuyez sur une touche ou un bouton de souris (Échap : annuler).";
-
-/// Touche ou raccourci absent ou effacé.
-pub(super) const NO_KEY: &str = "Aucune";
-
 /// Ligne des raccourcis.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShortcutRowView {
-    /// Ligne ; son nom est [`ShortcutLine::label`].
+    /// Ligne ; son nom est [`ShortcutLine::text`].
     pub line: ShortcutLine,
     /// Raccourci choisi, tel qu'il s'affiche (« F13 », « ⌘⇧M »,
     /// « Ctrl+Maj+D »…) ; « Aucune » s'il est effacé.
@@ -64,29 +59,34 @@ impl ShortcutsView {
 /// Lignes des raccourcis, sur le clavier de ce système.
 pub(super) fn view(model: &AppModel, panel: &ShortcutsPanel) -> ShortcutsView {
     let style = KeyboardStyle::current();
+    let lang = model.lang();
     let capturing = panel.capture.line();
     let rows = ShortcutLine::ALL
         .into_iter()
         .map(|line| {
-            let shortcut = match line {
-                ShortcutLine::PushToTalk => {
-                    model.prefs.push_to_talk.as_ref().map(|key| key.label())
-                }
-                ShortcutLine::Toggle(action) => model
-                    .prefs
-                    .shortcuts
-                    .get(action)
-                    .map(|shortcut| shortcut.label(style)),
-            }
-            .unwrap_or_else(|| NO_KEY.to_owned());
+            let shortcut = shortcut_text(model, line, style, lang);
             let this = capturing == Some(line);
-            let error = panel.capture_error.clone().filter(|_| this);
+            let error = panel
+                .capture_error
+                .as_ref()
+                .filter(|_| this)
+                .map(|error| error.text(lang).to_owned());
             ShortcutRowView {
                 line,
                 shortcut,
                 capturing: this,
-                button: if this { "Appuyez…" } else { "Modifier" }.to_owned(),
-                hint: this.then(|| error.clone().unwrap_or_else(|| CAPTURE_HINT.to_owned())),
+                button: if this {
+                    SettingsLabel::Pressing
+                } else {
+                    SettingsLabel::Modify
+                }
+                .text(lang)
+                .to_owned(),
+                hint: this.then(|| {
+                    error
+                        .clone()
+                        .unwrap_or_else(|| SettingsLabel::CaptureHint.text(lang).to_owned())
+                }),
                 error,
             }
         })
@@ -97,8 +97,24 @@ pub(super) fn view(model: &AppModel, panel: &ShortcutsPanel) -> ShortcutsView {
         .or_else(|| model.shortcut_error.clone());
     ShortcutsView {
         rows,
-        notice: unavailable.as_ref().map(input_problem),
+        notice: unavailable
+            .clone()
+            .map(|error| SettingsText::InputProblem(error).text(lang)),
         system_settings: capturing.is_none() && unavailable == Some(InputError::PermissionDenied),
         unavailable,
     }
+}
+
+/// Touche ou raccourci d'une ligne, sur le clavier de ce système ; absent :
+/// « Aucune ».
+fn shortcut_text(model: &AppModel, line: ShortcutLine, style: KeyboardStyle, lang: Lang) -> String {
+    match line {
+        ShortcutLine::PushToTalk => model.prefs.push_to_talk.as_ref().map(|key| key.text(lang)),
+        ShortcutLine::Toggle(action) => model
+            .prefs
+            .shortcuts
+            .get(action)
+            .map(|shortcut| shortcut.text(style, lang)),
+    }
+    .unwrap_or_else(|| SettingsLabel::NoKey.text(lang).to_owned())
 }

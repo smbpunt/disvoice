@@ -1,5 +1,5 @@
 //! Page de réglages à onglets (F61) : audio et micro (F62, F146),
-//! raccourcis (F142), identité (F63), à propos (F147, F148) avec les
+//! raccourcis (F142), apparence (F161, F186), identité (F63), à propos (F147, F148) avec les
 //! journaux cachés (F64, F149). Chaque onglet ne laisse passer que ses
 //! actions.
 
@@ -12,6 +12,7 @@ use super::super::intent::{
 use super::super::log_view::LogBuffer;
 use super::identity::IdentityPanel;
 use crate::audio::DeviceInfo;
+use crate::i18n::Translated;
 
 /// Liste de périphériques proposée (F22).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,7 +25,7 @@ pub(crate) enum DeviceList {
         outputs: Vec<DeviceInfo>,
     },
     /// Énumération impossible.
-    Failed(String),
+    Failed(Translated),
 }
 
 /// Onglet « Journaux » : dernières lignes lues et filtre (F64).
@@ -122,7 +123,7 @@ pub(crate) struct ShortcutsPanel {
     pub(crate) capture: KeyCapture,
     /// Dernière touche refusée pendant la saisie (combinaison, nom
     /// invalide, déjà prise par une autre ligne).
-    pub(crate) capture_error: Option<String>,
+    pub(crate) capture_error: Option<Translated>,
 }
 
 /// Export des journaux (F148).
@@ -136,7 +137,7 @@ pub(crate) enum ExportState {
     /// Archive écrite à ce chemin.
     Written(PathBuf),
     /// Échec, expliqué.
-    Failed(String),
+    Failed(Translated),
 }
 
 /// Onglet affiché et son état.
@@ -144,6 +145,7 @@ pub(crate) enum ExportState {
 pub(crate) enum SettingsPage {
     Audio,
     Shortcuts(ShortcutsPanel),
+    Appearance,
     Identity(IdentityPanel),
     About,
 }
@@ -179,6 +181,7 @@ impl SettingsPanel {
         match self.page {
             SettingsPage::Audio => SettingsTab::Audio,
             SettingsPage::Shortcuts(_) => SettingsTab::Shortcuts,
+            SettingsPage::Appearance => SettingsTab::Appearance,
             SettingsPage::Identity(_) => SettingsTab::Identity,
             SettingsPage::About => SettingsTab::About,
         }
@@ -193,6 +196,7 @@ impl SettingsPanel {
         self.page = match tab {
             SettingsTab::Audio => SettingsPage::Audio,
             SettingsTab::Shortcuts => SettingsPage::Shortcuts(ShortcutsPanel::default()),
+            SettingsTab::Appearance => SettingsPage::Appearance,
             SettingsTab::Identity => SettingsPage::Identity(IdentityPanel::new(revisions)),
             SettingsTab::About => {
                 // Le suivi du fichier reprend depuis la fin : la vue repart
@@ -222,7 +226,10 @@ impl SettingsPanel {
     fn shortcuts(&self) -> Option<&ShortcutsPanel> {
         match &self.page {
             SettingsPage::Shortcuts(panel) => Some(panel),
-            SettingsPage::Audio | SettingsPage::Identity(_) | SettingsPage::About => None,
+            SettingsPage::Audio
+            | SettingsPage::Appearance
+            | SettingsPage::Identity(_)
+            | SettingsPage::About => None,
         }
     }
 
@@ -230,7 +237,10 @@ impl SettingsPanel {
     pub(crate) fn shortcuts_mut(&mut self) -> Option<&mut ShortcutsPanel> {
         match &mut self.page {
             SettingsPage::Shortcuts(panel) => Some(panel),
-            SettingsPage::Audio | SettingsPage::Identity(_) | SettingsPage::About => None,
+            SettingsPage::Audio
+            | SettingsPage::Appearance
+            | SettingsPage::Identity(_)
+            | SettingsPage::About => None,
         }
     }
 
@@ -238,7 +248,10 @@ impl SettingsPanel {
     pub(crate) fn identity_mut(&mut self) -> Option<&mut IdentityPanel> {
         match &mut self.page {
             SettingsPage::Identity(identity) => Some(identity),
-            SettingsPage::Audio | SettingsPage::Shortcuts(_) | SettingsPage::About => None,
+            SettingsPage::Audio
+            | SettingsPage::Shortcuts(_)
+            | SettingsPage::Appearance
+            | SettingsPage::About => None,
         }
     }
 
@@ -246,7 +259,10 @@ impl SettingsPanel {
     pub(crate) fn logs(&self) -> Option<&LogPanel> {
         match self.page {
             SettingsPage::About => self.logs.as_ref(),
-            SettingsPage::Audio | SettingsPage::Shortcuts(_) | SettingsPage::Identity(_) => None,
+            SettingsPage::Audio
+            | SettingsPage::Shortcuts(_)
+            | SettingsPage::Appearance
+            | SettingsPage::Identity(_) => None,
         }
     }
 
@@ -259,7 +275,10 @@ impl SettingsPanel {
     pub(crate) fn logs_mut(&mut self) -> Option<&mut LogPanel> {
         match self.page {
             SettingsPage::About => self.logs.as_mut(),
-            SettingsPage::Audio | SettingsPage::Shortcuts(_) | SettingsPage::Identity(_) => None,
+            SettingsPage::Audio
+            | SettingsPage::Shortcuts(_)
+            | SettingsPage::Appearance
+            | SettingsPage::Identity(_) => None,
         }
     }
 
@@ -273,7 +292,7 @@ impl SettingsPanel {
                 shortcuts.capture = KeyCapture::Idle;
                 waiting
             }
-            SettingsPage::Audio | SettingsPage::About => false,
+            SettingsPage::Audio | SettingsPage::Appearance | SettingsPage::About => false,
         }
     }
 
@@ -294,6 +313,9 @@ impl SettingsPanel {
                     | Intent::EditShortcut(_)
                     | Intent::ClearShortcut(_)
             ),
+            SettingsPage::Appearance => {
+                matches!(intent, Intent::SetTheme(_) | Intent::SetLanguage(_))
+            }
             SettingsPage::Identity(_) => matches!(
                 intent,
                 Intent::Edit(Field::IdentityPath, _)

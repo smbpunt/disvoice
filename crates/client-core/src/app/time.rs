@@ -4,6 +4,8 @@
 use chrono::{DateTime, FixedOffset, Local, Utc};
 use disvoice_protocol::Timestamp;
 
+use crate::i18n::{FormatText, Lang};
+
 /// Fuseau dans lequel afficher les dates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TimeZoneChoice {
@@ -14,12 +16,21 @@ pub enum TimeZoneChoice {
 }
 
 impl TimeZoneChoice {
-    /// Date et heure d'un instant, au format `27/11/2026 14:05`.
-    pub(crate) fn format(self, timestamp: Timestamp) -> String {
+    /// Date et heure d'un instant dans la langue de l'interface :
+    /// `27/11/2026 14:05` en français, `11/27/2026 2:05 PM` en anglais
+    /// (F188).
+    pub(crate) fn format_in(self, timestamp: Timestamp, lang: Lang) -> String {
         let Some(utc) = DateTime::<Utc>::from_timestamp_millis(timestamp.0) else {
-            return "date inconnue".to_owned();
+            return FormatText::UnknownDate.text(lang).to_owned();
         };
-        self.render(utc, "%d/%m/%Y %H:%M")
+        self.render(utc, FormatText::DateTimePattern.text(lang))
+    }
+
+    /// La même date en français, telle que les tests du module la
+    /// vérifient.
+    #[cfg(test)]
+    fn format(self, timestamp: Timestamp) -> String {
+        self.format_in(timestamp, Lang::Fr)
     }
 
     /// Instant au format `AAAAMMJJ-HHMMSS`, pour un nom de fichier (F148).
@@ -55,6 +66,16 @@ mod tests {
             TimeZoneChoice::Fixed(0).format(Timestamp(i64::MAX)),
             "date inconnue"
         );
+    }
+
+    /// F188 : la date suit la langue.
+    #[test]
+    fn formats_follow_the_language() {
+        let instant = Timestamp(1_795_784_709_000);
+        let utc = TimeZoneChoice::Fixed(0);
+        assert_eq!(utc.format_in(instant, Lang::Fr), "27/11/2026 13:05");
+        assert_eq!(utc.format_in(instant, Lang::En), "11/27/2026 1:05 PM");
+        assert_eq!(utc.format_in(Timestamp(i64::MAX), Lang::En), "unknown date");
     }
 
     /// F148 : horodatage du nom de l'export, dans le fuseau choisi.

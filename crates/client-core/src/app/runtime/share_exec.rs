@@ -9,7 +9,10 @@ use super::Engine;
 use super::share::{Screen, Wake, release};
 use crate::app::command::{Command, Purpose, ShareCommand, ShareRequest};
 use crate::app::model::ShareEvent;
-use crate::media::{PickError, PreparedShare, ScreenShare, ShareInputs, ShareQuality, SourceKey};
+use crate::i18n::{ErrorText, ShareLabel, Translated};
+use crate::media::{
+    MediaError, PickError, PreparedShare, ScreenShare, ShareInputs, ShareQuality, SourceKey,
+};
 use crate::servers::{ServerEvent, ServerEventKind, ServerId};
 
 impl Engine {
@@ -132,8 +135,9 @@ impl Engine {
             let _ = inbox.send(Wake::Opened(generation, Err(unavailable)));
             return;
         };
+        let interrupted = ShareLabel::PickerInterrupted.text(self.model.lang());
         tokio::spawn(async move {
-            let result = open(backend, choice, quality).await;
+            let result = open(backend, choice, quality, interrupted).await;
             let _ = inbox.send(Wake::Opened(generation, result));
         });
     }
@@ -141,7 +145,7 @@ impl Engine {
     /// Relie la source annoncée à la session `screen` (F117).
     async fn begin_share(&mut self, server: ServerId) -> Option<ShareEvent> {
         let Some(prepared) = self.share.prepared.take() else {
-            return Some(ShareEvent::BeginFailed("source perdue".into()));
+            return Some(ShareEvent::BeginFailed(ShareLabel::SourceLost.translated()));
         };
         let cap = self
             .manager
@@ -149,7 +153,9 @@ impl Engine {
             .map(|state| state.share_max_bitrate());
         let (Some(cap), Ok(())) = (cap, self.ensure_screen(server).await) else {
             release(prepared);
-            return Some(ShareEvent::BeginFailed("liaison vidéo impossible".into()));
+            return Some(ShareEvent::BeginFailed(
+                ShareLabel::VideoLinkFailed.translated(),
+            ));
         };
         let screen = self.share.screen.as_mut()?;
         match screen.share.start_sharing(prepared, cap).await {
@@ -157,7 +163,7 @@ impl Engine {
                 screen.ended = screen.share.source_ended();
                 self.send_offer(offer).await
             }
-            Err(error) => Some(ShareEvent::BeginFailed(error.to_string())),
+            Err(error) => Some(ShareEvent::BeginFailed(media(&error))),
         }
     }
 
@@ -183,14 +189,14 @@ impl Engine {
 
     /// Décode et publie le partage accepté.
     async fn view_share(&mut self, server: ServerId, sharer: UserId) -> Option<ShareEvent> {
-        let failed = |why: &str| Some(ShareEvent::ViewFailed(why.to_owned()));
+        let failed = |why: ShareLabel| Some(ShareEvent::ViewFailed(why.translated()));
         let Some(backend) = self.share.backend.clone() else {
-            return failed("aucun décodeur vidéo sur ce système");
+            return failed(ShareLabel::NoDecoder);
         };
         let decoder = match tokio::task::spawn_blocking(move || backend.codecs.decoder()).await {
             Ok(Ok(decoder)) => decoder,
-            Ok(Err(error)) => return Some(ShareEvent::ViewFailed(error.to_string())),
-            Err(_) => return failed("décodeur interrompu"),
+            Ok(Err(error)) => return Some(ShareEvent::ViewFailed(media(&error))),
+            Err(_) => return failed(ShareLabel::DecoderInterrupted),
         };
         let audio = self.bridge.share_audio();
         let screen = self
@@ -205,7 +211,7 @@ impl Engine {
                 }
                 self.send_offer(offer).await
             }
-            Err(error) => Some(ShareEvent::ViewFailed(error.to_string())),
+            Err(error) => Some(ShareEvent::ViewFailed(media(&error))),
         }
     }
 
@@ -263,6 +269,7 @@ async fn open(
     backend: super::ShareBackend,
     choice: Option<SourceKey>,
     quality: ShareQuality,
+    interrupted: &'static str,
 ) -> Result<PreparedShare, PickError> {
     let (done, picked) = oneshot::channel();
     let picker = backend.picker;
@@ -275,7 +282,7 @@ async fn open(
         );
     })
     .await;
-    let interrupted = || PickError::Failed("sélecteur interrompu".into());
+    let interrupted = || PickError::Failed(interrupted.to_owned());
     asked.map_err(|_| interrupted())?;
     let picked = picked.await.map_err(|_| interrupted())??;
     let codecs = backend.codecs;
@@ -299,4 +306,9 @@ async fn open(
     PreparedShare::start(inputs)
         .await
         .map_err(|error| PickError::Failed(error.to_string()))
+}
+
+/// Échec de la chaîne de partage, dans chaque langue.
+fn media(error: &MediaError) -> Translated {
+    Translated::new(|lang| ErrorText::Media(error).text(lang))
 }

@@ -17,6 +17,7 @@ use crate::audio::{
     Activation, AudioError, CueVolume, DeviceChoice, DeviceInfo, Level, MicGain, MicTestAction,
     MicTestPhase, NoiseReduction, NoiseStatus, Toggle, UserVolume, VoiceThreshold,
 };
+use crate::i18n::{ErrorText, Lang, SavedFile, SettingsText, Translated};
 
 impl AppModel {
     /// Ouvre la page de réglages sur l'onglet audio ; les périphériques sont
@@ -79,7 +80,9 @@ impl AppModel {
         if let Some(panel) = self.settings_mut() {
             panel.devices = match result {
                 Ok((inputs, outputs)) => DeviceList::Ready { inputs, outputs },
-                Err(error) => DeviceList::Failed(error.to_string()),
+                Err(error) => {
+                    DeviceList::Failed(Translated::new(|lang| ErrorText::Audio(&error).text(lang)))
+                }
             };
         }
     }
@@ -244,9 +247,12 @@ impl AppModel {
     }
 
     /// Un fichier du client n'a pas pu être écrit.
-    pub(crate) fn save_failed(&mut self, what: &str, error: &str) {
-        tracing::warn!("{what} : {error}");
-        self.notice = Some(format!("{what} : {error}"));
+    pub(crate) fn save_failed(&mut self, file: SavedFile, error: &Translated) {
+        let text = Translated::new(|lang| {
+            SettingsText::SaveFailed(file, error.text(lang).to_owned()).text(lang)
+        });
+        tracing::warn!("{}", text.text(Lang::Fr));
+        self.notice = Some(text);
     }
 
     /// Enregistrement des réglages.

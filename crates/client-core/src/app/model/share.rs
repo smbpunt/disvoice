@@ -13,12 +13,13 @@ use super::super::intent::ShareIntent;
 use super::super::states::ServerStates;
 use super::super::viewer_window::WindowPlacement;
 use super::AppModel;
+use super::share_events::shares_in;
 use super::share_viewer::ViewerPlace;
+use crate::i18n::{ShareLabel, ShareText, Translated};
 use crate::media::{
     Definition, PickError, SendState, ShareQuality, ShareSupport, Smoothness, SourceOption,
 };
 use crate::servers::{ServerId, VoiceStatus};
-use crate::state::ServerState;
 
 /// Où vit la session `screen` : serveur et canal vocal actif.
 pub(crate) type Place = (ServerId, ChannelId);
@@ -92,9 +93,9 @@ pub(crate) enum ShareEvent {
     /// Source ouverte et capture démarrée, ou échec du choix.
     Opened(Result<(ShareSource, ShareAudio), PickError>),
     /// Le partage annoncé n'a pas pu être relié à la session.
-    BeginFailed(String),
+    BeginFailed(Translated),
     /// Le partage accepté ne peut pas être décodé ni montré.
-    ViewFailed(String),
+    ViewFailed(Translated),
     /// La source partagée s'est arrêtée d'elle-même (fenêtre fermée).
     SourceEnded,
     /// Nouvel état d'envoi du partage émis (F125).
@@ -174,14 +175,6 @@ pub(super) fn request(server: ServerId, message: ClientMessage, why: ShareReques
     }
 }
 
-/// Partage de `sharer` en cours dans `channel` ?
-pub(super) fn shares_in(state: &ServerState, channel: ChannelId, sharer: UserId) -> bool {
-    state
-        .shares()
-        .iter()
-        .any(|share| share.user_id == sharer && share.channel_id == channel)
-}
-
 impl AppModel {
     /// Disponibilité du partage sur ce système (F129), donnée au lancement.
     pub(crate) fn set_share_support(&mut self, support: ShareSupport, can_watch: bool) {
@@ -250,14 +243,16 @@ impl AppModel {
     /// système qui le permet (F129). Le serveur juge du reste.
     fn open_picker(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         if let ShareSupport::Unavailable(reason) = self.share.support {
-            self.notice = Some(format!("Partage d'écran indisponible : {reason}"));
+            self.notice = Some(Translated::new(|lang| {
+                ShareText::Unavailable(reason).text(lang)
+            }));
             return Vec::new();
         }
         if self.share.outgoing != Outgoing::Idle {
             return Vec::new();
         }
         let Some(place) = self.voice_place(states) else {
-            self.notice = Some("Rejoignez un canal vocal pour partager votre écran".into());
+            self.notice = Some(ShareLabel::JoinVoiceToShare.translated());
             return Vec::new();
         };
         self.share.place = Some(place);
@@ -332,7 +327,7 @@ impl AppModel {
     /// remplace celui qu'on regardait.
     fn watch(&mut self, sharer: UserId, states: &dyn ServerStates) -> Vec<Command> {
         let Some((server, channel)) = self.voice_place(states) else {
-            self.notice = Some("Rejoignez le canal vocal du partage pour le regarder".into());
+            self.notice = Some(ShareLabel::JoinVoiceToWatch.translated());
             return Vec::new();
         };
         let Some(state) = states.state(server) else {

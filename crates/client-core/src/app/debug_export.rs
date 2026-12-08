@@ -24,6 +24,7 @@ use super::intent::Slider;
 use super::sliders;
 use super::time::TimeZoneChoice;
 use crate::audio::{AudioSettings, DeviceChoice, DeviceInfo, Toggle};
+use crate::i18n::Lang;
 use crate::input::{KeyboardStyle, ShortcutAction};
 
 /// Nom du résumé dans l'archive.
@@ -139,9 +140,12 @@ fn sound_lines(audio: &AudioSettings) -> [(&'static str, String); 9] {
         ("Mode d'activation", audio.activation.label().to_owned()),
         (
             "Seuil",
-            sliders::text(Slider::Threshold, audio.threshold.dbfs()),
+            sliders::text_in(Slider::Threshold, audio.threshold.dbfs(), Lang::Fr),
         ),
-        ("Gain", sliders::text(Slider::Gain, audio.gain.db())),
+        (
+            "Gain",
+            sliders::text_in(Slider::Gain, audio.gain.db(), Lang::Fr),
+        ),
         (
             "Réduction de bruit",
             audio.noise_reduction.label().to_owned(),
@@ -150,7 +154,11 @@ fn sound_lines(audio: &AudioSettings) -> [(&'static str, String); 9] {
         ("Sons d'interface", yes_no(audio.cues)),
         (
             "Volume des sons",
-            sliders::text(Slider::CueVolume, f32::from(audio.cue_volume.percent())),
+            sliders::text_in(
+                Slider::CueVolume,
+                f32::from(audio.cue_volume.percent()),
+                Lang::Fr,
+            ),
         ),
     ]
 }

@@ -10,6 +10,7 @@ use disvoice_protocol::{ChannelId, ChatMessage, MAX_MESSAGE_CHARS, Role, UserId}
 use super::super::model::{AppModel, Slot, candidates, mentions_me};
 use super::channels::kind;
 use super::{ChatView, ComposerView, FieldView, HistoryView, MessageView, field_view, mentions};
+use crate::i18n::ChatText;
 use crate::state::ServerState;
 
 /// Chat du canal affiché sur ce serveur.
@@ -51,7 +52,7 @@ fn message_view(
     MessageView {
         id: message.id,
         author: message.author_nickname.to_string(),
-        time: model.zone.format(message.created_at),
+        time: model.zone.format_in(message.created_at, model.lang()),
         body: message.body.to_string(),
         segments: mentions::message_segments(message, known),
         mentions_me: mentions_me(state, message),
@@ -85,14 +86,14 @@ fn composer_view(
             ..field_view(composer.draft())
         },
         placeholder: if editing {
-            "Modifier le message (Échap pour annuler)".to_owned()
+            ChatText::EditPlaceholder.text(model.lang())
         } else {
-            format!("Écrire dans #{channel}")
+            ChatText::WritePlaceholder(channel.to_owned()).text(model.lang())
         },
         counter: format!("{chars} / {MAX_MESSAGE_CHARS}"),
         over_limit: chars > MAX_MESSAGE_CHARS,
         editing,
-        error: composer.error().map(str::to_owned),
+        error: composer.error_in(model.lang()),
         enabled: slot.is_online(),
         suggestions: mentions::suggestions(composer.proposed(&candidates)),
     }

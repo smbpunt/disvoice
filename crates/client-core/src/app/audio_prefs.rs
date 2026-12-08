@@ -21,6 +21,7 @@ use super::viewer_window::WindowPlacement;
 use crate::address::ServerAddress;
 use crate::audio::{AudioSettings, InputBinding, UserVolume};
 use crate::files::{Visibility, write_atomic};
+use crate::i18n::{Lang, SettingsLabel};
 use crate::input::Shortcuts;
 
 /// Nom du fichier des réglages audio dans le dossier du client.
@@ -51,12 +52,15 @@ impl Disclosure {
         }
     }
 
-    /// Libellé du lien qui change d'état.
+    /// Libellé du lien qui change d'état, en français ; l'interface prend
+    /// [`Self::toggle_text`].
     pub fn toggle_label(self) -> &'static str {
-        match self {
-            Self::Collapsed => "Afficher les réglages avancés",
-            Self::Expanded => "Masquer les réglages avancés",
-        }
+        self.toggle_text(Lang::Fr)
+    }
+
+    /// Libellé du lien dans la langue de l'interface.
+    pub fn toggle_text(self, lang: Lang) -> &'static str {
+        SettingsLabel::AdvancedToggle(self).text(lang)
     }
 }
 
@@ -99,9 +103,9 @@ pub(crate) struct AudioPrefs {
 
 /// Champ relu sans faire échouer le fichier : une valeur invalide (pour
 /// la place de la fenêtre, taille nulle ou négative, champ manquant ; pour
-/// les réglages avancés, autre chose que `collapsed` ou `expanded`) vaut
-/// la valeur par défaut.
-fn lenient<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+/// les réglages avancés, autre chose que `collapsed` ou `expanded` ; pour
+/// les réglages d'interface, un choix inconnu) vaut la valeur par défaut.
+pub(super) fn lenient<'de, D, T>(deserializer: D) -> Result<T, D::Error>
 where
     D: serde::Deserializer<'de>,
     T: serde::de::DeserializeOwned + Default,

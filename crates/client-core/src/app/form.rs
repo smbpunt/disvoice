@@ -10,6 +10,7 @@ use super::intent::Field;
 use crate::address::ServerAddress;
 use crate::connection::ConnectRequest;
 use crate::fingerprint::Fingerprint;
+use crate::i18n::{Lang, ServersLabel, ServersText};
 use crate::invite::{Invite, InviteError};
 use crate::server_list::SavedServer;
 use crate::servers::ServerId;
@@ -135,28 +136,31 @@ impl AddServerForm {
         true
     }
 
-    /// Valide la saisie : la connexion à ouvrir, ou les erreurs affichées.
-    pub(crate) fn validate(&mut self) -> Option<Validated> {
+    /// Valide la saisie : la connexion à ouvrir, ou les erreurs affichées,
+    /// dans la langue de l'interface.
+    pub(crate) fn validate_in(&mut self, lang: Lang) -> Option<Validated> {
         self.errors = FormErrors::default();
-        let port = parse_port(self.port.text());
+        let port = parse_port(self.port.text(), lang);
         let host = self.host.text().trim();
+        let label = |label: ServersLabel| label.text(lang).to_owned();
         let address = match (host.is_empty(), &port) {
-            (true, _) => Err("Indiquez l'hôte du serveur".to_owned()),
+            (true, _) => Err(label(ServersLabel::HostMissing)),
             // Un lien valide aurait déjà rempli l'adresse (F106) : celui-ci
             // ne l'est pas.
             (false, _) if Invite::looks_like_link(host) => Err(link_error(
                 host.parse::<Invite>()
                     .err()
                     .unwrap_or(InviteError::InvalidHost),
+                lang,
             )),
             (false, Ok(port)) => ServerAddress::new(host, *port)
-                .map_err(|_| "Hôte invalide".to_owned())
+                .map_err(|_| label(ServersLabel::HostInvalid))
                 .map(Some),
             (false, Err(_)) => Ok(None),
         };
         let nickname = Nickname::new(self.nickname.text().trim())
-            .map_err(|_| "Le pseudo doit faire de 2 à 32 caractères, sur une ligne".to_owned());
-        let password = parse_password(self.password.text());
+            .map_err(|_| label(ServersLabel::NicknameInvalid));
+        let password = parse_password(self.password.text(), lang);
         match (address, port, nickname, password) {
             (Ok(Some(address)), Ok(_), Ok(nickname), Ok(password)) => {
                 let pin = self
@@ -183,6 +187,13 @@ impl AddServerForm {
         }
     }
 
+    /// La même validation, en français, telle que les tests du module la
+    /// vérifient.
+    #[cfg(test)]
+    fn validate(&mut self) -> Option<Validated> {
+        self.validate_in(Lang::Fr)
+    }
+
     /// Échec de l'ajout : retour à la saisie avec le message du serveur.
     pub(crate) fn fail(&mut self, message: String) {
         self.stage = FormStage::Editing;
@@ -191,25 +202,25 @@ impl AddServerForm {
 }
 
 /// Message d'un lien refusé (F105, F106).
-pub(crate) fn link_error(error: InviteError) -> String {
-    format!("Lien d'invitation invalide : {error}")
+pub(crate) fn link_error(error: InviteError, lang: Lang) -> String {
+    ServersText::InviteInvalid(error).text(lang)
 }
 
-fn parse_port(text: &str) -> Result<u16, String> {
+fn parse_port(text: &str, lang: Lang) -> Result<u16, String> {
     match text.trim().parse::<u16>() {
         Ok(port) if port > 0 => Ok(port),
-        _ => Err("Port invalide (1 à 65535)".to_owned()),
+        _ => Err(ServersLabel::PortInvalid.text(lang).to_owned()),
     }
 }
 
 /// Mot de passe facultatif : vide pour un serveur public.
-pub(crate) fn parse_password(text: &str) -> Result<Option<ServerPassword>, String> {
+pub(crate) fn parse_password(text: &str, lang: Lang) -> Result<Option<ServerPassword>, String> {
     if text.is_empty() {
         return Ok(None);
     }
     ServerPassword::new(text)
         .map(Some)
-        .map_err(|_| "Mot de passe invalide (128 caractères au plus, sur une ligne)".to_owned())
+        .map_err(|_| ServersLabel::PasswordInvalid.text(lang).to_owned())
 }
 
 #[cfg(test)]
@@ -301,6 +312,28 @@ mod tests {
         assert!(bad_port.validate().is_none());
         assert_eq!(bad_port.errors.host, None);
         assert!(bad_port.errors.port.is_some());
+    }
+
+    /// F188 : les messages du formulaire sont écrits dans la langue
+    /// demandée.
+    #[test]
+    fn messages_follow_the_language() {
+        let mut bad = form("", "abc", "a", "");
+        assert!(bad.validate_in(Lang::En).is_none());
+        assert_eq!(bad.errors.host.as_deref(), Some("Enter the server host"));
+        assert_eq!(
+            bad.errors.port.as_deref(),
+            Some("Invalid port (1 to 65535)")
+        );
+        assert_eq!(
+            bad.errors.nickname.as_deref(),
+            Some("The nickname must be 2 to 32 characters, on one line")
+        );
+        let (_, text) = invite_link();
+        let mut truncated = form(&text[..text.len() - 10], "9000", "alice", "");
+        assert!(truncated.validate_in(Lang::En).is_none());
+        let error = truncated.errors.host.unwrap();
+        assert!(error.starts_with("Invalid invite link: "), "{error}");
     }
 
     #[test]

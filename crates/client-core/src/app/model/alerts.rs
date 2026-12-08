@@ -9,12 +9,13 @@
 use std::collections::HashMap;
 
 use disvoice_protocol::{
-    BanExpiry, ChannelId, ChannelInfo, Role, ServerMessage, ServerMute, ShareInfo, ShareStopReason,
-    UserId, VoiceJoinReason, VoiceLeaveReason,
+    ChannelId, ChannelInfo, Role, ServerMessage, ServerMute, ShareInfo, ShareStopReason, UserId,
+    VoiceJoinReason, VoiceLeaveReason,
 };
 
 use super::super::time::TimeZoneChoice;
 use crate::audio::{CueKind, MuteState, Toggle};
+use crate::i18n::AlertText;
 use crate::servers::{ServerId, StopReason};
 use crate::state::ServerState;
 
@@ -23,7 +24,8 @@ use crate::state::ServerState;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Alert {
     pub(crate) cue: Option<CueKind>,
-    pub(crate) banner: Option<String>,
+    /// Texte du bandeau, rendu dans la langue de l'interface à l'affichage.
+    pub(crate) banner: Option<AlertText>,
 }
 
 impl Alert {
@@ -36,7 +38,7 @@ impl Alert {
     }
 
     /// Son et bandeau : une action d'un admin qui me vise (F134, F135).
-    fn target(kind: CueKind, banner: String) -> Self {
+    fn target(kind: CueKind, banner: AlertText) -> Self {
         Self {
             cue: Some(kind),
             banner: Some(banner),
@@ -188,22 +190,11 @@ pub(crate) fn alert(message: &ServerMessage, known: &Known) -> Alert {
 /// page « hors ligne » ne change pas, le bandeau s'y ajoute.
 pub(crate) fn stop_alert(server: &str, reason: &StopReason, zone: TimeZoneChoice) -> Alert {
     match reason {
-        StopReason::Kicked => Alert::target(
-            CueKind::Kicked,
-            format!("Un admin de « {server} » vous a expulsé du serveur"),
+        StopReason::Kicked => Alert::target(CueKind::Kicked, AlertText::Kicked(server.to_owned())),
+        StopReason::Banned(expiry) => Alert::target(
+            CueKind::Banned,
+            AlertText::Banned(server.to_owned(), *expiry, zone),
         ),
-        StopReason::Banned(expiry) => {
-            let text = match expiry {
-                BanExpiry::Permanent => {
-                    format!("Un admin de « {server} » vous a banni définitivement")
-                }
-                BanExpiry::Until { at } => format!(
-                    "Un admin de « {server} » vous a banni jusqu'au {}",
-                    zone.format(*at)
-                ),
-            };
-            Alert::target(CueKind::Banned, text)
-        }
         StopReason::Removed
         | StopReason::SessionReplaced
         | StopReason::Refused(_)
@@ -214,8 +205,11 @@ pub(crate) fn stop_alert(server: &str, reason: &StopReason, zone: TimeZoneChoice
 }
 
 /// Bandeau « déplacé » (F134).
-pub(crate) fn moved_banner(server: &str, channel: &str) -> String {
-    format!("Un admin de « {server} » vous a déplacé dans « {channel} »")
+pub(crate) fn moved_banner(server: &str, channel: &str) -> AlertText {
+    AlertText::Moved {
+        server: server.to_owned(),
+        channel: channel.to_owned(),
+    }
 }
 
 /// Déplacé par un admin (F110) : le son tout de suite ; le bandeau dès
@@ -271,21 +265,16 @@ fn left(user: UserId, channel: ChannelId, reason: VoiceLeaveReason, known: &Know
 fn own_departure(channel: ChannelId, reason: VoiceLeaveReason, known: &Known) -> Alert {
     let server = known.server();
     match reason {
-        VoiceLeaveReason::Removed => Alert::target(
-            CueKind::Removed,
-            format!("Un admin de « {server} » vous a sorti du canal vocal"),
-        ),
+        VoiceLeaveReason::Removed => Alert::target(CueKind::Removed, AlertText::Removed(server)),
         VoiceLeaveReason::Restricted => {
             if channel_info(known.state, channel).is_some() {
                 return Alert::default();
             }
             Alert {
                 cue: Some(CueKind::Removed),
-                banner: known.channel_name(channel).map(|name| {
-                    format!(
-                        "Le canal « {name} » de « {server} » est maintenant réservé aux admins : vous avez quitté son vocal"
-                    )
-                }),
+                banner: known
+                    .channel_name(channel)
+                    .map(|channel| AlertText::Restricted { server, channel }),
             }
         }
         VoiceLeaveReason::Left
@@ -316,10 +305,8 @@ fn mute(user: UserId, state: ServerMute, known: &Known) -> Alert {
     Alert::target(
         kind,
         match state {
-            ServerMute::Muted => format!(
-                "Un admin de « {server} » a coupé votre micro : seul un admin peut le rétablir"
-            ),
-            ServerMute::Unmuted => format!("Un admin de « {server} » a rétabli votre micro"),
+            ServerMute::Muted => AlertText::Muted(server),
+            ServerMute::Unmuted => AlertText::Unmuted(server),
         },
     )
 }
@@ -344,10 +331,7 @@ fn share_stopped(
     match reason {
         ShareStopReason::StoppedByAdmin if user == known.me() => Alert::target(
             CueKind::ShareStoppedByAdmin,
-            format!(
-                "Un admin de « {} » a arrêté votre partage d'écran",
-                known.server()
-            ),
+            AlertText::ShareStopped(known.server()),
         ),
         ShareStopReason::StoppedByAdmin if known.witnessed(user, Some(channel)) => {
             Alert::cue(CueKind::ShareStoppedByAdmin)
@@ -368,13 +352,7 @@ fn role_changed(user: UserId, role: Role, known: &Known) -> Alert {
     let server = known.server();
     match role {
         Role::Admin if known.redeeming => Alert::default(),
-        Role::Admin => Alert::target(
-            CueKind::Promoted,
-            format!("Un admin de « {server} » vous a nommé admin"),
-        ),
-        Role::Member => Alert::target(
-            CueKind::Demoted,
-            format!("Un admin de « {server} » vous a retiré le rôle admin"),
-        ),
+        Role::Admin => Alert::target(CueKind::Promoted, AlertText::Promoted(server)),
+        Role::Member => Alert::target(CueKind::Demoted, AlertText::Demoted(server)),
     }
 }

@@ -6,6 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{InputBinding, KeyName};
+use crate::i18n::{InputLabel, InputText, Lang};
 
 /// Nombre maximal de modificateurs d'un raccourci (F143).
 const MAX_MODIFIERS: usize = 3;
@@ -55,17 +56,15 @@ impl ModifierKey {
         }
     }
 
-    /// Libellé du modificateur dans un raccourci, selon le clavier.
-    fn label(self, style: KeyboardStyle) -> &'static str {
+    /// Libellé du modificateur dans un raccourci, selon le clavier : un
+    /// symbole sur Mac, un nom traduit sur PC.
+    fn label(self, style: KeyboardStyle, lang: Lang) -> &'static str {
         match (style, self) {
             (KeyboardStyle::Mac, Self::Control) => "⌃",
             (KeyboardStyle::Mac, Self::Alt) => "⌥",
             (KeyboardStyle::Mac, Self::Shift) => "⇧",
             (KeyboardStyle::Mac, Self::Command) => "⌘",
-            (KeyboardStyle::Pc, Self::Control) => "Ctrl",
-            (KeyboardStyle::Pc, Self::Alt) => "Alt",
-            (KeyboardStyle::Pc, Self::Shift) => "Maj",
-            (KeyboardStyle::Pc, Self::Command) => "Win",
+            (KeyboardStyle::Pc, modifier) => InputLabel::PcModifier(modifier).text(lang),
         }
     }
 }
@@ -211,8 +210,15 @@ impl Shortcut {
         self.modifiers
     }
 
-    /// Libellé : « Ctrl+Maj+M » sur PC, « ⌘⇧M » sur Mac (F144).
+    /// Libellé en français (export de débogage, F189) ; l'interface prend
+    /// [`Self::text`].
     pub fn label(&self, style: KeyboardStyle) -> String {
+        self.text(style, Lang::Fr)
+    }
+
+    /// Libellé : « Ctrl+Maj+M » sur PC, « ⌘⇧M » sur Mac (F144), dans la
+    /// langue de l'interface.
+    pub fn text(&self, style: KeyboardStyle, lang: Lang) -> String {
         // Ordre affiché : Ctrl, Alt, Cmd, Maj sur Mac (« ⌘⇧M ») ; Ctrl,
         // Alt, Maj, Win sur PC (« Ctrl+Maj+M »).
         let order = match style {
@@ -232,9 +238,9 @@ impl Shortcut {
         let mut parts: Vec<&str> = order
             .into_iter()
             .filter(|key| self.modifiers.contains(*key))
-            .map(|key| key.label(style))
+            .map(|key| key.label(style, lang))
             .collect();
-        let key = self.key.label();
+        let key = self.key.text(lang);
         parts.push(&key);
         let separator = match style {
             KeyboardStyle::Mac => "",
@@ -286,13 +292,14 @@ impl ShortcutLine {
         Self::Toggle(ShortcutAction::ToggleDeafen),
     ];
 
-    /// Nom de la ligne.
+    /// Nom de la ligne, en français ; l'interface prend [`Self::text`].
     pub fn label(self) -> &'static str {
-        match self {
-            Self::PushToTalk => "Push-to-talk",
-            Self::Toggle(ShortcutAction::ToggleMic) => "Couper ou rétablir le micro",
-            Self::Toggle(ShortcutAction::ToggleDeafen) => "Couper ou rétablir le son",
-        }
+        self.text(Lang::Fr)
+    }
+
+    /// Nom de la ligne dans la langue de l'interface.
+    pub fn text(self, lang: Lang) -> &'static str {
+        InputLabel::Line(self).text(lang)
     }
 }
 
@@ -369,10 +376,16 @@ pub(crate) fn taken_by(
     })
 }
 
-/// Refus d'un raccourci déjà pris (F145).
+/// Refus d'un raccourci déjà pris (F145), dans la langue de l'interface.
 #[cfg_attr(not(feature = "share"), allow(dead_code))]
-pub(crate) fn taken_message(line: ShortcutLine) -> String {
-    format!("Déjà utilisé par « {} »", line.label())
+pub(crate) fn taken_text(line: ShortcutLine, lang: Lang) -> String {
+    InputText::TakenBy(line).text(lang)
+}
+
+/// Le même refus, en français, tel que les tests du module le vérifient.
+#[cfg(test)]
+fn taken_message(line: ShortcutLine) -> String {
+    taken_text(line, Lang::Fr)
 }
 
 #[cfg(test)]

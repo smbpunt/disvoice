@@ -1,0 +1,81 @@
+//! Administration, en français.
+
+use disvoice_protocol::{ChannelAudience, HistoryMode, Role, ServerAccess, SharePolicy};
+
+use crate::app::BanChoice;
+use crate::i18n::admin::{AdminAction, AdminLabel, AdminText};
+
+pub(crate) fn label(label: AdminLabel) -> &'static str {
+    match label {
+        AdminLabel::Action(action) => action_label(action),
+        AdminLabel::NotConnected => "Pas connecté au serveur",
+        AdminLabel::NameRule => "Le nom fait de 1 à 64 caractères, sur une ligne",
+        AdminLabel::ServerNameRule => "Le nom du serveur fait de 1 à 64 caractères",
+        AdminLabel::PasswordRule => "Le mot de passe fait de 1 à 128 caractères, sur une ligne",
+        AdminLabel::DurationTooLong => "Durée trop longue (10 ans au plus)",
+        AdminLabel::DurationInvalid => "Durée invalide : un nombre suivi de m, h ou j (ex. 2h, 3j)",
+        AdminLabel::Access(ServerAccess::Public) => "Serveur public",
+        AdminLabel::Access(ServerAccess::PasswordProtected) => "Serveur protégé par mot de passe",
+        AdminLabel::NoCategory => "Hors catégorie",
+        AdminLabel::HistoryMode(HistoryMode::Full) => "Historique complet",
+        AdminLabel::HistoryMode(HistoryMode::SinceJoin) => "Historique depuis l'arrivée",
+        AdminLabel::ChannelAudience(ChannelAudience::Everyone) => "Pour tous",
+        AdminLabel::ChannelAudience(ChannelAudience::Admins) => "Réservé aux admins",
+        AdminLabel::SharePolicy(SharePolicy::Everyone) => "Partage d'écran : tout le monde",
+        AdminLabel::SharePolicy(SharePolicy::Admins) => "Partage d'écran : admins seulement",
+        AdminLabel::SharePolicy(SharePolicy::Nobody) => "Partage d'écran : personne",
+        AdminLabel::GiveRole(Role::Member) => "Rétrograder",
+        AdminLabel::GiveRole(Role::Admin) => "Promouvoir",
+        AdminLabel::BanChoice(choice) => ban_choice(choice),
+    }
+}
+
+fn action_label(action: AdminAction) -> &'static str {
+    match action {
+        AdminAction::Bitrate => "Débit du canal",
+        AdminAction::History => "Historique du canal",
+        AdminAction::Audience => "Accès au canal",
+        AdminAction::SharePolicy => "Droit de partager l'écran",
+        AdminAction::SetRole => "Changement de rôle",
+        AdminAction::RemovePassword => "Suppression du mot de passe",
+        AdminAction::CreateCategory => "Création de la catégorie",
+        AdminAction::CreateChannel => "Création du canal",
+        AdminAction::Rename => "Renommage",
+        AdminAction::MoveCategory => "Déplacement de la catégorie",
+        AdminAction::MoveChannel => "Déplacement du canal",
+        AdminAction::DeleteCategory => "Suppression de la catégorie",
+        AdminAction::DeleteChannel => "Suppression du canal",
+        AdminAction::Kick => "Expulsion",
+        AdminAction::Ban => "Bannissement",
+        AdminAction::RenameServer => "Renommage du serveur",
+        AdminAction::SetPassword => "Changement du mot de passe",
+        AdminAction::ServerMute => "Coupure du micro",
+        AdminAction::ServerUnmute => "Rétablissement du micro",
+        AdminAction::MoveVoice => "Déplacement",
+        AdminAction::RemoveFromVoice => "Sortie du vocal",
+    }
+}
+
+fn ban_choice(choice: BanChoice) -> &'static str {
+    match choice {
+        BanChoice::Hour => "1 heure",
+        BanChoice::Day => "1 jour",
+        BanChoice::Week => "7 jours",
+        BanChoice::Month => "30 jours",
+        BanChoice::Custom => "Autre durée",
+        BanChoice::Permanent => "Définitif",
+    }
+}
+
+pub(crate) fn text(text: &AdminText) -> String {
+    match text {
+        AdminText::Failed { action, reason } => format!("{} : {reason}", action_label(*action)),
+        AdminText::ConfirmDeleteCategory(name) => {
+            format!("Supprimer la catégorie « {name} » ? Ses canaux passeront hors catégorie.")
+        }
+        AdminText::ConfirmDeleteChannel(name) => {
+            format!("Supprimer le canal « {name} » et tout son historique ?")
+        }
+        AdminText::ConfirmKick(name) => format!("Expulser {name} ? Il pourra revenir."),
+    }
+}

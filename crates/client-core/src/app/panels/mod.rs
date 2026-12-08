@@ -14,6 +14,7 @@ use disvoice_protocol::{Role, UserId};
 use super::field_text::FieldText;
 use super::intent::{AdminIntent, Field, Intent, Slider};
 use super::view::ServerMenuItem;
+use crate::i18n::{SettingsLabel, Translated};
 use crate::servers::ServerId;
 use admin::AdminPanel;
 pub(crate) use settings::{DeviceList, SettingsPanel};
@@ -23,7 +24,7 @@ pub(crate) use settings::{DeviceList, SettingsPanel};
 pub(crate) struct TokenPanel {
     pub(crate) server: ServerId,
     pub(crate) token: FieldText,
-    pub(crate) error: Option<String>,
+    pub(crate) error: Option<Translated>,
     /// Jeton envoyé, réponse attendue.
     pub(crate) sent: bool,
 }
@@ -105,13 +106,14 @@ pub(crate) fn server_menu(role: Role, invite: bool) -> Vec<ServerMenuItem> {
     copy.into_iter().chain([by_role]).collect()
 }
 
-/// Chemin saisi, s'il est utilisable : absolu, une fois les blancs ôtés.
-pub(crate) fn parse_path(text: &str) -> Result<PathBuf, String> {
+/// Chemin saisi, s'il est utilisable : absolu, une fois les blancs ôtés ;
+/// sinon, ce qu'il faut corriger.
+pub(crate) fn parse_path(text: &str) -> Result<PathBuf, SettingsLabel> {
     let path = PathBuf::from(text.trim());
     if text.trim().is_empty() {
-        Err("Indiquez le chemin du fichier".to_owned())
+        Err(SettingsLabel::PathMissing)
     } else if !path.is_absolute() {
-        Err("Indiquez un chemin complet (ex. /Users/moi/identite.json)".to_owned())
+        Err(SettingsLabel::PathNotAbsolute)
     } else {
         Ok(path)
     }
@@ -152,6 +154,7 @@ mod tests {
         let intents = [
             Intent::ToggleCues,
             Intent::EditShortcut(crate::input::ShortcutLine::PushToTalk),
+            Intent::SetTheme(crate::app::ThemeChoice::Light),
             Intent::ExportIdentity,
             Intent::ExportLogs(PathBuf::from("/tmp")),
         ];
@@ -159,10 +162,10 @@ mod tests {
             let panel = Panel::Settings(Box::new(settings.clone()));
             intents.clone().map(|intent| panel.accepts(&intent))
         };
-        assert_eq!(accepted(&settings), [true, false, false, false]);
+        assert_eq!(accepted(&settings), [true, false, false, false, false]);
         for (index, tab) in SettingsTab::ALL.into_iter().enumerate() {
             settings.show(tab, &mut revisions);
-            let expected: [bool; 4] = std::array::from_fn(|other| other == index);
+            let expected: [bool; 5] = std::array::from_fn(|other| other == index);
             assert_eq!(accepted(&settings), expected, "{tab:?}");
         }
         let logs = Intent::FilterLogs(LogLevelFilter::Warn);

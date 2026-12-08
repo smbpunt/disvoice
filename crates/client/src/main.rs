@@ -33,12 +33,15 @@ use anyhow::Context as _;
 use clap::Parser;
 use disvoice_client_core::ManagerOptions;
 use disvoice_client_core::app::{
-    AboutInfo, AppConfig, AppHandle, BuildInfo, Intent, ShareBackend, SystemInfo, TimeZoneChoice,
-    launch_with_input,
+    AboutInfo, AppConfig, AppHandle, Appearance, BuildInfo, Intent, ShareBackend, SystemInfo,
+    TimeZoneChoice, launch_with_input,
 };
 use disvoice_platform::share::SystemShare;
 use disvoice_platform::url::{self, Instance, Received, UrlError};
-use gpui::{App, AppContext as _, Application, Bounds, WindowBounds, WindowOptions, px, size};
+use gpui::{
+    App, AppContext as _, Application, Bounds, WindowAppearance, WindowBounds, WindowOptions, px,
+    size,
+};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tracing_appender::non_blocking::WorkerGuard;
 use tracing_subscriber::Layer as _;
@@ -124,6 +127,9 @@ fn start_engine(data_dir: PathBuf) -> anyhow::Result<(tokio::runtime::Runtime, A
             codecs: system,
         }),
         about: about(),
+        // Langue du système (F186) : lue une fois au lancement, avant le
+        // premier message. Inconnue : chaîne vide, donc l'anglais.
+        locale: sys_locale::get_locale().unwrap_or_default(),
     };
     let input = disvoice_platform::input::listener();
     let handle = runtime
@@ -238,6 +244,27 @@ fn quiet_websocket(metadata: &tracing::Metadata<'_>) -> bool {
     !websocket || *metadata.level() <= tracing::Level::INFO
 }
 
+/// Apparence claire ou sombre du système (F162) : transmise à l'ouverture
+/// de la fenêtre, puis à chacun de ses changements, tant que la fenêtre
+/// vit.
+fn follow_appearance(window: &mut gpui::Window, intents: UnboundedSender<Intent>) {
+    let _ = intents.send(Intent::SystemAppearance(appearance(window.appearance())));
+    window
+        .observe_window_appearance(move |window, _| {
+            let _ = intents.send(Intent::SystemAppearance(appearance(window.appearance())));
+        })
+        .detach();
+}
+
+/// Apparence du système selon GPUI : les variantes « vibrantes » de macOS
+/// comptent comme claires ou sombres.
+fn appearance(system: WindowAppearance) -> Appearance {
+    match system {
+        WindowAppearance::Light | WindowAppearance::VibrantLight => Appearance::Light,
+        WindowAppearance::Dark | WindowAppearance::VibrantDark => Appearance::Dark,
+    }
+}
+
 /// Ouvre la fenêtre principale ; le délai depuis le lancement est journalisé
 /// (exigence : démarrage du client < 2 s).
 fn open_window(cx: &mut App, handle: AppHandle, log_file: PathBuf, started: Instant) {
@@ -247,7 +274,9 @@ fn open_window(cx: &mut App, handle: AppHandle, log_file: PathBuf, started: Inst
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         ..WindowOptions::default()
     };
+    let intents = handle.sender();
     let opened = cx.open_window(options, |window, cx| {
+        follow_appearance(window, intents);
         cx.new(|cx| Shell::new(handle, log_file, window, cx))
     });
     let main = match opened {

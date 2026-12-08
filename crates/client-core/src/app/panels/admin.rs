@@ -12,6 +12,7 @@ use super::super::field_text::{Changes, FieldText, Revisions};
 use super::super::focus::{BanEntry, Form, Renaming};
 use super::super::intent::{AdminTab, AdminTarget, BanChoice, Field, Step};
 use super::super::view::ChannelKindView;
+use crate::i18n::{AdminLabel, Translated};
 use crate::servers::ServerId;
 
 /// Pas du débit d'un canal vocal, en kbit/s (F26).
@@ -23,7 +24,7 @@ pub(crate) struct BanDraft {
     pub(crate) user: UserId,
     pub(crate) choice: BanChoice,
     pub(crate) custom: FieldText,
-    pub(crate) error: Option<String>,
+    pub(crate) error: Option<Translated>,
 }
 
 /// Action destructrice en attente de confirmation.
@@ -47,8 +48,9 @@ pub(crate) struct AdminPanel {
     pub(crate) server_password: FieldText,
     pub(crate) ban: Option<BanDraft>,
     pub(crate) pending: Option<Pending>,
-    /// Dernier refus du serveur ou erreur de saisie.
-    pub(crate) error: Option<String>,
+    /// Dernier refus du serveur ou erreur de saisie, rendu dans la langue
+    /// affichée.
+    pub(crate) error: Option<Translated>,
 }
 
 /// Champs du menu d'administration.
@@ -206,7 +208,7 @@ pub(crate) fn next_share(current: SharePolicy) -> SharePolicy {
 }
 
 /// Durée du bannissement choisi (F41).
-pub(crate) fn ban_duration(choice: BanChoice, custom: &str) -> Result<BanDuration, String> {
+pub(crate) fn ban_duration(choice: BanChoice, custom: &str) -> Result<BanDuration, AdminLabel> {
     let seconds = match choice {
         BanChoice::Permanent => return Ok(BanDuration::Permanent),
         BanChoice::Hour => 3_600,
@@ -217,13 +219,13 @@ pub(crate) fn ban_duration(choice: BanChoice, custom: &str) -> Result<BanDuratio
     };
     BanSeconds::new(seconds)
         .map(|seconds| BanDuration::Temporary { seconds })
-        .map_err(|_| "Durée trop longue (10 ans au plus)".to_owned())
+        .map_err(|_| AdminLabel::DurationTooLong)
 }
 
 /// Durée saisie : un nombre suivi de `m` (minutes), `h` (heures) ou `j`
 /// (jours), par exemple « 45m », « 2h », « 3j ».
-pub(crate) fn parse_duration(text: &str) -> Result<u64, String> {
-    let invalid = || "Durée invalide : un nombre suivi de m, h ou j (ex. 2h, 3j)".to_owned();
+pub(crate) fn parse_duration(text: &str) -> Result<u64, AdminLabel> {
+    let invalid = || AdminLabel::DurationInvalid;
     let text = text.trim().to_lowercase();
     let unit = text.chars().last().ok_or_else(invalid)?;
     let factor = match unit {

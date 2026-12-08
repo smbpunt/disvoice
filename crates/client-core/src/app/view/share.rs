@@ -1,7 +1,7 @@
 //! Partage d'écran à l'écran : projection de l'état du partage (modèle)
 //! et des partages annoncés par le serveur (état du serveur).
 
-use disvoice_protocol::{ChannelId, Role, ShareAudio, ShareSource};
+use disvoice_protocol::{ChannelId, Role, ShareAudio};
 
 use super::super::intent::Slider;
 use super::super::model::share_viewer::ViewerPlace;
@@ -13,25 +13,10 @@ use super::share_types::{
     SourceItemView, ViewerView,
 };
 use super::voice::nickname;
-use crate::media::{Definition, ShareSupport, Smoothness, SourceOption};
+use crate::i18n::{Lang, ShareLabel, ShareText};
+use crate::media::{ShareSupport, SourceOption};
 use crate::servers::ServerId;
 use crate::state::ServerState;
-
-/// Ce qui est partagé, en clair.
-fn source_text(source: ShareSource) -> &'static str {
-    match source {
-        ShareSource::Screen => "son écran",
-        ShareSource::Window => "une fenêtre",
-    }
-}
-
-/// Son propre partage, en clair.
-fn own_text(source: ShareSource) -> &'static str {
-    match source {
-        ShareSource::Screen => "Vous partagez votre écran",
-        ShareSource::Window => "Vous partagez une fenêtre",
-    }
-}
 
 /// Partage d'écran, hors de la liste des canaux.
 pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> ShareView {
@@ -49,20 +34,22 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> ShareView {
 }
 
 fn button(model: &AppModel) -> ShareButtonView {
+    let lang = model.lang();
     match model.share.support {
         ShareSupport::Unavailable(reason) => ShareButtonView {
             enabled: false,
-            hint: format!("Partage d'écran indisponible : {reason}"),
+            hint: ShareText::Unavailable(reason).text(lang),
         },
         ShareSupport::Available => {
             let idle = model.share.outgoing == Outgoing::Idle;
+            let hint = if idle {
+                ShareLabel::ShareButton
+            } else {
+                ShareLabel::AlreadySharing
+            };
             ShareButtonView {
                 enabled: idle,
-                hint: if idle {
-                    "Partager votre écran ou une fenêtre".to_owned()
-                } else {
-                    "Partage déjà en cours".to_owned()
-                },
+                hint: hint.text(lang).to_owned(),
             }
         }
     }
@@ -80,71 +67,61 @@ fn sending(model: &AppModel, states: &dyn ServerStates) -> Option<SendingView> {
         } => (source, audio, true, too_large),
         Outgoing::Idle | Outgoing::Picker(_) => return None,
     };
+    let lang = model.lang();
     let label = if live {
-        own_text(source).to_owned()
+        ShareLabel::Own(source)
     } else {
-        "Annonce du partage…".to_owned()
+        ShareLabel::Announcing
     };
     let cap = model
         .share
         .place
         .and_then(|(server, _)| states.state(server))
         .map(|state| state.share_max_bitrate().kbps());
-    let error = (too_large).then(|| {
-        let cap = cap.map_or_else(String::new, |kbps| format!(" ({} Mbit/s)", kbps / 1000));
-        format!(
-            "Image trop lourde pour le débit permis par le serveur{cap} : rien ne part. \
-             Partagez une fenêtre plus petite ou passez en 1080p."
-        )
-    });
+    let error = too_large.then(|| ShareText::TooLarge(cap.map(|kbps| kbps / 1000)).text(lang));
     Some(SendingView {
-        label,
+        label: label.text(lang).to_owned(),
         live,
         silent: (audio == ShareAudio::Silent)
-            .then(|| "Sans son : le système ne capture pas le son de cette source".to_owned()),
+            .then(|| ShareLabel::SilentSource.text(lang).to_owned()),
         error,
     })
 }
 
 fn picker(model: &AppModel, stage: &PickerStage) -> PickerView {
     let quality = model.share.quality;
+    let lang = model.lang();
+    let waiting = |label: ShareLabel| PickerStageView::Waiting(label.text(lang).to_owned());
     let stage_view = match stage {
         PickerStage::Loading => PickerStageView::Loading,
-        PickerStage::List(sources) => {
-            PickerStageView::List(sources.iter().enumerate().map(source_item).collect())
-        }
-        PickerStage::SystemReady => PickerStageView::System,
-        PickerStage::Opening { system: true } => PickerStageView::Waiting(
-            "Choisissez l'écran ou la fenêtre dans la fenêtre du système".to_owned(),
+        PickerStage::List(sources) => PickerStageView::List(
+            sources
+                .iter()
+                .enumerate()
+                .map(|item| source_item(item, lang))
+                .collect(),
         ),
-        PickerStage::Opening { system: false } => {
-            PickerStageView::Waiting("Ouverture de la source…".to_owned())
-        }
+        PickerStage::SystemReady => PickerStageView::System,
+        PickerStage::Opening { system: true } => waiting(ShareLabel::ChooseInSystem),
+        PickerStage::Opening { system: false } => waiting(ShareLabel::Opening),
     };
     PickerView {
         can_change_quality: model.share.quality_open(),
         stage: stage_view,
-        definition: match quality.definition {
-            Definition::FullHd => "Définition : 1080p",
-            Definition::Source => "Définition : Source (jusqu'à 1440p)",
-        }
-        .to_owned(),
-        smoothness: match quality.smoothness {
-            Smoothness::Standard => "Rythme : 30 images/s",
-            Smoothness::Fluid => "Rythme : Fluide (60 images/s)",
-        }
-        .to_owned(),
+        definition: ShareLabel::Definition(quality.definition)
+            .text(lang)
+            .to_owned(),
+        smoothness: ShareLabel::Smoothness(quality.smoothness)
+            .text(lang)
+            .to_owned(),
     }
 }
 
-fn source_item((index, source): (usize, &SourceOption)) -> SourceItemView {
-    let kind = match source.kind {
-        ShareSource::Screen => "Écran",
-        ShareSource::Window => "Fenêtre",
-    };
+fn source_item((index, source): (usize, &SourceOption), lang: Lang) -> SourceItemView {
+    let kind = ShareLabel::SourceKind(source.kind).text(lang);
     let process = source.process.as_deref().map(|name| format!(" · {name}"));
     let minimized = if source.minimized {
-        " · réduite : restaurez-la pour la montrer"
+        ShareLabel::Minimized.text(lang)
     } else {
         ""
     };
@@ -168,35 +145,38 @@ fn viewer(model: &AppModel, states: &dyn ServerStates) -> Option<ViewerView> {
         .iter()
         .find(|share| share.user_id == sharer && share.channel_id == channel);
     let name = nickname(state, sharer);
-    let title = match info.map(|share| share.source) {
-        Some(ShareSource::Window) => format!("Fenêtre de {name}"),
-        Some(ShareSource::Screen) | None => format!("Écran de {name}"),
-    };
+    let lang = model.lang();
+    let title = ShareText::SharedBy(info.map(|share| share.source), name.clone()).text(lang);
     let silent = info.is_some_and(|share| share.audio == ShareAudio::Silent);
     let place = model.share.viewer;
+    let status = if waiting {
+        Some(ShareLabel::RequestingImage)
+    } else {
+        silent.then_some(ShareLabel::Silent)
+    };
+    let fullscreen_button = if place.fullscreen() {
+        ShareLabel::ExitFullscreen
+    } else {
+        ShareLabel::Fullscreen
+    };
     Some(ViewerView {
         server,
         sharer,
         title,
         waiting,
-        status: if waiting {
-            Some("Demande de l'image…".to_owned())
-        } else {
-            silent.then(|| "Sans son".to_owned())
-        },
-        volume: slider(model, Slider::ShareVolume, "Volume du partage"),
+        status: status.map(|status| status.text(lang).to_owned()),
+        volume: slider(
+            model,
+            Slider::ShareVolume,
+            ShareLabel::VolumeSlider.text(lang),
+        ),
         place,
-        fullscreen_button: if place.fullscreen() {
-            "Quitter le plein écran"
-        } else {
-            "Plein écran"
-        }
-        .to_owned(),
+        fullscreen_button: fullscreen_button.text(lang).to_owned(),
         window_button: place == ViewerPlace::Panel,
-        window_title: format!("{name} — partage d'écran"),
+        window_title: ShareText::WindowTitle(name.clone()).text(lang),
         reminder: place
             .window_open()
-            .then(|| format!("Partage de {name} ouvert dans une fenêtre")),
+            .then(|| ShareText::OpenInWindow(name).text(lang)),
         window: model.prefs.viewer_window.clone(),
     })
 }
@@ -225,10 +205,10 @@ pub(super) fn items(
         .map(|share| {
             let mine = share.user_id == state.user_id();
             let label = if mine {
-                own_text(share.source).to_owned()
+                ShareLabel::Own(share.source).text(model.lang()).to_owned()
             } else {
                 let name = nickname(state, share.user_id);
-                format!("{name} partage {}", source_text(share.source))
+                ShareText::Sharing(name, share.source).text(model.lang())
             };
             ShareItemView {
                 sharer: share.user_id,

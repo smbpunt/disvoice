@@ -7,14 +7,14 @@ use std::path::Path;
 
 use disvoice_protocol::{AdminToken, ClientMessage, ErrorCode, Role};
 
-use super::super::audio_prefs::AudioPrefs;
+use super::super::audio_prefs::{AudioPrefs, AudioPrefsError};
 use super::super::command::{Command, Purpose};
-use super::super::describe;
 use super::super::field_text::FieldText;
-use super::super::panels::identity::{IdentityPanel, IdentityRequest, Outcome};
+use super::super::panels::identity::{IdentityPanel, IdentityRequest, Outcome, Reason};
 use super::super::panels::{Panel, TokenPanel};
 use super::super::states::ServerStates;
 use super::{AppModel, Slot};
+use crate::i18n::{ConnectionText, ErrorText, Lang, SettingsLabel, SettingsText, Translated};
 use crate::servers::{RequestError, ServerId};
 
 impl AppModel {
@@ -23,12 +23,16 @@ impl AppModel {
     pub(crate) fn loaded(
         &mut self,
         prefs: AudioPrefs,
-        prefs_error: Option<String>,
+        prefs_error: Option<AudioPrefsError>,
         public_key: String,
     ) {
         self.prefs = prefs;
         self.public_key = public_key;
-        self.notice = prefs_error.map(|error| format!("{error} : réglages par défaut"));
+        self.notice = prefs_error.map(|error| {
+            Translated::new(|lang| {
+                SettingsText::PrefsReset(ErrorText::AudioPrefs(&error).text(lang)).text(lang)
+            })
+        });
     }
 
     pub(super) fn path_chosen(&mut self, path: &Path) -> Vec<Command> {
@@ -70,15 +74,15 @@ impl AppModel {
 
     /// Fin d'un export ou d'un import ; onglet quitté entre-temps, un échec
     /// passe au bandeau d'information.
-    pub(crate) fn identity_finished(&mut self, outcome: Result<String, String>) {
+    pub(crate) fn identity_finished(&mut self, outcome: Result<Translated, Translated>) {
         let outcome = match outcome {
             Ok(done) => Outcome::Done(done),
-            Err(error) => Outcome::Failed(error),
+            Err(error) => Outcome::Failed(Reason::Said(error)),
         };
         match identity_page(self.panel.as_mut()) {
             Some(panel) => panel.finished(outcome),
             None => {
-                if let Outcome::Failed(error) = outcome {
+                if let Outcome::Failed(Reason::Said(error)) = outcome {
                     self.notice = Some(error);
                 }
             }
@@ -134,7 +138,9 @@ impl AppModel {
                 }]
             }
             Err(_) => {
-                panel.error = Some("Le jeton fait 32 caractères hexadécimaux".to_owned());
+                panel.error = Some(Translated::new(|lang| {
+                    SettingsLabel::TokenFormat.text(lang).to_owned()
+                }));
                 Vec::new()
             }
         }
@@ -143,18 +149,23 @@ impl AppModel {
     /// Refus du jeton.
     pub(super) fn token_failed(&mut self, error: &RequestError) {
         self.alerts.redeeming = None;
-        let text = match error {
+        let zone = self.zone;
+        let reason = |lang: Lang| match error {
             RequestError::Rejected(ErrorCode::InvalidAdminToken) => {
-                "Jeton invalide ou déjà utilisé".to_owned()
+                SettingsLabel::TokenRefused.text(lang).to_owned()
             }
-            other => describe::request_error(other, self.zone),
+            other => ConnectionText::Request(other.clone(), zone).text(lang),
         };
         match self.panel.as_mut() {
             Some(Panel::Token(panel)) => {
-                panel.error = Some(text);
+                panel.error = Some(Translated::new(reason));
                 panel.sent = false;
             }
-            Some(_) | None => self.notice = Some(format!("Jeton admin : {text}")),
+            Some(_) | None => {
+                let text =
+                    Translated::new(|lang| SettingsText::TokenFailed(reason(lang)).text(lang));
+                self.notice = Some(text);
+            }
         }
     }
 

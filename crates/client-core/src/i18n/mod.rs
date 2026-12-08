@@ -1,0 +1,126 @@
+//! Traduction de l'interface (F186 à F189) : langue affichée, choix de
+//! l'utilisateur et catalogues des textes, en français et en anglais.
+//!
+//! Chaque domaine a son type de message, dont les variantes portent leurs
+//! paramètres typés, et chaque langue sa fonction par domaine, dans son
+//! propre fichier (`fr/`, `en/`), avec un `match` exhaustif : une clé
+//! absente d'une langue empêche la construction. On demande un texte par
+//! `message.text(lang)`.
+//!
+//! Le bot, le MCP, `disvoice-cli`, les journaux et l'export de débogage ne
+//! passent pas par ici, ou demandent toujours le français (F189).
+
+#[cfg(feature = "share")]
+mod admin;
+#[cfg(feature = "share")]
+mod alerts;
+#[cfg(feature = "audio")]
+mod audio;
+#[cfg(feature = "share")]
+mod chat;
+#[cfg(feature = "share")]
+mod connection;
+mod en;
+#[cfg(feature = "share")]
+mod errors;
+#[cfg(feature = "share")]
+mod format;
+mod fr;
+mod input;
+#[cfg(feature = "share")]
+mod servers;
+#[cfg(feature = "share")]
+mod settings;
+#[cfg(feature = "share")]
+mod share;
+mod translated;
+#[cfg(feature = "share")]
+mod voice;
+
+#[cfg(test)]
+mod tests;
+
+use serde::{Deserialize, Serialize};
+
+#[cfg(feature = "share")]
+pub use admin::{AdminAction, AdminLabel, AdminText};
+#[cfg(feature = "share")]
+pub use alerts::AlertText;
+#[cfg(feature = "audio")]
+pub use audio::AudioLabel;
+#[cfg(feature = "share")]
+pub use chat::ChatText;
+#[cfg(feature = "share")]
+pub use connection::ConnectionText;
+#[cfg(feature = "share")]
+pub(crate) use errors::ErrorText;
+#[cfg(feature = "share")]
+pub use format::FormatText;
+#[cfg(feature = "share")]
+pub(crate) use format::percent;
+pub use input::{InputLabel, InputText, NamedKey};
+#[cfg(feature = "share")]
+pub use servers::{ServersLabel, ServersText};
+#[cfg(feature = "share")]
+pub use settings::{SavedFile, SettingsLabel, SettingsText};
+#[cfg(feature = "share")]
+pub use share::{ShareLabel, ShareText};
+pub use translated::Translated;
+#[cfg(feature = "share")]
+pub use voice::{VoiceLabel, VoiceText};
+
+/// Langue de l'interface.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Lang {
+    /// Français.
+    Fr,
+    /// Anglais.
+    En,
+}
+
+impl Lang {
+    /// Langue de l'interface pour la langue du système, donnée comme la
+    /// rend le système (BCP 47 : `fr-FR` ; POSIX : `fr_CA.UTF-8`) : le
+    /// français pour toute variante du français, l'anglais pour tout le
+    /// reste, chaîne vide comprise (F186).
+    pub fn from_locale(locale: &str) -> Self {
+        let primary = locale
+            .split(['-', '_', '.', '@'])
+            .next()
+            .unwrap_or_default()
+            .trim();
+        if primary.eq_ignore_ascii_case("fr") {
+            Self::Fr
+        } else {
+            Self::En
+        }
+    }
+}
+
+/// Langue choisie dans les réglages (F186), gardée dans `interface.json`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LanguageChoice {
+    /// Celle du système (par défaut).
+    #[default]
+    System,
+    /// Français.
+    Fr,
+    /// Anglais.
+    En,
+}
+
+impl LanguageChoice {
+    /// Tous les choix, dans l'ordre d'affichage.
+    pub const ALL: [Self; 3] = [Self::System, Self::Fr, Self::En];
+
+    /// Langue affichée pour ce choix, `system` étant la langue du système
+    /// déjà résolue par [`Lang::from_locale`].
+    pub fn resolve(self, system: Lang) -> Lang {
+        match self {
+            Self::System => system,
+            Self::Fr => Lang::Fr,
+            Self::En => Lang::En,
+        }
+    }
+}

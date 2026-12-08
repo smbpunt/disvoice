@@ -20,6 +20,7 @@ mod focus;
 mod form;
 mod home;
 mod intent;
+mod interface_prefs;
 mod log_view;
 mod modal;
 mod model;
@@ -33,6 +34,7 @@ mod view;
 mod viewer_window;
 
 pub use about::{AboutInfo, BuildInfo, SystemInfo};
+pub(crate) use audio_prefs::AudioPrefsError;
 pub use audio_prefs::Disclosure;
 /// Identifiants et valeurs du protocole présents dans les écrans.
 pub use disvoice_protocol::{
@@ -46,6 +48,8 @@ pub use intent::{
     Moderation, ModifierKey, Modifiers, SettingsTab, ShareIntent, ShortcutAction, ShortcutLine,
     Slider, Step,
 };
+pub(crate) use interface_prefs::InterfacePrefsError;
+pub use interface_prefs::{Appearance, ThemeChoice};
 pub use log_view::{LogLevel, LogLine};
 pub use model::share_viewer::{ViewerOrigin, ViewerPlace};
 pub use runtime::{
@@ -55,15 +59,15 @@ pub use text_field::TextField;
 pub use time::TimeZoneChoice;
 pub use view::{
     AboutView, AddServerView, AdminCategoryView, AdminChannelView, AdminMemberView, AdminView,
-    AppView, AudioView, BanOption, BanView, ChannelGroup, ChannelItem, ChannelKindView,
-    ChannelSettingView, ChatView, ComposerView, ConnectionBadge, ControlsView, DeviceOption,
-    DevicesView, ExportStatus, ExportView, FieldView, FingerprintView, HistoryView, HomeCardView,
-    HomeView, IconTone, IdentityView, LevelView, LogsView, MainView, MessageView, MicTestView,
-    ModalView, ModerationAction, ModerationView, OfflineView, ParentOption, ParticipantIcon,
-    ParticipantView, PasswordView, PickerStageView, PickerView, PushToTalkView, ReadingView,
-    RemoveServerView, RoleChange, SendingView, ServerItem, ServerMenuItem, ServerView,
-    SettingsView, ShareButtonView, ShareItemView, ShareView, ShortcutRowView, ShortcutsView,
-    SliderView, SourceItemView, SuggestionView, TextSegment, TokenView, UserCardView, ViewerView,
-    VoiceBarView, VoiceIcon, VoiceLinkView,
+    AppView, AppearanceOption, AppearanceView, AudioView, BanOption, BanView, ChannelGroup,
+    ChannelItem, ChannelKindView, ChannelSettingView, ChatView, ComposerView, ConnectionBadge,
+    ControlsView, DeviceOption, DevicesView, ExportStatus, ExportView, FieldView, FingerprintView,
+    HistoryView, HomeCardView, HomeView, IconTone, IdentityView, LevelView, LogsView, MainView,
+    MessageView, MicTestView, ModalView, ModerationAction, ModerationView, OfflineView,
+    ParentOption, ParticipantIcon, ParticipantView, PasswordView, PickerStageView, PickerView,
+    PushToTalkView, ReadingView, RemoveServerView, RoleChange, SendingView, ServerItem,
+    ServerMenuItem, ServerView, SettingsView, ShareButtonView, ShareItemView, ShareView,
+    ShortcutRowView, ShortcutsView, SliderView, SourceItemView, SuggestionView, TextSegment,
+    TokenView, UserCardView, ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView,
 };
 pub use viewer_window::{Screen, ScreenRect, WindowPlacement, viewer_window_placement};
