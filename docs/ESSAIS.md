@@ -604,6 +604,24 @@ Rien n'est fait.
 | T51.9 | Serveur avec catégories, salons hors catégorie et catégorie vide : rien ne manque. | |
 | T51.10 | Fenêtre étroite : le centre reste utilisable. | |
 
+### T52 — partage dans la vue d'appel
+
+Rien n'est fait.
+
+| N° | Essai | Résultat |
+| --- | --- | --- |
+| T52.1 | Regarder un partage : l'image est au centre de la vue d'appel, avatars en petit au-dessus, colonne des membres présente ; comparer à la maquette, en clair et en sombre. | |
+| T52.2 | Redimensionner la fenêtre, faire défiler les petits avatars : l'image suit sa place, sans traîner ni déborder. | |
+| T52.3 | Partage animé regardé pendant une minute : fenêtre fluide, processeur du client comparé à la V1.3 (panneau de droite). | |
+| T52.4 | Menu du serveur et infobulles par-dessus l'image, sur macOS et Windows. | |
+| T52.5 | Ouvrir une fiche depuis un petit avatar, les réglages, une fenêtre bloquante : la place de l'image est vide, l'image revient à la fermeture. | |
+| T52.6 | Ouvrir un chat, aller à l'accueil : le son du partage continue, la barre d'appel dit « Vous regardez le partage de … » ; « Revenir à l'appel » remontre l'image tout de suite. | |
+| T52.7 | Vue d'appel → « Ouvrir dans une fenêtre » → plein écran → Échap → « Ramener » ; puis « Ramener » depuis l'accueil et depuis un chat : la vue d'appel revient avec l'image. | |
+| T52.8 | Fermer la fenêtre à part par le système : le partage revient dans la vue d'appel. | |
+| T52.9 | Celui qui partage arrête ou quitte ; être déplacé par un admin ; quitter le vocal : les avatars reviennent en grand. | |
+| T52.10 | Windows : pas de clignotement gênant quand l'image revient. | |
+| T52.11 | Fenêtre très basse ou très étroite pendant un partage. | |
+
 ### Choix à valider (V1.4)
 
 Décisions marquées « à valider par Bastien » dans [DECISIONS.md](DECISIONS.md), section « V1.4 — choix du cadrage ». Répondre « gardé » ou « à changer » pour chacune. Rien n'est validé.
@@ -659,3 +677,7 @@ Décisions marquées « à valider par Bastien » dans [DECISIONS.md](DECISIONS.
 - **T51** — Le chat du salon vocal n'est pas marqué lu tant que la vue d'appel le cache. Réponse :
 - **T51** — Colonne des membres cachée pendant qu'un partage est regardé à droite. Réponse :
 - **T51** — Participants listés sous chaque salon vocal ; pas de nombre sur un salon vocal vide. Réponse :
+- **T52** — La place de l'image reste vide sous une fenêtre, les réglages ou une fiche. Réponse :
+- **T52** — « Regarder » et « Ramener » ramènent la vue d'appel à l'écran, même depuis l'accueil ou un chat. Réponse :
+- **T52** — Hors de la vue d'appel, le partage continue sans image et reste décodé. Réponse :
+- **T52** — La colonne des membres reste pendant un partage. Réponse :
