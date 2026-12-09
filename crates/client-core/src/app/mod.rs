@@ -55,6 +55,8 @@ pub use disvoice_protocol::{
 /// Droit de partager l'écran d'un canal (F119) et coupure par un admin
 /// (F108), présents dans les actions.
 pub use disvoice_protocol::{ServerMute, SharePolicy};
+/// Messages épinglés (F217, F218).
+pub use intent::PinIntent;
 pub use intent::{
     AdminIntent, AdminTab, AdminTarget, BanChoice, Field, Intent, KeyPress, LogLevelFilter,
     Moderation, ModifierKey, Modifiers, SettingsTab, ShareIntent, ShortcutAction, ShortcutLine,
@@ -98,5 +100,10 @@ pub use view::{
 };
 /// Texte d'un message mis en forme (F190 à F202).
 pub use view::{Emphasis, Look, NumberedLine, RichBlock, RichLine, RichText, Run};
+/// Épinglés et colonne de droite (F183, F217 à F219).
+pub use view::{
+    ExcerptLook, ExcerptPart, MessagePinView, PinActionView, PinItemView, PinsBody, PinsView,
+    SideView,
+};
 pub use view::{FolderView, LibraryCard, LibraryView, RenamingView};
 pub use viewer_window::{Screen, ScreenRect, WindowPlacement, viewer_window_placement};

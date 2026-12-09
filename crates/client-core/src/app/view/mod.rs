@@ -8,6 +8,7 @@ mod call;
 mod call_types;
 mod channels;
 mod chat;
+mod excerpt;
 mod home;
 mod home_busy;
 mod home_calm;
@@ -20,6 +21,7 @@ mod moderation;
 mod navigation;
 mod panel_types;
 mod panels;
+mod pins;
 mod rich;
 mod server;
 mod server_items;
@@ -27,6 +29,7 @@ mod server_types;
 mod share;
 mod share_types;
 mod shortcuts;
+mod side;
 mod types;
 mod voice;
 mod voice_types;
@@ -34,6 +37,8 @@ mod voice_types;
 pub use about::{AboutView, ExportStatus, ExportView, LogsView};
 pub use appearance::{AppearanceOption, AppearanceView};
 pub use call_types::{CallShareView, CallView, MemberView, MembersView, ShareStage};
+/// Épinglés et colonne de droite (F183, F217 à F219).
+pub use excerpt::{ExcerptLook, ExcerptPart};
 pub use home_types::{
     BusyHomeView, CalmHomeView, CardVoiceView, FigureView, HomeCardView, HomeFigure, HomePage,
     HomeView, LiveRoomView, MentionEntryView, MentionMessageView, ServerChipView,
@@ -49,6 +54,7 @@ pub use panel_types::{
     ChannelSettingView, DeviceOption, DevicesView, IdentityView, LevelView, MicTestView,
     ParentOption, PushToTalkView, RoleChange, SettingsView, SliderView, TokenView, UserCardView,
 };
+pub use pins::{MessagePinView, PinActionView, PinItemView, PinsBody, PinsView};
 pub use rich::{Emphasis, Look, NumberedLine, RichBlock, RichLine, RichText, Run};
 pub use server_types::{
     CenterView, ChannelGroup, ChannelItem, ChannelKindView, ChatCall, ServerMenuItem, ServerView,
@@ -58,6 +64,7 @@ pub use share_types::{
     SourceItemView, ViewerView,
 };
 pub use shortcuts::{ShortcutRowView, ShortcutsView};
+pub use side::SideView;
 pub use types::{
     AppView, ChatView, ComposerView, ConnectionBadge, ControlsView, FieldView, HistoryView,
     MainView, MessageView, OfflineView, ParticipantView, ServerItem, SuggestionView,

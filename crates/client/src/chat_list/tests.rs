@@ -1,4 +1,4 @@
-use disvoice_client_core::app::{MessageId, RichText};
+use disvoice_client_core::app::{MessageId, MessagePinView, RichText};
 
 use super::place::top_after;
 use super::*;
@@ -17,6 +17,7 @@ fn message(id: u64, body: &str) -> MessageView {
         can_delete: false,
         editing: false,
         focused: false,
+        pin: MessagePinView::default(),
     }
 }
 

@@ -24,12 +24,14 @@ mod library;
 mod mentions;
 mod moderation;
 mod navigation;
+pub(crate) mod pins;
 mod servers;
 mod settings;
 pub(crate) mod share;
 mod share_events;
 pub(crate) mod share_viewer;
 mod shortcuts;
+mod side;
 mod slot;
 mod voice;
 
@@ -149,6 +151,8 @@ pub(crate) struct AppModel {
     /// Fil du canal affiché : en bas ou non, message visé par un saut
     /// (F214, F35).
     pub(crate) thread: Thread,
+    /// Colonne de droite, membres ou épinglés, et suivi des épinglés.
+    pub(crate) side: side::SideColumn,
 }
 
 impl AppModel {
@@ -191,6 +195,7 @@ impl AppModel {
             shelf: library::Shelf::default(),
             bodies: bodies::Bodies::default(),
             thread: Thread::default(),
+            side: side::SideColumn::default(),
         }
     }
 
@@ -345,6 +350,7 @@ impl AppModel {
             Intent::JoinFromHome(id, channel) => self.join_from_home(id, channel, states),
             Intent::ShowAllMentions => self.show_all_mentions(),
             Intent::Library(action) => self.library_intent(action),
+            Intent::Pins(action) => self.pins_intent(action, states),
         }
     }
 

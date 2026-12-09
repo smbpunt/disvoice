@@ -53,6 +53,7 @@ pub(super) fn view(
             .collect(),
         back_to_latest: !model.thread.sees_latest(state.window_place(channel_id)),
         scroll: model.thread.order(),
+        pins_open: model.side.shown.pins().is_some(),
         composer: composer_view(model, slot, channel.name.as_str(), state, place),
     })
 }
@@ -101,6 +102,7 @@ fn message_view(
         can_delete: own || state.role() == Role::Admin,
         editing: model.composer.editing() == Some(message.id),
         focused: model.thread.focused() == Some(message.id),
+        pin: super::pins::message_pin(model, state, place, message),
     }
 }
 
