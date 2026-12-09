@@ -113,7 +113,7 @@ fn a_kick_then_reconnection_shows_the_voice_chat_read() {
 
 /// Déplacé dans « jeux » par un admin : session vocale rouverte, comme
 /// la rapporte le gestionnaire.
-fn moved_to_jeux(harness: &mut Harness) -> Vec<Command> {
+pub(super) fn moved_to_jeux(harness: &mut Harness) -> Vec<Command> {
     harness.states.voice = Some((SERVER, channel(JEUX)));
     let moved = ServerMessage::VoiceMoved {
         channel_id: channel(JEUX),

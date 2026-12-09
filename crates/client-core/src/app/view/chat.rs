@@ -9,12 +9,21 @@ use disvoice_protocol::{ChannelId, ChatMessage, MAX_MESSAGE_CHARS, Role, UserId}
 
 use super::super::model::{AppModel, Slot, candidates, mentions_me};
 use super::channels::kind;
-use super::{ChatView, ComposerView, FieldView, HistoryView, MessageView, field_view, mentions};
+use super::{
+    ChatCall, ChatView, ComposerView, FieldView, HistoryView, MessageView, field_view, mentions,
+};
 use crate::i18n::ChatText;
+use crate::servers::ServerId;
 use crate::state::ServerState;
 
-/// Chat du canal affiché sur ce serveur.
-pub(super) fn view(model: &AppModel, slot: &Slot, state: &ServerState) -> Option<ChatView> {
+/// Chat du canal affiché sur ce serveur ; `voice` est le vocal actif,
+/// tous serveurs confondus (F07).
+pub(super) fn view(
+    model: &AppModel,
+    slot: &Slot,
+    state: &ServerState,
+    voice: Option<(ServerId, ChannelId)>,
+) -> Option<ChatView> {
     let channel_id = slot.channel?;
     let channel = state
         .channels()
@@ -32,6 +41,7 @@ pub(super) fn view(model: &AppModel, slot: &Slot, state: &ServerState) -> Option
         id: channel_id,
         title: channel.name.to_string(),
         kind: kind(&channel.kind),
+        call: ChatCall::of((slot.id, channel_id), voice),
         history,
         messages: state
             .messages(channel_id)

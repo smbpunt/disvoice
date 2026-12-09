@@ -84,6 +84,7 @@ impl AppModel {
                 .map(|(_, shared)| shared.clone());
             return CenterView::Call(call::view(state, channel, shared, self.lang()));
         }
-        chat::view(self, slot, state).map_or(CenterView::NoChannel, CenterView::Chat)
+        chat::view(self, slot, state, states.active_voice())
+            .map_or(CenterView::NoChannel, CenterView::Chat)
     }
 }

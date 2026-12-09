@@ -3,14 +3,16 @@
 //! rejoindre (F06, F11).
 
 use disvoice_client_core::app::{ChannelKindView, ChatView, HistoryView, Intent, ServerView};
-use disvoice_client_core::i18n::ChatText;
+use disvoice_client_core::i18n::{ChatText, VoiceLabel};
 use gpui::{
     App, Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, div,
 };
 
+use super::controls::accent_button;
 use super::widgets::link;
 use super::{Ctx, composer, message};
+use crate::icons;
 
 /// Colonne du chat.
 pub(crate) fn render(server: &ServerView, ctx: &Ctx, cx: &App) -> impl IntoElement {
@@ -50,20 +52,44 @@ fn header(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
         .px(t.space.x3l)
         .border_b(t.size.border)
         .border_color(t.color.divider)
-        .child(div().text_color(t.color.faint).child(icon))
+        .child(div().flex_none().text_color(t.color.faint).child(icon))
+        // Place prise dans l'ordre : le bouton « Revenir à l'appel » garde
+        // sa taille, le nom prend la sienne, la note (sans base, `flex_1`)
+        // n'a que le reste et cède la première ; le nom ne se tronque que
+        // quand la note a disparu. La note vide pousse aussi le bouton à
+        // droite.
         .child(
             div()
+                .min_w_0()
+                .truncate()
                 .text_size(t.text.lg)
                 .font_weight(t.weight.semibold)
                 .text_color(t.color.text)
                 .child(SharedString::from(chat.title.clone())),
         )
-        .children(note.map(|note| {
+        .child(
             div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
                 .text_size(t.text.sm)
                 .text_color(t.color.muted)
-                .child(note)
-        }))
+                .children(note),
+        )
+        .children(back_to_call(chat, ctx))
+}
+
+/// « Revenir à l'appel » (R7), icône et texte, à droite de l'en-tête :
+/// seulement sur le chat du salon vocal où l'on est.
+fn back_to_call(chat: &ChatView, ctx: &Ctx) -> Option<impl IntoElement> {
+    let intent = chat.call.back_to_call()?;
+    Some(accent_button(
+        "chat-back-to-call",
+        icons::PHONE,
+        VoiceLabel::BackToCall.text(ctx.lang),
+        intent,
+        ctx,
+    ))
 }
 
 fn messages(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {

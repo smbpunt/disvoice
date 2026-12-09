@@ -56,7 +56,7 @@ pub(crate) fn button(
 }
 
 /// Clic, curseur et survol d'un bouton ; inactif sans gestionnaire.
-fn clickable(
+pub(crate) fn clickable(
     base: Stateful<Div>,
     on_click: Option<impl Fn(&ClickEvent, &mut Window, &mut App) + 'static>,
     t: &Theme,

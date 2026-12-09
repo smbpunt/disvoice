@@ -49,7 +49,7 @@ pub use panel_types::{
     ParentOption, PushToTalkView, RoleChange, SettingsView, SliderView, TokenView, UserCardView,
 };
 pub use server_types::{
-    CenterView, ChannelGroup, ChannelItem, ChannelKindView, ServerMenuItem, ServerView,
+    CenterView, ChannelGroup, ChannelItem, ChannelKindView, ChatCall, ServerMenuItem, ServerView,
 };
 pub use share_types::{
     PickerStageView, PickerView, SendingView, ShareButtonView, ShareItemView, ShareView,

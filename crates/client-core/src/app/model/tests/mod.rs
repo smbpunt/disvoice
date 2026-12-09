@@ -7,6 +7,7 @@ mod alert_cues;
 mod alert_memory;
 mod alerts;
 mod call;
+mod call_chat;
 mod call_follow;
 mod chat;
 mod home;

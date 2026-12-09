@@ -124,6 +124,39 @@ pub enum ChannelKindView {
     Voice,
 }
 
+/// Le chat affiché par rapport à l'appel (R7) : celui du salon vocal où
+/// l'on est a, dans son en-tête, un bouton qui ramène à la vue d'appel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChatCall {
+    /// Chat d'un salon texte, ou d'un salon vocal où l'on n'est pas.
+    Outside,
+    /// Chat du salon vocal où l'on est, appel établi ou en cours de
+    /// connexion : la vue d'appel est cachée, pas coupée (F184).
+    InCall,
+}
+
+impl ChatCall {
+    /// Place du chat `shown` (serveur et canal) quand le vocal actif, tous
+    /// serveurs confondus, est `voice` (F07) : l'appel commence dès la
+    /// demande pour rejoindre, connexion comprise.
+    pub(crate) fn of(shown: (ServerId, ChannelId), voice: Option<(ServerId, ChannelId)>) -> Self {
+        if voice == Some(shown) {
+            ChatCall::InCall
+        } else {
+            ChatCall::Outside
+        }
+    }
+
+    /// Action du bouton de l'en-tête : revenir à la vue d'appel, comme le
+    /// salon de la barre d'appel (F166) ; aucun bouton hors de l'appel.
+    pub fn back_to_call(self) -> Option<Intent> {
+        match self {
+            ChatCall::InCall => Some(Intent::OpenCall),
+            ChatCall::Outside => None,
+        }
+    }
+}
+
 /// Canal de la liste.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChannelItem {
@@ -151,4 +184,37 @@ pub struct ChannelItem {
     /// Action d'un clic sur le canal : afficher un canal texte, rejoindre
     /// un canal vocal.
     pub action: Intent,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const A: ServerId = ServerId(1);
+    const B: ServerId = ServerId(2);
+
+    fn channel(id: u64) -> ChannelId {
+        ChannelId::new(id).expect("canal")
+    }
+
+    /// R7 : seul le chat du salon vocal où l'on est est « dans l'appel » ;
+    /// pas un autre canal du même serveur (salon texte ou autre salon
+    /// vocal), ni le même canal d'un autre serveur, ni rien hors appel.
+    #[test]
+    fn only_the_joined_voice_channel_chat_is_in_the_call() {
+        let voice = Some((A, channel(2)));
+        assert_eq!(ChatCall::of((A, channel(2)), voice), ChatCall::InCall);
+        assert_eq!(ChatCall::of((A, channel(1)), voice), ChatCall::Outside);
+        assert_eq!(ChatCall::of((A, channel(5)), voice), ChatCall::Outside);
+        assert_eq!(ChatCall::of((B, channel(2)), voice), ChatCall::Outside);
+        assert_eq!(ChatCall::of((A, channel(2)), None), ChatCall::Outside);
+    }
+
+    /// R7 : le bouton ramène à la vue d'appel comme la barre d'appel ;
+    /// hors de l'appel, pas de bouton.
+    #[test]
+    fn back_to_call_opens_the_call_only_in_the_call() {
+        assert_eq!(ChatCall::InCall.back_to_call(), Some(Intent::OpenCall));
+        assert_eq!(ChatCall::Outside.back_to_call(), None);
+    }
 }

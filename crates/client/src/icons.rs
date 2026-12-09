@@ -32,11 +32,13 @@ pub(crate) const ELLIPSIS: &str = "icons/ellipsis.svg";
 pub(crate) const FOLDER_PLUS: &str = "icons/folder-plus.svg";
 /// Chat du salon vocal, ouvert depuis la vue d'appel (F184).
 pub(crate) const MESSAGE_SQUARE: &str = "icons/message-square.svg";
+/// Retour à la vue d'appel depuis le chat du salon vocal (R7).
+pub(crate) const PHONE: &str = "icons/phone.svg";
 /// Engrenage de la page de réglages (F61, R2).
 pub(crate) const SETTINGS: &str = "icons/settings.svg";
 
 /// Fichiers embarqués, par chemin.
-const EMBEDDED: [(&str, &[u8]); 15] = [
+const EMBEDDED: [(&str, &[u8]); 16] = [
     (MIC, include_bytes!("../assets/icons/mic.svg")),
     (MIC_OFF, include_bytes!("../assets/icons/mic-off.svg")),
     (HEADPHONES, include_bytes!("../assets/icons/headphones.svg")),
@@ -72,6 +74,7 @@ const EMBEDDED: [(&str, &[u8]); 15] = [
         MESSAGE_SQUARE,
         include_bytes!("../assets/icons/message-square.svg"),
     ),
+    (PHONE, include_bytes!("../assets/icons/phone.svg")),
     (SETTINGS, include_bytes!("../assets/icons/settings.svg")),
 ];
 
@@ -128,6 +131,7 @@ mod tests {
             ELLIPSIS,
             FOLDER_PLUS,
             MESSAGE_SQUARE,
+            PHONE,
             SETTINGS,
         ];
         let icons: Vec<&str> = ALL

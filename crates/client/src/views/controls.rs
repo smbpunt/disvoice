@@ -12,7 +12,7 @@ use gpui::{
 };
 
 use super::Ctx;
-use super::widgets::icon_button;
+use super::widgets::{clickable, icon_button};
 use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
@@ -44,14 +44,7 @@ pub(crate) fn chip(
         .text_size(t.text.sm)
         .font_weight(t.weight.medium)
         .child(label.into());
-    let (hover, disabled) = (t.opacity.hover, t.opacity.disabled);
-    match on_click {
-        Some(handler) => base
-            .cursor_pointer()
-            .hover(move |style| style.opacity(hover))
-            .on_click(handler),
-        None => base.opacity(disabled),
-    }
+    clickable(base, on_click, t)
 }
 
 /// Puce d'une action risquée (raccrocher, supprimer).
@@ -228,6 +221,38 @@ pub(crate) fn square_button(
         }
         None => base,
     }
+}
+
+/// Bouton icône et texte teinté de l'accent, comme le salon vocal où l'on
+/// est dans la colonne des salons : il se détache du panneau en clair
+/// comme en sombre (R7). Il garde sa taille quand la place manque.
+pub(crate) fn accent_button(
+    id: impl Into<ElementId>,
+    icon: &'static str,
+    label: &str,
+    intent: Intent,
+    ctx: &Ctx,
+) -> Stateful<Div> {
+    let t = ctx.theme;
+    let c = &t.color;
+    let base = div()
+        .id(id.into())
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(t.space.sm)
+        .px(t.space.lg)
+        .py(t.space.sm)
+        .rounded(t.radius.lg)
+        .border(t.size.border)
+        .border_color(c.accent)
+        .bg(c.accent_soft)
+        .text_color(c.accent_ink)
+        .text_size(t.text.sm)
+        .font_weight(t.weight.semibold)
+        .child(svg().path(icon).size(t.size.icon).text_color(c.accent_ink))
+        .child(SharedString::from(label.to_owned()));
+    clickable(base, Some(ctx.intents.on_click(intent)), t)
 }
 
 /// Engrenage de la barre du haut : ouvre la page de réglages (F61, F164).

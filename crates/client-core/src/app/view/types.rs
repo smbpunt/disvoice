@@ -5,7 +5,7 @@ use disvoice_protocol::{ChannelId, MessageId, UserId};
 
 use super::super::intent::{Field, Intent};
 use super::modal_types::ModalView;
-use super::server_types::{ChannelKindView, ServerView};
+use super::server_types::{ChannelKindView, ChatCall, ServerView};
 use super::voice_types::{CallStatus, ParticipantIcon, VoiceIcon};
 use crate::app::interface_prefs::Appearance;
 use crate::app::monogram::Monogram;
@@ -203,6 +203,8 @@ pub struct ChatView {
     pub title: String,
     /// Texte ou vocal.
     pub kind: ChannelKindView,
+    /// Chat du salon vocal où l'on est, ou non (R7).
+    pub call: ChatCall,
     /// Historique plus ancien (F32).
     pub history: HistoryView,
     /// Messages chargés, du plus ancien au plus récent.
