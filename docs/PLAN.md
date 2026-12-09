@@ -40,7 +40,7 @@ La V1.4 reste en attente des essais à la main de Bastien (section suivante) : l
 
 ### Reprise — état au 09/12/2026
 
-Étapes 37 à 39 terminées : T56 à T61 sont faits et sur `main` (prototypes sur `proto/v1.5`, non fusionnée). Étape 40 lancée : T62 (serveur : réactions et épinglés) sur `v1.5/t62` et T63 (client : saisie à plusieurs lignes et barre d'outils) sur `v1.5/t63`. Rien d'autre n'est commencé.
+Étapes 37 à 39 terminées, et T62 (étape 40) : T56 à T62 sont faits et sur `main` (prototypes sur `proto/v1.5`, non fusionnée). T63 (client : saisie à plusieurs lignes et barre d'outils) est en relecture sur `v1.5/t63`, pas encore fusionné. T64 (serveur : recherche) est lancé sur `v1.5/t64` ; T65 attend T63 (mêmes fichiers du client).
 
 ### Architecture V1.5
 
@@ -115,13 +115,6 @@ Ceux de la V1.2, de la V1.3 et de la V1.4 s'appliquent, avec `SPEC-V1.5.md` comm
 T56 et T57 sont faits : voir [HISTORIQUE.md](HISTORIQUE.md).
 
 ### Étape 40 — Réactions et épinglés côté serveur, saisie côté client (2 agents)
-
-- [ ] **T62** — Serveur : réactions et épinglés. F207 à F210, F217 à F219 (côté serveur).
-  - **Fichiers** : `crates/server/` : migration `0007`, `chat/reactions/`, `chat/pins/`, `chat/store.rs` (réactions et épingle jointes aux pages), `rights.rs`, `hub/` ; `docs/PROTOCOL.md` (état d'implémentation).
-  - **Contenu** : `add_reaction`, `remove_reaction`, `clear_reaction`, `fetch_reactors`, leurs diffusions et `reaction_limit_reached` ; réactions jointes à `history` ; `pin_message`, `unpin_message`, `fetch_pins`, leurs diffusions et `pin_limit_reached` ; `ChatMessage.pin` ; suppression en cascade.
-  - **Tests** (vrai serveur) : ajouter, retirer, ajouter deux fois ; sixième emoji refusé, cinquième accepté, pastille existante acceptée à 5, place rendue quand un emoji n'a plus personne (`count` à 0) ; deux teintes du même emoji comptées pour deux ; deux sixièmes en même temps : un seul passe ; `clear_reaction` par un admin (tous retirés, `reaction_cleared` reçu) et par un membre (refusé) ; `fetch_reactors` : 3 personnes, 51 personnes (50 rendues, `total` à 51), emoji absent ; ordre des emojis dans `history` ; réaction sur un message illisible (`not_found`) et par un invité (`forbidden`) ; diffusion filtrée par le plancher ; 50ᵉ épinglé accepté, 51ᵉ refusé ; épingler deux fois ; `unpin_message` ; épinglé supprimé ; liste filtrée par le plancher et paginée ; épingler par un membre.
-  - **Refusé si** : une limite vérifiée hors de la transaction qui écrit ; un test de limite qui ne tente pas le cas juste au-dessus et juste en dessous.
-  - **Dépend de** : T59, T60 (mêmes fichiers du hub).
 
 - [ ] **T63** — Client : saisie à plusieurs lignes, barre d'outils, raccourcis. F195 à F197, F200 (barre absente).
   - **Fichiers** : `client-core/src/app/text_field.rs` et ses tests, `app/composer.rs`, `app/composer/format.rs` (nouveau), `app/intent.rs`, `i18n/formatting.rs` ; `crates/client/src/text_input/`, `views/composer.rs`, `keys.rs`, icônes Lucide de la barre.
