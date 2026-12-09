@@ -772,3 +772,20 @@ Deux clients (alice admin, bob membre) sur un serveur local, un canal avec des m
 | T61.6 | Défilement : lire plus haut dans un fil long, puis faire basculer la mise en forme, modifier le message du haut, révéler un spoiler : le fil ne saute pas. Un message qui arrive quand on est en bas fait suivre le fil ; quand on lit plus haut, non. | |
 | T61.7 | « Charger plus ancien » : la lecture reste sur le message qu'on lisait (il remonte seulement de la hauteur de la ligne). | |
 | T61.8 | `@bob` dans du code n'est pas mis en évidence ; hors du code, si. | |
+
+### T63 — saisie à plusieurs lignes et barre d'outils
+
+Seule une capture en clair de la barre au-dessus du champ vide a été regardée ; rien d'autre n'est vu à l'écran.
+
+| N° | Essai | Revu |
+| --- | --- | --- |
+| T63.1 | Écrire une phrase plus large que le champ : elle se replie au mot. Maj+Entrée ajoute une ligne et le champ grandit ; Entrée envoie le message sur plusieurs lignes. | |
+| T63.2 | À la 9ᵉ ligne, le champ défile et le curseur reste visible ; la molette fait défiler le champ. | |
+| T63.3 | Flèches ↑ / ↓ entre lignes repliées et lignes écrites : la colonne est gardée. Maj+↑ / ↓ sélectionnent. Clic et glisser sur plusieurs lignes. | |
+| T63.4 | Coller un texte venu de Windows (fins de ligne `\r\n`) : pas de caractère parasite. Accent mort au milieu d'un texte sur plusieurs lignes : le soulignement provisoire est au bon endroit. | |
+| T63.5 | Barre : un bouton sur une sélection, puis un second clic qui l'enlève. Sans sélection, au milieu d'un mot : la paire s'insère, le second clic l'enlève. Gras sur deux lignes de liste : la liste reste une liste. Le focus reste dans le champ. | |
+| T63.6 | ⌘B / ⌘I (Ctrl sous Windows) dans la zone d'écriture ; sans effet dans les autres champs. | |
+| T63.7 | `@` au début de la 2ᵉ ligne ouvre la liste des pseudos ; ↑ / ↓ la parcourent, Entrée complète. | |
+| T63.8 | Canal sans mise en forme : pas de barre, ⌘B sans effet. Modification d'un message : la barre marche. | |
+| T63.9 | Thème sombre : barre, sélection, curseur. Dessin des sept icônes (comparer à Lucide) ; `eye-off` pour le spoiler : dire si cela convient. | |
+

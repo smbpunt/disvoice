@@ -40,7 +40,7 @@ La V1.4 reste en attente des essais à la main de Bastien (section suivante) : l
 
 ### Reprise — état au 09/12/2026
 
-Étapes 37 à 39 terminées, et T62 (étape 40) : T56 à T62 sont faits et sur `main` (prototypes sur `proto/v1.5`, non fusionnée). T63 (client : saisie à plusieurs lignes et barre d'outils) est en relecture sur `v1.5/t63`, pas encore fusionné. T64 (serveur : recherche) est lancé sur `v1.5/t64` ; T65 attend T63 (mêmes fichiers du client).
+Étapes 37 à 40 terminées : T56 à T63 sont faits et sur `main` (prototypes sur `proto/v1.5`, non fusionnée). T64 (serveur : recherche) est en cours sur `v1.5/t64`, pas encore relu ni fusionné. T65 (client : saut dans le fil) est à lancer.
 
 ### Architecture V1.5
 
@@ -114,14 +114,7 @@ Ceux de la V1.2, de la V1.3 et de la V1.4 s'appliquent, avec `SPEC-V1.5.md` comm
 
 T56 et T57 sont faits : voir [HISTORIQUE.md](HISTORIQUE.md).
 
-### Étape 40 — Réactions et épinglés côté serveur, saisie côté client (2 agents)
-
-- [ ] **T63** — Client : saisie à plusieurs lignes, barre d'outils, raccourcis. F195 à F197, F200 (barre absente).
-  - **Fichiers** : `client-core/src/app/text_field.rs` et ses tests, `app/composer.rs`, `app/composer/format.rs` (nouveau), `app/intent.rs`, `i18n/formatting.rs` ; `crates/client/src/text_input/`, `views/composer.rs`, `keys.rs`, icônes Lucide de la barre.
-  - **Contenu** : champ à plusieurs lignes selon la piste de T56 (Maj+Entrée, flèches haut et bas, sélection sur plusieurs lignes, collage nettoyé, hauteur jusqu'à 8 lignes) ; fonction pure « appliquer une mise en forme au brouillon » pour les sept boutons, avec et sans sélection, et son inverse ; ⌘B / Ctrl+B et ⌘I / Ctrl+I ; barre et raccourcis absents si le canal est sans mise en forme ; la liste des pseudos (F113) marche encore.
-  - **Tests** : chaque bouton sur une sélection, sans sélection, puis une seconde fois ; sélection sur plusieurs lignes pour les sept boutons ; sélection bordée de blancs ; sélection en partie mise en forme ; bouton qui ferait dépasser 2 000 caractères ; curseur après chaque opération ; curseur entre une paire vide, second clic ; ⌘B / Ctrl+B et ⌘I / Ctrl+I font ce que font les boutons ; barre et raccourcis sans effet dans un canal sans mise en forme ; barre pendant la modification d'un message ; collage avec `\r\n` et caractères de contrôle ; Entrée envoie, Maj+Entrée non.
-  - **Refusé si** : l'effet d'un bouton est calculé dans `crates/client` ; les champs sur une ligne existants changent de comportement.
-  - **Dépend de** : T56, T61.
+T62 et T63 sont faits : voir [HISTORIQUE.md](HISTORIQUE.md).
 
 ### Étape 41 — Recherche côté serveur, saut côté client (2 agents)
 

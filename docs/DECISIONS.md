@@ -791,3 +791,19 @@ Choix faits par les tâches là où la spec ne dit rien. **Tous sont à valider 
 - **Base** : `pins` ne garde ni l'admin qui a épinglé ni la date. Les réactions d'un utilisateur qui ne lit plus le canal restent comptées et listées.
 - **Limites connues** (dans [PROTOCOL.md](PROTOCOL.md)) : deux réactions au même emoji traitées presque en même temps peuvent être diffusées dans l'ordre inverse (un lecteur peut afficher l'avant-dernier compte jusqu'au rechargement) ; `message_deleted` peut arriver avant le `reaction_changed` ou le `message_pinned` du même message.
 - **Coût relevé, non mesuré** : une requête SQLite par message de la page pour ses réactions (jusqu'à 51, une centaine pour `around`). À regrouper si T64 ou la recette mesurent un coût.
+
+**T63 — saisie à plusieurs lignes et barre d'outils** (09/12/2026), choix à valider par Bastien :
+
+- **Ce qui est « déjà mis en forme »** est lu par l'analyseur (`text::parse`), pas par les signes aux bords de la sélection. Si toutes les lignes le sont, le bouton enlève ; sinon il met en forme les autres.
+- **Paire vide** : celle que l'analyseur laisse affichée ; le second clic l'enlève, même au milieu d'un mot. Des signes qui ferment une mise en forme et en ouvrent une autre (`*a*‸*b*`) ne comptent pas.
+- **Ajout que l'analyseur ne lirait pas** : les signes du même bouton déjà dans la sélection sont fondus dans la nouvelle paire (`«*a* b»` donne `*a b*`). Sans écriture correcte, la ligne est laissée telle quelle.
+- **Limites connues** : un accent grave seul dans une sélection passée en code (pas d'échappement dans la grammaire) ; sortir du gras un mot entouré de blancs ; Code sur un texte déjà entre trois accents graves. Le bouton ne change rien.
+- **Plusieurs lignes** : chaque ligne est entourée à part, sans les blancs du bord et après le signe de liste ou de citation (`- **un**`). Citation et Liste sautent les lignes vides ; sans sélection, elles agissent sur la ligne du curseur.
+- **Bloc de code au milieu d'une ligne** : il part sur ses propres lignes. Le second clic enlève les clôtures mais laisse le saut de ligne ajouté.
+- **Après un bouton** : la sélection reste sur le texte, signes exclus ; son sens est perdu (curseur à la fin). Une sélection faite de blancs est traitée comme un curseur.
+- **Barre** : cachée hors ligne (non prévu par F200 ; le champ est alors inactif). Un clic sur un bouton ne prend pas le focus au champ. Infobulles sans le raccourci.
+- **Clavier** : ⌘B / ⌘I, Maj+Entrée et Maj+↑ / ↓ n'existent que dans la zone d'écriture. Début et Fin vont au bout de la ligne écrite, pas de la ligne repliée. Haut sur la première ligne va au début du texte, Bas sur la dernière à la fin.
+- **Message modifié contenant `\r`** : nettoyé à l'ouverture, comme un collage.
+- **Icônes** : sept SVG écrits de mémoire d'après Lucide (`bold`, `italic`, `strikethrough`, `code`, `quote`, `list`, `eye-off` pour le spoiler), non comparés au dépôt officiel.
+- **Non testé** : la lecture des glyphes dans la mise en page de GPUI (ils ne se fabriquent pas hors de GPUI) ; le reste du calcul des lignes repliées l'est.
+
