@@ -74,16 +74,16 @@ pub use time::TimeZoneChoice;
 pub use view::{
     AboutView, AddServerView, AdminCategoryView, AdminChannelView, AdminMemberView, AdminView,
     AppView, AppearanceOption, AppearanceView, AudioView, BanOption, BanView, CallBarView,
-    CallStatus, CallView, CenterView, ChannelGroup, ChannelItem, ChannelKindView,
+    CallShareView, CallStatus, CallView, CenterView, ChannelGroup, ChannelItem, ChannelKindView,
     ChannelSettingView, ChatView, ComposerView, ConnectionBadge, ControlsView, DeviceOption,
     DevicesView, ExportStatus, ExportView, FieldView, FingerprintView, HistoryView, HomeCardView,
     HomeView, IconTone, IdentityView, LevelView, LogsView, MainView, MemberView, MembersView,
     MessageView, MicTestView, ModalView, ModerationAction, ModerationView, NavTab, OfflineView,
     ParentOption, ParticipantIcon, ParticipantView, PasswordView, PickerStageView, PickerView,
     PushToTalkView, RemoveServerView, RoleChange, SendingView, ServerItem, ServerMenuItem,
-    ServerView, SettingsView, ShareButtonView, ShareItemView, ShareView, ShortcutRowView,
-    ShortcutsView, SliderView, SourceItemView, StatusTone, SuggestionView, TextSegment, TokenView,
-    UserCardView, ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView,
+    ServerView, SettingsView, ShareButtonView, ShareItemView, ShareStage, ShareView,
+    ShortcutRowView, ShortcutsView, SliderView, SourceItemView, StatusTone, SuggestionView,
+    TextSegment, TokenView, UserCardView, ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView,
 };
 /// Accueil (F167 à F171).
 pub use view::{

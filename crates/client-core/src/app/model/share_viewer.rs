@@ -1,9 +1,12 @@
-//! Où est regardé le partage (F120, F154) : panneau de la fenêtre
-//! principale, fenêtre à part, plein écran, et place gardée de la fenêtre
-//! à part. L'interface ouvre et ferme ses fenêtres d'après cet état.
+//! Où est regardé le partage (F120, F154, F185) : vue d'appel de la
+//! fenêtre principale, fenêtre à part, plein écran, et place gardée de la
+//! fenêtre à part. L'interface ouvre et ferme ses fenêtres d'après cet état.
+
+use disvoice_protocol::UserId;
 
 use super::super::command::Command;
 use super::super::intent::{Intent, ShareIntent, Slider};
+use super::super::states::ServerStates;
 use super::super::viewer_window::WindowPlacement;
 use super::{AppModel, Watching};
 
@@ -11,11 +14,12 @@ use super::{AppModel, Watching};
 /// endroit à la fois.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ViewerPlace {
-    /// Dans le panneau de la fenêtre principale.
+    /// Dans la vue d'appel de la fenêtre principale, à la place des
+    /// avatars (F185). Hors de la vue d'appel, il continue sans image.
     #[default]
-    Panel,
-    /// Dans sa fenêtre à part : la fenêtre principale n'a plus de panneau,
-    /// seulement un rappel.
+    Call,
+    /// Dans sa fenêtre à part : la fenêtre principale n'a plus que le
+    /// rappel.
     Window,
     /// En plein écran, dans une fenêtre à lui ; Échap revient là d'où il
     /// est parti.
@@ -25,16 +29,16 @@ pub enum ViewerPlace {
 /// Ce que retrouve le partage en quittant le plein écran.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ViewerOrigin {
-    /// Le panneau de la fenêtre principale.
-    Panel,
+    /// La vue d'appel de la fenêtre principale.
+    Call,
     /// La fenêtre du partage, restée ouverte derrière le plein écran.
     Window,
 }
 
 impl ViewerPlace {
     /// La fenêtre du partage est-elle ouverte (montrant l'image, ou restée
-    /// derrière le plein écran) ? La fenêtre principale n'a alors plus de
-    /// panneau, mais le rappel.
+    /// derrière le plein écran) ? La fenêtre principale n'a alors plus
+    /// l'image, mais le rappel.
     pub fn window_open(self) -> bool {
         matches!(self, Self::Window | Self::Fullscreen(ViewerOrigin::Window))
     }
@@ -50,18 +54,18 @@ impl ViewerPlace {
         let viewing = matches!(watching, Watching::Viewing { .. });
         match action {
             ShareIntent::OpenWindow => match self {
-                Self::Panel if watching.sharer().is_some() => Self::Window,
+                Self::Call if watching.sharer().is_some() => Self::Window,
                 place => place,
             },
             ShareIntent::BringBack => match self {
-                Self::Window => Self::Panel,
-                // Fenêtre fermée derrière le plein écran : Échap mènera au
-                // panneau.
-                Self::Fullscreen(ViewerOrigin::Window) => Self::Fullscreen(ViewerOrigin::Panel),
+                Self::Window => Self::Call,
+                // Fenêtre fermée derrière le plein écran : Échap mènera à
+                // la vue d'appel.
+                Self::Fullscreen(ViewerOrigin::Window) => Self::Fullscreen(ViewerOrigin::Call),
                 place => place,
             },
             ShareIntent::ToggleFullscreen => match self {
-                Self::Panel if viewing => Self::Fullscreen(ViewerOrigin::Panel),
+                Self::Call if viewing => Self::Fullscreen(ViewerOrigin::Call),
                 Self::Window if viewing => Self::Fullscreen(ViewerOrigin::Window),
                 Self::Fullscreen(origin) => origin.into(),
                 place => place,
@@ -87,16 +91,49 @@ impl ViewerPlace {
 impl From<ViewerOrigin> for ViewerPlace {
     fn from(origin: ViewerOrigin) -> Self {
         match origin {
-            ViewerOrigin::Panel => Self::Panel,
+            ViewerOrigin::Call => Self::Call,
             ViewerOrigin::Window => Self::Window,
         }
     }
 }
 
 impl AppModel {
-    /// Plein écran, fenêtre à part, « Ramener » (F154).
-    pub(super) fn move_viewer(&mut self, action: ShareIntent) {
-        self.share.viewer = self.share.viewer.after(action, self.share.watching);
+    /// Plein écran, fenêtre à part, « Ramener » (F154). Le partage qui
+    /// revient dans la vue d'appel (« Ramener », fermeture de sa fenêtre
+    /// par le système, sortie du plein écran parti de la vue d'appel) la
+    /// ramène à l'écran, comme « Regarder » (F185) ; sauf sous une fenêtre
+    /// bloquante qui refuse ce changement d'écran (comme « Revenir à
+    /// l'appel » de la barre d'appel) : l'écran ne change pas, et la barre
+    /// d'appel dit que le partage est regardé.
+    pub(super) fn move_viewer(
+        &mut self,
+        action: ShareIntent,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let before = self.share.viewer;
+        self.share.viewer = before.after(action, self.share.watching);
+        let back = before != ViewerPlace::Call && self.share.viewer == ViewerPlace::Call;
+        if back && self.accepts(&Intent::OpenCall) {
+            self.open_call(states)
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// « Regarder » (F120, F185) : le partage s'affiche à la place des
+    /// avatars, et la vue d'appel de son salon vient à l'écran (depuis le
+    /// chat du salon, par exemple). Regardé dans sa fenêtre à part, il y
+    /// reste, et l'écran ne change pas.
+    pub(super) fn watch_in_call(
+        &mut self,
+        sharer: UserId,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let mut commands = self.watch(sharer, states);
+        if self.share.watching.sharer() == Some(sharer) && self.share.viewer == ViewerPlace::Call {
+            commands.extend(self.open_call(states));
+        }
+        commands
     }
 
     /// La fenêtre du partage a bougé ou changé de taille : sa place est
@@ -147,16 +184,15 @@ pub(super) fn from_viewer_windows(intent: &Intent) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use disvoice_protocol::UserId;
 
     const ALL: [ViewerPlace; 4] = [
-        ViewerPlace::Panel,
+        ViewerPlace::Call,
         ViewerPlace::Window,
-        ViewerPlace::Fullscreen(ViewerOrigin::Panel),
+        ViewerPlace::Fullscreen(ViewerOrigin::Call),
         ViewerPlace::Fullscreen(ViewerOrigin::Window),
     ];
 
-    /// Rien de regardé : aucune action ne quitte le panneau.
+    /// Rien de regardé : aucune action ne quitte la vue d'appel.
     #[test]
     fn nothing_moves_without_a_watched_share() {
         for action in [
@@ -165,8 +201,8 @@ mod tests {
             ShareIntent::BringBack,
         ] {
             assert_eq!(
-                ViewerPlace::Panel.after(action, Watching::None),
-                ViewerPlace::Panel
+                ViewerPlace::Call.after(action, Watching::None),
+                ViewerPlace::Call
             );
         }
     }
@@ -179,7 +215,7 @@ mod tests {
             sharer: UserId::new(2).unwrap(),
             previous: None,
         };
-        let place = ViewerPlace::Panel.after(ShareIntent::OpenWindow, requested);
+        let place = ViewerPlace::Call.after(ShareIntent::OpenWindow, requested);
         assert_eq!(place, ViewerPlace::Window);
         assert_eq!(
             place.after(ShareIntent::ToggleFullscreen, requested),

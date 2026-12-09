@@ -10,7 +10,7 @@ use gpui::{
 };
 
 use super::Ctx;
-use super::widgets::avatar;
+use super::widgets::{avatar, speaking_ring};
 use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
@@ -55,22 +55,8 @@ pub(crate) fn row(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElement 
 /// Avatar d'un participant, entouré d'un anneau d'accent quand il parle
 /// (F25).
 fn ringed_avatar(participant: &ParticipantView, t: &Theme) -> Div {
-    let ring = if participant.speaking {
-        t.color.accent
-    } else {
-        t.color.transparent
-    };
-    div()
-        .flex_none()
-        .rounded_full()
-        .border(t.size.border_thick)
-        .border_color(ring)
-        .child(avatar(
-            &participant.monogram,
-            t.size.avatar_sm,
-            t.text.micro,
-            t,
-        ))
+    let picture = avatar(&participant.monogram, t.size.avatar_sm, t.text.micro, t);
+    speaking_ring(participant.speaking, t.size.border_thick, picture, t)
 }
 
 /// Icône d'état d'un participant (F140) : atténuée s'il s'est coupé

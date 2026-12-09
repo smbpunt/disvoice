@@ -1,6 +1,7 @@
 //! Partage regardé en plein écran (F120), dans sa propre fenêtre : la
 //! fenêtre principale garde chat et canaux, sans les redessiner. Échap, ou
-//! la fermeture de la fenêtre par le système, rend la main au panneau.
+//! la fermeture de la fenêtre par le système, rend la main à la vue d'appel
+//! ou à la fenêtre du partage.
 
 use disvoice_client_core::app::{Intent, ShareIntent, VideoFeed};
 use disvoice_client_core::i18n::{Lang, ViewerLabel};
@@ -72,7 +73,7 @@ fn exit() -> Intent {
 
 /// Ouvre la fenêtre plein écran sur l'écran donné (celui de la fenêtre du
 /// partage, F154), sinon sur l'écran principal ; `None` si le système la
-/// refuse (le panneau reste alors sans image, journalisé).
+/// refuse (journalisé ; le modèle revient alors d'où il venait).
 pub(crate) fn open(
     title: &str,
     lang: Lang,

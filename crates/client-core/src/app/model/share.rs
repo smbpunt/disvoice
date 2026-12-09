@@ -4,7 +4,7 @@
 //! de tout ; ce module tient l'état affiché et rend les effets que la
 //! chaîne de partage du moteur exécute ([`ShareCommand`]). Les réponses du
 //! serveur et de la chaîne sont dans `share_events` ; où le partage est
-//! regardé (panneau, fenêtre, plein écran), dans `share_viewer`.
+//! regardé (vue d'appel, fenêtre, plein écran), dans `share_viewer`.
 
 use disvoice_protocol::{ChannelId, ClientMessage, ShareAudio, ShareSource, UserId};
 
@@ -122,7 +122,8 @@ pub(crate) struct ShareModel {
     pub(crate) quality: ShareQuality,
     pub(crate) outgoing: Outgoing,
     pub(crate) watching: Watching,
-    /// Où est regardé le partage : panneau, fenêtre ou plein écran (F154).
+    /// Où est regardé le partage : vue d'appel, fenêtre ou plein écran
+    /// (F154, F185).
     pub(crate) viewer: ViewerPlace,
     /// Dernière place de la fenêtre du partage, gardée à sa fermeture.
     pub(crate) window_moved: Option<WindowPlacement>,
@@ -140,7 +141,7 @@ impl Default for ShareModel {
             quality: ShareQuality::default(),
             outgoing: Outgoing::Idle,
             watching: Watching::None,
-            viewer: ViewerPlace::Panel,
+            viewer: ViewerPlace::Call,
             window_moved: None,
             place: None,
             retries: 0,
@@ -226,16 +227,13 @@ impl AppModel {
             }
             ShareIntent::CancelPicker => self.cancel_picker(),
             ShareIntent::Stop => self.stop_own_share(states),
-            ShareIntent::Watch(sharer) => self.watch(sharer, states),
+            ShareIntent::Watch(sharer) => self.watch_in_call(sharer, states),
             ShareIntent::StopWatching => self.stop_watching(),
             ShareIntent::StopOther(user) => self.stop_other(user, states),
             ShareIntent::ToggleFullscreen
             | ShareIntent::ExitFullscreen
             | ShareIntent::OpenWindow
-            | ShareIntent::BringBack => {
-                self.move_viewer(action);
-                Vec::new()
-            }
+            | ShareIntent::BringBack => self.move_viewer(action, states),
         }
     }
 
@@ -325,7 +323,7 @@ impl AppModel {
 
     /// « Regarder » (F120) : un partage du canal vocal où l'on est ; il
     /// remplace celui qu'on regardait.
-    fn watch(&mut self, sharer: UserId, states: &dyn ServerStates) -> Vec<Command> {
+    pub(super) fn watch(&mut self, sharer: UserId, states: &dyn ServerStates) -> Vec<Command> {
         let Some((server, channel)) = self.voice_place(states) else {
             self.notice = Some(ShareLabel::JoinVoiceToWatch.translated());
             return Vec::new();
@@ -372,7 +370,7 @@ impl AppModel {
     /// ferment (F154).
     pub(super) fn unwatched(&mut self) {
         self.share.watching = Watching::None;
-        self.share.viewer = ViewerPlace::Panel;
+        self.share.viewer = ViewerPlace::Call;
     }
 
     /// Arrêt du partage d'un autre par un admin (F124), depuis la liste du

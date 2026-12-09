@@ -1,11 +1,11 @@
 //! Vue d'appel (F181) : le salon vocal où l'on est, ses participants en
-//! grand et un seul état sous chaque nom ; membres en ligne (F183) et
-//! « En vocal · {salon} ».
+//! grand (en petit sous un partage regardé, F185) et un seul état sous
+//! chaque nom ; membres en ligne (F183) et « En vocal · {salon} ».
 
 use disvoice_protocol::{ChannelId, SelfVoice};
 
 use super::super::monogram::Monogram;
-use super::{CallStatus, CallView, MemberView, MembersView, voice};
+use super::{CallShareView, CallStatus, CallView, MemberView, MembersView, voice};
 use crate::i18n::{Lang, VoiceLabel, VoiceText};
 use crate::state::ServerState;
 
@@ -48,8 +48,14 @@ pub(super) fn status(presence: Presence) -> CallStatus {
     }
 }
 
-/// Vue d'appel du salon vocal `channel` (F181).
-pub(super) fn view(state: &ServerState, channel: ChannelId, lang: Lang) -> CallView {
+/// Vue d'appel du salon vocal `channel` (F181), avec le partage qui y est
+/// regardé (F185).
+pub(super) fn view(
+    state: &ServerState,
+    channel: ChannelId,
+    share: Option<CallShareView>,
+    lang: Lang,
+) -> CallView {
     let participants = voice::participants(state, channel, lang);
     CallView {
         channel,
@@ -57,6 +63,7 @@ pub(super) fn view(state: &ServerState, channel: ChannelId, lang: Lang) -> CallV
             .unwrap_or_else(|| VoiceLabel::UnnamedChannel.text(lang).to_owned()),
         count: participants.len().to_string(),
         participants,
+        share,
     }
 }
 

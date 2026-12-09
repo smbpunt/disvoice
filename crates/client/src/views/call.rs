@@ -2,7 +2,8 @@
 //! participants, le bouton de son chat (F184), puis les avatars en grand,
 //! cerclés d'accent quand ils parlent, avec le pictogramme d'un micro ou
 //! d'un casque coupé et un seul état sous le nom. Un clic sur un avatar
-//! ouvre la fiche (F24). Tout est calculé par `client-core`.
+//! ouvre la fiche (F24). Un partage regardé prend la place des avatars
+//! ([`super::call_share`], F185). Tout est calculé par `client-core`.
 
 use disvoice_client_core::app::{CallView, Intent, ParticipantView, StatusTone};
 use disvoice_client_core::i18n::VoiceLabel;
@@ -11,15 +12,19 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, div,
 };
 
-use super::widgets::{avatar, icon_button, raised};
-use super::{Ctx, participants};
+use super::widgets::{avatar, icon_button, raised, speaking_ring};
+use super::{Ctx, call_share, participants};
 use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
-/// Vue d'appel, à la place du chat.
+/// Vue d'appel, à la place du chat : les avatars en grand, ou le partage
+/// regardé avec les avatars en petit au-dessus (F185).
 pub(crate) fn render(call: &CallView, ctx: &Ctx) -> Div {
-    let t = ctx.theme;
+    let body = match &call.share {
+        Some(share) => call_share::render(call, share, ctx),
+        None => avatars(call, ctx),
+    };
     div()
         .flex()
         .flex_col()
@@ -27,24 +32,29 @@ pub(crate) fn render(call: &CallView, ctx: &Ctx) -> Div {
         .min_w_0()
         .h_full()
         .child(header(call, ctx))
-        .child(
-            div()
-                .id("call-avatars")
-                .flex()
-                .flex_wrap()
-                .flex_1()
-                .min_h_0()
-                .overflow_y_scroll()
-                .content_center()
-                .justify_center()
-                .gap(t.space.x5l)
-                .p(t.space.x4l)
-                .children(
-                    call.participants
-                        .iter()
-                        .map(|participant| person(participant, ctx)),
-                ),
-        )
+        .child(body.flex_1().min_h_0())
+}
+
+/// Les participants en grand.
+fn avatars(call: &CallView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    div().flex().child(
+        div()
+            .id("call-avatars")
+            .flex()
+            .flex_wrap()
+            .flex_1()
+            .overflow_y_scroll()
+            .content_center()
+            .justify_center()
+            .gap(t.space.x5l)
+            .p(t.space.x4l)
+            .children(
+                call.participants
+                    .iter()
+                    .map(|participant| person(participant, ctx)),
+            ),
+    )
 }
 
 /// Nom du salon, nombre de participants, et le bouton qui ouvre le chat
@@ -141,11 +151,6 @@ fn person(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElement {
 /// Grand avatar cerclé d'accent quand il parle (F25), avec en bas à
 /// droite le pictogramme de son micro ou de son casque coupé (F140).
 fn ringed(participant: &ParticipantView, t: &Theme) -> Div {
-    let ring = if participant.speaking {
-        t.color.accent
-    } else {
-        t.color.transparent
-    };
     let badge = (!participant.icons.is_empty()).then(|| {
         raised(t)
             .absolute()
@@ -166,18 +171,9 @@ fn ringed(participant: &ParticipantView, t: &Theme) -> Div {
                     .map(|state| participants::icon(state, t)),
             )
     });
-    div()
+    let picture = avatar(&participant.monogram, t.size.avatar_xl, t.text.avatar, t);
+    speaking_ring(participant.speaking, t.size.ring, picture, t)
         .relative()
-        .flex_none()
         .p(t.space.xs)
-        .rounded_full()
-        .border(t.size.ring)
-        .border_color(ring)
-        .child(avatar(
-            &participant.monogram,
-            t.size.avatar_xl,
-            t.text.avatar,
-            t,
-        ))
         .children(badge)
 }

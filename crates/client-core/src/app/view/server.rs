@@ -8,7 +8,7 @@ use super::super::model::{AppModel, Slot};
 use super::super::monogram::Monogram;
 use super::super::panels::server_menu;
 use super::super::states::ServerStates;
-use super::{CenterView, ServerView, call, channels, chat};
+use super::{CenterView, ServerView, call, channels, chat, share};
 use crate::i18n::{ConnectionText, ServersLabel, WelcomeText};
 use crate::servers::ConnectionStatus;
 use crate::state::ServerState;
@@ -20,6 +20,7 @@ impl AppModel {
         state: &ServerState,
         states: &dyn ServerStates,
         invite: Option<String>,
+        in_call: Option<&share::InCall>,
     ) -> ServerView {
         let lang = self.lang();
         let active_voice = states
@@ -50,8 +51,8 @@ impl AppModel {
             online: WelcomeText::Online(state.users().len()).text(lang),
             banner,
             groups: channels::groups(self, slot, state, active_voice),
-            center: self.center(slot, state, states, active_voice),
-            members: (!self.viewer_panel_shown()).then(|| call::members(state, lang)),
+            center: self.center(slot, state, states, active_voice, in_call),
+            members: call::members(state, lang),
             me_monogram: Monogram::of(&me),
             me,
             my_voice: active_voice.and_then(|channel| call::in_voice(state, channel, lang)),
@@ -63,25 +64,22 @@ impl AppModel {
         }
     }
 
-    /// Le panneau du partage regardé occupe la droite de la fenêtre
-    /// (F154) : la colonne des membres lui laisse la place.
-    fn viewer_panel_shown(&self) -> bool {
-        self.share.place.is_some()
-            && self.share.watching.sharer().is_some()
-            && !self.share.viewer.window_open()
-    }
-
     /// Centre : la vue d'appel quand le salon affiché est le vocal où
-    /// l'on est (F181), sinon le chat du canal affiché (F184).
+    /// l'on est (F181), avec le partage qui y est regardé (F185), sinon le
+    /// chat du canal affiché (F184).
     fn center(
         &self,
         slot: &Slot,
         state: &ServerState,
         states: &dyn ServerStates,
         active_voice: Option<ChannelId>,
+        in_call: Option<&share::InCall>,
     ) -> CenterView {
         if let Some(channel) = active_voice.filter(|_| self.call_shown(states)) {
-            return CenterView::Call(call::view(state, channel, self.lang()));
+            let shared = in_call
+                .filter(|(place, _)| *place == (slot.id, channel))
+                .map(|(_, shared)| shared.clone());
+            return CenterView::Call(call::view(state, channel, shared, self.lang()));
         }
         chat::view(self, slot, state).map_or(CenterView::NoChannel, CenterView::Chat)
     }

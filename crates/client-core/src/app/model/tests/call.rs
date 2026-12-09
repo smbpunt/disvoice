@@ -209,7 +209,7 @@ fn the_voice_chat_opens_from_the_call_and_is_read_only_then() {
 #[test]
 fn online_members_say_where_they_talk() {
     let mut harness = in_call();
-    let members = harness.server_view().members.expect("membres");
+    let members = harness.server_view().members;
     assert_eq!(members.title, "En ligne · 2");
     let rows: Vec<(&str, Option<&str>)> = members
         .members
@@ -232,7 +232,7 @@ fn online_members_say_where_they_talk() {
             reason: VoiceLeaveReason::Left,
         },
     );
-    let members = harness.server_view().members.expect("membres");
+    let members = harness.server_view().members;
     assert_eq!(members.members.len(), 2, "seulement les connectés");
     assert_eq!(members.members[0].activity, None);
 }
@@ -313,7 +313,7 @@ fn members_are_sorted_and_open_their_card() {
     online(&mut harness, 5, "Zed");
     online(&mut harness, 3, "Carl");
     online(&mut harness, 4, "Bea");
-    let members = harness.server_view().members.expect("membres");
+    let members = harness.server_view().members;
     assert_eq!(members.title, "En ligne · 5");
     let names: Vec<&str> = members.members.iter().map(|m| m.name.as_str()).collect();
     assert_eq!(names, ["alice", "Bea", "bob", "Carl", "Zed"]);

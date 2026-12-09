@@ -102,13 +102,13 @@ impl ShareLabel {
     }
 }
 
-/// Libellé du partage regardé : liste des canaux, panneau, fenêtre à
-/// part et plein écran (F120, F122, F154).
+/// Libellé du partage regardé : liste des canaux, vue d'appel, fenêtre
+/// à part et plein écran (F120, F122, F154, F185).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ViewerLabel {
     /// Regarder un partage (F120).
     Watch,
-    /// Ne plus regarder, depuis la liste ou le panneau.
+    /// Ne plus regarder, depuis la liste ou la vue d'appel.
     StopWatching,
     /// Ne plus regarder, depuis la fenêtre à part (F154).
     StopWatchingWindow,
@@ -153,6 +153,9 @@ pub enum ShareText {
     Screen(ScreenName),
     /// Rappel : le partage est ouvert dans une fenêtre.
     OpenInWindow(String),
+    /// Barre d'appel hors de la vue d'appel : un partage est regardé
+    /// (F185).
+    Watching(String),
     /// Partage d'un autre, dans la liste des canaux.
     Sharing(String, ShareSource),
     /// Partage refusé, avec la raison.

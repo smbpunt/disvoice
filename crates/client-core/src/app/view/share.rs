@@ -4,7 +4,7 @@
 use disvoice_protocol::{ChannelId, Role, ShareAudio};
 
 use super::super::intent::Slider;
-use super::super::model::share_viewer::ViewerPlace;
+use super::super::model::share_viewer::{ViewerOrigin, ViewerPlace};
 use super::super::model::{AppModel, Outgoing, PickerStage, Watching};
 use super::super::states::ServerStates;
 use super::panels::slider;
@@ -13,6 +13,7 @@ use super::share_types::{
     SourceItemView, ViewerView,
 };
 use super::voice::nickname;
+use super::{CallShareView, ShareStage};
 use crate::i18n::{Lang, ShareLabel, ShareText};
 use crate::media::{ShareSupport, SourceOption, SourceTitle};
 use crate::servers::ServerId;
@@ -175,7 +176,7 @@ fn viewer(model: &AppModel, states: &dyn ServerStates) -> Option<ViewerView> {
         ),
         place,
         fullscreen_button: fullscreen_button.text(lang).to_owned(),
-        window_button: place == ViewerPlace::Panel,
+        window_button: place == ViewerPlace::Call,
         window_title: ShareText::WindowTitle(name.clone()).text(lang),
         reminder: place
             .window_open()
@@ -183,6 +184,42 @@ fn viewer(model: &AppModel, states: &dyn ServerStates) -> Option<ViewerView> {
         window: model.prefs.viewer_window.clone(),
         lang,
     })
+}
+
+/// Salon vocal du partage regardé, et ce que sa vue d'appel en montre.
+pub(super) type InCall = ((ServerId, ChannelId), CallShareView);
+
+/// Partage regardé à placer dans la vue d'appel de son salon (F185), et
+/// ce salon ; rien s'il n'y en a pas (rien de regardé, ou regardé dans sa
+/// fenêtre à part). `covered` : la racine peint quelque chose par-dessus
+/// la fenêtre principale ([`super::covers`]).
+pub(super) fn in_call(
+    model: &AppModel,
+    viewer: Option<&ViewerView>,
+    covered: bool,
+) -> Option<InCall> {
+    let place = model.share.place?;
+    let stage = match model.share.viewer {
+        ViewerPlace::Call if covered => ShareStage::Covered,
+        ViewerPlace::Call => ShareStage::Video,
+        ViewerPlace::Fullscreen(ViewerOrigin::Call) => ShareStage::Fullscreen,
+        ViewerPlace::Window | ViewerPlace::Fullscreen(ViewerOrigin::Window) => return None,
+    };
+    let viewer = viewer?.clone();
+    Some((place, CallShareView { stage, viewer }))
+}
+
+/// « Vous regardez le partage de {pseudo} », pour la barre d'appel hors
+/// de la vue d'appel (F185), quand le partage n'est montré nulle part
+/// ailleurs (sa fenêtre à part a son rappel, le plein écran se voit).
+pub(super) fn watching(model: &AppModel, states: &dyn ServerStates) -> Option<String> {
+    if model.share.viewer != ViewerPlace::Call {
+        return None;
+    }
+    let sharer = model.share.watching.sharer()?;
+    let (server, _) = model.share.place?;
+    let state = states.state(server)?;
+    Some(ShareText::Watching(nickname(state, sharer)).text(model.lang()))
 }
 
 /// Partages en cours dans un canal vocal (F120), avec « Regarder » dans

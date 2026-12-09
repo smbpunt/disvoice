@@ -13,7 +13,7 @@ use crate::fingerprint::Fingerprint;
 use crate::invite::Invite;
 use crate::servers::ServerId;
 
-fn link(host: &str, certificate: &[u8]) -> (Invite, String) {
+pub(super) fn link(host: &str, certificate: &[u8]) -> (Invite, String) {
     let address: ServerAddress = host.parse().unwrap();
     let invite = Invite::new(address, Fingerprint::of_certificate(certificate));
     let text = invite.to_string();

@@ -115,13 +115,14 @@ pub struct ViewerView {
     pub status: Option<String>,
     /// Volume du partage, à part des voix (F123).
     pub volume: SliderView,
-    /// Où il est regardé : panneau, fenêtre à part ou plein écran (F154).
+    /// Où il est regardé : vue d'appel, fenêtre à part ou plein écran
+    /// (F154, F185).
     pub place: ViewerPlace,
     /// Bouton du plein écran : « Plein écran », ou « Quitter le plein
     /// écran » quand il est ouvert.
     pub fullscreen_button: String,
-    /// « Ouvrir dans une fenêtre » proposé : partage dans le panneau, hors
-    /// plein écran.
+    /// « Ouvrir dans une fenêtre » proposé : partage dans la vue d'appel,
+    /// hors plein écran.
     pub window_button: bool,
     /// Titre de la fenêtre à part : « alice — partage d'écran ».
     pub window_title: String,

@@ -9,6 +9,7 @@ pub(crate) mod appearance;
 pub(crate) mod audio_settings;
 pub(crate) mod call;
 pub(crate) mod call_bar;
+pub(crate) mod call_share;
 pub(crate) mod channels;
 pub(crate) mod chat;
 pub(crate) mod composer;
@@ -59,6 +60,9 @@ pub(crate) struct Ctx<'a> {
     /// Fichier des journaux, ouvert par « Ouvrir le fichier » de la vue
     /// des journaux (F64, F149) ; le moteur relit le même.
     pub(crate) log_file: &'a Path,
+    /// Place de l'image du partage regardé, relevée par la vue d'appel
+    /// (F185) et peinte par-dessus par [`viewer::ShareViewer`].
+    pub(crate) video_slot: &'a viewer::VideoSlot,
 }
 
 impl Ctx<'_> {

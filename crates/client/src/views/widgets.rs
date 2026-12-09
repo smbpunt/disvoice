@@ -259,6 +259,22 @@ pub(crate) fn avatar(monogram: &Monogram, diameter: Pixels, text: Pixels, t: &Th
         .child(SharedString::from(monogram.initials.clone()))
 }
 
+/// Anneau d'accent d'épaisseur `width` autour de l'avatar de qui parle
+/// (F25), transparent sinon.
+pub(crate) fn speaking_ring(speaking: bool, width: Pixels, avatar: Div, t: &Theme) -> Div {
+    let ring = if speaking {
+        t.color.accent
+    } else {
+        t.color.transparent
+    };
+    div()
+        .flex_none()
+        .rounded_full()
+        .border(width)
+        .border_color(ring)
+        .child(avatar)
+}
+
 /// Titre en deux tons (F158) : la première phrase dans la couleur du
 /// texte, la seconde atténuée.
 pub(crate) fn two_tone(

@@ -28,7 +28,7 @@ pub(super) fn two_shares() -> Harness {
     harness
 }
 
-fn watch_answer(
+pub(super) fn watch_answer(
     harness: &mut Harness,
     sharer: u64,
     result: Result<(), RequestError>,
