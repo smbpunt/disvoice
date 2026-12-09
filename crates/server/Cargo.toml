@@ -39,3 +39,5 @@ tracing-subscriber.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 disvoice-client-core.workspace = true
 tempfile.workspace = true
+# Prototype T57 (`examples/search_bench.rs`) : pliage des accents par NFD.
+unicode-normalization = "0.1.26"

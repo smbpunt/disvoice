@@ -1,0 +1,52 @@
+Règle : cas limites et idempotence du pliage vérifiés.
+Dossier d'essai : /var/folders/f_/cpqdkk1d1sg3249y683hpdy00000gn/T/disvoice-t57-DkVo33
+Base : 1000000 messages, 82.9 caractères en moyenne, 132.7 Mo, générée en 3.2 s
+
+=== Piste A , detail=none, prefix='2' ===
+Construction de l'index (s) : médiane 6.42 (6.37 / 6.42 / 6.49)
+Poids : 132.7 Mo sans index, 181.3 Mo avec (+36.6 %)
+Plan de la requête :
+  SCAN w VIRTUAL TABLE INDEX 192:M1<>
+  SEARCH m USING INTEGER PRIMARY KEY (rowid=?)
+  LIST SUBQUERY 1
+  SCAN json_each VIRTUAL TABLE INDEX 1:
+  CREATE BLOOM FILTER
+  LIST SUBQUERY 2
+  SCAN json_each VIRTUAL TABLE INDEX 1:
+  CREATE BLOOM FILTER
+  connexion unique : envoi p95 2.47 ms (médiane 0.56, 750 envois), recherche p95 22.5 ms (150 recherches en 15.0 s)
+  connexion unique : envoi p95 1.82 ms (médiane 0.54, 750 envois), recherche p95 21.9 ms (150 recherches en 15.0 s)
+  connexion unique : envoi p95 1.95 ms (médiane 0.55, 750 envois), recherche p95 22.7 ms (150 recherches en 15.0 s)
+Envoi p95 pendant 10 recherches/s, connexion unique (ms) : médiane 1.95 (2.47 / 1.82 / 1.95)
+  connexion de lecture à part : envoi p95 1.04 ms (médiane 0.55, 750 envois), recherche p95 22.4 ms (150 recherches en 15.0 s)
+  connexion de lecture à part : envoi p95 1.18 ms (médiane 0.58, 750 envois), recherche p95 23.1 ms (150 recherches en 15.0 s)
+  connexion de lecture à part : envoi p95 1.10 ms (médiane 0.58, 750 envois), recherche p95 22.9 ms (150 recherches en 15.0 s)
+Envoi p95 pendant 10 recherches/s, connexion de lecture à part (ms) : médiane 1.10 (1.04 / 1.18 / 1.10)
+
+=== Piste B  ===
+Piste B : 238.4 Mo avant VACUUM, 222.4 Mo après
+Piste B : 238.4 Mo avant VACUUM, 222.4 Mo après
+Piste B : 238.4 Mo avant VACUUM, 222.4 Mo après
+Construction de l'index (s) : médiane 3.44 (3.44 / 3.43 / 3.47)
+Poids : 132.7 Mo sans index, 222.4 Mo avec (+67.6 %)
+Plan de la requête :
+  MULTI-INDEX OR
+  INDEX 1
+  LIST SUBQUERY 1
+  SCAN json_each VIRTUAL TABLE INDEX 1:
+  SEARCH m USING INDEX messages_by_channel (channel_id=? AND id>? AND id<?)
+  INDEX 2
+  LIST SUBQUERY 2
+  SCAN json_each VIRTUAL TABLE INDEX 1:
+  SEARCH m USING INDEX messages_by_channel (channel_id=? AND id>? AND id<?)
+  USE TEMP B-TREE FOR ORDER BY
+  connexion unique : envoi p95 84773.73 ms (médiane 78024.68, 750 envois), recherche p95 67012.2 ms (150 recherches en 85.6 s)
+  connexion unique : envoi p95 85067.99 ms (médiane 78318.48, 750 envois), recherche p95 67320.0 ms (150 recherches en 85.9 s)
+  connexion unique : envoi p95 85053.74 ms (médiane 78304.39, 750 envois), recherche p95 67254.1 ms (150 recherches en 85.9 s)
+Envoi p95 pendant 10 recherches/s, connexion unique (ms) : médiane 85053.74 (84773.73 / 85067.99 / 85053.74)
+  connexion de lecture à part : envoi p95 0.14 ms (médiane 0.09, 750 envois), recherche p95 69948.4 ms (150 recherches en 88.7 s)
+  connexion de lecture à part : envoi p95 0.14 ms (médiane 0.09, 750 envois), recherche p95 69924.3 ms (150 recherches en 88.7 s)
+  connexion de lecture à part : envoi p95 0.14 ms (médiane 0.09, 750 envois), recherche p95 69876.9 ms (150 recherches en 88.6 s)
+Envoi p95 pendant 10 recherches/s, connexion de lecture à part (ms) : médiane 0.14 (0.14 / 0.14 / 0.14)
+
+Dossier d'essai supprimé : /var/folders/f_/cpqdkk1d1sg3249y683hpdy00000gn/T/disvoice-t57-DkVo33
