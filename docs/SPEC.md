@@ -400,7 +400,7 @@ La V1.4 s'ajoute à la V1.3 et porte sur l'identité visuelle, la navigation et 
 - **F156** — Toutes les couleurs, tailles de texte, graisses, rayons, espacements et ombres viennent d'un seul thème, en deux variantes (claire et sombre) relevées sur la maquette. Aucune de ces valeurs n'est écrite dans une vue. Le style s'applique à tout le client : accueil, serveurs, appel, chat, réglages, administration, fenêtres bloquantes, sélecteur et fenêtres du partage.
 - **F157** — Le fond est un blanc cassé chaud (`#F6F5F2`) en clair, un noir bleuté (`#101115`) en sombre. Il porte deux taches de dégradé, corail en haut à droite et pervenche en bas à gauche, sous un grain léger (0,22). Il ne coûte rien quand la fenêtre est au repos. Le rendu retenu et ses replis sortent du prototype T43.
 - **F158** — Les panneaux sont translucides, arrondis, bordés d'un trait fin, et flottent au-dessus du fond. Les grands titres sont en deux tons : la première phrase dans la couleur du texte, la seconde dans la couleur atténuée.
-- **F159** — La police est Geist (graisses 400, 500, 600 et 700), embarquée dans le client : rien n'est lu sur le disque ni téléchargé au lancement. Sa licence (OFL) est dans le dépôt, à côté des fichiers, avec une ligne dans le README.
+- **F159** — La police est Geist (graisses 400, 500 et 600), embarquée dans le client : rien n'est lu sur le disque ni téléchargé au lancement. Sa licence (OFL) est dans le dépôt, à côté des fichiers, avec une ligne dans le README.
 - **F160** — L'accent est corail (`#E2552F`), fixe. Un serveur ou une personne sans image est montré par ses initiales (deux lettres) sur une teinte prise parmi cinq (corail, pervenche, vert, sable, violet), toujours la même pour un même nom.
 
 ### Thème (§ 2)

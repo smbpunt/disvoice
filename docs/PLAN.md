@@ -36,9 +36,11 @@ Décisions :
 
 Identité visuelle, navigation et traduction. Choix fonctionnels arrêtés : `SPEC-V1.4.md`. Maquette : `docs/design/v1.4/`. Version visée à la fin : `0.4.0-beta.1`.
 
-### Reprise — état au 08/12/2026
+### Reprise — état au 09/12/2026
 
-Cadrage fait : exigences F156 à F189 dans [SPEC.md](SPEC.md), choix « à valider par Bastien » dans [DECISIONS.md](DECISIONS.md) (« V1.4 — choix du cadrage »). Terminées et sur `main` : T43 (prototype du fond, piste B retenue), T44 et T45 (traduction : cœur, réglages « Thème » et « Langue », vues du client, test des textes en dur) T46 (icône), T47 (thème clair et sombre, police Geist, fond, composants) et T48 (onglets « Accueil » et « Vos serveurs », « ← Accueil », barre d'appel, volume des voix). T49 (accueil) et T50 (« Vos serveurs » : favoris, dossiers, tri, glisser-déposer, `library.json`) sont terminées et sur `main`. T51 (dans un serveur : panneau des salons, vue d'appel, colonne des membres, chat pendant l'appel) est terminée et sur `main`. T52 (partage regardé au centre de la vue d'appel) est terminée et sur `main`. En cours : T53 (recette et version `0.4.0-beta.1`), dernière tâche de la V1.4. Le centre d'un serveur est `ServerView.center` (`CenterView` : chat, vue d'appel ou rien) ; le choix chat ou vue d'appel est retenu par serveur (`Pane`) et `AppModel::follow_voice` le remet d'aplomb à chaque changement du vocal. Le rangement des serveurs est le type pur `Library` (`client-core/src/app/library/`), piloté par `Intent::Library` ; les menus flottants passent par `widgets::floating_menu`, les cartes cliquables par `widgets::clickable_card`. L'écran affiché est `Screen::{Home, Servers, Server}` (`client-core/src/app/model/navigation.rs`) ; l'onglet « Vos serveurs » est une liste simple (`views/servers.rs`) que T50 remplace ; jusqu'à T51, la « vue d'appel » est le serveur du vocal affiché sur son salon vocal. Aucune valeur de style ne s'écrit dans une vue : tout vient de `crates/client/src/theme/` (`Ctx.theme`, ou `theme::current(cx)` hors des vues) et des composants de `views/widgets.rs` et `views/controls.rs` ; le test `f156_style` (`crates/client-core/tests/f156_style.rs`) lit tout `crates/client/src` et refuse une couleur, une taille ou une police en dur. Tout texte nouveau passe par `client-core/src/i18n/` (`Message::Variante(..).text(lang)`, langue dans `Ctx.lang` côté vues) ; le test `interface_texts_come_from_the_catalogs` (`crates/client-core/tests/f187_texts.rs`) refuse un texte en dur.
+V1.4 terminée côté code : T43 à T53 sont cochées et sur `main`, version `0.4.0-beta.1` (détail dans [HISTORIQUE.md](HISTORIQUE.md), recette dans [RECETTE.md](RECETTE.md)). Aucune tâche en cours, aucune tâche bloquée.
+
+**Reste à Bastien** : la séance d'essais à la main ([ESSAIS.md](ESSAIS.md) § 8 : déroulé en tête, aucun essai fait, mesures du client « non mesuré ») ; les « Choix à valider (V1.4) » à la fin du même § 8 ; le tag `v0.4.0-beta.1`, qui publie les binaires. Le client n'a jamais été lancé pendant la V1.4 : tout le rendu (thème, fond, vues, partage au centre) reste à voir.
 
 ### Architecture V1.4
 
@@ -96,14 +98,6 @@ Ceux de la V1.2 et de la V1.3 s'appliquent (sauf « un changement visuel hors de
 - Quelque chose qui se redessine en continu fenêtre au repos (fond, animation).
 - Une dépendance ajoutée sans ligne dans [DECISIONS.md](DECISIONS.md).
 - Un essai à la main, un rendu ou une mesure déclarés vérifiés sans l'avoir été : essais dans [ESSAIS.md](ESSAIS.md) § 8, chiffres « non mesuré » sinon.
-
-### Étape 34 — Recette (1 agent)
-
-- [ ] **T53** — Recette V1.4 et version `0.4.0-beta.1`.
-  - **Fichiers** : `Cargo.toml`, `Cargo.lock`, `README.md`, [RECETTE.md](RECETTE.md), [ESSAIS.md](ESSAIS.md) § 8.
-  - **Contenu** : version ; tableau F156 à F189 avec le test de chacune ; déroulé de la séance d'essais à la main ; mesures du client (mémoire, démarrage) relevées ou « non mesuré ».
-  - **Sortie** : `cargo fmt`, `clippy -D warnings` et `cargo test --workspace` passent ; chaque exigence a son test ou son essai à la main nommé.
-  - **Dépend de** : T43 à T52.
 
 ## V1.3
 
