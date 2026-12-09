@@ -9,7 +9,9 @@ Serveur vocal auto-hébergé, écrit en Rust : chacun héberge son serveur, comm
 
 - Canaux vocaux (Opus, WebRTC chiffré DTLS-SRTP) et canaux texte avec historique persistant.
 - Activation vocale ou push-to-talk, touche globale (clavier ou bouton de souris) ; raccourcis globaux pour couper ou rétablir le micro et le son.
-- Accueil qui résume les messages non lus et les mentions de tous vos serveurs.
+- Interface en thème clair ou sombre (ou celui du système), en français ou en anglais, au choix dans Réglages › Apparence.
+- Deux onglets : « Accueil », qui résume les non-lus, les mentions et les vocaux en cours de tous vos serveurs, et « Vos serveurs », où on les range en favoris et en dossiers.
+- Dans un serveur, une vue d'appel : les participants en grand, qui parle, qui est coupé ; un partage regardé prend leur place. Une barre d'appel reste en bas de chaque écran tant qu'on est en vocal.
 - Un son et un bandeau quand un admin agit sur vous (micro coupé, déplacé, expulsé…), un son quand cela arrive à quelqu'un de votre canal vocal ; micro et casque coupés visibles à côté de chaque participant.
 - Partage d'écran ou de fenêtre avec le son, relayé et plafonné par le serveur (H.264), regardé dans le client ou dans une fenêtre à part.
 - Réduction de bruit à trois niveaux, dont « Avancée » (DeepFilterNet), et « Tester mon micro ».
@@ -35,7 +37,7 @@ Dans un dossier `disvoice/`, créez `compose.yaml` :
 ```yaml
 services:
   disvoice:
-    image: smbpunt/disvoice-server:0.2.0-beta.3
+    image: smbpunt/disvoice-server:0.3.0-beta.1
     restart: unless-stopped
     # Votre utilisateur et votre groupe (commande `id`) : ils possèdent data/
     user: "1000:1000"
@@ -56,7 +58,7 @@ docker compose up -d
 docker compose logs
 ```
 
-La 0.3 n'est pas encore publiée : l'image et les téléchargements sont en 0.2.0-beta.3. Un client 0.3 construit depuis les sources est refusé par ce serveur : construisez alors aussi le serveur depuis les sources (plus bas).
+La 0.4 n'est pas encore publiée : l'image et les téléchargements sont en 0.3.0-beta.1. Le serveur et le protocole n'ont pas changé : un client 0.4 construit depuis les sources se connecte à ce serveur.
 
 Les logs donnent :
 
@@ -110,7 +112,7 @@ cargo build --release -p disvoice-server
 
 ## Client
 
-Téléchargement sur la [page des releases](https://github.com/smbpunt/disvoice/releases) : `.dmg` pour macOS (Apple Silicon et Intel), `.zip` pour Windows. Les binaires ne sont pas signés : macOS et Windows demandent une confirmation au premier lancement.
+Téléchargement sur la [page des releases](https://github.com/smbpunt/disvoice/releases) : `.dmg` pour macOS (Apple Silicon et Intel), `.zip` pour Windows. Les binaires ne sont pas signés : macOS et Windows demandent une confirmation au premier lancement. Les binaires publiés sont en 0.3 ; ce qui suit décrit la 0.4, à construire depuis les sources.
 
 Depuis les sources, avec Rust 1.100 ou plus récent, `cmake`, `meson` et `ninja` :
 
@@ -118,10 +120,11 @@ Depuis les sources, avec Rust 1.100 ou plus récent, `cmake`, `meson` et `ninja`
 cargo run --release -p disvoice-client
 ```
 
-- **Ajouter un serveur** : bouton « + », puis hôte, port (7443), pseudo et mot de passe éventuel ; ou un lien d'invitation, cliqué ou collé à la place de l'adresse. Un mot de passe accepté est gardé en clair dans un fichier du client, et n'est plus demandé. Ce fichier est lisible par vous seul sous macOS ; sous Windows, ses droits ne sont pas restreints.
+- **Ajouter un serveur** : « Ajouter un serveur » sur l'accueil ou dans « Vos serveurs », puis hôte, port (7443), pseudo et mot de passe éventuel ; ou un lien d'invitation, cliqué ou collé à la place de l'adresse. Un mot de passe accepté est gardé en clair dans un fichier du client, et n'est plus demandé. Ce fichier est lisible par vous seul sous macOS ; sous Windows, ses droits ne sont pas restreints.
 - **Inviter** : menu sur le nom du serveur › « Copier le lien d'invitation ». Le lien contient l'adresse et l'empreinte du certificat, jamais de mot de passe.
 - **Devenir admin** : menu sur le nom du serveur › « Jeton admin ».
-- **Réglages** : engrenage du panneau utilisateur (audio, raccourcis, identité, à propos). Exportez votre identité pour la retrouver sur un autre poste. « À propos » › « Exporter les journaux » écrit un `.zip` à joindre à un signalement de bug, sans clé ni mot de passe.
+- **Réglages** : engrenage de la barre du haut, ou en bas de la liste des canaux dans un serveur (audio, raccourcis, apparence, identité, à propos). Exportez votre identité pour la retrouver sur un autre poste. « À propos » › « Exporter les journaux » écrit un `.zip` à joindre à un signalement de bug, sans clé ni mot de passe.
+- **Vos serveurs** : l'étoile met un serveur en favori ; « Nouveau dossier » et le glisser-déposer rangent les cartes. Ce rangement reste sur votre poste (`library.json`), aucun serveur ne le reçoit.
 - **Raccourcis** par défaut : « ⌘⇧M » (micro) et « ⌘⇧D » (son) sous macOS, « Ctrl+Maj+M » et « Ctrl+Maj+D » sous Windows. Ils ne marchent que pendant qu'on est en vocal.
 
 ### Systèmes
@@ -224,7 +227,7 @@ Les tests d'intégration démarrent de vrais serveurs sur des ports libres. Docu
 - Développé et testé sous macOS seulement. Le client Windows est compilé et testé sans matériel par la CI, jamais lancé sur un vrai poste.
 - Partage d'écran jamais essayé de bout en bout sur de vrais écrans : la chaîne est testée avec des sources et des codecs simulés, le relais avec des partages synthétiques (3 partages, 30 spectateurs, 0 perte de voix).
 - Qualité du son, annulation d'écho et latence réelle non mesurées. Le délai logiciel de bout en bout est de 66 à 68 ms, hors cartes son ; « Avancée » y ajoute 30 ms.
-- Rendu de l'interface non contrôlé visuellement. Les écrans de la 0.3 (accueil, icônes, raccourcis, « À propos », fenêtre du partage) n'ont jamais été affichés : seul leur comportement est testé, sans fenêtre. Sous macOS, les couleurs d'un partage regardé peuvent être légèrement décalées (conversion BT.601 au lieu de BT.709).
+- Rendu de l'interface non contrôlé visuellement. Les écrans de la 0.3 (accueil, icônes, raccourcis, « À propos », fenêtre du partage) et ceux de la 0.4 (thèmes clair et sombre, police, fond, icône de l'application, onglets, accueil, « Vos serveurs », vue d'appel, traduction anglaise) n'ont jamais été affichés : seul leur comportement est testé, sans fenêtre. Sous macOS, les couleurs d'un partage regardé peuvent être légèrement décalées (conversion BT.601 au lieu de BT.709).
 - En changeant de partage regardé, une image de l'ancien peut s'afficher brièvement.
 - Le mode « Fluide » (60 images par seconde) n'est pas prouvé : la capture et le débit au-delà de 6 Mbit/s restent à mesurer.
 - Un client qui se connecte ne voit qu'un utilisateur est coupé par un admin que lorsque celui-ci rejoint un canal vocal.
@@ -241,7 +244,7 @@ Dépendances tierces notables, embarquées dans le client :
 - **DeepFilterNet 3** (libDF et les poids du modèle, embarqués pour « Avancée ») : MIT ou Apache-2.0, au choix. Commit `7b14b895` du dépôt [Rikorose/DeepFilterNet](https://github.com/Rikorose/DeepFilterNet).
 - **tract** (`tract-onnx`, `tract-pulse` et leurs dépendances, 0.21.4), moteur d'inférence du modèle : MIT ou Apache-2.0.
 - **RNNoise** (`nnnoiseless`) : BSD-3-Clause ; **WebRTC Audio Processing** (annulation d'écho) : licence BSD de Google ; **GPUI** : Apache-2.0 ; **str0m** et **screencapturekit** : MIT ou Apache-2.0.
-- **Lucide** (icônes du micro, du casque et de l'accueil, fichiers SVG copiés dans `crates/client/assets/icons/`) : ISC, et MIT pour les icônes issues de Feather (dont `headphones`) ; textes dans [`crates/client/assets/icons/LICENSE`](crates/client/assets/icons/LICENSE).
+- **Lucide** (icônes du micro, du casque, des favoris, des dossiers et des menus, fichiers SVG copiés dans `crates/client/assets/icons/`) : ISC, et MIT pour les icônes issues de Feather (dont `headphones`) ; textes dans [`crates/client/assets/icons/LICENSE`](crates/client/assets/icons/LICENSE).
 - **Geist** (police de l'interface, graisses 400, 500 et 600, publication 1.9.2 du dépôt [vercel/geist-font](https://github.com/vercel/geist-font), fichiers TTF en « Version 1.900 », copiés dans `crates/client/assets/fonts/`) : SIL Open Font License 1.1 ; texte dans [`crates/client/assets/fonts/OFL.txt`](crates/client/assets/fonts/OFL.txt).
 - **OpenH264** (BSD-2-Clause) ne sert qu'aux tests : il n'est dans aucun binaire distribué. Le partage utilise les encodeurs du système (VideoToolbox, Media Foundation).
 

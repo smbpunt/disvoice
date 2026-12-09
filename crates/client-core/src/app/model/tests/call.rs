@@ -344,3 +344,39 @@ fn an_empty_voice_channel_shows_no_count() {
     );
     assert_eq!(salon_item(&harness).count, None);
 }
+
+/// F180 : hors appel, micro et casque sont en bas des salons, et y
+/// basculent.
+#[test]
+fn out_of_call_mic_and_headset_are_in_the_channel_panel() {
+    let mut harness = Harness::new();
+    harness.connect(1, "Les Veilleurs", Role::Member);
+    assert!(harness.server_view().mute_in_panel);
+    assert_eq!(harness.view().call, None);
+    harness.intent(Intent::ToggleMic);
+    assert!(harness.view().controls.mic_muted);
+    harness.intent(Intent::ToggleDeafen);
+    assert!(harness.view().controls.deafened);
+    assert!(harness.server_view().mute_in_panel);
+}
+
+/// F180, F182 : en appel, micro et casque quittent le panneau des salons
+/// pour la barre d'appel, sur la vue d'appel comme dans un chat ; ils y
+/// reviennent après le vocal.
+#[test]
+fn in_call_mic_and_headset_move_to_the_call_bar() {
+    let mut harness = in_call();
+    assert!(!harness.server_view().mute_in_panel);
+    assert!(harness.view().call.is_some());
+    harness.intent(Intent::SelectChannel(channel(DISCUSSION)));
+    assert!(!harness.server_view().mute_in_panel);
+    // Sur un autre serveur que celui du vocal, la barre d'appel reste.
+    harness.connect_in_background(2, "Ailleurs", Role::Member);
+    harness.intent(Intent::SelectServer(ServerId(2)));
+    assert_eq!(harness.server_view().name, "Ailleurs");
+    assert!(!harness.server_view().mute_in_panel);
+    harness.intent(Intent::SelectServer(SERVER));
+    harness.intent(Intent::LeaveVoice);
+    harness.event(SERVER, ServerEventKind::Voice(VoiceStatus::Left));
+    assert!(harness.server_view().mute_in_panel);
+}

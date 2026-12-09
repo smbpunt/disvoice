@@ -72,7 +72,7 @@ fn cards_rank_personal_then_everyone_then_unread() {
 }
 
 #[test]
-fn full_ties_keep_the_bar_order() {
+fn full_ties_keep_the_list_order() {
     let servers = vec![
         ('a', activity(1, 1, 2)),
         ('b', activity(2, 0, 2)),

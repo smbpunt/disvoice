@@ -30,8 +30,8 @@ pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl Int
 }
 
 /// Avatar, pseudo, rôle et salon vocal sur le serveur affiché, boutons
-/// micro et casque (F21, F139) quand la barre d'appel n'est pas là :
-/// sinon, ils y sont.
+/// micro et casque (F21, F139) quand `client-core` les y met (hors appel,
+/// F180) : sinon, ils sont dans la barre d'appel.
 fn identity_row(server: &ServerView, view: &AppView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
@@ -71,8 +71,8 @@ fn identity_row(server: &ServerView, view: &AppView, ctx: &Ctx) -> Div {
                 .flex()
                 .gap(t.space.xs)
                 .children(
-                    view.call
-                        .is_none()
+                    server
+                        .mute_in_panel
                         .then(|| mute_buttons("panel", &view.controls, ctx)),
                 )
                 .child(settings_gear("settings", ctx)),
