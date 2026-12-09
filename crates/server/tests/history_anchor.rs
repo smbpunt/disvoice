@@ -1,8 +1,8 @@
 //! Historique ancré du protocole 5 (F214) contre un vrai serveur : quatre
 //! ancres et leurs deux états, refus de `around`, bornes supprimées, rien
 //! de révélé d'un canal réservé ni d'avant l'arrivée, page bornée en
-//! octets ; les requêtes des tâches suivantes répondent `invalid_state` en
-//! attendant.
+//! octets, texte cité compris ; les requêtes des tâches suivantes
+//! répondent `invalid_state` en attendant.
 
 mod common;
 mod policy_common;
@@ -191,6 +191,43 @@ async fn pages_stay_under_a_frame() {
     server.shutdown().await;
 }
 
+/// Réponses de 2 000 caractères de 4 octets citant un message aussi long :
+/// le texte cité compte dans le budget de la page, qui garde moins de
+/// messages qu'une page sans citation et reste sous `MAX_PAGE_BYTES`.
+#[tokio::test]
+async fn quoted_text_counts_in_the_page_size() {
+    let data = tempfile::tempdir().unwrap();
+    let server = start_server(config(CHANNELS), data.path()).await;
+    let mut alice = Client::new()
+        .connect(server.local_addr(), "alice", None)
+        .await
+        .unwrap();
+    let general = channel_named(&alice, "général");
+    let long = "😀".repeat(MAX_MESSAGE_CHARS);
+    let target = post(&mut alice, general, &long).await.id;
+    for _ in 0..50 {
+        let request = ClientMessage::SendMessage {
+            channel_id: general,
+            body: policy_common::body(&long),
+            reply_to: Some(target),
+        };
+        assert_eq!(ask(&mut alice, request).await.0, Ok(()));
+    }
+    let (messages, older, _) = raw_page(&mut alice, general, HistoryAnchor::Latest).await;
+    assert_eq!(older, MORE);
+    assert!(!messages.is_empty());
+    assert!(messages.iter().all(|message| message.reply.is_some()));
+    // Sans le texte cité, deux fois plus de messages tiendraient : la page
+    // en garde au plus la moitié, plus un.
+    let alone = MAX_PAGE_BYTES / (long.len() + 100);
+    assert!(
+        messages.len() <= alone / 2 + 1,
+        "{} messages",
+        messages.len()
+    );
+    server.shutdown().await;
+}
+
 /// `around` par un membre sur un message d'un canal réservé : même réponse
 /// que pour un message inexistant, qu'il le demande par le canal réservé
 /// ou par un canal public.
@@ -261,8 +298,8 @@ async fn bounds_under_the_floor_reveal_nothing() {
     server.shutdown().await;
 }
 
-/// Réponse, réactions, épingles et recherche : `invalid_state` tant que
-/// leur tâche n'est pas livrée, même pour un admin.
+/// Réactions, épingles et recherche : `invalid_state` tant que leur tâche
+/// n'est pas livrée, même pour un admin.
 #[tokio::test]
 async fn later_requests_answer_invalid_state() {
     let data = tempfile::tempdir().unwrap();
@@ -276,11 +313,6 @@ async fn later_requests_answer_invalid_state() {
     let message_id = post(&mut chief, general, "cible").await.id;
     let emoji = Emoji::new("👍").unwrap();
     let requests = [
-        ClientMessage::SendMessage {
-            channel_id: general,
-            body: policy_common::body("réponse"),
-            reply_to: Some(message_id),
-        },
         ClientMessage::AddReaction { message_id, emoji },
         ClientMessage::RemoveReaction { message_id, emoji },
         ClientMessage::ClearReaction { message_id, emoji },

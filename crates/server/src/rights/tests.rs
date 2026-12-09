@@ -253,3 +253,35 @@ fn categories_of_hidden_channels_are_hidden() {
         .collect();
     assert_eq!(shown, [2, 3]);
 }
+
+fn quoted(id: u64) -> Reply {
+    Reply::Available {
+        message_id: MessageId::new(id).unwrap(),
+        author_id: UserId::new(1).unwrap(),
+        author_nickname: disvoice_protocol::Nickname::new("alice").unwrap(),
+        body: disvoice_protocol::MessageBody::new("**cité**").unwrap(),
+    }
+}
+
+/// F213, F55 : le texte cité ne part que vers qui peut le lire ; un message
+/// supprimé reste `unavailable` pour tous.
+#[test]
+fn a_quote_is_shown_only_to_readers_of_the_quoted_message() {
+    let full = ChannelPolicy {
+        history: HistoryMode::Full,
+        ..PUBLIC
+    };
+    let newcomer = viewer(Role::Admin, 5);
+    let veteran = viewer(Role::Member, 0);
+    assert_eq!(quote_for(newcomer, PUBLIC, quoted(5)), Reply::Unavailable);
+    assert_eq!(quote_for(newcomer, PUBLIC, quoted(6)), quoted(6));
+    assert_eq!(quote_for(veteran, PUBLIC, quoted(5)), quoted(5));
+    assert_eq!(quote_for(newcomer, full, quoted(5)), quoted(5));
+    assert_eq!(quote_for(veteran, RESERVED, quoted(9)), Reply::Unavailable);
+    for reader in [newcomer, veteran] {
+        assert_eq!(
+            quote_for(reader, full, Reply::Unavailable),
+            Reply::Unavailable
+        );
+    }
+}

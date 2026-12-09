@@ -1,14 +1,14 @@
 //! Messages, mentions et non-lus en mémoire.
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, MentionSet, MessageBody, MessageId, PinState, Timestamp, UnreadCount,
-    UserId,
+    ChannelId, ChatMessage, MentionSet, MessageBody, MessageId, Nickname, PinState, Reply,
+    Timestamp, UnreadCount, UserId,
 };
 
 use super::MemoryStore;
 use crate::chat::{
     ChannelLookup, MentionDirectory, MentionProfile, MessageDraft, MessageReader, MessageWriter,
-    ReadStateStore, is_unread,
+    Notice, ReadStateStore, is_unread, notice,
 };
 use crate::rights::{ChannelPolicy, HistoryFloor, Viewer};
 use crate::storage::StoreError;
@@ -23,6 +23,7 @@ pub(super) struct StoredMessage {
     created_at: Timestamp,
     edited_at: Option<Timestamp>,
     mentions: MentionSet,
+    reply_to: Option<MessageId>,
 }
 
 impl MemoryStore {
@@ -35,22 +36,47 @@ impl MemoryStore {
             .unwrap_or(0)
     }
 
-    fn display(&self, stored: &StoredMessage) -> Result<ChatMessage, StoreError> {
-        let author = self
-            .users
+    fn nickname_of(&self, user: UserId) -> Result<Nickname, StoreError> {
+        self.users
             .iter()
-            .find(|user| user.id == stored.author_id)
-            .ok_or_else(|| StoreError::Corrupt("auteur inconnu".into()))?;
+            .find(|known| known.id == user)
+            .map(|known| known.nickname.clone())
+            .ok_or_else(|| StoreError::Corrupt("auteur inconnu".into()))
+    }
+
+    fn stored(&self, id: MessageId) -> Option<&StoredMessage> {
+        self.messages.iter().find(|message| message.id == id)
+    }
+
+    /// Message cité par `reply` : `unavailable` s'il est supprimé, ou
+    /// d'un autre canal (base incohérente), comme en SQLite.
+    fn quote(&self, reply: &StoredMessage, reply_to: MessageId) -> Result<Reply, StoreError> {
+        let same_channel = |quoted: &&StoredMessage| quoted.channel_id == reply.channel_id;
+        let Some(quoted) = self.stored(reply_to).filter(same_channel) else {
+            return Ok(Reply::Unavailable);
+        };
+        Ok(Reply::Available {
+            message_id: quoted.id,
+            author_id: quoted.author_id,
+            author_nickname: self.nickname_of(quoted.author_id)?,
+            body: quoted.body.clone(),
+        })
+    }
+
+    fn display(&self, stored: &StoredMessage) -> Result<ChatMessage, StoreError> {
         Ok(ChatMessage {
             id: stored.id,
             channel_id: stored.channel_id,
             author_id: stored.author_id,
-            author_nickname: author.nickname.clone(),
+            author_nickname: self.nickname_of(stored.author_id)?,
             body: stored.body.clone(),
             created_at: stored.created_at,
             edited_at: stored.edited_at,
             mentions: stored.mentions.clone(),
-            reply: None,
+            reply: stored
+                .reply_to
+                .map(|id| self.quote(stored, id))
+                .transpose()?,
             pin: PinState::Unpinned,
         })
     }
@@ -125,6 +151,7 @@ impl MessageWriter for MemoryStore {
             created_at: draft.created_at,
             edited_at: None,
             mentions: MentionSet::none(),
+            reply_to: draft.reply_to,
         });
         Ok(id)
     }
@@ -196,11 +223,18 @@ impl ReadStateStore for MemoryStore {
             if !is_unread(message.id, message.author_id, user, last_read, floor) {
                 continue;
             }
-            // Les deux compteurs sont séparés (F152) : un message porte
-            // soit `@tous`, soit des `@pseudo`, jamais les deux.
-            let (mention, everyone) = match &message.mentions {
-                MentionSet::Users { users } => (u64::from(users.contains(user)), 0),
-                MentionSet::Everyone => (0, 1),
+            // Un seul compteur par message (F152, F215).
+            let quoted_author = message
+                .reply_to
+                .and_then(|id| self.stored(id))
+                .filter(|quoted| quoted.channel_id == message.channel_id)
+                .map(|quoted| quoted.author_id);
+            let kind = notice(&message.mentions, user, quoted_author);
+            let (mention, everyone, reply) = match kind {
+                Notice::Mention => (1, 0, 0),
+                Notice::Everyone => (0, 1, 0),
+                Notice::Reply => (0, 0, 1),
+                Notice::Nothing => (0, 0, 0),
             };
             match counts
                 .iter_mut()
@@ -210,13 +244,14 @@ impl ReadStateStore for MemoryStore {
                     count.count += 1;
                     count.mentions += mention;
                     count.everyone_mentions += everyone;
+                    count.replies += reply;
                 }
                 None => counts.push(UnreadCount {
                     channel_id: message.channel_id,
                     count: 1,
                     mentions: mention,
                     everyone_mentions: everyone,
-                    replies: 0,
+                    replies: reply,
                 }),
             }
         }

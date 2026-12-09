@@ -89,6 +89,11 @@ impl Policies {
         }
     }
 
+    /// Politique connue de ce canal.
+    pub(crate) fn policy(&self, channel: ChannelId) -> Option<ChannelPolicy> {
+        self.channels.get(&channel).copied()
+    }
+
     /// La session de `user`, vue comme `viewer`, doit-elle recevoir une
     /// diffusion de cette portée ?
     pub(crate) fn admits(&self, user: UserId, viewer: Viewer, scope: Scope) -> bool {

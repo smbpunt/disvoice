@@ -100,6 +100,7 @@ fn seeded<S: Store>(mut store: S) -> S {
             author_id: author.id,
             body: MessageBody::new("bonjour").unwrap(),
             created_at: Timestamp(1),
+            reply_to: None,
         };
         store.insert_message(&draft).unwrap();
     }

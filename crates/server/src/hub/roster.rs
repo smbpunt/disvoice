@@ -3,9 +3,12 @@
 
 use std::collections::HashMap;
 
-use disvoice_protocol::{ChannelId, DisconnectReason, OnlineUser, Role, ServerMessage, UserId};
+use disvoice_protocol::{
+    ChannelId, ChatMessage, DisconnectReason, OnlineUser, Role, ServerMessage, UserId,
+};
 use tokio::sync::mpsc;
 
+use super::chat::ChatEvent;
 use super::scope::{LayoutRevision, Policies, Scope};
 use crate::config::MaxUsers;
 use crate::rights::{self, HistoryFloor, Viewer};
@@ -236,6 +239,21 @@ impl Roster {
             policies
                 .admits(user_id, session.viewer(), scope)
                 .then(|| message.clone())
+        });
+    }
+
+    /// Envoie un message de chat créé ou modifié aux sessions qui peuvent
+    /// le lire, chacune avec sa variante du message cité (F213).
+    pub(crate) fn broadcast_chat(&mut self, event: ChatEvent, message: &ChatMessage) {
+        let (channel, id) = (message.channel_id, message.id);
+        let scope = Scope::Message { channel, id };
+        let policies = &self.policies;
+        deliver(&mut self.entries, |user_id, session| {
+            let viewer = session.viewer();
+            let policy = policies.policy(channel)?;
+            policies
+                .admits(user_id, viewer, scope)
+                .then(|| event.server_message_for(viewer, policy, message))
         });
     }
 

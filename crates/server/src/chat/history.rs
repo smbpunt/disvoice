@@ -1,7 +1,8 @@
 //! Historique ancré (F32, F214) : une page de messages autour d'une ancre
 //! (`latest`, `before`, `after`, `around`), bornée à 50 messages et à
-//! `MAX_PAGE_BYTES`, avec ce qu'il reste de chaque côté. À exécuter d'un
-//! bloc dans le thread de la base.
+//! `MAX_PAGE_BYTES`, avec ce qu'il reste de chaque côté, et pour chaque
+//! réponse la variante du message cité que le demandeur peut voir (F213).
+//! À exécuter d'un bloc dans le thread de la base.
 
 use disvoice_protocol::{
     ChannelId, ChatMessage, HISTORY_PAGE_SIZE, HistoryAnchor, HistoryState, MAX_PAGE_BYTES,
@@ -61,7 +62,7 @@ where
         channel,
         floor: rights::readable_floor(viewer, policy),
     };
-    let window = match anchor {
+    let mut window = match anchor {
         HistoryAnchor::Latest => before(store, source, None)?,
         HistoryAnchor::Before { message_id } => before(store, source, Some(message_id))?,
         HistoryAnchor::After { message_id } => after(store, source, message_id)?,
@@ -73,6 +74,13 @@ where
             around(store, source, target)?
         }
     };
+    // Variante du message cité choisie pour le demandeur (F213), avant la
+    // coupe en octets : le texte cité compte dans la taille de la page.
+    window.messages = window
+        .messages
+        .into_iter()
+        .map(|message| rights::message_for(viewer, policy, message))
+        .collect();
     Ok(bounded(window, history_envelope_bytes(channel)))
 }
 

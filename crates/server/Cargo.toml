@@ -13,6 +13,8 @@ path = "src/main.rs"
 
 [dependencies]
 disvoice-protocol.workspace = true
+# Plages de code d'un message, où les mentions ne sont pas actives (F198).
+disvoice-text.workspace = true
 anyhow.workspace = true
 argon2.workspace = true
 clap.workspace = true
