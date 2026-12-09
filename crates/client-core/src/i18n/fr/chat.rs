@@ -29,5 +29,8 @@ pub(crate) fn text(text: &ChatText) -> String {
             "Modification d'un message — Entrée pour enregistrer, Échap pour annuler".to_owned()
         }
         ChatText::Edited => "(modifié)".to_owned(),
+        ChatText::LoadNewer => "Charger les messages suivants".to_owned(),
+        ChatText::BackToLatest => "Revenir aux derniers messages".to_owned(),
+        ChatText::JumpUnavailable => "Ce message n'est plus disponible.".to_owned(),
     }
 }

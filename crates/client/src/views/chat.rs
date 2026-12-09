@@ -11,12 +11,12 @@ use gpui::{
     AnyElement, App, Div, IntoElement, ParentElement as _, SharedString, Styled as _, div, list,
 };
 
-use super::controls::accent_button;
+use super::controls::{accent_button, chip};
 use super::message::Painter;
 use super::widgets::link;
 use super::{Ctx, composer, message};
 use crate::icons;
-use crate::theme;
+use crate::theme::{self, Theme};
 
 /// Colonne du chat.
 pub(crate) fn render(server: &ServerView, ctx: &Ctx, cx: &App) -> impl IntoElement {
@@ -96,13 +96,16 @@ fn back_to_call(chat: &ChatView, ctx: &Ctx) -> Option<impl IntoElement> {
     ))
 }
 
-/// Fil des messages : la ligne de l'historique, puis un élément par
-/// message. Le nombre d'éléments de la liste est tenu par
-/// `chat_list.rs`, qui suit les messages publiés par le modèle.
+/// Fil des messages : la ligne de l'historique, un élément par message,
+/// puis la ligne des messages suivants (F214). Le nombre d'éléments de la
+/// liste est tenu par `chat_list.rs`, qui suit les messages publiés par le
+/// modèle. Hors des derniers messages, « Revenir aux derniers messages »
+/// flotte en bas du fil.
 fn messages(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let shown = Arc::clone(&chat.messages);
-    let (history, title, lang) = (chat.history, chat.title.clone(), ctx.lang);
+    let (history, newer) = (chat.history, chat.newer);
+    let (title, lang) = (chat.title.clone(), ctx.lang);
     let intents = ctx.intents.clone();
     let thread = list(ctx.chat_list.clone(), move |index, _, cx| {
         let theme = theme::current(cx);
@@ -112,7 +115,8 @@ fn messages(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
             intents: &intents,
         };
         match index.checked_sub(1) {
-            None => history_row(history, &title, &painter).into_any_element(),
+            None => history_row(history, &title, &painter),
+            Some(index) if index == shown.len() => newer_row(newer, &painter),
             Some(index) => shown.get(index).map_or_else(
                 || gpui::Empty.into_any_element(),
                 |shown| message::render(shown, &painter).into_any_element(),
@@ -122,24 +126,74 @@ fn messages(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
     .size_full();
     // Marges posées autour de la liste : elle n'applique pas les siennes.
     div()
+        .relative()
         .flex_1()
         .min_h_0()
         .px(t.space.x2l)
         .py(t.space.md)
         .child(thread)
+        .children(chat.back_to_latest.then(|| back_to_latest(ctx)))
+}
+
+/// « Revenir aux derniers messages » (F214), centré au bas du fil.
+fn back_to_latest(ctx: &Ctx) -> impl IntoElement {
+    let t = ctx.theme;
+    let button = chip(
+        "back-to-latest",
+        ChatText::BackToLatest.text(ctx.lang),
+        true,
+        Some(ctx.intents.on_click(Intent::BackToLatest)),
+        t,
+    )
+    .shadow(vec![t.shadow.floating.clone()]);
+    div()
+        .absolute()
+        .bottom(t.space.xl)
+        .left_0()
+        .right_0()
+        .flex()
+        .justify_center()
+        .child(button)
+}
+
+/// Ligne de l'historique, centrée, en petit.
+fn row(t: &Theme) -> Div {
+    div()
+        .w_full()
+        .flex()
+        .justify_center()
+        .py(t.space.md)
+        .font_family(t.font.ui)
+        .text_size(t.text.sm)
+}
+
+/// Bas de l'historique (F214) : charger les messages suivants,
+/// chargement, ou rien aux derniers messages.
+fn newer_row(newer: HistoryView, painter: &Painter<'_>) -> AnyElement {
+    let t = painter.theme;
+    let lang = painter.lang;
+    match newer {
+        HistoryView::More => row(t)
+            .child(link(
+                "load-newer",
+                ChatText::LoadNewer.text(lang),
+                painter.intents.on_click(Intent::LoadNewer),
+                t,
+            ))
+            .into_any_element(),
+        HistoryView::Loading => row(t)
+            .text_color(t.color.muted)
+            .child(ChatText::Loading.text(lang))
+            .into_any_element(),
+        HistoryView::Complete => gpui::Empty.into_any_element(),
+    }
 }
 
 /// Haut de l'historique : charger plus ancien, chargement, ou début.
 fn history_row(history: HistoryView, title: &str, painter: &Painter<'_>) -> AnyElement {
     let t = painter.theme;
     let lang = painter.lang;
-    let row = div()
-        .w_full()
-        .flex()
-        .justify_center()
-        .py(t.space.md)
-        .font_family(t.font.ui)
-        .text_size(t.text.sm);
+    let row = row(t);
     let row: Div = match history {
         HistoryView::More => row.child(link(
             "load-older",

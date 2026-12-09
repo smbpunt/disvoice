@@ -7,6 +7,7 @@
 mod chat;
 mod unread;
 mod voice;
+mod window;
 
 use std::collections::HashMap;
 
@@ -20,6 +21,8 @@ use crate::connection::Welcome;
 use crate::requests::HistoryPage;
 use chat::ChannelChat;
 use voice::VoicePresence;
+use window::Page;
+pub(crate) use window::WindowPlace;
 
 /// Ce que le client sait d'un serveur auquel il est connecté.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -97,14 +100,18 @@ impl ServerState {
                 channel_id,
                 message_id,
             } => self.chat_mut(*channel_id).deleted(*message_id),
-            // Le client ne demande que `latest` et `before` (V1.4) : seul
-            // le côté ancien compte ; le saut (T65) se servira de `newer`.
+            // Prise seulement si c'est la page attendue (F214).
             ServerMessage::History {
                 channel_id,
                 messages,
                 older,
+                newer,
                 ..
-            } => self.chat_mut(*channel_id).add_page(messages, *older),
+            } => self.chat_mut(*channel_id).page_received(Page {
+                messages,
+                older: *older,
+                newer: *newer,
+            }),
             // Connexion et réponses : traitées par `Connection`.
             ServerMessage::Hello { .. }
             | ServerMessage::Welcome { .. }
@@ -211,29 +218,14 @@ impl ServerState {
         &self.channels
     }
 
+    /// Ce canal existe-t-il encore ?
+    pub(crate) fn has_channel(&self, channel_id: ChannelId) -> bool {
+        self.channels.iter().any(|known| known.id == channel_id)
+    }
+
     /// Utilisateurs en ligne, par identifiant.
     pub fn users(&self) -> &[OnlineUser] {
         &self.users
-    }
-
-    /// Messages chargés d'un canal, du plus ancien au plus récent.
-    pub fn messages(&self, channel_id: ChannelId) -> Vec<&ChatMessage> {
-        self.chats
-            .get(&channel_id)
-            .map(|chat| chat.messages().collect())
-            .unwrap_or_default()
-    }
-
-    /// Plus ancien message chargé : le `before` de la page d'historique suivante.
-    pub fn oldest_loaded(&self, channel_id: ChannelId) -> Option<MessageId> {
-        self.chats.get(&channel_id).and_then(ChannelChat::oldest)
-    }
-
-    /// Tout l'historique du canal est-il chargé ?
-    pub fn history_complete(&self, channel_id: ChannelId) -> bool {
-        self.chats
-            .get(&channel_id)
-            .is_some_and(ChannelChat::is_complete)
     }
 
     /// Droit de partager d'un canal vocal (F119) ; `None` pour un canal

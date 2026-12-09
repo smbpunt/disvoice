@@ -51,6 +51,7 @@ impl Root {
         cx: &mut Context<Self>,
     ) -> Self {
         let intents = Intents::new(engine.sender());
+        let chat_list = ChatList::new(intents.clone());
         let inputs: Vec<Entity<TextInput>> = Field::ALL
             .into_iter()
             .map(|field| cx.new(|cx| TextInput::new(field, cx)))
@@ -76,7 +77,7 @@ impl Root {
             intents,
             inputs,
             focus,
-            chat_list: ChatList::new(),
+            chat_list,
             pending_focus: Some(first.focus),
             log_file,
             video_slot,
@@ -153,6 +154,7 @@ impl Render for Root {
             Some(None) => window.focus(&self.focus),
             None => {}
         }
+        self.chat_list.recheck_after_frame(window);
         let view = Arc::clone(&self.view);
         let theme = theme::current(cx);
         // La vue d'appel relèvera la place de l'image si elle la dessine.

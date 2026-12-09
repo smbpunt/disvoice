@@ -13,7 +13,7 @@ use crate::app::audio_prefs::AudioPrefs;
 use crate::app::interface_prefs::InterfacePrefs;
 use crate::app::library::Library;
 use crate::i18n::{ErrorText, Lang, SavedFile, SettingsLabel, SettingsText, Translated};
-use disvoice_protocol::ClientMessage;
+use disvoice_protocol::{ChannelId, ClientMessage, HistoryAnchor};
 
 use crate::app::command::{Command, Origin, Purpose};
 use crate::audio::list_devices;
@@ -22,7 +22,7 @@ use crate::fingerprint::Fingerprint;
 use crate::identity::{Identity, ImportMode};
 use crate::known_servers::KnownServers;
 use crate::server_list::{SavedServer, ServerList};
-use crate::servers::{RequestError, ServerId, ServerManager};
+use crate::servers::{PendingRequest, RequestError, ServerId, ServerManager};
 
 impl Engine {
     /// Exécute les effets dans l'ordre, puis ceux qu'ils entraînent. Avant
@@ -51,6 +51,11 @@ impl Engine {
                 message,
                 purpose,
             } => self.request(server, message, purpose),
+            Command::FetchHistory {
+                server,
+                channel,
+                anchor,
+            } => self.fetch_history(server, channel, anchor),
             Command::MarkRead {
                 server,
                 channel,
@@ -115,7 +120,26 @@ impl Engine {
     /// Envoie une requête ; son refus éventuel, ou son `ack` si le modèle
     /// l'attend, reviendra au moteur.
     pub(super) fn request(&mut self, server: ServerId, message: ClientMessage, purpose: Purpose) {
-        match self.manager.submit(server, message) {
+        let pending = self.manager.submit(server, message);
+        self.submitted(server, purpose, pending);
+    }
+
+    /// Demande une page d'historique (F32, F214) ; la fenêtre du canal
+    /// retient la page attendue.
+    fn fetch_history(&mut self, server: ServerId, channel: ChannelId, anchor: HistoryAnchor) {
+        let pending = self.manager.fetch_history(server, channel, anchor);
+        self.submitted(server, Purpose::of_history(channel, anchor), pending);
+    }
+
+    /// Requête partie (ou refusée avant de partir) : sa réponse reviendra
+    /// au moteur si le modèle l'attend.
+    fn submitted(
+        &mut self,
+        server: ServerId,
+        purpose: Purpose,
+        pending: Result<PendingRequest, RequestError>,
+    ) {
+        match pending {
             Ok(pending) => {
                 let answers = self.answers.clone();
                 tokio::spawn(async move {

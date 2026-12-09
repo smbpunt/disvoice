@@ -19,6 +19,7 @@ mod home_mentions;
 mod identity;
 mod interface;
 mod invite;
+mod jump;
 mod library;
 mod library_edit;
 mod mentions;
@@ -298,11 +299,21 @@ impl Harness {
         }
     }
 
-    /// Effets locaux du moteur : le marquage comme lu touche l'état tout
-    /// de suite, le canal vocal actif suit les ordres du modèle (F07).
-    fn apply_local(&mut self, commands: &[Command]) {
+    /// Effets locaux du moteur : le marquage comme lu et la page
+    /// d'historique demandée touchent l'état tout de suite, le canal vocal
+    /// actif suit les ordres du modèle (F07).
+    pub(super) fn apply_local(&mut self, commands: &[Command]) {
         for command in commands {
             match command {
+                Command::FetchHistory {
+                    server,
+                    channel,
+                    anchor,
+                } => {
+                    if let Some(state) = self.states.servers.get_mut(server) {
+                        state.history_requested(*channel, *anchor);
+                    }
+                }
                 Command::MarkRead {
                     server,
                     channel,
@@ -322,19 +333,25 @@ impl Harness {
     }
 }
 
-/// Requête de page d'historique, s'il y en a une parmi les effets, avec
-/// son `before` : le client ne demande que `latest` (`None`) et `before`.
+/// Requête de page d'historique vers le haut, s'il y en a une parmi les
+/// effets, avec son `before` (`None` : `latest`).
 pub(super) fn history_request(commands: &[Command]) -> Option<(ChannelId, Option<MessageId>)> {
     use disvoice_protocol::HistoryAnchor;
+    history_anchor(commands).map(|(channel, anchor)| match anchor {
+        HistoryAnchor::Latest => (channel, None),
+        HistoryAnchor::Before { message_id } => (channel, Some(message_id)),
+        other => panic!("ancre inattendue : {other:?}"),
+    })
+}
+
+/// Page d'historique demandée parmi les effets, avec son ancre.
+pub(super) fn history_anchor(
+    commands: &[Command],
+) -> Option<(ChannelId, disvoice_protocol::HistoryAnchor)> {
     commands.iter().find_map(|command| match command {
-        Command::Request {
-            message: disvoice_protocol::ClientMessage::FetchHistory { channel_id, anchor },
-            ..
-        } => match anchor {
-            HistoryAnchor::Latest => Some((*channel_id, None)),
-            HistoryAnchor::Before { message_id } => Some((*channel_id, Some(*message_id))),
-            other => panic!("ancre inattendue : {other:?}"),
-        },
+        Command::FetchHistory {
+            channel, anchor, ..
+        } => Some((*channel, *anchor)),
         _ => None,
     })
 }

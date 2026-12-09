@@ -1,8 +1,9 @@
 //! Un message : auteur, date et heure (F31), texte mis en forme avec ses
 //! liens, ses spoilers et ses mentions mises en évidence (F190 à F202,
-//! F112), surligné s'il me mentionne (F115), marque « modifié » et actions
-//! permises (F33, F34). Dessiné par la liste virtualisée du fil, hors du
-//! contexte des autres vues : il ne reçoit que ce qu'il dessine.
+//! F112), surligné s'il me mentionne (F115) ou s'il est visé par un
+//! saut (F214), marque « modifié » et actions permises (F33, F34).
+//! Dessiné par la liste virtualisée du fil, hors du contexte des autres
+//! vues : il ne reçoit que ce qu'il dessine.
 
 use disvoice_client_core::app::{Intent, MessageView};
 use disvoice_client_core::i18n::{ChatText, CommonLabel, Lang};
@@ -46,6 +47,13 @@ pub(crate) fn render(message: &MessageView, ctx: &Painter<'_>) -> impl IntoEleme
             row.bg(t.color.mentioned)
                 .border_l(t.size.border_thick)
                 .border_color(t.color.accent)
+        })
+        // Message visé par un saut (F214) : couleur du thème, sans
+        // animation ni minuterie.
+        .when(message.focused, |row| {
+            row.bg(t.color.target)
+                .border_l(t.size.border_thick)
+                .border_color(t.color.mention_ink)
         })
         .when(message.editing, |row| row.bg(t.color.selected))
         .child(heading(message, ctx, group))

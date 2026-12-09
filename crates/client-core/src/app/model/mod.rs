@@ -14,10 +14,12 @@ mod alerts;
 mod bodies;
 mod chat;
 mod events;
+mod follow;
 mod home;
 mod identity;
 mod input;
 mod interface;
+mod jump;
 mod library;
 mod mentions;
 mod moderation;
@@ -51,6 +53,7 @@ use super::interface_prefs::{Appearance, InterfacePrefs};
 use super::modal::Modals;
 use super::panels::Panel;
 use super::states::ServerStates;
+use super::thread::Thread;
 use super::time::TimeZoneChoice;
 use crate::audio::{InputError, Level, MicTestAction, MicTestPhase, NoiseStatus};
 use crate::connection::ConnectRequest;
@@ -143,6 +146,9 @@ pub(crate) struct AppModel {
     /// Texte analysé des messages du canal affiché et spoilers révélés
     /// (F190 à F194, F200).
     pub(crate) bodies: bodies::Bodies,
+    /// Fil du canal affiché : en bas ou non, message visé par un saut
+    /// (F214, F35).
+    pub(crate) thread: Thread,
 }
 
 impl AppModel {
@@ -184,6 +190,7 @@ impl AppModel {
             home: home::HomeMemory::default(),
             shelf: library::Shelf::default(),
             bodies: bodies::Bodies::default(),
+            thread: Thread::default(),
         }
     }
 
@@ -216,10 +223,14 @@ impl AppModel {
             return Vec::new();
         }
         // Toute autre action ferme le menu du serveur (F65) ; la fenêtre
-        // du partage qui bouge et ce que dit le système n'en sont pas.
+        // du partage qui bouge, ce que dit le système et le défilement du
+        // fil n'en sont pas.
         if !matches!(
             intent,
-            Intent::ToggleServerMenu | Intent::PlaceViewerWindow(_) | Intent::SystemAppearance(_)
+            Intent::ToggleServerMenu
+                | Intent::PlaceViewerWindow(_)
+                | Intent::SystemAppearance(_)
+                | Intent::ThreadScrolled(_)
         ) {
             self.server_menu = None;
             self.shelf.close_menu_unless(&intent);
@@ -231,6 +242,7 @@ impl AppModel {
         commands.extend(self.follow_voice(states));
         self.remember_room(states);
         self.shown_changed(shown);
+        commands.extend(self.settle_thread(states));
         // Onglet audio quitté (fermeture, autre onglet) : le test du micro
         // s'arrête, même si la chaîne audio continue pour le vocal (F127).
         if audio_tab && !self.wants_level() && self.mic_test != MicTestPhase::Idle {
@@ -275,6 +287,12 @@ impl AppModel {
             Intent::ConfirmRemoveServer => self.confirm_removal(),
             Intent::SelectChannel(channel) => self.select_channel(channel, states),
             Intent::LoadOlder => self.load_older(states),
+            Intent::LoadNewer => self.load_newer(states),
+            Intent::JumpToMessage(channel, message) => {
+                self.jump_to_message(channel, message, states)
+            }
+            Intent::BackToLatest => self.back_to_latest(states),
+            Intent::ThreadScrolled(reading) => self.thread_scrolled(reading, states),
             Intent::SendDraft => self.send_draft(states),
             Intent::StartEdit(id) => self.start_edit(id, states),
             Intent::DeleteMessage(id) => self.delete_message(id, states),

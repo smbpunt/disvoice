@@ -32,6 +32,7 @@ mod runtime;
 mod sliders;
 mod states;
 mod text_field;
+mod thread;
 mod time;
 mod view;
 mod viewer_window;
@@ -72,6 +73,8 @@ pub use runtime::{
     AppConfig, AppHandle, Closing, LaunchError, ShareBackend, VideoFeed, launch, launch_with_input,
 };
 pub use text_field::TextField;
+/// Fil du chat : en bas ou non, défilement demandé (F214).
+pub use thread::{Reading, ScrollOrder, ScrollReport, ScrollTo};
 pub use time::TimeZoneChoice;
 pub use view::{
     AboutView, AddServerView, AdminCategoryView, AdminChannelView, AdminMemberView, AdminView,

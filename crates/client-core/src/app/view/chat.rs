@@ -2,12 +2,13 @@
 //! marque « modifié » et droits (F33, F34), mentions mises en évidence et
 //! message qui me mentionne surligné (F112, F115), historique (F32), zone
 //! d'écriture (F30) et pseudos proposés (F113) ; texte mis en forme, ou
-//! brut si le canal est sans mise en forme (F190 à F202).
+//! brut si le canal est sans mise en forme (F190 à F202) ; message visé
+//! par un saut, retour aux derniers messages et défilement demandé (F214).
 
 use std::collections::HashMap;
 
 use disvoice_protocol::{
-    ChannelFormatting, ChannelId, ChatMessage, MAX_MESSAGE_CHARS, Role, UserId,
+    ChannelFormatting, ChannelId, ChatMessage, HistoryAnchor, MAX_MESSAGE_CHARS, Role, UserId,
 };
 
 use super::super::composer::FormatButton;
@@ -20,7 +21,7 @@ use super::{
 };
 use crate::i18n::{ChatText, FormattingLabel};
 use crate::servers::ServerId;
-use crate::state::ServerState;
+use crate::state::{ServerState, WindowPlace};
 
 /// Chat du canal affiché sur ce serveur ; `voice` est le vocal actif,
 /// tous serveurs confondus (F07).
@@ -37,26 +38,46 @@ pub(super) fn view(
         .find(|channel| channel.id == channel_id)?;
     let known = mentions::known_nicknames(state, channel_id);
     let place = (slot.id, channel_id, channel.formatting);
-    let history = if slot.loading.contains(&channel_id) {
-        HistoryView::Loading
-    } else if state.history_complete(channel_id) {
-        HistoryView::Complete
-    } else {
-        HistoryView::More
-    };
+    let (history, newer) = edges(slot, state, channel_id);
     Some(ChatView {
         id: channel_id,
         title: channel.name.to_string(),
         kind: kind(&channel.kind),
         call: ChatCall::of((slot.id, channel_id), voice),
         history,
+        newer,
         messages: state
             .messages(channel_id)
             .into_iter()
             .map(|message| message_view(model, state, message, &known, place))
             .collect(),
+        back_to_latest: !model.thread.sees_latest(state.window_place(channel_id)),
+        scroll: model.thread.order(),
         composer: composer_view(model, slot, channel.name.as_str(), state, place),
     })
+}
+
+/// Haut et bas des messages chargés (F32, F214) : la page attendue se
+/// charge du côté de son ancre, `after` en bas, les autres en haut.
+fn edges(slot: &Slot, state: &ServerState, channel: ChannelId) -> (HistoryView, HistoryView) {
+    let loading = slot.loading.contains(&channel);
+    let below = matches!(
+        state.awaited_history(channel),
+        Some(HistoryAnchor::After { .. })
+    );
+    let history = if loading && !below {
+        HistoryView::Loading
+    } else if state.history_complete(channel) {
+        HistoryView::Complete
+    } else {
+        HistoryView::More
+    };
+    let newer = match state.window_place(channel) {
+        WindowPlace::Latest => HistoryView::Complete,
+        WindowPlace::Detached if loading && below => HistoryView::Loading,
+        WindowPlace::Detached => HistoryView::More,
+    };
+    (history, newer)
 }
 
 fn message_view(
@@ -79,6 +100,7 @@ fn message_view(
         can_edit: own,
         can_delete: own || state.role() == Role::Admin,
         editing: model.composer.editing() == Some(message.id),
+        focused: model.thread.focused() == Some(message.id),
     }
 }
 

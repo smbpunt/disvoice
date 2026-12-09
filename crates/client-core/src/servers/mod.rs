@@ -12,6 +12,7 @@
 //! la chaîne audio s'y branche une fois pour toutes.
 
 mod backoff;
+mod chat;
 mod events;
 mod link;
 mod options;
@@ -26,7 +27,7 @@ mod voice_target;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use disvoice_protocol::{ChannelId, ClientMessage, MessageId, SelfVoice};
+use disvoice_protocol::{ChannelId, ClientMessage, SelfVoice};
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 
 use crate::address::ServerAddress;
@@ -280,31 +281,6 @@ impl ServerManager {
             return Err(RequestError::NotConnected);
         }
         Ok(PendingRequest(response))
-    }
-
-    /// Marque un canal lu jusqu'à ce message (F35) : tout de suite dans
-    /// l'état local, puis auprès du serveur.
-    pub fn mark_read(
-        &mut self,
-        id: ServerId,
-        channel_id: ChannelId,
-        message_id: MessageId,
-    ) -> Result<PendingRequest, RequestError> {
-        let state = self
-            .servers
-            .get_mut(&id)
-            .ok_or(RequestError::UnknownServer)?
-            .state
-            .as_mut()
-            .ok_or(RequestError::NotConnected)?;
-        state.mark_read(channel_id, message_id);
-        self.submit(
-            id,
-            ClientMessage::MarkRead {
-                channel_id,
-                message_id,
-            },
-        )
     }
 
     /// Prochain événement d'un des serveurs, après l'avoir appliqué à son

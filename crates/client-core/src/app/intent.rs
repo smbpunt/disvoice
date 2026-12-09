@@ -13,6 +13,7 @@ use disvoice_protocol::{ChannelId, MessageId, UserId};
 
 use super::composer::FormatButton;
 use super::interface_prefs::{Appearance, ThemeChoice};
+use super::thread::ScrollReport;
 use super::viewer_window::WindowPlacement;
 use crate::audio::{Activation, DeviceChoice, MouseButton, NoiseReduction};
 use crate::i18n::LanguageChoice;
@@ -156,6 +157,22 @@ pub enum Intent {
     SelectChannel(ChannelId),
     /// Charge la page d'historique précédente (F32).
     LoadOlder,
+    /// Saute à un message d'un canal du serveur affiché (F214) : le canal
+    /// s'ouvre s'il ne l'était pas, le fil se place sur le message et le
+    /// met en évidence ; s'il n'est pas chargé, les messages qui
+    /// l'entourent sont demandés. Un message inconnu ou illisible laisse
+    /// le fil où il est, avec un message court. Sert au message cité, aux
+    /// épinglés et à la recherche.
+    JumpToMessage(ChannelId, MessageId),
+    /// Charge la page suivante d'un fil placé sur un message ancien (F32,
+    /// F214).
+    LoadNewer,
+    /// « Revenir aux derniers messages » (F214).
+    BackToLatest,
+    /// Le fil du chat affiché est en bas, ou non, d'après l'interface
+    /// (F35, F214) : après chaque défilement demandé, et quand cela change.
+    /// Un rapport d'avant le dernier défilement demandé est ignoré.
+    ThreadScrolled(ScrollReport),
     /// Envoie le message en cours, ou la modification en cours (F30, F33).
     SendDraft,
     /// Modifie un de ses messages (F33).

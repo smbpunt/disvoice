@@ -1,0 +1,340 @@
+//! Saut à un message et retour aux derniers messages (F214), historique
+//! dans les deux sens (F32), non-lus tant que le fil n'est pas en bas
+//! (F35).
+
+mod detached;
+mod follow;
+
+use disvoice_protocol::{ErrorCode, HistoryAnchor, HistoryState, Role, ServerMessage};
+
+use super::{ANNONCES, BOB, DISCUSSION, Harness, channel, history_anchor, message, message_id};
+use crate::app::command::{Command, Purpose};
+use crate::app::intent::Intent;
+use crate::app::thread::{Reading, ScrollReport, ScrollTo};
+use crate::app::view::{ChatView, HistoryView};
+use crate::servers::{RequestError, ServerId};
+
+const SERVER: ServerId = ServerId(1);
+const MORE: HistoryState = HistoryState::More;
+const DONE: HistoryState = HistoryState::Complete;
+
+fn chat(harness: &Harness) -> ChatView {
+    harness.server_view().chat().cloned().expect("chat affiché")
+}
+
+/// Page des messages `from..=to` de bob, du plus récent au plus ancien.
+fn page(
+    channel_id: u64,
+    (from, to): (u64, u64),
+    older: HistoryState,
+    newer: HistoryState,
+) -> ServerMessage {
+    ServerMessage::History {
+        channel_id: channel(channel_id),
+        messages: (from..=to)
+            .rev()
+            .map(|id| message(id, channel_id, BOB))
+            .collect(),
+        older,
+        newer,
+        reactions: Vec::new(),
+    }
+}
+
+fn ids(view: &ChatView) -> Vec<u64> {
+    view.messages.iter().map(|shown| shown.id.get()).collect()
+}
+
+fn focused(view: &ChatView) -> Vec<u64> {
+    view.messages
+        .iter()
+        .filter(|shown| shown.focused)
+        .map(|shown| shown.id.get())
+        .collect()
+}
+
+fn scroll(view: &ChatView) -> Option<ScrollTo> {
+    view.scroll.map(|order| order.to)
+}
+
+/// Ce que l'interface rapporte : la place du fil, rattachée au dernier
+/// défilement demandé qu'elle a appliqué.
+fn scrolled(harness: &mut Harness, reading: Reading) -> Vec<Command> {
+    let serial = chat(harness).scroll.map_or(0, |order| order.serial);
+    harness.intent(Intent::ThreadScrolled(ScrollReport { serial, reading }))
+}
+
+fn jump(harness: &mut Harness, channel_id: u64, id: u64) -> Vec<Command> {
+    harness.intent(Intent::JumpToMessage(channel(channel_id), message_id(id)))
+}
+
+fn around(id: u64) -> HistoryAnchor {
+    HistoryAnchor::Around {
+        message_id: message_id(id),
+    }
+}
+
+fn marked_read(commands: &[Command]) -> Option<u64> {
+    commands.iter().find_map(|command| match command {
+        Command::MarkRead { message, .. } => Some(message.get()),
+        _ => None,
+    })
+}
+
+fn announces_unread(harness: &Harness) -> Option<String> {
+    harness.server_view().groups[0].channels[0].unread.clone()
+}
+
+/// « annonces » ouvert sur ses derniers messages, 151 à 200.
+fn opened() -> Harness {
+    let mut harness = Harness::new();
+    harness.connect(1, "Un", Role::Member);
+    harness.message(SERVER, page(ANNONCES, (151, 200), MORE, DONE));
+    harness
+}
+
+/// « annonces » placé sur le message 40, entouré de 15 à 64.
+fn detached() -> Harness {
+    let mut harness = opened();
+    jump(&mut harness, ANNONCES, 40);
+    harness.message(SERVER, page(ANNONCES, (15, 64), MORE, MORE));
+    harness
+}
+
+/// Refus du serveur à la requête d'un saut.
+fn refuse_jump(harness: &mut Harness, channel_id: u64, id: u64) -> Vec<Command> {
+    let commands = harness.model.request_answered(
+        SERVER,
+        Purpose::Jump(channel(channel_id), message_id(id)),
+        Err(RequestError::Rejected(ErrorCode::NotFound)),
+        &harness.states,
+    );
+    harness.apply_local(&commands);
+    commands
+}
+
+#[test]
+fn a_channel_opens_at_the_bottom_without_highlight() {
+    let harness = opened();
+    let view = chat(&harness);
+    assert_eq!(scroll(&view), Some(ScrollTo::Bottom));
+    assert!(!view.back_to_latest);
+    assert_eq!(view.newer, HistoryView::Complete);
+    assert!(focused(&view).is_empty());
+}
+
+/// F214 : un message déjà chargé, le fil défile jusqu'à lui sans rien
+/// demander, et le met en évidence.
+#[test]
+fn a_jump_to_a_loaded_message_scrolls_to_it() {
+    let mut harness = opened();
+    let commands = jump(&mut harness, ANNONCES, 160);
+    assert_eq!(history_anchor(&commands), None);
+    let view = chat(&harness);
+    assert_eq!(scroll(&view), Some(ScrollTo::Message(message_id(160))));
+    assert_eq!(focused(&view), [160]);
+    assert!(view.back_to_latest);
+    assert_eq!(view.newer, HistoryView::Complete);
+}
+
+/// F214, F32 : un message non chargé, ceux qui l'entourent sont demandés ;
+/// le fil ne bouge qu'à leur arrivée, puis se charge dans les deux sens.
+#[test]
+fn a_jump_to_an_unloaded_message_loads_around_it() {
+    let mut harness = opened();
+    let commands = jump(&mut harness, ANNONCES, 40);
+    assert_eq!(
+        history_anchor(&commands),
+        Some((channel(ANNONCES), around(40)))
+    );
+    let waiting = chat(&harness);
+    assert_eq!(ids(&waiting).first(), Some(&151));
+    assert!(focused(&waiting).is_empty());
+    // Pas d'autre page tant que celle du saut est attendue.
+    assert!(harness.intent(Intent::LoadOlder).is_empty());
+    harness.message(SERVER, page(ANNONCES, (15, 64), MORE, MORE));
+    let view = chat(&harness);
+    assert_eq!(ids(&view), (15..=64).collect::<Vec<_>>());
+    assert_eq!(focused(&view), [40]);
+    assert_eq!(scroll(&view), Some(ScrollTo::Message(message_id(40))));
+    assert_eq!(
+        (view.history, view.newer),
+        (HistoryView::More, HistoryView::More)
+    );
+    assert!(view.back_to_latest);
+    let older = harness.intent(Intent::LoadOlder);
+    assert_eq!(
+        history_anchor(&older),
+        Some((
+            channel(ANNONCES),
+            HistoryAnchor::Before {
+                message_id: message_id(15)
+            }
+        ))
+    );
+}
+
+/// F214 : un saut refusé (message supprimé, `not_found`) laisse le fil où
+/// il est, avec la mise en évidence d'avant, et un message court le dit.
+#[test]
+fn a_jump_to_a_deleted_message_leaves_the_thread_where_it_was() {
+    let mut harness = opened();
+    jump(&mut harness, ANNONCES, 160);
+    let before = chat(&harness);
+    harness.message(
+        SERVER,
+        ServerMessage::MessageDeleted {
+            channel_id: channel(ANNONCES),
+            message_id: message_id(170),
+        },
+    );
+    let commands = jump(&mut harness, ANNONCES, 170);
+    assert_eq!(
+        history_anchor(&commands),
+        Some((channel(ANNONCES), around(170)))
+    );
+    assert!(refuse_jump(&mut harness, ANNONCES, 170).is_empty());
+    let view = chat(&harness);
+    assert_eq!(focused(&view), [160]);
+    assert_eq!(view.scroll, before.scroll);
+    assert_eq!(ids(&view).len(), 49);
+    assert_eq!(
+        harness.view().notice.as_deref(),
+        Some("Ce message n'est plus disponible.")
+    );
+}
+
+/// F214 : « Revenir aux derniers messages » redemande les derniers
+/// messages d'un fil détaché, enlève la mise en évidence, et ce qui arrive
+/// en bas est lu.
+#[test]
+fn going_back_reloads_the_latest_messages() {
+    let mut harness = detached();
+    harness.message(
+        SERVER,
+        ServerMessage::MessageCreated {
+            message: message(201, ANNONCES, BOB),
+        },
+    );
+    let commands = harness.intent(Intent::BackToLatest);
+    assert_eq!(
+        history_anchor(&commands),
+        Some((channel(ANNONCES), HistoryAnchor::Latest))
+    );
+    // La fenêtre ne change qu'à l'arrivée de la page.
+    let waiting = chat(&harness);
+    assert_eq!(ids(&waiting).first(), Some(&15));
+    assert_eq!(waiting.history, HistoryView::Loading);
+    assert_eq!(scroll(&waiting), Some(ScrollTo::Bottom));
+    let commands = harness.message(SERVER, page(ANNONCES, (152, 201), MORE, DONE));
+    assert_eq!(marked_read(&commands), Some(201));
+    let view = chat(&harness);
+    assert_eq!(ids(&view).last(), Some(&201));
+    assert!(focused(&view).is_empty() && !view.back_to_latest);
+    assert_eq!(view.newer, HistoryView::Complete);
+}
+
+/// F214 : après un saut dans les messages chargés, le retour ne demande
+/// rien, il redescend.
+#[test]
+fn going_back_from_a_loaded_jump_only_scrolls() {
+    let mut harness = opened();
+    jump(&mut harness, ANNONCES, 160);
+    let commands = harness.intent(Intent::BackToLatest);
+    assert_eq!(history_anchor(&commands), None);
+    let view = chat(&harness);
+    assert_eq!(scroll(&view), Some(ScrollTo::Bottom));
+    assert!(focused(&view).is_empty() && !view.back_to_latest);
+}
+
+/// Une page en retard (saut remplacé par un autre, requête d'un autre
+/// canal) n'écrase pas le fil affiché.
+#[test]
+fn a_late_page_does_not_overwrite_the_thread() {
+    let mut harness = opened();
+    jump(&mut harness, ANNONCES, 40);
+    jump(&mut harness, ANNONCES, 100);
+    harness.message(SERVER, page(ANNONCES, (15, 64), MORE, MORE));
+    let view = chat(&harness);
+    assert_eq!(ids(&view).first(), Some(&151));
+    assert!(focused(&view).is_empty());
+    harness.message(SERVER, page(ANNONCES, (75, 124), MORE, MORE));
+    assert_eq!(focused(&chat(&harness)), [100]);
+    // La page d'« annonces » arrive pendant que « discussion » est affiché.
+    harness.intent(Intent::LoadOlder);
+    harness.intent(Intent::SelectChannel(channel(DISCUSSION)));
+    harness.message(SERVER, page(DISCUSSION, (1, 5), DONE, DONE));
+    harness.message(SERVER, page(ANNONCES, (25, 74), MORE, MORE));
+    let view = chat(&harness);
+    assert_eq!(ids(&view), [1, 2, 3, 4, 5]);
+    assert_eq!(view.history, HistoryView::Complete);
+}
+
+/// F214 : sauter vers un autre canal l'ouvre sur le message, sans
+/// demander d'abord ses derniers messages ni le marquer lu ; refusé, le
+/// canal reçoit ses derniers messages.
+#[test]
+fn a_jump_opens_another_channel() {
+    let mut harness = opened();
+    let commands = jump(&mut harness, DISCUSSION, 7);
+    let fetched: Vec<_> = commands
+        .iter()
+        .filter(|command| matches!(command, Command::FetchHistory { .. }))
+        .collect();
+    assert_eq!(fetched.len(), 1);
+    assert_eq!(
+        history_anchor(&commands),
+        Some((channel(DISCUSSION), around(7)))
+    );
+    assert_eq!(marked_read(&commands), None);
+    assert_eq!(chat(&harness).id, channel(DISCUSSION));
+    let commands = refuse_jump(&mut harness, DISCUSSION, 7);
+    assert_eq!(
+        history_anchor(&commands),
+        Some((channel(DISCUSSION), HistoryAnchor::Latest))
+    );
+    let commands = harness.message(SERVER, page(DISCUSSION, (1, 5), DONE, DONE));
+    assert_eq!(marked_read(&commands), Some(5));
+}
+
+/// Un saut vers un message chargé, pendant qu'un autre saut attend sa
+/// page, redemande la sienne : la page du premier, en retard, ne remplace
+/// pas la fenêtre.
+#[test]
+fn a_jump_to_a_loaded_message_overrides_a_pending_jump() {
+    let mut harness = opened();
+    jump(&mut harness, ANNONCES, 40);
+    let commands = jump(&mut harness, ANNONCES, 160);
+    assert_eq!(
+        history_anchor(&commands),
+        Some((channel(ANNONCES), around(160)))
+    );
+    harness.message(SERVER, page(ANNONCES, (15, 64), MORE, MORE));
+    assert_eq!(ids(&chat(&harness)).first(), Some(&151));
+    harness.message(SERVER, page(ANNONCES, (136, 185), MORE, MORE));
+    assert_eq!(focused(&chat(&harness)), [160]);
+}
+
+/// Un saut pendant le chargement d'une page plus ancienne : cette page
+/// est ignorée, et le saut refusé ne laisse pas « Chargement… » affiché.
+#[test]
+fn a_refused_jump_does_not_leave_the_older_page_loading() {
+    let mut harness = opened();
+    harness.intent(Intent::LoadOlder);
+    jump(&mut harness, ANNONCES, 40);
+    harness.message(SERVER, page(ANNONCES, (101, 150), MORE, MORE));
+    refuse_jump(&mut harness, ANNONCES, 40);
+    let view = chat(&harness);
+    assert_eq!(view.history, HistoryView::More);
+    assert_eq!(ids(&view).first(), Some(&151));
+    let older = harness.intent(Intent::LoadOlder);
+    assert_eq!(
+        history_anchor(&older),
+        Some((
+            channel(ANNONCES),
+            HistoryAnchor::Before {
+                message_id: message_id(151)
+            }
+        ))
+    );
+}

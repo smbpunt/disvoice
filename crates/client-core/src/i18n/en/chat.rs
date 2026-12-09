@@ -25,5 +25,8 @@ pub(crate) fn text(text: &ChatText) -> String {
         ChatText::Offline => "Not connected: you can't send messages right now".to_owned(),
         ChatText::EditingHint => "Editing a message — Enter to save, Esc to cancel".to_owned(),
         ChatText::Edited => "(edited)".to_owned(),
+        ChatText::LoadNewer => "Load later messages".to_owned(),
+        ChatText::BackToLatest => "Back to latest messages".to_owned(),
+        ChatText::JumpUnavailable => "This message is no longer available.".to_owned(),
     }
 }

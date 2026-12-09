@@ -26,6 +26,7 @@ impl AppModel {
         commands.extend(self.follow_voice(states));
         self.remember_room(states);
         self.shown_changed(shown);
+        commands.extend(self.settle_thread(states));
         commands.extend(self.end_rename_out_of_focus());
         commands.extend(self.share_reconcile(states));
         commands
@@ -80,6 +81,7 @@ impl AppModel {
             slot.fetched.clear();
             slot.loading.clear();
         }
+        self.forget_thread(server);
         self.modals.forget(server);
         if let Some(state) = states.state(server) {
             self.alerts.roles.insert(server, state.role());
@@ -100,10 +102,7 @@ impl AppModel {
     ) -> Vec<Command> {
         match message {
             ServerMessage::History { channel_id, .. } => {
-                if let Some(slot) = self.slot_mut(server) {
-                    slot.loading.remove(channel_id);
-                }
-                self.mark_current_read(server, *channel_id, states)
+                self.history_arrived(server, *channel_id, states)
             }
             ServerMessage::MessageCreated { message } => {
                 let cue = states
@@ -117,9 +116,8 @@ impl AppModel {
                 self.message_deleted(server, *message_id);
                 Vec::new()
             }
-            ServerMessage::LayoutChanged { .. } | ServerMessage::ViewRefreshed { .. } => {
-                self.layout_changed(server, states)
-            }
+            ServerMessage::LayoutChanged { .. } => self.layout_changed(server, states),
+            ServerMessage::ViewRefreshed { .. } => self.view_refreshed(server, states),
             ServerMessage::RoleChanged { user_id, role } => {
                 self.role_changed(server, *user_id, *role, states);
                 Vec::new()
@@ -186,7 +184,11 @@ impl AppModel {
     }
 
     /// Nouvelle disposition : le canal affiché peut avoir disparu.
-    fn layout_changed(&mut self, server: ServerId, states: &dyn ServerStates) -> Vec<Command> {
+    pub(super) fn layout_changed(
+        &mut self,
+        server: ServerId,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
         self.ensure_channel(server, states);
         if self.selected() == Some(server) {
             self.refresh_current(states)
@@ -221,8 +223,9 @@ impl AppModel {
     }
 
     /// Le canal affiché reçoit des messages : ils sont lus (F35), sauf
-    /// derrière la vue d'appel (F181).
-    fn mark_current_read(
+    /// derrière la vue d'appel (F181), et seulement fil en bas sur les
+    /// derniers messages (F214).
+    pub(super) fn mark_current_read(
         &self,
         server: ServerId,
         channel: disvoice_protocol::ChannelId,
@@ -232,7 +235,9 @@ impl AppModel {
             && !self.call_shown(states)
             && self.slot(server).is_some_and(Slot::is_online);
         match states.state(server) {
-            Some(state) if shown => mark_read(server, channel, state).into_iter().collect(),
+            Some(state) if shown && self.sees_latest(server, channel, state) => {
+                mark_read(server, channel, state).into_iter().collect()
+            }
             Some(_) | None => Vec::new(),
         }
     }

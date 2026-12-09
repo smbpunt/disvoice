@@ -3,7 +3,9 @@
 
 use std::path::PathBuf;
 
-use disvoice_protocol::{ChannelId, ClientMessage, MessageBody, MessageId, ServerPassword, UserId};
+use disvoice_protocol::{
+    ChannelId, ClientMessage, HistoryAnchor, MessageBody, MessageId, ServerPassword, UserId,
+};
 
 use super::audio_prefs::AudioPrefs;
 use super::debug_export::ExportRequest;
@@ -37,6 +39,8 @@ pub(crate) enum Purpose {
     Delete,
     /// Page d'historique d'un canal.
     History(ChannelId),
+    /// Page autour d'un message, pour y sauter (F214).
+    Jump(ChannelId, MessageId),
     /// Début ou fin de parole (F25) : un échec est sans conséquence.
     Speaking,
     /// Action d'administration, nommée dans l'explication d'un refus.
@@ -54,6 +58,16 @@ impl Purpose {
             self,
             Self::Share(ShareRequest::Start | ShareRequest::Watch(_))
         )
+    }
+
+    /// Raison d'une demande de page d'historique : un saut pour `around`.
+    pub(crate) fn of_history(channel: ChannelId, anchor: HistoryAnchor) -> Self {
+        match anchor {
+            HistoryAnchor::Around { message_id } => Self::Jump(channel, message_id),
+            HistoryAnchor::Latest | HistoryAnchor::Before { .. } | HistoryAnchor::After { .. } => {
+                Self::History(channel)
+            }
+        }
     }
 }
 
@@ -116,6 +130,13 @@ pub(crate) enum Command {
         server: ServerId,
         message: ClientMessage,
         purpose: Purpose,
+    },
+    /// Demander une page d'historique placée par `anchor` (F32, F214) :
+    /// la fenêtre du canal ne prend plus que celle-là.
+    FetchHistory {
+        server: ServerId,
+        channel: ChannelId,
+        anchor: HistoryAnchor,
     },
     /// Marquer un canal lu jusqu'à ce message (F35).
     MarkRead {
