@@ -329,8 +329,10 @@ fn open_window(cx: &mut App, handle: AppHandle, log_file: PathBuf, started: Inst
     theme::install(handle.views().borrow().appearance, cx);
     let (width, height) = WINDOW_SIZE;
     let bounds = Bounds::centered(None, size(px(width), px(height)), cx);
+    let (min_width, min_height) = theme::current(cx).size.window_min;
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
+        window_min_size: Some(size(min_width, min_height)),
         ..WindowOptions::default()
     };
     let intents = handle.sender();

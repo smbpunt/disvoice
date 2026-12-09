@@ -143,14 +143,33 @@ pub(crate) struct Sizes {
     pub(crate) dialog_list: Pixels,
     /// Hauteur du corps du menu d'administration.
     pub(crate) admin_body: Pixels,
-    /// Hauteur d'une case de curseur.
-    pub(crate) slider: Pixels,
+    /// Épaisseur de la barre d'un curseur (R6).
+    pub(crate) slider_track: Pixels,
+    /// Poignée ronde d'un curseur, et hauteur de la zone où l'on clique.
+    pub(crate) slider_handle: Pixels,
+    /// Bouton carré de la maquette (`Main`, `Appel`), côté : réglages,
+    /// chat du salon, « Plus d'options » (R2, R3) ; aussi mon avatar de la
+    /// barre du haut.
+    pub(crate) square_button: Pixels,
+    /// Icône d'un bouton carré.
+    pub(crate) square_icon: Pixels,
     /// Hauteur de la barre de niveau du micro.
     pub(crate) meter: Pixels,
     /// Largeur et hauteur d'une bascule.
     pub(crate) switch: (Pixels, Pixels),
     /// Largeur du curseur du volume des voix de la barre d'appel (F182).
     pub(crate) call_volume: Pixels,
+    /// Largeur sous laquelle ce curseur ne descend pas : en dessous, les
+    /// boutons de la barre d'appel passent à la ligne.
+    pub(crate) call_volume_min: Pixels,
+    /// Largeur minimale de l'état de la liaison dans la barre d'appel,
+    /// coupé au-delà.
+    pub(crate) call_link_min: Pixels,
+    /// Largeur et hauteur sous lesquelles la fenêtre principale ne
+    /// descend pas, relevées à l'écran : dans un serveur, entre les
+    /// colonnes des salons et des membres, la barre d'appel tient sur deux
+    /// lignes sans que ses boutons débordent.
+    pub(crate) window_min: (Pixels, Pixels),
     /// Avatar de l'auteur d'une mention, tuile d'une pastille de serveur
     /// (accueil).
     pub(crate) avatar_md: Pixels,
@@ -310,10 +329,16 @@ impl Sizes {
             settings_page: px(760.),
             dialog_list: px(320.),
             admin_body: px(440.),
-            slider: px(10.),
+            slider_track: px(4.),
+            slider_handle: px(16.),
+            square_button: px(44.),
+            square_icon: px(18.),
             meter: px(8.),
             switch: (px(32.), px(18.)),
             call_volume: px(200.),
+            call_volume_min: px(120.),
+            call_link_min: px(64.),
+            window_min: (px(860.), px(600.)),
             avatar_md: px(36.),
             avatar_lg: px(56.),
             home_page: px(1240.),

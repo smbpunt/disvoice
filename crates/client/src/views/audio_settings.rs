@@ -14,8 +14,9 @@ use disvoice_client_core::{Activation, NoiseReduction};
 use gpui::{Div, ParentElement as _, SharedString, Styled as _, div};
 
 use super::Ctx;
-use super::controls::{chip, meter, slider, toggle};
+use super::controls::{chip, toggle};
 use super::settings::{section, system_settings};
+use super::slider::{meter, slider};
 use super::widgets::{ButtonKind, button, caption, error_text, link, section_label};
 
 /// Contenu de l'onglet.

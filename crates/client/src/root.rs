@@ -251,7 +251,10 @@ fn panels(view: &AppView, ctx: &Ctx, cx: &gpui::App) -> gpui::Div {
         .size_full()
         .gap(t.space.md)
         .p(t.space.md)
-        .children(view.tab.map(|open| views::top_bar::render(open, ctx)))
+        .children(
+            view.tab
+                .map(|open| views::top_bar::render(open, view.me.as_ref(), ctx)),
+        )
         .child(
             div()
                 .flex()
@@ -259,7 +262,13 @@ fn panels(view: &AppView, ctx: &Ctx, cx: &gpui::App) -> gpui::Div {
                 .min_h_0()
                 .child(views::main_area::render(view, ctx, cx)),
         )
-        .children(views::call_bar::render(view, ctx))
+        // Dans un serveur, la barre d'appel est au bas de la colonne du
+        // centre, alignée sur le bas des salons et des membres (R1).
+        .children(
+            (!matches!(view.main, MainView::Server(_)))
+                .then(|| views::call_bar::render(view, ctx))
+                .flatten(),
+        )
 }
 
 /// Serveur, canal et dernier message affichés.

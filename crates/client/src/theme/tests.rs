@@ -94,6 +94,7 @@ fn surface_checks(c: &Colors, background: Rgba, panel: Rgba) -> Vec<Check> {
             ("online_text", c.online_text, BODY),
             ("danger_text", c.danger_text, BODY),
             ("accent_text", c.accent_text, SOFT),
+            ("self_muted", c.self_muted, SOFT),
         ] {
             checks.push((format!("{name} / {surface}"), text, below, minimum));
         }
@@ -104,6 +105,7 @@ fn surface_checks(c: &Colors, background: Rgba, panel: Rgba) -> Vec<Check> {
         ("text / raised", c.text, raised, BODY),
         ("muted / raised", c.muted, raised, SOFT),
         ("danger_text / raised", c.danger_text, raised, BODY),
+        ("self_muted / raised", c.self_muted, raised, SOFT),
         ("secondary / raised", c.secondary, raised, BODY),
         ("online_text / raised", c.online_text, raised, BODY),
         ("pending_ink / raised", c.pending_ink, raised, BODY),

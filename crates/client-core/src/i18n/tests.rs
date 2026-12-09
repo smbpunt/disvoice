@@ -234,6 +234,37 @@ fn common_words_are_translated_once() {
     assert_eq!(CommonLabel::Edit.text(Lang::En), "Edit");
 }
 
+/// R2, R3, R4 : les infobulles des boutons sans action le disent, et
+/// « Retirer ce serveur » du menu reprend le texte de l'écran hors ligne,
+/// dans les deux langues.
+#[test]
+fn buttons_without_action_say_so() {
+    use super::{CommonLabel, ServersLabel};
+    use crate::app::ServerMenuItem;
+    assert_eq!(
+        CommonLabel::MoreOptionsSoon.text(Lang::Fr),
+        "Plus d'options (bientôt)"
+    );
+    assert_eq!(
+        CommonLabel::MoreOptionsSoon.text(Lang::En),
+        "More options (coming soon)"
+    );
+    assert_eq!(
+        CommonLabel::ProfileSoon.text(Lang::Fr),
+        "Votre profil (bientôt)"
+    );
+    assert_eq!(
+        CommonLabel::ProfileSoon.text(Lang::En),
+        "Your profile (coming soon)"
+    );
+    for lang in [Lang::Fr, Lang::En] {
+        assert_eq!(
+            ServersLabel::MenuItem(ServerMenuItem::Remove).text(lang),
+            ServersLabel::RemoveThisServer.text(lang)
+        );
+    }
+}
+
 /// F187 : les textes des vues, paramétrés, dans les deux langues.
 #[cfg(feature = "share")]
 mod views {

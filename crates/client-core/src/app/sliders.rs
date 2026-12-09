@@ -1,22 +1,18 @@
-//! Curseurs des réglages : cases cliquables et valeur bornée du réglage,
-//! place sur la course (en millièmes), pas et textes. Logique pure.
+//! Curseurs des réglages : barre continue où l'on clique ou glisse (R6),
+//! valeur bornée et arrondie au pas, place sur la course (en millièmes)
+//! et textes. Logique pure.
 //!
-//! F155 : la valeur d'une case et l'allumage des cases viennent du même
-//! calcul ([`cell_value`]) : la case cliquée devient la dernière allumée
-//! et la valeur affichée est la sienne. L'interface ne refait aucun
-//! arrondi.
+//! La valeur sous un point de la barre ([`value_at`]) et la place de la
+//! poignée ([`permille_of`]) viennent d'ici : l'interface ne refait aucun
+//! calcul.
 
-use super::intent::{Slider, Step};
+use super::intent::{Slider, TrackPoint};
 use super::voice_volume::VoiceVolume;
 use crate::audio::{CueVolume, Level, MicGain, UserVolume, VoiceThreshold};
 use crate::i18n::{Lang, percent};
 
 /// Course complète d'un curseur, en millièmes.
 pub(crate) const FULL: u16 = 1000;
-
-/// Cases d'un curseur, au plus : moins s'il a moins de pas, pour que deux
-/// cases n'aient jamais la même valeur.
-const MAX_CELLS: u16 = 20;
 
 /// Bornes et pas d'un curseur.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -56,50 +52,15 @@ fn range(slider: Slider) -> Range {
     }
 }
 
-/// Nombre de pas entre les bornes.
-fn steps(range: Range) -> u16 {
-    // Bornes et pas des réglages : au plus quelques centaines de pas.
-    ((range.max - range.min) / range.step).round() as u16
-}
-
-/// Nombre de cases du curseur.
-pub(crate) fn cells(slider: Slider) -> u16 {
-    steps(range(slider)).min(MAX_CELLS)
-}
-
-/// Valeur de la case `cell` (comptée de 0), sur un pas : la dernière vaut
-/// le maximum, et aucune ne vaut le minimum (aucune case allumée).
-/// `None` hors du curseur.
-pub(crate) fn cell_value(slider: Slider, cell: u16) -> Option<f32> {
+/// Valeur sous un point de la barre (R6) : la place du point sur la barre
+/// (bornée à ses bords) donne une valeur entre les bornes, arrondie au pas
+/// du curseur.
+pub(crate) fn value_at(slider: Slider, point: TrackPoint) -> f32 {
     let range = range(slider);
-    let (steps, cells) = (u32::from(steps(range)), u32::from(cells(slider)));
-    if u32::from(cell) >= cells {
-        return None;
-    }
-    // Arrondi entier au plus proche : au moins un pas d'une case à l'autre.
-    let step = ((u32::from(cell) + 1) * steps * 2 + cells) / (cells * 2);
-    Some(range.min + range.step * step as f32)
-}
-
-/// Nombre de cases allumées pour une valeur : celles dont la valeur ne la
-/// dépasse pas.
-pub(crate) fn lit_cells(slider: Slider, value: f32) -> u16 {
-    let count = (0..cells(slider))
-        .filter_map(|cell| cell_value(slider, cell))
-        .take_while(|cell| *cell <= value)
-        .count();
-    // Au plus `MAX_CELLS` cases.
-    u16::try_from(count).unwrap_or(MAX_CELLS)
-}
-
-/// Valeur avancée d'un pas, dans les bornes.
-pub(crate) fn nudged(slider: Slider, value: f32, step: Step) -> f32 {
-    let range = range(slider);
-    let delta = match step {
-        Step::Down => -range.step,
-        Step::Up => range.step,
-    };
-    snap(range, value + delta)
+    snap(
+        range,
+        range.min + point.fraction() * (range.max - range.min),
+    )
 }
 
 /// Place d'une valeur sur la course, en millièmes.
@@ -142,57 +103,67 @@ fn snap(range: Range, value: f32) -> f32 {
 mod tests {
     use super::*;
 
-    fn all() -> [Slider; 6] {
-        let user = Slider::UserVolume(disvoice_protocol::UserId::new(1).unwrap());
-        [
-            Slider::Threshold,
-            Slider::Gain,
-            user,
-            Slider::CueVolume,
-            Slider::ShareVolume,
-            Slider::VoiceVolume,
-        ]
+    /// Point à `permille` millièmes d'une barre de 1000 points.
+    fn at(permille: i32) -> TrackPoint {
+        TrackPoint::new(permille, 1000).unwrap()
     }
 
+    /// R6 : les bords de la barre donnent les bornes, son milieu la valeur
+    /// du milieu.
     #[test]
-    fn cells_map_to_bounded_values() {
-        assert_eq!(cells(Slider::Threshold), 20);
-        assert_eq!(cell_value(Slider::Threshold, 0), Some(-66.0));
-        assert_eq!(cell_value(Slider::Threshold, 19), Some(0.0));
-        assert_eq!(cell_value(Slider::Threshold, 20), None);
-        assert_eq!(cell_value(Slider::Gain, 9), Some(0.0));
-        assert_eq!(cell_value(Slider::ShareVolume, 9), Some(100.0));
-        assert_eq!(cells(Slider::CueVolume), 10);
-        assert_eq!(cell_value(Slider::CueVolume, 9), Some(100.0));
-        // F182 : le volume des voix, de 0 à 100 % par pas de 10.
-        assert_eq!(cells(Slider::VoiceVolume), 10);
-        assert_eq!(cell_value(Slider::VoiceVolume, 4), Some(50.0));
-        assert_eq!(nudged(Slider::VoiceVolume, 100.0, Step::Up), 100.0);
+    fn the_edges_and_the_middle() {
+        assert_eq!(value_at(Slider::Threshold, at(0)), -70.0);
+        assert_eq!(value_at(Slider::Threshold, at(1000)), 0.0);
+        assert_eq!(value_at(Slider::Threshold, at(500)), -35.0);
+        assert_eq!(value_at(Slider::Gain, at(0)), -20.0);
+        assert_eq!(value_at(Slider::Gain, at(1000)), 20.0);
+        assert_eq!(value_at(Slider::Gain, at(500)), 0.0);
+        assert_eq!(value_at(Slider::VoiceVolume, at(500)), 50.0);
+        assert_eq!(value_at(Slider::CueVolume, at(1000)), 100.0);
+        let user = Slider::UserVolume(disvoice_protocol::UserId::new(1).unwrap());
+        assert_eq!(value_at(user, at(1000)), 200.0);
+        assert_eq!(value_at(Slider::ShareVolume, at(500)), 100.0);
+    }
+
+    /// R6 : au-delà d'un bord, la borne de ce côté.
+    #[test]
+    fn outside_the_bar_is_the_nearest_bound() {
+        assert_eq!(value_at(Slider::VoiceVolume, at(-40)), 0.0);
+        assert_eq!(value_at(Slider::VoiceVolume, at(i32::MIN)), 0.0);
+        assert_eq!(value_at(Slider::VoiceVolume, at(1300)), 100.0);
+        assert_eq!(value_at(Slider::Gain, at(i32::MAX)), 20.0);
+        assert_eq!(TrackPoint::new(10, 0), None);
+    }
+
+    /// R6 : la valeur est arrondie au pas le plus proche.
+    #[test]
+    fn values_snap_to_the_step() {
+        // 10 % par pas : 44 % → 40 %, 46 % → 50 %.
+        assert_eq!(value_at(Slider::VoiceVolume, at(440)), 40.0);
+        assert_eq!(value_at(Slider::VoiceVolume, at(460)), 50.0);
+        // 1 dB par pas sur 40 dB : 512/1000 → +0,48 → 0 dB ; 530 → +1 dB.
+        assert_eq!(value_at(Slider::Gain, at(512)), 0.0);
+        assert_eq!(value_at(Slider::Gain, at(530)), 1.0);
+        // Barre de 200 points, 33 points : 16,5 % → 20 %.
+        let point = TrackPoint::new(33, 200).unwrap();
+        assert_eq!(value_at(Slider::CueVolume, point), 20.0);
+    }
+
+    /// Chaque valeur placée revient au même point de la barre : la poignée
+    /// suit le clic.
+    #[test]
+    fn the_handle_follows_the_value() {
+        for (permille, value) in [(0, 0.0), (500, 50.0), (1000, 100.0)] {
+            assert_eq!(value_at(Slider::VoiceVolume, at(permille)), value);
+            assert_eq!(i32::from(permille_of(Slider::VoiceVolume, value)), permille);
+        }
         assert_eq!(permille_of(Slider::Gain, 20.0), 1000);
         assert_eq!(permille_of(Slider::Threshold, -35.0), 500);
     }
 
-    /// F155 : deux cases n'ont jamais la même valeur, et chaque case
-    /// cliquée est la dernière allumée.
     #[test]
-    fn every_cell_lights_up_to_itself() {
-        for slider in all() {
-            let range = range(slider);
-            assert_eq!(lit_cells(slider, range.min), 0, "{slider:?}");
-            for cell in 0..cells(slider) {
-                let value = cell_value(slider, cell).unwrap();
-                assert_eq!(snap(range, value), value, "{slider:?} {cell}");
-                assert_eq!(lit_cells(slider, value), cell + 1, "{slider:?} {cell}");
-            }
-        }
-    }
-
-    #[test]
-    fn steps_stay_in_bounds() {
-        assert_eq!(nudged(Slider::Gain, 20.0, Step::Up), 20.0);
-        assert_eq!(nudged(Slider::Gain, 0.0, Step::Down), -1.0);
+    fn texts_of_values() {
         let user = Slider::UserVolume(disvoice_protocol::UserId::new(1).unwrap());
-        assert_eq!(nudged(user, 0.0, Step::Down), 0.0);
         assert_eq!(text(Slider::Gain, 3.0), "+3 dB");
         assert_eq!(text(user, 150.0), "150 %");
     }

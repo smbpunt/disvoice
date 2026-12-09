@@ -11,7 +11,7 @@ use gpui::{
 };
 
 use super::Ctx;
-use super::widgets::{avatar, caption, panel, section_label, status_dot};
+use super::widgets::{caption, online_avatar, panel, section_label};
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
@@ -85,19 +85,5 @@ fn row(member: &MemberView, ctx: &Ctx) -> impl IntoElement {
 
 /// Avatar d'un membre, avec sa pastille d'en ligne.
 fn face(member: &MemberView, t: &Theme) -> Div {
-    div()
-        .relative()
-        .flex_none()
-        .child(avatar(
-            &member.monogram,
-            t.size.avatar_md,
-            t.text.caption,
-            t,
-        ))
-        .child(
-            status_dot(t.color.online, t)
-                .absolute()
-                .right_0()
-                .bottom_0(),
-        )
+    online_avatar(&member.monogram, t.size.avatar_md, t.text.caption, t)
 }

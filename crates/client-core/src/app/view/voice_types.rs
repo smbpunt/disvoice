@@ -17,8 +17,9 @@ pub enum VoiceIcon {
 /// Couleur d'une icône d'état d'un participant (F140).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IconTone {
-    /// Gris : coupé par l'utilisateur lui-même.
-    Muted,
+    /// Corail : micro ou casque coupé par l'utilisateur lui-même (R5 des
+    /// essais de la V1.4, comme sur la maquette `Appel`).
+    SelfMuted,
     /// Rouge : coupé par un admin.
     Danger,
 }

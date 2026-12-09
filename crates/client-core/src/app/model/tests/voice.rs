@@ -8,9 +8,9 @@ use disvoice_protocol::{
     Bitrate, ChannelKind, ClientMessage, ErrorCode, Role, ServerMessage, SpeakingState,
 };
 
-use super::{BOB, Harness, ME, SALON, channel, user};
+use super::{BOB, Harness, ME, SALON, channel, slide, user};
 use crate::app::command::Command;
-use crate::app::intent::{Intent, SettingsTab, Slider, Step};
+use crate::app::intent::{Intent, SettingsTab, Slider};
 use crate::app::view::{ModalView, SettingsView, VoiceLinkView};
 use crate::audio::{CueKind, MicTestAction, MicTestPhase, MuteState, UserVolume};
 use crate::servers::{ConnectionStatus, RetryCause, ServerEventKind, ServerId, VoiceStatus};
@@ -356,9 +356,9 @@ fn user_volume_is_kept_per_server() {
     assert_eq!(card.nickname, "bob");
     let slider = Slider::UserVolume(user(BOB));
     assert_eq!(card.volume.expect("volume").value, "100 %");
-    let commands = harness.intent(Intent::Slide(slider, 4));
+    let commands = harness.click(slider, 250);
     assert!(matches!(commands.as_slice(), [Command::SaveAudio(_)]));
-    harness.intent(Intent::Nudge(slider, Step::Up));
+    harness.intent(slide(slider, 300));
     let a = harness.model.slot(A).unwrap().saved.address.clone();
     let b = harness.model.slot(B).unwrap().saved.address.clone();
     assert_eq!(harness.model.prefs.volume(&a, user(BOB)).percent(), 60);

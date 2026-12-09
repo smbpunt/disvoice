@@ -16,7 +16,8 @@ use gpui::{
     WindowOptions, div, point, px, size,
 };
 
-use super::controls::{chip, slider};
+use super::controls::chip;
+use super::slider::slider;
 use super::video::VideoSurface;
 use super::widgets::caption;
 use crate::intents::Intents;

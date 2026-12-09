@@ -1,20 +1,19 @@
 //! Commandes compactes : puces (petits boutons à choix), onglets, bascule,
-//! curseur à segments, barre de niveau, boutons micro et casque et
-//! engrenage des réglages. Elles dessinent ce que le modèle a calculé et
-//! transmettent les clics ; le style vient du thème.
+//! boutons micro et casque, bouton carré et engrenage des réglages. Elles
+//! dessinent ce que le modèle a calculé et transmettent les clics ; le
+//! style vient du thème. Les curseurs sont dans [`super::slider`].
 
-use disvoice_client_core::app::{ControlsView, Intent, LevelView, SliderView, Step, VoiceIcon};
+use disvoice_client_core::app::{ControlsView, Intent, VoiceIcon};
 use disvoice_client_core::i18n::CommonLabel;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, ClickEvent, Div, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
-    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div, relative,
+    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div, svg,
 };
 
 use super::Ctx;
-use super::widgets::{caption, icon_button};
+use super::widgets::icon_button;
 use crate::icons;
-use crate::intents::Intents;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
@@ -152,93 +151,6 @@ pub(crate) fn toggle(
         .on_click(ctx.intents.on_click(intent))
 }
 
-/// Curseur : libellé, valeur, cases cliquables et pas de part et
-/// d'autre. Nombre de cases et cases allumées viennent du modèle (F155).
-pub(crate) fn slider(view: &SliderView, id: &str, intents: &Intents, t: &Theme) -> Div {
-    let segments = (0..view.cells).map(|index| {
-        div()
-            .id(SharedString::from(format!("{id}-{index}")))
-            .flex_1()
-            .h(t.size.slider)
-            .rounded(t.radius.xs)
-            .cursor_pointer()
-            .bg(if index < view.lit {
-                t.color.accent
-            } else {
-                t.color.selected
-            })
-            .on_click(intents.on_click(Intent::Slide(view.slider, index)))
-    });
-    div()
-        .flex()
-        .flex_col()
-        .gap(t.space.xs)
-        .child(
-            div()
-                .flex()
-                .justify_between()
-                .child(caption(view.label.to_uppercase(), t))
-                .child(caption(view.value.clone(), t)),
-        )
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(t.space.xs)
-                .child(chip(
-                    SharedString::from(format!("{id}-down")),
-                    "−",
-                    false,
-                    Some(intents.on_click(Intent::Nudge(view.slider, Step::Down))),
-                    t,
-                ))
-                .children(segments)
-                .child(chip(
-                    SharedString::from(format!("{id}-up")),
-                    "+",
-                    false,
-                    Some(intents.on_click(Intent::Nudge(view.slider, Step::Up))),
-                    t,
-                )),
-        )
-}
-
-/// Niveau du micro en direct, avec le seuil marqué (F20).
-pub(crate) fn meter(level: Option<&LevelView>, threshold: u16, t: &Theme) -> Div {
-    let fraction = |permille: u16| relative(f32::from(permille) / 1000.);
-    let fill = level.map(|level| {
-        let color = if level.above_threshold {
-            t.color.online
-        } else {
-            t.color.muted
-        };
-        div()
-            .absolute()
-            .top_0()
-            .left_0()
-            .h_full()
-            .w(fraction(level.permille))
-            .rounded(t.radius.xs)
-            .bg(color)
-    });
-    div()
-        .relative()
-        .w_full()
-        .h(t.size.meter)
-        .rounded(t.radius.xs)
-        .bg(t.color.selected)
-        .children(fill)
-        .child(
-            div()
-                .absolute()
-                .top_0()
-                .h_full()
-                .w(t.size.caret)
-                .left(fraction(threshold))
-                .bg(t.color.text),
-        )
-}
-
 /// Boutons micro et casque (F21, F139), côte à côte ; `place` distingue
 /// leurs identifiants d'un panneau à l'autre.
 pub(crate) fn mute_buttons(place: &str, controls: &ControlsView, ctx: &Ctx) -> Div {
@@ -278,12 +190,63 @@ fn mute_button(
         .tooltip(Tooltip::text(hint.to_owned()))
 }
 
-/// Engrenage : ouvre la page de réglages (F61) ; aussi dans la barre du
-/// haut (F164).
+/// Bouton carré de la maquette (R2, R3) : icône dessinée sur le fond du
+/// panneau, bordure légère. Sans `intent`, il ne fait rien : ni main ni
+/// survol, et son infobulle (`hint`) le dit.
+pub(crate) fn square_button(
+    id: impl Into<ElementId>,
+    icon: &'static str,
+    hint: &str,
+    intent: Option<Intent>,
+    ctx: &Ctx,
+) -> Stateful<Div> {
+    let t = ctx.theme;
+    let base = div()
+        .id(id.into())
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(t.size.square_button)
+        .rounded(t.radius.xl)
+        .border(t.size.border)
+        .border_color(t.color.border)
+        .bg(t.color.panel)
+        .child(
+            svg()
+                .path(icon)
+                .size(t.size.square_icon)
+                .text_color(t.color.text),
+        )
+        .tooltip(Tooltip::text(hint.to_owned()));
+    match intent {
+        Some(intent) => {
+            let hover = t.color.hover;
+            base.cursor_pointer()
+                .hover(move |style| style.bg(hover))
+                .on_click(ctx.intents.on_click(intent))
+        }
+        None => base,
+    }
+}
+
+/// Engrenage de la barre du haut : ouvre la page de réglages (F61, F164).
 pub(crate) fn settings_gear(id: &'static str, ctx: &Ctx) -> impl IntoElement {
-    chip(
+    square_button(
         id,
-        "\u{2699}",
+        icons::SETTINGS,
+        CommonLabel::Settings.text(ctx.lang),
+        Some(Intent::OpenSettings),
+        ctx,
+    )
+}
+
+/// Engrenage du panneau utilisateur, à la taille des boutons micro et
+/// casque voisins : ouvre la page de réglages (F61).
+pub(crate) fn small_settings_gear(id: &'static str, ctx: &Ctx) -> impl IntoElement {
+    icon_button(
+        id,
+        icons::SETTINGS,
         false,
         Some(ctx.intents.on_click(Intent::OpenSettings)),
         ctx.theme,

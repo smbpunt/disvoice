@@ -182,8 +182,6 @@ pub(super) fn slider(model: &AppModel, slider: Slider, label: &str) -> SliderVie
         label: label.to_owned(),
         value: sliders::text_in(slider, value, lang),
         permille: sliders::permille_of(slider, value),
-        cells: sliders::cells(slider),
-        lit: sliders::lit_cells(slider, value),
     }
 }
 

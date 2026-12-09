@@ -16,8 +16,8 @@ use gpui::{
     SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div,
 };
 
-use super::controls::slider;
 use super::modals::{buttons, card};
+use super::slider::slider;
 use super::widgets::{ButtonKind, button, caption, heading, panel};
 use super::{Ctx, about, appearance, audio_settings, identity, shortcuts};
 

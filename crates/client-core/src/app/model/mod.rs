@@ -48,7 +48,6 @@ use super::intent::Intent;
 use super::interface_prefs::{Appearance, InterfacePrefs};
 use super::modal::Modals;
 use super::panels::Panel;
-use super::sliders;
 use super::states::ServerStates;
 use super::time::TimeZoneChoice;
 use crate::audio::{InputError, Level, MicTestAction, MicTestPhase, NoiseStatus};
@@ -59,6 +58,7 @@ use crate::servers::{ConnectionStatus, ServerId, VoiceStatus};
 pub(crate) use mentions::{candidates, mentions_me};
 pub(crate) use moderation::can_moderate;
 pub(crate) use navigation::{Pane, Screen};
+use settings::Grip;
 pub(crate) use share::{Outgoing, PickerStage, ShareEvent, ShareModel, Watching};
 pub(crate) use shortcuts::WatchRequest;
 pub(crate) use voice::{AudioPlan, server_muted};
@@ -144,6 +144,8 @@ pub(crate) struct AppModel {
     pub(crate) public_key: String,
     /// Serveur dont le menu sur le nom est ouvert (F65).
     pub(crate) server_menu: Option<ServerId>,
+    /// Curseur tenu (clic ou glisser en cours) et sa valeur à l'appui.
+    grip: Option<Grip>,
     /// Dernier champ où Tab a mené (F71), oublié quand le formulaire
     /// affiché change.
     pub(crate) focus_moved: Option<FocusMove>,
@@ -197,6 +199,7 @@ impl AppModel {
             muted_before_deafen: false,
             public_key: String::new(),
             server_menu: None,
+            grip: None,
             focus_moved: None,
             share: ShareModel::default(),
             alerts: alerts::AlertMemory::default(),
@@ -308,11 +311,8 @@ impl AppModel {
             Intent::ToggleMic => self.toggle_mic(states),
             Intent::ToggleDeafen => self.toggle_deafen(),
             Intent::OpenUser(user) => self.open_user(user, states),
-            Intent::Slide(slider, cell) => match sliders::cell_value(slider, cell) {
-                Some(value) => self.set_slider(slider, value),
-                None => Vec::new(),
-            },
-            Intent::Nudge(slider, step) => self.nudge(slider, step),
+            Intent::Slide(slider, point) => self.slide(slider, point),
+            Intent::ReleaseSlider(slider) => self.release_slider(slider),
             Intent::PlaceViewerWindow(placement) => self.place_viewer_window(placement),
             Intent::OpenSettings => self.open_settings(),
             Intent::ShowSettingsTab(tab) => self.show_settings_tab(tab),

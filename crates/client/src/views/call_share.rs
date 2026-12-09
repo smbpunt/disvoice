@@ -15,7 +15,8 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, div,
 };
 
-use super::controls::{chip, slider};
+use super::controls::chip;
+use super::slider::slider;
 use super::widgets::{avatar, caption, speaking_ring};
 use super::{Ctx, participants};
 use crate::theme::Theme;

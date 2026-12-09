@@ -26,6 +26,12 @@ pub enum CommonLabel {
     Remove,
     /// Ouvre la page de réglages.
     Settings,
+    /// Infobulle de « Plus d'options » en tête de la vue d'appel (R3) :
+    /// bouton sans action pour l'instant, qui le dit.
+    MoreOptionsSoon,
+    /// Infobulle de mon avatar dans la barre du haut (R2) : sans action
+    /// pour l'instant (édition du profil plus tard), ce qu'elle dit.
+    ProfileSoon,
     /// Nom de l'application à côté du logo, en minuscules comme sur la
     /// maquette (F163, F164).
     AppName,

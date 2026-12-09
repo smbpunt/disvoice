@@ -16,24 +16,23 @@ use gpui::{
 };
 
 use super::Ctx;
-use super::controls::{chip, danger_chip, mute_buttons, slider};
+use super::controls::{chip, danger_chip, mute_buttons};
+use super::slider::slider;
 use super::widgets::{ButtonKind, button, caption, error_text, raised};
 use crate::tooltip::Tooltip;
 
 /// Barre d'appel, centrée en bas de l'écran ; rien hors vocal. Jamais plus
-/// large que la fenêtre : les textes se coupent et le curseur rétrécit,
-/// les boutons gardent leur taille et « Quitter » reste visible.
+/// large que la colonne : l'état de la liaison se coupe et le curseur
+/// rétrécit jusqu'à sa largeur minimale ; au-delà, les boutons, qui
+/// gardent leur taille, passent sur une seconde ligne. La taille minimale
+/// de la fenêtre (thème) garantit que cette ligne tient.
 pub(crate) fn render(view: &AppView, ctx: &Ctx) -> Option<Div> {
     let call = view.call.as_ref()?;
     let voice = view.voice.as_ref()?;
     let t = ctx.theme;
-    let volume = div()
-        .w(t.size.call_volume)
-        .min_w_0()
-        .overflow_hidden()
-        .child(slider(&call.volume, "voice-volume", ctx.intents, t));
     let bar = raised(t)
         .flex()
+        .flex_wrap()
         .items_center()
         .gap(t.space.x2l)
         .min_w_0()
@@ -41,8 +40,51 @@ pub(crate) fn render(view: &AppView, ctx: &Ctx) -> Option<Div> {
         .px(t.space.x2l)
         .py(t.space.md)
         .rounded(t.radius.card)
-        .child(link(voice, call, ctx))
+        .child(status(voice, call, ctx))
+        .child(actions(view, ctx));
+    Some(
+        div()
+            .flex()
+            .flex_none()
+            .w_full()
+            .justify_center()
+            .child(bar),
+    )
+}
+
+/// État de la liaison et volume des voix : la partie qui cède. Le
+/// curseur part de sa largeur minimale et prend la place laissée par
+/// l'état, jusqu'à sa largeur normale ; l'état se coupe quand le curseur
+/// est à son minimum.
+fn status(voice: &VoiceBarView, call: &CallBarView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    let volume = div()
+        .flex_grow()
+        .flex_basis(t.size.call_volume_min)
+        .min_w(t.size.call_volume_min)
+        .max_w(t.size.call_volume)
+        .child(slider(&call.volume, "voice-volume", ctx.intents, t));
+    div()
+        .flex()
+        .items_center()
+        .gap(t.space.x2l)
+        .flex_1()
+        .min_w(t.size.call_link_min + t.space.x2l + t.size.call_volume_min)
+        .child(link(voice, call, ctx).min_w(t.size.call_link_min))
         .child(volume)
+}
+
+/// Micro et casque, partage d'écran et « Quitter » : les boutons gardent
+/// leur taille. Seul le libellé du partage émis se coupe, pour que la
+/// rangée ne dépasse jamais la barre.
+fn actions(view: &AppView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    div()
+        .flex()
+        .min_w_0()
+        .max_w_full()
+        .items_center()
+        .gap(t.space.x2l)
         .child(mute_buttons("call", &view.controls, ctx).flex_none())
         .children(share(&view.share, ctx))
         .child(
@@ -54,15 +96,7 @@ pub(crate) fn render(view: &AppView, ctx: &Ctx) -> Option<Div> {
                 t,
             )
             .flex_none(),
-        );
-    Some(
-        div()
-            .flex()
-            .flex_none()
-            .w_full()
-            .justify_center()
-            .child(bar),
-    )
+        )
 }
 
 /// État de la liaison et, hors de la vue d'appel, « salon / serveur »,
@@ -78,7 +112,6 @@ fn link(voice: &VoiceBarView, call: &CallBarView, ctx: &Ctx) -> Div {
     div()
         .flex()
         .flex_col()
-        .min_w_0()
         .child(
             div()
                 .text_size(t.text.sm)

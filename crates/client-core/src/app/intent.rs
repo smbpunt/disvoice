@@ -135,7 +135,32 @@ pub enum Slider {
     ShareVolume,
 }
 
-/// Sens d'un pas (curseur, déplacement, débit).
+/// Point d'une barre de curseur où l'on clique ou glisse : décalage
+/// depuis son bord gauche et longueur de la barre, en points entiers. Le
+/// décalage peut sortir de la barre (glisser au-delà d'un bord) ; la
+/// longueur n'est jamais nulle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TrackPoint {
+    offset: i32,
+    length: u32,
+}
+
+impl TrackPoint {
+    /// Point à `offset` du bord gauche d'une barre longue de `length` ;
+    /// `None` pour une barre de longueur nulle.
+    pub fn new(offset: i32, length: u32) -> Option<Self> {
+        (length > 0).then_some(Self { offset, length })
+    }
+
+    /// Place sur la barre, de 0 (bord gauche) à 1 (bord droit), bornée.
+    pub(crate) fn fraction(self) -> f32 {
+        // Des points d'une fenêtre : loin des limites de précision d'un f64.
+        let fraction = f64::from(self.offset) / f64::from(self.length);
+        fraction.clamp(0.0, 1.0) as f32
+    }
+}
+
+/// Sens d'un pas (déplacement, débit).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Step {
     /// Vers le bas (valeur plus faible, ou position plus haute dans la liste).
@@ -244,11 +269,15 @@ pub enum Intent {
     ToggleDeafen,
     /// Fiche d'un utilisateur du serveur affiché : volume local (F24).
     OpenUser(UserId),
-    /// Clic sur une case d'un curseur, comptée de 0 : elle devient la
-    /// dernière case allumée (F155). Hors du curseur : ignoré.
-    Slide(Slider, u16),
-    /// Avance un curseur d'un pas.
-    Nudge(Slider, Step),
+    /// Clic ou glisser sur la barre d'un curseur : la valeur sous ce point,
+    /// bornée et arrondie au pas du curseur (R6). Au-delà d'un bord, la
+    /// borne de ce côté. La valeur s'applique tout de suite, elle n'est
+    /// enregistrée qu'au relâchement.
+    Slide(Slider, TrackPoint),
+    /// Bouton relâché après un clic ou un glisser sur la barre d'un
+    /// curseur, sur la barre ou ailleurs : la valeur atteinte est
+    /// enregistrée, une seule fois, si elle a changé depuis l'appui (R6).
+    ReleaseSlider(Slider),
     /// La fenêtre du partage regardé a bougé ou changé de taille : sa
     /// place est gardée (F154).
     PlaceViewerWindow(WindowPlacement),

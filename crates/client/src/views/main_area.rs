@@ -13,7 +13,7 @@ use gpui::{App, Div, IntoElement, ParentElement as _, SharedString, Styled as _,
 
 use super::controls::chip;
 use super::widgets::{ButtonKind, LinkGround, button, link_on, panel, two_tone};
-use super::{Ctx, call, channels, chat, home, members, servers, top_bar};
+use super::{Ctx, call, call_bar, channels, chat, home, members, servers, top_bar};
 use crate::theme::Theme;
 
 /// Tout ce qui est sous la barre du haut, ou tout l'écran d'un serveur.
@@ -48,8 +48,9 @@ pub(crate) fn render(view: &AppView, ctx: &Ctx, cx: &App) -> impl IntoElement {
 }
 
 /// Serveur synchronisé : colonne des salons, au centre le chat dans son
-/// panneau ou la vue d'appel sur le fond, sous le rappel du partage, puis
-/// les membres en ligne.
+/// panneau ou la vue d'appel sur le fond, sous le rappel du partage et
+/// au-dessus de la barre d'appel, dont le bas est celui des colonnes (R1),
+/// puis les membres en ligne.
 fn server_view(server: &ServerView, view: &AppView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     let center = match &server.center {
@@ -76,7 +77,8 @@ fn server_view(server: &ServerView, view: &AppView, ctx: &Ctx, cx: &App) -> Div 
                 .min_w_0()
                 .h_full()
                 .children(share_reminder(view, ctx))
-                .child(center.flex_1().min_h_0()),
+                .child(center.flex_1().min_h_0())
+                .children(call_bar::render(view, ctx)),
         )
         .child(members::render(&server.members, ctx))
 }

@@ -9,6 +9,7 @@ use super::super::home::{self, Activity, Reach, Summary};
 use super::super::model::{AppModel, Slot};
 use super::super::states::ServerStates;
 use super::{HomePage, HomeView, home_busy, home_calm};
+use crate::app::monogram::Monogram;
 use crate::i18n::{ServersText, WelcomeText};
 use crate::state::ServerState;
 
@@ -79,6 +80,12 @@ fn listed<'a>(model: &'a AppModel, states: &'a dyn ServerStates) -> Vec<Listed<'
             )
         })
         .collect()
+}
+
+/// Mon avatar dans la barre du haut (R2) : celui du pseudo du bonjour ;
+/// aucun sans serveur.
+pub(super) fn my_monogram(model: &AppModel) -> Option<Monogram> {
+    (!model.slots.is_empty()).then(|| Monogram::of(&nickname(model)))
 }
 
 /// Pseudo du bonjour : celui du premier serveur de la liste (F167).

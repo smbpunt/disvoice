@@ -104,17 +104,18 @@ pub(super) fn control_icons(mute: MuteState, server_muted: bool) -> (VoiceIcon, 
     (mic, deafen)
 }
 
-/// Icônes à droite du nom d'un participant (F140) : casque barré gris s'il
-/// a coupé son casque, sinon micro barré gris s'il a coupé son micro ;
-/// micro barré rouge s'il est coupé par un admin, qui remplace le micro
-/// gris et s'ajoute au casque gris. État inconnu : rien de choisi par lui.
+/// Icônes à droite du nom d'un participant (F140) : casque barré corail
+/// s'il a coupé son casque, sinon micro barré corail s'il a coupé son
+/// micro ; micro barré rouge s'il est coupé par un admin, qui remplace le
+/// micro corail et s'ajoute au casque corail. État inconnu : rien de
+/// choisi par lui.
 pub(super) fn participant_icons(
     self_voice: Option<SelfVoice>,
     server_muted: bool,
 ) -> Vec<ParticipantIcon> {
     let muted = |icon| ParticipantIcon {
         icon,
-        tone: IconTone::Muted,
+        tone: IconTone::SelfMuted,
     };
     let own = match self_voice {
         Some(SelfVoice::Deafened) => Some(muted(VoiceIcon::HeadphoneOff)),
@@ -184,35 +185,35 @@ pub(crate) fn nickname(state: &ServerState, user: UserId) -> String {
 mod tests {
     use super::*;
 
-    const MIC_GRAY: ParticipantIcon = ParticipantIcon {
+    const MIC_CORAL: ParticipantIcon = ParticipantIcon {
         icon: VoiceIcon::MicOff,
-        tone: IconTone::Muted,
+        tone: IconTone::SelfMuted,
     };
-    const HEADPHONE_GRAY: ParticipantIcon = ParticipantIcon {
+    const HEADPHONE_CORAL: ParticipantIcon = ParticipantIcon {
         icon: VoiceIcon::HeadphoneOff,
-        tone: IconTone::Muted,
+        tone: IconTone::SelfMuted,
     };
     const MIC_RED: ParticipantIcon = ParticipantIcon {
         icon: VoiceIcon::MicOff,
         tone: IconTone::Danger,
     };
 
-    /// F140 : aucune, micro gris, casque gris, micro rouge, casque gris et
-    /// micro rouge ; le micro rouge remplace le micro gris.
+    /// F140, R5 : aucune, micro corail, casque corail, micro rouge, casque
+    /// corail et micro rouge ; le micro rouge remplace le micro corail.
     #[test]
     fn participant_icons_for_every_combination() {
         let cases = [
             (None, false, vec![]),
             (Some(SelfVoice::Open), false, vec![]),
-            (Some(SelfVoice::Muted), false, vec![MIC_GRAY]),
-            (Some(SelfVoice::Deafened), false, vec![HEADPHONE_GRAY]),
+            (Some(SelfVoice::Muted), false, vec![MIC_CORAL]),
+            (Some(SelfVoice::Deafened), false, vec![HEADPHONE_CORAL]),
             (None, true, vec![MIC_RED]),
             (Some(SelfVoice::Open), true, vec![MIC_RED]),
             (Some(SelfVoice::Muted), true, vec![MIC_RED]),
             (
                 Some(SelfVoice::Deafened),
                 true,
-                vec![HEADPHONE_GRAY, MIC_RED],
+                vec![HEADPHONE_CORAL, MIC_RED],
             ),
         ];
         for (self_voice, server_muted, expected) in cases {

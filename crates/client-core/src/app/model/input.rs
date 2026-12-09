@@ -21,9 +21,13 @@ impl AppModel {
         // Un lien cliqué arrive à tout moment : le modèle décide (F105).
         // Les fenêtres du partage regardé ne sont pas sous les popups de la
         // fenêtre principale (F154).
-        // Ce que dit le système (apparence) passe toujours.
-        if matches!(intent, Intent::OpenInvite(_) | Intent::SystemAppearance(_))
-            || share_viewer::from_viewer_windows(intent)
+        // Ce que dit le système (apparence) passe toujours. Le relâchement
+        // d'un curseur aussi : il n'enregistre qu'une valeur déjà
+        // appliquée, une popup ouverte entre-temps ne doit pas la perdre.
+        if matches!(
+            intent,
+            Intent::OpenInvite(_) | Intent::SystemAppearance(_) | Intent::ReleaseSlider(_)
+        ) || share_viewer::from_viewer_windows(intent)
         {
             return true;
         }

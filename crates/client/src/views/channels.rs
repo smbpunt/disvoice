@@ -10,7 +10,7 @@ use disvoice_client_core::app::{
     AppView, ChannelGroup, ChannelItem, ChannelKindView, Intent, ServerMenuItem, ServerView,
     ShareIntent, ShareItemView,
 };
-use disvoice_client_core::i18n::{ChatText, CommonLabel, ServersLabel, ShareLabel, ViewerLabel};
+use disvoice_client_core::i18n::{ChatText, ServersLabel, ShareLabel, ViewerLabel};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     ClipboardItem, Div, Hsla, InteractiveElement as _, IntoElement, ParentElement as _,
@@ -52,12 +52,12 @@ pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl Int
             server
                 .menu
                 .as_deref()
-                .map(|items| floating_menu(server_menu(items, server.invite.as_deref(), ctx))),
+                .map(|items| floating_menu(server_menu(items, server, ctx))),
         )
 }
 
 /// Le serveur : ses initiales, son nom qui ouvre ou ferme son menu,
-/// « {n} en ligne » (F180), et « Retirer ».
+/// « {n} en ligne » (F180). « Retirer ce serveur » est dans le menu (R4).
 fn header(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     div()
@@ -79,12 +79,6 @@ fn header(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
                 .child(menu_toggle(server, ctx))
                 .child(caption(server.online.clone(), t).truncate()),
         )
-        .child(link(
-            "remove-server",
-            CommonLabel::Remove.text(ctx.lang),
-            ctx.intents.on_click(Intent::RemoveServer(server.id)),
-            t,
-        ))
 }
 
 /// Nom du serveur, qui ouvre ou ferme son menu (F65).
@@ -118,9 +112,10 @@ fn menu_toggle(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
 }
 
 /// Menu ouvert sous le nom du serveur, par-dessus la liste des canaux :
-/// ses entrées dépendent du rôle (F65). « Copier le lien d'invitation »
-/// écrit `invite` dans le presse-papiers avant de transmettre l'action.
-fn server_menu(items: &[ServerMenuItem], invite: Option<&str>, ctx: &Ctx) -> Div {
+/// ses entrées dépendent du rôle (F65), « Retirer ce serveur » pour tous
+/// (R4). « Copier le lien d'invitation » écrit le lien du serveur dans le
+/// presse-papiers avant de transmettre l'action.
+fn server_menu(items: &[ServerMenuItem], server: &ServerView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let hover = t.color.hover;
     raised(t)
@@ -135,9 +130,12 @@ fn server_menu(items: &[ServerMenuItem], invite: Option<&str>, ctx: &Ctx) -> Div
         .children(items.iter().map(|&item| {
             let intents = ctx.intents.clone();
             let copied = match item {
-                ServerMenuItem::CopyInvite => invite.map(str::to_owned),
-                ServerMenuItem::Administration | ServerMenuItem::AdminToken => None,
+                ServerMenuItem::CopyInvite => server.invite.clone(),
+                ServerMenuItem::Administration
+                | ServerMenuItem::AdminToken
+                | ServerMenuItem::Remove => None,
             };
+            let intent = item.intent(server.id);
             div()
                 .id(SharedString::from(format!("server-menu-{item:?}")))
                 .px(t.space.lg)
@@ -152,7 +150,7 @@ fn server_menu(items: &[ServerMenuItem], invite: Option<&str>, ctx: &Ctx) -> Div
                     if let Some(link) = &copied {
                         cx.write_to_clipboard(ClipboardItem::new_string(link.clone()));
                     }
-                    intents.send(item.intent());
+                    intents.send(intent.clone());
                 })
         }))
 }

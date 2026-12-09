@@ -13,13 +13,13 @@ use crate::app::view::{AppView, IconTone, ParticipantIcon, VoiceIcon};
 use crate::audio::{FakeInput, InputEvent};
 use crate::input::{ShortcutAction, ShortcutLine};
 
-const MIC_GRAY: ParticipantIcon = ParticipantIcon {
+const MIC_CORAL: ParticipantIcon = ParticipantIcon {
     icon: VoiceIcon::MicOff,
-    tone: IconTone::Muted,
+    tone: IconTone::SelfMuted,
 };
-const HEADPHONE_GRAY: ParticipantIcon = ParticipantIcon {
+const HEADPHONE_CORAL: ParticipantIcon = ParticipantIcon {
     icon: VoiceIcon::HeadphoneOff,
-    tone: IconTone::Muted,
+    tone: IconTone::SelfMuted,
 };
 
 /// Icônes de `nickname` dans le salon, s'il y est.
@@ -54,17 +54,17 @@ async fn self_voice_is_seen_on_arrival_and_live() {
     bob.wait("micro coupé", |view| view.controls.mic_muted)
         .await;
     join_salon(&mut bob).await;
-    sees_bob(&mut alice, "Bob arrivé micro coupé", &[MIC_GRAY]).await;
-    sees_bob(&mut bob, "Bob se voit micro coupé", &[MIC_GRAY]).await;
+    sees_bob(&mut alice, "Bob arrivé micro coupé", &[MIC_CORAL]).await;
+    sees_bob(&mut bob, "Bob se voit micro coupé", &[MIC_CORAL]).await;
 
     // Bascules pendant le vocal.
     bob.send(Intent::ToggleDeafen);
-    sees_bob(&mut alice, "casque de Bob coupé", &[HEADPHONE_GRAY]).await;
+    sees_bob(&mut alice, "casque de Bob coupé", &[HEADPHONE_CORAL]).await;
     bob.send(Intent::ToggleDeafen);
     sees_bob(
         &mut alice,
         "casque rouvert, micro toujours coupé",
-        &[MIC_GRAY],
+        &[MIC_CORAL],
     )
     .await;
     bob.send(Intent::ToggleMic);
@@ -101,11 +101,11 @@ async fn self_voice_is_sent_again_after_a_reconnection() {
         .await;
 
     let again = server_on(data.path(), port).await;
-    sees_bob(&mut alice, "Bob revenu, casque coupé", &[HEADPHONE_GRAY]).await;
+    sees_bob(&mut alice, "Bob revenu, casque coupé", &[HEADPHONE_CORAL]).await;
     sees_bob(
         &mut bob,
         "Bob se voit revenu, casque coupé",
-        &[HEADPHONE_GRAY],
+        &[HEADPHONE_CORAL],
     )
     .await;
 
@@ -136,7 +136,7 @@ async fn a_shortcut_toggle_is_seen_by_the_others() {
     let mic = ShortcutLine::Toggle(ShortcutAction::ToggleMic);
     fake.send_line(mic, InputEvent::Pressed);
     fake.send_line(mic, InputEvent::Released);
-    sees_bob(&mut alice, "micro de Bob coupé au raccourci", &[MIC_GRAY]).await;
+    sees_bob(&mut alice, "micro de Bob coupé au raccourci", &[MIC_CORAL]).await;
 
     alice.shutdown().await;
     bob.shutdown().await;

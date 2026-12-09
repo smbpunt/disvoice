@@ -47,13 +47,17 @@ fn the_server_menu_copies_the_invite_link() {
     let server = harness.server_view();
     assert_eq!(
         server.menu,
-        Some(vec![ServerMenuItem::CopyInvite, ServerMenuItem::AdminToken])
+        Some(vec![
+            ServerMenuItem::CopyInvite,
+            ServerMenuItem::AdminToken,
+            ServerMenuItem::Remove
+        ])
     );
     let expected = Invite::new(address, pin).to_string();
     assert_eq!(server.invite.as_deref(), Some(expected.as_str()));
     assert!(!expected.contains("alice"));
 
-    let commands = harness.intent(ServerMenuItem::CopyInvite.intent());
+    let commands = harness.intent(ServerMenuItem::CopyInvite.intent(server.id));
     assert!(commands.is_empty());
     assert!(
         harness

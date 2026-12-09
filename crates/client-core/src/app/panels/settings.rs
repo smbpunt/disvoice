@@ -339,7 +339,6 @@ fn audio_accepts(intent: &Intent) -> bool {
     matches!(
         intent,
         Intent::Slide(Slider::Threshold | Slider::Gain | Slider::CueVolume, _)
-            | Intent::Nudge(Slider::Threshold | Slider::Gain | Slider::CueVolume, _)
             | Intent::SelectInput(_)
             | Intent::SelectOutput(_)
             | Intent::SetNoiseReduction(_)

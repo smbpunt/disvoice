@@ -83,13 +83,13 @@ fn server_menu_follows_the_role() {
     harness.intent(Intent::ToggleServerMenu);
     assert_eq!(
         harness.server_view().menu,
-        Some(vec![ServerMenuItem::AdminToken])
+        Some(vec![ServerMenuItem::AdminToken, ServerMenuItem::Remove])
     );
     harness.intent(Intent::ToggleServerMenu);
     assert_eq!(harness.server_view().menu, None);
 
     harness.intent(Intent::ToggleServerMenu);
-    harness.intent(ServerMenuItem::AdminToken.intent());
+    harness.intent(ServerMenuItem::AdminToken.intent(ServerId(1)));
     assert_eq!(harness.server_view().menu, None);
     assert!(matches!(
         harness.view().modal,
@@ -106,8 +106,11 @@ fn server_menu_follows_the_role() {
     );
     harness.intent(Intent::ToggleServerMenu);
     let menu = harness.server_view().menu.expect("menu ouvert");
-    assert_eq!(menu, [ServerMenuItem::Administration]);
-    harness.intent(menu[0].intent());
+    assert_eq!(
+        menu,
+        [ServerMenuItem::Administration, ServerMenuItem::Remove]
+    );
+    harness.intent(menu[0].intent(ServerId(1)));
     assert!(matches!(harness.view().modal, Some(ModalView::Admin(_))));
     assert_eq!(harness.server_view().menu, None);
 }

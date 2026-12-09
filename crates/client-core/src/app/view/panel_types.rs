@@ -11,7 +11,9 @@ use super::{
 use crate::app::audio_prefs::Disclosure;
 use crate::audio::{Activation, DeviceChoice, NoiseReduction};
 
-/// Curseur : cases allumées, valeur affichée et place sur la course.
+/// Curseur : barre continue avec sa poignée (R6), valeur affichée et
+/// place sur la course. Un clic ou un glisser sur la barre transmet
+/// `Intent::Slide`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SliderView {
     /// Réglage.
@@ -20,13 +22,9 @@ pub struct SliderView {
     pub label: String,
     /// Valeur lisible.
     pub value: String,
-    /// Position sur la course, de 0 à 1000 (repère du seuil sur le niveau
-    /// du micro).
+    /// Place de la poignée sur la course, de 0 à 1000 (aussi le repère du
+    /// seuil sur le niveau du micro).
     pub permille: u16,
-    /// Nombre de cases, chacune cliquable par `Intent::Slide`.
-    pub cells: u16,
-    /// Cases allumées, en partant de la première (F155).
-    pub lit: u16,
 }
 
 /// Périphérique proposé (F22).

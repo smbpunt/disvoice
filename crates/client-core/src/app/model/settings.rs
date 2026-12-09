@@ -8,7 +8,7 @@
 
 use super::super::audio_prefs::Disclosure;
 use super::super::command::Command;
-use super::super::intent::{LogLevelFilter, SettingsTab, Slider, Step};
+use super::super::intent::{LogLevelFilter, SettingsTab, Slider, TrackPoint};
 use super::super::panels::{DeviceList, Panel, SettingsPanel};
 use super::super::sliders;
 use super::super::voice_volume::VoiceVolume;
@@ -19,6 +19,14 @@ use crate::audio::{
     MicTestPhase, NoiseReduction, NoiseStatus, Toggle, UserVolume, VoiceThreshold,
 };
 use crate::i18n::{ErrorText, Lang, SavedFile, SettingsText, Translated};
+
+/// Curseur tenu pendant un clic ou un glisser (R6) et sa valeur à
+/// l'appui : l'enregistrement attend le relâchement.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Grip {
+    slider: Slider,
+    start: f32,
+}
 
 impl AppModel {
     /// Ouvre la page de réglages sur l'onglet audio ; les périphériques sont
@@ -140,56 +148,95 @@ impl AppModel {
         }
     }
 
-    /// Avance un curseur d'un pas.
-    pub(super) fn nudge(&mut self, slider: Slider, step: Step) -> Vec<Command> {
-        match self.slider_value(slider) {
-            Some(value) => self.set_slider(slider, sliders::nudged(slider, value, step)),
-            None => Vec::new(),
+    /// Clic ou glisser sur la barre d'un curseur (R6) : la valeur sous ce
+    /// point s'applique tout de suite (le son suit), sans être enregistrée.
+    /// Le premier point d'un appui retient la valeur de départ ; un autre
+    /// curseur resté tenu (relâchement perdu) est d'abord enregistré.
+    pub(super) fn slide(&mut self, slider: Slider, point: TrackPoint) -> Vec<Command> {
+        let Some(current) = self.slider_value(slider) else {
+            return Vec::new();
+        };
+        let mut commands = Vec::new();
+        if self.grip.map(|grip| grip.slider) != Some(slider) {
+            commands = self.release_grip();
+            self.grip = Some(Grip {
+                slider,
+                start: current,
+            });
+        }
+        let value = sliders::value_at(slider, point);
+        if value != current {
+            self.set_slider(slider, value);
+        }
+        commands
+    }
+
+    /// Bouton relâché (R6) : une seule écriture, avec la dernière valeur,
+    /// si elle diffère de celle de l'appui.
+    pub(super) fn release_slider(&mut self, slider: Slider) -> Vec<Command> {
+        match self.grip {
+            Some(grip) if grip.slider == slider => self.release_grip(),
+            Some(_) | None => Vec::new(),
         }
     }
 
-    /// Place un curseur ; une valeur hors bornes est ignorée.
-    pub(super) fn set_slider(&mut self, slider: Slider, value: f32) -> Vec<Command> {
+    fn release_grip(&mut self) -> Vec<Command> {
+        let Some(grip) = self.grip.take() else {
+            return Vec::new();
+        };
+        if self.slider_value(grip.slider) == Some(grip.start) {
+            Vec::new()
+        } else {
+            vec![self.save_audio()]
+        }
+    }
+
+    /// Place un curseur, sans l'enregistrer ; une valeur hors bornes est
+    /// ignorée.
+    fn set_slider(&mut self, slider: Slider, value: f32) {
         match slider {
-            Slider::Threshold => match VoiceThreshold::from_dbfs(value) {
-                Ok(threshold) => self.prefs.audio.threshold = threshold,
-                Err(_) => return Vec::new(),
-            },
-            Slider::Gain => match MicGain::from_db(value) {
-                Ok(gain) => self.prefs.audio.gain = gain,
-                Err(_) => return Vec::new(),
-            },
-            Slider::CueVolume => match CueVolume::from_percent(percent(value)) {
-                Ok(volume) => self.prefs.audio.cue_volume = volume,
-                Err(_) => return Vec::new(),
-            },
-            Slider::ShareVolume => match UserVolume::from_percent(percent(value)) {
-                Ok(volume) => self.prefs.audio.share_volume = volume,
-                Err(_) => return Vec::new(),
-            },
-            Slider::VoiceVolume => match VoiceVolume::from_percent(percent(value)) {
-                Ok(volume) => self.prefs.voice_volume = volume,
-                Err(_) => return Vec::new(),
-            },
+            Slider::Threshold => {
+                if let Ok(threshold) = VoiceThreshold::from_dbfs(value) {
+                    self.prefs.audio.threshold = threshold;
+                }
+            }
+            Slider::Gain => {
+                if let Ok(gain) = MicGain::from_db(value) {
+                    self.prefs.audio.gain = gain;
+                }
+            }
+            Slider::CueVolume => {
+                if let Ok(volume) = CueVolume::from_percent(percent(value)) {
+                    self.prefs.audio.cue_volume = volume;
+                }
+            }
+            Slider::ShareVolume => {
+                if let Ok(volume) = UserVolume::from_percent(percent(value)) {
+                    self.prefs.audio.share_volume = volume;
+                }
+            }
+            Slider::VoiceVolume => {
+                if let Ok(volume) = VoiceVolume::from_percent(percent(value)) {
+                    self.prefs.voice_volume = volume;
+                }
+            }
             Slider::UserVolume(user) => {
                 let Some(Panel::User(card)) = &self.panel else {
-                    return Vec::new();
+                    return;
                 };
                 let Some(address) = self
                     .slot(card.server)
                     .map(|slot| slot.saved.address.clone())
                 else {
-                    return Vec::new();
+                    return;
                 };
-                match UserVolume::from_percent(percent(value)) {
-                    Ok(volume) if card.user == user => {
-                        self.prefs.set_volume(&address, user, volume);
-                    }
-                    Ok(_) | Err(_) => return Vec::new(),
+                if let Ok(volume) = UserVolume::from_percent(percent(value))
+                    && card.user == user
+                {
+                    self.prefs.set_volume(&address, user, volume);
                 }
             }
         }
-        vec![self.save_audio()]
     }
 
     /// Choix du micro (F22).

@@ -243,14 +243,13 @@ fn an_admin_can_stop_another_share() {
 fn the_share_volume_is_saved() {
     let mut harness = two_shares();
     watch(&mut harness, BOB);
-    let commands = harness.intent(Intent::Slide(Slider::ShareVolume, 4));
+    let commands = harness.click(Slider::ShareVolume, 250);
     let [Command::SaveAudio(prefs)] = commands.as_slice() else {
         panic!("enregistrement attendu : {commands:?}");
     };
     assert_eq!(prefs.audio.share_volume.percent(), 50);
     let volume = harness.view().share.viewer.expect("regardé").volume;
     assert_eq!((volume.value.as_str(), volume.permille), ("50 %", 250));
-    assert_eq!(volume.lit, 5);
 }
 
 /// Bascule rapide : Bob regarde Carole, demande un autre partage puis un

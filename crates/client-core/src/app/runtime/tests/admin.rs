@@ -73,10 +73,17 @@ async fn server_menu(client: &mut Client) -> Vec<ServerMenuItem> {
 pub(super) async fn redeem(client: &mut Client, token: &str) {
     assert_eq!(
         server_menu(client).await,
-        [ServerMenuItem::CopyInvite, ServerMenuItem::AdminToken]
+        [
+            ServerMenuItem::CopyInvite,
+            ServerMenuItem::AdminToken,
+            ServerMenuItem::Remove
+        ]
     );
+    let server = shown(&client.views.borrow())
+        .map(|server| server.id)
+        .expect("serveur affiché");
     client.send(Intent::ToggleServerMenu);
-    client.send(ServerMenuItem::AdminToken.intent());
+    client.send(ServerMenuItem::AdminToken.intent(server));
     client.send(Intent::Edit(Field::AdminToken, "00".repeat(16)));
     client.send(Intent::RedeemToken);
     client
@@ -93,7 +100,11 @@ pub(super) async fn redeem(client: &mut Client, token: &str) {
         .await;
     assert_eq!(
         server_menu(client).await,
-        [ServerMenuItem::CopyInvite, ServerMenuItem::Administration]
+        [
+            ServerMenuItem::CopyInvite,
+            ServerMenuItem::Administration,
+            ServerMenuItem::Remove
+        ]
     );
 }
 
@@ -199,7 +210,11 @@ async fn token_then_channel_bitrate_and_timed_ban() {
     // F65 : Bob, resté membre, n'a que le jeton admin dans son menu.
     assert_eq!(
         server_menu(&mut bob).await,
-        [ServerMenuItem::CopyInvite, ServerMenuItem::AdminToken]
+        [
+            ServerMenuItem::CopyInvite,
+            ServerMenuItem::AdminToken,
+            ServerMenuItem::Remove
+        ]
     );
 
     create_voice_channel_and_raise_bitrate(&mut alice, &mut bob).await;

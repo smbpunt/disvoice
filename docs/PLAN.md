@@ -38,9 +38,9 @@ Identité visuelle, navigation et traduction. Choix fonctionnels arrêtés : `SP
 
 ### Reprise — état au 09/12/2026
 
-V1.4 terminée côté code : T43 à T53 sont cochées et sur `main`, version `0.4.0-beta.1` (détail dans [HISTORIQUE.md](HISTORIQUE.md), recette dans [RECETTE.md](RECETTE.md)). Bastien a lancé le client et relevé six écarts avec la maquette ([ESSAIS.md](ESSAIS.md) § 8, « Retours de la séance », R1 à R6). **À faire : T54** (étape 35, ci-dessous). Aucune tâche en cours, aucune tâche bloquée.
+V1.4 terminée côté code : T43 à T54 sont cochées et sur `main`, version `0.4.0-beta.1` (détail dans [HISTORIQUE.md](HISTORIQUE.md), recette dans [RECETTE.md](RECETTE.md)). T54 a corrigé les six écarts relevés par Bastien ([ESSAIS.md](ESSAIS.md) § 8, « Retours de la séance », R1 à R6). Aucune tâche en cours, aucune tâche bloquée.
 
-**Reste à Bastien** : revoir R1 à R6 après T54 ; le reste de la séance d'essais à la main ([ESSAIS.md](ESSAIS.md) § 8 : déroulé en tête, mesures du client « non mesuré ») ; les « Choix à valider (V1.4) » à la fin du même § 8 ; le tag `v0.4.0-beta.1`, qui publie les binaires, posé après T54 (la version ne change pas).
+**Reste à Bastien** : revoir R1 à R6 à l'écran (« Revu après T54 » dans [ESSAIS.md](ESSAIS.md) § 8, avec les points non vérifiés à l'écran listés juste dessous) ; le reste de la séance d'essais à la main (déroulé en tête du § 8, mesures du client « non mesuré ») ; les « Choix à valider (V1.4) » à la fin du même § 8 ; le tag `v0.4.0-beta.1`, qui publie les binaires (la version ne change pas).
 
 ### Architecture V1.4
 
@@ -85,20 +85,6 @@ Les mesures sont prises sous macOS par l'agent. La ressemblance avec la maquette
 | 35 | T54 — corrections après les essais (R1 à R6) | — |
 
 Les règles des étapes à deux agents s'appliquent : un worktree par agent (branche `v1.4/tNN`), seuls `Cargo.toml` (racine) et `Cargo.lock` peuvent se croiser, et le chef d'orchestre fusionne le second après le premier. Étape 31 : T49 et T50 ajoutent chacun des intents et un écran ; `intent.rs`, `model/mod.rs` et `views/main_area.rs` se croisent sur quelques lignes.
-
-### Étape 35 — Corrections après les essais (1 agent)
-
-- [ ] **T54** — Corrections après les essais : R1 à R6 de [ESSAIS.md](ESSAIS.md) § 8, « Retours de la séance ». Maquettes de référence : `Main`, `Appel` et leurs versions `Sombre` dans `docs/design/v1.4/`.
-  - **Fichiers** : `crates/client/src/theme/` (taille et style du bouton carré, couleur corail d'un micro coupé), `views/controls.rs`, `top_bar.rs`, `call.rs`, `call_bar.rs`, `channels.rs`, `participants.rs`, la vue qui pose la barre d'appel sous la partie principale, `icons.rs` et `assets/` si une icône manque (engrenage, trois points) ; `client-core` : `view/voice_types.rs` (`IconTone`), `view/server_types.rs` (menu F65), le modèle des curseurs (`view/panel_types.rs` : `SliderView`, `Intent::Slide`), les catalogues de `i18n` pour les textes ajoutés.
-  - **Contenu** :
-    - **R1** : le bas de la barre d'appel est aligné sur le bas des colonnes des salons et des membres, sur tous les écrans où elle s'affiche.
-    - **R2 et R3** : un seul composant de bouton carré, tiré de la maquette (44 px, rayon 14, bordure légère, fond du panneau, icône dessinée de 18 px), dans le thème et `controls.rs`. Accueil : engrenage (« Réglages »), puis l'avatar de l'utilisateur (initiales, teinte, pastille verte), sans action. Vue d'appel : bouton du chat, puis « Plus d'options » (trois points), sans action. Les boutons sans action ont leur infobulle traduite et n'envoient aucun intent.
-    - **R4** : « Retirer » quitte l'en-tête du serveur et devient une entrée du menu F65, pour tous les rôles, avec la même action qu'avant (`Intent::RemoveServer`).
-    - **R5** : `IconTone` gagne une teinte pour un micro ou un casque coupé par l'utilisateur, rendue en corail (`#F08A68` sombre, `#B23A17` clair) dans la colonne des salons et sur les avatars de la vue d'appel ; coupé par un admin reste `Danger`.
-    - **R6** : `slider` devient une barre continue avec une poignée qu'on clique ou fait glisser ; la valeur se calcule dans `client-core` par une fonction pure (position → valeur, bornée et arrondie au pas du curseur). Tous les curseurs du client en profitent ; les boutons − et + disparaissent.
-  - **Sortie** : tests purs : chaque tonalité d'icône (micro coupé par soi, casque coupé, coupé par un admin) ; le menu F65 contient « Retirer » pour un membre et pour un admin, et l'en-tête n'a plus ce lien ; position → valeur d'un curseur (bords, milieu, hors de la barre, arrondi au pas) ; un glisser envoie la valeur attendue. Les tests existants des curseurs et du menu adaptés. Captures du client en clair et en sombre (accueil, vue d'appel avec un micro coupé, réglages audio) jointes au rapport, prises sous macOS par l'agent ; à défaut, « non vérifié à l'écran ».
-  - **Refusé si** : une couleur ou une taille écrite dans une vue ; un bouton sans action qui envoie un intent ou fait semblant de marcher ; cloche, recherche, « Inviter » ou nombre total de membres ajoutés ; un changement dans `crates/protocol`, `crates/server`, la chaîne audio ou vidéo ; un curseur qui se redessine en continu au repos ; « Retirer ce serveur » de l'écran hors ligne qui change.
-  - **Dépend de** : T53.
 
 ### Refus à la relecture
 

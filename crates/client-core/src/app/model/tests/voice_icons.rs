@@ -13,13 +13,13 @@ use crate::servers::ServerId;
 
 const SERVER: ServerId = ServerId(1);
 
-const MIC_GRAY: ParticipantIcon = ParticipantIcon {
+const MIC_CORAL: ParticipantIcon = ParticipantIcon {
     icon: VoiceIcon::MicOff,
-    tone: IconTone::Muted,
+    tone: IconTone::SelfMuted,
 };
-const HEADPHONE_GRAY: ParticipantIcon = ParticipantIcon {
+const HEADPHONE_CORAL: ParticipantIcon = ParticipantIcon {
     icon: VoiceIcon::HeadphoneOff,
-    tone: IconTone::Muted,
+    tone: IconTone::SelfMuted,
 };
 const MIC_RED: ParticipantIcon = ParticipantIcon {
     icon: VoiceIcon::MicOff,
@@ -81,17 +81,17 @@ fn arrives(harness: &mut Harness, user_id: u64, self_voice: SelfVoice, server_mu
 }
 
 /// F140 : chaque cas, mis à jour en direct, coupure par un admin comprise
-/// (le micro rouge remplace le micro gris et s'ajoute au casque gris).
+/// (le micro rouge remplace le micro corail et s'ajoute au casque corail).
 #[test]
 fn participant_icons_follow_each_case_live() {
     let mut harness = connected();
     assert_eq!(icons(&harness, "bob"), []);
     self_voice(&mut harness, BOB, SelfVoice::Muted);
-    assert_eq!(icons(&harness, "bob"), [MIC_GRAY]);
+    assert_eq!(icons(&harness, "bob"), [MIC_CORAL]);
     self_voice(&mut harness, BOB, SelfVoice::Deafened);
-    assert_eq!(icons(&harness, "bob"), [HEADPHONE_GRAY]);
+    assert_eq!(icons(&harness, "bob"), [HEADPHONE_CORAL]);
     server_mute(&mut harness, BOB, ServerMute::Muted);
-    assert_eq!(icons(&harness, "bob"), [HEADPHONE_GRAY, MIC_RED]);
+    assert_eq!(icons(&harness, "bob"), [HEADPHONE_CORAL, MIC_RED]);
     self_voice(&mut harness, BOB, SelfVoice::Muted);
     assert_eq!(icons(&harness, "bob"), [MIC_RED]);
     self_voice(&mut harness, BOB, SelfVoice::Open);
@@ -111,10 +111,10 @@ fn participant_icons_are_shown_on_arrival() {
     };
     harness.message(SERVER, left.clone());
     arrives(&mut harness, BOB, SelfVoice::Muted, ServerMute::Unmuted);
-    assert_eq!(icons(&harness, "bob"), [MIC_GRAY]);
+    assert_eq!(icons(&harness, "bob"), [MIC_CORAL]);
     harness.message(SERVER, left);
     arrives(&mut harness, BOB, SelfVoice::Deafened, ServerMute::Muted);
-    assert_eq!(icons(&harness, "bob"), [HEADPHONE_GRAY, MIC_RED]);
+    assert_eq!(icons(&harness, "bob"), [HEADPHONE_CORAL, MIC_RED]);
 
     harness.intent(Intent::JoinVoice(channel(SALON)));
     arrives(&mut harness, ME, SelfVoice::Muted, ServerMute::Muted);
@@ -126,8 +126,8 @@ fn participant_icons_are_shown_on_arrival() {
 fn participant_label_has_no_volume() {
     let mut harness = connected();
     harness.intent(Intent::OpenUser(user(BOB)));
-    // Case 4 du volume de Bob : 50 % (indice de case depuis T41).
-    harness.intent(Intent::Slide(Slider::UserVolume(user(BOB)), 4));
+    // Le quart de la barre du volume de Bob : 50 %.
+    harness.intent(super::slide(Slider::UserVolume(user(BOB)), 250));
     harness.intent(Intent::Cancel);
     let address = harness.model.slot(SERVER).unwrap().saved.address.clone();
     assert_ne!(

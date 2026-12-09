@@ -22,6 +22,10 @@ pub struct AppView {
     /// Onglet ouvert de la barre du haut ; pas de barre du haut dans un
     /// serveur (F164, F165).
     pub tab: Option<super::NavTab>,
+    /// Mon avatar à droite de la barre du haut (R2), sans action : les
+    /// initiales et la teinte du pseudo du bonjour (F167). Absent sans
+    /// serveur ou sans barre du haut.
+    pub me: Option<Monogram>,
     /// Partie principale : accueil, « Vos serveurs », ou canaux et chat du
     /// serveur affiché.
     pub main: MainView,

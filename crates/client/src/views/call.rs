@@ -6,13 +6,14 @@
 //! ([`super::call_share`], F185). Tout est calculé par `client-core`.
 
 use disvoice_client_core::app::{CallView, Intent, ParticipantView, StatusTone};
-use disvoice_client_core::i18n::VoiceLabel;
+use disvoice_client_core::i18n::{CommonLabel, VoiceLabel};
 use gpui::{
     Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, div,
 };
 
-use super::widgets::{avatar, icon_button, raised, speaking_ring};
+use super::controls::square_button;
+use super::widgets::{avatar, raised, speaking_ring};
 use super::{Ctx, call_share, participants};
 use crate::icons;
 use crate::theme::Theme;
@@ -57,18 +58,11 @@ fn avatars(call: &CallView, ctx: &Ctx) -> Div {
     )
 }
 
-/// Nom du salon, nombre de participants, et le bouton qui ouvre le chat
-/// du salon sans quitter l'appel (F184).
+/// Nom du salon, nombre de participants, le bouton qui ouvre le chat du
+/// salon sans quitter l'appel (F184) et « Plus d'options », sans action
+/// pour l'instant (R3).
 fn header(call: &CallView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
-    let open_chat = icon_button(
-        "call-open-chat",
-        icons::MESSAGE_SQUARE,
-        false,
-        Some(ctx.intents.on_click(Intent::SelectChannel(call.channel))),
-        t,
-    )
-    .tooltip(Tooltip::text(VoiceLabel::OpenChat.text(ctx.lang)));
     div()
         .flex()
         .items_center()
@@ -77,32 +71,58 @@ fn header(call: &CallView, ctx: &Ctx) -> Div {
         .flex_none()
         .px(t.space.md)
         .py(t.space.xl)
+        .child(title(call, t))
+        .child(header_buttons(call, ctx))
+}
+
+/// Nom du salon, tronqué s'il le faut, et nombre de participants.
+fn title(call: &CallView, t: &Theme) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(t.space.xl)
+        .min_w_0()
         .child(
             div()
-                .flex()
-                .items_center()
-                .gap(t.space.xl)
-                .min_w_0()
-                .child(
-                    div()
-                        .truncate()
-                        .text_size(t.text.call_title)
-                        .font_weight(t.weight.semibold)
-                        .text_color(t.color.text)
-                        .child(SharedString::from(call.title.clone())),
-                )
-                .child(
-                    raised(t)
-                        .flex_none()
-                        .px(t.space.lg)
-                        .py(t.space.hair)
-                        .rounded_full()
-                        .text_size(t.text.sm)
-                        .font_weight(t.weight.medium)
-                        .child(SharedString::from(call.count.clone())),
-                ),
+                .truncate()
+                .text_size(t.text.call_title)
+                .font_weight(t.weight.semibold)
+                .text_color(t.color.text)
+                .child(SharedString::from(call.title.clone())),
         )
-        .child(open_chat)
+        .child(
+            raised(t)
+                .flex_none()
+                .px(t.space.lg)
+                .py(t.space.hair)
+                .rounded_full()
+                .text_size(t.text.sm)
+                .font_weight(t.weight.medium)
+                .child(SharedString::from(call.count.clone())),
+        )
+}
+
+/// Boutons carrés de l'en-tête : le chat du salon, puis « Plus
+/// d'options ».
+fn header_buttons(call: &CallView, ctx: &Ctx) -> Div {
+    div()
+        .flex()
+        .flex_none()
+        .gap(ctx.theme.space.md)
+        .child(square_button(
+            "call-open-chat",
+            icons::MESSAGE_SQUARE,
+            VoiceLabel::OpenChat.text(ctx.lang),
+            Some(Intent::SelectChannel(call.channel)),
+            ctx,
+        ))
+        .child(square_button(
+            "call-more-options",
+            icons::ELLIPSIS,
+            CommonLabel::MoreOptionsSoon.text(ctx.lang),
+            None,
+            ctx,
+        ))
 }
 
 /// Un participant : grand avatar, nom, état ; un clic ouvre sa fiche.

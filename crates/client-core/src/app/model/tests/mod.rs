@@ -50,7 +50,7 @@ use disvoice_protocol::{
 use super::AppModel;
 use crate::address::ServerAddress;
 use crate::app::command::{Command, Origin};
-use crate::app::intent::Intent;
+use crate::app::intent::{Intent, Slider, TrackPoint};
 use crate::app::states::ServerStates;
 use crate::app::time::TimeZoneChoice;
 use crate::app::view::{AppView, MainView, ServerView};
@@ -73,6 +73,12 @@ pub(super) const ANNONCES: u64 = 3;
 
 pub(super) fn user(id: u64) -> UserId {
     UserId::new(id).unwrap()
+}
+
+/// Clic sur la barre d'un curseur à `permille` millièmes de sa longueur
+/// (R6) ; hors de 0 à 1000, au-delà d'un bord.
+pub(super) fn slide(slider: Slider, permille: i32) -> Intent {
+    Intent::Slide(slider, TrackPoint::new(permille, 1000).expect("barre"))
 }
 
 pub(super) fn channel(id: u64) -> ChannelId {
@@ -209,6 +215,14 @@ impl Harness {
     pub(super) fn intent(&mut self, intent: Intent) -> Vec<Command> {
         let commands = self.model.handle_intent(intent, &self.states);
         self.apply_local(&commands);
+        commands
+    }
+
+    /// Clic sur la barre d'un curseur (R6) : appui à `permille` millièmes,
+    /// puis relâchement ; les commandes des deux.
+    pub(super) fn click(&mut self, slider: Slider, permille: i32) -> Vec<Command> {
+        let mut commands = self.intent(slide(slider, permille));
+        commands.extend(self.intent(Intent::ReleaseSlider(slider)));
         commands
     }
 

@@ -6,10 +6,11 @@ use disvoice_protocol::{
     Nickname, OnlineUser, Role, SelfVoice, ServerMessage, ServerMute, VoiceJoinReason,
 };
 
-use super::{BOB, DISCUSSION, Harness, SALON, channel, user};
-use crate::app::intent::{Intent, Slider, Step};
+use super::{BOB, DISCUSSION, Harness, SALON, channel, slide, user};
+use crate::app::intent::{Intent, Slider};
 use crate::app::model::Screen;
-use crate::app::view::{AppView, CenterView, MainView, NavTab};
+use crate::app::monogram::Monogram;
+use crate::app::view::{AppView, CenterView, MainView, ModalView, NavTab, ServerMenuItem};
 use crate::servers::{ConnectionStatus, ServerEventKind, ServerId, StopReason};
 
 const A: ServerId = ServerId(1);
@@ -218,15 +219,18 @@ fn the_voice_volume_scales_every_voice() {
     harness.intent(Intent::JoinVoice(channel(SALON)));
     assert_eq!(bob_volume(&harness), None);
     let call = harness.view().call.expect("barre d'appel");
-    assert_eq!((call.volume.value.as_str(), call.volume.lit), ("100 %", 10));
+    assert_eq!(
+        (call.volume.value.as_str(), call.volume.permille),
+        ("100 %", 1000)
+    );
     assert_eq!(call.volume.slider, Slider::VoiceVolume);
 
     // Bob est à 150 % sur sa fiche ; les voix à 50 % : 75 %.
     harness.intent(Intent::OpenUser(user(BOB)));
-    harness.intent(Intent::Slide(Slider::UserVolume(user(BOB)), 14));
+    harness.intent(slide(Slider::UserVolume(user(BOB)), 750));
     harness.intent(Intent::Cancel);
     assert_eq!(bob_volume(&harness), Some(150));
-    harness.intent(Intent::Slide(Slider::VoiceVolume, 4));
+    harness.intent(slide(Slider::VoiceVolume, 500));
     assert_eq!(bob_volume(&harness), Some(75));
     assert_eq!(harness.view().call.expect("barre").volume.value, "50 %");
 
@@ -245,20 +249,13 @@ fn the_voice_volume_scales_every_voice() {
     let plan = harness.model.audio_plan(&harness.states).expect("plan");
     assert_eq!(plan.settings.user_volumes[&carol].percent(), 50);
 
-    // Bornes : pas au-delà de 100 %, ni en dessous de 0 %, case hors du
-    // curseur ignorée.
-    assert!(
-        harness
-            .intent(Intent::Slide(Slider::VoiceVolume, 10))
-            .is_empty()
-    );
-    harness.intent(Intent::Slide(Slider::VoiceVolume, 9));
-    harness.intent(Intent::Nudge(Slider::VoiceVolume, Step::Up));
+    // Bornes : au-delà du bord droit, 100 % ; au-delà du gauche, 0 % ; la
+    // même valeur ne s'enregistre pas deux fois.
+    harness.intent(slide(Slider::VoiceVolume, 1300));
+    assert!(harness.intent(slide(Slider::VoiceVolume, 1000)).is_empty());
     assert_eq!(harness.model.prefs.voice_volume.percent(), 100);
     assert_eq!(bob_volume(&harness), Some(150));
-    harness.intent(Intent::Slide(Slider::VoiceVolume, 0));
-    harness.intent(Intent::Nudge(Slider::VoiceVolume, Step::Down));
-    harness.intent(Intent::Nudge(Slider::VoiceVolume, Step::Down));
+    harness.intent(slide(Slider::VoiceVolume, -50));
     assert_eq!(harness.model.prefs.voice_volume.percent(), 0);
     assert_eq!(bob_volume(&harness), Some(0));
 }
@@ -271,7 +268,7 @@ fn the_voice_volume_is_saved() {
     harness.intent(Intent::SelectServer(A));
     harness.intent(Intent::JoinVoice(channel(SALON)));
     harness.intent(Intent::OpenUser(user(BOB)));
-    let commands = harness.intent(Intent::Slide(Slider::VoiceVolume, 2));
+    let commands = harness.click(Slider::VoiceVolume, 300);
     let [crate::app::command::Command::SaveAudio(prefs)] = commands.as_slice() else {
         panic!("enregistrement attendu, reçu {commands:?}");
     };
@@ -320,9 +317,9 @@ fn the_voice_volume_holds_without_the_voice_roster() {
     harness.intent(Intent::SelectServer(A));
     harness.intent(Intent::JoinVoice(channel(SALON)));
     harness.intent(Intent::OpenUser(user(BOB)));
-    harness.intent(Intent::Slide(Slider::UserVolume(user(BOB)), 14));
+    harness.intent(slide(Slider::UserVolume(user(BOB)), 750));
     harness.intent(Intent::Cancel);
-    harness.intent(Intent::Slide(Slider::VoiceVolume, 4));
+    harness.intent(slide(Slider::VoiceVolume, 500));
     let dave = user(4);
     harness.message(
         A,
@@ -339,4 +336,44 @@ fn the_voice_volume_holds_without_the_voice_roster() {
 
     harness.states.servers.remove(&A);
     assert_eq!(bob_volume(&harness), Some(75));
+}
+
+/// R2 : mon avatar à droite de la barre du haut, celui du pseudo du
+/// bonjour ; ni sans serveur, ni dans un serveur (pas de barre du haut).
+#[test]
+fn the_top_bar_shows_my_avatar() {
+    let mut harness = Harness::new();
+    assert_eq!(harness.view().me, None);
+    let mut harness_with_servers = two_servers_at_home();
+    let view = harness_with_servers.view();
+    assert_eq!(view.tab, Some(NavTab::Home));
+    assert_eq!(view.me, Some(Monogram::of("alice")));
+    harness_with_servers.intent(Intent::OpenServers);
+    assert_eq!(harness_with_servers.view().me, Some(Monogram::of("alice")));
+    harness_with_servers.intent(Intent::SelectServer(A));
+    assert_eq!(harness_with_servers.view().me, None);
+    harness.intent(Intent::OpenHome);
+    assert_eq!(harness.view().me, None);
+}
+
+/// R4 : « Retirer ce serveur » est dans le menu du serveur, pour un membre
+/// comme pour un admin, et demande la même confirmation que l'écran hors
+/// ligne.
+#[test]
+fn the_server_menu_removes_the_server() {
+    for role in [Role::Member, Role::Admin] {
+        let mut harness = Harness::new();
+        harness.connect(1, "Alpha", role);
+        harness.intent(Intent::ToggleServerMenu);
+        let menu = harness.server_view().menu.expect("menu ouvert");
+        assert_eq!(menu.last(), Some(&ServerMenuItem::Remove), "{role:?}");
+        let remove = ServerMenuItem::Remove.intent(A);
+        assert_eq!(remove, Intent::RemoveServer(A));
+        harness.intent(remove);
+        assert_eq!(harness.server_view().menu, None);
+        assert!(
+            matches!(harness.view().modal, Some(ModalView::RemoveServer(_))),
+            "{role:?}"
+        );
+    }
 }

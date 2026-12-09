@@ -665,7 +665,7 @@ Rien n'est fait.
 
 ### Retours de la séance (09/12/2026)
 
-Écarts relevés par Bastien en lançant le client `0.4.0-beta.1`, comparés aux maquettes de `docs/design/v1.4/`. Corrigés par T54 ([PLAN.md](PLAN.md)) ; chacun est à revoir à l'écran après T54.
+Écarts relevés par Bastien en lançant le client `0.4.0-beta.1`, comparés aux maquettes de `docs/design/v1.4/`. Corrigés par T54 ([HISTORIQUE.md](HISTORIQUE.md)) ; chacun est à revoir à l'écran.
 
 - **R1 — Barre d'appel** : son bas descend sous celui des deux colonnes (salons, membres). Dans la maquette, il est aligné sur elles. Revu après T54 :
 - **R2 — Accueil, en haut à droite** : l'engrenage est un petit « ⚙ » en pastille ; la maquette (`Main`) montre un bouton carré de 44 px (coins arrondis, bordure légère, icône dessinée de 18 px), suivi de l'avatar de l'utilisateur avec sa pastille verte. Ajouter l'avatar, sans action pour l'instant (édition du profil plus tard). La cloche des notifications reste absente. Revu après T54 :
@@ -673,6 +673,8 @@ Rien n'est fait.
 - **R4 — « Retirer »** : le lien souligné à côté du nom du serveur n'est pas dans la maquette. Il passe dans le menu ouvert par un clic sur le nom du serveur ; « Retirer ce serveur » de l'écran hors ligne ne change pas. Revu après T54 :
 - **R5 — Micro coupé** : l'icône d'un micro coupé par l'utilisateur est grise ; la maquette la veut corail (`#F08A68` en sombre, `#B23A17` en clair), dans la colonne des salons comme sur le gros avatar de la vue d'appel. Même couleur pour le casque coupé. Le rouge d'un micro coupé par un admin ne change pas. Revu après T54 :
 - **R6 — Curseurs** : le volume des voix est une rangée de 10 pastilles avec − et + ; la maquette montre une barre continue avec une poignée qu'on fait glisser. Tous les curseurs du client passent à ce modèle. Revu après T54 :
+
+À regarder en plus après T54 (non vérifié à l'écran par l'agent) : la barre d'appel à la plus petite taille de fenêtre (860 × 600), dans un serveur, sur l'accueil et sur « Vos serveurs », avec et sans partage en cours ; un glisser de curseur en thème sombre ; les infobulles de l'avatar et de « Plus d'options » ; le curseur de volume dans la fenêtre du partage.
 
 Mis de côté : le nombre total de membres sous le nom du serveur (« 12 en ligne · 41 membres ») demande un changement de protocole ; noté dans [PISTES.md](PISTES.md).
 

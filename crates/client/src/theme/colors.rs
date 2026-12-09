@@ -94,6 +94,9 @@ pub(crate) struct Colors {
     pub(crate) on_danger: Hsla,
     /// Texte d'erreur sur le fond.
     pub(crate) danger_text: Hsla,
+    /// Micro ou casque coupé par l'utilisateur lui-même : corail de la
+    /// maquette `Appel` (`#B23A17` / `#F08A68`, R5).
+    pub(crate) self_muted: Hsla,
     /// Sélection de texte.
     pub(crate) selection: Hsla,
     /// Fond d'une image de partage (bandes autour de la vidéo).
@@ -183,6 +186,7 @@ impl Colors {
             danger: hex(0xC2362C),
             on_danger: hex(0xFFFFFF),
             danger_text: hex(0xB3261E),
+            self_muted: hex(0xB23A17),
             selection: alpha(0xE2552F, 0.25),
             video: hex(0x000000),
             on_video: hex(0xC3C6D2),
@@ -235,6 +239,7 @@ impl Colors {
             danger: hex(0xC2362C),
             on_danger: hex(0xFFFFFF),
             danger_text: hex(0xF2877E),
+            self_muted: hex(0xF08A68),
             selection: alpha(0xE2552F, 0.35),
             video: hex(0x000000),
             on_video: hex(0xC3C6D2),

@@ -59,11 +59,11 @@ fn ringed_avatar(participant: &ParticipantView, t: &Theme) -> Div {
     speaking_ring(participant.speaking, t.size.border_thick, picture, t)
 }
 
-/// Icône d'état d'un participant (F140) : atténuée s'il s'est coupé
-/// lui-même, rouge s'il est coupé par un admin.
+/// Icône d'état d'un participant (F140) : corail s'il s'est coupé
+/// lui-même (R5), rouge s'il est coupé par un admin.
 pub(crate) fn icon(icon: &ParticipantIcon, t: &Theme) -> impl IntoElement {
     let color = match icon.tone {
-        IconTone::Muted => t.color.muted,
+        IconTone::SelfMuted => t.color.self_muted,
         IconTone::Danger => t.color.danger_text,
     };
     svg()

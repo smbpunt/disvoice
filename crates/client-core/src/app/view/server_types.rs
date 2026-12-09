@@ -83,6 +83,9 @@ pub enum ServerMenuItem {
     Administration,
     /// Saisir le jeton admin du premier démarrage (F42), pour un membre.
     AdminToken,
+    /// Retirer le serveur de la liste (F70), pour tous les rôles : la même
+    /// confirmation que « Retirer ce serveur » de l'écran hors ligne.
+    Remove,
 }
 
 impl ServerMenuItem {
@@ -91,12 +94,14 @@ impl ServerMenuItem {
         ServersLabel::MenuItem(self).text(lang)
     }
 
-    /// Action transmise quand l'entrée est choisie.
-    pub fn intent(self) -> Intent {
+    /// Action transmise quand l'entrée est choisie dans le menu de
+    /// `server`.
+    pub fn intent(self, server: ServerId) -> Intent {
         match self {
             ServerMenuItem::CopyInvite => Intent::InviteCopied,
             ServerMenuItem::Administration => Intent::Admin(AdminIntent::Open),
             ServerMenuItem::AdminToken => Intent::OpenAdminToken,
+            ServerMenuItem::Remove => Intent::RemoveServer(server),
         }
     }
 }

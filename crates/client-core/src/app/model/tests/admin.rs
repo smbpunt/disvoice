@@ -60,7 +60,7 @@ fn admin_menu_only_for_admins() {
     member.intent(Intent::ToggleServerMenu);
     assert_eq!(
         member.server_view().menu,
-        Some(vec![ServerMenuItem::AdminToken])
+        Some(vec![ServerMenuItem::AdminToken, ServerMenuItem::Remove])
     );
     member.intent(Intent::Admin(AdminIntent::Open));
     assert!(member.view().modal.is_none());

@@ -177,7 +177,6 @@ pub(super) fn from_viewer_windows(intent: &Intent) -> bool {
                     | ShareIntent::StopWatching
             )
             | Intent::Slide(Slider::ShareVolume, _)
-            | Intent::Nudge(Slider::ShareVolume, _)
     )
 }
 

@@ -59,7 +59,7 @@ async fn the_call_view_shows_who_speaks_and_who_is_muted() {
     alice.send(Intent::ToggleMic);
     let muted = ParticipantIcon {
         icon: VoiceIcon::MicOff,
-        tone: IconTone::Muted,
+        tone: IconTone::SelfMuted,
     };
     bob.wait("micro d'Alice coupé dans la vue d'appel", |view| {
         avatar(view, "alice")

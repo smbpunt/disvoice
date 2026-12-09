@@ -3,10 +3,10 @@
 //! d'interface (F60), mode d'activation et touche de push-to-talk (F99,
 //! F100, F103), test du micro (F127), enregistrés à chaque changement.
 
-use super::Harness;
+use super::{Harness, slide};
 use crate::app::audio_prefs::AudioPrefs;
 use crate::app::command::Command;
-use crate::app::intent::{Intent, KeyPress, ModifierKey, Modifiers, SettingsTab, Slider, Step};
+use crate::app::intent::{Intent, KeyPress, ModifierKey, Modifiers, SettingsTab, Slider};
 use crate::app::view::{AudioView, DevicesView, ModalView, SettingsView, ShortcutRowView};
 use crate::audio::{
     Activation, AudioError, DeviceChoice, DeviceInfo, InputBinding, InputError, KeyName, Level,
@@ -109,9 +109,9 @@ fn threshold_and_live_level() {
     harness.intent(Intent::OpenSettings);
     assert!(harness.model.wants_level());
     assert_eq!(settings(&harness).threshold.value, "-50 dBFS");
-    assert!(saved(&harness.intent(Intent::Slide(Slider::Threshold, 9))));
+    assert!(saved(&harness.click(Slider::Threshold, 500)));
     assert_eq!(harness.model.prefs.audio.threshold.dbfs(), -35.0);
-    harness.intent(Intent::Nudge(Slider::Threshold, Step::Up));
+    harness.intent(slide(Slider::Threshold, 514));
     assert_eq!(settings(&harness).threshold.value, "-34 dBFS");
     assert_eq!(settings(&harness).level, None);
     harness.model.set_level(Level::SILENCE);
@@ -128,8 +128,8 @@ fn threshold_and_live_level() {
 fn gain_and_processing() {
     let mut harness = Harness::new();
     harness.intent(Intent::OpenSettings);
-    harness.intent(Intent::Slide(Slider::Gain, 19));
-    harness.intent(Intent::Nudge(Slider::Gain, Step::Up));
+    harness.intent(slide(Slider::Gain, 1000));
+    harness.intent(slide(Slider::Gain, 1200));
     assert_eq!(harness.model.prefs.audio.gain.db(), 20.0);
     assert_eq!(settings(&harness).gain.value, "+20 dB");
     assert_eq!(settings(&harness).noise_reduction, NoiseReduction::Standard);
@@ -155,7 +155,7 @@ fn gain_and_processing() {
     let user = super::user(super::BOB);
     assert!(
         harness
-            .intent(Intent::Slide(Slider::UserVolume(user), 0))
+            .intent(slide(Slider::UserVolume(user), 0))
             .is_empty()
     );
 }
@@ -170,8 +170,8 @@ fn interface_sounds_are_kept_across_launches() {
     assert!(view.cues);
     assert_eq!(view.cue_volume.value, "50 %");
     assert!(saved(&harness.intent(Intent::ToggleCues)));
-    harness.intent(Intent::Slide(Slider::CueVolume, 9));
-    let commands = harness.intent(Intent::Nudge(Slider::CueVolume, Step::Down));
+    harness.intent(slide(Slider::CueVolume, 1000));
+    let commands = harness.click(Slider::CueVolume, 900);
     let view = settings(&harness);
     assert!(!view.cues);
     assert_eq!(view.cue_volume.value, "90 %");

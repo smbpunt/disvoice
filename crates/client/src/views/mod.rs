@@ -30,6 +30,9 @@ pub(crate) mod settings;
 pub(crate) mod share_picker;
 pub(crate) mod share_window;
 pub(crate) mod shortcuts;
+pub(crate) mod slider;
+#[cfg(test)]
+mod tests;
 pub(crate) mod top_bar;
 pub(crate) mod user_panel;
 pub(crate) mod video;

@@ -55,7 +55,7 @@ pub use disvoice_protocol::{ServerMute, SharePolicy};
 pub use intent::{
     AdminIntent, AdminTab, AdminTarget, BanChoice, Field, Intent, KeyPress, LogLevelFilter,
     Moderation, ModifierKey, Modifiers, SettingsTab, ShareIntent, ShortcutAction, ShortcutLine,
-    Slider, Step,
+    Slider, Step, TrackPoint,
 };
 /// Rangement de « Vos serveurs » (F173 à F179).
 pub use intent::{DropTarget, LibraryIntent};

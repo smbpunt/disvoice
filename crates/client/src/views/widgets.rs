@@ -259,6 +259,21 @@ pub(crate) fn avatar(monogram: &Monogram, diameter: Pixels, text: Pixels, t: &Th
         .child(SharedString::from(monogram.initials.clone()))
 }
 
+/// Avatar d'une personne en ligne : sa pastille verte en bas à droite
+/// (membres en ligne F183, mon avatar de la barre du haut R2).
+pub(crate) fn online_avatar(monogram: &Monogram, diameter: Pixels, text: Pixels, t: &Theme) -> Div {
+    div()
+        .relative()
+        .flex_none()
+        .child(avatar(monogram, diameter, text, t))
+        .child(
+            status_dot(t.color.online, t)
+                .absolute()
+                .right_0()
+                .bottom_0(),
+        )
+}
+
 /// Anneau d'accent d'épaisseur `width` autour de l'avatar de qui parle
 /// (F25), transparent sinon.
 pub(crate) fn speaking_ring(speaking: bool, width: Pixels, avatar: Div, t: &Theme) -> Div {

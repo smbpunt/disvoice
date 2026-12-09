@@ -1,9 +1,9 @@
 //! Navigation (F164, F165) : la barre du haut, hors d'un serveur (logo et
-//! « disvoice », onglets « Accueil » et « Vos serveurs », « Réglages »),
-//! et « ← Accueil », en haut d'un serveur. La recherche et les
-//! notifications de la maquette n'existent pas.
+//! « disvoice », onglets « Accueil » et « Vos serveurs », « Réglages » et
+//! mon avatar, R2), et « ← Accueil », en haut d'un serveur. La recherche
+//! et les notifications de la maquette n'existent pas.
 
-use disvoice_client_core::app::{Intent, NavTab};
+use disvoice_client_core::app::{Intent, Monogram, NavTab};
 use disvoice_client_core::i18n::{CommonLabel, ServersLabel};
 use gpui::{
     Div, InteractiveElement as _, IntoElement, ParentElement as _, StatefulInteractiveElement as _,
@@ -12,10 +12,12 @@ use gpui::{
 
 use super::Ctx;
 use super::controls::{settings_gear, tab, tab_bar};
+use super::widgets::online_avatar;
 use crate::icons;
+use crate::tooltip::Tooltip;
 
-/// Barre du haut, onglet `open` mis en avant.
-pub(crate) fn render(open: NavTab, ctx: &Ctx) -> Div {
+/// Barre du haut, onglet `open` mis en avant, et `me`, mon avatar.
+pub(crate) fn render(open: NavTab, me: Option<&Monogram>, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let lang = ctx.lang;
     div()
@@ -43,7 +45,24 @@ pub(crate) fn render(open: NavTab, ctx: &Ctx) -> Div {
                     t,
                 )),
         )
-        .child(settings_gear("top-settings", ctx))
+        .child(
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(t.space.md)
+                .child(settings_gear("top-settings", ctx))
+                .children(me.map(|monogram| my_avatar(monogram, ctx))),
+        )
+}
+
+/// Mon avatar, après l'engrenage (R2) : initiales, teinte et pastille
+/// verte ; sans action pour l'instant, ce que dit son infobulle.
+fn my_avatar(monogram: &Monogram, ctx: &Ctx) -> impl IntoElement {
+    let t = ctx.theme;
+    online_avatar(monogram, t.size.square_button, t.text.lg, t)
+        .id("top-me")
+        .tooltip(Tooltip::text(CommonLabel::ProfileSoon.text(ctx.lang)))
 }
 
 /// Logo de l'application (F163) : les barres dans la couleur du texte, le

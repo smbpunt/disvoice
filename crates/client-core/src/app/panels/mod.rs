@@ -67,7 +67,6 @@ impl Panel {
                 | Intent::LeaveVoice
                 | Intent::Share(_)
                 | Intent::Slide(Slider::ShareVolume | Slider::VoiceVolume, _)
-                | Intent::Nudge(Slider::ShareVolume | Slider::VoiceVolume, _)
         ) {
             return true;
         }
@@ -77,8 +76,7 @@ impl Panel {
                 Intent::Moderate(action) => action.target() == card.user,
                 other => matches!(
                     other,
-                    Intent::Slide(Slider::UserVolume(user), _)
-                        | Intent::Nudge(Slider::UserVolume(user), _) if *user == card.user
+                    Intent::Slide(Slider::UserVolume(user), _) if *user == card.user
                 ),
             },
             Self::Token(_) => matches!(
@@ -96,14 +94,17 @@ impl Panel {
 }
 
 /// Entrées du menu sur le nom du serveur (F65) : l'administration pour un
-/// admin, la saisie du jeton admin pour un membre.
+/// admin, la saisie du jeton admin pour un membre, puis « Retirer ce
+/// serveur » pour tous.
 pub(crate) fn server_menu(role: Role, invite: bool) -> Vec<ServerMenuItem> {
     let copy = invite.then_some(ServerMenuItem::CopyInvite);
     let by_role = match role {
         Role::Admin => ServerMenuItem::Administration,
         Role::Member => ServerMenuItem::AdminToken,
     };
-    copy.into_iter().chain([by_role]).collect()
+    copy.into_iter()
+        .chain([by_role, ServerMenuItem::Remove])
+        .collect()
 }
 
 /// Chemin saisi, s'il est utilisable : absolu, une fois les blancs ôtés ;
@@ -125,23 +126,16 @@ mod tests {
     use crate::app::field_text::Revisions;
     use crate::app::intent::{LogLevelFilter, SettingsTab};
 
-    /// F65 : le menu du serveur dépend du rôle.
+    /// F65 : le menu du serveur dépend du rôle ; « Retirer ce serveur »
+    /// y est pour tous (R4).
     #[test]
     fn server_menu_follows_the_role() {
-        assert_eq!(
-            server_menu(Role::Admin, false),
-            [ServerMenuItem::Administration]
-        );
-        assert_eq!(
-            server_menu(Role::Member, false),
-            [ServerMenuItem::AdminToken]
-        );
+        use ServerMenuItem::{AdminToken, Administration, CopyInvite, Remove};
+        assert_eq!(server_menu(Role::Admin, false), [Administration, Remove]);
+        assert_eq!(server_menu(Role::Member, false), [AdminToken, Remove]);
         // F104 : tout membre copie le lien, dès que l'empreinte est connue.
-        for (role, own) in [
-            (Role::Admin, ServerMenuItem::Administration),
-            (Role::Member, ServerMenuItem::AdminToken),
-        ] {
-            assert_eq!(server_menu(role, true), [ServerMenuItem::CopyInvite, own]);
+        for (role, own) in [(Role::Admin, Administration), (Role::Member, AdminToken)] {
+            assert_eq!(server_menu(role, true), [CopyInvite, own, Remove]);
         }
     }
 

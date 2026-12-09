@@ -8,7 +8,7 @@ use disvoice_client_core::app::{AppView, ServerView};
 use gpui::{Div, IntoElement, ParentElement as _, SharedString, Styled as _, div};
 
 use super::Ctx;
-use super::controls::{mute_buttons, settings_gear};
+use super::controls::{mute_buttons, small_settings_gear};
 use super::widgets::{avatar, caption};
 
 /// Panneau complet ; `server` est le serveur affiché, dont le pseudo et le
@@ -75,6 +75,6 @@ fn identity_row(server: &ServerView, view: &AppView, ctx: &Ctx) -> Div {
                         .mute_in_panel
                         .then(|| mute_buttons("panel", &view.controls, ctx)),
                 )
-                .child(settings_gear("settings", ctx)),
+                .child(small_settings_gear("settings", ctx)),
         )
 }

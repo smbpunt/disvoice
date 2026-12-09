@@ -83,9 +83,11 @@ impl AppModel {
         let in_call = share::in_call(self, share.viewer.as_ref(), covered);
         let main = self.main_view(states, in_call.as_ref());
         let (focus, focus_revision) = self.focus_target(modal.as_ref(), &main);
+        let tab = navigation::tab(&main);
         AppView {
             servers: server_items::items(self, states),
-            tab: navigation::tab(&main),
+            tab,
+            me: tab.and_then(|_| home::my_monogram(self)),
             focus,
             focus_revision,
             main,
