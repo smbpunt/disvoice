@@ -79,11 +79,7 @@ async fn the_call_view_shows_who_speaks_and_who_is_muted() {
 async fn members_then_text_chat(bob: &mut Client) {
     // Membres en ligne (F183) : tous deux « En vocal · salon ».
     let view = bob.views.borrow().clone();
-    let members = shown(&view)
-        .expect("serveur")
-        .members
-        .as_ref()
-        .expect("membres");
+    let members = &shown(&view).expect("serveur").members;
     assert_eq!(members.title, "En ligne · 2");
     assert!(
         members

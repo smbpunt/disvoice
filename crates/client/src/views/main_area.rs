@@ -78,12 +78,7 @@ fn server_view(server: &ServerView, view: &AppView, ctx: &Ctx, cx: &App) -> Div 
                 .children(share_reminder(view, ctx))
                 .child(center.flex_1().min_h_0()),
         )
-        .children(
-            server
-                .members
-                .as_ref()
-                .map(|members| members::render(members, ctx)),
-        )
+        .child(members::render(&server.members, ctx))
 }
 
 fn notice_bar(notice: &str, ctx: &Ctx) -> impl IntoElement {

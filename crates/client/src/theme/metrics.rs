@@ -121,8 +121,6 @@ pub(crate) struct Sizes {
     pub(crate) channels_column: Pixels,
     /// Largeur de la colonne des onglets des réglages.
     pub(crate) settings_column: Pixels,
-    /// Largeur du panneau du partage regardé.
-    pub(crate) viewer_column: Pixels,
     /// Largeur d'une fenêtre bloquante.
     pub(crate) dialog: Pixels,
     /// Largeur du menu d'administration.
@@ -301,7 +299,6 @@ impl Sizes {
             logo: px(30.),
             channels_column: px(248.),
             settings_column: px(220.),
-            viewer_column: px(520.),
             dialog: px(460.),
             dialog_wide: px(640.),
             port_field: px(110.),

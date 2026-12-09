@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use disvoice_protocol::{ClientMessage, ServerMessage, ShareStopReason};
 
+use super::call::call;
 use super::share::{A, share_commands, share_request};
 use super::share_watch::{CAROLE, two_shares, watch};
 use super::{BOB, Harness, SALON, channel, user};
@@ -14,7 +15,7 @@ use crate::app::audio_prefs::AudioPrefs;
 use crate::app::command::{Command, ShareCommand, ShareRequest};
 use crate::app::intent::{Intent, ShareIntent};
 use crate::app::model::share_viewer::{ViewerOrigin, ViewerPlace};
-use crate::app::view::ViewerView;
+use crate::app::view::{ShareStage, ViewerView};
 use crate::app::viewer_window::{Screen, ScreenRect, WindowPlacement, viewer_window_placement};
 use crate::servers::{ConnectionStatus, RetryCause, ServerEventKind, VoiceStatus};
 
@@ -28,6 +29,14 @@ fn viewer(harness: &Harness) -> ViewerView {
 
 fn place(harness: &Harness) -> ViewerPlace {
     viewer(harness).place
+}
+
+/// Ce qui prend la place des avatars dans la vue d'appel (F185).
+fn stage(harness: &Harness) -> Option<ShareStage> {
+    call(harness)
+        .expect("vue d'appel")
+        .share
+        .map(|share| share.stage)
 }
 
 /// Bob regardé, dans sa fenêtre à part.
@@ -49,16 +58,19 @@ fn placement(screen: &str, bounds: ScreenRect) -> WindowPlacement {
     }
 }
 
-/// « Ouvrir dans une fenêtre » : la fenêtre prend le partage, la fenêtre
-/// principale perd son panneau et montre le rappel ; rien ne change pour
-/// la chaîne de partage.
+/// « Ouvrir dans une fenêtre » : la fenêtre prend le partage, la vue
+/// d'appel le perd (avatars en grand) et la fenêtre principale montre le
+/// rappel ; rien ne change pour la chaîne de partage.
 #[test]
-fn opening_the_window_moves_the_share_out_of_the_panel() {
+fn opening_the_window_moves_the_share_out_of_the_call_view() {
     let mut harness = two_shares();
     watch(&mut harness, BOB);
-    assert_eq!(place(&harness), ViewerPlace::Panel);
+    assert_eq!(place(&harness), ViewerPlace::Call);
+    assert_eq!(stage(&harness), Some(ShareStage::Video));
     let commands = harness.intent(share(ShareIntent::OpenWindow));
     assert!(share_commands(&commands).is_empty());
+    assert_eq!(stage(&harness), None);
+    assert!(!harness.view().share_in_call());
     let shown = viewer(&harness);
     assert_eq!(shown.place, ViewerPlace::Window);
     assert!(shown.place.window_open());
@@ -95,21 +107,26 @@ fn no_window_without_a_watched_share() {
     let mut harness = two_shares();
     harness.intent(share(ShareIntent::OpenWindow));
     assert!(harness.view().share.viewer.is_none());
-    assert_eq!(harness.model.share.viewer, ViewerPlace::Panel);
+    assert_eq!(harness.model.share.viewer, ViewerPlace::Call);
 }
 
-/// « Ramener » : le partage revient dans le panneau, toujours regardé.
+/// F185 : « Ramener » remet le partage au centre de la vue d'appel, à la
+/// place des avatars, toujours regardé ; le rappel disparaît.
 #[test]
-fn bringing_back_keeps_watching_in_the_panel() {
+fn bringing_back_puts_the_share_in_the_call_view() {
     let mut harness = in_window();
     let commands = harness.intent(share(ShareIntent::BringBack));
     assert!(share_commands(&commands).is_empty());
     let shown = viewer(&harness);
-    assert_eq!((shown.place, shown.sharer), (ViewerPlace::Panel, user(BOB)));
+    assert_eq!((shown.place, shown.sharer), (ViewerPlace::Call, user(BOB)));
+    assert_eq!(shown.reminder, None);
+    assert_eq!(stage(&harness), Some(ShareStage::Video));
+    assert!(harness.view().share_in_call());
 }
 
 /// Fenêtre fermée par le système, même sous une popup de la fenêtre
-/// principale : le partage revient dans le panneau, toujours regardé.
+/// principale : le partage revient dans la vue d'appel, toujours regardé,
+/// sans image tant que la popup la couvre.
 #[test]
 fn closing_the_window_by_the_system_brings_the_share_back() {
     let mut harness = in_window();
@@ -117,10 +134,12 @@ fn closing_the_window_by_the_system_brings_the_share_back() {
     assert!(harness.view().modal.is_some());
     harness.intent(share(ShareIntent::BringBack));
     let shown = viewer(&harness);
-    assert_eq!((shown.place, shown.sharer), (ViewerPlace::Panel, user(BOB)));
+    assert_eq!((shown.place, shown.sharer), (ViewerPlace::Call, user(BOB)));
+    assert_eq!(stage(&harness), Some(ShareStage::Covered));
+    assert!(!harness.view().share_in_call());
     // L'ouverture, elle, part de la fenêtre principale : bloquée.
     harness.intent(share(ShareIntent::OpenWindow));
-    assert_eq!(place(&harness), ViewerPlace::Panel);
+    assert_eq!(place(&harness), ViewerPlace::Call);
 }
 
 /// « Plein écran » depuis la fenêtre ; Échap (ou la fenêtre plein écran
@@ -143,35 +162,37 @@ fn fullscreen_from_the_window_returns_to_it() {
     assert_eq!(place(&harness), ViewerPlace::Window);
 }
 
-/// Depuis le panneau, le plein écran revient au panneau, comme avant.
+/// Depuis la vue d'appel, le plein écran revient à la vue d'appel ; elle
+/// garde pendant ce temps le rappel « Affiché en plein écran » à la place
+/// de l'image (F185).
 #[test]
-fn fullscreen_from_the_panel_returns_to_the_panel() {
+fn fullscreen_from_the_call_view_returns_to_it() {
     let mut harness = two_shares();
     watch(&mut harness, BOB);
     harness.intent(share(ShareIntent::ToggleFullscreen));
-    assert_eq!(
-        place(&harness),
-        ViewerPlace::Fullscreen(ViewerOrigin::Panel)
-    );
+    assert_eq!(place(&harness), ViewerPlace::Fullscreen(ViewerOrigin::Call));
+    assert_eq!(stage(&harness), Some(ShareStage::Fullscreen));
+    assert!(!harness.view().share_in_call());
     // « Ouvrir dans une fenêtre » n'est pas proposé en plein écran.
     let shown = viewer(&harness);
     assert!(!shown.window_button);
     assert_eq!(shown.fullscreen_button, "Quitter le plein écran");
     harness.intent(share(ShareIntent::ExitFullscreen));
-    assert_eq!(place(&harness), ViewerPlace::Panel);
+    assert_eq!(place(&harness), ViewerPlace::Call);
+    assert_eq!(stage(&harness), Some(ShareStage::Video));
 }
 
-/// Fenêtre fermée pendant le plein écran : Échap mène au panneau.
+/// Fenêtre fermée pendant le plein écran : Échap mène à la vue d'appel.
 #[test]
-fn a_window_closed_behind_the_fullscreen_leaves_the_panel() {
+fn a_window_closed_behind_the_fullscreen_leaves_the_call_view() {
     let mut harness = in_window();
     harness.intent(share(ShareIntent::ToggleFullscreen));
     harness.intent(share(ShareIntent::BringBack));
     let full = place(&harness);
-    assert_eq!(full, ViewerPlace::Fullscreen(ViewerOrigin::Panel));
+    assert_eq!(full, ViewerPlace::Fullscreen(ViewerOrigin::Call));
     assert!(!full.window_open());
     harness.intent(share(ShareIntent::ExitFullscreen));
-    assert_eq!(place(&harness), ViewerPlace::Panel);
+    assert_eq!(place(&harness), ViewerPlace::Call);
 }
 
 /// Regarder un autre partage remplace la vidéo dans la fenêtre ouverte,
@@ -194,7 +215,7 @@ fn another_share_replaces_the_video_in_the_window() {
 
 /// Fin de regard, fenêtre ouverte (et en plein écran depuis la fenêtre) :
 /// plus rien de regardé, la fenêtre se ferme, et un prochain partage
-/// regardé s'ouvre dans le panneau.
+/// regardé s'ouvre dans la vue d'appel.
 fn ends_and_closes(end: impl Fn(&mut Harness) -> Vec<Command>) -> Vec<Vec<Command>> {
     let mut all = Vec::new();
     for fullscreen in [false, true] {
@@ -204,7 +225,7 @@ fn ends_and_closes(end: impl Fn(&mut Harness) -> Vec<Command>) -> Vec<Vec<Comman
         }
         all.push(end(&mut harness));
         assert!(harness.view().share.viewer.is_none());
-        assert_eq!(harness.model.share.viewer, ViewerPlace::Panel);
+        assert_eq!(harness.model.share.viewer, ViewerPlace::Call);
     }
     all
 }
@@ -254,13 +275,14 @@ fn a_disconnection_closes_the_window() {
     });
 }
 
-/// Après une fin de regard, le partage suivant s'ouvre dans le panneau.
+/// Après une fin de regard, le partage suivant s'ouvre dans la vue d'appel.
 #[test]
-fn the_next_share_opens_in_the_panel() {
+fn the_next_share_opens_in_the_call_view() {
     let mut harness = in_window();
     harness.intent(share(ShareIntent::StopWatching));
     watch(&mut harness, CAROLE);
-    assert_eq!(place(&harness), ViewerPlace::Panel);
+    assert_eq!(place(&harness), ViewerPlace::Call);
+    assert_eq!(stage(&harness), Some(ShareStage::Video));
 }
 
 /// Taille et position : les mouvements sont retenus sans écriture ni
@@ -345,16 +367,4 @@ fn moving_the_window_passes_any_popup() {
     let commands = harness.intent(share(ShareIntent::BringBack));
     assert!(matches!(commands.as_slice(), [Command::SaveAudio(_)]));
     assert_eq!(harness.model.prefs.viewer_window, Some(other));
-}
-
-/// F154 : la colonne des membres laisse la place au panneau du partage
-/// regardé ; le partage parti dans sa fenêtre, elle revient.
-#[test]
-fn the_members_column_gives_way_to_the_viewer_panel() {
-    let mut harness = two_shares();
-    assert!(harness.server_view().members.is_some());
-    watch(&mut harness, BOB);
-    assert!(harness.server_view().members.is_none());
-    harness.intent(share(ShareIntent::OpenWindow));
-    assert!(harness.server_view().members.is_some());
 }

@@ -1,8 +1,9 @@
 //! Barre d'appel flottante, en bas de tous les écrans tant qu'on est en
 //! vocal, réglages exclus (F166, F182) : état de la liaison (F07) et, hors
-//! de la vue d'appel, le salon et le serveur, qui y ramènent ; volume des
-//! voix ; micro et casque (F21, F139) ; partage d'écran (« Partager »
-//! F117, F129 ; indicateur et « Arrêter » F122, F124, F125) ; « Quitter ».
+//! de la vue d'appel, le salon et le serveur, qui y ramènent, et le partage
+//! qu'on regarde (F185) ; volume des voix ; micro et casque (F21, F139) ;
+//! partage d'écran (« Partager » F117, F129 ; indicateur et « Arrêter »
+//! F122, F124, F125) ; « Quitter ».
 //! Tout est calculé par `client-core`.
 
 use disvoice_client_core::app::{
@@ -65,7 +66,7 @@ pub(crate) fn render(view: &AppView, ctx: &Ctx) -> Option<Div> {
 }
 
 /// État de la liaison et, hors de la vue d'appel, « salon / serveur »,
-/// qui ramène à la vue d'appel (F166).
+/// qui ramène à la vue d'appel (F166), et le partage regardé (F185).
 fn link(voice: &VoiceBarView, call: &CallBarView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let color = match voice.link {
@@ -95,6 +96,11 @@ fn link(voice: &VoiceBarView, call: &CallBarView, ctx: &Ctx) -> Div {
                 .tooltip(Tooltip::text(VoiceLabel::BackToCall.text(ctx.lang)))
                 .on_click(ctx.intents.on_click(Intent::OpenCall))
         }))
+        .children(
+            call.watching
+                .clone()
+                .map(|text| caption(text, t).truncate()),
+        )
 }
 
 /// « Partager », ou l'indicateur du partage émis tant qu'il dure.

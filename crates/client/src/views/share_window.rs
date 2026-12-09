@@ -40,9 +40,10 @@ impl ShareWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        // Fermeture par le système : le modèle ramène le partage au panneau,
-        // puis c'est lui qui fait fermer la fenêtre. Une vue publiée entre
-        // les deux la trouve donc encore ouverte, et ne la rouvre pas.
+        // Fermeture par le système : le modèle ramène le partage dans la vue
+        // d'appel, puis c'est lui qui fait fermer la fenêtre. Une vue
+        // publiée entre les deux la trouve donc encore ouverte, et ne la
+        // rouvre pas.
         let closing = intents.clone();
         window.on_window_should_close(cx, move |_, _| {
             closing.send(Intent::Share(ShareIntent::BringBack));
@@ -103,7 +104,8 @@ pub(crate) fn show_video<T>(
 }
 
 /// Ouvre la fenêtre du partage à la place que donne le modèle ; `None` si
-/// le système la refuse (le modèle ramène alors le partage au panneau).
+/// le système la refuse (le modèle ramène alors le partage dans la vue
+/// d'appel).
 pub(crate) fn open(
     viewer: &ViewerView,
     feed: VideoFeed,

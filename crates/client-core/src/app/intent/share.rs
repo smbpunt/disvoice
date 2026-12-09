@@ -28,13 +28,13 @@ pub enum ShareIntent {
     StopOther(UserId),
     /// Passe le partage regardé en plein écran, ou en revient.
     ToggleFullscreen,
-    /// Quitte le plein écran (Échap, fenêtre fermée) : retour au panneau
-    /// ou à la fenêtre du partage.
+    /// Quitte le plein écran (Échap, fenêtre fermée) : retour à la vue
+    /// d'appel ou à la fenêtre du partage.
     ExitFullscreen,
     /// « Ouvrir dans une fenêtre » : le partage regardé passe dans sa
     /// fenêtre à part (F154).
     OpenWindow,
     /// « Ramener », ou fenêtre du partage fermée par le système : le
-    /// partage revient dans le panneau, toujours regardé (F154).
+    /// partage revient dans la vue d'appel, toujours regardé (F154, F185).
     BringBack,
 }

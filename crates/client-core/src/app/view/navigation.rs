@@ -28,6 +28,10 @@ pub struct CallBarView {
     /// Hors de la vue d'appel : « salon / serveur » ; un clic transmet
     /// `Intent::OpenCall`, qui ramène à la vue d'appel (F166).
     pub place: Option<String>,
+    /// Hors de la vue d'appel, un partage est regardé sans être montré
+    /// ailleurs : « Vous regardez le partage de {pseudo} » (F185). Il
+    /// continue, sans image.
+    pub watching: Option<String>,
 }
 
 /// Onglet ouvert : la barre du haut n'existe que hors d'un serveur (F164,
@@ -42,7 +46,8 @@ pub(super) fn tab(main: &MainView) -> Option<NavTab> {
 
 /// Barre d'appel : tant qu'on est en vocal, sauf sur la page de réglages
 /// (F166). Hors de la vue d'appel (F181), chat du salon vocal compris
-/// (F184), elle nomme le salon et le serveur.
+/// (F184), elle nomme le salon et le serveur, et le partage regardé
+/// (F185).
 pub(super) fn call_bar(model: &AppModel, states: &dyn ServerStates) -> Option<CallBarView> {
     match model.panel {
         Some(Panel::Settings(_)) => return None,
@@ -54,5 +59,8 @@ pub(super) fn call_bar(model: &AppModel, states: &dyn ServerStates) -> Option<Ca
     Some(CallBarView {
         volume: slider(model, Slider::VoiceVolume, label),
         place: (!on_call).then_some(bar.place),
+        watching: (!on_call)
+            .then(|| super::share::watching(model, states))
+            .flatten(),
     })
 }

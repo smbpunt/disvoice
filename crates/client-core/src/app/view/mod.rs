@@ -32,7 +32,7 @@ mod voice_types;
 
 pub use about::{AboutView, ExportStatus, ExportView, LogsView};
 pub use appearance::{AppearanceOption, AppearanceView};
-pub use call_types::{CallView, MemberView, MembersView};
+pub use call_types::{CallShareView, CallView, MemberView, MembersView, ShareStage};
 pub use home_types::{
     BusyHomeView, CalmHomeView, CardVoiceView, FigureView, HomeCardView, HomeFigure, HomePage,
     HomeView, LiveRoomView, MentionEntryView, MentionMessageView, ServerChipView,
@@ -75,8 +75,13 @@ use crate::servers::ConnectionStatus;
 impl AppModel {
     /// Écran à afficher.
     pub(crate) fn view(&self, states: &dyn ServerStates) -> AppView {
-        let main = self.main_view(states);
         let modal = modal::view(self, states).or_else(|| panels::view(self, states));
+        let share = share::view(self, states);
+        // L'image du partage se cache sous ce que la racine peint
+        // par-dessus, déduit de la vue elle-même.
+        let covered = covers(modal.as_ref(), share.picker.as_ref());
+        let in_call = share::in_call(self, share.viewer.as_ref(), covered);
+        let main = self.main_view(states, in_call.as_ref());
         let (focus, focus_revision) = self.focus_target(modal.as_ref(), &main);
         AppView {
             servers: server_items::items(self, states),
@@ -92,13 +97,13 @@ impl AppModel {
             voice: voice::bar(self, states),
             call: navigation::call_bar(self, states),
             controls: voice::controls(self, states),
-            share: share::view(self, states),
+            share,
             lang: self.lang(),
             appearance: self.appearance(),
         }
     }
 
-    fn main_view(&self, states: &dyn ServerStates) -> MainView {
+    fn main_view(&self, states: &dyn ServerStates, in_call: Option<&share::InCall>) -> MainView {
         if self.screen == Screen::Servers {
             return MainView::Servers(Box::new(library::view(self, states)));
         }
@@ -115,7 +120,8 @@ impl AppModel {
                 let invite = states
                     .pinned(&slot.saved.address)
                     .map(|pin| Invite::new(slot.saved.address.clone(), pin).to_string());
-                MainView::Server(Box::new(self.server_view(slot, state, states, invite)))
+                let server = self.server_view(slot, state, states, invite, in_call);
+                MainView::Server(Box::new(server))
             }
             (
                 ConnectionStatus::Connecting
@@ -133,7 +139,39 @@ impl AppModel {
     }
 }
 
+/// La racine peint-elle quelque chose par-dessus la fenêtre principale :
+/// fenêtre bloquante ou panneau ([`ModalView`]), sélecteur de source
+/// ([`PickerView`]) ? Une seule règle, pour la racine
+/// ([`AppView::covered`]) et pour l'image du partage, qui passerait devant
+/// (F185).
+fn covers(modal: Option<&ModalView>, picker: Option<&PickerView>) -> bool {
+    modal.is_some() || picker.is_some()
+}
+
 impl AppView {
+    /// L'image du partage regardé est-elle à l'écran, au centre de la vue
+    /// d'appel (F185) ? Hors de la vue d'appel, sous une fenêtre bloquante
+    /// ou en plein écran, non : le partage continue sans elle.
+    pub fn share_in_call(&self) -> bool {
+        let MainView::Server(server) = &self.main else {
+            return false;
+        };
+        match &server.center {
+            CenterView::Call(call) => call
+                .share
+                .as_ref()
+                .is_some_and(|share| share.stage == ShareStage::Video),
+            CenterView::Chat(_) | CenterView::NoChannel => false,
+        }
+    }
+
+    /// Quelque chose est peint par-dessus la fenêtre principale : fenêtre
+    /// bloquante, panneau ou sélecteur de source. L'image du partage est
+    /// alors retirée de la vue d'appel (F185).
+    pub fn covered(&self) -> bool {
+        covers(self.modal.as_ref(), self.share.picker.as_ref())
+    }
+
     /// Texte d'un champ affiché, pour synchroniser le widget qui l'édite.
     pub fn field(&self, field: Field) -> Option<&FieldView> {
         match (field, &self.modal, &self.main) {

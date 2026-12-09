@@ -40,9 +40,8 @@ pub struct ServerView {
     pub groups: Vec<ChannelGroup>,
     /// Ce que montre le centre : chat du canal affiché ou vue d'appel.
     pub center: CenterView,
-    /// Colonne des membres en ligne (F183), absente tant que le panneau du
-    /// partage regardé occupe la droite de la fenêtre (F154).
-    pub members: Option<MembersView>,
+    /// Colonne des membres en ligne (F183).
+    pub members: MembersView,
     /// Pseudo de l'utilisateur sur ce serveur.
     pub me: String,
     /// Initiales et teinte de mon avatar, en bas des salons (F180).

@@ -1,60 +1,98 @@
-//! Partage regardé (F120, F123, F154) : panneau à droite de la fenêtre
-//! principale (titre, « Sans son » (F122), volume du partage, plein écran,
-//! fenêtre à part et « Ne plus regarder », puis l'image). Entité à part de
-//! la racine, et l'image dans la sienne : une nouvelle image ne redessine
-//! ni ce panneau ni le chat (un réglage, lui, passe par un nouvel écran du
-//! moteur et redessine tout, comme le reste de l'interface).
+//! Image du partage regardé dans la vue d'appel (F185), et fenêtres du
+//! partage (F154).
 //!
-//! Il ouvre et ferme aussi, d'après le modèle, la fenêtre à part
-//! ([`super::share_window`]) et la fenêtre plein écran
+//! L'image n'est pas dans l'arbre de la racine : une entité qu'on notifie
+//! fait redessiner toutes les vues qui la contiennent, et la racine (chat,
+//! salons, vue d'appel) se redessinerait à chaque image. [`ShareViewer`]
+//! est donc une entité sœur de la racine, posée par-dessus elle. La vue
+//! d'appel ne dessine qu'une place vide ([`VideoSlot::marker`]), dont elle
+//! relève le rectangle quand elle se place à l'écran ; [`ShareViewer`]
+//! peint l'image ([`VideoSurface`], dans son entité à elle) dans ce
+//! rectangle, au même tour de dessin. Une nouvelle image ne redessine que
+//! la surface, ce calque et la coquille ; la racine et le fond, en cache,
+//! sont repris tels quels.
+//!
+//! [`ShareViewer`] ouvre et ferme aussi, d'après le modèle, la fenêtre à
+//! part ([`super::share_window`]) et la fenêtre plein écran
 //! ([`super::viewer_window`]). Une seule chaîne de décodage (celle du
 //! moteur) et une seule image affichée à la fois : chaque changement
 //! retire d'abord l'image de là où elle n'est plus, puis la montre là où
 //! elle va.
 
+use std::cell::Cell;
+use std::panic::Location;
+use std::rc::Rc;
 use std::sync::Arc;
 
-use disvoice_client_core::app::{AppView, Intent, ShareIntent, VideoFeed, ViewerPlace, ViewerView};
-use disvoice_client_core::i18n::ViewerLabel;
+use disvoice_client_core::app::{AppView, Intent, ShareIntent, VideoFeed, ViewerView};
 use gpui::{
-    Context, Entity, IntoElement, ParentElement as _, Render, SharedString, Styled as _, Task,
-    Window, WindowHandle, div,
+    AnyElement, App, Bounds, Context, Element, ElementId, Entity, GlobalElementId,
+    InspectorElementId, IntoElement, LayoutId, ParentElement as _, Pixels, Render, Style,
+    Styled as _, Task, Window, WindowHandle, canvas, div,
 };
 use tokio::sync::watch;
 
-use super::controls::{chip, slider};
 use super::share_window::{self, ShareWindow, show_video};
 use super::video::VideoSurface;
 use super::viewer_window::{self, FullscreenViewer};
-use super::widgets::{caption, panel};
 use crate::intents::Intents;
-use crate::theme::{self, Theme};
 
-/// Partage regardé, s'il y en a un.
-pub(crate) struct ViewerPanel {
+/// Place de l'image dans la vue d'appel, en coordonnées de la fenêtre :
+/// relevée par la vue d'appel, lue par [`ShareViewer`].
+#[derive(Clone, Default)]
+pub(crate) struct VideoSlot(Rc<Cell<Option<Bounds<Pixels>>>>);
+
+impl VideoSlot {
+    /// Oublie la place : la racine se redessine, peut-être sans elle.
+    pub(crate) fn clear(&self) {
+        self.0.set(None);
+    }
+
+    /// Place vide, de toute la taille de son parent, qui relève son
+    /// rectangle quand elle se place à l'écran.
+    pub(crate) fn marker(&self) -> impl IntoElement {
+        let slot = self.clone();
+        canvas(
+            move |bounds, _, _| slot.0.set(Some(bounds)),
+            |_, _, _, _| {},
+        )
+        .size_full()
+    }
+}
+
+/// Partage regardé : son image dans la vue d'appel, ses fenêtres.
+pub(crate) struct ShareViewer {
     intents: Intents,
     feed: VideoFeed,
     viewer: Option<ViewerView>,
-    /// Image dans ce panneau ; absente ailleurs.
+    /// L'image est à l'écran au centre de la vue d'appel (modèle).
+    in_call: bool,
+    /// Image dans la vue d'appel ; absente ailleurs.
     surface: Option<Entity<VideoSurface>>,
+    slot: VideoSlot,
     window: Option<WindowHandle<ShareWindow>>,
     fullscreen: Option<WindowHandle<FullscreenViewer>>,
     _views: Task<()>,
 }
 
-impl ViewerPanel {
+impl ShareViewer {
     /// Suit les écrans du moteur pour n'en garder que le partage regardé.
     pub(crate) fn new(
         mut views: watch::Receiver<Arc<AppView>>,
         feed: VideoFeed,
         intents: Intents,
+        slot: VideoSlot,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let task = cx.spawn_in(window, async move |this, cx| {
             loop {
-                let viewer = views.borrow_and_update().share.viewer.clone();
-                let updated = this.update_in(cx, |this, window, cx| this.set(viewer, window, cx));
+                let (viewer, in_call) = {
+                    let view = views.borrow_and_update();
+                    (view.share.viewer.clone(), view.share_in_call())
+                };
+                let updated =
+                    this.update_in(cx, |this, window, cx| this.set(viewer, in_call, window, cx));
                 if updated.is_err() || views.changed().await.is_err() {
                     break;
                 }
@@ -64,7 +102,9 @@ impl ViewerPanel {
             intents,
             feed,
             viewer: None,
+            in_call: false,
             surface: None,
+            slot,
             window: None,
             fullscreen: None,
             _views: task,
@@ -73,23 +113,27 @@ impl ViewerPanel {
 
     /// Nouvel état du partage regardé ; rien à faire s'il n'a pas changé.
     /// Retire l'image de là où elle n'est plus avant de la montrer ailleurs.
-    fn set(&mut self, viewer: Option<ViewerView>, window: &mut Window, cx: &mut Context<Self>) {
-        if viewer == self.viewer {
+    fn set(
+        &mut self,
+        viewer: Option<ViewerView>,
+        in_call: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if viewer == self.viewer && in_call == self.in_call {
             return;
         }
-        let place = viewer.as_ref().map(|viewer| viewer.place);
         let fullscreen = viewer.as_ref().filter(|viewer| viewer.place.fullscreen());
         if fullscreen.is_none()
             && let Some(handle) = self.fullscreen.take()
         {
             viewer_window::close(handle, cx);
         }
-        let in_panel = place == Some(ViewerPlace::Panel);
-        if !in_panel {
+        if !in_call {
             show_video(&mut self.surface, None, &self.feed, window, cx);
         }
         self.follow_window(viewer.as_ref(), cx);
-        if in_panel {
+        if in_call {
             let lang = viewer.as_ref().map(|viewer| viewer.lang);
             show_video(&mut self.surface, lang, &self.feed, window, cx);
         }
@@ -101,6 +145,7 @@ impl ViewerPanel {
             (None, _) => {}
         }
         self.viewer = viewer;
+        self.in_call = in_call;
         cx.notify();
     }
 
@@ -113,7 +158,8 @@ impl ViewerPanel {
                     share.set(viewer.clone(), window, cx);
                 });
                 // Fenêtre disparue sans passer par le modèle : il ramène le
-                // partage au panneau, comme pour une fermeture par le système.
+                // partage dans la vue d'appel, comme pour une fermeture par
+                // le système.
                 match updated {
                     Ok(()) => self.window = Some(handle),
                     Err(_) => self.intents.send(Intent::Share(ShareIntent::BringBack)),
@@ -121,7 +167,8 @@ impl ViewerPanel {
             }
             (Some(viewer), None) => {
                 self.window = share_window::open(viewer, self.feed.clone(), &self.intents, cx);
-                // Fenêtre refusée : le modèle ramène le partage au panneau.
+                // Fenêtre refusée : le modèle ramène le partage dans la vue
+                // d'appel.
                 if self.window.is_none() {
                     self.intents.send(Intent::Share(ShareIntent::BringBack));
                 }
@@ -153,92 +200,91 @@ impl ViewerPanel {
     }
 }
 
-impl Render for ViewerPanel {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = theme::current(cx);
-        // Rien de regardé, ou regardé dans sa fenêtre à part : pas de
-        // panneau, le chat et les canaux reprennent la place (F154).
-        let Some(viewer) = self
-            .viewer
-            .as_ref()
-            .filter(|viewer| !viewer.place.window_open())
-        else {
-            return div();
-        };
-        let body = match &self.surface {
-            Some(surface) => div().flex_1().min_h_0().child(surface.clone()),
-            None => div()
-                .flex()
-                .flex_1()
-                .items_center()
-                .justify_center()
-                .child(caption(ViewerLabel::ShownFullscreen.text(viewer.lang), &t)),
-        };
-        panel(&t)
-            .flex()
-            .flex_col()
-            .w(t.size.viewer_column)
-            .flex_shrink_0()
-            .my(t.space.md)
-            .mr(t.space.md)
-            .overflow_hidden()
-            .child(header(viewer, &self.intents, &t))
-            .child(body.bg(t.color.video))
+impl Render for ShareViewer {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        // Calque sans action par-dessus la racine : il n'arrête aucun clic.
+        div()
+            .absolute()
+            .inset_0()
+            .children(self.surface.clone().map(|surface| InSlot {
+                slot: self.slot.clone(),
+                surface,
+                child: None,
+            }))
     }
 }
 
-/// Titre, état et commandes du partage regardé.
-fn header(viewer: &ViewerView, intents: &Intents, t: &Theme) -> impl IntoElement {
-    div()
-        .flex()
-        .flex_col()
-        .gap(t.space.md)
-        .p(t.space.xl)
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap(t.space.md)
-                .child(
-                    div()
-                        .text_size(t.text.sm)
-                        .font_weight(t.weight.semibold)
-                        .truncate()
-                        .child(SharedString::from(viewer.title.clone())),
-                )
-                .child(commands(viewer, intents, t)),
-        )
-        .children(viewer.status.clone().map(|text| caption(text, t)))
-        .child(slider(&viewer.volume, "share-volume", intents, t))
+/// Surface de l'image, placée au rectangle relevé par la vue d'appel au
+/// même tour de dessin (la racine se place avant ce calque). Sans place
+/// relevée (vue d'appel pas encore à jour), rien n'est peint.
+struct InSlot {
+    slot: VideoSlot,
+    surface: Entity<VideoSurface>,
+    child: Option<AnyElement>,
 }
 
-/// Plein écran, fenêtre à part et « Ne plus regarder ».
-fn commands(viewer: &ViewerView, intents: &Intents, t: &Theme) -> impl IntoElement {
-    let share = |intent| intents.on_click(Intent::Share(intent));
-    div()
-        .flex()
-        .gap(t.space.xs)
-        .child(chip(
-            "viewer-fullscreen",
-            viewer.fullscreen_button.clone(),
-            false,
-            Some(share(ShareIntent::ToggleFullscreen)),
-            t,
-        ))
-        .child(chip(
-            "viewer-window",
-            ViewerLabel::OpenInWindow.text(viewer.lang),
-            false,
-            // Inactif en plein écran (F154).
-            viewer.window_button.then(|| share(ShareIntent::OpenWindow)),
-            t,
-        ))
-        .child(chip(
-            "viewer-stop",
-            ViewerLabel::StopWatching.text(viewer.lang),
-            false,
-            Some(share(ShareIntent::StopWatching)),
-            t,
-        ))
+impl IntoElement for InSlot {
+    type Element = Self;
+
+    fn into_element(self) -> Self::Element {
+        self
+    }
+}
+
+impl Element for InSlot {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, Self::RequestLayoutState) {
+        (window.request_layout(Style::default(), [], cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut Self::RequestLayoutState,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child = self.slot.0.get().map(|place| {
+            let mut child = div()
+                .w(place.size.width)
+                .h(place.size.height)
+                .child(self.surface.clone())
+                .into_any_element();
+            child.prepaint_as_root(place.origin, place.size.into(), window, cx);
+            child
+        });
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut Self::RequestLayoutState,
+        _: &mut Self::PrepaintState,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        if let Some(child) = &mut self.child {
+            child.paint(window, cx);
+        }
+    }
 }

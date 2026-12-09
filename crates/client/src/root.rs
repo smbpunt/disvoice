@@ -19,6 +19,7 @@ use crate::intents::Intents;
 use crate::keys::Cancel;
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme;
+use crate::views::viewer::VideoSlot;
 use crate::views::{self, Ctx};
 
 /// Distance au bas de la liste des messages, en points, sous laquelle un
@@ -41,6 +42,8 @@ pub(crate) struct Root {
     pending_focus: Option<Option<Field>>,
     /// Fichier des journaux du client.
     log_file: PathBuf,
+    /// Place de l'image du partage dans la vue d'appel (F185).
+    video_slot: VideoSlot,
     _engine: AppHandle,
     _views: Task<()>,
     _subscriptions: Vec<Subscription>,
@@ -50,6 +53,7 @@ impl Root {
     pub(crate) fn new(
         engine: AppHandle,
         log_file: PathBuf,
+        video_slot: VideoSlot,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -83,6 +87,7 @@ impl Root {
             anchor: None,
             pending_focus: Some(first.focus),
             log_file,
+            video_slot,
             _engine: engine,
             _views: stream,
             _subscriptions: subscriptions,
@@ -172,6 +177,8 @@ impl Render for Root {
         }
         let view = Arc::clone(&self.view);
         let theme = theme::current(cx);
+        // La vue d'appel relèvera la place de l'image si elle la dessine.
+        self.video_slot.clear();
         let ctx = Ctx {
             theme: &theme,
             lang: view.lang,
@@ -179,6 +186,7 @@ impl Render for Root {
             inputs: &self.inputs,
             messages_scroll: &self.messages_scroll,
             log_file: &self.log_file,
+            video_slot: &self.video_slot,
         };
         div()
             .id("root")
@@ -213,6 +221,12 @@ impl Render for Root {
 /// des panneaux (F158), puis ce qui passe par-dessus : fenêtre modale et
 /// sélecteur de source du partage.
 fn screen(view: &AppView, ctx: &Ctx, cx: &gpui::App) -> Vec<gpui::AnyElement> {
+    let panels = panels(view, ctx, cx).into_any_element();
+    // Rien par-dessus : la vue d'appel montre alors l'image du partage
+    // regardé ; la même règle ([`AppView::covered`]) l'en retire (F185).
+    if !view.covered() {
+        return vec![panels];
+    }
     let modal = view
         .modal
         .as_ref()
@@ -222,8 +236,16 @@ fn screen(view: &AppView, ctx: &Ctx, cx: &gpui::App) -> Vec<gpui::AnyElement> {
         .picker
         .as_ref()
         .map(|picker| views::share_picker::render(picker, ctx));
+    [Some(panels), modal, picker]
+        .into_iter()
+        .flatten()
+        .collect()
+}
+
+/// Barre du haut, partie principale et barre d'appel.
+fn panels(view: &AppView, ctx: &Ctx, cx: &gpui::App) -> gpui::Div {
     let t = ctx.theme;
-    let panels = div()
+    div()
         .flex()
         .flex_col()
         .size_full()
@@ -237,11 +259,7 @@ fn screen(view: &AppView, ctx: &Ctx, cx: &gpui::App) -> Vec<gpui::AnyElement> {
                 .min_h_0()
                 .child(views::main_area::render(view, ctx, cx)),
         )
-        .children(views::call_bar::render(view, ctx));
-    [Some(panels.into_any_element()), modal, picker]
-        .into_iter()
-        .flatten()
-        .collect()
+        .children(views::call_bar::render(view, ctx))
 }
 
 /// Serveur, canal et dernier message affichés.

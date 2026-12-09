@@ -14,7 +14,7 @@ use super::Ctx;
 use super::home::{dot_mark, greeting};
 use super::widgets::{
     ButtonKind, avatar, button, caption, card_surface, clickable_card, heading, link,
-    monogram_tile, unread_pill,
+    monogram_tile, speaking_ring, unread_pill,
 };
 use crate::theme::Theme;
 
@@ -161,17 +161,8 @@ fn room_actions(room: &LiveRoomView, ctx: &Ctx) -> Div {
 
 /// Avatar d'un participant, cerclé d'accent quand il parle (F25).
 fn ringed(face: &ParticipantView, t: &Theme) -> Div {
-    let ring = if face.speaking {
-        t.color.accent
-    } else {
-        t.color.transparent
-    };
-    div()
-        .flex_none()
-        .rounded_full()
-        .border(t.size.border_thick)
-        .border_color(ring)
-        .child(avatar(&face.monogram, t.size.avatar_lg, t.text.xl, t))
+    let picture = avatar(&face.monogram, t.size.avatar_lg, t.text.xl, t);
+    speaking_ring(face.speaking, t.size.border_thick, picture, t)
 }
 
 /// « Ailleurs, tout est à jour » s'il y a des pastilles, les autres

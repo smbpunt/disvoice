@@ -13,7 +13,7 @@ use crate::media::{Definition, PickError, Smoothness, SourceKey, SourceOption, S
 use crate::servers::{ServerEventKind, VoiceStatus};
 
 /// Fenêtre listée par le sélecteur du client.
-fn window(key: u64, title: &str) -> SourceOption {
+pub(super) fn window(key: u64, title: &str) -> SourceOption {
     SourceOption {
         key: SourceKey(key),
         kind: ShareSource::Window,
