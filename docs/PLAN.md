@@ -40,7 +40,7 @@ La V1.4 reste en attente des essais à la main de Bastien (section suivante) : l
 
 ### Reprise — état au 09/12/2026
 
-Étapes 37 à 41 terminées : T56 à T65 sont faits et sur `main` (prototypes sur `proto/v1.5`, non fusionnée). Étape 42 en cours : T66 (client : emojis et réactions) sur `v1.5/t66` et T67 (client : épinglés et colonne de droite) sur `v1.5/t67`, ni relus ni fusionnés.
+Étapes 37 à 41 terminées, et T67 (étape 42) : T56 à T65 et T67 sont faits et sur `main` (prototypes sur `proto/v1.5`, non fusionnée). T66 (client : emojis et réactions) est en correction après relecture sur `v1.5/t66`, pas encore fusionné ; sa branche part d'avant T67, des conflits sont attendus dans `state/mod.rs`, `views/message.rs` et `docs/PROTOCOL.md`. Ensuite : étape 43 (T68, T69).
 
 ### Architecture V1.5
 
@@ -125,12 +125,7 @@ T62 à T65 sont faits : voir [HISTORIQUE.md](HISTORIQUE.md).
   - **Refusé si** : le client refuse lui-même un clic sur une pastille existante à 5 ; un emoji inséré sous forme de nom.
   - **Dépend de** : T56, T62, T63.
 
-- [ ] **T67** — Client : épinglés et colonne de droite. F183, F217 à F219.
-  - **Fichiers** : `client-core/src/state/pins.rs` (nouveau), `state/chat.rs` (épingle des messages chargés), `app/model/events.rs`, `app/model/pins.rs` (nouveau), `app/view/chat.rs`, `app/view/side.rs` (nouveau), `app/intent.rs`, `i18n/mod.rs`, `i18n/pins.rs` ; `crates/client/src/views/chat.rs` (bouton de l'en-tête), `views/side_panel.rs` (nouveau : membres ou épinglés), `views/members.rs`, `views/main_area.rs`, `views/message.rs`.
-  - **Contenu** : ce que montre la colonne de droite est un état du modèle (membres, épinglés ; T69 y ajoute les résultats) ; actions « Épingler » et « Désépingler » pour un admin, marque dans le fil, ligne « Un message a été épinglé. » ; bouton et liste des épinglés, extraits de `crates/text`, clic qui saute (T65) ; `pin_limit_reached` affiché avec le texte de F217 ; liste redemandée quand le réglage d'historique du canal change.
-  - **Tests** : liste sous `message_pinned`, `message_unpinned`, `message_deleted`, `message_edited` ; liste vide ; limite refusée par le serveur ; actions absentes pour un membre ; la ligne d'épinglage ne compte pas comme non-lu et disparaît au rechargement ; pagination de la liste ; colonne qui passe des membres aux épinglés et retour, par le bouton et par un changement de canal.
-  - **Refusé si** : la ligne d'épinglage est rangée parmi les messages du canal ; le client filtre lui-même ce qu'il a le droit de lire.
-  - **Dépend de** : T62, T65.
+T67 est fait : voir [HISTORIQUE.md](HISTORIQUE.md).
 
 ### Étape 43 — Réponses, recherche (2 agents)
 

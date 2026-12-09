@@ -850,3 +850,14 @@ Choix à valider par Bastien :
 - **Mention reçue fil détaché** : le texte de la dernière mention non lue est gardé pour « On parle de vous ». Si elle est supprimée, la précédente n'a plus que son nombre.
 - **Dette** : trois marqueurs disent « une page est en route » (`slot.loading`, `awaited`, `Focus::Awaiting`) ; `awaited` n'est pas nettoyé après un refus (sans effet trouvé) ; `ServerState::add_history` ne sert plus qu'à des tests ; la fenêtre de messages n'est bornée dans aucun sens, comme en V1.4.
 
+**T67 — épinglés et colonne de droite** (10/12/2026), choix à valider par Bastien :
+
+- **Ligne « Un message a été épinglé. »** : elle ne s'affiche que si le fil montre ses derniers messages, sous le message le plus récent. **Pas de ligne dans un fil détaché après un saut : écart à F219**, qui dit « ceux qui ont le canal ouvert ». Elle disparaît quand le fil change ou que sa fenêtre est remplacée (autre canal, vue d'appel, saut, retour, reconnexion).
+- **Liste** : visible seulement sur le chat affiché ; elle se ferme au changement de canal et à l'ouverture de la vue d'appel (F218 ne nomme que le bouton et le changement de canal). « Désépingler » n'est que dans les actions du message dans le fil, pas dans la liste.
+- **Première page refusée ou perdue** : « Messages épinglés indisponibles. Rouvrez la liste pour réessayer. », sans bouton « Réessayer ».
+- **Redemandes** : une seule en route à la fois ; un épinglage annoncé pendant qu'une page est attendue la rend due. Un saut refusé (`not_found`) redemande la liste ouverte.
+- **Rattachement des pages** : la page `pins` ne dit pas à quelle demande elle répond (seulement son canal). Le client tient une file par connexion ; une redemande rend caduques les demandes d'avant, et une page qui ne peut pas suivre le curseur attendu est lue comme une première page. Reste : une page mal rattachée peut être montrée un instant avant que le refus fasse redemander la liste. Un identifiant de demande dans `pins` lèverait le doute (changement de protocole, non fait).
+- **Textes absents de la spec** : « Messages épinglés », « Épinglé », « Épinglage impossible : {raison} », « Désépinglage impossible : {raison} », et l'anglais.
+- **Reste** : si un saut est refusé, les lignes d'épinglage déjà affichées ont été retirées à l'envoi du saut. `ChatView.pins_open` répète ce que dit `ServerView.side`.
+- **Icône** `pin.svg` : écrite de mémoire d'après Lucide, non comparée au dépôt officiel.
+
