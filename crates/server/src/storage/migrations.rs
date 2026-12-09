@@ -3,18 +3,42 @@
 //! La version du schéma est gardée dans `PRAGMA user_version` : la migration
 //! d'indice `i` amène le schéma de la version `i` à la version `i + 1`.
 
-use rusqlite::Connection;
+use std::time::Instant;
+
+use rusqlite::{Connection, Transaction};
+
+mod search_index;
+
+/// Une migration : son script SQL, puis, au besoin, une étape en Rust dans
+/// la même transaction (ce que SQL ne sait pas faire, comme plier un
+/// texte).
+struct Migration {
+    sql: &'static str,
+    rust_step: Option<fn(&Transaction<'_>) -> rusqlite::Result<()>>,
+}
+
+/// Migration faite d'un seul script SQL.
+const fn script(sql: &'static str) -> Migration {
+    Migration {
+        sql,
+        rust_step: None,
+    }
+}
 
 /// Migrations dans l'ordre ; ne jamais modifier une migration publiée,
 /// toujours en ajouter une nouvelle.
-const MIGRATIONS: &[&str] = &[
-    include_str!("../../migrations/0001_initial.sql"),
-    include_str!("../../migrations/0002_channel_policies.sql"),
-    include_str!("../../migrations/0003_keys_and_settings.sql"),
-    include_str!("../../migrations/0004_voice_and_mentions.sql"),
-    include_str!("../../migrations/0005_channel_formatting.sql"),
-    include_str!("../../migrations/0006_replies.sql"),
-    include_str!("../../migrations/0007_reactions_and_pins.sql"),
+const MIGRATIONS: &[Migration] = &[
+    script(include_str!("../../migrations/0001_initial.sql")),
+    script(include_str!("../../migrations/0002_channel_policies.sql")),
+    script(include_str!("../../migrations/0003_keys_and_settings.sql")),
+    script(include_str!("../../migrations/0004_voice_and_mentions.sql")),
+    script(include_str!("../../migrations/0005_channel_formatting.sql")),
+    script(include_str!("../../migrations/0006_replies.sql")),
+    script(include_str!("../../migrations/0007_reactions_and_pins.sql")),
+    Migration {
+        sql: include_str!("../../migrations/0008_search_index.sql"),
+        rust_step: Some(search_index::index_existing_messages),
+    },
 ];
 
 /// Applique les migrations manquantes, chacune dans sa transaction.
@@ -23,15 +47,23 @@ pub(crate) fn migrate(connection: &mut Connection) -> rusqlite::Result<()> {
 }
 
 /// Applique les migrations manquantes jusqu'à la version `target` incluse.
+/// La durée de chacune va au journal : sur une grosse base, l'indexation
+/// de 0008 prend quelques secondes au démarrage.
 fn migrate_to(connection: &mut Connection, target: usize) -> rusqlite::Result<()> {
     let current: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     let applied = usize::try_from(current).unwrap_or(0);
     let pending = MIGRATIONS.iter().take(target);
-    for (version, sql) in (1_i64..).zip(pending).skip(applied) {
+    for (version, migration) in (1_i64..).zip(pending).skip(applied) {
+        let started = Instant::now();
         let transaction = connection.transaction()?;
-        transaction.execute_batch(sql)?;
+        transaction.execute_batch(migration.sql)?;
+        if let Some(step) = migration.rust_step {
+            step(&transaction)?;
+        }
         transaction.pragma_update(None, "user_version", version)?;
         transaction.commit()?;
+        let elapsed = started.elapsed().as_millis();
+        tracing::info!("migration {version} appliquée en {elapsed} ms");
     }
     Ok(())
 }
@@ -53,6 +85,9 @@ mod tests_0006;
 
 #[cfg(test)]
 mod tests_0007;
+
+#[cfg(test)]
+mod tests_0008;
 
 #[cfg(test)]
 mod tests {

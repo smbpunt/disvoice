@@ -1,9 +1,10 @@
 //! Chat des canaux (F30–F35, F53–F56) : envoi, modification, suppression,
 //! historique, non-lus, mentions (F112, F114–F116, F198), réponses (F211 à
-//! F215), réactions (F206 à F210, `reactions`) et messages épinglés (F217
-//! à F219, `pins`). Les événements sont diffusés, auteur compris, aux
-//! seules sessions qui peuvent lire le message (portée `Scope::Message`),
-//! chacune avec la variante du message cité choisie pour elle.
+//! F215), réactions (F206 à F210, `reactions`), messages épinglés (F217
+//! à F219, `pins`) et recherche (F220 à F224, `search`). Les événements
+//! sont diffusés, auteur compris, aux seules sessions qui peuvent lire le
+//! message (portée `Scope::Message`), chacune avec la variante du message
+//! cité choisie pour elle.
 
 mod history;
 mod mentions;
@@ -12,6 +13,7 @@ pub(crate) mod pins;
 pub(crate) mod reactions;
 mod replies;
 mod rules;
+pub(crate) mod search;
 mod store;
 
 use disvoice_protocol::{
@@ -24,6 +26,7 @@ pub(crate) use reactions::{Reaction, ReactionReader, ReactionWriter};
 pub(crate) use replies::{Notice, notice};
 #[cfg(test)]
 pub(crate) use rules::is_unread;
+pub(crate) use search::SearchReader;
 pub(crate) use store::{
     ChannelLookup, MentionDirectory, MentionProfile, MessageDraft, MessageReader, MessageWriter,
     ReadStateStore,

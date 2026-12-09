@@ -415,7 +415,7 @@ Tout l'état administrable du serveur (réglages, réseau, admins, bannissements
 | C → S | `apply_config` | `toml`, `base_revision`, `deletions: <DeletionPolicy>` | applique ce TOML, en entier ou pas du tout |
 | S → C | `config_applied` | `revision`, `changes: [<ConfigChange>…]` | réponse à `apply_config` ; `revision` est la nouvelle révision (F89) |
 
-Les réponses `config`, `config_plan` et `config_applied` vont au seul demandeur et précèdent l'`ack` de leur requête.
+Les réponses `config`, `config_plan` et `config_applied` vont au seul demandeur et arrivent juste après l'`ack` de leur requête.
 
 Règles :
 
@@ -480,6 +480,7 @@ Historique des versions :
 - **V1.5, T59** : version 5 ; tous les types et messages de « V1.5 — prévu (protocole 5) » sont dans `crates/protocol`. Le serveur sert l'historique ancré (`anchor`, `older`, `newer`, `reactions` toujours vide), les pages bornées par `MAX_PAGE_BYTES` et `set_channel_formatting` (avec le champ `formatting` du fichier) ; le reste répond `invalid_state` (voir « Ordre de livraison »). `client-core`, le bot, le MCP et la ligne de commande ne demandent que `latest` et `before`, et ignorent les nouveaux messages du serveur.
 - **V1.5, T60** : le serveur sert les réponses (`send_message.reply_to`, `ChatMessage.reply` choisi pour chaque destinataire dans `message_created`, `message_edited` et `history`, texte cité compté dans la taille des pages), `UnreadCount.replies` et les mentions hors du code. `client-core`, le bot, le MCP et la ligne de commande n'envoient pas encore de réponse (`reply_to` toujours `null`).
 - **V1.5, T62** : le serveur sert les réactions (`add_reaction`, `remove_reaction`, `clear_reaction`, `fetch_reactors`, `reaction_changed`, `reaction_cleared`, `reactors`, `reaction_limit_reached`, `history.reactions` compté dans la taille des pages) et les épinglés (`pin_message`, `unpin_message`, `fetch_pins`, `message_pinned`, `message_unpinned`, `pins`, `pin_limit_reached`, `ChatMessage.pin`), migration `0007`. `client-core`, le bot, le MCP et la ligne de commande n'envoient encore aucune de ces requêtes et ignorent ces messages.
+- **V1.5, T64** : le serveur sert la recherche (`search_messages`, `search_results`, pages de 25 bornées par `MAX_PAGE_BYTES`), migration `0008` (index FTS5 des mots pliés, construit au démarrage pour les messages existants). Plus aucune requête ne répond `invalid_state` en attendant sa tâche. `client-core`, le bot, le MCP et la ligne de commande n'envoient pas encore de recherche et ignorent `search_results`.
 
 Limites connues de la V1 :
 
@@ -598,7 +599,7 @@ La résolution des mentions (F112, F114) saute les plages de code du texte (`tex
 | C → S | `fetch_reactors` | `message_id`, `emoji` | demande qui a réagi (F208) |
 | S → C | `reaction_changed` | `channel_id`, `message_id`, `emoji`, `user_id`, `change: ReactionChange`, `count` | diffusé à ceux qui peuvent lire le message, auteur de la réaction compris ; `count` est le nouveau nombre (0 : la pastille disparaît) |
 | S → C | `reaction_cleared` | `channel_id`, `message_id`, `emoji` | diffusé à ceux qui peuvent lire le message |
-| S → C | `reactors` | `message_id`, `emoji`, `users: [<Reactor>…]`, `total: ReactionCount` | réponse à `fetch_reactors`, avant son `ack` : les 50 premiers à avoir réagi (0 à 50), et le nombre total ; emoji que le message ne porte pas : liste vide et `total` à 0 |
+| S → C | `reactors` | `message_id`, `emoji`, `users: [<Reactor>…]`, `total: ReactionCount` | réponse à `fetch_reactors`, juste après son `ack` : les 50 premiers à avoir réagi (0 à 50), et le nombre total ; emoji que le message ne porte pas : liste vide et `total` à 0 |
 
 Règles :
 
@@ -618,7 +619,7 @@ Règles :
 | C → S | `fetch_pins` | `channel_id`, `before` (null = plus récents) | demande une page de 50 messages épinglés du canal au plus (voir « Taille des pages ») |
 | S → C | `message_pinned` | `channel_id`, `message_id` | diffusé à ceux qui peuvent lire le message |
 | S → C | `message_unpinned` | `channel_id`, `message_id` | diffusé à ceux qui peuvent lire le message |
-| S → C | `pins` | `channel_id`, `messages`, `state: HistoryState` | réponse à `fetch_pins`, avant son `ack` : messages épinglés lisibles par le demandeur, du plus récent au plus ancien (par identifiant de message) |
+| S → C | `pins` | `channel_id`, `messages`, `state: HistoryState` | réponse à `fetch_pins`, juste après son `ack` : messages épinglés lisibles par le demandeur, du plus récent au plus ancien (par identifiant de message) |
 
 Règles :
 
@@ -631,7 +632,7 @@ Règles :
 | Sens | Message | Champs | Rôle |
 | --- | --- | --- | --- |
 | C → S | `search_messages` | `scope: <SearchScope>`, `query: SearchQuery`, `before` (null = plus récents) | cherche dans un canal ou dans tout ce que la session peut lire |
-| S → C | `search_results` | `messages`, `state: HistoryState` | réponse, avant l'`ack` : au plus 25 messages, du plus récent au plus ancien ; `more` s'il en reste |
+| S → C | `search_results` | `messages`, `state: HistoryState` | réponse, juste après l'`ack` : au plus 25 messages, du plus récent au plus ancien ; `more` s'il en reste |
 
 Règles :
 
@@ -667,10 +668,11 @@ Règles :
 - **Ordre des `reaction_changed`** (T62) : chaque `count` est exact au moment de son écriture, mais deux réactions au même emoji traitées presque en même temps par deux sessions peuvent être diffusées dans l'ordre inverse de leur écriture ; un lecteur peut alors afficher l'avant-dernier nombre jusqu'au rechargement de l'historique ou au changement suivant. Même cas que deux `message_edited` rapprochés.
 - **Message supprimé pendant une diffusion de réaction ou d'épingle** (T62) : un `delete_message` traité entre l'écriture d'une réaction (ou d'une épingle) et sa diffusion peut faire arriver `message_deleted` avant `reaction_changed` (ou `message_pinned`). Seuls des lecteurs du message le reçoivent ; le client ignore un événement sur un message qu'il ne connaît plus.
 - **Message cité supprimé pendant une diffusion** (T60) : un `delete_message` du message cité, traité entre la lecture en base d'une réponse (envoi ou modification) et sa diffusion, peut faire arriver `message_deleted` avant un `message_created` ou un `message_edited` qui porte encore le texte cité (`available`). Seuls des lecteurs qui pouvaient lire le message cité le reçoivent ; le texte disparaît au rechargement (`unavailable`).
+- **Durée de la recherche** (T57, T64) : la recherche tourne sur le fil unique de la base. Un mot très fréquent qui n'existe que dans des canaux que le demandeur ne lit pas est le pire cas : toutes ses correspondances sont lues puis écartées par les droits (environ 24 ms sur un million de messages, contre moins d'une milliseconde pour un mot rare ; mesures de T57, sans le trajet réseau). Ce temps de réponse laisse deviner qu'un mot est très employé dans des canaux illisibles, sans rien dire de leurs messages.
 
 ### Ordre de livraison
 
 - **T59** (livré) : version 5, tous les types et messages ci-dessus dans `crates/protocol` ; le serveur livre l'historique ancré, les pages bornées et la mise en forme d'un canal. En attendant la suite, `send_message` avec un `reply_to` non nul et les requêtes de réactions, d'épinglés et de recherche répondent `invalid_state` ; `reply` vaut `null`, `pin` `unpinned`, `replies` 0 et `reactions` est vide. Ces requêtes répondent `invalid_state` avant toute vérification de droits ou d'existence ; `MessageReaction`, `Reactor`, `Reply` disponible et les messages `reaction_changed`, `reaction_cleared`, `reactors`, `message_pinned`, `message_unpinned`, `pins` et `search_results` ne sont jamais envoyés.
 - **T60** (livré) : réponses (`reply_to`, `reply` choisi pour chaque destinataire, `replies`), mentions hors du code. `send_message` avec un `reply_to` non nul ne répond plus `invalid_state`, et `Reply` disponible est envoyé ; le reste de la puce T59 tient toujours.
 - **T62** (livré) : réactions, épinglés. Toutes les requêtes de réactions et d'épinglés sont traitées ; seule `search_messages` répond encore `invalid_state`, et `search_results` n'est jamais envoyé. Une requête sans effet (réaction déjà mise ou absente, emoji absent pour `clear_reaction`, message déjà épinglé ou pas épinglé) reçoit son `ack` sans rien diffuser. Pour `clear_reaction`, `pin_message` et `unpin_message`, le droit de lire le message est vérifié avant le rôle : un membre reçoit `not_found` pour un message qu'il ne lit pas, `forbidden` pour un message qu'il lit. L'invité d'un canal réservé reçoit `not_found` pour toute requête qui vise un message de ce chat par son identifiant, comme pour un identifiant inconnu, pour ne pas lui dire quels messages existent ; seule `fetch_pins`, qui nomme un canal qu'il connaît, lui répond `forbidden`.
-- **T64** : recherche.
+- **T64** (livré) : recherche. `search_messages` est traitée et `search_results` envoyé : plus aucune requête du protocole 5 ne répond `invalid_state`. Les droits passent avant la requête : canal visé inconnu ou réservé pour un membre, `not_found` ; invité du vocal de ce canal, `forbidden`. Ensuite seulement, une recherche sans mot d'au moins deux caractères rend une page vide, `complete`. `before` n'est qu'une borne : l'identifiant n'a pas besoin d'exister. Index : table FTS5 `message_words` des mots pliés (`text::index_text`), écrite dans la transaction de l'envoi et de la modification, retirée par un trigger à la suppression du message ou de son canal ; la migration `0008` indexe les messages existants au démarrage, puis compacte l'index une fois. Chaque résultat est revérifié par `text::matches` avant l'envoi. Comme `history`, les réponses `search_results`, `pins`, `reactors` et `config` arrivent juste après l'`ack` (le texte disait « avant » ; le serveur fait ainsi depuis la V1).

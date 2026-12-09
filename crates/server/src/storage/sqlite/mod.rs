@@ -7,6 +7,7 @@ mod moderation;
 mod pins;
 mod provisioning;
 mod reactions;
+mod search;
 mod settings;
 mod users;
 

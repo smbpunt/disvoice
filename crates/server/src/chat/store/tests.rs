@@ -7,6 +7,7 @@ mod pins;
 mod policies;
 mod reactions;
 mod replies;
+mod search;
 
 use disvoice_protocol::{
     ChannelAudience, ChannelKind, ChannelName, HistoryAnchor, HistoryMode, HistoryState, Nickname,
