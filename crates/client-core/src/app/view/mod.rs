@@ -20,6 +20,7 @@ mod moderation;
 mod navigation;
 mod panel_types;
 mod panels;
+mod rich;
 mod server;
 mod server_items;
 mod server_types;
@@ -48,6 +49,7 @@ pub use panel_types::{
     ChannelSettingView, DeviceOption, DevicesView, IdentityView, LevelView, MicTestView,
     ParentOption, PushToTalkView, RoleChange, SettingsView, SliderView, TokenView, UserCardView,
 };
+pub use rich::{Emphasis, Look, NumberedLine, RichBlock, RichLine, RichText, Run};
 pub use server_types::{
     CenterView, ChannelGroup, ChannelItem, ChannelKindView, ChatCall, ServerMenuItem, ServerView,
 };
@@ -58,8 +60,8 @@ pub use share_types::{
 pub use shortcuts::{ShortcutRowView, ShortcutsView};
 pub use types::{
     AppView, ChatView, ComposerView, ConnectionBadge, ControlsView, FieldView, HistoryView,
-    MainView, MessageView, OfflineView, ParticipantView, ServerItem, SuggestionView, TextSegment,
-    VoiceBarView, VoiceLinkView,
+    MainView, MessageView, OfflineView, ParticipantView, ServerItem, SuggestionView, VoiceBarView,
+    VoiceLinkView,
 };
 pub use voice_types::{CallStatus, IconTone, ParticipantIcon, StatusTone, VoiceIcon};
 

@@ -1,26 +1,41 @@
-//! Un message : auteur, date et heure (F31), texte brut avec ses mentions
-//! mises en évidence (F112), surligné s'il me mentionne (F115), marque
-//! « modifié » et actions permises (F33, F34).
+//! Un message : auteur, date et heure (F31), texte mis en forme avec ses
+//! liens, ses spoilers et ses mentions mises en évidence (F190 à F202,
+//! F112), surligné s'il me mentionne (F115), marque « modifié » et actions
+//! permises (F33, F34). Dessiné par la liste virtualisée du fil, hors du
+//! contexte des autres vues : il ne reçoit que ce qu'il dessine.
 
-use disvoice_client_core::app::{Intent, MessageView, TextSegment};
-use disvoice_client_core::i18n::{ChatText, CommonLabel};
+use disvoice_client_core::app::{Intent, MessageView};
+use disvoice_client_core::i18n::{ChatText, CommonLabel, Lang};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    Div, HighlightStyle, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    Styled as _, StyledText, div,
+    Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString, Styled as _, div,
 };
 
-use super::Ctx;
+use super::rich_text;
 use super::widgets::link;
+use crate::intents::Intents;
 use crate::theme::Theme;
 
+/// Ce que le dessin d'un message lit.
+pub(crate) struct Painter<'a> {
+    pub(crate) theme: &'a Theme,
+    pub(crate) lang: Lang,
+    pub(crate) intents: &'a Intents,
+}
+
 /// Ligne d'un message.
-pub(crate) fn render(message: &MessageView, ctx: &Ctx) -> impl IntoElement {
+pub(crate) fn render(message: &MessageView, ctx: &Painter<'_>) -> impl IntoElement {
     let t = ctx.theme;
     let group = SharedString::from(format!("message-{}", message.id));
     let hover = t.color.hover;
+    // Police, taille et couleur posées ici : la liste du fil met chaque
+    // message en page à part, sans hériter de la racine.
     div()
         .group(group.clone())
+        .w_full()
+        .font_family(t.font.ui)
+        .text_size(t.text.md)
+        .text_color(t.color.text)
         .flex()
         .flex_col()
         .px(t.space.md)
@@ -38,31 +53,11 @@ pub(crate) fn render(message: &MessageView, ctx: &Ctx) -> impl IntoElement {
             div()
                 .text_color(t.color.body)
                 .whitespace_normal()
-                .child(body(&message.segments, t)),
+                .child(rich_text::render(message.id, &message.text, t, ctx.intents)),
         )
 }
 
-/// Texte du message, chaque mention sur son fond (F112).
-fn body(segments: &[TextSegment], t: &Theme) -> StyledText {
-    let mut text = String::new();
-    let mut highlights = Vec::new();
-    for segment in segments {
-        let start = text.len();
-        text.push_str(&segment.text);
-        if segment.mention {
-            let style = HighlightStyle {
-                color: Some(t.color.mention_ink),
-                background_color: Some(t.color.mention_chip),
-                font_weight: Some(t.weight.semibold),
-                ..HighlightStyle::default()
-            };
-            highlights.push((start..text.len(), style));
-        }
-    }
-    StyledText::new(text).with_highlights(highlights)
-}
-
-fn heading(message: &MessageView, ctx: &Ctx, group: SharedString) -> Div {
+fn heading(message: &MessageView, ctx: &Painter<'_>, group: SharedString) -> Div {
     let t = ctx.theme;
     let author = if message.own {
         t.color.accent_text
@@ -93,7 +88,7 @@ fn heading(message: &MessageView, ctx: &Ctx, group: SharedString) -> Div {
 }
 
 /// Modifier et supprimer, visibles au survol du message.
-fn actions(message: &MessageView, ctx: &Ctx, group: SharedString) -> impl IntoElement {
+fn actions(message: &MessageView, ctx: &Painter<'_>, group: SharedString) -> impl IntoElement {
     let t = ctx.theme;
     let id = message.id;
     div()

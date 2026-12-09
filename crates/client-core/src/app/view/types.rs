@@ -1,10 +1,13 @@
 //! Ce que l'interface affiche, déjà calculé : textes formatés, compteurs,
 //! droits. L'interface n'a qu'à dessiner ces valeurs.
 
+use std::sync::Arc;
+
 use disvoice_protocol::{ChannelId, MessageId, UserId};
 
 use super::super::intent::{Field, Intent};
 use super::modal_types::ModalView;
+use super::rich::RichText;
 use super::server_types::{ChannelKindView, ChatCall, ServerView};
 use super::voice_types::{CallStatus, ParticipantIcon, VoiceIcon};
 use crate::app::interface_prefs::Appearance;
@@ -207,8 +210,9 @@ pub struct ChatView {
     pub call: ChatCall,
     /// Historique plus ancien (F32).
     pub history: HistoryView,
-    /// Messages chargés, du plus ancien au plus récent.
-    pub messages: Vec<MessageView>,
+    /// Messages chargés, du plus ancien au plus récent ; partagés, pour
+    /// que la liste virtualisée de l'interface les lise sans copie.
+    pub messages: Arc<[MessageView]>,
     /// Zone d'écriture.
     pub composer: ComposerView,
 }
@@ -233,10 +237,13 @@ pub struct MessageView {
     pub author: String,
     /// Date et heure d'envoi.
     pub time: String,
-    /// Texte brut.
+    /// Texte brut, tel qu'écrit.
     pub body: String,
-    /// Le même texte découpé, les mentions mises en évidence (F112).
-    pub segments: Vec<TextSegment>,
+    /// Le même texte prêt à dessiner (F190 à F202) : mis en forme, ou brut
+    /// si le canal est sans mise en forme (F200), avec ses liens, ses
+    /// spoilers masqués ou révélés et ses mentions hors du code (F112,
+    /// F198).
+    pub text: RichText,
     /// Le message me mentionne : il est surligné (F115).
     pub mentions_me: bool,
     /// Affiche « modifié ».
@@ -249,15 +256,6 @@ pub struct MessageView {
     pub can_delete: bool,
     /// En cours de modification dans la zone d'écriture.
     pub editing: bool,
-}
-
-/// Morceau du texte d'un message.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TextSegment {
-    /// Texte.
-    pub text: String,
-    /// `@pseudo` ou `@tous` retenu par le serveur (F112).
-    pub mention: bool,
 }
 
 /// Pseudo proposé sous la zone d'écriture (F113).

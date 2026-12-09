@@ -10,6 +10,7 @@ mod call;
 mod call_chat;
 mod call_follow;
 mod chat;
+mod formatting;
 mod home;
 mod home_calm;
 mod home_clicks;
@@ -220,6 +221,7 @@ impl Harness {
     pub(super) fn intent(&mut self, intent: Intent) -> Vec<Command> {
         let commands = self.model.handle_intent(intent, &self.states);
         self.apply_local(&commands);
+        self.model.sync_bodies(&self.states);
         commands
     }
 
@@ -242,6 +244,8 @@ impl Harness {
             .model
             .handle_event(&ServerEvent { server, kind }, &self.states);
         self.apply_local(&commands);
+        // Comme le moteur avant chaque écran publié.
+        self.model.sync_bodies(&self.states);
         commands
     }
 

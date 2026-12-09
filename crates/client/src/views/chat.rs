@@ -1,18 +1,22 @@
 //! Chat du canal affiché : en-tête, historique (F32), messages (F31) et
 //! zone d'écriture (F30). Le chat d'un canal vocal se lit sans le
-//! rejoindre (F06, F11).
+//! rejoindre (F06, F11). Le fil est une liste virtualisée de GPUI (piste
+//! retenue par T56) : seuls les messages visibles sont dessinés.
+
+use std::sync::Arc;
 
 use disvoice_client_core::app::{ChannelKindView, ChatView, HistoryView, Intent, ServerView};
 use disvoice_client_core::i18n::{ChatText, VoiceLabel};
 use gpui::{
-    App, Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, div,
+    AnyElement, App, Div, IntoElement, ParentElement as _, SharedString, Styled as _, div, list,
 };
 
 use super::controls::accent_button;
+use super::message::Painter;
 use super::widgets::link;
 use super::{Ctx, composer, message};
 use crate::icons;
+use crate::theme;
 
 /// Colonne du chat.
 pub(crate) fn render(server: &ServerView, ctx: &Ctx, cx: &App) -> impl IntoElement {
@@ -92,46 +96,63 @@ fn back_to_call(chat: &ChatView, ctx: &Ctx) -> Option<impl IntoElement> {
     ))
 }
 
+/// Fil des messages : la ligne de l'historique, puis un élément par
+/// message. Le nombre d'éléments de la liste est tenu par
+/// `chat_list.rs`, qui suit les messages publiés par le modèle.
 fn messages(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
+    let shown = Arc::clone(&chat.messages);
+    let (history, title, lang) = (chat.history, chat.title.clone(), ctx.lang);
+    let intents = ctx.intents.clone();
+    let thread = list(ctx.chat_list.clone(), move |index, _, cx| {
+        let theme = theme::current(cx);
+        let painter = Painter {
+            theme: &theme,
+            lang,
+            intents: &intents,
+        };
+        match index.checked_sub(1) {
+            None => history_row(history, &title, &painter).into_any_element(),
+            Some(index) => shown.get(index).map_or_else(
+                || gpui::Empty.into_any_element(),
+                |shown| message::render(shown, &painter).into_any_element(),
+            ),
+        }
+    })
+    .size_full();
+    // Marges posées autour de la liste : elle n'applique pas les siennes.
     div()
-        .id("messages")
-        .flex()
-        .flex_col()
         .flex_1()
         .min_h_0()
-        .overflow_y_scroll()
-        .track_scroll(ctx.messages_scroll)
         .px(t.space.x2l)
         .py(t.space.md)
-        .child(history(chat, ctx))
-        .children(
-            chat.messages
-                .iter()
-                .map(|shown| message::render(shown, ctx)),
-        )
+        .child(thread)
 }
 
 /// Haut de l'historique : charger plus ancien, chargement, ou début.
-fn history(chat: &ChatView, ctx: &Ctx) -> Div {
-    let t = ctx.theme;
+fn history_row(history: HistoryView, title: &str, painter: &Painter<'_>) -> AnyElement {
+    let t = painter.theme;
+    let lang = painter.lang;
     let row = div()
+        .w_full()
         .flex()
         .justify_center()
         .py(t.space.md)
+        .font_family(t.font.ui)
         .text_size(t.text.sm);
-    match chat.history {
+    let row: Div = match history {
         HistoryView::More => row.child(link(
             "load-older",
-            ChatText::LoadOlder.text(ctx.lang),
-            ctx.intents.on_click(Intent::LoadOlder),
+            ChatText::LoadOlder.text(lang),
+            painter.intents.on_click(Intent::LoadOlder),
             t,
         )),
         HistoryView::Loading => row
             .text_color(t.color.muted)
-            .child(ChatText::Loading.text(ctx.lang)),
+            .child(ChatText::Loading.text(lang)),
         HistoryView::Complete => row
             .text_color(t.color.muted)
-            .child(ChatText::ChannelStart(chat.title.clone()).text(ctx.lang)),
-    }
+            .child(ChatText::ChannelStart(title.to_owned()).text(lang)),
+    };
+    row.into_any_element()
 }

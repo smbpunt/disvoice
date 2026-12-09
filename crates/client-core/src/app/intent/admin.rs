@@ -2,7 +2,8 @@
 //! et de modération vocale d'un participant (F108, F110, F111).
 
 use disvoice_protocol::{
-    CategoryId, ChannelAudience, ChannelId, HistoryMode, Role, ServerMute, SharePolicy, UserId,
+    CategoryId, ChannelAudience, ChannelFormatting, ChannelId, HistoryMode, Role, ServerMute,
+    SharePolicy, UserId,
 };
 
 use super::Step;
@@ -91,6 +92,8 @@ pub enum AdminIntent {
     SetChannelAudience(ChannelId, ChannelAudience),
     /// Droit de partager l'écran dans un canal vocal (F119).
     SetChannelShare(ChannelId, SharePolicy),
+    /// Mise en forme du chat d'un canal : activée ou désactivée (F199).
+    SetChannelFormatting(ChannelId, ChannelFormatting),
     /// Expulse un utilisateur, après confirmation.
     Kick(UserId),
     /// Ouvre le choix de la durée de bannissement d'un utilisateur.

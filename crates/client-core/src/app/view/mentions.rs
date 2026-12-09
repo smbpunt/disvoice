@@ -4,12 +4,13 @@
 //! message) : on ne met en évidence que les pseudos qu'il a retenus.
 
 use std::collections::HashMap;
+use std::ops::Range;
 
 use disvoice_protocol::{ChannelId, ChatMessage, EVERYONE_MENTION, MentionSet, UserId};
 
 use super::super::composer::Proposed;
 use super::super::intent::Intent;
-use super::{SuggestionView, TextSegment};
+use super::SuggestionView;
 use crate::state::ServerState;
 
 /// Pseudos connus du client dans un canal : utilisateurs en ligne et
@@ -29,61 +30,52 @@ pub(super) fn known_nicknames(state: &ServerState, channel: ChannelId) -> HashMa
     known
 }
 
-/// Texte d'un message découpé, les mentions retenues par le serveur à
-/// part ; un mentionné dont le pseudo est inconnu du client reste du texte.
-/// Avec `@tous`, le serveur ne donne pas la liste des mentionnés : seul
-/// `@tous` est mis en évidence, un `@pseudo` voisin reste du texte faute
-/// de savoir si le serveur l'a retenu.
-pub(super) fn message_segments(
+/// Pseudos des mentions retenues par le serveur, connus du client ; un
+/// mentionné dont le pseudo est inconnu reste du texte. Avec `@tous`, le
+/// serveur ne donne pas la liste des mentionnés : seul `@tous` est mis en
+/// évidence, un `@pseudo` voisin reste du texte faute de savoir si le
+/// serveur l'a retenu.
+pub(super) fn mentioned_names<'a>(
     message: &ChatMessage,
-    known: &HashMap<UserId, &str>,
-) -> Vec<TextSegment> {
-    let names: Vec<&str> = match &message.mentions {
+    known: &HashMap<UserId, &'a str>,
+) -> Vec<&'a str> {
+    match &message.mentions {
         MentionSet::Everyone => vec![EVERYONE_MENTION],
         MentionSet::Users { users } => users
             .as_slice()
             .iter()
             .filter_map(|user| known.get(user).copied())
             .collect(),
-    };
-    segments(message.body.as_str(), &names)
+    }
 }
 
-/// Découpe `body` : chaque `@nom` (en début de texte ou après un blanc,
-/// sans tenir compte de la casse, suivi de la fin du texte ou d'un
-/// caractère qui n'est ni lettre ni chiffre, le plus long nom l'emportant)
-/// devient un morceau mis en évidence.
-pub(super) fn segments(body: &str, names: &[&str]) -> Vec<TextSegment> {
+/// Plages de `text` (en octets) à mettre en évidence : chaque `@nom` en
+/// début de texte ou après un blanc (`previous` : caractère qui précède
+/// `text` sur sa ligne), sans tenir compte de la casse, suivi de la fin du
+/// texte ou d'un caractère qui n'est ni lettre ni chiffre, le plus long
+/// nom l'emportant.
+pub(super) fn mention_ranges(
+    text: &str,
+    names: &[&str],
+    previous: Option<char>,
+) -> Vec<Range<usize>> {
     let mut out = Vec::new();
-    let mut plain_from = 0;
     let mut cursor = 0;
-    let mut previous: Option<char> = None;
-    while let Some(character) = body[cursor..].chars().next() {
+    let mut previous = previous;
+    while let Some(character) = text[cursor..].chars().next() {
         let starts = character == '@' && previous.is_none_or(char::is_whitespace);
         let after = cursor + character.len_utf8();
-        let matched = starts.then(|| longest(&body[after..], names)).flatten();
+        let matched = starts.then(|| longest(&text[after..], names)).flatten();
         if let Some(length) = matched {
-            push(&mut out, &body[plain_from..cursor], false);
-            push(&mut out, &body[cursor..after + length], true);
+            out.push(cursor..after + length);
             cursor = after + length;
-            plain_from = cursor;
-            previous = body[..cursor].chars().next_back();
+            previous = text[..cursor].chars().next_back();
         } else {
             cursor = after;
             previous = Some(character);
         }
     }
-    push(&mut out, &body[plain_from..], false);
     out
-}
-
-fn push(out: &mut Vec<TextSegment>, text: &str, mention: bool) {
-    if !text.is_empty() {
-        out.push(TextSegment {
-            text: text.to_owned(),
-            mention,
-        });
-    }
 }
 
 /// Longueur, en octets de `rest`, du plus long nom par lequel il commence.
@@ -135,10 +127,10 @@ pub(super) fn suggestions(proposed: Option<Proposed<'_>>) -> Vec<SuggestionView>
 mod tests {
     use super::*;
 
-    fn shown(segments: &[TextSegment]) -> Vec<(&str, bool)> {
-        segments
-            .iter()
-            .map(|segment| (segment.text.as_str(), segment.mention))
+    fn shown<'a>(text: &'a str, names: &[&str]) -> Vec<&'a str> {
+        mention_ranges(text, names, None)
+            .into_iter()
+            .map(|range| &text[range])
             .collect()
     }
 
@@ -147,26 +139,19 @@ mod tests {
     fn mentions_are_cut_out_of_the_text() {
         let names = ["Jean Pierre", "jean", "bob"];
         assert_eq!(
-            shown(&segments("salut @jean pierre, et @Bob!", &names)),
-            [
-                ("salut ", false),
-                ("@jean pierre", true),
-                (", et ", false),
-                ("@Bob", true),
-                ("!", false)
-            ]
+            shown("salut @jean pierre, et @Bob!", &names),
+            ["@jean pierre", "@Bob"]
         );
         // Ni au milieu d'un mot, ni suivi d'une lettre, ni pour un inconnu.
-        assert_eq!(
-            shown(&segments("moi@bob @bobby @carol", &names)),
-            [("moi@bob @bobby @carol", false)]
-        );
-        assert_eq!(shown(&segments("@tous", &names)), [("@tous", false)]);
-        assert_eq!(
-            shown(&segments("@tous", &[EVERYONE_MENTION])),
-            [("@tous", true)]
-        );
-        assert!(segments("", &names).is_empty());
+        assert!(shown("moi@bob @bobby @carol", &names).is_empty());
+        assert!(shown("@tous", &names).is_empty());
+        assert_eq!(shown("@tous", &[EVERYONE_MENTION]), ["@tous"]);
+        assert!(shown("", &names).is_empty());
+        // Le caractère qui précède, venu d'un morceau voisin, compte.
+        assert!(mention_ranges("@bob", &names, Some('x')).is_empty());
+        assert_eq!(shown("@bob", &names), ["@bob"]);
+        let ranges = mention_ranges("@bob", &names, Some(' '));
+        assert_eq!((ranges.len(), ranges.first()), (1, Some(&(0..4))));
     }
 
     /// F113 : la liste montre chaque pseudo et le choisi.

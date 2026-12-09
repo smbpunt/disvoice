@@ -1,14 +1,16 @@
 //! Chat du canal affiché : messages avec auteur, date et heure (F31),
 //! marque « modifié » et droits (F33, F34), mentions mises en évidence et
 //! message qui me mentionne surligné (F112, F115), historique (F32), zone
-//! d'écriture (F30) et pseudos proposés (F113).
+//! d'écriture (F30) et pseudos proposés (F113) ; texte mis en forme, ou
+//! brut si le canal est sans mise en forme (F190 à F202).
 
 use std::collections::HashMap;
 
 use disvoice_protocol::{ChannelId, ChatMessage, MAX_MESSAGE_CHARS, Role, UserId};
 
-use super::super::model::{AppModel, Slot, candidates, mentions_me};
+use super::super::model::{AppModel, Place, Slot, candidates, mentions_me};
 use super::channels::kind;
+use super::rich::{Marks, RichText, rich_text};
 use super::{
     ChatCall, ChatView, ComposerView, FieldView, HistoryView, MessageView, field_view, mentions,
 };
@@ -30,6 +32,7 @@ pub(super) fn view(
         .iter()
         .find(|channel| channel.id == channel_id)?;
     let known = mentions::known_nicknames(state, channel_id);
+    let place = (slot.id, channel_id, channel.formatting);
     let history = if slot.loading.contains(&channel_id) {
         HistoryView::Loading
     } else if state.history_complete(channel_id) {
@@ -46,7 +49,7 @@ pub(super) fn view(
         messages: state
             .messages(channel_id)
             .into_iter()
-            .map(|message| message_view(model, state, message, &known))
+            .map(|message| message_view(model, state, message, &known, place))
             .collect(),
         composer: composer_view(model, slot, channel.name.as_str(), state, channel_id),
     })
@@ -57,6 +60,7 @@ fn message_view(
     state: &ServerState,
     message: &ChatMessage,
     known: &HashMap<UserId, &str>,
+    place: Place,
 ) -> MessageView {
     let own = message.author_id == state.user_id();
     MessageView {
@@ -64,7 +68,7 @@ fn message_view(
         author: message.author_nickname.to_string(),
         time: model.zone.format_in(message.created_at, model.lang()),
         body: message.body.to_string(),
-        segments: mentions::message_segments(message, known),
+        text: text(model, message, known, place),
         mentions_me: mentions_me(state, message),
         edited: message.edited_at.is_some(),
         own,
@@ -72,6 +76,29 @@ fn message_view(
         can_delete: own || state.role() == Role::Admin,
         editing: model.composer.editing() == Some(message.id),
     }
+}
+
+/// Texte d'un message prêt à dessiner, depuis son document gardé par le
+/// modèle. L'écran n'analyse rien : le moteur met les documents à jour
+/// avant chaque écran (`AppModel::sync_bodies`). Un message qu'il n'a pas
+/// vu reste vide, et les tests du moteur le voient.
+fn text(
+    model: &AppModel,
+    message: &ChatMessage,
+    known: &HashMap<UserId, &str>,
+    place: Place,
+) -> RichText {
+    let Some(kept) = model.bodies.shown(place, message.id, message.body.as_str()) else {
+        return RichText::default();
+    };
+    let names = mentions::mentioned_names(message, known);
+    let marks = Marks {
+        message: message.id,
+        names: &names,
+        revealed: kept.revealed,
+        raw_code: kept.raw_code,
+    };
+    rich_text(kept.document, &marks)
 }
 
 fn composer_view(

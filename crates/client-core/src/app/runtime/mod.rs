@@ -370,7 +370,10 @@ impl Engine {
         }
     }
 
-    fn publish_view(&self) {
+    /// Publie l'écran ; le texte des messages nouveaux ou modifiés du
+    /// canal affiché est analysé juste avant, une fois (F190, F200).
+    fn publish_view(&mut self) {
+        self.model.sync_bodies(&self.manager);
         let view = self.model.view(&self.manager);
         self.publish.send_if_modified(|current| {
             let changed = **current != view;

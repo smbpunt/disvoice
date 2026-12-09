@@ -16,6 +16,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod backdrop;
+mod chat_list;
 mod fonts;
 mod icons;
 mod intents;

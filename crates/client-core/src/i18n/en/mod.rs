@@ -16,6 +16,8 @@ pub(super) mod connection;
 pub(super) mod errors;
 #[cfg(feature = "share")]
 pub(super) mod format;
+#[cfg(feature = "share")]
+pub(super) mod formatting;
 pub(super) mod identity;
 pub(super) mod input;
 #[cfg(feature = "share")]

@@ -1,29 +1,43 @@
-//! Police de l'interface (F159) : Geist, publication 1.9.2 du dépôt
-//! https://github.com/vercel/geist-font (fichiers TTF en « Version 1.900 »
-//! dans leur table `name`), SIL Open Font License 1.1, texte dans
-//! `assets/fonts/OFL.txt`. Graisses 400, 500 et 600, celles qu'utilise le
-//! thème, embarquées dans le binaire par `include_bytes!` et données au
-//! système de texte de GPUI au lancement : rien n'est lu sur le disque ni
-//! téléchargé.
+//! Polices embarquées (F159, F190, F192) : Geist et Geist Mono,
+//! publication 1.9.2 du dépôt https://github.com/vercel/geist-font
+//! (fichiers TTF statiques), SIL Open Font License 1.1, texte dans
+//! `assets/fonts/OFL.txt`. Geist en graisses 400, 500 et 600, celles
+//! qu'utilise le thème, et en italique 400 (sans ce fichier, GPUI dessine
+//! l'italique droit) ; Geist Mono en 400, pour le code des messages.
+//! Embarquées dans le binaire par `include_bytes!` et données au système de
+//! texte de GPUI au lancement : rien n'est lu sur le disque ni téléchargé.
 
 use std::borrow::Cow;
 
 use gpui::App;
 
-/// Famille typographique des trois fichiers.
+/// Famille typographique de l'interface : graisses droites et italique.
 pub(crate) const FAMILY: &str = "Geist";
 
-/// Fichiers TTF statiques, une graisse chacun.
+/// Famille typographique du code des messages (F192).
+pub(crate) const MONO_FAMILY: &str = "Geist Mono";
+
+/// Fichiers TTF statiques de Geist droite, une graisse chacun.
 const FILES: [&[u8]; 3] = [
     include_bytes!("../assets/fonts/geist-regular.ttf"),
     include_bytes!("../assets/fonts/geist-medium.ttf"),
     include_bytes!("../assets/fonts/geist-semibold.ttf"),
 ];
 
+/// Geist italique, graisse 400 (F190).
+const ITALIC: &[u8] = include_bytes!("../assets/fonts/geist-italic.ttf");
+
+/// Geist Mono, graisse 400 (F192).
+const MONO: &[u8] = include_bytes!("../assets/fonts/geist-mono-regular.ttf");
+
 /// Donne les polices embarquées à GPUI. Refusées : l'interface garde la
 /// police du système, et le refus est journalisé.
 pub(crate) fn load(cx: &App) {
-    let fonts = FILES.iter().map(|bytes| Cow::Borrowed(*bytes)).collect();
+    let fonts = FILES
+        .iter()
+        .chain([&ITALIC, &MONO])
+        .map(|bytes| Cow::Borrowed(*bytes))
+        .collect();
     if let Err(error) = cx.text_system().add_fonts(fonts) {
         tracing::warn!("police Geist refusée, police du système à la place : {error:#}");
     }
@@ -89,5 +103,28 @@ mod tests {
             })
             .collect();
         assert_eq!(weights, [400, 500, 600]);
+    }
+
+    /// Famille typographique (nom 16, sinon nom 1) et graisse d'un fichier.
+    fn family_and_weight(bytes: &[u8]) -> (Option<String>, u16) {
+        assert_eq!(&bytes[..4], &[0, 1, 0, 0], "en-tête TrueType");
+        let family = name(bytes, 16).or_else(|| name(bytes, 1));
+        let os2 = table(bytes, b"OS/2").expect("table OS/2");
+        (family, read16(bytes, os2 + 4).expect("usWeightClass"))
+    }
+
+    /// F190, F192 : l'italique est Geist en 400, marquée italique
+    /// (`fsSelection`, bit 0, de la table `OS/2`) ; le code est Geist Mono
+    /// en 400, droite.
+    #[test]
+    fn italic_and_mono_files_are_the_expected_faces() {
+        let italic_bit = |bytes: &[u8]| {
+            let os2 = table(bytes, b"OS/2").expect("table OS/2");
+            read16(bytes, os2 + 62).expect("fsSelection") & 1 == 1
+        };
+        assert_eq!(family_and_weight(ITALIC), (Some(FAMILY.to_owned()), 400));
+        assert!(italic_bit(ITALIC));
+        assert_eq!(family_and_weight(MONO), (Some(MONO_FAMILY.to_owned()), 400));
+        assert!(!italic_bit(MONO));
     }
 }

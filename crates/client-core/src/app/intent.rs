@@ -252,6 +252,9 @@ pub enum Intent {
     /// Supprime un message : le sien, ou n'importe lequel pour un admin
     /// (F33, F34).
     DeleteMessage(MessageId),
+    /// Révèle un spoiler d'un message du canal affiché, par son rang dans
+    /// le message, chez moi seulement (F193).
+    RevealSpoiler(MessageId, usize),
     /// Alerte d'empreinte : faire confiance au nouveau certificat.
     TrustCertificate,
     /// Alerte d'empreinte : refuser le nouveau certificat.

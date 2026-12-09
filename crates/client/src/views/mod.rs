@@ -25,6 +25,7 @@ pub(crate) mod message;
 pub(crate) mod modals;
 pub(crate) mod moderation;
 pub(crate) mod participants;
+pub(crate) mod rich_text;
 pub(crate) mod servers;
 pub(crate) mod settings;
 pub(crate) mod share_picker;
@@ -44,7 +45,7 @@ use std::path::Path;
 
 use disvoice_client_core::app::Field;
 use disvoice_client_core::i18n::Lang;
-use gpui::{AnyElement, Entity, IntoElement as _, ScrollHandle};
+use gpui::{AnyElement, Entity, IntoElement as _, ListState};
 
 use crate::intents::Intents;
 use crate::text_input::TextInput;
@@ -59,7 +60,8 @@ pub(crate) struct Ctx<'a> {
     pub(crate) lang: Lang,
     pub(crate) intents: &'a Intents,
     pub(crate) inputs: &'a [Entity<TextInput>],
-    pub(crate) messages_scroll: &'a ScrollHandle,
+    /// Liste virtualisée du fil des messages, tenue par la racine.
+    pub(crate) chat_list: &'a ListState,
     /// Fichier des journaux, ouvert par « Ouvrir le fichier » de la vue
     /// des journaux (F64, F149) ; le moteur relit le même.
     pub(crate) log_file: &'a Path,

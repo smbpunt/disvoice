@@ -1,20 +1,18 @@
 //! Vue racine : reçoit les écrans publiés par le moteur, les dessine, et
-//! tient les champs de saisie et le défilement des messages.
+//! tient les champs de saisie et la liste du fil des messages.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use disvoice_client_core::ServerId;
-use disvoice_client_core::app::{
-    AppHandle, AppView, ChannelId, Field, Intent, MainView, MessageId,
-};
+use disvoice_client_core::app::{AppHandle, AppView, Field, Intent, MainView};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AppContext as _, Context, Entity, FocusHandle, Focusable as _, InteractiveElement as _,
-    IntoElement, KeyDownEvent, ModifiersChangedEvent, ParentElement as _, Render, ScrollHandle,
-    Styled as _, Subscription, Task, Window, div, px,
+    IntoElement, KeyDownEvent, ModifiersChangedEvent, ParentElement as _, Render, Styled as _,
+    Subscription, Task, Window, div,
 };
 
+use crate::chat_list::ChatList;
 use crate::intents::Intents;
 use crate::keys::Cancel;
 use crate::text_input::{InputEvent, TextInput};
@@ -22,19 +20,14 @@ use crate::theme;
 use crate::views::viewer::VideoSlot;
 use crate::views::{self, Ctx};
 
-/// Distance au bas de la liste des messages, en points, sous laquelle un
-/// nouveau message la fait défiler.
-const FOLLOW_MARGIN: f32 = 48.;
-
 /// Fenêtre de l'application.
 pub(crate) struct Root {
     view: Arc<AppView>,
     intents: Intents,
     inputs: Vec<Entity<TextInput>>,
     focus: FocusHandle,
-    messages_scroll: ScrollHandle,
-    /// Canal affiché et son dernier message, pour suivre les nouveaux.
-    anchor: Option<Anchor>,
+    /// Fil des messages du chat affiché.
+    chat_list: ChatList,
     /// Focus à donner au prochain dessin : un champ, ou la fenêtre
     /// elle-même quand l'écran n'a pas de champ à activer (les frappes ne
     /// doivent pas aller à un champ caché). Le modèle le décide, Tab
@@ -83,8 +76,7 @@ impl Root {
             intents,
             inputs,
             focus,
-            messages_scroll: ScrollHandle::new(),
-            anchor: None,
+            chat_list: ChatList::new(),
             pending_focus: Some(first.focus),
             log_file,
             video_slot,
@@ -133,28 +125,12 @@ impl Root {
                 }
             });
         }
-        self.follow_new_messages(&view);
+        self.chat_list.follow(&view);
         // Thème décidé par le modèle (F161, F162), appliqué à toutes les
         // fenêtres.
         theme::apply(view.appearance, cx);
         self.view = view;
         cx.notify();
-    }
-
-    /// Fait défiler vers le bas quand un autre canal s'affiche, ou quand un
-    /// message arrive alors que l'on est déjà en bas de la liste.
-    fn follow_new_messages(&mut self, view: &AppView) {
-        let anchor = anchor(view);
-        let switched = anchor.map(|a| (a.0, a.1)) != self.anchor.map(|a| (a.0, a.1));
-        if switched || (anchor != self.anchor && self.at_bottom()) {
-            self.messages_scroll.scroll_to_bottom();
-        }
-        self.anchor = anchor;
-    }
-
-    fn at_bottom(&self) -> bool {
-        let below = self.messages_scroll.max_offset().height + self.messages_scroll.offset().y;
-        below <= px(FOLLOW_MARGIN)
     }
 
     fn input(&self, field: Field, cx: &gpui::App) -> Option<&Entity<TextInput>> {
@@ -184,7 +160,7 @@ impl Render for Root {
             lang: view.lang,
             intents: &self.intents,
             inputs: &self.inputs,
-            messages_scroll: &self.messages_scroll,
+            chat_list: self.chat_list.state(),
             log_file: &self.log_file,
             video_slot: &self.video_slot,
         };
@@ -269,16 +245,4 @@ fn panels(view: &AppView, ctx: &Ctx, cx: &gpui::App) -> gpui::Div {
                 .then(|| views::call_bar::render(view, ctx))
                 .flatten(),
         )
-}
-
-/// Serveur, canal et dernier message affichés.
-type Anchor = (ServerId, ChannelId, Option<MessageId>);
-
-fn anchor(view: &AppView) -> Option<Anchor> {
-    let MainView::Server(server) = &view.main else {
-        return None;
-    };
-    let chat = server.chat()?;
-    let last = chat.messages.last().map(|message| message.id);
-    Some((server.id, chat.id, last))
 }

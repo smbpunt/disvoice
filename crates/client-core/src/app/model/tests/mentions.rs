@@ -10,7 +10,7 @@ use disvoice_protocol::{
 use super::{ANNONCES, BOB, DISCUSSION, Harness, ME, message, user};
 use crate::app::command::Command;
 use crate::app::intent::{Field, Intent};
-use crate::app::view::{ComposerView, MessageView};
+use crate::app::view::{ComposerView, Look, MessageView};
 use crate::audio::CueKind;
 use crate::servers::ServerId;
 
@@ -195,8 +195,9 @@ fn shown_message(harness: &Harness, id: u64) -> MessageView {
         .cloned()
         .expect("chat affiché")
         .messages
-        .into_iter()
+        .iter()
         .find(|message| message.id.get() == id)
+        .cloned()
         .expect("message affiché")
 }
 
@@ -216,15 +217,16 @@ fn a_message_that_mentions_me_is_highlighted() {
     let mine = shown_message(&harness, 20);
     assert!(mine.mentions_me);
     let parts: Vec<(&str, bool)> = mine
-        .segments
-        .iter()
-        .map(|segment| (segment.text.as_str(), segment.mention))
+        .text
+        .runs()
+        .map(|run| (run.text.as_str(), matches!(run.look, Look::Mention(_))))
         .collect();
     assert_eq!(parts, [("coucou ", false), ("@alice", true), (" !", false)]);
     let other = shown_message(&harness, 21);
     assert!(!other.mentions_me);
-    assert!(other.segments[0].mention);
-    assert_eq!(other.segments[0].text, "@Jean Pierre");
+    let first = other.text.runs().next().expect("premier morceau");
+    assert!(matches!(first.look, Look::Mention(_)));
+    assert_eq!(first.text, "@Jean Pierre");
 }
 
 /// F115 : la pastille de mention, sur le canal et sur le serveur, est

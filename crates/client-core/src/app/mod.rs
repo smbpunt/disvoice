@@ -83,13 +83,14 @@ pub use view::{
     PickerView, PushToTalkView, RemoveServerView, RoleChange, SendingView, ServerItem,
     ServerMenuItem, ServerView, SettingsView, ShareButtonView, ShareItemView, ShareStage,
     ShareView, ShortcutRowView, ShortcutsView, SliderView, SourceItemView, StatusTone,
-    SuggestionView, TextSegment, TokenView, UserCardView, ViewerView, VoiceBarView, VoiceIcon,
-    VoiceLinkView,
+    SuggestionView, TokenView, UserCardView, ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView,
 };
 /// Accueil (F167 à F171).
 pub use view::{
     BusyHomeView, CalmHomeView, CardVoiceView, FigureView, HomeFigure, HomePage, LiveRoomView,
     MentionEntryView, MentionMessageView, ServerChipView,
 };
+/// Texte d'un message mis en forme (F190 à F202).
+pub use view::{Emphasis, Look, NumberedLine, RichBlock, RichLine, RichText, Run};
 pub use view::{FolderView, LibraryCard, LibraryView, RenamingView};
 pub use viewer_window::{Screen, ScreenRect, WindowPlacement, viewer_window_placement};
