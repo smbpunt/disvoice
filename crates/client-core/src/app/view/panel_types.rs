@@ -231,6 +231,8 @@ pub struct AdminChannelView {
     pub history: ChannelSettingView,
     /// Accès : tous ou réservé aux admins (F73).
     pub audience: ChannelSettingView,
+    /// Mise en forme du chat : activée ou désactivée (F199).
+    pub formatting: ChannelSettingView,
     /// Droit de partager l'écran d'un canal vocal (F119).
     pub share: Option<ChannelSettingView>,
     /// En cours de renommage.
@@ -247,7 +249,8 @@ pub struct ChannelSettingView {
     /// Valeur actuelle en toutes lettres.
     pub label: String,
     /// La valeur diffère de celle par défaut (historique complet, canal
-    /// réservé, partage restreint) : à mettre en évidence.
+    /// réservé, partage restreint, mise en forme désactivée) : à mettre en
+    /// évidence.
     pub highlighted: bool,
     /// Action d'un clic : passer à l'autre valeur (à la suivante pour le
     /// droit de partager).

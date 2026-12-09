@@ -11,6 +11,7 @@
 mod about;
 mod admin;
 mod alerts;
+mod bodies;
 mod chat;
 mod events;
 mod home;
@@ -27,12 +28,13 @@ pub(crate) mod share;
 mod share_events;
 pub(crate) mod share_viewer;
 mod shortcuts;
+mod slot;
 mod voice;
 
 #[cfg(test)]
 mod tests;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 use disvoice_protocol::{ChannelId, SpeakingState};
@@ -53,51 +55,19 @@ use super::time::TimeZoneChoice;
 use crate::audio::{InputError, Level, MicTestAction, MicTestPhase, NoiseStatus};
 use crate::connection::ConnectRequest;
 use crate::i18n::{Lang, Translated};
-use crate::server_list::{SavedServer, ServerList};
-use crate::servers::{ConnectionStatus, ServerId, VoiceStatus};
+use crate::server_list::ServerList;
+use crate::servers::{ServerId, VoiceStatus};
+pub(crate) use bodies::Place;
+#[cfg(test)]
+pub(crate) use bodies::analyse;
 pub(crate) use mentions::{candidates, mentions_me};
 pub(crate) use moderation::can_moderate;
 pub(crate) use navigation::{Pane, Screen};
 use settings::Grip;
 pub(crate) use share::{Outgoing, PickerStage, ShareEvent, ShareModel, Watching};
 pub(crate) use shortcuts::WatchRequest;
+pub(crate) use slot::Slot;
 pub(crate) use voice::{AudioPlan, server_muted};
-
-/// Serveur ajouté et ce que l'interface en retient.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Slot {
-    pub(crate) id: ServerId,
-    pub(crate) saved: SavedServer,
-    pub(crate) status: ConnectionStatus,
-    /// Canal affiché sur ce serveur.
-    pub(crate) channel: Option<ChannelId>,
-    /// Chat ou vue d'appel, quand ce canal est le vocal où l'on est (F184).
-    pub(crate) pane: Pane,
-    /// Canaux dont la première page d'historique a été demandée depuis la
-    /// dernière synchronisation.
-    fetched: HashSet<ChannelId>,
-    /// Canaux dont une page d'historique est attendue.
-    pub(crate) loading: HashSet<ChannelId>,
-}
-
-impl Slot {
-    /// Connecté et synchronisé : requêtes possibles.
-    pub(crate) fn is_online(&self) -> bool {
-        self.status == ConnectionStatus::Connected
-    }
-
-    fn new(id: ServerId, saved: SavedServer, status: ConnectionStatus) -> Self {
-        Self {
-            id,
-            saved,
-            status,
-            channel: None,
-            pane: Pane::Chat,
-            fetched: HashSet::new(),
-            loading: HashSet::new(),
-        }
-    }
-}
 
 /// État de l'interface.
 #[derive(Debug, Clone)]
@@ -170,6 +140,9 @@ pub(crate) struct AppModel {
     pub(crate) home: home::HomeMemory,
     /// Rangement de « Vos serveurs » et ce que l'onglet a en cours (F173).
     pub(crate) shelf: library::Shelf,
+    /// Texte analysé des messages du canal affiché et spoilers révélés
+    /// (F190 à F194, F200).
+    pub(crate) bodies: bodies::Bodies,
 }
 
 impl AppModel {
@@ -210,6 +183,7 @@ impl AppModel {
             system_appearance: Appearance::Dark,
             home: home::HomeMemory::default(),
             shelf: library::Shelf::default(),
+            bodies: bodies::Bodies::default(),
         }
     }
 
@@ -303,6 +277,7 @@ impl AppModel {
             Intent::SendDraft => self.send_draft(states),
             Intent::StartEdit(id) => self.start_edit(id, states),
             Intent::DeleteMessage(id) => self.delete_message(id, states),
+            Intent::RevealSpoiler(id, spoiler) => self.reveal_spoiler(id, spoiler, states),
             Intent::TrustCertificate => self.trust_certificate(),
             Intent::RejectCertificate => self.reject_certificate(),
             Intent::DismissNotice => self.dismiss_notice(),

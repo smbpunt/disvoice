@@ -1,14 +1,16 @@
-//! Menu d'administration à l'écran (F13, F26, F40, F41, F57, F73, F119) :
+//! Menu d'administration à l'écran (F13, F26, F40, F41, F57, F73, F119,
+//! F199) :
 //! catégories et canaux avec ce qu'on peut en faire, membres en ligne, nom
 //! et mot de passe du serveur.
 
 use disvoice_protocol::{
-    ChannelAudience, ChannelInfo, ChannelKind, HistoryMode, Role, SharePolicy,
+    ChannelAudience, ChannelFormatting, ChannelInfo, ChannelKind, HistoryMode, Role, SharePolicy,
 };
 
 use super::super::intent::{AdminIntent, AdminTarget, BanChoice, Step};
 use super::super::panels::admin::{
-    AdminPanel, BanDraft, Pending, moved, next_share, other_audience, other_history, step_bitrate,
+    AdminPanel, BanDraft, Pending, moved, next_share, other_audience, other_formatting,
+    other_history, step_bitrate,
 };
 use super::super::states::ServerStates;
 use super::panel_types::{
@@ -16,7 +18,7 @@ use super::panel_types::{
     ChannelSettingView, ParentOption, RoleChange,
 };
 use super::{channels, field_view, voice};
-use crate::i18n::{AdminLabel, AdminText, Lang, ServersLabel, VoiceText};
+use crate::i18n::{AdminLabel, AdminText, FormattingLabel, Lang, ServersLabel, VoiceText};
 use crate::state::ServerState;
 
 pub(super) fn view(panel: &AdminPanel, states: &dyn ServerStates, lang: Lang) -> Option<AdminView> {
@@ -141,6 +143,7 @@ fn channel_view(
         can_faster: bitrate.and_then(|b| step_bitrate(b, Step::Up)).is_some(),
         history: history_setting(channel, lang),
         audience: audience_setting(channel, lang),
+        formatting: formatting_setting(channel, lang),
         share: share.map(|share| share_setting(channel, share, lang)),
         renaming: renaming == Some(AdminTarget::Channel(channel.id)),
         can_up: moved(index, siblings.len(), Step::Down).is_some(),
@@ -167,6 +170,17 @@ fn audience_setting(channel: &ChannelInfo, lang: Lang) -> ChannelSettingView {
             .to_owned(),
         highlighted: channel.audience != ChannelAudience::default(),
         action: AdminIntent::SetChannelAudience(channel.id, other_audience(channel.audience)),
+    }
+}
+
+/// Mise en forme du chat d'un canal, texte ou vocal (F199).
+fn formatting_setting(channel: &ChannelInfo, lang: Lang) -> ChannelSettingView {
+    ChannelSettingView {
+        label: FormattingLabel::Setting(channel.formatting)
+            .text(lang)
+            .to_owned(),
+        highlighted: channel.formatting != ChannelFormatting::default(),
+        action: AdminIntent::SetChannelFormatting(channel.id, other_formatting(channel.formatting)),
     }
 }
 

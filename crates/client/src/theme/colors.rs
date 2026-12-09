@@ -78,6 +78,14 @@ pub(crate) struct Colors {
     pub(crate) mention_ink: Hsla,
     /// Fond d'un message qui me mentionne (F115).
     pub(crate) mentioned: Hsla,
+    /// Fond du code d'un message, en ligne ou en bloc (F192).
+    pub(crate) code: Hsla,
+    /// Lien d'un message (F201), souligné.
+    pub(crate) link: Hsla,
+    /// Spoiler masqué (F193) : fond et cache, de la même couleur.
+    pub(crate) spoiler: Hsla,
+    /// Fond d'un spoiler révélé.
+    pub(crate) spoiler_open: Hsla,
     /// En ligne, connecté (pastille).
     pub(crate) online: Hsla,
     /// Texte « en vocal », « connecté ».
@@ -178,6 +186,10 @@ impl Colors {
             mention_chip: hex(0xDDE3F8),
             mention_ink: hex(0x2E3C82),
             mentioned: alpha(0xE2552F, 0.08),
+            code: ink(0.06),
+            link: hex(0xB23A17),
+            spoiler: hex(0xC9CBD3),
+            spoiler_open: ink(0.07),
             online: hex(0x2E9E6B),
             online_text: hex(0x1C6B49),
             pending: hex(0xC98A1B),
@@ -231,6 +243,10 @@ impl Colors {
             mention_chip: hex(0x232C52),
             mention_ink: hex(0xB7C3F5),
             mentioned: alpha(0xE2552F, 0.14),
+            code: light(0.08),
+            link: hex(0xF08A68),
+            spoiler: hex(0x3A3D4A),
+            spoiler_open: light(0.08),
             online: hex(0x2E9E6B),
             online_text: hex(0x7FD3A8),
             pending: hex(0xD9A23A),

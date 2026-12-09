@@ -13,7 +13,7 @@ use disvoice_server::{Config, RunningServer, ServerOptions, start};
 use super::admin::{member_id, redeem};
 use super::{Client, channel, shown};
 use crate::app::intent::{Field, Intent, Moderation};
-use crate::app::view::{AppView, ModalView, ModerationView};
+use crate::app::view::{AppView, Look, ModalView, ModerationView};
 use crate::audio::fake_device::FakeStream;
 
 /// Serveur avec un canal texte et deux canaux vocaux.
@@ -80,9 +80,9 @@ fn mention_seen(view: &AppView) -> bool {
             chat.messages.iter().any(|message| {
                 message.mentions_me
                     && message
-                        .segments
-                        .iter()
-                        .any(|segment| segment.mention && segment.text == "@bob")
+                        .text
+                        .runs()
+                        .any(|run| matches!(run.look, Look::Mention(_)) && run.text == "@bob")
             })
         })
 }

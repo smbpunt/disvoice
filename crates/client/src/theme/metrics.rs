@@ -238,6 +238,9 @@ pub(crate) struct Fonts {
     pub(crate) ui: &'static str,
     /// Chasse fixe (empreintes, journaux), celle du système.
     pub(crate) mono: &'static str,
+    /// Code des messages (F192) : Geist Mono, embarquée. L'italique des
+    /// messages est celui de Geist (`ui`), embarqué aussi.
+    pub(crate) code: &'static str,
 }
 
 impl TextSizes {
@@ -378,6 +381,7 @@ impl Fonts {
         Self {
             ui: crate::fonts::FAMILY,
             mono: MONO,
+            code: crate::fonts::MONO_FAMILY,
         }
     }
 }

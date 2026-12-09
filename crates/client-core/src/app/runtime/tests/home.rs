@@ -63,14 +63,7 @@ async fn post(alice: &mut Client, body: &str) {
                 .and_then(|server| server.chat())
                 .is_some_and(|chat| {
                     chat.composer.draft.text.is_empty()
-                        && chat.messages.iter().any(|message| {
-                            message
-                                .segments
-                                .iter()
-                                .map(|s| s.text.as_str())
-                                .collect::<String>()
-                                == body
-                        })
+                        && chat.messages.iter().any(|message| message.body == body)
                 })
         })
         .await;

@@ -44,13 +44,15 @@ const WIDGETS: [&str; 7] = [
 
 /// Noms propres, unités, niveaux du format des journaux et textes jamais
 /// affichés, tels quels dans toutes les langues.
-pub const NAMES: [&str; 19] = [
+pub const NAMES: [&str; 20] = [
     // Nom de l'application et sa licence (F147).
     "Disvoice",
     "AGPL-3.0-or-later",
-    // Polices du thème (F159) : celle de l'interface, embarquée, et celle
-    // à chasse fixe de chaque système (`theme/metrics.rs`).
+    // Polices du thème (F159, F192) : celles de l'interface et du code des
+    // messages, embarquées, et celle à chasse fixe de chaque système
+    // (`theme/metrics.rs`).
     "Geist",
+    "Geist Mono",
     "Menlo",
     "Consolas",
     "DejaVu Sans Mono",

@@ -1940,6 +1940,7 @@ dependencies = [
  "deep_filter",
  "disvoice-protocol",
  "disvoice-server",
+ "disvoice-text",
  "ed25519-dalek",
  "futures-util",
  "getrandom 0.4.3",

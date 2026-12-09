@@ -26,6 +26,8 @@ mod en;
 mod errors;
 #[cfg(feature = "share")]
 mod format;
+#[cfg(feature = "share")]
+mod formatting;
 mod fr;
 mod identity;
 mod input;
@@ -63,6 +65,8 @@ pub(crate) use errors::ErrorText;
 pub use format::FormatText;
 #[cfg(feature = "share")]
 pub(crate) use format::percent;
+#[cfg(feature = "share")]
+pub use formatting::FormattingLabel;
 pub use identity::{IdentityLabel, IdentityText};
 pub use input::{InputLabel, InputText, NamedKey};
 #[cfg(feature = "share")]

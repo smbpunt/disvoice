@@ -142,6 +142,13 @@ fn apply(form: Form<'_>, action: AdminIntent, state: &ServerState) -> Option<Req
             ClientMessage::SetChannelShare { channel_id, share },
             AdminAction::SharePolicy,
         )),
+        AdminIntent::SetChannelFormatting(channel_id, formatting) => Some((
+            ClientMessage::SetChannelFormatting {
+                channel_id,
+                formatting,
+            },
+            AdminAction::Formatting,
+        )),
         AdminIntent::ConfirmBan => ban(form),
         AdminIntent::SetRole(user_id, role) => Some((
             ClientMessage::SetRole { user_id, role },
@@ -196,6 +203,7 @@ fn prepare(
         | AdminIntent::SetChannelHistory(..)
         | AdminIntent::SetChannelAudience(..)
         | AdminIntent::SetChannelShare(..)
+        | AdminIntent::SetChannelFormatting(..)
         | AdminIntent::ConfirmBan
         | AdminIntent::SetRole(..)
         | AdminIntent::RenameServer

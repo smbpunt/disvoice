@@ -3,6 +3,7 @@
 use disvoice_protocol::{ChannelAudience, HistoryMode, Role, ServerAccess, SharePolicy};
 
 use crate::app::BanChoice;
+use crate::i18n::FormattingLabel;
 use crate::i18n::admin::{AdminAction, AdminLabel, AdminText};
 
 pub(crate) fn label(label: AdminLabel) -> &'static str {
@@ -54,6 +55,7 @@ fn action_label(action: AdminAction) -> &'static str {
         AdminAction::Bitrate => "Débit du canal",
         AdminAction::History => "Historique du canal",
         AdminAction::Audience => "Accès au canal",
+        AdminAction::Formatting => super::formatting::label(FormattingLabel::Request),
         AdminAction::SharePolicy => "Droit de partager l'écran",
         AdminAction::SetRole => "Changement de rôle",
         AdminAction::RemovePassword => "Suppression du mot de passe",

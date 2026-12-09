@@ -18,6 +18,8 @@ pub enum AdminAction {
     Audience,
     /// Droit de partager l'écran (F119).
     SharePolicy,
+    /// Mise en forme d'un canal (F199).
+    Formatting,
     /// Changement de rôle.
     SetRole,
     /// Suppression du mot de passe du serveur.

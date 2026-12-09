@@ -114,6 +114,15 @@ fn surface_checks(c: &Colors, background: Rgba, panel: Rgba) -> Vec<Check> {
         ("faint / panel", c.faint, panel, SOFT),
         ("text / selected", c.text, over(c.selected, panel), BODY),
         ("text / mentioned", c.text, over(c.mentioned, panel), BODY),
+        ("body / code", c.body, over(c.code, panel), BODY),
+        (
+            "body / spoiler_open",
+            c.body,
+            over(c.spoiler_open, panel),
+            BODY,
+        ),
+        ("link / panel", c.link, panel, SOFT),
+        ("link / mentioned", c.link, over(c.mentioned, panel), SOFT),
     ];
     checks
         .extend(named.map(|(name, text, below, minimum)| (name.to_owned(), text, below, minimum)));

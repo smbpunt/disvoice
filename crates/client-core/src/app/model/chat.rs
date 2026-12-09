@@ -1,6 +1,7 @@
 //! Canaux et chat : canal affiché (F06, F11), historique par pages de 50
 //! en remontant (F32), envoi, modification et suppression (F30, F33, F34),
-//! marquage comme lu (F35).
+//! marquage comme lu (F35), texte analysé gardé et spoilers révélés
+//! (F190 à F194, F200).
 
 use disvoice_protocol::{ChannelId, ChannelKind, ClientMessage, HistoryAnchor, MessageId, Role};
 
@@ -184,6 +185,41 @@ impl AppModel {
             message: ClientMessage::DeleteMessage { message_id: id },
             purpose: Purpose::Delete,
         }]
+    }
+
+    /// Garde le texte analysé des messages chargés du canal affiché (F190
+    /// à F194, F200) : appelé avant chaque écran publié, il n'analyse que
+    /// les messages nouveaux ou modifiés, ou tous si le canal affiché ou
+    /// son réglage de mise en forme a changé (F199, bascule à chaud).
+    pub(crate) fn sync_bodies(&mut self, states: &dyn ServerStates) {
+        let Some((server, channel)) = self.current() else {
+            return;
+        };
+        let Some(state) = states.state(server) else {
+            return;
+        };
+        let Some(info) = state.channels().iter().find(|info| info.id == channel) else {
+            return;
+        };
+        let messages = state.messages(channel);
+        self.bodies.sync(
+            (server, channel, info.formatting),
+            messages
+                .iter()
+                .map(|message| (message.id, message.body.as_str())),
+        );
+    }
+
+    /// Révèle un spoiler d'un message du canal affiché (F193).
+    pub(super) fn reveal_spoiler(
+        &mut self,
+        id: MessageId,
+        spoiler: usize,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        self.sync_bodies(states);
+        self.bodies.reveal(id, spoiler);
+        Vec::new()
     }
 
     /// Une requête a échoué : on l'explique, et le brouillon d'un message
