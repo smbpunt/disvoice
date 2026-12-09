@@ -123,7 +123,7 @@ impl AppModel {
     fn remember_channel(&mut self, id: ServerId, channel: ChannelId, states: &dyn ServerStates) {
         let exists = states
             .state(id)
-            .is_some_and(|state| state.channels().iter().any(|known| known.id == channel));
+            .is_some_and(|state| state.has_channel(channel));
         if let Some(slot) = self.slot_mut(id).filter(|_| exists) {
             slot.show(channel, Pane::Chat);
         }

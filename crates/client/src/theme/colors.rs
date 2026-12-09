@@ -78,6 +78,9 @@ pub(crate) struct Colors {
     pub(crate) mention_ink: Hsla,
     /// Fond d'un message qui me mentionne (F115).
     pub(crate) mentioned: Hsla,
+    /// Fond du message visé par un saut (F214), jusqu'au saut suivant ou
+    /// au retour aux derniers messages.
+    pub(crate) target: Hsla,
     /// Fond du code d'un message, en ligne ou en bloc (F192).
     pub(crate) code: Hsla,
     /// Lien d'un message (F201), souligné.
@@ -186,6 +189,7 @@ impl Colors {
             mention_chip: hex(0xDDE3F8),
             mention_ink: hex(0x2E3C82),
             mentioned: alpha(0xE2552F, 0.08),
+            target: alpha(0x2E3C82, 0.1),
             code: ink(0.06),
             link: hex(0xB23A17),
             spoiler: hex(0xC9CBD3),
@@ -243,6 +247,7 @@ impl Colors {
             mention_chip: hex(0x232C52),
             mention_ink: hex(0xB7C3F5),
             mentioned: alpha(0xE2552F, 0.14),
+            target: alpha(0xB7C3F5, 0.14),
             code: light(0.08),
             link: hex(0xF08A68),
             spoiler: hex(0x3A3D4A),

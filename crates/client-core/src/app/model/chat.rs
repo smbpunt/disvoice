@@ -12,6 +12,7 @@ use disvoice_protocol::{
 use super::super::command::{Command, Purpose};
 use super::super::composer::{FormatButton, Outgoing};
 use super::super::states::ServerStates;
+use super::jump::fetch;
 use super::{AppModel, Pane, Slot};
 use crate::i18n::{ChatText, ConnectionText, Translated};
 use crate::servers::{RequestError, ServerId};
@@ -30,7 +31,7 @@ impl AppModel {
         };
         let exists = states
             .state(server)
-            .is_some_and(|state| state.channels().iter().any(|known| known.id == channel));
+            .is_some_and(|state| state.has_channel(channel));
         let Some(slot) = self.slot_mut(server) else {
             return Vec::new();
         };
@@ -86,9 +87,9 @@ impl AppModel {
         let mut commands = Vec::new();
         if slot.fetched.insert(channel) && !state.history_complete(channel) {
             slot.loading.insert(channel);
-            commands.push(fetch(server, channel, state));
+            commands.push(fetch_older(server, channel, state));
         }
-        if !hidden {
+        if !hidden && self.sees_latest(server, channel, state) {
             commands.extend(mark_read(server, channel, state));
         }
         commands
@@ -102,16 +103,18 @@ impl AppModel {
         let Some(state) = states.state(server) else {
             return Vec::new();
         };
+        // Pendant un saut, la page attendue est celle du saut (F214).
+        let jumping = self.thread.awaiting().is_some();
         let Some(slot) = self.slot_mut(server) else {
             return Vec::new();
         };
-        let busy = slot.loading.contains(&channel) || state.history_complete(channel);
+        let busy = jumping || slot.loading.contains(&channel) || state.history_complete(channel);
         if busy || !slot.is_online() {
             return Vec::new();
         }
         slot.loading.insert(channel);
         slot.fetched.insert(channel);
-        vec![fetch(server, channel, state)]
+        vec![fetch_older(server, channel, state)]
     }
 
     pub(super) fn send_draft(&mut self, states: &dyn ServerStates) -> Vec<Command> {
@@ -138,11 +141,19 @@ impl AppModel {
                 Purpose::Edit,
             ),
         };
-        vec![Command::Request {
+        let sending = matches!(purpose, Purpose::Send(_));
+        let mut commands = vec![Command::Request {
             server,
             message,
             purpose,
-        }]
+        }];
+        // Envoyer un message ramène au bas du fil (F214) ; le serveur
+        // traite l'envoi avant la page des derniers messages, qui le
+        // contient donc.
+        if sending {
+            commands.extend(self.return_to_latest(server, channel, states));
+        }
+        commands
     }
 
     /// Modifier un de ses messages du canal affiché (F33).
@@ -267,6 +278,8 @@ impl AppModel {
                 tracing::debug!("début ou fin de parole non annoncé : {error}");
                 return;
             }
+            // Saut refusé : passé par `jump_refused`.
+            Purpose::Jump(..) => return,
             Purpose::Admin(action) => return self.admin_failed(action, error),
             Purpose::Token => return self.token_failed(error),
             Purpose::Send(body) => {
@@ -290,18 +303,11 @@ impl AppModel {
     }
 }
 
-/// Demande la page d'historique antérieure au plus ancien message chargé
-/// (ancres `latest` et `before` seulement, comme en V1.4 : le saut est T65).
-fn fetch(server: ServerId, channel: ChannelId, state: &ServerState) -> Command {
+/// Demande la page d'historique antérieure au plus ancien message chargé,
+/// ou les derniers messages s'il n'y en a aucun (F32).
+fn fetch_older(server: ServerId, channel: ChannelId, state: &ServerState) -> Command {
     let anchor = HistoryAnchor::older_than(state.oldest_loaded(channel));
-    Command::Request {
-        server,
-        message: ClientMessage::FetchHistory {
-            channel_id: channel,
-            anchor,
-        },
-        purpose: Purpose::History(channel),
-    }
+    fetch(server, channel, anchor)
 }
 
 /// Marque le canal lu jusqu'au dernier message chargé, s'il a des non-lus.

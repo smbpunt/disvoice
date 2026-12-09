@@ -11,7 +11,7 @@ use disvoice_protocol::{
 
 use super::{ANNONCES, BOB, DISCUSSION, Harness, ME, channel, message, message_id};
 use crate::app::FormatButton;
-use crate::app::command::{Command, Purpose};
+use crate::app::command::Command;
 use crate::app::intent::{AdminIntent, Field, Intent};
 use crate::app::view::{ComposerView, Look, MessageView, RichBlock, RichText};
 use crate::servers::ServerId;
@@ -69,15 +69,9 @@ fn set_formatting(harness: &mut Harness, formatting: ChannelFormatting) -> Vec<C
 
 /// Effets qui redemandent l'historique d'un canal.
 fn reloads(commands: &[Command]) -> bool {
-    commands.iter().any(|command| {
-        matches!(
-            command,
-            Command::Request {
-                purpose: Purpose::History(_),
-                ..
-            }
-        )
-    })
+    commands
+        .iter()
+        .any(|command| matches!(command, Command::FetchHistory { .. }))
 }
 
 fn looks(text: &RichText) -> Vec<&Look> {

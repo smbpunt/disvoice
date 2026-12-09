@@ -1,17 +1,20 @@
 //! Messages connus et non-lus d'un canal (F32, F33, F35), mentions
-//! `@pseudo` et `@tous` comptées à part (F152), en logique pure.
+//! `@pseudo` et `@tous` comptées à part (F152), en logique pure. Les
+//! messages chargés forment une seule fenêtre ([`MessageWindow`], F214).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, HistoryState, MentionSet, MessageId, UnreadCount, UserId,
+    ChannelId, ChatMessage, HistoryAnchor, HistoryState, MentionSet, MessageId, UnreadCount, UserId,
 };
+
+use super::window::{MessageWindow, Page, WindowPlace};
 
 /// Chat d'un canal tel que le client le connaît.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct ChannelChat {
-    /// Messages chargés, par identifiant croissant.
-    messages: BTreeMap<MessageId, ChatMessage>,
+    /// Messages chargés.
+    window: MessageWindow,
     /// Non-lus annoncés par `welcome`, antérieurs à la session.
     unread_before_session: u64,
     /// Parmi eux, ceux qui mentionnent l'utilisateur par `@pseudo` (F115).
@@ -24,8 +27,9 @@ pub(crate) struct ChannelChat {
     mention_ids: BTreeSet<MessageId>,
     /// Parmi eux, ceux qui portent `@tous`.
     everyone_ids: BTreeSet<MessageId>,
-    /// Le début du canal a été atteint en remontant l'historique.
-    complete: bool,
+    /// Le plus récent d'entre eux qui nous mentionne, gardé en entier :
+    /// reçu fil détaché, il n'est pas dans la fenêtre (F170).
+    last_mentioned: Option<ChatMessage>,
 }
 
 impl ChannelChat {
@@ -41,7 +45,12 @@ impl ChannelChat {
 
     /// Messages chargés, du plus ancien au plus récent.
     pub(crate) fn messages(&self) -> impl Iterator<Item = &ChatMessage> {
-        self.messages.values()
+        self.window.messages()
+    }
+
+    /// Fenêtre des messages chargés.
+    pub(crate) fn window(&self) -> &MessageWindow {
+        &self.window
     }
 
     /// Nombre de non-lus.
@@ -69,33 +78,27 @@ impl ChannelChat {
     /// par `@pseudo` ou `@tous` (F170) ; ceux d'avant la session ne sont
     /// connus que par leur nombre.
     pub(crate) fn last_mention(&self) -> Option<&ChatMessage> {
-        let last = self
+        let last = *self
             .mention_ids
             .last()
             .into_iter()
             .chain(self.everyone_ids.last())
             .max()?;
-        self.messages.get(last)
-    }
-
-    /// Plus ancien message chargé : le `before` de la page suivante.
-    pub(crate) fn oldest(&self) -> Option<MessageId> {
-        self.messages.keys().next().copied()
-    }
-
-    /// Tout l'historique a-t-il été chargé ?
-    pub(crate) fn is_complete(&self) -> bool {
-        self.complete
+        self.last_mentioned
+            .as_ref()
+            .filter(|message| message.id == last)
+            .or_else(|| self.window.get(last))
     }
 
     /// Nouveau message en temps réel : non lu s'il vient d'un autre, et
     /// compté à part s'il nous mentionne (mentions résolues par le serveur).
+    /// Il n'entre dans la fenêtre que si elle est aux derniers messages.
     pub(crate) fn created(&mut self, message: ChatMessage, me: UserId) {
         if message.author_id != me {
             self.unread_ids.insert(message.id);
             self.count_mention(&message, me);
         }
-        self.messages.insert(message.id, message);
+        self.window.created(message);
     }
 
     /// Range un non-lu parmi les mentions `@pseudo` ou `@tous`, ou nulle
@@ -103,14 +106,19 @@ impl ChannelChat {
     fn count_mention(&mut self, message: &ChatMessage, me: UserId) {
         self.mention_ids.remove(&message.id);
         self.everyone_ids.remove(&message.id);
-        match &message.mentions {
+        let mentioned = match &message.mentions {
             MentionSet::Users { users } if users.contains(me) => {
-                self.mention_ids.insert(message.id);
+                self.mention_ids.insert(message.id)
             }
-            MentionSet::Users { .. } => {}
-            MentionSet::Everyone => {
-                self.everyone_ids.insert(message.id);
-            }
+            MentionSet::Users { .. } => false,
+            MentionSet::Everyone => self.everyone_ids.insert(message.id),
+        };
+        let latest = self
+            .last_mentioned
+            .as_ref()
+            .is_none_or(|last| last.id <= message.id);
+        if mentioned && latest {
+            self.last_mentioned = Some(message.clone());
         }
     }
 
@@ -120,25 +128,39 @@ impl ChannelChat {
         if self.unread_ids.contains(&message.id) {
             self.count_mention(&message, me);
         }
-        if let Some(known) = self.messages.get_mut(&message.id) {
-            *known = message;
-        }
+        self.window.edited(message);
     }
 
     /// Message supprimé : retiré, et des non-lus s'il en faisait partie.
     pub(crate) fn deleted(&mut self, id: MessageId) {
-        self.messages.remove(&id);
+        self.window.deleted(id);
         self.unread_ids.remove(&id);
         self.mention_ids.remove(&id);
         self.everyone_ids.remove(&id);
+        if self
+            .last_mentioned
+            .as_ref()
+            .is_some_and(|last| last.id == id)
+        {
+            self.last_mentioned = None;
+        }
     }
 
-    /// Page d'historique plus ancienne : n'ajoute aucun non-lu.
+    /// Page d'historique demandée par le gestionnaire : la seule attendue.
+    pub(crate) fn requested(&mut self, anchor: HistoryAnchor) {
+        self.window.requested(anchor);
+    }
+
+    /// Page d'historique reçue : prise si elle est attendue (F214) ;
+    /// n'ajoute aucun non-lu.
+    pub(crate) fn page_received(&mut self, page: Page<'_>) {
+        self.window.received(page);
+    }
+
+    /// Page plus ancienne demandée hors du gestionnaire : n'ajoute aucun
+    /// non-lu.
     pub(crate) fn add_page(&mut self, messages: &[ChatMessage], older: HistoryState) {
-        for message in messages {
-            self.messages.insert(message.id, message.clone());
-        }
-        self.complete = older == HistoryState::Complete;
+        self.window.add_older(messages, older);
     }
 
     /// Lu jusqu'à `up_to` : les non-lus d'avant la session, plus anciens que
@@ -150,116 +172,98 @@ impl ChannelChat {
         self.unread_ids.retain(|id| *id > up_to);
         self.mention_ids.retain(|id| *id > up_to);
         self.everyone_ids.retain(|id| *id > up_to);
+        if self
+            .last_mentioned
+            .as_ref()
+            .is_some_and(|last| last.id <= up_to)
+        {
+            self.last_mentioned = None;
+        }
     }
 }
 
+/// Messages chargés et fenêtre d'un canal, vus du modèle (F32, F214).
 impl super::ServerState {
     /// Dernier message non lu d'un canal qui mentionne l'utilisateur,
     /// `@tous` compris, s'il a été reçu pendant la session (F170).
     pub fn last_unread_mention(&self, channel_id: ChannelId) -> Option<&ChatMessage> {
         self.chats.get(&channel_id)?.last_mention()
     }
+
+    /// Messages chargés d'un canal, du plus ancien au plus récent.
+    pub fn messages(&self, channel_id: ChannelId) -> Vec<&ChatMessage> {
+        self.chats
+            .get(&channel_id)
+            .map(|chat| chat.messages().collect())
+            .unwrap_or_default()
+    }
+
+    /// Plus ancien message chargé : le `before` de la page d'historique suivante.
+    pub fn oldest_loaded(&self, channel_id: ChannelId) -> Option<MessageId> {
+        self.chats.get(&channel_id)?.window().oldest()
+    }
+
+    /// Plus récent message chargé : l'`after` de la page suivante d'une
+    /// fenêtre détachée (F214).
+    pub(crate) fn newest_loaded(&self, channel_id: ChannelId) -> Option<MessageId> {
+        self.chats.get(&channel_id)?.window().newest()
+    }
+
+    /// Ce message est-il chargé, dans une fenêtre qui a reçu une page ?
+    /// Des messages reçus en direct seuls ne sont pas un historique.
+    pub(crate) fn is_loaded(&self, channel_id: ChannelId, message_id: MessageId) -> bool {
+        self.chats
+            .get(&channel_id)
+            .is_some_and(|chat| chat.window().paged() && chat.window().get(message_id).is_some())
+    }
+
+    /// La fenêtre du canal a-t-elle reçu au moins une page ?
+    pub(crate) fn history_paged(&self, channel_id: ChannelId) -> bool {
+        self.chats
+            .get(&channel_id)
+            .is_some_and(|chat| chat.window().paged())
+    }
+
+    /// Premier message chargé après `message_id` : début d'une page plus
+    /// récente arrivée (F214).
+    pub(crate) fn first_loaded_after(
+        &self,
+        channel_id: ChannelId,
+        message_id: MessageId,
+    ) -> Option<MessageId> {
+        self.chats
+            .get(&channel_id)?
+            .window()
+            .first_after(message_id)
+    }
+
+    /// Tout l'historique du canal est-il chargé ?
+    pub fn history_complete(&self, channel_id: ChannelId) -> bool {
+        self.chats
+            .get(&channel_id)
+            .is_some_and(|chat| chat.window().start_reached())
+    }
+
+    /// Fenêtre aux derniers messages ou détachée (F214) ; un canal dont
+    /// rien n'est chargé est aux derniers messages.
+    pub(crate) fn window_place(&self, channel_id: ChannelId) -> WindowPlace {
+        self.chats
+            .get(&channel_id)
+            .map_or(WindowPlace::Latest, |chat| chat.window().place())
+    }
+
+    /// Page d'historique demandée et pas encore reçue. Une demande refusée
+    /// reste là jusqu'à la suivante : sa page ne viendra jamais.
+    pub(crate) fn awaited_history(&self, channel_id: ChannelId) -> Option<HistoryAnchor> {
+        self.chats.get(&channel_id)?.window().awaited()
+    }
+
+    /// Page d'historique demandée au serveur (F214) : la seule que la
+    /// fenêtre du canal attend désormais.
+    pub(crate) fn history_requested(&mut self, channel_id: ChannelId, anchor: HistoryAnchor) {
+        self.chat_mut(channel_id).requested(anchor);
+    }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use disvoice_protocol::{MessageBody, Nickname, Timestamp};
-
-    fn message(id: u64, author: u64) -> ChatMessage {
-        ChatMessage {
-            id: MessageId::new(id).unwrap(),
-            channel_id: ChannelId::new(1).unwrap(),
-            author_id: UserId::new(author).unwrap(),
-            author_nickname: Nickname::new("auteur").unwrap(),
-            body: MessageBody::new("texte").unwrap(),
-            created_at: Timestamp(0),
-            edited_at: None,
-            mentions: disvoice_protocol::MentionSet::none(),
-            pin: disvoice_protocol::PinState::Unpinned,
-            reply: None,
-        }
-    }
-
-    fn me() -> UserId {
-        UserId::new(1).unwrap()
-    }
-
-    #[test]
-    fn messages_of_others_are_unread_until_marked() {
-        let mut chat = ChannelChat::with_unread(&UnreadCount {
-            channel_id: ChannelId::new(1).unwrap(),
-            count: 2,
-            mentions: 0,
-            everyone_mentions: 0,
-            replies: 0,
-        });
-        chat.created(message(10, 2), me());
-        chat.created(message(11, 1), me());
-        chat.created(message(12, 3), me());
-        assert_eq!(chat.unread(), 4);
-        chat.deleted(MessageId::new(12).unwrap());
-        assert_eq!(chat.unread(), 3);
-        chat.mark_read(MessageId::new(10).unwrap());
-        assert_eq!(chat.unread(), 0);
-        chat.created(message(13, 2), me());
-        assert_eq!(chat.unread(), 1);
-    }
-
-    /// F170 : le texte d'une mention n'est connu que pour celles reçues
-    /// pendant la session ; la plus récente, `@tous` compris, jusqu'à la
-    /// lecture.
-    #[test]
-    fn the_last_mention_is_known_only_for_this_session() {
-        let mut chat = ChannelChat::with_unread(&UnreadCount {
-            channel_id: ChannelId::new(1).unwrap(),
-            count: 3,
-            mentions: 2,
-            everyone_mentions: 1,
-            replies: 0,
-        });
-        assert_eq!(
-            chat.last_mention(),
-            None,
-            "compteurs seuls avant la session"
-        );
-        let mut personal = message(10, 2);
-        personal.mentions = MentionSet::Users {
-            users: disvoice_protocol::MentionedUsers::new(vec![me()]).unwrap(),
-        };
-        let mut everyone = message(11, 2);
-        everyone.mentions = MentionSet::Everyone;
-        chat.created(personal, me());
-        chat.created(everyone, me());
-        chat.created(message(12, 2), me());
-        assert_eq!(chat.last_mention().map(|m| m.id.get()), Some(11));
-        chat.mark_read(MessageId::new(11).unwrap());
-        assert_eq!(chat.last_mention(), None);
-    }
-
-    #[test]
-    fn history_pages_fill_in_without_unread() {
-        let mut chat = ChannelChat::default();
-        chat.created(message(50, 2), me());
-        let page = [message(49, 2), message(48, 2)];
-        chat.add_page(&page, HistoryState::More);
-        assert_eq!(chat.oldest(), MessageId::new(48).ok());
-        assert!(!chat.is_complete());
-        let ids: Vec<u64> = chat.messages().map(|m| m.id.get()).collect();
-        assert_eq!(ids, [48, 49, 50]);
-        assert_eq!(chat.unread(), 1);
-        chat.add_page(&[], HistoryState::Complete);
-        assert!(chat.is_complete());
-    }
-
-    #[test]
-    fn edits_replace_known_messages_only() {
-        let mut chat = ChannelChat::default();
-        chat.created(message(5, 2), me());
-        let mut edited = message(5, 2);
-        edited.edited_at = Some(Timestamp(9));
-        chat.edited(edited.clone(), me());
-        chat.edited(message(6, 2), me());
-        assert_eq!(chat.messages().collect::<Vec<_>>(), [&edited]);
-    }
-}
+mod tests;

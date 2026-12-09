@@ -5,45 +5,148 @@
 //! comportement du fil de la V1.4 : un autre canal s'ouvre en bas, un
 //! message qui arrive fait défiler seulement si l'on était en bas (F35),
 //! un message affiché qui change (bascule de la mise en forme, message
-//! modifié, spoiler révélé) ou une page plus ancienne (F32) ne déplace pas
-//! ce que l'on lit. GPUI ramène le haut de lecture au début d'une plage
-//! remplacée : il est relu avant et reposé après ([`top_after`]).
+//! modifié, spoiler révélé) ou une page plus ancienne ou plus récente
+//! (F32) ne déplace pas ce que l'on lit. GPUI ramène le haut de lecture au
+//! début d'une plage remplacée : il est relu avant et reposé après
+//! ([`place::top_after`]).
+//!
+//! Le défilement décidé par le modèle (saut à un message, retour en bas,
+//! début d'une page plus récente, F214) est appliqué une fois par numéro.
+//! La liste ne décide pas où est le fil : elle rapporte au modèle ce
+//! qu'elle mesure, rattaché au dernier défilement appliqué, après chaque
+//! défilement posé et quand l'utilisateur arrive en bas ou le quitte.
 
+use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use disvoice_client_core::ServerId;
-use disvoice_client_core::app::{AppView, ChannelId, HistoryView, MainView, MessageView};
+use disvoice_client_core::app::{
+    AppView, ChannelId, HistoryView, Intent, MainView, MessageView, Reading, ScrollOrder,
+    ScrollReport, ScrollTo,
+};
 use gpui::{ListAlignment, ListOffset, ListState, Pixels, px};
 
+use crate::intents::Intents;
+use place::{Changed, Top, changed, next_top};
+
+mod place;
+
 /// Distance au bas du fil, en points, sous laquelle un nouveau message le
-/// fait défiler.
+/// fait défiler et le fil compte comme en bas (F35).
 const FOLLOW_MARGIN: f32 = 48.;
 
 /// Hauteur dessinée au-delà de la partie visible, en points : les messages
 /// voisins sont prêts avant d'apparaître.
 const OVERDRAW: f32 = 600.;
 
-/// Fil affiché : serveur, canal, ligne de l'historique et messages.
+/// Fil affiché : serveur, canal, lignes du haut et du bas, messages.
 struct Shown {
     server: ServerId,
     channel: ChannelId,
     history: HistoryView,
+    newer: HistoryView,
     messages: Arc<[MessageView]>,
+    scroll: Option<ScrollOrder>,
+}
+
+/// Ce que la liste a dit au modèle : le dernier défilement demandé
+/// qu'elle a appliqué, la dernière place rapportée, et de quoi savoir si
+/// la place mesurée correspond à la liste dessinée.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct Reported {
+    applied: Option<u64>,
+    sent: Option<Reading>,
+    /// Numéro de la liste, changé à chaque remise à zéro, remplacement
+    /// d'éléments ou défilement posé : ses éléments ne sont mesurés qu'au
+    /// dessin suivant.
+    generation: u64,
+    /// Numéro de la liste au dernier dessin.
+    drawn: u64,
+}
+
+/// Ce qui déclenche un rapport.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Trigger {
+    /// Défilement de l'utilisateur.
+    User,
+    /// Image suivant le dessin de la liste de ce numéro, après une remise
+    /// à zéro ou un défilement posé.
+    Frame(u64),
+}
+
+/// Ce que `follow` a fait à la liste.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Change {
+    Nothing,
+    /// Éléments remplacés, haut de lecture inchangé.
+    Replaced,
+    /// Éléments remplacés et haut de lecture reposé.
+    Moved,
 }
 
 /// Liste du fil et ce qu'elle montre. Élément 0 : la ligne de
-/// l'historique ; élément `i + 1` : le message `i`.
+/// l'historique ; élément `i + 1` : le message `i` ; dernier élément : la
+/// ligne des messages suivants (vide aux derniers messages).
 pub(crate) struct ChatList {
     state: ListState,
     shown: Option<Shown>,
+    reported: Rc<Cell<Reported>>,
+    intents: Intents,
+    /// La liste vient d'être remise à zéro ou défilée sans l'utilisateur :
+    /// sa place réelle se rapporte après le prochain dessin (un message
+    /// proche du bas ne peut pas monter tout en haut).
+    recheck: bool,
 }
 
 impl ChatList {
-    pub(crate) fn new() -> Self {
+    /// Liste qui rapporte au modèle, par `intents`, la place du fil.
+    pub(crate) fn new(intents: Intents) -> Self {
+        let state = ListState::new(0, ListAlignment::Bottom, px(OVERDRAW));
+        let reported = Rc::new(Cell::new(Reported::default()));
+        let (list, known, sender) = (state.clone(), Rc::clone(&reported), intents.clone());
+        // Appelé pendant le défilement, liste empruntée : la place est lue
+        // juste après.
+        state.set_scroll_handler(move |_, _, cx| {
+            let (list, known, sender) = (list.clone(), Rc::clone(&known), sender.clone());
+            cx.defer(move |_| report(&list, &known, &sender, Trigger::User));
+        });
         Self {
-            state: ListState::new(0, ListAlignment::Bottom, px(OVERDRAW)),
+            state,
             shown: None,
+            reported,
+            intents,
+            recheck: false,
         }
+    }
+
+    /// Appelé à chaque dessin : la liste de ce numéro est mise en page dans
+    /// cette image. Après une remise à zéro ou un défilement posé, rapporte
+    /// la place du fil à l'image suivante, sans en demander une ; rien si
+    /// la liste a changé entre-temps (elle sera rapportée après son propre
+    /// dessin).
+    pub(crate) fn recheck_after_frame(&mut self, window: &gpui::Window) {
+        let mut reported = self.reported.get();
+        reported.drawn = reported.generation;
+        self.reported.set(reported);
+        if !std::mem::take(&mut self.recheck) {
+            return;
+        }
+        let (list, known, sender) = (
+            self.state.clone(),
+            Rc::clone(&self.reported),
+            self.intents.clone(),
+        );
+        let drawn = reported.drawn;
+        window.on_next_frame(move |_, _| report(&list, &known, &sender, Trigger::Frame(drawn)));
+    }
+
+    /// Les éléments ou le haut de lecture viennent de changer : la place
+    /// mesurée ne vaut plus avant le prochain dessin.
+    fn touch(&self) {
+        let mut reported = self.reported.get();
+        reported.generation += 1;
+        self.reported.set(reported);
     }
 
     /// État de la liste, donné à l'élément `list` du chat.
@@ -56,26 +159,68 @@ impl ChatList {
         let next = shown(view);
         match (&self.shown, &next) {
             (Some(old), Some(new)) if (old.server, old.channel) == (new.server, new.channel) => {
-                self.update(old, new);
+                let change = self.update(old, new);
+                if change != Change::Nothing {
+                    self.touch();
+                }
+                self.recheck |= change == Change::Moved;
             }
             // Autre canal (ou retour au chat) : la liste repart du bas.
-            (_, Some(new)) => self.state.reset(1 + new.messages.len()),
+            (_, Some(new)) => {
+                self.state.reset(2 + new.messages.len());
+                self.touch();
+                self.recheck = true;
+            }
             (_, None) => {}
+        }
+        if let Some(new) = &next {
+            self.apply_order(new);
         }
         self.shown = next;
     }
 
-    /// Même canal : seuls les éléments changés sont remplacés, et la liste
-    /// suit un message arrivé si l'on était en bas.
-    fn update(&self, old: &Shown, new: &Shown) {
-        let changed = changed(&old.messages, &new.messages);
-        let history = old.history != new.history;
-        if changed.is_empty() && !history {
+    /// Défilement demandé par le modèle, s'il est nouveau.
+    fn apply_order(&mut self, new: &Shown) {
+        let Some(order) = new.scroll else {
+            return;
+        };
+        let mut reported = self.reported.get();
+        let found = target(&new.messages, order, reported.applied);
+        if reported.applied == Some(order.serial) {
             return;
         }
-        let near_bottom = self.near_bottom();
+        reported.applied = Some(order.serial);
+        reported.generation += 1;
+        self.reported.set(reported);
+        self.recheck = true;
+        let item = match found {
+            Some(Target::Bottom) => self.state.item_count(),
+            Some(Target::Item(item)) => item,
+            None => return,
+        };
+        self.state.scroll_to(ListOffset {
+            item_ix: item,
+            offset_in_item: Pixels::ZERO,
+        });
+    }
+
+    /// Même canal : seuls les éléments changés sont remplacés, et la liste
+    /// suit un message arrivé si l'on était en bas.
+    fn update(&self, old: &Shown, new: &Shown) -> Change {
+        let changed = changed(&old.messages, &new.messages);
+        let history = old.history != new.history;
+        let newer = old.newer != new.newer;
+        if changed.is_empty() && !history && !newer {
+            return Change::Nothing;
+        }
+        let near_bottom = near_bottom(&self.state);
         let old_count = self.state.item_count();
         let before = self.state.logical_scroll_top();
+        // Le bas d'abord : les indices des messages n'en dépendent pas.
+        if newer {
+            let last = 1 + old.messages.len();
+            self.state.splice(last..last + 1, 1);
+        }
         if history {
             self.state.splice(0..1, 1);
         }
@@ -88,33 +233,67 @@ impl ChatList {
             self.state.splice(1 + start..1 + old_end, new_end - start);
         }
         let last = |messages: &[MessageView]| messages.last().map(|message| message.id);
-        let top = if near_bottom && last(&new.messages) != last(&old.messages) {
-            // Message arrivé, on était en bas : on y va.
-            Some(Top {
-                item: self.state.item_count(),
-                offset: Pixels::ZERO,
-            })
-        } else {
-            let before = Top {
-                item: before.item_ix,
-                offset: before.offset_in_item,
-            };
-            top_after(before, old_count, &changed)
+        // Seul un message arrivé aux derniers messages fait suivre le bas ;
+        // une page plus récente (F214) est placée par le modèle.
+        let live = old.newer == HistoryView::Complete && !newer;
+        let arrived = live && near_bottom && last(&new.messages) != last(&old.messages);
+        let before = Top {
+            item: before.item_ix,
+            offset: before.offset_in_item,
         };
-        if let Some(Top { item, offset }) = top {
-            self.state.scroll_to(ListOffset {
-                item_ix: item,
-                offset_in_item: offset,
-            });
-        }
+        let count = self.state.item_count();
+        let Some(Top { item, offset }) = next_top(before, old_count, count, &changed, arrived)
+        else {
+            return Change::Replaced;
+        };
+        self.state.scroll_to(ListOffset {
+            item_ix: item,
+            offset_in_item: offset,
+        });
+        Change::Moved
     }
+}
 
-    /// Le fil est-il en bas, à la marge près ?
-    fn near_bottom(&self) -> bool {
-        let max = self.state.max_offset_for_scrollbar().height;
-        let offset = self.state.scroll_px_offset_for_scrollbar().y;
-        max + offset <= px(FOLLOW_MARGIN)
+/// Le fil est-il en bas, à la marge près ?
+fn near_bottom(state: &ListState) -> bool {
+    let max = state.max_offset_for_scrollbar().height;
+    let offset = state.scroll_px_offset_for_scrollbar().y;
+    max + offset <= px(FOLLOW_MARGIN)
+}
+
+/// Rapporte au modèle la place mesurée du fil (F35, F214).
+fn report(list: &ListState, known: &Cell<Reported>, intents: &Intents, trigger: Trigger) {
+    let now = if near_bottom(list) {
+        Reading::Bottom
+    } else {
+        Reading::Above
+    };
+    let reported = known.get();
+    if let Some(report) = decide(now, reported, trigger) {
+        known.set(Reported {
+            sent: Some(now),
+            ..reported
+        });
+        intents.send(Intent::ThreadScrolled(report));
     }
+}
+
+/// Rapport à envoyer pour la place `now` : toujours à l'image qui suit le
+/// dessin d'une remise à zéro ou d'un défilement posé, sinon seulement si
+/// elle change ; jamais avant le premier défilement demandé, auquel il se
+/// rattache. La place n'est lue que sur une liste dessinée telle qu'elle
+/// est : si elle a changé depuis (éléments pas encore mesurés), rien ne
+/// part, le dessin suivant la rapportera.
+fn decide(now: Reading, reported: Reported, trigger: Trigger) -> Option<ScrollReport> {
+    let serial = reported.applied?;
+    let send = match trigger {
+        Trigger::Frame(drawn) => drawn == reported.generation,
+        Trigger::User => reported.drawn == reported.generation && reported.sent != Some(now),
+    };
+    send.then_some(ScrollReport {
+        serial,
+        reading: now,
+    })
 }
 
 /// Fil du chat affiché, s'il y en a un.
@@ -127,178 +306,34 @@ fn shown(view: &AppView) -> Option<Shown> {
         server: server.id,
         channel: chat.id,
         history: chat.history,
+        newer: chat.newer,
         messages: Arc::clone(&chat.messages),
+        scroll: chat.scroll,
     })
 }
 
-/// Haut de lecture de la liste : un élément, et le décalage dans cet
-/// élément.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Top {
-    item: usize,
-    offset: Pixels,
+/// Où mène un défilement demandé.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Target {
+    Bottom,
+    /// Élément de la liste : le message, en haut de la zone visible.
+    Item(usize),
 }
 
-/// Haut de lecture à reposer après le remplacement des messages `changed`
-/// (la ligne de l'historique, élément 0, garde sa place) ; `None` si la
-/// liste suivait le bas (`top` après le dernier des `old_count`
-/// éléments) : elle continue seule.
-fn top_after(top: Top, old_count: usize, changed: &Changed) -> Option<Top> {
-    if top.item >= old_count {
+/// Défilement à appliquer pour `order`, s'il n'a pas déjà été appliqué
+/// (`applied`) et si son message est affiché.
+fn target(messages: &[MessageView], order: ScrollOrder, applied: Option<u64>) -> Option<Target> {
+    if applied == Some(order.serial) {
         return None;
     }
-    let (start, old_end, new_end) = (1 + changed.start, 1 + changed.old_end, 1 + changed.new_end);
-    let first = Top {
-        item: new_end,
-        offset: Pixels::ZERO,
-    };
-    let older_page = changed.start == 0 && changed.old_end == 0 && changed.new_end > 0;
-    Some(match top.item {
-        // Sur la ligne de l'historique : la page plus ancienne arrive
-        // au-dessus du message qu'on lisait, qui reste en haut.
-        0 if older_page => first,
-        item if item < start => top,
-        item if item >= old_end => Top {
-            item: item + new_end - old_end,
-            ..top
-        },
-        // Dans la plage remplacée : le même élément s'il existe encore,
-        // sinon le suivant.
-        item if item < new_end => top,
-        _ => first,
-    })
-}
-
-/// Partie changée entre deux suites de messages : `old[start..old_end]`
-/// est devenu `new[start..new_end]`, le début et la fin communs étant
-/// gardés.
-#[derive(Debug, PartialEq, Eq)]
-struct Changed {
-    start: usize,
-    old_end: usize,
-    new_end: usize,
-}
-
-impl Changed {
-    fn is_empty(&self) -> bool {
-        self.start == self.old_end && self.start == self.new_end
-    }
-}
-
-fn changed(old: &[MessageView], new: &[MessageView]) -> Changed {
-    let start = old.iter().zip(new).take_while(|(a, b)| a == b).count();
-    let tail = old[start..]
-        .iter()
-        .rev()
-        .zip(new[start..].iter().rev())
-        .take_while(|(a, b)| a == b)
-        .count();
-    Changed {
-        start,
-        old_end: old.len() - tail,
-        new_end: new.len() - tail,
+    match order.to {
+        ScrollTo::Bottom => Some(Target::Bottom),
+        ScrollTo::Message(id) => messages
+            .iter()
+            .position(|message| message.id == id)
+            .map(|index| Target::Item(1 + index)),
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use disvoice_client_core::app::{MessageId, RichText};
-
-    use super::*;
-
-    fn message(id: u64, body: &str) -> MessageView {
-        MessageView {
-            id: MessageId::new(id).unwrap(),
-            author: String::new(),
-            time: String::new(),
-            body: body.to_owned(),
-            text: RichText::default(),
-            mentions_me: false,
-            edited: false,
-            own: false,
-            can_edit: false,
-            can_delete: false,
-            editing: false,
-        }
-    }
-
-    fn top(item: usize, offset: f32) -> Top {
-        Top {
-            item,
-            offset: px(offset),
-        }
-    }
-
-    /// Bascule de la mise en forme : tous les messages changent, à nombre
-    /// égal ; la lecture ne bouge pas.
-    #[test]
-    fn a_formatting_switch_keeps_the_reading_place() {
-        let all = range(0, 20, 20);
-        assert_eq!(top_after(top(6, 30.), 21, &all), Some(top(6, 30.)));
-        assert_eq!(top_after(top(0, 12.), 21, &all), Some(top(0, 12.)));
-    }
-
-    /// Le message du haut, à moitié défilé, est modifié (ou un spoiler y
-    /// est révélé) : il reste en haut, au même décalage.
-    #[test]
-    fn an_edited_top_message_keeps_the_reading_place() {
-        // Message 2 = élément 3.
-        assert_eq!(
-            top_after(top(3, 40.), 11, &range(2, 3, 3)),
-            Some(top(3, 40.))
-        );
-        // Un message plus haut supprimé : la lecture remonte d'un élément.
-        assert_eq!(
-            top_after(top(5, 40.), 11, &range(1, 2, 1)),
-            Some(top(4, 40.))
-        );
-        // Le message du haut supprimé : le suivant prend sa place.
-        assert_eq!(
-            top_after(top(3, 40.), 11, &range(2, 3, 2)),
-            Some(top(3, 0.))
-        );
-    }
-
-    /// En bas, la liste suit le bas : rien à reposer.
-    #[test]
-    fn at_the_bottom_the_list_stays_at_the_bottom() {
-        assert_eq!(top_after(top(11, 0.), 11, &range(10, 10, 11)), None);
-        assert_eq!(top_after(top(11, 0.), 11, &range(0, 10, 10)), None);
-    }
-
-    /// F32 : une page plus ancienne ne déplace pas ce qu'on lit, que le
-    /// haut soit sur un message ou sur la ligne « Charger plus ancien ».
-    #[test]
-    fn an_older_page_keeps_the_reading_place() {
-        let older = range(0, 0, 50);
-        assert_eq!(top_after(top(4, 25.), 11, &older), Some(top(54, 25.)));
-        assert_eq!(top_after(top(0, 8.), 11, &older), Some(top(51, 0.)));
-    }
-
-    fn range(start: usize, old_end: usize, new_end: usize) -> Changed {
-        Changed {
-            start,
-            old_end,
-            new_end,
-        }
-    }
-
-    /// Message reçu, page plus ancienne, message modifié, message supprimé :
-    /// seul ce qui change est remesuré.
-    #[test]
-    fn only_changed_messages_are_replaced() {
-        let base = [message(1, "a"), message(2, "b"), message(3, "c")];
-        let mut appended = base.to_vec();
-        appended.push(message(4, "d"));
-        assert_eq!(changed(&base, &appended), range(3, 3, 4));
-        let mut older = vec![message(9, "z")];
-        older.extend(base.iter().cloned());
-        assert_eq!(changed(&base, &older), range(0, 0, 1));
-        let edited = [message(1, "a"), message(2, "B"), message(3, "c")];
-        assert_eq!(changed(&base, &edited), range(1, 2, 2));
-        let deleted = [message(1, "a"), message(3, "c")];
-        assert_eq!(changed(&base, &deleted), range(1, 2, 1));
-        assert!(changed(&base, &base).is_empty());
-        assert!(changed(&[], &[]).is_empty());
-    }
-}
+mod tests;

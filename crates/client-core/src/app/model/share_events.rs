@@ -56,10 +56,7 @@ impl AppModel {
         let mut commands = match (purpose, result) {
             (Purpose::Share(why), Ok(())) => self.share_acked(server, why),
             (Purpose::Share(why), Err(error)) => self.share_failed(server, why, &error, states),
-            (other, Err(error)) => {
-                self.request_failed(server, other, &error);
-                Vec::new()
-            }
+            (other, Err(error)) => self.request_refused(server, other, &error, states),
             (_, Ok(())) => Vec::new(),
         };
         commands.extend(self.share_reconcile(states));

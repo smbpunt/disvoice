@@ -7,6 +7,7 @@ use disvoice_protocol::{ChannelId, MessageId, UserId};
 
 use super::super::composer::FormatButton;
 use super::super::intent::{Field, Intent};
+use super::super::thread::ScrollOrder;
 use super::modal_types::ModalView;
 use super::rich::RichText;
 use super::server_types::{ChannelKindView, ChatCall, ServerView};
@@ -211,9 +212,17 @@ pub struct ChatView {
     pub call: ChatCall,
     /// Historique plus ancien (F32).
     pub history: HistoryView,
+    /// Messages plus récents, sous ceux chargés (F214) : `Complete` quand
+    /// les derniers messages sont chargés.
+    pub newer: HistoryView,
     /// Messages chargés, du plus ancien au plus récent ; partagés, pour
     /// que la liste virtualisée de l'interface les lise sans copie.
     pub messages: Arc<[MessageView]>,
+    /// « Revenir aux derniers messages » affiché : le fil n'est pas en bas
+    /// des derniers messages (F214).
+    pub back_to_latest: bool,
+    /// Dernier défilement demandé, appliqué une fois par numéro (F214).
+    pub scroll: Option<ScrollOrder>,
     /// Zone d'écriture.
     pub composer: ComposerView,
 }
@@ -257,6 +266,8 @@ pub struct MessageView {
     pub can_delete: bool,
     /// En cours de modification dans la zone d'écriture.
     pub editing: bool,
+    /// Message visé par le dernier saut, mis en évidence (F214).
+    pub focused: bool,
 }
 
 /// Pseudo proposé sous la zone d'écriture (F113).

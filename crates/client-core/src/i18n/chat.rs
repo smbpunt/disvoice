@@ -44,6 +44,13 @@ pub enum ChatText {
     EditingHint,
     /// Marque d'un message modifié.
     Edited,
+    /// Chargement des messages suivants d'un fil placé sur un message
+    /// ancien (F32, F214).
+    LoadNewer,
+    /// Bouton qui ramène le fil au bas, sur les derniers messages (F214).
+    BackToLatest,
+    /// Saut refusé : le message visé est supprimé ou illisible (F214).
+    JumpUnavailable,
 }
 
 impl ChatText {

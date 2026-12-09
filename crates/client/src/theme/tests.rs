@@ -114,6 +114,8 @@ fn surface_checks(c: &Colors, background: Rgba, panel: Rgba) -> Vec<Check> {
         ("faint / panel", c.faint, panel, SOFT),
         ("text / selected", c.text, over(c.selected, panel), BODY),
         ("text / mentioned", c.text, over(c.mentioned, panel), BODY),
+        ("text / target", c.text, over(c.target, panel), BODY),
+        ("link / target", c.link, over(c.target, panel), SOFT),
         ("body / code", c.body, over(c.code, panel), BODY),
         (
             "body / spoiler_open",

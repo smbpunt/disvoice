@@ -24,9 +24,13 @@ impl AppModel {
         // Ce que dit le système (apparence) passe toujours. Le relâchement
         // d'un curseur aussi : il n'enregistre qu'une valeur déjà
         // appliquée, une popup ouverte entre-temps ne doit pas la perdre.
+        // La place du fil (F214) est un fait, rapporté à tout moment.
         if matches!(
             intent,
-            Intent::OpenInvite(_) | Intent::SystemAppearance(_) | Intent::ReleaseSlider(_)
+            Intent::OpenInvite(_)
+                | Intent::SystemAppearance(_)
+                | Intent::ReleaseSlider(_)
+                | Intent::ThreadScrolled(_)
         ) || share_viewer::from_viewer_windows(intent)
         {
             return true;
