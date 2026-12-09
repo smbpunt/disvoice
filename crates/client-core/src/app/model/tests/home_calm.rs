@@ -2,7 +2,7 @@
 //! direct, pastilles des autres serveurs, pseudo du bonjour et dernière
 //! visite.
 
-use disvoice_protocol::{Role, ServerMessage, Timestamp, VoiceState};
+use disvoice_protocol::{Nickname, Role, ServerMessage, Timestamp, VoiceState};
 
 use super::home::{home, set_unread, unread};
 use super::{BOB, DISCUSSION, Harness, SALON, channel, user, welcome};
@@ -206,4 +206,19 @@ fn greeting_and_last_visit() {
     );
     set_unread(&mut harness, 1, "Un", vec![unread(DISCUSSION, 1, 1, 0)]);
     assert_eq!(super::home::busy(&harness).title, "Bon retour, alice.");
+}
+
+/// F167 : le bonjour prend le pseudo du premier serveur de la liste, même
+/// quand c'est un autre qui est connecté et a des non-lus.
+#[test]
+fn the_greeting_uses_the_first_server_nickname() {
+    let mut harness = Harness::new();
+    harness.connect(1, "Un", Role::Member);
+    harness.connect(2, "Deux", Role::Member);
+    harness.model.slots[0].saved.nickname = Nickname::new("chloe").unwrap();
+    harness.model.slots[1].saved.nickname = Nickname::new("zoe").unwrap();
+    harness.intent(Intent::OpenHome);
+    assert_eq!(calm(&harness).title, "Tout est calme, chloe.");
+    set_unread(&mut harness, 2, "Deux", vec![unread(DISCUSSION, 1, 1, 0)]);
+    assert_eq!(super::home::busy(&harness).title, "Bon retour, chloe.");
 }

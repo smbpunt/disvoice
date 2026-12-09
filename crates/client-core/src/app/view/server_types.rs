@@ -48,6 +48,9 @@ pub struct ServerView {
     pub me_monogram: Monogram,
     /// « En vocal · {salon} » quand je suis en vocal sur ce serveur (F180).
     pub my_voice: Option<String>,
+    /// Micro et casque réglables en bas des salons (F180) : hors appel
+    /// seulement ; en appel, ils sont dans la barre d'appel (F182).
+    pub mute_in_panel: bool,
     /// L'utilisateur est admin de ce serveur.
     pub admin: bool,
     /// Rôle en toutes lettres.

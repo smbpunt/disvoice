@@ -1,13 +1,14 @@
 //! Accueil (F150, F153) : cartes vers un serveur absent, brouillon gardé,
-//! fenêtre bloquante, limite de 5 cartes dans la vue.
+//! fenêtre bloquante, limite de 5 cartes dans la vue, boutons vers
+//! « Vos serveurs » et l'ajout d'un serveur (F169, F171).
 
 use disvoice_protocol::Role;
 
-use super::home::{busy, figures};
+use super::home::{busy, figures, home, set_unread, unread};
 use super::{Harness, saved};
 use crate::app::command::Origin;
 use crate::app::intent::{Field, Intent};
-use crate::app::view::MainView;
+use crate::app::view::{HomePage, MainView, ModalView};
 use crate::servers::ServerId;
 
 /// F153 : une carte vers un serveur retiré entre-temps ne fait rien ; vers
@@ -100,4 +101,46 @@ fn voice_stays_at_hand_on_home() {
     assert!(harness.view().controls.mic_muted);
     harness.intent(Intent::LeaveVoice);
     assert_eq!(harness.view().voice, None);
+}
+
+/// F169, F171 : « Tout voir et ranger » (accueil ordinaire) et « Voir tous
+/// vos serveurs » (accueil calme) ouvrent l'onglet « Vos serveurs ».
+#[test]
+fn see_all_opens_the_servers_tab() {
+    let mut harness = Harness::new();
+    harness.connect(1, "Un", Role::Member);
+    harness.intent(Intent::OpenHome);
+    assert!(matches!(home(&harness).page, HomePage::Calm(_)));
+    harness.intent(Intent::OpenServers);
+    assert!(matches!(harness.view().main, MainView::Servers(_)));
+    set_unread(
+        &mut harness,
+        1,
+        "Un",
+        vec![unread(super::DISCUSSION, 1, 1, 0)],
+    );
+    harness.intent(Intent::OpenHome);
+    busy(&harness);
+    harness.intent(Intent::OpenServers);
+    assert!(matches!(harness.view().main, MainView::Servers(_)));
+}
+
+/// F169 : « Ajouter un serveur » de l'accueil ouvre le formulaire d'ajout,
+/// l'accueil restant dessous.
+#[test]
+fn add_a_server_from_home_opens_the_form() {
+    let mut harness = Harness::new();
+    harness.connect(1, "Un", Role::Member);
+    set_unread(
+        &mut harness,
+        1,
+        "Un",
+        vec![unread(super::DISCUSSION, 1, 1, 0)],
+    );
+    harness.intent(Intent::OpenHome);
+    busy(&harness);
+    harness.intent(Intent::OpenAddServer);
+    let view = harness.view();
+    assert!(matches!(view.modal, Some(ModalView::AddServer(_))));
+    assert!(matches!(view.main, MainView::Home(_)));
 }

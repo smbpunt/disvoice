@@ -8,7 +8,7 @@ use super::super::model::{AppModel, Slot};
 use super::super::monogram::Monogram;
 use super::super::panels::server_menu;
 use super::super::states::ServerStates;
-use super::{CenterView, ServerView, call, channels, chat, share};
+use super::{CenterView, ServerView, call, channels, chat, share, voice};
 use crate::i18n::{ConnectionText, ServersLabel, WelcomeText};
 use crate::servers::ConnectionStatus;
 use crate::state::ServerState;
@@ -56,6 +56,9 @@ impl AppModel {
             me_monogram: Monogram::of(&me),
             me,
             my_voice: active_voice.and_then(|channel| call::in_voice(state, channel, lang)),
+            // Micro et casque sont ici quand il n'y a pas de vocal : sinon
+            // la barre d'appel les porte, quel que soit le serveur affiché.
+            mute_in_panel: voice::bar(self, states).is_none(),
             admin: state.role() == Role::Admin,
             role: ServersLabel::Role(state.role()).text(lang).to_owned(),
             menu: (self.server_menu == Some(slot.id))

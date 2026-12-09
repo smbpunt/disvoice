@@ -464,7 +464,47 @@ Décisions marquées « à valider par Bastien » dans [DECISIONS.md](DECISIONS.
 
 ## 8. V1.4
 
-Une séance, à faire après la V1.4 complète. Rien ici n'est vérifié. Les essais de chaque tâche s'ajoutent ci-dessous au fil de la V1.4.
+Une séance, à faire sur la V1.4 complète (`0.4.0-beta.1`). Rien ici n'est vérifié.
+
+### Déroulé de la séance (T53)
+
+Les essais T43 à T52 ci-dessous, enchaînés dans un ordre pratique, sans revenir en arrière. Chaque étape renvoie aux essais par leur numéro. Rien n'est fait.
+
+**Matériel** : le Mac (macOS 14 ou plus), avec un écran externe pour T43.3 et T47.7 ; un PC sous Windows 11, réglable à 100 %, 125 % et 150 % ; un navigateur sur chacun pour ouvrir les maquettes de `docs/design/v1.4/` (`Main`, `Calme`, `Serveurs`, `Appel` et leurs versions `Sombre`).
+
+**Comptes et serveurs** : deux comptes, Alice (admin) sur le Mac et Bob (membre) sur le PC. Trois serveurs sur le Mac, préparés comme au début de ce fichier (« Préparation », binaires du produit en version `0.4.0-beta.1`), chacun avec son `--data-dir` et ses ports :
+
+- **Principal** : au moins quatre salons textuels et deux salons vocaux, une catégorie vide et des salons hors catégorie (T51.9).
+- **Second** : quelques salons ; il sert aux cartes et aux tris (T49, T50), puis, arrêté, aux serveurs hors ligne (T48.3, T49.8, T50.7).
+- **Troisième** : ajouté par Alice puis arrêté avec le second, pour avoir deux serveurs injoignables (T44.5).
+
+1. **Prototype du fond, Mac** (branche `proto/v1.4` ; l'exemple n'écrit rien dans le dossier du client) : T43.1, T43.2, T43.3, puis T43.5 si la piste B ne convient pas.
+2. **Premier lancement, Mac, sans serveur**, avant tout autre lancement du client (sinon, vider d'abord son dossier : la dernière visite s'écrit dès le premier lancement), depuis le `.app` construit par `scripts/bundle-macos.sh` ou le `.dmg`, système en français et en clair : relever C1 et C2 (tableau plus bas) ; la seconde phrase de T49.1 (pas de ligne de dernière visite) ; T46.1, T46.2, T47.4, T48.1, T48.11, T49.10. Garder les journaux pour C3.
+3. **Langue, Mac** : T44.1 (système en français, puis en anglais, relance), T44.2, puis revenir sur « Système » en français.
+4. **Serveurs, Mac** (les trois serveurs tournent) : Alice ajoute les trois. T48.2 ; T50.1 à T50.6, T50.8, T50.9, T50.11.
+5. **Accueil, deux postes** (Bob se connecte sur le PC au principal et au second ; Alice hors vocal) : Bob mentionne Alice dans quatre salons du principal, avec `@alice` et `@tous`, et écrit sur le second ; T49.5, T49.6, T49.2 (comparer à `Main` et `MainSombre`) ; T50.7 avec ces non-lus et mentions (tris « Activité », « Nom », « Ordre manuel ») ; Bob entre en vocal : T49.4, première moitié (« Rejoindre » sur la carte, puis Alice quitte le vocal) ; Alice lit tout sur les deux serveurs : T49.3 (comparer à `Calme`, pastilles des autres serveurs) ; T49.4, seconde moitié (« Rejoindre l'appel » : accueil calme, Alice hors vocal, Bob en vocal ; Alice quitte ensuite) ; T49.7.
+6. **Serveurs hors ligne, Mac** : arrêter le second et le troisième serveur ; T48.3, T49.8, partie hors ligne de T50.7 (serveur hors ligne en dernier). Ils restent arrêtés jusqu'à la fin.
+7. **Appel, deux postes** (principal) : avant de rejoindre, T51.11 ; puis Alice et Bob dans le même salon vocal : T48.4, T48.5, T48.6 (sans la relance), T48.9 ; T51.1 (comparer à `Appel`), T51.2, T51.3, T51.4, T51.5, T51.6 (Alice nomme Bob admin, Bob la déplace ; Bob garde le rôle pour la suite), T48.7 (Bob coupe le micro d'Alice, puis le rétablit), T51.8, T51.9, T51.10 ; T47.11.
+8. **Partage, deux postes** (Bob partage, Alice regarde ; puis l'inverse pour Windows) : T52.1, T52.2, T52.3 avec C4, T52.5, T52.6, T52.7, T52.8, T52.11, T51.7 (la colonne des membres), T48.8 (partage en erreur, fenêtre étroite) ; T47.2 (changer de thème, partage ouvert dans une fenêtre, puis en plein écran) ; T52.9 en dernier, en relançant le partage et en le regardant de nouveau entre chaque fin (Bob arrête son partage ; Bob quitte le vocal ; Bob, admin, déplace Alice ; Alice quitte le vocal).
+9. **Thème et fond, Mac** : T47.1 (tous les écrans, clair puis sombre), T47.3 et T44.4 (apparence de macOS changée client ouvert), T47.5, T47.6, T47.7 (écran externe), T47.8 avec C5, T47.10, et T47.9 (relever C3 dans les journaux).
+10. **Anglais, Mac** : passer en « English ». T45.1, T45.2, T45.3 (partie macOS), T45.4 (avec un partage de Bob), T44.5 (les deux serveurs arrêtés donnent « 2 servers unreachable »), T48.10, T49.9 ; T44.6 (MCP ou bot préparés comme dans [MCP.md](MCP.md) et [BOT.md](BOT.md), export des journaux) ; revenir en « Système ».
+11. **Windows** (Bob) : relever C1 au premier lancement du client sous Windows, puis C2 et C3 ; T46.3, T46.4, T46.5 ; T43.4 (prototype construit sous Windows) ; T45.3, partie Windows (« Screen 1 (primary) — 2560 × 1440 » en anglais) ; T47.3 et T44.4 pour Windows, T47.5 pour Windows, T52.4 (macOS et Windows), T52.10 ; refaire T47.1 sous Windows en clair et en sombre.
+12. **Relectures, sans le client** (à tout moment) : T44.7, T45.5.
+13. **Fin, Mac** (essais qui relancent ou abîment les fichiers) : choisir « Sombre » et « English », quitter le client, le relancer : T49.1 (heure de la fermeture), T44.3 (thème et langue gardés), fin de T48.6 (volume gardé) ; puis T44.3, partie `interface.json` abîmé, et T50.10 (abîmer `library.json`), en dernier.
+
+Les résultats vont dans la case « Résultat » de chaque essai, et les chiffres dans le tableau ci-dessous. Les choix « à valider par Bastien » de la V1.4 sont listés à la fin de ce §, avec leur détail dans [DECISIONS.md](DECISIONS.md), sections « V1.4 — choix du cadrage » et « V1.4 — en cours de route ».
+
+### Mesures du client (T53)
+
+Critères de la V1.4 : mémoire du client sous 150 Mo et démarrage sous 2 s, fond et police compris ; fond calculé en moins de 100 ms hors du fil de l'interface (T43). Aucune n'est mesurée : le client n'a pas été lancé pendant la V1.4.
+
+| N° | Mesure | Comment | Critère | macOS | Windows |
+| --- | --- | --- | --- | --- | --- |
+| C1 | Délai de démarrage | Journal du client : « fenêtre ouverte N ms après le lancement », au premier lancement (étape 2) puis à un lancement ordinaire (étape 13) | < 2 s | non mesuré | non mesuré |
+| C2 | Mémoire avec le fond | Moniteur d'activité (macOS) ou Gestionnaire des tâches (Windows), client ouvert sur l'accueil depuis 1 min, en clair puis en sombre | < 150 Mo | non mesuré | non mesuré |
+| C3 | Calcul des taches et du grain | Journaux : « taches du fond calculées en N ms » et « grain du fond (×s) calculé en N ms », au lancement et après un passage sur l'écran externe | < 100 ms chacun | non mesuré | non mesuré |
+| C4 | Processeur pendant un partage regardé | Partage animé de Bob regardé au centre de la vue d'appel pendant 1 min (T52.3) ; charge de Disvoice en % d'un cœur, comparée à la même mesure sur la V1.3 si possible | — (relevé) | non mesuré | non mesuré |
+| C5 | Processeur au repos | Fenêtre au repos sur l'accueil, 1 min (T47.8) | proche de zéro | non mesuré | non mesuré |
 
 ### T43 — fond (prototype, branche `proto/v1.4`)
 
@@ -599,10 +639,11 @@ Rien n'est fait.
 | T51.4 | Bouton du chat du salon vocal depuis la vue d'appel, puis retour par le salon vocal et par la barre d'appel. | |
 | T51.5 | Quitter le vocal depuis la vue d'appel après des messages reçus dans son chat : le chat s'affiche et n'a plus de non-lus. | |
 | T51.6 | Être déplacé par un admin pendant la vue d'appel : la vue d'appel montre le nouveau salon. | |
-| T51.7 | Colonne des membres : « En ligne · n », « En vocal · {salon} », clic sur un membre pour sa fiche ; elle disparaît quand un partage est regardé à droite et revient ensuite. | |
+| T51.7 | Colonne des membres : « En ligne · n », « En vocal · {salon} », clic sur un membre pour sa fiche ; elle reste affichée pendant un partage regardé. | |
 | T51.8 | Menu du serveur (F65) et fiche utilisateur (modération comprise) depuis la vue d'appel. | |
 | T51.9 | Serveur avec catégories, salons hors catégorie et catégorie vide : rien ne manque. | |
 | T51.10 | Fenêtre étroite : le centre reste utilisable. | |
+| T51.11 | Hors appel, dans un serveur : micro et casque sont en bas du panneau des salons et y basculent ; en appel, ils n'y sont plus (barre d'appel), sur ce serveur comme sur un autre. | |
 
 ### T52 — partage dans la vue d'appel
 
@@ -657,6 +698,8 @@ Décisions marquées « à valider par Bastien » dans [DECISIONS.md](DECISIONS.
 - **T47** — Initiales sans emoji (tuile vide pour un nom tout en emoji), « ß » devient « S ». Réponse :
 - **T47** — Blanc sur l'accent corail gardé malgré un contraste de 3,77. Réponse :
 - **T47** — Si le moteur ne démarre pas, le client sort avec le code 1 après avoir écrit l'erreur. Réponse :
+- **T47** — Graisse 700 de Geist non embarquée (400, 500 et 600 seulement). Réponse :
+- **T47** — Titre en deux tons sur l'écran sans serveur et l'écran hors ligne. Réponse :
 - **T48** — Barre d'appel sous la partie principale et non par-dessus ; absente des réglages. Réponse :
 - **T48** — Hors vocal, micro et casque ne sont plus sur l'accueil ni sur « Vos serveurs ». Réponse :
 - **T48** — « Volume des voix » plutôt que « Volume du salon », par pas de 10 %. Réponse :
@@ -675,7 +718,6 @@ Décisions marquées « à valider par Bastien » dans [DECISIONS.md](DECISIONS.
 - **T50** — Deux dossiers peuvent porter le même nom ; couleur d'un nouveau dossier prise à tour de rôle. Réponse :
 - **T51** — État sous un avatar, un seul : admin, casque, micro, partage, parle, vous, écoute. Réponse :
 - **T51** — Le chat du salon vocal n'est pas marqué lu tant que la vue d'appel le cache. Réponse :
-- **T51** — Colonne des membres cachée pendant qu'un partage est regardé à droite. Réponse :
 - **T51** — Participants listés sous chaque salon vocal ; pas de nombre sur un salon vocal vide. Réponse :
 - **T52** — La place de l'image reste vide sous une fenêtre, les réglages ou une fiche. Réponse :
 - **T52** — « Regarder » et « Ramener » ramènent la vue d'appel à l'écran, même depuis l'accueil ou un chat. Réponse :
