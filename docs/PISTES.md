@@ -106,5 +106,6 @@ Par intérêt estimé :
 - **Rôles personnalisés** avec couleur, au-delà de membre et admin.
 - **Soundboard** : petits sons joués dans le canal, proche du bot musique.
 - **Journal d'audit** des actions d'admin, consultable dans le client.
+- **Nombre total de membres** d'un serveur, sous son nom (« 12 en ligne · 41 membres », maquette V1.4) : `welcome` ne donne que les connectés, il faut un champ de protocole de plus. Reporté par Bastien le 09/12/2026.
 
 Déjà repoussés et toujours à garder en tête : client web (V2), client Linux, webcam, invitations à jeton.
