@@ -1,0 +1,11 @@
+[package]
+name = "disvoice-text"
+description = "Texte d'un message Disvoice : mise en forme, liens, extraits, pliage et recherche"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+unicode-normalization.workspace = true
