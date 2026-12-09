@@ -587,3 +587,17 @@ Règles des étapes à deux agents :
   - **Tests** : `only_the_joined_voice_channel_chat_is_in_the_call`, `back_to_call_opens_the_call_only_in_the_call` ; `the_joined_voice_chat_is_in_the_call`, `a_connecting_call_already_shows_the_button`, `a_voice_chat_without_a_call_is_outside`, `a_voice_chat_of_another_server_is_outside`, `another_voice_chat_of_the_server_is_outside` (dont le déplacement par un admin), `back_to_call_returns_to_the_call_without_reading` ; `every_embedded_icon_loads_from_the_binary` (liste complétée).
   - **À l'écran** : captures prises sous macOS par l'agent, en thème clair seulement : chat du salon vocal avec le bouton à 1 100 et 860 points de large, retour à la vue d'appel au clic ; avec l'ancien bouton carré : pas de bouton hors appel, sur un salon texte, ni sur le chat d'un autre salon vocal. **Non vérifié à l'écran** : le bouton en thème sombre ; l'ordre de troncature de l'en-tête (posé après les captures) ; le survol. Les captures ne sont pas dans le dépôt.
   - **Vérification** : `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --no-fail-fast` : 1 494 réussis, 0 échec, 1 ignoré. Deux passages précédents, machine chargée, avaient un échec : `software_delay_of_the_voice_chain_stays_under_80_ms`, le reste connu noté pour T54, qui passe seul (3 fois sur 3) ; T55 ne touche pas l'audio.
+
+## V1.5 — tâches terminées
+
+### Étape 37 — Prototypes (2 agents)
+
+- [x] **T57** — Prototype : recherche dans SQLite. Risque principal de F221 à F223.
+  - **Fichiers** : `crates/server/examples/search_bench.rs`, jetable, sur `proto/v1.5`.
+  - **Contenu** : génération de la base du tableau ; pistes A et B ; pliage et découpage en mots écrits dans l'exemple (ils seront repris par T58) ; filtre des droits (canal réservé, plancher d'arrivée) dans la requête ; écritures et recherches en même temps sur la connexion unique du serveur, puis avec une connexion de lecture à part.
+  - **Sortie** : le tableau de mesures par piste, la piste retenue, le schéma de l'index et la forme de la requête pour T64, la machine de l'essai.
+  - **Refusé si** : un chiffre vient d'une estimation ; la base fait moins d'un million de messages ; les droits ne sont pas dans la requête mesurée ; l'écart avec la règle pure n'est pas compté.
+  - **Dépend de** : rien.
+  - **Fait le 09/12/2026** : `crates/server/examples/search_bench.rs` sur `proto/v1.5` (commit `0dda1a7`, non fusionné), sorties brutes dans `docs/proto-v1.5/` de la même branche. Relu par un agent indépendant, puis corrigé et remesuré : index mesuré aussi sans `optimize`, contrôle de pagination strict, droits attendus recalculés depuis la base, 1 000 requêtes réellement comparées. Piste A retenue, aucun repli. Mesures, schéma, requête et règles de pliage dans [DECISIONS.md](DECISIONS.md), « V1.5 — mesures des prototypes ».
+  - **Non mesuré** : la mémoire du vrai serveur (le banc est un processus nu), un admin comme demandeur, plus de 50 envois par seconde, des pages loin dans les résultats, un invité au vocal d'un canal réservé. T64 remesure sur le vrai serveur.
+  - **Vérification** : `cargo fmt --all --check` et `cargo clippy -p disvoice-server --all-targets -- -D warnings` relancés par le chef d'orchestre ; sorties brutes comparées au rapport. Le banc n'a pas été relancé par le chef d'orchestre (T56 mesurait des temps de dessin sur la même machine).

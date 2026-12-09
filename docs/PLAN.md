@@ -40,7 +40,7 @@ La V1.4 reste en attente des essais à la main de Bastien (section suivante) : l
 
 ### Reprise — état au 09/12/2026
 
-V1.5 préparée : spec, plan, protocole prévu et décisions écrits, relus trois fois par un sous-agent Opus (détail dans [DECISIONS.md](DECISIONS.md), « V1.5 — relecture de la spec et du plan »). Aucune tâche commencée, aucun code écrit. Première étape : 37 (T56 et T57, les deux prototypes). Tâches T56 à T70.
+T57 est fait (prototype de la recherche, piste A retenue, sur `proto/v1.5`). T56 (prototype du texte riche) est en cours de mesure. Étape 38 lancée : T58 (crate `text`) et T59 (protocole 5), un worktree chacun (`v1.5/t58`, `v1.5/t59`). Rien d'autre n'est commencé.
 
 ### Architecture V1.5
 
@@ -70,6 +70,8 @@ Code jetable, dans des `examples/` sur une branche `proto/v1.5` qui n'est pas fu
 | --- | --- | --- | --- |
 | **T56** — texte riche, saisie et emojis dans GPUI | (a) Fil de 300 messages de 500 caractères mêlant les 8 mises en forme, des liens, des emojis et des mentions, fenêtre de 1440×900. (b) Saisie à plusieurs lignes, brouillon de 2 000 caractères sur 40 lignes. (c) Sélecteur avec tous les emojis de la table et sa recherche. (d) Saut à un message du fil | (a) 8 mises en forme sur 8 distinctes sur une capture, en clair et en sombre ; défilement piloté : intervalle p95 entre deux dessins < 16,7 ms ; 0 dessin en 10 s fenêtre au repos ; moins de 30 Mo ajoutés ; 20 clics programmés sur 20 tombent sur le bon lien ou le bon spoiler. (b) Frappe → dessin p95 < 16,7 ms ; 50 clics programmés sur 50 placent le curseur au bon caractère, lignes repliées comprises ; flèches haut et bas, sélection sur plusieurs lignes. (c) Ouverture < 100 ms ; frappe → dessin p95 < 16,7 ms ; moins de 20 Mo ajoutés après avoir parcouru toute la grille. (d) 20 sauts sur 20 amènent le message visé dans la zone visible | Italique : fichiers italiques de Geist embarqués, sinon italique de la police du système. Code : fond seul, même police. Liens et spoilers dans la ligne : un lien par ligne sous le message, un bouton « Afficher les spoilers » par message. Défilement ou mémoire : liste virtualisée (`list` de GPUI), puis fil borné aux 100 derniers messages affichés. Dessin au repos : spoiler et survol sans état animé, sinon vue du message mise en cache. Saisie : repli des lignes calculé mot à mot par nous, puis pas de repli automatique (une ligne longue défile). Saut : défilement calculé par nous depuis les hauteurs mesurées des messages, puis fil rechargé centré sur le message visé. Emojis : une catégorie affichée à la fois, puis recherche seule, sans grille. Emojis sous Windows (essai à la main) : police d'emojis du système donnée en police de repli, sinon emojis en noir et blanc acceptés |
 | **T57** — recherche dans SQLite | Base d'un million de messages (80 caractères en moyenne, vocabulaire français accentué, 20 canaux dont 5 « depuis l'arrivée » et 2 réservés), SQLite du workspace. Pistes : (A) table FTS5 des mots pliés, requêtes par préfixe ; (B) colonne du texte plié, `LIKE`, puis filtre par `text::matches` | Page de 25 résultats : p95 < 100 ms pour un mot fréquent, un mot rare et trois mots, sur « ce canal » et « tout le serveur », droits appliqués. Envoi d'un message alourdi de moins de 1 ms en médiane ; pendant 10 recherches par seconde, p95 de l'envoi < 50 ms. Base alourdie de moins de 50 %. Index construit en moins de 60 s. Mémoire du serveur < 256 Mo pendant la recherche. Sur 1 000 requêtes tirées au hasard, 0 écart avec `text::matches` | Piste B. Puis une connexion SQLite de lecture à part, si c'est l'envoi qui cède. Puis recherche bornée aux 200 000 messages les plus récents, écrite comme une limite connue et soumise à Bastien |
+
+**Résultat de T57 (09/12/2026)** : piste A retenue (table FTS5 des mots pliés, `tokenize='ascii', detail=none, prefix='2'`, connexion unique), aucun repli. Tous les critères tenus sur un million de messages, juste après `optimize` comme sur un index qui a vécu sans. Chiffres, schéma, requête et consignes pour T58 et T64 dans [DECISIONS.md](DECISIONS.md), « V1.5 — mesures des prototypes ».
 
 T56 est mesuré sous macOS par l'agent. Le rendu sous Windows (emojis en couleur, italique, police du code) et la composition au clavier (accent mort, `´` puis `e`) sont des essais à la main ([ESSAIS.md](ESSAIS.md), § 9) : la V1.5 ne les attend pas (règle du 29/11/2026), et le repli du tableau s'applique à la tâche concernée si un essai échoue.
 
@@ -115,13 +117,6 @@ Ceux de la V1.2, de la V1.3 et de la V1.4 s'appliquent, avec `SPEC-V1.5.md` comm
   - **Refusé si** : un chiffre vient d'une estimation ; le repos n'est pas mesuré ; un clic programmé est compté bon sans comparer l'indice obtenu à l'indice attendu ; le thème sombre manque.
   - **Dépend de** : rien.
   - **Reste à faire par Bastien** : rendu sous Windows et accent mort ([ESSAIS.md](ESSAIS.md), § 9).
-
-- [ ] **T57** — Prototype : recherche dans SQLite. Risque principal de F221 à F223.
-  - **Fichiers** : `crates/server/examples/search_bench.rs`, jetable, sur `proto/v1.5`.
-  - **Contenu** : génération de la base du tableau ; pistes A et B ; pliage et découpage en mots écrits dans l'exemple (ils seront repris par T58) ; filtre des droits (canal réservé, plancher d'arrivée) dans la requête ; écritures et recherches en même temps sur la connexion unique du serveur, puis avec une connexion de lecture à part.
-  - **Sortie** : le tableau de mesures par piste, la piste retenue, le schéma de l'index et la forme de la requête pour T64, la machine de l'essai.
-  - **Refusé si** : un chiffre vient d'une estimation ; la base fait moins d'un million de messages ; les droits ne sont pas dans la requête mesurée ; l'écart avec la règle pure n'est pas compté.
-  - **Dépend de** : rien.
 
 ### Étape 38 — Texte et protocole (2 agents)
 
