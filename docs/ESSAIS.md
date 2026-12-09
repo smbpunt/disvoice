@@ -789,3 +789,18 @@ Seule une capture en clair de la barre au-dessus du champ vide a été regardée
 | T63.8 | Canal sans mise en forme : pas de barre, ⌘B sans effet. Modification d'un message : la barre marche. | |
 | T63.9 | Thème sombre : barre, sélection, curseur. Dessin des sept icônes (comparer à Lucide) ; `eye-off` pour le spoiler : dire si cela convient. | |
 
+### T65 — saut à un message et retour aux derniers messages
+
+Rien n'a été vu à l'écran. Les sauts se déclenchent depuis les épinglés, les réponses et la recherche (T67 à T69) : faire ces essais avec eux.
+
+| N° | Essai | Revu |
+| --- | --- | --- |
+| T65.1 | Remonter dans un fil long : le bouton « Revenir aux derniers messages » apparaît (place, ombre, contraste en clair et en sombre). Cliquer : le fil redescend, le bouton disparaît. | |
+| T65.2 | Sauter à un ancien message : il s'affiche en haut de la zone, sur un fond de couleur, en clair et en sombre, y compris s'il me mentionne. Le fond reste quand on défile, part au saut suivant ou au retour. | |
+| T65.3 | Sauter à l'un des tout derniers messages : le fil reste en bas, le bouton n'apparaît pas, les messages sont marqués lus. | |
+| T65.4 | Fil détaché, un autre client écrit : le fil ne bouge pas, le canal garde son compteur de non-lus. | |
+| T65.5 | « Charger les messages suivants » : la vue s'ouvre sur le premier message ajouté, rien n'est marqué lu. Avec une dernière page courte, le fil est en bas et tout est lu. | |
+| T65.6 | Fil remonté, puis changer de canal et revenir : le canal se rouvre en bas, sans fond de couleur. Même essai avec le chat d'un salon vocal caché par la vue d'appel. | |
+| T65.7 | Aux derniers messages, en bas : un message qui arrive fait suivre le fil ; fil remonté, non. Après un défilement à la molette, le bouton et le marquage lu suivent sans retard visible. | |
+| T65.8 | Sauter à un message supprimé entre-temps : le fil reste où il est, « Ce message n'est plus disponible. » s'affiche. | |
+

@@ -837,3 +837,16 @@ Choix à valider par Bastien :
 - **Limite connue** : un mot très employé dans des canaux que le demandeur ne lit pas répond plus lentement (environ 24 ms au lieu de moins de 3 ms). Un membre patient peut en déduire que ce mot y est fréquent.
 - **Non fait** : une méthode commune pour retrouver un canal dans la disposition (le même parcours existe à six endroits hors T64).
 
+**T65 — saut à un message et retour aux derniers messages** (09/12/2026), choix à valider par Bastien :
+
+- **Chargement vers le bas** : par un lien « Charger les messages suivants » (« Load later messages »), comme « Charger plus ancien ». La page s'affiche depuis son premier message, même si l'on a défilé pendant le chargement ; rien n'est lu avant que le fil soit en bas.
+- **« Revenir aux derniers messages »** : redemande les derniers messages si la fenêtre est détachée, et ne la remplace qu'à l'arrivée de la page ; sinon le bouton fait seulement redescendre le fil.
+- **Canal quitté détaché** (ou caché par la vue d'appel) : il se rouvre en bas, sans mise en évidence. **Envoyer un message** ramène aux derniers messages.
+- **Mise en évidence** : elle reste quand on défile à la main, et part au saut suivant ou au retour. Un saut refusé rétablit celle d'avant. Couleur `target` ajoutée au thème, absente de la maquette.
+- **Saut hors ligne** vers un message non chargé : ignoré, sans message. **Saut refusé vers un autre canal** : on reste sur ce canal, avec l'avis.
+- **Place du fil** : le modèle la tient seul ; l'interface la rapporte avec le numéro du dernier défilement appliqué, jamais depuis une liste pas encore dessinée. Entre un défilement demandé et le rapport, le modèle suppose le fil en bas pour un retour en bas, remonté pour un saut.
+- **Message reçu pendant qu'une page rejoint la fin** : la fenêtre reste détachée tant qu'elle ne le contient pas ; il faut alors un clic de plus sur « Charger les messages suivants ».
+- **`view_refreshed`** (changement de rôle ou d'accès) : ramène en bas un fil détaché et recharge le canal.
+- **Mention reçue fil détaché** : le texte de la dernière mention non lue est gardé pour « On parle de vous ». Si elle est supprimée, la précédente n'a plus que son nombre.
+- **Dette** : trois marqueurs disent « une page est en route » (`slot.loading`, `awaited`, `Focus::Awaiting`) ; `awaited` n'est pas nettoyé après un refus (sans effet trouvé) ; `ServerState::add_history` ne sert plus qu'à des tests ; la fenêtre de messages n'est bornée dans aucun sens, comme en V1.4.
+

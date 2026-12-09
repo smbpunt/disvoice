@@ -40,7 +40,7 @@ La V1.4 reste en attente des essais à la main de Bastien (section suivante) : l
 
 ### Reprise — état au 09/12/2026
 
-Étapes 37 à 40 terminées, et T64 (étape 41) : T56 à T64 sont faits et sur `main` (prototypes sur `proto/v1.5`, non fusionnée). T65 (client : saut dans le fil) est en cours sur `v1.5/t65`, pas encore relu ni fusionné. Ensuite : étape 42 (T66, T67).
+Étapes 37 à 41 terminées : T56 à T65 sont faits et sur `main` (prototypes sur `proto/v1.5`, non fusionnée). Étape 42 en cours : T66 (client : emojis et réactions) sur `v1.5/t66` et T67 (client : épinglés et colonne de droite) sur `v1.5/t67`, ni relus ni fusionnés.
 
 ### Architecture V1.5
 
@@ -114,18 +114,7 @@ Ceux de la V1.2, de la V1.3 et de la V1.4 s'appliquent, avec `SPEC-V1.5.md` comm
 
 T56 et T57 sont faits : voir [HISTORIQUE.md](HISTORIQUE.md).
 
-T62 et T63 sont faits : voir [HISTORIQUE.md](HISTORIQUE.md).
-
-### Étape 41 — Recherche côté serveur, saut côté client (2 agents)
-
-T64 est fait : voir [HISTORIQUE.md](HISTORIQUE.md).
-
-- [ ] **T65** — Client : saut à un message et retour aux derniers messages. F214, F32, F35.
-  - **Fichiers** : `client-core/src/state/chat.rs`, `app/model/chat.rs`, `app/view/chat.rs`, `app/intent.rs`, `servers/` (requête ancrée), `i18n/chat.rs` ; `crates/client/src/views/chat.rs`, `views/message.rs` (message mis en évidence).
-  - **Contenu** : la fenêtre de messages chargée devient un état : « aux derniers messages » ou « détachée » autour d'un message ; intent « sauter au message » (déjà chargé : défilement ; sinon `fetch_history` `around`) ; chargement vers le haut et vers le bas ; message visé mis en évidence jusqu'au saut suivant ou au retour ; bouton « Revenir aux derniers messages », après un saut comme après un défilement à la main ; tant que le fil n'est pas en bas, un message qui arrive reste non lu et ne déplace pas le fil ; un saut refusé (`not_found`) laisse le fil où il est.
-  - **Tests** : saut vers un message chargé, non chargé, supprimé ; fil détaché puis message reçu ; retour ; marquage lu seulement au bas du fil ; page plus courte que 50 ; message envoyé pendant que le fil est détaché ; canal quitté détaché puis rouvert ; suite demandée après un message supprimé.
-  - **Refusé si** : deux fenêtres de messages gardées pour un même canal ; le fil saute tout seul à la réception d'un message.
-  - **Dépend de** : T59, T61.
+T62 à T65 sont faits : voir [HISTORIQUE.md](HISTORIQUE.md).
 
 ### Étape 42 — Emojis et réactions, épinglés (2 agents)
 
