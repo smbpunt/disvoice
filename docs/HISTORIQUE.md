@@ -592,6 +592,19 @@ Règles des étapes à deux agents :
 
 ### Étape 37 — Prototypes (2 agents)
 
+- [x] **T56** — Prototype : texte riche, saisie à plusieurs lignes et emojis dans GPUI 0.2.2. Risque principal de F190 à F197, F203 et F214.
+  - **Fichiers** : `crates/client/examples/chat_text/`, jetable, sur `proto/v1.5`.
+  - **Contenu** : les quatre essais (a) à (d) du tableau, en clair et en sombre, avec un mode `--measure` qui écrit ses chiffres et se ferme seul. Italique sans fichier italique, puis avec ; code avec Geist Mono par `with_runs` ; emojis dans une phrase en Geist ; spoiler masqué par un fond de la couleur du texte ; saisie bâtie sur `TextField` de `client-core`.
+  - **Sortie** : le tableau de mesures, la piste retenue pour chacun des quatre essais, la façon de l'intégrer (API de GPUI, fichiers de police à embarquer et leur poids) pour T61, T63, T65 et T66, une capture par thème.
+  - **Refusé si** : un chiffre vient d'une estimation ; le repos n'est pas mesuré ; un clic programmé est compté bon sans comparer l'indice obtenu à l'indice attendu ; le thème sombre manque.
+  - **Dépend de** : rien.
+  - **Reste à faire par Bastien** : rendu sous Windows et accent mort ([ESSAIS.md](ESSAIS.md), § 9).
+  - **Fait le 09/12/2026** : `crates/client/examples/chat_text/` sur `proto/v1.5` (commit `76ceea3`, non fusionné), sorties brutes dans `docs/proto-v1.5/t56/` de la même branche. Relu par un agent indépendant, qui a refusé la première passe (le défilement mesuré du fil `list` ne défilait pas ; clics de la saisie comparés à eux-mêmes ; police du code lue hors du dépôt), puis corrigé et remesuré. Pistes retenues, chiffres et consignes dans [DECISIONS.md](DECISIONS.md), « V1.5 — mesures des prototypes ».
+  - **Critère non tenu** : mémoire du sélecteur d'emojis (moins de 20 Mo), et aucun repli ne le tient. Soumis à Bastien ([ESSAIS.md](ESSAIS.md) § 9).
+  - **À l'écran** : une capture en clair, de la première passe (italique du système, code en Menlo), regardée par le chef d'orchestre : les 8 mises en forme se distinguent. Non vérifié à l'écran : le thème sombre, l'italique de `Geist-Italic.ttf`, Geist Mono.
+  - **Non mesuré** : le routage d'un clic par GPUI au-delà du hit-test, le glisser et le double-clic dans la saisie, les méthodes de saisie du système, le repos avec un curseur clignotant, le sélecteur en sombre, Windows.
+  - **Vérification** : `cargo fmt --all --check` et `cargo clippy -p disvoice-client --examples -- -D warnings` relancés par le chef d'orchestre ; sorties brutes comparées au rapport. Les mesures n'ont pas été relancées par le chef d'orchestre.
+
 - [x] **T57** — Prototype : recherche dans SQLite. Risque principal de F221 à F223.
   - **Fichiers** : `crates/server/examples/search_bench.rs`, jetable, sur `proto/v1.5`.
   - **Contenu** : génération de la base du tableau ; pistes A et B ; pliage et découpage en mots écrits dans l'exemple (ils seront repris par T58) ; filtre des droits (canal réservé, plancher d'arrivée) dans la requête ; écritures et recherches en même temps sur la connexion unique du serveur, puis avec une connexion de lecture à part.

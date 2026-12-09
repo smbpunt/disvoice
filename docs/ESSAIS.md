@@ -741,3 +741,19 @@ Décisions marquées « à valider par Bastien » dans [DECISIONS.md](DECISIONS.
 - **T52** — « Regarder » et « Ramener » ramènent la vue d'appel à l'écran, même depuis l'accueil ou un chat. Réponse :
 - **T52** — Hors de la vue d'appel, le partage continue sans image et reste décodé. Réponse :
 - **T52** — La colonne des membres reste pendant un partage. Réponse :
+
+## 9. V1.5
+
+Une séance, à faire sur la V1.5 complète (`0.5.0-beta.1`). Rien ici n'est vérifié. Les cases « Revu » sont à Bastien.
+
+### T56 — texte riche, saisie, emojis (prototype, branche `proto/v1.5`)
+
+`git switch proto/v1.5`, puis `cargo run --release -p disvoice-client --example chat_text -- --theme light --thread list --jump top --italic geist-file --picker category` (`--theme dark` pour le sombre). Rien n'est fait. Ces essais peuvent se faire sur le vrai client une fois la V1.5 terminée : les mêmes points y sont repris, tâche par tâche.
+
+| N° | Essai | Revu |
+| --- | --- | --- |
+| T56.1 | Mac, thème sombre : les 8 mises en forme se distinguent (gras, italique, barré, code en ligne, bloc de code, citation, liste, spoiler). | |
+| T56.2 | Mac : l'italique (fichier `Geist-Italic.ttf`) est bien penché et s'accorde avec le texte droit ; le code est en Geist Mono. | |
+| T56.3 | Mac : composition au clavier dans la saisie (accent mort : `´` puis `e`, `^` puis `o`), clic sur une ligne repliée, glisser pour sélectionner, double-clic sur un mot. | |
+| T56.4 | Windows : emojis en couleur dans une phrase, italique, police du code. Si les emojis sont en noir et blanc : le repli est la police d'emojis du système en police de repli. | |
+| T56.5 | **À trancher** : le sélecteur d'emojis garde environ 70 Ko de mémoire par emoji distinct affiché, jamais rendus (+45 Mo pour la plus grosse catégorie, +134 Mo après avoir fait défiler tous les emojis). Accepter, ou demander une autre façon de les dessiner. | |

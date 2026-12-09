@@ -40,7 +40,7 @@ La V1.4 reste en attente des essais à la main de Bastien (section suivante) : l
 
 ### Reprise — état au 09/12/2026
 
-T57 est fait (prototype de la recherche, piste A retenue, sur `proto/v1.5`). T56 (prototype du texte riche) est en cours de mesure. Étape 38 lancée : T58 (crate `text`) et T59 (protocole 5), un worktree chacun (`v1.5/t58`, `v1.5/t59`). Rien d'autre n'est commencé.
+Étape 37 terminée : T56 et T57 sont faits (prototypes sur `proto/v1.5`, non fusionnée). Étape 38 en cours : T58 (crate `text`) est relu et commité sur `v1.5/t58`, pas encore fusionné ; T59 (protocole 5) est en correction après relecture sur `v1.5/t59`. Rien d'autre n'est commencé.
 
 ### Architecture V1.5
 
@@ -72,6 +72,8 @@ Code jetable, dans des `examples/` sur une branche `proto/v1.5` qui n'est pas fu
 | **T57** — recherche dans SQLite | Base d'un million de messages (80 caractères en moyenne, vocabulaire français accentué, 20 canaux dont 5 « depuis l'arrivée » et 2 réservés), SQLite du workspace. Pistes : (A) table FTS5 des mots pliés, requêtes par préfixe ; (B) colonne du texte plié, `LIKE`, puis filtre par `text::matches` | Page de 25 résultats : p95 < 100 ms pour un mot fréquent, un mot rare et trois mots, sur « ce canal » et « tout le serveur », droits appliqués. Envoi d'un message alourdi de moins de 1 ms en médiane ; pendant 10 recherches par seconde, p95 de l'envoi < 50 ms. Base alourdie de moins de 50 %. Index construit en moins de 60 s. Mémoire du serveur < 256 Mo pendant la recherche. Sur 1 000 requêtes tirées au hasard, 0 écart avec `text::matches` | Piste B. Puis une connexion SQLite de lecture à part, si c'est l'envoi qui cède. Puis recherche bornée aux 200 000 messages les plus récents, écrite comme une limite connue et soumise à Bastien |
 
 **Résultat de T57 (09/12/2026)** : piste A retenue (table FTS5 des mots pliés, `tokenize='ascii', detail=none, prefix='2'`, connexion unique), aucun repli. Tous les critères tenus sur un million de messages, juste après `optimize` comme sur un index qui a vécu sans. Chiffres, schéma, requête et consignes pour T58 et T64 dans [DECISIONS.md](DECISIONS.md), « V1.5 — mesures des prototypes ».
+
+**Résultat de T56 (09/12/2026)** : fil en `list` virtualisée de GPUI (le conteneur défilant ordinaire échoue sur la mémoire et sur la frappe), saisie maison sans repli, saut par `ListState::scroll_to` (message visé en haut), italique par le fichier `Geist-Italic.ttf`, code en `GeistMono-Regular.ttf`. **Sélecteur d'emojis : critère de mémoire non tenu, et aucun repli du tableau ne le tient** (environ 70 Ko par emoji distinct dessiné, jamais rendus par GPUI 0.2.2 : +45 Mo pour la plus grosse catégorie, +134 Mo une fois tous les emojis vus). T66 applique « une catégorie à la fois, plus la recherche » et la limite est soumise à Bastien ([ESSAIS.md](ESSAIS.md) § 9). Chiffres et consignes pour T61, T63, T65 et T66 dans [DECISIONS.md](DECISIONS.md), « V1.5 — mesures des prototypes ».
 
 T56 est mesuré sous macOS par l'agent. Le rendu sous Windows (emojis en couleur, italique, police du code) et la composition au clavier (accent mort, `´` puis `e`) sont des essais à la main ([ESSAIS.md](ESSAIS.md), § 9) : la V1.5 ne les attend pas (règle du 29/11/2026), et le repli du tableau s'applique à la tâche concernée si un essai échoue.
 
@@ -110,13 +112,7 @@ Ceux de la V1.2, de la V1.3 et de la V1.4 s'appliquent, avec `SPEC-V1.5.md` comm
 
 ### Étape 37 — Prototypes (2 agents)
 
-- [ ] **T56** — Prototype : texte riche, saisie à plusieurs lignes et emojis dans GPUI 0.2.2. Risque principal de F190 à F197, F203 et F214.
-  - **Fichiers** : `crates/client/examples/chat_text/`, jetable, sur `proto/v1.5`.
-  - **Contenu** : les quatre essais (a) à (d) du tableau, en clair et en sombre, avec un mode `--measure` qui écrit ses chiffres et se ferme seul. Italique sans fichier italique, puis avec ; code avec Geist Mono par `with_runs` ; emojis dans une phrase en Geist ; spoiler masqué par un fond de la couleur du texte ; saisie bâtie sur `TextField` de `client-core`.
-  - **Sortie** : le tableau de mesures, la piste retenue pour chacun des quatre essais, la façon de l'intégrer (API de GPUI, fichiers de police à embarquer et leur poids) pour T61, T63, T65 et T66, une capture par thème.
-  - **Refusé si** : un chiffre vient d'une estimation ; le repos n'est pas mesuré ; un clic programmé est compté bon sans comparer l'indice obtenu à l'indice attendu ; le thème sombre manque.
-  - **Dépend de** : rien.
-  - **Reste à faire par Bastien** : rendu sous Windows et accent mort ([ESSAIS.md](ESSAIS.md), § 9).
+T56 et T57 sont faits : voir [HISTORIQUE.md](HISTORIQUE.md).
 
 ### Étape 38 — Texte et protocole (2 agents)
 
