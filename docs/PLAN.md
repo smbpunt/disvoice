@@ -40,7 +40,7 @@ La V1.4 reste en attente des essais à la main de Bastien (section suivante) : l
 
 ### Reprise — état au 09/12/2026
 
-Étape 37 terminée : T56 et T57 sont faits (prototypes sur `proto/v1.5`, non fusionnée). Étape 38 en cours : T58 (crate `text`) est relu et commité sur `v1.5/t58`, pas encore fusionné ; T59 (protocole 5) est en correction après relecture sur `v1.5/t59`. Rien d'autre n'est commencé.
+Étapes 37 et 38 terminées : T56 à T59 sont faits et sur `main` (prototypes sur `proto/v1.5`, non fusionnée). Étape 39 lancée : T60 (serveur : réponses, mentions hors du code) et T61 (client : affichage de la mise en forme), un worktree chacun (`v1.5/t60`, `v1.5/t61`). Rien d'autre n'est commencé.
 
 ### Architecture V1.5
 
@@ -113,22 +113,6 @@ Ceux de la V1.2, de la V1.3 et de la V1.4 s'appliquent, avec `SPEC-V1.5.md` comm
 ### Étape 37 — Prototypes (2 agents)
 
 T56 et T57 sont faits : voir [HISTORIQUE.md](HISTORIQUE.md).
-
-### Étape 38 — Texte et protocole (2 agents)
-
-- [ ] **T58** — Crate `text` : mise en forme, liens, extraits, pliage, correspondance. F190 à F194, F198 (plages de code), F201, F202, F221 (règle).
-  - **Fichiers** : `crates/text/` (nouveau), `Cargo.toml` racine. Rien d'autre.
-  - **Contenu** : `parse`, `plain`, `excerpt`, `code_ranges`, `fold`, `words`, `matches` et, pour un résultat de recherche, l'extrait qui commence peu avant le premier mot trouvé visible, avec les plages à mettre en évidence, dans ses deux variantes (canal avec et sans mise en forme). Les liens sont des morceaux du document rendu par `parse` et `plain`. Types publics documentés, aucun `unwrap`, aucune E/S. Dépendance : `unicode-normalization` (nouvelle pour le serveur et le client, voir [DECISIONS.md](DECISIONS.md)).
-  - **Tests** : un test par mise en forme, par emboîtement et par cas de F190 à F194 (signe sans pendant, blancs, saut de ligne, bloc jamais refermé, mot de langage) ; adresse, ponctuation finale et signes de mise en forme collés (F201), avec et sans mise en forme ; `[texte](adresse)` (F202) ; extrait : signes retirés, sauts de ligne, bloc de code, liste, citation, spoiler masqué, canal sans mise en forme (F193, F200) ; propriété : `plain` puis remise bout à bout des morceaux rend le texte d'origine, pour toute chaîne ; `fold` et `matches` sur casse, accents, préfixe, plusieurs mots, mot d'un caractère ignoré, emoji, signes de mise en forme ; mot trouvé loin dans le texte (extrait décalé), dans un spoiler ou dans un mot de langage seulement (extrait du début, rien en évidence).
-  - **Refusé si** : `parse` peut paniquer ou boucler sur une entrée (test sur des chaînes tirées au hasard) ; une fonction dépasse 50 lignes ou un fichier 400 ; une dépendance de plus.
-  - **Dépend de** : T57 (pliage et découpage retenus).
-
-- [ ] **T59** — Protocole 5, historique ancré, mise en forme par canal. F199, F214 (côté serveur), F32, F76, F205 (table).
-  - **Fichiers** : `crates/protocol/` (tous les types et messages de la version 5, constantes, tests `tests_v5.rs`), `docs/PROTOCOL.md` ; `crates/server/` : migration `0005`, `layout/`, `config/` (champ `formatting`, plan, rendu commenté), `chat/` (historique ancré, taille des pages), `rights.rs`, `hub/` ; adaptation à la nouvelle forme de l'historique dans `client-core` (`state/chat.rs`, `servers/`), `crates/bot` (contexte de F96) et `crates/client-cli` ; corrections mécaniques des `match` dans `client-core` et `crates/mcp`.
-  - **Contenu** : `PROTOCOL_VERSION = 5` ; type `Emoji` et sa forme exacte ; `set_channel_formatting` et `ChannelInfo.formatting`, fichier miroir compris ; `fetch_history` avec ancre et `history` avec `older` et `newer` ; pages bornées en octets. Côté client, l'historique garde son comportement de la V1.4 (ancres `latest` et `before` seulement) : le saut est T65. Ce que le serveur ne livre pas encore répond comme le dit « Ordre de livraison » de [PROTOCOL.md](PROTOCOL.md) ; `client-core` ignore explicitement les nouveaux messages du serveur, par des bras nommés (pas de `_ =>`) dans `app/model/events.rs`, que T66 à T69 remplacent. Les deux nouveaux codes d'erreur sont traduits ici (catalogue des erreurs, F188), avec les textes de F209 et F217 : les tâches suivantes n'y touchent pas. `emojis` épinglée exactement (`=0.9.1`) ; son poids dans le binaire du serveur relevé dans [DECISIONS.md](DECISIONS.md).
-  - **Tests** (vrai serveur) : réglage par un admin, refus d'un membre, `layout_changed` reçu, fichier miroir dans les deux sens, plan qui le décrit ; historique `around`, `after`, `before`, `latest` et leurs deux états ; `after` rend les messages qui suivent immédiatement ; `around` sur un message inconnu, supprimé, d'un autre canal, sous le plancher ; `after` et `before` sur un message supprimé (la suite est rendue) ; page de 50 messages de 2 000 caractères de 4 octets sous 64 Kio, `around` qui garde le message visé ; `Emoji` : forme de la table acceptée, lettre, deux emojis, forme sans U+FE0F refusés ; le bot et le MCP se connectent en version 5.
-  - **Refusé si** : une nouvelle requête sans validation de ses tailles ; un test de protocole 4 supprimé au lieu d'être adapté ; le poids de `emojis` non mesuré.
-  - **Dépend de** : rien.
 
 ### Étape 39 — Réponses côté serveur, affichage côté client (2 agents)
 

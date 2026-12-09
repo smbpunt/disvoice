@@ -736,3 +736,27 @@ Relecture par un sous-agent Opus qui ne voyait que `SPEC-V1.5.md`, `CLAUDE.md` e
 - **Consignes pour T63** : donner à `TextField` un vrai mode à plusieurs lignes (le prototype gardait U+2028, visible de tout lecteur du texte). Défaut de GPUI : `LineLayout::closest_index_for_x` rend la fin de ligne pour tout point du dernier glyphe ; comparer au milieu du glyphe. Ne pas utiliser `WrappedLineLayout::position_for_index` pour une position de repli : lire nos lignes dans `wrap_boundaries`. Garde quand la mise en forme échoue (aucune ligne). Flèches : ne pas lire une mise en page périmée quand deux touches arrivent avant un dessin. `replace_and_mark_text_in_range` (composition) doit nettoyer comme la frappe.
 - **Consignes pour T65** : avec `ListAlignment::Bottom`, le haut logique est vide tant que le fil est en bas ; un `scroll_by` par programme revient en bas au dessin suivant. Poser d'abord la position par `scroll_to`. `scroll_to_reveal_item` se trompe pour une cible plus bas.
 - **Consignes pour T66** : `uniform_list`, une rangée par élément, teinte de base seulement (1 923 emojis), une catégorie à la fois.
+
+## V1.5 — en cours de route
+
+Choix faits par les tâches là où la spec ne dit rien. **Tous sont à valider par Bastien** (repris dans [ESSAIS.md](ESSAIS.md) § 9 par T70).
+
+**T58 — crate `text`** (09/12/2026) :
+
+- **Blocs** : reconnus strictement en début de ligne (`> `, `- `, chiffres puis `. `) ; `>texte` ou ` - x` restent du texte. L'ouverture d'un bloc de code est ` ``` ` suivi d'au plus un mot ; ` ```rust extra ` n'ouvre pas de bloc. Les lignes vides du début et de la fin d'un message ne donnent pas de paragraphe ; celles du milieu sont gardées.
+- **Signes** : `2*3*4` met le 3 en italique (la règle ne regarde que les blancs, comme Discord). Une fermeture ne s'apparie qu'avec une ouverture du même signe : `**a*b*c**` est du gras avec « b » en italique, `**5*3**` du gras avec un `*` tel quel ; `***x***` est gras et italique. Quand des signes se croisent, la paire intérieure gagne. Un code en ligne tient entre deux accents graves simples, sans blanc au bord. Un spoiler dans un spoiler se fond dans celui qui l'entoure.
+- **Liens** : `http://` et `https://` sans tenir compte de la casse ; une adresse ne commence qu'après un caractère qui n'est ni lettre ni chiffre ; une parenthèse fermante est gardée si son ouvrante est dans l'adresse. Limites connues : `<https://ex.fr>` et `"https://ex.fr"` gardent le signe fermant dans le lien ; `https://a.fr,https://b.fr` fait un seul lien.
+- **Extrait** : les numéros d'une liste numérotée sont gardés, `> ` et `- ` retirés ; le code est montré comme du texte ; le texte est entier, c'est l'affichage qui coupe.
+- **Extrait d'un résultat** : c'est le mot affiché entier qui est mis en évidence (« épinglé » pour « épingl ») ; l'extrait est décalé s'il y a plus de 20 caractères avant le premier mot trouvé, et commence alors par « … ». Limite connue : un mot coupé par des signes (`épi**nglé**`) est trouvé par « ngl » sans rien en évidence, et `mo**t** motif` met « mot » en évidence ; la règle de correspondance est la même, seule la découpe diffère.
+- **Recherche** : la longueur d'un mot cherché est comptée après pliage : « œ » devient « oe » et se cherche.
+
+**T59 — protocole 5** (09/12/2026) :
+
+- **Poids de `emojis`** : 664 736 octets (649 Kio, +3,9 %) dans `disvoice-server` en release. Mesuré en remplaçant la table par un bouchon, même profil.
+- **Droit de régler la mise en forme** : l'action `ManageChannels` de `rights.rs`, sans nouvelle action.
+- **Fichier miroir** : le rendu complet écrit toujours `formatting` ; le miroir n'ajoute la ligne que quand la valeur change ; absente, elle vaut `enabled`.
+- **Page `around` coupée en octets** : le côté le plus long est coupé d'abord, le côté récent à égalité ; le message visé est toujours gardé. Taille comptée : le JSON de chaque message plus un séparateur, enveloppe retirée du budget.
+- **`older` et `newer`** : pour `before X`, `newer` dit s'il reste un message lisible après le plus récent de la page (ou dans le canal si la page est vide) ; `after` suit la même règle en sens inverse.
+- **Requêtes pas encore livrées** : `invalid_state`, avant toute vérification de droit ou d'existence.
+- **`SearchQuery`** : blancs acceptés au bord, pas une requête faite seulement de blancs.
+- **À retenir pour T62** : l'enveloppe d'une page ne compte pas encore les réactions ; elles entrent dans le budget de 48 Kio quand elles sont servies.
