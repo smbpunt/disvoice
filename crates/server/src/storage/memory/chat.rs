@@ -4,13 +4,14 @@ use disvoice_protocol::{
     ChannelId, ChatMessage, MentionSet, MessageBody, MessageId, Nickname, PinState, Reply,
     Timestamp, UnreadCount, UserId,
 };
+use disvoice_text::Query;
 
 use super::MemoryStore;
 use crate::chat::{
     ChannelLookup, MentionDirectory, MentionProfile, MessageDraft, MessageReader, MessageWriter,
-    Notice, ReadStateStore, is_unread, notice,
+    Notice, ReadStateStore, SearchReader, is_unread, notice,
 };
-use crate::rights::{ChannelPolicy, HistoryFloor, Viewer};
+use crate::rights::{ChannelPolicy, HistoryFloor, Searchable, Viewer};
 use crate::storage::StoreError;
 
 /// Message tel que stocké : le pseudo de l'auteur est lu à l'affichage.
@@ -185,6 +186,27 @@ impl MessageWriter for MemoryStore {
             message.mentions = mentions.clone();
         }
         Ok(())
+    }
+}
+
+/// Sans index : chaque message est comparé par la règle pure (F221).
+impl SearchReader for MemoryStore {
+    fn search_messages(
+        &self,
+        query: &Query,
+        within: &Searchable,
+        before: Option<MessageId>,
+        limit: usize,
+    ) -> Result<Vec<ChatMessage>, StoreError> {
+        self.messages
+            .iter()
+            .rev()
+            .filter(|message| before.is_none_or(|before| message.id < before))
+            .filter(|message| within.admits(message.channel_id, message.id))
+            .filter(|message| query.matches(message.body.as_str()))
+            .take(limit)
+            .map(|message| self.display(message))
+            .collect()
     }
 }
 

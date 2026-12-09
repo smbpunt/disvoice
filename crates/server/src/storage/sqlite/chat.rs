@@ -7,7 +7,7 @@ use disvoice_protocol::{
 use rusqlite::{OptionalExtension, Row, params};
 
 use super::layout::{audience_from_sql, history_from_sql};
-use super::{SqliteStore, decode, id_from_sql, id_to_sql};
+use super::{SqliteStore, decode, id_from_sql, id_to_sql, search};
 use crate::chat::{
     ChannelLookup, MentionDirectory, MentionProfile, MessageDraft, MessageReader, MessageWriter,
     ReadStateStore,
@@ -207,8 +207,10 @@ impl MessageReader for SqliteStore {
 }
 
 impl MessageWriter for SqliteStore {
+    /// Le message et ses mots indexés (F221) sont écrits ensemble.
     fn insert_message(&mut self, draft: &MessageDraft) -> Result<MessageId, StoreError> {
-        self.connection.execute(
+        let transaction = self.connection.savepoint()?;
+        transaction.execute(
             "INSERT INTO messages (channel_id, author_id, body, created_at, reply_to)
              VALUES (?1, ?2, ?3, ?4, ?5)",
             params![
@@ -219,25 +221,33 @@ impl MessageWriter for SqliteStore {
                 draft.reply_to.map(id_to_sql).transpose()?
             ],
         )?;
-        id_from_sql(self.connection.last_insert_rowid())
+        let id = transaction.last_insert_rowid();
+        search::index(&transaction, id, draft.body.as_str())?;
+        transaction.commit()?;
+        id_from_sql(id)
     }
 
+    /// Le texte et ses mots indexés (F224) changent ensemble.
     fn update_message(
         &mut self,
         id: MessageId,
         body: &MessageBody,
         edited_at: Timestamp,
     ) -> Result<(), StoreError> {
-        self.connection.execute(
+        let id = id_to_sql(id)?;
+        let transaction = self.connection.savepoint()?;
+        transaction.execute(
             "UPDATE messages SET body = ?2, edited_at = ?3 WHERE id = ?1",
-            params![id_to_sql(id)?, body.as_str(), edited_at.0],
+            params![id, body.as_str(), edited_at.0],
         )?;
+        search::reindex(&transaction, id, body.as_str())?;
+        transaction.commit()?;
         Ok(())
     }
 
     fn delete_message(&mut self, id: MessageId) -> Result<(), StoreError> {
         // Ses mentions, ses réactions et son épingle partent avec lui (ON
-        // DELETE CASCADE).
+        // DELETE CASCADE), ses mots indexés par un trigger (F224).
         self.connection
             .execute("DELETE FROM messages WHERE id = ?1", [id_to_sql(id)?])?;
         Ok(())

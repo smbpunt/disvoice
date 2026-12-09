@@ -5,12 +5,17 @@
 //! lire selon l'historique du canal (F54, F55), qui modère le vocal et qui
 //! partage son écran (F108 à F111, F119, F124), qui peut mentionner tout le
 //! monde (F114), ce que voit un membre invité dans un canal réservé
-//! (F110) et ce qu'un lecteur voit du message cité par une réponse (F213).
+//! (F110), ce qu'un lecteur voit du message cité par une réponse (F213)
+//! et ce qu'un demandeur peut chercher (F223, `search`).
+
+mod search;
 
 use disvoice_protocol::{
     ChannelAudience, ChannelId, ChannelInfo, ChatMessage, ErrorCode, HistoryMode, MessageId, Reply,
     Role, SharePolicy, UserId,
 };
+
+pub(crate) use search::{Searchable, search_in_channel, search_on_server};
 
 use crate::server_info::Layout;
 

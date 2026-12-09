@@ -1,8 +1,7 @@
 //! Historique ancré du protocole 5 (F214) contre un vrai serveur : quatre
 //! ancres et leurs deux états, refus de `around`, bornes supprimées, rien
 //! de révélé d'un canal réservé ni d'avant l'arrivée, page bornée en
-//! octets, texte cité compris ; la recherche (T64) répond `invalid_state`
-//! en attendant.
+//! octets, texte cité compris. La recherche : `search.rs`.
 
 mod common;
 mod policy_common;
@@ -12,8 +11,7 @@ use common::{Client, config, config_with_admin, start_server};
 use disvoice_client_core::{Connection, HistoryPage};
 use disvoice_protocol::{
     ChannelId, ChatMessage, ClientMessage, ErrorCode, HistoryAnchor, HistoryState,
-    MAX_MESSAGE_CHARS, MAX_PAGE_BYTES, MessageId, PinState, SearchQuery, SearchScope,
-    ServerMessage,
+    MAX_MESSAGE_CHARS, MAX_PAGE_BYTES, MessageId, PinState, ServerMessage,
 };
 use policy_common::{ask, channel_named, post};
 use support::{rejection, wait_for};
@@ -295,35 +293,5 @@ async fn bounds_under_the_floor_reveal_nothing() {
     let from_existing = seen(after(existing)).await;
     assert_eq!(from_existing, (recent, DONE, DONE));
     assert_eq!(seen(after(gone)).await, from_existing);
-    server.shutdown().await;
-}
-
-/// Recherche : `invalid_state` tant que sa tâche n'est pas livrée, même
-/// pour un admin. Réactions et épingles sont livrées (T62).
-#[tokio::test]
-async fn search_answers_invalid_state() {
-    let data = tempfile::tempdir().unwrap();
-    let admin = Client::new();
-    let server = start_server(config_with_admin(&admin, CHANNELS), data.path()).await;
-    let mut chief = admin
-        .connect(server.local_addr(), "chef", None)
-        .await
-        .unwrap();
-    let general = channel_named(&chief, "général");
-    let message_id = post(&mut chief, general, "cible").await.id;
-    let requests = [ClientMessage::SearchMessages {
-        scope: SearchScope::Server,
-        query: SearchQuery::new("cible").unwrap(),
-        before: None,
-    }];
-    for request in requests {
-        let (answer, _) = ask(&mut chief, request.clone()).await;
-        assert_eq!(answer, Err(ErrorCode::InvalidState), "{request:?}");
-    }
-    // La session reste ouverte.
-    assert_eq!(
-        ascending(&fetch(&mut chief, general, HistoryAnchor::Latest).await),
-        [message_id]
-    );
     server.shutdown().await;
 }

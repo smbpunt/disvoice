@@ -9,7 +9,7 @@ use disvoice_protocol::{AdminToken, ClientMessage, ErrorCode, Role, UserId};
 
 use super::{Context, internal};
 use crate::auth::admin_token::{RedeemError, redeem};
-use crate::chat::{pins, reactions};
+use crate::chat::{pins, reactions, search};
 use crate::layout;
 use crate::rights::{HistoryFloor, Viewer};
 use crate::voice::Participant;
@@ -147,7 +147,11 @@ pub(crate) async fn dispatch(
         ClientMessage::FetchPins { channel_id, before } => {
             pins::fetch_pins(context, caller, channel_id, before).await
         }
-        ClientMessage::SearchMessages { .. } => Err(not_delivered_yet()),
+        ClientMessage::SearchMessages {
+            scope,
+            query,
+            before,
+        } => search::search_messages(context, caller, scope, query, before).await,
         ClientMessage::Kick { user_id } => moderation::kick(context, caller, user_id).await,
         ClientMessage::Ban { user_id, duration } => {
             moderation::ban(context, caller, user_id, duration).await
@@ -173,13 +177,6 @@ pub(crate) async fn dispatch(
             deletions,
         } => provisioning::apply_config(context, caller, toml, base_revision, deletions).await,
     }
-}
-
-/// Requête du protocole 5 que le serveur ne traite pas encore : recherche
-/// (T64). Elle répond `invalid_state`, comme le dit « Ordre de livraison »
-/// de `PROTOCOL.md`.
-fn not_delivered_yet() -> ErrorCode {
-    ErrorCode::InvalidState
 }
 
 /// F42 : le premier qui saisit le jeton devient admin.

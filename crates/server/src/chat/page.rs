@@ -66,6 +66,15 @@ pub(crate) fn pins_envelope_bytes(channel_id: ChannelId) -> usize {
     serde_json::to_vec(&empty).map_or(usize::MAX, |bytes| bytes.len())
 }
 
+/// Octets d'une trame `search_results` sans message.
+pub(crate) fn search_envelope_bytes() -> usize {
+    let empty = ServerMessage::SearchResults {
+        messages: Vec::new(),
+        state: HistoryState::Complete,
+    };
+    serde_json::to_vec(&empty).map_or(usize::MAX, |bytes| bytes.len())
+}
+
 /// Indices gardés d'une liste d'éléments de tailles `sizes` (en octets),
 /// pour que leur somme tienne dans `budget`. Au moins un élément reste,
 /// même trop gros : un message tient toujours seul dans une trame.
@@ -138,6 +147,8 @@ mod tests {
         let bytes = history_envelope_bytes(channel);
         assert!(bytes > 0 && bytes < 200, "{bytes} octets");
         let bytes = pins_envelope_bytes(channel);
+        assert!(bytes > 0 && bytes < 200, "{bytes} octets");
+        let bytes = search_envelope_bytes();
         assert!(bytes > 0 && bytes < 200, "{bytes} octets");
     }
 }
