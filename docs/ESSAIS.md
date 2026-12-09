@@ -757,3 +757,18 @@ Une séance, à faire sur la V1.5 complète (`0.5.0-beta.1`). Rien ici n'est vé
 | T56.3 | Mac : composition au clavier dans la saisie (accent mort : `´` puis `e`, `^` puis `o`), clic sur une ligne repliée, glisser pour sélectionner, double-clic sur un mot. | |
 | T56.4 | Windows : emojis en couleur dans une phrase, italique, police du code. Si les emojis sont en noir et blanc : le repli est la police d'emojis du système en police de repli. | |
 | T56.5 | **À trancher** : le sélecteur d'emojis garde environ 70 Ko de mémoire par emoji distinct affiché, jamais rendus (+45 Mo pour la plus grosse catégorie, +134 Mo après avoir fait défiler tous les emojis). Accepter, ou demander une autre façon de les dessiner. | |
+
+### T61 — affichage de la mise en forme
+
+Deux clients (alice admin, bob membre) sur un serveur local, un canal avec des messages mis en forme. Seule une capture en clair a été regardée ; rien d'autre n'est vu à l'écran.
+
+| N° | Essai | Revu |
+| --- | --- | --- |
+| T61.1 | Un message avec gras, italique, barré, code en ligne, bloc de code, citation, liste et spoiler : tout se distingue, en clair et en sombre (couleurs du lien, du code, du spoiler). | |
+| T61.2 | Mise en page du fil : marge à gauche des messages, ligne « Début du canal » centrée, message sur toute la largeur. Un fil court s'affiche en bas de la zone : dire si cela convient. | |
+| T61.3 | Cliquer un spoiler masqué : il s'affiche sur un fond léger, l'autre spoiler du message reste masqué. Un lien dans un spoiler masqué ne s'ouvre pas. Changer de canal et revenir : tout est remasqué. | |
+| T61.4 | Cliquer un lien : le navigateur s'ouvre sur l'adresse affichée ; le curseur est une main au survol. | |
+| T61.5 | Admin : Administration → canal → « Mise en forme : activée ». La désactiver : chez bob, sans recharger, les messages passent en texte brut (signes visibles, liens gardés). La réactiver : la mise en forme revient. | |
+| T61.6 | Défilement : lire plus haut dans un fil long, puis faire basculer la mise en forme, modifier le message du haut, révéler un spoiler : le fil ne saute pas. Un message qui arrive quand on est en bas fait suivre le fil ; quand on lit plus haut, non. | |
+| T61.7 | « Charger plus ancien » : la lecture reste sur le message qu'on lisait (il remonte seulement de la hauteur de la ligne). | |
+| T61.8 | `@bob` dans du code n'est pas mis en évidence ; hors du code, si. | |

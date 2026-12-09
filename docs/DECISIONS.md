@@ -769,3 +769,15 @@ Choix faits par les tâches là où la spec ne dit rien. **Tous sont à valider 
 - **« L'auteur cité ne lit plus le canal »** : repose sur le filtre des non-lus par canal lisible, déjà en place.
 - **Limite connue** (écrite dans [PROTOCOL.md](PROTOCOL.md)) : si le message cité est supprimé entre la lecture et la diffusion d'une réponse, `message_deleted` peut arriver avant un `message_created` qui porte encore le texte cité. Seuls des lecteurs qui pouvaient le lire le reçoivent ; le texte disparaît au rechargement.
 - **Le trait `Atomic`** de `provisioning` sert aussi au chat. Le déplacer dans `storage` est hors de la fiche ; non fait.
+
+**T61 — affichage de la mise en forme** (09/12/2026) :
+
+- **Spoiler masqué** : son texte est remplacé par des `x` (blancs gardés) dessinés de la couleur du fond `spoiler`, au lieu du rectangle opaque du prototype. Aucun emoji ne peut transparaître et la mise en page du vrai texte n'est pas gardée ; seule la longueur des mots se devine. Le texte bouge un peu quand on révèle.
+- **Spoilers révélés** : gardés si l'on passe par l'accueil et qu'on revient au même canal ; oubliés au changement de canal, à la modification du message et au changement de réglage.
+- **Fil court** : avec la `list` alignée en bas, « Début du canal » et les premiers messages s'affichent en bas de la zone, pas en haut comme en V1.4.
+- **Couleurs ajoutées au thème** (absentes de la maquette). Clair : lien `#B23A17`, code encre à 6 %, spoiler `#C9CBD3`, spoiler révélé encre à 7 %. Sombre : lien `#F08A68`, spoiler `#3A3D4A`, code et spoiler révélé clair à 8 %. Citations en couleur secondaire, puces et numéros en couleur atténuée.
+- **Bloc de code** : une ligne longue passe à la ligne au lieu de déborder.
+- **Texte anglais** : « Formatting: on / off ».
+- **Limites connues** : `**@bob**` est mis en évidence si bob est mentionné ailleurs dans le message, alors que le serveur ne compte pas cette occurrence (précédée de `*`). GPUI 0.2.2 : un appui sur un lien ou un spoiler relâché hors du texte reste armé, et un relâchement ultérieur au même endroit le déclenche ; l'adresse ouverte reste celle du lien. Une page plus ancienne chargée depuis la ligne « Charger plus ancien » fait remonter le premier message de la hauteur de cette ligne (GPUI n'accepte pas de décalage négatif).
+- **Coût** : tous les `MessageView` sont reconstruits et comparés à chaque écran publié (l'analyse, elle, ne l'est pas). Même ordre de grandeur que la V1.4 ; à mesurer si un fil long rame.
+- **Capture du client** : le client se met au premier plan tout seul à son lancement (`cx.activate`) ; pendant les dix secondes de la capture, une frappe faite ailleurs pouvait arriver dans sa saisie (serveur local, rien n'est parti).

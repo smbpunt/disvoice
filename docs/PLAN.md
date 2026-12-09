@@ -40,7 +40,7 @@ La V1.4 reste en attente des essais à la main de Bastien (section suivante) : l
 
 ### Reprise — état au 09/12/2026
 
-Étapes 37 et 38 terminées, et T60 (étape 39) : T56 à T60 sont faits et sur `main` (prototypes sur `proto/v1.5`, non fusionnée). T61 (client : affichage de la mise en forme) est en correction après relecture sur `v1.5/t61`, pas encore fusionné. T62 (serveur : réactions et épinglés) est lancé sur `v1.5/t62` ; T63 attend T61.
+Étapes 37 à 39 terminées : T56 à T61 sont faits et sur `main` (prototypes sur `proto/v1.5`, non fusionnée). Étape 40 lancée : T62 (serveur : réactions et épinglés) sur `v1.5/t62` et T63 (client : saisie à plusieurs lignes et barre d'outils) sur `v1.5/t63`. Rien d'autre n'est commencé.
 
 ### Architecture V1.5
 
@@ -113,15 +113,6 @@ Ceux de la V1.2, de la V1.3 et de la V1.4 s'appliquent, avec `SPEC-V1.5.md` comm
 ### Étape 37 — Prototypes (2 agents)
 
 T56 et T57 sont faits : voir [HISTORIQUE.md](HISTORIQUE.md).
-
-### Étape 39 — Réponses côté serveur, affichage côté client (2 agents)
-
-- [ ] **T61** — Client : affichage de la mise en forme, liens, spoilers, option du canal. F190 à F194, F198 à F202 (côté client).
-  - **Fichiers** : `client-core/src/app/view/` (morceaux d'un message), `app/model/chat.rs`, `app/model/mentions.rs`, `app/panels/admin.rs` (réglage du canal), `app/intent/admin.rs`, `i18n/mod.rs`, `i18n/formatting.rs` et ses catalogues ; `crates/client/src/views/message.rs`, `views/rich_text.rs` (nouveau), `views/admin_lists.rs`, `fonts.rs`, `assets/fonts/` (Geist Mono et sa licence), thème (fond du code, fond du spoiler, couleur du lien).
-  - **Contenu** : `MessageView` porte le document analysé (ou le texte brut si le canal est sans mise en forme) ; dessin des blocs et des morceaux selon la piste de T56 ; lien ouvert dans le navigateur ; spoilers révélés gardés dans le modèle, oubliés au changement de canal, à la modification et au changement de réglage ; mentions non mises en évidence dans le code ; « Mise en forme : activée / désactivée » dans l'administration du canal ; bascule à chaud à la réception de `layout_changed`.
-  - **Tests** : vues du modèle pour chaque mise en forme ; canal désactivé puis réactivé sans recharger ; spoiler révélé (un seul sur deux), changement de canal, modification ; lien dans un spoiler masqué ; lien = adresse affichée ; mention dans du code ; test de style F156 et test des textes F187 toujours verts.
-  - **Refusé si** : l'analyse est refaite à chaque dessin au lieu d'être gardée avec le message ; une couleur hors du thème ; l'adresse ouverte vient d'ailleurs que du morceau affiché.
-  - **Dépend de** : T56, T58, T59.
 
 ### Étape 40 — Réactions et épinglés côté serveur, saisie côté client (2 agents)
 
