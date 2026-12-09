@@ -67,6 +67,12 @@ pub enum ValidationError {
         /// Nombre d'octets attendus.
         expected_bytes: usize,
     },
+    /// Texte qui n'est pas un emoji de la table, dans sa forme exacte (F205).
+    #[error("{field} : emoji inconnu ou mal écrit")]
+    NotAnEmoji {
+        /// Nom du champ concerné.
+        field: &'static str,
+    },
 }
 
 /// Code d'erreur renvoyé par le serveur dans `ServerMessage::Error`.
@@ -136,6 +142,10 @@ pub enum ErrorCode {
     DeletionsNotAllowed,
     /// La configuration courante dépasse la taille d'un `ConfigText`.
     ConfigTooLarge,
+    /// Le message porte déjà 5 emojis différents (F209).
+    ReactionLimitReached,
+    /// Le canal porte déjà 50 messages épinglés (F217).
+    PinLimitReached,
     /// Erreur interne du serveur.
     Internal,
 }

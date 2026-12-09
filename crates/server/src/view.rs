@@ -239,6 +239,7 @@ mod tests {
             position: Position(0),
             history: HistoryMode::SinceJoin,
             audience,
+            formatting: disvoice_protocol::ChannelFormatting::Enabled,
         }
     }
 

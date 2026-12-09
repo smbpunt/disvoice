@@ -106,7 +106,8 @@ pub(crate) enum Action {
     /// Lire l'historique de ce canal et y écrire.
     Chat(ChannelPolicy),
     /// Créer, renommer, déplacer, supprimer canaux et catégories, régler
-    /// leur débit, leur historique et leur accès.
+    /// leur débit, leur historique, leur accès, leur droit de partager et
+    /// leur mise en forme (F199).
     ManageChannels,
     /// Expulser, bannir ou débannir une identité (F41, F90).
     Moderate,

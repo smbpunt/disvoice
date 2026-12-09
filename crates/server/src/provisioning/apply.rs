@@ -245,6 +245,7 @@ fn create_channel<S: ConfigWriter>(
         position,
         history: channel.settings.history,
         audience: channel.settings.audience,
+        formatting: channel.settings.formatting,
     };
     let id = store.insert_channel(&draft)?;
     created.channels.insert((category_id, position), id);
@@ -298,6 +299,7 @@ fn push_channels(
             position,
             history: channel.settings.history,
             audience: channel.settings.audience,
+            formatting: channel.settings.formatting,
         });
     }
     Ok(())

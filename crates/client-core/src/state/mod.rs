@@ -5,6 +5,7 @@
 //! Logique pure, sans réseau.
 
 mod chat;
+mod unread;
 mod voice;
 
 use std::collections::HashMap;
@@ -96,11 +97,14 @@ impl ServerState {
                 channel_id,
                 message_id,
             } => self.chat_mut(*channel_id).deleted(*message_id),
+            // Le client ne demande que `latest` et `before` (V1.4) : seul
+            // le côté ancien compte ; le saut (T65) se servira de `newer`.
             ServerMessage::History {
                 channel_id,
                 messages,
-                state,
-            } => self.chat_mut(*channel_id).add_page(messages, *state),
+                older,
+                ..
+            } => self.chat_mut(*channel_id).add_page(messages, *older),
             // Connexion et réponses : traitées par `Connection`.
             ServerMessage::Hello { .. }
             | ServerMessage::Welcome { .. }
@@ -148,13 +152,22 @@ impl ServerState {
             | ServerMessage::SdpAnswer { .. }
             | ServerMessage::IceCandidate { .. }
             | ServerMessage::VoiceTrack { .. } => {}
+            // Protocole 5 : réactions (T66), épinglés (T67) et recherche
+            // (T69) ne sont pas encore tenus dans l'état connu.
+            ServerMessage::ReactionChanged { .. }
+            | ServerMessage::ReactionCleared { .. }
+            | ServerMessage::Reactors { .. }
+            | ServerMessage::MessagePinned { .. }
+            | ServerMessage::MessageUnpinned { .. }
+            | ServerMessage::Pins { .. }
+            | ServerMessage::SearchResults { .. } => {}
         }
     }
 
     /// Ajoute une page d'historique reçue par `Connection::fetch_history`.
     pub fn add_history(&mut self, channel_id: ChannelId, page: &HistoryPage) {
         self.chat_mut(channel_id)
-            .add_page(&page.messages, page.state);
+            .add_page(&page.messages, page.older);
     }
 
     /// Note localement la lecture jusqu'à `message_id` (à envoyer aussi au
@@ -221,43 +234,6 @@ impl ServerState {
         self.chats
             .get(&channel_id)
             .is_some_and(ChannelChat::is_complete)
-    }
-
-    /// Non-lus d'un canal (F35).
-    pub fn unread(&self, channel_id: ChannelId) -> u64 {
-        self.chats.get(&channel_id).map_or(0, ChannelChat::unread)
-    }
-
-    /// Non-lus de tout le serveur (F35).
-    pub fn total_unread(&self) -> u64 {
-        self.chats.values().map(ChannelChat::unread).sum()
-    }
-
-    /// Non-lus d'un canal qui mentionnent l'utilisateur, `@tous` compris
-    /// (F115) : le total des pastilles (F152).
-    pub fn unread_mentions(&self, channel_id: ChannelId) -> u64 {
-        self.chats
-            .get(&channel_id)
-            .map_or(0, ChannelChat::unread_mentions)
-    }
-
-    /// Non-lus du serveur qui le mentionnent, `@tous` compris (F115).
-    pub fn total_unread_mentions(&self) -> u64 {
-        self.chats.values().map(ChannelChat::unread_mentions).sum()
-    }
-
-    /// Non-lus d'un canal qui le mentionnent par `@pseudo` (F152).
-    pub fn unread_personal_mentions(&self, channel_id: ChannelId) -> u64 {
-        self.chats
-            .get(&channel_id)
-            .map_or(0, ChannelChat::personal_mentions)
-    }
-
-    /// Non-lus d'un canal qui portent `@tous` (F152).
-    pub fn unread_everyone_mentions(&self, channel_id: ChannelId) -> u64 {
-        self.chats
-            .get(&channel_id)
-            .map_or(0, ChannelChat::everyone_mentions)
     }
 
     /// Droit de partager d'un canal vocal (F119) ; `None` pour un canal

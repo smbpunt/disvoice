@@ -1,10 +1,12 @@
 //! Chaque scénario tourne sur les deux stockages : mémoire et SQLite.
 
+mod anchors;
 mod mentions;
 mod policies;
 
 use disvoice_protocol::{
-    ChannelAudience, ChannelKind, ChannelName, HistoryMode, Nickname, Position, PublicKey, Role,
+    ChannelAudience, ChannelKind, ChannelName, HistoryAnchor, HistoryMode, HistoryState, Nickname,
+    Position, PublicKey, Role,
 };
 
 use super::*;
@@ -45,6 +47,7 @@ fn create_channel<S: Setup>(
         position: Position(0),
         history,
         audience,
+        formatting: disvoice_protocol::ChannelFormatting::Enabled,
     };
     store.insert_channel(&draft).unwrap()
 }
@@ -62,6 +65,19 @@ fn prepare<S: Setup>(store: &mut S) -> (UserId, UserId, ChannelId, ChannelId) {
     };
     let (un, deux) = (public(store, "un"), public(store, "deux"));
     (alice.id, bob.id, un, deux)
+}
+
+/// Page `latest` ou `before`, comme les demande le client de la V1.4 :
+/// messages et état du côté ancien.
+fn history<S: Store>(
+    store: &S,
+    viewer: Viewer,
+    channel: ChannelId,
+    before: Option<MessageId>,
+) -> Result<(Vec<ChatMessage>, HistoryState), ChatError> {
+    let anchor = HistoryAnchor::older_than(before);
+    let page = crate::chat::history::history(store, viewer, channel, anchor)?;
+    Ok((page.messages, page.older))
 }
 
 fn viewer(role: Role, floor: HistoryFloor) -> Viewer {
@@ -167,6 +183,7 @@ fn unread_counts_follow_mark_read<S: Setup>(mut store: S) {
         count,
         mentions: 0,
         everyone_mentions: 0,
+        replies: 0,
     };
     let none = HistoryFloor::default();
     assert_eq!(

@@ -116,6 +116,11 @@ pub fn mentions(message: &ServerMessage, channel: ChannelId) -> bool {
         }
         ServerMessage::MessageDeleted { channel_id, .. }
         | ServerMessage::History { channel_id, .. }
+        | ServerMessage::ReactionChanged { channel_id, .. }
+        | ServerMessage::ReactionCleared { channel_id, .. }
+        | ServerMessage::MessagePinned { channel_id, .. }
+        | ServerMessage::MessageUnpinned { channel_id, .. }
+        | ServerMessage::Pins { channel_id, .. }
         | ServerMessage::VoiceJoined { channel_id, .. }
         | ServerMessage::VoiceLeft { channel_id, .. }
         | ServerMessage::SelfVoiceChanged { channel_id, .. }
@@ -129,6 +134,11 @@ pub fn mentions(message: &ServerMessage, channel: ChannelId) -> bool {
         ServerMessage::Welcome { server, .. } | ServerMessage::ViewRefreshed { server } => {
             snapshot_mentions(server, channel)
         }
+        ServerMessage::SearchResults { messages, .. } => {
+            messages.iter().any(|message| message.channel_id == channel)
+        }
+        // Réponse au seul demandeur, qui nomme le message et non le canal.
+        ServerMessage::Reactors { .. } => false,
         ServerMessage::Hello { .. }
         | ServerMessage::Ack { .. }
         | ServerMessage::Error { .. }

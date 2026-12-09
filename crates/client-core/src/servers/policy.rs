@@ -199,7 +199,9 @@ fn after_refusal(code: &ErrorCode) -> Decision {
         | ErrorCode::ConfigConflict { .. }
         | ErrorCode::DeletionsNotAllowed
         | ErrorCode::ConfigTooLarge
-        | ErrorCode::ShareLimitReached => Decision::Stop(StopReason::Refused(code.clone())),
+        | ErrorCode::ShareLimitReached
+        | ErrorCode::ReactionLimitReached
+        | ErrorCode::PinLimitReached => Decision::Stop(StopReason::Refused(code.clone())),
     }
 }
 

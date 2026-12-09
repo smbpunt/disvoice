@@ -23,6 +23,7 @@ pub(super) fn unread(channel_id: u64, count: u64, personal: u64, everyone: u64) 
         count,
         mentions: personal,
         everyone_mentions: everyone,
+        replies: 0,
     }
 }
 
@@ -241,7 +242,9 @@ fn a_card_opens_the_most_active_channel() {
     let page = ServerMessage::History {
         channel_id: channel(SALON),
         messages: vec![message(40, SALON, BOB)],
-        state: HistoryState::Complete,
+        older: HistoryState::Complete,
+        newer: HistoryState::Complete,
+        reactions: Vec::new(),
     };
     assert!(marked_read(&harness.message(ServerId(2), page)));
     harness.intent(Intent::OpenHome);

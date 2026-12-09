@@ -69,6 +69,13 @@ impl LayoutEdit {
             ClientMessage::SetChannelShare { channel_id, share } => {
                 LayoutEdit::SetChannelShare { channel_id, share }
             }
+            ClientMessage::SetChannelFormatting {
+                channel_id,
+                formatting,
+            } => LayoutEdit::SetChannelFormatting {
+                channel_id,
+                formatting,
+            },
             ClientMessage::Auth { .. }
             | ClientMessage::RedeemAdminToken { .. }
             | ClientMessage::JoinVoice { .. }
@@ -90,6 +97,14 @@ impl LayoutEdit {
             | ClientMessage::DeleteMessage { .. }
             | ClientMessage::FetchHistory { .. }
             | ClientMessage::MarkRead { .. }
+            | ClientMessage::AddReaction { .. }
+            | ClientMessage::RemoveReaction { .. }
+            | ClientMessage::ClearReaction { .. }
+            | ClientMessage::FetchReactors { .. }
+            | ClientMessage::PinMessage { .. }
+            | ClientMessage::UnpinMessage { .. }
+            | ClientMessage::FetchPins { .. }
+            | ClientMessage::SearchMessages { .. }
             | ClientMessage::Kick { .. }
             | ClientMessage::Ban { .. }
             | ClientMessage::Unban { .. }

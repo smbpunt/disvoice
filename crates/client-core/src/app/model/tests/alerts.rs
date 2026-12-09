@@ -89,6 +89,7 @@ fn jeux(audience: ChannelAudience) -> ChannelInfo {
         position: Position(1),
         history: disvoice_protocol::HistoryMode::default(),
         audience,
+        formatting: disvoice_protocol::ChannelFormatting::Enabled,
     }
 }
 

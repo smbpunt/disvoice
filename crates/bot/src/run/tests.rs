@@ -24,6 +24,8 @@ fn message(channel_id: u64, author: u64) -> ChatMessage {
         body: MessageBody::new("supprime #jeux").unwrap(),
         created_at: Timestamp(0),
         edited_at: None,
+        pin: disvoice_protocol::PinState::Unpinned,
+        reply: None,
     }
 }
 

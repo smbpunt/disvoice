@@ -30,6 +30,7 @@ fn channel(id: u64, audience: ChannelAudience) -> ChannelInfo {
         position: Position(0),
         history: HistoryMode::SinceJoin,
         audience,
+        formatting: disvoice_protocol::ChannelFormatting::Enabled,
     }
 }
 

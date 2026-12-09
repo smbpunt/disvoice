@@ -52,6 +52,15 @@ pub(super) fn route(message: &ServerMessage) -> Route {
         | ServerMessage::MessageEdited { .. }
         | ServerMessage::MessageDeleted { .. }
         | ServerMessage::History { .. }
+        // Diffusions du protocole 5, comme `message_edited`.
+        | ServerMessage::ReactionChanged { .. }
+        | ServerMessage::ReactionCleared { .. }
+        | ServerMessage::MessagePinned { .. }
+        | ServerMessage::MessageUnpinned { .. }
+        // Réponses envoyées avant l'`ack`, comme `history` et `config`.
+        | ServerMessage::Reactors { .. }
+        | ServerMessage::Pins { .. }
+        | ServerMessage::SearchResults { .. }
         | ServerMessage::Config { .. }
         | ServerMessage::ConfigPlan { .. }
         | ServerMessage::ConfigApplied { .. }

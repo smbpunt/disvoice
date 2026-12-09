@@ -51,19 +51,19 @@ async fn newcomer_pages_stop_at_his_arrival() {
     }
     let first = bob.fetch_history(general, None).await.unwrap();
     assert_eq!(
-        (first.messages.len(), first.state),
+        (first.messages.len(), first.older),
         (50, HistoryState::More)
     );
     let second = bob
         .fetch_history(general, first.next_before())
         .await
         .unwrap();
-    assert_eq!(second.state, HistoryState::Complete);
+    assert_eq!(second.older, HistoryState::Complete);
     let expected: Vec<MessageId> = after[..25].iter().rev().copied().collect();
     assert_eq!(ids(&second), expected);
     // Alice, arrivée la première, lit tout.
     let page = alice.fetch_history(general, None).await.unwrap();
-    assert_eq!(page.state, HistoryState::More);
+    assert_eq!(page.older, HistoryState::More);
     server.shutdown().await;
 }
 

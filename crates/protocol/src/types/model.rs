@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::types::chat::{PinState, Reply};
 use crate::types::ids::{CategoryId, ChannelId, MessageId, UserId};
 use crate::types::mention::MentionSet;
 use crate::types::share::{ShareInfo, SharePolicy, VideoBitrate};
@@ -90,6 +91,19 @@ pub enum ChannelAudience {
     Admins,
 }
 
+/// Mise en forme du chat d'un canal (F199). En JSON : `"enabled"` ou
+/// `"disabled"`. Le réglage ne touche aucun message : le client affiche le
+/// texte brut ou mis en forme.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChannelFormatting {
+    /// Texte mis en forme ; valeur par défaut.
+    #[default]
+    Enabled,
+    /// Texte brut, signes compris (F200).
+    Disabled,
+}
+
 /// Catégorie de canaux (F10).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CategoryInfo {
@@ -118,6 +132,8 @@ pub struct ChannelInfo {
     pub history: HistoryMode,
     /// Tous, ou réservé aux admins (F73).
     pub audience: ChannelAudience,
+    /// Mise en forme du chat, pour un canal texte comme vocal (F199).
+    pub formatting: ChannelFormatting,
 }
 
 /// Utilisateur actuellement connecté au serveur.
@@ -157,6 +173,10 @@ pub struct UnreadCount {
     /// Parmi eux, ceux qui portent `@tous` (F116, F152). Un message ne
     /// compte jamais dans les deux.
     pub everyone_mentions: u64,
+    /// Parmi eux, ceux qui répondent à un message de l'utilisateur sans le
+    /// mentionner (F215). Un message compte dans un seul de `mentions`,
+    /// `everyone_mentions` et `replies`, dans cet ordre de priorité.
+    pub replies: u64,
 }
 
 /// État du serveur envoyé une fois l'authentification réussie.
@@ -203,16 +223,21 @@ pub struct ChatMessage {
     pub edited_at: Option<Timestamp>,
     /// Mentions résolues par le serveur (F112, F114).
     pub mentions: MentionSet,
+    /// Message cité, vu par le destinataire ; `null` : pas une réponse
+    /// (F211).
+    pub reply: Option<Reply>,
+    /// Épinglé ou non (F219).
+    pub pin: PinState,
 }
 
-/// Reste-t-il des messages plus anciens après une page d'historique (F32) ?
-/// En JSON : `"more"` ou `"complete"`.
+/// Reste-t-il des messages de ce côté d'une page (F32, F214) ? En JSON :
+/// `"more"` ou `"complete"`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HistoryState {
-    /// D'autres messages plus anciens existent.
+    /// D'autres messages existent de ce côté.
     More,
-    /// Le début du canal est atteint.
+    /// Le bout du canal est atteint de ce côté.
     Complete,
 }
 

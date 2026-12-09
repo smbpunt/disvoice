@@ -7,7 +7,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::constants::{
     MAX_ICE_CANDIDATE_CHARS, MAX_MEDIA_ID_CHARS, MAX_MESSAGE_CHARS, MAX_NAME_CHARS,
-    MAX_NICKNAME_CHARS, MAX_PASSWORD_CHARS, MAX_SDP_CHARS, MIN_NICKNAME_CHARS,
+    MAX_NICKNAME_CHARS, MAX_PASSWORD_CHARS, MAX_SDP_CHARS, MAX_SEARCH_CHARS, MIN_NICKNAME_CHARS,
 };
 use crate::error::ValidationError;
 
@@ -219,6 +219,18 @@ impl TextRule for MediaIdRule {
     const EDGES: Edges = Edges::Trimmed;
 }
 
+/// Règle d'une recherche : 1 à 100 caractères, une ligne, pas uniquement
+/// des blancs (F221).
+#[derive(Debug)]
+pub enum SearchQueryRule {}
+impl TextRule for SearchQueryRule {
+    const FIELD: &'static str = "query";
+    const MIN_CHARS: usize = 1;
+    const MAX_CHARS: usize = MAX_SEARCH_CHARS;
+    const LINES: Lines = Lines::Single;
+    const EDGES: Edges = Edges::Free;
+}
+
 /// Pseudo d'un utilisateur.
 pub type Nickname = BoundedText<NicknameRule>;
 /// Corps d'un message de chat.
@@ -237,6 +249,8 @@ pub type SessionDescription = BoundedText<SdpRule>;
 pub type IceCandidateLine = BoundedText<IceCandidateRule>;
 /// Identifiant de média WebRTC (`mid`) d'une piste audio.
 pub type MediaId = BoundedText<MediaIdRule>;
+/// Texte d'une recherche dans les messages.
+pub type SearchQuery = BoundedText<SearchQueryRule>;
 
 /// Clé de comparaison d'un pseudo : deux pseudos de même clé sont considérés
 /// identiques pour l'unicité (F04), sans tenir compte de la casse.
@@ -287,6 +301,16 @@ mod tests {
         assert!(MessageBody::new("   ").is_err());
         assert!(MessageBody::new("ligne 1\nligne 2").is_ok());
         assert!(MessageBody::new("bip\u{7}").is_err());
+    }
+
+    #[test]
+    fn search_query_bounds() {
+        assert!(SearchQuery::new("é".repeat(100)).is_ok());
+        assert!(SearchQuery::new("é".repeat(101)).is_err());
+        assert!(SearchQuery::new("").is_err());
+        assert!(SearchQuery::new("  ").is_err());
+        assert!(SearchQuery::new("deux\nlignes").is_err());
+        assert!(SearchQuery::new(" bord ").is_ok());
     }
 
     #[test]

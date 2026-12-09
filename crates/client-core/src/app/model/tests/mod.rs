@@ -101,6 +101,8 @@ pub(super) fn message(id: u64, channel_id: u64, author: u64) -> ChatMessage {
         body: MessageBody::new(format!("message {id}")).unwrap(),
         created_at: Timestamp(1_795_784_709_000),
         edited_at: None,
+        pin: disvoice_protocol::PinState::Unpinned,
+        reply: None,
     }
 }
 
@@ -113,6 +115,7 @@ fn channel_info(id: u64, category: Option<u64>, name: &str, kind: ChannelKind) -
         position: Position(0),
         history: disvoice_protocol::HistoryMode::default(),
         audience: disvoice_protocol::ChannelAudience::default(),
+        formatting: disvoice_protocol::ChannelFormatting::Enabled,
     }
 }
 
@@ -163,6 +166,7 @@ pub(super) fn welcome(name: &str, role: Role) -> Welcome {
                 channel_id: channel(DISCUSSION),
                 count: 2,
                 everyone_mentions: 0,
+                replies: 0,
             }],
         },
     }
@@ -314,13 +318,19 @@ impl Harness {
     }
 }
 
-/// Requête de page d'historique, s'il y en a une parmi les effets.
+/// Requête de page d'historique, s'il y en a une parmi les effets, avec
+/// son `before` : le client ne demande que `latest` (`None`) et `before`.
 pub(super) fn history_request(commands: &[Command]) -> Option<(ChannelId, Option<MessageId>)> {
+    use disvoice_protocol::HistoryAnchor;
     commands.iter().find_map(|command| match command {
         Command::Request {
-            message: disvoice_protocol::ClientMessage::FetchHistory { channel_id, before },
+            message: disvoice_protocol::ClientMessage::FetchHistory { channel_id, anchor },
             ..
-        } => Some((*channel_id, *before)),
+        } => match anchor {
+            HistoryAnchor::Latest => Some((*channel_id, None)),
+            HistoryAnchor::Before { message_id } => Some((*channel_id, Some(*message_id))),
+            other => panic!("ancre inattendue : {other:?}"),
+        },
         _ => None,
     })
 }

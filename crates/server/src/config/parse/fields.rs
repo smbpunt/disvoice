@@ -3,8 +3,8 @@
 use std::net::IpAddr;
 
 use disvoice_protocol::{
-    Bitrate, BoundedText, ChannelAudience, ChannelType, HistoryMode, Id, PublicKey, SharePolicy,
-    TextRule, VideoBitrate,
+    Bitrate, BoundedText, ChannelAudience, ChannelFormatting, ChannelType, HistoryMode, Id,
+    PublicKey, SharePolicy, TextRule, VideoBitrate,
 };
 use toml_edit::{Item, Table};
 
@@ -248,6 +248,12 @@ impl FromItem for HistoryMode {
 impl FromItem for ChannelAudience {
     fn from_item(item: &Item) -> Result<Self, String> {
         word_of(item, word::audience_from, "\"everyone\" ou \"admins\"")
+    }
+}
+
+impl FromItem for ChannelFormatting {
+    fn from_item(item: &Item) -> Result<Self, String> {
+        word_of(item, word::formatting_from, "\"enabled\" ou \"disabled\"")
     }
 }
 

@@ -189,6 +189,7 @@ impl Bench {
             .send(ClientMessage::SendMessage {
                 channel_id: channel,
                 body,
+                reply_to: None,
             })
             .await
             .unwrap();

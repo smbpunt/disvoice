@@ -3,12 +3,14 @@
 //! diffusés, auteur compris, aux seules sessions qui peuvent lire le
 //! message (portée `Scope::Message`).
 
+mod history;
 mod mentions;
+mod page;
 mod rules;
 mod store;
 
 use disvoice_protocol::{
-    ChannelId, ErrorCode, MessageBody, MessageId, ServerMessage, UnreadCount, UserId,
+    ChannelId, ErrorCode, HistoryAnchor, MessageBody, MessageId, ServerMessage, UnreadCount, UserId,
 };
 
 #[cfg(test)]
@@ -144,22 +146,26 @@ pub(crate) async fn delete(
     broadcast(context, channel_id, message_id, message).await
 }
 
-/// `fetch_history` : envoie la page (`history`) au seul demandeur (F32).
+/// `fetch_history` : envoie la page (`history`) autour de l'ancre au seul
+/// demandeur (F32, F214). Les réactions viennent avec T62 : la liste est
+/// vide d'ici là.
 pub(crate) async fn history(
     context: &Context,
     caller: Caller,
     channel_id: ChannelId,
-    before: Option<MessageId>,
+    anchor: HistoryAnchor,
 ) -> Result<(), ErrorCode> {
     let viewer = viewer_of(context, caller).await?;
-    let (messages, state) = run(context, move |db| {
-        store::history(db, viewer, channel_id, before)
+    let found = run(context, move |db| {
+        history::history(db, viewer, channel_id, anchor)
     })
     .await?;
     let page = ServerMessage::History {
         channel_id,
-        messages,
-        state,
+        messages: found.messages,
+        older: found.older,
+        newer: found.newer,
+        reactions: Vec::new(),
     };
     context
         .hub

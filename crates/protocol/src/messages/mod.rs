@@ -11,3 +11,6 @@ mod tests_v3;
 
 #[cfg(test)]
 mod tests_v4;
+
+#[cfg(test)]
+mod tests_v5;

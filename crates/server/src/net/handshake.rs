@@ -287,6 +287,8 @@ fn counts_as_failure(error: &ErrorCode) -> bool {
         | ErrorCode::DeletionsNotAllowed
         | ErrorCode::ConfigTooLarge
         | ErrorCode::ShareLimitReached
+        | ErrorCode::ReactionLimitReached
+        | ErrorCode::PinLimitReached
         | ErrorCode::Internal => false,
     }
 }

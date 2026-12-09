@@ -193,6 +193,7 @@ fn layout_is_filtered_by_role() {
         position: Position(0),
         history: HistoryMode::SinceJoin,
         audience,
+        formatting: disvoice_protocol::ChannelFormatting::Enabled,
     };
     let layout = Layout {
         categories: Vec::new(),
@@ -235,6 +236,7 @@ fn categories_of_hidden_channels_are_hidden() {
         position: Position(0),
         history: HistoryMode::SinceJoin,
         audience,
+        formatting: disvoice_protocol::ChannelFormatting::Enabled,
     };
     let layout = Layout {
         categories: vec![category(1), category(2), category(3)],

@@ -1,7 +1,9 @@
 //! Noms des champs et des valeurs du fichier version 2 : une seule source
 //! pour l'analyse, le rendu et la retouche.
 
-use disvoice_protocol::{ChannelAudience, ChannelType, HistoryMode, SharePolicy};
+use disvoice_protocol::{
+    ChannelAudience, ChannelFormatting, ChannelType, HistoryMode, SharePolicy,
+};
 
 pub(crate) const CONFIG_VERSION: &str = "config_version";
 pub(crate) const NAME: &str = "name";
@@ -29,6 +31,7 @@ pub(crate) const BITRATE: &str = "bitrate_kbps";
 pub(crate) const HISTORY: &str = "history";
 pub(crate) const AUDIENCE: &str = "audience";
 pub(crate) const SHARE: &str = "share";
+pub(crate) const FORMATTING: &str = "formatting";
 
 /// Champs admis à la racine (`password` est traité à part).
 pub(crate) const ROOT_KEYS: &[&str] = &[
@@ -53,7 +56,9 @@ pub(crate) const NETWORK_KEYS: &[&str] = &[
 /// Champs admis dans un bloc `[[bans]]`.
 pub(crate) const BAN_KEYS: &[&str] = &[PUBLIC_KEY, EXPIRES];
 /// Champs admis dans un bloc de canal.
-pub(crate) const CHANNEL_KEYS: &[&str] = &[ID, NAME, TYPE, BITRATE, HISTORY, AUDIENCE, SHARE];
+pub(crate) const CHANNEL_KEYS: &[&str] = &[
+    ID, NAME, TYPE, BITRATE, HISTORY, AUDIENCE, SHARE, FORMATTING,
+];
 /// Champs admis dans un bloc `[[categories]]`.
 pub(crate) const CATEGORY_KEYS: &[&str] = &[ID, NAME, CHANNELS];
 
@@ -126,6 +131,23 @@ pub(crate) fn share_from(word: &str) -> Option<SharePolicy> {
             SharePolicy::Nobody,
         ],
         share_word,
+        word,
+    )
+}
+
+/// Mot du fichier pour la mise en forme d'un canal (F199).
+pub(crate) fn formatting_word(formatting: ChannelFormatting) -> &'static str {
+    match formatting {
+        ChannelFormatting::Enabled => "enabled",
+        ChannelFormatting::Disabled => "disabled",
+    }
+}
+
+/// Mise en forme d'après son mot.
+pub(crate) fn formatting_from(word: &str) -> Option<ChannelFormatting> {
+    find_word(
+        [ChannelFormatting::Enabled, ChannelFormatting::Disabled],
+        formatting_word,
         word,
     )
 }

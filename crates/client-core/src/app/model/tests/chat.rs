@@ -30,7 +30,9 @@ fn page(channel_id: u64, below: u64, count: u64, state: HistoryState) -> ServerM
             .rev()
             .map(|id| message(id, channel_id, BOB))
             .collect(),
-        state,
+        older: state,
+        newer: HistoryState::Complete,
+        reactions: Vec::new(),
     }
 }
 
@@ -148,6 +150,7 @@ fn plain_text_drafts_are_sent_up_to_2000_chars() {
         [&ClientMessage::SendMessage {
             channel_id: channel(ANNONCES),
             body: MessageBody::new("salut").unwrap(),
+            reply_to: None,
         }]
     );
     let draft = chat(&harness).composer.draft;

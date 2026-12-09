@@ -68,6 +68,13 @@ impl VoiceSignal {
             | ServerMessage::MessageEdited { .. }
             | ServerMessage::MessageDeleted { .. }
             | ServerMessage::History { .. }
+            | ServerMessage::ReactionChanged { .. }
+            | ServerMessage::ReactionCleared { .. }
+            | ServerMessage::Reactors { .. }
+            | ServerMessage::MessagePinned { .. }
+            | ServerMessage::MessageUnpinned { .. }
+            | ServerMessage::Pins { .. }
+            | ServerMessage::SearchResults { .. }
             | ServerMessage::Config { .. }
             | ServerMessage::ConfigPlan { .. }
             | ServerMessage::ConfigApplied { .. }

@@ -2,7 +2,7 @@
 
 /// Version du protocole. Le client l'annonce dans `auth` ; le serveur refuse
 /// une version différente de la sienne.
-pub const PROTOCOL_VERSION: u32 = 4;
+pub const PROTOCOL_VERSION: u32 = 5;
 
 /// Port TCP par défaut du WebSocket TLS (signalisation et chat).
 pub const DEFAULT_WEBSOCKET_PORT: u16 = 7443;
@@ -16,6 +16,26 @@ pub const MAX_FRAME_BYTES: usize = 64 * 1024;
 
 /// Nombre de messages par page d'historique (F32).
 pub const HISTORY_PAGE_SIZE: usize = 50;
+
+/// Taille maximale d'une page (`history`, `pins`, `search_results`) une
+/// fois en JSON, en octets : la page s'arrête avant de la dépasser, avec
+/// toujours au moins un message (F32).
+pub const MAX_PAGE_BYTES: usize = 48 * 1024;
+
+/// Nombre d'emojis différents au plus sous un message (F209).
+pub const MAX_REACTION_EMOJIS: usize = 5;
+
+/// Nombre de personnes au plus rendues par `reactors` (F208).
+pub const MAX_REACTORS: usize = 50;
+
+/// Nombre de messages épinglés au plus par canal (F217).
+pub const MAX_PINS_PER_CHANNEL: usize = 50;
+
+/// Nombre de résultats par page de recherche (F222).
+pub const SEARCH_PAGE_SIZE: usize = 25;
+
+/// Longueur maximale d'une recherche, en caractères (F221).
+pub const MAX_SEARCH_CHARS: usize = 100;
 
 /// Longueur maximale d'un message de chat, en caractères (F30).
 pub const MAX_MESSAGE_CHARS: usize = 2000;

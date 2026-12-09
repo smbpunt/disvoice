@@ -101,6 +101,8 @@ fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
         ErrorCode::DeletionsNotAllowed => "The plan deletes items: deletions refused",
         ErrorCode::ConfigTooLarge => "Configuration too large to send",
         ErrorCode::ShareLimitReached => "Three screen shares are already running in this channel",
+        ErrorCode::ReactionLimitReached => "This message already has 5 different reactions.",
+        ErrorCode::PinLimitReached => "This channel already has 50 pinned messages.",
         ErrorCode::MalformedMessage
         | ErrorCode::AuthRequired
         | ErrorCode::AlreadyAuthenticated

@@ -3,13 +3,17 @@
 use serde::{Deserialize, Serialize};
 
 use crate::types::binary::{AdminToken, ConfigRevision, PublicKey, Signature};
+use crate::types::chat::{HistoryAnchor, SearchScope};
 use crate::types::config::{ConfigText, DeletionPolicy};
+use crate::types::emoji::Emoji;
 use crate::types::ids::{CategoryId, ChannelId, MessageId, UserId};
-use crate::types::model::{ChannelAudience, ChannelType, HistoryMode, Role, SpeakingState};
+use crate::types::model::{
+    ChannelAudience, ChannelFormatting, ChannelType, HistoryMode, Role, SpeakingState,
+};
 use crate::types::share::{ShareAudio, SharePolicy, ShareSource};
 use crate::types::text::{
-    CategoryName, ChannelName, IceCandidateLine, MessageBody, Nickname, ServerName, ServerPassword,
-    SessionDescription,
+    CategoryName, ChannelName, IceCandidateLine, MessageBody, Nickname, SearchQuery, ServerName,
+    ServerPassword, SessionDescription,
 };
 use crate::types::values::{BanDuration, Bitrate, Position, RequestId};
 use crate::types::voice::{MediaSession, SelfVoice, ServerMute};
@@ -136,6 +140,13 @@ pub enum ClientMessage {
         /// Nouveau réglage.
         share: SharePolicy,
     },
+    /// Active ou désactive la mise en forme du chat d'un canal (F199).
+    SetChannelFormatting {
+        /// Canal visé.
+        channel_id: ChannelId,
+        /// Nouveau réglage.
+        formatting: ChannelFormatting,
+    },
 
     // --- Vocal ---
     /// Rejoint un canal vocal ; quitte le précédent sur ce serveur (F07).
@@ -226,8 +237,11 @@ pub enum ClientMessage {
     SendMessage {
         /// Canal visé.
         channel_id: ChannelId,
-        /// Texte brut.
+        /// Texte tel qu'écrit.
         body: MessageBody,
+        /// Message auquel il répond (F211) ; `null` ou absent : aucun.
+        #[serde(default)]
+        reply_to: Option<MessageId>,
     },
     /// Modifie un de ses messages (F33).
     EditMessage {
@@ -241,13 +255,13 @@ pub enum ClientMessage {
         /// Message visé.
         message_id: MessageId,
     },
-    /// Demande une page de 50 messages, du plus récent au plus ancien (F32).
+    /// Demande une page de 50 messages au plus, placée par son ancre
+    /// (F32, F214) ; réponse `history`.
     FetchHistory {
         /// Canal visé.
         channel_id: ChannelId,
-        /// Ne renvoyer que les messages plus anciens que celui-ci ; `null`
-        /// pour la page la plus récente.
-        before: Option<MessageId>,
+        /// Où commence la page.
+        anchor: HistoryAnchor,
     },
     /// Marque un canal comme lu jusqu'à ce message inclus (F35).
     MarkRead {
@@ -255,6 +269,60 @@ pub enum ClientMessage {
         channel_id: ChannelId,
         /// Dernier message lu.
         message_id: MessageId,
+    },
+    /// Ajoute sa réaction à un message (F206).
+    AddReaction {
+        /// Message visé.
+        message_id: MessageId,
+        /// Emoji.
+        emoji: Emoji,
+    },
+    /// Retire sa réaction d'un message (F206).
+    RemoveReaction {
+        /// Message visé.
+        message_id: MessageId,
+        /// Emoji.
+        emoji: Emoji,
+    },
+    /// Retire cet emoji du message, pour tous (admins, F210).
+    ClearReaction {
+        /// Message visé.
+        message_id: MessageId,
+        /// Emoji.
+        emoji: Emoji,
+    },
+    /// Demande qui a réagi avec cet emoji (F208) ; réponse `reactors`.
+    FetchReactors {
+        /// Message visé.
+        message_id: MessageId,
+        /// Emoji.
+        emoji: Emoji,
+    },
+    /// Épingle un message (admins, F217).
+    PinMessage {
+        /// Message visé.
+        message_id: MessageId,
+    },
+    /// Désépingle un message (admins, F217).
+    UnpinMessage {
+        /// Message visé.
+        message_id: MessageId,
+    },
+    /// Demande une page de messages épinglés (F218) ; réponse `pins`.
+    FetchPins {
+        /// Canal visé.
+        channel_id: ChannelId,
+        /// Épinglés plus anciens que ce message ; `null` : les plus récents.
+        before: Option<MessageId>,
+    },
+    /// Cherche dans les messages (F220, F221) ; réponse `search_results`.
+    SearchMessages {
+        /// Un canal ou tout le serveur.
+        scope: SearchScope,
+        /// Texte cherché.
+        query: SearchQuery,
+        /// Résultats plus anciens que ce message ; `null` : les plus récents.
+        before: Option<MessageId>,
     },
 
     // --- Modération et administration (admins) ---

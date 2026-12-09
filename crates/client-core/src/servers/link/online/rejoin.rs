@@ -66,7 +66,9 @@ impl Online<'_> {
             | ErrorCode::ConfigConflict { .. }
             | ErrorCode::DeletionsNotAllowed
             | ErrorCode::ConfigTooLarge
-            | ErrorCode::ShareLimitReached => {
+            | ErrorCode::ShareLimitReached
+            | ErrorCode::ReactionLimitReached
+            | ErrorCode::PinLimitReached => {
                 self.link.desired_voice = None;
                 self.leg.replace(VoiceLeg::Idle).await;
                 self.emit_voice(VoiceStatus::Refused(channel, error));

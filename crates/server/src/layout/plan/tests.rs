@@ -1,5 +1,5 @@
 use super::*;
-use disvoice_protocol::SharePolicy;
+use disvoice_protocol::{ChannelFormatting, SharePolicy};
 
 fn category(id: u64, position: u32) -> CategoryInfo {
     CategoryInfo {
@@ -18,6 +18,7 @@ fn channel(id: u64, category: Option<u64>, position: u32) -> ChannelInfo {
         position: Position(position),
         history: HistoryMode::SinceJoin,
         audience: ChannelAudience::Everyone,
+        formatting: disvoice_protocol::ChannelFormatting::Enabled,
     }
 }
 
@@ -246,6 +247,24 @@ fn history_and_audience_are_saved_on_the_channel() {
     let unknown = LayoutEdit::SetChannelAudience {
         channel_id: chan(9),
         audience: ChannelAudience::Admins,
+    };
+    assert_eq!(run(unknown), Err(LayoutError::NotFound));
+}
+
+#[test]
+fn formatting_is_saved_on_the_channel() {
+    let edit = LayoutEdit::SetChannelFormatting {
+        channel_id: chan(3),
+        formatting: ChannelFormatting::Disabled,
+    };
+    let plain = ChannelInfo {
+        formatting: ChannelFormatting::Disabled,
+        ..channel(3, Some(1), 1)
+    };
+    assert_eq!(run(edit).unwrap(), [Step::SaveChannels(vec![plain])]);
+    let unknown = LayoutEdit::SetChannelFormatting {
+        channel_id: chan(9),
+        formatting: ChannelFormatting::Disabled,
     };
     assert_eq!(run(unknown), Err(LayoutError::NotFound));
 }

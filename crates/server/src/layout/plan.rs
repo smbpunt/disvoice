@@ -4,8 +4,9 @@
 //! fratrie.
 
 use disvoice_protocol::{
-    Bitrate, CategoryId, CategoryInfo, CategoryName, ChannelAudience, ChannelId, ChannelInfo,
-    ChannelKind, ChannelName, ChannelType, ErrorCode, HistoryMode, Position, SharePolicy,
+    Bitrate, CategoryId, CategoryInfo, CategoryName, ChannelAudience, ChannelFormatting, ChannelId,
+    ChannelInfo, ChannelKind, ChannelName, ChannelType, ErrorCode, HistoryMode, Position,
+    SharePolicy,
 };
 
 use crate::server_info::Layout;
@@ -69,6 +70,11 @@ pub(crate) enum LayoutEdit {
     SetChannelShare {
         channel_id: ChannelId,
         share: SharePolicy,
+    },
+    /// Nouvelle mise en forme du chat d'un canal (F199).
+    SetChannelFormatting {
+        channel_id: ChannelId,
+        formatting: ChannelFormatting,
     },
 }
 
@@ -168,6 +174,13 @@ pub(crate) fn plan(
             ..channel
         }),
         LayoutEdit::SetChannelShare { channel_id, share } => set_share(layout, channel_id, share),
+        LayoutEdit::SetChannelFormatting {
+            channel_id,
+            formatting,
+        } => update_channel(layout, channel_id, |channel| ChannelInfo {
+            formatting,
+            ..channel
+        }),
     }
 }
 

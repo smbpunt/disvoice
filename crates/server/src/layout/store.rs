@@ -1,8 +1,8 @@
 //! Écriture de la disposition : traits de stockage et exécution d'un plan.
 
 use disvoice_protocol::{
-    Bitrate, CategoryId, CategoryInfo, CategoryName, ChannelAudience, ChannelId, ChannelInfo,
-    ChannelKind, ChannelName, HistoryMode, Position,
+    Bitrate, CategoryId, CategoryInfo, CategoryName, ChannelAudience, ChannelFormatting, ChannelId,
+    ChannelInfo, ChannelKind, ChannelName, HistoryMode, Position,
 };
 
 use super::plan::{LayoutEdit, LayoutError, Step, plan};
@@ -38,6 +38,8 @@ pub(crate) struct ChannelDraft {
     pub(crate) history: HistoryMode,
     /// Tous, ou réservé aux admins.
     pub(crate) audience: ChannelAudience,
+    /// Texte mis en forme ou brut (F199).
+    pub(crate) formatting: ChannelFormatting,
 }
 
 /// Écriture des canaux.
@@ -45,7 +47,7 @@ pub(crate) trait ChannelWriter {
     /// Crée un canal.
     fn insert_channel(&mut self, draft: &ChannelDraft) -> Result<ChannelId, StoreError>;
     /// Enregistre ces canaux (nom, nature, catégorie, position, historique,
-    /// accès), d'un seul tenant.
+    /// accès, mise en forme), d'un seul tenant.
     fn save_channels(&mut self, channels: &[ChannelInfo]) -> Result<(), StoreError>;
     /// Supprime un canal, son historique et ses non-lus.
     fn delete_channel(&mut self, id: ChannelId) -> Result<(), StoreError>;
@@ -108,6 +110,7 @@ fn execute<S: CategoryWriter + ChannelWriter>(store: &mut S, step: Step) -> Resu
                 position,
                 history: HistoryMode::default(),
                 audience: ChannelAudience::default(),
+                formatting: ChannelFormatting::default(),
             };
             store.insert_channel(&draft).map(|_| ())
         }

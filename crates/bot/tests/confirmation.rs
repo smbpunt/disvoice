@@ -203,6 +203,7 @@ async fn wrong_or_expired_code_does_nothing() {
     bob.send(ClientMessage::SendMessage {
         channel_id: public,
         body,
+        reply_to: None,
     })
     .await
     .unwrap();

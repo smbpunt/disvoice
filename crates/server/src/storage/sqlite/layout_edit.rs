@@ -3,7 +3,7 @@
 use disvoice_protocol::{CategoryId, CategoryInfo, CategoryName, ChannelId, ChannelInfo, Position};
 use rusqlite::params;
 
-use super::layout::{audience_to_sql, history_to_sql, kind_to_sql};
+use super::layout::{audience_to_sql, formatting_to_sql, history_to_sql, kind_to_sql};
 use super::{SqliteStore, id_from_sql, id_to_sql};
 use crate::layout::{CategoryWriter, ChannelDraft, ChannelWriter};
 use crate::storage::StoreError;
@@ -56,8 +56,8 @@ impl ChannelWriter for SqliteStore {
         let category = draft.category_id.map(id_to_sql).transpose()?;
         self.connection.execute(
             "INSERT INTO channels (category_id, name, kind, bitrate_kbps, position, history,
-                                   audience, share)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                                   audience, share, formatting)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             params![
                 category,
                 draft.name.as_str(),
@@ -66,7 +66,8 @@ impl ChannelWriter for SqliteStore {
                 position_to_sql(draft.position),
                 history_to_sql(draft.history),
                 audience_to_sql(draft.audience),
-                share
+                share,
+                formatting_to_sql(draft.formatting)
             ],
         )?;
         id_from_sql(self.connection.last_insert_rowid())
@@ -79,7 +80,8 @@ impl ChannelWriter for SqliteStore {
             let category = channel.category_id.map(id_to_sql).transpose()?;
             transaction.execute(
                 "UPDATE channels SET category_id = ?2, name = ?3, kind = ?4,
-                 bitrate_kbps = ?5, position = ?6, history = ?7, audience = ?8, share = ?9
+                 bitrate_kbps = ?5, position = ?6, history = ?7, audience = ?8, share = ?9,
+                 formatting = ?10
                  WHERE id = ?1",
                 params![
                     id_to_sql(channel.id)?,
@@ -90,7 +92,8 @@ impl ChannelWriter for SqliteStore {
                     position_to_sql(channel.position),
                     history_to_sql(channel.history),
                     audience_to_sql(channel.audience),
-                    share
+                    share,
+                    formatting_to_sql(channel.formatting)
                 ],
             )?;
         }
@@ -128,6 +131,7 @@ mod tests {
             position: Position(0),
             history: HistoryMode::default(),
             audience: ChannelAudience::default(),
+            formatting: disvoice_protocol::ChannelFormatting::Enabled,
         };
         let channel = store.insert_channel(&draft).unwrap();
         let mut info = store.layout().unwrap().channels[0].clone();

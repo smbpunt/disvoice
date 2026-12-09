@@ -112,14 +112,18 @@ fn unread_counts_both_mentions_apart() {
         count: 5,
         mentions: 2,
         everyone_mentions: 1,
+        replies: 0,
     };
+    // Version 5 : `replies` s'ajoute aux deux compteurs de la version 4.
     assert_eq!(
         serde_json::to_value(unread).unwrap(),
-        json!({"channel_id": 2, "count": 5, "mentions": 2, "everyone_mentions": 1})
+        json!({"channel_id": 2, "count": 5, "mentions": 2, "everyone_mentions": 1, "replies": 0})
     );
 }
 
+/// La version 4 est remplacée par la version 5 (V1.5) : client et serveur
+/// se mettent à jour ensemble.
 #[test]
-fn version_is_four() {
-    assert_eq!(PROTOCOL_VERSION, 4);
+fn version_four_is_superseded() {
+    assert_eq!(PROTOCOL_VERSION, 5);
 }

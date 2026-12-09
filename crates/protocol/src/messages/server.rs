@@ -4,7 +4,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::ErrorCode;
 use crate::types::binary::{Challenge, ConfigRevision};
+use crate::types::chat::{MessageReaction, ReactionChange, ReactionCount, Reactor};
 use crate::types::config::{ConfigChange, ConfigText};
+use crate::types::emoji::Emoji;
 use crate::types::ids::{ChannelId, MessageId, UserId};
 use crate::types::model::{
     CategoryInfo, ChannelInfo, ChatMessage, DisconnectReason, HistoryState, OnlineUser, Role,
@@ -237,13 +239,88 @@ pub enum ServerMessage {
         /// Message supprimé.
         message_id: MessageId,
     },
-    /// Page d'historique en réponse à `fetch_history` (F32).
+    /// Page d'historique en réponse à `fetch_history` (F32, F214), au seul
+    /// demandeur.
     History {
         /// Canal concerné.
         channel_id: ChannelId,
-        /// Au plus 50 messages, du plus récent au plus ancien.
+        /// Au plus 50 messages, du plus récent au plus ancien, et moins si
+        /// la trame dépasserait `MAX_PAGE_BYTES`.
         messages: Vec<ChatMessage>,
         /// Reste-t-il des messages plus anciens ?
+        older: HistoryState,
+        /// Reste-t-il des messages plus récents ?
+        newer: HistoryState,
+        /// Réactions des messages de la page, vues par le demandeur ; pour
+        /// un message, par la plus ancienne réaction encore présente.
+        reactions: Vec<MessageReaction>,
+    },
+    /// Une réaction a été ajoutée ou retirée (F206), envoyé à ceux qui
+    /// peuvent lire le message.
+    ReactionChanged {
+        /// Canal du message.
+        channel_id: ChannelId,
+        /// Message.
+        message_id: MessageId,
+        /// Emoji.
+        emoji: Emoji,
+        /// Qui a réagi ou retiré sa réaction.
+        user_id: UserId,
+        /// Ajout ou retrait.
+        change: ReactionChange,
+        /// Nouveau nombre ; 0 : la pastille disparaît.
+        count: ReactionCount,
+    },
+    /// Un admin a retiré cet emoji du message, pour tous (F210).
+    ReactionCleared {
+        /// Canal du message.
+        channel_id: ChannelId,
+        /// Message.
+        message_id: MessageId,
+        /// Emoji retiré.
+        emoji: Emoji,
+    },
+    /// Qui a réagi, en réponse à `fetch_reactors` (F208), avant son `ack`.
+    Reactors {
+        /// Message.
+        message_id: MessageId,
+        /// Emoji.
+        emoji: Emoji,
+        /// Les 50 premiers à avoir réagi au plus.
+        users: Vec<Reactor>,
+        /// Nombre total de personnes.
+        total: ReactionCount,
+    },
+    /// Un message a été épinglé (F219), envoyé à ceux qui peuvent le lire.
+    MessagePinned {
+        /// Canal du message.
+        channel_id: ChannelId,
+        /// Message.
+        message_id: MessageId,
+    },
+    /// Un message a été désépinglé, envoyé à ceux qui peuvent le lire.
+    MessageUnpinned {
+        /// Canal du message.
+        channel_id: ChannelId,
+        /// Message.
+        message_id: MessageId,
+    },
+    /// Page de messages épinglés, en réponse à `fetch_pins` (F218), avant
+    /// son `ack`.
+    Pins {
+        /// Canal concerné.
+        channel_id: ChannelId,
+        /// Épinglés lisibles, du plus récent au plus ancien.
+        messages: Vec<ChatMessage>,
+        /// Reste-t-il des épinglés plus anciens ?
+        state: HistoryState,
+    },
+    /// Résultats d'une recherche, en réponse à `search_messages` (F222),
+    /// avant son `ack`.
+    SearchResults {
+        /// Au plus 25 messages, du plus récent au plus ancien.
+        messages: Vec<ChatMessage>,
+        /// Reste-t-il des résultats plus anciens ?
         state: HistoryState,
     },
 

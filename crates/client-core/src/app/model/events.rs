@@ -161,6 +161,15 @@ impl AppModel {
             // plafond elle-même.
             | ServerMessage::ShareStarted { .. }
             | ServerMessage::ShareBitrateChanged { .. } => Vec::new(),
+            // Protocole 5 pas encore montré : réactions (T66), épinglés
+            // (T67) et recherche (T69) remplacent ces bras.
+            ServerMessage::ReactionChanged { .. }
+            | ServerMessage::ReactionCleared { .. }
+            | ServerMessage::Reactors { .. } => Vec::new(),
+            ServerMessage::MessagePinned { .. }
+            | ServerMessage::MessageUnpinned { .. }
+            | ServerMessage::Pins { .. } => Vec::new(),
+            ServerMessage::SearchResults { .. } => Vec::new(),
         }
     }
 

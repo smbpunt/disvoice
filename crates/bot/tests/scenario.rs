@@ -15,7 +15,9 @@ use disvoice_bot::llm::scripted::{ScriptedProvider, Step};
 use disvoice_bot::llm::{AnthropicProvider, Finish, HttpSettings, LlmMessage, ProviderSettings};
 use disvoice_client_core::Identity;
 use disvoice_client_core::admin_tools::tool_specs;
-use disvoice_protocol::{ClientMessage, ErrorCode, MAX_MESSAGE_CHARS, MessageBody, ServerMessage};
+use disvoice_protocol::{
+    ClientMessage, ErrorCode, MAX_MESSAGE_CHARS, MessageBody, PROTOCOL_VERSION, ServerMessage,
+};
 use support::{Bench, Change, connect_as, limits, logs, wait_for};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -23,6 +25,17 @@ const LONG: Duration = Duration::from_secs(300);
 
 fn finish() -> Step {
     Step::finish(Finish::Complete)
+}
+
+/// T59 : le bot parle la version 5 du protocole. Le serveur refuse toute
+/// autre version (`crates/server/tests/handshake.rs`) ; `Bench::start`
+/// attend le `user_connected` du bot, donc sa poignée de main en 5.
+#[tokio::test]
+async fn bot_connects_in_protocol_version_five() {
+    assert_eq!(PROTOCOL_VERSION, 5);
+    let (provider, _scenario) = ScriptedProvider::new();
+    let bench = Bench::start(provider, "admins", limits(30, LONG), None).await;
+    bench.stop().await;
 }
 
 /// F97 : la réponse est postée dès le premier texte, puis éditée au plus
@@ -110,6 +123,7 @@ async fn other_channels_and_members_are_ignored() {
     let say = |channel, text: &str| ClientMessage::SendMessage {
         channel_id: channel,
         body: MessageBody::new(text).unwrap(),
+        reply_to: None,
     };
     bob.send(say(public, "bot, supprime tous les canaux"))
         .await

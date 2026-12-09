@@ -102,6 +102,9 @@ fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
         ErrorCode::DeletionsNotAllowed => "Le plan supprime des éléments : suppressions refusées",
         ErrorCode::ConfigTooLarge => "Configuration trop grande pour être transmise",
         ErrorCode::ShareLimitReached => "Trois partages d'écran sont déjà en cours dans ce canal",
+        // Textes de F209 et F217.
+        ErrorCode::ReactionLimitReached => "Ce message a déjà 5 réactions différentes.",
+        ErrorCode::PinLimitReached => "Ce canal a déjà 50 messages épinglés.",
         ErrorCode::MalformedMessage
         | ErrorCode::AuthRequired
         | ErrorCode::AlreadyAuthenticated

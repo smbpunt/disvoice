@@ -84,6 +84,7 @@ impl Session {
         let message = ClientMessage::SendMessage {
             channel_id: self.channel,
             body: body.clone(),
+            reply_to: None,
         };
         // Le retour peut arriver avant l'`ack` : il se cherche dans ce qui
         // est gardé à partir de maintenant.

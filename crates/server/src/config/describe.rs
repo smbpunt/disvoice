@@ -2,8 +2,8 @@
 //! et ses 340 messages ».
 
 use disvoice_protocol::{
-    BanExpiry, ChannelAudience, ChannelKind, ChannelName, HistoryMode, Position, PublicKey,
-    SharePolicy,
+    BanExpiry, ChannelAudience, ChannelFormatting, ChannelKind, ChannelName, HistoryMode, Position,
+    PublicKey, SharePolicy,
 };
 
 use super::datetime::from_timestamp;
@@ -155,6 +155,12 @@ fn settings_delta(from: &ChannelSettings, to: &ChannelSettings) -> Vec<String> {
         parts.push(match to.audience {
             ChannelAudience::Everyone => "ouvert à tout le monde".to_owned(),
             ChannelAudience::Admins => "réservé aux admins".to_owned(),
+        });
+    }
+    if from.formatting != to.formatting {
+        parts.push(match to.formatting {
+            ChannelFormatting::Enabled => "mise en forme activée".to_owned(),
+            ChannelFormatting::Disabled => "mise en forme désactivée".to_owned(),
         });
     }
     parts

@@ -26,6 +26,7 @@ pub(super) fn is_reserved(message: &ClientMessage) -> bool {
         | ClientMessage::SetChannelHistory { .. }
         | ClientMessage::SetChannelAudience { .. }
         | ClientMessage::SetChannelShare { .. }
+        | ClientMessage::SetChannelFormatting { .. }
         | ClientMessage::SetSpeaking { .. }
         | ClientMessage::ServerMute { .. }
         | ClientMessage::MoveVoice { .. }
@@ -39,6 +40,14 @@ pub(super) fn is_reserved(message: &ClientMessage) -> bool {
         | ClientMessage::DeleteMessage { .. }
         | ClientMessage::FetchHistory { .. }
         | ClientMessage::MarkRead { .. }
+        | ClientMessage::AddReaction { .. }
+        | ClientMessage::RemoveReaction { .. }
+        | ClientMessage::ClearReaction { .. }
+        | ClientMessage::FetchReactors { .. }
+        | ClientMessage::PinMessage { .. }
+        | ClientMessage::UnpinMessage { .. }
+        | ClientMessage::FetchPins { .. }
+        | ClientMessage::SearchMessages { .. }
         | ClientMessage::Kick { .. }
         | ClientMessage::Ban { .. }
         | ClientMessage::Unban { .. }
