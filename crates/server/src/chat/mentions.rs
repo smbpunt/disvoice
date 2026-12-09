@@ -8,7 +8,8 @@
 //! plus long pseudo qui correspond (un pseudo peut contenir des espaces) ;
 //! le pseudo doit être suivi de la fin du texte ou d'un caractère qui n'est
 //! ni une lettre ni un chiffre. `@tous` passe avant un utilisateur nommé
-//! « tous ».
+//! « tous ». Un `@` écrit dans du code, en ligne ou en bloc, ne mentionne
+//! personne (F198) : les plages de code viennent de `disvoice_text`.
 
 use disvoice_protocol::{
     EVERYONE_MENTION, MAX_MENTIONS, MentionSet, MentionedUsers, Nickname, UserId,
@@ -92,10 +93,15 @@ pub(crate) fn resolve(
 
 /// Texte qui suit chaque `@` placé en début de texte ou après un blanc, et
 /// suivi d'autre chose qu'un blanc (aucun pseudo ne commence par un blanc).
+/// Un `@` qui tombe dans une plage de code (`text::code_ranges`) ne
+/// mentionne personne (F198), quel que soit le réglage du canal.
 fn mention_starts(body: &str) -> impl Iterator<Item = &str> {
+    let code = disvoice_text::code_ranges(body);
     let mut previous: Option<char> = None;
     body.char_indices().filter_map(move |(index, character)| {
-        let starts = character == '@' && previous.is_none_or(char::is_whitespace);
+        let starts = character == '@'
+            && previous.is_none_or(char::is_whitespace)
+            && !code.iter().any(|range| range.contains(&index));
         previous = Some(character);
         let rest = &body[index + character.len_utf8()..];
         let worth = rest
@@ -241,6 +247,27 @@ mod tests {
             resolve("@carol tu lis ?", user(9), false, &known),
             users(&[])
         );
+    }
+
+    /// F198 : un `@pseudo` ou un `@tous` dans du code, en ligne ou en
+    /// bloc, ne mentionne personne ; le reste du message, si.
+    #[test]
+    fn mentions_in_code_are_inactive() {
+        let names = names();
+        let known = directory(&names);
+        let author = user(9);
+        assert_eq!(resolve("`@alice`", author, false, &known), users(&[]));
+        assert_eq!(
+            resolve("voir `x @alice` et @bob", author, false, &known),
+            users(&[2])
+        );
+        assert_eq!(
+            resolve("```\n@alice @tous\n```\n@bob", author, true, &known),
+            users(&[2])
+        );
+        assert_eq!(resolve("`ping @tous`", author, true, &known), users(&[]));
+        // Accent grave sans fermeture : pas de code, la mention compte.
+        assert_eq!(resolve("` @alice", author, false, &known), users(&[1]));
     }
 
     #[test]

@@ -2,7 +2,7 @@
 
 use disvoice_protocol::{
     ChannelId, ChatMessage, MentionSet, MentionedUsers, MessageBody, MessageId, Nickname, PinState,
-    Role, Timestamp, UnreadCount, UserId,
+    Reply, Role, Timestamp, UnreadCount, UserId,
 };
 use rusqlite::{OptionalExtension, Row, params};
 
@@ -15,12 +15,19 @@ use crate::chat::{
 use crate::rights::{ChannelPolicy, HistoryFloor, Viewer};
 use crate::storage::StoreError;
 
-/// Colonnes d'un message avec le pseudo courant de son auteur et ses
-/// mentions (`@tous`, puis les identifiants séparés par des virgules).
+/// Colonnes d'un message avec le pseudo courant de son auteur, ses
+/// mentions (`@tous`, puis les identifiants séparés par des virgules) et le
+/// message qu'il cite (`q`, absent s'il est supprimé), avec le pseudo
+/// courant de son auteur. Un message cité d'un autre canal (base
+/// incohérente) est lu comme absent : il ne serait pas jugé avec la
+/// politique de son propre canal.
 const MESSAGE_COLUMNS: &str = "SELECT m.id, m.channel_id, m.author_id, u.nickname, m.body,
      m.created_at, m.edited_at, m.mentions_everyone,
-     (SELECT group_concat(mm.user_id) FROM message_mentions mm WHERE mm.message_id = m.id)
-     FROM messages m JOIN users u ON u.id = m.author_id";
+     (SELECT group_concat(mm.user_id) FROM message_mentions mm WHERE mm.message_id = m.id),
+     m.reply_to, q.author_id, qu.nickname, q.body
+     FROM messages m JOIN users u ON u.id = m.author_id
+     LEFT JOIN messages q ON q.id = m.reply_to AND q.channel_id = m.channel_id
+     LEFT JOIN users qu ON qu.id = q.author_id";
 
 /// Message lu en base, mentions comprises.
 struct MessageRow {
@@ -33,6 +40,15 @@ struct MessageRow {
     edited_at: Option<i64>,
     everyone: bool,
     mentioned: Option<String>,
+    reply_to: Option<i64>,
+    quoted: Option<QuotedRow>,
+}
+
+/// Message cité lu en base : auteur, pseudo courant et texte.
+struct QuotedRow {
+    author: i64,
+    nickname: String,
+    body: String,
 }
 
 fn read_row(row: &Row<'_>) -> rusqlite::Result<MessageRow> {
@@ -46,6 +62,15 @@ fn read_row(row: &Row<'_>) -> rusqlite::Result<MessageRow> {
         edited_at: row.get(6)?,
         everyone: row.get(7)?,
         mentioned: row.get(8)?,
+        reply_to: row.get(9)?,
+        quoted: match (row.get(10)?, row.get(11)?, row.get(12)?) {
+            (Some(author), Some(nickname), Some(body)) => Some(QuotedRow {
+                author,
+                nickname,
+                body,
+            }),
+            _ => None,
+        },
     })
 }
 
@@ -69,6 +94,25 @@ fn floor_to_sql(floor: HistoryFloor) -> Result<i64, StoreError> {
     decode(i64::try_from(floor.get()))
 }
 
+/// Message cité tel qu'en base : `unavailable` s'il est supprimé.
+fn reply_from_sql(
+    reply_to: Option<i64>,
+    quoted: Option<QuotedRow>,
+) -> Result<Option<Reply>, StoreError> {
+    let Some(message_id) = reply_to else {
+        return Ok(None);
+    };
+    let Some(quoted) = quoted else {
+        return Ok(Some(Reply::Unavailable));
+    };
+    Ok(Some(Reply::Available {
+        message_id: id_from_sql(message_id)?,
+        author_id: id_from_sql(quoted.author)?,
+        author_nickname: decode(Nickname::new(quoted.nickname))?,
+        body: decode(MessageBody::new(quoted.body))?,
+    }))
+}
+
 fn message_from_row(row: MessageRow) -> Result<ChatMessage, StoreError> {
     Ok(ChatMessage {
         id: id_from_sql(row.id)?,
@@ -79,8 +123,8 @@ fn message_from_row(row: MessageRow) -> Result<ChatMessage, StoreError> {
         created_at: Timestamp(row.created_at),
         edited_at: row.edited_at.map(Timestamp),
         mentions: mentions_from_sql(row.everyone, row.mentioned)?,
-        // Réponses (T60) et épingles (T62) pas encore livrées.
-        reply: None,
+        reply: reply_from_sql(row.reply_to, row.quoted)?,
+        // Épingles pas encore livrées (T62).
         pin: PinState::Unpinned,
     })
 }
@@ -159,13 +203,14 @@ impl MessageReader for SqliteStore {
 impl MessageWriter for SqliteStore {
     fn insert_message(&mut self, draft: &MessageDraft) -> Result<MessageId, StoreError> {
         self.connection.execute(
-            "INSERT INTO messages (channel_id, author_id, body, created_at)
-             VALUES (?1, ?2, ?3, ?4)",
+            "INSERT INTO messages (channel_id, author_id, body, created_at, reply_to)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
             params![
                 id_to_sql(draft.channel_id)?,
                 id_to_sql(draft.author_id)?,
                 draft.body.as_str(),
-                draft.created_at.0
+                draft.created_at.0,
+                draft.reply_to.map(id_to_sql).transpose()?
             ],
         )?;
         id_from_sql(self.connection.last_insert_rowid())
@@ -275,8 +320,10 @@ impl ReadStateStore for SqliteStore {
 
     /// Même règle que `chat::is_unread`, en SQL : messages des autres,
     /// postérieurs au dernier lu et à l'arrivée de l'utilisateur ; parmi
-    /// eux, ceux qui le mentionnent par `@pseudo`, et à part ceux qui
-    /// mentionnent tout le monde (F152).
+    /// eux, ceux qui le mentionnent par `@pseudo`, à part ceux qui
+    /// mentionnent tout le monde (F152), et à part encore ceux qui
+    /// répondent à un message existant de l'utilisateur sans le mentionner
+    /// (F215), comme `chat::notice`.
     fn unread_counts(
         &self,
         user: UserId,
@@ -286,7 +333,12 @@ impl ReadStateStore for SqliteStore {
             "SELECT m.channel_id, COUNT(*),
                     SUM(NOT m.mentions_everyone AND EXISTS (SELECT 1 FROM message_mentions mm
                         WHERE mm.message_id = m.id AND mm.user_id = ?1)),
-                    SUM(m.mentions_everyone)
+                    SUM(m.mentions_everyone),
+                    SUM(NOT m.mentions_everyone AND NOT EXISTS (SELECT 1 FROM message_mentions mm
+                        WHERE mm.message_id = m.id AND mm.user_id = ?1)
+                        AND EXISTS (SELECT 1 FROM messages q
+                        WHERE q.id = m.reply_to AND q.channel_id = m.channel_id
+                        AND q.author_id = ?1))
              FROM messages m
              LEFT JOIN read_states r ON r.user_id = ?1 AND r.channel_id = m.channel_id
              WHERE m.author_id != ?1 AND m.id > ?2
@@ -299,17 +351,17 @@ impl ReadStateStore for SqliteStore {
                 row.get::<_, i64>(1)?,
                 row.get::<_, i64>(2)?,
                 row.get::<_, i64>(3)?,
+                row.get::<_, i64>(4)?,
             ))
         })?;
         rows.map(|row| {
-            let (channel, count, mentions, everyone) = row?;
+            let (channel, count, mentions, everyone, replies) = row?;
             Ok(UnreadCount {
                 channel_id: id_from_sql(channel)?,
                 count: decode(u64::try_from(count))?,
                 mentions: decode(u64::try_from(mentions))?,
                 everyone_mentions: decode(u64::try_from(everyone))?,
-                // Réponses comptées avec T60.
-                replies: 0,
+                replies: decode(u64::try_from(replies))?,
             })
         })
         .collect()

@@ -4,12 +4,12 @@
 //! canal réservé aux admins (F73, F74), quel message un utilisateur peut
 //! lire selon l'historique du canal (F54, F55), qui modère le vocal et qui
 //! partage son écran (F108 à F111, F119, F124), qui peut mentionner tout le
-//! monde (F114) et ce que voit un membre invité dans un canal réservé
-//! (F110).
+//! monde (F114), ce que voit un membre invité dans un canal réservé
+//! (F110) et ce qu'un lecteur voit du message cité par une réponse (F213).
 
 use disvoice_protocol::{
-    ChannelAudience, ChannelId, ChannelInfo, ErrorCode, HistoryMode, MessageId, Role, SharePolicy,
-    UserId,
+    ChannelAudience, ChannelId, ChannelInfo, ChatMessage, ErrorCode, HistoryMode, MessageId, Reply,
+    Role, SharePolicy, UserId,
 };
 
 use crate::server_info::Layout;
@@ -187,6 +187,34 @@ pub(crate) fn can_read_message(viewer: Viewer, policy: ChannelPolicy, message: M
     match policy.history {
         HistoryMode::Full => true,
         HistoryMode::SinceJoin => viewer.history_floor.admits(message),
+    }
+}
+
+/// Message cité par une réponse tel que `viewer` le voit (F212, F213) : la
+/// réponse est dans le même canal que le message cité, réglé par `policy`.
+/// Son texte et son auteur ne partent que vers un lecteur qui peut le lire ;
+/// sinon (antérieur à son arrivée, F55), il est `unavailable`, comme un
+/// message supprimé.
+pub(crate) fn quote_for(viewer: Viewer, policy: ChannelPolicy, quote: Reply) -> Reply {
+    match quote {
+        Reply::Available { message_id, .. } if !can_read_message(viewer, policy, message_id) => {
+            Reply::Unavailable
+        }
+        Reply::Available { .. } | Reply::Unavailable => quote,
+    }
+}
+
+/// `message`, lisible par `viewer`, avec la variante du message cité choisie
+/// pour lui (`quote_for`). Tout `ChatMessage` envoyé à un lecteur passe par
+/// ici.
+pub(crate) fn message_for(
+    viewer: Viewer,
+    policy: ChannelPolicy,
+    message: ChatMessage,
+) -> ChatMessage {
+    ChatMessage {
+        reply: message.reply.map(|quote| quote_for(viewer, policy, quote)),
+        ..message
     }
 }
 

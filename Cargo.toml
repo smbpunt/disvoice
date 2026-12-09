@@ -23,6 +23,7 @@ license = "AGPL-3.0-or-later"
 disvoice-protocol = { path = "crates/protocol" }
 disvoice-client-core = { path = "crates/client-core" }
 disvoice-platform = { path = "crates/platform" }
+disvoice-text = { path = "crates/text" }
 anyhow = "1.0.105"
 argon2 = "0.6.0"
 clap = { version = "4.6.10", features = ["derive", "env"] }

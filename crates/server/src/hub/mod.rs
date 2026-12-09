@@ -3,14 +3,18 @@
 //! des canaux, et diffuse les événements en les filtrant par destinataire.
 //! Les sessions lui parlent par messages, sans état partagé.
 
+mod chat;
 mod roster;
 mod scope;
 
-use disvoice_protocol::{ChannelId, DisconnectReason, OnlineUser, Role, ServerMessage, UserId};
+use disvoice_protocol::{
+    ChannelId, ChatMessage, DisconnectReason, OnlineUser, Role, ServerMessage, UserId,
+};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::config::MaxUsers;
 use crate::server_info::Layout;
+pub(crate) use chat::ChatEvent;
 use roster::GuestChange;
 use roster::Roster;
 pub(crate) use roster::{OnlineSession, Outbox, ServerFull};
@@ -58,6 +62,10 @@ enum Command {
     Broadcast {
         scope: Scope,
         message: ServerMessage,
+    },
+    BroadcastChat {
+        event: ChatEvent,
+        message: ChatMessage,
     },
     Layout(Layout, LayoutRevision),
     SendTo {
@@ -165,6 +173,17 @@ impl HubHandle {
         self.send(Command::Broadcast { scope, message }).await
     }
 
+    /// Diffuse un message de chat créé ou modifié à ceux qui peuvent le
+    /// lire, chacun avec la variante du message cité choisie pour lui
+    /// (F213). `message` est tel que stocké.
+    pub(crate) async fn broadcast_chat(
+        &self,
+        event: ChatEvent,
+        message: ChatMessage,
+    ) -> Result<(), HubClosed> {
+        self.send(Command::BroadcastChat { event, message }).await
+    }
+
     /// Nouvelle disposition : chaque session reçoit `layout_changed` avec
     /// les canaux qu'elle voit, et les diffusions suivantes suivent la
     /// nouvelle politique des canaux. Ignorée si une disposition plus
@@ -258,6 +277,7 @@ fn handle(roster: &mut Roster, command: Command) {
             let _ = reply.send(roster.session_of(user_id));
         }
         Command::Broadcast { scope, message } => roster.broadcast_to(scope, &message),
+        Command::BroadcastChat { event, message } => roster.broadcast_chat(event, &message),
         Command::Layout(layout, revision) => roster.publish_layout(&layout, revision),
         Command::SendTo { user_id, message } => roster.send_to(user_id, message),
         Command::Sessions { reply } => {

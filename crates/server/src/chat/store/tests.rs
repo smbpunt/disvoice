@@ -3,6 +3,7 @@
 mod anchors;
 mod mentions;
 mod policies;
+mod replies;
 
 use disvoice_protocol::{
     ChannelAudience, ChannelKind, ChannelName, HistoryAnchor, HistoryMode, HistoryState, Nickname,
@@ -15,9 +16,12 @@ use crate::layout::{ChannelDraft, ChannelWriter};
 use crate::storage::SqliteStore;
 use crate::storage::memory::MemoryStore;
 
-trait Store: ChannelLookup + MessageReader + MessageWriter + ReadStateStore + MentionDirectory {}
+trait Store:
+    ChannelLookup + MessageReader + MessageWriter + ReadStateStore + MentionDirectory + Atomic
+{
+}
 impl<S> Store for S where
-    S: ChannelLookup + MessageReader + MessageWriter + ReadStateStore + MentionDirectory
+    S: ChannelLookup + MessageReader + MessageWriter + ReadStateStore + MentionDirectory + Atomic
 {
 }
 
@@ -104,6 +108,7 @@ fn post<S: Store>(store: &mut S, author: Requester, channel: ChannelId, text: &s
         author_id: author.user_id,
         body: MessageBody::new(text).unwrap(),
         created_at: Timestamp(1_000),
+        reply_to: None,
     };
     send(store, author.viewer, &draft).unwrap()
 }
@@ -125,6 +130,7 @@ fn messages_are_signed_and_editable_by_their_author<S: Setup>(mut store: S) {
         author_id: alice,
         body,
         created_at: Timestamp(0),
+        reply_to: None,
     };
     let unknown = send(&mut store, member(alice).viewer, &draft);
     assert!(matches!(unknown, Err(ChatError::NotFound)));

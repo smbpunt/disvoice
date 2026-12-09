@@ -478,6 +478,7 @@ Historique des versions :
 - **V1.2, T23** : version 3 ; types `MediaSession`, `ServerMute`, `SharePolicy`, `ShareSource`, `ShareAudio`, `ShareStopReason`, `VideoBitrate`, `MentionSet`, `ShareInfo` ; champs ajoutés à `ChannelKind` (`share`), `VoiceState` et `voice_joined` (`server_mute`), `ChatMessage` (`mentions`), `UnreadCount` (`mentions`), `ServerSnapshot` (`shares`, `share_max_bitrate`) ; champ `session` de la signalisation ; `server_mute`, `move_voice`, `remove_from_voice`, `set_channel_share`, `start_share`, `stop_share`, `watch_share`, `unwatch_share` ; `server_mute_changed`, `voice_moved`, `share_started`, `share_stopped`, `share_bitrate_changed` ; `share_limit_reached`.
 - **V1.3, T34** : version 4 ; types `SelfVoice`, `VoiceJoinReason`, `VoiceLeaveReason` ; champs ajoutés à `join_voice` (`self_voice`), `voice_joined` (`self_voice`, `reason`), `voice_left` (`reason`), `VoiceState` (`self_voice`), `UnreadCount` (`everyone_mentions` ; `mentions` ne compte plus `@tous`) ; `set_self_voice`, `self_voice_changed`.
 - **V1.5, T59** : version 5 ; tous les types et messages de « V1.5 — prévu (protocole 5) » sont dans `crates/protocol`. Le serveur sert l'historique ancré (`anchor`, `older`, `newer`, `reactions` toujours vide), les pages bornées par `MAX_PAGE_BYTES` et `set_channel_formatting` (avec le champ `formatting` du fichier) ; le reste répond `invalid_state` (voir « Ordre de livraison »). `client-core`, le bot, le MCP et la ligne de commande ne demandent que `latest` et `before`, et ignorent les nouveaux messages du serveur.
+- **V1.5, T60** : le serveur sert les réponses (`send_message.reply_to`, `ChatMessage.reply` choisi pour chaque destinataire dans `message_created`, `message_edited` et `history`, texte cité compté dans la taille des pages), `UnreadCount.replies` et les mentions hors du code. `client-core`, le bot, le MCP et la ligne de commande n'envoient pas encore de réponse (`reply_to` toujours `null`).
 
 Limites connues de la V1 :
 
@@ -660,9 +661,13 @@ Règles :
 | Chercher dans ce qu'on peut lire | oui | oui |
 | Régler la mise en forme d'un canal | non | oui |
 
+### Limites connues (V1.5)
+
+- **Message cité supprimé pendant une diffusion** (T60) : un `delete_message` du message cité, traité entre la lecture en base d'une réponse (envoi ou modification) et sa diffusion, peut faire arriver `message_deleted` avant un `message_created` ou un `message_edited` qui porte encore le texte cité (`available`). Seuls des lecteurs qui pouvaient lire le message cité le reçoivent ; le texte disparaît au rechargement (`unavailable`).
+
 ### Ordre de livraison
 
 - **T59** (livré) : version 5, tous les types et messages ci-dessus dans `crates/protocol` ; le serveur livre l'historique ancré, les pages bornées et la mise en forme d'un canal. En attendant la suite, `send_message` avec un `reply_to` non nul et les requêtes de réactions, d'épinglés et de recherche répondent `invalid_state` ; `reply` vaut `null`, `pin` `unpinned`, `replies` 0 et `reactions` est vide. Ces requêtes répondent `invalid_state` avant toute vérification de droits ou d'existence ; `MessageReaction`, `Reactor`, `Reply` disponible et les messages `reaction_changed`, `reaction_cleared`, `reactors`, `message_pinned`, `message_unpinned`, `pins` et `search_results` ne sont jamais envoyés.
-- **T60** : réponses, mentions hors du code.
+- **T60** (livré) : réponses (`reply_to`, `reply` choisi pour chaque destinataire, `replies`), mentions hors du code. `send_message` avec un `reply_to` non nul ne répond plus `invalid_state`, et `Reply` disponible est envoyé ; le reste de la puce T59 tient toujours.
 - **T62** : réactions, épinglés.
 - **T64** : recherche.

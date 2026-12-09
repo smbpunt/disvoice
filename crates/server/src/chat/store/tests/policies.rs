@@ -133,6 +133,7 @@ fn reserved_channel_does_not_exist_for_members<S: Setup>(mut store: S) {
         author_id: bob,
         body: MessageBody::new("coucou").unwrap(),
         created_at: Timestamp(0),
+        reply_to: None,
     };
     let reader = member(bob);
     assert!(not_found(

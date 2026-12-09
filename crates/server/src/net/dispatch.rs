@@ -110,11 +110,8 @@ pub(crate) async fn dispatch(
         ClientMessage::SendMessage {
             channel_id,
             body,
-            reply_to: None,
-        } => chat::send(context, caller, channel_id, body).await,
-        ClientMessage::SendMessage {
-            reply_to: Some(_), ..
-        } => Err(not_delivered_yet()),
+            reply_to,
+        } => chat::send(context, caller, channel_id, body, reply_to).await,
         ClientMessage::EditMessage { message_id, body } => {
             chat::edit(context, caller, message_id, body).await
         }
@@ -163,8 +160,8 @@ pub(crate) async fn dispatch(
     }
 }
 
-/// Requête du protocole 5 que le serveur ne traite pas encore : réponses
-/// (T60), réactions et épinglés (T62), recherche (T64). Elle répond
+/// Requête du protocole 5 que le serveur ne traite pas encore : réactions
+/// et épinglés (T62), recherche (T64). Elle répond
 /// `invalid_state`, comme le dit « Ordre de livraison » de `PROTOCOL.md`.
 fn not_delivered_yet() -> ErrorCode {
     ErrorCode::InvalidState

@@ -1,11 +1,13 @@
 //! Chat des canaux (F30–F35, F53–F56) : envoi, modification, suppression,
-//! historique, non-lus et mentions (F112, F114–F116). Les événements sont
-//! diffusés, auteur compris, aux seules sessions qui peuvent lire le
-//! message (portée `Scope::Message`).
+//! historique, non-lus, mentions (F112, F114–F116, F198) et réponses (F211
+//! à F215). Les événements sont diffusés, auteur compris, aux seules
+//! sessions qui peuvent lire le message (portée `Scope::Message`), chacune
+//! avec la variante du message cité choisie pour elle.
 
 mod history;
 mod mentions;
 mod page;
+mod replies;
 mod rules;
 mod store;
 
@@ -14,13 +16,15 @@ use disvoice_protocol::{
 };
 
 #[cfg(test)]
+pub(crate) use replies::{Notice, notice};
+#[cfg(test)]
 pub(crate) use rules::is_unread;
 pub(crate) use store::{
     ChannelLookup, MentionDirectory, MentionProfile, MessageDraft, MessageReader, MessageWriter,
     ReadStateStore,
 };
 
-use crate::hub::{OnlineSession, Scope};
+use crate::hub::{ChatEvent, OnlineSession, Scope};
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 use crate::rights::{HistoryFloor, Viewer};
@@ -49,6 +53,20 @@ where
         .await
         .map_err(internal)?
         .map_err(ErrorCode::from)
+}
+
+/// Diffuse un message créé ou modifié à ceux qui peuvent le lire (F35,
+/// F213).
+async fn broadcast_chat(
+    context: &Context,
+    event: ChatEvent,
+    message: disvoice_protocol::ChatMessage,
+) -> Result<(), ErrorCode> {
+    context
+        .hub
+        .broadcast_chat(event, message)
+        .await
+        .map_err(internal)
 }
 
 /// Diffuse un événement du message `id` à ceux qui peuvent le lire.
@@ -92,25 +110,25 @@ fn current_viewer(known: Viewer, session: Option<&OnlineSession>) -> Viewer {
     session.map_or(known, OnlineSession::viewer)
 }
 
-/// `send_message` : enregistre avec ses mentions puis diffuse
-/// `message_created` (F30, F31, F35, F112).
+/// `send_message` : enregistre avec sa cible et ses mentions puis diffuse
+/// `message_created` (F30, F31, F35, F112, F211).
 pub(crate) async fn send(
     context: &Context,
     caller: Caller,
     channel_id: ChannelId,
     body: MessageBody,
+    reply_to: Option<MessageId>,
 ) -> Result<(), ErrorCode> {
     let draft = MessageDraft {
         channel_id,
         author_id: caller.user_id,
         body,
         created_at: context.clock.now(),
+        reply_to,
     };
     let viewer = viewer_of(context, caller).await?;
     let message = run(context, move |db| store::send(db, viewer, &draft)).await?;
-    let id = message.id;
-    let created = ServerMessage::MessageCreated { message };
-    broadcast(context, channel_id, id, created).await
+    broadcast_chat(context, ChatEvent::Created, message).await
 }
 
 /// `edit_message` : modifie son message, recalcule ses mentions puis
@@ -126,9 +144,7 @@ pub(crate) async fn edit(
         store::edit(db, requester, message_id, &body, now)
     })
     .await?;
-    let channel = message.channel_id;
-    let edited = ServerMessage::MessageEdited { message };
-    broadcast(context, channel, message_id, edited).await
+    broadcast_chat(context, ChatEvent::Edited, message).await
 }
 
 /// `delete_message` : supprime puis diffuse `message_deleted` (F33, F34).

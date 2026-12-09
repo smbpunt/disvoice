@@ -233,3 +233,55 @@ fn guest_receives_the_voice_of_its_channel_and_loses_it_on_leaving() {
     roster.broadcast_to(Scope::Channel(reserved), &voice);
     assert!(drain(&mut member_rx).is_empty());
 }
+
+/// F213, F55 : une réponse diffusée part avec le texte cité vers qui peut
+/// lire le message cité, `unavailable` vers un lecteur arrivé après lui ;
+/// rien vers qui ne lit pas la réponse.
+#[test]
+fn chat_broadcasts_choose_the_quote_for_each_reader() {
+    let mut roster = roster();
+    let (veteran_tx, mut veteran_rx) = mpsc::channel(8);
+    let (newcomer_tx, mut newcomer_rx) = mpsc::channel(8);
+    let (late_tx, mut late_rx) = mpsc::channel(8);
+    roster.join(member(1), veteran_tx, limit(5)).unwrap();
+    roster
+        .join(session(2, Role::Member, 5), newcomer_tx, limit(5))
+        .unwrap();
+    roster
+        .join(session(3, Role::Admin, 9), late_tx, limit(5))
+        .unwrap();
+    let quoted = disvoice_protocol::Reply::Available {
+        message_id: MessageId::new(4).unwrap(),
+        author_id: user(1).user_id,
+        author_nickname: user(1).nickname,
+        body: disvoice_protocol::MessageBody::new("cité").unwrap(),
+    };
+    let reply = disvoice_protocol::ChatMessage {
+        id: MessageId::new(8).unwrap(),
+        channel_id: ChannelId::new(1).unwrap(),
+        author_id: user(1).user_id,
+        author_nickname: user(1).nickname,
+        body: disvoice_protocol::MessageBody::new("réponse").unwrap(),
+        created_at: disvoice_protocol::Timestamp(0),
+        edited_at: None,
+        mentions: disvoice_protocol::MentionSet::none(),
+        reply: Some(quoted),
+        pin: disvoice_protocol::PinState::Unpinned,
+    };
+    roster.broadcast_chat(ChatEvent::Created, &reply);
+    let created = ServerMessage::MessageCreated {
+        message: reply.clone(),
+    };
+    assert_eq!(drain(&mut veteran_rx), [created]);
+    let hidden = disvoice_protocol::ChatMessage {
+        reply: Some(disvoice_protocol::Reply::Unavailable),
+        ..reply.clone()
+    };
+    roster.broadcast_chat(ChatEvent::Edited, &reply);
+    let created = ServerMessage::MessageCreated {
+        message: hidden.clone(),
+    };
+    let edited = ServerMessage::MessageEdited { message: hidden };
+    assert_eq!(drain(&mut newcomer_rx), [created, edited]);
+    assert!(drain(&mut late_rx).is_empty());
+}

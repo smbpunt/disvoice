@@ -9,7 +9,9 @@ use disvoice_protocol::{
 };
 
 use super::mentions::{Mentionable, resolve};
+use super::replies::require_target;
 use super::rules::advance_read;
+use crate::provisioning::Atomic;
 use crate::rights::{
     self, Action, ChannelPolicy, Denied, HistoryFloor, Viewer, authorize, authorize_on_message,
 };
@@ -21,7 +23,10 @@ pub(crate) trait ChannelLookup {
     fn channel_policy(&self, id: ChannelId) -> Result<Option<ChannelPolicy>, StoreError>;
 }
 
-/// Lecture des messages, avec le pseudo courant de leur auteur.
+/// Lecture des messages, avec le pseudo courant de leur auteur. Le message
+/// cité par une réponse (`ChatMessage.reply`) est rendu tel qu'il est :
+/// `available` s'il existe, `unavailable` s'il est supprimé ; ce qu'en voit
+/// chaque lecteur est choisi ensuite par `rights::message_for`.
 pub(crate) trait MessageReader {
     /// Message par identifiant.
     fn message(&self, id: MessageId) -> Result<Option<ChatMessage>, StoreError>;
@@ -57,6 +62,8 @@ pub(crate) struct MessageDraft {
     pub(crate) body: MessageBody,
     /// Date d'envoi.
     pub(crate) created_at: Timestamp,
+    /// Message auquel il répond (F211), vérifié par `send`.
+    pub(crate) reply_to: Option<MessageId>,
 }
 
 /// Écriture des messages.
@@ -106,7 +113,10 @@ pub(crate) trait ReadStateStore {
     ) -> Result<(), StoreError>;
     /// Non-lus de chaque canal qui en a, selon `rules::is_unread` : les
     /// messages sous le plancher `floor` ne comptent jamais (F56). Parmi
-    /// eux, ceux qui mentionnent `user`, `@tous` compris (F115, F116).
+    /// eux, ceux qui mentionnent `user` par `@pseudo`, ceux qui portent
+    /// `@tous` (F115, F116, F152), et ceux qui répondent à un message
+    /// existant de `user` sans le mentionner (F215), selon
+    /// `replies::notice`.
     fn unread_counts(
         &self,
         user: UserId,
@@ -192,30 +202,37 @@ fn mentions_of<S: MentionDirectory>(
     Ok(resolve(body.as_str(), author, everyone, &known))
 }
 
-/// Enregistre un message (F30, F31) et ses mentions, et le rend tel qu'il
-/// sera diffusé.
+/// Enregistre un message (F30, F31), sa cible s'il répond à un message
+/// (F211) et ses mentions, en une transaction, et le rend tel qu'il est
+/// stocké (message cité compris, à filtrer pour chaque lecteur).
 pub(crate) fn send<S>(
     store: &mut S,
     viewer: Viewer,
     draft: &MessageDraft,
 ) -> Result<ChatMessage, ChatError>
 where
-    S: ChannelLookup + MessageReader + MessageWriter + MentionDirectory,
+    S: ChannelLookup + MessageReader + MessageWriter + MentionDirectory + Atomic,
 {
     let policy = require_policy(store, draft.channel_id)?;
     authorize(
         viewer.role,
         rights::chat_action(viewer, draft.channel_id, policy),
     )?;
-    let id = store.insert_message(draft)?;
+    if let Some(target) = draft.reply_to {
+        require_target(store, viewer, draft.channel_id, target)?;
+    }
     let author = (draft.author_id, viewer.role);
-    let mentions = mentions_of(store, author, &draft.body, policy, id)?;
-    store.set_mentions(id, &mentions)?;
-    require_message(store, id)
+    store.atomically(|store| {
+        let id = store.insert_message(draft)?;
+        let mentions = mentions_of(store, author, &draft.body, policy, id)?;
+        store.set_mentions(id, &mentions)?;
+        require_message(store, id)
+    })
 }
 
 /// Modifie le texte d'un message de `requester` (F33) ; ses mentions sont
-/// recalculées.
+/// recalculées dans la même transaction. Une réponse répond toujours au
+/// même message (F211).
 pub(crate) fn edit<S>(
     store: &mut S,
     requester: Requester,
@@ -224,7 +241,7 @@ pub(crate) fn edit<S>(
     now: Timestamp,
 ) -> Result<ChatMessage, ChatError>
 where
-    S: ChannelLookup + MessageReader + MessageWriter + MentionDirectory,
+    S: ChannelLookup + MessageReader + MessageWriter + MentionDirectory + Atomic,
 {
     let message = require_readable(store, requester.viewer, id)?;
     authorize_on_message(
@@ -234,11 +251,13 @@ where
         Action::EditMessage,
     )?;
     let policy = require_policy(store, message.channel_id)?;
-    store.update_message(id, body, now)?;
     let author = (requester.user_id, requester.viewer.role);
-    let mentions = mentions_of(store, author, body, policy, id)?;
-    store.set_mentions(id, &mentions)?;
-    require_message(store, id)
+    store.atomically(|store| {
+        store.update_message(id, body, now)?;
+        let mentions = mentions_of(store, author, body, policy, id)?;
+        store.set_mentions(id, &mentions)?;
+        require_message(store, id)
+    })
 }
 
 /// Supprime un message : le sien, ou n'importe lequel pour un admin (F33,

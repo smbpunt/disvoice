@@ -1,6 +1,6 @@
 //! Mentions sur un vrai serveur (F112, F114, F116) : mention reçue avec le
 //! message, compteur de mentions d'un absent à sa connexion, recalcul à la
-//! modification, canal réservé et `@tous`.
+//! modification, canal réservé, `@tous`, et rien dans le code (F198).
 
 mod common;
 mod policy_common;
@@ -9,7 +9,8 @@ mod support;
 use common::{Client, config_with_admin, start_server};
 use disvoice_client_core::Connection;
 use disvoice_protocol::{
-    ChannelAudience, ChannelId, MentionSet, MentionedUsers, ServerMessage, UnreadCount, UserId,
+    ChannelAudience, ChannelId, ChatMessage, MentionSet, MentionedUsers, MessageId, ServerMessage,
+    UnreadCount, UserId,
 };
 use policy_common::{body, channel_named, collect_until, created_text, post};
 
@@ -128,4 +129,62 @@ async fn everyone_is_for_admins_and_reserved_channels_mention_only_readers() {
     let bob = bob_client.connect(address, "bob", None).await.unwrap();
     assert_eq!(unread_of(&bob, general), (1, 0, 1), "le @tous du chef");
     assert_eq!(unread_of(&bob, reserved), (0, 0, 0));
+}
+
+/// Un canal mis en forme et un canal en texte brut (F199).
+const FORMATTED_AND_RAW: &str = "[[channels]]\nname = \"general\"\ntype = \"text\"\n\
+                                 [[channels]]\nname = \"brut\"\ntype = \"text\"\n\
+                                 formatting = \"disabled\"\n";
+
+/// F198 : `@pseudo` et `@tous` écrits dans du code, en ligne ou en bloc, ne
+/// mentionnent personne, à l'envoi comme à la modification, que le canal
+/// soit mis en forme ou non ; hors du code, ils mentionnent.
+#[tokio::test]
+async fn mentions_in_code_mention_nobody_whatever_the_formatting() {
+    let data = tempfile::tempdir().unwrap();
+    let admin = Client::new();
+    let config = config_with_admin(&admin, FORMATTED_AND_RAW);
+    let server = start_server(config, data.path()).await;
+    let address = server.local_addr();
+    let mut chief = admin.connect(address, "chef", None).await.unwrap();
+    let bob = Client::new().connect(address, "bob", None).await.unwrap();
+    let bob_id = bob.welcome().user_id;
+    for name in ["general", "brut"] {
+        let channel = channel_named(&chief, name);
+        let inline = post(&mut chief, channel, "voir `x @bob` et `ping @tous`").await;
+        assert_eq!(inline.mentions, MentionSet::none(), "{name}");
+        let block = post(&mut chief, channel, "```\n@bob @tous\n```\nfin").await;
+        assert_eq!(block.mentions, MentionSet::none(), "{name}");
+        let outside = post(&mut chief, channel, "`code` puis @bob").await;
+        assert_eq!(outside.mentions, users(&[bob_id]), "{name}");
+
+        chief
+            .edit_message(outside.id, body("```\n@bob\n```"))
+            .await
+            .unwrap();
+        let edited = edited_message(&mut chief, outside.id).await;
+        assert_eq!(edited.mentions, MentionSet::none(), "{name}");
+        chief
+            .edit_message(inline.id, body("@tous et `x @bob`"))
+            .await
+            .unwrap();
+        let edited = edited_message(&mut chief, inline.id).await;
+        assert_eq!(edited.mentions, MentionSet::Everyone, "{name}");
+        chief
+            .edit_message(inline.id, body("`du @tous` seulement"))
+            .await
+            .unwrap();
+        let edited = edited_message(&mut chief, inline.id).await;
+        assert_eq!(edited.mentions, MentionSet::none(), "{name}");
+    }
+    server.shutdown().await;
+}
+
+/// `message_edited` de ce message, reçu par cette session.
+async fn edited_message(connection: &mut Connection, id: MessageId) -> ChatMessage {
+    let wanted = |message: &ServerMessage| matches!(message, ServerMessage::MessageEdited { message } if message.id == id);
+    match collect_until(connection, wanted).await.pop() {
+        Some(ServerMessage::MessageEdited { message }) => message,
+        other => unreachable!("{other:?}"),
+    }
 }

@@ -13,6 +13,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0003_keys_and_settings.sql"),
     include_str!("../../migrations/0004_voice_and_mentions.sql"),
     include_str!("../../migrations/0005_channel_formatting.sql"),
+    include_str!("../../migrations/0006_replies.sql"),
 ];
 
 /// Applique les migrations manquantes, chacune dans sa transaction.
@@ -45,6 +46,9 @@ mod tests_0004;
 
 #[cfg(test)]
 mod tests_0005;
+
+#[cfg(test)]
+mod tests_0006;
 
 #[cfg(test)]
 mod tests {
