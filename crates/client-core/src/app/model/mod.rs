@@ -259,6 +259,7 @@ impl AppModel {
             Intent::ArrowDown(field) => self.arrow(field, Arrow::Down, states),
             Intent::PickSuggestion(index) => self.pick_suggestion(index, states),
             Intent::Caret(field, caret) => self.caret(field, caret),
+            Intent::Format(button, selection) => self.format(button, selection, states),
             Intent::OpenAddServer => self.open_add_server(),
             Intent::ConfirmAddServer => self.confirm_add_server(states),
             Intent::OpenInvite(link) => self.open_invite(&link, states),

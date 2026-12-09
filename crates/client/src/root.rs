@@ -104,6 +104,7 @@ impl Root {
             InputEvent::ArrowUp => Intent::ArrowUp(field),
             InputEvent::ArrowDown => Intent::ArrowDown(field),
             InputEvent::Caret(caret) => Intent::Caret(field, *caret),
+            InputEvent::Format(button, selection) => Intent::Format(*button, selection.clone()),
         };
         self.intents.send(intent);
     }
@@ -122,6 +123,7 @@ impl Root {
                     && let Some(chat) = server.chat()
                 {
                     input.set_placeholder(&chat.composer.placeholder, cx);
+                    input.set_list_open(!chat.composer.suggestions.is_empty());
                 }
             });
         }

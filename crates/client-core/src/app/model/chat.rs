@@ -3,10 +3,14 @@
 //! marquage comme lu (F35), texte analysé gardé et spoilers révélés
 //! (F190 à F194, F200).
 
-use disvoice_protocol::{ChannelId, ChannelKind, ClientMessage, HistoryAnchor, MessageId, Role};
+use std::ops::Range;
+
+use disvoice_protocol::{
+    ChannelFormatting, ChannelId, ChannelKind, ClientMessage, HistoryAnchor, MessageId, Role,
+};
 
 use super::super::command::{Command, Purpose};
-use super::super::composer::Outgoing;
+use super::super::composer::{FormatButton, Outgoing};
 use super::super::states::ServerStates;
 use super::{AppModel, Pane, Slot};
 use crate::i18n::{ChatText, ConnectionText, Translated};
@@ -208,6 +212,29 @@ impl AppModel {
                 .iter()
                 .map(|message| (message.id, message.body.as_str())),
         );
+    }
+
+    /// Bouton de la barre d'outils ou raccourci de la zone d'écriture,
+    /// pendant l'écriture comme pendant la modification d'un message
+    /// (F195, F196) ; sans effet dans un canal sans mise en forme (F200).
+    pub(super) fn format(
+        &mut self,
+        button: FormatButton,
+        selection: Range<usize>,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        if self.current_formatting(states) == Some(ChannelFormatting::Enabled) {
+            self.composer.format(button, selection, &mut self.revisions);
+        }
+        Vec::new()
+    }
+
+    /// Réglage de mise en forme du canal affiché (F199).
+    fn current_formatting(&self, states: &dyn ServerStates) -> Option<ChannelFormatting> {
+        let (server, channel) = self.current()?;
+        let state = states.state(server)?;
+        let info = state.channels().iter().find(|info| info.id == channel)?;
+        Some(info.formatting)
     }
 
     /// Révèle un spoiler d'un message du canal affiché (F193).

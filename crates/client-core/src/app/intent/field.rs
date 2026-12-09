@@ -1,0 +1,119 @@
+//! Champs de saisie de l'application : limite, plusieurs lignes, masque.
+
+use disvoice_protocol::{ADMIN_TOKEN_BYTES, MAX_MESSAGE_CHARS, MAX_NAME_CHARS, MAX_PASSWORD_CHARS};
+
+use super::super::library::MAX_FOLDER_NAME_CHARS;
+
+/// Champ de saisie de l'application.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Field {
+    /// Ajout d'un serveur : hôte.
+    Host,
+    /// Ajout d'un serveur : port.
+    Port,
+    /// Ajout d'un serveur : pseudo.
+    Nickname,
+    /// Ajout d'un serveur : mot de passe du serveur, facultatif.
+    Password,
+    /// Mot de passe redemandé pour un serveur déjà ajouté.
+    PromptPassword,
+    /// Message en cours d'écriture ou de modification.
+    Composer,
+    /// Chemin du fichier d'identité à exporter ou importer (F03).
+    IdentityPath,
+    /// Jeton admin du premier démarrage (F42).
+    AdminToken,
+    /// Administration : nom d'une nouvelle catégorie.
+    NewCategory,
+    /// Administration : nom d'un nouveau canal.
+    NewChannel,
+    /// Administration : nouveau nom d'une catégorie ou d'un canal.
+    Rename,
+    /// Administration : nom du serveur.
+    ServerName,
+    /// Administration : nouveau mot de passe du serveur.
+    ServerPassword,
+    /// Administration : durée de bannissement saisie (ex. « 2h », « 3j »).
+    BanDuration,
+    /// « Vos serveurs » : nom du dossier en cours de renommage (F176).
+    FolderName,
+}
+
+impl Field {
+    /// Tous les champs.
+    pub const ALL: [Field; 15] = [
+        Field::Host,
+        Field::Port,
+        Field::Nickname,
+        Field::Password,
+        Field::PromptPassword,
+        Field::Composer,
+        Field::IdentityPath,
+        Field::AdminToken,
+        Field::NewCategory,
+        Field::NewChannel,
+        Field::Rename,
+        Field::ServerName,
+        Field::ServerPassword,
+        Field::BanDuration,
+        Field::FolderName,
+    ];
+
+    /// Nombre maximal de caractères saisissables.
+    pub fn max_chars(self) -> Option<usize> {
+        match self {
+            Field::Port => Some(5),
+            Field::Password | Field::PromptPassword | Field::ServerPassword => {
+                Some(MAX_PASSWORD_CHARS)
+            }
+            Field::Composer => Some(MAX_MESSAGE_CHARS),
+            Field::AdminToken => Some(ADMIN_TOKEN_BYTES * 2),
+            Field::NewCategory | Field::NewChannel | Field::Rename | Field::ServerName => {
+                Some(MAX_NAME_CHARS)
+            }
+            Field::BanDuration => Some(16),
+            Field::FolderName => Some(MAX_FOLDER_NAME_CHARS),
+            Field::Host | Field::Nickname | Field::IdentityPath => None,
+        }
+    }
+
+    /// Le champ accepte-t-il plusieurs lignes (zone d'écriture, F197) ?
+    pub fn multiline(self) -> bool {
+        match self {
+            Field::Composer => true,
+            Field::Host
+            | Field::Port
+            | Field::Nickname
+            | Field::Password
+            | Field::PromptPassword
+            | Field::IdentityPath
+            | Field::AdminToken
+            | Field::NewCategory
+            | Field::NewChannel
+            | Field::Rename
+            | Field::ServerName
+            | Field::ServerPassword
+            | Field::BanDuration
+            | Field::FolderName => false,
+        }
+    }
+
+    /// Le texte est-il masqué à l'écran (mot de passe) ?
+    pub fn masked(self) -> bool {
+        match self {
+            Field::Password | Field::PromptPassword | Field::ServerPassword => true,
+            Field::Host
+            | Field::Port
+            | Field::Nickname
+            | Field::Composer
+            | Field::IdentityPath
+            | Field::AdminToken
+            | Field::NewCategory
+            | Field::NewChannel
+            | Field::Rename
+            | Field::ServerName
+            | Field::BanDuration
+            | Field::FolderName => false,
+        }
+    }
+}

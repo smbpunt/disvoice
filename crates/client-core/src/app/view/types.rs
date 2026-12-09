@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use disvoice_protocol::{ChannelId, MessageId, UserId};
 
+use super::super::composer::FormatButton;
 use super::super::intent::{Field, Intent};
 use super::modal_types::ModalView;
 use super::rich::RichText;
@@ -281,6 +282,18 @@ pub struct FieldView {
     /// Place du curseur à reprendre avec le texte, en octets ; `None` : en
     /// fin de texte.
     pub cursor: Option<usize>,
+    /// Autre bout de la sélection à reprendre avec le texte, en octets
+    /// (après un bouton de mise en forme, F195) ; `None` : simple curseur.
+    pub anchor: Option<usize>,
+}
+
+/// Bouton de la barre d'outils de la zone d'écriture (F195).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToolbarButtonView {
+    /// Bouton : l'interface le transmet avec la sélection du brouillon.
+    pub button: FormatButton,
+    /// Nom du bouton, en infobulle.
+    pub label: String,
 }
 
 /// Zone d'écriture (F30).
@@ -303,4 +316,8 @@ pub struct ComposerView {
     /// Pseudos proposés après `@` (F113) ; vide si la liste est fermée.
     /// Ouverte, l'interface transmet les flèches haut et bas.
     pub suggestions: Vec<SuggestionView>,
+    /// Barre d'outils au-dessus de la saisie (F195), pendant l'écriture
+    /// comme pendant la modification d'un message ; vide dans un canal
+    /// sans mise en forme (F200) ou hors ligne.
+    pub toolbar: Vec<ToolbarButtonView>,
 }

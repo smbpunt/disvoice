@@ -98,3 +98,82 @@ fn limit_truncates_insertions_and_lines_are_joined() {
     field.set_text("a\nb");
     assert_eq!(field.text(), "a b");
 }
+
+fn lines(text: &str) -> TextField {
+    let mut field = TextField::multiline(None);
+    field.set_text(text);
+    field
+}
+
+/// F197 : un collage garde ses sauts de ligne ; ceux de Windows
+/// deviennent `\n`, les autres caractères de contrôle sont retirés,
+/// tabulation exceptée. Sur une ligne, rien ne change.
+#[test]
+fn a_paste_is_cleaned_in_a_multiline_field() {
+    let pasted = "un\r\ndeux\rtrois\nquatre\u{7}\tcinq\u{0}\u{1b}";
+    let mut field = TextField::multiline(None);
+    field.replace(None, pasted);
+    assert_eq!(field.text(), "un\ndeux\ntrois\nquatre\tcinq");
+    assert_eq!(field.cursor(), field.text().len());
+    assert!(field.is_multiline());
+    let mut single = TextField::new(None);
+    single.replace(None, pasted);
+    assert_eq!(single.text(), "un  deux trois quatre\u{7}\tcinq\u{0}\u{1b}");
+    assert!(!single.is_multiline());
+    // Le texte repris du modèle et la composition sont nettoyés de même.
+    let mut field = lines("a\r\nb\u{7}");
+    assert_eq!(field.text(), "a\nb");
+    field.replace_and_mark(None, "c\rd\u{1}", None);
+    assert_eq!(field.text(), "a\nbc\nd");
+    assert_eq!(field.marked(), Some(3..6));
+}
+
+/// F197 : la limite compte les sauts de ligne gardés.
+#[test]
+fn the_limit_counts_kept_line_breaks() {
+    let mut field = TextField::multiline(Some(5));
+    field.replace(None, "ab\r\ncdef");
+    assert_eq!(field.text(), "ab\ncd");
+}
+
+/// Début et fin de ligne : la ligne du curseur dans un champ à plusieurs
+/// lignes, le champ entier sur une ligne.
+#[test]
+fn home_and_end_stay_on_the_line_of_the_cursor() {
+    let mut field = lines("un\ndeux\ntrois");
+    field.move_to(5);
+    field.home();
+    assert_eq!(field.cursor(), 3);
+    field.end();
+    assert_eq!(field.cursor(), 7);
+    field.move_to(0);
+    field.end();
+    assert_eq!(field.cursor(), 2);
+    field.move_to(field.text().len());
+    field.home();
+    assert_eq!(field.cursor(), 8);
+    // Ligne vide.
+    let mut field = lines("a\n\nb");
+    field.move_to(2);
+    field.home();
+    assert_eq!(field.cursor(), 2);
+    field.end();
+    assert_eq!(field.cursor(), 2);
+}
+
+/// Un saut de ligne s'efface et se traverse comme un caractère.
+#[test]
+fn a_line_break_is_one_character() {
+    let mut field = lines("a\nb");
+    field.move_to(2);
+    field.move_left();
+    assert_eq!(field.cursor(), 1);
+    field.move_to(2);
+    field.backspace();
+    assert_eq!(field.text(), "ab");
+    field.replace(None, "\n");
+    assert_eq!(field.text(), "a\nb");
+    field.move_to(0);
+    field.select_to(3);
+    assert_eq!(field.selected_text(), "a\nb");
+}

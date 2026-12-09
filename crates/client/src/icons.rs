@@ -5,7 +5,7 @@
 
 use std::borrow::Cow;
 
-use disvoice_client_core::app::VoiceIcon;
+use disvoice_client_core::app::{FormatButton, VoiceIcon};
 use gpui::{AssetSource, SharedString};
 
 const MIC: &str = "icons/mic.svg";
@@ -37,8 +37,17 @@ pub(crate) const PHONE: &str = "icons/phone.svg";
 /// Engrenage de la page de réglages (F61, R2).
 pub(crate) const SETTINGS: &str = "icons/settings.svg";
 
+/// Boutons de la barre d'outils de la zone d'écriture (F195).
+const BOLD: &str = "icons/bold.svg";
+const ITALIC: &str = "icons/italic.svg";
+const STRIKETHROUGH: &str = "icons/strikethrough.svg";
+const CODE: &str = "icons/code.svg";
+const QUOTE: &str = "icons/quote.svg";
+const LIST: &str = "icons/list.svg";
+const EYE_OFF: &str = "icons/eye-off.svg";
+
 /// Fichiers embarqués, par chemin.
-const EMBEDDED: [(&str, &[u8]); 16] = [
+const EMBEDDED: [(&str, &[u8]); 23] = [
     (MIC, include_bytes!("../assets/icons/mic.svg")),
     (MIC_OFF, include_bytes!("../assets/icons/mic-off.svg")),
     (HEADPHONES, include_bytes!("../assets/icons/headphones.svg")),
@@ -76,6 +85,16 @@ const EMBEDDED: [(&str, &[u8]); 16] = [
     ),
     (PHONE, include_bytes!("../assets/icons/phone.svg")),
     (SETTINGS, include_bytes!("../assets/icons/settings.svg")),
+    (BOLD, include_bytes!("../assets/icons/bold.svg")),
+    (ITALIC, include_bytes!("../assets/icons/italic.svg")),
+    (
+        STRIKETHROUGH,
+        include_bytes!("../assets/icons/strikethrough.svg"),
+    ),
+    (CODE, include_bytes!("../assets/icons/code.svg")),
+    (QUOTE, include_bytes!("../assets/icons/quote.svg")),
+    (LIST, include_bytes!("../assets/icons/list.svg")),
+    (EYE_OFF, include_bytes!("../assets/icons/eye-off.svg")),
 ];
 
 /// Source des fichiers de l'interface, donnée à GPUI au lancement.
@@ -105,6 +124,19 @@ pub(crate) fn path(icon: VoiceIcon) -> &'static str {
         VoiceIcon::MicOff => MIC_OFF,
         VoiceIcon::Headphones => HEADPHONES,
         VoiceIcon::HeadphoneOff => HEADPHONE_OFF,
+    }
+}
+
+/// Icône d'un bouton de la barre d'outils (F195).
+pub(crate) fn format(button: FormatButton) -> &'static str {
+    match button {
+        FormatButton::Bold => BOLD,
+        FormatButton::Italic => ITALIC,
+        FormatButton::Strike => STRIKETHROUGH,
+        FormatButton::Code => CODE,
+        FormatButton::Quote => QUOTE,
+        FormatButton::List => LIST,
+        FormatButton::Spoiler => EYE_OFF,
     }
 }
 
@@ -139,6 +171,7 @@ mod tests {
             .into_iter()
             .chain([CHEVRON_LEFT])
             .chain(library)
+            .chain(FormatButton::ALL.map(format))
             .collect();
         for path in &icons {
             let text = loaded_svg(path);
@@ -177,5 +210,14 @@ mod tests {
         paths.sort_unstable();
         paths.dedup();
         assert_eq!(paths.len(), ALL.len());
+    }
+
+    /// F195 : chaque bouton de la barre a sa propre icône.
+    #[test]
+    fn each_format_button_has_its_own_icon() {
+        let mut paths = FormatButton::ALL.map(format).to_vec();
+        paths.sort_unstable();
+        paths.dedup();
+        assert_eq!(paths.len(), FormatButton::ALL.len());
     }
 }

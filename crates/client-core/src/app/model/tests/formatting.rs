@@ -1,6 +1,7 @@
 //! Mise en forme des messages vue par le modèle (F190 à F202) : chaque
 //! mise en forme, bascule à chaud du réglage du canal, spoilers révélés et
-//! oubliés, analyse gardée avec le message.
+//! oubliés, analyse gardée avec le message, barre d'outils et raccourcis de
+//! la zone d'écriture (F195, F196).
 
 use std::sync::Arc;
 
@@ -8,10 +9,11 @@ use disvoice_protocol::{
     ChannelFormatting, ClientMessage, MessageBody, Role, ServerMessage, Timestamp,
 };
 
-use super::{ANNONCES, BOB, DISCUSSION, Harness, channel, message, message_id};
+use super::{ANNONCES, BOB, DISCUSSION, Harness, ME, channel, message, message_id};
+use crate::app::FormatButton;
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{AdminIntent, Field, Intent};
-use crate::app::view::{Look, MessageView, RichBlock, RichText};
+use crate::app::view::{ComposerView, Look, MessageView, RichBlock, RichText};
 use crate::servers::ServerId;
 
 const SERVER: ServerId = ServerId(1);
@@ -236,4 +238,128 @@ fn an_admin_switches_the_channel_formatting() {
         )
     });
     assert!(sent, "{commands:?}");
+}
+
+fn composer(harness: &Harness) -> ComposerView {
+    harness
+        .server_view()
+        .chat()
+        .expect("chat affiché")
+        .composer
+        .clone()
+}
+
+/// Brouillon publié : texte, sélection à reprendre (ancre, curseur) et
+/// révision.
+fn draft(harness: &Harness) -> (String, Option<usize>, Option<usize>, u64) {
+    let draft = composer(harness).draft;
+    (draft.text, draft.anchor, draft.cursor, draft.revision)
+}
+
+/// Texte de la requête d'envoi ou de modification partie.
+fn body_sent(commands: &[Command]) -> Option<&str> {
+    commands.iter().find_map(|command| match command {
+        Command::Request {
+            message:
+                ClientMessage::SendMessage { body, .. } | ClientMessage::EditMessage { body, .. },
+            ..
+        } => Some(body.as_str()),
+        _ => None,
+    })
+}
+
+/// F195 : la barre propose les sept boutons, dans l'ordre ; un bouton
+/// réécrit le brouillon et la sélection qui en résulte (que l'interface
+/// reprend par la révision) ; le second clic enlève. Une sélection hors
+/// du brouillon ne fait rien.
+#[test]
+fn the_toolbar_formats_the_draft() {
+    let mut harness = harness();
+    let labels: Vec<String> = composer(&harness)
+        .toolbar
+        .into_iter()
+        .map(|item| item.label)
+        .collect();
+    assert_eq!(
+        labels,
+        [
+            "Gras", "Italique", "Barré", "Code", "Citation", "Liste", "Spoiler"
+        ]
+    );
+    harness.intent(Intent::Edit(Field::Composer, "un mot".into()));
+    let (_, _, _, typed) = draft(&harness);
+    harness.intent(Intent::Format(FormatButton::Bold, 3..6));
+    let (text, anchor, cursor, revision) = draft(&harness);
+    assert_eq!(
+        (text.as_str(), anchor, cursor),
+        ("un **mot**", Some(5), Some(8))
+    );
+    assert!(revision > typed);
+    harness.intent(Intent::Format(FormatButton::Bold, 5..8));
+    let (text, anchor, cursor, _) = draft(&harness);
+    assert_eq!(
+        (text.as_str(), anchor, cursor),
+        ("un mot", Some(3), Some(6))
+    );
+    // Sans sélection : curseur entre les signes, sans ancre.
+    harness.intent(Intent::Format(FormatButton::Spoiler, 6..6));
+    let (text, anchor, cursor, last) = draft(&harness);
+    assert_eq!(
+        (text.as_str(), anchor, cursor),
+        ("un mot||||", None, Some(8))
+    );
+    // Sélection hors du brouillon : rien.
+    harness.intent(Intent::Format(FormatButton::Bold, 3..99));
+    assert_eq!(draft(&harness).3, last);
+    // Le curseur signalé ensuite par l'interface remplace la sélection.
+    harness.intent(Intent::Format(FormatButton::Bold, 0..2));
+    assert!(draft(&harness).1.is_some());
+    harness.intent(Intent::Caret(Field::Composer, 2));
+    assert_eq!(draft(&harness).1, None);
+}
+
+/// F200 : dans un canal sans mise en forme, la barre disparaît et les
+/// boutons comme les raccourcis ne font rien ; réactivée, la barre
+/// revient.
+#[test]
+fn no_toolbar_nor_shortcut_without_formatting() {
+    let mut harness = harness();
+    set_formatting(&mut harness, ChannelFormatting::Disabled);
+    assert!(composer(&harness).toolbar.is_empty());
+    harness.intent(Intent::Edit(Field::Composer, "un mot".into()));
+    let before = draft(&harness);
+    for button in FormatButton::ALL {
+        harness.intent(Intent::Format(button, 3..6));
+        harness.intent(Intent::Format(button, 6..6));
+    }
+    assert_eq!(draft(&harness), before);
+    set_formatting(&mut harness, ChannelFormatting::Enabled);
+    assert_eq!(composer(&harness).toolbar.len(), FormatButton::ALL.len());
+}
+
+/// F195, F33 : la barre sert pendant la modification d'un message, et la
+/// modification part avec la mise en forme.
+#[test]
+fn the_toolbar_works_while_editing_a_message() {
+    let mut harness = harness();
+    let mut own = message(10, ANNONCES, ME);
+    own.body = MessageBody::new("à revoir").unwrap();
+    harness.message(SERVER, ServerMessage::MessageCreated { message: own });
+    harness.intent(Intent::StartEdit(message_id(10)));
+    let view = composer(&harness);
+    assert!(view.editing);
+    assert_eq!(view.toolbar.len(), FormatButton::ALL.len());
+    harness.intent(Intent::Format(FormatButton::Italic, 0.."à revoir".len()));
+    let commands = harness.intent(Intent::SendDraft);
+    assert_eq!(body_sent(&commands), Some("*à revoir*"));
+}
+
+/// F197 : Entrée envoie le brouillon, sauts de ligne compris (Maj+Entrée,
+/// côté interface, ne fait qu'en insérer un).
+#[test]
+fn enter_sends_a_draft_of_several_lines() {
+    let mut harness = harness();
+    harness.intent(Intent::Edit(Field::Composer, "un\ndeux".into()));
+    let commands = harness.intent(Intent::Submit(Field::Composer));
+    assert_eq!(body_sent(&commands), Some("un\ndeux"));
 }

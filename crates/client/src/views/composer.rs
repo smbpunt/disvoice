@@ -1,17 +1,20 @@
-//! Zone d'écriture (F30) : champ, compteur sur 2 000, erreur, mode
-//! modification (F33), pseudos proposés après `@` (F113).
+//! Zone d'écriture (F30) : barre d'outils (F195), champ à plusieurs
+//! lignes (F197), compteur sur 2 000, erreur, mode modification (F33),
+//! pseudos proposés après `@` (F113).
 
-use disvoice_client_core::app::{ChatView, Field, SuggestionView};
+use disvoice_client_core::app::{ChatView, Field, SuggestionView, ToolbarButtonView};
 use disvoice_client_core::i18n::ChatText;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, Div, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, div,
+    App, Div, Hsla, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
+    SharedString, StatefulInteractiveElement as _, Styled as _, div, svg,
 };
 
 use super::Ctx;
 use super::widgets::{error_text, raised};
+use crate::icons;
 use crate::theme::Theme;
+use crate::tooltip::Tooltip;
 
 /// Zone d'écriture sous les messages.
 pub(crate) fn render(chat: &ChatView, ctx: &Ctx, cx: &App) -> impl IntoElement {
@@ -42,6 +45,7 @@ pub(crate) fn render(chat: &ChatView, ctx: &Ctx, cx: &App) -> impl IntoElement {
                 .text_color(t.color.accent_text)
                 .child(ChatText::EditingHint.text(ctx.lang))
         }))
+        .children(toolbar(&composer.toolbar, ctx, cx))
         .child(field)
         .child(
             div()
@@ -55,6 +59,43 @@ pub(crate) fn render(chat: &ChatView, ctx: &Ctx, cx: &App) -> impl IntoElement {
                         .child(SharedString::from(composer.counter.clone())),
                 ),
         )
+}
+
+/// Barre d'outils au-dessus du champ (F195) ; rien dans un canal sans
+/// mise en forme (F200). Un bouton transmet son action au champ, qui la
+/// signale avec sa sélection ; le champ garde le focus.
+fn toolbar(items: &[ToolbarButtonView], ctx: &Ctx, cx: &App) -> Option<Div> {
+    let t = ctx.theme;
+    let input = ctx
+        .inputs
+        .iter()
+        .find(|input| input.read(cx).field() == Field::Composer)?;
+    if items.is_empty() {
+        return None;
+    }
+    let buttons = items.iter().map(|item| {
+        let (input, button) = (input.clone(), item.button);
+        div()
+            .id(SharedString::from(format!("format-{button:?}")))
+            .p(t.space.xs)
+            .rounded(t.radius.md)
+            .cursor_pointer()
+            .hover(|style| style.bg(t.color.hover))
+            .child(
+                svg()
+                    .path(icons::format(button))
+                    .size(t.size.icon_sm)
+                    .text_color(t.color.secondary),
+            )
+            .tooltip(Tooltip::text(item.label.clone()))
+            // Le clic ne prend pas le focus au champ.
+            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+            .on_click(move |_, _, cx| {
+                cx.stop_propagation();
+                input.update(cx, |input, cx| input.format(button, cx));
+            })
+    });
+    Some(div().flex().gap(t.space.xs).children(buttons))
 }
 
 /// Champ inactif, serveur hors ligne.

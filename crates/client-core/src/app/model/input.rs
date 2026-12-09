@@ -200,8 +200,8 @@ impl AppModel {
 }
 
 /// Action qui passe là où en passe une autre : Tab, les flèches et le
-/// curseur là où Entrée passe dans ce champ ; un pseudo proposé, là où
-/// passe la zone d'écriture (F113).
+/// curseur là où Entrée passe dans ce champ ; un pseudo proposé et un
+/// bouton de mise en forme, là où passe la zone d'écriture (F113, F195).
 fn same_rights_as(intent: &Intent) -> Option<Intent> {
     if let Intent::FocusNext(field)
     | Intent::FocusPrevious(field)
@@ -211,7 +211,7 @@ fn same_rights_as(intent: &Intent) -> Option<Intent> {
     {
         return Some(Intent::Submit(*field));
     }
-    if let Intent::PickSuggestion(_) = intent {
+    if let Intent::PickSuggestion(_) | Intent::Format(..) = intent {
         return Some(Intent::Submit(Field::Composer));
     }
     None

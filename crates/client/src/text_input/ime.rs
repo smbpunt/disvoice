@@ -1,5 +1,7 @@
 //! Saisie par le système (méthodes de saisie, accents, palette de
-//! caractères) : positions en unités UTF-16, converties par `TextField`.
+//! caractères) : positions en unités UTF-16, converties par `TextField`,
+//! qui nettoie aussi le texte composé dans un champ à plusieurs lignes
+//! comme le texte tapé.
 
 use std::ops::Range;
 
@@ -70,11 +72,14 @@ impl EntityInputHandler for TextInput {
         &mut self,
         range_utf16: Range<usize>,
         bounds: Bounds<Pixels>,
-        _: &mut Window,
+        window: &mut Window,
         _: &mut Context<Self>,
     ) -> Option<Bounds<Pixels>> {
-        let layout = self.layout.as_ref()?;
         let range = self.state.range_from_utf16(&range_utf16);
+        if self.state.is_multiline() {
+            return self.range_bounds(range, window);
+        }
+        let layout = self.layout.as_ref()?;
         let x = |offset| layout.x_for_index(self.state.to_display(offset, self.masked));
         Some(Bounds::from_corners(
             point(bounds.left() + x(range.start), bounds.top()),
@@ -85,9 +90,13 @@ impl EntityInputHandler for TextInput {
     fn character_index_for_point(
         &mut self,
         position: Point<Pixels>,
-        _: &mut Window,
+        window: &mut Window,
         _: &mut Context<Self>,
     ) -> Option<usize> {
+        if self.state.is_multiline() {
+            let offset = self.index_at_point(position, window);
+            return Some(self.state.range_to_utf16(&(offset..offset)).start);
+        }
         let local = self.bounds?.localize(&position)?;
         let layout = self.layout.as_ref()?;
         let display = layout.index_for_x(local.x)?;

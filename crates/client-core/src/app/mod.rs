@@ -45,6 +45,8 @@ pub use backdrop::{
     BLOB_STEP, BlobImage, BlobRect, GrainTile, TILE, TileSpan, base_color, blob_images, grain_tile,
     tile_spans,
 };
+/// Boutons de la barre d'outils de la zone d'écriture (F195).
+pub use composer::{COMPOSER_LINES, FormatButton};
 /// Identifiants et valeurs du protocole présents dans les écrans.
 pub use disvoice_protocol::{
     CategoryId, ChannelAudience, ChannelId, HistoryMode, MessageId, Role, UserId,
@@ -83,7 +85,8 @@ pub use view::{
     PickerView, PushToTalkView, RemoveServerView, RoleChange, SendingView, ServerItem,
     ServerMenuItem, ServerView, SettingsView, ShareButtonView, ShareItemView, ShareStage,
     ShareView, ShortcutRowView, ShortcutsView, SliderView, SourceItemView, StatusTone,
-    SuggestionView, TokenView, UserCardView, ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView,
+    SuggestionView, TokenView, ToolbarButtonView, UserCardView, ViewerView, VoiceBarView,
+    VoiceIcon, VoiceLinkView,
 };
 /// Accueil (F167 à F171).
 pub use view::{

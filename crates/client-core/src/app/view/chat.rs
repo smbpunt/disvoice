@@ -6,15 +6,19 @@
 
 use std::collections::HashMap;
 
-use disvoice_protocol::{ChannelId, ChatMessage, MAX_MESSAGE_CHARS, Role, UserId};
+use disvoice_protocol::{
+    ChannelFormatting, ChannelId, ChatMessage, MAX_MESSAGE_CHARS, Role, UserId,
+};
 
+use super::super::composer::FormatButton;
 use super::super::model::{AppModel, Place, Slot, candidates, mentions_me};
 use super::channels::kind;
 use super::rich::{Marks, RichText, rich_text};
 use super::{
-    ChatCall, ChatView, ComposerView, FieldView, HistoryView, MessageView, field_view, mentions,
+    ChatCall, ChatView, ComposerView, FieldView, HistoryView, MessageView, ToolbarButtonView,
+    field_view, mentions,
 };
-use crate::i18n::ChatText;
+use crate::i18n::{ChatText, FormattingLabel};
 use crate::servers::ServerId;
 use crate::state::ServerState;
 
@@ -51,7 +55,7 @@ pub(super) fn view(
             .into_iter()
             .map(|message| message_view(model, state, message, &known, place))
             .collect(),
-        composer: composer_view(model, slot, channel.name.as_str(), state, channel_id),
+        composer: composer_view(model, slot, channel.name.as_str(), state, place),
     })
 }
 
@@ -106,7 +110,7 @@ fn composer_view(
     slot: &Slot,
     channel: &str,
     state: &ServerState,
-    channel_id: ChannelId,
+    (_, channel_id, formatting): Place,
 ) -> ComposerView {
     let composer = &model.composer;
     let chars = composer.chars();
@@ -120,6 +124,7 @@ fn composer_view(
     ComposerView {
         draft: FieldView {
             cursor: Some(composer.caret()),
+            anchor: composer.anchor(),
             ..field_view(composer.draft())
         },
         placeholder: if editing {
@@ -133,5 +138,23 @@ fn composer_view(
         error: composer.error_in(model.lang()),
         enabled: slot.is_online(),
         suggestions: mentions::suggestions(composer.proposed(&candidates)),
+        toolbar: toolbar(model, slot, formatting),
+    }
+}
+
+/// Barre d'outils de la zone d'écriture (F195) : absente dans un canal
+/// sans mise en forme (F200) et hors ligne, où la saisie l'est aussi.
+fn toolbar(model: &AppModel, slot: &Slot, formatting: ChannelFormatting) -> Vec<ToolbarButtonView> {
+    match formatting {
+        ChannelFormatting::Enabled if slot.is_online() => FormatButton::ALL
+            .into_iter()
+            .map(|button| ToolbarButtonView {
+                button,
+                label: FormattingLabel::Button(button)
+                    .text(model.lang())
+                    .to_owned(),
+            })
+            .collect(),
+        ChannelFormatting::Enabled | ChannelFormatting::Disabled => Vec::new(),
     }
 }
