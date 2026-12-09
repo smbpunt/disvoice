@@ -36,6 +36,9 @@ pub(crate) const MESSAGE_SQUARE: &str = "icons/message-square.svg";
 pub(crate) const PHONE: &str = "icons/phone.svg";
 /// Engrenage de la page de réglages (F61, R2).
 pub(crate) const SETTINGS: &str = "icons/settings.svg";
+/// Épinglés : bouton de l'en-tête du chat, marque et ligne d'épinglage
+/// du fil (F218, F219).
+pub(crate) const PIN: &str = "icons/pin.svg";
 
 /// Boutons de la barre d'outils de la zone d'écriture (F195).
 const BOLD: &str = "icons/bold.svg";
@@ -47,7 +50,7 @@ const LIST: &str = "icons/list.svg";
 const EYE_OFF: &str = "icons/eye-off.svg";
 
 /// Fichiers embarqués, par chemin.
-const EMBEDDED: [(&str, &[u8]); 23] = [
+const EMBEDDED: [(&str, &[u8]); 24] = [
     (MIC, include_bytes!("../assets/icons/mic.svg")),
     (MIC_OFF, include_bytes!("../assets/icons/mic-off.svg")),
     (HEADPHONES, include_bytes!("../assets/icons/headphones.svg")),
@@ -95,6 +98,7 @@ const EMBEDDED: [(&str, &[u8]); 23] = [
     (QUOTE, include_bytes!("../assets/icons/quote.svg")),
     (LIST, include_bytes!("../assets/icons/list.svg")),
     (EYE_OFF, include_bytes!("../assets/icons/eye-off.svg")),
+    (PIN, include_bytes!("../assets/icons/pin.svg")),
 ];
 
 /// Source des fichiers de l'interface, donnée à GPUI au lancement.
@@ -165,6 +169,7 @@ mod tests {
             MESSAGE_SQUARE,
             PHONE,
             SETTINGS,
+            PIN,
         ];
         let icons: Vec<&str> = ALL
             .map(path)

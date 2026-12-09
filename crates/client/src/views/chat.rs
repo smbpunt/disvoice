@@ -14,7 +14,7 @@ use gpui::{
 use super::controls::{accent_button, chip};
 use super::message::Painter;
 use super::widgets::link;
-use super::{Ctx, composer, message};
+use super::{Ctx, composer, message, pins};
 use crate::icons;
 use crate::theme::{self, Theme};
 
@@ -80,6 +80,7 @@ fn header(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
                 .text_color(t.color.muted)
                 .children(note),
         )
+        .child(pins::header_button(chat, ctx))
         .children(back_to_call(chat, ctx))
 }
 
@@ -119,7 +120,10 @@ fn messages(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
             Some(index) if index == shown.len() => newer_row(newer, &painter),
             Some(index) => shown.get(index).map_or_else(
                 || gpui::Empty.into_any_element(),
-                |shown| message::render(shown, &painter).into_any_element(),
+                |shown| {
+                    let row = message::render(shown, &painter).into_any_element();
+                    pins::with_notices(row, shown, &painter)
+                },
             ),
         }
     })

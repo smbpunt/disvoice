@@ -8,7 +8,7 @@ use super::super::model::{AppModel, Slot};
 use super::super::monogram::Monogram;
 use super::super::panels::server_menu;
 use super::super::states::ServerStates;
-use super::{CenterView, ServerView, call, channels, chat, share, voice};
+use super::{CenterView, ServerView, call, channels, chat, share, side, voice};
 use crate::i18n::{ConnectionText, ServersLabel, WelcomeText};
 use crate::servers::ConnectionStatus;
 use crate::state::ServerState;
@@ -53,6 +53,7 @@ impl AppModel {
             groups: channels::groups(self, slot, state, active_voice),
             center: self.center(slot, state, states, active_voice, in_call),
             members: call::members(state, lang),
+            side: side::view(self, slot),
             me_monogram: Monogram::of(&me),
             me,
             my_voice: active_voice.and_then(|channel| call::in_voice(state, channel, lang)),

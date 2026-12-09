@@ -6,6 +6,7 @@ use std::path::PathBuf;
 mod admin;
 mod field;
 mod library;
+mod pins;
 mod settings;
 mod share;
 
@@ -22,6 +23,7 @@ use crate::servers::ServerId;
 pub use admin::{AdminIntent, AdminTab, AdminTarget, BanChoice, Moderation};
 pub use field::Field;
 pub use library::{DropTarget, LibraryIntent};
+pub use pins::PinIntent;
 pub use settings::{LogLevelFilter, SettingsTab};
 pub use share::ShareIntent;
 
@@ -300,4 +302,6 @@ pub enum Intent {
     ShowAllMentions,
     /// Rangement de l'onglet « Vos serveurs » (F173 à F179).
     Library(LibraryIntent),
+    /// Messages épinglés du canal affiché (F217, F218).
+    Pins(PinIntent),
 }

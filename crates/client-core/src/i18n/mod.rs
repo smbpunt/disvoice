@@ -86,6 +86,10 @@ pub(crate) use welcome::WelcomeText;
 mod library;
 #[cfg(feature = "share")]
 pub use library::{LibraryLabel, LibraryText};
+#[cfg(feature = "share")]
+mod pins;
+#[cfg(feature = "share")]
+pub use pins::{PinsLabel, PinsText};
 
 /// Langue de l'interface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

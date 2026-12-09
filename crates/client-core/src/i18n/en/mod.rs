@@ -23,6 +23,8 @@ pub(super) mod input;
 #[cfg(feature = "share")]
 pub(super) mod library;
 #[cfg(feature = "share")]
+pub(super) mod pins;
+#[cfg(feature = "share")]
 pub(super) mod servers;
 #[cfg(feature = "share")]
 pub(super) mod settings;

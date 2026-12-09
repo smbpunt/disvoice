@@ -55,6 +55,7 @@ impl AppModel {
             Some((server, channel)) => self.leave_thread(server, channel, states),
             None => None,
         };
+        self.side_follows(shown);
         self.thread.reset(shown);
         commands.into_iter().collect()
     }

@@ -5,6 +5,8 @@
 //! Logique pure, sans réseau.
 
 mod chat;
+#[cfg(feature = "share")]
+mod pins;
 mod unread;
 mod voice;
 mod window;
@@ -20,6 +22,8 @@ use disvoice_protocol::{
 use crate::connection::Welcome;
 use crate::requests::HistoryPage;
 use chat::ChannelChat;
+#[cfg(feature = "share")]
+pub(crate) use pins::{PinAnswer, PinCursor, PinList, PinRefusal, PinRequests, Pinned};
 use voice::VoicePresence;
 use window::Page;
 pub(crate) use window::WindowPlace;
@@ -164,10 +168,26 @@ impl ServerState {
             ServerMessage::ReactionChanged { .. }
             | ServerMessage::ReactionCleared { .. }
             | ServerMessage::Reactors { .. }
-            | ServerMessage::MessagePinned { .. }
-            | ServerMessage::MessageUnpinned { .. }
             | ServerMessage::Pins { .. }
             | ServerMessage::SearchResults { .. } => {}
+            // Épingle des messages chargés (F219) ; la liste des épinglés
+            // est tenue par le modèle.
+            ServerMessage::MessagePinned {
+                channel_id,
+                message_id,
+            } => self.pin_changed(
+                *channel_id,
+                *message_id,
+                disvoice_protocol::PinState::Pinned,
+            ),
+            ServerMessage::MessageUnpinned {
+                channel_id,
+                message_id,
+            } => self.pin_changed(
+                *channel_id,
+                *message_id,
+                disvoice_protocol::PinState::Unpinned,
+            ),
         }
     }
 

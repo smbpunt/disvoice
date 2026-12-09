@@ -4,7 +4,8 @@
 use std::path::PathBuf;
 
 use disvoice_protocol::{
-    ChannelId, ClientMessage, HistoryAnchor, MessageBody, MessageId, ServerPassword, UserId,
+    ChannelId, ClientMessage, HistoryAnchor, MessageBody, MessageId, PinState, ServerPassword,
+    UserId,
 };
 
 use super::audio_prefs::AudioPrefs;
@@ -49,6 +50,11 @@ pub(crate) enum Purpose {
     Token,
     /// Partage d'écran (F117–F124) : la réponse compte, `ack` compris.
     Share(ShareRequest),
+    /// Épingler (`Pinned`) ou désépingler (`Unpinned`) un message (F217).
+    Pin(PinState),
+    /// Page de la liste des épinglés d'un canal (F218) : `None` pour les
+    /// plus récents, sinon ceux d'avant ce message.
+    Pins(ChannelId, Option<MessageId>),
 }
 
 impl Purpose {

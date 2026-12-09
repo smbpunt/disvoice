@@ -27,6 +27,7 @@ impl AppModel {
         self.remember_room(states);
         self.shown_changed(shown);
         commands.extend(self.settle_thread(states));
+        commands.extend(self.pins_event(event, states));
         commands.extend(self.end_rename_out_of_focus());
         commands.extend(self.share_reconcile(states));
         commands
@@ -164,6 +165,7 @@ impl AppModel {
             ServerMessage::ReactionChanged { .. }
             | ServerMessage::ReactionCleared { .. }
             | ServerMessage::Reactors { .. } => Vec::new(),
+            // Épinglés (T67) : suivis par `pins_event`.
             ServerMessage::MessagePinned { .. }
             | ServerMessage::MessageUnpinned { .. }
             | ServerMessage::Pins { .. } => Vec::new(),

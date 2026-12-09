@@ -1,5 +1,6 @@
-//! Colonne des membres en ligne (F183) : « En ligne · {n} », puis chacun
-//! avec ses initiales, son pseudo et « En vocal · {salon} » s'il y est.
+//! Membres en ligne de la colonne de droite (F183) : sous « En ligne ·
+//! {n} », chacun avec ses initiales, son pseudo et « En vocal · {salon} »
+//! s'il y est.
 //! Les membres hors ligne ne sont pas montrés : le protocole ne les donne
 //! pas. Un clic sur un membre ouvre sa fiche (F24).
 
@@ -11,36 +12,21 @@ use gpui::{
 };
 
 use super::Ctx;
-use super::widgets::{caption, online_avatar, panel, section_label};
+use super::widgets::{caption, online_avatar};
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
-/// Colonne de droite d'un serveur synchronisé.
-pub(crate) fn render(members: &MembersView, ctx: &Ctx) -> impl IntoElement {
-    let t = ctx.theme;
-    panel(t)
+/// Membres en ligne, sous le titre de la colonne de droite
+/// ([`side_panel`](super::side_panel)).
+pub(crate) fn list(members: &MembersView, ctx: &Ctx) -> impl IntoElement {
+    div()
+        .id("members")
         .flex()
         .flex_col()
-        .gap(t.space.xs)
-        .w(t.size.members_column)
-        .h_full()
-        .flex_shrink_0()
-        .p(t.space.x2l)
-        .child(
-            section_label(&members.title, t)
-                .px(t.space.md)
-                .py(t.space.sm),
-        )
-        .child(
-            div()
-                .id("members")
-                .flex()
-                .flex_col()
-                .flex_1()
-                .min_h_0()
-                .overflow_y_scroll()
-                .children(members.members.iter().map(|member| row(member, ctx))),
-        )
+        .flex_1()
+        .min_h_0()
+        .overflow_y_scroll()
+        .children(members.members.iter().map(|member| row(member, ctx)))
 }
 
 /// Un membre : avatar avec sa pastille d'en ligne, pseudo, salon vocal ;
