@@ -9,6 +9,7 @@ use disvoice_protocol::{AdminToken, ClientMessage, ErrorCode, Role, UserId};
 
 use super::{Context, internal};
 use crate::auth::admin_token::{RedeemError, redeem};
+use crate::chat::{pins, reactions};
 use crate::layout;
 use crate::rights::{HistoryFloor, Viewer};
 use crate::voice::Participant;
@@ -125,14 +126,28 @@ pub(crate) async fn dispatch(
             channel_id,
             message_id,
         } => chat::mark_read(context, caller, channel_id, message_id).await,
-        ClientMessage::AddReaction { .. }
-        | ClientMessage::RemoveReaction { .. }
-        | ClientMessage::ClearReaction { .. }
-        | ClientMessage::FetchReactors { .. }
-        | ClientMessage::PinMessage { .. }
-        | ClientMessage::UnpinMessage { .. }
-        | ClientMessage::FetchPins { .. }
-        | ClientMessage::SearchMessages { .. } => Err(not_delivered_yet()),
+        ClientMessage::AddReaction { message_id, emoji } => {
+            reactions::add(context, caller, message_id, emoji).await
+        }
+        ClientMessage::RemoveReaction { message_id, emoji } => {
+            reactions::remove(context, caller, message_id, emoji).await
+        }
+        ClientMessage::ClearReaction { message_id, emoji } => {
+            reactions::clear(context, caller, message_id, emoji).await
+        }
+        ClientMessage::FetchReactors { message_id, emoji } => {
+            reactions::reactors(context, caller, message_id, emoji).await
+        }
+        ClientMessage::PinMessage { message_id } => {
+            pins::pin_message(context, caller, message_id).await
+        }
+        ClientMessage::UnpinMessage { message_id } => {
+            pins::unpin_message(context, caller, message_id).await
+        }
+        ClientMessage::FetchPins { channel_id, before } => {
+            pins::fetch_pins(context, caller, channel_id, before).await
+        }
+        ClientMessage::SearchMessages { .. } => Err(not_delivered_yet()),
         ClientMessage::Kick { user_id } => moderation::kick(context, caller, user_id).await,
         ClientMessage::Ban { user_id, duration } => {
             moderation::ban(context, caller, user_id, duration).await
@@ -160,9 +175,9 @@ pub(crate) async fn dispatch(
     }
 }
 
-/// Requête du protocole 5 que le serveur ne traite pas encore : réactions
-/// et épinglés (T62), recherche (T64). Elle répond
-/// `invalid_state`, comme le dit « Ordre de livraison » de `PROTOCOL.md`.
+/// Requête du protocole 5 que le serveur ne traite pas encore : recherche
+/// (T64). Elle répond `invalid_state`, comme le dit « Ordre de livraison »
+/// de `PROTOCOL.md`.
 fn not_delivered_yet() -> ErrorCode {
     ErrorCode::InvalidState
 }

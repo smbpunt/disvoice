@@ -16,7 +16,7 @@ use crate::storage::StoreError;
 /// Message tel que stocké : le pseudo de l'auteur est lu à l'affichage.
 #[derive(Debug, Clone)]
 pub(super) struct StoredMessage {
-    id: MessageId,
+    pub(super) id: MessageId,
     pub(super) channel_id: ChannelId,
     author_id: UserId,
     body: MessageBody,
@@ -36,7 +36,7 @@ impl MemoryStore {
             .unwrap_or(0)
     }
 
-    fn nickname_of(&self, user: UserId) -> Result<Nickname, StoreError> {
+    pub(super) fn nickname_of(&self, user: UserId) -> Result<Nickname, StoreError> {
         self.users
             .iter()
             .find(|known| known.id == user)
@@ -77,7 +77,11 @@ impl MemoryStore {
                 .reply_to
                 .map(|id| self.quote(stored, id))
                 .transpose()?,
-            pin: PinState::Unpinned,
+            pin: if self.pins.contains(&stored.id) {
+                PinState::Pinned
+            } else {
+                PinState::Unpinned
+            },
         })
     }
 }
@@ -172,6 +176,7 @@ impl MessageWriter for MemoryStore {
     fn delete_message(&mut self, id: MessageId) -> Result<(), StoreError> {
         self.highest_deleted_message_id = self.highest_deleted_message_id.max(id.get());
         self.messages.retain(|message| message.id != id);
+        self.forget_orphans();
         Ok(())
     }
 

@@ -102,7 +102,8 @@ impl ChannelWriter for SqliteStore {
     }
 
     fn delete_channel(&mut self, id: ChannelId) -> Result<(), StoreError> {
-        // Messages et non-lus partent avec le canal (ON DELETE CASCADE).
+        // Messages et non-lus partent avec le canal, réactions et épingles
+        // avec leurs messages (ON DELETE CASCADE).
         self.connection
             .execute("DELETE FROM channels WHERE id = ?1", [id_to_sql(id)?])?;
         Ok(())

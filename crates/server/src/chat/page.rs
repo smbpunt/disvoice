@@ -1,10 +1,10 @@
 //! Pages bornées en octets (F32 étendue), en logique pure : une page
 //! s'arrête avant que sa trame, une fois en JSON, dépasse `MAX_PAGE_BYTES`,
-//! et garde toujours au moins un message.
+//! réactions jointes comprises, et garde toujours au moins un message.
 
 use std::ops::Range;
 
-use disvoice_protocol::{ChannelId, ChatMessage, HistoryState, ServerMessage};
+use disvoice_protocol::{ChannelId, ChatMessage, HistoryState, MessageReaction, ServerMessage};
 
 /// Message à garder en priorité quand la page ne tient pas.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,11 +20,27 @@ pub(crate) enum Keep {
     Around(usize),
 }
 
-/// Octets d'un message en JSON, virgule de séparation comprise. Un type
-/// du protocole se sérialise toujours ; un échec compterait comme un
-/// message trop gros pour toute page.
+/// Octets d'un élément de liste en JSON, virgule de séparation comprise.
+/// Un type du protocole se sérialise toujours ; un échec compterait comme
+/// un élément trop gros pour toute page.
+fn item_bytes(json: serde_json::Result<Vec<u8>>) -> usize {
+    json.map_or(usize::MAX, |bytes| bytes.len() + 1)
+}
+
+/// Octets d'un message en JSON, virgule de séparation comprise.
 pub(crate) fn message_bytes(message: &ChatMessage) -> usize {
-    serde_json::to_vec(message).map_or(usize::MAX, |bytes| bytes.len() + 1)
+    item_bytes(serde_json::to_vec(message))
+}
+
+/// Octets d'un message et de ses réactions jointes dans `history`.
+pub(crate) fn message_with_reactions_bytes(
+    message: &ChatMessage,
+    reactions: &[MessageReaction],
+) -> usize {
+    reactions
+        .iter()
+        .map(|reaction| item_bytes(serde_json::to_vec(reaction)))
+        .fold(message_bytes(message), usize::saturating_add)
 }
 
 /// Octets d'une trame `history` sans message ni réaction : ce qu'il reste
@@ -36,6 +52,16 @@ pub(crate) fn history_envelope_bytes(channel_id: ChannelId) -> usize {
         older: HistoryState::Complete,
         newer: HistoryState::Complete,
         reactions: Vec::new(),
+    };
+    serde_json::to_vec(&empty).map_or(usize::MAX, |bytes| bytes.len())
+}
+
+/// Octets d'une trame `pins` sans message.
+pub(crate) fn pins_envelope_bytes(channel_id: ChannelId) -> usize {
+    let empty = ServerMessage::Pins {
+        channel_id,
+        messages: Vec::new(),
+        state: HistoryState::Complete,
     };
     serde_json::to_vec(&empty).map_or(usize::MAX, |bytes| bytes.len())
 }
@@ -110,6 +136,8 @@ mod tests {
     fn the_envelope_is_counted_apart() {
         let channel = ChannelId::new(2).unwrap();
         let bytes = history_envelope_bytes(channel);
+        assert!(bytes > 0 && bytes < 200, "{bytes} octets");
+        let bytes = pins_envelope_bytes(channel);
         assert!(bytes > 0 && bytes < 200, "{bytes} octets");
     }
 }

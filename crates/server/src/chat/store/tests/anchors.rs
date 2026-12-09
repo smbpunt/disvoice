@@ -12,7 +12,7 @@ fn page<S: Store>(
     channel: ChannelId,
     anchor: HistoryAnchor,
 ) -> HistoryPage {
-    anchored(store, viewer, channel, anchor).unwrap()
+    anchored(store, reading(viewer), channel, anchor).unwrap()
 }
 
 /// Identifiants de la page, du plus ancien au plus récent.
@@ -92,7 +92,7 @@ fn around_needs_a_readable_message_of_the_channel<S: Setup>(mut store: S) {
     ] {
         let found = anchored(
             &store,
-            reader,
+            reading(reader),
             channel,
             HistoryAnchor::Around { message_id: target },
         );
@@ -116,7 +116,7 @@ fn around_does_not_reveal_a_reserved_message<S: Setup>(mut store: S) {
     let around = |channel, message_id| {
         anchored(
             &store,
-            reader,
+            reading(reader),
             channel,
             HistoryAnchor::Around { message_id },
         )

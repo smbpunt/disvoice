@@ -1,4 +1,4 @@
-//! Messages de chat, leurs mentions et les non-lus.
+//! Messages de chat, leurs mentions, leur épingle et les non-lus.
 
 use disvoice_protocol::{
     ChannelId, ChatMessage, MentionSet, MentionedUsers, MessageBody, MessageId, Nickname, PinState,
@@ -18,19 +18,20 @@ use crate::storage::StoreError;
 /// Colonnes d'un message avec le pseudo courant de son auteur, ses
 /// mentions (`@tous`, puis les identifiants séparés par des virgules) et le
 /// message qu'il cite (`q`, absent s'il est supprimé), avec le pseudo
-/// courant de son auteur. Un message cité d'un autre canal (base
-/// incohérente) est lu comme absent : il ne serait pas jugé avec la
-/// politique de son propre canal.
-const MESSAGE_COLUMNS: &str = "SELECT m.id, m.channel_id, m.author_id, u.nickname, m.body,
-     m.created_at, m.edited_at, m.mentions_everyone,
+/// courant de son auteur, puis son épingle. Un message cité d'un autre
+/// canal (base incohérente) est lu comme absent : il ne serait pas jugé
+/// avec la politique de son propre canal.
+pub(super) const MESSAGE_COLUMNS: &str = "SELECT m.id, m.channel_id, m.author_id, u.nickname,
+     m.body, m.created_at, m.edited_at, m.mentions_everyone,
      (SELECT group_concat(mm.user_id) FROM message_mentions mm WHERE mm.message_id = m.id),
-     m.reply_to, q.author_id, qu.nickname, q.body
+     m.reply_to, q.author_id, qu.nickname, q.body,
+     EXISTS (SELECT 1 FROM pins p WHERE p.message_id = m.id)
      FROM messages m JOIN users u ON u.id = m.author_id
      LEFT JOIN messages q ON q.id = m.reply_to AND q.channel_id = m.channel_id
      LEFT JOIN users qu ON qu.id = q.author_id";
 
 /// Message lu en base, mentions comprises.
-struct MessageRow {
+pub(super) struct MessageRow {
     id: i64,
     channel: i64,
     author: i64,
@@ -42,6 +43,7 @@ struct MessageRow {
     mentioned: Option<String>,
     reply_to: Option<i64>,
     quoted: Option<QuotedRow>,
+    pinned: bool,
 }
 
 /// Message cité lu en base : auteur, pseudo courant et texte.
@@ -51,7 +53,7 @@ struct QuotedRow {
     body: String,
 }
 
-fn read_row(row: &Row<'_>) -> rusqlite::Result<MessageRow> {
+pub(super) fn read_row(row: &Row<'_>) -> rusqlite::Result<MessageRow> {
     Ok(MessageRow {
         id: row.get(0)?,
         channel: row.get(1)?,
@@ -71,6 +73,7 @@ fn read_row(row: &Row<'_>) -> rusqlite::Result<MessageRow> {
             }),
             _ => None,
         },
+        pinned: row.get(13)?,
     })
 }
 
@@ -90,7 +93,7 @@ fn mentions_from_sql(everyone: bool, mentioned: Option<String>) -> Result<Mentio
 }
 
 /// Plancher d'historique en entier SQLite.
-fn floor_to_sql(floor: HistoryFloor) -> Result<i64, StoreError> {
+pub(super) fn floor_to_sql(floor: HistoryFloor) -> Result<i64, StoreError> {
     decode(i64::try_from(floor.get()))
 }
 
@@ -113,7 +116,7 @@ fn reply_from_sql(
     }))
 }
 
-fn message_from_row(row: MessageRow) -> Result<ChatMessage, StoreError> {
+pub(super) fn message_from_row(row: MessageRow) -> Result<ChatMessage, StoreError> {
     Ok(ChatMessage {
         id: id_from_sql(row.id)?,
         channel_id: id_from_sql(row.channel)?,
@@ -124,8 +127,11 @@ fn message_from_row(row: MessageRow) -> Result<ChatMessage, StoreError> {
         edited_at: row.edited_at.map(Timestamp),
         mentions: mentions_from_sql(row.everyone, row.mentioned)?,
         reply: reply_from_sql(row.reply_to, row.quoted)?,
-        // Épingles pas encore livrées (T62).
-        pin: PinState::Unpinned,
+        pin: if row.pinned {
+            PinState::Pinned
+        } else {
+            PinState::Unpinned
+        },
     })
 }
 
@@ -230,7 +236,8 @@ impl MessageWriter for SqliteStore {
     }
 
     fn delete_message(&mut self, id: MessageId) -> Result<(), StoreError> {
-        // Ses mentions partent avec lui (ON DELETE CASCADE).
+        // Ses mentions, ses réactions et son épingle partent avec lui (ON
+        // DELETE CASCADE).
         self.connection
             .execute("DELETE FROM messages WHERE id = ?1", [id_to_sql(id)?])?;
         Ok(())

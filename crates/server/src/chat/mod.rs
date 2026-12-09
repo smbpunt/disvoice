@@ -1,12 +1,15 @@
 //! Chat des canaux (F30–F35, F53–F56) : envoi, modification, suppression,
-//! historique, non-lus, mentions (F112, F114–F116, F198) et réponses (F211
-//! à F215). Les événements sont diffusés, auteur compris, aux seules
-//! sessions qui peuvent lire le message (portée `Scope::Message`), chacune
-//! avec la variante du message cité choisie pour elle.
+//! historique, non-lus, mentions (F112, F114–F116, F198), réponses (F211 à
+//! F215), réactions (F206 à F210, `reactions`) et messages épinglés (F217
+//! à F219, `pins`). Les événements sont diffusés, auteur compris, aux
+//! seules sessions qui peuvent lire le message (portée `Scope::Message`),
+//! chacune avec la variante du message cité choisie pour elle.
 
 mod history;
 mod mentions;
 mod page;
+pub(crate) mod pins;
+pub(crate) mod reactions;
 mod replies;
 mod rules;
 mod store;
@@ -15,6 +18,8 @@ use disvoice_protocol::{
     ChannelId, ErrorCode, HistoryAnchor, MessageBody, MessageId, ServerMessage, UnreadCount, UserId,
 };
 
+pub(crate) use pins::{PinReader, PinWriter};
+pub(crate) use reactions::{Reaction, ReactionReader, ReactionWriter};
 #[cfg(test)]
 pub(crate) use replies::{Notice, notice};
 #[cfg(test)]
@@ -36,6 +41,8 @@ impl From<ChatError> for ErrorCode {
         match error {
             ChatError::NotFound => ErrorCode::NotFound,
             ChatError::Forbidden(denied) => denied.into(),
+            ChatError::ReactionLimitReached => ErrorCode::ReactionLimitReached,
+            ChatError::PinLimitReached => ErrorCode::PinLimitReached,
             ChatError::Store(error) => internal(error),
         }
     }
@@ -84,6 +91,34 @@ async fn broadcast(
         .map_err(internal)
 }
 
+/// Diffuse l'événement `event` du message `id` à ceux qui peuvent le
+/// lire, si la requête a changé quelque chose : `changed` porte alors le
+/// canal du message ; `None` (requête sans effet), rien n'est diffusé.
+async fn broadcast_if_changed(
+    context: &Context,
+    changed: Option<ChannelId>,
+    id: MessageId,
+    event: impl FnOnce(ChannelId) -> ServerMessage,
+) -> Result<(), ErrorCode> {
+    match changed {
+        Some(channel) => broadcast(context, channel, id, event(channel)).await,
+        None => Ok(()),
+    }
+}
+
+/// Envoie une réponse au seul appelant (`history`, `reactors`, `pins`).
+async fn send_to_caller(
+    context: &Context,
+    caller: Caller,
+    message: ServerMessage,
+) -> Result<(), ErrorCode> {
+    context
+        .hub
+        .send_to(caller.user_id, message)
+        .await
+        .map_err(internal)
+}
+
 fn requester(caller: Caller) -> Requester {
     Requester {
         user_id: caller.user_id,
@@ -101,6 +136,15 @@ async fn viewer_of(context: &Context, caller: Caller) -> Result<Viewer, ErrorCod
         .await
         .map_err(internal)?;
     Ok(current_viewer(caller.viewer(), session.as_ref()))
+}
+
+/// L'appelant, avec ce que le registre sait de lui (`viewer_of`) : rôle
+/// courant et invitation dans un canal réservé.
+async fn current_requester(context: &Context, caller: Caller) -> Result<Requester, ErrorCode> {
+    Ok(Requester {
+        viewer: viewer_of(context, caller).await?,
+        ..requester(caller)
+    })
 }
 
 /// Ce que voit la session d'après le registre, plus récent que ce que la
@@ -163,17 +207,17 @@ pub(crate) async fn delete(
 }
 
 /// `fetch_history` : envoie la page (`history`) autour de l'ancre au seul
-/// demandeur (F32, F214). Les réactions viennent avec T62 : la liste est
-/// vide d'ici là.
+/// demandeur, avec les réactions de ses messages vues par lui (F32, F206,
+/// F214).
 pub(crate) async fn history(
     context: &Context,
     caller: Caller,
     channel_id: ChannelId,
     anchor: HistoryAnchor,
 ) -> Result<(), ErrorCode> {
-    let viewer = viewer_of(context, caller).await?;
+    let requester = current_requester(context, caller).await?;
     let found = run(context, move |db| {
-        history::history(db, viewer, channel_id, anchor)
+        history::history(db, requester, channel_id, anchor)
     })
     .await?;
     let page = ServerMessage::History {
@@ -181,13 +225,9 @@ pub(crate) async fn history(
         messages: found.messages,
         older: found.older,
         newer: found.newer,
-        reactions: Vec::new(),
+        reactions: found.reactions,
     };
-    context
-        .hub
-        .send_to(caller.user_id, page)
-        .await
-        .map_err(internal)
+    send_to_caller(context, caller, page).await
 }
 
 /// `mark_read` : avance le dernier message lu du canal (F35).
@@ -197,10 +237,7 @@ pub(crate) async fn mark_read(
     channel_id: ChannelId,
     message_id: MessageId,
 ) -> Result<(), ErrorCode> {
-    let requester = Requester {
-        viewer: viewer_of(context, caller).await?,
-        ..requester(caller)
-    };
+    let requester = current_requester(context, caller).await?;
     run(context, move |db| {
         store::mark_read(db, requester, channel_id, message_id)
     })

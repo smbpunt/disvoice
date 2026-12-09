@@ -133,6 +133,12 @@ pub(crate) enum ChatError {
     /// Refus des droits : message d'un autre (F33, F34), canal caché (F74).
     #[error(transparent)]
     Forbidden(#[from] Denied),
+    /// Le message porte déjà 5 emojis différents (F209).
+    #[error("le message porte déjà le nombre maximal d'emojis")]
+    ReactionLimitReached,
+    /// Le canal porte déjà 50 messages épinglés (F217).
+    #[error("le canal porte déjà le nombre maximal d'épinglés")]
+    PinLimitReached,
     /// Erreur de stockage.
     #[error(transparent)]
     Store(#[from] StoreError),
@@ -158,7 +164,8 @@ fn require_message<S: MessageReader>(store: &S, id: MessageId) -> Result<ChatMes
     store.message(id)?.ok_or(ChatError::NotFound)
 }
 
-/// Message que `viewer` peut lire (F55, F74) ; `NotFound` sinon.
+/// Message que `viewer` peut lire (F55, F74, F110) ; `NotFound` sinon,
+/// comme un identifiant inconnu (voir `rights::can_read_message`).
 pub(super) fn require_readable<S>(
     store: &S,
     viewer: Viewer,

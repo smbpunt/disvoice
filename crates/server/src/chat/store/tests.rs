@@ -2,7 +2,10 @@
 
 mod anchors;
 mod mentions;
+mod message_rights;
+mod pins;
 mod policies;
+mod reactions;
 mod replies;
 
 use disvoice_protocol::{
@@ -12,16 +15,35 @@ use disvoice_protocol::{
 
 use super::*;
 use crate::auth::login::{UserRecord, UserWriter};
+use crate::chat::{PinReader, PinWriter, ReactionReader, ReactionWriter};
 use crate::layout::{ChannelDraft, ChannelWriter};
 use crate::storage::SqliteStore;
 use crate::storage::memory::MemoryStore;
 
 trait Store:
-    ChannelLookup + MessageReader + MessageWriter + ReadStateStore + MentionDirectory + Atomic
+    ChannelLookup
+    + MessageReader
+    + MessageWriter
+    + ReadStateStore
+    + MentionDirectory
+    + Atomic
+    + ReactionReader
+    + ReactionWriter
+    + PinReader
+    + PinWriter
 {
 }
 impl<S> Store for S where
-    S: ChannelLookup + MessageReader + MessageWriter + ReadStateStore + MentionDirectory + Atomic
+    S: ChannelLookup
+        + MessageReader
+        + MessageWriter
+        + ReadStateStore
+        + MentionDirectory
+        + Atomic
+        + ReactionReader
+        + ReactionWriter
+        + PinReader
+        + PinWriter
 {
 }
 
@@ -80,8 +102,17 @@ fn history<S: Store>(
     before: Option<MessageId>,
 ) -> Result<(Vec<ChatMessage>, HistoryState), ChatError> {
     let anchor = HistoryAnchor::older_than(before);
-    let page = crate::chat::history::history(store, viewer, channel, anchor)?;
+    let page = crate::chat::history::history(store, reading(viewer), channel, anchor)?;
     Ok((page.messages, page.older))
+}
+
+/// Lecteur sans réaction ni message : les tests d'historique ne regardent
+/// que ce qu'il voit.
+fn reading(viewer: Viewer) -> Requester {
+    Requester {
+        user_id: UserId::new(u64::MAX >> 1).unwrap(),
+        viewer,
+    }
 }
 
 fn viewer(role: Role, floor: HistoryFloor) -> Viewer {

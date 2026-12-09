@@ -22,7 +22,7 @@ const EVERYONE: [Action; 6] = [
     Action::Share(SharePolicy::Everyone),
     Action::StopShare(Ownership::Own),
 ];
-const ADMIN_ONLY: [Action; 12] = [
+const ADMIN_ONLY: [Action; 14] = [
     Action::UseVoice(RESERVED),
     Action::Chat(RESERVED),
     Action::ManageChannels,
@@ -35,6 +35,8 @@ const ADMIN_ONLY: [Action; 12] = [
     Action::Share(SharePolicy::Admins),
     Action::StopShare(Ownership::Others),
     Action::MentionEveryone,
+    Action::ClearReaction,
+    Action::Pin,
 ];
 const NOBODY: [Action; 4] = [
     Action::EditMessage(Ownership::Others),
@@ -126,6 +128,17 @@ fn hidden_channel_is_not_found_other_refusals_are_forbidden() {
     for action in [Action::ManageServer, Action::ManageConfig] {
         let denied = authorize(Role::Member, action).unwrap_err();
         assert_eq!(ErrorCode::from(denied), ErrorCode::Forbidden);
+    }
+}
+
+/// F210, F217 : retirer un emoji pour tous et épingler sont refusés à un
+/// membre par `forbidden`.
+#[test]
+fn clearing_reactions_and_pinning_are_forbidden_to_members() {
+    for action in [Action::ClearReaction, Action::Pin] {
+        let denied = authorize(Role::Member, action).unwrap_err();
+        assert_eq!(ErrorCode::from(denied), ErrorCode::Forbidden, "{action:?}");
+        assert!(authorize(Role::Admin, action).is_ok());
     }
 }
 
