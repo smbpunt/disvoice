@@ -40,7 +40,7 @@ La V1.4 reste en attente des essais à la main de Bastien (section suivante) : l
 
 ### Reprise — état au 09/12/2026
 
-Étapes 37 à 40 terminées : T56 à T63 sont faits et sur `main` (prototypes sur `proto/v1.5`, non fusionnée). T64 (serveur : recherche) est en cours sur `v1.5/t64`, pas encore relu ni fusionné. T65 (client : saut dans le fil) est à lancer.
+Étapes 37 à 40 terminées, et T64 (étape 41) : T56 à T64 sont faits et sur `main` (prototypes sur `proto/v1.5`, non fusionnée). T65 (client : saut dans le fil) est en cours sur `v1.5/t65`, pas encore relu ni fusionné. Ensuite : étape 42 (T66, T67).
 
 ### Architecture V1.5
 
@@ -118,12 +118,7 @@ T62 et T63 sont faits : voir [HISTORIQUE.md](HISTORIQUE.md).
 
 ### Étape 41 — Recherche côté serveur, saut côté client (2 agents)
 
-- [ ] **T64** — Serveur : recherche. F221, F223, F224 (côté serveur).
-  - **Fichiers** : `crates/server/` : migration `0008`, `chat/search/`, `rights.rs`, `hub/`, `storage/` si T57 retient une connexion de lecture ; `docs/PROTOCOL.md` (état d'implémentation).
-  - **Contenu** : index tenu à jour à l'envoi, à la modification, à la suppression d'un message et d'un canal, dans la même transaction ; `search_messages` et `search_results`, pages de 25 bornées en octets ; droits appliqués à chaque page ; résultat final vérifié par `text::matches`.
-  - **Tests** (vrai serveur) : casse, accents, préfixe, plusieurs mots, mot d'un caractère, signes de mise en forme ; « ce canal » et « tout le serveur » ; canal réservé pour un membre (absent, `not_found` s'il est visé), pour un invité au vocal (`forbidden`, absent de « tout le serveur ») ; message sous le plancher en « depuis l'arrivée » (absent) et en « complet » (présent) ; membre rétrogradé entre deux pages ; message supprimé absent ; message modifié trouvé par le nouveau texte et plus par l'ancien ; pagination ; requête sans mot utilisable ; base migrée depuis `0007` avec des messages existants.
-  - **Refusé si** : la recherche tourne dans une tâche Tokio ; le filtre des droits est appliqué après la limite de 25 (pages creuses) ; les chiffres de T57 ne sont pas remesurés sur le vrai serveur.
-  - **Dépend de** : T57, T58, T62.
+T64 est fait : voir [HISTORIQUE.md](HISTORIQUE.md).
 
 - [ ] **T65** — Client : saut à un message et retour aux derniers messages. F214, F32, F35.
   - **Fichiers** : `client-core/src/state/chat.rs`, `app/model/chat.rs`, `app/view/chat.rs`, `app/intent.rs`, `servers/` (requête ancrée), `i18n/chat.rs` ; `crates/client/src/views/chat.rs`, `views/message.rs` (message mis en évidence).

@@ -807,3 +807,33 @@ Choix faits par les tâches là où la spec ne dit rien. **Tous sont à valider 
 - **Icônes** : sept SVG écrits de mémoire d'après Lucide (`bold`, `italic`, `strikethrough`, `code`, `quote`, `list`, `eye-off` pour le spoiler), non comparés au dépôt officiel.
 - **Non testé** : la lecture des glyphes dans la mise en page de GPUI (ils ne se fabriquent pas hors de GPUI) ; le reste du calcul des lignes repliées l'est.
 
+**T64 — recherche côté serveur** (09/12/2026). Mesures refaites sur le vrai serveur : Apple M3 Pro, 11 cœurs, 18 Go, un million de messages (82,9 caractères en moyenne), mêmes tirages que T57. Médiane de trois p95, pire des trois entre parenthèses. **Machine chargée** (charge de 11,6 au départ, 7,1 à la fin : un autre agent compilait). Les temps de T64 sont des allers-retours d'un client WebSocket au serveur ; ceux de T57 sont des appels SQL directs.
+
+| Critère | T57 (après `optimize`) | T64, vrai serveur |
+| --- | --- | --- |
+| Aller-retour à vide, ce canal / serveur | non mesuré | 0,83 (1,01) / 0,92 (0,96) ms |
+| Mot fréquent, ce canal / serveur | 11,1 / 10,6 ms | 15,3 (18,4) / 14,8 (15,4) ms |
+| Mot rare, ce canal / serveur | 0,12 / 0,09 ms | 2,08 (2,17) / 2,81 (3,06) ms |
+| Trois mots, ce canal / serveur | 7,6 / 7,7 ms | 10,9 (11,7) / 10,7 (11,1) ms |
+| Pire cas des droits, ce canal / serveur | 25,2 / 24,6 ms | 22,7 (22,9) / 22,9 (23,2) ms |
+| Surcoût médian d'un envoi, SQL direct | +0,03 ms | +0,040 (0,043) ms |
+| Surcoût d'un envoi vu du client | non mesuré | +0,124 (0,129) ms |
+| Envoi p95 pendant 10 recherches/s et 50 envois/s | 8,3 (9,9) ms | 14,0 (14,1) ms, médiane 1,0 ms |
+| p95 des recherches pendant ces envois | non mesuré | 34,7 (35,9) ms |
+| Base alourdie de | +36,6 % | +36,3 % (133,8 → 182,3 Mo) |
+| Migration `0008` | 6,2 s | 6,58 (6,61) s |
+| Mémoire du serveur pendant les recherches | 12,9 Mo (banc nu) | 22,3 Mo en pointe, 24,5 Mo avec les envois, 17,8 Mo au repos |
+
+Les temps de page sont plus hauts que ceux de T57 ; la part de l'aller-retour, de la charge et du serveur n'a pas été séparée. À refaire sur machine calme à la recette (T70). Le banc n'a pas été relancé par le chef d'orchestre.
+
+Choix à valider par Bastien :
+
+- **Ordre des vérifications** : les droits sur le canal visé passent avant « aucun mot utilisable ». Un canal inconnu ou réservé répond `not_found` ou `forbidden` même avec une requête vide.
+- **`before`** est une simple borne : un identifiant inexistant n'est pas une erreur.
+- **Revérification** : une ligne de l'index que la règle pure refuse est écartée, avec une ligne `warn` au journal ; la page reste `more` s'il y avait une suite, et une page vide n'est jamais `more`.
+- **Coupe en octets** : une page trop grosse garde les résultats les plus récents et répond `more`.
+- **Démarrage** : la migration `0008` retarde l'écoute de 6,6 s pour un million de messages, une fois. Chaque migration écrit sa durée au journal.
+- **Réponses et `ack`** : [PROTOCOL.md](PROTOCOL.md) disait « avant l'`ack` » pour `search_results`, `pins`, `reactors` et la configuration ; le serveur les envoie juste après, comme `history` depuis la V1. Le texte est aligné sur le code.
+- **Limite connue** : un mot très employé dans des canaux que le demandeur ne lit pas répond plus lentement (environ 24 ms au lieu de moins de 3 ms). Un membre patient peut en déduire que ce mot y est fréquent.
+- **Non fait** : une méthode commune pour retrouver un canal dans la disposition (le même parcours existe à six endroits hors T64).
+
