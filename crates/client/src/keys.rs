@@ -1,6 +1,7 @@
 //! Actions clavier et raccourcis.
 
-use gpui::{App, KeyBinding, actions};
+use disvoice_client_core::app::FormatButton;
+use gpui::{Action, App, KeyBinding, actions};
 
 actions!(
     disvoice,
@@ -24,16 +25,48 @@ actions!(
         FocusPrevious,
         Cancel,
         Quit,
+        Newline,
+        SelectUp,
+        SelectDown,
+        FormatBold,
+        FormatItalic,
     ]
 );
 
 /// Contexte des champs de saisie.
 pub(crate) const TEXT_INPUT: &str = "TextInput";
 
+/// Contexte ajouté au champ à plusieurs lignes (zone d'écriture, F197) :
+/// ses raccourcis ne changent rien aux champs sur une ligne.
+pub(crate) const MULTILINE: &str = "Multiline";
+
+/// Contextes du champ à plusieurs lignes : ceux de tout champ, plus le
+/// sien.
+pub(crate) const MULTILINE_INPUT: &str = "TextInput Multiline";
+
+/// Bouton de mise en forme d'un raccourci de la zone d'écriture (F196),
+/// appliqué par le même chemin que la barre d'outils.
+pub(crate) fn format_button(action: &dyn Action) -> Option<FormatButton> {
+    let any = action.as_any();
+    if any.is::<FormatBold>() {
+        Some(FormatButton::Bold)
+    } else if any.is::<FormatItalic>() {
+        Some(FormatButton::Italic)
+    } else {
+        None
+    }
+}
+
 /// Raccourcis de l'application.
 pub(crate) fn bind(cx: &mut App) {
+    cx.bind_keys(bindings());
+    cx.on_action(|_: &Quit, cx| cx.quit());
+}
+
+fn bindings() -> Vec<KeyBinding> {
     let input = Some(TEXT_INPUT);
-    cx.bind_keys([
+    let multiline = Some(MULTILINE);
+    vec![
         KeyBinding::new("backspace", Backspace, input),
         KeyBinding::new("delete", Delete, input),
         KeyBinding::new("left", Left, input),
@@ -51,8 +84,85 @@ pub(crate) fn bind(cx: &mut App) {
         KeyBinding::new("enter", Submit, input),
         KeyBinding::new("tab", FocusNext, input),
         KeyBinding::new("shift-tab", FocusPrevious, input),
+        // Zone d'écriture : Maj+Entrée insère un saut de ligne, Entrée
+        // envoie (F197) ; sélection sur plusieurs lignes ; gras et
+        // italique (F196).
+        KeyBinding::new("shift-enter", Newline, multiline),
+        KeyBinding::new("shift-up", SelectUp, multiline),
+        KeyBinding::new("shift-down", SelectDown, multiline),
+        KeyBinding::new("secondary-b", FormatBold, multiline),
+        KeyBinding::new("secondary-i", FormatItalic, multiline),
         KeyBinding::new("escape", Cancel, None),
         KeyBinding::new("secondary-q", Quit, None),
-    ]);
-    cx.on_action(|_: &Quit, cx| cx.quit());
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Action, KeyContext, Keymap, Keystroke};
+
+    use super::*;
+
+    /// Raccourci tapé `keys` dans un élément de contextes `context`.
+    fn binding(keys: &str, context: &str) -> Option<KeyBinding> {
+        let keymap = Keymap::new(bindings());
+        let typed = [Keystroke::parse(keys).expect("touche")];
+        let contexts = [KeyContext::parse(context).expect("contexte")];
+        let (found, _) = keymap.bindings_for_input(&typed, &contexts);
+        found.into_iter().next()
+    }
+
+    /// Nom de l'action déclenchée par `keys` dans `context`.
+    fn action(keys: &str, context: &str) -> Option<&'static str> {
+        binding(keys, context).map(|binding| binding.action().name())
+    }
+
+    /// F196 : ⌘B / Ctrl+B et ⌘I / Ctrl+I donnent le bouton « Gras » et
+    /// « Italique » de la barre ; aucune autre touche ne donne de bouton.
+    #[test]
+    fn shortcuts_give_the_buttons_of_the_toolbar() {
+        let button = |keys| {
+            binding(keys, MULTILINE_INPUT).and_then(|binding| format_button(binding.action()))
+        };
+        assert_eq!(button("secondary-b"), Some(FormatButton::Bold));
+        assert_eq!(button("secondary-i"), Some(FormatButton::Italic));
+        for keys in ["secondary-v", "shift-enter", "enter", "secondary-a"] {
+            assert_eq!(button(keys), None, "{keys}");
+        }
+    }
+
+    /// F197 : dans la zone d'écriture, Entrée envoie et Maj+Entrée insère
+    /// un saut de ligne ; Maj+flèches sélectionnent sur plusieurs lignes.
+    /// F196 : ⌘B / Ctrl+B et ⌘I / Ctrl+I y mettent en gras et en
+    /// italique. Les champs sur une ligne n'ont aucun de ces raccourcis.
+    #[test]
+    fn the_multiline_field_has_its_own_keys() {
+        assert_eq!(action("enter", MULTILINE_INPUT), Some(Submit.name()));
+        assert_eq!(action("shift-enter", MULTILINE_INPUT), Some(Newline.name()));
+        assert_eq!(action("shift-up", MULTILINE_INPUT), Some(SelectUp.name()));
+        assert_eq!(
+            action("shift-down", MULTILINE_INPUT),
+            Some(SelectDown.name())
+        );
+        assert_eq!(
+            action("secondary-b", MULTILINE_INPUT),
+            Some(FormatBold.name())
+        );
+        assert_eq!(
+            action("secondary-i", MULTILINE_INPUT),
+            Some(FormatItalic.name())
+        );
+        assert_eq!(action("up", MULTILINE_INPUT), Some(Up.name()));
+        assert_eq!(action("secondary-v", MULTILINE_INPUT), Some(Paste.name()));
+        for keys in [
+            "shift-enter",
+            "shift-up",
+            "shift-down",
+            "secondary-b",
+            "secondary-i",
+        ] {
+            assert_eq!(action(keys, TEXT_INPUT), None, "{keys}");
+        }
+        assert_eq!(action("enter", TEXT_INPUT), Some(Submit.name()));
+    }
 }

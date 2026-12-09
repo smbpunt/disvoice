@@ -1,17 +1,30 @@
-//! Édition d'un champ de texte sur une ligne : contenu, curseur, sélection
-//! et texte en cours de composition (méthodes de saisie), en logique pure.
-//! L'interface ne fait que traduire touches et clics en appels à ce type,
-//! puis dessiner le résultat.
+//! Édition d'un champ de texte, sur une ligne ou sur plusieurs (zone
+//! d'écriture du chat, F197) : contenu, curseur, sélection et texte en
+//! cours de composition (méthodes de saisie), en logique pure. L'interface
+//! ne fait que traduire touches et clics en appels à ce type, puis dessiner
+//! le résultat.
 //!
 //! Les positions sont des index d'octets UTF-8 sur des frontières de
 //! graphèmes ; les méthodes `*_utf16` servent aux méthodes de saisie du
 //! système, qui comptent en unités UTF-16.
 
+use std::borrow::Cow;
 use std::ops::Range;
 
 use unicode_segmentation::UnicodeSegmentation;
 
-/// Champ de texte éditable sur une ligne.
+/// Lignes qu'un champ accepte.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum Lines {
+    /// Une seule : un saut de ligne inséré devient une espace.
+    #[default]
+    Single,
+    /// Plusieurs (F197) : les sauts de ligne sont gardés, ceux de Windows
+    /// ramenés à `\n`, les autres caractères de contrôle retirés.
+    Multiple,
+}
+
+/// Champ de texte éditable, sur une ligne ou sur plusieurs.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TextField {
     text: String,
@@ -22,6 +35,7 @@ pub struct TextField {
     marked: Option<Range<usize>>,
     /// Nombre maximal de caractères ; la saisie au-delà est tronquée.
     max_chars: Option<usize>,
+    lines: Lines,
 }
 
 impl TextField {
@@ -33,6 +47,21 @@ impl TextField {
         }
     }
 
+    /// Champ vide à plusieurs lignes (F197), limité à `max_chars`
+    /// caractères si donné.
+    pub fn multiline(max_chars: Option<usize>) -> Self {
+        Self {
+            max_chars,
+            lines: Lines::Multiple,
+            ..Self::default()
+        }
+    }
+
+    /// Le champ accepte-t-il plusieurs lignes ?
+    pub fn is_multiline(&self) -> bool {
+        self.lines == Lines::Multiple
+    }
+
     /// Contenu.
     pub fn text(&self) -> &str {
         &self.text
@@ -41,7 +70,7 @@ impl TextField {
     /// Remplace tout le contenu ; le curseur passe à la fin.
     pub fn set_text(&mut self, text: &str) {
         let current = self.text.chars().count();
-        self.text = self.fit(&single_line(text), current).to_owned();
+        self.text = self.fit(&self.clean(text), current).to_owned();
         self.selection = self.text.len()..self.text.len();
         self.reversed = false;
         self.marked = None;
@@ -107,14 +136,29 @@ impl TextField {
         self.select_to(self.text.len());
     }
 
-    /// Début de ligne.
+    /// Début de ligne : du champ, ou de la ligne du curseur dans un champ
+    /// à plusieurs lignes.
     pub fn home(&mut self) {
-        self.move_to(0);
+        let start = match self.lines {
+            Lines::Single => 0,
+            Lines::Multiple => self.text[..self.cursor()]
+                .rfind('\n')
+                .map_or(0, |at| at + 1),
+        };
+        self.move_to(start);
     }
 
-    /// Fin de ligne.
+    /// Fin de ligne : du champ, ou de la ligne du curseur dans un champ à
+    /// plusieurs lignes.
     pub fn end(&mut self) {
-        self.move_to(self.text.len());
+        let cursor = self.cursor();
+        let end = match self.lines {
+            Lines::Single => self.text.len(),
+            Lines::Multiple => self.text[cursor..]
+                .find('\n')
+                .map_or(self.text.len(), |at| cursor + at),
+        };
+        self.move_to(end);
     }
 
     /// Efface la sélection, ou le graphème avant le curseur.
@@ -245,10 +289,19 @@ impl TextField {
     /// insérée.
     fn splice(&mut self, range: Range<usize>, new_text: &str) -> usize {
         let removed = self.text[range.clone()].chars().count();
-        let new_text = single_line(new_text);
+        let new_text = self.clean(new_text);
         let fitted = self.fit(&new_text, removed).to_owned();
         self.text.replace_range(range, &fitted);
         fitted.len()
+    }
+
+    /// Texte tel que le champ l'accepte, à l'insertion comme à la
+    /// composition.
+    fn clean<'a>(&self, text: &'a str) -> Cow<'a, str> {
+        match self.lines {
+            Lines::Single => Cow::Owned(single_line(text)),
+            Lines::Multiple => multiline(text),
+        }
     }
 
     /// Préfixe de `text` qui tient dans la limite, `removed` caractères
@@ -302,6 +355,23 @@ const MASK: char = '\u{2022}';
 /// espaces.
 fn single_line(text: &str) -> String {
     text.replace(['\r', '\n'], " ")
+}
+
+/// Le champ tient sur plusieurs lignes (F197) : `\r\n` et `\r` deviennent
+/// `\n`, et les autres caractères de contrôle, tabulation exceptée, sont
+/// retirés (le serveur refuserait le message).
+pub(crate) fn multiline(text: &str) -> Cow<'_, str> {
+    let kept = |c: char| !c.is_control() || matches!(c, '\n' | '\t');
+    if text.chars().all(kept) {
+        return Cow::Borrowed(text);
+    }
+    Cow::Owned(
+        text.replace("\r\n", "\n")
+            .replace('\r', "\n")
+            .chars()
+            .filter(|c| kept(*c))
+            .collect(),
+    )
 }
 
 /// Index UTF-8 correspondant à `offset` unités UTF-16.

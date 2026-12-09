@@ -60,8 +60,8 @@ pub use share_types::{
 pub use shortcuts::{ShortcutRowView, ShortcutsView};
 pub use types::{
     AppView, ChatView, ComposerView, ConnectionBadge, ControlsView, FieldView, HistoryView,
-    MainView, MessageView, OfflineView, ParticipantView, ServerItem, SuggestionView, VoiceBarView,
-    VoiceLinkView,
+    MainView, MessageView, OfflineView, ParticipantView, ServerItem, SuggestionView,
+    ToolbarButtonView, VoiceBarView, VoiceLinkView,
 };
 pub use voice_types::{CallStatus, IconTone, ParticipantIcon, StatusTone, VoiceIcon};
 
@@ -273,6 +273,7 @@ fn field_view(field: &FieldText) -> FieldView {
         text: field.text().to_owned(),
         revision: field.revision(),
         cursor: None,
+        anchor: None,
     }
 }
 

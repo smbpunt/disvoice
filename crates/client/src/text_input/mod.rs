@@ -1,12 +1,18 @@
-//! Champ de saisie sur une ligne. L'édition (curseur, sélection,
-//! composition, limite de longueur) est celle de `TextField`, dans
-//! `client-core` ; ce widget traduit touches et clics, dessine le résultat
-//! et signale chaque changement à la vue racine.
+//! Champ de saisie, sur une ligne ou sur plusieurs (zone d'écriture,
+//! F197). L'édition (curseur, sélection, composition, limite de longueur,
+//! nettoyage d'un collage) est celle de `TextField`, dans `client-core` ;
+//! ce widget traduit touches et clics, dessine le résultat et signale
+//! chaque changement à la vue racine.
 
 mod element;
 mod ime;
+mod lines_element;
+mod multiline;
+mod rows;
 
-use disvoice_client_core::app::{Field, FieldView, TextField};
+use std::ops::Range;
+
+use disvoice_client_core::app::{Field, FieldView, FormatButton, TextField};
 use gpui::{
     App, Bounds, ClipboardItem, Context, CursorStyle, EventEmitter, FocusHandle, Focusable,
     InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent,
@@ -15,11 +21,15 @@ use gpui::{
 };
 
 use crate::keys::{
-    Backspace, Copy, Cut, Delete, Down, End, FocusNext, FocusPrevious, Home, Left, Paste, Right,
-    SelectAll, SelectLeft, SelectRight, Submit, TEXT_INPUT, Up,
+    Backspace, Copy, Cut, Delete, Down, End, FocusNext, FocusPrevious, FormatBold, FormatItalic,
+    Home, Left, MULTILINE_INPUT, Newline, Paste, Right, SelectAll, SelectDown, SelectLeft,
+    SelectRight, SelectUp, Submit, TEXT_INPUT, Up,
 };
-use crate::theme;
+use crate::{keys, theme};
 use element::TextElement;
+use lines_element::LinesElement;
+use multiline::{ArrowTarget, Extend, Lines, arrow_target, newline};
+use rows::Direction;
 
 /// Ce que le champ signale à la vue racine.
 pub(crate) enum InputEvent {
@@ -37,6 +47,9 @@ pub(crate) enum InputEvent {
     ArrowDown,
     /// Le curseur a bougé : sa place, en octets.
     Caret(usize),
+    /// Bouton de la barre d'outils ou raccourci (F195, F196), avec la
+    /// sélection à ce moment, en octets : le modèle calcule l'effet.
+    Format(FormatButton, Range<usize>),
 }
 
 /// Champ de saisie.
@@ -48,26 +61,40 @@ pub(crate) struct TextInput {
     focus: FocusHandle,
     /// Dernière révision du modèle reprise dans le champ.
     applied: u64,
-    /// Ligne dessinée et sa place, pour les clics et la saisie.
+    /// Ligne dessinée et sa place, pour les clics et la saisie (champ sur
+    /// une ligne).
     layout: Option<ShapedLine>,
     bounds: Option<Bounds<Pixels>>,
+    /// Mise en page et défilement de la variante à plusieurs lignes.
+    lines: Lines,
+    /// Liste des pseudos proposés ouverte (F113) : les flèches haut et bas
+    /// lui reviennent au lieu de déplacer le curseur.
+    list_open: bool,
     selecting: bool,
 }
 
 impl EventEmitter<InputEvent> for TextInput {}
 
 impl TextInput {
-    /// Champ vide, avec la limite et le masquage propres au champ.
+    /// Champ vide, avec la limite, le masquage et les lignes propres au
+    /// champ.
     pub(crate) fn new(field: Field, cx: &mut Context<Self>) -> Self {
+        let state = if field.multiline() {
+            TextField::multiline(field.max_chars())
+        } else {
+            TextField::new(field.max_chars())
+        };
         Self {
             field,
-            state: TextField::new(field.max_chars()),
+            state,
             masked: field.masked(),
             placeholder: SharedString::default(),
             focus: cx.focus_handle(),
             applied: 0,
             layout: None,
             bounds: None,
+            lines: Lines::default(),
+            list_open: false,
             selecting: false,
         }
     }
@@ -77,15 +104,22 @@ impl TextInput {
         self.field
     }
 
-    /// Reprend le texte du modèle s'il l'a réécrit depuis, curseur à la
-    /// place qu'il demande.
+    /// Reprend le texte du modèle s'il l'a réécrit depuis, curseur (et
+    /// sélection, après un bouton de mise en forme) à la place qu'il
+    /// demande.
     pub(crate) fn sync(&mut self, view: &FieldView, cx: &mut Context<Self>) {
         if view.revision > self.applied {
             self.applied = view.revision;
             self.state.set_text(&view.text);
-            if let Some(cursor) = view.cursor {
-                self.state.move_to(cursor);
+            match (view.anchor, view.cursor) {
+                (Some(anchor), Some(cursor)) => {
+                    self.state.move_to(anchor);
+                    self.state.select_to(cursor);
+                }
+                (None, Some(cursor)) => self.state.move_to(cursor),
+                (_, None) => {}
             }
+            self.lines.changed();
             cx.notify();
         }
     }
@@ -98,12 +132,25 @@ impl TextInput {
         }
     }
 
+    /// Signale si la liste des pseudos proposés est ouverte (F113) : les
+    /// flèches haut et bas vont alors à elle.
+    pub(crate) fn set_list_open(&mut self, open: bool) {
+        self.list_open = open;
+    }
+
+    /// Bouton de la barre d'outils ou raccourci : transmis avec la
+    /// sélection (F195, F196).
+    pub(crate) fn format(&mut self, button: FormatButton, cx: &mut Context<Self>) {
+        cx.emit(InputEvent::Format(button, self.state.selection()));
+    }
+
     /// Modifie l'état et signale le nouveau texte s'il a changé, puis la
     /// place du curseur si elle a changé ou si le texte a changé.
     fn change(&mut self, cx: &mut Context<Self>, edit: impl FnOnce(&mut TextField)) {
         let before = self.state.text().to_owned();
         let cursor = self.state.cursor();
         edit(&mut self.state);
+        self.lines.changed();
         let changed = self.state.text() != before;
         if changed {
             cx.emit(InputEvent::Changed(self.state.text().to_owned()));
@@ -114,7 +161,29 @@ impl TextInput {
         cx.notify();
     }
 
-    fn index_for_mouse(&self, position: Point<Pixels>) -> usize {
+    /// Flèche haut ou bas, à la liste des pseudos ou au curseur
+    /// ([`arrow_target`]).
+    fn arrow(&mut self, direction: Direction, window: &mut Window, cx: &mut Context<Self>) {
+        match arrow_target(self.state.is_multiline(), self.list_open) {
+            ArrowTarget::Cursor => self.vertical(direction, Extend::Move, window, cx),
+            ArrowTarget::List => cx.emit(match direction {
+                Direction::Up => InputEvent::ArrowUp,
+                Direction::Down => InputEvent::ArrowDown,
+            }),
+        }
+    }
+
+    /// Raccourci de mise en forme (F196) : le bouton qu'il donne.
+    fn shortcut(&mut self, action: &dyn gpui::Action, cx: &mut Context<Self>) {
+        if let Some(button) = keys::format_button(action) {
+            self.format(button, cx);
+        }
+    }
+
+    fn index_for_mouse(&mut self, position: Point<Pixels>, window: &mut Window) -> usize {
+        if self.state.is_multiline() {
+            return self.index_at_point(position, window);
+        }
         let (Some(bounds), Some(line)) = (self.bounds.as_ref(), self.layout.as_ref()) else {
             return 0;
         };
@@ -131,7 +200,7 @@ impl TextInput {
     fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus);
         self.selecting = true;
-        let index = self.index_for_mouse(event.position);
+        let index = self.index_for_mouse(event.position, window);
         self.change(cx, |state| {
             if event.modifiers.shift {
                 state.select_to(index);
@@ -145,9 +214,9 @@ impl TextInput {
         self.selecting = false;
     }
 
-    fn mouse_move(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
+    fn mouse_move(&mut self, event: &MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
         if self.selecting {
-            let index = self.index_for_mouse(event.position);
+            let index = self.index_for_mouse(event.position, window);
             self.change(cx, |state| state.select_to(index));
         }
     }
@@ -174,7 +243,7 @@ impl TextInput {
 
     fn render_line(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::current(cx);
-        div()
+        let frame = div()
             .w_full()
             .px(t.space.xl)
             .py(t.space.md)
@@ -183,17 +252,44 @@ impl TextInput {
             .border_color(t.color.border_strong)
             .bg(t.color.field)
             .text_color(t.color.text)
-            .line_height(t.size.line)
-            .child(TextElement::new(cx.entity()))
+            .line_height(t.size.line);
+        if self.state.is_multiline() {
+            frame.child(LinesElement::new(cx.entity()))
+        } else {
+            frame.child(TextElement::new(cx.entity()))
+        }
+    }
+
+    /// Touches propres à la variante à plusieurs lignes (F196, F197).
+    fn multiline_actions(&self, base: gpui::Div, cx: &mut Context<Self>) -> gpui::Div {
+        base.on_action(cx.listener(|this, _: &Newline, _, cx| {
+            this.change(cx, newline);
+        }))
+        .on_action(cx.listener(|this, _: &SelectUp, window, cx| {
+            this.vertical(Direction::Up, Extend::Select, window, cx);
+        }))
+        .on_action(cx.listener(|this, _: &SelectDown, window, cx| {
+            this.vertical(Direction::Down, Extend::Select, window, cx);
+        }))
+        .on_action(cx.listener(|this, action: &FormatBold, _, cx| {
+            this.shortcut(action, cx);
+        }))
+        .on_action(cx.listener(|this, action: &FormatItalic, _, cx| {
+            this.shortcut(action, cx);
+        }))
+        .on_scroll_wheel(cx.listener(Self::scroll))
     }
 }
 
 impl Render for TextInput {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .w_full()
-            .key_context(TEXT_INPUT)
-            .track_focus(&self.focus)
+        let base = div().w_full();
+        let base = if self.state.is_multiline() {
+            self.multiline_actions(base.key_context(MULTILINE_INPUT), cx)
+        } else {
+            base.key_context(TEXT_INPUT)
+        };
+        base.track_focus(&self.focus)
             .cursor(CursorStyle::IBeam)
             .on_action(
                 cx.listener(|this, _: &Backspace, _, cx| this.change(cx, TextField::backspace)),
@@ -219,8 +315,12 @@ impl Render for TextInput {
             .on_action(
                 cx.listener(|_, _: &FocusPrevious, _, cx| cx.emit(InputEvent::FocusPrevious)),
             )
-            .on_action(cx.listener(|_, _: &Up, _, cx| cx.emit(InputEvent::ArrowUp)))
-            .on_action(cx.listener(|_, _: &Down, _, cx| cx.emit(InputEvent::ArrowDown)))
+            .on_action(
+                cx.listener(|this, _: &Up, window, cx| this.arrow(Direction::Up, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &Down, window, cx| this.arrow(Direction::Down, window, cx)),
+            )
             .on_action(cx.listener(Self::paste))
             .on_action(cx.listener(Self::copy))
             .on_action(cx.listener(Self::cut))

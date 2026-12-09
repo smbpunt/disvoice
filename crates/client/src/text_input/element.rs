@@ -172,7 +172,11 @@ fn shape(input: &TextInput, t: &Theme, window: &mut Window) -> ShapedLine {
 
 /// Découpe `run` en trois : avant, pendant (souligné) et après la
 /// composition en cours ; les morceaux vides sont retirés.
-fn marked_runs(run: TextRun, marked: Range<usize>, underline: UnderlineStyle) -> Vec<TextRun> {
+pub(super) fn marked_runs(
+    run: TextRun,
+    marked: Range<usize>,
+    underline: UnderlineStyle,
+) -> Vec<TextRun> {
     let total = run.len;
     [
         TextRun {

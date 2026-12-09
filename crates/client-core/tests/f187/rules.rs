@@ -44,7 +44,7 @@ const WIDGETS: [&str; 7] = [
 
 /// Noms propres, unités, niveaux du format des journaux et textes jamais
 /// affichés, tels quels dans toutes les langues.
-pub const NAMES: [&str; 20] = [
+pub const NAMES: [&str; 22] = [
     // Nom de l'application et sa licence (F147).
     "Disvoice",
     "AGPL-3.0-or-later",
@@ -70,8 +70,11 @@ pub const NAMES: [&str; 20] = [
     "INFO",
     "WARN",
     "ERROR",
-    // Contexte clavier de GPUI des champs de saisie (`keys.rs`).
+    // Contextes clavier de GPUI des champs de saisie (`keys.rs`) : champ
+    // sur une ligne, zone d'écriture à plusieurs lignes.
     "TextInput",
+    "Multiline",
+    "TextInput Multiline",
     // Refus `serde` d'un rectangle de fenêtre enregistré : la lecture
     // tolérante d'`audio.json` l'avale, il n'est jamais affiché.
     "rectangle vide",
