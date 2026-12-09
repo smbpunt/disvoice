@@ -516,3 +516,152 @@ Points tranchés par le prototype de relais (T19, voir « V1.2 — mesures des p
 - Pistes de réception proposées par le client, dont le serveur change la source sans renégocier : confirmé (aussi avec des horloges RTP différentes par partageur). Le repli `share_track` est inutile et n'existe pas.
 - Mode de str0m pour la vidéo : par trames, comme l'audio.
 - Tampon de renvoi vidéo : 1 000 paquets par piste (valeur par défaut de str0m).
+
+## V1.5 — prévu (protocole 5)
+
+Rien de cette section n'est encore dans le code : `PROTOCOL_VERSION` reste à 4 jusqu'à T59. Elle décrit la version **5**, pour F190 à F224. Un client en version 4 recevra `unsupported_version` : client et serveur se mettent à jour ensemble. T70 fondra cette section dans le corps du document.
+
+Ce qui ne change pas : `MessageBody` reste le texte tel qu'écrit, 1 à 2 000 caractères. La mise en forme (F190, F191), les liens (F201) et les emojis d'un message ne sont pas des champs du protocole : ils se lisent dans le texte, par les fonctions de `crates/text`. Le serveur ne modifie jamais un texte.
+
+### Types ajoutés ou modifiés
+
+| Type | JSON | Règle |
+| --- | --- | --- |
+| `ChannelFormatting` | chaîne | `"enabled"` (par défaut) ou `"disabled"` : mise en forme du chat du canal (F199) |
+| `Emoji` | chaîne | un emoji de la table Unicode de `crates/protocol` (crate `emojis`), dans la forme exacte de la table (forme « pleinement qualifiée », avec U+FE0F quand la table l'a), et rien d'autre : une autre écriture du même emoji rend la trame invalide (F205). La table fait partie de la version 5 : la version de la crate est épinglée exactement, et en changer demande une nouvelle version du protocole. Chaque teinte de peau est un emoji à part. Deux `Emoji` sont le même emoji s'ils sont la même chaîne |
+| `SearchQuery` | chaîne | 1 à 100 caractères, une ligne, pas uniquement des blancs (F221) |
+| `PinState` | chaîne | `"pinned"` ou `"unpinned"` (F219) |
+| `OwnReaction` | chaîne | `"reacted"` ou `"none"` : le demandeur a-t-il mis cet emoji (F206) |
+| `ReactionChange` | chaîne | `"added"` ou `"removed"` |
+| `ReactionCount` | entier | 0 à 2³²−1 : nombre de personnes sous un emoji. 0 ne se voit que dans `reaction_changed` (la pastille disparaît) et dans `reactors.total` |
+
+Types composés :
+
+- **`ChannelInfo`** gagne `"formatting": <ChannelFormatting>`, pour un canal texte comme pour un canal vocal.
+- **`Reply`** (F211 à F213) : `{"state": "available", "message_id", "author_id", "author_nickname", "body": <MessageBody>}` ou `{"state": "unavailable"}`. `body` est le texte entier du message cité : c'est le client qui en tire l'extrait sur une ligne, pour ne jamais couper un spoiler. `unavailable` : le message cité est supprimé, ou le destinataire ne peut pas le lire.
+- **`ChatMessage`** gagne `"reply"` (`null` = pas une réponse, sinon `<Reply>`) et `"pin": <PinState>`. Il ne porte pas les réactions.
+- **`MessageReaction`** : `{"message_id", "emoji": <Emoji>, "count": <ReactionCount>, "own": <OwnReaction>}`, `count` d'au moins 1. Propre au demandeur : n'existe que dans `history`.
+- **`HistoryState`** ne change pas de valeurs (`more`, `complete`) mais sert maintenant des deux côtés : « il reste des messages de ce côté » ou non.
+- **`Reactor`** : `{"user_id", "nickname"}`.
+- **`UnreadCount`** gagne `"replies"` : parmi les non-lus, ceux qui répondent à un message de la session sans la mentionner (F215). Un message compte dans un seul de `mentions`, `everyone_mentions` et `replies`, dans cet ordre de priorité.
+- **`HistoryAnchor`** (F214) : `{"kind": "latest"}`, `{"kind": "before", "message_id"}`, `{"kind": "after", "message_id"}` ou `{"kind": "around", "message_id"}`.
+- **`SearchScope`** (F220) : `{"kind": "channel", "channel_id"}` ou `{"kind": "server"}`.
+
+Constantes : `MAX_REACTION_EMOJIS = 5` (F209), `MAX_PINS_PER_CHANNEL = 50` (F217), `SEARCH_PAGE_SIZE = 25` (F222), `MAX_REACTORS = 50` (F208), `MAX_SEARCH_CHARS = 100`, `MAX_PAGE_BYTES = 48 * 1024`.
+
+### Taille des pages
+
+`history`, `pins` et `search_results` portent des messages entiers. Une page s'arrête avant que sa trame, une fois en JSON, dépasse `MAX_PAGE_BYTES` ; elle contient toujours au moins un message, et son état dit qu'il en reste (`more`). Pour l'ancre `around`, la page contient toujours le message visé : le serveur retire d'abord les messages les plus éloignés de lui, un côté puis l'autre. Un message avec le texte qu'il cite tient toujours dans une trame de 64 Kio. Le client demande la suite vers le haut par `before` avec le plus ancien message reçu, vers le bas par `after` avec le plus récent. Une page coupée garde les messages les plus proches de la borne : les plus récents pour `latest` et `before`, ceux qui suivent immédiatement l'ancre pour `after`. (En version 4, une page de 50 longs messages peut dépasser 64 Kio : limite relevée par le calcul en préparant la V1.5, pas par un essai.)
+
+### Mise en forme d'un canal (F199, F200)
+
+| Message (C → S) | Champs | Effet |
+| --- | --- | --- |
+| `set_channel_formatting` | `channel_id`, `formatting: ChannelFormatting` | réservé aux admins (`forbidden`) ; canal inconnu : `not_found`. `layout_changed` à chaque session qui voit le canal |
+
+Le réglage ne touche aucun message et ne change rien à ce que le serveur accepte : c'est le client qui affiche le texte brut ou mis en forme. Fichier de configuration : un canal accepte `formatting = "enabled" | "disabled"` (facultatif, `enabled` par défaut ; `config_version` reste à 2). Un changement par le fichier ou par `apply_config` donne `layout_changed`, et un `ConfigChange` `modify` dans le plan.
+
+### Mentions hors du code (F198)
+
+La résolution des mentions (F112, F114) saute les plages de code du texte (`text::code_ranges` : code en ligne et blocs de code), à l'envoi comme à la modification, quel que soit le réglage `formatting` du canal. Le client applique la même fonction pour la mise en évidence.
+
+### Réponses (F211 à F215)
+
+`send_message` gagne `reply_to` (`MessageId` ou `null`, omis = `null`). `edit_message` ne change pas : une réponse modifiée répond toujours au même message.
+
+- Le message visé doit être dans le même canal et lisible par l'auteur de la réponse : sinon `not_found` (autre canal, supprimé, sous son plancher). Répondre à son propre message est permis.
+- `ChatMessage.reply` est calculé par le serveur à chaque envoi du message (`message_created`, `message_edited`, `history`, `pins`, `search_results`), **pour chaque destinataire** : `unavailable` si le message cité est supprimé, ou s'il est sous le plancher du destinataire dans un canal en `since_join` (F55). Le hub choisit donc entre deux variantes du même message ; la règle est une fonction pure de `rights`.
+- Rien n'est envoyé aux clients quand un message cité est modifié ou supprimé, au-delà de `message_edited` et `message_deleted` : le client met à jour lui-même les réponses qu'il a chargées.
+- **Prévenir** : une réponse à un message d'un autre utilisateur compte pour lui dans `unread.replies` (hors ligne compris), s'il peut lire la réponse d'après `rights` (comme une mention, F116) et tant que le message cité existe : une fois le message cité supprimé, la réponse ne compte plus, dans `welcome` comme dans `view_refreshed`, et le client, qui la reçoit `unavailable`, ne la surligne plus. Elle ne compte pas non plus si elle le mentionne déjà (`mentions`, `everyone_mentions`). Jamais pour sa propre réponse. Limite connue : le client ne sait pas lesquelles des réponses comptées dans `welcome` visaient un message supprimé ensuite ; sa pastille peut rester trop haute jusqu'à ce qu'il lise le canal ou se reconnecte. `mark_read` le fait baisser comme les autres compteurs. La case « Me prévenir… » (F216) est un réglage du client : le serveur compte toujours.
+
+### Historique autour d'un message (F214, F32)
+
+`fetch_history` remplace `before` par `anchor: <HistoryAnchor>` ; `history` remplace `state` par deux états et gagne les réactions de la page.
+
+| Sens | Message | Champs | Rôle |
+| --- | --- | --- | --- |
+| C → S | `fetch_history` | `channel_id`, `anchor` | `latest` : les plus récents ; `before` : ceux qui précèdent immédiatement ce message ; `after` : ceux qui suivent immédiatement ce message (pas les plus récents du canal) ; `around` : ce message, les 25 d'avant et les 24 d'après au plus |
+| S → C | `history` | `channel_id`, `messages`, `older: HistoryState`, `newer: HistoryState`, `reactions: [<MessageReaction>…]` | au plus 50 messages (voir « Taille des pages »), du plus récent au plus ancien ; `older` et `newer` disent s'il en reste de chaque côté ; `reactions` porte celles des messages de la page ; pour un message, les emojis sont rangés par la plus ancienne réaction encore présente |
+
+`around` sur un message inconnu, supprimé, d'un autre canal ou sous le plancher : `not_found`. `before` et `after` ne sont que des bornes : l'identifiant n'a pas besoin d'exister encore (un message supprimé entre deux pages ne bloque pas la suite), seul le canal est vérifié. Le plancher de F54 borne `older` comme aujourd'hui.
+
+### Réactions (F206 à F210)
+
+| Sens | Message | Champs | Rôle |
+| --- | --- | --- | --- |
+| C → S | `add_reaction` | `message_id`, `emoji` | ajoute sa réaction ; déjà mise : accepté sans effet |
+| C → S | `remove_reaction` | `message_id`, `emoji` | retire sa réaction ; absente : accepté sans effet |
+| C → S | `clear_reaction` | `message_id`, `emoji` | réservé aux admins : retire cet emoji du message, pour tous (F210) ; absent : accepté sans effet |
+| C → S | `fetch_reactors` | `message_id`, `emoji` | demande qui a réagi (F208) |
+| S → C | `reaction_changed` | `channel_id`, `message_id`, `emoji`, `user_id`, `change: ReactionChange`, `count` | diffusé à ceux qui peuvent lire le message, auteur de la réaction compris ; `count` est le nouveau nombre (0 : la pastille disparaît) |
+| S → C | `reaction_cleared` | `channel_id`, `message_id`, `emoji` | diffusé à ceux qui peuvent lire le message |
+| S → C | `reactors` | `message_id`, `emoji`, `users: [<Reactor>…]`, `total: ReactionCount` | réponse à `fetch_reactors`, avant son `ack` : les 50 premiers à avoir réagi (0 à 50), et le nombre total ; emoji que le message ne porte pas : liste vide et `total` à 0 |
+
+Règles :
+
+- **Droit** : il faut pouvoir lire le message. Message inconnu, canal réservé pour un membre, message sous le plancher : `not_found` ; chat du canal réservé où l'on est invité : `forbidden`. `clear_reaction` par un membre : `forbidden`.
+- **Limite** (F209) : `add_reaction` d'un emoji que le message ne porte pas encore, alors qu'il en porte déjà 5 différents : `reaction_limit_reached`. Un emoji déjà porté est toujours accepté. La vérification et l'écriture se font dans la même transaction : de deux sixièmes emojis envoyés en même temps, un seul passe. Un emoji qui n'a plus personne ne compte plus.
+- **Une par personne et par emoji** ; une personne peut mettre plusieurs emojis différents.
+- **Ordre des pastilles** : au rechargement, par la plus ancienne réaction encore présente. En direct, le client place un emoji nouveau à la fin et ne déplace rien quand quelqu'un se retire : après le retrait du premier à avoir réagi, l'ordre en direct et l'ordre au rechargement peuvent différer (limite connue).
+- **Effets de bord** : aucune réaction n'est un non-lu, une mention ou une modification du message (`edited_at` ne bouge pas). `message_deleted` vaut pour les réactions du message : rien d'autre n'est envoyé.
+- **Message modifié** : `message_edited` ne porte pas les réactions ; le client garde celles qu'il connaît.
+
+### Messages épinglés (F217 à F219)
+
+| Sens | Message | Champs | Rôle |
+| --- | --- | --- | --- |
+| C → S | `pin_message` | `message_id` | réservé aux admins ; déjà épinglé : accepté sans effet |
+| C → S | `unpin_message` | `message_id` | réservé aux admins ; pas épinglé : accepté sans effet |
+| C → S | `fetch_pins` | `channel_id`, `before` (null = plus récents) | demande une page de 50 messages épinglés du canal au plus (voir « Taille des pages ») |
+| S → C | `message_pinned` | `channel_id`, `message_id` | diffusé à ceux qui peuvent lire le message |
+| S → C | `message_unpinned` | `channel_id`, `message_id` | diffusé à ceux qui peuvent lire le message |
+| S → C | `pins` | `channel_id`, `messages`, `state: HistoryState` | réponse à `fetch_pins`, avant son `ack` : messages épinglés lisibles par le demandeur, du plus récent au plus ancien (par identifiant de message) |
+
+Règles :
+
+- **Droit** : `pin_message` et `unpin_message` par un membre : `forbidden`. Message inconnu ou illisible pour l'admin (sous son plancher) : `not_found`. `fetch_pins` suit les règles de `fetch_history`.
+- **Limite** (F217) : 50 épinglés par canal, tous lecteurs confondus ; le 51ᵉ : `pin_limit_reached`, vérifié dans la transaction qui écrit.
+- Le serveur ne dit pas quel admin a épinglé. `message_deleted` vaut pour l'épingle.
+
+### Recherche (F220 à F224)
+
+| Sens | Message | Champs | Rôle |
+| --- | --- | --- | --- |
+| C → S | `search_messages` | `scope: <SearchScope>`, `query: SearchQuery`, `before` (null = plus récents) | cherche dans un canal ou dans tout ce que la session peut lire |
+| S → C | `search_results` | `messages`, `state: HistoryState` | réponse, avant l'`ack` : au plus 25 messages, du plus récent au plus ancien ; `more` s'il en reste |
+
+Règles :
+
+- **Correspondance** (F221) : celle de `text::matches`. La requête et le texte sont pliés (minuscules, sans accents) et découpés en mots (suites de lettres et de chiffres) ; un message correspond si chaque mot de la requête est le début d'un de ses mots. Les mots d'un seul caractère de la requête sont ignorés ; une requête sans mot d'au moins deux caractères rend une page vide, `complete`. Emojis, ponctuation et signes de mise en forme ne sont pas des mots.
+- **Droits** (F223) : `scope` `channel` suit `fetch_history` (`not_found` pour un canal réservé, `forbidden` pour l'invité). `scope` `server` ne parcourt que les canaux que la session voit, sans celui où elle n'est qu'invitée. Dans un canal en `since_join`, seuls les messages au-dessus du plancher. Le filtre est dans la requête, avant la limite de 25.
+- **Index** : tenu à jour dans la transaction qui crée, modifie ou supprime un message. Un message supprimé n'est plus rendu ; un message modifié correspond par son nouveau texte.
+- **Suite** : `before` prend l'identifiant du plus ancien message reçu. Rien n'est gardé côté serveur entre deux pages : les droits sont relus à chaque page.
+- La recherche ne diffuse rien et ne marque rien comme lu.
+
+### Erreurs ajoutées
+
+| `code` | Champs | Sens |
+| --- | --- | --- |
+| `reaction_limit_reached` | | le message porte déjà 5 emojis différents (F209) |
+| `pin_limit_reached` | | le canal porte déjà 50 messages épinglés (F217) |
+
+`forbidden` vaut aussi pour `clear_reaction`, `pin_message`, `unpin_message` et `set_channel_formatting` envoyés par un membre. `not_found` vaut aussi pour un message visé par une réponse, une réaction, une épingle ou un saut, quand il est inconnu ou illisible.
+
+### Droits ajoutés
+
+| Action | Membre | Admin |
+| --- | --- | --- |
+| Réagir, retirer sa réaction, voir qui a réagi | oui | oui |
+| Retirer un emoji d'un message (`clear_reaction`) | non | oui |
+| Répondre à un message | oui | oui |
+| Lire les messages épinglés | oui | oui |
+| Épingler, désépingler | non | oui |
+| Chercher dans ce qu'on peut lire | oui | oui |
+| Régler la mise en forme d'un canal | non | oui |
+
+### Ordre de livraison
+
+- **T59** : version 5, tous les types et messages ci-dessus dans `crates/protocol` ; le serveur livre l'historique ancré, les pages bornées et la mise en forme d'un canal. En attendant la suite, `send_message` avec un `reply_to` non nul et les requêtes de réactions, d'épinglés et de recherche répondent `invalid_state` ; `reply` vaut `null`, `pin` `unpinned`, `replies` 0 et `reactions` est vide.
+- **T60** : réponses, mentions hors du code.
+- **T62** : réactions, épinglés.
+- **T64** : recherche.

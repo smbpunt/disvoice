@@ -32,6 +32,201 @@ Décisions :
 - **Bannissement** : par identité seule. **Licence** : AGPL-3.0-or-later (choisie le 28/11/2026, fichier `LICENSE`).
 - **Docker** : build multi-étapes, binaire statique (musl), image finale minimale, données dans un volume `/data`.
 
+## V1.5
+
+Chat texte : mise en forme, liens, emojis et réactions, réponses, messages épinglés, recherche. Exigences F190 à F224 de [SPEC.md](SPEC.md), F30, F32, F33, F34, F35, F76, F112, F114, F115, F152, F153, F164, F168 à F171, F174, F177, F180 et F183 modifiées. Choix fonctionnels arrêtés : `SPEC-V1.5.md`. Protocole 5 prévu : section « V1.5 — prévu » de [PROTOCOL.md](PROTOCOL.md). Version visée à la fin : `0.5.0-beta.1`.
+
+La V1.4 reste en attente des essais à la main de Bastien (section suivante) : la V1.5 ne les attend pas.
+
+### Reprise — état au 09/12/2026
+
+V1.5 préparée : spec, plan, protocole prévu et décisions écrits, relus trois fois par un sous-agent Opus (détail dans [DECISIONS.md](DECISIONS.md), « V1.5 — relecture de la spec et du plan »). Aucune tâche commencée, aucun code écrit. Première étape : 37 (T56 et T57, les deux prototypes). Tâches T56 à T70.
+
+### Architecture V1.5
+
+Un nouveau crate, pas de nouveau binaire :
+
+| Crate | Rôle |
+| --- | --- |
+| `crates/text` | Texte d'un message, en fonctions pures, sans E/S : analyse de la mise en forme, plages de code, liens, extrait sur une ligne, pliage (casse et accents), correspondance de recherche. Utilisé par `crates/server` (mentions hors du code, index et recherche) et par `client-core` (affichage, extraits, mots en évidence). |
+
+- **Le texte ne change pas** : le serveur garde et envoie le texte tel qu'écrit (`MessageBody`, 2 000 caractères). La mise en forme est un affichage, décidé par le client à partir du texte et du réglage du canal. Activer ou désactiver la mise en forme d'un canal ne touche donc aucun message.
+- **Analyseur** : `text::parse(&str) -> Document`, une liste de blocs (paragraphe, bloc de code, citation, liste à puces, liste numérotée) faits de morceaux (texte avec ses styles, code, lien, spoiler). Il ne refuse jamais rien. `text::plain(&str)` rend le même type pour un canal sans mise en forme (texte brut et liens). `text::excerpt` rend l'extrait sur une ligne, spoilers masqués. `text::code_ranges` rend les plages de code, pour les mentions (serveur et client).
+- **Recherche** : `text::fold` plie un texte (minuscules, sans accents) et `text::words` le découpe en mots ; `text::matches(query, body)` est la règle de F221, la seule référence. Le serveur indexe les mots pliés de chaque message dans une table FTS5 (piste retenue par T57), tenue à jour dans la transaction qui écrit, modifie ou supprime le message. Quels canaux et quels messages un demandeur peut chercher est une fonction pure de `rights.rs` ; la requête SQL ne fait que l'appliquer.
+- **Protocole 5** : types et messages dans `crates/protocol`, dont le type `Emoji` validé contre la table de la crate `emojis`. Ce qui dépend du lecteur (ma réaction, le message cité que je peux lire ou non) ne voyage que dans les réponses faites à ce lecteur ou dans une variante choisie pour lui par le hub, jamais dans un état partagé.
+- **Stockage** : quatre migrations, une par tâche du serveur. `0005` (T59) : colonne `formatting` des canaux. `0006` (T60) : colonne `reply_to` des messages. `0007` (T62) : tables `reactions` et `pins`. `0008` (T64) : index de recherche, construit pour les messages existants.
+- **Droits** : `rights.rs` reste le seul endroit qui décide : qui réagit, qui retire la réaction d'un autre, qui épingle, qui règle la mise en forme, ce qu'un lecteur voit d'un message cité, ce qu'il peut chercher.
+- **Fichier miroir** : un champ facultatif par canal, `formatting = "enabled"` ou `"disabled"` (`config_version` reste à 2).
+- **Client, logique** (`client-core`) : le document analysé et les extraits sont préparés dans les vues du modèle (`MessageView`), pas dans `crates/client`. Sont des fonctions pures testées : l'effet d'un bouton de la barre d'outils sur un brouillon et sa sélection, la complétion `:nom:`, l'état des spoilers révélés, l'état des réactions d'un message, la fenêtre de messages chargée et le saut (fil « aux derniers messages » ou « détaché » autour d'un message), ce qui compte comme une réponse qui me prévient, le contenu des panneaux « épinglés » et « résultats ».
+- **Client, interface** (`crates/client`) : le message est dessiné avec `StyledText::with_runs` et `InteractiveText` (liens, spoilers) ; la saisie sur une ligne (`text_input/`) gagne une variante à plusieurs lignes ; le sélecteur d'emojis est une vue à part, virtualisée ; la colonne de droite montre les membres, les épinglés ou les résultats. Le dessin, la saisie, le sélecteur et le saut sortent de T56.
+- **Traduction** : un type de message par domaine nouveau (`i18n/formatting.rs`, `reactions.rs`, `replies.rs`, `pins.rs`, `search.rs`), pour que deux tâches parallèles ne se croisent que sur `i18n/mod.rs`.
+- **Bot et MCP** : ils suivent le protocole 5 sans rien y ajouter. Les réponses du bot, écrites en Markdown par le modèle, s'affichent mises en forme.
+
+### Prototypes et replis
+
+Code jetable, dans des `examples/` sur une branche `proto/v1.5` qui n'est pas fusionnée. Seules les mesures entrent dans [DECISIONS.md](DECISIONS.md). Relevé du 09/12/2026 dans les sources de GPUI 0.2.2 : `StyledText::with_runs` (une police par plage), `InteractiveText` (clic et infobulle par plage), `ScrollHandle::scroll_to_item` et `WrappedLineLayout::closest_index_for_position` existent ; aucun champ de saisie à plusieurs lignes n'est fourni. Les fichiers de Geist embarqués n'ont pas d'italique. SQLite embarqué : 3.54.1, FTS5 compilé (`libsqlite3-sys` 0.40.0).
+
+| Prototype | Ce qu'on mesure | Critère de réussite | Repli si le critère n'est pas atteint |
+| --- | --- | --- | --- |
+| **T56** — texte riche, saisie et emojis dans GPUI | (a) Fil de 300 messages de 500 caractères mêlant les 8 mises en forme, des liens, des emojis et des mentions, fenêtre de 1440×900. (b) Saisie à plusieurs lignes, brouillon de 2 000 caractères sur 40 lignes. (c) Sélecteur avec tous les emojis de la table et sa recherche. (d) Saut à un message du fil | (a) 8 mises en forme sur 8 distinctes sur une capture, en clair et en sombre ; défilement piloté : intervalle p95 entre deux dessins < 16,7 ms ; 0 dessin en 10 s fenêtre au repos ; moins de 30 Mo ajoutés ; 20 clics programmés sur 20 tombent sur le bon lien ou le bon spoiler. (b) Frappe → dessin p95 < 16,7 ms ; 50 clics programmés sur 50 placent le curseur au bon caractère, lignes repliées comprises ; flèches haut et bas, sélection sur plusieurs lignes. (c) Ouverture < 100 ms ; frappe → dessin p95 < 16,7 ms ; moins de 20 Mo ajoutés après avoir parcouru toute la grille. (d) 20 sauts sur 20 amènent le message visé dans la zone visible | Italique : fichiers italiques de Geist embarqués, sinon italique de la police du système. Code : fond seul, même police. Liens et spoilers dans la ligne : un lien par ligne sous le message, un bouton « Afficher les spoilers » par message. Défilement ou mémoire : liste virtualisée (`list` de GPUI), puis fil borné aux 100 derniers messages affichés. Dessin au repos : spoiler et survol sans état animé, sinon vue du message mise en cache. Saisie : repli des lignes calculé mot à mot par nous, puis pas de repli automatique (une ligne longue défile). Saut : défilement calculé par nous depuis les hauteurs mesurées des messages, puis fil rechargé centré sur le message visé. Emojis : une catégorie affichée à la fois, puis recherche seule, sans grille. Emojis sous Windows (essai à la main) : police d'emojis du système donnée en police de repli, sinon emojis en noir et blanc acceptés |
+| **T57** — recherche dans SQLite | Base d'un million de messages (80 caractères en moyenne, vocabulaire français accentué, 20 canaux dont 5 « depuis l'arrivée » et 2 réservés), SQLite du workspace. Pistes : (A) table FTS5 des mots pliés, requêtes par préfixe ; (B) colonne du texte plié, `LIKE`, puis filtre par `text::matches` | Page de 25 résultats : p95 < 100 ms pour un mot fréquent, un mot rare et trois mots, sur « ce canal » et « tout le serveur », droits appliqués. Envoi d'un message alourdi de moins de 1 ms en médiane ; pendant 10 recherches par seconde, p95 de l'envoi < 50 ms. Base alourdie de moins de 50 %. Index construit en moins de 60 s. Mémoire du serveur < 256 Mo pendant la recherche. Sur 1 000 requêtes tirées au hasard, 0 écart avec `text::matches` | Piste B. Puis une connexion SQLite de lecture à part, si c'est l'envoi qui cède. Puis recherche bornée aux 200 000 messages les plus récents, écrite comme une limite connue et soumise à Bastien |
+
+T56 est mesuré sous macOS par l'agent. Le rendu sous Windows (emojis en couleur, italique, police du code) et la composition au clavier (accent mort, `´` puis `e`) sont des essais à la main ([ESSAIS.md](ESSAIS.md), § 9) : la V1.5 ne les attend pas (règle du 29/11/2026), et le repli du tableau s'applique à la tâche concernée si un essai échoue.
+
+### Ordre des tâches
+
+| Étape | Agent 1 | Agent 2 |
+| --- | --- | --- |
+| 37 | T56 — prototype : texte riche, saisie, emojis | T57 — prototype : recherche |
+| 38 | T58 — crate `text` | T59 — protocole 5, historique ancré, mise en forme par canal |
+| 39 | T60 — serveur : réponses, mentions hors du code | T61 — client : affichage de la mise en forme, liens, option du canal |
+| 40 | T62 — serveur : réactions et épinglés | T63 — client : saisie à plusieurs lignes et barre d'outils |
+| 41 | T64 — serveur : recherche | T65 — client : saut à un message |
+| 42 | T66 — client : emojis et réactions | T67 — client : épinglés et colonne de droite |
+| 43 | T68 — client : réponses | T69 — client : recherche |
+| 44 | T70 — recette V1.5 et version 0.5.0-beta.1 | — |
+
+Les règles des étapes à deux agents s'appliquent : un worktree par agent (branche `v1.5/tNN`), les corrections mécaniques des `match` exhaustifs à la tâche qui touche `crates/protocol` (T59), seuls `Cargo.toml` (racine) et `Cargo.lock` peuvent se croiser, et le chef d'orchestre fusionne le second après le premier. Croisements connus, de quelques lignes chacun. Une tâche qui crée un module le déclare dans le fichier parent (`state/mod.rs`, `app/model/mod.rs`, `app/view/mod.rs`, `app/composer.rs`, `views/mod.rs`) et ajoute l'envoi de ses requêtes dans `servers/` : ces lignes font partie de ses fichiers, même quand sa liste ne les nomme pas, et se croisent aux étapes 42 et 43.
+
+- Étapes 38 à 41 : aucun. À l'étape 38, T59 ne dépend pas de `crates/text` ; de l'étape 39 à l'étape 41, un agent est sur le serveur et l'autre sur le client.
+- Étape 42 : `app/intent.rs`, `i18n/mod.rs` (un catalogue ajouté par tâche), `app/model/events.rs` (chacun y remplace ses bras ignorés), `state/chat.rs` (réactions de `history` pour T66, épingle des messages chargés pour T67), `app/view/chat.rs` et `views/message.rs` (pastilles et « Réagir » pour T66, marque et « Épingler » pour T67).
+- Étape 43 : `app/intent.rs`, `i18n/mod.rs`, `app/model/events.rs`, `views/chat.rs` (bande de réponse pour T68, barre de recherche de l'en-tête pour T69).
+
+### Refus à la relecture
+
+Ceux de la V1.2, de la V1.3 et de la V1.4 s'appliquent, avec `SPEC-V1.5.md` comme périmètre. Deux sont levés : « un changement dans `crates/protocol`, `crates/server` » (V1.4 ; la chaîne audio et la chaîne vidéo de la même puce restent refusées) et « une dépendance ajoutée au serveur » (V1.3), remplacé ci-dessous. S'ajoutent :
+
+- Le texte d'un message modifié par le serveur, ou par le client après la saisie (signes retirés, emoji remplacé par son nom, extrait gardé en base). Le nettoyage d'un collage à son insertion dans le brouillon (F197) n'en est pas un.
+- Une règle de texte (mise en forme, plage de code, lien, extrait, pliage, correspondance) écrite ailleurs que dans `crates/text`, ou écrite deux fois.
+- Un message cité, un épinglé, une réaction ou un résultat de recherche envoyé à quelqu'un qui ne peut pas lire le message, ou un droit de la V1.5 décidé ailleurs que dans `rights.rs`.
+- Une limite tenue par le client seul : 5 emojis par message, 50 épinglés par canal, une réaction par personne et par emoji, taille d'une trame.
+- Un lien dont le texte affiché n'est pas l'adresse ouverte, ou une adresse contactée par le client ou le serveur.
+- Une mise en forme, un emoji ou une réaction hors de `SPEC-V1.5.md` : titres, tableaux, images, couleurs dans le code, souligné, emoji personnalisé, aperçu de lien.
+- Une dépendance ajoutée, au serveur comme au client, sans ligne dans [DECISIONS.md](DECISIONS.md) ; une dépendance du serveur autre que `emojis` et `unicode-normalization`, ou l'image Docker au-dessus de 50 Mo.
+- Une tâche construite sur un prototype sans ses chiffres, ou sur une piste que le prototype a écartée.
+- Un essai à la main, un rendu ou une mesure déclarés vérifiés sans l'avoir été : essais dans [ESSAIS.md](ESSAIS.md) § 9, chiffres « non mesuré » sinon.
+
+### Étape 37 — Prototypes (2 agents)
+
+- [ ] **T56** — Prototype : texte riche, saisie à plusieurs lignes et emojis dans GPUI 0.2.2. Risque principal de F190 à F197, F203 et F214.
+  - **Fichiers** : `crates/client/examples/chat_text/`, jetable, sur `proto/v1.5`.
+  - **Contenu** : les quatre essais (a) à (d) du tableau, en clair et en sombre, avec un mode `--measure` qui écrit ses chiffres et se ferme seul. Italique sans fichier italique, puis avec ; code avec Geist Mono par `with_runs` ; emojis dans une phrase en Geist ; spoiler masqué par un fond de la couleur du texte ; saisie bâtie sur `TextField` de `client-core`.
+  - **Sortie** : le tableau de mesures, la piste retenue pour chacun des quatre essais, la façon de l'intégrer (API de GPUI, fichiers de police à embarquer et leur poids) pour T61, T63, T65 et T66, une capture par thème.
+  - **Refusé si** : un chiffre vient d'une estimation ; le repos n'est pas mesuré ; un clic programmé est compté bon sans comparer l'indice obtenu à l'indice attendu ; le thème sombre manque.
+  - **Dépend de** : rien.
+  - **Reste à faire par Bastien** : rendu sous Windows et accent mort ([ESSAIS.md](ESSAIS.md), § 9).
+
+- [ ] **T57** — Prototype : recherche dans SQLite. Risque principal de F221 à F223.
+  - **Fichiers** : `crates/server/examples/search_bench.rs`, jetable, sur `proto/v1.5`.
+  - **Contenu** : génération de la base du tableau ; pistes A et B ; pliage et découpage en mots écrits dans l'exemple (ils seront repris par T58) ; filtre des droits (canal réservé, plancher d'arrivée) dans la requête ; écritures et recherches en même temps sur la connexion unique du serveur, puis avec une connexion de lecture à part.
+  - **Sortie** : le tableau de mesures par piste, la piste retenue, le schéma de l'index et la forme de la requête pour T64, la machine de l'essai.
+  - **Refusé si** : un chiffre vient d'une estimation ; la base fait moins d'un million de messages ; les droits ne sont pas dans la requête mesurée ; l'écart avec la règle pure n'est pas compté.
+  - **Dépend de** : rien.
+
+### Étape 38 — Texte et protocole (2 agents)
+
+- [ ] **T58** — Crate `text` : mise en forme, liens, extraits, pliage, correspondance. F190 à F194, F198 (plages de code), F201, F202, F221 (règle).
+  - **Fichiers** : `crates/text/` (nouveau), `Cargo.toml` racine. Rien d'autre.
+  - **Contenu** : `parse`, `plain`, `excerpt`, `code_ranges`, `fold`, `words`, `matches` et, pour un résultat de recherche, l'extrait qui commence peu avant le premier mot trouvé visible, avec les plages à mettre en évidence, dans ses deux variantes (canal avec et sans mise en forme). Les liens sont des morceaux du document rendu par `parse` et `plain`. Types publics documentés, aucun `unwrap`, aucune E/S. Dépendance : `unicode-normalization` (nouvelle pour le serveur et le client, voir [DECISIONS.md](DECISIONS.md)).
+  - **Tests** : un test par mise en forme, par emboîtement et par cas de F190 à F194 (signe sans pendant, blancs, saut de ligne, bloc jamais refermé, mot de langage) ; adresse, ponctuation finale et signes de mise en forme collés (F201), avec et sans mise en forme ; `[texte](adresse)` (F202) ; extrait : signes retirés, sauts de ligne, bloc de code, liste, citation, spoiler masqué, canal sans mise en forme (F193, F200) ; propriété : `plain` puis remise bout à bout des morceaux rend le texte d'origine, pour toute chaîne ; `fold` et `matches` sur casse, accents, préfixe, plusieurs mots, mot d'un caractère ignoré, emoji, signes de mise en forme ; mot trouvé loin dans le texte (extrait décalé), dans un spoiler ou dans un mot de langage seulement (extrait du début, rien en évidence).
+  - **Refusé si** : `parse` peut paniquer ou boucler sur une entrée (test sur des chaînes tirées au hasard) ; une fonction dépasse 50 lignes ou un fichier 400 ; une dépendance de plus.
+  - **Dépend de** : T57 (pliage et découpage retenus).
+
+- [ ] **T59** — Protocole 5, historique ancré, mise en forme par canal. F199, F214 (côté serveur), F32, F76, F205 (table).
+  - **Fichiers** : `crates/protocol/` (tous les types et messages de la version 5, constantes, tests `tests_v5.rs`), `docs/PROTOCOL.md` ; `crates/server/` : migration `0005`, `layout/`, `config/` (champ `formatting`, plan, rendu commenté), `chat/` (historique ancré, taille des pages), `rights.rs`, `hub/` ; adaptation à la nouvelle forme de l'historique dans `client-core` (`state/chat.rs`, `servers/`), `crates/bot` (contexte de F96) et `crates/client-cli` ; corrections mécaniques des `match` dans `client-core` et `crates/mcp`.
+  - **Contenu** : `PROTOCOL_VERSION = 5` ; type `Emoji` et sa forme exacte ; `set_channel_formatting` et `ChannelInfo.formatting`, fichier miroir compris ; `fetch_history` avec ancre et `history` avec `older` et `newer` ; pages bornées en octets. Côté client, l'historique garde son comportement de la V1.4 (ancres `latest` et `before` seulement) : le saut est T65. Ce que le serveur ne livre pas encore répond comme le dit « Ordre de livraison » de [PROTOCOL.md](PROTOCOL.md) ; `client-core` ignore explicitement les nouveaux messages du serveur, par des bras nommés (pas de `_ =>`) dans `app/model/events.rs`, que T66 à T69 remplacent. Les deux nouveaux codes d'erreur sont traduits ici (catalogue des erreurs, F188), avec les textes de F209 et F217 : les tâches suivantes n'y touchent pas. `emojis` épinglée exactement (`=0.9.1`) ; son poids dans le binaire du serveur relevé dans [DECISIONS.md](DECISIONS.md).
+  - **Tests** (vrai serveur) : réglage par un admin, refus d'un membre, `layout_changed` reçu, fichier miroir dans les deux sens, plan qui le décrit ; historique `around`, `after`, `before`, `latest` et leurs deux états ; `after` rend les messages qui suivent immédiatement ; `around` sur un message inconnu, supprimé, d'un autre canal, sous le plancher ; `after` et `before` sur un message supprimé (la suite est rendue) ; page de 50 messages de 2 000 caractères de 4 octets sous 64 Kio, `around` qui garde le message visé ; `Emoji` : forme de la table acceptée, lettre, deux emojis, forme sans U+FE0F refusés ; le bot et le MCP se connectent en version 5.
+  - **Refusé si** : une nouvelle requête sans validation de ses tailles ; un test de protocole 4 supprimé au lieu d'être adapté ; le poids de `emojis` non mesuré.
+  - **Dépend de** : rien.
+
+### Étape 39 — Réponses côté serveur, affichage côté client (2 agents)
+
+- [ ] **T60** — Serveur : réponses et mentions hors du code. F198, F211 à F213, F215 (côté serveur).
+  - **Fichiers** : `crates/server/` : migration `0006`, `chat/` (dont `chat/mentions.rs` et un module `chat/replies/`), `rights.rs`, `hub/` ; `docs/PROTOCOL.md` (état d'implémentation).
+  - **Contenu** : `send_message.reply_to` ; `ChatMessage.reply` avec la variante choisie pour chaque lecteur, dans les diffusions et dans `history` ; `UnreadCount.replies` ; mentions résolues hors des plages de `text::code_ranges`. Poids de `unicode-normalization` dans le binaire du serveur et taille de l'image Docker (avec `emojis`) relevés dans [DECISIONS.md](DECISIONS.md).
+  - **Tests** (vrai serveur) : réponse à un message d'un autre canal, supprimé, sous le plancher (`not_found`) ; message cité supprimé puis rechargé (`unavailable`) ; lecteur arrivé après le message cité en « depuis l'arrivée » (`unavailable`, en direct et à l'historique, alors qu'un autre lecteur le reçoit `available`) ; `replies` compté, pas pour soi, pas en double avec une mention, retrouvé hors ligne, pas pour un auteur qui ne peut plus lire le canal, remis à zéro quand le message cité est supprimé ; réponse modifiée ; `@pseudo` et `@tous` dans du code, en ligne et en bloc, à l'envoi et à la modification, dans un canal avec et sans mise en forme.
+  - **Refusé si** : le texte ou l'auteur d'un message cité atteint un lecteur qui ne peut pas le lire ; la variante est choisie ailleurs que par une fonction pure de `rights.rs` ; l'image Docker non mesurée.
+  - **Dépend de** : T58, T59.
+
+- [ ] **T61** — Client : affichage de la mise en forme, liens, spoilers, option du canal. F190 à F194, F198 à F202 (côté client).
+  - **Fichiers** : `client-core/src/app/view/` (morceaux d'un message), `app/model/chat.rs`, `app/model/mentions.rs`, `app/panels/admin.rs` (réglage du canal), `app/intent/admin.rs`, `i18n/mod.rs`, `i18n/formatting.rs` et ses catalogues ; `crates/client/src/views/message.rs`, `views/rich_text.rs` (nouveau), `views/admin_lists.rs`, `fonts.rs`, `assets/fonts/` (Geist Mono et sa licence), thème (fond du code, fond du spoiler, couleur du lien).
+  - **Contenu** : `MessageView` porte le document analysé (ou le texte brut si le canal est sans mise en forme) ; dessin des blocs et des morceaux selon la piste de T56 ; lien ouvert dans le navigateur ; spoilers révélés gardés dans le modèle, oubliés au changement de canal, à la modification et au changement de réglage ; mentions non mises en évidence dans le code ; « Mise en forme : activée / désactivée » dans l'administration du canal ; bascule à chaud à la réception de `layout_changed`.
+  - **Tests** : vues du modèle pour chaque mise en forme ; canal désactivé puis réactivé sans recharger ; spoiler révélé (un seul sur deux), changement de canal, modification ; lien dans un spoiler masqué ; lien = adresse affichée ; mention dans du code ; test de style F156 et test des textes F187 toujours verts.
+  - **Refusé si** : l'analyse est refaite à chaque dessin au lieu d'être gardée avec le message ; une couleur hors du thème ; l'adresse ouverte vient d'ailleurs que du morceau affiché.
+  - **Dépend de** : T56, T58, T59.
+
+### Étape 40 — Réactions et épinglés côté serveur, saisie côté client (2 agents)
+
+- [ ] **T62** — Serveur : réactions et épinglés. F207 à F210, F217 à F219 (côté serveur).
+  - **Fichiers** : `crates/server/` : migration `0007`, `chat/reactions/`, `chat/pins/`, `chat/store.rs` (réactions et épingle jointes aux pages), `rights.rs`, `hub/` ; `docs/PROTOCOL.md` (état d'implémentation).
+  - **Contenu** : `add_reaction`, `remove_reaction`, `clear_reaction`, `fetch_reactors`, leurs diffusions et `reaction_limit_reached` ; réactions jointes à `history` ; `pin_message`, `unpin_message`, `fetch_pins`, leurs diffusions et `pin_limit_reached` ; `ChatMessage.pin` ; suppression en cascade.
+  - **Tests** (vrai serveur) : ajouter, retirer, ajouter deux fois ; sixième emoji refusé, cinquième accepté, pastille existante acceptée à 5, place rendue quand un emoji n'a plus personne (`count` à 0) ; deux teintes du même emoji comptées pour deux ; deux sixièmes en même temps : un seul passe ; `clear_reaction` par un admin (tous retirés, `reaction_cleared` reçu) et par un membre (refusé) ; `fetch_reactors` : 3 personnes, 51 personnes (50 rendues, `total` à 51), emoji absent ; ordre des emojis dans `history` ; réaction sur un message illisible (`not_found`) et par un invité (`forbidden`) ; diffusion filtrée par le plancher ; 50ᵉ épinglé accepté, 51ᵉ refusé ; épingler deux fois ; `unpin_message` ; épinglé supprimé ; liste filtrée par le plancher et paginée ; épingler par un membre.
+  - **Refusé si** : une limite vérifiée hors de la transaction qui écrit ; un test de limite qui ne tente pas le cas juste au-dessus et juste en dessous.
+  - **Dépend de** : T59, T60 (mêmes fichiers du hub).
+
+- [ ] **T63** — Client : saisie à plusieurs lignes, barre d'outils, raccourcis. F195 à F197, F200 (barre absente).
+  - **Fichiers** : `client-core/src/app/text_field.rs` et ses tests, `app/composer.rs`, `app/composer/format.rs` (nouveau), `app/intent.rs`, `i18n/formatting.rs` ; `crates/client/src/text_input/`, `views/composer.rs`, `keys.rs`, icônes Lucide de la barre.
+  - **Contenu** : champ à plusieurs lignes selon la piste de T56 (Maj+Entrée, flèches haut et bas, sélection sur plusieurs lignes, collage nettoyé, hauteur jusqu'à 8 lignes) ; fonction pure « appliquer une mise en forme au brouillon » pour les sept boutons, avec et sans sélection, et son inverse ; ⌘B / Ctrl+B et ⌘I / Ctrl+I ; barre et raccourcis absents si le canal est sans mise en forme ; la liste des pseudos (F113) marche encore.
+  - **Tests** : chaque bouton sur une sélection, sans sélection, puis une seconde fois ; sélection sur plusieurs lignes pour les sept boutons ; sélection bordée de blancs ; sélection en partie mise en forme ; bouton qui ferait dépasser 2 000 caractères ; curseur après chaque opération ; curseur entre une paire vide, second clic ; ⌘B / Ctrl+B et ⌘I / Ctrl+I font ce que font les boutons ; barre et raccourcis sans effet dans un canal sans mise en forme ; barre pendant la modification d'un message ; collage avec `\r\n` et caractères de contrôle ; Entrée envoie, Maj+Entrée non.
+  - **Refusé si** : l'effet d'un bouton est calculé dans `crates/client` ; les champs sur une ligne existants changent de comportement.
+  - **Dépend de** : T56, T61.
+
+### Étape 41 — Recherche côté serveur, saut côté client (2 agents)
+
+- [ ] **T64** — Serveur : recherche. F221, F223, F224 (côté serveur).
+  - **Fichiers** : `crates/server/` : migration `0008`, `chat/search/`, `rights.rs`, `hub/`, `storage/` si T57 retient une connexion de lecture ; `docs/PROTOCOL.md` (état d'implémentation).
+  - **Contenu** : index tenu à jour à l'envoi, à la modification, à la suppression d'un message et d'un canal, dans la même transaction ; `search_messages` et `search_results`, pages de 25 bornées en octets ; droits appliqués à chaque page ; résultat final vérifié par `text::matches`.
+  - **Tests** (vrai serveur) : casse, accents, préfixe, plusieurs mots, mot d'un caractère, signes de mise en forme ; « ce canal » et « tout le serveur » ; canal réservé pour un membre (absent, `not_found` s'il est visé), pour un invité au vocal (`forbidden`, absent de « tout le serveur ») ; message sous le plancher en « depuis l'arrivée » (absent) et en « complet » (présent) ; membre rétrogradé entre deux pages ; message supprimé absent ; message modifié trouvé par le nouveau texte et plus par l'ancien ; pagination ; requête sans mot utilisable ; base migrée depuis `0007` avec des messages existants.
+  - **Refusé si** : la recherche tourne dans une tâche Tokio ; le filtre des droits est appliqué après la limite de 25 (pages creuses) ; les chiffres de T57 ne sont pas remesurés sur le vrai serveur.
+  - **Dépend de** : T57, T58, T62.
+
+- [ ] **T65** — Client : saut à un message et retour aux derniers messages. F214, F32, F35.
+  - **Fichiers** : `client-core/src/state/chat.rs`, `app/model/chat.rs`, `app/view/chat.rs`, `app/intent.rs`, `servers/` (requête ancrée), `i18n/chat.rs` ; `crates/client/src/views/chat.rs`, `views/message.rs` (message mis en évidence).
+  - **Contenu** : la fenêtre de messages chargée devient un état : « aux derniers messages » ou « détachée » autour d'un message ; intent « sauter au message » (déjà chargé : défilement ; sinon `fetch_history` `around`) ; chargement vers le haut et vers le bas ; message visé mis en évidence jusqu'au saut suivant ou au retour ; bouton « Revenir aux derniers messages », après un saut comme après un défilement à la main ; tant que le fil n'est pas en bas, un message qui arrive reste non lu et ne déplace pas le fil ; un saut refusé (`not_found`) laisse le fil où il est.
+  - **Tests** : saut vers un message chargé, non chargé, supprimé ; fil détaché puis message reçu ; retour ; marquage lu seulement au bas du fil ; page plus courte que 50 ; message envoyé pendant que le fil est détaché ; canal quitté détaché puis rouvert ; suite demandée après un message supprimé.
+  - **Refusé si** : deux fenêtres de messages gardées pour un même canal ; le fil saute tout seul à la réception d'un message.
+  - **Dépend de** : T59, T61.
+
+### Étape 42 — Emojis et réactions, épinglés (2 agents)
+
+- [ ] **T66** — Client : emojis et réactions. F203 à F210.
+  - **Fichiers** : `client-core/src/state/reactions.rs` (nouveau), `state/chat.rs` (réactions de `history`), `app/composer.rs`, `app/composer/emoji.rs` (nouveau), `app/model/reactions.rs` (nouveau), `app/view/chat.rs`, `app/view/reactions.rs` (nouveau), `app/intent.rs`, `app/model/events.rs`, `i18n/mod.rs`, `i18n/reactions.rs` ; `crates/client/src/views/emoji_picker.rs` (nouveau), `views/composer.rs`, `views/message.rs`.
+  - **Contenu** : sélecteur (grille, recherche) selon la piste de T56 ; complétion `:nom:` ; pastilles, la mienne en avant, la nouvelle à la fin ; clic qui ajoute ou retire ; infobulle « qui a réagi » par `fetch_reactors` ; sélecteur qui annonce la limite à 5, en direct ; « Retirer » pour un admin ; `reaction_limit_reached` affiché avec le texte de F209.
+  - **Tests** : état des réactions sous `reaction_changed` (dont `count` à 0), `reaction_cleared`, `message_deleted`, `message_edited`, `history` ; ordre des pastilles ; emoji inséré à la place du curseur ; complétion (deux caractères, flèches, validation, Échap ; pas après « 10 » dans « 10:10 », pas dans du code) ; sélecteur à 4 puis à 5 emojis, ouvert pendant que le cinquième arrive, puis qu'une pastille disparaît ; refus du serveur ; infobulle à 3 et à 51 personnes (« et 1 autres » au pluriel juste) ; action « Retirer » absente pour un membre.
+  - **Refusé si** : le client refuse lui-même un clic sur une pastille existante à 5 ; un emoji inséré sous forme de nom.
+  - **Dépend de** : T56, T62, T63.
+
+- [ ] **T67** — Client : épinglés et colonne de droite. F183, F217 à F219.
+  - **Fichiers** : `client-core/src/state/pins.rs` (nouveau), `state/chat.rs` (épingle des messages chargés), `app/model/events.rs`, `app/model/pins.rs` (nouveau), `app/view/chat.rs`, `app/view/side.rs` (nouveau), `app/intent.rs`, `i18n/mod.rs`, `i18n/pins.rs` ; `crates/client/src/views/chat.rs` (bouton de l'en-tête), `views/side_panel.rs` (nouveau : membres ou épinglés), `views/members.rs`, `views/main_area.rs`, `views/message.rs`.
+  - **Contenu** : ce que montre la colonne de droite est un état du modèle (membres, épinglés ; T69 y ajoute les résultats) ; actions « Épingler » et « Désépingler » pour un admin, marque dans le fil, ligne « Un message a été épinglé. » ; bouton et liste des épinglés, extraits de `crates/text`, clic qui saute (T65) ; `pin_limit_reached` affiché avec le texte de F217 ; liste redemandée quand le réglage d'historique du canal change.
+  - **Tests** : liste sous `message_pinned`, `message_unpinned`, `message_deleted`, `message_edited` ; liste vide ; limite refusée par le serveur ; actions absentes pour un membre ; la ligne d'épinglage ne compte pas comme non-lu et disparaît au rechargement ; pagination de la liste ; colonne qui passe des membres aux épinglés et retour, par le bouton et par un changement de canal.
+  - **Refusé si** : la ligne d'épinglage est rangée parmi les messages du canal ; le client filtre lui-même ce qu'il a le droit de lire.
+  - **Dépend de** : T62, T65.
+
+### Étape 43 — Réponses, recherche (2 agents)
+
+- [ ] **T68** — Client : réponses. F211 à F213, F215, F216, et F153, F168 à F171, F174, F177, F180 (réponses comptées).
+  - **Fichiers** : `client-core/src/app/composer.rs`, `state/chat.rs` (compteur de réponses), `app/model/mentions.rs`, `app/model/chat.rs`, `app/view/chat.rs` (ligne du message cité), `app/home/`, `app/library/` (tri « Activité »), `app/model/events.rs`, `app/interface_prefs.rs`, `app/panels/settings.rs`, `app/intent.rs`, `i18n/mod.rs`, `i18n/replies.rs` ; `crates/client/src/views/chat.rs`, `views/composer.rs`, `views/message.rs`, `views/appearance.rs`.
+  - **Contenu** : action « Répondre », bande « Réponse à {pseudo} » propre au canal, et son annulation ; ligne du message cité, son extrait, son clic (saut de T65) ; « Message supprimé » en direct et au rechargement ; ligne mise à jour quand le message cité est modifié ; envoi refusé (`not_found`) : texte rendu à la saisie sans la bande ; réponse à moi : surlignage, pastilles, son, accueil (calme ou non, F171), cartes et tri ; texte de « On parle de vous » rendu par l'extrait de `crates/text` ; case « Me prévenir quand on répond à mes messages » dans `interface.json`.
+  - **Tests** : bande posée, annulée, changement de canal, cible supprimée pendant la saisie, envoi refusé ; message cité supprimé, modifié, `unavailable` (pas de surlignage) ; réponse à soi-même ; case décochée (ni surlignage, ni compteur, ni son), réponse qui mentionne aussi ; compteurs de l'accueil, des cartes et du panneau des salons, tri « Activité » ; une réponse non lue empêche l'accueil calme, sauf case décochée ; spoiler masqué dans « On parle de vous ».
+  - **Refusé si** : « Message supprimé » se clique ; un compteur de réponses tenu dans `crates/client`.
+  - **Dépend de** : T60, T65, T66.
+
+- [ ] **T69** — Client : recherche. F220, F222, F224.
+  - **Fichiers** : `client-core/src/state/search.rs` (nouveau), `app/model/events.rs`, `app/model/search.rs` (nouveau), `app/view/side.rs`, `app/intent.rs`, `i18n/mod.rs`, `i18n/search.rs` ; `crates/client/src/views/chat.rs` (barre de l'en-tête), `views/side_panel.rs`, `views/search_results.rs` (nouveau).
+  - **Contenu** : barre de recherche et choix de la portée ; résultats dans la colonne de droite, avec extrait et mots en évidence (`crates/text`), « Voir plus de résultats », clic qui saute (T65) en changeant de canal ; résultat modifié, supprimé, devenu illisible ; résultats d'un canal perdu ou dont le réglage d'historique change, retirés à `layout_changed` et `view_refreshed`.
+  - **Tests** : recherche vide, d'un seul caractère, paginée ; résultat supprimé pendant l'affichage ; résultat modifié qui correspond encore, qui ne correspond plus ; clic sur un résultat refusé par le serveur ; canal devenu réservé ; mot dans un spoiler ; « Ce canal » par défaut ; résultats gardés au changement de canal ; fermeture qui rend la colonne aux membres, depuis les résultats et depuis les épinglés.
+  - **Refusé si** : la mise en évidence utilise une autre règle que `text::matches` ; le client filtre lui-même ce qu'il a le droit de lire.
+  - **Dépend de** : T64, T65, T67.
+
+### Étape 44 — Recette
+
+- [ ] **T70** — Recette V1.5 et version `0.5.0-beta.1`.
+  - **Fichiers** : `docs/RECETTE.md` (recette V1.5 : une ligne par exigence F190 à F224 et par message du protocole 5, avec son test), `docs/ESSAIS.md` (§ 9 complété, avec la liste « Choix à valider (V1.5) »), `docs/PROTOCOL.md` (section « prévu » fondue dans le corps), `Cargo.toml` (version), README.
+  - **Contenu** : test de charge de la V1.1 relancé ; chiffres de T57 remesurés sur le serveur final ; mémoire du client avec un fil de 300 messages et le sélecteur ouvert ; taille de l'image Docker ; `SPEC-V1.5.md` relu ligne à ligne contre le client.
+  - **Refusé si** : une exigence sans test nommé ; une mesure reprise d'un prototype au lieu d'être refaite ; le tag posé (il reste à Bastien).
+  - **Dépend de** : toutes.
+
 ## V1.4
 
 Identité visuelle, navigation et traduction. Choix fonctionnels arrêtés : `SPEC-V1.4.md`. Maquette : `docs/design/v1.4/`. Version visée à la fin : `0.4.0-beta.1`.
