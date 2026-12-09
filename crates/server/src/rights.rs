@@ -135,6 +135,10 @@ pub(crate) enum Action {
     StopShare(Ownership),
     /// Mentionner tous les lecteurs d'un canal par `@tous` (F114).
     MentionEveryone,
+    /// Retirer un emoji d'un message, pour tous ceux qui l'ont mis (F210).
+    ClearReaction,
+    /// Épingler ou désépingler un message (F217).
+    Pin,
 }
 
 /// Action refusée pour ce rôle.
@@ -164,7 +168,9 @@ impl From<Denied> for ErrorCode {
             | Action::ModerateVoice(_)
             | Action::Share(_)
             | Action::StopShare(_)
-            | Action::MentionEveryone => ErrorCode::Forbidden,
+            | Action::MentionEveryone
+            | Action::ClearReaction
+            | Action::Pin => ErrorCode::Forbidden,
         }
     }
 }
@@ -179,7 +185,11 @@ pub(crate) fn can_see_channel(role: Role, audience: ChannelAudience) -> bool {
 
 /// `viewer` peut-il lire ce message d'un canal réglé par `policy` ? En
 /// « depuis l'arrivée », un message antérieur à son arrivée ne l'atteint
-/// jamais (F54, F55).
+/// jamais (F54, F55) ; l'invité du vocal d'un canal réservé n'en lit aucun
+/// (F110). Une requête qui vise un message illisible par son identifiant
+/// (réagir, épingler, modifier…) répond `not_found`, invité compris, comme
+/// pour un identifiant inconnu : sinon la différence avec `forbidden`
+/// dirait quels identifiants existent.
 pub(crate) fn can_read_message(viewer: Viewer, policy: ChannelPolicy, message: MessageId) -> bool {
     if !can_read_chat(viewer, policy) {
         return false;
@@ -252,7 +262,9 @@ pub(crate) fn can_read_chat(viewer: Viewer, policy: ChannelPolicy) -> bool {
 }
 
 /// Action de chat de `viewer` dans ce canal : celle d'un invité du vocal
-/// (refusée par `forbidden`) ou celle de tout le monde.
+/// (refusée par `forbidden`) ou celle de tout le monde. Ne sert qu'aux
+/// requêtes qui nomment le canal, que l'invité connaît déjà ; celles qui
+/// visent un message passent par `can_read_message`.
 pub(crate) fn chat_action(viewer: Viewer, channel: ChannelId, policy: ChannelPolicy) -> Action {
     if viewer.guest == Some(channel) && !can_read_chat(viewer, policy) {
         Action::GuestChat
@@ -320,7 +332,9 @@ pub(crate) fn is_allowed(role: Role, action: Action) -> bool {
         | Action::DeleteMessage(Ownership::Others)
         | Action::ModerateVoice(Ownership::Others)
         | Action::StopShare(Ownership::Others)
-        | Action::MentionEveryone => role == Role::Admin,
+        | Action::MentionEveryone
+        | Action::ClearReaction
+        | Action::Pin => role == Role::Admin,
     }
 }
 

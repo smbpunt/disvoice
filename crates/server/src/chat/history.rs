@@ -1,18 +1,23 @@
 //! Historique ancré (F32, F214) : une page de messages autour d'une ancre
 //! (`latest`, `before`, `after`, `around`), bornée à 50 messages et à
-//! `MAX_PAGE_BYTES`, avec ce qu'il reste de chaque côté, et pour chaque
-//! réponse la variante du message cité que le demandeur peut voir (F213).
+//! `MAX_PAGE_BYTES`, avec ce qu'il reste de chaque côté, pour chaque
+//! réponse la variante du message cité que le demandeur peut voir (F213),
+//! et les réactions des messages vues par lui (F206), comptées dans la
+//! taille de la page.
 //! À exécuter d'un bloc dans le thread de la base.
 
 use disvoice_protocol::{
     ChannelId, ChatMessage, HISTORY_PAGE_SIZE, HistoryAnchor, HistoryState, MAX_PAGE_BYTES,
-    MessageId,
+    MessageId, MessageReaction, UserId,
 };
 
-use super::page::{Keep, fit, history_envelope_bytes, message_bytes};
+use super::page::{Keep, fit, history_envelope_bytes, message_with_reactions_bytes};
+use super::reactions::{ReactionReader, summary};
 use super::rules::page;
-use super::store::{ChannelLookup, ChatError, MessageReader, require_policy, require_readable};
-use crate::rights::{self, HistoryFloor, Viewer, authorize};
+use super::store::{
+    ChannelLookup, ChatError, MessageReader, Requester, require_policy, require_readable,
+};
+use crate::rights::{self, HistoryFloor, authorize};
 
 /// Messages pris avant le message visé par `around`.
 const AROUND_BEFORE: usize = 25;
@@ -28,6 +33,9 @@ pub(crate) struct HistoryPage {
     pub(crate) older: HistoryState,
     /// Reste-t-il des messages plus récents ?
     pub(crate) newer: HistoryState,
+    /// Réactions des messages de la page, dans l'ordre des messages, puis
+    /// par la plus ancienne réaction encore présente.
+    pub(crate) reactions: Vec<MessageReaction>,
 }
 
 /// Fenêtre lue en base, du plus ancien au plus récent, avant la coupe en
@@ -46,16 +54,17 @@ struct Source {
     floor: Option<HistoryFloor>,
 }
 
-/// Page d'historique du canal autour de `anchor`, vue par `viewer`.
+/// Page d'historique du canal autour de `anchor`, vue par `requester`.
 pub(crate) fn history<S>(
     store: &S,
-    viewer: Viewer,
+    requester: Requester,
     channel: ChannelId,
     anchor: HistoryAnchor,
 ) -> Result<HistoryPage, ChatError>
 where
-    S: ChannelLookup + MessageReader,
+    S: ChannelLookup + MessageReader + ReactionReader,
 {
+    let viewer = requester.viewer;
     let policy = require_policy(store, channel)?;
     authorize(viewer.role, rights::chat_action(viewer, channel, policy))?;
     let source = Source {
@@ -81,7 +90,26 @@ where
         .into_iter()
         .map(|message| rights::message_for(viewer, policy, message))
         .collect();
-    Ok(bounded(window, history_envelope_bytes(channel)))
+    let reactions = reactions_of(store, &window.messages, requester.user_id)?;
+    Ok(bounded(window, reactions, history_envelope_bytes(channel)))
+}
+
+/// Pastilles de chaque message de la fenêtre, vues par `reader`.
+fn reactions_of<S: ReactionReader>(
+    store: &S,
+    messages: &[ChatMessage],
+    reader: UserId,
+) -> Result<Vec<Vec<MessageReaction>>, ChatError> {
+    messages
+        .iter()
+        .map(|message| {
+            Ok(summary(
+                message.id,
+                &store.reactions_of(message.id)?,
+                reader,
+            ))
+        })
+        .collect()
 }
 
 /// Les 50 messages qui précèdent `bound` (les plus récents sans borne).
@@ -174,27 +202,36 @@ fn remains(rows: Vec<ChatMessage>) -> HistoryState {
     }
 }
 
-/// Coupe la fenêtre pour que la trame tienne dans `MAX_PAGE_BYTES` ; un
-/// côté coupé garde des messages (`More`). Rend la page du plus récent au
-/// plus ancien.
-fn bounded(window: Window, envelope: usize) -> HistoryPage {
-    let sizes: Vec<usize> = window.messages.iter().map(message_bytes).collect();
+/// Coupe la fenêtre, réactions jointes comprises (`reactions`, une liste
+/// par message), pour que la trame tienne dans `MAX_PAGE_BYTES` ; un côté
+/// coupé garde des messages (`More`). Rend la page du plus récent au plus
+/// ancien.
+fn bounded(window: Window, reactions: Vec<Vec<MessageReaction>>, envelope: usize) -> HistoryPage {
+    let sizes: Vec<usize> = window
+        .messages
+        .iter()
+        .zip(&reactions)
+        .map(|(message, reactions)| message_with_reactions_bytes(message, reactions))
+        .collect();
     let budget = MAX_PAGE_BYTES.saturating_sub(envelope);
     let kept = fit(&sizes, budget, window.keep);
     let cut = |cut: bool, state| if cut { HistoryState::More } else { state };
     let older = cut(kept.start > 0, window.older);
     let newer = cut(kept.end < window.messages.len(), window.newer);
-    let mut messages: Vec<ChatMessage> = window
+    let mut pairs: Vec<(ChatMessage, Vec<MessageReaction>)> = window
         .messages
         .into_iter()
+        .zip(reactions)
         .skip(kept.start)
         .take(kept.len())
         .collect();
-    messages.reverse();
+    pairs.reverse();
+    let (messages, reactions): (Vec<_>, Vec<Vec<_>>) = pairs.into_iter().unzip();
     HistoryPage {
         messages,
         older,
         newer,
+        reactions: reactions.into_iter().flatten().collect(),
     }
 }
 

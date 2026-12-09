@@ -4,7 +4,9 @@ mod chat;
 mod layout;
 mod layout_edit;
 mod moderation;
+mod pins;
 mod provisioning;
+mod reactions;
 mod settings;
 mod users;
 

@@ -98,6 +98,7 @@ impl ChannelWriter for MemoryStore {
     fn delete_channel(&mut self, id: ChannelId) -> Result<(), StoreError> {
         self.layout.channels.retain(|channel| channel.id != id);
         self.messages.retain(|message| message.channel_id != id);
+        self.forget_orphans();
         self.read_states.retain(|(_, channel), _| *channel != id);
         Ok(())
     }

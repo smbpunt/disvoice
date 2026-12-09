@@ -164,7 +164,7 @@ Les droits sont vérifiés côté serveur, à un seul endroit (module `rights` d
 | Arrêter son partage / celui d'un autre | oui / non | oui / oui |
 | Mentionner tout le monde (`@tous`) | non (texte ordinaire) | oui |
 
-Une action interdite reçoit `forbidden`. Une requête d'un membre sur un canal réservé reçoit `not_found` : le canal n'existe pas pour lui ; sur le canal réservé où il est invité au vocal, les requêtes de chat reçoivent `forbidden`.
+Une action interdite reçoit `forbidden`. Une requête d'un membre sur un canal réservé reçoit `not_found` : le canal n'existe pas pour lui ; sur le canal réservé où il est invité au vocal, les requêtes de chat qui nomment le canal reçoivent `forbidden`, et celles qui visent un de ses messages par son identifiant `not_found`, comme un identifiant inconnu.
 
 ## Utilisateurs et serveur
 
@@ -449,7 +449,7 @@ Règles :
 | `server_full` | | nombre maximum d'utilisateurs atteint |
 | `too_many_attempts` | `retry_after_secs` | trop d'échecs depuis cette IP |
 | `handshake_timeout` | | pas de réponse au défi dans les 10 s |
-| `forbidden` | | action réservée aux admins, droit de partager du canal refusé, se modérer soi-même, chat du canal réservé où l'on est invité |
+| `forbidden` | | action réservée aux admins, droit de partager du canal refusé, se modérer soi-même, requête qui nomme le canal réservé où l'on est invité |
 | `not_found` | | canal, catégorie, message ou utilisateur inconnu, canal réservé pour un membre, message antérieur à l'arrivée en « depuis l'arrivée » |
 | `invalid_state` | | action impossible dans l'état courant |
 | `invalid_admin_token` | | jeton faux ou déjà utilisé (F42) |
@@ -479,6 +479,7 @@ Historique des versions :
 - **V1.3, T34** : version 4 ; types `SelfVoice`, `VoiceJoinReason`, `VoiceLeaveReason` ; champs ajoutés à `join_voice` (`self_voice`), `voice_joined` (`self_voice`, `reason`), `voice_left` (`reason`), `VoiceState` (`self_voice`), `UnreadCount` (`everyone_mentions` ; `mentions` ne compte plus `@tous`) ; `set_self_voice`, `self_voice_changed`.
 - **V1.5, T59** : version 5 ; tous les types et messages de « V1.5 — prévu (protocole 5) » sont dans `crates/protocol`. Le serveur sert l'historique ancré (`anchor`, `older`, `newer`, `reactions` toujours vide), les pages bornées par `MAX_PAGE_BYTES` et `set_channel_formatting` (avec le champ `formatting` du fichier) ; le reste répond `invalid_state` (voir « Ordre de livraison »). `client-core`, le bot, le MCP et la ligne de commande ne demandent que `latest` et `before`, et ignorent les nouveaux messages du serveur.
 - **V1.5, T60** : le serveur sert les réponses (`send_message.reply_to`, `ChatMessage.reply` choisi pour chaque destinataire dans `message_created`, `message_edited` et `history`, texte cité compté dans la taille des pages), `UnreadCount.replies` et les mentions hors du code. `client-core`, le bot, le MCP et la ligne de commande n'envoient pas encore de réponse (`reply_to` toujours `null`).
+- **V1.5, T62** : le serveur sert les réactions (`add_reaction`, `remove_reaction`, `clear_reaction`, `fetch_reactors`, `reaction_changed`, `reaction_cleared`, `reactors`, `reaction_limit_reached`, `history.reactions` compté dans la taille des pages) et les épinglés (`pin_message`, `unpin_message`, `fetch_pins`, `message_pinned`, `message_unpinned`, `pins`, `pin_limit_reached`, `ChatMessage.pin`), migration `0007`. `client-core`, le bot, le MCP et la ligne de commande n'envoient encore aucune de ces requêtes et ignorent ces messages.
 
 Limites connues de la V1 :
 
@@ -601,7 +602,7 @@ La résolution des mentions (F112, F114) saute les plages de code du texte (`tex
 
 Règles :
 
-- **Droit** : il faut pouvoir lire le message. Message inconnu, canal réservé pour un membre, message sous le plancher : `not_found` ; chat du canal réservé où l'on est invité : `forbidden`. `clear_reaction` par un membre : `forbidden`.
+- **Droit** : il faut pouvoir lire le message. Message inconnu, canal réservé pour un membre, message sous le plancher, message du chat du canal réservé où l'on est invité : `not_found`. L'invité reçoit lui aussi `not_found`, pas `forbidden` : sinon la différence avec un identifiant inconnu lui dirait quels messages existent dans ce chat. `clear_reaction` par un membre : `forbidden` pour un message qu'il lit.
 - **Limite** (F209) : `add_reaction` d'un emoji que le message ne porte pas encore, alors qu'il en porte déjà 5 différents : `reaction_limit_reached`. Un emoji déjà porté est toujours accepté. La vérification et l'écriture se font dans la même transaction : de deux sixièmes emojis envoyés en même temps, un seul passe. Un emoji qui n'a plus personne ne compte plus.
 - **Une par personne et par emoji** ; une personne peut mettre plusieurs emojis différents.
 - **Ordre des pastilles** : au rechargement, par la plus ancienne réaction encore présente. En direct, le client place un emoji nouveau à la fin et ne déplace rien quand quelqu'un se retire : après le retrait du premier à avoir réagi, l'ordre en direct et l'ordre au rechargement peuvent différer (limite connue).
@@ -621,7 +622,7 @@ Règles :
 
 Règles :
 
-- **Droit** : `pin_message` et `unpin_message` par un membre : `forbidden`. Message inconnu ou illisible pour l'admin (sous son plancher) : `not_found`. `fetch_pins` suit les règles de `fetch_history`.
+- **Droit** : `pin_message` et `unpin_message` par un membre : `forbidden` pour un message qu'il lit. Message inconnu ou illisible (sous le plancher, canal réservé, chat du canal réservé où l'on est invité) : `not_found`, comme pour les réactions. `fetch_pins` suit les règles de `fetch_history` : l'invité reçoit `forbidden`, car il connaît déjà le canal.
 - **Limite** (F217) : 50 épinglés par canal, tous lecteurs confondus ; le 51ᵉ : `pin_limit_reached`, vérifié dans la transaction qui écrit.
 - Le serveur ne dit pas quel admin a épinglé. `message_deleted` vaut pour l'épingle.
 
@@ -663,11 +664,13 @@ Règles :
 
 ### Limites connues (V1.5)
 
+- **Ordre des `reaction_changed`** (T62) : chaque `count` est exact au moment de son écriture, mais deux réactions au même emoji traitées presque en même temps par deux sessions peuvent être diffusées dans l'ordre inverse de leur écriture ; un lecteur peut alors afficher l'avant-dernier nombre jusqu'au rechargement de l'historique ou au changement suivant. Même cas que deux `message_edited` rapprochés.
+- **Message supprimé pendant une diffusion de réaction ou d'épingle** (T62) : un `delete_message` traité entre l'écriture d'une réaction (ou d'une épingle) et sa diffusion peut faire arriver `message_deleted` avant `reaction_changed` (ou `message_pinned`). Seuls des lecteurs du message le reçoivent ; le client ignore un événement sur un message qu'il ne connaît plus.
 - **Message cité supprimé pendant une diffusion** (T60) : un `delete_message` du message cité, traité entre la lecture en base d'une réponse (envoi ou modification) et sa diffusion, peut faire arriver `message_deleted` avant un `message_created` ou un `message_edited` qui porte encore le texte cité (`available`). Seuls des lecteurs qui pouvaient lire le message cité le reçoivent ; le texte disparaît au rechargement (`unavailable`).
 
 ### Ordre de livraison
 
 - **T59** (livré) : version 5, tous les types et messages ci-dessus dans `crates/protocol` ; le serveur livre l'historique ancré, les pages bornées et la mise en forme d'un canal. En attendant la suite, `send_message` avec un `reply_to` non nul et les requêtes de réactions, d'épinglés et de recherche répondent `invalid_state` ; `reply` vaut `null`, `pin` `unpinned`, `replies` 0 et `reactions` est vide. Ces requêtes répondent `invalid_state` avant toute vérification de droits ou d'existence ; `MessageReaction`, `Reactor`, `Reply` disponible et les messages `reaction_changed`, `reaction_cleared`, `reactors`, `message_pinned`, `message_unpinned`, `pins` et `search_results` ne sont jamais envoyés.
 - **T60** (livré) : réponses (`reply_to`, `reply` choisi pour chaque destinataire, `replies`), mentions hors du code. `send_message` avec un `reply_to` non nul ne répond plus `invalid_state`, et `Reply` disponible est envoyé ; le reste de la puce T59 tient toujours.
-- **T62** : réactions, épinglés.
+- **T62** (livré) : réactions, épinglés. Toutes les requêtes de réactions et d'épinglés sont traitées ; seule `search_messages` répond encore `invalid_state`, et `search_results` n'est jamais envoyé. Une requête sans effet (réaction déjà mise ou absente, emoji absent pour `clear_reaction`, message déjà épinglé ou pas épinglé) reçoit son `ack` sans rien diffuser. Pour `clear_reaction`, `pin_message` et `unpin_message`, le droit de lire le message est vérifié avant le rôle : un membre reçoit `not_found` pour un message qu'il ne lit pas, `forbidden` pour un message qu'il lit. L'invité d'un canal réservé reçoit `not_found` pour toute requête qui vise un message de ce chat par son identifiant, comme pour un identifiant inconnu, pour ne pas lui dire quels messages existent ; seule `fetch_pins`, qui nomme un canal qu'il connaît, lui répond `forbidden`.
 - **T64** : recherche.

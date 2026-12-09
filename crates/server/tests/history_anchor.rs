@@ -1,8 +1,8 @@
 //! Historique ancré du protocole 5 (F214) contre un vrai serveur : quatre
 //! ancres et leurs deux états, refus de `around`, bornes supprimées, rien
 //! de révélé d'un canal réservé ni d'avant l'arrivée, page bornée en
-//! octets, texte cité compris ; les requêtes des tâches suivantes
-//! répondent `invalid_state` en attendant.
+//! octets, texte cité compris ; la recherche (T64) répond `invalid_state`
+//! en attendant.
 
 mod common;
 mod policy_common;
@@ -11,7 +11,7 @@ mod support;
 use common::{Client, config, config_with_admin, start_server};
 use disvoice_client_core::{Connection, HistoryPage};
 use disvoice_protocol::{
-    ChannelId, ChatMessage, ClientMessage, Emoji, ErrorCode, HistoryAnchor, HistoryState,
+    ChannelId, ChatMessage, ClientMessage, ErrorCode, HistoryAnchor, HistoryState,
     MAX_MESSAGE_CHARS, MAX_PAGE_BYTES, MessageId, PinState, SearchQuery, SearchScope,
     ServerMessage,
 };
@@ -298,10 +298,10 @@ async fn bounds_under_the_floor_reveal_nothing() {
     server.shutdown().await;
 }
 
-/// Réactions, épingles et recherche : `invalid_state` tant que leur tâche
-/// n'est pas livrée, même pour un admin.
+/// Recherche : `invalid_state` tant que sa tâche n'est pas livrée, même
+/// pour un admin. Réactions et épingles sont livrées (T62).
 #[tokio::test]
-async fn later_requests_answer_invalid_state() {
+async fn search_answers_invalid_state() {
     let data = tempfile::tempdir().unwrap();
     let admin = Client::new();
     let server = start_server(config_with_admin(&admin, CHANNELS), data.path()).await;
@@ -311,24 +311,11 @@ async fn later_requests_answer_invalid_state() {
         .unwrap();
     let general = channel_named(&chief, "général");
     let message_id = post(&mut chief, general, "cible").await.id;
-    let emoji = Emoji::new("👍").unwrap();
-    let requests = [
-        ClientMessage::AddReaction { message_id, emoji },
-        ClientMessage::RemoveReaction { message_id, emoji },
-        ClientMessage::ClearReaction { message_id, emoji },
-        ClientMessage::FetchReactors { message_id, emoji },
-        ClientMessage::PinMessage { message_id },
-        ClientMessage::UnpinMessage { message_id },
-        ClientMessage::FetchPins {
-            channel_id: general,
-            before: None,
-        },
-        ClientMessage::SearchMessages {
-            scope: SearchScope::Server,
-            query: SearchQuery::new("cible").unwrap(),
-            before: None,
-        },
-    ];
+    let requests = [ClientMessage::SearchMessages {
+        scope: SearchScope::Server,
+        query: SearchQuery::new("cible").unwrap(),
+        before: None,
+    }];
     for request in requests {
         let (answer, _) = ask(&mut chief, request.clone()).await;
         assert_eq!(answer, Err(ErrorCode::InvalidState), "{request:?}");

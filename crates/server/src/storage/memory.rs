@@ -4,8 +4,9 @@ mod chat;
 mod layout;
 mod moderation;
 mod provisioning;
+mod reactions;
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use disvoice_protocol::{
     AdminToken, BanExpiry, Bitrate, CategoryId, CategoryInfo, ChannelAudience, ChannelId,
@@ -34,6 +35,10 @@ pub(crate) struct MemoryStore {
     layout: Layout,
     messages: Vec<chat::StoredMessage>,
     read_states: HashMap<(UserId, ChannelId), disvoice_protocol::MessageId>,
+    /// Réactions, de la plus ancienne à la plus récente.
+    reactions: Vec<(disvoice_protocol::MessageId, crate::chat::Reaction)>,
+    /// Messages épinglés.
+    pins: BTreeSet<disvoice_protocol::MessageId>,
     /// Plus grand identifiant de message supprimé, pour ne jamais le réutiliser.
     highest_deleted_message_id: u64,
 }
