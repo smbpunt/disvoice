@@ -1,0 +1,79 @@
+Règle : cas limites et idempotence du pliage vérifiés.
+Dossier d'essai : /var/folders/f_/cpqdkk1d1sg3249y683hpdy00000gn/T/disvoice-t57-9PaFYj
+Base : 1000000 messages, 82.9 caractères en moyenne, 132.7 Mo, générée en 3.2 s
+
+=== Piste A , detail=none, prefix='2' ===
+Construction de l'index (s) : médiane 6.23, pire 6.38 (6.23 / 6.19 / 6.38)
+Poids : 132.7 Mo sans index, 181.3 Mo avec (+36.6 %)
+Plan de la requête :
+  SCAN w VIRTUAL TABLE INDEX 192:M1<>
+  SEARCH m USING INTEGER PRIMARY KEY (rowid=?)
+  LIST SUBQUERY 1
+  SCAN json_each VIRTUAL TABLE INDEX 1:
+  CREATE BLOOM FILTER
+  LIST SUBQUERY 2
+  SCAN json_each VIRTUAL TABLE INDEX 1:
+  CREATE BLOOM FILTER
+
+--- Index juste construit, après optimize ---
+Page de 25, p95 en ms, cache chaud (médiane et pire des p95 sur 3 passes ; 100 requêtes par passe) :
+  mot fréquent / ce canal                  p95 médiane 11.11, pire 11.25 (11.25 / 11.11 / 10.47)  | médiane 0.62 | 25 résultats en moyenne
+  mot fréquent / tout le serveur           p95 médiane 10.58, pire 10.66 (10.66 / 10.58 / 10.28)  | médiane 0.11 | 25 résultats en moyenne
+  mot rare / ce canal                      p95 médiane 0.12, pire 0.13 (0.12 / 0.13 / 0.11)  | médiane 0.09 | 1 résultats en moyenne
+  mot rare / tout le serveur               p95 médiane 0.09, pire 0.10 (0.10 / 0.09 / 0.08)  | médiane 0.08 | 24 résultats en moyenne
+  trois mots / ce canal                    p95 médiane 7.55, pire 8.01 (7.55 / 8.01 / 7.22)  | médiane 2.43 | 0 résultats en moyenne
+  trois mots / tout le serveur             p95 médiane 7.74, pire 7.77 (7.74 / 7.77 / 7.47)  | médiane 1.90 | 4 résultats en moyenne
+  préfixe de 2 lettres / ce canal          p95 médiane 0.42, pire 0.43 (0.43 / 0.42 / 0.40)  | médiane 0.19 | 25 résultats en moyenne
+  préfixe de 2 lettres / tout le serveur   p95 médiane 0.06, pire 0.06 (0.06 / 0.06 / 0.05)  | médiane 0.05 | 25 résultats en moyenne
+  mot des canaux réservés / ce canal       p95 médiane 25.24, pire 26.03 (26.03 / 25.24 / 22.72)  | médiane 22.47 | 0 résultats en moyenne
+  mot des canaux réservés / tout le serveur p95 médiane 24.64, pire 26.05 (26.05 / 22.72 / 24.64)  | médiane 22.46 | 0 résultats en moyenne
+  envoi : sans index 0.0151 ms, avec 0.0450 ms (médianes)
+  envoi : sans index 0.0150 ms, avec 0.0481 ms (médianes)
+  envoi : sans index 0.0151 ms, avec 0.0505 ms (médianes)
+Surcoût médian de l'envoi (ms) : médiane 0.03, pire 0.04 (0.03 / 0.03 / 0.04)
+
+--- Index vivant : 100000 envois indexés un par un, 10000 modifications, 5000 suppressions, sans optimize ---
+Vieillissement de la piste : 10.7 s
+Poids, index vivant : 151.3 Mo sans index (même vieillissement), 202.2 Mo avec (+33.6 %)
+Page de 25, p95 en ms, cache chaud (médiane et pire des p95 sur 3 passes ; 100 requêtes par passe) :
+  mot fréquent / ce canal                  p95 médiane 15.48, pire 16.02 (16.02 / 15.48 / 15.37)  | médiane 0.33 | 25 résultats en moyenne
+  mot fréquent / tout le serveur           p95 médiane 15.37, pire 15.40 (15.40 / 15.37 / 15.31)  | médiane 0.15 | 25 résultats en moyenne
+  mot rare / ce canal                      p95 médiane 0.15, pire 0.33 (0.33 / 0.15 / 0.14)  | médiane 0.11 | 2 résultats en moyenne
+  mot rare / tout le serveur               p95 médiane 0.10, pire 0.10 (0.10 / 0.10 / 0.10)  | médiane 0.09 | 25 résultats en moyenne
+  trois mots / ce canal                    p95 médiane 10.82, pire 10.84 (10.64 / 10.82 / 10.84)  | médiane 3.26 | 0 résultats en moyenne
+  trois mots / tout le serveur             p95 médiane 10.76, pire 10.89 (10.89 / 10.76 / 10.76)  | médiane 2.60 | 4 résultats en moyenne
+  préfixe de 2 lettres / ce canal          p95 médiane 0.26, pire 0.26 (0.26 / 0.26 / 0.25)  | médiane 0.20 | 25 résultats en moyenne
+  préfixe de 2 lettres / tout le serveur   p95 médiane 0.10, pire 0.10 (0.10 / 0.10 / 0.09)  | médiane 0.08 | 25 résultats en moyenne
+  mot des canaux réservés / ce canal       p95 médiane 25.00, pire 25.14 (25.00 / 24.29 / 25.14)  | médiane 23.51 | 0 résultats en moyenne
+  mot des canaux réservés / tout le serveur p95 médiane 24.72, pire 24.92 (24.92 / 24.70 / 24.72)  | médiane 23.61 | 0 résultats en moyenne
+  envoi : sans index 0.0147 ms, avec 0.0492 ms (médianes)
+  envoi : sans index 0.0147 ms, avec 0.0460 ms (médianes)
+  envoi : sans index 0.0147 ms, avec 0.0472 ms (médianes)
+Surcoût médian de l'envoi (ms) : médiane 0.03, pire 0.03 (0.03 / 0.03 / 0.03)
+
+--- Suite sur l'index vivant ---
+  connexion unique : envoi p95 6.90 ms (médiane 0.44, 750 envois), recherche p95 33.1 ms (150 recherches en 15.0 s)
+  connexion unique : envoi p95 9.86 ms (médiane 0.46, 750 envois), recherche p95 33.7 ms (150 recherches en 15.0 s)
+  connexion unique : envoi p95 8.34 ms (médiane 0.47, 750 envois), recherche p95 33.7 ms (150 recherches en 15.0 s)
+Envoi p95 pendant 10 recherches/s (5 classes, serveur et canal en alternance), connexion unique (ms) : médiane 8.34, pire 9.86 (6.90 / 9.86 / 8.34)
+  connexion de lecture à part : envoi p95 0.84 ms (médiane 0.17, 750 envois), recherche p95 26.0 ms (150 recherches en 15.0 s)
+  connexion de lecture à part : envoi p95 1.07 ms (médiane 0.49, 750 envois), recherche p95 36.7 ms (150 recherches en 15.0 s)
+  connexion de lecture à part : envoi p95 0.92 ms (médiane 0.26, 750 envois), recherche p95 28.4 ms (150 recherches en 15.0 s)
+Envoi p95 pendant 10 recherches/s (5 classes, serveur et canal en alternance), connexion de lecture à part (ms) : médiane 0.92, pire 1.07 (0.84 / 1.07 / 0.92)
+  mémoire : 8.5 Mo à l'ouverture, 13.2 Mo au plus pendant 3866 recherches (surcoût 4.7 Mo)
+  mémoire : 8.5 Mo à l'ouverture, 12.7 Mo au plus pendant 3897 recherches (surcoût 4.2 Mo)
+  mémoire : 8.5 Mo à l'ouverture, 12.9 Mo au plus pendant 3863 recherches (surcoût 4.4 Mo)
+Mémoire pendant la recherche, processus nu (banc seul, pas le serveur) : résidente max (Mo) : médiane 12.91, pire 13.20 (13.20 / 12.67 / 12.91)
+Écarts avec la règle pure : 0 ; 1000 requêtes comparées (dont 761 à résultat non vide), 265 refus de canal vérifiés, 200 suites de pages vérifiées (520 pages), après 2 000 modifications et 1 000 suppressions, en 55 s
+optimize sur l'index vivant (s) : médiane 0.99, pire 1.00 (1.00 / 0.98 / 0.99) ; poids après : 205.6 Mo (pages libres non rendues sans VACUUM)
+Suppression du canal 9 (51869 messages) :
+  sans trigger (recursive_triggers=0, foreign_keys=1) : 1442 ms, messages restants 0, lignes d'index du canal 51869 → orphelines 51869 (index 1094124 → 1094124)
+  sans trigger (recursive_triggers=0, foreign_keys=1) : 1409 ms, messages restants 0, lignes d'index du canal 51869 → orphelines 51869 (index 1094124 → 1094124)
+  sans trigger (recursive_triggers=0, foreign_keys=1) : 1487 ms, messages restants 0, lignes d'index du canal 51869 → orphelines 51869 (index 1094124 → 1094124)
+Suppression du canal, sans trigger (ms) : médiane 1441.60, pire 1487.46 (1441.60 / 1409.40 / 1487.46)
+  avec trigger (recursive_triggers=0, foreign_keys=1) : 1956 ms, messages restants 0, lignes d'index du canal 51869 → orphelines 0 (index 1094124 → 1042255)
+  avec trigger (recursive_triggers=0, foreign_keys=1) : 1885 ms, messages restants 0, lignes d'index du canal 51869 → orphelines 0 (index 1094124 → 1042255)
+  avec trigger (recursive_triggers=0, foreign_keys=1) : 1870 ms, messages restants 0, lignes d'index du canal 51869 → orphelines 0 (index 1094124 → 1042255)
+Suppression du canal, avec trigger (ms) : médiane 1884.78, pire 1955.75 (1955.75 / 1884.78 / 1869.66)
+
+Dossier d'essai supprimé : /var/folders/f_/cpqdkk1d1sg3249y683hpdy00000gn/T/disvoice-t57-9PaFYj
