@@ -1,0 +1,8 @@
+charge 2.95 4.31 6.06 rustc=0
+ecran DisplayId(1) Bounds { origin: Point { x: 0px, y: 0px }, size: Size { 1512px × 982px } }
+config theme=Light fil=List saut=Top limite=0 italique=GeistFile code=Geist Mono selecteur=Search cas_selecteur=Some(Search) fenetre=1440x932 echelle=2
+faces ["Geist/Normal -> id FontId(0) Some((\"Geist\", Normal, FontWeight(400.0)))", "Geist/Italic -> id FontId(3) Some((\"Geist\", Italic, FontWeight(400.0)))", "Geist Mono/Normal -> id FontId(4) Some((\"Geist Mono\", Normal, FontWeight(400.0)))"]
+c.cas Search taille_emoji=24 rss_avant=90.5 Mo
+c.memoire apres_10_recherches emojis_distincts_montres=541 rss=134.9 Mo ajout=44.4 Mo
+fin rss=134.9 Mo
+charge 2.88 4.27 6.04 rustc=0

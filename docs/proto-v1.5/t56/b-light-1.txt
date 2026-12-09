@@ -1,0 +1,10 @@
+charge 3.52 10.37 8.30 rustc=1
+ecran DisplayId(1) Bounds { origin: Point { x: 0px, y: 0px }, size: Size { 1512px × 982px } }
+config theme=Light fil=List saut=Top limite=0 italique=GeistFile code=Geist Mono selecteur=Grid cas_selecteur=None fenetre=1440x932 echelle=2
+faces ["Geist/Normal -> id FontId(0) Some((\"Geist\", Normal, FontWeight(400.0)))", "Geist/Italic -> id FontId(3) Some((\"Geist\", Italic, FontWeight(400.0)))", "Geist Mono/Normal -> id FontId(4) Some((\"Geist Mono\", Normal, FontWeight(400.0)))"]
+b.brouillon caracteres=2000 lignes_ecrites=40 lignes_visuelles=48 lignes_repliees=8
+b.frappe_vers_dessin_ms n=100 p50=6.59 p95=8.73 max=11.84 brouillon_intact_apres_frappe=true
+b.clics bons=60/60 par_cas=["Left=10/10", "Right=10/10", "LeftWrapped=10/10", "RightWrapped=10/10", "PastEnd=10/10", "Empty=10/10"] lignes_identiques_au_brouillon=true echecs=[]
+b.fleches bonnes=30/30 selection_3_lignes=15/15 echecs=[]
+fin rss=77.9 Mo
+charge 12.02 10.91 8.64 rustc=2

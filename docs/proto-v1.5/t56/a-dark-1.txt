@@ -1,0 +1,14 @@
+charge 2.75 7.23 7.71 rustc=0
+ecran DisplayId(1) Bounds { origin: Point { x: 0px, y: 0px }, size: Size { 1512px × 982px } }
+config theme=Dark fil=List saut=Top limite=0 italique=GeistFile code=Geist Mono selecteur=Grid cas_selecteur=None fenetre=1440x932 echelle=2
+faces ["Geist/Normal -> id FontId(0) Some((\"Geist\", Normal, FontWeight(400.0)))", "Geist/Italic -> id FontId(3) Some((\"Geist\", Italic, FontWeight(400.0)))", "Geist Mono/Normal -> id FontId(4) Some((\"Geist Mono\", Normal, FontWeight(400.0)))"]
+a.fil messages=300 caracteres_moyens=475
+diag renders=4 paints=4 montres=300 fenetre_fil=Bounds { origin: Point { x: 0px, y: 0px }, size: Size { 1440px × 842px } } blocs_mis_en_page=17 messages_places=6 decalage=Point { x: 0px, y: 0px } max=Size { 0px × 0px }
+a.defilement depart=300:0 (bas_sans_haut_logique=true) pas=980 pas_sans_changement=0 haut_atteint=true arrivee=0:0 duree_s=8.2
+a.defilement_trace (message:decalage tous les 100 pas) ["294:2", "264:10", "233:162", "203:94", "173:142", "143:74", "113:122", "83:54", "53:102", "23:34"]
+a.defilement_ms intervalle n=979 p50=8.31 p95=10.35 max=16.23 ; travail_par_image n=980 p50=1.19 p95=3.08 max=6.92
+a.memoire avant_fil=80.1 Mo apres_fil=90.4 Mo apres_defilement=100.4 Mo ajout=10.3 Mo ajout_apres_defilement=20.3 Mo
+a.repos_10s renders=0 paints=0
+a.clics bons=40/40 par_cas=["FirstLink=8/8", "SecondLink=8/8", "Spoiler=8/8", "QuoteSpoiler=8/8", "ListLink=8/8"] sur_rangee_repliee=16 spoilers_bascules=16/16 essais=84 echecs=[]
+fin rss=100.5 Mo
+charge 3.36 6.76 7.51 rustc=0

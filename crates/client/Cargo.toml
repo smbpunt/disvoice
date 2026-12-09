@@ -40,3 +40,6 @@ tracing-subscriber.workspace = true
 # Sans condition de plateforme : build.rs ne l'appelle que pour une cible
 # Windows, et clippy le vérifie aussi sous macOS.
 embed-resource = "3.0.12"
+
+[dev-dependencies]
+emojis = "=0.9.1"

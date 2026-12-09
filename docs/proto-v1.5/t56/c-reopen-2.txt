@@ -1,0 +1,13 @@
+charge 2.22 3.67 5.61 rustc=0
+ecran DisplayId(1) Bounds { origin: Point { x: 0px, y: 0px }, size: Size { 1512px × 982px } }
+config theme=Light fil=List saut=Top limite=0 italique=GeistFile code=Geist Mono selecteur=Category cas_selecteur=Some(Reopen) fenetre=1440x932 echelle=2
+faces ["Geist/Normal -> id FontId(0) Some((\"Geist\", Normal, FontWeight(400.0)))", "Geist/Italic -> id FontId(3) Some((\"Geist\", Italic, FontWeight(400.0)))", "Geist Mono/Normal -> id FontId(4) Some((\"Geist Mono\", Normal, FontWeight(400.0)))"]
+c.cas Reopen taille_emoji=24 rss_avant=90.2 Mo
+c.memoire toutes_categories emojis_distincts_montres=1923 rss=224.2 Mo ajout=134.1 Mo
+c.memoire ferme_1_5s emojis_distincts_montres=1923 rss=224.2 Mo ajout=134.1 Mo
+c.memoire ferme_30s emojis_distincts_montres=1923 rss=224.1 Mo ajout=134.0 Mo
+c.memoire ferme_60s emojis_distincts_montres=1923 rss=224.1 Mo ajout=134.0 Mo
+c.memoire rouvert emojis_distincts_montres=1923 rss=224.2 Mo ajout=134.0 Mo
+c.memoire rouvert_toutes_categories emojis_distincts_montres=1923 rss=151.6 Mo ajout=61.5 Mo
+fin rss=151.6 Mo
+charge 4.08 3.75 5.47 rustc=0
