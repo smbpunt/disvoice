@@ -35,6 +35,8 @@ fn chat_message() -> ChatMessage {
         mentions: MentionSet::Users {
             users: MentionedUsers::new(vec![user(4)]).unwrap(),
         },
+        reply: None,
+        pin: PinState::Unpinned,
     }
 }
 fn layout() -> (Vec<CategoryInfo>, Vec<ChannelInfo>) {
@@ -54,6 +56,7 @@ fn layout() -> (Vec<CategoryInfo>, Vec<ChannelInfo>) {
         position: Position(0),
         history: HistoryMode::SinceJoin,
         audience: ChannelAudience::Admins,
+        formatting: ChannelFormatting::Enabled,
     }];
     (categories, channels)
 }
@@ -160,6 +163,7 @@ fn all_client_messages() -> Vec<ClientMessage> {
         SendMessage {
             channel_id: channel(2),
             body: body(),
+            reply_to: None,
         },
         EditMessage {
             message_id: message_id(9),
@@ -170,7 +174,9 @@ fn all_client_messages() -> Vec<ClientMessage> {
         },
         FetchHistory {
             channel_id: channel(2),
-            before: Some(message_id(9)),
+            anchor: HistoryAnchor::Before {
+                message_id: message_id(9),
+            },
         },
         MarkRead {
             channel_id: channel(2),
@@ -256,6 +262,7 @@ fn all_server_messages() -> Vec<ServerMessage> {
             count: 3,
             mentions: 1,
             everyone_mentions: 1,
+            replies: 0,
         }],
         shares: vec![share_info()],
         share_max_bitrate: VideoBitrate::DEFAULT,
@@ -388,7 +395,9 @@ fn all_server_messages() -> Vec<ServerMessage> {
         History {
             channel_id: channel(2),
             messages: vec![chat_message()],
-            state: HistoryState::Complete,
+            older: HistoryState::Complete,
+            newer: HistoryState::Complete,
+            reactions: Vec::new(),
         },
         Config {
             toml: config_text(),

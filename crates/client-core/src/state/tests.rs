@@ -18,6 +18,7 @@ fn channel(value: u64) -> ChannelInfo {
         position: Position(0),
         history: HistoryMode::default(),
         audience: ChannelAudience::default(),
+        formatting: disvoice_protocol::ChannelFormatting::Enabled,
     }
 }
 
@@ -48,6 +49,7 @@ fn welcome() -> Welcome {
                 channel_id: id(2),
                 count: 3,
                 everyone_mentions: 0,
+                replies: 0,
             }],
         },
     }
@@ -63,6 +65,8 @@ fn message(value: u64, channel: u64, author: u64) -> ChatMessage {
         body: MessageBody::new("texte").unwrap(),
         created_at: Timestamp(0),
         edited_at: None,
+        pin: disvoice_protocol::PinState::Unpinned,
+        reply: None,
     }
 }
 
@@ -125,7 +129,8 @@ fn history_and_edits_update_loaded_messages() {
     let mut state = ServerState::from_welcome(&welcome());
     let page = HistoryPage {
         messages: vec![message(5, 1, 2), message(4, 1, 2)],
-        state: disvoice_protocol::HistoryState::Complete,
+        older: disvoice_protocol::HistoryState::Complete,
+        newer: disvoice_protocol::HistoryState::Complete,
     };
     state.add_history(id(1), &page);
     assert_eq!(state.oldest_loaded(id(1)), Some(id(4)));
@@ -251,6 +256,7 @@ fn view_refreshed_replaces_the_whole_state() {
         channel_id: id(3),
         count: 2,
         everyone_mentions: 0,
+        replies: 0,
     }];
     server.voice_states = vec![disvoice_protocol::VoiceState {
         server_mute: disvoice_protocol::ServerMute::Unmuted,
@@ -356,6 +362,7 @@ fn personal_and_everyone_mentions_are_counted_apart() {
         count: 4,
         mentions: 1,
         everyone_mentions: 2,
+        replies: 0,
     }];
     let mut state = ServerState::from_welcome(&welcome);
     let channel = id(2);

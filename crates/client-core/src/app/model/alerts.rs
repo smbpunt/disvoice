@@ -174,6 +174,13 @@ pub(crate) fn alert(message: &ServerMessage, known: &Known) -> Alert {
         | ServerMessage::MessageEdited { .. }
         | ServerMessage::MessageDeleted { .. }
         | ServerMessage::History { .. }
+        | ServerMessage::ReactionChanged { .. }
+        | ServerMessage::ReactionCleared { .. }
+        | ServerMessage::Reactors { .. }
+        | ServerMessage::MessagePinned { .. }
+        | ServerMessage::MessageUnpinned { .. }
+        | ServerMessage::Pins { .. }
+        | ServerMessage::SearchResults { .. }
         | ServerMessage::SelfVoiceChanged { .. }
         | ServerMessage::SpeakingChanged { .. }
         | ServerMessage::SdpOffer { .. }

@@ -1,5 +1,5 @@
-//! Règles du chat en logique pure : pagination de l'historique (F32) et
-//! non-lus (F35, F56).
+//! Règles du chat en logique pure : nombre de messages d'une page
+//! d'historique (F32) et non-lus (F35, F56).
 
 use disvoice_protocol::{ChatMessage, HistoryState, MessageId};
 
@@ -55,6 +55,8 @@ mod tests {
             body: MessageBody::new("salut").unwrap(),
             created_at: Timestamp(0),
             edited_at: None,
+            reply: None,
+            pin: disvoice_protocol::PinState::Unpinned,
         }
     }
 

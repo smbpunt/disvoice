@@ -71,7 +71,10 @@ pub(crate) async fn dispatch(
         | ClientMessage::SetChannelBitrate { .. }
         | ClientMessage::SetChannelHistory { .. }
         | ClientMessage::SetChannelAudience { .. }
-        | ClientMessage::SetChannelShare { .. }) => layout::handle(context, caller, message).await,
+        | ClientMessage::SetChannelShare { .. }
+        | ClientMessage::SetChannelFormatting { .. }) => {
+            layout::handle(context, caller, message).await
+        }
         ClientMessage::JoinVoice {
             channel_id,
             self_voice,
@@ -104,22 +107,35 @@ pub(crate) async fn dispatch(
         ClientMessage::StopShare { user_id } => share::stop(context, caller, user_id).await,
         ClientMessage::WatchShare { user_id } => share::watch(context, caller, user_id).await,
         ClientMessage::UnwatchShare => share::unwatch(context, caller).await,
-        ClientMessage::SendMessage { channel_id, body } => {
-            chat::send(context, caller, channel_id, body).await
-        }
+        ClientMessage::SendMessage {
+            channel_id,
+            body,
+            reply_to: None,
+        } => chat::send(context, caller, channel_id, body).await,
+        ClientMessage::SendMessage {
+            reply_to: Some(_), ..
+        } => Err(not_delivered_yet()),
         ClientMessage::EditMessage { message_id, body } => {
             chat::edit(context, caller, message_id, body).await
         }
         ClientMessage::DeleteMessage { message_id } => {
             chat::delete(context, caller, message_id).await
         }
-        ClientMessage::FetchHistory { channel_id, before } => {
-            chat::history(context, caller, channel_id, before).await
+        ClientMessage::FetchHistory { channel_id, anchor } => {
+            chat::history(context, caller, channel_id, anchor).await
         }
         ClientMessage::MarkRead {
             channel_id,
             message_id,
         } => chat::mark_read(context, caller, channel_id, message_id).await,
+        ClientMessage::AddReaction { .. }
+        | ClientMessage::RemoveReaction { .. }
+        | ClientMessage::ClearReaction { .. }
+        | ClientMessage::FetchReactors { .. }
+        | ClientMessage::PinMessage { .. }
+        | ClientMessage::UnpinMessage { .. }
+        | ClientMessage::FetchPins { .. }
+        | ClientMessage::SearchMessages { .. } => Err(not_delivered_yet()),
         ClientMessage::Kick { user_id } => moderation::kick(context, caller, user_id).await,
         ClientMessage::Ban { user_id, duration } => {
             moderation::ban(context, caller, user_id, duration).await
@@ -145,6 +161,13 @@ pub(crate) async fn dispatch(
             deletions,
         } => provisioning::apply_config(context, caller, toml, base_revision, deletions).await,
     }
+}
+
+/// Requête du protocole 5 que le serveur ne traite pas encore : réponses
+/// (T60), réactions et épinglés (T62), recherche (T64). Elle répond
+/// `invalid_state`, comme le dit « Ordre de livraison » de `PROTOCOL.md`.
+fn not_delivered_yet() -> ErrorCode {
+    ErrorCode::InvalidState
 }
 
 /// F42 : le premier qui saisit le jeton devient admin.

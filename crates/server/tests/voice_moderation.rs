@@ -178,6 +178,7 @@ async fn member_moved_into_a_reserved_channel_is_a_guest_until_leaving() {
         .request(ClientMessage::SendMessage {
             channel_id: reserved,
             body: text.clone(),
+            reply_to: None,
         })
         .await;
     assert_eq!(refused, Err(ErrorCode::Forbidden));
@@ -185,6 +186,7 @@ async fn member_moved_into_a_reserved_channel_is_a_guest_until_leaving() {
         .request(ClientMessage::SendMessage {
             channel_id: reserved,
             body: text,
+            reply_to: None,
         })
         .await
         .unwrap();
@@ -269,7 +271,7 @@ async fn removal_keeps_the_user_connected_and_members_are_refused() {
     let still = bob
         .request(ClientMessage::FetchHistory {
             channel_id: lobby,
-            before: None,
+            anchor: disvoice_protocol::HistoryAnchor::Latest,
         })
         .await;
     assert_eq!(still, Ok(()), "toujours connecté");

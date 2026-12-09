@@ -111,6 +111,7 @@ fn unread_never_counts_messages_before_arrival<S: Setup>(mut store: S) {
         count,
         mentions: 0,
         everyone_mentions: 0,
+        replies: 0,
     };
     assert_eq!(
         store.unread_counts(carol.id, carol.history_floor).unwrap(),

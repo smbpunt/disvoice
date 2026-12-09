@@ -101,6 +101,9 @@ async fn eight_clients_on_two_channels_pass_the_load_test() {
         "3",
     ];
     let stdout = loadtest(client.path(), &server, &options).await;
+    // T59 : les 8 clients se sont connectés en version 5 (le serveur refuse
+    // toute autre version, voir `crates/server/tests/handshake.rs`).
+    assert_eq!(disvoice_protocol::PROTOCOL_VERSION, 5);
     // 2 canaux de 4 : 3 locuteurs chacun, 150 trames mesurées par locuteur.
     assert!(stdout.contains("Clients : 8 dont 6 locuteurs"), "{stdout}");
     assert!(stdout.contains("0 mal attribuées"), "{stdout}");

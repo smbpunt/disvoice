@@ -1,8 +1,8 @@
 //! Catégories et canaux.
 
 use disvoice_protocol::{
-    Bitrate, CategoryInfo, CategoryName, ChannelAudience, ChannelInfo, ChannelKind, ChannelName,
-    HistoryMode, Position, SharePolicy,
+    Bitrate, CategoryInfo, CategoryName, ChannelAudience, ChannelFormatting, ChannelInfo,
+    ChannelKind, ChannelName, HistoryMode, Position, SharePolicy,
 };
 use rusqlite::{Connection, params};
 
@@ -75,6 +75,24 @@ pub(super) fn audience_from_sql(text: &str) -> Result<ChannelAudience, StoreErro
     }
 }
 
+/// Mise en forme telle qu'écrite dans la colonne `channels.formatting`.
+pub(super) fn formatting_to_sql(formatting: ChannelFormatting) -> &'static str {
+    match formatting {
+        ChannelFormatting::Enabled => "enabled",
+        ChannelFormatting::Disabled => "disabled",
+    }
+}
+
+fn formatting_from_sql(text: &str) -> Result<ChannelFormatting, StoreError> {
+    match text {
+        "enabled" => Ok(ChannelFormatting::Enabled),
+        "disabled" => Ok(ChannelFormatting::Disabled),
+        other => Err(StoreError::Corrupt(format!(
+            "mise en forme inconnue : {other}"
+        ))),
+    }
+}
+
 /// Droit de partager tel qu'écrit dans la colonne `channels.share`.
 fn share_to_sql(share: SharePolicy) -> &'static str {
     match share {
@@ -96,7 +114,7 @@ fn share_from_sql(text: &str) -> Result<SharePolicy, StoreError> {
 }
 
 /// Ligne lue dans `channels` : identifiant, catégorie, nom, type, débit,
-/// position, historique, accès, droit de partager.
+/// position, historique, accès, droit de partager, mise en forme.
 type ChannelRow = (
     i64,
     Option<i64>,
@@ -107,10 +125,11 @@ type ChannelRow = (
     String,
     String,
     String,
+    String,
 );
 
 fn channel_from_row(row: ChannelRow) -> Result<ChannelInfo, StoreError> {
-    let (id, category, name, kind, bitrate, position, history, audience, share) = row;
+    let (id, category, name, kind, bitrate, position, history, audience, share, formatting) = row;
     Ok(ChannelInfo {
         id: id_from_sql(id)?,
         category_id: category.map(id_from_sql).transpose()?,
@@ -119,6 +138,7 @@ fn channel_from_row(row: ChannelRow) -> Result<ChannelInfo, StoreError> {
         position: position_from_sql(position)?,
         history: history_from_sql(&history)?,
         audience: audience_from_sql(&audience)?,
+        formatting: formatting_from_sql(&formatting)?,
     })
 }
 
@@ -188,7 +208,7 @@ impl SqliteStore {
     fn channels(&self) -> Result<Vec<ChannelInfo>, StoreError> {
         let mut statement = self.connection.prepare(
             "SELECT c.id, c.category_id, c.name, c.kind, c.bitrate_kbps, c.position,
-                    c.history, c.audience, c.share
+                    c.history, c.audience, c.share, c.formatting
              FROM channels c LEFT JOIN categories k ON k.id = c.category_id
              ORDER BY k.position IS NOT NULL, k.position, k.id, c.position, c.id",
         )?;
@@ -203,6 +223,7 @@ impl SqliteStore {
                 row.get(6)?,
                 row.get(7)?,
                 row.get(8)?,
+                row.get(9)?,
             ))
         })?;
         rows.map(|row| channel_from_row(row?)).collect()

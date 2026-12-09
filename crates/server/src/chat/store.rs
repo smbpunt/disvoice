@@ -4,12 +4,12 @@
 //! antérieur à son arrivée n'existe pas pour lui (`NotFound`).
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, HISTORY_PAGE_SIZE, HistoryState, MentionSet, MessageBody, MessageId,
-    Nickname, Role, Timestamp, UnreadCount, UserId,
+    ChannelId, ChatMessage, MentionSet, MessageBody, MessageId, Nickname, Role, Timestamp,
+    UnreadCount, UserId,
 };
 
 use super::mentions::{Mentionable, resolve};
-use super::rules::{advance_read, page};
+use super::rules::advance_read;
 use crate::rights::{
     self, Action, ChannelPolicy, Denied, HistoryFloor, Viewer, authorize, authorize_on_message,
 };
@@ -32,6 +32,15 @@ pub(crate) trait MessageReader {
         &self,
         channel: ChannelId,
         before: Option<MessageId>,
+        floor: Option<HistoryFloor>,
+        limit: usize,
+    ) -> Result<Vec<ChatMessage>, StoreError>;
+    /// Au plus `limit` messages du canal postérieurs à `after` et à `floor`
+    /// (tous si `None`), du plus ancien au plus récent (F214).
+    fn messages_after(
+        &self,
+        channel: ChannelId,
+        after: MessageId,
         floor: Option<HistoryFloor>,
         limit: usize,
     ) -> Result<Vec<ChatMessage>, StoreError>;
@@ -128,7 +137,7 @@ pub(crate) struct Requester {
     pub(crate) viewer: Viewer,
 }
 
-fn require_policy<S: ChannelLookup>(
+pub(super) fn require_policy<S: ChannelLookup>(
     store: &S,
     channel: ChannelId,
 ) -> Result<ChannelPolicy, ChatError> {
@@ -140,7 +149,11 @@ fn require_message<S: MessageReader>(store: &S, id: MessageId) -> Result<ChatMes
 }
 
 /// Message que `viewer` peut lire (F55, F74) ; `NotFound` sinon.
-fn require_readable<S>(store: &S, viewer: Viewer, id: MessageId) -> Result<ChatMessage, ChatError>
+pub(super) fn require_readable<S>(
+    store: &S,
+    viewer: Viewer,
+    id: MessageId,
+) -> Result<ChatMessage, ChatError>
 where
     S: ChannelLookup + MessageReader,
 {
@@ -247,24 +260,6 @@ where
     )?;
     store.delete_message(id)?;
     Ok(message.channel_id)
-}
-
-/// Page d'historique de 50 messages au plus, antérieurs à `before` (F32) ;
-/// en « depuis l'arrivée », elle s'arrête au plancher de `viewer` (F54).
-pub(crate) fn history<S>(
-    store: &S,
-    viewer: Viewer,
-    channel: ChannelId,
-    before: Option<MessageId>,
-) -> Result<(Vec<ChatMessage>, HistoryState), ChatError>
-where
-    S: ChannelLookup + MessageReader,
-{
-    let policy = require_policy(store, channel)?;
-    authorize(viewer.role, rights::chat_action(viewer, channel, policy))?;
-    let floor = rights::readable_floor(viewer, policy);
-    let rows = store.messages_before(channel, before, floor, HISTORY_PAGE_SIZE + 1)?;
-    Ok(page(rows, HISTORY_PAGE_SIZE))
 }
 
 /// Marque le canal lu jusqu'à `message`, qui doit en faire partie et être

@@ -2,7 +2,7 @@
 
 Ce document décrit tout ce qui circule entre un client et un serveur Disvoice. Le code de référence est le crate `crates/protocol` : toute évolution du protocole se fait dans ce crate et dans ce fichier, dans le même changement.
 
-Version du protocole : **4** (`PROTOCOL_VERSION`, V1.3). Un client en version 3 reçoit `unsupported_version` : client et serveur se mettent à jour ensemble.
+Version du protocole : **5** (`PROTOCOL_VERSION`, V1.5, depuis T59). Un client en version 4 reçoit `unsupported_version` : client et serveur se mettent à jour ensemble. Les messages et types de la version 5 sont décrits dans « V1.5 — prévu (protocole 5) » jusqu'à T70, qui les fondra dans le corps du document ; « Ordre de livraison » dit ce que le serveur sert déjà.
 
 ## Transport
 
@@ -115,7 +115,7 @@ Règles :
 Client → serveur :
 
 ```json
-{"request_id": 1, "type": "auth", "protocol_version": 4,
+{"request_id": 1, "type": "auth", "protocol_version": 5,
  "public_key": "3d40…660c", "nickname": "alice", "password": null,
  "signature": "9a1f…0b02"}
 ```
@@ -125,7 +125,7 @@ Client → serveur :
 Serveur → client :
 
 ```json
-{"type": "hello", "protocol_version": 4, "server_name": "Chez nous",
+{"type": "hello", "protocol_version": 5, "server_name": "Chez nous",
  "access": "password_protected", "challenge": "5c0e…77aa"}
 
 {"type": "welcome", "user_id": 7, "role": "member", "server": <ServerSnapshot>}
@@ -477,6 +477,7 @@ Historique des versions :
 - **V1.2, T25** : relais de la session `screen` (pas de nouveau message) : `sdp_offer`, `sdp_answer` et `ice_candidate` avec `session: "screen"` ne répondent plus systématiquement `invalid_state` (voir « Session `screen` »).
 - **V1.2, T23** : version 3 ; types `MediaSession`, `ServerMute`, `SharePolicy`, `ShareSource`, `ShareAudio`, `ShareStopReason`, `VideoBitrate`, `MentionSet`, `ShareInfo` ; champs ajoutés à `ChannelKind` (`share`), `VoiceState` et `voice_joined` (`server_mute`), `ChatMessage` (`mentions`), `UnreadCount` (`mentions`), `ServerSnapshot` (`shares`, `share_max_bitrate`) ; champ `session` de la signalisation ; `server_mute`, `move_voice`, `remove_from_voice`, `set_channel_share`, `start_share`, `stop_share`, `watch_share`, `unwatch_share` ; `server_mute_changed`, `voice_moved`, `share_started`, `share_stopped`, `share_bitrate_changed` ; `share_limit_reached`.
 - **V1.3, T34** : version 4 ; types `SelfVoice`, `VoiceJoinReason`, `VoiceLeaveReason` ; champs ajoutés à `join_voice` (`self_voice`), `voice_joined` (`self_voice`, `reason`), `voice_left` (`reason`), `VoiceState` (`self_voice`), `UnreadCount` (`everyone_mentions` ; `mentions` ne compte plus `@tous`) ; `set_self_voice`, `self_voice_changed`.
+- **V1.5, T59** : version 5 ; tous les types et messages de « V1.5 — prévu (protocole 5) » sont dans `crates/protocol`. Le serveur sert l'historique ancré (`anchor`, `older`, `newer`, `reactions` toujours vide), les pages bornées par `MAX_PAGE_BYTES` et `set_channel_formatting` (avec le champ `formatting` du fichier) ; le reste répond `invalid_state` (voir « Ordre de livraison »). `client-core`, le bot, le MCP et la ligne de commande ne demandent que `latest` et `before`, et ignorent les nouveaux messages du serveur.
 
 Limites connues de la V1 :
 
@@ -519,7 +520,7 @@ Points tranchés par le prototype de relais (T19, voir « V1.2 — mesures des p
 
 ## V1.5 — prévu (protocole 5)
 
-Rien de cette section n'est encore dans le code : `PROTOCOL_VERSION` reste à 4 jusqu'à T59. Elle décrit la version **5**, pour F190 à F224. Un client en version 4 recevra `unsupported_version` : client et serveur se mettent à jour ensemble. T70 fondra cette section dans le corps du document.
+Cette section décrit la version **5**, pour F190 à F224. Depuis T59, `PROTOCOL_VERSION` vaut 5 et tous ses types et messages sont dans `crates/protocol` ; ce que le serveur sert déjà est dit dans « Ordre de livraison ». Un client en version 4 reçoit `unsupported_version` : client et serveur se mettent à jour ensemble. T70 fondra cette section dans le corps du document.
 
 Ce qui ne change pas : `MessageBody` reste le texte tel qu'écrit, 1 à 2 000 caractères. La mise en forme (F190, F191), les liens (F201) et les emojis d'un message ne sont pas des champs du protocole : ils se lisent dans le texte, par les fonctions de `crates/text`. Le serveur ne modifie jamais un texte.
 
@@ -661,7 +662,7 @@ Règles :
 
 ### Ordre de livraison
 
-- **T59** : version 5, tous les types et messages ci-dessus dans `crates/protocol` ; le serveur livre l'historique ancré, les pages bornées et la mise en forme d'un canal. En attendant la suite, `send_message` avec un `reply_to` non nul et les requêtes de réactions, d'épinglés et de recherche répondent `invalid_state` ; `reply` vaut `null`, `pin` `unpinned`, `replies` 0 et `reactions` est vide.
+- **T59** (livré) : version 5, tous les types et messages ci-dessus dans `crates/protocol` ; le serveur livre l'historique ancré, les pages bornées et la mise en forme d'un canal. En attendant la suite, `send_message` avec un `reply_to` non nul et les requêtes de réactions, d'épinglés et de recherche répondent `invalid_state` ; `reply` vaut `null`, `pin` `unpinned`, `replies` 0 et `reactions` est vide. Ces requêtes répondent `invalid_state` avant toute vérification de droits ou d'existence ; `MessageReaction`, `Reactor`, `Reply` disponible et les messages `reaction_changed`, `reaction_cleared`, `reactors`, `message_pinned`, `message_unpinned`, `pins` et `search_results` ne sont jamais envoyés.
 - **T60** : réponses, mentions hors du code.
 - **T62** : réactions, épinglés.
 - **T64** : recherche.

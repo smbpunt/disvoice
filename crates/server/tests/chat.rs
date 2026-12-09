@@ -106,7 +106,7 @@ async fn history_survives_restart_and_pages_by_fifty() {
     let mut before = None;
     loop {
         let page = connection.fetch_history(channel, before).await.unwrap();
-        sizes.push((page.messages.len(), page.state));
+        sizes.push((page.messages.len(), page.older));
         state.add_history(channel, &page);
         match page.next_before() {
             Some(oldest) => before = Some(oldest),
@@ -246,6 +246,7 @@ async fn unread_counts_are_kept_per_channel() {
         channel_id,
         count,
         everyone_mentions: 0,
+        replies: 0,
     };
     assert_eq!(
         bob.welcome().server.unread,

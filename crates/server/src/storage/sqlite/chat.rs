@@ -1,8 +1,8 @@
 //! Messages de chat, leurs mentions et les non-lus.
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, MentionSet, MentionedUsers, MessageBody, MessageId, Nickname, Role,
-    Timestamp, UnreadCount, UserId,
+    ChannelId, ChatMessage, MentionSet, MentionedUsers, MessageBody, MessageId, Nickname, PinState,
+    Role, Timestamp, UnreadCount, UserId,
 };
 use rusqlite::{OptionalExtension, Row, params};
 
@@ -79,6 +79,9 @@ fn message_from_row(row: MessageRow) -> Result<ChatMessage, StoreError> {
         created_at: Timestamp(row.created_at),
         edited_at: row.edited_at.map(Timestamp),
         mentions: mentions_from_sql(row.everyone, row.mentioned)?,
+        // Réponses (T60) et épingles (T62) pas encore livrées.
+        reply: None,
+        pin: PinState::Unpinned,
     })
 }
 
@@ -130,6 +133,25 @@ impl MessageReader for SqliteStore {
         let mut statement = self.connection.prepare(&sql)?;
         let channel = id_to_sql(channel)?;
         let rows = statement.query_map(params![channel, before, floor, limit], read_row)?;
+        rows.map(|row| message_from_row(row?)).collect()
+    }
+
+    fn messages_after(
+        &self,
+        channel: ChannelId,
+        after: MessageId,
+        floor: Option<HistoryFloor>,
+        limit: usize,
+    ) -> Result<Vec<ChatMessage>, StoreError> {
+        let sql = format!(
+            "{MESSAGE_COLUMNS} WHERE m.channel_id = ?1 AND m.id > ?2 AND m.id > ?3
+             ORDER BY m.id ASC LIMIT ?4"
+        );
+        let floor = floor_to_sql(floor.unwrap_or_default())?;
+        let limit = decode(i64::try_from(limit))?;
+        let mut statement = self.connection.prepare(&sql)?;
+        let (channel, after) = (id_to_sql(channel)?, id_to_sql(after)?);
+        let rows = statement.query_map(params![channel, after, floor, limit], read_row)?;
         rows.map(|row| message_from_row(row?)).collect()
     }
 }
@@ -286,6 +308,8 @@ impl ReadStateStore for SqliteStore {
                 count: decode(u64::try_from(count))?,
                 mentions: decode(u64::try_from(mentions))?,
                 everyone_mentions: decode(u64::try_from(everyone))?,
+                // Réponses comptées avec T60.
+                replies: 0,
             })
         })
         .collect()

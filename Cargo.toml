@@ -35,6 +35,10 @@ cpal = "0.18.2"
 deep_filter = { git = "https://github.com/Rikorose/DeepFilterNet", rev = "7b14b895fe7fc42cab72b4a4c1e49c982bd6404b", default-features = false, features = ["tract", "default-model"] }
 dirs = "7.0.0"
 ed25519-dalek = "3.0.0"
+# Table des emojis du protocole 5 (F205), épinglée exactement : client et
+# serveur valident `Emoji` contre la même table, et en changer demande une
+# nouvelle version du protocole.
+emojis = "=0.9.1"
 futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
 getrandom = "0.4.3"
 # `windows-manifest` : manifeste d'application embarqué dans l'exe Windows

@@ -59,6 +59,8 @@ type = "text"
 history = "since_join"   # ou "full"
 # Son accès.
 audience = "everyone"    # ou "admins"
+# Sa mise en forme.
+formatting = "enabled"   # ou "disabled"
 
 # La catégorie générale.
 [[categories]]

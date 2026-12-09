@@ -219,6 +219,15 @@ impl<P: LlmProvider> Bot<P> {
             | ServerMessage::VoiceTrack { .. }
             | ServerMessage::SpeakingChanged { .. }
             | ServerMessage::History { .. }
+            // Le bot ne lit que les messages, en texte brut : réactions,
+            // épingles et recherche ne le concernent pas.
+            | ServerMessage::ReactionChanged { .. }
+            | ServerMessage::ReactionCleared { .. }
+            | ServerMessage::Reactors { .. }
+            | ServerMessage::MessagePinned { .. }
+            | ServerMessage::MessageUnpinned { .. }
+            | ServerMessage::Pins { .. }
+            | ServerMessage::SearchResults { .. }
             | ServerMessage::Config { .. }
             | ServerMessage::ConfigPlan { .. }
             | ServerMessage::ConfigApplied { .. }

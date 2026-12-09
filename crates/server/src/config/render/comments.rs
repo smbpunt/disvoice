@@ -39,7 +39,8 @@ pub(crate) const HEADER: &str = "\
 #   seulement : \"everyone\", \"admins\" ou \"nobody\" ; absent :
 #   \"everyone\"), history (\"since_join\" ou \"full\" ; absent :
 #   \"since_join\"), audience (\"everyone\" ou \"admins\" ; absent :
-#   \"everyone\").
+#   \"everyone\"), formatting (\"enabled\" ou \"disabled\" ; absent :
+#   \"enabled\").
 #
 # Syntaxe TOML : « # » commence un commentaire, un texte s'écrit entre
 # guillemets, un nombre sans guillemets, une liste entre crochets.
@@ -92,3 +93,5 @@ pub(crate) const CHANNEL_HISTORY: &str = "« since_join » : chacun ne lit que l
      « full » : tout l'historique est lisible.";
 pub(crate) const CHANNEL_AUDIENCE: &str =
     "« everyone » : tout le monde ; « admins » : réservé aux admins, invisible aux membres.";
+pub(crate) const CHANNEL_FORMATTING: &str = "« enabled » : messages mis en forme (gras, code, spoiler…) ; « disabled » :\n\
+     texte brut, signes compris. Aucun message n'est modifié.";

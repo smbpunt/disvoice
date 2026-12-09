@@ -2,7 +2,7 @@
 //! en remontant (F32), envoi, modification et suppression (F30, F33, F34),
 //! marquage comme lu (F35).
 
-use disvoice_protocol::{ChannelId, ChannelKind, ClientMessage, MessageId, Role};
+use disvoice_protocol::{ChannelId, ChannelKind, ClientMessage, HistoryAnchor, MessageId, Role};
 
 use super::super::command::{Command, Purpose};
 use super::super::composer::Outgoing;
@@ -124,6 +124,7 @@ impl AppModel {
                 ClientMessage::SendMessage {
                     channel_id: channel,
                     body: body.clone(),
+                    reply_to: None,
                 },
                 Purpose::Send(body),
             ),
@@ -226,13 +227,15 @@ impl AppModel {
     }
 }
 
-/// Demande la page d'historique antérieure au plus ancien message chargé.
+/// Demande la page d'historique antérieure au plus ancien message chargé
+/// (ancres `latest` et `before` seulement, comme en V1.4 : le saut est T65).
 fn fetch(server: ServerId, channel: ChannelId, state: &ServerState) -> Command {
+    let anchor = HistoryAnchor::older_than(state.oldest_loaded(channel));
     Command::Request {
         server,
         message: ClientMessage::FetchHistory {
             channel_id: channel,
-            before: state.oldest_loaded(channel),
+            anchor,
         },
         purpose: Purpose::History(channel),
     }

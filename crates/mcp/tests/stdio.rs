@@ -8,7 +8,7 @@ use std::process::{Output, Stdio};
 use std::time::Duration;
 
 use disvoice_client_core::{Identity, KnownServers, ServerAddress};
-use disvoice_protocol::PublicKey;
+use disvoice_protocol::{PROTOCOL_VERSION, PublicKey};
 use disvoice_server::{Config, RunningServer, ServerOptions, start};
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -154,6 +154,36 @@ impl Mcp {
         let text = result["content"][0]["text"].as_str().unwrap().to_owned();
         (result["isError"] == json!(true), text)
     }
+}
+
+/// T59 : le MCP parle la version 5 du protocole. Le serveur refuse toute
+/// autre version (`unsupported_version`, `crates/server/tests/handshake.rs`) :
+/// une session admin ouverte par le MCP prouve la poignée de main en 5.
+#[tokio::test]
+async fn serve_connects_in_protocol_version_five() {
+    assert_eq!(PROTOCOL_VERSION, 5);
+    let dir = tempfile::tempdir().unwrap();
+    let (identity, _) = Identity::load_or_create(dir.path()).unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let server = server(&data, Some(identity.public_key())).await;
+    assert!(init(dir.path(), &server).await.status.success());
+    let mut mcp = Mcp::spawn(dir.path(), &server);
+    let client = json!({ "name": "test", "version": "1.0" });
+    let params =
+        json!({ "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": client });
+    mcp.request(1, "initialize", params).await;
+    mcp.send(json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }))
+        .await;
+    let (refused, users) = mcp.call(2, "list_users", json!({})).await;
+    assert!(!refused, "{users}");
+    assert!(
+        users.contains("disvoice-mcp (admin, cette session)"),
+        "{users}"
+    );
+    drop(mcp.stdin);
+    let status = tokio::time::timeout(WAIT, mcp.child.wait()).await.unwrap();
+    assert!(status.unwrap().success());
+    server.shutdown().await;
 }
 
 /// F85, F87, F89, F90 : initialisation, liste des outils et appels par les

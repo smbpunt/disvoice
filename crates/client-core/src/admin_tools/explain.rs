@@ -69,7 +69,9 @@ fn rejection(tool: ToolName, code: &ErrorCode, public_key: PublicKey) -> String 
         | ErrorCode::TooManyAttempts { .. }
         | ErrorCode::HandshakeTimeout
         | ErrorCode::InvalidAdminToken
-        | ErrorCode::ShareLimitReached => format!("refus inattendu du serveur ({code:?})."),
+        | ErrorCode::ShareLimitReached
+        | ErrorCode::ReactionLimitReached
+        | ErrorCode::PinLimitReached => format!("refus inattendu du serveur ({code:?})."),
     }
 }
 
@@ -175,6 +177,8 @@ fn connection_refused(code: &ErrorCode) -> String {
         | ErrorCode::DeletionsNotAllowed
         | ErrorCode::ConfigTooLarge
         | ErrorCode::ShareLimitReached
+        | ErrorCode::ReactionLimitReached
+        | ErrorCode::PinLimitReached
         | ErrorCode::Internal => format!("le serveur refuse la connexion ({code:?})."),
     }
 }

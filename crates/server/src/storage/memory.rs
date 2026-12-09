@@ -90,6 +90,7 @@ impl MemoryStore {
                 position: Position(index as u32),
                 history: HistoryMode::default(),
                 audience: ChannelAudience::default(),
+                formatting: disvoice_protocol::ChannelFormatting::Enabled,
             });
         }
         Ok(())

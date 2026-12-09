@@ -130,6 +130,7 @@ mod tests {
             position: Position(0),
             history: HistoryMode::SinceJoin,
             audience,
+            formatting: disvoice_protocol::ChannelFormatting::Enabled,
         };
         let channels = [ChannelId::new(1).unwrap(), ChannelId::new(2).unwrap()];
         ServerView {
@@ -170,6 +171,7 @@ mod tests {
                     count: 1,
                     mentions: 0,
                     everyone_mentions: 0,
+                    replies: 0,
                 })
                 .to_vec(),
         }
@@ -193,6 +195,7 @@ mod tests {
                 count: 1,
                 mentions: 0,
                 everyone_mentions: 0,
+                replies: 0,
             }]
         );
         let admin = snapshot(viewer(Role::Admin), view());

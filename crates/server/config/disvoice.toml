@@ -134,6 +134,9 @@ audio_port = 7444
 #                (absent : "since_join")
 #   audience     "everyone" : tout le monde ; "admins" : réservé aux admins,
 #                invisible aux membres (absent : "everyone")
+#   formatting   "enabled" : messages mis en forme (gras, code, spoiler…) ;
+#                "disabled" : texte brut, signes compris ; aucun message
+#                n'est modifié (absent : "enabled")
 
 # Canal hors catégorie : un canal texte d'accueil.
 [[channels]]

@@ -55,6 +55,7 @@ fn with_second_voice_channel(harness: &mut Harness) {
         position: Position(1),
         history: disvoice_protocol::HistoryMode::default(),
         audience: disvoice_protocol::ChannelAudience::default(),
+        formatting: disvoice_protocol::ChannelFormatting::Enabled,
     });
     harness.message(
         SERVER,

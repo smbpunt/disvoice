@@ -5,8 +5,8 @@ use std::collections::HashSet;
 use std::hash::Hash;
 
 use disvoice_protocol::{
-    BanExpiry, Bitrate, CategoryId, CategoryName, ChannelAudience, ChannelId, ChannelKind,
-    ChannelName, HistoryMode, PublicKey, ServerName, VideoBitrate,
+    BanExpiry, Bitrate, CategoryId, CategoryName, ChannelAudience, ChannelFormatting, ChannelId,
+    ChannelKind, ChannelName, HistoryMode, PublicKey, ServerName, VideoBitrate,
 };
 
 use super::{MaxUsers, NetworkConfig};
@@ -45,6 +45,8 @@ pub(crate) struct ChannelSettings {
     pub(crate) history: HistoryMode,
     /// Tous, ou réservé aux admins.
     pub(crate) audience: ChannelAudience,
+    /// Texte mis en forme ou brut (F199).
+    pub(crate) formatting: ChannelFormatting,
 }
 
 /// Canal du document.

@@ -1,7 +1,8 @@
 //! Messages, mentions et non-lus en mémoire.
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, MentionSet, MessageBody, MessageId, Timestamp, UnreadCount, UserId,
+    ChannelId, ChatMessage, MentionSet, MessageBody, MessageId, PinState, Timestamp, UnreadCount,
+    UserId,
 };
 
 use super::MemoryStore;
@@ -49,6 +50,8 @@ impl MemoryStore {
             created_at: stored.created_at,
             edited_at: stored.edited_at,
             mentions: stored.mentions.clone(),
+            reply: None,
+            pin: PinState::Unpinned,
         })
     }
 }
@@ -85,6 +88,22 @@ impl MessageReader for MemoryStore {
             .rev()
             .filter(|message| message.channel_id == channel)
             .filter(|message| before.is_none_or(|before| message.id < before))
+            .filter(|message| floor.is_none_or(|floor| floor.admits(message.id)))
+            .take(limit)
+            .map(|message| self.display(message))
+            .collect()
+    }
+
+    fn messages_after(
+        &self,
+        channel: ChannelId,
+        after: MessageId,
+        floor: Option<HistoryFloor>,
+        limit: usize,
+    ) -> Result<Vec<ChatMessage>, StoreError> {
+        self.messages
+            .iter()
+            .filter(|message| message.channel_id == channel && message.id > after)
             .filter(|message| floor.is_none_or(|floor| floor.admits(message.id)))
             .take(limit)
             .map(|message| self.display(message))
@@ -197,6 +216,7 @@ impl ReadStateStore for MemoryStore {
                     count: 1,
                     mentions: mention,
                     everyone_mentions: everyone,
+                    replies: 0,
                 }),
             }
         }

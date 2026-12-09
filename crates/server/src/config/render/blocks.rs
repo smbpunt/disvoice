@@ -153,7 +153,8 @@ pub(crate) fn channel_table(channel: &ChannelEntry, style: Style, header: &str) 
     table
 }
 
-/// Écrit type, débit, droit de partager, historique et accès d'un canal.
+/// Écrit type, débit, droit de partager, historique, accès et mise en
+/// forme d'un canal.
 pub(crate) fn apply_channel_settings(table: &mut Table, settings: &ChannelSettings, style: Style) {
     let kind = Value::from(word::channel_type_word(settings.kind.channel_type()));
     set_field(table, word::TYPE, kind, comments::CHANNEL_TYPE, style);
@@ -183,6 +184,14 @@ pub(crate) fn apply_channel_settings(table: &mut Table, settings: &ChannelSettin
         word::AUDIENCE,
         audience,
         comments::CHANNEL_AUDIENCE,
+        style,
+    );
+    let formatting = Value::from(word::formatting_word(settings.formatting));
+    set_field(
+        table,
+        word::FORMATTING,
+        formatting,
+        comments::CHANNEL_FORMATTING,
         style,
     );
 }

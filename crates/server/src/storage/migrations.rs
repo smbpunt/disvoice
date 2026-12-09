@@ -12,6 +12,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0002_channel_policies.sql"),
     include_str!("../../migrations/0003_keys_and_settings.sql"),
     include_str!("../../migrations/0004_voice_and_mentions.sql"),
+    include_str!("../../migrations/0005_channel_formatting.sql"),
 ];
 
 /// Applique les migrations manquantes, chacune dans sa transaction.
@@ -41,6 +42,9 @@ pub(crate) fn latest_version() -> i64 {
 
 #[cfg(test)]
 mod tests_0004;
+
+#[cfg(test)]
+mod tests_0005;
 
 #[cfg(test)]
 mod tests {

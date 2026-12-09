@@ -19,18 +19,23 @@ pub use error::{ErrorCode, ValidationError};
 pub use messages::client::{ClientFrame, ClientMessage};
 pub use messages::server::ServerMessage;
 pub use types::binary::{AdminToken, Challenge, ConfigRevision, PublicKey, Signature};
+pub use types::chat::{
+    HistoryAnchor, MessageReaction, OwnReaction, PinState, ReactionChange, ReactionCount, Reactor,
+    Reply, SearchScope,
+};
 pub use types::config::{
     ChangeAction, ChangeSummary, ChangeSummaryRule, ConfigChange, ConfigText, DeletionPolicy,
 };
+pub use types::emoji::Emoji;
 pub use types::ids::{
     CategoryId, CategoryMarker, ChannelId, ChannelMarker, Id, MessageId, MessageMarker, UserId,
     UserMarker,
 };
 pub use types::mention::{MentionSet, MentionedUsers};
 pub use types::model::{
-    CategoryInfo, ChannelAudience, ChannelInfo, ChannelKind, ChannelType, ChatMessage,
-    DisconnectReason, HistoryMode, HistoryState, OnlineUser, Role, ServerAccess, ServerSnapshot,
-    SpeakingState, UnreadCount, VoiceState,
+    CategoryInfo, ChannelAudience, ChannelFormatting, ChannelInfo, ChannelKind, ChannelType,
+    ChatMessage, DisconnectReason, HistoryMode, HistoryState, OnlineUser, Role, ServerAccess,
+    ServerSnapshot, SpeakingState, UnreadCount, VoiceState,
 };
 pub use types::share::{
     ShareAudio, ShareInfo, SharePolicy, ShareSource, ShareStopReason, VideoBitrate,
@@ -38,7 +43,8 @@ pub use types::share::{
 pub use types::text::{
     BoundedText, CategoryName, ChannelName, Edges, IceCandidateLine, IceCandidateRule, Lines,
     MediaId, MediaIdRule, MessageBody, MessageBodyRule, NameRule, Nickname, NicknameKey,
-    NicknameRule, PasswordRule, SdpRule, ServerName, ServerPassword, SessionDescription, TextRule,
+    NicknameRule, PasswordRule, SdpRule, SearchQuery, SearchQueryRule, ServerName, ServerPassword,
+    SessionDescription, TextRule,
 };
 pub use types::values::{
     BanDuration, BanExpiry, BanSeconds, Bitrate, Position, RequestId, Timestamp,

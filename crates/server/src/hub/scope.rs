@@ -130,6 +130,7 @@ mod tests {
             position: Position(0),
             history,
             audience,
+            formatting: disvoice_protocol::ChannelFormatting::Enabled,
         }
     }
 

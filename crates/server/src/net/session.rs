@@ -96,6 +96,7 @@ fn touches_config(message: &ClientMessage) -> bool {
         | ClientMessage::SetChannelHistory { .. }
         | ClientMessage::SetChannelAudience { .. }
         | ClientMessage::SetChannelShare { .. }
+        | ClientMessage::SetChannelFormatting { .. }
         | ClientMessage::Ban { .. }
         | ClientMessage::Unban { .. }
         | ClientMessage::SetRole { .. }
@@ -128,7 +129,15 @@ fn touches_config(message: &ClientMessage) -> bool {
         | ClientMessage::EditMessage { .. }
         | ClientMessage::DeleteMessage { .. }
         | ClientMessage::FetchHistory { .. }
-        | ClientMessage::MarkRead { .. } => false,
+        | ClientMessage::MarkRead { .. }
+        | ClientMessage::AddReaction { .. }
+        | ClientMessage::RemoveReaction { .. }
+        | ClientMessage::ClearReaction { .. }
+        | ClientMessage::FetchReactors { .. }
+        | ClientMessage::PinMessage { .. }
+        | ClientMessage::UnpinMessage { .. }
+        | ClientMessage::FetchPins { .. }
+        | ClientMessage::SearchMessages { .. } => false,
     }
 }
 
@@ -255,6 +264,7 @@ mod tests {
             ClientMessage::SendMessage {
                 channel_id,
                 body: MessageBody::new("bonjour").unwrap(),
+                reply_to: None,
             },
         ];
         assert!(!silent.iter().any(touches_config));

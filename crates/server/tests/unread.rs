@@ -57,6 +57,7 @@ async fn a_newcomer_has_no_unread_whatever_the_setting() {
         channel_id,
         count: 1,
         everyone_mentions: 0,
+        replies: 0,
     };
     assert_eq!(
         bob.welcome().server.unread,
@@ -95,6 +96,7 @@ async fn personal_and_everyone_mentions_are_counted_apart() {
         count: 4,
         mentions: 1,
         everyone_mentions: 2,
+        replies: 0,
     };
     let mut bob = bob_client
         .connect(server.local_addr(), "bob", None)

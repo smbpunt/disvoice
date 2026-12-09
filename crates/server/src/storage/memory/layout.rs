@@ -79,6 +79,7 @@ impl ChannelWriter for MemoryStore {
             position: draft.position,
             history: draft.history,
             audience: draft.audience,
+            formatting: draft.formatting,
         });
         self.sort_layout();
         Ok(id)

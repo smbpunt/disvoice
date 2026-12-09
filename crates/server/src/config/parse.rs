@@ -4,8 +4,8 @@
 use std::ops::Range;
 
 use disvoice_protocol::{
-    Bitrate, ChannelAudience, ChannelKind, ChannelType, HistoryMode, PublicKey, ServerName,
-    SharePolicy, VideoBitrate,
+    Bitrate, ChannelAudience, ChannelFormatting, ChannelKind, ChannelType, HistoryMode, PublicKey,
+    ServerName, SharePolicy, VideoBitrate,
 };
 use toml_edit::{Document, Table};
 
@@ -254,6 +254,7 @@ fn channel(fields: &Fields, default_bitrate: Bitrate) -> Result<ChannelEntry, Pa
     };
     let history = fields.optional(word::HISTORY, convert::<HistoryMode>)?;
     let audience = fields.optional(word::AUDIENCE, convert::<ChannelAudience>)?;
+    let formatting = fields.optional(word::FORMATTING, convert::<ChannelFormatting>)?;
     Ok(ChannelEntry {
         id: fields.optional(word::ID, convert)?,
         name: fields.required(word::NAME, convert)?,
@@ -261,6 +262,7 @@ fn channel(fields: &Fields, default_bitrate: Bitrate) -> Result<ChannelEntry, Pa
             kind,
             history: history.unwrap_or_default(),
             audience: audience.unwrap_or_default(),
+            formatting: formatting.unwrap_or_default(),
         },
     })
 }

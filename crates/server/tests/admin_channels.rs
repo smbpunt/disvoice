@@ -225,6 +225,7 @@ async fn a_member_receives_nothing_from_a_reserved_channel() {
         channel_id: secret,
         count: 1,
         everyone_mentions: 0,
+        replies: 0,
     };
     assert!(server.unread.contains(&unread), "{:?}", server.unread);
     setup.server.shutdown().await;
@@ -265,6 +266,7 @@ async fn promotion_and_demotion_are_followed_at_runtime() {
         channel_id: setup.secret,
         count: 1,
         everyone_mentions: 0,
+        replies: 0,
     };
     assert!(server.unread.contains(&unread), "{:?}", server.unread);
     assert_eq!(ask(&mut member, join(setup.coulisses)).await.0, Ok(()));
@@ -359,6 +361,7 @@ async fn a_channel_made_reserved_then_public_at_runtime() {
         channel_id: public,
         count: 2,
         everyone_mentions: 0,
+        replies: 0,
     };
     assert!(server.unread.contains(&unread), "{:?}", server.unread);
     let page = alice.fetch_history(public, None).await.unwrap();

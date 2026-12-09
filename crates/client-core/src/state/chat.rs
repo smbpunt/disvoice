@@ -134,11 +134,11 @@ impl ChannelChat {
     }
 
     /// Page d'historique plus ancienne : n'ajoute aucun non-lu.
-    pub(crate) fn add_page(&mut self, messages: &[ChatMessage], state: HistoryState) {
+    pub(crate) fn add_page(&mut self, messages: &[ChatMessage], older: HistoryState) {
         for message in messages {
             self.messages.insert(message.id, message.clone());
         }
-        self.complete = state == HistoryState::Complete;
+        self.complete = older == HistoryState::Complete;
     }
 
     /// Lu jusqu'à `up_to` : les non-lus d'avant la session, plus anciens que
@@ -176,6 +176,8 @@ mod tests {
             created_at: Timestamp(0),
             edited_at: None,
             mentions: disvoice_protocol::MentionSet::none(),
+            pin: disvoice_protocol::PinState::Unpinned,
+            reply: None,
         }
     }
 
@@ -190,6 +192,7 @@ mod tests {
             count: 2,
             mentions: 0,
             everyone_mentions: 0,
+            replies: 0,
         });
         chat.created(message(10, 2), me());
         chat.created(message(11, 1), me());
@@ -213,6 +216,7 @@ mod tests {
             count: 3,
             mentions: 2,
             everyone_mentions: 1,
+            replies: 0,
         });
         assert_eq!(
             chat.last_mention(),

@@ -87,6 +87,7 @@ fn channel_entry(channel: &ChannelInfo) -> ChannelEntry {
             kind: channel.kind,
             history: channel.history,
             audience: channel.audience,
+            formatting: channel.formatting,
         },
     }
 }
@@ -125,6 +126,7 @@ mod tests {
             position: Position(position),
             history: HistoryMode::Full,
             audience: ChannelAudience::Admins,
+            formatting: disvoice_protocol::ChannelFormatting::Enabled,
         }
     }
 
