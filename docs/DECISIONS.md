@@ -760,3 +760,12 @@ Choix faits par les tâches là où la spec ne dit rien. **Tous sont à valider 
 - **Requêtes pas encore livrées** : `invalid_state`, avant toute vérification de droit ou d'existence.
 - **`SearchQuery`** : blancs acceptés au bord, pas une requête faite seulement de blancs.
 - **À retenir pour T62** : l'enveloppe d'une page ne compte pas encore les réactions ; elles entrent dans le budget de 48 Kio quand elles sont servies.
+
+**T60 — réponses côté serveur** (09/12/2026) :
+
+- **Mesures** : image Docker 18,4 Mo (18 396 017 octets, `docker image inspect`), avec `emojis` et `disvoice-text`. `unicode-normalization` pèse 133,5 Kio (136 720 octets, +0,77 %) dans `disvoice-server` en release une fois le pliage appelé ; rien tant que le serveur n'appelle que `code_ranges`.
+- **`reply_to` sans clé étrangère** : la réponse garde l'identifiant du message cité supprimé (jamais réutilisé) et le reçoit `unavailable`. `replies` est calculé à la lecture, d'où la remise à zéro après la suppression du message cité.
+- **Priorité des compteurs** : une réponse qui me mentionne compte comme mention, une réponse avec `@tous` comme `@tous`, sinon comme réponse. Une réponse modifiée pour y ajouter mon pseudo passe donc de `replies` à `mentions`.
+- **« L'auteur cité ne lit plus le canal »** : repose sur le filtre des non-lus par canal lisible, déjà en place.
+- **Limite connue** (écrite dans [PROTOCOL.md](PROTOCOL.md)) : si le message cité est supprimé entre la lecture et la diffusion d'une réponse, `message_deleted` peut arriver avant un `message_created` qui porte encore le texte cité. Seuls des lecteurs qui pouvaient le lire le reçoivent ; le texte disparaît au rechargement.
+- **Le trait `Atomic`** de `provisioning` sert aussi au chat. Le déplacer dans `storage` est hors de la fiche ; non fait.

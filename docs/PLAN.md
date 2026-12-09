@@ -40,7 +40,7 @@ La V1.4 reste en attente des essais à la main de Bastien (section suivante) : l
 
 ### Reprise — état au 09/12/2026
 
-Étapes 37 et 38 terminées : T56 à T59 sont faits et sur `main` (prototypes sur `proto/v1.5`, non fusionnée). Étape 39 lancée : T60 (serveur : réponses, mentions hors du code) et T61 (client : affichage de la mise en forme), un worktree chacun (`v1.5/t60`, `v1.5/t61`). Rien d'autre n'est commencé.
+Étapes 37 et 38 terminées, et T60 (étape 39) : T56 à T60 sont faits et sur `main` (prototypes sur `proto/v1.5`, non fusionnée). T61 (client : affichage de la mise en forme) est en correction après relecture sur `v1.5/t61`, pas encore fusionné. T62 (serveur : réactions et épinglés) est lancé sur `v1.5/t62` ; T63 attend T61.
 
 ### Architecture V1.5
 
@@ -115,13 +115,6 @@ Ceux de la V1.2, de la V1.3 et de la V1.4 s'appliquent, avec `SPEC-V1.5.md` comm
 T56 et T57 sont faits : voir [HISTORIQUE.md](HISTORIQUE.md).
 
 ### Étape 39 — Réponses côté serveur, affichage côté client (2 agents)
-
-- [ ] **T60** — Serveur : réponses et mentions hors du code. F198, F211 à F213, F215 (côté serveur).
-  - **Fichiers** : `crates/server/` : migration `0006`, `chat/` (dont `chat/mentions.rs` et un module `chat/replies/`), `rights.rs`, `hub/` ; `docs/PROTOCOL.md` (état d'implémentation).
-  - **Contenu** : `send_message.reply_to` ; `ChatMessage.reply` avec la variante choisie pour chaque lecteur, dans les diffusions et dans `history` ; `UnreadCount.replies` ; mentions résolues hors des plages de `text::code_ranges`. Poids de `unicode-normalization` dans le binaire du serveur et taille de l'image Docker (avec `emojis`) relevés dans [DECISIONS.md](DECISIONS.md).
-  - **Tests** (vrai serveur) : réponse à un message d'un autre canal, supprimé, sous le plancher (`not_found`) ; message cité supprimé puis rechargé (`unavailable`) ; lecteur arrivé après le message cité en « depuis l'arrivée » (`unavailable`, en direct et à l'historique, alors qu'un autre lecteur le reçoit `available`) ; `replies` compté, pas pour soi, pas en double avec une mention, retrouvé hors ligne, pas pour un auteur qui ne peut plus lire le canal, remis à zéro quand le message cité est supprimé ; réponse modifiée ; `@pseudo` et `@tous` dans du code, en ligne et en bloc, à l'envoi et à la modification, dans un canal avec et sans mise en forme.
-  - **Refusé si** : le texte ou l'auteur d'un message cité atteint un lecteur qui ne peut pas le lire ; la variante est choisie ailleurs que par une fonction pure de `rights.rs` ; l'image Docker non mesurée.
-  - **Dépend de** : T58, T59.
 
 - [ ] **T61** — Client : affichage de la mise en forme, liens, spoilers, option du canal. F190 à F194, F198 à F202 (côté client).
   - **Fichiers** : `client-core/src/app/view/` (morceaux d'un message), `app/model/chat.rs`, `app/model/mentions.rs`, `app/panels/admin.rs` (réglage du canal), `app/intent/admin.rs`, `i18n/mod.rs`, `i18n/formatting.rs` et ses catalogues ; `crates/client/src/views/message.rs`, `views/rich_text.rs` (nouveau), `views/admin_lists.rs`, `fonts.rs`, `assets/fonts/` (Geist Mono et sa licence), thème (fond du code, fond du spoiler, couleur du lien).
