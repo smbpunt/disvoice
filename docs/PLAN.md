@@ -38,9 +38,9 @@ Identité visuelle, navigation et traduction. Choix fonctionnels arrêtés : `SP
 
 ### Reprise — état au 09/12/2026
 
-V1.4 terminée côté code : T43 à T54 sont cochées et sur `main`, version `0.4.0-beta.1` (détail dans [HISTORIQUE.md](HISTORIQUE.md), recette dans [RECETTE.md](RECETTE.md)). T54 a corrigé les six écarts relevés par Bastien ([ESSAIS.md](ESSAIS.md) § 8, « Retours de la séance », R1 à R6). Aucune tâche en cours, aucune tâche bloquée.
+V1.4 terminée côté code : T43 à T54 sont cochées et sur `main`, version `0.4.0-beta.1` (détail dans [HISTORIQUE.md](HISTORIQUE.md), recette dans [RECETTE.md](RECETTE.md)). T54 a corrigé les six écarts relevés par Bastien ([ESSAIS.md](ESSAIS.md) § 8, « Retours de la séance », R1 à R6). Un septième écart (R7 : pas de retour à l'appel depuis le chat d'un salon vocal) est à faire : **T55** (étape 36, ci-dessous). Aucune tâche en cours, aucune tâche bloquée.
 
-**Reste à Bastien** : revoir R1 à R6 à l'écran (« Revu après T54 » dans [ESSAIS.md](ESSAIS.md) § 8, avec les points non vérifiés à l'écran listés juste dessous) ; le reste de la séance d'essais à la main (déroulé en tête du § 8, mesures du client « non mesuré ») ; les « Choix à valider (V1.4) » à la fin du même § 8 ; le tag `v0.4.0-beta.1`, qui publie les binaires (la version ne change pas).
+**Reste à Bastien** : revoir R1 à R6 à l'écran (« Revu après T54 », et R7 après T55 dans [ESSAIS.md](ESSAIS.md) § 8, avec les points non vérifiés à l'écran listés juste dessous) ; le reste de la séance d'essais à la main (déroulé en tête du § 8, mesures du client « non mesuré ») ; les « Choix à valider (V1.4) » à la fin du même § 8 ; le tag `v0.4.0-beta.1`, qui publie les binaires (la version ne change pas).
 
 ### Architecture V1.4
 
@@ -83,6 +83,16 @@ Les mesures sont prises sous macOS par l'agent. La ressemblance avec la maquette
 | 33 | T52 — partage dans la vue d'appel | — |
 | 34 | T53 — recette V1.4 et version 0.4.0-beta.1 | — |
 | 35 | T54 — corrections après les essais (R1 à R6) | — |
+| 36 | T55 — retour à l'appel depuis le chat d'un salon vocal (R7) | — |
+
+### Étape 36 — Retour à l'appel depuis le chat (1 agent)
+
+- [ ] **T55** — R7 de [ESSAIS.md](ESSAIS.md) § 8, « Retours de la séance » : un bouton « Revenir à l'appel » dans l'en-tête du chat d'un salon vocal.
+  - **Fichiers** : `client-core` : `view/chat.rs` et `view/server_types.rs` (`ChatView` dit si le chat affiché est celui du salon vocal où l'on est), `i18n` (le texte existe : `VoiceLabel::BackToCall`) ; `crates/client` : `views/chat.rs` (en-tête), `views/controls.rs` si un composant de bouton sert.
+  - **Contenu** : le bouton n'apparaît que si le chat affiché est celui du salon vocal où l'on est (appel en cours ou en cours de connexion) ; il envoie `Intent::OpenCall`, comme le texte de la barre d'appel (`call_bar.rs`). Un chat de salon texte, ou d'un salon vocal où l'on n'est pas, n'a pas de bouton. Style du bouton : celui des boutons de l'en-tête de la vue d'appel (T54), dans le thème. La règle « le chat cache l'appel sans le couper » (F184) ne change pas.
+  - **Sortie** : tests purs : `ChatView` marque « dans l'appel » seulement pour le salon vocal où l'on est (salon texte, autre salon vocal, aucun appel, appel d'un autre serveur) ; l'intent ramène à `CenterView::Call` et le chat n'est pas marqué lu pendant l'appel. Capture du chat d'un salon vocal en clair et en sombre sous macOS, ou « non vérifié à l'écran ».
+  - **Refusé si** : une couleur ou une taille écrite dans une vue ; un texte hors des catalogues ; un changement dans `crates/protocol`, `crates/server`, la chaîne audio ou vidéo ; un bouton sur un chat où l'on n'est pas dans l'appel ; la logique « dans l'appel » décidée dans `crates/client`.
+  - **Dépend de** : T54.
 
 Les règles des étapes à deux agents s'appliquent : un worktree par agent (branche `v1.4/tNN`), seuls `Cargo.toml` (racine) et `Cargo.lock` peuvent se croiser, et le chef d'orchestre fusionne le second après le premier. Étape 31 : T49 et T50 ajoutent chacun des intents et un écran ; `intent.rs`, `model/mod.rs` et `views/main_area.rs` se croisent sur quelques lignes.
 
