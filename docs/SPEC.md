@@ -545,6 +545,7 @@ Corrections demandées par Bastien après les premiers essais de la V1.5 (versio
   Dans un champ masqué (mot de passe), le champ entier compte pour un seul mot.
 - **F226** — Les actions d'un message ne sont plus des liens texte. Au survol, une barre d'icônes flotte en haut à droite du message, par-dessus son coin, sans déplacer le texte : « Réagir », « Répondre », « Modifier », puis « … » ; chaque icône a son infobulle. Un clic droit sur le message, ou « … », ouvre un menu de toutes les actions permises, icône et texte : « Réagir », « Répondre », « Modifier », « Épingler » ou « Désépingler », « Copier le texte », puis « Supprimer » à part, en rouge. Le menu se ferme par un choix, un clic à côté ou Échap. Les droits ne changent pas (F33, F34, F206, F211, F217) : une action interdite n'apparaît ni dans la barre ni dans le menu.
 - **F227** — « Copier le texte » copie dans le presse-papiers le texte du message tel qu'il a été écrit, signes de mise en forme compris. Tout lecteur du message a cette action.
+- **F228** — La fenêtre principale n'a plus de barre de titre native : sa rangée du haut, dessinée par le client, en tient lieu sur tous les écrans. On déplace la fenêtre en la glissant, un double-clic l'agrandit. Les boutons de la fenêtre s'y fondent : ceux du système à gauche sous macOS ; réduire, agrandir et fermer à droite sous Windows. Dans un serveur, cette rangée porte la barre de recherche (F220). Les fenêtres du partage d'écran gardent leur barre native.
 
 ### Rôles (ajouts V1.5)
 
