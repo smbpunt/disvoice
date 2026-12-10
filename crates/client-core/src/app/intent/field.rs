@@ -4,6 +4,7 @@ use disvoice_protocol::{
     ADMIN_TOKEN_BYTES, MAX_MESSAGE_CHARS, MAX_NAME_CHARS, MAX_PASSWORD_CHARS, MAX_SEARCH_CHARS,
 };
 
+use super::super::TextField;
 use super::super::library::MAX_FOLDER_NAME_CHARS;
 
 /// Champ de saisie de l'application.
@@ -107,6 +108,16 @@ impl Field {
             | Field::FolderName
             | Field::EmojiSearch
             | Field::Search => false,
+        }
+    }
+
+    /// Contenu vide de ce champ, avec sa limite et ses lignes : celui que
+    /// l'interface édite.
+    pub fn empty_text(self) -> TextField {
+        if self.multiline() {
+            TextField::multiline(self.max_chars())
+        } else {
+            TextField::new(self.max_chars())
         }
     }
 

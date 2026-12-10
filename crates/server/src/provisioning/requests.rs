@@ -90,7 +90,7 @@ pub(crate) async fn apply_config(
     effects::publish(context, outcome.effects, revision).await
 }
 
-/// Réponse au seul demandeur, avant son `ack`.
+/// Réponse au seul demandeur, juste après son `ack`.
 async fn reply(context: &Context, caller: Caller, message: ServerMessage) -> Result<(), ErrorCode> {
     context
         .hub

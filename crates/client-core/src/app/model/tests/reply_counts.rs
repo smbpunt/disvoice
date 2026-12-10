@@ -12,7 +12,7 @@ use super::home::{busy, figures, home, set_unread, unread};
 use super::library::library;
 use super::pins::{SERVER, opened, shown};
 use super::replies::{created, reply};
-use super::{ANNONCES, BOB, DISCUSSION, Harness, ME, channel, message, user};
+use super::{ANNONCES, BOB, DISCUSSION, Harness, ME, SALON, channel, message, user};
 use crate::app::command::Command;
 use crate::app::intent::{Intent, SettingsTab};
 use crate::app::interface_prefs::ReplyNotice;
@@ -190,14 +190,14 @@ fn a_reply_that_mentions_me_is_counted_once() {
 }
 
 /// F170, F193 : le texte de « On parle de vous » est un extrait, spoiler
-/// masqué ; une réponse reçue depuis le lancement y montre le sien.
+/// masqué comme dans le fil ; une réponse reçue depuis le lancement y montre le sien.
 #[test]
 fn the_home_mention_text_is_an_excerpt_with_hidden_spoilers() {
     let mut harness = opened(Role::Member);
     created(&mut harness, message(201, ANNONCES, ME));
     harness.intent(Intent::SelectChannel(channel(DISCUSSION)));
     let secret = ChatMessage {
-        body: MessageBody::new("**fin** du film :\n||il meurt||").unwrap(),
+        body: MessageBody::new("**fin** du film :\n||il meurt 😱||").unwrap(),
         ..reply(202, BOB, 201, ME, "message 201")
     };
     created(&mut harness, secret);
@@ -208,13 +208,13 @@ fn the_home_mention_text_is_an_excerpt_with_hidden_spoilers() {
         .expect("réponse reçue pendant la session")
         .text;
     let whole: String = text.iter().map(|part| part.text.as_str()).collect();
-    assert_eq!(whole, "fin du film : il meurt");
+    assert_eq!(whole, "fin du film : xx xxxxx x");
     let hidden: Vec<&str> = text
         .iter()
         .filter(|part| part.look == ExcerptLook::Spoiler)
         .map(|part| part.text.as_str())
         .collect();
-    assert_eq!(hidden, ["il meurt"]);
+    assert_eq!(hidden, ["xx xxxxx x"], "ni le texte ni l'emoji");
 }
 
 /// F215, F35 : lire le canal solde les réponses, comme les mentions ;
@@ -256,4 +256,23 @@ fn the_server_count_replaces_the_session_count() {
     assert_eq!(count(&harness), 3);
     set_unread(&mut harness, 1, "Un", vec![replies(ANNONCES, 2, 2)]);
     assert_eq!(count(&harness), 2);
+}
+
+/// F153 étendue : une carte de l'accueil ouvre le canal où l'on me
+/// répond, avant un canal plus actif sans réponse.
+#[test]
+fn a_card_opens_the_channel_with_a_reply() {
+    let mut harness = Harness::new();
+    harness.connect(1, "Un", Role::Member);
+    harness.connect(2, "Deux", Role::Member);
+    set_unread(
+        &mut harness,
+        2,
+        "Deux",
+        vec![unread(ANNONCES, 15, 0, 0), replies(SALON, 1, 1)],
+    );
+    harness.intent(Intent::OpenHome);
+    let commands = harness.intent(Intent::OpenHomeCard(ServerId(2)));
+    let opened = super::history_request(&commands).map(|(channel, _)| channel.get());
+    assert_eq!(opened, Some(SALON));
 }

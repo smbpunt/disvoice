@@ -2,7 +2,8 @@
 //! résultats, pages demandées une à une, refus et fermeture.
 
 use disvoice_protocol::{
-    ChatMessage, ClientMessage, ErrorCode, MessageBody, Role, SearchScope, ServerMessage,
+    ChatMessage, ClientMessage, ErrorCode, MAX_SEARCH_CHARS, MessageBody, Role, SearchScope,
+    ServerMessage,
 };
 
 use super::pins::{DONE, MORE, SERVER, opened, toggle};
@@ -126,6 +127,18 @@ fn an_empty_or_one_letter_search_is_not_sent() {
         Some("a été".to_owned())
     );
     assert_eq!(shown(&harness).body, SearchBody::Searching);
+}
+
+/// F221 : la barre prend 100 caractères au plus, la borne du protocole ;
+/// un collage plus long est coupé. `Field::empty_text` est le contenu que
+/// l'interface crée pour le champ (`TextInput::new`).
+#[test]
+fn the_search_bar_takes_a_hundred_characters_at_most() {
+    assert_eq!(Field::Search.max_chars(), Some(MAX_SEARCH_CHARS));
+    assert_eq!(MAX_SEARCH_CHARS, 100);
+    let mut bar = Field::Search.empty_text();
+    bar.replace(None, &"é".repeat(150));
+    assert_eq!(bar.text().chars().count(), 100);
 }
 
 /// F220 : « Ce canal » par défaut, le canal affiché ; « Tout le serveur »

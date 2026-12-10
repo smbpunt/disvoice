@@ -248,15 +248,16 @@ fn no_reply_while_editing() {
 }
 
 /// F212, F214, F193 : la ligne du message cité donne son auteur et un
-/// extrait sur une ligne, spoiler masqué ; un clic saute au message.
-/// Une réponse à mon message est surlignée et sonne (F215).
+/// extrait sur une ligne, spoiler masqué comme dans le fil (emoji
+/// compris) ; un clic saute au message. Une réponse à mon message est
+/// surlignée et sonne (F215).
 #[test]
 fn the_quote_shows_an_excerpt_and_jumps() {
     let mut harness = opened(Role::Member);
     created(&mut harness, message(201, ANNONCES, ME));
     let commands = created(
         &mut harness,
-        reply(202, BOB, 201, ME, "voir **ça**\n||la fin||"),
+        reply(202, BOB, 201, ME, "voir **ça**\n||la fin 😀||"),
     );
     assert_eq!(cues(&commands), [CueKind::Mention]);
     let view = shown(&harness, 202);
@@ -271,11 +272,11 @@ fn the_quote_shows_an_excerpt_and_jumps() {
     };
     assert_eq!(author, "alice");
     let text: String = excerpt.iter().map(|part| part.text.as_str()).collect();
-    assert_eq!(text, "voir ça la fin");
+    assert_eq!(text, "voir ça xx xxx x");
     assert!(
         excerpt
             .iter()
-            .any(|part| part.look == ExcerptLook::Spoiler && part.text == "la fin")
+            .any(|part| part.look == ExcerptLook::Spoiler && part.text == "xx xxx x")
     );
     assert_eq!(
         jump,

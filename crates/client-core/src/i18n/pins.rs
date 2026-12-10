@@ -54,3 +54,25 @@ impl PinsText {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// F217 à F219 : les textes de la spécification, mot pour mot, et leur
+    /// traduction.
+    #[test]
+    fn spec_texts_are_kept_word_for_word() {
+        let fr = |label: PinsLabel| label.text(Lang::Fr);
+        assert_eq!(fr(PinsLabel::Pin), "Épingler");
+        assert_eq!(fr(PinsLabel::Unpin), "Désépingler");
+        assert_eq!(fr(PinsLabel::Notice), "Un message a été épinglé.");
+        assert_eq!(fr(PinsLabel::Empty), "Aucun message épinglé.");
+        assert_eq!(
+            fr(PinsLabel::LimitReached),
+            "Ce canal a déjà 50 messages épinglés."
+        );
+        assert_eq!(PinsLabel::Notice.text(Lang::En), "A message was pinned.");
+        assert_eq!(PinsLabel::Empty.text(Lang::En), "No pinned messages.");
+    }
+}

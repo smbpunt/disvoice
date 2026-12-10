@@ -196,6 +196,31 @@ async fn results_come_in_pages() {
     server.shutdown().await;
 }
 
+/// `before` n'est qu'une borne : un message supprimé entre deux pages, ou
+/// un identifiant qui n'existe pas encore, ne bloque pas la suite.
+#[tokio::test]
+async fn before_is_only_a_bound() {
+    let data = tempfile::tempdir().unwrap();
+    let server = start_server(config(CHANNELS), data.path()).await;
+    let mut alice = Client::new()
+        .connect(server.local_addr(), "alice", None)
+        .await
+        .unwrap();
+    let general = channel_named(&alice, "général");
+    let sent = post_many(&mut alice, general, "borne", 3).await;
+    alice.delete_message(sent[1]).await.unwrap();
+    let (messages, state) = search(&mut alice, SERVER, "borne", Some(sent[1]))
+        .await
+        .unwrap();
+    assert_eq!((ids(&messages), state), (vec![sent[0]], DONE));
+    let beyond = MessageId::new(sent[2].get() + 1_000).unwrap();
+    let (messages, state) = search(&mut alice, SERVER, "borne", Some(beyond))
+        .await
+        .unwrap();
+    assert_eq!((ids(&messages), state), (vec![sent[2], sent[0]], DONE));
+    server.shutdown().await;
+}
+
 /// F221 : une recherche sans mot de deux caractères rend une page vide et
 /// complète, pas une erreur ; elle ne marque rien comme lu.
 #[tokio::test]

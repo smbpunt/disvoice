@@ -11,11 +11,13 @@ use rusqlite::Connection;
 use tokio::runtime::Runtime;
 
 use crate::Options;
+use crate::check::{self, Sessions};
 use crate::child::{Server, rss_kib};
 use crate::clients::{self, Pool};
 use crate::corpus::{self, CHANNELS, Generator};
 use crate::direct;
 use crate::measure::{self, QuerySet, RssWatch, summary};
+use crate::reactions;
 
 /// Sessions de membres (recherches) et d'auteurs (envois, admins) : le
 /// serveur limite chaque session à 10 requêtes par seconde.
@@ -40,9 +42,12 @@ pub(crate) fn run(options: &Options) -> Result<()> {
     if !(options.reuse && bench.base.exists()) {
         bench.prepare(&runtime, options.messages)?;
     }
-    bench.migrations(options.passes)?;
-    bench.measures(&runtime, options)?;
-    bench.direct(options.passes)?;
+    if !options.only_checks {
+        bench.migrations(options.passes)?;
+        bench.measures(&runtime, options)?;
+        bench.direct(options.passes)?;
+    }
+    bench.checks(&runtime, options.passes)?;
     machine("fin");
     Ok(())
 }
@@ -225,6 +230,30 @@ impl Bench {
             context
                 .concurrent(target, inputs, length, options.passes)
                 .await
+        })?;
+        server.stop()
+    }
+
+    /// Suivi de T62 (réactions dans une page) et contrôle de T57 (règle
+    /// pure), sur le serveur relancé ; la base est modifiée ensuite.
+    fn checks(&self, runtime: &Runtime, passes: usize) -> Result<()> {
+        let channels = self.channel_ids()?;
+        let author_ids = self.user_ids(&self.authors)?;
+        let db = self.database();
+        let server = self.spawn("controles.log")?;
+        runtime.block_on(async {
+            let mut sessions = Sessions {
+                members: Pool::connect(&self.root, &self.members, server.address).await?,
+                authors: Pool::connect(&self.root, &self.authors, server.address).await?,
+                author_ids: &author_ids,
+                channels: &channels,
+            };
+            let (with, without) = (channels[4], channels[5]);
+            let (authors, members) = (&mut sessions.authors, &mut sessions.members);
+            reactions::page_cost(authors, members, with, without, passes).await?;
+            check::against_rule(&mut sessions, &db).await?;
+            sessions.members.close().await?;
+            sessions.authors.close().await
         })?;
         server.stop()
     }

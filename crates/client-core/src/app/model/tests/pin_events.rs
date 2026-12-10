@@ -114,7 +114,7 @@ fn the_list_follows_message_edited() {
     toggle(&mut harness);
     harness.message(SERVER, pins(ANNONCES, &[160, 40], DONE));
     harness.message(SERVER, edited(pinned(160, ANNONCES), "corrigé ||fin||"));
-    assert_eq!(first_excerpt(&harness), "corrigé fin");
+    assert_eq!(first_excerpt(&harness), "corrigé xxx", "spoiler masqué");
     assert!(shown(&harness, 160).pin.pinned);
     harness.message(SERVER, edited(pinned(40, ANNONCES), "ancien corrigé"));
     let old: String = items(&harness)[1]

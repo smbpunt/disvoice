@@ -51,7 +51,8 @@ fn an_edited_result_follows_its_new_text() {
 }
 
 /// F222, F193 : un mot trouvé seulement dans un spoiler n'est pas mis en
-/// évidence et le spoiler reste masqué ; un mot visible l'est.
+/// évidence et le spoiler reste masqué comme dans le fil (emoji compris) ;
+/// un mot visible l'est.
 #[test]
 fn a_word_in_a_spoiler_is_not_highlighted() {
     let mut harness = opened(Role::Member);
@@ -60,7 +61,7 @@ fn a_word_in_a_spoiler_is_not_highlighted() {
         SERVER,
         ServerMessage::SearchResults {
             messages: vec![
-                written(160, ANNONCES, "Un ||été|| caché"),
+                written(160, ANNONCES, "Un ||été 🌞|| caché"),
                 written(150, ANNONCES, "**Été** et ||été||"),
             ],
             state: DONE,
@@ -77,7 +78,7 @@ fn a_word_in_a_spoiler_is_not_highlighted() {
         looks(0),
         [
             ("Un ".to_owned(), ExcerptLook::Text),
-            ("été".to_owned(), ExcerptLook::Spoiler),
+            ("xxx x".to_owned(), ExcerptLook::Spoiler),
             (" caché".to_owned(), ExcerptLook::Text),
         ]
     );
@@ -86,7 +87,7 @@ fn a_word_in_a_spoiler_is_not_highlighted() {
         [
             ("Été".to_owned(), ExcerptLook::Highlight),
             (" et ".to_owned(), ExcerptLook::Text),
-            ("été".to_owned(), ExcerptLook::Spoiler),
+            ("xxx".to_owned(), ExcerptLook::Spoiler),
         ]
     );
 }

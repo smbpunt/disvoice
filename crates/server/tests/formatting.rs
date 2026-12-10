@@ -11,7 +11,8 @@ mod support;
 use common::Client;
 use config_common::{Target, channel, setup};
 use disvoice_protocol::{
-    ChangeAction, ChannelFormatting, ChannelId, ChannelInfo, ClientMessage, ErrorCode,
+    ChangeAction, ChannelFormatting, ChannelId, ChannelInfo, ChannelName, ChannelType,
+    ClientMessage, ErrorCode,
 };
 use mirror_common::{Paths, channel_block, layout_until, mirror_file, start_mirrored};
 use policy_common::ask;
@@ -147,4 +148,42 @@ async fn an_unknown_formatting_word_is_refused() {
         }
         other => panic!("invalid_config attendu, reçu {other:?}"),
     }
+}
+
+/// Un canal créé depuis un client, texte ou vocal, naît avec la mise en
+/// forme activée (F199) ; le réglage vaut aussi pour le chat d'un canal
+/// vocal, et chacun le reçoit par `layout_changed`.
+#[tokio::test]
+async fn new_text_and_voice_channels_start_enabled_and_voice_switches_too() {
+    let mut setup = setup().await;
+    let (_client, mut member) = setup.member("membre").await;
+    for (name, channel_type) in [("texte", ChannelType::Text), ("vocal", ChannelType::Voice)] {
+        let request = ClientMessage::CreateChannel {
+            category_id: None,
+            name: ChannelName::new(name).unwrap(),
+            channel_type,
+        };
+        let (done, _) = ask(&mut setup.chief, request).await;
+        assert_eq!(done, Ok(()));
+    }
+    let named = |channels: &[ChannelInfo], name: &str| {
+        channels
+            .iter()
+            .find(|channel| channel.name.as_str() == name)
+            .map(|channel| (channel.id, channel.formatting))
+    };
+    let both = |channels: &[ChannelInfo]| {
+        named(channels, "texte").is_some() && named(channels, "vocal").is_some()
+    };
+    let channels = layout_until(&mut member, both).await;
+    let (_, text) = named(&channels, "texte").unwrap();
+    let (voice_id, voice) = named(&channels, "vocal").unwrap();
+    assert_eq!(text, ChannelFormatting::Enabled);
+    assert_eq!(voice, ChannelFormatting::Enabled);
+    let (done, _) = ask(&mut setup.chief, set(voice_id, ChannelFormatting::Disabled)).await;
+    assert_eq!(done, Ok(()));
+    layout_until(&mut member, |channels| {
+        formatting_of(channels, voice_id) == Some(ChannelFormatting::Disabled)
+    })
+    .await;
 }

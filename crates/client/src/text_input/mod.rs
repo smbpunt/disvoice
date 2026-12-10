@@ -79,14 +79,9 @@ impl TextInput {
     /// Champ vide, avec la limite, le masquage et les lignes propres au
     /// champ.
     pub(crate) fn new(field: Field, cx: &mut Context<Self>) -> Self {
-        let state = if field.multiline() {
-            TextField::multiline(field.max_chars())
-        } else {
-            TextField::new(field.max_chars())
-        };
         Self {
             field,
-            state,
+            state: field.empty_text(),
             masked: field.masked(),
             placeholder: SharedString::default(),
             focus: cx.focus_handle(),

@@ -280,7 +280,8 @@ pub enum ServerMessage {
         /// Emoji retiré.
         emoji: Emoji,
     },
-    /// Qui a réagi, en réponse à `fetch_reactors` (F208), avant son `ack`.
+    /// Qui a réagi, en réponse à `fetch_reactors` (F208), juste après son
+    /// `ack`.
     Reactors {
         /// Message.
         message_id: MessageId,
@@ -305,8 +306,8 @@ pub enum ServerMessage {
         /// Message.
         message_id: MessageId,
     },
-    /// Page de messages épinglés, en réponse à `fetch_pins` (F218), avant
-    /// son `ack`.
+    /// Page de messages épinglés, en réponse à `fetch_pins` (F218), juste
+    /// après son `ack`.
     Pins {
         /// Canal concerné.
         channel_id: ChannelId,
@@ -316,7 +317,7 @@ pub enum ServerMessage {
         state: HistoryState,
     },
     /// Résultats d'une recherche, en réponse à `search_messages` (F222),
-    /// avant son `ack`.
+    /// juste après son `ack`.
     SearchResults {
         /// Au plus 25 messages, du plus récent au plus ancien.
         messages: Vec<ChatMessage>,
