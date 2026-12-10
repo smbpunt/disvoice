@@ -1,5 +1,6 @@
 //! Onglet « Apparence » des réglages (F161, F186) : « Thème » et « Langue »,
-//! chacun en une rangée de choix exclusifs. Les textes et les choix
+//! chacun en une rangée de choix exclusifs, puis la case « Me prévenir
+//! quand on répond à mes messages » (F216). Les textes et les choix
 //! viennent de la vue ; le thème choisi s'applique à toutes les fenêtres
 //! dès le clic (T47).
 
@@ -7,7 +8,7 @@ use disvoice_client_core::app::{AppearanceOption, AppearanceView};
 use gpui::{Div, ParentElement as _, SharedString, Styled as _, div};
 
 use super::Ctx;
-use super::controls::chip;
+use super::controls::{chip, toggle};
 use super::settings::section;
 use super::widgets::section_label;
 
@@ -19,6 +20,13 @@ pub(crate) fn render(view: &AppearanceView, ctx: &Ctx) -> Div {
             &view.language_title,
             "language",
             &view.languages,
+            ctx,
+        ))
+        .child(toggle(
+            "reply-notice",
+            &view.reply_notice.label,
+            view.reply_notice.on,
+            view.reply_notice.intent.clone(),
             ctx,
         ))
 }

@@ -1,11 +1,13 @@
 //! Zone d'écriture du chat : brouillon en texte brut limité à 2 000
 //! caractères (F30), modification d'un de ses messages (F33), liste des
 //! pseudos proposés après `@` (F113), boutons de mise en forme (F195,
-//! F196), emoji inséré et complétion `:nom:` (F203, F204).
+//! F196), emoji inséré et complétion `:nom:` (F203, F204), message auquel
+//! le brouillon répond (F211).
 
 mod emoji;
 mod format;
 mod mention;
+mod reply;
 
 use std::ops::Range;
 
@@ -15,6 +17,7 @@ use super::field_text::{FieldText, Revisions};
 use crate::i18n::{ChatText, Lang};
 pub use format::FormatButton;
 use mention::Suggestions;
+pub(crate) use reply::{ReplyTarget, SentReply};
 
 /// Lignes visibles de la zone d'écriture au plus ; au-delà, elle défile
 /// (F197).
@@ -41,6 +44,8 @@ pub(crate) enum Outgoing {
     New(MessageBody),
     /// Nouveau texte d'un message existant.
     Edit(MessageId, MessageBody),
+    /// Nouveau message qui répond à ce message (F211).
+    Reply(MessageBody, ReplyTarget),
 }
 
 /// Brouillon et mode de la zone d'écriture.
@@ -59,6 +64,9 @@ pub(crate) struct Composer {
     /// Autre bout de la sélection laissée par un bouton de mise en forme,
     /// à reprendre avec le brouillon ; `None` : simple curseur.
     anchor: Option<usize>,
+    /// Message auquel le brouillon répond (F211) : la bande, cachée
+    /// pendant une modification et rendue après, comme le brouillon.
+    reply: Option<ReplyTarget>,
 }
 
 impl Composer {
@@ -234,9 +242,14 @@ impl Composer {
                 return None;
             }
         };
-        let outgoing = match self.editing.take() {
-            Some(id) => Outgoing::Edit(id, body),
-            None => Outgoing::New(body),
+        let outgoing = match (self.editing.take(), self.reply.take()) {
+            (Some(id), reply) => {
+                // La bande attend la fin de la modification (F211).
+                self.reply = reply;
+                Outgoing::Edit(id, body)
+            }
+            (None, Some(target)) => Outgoing::Reply(body, target),
+            (None, None) => Outgoing::New(body),
         };
         let saved = std::mem::take(&mut self.saved);
         self.rewrite(&saved, revisions);
@@ -268,10 +281,12 @@ impl Composer {
         true
     }
 
-    /// Le canal affiché change : la modification en cours est abandonnée et
-    /// le brouillon de ce canal est rendu, pour être gardé à part.
+    /// Le canal affiché change : la modification en cours est abandonnée,
+    /// la bande de réponse disparaît (F211) et le brouillon de ce canal est
+    /// rendu, pour être gardé à part.
     pub(crate) fn park(&mut self, revisions: &mut Revisions) -> String {
         self.cancel_edit(revisions);
+        self.reply = None;
         self.error = None;
         let text = self.draft.text().to_owned();
         self.rewrite("", revisions);

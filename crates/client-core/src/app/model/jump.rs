@@ -151,7 +151,8 @@ impl AppModel {
     }
 
     /// Requête refusée, hors partage d'écran : un saut (F214) ici, les
-    /// épinglés dans `pins_refused`, le reste dans [`Self::request_failed`].
+    /// épinglés dans `pins_refused`, une réponse dans `reply_failed`, le
+    /// reste dans [`Self::request_failed`].
     pub(super) fn request_refused(
         &mut self,
         server: ServerId,
@@ -166,6 +167,10 @@ impl AppModel {
                 commands.extend(self.pins_outdated(server, channel));
             }
             return commands;
+        }
+        if let Purpose::Reply(sent) = purpose {
+            self.reply_failed(server, sent, error, states);
+            return Vec::new();
         }
         if let Purpose::Pin(_) | Purpose::Pins(..) = purpose {
             return self.pins_refused(server, &purpose, error);

@@ -62,6 +62,8 @@ pub use disvoice_protocol::{ServerMute, SharePolicy};
 pub use emoji::EmojiCategory;
 /// Messages épinglés (F217, F218).
 pub use intent::PinIntent;
+/// Réponses (F211 à F216).
+pub use intent::ReplyIntent;
 pub use intent::{
     AdminIntent, AdminTab, AdminTarget, BanChoice, Field, Intent, KeyPress, LogLevelFilter,
     Moderation, ModifierKey, Modifiers, SettingsTab, ShareIntent, ShortcutAction, ShortcutLine,
@@ -116,4 +118,5 @@ pub use view::{
     SideView,
 };
 pub use view::{FolderView, LibraryCard, LibraryView, RenamingView};
+pub use view::{QuoteView, ReplyBandView, ReplyNoticeView};
 pub use viewer_window::{Screen, ScreenRect, WindowPlacement, viewer_window_placement};

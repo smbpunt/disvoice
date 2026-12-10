@@ -94,6 +94,10 @@ pub use library::{LibraryLabel, LibraryText};
 mod pins;
 #[cfg(feature = "share")]
 pub use pins::{PinsLabel, PinsText};
+#[cfg(feature = "share")]
+mod replies;
+#[cfg(feature = "share")]
+pub use replies::{ReplyLabel, ReplyText};
 
 /// Langue de l'interface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

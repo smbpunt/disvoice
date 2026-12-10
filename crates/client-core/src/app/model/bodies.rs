@@ -14,6 +14,8 @@ use disvoice_text::{Block, Document, Line, Piece, code_ranges};
 
 use crate::servers::ServerId;
 
+pub(crate) mod excerpts;
+
 /// Canal dont les messages sont gardés, avec son réglage.
 pub(crate) type Place = (ServerId, ChannelId, ChannelFormatting);
 
@@ -22,6 +24,9 @@ pub(crate) type Place = (ServerId, ChannelId, ChannelFormatting);
 pub(crate) struct Bodies {
     place: Option<Place>,
     entries: HashMap<MessageId, Entry>,
+    /// Extraits des messages cités par les messages chargés (F212), par
+    /// identifiant du message cité.
+    pub(crate) quotes: excerpts::Excerpts,
 }
 
 #[derive(Debug, Clone)]

@@ -1,6 +1,7 @@
 //! Chat du canal affiché : messages avec auteur, date et heure (F31),
 //! marque « modifié » et droits (F33, F34), mentions mises en évidence et
-//! message qui me mentionne surligné (F112, F115), historique (F32), zone
+//! message qui me mentionne ou me répond surligné (F112, F115, F215),
+//! ligne du message cité (F212, F213), historique (F32), zone
 //! d'écriture (F30) et pseudos proposés (F113) ; texte mis en forme, ou
 //! brut si le canal est sans mise en forme (F190 à F202) ; message visé
 //! par un saut, retour aux derniers messages et défilement demandé (F214).
@@ -12,12 +13,13 @@ use disvoice_protocol::{
 };
 
 use super::super::composer::FormatButton;
-use super::super::model::{AppModel, Place, Slot, candidates, mentions_me};
+use super::super::model::replies::notifies_me;
+use super::super::model::{AppModel, Place, Slot, candidates};
 use super::channels::kind;
 use super::rich::{Marks, RichText, rich_text};
 use super::{
     ChatCall, ChatView, ComposerView, FieldView, HistoryView, MessageView, ToolbarButtonView,
-    field_view, mentions, reactions,
+    field_view, mentions, reactions, replies,
 };
 use crate::i18n::{ChatText, FormattingLabel};
 use crate::servers::ServerId;
@@ -38,6 +40,8 @@ pub(super) fn view(
         .find(|channel| channel.id == channel_id)?;
     let known = mentions::known_nicknames(state, channel_id);
     let place = (slot.id, channel_id, channel.formatting);
+    // « Répondre » : serveur connecté (F211), le même pour tout le fil.
+    let can_reply = slot.is_online();
     let (history, newer) = edges(slot, state, channel_id);
     Some(ChatView {
         id: channel_id,
@@ -49,7 +53,7 @@ pub(super) fn view(
         messages: state
             .messages(channel_id)
             .into_iter()
-            .map(|message| message_view(model, state, message, &known, place))
+            .map(|message| message_view(model, state, message, &known, place, can_reply))
             .collect(),
         back_to_latest: !model.thread.sees_latest(state.window_place(channel_id)),
         scroll: model.thread.order(),
@@ -88,6 +92,7 @@ fn message_view(
     message: &ChatMessage,
     known: &HashMap<UserId, &str>,
     place: Place,
+    can_reply: bool,
 ) -> MessageView {
     let own = message.author_id == state.user_id();
     MessageView {
@@ -96,7 +101,9 @@ fn message_view(
         time: model.zone.format_in(message.created_at, model.lang()),
         body: message.body.to_string(),
         text: text(model, message, known, place),
-        mentions_me: mentions_me(state, message),
+        mentions_me: notifies_me(state, message, model.interface.reply_notice),
+        quote: replies::quote(model, message),
+        can_reply,
         edited: message.edited_at.is_some(),
         own,
         can_edit: own,
@@ -161,6 +168,7 @@ fn composer_view(
         counter: format!("{chars} / {MAX_MESSAGE_CHARS}"),
         over_limit: chars > MAX_MESSAGE_CHARS,
         editing,
+        reply: replies::band(model),
         error: composer.error_in(model.lang()),
         enabled: slot.is_online(),
         suggestions: reactions::suggestions(model, formatting)

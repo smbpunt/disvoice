@@ -11,7 +11,7 @@
 mod about;
 mod admin;
 mod alerts;
-mod bodies;
+pub(crate) mod bodies;
 mod chat;
 mod events;
 mod follow;
@@ -26,6 +26,7 @@ mod moderation;
 mod navigation;
 pub(crate) mod pins;
 mod reactions;
+pub(crate) mod replies;
 mod servers;
 mod settings;
 pub(crate) mod share;
@@ -272,8 +273,8 @@ impl AppModel {
         match intent {
             Intent::Edit(field, text) => self.edit(field, text),
             Intent::Submit(field) => self.submit(field, states),
-            Intent::Cancel => self.cancel(),
-            Intent::DismissOutside => self.dismiss_outside(),
+            Intent::Cancel => self.cancel(states),
+            Intent::DismissOutside => self.dismiss_outside(states),
             Intent::FocusNext(field) => self.move_focus(field, Direction::Next),
             Intent::FocusPrevious(field) => self.move_focus(field, Direction::Previous),
             Intent::ArrowUp(field) => self.arrow(field, Arrow::Up, states),
@@ -356,6 +357,7 @@ impl AppModel {
             Intent::Library(action) => self.library_intent(action),
             Intent::React(action) => self.react(action, states),
             Intent::Pins(action) => self.pins_intent(action, states),
+            Intent::Reply(action) => self.reply_intent(action, states),
         }
     }
 
