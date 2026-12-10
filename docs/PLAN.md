@@ -8,7 +8,7 @@ Les documents de suivi sont rangés par version, dans `docs/v1.x/` : `plan.md` (
 | --- | --- |
 | [HISTORIQUE.md](HISTORIQUE.md) | Tâches terminées, par version |
 | [DECISIONS.md](DECISIONS.md) | Décisions prises en cours de route et mesures des prototypes, par version |
-| [ESSAIS.md](ESSAIS.md) | Ce que Bastien doit essayer à la main, par version |
+| [ESSAIS.md](ESSAIS.md) | Liste unique de ce que Bastien doit encore essayer à la main, par thème ; détail dans les pages par version |
 | [RECETTE.md](RECETTE.md) | Ce qui ne se vérifie pas automatiquement, et les recettes par version |
 
 Quand une nouvelle version commence, la section de la version terminée part dans `docs/v1.x/plan.md`.
@@ -40,7 +40,7 @@ Décisions :
 
 Chat texte : mise en forme, liens, emojis et réactions, réponses, messages épinglés, recherche. Exigences F190 à F224 de [SPEC.md](SPEC.md), F30, F32, F33, F34, F35, F76, F112, F114, F115, F152, F153, F164, F168 à F171, F174, F177, F180 et F183 modifiées. Choix fonctionnels arrêtés : `SPEC-V1.5.md`. Protocole 5 : [PROTOCOL.md](PROTOCOL.md). Version : `0.5.0-beta.1`.
 
-La V1.4 reste en attente des essais à la main de Bastien (section suivante) : la V1.5 ne les a pas attendus.
+Les essais à la main de la V1.2 à la V1.5 sont regroupés dans une seule liste, [ESSAIS.md](ESSAIS.md) (triée le 10/12/2026).
 
 ### Reprise — état au 10/12/2026
 
@@ -48,7 +48,7 @@ La V1.4 reste en attente des essais à la main de Bastien (section suivante) : l
 
 **Reste à Bastien** :
 
-- la séance d'essais à la main : [v1.5/essais.md](v1.5/essais.md), déroulé en tête. Rien de la V1.5 n'a été vu à l'écran après T63, sauf les captures de T56, T61 et T63 ;
+- la séance d'essais à la main : [ESSAIS.md](ESSAIS.md), dans l'ordre de la liste. Rien de la V1.5 n'a été vu à l'écran après T63, sauf les captures de T56, T61 et T63 ;
 - la mémoire du client avec un fil de 300 messages et le sélecteur d'emojis ouvert : non mesurée (T70.2 ; le prototype T56 ne tenait pas le critère) ;
 - les « Choix à valider (V1.5) », à la fin de [v1.5/essais.md](v1.5/essais.md) ;
 - le tag `v0.5.0-beta.1`, qui publie les binaires ; puis la ligne d'image Docker du README à passer en `0.5.0-beta.1`.
@@ -143,4 +143,4 @@ Le chef d'orchestre (session principale) ne code pas les tâches lui-même :
 2. L'agent implémente, fait passer `cargo fmt`, `cargo clippy` et `cargo test`, lance le skill `code-review` sur ses changements (depuis `HEAD`), corrige ce qu'il juge fondé, puis rend la main avec un rapport : ce qui est fait, ce qui ne l'est pas, les remarques de revue écartées et pourquoi. Il ne commite pas.
 3. Un sous-agent Fable relit le diff sans voir ce rapport : exigences F, `CLAUDE.md`, « Refus à la relecture » de la version en cours. Ce qu'il trouve de fondé retourne à l'agent Opus.
 4. Le chef d'orchestre vérifie : relit le diff, relance build, lint et tests lui-même, compare aux exigences F. Si c'est insuffisant, il renvoie l'agent corriger.
-5. Il coche la tâche, la déplace dans `historique.md` du dossier de la version en cours, note les décisions dans son `decisions.md` et les essais à la main dans son `essais.md`, commite, pousse sur `main`, puis lance la tâche suivante.
+5. Il coche la tâche, la déplace dans `historique.md` du dossier de la version en cours, note les décisions dans son `decisions.md` et les essais à la main dans son `essais.md`, avec une ligne dans la liste vivante [ESSAIS.md](ESSAIS.md), commite, pousse sur `main`, puis lance la tâche suivante.

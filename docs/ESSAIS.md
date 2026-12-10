@@ -1,12 +1,267 @@
 # Disvoice — Essais à la main
 
-Tout ce que Bastien doit essayer lui-même : mesures sur ses machines, puis essais du produit. Rien n'est déclaré vérifié tant qu'il ne l'a pas fait.
+Liste unique de ce qui reste à essayer sur la version actuelle (`0.5.0-beta.1`), triée le 10/12/2026 à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
 
-Essais écrits par version (la V1.2 contient aussi ceux de la V1 et de la V1.1, et la préparation des machines) :
+Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la V1 et la V1.1), [V1.3](v1.3/essais.md), [V1.4](v1.4/essais.md), [V1.5](v1.5/essais.md).
 
-- [V1.2](v1.2/essais.md)
-- [V1.3](v1.3/essais.md)
-- [V1.4](v1.4/essais.md)
-- [V1.5](v1.5/essais.md)
+## Préparation
 
-Une liste unique de ce qui reste à essayer sur la version actuelle remplacera ces pages pour la prochaine séance, après tri avec Bastien (décidé le 10/12/2026). Les pages par version restent comme source.
+**Machines** : le Mac (macOS 14 ou plus) avec un écran externe ; un PC sous Windows 11, réglable à 100 %, 125 % et 150 % ; si possible un PC sous Windows 10 (1903 ou plus) et un Mac sous macOS 13. Un jeu en plein écran sur chaque système, dont un lancé en administrateur sous Windows. Micro, casque, haut-parleurs, une souris à boutons latéraux, claviers QWERTY et AZERTY (ou les deux dispositions du système). Un navigateur pour les maquettes de `docs/design/v1.4/`.
+
+**Binaires** (commit de `main`, version `0.5.0-beta.1`) :
+
+- macOS : `scripts/bundle-macos.sh` donne `dist/Disvoice.app` et le `.dmg`, signés ad hoc.
+- Windows : workflow « Release » lancé à la main sur GitHub, artefacts `client-windows` (`disvoice.exe`) et `deepfilter_bench-windows`.
+- Serveur, sur le Mac : `cargo build --release -p disvoice-server -p disvoice-client-cli`, puis `./target/release/disvoice-server --config essais.toml --data-dir essais-data` ; `public_audio_address` à l'IP du Mac, `bind_address = "0.0.0.0"`, ports 7443/tcp et 7444/udp ouverts. Jeton admin et empreinte dans les logs. Détail : [V1.2, « Préparation »](v1.2/essais.md#préparation).
+
+**Comptes et serveurs** :
+
+- alice (admin) sur le Mac, bob (membre) sur le PC, un troisième client sur le Mac (`--data-dir`, membre), carol par `disvoice-cli`.
+- **Principal**, protégé par mot de passe : au moins quatre canaux texte et deux salons vocaux, une catégorie vide, des canaux hors catégorie, un canal « depuis l'arrivée » où bob arrive après des messages, un canal réservé aux admins.
+- **Second** et **troisième** serveurs (autre `--data-dir`, autres ports) pour les cartes et les tris, arrêtés ensuite pour les serveurs hors ligne.
+- Un fil de 300 messages avec spoiler (dont un avec emoji), code, lien, liste, `@bob` dans du code et hors du code : commande dans [V1.5, « Mesure de la mémoire »](v1.5/essais.md#mesure-de-la-mémoire-du-client-t702).
+
+## 1. Premier lancement et installation (Mac)
+
+Client jamais lancé (ou dossier vidé), depuis le `.app` ou le `.dmg`, système en français et en clair.
+
+| Réf. | Essai | Fait |
+| --- | --- | --- |
+| C1, C2 | Journal : « fenêtre ouverte N ms après le lancement » (< 2 s, au premier lancement puis à un lancement ordinaire) ; mémoire sur l'accueil après 1 min, en clair et en sombre (< 150 Mo). | |
+| T47.4, T48.1 | Pas d'éclair sombre à l'ouverture ; accueil avec la barre du haut (logo, point corail, onglets, engrenage). | |
+| T48.11, T49.10 | Écran sans serveur : « Bienvenue. », la phrase et « Ajouter un serveur » ; pas de ligne « Depuis votre dernier passage ». | |
+| T46.1, T46.2 | Icône nette dans le Dock (tuile claire, trois barres, point corail), dans le Finder (icônes, liste, colonnes) et dans le `.dmg`. | |
+| T39.1, T44.2 | Onglets « Audio et micro », « Raccourcis », « Apparence », « Identité », « À propos » ; « English » change les textes sans relance ; revenir sur « Système ». | |
+| T44.1 | Système en français : interface en français ; système en anglais : en anglais dès le premier écran, bandeau compris. | |
+| T39.2 | « Audio et micro » replié, puis « Afficher les réglages avancés » (gain, réduction de bruit, écho, « Tester mon micro », sons) ; état gardé après relance. | |
+| T39.5, T39.6 | « À propos » : version, commit, date (comparer à `git log -1`), licence, système, architecture ; lien du dépôt et « Ouvrir le dossier » marchent. | |
+| T39.8 | Triple clic sur la version : vue des journaux (filtre, suivi), cachée après fermeture des réglages. | |
+| T20.5 | Nouvelle version de `Disvoice.app` installée par-dessus : macOS redemande-t-il « Enregistrement de l'écran » et « Surveillance des saisies » ? (à confirmer : repris du prototype) | |
+
+## 2. Serveurs, mot de passe et liens (Mac)
+
+| Réf. | Essai | Fait |
+| --- | --- | --- |
+| T35 point 1, T35 point 2 | Serveur protégé ajouté, relance sans demande de mot de passe ; `passwords.json` en `-rw-------`, rien dans `servers.json`. | |
+| T48.2, T50.11 | « Vos serveurs » ouvre un serveur sans barre du haut, « ← Accueil » ramène ; « Voir tous vos serveurs » ouvre l'onglet ; menu du serveur au-dessus des salons. | |
+| T50.1 | Onglet comparé à `Serveurs` et `ServeursSombre` : sections, cartes, résumé, fenêtre étroite. | |
+| T50.2, T50.8 | Favori : dans « Favoris » et dans son dossier ; dossier replié ; les deux gardés après relance. | |
+| T50.3, T50.9 | « Nouveau dossier » : Entrée, Échap, nom vide ou trop long refusé ; renommage fermé si on change d'onglet. | |
+| T50.4 | Menu « … » d'un dossier au-dessus des cartes, sans ouvrir la carte dessous ; couleur, renommer, supprimer. | |
+| T50.5, T50.6 | Glisser une carte vers un dossier, « Sans dossier », la zone de création ; ordre manuel gardé après relance. | |
+| T26.4, T26.5, T26.6 | Lien `disvoice://` cliqué dans Safari, app fermée puis ouverte (confirmation < 2 s), puis pendant la saisie d'un pseudo ; lien à mauvaise empreinte refusé. | |
+| R3 (V1.2) | Lien cliqué depuis une messagerie (Signal, Discord, courriel), sur les deux systèmes. | |
+
+## 3. Raccourcis et push-to-talk (Mac, alice seule en vocal)
+
+| Réf. | Essai | Fait |
+| --- | --- | --- |
+| T36.12 | Première entrée en vocal, activation vocale, autorisation jamais demandée : la demande apparaît-elle ? Noter ce qu'affiche Disvoice. | |
+| T26.1, T36.1, T36.13 | Refuser « Surveillance des saisies » : raccourcis inactifs, la voix part, noter le texte ; l'accorder (Réglages système), rejoindre : ils marchent. | |
+| T39.3, T39.4 | « Changer la touche » ouvre « Raccourcis » ; « Modifier » avec touche ou bouton de souris, doublon refusé, « Effacer », marche hors de la fenêtre. | |
+| T36.3, T36.4, T36.16 | « ⌘⇧M » tenu 2 s : une bascule ; « M », « ⌘M », « ⌃⇧M » : rien ; hors du vocal : rien. | |
+| T36.5, T36.14 | « ⌃⌥K » marche dès le premier appui ; « Ctrl+Maj+1 » en QWERTY puis AZERTY (« ⌃1 ») bascule, Ctrl seul non. | |
+| T36.15 | Bouton de souris avec Maj : Maj + bouton bascule, le bouton seul non. | |
+| T26.3 | Touche tenue puis écran verrouillé : micro fermé en moins d'une seconde. | |
+| R2 (V1.2) | Boutons latéraux d'une seconde souris comme touche de push-to-talk. | |
+
+## 4. Son et micro (Mac, bob à l'écoute)
+
+| Réf. | Essai | Fait |
+| --- | --- | --- |
+| T33.1, T33.4 | Réglages avancés : trois niveaux de réduction de bruit, mention de latence ; « Tester mon micro » suit chaque niveau. | |
+| T33.2, T33.3 | En parlant, « Standard » → « Avancée » → « Standard » → « Désactivée » : ni coupure ni claquement ; ventilateur ou clavier effacés en « Avancée ». | |
+| T33.5, T33.6, T33.7 | « Avancée » gardée après relance ; micro saturé sans flot d'avertissements dans `disvoice.log` ; noter « Avancée indisponible » s'il s'affiche. | |
+| T48.6 | Volume des voix à 50 % puis 0 % : les voix baissent puis se taisent. | |
+| T28.4 | Son de mention hors vocal (sans ouvrir le micro) puis en vocal ; silence si « Sons d'interface » décoché ou casque coupé. | |
+
+## 5. Deux postes en vocal (alice sur le Mac, bob sur le PC)
+
+| Réf. | Essai | Fait |
+| --- | --- | --- |
+| T26.2, T36.7 | Push-to-talk (F13, « a », Maj seule, bouton latéral) dans un jeu en plein écran : bob entend, le jeu reçoit la touche. | |
+| T36.2 | Dans le jeu : « ⌘⇧M » coupe et rétablit le micro, « ⌘⇧D » le son. | |
+| T51.11, T48.4, T48.5 | Hors appel, micro et casque en bas du panneau des salons ; en appel, barre d'appel sur tous les écrans sauf les réglages ; « salon / serveur » ramène au salon. | |
+| T48.9 | La barre d'appel ne cache ni la zone d'écriture ni une fenêtre bloquante. | |
+| T51.1, T51.2, T47.11 | Comparé à `Appel` et `AppelSombre` ; anneau corail sur celui qui parle ; états micro, casque, « Coupé par un admin », « Partage son écran » ; teinte d'avatar stable. | |
+| T51.3, T51.4, T51.5 | Salon texte pendant l'appel puis retour ; chat du salon vocal et « Revenir à l'appel » ; quitter : chat sans non-lus. | |
+| T38.5 | Bob coupé avant d'arriver : alice le voit coupé dès l'arrivée ; bascule au raccourci = au clic. | |
+| T36.6, T38.3, T48.7, T28.5 | Bob, nommé admin, coupe le micro d'alice : bouton inactif (« Micro coupé par un admin »), avis, plus de voix même en push-to-talk, « ⌘⇧M » sans effet, « ⌘⇧D » marche ; rétabli, la voix repart. | |
+| T51.6, T28.6 | Déplacé par un admin (dont vers un canal réservé) : vue d'appel et audio suivent ; sorti du vocal : on reste connecté. | |
+| T28.7, T28.8, T51.8 | Membre : aucune modération dans une fiche ; admin : « Partage d'écran » fait le tour des trois réglages ; menu et fiche depuis la vue d'appel. | |
+| T51.9, T51.7 | Catégories, hors catégorie, catégorie vide : rien ne manque ; colonne des membres (« En ligne », « En vocal », clic pour la fiche). | |
+| T51.10, T48.8 | Fenêtre étroite : centre utilisable ; avec un partage en erreur, « Quitter » visible. | |
+| T37 point 1 | Trois clients : chaque son se distingue (arrivée, départ, déplacé, coupé ou rétabli par un admin, expulsé, banni, partage, rôle, mes bascules) ; noter les paires qui se confondent. | |
+| T37 point 2 | Chaque action d'un admin sur moi affiche son bandeau, même sur un autre serveur ou sur la page hors ligne. | |
+| T37 point 3, T37 point 4, T37 point 5 | « Casque coupé » s'entend en entier puis plus rien ; sons décochés : bandeaux seuls ; hors vocal, le son sort sans ouvrir le micro. | |
+
+## 6. Accueil et mentions (deux postes)
+
+Bob mentionne alice (`@alice`, `@tous`) dans quatre salons du principal et écrit sur le second.
+
+| Réf. | Essai | Fait |
+| --- | --- | --- |
+| T28.1, T28.2 | `@` : liste au-dessus, flèches en boucle, Entrée et Tab complètent, Échap ferme, clic ; pseudo à espaces ; au milieu du texte, la suite est gardée. | |
+| T28.3 | Mention reçue : fond et bord du message, mention en gras, pastille « @1 » sur le canal et la carte du serveur, partie à la lecture (à confirmer : plus de barre d'icônes des serveurs depuis la V1.4). | |
+| T49.5, T49.6 | Mention en direct : entrée avec auteur, heure, texte, le clic ouvre le salon ; plus de trois salons : « Voir les n autres mentions ». | |
+| T49.2, T50.7 | Accueil comparé à `Main` et `MainSombre`, noms longs ; tris « Activité », « Nom », « Ordre manuel ». | |
+| T49.4 | « Rejoindre » sur une carte et « Rejoindre l'appel » sur l'accueil calme : on entre, sans perte de non-lus. | |
+| T49.3, T49.7 | Accueil calme comparé à `Calme` et `CalmeSombre` ; retour à l'ordinaire au 11ᵉ non-lu ou à la première mention. | |
+| T48.3, T49.8 | Second et troisième serveurs arrêtés : ouverts sur leur état avec « ← Accueil », absents des chiffres, en dernier dans les tris. | |
+
+## 7. Partage d'écran (Mac qui partage, PC qui regarde, puis l'inverse)
+
+| Réf. | Essai | Fait |
+| --- | --- | --- |
+| T29.1, T31.1 | Définition et rythme, puis sélecteur du système (écran, puis fenêtre) ; annuler à chaque étape : rien ne part. Noter la demande d'« Enregistrement de l'écran ». | |
+| T29.2, T29.3 | 1080p à 30 images/s, curseur visible, 4K réduit sans bandes ; écran immobile, nouveau spectateur : image en moins d'une seconde. | |
+| T29.4, T29.5 | Son d'un écran sans les voix Disvoice ; son d'une fenêtre seul, même si une autre application joue. | |
+| T29.6, T31.7 | Fenêtre partagée redimensionnée puis fermée : rien ne plante, le partage s'arrête avec un avis. | |
+| T29.7 | Couleurs justes chez un spectateur Windows. | |
+| T31.2, T52.1 | « Arrêter » visible chez le partageur, « Regarder » dans la liste des salons ; image au centre de la vue d'appel, petits avatars, colonne des membres. | |
+| T31.3, T52.2 | Image nette ; plein écran et Échap ; redimensionner, faire défiler les avatars : l'image suit. | |
+| T52.5, T52.6 | Fiche, réglages, fenêtre bloquante : place vide puis image ; chat puis accueil : le son continue, « Revenir à l'appel » remontre l'image. | |
+| T41.1, T52.7, T41.2 | « Ouvrir dans une fenêtre » (vidéo, volume, plein écran, « Ramener », « Arrêter de regarder ») sur le second écran ; plein écran puis Échap ou fermeture système : retour dans la fenêtre ; « Ramener » depuis l'accueil et un chat. | |
+| T52.8, T41.4 | Fenêtre fermée par sa croix (Alt+F4 sous Windows), même avec une popup : retour dans la vue d'appel. | |
+| T41.5, T41.5b | Taille et place gardées après trois « Ramener » et une relance, sans grandir d'une barre de titre ; quitter fenêtre ouverte ; glisser + raccourci sans latence. | |
+| T41.6, T31.4 | Deux partages : un seul affiché, la fenêtre suit (titre, rappel) ; noter une image de l'ancien après la bascule. | |
+| T41.7 | Arrêt du partage, sortie du vocal, coupure réseau, « Arrêter de regarder » ferment la fenêtre (aussi en plein écran). | |
+| T47.2, T45.4 | Thème puis langue changés, partage ouvert en fenêtre puis en plein écran : tout suit tout de suite. | |
+| T31.5, T31.6 | Volume du partage gardé après relance ; source sans son : « sans son » des deux côtés. | |
+| T31.8 | Arrêt par un admin (avis) ; canal « admins seulement » et quatrième partage : refus clairs. | |
+| T31.9 | Réseau du spectateur coupé 10 s : l'image revient ; celui du partageur : arrêt avec avis. | |
+| T52.11, T52.9 | Fenêtre très basse ou étroite ; fin du partage, déplacement, sortie du vocal : avatars en grand. | |
+| R4 (V1.2), R5 (V1.2) | Spectateur sur haut-parleurs : pas d'écho chez les autres ; partage regardé depuis Internet : image, son, débit du serveur. | |
+| T29.8, T30.11, T31.12 | Sans capture (macOS 13, Windows N), si une machine existe : client lancé, « Partager » grisé avec la raison, « Regarder » marche. | |
+
+## 8. Windows (bob)
+
+| Réf. | Essai | Fait |
+| --- | --- | --- |
+| T46.3, T46.4, T46.5 | Icône aux quatre tailles de l'explorateur (marge trop grande ?), barre des tâches, Alt+Tab, barre de titre, fenêtre du partage. | |
+| T47.1, T47.6, T47.5 | Échelle 100, 125, 150 %, clair et sombre : écrans lisibles, fond sans couture ; Geist Medium, SemiBold et Consolas. | |
+| T35 point 5 | Mot de passe gardé : même parcours que sur le Mac. | |
+| T26.7, T26.8 | Registre `HKCU\Software\Classes\disvoice\shell\open\command` = `"<exe>" -- "%1"` ; lien client fermé puis ouvert : un seul `disvoice.exe`. | |
+| T26.9, T26.10 | Deux clients avec deux `--data-dir` ; client lancé en administrateur, puis lien cliqué. | |
+| T26.11, T36.11 | Push-to-talk dans un jeu ordinaire puis lancé en administrateur, raccourcis actifs. | |
+| T26.12, T26.13, T26.14 | Ctrl+Alt+Suppr pendant l'appui ; Maj gauche et droite, une relâchée ; « a » et « é » en AZERTY. | |
+| T36.8, T36.10 | « Ctrl+Maj+M » et « Ctrl+Maj+D » en jeu, tenus, sans un modificateur ; Ctrl et Maj droits marchent. | |
+| T36.9 | Même essai dans un jeu lancé en administrateur : noter ce qui marche. | |
+| T36.17, T36.18, T36.19 | « Ctrl+Maj+1 » QWERTY et AZERTY (« Ctrl+1 ») ; bouton de souris avec Ctrl ; hors du vocal, rien. | |
+| R1 (V1.2) | Push-to-talk dans un jeu sous anti-triche (Vanguard, EAC, BattlEye), si installé. | |
+| T30.1 | « Partager » : écrans (principal en premier) puis fenêtres, sans Disvoice ni fenêtre cachée, réduite marquée. | |
+| T30.2, T30.3 | Écran : curseur, 1080p à 30 images/s, pas de bordure jaune, 4K réduit ; fenêtre redimensionnée, réduite, fermée : arrêt propre. | |
+| T30.4 | `disvoice.log`, « encodeur H.264 ouvert » : `hardware=true` ou `false`, processeur, carte graphique. | |
+| T30.6, T30.7 | Son d'une fenêtre seul, d'un écran sans voix Disvoice ; application du Store : le son passe-t-il ? | |
+| T30.8, T30.9 | Windows 10 : partage sans son, dit à l'écran ; débit montant limité : cadence en baisse sans image figée. | |
+| T30.10, T52.10 | Couleurs justes entre macOS et Windows dans les deux sens ; pas de clignotement quand l'image revient. | |
+| T52.4 | Menu du serveur et infobulles par-dessus l'image, sur Windows et macOS. | |
+| R6 (V1.2) | Autre marque de carte graphique : partage et affichage. | |
+| T56.4, T66.9 | Emojis en couleur, drapeaux, teintes de peau, italique et police du code, sous Windows puis macOS. | |
+
+## 9. Interface, thème et anglais (Mac)
+
+| Réf. | Essai | Fait |
+| --- | --- | --- |
+| T47.1 | Clair puis sombre : chaque écran lisible (accueil, serveur, chat, réglages, administration, fenêtres bloquantes, sélecteur de partage). | |
+| T47.3, T44.4 | Thème « Système » : apparence de macOS (puis Windows) changée client ouvert ; il suit. | |
+| T47.6, T47.7, T47.10 | Fond (taches corail et pervenche, grain) comparé à la maquette, net sur l'écran externe ; survols lisibles dans les deux thèmes. | |
+| R1 (V1.4), R2 (V1.4), R3 (V1.4), R4 (V1.4) | Revoir après T54 : barre d'appel alignée sur les colonnes ; bouton réglages de 44 px et avatar ; bouton du chat et « Plus d'options » ; « Retirer » dans le menu du serveur. | |
+| R5 (V1.4), R6 (V1.4) | Revoir après T54 : micro et casque coupés par soi en corail ; curseurs en barre continue (en sombre, dans la fenêtre du partage) ; barre d'appel à 860 × 600 ; infobulles de l'avatar et de « Plus d'options ». | |
+| R7 (V1.4) | Revoir après T55 : « Revenir à l'appel » dans l'en-tête du chat vocal, en sombre, au survol, à 860 points de large. | |
+| T45.1, T45.2 | En « English » : chaque écran et chaque fenêtre (ajout, lien, certificat, mot de passe, retrait, fiche, menu) sans mot français ni texte qui déborde. | |
+| T45.3 | Partage en anglais : « Screen 1 (primary) — 2560 × 1440 » (Windows), « Open in a window », « Dock back », « Esc: exit full screen ». | |
+| T44.5, T48.10, T49.9 | Mot de passe refusé, « 2 servers unreachable », heure « 9:40 PM », réglage hors bornes, partage interrompu, barre d'appel et accueil : tout en anglais. | |
+| T44.6 | MCP et bot répondent en français ; journaux et `resume.txt` restent en français. | |
+| T44.7, T45.5 | Relire l'anglais de `crates/client-core/src/i18n/en/` (sans le client). | |
+
+## 10. Chat texte V1.5 (alice et bob)
+
+| Réf. | Essai | Fait |
+| --- | --- | --- |
+| T61.1, T56.1, T56.2 | Gras, italique (bien penché), barré, code (Geist Mono), citation, liste, spoiler : tout se distingue, en clair et en sombre. | |
+| T61.2 | Marge à gauche, « Début du canal » centrée ; fil court en bas : dire si cela convient. | |
+| T61.3, T61.4 | Spoiler révélé seul, lien masqué inactif, remasqué au changement de canal ; lien ouvert dans le navigateur, main au survol. | |
+| T61.8 | `@bob` dans du code pas en évidence, hors du code si. | |
+| T63.1, T63.2 | Repli au mot, Maj+Entrée, Entrée envoie ; à la 9ᵉ ligne le champ défile, curseur visible. | |
+| T63.3, T63.4, T56.3 | ↑ / ↓ gardent la colonne, Maj sélectionne, glisser ; collage `\r\n` propre ; accent mort au bon endroit ; double-clic sur un mot. | |
+| T63.5, T63.6 | Boutons de la barre : ajout puis retrait, liste gardée, focus gardé ; ⌘B / ⌘I dans la zone d'écriture seulement. | |
+| T63.7, T63.9 | `@` en début de 2ᵉ ligne ; sombre : barre, sélection, curseur ; sept icônes comparées à Lucide. | |
+| T61.5, T63.8 | « Mise en forme » désactivée sur le canal : texte brut chez bob, pas de barre, ⌘B sans effet ; réactivée, elle revient. | |
+| T66.7, T70.3 | Bouton emoji avec et sans mise en forme ; sans mise en forme, `` `:sm `` ouvre la liste : dire si cela convient. | |
+| T61.6, T61.7 | Fil lu plus haut : bascule, modification, spoiler ne le font pas sauter ; « Charger plus ancien » garde le message lu. | |
+| T66.1 | En premier : infobulle « qui a réagi », reste ouverte sur elle sans clignoter, « Retirer » pour alice seule. | |
+| T66.2 | Pastilles, la mienne en avant ; clic ajoute ou retire, la nouvelle à la fin. | |
+| T66.3, T66.4 | Sélecteur : catégories, recherche (« broken heart »), « Aucun emoji trouvé », Échap, clic dehors ; focus de recherche gardé. | |
+| T66.5, T66.6 | 5 emojis : limite affichée, 6ᵉ refusé ; `:sm` complète, rien après « 10:10 » ni dans du code. | |
+| T68.1, T68.8 | « Répondre » : bande « Réponse à {pseudo} » retirée par « Annuler », Échap (après liste et modification), changement de canal. | |
+| T68.2, T68.3 | Ligne citée, clic qui saute au message même non chargé ; cité modifié puis supprimé : « Message supprimé ». | |
+| T68.4, T68.5 | Chez alice : surlignage, son, pastille, accueil ; case « Me prévenir… » décochée : tout part sauf une mention. | |
+| T68.6, T68.7 | Réponse à soi ou à carol : rien pour alice ; message visé supprimé avant ou pendant l'envoi. | |
+| T65.1, T65.2, T65.3 | « Revenir aux derniers messages » ; saut à un ancien message en haut, sur fond de couleur ; saut récent : fil en bas, lu. | |
+| T65.4, T65.5 | Fil détaché : rien ne bouge, non-lus gardés ; « Charger les messages suivants ». | |
+| T65.6, T65.7, T65.8 | Rouvert en bas (chat vocal compris) ; suivi en bas seulement ; message supprimé : « Ce message n'est plus disponible. ». | |
+| T67.1, T67.2 | « Épingler » pour alice ; marque et ligne « Un message a été épinglé. » ; bouton de l'en-tête bascule membres ↔ épinglés. | |
+| T67.3, T67.4 | Liste (auteur, date, extrait, spoiler masqué, liste vide, sombre) ; clic : saut et mise en évidence. | |
+| T67.5, T67.6 | Épinglé modifié, supprimé, désépinglé : la liste suit ; canal « depuis l'arrivée » filtré. | |
+| T67.7, T67.8 | 51ᵉ refusé, suite chargée ; fil remonté, pas de ligne chez bob : dire si cela convient. | |
+| T69.1 | Barre de recherche dans l'en-tête. Écart RS1 relevé le 10/12 : à refaire après sa correction. | |
+| T69.2, T69.3 | Résultats (auteur, date, canal, extrait, mots en évidence), sans accents ni majuscules ; « Tapez au moins deux caractères. », « Aucun résultat. ». | |
+| T69.4, T69.5, T69.6 | « Voir plus de résultats » sans doublon ; saut vers un autre canal ; spoiler jamais révélé. | |
+| T69.7, T69.8 | Résultats suivent modification et suppression ; « Fermer » et Échap ; changement de serveur ferme. | |
+| T69.9 | Arrivée tardive : rien d'avant ; canal réservé absent de « Tout le serveur ». | |
+| T70.1 | `@alice voici ||secret 😀||` cité, épinglé, cherché, dans « On parle de vous » : spoiler masqué partout. | |
+| T66.8, T69.10, T70.4 | Fin de séance, réseau coupé : « Liste indisponible » ; résultats et épinglés reviennent ; bouton emoji caché hors ligne : dire si cela convient. | |
+
+Les retours RS1 à RS4 de la séance du 10/12/2026 ne sont pas des essais : voir [V1.5, « Retours de la séance »](v1.5/essais.md#retours-de-la-séance-10122026).
+
+## 11. Fin de séance (relances, fichiers abîmés)
+
+| Réf. | Essai | Fait |
+| --- | --- | --- |
+| T39.7 | « Exporter les journaux » : zip avec `disvoice.log` et `resume.txt`, sans clé ni mot de passe ; erreur en lecture seule ; annulation. | |
+| T49.1, T44.3, T48.6 | Relance en « Sombre » et « English » : thème, langue et volume des voix gardés, « Depuis votre dernier passage » à l'heure de fermeture ; `interface.json` abîmé : « Système », sans bandeau. | |
+| T41.8 | Fenêtre du partage sur l'écran externe, écran débranché, relance : au centre de l'écran principal. | |
+| T50.10 | `library.json` abîmé : rangement vide, `library.json.bak` présent. | |
+| T35 point 3, T35 point 4 | Mot de passe changé : « incorrect », saisie, puis plus de demande ; serveur retiré : plus d'entrée dans `passwords.json`. | |
+| R7 (V1.2) | Facultatif : MCP dans un vrai Claude Code ([MCP.md](MCP.md)), bot avec un vrai fournisseur ([BOT.md](BOT.md)). | |
+
+## 12. Mesures chiffrées
+
+À relever pendant les sections précédentes, sur le Mac puis sous Windows. Méthodes : [V1.2, « Mesures du produit »](v1.2/essais.md#4-mesures-du-produit), [V1.4, « Mesures du client »](v1.4/essais.md#mesures-du-client-t53), [V1.5, T70.2](v1.5/essais.md#mesure-de-la-mémoire-du-client-t702).
+
+| Réf. | Essai | Fait |
+| --- | --- | --- |
+| C3, T47.9 | « taches du fond calculées en N ms » et « grain du fond calculé en N ms », au lancement et sur l'écran externe : < 100 ms chacun. | |
+| C5, T47.8 | Fenêtre au repos sur l'accueil, 1 min : processeur proche de zéro. | |
+| C4, T52.3, T31.11 | Partage animé regardé 1 min, chat qui défile : fluide, charge de Disvoice (% d'un cœur). | |
+| M1, M2 | Partage 1080p à 30 images/s, 10 min : mémoire < 300 Mo ; sur le Mac, Disvoice, `VTEncoderXPCService` et `replayd` < 15 % d'un cœur. | |
+| T30.5 | Windows : processeur de `disvoice.exe` en partage 1080p < 10 % ; un jeu perd au plus 10 % d'images/s. | |
+| M3 | Partage « Fluide » regardé en fenêtre puis en plein écran : 60 images/s à l'œil, < 15 % d'un cœur. | |
+| M4, M5 | Chronomètre partagé, photo des deux écrans, trois fois : < 150 ms ; clic sur « Regarder » → image, cinq fois : < 1 s. | |
+| T31.10, T41.9 | Partage 1440p regardé 10 min, vue d'appel puis fenêtre : mémoire < 300 Mo, pas de hausse avec la fenêtre. | |
+| M6 | En vocal avec deux autres, 5 min : mémoire < 150 Mo. | |
+| M7 | Deux spectateurs : débit sortant du serveur ≈ 2 × un spectateur, sous 8 Mbit/s chacun. | |
+| T70.2 | Fil de 300 messages et sélecteur d'emojis (A à D) : B − A < 30 Mo, C − B < 20 Mo, C < 150 Mo. | |
+| T22.1 | Windows, `deepfilter_bench.exe` : médiane < 2 ms, p99 < 4 ms, `hosted.abandoned` à `null`, latence ≤ 40 ms ; sinon « Avancée » retirée sous Windows. | |
+
+## Choix à valider
+
+Ce ne sont pas des essais : répondre « gardé » ou « à changer » sur chaque page.
+
+- V1.2 : 9 choix, [« Choix à valider »](v1.2/essais.md#6-choix-à-valider).
+- V1.3 : 53 choix, [« Choix à valider (V1.3) »](v1.3/essais.md#choix-à-valider-v13).
+- V1.4 : 56 choix, [« Choix à valider (V1.4) »](v1.4/essais.md#choix-à-valider-v14).
+- V1.5 : 95 choix (V1 à V7, M1 à M16, S1 à S7, L1 à L2, E1 à E17, R1 à R12, P1 à P9, C1 à C15, J1 à J6, X1 à X4), [« Choix à valider (V1.5) »](v1.5/essais.md#choix-à-valider-v15) ; R10, C1 et C13 déjà « à changer » (RS1, RS4).
+
+## Annexe — essais retirés
+
+| Raison | Essais |
+| --- | --- |
+| Prototypes de la V1.2 (`proto/v1.2`, jamais fusionnée), repris sur le produit par T26, T29, T30, M1 à M5 et T22.1 | T20.1 à T20.4, T18.1, T18.2, T21.A à T21.I et leurs replis |
+| Prototype du fond de la V1.4 (`proto/v1.4`), repris par T47.1, T47.6, T47.7 et C3 | T43.1 à T43.5 |
+| Prototype du chat de la V1.5 : le point mémoire est le choix V1 et la mesure T70.2 | T56.5 |
+| Accueil de la V1.3 (barre d'icônes, récap, rappel au-dessus de l'accueil) refait en V1.4 : T48, T49, T52.6 | T40.1 à T40.8 |
+| Boutons et icônes micro/casque de la V1.3 refaits en V1.4 : T48.7, T51.2, T51.11, R5 (V1.4) | T38.1, T38.2, T38.4, T38.6 |
+| Curseurs à cases remplacés par une barre continue (R6 de la V1.4) | T41.10 |
+| Rappel « ouvert dans une fenêtre » au-dessus du chat, remplacé par la vue d'appel (T52.6, T52.7) | T41.3, T41.6b |
