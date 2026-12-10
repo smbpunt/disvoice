@@ -1,0 +1,493 @@
+--- 19:16:17 load { 6.04 7.59 6.29 }
+== mixed server=a client=Hyper writer=tokio run=1
+mixed: websocket 1000 ok / 0 failed, http 1000 ok / 0 failed, 0.6 s
+--- 19:16:18 load { 6.04 7.59 6.29 }
+== mixed server=b client=Manual writer=tokio run=1
+mixed: websocket 1000 ok / 0 failed, http 1000 ok / 0 failed, 0.5 s
+--- 19:16:19 load { 6.04 7.59 6.29 }
+== transfer server=a client=Hyper writer=tokio run=1
+transfer: upload Status(204) 0.198 s = 531 MB/s; download 200 104857600 bytes 0.063 s = 1655 MB/s; sha source=stored true source=downloaded true
+--- 19:16:19 load { 6.04 7.59 6.29 }
+== transfer server=a client=Hyper writer=blocking run=1
+transfer: upload Status(204) 0.128 s = 817 MB/s; download 200 104857600 bytes 0.057 s = 1828 MB/s; sha source=stored true source=downloaded true
+--- 19:16:20 load { 6.04 7.59 6.29 }
+== transfer server=b client=Manual writer=tokio run=1
+transfer: upload Status(204) 0.093 s = 1125 MB/s; download 200 104857600 bytes 0.095 s = 1106 MB/s; sha source=stored true source=downloaded true
+--- 19:16:20 load { 6.04 7.59 6.29 }
+== transfer server=b client=Manual writer=blocking run=1
+transfer: upload Status(204) 0.093 s = 1130 MB/s; download 200 104857600 bytes 0.089 s = 1174 MB/s; sha source=stored true source=downloaded true
+--- 19:16:20 load { 6.04 7.59 6.29 }
+== transfer server=a client=Manual writer=tokio run=x1
+transfer: upload Status(204) 0.213 s = 493 MB/s; download 200 104857600 bytes 0.092 s = 1144 MB/s; sha source=stored true source=downloaded true
+--- 19:16:21 load { 6.04 7.59 6.29 }
+== transfer server=b client=Hyper writer=tokio run=x1
+transfer: upload Status(204) 0.093 s = 1122 MB/s; download 200 104857600 bytes 0.054 s = 1942 MB/s; sha source=stored true source=downloaded true
+--- 19:16:21 load { 6.04 7.59 6.29 }
+== concurrent server=a client=Hyper writer=tokio run=1
+concurrent: 50/50 stored intact, 10 waves of 5, wave median 0.57 s (max 0.60 s), aggregate 919 MB/s at the median
+  rss baseline 18.0 MiB, peak 19.5 MiB (+1.5 MiB, 633 samples), after 19.5 MiB
+  ws round trip during uploads: n=517 p50=0.28 ms p95=0.46 ms max=0.60 ms; before: n=99 p95=0.81 ms
+--- 19:16:31 load { 6.32 7.59 6.30 }
+== concurrent server=a client=Hyper writer=blocking run=1
+concurrent: 50/50 stored intact, 10 waves of 5, wave median 0.33 s (max 0.36 s), aggregate 1567 MB/s at the median
+  rss baseline 18.2 MiB, peak 19.8 MiB (+1.7 MiB, 429 samples), after 19.8 MiB
+  ws round trip during uploads: n=302 p50=0.52 ms p95=0.98 ms max=1.34 ms; before: n=100 p95=0.75 ms
+--- 19:16:39 load { 5.50 7.37 6.24 }
+== concurrent server=b client=Manual writer=tokio run=1
+concurrent: 50/50 stored intact, 10 waves of 5, wave median 0.17 s (max 0.23 s), aggregate 3114 MB/s at the median
+  rss baseline 18.0 MiB, peak 20.7 MiB (+2.7 MiB, 253 samples), after 20.7 MiB
+  ws round trip during uploads: n=154 p50=0.50 ms p95=2.81 ms max=13.58 ms; before: n=98 p95=7.99 ms
+--- 19:16:45 load { 5.54 7.35 6.24 }
+== concurrent server=b client=Manual writer=blocking run=1
+concurrent: 50/50 stored intact, 10 waves of 5, wave median 0.13 s (max 0.29 s), aggregate 4113 MB/s at the median
+  rss baseline 18.1 MiB, peak 24.7 MiB (+6.6 MiB, 300 samples), after 24.7 MiB
+  ws round trip during uploads: n=127 p50=0.49 ms p95=1.16 ms max=2.36 ms; before: n=100 p95=0.32 ms
+--- 19:16:51 load { 5.42 7.29 6.22 }
+== cancel server=a client=Hyper writer=tokio run=1
+cancel: outcome Cancelled, tmp existed at cancel true, gone after 5.1 ms, stored file present false, tmp entries 0
+--- 19:16:51 load { 5.42 7.29 6.22 }
+== cancel server=b client=Manual writer=tokio run=1
+cancel: outcome Cancelled, tmp existed at cancel true, gone after 2009.0 ms, stored file present false, tmp entries 0
+--- 19:16:54 load { 4.98 7.17 6.19 }
+== session_close server=a client=Hyper writer=tokio run=1
+session_close: upload ended 2.8 ms after close with Err("error writing a body to connection"); tmp gone after 2.8 ms; stored false; request with the old token: Ok(401)
+--- 19:16:54 load { 4.98 7.17 6.19 }
+== session_close server=b client=Manual writer=tokio run=1
+session_close: upload ended 2.7 ms after close with Err("Broken pipe (os error 32)"); tmp gone after 2.7 ms; stored false; request with the old token: Ok(401)
+--- 19:16:54 load { 4.98 7.17 6.19 }
+== probes server=a client=Hyper writer=tokio run=1
+probe head_9k: statuses [431], closed after 0 ms; tmp empty (0 ms)
+probe head_8000: statuses [404], closed after 0 ms; tmp empty (0 ms)
+probe put_without_length: statuses [411], closed after 0 ms; tmp empty (0 ms); stored false
+probe put_chunked: statuses [411], closed after 0 ms; tmp empty (0 ms); stored false
+probe length_above_announced: statuses [413], closed after 0 ms; tmp empty (0 ms); stored false
+probe length_below_announced: statuses [413], closed after 0 ms; tmp empty (0 ms); stored false
+probe body_shorter_then_eof: statuses [], closed after 0 ms; tmp empty (0 ms); stored false
+probe body_longer: statuses [204, 400], closed after 0 ms; tmp empty (0 ms); stored length Some(1000)
+probe body_silent (timeout 2000 ms): statuses [], closed after 2002 ms; tmp empty (4 ms); stored false; total 2.0 s
+probe head_silent (timeout 2000 ms): statuses [], closed after 2003 ms; tmp empty (1 ms)
+probe garbage: statuses [400], closed after 1 ms; tmp empty (0 ms)
+probe delete: statuses [405], closed after 0 ms; tmp empty (0 ms)
+probe unknown_path: statuses [404], closed after 0 ms; tmp empty (0 ms)
+probe get_on_upload: statuses [405], closed after 0 ms; tmp empty (0 ms)
+probe http_1_0_without_token: statuses [401], closed after 0 ms; tmp empty (0 ms)
+probe upload_once: statuses [204], closed after 2005 ms; tmp empty (0 ms); stored true
+probe upload_twice: statuses [409], closed after 1 ms; tmp empty (0 ms)
+probe two_requests_one_connection: statuses [200, 200], closed after 2004 ms; tmp empty (1 ms)
+probe fifth_transfer: statuses [503], closed after 1 ms; stored false
+after dropping the 4 held uploads: tmp entries 0
+--- 19:17:03 load { 4.60 7.02 6.14 }
+== probes server=b client=Manual writer=tokio run=1
+probe head_9k: statuses [431], closed after 0 ms; tmp empty (0 ms)
+probe head_8000: statuses [404], closed after 0 ms; tmp empty (0 ms)
+probe put_without_length: statuses [411], closed after 0 ms; tmp empty (0 ms); stored false
+probe put_chunked: statuses [411], closed after 0 ms; tmp empty (0 ms); stored false
+probe length_above_announced: statuses [413], closed after 0 ms; tmp empty (0 ms); stored false
+probe length_below_announced: statuses [413], closed after 0 ms; tmp empty (0 ms); stored false
+probe body_shorter_then_eof: statuses [], closed after 0 ms; tmp empty (0 ms); stored false
+probe body_longer: statuses [204], closed after 0 ms; tmp empty (0 ms); stored length Some(1000)
+probe body_silent (timeout 2000 ms): statuses [], closed after 2003 ms; tmp empty (0 ms); stored false; total 2.0 s
+probe head_silent (timeout 2000 ms): statuses [], closed after 2003 ms; tmp empty (0 ms)
+probe garbage: statuses [400], closed after 0 ms; tmp empty (0 ms)
+probe delete: statuses [405], closed after 0 ms; tmp empty (0 ms)
+probe unknown_path: statuses [404], closed after 0 ms; tmp empty (0 ms)
+probe get_on_upload: statuses [405], closed after 0 ms; tmp empty (0 ms)
+probe http_1_0_without_token: statuses [400], closed after 0 ms; tmp empty (0 ms)
+probe upload_once: statuses [204], closed after 1 ms; tmp empty (0 ms); stored true
+probe upload_twice: statuses [409], closed after 0 ms; tmp empty (0 ms)
+probe two_requests_one_connection: statuses [200], closed after 0 ms; tmp empty (0 ms)
+probe fifth_transfer: statuses [503], closed after 0 ms; stored false
+after dropping the 4 held uploads: tmp entries 0
+--- 19:17:07 load { 4.71 7.00 6.14 }
+== limiter server=a client=Hyper writer=tokio run=1
+limiter bad token 1: statuses [401], closed after 0 ms
+limiter bad token 2: statuses [401], closed after 0 ms
+limiter bad token 3: statuses [401], closed after 0 ms
+limiter bad token 4: statuses [401], closed after 0 ms
+limiter bad token 5: statuses [401], closed after 0 ms
+limiter bad token 6: statuses [429], closed after 0 ms
+limiter good token after: statuses [429], closed after 0 ms
+limiter websocket after: connection of newcomer: refused by the server: TooManyAttempts { retry_after_secs: 60 }
+--- 19:17:07 load { 4.71 7.00 6.14 }
+== limiter server=b client=Manual writer=tokio run=1
+limiter bad token 1: statuses [401], closed after 0 ms
+limiter bad token 2: statuses [401], closed after 0 ms
+limiter bad token 3: statuses [401], closed after 0 ms
+limiter bad token 4: statuses [401], closed after 0 ms
+limiter bad token 5: statuses [401], closed after 0 ms
+limiter bad token 6: statuses [429], closed after 0 ms
+limiter good token after: statuses [429], closed after 0 ms
+limiter websocket after: connection of newcomer: refused by the server: TooManyAttempts { retry_after_secs: 60 }
+--- 19:17:07 load { 4.71 7.00 6.14 }
+== mixed server=a client=Hyper writer=tokio run=2
+mixed: websocket 1000 ok / 0 failed, http 1000 ok / 0 failed, 0.6 s
+--- 19:17:09 load { 4.71 7.00 6.14 }
+== mixed server=b client=Manual writer=tokio run=2
+mixed: websocket 1000 ok / 0 failed, http 1000 ok / 0 failed, 0.6 s
+--- 19:17:10 load { 4.71 7.00 6.14 }
+== transfer server=a client=Hyper writer=tokio run=2
+transfer: upload Status(204) 0.383 s = 273 MB/s; download 200 104857600 bytes 0.109 s = 959 MB/s; sha source=stored true source=downloaded true
+--- 19:17:10 load { 4.71 7.00 6.14 }
+== transfer server=a client=Hyper writer=blocking run=2
+transfer: upload Status(204) 0.148 s = 711 MB/s; download 200 104857600 bytes 0.086 s = 1216 MB/s; sha source=stored true source=downloaded true
+--- 19:17:11 load { 4.71 7.00 6.14 }
+== transfer server=b client=Manual writer=tokio run=2
+transfer: upload Status(204) 0.090 s = 1166 MB/s; download 200 104857600 bytes 0.092 s = 1134 MB/s; sha source=stored true source=downloaded true
+--- 19:17:11 load { 4.71 7.00 6.14 }
+== transfer server=b client=Manual writer=blocking run=2
+transfer: upload Status(204) 0.096 s = 1092 MB/s; download 200 104857600 bytes 0.088 s = 1192 MB/s; sha source=stored true source=downloaded true
+--- 19:17:12 load { 4.71 7.00 6.14 }
+== transfer server=a client=Manual writer=tokio run=x2
+transfer: upload Status(204) 0.214 s = 490 MB/s; download 200 104857600 bytes 0.088 s = 1193 MB/s; sha source=stored true source=downloaded true
+--- 19:17:12 load { 4.82 6.98 6.14 }
+== transfer server=b client=Hyper writer=tokio run=x2
+transfer: upload Status(204) 0.093 s = 1123 MB/s; download 200 104857600 bytes 0.055 s = 1899 MB/s; sha source=stored true source=downloaded true
+--- 19:17:12 load { 4.82 6.98 6.14 }
+== concurrent server=a client=Hyper writer=tokio run=2
+concurrent: 50/50 stored intact, 10 waves of 5, wave median 0.57 s (max 0.59 s), aggregate 916 MB/s at the median
+  rss baseline 18.1 MiB, peak 19.7 MiB (+1.7 MiB, 635 samples), after 19.7 MiB
+  ws round trip during uploads: n=515 p50=0.32 ms p95=0.51 ms max=0.80 ms; before: n=100 p95=0.90 ms
+--- 19:17:23 load { 5.25 7.00 6.16 }
+== concurrent server=a client=Hyper writer=blocking run=2
+concurrent: 50/50 stored intact, 10 waves of 5, wave median 0.32 s (max 0.44 s), aggregate 1630 MB/s at the median
+  rss baseline 18.2 MiB, peak 19.8 MiB (+1.7 MiB, 425 samples), after 19.8 MiB
+  ws round trip during uploads: n=303 p50=0.56 ms p95=1.02 ms max=1.34 ms; before: n=99 p95=0.96 ms
+--- 19:17:30 load { 5.55 7.03 6.17 }
+== concurrent server=b client=Manual writer=tokio run=2
+concurrent: 50/50 stored intact, 10 waves of 5, wave median 0.13 s (max 0.16 s), aggregate 4080 MB/s at the median
+  rss baseline 18.0 MiB, peak 20.6 MiB (+2.5 MiB, 296 samples), after 20.6 MiB
+  ws round trip during uploads: n=123 p50=0.44 ms p95=0.92 ms max=2.45 ms; before: n=99 p95=0.81 ms
+--- 19:17:36 load { 5.34 6.97 6.16 }
+== concurrent server=b client=Manual writer=blocking run=2
+concurrent: 50/50 stored intact, 10 waves of 5, wave median 0.12 s (max 0.16 s), aggregate 4361 MB/s at the median
+  rss baseline 18.1 MiB, peak 23.3 MiB (+5.2 MiB, 288 samples), after 23.3 MiB
+  ws round trip during uploads: n=113 p50=0.42 ms p95=1.16 ms max=1.74 ms; before: n=99 p95=0.83 ms
+--- 19:17:41 load { 7.56 7.40 6.31 }
+== cancel server=a client=Hyper writer=tokio run=2
+cancel: outcome Cancelled, tmp existed at cancel true, gone after 8.9 ms, stored file present false, tmp entries 0
+--- 19:17:42 load { 7.56 7.40 6.31 }
+== cancel server=b client=Manual writer=tokio run=2
+cancel: outcome Cancelled, tmp existed at cancel true, gone after 2008.4 ms, stored file present false, tmp entries 0
+--- 19:17:44 load { 6.95 7.27 6.28 }
+== session_close server=a client=Hyper writer=tokio run=2
+session_close: upload ended 2.7 ms after close with Err("connection error"); tmp gone after 2.7 ms; stored false; request with the old token: Ok(401)
+--- 19:17:44 load { 6.95 7.27 6.28 }
+== session_close server=b client=Manual writer=tokio run=2
+session_close: upload ended 2.8 ms after close with Err("Broken pipe (os error 32)"); tmp gone after 2.7 ms; stored false; request with the old token: Ok(401)
+--- 19:17:44 load { 6.95 7.27 6.28 }
+== probes server=a client=Hyper writer=tokio run=2
+probe head_9k: statuses [431], closed after 0 ms; tmp empty (0 ms)
+probe head_8000: statuses [404], closed after 0 ms; tmp empty (0 ms)
+probe put_without_length: statuses [411], closed after 0 ms; tmp empty (0 ms); stored false
+probe put_chunked: statuses [411], closed after 0 ms; tmp empty (0 ms); stored false
+probe length_above_announced: statuses [413], closed after 0 ms; tmp empty (0 ms); stored false
+probe length_below_announced: statuses [413], closed after 0 ms; tmp empty (0 ms); stored false
+probe body_shorter_then_eof: statuses [], closed after 0 ms; tmp empty (0 ms); stored false
+probe body_longer: statuses [204, 400], closed after 0 ms; tmp empty (0 ms); stored length Some(1000)
+probe body_silent (timeout 2000 ms): statuses [], closed after 2003 ms; tmp empty (3 ms); stored false; total 2.0 s
+probe head_silent (timeout 2000 ms): statuses [], closed after 2005 ms; tmp empty (1 ms)
+probe garbage: statuses [400], closed after 0 ms; tmp empty (0 ms)
+probe delete: statuses [405], closed after 0 ms; tmp empty (0 ms)
+probe unknown_path: statuses [404], closed after 0 ms; tmp empty (0 ms)
+probe get_on_upload: statuses [405], closed after 0 ms; tmp empty (0 ms)
+probe http_1_0_without_token: statuses [401], closed after 0 ms; tmp empty (0 ms)
+probe upload_once: statuses [204], closed after 2004 ms; tmp empty (1 ms); stored true
+probe upload_twice: statuses [409], closed after 1 ms; tmp empty (0 ms)
+probe two_requests_one_connection: statuses [200, 200], closed after 2005 ms; tmp empty (1 ms)
+probe fifth_transfer: statuses [503], closed after 1 ms; stored false
+after dropping the 4 held uploads: tmp entries 0
+--- 19:17:53 load { 6.12 7.08 6.22 }
+== probes server=b client=Manual writer=tokio run=2
+probe head_9k: statuses [431], closed after 0 ms; tmp empty (0 ms)
+probe head_8000: statuses [404], closed after 0 ms; tmp empty (0 ms)
+probe put_without_length: statuses [411], closed after 0 ms; tmp empty (0 ms); stored false
+probe put_chunked: statuses [411], closed after 0 ms; tmp empty (0 ms); stored false
+probe length_above_announced: statuses [413], closed after 0 ms; tmp empty (0 ms); stored false
+probe length_below_announced: statuses [413], closed after 0 ms; tmp empty (0 ms); stored false
+probe body_shorter_then_eof: statuses [], closed after 0 ms; tmp empty (0 ms); stored false
+probe body_longer: statuses [204], closed after 0 ms; tmp empty (0 ms); stored length Some(1000)
+probe body_silent (timeout 2000 ms): statuses [], closed after 2004 ms; tmp empty (3 ms); stored false; total 2.0 s
+probe head_silent (timeout 2000 ms): statuses [], closed after 2004 ms; tmp empty (0 ms)
+probe garbage: statuses [400], closed after 1 ms; tmp empty (0 ms)
+probe delete: statuses [405], closed after 2 ms; tmp empty (0 ms)
+probe unknown_path: statuses [404], closed after 5 ms; tmp empty (0 ms)
+probe get_on_upload: statuses [405], closed after 5 ms; tmp empty (0 ms)
+probe http_1_0_without_token: statuses [400], closed after 0 ms; tmp empty (0 ms)
+probe upload_once: statuses [204], closed after 1 ms; tmp empty (0 ms); stored true
+probe upload_twice: statuses [409], closed after 0 ms; tmp empty (0 ms)
+probe two_requests_one_connection: statuses [200], closed after 0 ms; tmp empty (0 ms)
+probe fifth_transfer: statuses [503], closed after 0 ms; stored false
+after dropping the 4 held uploads: tmp entries 0
+--- 19:17:58 load { 7.07 7.27 6.29 }
+== limiter server=a client=Hyper writer=tokio run=2
+limiter bad token 1: statuses [401], closed after 0 ms
+limiter bad token 2: statuses [401], closed after 0 ms
+limiter bad token 3: statuses [401], closed after 0 ms
+limiter bad token 4: statuses [401], closed after 0 ms
+limiter bad token 5: statuses [401], closed after 0 ms
+limiter bad token 6: statuses [429], closed after 0 ms
+limiter good token after: statuses [429], closed after 0 ms
+limiter websocket after: connection of newcomer: refused by the server: TooManyAttempts { retry_after_secs: 60 }
+--- 19:17:58 load { 7.07 7.27 6.29 }
+== limiter server=b client=Manual writer=tokio run=2
+limiter bad token 1: statuses [401], closed after 0 ms
+limiter bad token 2: statuses [401], closed after 0 ms
+limiter bad token 3: statuses [401], closed after 0 ms
+limiter bad token 4: statuses [401], closed after 0 ms
+limiter bad token 5: statuses [401], closed after 0 ms
+limiter bad token 6: statuses [429], closed after 0 ms
+limiter good token after: statuses [429], closed after 0 ms
+limiter websocket after: connection of newcomer: refused by the server: TooManyAttempts { retry_after_secs: 60 }
+--- 19:17:58 load { 7.07 7.27 6.29 }
+== mixed server=a client=Hyper writer=tokio run=3
+mixed: websocket 1000 ok / 0 failed, http 1000 ok / 0 failed, 0.5 s
+--- 19:17:59 load { 7.07 7.27 6.29 }
+== mixed server=b client=Manual writer=tokio run=3
+mixed: websocket 1000 ok / 0 failed, http 1000 ok / 0 failed, 0.6 s
+--- 19:18:00 load { 7.07 7.27 6.29 }
+== transfer server=a client=Hyper writer=tokio run=3
+transfer: upload Status(204) 0.209 s = 501 MB/s; download 200 104857600 bytes 0.059 s = 1774 MB/s; sha source=stored true source=downloaded true
+--- 19:18:00 load { 7.07 7.27 6.29 }
+== transfer server=a client=Hyper writer=blocking run=3
+transfer: upload Status(204) 0.122 s = 863 MB/s; download 200 104857600 bytes 0.060 s = 1759 MB/s; sha source=stored true source=downloaded true
+--- 19:18:01 load { 7.07 7.27 6.29 }
+== transfer server=b client=Manual writer=tokio run=3
+transfer: upload Status(204) 0.093 s = 1122 MB/s; download 200 104857600 bytes 0.100 s = 1049 MB/s; sha source=stored true source=downloaded true
+--- 19:18:01 load { 7.07 7.27 6.29 }
+== transfer server=b client=Manual writer=blocking run=3
+transfer: upload Status(204) 0.094 s = 1117 MB/s; download 200 104857600 bytes 0.089 s = 1179 MB/s; sha source=stored true source=downloaded true
+--- 19:18:01 load { 7.07 7.27 6.29 }
+== transfer server=a client=Manual writer=tokio run=x3
+transfer: upload Status(204) 0.205 s = 512 MB/s; download 200 104857600 bytes 0.086 s = 1214 MB/s; sha source=stored true source=downloaded true
+--- 19:18:02 load { 7.07 7.27 6.29 }
+== transfer server=b client=Hyper writer=tokio run=x3
+transfer: upload Status(204) 0.096 s = 1097 MB/s; download 200 104857600 bytes 0.053 s = 1980 MB/s; sha source=stored true source=downloaded true
+--- 19:18:02 load { 7.07 7.27 6.29 }
+== concurrent server=a client=Hyper writer=tokio run=3
+concurrent: 50/50 stored intact, 10 waves of 5, wave median 0.57 s (max 0.60 s), aggregate 924 MB/s at the median
+  rss baseline 18.1 MiB, peak 19.5 MiB (+1.5 MiB, 634 samples), after 19.5 MiB
+  ws round trip during uploads: n=518 p50=0.27 ms p95=0.47 ms max=2.42 ms; before: n=99 p95=0.94 ms
+--- 19:18:12 load { 7.09 7.26 6.30 }
+== concurrent server=a client=Hyper writer=blocking run=3
+concurrent: 50/50 stored intact, 10 waves of 5, wave median 0.33 s (max 0.46 s), aggregate 1573 MB/s at the median
+  rss baseline 18.1 MiB, peak 19.9 MiB (+1.8 MiB, 417 samples), after 19.9 MiB
+  ws round trip during uploads: n=311 p50=0.57 ms p95=1.19 ms max=9.94 ms; before: n=98 p95=0.87 ms
+--- 19:18:20 load { 7.34 7.30 6.32 }
+== concurrent server=b client=Manual writer=tokio run=3
+concurrent: 50/50 stored intact, 10 waves of 5, wave median 0.16 s (max 0.42 s), aggregate 3191 MB/s at the median
+  rss baseline 18.4 MiB, peak 20.6 MiB (+2.2 MiB, 273 samples), after 20.6 MiB
+  ws round trip during uploads: n=193 p50=0.78 ms p95=9.62 ms max=25.00 ms; before: n=102 p95=1.78 ms
+--- 19:18:27 load { 7.95 7.43 6.37 }
+== concurrent server=b client=Manual writer=blocking run=3
+concurrent: 50/50 stored intact, 10 waves of 5, wave median 0.13 s (max 0.30 s), aggregate 3895 MB/s at the median
+  rss baseline 18.0 MiB, peak 24.4 MiB (+6.4 MiB, 311 samples), after 24.4 MiB
+  ws round trip during uploads: n=138 p50=0.37 ms p95=1.39 ms max=1.90 ms; before: n=100 p95=0.89 ms
+--- 19:18:32 load { 6.96 7.23 6.31 }
+== cancel server=a client=Hyper writer=tokio run=3
+cancel: outcome Cancelled, tmp existed at cancel true, gone after 5.1 ms, stored file present false, tmp entries 0
+--- 19:18:33 load { 6.96 7.23 6.31 }
+== cancel server=b client=Manual writer=tokio run=3
+cancel: outcome Cancelled, tmp existed at cancel true, gone after 2.5 ms, stored file present false, tmp entries 0
+--- 19:18:33 load { 6.96 7.23 6.31 }
+== session_close server=a client=Hyper writer=tokio run=3
+session_close: upload ended 2.9 ms after close with Err("error writing a body to connection"); tmp gone after 2.9 ms; stored false; request with the old token: Ok(401)
+--- 19:18:33 load { 6.96 7.23 6.31 }
+== session_close server=b client=Manual writer=tokio run=3
+session_close: upload ended 2.8 ms after close with Err("Broken pipe (os error 32)"); tmp gone after 2.8 ms; stored false; request with the old token: Ok(401)
+--- 19:18:33 load { 6.96 7.23 6.31 }
+== probes server=a client=Hyper writer=tokio run=3
+probe head_9k: statuses [431], closed after 0 ms; tmp empty (0 ms)
+probe head_8000: statuses [404], closed after 0 ms; tmp empty (0 ms)
+probe put_without_length: statuses [411], closed after 0 ms; tmp empty (0 ms); stored false
+probe put_chunked: statuses [411], closed after 0 ms; tmp empty (0 ms); stored false
+probe length_above_announced: statuses [413], closed after 0 ms; tmp empty (0 ms); stored false
+probe length_below_announced: statuses [413], closed after 0 ms; tmp empty (0 ms); stored false
+probe body_shorter_then_eof: statuses [], closed after 0 ms; tmp empty (0 ms); stored false
+probe body_longer: statuses [204, 400], closed after 0 ms; tmp empty (0 ms); stored length Some(1000)
+probe body_silent (timeout 2000 ms): statuses [], closed after 2002 ms; tmp empty (3 ms); stored false; total 2.0 s
+probe head_silent (timeout 2000 ms): statuses [], closed after 2004 ms; tmp empty (1 ms)
+probe garbage: statuses [400], closed after 0 ms; tmp empty (0 ms)
+probe delete: statuses [405], closed after 0 ms; tmp empty (0 ms)
+probe unknown_path: statuses [404], closed after 0 ms; tmp empty (0 ms)
+probe get_on_upload: statuses [405], closed after 0 ms; tmp empty (0 ms)
+probe http_1_0_without_token: statuses [401], closed after 0 ms; tmp empty (0 ms)
+probe upload_once: statuses [204], closed after 2004 ms; tmp empty (0 ms); stored true
+probe upload_twice: statuses [409], closed after 1 ms; tmp empty (0 ms)
+probe two_requests_one_connection: statuses [200, 200], closed after 2002 ms; tmp empty (1 ms)
+probe fifth_transfer: statuses [503], closed after 0 ms; stored false
+after dropping the 4 held uploads: tmp entries 0
+--- 19:18:42 load { 6.57 7.14 6.29 }
+== probes server=b client=Manual writer=tokio run=3
+probe head_9k: statuses [431], closed after 0 ms; tmp empty (0 ms)
+probe head_8000: statuses [404], closed after 0 ms; tmp empty (0 ms)
+probe put_without_length: statuses [411], closed after 0 ms; tmp empty (0 ms); stored false
+probe put_chunked: statuses [411], closed after 0 ms; tmp empty (0 ms); stored false
+probe length_above_announced: statuses [413], closed after 0 ms; tmp empty (0 ms); stored false
+probe length_below_announced: statuses [413], closed after 0 ms; tmp empty (0 ms); stored false
+probe body_shorter_then_eof: statuses [], closed after 0 ms; tmp empty (0 ms); stored false
+probe body_longer: statuses [204], closed after 0 ms; tmp empty (0 ms); stored length Some(1000)
+probe body_silent (timeout 2000 ms): statuses [], closed after 2004 ms; tmp empty (0 ms); stored false; total 2.0 s
+probe head_silent (timeout 2000 ms): statuses [], closed after 2001 ms; tmp empty (1 ms)
+probe garbage: statuses [400], closed after 0 ms; tmp empty (0 ms)
+probe delete: statuses [405], closed after 0 ms; tmp empty (0 ms)
+probe unknown_path: statuses [404], closed after 0 ms; tmp empty (0 ms)
+probe get_on_upload: statuses [405], closed after 0 ms; tmp empty (0 ms)
+probe http_1_0_without_token: statuses [400], closed after 0 ms; tmp empty (0 ms)
+probe upload_once: statuses [204], closed after 2 ms; tmp empty (0 ms); stored true
+probe upload_twice: statuses [409], closed after 1 ms; tmp empty (0 ms)
+probe two_requests_one_connection: statuses [200], closed after 0 ms; tmp empty (0 ms)
+probe fifth_transfer: statuses [503], closed after 1 ms; stored false
+after dropping the 4 held uploads: tmp entries 0
+--- 19:18:47 load { 6.12 7.04 6.26 }
+== limiter server=a client=Hyper writer=tokio run=3
+limiter bad token 1: statuses [401], closed after 0 ms
+limiter bad token 2: statuses [401], closed after 0 ms
+limiter bad token 3: statuses [401], closed after 0 ms
+limiter bad token 4: statuses [401], closed after 0 ms
+limiter bad token 5: statuses [401], closed after 0 ms
+limiter bad token 6: statuses [429], closed after 0 ms
+limiter good token after: statuses [429], closed after 0 ms
+limiter websocket after: connection of newcomer: refused by the server: TooManyAttempts { retry_after_secs: 60 }
+--- 19:18:47 load { 6.12 7.04 6.26 }
+== limiter server=b client=Manual writer=tokio run=3
+limiter bad token 1: statuses [401], closed after 0 ms
+limiter bad token 2: statuses [401], closed after 0 ms
+limiter bad token 3: statuses [401], closed after 0 ms
+limiter bad token 4: statuses [401], closed after 0 ms
+limiter bad token 5: statuses [401], closed after 0 ms
+limiter bad token 6: statuses [429], closed after 0 ms
+limiter good token after: statuses [429], closed after 0 ms
+limiter websocket after: connection of newcomer: refused by the server: TooManyAttempts { retry_after_secs: 60 }
+--- 19:18:47 load { 6.12 7.04 6.26 }
+== probes_long server=a client=Hyper writer=tokio run=1
+probe head_9k: statuses [431], closed after 0 ms; tmp empty (0 ms)
+probe head_8000: statuses [404], closed after 0 ms; tmp empty (0 ms)
+probe put_without_length: statuses [411], closed after 0 ms; tmp empty (0 ms); stored false
+probe put_chunked: statuses [411], closed after 0 ms; tmp empty (0 ms); stored false
+probe length_above_announced: statuses [413], closed after 0 ms; tmp empty (0 ms); stored false
+probe length_below_announced: statuses [413], closed after 0 ms; tmp empty (0 ms); stored false
+probe body_shorter_then_eof: statuses [], closed after 0 ms; tmp empty (0 ms); stored false
+probe body_longer: statuses [204, 400], closed after 0 ms; tmp empty (0 ms); stored length Some(1000)
+probe body_silent (timeout 30000 ms): statuses [], closed after 30003 ms; tmp empty (1 ms); stored false; total 30.0 s
+probe head_silent (timeout 10000 ms): statuses [], closed after 10013 ms; tmp empty (0 ms)
+probe garbage: statuses [400], closed after 0 ms; tmp empty (0 ms)
+probe delete: statuses [405], closed after 0 ms; tmp empty (0 ms)
+probe unknown_path: statuses [404], closed after 0 ms; tmp empty (0 ms)
+probe get_on_upload: statuses [405], closed after 0 ms; tmp empty (0 ms)
+probe http_1_0_without_token: statuses [401], closed after 0 ms; tmp empty (0 ms)
+probe upload_once: statuses [204], closed after 10004 ms; tmp empty (0 ms); stored true
+probe upload_twice: statuses [409], closed after 0 ms; tmp empty (0 ms)
+probe two_requests_one_connection: statuses [200, 200], closed after 10004 ms; tmp empty (0 ms)
+probe fifth_transfer: statuses [503], closed after 1 ms; stored false
+after dropping the 4 held uploads: tmp entries 0
+--- 19:19:47 load { 4.13 6.27 6.02 }
+== probes_long server=b client=Manual writer=tokio run=1
+probe head_9k: statuses [431], closed after 0 ms; tmp empty (0 ms)
+probe head_8000: statuses [404], closed after 0 ms; tmp empty (0 ms)
+probe put_without_length: statuses [411], closed after 0 ms; tmp empty (0 ms); stored false
+probe put_chunked: statuses [411], closed after 0 ms; tmp empty (0 ms); stored false
+probe length_above_announced: statuses [413], closed after 0 ms; tmp empty (0 ms); stored false
+probe length_below_announced: statuses [413], closed after 0 ms; tmp empty (0 ms); stored false
+probe body_shorter_then_eof: statuses [], closed after 0 ms; tmp empty (0 ms); stored false
+probe body_longer: statuses [204], closed after 0 ms; tmp empty (0 ms); stored length Some(1000)
+probe body_silent (timeout 30000 ms): statuses [], closed after 30003 ms; tmp empty (1 ms); stored false; total 30.0 s
+probe head_silent (timeout 10000 ms): statuses [], closed after 10001 ms; tmp empty (1 ms)
+probe garbage: statuses [400], closed after 0 ms; tmp empty (1 ms)
+probe delete: statuses [405], closed after 0 ms; tmp empty (0 ms)
+probe unknown_path: statuses [404], closed after 0 ms; tmp empty (0 ms)
+probe get_on_upload: statuses [405], closed after 0 ms; tmp empty (0 ms)
+probe http_1_0_without_token: statuses [400], closed after 0 ms; tmp empty (0 ms)
+probe upload_once: statuses [204], closed after 2 ms; tmp empty (0 ms); stored true
+probe upload_twice: statuses [409], closed after 1 ms; tmp empty (0 ms)
+probe two_requests_one_connection: statuses [200], closed after 0 ms; tmp empty (0 ms)
+probe fifth_transfer: statuses [503], closed after 0 ms; stored false
+after dropping the 4 held uploads: tmp entries 0
+--- 19:20:28 load { 3.79 5.87 5.88 }
+== probes_long server=a client=Hyper writer=tokio run=2
+probe head_9k: statuses [431], closed after 0 ms; tmp empty (0 ms)
+probe head_8000: statuses [404], closed after 0 ms; tmp empty (0 ms)
+probe put_without_length: statuses [411], closed after 0 ms; tmp empty (0 ms); stored false
+probe put_chunked: statuses [411], closed after 0 ms; tmp empty (0 ms); stored false
+probe length_above_announced: statuses [413], closed after 0 ms; tmp empty (0 ms); stored false
+probe length_below_announced: statuses [413], closed after 0 ms; tmp empty (0 ms); stored false
+probe body_shorter_then_eof: statuses [], closed after 0 ms; tmp empty (0 ms); stored false
+probe body_longer: statuses [204, 400], closed after 0 ms; tmp empty (0 ms); stored length Some(1000)
+probe body_silent (timeout 30000 ms): statuses [], closed after 30004 ms; tmp empty (1 ms); stored false; total 30.0 s
+probe head_silent (timeout 10000 ms): statuses [], closed after 10003 ms; tmp empty (1 ms)
+probe garbage: statuses [400], closed after 0 ms; tmp empty (0 ms)
+probe delete: statuses [405], closed after 0 ms; tmp empty (0 ms)
+probe unknown_path: statuses [404], closed after 0 ms; tmp empty (0 ms)
+probe get_on_upload: statuses [405], closed after 0 ms; tmp empty (0 ms)
+probe http_1_0_without_token: statuses [401], closed after 0 ms; tmp empty (0 ms)
+probe upload_once: statuses [204], closed after 10004 ms; tmp empty (1 ms); stored true
+probe upload_twice: statuses [409], closed after 1 ms; tmp empty (0 ms)
+probe two_requests_one_connection: statuses [200, 200], closed after 10004 ms; tmp empty (0 ms)
+probe fifth_transfer: statuses [503], closed after 0 ms; stored false
+after dropping the 4 held uploads: tmp entries 0
+--- 19:21:29 load { 2.29 5.05 5.57 }
+== probes_long server=b client=Manual writer=tokio run=2
+probe head_9k: statuses [431], closed after 0 ms; tmp empty (0 ms)
+probe head_8000: statuses [404], closed after 0 ms; tmp empty (0 ms)
+probe put_without_length: statuses [411], closed after 0 ms; tmp empty (0 ms); stored false
+probe put_chunked: statuses [411], closed after 0 ms; tmp empty (0 ms); stored false
+probe length_above_announced: statuses [413], closed after 0 ms; tmp empty (0 ms); stored false
+probe length_below_announced: statuses [413], closed after 0 ms; tmp empty (0 ms); stored false
+probe body_shorter_then_eof: statuses [], closed after 0 ms; tmp empty (0 ms); stored false
+probe body_longer: statuses [204], closed after 0 ms; tmp empty (0 ms); stored length Some(1000)
+probe body_silent (timeout 30000 ms): statuses [], closed after 30004 ms; tmp empty (1 ms); stored false; total 30.0 s
+probe head_silent (timeout 10000 ms): statuses [], closed after 10004 ms; tmp empty (1 ms)
+probe garbage: statuses [400], closed after 0 ms; tmp empty (0 ms)
+probe delete: statuses [405], closed after 0 ms; tmp empty (0 ms)
+probe unknown_path: statuses [404], closed after 0 ms; tmp empty (0 ms)
+probe get_on_upload: statuses [405], closed after 0 ms; tmp empty (0 ms)
+probe http_1_0_without_token: statuses [400], closed after 0 ms; tmp empty (0 ms)
+probe upload_once: statuses [204], closed after 2 ms; tmp empty (0 ms); stored true
+probe upload_twice: statuses [409], closed after 0 ms; tmp empty (0 ms)
+probe two_requests_one_connection: statuses [200], closed after 0 ms; tmp empty (0 ms)
+probe fifth_transfer: statuses [503], closed after 0 ms; stored false
+after dropping the 4 held uploads: tmp entries 0
+--- 19:22:09 load { 1.61 4.52 5.35 }
+== probes_long server=a client=Hyper writer=tokio run=3
+probe head_9k: statuses [431], closed after 0 ms; tmp empty (0 ms)
+probe head_8000: statuses [404], closed after 0 ms; tmp empty (0 ms)
+probe put_without_length: statuses [411], closed after 0 ms; tmp empty (0 ms); stored false
+probe put_chunked: statuses [411], closed after 0 ms; tmp empty (0 ms); stored false
+probe length_above_announced: statuses [413], closed after 0 ms; tmp empty (0 ms); stored false
+probe length_below_announced: statuses [413], closed after 0 ms; tmp empty (0 ms); stored false
+probe body_shorter_then_eof: statuses [], closed after 0 ms; tmp empty (0 ms); stored false
+probe body_longer: statuses [204, 400], closed after 0 ms; tmp empty (0 ms); stored length Some(1000)
+probe body_silent (timeout 30000 ms): statuses [], closed after 30004 ms; tmp empty (1 ms); stored false; total 30.0 s
+probe head_silent (timeout 10000 ms): statuses [], closed after 10003 ms; tmp empty (1 ms)
+probe garbage: statuses [400], closed after 0 ms; tmp empty (0 ms)
+probe delete: statuses [405], closed after 0 ms; tmp empty (0 ms)
+probe unknown_path: statuses [404], closed after 0 ms; tmp empty (0 ms)
+probe get_on_upload: statuses [405], closed after 0 ms; tmp empty (0 ms)
+probe http_1_0_without_token: statuses [401], closed after 0 ms; tmp empty (0 ms)
+probe upload_once: statuses [204], closed after 10005 ms; tmp empty (0 ms); stored true
+probe upload_twice: statuses [409], closed after 1 ms; tmp empty (0 ms)
+probe two_requests_one_connection: statuses [200, 200], closed after 10004 ms; tmp empty (0 ms)
+probe fifth_transfer: statuses [503], closed after 0 ms; stored false
+after dropping the 4 held uploads: tmp entries 0
+--- 19:23:10 load { 2.81 4.43 5.27 }
+== probes_long server=b client=Manual writer=tokio run=3
+probe head_9k: statuses [431], closed after 0 ms; tmp empty (0 ms)
+probe head_8000: statuses [404], closed after 0 ms; tmp empty (0 ms)
+probe put_without_length: statuses [411], closed after 0 ms; tmp empty (0 ms); stored false
+probe put_chunked: statuses [411], closed after 0 ms; tmp empty (0 ms); stored false
+probe length_above_announced: statuses [413], closed after 0 ms; tmp empty (0 ms); stored false
+probe length_below_announced: statuses [413], closed after 0 ms; tmp empty (0 ms); stored false
+probe body_shorter_then_eof: statuses [], closed after 0 ms; tmp empty (0 ms); stored false
+probe body_longer: statuses [204], closed after 0 ms; tmp empty (0 ms); stored length Some(1000)
+probe body_silent (timeout 30000 ms): statuses [], closed after 30003 ms; tmp empty (0 ms); stored false; total 30.0 s
+probe head_silent (timeout 10000 ms): statuses [], closed after 10003 ms; tmp empty (0 ms)
+probe garbage: statuses [400], closed after 0 ms; tmp empty (0 ms)
+probe delete: statuses [405], closed after 0 ms; tmp empty (0 ms)
+probe unknown_path: statuses [404], closed after 0 ms; tmp empty (0 ms)
+probe get_on_upload: statuses [405], closed after 0 ms; tmp empty (0 ms)
+probe http_1_0_without_token: statuses [400], closed after 0 ms; tmp empty (0 ms)
+probe upload_once: statuses [204], closed after 0 ms; tmp empty (0 ms); stored true
+probe upload_twice: statuses [409], closed after 0 ms; tmp empty (0 ms)
+probe two_requests_one_connection: statuses [200], closed after 0 ms; tmp empty (0 ms)
+probe fifth_transfer: statuses [503], closed after 0 ms; stored false
+after dropping the 4 held uploads: tmp entries 0
+DONE

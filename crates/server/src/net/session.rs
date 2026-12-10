@@ -10,43 +10,61 @@ use disvoice_protocol::{
 };
 use tokio::net::TcpStream;
 
-use super::Context;
 use super::dispatch::{Caller, dispatch};
 use super::handshake::{self, Authenticated};
-use super::transport::{Incoming, Ws, receive, send, websocket_config};
+use super::proto_http::{self, Admission, Routed};
+use super::transport::{Incoming, Ws, receive, send};
+use super::{AttemptEvent, Context};
 use crate::throttle::{Throttle, ThrottlePolicy};
 
-/// Delay to establish TLS and WebSocket.
+/// Delay to establish TLS (the router applies its own head timeout).
 const OPEN_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Establishes TLS then WebSocket.
-pub(crate) async fn open(context: &Context, tcp: TcpStream) -> Option<Ws> {
-    let opening = async {
-        let tls = context.tls.accept(tcp).await.ok()?;
-        tokio_tungstenite::accept_async_with_config(tls, Some(websocket_config()))
-            .await
-            .ok()
-    };
-    tokio::time::timeout(OPEN_TIMEOUT, opening)
+/// T76 PROTOTYPE: establishes TLS, then routes the first request: WebSocket
+/// to the session, anything else to the HTTP file transfers.
+pub(crate) async fn open(
+    context: &Context,
+    tcp: TcpStream,
+    ip: IpAddr,
+    admission: Admission,
+) -> Option<Ws> {
+    let tls = tokio::time::timeout(OPEN_TIMEOUT, context.tls.accept(tcp))
         .await
-        .ok()
-        .flatten()
+        .ok()?
+        .ok()?;
+    let attempts = context.attempts.clone();
+    let on_bad_token: proto_http::BadToken = Arc::new(move || {
+        let _ = attempts.try_send(AttemptEvent::Fail { ip });
+    });
+    let settings = Arc::clone(&context.proto_http);
+    match proto_http::route(tls, settings, admission, ip, on_bad_token).await {
+        Routed::WebSocket(ws) => Some(ws),
+        Routed::Http => None,
+    }
 }
 
 /// Handles a connection accepted by the listening loop.
 pub(crate) async fn handle(context: Arc<Context>, tcp: TcpStream, ip: IpAddr) {
-    let Some(mut ws) = open(&context, tcp).await else {
+    let local_ip = match tcp.local_addr() {
+        Ok(local) => local.ip(),
+        Err(_) => context.network.bind_address,
+    };
+    let Some(mut ws) = open(&context, tcp, ip, Admission::Open).await else {
         return;
     };
     if let Some(authenticated) = handshake::run(&context, &mut ws, ip).await {
-        serve(&context, &mut ws, authenticated).await;
+        let guard = context
+            .proto_http
+            .register(authenticated.user.nickname.as_str());
+        serve(&context, &mut ws, authenticated, local_ip).await;
+        drop(guard);
     }
     let _ = ws.close(None).await;
 }
 
 /// Refuses a connection from a blocked address, with a typed error.
-pub(crate) async fn reject(context: Arc<Context>, tcp: TcpStream, error: ErrorCode) {
-    let Some(mut ws) = open(&context, tcp).await else {
+pub(crate) async fn reject(context: Arc<Context>, tcp: TcpStream, ip: IpAddr, error: ErrorCode) {
+    let Some(mut ws) = open(&context, tcp, ip, Admission::Blocked).await else {
         return;
     };
     let _ = send(
@@ -143,11 +161,7 @@ fn touches_config(message: &ClientMessage) -> bool {
 
 /// What the session knows about its user; the local address of the
 /// TCP connection is the one through which the client reaches the server.
-fn caller_of(context: &Context, ws: &Ws, session: &Authenticated) -> Caller {
-    let local_ip = match ws.get_ref().get_ref().0.local_addr() {
-        Ok(local) => local.ip(),
-        Err(_) => context.network.bind_address,
-    };
+fn caller_of(session: &Authenticated, local_ip: std::net::IpAddr) -> Caller {
     Caller {
         user_id: session.user.user_id,
         role: session.user.role,
@@ -167,9 +181,14 @@ async fn slow_down(throttle: &mut Throttle, user_id: UserId) {
 }
 
 /// Loop of an authenticated session.
-async fn serve(context: &Context, ws: &mut Ws, mut session: Authenticated) {
+async fn serve(
+    context: &Context,
+    ws: &mut Ws,
+    mut session: Authenticated,
+    local_ip: std::net::IpAddr,
+) {
     let user_id = session.user.user_id;
-    let mut caller = caller_of(context, ws, &session);
+    let mut caller = caller_of(&session, local_ip);
     let mut throttle = Throttle::new(ThrottlePolicy::SIGNALING, Instant::now());
     tracing::info!("{} connected (user {user_id})", session.user.nickname);
     loop {

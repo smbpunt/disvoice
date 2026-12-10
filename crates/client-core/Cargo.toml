@@ -32,6 +32,9 @@ share = ["audio", "dep:chrono", "dep:disvoice-text", "dep:emojis", "dep:unicode-
 # bot, `disvoice-client-cli`, `disvoice-platform` or the server (checked by
 # the CI). Without it, the "Advanced" level does not exist (F128).
 deepfilter = ["audio", "dep:deep_filter", "dep:tract-onnx", "dep:tract-pulse"]
+# T76 PROTOTYPE ONLY: file transfers over HTTP (track A client). Neither the
+# MCP nor the bot enable it.
+files = ["dep:hyper", "dep:hyper-util", "dep:http-body-util"]
 
 [dependencies]
 chrono = { workspace = true, optional = true }
@@ -47,6 +50,10 @@ emojis = { workspace = true, optional = true }
 futures-util.workspace = true
 getrandom.workspace = true
 hex.workspace = true
+# T76 PROTOTYPE ONLY (`files` feature).
+http-body-util = { version = "0.1.5", optional = true }
+hyper = { version = "1.13.0", default-features = false, features = ["http1", "client"], optional = true }
+hyper-util = { version = "0.1.21", default-features = false, features = ["tokio"], optional = true }
 nnnoiseless = { workspace = true, optional = true }
 opus = { workspace = true, optional = true }
 rtrb = { workspace = true, optional = true }
@@ -74,6 +81,14 @@ zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate
 
 [dev-dependencies]
 disvoice-server = { path = "../server" }
+# T76 PROTOTYPE ONLY: file transfer bench (examples/file_bench).
+anyhow.workspace = true
+httparse = "1.10.1"
+hyper = { version = "1.13.0", default-features = false, features = ["http1", "client"] }
+hyper-util = { version = "0.1.21", default-features = false, features = ["tokio"] }
+http-body-util = "0.1.5"
+tokio = { workspace = true, features = ["fs"] }
+tracing-subscriber.workspace = true
 # libDF log (`log` crate) observed by the "Advanced"
 # noise reduction tests.
 log = "0.4"

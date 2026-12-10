@@ -337,6 +337,10 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         layout_revisions: revisions,
         mute_revisions: crate::voice::MuteRevisions::default(),
         tls: prepared.tls.acceptor()?,
+        proto_http: Arc::new(crate::net::proto_http::Settings::from_env(
+            &options.data_dir,
+            crate::net::transport::websocket_config(),
+        )),
         database: prepared.database,
         data_dir: options.data_dir,
         network,

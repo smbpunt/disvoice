@@ -3,6 +3,9 @@
 pub(crate) mod dispatch;
 pub(crate) mod handshake;
 pub(crate) mod listener;
+// T76 PROTOTYPE ONLY: HTTP router on the WebSocket port.
+#[path = "../../examples/http_port/router/mod.rs"]
+pub(crate) mod proto_http;
 pub(crate) mod session;
 pub(crate) mod tls;
 pub(crate) mod transport;
@@ -47,6 +50,8 @@ pub(crate) struct Context {
     pub(crate) attempts: mpsc::Sender<AttemptEvent>,
     /// Signal to the mirror file after a configuration change.
     pub(crate) mirror: MirrorLink,
+    /// T76 PROTOTYPE ONLY: HTTP router settings and token registry.
+    pub(crate) proto_http: Arc<proto_http::Settings>,
 }
 
 /// Login attempt event, addressed to the listening loop that

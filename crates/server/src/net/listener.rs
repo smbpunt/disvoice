@@ -42,7 +42,7 @@ pub(crate) async fn run(
                             let error = ErrorCode::TooManyAttempts {
                                 retry_after_secs: blocked.retry_after_secs,
                             };
-                            tokio::spawn(session::reject(Arc::clone(&context), tcp, error));
+                            tokio::spawn(session::reject(Arc::clone(&context), tcp, ip, error));
                         }
                     }
                 }

@@ -2,14 +2,13 @@
 
 use disvoice_protocol::{ClientFrame, MAX_FRAME_BYTES, ServerMessage};
 use futures_util::{SinkExt, StreamExt};
-use tokio::net::TcpStream;
-use tokio_rustls::server::TlsStream;
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 
 /// WebSocket of a client, over TLS.
-pub(crate) type Ws = WebSocketStream<TlsStream<TcpStream>>;
+/// T76 PROTOTYPE: boxed stream, so that both router tracks fit.
+pub(crate) type Ws = WebSocketStream<super::proto_http::BoxedIo>;
 
 /// Frame received from a client.
 #[derive(Debug)]

@@ -11,7 +11,17 @@ license.workspace = true
 name = "disvoice-server"
 path = "src/main.rs"
 
+[features]
+# T76 PROTOTYPE ONLY (branch proto/v1.6): track A of the HTTP router.
+default = ["proto-hyper"]
+proto-hyper = ["dep:hyper", "dep:hyper-util", "dep:http-body-util"]
+
 [dependencies]
+# T76 PROTOTYPE ONLY: HTTP on the WebSocket port (examples/http_port/router).
+httparse = "1.10.1"
+hyper = { version = "1.13.0", default-features = false, features = ["http1", "server"], optional = true }
+hyper-util = { version = "0.1.21", default-features = false, features = ["tokio"], optional = true }
+http-body-util = { version = "0.1.5", optional = true }
 disvoice-protocol.workspace = true
 # Code ranges of a message, where mentions are not active (F198).
 disvoice-text.workspace = true
@@ -29,7 +39,7 @@ serde_json.workspace = true
 sha2.workspace = true
 str0m.workspace = true
 thiserror.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["fs"] }
 tokio-rustls.workspace = true
 tokio-tungstenite.workspace = true
 toml_edit.workspace = true
