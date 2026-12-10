@@ -48,7 +48,7 @@ La V1.5 est dans [v1.5/plan.md](v1.5/plan.md).
 
 **Fait et sur `main`** : T74 (code en anglais), les exigences F229 à F265, le protocole 6 (« prévu »), ce plan, T76 (transport : `hyper` retenu, consignes pour T78 et T81 plus bas). Version dans `Cargo.toml` : toujours `0.5.0-beta.2`. Code des deux prototypes : branche `proto/v1.6`, non fusionnée.
 
-**En cours au moment de l'arrêt** : T77 (protocole 6), lancée avant le rapport de T75 et indépendante de lui. Son travail n'est pas fusionné tant que l'arrêt n'est pas levé.
+**En attente** : T77 (protocole 6), lancée avant le rapport de T75 et indépendante de lui. L'agent a rendu son travail (il annonce 2 130 tests réussis, 0 échec), **ni vérifié ni fusionné** : il est dans le worktree `.claude/worktrees/agent-a9c35432f627463f9`, sans commit. Ce dossier ne doit pas être supprimé avant la fusion.
 
 **À la reprise** : une fois les trois questions tranchées, écrire « Résultat de T75 » sous l'étape 48 (cache, taille de miniature, GIF, consignes pour T79, T83 et T84), cocher T75, vérifier et fusionner T77, puis étape 50 (T78 et T79).
 
