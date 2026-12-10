@@ -484,6 +484,7 @@ Historique des versions :
 - **V1.5, T65** : `client-core` demande les quatre ancres (`after` et `around` pour le saut, F214) et lit `older` et `newer` ; le bot, le MCP et la ligne de commande ne demandent toujours que `latest` et `before`.
 - **V1.5, T66** : `client-core` envoie `add_reaction`, `remove_reaction`, `clear_reaction` et `fetch_reactors`, et suit `reaction_changed`, `reaction_cleared`, `reactors`, `reaction_limit_reached` et `history.reactions`.
 - **V1.5, T67** : `client-core` envoie `pin_message`, `unpin_message` et `fetch_pins`, et suit `message_pinned`, `message_unpinned`, `pins` et `ChatMessage.pin` ; le bot, le MCP et la ligne de commande ignorent toujours les épinglés.
+- **V1.5, T69** : `client-core` envoie `search_messages` (une seule à la fois, `search_results` ne portant pas de numéro de demande) et suit `search_results` ; le bot, le MCP et la ligne de commande n'envoient toujours pas de recherche.
 
 Limites connues de la V1 :
 

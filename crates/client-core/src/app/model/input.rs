@@ -98,6 +98,7 @@ impl AppModel {
             }
             Field::FolderName => self.shelf.edit_name(text),
             Field::EmojiSearch => self.search_emoji(text),
+            Field::Search => self.side.search.bar.edited(text),
         }
     }
 

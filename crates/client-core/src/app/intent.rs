@@ -8,6 +8,7 @@ mod field;
 mod library;
 mod pins;
 mod react;
+mod search;
 mod settings;
 mod share;
 
@@ -26,6 +27,7 @@ pub use field::Field;
 pub use library::{DropTarget, LibraryIntent};
 pub use pins::PinIntent;
 pub use react::{HoverSpot, PointerMove, ReactIntent};
+pub use search::{SearchIntent, SearchScopeChoice};
 pub use settings::{LogLevelFilter, SettingsTab};
 pub use share::ShareIntent;
 
@@ -308,4 +310,6 @@ pub enum Intent {
     React(ReactIntent),
     /// Messages épinglés du canal affiché (F217, F218).
     Pins(PinIntent),
+    /// Recherche dans les messages du serveur affiché (F220, F222).
+    Search(SearchIntent),
 }

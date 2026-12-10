@@ -3,7 +3,7 @@
 //! texte d'erreur. Ils portent tout le style, pris dans le thème ; les
 //! vues les assemblent.
 
-use disvoice_client_core::app::{ConnectionBadge, Monogram};
+use disvoice_client_core::app::{ChannelKindView, ConnectionBadge, Monogram};
 use gpui::{
     App, ClickEvent, Deferred, Div, ElementId, Hsla, InteractiveElement as _, MouseDownEvent,
     ParentElement as _, Pixels, SharedString, Stateful, StatefulInteractiveElement as _,
@@ -325,6 +325,15 @@ pub(crate) fn error_text(text: Option<&String>, t: &Theme) -> Option<Div> {
             .text_color(t.color.danger_text)
             .child(SharedString::from(text.clone()))
     })
+}
+
+/// Signe devant le nom d'un canal : `#` pour le texte, une note pour le
+/// vocal.
+pub(crate) fn channel_sign(kind: ChannelKindView) -> &'static str {
+    match kind {
+        ChannelKindView::Text => "#",
+        ChannelKindView::Voice => "\u{266a}",
+    }
 }
 
 /// Petite légende atténuée (libellés de champs, titres de catégories).

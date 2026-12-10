@@ -24,6 +24,7 @@ mod panels;
 mod pins;
 mod reactions;
 mod rich;
+mod search;
 mod server;
 mod server_items;
 mod server_types;
@@ -61,6 +62,11 @@ pub use reactions::{
     ReactionsView, TipView,
 };
 pub use rich::{Emphasis, Look, NumberedLine, RichBlock, RichLine, RichText, Run};
+/// Recherche (F220 à F224).
+pub use search::{
+    SearchBarView, SearchBody, SearchFailureView, SearchItemView, SearchMore, SearchScopeView,
+    SearchView,
+};
 pub use server_types::{
     CenterView, ChannelGroup, ChannelItem, ChannelKindView, ChatCall, ServerMenuItem, ServerView,
 };
@@ -216,6 +222,9 @@ impl AppView {
                 .chat()
                 .and_then(|chat| chat.picker.as_ref())
                 .map(|picker| &picker.search),
+            (Field::Search, None, MainView::Server(server)) => {
+                server.chat().map(|chat| &chat.search.query)
+            }
             (
                 Field::Host
                 | Field::Port
@@ -232,7 +241,8 @@ impl AppView {
                 | Field::ServerPassword
                 | Field::BanDuration
                 | Field::FolderName
-                | Field::EmojiSearch,
+                | Field::EmojiSearch
+                | Field::Search,
                 _,
                 _,
             ) => None,
@@ -258,7 +268,8 @@ fn admin_field(admin: &AdminView, field: Field) -> Option<&FieldView> {
         | Field::IdentityPath
         | Field::AdminToken
         | Field::FolderName
-        | Field::EmojiSearch => None,
+        | Field::EmojiSearch
+        | Field::Search => None,
     }
 }
 
@@ -286,10 +297,12 @@ impl AppModel {
             ) => None,
         };
         // Chaque ouverture du sélecteur a son numéro : le focus revient à
-        // sa recherche même quand il se rouvre aussitôt fermé.
+        // sa recherche même quand il se rouvre aussitôt fermé. La zone
+        // d'écriture reprend le focus à chaque fermeture de la recherche
+        // (F220), où que l'utilisateur ait cliqué.
         let opened = match composer {
             Some(Field::EmojiSearch) => self.reacting.picker.as_ref().map_or(0, |p| p.opened()),
-            _ => 0,
+            _ => self.side.search.closes(),
         };
         (composer, opened)
     }

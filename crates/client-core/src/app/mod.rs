@@ -70,6 +70,8 @@ pub use intent::{
 /// Rangement de « Vos serveurs » (F173 à F179).
 pub use intent::{DropTarget, LibraryIntent};
 pub use intent::{HoverSpot, PointerMove, ReactIntent};
+/// Recherche (F220, F222).
+pub use intent::{SearchIntent, SearchScopeChoice};
 pub(crate) use interface_prefs::InterfacePrefsError;
 pub use interface_prefs::{Appearance, ThemeChoice};
 pub(crate) use library::LibraryError;
@@ -116,4 +118,9 @@ pub use view::{
     SideView,
 };
 pub use view::{FolderView, LibraryCard, LibraryView, RenamingView};
+/// Recherche (F220 à F224).
+pub use view::{
+    SearchBarView, SearchBody, SearchFailureView, SearchItemView, SearchMore, SearchScopeView,
+    SearchView,
+};
 pub use viewer_window::{Screen, ScreenRect, WindowPlacement, viewer_window_placement};

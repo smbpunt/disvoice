@@ -1,6 +1,8 @@
 //! Champs de saisie de l'application : limite, plusieurs lignes, masque.
 
-use disvoice_protocol::{ADMIN_TOKEN_BYTES, MAX_MESSAGE_CHARS, MAX_NAME_CHARS, MAX_PASSWORD_CHARS};
+use disvoice_protocol::{
+    ADMIN_TOKEN_BYTES, MAX_MESSAGE_CHARS, MAX_NAME_CHARS, MAX_PASSWORD_CHARS, MAX_SEARCH_CHARS,
+};
 
 use super::super::library::MAX_FOLDER_NAME_CHARS;
 
@@ -39,11 +41,13 @@ pub enum Field {
     FolderName,
     /// Recherche du sélecteur d'emojis (F203).
     EmojiSearch,
+    /// Barre de recherche de l'en-tête du chat (F220).
+    Search,
 }
 
 impl Field {
     /// Tous les champs.
-    pub const ALL: [Field; 16] = [
+    pub const ALL: [Field; 17] = [
         Field::Host,
         Field::Port,
         Field::Nickname,
@@ -60,6 +64,7 @@ impl Field {
         Field::BanDuration,
         Field::FolderName,
         Field::EmojiSearch,
+        Field::Search,
     ];
 
     /// Nombre maximal de caractères saisissables.
@@ -77,6 +82,7 @@ impl Field {
             Field::BanDuration => Some(16),
             Field::FolderName => Some(MAX_FOLDER_NAME_CHARS),
             Field::EmojiSearch => Some(MAX_EMOJI_SEARCH_CHARS),
+            Field::Search => Some(MAX_SEARCH_CHARS),
             Field::Host | Field::Nickname | Field::IdentityPath => None,
         }
     }
@@ -99,7 +105,8 @@ impl Field {
             | Field::ServerPassword
             | Field::BanDuration
             | Field::FolderName
-            | Field::EmojiSearch => false,
+            | Field::EmojiSearch
+            | Field::Search => false,
         }
     }
 
@@ -119,7 +126,8 @@ impl Field {
             | Field::ServerName
             | Field::BanDuration
             | Field::FolderName
-            | Field::EmojiSearch => false,
+            | Field::EmojiSearch
+            | Field::Search => false,
         }
     }
 }

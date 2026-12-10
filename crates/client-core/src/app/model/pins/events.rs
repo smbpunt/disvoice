@@ -24,8 +24,12 @@ impl AppModel {
     ) -> Vec<Command> {
         let server = event.server;
         match &event.kind {
-            ServerEventKind::Status(_) => {
-                self.side.pins.requests.remove(&server);
+            // `Connected` suit la synchronisation : la liste redemandée
+            // alors est en route, elle n'est pas oubliée.
+            ServerEventKind::Status(status) => {
+                if status.without_session() {
+                    self.side.pins.requests.remove(&server);
+                }
                 Vec::new()
             }
             ServerEventKind::Synchronized => {

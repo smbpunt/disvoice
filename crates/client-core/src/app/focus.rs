@@ -3,7 +3,7 @@
 //! action d'Entrée dans chaque champ. Le champ actif envoie son nom avec
 //! Tab : le modèle ne sait pas où l'utilisateur a cliqué.
 
-use super::intent::{AdminIntent, Field, Intent, LibraryIntent, ReactIntent};
+use super::intent::{AdminIntent, Field, Intent, LibraryIntent, ReactIntent, SearchIntent};
 
 /// Formulaire affiché, tel que le clavier le parcourt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -143,6 +143,7 @@ pub(crate) fn on_enter(field: Field) -> Option<Intent> {
         Field::BanDuration => admin(AdminIntent::ConfirmBan),
         Field::FolderName => Some(Intent::Library(LibraryIntent::ConfirmRename)),
         Field::EmojiSearch => Some(Intent::React(ReactIntent::PickFirst)),
+        Field::Search => Some(Intent::Search(SearchIntent::Launch)),
     }
 }
 
@@ -303,6 +304,7 @@ mod tests {
                 Field::EmojiSearch,
                 Some(Intent::React(ReactIntent::PickFirst)),
             ),
+            (Field::Search, Some(Intent::Search(SearchIntent::Launch))),
         ];
         assert_eq!(cases.len(), Field::ALL.len());
         for (field, intent) in cases {

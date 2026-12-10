@@ -94,6 +94,10 @@ pub use library::{LibraryLabel, LibraryText};
 mod pins;
 #[cfg(feature = "share")]
 pub use pins::{PinsLabel, PinsText};
+#[cfg(feature = "share")]
+mod search;
+#[cfg(feature = "share")]
+pub use search::{SearchLabel, SearchText};
 
 /// Langue de l'interface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

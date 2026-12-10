@@ -53,7 +53,7 @@ impl AppModel {
             groups: channels::groups(self, slot, state, active_voice),
             center: self.center(slot, state, states, active_voice, in_call),
             members: call::members(state, lang),
-            side: side::view(self, slot),
+            side: side::view(self, slot, state),
             me_monogram: Monogram::of(&me),
             me,
             my_voice: active_voice.and_then(|channel| call::in_voice(state, channel, lang)),

@@ -8,6 +8,8 @@ mod chat;
 #[cfg(feature = "share")]
 mod pins;
 mod reactions;
+#[cfg(feature = "share")]
+pub(crate) mod search;
 mod unread;
 mod voice;
 mod window;
@@ -168,8 +170,7 @@ impl ServerState {
             // Réactions (T66) : `state/reactions.rs`.
             ServerMessage::ReactionChanged { .. } => self.reaction_changed(message),
             ServerMessage::ReactionCleared { .. } => self.reaction_cleared(message),
-            // `reactors` et `pins` sont tenus par le modèle ; la recherche
-            // (T69) n'est pas encore tenue dans l'état connu.
+            // `reactors`, `pins` et la recherche sont tenus par le modèle.
             ServerMessage::Reactors { .. }
             | ServerMessage::Pins { .. }
             | ServerMessage::SearchResults { .. } => {}
@@ -292,7 +293,8 @@ impl ServerState {
         self.channel(channel_id).map(|channel| channel.audience)
     }
 
-    fn channel(&self, channel_id: ChannelId) -> Option<&ChannelInfo> {
+    /// Canal de ma disposition, s'il y est.
+    pub(crate) fn channel(&self, channel_id: ChannelId) -> Option<&ChannelInfo> {
         self.channels
             .iter()
             .find(|channel| channel.id == channel_id)

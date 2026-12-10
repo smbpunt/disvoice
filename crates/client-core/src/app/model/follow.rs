@@ -47,6 +47,7 @@ impl AppModel {
     /// toujours sur eux (F214). Le chat affiché repart en bas, sans mise
     /// en évidence.
     pub(super) fn settle_thread(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+        self.search_follows_server();
         let shown = self.chat_shown(states);
         if self.thread.channel() == shown {
             return Vec::new();

@@ -29,6 +29,19 @@ pub enum ConnectionStatus {
     Stopped(StopReason),
 }
 
+#[cfg(feature = "share")]
+impl ConnectionStatus {
+    /// Aucune session ouverte : les requêtes parties n'auront pas de
+    /// réponse. `Connected` arrive après la synchronisation (`Welcome`) :
+    /// les requêtes faites à la synchronisation sont alors en route.
+    pub(crate) fn without_session(&self) -> bool {
+        match self {
+            Self::Connecting | Self::Reconnecting { .. } | Self::Stopped(_) => true,
+            Self::Connected => false,
+        }
+    }
+}
+
 /// Pourquoi la connexion est à refaire : de quoi l'expliquer à l'utilisateur.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RetryCause {

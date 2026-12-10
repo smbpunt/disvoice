@@ -56,6 +56,7 @@ pub(super) fn view(
         pins_open: model.side.shown.pins().is_some(),
         composer: composer_view(model, slot, channel.name.as_str(), state, place),
         picker: reactions::picker(model, state, (slot.id, channel_id)),
+        search: Box::new(super::search::bar(model)),
     })
 }
 

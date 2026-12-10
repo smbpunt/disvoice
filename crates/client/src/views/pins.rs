@@ -191,8 +191,9 @@ fn row(index: usize, item: &PinItemView, ctx: &Ctx) -> impl IntoElement {
         .on_click(ctx.intents.on_click(item.jump.clone()))
 }
 
-/// Extrait sur une ligne : un spoiler y reste masqué (F193).
-fn excerpt(parts: &[ExcerptPart], t: &Theme) -> StyledText {
+/// Extrait sur une ligne : un spoiler y reste masqué (F193) ; un mot
+/// trouvé par la recherche est mis en évidence (F222).
+pub(crate) fn excerpt(parts: &[ExcerptPart], t: &Theme) -> StyledText {
     let mut text = String::new();
     let mut runs = Vec::with_capacity(parts.len());
     for part in parts {
@@ -201,6 +202,7 @@ fn excerpt(parts: &[ExcerptPart], t: &Theme) -> StyledText {
             ExcerptLook::Text => (t.color.body, None),
             // Texte et fond de la même couleur : rien ne se lit.
             ExcerptLook::Spoiler => (t.color.spoiler, Some(t.color.spoiler)),
+            ExcerptLook::Highlight => (t.color.accent_ink, Some(t.color.accent_soft)),
         };
         runs.push(run(part.text.len(), color, background, t));
     }

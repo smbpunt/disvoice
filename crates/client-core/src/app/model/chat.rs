@@ -209,6 +209,7 @@ impl AppModel {
     /// extraits de la liste des épinglés ouverte suivent (F218).
     pub(crate) fn sync_bodies(&mut self, states: &dyn ServerStates) {
         self.sync_pin_excerpts(states);
+        self.sync_search_excerpts(states);
         let Some((server, channel)) = self.current() else {
             return;
         };
@@ -287,6 +288,8 @@ impl AppModel {
             Purpose::Jump(..) => return,
             // Épinglés : passés par `pins_refused`.
             Purpose::Pin(_) | Purpose::Pins(..) => return,
+            // Recherche : passée par `search_refused`.
+            Purpose::Search(_) => return,
             Purpose::Admin(action) => return self.admin_failed(action, error),
             Purpose::Token => return self.token_failed(error),
             Purpose::React => return self.reaction_failed(error),

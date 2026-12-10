@@ -204,6 +204,25 @@ fn a_jump_to_a_deleted_message_leaves_the_thread_where_it_was() {
     );
 }
 
+/// F214, F224 : un saut refusé faute de droits (canal devenu réservé,
+/// `forbidden`) se dit comme un message disparu.
+#[test]
+fn a_jump_refused_for_rights_says_the_message_is_unavailable() {
+    let mut harness = opened();
+    jump(&mut harness, ANNONCES, 160);
+    let commands = harness.model.request_answered(
+        SERVER,
+        Purpose::Jump(channel(ANNONCES), message_id(160)),
+        Err(RequestError::Rejected(ErrorCode::Forbidden)),
+        &harness.states,
+    );
+    harness.apply_local(&commands);
+    assert_eq!(
+        harness.view().notice.as_deref(),
+        Some("Ce message n'est plus disponible.")
+    );
+}
+
 /// F214 : « Revenir aux derniers messages » redemande les derniers
 /// messages d'un fil détaché, enlève la mise en évidence, et ce qui arrive
 /// en bas est lu.

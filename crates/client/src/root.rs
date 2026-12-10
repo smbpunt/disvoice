@@ -131,6 +131,11 @@ impl Root {
                 {
                     input.set_placeholder(&picker.placeholder, cx);
                 }
+                if let (Field::Search, MainView::Server(server)) = (input.field(), &view.main)
+                    && let Some(chat) = server.chat()
+                {
+                    input.set_placeholder(&chat.search.placeholder, cx);
+                }
             });
         }
         self.chat_list.follow(&view);
