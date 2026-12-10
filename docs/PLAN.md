@@ -40,7 +40,7 @@ La V1.4 reste en attente des essais à la main de Bastien (section suivante) : l
 
 ### Reprise — état au 09/12/2026
 
-Étapes 37 à 41 terminées, et T67 (étape 42) : T56 à T65 et T67 sont faits et sur `main` (prototypes sur `proto/v1.5`, non fusionnée). T66 (client : emojis et réactions) est en correction après relecture sur `v1.5/t66`, pas encore fusionné ; sa branche part d'avant T67, des conflits sont attendus dans `state/mod.rs`, `views/message.rs` et `docs/PROTOCOL.md`. Ensuite : étape 43 (T68, T69).
+Étapes 37 à 42 terminées : T56 à T67 sont faits et sur `main` (prototypes sur `proto/v1.5`, non fusionnée). Étape 43 en cours : T68 (client : réponses) sur `v1.5/t68` et T69 (client : recherche) sur `v1.5/t69`, ni relus ni fusionnés. Ensuite : T70 (recette).
 
 ### Architecture V1.5
 
@@ -114,18 +114,7 @@ Ceux de la V1.2, de la V1.3 et de la V1.4 s'appliquent, avec `SPEC-V1.5.md` comm
 
 T56 et T57 sont faits : voir [HISTORIQUE.md](HISTORIQUE.md).
 
-T62 à T65 sont faits : voir [HISTORIQUE.md](HISTORIQUE.md).
-
-### Étape 42 — Emojis et réactions, épinglés (2 agents)
-
-- [ ] **T66** — Client : emojis et réactions. F203 à F210.
-  - **Fichiers** : `client-core/src/state/reactions.rs` (nouveau), `state/chat.rs` (réactions de `history`), `app/composer.rs`, `app/composer/emoji.rs` (nouveau), `app/model/reactions.rs` (nouveau), `app/view/chat.rs`, `app/view/reactions.rs` (nouveau), `app/intent.rs`, `app/model/events.rs`, `i18n/mod.rs`, `i18n/reactions.rs` ; `crates/client/src/views/emoji_picker.rs` (nouveau), `views/composer.rs`, `views/message.rs`.
-  - **Contenu** : sélecteur (grille, recherche) selon la piste de T56 ; complétion `:nom:` ; pastilles, la mienne en avant, la nouvelle à la fin ; clic qui ajoute ou retire ; infobulle « qui a réagi » par `fetch_reactors` ; sélecteur qui annonce la limite à 5, en direct ; « Retirer » pour un admin ; `reaction_limit_reached` affiché avec le texte de F209.
-  - **Tests** : état des réactions sous `reaction_changed` (dont `count` à 0), `reaction_cleared`, `message_deleted`, `message_edited`, `history` ; ordre des pastilles ; emoji inséré à la place du curseur ; complétion (deux caractères, flèches, validation, Échap ; pas après « 10 » dans « 10:10 », pas dans du code) ; sélecteur à 4 puis à 5 emojis, ouvert pendant que le cinquième arrive, puis qu'une pastille disparaît ; refus du serveur ; infobulle à 3 et à 51 personnes (« et 1 autres » au pluriel juste) ; action « Retirer » absente pour un membre.
-  - **Refusé si** : le client refuse lui-même un clic sur une pastille existante à 5 ; un emoji inséré sous forme de nom.
-  - **Dépend de** : T56, T62, T63.
-
-T67 est fait : voir [HISTORIQUE.md](HISTORIQUE.md).
+T62 à T67 sont faits : voir [HISTORIQUE.md](HISTORIQUE.md).
 
 ### Étape 43 — Réponses, recherche (2 agents)
 

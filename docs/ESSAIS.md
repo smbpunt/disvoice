@@ -819,3 +819,19 @@ Rien n'a été vu à l'écran. Deux clients : alice (admin) et bob (membre).
 | T67.7 | 51ᵉ épinglé : « Ce canal a déjà 50 messages épinglés. ». Avec beaucoup de longs messages épinglés, le lien en bas de la liste charge la suite. | |
 | T67.8 | Fil remonté par un saut, alice épingle un message : pas de ligne « Un message a été épinglé. » chez bob (écart à F219) : dire si cela convient. | |
 
+### T66 — emojis et réactions
+
+Rien n'a été vu à l'écran. Deux clients : alice (admin) et bob (membre).
+
+| N° | Essai | Revu |
+| --- | --- | --- |
+| T66.1 | **À vérifier en premier.** Survoler une pastille : l'infobulle « qui a réagi » s'ouvre. Monter le curseur sur l'infobulle : elle reste ouverte, sans clignoter ; alice peut cliquer « Retirer », bob ne l'a pas. Elle se ferme quand on la quitte. | |
+| T66.2 | Pastilles sous un message, la mienne mise en avant, en clair et en sombre. Cliquer une pastille ajoute ou retire ma réaction ; la nouvelle va à la fin. | |
+| T66.3 | Sélecteur : onglets des catégories, grille qui défile, recherche (« heart », « broken heart »), « Aucun emoji trouvé », fermeture par un clic dehors et par Échap. Il s'ouvre au-dessus de la zone d'écriture même depuis « Réagir » : dire si cela convient. | |
+| T66.4 | Focus de la recherche : après un clic sur une marge du sélecteur, la frappe va encore dans la recherche ; de même quand on le rouvre par « Réagir » sur un autre message. | |
+| T66.5 | Message à 5 emojis : le sélecteur affiche le texte de la limite, onglets inactifs ; cliquer une pastille existante marche toujours. Un sixième emoji envoyé d'ailleurs est refusé avec le même texte. | |
+| T66.6 | Complétion : `:sm` ouvre la liste, flèches, Entrée ou Tab insèrent l'emoji (pas son nom), Échap ferme. Rien après « 10:10 » ni dans du code. `@` propose encore les pseudos. | |
+| T66.7 | Bouton emoji dans un canal avec puis sans mise en forme. La barre d'outils et la saisie à plusieurs lignes (essais T63) marchent encore. | |
+| T66.8 | Infobulle à 3 personnes, puis à plus de 50 (« et N autres »). Couper le réseau pendant le survol : « Liste indisponible ». | |
+| T66.9 | Rendu des drapeaux et des teintes de peau, sous macOS et sous Windows. Mémoire du client avec le sélecteur ouvert sur la plus grosse catégorie (critère de T56 non tenu : dire si le repli convient). | |
+

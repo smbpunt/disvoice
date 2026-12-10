@@ -861,3 +861,17 @@ Choix à valider par Bastien :
 - **Reste** : si un saut est refusé, les lignes d'épinglage déjà affichées ont été retirées à l'envoi du saut. `ChatView.pins_open` répète ce que dit `ServerView.side`.
 - **Icône** `pin.svg` : écrite de mémoire d'après Lucide, non comparée au dépôt officiel.
 
+**T66 — emojis et réactions côté client** (10/12/2026), choix à valider par Bastien :
+
+- **Noms des emojis** : les noms courts de GitHub, en anglais dans les deux langues. Un nom correspond s'il commence par le texte tapé ou si l'un de ses mots (après `_`) commence par lui ; une espace tapée vaut `_`. Ordre : le nom qui commence par le texte, puis le plus court. 53 emojis sur 1 923 n'ont pas de nom court : la recherche ne les trouve pas, leur infobulle donne le nom long.
+- **Teintes de peau** : seule la teinte de base se choisit. Une autre teinte venue d'ailleurs s'affiche en pastille, comptée à part.
+- **`:smile:` tapé en entier** sans passer par la liste : reste du texte (conforme au cadrage).
+- **Sélecteur** : il se ferme après un choix ; Entrée prend le premier résultat ; clic dehors ou Échap le ferment. Il s'ouvre toujours au-dessus de la zone d'écriture, même depuis « Réagir » sur un message. Recherche limitée à 40 caractères, 80 résultats au plus. Il se ferme au changement de canal, à la suppression du message visé, à une coupure.
+- **À 5 emojis** : le texte de la limite remplace la grille et les onglets sont inactifs. Un emoji déjà porté peut encore partir (recherche et Entrée) ; le serveur reste juge.
+- **Pas d'état optimiste** : une pastille ne change qu'à la diffusion du serveur. L'ordre des pastilles peut différer de celui du serveur jusqu'au rechargement.
+- **Infobulle « qui a réagi »** : une demande à l'ouverture, une de plus quand cet emoji change pendant qu'elle est ouverte ; réponse gardée tant que l'emoji ne change pas, oubliée à une coupure ; « Liste indisponible » en cas d'échec, un nouveau survol réessaie.
+- **Brouillon** : un emoji qui ferait dépasser 2 000 caractères n'est pas inséré ; il s'insère au curseur sans remplacer la sélection.
+- **Textes absents de la spec** : « Réagir », « Retirer », « Emoji », « Rechercher un emoji », « Aucun emoji trouvé », « Liste indisponible », « Réaction refusée : {raison} », noms des neuf catégories, et l'anglais.
+- **Limites connues** : une réaction reçue pour un message hors de la fenêtre chargée est ignorée, la page fait foi quand elle arrive ; `message_deleted` avant un `reaction_changed` du même message : ce dernier est ignoré.
+- **Icône** `smile.svg` : Lucide.
+
