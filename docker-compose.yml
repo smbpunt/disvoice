@@ -1,44 +1,43 @@
-# Serveur Disvoice : `docker compose up -d`, puis `docker compose logs` pour
-# lire l'empreinte du certificat et le jeton admin du premier démarrage.
+# Disvoice server: `docker compose up -d`, then `docker compose logs` to
+# read the certificate fingerprint and the admin token of the first start.
 services:
   disvoice:
     build: .
     image: disvoice-server
     restart: unless-stopped
     ports:
-      # WebSocket TLS : connexion, canaux, chat.
+      # WebSocket TLS: connection, channels, chat.
       - "7443:7443/tcp"
-      # Audio (WebRTC). Le port publié doit être le même que dans le conteneur,
-      # ou être précisé dans DISVOICE_PUBLIC_AUDIO_ADDRESS (adresse:port).
+      # Audio (WebRTC). The published port must be the same as in the container,
+      # or be given in DISVOICE_PUBLIC_AUDIO_ADDRESS (address:port).
       - "7444:7444/udp"
     environment:
-      # Obligatoire : adresse que les clients utilisent pour joindre ce
-      # serveur : IP publique ou nom d'hôte (DNS dynamique compris, résolu
-      # chaque minute), IP du réseau local, 127.0.0.1 pour un essai sur la
-      # même machine. Elle est annoncée pour l'audio, car l'adresse du
-      # conteneur n'est pas joignable de l'extérieur. La mettre dans un
-      # fichier .env à côté de ce fichier, lu par toutes les commandes
-      # `docker compose` :
+      # Required: address the clients use to reach this server: public IP
+      # or host name (dynamic DNS included, resolved every minute), local
+      # network IP, 127.0.0.1 for a test on the same machine. It is
+      # announced for audio, because the container's address cannot be
+      # reached from outside. Put it in a .env file next to this file, read
+      # by every `docker compose` command:
       #   echo DISVOICE_PUBLIC_AUDIO_ADDRESS=203.0.113.7 > .env
       DISVOICE_PUBLIC_AUDIO_ADDRESS: ${DISVOICE_PUBLIC_AUDIO_ADDRESS:?définir l'adresse publique du serveur (IP ou nom d'hôte)}
-      # Niveau des logs : error, warn, info, debug.
+      # Log level: error, warn, info, debug.
       RUST_LOG: ${RUST_LOG:-info}
-      # Facultatif : mot de passe du serveur, lu au premier démarrage
-      # seulement (base vide) ; ensuite, il se change dans le client.
+      # Optional: server password, read on first start only (empty
+      # database); afterwards it is changed in the client.
       DISVOICE_INITIAL_PASSWORD: ${DISVOICE_INITIAL_PASSWORD:-}
     volumes:
-      # Configuration (disvoice.toml, miroir vivant de l'état, relu à chaud),
-      # base SQLite, sauvegardes et certificat TLS.
+      # Configuration (disvoice.toml, live mirror of the state, reloaded
+      # live), SQLite database, backups and TLS certificate.
       - disvoice-data:/data
-    # Laisse au serveur le temps de prévenir les clients (SIGTERM).
+    # Gives the server time to warn the clients (SIGTERM).
     stop_grace_period: 10s
 
-  # Facultatif : bot LLM administrateur (docs/BOT.md). Démarré seulement avec
-  # le profil `bot` :
-  #   docker compose --profile bot run --rm bot init   # identité, clé à déclarer admin
+  # Optional: admin LLM bot (docs/BOT.md). Started only with the `bot`
+  # profile:
+  #   docker compose --profile bot run --rm bot init   # identity, key to declare admin
   #   docker compose --profile bot up -d
-  # Sa configuration est le fichier disvoice-bot.toml à côté de celui-ci (copie
-  # de crates/bot/disvoice-bot.example.toml), avec `address = "disvoice:7443"`.
+  # Its configuration is the disvoice-bot.toml file next to this one (copy of
+  # crates/bot/disvoice-bot.example.toml), with `address = "disvoice:7443"`.
   bot:
     profiles: ["bot"]
     build:
@@ -49,17 +48,17 @@ services:
     depends_on:
       - disvoice
     environment:
-      # Clé API du fournisseur LLM (vide pour un modèle local sans clé),
-      # dans le fichier .env : jamais dans la configuration du bot.
+      # API key of the LLM provider (empty for a local model without a key),
+      # in the .env file: never in the bot's configuration.
       DISVOICE_BOT_API_KEY: ${DISVOICE_BOT_API_KEY:-}
-      # Mot de passe du serveur Disvoice, s'il en a un.
+      # Password of the Disvoice server, if it has one.
       DISVOICE_SERVER_PASSWORD: ${DISVOICE_SERVER_PASSWORD:-}
       RUST_LOG: ${RUST_LOG:-info}
       DISVOICE_BOT_CONFIG: /config/disvoice-bot.toml
     volumes:
-      # Identité du bot et empreinte épinglée du serveur.
+      # Bot identity and the server's pinned fingerprint.
       - disvoice-bot:/data
-      # Configuration du bot, en lecture seule.
+      # Bot configuration, read-only.
       - ./disvoice-bot.toml:/config/disvoice-bot.toml:ro
 
 volumes:

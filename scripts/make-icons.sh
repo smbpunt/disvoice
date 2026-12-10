@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Produit les icônes de l'application (F163) à partir de leur source SVG :
+# Produces the application icons (F163) from their SVG source:
 #
 #   crates/client/assets/app-icon/disvoice.svg  →  disvoice.icns (macOS)
 #                                               →  disvoice.ico  (Windows)
 #
 #   scripts/make-icons.sh
 #
-# Les deux fichiers produits sont commités : la construction du client n'a
-# pas besoin de ce script. Le relancer après chaque retouche du SVG.
+# The two produced files are committed: building the client does not need
+# this script. Run it again after every change to the SVG.
 #
-# Outils demandés (macOS) :
-#   rsvg-convert   rendu du SVG en PNG (Homebrew : `brew install librsvg`)
-#   iconutil       assemblage du .icns (fourni avec macOS)
-#   python3        assemblage du .ico, bibliothèque standard seulement
+# Required tools (macOS):
+#   rsvg-convert   renders the SVG to PNG (Homebrew: `brew install librsvg`)
+#   iconutil       assembles the .icns (ships with macOS)
+#   python3        assembles the .ico, standard library only
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -32,13 +32,13 @@ done
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-# Rendu carré du SVG, en PNG RVBA.
+# Square rendering of the SVG, as RGBA PNG.
 render() {
     local size="$1" out="$2"
     rsvg-convert --width "$size" --height "$size" --format png --output "$out" "$SVG"
 }
 
-# macOS : chaque taille simple et son @2x, noms imposés par iconutil.
+# macOS: each plain size and its @2x, names imposed by iconutil.
 make_icns() {
     local set="$WORK/disvoice.iconset" size
     mkdir -p "$set"
@@ -49,8 +49,8 @@ make_icns() {
     iconutil --convert icns --output "$DIR/disvoice.icns" "$set"
 }
 
-# Windows : un .ico dont chaque image est un PNG (lu par Windows depuis
-# Vista, et par rc.exe), de la plus petite à la plus grande.
+# Windows: an .ico whose every image is a PNG (read by Windows since
+# Vista, and by rc.exe), from the smallest to the largest.
 make_ico() {
     local sizes=(16 24 32 48 64 128 256) pngs=() size
     for size in "${sizes[@]}"; do
@@ -73,8 +73,8 @@ for path in pngs:
         sys.exit(f"make-icons : taille refusée ({width}x{height}) : {path}")
     images.append((width, data))
 
-# En-tête ICONDIR, puis une entrée ICONDIRENTRY de 16 octets par image
-# (256 s'écrit 0), puis les PNG à la suite.
+# ICONDIR header, then a 16-byte ICONDIRENTRY per image (256 is written
+# as 0), then the PNGs one after the other.
 offset = 6 + 16 * len(images)
 header = struct.pack("<HHH", 0, 1, len(images))
 entries = b""

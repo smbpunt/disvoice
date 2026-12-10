@@ -1,23 +1,23 @@
-# Image du serveur Disvoice : binaire statique (musl) dans une image vide.
+# Disvoice server image: static binary (musl) in an empty image.
 #
 #   docker build -t disvoice-server .
 #   docker run -d --name disvoice -p 7443:7443/tcp -p 7444:7444/udp \
-#     -e DISVOICE_PUBLIC_AUDIO_ADDRESS=<IP publique ou nom d'hôte> -v disvoice-data:/data disvoice-server
+#     -e DISVOICE_PUBLIC_AUDIO_ADDRESS=<public IP or host name> -v disvoice-data:/data disvoice-server
 #
-# Au premier démarrage, la configuration par défaut est écrite dans
-# /data/disvoice.toml et le jeton admin s'affiche dans `docker logs`. Ce
-# fichier est ensuite le miroir de l'état : modifié, il est appliqué à chaud
-# (sauf [network], au redémarrage) ; un changement fait depuis un client y est
-# réécrit. Le mot de passe d'un serveur neuf vient de DISVOICE_INITIAL_PASSWORD.
+# On first start, the default configuration is written to
+# /data/disvoice.toml and the admin token is shown in `docker logs`. That
+# file is then the mirror of the state: when edited, it is applied live
+# (except [network], at restart); a change made from a client is written
+# back to it. The password of a new server comes from DISVOICE_INITIAL_PASSWORD.
 
-# --- Compilation -------------------------------------------------------------
+# --- Build -------------------------------------------------------------
 FROM rust:1.100-alpine AS build
-# Compilateur C et en-têtes musl : SQLite (rusqlite « bundled ») et ring.
+# C compiler and musl headers: SQLite (rusqlite "bundled") and ring.
 RUN apk add --no-cache musl-dev
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
-# Sous Alpine, la cible est musl et l'édition de liens statique.
+# On Alpine, the target is musl and linking is static.
 ENV CARGO_PROFILE_RELEASE_STRIP=true \
     CARGO_PROFILE_RELEASE_LTO=true \
     CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
@@ -25,10 +25,10 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
     cargo build --release --locked -p disvoice-server \
     && cp target/release/disvoice-server /disvoice-server
-# Dossier de données vide, propriété de l'utilisateur non root du serveur.
+# Empty data folder, owned by the server's non-root user.
 RUN mkdir /data && chown 10001:10001 /data
 
-# --- Image finale ------------------------------------------------------------
+# --- Final image ------------------------------------------------------------
 FROM scratch
 LABEL org.opencontainers.image.title="Disvoice server" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
@@ -36,13 +36,13 @@ LABEL org.opencontainers.image.title="Disvoice server" \
 COPY --from=build /disvoice-server /disvoice-server
 COPY --from=build --chown=10001:10001 /data /data
 USER 10001:10001
-# Configuration surveillée, base SQLite, sauvegardes et certificat TLS dans
-# le volume.
+# Watched configuration, SQLite database, backups and TLS certificate in
+# the volume.
 ENV DISVOICE_CONFIG=/data/disvoice.toml \
     DISVOICE_DATA_DIR=/data
 VOLUME ["/data"]
-# 1 port TCP (WebSocket TLS) + 1 port UDP (audio).
+# 1 TCP port (WebSocket TLS) + 1 UDP port (audio).
 EXPOSE 7443/tcp 7444/udp
-# `docker stop` envoie SIGTERM : le serveur s'arrête proprement.
+# `docker stop` sends SIGTERM: the server stops cleanly.
 STOPSIGNAL SIGTERM
 ENTRYPOINT ["/disvoice-server"]

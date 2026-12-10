@@ -1,20 +1,20 @@
-# Image du bot LLM administrateur (disvoice-bot) : binaire statique (musl)
-# dans une image vide. Racines de certificats embarquées dans le binaire
-# (webpki-roots) : aucun magasin du système, ni OpenSSL.
+# Image of the admin LLM bot (disvoice-bot): static binary (musl) in an
+# empty image. Certificate roots embedded in the binary (webpki-roots): no
+# system store, no OpenSSL.
 #
 #   docker build -f Dockerfile.bot -t disvoice-bot .
 #   docker run --rm -v disvoice-bot:/data disvoice-bot init
 #   docker run -d --name disvoice-bot -v disvoice-bot:/data \
 #     -e DISVOICE_BOT_API_KEY=… disvoice-bot
 #
-# Le volume /data garde l'identité du bot, l'empreinte épinglée du serveur
-# et sa configuration (/data/disvoice-bot.toml, à écrire d'après
-# crates/bot/disvoice-bot.example.toml). La clé API n'est jamais dans un
-# fichier : variable DISVOICE_BOT_API_KEY.
+# The /data volume keeps the bot's identity, the server's pinned fingerprint
+# and its configuration (/data/disvoice-bot.toml, to be written from
+# crates/bot/disvoice-bot.example.toml). The API key is never in a file:
+# DISVOICE_BOT_API_KEY variable.
 
-# --- Compilation -------------------------------------------------------------
+# --- Build -------------------------------------------------------------
 FROM rust:1.100-alpine AS build
-# Compilateur C et en-têtes musl : ring et la cryptographie de client-core.
+# C compiler and musl headers: ring and client-core's cryptography.
 RUN apk add --no-cache musl-dev
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
@@ -22,15 +22,15 @@ COPY crates ./crates
 ENV CARGO_PROFILE_RELEASE_STRIP=true \
     CARGO_PROFILE_RELEASE_LTO=true \
     CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
-# Sans la chaîne audio : client-core est pris sans sa feature `audio`.
+# Without the audio chain: client-core is taken without its `audio` feature.
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
     cargo build --release --locked -p disvoice-bot \
     && cp target/release/disvoice-bot /disvoice-bot
-# Dossier de données vide, propriété de l'utilisateur non root du bot.
+# Empty data folder, owned by the bot's non-root user.
 RUN mkdir /data && chown 10001:10001 /data
 
-# --- Image finale ------------------------------------------------------------
+# --- Final image ------------------------------------------------------------
 FROM scratch
 LABEL org.opencontainers.image.title="Disvoice bot" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
@@ -41,8 +41,8 @@ USER 10001:10001
 ENV DISVOICE_BOT_DIR=/data \
     DISVOICE_BOT_CONFIG=/data/disvoice-bot.toml
 VOLUME ["/data"]
-# Aucun port : le bot ne fait que des connexions sortantes (serveur
-# Disvoice, fournisseur LLM).
+# No port: the bot only makes outgoing connections (Disvoice server,
+# LLM provider).
 STOPSIGNAL SIGTERM
 ENTRYPOINT ["/disvoice-bot"]
 CMD ["run"]

@@ -1,7 +1,7 @@
-# Intégration continue : formatage, clippy et tests à chaque push sur `main`
-# et sur chaque pull request. Aussi appelé par `release.yml` avant toute
-# publication (`workflow_call`), pour qu'un tag ne publie jamais un commit
-# qui ne passe pas les tests.
+# Continuous integration: formatting, clippy and tests on every push to `main`
+# and on every pull request. Also called by `release.yml` before any
+# publication (`workflow_call`), so that a tag never publishes a commit
+# that fails the tests.
 name: CI
 
 on:
@@ -10,27 +10,27 @@ on:
   pull_request:
   workflow_call:
 
-# Aucun droit par défaut : chaque job demande seulement ce qu'il lit.
+# No permission by default: each job asks only for what it reads.
 permissions: {}
 
-# Un nouveau push sur une pull request annule la vérification précédente ;
-# sur `main`, chaque commit est vérifié jusqu'au bout.
+# A new push to a pull request cancels the previous check;
+# on `main`, every commit is checked to the end.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # Même version que `rust-version` (Cargo.toml) et que l'image `rust:1.100-alpine`
-  # du Dockerfile : une nouvelle version de clippy ne casse pas la CI par surprise.
+  # Same version as `rust-version` (Cargo.toml) and as the `rust:1.100-alpine`
+  # image of the Dockerfile: a new clippy version does not break the CI by surprise.
   RUST_TOOLCHAIN: "1.100"
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
 
 jobs:
-  # Tout le workspace sauf l'interface GPUI : sous Linux, GPUI sans les
-  # fonctionnalités `x11`/`wayland` n'a pas de plateforme, et le client n'est
-  # pas distribué pour Linux. Les tests n'ouvrent aucun périphérique audio
-  # (périphériques simulés), donc pas besoin de carte son sur le runner.
+  # The whole workspace except the GPUI interface: on Linux, GPUI without the
+  # `x11`/`wayland` features has no platform, and the client is not
+  # distributed for Linux. The tests open no audio device (simulated
+  # devices), so no sound card is needed on the runner.
   linux:
     name: fmt, clippy, tests (Linux)
     runs-on: ubuntu-24.04
@@ -41,60 +41,60 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Toolchain Rust
+      - name: Rust toolchain
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component rustfmt,clippy
           rustup default "$RUST_TOOLCHAIN"
 
-      # Le plus rapide d'abord : un oubli de `cargo fmt` échoue en quelques secondes.
-      - name: Formatage
+      # Fastest first: a forgotten `cargo fmt` fails within seconds.
+      - name: Formatting
         run: cargo fmt --all --check
 
-      # cpal → ALSA (en-têtes seulement) ; libopus → cmake (déjà sur le runner) ;
-      # webrtc-audio-processing « bundled » → meson et ninja ; bindgen → libclang
-      # (déjà sur le runner).
-      - name: Dépendances système
+      # cpal → ALSA (headers only); libopus → cmake (already on the runner);
+      # webrtc-audio-processing "bundled" → meson and ninja; bindgen → libclang
+      # (already on the runner).
+      - name: System dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libasound2-dev meson ninja-build
 
       - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
         with:
-          # Les pull requests réutilisent le cache de `main` sans l'écraser.
+          # Pull requests reuse the `main` cache without overwriting it.
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Clippy
         run: cargo clippy --workspace --exclude disvoice-client --all-targets --locked -- -D warnings
 
-      # Le test de latence mesure du temps réel (cible < 80 ms) : sur un runner
-      # partagé il donne ~113 ms. Il reste à lancer en local, pas ici.
+      # The latency test measures real time (target < 80 ms): on a shared
+      # runner it gives ~113 ms. It stays a local run, not one here.
       - name: Tests
         run: >-
           cargo test --workspace --exclude disvoice-client --locked --
           --skip software_delay_of_the_voice_chain_stays_under_80_ms
 
-      # Sans `disvoice-client`, personne n'active la réduction « Avancée »
-      # (feature `deepfilter`) : clippy et ses tests à part (réduction de
-      # bruit, réglages, test du micro, moteur complet).
-      - name: Clippy et tests de la réduction « Avancée »
+      # Without `disvoice-client`, nobody enables the "Advanced" reduction
+      # (`deepfilter` feature): clippy and its tests apart (noise
+      # reduction, settings, microphone test, full engine).
+      - name: Clippy and tests of the "Advanced" reduction
         run: |
           cargo clippy -p disvoice-client-core --features deepfilter --all-targets --locked -- -D warnings
           cargo test -p disvoice-client-core --features deepfilter --locked -- denoise noise settings mic_test
 
-      # Partage d'écran (feature `share`, hors défaut) : sous Linux, seule
-      # l'implémentation « indisponible » se compile et se teste (avec les
-      # règles pures de `share/windows`, testées partout).
-      - name: Partage indisponible
+      # Screen sharing (`share` feature, non-default): on Linux, only the
+      # "unavailable" implementation is compiled and tested (with the pure
+      # rules of `share/windows`, tested everywhere).
+      - name: Sharing unavailable
         run: |
           cargo clippy -p disvoice-platform --features share --all-targets --locked -- -D warnings
           cargo test -p disvoice-platform --features share --locked -- share::
 
-  # `disvoice-mcp` et `disvoice-bot` se compilent sans la chaîne audio
-  # (feature `audio` de `client-core` désactivée) : runner nu, sans ALSA,
-  # meson ni ninja. Le bot se passe aussi d'OpenSSL (rustls, racines
-  # embarquées).
+  # `disvoice-mcp` and `disvoice-bot` build without the audio chain
+  # (`audio` feature of `client-core` disabled): bare runner, without ALSA,
+  # meson or ninja. The bot also does without OpenSSL (rustls, embedded
+  # roots).
   mcp-without-audio:
-    name: disvoice-mcp et disvoice-bot sans chaîne audio (Linux)
+    name: disvoice-mcp and disvoice-bot without audio chain (Linux)
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -103,7 +103,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Toolchain Rust
+      - name: Rust toolchain
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
@@ -112,60 +112,60 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - name: Aucune dépendance audio
+      - name: No audio dependency
         run: |
           for package in disvoice-mcp disvoice-bot; do
             if cargo tree -p "$package" -e normal,build --locked --prefix none \
               | grep -E '^(cpal|opus|audiopus_sys|webrtc-audio-processing|nnnoiseless|alsa)'; then
-              echo "$package tire la chaîne audio" >&2
+              echo "$package pulls in the audio chain" >&2
               exit 1
             fi
           done
 
-      # OpenH264 sert seulement aux tests du partage d'écran (dépendance de
-      # développement de client-core) : aucun paquet qui produit un binaire
-      # ne l'embarque. Un `cargo tree` en échec fait échouer l'étape (`set -e`
-      # sur l'affectation), au lieu de passer pour « pas d'OpenH264 ».
-      - name: Aucun binaire n'embarque OpenH264
+      # OpenH264 is only used by the screen-sharing tests (development
+      # dependency of client-core): no package that produces a binary
+      # embeds it. A failing `cargo tree` fails the step (`set -e` on the
+      # assignment), instead of passing for "no OpenH264".
+      - name: No binary embeds OpenH264
         run: |
           set -euo pipefail
           for package in disvoice-server disvoice-client disvoice-client-cli disvoice-mcp disvoice-bot; do
             tree=$(cargo tree -p "$package" -e normal,build --locked --prefix none)
             if grep -E '^openh264' <<<"$tree"; then
-              echo "$package embarque OpenH264" >&2
+              echo "$package embeds OpenH264" >&2
               exit 1
             fi
           done
 
-      # La réduction « Avancée » (feature `deepfilter` de client-core) ne
-      # sert qu'au client graphique : ni libDF (`deep_filter`) ni `tract` dans
-      # le MCP et le bot. Un `cargo tree` en échec fait échouer l'étape.
-      - name: Ni libDF ni tract hors du client graphique
+      # The "Advanced" reduction (`deepfilter` feature of client-core) is only
+      # used by the graphical client: neither libDF (`deep_filter`) nor `tract`
+      # in the MCP and the bot. A failing `cargo tree` fails the step.
+      - name: Neither libDF nor tract outside the graphical client
         run: |
           set -euo pipefail
           for package in disvoice-mcp disvoice-bot disvoice-client-cli disvoice-platform disvoice-server; do
             tree=$(cargo tree -p "$package" -e normal,build --locked --prefix none)
             if grep -E '^(deep_filter|tract-)' <<<"$tree"; then
-              echo "$package tire DeepFilterNet" >&2
+              echo "$package pulls in DeepFilterNet" >&2
               exit 1
             fi
           done
 
-      - name: Pas d'OpenSSL dans le bot
+      - name: No OpenSSL in the bot
         run: |
           if cargo tree -p disvoice-bot -e normal,build --locked --prefix none \
             | grep -E '^(openssl-sys|openssl |native-tls)'; then
-            echo "disvoice-bot tire OpenSSL" >&2
+            echo "disvoice-bot pulls in OpenSSL" >&2
             exit 1
           fi
 
-      - name: Compilation
+      - name: Build
         run: cargo build -p disvoice-mcp -p disvoice-bot --locked
 
-  # L'interface GPUI n'est vérifiée que sous macOS, sa plateforme de développement.
-  # Le code macOS de `disvoice-platform` (touche globale) l'est au même endroit.
+  # The GPUI interface is only checked on macOS, its development platform.
+  # The macOS code of `disvoice-platform` (global key) is checked in the same place.
   client-macos:
-    name: clippy client GPUI (macOS)
+    name: clippy GPUI client (macOS)
     runs-on: macos-latest
     permissions:
       contents: read
@@ -174,43 +174,43 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Toolchain Rust
+      - name: Rust toolchain
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy
           rustup default "$RUST_TOOLCHAIN"
 
-      # cmake est déjà sur le runner.
-      - name: Dépendances système
+      # cmake is already on the runner.
+      - name: System dependencies
         run: brew install meson ninja
 
       - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      # Avec la feature `share` (partage d'écran : ScreenCaptureKit, pont
-      # Swift compilé avec le Xcode du runner, et VideoToolbox).
+      # With the `share` feature (screen sharing: ScreenCaptureKit, Swift
+      # bridge compiled with the runner's Xcode, and VideoToolbox).
       - name: Clippy
         run: cargo clippy -p disvoice-client -p disvoice-platform --features disvoice-platform/share --all-targets --locked -- -D warnings
 
-      # Client construit sans la réduction « Avancée » (F128) : il compile
-      # et sa vue ne propose que les niveaux fournis par client-core.
-      - name: Clippy client sans DeepFilterNet
+      # Client built without the "Advanced" reduction (F128): it compiles
+      # and its view only offers the levels provided by client-core.
+      - name: Clippy client without DeepFilterNet
         run: cargo clippy -p disvoice-client --no-default-features --all-targets --locked -- -D warnings
 
-      # Touche globale, liens et partage d'écran (code macOS de
-      # `disvoice-platform`) : aucun test n'attend de vraie touche, d'écran
-      # ni d'autorisation du système. Sans codec H.264 sur le runner, les
-      # tests de VideoToolbox l'écrivent (« TEST SAUTÉ ») au lieu de passer.
-      - name: Tests disvoice-platform
+      # Global key, links and screen sharing (macOS code of
+      # `disvoice-platform`): no test waits for a real key press, screen or
+      # system authorization. Without an H.264 codec on the runner, the
+      # VideoToolbox tests print it ("TEST SKIPPED") instead of passing.
+      - name: disvoice-platform tests
         run: cargo test -p disvoice-platform --features share --locked -- --nocapture
 
-  # Code Windows de `disvoice-platform` (Raw Input, registre, canal nommé),
-  # sans puis avec la feature `share` (capture, codecs Media Foundation et
-  # son du partage, T30). `share` tire la chaîne audio de client-core, d'où
-  # meson, ninja, libclang et le `cp` de Git, comme `client-core-windows`.
-  # Le client complet est compilé par le job `client-windows`.
+  # Windows code of `disvoice-platform` (Raw Input, registry, named pipe),
+  # without then with the `share` feature (capture, Media Foundation codecs
+  # and sharing sound, T30). `share` pulls in the audio chain of client-core,
+  # hence meson, ninja, libclang and Git's `cp`, like `client-core-windows`.
+  # The full client is built by the `client-windows` job.
   platform-windows:
-    name: clippy et tests disvoice-platform (Windows)
+    name: clippy and tests disvoice-platform (Windows)
     runs-on: windows-2025
     timeout-minutes: 60
     permissions:
@@ -225,16 +225,16 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Toolchain Rust
+      - name: Rust toolchain
         run: |
           rustup toolchain install $env:RUST_TOOLCHAIN --profile minimal --component clippy
           rustup default $env:RUST_TOOLCHAIN
 
-      - name: Dépendances système
+      - name: System dependencies
         run: python -m pip install --disable-pip-version-check meson ninja
 
-      # cl.exe en tête du PATH : dépendances en C de rustls (ring,
-      # aws-lc-sys), et meson ne choisit pas le g++ de MinGW.
+      # cl.exe first in PATH: C dependencies of rustls (ring, aws-lc-sys),
+      # and meson does not pick MinGW's g++.
       - uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c # v1.13.0
         with:
           arch: x64
@@ -250,17 +250,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo clippy -p disvoice-platform --features share --all-targets --locked -- -D warnings
 
-      # Crée la fenêtre cachée et l'écoute Raw Input sans attendre de touche.
-      # Encodeur H.264 logiciel absent : échec, car `CI` est posé ici (poser
-      # `DISVOICE_ALLOW_CODEC_SKIP: true` pour autoriser le saut).
+      # Creates the hidden window and the Raw Input listener without waiting
+      # for a key press. Software H.264 encoder missing: failure, because `CI`
+      # is set here (set `DISVOICE_ALLOW_CODEC_SKIP: true` to allow skipping).
       - name: Tests
         run: |
           $env:Path = "$env:Path;C:\Program Files\Git\usr\bin"
           cargo test -p disvoice-platform --features share --locked -- --nocapture
 
-      # Media Foundation est chargé à l'exécution (absent des éditions N) :
-      # aucun binaire ne doit l'importer, sinon il ne démarre pas sans lui.
-      - name: Pas d'import statique de Media Foundation
+      # Media Foundation is loaded at run time (absent from N editions):
+      # no binary must import it, otherwise it does not start without it.
+      - name: No static import of Media Foundation
         run: |
           $env:Path = "$env:Path;C:\Program Files\Git\usr\bin"
           $exes = cargo test -p disvoice-platform --features share --locked --no-run --message-format=json |
@@ -276,14 +276,14 @@ jobs:
             }
           }
 
-  # Le codec de test du partage d'écran (OpenH264, compilé depuis ses
-  # sources, C++ sous MSVC) doit compiler sous Windows, où les tests de
-  # client-core tourneront aussi. Même environnement que le job `windows` de
-  # `release.yml`. nasm est facultatif : sans lui, OpenH264 se rabat sur sa
-  # version C. Avec la feature `deepfilter` : libDF et `tract` compilés par
-  # MSVC à chaque push, et la réduction « Avancée » essayée.
+  # The screen-sharing test codec (OpenH264, built from source, C++ under
+  # MSVC) must build on Windows, where the client-core tests will also run.
+  # Same environment as the `windows` job of `release.yml`. nasm is optional:
+  # without it, OpenH264 falls back to its C version. With the `deepfilter`
+  # feature: libDF and `tract` built by MSVC on every push, and the
+  # "Advanced" reduction exercised.
   client-core-windows:
-    name: tests de la chaîne de partage et de la réduction « Avancée » (Windows)
+    name: tests of the sharing chain and of the "Advanced" reduction (Windows)
     runs-on: windows-2025
     timeout-minutes: 60
     permissions:
@@ -298,15 +298,15 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Toolchain Rust
+      - name: Rust toolchain
         run: |
           rustup toolchain install $env:RUST_TOOLCHAIN --profile minimal
           rustup default $env:RUST_TOOLCHAIN
 
-      - name: Dépendances système
+      - name: System dependencies
         run: python -m pip install --disable-pip-version-check meson ninja
 
-      # cl.exe en tête du PATH : sinon meson choisit le g++ de MinGW.
+      # cl.exe first in PATH: otherwise meson picks MinGW's g++.
       - uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c # v1.13.0
         with:
           arch: x64
@@ -315,20 +315,20 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      # `cp` de Git en fin de PATH pour webrtc-audio-processing-sys (voir
+      # Git's `cp` at the end of PATH for webrtc-audio-processing-sys (see
       # `release.yml`).
-      - name: Tests de la chaîne de partage et de la réduction « Avancée »
+      - name: Tests of the sharing chain and of the "Advanced" reduction
         run: |
           $env:Path = "$env:Path;C:\Program Files\Git\usr\bin"
           cargo test -p disvoice-client-core --features deepfilter --locked -- media:: denoise
 
-  # Le client complet sous Windows à chaque push (compilé jusque-là par le
-  # seul job `windows` de `release.yml`), et ses ressources : l'icône (F163,
-  # `crates/client/windows/disvoice.rc`) sous l'identifiant 1, celui que
-  # GPUI charge pour ses fenêtres, et le manifeste de GPUI, lu par Windows.
-  # Même environnement que le job `windows` de `release.yml`, en profil `dev`.
+  # The full client on Windows on every push (until now built only by the
+  # `windows` job of `release.yml`), and its resources: the icon (F163,
+  # `crates/client/windows/disvoice.rc`) under identifier 1, the one GPUI
+  # loads for its windows, and GPUI's manifest, read by Windows.
+  # Same environment as the `windows` job of `release.yml`, in `dev` profile.
   client-windows:
-    name: compilation du client et de ses ressources (Windows)
+    name: client build and its resources (Windows)
     runs-on: windows-2025
     timeout-minutes: 60
     permissions:
@@ -343,16 +343,16 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Toolchain Rust
+      - name: Rust toolchain
         run: |
           rustup toolchain install $env:RUST_TOOLCHAIN --profile minimal
           rustup default $env:RUST_TOOLCHAIN
 
-      - name: Dépendances système
+      - name: System dependencies
         run: python -m pip install --disable-pip-version-check meson ninja
 
-      # cl.exe en tête du PATH : sinon meson choisit le g++ de MinGW. Donne
-      # aussi rc.exe (ressources de GPUI et du client).
+      # cl.exe first in PATH: otherwise meson picks MinGW's g++. Also gives
+      # rc.exe (resources of GPUI and of the client).
       - uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c # v1.13.0
         with:
           arch: x64
@@ -361,17 +361,16 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      # `cp` de Git en fin de PATH pour webrtc-audio-processing-sys (voir
+      # Git's `cp` at the end of PATH for webrtc-audio-processing-sys (see
       # `release.yml`).
-      - name: Compilation
+      - name: Build
         run: |
           $env:Path = "$env:Path;C:\Program Files\Git\usr\bin"
           cargo build -p disvoice-client --locked
 
-      # Cherche les ressources dans l'exe chargé comme simple fichier de
-      # données : groupe d'icônes 1 (RT_GROUP_ICON = 14) et manifeste 1
-      # (RT_MANIFEST = 24).
-      - name: Icône et manifeste embarqués
+      # Looks for the resources in the exe loaded as a plain data file:
+      # icon group 1 (RT_GROUP_ICON = 14) and manifest 1 (RT_MANIFEST = 24).
+      - name: Embedded icon and manifest
         run: |
           Add-Type -TypeDefinition @'
           using System;

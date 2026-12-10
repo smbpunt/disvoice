@@ -37,7 +37,7 @@ done
 
 [ "$(uname -s)" = "Darwin" ] || die "à lancer sous macOS"
 
-# Version du client, telle que Cargo la voit (version du workspace).
+# Client version, as Cargo sees it (workspace version).
 client_version() {
     cargo metadata --no-deps --format-version 1 --manifest-path "$ROOT/Cargo.toml" \
         | jq -r '.packages[] | select(.name == "disvoice-client") | .version'
@@ -48,7 +48,7 @@ build_binary() {
     BINARY="$ROOT/target/release/disvoice"
 }
 
-# Remplit Disvoice.app : binaire, Info.plist, icône, licence.
+# Fills Disvoice.app: binary, Info.plist, icon, license.
 assemble_app() {
     local app="$1" short="${VERSION%%-*}"
     rm -rf "$app"
@@ -60,13 +60,13 @@ assemble_app() {
         -e "s/@MIN_MACOS@/$MIN_MACOS/g" \
         "$ROOT/crates/client/macos/Info.plist" > "$app/Contents/Info.plist"
     plutil -lint "$app/Contents/Info.plist" >/dev/null
-    # Schéma des liens d'invitation, inscrit par LaunchServices quand
-    # l'application est ouverte ou copiée dans /Applications.
+    # Invitation link scheme, registered by LaunchServices when the
+    # application is opened or copied to /Applications.
     [ "$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$app/Contents/Info.plist")" = "disvoice" ] \
         || die "schéma disvoice:// absent de Info.plist"
     printf 'APPL????' > "$app/Contents/PkgInfo"
-    # Icône (F163), produite par scripts/make-icons.sh ; son nom est celui de
-    # CFBundleIconFile, sans l'extension.
+    # Icon (F163), produced by scripts/make-icons.sh; its name is that of
+    # CFBundleIconFile, without the extension.
     local icon
     icon="$(plutil -extract CFBundleIconFile raw "$app/Contents/Info.plist")"
     cp "$ROOT/crates/client/assets/app-icon/$icon.icns" "$app/Contents/Resources/$icon.icns" \
@@ -74,16 +74,16 @@ assemble_app() {
     cp "$ROOT/LICENSE" "$app/Contents/Resources/LICENSE"
 }
 
-# Signature ad hoc par défaut. Pour une identité Developer ID, il faudra en
-# plus `--options runtime --timestamp` et un fichier d'entitlements avec
-# `com.apple.security.device.audio-input` (sinon le micro est refusé).
+# Ad hoc signature by default. For a Developer ID identity, it will also need
+# `--options runtime --timestamp` and an entitlements file with
+# `com.apple.security.device.audio-input` (otherwise the microphone is denied).
 sign_app() {
     local app="$1"
     codesign --force --sign "$IDENTITY" "$app"
     codesign --verify --strict --verbose=2 "$app"
 }
 
-# Image disque compressée : l'application et un raccourci vers /Applications.
+# Compressed disk image: the application and a shortcut to /Applications.
 make_dmg() {
     local app="$1" dmg="$2" staging
     staging="$(mktemp -d)"

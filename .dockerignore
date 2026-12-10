@@ -1,4 +1,4 @@
-# Seuls Cargo.toml, Cargo.lock et crates/ servent à la compilation.
+# Only Cargo.toml, Cargo.lock and crates/ are needed for the build.
 target
 .git
 .claude
