@@ -1,10 +1,10 @@
-//! Fournisseurs LLM : un trait ([`LlmProvider`]) et trois implémentations,
-//! l'API Messages d'Anthropic, toute API compatible Chat Completions
-//! d'OpenAI, et un fournisseur scénarisé pour les tests.
+//! LLM providers: a trait ([`LlmProvider`]) and three implementations,
+//! the Anthropic Messages API, any OpenAI Chat Completions compatible API,
+//! and a scripted provider for tests.
 //!
-//! Le bot parle aux fournisseurs dans un format neutre ([`LlmRequest`]) et
-//! reçoit un flux d'événements ([`LlmEvent`]) : texte, appel d'outil, fin
-//! ou erreur. Chaque fournisseur traduit dans son propre format.
+//! The bot talks to providers in a neutral format ([`LlmRequest`]) and
+//! receives a stream of events ([`LlmEvent`]): text, tool call, end or
+//! error. Each provider translates to its own format.
 
 mod anthropic;
 mod http;
@@ -22,113 +22,113 @@ pub use openai::OpenAiProvider;
 
 use crate::errors::LlmError;
 
-/// Événements en attente par flux : le bot les lit au fil de l'eau.
+/// Pending events per stream: the bot reads them as they come.
 pub(crate) const STREAM_BUFFER: usize = 64;
 
-/// Un fournisseur LLM.
+/// An LLM provider.
 pub trait LlmProvider: Send + Sync + 'static {
-    /// Lance une requête ; ses événements arrivent sur le flux rendu, qui
-    /// se termine par [`LlmEvent::Finished`] ou [`LlmEvent::Failed`].
+    /// Starts a request; its events arrive on the returned stream, which
+    /// ends with [`LlmEvent::Finished`] or [`LlmEvent::Failed`].
     fn stream(&self, request: LlmRequest) -> LlmStream;
 }
 
-/// Flux d'événements d'une requête.
+/// Event stream of a request.
 pub type LlmStream = mpsc::Receiver<LlmEvent>;
 
-/// Requête, dans un format neutre.
+/// Request, in a neutral format.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LlmRequest {
-    /// Consignes du bot.
+    /// Bot instructions.
     pub system: String,
-    /// Conversation, du plus ancien au plus récent ; commence par un
-    /// message de l'utilisateur.
+    /// Conversation, oldest to newest; starts with a user
+    /// message.
     pub messages: Vec<LlmMessage>,
-    /// Outils offerts : ceux du MCP, tirés de `admin_tools::tool_specs()`.
+    /// Tools offered: those of the MCP, taken from `admin_tools::tool_specs()`.
     pub tools: Vec<ToolSpec>,
 }
 
-/// Message de la conversation.
+/// Conversation message.
 #[derive(Debug, Clone, PartialEq)]
 pub enum LlmMessage {
-    /// Messages des admins (pseudo en tête de chaque message).
+    /// Admin messages (nickname at the start of each message).
     User(String),
-    /// Réponse du modèle.
+    /// Model reply.
     Assistant(AssistantTurn),
-    /// Résultats des outils appelés par la réponse précédente.
+    /// Results of the tools called by the previous reply.
     ToolResults(Vec<ToolResult>),
 }
 
-/// Réponse du modèle, à renvoyer telle quelle dans la suite d'un échange.
+/// Model reply, to be sent back unchanged in the rest of an exchange.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct AssistantTurn {
-    /// Texte écrit.
+    /// Text written.
     pub text: String,
-    /// Outils appelés.
+    /// Tools called.
     pub tool_calls: Vec<ToolUse>,
-    /// Contenu brut propre au fournisseur (blocs de réflexion signés
-    /// d'Anthropic), renvoyé sans changement s'il est présent.
+    /// Raw provider-specific content (Anthropic's signed thinking
+    /// blocks), sent back unchanged if present.
     pub replay: Option<Value>,
 }
 
-/// Appel d'outil demandé par le modèle.
+/// Tool call requested by the model.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ToolUse {
-    /// Identifiant de l'appel, repris dans son résultat.
+    /// Call identifier, repeated in its result.
     pub id: String,
-    /// Nom de l'outil.
+    /// Tool name.
     pub name: String,
-    /// Arguments JSON (un objet).
+    /// JSON arguments (an object).
     pub arguments: Value,
 }
 
-/// Résultat d'un appel d'outil.
+/// Result of a tool call.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ToolResult {
-    /// Appel auquel il répond.
+    /// Call it answers.
     pub id: String,
-    /// Texte rendu au modèle.
+    /// Text returned to the model.
     pub content: String,
-    /// L'outil a-t-il été refusé ?
+    /// Was the tool refused?
     pub is_error: bool,
 }
 
-/// Événement d'un flux.
+/// Stream event.
 #[derive(Debug, Clone, PartialEq)]
 pub enum LlmEvent {
-    /// Morceau de texte de la réponse.
+    /// Piece of reply text.
     Text(String),
-    /// Appel d'outil complet.
+    /// Complete tool call.
     ToolUse(ToolUse),
-    /// Contenu brut de la réponse, à renvoyer tel quel (Anthropic).
+    /// Raw content of the reply, to be sent back as is (Anthropic).
     Replay(Value),
-    /// Fin de la réponse.
+    /// End of the reply.
     Finished(Finish),
-    /// La requête a échoué.
+    /// The request failed.
     Failed(LlmError),
 }
 
-/// Raison de la fin d'une réponse.
+/// Reason a reply ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Finish {
-    /// Réponse terminée.
+    /// Reply complete.
     Complete,
-    /// Le modèle attend le résultat de ses appels d'outils.
+    /// The model waits for the result of its tool calls.
     ToolUse,
-    /// Coupée par la limite de jetons.
+    /// Cut by the token limit.
     Truncated,
-    /// Le modèle a refusé de répondre.
+    /// The model refused to answer.
     Refused,
 }
 
-/// Flux réduit à une erreur.
+/// Stream reduced to an error.
 pub(crate) fn failed(error: LlmError) -> LlmStream {
     let (events, stream) = mpsc::channel(1);
-    // Le canal est neuf et vide : l'envoi ne peut pas échouer.
+    // The channel is new and empty: sending cannot fail.
     let _ = events.try_send(LlmEvent::Failed(error));
     stream
 }
 
-/// Envoie un événement ; faux si le lecteur a abandonné le flux.
+/// Sends an event; false if the reader abandoned the stream.
 pub(crate) async fn emit(events: &mpsc::Sender<LlmEvent>, event: LlmEvent) -> bool {
     events.send(event).await.is_ok()
 }

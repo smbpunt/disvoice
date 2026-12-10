@@ -1,6 +1,6 @@
-//! Banc d'essai du bot : un vrai serveur Disvoice, un admin humain (simple
-//! connexion), le bot lancé avec un fournisseur donné, et des journaux
-//! capturés. Chaque binaire de test n'en utilise qu'une partie.
+//! Bot test bench: a real Disvoice server, a human admin (plain
+//! connection), the bot started with a given provider, and captured logs.
+//! Each test binary uses only part of it.
 
 #![allow(dead_code)]
 
@@ -25,7 +25,7 @@ use tokio::task::JoinHandle;
 pub const WAIT: Duration = Duration::from_secs(15);
 pub const BOT_NICKNAME: &str = "disvoice-bot";
 
-/// Journaux de tous les tests de ce binaire.
+/// Logs of all tests of this binary.
 pub fn logs() -> String {
     let buffer = log_buffer();
     let bytes = buffer.lock().unwrap_or_else(PoisonError::into_inner);
@@ -72,7 +72,7 @@ pub fn limits(per_minute: u32, confirmation: Duration) -> Limits {
     }
 }
 
-/// Serveur, admin connecté et bot en marche.
+/// Server, connected admin and running bot.
 pub struct Bench {
     _data: TempDir,
     _bot_dir: TempDir,
@@ -86,7 +86,7 @@ pub struct Bench {
     task: Option<JoinHandle<anyhow::Result<()>>>,
 }
 
-/// Lieux de la configuration du serveur.
+/// Server configuration text.
 pub fn server_toml(admins: &[PublicKey], bot_audience: &str) -> String {
     let admins: Vec<String> = admins.iter().map(|key| format!("\"{key}\"")).collect();
     format!(
@@ -108,7 +108,7 @@ pub fn request(server: &RunningServer, nickname: &str) -> ConnectRequest {
     }
 }
 
-/// Connexion simple d'une identité neuve.
+/// Plain connection of a new identity.
 pub async fn connect_as(server: &RunningServer, identity: &Identity, nickname: &str) -> Connection {
     let dir = tempfile::tempdir().unwrap();
     let mut known = KnownServers::load(dir.path()).unwrap();
@@ -118,8 +118,8 @@ pub async fn connect_as(server: &RunningServer, identity: &Identity, nickname: &
 }
 
 impl Bench {
-    /// Démarre le serveur (canal du bot réservé ou non), connecte l'admin
-    /// « alice », puis lance le bot avec `provider`.
+    /// Starts the server (bot channel reserved or not), connects the admin
+    /// "alice", then starts the bot with `provider`.
     pub async fn start<P: LlmProvider>(
         provider: P,
         bot_audience: &str,
@@ -182,7 +182,7 @@ impl Bench {
         }
     }
 
-    /// L'admin écrit dans un canal.
+    /// The admin writes in a channel.
     pub async fn say(&mut self, channel: ChannelId, text: &str) {
         let body = MessageBody::new(text).unwrap();
         self.admin
@@ -195,7 +195,7 @@ impl Bench {
             .unwrap();
     }
 
-    /// Prochain message (créé ou modifié) du bot dans son canal.
+    /// Next message (created or edited) of the bot in its channel.
     pub async fn bot_message(&mut self) -> (Change, ChatMessage) {
         let channel = self.bot_channel;
         wait_for(&mut self.admin, |message| {
@@ -210,7 +210,7 @@ impl Bench {
         .await
     }
 
-    /// Messages du bot jusqu'à un texte qui vérifie `done`.
+    /// Bot messages up to a text that satisfies `done`.
     pub async fn bot_until(&mut self, done: impl Fn(&str) -> bool) -> Vec<(Change, ChatMessage)> {
         let mut seen = Vec::new();
         loop {
@@ -223,7 +223,7 @@ impl Bench {
         }
     }
 
-    /// Arrête le bot et le serveur ; le bot doit s'être arrêté proprement.
+    /// Stops the bot and the server; the bot must have stopped cleanly.
     pub async fn stop(mut self) {
         if let Some(stop) = self.stop.take() {
             let _ = stop.send(());
@@ -236,14 +236,14 @@ impl Bench {
     }
 }
 
-/// Création ou modification d'un message.
+/// Creation or edit of a message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Change {
     Created,
     Edited,
 }
 
-/// Lit les messages jusqu'à celui que `pick` reconnaît.
+/// Reads messages up to the one `pick` recognises.
 pub async fn wait_for<T>(
     connection: &mut Connection,
     mut pick: impl FnMut(&ServerMessage) -> Option<T>,
@@ -252,7 +252,7 @@ pub async fn wait_for<T>(
     loop {
         let message = tokio::time::timeout_at(deadline, connection.next_message())
             .await
-            .expect("message attendu")
+            .expect("message expected")
             .unwrap();
         if let Some(found) = pick(&message) {
             return found;
@@ -260,7 +260,7 @@ pub async fn wait_for<T>(
     }
 }
 
-/// Codes de confirmation donnés dans un texte du bot, dans l'ordre.
+/// Confirmation codes given in a bot text, in order.
 pub fn codes_in(text: &str) -> Vec<String> {
     text.split("confirmer ")
         .skip(1)

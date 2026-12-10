@@ -1,4 +1,4 @@
-//! Décodeur et corps de requête Chat Completions, sans réseau.
+//! Decoder and request body of Chat Completions, without network.
 
 use disvoice_client_core::admin_tools::tool_specs;
 use serde_json::{Value, json};
@@ -10,8 +10,8 @@ fn chunk(delta: Value, finish: Option<&str>) -> String {
     json!({"choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}).to_string()
 }
 
-/// Texte au fil de l'eau, appels d'outils assemblés par index et rendus
-/// à la fin, `[DONE]` termine.
+/// Text as it streams, tool calls assembled by index and returned at the
+/// end, `[DONE]` terminates.
 #[test]
 fn text_and_tool_calls_are_decoded() {
     let mut decoder = Decoder::default();
@@ -83,8 +83,8 @@ fn error_in_the_stream_is_a_failure() {
     );
 }
 
-/// Consignes en message système, outils en fonctions, appels et résultats
-/// dans le format attendu.
+/// Instructions as a system message, tools as functions, calls and results
+/// in the expected format.
 #[test]
 fn body_declares_the_tools_and_the_exchange() {
     let request = LlmRequest {

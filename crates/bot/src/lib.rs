@@ -1,14 +1,14 @@
-//! Bot LLM administrateur d'un serveur Disvoice (F91 à F98), au-dessus de
-//! `client-core` sans la chaîne audio.
+//! LLM admin bot for a Disvoice server (F91 to F98), built on top of
+//! `client-core` without the audio chain.
 //!
-//! Le bot se connecte comme un client, avec sa propre identité déclarée
-//! admin, ne lit qu'un canal réservé aux admins et n'obéit qu'aux admins.
-//! Ses outils sont ceux du MCP (`client-core::admin_tools`), sur le même
-//! moteur ; les actions destructives attendent « confirmer CODE ».
+//! The bot connects like a client, with its own identity declared admin,
+//! reads only a channel reserved to admins and obeys only admins.
+//! Its tools are those of the MCP (`client-core::admin_tools`), on the same
+//! engine; destructive actions wait for "confirmer CODE".
 //!
-//! Logique pure, testable sans réseau ni horloge réelle : [`conversation`],
-//! [`confirm`], [`reply`], [`limiter`], [`llm::sse`] et les décodeurs des
-//! fournisseurs. `run` est une boucle fine autour du `ServerManager`.
+//! Pure logic, testable without network or real clock: [`conversation`],
+//! [`confirm`], [`reply`], [`limiter`], [`llm::sse`] and the provider
+//! decoders. `run` is a thin loop around the `ServerManager`.
 
 #![warn(missing_docs)]
 

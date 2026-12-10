@@ -1,42 +1,42 @@
-//! Analyseur de flux SSE (Server-Sent Events), pur : il reçoit des octets
-//! par morceaux, dans n'importe quel découpage, et rend les événements
-//! complets. Fins de ligne `\n`, `\r\n` ou `\r` ; plusieurs lignes `data`
-//! jointes par `\n` ; commentaires (`:`) et champs inconnus ignorés.
+//! Pure SSE (Server-Sent Events) stream parser: it receives bytes in
+//! chunks, split any way, and returns complete events. Line endings `\n`,
+//! `\r\n` or `\r`; several `data` lines joined by `\n`; comments (`:`) and
+//! unknown fields ignored.
 
-/// Longueur maximale d'une ligne : au-delà, le flux est refusé.
+/// Maximum length of a line: beyond it, the stream is refused.
 pub const MAX_LINE_BYTES: usize = 1024 * 1024;
 
-/// Événement complet.
+/// Complete event.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SseEvent {
-    /// Champ `event`, s'il y en a un.
+    /// `event` field, if any.
     pub event: Option<String>,
-    /// Lignes `data`, jointes par `\n`.
+    /// `data` lines, joined by `\n`.
     pub data: String,
 }
 
-/// Flux refusé.
+/// Refused stream.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("ligne SSE de plus de {MAX_LINE_BYTES} octets")]
 pub struct LineTooLong;
 
-/// Analyseur, à nourrir dans l'ordre d'arrivée.
+/// Parser, to be fed in arrival order.
 #[derive(Debug, Default)]
 pub struct SseParser {
     line: Vec<u8>,
-    /// Dernière ligne terminée par `\r` : un `\n` qui suit la termine aussi.
+    /// Last line ended by `\r`: a following `\n` ends it too.
     after_cr: bool,
     event: Option<String>,
     data: Option<String>,
 }
 
 impl SseParser {
-    /// Analyseur vide.
+    /// Empty parser.
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Ajoute des octets et rend les événements terminés.
+    /// Appends bytes and returns the finished events.
     pub fn feed(&mut self, bytes: &[u8]) -> Result<Vec<SseEvent>, LineTooLong> {
         let mut events = Vec::new();
         for &byte in bytes {
@@ -59,20 +59,20 @@ impl SseParser {
         Ok(events)
     }
 
-    /// Traite une ligne ; une ligne vide termine l'événement en cours.
+    /// Handles a line; an empty line ends the current event.
     fn line_done(&mut self, line: &[u8]) -> Option<SseEvent> {
         if line.is_empty() {
             let event = self.event.take();
             return self.data.take().map(|data| SseEvent { event, data });
         }
-        // Les octets de fin de ligne ne coupent jamais un caractère UTF-8.
+        // Line-ending bytes never split a UTF-8 character.
         let line = String::from_utf8_lossy(line);
         let (field, value) = match line.split_once(':') {
             Some((field, value)) => (field, value.strip_prefix(' ').unwrap_or(value)),
             None => (line.as_ref(), ""),
         };
         match field {
-            "" => {} // commentaire
+            "" => {} // comment
             "event" => self.event = Some(value.to_owned()),
             "data" => match &mut self.data {
                 Some(data) => {
@@ -81,7 +81,7 @@ impl SseParser {
                 }
                 None => self.data = Some(value.to_owned()),
             },
-            _ => {} // id, retry et champs inconnus
+            _ => {} // id, retry and unknown fields
         }
         None
     }
@@ -116,8 +116,8 @@ mod tests {
         assert_eq!(parser.feed(STREAM.as_bytes()).unwrap(), expected());
     }
 
-    /// Même résultat quel que soit le découpage, même au milieu d'un
-    /// caractère UTF-8 ou entre `\r` et `\n`.
+    /// Same result whatever the split, even in the middle of a UTF-8
+    /// character or between `\r` and `\n`.
     #[test]
     fn any_split_gives_the_same_events() {
         let bytes = STREAM.as_bytes();
@@ -127,7 +127,7 @@ mod tests {
                 .chunks(size)
                 .flat_map(|chunk| parser.feed(chunk).unwrap())
                 .collect();
-            assert_eq!(events, expected(), "morceaux de {size} octets");
+            assert_eq!(events, expected(), "chunks of {size} bytes");
         }
     }
 
@@ -135,7 +135,7 @@ mod tests {
     fn lone_cr_ends_lines_and_unfinished_event_waits() {
         let mut parser = SseParser::new();
         assert_eq!(parser.feed(b"data: a\r\rdata: b").unwrap().len(), 1);
-        assert!(parser.feed(b"\n").unwrap().is_empty(), "pas de ligne vide");
+        assert!(parser.feed(b"\n").unwrap().is_empty(), "no empty line");
         assert_eq!(parser.feed(b"\n").unwrap()[0].data, "b");
     }
 

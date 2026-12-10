@@ -1,7 +1,6 @@
-//! Les deux fournisseurs contre un faux serveur HTTP local (F95, F98) :
-//! format de la requête (chemin, en-têtes, outils du MCP), deux formats de
-//! flux joués en morceaux, appels d'outils, codes 401 et 429. Aucun vrai
-//! fournisseur n'est appelé.
+//! Both providers against a fake local HTTP server (F95, F98): request
+//! format (path, headers, MCP tools), two stream formats played in chunks,
+//! tool calls, 401 and 429 codes. No real provider is called.
 
 use std::time::Duration;
 
@@ -20,7 +19,7 @@ use tokio::sync::mpsc;
 const WAIT: Duration = Duration::from_secs(10);
 const KEY: &str = "sk-test-not-a-real-key";
 
-/// Requête reçue par le faux serveur.
+/// Request received by the fake server.
 #[derive(Debug)]
 struct Received {
     head: String,
@@ -37,8 +36,8 @@ impl Received {
     }
 }
 
-/// Faux fournisseur : répond `status` puis le corps en morceaux, une
-/// fois par connexion ; rend l'URL de base et les requêtes reçues.
+/// Fake provider: answers `status` then the body in chunks, once per
+/// connection; returns the base URL and the requests received.
 async fn fake(
     status: &'static str,
     pieces: Vec<String>,
@@ -104,7 +103,7 @@ fn request() -> LlmRequest {
     }
 }
 
-/// Événements d'un flux jusqu'à sa fin.
+/// Events of a stream up to its end.
 async fn collect(provider: &impl LlmProvider) -> Vec<LlmEvent> {
     let mut stream = provider.stream(request());
     let mut events = Vec::new();
@@ -142,7 +141,7 @@ fn openai(url: String, key: Option<&str>) -> OpenAiProvider {
     .unwrap()
 }
 
-/// Morceaux SSE coupés n'importe où, y compris au milieu d'une ligne.
+/// SSE chunks cut anywhere, including in the middle of a line.
 fn sse(events: &[(Option<&str>, Value)]) -> Vec<String> {
     let text: String = events
         .iter()
@@ -157,7 +156,7 @@ fn sse(events: &[(Option<&str>, Value)]) -> Vec<String> {
         .collect()
 }
 
-/// Outils déclarés : exactement ceux du MCP (F93).
+/// Tools declared: exactly those of the MCP (F93).
 fn declared(tools: &Value, name_of: impl Fn(&Value) -> &Value) -> Vec<String> {
     tools
         .as_array()
@@ -296,7 +295,7 @@ async fn openai_stream_with_tool_calls() {
     );
 }
 
-/// Modèle local sans clé : aucun en-tête d'authentification.
+/// Local model without a key: no authentication header.
 #[tokio::test]
 async fn openai_without_key_sends_no_authorization() {
     let pieces = vec!["data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n".to_owned()];
@@ -307,7 +306,7 @@ async fn openai_without_key_sends_no_authorization() {
     assert_eq!(request.header("authorization"), None);
 }
 
-/// 401 et 429, pour les deux formats : erreurs typées, que le bot explique.
+/// 401 and 429, for both formats: typed errors, which the bot explains.
 #[tokio::test]
 async fn unauthorized_and_rate_limited_are_reported() {
     let anthropic_error = json!({"type": "error", "error": {"type": "authentication_error", "message": "invalid x-api-key"}});

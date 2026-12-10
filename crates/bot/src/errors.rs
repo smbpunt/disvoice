@@ -1,42 +1,42 @@
-//! Erreurs des fournisseurs LLM, et leur explication pour le canal (F98) :
-//! un message clair, qui dit quoi faire, sans jamais la clé API.
+//! LLM provider errors, and their explanation for the channel (F98):
+//! a clear message that says what to do, never including the API key.
 
 use crate::config::{API_KEY_VARIABLE, ApiKey};
 
-/// Longueur maximale du message d'un fournisseur repris dans le canal.
+/// Maximum length of a provider message repeated in the channel.
 const PROVIDER_MESSAGE_CHARS: usize = 300;
 
-/// Échec d'une requête au fournisseur.
+/// Failure of a provider request.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum LlmError {
-    /// Clé absente, invalide ou sans droit (401, 403).
+    /// Key missing, invalid or without rights (401, 403).
     #[error("clé API refusée")]
     Unauthorized,
-    /// Limite de débit ou quota du fournisseur (429).
+    /// Provider rate limit or quota (429).
     #[error("limite de débit ou quota du fournisseur atteint")]
     RateLimited,
-    /// Fournisseur surchargé ou en panne (5xx, 529).
+    /// Provider overloaded or down (5xx, 529).
     #[error("fournisseur surchargé ou indisponible")]
     Overloaded,
-    /// Requête refusée pour une autre raison.
+    /// Request rejected for another reason.
     #[error("requête refusée par le fournisseur ({status:?}) : {message}")]
     Rejected {
-        /// Code HTTP, s'il y en a un.
+        /// HTTP code, if any.
         status: Option<u16>,
-        /// Message du fournisseur.
+        /// Provider message.
         message: String,
     },
-    /// Fournisseur injoignable.
+    /// Provider unreachable.
     #[error("fournisseur injoignable : {0}")]
     Network(String),
-    /// Réponse illisible ou flux interrompu.
+    /// Unreadable response or interrupted stream.
     #[error("réponse illisible du fournisseur : {0}")]
     InvalidResponse(String),
 }
 
 impl LlmError {
-    /// Erreur correspondant à un code HTTP en échec et au message lu dans
-    /// le corps de la réponse.
+    /// Error matching a failing HTTP code and the message read from the
+    /// response body.
     pub(crate) fn from_status(status: u16, message: String) -> Self {
         match status {
             401 | 403 => LlmError::Unauthorized,
@@ -49,8 +49,8 @@ impl LlmError {
         }
     }
 
-    /// Erreur correspondant à un type d'erreur d'Anthropic, reçu dans le
-    /// flux.
+    /// Error matching an Anthropic error type, received in the
+    /// stream.
     pub(crate) fn from_kind(kind: &str, message: String) -> Self {
         match kind {
             "authentication_error" | "permission_error" => LlmError::Unauthorized,
@@ -64,8 +64,8 @@ impl LlmError {
     }
 }
 
-/// Explication postée dans le canal ; la clé, si un fournisseur la
-/// renvoyait, est masquée.
+/// Explanation posted in the channel; the key, if a provider
+/// echoed it back, is masked.
 pub fn explain(error: &LlmError, key: Option<&ApiKey>) -> String {
     let text = match error {
         LlmError::Unauthorized => format!(

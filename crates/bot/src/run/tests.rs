@@ -1,4 +1,4 @@
-//! Filtre du canal et du rôle (F92) : table complète.
+//! Channel and role filter (F92): full table.
 
 use disvoice_protocol::{
     ChannelId, ChatMessage, Id, MessageBody, Nickname, Role, Timestamp, UserId,
@@ -56,13 +56,13 @@ fn only_admins_of_the_bot_channel_are_heard() {
     assert_eq!(
         sort(OURS, Gate::Ready, 2, None),
         Incoming::NotAdmin,
-        "auteur inconnu"
+        "unknown author"
     );
     assert_eq!(sort(OURS, Gate::Ready, BOT, admin), Incoming::FromBot);
 }
 
-/// Le canal passe avant tout : un autre canal n'est jamais lu, même d'un
-/// admin ; un canal non réservé n'est pas servi.
+/// The channel comes first: another channel is never read, even from an
+/// admin; a non-reserved channel is not served.
 #[test]
 fn channel_is_checked_before_anything_else() {
     let admin = Some(Role::Admin);

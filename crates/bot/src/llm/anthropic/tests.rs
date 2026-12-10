@@ -1,4 +1,4 @@
-//! Décodeur et corps de requête de l'API Messages, sans réseau.
+//! Decoder and request body of the Messages API, without network.
 
 use disvoice_client_core::admin_tools::tool_specs;
 use serde_json::{Value, json};
@@ -13,9 +13,9 @@ fn decode_all(decoder: &mut Decoder, events: &[Value]) -> Vec<LlmEvent> {
         .collect()
 }
 
-/// Réflexion signée, texte puis appel d'outil en morceaux : le texte sort
-/// au fil de l'eau, l'appel à la fin de son bloc, et tous les blocs sont
-/// gardés pour être renvoyés tels quels.
+/// Signed thinking, text then tool call in pieces: the text comes out as
+/// it streams, the call at the end of its block, and all blocks are kept
+/// to be sent back as is.
 #[test]
 fn text_thinking_and_tool_use_are_decoded() {
     let mut decoder = Decoder::default();
@@ -60,7 +60,7 @@ fn text_thinking_and_tool_use_are_decoded() {
     assert_eq!(blocks[1]["text"], "Je lis la config.");
     assert_eq!(blocks[2]["input"], json!({"user_id": 4}));
     assert_eq!(events[4], LlmEvent::Finished(Finish::ToolUse));
-    assert!(decoder.end().is_empty(), "déjà fini");
+    assert!(decoder.end().is_empty(), "already finished");
 }
 
 #[test]
@@ -102,8 +102,8 @@ fn stop_reasons_are_mapped() {
     }
 }
 
-/// Outils déclarés avec leur schéma, réponses renvoyées telles quelles,
-/// résultats d'outils dans un message utilisateur.
+/// Tools declared with their schema, replies sent back as is, tool
+/// results in a user message.
 #[test]
 fn body_declares_the_tools_and_replays_the_turn() {
     let replay = json!([{"type": "thinking", "thinking": "", "signature": "s"},

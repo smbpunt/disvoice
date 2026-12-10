@@ -1,7 +1,7 @@
-//! Couche fine autour du [`ServerManager`] : lire les événements, poster
-//! et modifier les messages du bot dans son canal, appeler les outils
-//! d'administration. Les événements lus pendant une requête sont gardés
-//! dans l'ordre, pour passer ensuite par le filtre de `run`.
+//! Thin layer around the [`ServerManager`]: read events, post and edit the
+//! bot's messages in its channel, call the administration tools. Events
+//! read during a request are kept in order, to go through the `run` filter
+//! afterwards.
 
 use std::collections::VecDeque;
 use std::time::Duration;
@@ -19,10 +19,10 @@ use tokio::time::Instant;
 
 use crate::reply::split;
 
-/// Attente maximale du retour d'un message posté par le bot.
+/// Maximum wait for the echo of a message posted by the bot.
 const ECHO_WAIT: Duration = Duration::from_secs(5);
 
-/// Connexion du bot à son serveur.
+/// The bot's connection to its server.
 pub(crate) struct Session {
     manager: ServerManager,
     server: ServerId,
@@ -47,7 +47,7 @@ impl Session {
         }
     }
 
-    /// Prochain événement : d'abord ceux gardés pendant les requêtes.
+    /// Next event: first those kept during requests.
     pub(crate) async fn next_event(&mut self) -> Option<ServerEvent> {
         match self.stash.pop_front() {
             Some(event) => Some(event),
@@ -55,13 +55,13 @@ impl Session {
         }
     }
 
-    /// Événement gardé, s'il y en a un.
+    /// Kept event, if any.
     pub(crate) fn stashed(&mut self) -> Option<ServerEvent> {
         self.stash.pop_front()
     }
 
-    /// Lit un événement du gestionnaire et le garde pour plus tard ; faux
-    /// si le gestionnaire est fermé.
+    /// Reads an event from the manager and keeps it for later; false if
+    /// the manager is closed.
     pub(crate) async fn keep_next(&mut self) -> bool {
         match self.manager.next_event().await {
             Some(event) => {
@@ -72,13 +72,13 @@ impl Session {
         }
     }
 
-    /// État du serveur, une fois connecté.
+    /// Server state, once connected.
     pub(crate) fn state(&self) -> Option<&ServerState> {
         self.manager.state(self.server)
     }
 
-    /// Poste `text` (2 000 caractères au plus, non vide) et rend
-    /// l'identifiant du message.
+    /// Posts `text` (at most 2,000 characters, non-empty) and returns the
+    /// message identifier.
     pub(crate) async fn post(&mut self, text: &str) -> Option<MessageId> {
         let body = self.body(text)?;
         let message = ClientMessage::SendMessage {
@@ -86,8 +86,8 @@ impl Session {
             body: body.clone(),
             reply_to: None,
         };
-        // Le retour peut arriver avant l'`ack` : il se cherche dans ce qui
-        // est gardé à partir de maintenant.
+        // The echo may arrive before the `ack`: it is looked for in what is
+        // kept from now on.
         let start = self.stash.len();
         if !self.request(message).await {
             return None;
@@ -95,14 +95,14 @@ impl Session {
         self.echo(&body, start).await
     }
 
-    /// Poste un texte de longueur quelconque, en plusieurs messages.
+    /// Posts a text of any length, as several messages.
     pub(crate) async fn post_all(&mut self, text: &str) {
         for piece in split(text) {
             self.post(&piece).await;
         }
     }
 
-    /// Remplace le texte d'un message du bot.
+    /// Replaces the text of a bot message.
     pub(crate) async fn edit(&mut self, message_id: MessageId, text: &str) {
         if let Some(body) = self.body(text) {
             self.request(ClientMessage::EditMessage { message_id, body })
@@ -110,7 +110,7 @@ impl Session {
         }
     }
 
-    /// Exécute un appel d'outil validé, sur le moteur partagé avec le MCP.
+    /// Executes a validated tool call, on the engine shared with the MCP.
     pub(crate) async fn execute(&mut self, call: ToolCall) -> ToolReply {
         let mut link = ManagerLink::new(&mut self.manager, self.server, self.key);
         let reply = execute(&mut link, call).await;
@@ -118,7 +118,7 @@ impl Session {
         reply
     }
 
-    /// Valide puis exécute un appel d'outil reçu du LLM.
+    /// Validates then executes a tool call received from the LLM.
     pub(crate) async fn call_tool(&mut self, name: &str, arguments: Value) -> ToolReply {
         let mut link = ManagerLink::new(&mut self.manager, self.server, self.key);
         let reply = call_tool(&mut link, name, arguments).await;
@@ -126,7 +126,7 @@ impl Session {
         reply
     }
 
-    /// Ferme la connexion.
+    /// Closes the connection.
     pub(crate) async fn shutdown(self) {
         self.manager.shutdown().await;
     }
@@ -135,25 +135,25 @@ impl Session {
         match MessageBody::new(text) {
             Ok(body) => Some(body),
             Err(error) => {
-                tracing::warn!("message du bot non envoyé : {error}");
+                tracing::warn!("bot message not sent: {error}");
                 None
             }
         }
     }
 
-    /// Envoie une requête et attend son `ack`, en gardant les événements.
+    /// Sends a request and waits for its `ack`, keeping the events.
     async fn request(&mut self, message: ClientMessage) -> bool {
         let pending = match self.manager.submit(self.server, message) {
             Ok(pending) => pending,
             Err(error) => {
-                tracing::warn!("requête du bot non envoyée : {error}");
+                tracing::warn!("bot request not sent: {error}");
                 return false;
             }
         };
         match self.answer(pending).await {
             Ok(()) => true,
             Err(error) => {
-                tracing::warn!("requête du bot refusée : {error}");
+                tracing::warn!("bot request refused: {error}");
                 false
             }
         }
@@ -171,8 +171,8 @@ impl Session {
         }
     }
 
-    /// Identifiant du message que le bot vient de poster, lu dans son
-    /// retour `message_created` (gardé pour `run`, qui le retient).
+    /// Identifier of the message the bot just posted, read from its
+    /// `message_created` echo (kept for `run`, which retains it).
     async fn echo(&mut self, body: &MessageBody, start: usize) -> Option<MessageId> {
         let me = self.state()?.user_id();
         let deadline = Instant::now() + ECHO_WAIT;
@@ -202,7 +202,7 @@ impl Session {
             match tokio::time::timeout_at(deadline, self.keep_next()).await {
                 Ok(true) => {}
                 Ok(false) | Err(_) => {
-                    tracing::warn!("message du bot posté sans retour du serveur");
+                    tracing::warn!("bot message posted without an echo from the server");
                     return None;
                 }
             }

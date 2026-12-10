@@ -1,6 +1,6 @@
-//! Configuration du bot : son propre fichier TOML (serveur, pseudo, canal,
-//! fournisseur, URL, modèle, limites), validé à la lecture. La clé API n'y
-//! est jamais : elle vient de `DISVOICE_BOT_API_KEY` ([`ApiKey`]).
+//! Bot configuration: its own TOML file (server, nickname, channel,
+//! provider, URL, model, limits), validated on read. The API key is never
+//! in it: it comes from `DISVOICE_BOT_API_KEY` ([`ApiKey`]).
 
 use std::fmt;
 use std::time::Duration;
@@ -9,24 +9,24 @@ use disvoice_client_core::ServerAddress;
 use disvoice_protocol::{ChannelId, Id, Nickname};
 use serde::Deserialize;
 
-/// Variable d'environnement de la clé API du fournisseur.
+/// Environment variable holding the provider API key.
 pub const API_KEY_VARIABLE: &str = "DISVOICE_BOT_API_KEY";
 
-/// Pseudo par défaut du bot.
+/// Default nickname of the bot.
 pub const DEFAULT_NICKNAME: &str = "disvoice-bot";
 
-/// Configuration invalide.
+/// Invalid configuration.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ConfigError {
-    /// TOML illisible ou champ inconnu.
+    /// Unreadable TOML or unknown field.
     #[error("configuration du bot illisible : {0}")]
     Syntax(String),
-    /// Valeur hors bornes ou mal formée.
+    /// Out-of-range or malformed value.
     #[error("{field} invalide : {reason}")]
     Invalid {
-        /// Champ en cause.
+        /// Offending field.
         field: &'static str,
-        /// Ce qui ne va pas.
+        /// What is wrong.
         reason: String,
     },
 }
@@ -38,13 +38,13 @@ fn invalid(field: &'static str, reason: impl fmt::Display) -> ConfigError {
     }
 }
 
-/// Clé API : jamais affichée, ni par `Debug`, ni par `Display`.
+/// API key: never shown, neither by `Debug` nor by `Display`.
 #[derive(Clone, PartialEq, Eq)]
 pub struct ApiKey(String);
 
 impl ApiKey {
-    /// Valide une clé : non vide, caractères visibles seulement (elle part
-    /// dans un en-tête HTTP).
+    /// Validates a key: non-empty, visible characters only (it goes into an
+    /// HTTP header).
     pub fn new(key: impl Into<String>) -> Result<Self, ConfigError> {
         let key = key.into();
         let visible = |c: char| c.is_ascii_graphic();
@@ -57,8 +57,8 @@ impl ApiKey {
         Ok(Self(key))
     }
 
-    /// Clé lue dans [`API_KEY_VARIABLE`] ; `None` si elle est absente ou
-    /// vide (modèle local sans clé).
+    /// Key read from [`API_KEY_VARIABLE`]; `None` if absent or empty
+    /// (local model without a key).
     pub fn from_env() -> Result<Option<Self>, ConfigError> {
         match std::env::var(API_KEY_VARIABLE) {
             Ok(key) if key.is_empty() => Ok(None),
@@ -70,12 +70,12 @@ impl ApiKey {
         }
     }
 
-    /// Valeur de la clé, pour l'en-tête d'authentification seulement.
+    /// Key value, for the authentication header only.
     pub(crate) fn expose(&self) -> &str {
         &self.0
     }
 
-    /// Remplace toute occurrence de la clé dans `text`.
+    /// Replaces every occurrence of the key in `text`.
     pub(crate) fn redact(&self, text: &str) -> String {
         text.replace(&self.0, "***")
     }
@@ -93,19 +93,19 @@ impl fmt::Display for ApiKey {
     }
 }
 
-/// Fournisseur LLM.
+/// LLM provider.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 pub enum ProviderKind {
-    /// API Messages d'Anthropic.
+    /// Anthropic Messages API.
     #[serde(rename = "anthropic")]
     Anthropic,
-    /// API compatible Chat Completions d'OpenAI (OpenAI, Mistral, Ollama…).
+    /// OpenAI Chat Completions compatible API (OpenAI, Mistral, Ollama...).
     #[serde(rename = "openai")]
     OpenAi,
 }
 
 impl ProviderKind {
-    /// URL de base par défaut.
+    /// Default base URL.
     pub fn default_url(self) -> &'static str {
         match self {
             ProviderKind::Anthropic => "https://api.anthropic.com",
@@ -114,24 +114,24 @@ impl ProviderKind {
     }
 }
 
-/// Requêtes au fournisseur par minute, de 1 à 600.
+/// Provider requests per minute, from 1 to 600.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RequestsPerMinute(u32);
 
 impl RequestsPerMinute {
-    /// Valide la limite.
+    /// Validates the limit.
     pub fn new(value: u32) -> Result<Self, ConfigError> {
         bounded("limits.requests_per_minute", value, 1, 600).map(Self)
     }
 
-    /// Valeur.
+    /// Value.
     pub fn get(self) -> u32 {
         self.0
     }
 }
 
-/// Taille maximale du contexte : derniers messages du canal (1 à 200) et
-/// caractères (2 000 à 200 000, au moins un message entier).
+/// Maximum context size: last channel messages (1 to 200) and
+/// characters (2,000 to 200,000, at least one whole message).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ContextLimits {
     messages: usize,
@@ -139,7 +139,7 @@ pub struct ContextLimits {
 }
 
 impl ContextLimits {
-    /// Valide les deux bornes.
+    /// Validates both bounds.
     pub fn new(messages: u32, chars: u32) -> Result<Self, ConfigError> {
         let messages = bounded("limits.context_messages", messages, 1, 200)?;
         let chars = bounded("limits.context_chars", chars, 2_000, 200_000)?;
@@ -149,23 +149,23 @@ impl ContextLimits {
         })
     }
 
-    /// Nombre maximal de messages.
+    /// Maximum number of messages.
     pub fn messages(self) -> usize {
         self.messages
     }
 
-    /// Nombre maximal de caractères.
+    /// Maximum number of characters.
     pub fn chars(self) -> usize {
         self.chars
     }
 }
 
-/// Validité d'un code de confirmation, d'une seconde à une heure.
+/// Validity of a confirmation code, from one second to one hour.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ConfirmationDelay(Duration);
 
 impl ConfirmationDelay {
-    /// Valide la durée.
+    /// Validates the duration.
     pub fn new(delay: Duration) -> Result<Self, ConfigError> {
         if delay < Duration::from_secs(1) || delay > Duration::from_secs(3600) {
             return Err(invalid(
@@ -176,48 +176,48 @@ impl ConfirmationDelay {
         Ok(Self(delay))
     }
 
-    /// Durée.
+    /// Duration.
     pub fn get(self) -> Duration {
         self.0
     }
 }
 
-/// Garde-fous (F96, F98) et validité des codes de confirmation (F94).
+/// Guardrails (F96, F98) and validity of confirmation codes (F94).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
-    /// Requêtes au fournisseur par minute.
+    /// Provider requests per minute.
     pub requests_per_minute: RequestsPerMinute,
-    /// Taille maximale du contexte.
+    /// Maximum context size.
     pub context: ContextLimits,
-    /// Validité d'un code de confirmation.
+    /// Validity of a confirmation code.
     pub confirmation: ConfirmationDelay,
 }
 
-/// Fournisseur, URL, modèle (F95).
+/// Provider, URL, model (F95).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LlmConfig {
-    /// Fournisseur.
+    /// Provider.
     pub provider: ProviderKind,
-    /// URL de base, sans `/` final.
+    /// Base URL, without trailing `/`.
     pub url: String,
-    /// Modèle.
+    /// Model.
     pub model: String,
-    /// Jetons de sortie au plus par réponse.
+    /// Maximum output tokens per reply.
     pub max_tokens: u32,
 }
 
-/// Configuration complète du bot.
+/// Full bot configuration.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BotConfig {
-    /// Serveur Disvoice.
+    /// Disvoice server.
     pub address: ServerAddress,
-    /// Pseudo du bot.
+    /// Bot nickname.
     pub nickname: Nickname,
-    /// Seul canal lu (F92).
+    /// Only channel read (F92).
     pub channel: ChannelId,
-    /// Fournisseur LLM.
+    /// LLM provider.
     pub llm: LlmConfig,
-    /// Garde-fous.
+    /// Guardrails.
     pub limits: Limits,
 }
 
@@ -275,7 +275,7 @@ impl Default for RawLimits {
 }
 
 impl BotConfig {
-    /// Lit et valide le TOML de configuration du bot.
+    /// Reads and validates the bot configuration TOML.
     pub fn parse(text: &str) -> Result<Self, ConfigError> {
         let raw: RawConfig =
             toml::from_str(text).map_err(|error| ConfigError::Syntax(error.to_string()))?;

@@ -1,7 +1,7 @@
-//! Fournisseur scénarisé, pour les tests : chaque requête reçoit le
-//! scénario suivant (texte, appels d'outils, fin ou erreur, avec des
-//! pauses), et chaque requête reçue est transmise au test. Les scénarios
-//! peuvent être ajoutés pendant que le bot tourne ([`Scenario::push`]).
+//! Scripted provider, for tests: each request gets the next scenario
+//! (text, tool calls, end or error, with pauses), and each received
+//! request is passed on to the test. Scenarios can be added while the bot
+//! runs ([`Scenario::push`]).
 
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
@@ -12,22 +12,22 @@ use tokio::sync::mpsc;
 use super::{Finish, LlmEvent, LlmProvider, LlmRequest, LlmStream, ToolUse, emit};
 use crate::errors::LlmError;
 
-/// Étape d'un scénario.
+/// Step of a scenario.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Step {
-    /// Émet cet événement.
+    /// Emits this event.
     Event(LlmEvent),
-    /// Attend avant l'étape suivante.
+    /// Waits before the next step.
     Pause(Duration),
 }
 
 impl Step {
-    /// Morceau de texte.
+    /// Piece of text.
     pub fn text(text: &str) -> Self {
         Step::Event(LlmEvent::Text(text.to_owned()))
     }
 
-    /// Appel d'outil.
+    /// Tool call.
     pub fn tool(id: &str, name: &str, arguments: Value) -> Self {
         Step::Event(LlmEvent::ToolUse(ToolUse {
             id: id.to_owned(),
@@ -36,46 +36,46 @@ impl Step {
         }))
     }
 
-    /// Fin de la réponse.
+    /// End of the reply.
     pub fn finish(finish: Finish) -> Self {
         Step::Event(LlmEvent::Finished(finish))
     }
 
-    /// Erreur du fournisseur.
+    /// Provider error.
     pub fn fail(error: LlmError) -> Self {
         Step::Event(LlmEvent::Failed(error))
     }
 }
 
-/// Côté test : scénarios à jouer et requêtes reçues.
+/// Test side: scenarios to play and requests received.
 pub struct Scenario {
     scripts: mpsc::UnboundedSender<Vec<Step>>,
     requests: mpsc::UnboundedReceiver<LlmRequest>,
 }
 
 impl Scenario {
-    /// Ajoute le scénario de la prochaine requête.
+    /// Adds the scenario of the next request.
     pub fn push(&self, script: Vec<Step>) {
-        // Le fournisseur a pu être arrêté avec le bot : rien à jouer.
+        // The provider may have stopped with the bot: nothing to play.
         let _ = self.scripts.send(script);
     }
 
-    /// Requêtes reçues depuis le dernier appel.
+    /// Requests received since the last call.
     pub fn received(&mut self) -> Vec<LlmRequest> {
         std::iter::from_fn(|| self.requests.try_recv().ok()).collect()
     }
 }
 
-/// Fournisseur qui joue les scénarios, un par requête, dans l'ordre ; une
-/// requête sans scénario échoue.
+/// Provider that plays scenarios, one per request, in order; a request
+/// without a scenario fails.
 pub struct ScriptedProvider {
-    // `stream` prend `&self` : la file des scénarios est sous verrou.
+    // `stream` takes `&self`: the scenario queue is behind a lock.
     scripts: Mutex<mpsc::UnboundedReceiver<Vec<Step>>>,
     requests: mpsc::UnboundedSender<LlmRequest>,
 }
 
 impl ScriptedProvider {
-    /// Fournisseur et son pilote.
+    /// Provider and its driver.
     pub fn new() -> (Self, Scenario) {
         let (scripts, script_queue) = mpsc::unbounded_channel();
         let (requests, received) = mpsc::unbounded_channel();
@@ -93,7 +93,7 @@ impl ScriptedProvider {
 
 impl LlmProvider for ScriptedProvider {
     fn stream(&self, request: LlmRequest) -> LlmStream {
-        // Le test a pu cesser d'écouter : la requête est jouée quand même.
+        // The test may have stopped listening: the request is played anyway.
         let _ = self.requests.send(request);
         let script = self
             .scripts

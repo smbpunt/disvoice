@@ -1,8 +1,8 @@
-//! Confirmation des actions destructives (F94) : suppression par
-//! `apply_config`, expulsion, bannissement. Le bot donne un code, un admin
-//! répond « confirmer CODE » dans le canal, et c'est ce module qui vérifie
-//! le code et son expiration, jamais le LLM. Logique pure : le hasard et
-//! l'heure sont passés en paramètre.
+//! Confirmation of destructive actions (F94): deletion through
+//! `apply_config`, kick, ban. The bot gives a code, an admin replies
+//! "confirmer CODE" in the channel, and this module checks the code and its
+//! expiry, never the LLM. Pure logic: randomness and time are passed as
+//! parameters.
 
 use std::time::{Duration, Instant};
 
@@ -11,27 +11,27 @@ use disvoice_protocol::{BanDuration, ConfigRevision, ConfigText, DeletionPolicy,
 
 use crate::config::ConfirmationDelay;
 
-/// Mot qui introduit une confirmation.
+/// Word that introduces a confirmation.
 pub const COMMAND: &str = "confirmer";
 
-/// Caractères des codes : sans 0/O ni 1/I/L, faciles à recopier.
+/// Code characters: no 0/O nor 1/I/L, easy to copy.
 const ALPHABET: &[u8; 31] = b"ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
-/// Longueur d'un code.
+/// Length of a code.
 pub const CODE_LENGTH: usize = 6;
 
-/// Actions en attente au plus ; au-delà, la plus ancienne est oubliée.
+/// Maximum pending actions; beyond that, the oldest is forgotten.
 const MAX_PENDING: usize = 8;
 
-/// Durée pendant laquelle un code expiré est encore reconnu comme tel.
+/// How long an expired code is still recognised as such.
 const EXPIRED_MEMORY: Duration = Duration::from_secs(3600);
 
-/// Code de confirmation.
+/// Confirmation code.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConfirmationCode(String);
 
 impl ConfirmationCode {
-    /// Code tiré de six octets aléatoires.
+    /// Code drawn from six random bytes.
     pub fn from_random(bytes: [u8; CODE_LENGTH]) -> Self {
         let code = bytes
             .into_iter()
@@ -40,31 +40,31 @@ impl ConfirmationCode {
         Self(code)
     }
 
-    /// Texte du code.
+    /// Text of the code.
     pub fn as_str(&self) -> &str {
         &self.0
     }
 }
 
-/// Action destructive demandée par le LLM, avant confirmation.
+/// Destructive action requested by the LLM, before confirmation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Destructive {
-    /// `apply_config` avec `allow_deletions` : son plan, calculé par le
-    /// serveur, est montré avant.
+    /// `apply_config` with `allow_deletions`: its plan, computed by the
+    /// server, is shown beforehand.
     Deletions {
-        /// Configuration voulue.
+        /// Wanted configuration.
         toml: ConfigText,
-        /// Révision lue.
+        /// Revision read.
         base_revision: ConfigRevision,
     },
-    /// Expulsion.
+    /// Kick.
     Kick(UserId),
-    /// Bannissement.
+    /// Ban.
     Ban(UserId, BanDuration),
 }
 
-/// L'appel demande-t-il une confirmation ? Les autres outils ne détruisent
-/// rien : sans `allow_deletions`, le serveur refuse toute suppression.
+/// Does the call need a confirmation? The other tools destroy nothing:
+/// without `allow_deletions`, the server refuses any deletion.
 pub fn destructive(call: &ToolCall) -> Option<Destructive> {
     match call {
         ToolCall::ApplyConfig {
@@ -87,16 +87,16 @@ pub fn destructive(call: &ToolCall) -> Option<Destructive> {
     }
 }
 
-/// Réponse d'un admin, vue par le bot.
+/// An admin's reply, as seen by the bot.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Answer {
-    /// Pas une confirmation : message ordinaire.
+    /// Not a confirmation: ordinary message.
     NotACommand,
-    /// Code valide : l'appel à exécuter.
+    /// Valid code: the call to execute.
     Confirmed(ToolCall),
-    /// Aucun code en attente de ce nom.
+    /// No pending code with that name.
     Unknown,
-    /// Code expiré : rien n'est fait.
+    /// Expired code: nothing is done.
     Expired,
 }
 
@@ -107,7 +107,7 @@ struct Pending {
     expires: Instant,
 }
 
-/// Actions en attente de confirmation.
+/// Actions awaiting confirmation.
 #[derive(Debug)]
 pub struct Confirmations {
     delay: ConfirmationDelay,
@@ -115,7 +115,7 @@ pub struct Confirmations {
 }
 
 impl Confirmations {
-    /// Aucune action en attente.
+    /// No pending action.
     pub fn new(delay: ConfirmationDelay) -> Self {
         Self {
             delay,
@@ -123,12 +123,12 @@ impl Confirmations {
         }
     }
 
-    /// Validité d'un code.
+    /// Validity of a code.
     pub fn delay(&self) -> Duration {
         self.delay.get()
     }
 
-    /// Met `call` en attente sous `code`, valable à partir de `now`.
+    /// Puts `call` on hold under `code`, valid from `now`.
     pub fn propose(&mut self, code: ConfirmationCode, call: ToolCall, now: Instant) {
         self.pending.retain(|pending| {
             pending.code != code && now.saturating_duration_since(pending.expires) < EXPIRED_MEMORY
@@ -143,8 +143,8 @@ impl Confirmations {
         });
     }
 
-    /// Lit un message d'admin : une confirmation consomme son code, qu'il
-    /// soit valide ou expiré.
+    /// Reads an admin message: a confirmation consumes its code, whether
+    /// valid or expired.
     pub fn answer(&mut self, text: &str, now: Instant) -> Answer {
         let Some(code) = parse_command(text) else {
             return Answer::NotACommand;
@@ -165,8 +165,8 @@ impl Confirmations {
     }
 }
 
-/// Code d'un message « confirmer CODE » (casse indifférente), en
-/// majuscules.
+/// Code of a "confirmer CODE" message (case-insensitive), in
+/// uppercase.
 fn parse_command(text: &str) -> Option<String> {
     let mut words = text.split_whitespace();
     let command = words.next()?;
@@ -177,7 +177,7 @@ fn parse_command(text: &str) -> Option<String> {
     Some(code.to_ascii_uppercase())
 }
 
-/// Texte posté dans le canal pour demander la confirmation.
+/// Text posted in the channel to ask for confirmation.
 pub fn prompt(action: &str, code: &ConfirmationCode, delay: Duration) -> String {
     let minutes = delay.as_secs().div_ceil(60);
     format!(
@@ -245,7 +245,7 @@ mod tests {
         assert_eq!(
             confirmations.answer(&again, now),
             Answer::Unknown,
-            "usage unique"
+            "single use"
         );
     }
 

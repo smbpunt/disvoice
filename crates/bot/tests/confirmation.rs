@@ -1,7 +1,7 @@
-//! Confirmation par code contre un vrai serveur (F94) : suppression non
-//! faite sans confirmation puis faite après, expulsion et bannissement
-//! confirmés, code faux ou expiré. C'est le code du bot qui vérifie, le
-//! LLM n'apprend jamais le code.
+//! Code confirmation against a real server (F94): deletion not done
+//! without confirmation then done after, kick and ban confirmed, wrong or
+//! expired code. The bot's code does the checking, the LLM never learns
+//! the code.
 
 mod support;
 
@@ -16,7 +16,7 @@ use support::{Bench, codes_in, connect_as, limits, wait_for};
 
 const LONG: Duration = Duration::from_secs(300);
 
-/// TOML voulu : la configuration du banc sans le canal `jeux`.
+/// Wanted TOML: the bench configuration without the `jeux` channel.
 fn without_games(bench: &Bench) -> String {
     format!(
         "config_version = 2\nname = \"Test\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n\
@@ -30,7 +30,7 @@ fn without_games(bench: &Bench) -> String {
     )
 }
 
-/// Texte final du message du bot qui demande une confirmation.
+/// Final text of the bot message that asks for a confirmation.
 async fn confirmation_prompt(bench: &mut Bench, codes: usize) -> String {
     let seen = bench
         .bot_until(|text| codes_in(text).len() == codes && text.contains("attends"))
@@ -38,7 +38,7 @@ async fn confirmation_prompt(bench: &mut Bench, codes: usize) -> String {
     seen.last().unwrap().1.body.as_str().to_owned()
 }
 
-/// Résultats d'outils de la dernière requête reçue.
+/// Tool results of the last request received.
 fn tool_results(messages: &[LlmMessage]) -> String {
     match messages.last() {
         Some(LlmMessage::ToolResults(results)) => results
@@ -46,12 +46,12 @@ fn tool_results(messages: &[LlmMessage]) -> String {
             .map(|result| result.content.clone())
             .collect::<Vec<_>>()
             .join("\n"),
-        other => panic!("résultats d'outils attendus : {other:?}"),
+        other => panic!("tool results expected: {other:?}"),
     }
 }
 
-/// La suppression n'est faite qu'après « confirmer CODE » d'un admin ; le
-/// plan, calculé par le serveur, est posté en clair.
+/// The deletion is done only after an admin's "confirmer CODE"; the plan,
+/// computed by the server, is posted in the clear.
 #[tokio::test]
 async fn deletion_is_applied_only_after_confirmation() {
     let (provider, mut scenario) = ScriptedProvider::new();
@@ -73,18 +73,18 @@ async fn deletion_is_applied_only_after_confirmation() {
     bench.say(bench.bot_channel, "supprime #jeux").await;
 
     let prompt = confirmation_prompt(&mut bench, 1).await;
-    assert!(prompt.contains("jeux"), "plan en clair : {prompt}");
+    assert!(prompt.contains("jeux"), "plan in the clear: {prompt}");
     let code = codes_in(&prompt).remove(0);
     let config = bench.admin.get_config().await.unwrap();
     assert!(
         config.toml.as_str().contains("\"jeux\""),
-        "rien n'est supprimé avant"
+        "nothing is deleted before"
     );
     let requests = scenario.received();
     assert_eq!(requests.len(), 2);
     let results = tool_results(&requests[1].messages);
     assert!(results.contains("NON exécutée"), "{results}");
-    assert!(!results.contains(&code), "le LLM n'apprend pas le code");
+    assert!(!results.contains(&code), "the LLM does not learn the code");
 
     bench
         .say(bench.bot_channel, &format!("confirmer {code}"))
@@ -102,7 +102,7 @@ async fn deletion_is_applied_only_after_confirmation() {
         .await;
     assert!(
         scenario.received().is_empty(),
-        "la confirmation ne passe pas par le LLM"
+        "the confirmation does not go through the LLM"
     );
     bench.stop().await;
 }
@@ -122,8 +122,8 @@ async fn disconnection(connection: &mut Connection) -> DisconnectReason {
     .await
 }
 
-/// Expulsion et bannissement, demandés ensemble : deux codes, chaque
-/// action faite à sa confirmation.
+/// Kick and ban, requested together: two codes, each action done at its
+/// confirmation.
 #[tokio::test]
 async fn kick_and_ban_are_done_once_confirmed() {
     let (provider, scenario) = ScriptedProvider::new();
@@ -168,7 +168,7 @@ async fn kick_and_ban_are_done_once_confirmed() {
     bench.stop().await;
 }
 
-/// Un code faux ou expiré ne fait rien, et le bot le dit.
+/// A wrong or expired code does nothing, and the bot says so.
 #[tokio::test]
 async fn wrong_or_expired_code_does_nothing() {
     let (provider, mut scenario) = ScriptedProvider::new();
@@ -197,7 +197,7 @@ async fn wrong_or_expired_code_does_nothing() {
         .await;
     bench.bot_until(|text| text.contains("expiré")).await;
 
-    // Bob est toujours là : son message arrive chez l'admin.
+    // Bob is still there: his message reaches the admin.
     let body = MessageBody::new("toujours là").unwrap();
     let public = bench.public_channel;
     bob.send(ClientMessage::SendMessage {
@@ -217,7 +217,7 @@ async fn wrong_or_expired_code_does_nothing() {
     assert_eq!(
         scenario.received().len(),
         2,
-        "les confirmations ne passent pas par le LLM"
+        "the confirmations do not go through the LLM"
     );
     bench.stop().await;
 }

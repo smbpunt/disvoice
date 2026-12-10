@@ -1,7 +1,7 @@
-//! `disvoice-bot init` (F91) : identité dédiée dans le dossier du bot,
-//! distincte de celle du client et du MCP, épinglage du certificat à la
-//! première connexion, puis la clé publique et la ligne `admins` à ajouter
-//! côté serveur.
+//! `disvoice-bot init` (F91): dedicated identity in the bot folder,
+//! distinct from the client's and the MCP's, certificate pinning on the
+//! first connection, then the public key and the `admins` line to add
+//! on the server side.
 
 use std::path::Path;
 
@@ -12,14 +12,14 @@ use disvoice_client_core::{
 };
 use disvoice_protocol::{PublicKey, Role};
 
-/// Ce que la connexion d'essai a appris.
+/// What the trial connection learned.
 struct Pinned {
     fingerprint: Fingerprint,
     role: Role,
 }
 
-/// Crée (ou relit) l'identité, se connecte une fois pour épingler le
-/// certificat, et affiche ce qu'il faut déclarer côté serveur.
+/// Creates (or reloads) the identity, connects once to pin the
+/// certificate, and prints what must be declared on the server side.
 pub fn init(dir: &Path, request: &ConnectRequest) -> anyhow::Result<()> {
     std::fs::create_dir_all(dir).with_context(|| format!("création de {}", dir.display()))?;
     let (identity, origin) = Identity::load_or_create(dir)
@@ -35,7 +35,7 @@ pub fn init(dir: &Path, request: &ConnectRequest) -> anyhow::Result<()> {
             role: connection.welcome().role,
         };
         if let Err(error) = connection.close().await {
-            tracing::debug!("fermeture de la connexion d'essai : {error}");
+            tracing::debug!("closing the trial connection: {error}");
         }
         anyhow::Ok(pinned)
     })?;
@@ -43,7 +43,7 @@ pub fn init(dir: &Path, request: &ConnectRequest) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Identité et certificat épinglé par `init` ; refus clair sinon.
+/// Identity and certificate pinned by `init`; clear refusal otherwise.
 pub fn load(dir: &Path, request: &ConnectRequest) -> anyhow::Result<(Identity, KnownServers)> {
     if !dir.join(IDENTITY_FILE).exists() {
         anyhow::bail!(
@@ -86,7 +86,7 @@ fn explain(error: ConnectError, request: &ConnectRequest) -> anyhow::Error {
     anyhow::Error::new(error).context(hint)
 }
 
-/// Résultat de `init`, pour l'humain qui le lance.
+/// Result of `init`, for the human who runs it.
 fn report(
     dir: &Path,
     origin: IdentityOrigin,

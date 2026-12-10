@@ -1,35 +1,35 @@
-//! Réponse affichée au fil de l'eau (F97) : le texte reçu du LLM est
-//! découpé en messages de 2 000 caractères au plus, et l'affichage n'est
-//! mis à jour qu'une fois par seconde au plus. Logique pure : le module dit
-//! quoi poster ou modifier, l'heure est passée en paramètre.
+//! Reply displayed as it streams (F97): the text received from the LLM is
+//! split into messages of at most 2,000 characters, and the display is
+//! updated at most once per second. Pure logic: the module says what to
+//! post or edit, the time is passed as a parameter.
 
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::MAX_MESSAGE_CHARS;
 
-/// Écart minimal entre deux mises à jour de l'affichage.
+/// Minimum gap between two display updates.
 pub const UPDATE_INTERVAL: Duration = Duration::from_secs(1);
 
-/// Ce qu'il faut faire dans le canal.
+/// What to do in the channel.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReplyAction {
-    /// Poster un nouveau message (morceau `index` de la réponse).
+    /// Post a new message (piece `index` of the reply).
     Post {
-        /// Rang du morceau.
+        /// Rank of the piece.
         index: usize,
-        /// Texte.
+        /// Text.
         text: String,
     },
-    /// Modifier le message déjà posté pour le morceau `index`.
+    /// Edit the message already posted for piece `index`.
     Edit {
-        /// Rang du morceau.
+        /// Rank of the piece.
         index: usize,
-        /// Nouveau texte.
+        /// New text.
         text: String,
     },
 }
 
-/// Réponse en cours.
+/// Reply in progress.
 #[derive(Debug, Default)]
 pub struct Reply {
     text: String,
@@ -38,8 +38,8 @@ pub struct Reply {
 }
 
 impl Reply {
-    /// Ajoute du texte ; les caractères de contrôle (hors saut de ligne et
-    /// tabulation) sont retirés, un message de chat ne les accepte pas.
+    /// Appends text; control characters (except newline and tab) are
+    /// removed, a chat message does not accept them.
     pub fn push(&mut self, delta: &str) {
         self.text.extend(
             delta
@@ -48,7 +48,7 @@ impl Reply {
         );
     }
 
-    /// Ajoute un paragraphe (avis du bot, erreur expliquée).
+    /// Appends a paragraph (bot notice, explained error).
     pub fn push_paragraph(&mut self, paragraph: &str) {
         if !self.text.trim().is_empty() {
             self.push("\n\n");
@@ -56,13 +56,13 @@ impl Reply {
         self.push(paragraph);
     }
 
-    /// Rien n'a été écrit ?
+    /// Has nothing been written?
     pub fn is_blank(&self) -> bool {
         self.text.trim().is_empty()
     }
 
-    /// Attente avant la prochaine mise à jour possible ; `None` si
-    /// l'affichage est à jour.
+    /// Wait before the next possible update; `None` if the display is
+    /// up to date.
     pub fn wait(&self, now: Instant) -> Option<Duration> {
         if split(&self.text) == self.shown {
             return None;
@@ -73,8 +73,8 @@ impl Reply {
         })
     }
 
-    /// Mises à jour à faire maintenant : aucune si l'affichage est à jour
-    /// ou si la dernière date de moins d'une seconde.
+    /// Updates to make now: none if the display is up to date or if the
+    /// last one is less than a second old.
     pub fn due(&mut self, now: Instant) -> Vec<ReplyAction> {
         if self.wait(now) != Some(Duration::ZERO) {
             return Vec::new();
@@ -100,9 +100,9 @@ impl Reply {
     }
 }
 
-/// Découpe un texte en morceaux non vides de 2 000 caractères au plus,
-/// de préférence à un saut de ligne, sinon à une espace. Une coupure, une
-/// fois le morceau plein, ne bouge plus quand le texte s'allonge.
+/// Splits a text into non-empty pieces of at most 2,000 characters,
+/// preferably at a newline, otherwise at a space. Once a piece is full,
+/// its cut no longer moves as the text grows.
 pub fn split(text: &str) -> Vec<String> {
     let mut pieces = Vec::new();
     let mut rest = text.trim_start();
@@ -138,8 +138,8 @@ mod tests {
         start + Duration::from_millis(millis)
     }
 
-    /// Premier texte posté tout de suite, puis au plus une mise à jour par
-    /// seconde, jusqu'au texte final.
+    /// First text posted right away, then at most one update per
+    /// second, up to the final text.
     #[test]
     fn updates_are_at_most_one_per_second() {
         let start = Instant::now();
@@ -164,11 +164,11 @@ mod tests {
                 text: "Bonjour !".into()
             }]
         );
-        assert_eq!(reply.wait(at(start, 1500)), None, "à jour");
+        assert_eq!(reply.wait(at(start, 1500)), None, "up to date");
     }
 
-    /// Au-delà de 2 000 caractères, la réponse continue dans un nouveau
-    /// message ; le premier est figé à une fin de ligne.
+    /// Beyond 2,000 characters, the reply continues in a new message;
+    /// the first one is frozen at a line end.
     #[test]
     fn long_reply_continues_in_a_new_message() {
         let start = Instant::now();
@@ -202,11 +202,11 @@ mod tests {
                 .iter()
                 .all(|piece| piece.chars().count() <= MAX_MESSAGE_CHARS)
         );
-        assert_eq!(pieces.concat(), text, "coupure franche sans espace");
+        assert_eq!(pieces.concat(), text, "hard cut without a space");
         assert!(split("  \n \n").is_empty());
         let words = "mot ".repeat(600);
         let pieces = split(&words);
-        assert!(pieces[0].ends_with("mot"), "coupé à une espace");
+        assert!(pieces[0].ends_with("mot"), "cut at a space");
     }
 
     #[test]

@@ -1,6 +1,6 @@
-//! Contexte de conversation (F96) : les derniers messages du canal, dans
-//! la limite de la taille réglée. Seuls les messages d'admins et du bot y
-//! entrent : le type [`Speaker`] n'a pas d'autre cas. Logique pure.
+//! Conversation context (F96): the last channel messages, within the
+//! configured size limit. Only admin and bot messages enter it: the
+//! [`Speaker`] type has no other case. Pure logic.
 
 use std::collections::VecDeque;
 
@@ -9,12 +9,12 @@ use disvoice_protocol::MessageId;
 use crate::config::ContextLimits;
 use crate::llm::{AssistantTurn, LlmMessage};
 
-/// Auteur d'un message retenu.
+/// Author of a retained message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Speaker {
-    /// Un admin, par son pseudo.
+    /// An admin, by nickname.
     Admin(String),
-    /// Le bot lui-même.
+    /// The bot itself.
     Bot,
 }
 
@@ -25,7 +25,7 @@ struct Entry {
     text: String,
 }
 
-/// Messages retenus, du plus ancien au plus récent.
+/// Retained messages, oldest to newest.
 #[derive(Debug)]
 pub struct Conversation {
     limits: ContextLimits,
@@ -33,7 +33,7 @@ pub struct Conversation {
 }
 
 impl Conversation {
-    /// Conversation vide.
+    /// Empty conversation.
     pub fn new(limits: ContextLimits) -> Self {
         Self {
             limits,
@@ -41,8 +41,8 @@ impl Conversation {
         }
     }
 
-    /// Retient un message d'un admin ou du bot ; les plus anciens au-delà
-    /// de la limite sont oubliés.
+    /// Retains an admin or bot message; the oldest ones beyond the limit
+    /// are forgotten.
     pub fn record(&mut self, id: MessageId, speaker: Speaker, text: &str) {
         self.entries.push_back(Entry {
             id,
@@ -54,22 +54,22 @@ impl Conversation {
         }
     }
 
-    /// Un message retenu a été modifié ; un message inconnu est ignoré.
+    /// A retained message was edited; an unknown message is ignored.
     pub fn edited(&mut self, id: MessageId, text: &str) {
         if let Some(entry) = self.entries.iter_mut().find(|entry| entry.id == id) {
             entry.text = text.to_owned();
         }
     }
 
-    /// Un message a été supprimé.
+    /// A message was deleted.
     pub fn deleted(&mut self, id: MessageId) {
         self.entries.retain(|entry| entry.id != id);
     }
 
-    /// Contexte pour le LLM : les messages les plus récents qui tiennent
-    /// dans la limite de caractères, du premier au dernier message d'admin
-    /// (un fournisseur refuse une conversation qui finit par sa propre
-    /// réponse), les messages consécutifs d'un même côté réunis.
+    /// Context for the LLM: the most recent messages that fit in the
+    /// character limit, from the first to the last admin message (a
+    /// provider refuses a conversation that ends with its own reply),
+    /// with consecutive messages from the same side merged.
     pub fn context(&self) -> Vec<LlmMessage> {
         let mut budget = self.limits.chars();
         let mut kept = Vec::new();
@@ -95,7 +95,7 @@ impl Conversation {
     }
 }
 
-/// Texte d'un message tel que le LLM le voit : pseudo en tête pour un admin.
+/// Text of a message as the LLM sees it: nickname first for an admin.
 fn render(entry: &Entry) -> String {
     match &entry.speaker {
         Speaker::Admin(nickname) => format!("{nickname} : {}", entry.text),
@@ -142,7 +142,7 @@ mod tests {
     fn bot_text(message: &LlmMessage) -> &str {
         match message {
             LlmMessage::Assistant(turn) => &turn.text,
-            other => panic!("réponse du bot attendue : {other:?}"),
+            other => panic!("bot reply expected: {other:?}"),
         }
     }
 
@@ -156,7 +156,11 @@ mod tests {
         conversation.record(id(5), admin("alice"), "merci");
         conversation.record(id(6), Speaker::Bot, "De rien.");
         let context = conversation.context();
-        assert_eq!(context.len(), 3, "ni début ni fin par le bot : {context:?}");
+        assert_eq!(
+            context.len(),
+            3,
+            "neither starts nor ends with the bot: {context:?}"
+        );
         assert_eq!(
             context[0],
             LlmMessage::User("alice : crée #jeux\nbob : et #musique".into())
@@ -184,7 +188,7 @@ mod tests {
         let LlmMessage::User(text) = &context[0] else {
             panic!("{context:?}");
         };
-        assert!(text.starts_with("a : y"), "le plus ancien est oublié");
+        assert!(text.starts_with("a : y"), "the oldest is forgotten");
     }
 
     #[test]
@@ -198,6 +202,6 @@ mod tests {
         assert_eq!(bot_text(&conversation.context()[1]), "réponse complète");
         conversation.deleted(id(1));
         conversation.deleted(id(3));
-        assert!(conversation.context().is_empty(), "plus de message d'admin");
+        assert!(conversation.context().is_empty(), "no admin message left");
     }
 }

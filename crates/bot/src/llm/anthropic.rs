@@ -1,6 +1,6 @@
-//! API Messages d'Anthropic (`POST /v1/messages`, `stream: true`) : corps
-//! de la requête et décodage du flux (blocs `text`, `tool_use`, réflexion),
-//! en fonctions pures ; l'envoi passe par [`super::http`].
+//! Anthropic Messages API (`POST /v1/messages`, `stream: true`): request
+//! body and stream decoding (`text`, `tool_use`, thinking blocks), as pure
+//! functions; sending goes through [`super::http`].
 
 use std::collections::BTreeMap;
 
@@ -13,17 +13,17 @@ use super::{
 };
 use crate::errors::LlmError;
 
-/// Version de l'API envoyée dans `anthropic-version`.
+/// API version sent in `anthropic-version`.
 pub const API_VERSION: &str = "2026-10-21";
 
-/// Fournisseur Anthropic (URL de base `https://api.anthropic.com`).
+/// Anthropic provider (base URL `https://api.anthropic.com`).
 pub struct AnthropicProvider {
     settings: ProviderSettings,
     client: reqwest::Client,
 }
 
 impl AnthropicProvider {
-    /// Prépare le client HTTP.
+    /// Prepares the HTTP client.
     pub fn new(settings: ProviderSettings) -> Result<Self, LlmError> {
         Ok(Self {
             client: http::client()?,
@@ -58,7 +58,7 @@ impl LlmProvider for AnthropicProvider {
     }
 }
 
-/// Corps JSON de la requête.
+/// JSON body of the request.
 pub(crate) fn body(request: &LlmRequest, model: &str, max_tokens: u32) -> Value {
     let tools: Vec<Value> = request
         .tools
@@ -103,8 +103,8 @@ fn message(message: &LlmMessage) -> Value {
     }
 }
 
-/// Contenu d'une réponse renvoyée : les blocs reçus tels quels (réflexion
-/// signée comprise), sinon reconstruits.
+/// Content of a reply sent back: the blocks received as is (signed
+/// thinking included), otherwise rebuilt.
 fn content(turn: &AssistantTurn) -> Value {
     if let Some(replay) = &turn.replay {
         return replay.clone();
@@ -124,8 +124,8 @@ fn content(turn: &AssistantTurn) -> Value {
     Value::Array(blocks)
 }
 
-/// Décodeur du flux : reconstruit chaque bloc de contenu pour pouvoir le
-/// renvoyer tel quel.
+/// Stream decoder: rebuilds each content block so it can be sent back
+/// as is.
 #[derive(Debug, Default)]
 pub(crate) struct Decoder {
     blocks: BTreeMap<u64, Value>,
@@ -169,7 +169,7 @@ impl StreamDecoder for Decoder {
                     message,
                 ))]
             }
-            // `message_start`, `ping` et types à venir.
+            // `message_start`, `ping` and future types.
             _ => Vec::new(),
         }
     }
@@ -207,7 +207,7 @@ impl Decoder {
                 "signature",
                 delta["signature"].as_str().unwrap_or_default(),
             ),
-            // Citations et autres : rien à afficher.
+            // Citations and others: nothing to display.
             _ => {}
         }
         Vec::new()
@@ -221,8 +221,8 @@ impl Decoder {
             return Vec::new();
         }
         let raw = self.partial_json.remove(&index).unwrap_or_default();
-        // Arguments illisibles : passés tels quels, l'outil les refusera
-        // et le dira au modèle.
+        // Unreadable arguments: passed as is, the tool will refuse them
+        // and tell the model.
         let arguments = match raw.trim() {
             "" => Value::Object(Map::new()),
             text => serde_json::from_str(text).unwrap_or(Value::String(raw.clone())),

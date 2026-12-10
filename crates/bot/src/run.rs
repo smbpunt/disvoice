@@ -1,9 +1,9 @@
-//! Boucle du bot autour du [`ServerManager`] : chaque événement passe
-//! d'abord par le filtre du canal et du rôle (F92), puis met à jour la
-//! conversation, traite une confirmation ou demande un tour du LLM.
+//! Bot loop around the [`ServerManager`]: each event first goes through
+//! the channel and role filter (F92), then updates the conversation,
+//! handles a confirmation or requests an LLM turn.
 //!
-//! Le bot ne décide d'aucun droit : le rôle des auteurs vient du serveur,
-//! et chaque outil est autorisé ou refusé par le serveur.
+//! The bot decides no right: the authors' role comes from the server,
+//! and each tool is allowed or refused by the server.
 
 use std::future::Future;
 use std::sync::Arc;
@@ -24,36 +24,36 @@ use crate::limiter::RequestLimiter;
 use crate::llm::LlmProvider;
 use crate::session::Session;
 
-/// De quoi lancer le bot.
+/// What is needed to start the bot.
 pub struct BotSetup {
-    /// Identité dédiée du bot.
+    /// Dedicated identity of the bot.
     pub identity: Identity,
-    /// Certificats épinglés.
+    /// Pinned certificates.
     pub known: KnownServers,
-    /// Serveur, pseudo, mot de passe.
+    /// Server, nickname, password.
     pub request: ConnectRequest,
-    /// Seul canal lu.
+    /// Only channel read.
     pub channel: ChannelId,
-    /// Garde-fous.
+    /// Guardrails.
     pub limits: Limits,
-    /// Clé API, pour la masquer dans les messages d'erreur.
+    /// API key, to mask it in error messages.
     pub api_key: Option<ApiKey>,
 }
 
-/// Le canal du bot peut-il être servi ?
+/// Can the bot's channel be served?
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Gate {
-    /// Pas encore connecté.
+    /// Not connected yet.
     Waiting,
-    /// Canal visible et réservé aux admins.
+    /// Channel visible and reserved to admins.
     Ready,
-    /// Canal ouvert à tous : le bot refuse de servir.
+    /// Channel open to everyone: the bot refuses to serve.
     NotReserved,
-    /// Canal introuvable (supprimé, ou bot non admin qui ne le voit pas).
+    /// Channel not found (deleted, or non-admin bot that cannot see it).
     Missing,
 }
 
-/// État du canal vu dans l'état du serveur.
+/// Channel state as seen in the server state.
 pub(crate) fn gate(state: &ServerState, channel: ChannelId) -> Gate {
     match state.channel_audience(channel) {
         Some(ChannelAudience::Admins) => Gate::Ready,
@@ -62,23 +62,23 @@ pub(crate) fn gate(state: &ServerState, channel: ChannelId) -> Gate {
     }
 }
 
-/// Ce qu'est un message reçu, pour le bot.
+/// What a received message is, for the bot.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Incoming {
-    /// Autre canal : jamais lu.
+    /// Other channel: never read.
     OtherChannel,
-    /// Canal non servi (pas réservé aux admins, introuvable).
+    /// Channel not served (not reserved to admins, not found).
     ChannelClosed,
-    /// Auteur qui n'est pas admin d'après le serveur.
+    /// Author who is not admin according to the server.
     NotAdmin,
-    /// Message du bot lui-même.
+    /// Message from the bot itself.
     FromBot,
-    /// Message d'un admin, avec son pseudo.
+    /// Message from an admin, with their nickname.
     FromAdmin(String),
 }
 
-/// Filtre du canal et du rôle : passe avant tout le reste. `author_role`
-/// est le rôle annoncé par le serveur (`None` : auteur inconnu).
+/// Channel and role filter: runs before everything else. `author_role`
+/// is the role announced by the server (`None`: unknown author).
 pub(crate) fn classify(
     message: &ChatMessage,
     channel: ChannelId,
@@ -102,7 +102,7 @@ pub(crate) fn classify(
     }
 }
 
-/// Le bot : sa connexion, son fournisseur et sa mémoire.
+/// The bot: its connection, its provider and its memory.
 pub(crate) struct Bot<P> {
     pub(crate) session: Session,
     pub(crate) provider: P,
@@ -115,8 +115,8 @@ pub(crate) struct Bot<P> {
     pub(crate) turn_wanted: bool,
 }
 
-/// Lance le bot jusqu'à `shutdown`, ou jusqu'à ce que le serveur arrête
-/// la connexion pour de bon (expulsion, bannissement…).
+/// Runs the bot until `shutdown`, or until the server stops the
+/// connection for good (kick, ban...).
 pub async fn run<P: LlmProvider>(
     setup: BotSetup,
     provider: P,
@@ -124,7 +124,7 @@ pub async fn run<P: LlmProvider>(
 ) -> anyhow::Result<()> {
     let key = setup.identity.public_key();
     let options = ManagerOptions::default();
-    // Le bot ne rejoint jamais le vocal : les trames sont ignorées.
+    // The bot never joins voice: frames are ignored.
     let (mut manager, _voice) = ServerManager::new(Arc::new(setup.identity), setup.known, options);
     let server = manager
         .add_server(setup.request)
@@ -157,8 +157,8 @@ impl<P: LlmProvider> Bot<P> {
                 return Ok(());
             };
             self.handle(event).await?;
-            // Un tour lit le serveur pendant qu'il attend le LLM : ce qu'il
-            // a gardé passe ensuite par le même filtre.
+            // A turn reads the server while it waits for the LLM: what it
+            // kept then goes through the same filter.
             while let Some(event) = self.session.stashed() {
                 self.handle(event).await?;
             }
@@ -176,7 +176,7 @@ impl<P: LlmProvider> Bot<P> {
             ServerEventKind::Status(ConnectionStatus::Stopped(reason)) => {
                 anyhow::bail!("connexion au serveur arrêtée : {reason:?}")
             }
-            ServerEventKind::Status(status) => tracing::info!("connexion au serveur : {status:?}"),
+            ServerEventKind::Status(status) => tracing::info!("server connection: {status:?}"),
             ServerEventKind::Synchronized => self.refresh_gate().await,
             ServerEventKind::Voice(_) => {}
             ServerEventKind::Message(message) => self.on_message(message).await,
@@ -219,8 +219,8 @@ impl<P: LlmProvider> Bot<P> {
             | ServerMessage::VoiceTrack { .. }
             | ServerMessage::SpeakingChanged { .. }
             | ServerMessage::History { .. }
-            // Le bot ne lit que les messages, en texte brut : réactions,
-            // épingles et recherche ne le concernent pas.
+            // The bot reads only messages, as plain text: reactions,
+            // pins and search do not concern it.
             | ServerMessage::ReactionChanged { .. }
             | ServerMessage::ReactionCleared { .. }
             | ServerMessage::Reactors { .. }
@@ -253,7 +253,10 @@ impl<P: LlmProvider> Bot<P> {
         match incoming {
             Incoming::OtherChannel | Incoming::ChannelClosed => {}
             Incoming::NotAdmin => {
-                tracing::info!("message de {} ignoré : pas admin", message.author_nickname)
+                tracing::info!(
+                    "message from {} ignored: not admin",
+                    message.author_nickname
+                )
             }
             Incoming::FromBot => self.conversation.record(message.id, Speaker::Bot, text),
             Incoming::FromAdmin(nickname) => {
@@ -264,8 +267,8 @@ impl<P: LlmProvider> Bot<P> {
         }
     }
 
-    /// Message d'un admin : une confirmation est traitée par le code du
-    /// bot, sans le LLM ; tout autre message demande un tour.
+    /// Admin message: a confirmation is handled by the bot's code, without
+    /// the LLM; any other message requests a turn.
     async fn on_admin(&mut self, text: &str) {
         match self.confirmations.answer(text, Instant::now()) {
             Answer::NotACommand => self.turn_wanted = true,
@@ -290,7 +293,7 @@ impl<P: LlmProvider> Bot<P> {
         }
     }
 
-    /// Relit l'état du canal et explique tout changement.
+    /// Rereads the channel state and explains any change.
     async fn refresh_gate(&mut self) {
         let Some(state) = self.session.state() else {
             return;
@@ -303,15 +306,15 @@ impl<P: LlmProvider> Bot<P> {
         let channel = self.channel;
         match gate {
             Gate::Waiting => {}
-            Gate::Ready => tracing::info!("canal {channel} réservé aux admins : le bot répond"),
+            Gate::Ready => tracing::info!("channel {channel} reserved to admins: the bot answers"),
             Gate::Missing => tracing::error!(
-                "canal {channel} introuvable : vérifier server.channel_id, et que la clé du bot \
-                 est déclarée admin (un canal réservé est invisible aux membres)"
+                "channel {channel} not found: check server.channel_id, and that the bot's key \
+                 is declared admin (a reserved channel is invisible to members)"
             ),
             Gate::NotReserved => {
                 tracing::error!(
-                    "canal {channel} ouvert à tous : le bot refuse de servir tant qu'il n'est \
-                     pas réservé aux admins"
+                    "channel {channel} open to everyone: the bot refuses to serve until it is \
+                     reserved to admins"
                 );
                 self.session
                     .post(

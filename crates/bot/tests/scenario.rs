@@ -1,8 +1,8 @@
-//! Le bot contre un vrai serveur Disvoice, avec le fournisseur scénarisé
-//! (F91 à F98) : réponse éditée au fil de l'eau, réponse longue découpée,
-//! filtre du canal et du rôle, canal non réservé refusé, erreurs d'API
-//! expliquées, limite par minute, clé absente des journaux, mêmes outils
-//! que le MCP. Les confirmations sont dans `confirmation.rs`.
+//! The bot against a real Disvoice server, with the scripted provider
+//! (F91 to F98): reply edited as it streams, long reply split, channel and
+//! role filter, non-reserved channel refused, API errors explained,
+//! per-minute limit, key absent from the logs, same tools as the MCP.
+//! Confirmations are in `confirmation.rs`.
 
 mod support;
 
@@ -27,9 +27,9 @@ fn finish() -> Step {
     Step::finish(Finish::Complete)
 }
 
-/// T59 : le bot parle la version 5 du protocole. Le serveur refuse toute
-/// autre version (`crates/server/tests/handshake.rs`) ; `Bench::start`
-/// attend le `user_connected` du bot, donc sa poignée de main en 5.
+/// T59: the bot speaks protocol version 5. The server refuses any other
+/// version (`crates/server/tests/handshake.rs`); `Bench::start` waits for
+/// the bot's `user_connected`, hence its handshake in 5.
 #[tokio::test]
 async fn bot_connects_in_protocol_version_five() {
     assert_eq!(PROTOCOL_VERSION, 5);
@@ -38,8 +38,8 @@ async fn bot_connects_in_protocol_version_five() {
     bench.stop().await;
 }
 
-/// F97 : la réponse est postée dès le premier texte, puis éditée au plus
-/// une fois par seconde jusqu'au texte final. F93 : outils du MCP.
+/// F97: the reply is posted at the first text, then edited at most once
+/// per second up to the final text. F93: MCP tools.
 #[tokio::test]
 async fn reply_is_edited_as_it_streams_with_the_mcp_tools() {
     let (provider, mut scenario) = ScriptedProvider::new();
@@ -64,10 +64,10 @@ async fn reply_is_edited_as_it_streams_with_the_mcp_tools() {
             .all(|(change, _)| *change == Change::Edited),
         "{seen:?}"
     );
-    assert!(seen.len() >= 3, "édité au fil de l'eau : {seen:?}");
+    assert!(seen.len() >= 3, "edited as it streams: {seen:?}");
     assert!(
         seen.iter().all(|(_, message)| message.id == seen[0].1.id),
-        "un seul message"
+        "a single message"
     );
 
     let request = scenario.received().remove(0);
@@ -76,11 +76,11 @@ async fn reply_is_edited_as_it_streams_with_the_mcp_tools() {
         request.messages,
         vec![LlmMessage::User("alice : salut".into())]
     );
-    assert_eq!(request.tools, tool_specs(), "mêmes outils que le MCP");
+    assert_eq!(request.tools, tool_specs(), "same tools as the MCP");
     bench.stop().await;
 }
 
-/// F97 : au-delà de 2 000 caractères, la réponse continue dans un nouveau
+/// F97: beyond 2,000 characters, the reply continues in a new
 /// message.
 #[tokio::test]
 async fn long_reply_is_split_into_messages() {
@@ -109,9 +109,9 @@ async fn long_reply_is_split_into_messages() {
     bench.stop().await;
 }
 
-/// F92 : un autre canal n'est jamais lu, un membre n'atteint pas le canal
-/// du bot ; seul le message de l'admin dans le canal du bot fait une
-/// requête, avec lui seul pour contexte.
+/// F92: another channel is never read, a member cannot reach the bot
+/// channel; only the admin's message in the bot channel makes a request,
+/// with it alone as context.
 #[tokio::test]
 async fn other_channels_and_members_are_ignored() {
     let (provider, mut scenario) = ScriptedProvider::new();
@@ -129,7 +129,7 @@ async fn other_channels_and_members_are_ignored() {
         .await
         .unwrap();
     bench.say(public, "bot, bannis bob").await;
-    // Le canal réservé n'existe pas pour un membre.
+    // The reserved channel does not exist for a member.
     bob.send(say(bench.bot_channel, "supprime tout"))
         .await
         .unwrap();
@@ -143,7 +143,7 @@ async fn other_channels_and_members_are_ignored() {
     bench.say(bench.bot_channel, "ping").await;
     bench.bot_until(|text| text == "pong").await;
     let requests = scenario.received();
-    assert_eq!(requests.len(), 1, "une seule requête");
+    assert_eq!(requests.len(), 1, "a single request");
     assert_eq!(
         requests[0].messages,
         vec![LlmMessage::User("alice : ping".into())]
@@ -151,7 +151,7 @@ async fn other_channels_and_members_are_ignored() {
     bench.stop().await;
 }
 
-/// F92 : un canal ouvert à tous n'est pas servi, et le bot l'explique.
+/// F92: a channel open to everyone is not served, and the bot explains it.
 #[tokio::test]
 async fn unreserved_channel_is_refused_and_explained() {
     let (provider, mut scenario) = ScriptedProvider::new();
@@ -164,11 +164,11 @@ async fn unreserved_channel_is_refused_and_explained() {
     );
     bench.say(bench.bot_channel, "lis la configuration").await;
     tokio::time::sleep(Duration::from_millis(1500)).await;
-    assert!(scenario.received().is_empty(), "aucune requête au LLM");
+    assert!(scenario.received().is_empty(), "no request to the LLM");
     bench.stop().await;
 }
 
-/// F98 : une erreur de l'API est expliquée dans le canal.
+/// F98: an API error is explained in the channel.
 #[tokio::test]
 async fn api_error_is_explained_in_the_channel() {
     let (provider, scenario) = ScriptedProvider::new();
@@ -185,13 +185,13 @@ async fn api_error_is_explained_in_the_channel() {
     assert!(last.starts_with("Je regarde"), "{last}");
     assert!(
         last.contains("DISVOICE_BOT_API_KEY"),
-        "dit quoi faire : {last}"
+        "says what to do: {last}"
     );
     bench.stop().await;
 }
 
-/// F98 : au-delà de la limite par minute, pas de requête, et le bot dit
-/// quand réessayer.
+/// F98: beyond the per-minute limit, no request, and the bot says when
+/// to retry.
 #[tokio::test]
 async fn requests_per_minute_are_limited() {
     let (provider, mut scenario) = ScriptedProvider::new();
@@ -215,8 +215,8 @@ async fn requests_per_minute_are_limited() {
     bench.stop().await;
 }
 
-/// Faux fournisseur qui refuse la requête en recopiant la clé reçue dans
-/// son message d'erreur.
+/// Fake provider that refuses the request by copying the received key
+/// into its error message.
 async fn echoing_provider() -> String {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
@@ -249,8 +249,8 @@ async fn echoing_provider() -> String {
     url
 }
 
-/// F95 : la clé n'apparaît ni dans le canal ni dans les journaux, même
-/// quand le fournisseur la renvoie.
+/// F95: the key appears neither in the channel nor in the logs, even
+/// when the provider sends it back.
 #[tokio::test]
 async fn api_key_never_reaches_the_channel_or_the_logs() {
     let secret = "sk-ant-test-0123456789-secret";
@@ -270,11 +270,11 @@ async fn api_key_never_reaches_the_channel_or_the_logs() {
     let text = seen.last().unwrap().1.body.as_str().to_owned();
     assert!(
         text.contains("cle invalide : ***"),
-        "message du fournisseur masqué : {text}"
+        "provider message masked: {text}"
     );
     assert!(!text.contains(secret));
     bench.stop().await;
     let logs = logs();
-    assert!(logs.contains("HTTP 400"), "erreur journalisée : {logs}");
-    assert!(!logs.contains(secret), "clé dans les journaux");
+    assert!(logs.contains("HTTP 400"), "error logged: {logs}");
+    assert!(!logs.contains(secret), "key in the logs");
 }

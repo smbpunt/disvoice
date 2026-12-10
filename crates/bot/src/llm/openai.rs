@@ -1,7 +1,7 @@
-//! API compatible Chat Completions d'OpenAI (`POST /chat/completions`,
-//! `stream: true`) : OpenAI, Mistral, Ollama et autres modèles locaux.
-//! Corps de la requête et décodage du flux en fonctions pures ; l'envoi
-//! passe par [`super::http`].
+//! OpenAI Chat Completions compatible API (`POST /chat/completions`,
+//! `stream: true`): OpenAI, Mistral, Ollama and other local models.
+//! Request body and stream decoding as pure functions; sending goes
+//! through [`super::http`].
 
 use std::collections::BTreeMap;
 
@@ -11,15 +11,15 @@ use super::http::{self, ProviderSettings, StreamDecoder};
 use super::{Finish, LlmEvent, LlmMessage, LlmProvider, LlmRequest, LlmStream, ToolUse, failed};
 use crate::errors::LlmError;
 
-/// Fournisseur compatible OpenAI (URL de base `https://api.openai.com/v1`,
-/// `http://localhost:11434/v1`… ; clé facultative pour un modèle local).
+/// OpenAI compatible provider (base URL `https://api.openai.com/v1`,
+/// `http://localhost:11434/v1`...; key optional for a local model).
 pub struct OpenAiProvider {
     settings: ProviderSettings,
     client: reqwest::Client,
 }
 
 impl OpenAiProvider {
-    /// Prépare le client HTTP.
+    /// Prepares the HTTP client.
     pub fn new(settings: ProviderSettings) -> Result<Self, LlmError> {
         Ok(Self {
             client: http::client()?,
@@ -50,9 +50,9 @@ impl LlmProvider for OpenAiProvider {
     }
 }
 
-/// Corps JSON de la requête. `max_tokens` plutôt que
-/// `max_completion_tokens` : c'est le champ que les API compatibles
-/// (Mistral, Ollama) comprennent toutes.
+/// JSON body of the request. `max_tokens` rather than
+/// `max_completion_tokens`: it is the field all compatible APIs
+/// (Mistral, Ollama) understand.
 pub(crate) fn body(request: &LlmRequest, model: &str, max_tokens: u32) -> Value {
     let tools: Vec<Value> = request
         .tools
@@ -114,7 +114,7 @@ fn push_message(messages: &mut Vec<Value>, message: &LlmMessage) {
     }
 }
 
-/// Appel d'outil en cours de réception.
+/// Tool call being received.
 #[derive(Debug, Default)]
 struct PartialCall {
     id: String,
@@ -122,8 +122,8 @@ struct PartialCall {
     arguments: String,
 }
 
-/// Décodeur du flux : texte au fil de l'eau, appels d'outils assemblés
-/// par index et rendus à la fin.
+/// Stream decoder: text as it comes, tool calls assembled by index and
+/// returned at the end.
 #[derive(Debug, Default)]
 pub(crate) struct Decoder {
     calls: BTreeMap<u64, PartialCall>,
@@ -181,7 +181,7 @@ impl StreamDecoder for Decoder {
     fn end(&mut self) -> Vec<LlmEvent> {
         match (self.done, &self.finish_reason) {
             (true, _) => Vec::new(),
-            // Certains serveurs compatibles n'envoient pas `[DONE]`.
+            // Some compatible servers do not send `[DONE]`.
             (false, Some(_)) => self.finish(),
             (false, None) => self.fail(LlmError::InvalidResponse(
                 "flux interrompu avant la fin de la réponse".to_owned(),
@@ -228,8 +228,8 @@ impl Decoder {
 }
 
 fn tool_use(index: u64, call: PartialCall) -> ToolUse {
-    // Arguments illisibles : passés tels quels, l'outil les refusera et le
-    // dira au modèle.
+    // Unreadable arguments: passed as is, the tool will refuse them and
+    // tell the model.
     let arguments = match call.arguments.trim() {
         "" => Value::Object(Map::new()),
         text => serde_json::from_str(text).unwrap_or(Value::String(call.arguments.clone())),

@@ -1,4 +1,4 @@
-//! Lecture et validation de la configuration du bot, clé API masquée.
+//! Reading and validation of the bot configuration, API key masked.
 
 use super::*;
 
@@ -17,7 +17,7 @@ fn minimal_file_takes_the_defaults() {
     assert_eq!(config.limits.confirmation.get(), Duration::from_secs(300));
 }
 
-/// Le fichier d'exemple livré se lit tel quel.
+/// The shipped example file reads as is.
 #[test]
 fn example_file_is_valid() {
     let config = BotConfig::parse(include_str!("../../disvoice-bot.example.toml")).unwrap();
@@ -34,14 +34,14 @@ fn openai_compatible_with_its_own_url() {
     assert_eq!(config.llm.provider, ProviderKind::OpenAi);
     assert_eq!(config.llm.url, "http://localhost:11434/v1");
     assert_eq!(config.limits.requests_per_minute.get(), 3);
-    assert_eq!(config.limits.context.chars(), 24_000, "défaut gardé");
+    assert_eq!(config.limits.context.chars(), 24_000, "default kept");
 }
 
 #[test]
 fn bad_values_are_refused_with_their_field() {
     let field = |text: &str| match BotConfig::parse(text) {
         Err(ConfigError::Invalid { field, .. }) => field,
-        other => panic!("refus attendu : {other:?}"),
+        other => panic!("refusal expected: {other:?}"),
     };
     let with = |extra: &str| format!("{MINIMAL}{extra}");
     assert_eq!(
@@ -64,7 +64,7 @@ fn bad_values_are_refused_with_their_field() {
     ));
 }
 
-/// F95 : la clé n'apparaît ni en `Debug` ni en `Display`.
+/// F95: the key appears neither in `Debug` nor in `Display`.
 #[test]
 fn api_key_is_never_displayed() {
     let key = ApiKey::new("sk-secret-123").unwrap();

@@ -16,7 +16,7 @@ name = "disvoice-bot"
 path = "src/main.rs"
 
 [dependencies]
-# Sans la feature `audio` : ni cpal, ni Opus, ni webrtc-audio-processing.
+# Without the `audio` feature: no cpal, no Opus, no webrtc-audio-processing.
 disvoice-client-core = { path = "../client-core", default-features = false }
 disvoice-protocol.workspace = true
 anyhow.workspace = true

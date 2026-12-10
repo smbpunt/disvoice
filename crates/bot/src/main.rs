@@ -1,10 +1,10 @@
-//! Binaire `disvoice-bot` : bot LLM administrateur d'un serveur Disvoice
-//! (F91 à F98), connecté comme un client avec sa propre identité.
+//! `disvoice-bot` binary: LLM admin bot for a Disvoice server
+//! (F91 to F98), connected like a client with its own identity.
 //!
-//! Configuration dans un fichier TOML (`--config`), clé API dans
-//! `DISVOICE_BOT_API_KEY`, mot de passe du serveur éventuel dans
-//! `DISVOICE_SERVER_PASSWORD` ; les secrets ne sont jamais en argument ni
-//! dans un fichier. Journaux sur la sortie d'erreur.
+//! Configuration in a TOML file (`--config`), API key in
+//! `DISVOICE_BOT_API_KEY`, optional server password in
+//! `DISVOICE_SERVER_PASSWORD`; secrets are never passed as an argument nor
+//! stored in a file. Logs go to the error output.
 
 use std::path::{Path, PathBuf};
 
@@ -17,7 +17,7 @@ use disvoice_client_core::ConnectRequest;
 use disvoice_protocol::ServerPassword;
 use tracing_subscriber::EnvFilter;
 
-/// Variable d'environnement du mot de passe du serveur.
+/// Environment variable holding the server password.
 const PASSWORD_VARIABLE: &str = "DISVOICE_SERVER_PASSWORD";
 
 /// Bot LLM d'administration d'un serveur Disvoice.
@@ -101,7 +101,7 @@ fn serve(dir: &Path, config: BotConfig, request: ConnectRequest) -> anyhow::Resu
         anyhow::bail!("clé API absente : la mettre dans {API_KEY_VARIABLE}");
     }
     tracing::info!(
-        "disvoice-bot : serveur {}, canal {}, fournisseur {:?}, modèle {}",
+        "disvoice-bot: server {}, channel {}, provider {:?}, model {}",
         config.address,
         config.channel,
         config.llm.provider,
@@ -132,7 +132,7 @@ fn serve(dir: &Path, config: BotConfig, request: ConnectRequest) -> anyhow::Resu
     })
 }
 
-/// Ctrl-C, ou SIGTERM (`docker stop`) sous Unix.
+/// Ctrl-C, or SIGTERM (`docker stop`) on Unix.
 async fn stop() {
     #[cfg(unix)]
     {
@@ -145,7 +145,7 @@ async fn stop() {
                 }
             }
             Err(error) => {
-                tracing::warn!("SIGTERM non écouté : {error}");
+                tracing::warn!("SIGTERM not listened to: {error}");
                 let _ = tokio::signal::ctrl_c().await;
             }
         }
@@ -154,5 +154,5 @@ async fn stop() {
     {
         let _ = tokio::signal::ctrl_c().await;
     }
-    tracing::info!("arrêt demandé");
+    tracing::info!("shutdown requested");
 }
