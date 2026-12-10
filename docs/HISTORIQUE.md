@@ -773,3 +773,16 @@ Règles des étapes à deux agents :
   - **Fusion** : la branche partait d'avant T68 ; neuf fichiers en conflit, résolus par l'agent de T69 dans son worktree, fusion conclue par le chef d'orchestre.
   - **À l'écran** : rien (un chat ne s'atteint pas sans clic). Tout est dans [ESSAIS.md](ESSAIS.md) § 9.
   - **Vérification** : `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, clippy dans les configurations de la CI (`client-core` sans features, bot et MCP seuls, client sans DeepFilterNet, `client-core` avec `deepfilter`) et `cargo test --workspace --no-fail-fast` relancés par le chef d'orchestre sur `main` après la fusion : tout propre, 2 024 réussis, 0 échec, 1 ignoré.
+
+### Étape 44 — Recette
+
+- [x] **T70** — Recette V1.5 et version `0.5.0-beta.1`.
+  - **Fichiers** : `docs/RECETTE.md` (recette V1.5 : une ligne par exigence F190 à F224 et par message du protocole 5, avec son test), `docs/ESSAIS.md` (§ 9 complété, avec la liste « Choix à valider (V1.5) »), `docs/PROTOCOL.md` (section « prévu » fondue dans le corps), `Cargo.toml` (version), README.
+  - **Contenu** : test de charge de la V1.1 relancé ; chiffres de T57 remesurés sur le serveur final ; mémoire du client avec un fil de 300 messages et le sélecteur ouvert ; taille de l'image Docker ; `SPEC-V1.5.md` relu ligne à ligne contre le client.
+  - **Refusé si** : une exigence sans test nommé ; une mesure reprise d'un prototype au lieu d'être refaite ; le tag posé (il reste à Bastien).
+  - **Dépend de** : toutes.
+  - **Fait le 10/12/2026** : recette V1.5 dans [RECETTE.md](RECETTE.md) (une ligne par exigence et par message du protocole 5, noms de tests vérifiés par script) ; § 9 d'ESSAIS avec déroulé, mesure de la mémoire du client et « Choix à valider (V1.5) » ; « V1.5 — prévu » fondu dans PROTOCOL.md ; README ; version `0.5.0-beta.1`. Dix tests ajoutés. Le tag n'est pas posé.
+  - **Mesures refaites** : test de charge (0 perte sur 337 500, relais p95 1,92 ms), recherche sur un million de messages (mot fréquent 16,0 / 14,3 ms), 0 écart sur 1 000 recherches entre l'index et la règle de `crates/text`, image du serveur 18,7 Mo. **Mémoire du client non mesurée** (le client n'est pas lancé pendant que Bastien travaille).
+  - **Écart trouvé et corrigé** : F193, un spoiler masqué gardait son vrai texte dans les extraits (ligne citée, épinglés, recherche, « On parle de vous ») ; il est maintenant remplacé comme dans le fil.
+  - **Relecture** : acceptée avec corrections par un agent indépendant (doc de `forbidden` incomplète, une phrase fausse du README, comparaison index / règle non refaite, trois tests sous la mauvaise ligne). Corrigé ; la seconde passe n'a pas été relue.
+  - **Vérification** : `cargo fmt --all --check`, clippy sur le workspace et dans les configurations de la CI (`client-core` sans features, bot et MCP seuls, client sans DeepFilterNet, `client-core` avec `deepfilter`) et `cargo test --workspace --no-fail-fast` relancés par le chef d'orchestre sur `main` après la fusion : tout propre, 2 034 réussis, 0 échec, 1 ignoré.

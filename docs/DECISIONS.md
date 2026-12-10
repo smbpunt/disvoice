@@ -899,3 +899,15 @@ Choix à valider par Bastien :
 - **Connexion** : seule une vraie perte de connexion (`Connecting`, `Reconnecting`, `Stopped`) fait oublier les demandes en route de la recherche et des épinglés ; l'état `Connected` arrive après la synchronisation et ne doit rien oublier.
 - **Limite connue** : hors ligne, « Réessayer » reste sans effet jusqu'à la reconnexion, qui relance la recherche.
 
+**T70 — recette V1.5** (10/12/2026) :
+
+- **Mesures refaites, machine calme** (charge 1,8 à 2,9, Apple M3 Pro) : temps de recherche proches de T64 (mot fréquent 16,0 / 14,3 ms, pire cas des droits 22,9 / 23,6 ms, envoi p95 14,1 ms pendant les recherches) ; l'écart avec le prototype T57 ne vient donc pas de la charge. Image du serveur 18 704 328 octets, du bot 17 220 448. Détail dans [RECETTE.md](RECETTE.md).
+- **Index contre règle** : 0 écart sur 1 000 recherches tirées au hasard après 2 000 modifications et 1 000 suppressions, sur le vrai serveur (`search_bench --only-checks`). Le serveur rend des pages de 25 : la première page et `more` sont comparés, une recherche sur cinq est suivie jusqu'à 4 pages (T57 comparait la liste entière).
+- **Réactions d'une page d'historique** (suivi de T62) : 1,60 ms avec 3 emojis par message contre 1,26 ms sans, pour 50 messages. Les deux pages font leurs 50 requêtes SQLite : l'écart mesure la lecture et l'envoi des réactions, pas le coût des requêtes elles-mêmes. Laissé tel quel.
+- **Mémoire du client** (fil de 300 messages, sélecteur d'emojis ouvert) : non mesurée. À faire par Bastien, ESSAIS T70.2.
+- **F193, écart trouvé et corrigé** : `view/excerpt.rs::parts` masque les spoilers des quatre extraits avec la règle du fil (`rich::mask`, un `x` par caractère) ; la vue ne reçoit plus le vrai texte. Un mot trouvé dans un spoiler n'est jamais mis en évidence.
+- **Écarts mineurs, à valider par Bastien** : la complétion `:nom` s'ouvre entre accents graves dans un canal sans mise en forme (F204, essai T70.3) ; le bouton emoji est caché hors ligne (F200, essai T70.4).
+- **Limite du champ de recherche** : la création du contenu d'un champ passe de `crates/client` à `client-core` (`Field::empty_text`), pour que le test exerce la vraie limite de 100 caractères.
+- **Test de la dernière visite** (`the_relaunch_tells_the_previous_visit`) : dépend de l'horloge murale (même milliseconde, ou horloge qui recule) ; 50 passages sur 50 réussis en local, un échec sur la CI à T63. Non corrigé.
+- **CI** : rouge de T63 à T68 sans être regardée. `cargo test --workspace` active toujours la feature `share` de `client-core` et ne voit ni le bot et le MCP compilés seuls, ni le code mort que la CI Windows refuse. Corrigé à T69 ; la vérification d'après fusion comprend maintenant ces configurations et la lecture de la CI.
+

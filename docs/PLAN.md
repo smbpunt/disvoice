@@ -34,13 +34,26 @@ Décisions :
 
 ## V1.5
 
-Chat texte : mise en forme, liens, emojis et réactions, réponses, messages épinglés, recherche. Exigences F190 à F224 de [SPEC.md](SPEC.md), F30, F32, F33, F34, F35, F76, F112, F114, F115, F152, F153, F164, F168 à F171, F174, F177, F180 et F183 modifiées. Choix fonctionnels arrêtés : `SPEC-V1.5.md`. Protocole 5 prévu : section « V1.5 — prévu » de [PROTOCOL.md](PROTOCOL.md). Version visée à la fin : `0.5.0-beta.1`.
+Chat texte : mise en forme, liens, emojis et réactions, réponses, messages épinglés, recherche. Exigences F190 à F224 de [SPEC.md](SPEC.md), F30, F32, F33, F34, F35, F76, F112, F114, F115, F152, F153, F164, F168 à F171, F174, F177, F180 et F183 modifiées. Choix fonctionnels arrêtés : `SPEC-V1.5.md`. Protocole 5 : [PROTOCOL.md](PROTOCOL.md). Version : `0.5.0-beta.1`.
 
-La V1.4 reste en attente des essais à la main de Bastien (section suivante) : la V1.5 ne les attend pas.
+La V1.4 reste en attente des essais à la main de Bastien (section suivante) : la V1.5 ne les a pas attendus.
 
-### Reprise — état au 09/12/2026
+### Reprise — état au 10/12/2026
 
-Étapes 37 à 43 terminées : T56 à T69 sont faits et sur `main` (prototypes sur `proto/v1.5`, non fusionnée). Il reste l'étape 44, T70 (recette V1.5, README, version `0.5.0-beta.1`), en cours sur `v1.5/t70`. Après chaque fusion : `cargo check -p disvoice-bot -p disvoice-mcp`, `cargo clippy -p disvoice-client-core --no-default-features --all-targets -- -D warnings`, puis `gh run list --branch main` (la CI est restée rouge de T63 à T68 sans être regardée).
+**La V1.5 est codée : T56 à T70 sont faits et sur `main`**, version `0.5.0-beta.1` dans `Cargo.toml`. Recette : [RECETTE.md](RECETTE.md), « Recette V1.5 ». Aucune tâche en cours, aucune branche à fusionner (prototypes sur `proto/v1.5`, non fusionnée, à garder pour mémoire).
+
+**Reste à Bastien** :
+
+- la séance d'essais à la main : [ESSAIS.md](ESSAIS.md) § 9, déroulé en tête. Rien de la V1.5 n'a été vu à l'écran après T63, sauf les captures de T56, T61 et T63 ;
+- la mémoire du client avec un fil de 300 messages et le sélecteur d'emojis ouvert : non mesurée (T70.2 ; le prototype T56 ne tenait pas le critère) ;
+- les « Choix à valider (V1.5) », à la fin du § 9 ;
+- le tag `v0.5.0-beta.1`, qui publie les binaires ; puis la ligne d'image Docker du README à passer en `0.5.0-beta.1`.
+
+**À savoir pour la suite** :
+
+- après chaque fusion : `cargo clippy -p disvoice-bot -p disvoice-mcp --all-targets -- -D warnings`, `cargo clippy -p disvoice-client-core --no-default-features --all-targets -- -D warnings`, puis `gh run list --branch main`. `cargo test --workspace` ne voit pas ces configurations : la CI est restée rouge de T63 à T68 sans être regardée ;
+- `the_relaunch_tells_the_previous_visit` dépend de l'horloge murale et a échoué une fois sur la CI (T63) ; non corrigé ;
+- les secondes passes de correction de T63 à T69 n'ont pas été relues par un agent indépendant ; celle de T70 non plus.
 
 ### Architecture V1.5
 
@@ -114,15 +127,7 @@ Ceux de la V1.2, de la V1.3 et de la V1.4 s'appliquent, avec `SPEC-V1.5.md` comm
 
 T56 et T57 sont faits : voir [HISTORIQUE.md](HISTORIQUE.md).
 
-T62 à T69 sont faits : voir [HISTORIQUE.md](HISTORIQUE.md).
-
-### Étape 44 — Recette
-
-- [ ] **T70** — Recette V1.5 et version `0.5.0-beta.1`.
-  - **Fichiers** : `docs/RECETTE.md` (recette V1.5 : une ligne par exigence F190 à F224 et par message du protocole 5, avec son test), `docs/ESSAIS.md` (§ 9 complété, avec la liste « Choix à valider (V1.5) »), `docs/PROTOCOL.md` (section « prévu » fondue dans le corps), `Cargo.toml` (version), README.
-  - **Contenu** : test de charge de la V1.1 relancé ; chiffres de T57 remesurés sur le serveur final ; mémoire du client avec un fil de 300 messages et le sélecteur ouvert ; taille de l'image Docker ; `SPEC-V1.5.md` relu ligne à ligne contre le client.
-  - **Refusé si** : une exigence sans test nommé ; une mesure reprise d'un prototype au lieu d'être refaite ; le tag posé (il reste à Bastien).
-  - **Dépend de** : toutes.
+T62 à T70 sont faits : voir [HISTORIQUE.md](HISTORIQUE.md).
 
 ## V1.4
 
@@ -132,7 +137,7 @@ Identité visuelle, navigation et traduction. Choix fonctionnels arrêtés : `SP
 
 V1.4 terminée côté code : T43 à T55 sont cochées et sur `main`, version `0.4.0-beta.1` (détail dans [HISTORIQUE.md](HISTORIQUE.md), recette dans [RECETTE.md](RECETTE.md)). T54 a corrigé les six écarts relevés par Bastien ([ESSAIS.md](ESSAIS.md) § 8, « Retours de la séance », R1 à R6), T55 le septième (R7 : retour à l'appel depuis le chat d'un salon vocal). Aucune tâche en cours, aucune tâche bloquée.
 
-**Reste à Bastien** : revoir R1 à R7 à l'écran (« Revu après T54 » et « Revu après T55 » dans [ESSAIS.md](ESSAIS.md) § 8, avec les points non vérifiés à l'écran listés juste dessous) ; le reste de la séance d'essais à la main (déroulé en tête du § 8, mesures du client « non mesuré ») ; les « Choix à valider (V1.4) » à la fin du même § 8 ; le tag `v0.4.0-beta.1`, qui publie les binaires (la version ne change pas).
+**Reste à Bastien** : revoir R1 à R7 à l'écran (« Revu après T54 » et « Revu après T55 » dans [ESSAIS.md](ESSAIS.md) § 8, avec les points non vérifiés à l'écran listés juste dessous) ; le reste de la séance d'essais à la main (déroulé en tête du § 8, mesures du client « non mesuré ») ; les « Choix à valider (V1.4) » à la fin du même § 8. Le tag `v0.4.0-beta.1` est posé (09/12/2026).
 
 ### Architecture V1.4
 
