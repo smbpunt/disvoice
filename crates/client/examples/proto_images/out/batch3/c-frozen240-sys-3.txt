@@ -1,0 +1,29 @@
+allocateur=systeme
+args Args { case: C, cache: Own, side: 400, format: "mixed", gif: Frozen, step: 60.0, shot: None, display: None, detail: false, no_images: false, attach: "img", relief: false, settle_ms: 3000 }
+memoire avant GPUI=2.1Mo
+activation interdite=true
+fenetre_active=false app_active=true fenetre_cle=true app_au_premier_plan="Claude" ASN:0x0-0x8a08a: (in front) (ouverture)
+t=  3.657s mem=   63.4Mo rss=   81.4Mo gfx=    4.8Mo depart (fenetre vide)
+t=  4.177s mem=  203.6Mo rss=   90.8Mo gfx=  109.6Mo c.anime 0.5s
+t=  4.694s mem=  203.6Mo rss=   90.8Mo gfx=  109.6Mo c.anime 1.0s
+t=  5.202s mem=  117.1Mo rss=   90.8Mo gfx=   33.1Mo c.anime 1.5s
+t=  5.719s mem=  117.1Mo rss=   90.8Mo gfx=   33.1Mo c.anime 2.0s
+t=  6.230s mem=  117.1Mo rss=   90.8Mo gfx=   33.1Mo c.anime 2.5s
+t=  6.752s mem=  117.1Mo rss=   90.8Mo gfx=   33.1Mo c.anime 3.0s
+t=  7.268s mem=  117.2Mo rss=   90.8Mo gfx=   33.1Mo c.anime 3.5s
+t=  7.783s mem=  117.2Mo rss=   90.8Mo gfx=   33.1Mo c.anime 4.0s
+t=  8.294s mem=  117.2Mo rss=   90.8Mo gfx=   33.1Mo c.anime 4.5s
+c.intervalles pendant l'animation n=1 p50=1.65 p95=1.65 max=1.65 (ms)
+cache_propre max_entrees=10 evictions=0
+c.gif_dessines=10/10 images_en_cache=Some(10)
+fenetre_active=false app_active=false fenetre_cle=false app_au_premier_plan="Claude" ASN:0x0-0x8a08a: (in front) (gif)
+c.pic=203.6Mo (depart 63.4Mo) critere<150Mo : ECHEC ; p95 animation=1.65ms
+t= 10.397s mem=  125.9Mo rss=   89.9Mo gfx=   41.1Mo c.gif hors de la zone visible +1.5s
+cache_propre max_entrees=10 evictions=10
+c.hors_vue ecart=+62.5Mo images_en_cache=Some(0) critere(rendue, <10Mo) : ECHEC
+t= 11.930s mem=  125.9Mo rss=   90.0Mo gfx=   41.1Mo c.quitte +1s
+t= 14.029s mem=  125.9Mo rss=   90.0Mo gfx=   41.1Mo c.quitte +3s
+c.retour ecart_1s=+62.5Mo ecart_3s=+62.5Mo critere<10Mo : ECHEC
+fenetre_active=false app_active=false fenetre_cle=false app_au_premier_plan="Claude" ASN:0x0-0x8a08a: (in front) (fin)
+app_vue_active_cumul=53ms desactivations=1
+fenetre_a_l_ecran=14.12s

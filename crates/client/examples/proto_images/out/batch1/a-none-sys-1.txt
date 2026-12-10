@@ -1,0 +1,22 @@
+charge 4.25 3.27 4.01 rustc=0
+allocateur=systeme
+args Args { case: A, cache: None, side: 400, format: "mixed", gif: Animated, step: 60.0, shot: None, display: None, detail: false, no_images: false, attach: "img", relief: false, settle_ms: 3000 }
+memoire avant GPUI=2.2Mo
+activation interdite=true
+fenetre_active=false app_active=true fenetre_cle=true app_au_premier_plan="Claude" ASN:0x0-0x8a08a: (in front) (ouverture)
+t=  3.648s mem=   83.6Mo rss=   81.5Mo depart (fenetre vide)
+t=  3.992s mem=  204.2Mo rss=   91.3Mo a.fil affiche en haut
+fenetre_active=false app_active=false fenetre_cle=false app_au_premier_plan="Claude" ASN:0x0-0x8a08a: (in front) (fil affiche)
+a.defilement pas=1234 duree=10.3s intervalles n=1233 p50=8.33 p95=10.13 max=11.55 (ms)
+t= 14.291s mem=  493.0Mo rss=  296.2Mo a.fin du defilement
+a.manquantes non verifiable sans cache (pas de sonde)
+a.images_en_cache=None
+t= 15.026s mem=  493.0Mo rss=  296.2Mo a.arret
+a.pic=493.0Mo (depart 83.6Mo) critere<150Mo : ECHEC ; p95=10.13ms critere<16.7 : OK
+t= 16.559s mem=  400.0Mo rss=  296.2Mo a.quitte +1s
+t= 18.660s mem=  397.8Mo rss=  296.2Mo a.quitte +3s
+a.retour ecart_1s=+316.4Mo ecart_3s=+314.2Mo critere<10Mo : ECHEC
+fenetre_active=false app_active=false fenetre_cle=false app_au_premier_plan="Claude" ASN:0x0-0x8a08a: (in front) (fin)
+app_vue_active_cumul=68ms desactivations=1
+fenetre_a_l_ecran=18.75s
+charge 3.49 3.16 3.95 rustc=0

@@ -1,0 +1,31 @@
+charge 2.61 2.43 3.13 rustc=0
+allocateur=systeme
+args Args { case: C, cache: Own, side: 400, format: "mixed", gif: Frozen, step: 60.0, shot: None, display: None, detail: false, no_images: false, attach: "img", relief: false, settle_ms: 3000 }
+memoire avant GPUI=2.2Mo
+activation interdite=true
+fenetre_active=false app_active=true fenetre_cle=true app_au_premier_plan="Claude" ASN:0x0-0x8a08a: (in front) (ouverture)
+t=  3.642s mem=   63.7Mo rss=   81.6Mo gfx=    4.8Mo depart (fenetre vide)
+t=  4.150s mem=  211.3Mo rss=   97.7Mo gfx=  113.6Mo c.anime 0.5s
+t=  4.666s mem=  211.3Mo rss=   97.7Mo gfx=  113.6Mo c.anime 1.0s
+t=  5.184s mem=  116.9Mo rss=   97.7Mo gfx=   29.1Mo c.anime 1.5s
+t=  5.703s mem=  116.9Mo rss=   97.7Mo gfx=   29.1Mo c.anime 2.0s
+t=  6.210s mem=  116.9Mo rss=   97.7Mo gfx=   29.1Mo c.anime 2.5s
+t=  6.724s mem=  116.9Mo rss=   97.7Mo gfx=   29.1Mo c.anime 3.0s
+t=  7.241s mem=  116.9Mo rss=   97.7Mo gfx=   29.1Mo c.anime 3.5s
+t=  7.747s mem=  116.9Mo rss=   97.7Mo gfx=   29.1Mo c.anime 4.0s
+t=  8.268s mem=  116.9Mo rss=   97.7Mo gfx=   29.1Mo c.anime 4.5s
+c.intervalles pendant l'animation n=1 p50=2.42 p95=2.42 max=2.42 (ms)
+cache_propre max_entrees=10 evictions=0
+c.gif_dessines=10/10 images_en_cache=Some(10)
+fenetre_active=false app_active=false fenetre_cle=false app_au_premier_plan="Claude" ASN:0x0-0x8a08a: (in front) (gif)
+c.pic=211.3Mo (depart 63.7Mo) critere<150Mo : ECHEC ; p95 animation=2.42ms
+t= 10.360s mem=  137.5Mo rss=   93.5Mo gfx=   49.1Mo c.gif hors de la zone visible +1.5s
+cache_propre max_entrees=10 evictions=10
+c.hors_vue ecart=+73.8Mo images_en_cache=Some(0) critere(rendue, <10Mo) : ECHEC
+t= 11.904s mem=  137.5Mo rss=   93.5Mo gfx=   49.1Mo c.quitte +1s
+t= 14.005s mem=  101.5Mo rss=   93.5Mo gfx=   13.1Mo c.quitte +3s
+c.retour ecart_1s=+73.9Mo ecart_3s=+37.9Mo critere<10Mo : ECHEC
+fenetre_active=false app_active=false fenetre_cle=false app_au_premier_plan="Claude" ASN:0x0-0x8a08a: (in front) (fin)
+app_vue_active_cumul=46ms desactivations=1
+fenetre_a_l_ecran=14.10s
+charge 2.86 2.49 3.14 rustc=0

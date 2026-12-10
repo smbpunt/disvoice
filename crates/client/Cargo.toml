@@ -35,6 +35,10 @@ tracing.workspace = true
 tracing-appender.workspace = true
 tracing-subscriber.workspace = true
 
+[dev-dependencies]
+# T75 prototype only (examples/proto_images): writes the test GIFs.
+gif = "0.14"
+
 [build-dependencies]
 # Exe icon on Windows (build.rs), same version as GPUI's.
 # Without a platform condition: build.rs only calls it for a

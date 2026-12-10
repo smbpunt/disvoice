@@ -1,0 +1,37 @@
+charge 2.31 2.86 4.01 rustc=0
+allocateur=mmap>=256Kio
+args Args { case: B, cache: Gpui, side: 400, format: "mixed", gif: Animated, step: 60.0, shot: None, display: None, detail: false, no_images: false, attach: "img", relief: false, settle_ms: 3000 }
+memoire avant GPUI=2.2Mo
+activation interdite=true
+fenetre_active=false app_active=true fenetre_cle=true app_au_premier_plan="Claude" ASN:0x0-0x8a08a: (in front) (ouverture)
+t=  3.658s mem=   63.7Mo rss=   81.8Mo depart (fenetre vide)
+t=  4.208s mem=  190.7Mo rss=  114.1Mo b.0 ouverte
+fenetre_active=false app_active=false fenetre_cle=false app_au_premier_plan="Claude" ASN:0x0-0x8a08a: (in front) (visionneuse)
+t=  4.737s mem=  159.2Mo rss=   82.7Mo b.0 fermee (affichee=true)
+t=  5.786s mem=  159.2Mo rss=   82.7Mo b.1 fermee (affichee=true)
+t=  6.835s mem=  159.2Mo rss=   82.8Mo b.2 fermee (affichee=true)
+t=  7.878s mem=  159.3Mo rss=   83.0Mo b.3 fermee (affichee=true)
+t=  8.928s mem=  159.3Mo rss=   83.0Mo b.4 fermee (affichee=true)
+t=  9.968s mem=  159.3Mo rss=   83.0Mo b.5 fermee (affichee=true)
+t= 11.018s mem=  159.3Mo rss=   83.0Mo b.6 fermee (affichee=true)
+t= 12.067s mem=  159.3Mo rss=   83.0Mo b.7 fermee (affichee=true)
+t= 13.119s mem=  159.3Mo rss=   83.0Mo b.8 fermee (affichee=true)
+t= 14.167s mem=  159.4Mo rss=   83.0Mo b.9 fermee (affichee=true)
+t= 15.219s mem=  159.4Mo rss=   83.0Mo b.10 fermee (affichee=true)
+t= 16.260s mem=  159.4Mo rss=   83.0Mo b.11 fermee (affichee=true)
+t= 17.311s mem=  159.4Mo rss=   83.0Mo b.12 fermee (affichee=true)
+t= 18.359s mem=  159.4Mo rss=   83.0Mo b.13 fermee (affichee=true)
+t= 19.408s mem=  159.4Mo rss=   83.0Mo b.14 fermee (affichee=true)
+t= 20.458s mem=  159.4Mo rss=   83.0Mo b.15 fermee (affichee=true)
+t= 21.512s mem=  159.4Mo rss=   83.0Mo b.16 fermee (affichee=true)
+t= 22.550s mem=  159.4Mo rss=   83.0Mo b.17 fermee (affichee=true)
+t= 23.592s mem=  159.4Mo rss=   83.0Mo b.18 fermee (affichee=true)
+t= 24.642s mem=  159.4Mo rss=   83.0Mo b.19 fermee (affichee=true)
+b.ouverture_ms p50=47.6 max=50.3
+t= 25.692s mem=   65.4Mo rss=   83.0Mo b.apres 20 +1s
+t= 27.792s mem=   64.2Mo rss=   83.0Mo b.apres 20 +3s
+b.pic=190.9Mo ecart_1s=+1.7Mo ecart_3s=+0.4Mo critere<10Mo : OK
+fenetre_active=false app_active=false fenetre_cle=false app_au_premier_plan="Claude" ASN:0x0-0x8a08a: (in front) (fin)
+app_vue_active_cumul=56ms desactivations=1
+fenetre_a_l_ecran=27.88s
+charge 3.09 2.96 4.00 rustc=0

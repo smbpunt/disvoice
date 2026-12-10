@@ -1,0 +1,13 @@
+allocateur=systeme
+malloc depart=2.2Mo 200_decodees=102.6Mo liberees=102.6Mo apres_relief=102.6Mo (relief=0.0Mo)
+decode side=400 fmt=jpeg encoded_total=3.9Mo encoded_avg=19.8Ko decoded_bgra_total=93.5Mo decoded_avg=478.5Ko ms_avg=0.428 ms_p95=0.546
+decode side=400 fmt=png encoded_total=47.7Mo encoded_avg=244.0Ko decoded_bgra_total=93.5Mo decoded_avg=478.5Ko ms_avg=0.618 ms_p95=0.810
+decode side=400 fmt=webp encoded_total=26.9Mo encoded_avg=137.9Ko decoded_bgra_total=93.5Mo decoded_avg=478.5Ko ms_avg=1.403 ms_p95=1.836
+decode side=320 fmt=jpeg encoded_total=2.6Mo encoded_avg=13.4Ko decoded_bgra_total=59.8Mo decoded_avg=306.2Ko ms_avg=0.282 ms_p95=0.364
+decode side=320 fmt=png encoded_total=30.6Mo encoded_avg=156.5Ko decoded_bgra_total=59.8Mo decoded_avg=306.2Ko ms_avg=0.401 ms_p95=0.524
+decode side=320 fmt=webp encoded_total=18.0Mo encoded_avg=91.9Ko decoded_bgra_total=59.8Mo decoded_avg=306.2Ko ms_avg=0.902 ms_p95=1.179
+decode side=240 fmt=jpeg encoded_total=1.6Mo encoded_avg=8.2Ko decoded_bgra_total=33.6Mo decoded_avg=172.3Ko ms_avg=0.168 ms_p95=0.215
+decode side=240 fmt=png encoded_total=17.3Mo encoded_avg=88.4Ko decoded_bgra_total=33.6Mo decoded_avg=172.3Ko ms_avg=0.229 ms_p95=0.299
+decode side=240 fmt=webp encoded_total=10.6Mo encoded_avg=54.3Ko decoded_bgra_total=33.6Mo decoded_avg=172.3Ko ms_avg=0.515 ms_p95=0.669
+decode gif file=5720.4Ko frames=100 decoded_bgra_total=45.8Mo ms_total=51.8 ms_per_frame=0.518
+decode big file=519.0Ko 2560x1600 decoded_bgra=15.6Mo ms=12.2
