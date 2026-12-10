@@ -1,20 +1,20 @@
-//! Mise en forme par blocs (F191, F192) et plages de code (F198).
+//! Block formatting (F191, F192) and code ranges (F198).
 
 use std::ops::Range;
 
 use crate::document::{Block, Document, Line, NumberedItem};
 use crate::inline::{code_spans, parse_line};
 
-/// Ligne d'un message, classée, avec sa position dans le texte.
+/// A classified line of a message, with its position in the text.
 enum Item<'a> {
-    /// Bloc de code complet : plage de la ligne d'ouverture à la fin de la
-    /// ligne de fermeture, et contenu.
+    /// Complete code block: range from the opening line to the end of the
+    /// closing line, and content.
     Code {
         range: Range<usize>,
         content: &'a str,
     },
-    /// Ligne ordinaire, de citation ou de liste : son genre, et son texte
-    /// après le signe de début de ligne, avec la position de ce texte.
+    /// Ordinary, quote or list line: its kind, and its text after the
+    /// line-start marker, with the position of that text.
     Line {
         kind: LineKind<'a>,
         text: &'a str,
@@ -22,26 +22,26 @@ enum Item<'a> {
     },
 }
 
-/// Genre d'une ligne hors bloc de code.
+/// Kind of a line outside a code block.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum LineKind<'a> {
     Plain,
     Quote,
     Bullet,
-    /// Élément numéroté, avec son numéro tel qu'écrit.
+    /// Numbered item, with its number as written.
     Numbered(&'a str),
 }
 
-/// Analyse la mise en forme d'un message (F190 à F194).
+/// Parses the formatting of a message (F190 to F194).
 ///
-/// N'échoue jamais : un signe sans son pendant reste du texte ordinaire. Le
-/// travail est au pire quadratique dans la longueur d'une ligne, et ne
-/// boucle sur aucune entrée.
+/// Never fails: a marker without its counterpart stays ordinary text. The
+/// work is at worst quadratic in the length of a line, and does not loop
+/// on any input.
 ///
-/// Les lignes vides (ou faites seulement de blancs) du début et de la fin du
-/// message sont omises : aucun bloc n'est fait que de ces lignes. Un message
-/// sans autre ligne, `""` compris, rend donc `Document::default()`, sans
-/// bloc. Les lignes vides entre deux lignes de texte sont gardées.
+/// Empty lines (or lines made only of blanks) at the start and end of the
+/// message are omitted: no block is made only of such lines. A message
+/// with no other line, `""` included, therefore yields `Document::default()`,
+/// with no block. Empty lines between two lines of text are kept.
 pub fn parse(text: &str) -> Document {
     let mut items = items(text);
     let end = items
@@ -60,7 +60,7 @@ pub fn parse(text: &str) -> Document {
     Document { blocks }
 }
 
-/// Ligne ordinaire vide ou faite seulement de blancs.
+/// Ordinary line that is empty or made only of blanks.
 fn is_blank(item: &Item<'_>) -> bool {
     match item {
         Item::Line {
@@ -72,10 +72,10 @@ fn is_blank(item: &Item<'_>) -> bool {
     }
 }
 
-/// Plages (en octets) du code d'un message : codes en ligne avec leurs accents
-/// graves, blocs de code de la ligne d'ouverture à la ligne de fermeture
-/// comprises. Une mention qui commence dans l'une d'elles n'est pas active
-/// (F198), quel que soit le réglage du canal.
+/// Ranges (in bytes) of the code of a message: inline code with its
+/// backticks, code blocks from the opening line to the closing line
+/// included. A mention that starts inside one of them is not active
+/// (F198), whatever the channel setting.
 pub fn code_ranges(text: &str) -> Vec<Range<usize>> {
     let mut ranges = Vec::new();
     for item in items(text) {
@@ -91,8 +91,8 @@ pub fn code_ranges(text: &str) -> Vec<Range<usize>> {
     ranges
 }
 
-/// Ajoute une ligne analysée au dernier bloc s'il est du même genre, sinon
-/// ouvre un nouveau bloc.
+/// Appends a parsed line to the last block if it has the same kind,
+/// otherwise opens a new block.
 fn push_line(blocks: &mut Vec<Block>, kind: LineKind<'_>, line: Line) {
     match (kind, blocks.last_mut()) {
         (LineKind::Plain, Some(Block::Paragraph(lines)))
@@ -117,8 +117,8 @@ fn numbered(number: &str, line: Line) -> NumberedItem {
     }
 }
 
-/// Découpe un message en lignes classées. Un bloc de code n'existe que s'il
-/// est refermé ; sinon sa ligne d'ouverture est une ligne ordinaire (F194).
+/// Splits a message into classified lines. A code block exists only if it
+/// is closed; otherwise its opening line is an ordinary line (F194).
 fn items(text: &str) -> Vec<Item<'_>> {
     let lines = split_lines(text);
     let closes = next_fence_close(&lines);
@@ -142,8 +142,8 @@ fn items(text: &str) -> Vec<Item<'_>> {
     items
 }
 
-/// Pour chaque ligne `i`, la première ligne de fermeture d'un bloc de code à
-/// partir de `i` (comprise), s'il y en a une.
+/// For each line `i`, the first closing line of a code block starting at
+/// `i` (included), if there is one.
 fn next_fence_close(lines: &[(usize, &str)]) -> Vec<Option<usize>> {
     let mut next = vec![None; lines.len()];
     let mut found = None;
@@ -156,13 +156,13 @@ fn next_fence_close(lines: &[(usize, &str)]) -> Vec<Option<usize>> {
     next
 }
 
-/// Bloc de code ouvert à la ligne `open` et fermé à la ligne `close`.
+/// Code block opened at line `open` and closed at line `close`.
 fn code_item<'a>(text: &'a str, lines: &[(usize, &'a str)], open: usize, close: usize) -> Item<'a> {
     let (open_start, open_line) = lines.get(open).copied().unwrap_or((0, ""));
     let (close_start, close_line) = lines.get(close).copied().unwrap_or((0, ""));
     let content_start = open_start + open_line.len() + 1;
-    // Sans ligne de contenu, le contenu est vide (le `\n` d'ouverture est
-    // aussi celui qui précède la fermeture).
+    // Without a content line, the content is empty (the opening `\n` is
+    // also the one before the closing).
     let content = text
         .get(content_start..close_start.saturating_sub(1))
         .unwrap_or("");
@@ -172,7 +172,7 @@ fn code_item<'a>(text: &'a str, lines: &[(usize, &'a str)], open: usize, close: 
     }
 }
 
-/// Lignes du texte (séparées par `\n`), avec la position de leur début.
+/// Lines of the text (separated by `\n`), with the position of their start.
 fn split_lines(text: &str) -> Vec<(usize, &str)> {
     let mut start = 0;
     text.split('\n')
@@ -184,20 +184,20 @@ fn split_lines(text: &str) -> Vec<(usize, &str)> {
         .collect()
 }
 
-/// Ligne d'ouverture d'un bloc de code : `` ``` ``, éventuellement suivi d'un
-/// mot collé (le nom de langage, F192), puis de blancs.
+/// Opening line of a code block: `` ``` ``, optionally followed by a
+/// glued word (the language name, F192), then blanks.
 fn is_fence_open(line: &str) -> bool {
     line.trim_end()
         .strip_prefix("```")
         .is_some_and(|word| !word.contains(|c: char| c.is_whitespace() || c == '`'))
 }
 
-/// Ligne de fermeture d'un bloc de code : `` ``` `` seul, puis des blancs.
+/// Closing line of a code block: `` ``` `` alone, then blanks.
 fn is_fence_close(line: &str) -> bool {
     line.trim_end() == "```"
 }
 
-/// Genre d'une ligne et longueur de son signe de début de ligne.
+/// Kind of a line and length of its line-start marker.
 fn classify(line: &str) -> (LineKind<'_>, usize) {
     if line.starts_with("> ") {
         return (LineKind::Quote, 2);

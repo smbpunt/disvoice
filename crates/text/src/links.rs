@@ -1,18 +1,18 @@
-//! Repérage des adresses cliquables (F201).
+//! Detection of clickable addresses (F201).
 
 use std::ops::Range;
 
-/// Débuts d'adresse reconnus, comparés sans tenir compte de la casse ASCII.
+/// Recognised address starts, compared ignoring ASCII case.
 const SCHEMES: [&str; 2] = ["https://", "http://"];
 
-/// Caractères retirés de la fin d'une adresse : ponctuation et signes de mise
-/// en forme (F201). La parenthèse fermante est traitée à part.
+/// Characters removed from the end of an address: punctuation and
+/// formatting markers (F201). The closing parenthesis is handled separately.
 const TRAILING: [char; 10] = ['.', ',', ';', ':', '!', '?', '*', '~', '|', '`'];
 
-/// Plages (en octets) des adresses `http://` et `https://` d'un texte, dans
-/// l'ordre. Une adresse commence après un caractère qui n'est ni une lettre ni
-/// un chiffre, va jusqu'au premier blanc, et perd en fin la ponctuation et les
-/// signes de mise en forme. Il lui faut au moins un caractère après `://`.
+/// Ranges (in bytes) of the `http://` and `https://` addresses of a text, in
+/// order. An address starts after a character that is neither a letter nor
+/// a digit, runs to the first blank, and loses trailing punctuation and
+/// formatting markers. It needs at least one character after `://`.
 pub(crate) fn find_links(text: &str) -> Vec<Range<usize>> {
     let mut links = Vec::new();
     let mut from = 0;
@@ -31,8 +31,8 @@ pub(crate) fn find_links(text: &str) -> Vec<Range<usize>> {
     links
 }
 
-/// Position du prochain début d'adresse à partir de `from`, précédé d'un
-/// caractère qui n'est ni une lettre ni un chiffre.
+/// Position of the next address start from `from`, preceded by a
+/// character that is neither a letter nor a digit.
 fn next_scheme(text: &str, from: usize) -> Option<usize> {
     let mut search = from;
     loop {
@@ -51,7 +51,7 @@ fn next_scheme(text: &str, from: usize) -> Option<usize> {
     }
 }
 
-/// Longueur du début d'adresse placé en `at`, ou 0 s'il n'y en a pas.
+/// Length of the address start at `at`, or 0 if there is none.
 fn scheme_len_at(text: &str, at: usize) -> usize {
     SCHEMES
         .iter()
@@ -62,15 +62,15 @@ fn scheme_len_at(text: &str, at: usize) -> usize {
         .map_or(0, |scheme| scheme.len())
 }
 
-/// Longueur d'une adresse brute une fois sa fin nettoyée : ponctuation et
-/// signes retirés, ainsi qu'une parenthèse fermante sans son ouvrante.
+/// Length of a raw address once its end is cleaned: punctuation and
+/// markers removed, as well as a closing parenthesis without its opening one.
 fn trimmed_len(raw: &str) -> usize {
     let mut url = raw;
     while let Some(last) = url.chars().next_back() {
         let unbalanced_paren = last == ')' && url.matches(')').count() > url.matches('(').count();
         if TRAILING.contains(&last) || unbalanced_paren {
-            // `last` est le dernier caractère : la coupe tombe sur une
-            // frontière de caractère.
+            // `last` is the last character: the cut falls on a
+            // character boundary.
             url = &url[..url.len() - last.len_utf8()];
         } else {
             break;

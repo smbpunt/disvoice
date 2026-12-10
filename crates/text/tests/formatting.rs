@@ -1,4 +1,4 @@
-//! Mise en forme (F190 à F194) et plages de code (F198).
+//! Formatting (F190 to F194) and code ranges (F198).
 
 mod common;
 
@@ -13,7 +13,7 @@ fn both(bold: bool, italic: bool, strike: bool) -> Style {
     }
 }
 
-// --- Une mise en forme à la fois (F190, F191) ---
+// --- One formatting at a time (F190, F191) ---
 
 #[test]
 fn bold() {
@@ -167,7 +167,7 @@ fn blocks_do_not_nest() {
     );
 }
 
-// --- Emboîtements (F190) ---
+// --- Nestings (F190) ---
 
 #[test]
 fn bold_inside_italic() {
@@ -243,15 +243,15 @@ fn two_spoilers_stay_two() {
 
 #[test]
 fn crossing_signs_keep_the_inner_pair() {
-    // `**` s'ouvre, `~~` s'ouvre, `**` ferme : le `~~` ouvert au milieu
-    // redevient du texte, et le dernier `~~` n'a plus de pendant.
+    // `**` opens, `~~` opens, `**` closes: the `~~` opened in the middle
+    // becomes text again, and the last `~~` has no counterpart left.
     assert_eq!(
         parse("**a ~~b** c~~"),
         one_line_of(vec![text("a ~~b", BOLD), text(" c~~", PLAIN)])
     );
 }
 
-// --- Cas de F190 à F194 ---
+// --- Cases of F190 to F194 ---
 
 #[test]
 fn sign_without_its_pair_is_text() {
@@ -346,7 +346,7 @@ fn language_word_is_not_shown() {
 
 #[test]
 fn opening_line_with_two_words_is_not_a_fence() {
-    // « ```rust extra » n'ouvre pas : le « ``` » suivant ouvre donc le bloc.
+    // « ```rust extra » does not open: the next « ``` » therefore opens the block.
     assert_eq!(
         parse("```rust extra\n```\nx\n```").blocks,
         vec![
@@ -362,7 +362,7 @@ fn empty_text_has_no_block() {
     assert_eq!(parse("\n \n\t"), Document::default());
 }
 
-// --- Plages de code (F198) ---
+// --- Code ranges (F198) ---
 
 #[test]
 fn code_ranges_cover_inline_code_and_blocks() {

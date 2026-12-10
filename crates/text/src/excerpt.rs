@@ -1,5 +1,5 @@
-//! Extrait d'un message sur une ligne (F193) et extrait d'un résultat de
-//! recherche (F222).
+//! One-line excerpt of a message (F193) and excerpt of a search result
+//! (F222).
 
 use std::ops::Range;
 
@@ -8,49 +8,49 @@ use crate::fold::{fold_clusters, word_ranges};
 use crate::search::Query;
 use crate::split::{Part, split_at_ranges};
 
-/// Nombre de caractères gardés, au plus, avant le premier mot trouvé dans
-/// l'extrait d'un résultat de recherche (« peu avant », F222).
+/// Maximum number of characters kept before the first found word in
+/// the excerpt of a search result ("a little before", F222).
 const LEAD_CHARS: usize = 20;
 
-/// Marque d'un début de texte coupé.
+/// Marker of a cut start of text.
 const ELLIPSIS: &str = "…";
 
-/// Extrait d'un message sur une ligne : rien n'y est cliquable, les mentions y
-/// sont du texte ordinaire, un spoiler y reste masqué (F193). C'est
-/// l'affichage qui le coupe à la place disponible.
+/// One-line excerpt of a message: nothing in it is clickable, mentions are
+/// ordinary text there, a spoiler stays hidden (F193). The display is what
+/// cuts it to the available space.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Excerpt {
     segments: Vec<Segment>,
 }
 
-/// Morceau d'un extrait.
+/// Piece of an excerpt.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Segment {
-    /// Texte du morceau (jamais vide, sans saut de ligne).
+    /// Text of the piece (never empty, no line break).
     pub text: String,
-    /// Façon de l'afficher.
+    /// How to display it.
     pub kind: SegmentKind,
 }
 
-/// Façon d'afficher un morceau d'extrait.
+/// How to display an excerpt piece.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SegmentKind {
-    /// Texte ordinaire.
+    /// Ordinary text.
     Text,
-    /// Texte d'un spoiler, toujours masqué dans un extrait.
+    /// Text of a spoiler, always hidden in an excerpt.
     Spoiler,
-    /// Mot trouvé par une recherche, mis en évidence (jamais dans un spoiler).
+    /// Word found by a search, highlighted (never in a spoiler).
     Highlight,
 }
 
-/// Extrait d'un message (F193) : le texte du document, sans signes de mise en
-/// forme ni mot de langage (ils n'y sont plus), lignes jointes par une espace,
-/// lignes vides omises. Les numéros d'une liste numérotée sont gardés (`1. `),
-/// puisqu'ils sont affichés tels qu'écrits.
+/// Excerpt of a message (F193): the text of the document, without formatting
+/// markers or language word (they are no longer there), lines joined by a space,
+/// empty lines omitted. The numbers of a numbered list are kept (`1. `),
+/// since they are displayed as written.
 ///
-/// Pour un canal sans mise en forme, passer le document de
-/// [`plain`](crate::plain) : l'extrait garde alors les signes, sans spoiler
-/// masqué (F200).
+/// For a channel without formatting, pass the document of
+/// [`plain`](crate::plain): the excerpt then keeps the markers, with no hidden
+/// spoiler (F200).
 pub fn excerpt(document: &Document) -> Excerpt {
     let mut out = Excerpt::default();
     for block in &document.blocks {
@@ -72,22 +72,22 @@ pub fn excerpt(document: &Document) -> Excerpt {
     out
 }
 
-/// Extrait d'un résultat de recherche (F222) : celui de [`excerpt`], où les
-/// mots visibles qui commencent par un mot cherché sont mis en évidence en
-/// entier. S'il y en a, l'extrait commence peu avant le premier (au début d'un
-/// mot, précédé de « … ») ; sinon (mots trouvés seulement dans un spoiler ou
-/// dans le mot de langage d'un bloc), il part du début, sans rien en évidence.
+/// Excerpt of a search result (F222): that of [`excerpt`], where the
+/// visible words that start with a searched word are highlighted in
+/// full. If there are any, the excerpt starts a little before the first (at the start of a
+/// word, preceded by « … »); otherwise (words found only in a spoiler or
+/// in the language word of a block), it starts from the beginning, with nothing highlighted.
 ///
-/// La règle de correspondance est celle de [`Query`] ; seule la découpe en
-/// mots diffère, parce qu'elle se fait sur le texte affiché, signes retirés.
-/// Deux limites connues en découlent :
+/// The matching rule is that of [`Query`]; only the split into
+/// words differs, because it is done on the displayed text, markers removed.
+/// Two known limits follow:
 ///
-/// - un mot coupé par des signes (`épi**nglé**`) est un seul mot affiché,
-///   « épinglé » ; la recherche « ngl » trouve le message (mot « nglé » du
-///   texte écrit) mais rien n'est mis en évidence ;
-/// - à l'inverse, dans `mo**t** motif`, la recherche « mot » met en évidence
-///   le « mot » affiché alors que le texte écrit n'a que « mo » et « t » : le
-///   message est trouvé par « motif ».
+/// - a word split by markers (`épi**nglé**`) is a single displayed word,
+///   « épinglé »; the search « ngl » finds the message (word « nglé » of the
+///   written text) but nothing is highlighted;
+/// - conversely, in `mo**t** motif`, the search « mot » highlights the
+///   displayed « mot » while the written text only has « mo » and « t »: the
+///   message is found by « motif ».
 pub fn search_excerpt(query: &Query, document: &Document) -> Excerpt {
     let mut out = Excerpt::default();
     for segment in excerpt(document).segments {
@@ -101,14 +101,14 @@ pub fn search_excerpt(query: &Query, document: &Document) -> Excerpt {
 }
 
 impl Excerpt {
-    /// Morceaux de l'extrait, dans l'ordre ; deux voisins sont toujours de
-    /// genres différents. Vide pour un message sans texte visible.
+    /// Pieces of the excerpt, in order; two neighbours always have
+    /// different kinds. Empty for a message without visible text.
     pub fn segments(&self) -> &[Segment] {
         &self.segments
     }
 
-    /// Ajoute du texte, fusionné avec le morceau précédent s'il est du même
-    /// genre.
+    /// Appends text, merged with the previous piece if it has the same
+    /// kind.
     fn push(&mut self, text: &str, kind: SegmentKind) {
         if text.is_empty() {
             return;
@@ -119,8 +119,8 @@ impl Excerpt {
         }
     }
 
-    /// Ajoute une ligne, précédée d'une espace s'il y a déjà du texte. Une
-    /// ligne faite seulement de blancs est omise.
+    /// Appends a line, preceded by a space if there is already text. A
+    /// line made only of blanks is omitted.
     fn push_line(&mut self, line: Vec<Segment>) {
         if line.iter().all(|s| s.text.trim().is_empty()) {
             return;
@@ -131,8 +131,8 @@ impl Excerpt {
         line.iter().for_each(|s| self.push(&s.text, s.kind));
     }
 
-    /// Coupe le début de l'extrait s'il y a plus de [`LEAD_CHARS`] caractères
-    /// avant le premier mot en évidence.
+    /// Cuts the start of the excerpt if there are more than [`LEAD_CHARS`] characters
+    /// before the first highlighted word.
     fn cut_before_first_highlight(&mut self) {
         let Some(first) = self
             .segments
@@ -164,12 +164,12 @@ impl Excerpt {
     }
 }
 
-/// Endroit où couper `text` (ce qui précède le premier mot trouvé) pour en
-/// garder au plus [`LEAD_CHARS`] caractères à partir de `from` (frontière de
-/// caractère) : `from` s'il commence un mot, sinon le début du mot suivant ;
-/// et `from` lui-même si aucun mot ne commence avant la fin (pas de blanc, ou
-/// seulement celui qui précède le mot trouvé) : le contexte est alors gardé,
-/// coupé au caractère.
+/// Where to cut `text` (what precedes the first found word) to keep
+/// at most [`LEAD_CHARS`] characters from `from` (character boundary):
+/// `from` if it starts a word, otherwise the start of the next word;
+/// and `from` itself if no word starts before the end (no blank, or
+/// only the one that precedes the found word): the context is then kept,
+/// cut at the character.
 fn cut_point(text: &str, from: usize) -> usize {
     let (head, tail) = text.split_at_checked(from).unwrap_or((text, ""));
     if head.ends_with(char::is_whitespace) {
@@ -182,7 +182,7 @@ fn cut_point(text: &str, from: usize) -> usize {
     next_word.filter(|&at| at < text.len()).unwrap_or(from)
 }
 
-/// Retire les `cut` premiers octets d'une suite de morceaux.
+/// Removes the first `cut` bytes of a sequence of pieces.
 fn drop_prefix(segments: Vec<Segment>, mut cut: usize) -> Vec<Segment> {
     let mut kept = Vec::with_capacity(segments.len());
     for mut segment in segments {
@@ -197,7 +197,7 @@ fn drop_prefix(segments: Vec<Segment>, mut cut: usize) -> Vec<Segment> {
     kept
 }
 
-/// Ajoute un texte visible en mettant en évidence ses mots trouvés.
+/// Appends a visible text, highlighting its found words.
 fn highlight(query: &Query, text: &str, out: &mut Excerpt) {
     for part in split_at_ranges(text, &hit_ranges(query, text)) {
         match part {
@@ -207,8 +207,8 @@ fn highlight(query: &Query, text: &str, out: &mut Excerpt) {
     }
 }
 
-/// Plages (dans `text`) des mots qui commencent par un mot cherché, avec la
-/// même découpe en mots que la recherche.
+/// Ranges (in `text`) of the words that start with a searched word, with the
+/// same split into words as the search.
 fn hit_ranges(query: &Query, text: &str) -> Vec<Range<usize>> {
     let mut clusters: Vec<(Range<usize>, Range<usize>)> = Vec::new();
     let folded = fold_clusters(text, |original, folded| clusters.push((original, folded)));
@@ -227,7 +227,7 @@ fn hit_ranges(query: &Query, text: &str) -> Vec<Range<usize>> {
         .collect()
 }
 
-/// Morceaux d'une ligne pour un extrait, précédés de `prefix` (numéro).
+/// Pieces of a line for an excerpt, preceded by `prefix` (number).
 fn line_segments(prefix: &str, line: &Line) -> Vec<Segment> {
     let mut out = Excerpt::default();
     out.push(prefix, SegmentKind::Text);

@@ -1,29 +1,29 @@
-//! Découpage d'une ligne en jetons : code, liens, texte et suites de signes.
+//! Splitting of a line into tokens: code, links, text and runs of markers.
 
 use std::ops::Range;
 
 use crate::links::find_links;
 use crate::split::{Part, split_at_ranges};
 
-/// Jeton d'une ligne, avant l'appariement des signes.
+/// Token of a line, before the markers are paired.
 #[derive(Debug)]
 pub(super) enum Token<'a> {
-    /// Texte sans signe de mise en forme.
+    /// Text without formatting markers.
     Text(&'a str),
-    /// Contenu d'un code en ligne, sans ses accents graves.
+    /// Content of an inline code, without its backticks.
     Code(&'a str),
-    /// Adresse cliquable.
+    /// Clickable address.
     Link(&'a str),
-    /// Suite de signes identiques (`*`, `~` ou `|`).
+    /// Run of identical markers (`*`, `~` or `|`).
     Run(Run),
 }
 
-/// Famille d'un signe de mise en forme dans une ligne.
+/// Family of a formatting marker within a line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Sign {
-    /// `*` (italique) et `**` (gras).
+    /// `*` (italic) and `**` (bold).
     Star,
-    /// `~~` (barré).
+    /// `~~` (strikethrough).
     Tilde,
     /// `||` (spoiler).
     Pipe,
@@ -39,7 +39,7 @@ impl Sign {
         }
     }
 
-    /// Caractère du signe.
+    /// Character of the marker.
     pub(super) fn char(self) -> char {
         match self {
             Self::Star => '*',
@@ -49,7 +49,7 @@ impl Sign {
     }
 }
 
-/// Mise en forme posée par une paire de signes.
+/// Formatting applied by a pair of markers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Mark {
     Bold,
@@ -59,7 +59,7 @@ pub(super) enum Mark {
 }
 
 impl Mark {
-    /// Nombre de caractères du signe.
+    /// Number of characters of the marker.
     pub(super) fn width(self) -> usize {
         match self {
             Self::Italic => 1,
@@ -68,27 +68,27 @@ impl Mark {
     }
 }
 
-/// Suite maximale d'un même signe, et ce que l'appariement en a fait.
+/// Maximal run of the same marker, and what the pairing made of it.
 #[derive(Debug)]
 pub(super) struct Run {
     pub(super) sign: Sign,
-    /// Nombre de caractères de la suite.
+    /// Number of characters of the run.
     pub(super) len: usize,
-    /// Suivie d'un caractère qui n'est pas un blanc (F190).
+    /// Followed by a character that is not a blank (F190).
     pub(super) can_open: bool,
-    /// Précédée d'un caractère qui n'est pas un blanc (F190).
+    /// Preceded by a character that is not a blank (F190).
     pub(super) can_close: bool,
-    /// Paires fermées par le début de la suite, de gauche à droite.
+    /// Pairs closed by the start of the run, from left to right.
     pub(super) closes: Vec<Mark>,
-    /// Paires ouvertes par la fin de la suite, de la plus intérieure (la plus
-    /// à droite) à la plus extérieure.
+    /// Pairs opened by the end of the run, from the innermost (the
+    /// rightmost) to the outermost.
     pub(super) opens: Vec<Mark>,
-    /// Caractères encore disponibles pour ouvrir, pendant l'appariement.
+    /// Characters still available to open, during pairing.
     pub(super) open_left: usize,
 }
 
 impl Run {
-    /// Caractères de la suite restés du texte ordinaire.
+    /// Characters of the run that stayed ordinary text.
     pub(super) fn literal_len(&self) -> usize {
         let used: usize = self
             .closes
@@ -100,17 +100,17 @@ impl Run {
     }
 }
 
-/// Plages (en octets, accents graves compris) des codes en ligne d'une ligne.
+/// Ranges (in bytes, backticks included) of the inline codes of a line.
 ///
-/// Un accent grave ouvre s'il est suivi d'un caractère qui n'est pas un blanc ;
-/// le suivant ferme s'il est précédé d'un caractère qui n'est pas un blanc et
-/// que le code n'est pas vide. Sinon ce second accent grave peut à son tour
-/// ouvrir.
+/// A backtick opens if it is followed by a character that is not a blank;
+/// the next one closes if it is preceded by a character that is not a blank and
+/// the code is not empty. Otherwise that second backtick can in turn
+/// open.
 pub(crate) fn code_spans(line: &str) -> Vec<Range<usize>> {
     let mut spans = Vec::new();
     let mut from = 0;
     while let Some(open) = line.get(from..).and_then(|s| s.find('`')).map(|i| from + i) {
-        // L'accent grave est ASCII : `open + 1` est une frontière de caractère.
+        // The backtick is ASCII: `open + 1` is a character boundary.
         let after = open + 1;
         let tail = line.get(after..).unwrap_or("");
         if !starts_with_non_blank(tail) {
@@ -138,8 +138,8 @@ fn ends_with_non_blank(text: &str) -> bool {
     text.chars().next_back().is_some_and(|c| !c.is_whitespace())
 }
 
-/// Découpe une ligne en jetons : code en ligne d'abord, puis liens dans le
-/// reste, puis suites de signes dans le texte.
+/// Splits a line into tokens: inline code first, then links in the
+/// rest, then runs of markers in the text.
 pub(super) fn tokenize(line: &str) -> Vec<Token<'_>> {
     let mut tokens = Vec::new();
     for part in split_at_ranges(line, &code_spans(line)) {
@@ -161,17 +161,17 @@ fn push_outside_code<'a>(text: &'a str, tokens: &mut Vec<Token<'a>>) {
     }
 }
 
-/// Contenu d'un code en ligne, sans ses deux accents graves.
+/// Content of an inline code, without its two backticks.
 fn strip_backticks(code: &str) -> &str {
     code.strip_prefix('`')
         .and_then(|c| c.strip_suffix('`'))
         .unwrap_or(code)
 }
 
-/// Sépare le texte ordinaire des suites de signes.
+/// Separates ordinary text from runs of markers.
 fn push_runs<'a>(text: &'a str, tokens: &mut Vec<Token<'a>>) {
-    // Les positions viennent de `char_indices` et les signes sont ASCII :
-    // les tranches ci-dessous tombent sur des frontières de caractère.
+    // The positions come from `char_indices` and the markers are ASCII:
+    // the slices below fall on character boundaries.
     let mut plain_start = 0;
     let mut chars = text.char_indices().peekable();
     while let Some((at, c)) = chars.next() {
@@ -199,8 +199,8 @@ fn push_runs<'a>(text: &'a str, tokens: &mut Vec<Token<'a>>) {
     }
 }
 
-/// Caractère au bord d'un jeton : `first` pour le premier, sinon le dernier.
-/// Le code compte pour son accent grave, jamais un blanc.
+/// Character at the edge of a token: `first` for the first, otherwise the last.
+/// Code counts as its backtick, never a blank.
 fn edge(token: &Token<'_>, first: bool) -> Option<char> {
     match token {
         Token::Text(text) | Token::Link(text) if first => text.chars().next(),
@@ -210,7 +210,7 @@ fn edge(token: &Token<'_>, first: bool) -> Option<char> {
     }
 }
 
-/// Calcule, pour chaque suite de signes, si elle peut ouvrir ou fermer.
+/// Computes, for each run of markers, whether it can open or close.
 fn set_flanks(tokens: &mut [Token<'_>]) {
     for i in 0..tokens.len() {
         let before = i.checked_sub(1).and_then(|p| edge(&tokens[p], false));

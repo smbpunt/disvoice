@@ -1,19 +1,19 @@
-//! Découpe d'un texte selon des plages (code, liens, mots trouvés).
+//! Splitting of a text along ranges (code, links, found words).
 
 use std::ops::Range;
 
-/// Morceau d'un texte découpé par [`split_at_ranges`].
+/// Piece of a text split by [`split_at_ranges`].
 pub(crate) enum Part<'a> {
-    /// Texte entre deux plages (jamais vide).
+    /// Text between two ranges (never empty).
     Between(&'a str),
-    /// Texte d'une plage.
+    /// Text of a range.
     Inside(&'a str),
 }
 
-/// Découpe `text` selon des plages (en octets) triées, disjointes et tombant
-/// sur des frontières de caractère : rend dans l'ordre les morceaux entre les
-/// plages et les plages elles-mêmes. Une plage qui ne respecte pas cela est
-/// ignorée (son texte reste dans le morceau suivant) : rien ne panique.
+/// Splits `text` along sorted, disjoint ranges (in bytes) that fall
+/// on character boundaries: yields in order the pieces between the
+/// ranges and the ranges themselves. A range that does not respect this is
+/// ignored (its text stays in the next piece): nothing panics.
 pub(crate) fn split_at_ranges<'a>(text: &'a str, ranges: &[Range<usize>]) -> Vec<Part<'a>> {
     let mut parts = Vec::with_capacity(ranges.len() * 2 + 1);
     let mut cursor = 0;

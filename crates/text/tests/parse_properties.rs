@@ -1,5 +1,5 @@
-//! Propriétés de `parse` sur des chaînes tirées au hasard : ce qu'il retire
-//! du texte, et son temps sur des messages de 2 000 caractères.
+//! Properties of `parse` on randomly drawn strings: what it removes
+//! from the text, and its time on messages of 2,000 characters.
 
 mod common;
 
@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 use common::Rng;
 use disvoice_text::{Block, Document, Line, Piece, Query, excerpt, parse, search_excerpt};
 
-/// Caractères que `parse` peut retirer partout : signes de mise en forme,
-/// signes de début de ligne (`> `, `- `, `1. `) et blancs.
+/// Characters that `parse` can remove anywhere: formatting markers,
+/// line-start markers (`> `, `- `, `1. `) and blanks.
 fn is_droppable(c: char) -> bool {
     matches!(c, '*' | '~' | '|' | '`' | '>' | '-' | '.') || c.is_whitespace()
 }
@@ -30,7 +30,7 @@ fn push_line(line: &Line, out: &mut String) {
     }
 }
 
-/// Texte visible d'un document, remis bout à bout, numéros de liste compris.
+/// Visible text of a document, put back to back, list numbers included.
 fn visible(document: &Document) -> String {
     let mut out = String::new();
     for block in &document.blocks {
@@ -61,8 +61,8 @@ fn counts(text: &str) -> HashMap<char, usize> {
     map
 }
 
-/// Caractères qui peuvent être un mot de langage : ceux des lignes qui
-/// commencent par `` ``` ``.
+/// Characters that can be a language word: those of the lines that
+/// start with `` ``` ``.
 fn language_chars(text: &str) -> HashMap<char, usize> {
     let fences: String = text
         .split('\n')
@@ -97,7 +97,7 @@ fn parse_only_drops_signs_line_prefixes_and_language_words() {
     }
 }
 
-/// Chaîne de 2 000 caractères faite de morceaux piégeux.
+/// String of 2,000 characters made of tricky pieces.
 fn tricky_message(rng: &mut Rng) -> String {
     let mut text = String::new();
     while text.chars().count() < 2_000 {
@@ -108,8 +108,8 @@ fn tricky_message(rng: &mut Rng) -> String {
 
 #[test]
 fn long_random_messages_parse_quickly() {
-    // Borne large (code non optimisé) : elle attrape un comportement
-    // quadratique ou pire, pas une lenteur ordinaire.
+    // Generous bound (unoptimised code): it catches quadratic or worse
+    // behaviour, not ordinary slowness.
     const LIMIT: Duration = Duration::from_millis(200);
     let mut rng = Rng::new(12);
     let query = Query::new("ab é mot chat");
@@ -124,6 +124,6 @@ fn long_random_messages_parse_quickly() {
         let _ = excerpt(&document);
         let _ = search_excerpt(&query, &document);
         let spent = started.elapsed();
-        assert!(spent < LIMIT, "{spent:?} pour {text:?}");
+        assert!(spent < LIMIT, "{spent:?} for {text:?}");
     }
 }

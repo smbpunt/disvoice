@@ -1,83 +1,83 @@
-//! Document analysé : blocs, lignes et morceaux.
+//! Parsed document: blocks, lines and pieces.
 
-/// Texte d'un message découpé pour l'affichage : une suite de blocs.
+/// Text of a message split for display: a sequence of blocks.
 ///
-/// Rendu par [`parse`](crate::parse) (canal avec mise en forme) ou par
-/// [`plain`](crate::plain) (canal sans mise en forme).
+/// Rendered by [`parse`](crate::parse) (channel with formatting) or by
+/// [`plain`](crate::plain) (channel without formatting).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Document {
-    /// Blocs dans l'ordre du texte.
+    /// Blocks in text order.
     pub blocks: Vec<Block>,
 }
 
-/// Bloc d'un document (F191). Les blocs ne s'emboîtent pas.
+/// Block of a document (F191). Blocks do not nest.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Block {
-    /// Lignes ordinaires voisines, lignes vides comprises.
+    /// Neighbouring ordinary lines, empty lines included.
     Paragraph(Vec<Line>),
-    /// Bloc de code entre deux lignes `` ``` `` : son contenu tel qu'écrit,
-    /// lignes séparées par `\n`, sans le mot de langage (F192).
+    /// Code block between two `` ``` `` lines: its content as written,
+    /// lines separated by `\n`, without the language word (F192).
     Code(String),
-    /// Citation : lignes voisines commençant par `> `, sans ce signe.
+    /// Quote: neighbouring lines starting with `> `, without that marker.
     Quote(Vec<Line>),
-    /// Liste à puces : lignes voisines commençant par `- `, sans ce signe.
+    /// Bullet list: neighbouring lines starting with `- `, without that marker.
     BulletList(Vec<Line>),
-    /// Liste numérotée : lignes voisines commençant par un nombre suivi de
+    /// Numbered list: neighbouring lines starting with a number followed by
     /// `. `.
     NumberedList(Vec<NumberedItem>),
 }
 
-/// Élément d'une liste numérotée.
+/// Item of a numbered list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NumberedItem {
-    /// Numéro tel qu'écrit (chiffres ASCII, sans le point), affiché tel quel.
+    /// Number as written (ASCII digits, without the dot), displayed as is.
     pub number: String,
-    /// Texte de l'élément, après `. `.
+    /// Text of the item, after `. `.
     pub line: Line,
 }
 
-/// Une ligne de texte : ses morceaux, dans l'ordre. Une mise en forme ne
-/// traverse jamais une ligne (F190).
+/// A line of text: its pieces, in order. Formatting never crosses a
+/// line (F190).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Line {
-    /// Morceaux de la ligne ; vide pour une ligne vide.
+    /// Pieces of the line; empty for an empty line.
     pub pieces: Vec<Piece>,
 }
 
-/// Morceau d'une ligne : visible tel quel, ou caché dans un spoiler.
+/// Piece of a line: visible as is, or hidden in a spoiler.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Piece {
-    /// Morceau visible.
+    /// Visible piece.
     Span(Span),
-    /// Spoiler (`||…||`, F193) : ses morceaux, masqués jusqu'au clic. Un
-    /// spoiler écrit dans un autre se fond dans celui qui l'entoure.
+    /// Spoiler (`||…||`, F193): its pieces, hidden until clicked. A spoiler
+    /// written inside another merges into the one around it.
     Spoiler(Vec<Span>),
 }
 
-/// Morceau élémentaire de texte.
+/// Elementary piece of text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Span {
-    /// Texte ordinaire avec ses styles.
+    /// Ordinary text with its styles.
     Text {
-        /// Texte affiché, signes de mise en forme retirés.
+        /// Displayed text, formatting markers removed.
         text: String,
-        /// Styles appliqués.
+        /// Applied styles.
         style: Style,
     },
-    /// Code en ligne (`` `…` ``) : affiché tel quel, sans style, sans lien ni
+    /// Inline code (`` `…` ``): displayed as is, with no style, link or
     /// mention (F192).
     Code(String),
-    /// Lien (F201) : le texte affiché est exactement l'adresse ouverte (F202).
+    /// Link (F201): the displayed text is exactly the opened address (F202).
     Link {
-        /// Adresse, `http://` ou `https://`.
+        /// Address, `http://` or `https://`.
         url: String,
-        /// Styles appliqués (un lien peut être en gras).
+        /// Applied styles (a link can be bold).
         style: Style,
     },
 }
 
 impl Span {
-    /// Texte affiché du morceau : le texte, le code ou l'adresse.
+    /// Displayed text of the piece: the text, the code or the address.
     pub(crate) fn text(&self) -> &str {
         match self {
             Self::Text { text, .. } | Self::Code(text) | Self::Link { url: text, .. } => text,
@@ -85,13 +85,13 @@ impl Span {
     }
 }
 
-/// Styles d'un texte, qui se combinent librement (F190).
+/// Styles of a text, which combine freely (F190).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Style {
-    /// Gras (`**…**`).
+    /// Bold (`**…**`).
     pub bold: bool,
-    /// Italique (`*…*`).
+    /// Italic (`*…*`).
     pub italic: bool,
-    /// Barré (`~~…~~`).
+    /// Strikethrough (`~~…~~`).
     pub strike: bool,
 }

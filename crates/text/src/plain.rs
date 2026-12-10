@@ -1,14 +1,14 @@
-//! Document d'un canal sans mise en forme (F200).
+//! Document of a channel without formatting (F200).
 
 use crate::document::{Block, Document, Line, Piece, Span, Style};
 use crate::links::find_links;
 use crate::split::{Part, split_at_ranges};
 
-/// Découpe un message d'un canal sans mise en forme : un seul paragraphe, une
-/// ligne par ligne du texte, signes compris, avec ses liens (F200, F201).
+/// Splits a message of a channel without formatting: a single paragraph, one
+/// line per line of the text, markers included, with its links (F200, F201).
 ///
-/// Remis bout à bout, les morceaux des lignes, joints par `\n`, rendent
-/// exactement le texte d'origine.
+/// Put back to back, the pieces of the lines, joined by `\n`, yield
+/// exactly the original text.
 pub fn plain(text: &str) -> Document {
     let lines = text.split('\n').map(plain_line).collect();
     Document {

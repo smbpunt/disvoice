@@ -1,4 +1,4 @@
-//! Emboîtements sans espace (F190) et lignes vides au bord du message.
+//! Glued nestings (F190) and empty lines at the edge of the message.
 
 mod common;
 
@@ -11,7 +11,7 @@ const BOLD_ITALIC: Style = Style {
     strike: false,
 };
 
-// --- `*` avec `*`, `**` avec `**` ---
+// --- `*` with `*`, `**` with `**` ---
 
 #[test]
 fn italic_glued_inside_bold() {
@@ -61,7 +61,7 @@ fn triple_star_still_opens_bold_and_italic() {
     );
 }
 
-// --- Les mêmes formes avec `~~` et `||` ---
+// --- The same shapes with `~~` and `||` ---
 
 #[test]
 fn italic_glued_inside_strike_and_spoiler() {
@@ -132,7 +132,7 @@ fn lone_star_crossing_spoiler_and_bold() {
     );
 }
 
-// --- Lignes vides au bord du message ---
+// --- Empty lines at the edge of the message ---
 
 #[test]
 fn trailing_blank_lines_give_no_paragraph() {
@@ -153,7 +153,7 @@ fn trailing_blank_lines_give_no_paragraph() {
 fn blank_lines_between_text_are_kept() {
     assert_eq!(parse("a\n\nb").blocks.len(), 1);
     let Block::Paragraph(lines) = &parse("a\n\nb").blocks[0] else {
-        panic!("paragraphe attendu");
+        panic!("paragraph expected");
     };
     assert_eq!(lines.len(), 3);
 }
@@ -161,7 +161,7 @@ fn blank_lines_between_text_are_kept() {
 #[test]
 fn plain_keeps_the_blank_lines() {
     let Block::Paragraph(lines) = &plain("\na\n").blocks[0] else {
-        panic!("paragraphe attendu");
+        panic!("paragraph expected");
     };
     assert_eq!(lines.len(), 3);
 }

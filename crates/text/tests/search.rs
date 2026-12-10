@@ -1,4 +1,4 @@
-//! Pliage, mots et règle de recherche (F221).
+//! Folding, words and search rule (F221).
 
 use disvoice_text::{Query, fold, index_text, matches, words};
 
@@ -34,7 +34,7 @@ fn fold_drops_variation_selectors_and_skin_tones_stay_symbols() {
 
 #[test]
 fn fold_keeps_compatibility_forms() {
-    // Limite connue : pas de NFKD.
+    // Known limit: no NFKD.
     assert_eq!(fold("２０２６ x²"), "２０２６ x²");
 }
 
@@ -129,7 +129,7 @@ fn index_text_is_the_deduplicated_folded_words() {
 
 #[test]
 fn index_and_rule_agree() {
-    // Ce que fera FTS5 : chaque mot cherché est le préfixe d'un mot indexé.
+    // What FTS5 will do: each searched word is the prefix of an indexed word.
     let bodies = ["Cet Été-là", "un achat", "Œuvre", "snake_case", "1️⃣0️⃣ dix"];
     let queries = ["ete", "chat", "oeuvre", "case", "10", "dix"];
     for body in bodies {
@@ -140,7 +140,7 @@ fn index_and_rule_agree() {
                 && q.words()
                     .iter()
                     .all(|w| indexed.split(' ').any(|i| i.starts_with(w.as_str())));
-            assert_eq!(by_index, matches(query, body), "{query:?} dans {body:?}");
+            assert_eq!(by_index, matches(query, body), "{query:?} in {body:?}");
         }
     }
 }

@@ -1,5 +1,5 @@
-//! Propriétés vérifiées sur des chaînes tirées au hasard (générateur
-//! déterministe) et, pour le pliage, sur chaque caractère d'Unicode.
+//! Properties checked on randomly drawn strings (deterministic
+//! generator) and, for folding, on every Unicode character.
 
 mod common;
 
@@ -11,12 +11,12 @@ use disvoice_text::{
 
 const RUNS: usize = 5_000;
 
-/// Texte d'un document de `plain`, remis bout à bout.
+/// Text of a `plain` document, put back to back.
 fn rebuild(document: &Document) -> String {
     let mut lines = Vec::new();
     for block in &document.blocks {
         let Block::Paragraph(block_lines) = block else {
-            panic!("plain ne rend que des paragraphes : {block:?}");
+            panic!("plain only yields paragraphs: {block:?}");
         };
         for line in block_lines {
             let mut text = String::new();
@@ -25,7 +25,7 @@ fn rebuild(document: &Document) -> String {
                     Piece::Span(Span::Text { text: t, .. }) => text.push_str(t),
                     Piece::Span(Span::Link { url, .. }) => text.push_str(url),
                     Piece::Span(Span::Code(_)) | Piece::Spoiler(_) => {
-                        panic!("plain ne rend ni code ni spoiler : {piece:?}")
+                        panic!("plain yields neither code nor spoilers: {piece:?}")
                     }
                 }
             }
@@ -55,14 +55,14 @@ fn plain_rebuilds_the_original_text() {
 
 #[test]
 fn parse_and_excerpts_never_panic() {
-    // Une panique ou une boucle sans fin ferait échouer ou bloquer ce test.
+    // A panic or an endless loop would make this test fail or hang.
     for text in strings(2) {
         let document = parse(&text);
         let _ = excerpt(&document);
         let _ = search_excerpt(&Query::new(&text), &document);
         let _ = search_excerpt(&Query::new("a ab é"), &plain(&text));
         for range in code_ranges(&text) {
-            assert!(text.get(range.clone()).is_some(), "{range:?} dans {text:?}");
+            assert!(text.get(range.clone()).is_some(), "{range:?} in {text:?}");
         }
     }
 }
@@ -106,10 +106,10 @@ fn query_matches_its_own_text() {
     }
 }
 
-/// Le tokenizer `ascii` de FTS5 garde dans un même jeton les lettres et
-/// chiffres ASCII et tout caractère non ASCII ; il met les majuscules ASCII
-/// en minuscules. Un mot indexé ne doit contenir ni autre caractère ASCII ni
-/// majuscule ASCII, sinon l'index et la règle divergeraient.
+/// The FTS5 `ascii` tokenizer keeps ASCII letters and digits and any
+/// non-ASCII character in the same token; it lowercases ASCII uppercase
+/// letters. An indexed word must contain no other ASCII character and no
+/// ASCII uppercase letter, otherwise the index and the rule would diverge.
 fn is_fts_ascii_token(word: &str) -> bool {
     !word.is_empty()
         && word
@@ -121,10 +121,10 @@ fn is_fts_ascii_token(word: &str) -> bool {
 fn indexed_and_query_words_stay_one_fts_token() {
     for text in strings(6) {
         for word in index_text(&text).split(' ').filter(|w| !w.is_empty()) {
-            assert!(is_fts_ascii_token(word), "{word:?} de {text:?}");
+            assert!(is_fts_ascii_token(word), "{word:?} from {text:?}");
         }
         for word in Query::new(&text).words() {
-            assert!(is_fts_ascii_token(word), "{word:?} de {text:?}");
+            assert!(is_fts_ascii_token(word), "{word:?} from {text:?}");
         }
     }
 }
@@ -136,8 +136,8 @@ fn every_char_folds_idempotently_into_fts_tokens() {
             continue;
         };
         let once = fold(c.encode_utf8(&mut [0; 4]));
-        // Chaque caractère du résultat est déjà plié : le pliage d'un texte
-        // plié (sans marque, donc caractère par caractère) ne change rien.
+        // Each character of the result is already folded: folding a folded
+        // text (no marks, hence character by character) changes nothing.
         for folded in once.chars() {
             let again = fold(folded.encode_utf8(&mut [0; 4]));
             assert_eq!(again, folded.to_string(), "U+{code:04X}");

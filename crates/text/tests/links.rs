@@ -1,4 +1,4 @@
-//! Liens (F201, F202), avec et sans mise en forme.
+//! Links (F201, F202), with and without formatting.
 
 mod common;
 
@@ -116,8 +116,8 @@ fn bracket_text_does_not_hide_the_address() {
 
 #[test]
 fn shown_text_is_the_opened_address() {
-    // Un lien n'a pas d'autre texte que son adresse : le type `Span::Link`
-    // n'en porte pas. Ici, le texte entre crochets reste du texte ordinaire.
+    // A link has no text other than its address: the `Span::Link` type
+    // does not carry one. Here, the text between brackets stays ordinary text.
     let message = "**[a](https://x.fr/?q=1)** et https://y.fr/z";
     for document in [parse(message), plain(message)] {
         assert_eq!(urls(&document), ["https://x.fr/?q=1", "https://y.fr/z"]);

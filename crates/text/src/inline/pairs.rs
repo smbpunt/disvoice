@@ -1,16 +1,16 @@
-//! Appariement des signes de mise en forme d'une ligne (F190).
+//! Pairing of the formatting markers of a line (F190).
 //!
-//! Une pile des suites qui peuvent ouvrir. Une suite qui peut fermer cherche,
-//! du haut de la pile, la dernière ouverture qui lui va : même signe, et pour
-//! `*`, même forme (`*` avec `*`, `**` avec `**`). Les ouvertures posées
-//! au-dessus restent du texte ordinaire, ce qui garantit des paires bien
-//! emboîtées. Les signes se consomment par l'intérieur : `***a***` donne du
-//! gras dans de l'italique.
+//! A stack of the runs that can open. A run that can close looks,
+//! from the top of the stack, for the last opening that fits it: same marker, and for
+//! `*`, same shape (`*` with `*`, `**` with `**`). Openings placed
+//! above it stay ordinary text, which guarantees well-nested
+//! pairs. Markers are consumed from the inside: `***a***` gives
+//! bold inside italic.
 
 use super::tokens::{Mark, Run, Sign, Token};
 
 impl Sign {
-    /// Nombre minimal de caractères pour former un signe.
+    /// Minimum number of characters to form a marker.
     fn unit(self) -> usize {
         match self {
             Self::Star => 1,
@@ -18,12 +18,12 @@ impl Sign {
         }
     }
 
-    /// Mise en forme posée en appariant deux suites ayant encore `closer` et
-    /// `opener` caractères disponibles, s'il y en a une.
+    /// Formatting applied by pairing two runs that still have `closer` and
+    /// `opener` characters available, if there is one.
     ///
-    /// Pour `*` : gras si les deux ont au moins deux caractères ; italique si
-    /// les deux en ont un nombre impair (`*` avec `*` ou avec le reste d'un
-    /// `***`). Un `*` seul ne ferme donc jamais un `**`, ni l'inverse.
+    /// For `*`: bold if both have at least two characters; italic if
+    /// both have an odd number (`*` with `*` or with the remainder of a
+    /// `***`). A lone `*` therefore never closes a `**`, nor the reverse.
     fn mark(self, closer: usize, opener: usize) -> Option<Mark> {
         match self {
             Self::Star if closer >= 2 && opener >= 2 => Some(Mark::Bold),
@@ -35,8 +35,8 @@ impl Sign {
     }
 }
 
-/// Apparie les suites de signes des jetons, en remplissant leurs `closes` et
-/// `opens`. Chaque suite est examinée une fois : le travail est borné.
+/// Pairs the runs of markers of the tokens, filling their `closes` and
+/// `opens`. Each run is examined once: the work is bounded.
 pub(super) fn pair_runs(tokens: &mut [Token<'_>]) {
     let mut stack: Vec<usize> = Vec::new();
     for i in 0..tokens.len() {
@@ -59,8 +59,8 @@ pub(super) fn pair_runs(tokens: &mut [Token<'_>]) {
     }
 }
 
-/// Ferme autant de paires que possible avec la suite `i` (de signe `sign`),
-/// qui a `left` caractères. Rend le nombre de caractères restants.
+/// Closes as many pairs as possible with run `i` (of marker `sign`),
+/// which has `left` characters. Returns the number of remaining characters.
 fn close_with(
     tokens: &mut [Token<'_>],
     stack: &mut Vec<usize>,
@@ -68,8 +68,8 @@ fn close_with(
     sign: Sign,
     mut left: usize,
 ) -> usize {
-    // Deux suites du même signe ne sont jamais voisines (elles n'en feraient
-    // qu'une) : une paire entoure toujours quelque chose.
+    // Two runs of the same marker are never neighbours (they would make
+    // only one): a pair always surrounds something.
     while let Some((depth, mark)) = find_opener(tokens, stack, sign, left) {
         stack.truncate(depth + 1);
         let Some(opener) = stack.last().and_then(|&j| run_at_mut(tokens, j)) else {
@@ -88,8 +88,8 @@ fn close_with(
     left
 }
 
-/// Ouverture la plus haute de la pile qui va avec une fermeture de signe
-/// `sign` ayant `left` caractères : sa profondeur et la mise en forme posée.
+/// Highest opening of the stack that goes with a closing of marker
+/// `sign` having `left` characters: its depth and the formatting applied.
 fn find_opener(
     tokens: &[Token<'_>],
     stack: &[usize],

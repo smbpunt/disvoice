@@ -1,18 +1,18 @@
-//! Texte d'un message Disvoice, en fonctions pures, sans entrée/sortie.
+//! Text of a Disvoice message, as pure functions with no input/output.
 //!
-//! Le serveur garde et envoie le texte tel qu'il a été écrit : la mise en
-//! forme n'est qu'un affichage, décidé à partir du texte. Ce crate est le
-//! seul endroit où vivent les règles de texte de la V1.5 :
+//! The server stores and sends the text exactly as written: formatting is
+//! only a display, decided from the text. This crate is the only place
+//! where the V1.5 text rules live:
 //!
-//! - [`parse`] analyse la mise en forme (F190 à F194) et les liens (F201,
-//!   F202) ; [`plain`] rend le même type pour un canal sans mise en forme
-//!   (F200) : texte brut et liens ;
-//! - [`code_ranges`] donne les plages de code, où les mentions ne sont pas
-//!   actives (F198) ;
-//! - [`excerpt`] et [`search_excerpt`] rendent l'extrait sur une ligne d'un
-//!   message (F193, F222) ;
-//! - [`fold`], [`words`], [`Query`], [`matches`] et [`index_text`] portent la
-//!   règle de recherche (F221).
+//! - [`parse`] parses the formatting (F190 to F194) and the links (F201,
+//!   F202); [`plain`] renders the same type for a channel without
+//!   formatting (F200): plain text and links;
+//! - [`code_ranges`] gives the code ranges, where mentions are not
+//!   active (F198);
+//! - [`excerpt`] and [`search_excerpt`] render the one-line excerpt of a
+//!   message (F193, F222);
+//! - [`fold`], [`words`], [`Query`], [`matches`] and [`index_text`] carry
+//!   the search rule (F221).
 
 #![warn(missing_docs)]
 

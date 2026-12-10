@@ -1,4 +1,4 @@
-//! Mise en forme dans une ligne (F190, F192) : styles, code en ligne, liens et
+//! Formatting within a line (F190, F192): styles, inline code, links and
 //! spoilers.
 
 mod pairs;
@@ -10,7 +10,7 @@ use crate::document::{Line, Piece, Span, Style};
 use pairs::pair_runs;
 use tokens::{Mark, Token, tokenize};
 
-/// Analyse une ligne (sans saut de ligne) d'un canal avec mise en forme.
+/// Parses a line (without line break) of a channel with formatting.
 pub(crate) fn parse_line(line: &str) -> Line {
     let mut tokens = tokenize(line);
     pair_runs(&mut tokens);
@@ -37,16 +37,16 @@ pub(crate) fn parse_line(line: &str) -> Line {
     out.finish()
 }
 
-/// Construit les morceaux d'une ligne en suivant les mises en forme ouvertes.
+/// Builds the pieces of a line following the open formattings.
 #[derive(Default)]
 struct LineBuilder {
-    /// Morceaux dans l'ordre, chacun avec le numéro du spoiler qui le cache.
+    /// Pieces in order, each with the number of the spoiler that hides it.
     spans: Vec<(Span, Option<usize>)>,
     bold: usize,
     italic: usize,
     strike: usize,
     spoilers: usize,
-    /// Nombre de spoilers ouverts depuis le début de la ligne.
+    /// Number of spoilers opened since the start of the line.
     spoiler_count: usize,
 }
 
@@ -90,8 +90,8 @@ impl LineBuilder {
         }
     }
 
-    /// Ajoute un morceau, fusionné avec le précédent s'il s'agit de texte de
-    /// même style, dans le même spoiler ou hors spoiler.
+    /// Appends a piece, merged with the previous one if it is text of the
+    /// same style, in the same spoiler or outside any spoiler.
     fn push(&mut self, span: Span) {
         let spoiler = (self.spoilers > 0).then_some(self.spoiler_count);
         if let Span::Text { text, style } = &span
@@ -111,7 +111,7 @@ impl LineBuilder {
         self.spans.push((span, spoiler));
     }
 
-    /// Regroupe les morceaux consécutifs d'un même spoiler.
+    /// Groups consecutive pieces of the same spoiler.
     fn finish(self) -> Line {
         let mut pieces: Vec<Piece> = Vec::new();
         let mut current = None;

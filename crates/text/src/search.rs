@@ -1,24 +1,24 @@
-//! Règle de recherche (F221) et texte à indexer.
+//! Search rule (F221) and text to index.
 
 use std::collections::HashSet;
 
 use crate::fold::{fold, words};
 
-/// Nombre minimal de caractères d'un mot cherché (F221).
+/// Minimum number of characters of a searched word (F221).
 const MIN_QUERY_WORD_CHARS: usize = 2;
 
-/// Mots d'une recherche : mots pliés d'au moins deux caractères, sans doublon,
-/// dans l'ordre de la recherche (F221).
+/// Words of a search: folded words of at least two characters, without duplicates,
+/// in search order (F221).
 ///
-/// La longueur maximale d'une recherche (100 caractères) est vérifiée par le
-/// protocole, pas ici.
+/// The maximum length of a search (100 characters) is checked by the
+/// protocol, not here.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Query {
     words: Vec<String>,
 }
 
 impl Query {
-    /// Prépare une recherche.
+    /// Prepares a search.
     pub fn new(query: &str) -> Self {
         let folded = fold(query);
         let mut kept: Vec<String> = Vec::new();
@@ -30,22 +30,22 @@ impl Query {
         Self { words: kept }
     }
 
-    /// Mots cherchés, pliés. Chacun ne contient que des lettres et des
-    /// chiffres, jamais de majuscule ASCII : le serveur peut les donner tels
-    /// quels, en préfixes, à une table FTS5 au tokenizer `ascii` remplie par
+    /// Searched words, folded. Each contains only letters and
+    /// digits, never an ASCII uppercase letter: the server can give them as
+    /// they are, as prefixes, to an FTS5 table with the `ascii` tokenizer filled by
     /// [`index_text`].
     pub fn words(&self) -> &[String] {
         &self.words
     }
 
-    /// Vrai si la recherche n'a aucun mot utilisable (« Tapez au moins deux
+    /// True if the search has no usable word (« Tapez au moins deux
     /// caractères. »).
     pub fn is_empty(&self) -> bool {
         self.words.is_empty()
     }
 
-    /// Règle de F221 : vrai si la recherche a au moins un mot et que chacun
-    /// est le début d'un mot du message.
+    /// Rule of F221: true if the search has at least one word and each one
+    /// is the start of a word of the message.
     pub fn matches(&self, body: &str) -> bool {
         let folded = fold(body);
         let body_words: Vec<&str> = words(&folded).collect();
@@ -56,32 +56,32 @@ impl Query {
                 .all(|q| body_words.iter().any(|w| is_hit(q, w)))
     }
 
-    /// Vrai si un mot déjà plié commence par l'un des mots cherchés : c'est
-    /// le mot à mettre en évidence dans un extrait.
+    /// True if an already folded word starts with one of the searched words: it is
+    /// the word to highlight in an excerpt.
     pub(crate) fn hits(&self, folded_word: &str) -> bool {
         self.words.iter().any(|q| is_hit(q, folded_word))
     }
 }
 
-/// Un mot cherché trouve un mot du message dont il est le début (F221).
+/// A searched word finds a message word of which it is the start (F221).
 fn is_hit(query_word: &str, folded_word: &str) -> bool {
     folded_word.starts_with(query_word)
 }
 
-/// Règle de F221, seule référence de la recherche : vrai si `query` a au moins
-/// un mot de deux caractères ou plus et que chacun de ses mots est le début
-/// d'un mot de `body`, sans tenir compte de la casse ni des accents.
+/// Rule of F221, the only reference for search: true if `query` has at least
+/// one word of two characters or more and each of its words is the start
+/// of a word of `body`, ignoring case and accents.
 pub fn matches(query: &str, body: &str) -> bool {
     Query::new(query).matches(body)
 }
 
-/// Texte à indexer pour un message : ses mots pliés, sans doublon, dans
-/// l'ordre, séparés par une espace.
+/// Text to index for a message: its folded words, without duplicates, in
+/// order, separated by a space.
 ///
-/// Le tokenizer `ascii` de FTS5 le redécoupe exactement en ces mots (aucun
-/// caractère ASCII autre qu'une lettre minuscule ou un chiffre n'y figure hors
-/// des espaces), si bien qu'une requête par préfixes faite des
-/// [`Query::words`] trouve les mêmes messages que [`matches`].
+/// The FTS5 `ascii` tokenizer splits it back into exactly these words (no
+/// ASCII character other than a lowercase letter or a digit appears in it apart from
+/// spaces), so a prefix query made of the
+/// [`Query::words`] finds the same messages as [`matches`].
 pub fn index_text(body: &str) -> String {
     let folded = fold(body);
     let mut seen: HashSet<&str> = HashSet::new();

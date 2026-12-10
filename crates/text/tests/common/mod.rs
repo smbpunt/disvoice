@@ -1,11 +1,11 @@
-//! Outils partagés des tests : constructeurs de morceaux et générateur
-//! pseudo-aléatoire déterministe.
+//! Shared test tools: piece constructors and a deterministic
+//! pseudo-random generator.
 
 #![allow(dead_code)]
 
 use disvoice_text::{Block, Document, Line, Piece, Span, Style};
 
-/// Style sans rien.
+/// Style with nothing set.
 pub const PLAIN: Style = Style {
     bold: false,
     italic: false,
@@ -42,27 +42,27 @@ pub fn code(code: &str) -> Span {
     Span::Code(code.to_owned())
 }
 
-/// Ligne faite de morceaux visibles.
+/// Line made of visible pieces.
 pub fn line(spans: Vec<Span>) -> Line {
     Line {
         pieces: spans.into_iter().map(Piece::Span).collect(),
     }
 }
 
-/// Document d'un seul paragraphe d'une ligne.
+/// Document of a single one-line paragraph.
 pub fn one_line(pieces: Vec<Piece>) -> Document {
     Document {
         blocks: vec![Block::Paragraph(vec![Line { pieces }])],
     }
 }
 
-/// Document d'un seul paragraphe d'une ligne de morceaux visibles.
+/// Document of a single paragraph of one line of visible pieces.
 pub fn one_line_of(spans: Vec<Span>) -> Document {
     one_line(spans.into_iter().map(Piece::Span).collect())
 }
 
-/// Tous les morceaux d'un document hors blocs de code, spoilers compris, dans
-/// l'ordre.
+/// All the pieces of a document outside code blocks, spoilers included, in
+/// order.
 pub fn all_spans(document: &Document) -> Vec<Span> {
     let lines = document.blocks.iter().flat_map(|block| match block {
         Block::Paragraph(lines) | Block::Quote(lines) | Block::BulletList(lines) => {
@@ -80,7 +80,7 @@ pub fn all_spans(document: &Document) -> Vec<Span> {
         .collect()
 }
 
-/// Adresses des liens d'un document, dans l'ordre.
+/// Addresses of the links of a document, in order.
 pub fn urls(document: &Document) -> Vec<String> {
     all_spans(document)
         .into_iter()
@@ -91,8 +91,8 @@ pub fn urls(document: &Document) -> Vec<String> {
         .collect()
 }
 
-/// Morceaux piégeux : signes, débuts de ligne et d'adresse, lettres
-/// accentuées, marques, emojis.
+/// Tricky pieces: markers, line and address starts, accented
+/// letters, marks, emojis.
 const PIECES: &[&str] = &[
     "*",
     "**",
@@ -152,7 +152,7 @@ const PIECES: &[&str] = &[
     "한국",
 ];
 
-/// Générateur pseudo-aléatoire (SplitMix64) : reproductible, sans dépendance.
+/// Pseudo-random generator (SplitMix64): reproducible, dependency-free.
 pub struct Rng(u64);
 
 impl Rng {
@@ -172,7 +172,7 @@ impl Rng {
         (self.next() % n.max(1) as u64) as usize
     }
 
-    /// Caractère Unicode quelconque (hors substituts).
+    /// Any Unicode character (surrogates excluded).
     pub fn any_char(&mut self) -> char {
         loop {
             if let Some(c) = char::from_u32(self.below(0x11_0000) as u32) {
@@ -181,7 +181,7 @@ impl Rng {
         }
     }
 
-    /// Morceau tiré surtout dans [`PIECES`], parfois un caractère quelconque.
+    /// Piece drawn mostly from [`PIECES`], sometimes any character.
     pub fn tricky_piece(&mut self) -> String {
         if self.below(8) == 0 {
             self.any_char().to_string()
@@ -190,13 +190,13 @@ impl Rng {
         }
     }
 
-    /// Chaîne d'au plus `max` morceaux tirés par [`Rng::tricky_piece`].
+    /// String of at most `max` pieces drawn by [`Rng::tricky_piece`].
     pub fn tricky_string(&mut self, max: usize) -> String {
         let count = self.below(max + 1);
         (0..count).map(|_| self.tricky_piece()).collect()
     }
 
-    /// Chaîne d'au plus `max` caractères quelconques.
+    /// String of at most `max` arbitrary characters.
     pub fn any_string(&mut self, max: usize) -> String {
         let count = self.below(max + 1);
         (0..count).map(|_| self.any_char()).collect()

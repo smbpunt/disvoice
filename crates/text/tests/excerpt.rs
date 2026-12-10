@@ -1,4 +1,4 @@
-//! Extraits sur une ligne (F193, F200) et extraits de résultats de recherche
+//! One-line excerpts (F193, F200) and search result excerpts
 //! (F222).
 
 use disvoice_text::{Excerpt, Query, Segment, SegmentKind, excerpt, parse, plain, search_excerpt};
@@ -38,7 +38,7 @@ fn found_plain(query: &str, message: &str) -> Vec<Segment> {
         .to_vec()
 }
 
-// --- Extrait (F193) ---
+// --- Excerpt (F193) ---
 
 #[test]
 fn signs_are_removed() {
@@ -94,7 +94,7 @@ fn empty_message_gives_an_empty_excerpt() {
     assert_eq!(excerpt(&parse("\n\n")), Excerpt::default());
 }
 
-// --- Extrait d'un résultat (F222) ---
+// --- Excerpt of a result (F222) ---
 
 #[test]
 fn found_word_is_highlighted_whole() {
@@ -133,16 +133,16 @@ fn word_far_in_the_text_shifts_the_excerpt() {
 
 #[test]
 fn shifted_excerpt_keeps_its_context() {
-    // Le seul blanc des 20 caractères qui précèdent est juste avant le mot :
-    // le contexte est gardé, coupé au caractère.
+    // The only blank in the 20 preceding characters is right before the word:
+    // the context is kept, cut at the character.
     let message = format!("{} mot", "a".repeat(40));
     let lead = format!("…{} ", "a".repeat(19));
     assert_eq!(found("mot", &message), [t(&lead), hit("mot")]);
-    // Aucun blanc avant le mot : même chose.
+    // No blank before the word: same thing.
     let message = format!("{}-mot", "é".repeat(40));
     let lead = format!("…{}-", "é".repeat(19));
     assert_eq!(found("mot", &message), [t(&lead), hit("mot")]);
-    // La coupe tombe pile au début d'un mot : elle y reste.
+    // The cut falls exactly at the start of a word: it stays there.
     let message = format!("{} {} mot", "b".repeat(30), "c".repeat(19));
     let lead = format!("…{} ", "c".repeat(19));
     assert_eq!(found("mot", &message), [t(&lead), hit("mot")]);
@@ -205,7 +205,7 @@ fn highlight_follows_folding() {
 
 #[test]
 fn word_cut_by_signs_is_one_shown_word() {
-    // Limite connue : le message est trouvé, rien n'est mis en évidence.
+    // Known limit: the message is found, nothing is highlighted.
     assert!(disvoice_text::matches("ngl", "épi**nglé**"));
     assert_eq!(found("ngl", "épi**nglé**"), [t("épinglé")]);
     assert_eq!(found("epi", "épi**nglé**"), [hit("épinglé")]);

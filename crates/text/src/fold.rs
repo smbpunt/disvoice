@@ -1,42 +1,42 @@
-//! Pliage (casse et accents) et découpage en mots (F221).
+//! Folding (case and accents) and splitting into words (F221).
 //!
-//! Limites connues :
+//! Known limits:
 //!
-//! - les écritures indiennes (devanagari, bengali…) perdent leurs signes
-//!   voyelles, qui sont des marques : deux mots qui ne diffèrent que par eux se
+//! - Indic scripts (Devanagari, Bengali…) lose their vowel signs, which
+//!   are marks: two words that differ only by them are confused;
 //!   confondent ;
-//! - les formes de compatibilité (chiffres pleine chasse `２`, exposants `²`,
-//!   ligatures autres que `ﬁ` et `ﬂ`…) ne sont pas pliées vers leur forme
-//!   ordinaire : `２０２６` ne trouve pas `2026`.
+//! - compatibility forms (full-width digits `２`, superscripts `²`,
+//!   ligatures other than `ﬁ` and `ﬂ`…) are not folded to their ordinary
+//!   form: `２０２６` does not find `2026`.
 
 use std::ops::Range;
 
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
-/// Plie un texte pour la recherche : minuscules (`char::to_lowercase`,
-/// caractère par caractère), décomposition canonique (NFD), marques retirées
-/// (toute la catégorie Mark, sélecteurs de variante compris), puis `œ`, `æ`,
-/// `ß`, `ς`, `ø`, `ł`, `đ`, `ﬁ` et `ﬂ` remplacés par `oe`, `ae`, `ss`, `σ`,
-/// `o`, `l`, `d`, `fi` et `fl`. Un caractère qui porte une marque englobante
-/// (touches `1️⃣`, `#️⃣`) devient une espace. Le reste (ponctuation, emojis)
-/// est gardé : [`words`] en fait des séparateurs.
+/// Folds a text for search: lowercase (`char::to_lowercase`,
+/// character by character), canonical decomposition (NFD), marks removed
+/// (the whole Mark category, variation selectors included), then `œ`, `æ`,
+/// `ß`, `ς`, `ø`, `ł`, `đ`, `ﬁ` and `ﬂ` replaced by `oe`, `ae`, `ss`, `σ`,
+/// `o`, `l`, `d`, `fi` and `fl`. A character that carries an enclosing mark
+/// (keycaps `1️⃣`, `#️⃣`) becomes a space. The rest (punctuation, emojis)
+/// is kept: [`words`] makes them separators.
 ///
-/// `fold(&fold(t)) == fold(t)` pour tout texte `t`.
+/// `fold(&fold(t)) == fold(t)` for any text `t`.
 pub fn fold(text: &str) -> String {
     fold_clusters(text, |_, _| {})
 }
 
-/// Plie `text` comme [`fold`], et donne pour chaque groupe (un caractère et
-/// les marques qui le suivent) sa plage dans `text` et sa plage dans le texte
-/// plié.
+/// Folds `text` like [`fold`], and gives for each group (a character and
+/// the marks that follow it) its range in `text` and its range in the
+/// folded text.
 pub(crate) fn fold_clusters(
     text: &str,
     mut each: impl FnMut(Range<usize>, Range<usize>),
 ) -> String {
     let mut out = String::with_capacity(text.len());
     let mut buffer: Vec<char> = Vec::new();
-    // Positions tirées de `char_indices` : frontières de caractère.
+    // Positions taken from `char_indices`: character boundaries.
     let mut start = 0;
     for (at, c) in text.char_indices().skip(1) {
         if !is_combining_mark(c) {
@@ -62,7 +62,7 @@ pub(crate) fn fold_clusters(
     out
 }
 
-/// Plie un groupe et note la correspondance de ses plages.
+/// Folds a group and records the mapping of its ranges.
 fn fold_cluster(
     cluster: &str,
     buffer: &mut Vec<char>,
@@ -82,7 +82,7 @@ fn fold_cluster(
             next += 1;
         }
         if is_combining_mark(c) {
-            // Marque sans caractère de base (début du texte) : retirée.
+            // Mark without a base character (start of the text): removed.
         } else if enclosed {
             out.push(' ');
         } else {
@@ -93,8 +93,8 @@ fn fold_cluster(
     each(range, folded_start..out.len());
 }
 
-/// Marques englobantes (catégorie Me) : le caractère qui les porte devient un
-/// symbole (touche `1️⃣`), donc un séparateur.
+/// Enclosing marks (category Me): the character that carries them becomes a
+/// symbol (keycap `1️⃣`), hence a separator.
 fn is_enclosing_mark(c: char) -> bool {
     matches!(
         c,
@@ -106,8 +106,8 @@ fn is_enclosing_mark(c: char) -> bool {
     )
 }
 
-/// Pliage d'un caractère sans marque : ligatures et lettres que NFD ne
-/// décompose pas (table écrite à la main).
+/// Folding of a character without a mark: ligatures and letters that NFD
+/// does not decompose (hand-written table).
 fn push_folded(c: char, out: &mut String) {
     match c {
         'œ' => out.push_str("oe"),
@@ -123,24 +123,24 @@ fn push_folded(c: char, out: &mut String) {
     }
 }
 
-/// Caractère d'un mot : lettre ou chiffre (`char::is_alphanumeric`), sauf les
-/// symboles qu'Unicode range parmi les lettres : `ℹ`, lettres encerclées
-/// (`Ⓐ` à `ⓩ`), lettres en carré et encerclées en négatif (`🄰` à `🆉`).
+/// Character of a word: letter or digit (`char::is_alphanumeric`), except
+/// the symbols that Unicode classes among letters: `ℹ`, circled letters
+/// (`Ⓐ` to `ⓩ`), squared and negative circled letters (`🄰` to `🆉`).
 fn is_word_char(c: char) -> bool {
     c.is_alphanumeric()
         && !matches!(c, '\u{2139}' | '\u{24B6}'..='\u{24E9}' | '\u{1F130}'..='\u{1F189}')
 }
 
-/// Mots d'un texte déjà plié par [`fold`] : suites maximales de lettres et de
-/// chiffres. Emojis, ponctuation, `_`, apostrophes et signes de mise en forme
-/// séparent les mots.
+/// Words of a text already folded by [`fold`]: maximal runs of letters and
+/// digits. Emojis, punctuation, `_`, apostrophes and formatting markers
+/// separate words.
 pub fn words(folded: &str) -> impl Iterator<Item = &str> {
     word_ranges(folded)
         .into_iter()
         .map(move |range| &folded[range])
 }
 
-/// Plages (en octets) des mots d'un texte plié, dans l'ordre.
+/// Ranges (in bytes) of the words of a folded text, in order.
 pub(crate) fn word_ranges(folded: &str) -> Vec<Range<usize>> {
     let mut ranges = Vec::new();
     let mut start = None;
