@@ -9,6 +9,7 @@ use disvoice_protocol::{
 };
 
 use super::audio_prefs::AudioPrefs;
+use super::composer::SentReply;
 use super::debug_export::ExportRequest;
 use super::interface_prefs::InterfacePrefs;
 use super::library::Library;
@@ -34,6 +35,9 @@ pub(crate) enum Origin {
 pub(crate) enum Purpose {
     /// Envoi d'un message ; le texte est rendu au brouillon en cas d'échec.
     Send(MessageBody),
+    /// Envoi d'une réponse (F211) ; le texte est rendu au brouillon en cas
+    /// d'échec, avec la bande sauf si le message visé n'existe plus.
+    Reply(SentReply),
     /// Modification d'un message.
     Edit,
     /// Suppression d'un message.

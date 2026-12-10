@@ -1,13 +1,16 @@
 //! Accueil ordinaire (F168 à F170) : bande de cinq chiffres, cartes des
 //! serveurs actifs et « On parle de vous ».
 
-use disvoice_protocol::ChannelId;
+use disvoice_protocol::{ChannelFormatting, ChannelId};
 
 use super::super::home::live::busiest;
 use super::super::home::mentions::{mention_entries, shown};
 use super::super::home::{self, Activity, Summary};
+use super::super::model::bodies::excerpts::excerpt;
+use super::super::model::replies::last_unread_notice;
 use super::super::model::{AppModel, Slot};
 use super::super::monogram::Monogram;
+use super::excerpt::parts;
 use super::home::{Online, voice_rooms};
 use super::{
     BusyHomeView, CardVoiceView, FigureView, HomeCardView, HomeFigure, MentionEntryView,
@@ -88,7 +91,7 @@ fn mentions(model: &AppModel, online: &[Online]) -> (Vec<MentionEntryView>, usiz
     let channels = online
         .iter()
         .flat_map(|(slot, state, _)| {
-            home::channels_in_list_order(state)
+            home::channels_in_list_order(state, model.interface.reply_notice)
                 .into_iter()
                 .map(|(channel, activity)| ((*slot, *state, channel), activity))
         })
@@ -114,19 +117,16 @@ fn mention_entry(
 ) -> MentionEntryView {
     let lang = model.lang();
     let server = server_items::name(slot, Some(state));
-    let room = state
-        .channels()
-        .iter()
-        .find(|known| known.id == channel)
-        .map(|known| known.name.to_string())
-        .unwrap_or_default();
-    let message = state
-        .last_unread_mention(channel)
-        .map(|message| MentionMessageView {
+    let info = state.channels().iter().find(|known| known.id == channel);
+    let room = info.map(|known| known.name.to_string()).unwrap_or_default();
+    let formatting = info.map_or(ChannelFormatting::Enabled, |known| known.formatting);
+    let message = last_unread_notice(state, channel, model.interface.reply_notice).map(|message| {
+        MentionMessageView {
             author: message.author_nickname.to_string(),
             time: model.zone.format_in(message.created_at, lang),
-            text: message.body.to_string(),
-        });
+            text: parts(&excerpt(message.body.as_str(), formatting)),
+        }
+    });
     let monogram = Monogram::of(message.as_ref().map_or(&server, |message| &message.author));
     MentionEntryView {
         server: slot.id,

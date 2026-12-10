@@ -2,7 +2,8 @@
 //! liens, ses spoilers et ses mentions mises en évidence (F190 à F202,
 //! F112), surligné s'il me mentionne (F115) ou s'il est visé par un
 //! saut (F214), marque « modifié » et actions permises (F33, F34),
-//! marque d'épingle et « Épingler » ou « Désépingler » (F217, F219).
+//! marque d'épingle et « Épingler » ou « Désépingler » (F217, F219), ligne
+//! du message cité et « Répondre » (F211 à F213).
 //! Dessiné par la liste virtualisée du fil, hors du contexte des autres
 //! vues : il ne reçoit que ce qu'il dessine.
 
@@ -15,6 +16,7 @@ use gpui::{
 
 use super::pins;
 use super::reactions;
+use super::replies;
 use super::rich_text;
 use super::widgets::link;
 use crate::intents::Intents;
@@ -59,6 +61,12 @@ pub(crate) fn render(message: &MessageView, ctx: &Painter<'_>) -> impl IntoEleme
                 .border_color(t.color.mention_ink)
         })
         .when(message.editing, |row| row.bg(t.color.selected))
+        .children(
+            message
+                .quote
+                .as_ref()
+                .map(|quote| replies::quote(message.id, quote, ctx)),
+        )
         .child(heading(message, ctx, group))
         .child(
             div()
@@ -100,7 +108,8 @@ fn heading(message: &MessageView, ctx: &Painter<'_>, group: SharedString) -> Div
         .child(actions(message, ctx, group))
 }
 
-/// Modifier et supprimer, visibles au survol du message.
+/// Réagir, Répondre, Modifier, Épingler, Supprimer, visibles au survol du
+/// message.
 fn actions(message: &MessageView, ctx: &Painter<'_>, group: SharedString) -> impl IntoElement {
     let t = ctx.theme;
     let id = message.id;
@@ -111,6 +120,9 @@ fn actions(message: &MessageView, ctx: &Painter<'_>, group: SharedString) -> imp
         .invisible()
         .group_hover(group, |style| style.visible())
         .children(reactions::react_link(id, &message.reactions, ctx))
+        .when(message.can_reply, |row| {
+            row.child(replies::reply_link(id, ctx))
+        })
         .when(message.can_edit, |row| {
             row.child(link(
                 SharedString::from(format!("edit-{id}")),

@@ -11,6 +11,7 @@ use gpui::{
 };
 
 use super::Ctx;
+use super::pins::excerpt;
 use super::widgets::{
     ButtonKind, avatar, button, caption, clickable_card, heading, link, mention_pill, monogram_tile,
 };
@@ -224,7 +225,7 @@ fn mention(entry: &MentionEntryView, ctx: &Ctx) -> impl IntoElement {
                         .text_size(t.text.md)
                         .text_color(t.color.body)
                         .line_clamp(t.size.mention_lines)
-                        .child(SharedString::from(message.text.clone()))
+                        .child(excerpt(&message.text, t))
                 })),
         )
         .child(mention_pill(&entry.count, t))

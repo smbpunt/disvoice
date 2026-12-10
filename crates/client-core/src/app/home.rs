@@ -11,6 +11,7 @@ pub(crate) mod visit;
 
 use disvoice_protocol::ChannelId;
 
+use super::interface_prefs::ReplyNotice;
 use crate::state::ServerState;
 
 /// Nombre maximal de cartes « Serveurs les plus actifs » (F153).
@@ -23,7 +24,9 @@ pub(crate) const MAX_CARDS: usize = 5;
 /// les compare dans cet ordre.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Activity {
-    /// Non-lus qui me citent par `@pseudo`.
+    /// Non-lus qui me citent par `@pseudo`, et ceux qui répondent à un de
+    /// mes messages si la case de F216 est cochée (F153, F168 à F171,
+    /// F174, F177, F180 étendues).
     pub(crate) personal: u64,
     /// Non-lus qui portent `@tous`.
     pub(crate) everyone: u64,
@@ -121,10 +124,17 @@ pub(crate) fn best_channel<T>(channels: Vec<(T, Activity)>) -> Option<T> {
         .map(|(channel, _)| channel)
 }
 
-/// Non-lus d'un canal.
-fn channel_activity(state: &ServerState, channel: ChannelId) -> Activity {
+/// Non-lus d'un canal ; les réponses à mes messages comptent avec les
+/// mentions personnelles si elles me préviennent (F215, F216). Comme le
+/// serveur, le client ne compte jamais un message dans les deux.
+pub(crate) fn channel_activity(
+    state: &ServerState,
+    channel: ChannelId,
+    replies: ReplyNotice,
+) -> Activity {
     Activity {
-        personal: state.unread_personal_mentions(channel),
+        personal: state.unread_personal_mentions(channel)
+            + replies.counted(state.unread_replies(channel)),
         everyone: state.unread_everyone_mentions(channel),
         unread: state.unread(channel),
     }
@@ -134,17 +144,20 @@ fn channel_activity(state: &ServerState, channel: ChannelId) -> Activity {
 /// non-lus. Le serveur les envoie déjà dans cet ordre : hors catégorie
 /// d'abord, puis par position de catégorie, puis par position
 /// (`ServerSnapshot` et `layout_changed`, docs/PROTOCOL.md).
-pub(crate) fn channels_in_list_order(state: &ServerState) -> Vec<(ChannelId, Activity)> {
+pub(crate) fn channels_in_list_order(
+    state: &ServerState,
+    replies: ReplyNotice,
+) -> Vec<(ChannelId, Activity)> {
     state
         .channels()
         .iter()
-        .map(|channel| (channel.id, channel_activity(state, channel.id)))
+        .map(|channel| (channel.id, channel_activity(state, channel.id, replies)))
         .collect()
 }
 
 /// Non-lus d'un serveur : la somme de ceux de ses canaux.
-pub(crate) fn server_activity(state: &ServerState) -> Activity {
-    channels_in_list_order(state)
+pub(crate) fn server_activity(state: &ServerState, replies: ReplyNotice) -> Activity {
+    channels_in_list_order(state, replies)
         .into_iter()
         .fold(Activity::default(), |total, (_, activity)| {
             total.plus(activity)

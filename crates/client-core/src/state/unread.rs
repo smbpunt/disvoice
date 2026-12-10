@@ -1,5 +1,5 @@
-//! Compteurs de non-lus et de mentions de l'état connu (F35, F115,
-//! F152), lus dans le chat de chaque canal.
+//! Compteurs de non-lus, de mentions et de réponses de l'état connu (F35,
+//! F115, F152, F215), lus dans le chat de chaque canal.
 
 use disvoice_protocol::ChannelId;
 
@@ -35,6 +35,14 @@ impl ServerState {
         self.chats
             .get(&channel_id)
             .map_or(0, ChannelChat::personal_mentions)
+    }
+
+    /// Non-lus d'un canal qui répondent à un de mes messages sans me
+    /// mentionner (F215).
+    pub(crate) fn unread_replies(&self, channel_id: ChannelId) -> u64 {
+        self.chats
+            .get(&channel_id)
+            .map_or(0, ChannelChat::unread_replies)
     }
 
     /// Non-lus d'un canal qui portent `@tous` (F152).

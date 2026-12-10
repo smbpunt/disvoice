@@ -252,6 +252,11 @@ impl MessageWindow {
         }
     }
 
+    /// Change chaque message chargé (ligne du message cité, F212, F213).
+    pub(crate) fn each_mut(&mut self, change: impl FnMut(&mut ChatMessage)) {
+        self.messages.values_mut().for_each(change);
+    }
+
     /// Message supprimé : retiré.
     pub(crate) fn deleted(&mut self, id: MessageId) {
         self.messages.remove(&id);

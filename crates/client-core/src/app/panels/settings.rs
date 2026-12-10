@@ -7,7 +7,8 @@ use std::path::PathBuf;
 
 use super::super::field_text::Revisions;
 use super::super::intent::{
-    Field, Intent, LogLevelFilter, ModifierKey, SettingsTab, ShortcutAction, ShortcutLine, Slider,
+    Field, Intent, LogLevelFilter, ModifierKey, ReplyIntent, SettingsTab, ShortcutAction,
+    ShortcutLine, Slider,
 };
 use super::super::log_view::LogBuffer;
 use super::identity::IdentityPanel;
@@ -314,7 +315,12 @@ impl SettingsPanel {
                     | Intent::ClearShortcut(_)
             ),
             SettingsPage::Appearance => {
-                matches!(intent, Intent::SetTheme(_) | Intent::SetLanguage(_))
+                matches!(
+                    intent,
+                    Intent::SetTheme(_)
+                        | Intent::SetLanguage(_)
+                        | Intent::Reply(ReplyIntent::ToggleNotice)
+                )
             }
             SettingsPage::Identity(_) => matches!(
                 intent,

@@ -101,7 +101,15 @@ async fn a_live_mention_appears_then_goes_once_read() {
     assert_eq!(entry.count, "2");
     let message = entry.message.as_ref().expect("mention reçue en direct");
     assert_eq!(
-        (message.author.as_str(), message.text.as_str()),
+        (
+            message.author.as_str(),
+            message
+                .text
+                .iter()
+                .map(|part| part.text.as_str())
+                .collect::<String>()
+                .as_str()
+        ),
         ("alice", "@bob tu viens ?")
     );
 

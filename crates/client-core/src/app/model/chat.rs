@@ -10,7 +10,7 @@ use disvoice_protocol::{
 };
 
 use super::super::command::{Command, Purpose};
-use super::super::composer::{FormatButton, Outgoing};
+use super::super::composer::{FormatButton, Outgoing, SentReply};
 use super::super::states::ServerStates;
 use super::jump::fetch;
 use super::{AppModel, Pane, Slot};
@@ -136,12 +136,24 @@ impl AppModel {
                 },
                 Purpose::Send(body),
             ),
+            Some(Outgoing::Reply(body, target)) => (
+                ClientMessage::SendMessage {
+                    channel_id: channel,
+                    body: body.clone(),
+                    reply_to: Some(target.message),
+                },
+                Purpose::Reply(SentReply {
+                    body,
+                    channel,
+                    target,
+                }),
+            ),
             Some(Outgoing::Edit(message_id, body)) => (
                 ClientMessage::EditMessage { message_id, body },
                 Purpose::Edit,
             ),
         };
-        let sending = matches!(purpose, Purpose::Send(_));
+        let sending = matches!(purpose, Purpose::Send(_) | Purpose::Reply(_));
         let mut commands = vec![Command::Request {
             server,
             message,
@@ -225,6 +237,12 @@ impl AppModel {
                 .iter()
                 .map(|message| (message.id, message.body.as_str())),
         );
+        self.bodies.quotes.sync(
+            info.formatting,
+            messages
+                .iter()
+                .filter_map(|message| super::replies::cited(message)),
+        );
     }
 
     /// Bouton de la barre d'outils ou raccourci de la zone d'écriture,
@@ -265,6 +283,14 @@ impl AppModel {
         Vec::new()
     }
 
+    /// Page d'historique non reçue : elle pourra être redemandée.
+    fn history_failed(&mut self, server: ServerId, channel: ChannelId) {
+        if let Some(slot) = self.slot_mut(server) {
+            slot.loading.remove(&channel);
+            slot.fetched.remove(&channel);
+        }
+    }
+
     /// Une requête a échoué : on l'explique, et le brouillon d'un message
     /// non envoyé est rendu.
     pub(crate) fn request_failed(
@@ -294,6 +320,8 @@ impl AppModel {
                 tracing::debug!("qui a réagi : demande refusée : {error}");
                 return self.reactors_failed(server, message, emoji);
             }
+            // Réponse : passée par `reply_failed`.
+            Purpose::Reply(_) => return,
             Purpose::Send(body) => {
                 self.composer.restore(&body, &mut self.revisions);
                 ChatText::SendFailed
@@ -301,10 +329,7 @@ impl AppModel {
             Purpose::Edit => ChatText::EditFailed,
             Purpose::Delete => ChatText::DeleteFailed,
             Purpose::History(channel) => {
-                if let Some(slot) = self.slot_mut(server) {
-                    slot.loading.remove(&channel);
-                    slot.fetched.remove(&channel);
-                }
+                self.history_failed(server, channel);
                 ChatText::HistoryFailed
             }
         };

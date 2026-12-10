@@ -117,6 +117,7 @@ impl AppModel {
             ServerMessage::MessageDeleted { message_id, .. } => {
                 self.message_deleted(server, *message_id);
                 self.reacting.message_gone(server, *message_id);
+                self.reply_target_deleted(server, *message_id);
                 Vec::new()
             }
             ServerMessage::LayoutChanged { .. } => self.layout_changed(server, states),

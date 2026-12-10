@@ -127,8 +127,9 @@ pub struct MentionMessageView {
     pub author: String,
     /// Date et heure, dans la langue de l'interface (F188).
     pub time: String,
-    /// Texte, montré sur deux lignes au plus.
-    pub text: String,
+    /// Extrait du texte (F193 : spoilers masqués, sans signes), montré
+    /// sur deux lignes au plus.
+    pub text: Vec<super::ExcerptPart>,
 }
 
 /// Accueil calme (F171).

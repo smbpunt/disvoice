@@ -192,7 +192,7 @@ fn row(index: usize, item: &PinItemView, ctx: &Ctx) -> impl IntoElement {
 }
 
 /// Extrait sur une ligne : un spoiler y reste masqué (F193).
-fn excerpt(parts: &[ExcerptPart], t: &Theme) -> StyledText {
+pub(crate) fn excerpt(parts: &[ExcerptPart], t: &Theme) -> StyledText {
     let mut text = String::new();
     let mut runs = Vec::with_capacity(parts.len());
     for part in parts {

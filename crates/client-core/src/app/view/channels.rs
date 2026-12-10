@@ -4,6 +4,7 @@
 
 use disvoice_protocol::{ChannelId, ChannelInfo, ChannelKind};
 
+use super::super::home;
 use super::super::intent::Intent;
 use super::super::model::{AppModel, Slot};
 use super::{ChannelGroup, ChannelItem, ChannelKindView, badge, share, voice};
@@ -60,7 +61,9 @@ fn item(
         name: channel.name.to_string(),
         kind: kind(&channel.kind),
         unread: badge(state.unread(channel.id)),
-        mentions: badge(state.unread_mentions(channel.id)),
+        mentions: badge(
+            home::channel_activity(state, channel.id, model.interface.reply_notice).mentions(),
+        ),
         // Salon vocal vide : aucun nombre, plutôt qu'un « 0 » (F180).
         count: match channel.kind {
             ChannelKind::Text => None,

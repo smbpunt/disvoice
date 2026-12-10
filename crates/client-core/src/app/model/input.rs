@@ -152,18 +152,19 @@ impl AppModel {
 
     /// Clic hors de la popup affichée (F68, F69) : ferme comme Échap une
     /// popup intacte.
-    pub(super) fn dismiss_outside(&mut self) -> Vec<Command> {
+    pub(super) fn dismiss_outside(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let popup = dismiss::shown(self.modals.front(), self.form.as_ref(), self.panel.as_ref());
         match popup.map(dismiss::outside_click) {
-            Some(OutsideClick::Close) => self.cancel(),
+            Some(OutsideClick::Close) => self.cancel(states),
             Some(OutsideClick::Ignore) | None => Vec::new(),
         }
     }
 
     /// Échap : sélecteur de source du partage, fenêtre de mot de passe ou
     /// de confirmation, formulaire, panneau (d'abord ce qu'il a en cours),
-    /// sélecteur d'emojis (F203), puis modification d'un message.
-    pub(super) fn cancel(&mut self) -> Vec<Command> {
+    /// sélecteur d'emojis (F203), puis, chat affiché, modification d'un
+    /// message, puis bande de réponse (F211).
+    pub(super) fn cancel(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         if self.share.picker_open() {
             return self.cancel_picker();
         }
@@ -196,7 +197,14 @@ impl AppModel {
         if self.reacting.close_picker() {
             return Vec::new();
         }
-        self.composer.cancel_edit(&mut self.revisions);
+        // Modification d'un message, puis bande de réponse (F211) : rien
+        // de ce qui ne se voit pas, derrière la vue d'appel par exemple.
+        if self.chat_shown(states).is_none() {
+            return Vec::new();
+        }
+        if !self.composer.cancel_edit(&mut self.revisions) {
+            self.composer.cancel_reply();
+        }
         Vec::new()
     }
 

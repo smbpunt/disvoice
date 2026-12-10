@@ -8,6 +8,7 @@ mod field;
 mod library;
 mod pins;
 mod react;
+mod reply;
 mod settings;
 mod share;
 
@@ -26,6 +27,7 @@ pub use field::Field;
 pub use library::{DropTarget, LibraryIntent};
 pub use pins::PinIntent;
 pub use react::{HoverSpot, PointerMove, ReactIntent};
+pub use reply::ReplyIntent;
 pub use settings::{LogLevelFilter, SettingsTab};
 pub use share::ShareIntent;
 
@@ -308,4 +310,7 @@ pub enum Intent {
     React(ReactIntent),
     /// Messages épinglés du canal affiché (F217, F218).
     Pins(PinIntent),
+    /// Réponses : « Répondre », annulation de la bande, case de F216
+    /// (F211, F216).
+    Reply(ReplyIntent),
 }

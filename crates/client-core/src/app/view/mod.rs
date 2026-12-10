@@ -23,6 +23,7 @@ mod panel_types;
 mod panels;
 mod pins;
 mod reactions;
+mod replies;
 mod rich;
 mod server;
 mod server_items;
@@ -60,6 +61,7 @@ pub use reactions::{
     ActionView, CategoryTabView, ChipView, EmojiCellView, EmojiPickerView, GridKey, PickerContent,
     ReactionsView, TipView,
 };
+pub use replies::{QuoteView, ReplyBandView, ReplyNoticeView};
 pub use rich::{Emphasis, Look, NumberedLine, RichBlock, RichLine, RichText, Run};
 pub use server_types::{
     CenterView, ChannelGroup, ChannelItem, ChannelKindView, ChatCall, ServerMenuItem, ServerView,

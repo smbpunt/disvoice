@@ -8,7 +8,7 @@ use super::home::{busy, set_unread, unread};
 use super::{ANNONCES, BOB, DISCUSSION, Harness, ME, SALON, channel, message, user};
 use crate::app::Monogram;
 use crate::app::intent::Intent;
-use crate::app::view::{MentionEntryView, MentionMessageView};
+use crate::app::view::{ExcerptLook, ExcerptPart, MentionEntryView, MentionMessageView};
 use crate::servers::ServerId;
 
 fn places(entries: &[MentionEntryView]) -> Vec<&str> {
@@ -90,7 +90,10 @@ fn a_live_mention_shows_its_text_and_opens_its_channel() {
         Some(MentionMessageView {
             author: "bob".to_owned(),
             time: "27/11/2026 13:05".to_owned(),
-            text: "@alice tu viens ?".to_owned(),
+            text: vec![ExcerptPart {
+                text: "@alice tu viens ?".to_owned(),
+                look: ExcerptLook::Text,
+            }],
         })
     );
     harness.intent(Intent::OpenHomeChannel(ServerId(2), channel(DISCUSSION)));
