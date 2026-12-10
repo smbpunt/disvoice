@@ -40,7 +40,7 @@ Réponses :
 - **Cible supprimée pendant la saisie (F211)** : la bande disparaît, le brouillon reste et part comme un message ordinaire. Si la suppression arrive pendant l'envoi, le serveur refuse et le texte revient dans la saisie, sans la bande. La bande est propre au canal : elle disparaît quand on en change. Échap l'annule aussi. La ligne du message cité suit une modification de ce message.
 - **Réponse à un message supprimé (F215)** : elle ne prévient plus. Le serveur ne garde pas l'auteur d'un message supprimé, et le client ne peut plus savoir à qui la réponse s'adressait.
 - **Réponses dans les cartes et les tris** : là où le client compte ou trie par mentions personnelles (F153, F168 à F171, F174, F177, F180 ; une réponse non lue empêche donc l'accueil calme), les réponses comptent avec elles.
-- **Case « Me prévenir… » (F216)** : dans l'onglet « Apparence », faute d'onglet de notifications (prévu avec la 1.7). Le serveur compte toujours les réponses ; c'est le client qui les ignore si la case est décochée.
+- **Case « Me prévenir… » (F216)** : dans l'onglet « Apparence », faute d'onglet de notifications (prévu avec la 1.8). Le serveur compte toujours les réponses ; c'est le client qui les ignore si la case est décochée.
 - **Réponse et mention à la fois (F215)** : comptée une fois, comme une mention. Modifier une réponse ne change pas le message auquel elle répond (F211).
 - **Réactions et non-lus (F207)** : une réaction n'est ni un non-lu ni une mention, et ne prévient personne.
 
