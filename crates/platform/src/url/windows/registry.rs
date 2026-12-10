@@ -1,6 +1,6 @@
-//! Inscription du schéma `disvoice://` sous `HKEY_CURRENT_USER`, à chaque
-//! lancement, sans rien réécrire ni prévenir l'explorateur si rien n'a
-//! changé.
+//! Registration of the `disvoice://` scheme under `HKEY_CURRENT_USER`, at each
+//! launch, without rewriting anything or notifying the explorer if nothing
+//! changed.
 
 use std::os::windows::ffi::OsStrExt;
 
@@ -14,18 +14,18 @@ use windows::core::{HSTRING, PCWSTR};
 use super::system;
 use crate::url::UrlError;
 
-/// Clé du schéma, sous `HKEY_CURRENT_USER`.
+/// Scheme key, under `HKEY_CURRENT_USER`.
 const KEY: &str = "Software\\Classes\\disvoice";
 
-/// Texte en UTF-16, sans zéro final.
+/// UTF-16 text, without a trailing zero.
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()
 }
 
-/// Inscrit `disvoice://` pour cet exécutable. La commande met `--` avant
-/// le lien : quoi qu'il contienne, il n'est jamais lu comme une option.
-/// Le chemin de l'exécutable est repris tel quel en UTF-16 (même non
-/// Unicode). L'explorateur n'est prévenu que si une valeur a changé.
+/// Registers `disvoice://` for this executable. The command puts `--` before
+/// the link: whatever it contains, it is never read as an option.
+/// The executable's path is taken as is in UTF-16 (even non-
+/// Unicode). The explorer is notified only if a value changed.
 pub(in crate::url) fn register_scheme() -> Result<(), UrlError> {
     let exe: Vec<u16> = std::env::current_exe()
         .map_err(system)?
@@ -40,14 +40,14 @@ pub(in crate::url) fn register_scheme() -> Result<(), UrlError> {
     changed |= set_string(&format!("{KEY}\\DefaultIcon"), None, &icon)?;
     changed |= set_string(&format!("{KEY}\\shell\\open\\command"), None, &command)?;
     if changed {
-        // SAFETY: notification sans paramètre du changement d'associations.
+        // SAFETY: parameterless notification of the associations change.
         unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
     }
     Ok(())
 }
 
-/// Écrit une valeur texte sous `HKEY_CURRENT_USER` si elle diffère de
-/// celle en place ; `true` si elle a été écrite.
+/// Writes a text value under `HKEY_CURRENT_USER` if it differs from
+/// the one in place; `true` if it was written.
 fn set_string(subkey: &str, name: Option<&str>, value: &[u16]) -> Result<bool, UrlError> {
     let subkey = HSTRING::from(subkey);
     let name = name.map(HSTRING::from);
@@ -63,8 +63,8 @@ fn set_string(subkey: &str, name: Option<&str>, value: &[u16]) -> Result<bool, U
         return Ok(false);
     }
     let mut key = HKEY::default();
-    // SAFETY: clé de l'utilisateur créée ou ouverte, puis fermée ; chaînes
-    // UTF-16 terminées par zéro vivantes pendant les appels.
+    // SAFETY: user key created or opened, then closed; zero-terminated
+    // UTF-16 strings alive during the calls.
     unsafe {
         RegCreateKeyExW(
             HKEY_CURRENT_USER,
@@ -86,13 +86,13 @@ fn set_string(subkey: &str, name: Option<&str>, value: &[u16]) -> Result<bool, U
     Ok(true)
 }
 
-/// Valeur texte en place (octets, zéro final compris), si elle tient en
-/// `expected` octets ; `None` si absente ou plus longue.
+/// Text value in place (bytes, trailing zero included), if it fits in
+/// `expected` bytes; `None` if absent or longer.
 fn current_value(subkey: &HSTRING, name: PCWSTR, expected: usize) -> Option<Vec<u8>> {
     let mut buffer = vec![0u8; expected];
     let mut size = u32::try_from(buffer.len()).ok()?;
-    // SAFETY: tampon de `size` octets valide pendant l'appel ; le système
-    // écrit au plus `size` octets et rend la taille lue.
+    // SAFETY: buffer of `size` bytes valid during the call; the system
+    // writes at most `size` bytes and returns the size read.
     let read = unsafe {
         RegGetValueW(
             HKEY_CURRENT_USER,

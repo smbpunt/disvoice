@@ -1,6 +1,6 @@
-//! Copie entre un `CVPixelBuffer` NV12 (capture, décodeur, encodeur) et une
-//! [`VideoFrame`] en mémoire. Les calculs de plans sont dans [`super::nv12`] ;
-//! ici ne restent que le verrouillage du tampon et la lecture de ses plans.
+//! Copy between an NV12 `CVPixelBuffer` (capture, decoder, encoder) and an in-memory
+//! [`VideoFrame`]. The plane computations are in [`super::nv12`];
+//! only buffer locking and reading its planes remain here.
 
 use std::time::Duration;
 
@@ -14,7 +14,7 @@ use objc2_core_video::{
 
 use super::nv12::{self, Plane};
 
-/// Tampon verrouillé ; déverrouillé quand le garde est lâché.
+/// Locked buffer; unlocked when the guard is dropped.
 struct Locked<'a> {
     buffer: &'a CVPixelBuffer,
     flags: CVPixelBufferLockFlags,
@@ -22,8 +22,8 @@ struct Locked<'a> {
 
 impl<'a> Locked<'a> {
     fn new(buffer: &'a CVPixelBuffer, flags: CVPixelBufferLockFlags) -> Result<Self, MediaError> {
-        // SAFETY: `buffer` est un tampon vivant (emprunté pour `'a`) ; il est
-        // déverrouillé avec les mêmes options dans `Drop`.
+        // SAFETY: `buffer` is a live buffer (borrowed for `'a`); it is
+        // unlocked with the same options in `Drop`.
         let status = unsafe { CVPixelBufferLockBaseAddress(buffer, flags) };
         if status != 0 {
             return Err(MediaError::Codec(format!(
@@ -33,7 +33,7 @@ impl<'a> Locked<'a> {
         Ok(Self { buffer, flags })
     }
 
-    /// Adresse, pas et nombre de lignes d'un plan ; `None` s'il n'existe pas.
+    /// Address, stride and row count of a plane; `None` if it does not exist.
     fn plane(&self, index: usize) -> Option<(*mut u8, usize, usize)> {
         let base = CVPixelBufferGetBaseAddressOfPlane(self.buffer, index).cast::<u8>();
         let stride = CVPixelBufferGetBytesPerRowOfPlane(self.buffer, index);
@@ -44,16 +44,16 @@ impl<'a> Locked<'a> {
 
 impl Drop for Locked<'_> {
     fn drop(&mut self) {
-        // SAFETY: verrouillé dans `new` avec ces options, pas encore
-        // déverrouillé.
+        // SAFETY: locked in `new` with these options, not yet
+        // unlocked.
         unsafe {
             CVPixelBufferUnlockBaseAddress(self.buffer, self.flags);
         }
     }
 }
 
-/// Taille d'un tampon NV12 ; erreur pour un autre format ou des dimensions
-/// impaires.
+/// Size of an NV12 buffer; error for another format or odd
+/// dimensions.
 fn nv12_size(buffer: &CVPixelBuffer) -> Result<FrameSize, MediaError> {
     if CVPixelBufferGetPlaneCount(buffer) != 2 {
         return Err(MediaError::InvalidFrame("tampon non NV12"));
@@ -66,7 +66,7 @@ fn nv12_size(buffer: &CVPixelBuffer) -> Result<FrameSize, MediaError> {
     }
 }
 
-/// Copie un tampon NV12 (`420v` ou `420f`) dans une image en mémoire.
+/// Copies an NV12 buffer (`420v` or `420f`) into an in-memory frame.
 pub(crate) fn read_frame(
     buffer: &CVPixelBuffer,
     timestamp: Duration,
@@ -79,9 +79,9 @@ pub(crate) fn read_frame(
     let mut planes = [(0usize, height), (1, height / 2)].map(|(index, rows)| {
         let (base, stride, available) = locked.plane(index)?;
         let len = nv12::plane_len(width, rows, stride).filter(|_| available >= rows)?;
-        // SAFETY: le tampon est verrouillé jusqu'à la fin de la fonction ; le
-        // plan compte `available >= rows` lignes de `stride` octets, donc
-        // `len = (rows - 1) × stride + width` octets lisibles à `base`.
+        // SAFETY: the buffer is locked until the end of the function; the
+        // plane has `available >= rows` rows of `stride` bytes, hence
+        // `len = (rows - 1) × stride + width` readable bytes at `base`.
         let bytes = unsafe { std::slice::from_raw_parts(base, len) };
         Some(Plane { bytes, stride })
     });
@@ -91,7 +91,7 @@ pub(crate) fn read_frame(
     nv12::pack(size, range, timestamp, luma, chroma)
 }
 
-/// Copie une image en mémoire dans un tampon NV12 de même taille.
+/// Copies an in-memory frame into an NV12 buffer of the same size.
 pub(crate) fn write_frame(frame: &VideoFrame, buffer: &CVPixelBuffer) -> Result<(), MediaError> {
     if nv12_size(buffer)? != frame.size() {
         return Err(MediaError::InvalidFrame("tampon d'une autre taille"));
@@ -108,9 +108,9 @@ pub(crate) fn write_frame(frame: &VideoFrame, buffer: &CVPixelBuffer) -> Result<
         let len = nv12::plane_len(width, rows, stride)
             .filter(|_| available >= rows)
             .ok_or(MediaError::InvalidFrame("plan du tampon trop petit"))?;
-        // SAFETY: tampon verrouillé en écriture jusqu'à la fin de la
-        // fonction ; `len` octets inscriptibles à `base` (voir `read_frame`),
-        // et aucune autre référence à cette mémoire n'existe pendant la copie.
+        // SAFETY: buffer locked for writing until the end of the
+        // function; `len` writable bytes at `base` (see `read_frame`),
+        // and no other reference to this memory exists during the copy.
         let target = unsafe { std::slice::from_raw_parts_mut(base, len) };
         nv12::unpack_plane(source, width, rows, target, stride)?;
     }

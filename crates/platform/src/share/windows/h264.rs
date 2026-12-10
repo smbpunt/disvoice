@@ -1,12 +1,12 @@
-//! Flux H.264 rendu par Media Foundation, remis en forme pour le réseau
-//! (fonctions pures) : NAL au format Annex B, SPS et PPS avant chaque image
-//! IDR, aucune tranche B, profil Constrained Baseline (`42e0xx`).
+//! H.264 stream returned by Media Foundation, reshaped for the network
+//! (pure functions): Annex B NALs, SPS and PPS before each IDR
+//! frame, no B slices, Constrained Baseline profile (`42e0xx`).
 //!
-//! L'encodeur de Media Foundation sort de l'Annex B, mais ne promet pas de
-//! répéter SPS et PPS devant chaque IDR (ils peuvent n'être que dans
-//! l'attribut `MF_MT_MPEG_SEQUENCE_HEADER` du type de sortie) : tous ceux
-//! vus sont gardés, un par identifiant ([`ParameterSets`]), et remis devant
-//! chaque IDR.
+//! The Media Foundation encoder outputs Annex B, but does not promise to
+//! repeat SPS and PPS before each IDR (they may only be in
+//! the `MF_MT_MPEG_SEQUENCE_HEADER` attribute of the output type): all those
+//! seen are kept, one per identifier ([`ParameterSets`]), and put back in front of
+//! each IDR.
 
 mod sps;
 
@@ -17,35 +17,35 @@ use disvoice_client_core::media::FrameKind;
 
 pub(super) use sps::picture_size;
 
-/// Code de début écrit devant chaque NAL.
+/// Start code written in front of each NAL.
 const START_CODE: [u8; 4] = [0, 0, 0, 1];
 
-/// `profile_idc` du profil Baseline.
+/// `profile_idc` of the Baseline profile.
 const BASELINE: u8 = 66;
 
-/// Drapeaux `constraint_set0..2` : Constrained Baseline, comme annoncé
-/// dans le SDP (`42e01f`).
+/// `constraint_set0..2` flags: Constrained Baseline, as announced
+/// in the SDP (`42e01f`).
 const CONSTRAINED_FLAGS: u8 = 0xe0;
 
-/// Types de NAL utiles ici (H.264, table 7-1).
+/// NAL types useful here (H.264, table 7-1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum NalKind {
-    /// Tranche d'une image ordinaire.
+    /// Slice of an ordinary frame.
     Slice,
-    /// Tranche d'une image IDR.
+    /// Slice of an IDR frame.
     IdrSlice,
-    /// Jeu de paramètres de séquence.
+    /// Sequence parameter set.
     Sps,
-    /// Jeu de paramètres d'image.
+    /// Picture parameter set.
     Pps,
-    /// Délimiteur d'unité d'accès, inutile sur le réseau.
+    /// Access unit delimiter, useless on the network.
     AccessUnitDelimiter,
-    /// Tout autre type (SEI…), transmis tel quel.
+    /// Any other type (SEI…), passed on as is.
     Other,
 }
 
 impl NalKind {
-    /// Type d'une NAL d'après son premier octet.
+    /// Type of a NAL from its first byte.
     pub(super) fn of(nal: &[u8]) -> Option<Self> {
         Some(match nal.first()? & 0x1f {
             1 => Self::Slice,
@@ -58,34 +58,34 @@ impl NalKind {
     }
 }
 
-/// Flux refusé.
+/// Refused stream.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub(super) enum StreamError {
-    /// Aucune NAL dans les octets rendus.
+    /// No NAL in the returned bytes.
     #[error("image encodée sans NAL Annex B")]
     NoNal,
-    /// Une tranche B : interdite par le profil négocié.
+    /// A B slice: forbidden by the negotiated profile.
     #[error("image B rendue par l'encodeur")]
     BSlice,
-    /// En-tête de tranche illisible.
+    /// Unreadable slice header.
     #[error("en-tête de tranche illisible")]
     UnreadableSlice,
-    /// Une IDR sans SPS ni PPS connus : un spectateur ne pourrait pas la
-    /// décoder.
+    /// An IDR with no known SPS or PPS: a viewer could not
+    /// decode it.
     #[error("image clé sans SPS ni PPS")]
     MissingParameterSets,
 }
 
-/// Jeux de paramètres retenus par sorte (SPS ou PPS) : au-delà, le plus
-/// ancien est oublié.
+/// Parameter sets kept per kind (SPS or PPS): beyond that, the oldest
+/// is forgotten.
 const MAX_SETS: usize = 8;
 
-/// Taille maximale d'un jeu de paramètres retenu ; un plus grand est
-/// ignoré (un SPS Baseline fait quelques dizaines d'octets).
+/// Maximum size of a retained parameter set; a larger one is
+/// ignored (a Baseline SPS is a few dozen bytes).
 const MAX_SET_BYTES: usize = 512;
 
-/// SPS et PPS vus (sans code de début), un par identifiant, le dernier
-/// reçu l'emportant ; bornés en nombre ([`MAX_SETS`]) et en taille.
+/// SPS and PPS seen (without start code), one per identifier, the last
+/// received winning; bounded in number ([`MAX_SETS`]) and in size.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct ParameterSets {
     sps: Vec<(u32, Vec<u8>)>,
@@ -93,8 +93,8 @@ pub(super) struct ParameterSets {
 }
 
 impl ParameterSets {
-    /// Retient les SPS et PPS d'un bloc Annex B (flux ou en-tête de
-    /// séquence du type de sortie).
+    /// Retains the SPS and PPS of an Annex B block (stream or sequence
+    /// header of the output type).
     pub(super) fn remember(&mut self, annex_b: &[u8]) {
         for nal in nal_units(annex_b) {
             if nal.len() > MAX_SET_BYTES {
@@ -120,7 +120,7 @@ impl ParameterSets {
         self.sps.is_empty() || self.pps.is_empty()
     }
 
-    /// Tous les SPS puis tous les PPS, dans l'ordre où ils ont été reçus.
+    /// All the SPS then all the PPS, in the order they were received.
     fn all(&self) -> impl Iterator<Item = &[u8]> {
         self.sps
             .iter()
@@ -129,15 +129,15 @@ impl ParameterSets {
     }
 }
 
-/// Premier entier `ue(v)` d'une charge utile (identifiant d'un SPS après
-/// ses trois octets de profil et de niveau, ou d'un PPS).
+/// First `ue(v)` integer of a payload (identifier of an SPS after
+/// its three profile and level bytes, or of a PPS).
 fn first_ue(payload: Option<&[u8]>) -> Option<u32> {
     let payload = sps::unescape(payload?);
     sps::Bits::new(&payload).ue()
 }
 
-/// Range `nal` sous `id` : remplace celui de même identifiant, sinon
-/// l'ajoute en oubliant le plus ancien au-delà de [`MAX_SETS`].
+/// Stores `nal` under `id`: replaces the one with the same identifier, otherwise
+/// adds it, forgetting the oldest beyond [`MAX_SETS`].
 fn keep(sets: &mut Vec<(u32, Vec<u8>)>, id: u32, nal: Vec<u8>) {
     sets.retain(|(known, _)| *known != id);
     if sets.len() >= MAX_SETS {
@@ -146,8 +146,8 @@ fn keep(sets: &mut Vec<(u32, Vec<u8>)>, id: u32, nal: Vec<u8>) {
     sets.push((id, nal));
 }
 
-/// NAL d'un bloc Annex B (codes de début `00 00 01` ou `00 00 00 01`),
-/// sans leur code de début ni les zéros qui le précèdent.
+/// NALs of an Annex B block (start codes `00 00 01` or `00 00 00 01`),
+/// without their start code or the zeros that precede it.
 pub(super) fn nal_units(data: &[u8]) -> Vec<&[u8]> {
     let mut starts = Vec::new();
     let mut index = 0;
@@ -172,9 +172,9 @@ pub(super) fn nal_units(data: &[u8]) -> Vec<&[u8]> {
     nals
 }
 
-/// Copie d'un SPS, annoncé Constrained Baseline s'il est Baseline. Les
-/// trois premiers octets ne portent jamais d'octet d'échappement
-/// (`profile_idc` vaut 66, non nul).
+/// Copy of an SPS, announced as Constrained Baseline if it is Baseline. The
+/// first three bytes never carry an escape byte
+/// (`profile_idc` is 66, non-zero).
 fn constrained(sps: &[u8]) -> Vec<u8> {
     let mut sps = sps.to_vec();
     if sps.len() >= 4 && sps[1] == BASELINE {
@@ -183,11 +183,11 @@ fn constrained(sps: &[u8]) -> Vec<u8> {
     sps
 }
 
-/// Octets d'en-tête de tranche lus : `first_mb_in_slice` et `slice_type`
-/// tiennent largement dedans.
+/// Slice header bytes read: `first_mb_in_slice` and `slice_type`
+/// fit comfortably in them.
 const SLICE_HEADER_BYTES: usize = 16;
 
-/// Une tranche est-elle B ? Lit `first_mb_in_slice` puis `slice_type`.
+/// Is a slice B? Reads `first_mb_in_slice` then `slice_type`.
 fn is_b_slice(nal: &[u8]) -> Result<bool, StreamError> {
     let header = nal.get(1..).unwrap_or_default();
     let payload = sps::unescape(&header[..header.len().min(SLICE_HEADER_BYTES)]);
@@ -199,10 +199,10 @@ fn is_b_slice(nal: &[u8]) -> Result<bool, StreamError> {
     Ok(slice_type % 5 == 1)
 }
 
-/// Remet en forme une image rendue par l'encodeur : NAL en Annex B à codes
-/// de début de 4 octets, délimiteurs retirés, SPS et PPS (les derniers
-/// connus) en tête de chaque IDR. Rend aussi la nature de l'image : clé si
-/// et seulement si elle porte une tranche IDR.
+/// Reshapes a frame returned by the encoder: NALs in Annex B with 4-byte
+/// start codes, delimiters removed, SPS and PPS (the last
+/// known) at the head of each IDR. Also returns the nature of the frame: key if
+/// and only if it carries an IDR slice.
 pub(super) fn access_unit(
     data: &[u8],
     params: &mut ParameterSets,
@@ -234,7 +234,7 @@ pub(super) fn access_unit(
     for nal in nals {
         match NalKind::of(nal) {
             Some(NalKind::AccessUnitDelimiter) => {}
-            // Déjà écrits en tête de l'IDR (version retenue).
+            // Already written at the head of the IDR (retained version).
             Some(NalKind::Sps | NalKind::Pps) if idr => {}
             Some(NalKind::Sps) => push(&constrained(nal)),
             _ => push(nal),
@@ -248,7 +248,7 @@ pub(super) fn access_unit(
     Ok((out, kind))
 }
 
-/// Premier SPS d'un bloc Annex B, pour lire la taille de l'image
+/// First SPS of an Annex B block, to read the frame size
 /// ([`picture_size`]).
 pub(super) fn first_sps(data: &[u8]) -> Option<&[u8]> {
     nal_units(data)

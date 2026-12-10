@@ -1,5 +1,5 @@
-//! Liens d'un système sans implémentation (F129) : pas de schéma, chaque
-//! lancement est une première instance ; le lien collé reste possible.
+//! Links on a system with no implementation (F129): no scheme, each
+//! launch is a first instance; the pasted link remains possible.
 
 use std::path::Path;
 
@@ -23,7 +23,7 @@ pub(super) fn claim_instance(
 mod tests {
     use super::*;
 
-    /// F129 : « indisponible » sans paniquer, et le client démarre.
+    /// F129: "unavailable" without panicking, and the client starts.
     #[test]
     fn links_are_unavailable_but_the_client_starts() {
         assert!(matches!(register_scheme(), Err(UrlError::Unavailable)));

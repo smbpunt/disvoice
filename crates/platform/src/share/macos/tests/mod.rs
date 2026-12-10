@@ -1,6 +1,6 @@
-//! Encodeur puis décodeur VideoToolbox sur des images générées, sans écran
-//! ni autorisation. Si la machine n'a aucun codec H.264 (machine virtuelle
-//! de la CI), chaque test le dit et s'arrête : c'est le seul cas sauté.
+//! VideoToolbox encoder then decoder on generated frames, without a screen
+//! or permission. If the machine has no H.264 codec (CI virtual
+//! machine), each test says so and stops: it is the only skipped case.
 
 mod recovery;
 
@@ -16,21 +16,19 @@ use super::decoder::VtDecoder;
 use super::encoder::{self, VtEncoder};
 use super::h264::{self, NAL_IDR, NAL_PPS, NAL_SPS};
 
-/// Vrai si VideoToolbox encode le H.264 ici ; sinon le dit et rend faux.
+/// True if VideoToolbox encodes H.264 here; otherwise says so and returns false.
 fn video_toolbox_or_skip(size: FrameSize) -> bool {
     match encoder::probe(size) {
         Ok(()) => true,
         Err(failure) if CODEC_MISSING.contains(&failure.status) => {
-            eprintln!(
-                "TEST SAUTÉ : pas d'encodeur H.264 VideoToolbox sur cette machine ({failure})"
-            );
+            eprintln!("TEST SKIPPED: no VideoToolbox H.264 encoder on this machine ({failure})");
             false
         }
         Err(failure) => panic!("VideoToolbox : {failure}"),
     }
 }
 
-/// Mire NV12 pleine plage : dégradé qui défile et carré qui se déplace.
+/// Full-range NV12 test pattern: scrolling gradient and moving square.
 fn pattern(size: FrameSize, index: u32) -> VideoFrame {
     let (width, height) = (size.width() as usize, size.height() as usize);
     let mut data = vec![128u8; size.nv12_len()];
@@ -58,8 +56,8 @@ fn pattern(size: FrameSize, index: u32) -> VideoFrame {
     VideoFrame::new(size, ColorRange::Full, timestamp, data).unwrap()
 }
 
-/// Image de bruit (pseudo-aléatoire, différente à chaque index) : elle
-/// coûte tout le débit qu'on lui donne.
+/// Noise frame (pseudo-random, different at each index): it
+/// costs all the bitrate given to it.
 fn noise(size: FrameSize, index: u32) -> VideoFrame {
     let base = pattern(size, index);
     let mut state = 0x9e37_79b9_u32 ^ index.wrapping_mul(0x85eb_ca6b);
@@ -76,9 +74,9 @@ fn noise(size: FrameSize, index: u32) -> VideoFrame {
     VideoFrame::new(size, ColorRange::Full, base.timestamp(), data).unwrap()
 }
 
-/// PSNR d'un plan, en dB.
+/// PSNR of a plane, in dB.
 fn plane_psnr(sent: &[u8], received: &[u8]) -> f64 {
-    assert_eq!(sent.len(), received.len(), "taille du plan");
+    assert_eq!(sent.len(), received.len(), "plane size");
     let error: f64 = sent
         .iter()
         .zip(received)
@@ -88,25 +86,25 @@ fn plane_psnr(sent: &[u8], received: &[u8]) -> f64 {
     10.0 * (255.0f64 * 255.0 / mse.max(1e-9)).log10()
 }
 
-/// Vérifie qu'une image revient à la même taille, dans la même plage, avec
-/// plus de 30 dB sur la luminance et sur la chrominance.
+/// Checks that a frame comes back at the same size, in the same range, with
+/// more than 30 dB on luma and on chroma.
 fn assert_close(sent: &VideoFrame, received: &VideoFrame, label: &str) {
-    assert_eq!(received.size(), sent.size(), "{label} : taille");
-    assert_eq!(received.range(), sent.range(), "{label} : plage");
+    assert_eq!(received.size(), sent.size(), "{label}: size");
+    assert_eq!(received.range(), sent.range(), "{label}: range");
     let luma = plane_psnr(sent.luma(), received.luma());
     let chroma = plane_psnr(sent.chroma(), received.chroma());
-    assert!(luma > 30.0, "{label} : luminance à {luma:.1} dB");
-    assert!(chroma > 30.0, "{label} : chrominance à {chroma:.1} dB");
+    assert!(luma > 30.0, "{label}: luma at {luma:.1} dB");
+    assert!(chroma > 30.0, "{label}: chroma at {chroma:.1} dB");
 }
 
 fn encode(encoder: &mut VtEncoder, frame: &VideoFrame, kind: FrameKind) -> EncodedFrame {
     encoder
         .encode(frame, kind)
         .unwrap()
-        .expect("image sautée par l'encodeur")
+        .expect("frame skipped by the encoder")
 }
 
-/// Type de chaque tranche d'une image Annex B (0 = P, 1 = B, 2 = I…).
+/// Type of each slice of an Annex B frame (0 = P, 1 = B, 2 = I…).
 fn slice_types(data: &[u8]) -> Vec<u32> {
     h264::annex_b_nals(data)
         .into_iter()
@@ -128,7 +126,7 @@ fn slice_types(data: &[u8]) -> Vec<u32> {
         .collect()
 }
 
-/// Encode puis décode `count` images de la mire à cette taille.
+/// Encodes then decodes `count` frames of the pattern at this size.
 fn round_trip(size: FrameSize, count: u32) {
     let mut encoder = VtEncoder::new();
     let mut decoder = VtDecoder::new();
@@ -139,7 +137,7 @@ fn round_trip(size: FrameSize, count: u32) {
         let decoded = decoder
             .decode(encoded.data())
             .unwrap()
-            .expect("image décodée");
+            .expect("decoded frame");
         assert_close(&sent, &decoded, &format!("{size:?}, image {index}"));
     }
 }
@@ -155,8 +153,8 @@ fn a_1080p_pattern_round_trips_above_30_db() {
 
 #[test]
 fn widths_whose_row_stride_is_padded_round_trip() {
-    // 1670 (Retina 16 pouces ramené en 1080p) et une petite source impaire
-    // ramenée au pair : les tampons du système ont un pas plus large.
+    // 1670 (16-inch Retina brought down to 1080p) and a small odd source
+    // brought down to even: the system buffers have a wider stride.
     let small = super::capture::output_size((99, 67), FrameSize::FULL_HD).unwrap();
     assert_eq!(small, FrameSize::new(98, 66).unwrap());
     for size in [FrameSize::new(1670, 1080).unwrap(), small] {
@@ -189,14 +187,14 @@ fn keyframes_come_on_demand_with_their_parameter_sets() {
                 .into_iter()
                 .filter_map(h264::nal_type)
                 .collect();
-            // SPS et PPS d'abord ; un SEI peut précéder l'IDR.
+            // SPS and PPS first; an SEI may precede the IDR.
             assert_eq!(types[..2], [NAL_SPS, NAL_PPS], "{types:?}");
             assert!(types.contains(&NAL_IDR), "{types:?}");
             let sps = h264::annex_b_nals(encoded.data())[0];
-            // Constrained Baseline : profil 66 (0x42), contrainte 1 posée.
-            assert_eq!(sps[1], 0x42, "profil");
+            // Constrained Baseline: profile 66 (0x42), constraint 1 set.
+            assert_eq!(sps[1], 0x42, "profile");
             assert_ne!(sps[2] & 0x40, 0, "constraint_set1");
-            // Un spectateur qui arrive décode à partir d'elle.
+            // An arriving viewer decodes starting from it.
             let mut late = VtDecoder::new();
             assert!(late.decode(encoded.data()).unwrap().is_some());
         }
@@ -215,13 +213,10 @@ fn frames_come_out_in_input_order_without_b_frames() {
     for index in 0..40 {
         let frame = pattern(size, index);
         let encoded = encode(&mut encoder, &frame, FrameKind::Delta);
-        assert_eq!(encoded.timestamp(), frame.timestamp(), "image {index}");
+        assert_eq!(encoded.timestamp(), frame.timestamp(), "frame {index}");
         let types = slice_types(encoded.data());
         assert!(!types.is_empty());
-        assert!(
-            !types.contains(&1),
-            "tranche B dans l'image {index} : {types:?}"
-        );
+        assert!(!types.contains(&1), "B slice in frame {index}: {types:?}");
     }
 }
 
@@ -248,15 +243,15 @@ fn a_lower_bitrate_shrinks_the_frames() {
             })
             .map(|encoded| encoded.data().len())
             .collect();
-        // Les 20 dernières, une fois la régulation installée.
+        // The last 20, once regulation has settled.
         let tail = &sizes[sizes.len().saturating_sub(20)..];
         tail.iter().sum::<usize>() / tail.len().max(1)
     };
     let high = average(&mut encoder, 4_000, 0);
     let low = average(&mut encoder, 400, 60);
-    // 400 kbit/s à 30 images par seconde : 1 667 octets par image visés.
-    assert!(low < 2 * 1_667, "{low} octets par image à 400 kbit/s");
-    assert!(low * 3 < high, "{high} octets puis {low} octets par image");
+    // 400 kbit/s at 30 frames per second: 1,667 bytes per frame targeted.
+    assert!(low < 2 * 1_667, "{low} bytes per frame at 400 kbit/s");
+    assert!(low * 3 < high, "{high} bytes then {low} bytes per frame");
 }
 
 #[test]
@@ -269,7 +264,7 @@ fn a_new_size_starts_with_a_keyframe_and_limited_range_is_kept() {
     let mut decoder = VtDecoder::new();
     assert!(
         decoder.decode(&[0, 0, 0, 1, 0x41, 0x9a]).is_err(),
-        "avant toute image clé"
+        "before any keyframe"
     );
     let first = encode(&mut encoder, &pattern(small, 0), FrameKind::Delta);
     assert!(first.is_keyframe());

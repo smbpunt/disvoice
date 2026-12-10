@@ -1,15 +1,15 @@
-//! Activation du client audio du bouclage par processus
-//! (`ActivateAudioInterfaceAsync` sur `VAD\Process_Loopback`).
+//! Activation of the per-process loopback audio client
+//! (`ActivateAudioInterfaceAsync` on `VAD\Process_Loopback`).
 //!
-//! Propriété des données : le `PROPVARIANT` passé au système pointe (en
-//! `VT_BLOB`) sur nos paramètres, qui ne lui appartiennent pas. Or
-//! `windows` 0.62.2 libère un `PROPVARIANT` au `Drop` (`PropVariantClear`),
-//! ce qui libérerait le blob par `CoTaskMemFree` alors qu'il est dans un
-//! `Box` à nous : double libération (le défaut trouvé dans le prototype
-//! T21). Le `PROPVARIANT` est donc enveloppé dans `ManuallyDrop` et jamais
-//! vidé ; seuls nos deux `Box` sont libérés, et seulement quand le système
-//! a fini de les lire (réponse reçue). Sans réponse, ils sont laissés en
-//! fuite (le système pourrait encore les lire).
+//! Data ownership: the `PROPVARIANT` passed to the system points (as
+//! `VT_BLOB`) to our parameters, which do not belong to it. Yet
+//! `windows` 0.62.2 frees a `PROPVARIANT` on `Drop` (`PropVariantClear`),
+//! which would free the blob through `CoTaskMemFree` while it is in a
+//! `Box` of ours: double free (the defect found in the T21
+//! prototype). The `PROPVARIANT` is therefore wrapped in `ManuallyDrop` and never
+//! cleared; only our two `Box`es are freed, and only when the system
+//! has finished reading them (answer received). Without an answer, they are left
+//! leaked (the system might still read them).
 
 use std::mem::ManuallyDrop;
 use std::sync::mpsc::{SyncSender, sync_channel};
@@ -32,11 +32,11 @@ use windows::core::{HRESULT, IUnknown, Interface as _};
 use super::super::com::failed;
 use super::Loopback;
 
-/// Attente maximale de la réponse du système.
+/// Maximum wait for the system's answer.
 const ACTIVATION_WAIT: Duration = Duration::from_secs(5);
 
-/// Rappel de fin d'activation : prévient le fil qui attend. Agile (par
-/// défaut avec `#[implement]`), comme l'exige `ActivateAudioInterfaceAsync`.
+/// Activation completion callback: notifies the thread that is waiting. Agile (by
+/// default with `#[implement]`), as `ActivateAudioInterfaceAsync` requires.
 #[windows_core::implement(IActivateAudioInterfaceCompletionHandler)]
 struct Completion {
     done: SyncSender<()>,
@@ -68,13 +68,13 @@ fn parameters(loopback: Loopback) -> AUDIOCLIENT_ACTIVATION_PARAMS {
     }
 }
 
-/// `PROPVARIANT` en `VT_BLOB` qui pointe sur `params`, sans lui en donner
-/// la propriété : `params` doit vivre plus longtemps que lui, et il n'est
-/// jamais vidé (`ManuallyDrop`, voir le commentaire du module).
+/// `PROPVARIANT` as `VT_BLOB` that points to `params`, without giving it
+/// ownership: `params` must live longer than it, and it is
+/// never cleared (`ManuallyDrop`, see the module comment).
 fn blob_of(params: &AUDIOCLIENT_ACTIVATION_PARAMS) -> Box<ManuallyDrop<PROPVARIANT>> {
     let mut prop = Box::new(ManuallyDrop::new(PROPVARIANT::default()));
-    // SAFETY: PROPVARIANT neuf (VT_EMPTY) changé en VT_BLOB de la taille
-    // exacte de `params` ; seule l'union du blob est écrite.
+    // SAFETY: new PROPVARIANT (VT_EMPTY) changed to VT_BLOB of the exact
+    // size of `params`; only the blob union is written.
     unsafe {
         let inner = &mut *prop.Anonymous.Anonymous;
         inner.vt = VT_BLOB;
@@ -86,13 +86,13 @@ fn blob_of(params: &AUDIOCLIENT_ACTIVATION_PARAMS) -> Box<ManuallyDrop<PROPVARIA
     prop
 }
 
-/// Client audio rendu par une activation terminée.
+/// Audio client returned by a completed activation.
 fn activation_result(
     operation: &IActivateAudioInterfaceAsyncOperation,
 ) -> Result<IAudioClient, MediaError> {
     let mut result = HRESULT(0);
     let mut unknown: Option<IUnknown> = None;
-    // SAFETY: l'opération est terminée (rappel reçu) ; sorties locales.
+    // SAFETY: the operation is complete (callback received); local outputs.
     unsafe { operation.GetActivateResult(&mut result, &mut unknown) }
         .map_err(failed("GetActivateResult"))?;
     result
@@ -104,15 +104,15 @@ fn activation_result(
         .map_err(failed("IAudioClient"))
 }
 
-/// Client audio du bouclage `loopback`, pas encore initialisé. À appeler
-/// depuis un fil entré dans l'appartement COM multithread.
+/// Audio client of the `loopback` loopback, not yet initialised. To call
+/// from a thread that entered the multithreaded COM apartment.
 pub(super) fn activate(loopback: Loopback) -> Result<IAudioClient, MediaError> {
     let params = Box::new(parameters(loopback));
     let prop = blob_of(&params);
     let (done, completed) = sync_channel(1);
     let handler: IActivateAudioInterfaceCompletionHandler = Completion { done }.into();
-    // SAFETY: activation asynchrone ; `params` et `prop` vivent jusqu'à la
-    // réponse (attendue ci-dessous), ou pour toujours sans réponse.
+    // SAFETY: asynchronous activation; `params` and `prop` live until the
+    // answer (awaited below), or forever without an answer.
     let operation = unsafe {
         ActivateAudioInterfaceAsync(
             VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK,
@@ -130,8 +130,8 @@ pub(super) fn activate(loopback: Loopback) -> Result<IAudioClient, MediaError> {
         ));
     }
     let client = activation_result(&operation);
-    // Le système a fini de lire les paramètres : `prop` puis `params` sont
-    // libérés ici (le PROPVARIANT sans `PropVariantClear`).
+    // The system has finished reading the parameters: `prop` then `params` are
+    // freed here (the PROPVARIANT without `PropVariantClear`).
     drop(prop);
     drop(params);
     client

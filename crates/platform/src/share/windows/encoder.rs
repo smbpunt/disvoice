@@ -1,15 +1,15 @@
-//! Encodeur H.264 de Media Foundation ([`VideoEncoder`]) : images NV12 en
-//! mémoire → Annex B, SPS et PPS devant chaque IDR, sans image B, profil
-//! Constrained Baseline. Matériel d'abord, logiciel (« H264 Encoder MFT »
-//! de Microsoft) sinon ; un encodeur matériel qui échoue en cours de route
-//! laisse la place au logiciel, avec une image clé.
+//! Media Foundation H.264 encoder ([`VideoEncoder`]): in-memory NV12 frames
+//! → Annex B, SPS and PPS before each IDR, no B-frames, Constrained
+//! Baseline profile. Hardware first, software ("H264 Encoder MFT"
+//! from Microsoft) otherwise; a hardware encoder that fails along the way
+//! gives way to software, with a keyframe.
 //!
-//! Le MFT vit dans son propre fil COM ([`Worker`]) : chaque appel du trait y
-//! envoie une copie de l'image (coût d'une copie NV12 par image, non
-//! mesuré) et attend la réponse. Le MFT n'est créé qu'à la première image
-//! (il lui faut la taille) et recréé seulement si la taille change, s'il
-//! échoue (à l'appel suivant, avec une image clé) ou s'il ignore une
-//! demande d'image clé ; le débit et la cadence changent à chaud.
+//! The MFT lives in its own COM thread ([`Worker`]): each trait call sends it
+//! a copy of the frame (cost of one NV12 copy per frame, not
+//! measured) and waits for the answer. The MFT is only created at the first frame
+//! (it needs the size) and recreated only if the size changes, if it
+//! fails (at the next call, with a keyframe) or if it ignores a
+//! keyframe request; the bitrate and frame rate change on the fly.
 
 mod mft;
 mod session;
@@ -29,29 +29,29 @@ use super::mfplat::Mfplat;
 #[cfg(test)]
 pub(super) use self::mft::software_encoder_present;
 
-/// Attente maximale d'une réponse de l'encodeur ouvert.
+/// Maximum wait for an answer from the open encoder.
 const CALL_WAIT: Duration = Duration::from_secs(3);
 
-/// Attente maximale quand l'encodeur doit être (r)ouvert pendant l'appel :
-/// énumération et activation des MFT matériels comprises.
+/// Maximum wait when the encoder must be (re)opened during the call:
+/// enumeration and activation of the hardware MFTs included.
 const OPEN_WAIT: Duration = Duration::from_secs(15);
 
-/// Images encodées gardées en attente d'être rendues (une par appel).
+/// Encoded frames kept waiting to be returned (one per call).
 const MAX_PENDING: usize = 4;
 
-/// Débit de départ, avant le premier `set_target` de la chaîne.
+/// Starting bitrate, before the pipeline's first `set_target`.
 const INITIAL_TARGET: EncoderTarget = EncoderTarget {
     bitrate_kbps: 4_000,
     max_bitrate_kbps: 6_000,
     frame_rate: 30,
 };
 
-/// Encodeurs essayés.
+/// Encoders tried.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum EncoderChoice {
-    /// Matériel d'abord, logiciel sinon.
+    /// Hardware first, software otherwise.
     HardwareFirst,
-    /// Logiciel seulement (tests sans carte graphique).
+    /// Software only (tests without a graphics card).
     SoftwareOnly,
 }
 
@@ -62,17 +62,17 @@ enum Request {
 
 type Reply = Result<Option<EncodedFrame>, MediaError>;
 
-/// Encodeur H.264 de Media Foundation.
+/// Media Foundation H.264 encoder.
 pub(super) struct MfEncoder {
     worker: Worker<Request, Reply>,
-    /// Taille de la dernière image encodée sans erreur : une autre taille,
-    /// ou une erreur, rouvre l'encodeur (attente [`OPEN_WAIT`]).
+    /// Size of the last frame encoded without error: another size,
+    /// or an error, reopens the encoder ([`OPEN_WAIT`] wait).
     open_size: Option<FrameSize>,
 }
 
 impl MfEncoder {
-    /// Démarre le fil de l'encodeur (COM et Media Foundation) ; le MFT
-    /// est choisi à la première image.
+    /// Starts the encoder thread (COM and Media Foundation); the MFT
+    /// is chosen at the first frame.
     pub(super) fn new(choice: EncoderChoice) -> Result<Self, MediaError> {
         let worker = Worker::spawn(
             "encodeur H.264",
@@ -115,7 +115,7 @@ impl VideoEncoder for MfEncoder {
     }
 }
 
-/// État du fil de l'encodeur.
+/// State of the encoder thread.
 struct EncoderState {
     api: Mfplat,
     choice: EncoderChoice,
@@ -139,8 +139,8 @@ impl EncoderState {
         }
     }
 
-    /// Session prête pour cette taille ; `true` si elle vient d'être
-    /// ouverte (première image : image clé).
+    /// Session ready for this size; `true` if it was just
+    /// opened (first frame: keyframe).
     fn ready_session(&mut self, frame: &VideoFrame) -> Result<bool, MediaError> {
         let usable = self
             .session
@@ -152,13 +152,13 @@ impl EncoderState {
         self.session = None;
         self.params = ParameterSets::default();
         self.pending.clear();
-        // Type négocié à la cadence demandée à l'ouverture ; les cadences
-        // suivantes passent par la correction du débit ([`Rates`]).
+        // Type negotiated at the frame rate requested at opening; later
+        // rates go through the bitrate correction ([`Rates`]).
         let session = Session::open(self.api, self.choice, frame.size(), self.target)?;
         tracing::info!(
             encoder = session.name(),
             hardware = session.is_hardware(),
-            "encodeur H.264 ouvert"
+            "H.264 encoder opened"
         );
         self.session = Some(session);
         Ok(true)
@@ -182,24 +182,24 @@ impl EncoderState {
             self.watch.key_seen();
         }
         if self.watch.frame_given() == KeyVerdict::Overdue {
-            // L'encodeur ignore la demande : rouvert à l'image suivante, ce
-            // qui donne une IDR.
-            tracing::warn!("image clé demandée jamais rendue : encodeur rouvert");
+            // The encoder ignores the request: reopened at the next frame, which
+            // gives an IDR.
+            tracing::warn!("requested keyframe never returned: encoder reopened");
             self.session = None;
         }
         Ok(self.pending.pop())
     }
 
-    /// Après une erreur : l'encodeur est fermé (rouvert à l'appel suivant,
-    /// avec une image clé) ; un encodeur matériel laisse sa place au
-    /// logiciel, essayé aussitôt.
+    /// After an error: the encoder is closed (reopened at the next call,
+    /// with a keyframe); a hardware encoder gives way to
+    /// software, tried at once.
     fn recover(&mut self, frame: &VideoFrame, error: MediaError) -> Reply {
         let hardware = self.session.as_ref().is_some_and(Session::is_hardware);
         self.session = None;
         if !hardware || self.choice == EncoderChoice::SoftwareOnly {
             return Err(error);
         }
-        tracing::warn!("encodeur matériel en échec ({error}) : encodeur logiciel");
+        tracing::warn!("hardware encoder failed ({error}): software encoder");
         self.choice = EncoderChoice::SoftwareOnly;
         self.encode(frame, FrameKind::Key)
     }

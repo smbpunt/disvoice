@@ -1,11 +1,11 @@
-//! Lecture d'un événement reçu par l'écoute macOS : type, code de touche,
-//! drapeaux ou bouton.
+//! Reading an event received by the macOS tap: type, key code,
+//! flags or button.
 
 use objc2_core_graphics::{CGEvent, CGEventField, CGEventType};
 
 use super::target::{RIGHT_BUTTON, Seen, modifiers_of};
 
-/// Lit l'événement reçu.
+/// Reads the received event.
 pub(super) fn seen(kind: CGEventType, event: &CGEvent) -> Option<Seen> {
     let field = |field| CGEvent::integer_value_field(Some(event), field);
     let held = modifiers_of(CGEvent::flags(Some(event)));

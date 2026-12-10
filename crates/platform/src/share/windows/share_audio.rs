@@ -1,17 +1,17 @@
-//! Son du partage (F122) : bouclage WASAPI par processus. Pour une fenêtre,
-//! le son de son processus et de ses enfants ; pour un écran, tout le son
-//! sauf celui de Disvoice (ce processus et ses enfants), donc sans la voix
-//! des autres participants.
+//! Share sound (F122): per-process WASAPI loopback. For a window,
+//! the sound of its process and its children; for a screen, all the sound
+//! except Disvoice's (this process and its children), hence without the voice
+//! of the other participants.
 //!
-//! Un fil par capture, dans l'appartement COM multithread et inscrit à
-//! MMCSS (tâche « Audio ») : activation du client audio, initialisé comme
-//! dans l'exemple « ApplicationLoopback » de Microsoft (mode événementiel,
-//! conversion par WASAPI, durée de tampon laissée au système), puis lecture
-//! des paquets à chaque signal, convertis en stéréo `f32` 48 kHz
-//! ([`write_packet`]) dans un tampon alloué avant la boucle, et écrits dans
-//! le [`ShareAudioSink`] : ni allocation ni verrou dans la boucle. Le fil
-//! s'arrête quand la source est lâchée ou que la chaîne ferme sa file, en
-//! moins de [`WAIT_MS`] ms.
+//! One thread per capture, in the multithreaded COM apartment and registered with
+//! MMCSS ("Audio" task): activation of the audio client, initialised as
+//! in Microsoft's "ApplicationLoopback" sample (event mode,
+//! conversion by WASAPI, buffer duration left to the system), then reading
+//! of the packets at each signal, converted to `f32` 48 kHz stereo
+//! ([`write_packet`]) in a buffer allocated before the loop, and written into
+//! the [`ShareAudioSink`]: no allocation or lock in the loop. The thread
+//! stops when the source is dropped or the pipeline closes its queue, in
+//! less than [`WAIT_MS`] ms.
 
 mod activation;
 
@@ -34,23 +34,23 @@ use windows::core::{PCWSTR, w};
 use super::audio_format::{ATTEMPTS, CaptureFormat, SAMPLE_RATE, write_packet};
 use super::com::{ComApartment, ComThread, Ready, failed};
 
-/// Attente maximale d'un signal du système avant de revérifier l'arrêt.
+/// Maximum wait for a system signal before rechecking the stop.
 const WAIT_MS: u32 = 20;
 
-/// Trames stéréo du tampon de conversion (200 ms, bien plus qu'un paquet
-/// du système : un paquet plus grand est converti en plusieurs fois).
+/// Stereo frames of the conversion buffer (200 ms, far more than a system
+/// packet: a larger packet is converted in several passes).
 const SCRATCH_FRAMES: usize = (SAMPLE_RATE / 5) as usize;
 
-/// Quel son capturer.
+/// Which sound to capture.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Loopback {
-    /// Ce processus et ses enfants (une fenêtre).
+    /// This process and its children (a window).
     IncludeTree(u32),
-    /// Tout sauf ce processus et ses enfants (un écran, sans Disvoice).
+    /// Everything except this process and its children (a screen, without Disvoice).
     ExcludeTree(u32),
 }
 
-/// Son d'une application ou du système, capturé à partir de `start`.
+/// Sound of an application or of the system, captured from `start`.
 pub(super) struct ProcessLoopback {
     loopback: Loopback,
     running: Option<Running>,
@@ -89,18 +89,18 @@ impl ShareAudioSource for ProcessLoopback {
 
 impl Drop for Running {
     fn drop(&mut self) {
-        // Ordre d'arrêt, vu en moins de `WAIT_MS` par la boucle ; le champ
-        // `_thread` attend ensuite la fin du fil, au plus 2 s.
+        // Stop order, seen within `WAIT_MS` by the loop; the `_thread`
+        // field then waits for the thread to end, at most 2 s.
         self.stop.store(true, Ordering::Relaxed);
     }
 }
 
-/// Événement du système signalé par WASAPI à chaque paquet, fermé à la fin.
+/// System event signalled by WASAPI at each packet, closed at the end.
 struct Event(HANDLE);
 
 impl Event {
     fn new() -> Result<Self, MediaError> {
-        // SAFETY: événement anonyme à réarmement automatique, sans attributs.
+        // SAFETY: anonymous auto-reset event, without attributes.
         unsafe { CreateEventW(None, false, false, PCWSTR::null()) }
             .map(Self)
             .map_err(failed("CreateEventW"))
@@ -109,23 +109,23 @@ impl Event {
 
 impl Drop for Event {
     fn drop(&mut self) {
-        // SAFETY: poignée créée par `Event::new`, fermée une seule fois.
+        // SAFETY: handle created by `Event::new`, closed only once.
         let _ = unsafe { CloseHandle(self.0) };
     }
 }
 
-/// Inscription du fil à MMCSS (tâche « Audio »), retirée à la fin. Un refus
-/// est seulement journalisé : la capture marche aussi sans priorité.
+/// Registration of the thread with MMCSS ("Audio" task), removed at the end. A refusal
+/// is only logged: the capture also works without priority.
 struct Mmcss(Option<HANDLE>);
 
 impl Mmcss {
     fn join() -> Self {
         let mut index = 0u32;
-        // SAFETY: nom de tâche constant, index local écrit pendant l'appel.
+        // SAFETY: constant task name, local index written during the call.
         match unsafe { AvSetMmThreadCharacteristicsW(w!("Audio"), &mut index) } {
             Ok(handle) => Self(Some(handle)),
             Err(error) => {
-                tracing::debug!("MMCSS refusé pour le son du partage : {error}");
+                tracing::debug!("MMCSS refused for the share sound: {error}");
                 Self(None)
             }
         }
@@ -135,14 +135,14 @@ impl Mmcss {
 impl Drop for Mmcss {
     fn drop(&mut self) {
         if let Some(handle) = self.0 {
-            // SAFETY: poignée rendue par `AvSetMmThreadCharacteristicsW`
-            // dans ce même fil, rendue une seule fois.
+            // SAFETY: handle returned by `AvSetMmThreadCharacteristicsW`
+            // in this same thread, returned only once.
             let _ = unsafe { AvRevertMmThreadCharacteristics(handle) };
         }
     }
 }
 
-/// `WAVEFORMATEX` d'un format demandé, à 48 kHz.
+/// `WAVEFORMATEX` of a requested format, at 48 kHz.
 fn wave_format(format: CaptureFormat) -> WAVEFORMATEX {
     let fields = format.wave_fields();
     WAVEFORMATEX {
@@ -156,10 +156,10 @@ fn wave_format(format: CaptureFormat) -> WAVEFORMATEX {
     }
 }
 
-/// Initialise le client avec le premier format accepté ([`ATTEMPTS`]),
-/// comme l'exemple « ApplicationLoopback » : bouclage, mode événementiel,
-/// conversion par WASAPI, durée et période du tampon à zéro (laissées au
-/// système).
+/// Initialises the client with the first accepted format ([`ATTEMPTS`]),
+/// like the "ApplicationLoopback" sample: loopback, event mode,
+/// conversion by WASAPI, buffer duration and period at zero (left to the
+/// system).
 fn initialize(client: &IAudioClient) -> Result<CaptureFormat, MediaError> {
     let flags = AUDCLNT_STREAMFLAGS_LOOPBACK
         | AUDCLNT_STREAMFLAGS_EVENTCALLBACK
@@ -167,7 +167,7 @@ fn initialize(client: &IAudioClient) -> Result<CaptureFormat, MediaError> {
     let mut last = None;
     for format in ATTEMPTS {
         let wave = wave_format(format);
-        // SAFETY: format complet, local, lu pendant l'appel seulement.
+        // SAFETY: complete format, local, read during the call only.
         let result =
             unsafe { client.Initialize(AUDCLNT_SHAREMODE_SHARED, flags, 0, 0, &wave, None) };
         match result {
@@ -181,7 +181,7 @@ fn initialize(client: &IAudioClient) -> Result<CaptureFormat, MediaError> {
     )))
 }
 
-/// Client prêt : initialisé, relié à son événement, démarré.
+/// Client ready: initialised, linked to its event, started.
 struct Stream {
     client: IAudioClient,
     capture: IAudioCaptureClient,
@@ -194,13 +194,13 @@ impl Stream {
         let client = activation::activate(loopback)?;
         let format = initialize(&client)?;
         let event = Event::new()?;
-        // SAFETY: client initialisé en mode événementiel ; l'événement vit
-        // aussi longtemps que le flux (champ du même `Stream`).
+        // SAFETY: client initialised in event mode; the event lives
+        // as long as the stream (field of the same `Stream`).
         unsafe { client.SetEventHandle(event.0) }.map_err(failed("SetEventHandle"))?;
-        // SAFETY: service de capture d'un client initialisé, puis démarrage.
+        // SAFETY: capture service of an initialised client, then start.
         let capture: IAudioCaptureClient =
             unsafe { client.GetService() }.map_err(failed("IAudioCaptureClient"))?;
-        // SAFETY: client initialisé ; arrêté par `Drop`.
+        // SAFETY: client initialised; stopped by `Drop`.
         unsafe { client.Start() }.map_err(failed("IAudioClient::Start"))?;
         Ok(Self {
             client,
@@ -210,9 +210,9 @@ impl Stream {
         })
     }
 
-    /// Attend un paquet, au plus [`WAIT_MS`] ms.
+    /// Waits for a packet, at most [`WAIT_MS`] ms.
     fn wait(&self) -> Result<(), MediaError> {
-        // SAFETY: poignée valide tant que `self` vit.
+        // SAFETY: handle valid as long as `self` lives.
         let waited = unsafe { WaitForSingleObject(self.event.0, WAIT_MS) };
         if waited == WAIT_OBJECT_0 || waited == WAIT_TIMEOUT {
             Ok(())
@@ -227,12 +227,12 @@ impl Stream {
 
 impl Drop for Stream {
     fn drop(&mut self) {
-        // SAFETY: arrêt du flux démarré par `open`, dans le même fil.
+        // SAFETY: stop of the stream started by `open`, in the same thread.
         let _ = unsafe { self.client.Stop() };
     }
 }
 
-/// Corps du fil : activation, initialisation, boucle de lecture.
+/// Thread body: activation, initialisation, read loop.
 fn run(loopback: Loopback, mut sink: ShareAudioSink, stop: &AtomicBool, ready: &Ready) {
     let started = ComApartment::multithreaded().and_then(|com| Ok((com, Stream::open(loopback)?)));
     let (_com, stream) = match started {
@@ -242,7 +242,7 @@ fn run(loopback: Loopback, mut sink: ShareAudioSink, stop: &AtomicBool, ready: &
             return;
         }
     };
-    // Appelant parti (démarrage trop lent) : rien à capturer.
+    // Caller gone (start too slow): nothing to capture.
     if ready.send(Ok(())).is_err() {
         return;
     }
@@ -253,14 +253,14 @@ fn run(loopback: Loopback, mut sink: ShareAudioSink, stop: &AtomicBool, ready: &
             .wait()
             .and_then(|()| drain(&stream, &mut scratch, &mut sink))
         {
-            tracing::warn!("son du partage arrêté : {error}");
+            tracing::warn!("share sound stopped: {error}");
             break;
         }
     }
 }
 
-/// Lit tous les paquets disponibles et les écrit dans `sink`. N'alloue
-/// rien et ne prend aucun verrou.
+/// Reads all available packets and writes them into `sink`. Allocates
+/// nothing and takes no lock.
 fn drain(
     stream: &Stream,
     scratch: &mut [f32],
@@ -268,7 +268,7 @@ fn drain(
 ) -> Result<(), MediaError> {
     let (capture, format) = (&stream.capture, stream.format);
     loop {
-        // SAFETY: taille du prochain paquet, client démarré.
+        // SAFETY: size of the next packet, client started.
         let packet = unsafe { capture.GetNextPacketSize() }.map_err(failed("GetNextPacketSize"))?;
         if packet == 0 {
             return Ok(());
@@ -276,9 +276,9 @@ fn drain(
         let mut data = std::ptr::null_mut();
         let mut frames = 0u32;
         let mut flags = 0u32;
-        // SAFETY: paquet prêté par le système jusqu'à `ReleaseBuffer`, appelé
-        // ci-dessous dans tous les cas ; il fait `frames` trames du format
-        // demandé à l'initialisation.
+        // SAFETY: packet lent by the system until `ReleaseBuffer`, called
+        // below in all cases; it is `frames` frames of the format
+        // requested at initialisation.
         unsafe { capture.GetBuffer(&mut data, &mut frames, &mut flags, None, None) }
             .map_err(failed("GetBuffer"))?;
         let silent = flags & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32 != 0 || data.is_null();
@@ -286,13 +286,13 @@ fn drain(
         let bytes: &[u8] = if silent {
             &[]
         } else {
-            // SAFETY: `length` octets lisibles jusqu'à `ReleaseBuffer`.
+            // SAFETY: `length` bytes readable until `ReleaseBuffer`.
             unsafe { std::slice::from_raw_parts(data.cast_const(), length) }
         };
         write_packet(format, bytes, frames as usize, scratch, |chunk| {
             sink.write(chunk);
         });
-        // SAFETY: rend le paquet lu ; `bytes` ne sert plus.
+        // SAFETY: returns the read packet; `bytes` is no longer used.
         unsafe { capture.ReleaseBuffer(frames) }.map_err(failed("ReleaseBuffer"))?;
     }
 }

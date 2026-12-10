@@ -1,5 +1,5 @@
-//! Partage sur un système sans implémentation (Linux en V1.2) : tout est
-//! signalé indisponible, rien ne panique (F129).
+//! Sharing on a system with no implementation (Linux in V1.2): everything is
+//! reported unavailable, nothing panics (F129).
 
 use disvoice_client_core::media::{VideoDecoder, VideoEncoder};
 

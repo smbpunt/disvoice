@@ -1,12 +1,12 @@
-//! Media Foundation chargé à l'exécution (`mfplat.dll`).
+//! Media Foundation loaded at run time (`mfplat.dll`).
 //!
-//! Les éditions N de Windows n'ont pas Media Foundation sans le « Media
-//! Feature Pack ». Une importation statique (celle des fonctions `MF*` du
-//! crate `windows`) empêcherait alors tout le client de se lancer. Les six
-//! fonctions utilisées sont donc résolues ici par `LoadLibraryExW` (dossier
-//! système seulement) et `GetProcAddress` ; sans la bibliothèque, le partage
-//! est indisponible. Les méthodes des interfaces COM, appelées par leur
-//! table virtuelle, n'ajoutent aucune importation.
+//! N editions of Windows do not have Media Foundation without the "Media
+//! Feature Pack". A static import (that of the `MF*` functions of the
+//! `windows` crate) would then prevent the whole client from starting. The six
+//! functions used are therefore resolved here through `LoadLibraryExW` (system
+//! folder only) and `GetProcAddress`; without the library, sharing
+//! is unavailable. The methods of the COM interfaces, called through their
+//! vtable, add no import.
 
 use std::ffi::c_void;
 use std::marker::PhantomData;
@@ -37,18 +37,18 @@ type EnumExFn = unsafe extern "system" fn(
     *mut u32,
 ) -> HRESULT;
 
-/// `mfplat.dll` chargée et Media Foundation démarré ; au `Drop`,
-/// `MFShutdown` puis libération de la bibliothèque. Pas `Send` : elle vit
-/// dans le fil qui s'en sert.
+/// `mfplat.dll` loaded and Media Foundation started; on `Drop`,
+/// `MFShutdown` then release of the library. Not `Send`: it lives
+/// in the thread that uses it.
 pub(super) struct MediaFoundation {
     module: HMODULE,
     api: Mfplat,
     _not_send: PhantomData<*const ()>,
 }
 
-/// Fonctions de `mfplat.dll`. Copiable pour être rangée dans l'état d'un
-/// fil ; valable tant que le [`MediaFoundation`] qui l'a rendue vit (l'état
-/// d'un fil est toujours libéré avant lui, voir `com::run`).
+/// Functions of `mfplat.dll`. Copyable so it can be stored in a thread's
+/// state; valid as long as the [`MediaFoundation`] that returned it lives (a
+/// thread's state is always freed before it, see `com::run`).
 #[derive(Clone, Copy)]
 pub(super) struct Mfplat {
     startup: StartupFn,
@@ -59,34 +59,34 @@ pub(super) struct Mfplat {
     enum_ex: EnumExFn,
 }
 
-/// Composant manquant, tel que l'interface l'affiche.
+/// Missing component, as the interface displays it.
 pub(super) const COMPONENT: &str =
     "Media Foundation (édition N de Windows : installer le Media Feature Pack)";
 
-/// `mfplat.dll` est-elle présente ? (chargée puis libérée aussitôt)
+/// Is `mfplat.dll` present? (loaded then released immediately)
 pub(super) fn is_present() -> bool {
     load_module().is_ok_and(|module| {
-        // SAFETY: équilibre le chargement réussi juste au-dessus.
+        // SAFETY: balances the successful load just above.
         let _ = unsafe { FreeLibrary(module) };
         true
     })
 }
 
 fn load_module() -> Result<HMODULE, MediaError> {
-    // SAFETY: bibliothèque système chargée par son nom, dans le dossier
-    // système seulement (pas de détournement par le dossier courant).
+    // SAFETY: system library loaded by its name, in the system
+    // folder only (no hijacking through the current folder).
     unsafe { LoadLibraryExW(w!("mfplat.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32) }
         .map_err(|_| MediaError::Unavailable(format!("{COMPONENT} absent")))
 }
 
-/// Résout `name` dans `module`, au type `F` (pointeur de fonction).
+/// Resolves `name` in `module`, as type `F` (function pointer).
 ///
 /// # Safety
 ///
-/// `F` est un pointeur de fonction de la signature exacte de l'export
+/// `F` is a function pointer with the exact signature of the export
 /// `name`.
 unsafe fn symbol<F: Copy>(module: HMODULE, name: PCSTR) -> Result<F, MediaError> {
-    // SAFETY: module chargé, nom terminé par un zéro (`s!`).
+    // SAFETY: module loaded, zero-terminated name (`s!`).
     let Some(address) = (unsafe { GetProcAddress(module, name) }) else {
         return Err(MediaError::Unavailable(
             "mfplat.dll incomplète (fonction absente)".into(),
@@ -97,18 +97,18 @@ unsafe fn symbol<F: Copy>(module: HMODULE, name: PCSTR) -> Result<F, MediaError>
             "pointeur de fonction inattendu".into(),
         ));
     }
-    // SAFETY: deux pointeurs de fonction de même taille (vérifié) ; la
-    // signature est garantie par l'appelant.
+    // SAFETY: two function pointers of the same size (checked); the
+    // signature is guaranteed by the caller.
     Ok(unsafe { std::mem::transmute_copy::<_, F>(&address) })
 }
 
-/// Résout les six fonctions.
+/// Resolves the six functions.
 ///
 /// # Safety
 ///
-/// `module` est `mfplat.dll`, chargée.
+/// `module` is `mfplat.dll`, loaded.
 unsafe fn resolve(module: HMODULE) -> Result<Mfplat, MediaError> {
-    // SAFETY: signatures recopiées des macros `link!` de `windows` 0.62.2
+    // SAFETY: signatures copied from the `link!` macros of `windows` 0.62.2
     // (`Win32/Media/MediaFoundation/mod.rs`).
     unsafe {
         Ok(Mfplat {
@@ -123,14 +123,14 @@ unsafe fn resolve(module: HMODULE) -> Result<Mfplat, MediaError> {
 }
 
 impl MediaFoundation {
-    /// Charge `mfplat.dll` et appelle `MFStartup` (sans les sources
-    /// réseau) ; `Unavailable` si la bibliothèque manque.
+    /// Loads `mfplat.dll` and calls `MFStartup` (without the network
+    /// sources); `Unavailable` if the library is missing.
     pub(super) fn start() -> Result<Self, MediaError> {
         let module = load_module()?;
-        // SAFETY: `module` est `mfplat.dll`, chargée juste au-dessus.
+        // SAFETY: `module` is `mfplat.dll`, loaded just above.
         let resolved = unsafe { resolve(module) }.and_then(|api| {
-            // SAFETY: fonction résolue, bibliothèque chargée ; équilibrée
-            // par `MFShutdown` au `Drop`, seulement si elle a réussi.
+            // SAFETY: function resolved, library loaded; balanced
+            // by `MFShutdown` on `Drop`, only if it succeeded.
             unsafe { (api.startup)(MF_VERSION, MFSTARTUP_LITE) }
                 .ok()
                 .map_err(failed("MFStartup"))?;
@@ -143,7 +143,7 @@ impl MediaFoundation {
                 _not_send: PhantomData,
             }),
             Err(error) => {
-                // SAFETY: équilibre le chargement réussi.
+                // SAFETY: balances the successful load.
                 let _ = unsafe { FreeLibrary(module) };
                 Err(error)
             }
@@ -157,8 +157,8 @@ impl MediaFoundation {
 
 impl Drop for MediaFoundation {
     fn drop(&mut self) {
-        // SAFETY: équilibre le `MFStartup` réussi, puis le chargement ;
-        // plus aucun pointeur de cette bibliothèque n'est appelé ensuite.
+        // SAFETY: balances the successful `MFStartup`, then the load;
+        // no pointer of this library is called afterwards.
         unsafe {
             let _ = (self.api.shutdown)();
             let _ = FreeLibrary(self.module);
@@ -166,46 +166,46 @@ impl Drop for MediaFoundation {
     }
 }
 
-/// Interface rendue dans `raw` par une fonction de création réussie.
+/// Interface returned in `raw` by a successful creation function.
 ///
 /// # Safety
 ///
-/// Si `result` est un succès, `raw` est nul ou porte une référence
-/// possédée à une interface `T`.
+/// If `result` is a success, `raw` is null or carries an owned
+/// reference to an interface `T`.
 unsafe fn owned<T: Interface>(result: HRESULT, raw: *mut c_void) -> windows::core::Result<T> {
     result.ok()?;
     if raw.is_null() {
         return Err(E_POINTER.into());
     }
-    // SAFETY: référence possédée (garantie de l'appelant), reprise une fois.
+    // SAFETY: owned reference (caller's guarantee), taken back once.
     Ok(unsafe { T::from_raw(raw) })
 }
 
 impl Mfplat {
     pub(super) fn create_media_type(self) -> Result<IMFMediaType, MediaError> {
         let mut raw = std::ptr::null_mut();
-        // SAFETY: bibliothèque chargée (voir le type) ; sortie locale qui
-        // reçoit une référence possédée.
+        // SAFETY: library loaded (see the type); local output that
+        // receives an owned reference.
         unsafe { owned((self.create_media_type)(&mut raw), raw) }
             .map_err(failed("MFCreateMediaType"))
     }
 
     pub(super) fn create_sample(self) -> Result<IMFSample, MediaError> {
         let mut raw = std::ptr::null_mut();
-        // SAFETY: idem.
+        // SAFETY: same.
         unsafe { owned((self.create_sample)(&mut raw), raw) }.map_err(failed("MFCreateSample"))
     }
 
     pub(super) fn create_memory_buffer(self, length: u32) -> Result<IMFMediaBuffer, MediaError> {
         let mut raw = std::ptr::null_mut();
-        // SAFETY: idem.
+        // SAFETY: same.
         unsafe { owned((self.create_memory_buffer)(length, &mut raw), raw) }
             .map_err(failed("MFCreateMemoryBuffer"))
     }
 
-    /// `MFTEnumEx` : objets d'activation des MFT de `category` qui
-    /// transforment `input` en `output`. Le tableau rendu par le système est
-    /// libéré ici (`CoTaskMemFree`), les objets repris un à un.
+    /// `MFTEnumEx`: activation objects of the MFTs of `category` that
+    /// transform `input` into `output`. The array returned by the system is
+    /// freed here (`CoTaskMemFree`), the objects taken back one by one.
     pub(super) fn enum_ex(
         self,
         category: GUID,
@@ -215,8 +215,8 @@ impl Mfplat {
     ) -> Result<Vec<IMFActivate>, MediaError> {
         let mut array: *mut *mut c_void = std::ptr::null_mut();
         let mut count = 0u32;
-        // SAFETY: bibliothèque chargée ; filtres lus pendant l'appel ; les
-        // sorties sont locales.
+        // SAFETY: library loaded; filters read during the call; the
+        // outputs are local.
         unsafe {
             (self.enum_ex)(
                 category,
@@ -232,9 +232,9 @@ impl Mfplat {
         if array.is_null() {
             return Ok(Vec::new());
         }
-        // SAFETY: `count` pointeurs possédés (éventuellement nuls), chacun
-        // repris une fois ; le tableau, alloué par `CoTaskMemAlloc`, est
-        // libéré une fois après.
+        // SAFETY: `count` owned pointers (possibly null), each
+        // taken back once; the array, allocated by `CoTaskMemAlloc`, is
+        // freed once afterwards.
         unsafe {
             let raws = std::slice::from_raw_parts(array, count as usize);
             let activates = raws

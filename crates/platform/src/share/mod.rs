@@ -1,21 +1,21 @@
-//! Partage d'écran propre au système (F117, F121, F122, F129) : sélecteur,
-//! capture de l'image et du son, encodeur et décodeur H.264. Ce module ne
-//! rend que des implémentations des traits de
-//! [`disvoice_client_core::media`] ; la chaîne elle-même (rythme, débit,
-//! session) vit dans `client-core`.
+//! System-specific screen sharing (F117, F121, F122, F129): picker,
+//! image and sound capture, H.264 encoder and decoder. This module only
+//! returns implementations of the traits of
+//! [`disvoice_client_core::media`]; the pipeline itself (pacing, bitrate,
+//! session) lives in `client-core`.
 //!
-//! Un dossier par système (`macos/`, `windows/`) et une implémentation
-//! « indisponible » pour les autres ([`unavailable`]), choisie par `#[cfg]`.
-//! Regarder un partage (décodeur) ne dépend pas de [`support`] : il reste
-//! possible là où partager ne l'est pas.
+//! One folder per system (`macos/`, `windows/`) and an "unavailable"
+//! implementation for the others ([`unavailable`]), chosen by `#[cfg]`.
+//! Watching a share (decoder) does not depend on [`support`]: it stays
+//! possible where sharing is not.
 
 #[cfg(target_os = "macos")]
 mod macos;
-// Compilée aussi en test partout, pour vérifier qu'elle ne panique pas.
+// Also compiled in tests everywhere, to check that it does not panic.
 #[cfg(any(test, not(any(target_os = "macos", windows))))]
 mod unavailable;
-// Compilé aussi en test partout, pour que ses règles pures (sans appel au
-// système) se vérifient sur tout poste de développement.
+// Also compiled in tests everywhere, so that its pure rules (no system
+// call) are checked on any development machine.
 #[cfg(any(windows, test))]
 mod windows;
 
@@ -25,28 +25,28 @@ use self::windows as imp;
 use macos as imp;
 #[cfg(not(any(target_os = "macos", windows)))]
 use unavailable as imp;
-// Sélecteur dessiné par le client sous Windows (voir `windows`).
+// Picker drawn by the client on Windows (see `windows`).
 #[cfg(windows)]
 pub use self::windows::{SourceChoice, SourceEntry, open, sources};
 
 mod system;
 
 use disvoice_client_core::media::{MediaError, PickError, VideoDecoder, VideoEncoder};
-/// Disponibilité du partage (F129) et source choisie, au contrat de
-/// `client-core`.
+/// Availability of sharing (F129) and chosen source, under the
+/// `client-core` contract.
 pub use disvoice_client_core::media::{PickedShare, ShareSupport, UnavailableReason};
 pub use system::SystemShare;
 
-/// Erreur d'une fabrique du partage.
+/// Error of a sharing factory.
 #[derive(Debug, thiserror::Error)]
 pub enum ShareError {
-    /// Fonction indisponible sur ce système.
+    /// Function unavailable on this system.
     #[error("partage indisponible : {0}")]
     Unavailable(UnavailableReason),
-    /// L'utilisateur a fermé le sélecteur sans rien choisir.
+    /// The user closed the picker without choosing anything.
     #[error("aucune source choisie")]
     Cancelled,
-    /// Le système a refusé ou échoué (autorisation, sélecteur, codec).
+    /// The system refused or failed (permission, picker, codec).
     #[error("{0}")]
     System(String),
 }
@@ -70,46 +70,46 @@ impl From<ShareError> for MediaError {
     }
 }
 
-/// Rappel du sélecteur, appelé une fois, depuis un fil du système.
+/// Picker callback, called once, from a system thread.
 pub type PickDone = Box<dyn FnOnce(Result<PickedShare, ShareError>) + Send>;
 
-/// Partager est-il possible sur ce système ? (F129)
+/// Is sharing possible on this system? (F129)
 pub fn support() -> ShareSupport {
     imp::support()
 }
 
-/// Version du système, celle que lit la règle du partage, pour « À propos »
-/// (F147) : « 15.2.1 » sous macOS, « 11 (26100) » sous Windows ; `None`
-/// ailleurs ou si le système ne la donne pas.
+/// System version, the one the sharing rule reads, for "About"
+/// (F147): "15.2.1" on macOS, "11 (26100)" on Windows; `None`
+/// elsewhere or if the system does not give it.
 pub fn system_version() -> Option<String> {
     imp::system_version()
 }
 
-/// Ouvre le sélecteur du système (écran ou fenêtre) ; rend la main
-/// aussitôt, `done` reçoit le choix, [`ShareError::Cancelled`] si
-/// l'utilisateur ferme le sélecteur, ou [`ShareError::Unavailable`] si
-/// [`support`] ne rend pas [`ShareSupport::Available`].
+/// Opens the system picker (screen or window); returns
+/// immediately, `done` receives the choice, [`ShareError::Cancelled`] if
+/// the user closes the picker, or [`ShareError::Unavailable`] if
+/// [`support`] does not return [`ShareSupport::Available`].
 pub fn pick(done: PickDone) {
     imp::pick(done);
 }
 
-/// Encodeur H.264 du système (Annex B, sans image B, profil `42e01f`).
+/// System H.264 encoder (Annex B, no B-frames, profile `42e01f`).
 pub fn video_encoder() -> Result<Box<dyn VideoEncoder>, ShareError> {
     imp::video_encoder()
 }
 
-/// Décodeur H.264 du système (Annex B → NV12). Ne dépend pas de
-/// [`support`] : regarder marche partout où le décodeur existe.
+/// System H.264 decoder (Annex B → NV12). Does not depend on
+/// [`support`]: watching works wherever the decoder exists.
 pub fn video_decoder() -> Result<Box<dyn VideoDecoder>, ShareError> {
     imp::video_decoder()
 }
 
-/// Tampon d'image de `core-video`, celui que dessine `gpui::surface`.
+/// `core-video` image buffer, the one `gpui::surface` draws.
 #[cfg(target_os = "macos")]
 pub use core_video::pixel_buffer::CVPixelBuffer;
 
-/// Copie une image décodée dans un tampon que `gpui::surface` dessine sans
-/// conversion (macOS) : NV12 pleine plage, adossé à une IOSurface.
+/// Copies a decoded image into a buffer that `gpui::surface` draws without
+/// conversion (macOS): full-range NV12, backed by an IOSurface.
 #[cfg(target_os = "macos")]
 pub fn video_surface(
     frame: &disvoice_client_core::media::VideoFrame,

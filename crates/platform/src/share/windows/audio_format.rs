@@ -1,29 +1,29 @@
-//! Format du son capturé par le bouclage WASAPI et sa conversion vers ce
-//! qu'attend la chaîne (fonctions pures, F122) : stéréo entrelacé, 48 kHz,
-//! `f32`. La fréquence est toujours demandée à 48 kHz : le rééchantillonnage
-//! éventuel est fait par WASAPI (`AUTOCONVERTPCM`). Ne restent ici que le
-//! type des échantillons et le nombre de canaux, convertis sans allocation
-//! (appelé dans le fil de capture du son).
+//! Format of the sound captured by the WASAPI loopback and its conversion to what
+//! the pipeline expects (pure functions, F122): interleaved stereo, 48 kHz,
+//! `f32`. The rate is always requested at 48 kHz: any resampling
+//! is done by WASAPI (`AUTOCONVERTPCM`). Only the sample
+//! type and the channel count remain here, converted without allocation
+//! (called in the sound capture thread).
 
-/// Fréquence demandée au bouclage, celle de la chaîne.
+/// Rate requested from the loopback, the pipeline's.
 pub(super) const SAMPLE_RATE: u32 = 48_000;
 
-/// `WAVE_FORMAT_PCM` (entiers).
+/// `WAVE_FORMAT_PCM` (integers).
 pub(super) const WAVE_FORMAT_PCM: u16 = 1;
 
-/// `WAVE_FORMAT_IEEE_FLOAT` (flottants 32 bits).
+/// `WAVE_FORMAT_IEEE_FLOAT` (32-bit floats).
 pub(super) const WAVE_FORMAT_IEEE_FLOAT: u16 = 3;
 
-/// Type des échantillons capturés.
+/// Type of the captured samples.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum SampleType {
-    /// Flottant 32 bits, de -1 à 1.
+    /// 32-bit float, from -1 to 1.
     F32,
-    /// Entier signé 16 bits.
+    /// 16-bit signed integer.
     I16,
 }
 
-/// Format demandé au bouclage (toujours 48 kHz).
+/// Format requested from the loopback (always 48 kHz).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct CaptureFormat {
     pub(super) sample: SampleType,
@@ -31,7 +31,7 @@ pub(super) struct CaptureFormat {
 }
 
 impl CaptureFormat {
-    /// Octets d'un échantillon.
+    /// Bytes of one sample.
     pub(super) fn sample_bytes(self) -> usize {
         match self.sample {
             SampleType::F32 => 4,
@@ -39,12 +39,12 @@ impl CaptureFormat {
         }
     }
 
-    /// Octets d'une trame (tous les canaux d'un instant).
+    /// Bytes of one frame (all channels of one instant).
     pub(super) fn frame_bytes(self) -> usize {
         self.sample_bytes() * usize::from(self.channels)
     }
 
-    /// Étiquette `wFormatTag` du `WAVEFORMATEX` correspondant.
+    /// `wFormatTag` label of the corresponding `WAVEFORMATEX`.
     pub(super) fn format_tag(self) -> u16 {
         match self.sample {
             SampleType::F32 => WAVE_FORMAT_IEEE_FLOAT,
@@ -53,13 +53,13 @@ impl CaptureFormat {
     }
 }
 
-/// Formats essayés, dans l'ordre, à l'initialisation du bouclage, tous
-/// avec la conversion de WASAPI (`AUTOCONVERTPCM`) comme dans l'exemple
-/// « ApplicationLoopback » de Microsoft : le format de la chaîne d'abord,
-/// puis des entiers 16 bits (le format de l'exemple, le plus sûr).
+/// Formats tried, in order, at loopback initialisation, all
+/// with WASAPI conversion (`AUTOCONVERTPCM`) as in Microsoft's
+/// "ApplicationLoopback" sample: the pipeline's format first,
+/// then 16-bit integers (the sample's format, the safest).
 pub(super) const ATTEMPTS: [CaptureFormat; 2] = [STEREO_F32, STEREO_I16];
 
-/// Champs du `WAVEFORMATEX` d'un format, à 48 kHz.
+/// Fields of a format's `WAVEFORMATEX`, at 48 kHz.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct WaveFields {
     pub(super) tag: u16,
@@ -71,7 +71,7 @@ pub(super) struct WaveFields {
 }
 
 impl CaptureFormat {
-    /// Champs du `WAVEFORMATEX` demandé pour ce format.
+    /// Fields of the `WAVEFORMATEX` requested for this format.
     pub(super) fn wave_fields(self) -> WaveFields {
         let block = self.frame_bytes() as u16;
         WaveFields {
@@ -85,9 +85,9 @@ impl CaptureFormat {
     }
 }
 
-/// Convertit un paquet de `frames` trames (`bytes` vide : silence) et le
-/// passe à `write` par morceaux de la taille de `scratch` (stéréo
-/// entrelacé). N'alloue rien.
+/// Converts a packet of `frames` frames (`bytes` empty: silence) and
+/// passes it to `write` in chunks of the size of `scratch` (interleaved
+/// stereo). Allocates nothing.
 pub(super) fn write_packet(
     format: CaptureFormat,
     bytes: &[u8],
@@ -125,7 +125,7 @@ const STEREO_I16: CaptureFormat = CaptureFormat {
     channels: 2,
 };
 
-/// Valeur d'un échantillon en `f32` de -1 à 1.
+/// Value of a sample as `f32` from -1 to 1.
 fn sample_at(format: CaptureFormat, bytes: &[u8]) -> f32 {
     match (format.sample, bytes) {
         (SampleType::F32, [a, b, c, d, ..]) => {
@@ -141,12 +141,12 @@ fn sample_at(format: CaptureFormat, bytes: &[u8]) -> f32 {
     }
 }
 
-/// Convertit des trames capturées (`input`, entrelacées au `format`) en
-/// stéréo entrelacé `f32` dans `output` ; rend le nombre de trames
-/// écrites, borné par la place dans `output` et par les trames entières de
-/// `input`. Mono : copié sur les deux voies ; plus de deux canaux : avant
-/// gauche et avant droit (les deux premiers, ordre de `WAVEFORMATEXTENSIBLE`).
-/// N'alloue rien.
+/// Converts captured frames (`input`, interleaved in `format`) into
+/// interleaved `f32` stereo in `output`; returns the number of frames
+/// written, bounded by the room in `output` and by the whole frames of
+/// `input`. Mono: copied to both channels; more than two channels: front
+/// left and front right (the first two, `WAVEFORMATEXTENSIBLE` order).
+/// Allocates nothing.
 pub(super) fn to_stereo(format: CaptureFormat, input: &[u8], output: &mut [f32]) -> usize {
     let frame_bytes = format.frame_bytes();
     if frame_bytes == 0 {
@@ -195,10 +195,10 @@ mod tests {
         let mut output = [9.0; 4];
         assert_eq!(to_stereo(STEREO_F32, &input, &mut output), 2);
         assert_eq!(output, [0.5, -0.25, 1.0, 0.0]);
-        // Place pour une seule trame : une seule écrite.
+        // Room for a single frame: only one written.
         let mut short = [0.0; 3];
         assert_eq!(to_stereo(STEREO_F32, &input, &mut short), 1);
-        // Trame incomplète ignorée.
+        // Incomplete frame ignored.
         assert_eq!(to_stereo(STEREO_F32, &input[..12], &mut output), 1);
     }
 
@@ -252,7 +252,7 @@ mod tests {
         );
     }
 
-    /// Tout ce que `write_packet` écrit, morceau par morceau.
+    /// Everything `write_packet` writes, chunk by chunk.
     fn written(
         format: CaptureFormat,
         bytes: &[u8],
@@ -270,7 +270,7 @@ mod tests {
     #[test]
     fn packets_are_cut_to_the_scratch_buffer() {
         let input = bytes_f32(&[0.1, 0.2, 0.3, 0.4, 0.5, 0.6]);
-        // Trois trames, place pour deux : deux morceaux.
+        // Three frames, room for two: two chunks.
         assert_eq!(
             written(STEREO_F32, &input, 3, 4),
             vec![vec![0.1, 0.2, 0.3, 0.4], vec![0.5, 0.6]]
@@ -278,13 +278,13 @@ mod tests {
         assert!(written(STEREO_F32, &input, 0, 4).is_empty());
         assert!(
             written(STEREO_F32, &input, 3, 1).is_empty(),
-            "tampon sans trame entière"
+            "buffer with no whole frame"
         );
     }
 
     #[test]
     fn silent_packets_become_zeros_of_the_announced_length() {
-        // Paquet marqué silencieux : aucun octet, mais cinq trames de zéros.
+        // Packet flagged silent: no bytes, but five frames of zeros.
         let chunks = written(STEREO_I16, &[], 5, 4);
         assert_eq!(chunks, vec![vec![0.0; 4], vec![0.0; 4], vec![0.0; 2]]);
     }

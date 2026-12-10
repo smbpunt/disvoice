@@ -1,12 +1,12 @@
-//! Disposition de clavier active sous macOS : le caractère de chaque code
-//! de touche, sans modificateur et avec Maj seule (`UCKeyTranslate`).
-//! Lue à chaque écoute, elle donne le code d'une touche caractère dès le
-//! premier appui, quels que soient les modificateurs tenus.
+//! Active keyboard layout on macOS: the character of each key
+//! code, without modifier and with Shift alone (`UCKeyTranslate`).
+//! Read on each listen, it gives the code of a character key from the
+//! first press, whatever the held modifiers.
 //!
-//! Les fonctions de sources de saisie (`TIS…`) ne sont permises que sur le
-//! fil principal d'une application à interface : appelées d'un autre fil
-//! en même temps que lui (GPUI s'en sert à chaque touche), le système
-//! arrête l'application. La lecture est donc confiée au fil principal.
+//! The input source functions (`TIS…`) are only allowed on the
+//! main thread of an application with an interface: called from another thread
+//! at the same time as it (GPUI uses them on every key), the system
+//! kills the application. Reading is therefore delegated to the main thread.
 
 use std::ffi::c_void;
 use std::ptr::NonNull;
@@ -18,13 +18,13 @@ use objc2_core_foundation::{CFData, CFRetained, CFType};
 
 use super::super::layer::KeyChars;
 
-/// Codes de touche parcourus (le clavier virtuel de macOS en compte 128).
+/// Key codes scanned (the macOS virtual keyboard has 128).
 const CODES: u16 = 128;
 /// `kUCKeyActionDown`.
 const KEY_DOWN: u16 = 0;
-/// `kUCKeyTranslateNoDeadKeysMask` : une touche morte rend son caractère.
+/// `kUCKeyTranslateNoDeadKeysMask`: a dead key returns its character.
 const NO_DEAD_KEYS: u32 = 1;
-/// État des modificateurs pour `UCKeyTranslate` (`shiftKey >> 8`).
+/// Modifier state for `UCKeyTranslate` (`shiftKey >> 8`).
 const SHIFT_STATE: u32 = 0x02;
 
 #[link(name = "Carbon", kind = "framework")]
@@ -48,46 +48,46 @@ unsafe extern "C" {
     static kTISPropertyUnicodeKeyLayoutData: *const c_void;
 }
 
-/// Attente au plus de la lecture par le fil principal.
+/// Maximum wait for the main thread's read.
 const MAIN_THREAD_WAIT: Duration = Duration::from_secs(2);
 
-/// Caractères de chaque code de touche sur la disposition active, lus par
-/// le fil principal ; vide s'il ne répond pas à temps (aucune boucle
-/// d'événements n'y tourne, en test par exemple) ou si la disposition ne
-/// se lit pas.
+/// Characters of each key code on the active layout, read by
+/// the main thread; empty if it does not answer in time (no event
+/// loop runs there, in tests for example) or if the layout cannot
+/// be read.
 pub(super) fn current() -> Vec<KeyChars> {
     let (answer, reply) = mpsc::channel();
     DispatchQueue::main().exec_async(move || {
-        // Plus personne n'attend après le délai : la réponse se perd.
+        // Nobody is waiting after the timeout: the answer is lost.
         let _ = answer.send(read());
     });
     reply.recv_timeout(MAIN_THREAD_WAIT).unwrap_or_default()
 }
 
-/// Lecture de la disposition, sur le fil principal seulement ; vide si
-/// elle ne se lit pas (source de saisie sans disposition Unicode).
+/// Reading the layout, on the main thread only; empty if
+/// it cannot be read (input source without a Unicode layout).
 fn read() -> Vec<KeyChars> {
-    // SAFETY: fonction sans argument ; le résultat, possédé (règle
-    // « Copy »), est repris par `CFRetained`, qui le libère.
+    // SAFETY: function without arguments; the result, owned (the
+    // "Copy" rule), is taken over by `CFRetained`, which frees it.
     let source = NonNull::new(unsafe { TISCopyCurrentKeyboardLayoutInputSource() });
     let Some(source) = source else {
         return Vec::new();
     };
-    // SAFETY: pointeur non nul rendu possédé par le système.
+    // SAFETY: non-null pointer returned owned by the system.
     let source: CFRetained<CFType> = unsafe { CFRetained::from_raw(source.cast()) };
     let raw: *const CFType = &*source;
-    // SAFETY: source valide tant que `source` vit ; la clé est une
-    // constante du système. Le résultat n'est pas possédé (règle « Get »)
-    // et vit aussi longtemps que la source.
+    // SAFETY: source valid as long as `source` lives; the key is a
+    // system constant. The result is not owned (the "Get" rule)
+    // and lives as long as the source.
     let data = unsafe {
         TISGetInputSourceProperty(raw.cast_mut().cast(), kTISPropertyUnicodeKeyLayoutData)
     };
-    // SAFETY: la propriété « disposition Unicode » est un `CFData`, valide
-    // tant que la source vit (jusqu'à la fin de cette fonction).
+    // SAFETY: the "Unicode layout" property is a `CFData`, valid
+    // as long as the source lives (until the end of this function).
     let Some(data) = (unsafe { data.cast::<CFData>().as_ref() }) else {
         return Vec::new();
     };
-    // SAFETY: fonction sans argument.
+    // SAFETY: function without arguments.
     let keyboard = u32::from(unsafe { LMGetKbdType() });
     let layout = data.byte_ptr().cast::<c_void>();
     (0..CODES)
@@ -99,15 +99,15 @@ fn read() -> Vec<KeyChars> {
         .collect()
 }
 
-/// Caractère produit par un code de touche avec ces modificateurs ; `None`
-/// s'il n'y en a pas, ou plusieurs.
+/// Character produced by a key code with these modifiers; `None`
+/// if there is none, or several.
 fn translate(layout: *const c_void, keyboard: u32, code: u16, modifiers: u32) -> Option<char> {
     let mut units = [0u16; 4];
     let mut length = 0usize;
     let mut dead = 0u32;
-    // SAFETY: `layout` pointe sur la disposition Unicode, valide pendant
-    // l'appel ; tampon de 4 unités UTF-16 et longueurs valides ; le
-    // système écrit au plus `units.len()` unités.
+    // SAFETY: `layout` points to the Unicode layout, valid during
+    // the call; buffer of 4 UTF-16 units and valid lengths; the
+    // system writes at most `units.len()` units.
     let status = unsafe {
         UCKeyTranslate(
             layout,

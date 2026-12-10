@@ -1,12 +1,12 @@
-//! Un MFT encodeur en cours de flux : images données, sorties lues et
-//! remises en forme (Annex B, SPS et PPS devant chaque IDR).
+//! An encoder MFT in the middle of streaming: frames given, outputs read and
+//! reshaped (Annex B, SPS and PPS before each IDR).
 //!
-//! MFT synchrone (logiciel) : `ProcessInput` puis `ProcessOutput` jusqu'à
-//! « plus d'entrée ». MFT asynchrone (matériel) : il réclame ses entrées
-//! (`METransformNeedInput`) et annonce ses sorties (`METransformHaveOutput`)
-//! par des événements, lus ici sans attente ; une image arrivée sans
-//! demande est perdue (l'encodeur est en retard), et la sortie d'une image
-//! est attendue au plus la durée d'une image.
+//! Synchronous MFT (software): `ProcessInput` then `ProcessOutput` until
+//! "no more input". Asynchronous MFT (hardware): it requests its inputs
+//! (`METransformNeedInput`) and announces its outputs (`METransformHaveOutput`)
+//! through events, read here without waiting; a frame that arrives without a
+//! request is lost (the encoder is behind), and the output of a frame
+//! is awaited at most the duration of one frame.
 
 use std::time::{Duration, Instant};
 
@@ -32,37 +32,37 @@ use super::super::ticks::{frame_ticks, from_ticks, to_ticks};
 use super::EncoderChoice;
 use super::mft::{self, Mft};
 
-/// File des images encodées prêtes.
+/// Queue of ready encoded frames.
 pub(super) type Pending = Outbox<EncodedFrame>;
 
-/// Pause entre deux lectures des événements d'un MFT asynchrone.
+/// Pause between two reads of an asynchronous MFT's events.
 const EVENT_POLL: Duration = Duration::from_millis(1);
 
-/// Secondes sans aucune sortie d'un MFT asynchrone avant de le déclarer
-/// en échec (encodeur matériel qui refuse en silence les images en
-/// mémoire) : la chaîne passe alors au logiciel.
+/// Seconds without any output from an asynchronous MFT before declaring it
+/// failed (hardware encoder silently refusing in-memory
+/// frames): the pipeline then switches to software.
 const SILENT_SECONDS: u32 = 2;
 
-/// Événements d'un MFT asynchrone, comptés depuis le dernier appel.
+/// Events of an asynchronous MFT, counted since the last call.
 #[derive(Default)]
 struct Events {
     need_input: u32,
     have_output: u32,
 }
 
-/// MFT encodeur ouvert pour une taille.
+/// Encoder MFT opened for a size.
 pub(super) struct Session {
     api: Mfplat,
     mft: Mft,
     events: Option<IMFMediaEventGenerator>,
     size: FrameSize,
-    /// Cadence du type négocié à l'ouverture.
+    /// Frame rate of the type negotiated at opening.
     nominal_rate: u32,
-    /// Cadence courante demandée par la chaîne.
+    /// Current frame rate requested by the pipeline.
     frame_rate: u32,
     need_input: u32,
-    /// Images données à un MFT asynchrone sans qu'aucune sortie ne
-    /// vienne : au-delà de [`SILENT_SECONDS`], il est déclaré en échec.
+    /// Frames given to an asynchronous MFT without any output
+    /// coming: beyond [`SILENT_SECONDS`], it is declared failed.
     silent_frames: u32,
 }
 
@@ -107,20 +107,20 @@ impl Session {
         self.mft.hardware
     }
 
-    /// Nouveau débit et nouvelle cadence, à chaud : le type négocié garde
-    /// la cadence d'ouverture (le changer forcerait une image clé), le
-    /// débit donné est corrigé du rapport des cadences ([`Rates`]).
+    /// New bitrate and new frame rate, on the fly: the negotiated type keeps
+    /// the opening frame rate (changing it would force a keyframe), the
+    /// given bitrate is corrected by the ratio of the rates ([`Rates`]).
     pub(super) fn retarget(&mut self, target: EncoderTarget) {
         self.frame_rate = target.frame_rate.max(1);
         if let Some(codec) = &self.mft.codec
             && !mft::apply_rates(codec, Rates::for_target(target, self.nominal_rate))
         {
-            tracing::debug!("nouveau débit refusé par l'encodeur");
+            tracing::debug!("new bitrate refused by the encoder");
         }
     }
 
-    /// Demande une image clé ; `false` si l'encodeur ne l'a pas acceptée
-    /// (pas d'`ICodecAPI`, ou refus).
+    /// Requests a keyframe; `false` if the encoder did not accept it
+    /// (no `ICodecAPI`, or refusal).
     fn force_keyframe(&self) -> bool {
         self.mft.codec.as_ref().is_some_and(|codec| {
             set_codec_value(
@@ -131,7 +131,7 @@ impl Session {
         })
     }
 
-    /// Donne une image ; les images encodées prêtes vont dans `pending`.
+    /// Gives a frame; the ready encoded frames go into `pending`.
     pub(super) fn encode(
         &mut self,
         frame: &VideoFrame,
@@ -147,19 +147,19 @@ impl Session {
             duration,
         )?;
         if key && !self.force_keyframe() {
-            tracing::debug!("demande d'image clé refusée par {}", self.mft.name);
+            tracing::debug!("keyframe request refused by {}", self.mft.name);
         }
         if self.events.is_some() {
             return self.encode_async(&sample, params, pending);
         }
-        // SAFETY: échantillon complet, MFT synchrone en cours de flux, dans
-        // le fil qui le possède.
+        // SAFETY: complete sample, synchronous MFT streaming, in
+        // the thread that owns it.
         match unsafe { self.mft.transform.ProcessInput(0, &sample, 0) } {
             Err(error) if error.code() == MF_E_NOTACCEPTING => {
-                // Des sorties attendent d'être lues : on les lit, puis on
-                // redonne l'image une fois.
+                // Outputs are waiting to be read: read them, then
+                // give the frame again once.
                 self.drain(params, pending)?;
-                // SAFETY: idem.
+                // SAFETY: same.
                 unsafe { self.mft.transform.ProcessInput(0, &sample, 0) }
                     .map_err(failed("ProcessInput"))?;
             }
@@ -177,10 +177,10 @@ impl Session {
         let before = pending.accepted();
         self.poll(params, pending)?;
         if self.need_input == 0 {
-            tracing::trace!("encodeur matériel en retard : image perdue");
+            tracing::trace!("hardware encoder behind: frame lost");
         } else {
             self.need_input -= 1;
-            // SAFETY: le MFT a réclamé une entrée ; échantillon complet.
+            // SAFETY: the MFT requested an input; complete sample.
             unsafe { self.mft.transform.ProcessInput(0, sample, 0) }
                 .map_err(failed("ProcessInput"))?;
             let deadline = Instant::now() + from_ticks(frame_ticks(self.frame_rate));
@@ -203,8 +203,8 @@ impl Session {
         Ok(())
     }
 
-    /// Lit les événements en attente sans attendre, et les sorties
-    /// annoncées.
+    /// Reads the pending events without waiting, and the announced
+    /// outputs.
     fn poll(
         &mut self,
         params: &mut ParameterSets,
@@ -213,8 +213,8 @@ impl Session {
         let events = self.read_events()?;
         self.need_input += events.need_input;
         for _ in 0..events.have_output {
-            // Un changement de type est suivi d'une nouvelle lecture : deux
-            // essais au plus, pour ne jamais tourner en rond.
+            // A type change is followed by a new read: two
+            // attempts at most, to never loop forever.
             for _ in 0..2 {
                 match process_output(self.api, &self.mft.transform)? {
                     Output::Sample(sample) => {
@@ -235,11 +235,11 @@ impl Session {
             return Ok(events);
         };
         loop {
-            // SAFETY: lecture sans attente sur le générateur d'un MFT
-            // vivant, dans le fil qui le possède.
+            // SAFETY: non-blocking read on the generator of a live
+            // MFT, in the thread that owns it.
             match unsafe { generator.GetEvent(MF_EVENT_FLAG_NO_WAIT) } {
                 Ok(event) => {
-                    // SAFETY: type d'un événement vivant.
+                    // SAFETY: type of a live event.
                     let kind = unsafe { event.GetType() }.unwrap_or(0);
                     if kind == METransformNeedInput.0 as u32 {
                         events.need_input += 1;
@@ -253,8 +253,8 @@ impl Session {
         }
     }
 
-    /// MFT synchrone : lit les sorties prêtes, [`MAX_OUTPUTS_PER_DRAIN`] au
-    /// plus.
+    /// Synchronous MFT: reads the ready outputs, [`MAX_OUTPUTS_PER_DRAIN`]
+    /// at most.
     fn drain(
         &mut self,
         params: &mut ParameterSets,
@@ -273,9 +273,9 @@ impl Session {
         )))
     }
 
-    /// Le MFT a changé son type de sortie : on prend celui qu'il propose.
+    /// The MFT changed its output type: take the one it offers.
     fn renegotiate(&mut self) -> Result<(), MediaError> {
-        // SAFETY: type proposé par le MFT, rendu tel quel.
+        // SAFETY: type offered by the MFT, returned as is.
         unsafe {
             let proposed = self
                 .mft
@@ -289,7 +289,7 @@ impl Session {
         }
     }
 
-    /// Remet une sortie en forme et la range dans `pending`.
+    /// Puts an output back in shape and stores it in `pending`.
     fn push(
         &self,
         sample: &IMFSample,
@@ -299,8 +299,8 @@ impl Session {
         let (data, time) = sample_bytes(sample)?;
         let shaped = match h264::access_unit(&data, params) {
             Err(StreamError::MissingParameterSets) => {
-                // SPS et PPS seulement dans l'en-tête de séquence du type.
-                // SAFETY: lecture du type de sortie courant du MFT.
+                // SPS and PPS only in the sequence header of the type.
+                // SAFETY: reading the MFT's current output type.
                 let current = unsafe { self.mft.transform.GetOutputCurrentType(0) }
                     .map_err(failed("GetOutputCurrentType"))?;
                 if let Some(header) = blob(&current, &MF_MT_MPEG_SEQUENCE_HEADER) {
@@ -320,9 +320,9 @@ impl Session {
 
 impl Drop for Session {
     fn drop(&mut self) {
-        // SAFETY: plus aucun appel au MFT après ceci ; un MFT asynchrone est
-        // arrêté (`IMFShutdown`), puis l'objet d'activation libère ses
-        // ressources, comme le demande Media Foundation.
+        // SAFETY: no more MFT calls after this; an asynchronous MFT is
+        // shut down (`IMFShutdown`), then the activation object frees its
+        // resources, as Media Foundation requires.
         unsafe {
             if self.events.is_some()
                 && let Ok(shutdown) = self.mft.transform.cast::<IMFShutdown>()

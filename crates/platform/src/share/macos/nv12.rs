@@ -1,19 +1,19 @@
-//! Plans NV12 des tampons du système, en fonctions pures : un tampon de
-//! CoreVideo a un pas (octets par ligne) souvent plus grand que la largeur,
-//! et rien ne garantit la marge de sa dernière ligne. Les copies ne lisent
-//! et n'écrivent donc jamais au-delà de `(lignes - 1) × pas + largeur`.
+//! NV12 planes of system buffers, as pure functions: a CoreVideo
+//! buffer has a stride (bytes per row) often larger than the width,
+//! and nothing guarantees the margin of its last row. Copies therefore never read
+//! or write beyond `(rows - 1) × stride + width`.
 
 use std::time::Duration;
 
 use disvoice_client_core::media::{ColorRange, FrameSize, MediaError, VideoFrame};
 
-/// `420v` : NV12, plage vidéo (16 à 235).
+/// `420v`: NV12, video range (16 to 235).
 pub(crate) const FORMAT_VIDEO_RANGE: u32 = u32::from_be_bytes(*b"420v");
 
-/// `420f` : NV12, pleine plage (0 à 255), ce que rend ScreenCaptureKit.
+/// `420f`: NV12, full range (0 to 255), what ScreenCaptureKit returns.
 pub(crate) const FORMAT_FULL_RANGE: u32 = u32::from_be_bytes(*b"420f");
 
-/// Plage d'un format de pixels NV12 ; `None` pour un autre format.
+/// Range of an NV12 pixel format; `None` for another format.
 pub(crate) fn range_of(format: u32) -> Option<ColorRange> {
     match format {
         FORMAT_VIDEO_RANGE => Some(ColorRange::Limited),
@@ -22,7 +22,7 @@ pub(crate) fn range_of(format: u32) -> Option<ColorRange> {
     }
 }
 
-/// Format de pixels NV12 d'une plage.
+/// NV12 pixel format of a range.
 pub(crate) fn format_of(range: ColorRange) -> u32 {
     match range {
         ColorRange::Limited => FORMAT_VIDEO_RANGE,
@@ -30,8 +30,8 @@ pub(crate) fn format_of(range: ColorRange) -> u32 {
     }
 }
 
-/// Octets couverts par `rows` lignes de `width` octets au pas `stride`, la
-/// dernière sans marge ; `None` si le pas est plus petit que la largeur.
+/// Bytes covered by `rows` rows of `width` bytes at stride `stride`, the
+/// last one without margin; `None` if the stride is smaller than the width.
 pub(crate) fn plane_len(width: usize, rows: usize, stride: usize) -> Option<usize> {
     if stride < width {
         return None;
@@ -42,16 +42,16 @@ pub(crate) fn plane_len(width: usize, rows: usize, stride: usize) -> Option<usiz
     }
 }
 
-/// Plan d'un tampon du système : octets, pas, et lignes visibles.
+/// Plane of a system buffer: bytes, stride, and visible rows.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Plane<'a> {
-    /// Au moins [`plane_len`] octets.
+    /// At least [`plane_len`] bytes.
     pub(crate) bytes: &'a [u8],
-    /// Octets par ligne.
+    /// Bytes per row.
     pub(crate) stride: usize,
 }
 
-/// Copie les lignes d'un plan vers `out`, sans leur marge.
+/// Copies a plane's rows to `out`, without their margin.
 fn pack_plane(plane: Plane<'_>, width: usize, rows: usize, out: &mut Vec<u8>) -> Option<()> {
     let needed = plane_len(width, rows, plane.stride)?;
     let bytes = plane.bytes.get(..needed)?;
@@ -62,7 +62,7 @@ fn pack_plane(plane: Plane<'_>, width: usize, rows: usize, out: &mut Vec<u8>) ->
     Some(())
 }
 
-/// Image NV12 sans marge à partir de deux plans à pas quelconque.
+/// NV12 frame without margin from two planes of any stride.
 pub(crate) fn pack(
     size: FrameSize,
     range: ColorRange,
@@ -78,8 +78,8 @@ pub(crate) fn pack(
     VideoFrame::new(size, range, timestamp, data)
 }
 
-/// Copie les lignes de `rows × width` octets de `source` (sans marge) dans
-/// `target`, au pas `stride`. La marge de `target` n'est pas écrite.
+/// Copies the `rows × width`-byte rows of `source` (without margin) into
+/// `target`, at stride `stride`. The margin of `target` is not written.
 pub(crate) fn unpack_plane(
     source: &[u8],
     width: usize,
@@ -102,14 +102,14 @@ pub(crate) fn unpack_plane(
     Ok(())
 }
 
-/// Extension d'une plage limitée (16 à 235, chrominance 16 à 240) à la
-/// pleine plage : l'affichage de GPUI ne lit que du `420f`. Table calculée
-/// une fois par plan, appliquée ligne par ligne.
+/// Extension of a limited range (16 to 235, chroma 16 to 240) to the
+/// full range: GPUI's display only reads `420f`. Table computed
+/// once per plane, applied row by row.
 pub(crate) struct FullRange([u8; 256]);
 
 impl FullRange {
-    /// Table d'un plan de luminance, ou de chrominance (`chroma`) ; `None`
-    /// pour une image déjà en pleine plage.
+    /// Table of a luma plane, or chroma plane (`chroma`); `None`
+    /// for a frame already in full range.
     pub(crate) fn for_plane(range: ColorRange, chroma: bool) -> Option<Self> {
         if range == ColorRange::Full {
             return None;
@@ -122,7 +122,7 @@ impl FullRange {
         })))
     }
 
-    /// Étend ces valeurs en place.
+    /// Stretches these values in place.
     pub(crate) fn apply(&self, values: &mut [u8]) {
         for value in values {
             *value = self.0[usize::from(*value)];
@@ -168,7 +168,7 @@ mod tests {
     #[test]
     fn strided_planes_are_packed_even_without_trailing_padding() {
         let size = FrameSize::new(4, 2).unwrap();
-        // Pas de 6 octets ; la dernière ligne s'arrête à la largeur.
+        // Stride of 6 bytes; the last row stops at the width.
         let luma = [1, 2, 3, 4, 0, 0, 5, 6, 7, 8];
         let chroma = [9, 10, 11, 12];
         let frame = pack(

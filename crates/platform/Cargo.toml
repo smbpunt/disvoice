@@ -7,10 +7,10 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 
-# `share` : partage d'écran (module `share`). Les traits du partage vivent
-# dans la feature `share` de `client-core`, qui tire la chaîne audio : sans
-# elle, le crate (touche, lien) se vérifie encore sans compilateur C ni
-# outils de la chaîne audio. Le client l'active (T31).
+# `share`: screen sharing (`share` module). The sharing traits live
+# in the `share` feature of `client-core`, which pulls in the audio chain: without
+# it, the crate (key, link) can still be checked without a C compiler or
+# audio chain tools. The client enables it (T31).
 [features]
 share = [
     "disvoice-client-core/share",
@@ -25,46 +25,46 @@ share = [
     "dep:screencapturekit",
 ]
 
-# Sans la chaîne audio de `client-core` hors de la feature `share` : seuls
-# les types de la touche (`InputListener`…) servent alors.
+# Without `client-core`'s audio chain outside the `share` feature: only
+# the key types (`InputListener`…) are then used.
 [dependencies]
 disvoice-client-core = { path = "../client-core", default-features = false }
-# `ShareSource` (écran ou fenêtre), feature `share`.
+# `ShareSource` (screen or window), `share` feature.
 disvoice-protocol = { workspace = true, optional = true }
 thiserror.workspace = true
 tracing.workspace = true
 
-# Versions épinglées comme dans le prototype T20.
+# Versions pinned as in the T20 prototype.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-core-foundation = "=0.3.2"
 objc2-core-graphics = "=0.3.2"
-# Lecture de la disposition du clavier sur le fil principal (T36) : même
-# version que celle déjà tirée par objc2.
+# Reading the keyboard layout on the main thread (T36): same
+# version as the one already pulled in by objc2.
 dispatch2 = "=0.3.1"
-# Messages AppKit (déplacement de la fenêtre, F228) : version déjà tirée
-# par `dispatch2` et `objc2-core-foundation`, aucune nouvelle dépendance.
+# AppKit messages (window dragging, F228): version already pulled in
+# by `dispatch2` and `objc2-core-foundation`, no new dependency.
 objc2 = "=0.6.5"
-# Partage d'écran (T29), feature `share` : versions du prototype T20.
+# Screen sharing (T29), `share` feature: versions of the T20 prototype.
 libc = { version = "=0.2.191", optional = true }
 objc2-core-audio-types = { version = "=0.3.2", optional = true }
 objc2-core-media = { version = "=0.3.2", optional = true }
 objc2-core-video = { version = "=0.3.2", optional = true }
 objc2-video-toolbox = { version = "=0.3.2", optional = true }
-# Tampon d'image affiché par `gpui::surface` (T31) : mêmes versions que
-# GPUI 0.2.2, pour que le type soit le sien.
+# Image buffer displayed by `gpui::surface` (T31): same versions as
+# GPUI 0.2.2, so that the type is its own.
 core-foundation = { version = "=0.10.0", optional = true }
 core-video = { version = "0.4.3", features = ["metal"], optional = true }
-# Pont Swift : il faut Xcode pour compiler (voir `build.rs`).
+# Swift bridge: Xcode is needed to build (see `build.rs`).
 screencapturekit = { version = "=12.0.0", features = ["macos_14_0"], optional = true }
 
-# `windows-core` direct pour `#[implement]` (rappel de l'activation du
-# bouclage audio par processus, partage d'écran).
+# Direct `windows-core` for `#[implement]` (callback of the per-process
+# audio loopback activation, screen sharing).
 [target.'cfg(windows)'.dependencies]
 windows-core = "=0.62.2"
 
-# Même version que celle de cpal et du prototype T21. Les espaces `Graphics*`,
-# `Media*`, `System_Com*`, `System_Ole`, `System_Variant` et `System_WinRT*` servent au
-# partage d'écran (T30).
+# Same version as cpal's and the T21 prototype. The `Graphics*`,
+# `Media*`, `System_Com*`, `System_Ole`, `System_Variant` and `System_WinRT*` spaces serve
+# screen sharing (T30).
 [target.'cfg(windows)'.dependencies.windows]
 version = "=0.62.2"
 features = [

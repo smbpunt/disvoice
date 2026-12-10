@@ -1,18 +1,18 @@
-//! Code propre à chaque système (F129) : touche de push-to-talk et
-//! raccourcis globaux ([`input`]), schéma d'URL `disvoice://` et instance unique ([`url`]),
-//! et, avec la feature `share`, partage d'écran (`share` : sélecteur,
-//! capture, son, encodeur et décodeur vidéo). Sous macOS seulement,
-//! déplacement de la fenêtre par sa barre de titre dessinée (`window`).
+//! Code specific to each system (F129): push-to-talk key and
+//! global shortcuts ([`input`]), `disvoice://` URL scheme and single instance ([`url`]),
+//! and, with the `share` feature, screen sharing (`share`: picker,
+//! capture, sound, video encoder and decoder). On macOS only,
+//! window dragging by its drawn title bar (`window`).
 //!
-//! Un fichier par système (`macos`, `windows`) et une implémentation
-//! « indisponible » pour les autres : le client Linux n'est pas développé,
-//! mais il compile et signale ces fonctions indisponibles. Le contrat de
-//! la touche ([`InputListener`](disvoice_client_core::InputListener)), son
-//! faux de test et l'analyse du lien vivent dans `disvoice-client-core`.
-//! Ici ne restent que les appels au système et la traduction pure de ses
-//! codes (table des touches, effet d'un événement reçu), testée sans
-//! matériel. Seul endroit du workspace où `unsafe` est permis, chaque bloc
-//! justifié par un commentaire `SAFETY`.
+//! One file per system (`macos`, `windows`) and an "unavailable"
+//! implementation for the others: the Linux client is not developed,
+//! but it compiles and reports these functions as unavailable. The key
+//! contract ([`InputListener`](disvoice_client_core::InputListener)), its
+//! test fake and the link parsing live in `disvoice-client-core`.
+//! Only the system calls and the pure translation of its codes (key
+//! table, effect of a received event) remain here, tested without
+//! hardware. The only place in the workspace where `unsafe` is allowed, each block
+//! justified by a `SAFETY` comment.
 
 #![warn(missing_docs)]
 #![deny(clippy::undocumented_unsafe_blocks)]

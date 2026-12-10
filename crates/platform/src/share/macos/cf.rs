@@ -1,6 +1,6 @@
-//! Petits outils Core Foundation, CoreMedia et VideoToolbox communs à
-//! l'encodeur et au décodeur : statuts d'erreur, propriétés de session,
-//! attributs des tampons NV12, conversions de temps.
+//! Small Core Foundation, CoreMedia and VideoToolbox tools shared by
+//! the encoder and the decoder: error statuses, session properties,
+//! NV12 buffer attributes, time conversions.
 
 use std::time::Duration;
 
@@ -13,17 +13,17 @@ use objc2_core_video::{
 };
 use objc2_video_toolbox::VTSessionSetProperty;
 
-/// Échelle des temps passés à VideoToolbox : la microseconde.
+/// Scale of the times passed to VideoToolbox: the microsecond.
 const MICROS: i32 = 1_000_000;
 
-/// Statuts de VideoToolbox qui disent « pas de codec H.264 ici » (machine
-/// virtuelle sans encodeur, par exemple) : `kVTCouldNotFindVideoEncoderErr`,
+/// VideoToolbox statuses that mean "no H.264 codec here" (virtual
+/// machine without an encoder, for example): `kVTCouldNotFindVideoEncoderErr`,
 /// `kVTCouldNotFindVideoDecoderErr`, `kVTVideoEncoderNotAvailableNowErr`,
 /// `kVTVideoDecoderNotAvailableNowErr`.
 #[cfg(test)]
 pub(crate) const CODEC_MISSING: [i32; 4] = [-12908, -12906, -12915, -12913];
 
-/// Échec d'un appel au système, avec son statut.
+/// Failure of a system call, with its status.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Failure {
     pub(crate) call: &'static str,
@@ -42,7 +42,7 @@ impl From<Failure> for MediaError {
     }
 }
 
-/// `Ok` si `status` vaut zéro.
+/// `Ok` if `status` is zero.
 pub(crate) fn check(call: &'static str, status: i32) -> Result<(), Failure> {
     if status == 0 {
         Ok(())
@@ -51,31 +51,31 @@ pub(crate) fn check(call: &'static str, status: i32) -> Result<(), Failure> {
     }
 }
 
-/// Booléen Core Foundation (constantes du système, jamais libérées).
+/// Core Foundation boolean (system constants, never freed).
 pub(crate) fn cf_bool(value: bool) -> &'static CFType {
     CFBoolean::new(value)
 }
 
-/// Règle une propriété d'une session VideoToolbox.
+/// Sets a property of a VideoToolbox session.
 ///
 /// # Safety
 ///
-/// `session` est une session VideoToolbox vivante (compression ou
-/// décompression : la signature du système n'en dit pas plus que `CFType`),
-/// `key` une de ses propriétés, et `value` un objet CF du type que `key`
-/// attend (booléen, nombre, tableau, chaîne).
+/// `session` is a live VideoToolbox session (compression or
+/// decompression: the system signature says no more than `CFType`),
+/// `key` one of its properties, and `value` a CF object of the type `key`
+/// expects (boolean, number, array, string).
 pub(crate) unsafe fn set_property(
     session: &CFType,
     key: &CFString,
     value: &CFType,
 ) -> Result<(), Failure> {
-    // SAFETY: garanti par l'appelant, voir « Safety » ci-dessus.
+    // SAFETY: guaranteed by the caller, see "Safety" above.
     let status = unsafe { VTSessionSetProperty(session, key, Some(value)) };
     check("VTSessionSetProperty", status)
 }
 
-/// Attributs de tampons NV12 adossés à des IOSurface : formats acceptés
-/// (`420v`, `420f`) et, pour un encodeur, la taille.
+/// NV12 buffer attributes backed by IOSurface: accepted formats
+/// (`420v`, `420f`) and, for an encoder, the size.
 pub(crate) fn nv12_attributes(
     formats: &[u32],
     size: Option<FrameSize>,
@@ -87,8 +87,8 @@ pub(crate) fn nv12_attributes(
     let number_refs: Vec<&CFNumber> = numbers.iter().map(|number| &**number).collect();
     let format_list = objc2_core_foundation::CFArray::from_objects(&number_refs);
     let io_surface: CFRetained<CFDictionary<CFString, CFType>> = CFDictionary::empty();
-    // SAFETY: constantes `CFStringRef` exportées par CoreVideo, valides
-    // pendant toute la vie du processus.
+    // SAFETY: `CFStringRef` constants exported by CoreVideo, valid
+    // for the whole life of the process.
     let (k_format, k_io) = unsafe {
         (
             kCVPixelBufferPixelFormatTypeKey,
@@ -104,7 +104,7 @@ pub(crate) fn nv12_attributes(
         )
     });
     if let Some((width, height)) = &dimensions {
-        // SAFETY: constantes `CFStringRef` exportées par CoreVideo.
+        // SAFETY: `CFStringRef` constants exported by CoreVideo.
         unsafe {
             keys.push(kCVPixelBufferWidthKey);
             keys.push(kCVPixelBufferHeightKey);
@@ -115,7 +115,7 @@ pub(crate) fn nv12_attributes(
     CFDictionary::from_slices(&keys, &values)
 }
 
-/// Instant d'une image, en microsecondes, pour VideoToolbox.
+/// Instant of a frame, in microseconds, for VideoToolbox.
 pub(crate) fn cm_time(timestamp: Duration) -> CMTime {
     CMTime {
         value: i64::try_from(timestamp.as_micros()).unwrap_or(i64::MAX),
@@ -125,8 +125,8 @@ pub(crate) fn cm_time(timestamp: Duration) -> CMTime {
     }
 }
 
-/// Temps CoreMedia (valeur, échelle, valide ?) en nanosecondes ; `None`
-/// pour un temps invalide ou une échelle nulle.
+/// CoreMedia time (value, scale, valid?) in nanoseconds; `None`
+/// for an invalid time or a zero scale.
 pub(crate) fn nanos(value: i64, timescale: i32, valid: bool) -> Option<i128> {
     (valid && timescale > 0).then(|| i128::from(value) * 1_000_000_000 / i128::from(timescale))
 }

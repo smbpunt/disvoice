@@ -1,9 +1,9 @@
-//! Écoute des touches d'un système sans implémentation (F129) : toujours
-//! indisponible, sans jamais paniquer.
+//! Key listening on a system with no implementation (F129): always
+//! unavailable, never panics.
 
 use disvoice_client_core::{InputError, InputListener, InputSink, Refusals, WatchList};
 
-/// Écoute qui refuse toute ligne.
+/// Listener that refuses every line.
 pub(crate) struct Unavailable;
 
 impl InputListener for Unavailable {
@@ -23,8 +23,8 @@ mod tests {
         InputBinding, KeyName, KeyState, MouseButton, ShortcutLine, Shortcuts,
     };
 
-    /// F129 : « indisponible », pour toute touche et tout raccourci, sans
-    /// paniquer.
+    /// F129: "unavailable", for any key and any shortcut, without
+    /// panicking.
     #[test]
     fn every_line_is_unavailable() {
         let mut listener = Unavailable;

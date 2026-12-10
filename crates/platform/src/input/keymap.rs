@@ -1,20 +1,20 @@
-//! Traduction de la touche choisie (noms de GPUI, F100) en codes de chaque
-//! système, et ce que chaque ligne suivie exige des modificateurs (F143).
-//! Données pures, testées sur tous les systèmes.
+//! Translation of the chosen key (GPUI names, F100) into each
+//! system's codes, and what each followed line requires of modifiers (F143).
+//! Pure data, tested on all systems.
 //!
-//! Les touches nommées (F1 à F24, flèches, Espace…) ont la même place sur
-//! toutes les dispositions de clavier : leur code est fixe. Une touche
-//! caractère (« a », « é », « & »…) dépend de la disposition : chaque
-//! système la traduit en codes à chaque écoute, d'après la disposition
+//! Named keys (F1 to F24, arrows, Space…) sit in the same place on
+//! all keyboard layouts: their code is fixed. A character key
+//! ("a", "é", "&"…) depends on the layout: each system translates it
+//! into codes on each listen, from the active layout (see `layer`).
 //! active (voir `layer`).
 
 use disvoice_client_core::{
     InputBinding, InputEvent, Modifiers, MouseButton, ShortcutLine, WatchList,
 };
 
-/// Lignes à suivre : la touche de push-to-talk, modificateurs ignorés
-/// (`None`, F100), puis chaque raccourci avec exactement ses
-/// modificateurs (F143).
+/// Lines to follow: the push-to-talk key, modifiers ignored
+/// (`None`, F100), then each shortcut with exactly its
+/// modifiers (F143).
 pub(crate) fn entries(
     list: &WatchList,
 ) -> impl Iterator<Item = (ShortcutLine, &InputBinding, Option<Modifiers>)> {
@@ -32,9 +32,9 @@ pub(crate) fn entries(
     push_to_talk.into_iter().chain(shortcuts)
 }
 
-/// Effet d'un mouvement de la touche d'une ligne, selon les modificateurs
-/// tenus : un raccourci n'est « appuyé » qu'avec exactement ses
-/// modificateurs ; un relâchement compte toujours.
+/// Effect of a line's key movement, given the held modifiers:
+/// a shortcut is "pressed" only with exactly its
+/// modifiers; a release always counts.
 pub(crate) fn gate(
     event: InputEvent,
     required: Option<Modifiers>,
@@ -46,32 +46,32 @@ pub(crate) fn gate(
     }
 }
 
-/// Touche choisie, classée : nommée, caractère, modificateur seul, ou
-/// bouton de souris.
+/// Chosen key, classified: named, character, lone modifier, or
+/// mouse button.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Target {
-    /// Touche de place fixe.
+    /// Key with a fixed place.
     Named(NamedKey),
-    /// Touche qui produit ce caractère (minuscule) sur la disposition
-    /// active.
+    /// Key that produces this character (lowercase) on the active
+    /// layout.
     Char(char),
-    /// Modificateur seul, gauche ou droit.
+    /// Lone modifier, left or right.
     Modifier(Modifier),
-    /// Bouton de souris.
+    /// Mouse button.
     Mouse(MouseButton),
 }
 
-/// Modificateur utilisable seul (F100).
+/// Modifier usable alone (F100).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Modifier {
     Control,
     Alt,
     Shift,
-    /// Cmd sur macOS, touche Windows sous Windows.
+    /// Cmd on macOS, Windows key on Windows.
     Command,
 }
 
-/// Touche de place fixe, nommée comme dans GPUI.
+/// Key with a fixed place, named as in GPUI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum NamedKey {
     Space,
@@ -89,16 +89,16 @@ pub(crate) enum NamedKey {
     End,
     Insert,
     Delete,
-    /// Touche « menu » (Windows).
+    /// "Menu" key (Windows).
     Menu,
-    /// Touches « précédent » et « suivant » du navigateur (Windows).
+    /// Browser "back" and "forward" keys (Windows).
     BrowserBack,
     BrowserForward,
-    /// F1 à F24.
+    /// F1 to F24.
     Function(u8),
 }
 
-/// Classe la touche choisie ; `None` si aucun système ne sait la suivre.
+/// Classifies the chosen key; `None` if no system knows how to follow it.
 pub(crate) fn target(binding: &InputBinding) -> Option<Target> {
     let name = match binding {
         InputBinding::Mouse(button) => return Some(Target::Mouse(*button)),
@@ -158,13 +158,13 @@ fn named(name: &str) -> Option<NamedKey> {
 }
 
 impl NamedKey {
-    /// Codes de touche virtuels de macOS (`kVK_…`) ; vide si le clavier
-    /// d'un Mac n'a pas cette touche.
+    /// macOS virtual key codes (`kVK_…`); empty if a Mac keyboard
+    /// does not have this key.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub(crate) fn mac_codes(self) -> &'static [u16] {
         match self {
             Self::Space => &[49],
-            // Entrée et Entrée du pavé numérique : GPUI les nomme pareil.
+            // Enter and numeric keypad Enter: GPUI names them the same.
             Self::Enter => &[36, 76],
             Self::Tab => &[48],
             Self::Backspace => &[51],
@@ -177,7 +177,7 @@ impl NamedKey {
             Self::PageDown => &[121],
             Self::Home => &[115],
             Self::End => &[119],
-            // GPUI nomme « insert » la touche Aide des claviers Apple.
+            // GPUI names the Apple keyboards' Help key "insert".
             Self::Insert => &[114],
             Self::Delete => &[117],
             Self::Menu | Self::BrowserBack | Self::BrowserForward => &[],
@@ -207,7 +207,7 @@ impl NamedKey {
         }
     }
 
-    /// Code de touche virtuel de Windows (`VK_…`).
+    /// Windows virtual key code (`VK_…`).
     #[cfg_attr(not(windows), allow(dead_code))]
     pub(crate) fn windows_vk(self) -> u16 {
         match self {
@@ -236,8 +236,8 @@ impl NamedKey {
 }
 
 impl Modifier {
-    /// Codes virtuels de Windows du modificateur, un par côté (`VK_LSHIFT`
-    /// et `VK_RSHIFT`…) : relâcher un côté ne relâche pas l'autre.
+    /// Windows virtual codes of the modifier, one per side (`VK_LSHIFT`
+    /// and `VK_RSHIFT`…): releasing one side does not release the other.
     #[cfg_attr(not(windows), allow(dead_code))]
     pub(crate) fn windows_vks(self) -> &'static [u16] {
         match self {
@@ -254,8 +254,8 @@ mod tests {
     use super::*;
     use disvoice_client_core::{KeyName, ModifierKey, Shortcut, ShortcutAction};
 
-    /// F100 et F143 : le push-to-talk ignore les modificateurs, un
-    /// raccourci exige exactement les siens.
+    /// F100 and F143: push-to-talk ignores modifiers, a
+    /// shortcut requires exactly its own.
     #[test]
     fn a_shortcut_needs_exactly_its_modifiers() {
         let ctrl_shift = Modifiers::from_keys([ModifierKey::Control, ModifierKey::Shift]);
@@ -267,7 +267,7 @@ mod tests {
         assert_eq!(
             gate(pressed, Some(ctrl), ctrl_shift),
             None,
-            "un modificateur de trop"
+            "one modifier too many"
         );
         assert_eq!(gate(pressed, Some(Modifiers::NONE), ctrl), None);
         assert_eq!(
@@ -331,7 +331,7 @@ mod tests {
         assert_eq!(NamedKey::Function(24).windows_vk(), 0x87);
         assert_eq!(NamedKey::Function(13).mac_codes(), [105]);
         assert_eq!(NamedKey::Enter.mac_codes(), [36, 76]);
-        // Pas de F21 ni de touche menu sur un clavier Apple.
+        // No F21 or menu key on an Apple keyboard.
         assert!(NamedKey::Function(21).mac_codes().is_empty());
         assert!(NamedKey::Menu.mac_codes().is_empty());
         for number in 1..=20 {

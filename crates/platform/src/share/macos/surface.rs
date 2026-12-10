@@ -1,7 +1,7 @@
-//! Tampon d'image pour l'affichage d'un partage regardé (T18, T31) : GPUI
-//! dessine un `CVPixelBuffer` NV12 pleine plage (`420f`) adossé à une
-//! IOSurface directement par Metal, sans conversion en BGRA. Le type rendu
-//! est celui de `core-video`, celui qu'attend `gpui::surface`.
+//! Image buffer for displaying a watched share (T18, T31): GPUI
+//! draws a full-range NV12 `CVPixelBuffer` (`420f`) backed by an
+//! IOSurface directly through Metal, without conversion to BGRA. The returned type
+//! is `core-video`'s, the one `gpui::surface` expects.
 
 use core_foundation::base::{CFType, TCFType};
 use core_foundation::boolean::CFBoolean;
@@ -15,9 +15,9 @@ use disvoice_client_core::media::{MediaError, VideoFrame};
 
 use super::nv12;
 
-/// Copie une image décodée dans un tampon neuf, prêt pour
-/// `gpui::surface` : pleine plage (une image en plage limitée est étendue),
-/// adossé à une IOSurface et compatible Metal.
+/// Copies a decoded frame into a new buffer, ready for
+/// `gpui::surface`: full range (a limited-range frame is stretched),
+/// backed by an IOSurface and Metal-compatible.
 pub(crate) fn pixel_buffer(frame: &VideoFrame) -> Result<CVPixelBuffer, MediaError> {
     let (width, height) = (
         frame.size().width() as usize,
@@ -51,7 +51,7 @@ pub(crate) fn pixel_buffer(frame: &VideoFrame) -> Result<CVPixelBuffer, MediaErr
     copied.map(|()| buffer)
 }
 
-/// Copie les deux plans dans un tampon verrouillé en écriture.
+/// Copies the two planes into a buffer locked for writing.
 fn copy_planes(
     frame: &VideoFrame,
     buffer: &CVPixelBuffer,
@@ -63,17 +63,17 @@ fn copy_planes(
         (1, frame.chroma(), height / 2, true),
     ];
     for (index, source, rows, chroma) in planes {
-        // SAFETY: le tampon est verrouillé par l'appelant jusqu'après cette
-        // fonction ; l'adresse est nulle si le plan n'existe pas.
+        // SAFETY: the buffer is locked by the caller until after this
+        // function; the address is null if the plane does not exist.
         let base = unsafe { buffer.get_base_address_of_plane(index) }.cast::<u8>();
         let stride = buffer.get_bytes_per_row_of_plane(index);
         let available = buffer.get_height_of_plane(index);
         let len = nv12::plane_len(width, rows, stride)
             .filter(|_| !base.is_null() && available >= rows)
             .ok_or(MediaError::InvalidFrame("plan du tampon trop petit"))?;
-        // SAFETY: tampon verrouillé, adresse non nulle, `available >= rows`
-        // lignes de `stride` octets, donc `len` octets inscriptibles à `base`
-        // ; le tampon vient d'être créé, personne d'autre n'y touche.
+        // SAFETY: buffer locked, non-null address, `available >= rows`
+        // rows of `stride` bytes, hence `len` writable bytes at `base`
+        // ; the buffer was just created, nobody else touches it.
         let target = unsafe { std::slice::from_raw_parts_mut(base, len) };
         nv12::unpack_plane(source, width, rows, target, stride)?;
         if let Some(table) = nv12::FullRange::for_plane(frame.range(), chroma) {
@@ -93,8 +93,8 @@ mod tests {
 
     use super::*;
 
-    /// Le tampon a la taille de l'image, le format `420f`, et ses plans
-    /// portent les valeurs étendues à la pleine plage.
+    /// The buffer has the frame's size, the `420f` format, and its planes
+    /// carry the values stretched to full range.
     #[test]
     fn a_limited_range_frame_becomes_a_full_range_buffer() {
         let size = FrameSize::new(64, 2).unwrap();
@@ -109,7 +109,7 @@ mod tests {
             kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
         );
         assert_eq!(buffer.lock_base_address(1), kCVReturnSuccess);
-        // SAFETY: tampon verrouillé en lecture, plan 0 d'au moins 64 octets.
+        // SAFETY: buffer locked for reading, plane 0 of at least 64 bytes.
         let first = unsafe { *buffer.get_base_address_of_plane(0).cast::<u8>() };
         buffer.unlock_base_address(1);
         assert_eq!(first, 255);

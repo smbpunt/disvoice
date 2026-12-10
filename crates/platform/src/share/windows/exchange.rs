@@ -1,36 +1,36 @@
-//! Requêtes numérotées vers un fil de service (logique pure, sans COM).
+//! Numbered requests to a service thread (pure logic, no COM).
 //!
-//! Un appel attend sa réponse un temps borné. Une réponse venue trop tard
-//! n'est pas prise pour celle de l'appel suivant : chaque requête porte un
-//! numéro, et les réponses d'un autre numéro sont jetées. Un dépassement ne
-//! condamne donc pas le fil : l'appel suivant attend sa propre réponse.
+//! A call waits for its answer for a bounded time. An answer that comes too late
+//! is not taken for the next call's: each request carries a
+//! number, and answers with another number are dropped. A timeout thus does not
+//! condemn the thread: the next call waits for its own answer.
 
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 
-/// Échec d'un appel.
+/// Failure of a call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum CallError {
-    /// Pas de réponse dans le délai ; elle sera jetée si elle vient.
+    /// No answer within the delay; it will be dropped if it comes.
     Late,
-    /// Le fil de service est arrêté.
+    /// The service thread is stopped.
     Stopped,
 }
 
-/// Côté appelant.
+/// Caller side.
 pub(super) struct Exchange<Request, Reply> {
     requests: Option<Sender<(u64, Request)>>,
     replies: Receiver<(u64, Reply)>,
     next: u64,
 }
 
-/// Côté fil de service.
+/// Service thread side.
 pub(super) struct Server<Request, Reply> {
     inbox: Receiver<(u64, Request)>,
     outbox: Sender<(u64, Reply)>,
 }
 
-/// Les deux bouts d'un échange.
+/// The two ends of an exchange.
 pub(super) fn exchange<Request, Reply>() -> (Exchange<Request, Reply>, Server<Request, Reply>) {
     let (requests, inbox) = channel();
     let (outbox, replies) = channel();
@@ -45,7 +45,7 @@ pub(super) fn exchange<Request, Reply>() -> (Exchange<Request, Reply>, Server<Re
 }
 
 impl<Request, Reply> Exchange<Request, Reply> {
-    /// Envoie `request` et attend sa réponse au plus `timeout`.
+    /// Sends `request` and waits for its answer at most `timeout`.
     pub(super) fn call(&mut self, request: Request, timeout: Duration) -> Result<Reply, CallError> {
         let id = self.next;
         self.next += 1;
@@ -56,7 +56,7 @@ impl<Request, Reply> Exchange<Request, Reply> {
             let left = deadline.saturating_duration_since(Instant::now());
             match self.replies.recv_timeout(left) {
                 Ok((answered, reply)) if answered == id => return Ok(reply),
-                // Réponse d'un appel abandonné : jetée.
+                // Answer to an abandoned call: dropped.
                 Ok(_) => {}
                 Err(RecvTimeoutError::Timeout) => return Err(CallError::Late),
                 Err(RecvTimeoutError::Disconnected) => return Err(CallError::Stopped),
@@ -64,14 +64,14 @@ impl<Request, Reply> Exchange<Request, Reply> {
         }
     }
 
-    /// Plus aucune requête : la boucle du fil de service se termine.
+    /// No more requests: the service thread's loop ends.
     pub(super) fn close(&mut self) {
         self.requests = None;
     }
 }
 
 impl<Request, Reply> Server<Request, Reply> {
-    /// Sert les requêtes une à une jusqu'à la fermeture de l'appelant.
+    /// Serves requests one by one until the caller closes.
     pub(super) fn serve(self, mut handle: impl FnMut(Request) -> Reply) {
         for (id, request) in &self.inbox {
             if self.outbox.send((id, handle(request))).is_err() {
@@ -99,7 +99,7 @@ mod tests {
             caller.call(slow, Duration::from_millis(20)),
             Err(CallError::Late)
         );
-        // La réponse en retard (300 ms) arrive pendant cet appel : jetée.
+        // The late answer (300 ms) arrives during this call: dropped.
         let quick = Duration::from_millis(1);
         assert_eq!(caller.call(quick, Duration::from_secs(5)), Ok(quick));
         assert_eq!(caller.call(quick, Duration::from_secs(5)), Ok(quick));

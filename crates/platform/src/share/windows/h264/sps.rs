@@ -1,13 +1,13 @@
-//! Lecture d'un SPS H.264 (fonctions pures) : taille de l'image affichée,
-//! recadrage compris. Le décodeur de Media Foundation rend des tampons
-//! alignés sur 16 lignes (1088 pour du 1080p) : la taille vraie vient
-//! d'ici.
+//! Reading of an H.264 SPS (pure functions): displayed frame size,
+//! cropping included. The Media Foundation decoder returns buffers
+//! aligned to 16 rows (1088 for 1080p): the true size comes
+//! from here.
 
-/// Profils dont le SPS porte le format de chrominance et la profondeur
+/// Profiles whose SPS carries the chroma format and the bit depth
 /// (H.264, 7.3.2.1.1).
 const HIGH_PROFILES: [u8; 12] = [100, 110, 122, 244, 44, 83, 86, 118, 128, 138, 139, 134];
 
-/// Retire les octets d'échappement (`00 00 03` → `00 00`).
+/// Removes the escape bytes (`00 00 03` → `00 00`).
 pub(super) fn unescape(payload: &[u8]) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(payload.len());
     let mut zeros = 0;
@@ -22,7 +22,7 @@ pub(super) fn unescape(payload: &[u8]) -> Vec<u8> {
     bytes
 }
 
-/// Lecteur de bits, du poids fort au poids faible.
+/// Bit reader, most significant bit first.
 pub(super) struct Bits<'a> {
     bytes: &'a [u8],
     position: usize,
@@ -44,7 +44,7 @@ impl<'a> Bits<'a> {
         (0..count).try_fold(0u32, |value, _| Some(value << 1 | self.bit()?))
     }
 
-    /// Exp-Golomb non signé.
+    /// Unsigned Exp-Golomb.
     pub(super) fn ue(&mut self) -> Option<u32> {
         let mut zeros = 0;
         while self.bit()? == 0 {
@@ -57,14 +57,14 @@ impl<'a> Bits<'a> {
         Some(((1u64 << zeros) - 1 + u64::from(rest)).min(u64::from(u32::MAX)) as u32)
     }
 
-    /// Exp-Golomb signé (la valeur est seulement sautée ici).
+    /// Signed Exp-Golomb (the value is only skipped here).
     fn se(&mut self) -> Option<()> {
         self.ue().map(drop)
     }
 }
 
-/// Saute la partie « haute » d'un SPS ; rend `chroma_format_idc`. `None`
-/// si le SPS porte des matrices de quantification (jamais vu ici).
+/// Skips the "high" part of an SPS; returns `chroma_format_idc`. `None`
+/// if the SPS carries quantisation matrices (never seen here).
 fn chroma_format(bits: &mut Bits<'_>, profile: u8) -> Option<u32> {
     if !HIGH_PROFILES.contains(&profile) {
         return Some(1);
@@ -82,7 +82,7 @@ fn chroma_format(bits: &mut Bits<'_>, profile: u8) -> Option<u32> {
     Some(chroma)
 }
 
-/// Saute l'ordre des images (`pic_order_cnt_type` et ses champs).
+/// Skips the picture order (`pic_order_cnt_type` and its fields).
 fn skip_picture_order(bits: &mut Bits<'_>) -> Option<()> {
     bits.ue()?;
     match bits.ue()? {
@@ -103,9 +103,9 @@ fn skip_picture_order(bits: &mut Bits<'_>) -> Option<()> {
     Some(())
 }
 
-/// Largeur et hauteur affichées décrites par un SPS (NAL entière, en-tête
-/// compris, sans code de début), recadrage appliqué. `None` si le SPS est
-/// illisible.
+/// Displayed width and height described by an SPS (whole NAL, header
+/// included, without start code), cropping applied. `None` if the SPS is
+/// unreadable.
 pub(in crate::share::windows) fn picture_size(nal: &[u8]) -> Option<(u32, u32)> {
     let payload = unescape(nal.get(1..)?);
     let profile = *payload.first()?;
@@ -127,7 +127,7 @@ pub(in crate::share::windows) fn picture_size(nal: &[u8]) -> Option<(u32, u32)> 
     } else {
         [0; 4]
     };
-    // Unités de recadrage (H.264, tableau 6-1 et équations 7-19 à 7-22).
+    // Cropping units (H.264, table 6-1 and equations 7-19 to 7-22).
     let (sub_width, sub_height): (u32, u32) = match chroma {
         1 => (2, 2),
         2 => (2, 1),

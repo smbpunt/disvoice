@@ -1,6 +1,6 @@
-//! Sélecteur du système (`SCContentSharingPicker`, macOS 14) : un écran ou
-//! une fenêtre. Il ne demande pas l'autorisation « Enregistrement de
-//! l'écran » : le choix de l'utilisateur vaut accord pour cette source.
+//! System picker (`SCContentSharingPicker`, macOS 14): a screen or
+//! a window. It does not ask for the "Screen Recording"
+//! permission: the user's choice counts as consent for this source.
 
 use std::sync::Arc;
 
@@ -15,7 +15,7 @@ use super::capture::{MacScreen, Selection};
 use super::share_audio::MacShareAudio;
 use crate::share::{PickDone, PickedShare, ShareError};
 
-/// Montre le sélecteur ; `done` reçoit le choix depuis un fil du système.
+/// Shows the picker; `done` receives the choice from a system thread.
 pub(crate) fn show(done: PickDone) {
     let mut config = match SCContentSharingPickerConfiguration::new() {
         Ok(config) => config,
@@ -36,15 +36,15 @@ pub(crate) fn show(done: PickDone) {
     });
 }
 
-/// L'image et le son de la source choisie, qui partagent son filtre.
+/// The image and sound of the chosen source, which share its filter.
 fn picked(result: &SCPickerResult) -> PickedShare {
     let filter = result.filter();
-    // Style lu sur le filtre (macOS 14) ; s'il est illisible, la présence
-    // d'une fenêtre dans le choix tranche.
+    // Style read from the filter (macOS 14); if it is unreadable, the presence
+    // of a window in the choice decides.
     let kind = match filter.style() {
         Ok(style) => kind_of(style),
         Err(error) => {
-            tracing::debug!("style du filtre illisible : {error}");
+            tracing::debug!("unreadable filter style: {error}");
             if result.windows().is_empty() {
                 ShareSource::Screen
             } else {
@@ -63,9 +63,9 @@ fn picked(result: &SCPickerResult) -> PickedShare {
     }
 }
 
-/// Genre de source annoncé aux autres pour un style de filtre. Le sélecteur
-/// n'offre qu'un écran ou une fenêtre : tout ce qui n'est pas une fenêtre
-/// est traité comme un écran.
+/// Kind of source announced to others for a filter style. The picker
+/// only offers a screen or a window: everything that is not a window
+/// is treated as a screen.
 fn kind_of(style: SCShareableContentStyle) -> ShareSource {
     match style {
         SCShareableContentStyle::Window => ShareSource::Window,

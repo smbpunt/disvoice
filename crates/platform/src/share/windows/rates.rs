@@ -1,31 +1,31 @@
-//! Débits donnés à l'encodeur (fonction pure, F121).
+//! Bitrates given to the encoder (pure function, F121).
 //!
-//! Le type négocié avec le MFT garde la cadence de son ouverture : la
-//! changer demande de rouvrir le MFT, donc une image clé. Or un encodeur en
-//! débit constant répartit le débit par image d'après cette cadence
-//! nominale (supposé, non mesuré) : à 15 images/s réelles pour 30
-//! annoncées, il ne produirait que la moitié du débit visé. Le débit donné
-//! est donc corrigé du rapport des cadences, pour que le débit réel reste
-//! la cible quelle que soit la cadence demandée par la chaîne.
+//! The type negotiated with the MFT keeps the frame rate it was opened with:
+//! changing it requires reopening the MFT, hence a keyframe. Yet a constant
+//! bitrate encoder spreads the bitrate per frame according to this nominal
+//! frame rate (assumed, not measured): at 15 real frames/s for 30
+//! announced, it would only produce half the target bitrate. The given bitrate
+//! is therefore corrected by the ratio of the frame rates, so that the real bitrate stays
+//! the target whatever the frame rate requested by the pipeline.
 
 use disvoice_client_core::media::EncoderTarget;
 
-/// Facteur de correction maximal, dans un sens comme dans l'autre (de 5 à
-/// 60 images/s, il vaut au plus 12).
+/// Maximum correction factor, in either direction (from 5 to
+/// 60 frames/s, it is at most 12).
 const MAX_CORRECTION: u64 = 16;
 
-/// Débits à donner à l'encodeur, en bit/s.
+/// Bitrates to give the encoder, in bit/s.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Rates {
-    /// Débit moyen (`AVEncCommonMeanBitRate`, `MF_MT_AVG_BITRATE`).
+    /// Mean bitrate (`AVEncCommonMeanBitRate`, `MF_MT_AVG_BITRATE`).
     pub(super) mean_bps: u32,
-    /// Débit maximal (`AVEncCommonMaxBitRate`).
+    /// Maximum bitrate (`AVEncCommonMaxBitRate`).
     pub(super) max_bps: u32,
 }
 
 impl Rates {
-    /// Débits pour `target`, l'encodeur ayant été ouvert à
-    /// `nominal_rate` images/s.
+    /// Bitrates for `target`, the encoder having been opened at
+    /// `nominal_rate` frames/s.
     pub(super) fn for_target(target: EncoderTarget, nominal_rate: u32) -> Self {
         let nominal = u64::from(nominal_rate.max(1));
         let actual = u64::from(target.frame_rate.max(1))
@@ -56,7 +56,7 @@ mod tests {
 
     #[test]
     fn the_bitrate_is_corrected_by_the_ratio_of_frame_rates() {
-        // Même cadence : pas de correction.
+        // Same frame rate: no correction.
         assert_eq!(
             Rates::for_target(target(4_000, 6_000, 30), 30),
             Rates {
@@ -64,12 +64,12 @@ mod tests {
                 max_bps: 6_000_000
             }
         );
-        // Moitié moins d'images que la cadence nominale : débit doublé.
+        // Half as many frames as the nominal rate: bitrate doubled.
         assert_eq!(
             Rates::for_target(target(1_000, 1_500, 15), 30).mean_bps,
             2_000_000
         );
-        // Deux fois plus (60 pour 30 annoncées) : débit divisé par deux.
+        // Twice as many (60 for 30 announced): bitrate halved.
         assert_eq!(
             Rates::for_target(target(8_000, 8_000, 60), 30).mean_bps,
             4_000_000
@@ -79,10 +79,13 @@ mod tests {
     #[test]
     fn the_correction_is_bounded_and_never_overflows() {
         let tiny = Rates::for_target(target(1_000, 1_000, 0), 60);
-        // 60 / 16 arrondi au-dessus : 4 images/s au moins, facteur 15.
-        assert_eq!(tiny.mean_bps, 15_000_000, "cadence nulle bornée");
+        // 60 / 16 rounded up: 4 frames/s at least, factor 15.
+        assert_eq!(tiny.mean_bps, 15_000_000, "bounded zero frame rate");
         let huge = Rates::for_target(target(u32::MAX, 0, 1), 60);
         assert_eq!(huge.mean_bps, u32::MAX);
-        assert!(huge.max_bps >= huge.mean_bps, "le maximal suit le moyen");
+        assert!(
+            huge.max_bps >= huge.mean_bps,
+            "the maximum follows the mean"
+        );
     }
 }

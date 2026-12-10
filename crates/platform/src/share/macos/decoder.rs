@@ -1,7 +1,7 @@
-//! Décodeur H.264 VideoToolbox : Annex B → NV12 ([`VideoFrame`]). Les SPS et
-//! PPS d'une image clé (re)décrivent le flux ; une session existante est
-//! gardée si elle accepte la nouvelle description. Synchrone : l'image
-//! décodée est rendue par l'appel qui l'a soumise.
+//! VideoToolbox H.264 decoder: Annex B → NV12 ([`VideoFrame`]). The SPS and
+//! PPS of a keyframe (re)describe the stream; an existing session is
+//! kept if it accepts the new description. Synchronous: the decoded
+//! frame is returned by the call that submitted it.
 
 use std::ffi::c_void;
 use std::ptr::NonNull;
@@ -25,21 +25,21 @@ use objc2_video_toolbox::{
 use super::cf::{self, Failure};
 use super::{h264, nv12, pixels};
 
-/// Image rendue par le rappel.
+/// Frame returned by the callback.
 type Output = Result<VideoFrame, String>;
 
-/// Session ouverte sur une description de flux.
+/// Session opened on a stream description.
 struct Session {
     session: CFRetained<VTDecompressionSession>,
     outputs: Receiver<Output>,
-    /// `Box<Sender<Output>>` lu par le rappel ; libéré après `invalidate`.
+    /// `Box<Sender<Output>>` read by the callback; freed after `invalidate`.
     context: *mut Sender<Output>,
 }
 
 impl Drop for Session {
     fn drop(&mut self) {
-        // SAFETY: session vivante. Après l'attente des images en cours puis
-        // `Invalidate`, plus aucun rappel : le contexte est libéré une fois.
+        // SAFETY: live session. After waiting for the frames in progress then
+        // `Invalidate`, no more callbacks: the context is freed once.
         unsafe {
             let _ = self.session.wait_for_asynchronous_frames();
             self.session.invalidate();
@@ -48,8 +48,8 @@ impl Drop for Session {
     }
 }
 
-/// Flux décrit : session, description et les SPS et PPS qui l'ont donnée.
-/// Un seul `Option` pour les quatre : jamais de description sans session.
+/// Described stream: session, description and the SPS and PPS that produced it.
+/// A single `Option` for the four: never a description without a session.
 struct Stream {
     session: Session,
     format: CFRetained<CMFormatDescription>,
@@ -57,17 +57,17 @@ struct Stream {
     pps: Vec<u8>,
 }
 
-/// Décodeur VideoToolbox, ouvert à la première image clé.
+/// VideoToolbox decoder, opened on the first keyframe.
 pub(crate) struct VtDecoder {
     stream: Option<Stream>,
 }
 
-// SAFETY: objets CF à compteur atomique, utilisables depuis n'importe quel
-// fil ; le décodeur n'est appelé que depuis un fil à la fois (`&mut self`).
+// SAFETY: CF objects with an atomic counter, usable from any
+// thread; the decoder is only called from one thread at a time (`&mut self`).
 unsafe impl Send for VtDecoder {}
 
-/// Faut-il (re)décrire le flux pour ces SPS et PPS ? Oui sans flux en cours
-/// (premier, ou lâché après une erreur) ou s'ils changent.
+/// Must the stream be (re)described for these SPS and PPS? Yes with no stream in progress
+/// (first one, or dropped after an error) or if they change.
 pub(crate) fn needs_description(current: Option<(&[u8], &[u8])>, sps: &[u8], pps: &[u8]) -> bool {
     current != Some((sps, pps))
 }
@@ -77,9 +77,9 @@ impl VtDecoder {
         Self { stream: None }
     }
 
-    /// Nouvelle description du flux, si les jeux de paramètres changent.
-    /// L'ancien flux est lâché d'abord : sur un échec, plus rien n'est
-    /// décrit, et l'image clé suivante réessaie.
+    /// New stream description, if the parameter sets change.
+    /// The old stream is dropped first: on a failure, nothing is
+    /// described anymore, and the next keyframe retries.
     fn describe(&mut self, sps: &[u8], pps: &[u8]) -> Result<(), Failure> {
         let current = self
             .stream
@@ -91,7 +91,7 @@ impl VtDecoder {
         let previous = self.stream.take();
         let format = format_description(sps, pps)?;
         let accepts = |stream: &Stream| {
-            // SAFETY: session et description vivantes pendant l'appel.
+            // SAFETY: session and description alive during the call.
             unsafe {
                 stream
                     .session
@@ -102,7 +102,7 @@ impl VtDecoder {
         let session = match previous {
             Some(stream) if accepts(&stream) => stream.session,
             stale => {
-                // L'ancienne session est fermée avant d'ouvrir la nouvelle.
+                // The old session is closed before opening the new one.
                 drop(stale);
                 open(&format)?
             }
@@ -116,13 +116,13 @@ impl VtDecoder {
         Ok(())
     }
 
-    /// Met la session hors d'usage sans la lâcher, comme le ferait le
-    /// système (tests).
+    /// Puts the session out of use without dropping it, as the
+    /// system would (tests).
     #[cfg(test)]
     pub(crate) fn break_session(&self) {
         if let Some(stream) = &self.stream {
-            // SAFETY: session vivante ; `Invalidate` peut être rappelé par
-            // le `Drop`, qui ignore alors l'erreur de l'attente.
+            // SAFETY: live session; `Invalidate` can be called again by
+            // `Drop`, which then ignores the wait error.
             unsafe { stream.session.session.invalidate() };
         }
     }
@@ -144,23 +144,23 @@ impl VideoDecoder for VtDecoder {
         }
         let result = decode_on(stream, &unit.avcc);
         if result.is_err() {
-            // Session peut-être hors d'usage, ou données illisibles : le
-            // flux reprend à l'image clé suivante, sur une session neuve. Sa
-            // file de sorties part avec elle : aucun reste n'est rendu plus
-            // tard pour une autre image.
+            // Session possibly out of use, or unreadable data: the
+            // stream resumes at the next keyframe, on a new session. Its
+            // output queue goes with it: no leftover is returned later
+            // for another frame.
             self.stream = None;
         }
         result
     }
 }
 
-/// Décode une image AVCC et attend sa sortie.
+/// Decodes an AVCC frame and waits for its output.
 fn decode_on(stream: &Stream, avcc: &[u8]) -> Result<Option<VideoFrame>, MediaError> {
     let sample = sample_buffer(avcc, &stream.format)?;
     let session = &stream.session;
     let mut info = VTDecodeInfoFlags::empty();
-    // SAFETY: session et échantillon vivants. Sans décodage asynchrone,
-    // le rappel est appelé avant le retour ; l'attente qui suit le garantit.
+    // SAFETY: session and sample alive. Without asynchronous decoding,
+    // the callback is called before the return; the wait that follows guarantees it.
     let status = unsafe {
         let status = session.session.decode_frame(
             &sample,
@@ -172,8 +172,8 @@ fn decode_on(stream: &Stream, avcc: &[u8]) -> Result<Option<VideoFrame>, MediaEr
         status
     };
     cf::check("VTDecompressionSessionDecodeFrame", status)?;
-    // Une sortie au plus par image ; un appel en erreur lâche la session et
-    // sa file (`decode`) : ce qui est là vient de cette image.
+    // At most one output per frame; a call in error drops the session and
+    // its queue (`decode`): what is there comes from this frame.
     match session.outputs.try_recv().ok() {
         Some(Ok(frame)) => Ok(Some(frame)),
         Some(Err(message)) => Err(MediaError::Codec(message)),
@@ -181,13 +181,13 @@ fn decode_on(stream: &Stream, avcc: &[u8]) -> Result<Option<VideoFrame>, MediaEr
     }
 }
 
-/// Description d'un flux H.264 à partir de son SPS et de son PPS.
+/// Description of an H.264 stream from its SPS and its PPS.
 fn format_description(sps: &[u8], pps: &[u8]) -> Result<CFRetained<CMFormatDescription>, Failure> {
     let pointers = [sps, pps].map(|set| NonNull::from(set).cast::<u8>());
     let sizes = [sps.len(), pps.len()];
     let mut out: *const CMFormatDescription = std::ptr::null();
-    // SAFETY: deux pointeurs et deux tailles valides pendant l'appel ;
-    // `out` reçoit une description retenue (+1).
+    // SAFETY: two pointers and two sizes valid during the call;
+    // `out` receives a retained description (+1).
     let status = unsafe {
         CMVideoFormatDescriptionCreateFromH264ParameterSets(
             None,
@@ -204,14 +204,14 @@ fn format_description(sps: &[u8], pps: &[u8]) -> Result<CFRetained<CMFormatDescr
             call: "CMVideoFormatDescriptionCreateFromH264ParameterSets",
             status,
         })?;
-    // SAFETY: description rendue retenue (+1) par une fonction « Create ».
+    // SAFETY: description returned retained (+1) by a "Create" function.
     Ok(unsafe { CFRetained::from_raw(pointer) })
 }
 
-/// Ouvre une session de décompression qui rend du NV12 (`420v` ou `420f`,
-/// au choix du décodeur, pour éviter une conversion).
+/// Opens a decompression session that returns NV12 (`420v` or `420f`,
+/// at the decoder's choice, to avoid a conversion).
 fn open(format: &CMFormatDescription) -> Result<Session, Failure> {
-    // SAFETY: constante `CFStringRef` exportée par VideoToolbox.
+    // SAFETY: `CFStringRef` constant exported by VideoToolbox.
     let hardware = unsafe { kVTVideoDecoderSpecification_EnableHardwareAcceleratedVideoDecoder };
     let specification: CFRetained<CFDictionary<CFString, CFType>> =
         CFDictionary::from_slices(&[hardware], &[cf::cf_bool(true)]);
@@ -224,8 +224,8 @@ fn open(format: &CMFormatDescription) -> Result<Session, Failure> {
         decompressionOutputRefCon: context.cast(),
     };
     let mut out: *mut VTDecompressionSession = std::ptr::null_mut();
-    // SAFETY: arguments vivants pendant l'appel ; `context` vit jusqu'au
-    // `Drop` de la session, après `invalidate` ; `out` reçoit +1.
+    // SAFETY: arguments alive during the call; `context` lives until the
+    // session's `Drop`, after `invalidate`; `out` receives +1.
     let status = unsafe {
         VTDecompressionSession::create(
             None,
@@ -237,7 +237,7 @@ fn open(format: &CMFormatDescription) -> Result<Session, Failure> {
         )
     };
     let Some(pointer) = NonNull::new(out).filter(|_| status == 0) else {
-        // SAFETY: aucune session créée : le contexte est à nous seuls.
+        // SAFETY: no session created: the context is ours alone.
         drop(unsafe { Box::from_raw(context) });
         return Err(Failure {
             call: "VTDecompressionSessionCreate",
@@ -245,13 +245,13 @@ fn open(format: &CMFormatDescription) -> Result<Session, Failure> {
         });
     };
     let session = Session {
-        // SAFETY: session rendue retenue (+1) par une fonction « Create ».
+        // SAFETY: session returned retained (+1) by a "Create" function.
         session: unsafe { CFRetained::from_raw(pointer) },
         outputs,
         context,
     };
-    // SAFETY: session de décompression vivante ; clé constante de
-    // VideoToolbox, qui attend un booléen.
+    // SAFETY: live decompression session; constant key of
+    // VideoToolbox, which expects a boolean.
     unsafe {
         cf::set_property(
             &session.session,
@@ -262,14 +262,14 @@ fn open(format: &CMFormatDescription) -> Result<Session, Failure> {
     Ok(session)
 }
 
-/// Échantillon CoreMedia d'une image AVCC (données copiées).
+/// CoreMedia sample of an AVCC frame (data copied).
 fn sample_buffer(
     avcc: &[u8],
     format: &CMFormatDescription,
 ) -> Result<CFRetained<CMSampleBuffer>, Failure> {
     let len = avcc.len();
     let block = block_buffer(avcc)?;
-    // SAFETY: lecture d'une constante de CoreMedia.
+    // SAFETY: reading a CoreMedia constant.
     let invalid: CMTime = unsafe { kCMTimeInvalid };
     let timing = CMSampleTimingInfo {
         duration: invalid,
@@ -277,8 +277,8 @@ fn sample_buffer(
         decodeTimeStamp: invalid,
     };
     let mut sample: *mut CMSampleBuffer = std::ptr::null_mut();
-    // SAFETY: un échantillon, une entrée de temps, une taille, tous vivants
-    // pendant l'appel ; `sample` reçoit +1.
+    // SAFETY: a sample, a timing entry, a size, all alive
+    // during the call; `sample` receives +1.
     let status = unsafe {
         CMSampleBuffer::create_ready(
             None,
@@ -298,15 +298,15 @@ fn sample_buffer(
             call: "CMSampleBufferCreateReady",
             status,
         })?;
-    // SAFETY: échantillon rendu retenu (+1) par une fonction « Create ».
+    // SAFETY: sample returned retained (+1) by a "Create" function.
     Ok(unsafe { CFRetained::from_raw(sample) })
 }
 
-/// Bloc CoreMedia qui contient une copie de `avcc`.
+/// CoreMedia block that contains a copy of `avcc`.
 fn block_buffer(avcc: &[u8]) -> Result<CFRetained<CMBlockBuffer>, Failure> {
     let len = avcc.len();
     let mut block: *mut CMBlockBuffer = std::ptr::null_mut();
-    // SAFETY: bloc de `len` octets alloué par CoreMedia ; `block` reçoit +1.
+    // SAFETY: block of `len` bytes allocated by CoreMedia; `block` receives +1.
     let status = unsafe {
         CMBlockBuffer::create_with_memory_block(
             None,
@@ -324,22 +324,22 @@ fn block_buffer(avcc: &[u8]) -> Result<CFRetained<CMBlockBuffer>, Failure> {
         call: "CMBlockBufferCreateWithMemoryBlock",
         status,
     })?;
-    // SAFETY: bloc rendu retenu (+1) par une fonction « Create ».
+    // SAFETY: block returned retained (+1) by a "Create" function.
     let block = unsafe { CFRetained::from_raw(block) };
-    // SAFETY: `avcc` fait `len` octets, le bloc aussi ; copie seulement.
+    // SAFETY: `avcc` is `len` bytes, the block too; copy only.
     let status =
         unsafe { CMBlockBuffer::replace_data_bytes(NonNull::from(avcc).cast(), &block, 0, len) };
     cf::check("CMBlockBufferReplaceDataBytes", status)?;
     Ok(block)
 }
 
-/// Rappel de sortie de VideoToolbox.
+/// VideoToolbox output callback.
 ///
 /// # Safety
 ///
-/// Appelé par VideoToolbox seulement : `context` est le `Box<Sender>` de la
-/// session (libéré après `invalidate`), `image` est nul ou prêté (+0)
-/// pendant l'appel.
+/// Called by VideoToolbox only: `context` is the session's `Box<Sender>`
+/// (freed after `invalidate`), `image` is null or lent (+0)
+/// during the call.
 unsafe extern "C-unwind" fn decompression_output(
     context: *mut c_void,
     _frame: *mut c_void,
@@ -349,13 +349,13 @@ unsafe extern "C-unwind" fn decompression_output(
     _pts: CMTime,
     _duration: CMTime,
 ) {
-    // SAFETY: voir « Safety » ci-dessus.
+    // SAFETY: see "Safety" above.
     let sender = unsafe { &*context.cast::<Sender<Output>>() };
     if flags.contains(VTDecodeInfoFlags::FrameDropped) {
         return;
     }
     let output = match NonNull::new(image) {
-        // SAFETY: image non nulle, prêtée pendant l'appel ; copiée aussitôt.
+        // SAFETY: non-null image, lent during the call; copied immediately.
         Some(image) if status == 0 => pixels::read_frame(unsafe { image.as_ref() }, Duration::ZERO)
             .map_err(|error| error.to_string()),
         _ => Err(format!("décodage : statut {status}")),
@@ -370,7 +370,7 @@ mod tests {
     #[test]
     fn the_stream_is_described_again_unless_nothing_changed() {
         let (sps, pps) = ([0x67, 0x42].as_slice(), [0x68].as_slice());
-        // Premier flux, ou flux lâché après une erreur.
+        // First stream, or stream dropped after an error.
         assert!(needs_description(None, sps, pps));
         assert!(!needs_description(Some((sps, pps)), sps, pps));
         assert!(needs_description(Some((sps, pps)), &[0x67, 0x4d], pps));

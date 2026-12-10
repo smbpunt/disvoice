@@ -1,6 +1,6 @@
 use super::*;
 
-/// Écrivain de bits pour fabriquer des SPS et des en-têtes de tranche.
+/// Bit writer to build SPSes and slice headers.
 #[derive(Default)]
 struct Writer {
     bytes: Vec<u8>,
@@ -33,7 +33,7 @@ impl Writer {
         self.bits(0, length - 1).bits(coded, length)
     }
 
-    /// Bit d'arrêt et remplissage.
+    /// Stop bit and padding.
     fn finish(&mut self) -> Vec<u8> {
         self.bit(1);
         while !self.used.is_multiple_of(8) {
@@ -43,8 +43,8 @@ impl Writer {
     }
 }
 
-/// SPS Baseline de `width_mbs` × `height_mbs` macroblocs, recadré en bas
-/// de `crop_bottom` unités (2 lignes chacune).
+/// Baseline SPS of `width_mbs` × `height_mbs` macroblocks, cropped at the bottom
+/// by `crop_bottom` units (2 rows each).
 fn baseline_sps(constraints: u8, width_mbs: u32, height_mbs: u32, crop_bottom: u32) -> Vec<u8> {
     let mut writer = Writer::default();
     writer.ue(0); // seq_parameter_set_id
@@ -66,7 +66,7 @@ fn baseline_sps(constraints: u8, width_mbs: u32, height_mbs: u32, crop_bottom: u
     nal
 }
 
-/// Tranche de type `slice_type` (0 P, 1 B, 2 I), IDR ou non.
+/// Slice of type `slice_type` (0 P, 1 B, 2 I), IDR or not.
 fn slice(idr: bool, slice_type: u32) -> Vec<u8> {
     let mut writer = Writer::default();
     writer.ue(0).ue(slice_type).ue(0);
@@ -112,7 +112,7 @@ fn nal_units_are_split_on_short_and_long_start_codes() {
 fn an_idr_gets_the_last_parameter_sets_in_front() {
     let sps = baseline_sps(0xc0, 120, 68, 4);
     let mut params = ParameterSets::default();
-    // SPS et PPS seulement dans l'en-tête de séquence du type de sortie.
+    // SPS and PPS only in the sequence header of the output type.
     params.remember(&annex_b(&[&sps, &PPS], true));
     let aud = [0x09, 0xf0];
     let (data, kind) = access_unit(&annex_b(&[&aud, &slice(true, 7)], false), &mut params).unwrap();
@@ -122,7 +122,7 @@ fn an_idr_gets_the_last_parameter_sets_in_front() {
         vec![NalKind::Sps, NalKind::Pps, NalKind::IdrSlice]
     );
     assert!(data.starts_with(&[0, 0, 0, 1, 0x67, BASELINE, 0xe0]));
-    // Une image ordinaire passe telle quelle, sans délimiteur.
+    // An ordinary frame passes through as is, without delimiter.
     let (data, kind) =
         access_unit(&annex_b(&[&aud, &slice(false, 5)], false), &mut params).unwrap();
     assert_eq!(kind, FrameKind::Delta);
@@ -174,7 +174,7 @@ fn the_picture_size_comes_from_the_sps_with_cropping() {
         Some((640, 360))
     );
     assert_eq!(picture_size(&[0x67, BASELINE]), None);
-    // Recadrage plus grand que l'image.
+    // Cropping larger than the frame.
     assert_eq!(picture_size(&baseline_sps(0xe0, 1, 1, 9)), None);
     let data = annex_b(&[&PPS, &baseline_sps(0, 2, 2, 0)], true);
     assert_eq!(first_sps(&data).and_then(picture_size), Some((32, 32)));
@@ -185,7 +185,7 @@ fn escaped_bytes_are_removed_before_reading() {
     assert_eq!(sps::unescape(&[0, 0, 3, 1, 0, 0, 3]), vec![0, 0, 1, 0, 0]);
 }
 
-/// PPS d'identifiant `id`, suivi de l'octet `tail` pour les distinguer.
+/// PPS with identifier `id`, followed by the byte `tail` to tell them apart.
 fn pps(id: u32, tail: u8) -> Vec<u8> {
     let mut nal = vec![0x68];
     nal.extend(Writer::default().ue(id).ue(0).finish());
@@ -197,15 +197,15 @@ fn pps(id: u32, tail: u8) -> Vec<u8> {
 fn every_parameter_set_is_kept_once_per_identifier() {
     let mut params = ParameterSets::default();
     let sps = baseline_sps(0xc0, 40, 23, 0);
-    // Deux PPS (identifiants 0 et 1), puis le PPS 0 remplacé.
+    // Two PPSes (identifiers 0 and 1), then PPS 0 replaced.
     let (pps_0, pps_1, pps_0_bis) = (pps(0, 1), pps(1, 2), pps(0, 3));
     params.remember(&annex_b(&[&sps, &pps_0, &pps_1, &pps_0_bis], true));
     let (data, _) = access_unit(&annex_b(&[&slice(true, 7)], true), &mut params).unwrap();
     let nals = nal_units(&data);
-    assert_eq!(nals.len(), 4, "SPS, deux PPS, IDR");
+    assert_eq!(nals.len(), 4, "SPS, two PPSes, IDR");
     assert_eq!(nals[1], &pps_1[..]);
     assert_eq!(nals[2], &pps_0_bis[..]);
-    // Bornés en nombre et en taille.
+    // Bounded in number and in size.
     for id in 0..20 {
         params.remember(&annex_b(&[&pps(id, 4)], true));
     }
@@ -216,7 +216,7 @@ fn every_parameter_set_is_kept_once_per_identifier() {
     assert!(params.pps.iter().all(|(id, _)| (12..20).contains(id)));
 }
 
-/// Générateur pseudo-aléatoire déterministe (congruence linéaire).
+/// Deterministic pseudo-random generator (linear congruential).
 fn noise(seed: u64, length: usize) -> Vec<u8> {
     let mut state = seed;
     (0..length)
@@ -238,7 +238,7 @@ fn malformed_streams_give_errors_without_panicking() {
         vec![0, 0, 0, 1, 0x67],
         vec![0, 0, 1, 0x65],
         vec![0, 0, 1, 0x41, 0xff, 0xff, 0xff, 0xff],
-        // Exp-Golomb démesurés : longs préfixes de zéros.
+        // Exp-Golomb out of range: long prefixes of zeros.
         vec![0, 0, 1, 0x67, 66, 0xe0, 0x28, 0, 0, 3, 0, 0, 3, 0, 1],
         vec![0, 0, 1, 0x67, 66, 0xe0, 0x28, 0x00, 0x00, 0x03, 0x00, 0x80],
         vec![0, 0, 1, 0x41, 0x00, 0x00, 0x03, 0x00, 0x00, 0x03, 0x01],

@@ -1,16 +1,16 @@
-//! Lecture d'images NV12 dans une mémoire à pas de ligne (fonctions
-//! pures) : texture GPU relue, ou tampon rendu par le décodeur.
+//! Reading of NV12 frames in stride-based memory (pure
+//! functions): read-back GPU texture, or buffer returned by the decoder.
 //!
-//! La dernière ligne d'un plan peut ne faire que `largeur` octets (rien ne
-//! garantit le remplissage jusqu'au pas) : les longueurs exigées en
-//! tiennent compte ([`plane_len`]).
+//! The last row of a plane may be only `width` bytes (nothing
+//! guarantees padding up to the stride): the required lengths
+//! account for it ([`plane_len`]).
 
 use std::time::Duration;
 
 use disvoice_client_core::media::{ColorRange, FrameSize, MediaError, VideoFrame};
 
-/// Octets nécessaires à `rows` lignes de `width` octets espacées de
-/// `pitch` : la dernière ligne s'arrête à `width`.
+/// Bytes needed for `rows` rows of `width` bytes spaced by
+/// `pitch`: the last row stops at `width`.
 pub(super) fn plane_len(pitch: usize, width: usize, rows: usize) -> Option<usize> {
     match rows {
         0 => Some(0),
@@ -22,7 +22,7 @@ fn too_short() -> MediaError {
     MediaError::InvalidFrame("plans NV12 trop courts")
 }
 
-/// Copie les `rows` premières lignes d'un plan dans `out`.
+/// Copies the first `rows` rows of a plane into `out`.
 fn copy_plane(
     out: &mut Vec<u8>,
     plane: &[u8],
@@ -43,8 +43,8 @@ fn copy_plane(
     Ok(())
 }
 
-/// Image NV12 de `size` (plage limitée) depuis un plan de luminance et un
-/// plan de chrominance, chacun avec son pas.
+/// NV12 frame of `size` (limited range) from a luma plane and a
+/// chroma plane, each with its own stride.
 pub(super) fn frame_from_planes(
     size: FrameSize,
     timestamp: Duration,
@@ -58,9 +58,9 @@ pub(super) fn frame_from_planes(
     VideoFrame::new(size, ColorRange::Limited, timestamp, data)
 }
 
-/// Image NV12 d'un tampon contigu : luminance sur `plane_height` lignes de
-/// `pitch` octets (hauteur alignée par le décodeur, 1088 pour 1080), puis
-/// chrominance au même pas ; recadrée à `size`.
+/// NV12 frame from a contiguous buffer: luma over `plane_height` rows of
+/// `pitch` bytes (height aligned by the decoder, 1088 for 1080), then
+/// chroma at the same stride; cropped to `size`.
 pub(super) fn frame_from_buffer(
     bytes: &[u8],
     pitch: usize,
@@ -73,11 +73,11 @@ pub(super) fn frame_from_buffer(
     frame_from_planes(size, Duration::ZERO, (bytes, pitch), (chroma, pitch))
 }
 
-/// Pas des lignes d'un tampon décodé contigu : `MF_MT_DEFAULT_STRIDE` s'il
-/// est annoncé et positif, sinon la largeur du tampon (partie haute de
-/// `MF_MT_FRAME_SIZE`, alignée par le décodeur), jamais moins que la
-/// largeur affichée. Prendre la largeur affichée cisaillerait l'image dès
-/// qu'elle n'est pas un multiple de 16.
+/// Row stride of a contiguous decoded buffer: `MF_MT_DEFAULT_STRIDE` if
+/// announced and positive, otherwise the buffer width (high part of
+/// `MF_MT_FRAME_SIZE`, aligned by the decoder), never less than the
+/// displayed width. Taking the displayed width would shear the image whenever
+/// it is not a multiple of 16.
 pub(super) fn contiguous_pitch(
     default_stride: Option<u32>,
     buffer_width: u32,
@@ -98,14 +98,14 @@ mod tests {
     fn the_contiguous_pitch_is_the_buffer_width_without_a_stride() {
         assert_eq!(contiguous_pitch(None, 1376, 1366), 1376);
         assert_eq!(contiguous_pitch(Some(1408), 1376, 1366), 1408);
-        // Pas négatif (image à l'envers) ou nul : ignoré.
+        // Negative stride (upside-down image) or zero: ignored.
         assert_eq!(contiguous_pitch(Some((-1376i32) as u32), 1376, 1366), 1376);
         assert_eq!(contiguous_pitch(Some(0), 1376, 1366), 1376);
         assert_eq!(contiguous_pitch(None, 0, 606), 606);
     }
 
-    /// Tampon de `pitch` × (`plane_height` + `plane_height / 2`) octets :
-    /// luminance `10 + ligne`, chrominance `200 + ligne`, remplissage 0.
+    /// Buffer of `pitch` × (`plane_height` + `plane_height / 2`) bytes:
+    /// luma `10 + row`, chroma `200 + row`, padding 0.
     fn buffer(width: usize, pitch: usize, plane_height: usize) -> Vec<u8> {
         let mut bytes = vec![0u8; pitch * (plane_height + plane_height / 2)];
         for row in 0..plane_height {
@@ -121,7 +121,7 @@ mod tests {
     #[test]
     fn the_chroma_plane_starts_after_the_aligned_height() {
         let size = FrameSize::new(6, 4).unwrap();
-        // Pas de 8, hauteur alignée à 8 (comme 1088 pour 1080).
+        // Stride of 8, height aligned to 8 (like 1088 for 1080).
         let frame = frame_from_buffer(&buffer(6, 8, 8), 8, 8, size).unwrap();
         assert_eq!(
             frame.luma(),
@@ -141,14 +141,14 @@ mod tests {
         let size = FrameSize::new(6, 4).unwrap();
         let luma = buffer(6, 8, 4);
         let chroma_start = 8 * 4;
-        // Dernière ligne de chaque plan coupée à la largeur.
+        // Last row of each plane cut at the width.
         let luma_plane = &luma[..plane_len(8, 6, 4).unwrap()];
         let chroma_plane = &luma[chroma_start..chroma_start + plane_len(8, 6, 2).unwrap()];
         assert_eq!(luma_plane.len(), 30);
         let frame =
             frame_from_planes(size, Duration::ZERO, (luma_plane, 8), (chroma_plane, 8)).unwrap();
         assert_eq!(frame.data().len(), size.nv12_len());
-        // Un octet de moins : refusé.
+        // One byte fewer: refused.
         let short = &chroma_plane[..chroma_plane.len() - 1];
         assert!(frame_from_planes(size, Duration::ZERO, (luma_plane, 8), (short, 8)).is_err());
     }
@@ -158,7 +158,7 @@ mod tests {
         let size = FrameSize::new(6, 4).unwrap();
         assert!(
             frame_from_buffer(&buffer(6, 8, 8), 4, 8, size).is_err(),
-            "pas < largeur"
+            "pitch < width"
         );
         assert!(frame_from_buffer(&[0; 10], 8, 8, size).is_err());
         assert!(frame_from_buffer(&[], usize::MAX, 8, size).is_err());

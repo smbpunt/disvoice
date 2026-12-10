@@ -1,20 +1,20 @@
-//! Accès exclusif sans verrou ni attente, pour un rappel du système qui ne
-//! reçoit qu'une référence partagée (`&self`) mais doit écrire : si un autre
-//! appel est déjà dedans, le second renonce au lieu d'attendre.
+//! Exclusive access without lock or wait, for a system callback that
+//! only receives a shared reference (`&self`) but must write: if another
+//! call is already inside, the second one gives up instead of waiting.
 
 use std::cell::UnsafeCell;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// Valeur accessible en écriture par un seul appel à la fois.
+/// Value writable by only one call at a time.
 pub(crate) struct Exclusive<T> {
     busy: AtomicBool,
     value: UnsafeCell<T>,
 }
 
-// SAFETY: `value` n'est jamais atteinte que dans `try_with`, après avoir pris
-// `busy` par un échange atomique : au plus un fil y accède à la fois, et
-// l'ordre Acquire/Release publie ses écritures au suivant. `T: Send` suffit
-// donc, comme pour un `Mutex<T>`.
+// SAFETY: `value` is only reached in `try_with`, after taking
+// `busy` through an atomic exchange: at most one thread accesses it at a time, and
+// Acquire/Release ordering publishes its writes to the next. `T: Send` is
+// therefore enough, as for a `Mutex<T>`.
 unsafe impl<T: Send> Sync for Exclusive<T> {}
 
 impl<T> Exclusive<T> {
@@ -25,8 +25,8 @@ impl<T> Exclusive<T> {
         }
     }
 
-    /// Appelle `body` avec la valeur, sauf si un autre appel la tient
-    /// déjà : rend alors `None` sans attendre.
+    /// Calls `body` with the value, unless another call already holds
+    /// it: then returns `None` without waiting.
     pub(crate) fn try_with<R>(&self, body: impl FnOnce(&mut T) -> R) -> Option<R> {
         if self
             .busy
@@ -35,7 +35,7 @@ impl<T> Exclusive<T> {
         {
             return None;
         }
-        /// Rend la main même si `body` panique.
+        /// Returns control even if `body` panics.
         struct Release<'a>(&'a AtomicBool);
         impl Drop for Release<'_> {
             fn drop(&mut self) {
@@ -43,8 +43,8 @@ impl<T> Exclusive<T> {
             }
         }
         let _release = Release(&self.busy);
-        // SAFETY: `busy` est à nous jusqu'au `Drop` de `_release` ; aucune
-        // autre référence à `value` n'existe pendant `body`.
+        // SAFETY: `busy` is ours until `_release`'s `Drop`; no
+        // other reference to `value` exists during `body`.
         Some(body(unsafe { &mut *self.value.get() }))
     }
 }
@@ -69,7 +69,7 @@ mod tests {
     fn a_panic_releases_the_value() {
         let cell = Exclusive::new(0u32);
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            cell.try_with(|_| panic!("rappel"))
+            cell.try_with(|_| panic!("callback"))
         }));
         assert!(result.is_err());
         assert_eq!(cell.try_with(|value| *value), Some(0));

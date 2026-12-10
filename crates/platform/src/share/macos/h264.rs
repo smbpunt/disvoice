@@ -1,28 +1,28 @@
-//! Conversions H.264 pures entre le format de VideoToolbox (AVCC : chaque
-//! NAL précédée de sa longueur sur 4 octets, jeux de paramètres à part dans
-//! la description du format) et celui du réseau (Annex B : NAL séparées par
-//! des codes de début, SPS et PPS en tête de chaque image clé).
+//! Pure H.264 conversions between VideoToolbox's format (AVCC: each
+//! NAL preceded by its 4-byte length, parameter sets separate in
+//! the format description) and the network's (Annex B: NALs separated by
+//! start codes, SPS and PPS at the head of each keyframe).
 
 use disvoice_client_core::media::MediaError;
 
-/// Code de début écrit devant chaque NAL.
+/// Start code written in front of each NAL.
 const START_CODE: [u8; 4] = [0, 0, 0, 1];
 
-/// Longueur de l'en-tête AVCC d'une NAL (VideoToolbox écrit 4 octets).
+/// Length of a NAL's AVCC header (VideoToolbox writes 4 bytes).
 pub(crate) const AVCC_LENGTH_BYTES: usize = 4;
 
-/// Types de NAL utiles ici.
+/// NAL types useful here.
 pub(crate) const NAL_IDR: u8 = 5;
 pub(crate) const NAL_SPS: u8 = 7;
 pub(crate) const NAL_PPS: u8 = 8;
 const NAL_AUD: u8 = 9;
 
-/// Type d'une NAL (5 bits de poids faible du premier octet).
+/// Type of a NAL (5 low-order bits of the first byte).
 pub(crate) fn nal_type(nal: &[u8]) -> Option<u8> {
     nal.first().map(|header| header & 0x1f)
 }
 
-/// NAL d'un tampon AVCC ; erreur si une longueur déborde ou est nulle.
+/// NALs of an AVCC buffer; error if a length overflows or is zero.
 pub(crate) fn avcc_nals(avcc: &[u8]) -> Result<Vec<&[u8]>, MediaError> {
     let mut nals = Vec::new();
     let mut rest = avcc;
@@ -41,9 +41,9 @@ pub(crate) fn avcc_nals(avcc: &[u8]) -> Result<Vec<&[u8]>, MediaError> {
     Ok(nals)
 }
 
-/// Image AVCC → Annex B. Si elle contient une tranche IDR, les jeux de
-/// paramètres (`parameter_sets()`, SPS puis PPS) sont écrits devant ; ils ne
-/// sont lus que dans ce cas. Rend vrai pour une image clé.
+/// AVCC frame → Annex B. If it contains an IDR slice, the parameter
+/// sets (`parameter_sets()`, SPS then PPS) are written in front; they are
+/// read only in that case. Returns true for a keyframe.
 pub(crate) fn avcc_to_annex_b<'a>(
     avcc: &[u8],
     parameter_sets: impl FnOnce() -> Result<Vec<&'a [u8]>, MediaError>,
@@ -65,8 +65,8 @@ pub(crate) fn avcc_to_annex_b<'a>(
     Ok(keyframe)
 }
 
-/// NAL d'un flux Annex B (codes de début de 3 ou 4 octets), sans les zéros
-/// qui précèdent le code suivant. Ce qui précède le premier code est ignoré.
+/// NALs of an Annex B stream (3- or 4-byte start codes), without the zeros
+/// preceding the next code. What precedes the first code is ignored.
 pub(crate) fn annex_b_nals(data: &[u8]) -> Vec<&[u8]> {
     let mut starts = Vec::new();
     let mut index = 0;
@@ -92,18 +92,18 @@ pub(crate) fn annex_b_nals(data: &[u8]) -> Vec<&[u8]> {
     nals
 }
 
-/// Image Annex B préparée pour VideoToolbox.
+/// Annex B frame prepared for VideoToolbox.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct AccessUnit<'a> {
-    /// Dernier SPS de l'image, s'il y en a un.
+    /// Last SPS of the frame, if there is one.
     pub(crate) sps: Option<&'a [u8]>,
-    /// Dernier PPS de l'image, s'il y en a un.
+    /// Last PPS of the frame, if there is one.
     pub(crate) pps: Option<&'a [u8]>,
-    /// Les autres NAL (sans délimiteur d'image), au format AVCC.
+    /// The other NALs (without picture delimiter), in AVCC format.
     pub(crate) avcc: Vec<u8>,
 }
 
-/// Image Annex B → jeux de paramètres à part et NAL au format AVCC.
+/// Annex B frame → separate parameter sets and NALs in AVCC format.
 pub(crate) fn annex_b_to_avcc(data: &[u8]) -> Result<AccessUnit<'_>, MediaError> {
     let mut unit = AccessUnit::default();
     for nal in annex_b_nals(data) {
@@ -155,7 +155,7 @@ mod tests {
         let mut out = vec![9, 9];
         let key = avcc_to_annex_b(
             &avcc(&[SLICE, SLICE]),
-            || panic!("jeux de paramètres lus pour une image ordinaire"),
+            || panic!("parameter sets read for an ordinary frame"),
             &mut out,
         )
         .unwrap();
@@ -189,7 +189,7 @@ mod tests {
         let unit = annex_b_to_avcc(&stream).unwrap();
         assert_eq!(unit.sps, Some(SPS));
         assert_eq!(unit.pps, Some(PPS));
-        // Le délimiteur (9) est retiré, l'IDR garde son octet d'échappement.
+        // The delimiter (9) is removed, the IDR keeps its escape byte.
         assert_eq!(unit.avcc, avcc(&[IDR]));
         assert_eq!(annex_b_nals(&[1, 2, 3]), Vec::<&[u8]>::new());
     }

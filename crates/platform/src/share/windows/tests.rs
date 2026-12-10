@@ -1,7 +1,7 @@
-//! Tests sous Windows, sans carte graphique ni écran garantis (CI) :
-//! encodage puis décodage d'une mire par les codecs logiciels de Media
-//! Foundation, à plusieurs tailles (dont des largeurs non multiples de 16),
-//! et liste des sources sans écran.
+//! Tests on Windows, with no graphics card or screen guaranteed (CI):
+//! encoding then decoding of a test pattern by Media Foundation's software
+//! codecs, at several sizes (including widths not multiples of 16),
+//! and list of sources without a screen.
 
 use std::time::Duration;
 
@@ -15,12 +15,12 @@ use super::decoder::MfDecoder;
 use super::encoder::{EncoderChoice, MfEncoder, software_encoder_present};
 use super::h264::{NalKind, nal_units};
 
-/// Carrés de la rangée qui porte le numéro de l'image.
+/// Squares of the row that carries the frame number.
 const CODE_BITS: usize = 8;
 
-/// Mire : dégradé qui défile, numéro de l'image en carrés noirs et blancs
-/// sur la première bande ; chrominance en dégradés fixes (U selon x, V
-/// selon y), pour voir un plan décalé ou mal lu.
+/// Test pattern: scrolling gradient, frame number as black and white squares
+/// on the first band; chroma as fixed gradients (U along x, V
+/// along y), to spot a shifted or misread plane.
 fn pattern(size: FrameSize, index: u32) -> VideoFrame {
     let (width, height) = (size.width() as usize, size.height() as usize);
     let block = width / (CODE_BITS + 2);
@@ -59,7 +59,7 @@ fn read_index(frame: &VideoFrame) -> u32 {
     })
 }
 
-/// PSNR entre deux plans de même longueur.
+/// PSNR between two planes of the same length.
 fn psnr(sent: &[u8], received: &[u8]) -> f64 {
     assert_eq!(sent.len(), received.len());
     let error: f64 = sent
@@ -75,13 +75,13 @@ fn psnr(sent: &[u8], received: &[u8]) -> f64 {
     }
 }
 
-/// Plan de chrominance (UV entrelacés) d'une image NV12.
+/// Chroma plane (interleaved UV) of an NV12 frame.
 fn chroma(frame: &VideoFrame) -> &[u8] {
     &frame.data()[frame.luma().len()..]
 }
 
-/// Vérifie l'Annex B d'une image : NAL présentes, SPS et PPS devant l'IDR
-/// d'une image clé, aucune tranche B (déjà refusée par l'encodeur).
+/// Checks the Annex B of a frame: NALs present, SPS and PPS before the IDR
+/// of a keyframe, no B slice (already refused by the encoder).
 fn check_annex_b(frame: &EncodedFrame) {
     assert!(frame.data().starts_with(&[0, 0, 0, 1]));
     let kinds: Vec<_> = nal_units(frame.data())
@@ -99,7 +99,7 @@ fn check_annex_b(frame: &EncodedFrame) {
         assert_eq!(
             sps[1..3],
             [0x42, 0xe0],
-            "profil {:02x}{:02x}",
+            "profile {:02x}{:02x}"
             sps[1],
             sps[2]
         );
@@ -108,8 +108,8 @@ fn check_annex_b(frame: &EncodedFrame) {
     }
 }
 
-/// L'encodeur logiciel est-il là ? Absent : saut annoncé hors CI, échec
-/// en CI sauf si le job pose `DISVOICE_ALLOW_CODEC_SKIP`.
+/// Is the software encoder there? Absent: skip announced outside CI, failure
+/// on CI unless the job sets `DISVOICE_ALLOW_CODEC_SKIP`.
 fn software_codec_available() -> bool {
     match software_encoder_present() {
         Ok(true) => true,
@@ -119,45 +119,42 @@ fn software_codec_available() -> bool {
             let allowed = is_set(variable(ALLOW_VARIABLE).as_deref());
             match skip_verdict(on_ci, allowed) {
                 SkipVerdict::Skip => {
-                    eprintln!("SAUT : encodeur H.264 logiciel de Media Foundation absent");
+                    eprintln!("SKIPPED: Media Foundation software H.264 encoder absent");
                     false
                 }
                 SkipVerdict::Fail => panic!(
-                    "encodeur H.264 logiciel absent en CI ({ALLOW_VARIABLE} pour autoriser le saut)"
+                    "software H.264 encoder absent on CI ({ALLOW_VARIABLE} to allow the skip)"
                 ),
             }
         }
-        Err(error) => panic!("Media Foundation indisponible : {error}"),
+        Err(error) => panic!("Media Foundation unavailable: {error}"),
     }
 }
 
-/// Aller-retour à la taille `width` × `height` : images clés, recadrage,
-/// qualité de la luminance et de la chrominance.
+/// Round trip at size `width` × `height`: keyframes, cropping,
+/// luma and chroma quality.
 fn check_round_trip(width: u32, height: u32) {
     if !software_codec_available() {
         return;
     }
     let size = FrameSize::new(width, height).unwrap();
     let (encoded, keyframes, decoded) = round_trip(size);
-    assert!(encoded >= 30, "{encoded} images encodées sur 40");
+    assert!(encoded >= 30, "{encoded} frames encoded out of 40");
     assert!(
         keyframes >= 2,
-        "{keyframes} images clés (première et demandée)"
+        "{keyframes} keyframes (first and requested)"
     );
-    assert!(decoded.len() >= 25, "{} images décodées", decoded.len());
+    assert!(decoded.len() >= 25, "{} frames decoded", decoded.len());
     for image in &decoded {
-        assert_eq!(image.size(), size, "recadrage à la taille du SPS");
+        assert_eq!(image.size(), size, "cropping to the SPS size");
         let index = read_index(image);
         let sent = pattern(size, index);
         let luma = psnr(sent.luma(), image.luma());
-        assert!(
-            luma > 30.0,
-            "{size:?} image {index} : luminance {luma:.1} dB"
-        );
+        assert!(luma > 30.0, "{size:?} frame {index}: luma {luma:.1} dB");
         let colour = psnr(chroma(&sent), chroma(image));
         assert!(
             colour > 30.0,
-            "{size:?} image {index} : chrominance {colour:.1} dB"
+            "{size:?} frame {index}: chroma {colour:.1} dB"
         );
     }
 }
@@ -169,19 +166,19 @@ fn the_software_codecs_round_trip_a_test_pattern() {
 
 #[test]
 fn a_width_that_is_not_a_multiple_of_16_round_trips() {
-    // 1366 : largeur de nombreux portables, tampons alignés plus larges.
+    // 1366: width of many laptops, wider aligned buffers.
     check_round_trip(1366, 768);
 }
 
 #[test]
 fn a_portrait_source_round_trips() {
-    // Écran portrait 1080 × 1920 ramené en 1080p : 606 × 1080.
+    // Portrait screen 1080 × 1920 brought down to 1080p: 606 × 1080.
     check_round_trip(606, 1080);
 }
 
-/// Encode 40 images de la mire (image clé demandée à la 20ᵉ) avec
-/// l'encodeur logiciel et décode ce qui sort : images encodées, images
-/// clés, images décodées.
+/// Encodes 40 frames of the pattern (keyframe requested at the 20th) with
+/// the software encoder and decodes what comes out: encoded frames, keyframes,
+/// decoded frames.
 fn round_trip(size: FrameSize) -> (usize, usize, Vec<VideoFrame>) {
     let mut encoder = MfEncoder::new(EncoderChoice::SoftwareOnly).unwrap();
     encoder
@@ -207,7 +204,7 @@ fn round_trip(size: FrameSize) -> (usize, usize, Vec<VideoFrame>) {
         if encoded == 0 {
             assert!(
                 frame.is_keyframe(),
-                "la première image rendue est une image clé"
+                "the first frame returned is a keyframe"
             );
         }
         encoded += 1;
@@ -223,20 +220,20 @@ fn round_trip(size: FrameSize) -> (usize, usize, Vec<VideoFrame>) {
 #[test]
 fn the_decoder_asks_for_a_keyframe_before_the_first_one() {
     let mut decoder = MfDecoder::new().unwrap();
-    // Une tranche ordinaire sans SPS : erreur, donc image clé redemandée.
+    // An ordinary slice without SPS: error, hence keyframe requested again.
     assert!(decoder.decode(&[0, 0, 0, 1, 0x41, 0x9a, 0x02]).is_err());
 }
 
 #[test]
 fn listing_sources_does_not_panic_without_a_screen() {
     let sources = super::sources();
-    eprintln!("{} sources partageables", sources.len());
+    eprintln!("{} shareable sources", sources.len());
     for source in &sources {
-        // Un écran est nommé par ses données ; une fenêtre a un titre.
+        // A screen is named by its data; a window has a title.
         if let disvoice_client_core::media::SourceTitle::Window(title) = &source.title {
             assert!(!title.is_empty());
         }
     }
-    // Ne panique pas non plus, avec ou sans Windows.Graphics.Capture.
-    eprintln!("partage : {:?}", super::support());
+    // Does not panic either, with or without Windows.Graphics.Capture.
+    eprintln!("sharing: {:?}", super::support());
 }

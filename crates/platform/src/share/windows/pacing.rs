@@ -1,15 +1,15 @@
-//! Rythme des images capturées (fonction pure) : Windows.Graphics.Capture
-//! rend une image à chaque rafraîchissement de l'écran (60, 144 Hz…) ; on
-//! n'en garde qu'au rythme demandé, en moyenne exacte, sans rafale après
-//! une pause (écran figé : aucune image n'arrive).
+//! Pacing of captured frames (pure function): Windows.Graphics.Capture
+//! returns a frame at each screen refresh (60, 144 Hz…); only
+//! the requested rate is kept, as an exact average, with no burst after
+//! a pause (frozen screen: no frame arrives).
 
 use std::time::Duration;
 
-/// Avance tolérée sur l'échéance, en fraction de l'intervalle : une image
-/// un peu en avance est gardée plutôt que d'attendre la suivante.
+/// Advance tolerated on the deadline, as a fraction of the interval: a frame
+/// slightly early is kept rather than waiting for the next.
 const EARLY_FRACTION: u32 = 4;
 
-/// Décide quelles images garder.
+/// Decides which frames to keep.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct FramePacer {
     interval: Duration,
@@ -17,7 +17,7 @@ pub(super) struct FramePacer {
 }
 
 impl FramePacer {
-    /// Au plus `frame_rate` images par seconde (au moins une).
+    /// At most `frame_rate` frames per second (at least one).
     pub(super) fn new(frame_rate: u32) -> Self {
         Self {
             interval: Duration::from_secs(1) / frame_rate.max(1),
@@ -25,13 +25,13 @@ impl FramePacer {
         }
     }
 
-    /// Garder l'image arrivée à l'instant `at` ?
+    /// Keep the frame that arrived at instant `at`?
     pub(super) fn admit(&mut self, at: Duration) -> bool {
         let early = self.interval / EARLY_FRACTION;
         match self.deadline {
             Some(deadline) if at + early < deadline => false,
             Some(deadline) => {
-                // Après une pause, l'échéance repart de l'image gardée.
+                // After a pause, the deadline restarts from the kept frame.
                 self.deadline = Some((deadline + self.interval).max(at + self.interval - early));
                 true
             }
@@ -59,10 +59,10 @@ mod tests {
     fn the_requested_rate_is_kept_whatever_the_refresh_rate() {
         for refresh in [60, 75, 120, 144, 165, 240] {
             let count = kept(30, refresh, 10);
-            assert!((299..=301).contains(&count), "{refresh} Hz : {count}");
+            assert!((299..=301).contains(&count), "{refresh} Hz: {count}");
         }
         assert_eq!(kept(60, 60, 10), 600);
-        // Écran plus lent que le rythme demandé : tout est gardé.
+        // Screen slower than the requested rate: everything is kept.
         assert_eq!(kept(60, 30, 10), 300);
     }
 
@@ -70,7 +70,7 @@ mod tests {
     fn no_burst_after_a_pause() {
         let mut pacer = FramePacer::new(30);
         assert!(pacer.admit(Duration::ZERO));
-        // Rien pendant 5 s, puis des images à 144 Hz.
+        // Nothing for 5 s, then frames at 144 Hz.
         let start = Duration::from_secs(5);
         let period = Duration::from_secs(1) / 144;
         let burst = (0..36)

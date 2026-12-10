@@ -1,6 +1,6 @@
-//! Choix et réglage du MFT encodeur H.264 : énumération (matériel puis
-//! logiciel), activation, réglages de débit et de latence, types d'entrée
-//! (NV12 en mémoire) et de sortie (H.264 Baseline).
+//! Choice and setup of the H.264 encoder MFT: enumeration (hardware then
+//! software), activation, bitrate and latency settings, input types
+//! (in-memory NV12) and output types (H.264 Baseline).
 
 use disvoice_client_core::media::{EncoderTarget, FrameSize, MediaError};
 use windows::Win32::Media::MediaFoundation::{
@@ -29,30 +29,30 @@ use super::super::mfplat::Mfplat;
 use super::super::rates::Rates;
 use super::EncoderChoice;
 
-/// Images entre deux images clés imposées par l'encodeur : une minute.
-/// La chaîne demande les autres (spectateur qui arrive, perte).
+/// Frames between two keyframes imposed by the encoder: one minute.
+/// The pipeline requests the others (arriving viewer, loss).
 const GOP_SECONDS: u32 = 60;
 
-/// MFT encodeur activé et réglé.
+/// Activated and set-up encoder MFT.
 pub(super) struct Mft {
     pub(super) transform: IMFTransform,
     pub(super) codec: Option<ICodecAPI>,
-    /// Objet d'activation, fermé (`ShutdownObject`) après le MFT.
+    /// Activation object, closed (`ShutdownObject`) after the MFT.
     pub(super) activate: IMFActivate,
     pub(super) name: String,
     pub(super) hardware: bool,
-    /// MFT asynchrone (encodeurs matériels) : piloté par ses événements.
+    /// Asynchronous MFT (hardware encoders): driven by its events.
     pub(super) asynchronous: bool,
 }
 
-/// Un encodeur trouvé, pas encore activé.
+/// An encoder found, not yet activated.
 struct Candidate {
     activate: IMFActivate,
     name: String,
     hardware: bool,
 }
 
-/// Encodeurs H.264 NV12 → H.264 du système, pour `flags`.
+/// System H.264 encoders, NV12 → H.264, for `flags`.
 fn enumerate(api: Mfplat, flags: MFT_ENUM_FLAG, hardware: bool) -> Vec<Candidate> {
     let input = MFT_REGISTER_TYPE_INFO {
         guidMajorType: MFMediaType_Video,
@@ -82,7 +82,7 @@ fn enumerate(api: Mfplat, flags: MFT_ENUM_FLAG, hardware: bool) -> Vec<Candidate
 fn friendly_name(activate: &IMFActivate) -> Option<String> {
     let mut value = PWSTR::null();
     let mut length = 0u32;
-    // SAFETY: chaîne allouée par COM, copiée puis libérée une fois.
+    // SAFETY: string allocated by COM, copied then freed once.
     unsafe {
         activate
             .GetAllocatedString(&MFT_FRIENDLY_NAME_Attribute, &mut value, &mut length)
@@ -93,9 +93,9 @@ fn friendly_name(activate: &IMFActivate) -> Option<String> {
     }
 }
 
-/// Le « H264 Encoder MFT » logiciel est-il installé ? (Windows Server sans
-/// le composant « Media Foundation », éditions N.) Pour les tests ; démarre
-/// COM et Media Foundation le temps de l'énumération.
+/// Is the software "H264 Encoder MFT" installed? (Windows Server without
+/// the "Media Foundation" component, N editions.) For tests; starts
+/// COM and Media Foundation for the duration of the enumeration.
 #[cfg(test)]
 pub(in crate::share::windows) fn software_encoder_present() -> Result<bool, MediaError> {
     let _com = ComApartment::multithreaded()?;
@@ -103,8 +103,8 @@ pub(in crate::share::windows) fn software_encoder_present() -> Result<bool, Medi
     Ok(!enumerate(media.api(), MFT_ENUM_FLAG_SYNCMFT, false).is_empty())
 }
 
-/// Premier encodeur qui accepte la taille et le débit : matériel d'abord
-/// si `choice` le permet. Les refusés sont fermés.
+/// First encoder that accepts the size and bitrate: hardware first
+/// if `choice` allows it. Refused ones are closed.
 pub(super) fn open(
     api: Mfplat,
     choice: EncoderChoice,
@@ -131,8 +131,8 @@ pub(super) fn open(
             }
             Err(error) => {
                 refused.push(format!("{} : {error}", candidate.name));
-                // SAFETY: ferme l'objet activé (sans effet s'il ne l'a pas
-                // été) ; il n'est plus utilisé ensuite.
+                // SAFETY: closes the activated object (no effect if it was not
+                // activated); it is not used afterwards.
                 let _ = unsafe { candidate.activate.ShutdownObject() };
             }
         }
@@ -147,16 +147,16 @@ pub(super) fn open(
     )))
 }
 
-/// Active et règle un encodeur ; rend le MFT, son `ICodecAPI` et s'il est
-/// asynchrone.
+/// Activates and sets up an encoder; returns the MFT, its `ICodecAPI` and whether it is
+/// asynchronous.
 fn configure(
     api: Mfplat,
     candidate: &Candidate,
     size: FrameSize,
     target: EncoderTarget,
 ) -> Result<(IMFTransform, Option<ICodecAPI>, bool), MediaError> {
-    // SAFETY: appels COM sur un MFT neuf, dans le fil qui le possède ;
-    // types de média complets, possédés ici.
+    // SAFETY: COM calls on a new MFT, in the thread that owns it;
+    // complete media types, owned here.
     unsafe {
         let transform: IMFTransform = candidate
             .activate
@@ -188,8 +188,8 @@ fn configure(
     }
 }
 
-/// Sortie H.264 Baseline, puis entrée NV12 (dans cet ordre pour un
-/// encodeur).
+/// H.264 Baseline output, then NV12 input (in this order for an
+/// encoder).
 fn set_media_types(
     api: Mfplat,
     transform: &IMFTransform,
@@ -199,8 +199,8 @@ fn set_media_types(
     let output = video_type(api, &MFVideoFormat_H264, size, target.frame_rate)?;
     let input = video_type(api, &MFVideoFormat_NV12, size, target.frame_rate)?;
     let rates = Rates::for_target(target, target.frame_rate);
-    // SAFETY: types neufs possédés ici, réglés sur un MFT vivant dans le
-    // fil qui le possède.
+    // SAFETY: new types owned here, set on a live MFT in the
+    // thread that owns it.
     unsafe {
         output
             .SetUINT32(&MF_MT_AVG_BITRATE, rates.mean_bps)
@@ -209,7 +209,7 @@ fn set_media_types(
         transform
             .SetOutputType(0, &output, 0)
             .map_err(failed("SetOutputType (H.264 Baseline)"))?;
-        // Ce que produit la capture : BT.709, plage limitée.
+        // What the capture produces: BT.709, limited range.
         let _ = input.SetUINT32(&MF_MT_YUV_MATRIX, MFVideoTransferMatrix_BT709.0 as u32);
         let _ = input.SetUINT32(&MF_MT_VIDEO_NOMINAL_RANGE, MFNominalRange_16_235.0 as u32);
         transform
@@ -218,10 +218,10 @@ fn set_media_types(
     }
 }
 
-/// Débit constant, faible latence, ni image B ni image clé périodique
-/// rapprochée. La taille du tampon (`AVEncCommonBufferSize`) reste celle de
-/// l'encodeur : son unité n'est pas sûre, et la chaîne régule déjà les
-/// images clés trop grosses. Chaque réglage refusé est journalisé.
+/// Constant bitrate, low latency, no B-frames nor close periodic
+/// keyframe. The buffer size (`AVEncCommonBufferSize`) stays that of
+/// the encoder: its unit is uncertain, and the pipeline already regulates
+/// keyframes that are too big. Each refused setting is logged.
 fn apply_rate_settings(codec: &ICodecAPI, target: EncoderTarget) {
     let settings = [
         (
@@ -247,22 +247,22 @@ fn apply_rate_settings(codec: &ICodecAPI, target: EncoderTarget) {
     ];
     for (name, key, value) in settings {
         if !set_codec_value(codec, key, value) {
-            tracing::debug!("réglage {name} refusé par l'encodeur");
+            tracing::debug!("setting {name} refused by the encoder");
         }
     }
     apply_rates(codec, Rates::for_target(target, target.frame_rate));
 }
 
-/// Débit moyen et débit maximal, pris en compte à chaud. Le maximal
-/// (`AVEncCommonMaxBitRate`) n'est pas accepté par tous les encodeurs : un
-/// refus est sans conséquence. Rend `false` si le débit moyen est refusé.
+/// Average bitrate and maximum bitrate, applied on the fly. The maximum
+/// (`AVEncCommonMaxBitRate`) is not accepted by all encoders: a
+/// refusal is harmless. Returns `false` if the average bitrate is refused.
 pub(super) fn apply_rates(codec: &ICodecAPI, rates: Rates) -> bool {
     if !set_codec_value(
         codec,
         &CODECAPI_AVEncCommonMaxBitRate,
         VARIANT::from(rates.max_bps),
     ) {
-        tracing::debug!("débit maximal refusé par l'encodeur");
+        tracing::debug!("maximum bitrate refused by the encoder");
     }
     set_codec_value(
         codec,

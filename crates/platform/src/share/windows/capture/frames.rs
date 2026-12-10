@@ -1,8 +1,8 @@
-//! Traitement de chaque image capturée, sur le fil du système qui
-//! l'apporte : rythme, taille stable, conversion NV12, envoi à la chaîne.
+//! Processing of each captured frame, on the system thread that
+//! brings it: pacing, stable size, NV12 conversion, sending to the pipeline.
 //!
-//! Une erreur sur une image est journalisée en `warn` la première fois,
-//! en `debug` ensuite ; un périphérique graphique perdu arrête la capture.
+//! An error on a frame is logged at `warn` the first time,
+//! then at `debug`; a lost graphics device stops the capture.
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -24,31 +24,31 @@ use super::super::ticks::from_ticks;
 use super::StopReason;
 use super::session::{AgileDevice, PIXEL_FORMAT, POOL_BUFFERS};
 
-/// Ce que le gestionnaire d'images garde entre deux images.
+/// What the frame handler keeps between two frames.
 pub(super) struct Frames {
     state: Mutex<FrameState>,
     device: AgileDevice,
     sink: FrameSink,
     max_size: FrameSize,
     stop: Sender<StopReason>,
-    /// Une erreur a déjà été journalisée en `warn`.
+    /// An error has already been logged at `warn`.
     warned: AtomicBool,
 }
 
 struct FrameState {
     converter: Converter,
     pacer: FramePacer,
-    /// Taille suivie une fois stable.
+    /// Size followed once stable.
     size: StableSize,
-    /// Taille courante des textures de la réserve (la taille adoptée).
+    /// Current size of the pool's textures (the adopted size).
     pool_size: (u32, u32),
-    /// Instant de la première image (horloge du système, 100 ns).
+    /// Instant of the first frame (system clock, 100 ns).
     origin: Option<i64>,
 }
 
 impl Frames {
-    /// Prépare la conversion pour la taille de départ de la source : une
-    /// erreur (processeur vidéo absent…) remonte ici, donc à `start`.
+    /// Prepares the conversion for the source's starting size: an
+    /// error (video processor absent…) comes up here, hence at `start`.
     pub(super) fn new(
         mut converter: Converter,
         device: AgileDevice,
@@ -77,7 +77,7 @@ impl Frames {
         })
     }
 
-    /// Rappel du système : traite l'image, journalise un échec.
+    /// System callback: processes the frame, logs a failure.
     pub(super) fn handle(&self, pool: &Direct3D11CaptureFramePool) {
         let Err(error) = self.on_frame(pool) else {
             return;
@@ -87,16 +87,16 @@ impl Frames {
             .lock()
             .map_or(true, |state| state.converter.device_lost());
         if lost {
-            tracing::warn!("périphérique graphique perdu ({error}) : capture arrêtée");
+            tracing::warn!("graphics device lost ({error}): capture stopped");
             let _ = self.stop.send(StopReason::DeviceLost);
         } else if !self.warned.swap(true, Ordering::Relaxed) {
-            tracing::warn!("image capturée perdue : {error} (les suivantes en debug)");
+            tracing::warn!("captured frame lost: {error} (the next ones at debug)");
         } else {
-            tracing::debug!("image capturée perdue : {error}");
+            tracing::debug!("captured frame lost: {error}");
         }
     }
 
-    /// Traite une image apportée par le système.
+    /// Processes a frame brought by the system.
     fn on_frame(&self, pool: &Direct3D11CaptureFramePool) -> Result<(), MediaError> {
         let frame = pool.TryGetNextFrame().map_err(failed("TryGetNextFrame"))?;
         let content = frame.ContentSize().map_err(failed("ContentSize"))?;
@@ -109,7 +109,7 @@ impl Frames {
             .lock()
             .map_err(|_| MediaError::Codec("état de la capture empoisonné".into()))?;
         if content.Width <= 0 || content.Height <= 0 {
-            // Fenêtre réduite : rien à montrer.
+            // Minimised window: nothing to show.
             return Ok(());
         }
         let origin = *state.origin.get_or_insert(time);
@@ -118,8 +118,8 @@ impl Frames {
             .size
             .observe(even_size(content.Width, content.Height), at);
         if adopted != state.pool_size {
-            // Nouvelle taille stable : réserve à cette taille, pour les
-            // images suivantes.
+            // New stable size: pool at this size, for the
+            // following frames.
             let size = SizeInt32 {
                 Width: adopted.0 as i32,
                 Height: adopted.1 as i32,
@@ -150,8 +150,8 @@ impl Frames {
     }
 }
 
-/// Texture D3D11 d'une image capturée, et son descripteur. Elle appartient
-/// à la réserve : valable tant que `frame` n'est pas lâchée.
+/// D3D11 texture of a captured frame, and its descriptor. It belongs
+/// to the pool: valid as long as `frame` is not dropped.
 fn frame_texture(
     frame: &Direct3D11CaptureFrame,
 ) -> Result<(ID3D11Texture2D, D3D11_TEXTURE2D_DESC), MediaError> {
@@ -159,11 +159,11 @@ fn frame_texture(
         .Surface()
         .and_then(|surface| surface.cast())
         .map_err(failed("surface de l'image"))?;
-    // SAFETY: interface DXGI de la surface d'une image vivante.
+    // SAFETY: DXGI interface of the surface of a live frame.
     let texture: ID3D11Texture2D =
         unsafe { access.GetInterface() }.map_err(failed("texture de l'image"))?;
     let mut desc = D3D11_TEXTURE2D_DESC::default();
-    // SAFETY: remplit le descripteur d'une texture vivante.
+    // SAFETY: fills the descriptor of a live texture.
     unsafe { texture.GetDesc(&mut desc) };
     Ok((texture, desc))
 }

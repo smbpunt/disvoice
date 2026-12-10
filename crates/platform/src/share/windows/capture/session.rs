@@ -1,6 +1,6 @@
-//! Session Windows.Graphics.Capture : élément de capture (écran ou
-//! fenêtre), réserve d'images « libre de fil », gestionnaires d'images
-//! (`frames.rs`) et de fermeture branchés puis retirés.
+//! Windows.Graphics.Capture session: capture item (screen or
+//! window), "free-threaded" frame pool, frame handlers
+//! (`frames.rs`) and closing handlers attached then removed.
 
 use std::sync::mpsc::Sender;
 
@@ -26,27 +26,27 @@ use super::super::ticks::frame_ticks;
 use super::StopReason;
 use super::frames::Frames;
 
-/// Format des images capturées.
+/// Format of the captured frames.
 pub(super) const PIXEL_FORMAT: DirectXPixelFormat = DirectXPixelFormat::B8G8R8A8UIntNormalized;
 
-/// Images dans la réserve du système.
+/// Frames in the system pool.
 pub(super) const POOL_BUFFERS: i32 = 2;
 
-/// Périphérique WinRT, agile (vérifié à la construction) : utilisable
-/// depuis le fil du système qui apporte les images.
+/// WinRT device, agile (checked at construction): usable
+/// from the system thread that brings the frames.
 pub(super) struct AgileDevice(pub(super) IDirect3DDevice);
 
-// SAFETY: construit seulement par `agile_device`, après avoir vérifié que
-// l'objet implémente `IAgileObject` (utilisable depuis n'importe quel fil,
-// sans marshaling).
+// SAFETY: built only by `agile_device`, after checking that the
+// object implements `IAgileObject` (usable from any thread,
+// without marshaling).
 unsafe impl Send for AgileDevice {}
-// SAFETY: idem ; un objet agile accepte les appels concurrents.
+// SAFETY: same; an agile object accepts concurrent calls.
 unsafe impl Sync for AgileDevice {}
 
-/// Périphérique WinRT qui enveloppe le périphérique D3D11.
+/// WinRT device that wraps the D3D11 device.
 fn agile_device(gpu: &Gpu) -> Result<AgileDevice, MediaError> {
     let dxgi: IDXGIDevice = gpu.device.cast().map_err(failed("IDXGIDevice"))?;
-    // SAFETY: enveloppe WinRT d'un périphérique DXGI vivant.
+    // SAFETY: WinRT wrapper of a live DXGI device.
     let inspectable = unsafe { CreateDirect3D11DeviceFromDXGIDevice(&dxgi) }
         .map_err(failed("CreateDirect3D11DeviceFromDXGIDevice"))?;
     inspectable
@@ -60,9 +60,9 @@ fn agile_device(gpu: &Gpu) -> Result<AgileDevice, MediaError> {
 fn create_item(target: &Target) -> Result<GraphicsCaptureItem, MediaError> {
     let interop = windows::core::factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>()
         .map_err(failed("fabrique GraphicsCaptureItem"))?;
-    // SAFETY: poignée d'écran retrouvée à l'ouverture, ou fenêtre vérifiée
-    // à l'ouverture ; une poignée devenue invalide fait échouer l'appel,
-    // sans plus.
+    // SAFETY: screen handle found at opening, or window verified
+    // at opening; a handle that has become invalid makes the call fail,
+    // nothing more.
     unsafe {
         match target {
             Target::Monitor { handle, .. } => interop
@@ -75,7 +75,7 @@ fn create_item(target: &Target) -> Result<GraphicsCaptureItem, MediaError> {
     }
 }
 
-/// Session de capture démarrée.
+/// Started capture session.
 pub(super) struct Capture {
     item: GraphicsCaptureItem,
     pool: Direct3D11CaptureFramePool,
@@ -85,8 +85,8 @@ pub(super) struct Capture {
 }
 
 impl Capture {
-    /// Démarre la capture de `target` ; les images vont dans `sink`. `stop`
-    /// est prévenu si la chaîne ferme sa file ou si la fenêtre se ferme.
+    /// Starts the capture of `target`; the frames go into `sink`. `stop`
+    /// is notified if the pipeline closes its queue or if the window closes.
     pub(super) fn start(
         target: &Target,
         request: CaptureRequest,
@@ -118,9 +118,9 @@ impl Capture {
         Self::attach(item, pool, session, frames, stop)
     }
 
-    /// Branche les gestionnaires d'images et de fermeture, puis démarre.
-    /// En cas d'échec, ce qui était branché est retiré et la session
-    /// fermée : rien ne reste accroché au système.
+    /// Attaches the frame and closing handlers, then starts.
+    /// On failure, what was attached is removed and the session
+    /// closed: nothing stays hooked to the system.
     fn attach(
         item: GraphicsCaptureItem,
         pool: Direct3D11CaptureFramePool,
@@ -165,7 +165,7 @@ impl Capture {
         Ok(capture)
     }
 
-    /// Arrête la capture : plus aucune image n'est apportée ensuite.
+    /// Stops the capture: no more frames are brought afterwards.
     pub(super) fn stop(self) {
         let _ = self.pool.RemoveFrameArrived(self.frame_token);
         let _ = self.item.RemoveClosed(self.closed_token);
@@ -174,20 +174,20 @@ impl Capture {
     }
 }
 
-/// Réglages de la session ; certains n'existent que sur les Windows
-/// récents, un refus est sans conséquence (journalisé).
+/// Session settings; some only exist on recent Windows,
+/// a refusal is harmless (logged).
 fn configure(session: &GraphicsCaptureSession, request: CaptureRequest) {
     let interval = TimeSpan {
         Duration: frame_ticks(request.frame_rate),
     };
     let settings = [
-        ("curseur visible", session.SetIsCursorCaptureEnabled(true)),
-        ("sans bordure jaune", session.SetIsBorderRequired(false)),
-        ("intervalle minimal", session.SetMinUpdateInterval(interval)),
+        ("visible cursor", session.SetIsCursorCaptureEnabled(true)),
+        ("no yellow border", session.SetIsBorderRequired(false)),
+        ("minimum interval", session.SetMinUpdateInterval(interval)),
     ];
     for (name, result) in settings {
         if let Err(error) = result {
-            tracing::debug!("réglage de capture « {name} » refusé : {error}");
+            tracing::debug!("capture setting \"{name}\" refused: {error}");
         }
     }
 }

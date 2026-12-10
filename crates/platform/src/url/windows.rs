@@ -1,15 +1,15 @@
-//! Liens sous Windows : inscription du schéma dans le registre de
-//! l'utilisateur, instance unique par mutex nommé, et liens passés d'une
-//! seconde instance à la première par un canal nommé.
+//! Links on Windows: scheme registration in the user's registry,
+//! single instance through a named mutex, and links passed from a
+//! second instance to the first through a named pipe.
 //!
-//! Mutex et canal portent la clé du dossier de données : deux clients
-//! lancés avec deux dossiers (`--data-dir`) restent deux instances. Le
-//! canal est local à la session (son nom porte son numéro), refuse les
-//! clients distants, et sa DACL explicite ne laisse l'accès qu'à
-//! l'utilisateur qui l'a créé. Il est créé avec
-//! `FILE_FLAG_FIRST_PIPE_INSTANCE` : un autre processus qui l'aurait pris
-//! avant ne reçoit pas les liens à notre place sans que ce soit dit. Un
-//! client qui se connecte sans écrire est abandonné après `READ_WAIT`.
+//! The mutex and the pipe carry the data folder's key: two clients
+//! launched with two folders (`--data-dir`) remain two instances. The
+//! pipe is local to the session (its name carries its number), refuses remote
+//! clients, and its explicit DACL only grants access to the
+//! user who created it. It is created with
+//! `FILE_FLAG_FIRST_PIPE_INSTANCE`: another process that had taken it
+//! before does not receive the links in our place without it being noticed. A
+//! client that connects without writing is dropped after `READ_WAIT`.
 
 use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
@@ -51,29 +51,29 @@ mod registry;
 
 pub(super) use registry::register_scheme;
 
-/// Attente maximale de la première instance (qui peut être en train de
-/// démarrer).
+/// Maximum wait for the first instance (which may be in the middle of
+/// starting up).
 const FORWARD_WAIT: Duration = Duration::from_secs(3);
 
-/// Pause entre deux essais de connexion au canal.
+/// Pause between two pipe connection attempts.
 const RETRY: Duration = Duration::from_millis(50);
 
-/// Attente maximale du message d'un client connecté, en millisecondes.
+/// Maximum wait for a connected client's message, in milliseconds.
 const READ_WAIT: u32 = 2000;
 
 pub(super) fn system(error: impl std::fmt::Display) -> UrlError {
     UrlError::System(error.to_string())
 }
 
-/// Clé de l'instance : dossier de données, sans casse (chemins Windows).
+/// Instance key: data folder, case-insensitive (Windows paths).
 fn key_of(data_dir: &Path) -> String {
     instance_key(data_dir.as_os_str().encode_wide())
 }
 
-/// Nom du canal, propre à la session de l'utilisateur et au dossier.
+/// Pipe name, specific to the user's session and to the folder.
 fn pipe_name(key: &str) -> Result<HSTRING, UrlError> {
     let mut session = 0;
-    // SAFETY: lecture du numéro de session de ce processus.
+    // SAFETY: reading this process's session number.
     unsafe { ProcessIdToSessionId(GetCurrentProcessId(), &mut session) }.map_err(system)?;
     Ok(HSTRING::from(format!(
         "\\\\.\\pipe\\disvoice-{session}-{key}"
@@ -87,8 +87,8 @@ pub(super) fn claim_instance(
 ) -> Result<Instance, UrlError> {
     let key = key_of(data_dir);
     let name = HSTRING::from(format!("Local\\Disvoice-{key}"));
-    // SAFETY: mutex nommé ; s'il est à nous, son handle reste ouvert
-    // jusqu'à la fin du processus (il marque la première instance).
+    // SAFETY: named mutex; if it is ours, its handle stays open
+    // until the process ends (it marks the first instance).
     let first = unsafe {
         match CreateMutexW(None, false, &name) {
             Ok(mutex) if GetLastError() == ERROR_ALREADY_EXISTS => {
@@ -96,19 +96,19 @@ pub(super) fn claim_instance(
                 false
             }
             Ok(_) => true,
-            // Mutex d'une première instance lancée en administrateur :
-            // elle tourne, ce processus n'en est pas une autre.
+            // Mutex of a first instance launched as administrator:
+            // it is running, this process is not another one.
             Err(error) if error.code() == E_ACCESSDENIED => false,
             Err(error) => return Err(system(error)),
         }
     };
     let pipe = pipe_name(&key)?;
     if !first {
-        // Une première instance tourne : ce processus quitte même si elle
-        // ne répond pas, plutôt que d'ouvrir un second client sur les
-        // mêmes fichiers.
+        // A first instance is running: this process quits even if it
+        // does not answer, rather than opening a second client on the
+        // same files.
         if let Err(error) = forward(&pipe, link) {
-            tracing::warn!("lien non transmis à l'instance déjà lancée : {error}");
+            tracing::warn!("link not passed to the instance already running: {error}");
         }
         return Ok(Instance::Forwarded);
     }
@@ -120,46 +120,46 @@ pub(super) fn claim_instance(
     Ok(Instance::Primary)
 }
 
-/// Poignée du système, fermée à la fin.
+/// System handle, closed at the end.
 struct Owned(HANDLE);
 
-// SAFETY: une poignée de canal ou d'événement s'utilise depuis n'importe
-// quel fil ; seul le fil d'écoute s'en sert ensuite.
+// SAFETY: a pipe or event handle can be used from any
+// thread; only the listening thread uses it afterwards.
 unsafe impl Send for Owned {}
 
 impl Drop for Owned {
     fn drop(&mut self) {
-        // SAFETY: poignée ouverte par ce module, fermée une seule fois.
+        // SAFETY: handle opened by this module, closed only once.
         let _ = unsafe { CloseHandle(self.0) };
     }
 }
 
-/// Descripteur de sécurité alloué par le système, libéré à la fin.
+/// Security descriptor allocated by the system, freed at the end.
 struct Descriptor(PSECURITY_DESCRIPTOR);
 
 impl Drop for Descriptor {
     fn drop(&mut self) {
-        // SAFETY: descripteur alloué par
-        // `ConvertStringSecurityDescriptorToSecurityDescriptorW`, libéré une
-        // seule fois par `LocalFree`.
+        // SAFETY: descriptor allocated by
+        // `ConvertStringSecurityDescriptorToSecurityDescriptorW`, freed
+        // only once by `LocalFree`.
         let _ = unsafe { LocalFree(Some(HLOCAL(self.0.0))) };
     }
 }
 
-/// SID de l'utilisateur de ce processus, en texte (`S-1-5-…`).
+/// SID of this process's user, as text (`S-1-5-…`).
 fn user_sid() -> Result<String, UrlError> {
     let mut token = HANDLE::default();
-    // SAFETY: jeton de ce processus, ouvert en lecture puis fermé.
+    // SAFETY: this process's token, opened for reading then closed.
     unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) }.map_err(system)?;
     let token = Owned(token);
     let mut length = 0u32;
-    // SAFETY: premier appel sans tampon, pour la taille ; l'erreur
-    // « tampon trop petit » est attendue.
+    // SAFETY: first call without a buffer, for the size; the
+    // "buffer too small" error is expected.
     let _ = unsafe { GetTokenInformation(token.0, TokenUser, None, 0, &mut length) };
-    // Tampon aligné sur 8 octets pour `TOKEN_USER`.
+    // Buffer aligned to 8 bytes for `TOKEN_USER`.
     let mut buffer = vec![0u64; usize::try_from(length).map_err(system)?.div_ceil(8)];
-    // SAFETY: tampon de `length` octets au moins, aligné, valide pendant
-    // l'appel.
+    // SAFETY: buffer of at least `length` bytes, aligned, valid during
+    // the call.
     unsafe {
         GetTokenInformation(
             token.0,
@@ -170,12 +170,12 @@ fn user_sid() -> Result<String, UrlError> {
         )
     }
     .map_err(system)?;
-    // SAFETY: le système a écrit un `TOKEN_USER` au début du tampon, dont
-    // le SID pointe dans ce même tampon, vivant pendant la conversion.
+    // SAFETY: the system wrote a `TOKEN_USER` at the start of the buffer, whose
+    // SID points into that same buffer, alive during the conversion.
     let sid = unsafe { (*buffer.as_ptr().cast::<TOKEN_USER>()).User.Sid };
     let mut text = PWSTR::null();
-    // SAFETY: SID valide ; la chaîne rendue est allouée par le système,
-    // copiée puis libérée par `LocalFree`.
+    // SAFETY: valid SID; the returned string is allocated by the system,
+    // copied then freed by `LocalFree`.
     unsafe {
         ConvertSidToStringSidW(sid, &mut text).map_err(system)?;
         let copied = text.to_string().map_err(system);
@@ -184,12 +184,12 @@ fn user_sid() -> Result<String, UrlError> {
     }
 }
 
-/// DACL protégée qui ne donne l'accès qu'à l'utilisateur de ce processus.
+/// Protected DACL that only grants access to this process's user.
 fn owner_only() -> Result<Descriptor, UrlError> {
     let sddl = HSTRING::from(format!("D:P(A;;GA;;;{})", user_sid()?));
     let mut descriptor = PSECURITY_DESCRIPTOR::default();
-    // SAFETY: chaîne SDDL terminée par zéro ; le descripteur rendu est
-    // libéré par `Descriptor`.
+    // SAFETY: zero-terminated SDDL string; the returned descriptor is
+    // freed by `Descriptor`.
     unsafe {
         ConvertStringSecurityDescriptorToSecurityDescriptorW(
             &sddl,
@@ -209,9 +209,9 @@ fn create_pipe(name: &HSTRING) -> Result<Owned, UrlError> {
         lpSecurityDescriptor: descriptor.0.0,
         bInheritHandle: false.into(),
     };
-    // SAFETY: création du canal en lecture seule, une instance, entrées
-    // et sorties asynchrones (pour borner l'attente d'un message) ; le nom
-    // et le descripteur vivent pendant l'appel.
+    // SAFETY: pipe created read-only, one instance, asynchronous inputs
+    // and outputs (to bound the wait for a message); the name
+    // and the descriptor live during the call.
     let handle = unsafe {
         CreateNamedPipeW(
             name,
@@ -225,40 +225,40 @@ fn create_pipe(name: &HSTRING) -> Result<Owned, UrlError> {
         )
     };
     if handle.is_invalid() {
-        // SAFETY: lecture de l'erreur de l'appel précédent, sur ce fil.
+        // SAFETY: reading the error of the previous call, on this thread.
         let error = unsafe { GetLastError() };
-        return Err(system(format!("canal des liens indisponible ({error:?})")));
+        return Err(system(format!("link pipe unavailable ({error:?})")));
     }
     Ok(Owned(handle))
 }
 
-/// Attend les secondes instances, une à la fois, et transmet ce qu'elles
-/// envoient.
+/// Waits for second instances, one at a time, and passes on what they
+/// send.
 fn serve(pipe: Owned, deliver: &impl Fn(Received)) {
-    // SAFETY: événement à réinitialisation manuelle, sans nom.
+    // SAFETY: manual-reset event, unnamed.
     let event = match unsafe { CreateEventW(None, true, false, None) } {
         Ok(event) => Owned(event),
         Err(error) => {
-            tracing::warn!("canal des liens : {error}");
+            tracing::warn!("link pipe: {error}");
             return;
         }
     };
     loop {
         match connect(&pipe, &event) {
             Ok(()) => {}
-            // Client venu et reparti avant l'attente : on recommence.
+            // Client came and went before the wait: start over.
             Err(error) if error.code() == ERROR_NO_DATA.to_hresult() => {
-                // SAFETY: remet le canal en attente d'un nouveau client.
+                // SAFETY: puts the pipe back to waiting for a new client.
                 let _ = unsafe { DisconnectNamedPipe(pipe.0) };
                 continue;
             }
             Err(error) => {
-                tracing::warn!("canal des liens arrêté : {error}");
+                tracing::warn!("link pipe stopped: {error}");
                 return;
             }
         }
         let message = read_message(&pipe, &event);
-        // SAFETY: fin de la connexion du client, le canal reste ouvert.
+        // SAFETY: end of the client's connection, the pipe stays open.
         let _ = unsafe { DisconnectNamedPipe(pipe.0) };
         deliver(if message.is_empty() {
             Received::Activate
@@ -268,15 +268,15 @@ fn serve(pipe: Owned, deliver: &impl Fn(Received)) {
     }
 }
 
-/// Attend un client. Un client arrivé entre la création et l'attente
-/// donne `ERROR_PIPE_CONNECTED`, qui vaut connexion.
+/// Waits for a client. A client that arrived between creation and the wait
+/// gives `ERROR_PIPE_CONNECTED`, which counts as a connection.
 fn connect(pipe: &Owned, event: &Owned) -> windows::core::Result<()> {
     let mut overlapped = OVERLAPPED {
         hEvent: event.0,
         ..Default::default()
     };
-    // SAFETY: `overlapped` vit jusqu'à la fin de l'opération : on attend
-    // son achèvement avant de quitter la fonction.
+    // SAFETY: `overlapped` lives until the end of the operation: we wait for
+    // its completion before leaving the function.
     unsafe {
         match ConnectNamedPipe(pipe.0, Some(&mut overlapped)) {
             Ok(()) => Ok(()),
@@ -291,8 +291,8 @@ fn connect(pipe: &Owned, event: &Owned) -> windows::core::Result<()> {
     }
 }
 
-/// Lit le message d'un client, `MAX_MESSAGE` octets au plus, en
-/// `READ_WAIT` au plus par lecture.
+/// Reads a client's message, `MAX_MESSAGE` bytes at most, in
+/// `READ_WAIT` at most per read.
 fn read_message(pipe: &Owned, event: &Owned) -> String {
     let mut message = Vec::with_capacity(MAX_MESSAGE);
     let mut buffer = [0u8; 512];
@@ -306,16 +306,16 @@ fn read_message(pipe: &Owned, event: &Owned) -> String {
     String::from_utf8_lossy(&message).into_owned()
 }
 
-/// Une lecture, bornée dans le temps ; `None` à la fin du message, en cas
-/// d'erreur ou d'attente dépassée (la lecture est alors annulée).
+/// A read, bounded in time; `None` at the end of the message, on
+/// error or on timeout (the read is then cancelled).
 fn read_some(pipe: &Owned, event: &Owned, buffer: &mut [u8]) -> Option<usize> {
     let mut overlapped = OVERLAPPED {
         hEvent: event.0,
         ..Default::default()
     };
     let mut read = 0u32;
-    // SAFETY: tampon et `overlapped` vivent jusqu'à la fin de l'opération :
-    // achevée, ou annulée puis attendue, avant de quitter la fonction.
+    // SAFETY: buffer and `overlapped` live until the end of the operation:
+    // completed, or cancelled then waited for, before leaving the function.
     unsafe {
         if let Err(error) = ReadFile(pipe.0, Some(buffer), None, Some(&mut overlapped))
             && error.code() != ERROR_IO_PENDING.to_hresult()
@@ -323,7 +323,7 @@ fn read_some(pipe: &Owned, event: &Owned, buffer: &mut [u8]) -> Option<usize> {
             return None;
         }
         if GetOverlappedResultEx(pipe.0, &overlapped, &mut read, READ_WAIT, false).is_err() {
-            // Attente dépassée (client muet) ou erreur : lecture annulée.
+            // Timeout (silent client) or error: read cancelled.
             let _ = CancelIoEx(pipe.0, Some(&overlapped));
             let _ = GetOverlappedResult(pipe.0, &overlapped, &mut read, true);
             return None;
@@ -333,15 +333,15 @@ fn read_some(pipe: &Owned, event: &Owned, buffer: &mut [u8]) -> Option<usize> {
     (read > 0).then_some(read)
 }
 
-/// Passe le lien (ou l'ordre de passer au premier plan) à la première
+/// Passes the link (or the order to come to the foreground) to the first
 /// instance.
 fn forward(name: &HSTRING, link: Option<&str>) -> Result<(), UrlError> {
-    // SAFETY: autorise la première instance, quelle qu'elle soit, à passer
-    // au premier plan : ce processus vient d'un geste de l'utilisateur.
+    // SAFETY: allows the first instance, whichever it is, to come to the
+    // foreground: this process comes from a user gesture.
     let _ = unsafe { AllowSetForegroundWindow(ASFW_ANY) };
     let deadline = Instant::now() + FORWARD_WAIT;
     let client = loop {
-        // SAFETY: ouverture du canal en écriture ; nom terminé par zéro.
+        // SAFETY: opening the pipe for writing; zero-terminated name.
         let opened = unsafe {
             CreateFileW(
                 name,
@@ -355,8 +355,8 @@ fn forward(name: &HSTRING, link: Option<&str>) -> Result<(), UrlError> {
         };
         match opened {
             Ok(handle) => break Owned(handle),
-            // Première instance en train de démarrer, ou occupée avec une
-            // autre seconde instance : on réessaie.
+            // First instance starting up, or busy with another
+            // second instance: try again.
             Err(_) if Instant::now() < deadline => std::thread::sleep(RETRY),
             Err(error) => return Err(system(error)),
         }
@@ -364,7 +364,7 @@ fn forward(name: &HSTRING, link: Option<&str>) -> Result<(), UrlError> {
     let bytes = link.unwrap_or_default().as_bytes();
     let bytes = &bytes[..bytes.len().min(MAX_MESSAGE)];
     let mut written = 0u32;
-    // SAFETY: poignée ouverte ci-dessus, fermée par `Owned` ; tampon valide
-    // pendant l'appel synchrone.
+    // SAFETY: handle opened above, closed by `Owned`; buffer valid
+    // during the synchronous call.
     unsafe { WriteFile(client.0, Some(bytes), Some(&mut written), None) }.map_err(system)
 }

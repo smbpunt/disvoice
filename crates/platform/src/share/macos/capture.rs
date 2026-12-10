@@ -1,16 +1,16 @@
-//! Capture de l'écran ou de la fenêtre choisie, par ScreenCaptureKit : NV12
-//! pleine plage (`420f`) avec le curseur, mise à l'échelle par le système
-//! (1080p au plus par défaut), au rythme demandé.
+//! Capture of the chosen screen or window, through ScreenCaptureKit: full-range
+//! NV12 (`420f`) with the cursor, scaled by the system
+//! (1080p at most by default), at the requested rate.
 //!
-//! Écran immobile : ScreenCaptureKit ne rend alors que des images « idle »
-//! sans contenu. La dernière image est redonnée une fois par seconde, pour
-//! qu'une image clé demandée par un spectateur qui arrive puisse partir
-//! ([`Pacer`], logique pure).
+//! Still screen: ScreenCaptureKit then only returns "idle" frames
+//! with no content. The last frame is given again once per second, so
+//! that a keyframe requested by an arriving viewer can go out
+//! ([`Pacer`], pure logic).
 //!
-//! Arrêt : lâcher la source arrête la capture ([`Running`]), puis lâche le
-//! flux. Le rappel est un objet retenu par le pont Swift de
-//! `screencapturekit` tant qu'un appel est en cours : rien de ce qu'il
-//! utilise n'est libéré sous lui.
+//! Stop: dropping the source stops the capture ([`Running`]), then drops the
+//! stream. The callback is an object retained by the `screencapturekit`
+//! Swift bridge while a call is in progress: nothing it
+//! uses is freed from under it.
 
 use std::ptr::NonNull;
 use std::sync::{Arc, Mutex};
@@ -28,32 +28,32 @@ use screencapturekit::stream::delegate_trait::StreamCallbacks;
 
 use super::{cf, pixels};
 
-/// Délai après lequel un écran immobile redonne sa dernière image.
+/// Delay after which a still screen gives its last frame again.
 const IDLE_REPEAT: Duration = Duration::from_secs(1);
 
-/// Images en attente dans ScreenCaptureKit (5 : valeur du prototype T20).
+/// Frames waiting in ScreenCaptureKit (5: value from the T20 prototype).
 const QUEUE_DEPTH: u32 = 5;
 
 /// `kCMTimeFlags_Valid`.
 const TIME_VALID: u32 = 1;
 
-/// Ce que l'utilisateur a choisi dans le sélecteur.
+/// What the user chose in the picker.
 pub(crate) struct Selection {
     pub(crate) filter: SCContentFilter,
     pub(crate) kind: ShareSource,
-    /// Taille de la source, en pixels.
+    /// Size of the source, in pixels.
     pub(crate) pixel_size: (u32, u32),
 }
 
-/// Flux démarré ; l'arrête quand il est lâché (bloque le temps de l'arrêt :
-/// la chaîne lâche ses sources hors des tâches Tokio).
+/// Started stream; stops it when dropped (blocks for the duration of the stop:
+/// the pipeline drops its sources outside Tokio tasks).
 pub(crate) struct Running(SCStream);
 
 impl Running {
-    /// Crée un flux sur la sélection et le démarre ; `outputs` y branche
-    /// ses rappels. Une erreur du système qui l'arrête ensuite (fenêtre
-    /// fermée, autorisation retirée, « Arrêter le partage » du système) est
-    /// journalisée, puis `stopped` est appelé (depuis un fil du système).
+    /// Creates a stream on the selection and starts it; `outputs` plugs
+    /// its callbacks into it. A system error that stops it afterwards (window
+    /// closed, permission withdrawn, the system's "Stop sharing") is
+    /// logged, then `stopped` is called (from a system thread).
     pub(crate) fn start(
         selection: &Selection,
         config: &SCStreamConfiguration,
@@ -62,7 +62,7 @@ impl Running {
         stopped: impl Fn() + Send + Sync + 'static,
     ) -> Result<Self, MediaError> {
         let callbacks = StreamCallbacks::new().on_error(move |error| {
-            tracing::warn!("capture {name} arrêtée par le système : {error}");
+            tracing::warn!("{name} capture stopped by the system: {error}");
             stopped();
         });
         let mut stream = SCStream::new_with_delegate(&selection.filter, config, callbacks)
@@ -78,20 +78,20 @@ impl Running {
 impl Drop for Running {
     fn drop(&mut self) {
         if let Err(error) = self.0.stop_capture() {
-            tracing::debug!("arrêt de la capture : {error}");
+            tracing::debug!("capture stop: {error}");
         }
     }
 }
 
-/// Erreur de ScreenCaptureKit.
+/// ScreenCaptureKit error.
 fn capture_error(context: &str, error: impl std::fmt::Display) -> MediaError {
     MediaError::Unavailable(format!("{context} : {error}"))
 }
 
-/// Taille des images : celle de la source ramenée dans `max_size` en gardant
-/// ses proportions, sans agrandir, chaque côté arrondi au pair inférieur
-/// (F121). La réduction se fait sur la taille brute : borner chaque côté
-/// d'abord déformerait une source plus grande que [`MAX_DIMENSION`].
+/// Size of the frames: that of the source brought within `max_size` while keeping
+/// its proportions, without enlarging, each side rounded down to even
+/// (F121). The reduction is done on the raw size: bounding each side
+/// first would distort a source larger than [`MAX_DIMENSION`].
 pub(crate) fn output_size(
     pixel_size: (u32, u32),
     max_size: FrameSize,
@@ -104,18 +104,18 @@ pub(crate) fn output_size(
     let (width, height) = if width <= max_width && height <= max_height {
         (width, height)
     } else if width * max_height >= height * max_width {
-        // La largeur est le côté le plus contraint.
+        // Width is the most constrained side.
         (max_width, height * max_width / width)
     } else {
         (width * max_height / height, max_height)
     };
-    // Bornés par `max_size`, donc par `MAX_DIMENSION` : la conversion tient.
+    // Bounded by `max_size`, hence by `MAX_DIMENSION`: the conversion fits.
     let even = |side: u64| (u32::try_from(side).unwrap_or(MAX_DIMENSION) & !1).max(2);
     FrameSize::new(even(width), even(height))
 }
 
-/// Intervalle minimal entre deux images : 1 / (rythme + 1). Avec
-/// 1 / rythme, ScreenCaptureKit rend 29,2 images par seconde pour 30 (T20).
+/// Minimum interval between two frames: 1 / (rate + 1). With
+/// 1 / rate, ScreenCaptureKit returns 29.2 frames per second for 30 (T20).
 pub(crate) fn frame_interval(frame_rate: u32) -> CMTime {
     CMTime {
         value: 1,
@@ -125,47 +125,47 @@ pub(crate) fn frame_interval(frame_rate: u32) -> CMTime {
     }
 }
 
-/// Ce que ScreenCaptureKit dit d'un échantillon.
+/// What ScreenCaptureKit says about a sample.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Captured {
-    /// Une nouvelle image.
+    /// A new frame.
     New,
-    /// Rien n'a changé à l'écran.
+    /// Nothing changed on screen.
     Idle,
-    /// Autre état (image en cours, suspendue, arrêt) : rien à faire.
+    /// Other state (frame in progress, suspended, stop): nothing to do.
     Other,
 }
 
-/// Que faire d'un échantillon.
+/// What to do with a sample.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Action {
-    /// Lire la nouvelle image et la pousser.
+    /// Read the new frame and push it.
     Read,
-    /// Redonner la dernière image.
+    /// Give the last frame again.
     Repeat,
-    /// Rien.
+    /// Nothing.
     Skip,
 }
 
-/// Horloge et rythme d'une capture, logique pure : instants comptés depuis
-/// la première image, dernière image redonnée sur un écran immobile, arrêt
-/// quand la chaîne ne veut plus d'images.
+/// Clock and pacing of a capture, pure logic: instants counted from
+/// the first frame, last frame given again on a still screen, stop
+/// when the pipeline no longer wants frames.
 #[derive(Debug, Default)]
 pub(crate) struct Pacer {
-    /// Instant de la première image, en nanosecondes de l'horloge du flux.
+    /// Instant of the first frame, in nanoseconds of the stream clock.
     first: Option<i128>,
     last_pushed: Option<Duration>,
     closed: bool,
 }
 
 impl Pacer {
-    /// Instant d'un échantillon depuis la première image.
+    /// Instant of a sample since the first frame.
     pub(crate) fn elapsed(&mut self, nanos: i128) -> Duration {
         let first = *self.first.get_or_insert(nanos);
         Duration::from_nanos(u64::try_from(nanos - first).unwrap_or(0))
     }
 
-    /// Que faire d'un échantillon arrivé à `timestamp`.
+    /// What to do with a sample that arrived at `timestamp`.
     pub(crate) fn action(&self, captured: Captured, timestamp: Duration) -> Action {
         match captured {
             _ if self.closed => Action::Skip,
@@ -181,14 +181,14 @@ impl Pacer {
         }
     }
 
-    /// Une image poussée à `timestamp` est devenue `delivery`.
+    /// A frame pushed at `timestamp` became `delivery`.
     pub(crate) fn pushed(&mut self, timestamp: Duration, delivery: Delivery) {
         self.last_pushed = Some(timestamp);
         self.closed = delivery == Delivery::Closed;
     }
 }
 
-/// Source d'écran ScreenCaptureKit.
+/// ScreenCaptureKit screen source.
 pub(crate) struct MacScreen {
     selection: Arc<Selection>,
     stream: Option<Running>,
@@ -209,7 +209,7 @@ impl ScreenSource for MacScreen {
     }
 
     fn start(&mut self, request: CaptureRequest, sink: FrameSink) -> Result<(), MediaError> {
-        // Un second départ arrête d'abord le premier flux.
+        // A second start first stops the first stream.
         self.stream = None;
         let size = output_size(self.selection.pixel_size, request.max_size)?;
         let config = SCStreamConfiguration::new()
@@ -221,7 +221,7 @@ impl ScreenSource for MacScreen {
             .with_minimum_frame_interval(&frame_interval(request.frame_rate))
             .with_preserves_aspect_ratio(true)
             .map_err(|error| capture_error("configuration", error))?;
-        // Flux arrêté par le système : le partage s'arrête et l'annonce.
+        // Stream stopped by the system: the share stops and announces it.
         let ended = sink.clone();
         let state = Mutex::new(VideoState {
             sink,
@@ -234,7 +234,7 @@ impl ScreenSource for MacScreen {
                 .add_output_handler(handler, SCStreamOutputType::Screen)
                 .map(drop)
         };
-        let running = Running::start(&self.selection, &config, "de l'image", outputs, move || {
+        let running = Running::start(&self.selection, &config, "image", outputs, move || {
             ended.end();
         })?;
         self.stream = Some(running);
@@ -242,15 +242,15 @@ impl ScreenSource for MacScreen {
     }
 }
 
-/// Dernière image capturée, gardée retenue (pas de copie à chaque image).
+/// Last captured frame, kept retained (no copy on each frame).
 struct LastImage(CFRetained<CVPixelBuffer>);
 
-// SAFETY: un `CVPixelBuffer` est un objet CF à compteur atomique ; il n'est
-// lu (verrouillé en lecture) que sous le verrou de `VideoState`.
+// SAFETY: a `CVPixelBuffer` is a CF object with an atomic counter; it is
+// only read (locked for reading) under the `VideoState` lock.
 unsafe impl Send for LastImage {}
 
-/// État du rappel vidéo (appelé sur une file série du système, pas en
-/// temps réel : le verrou n'est jamais disputé).
+/// State of the video callback (called on a serial system queue, not in
+/// real time: the lock is never contended).
 struct VideoState {
     sink: FrameSink,
     pacer: Pacer,
@@ -284,15 +284,15 @@ fn on_frame(state: &Mutex<VideoState>, sample: &CMSampleBuffer) {
             let delivery = state.sink.push(frame);
             state.pacer.pushed(timestamp, delivery);
         }
-        Err(error) => tracing::debug!("image capturée illisible : {error}"),
+        Err(error) => tracing::debug!("unreadable captured frame: {error}"),
     }
 }
 
-/// Retient l'image d'un échantillon.
+/// Retains a sample's frame.
 fn retain_image(sample: &CMSampleBuffer) -> Option<LastImage> {
     let image = NonNull::new(sample.image_buffer_ptr_borrowed().cast::<CVPixelBuffer>())?;
-    // SAFETY: tampon prêté (+0) par l'échantillon, vivant pendant l'appel ;
-    // retenu ici (+1), relâché par `CFRetained`.
+    // SAFETY: buffer lent (+0) by the sample, alive during the call;
+    // retained here (+1), released by `CFRetained`.
     Some(LastImage(unsafe { CFRetained::retain(image) }))
 }
 
@@ -306,7 +306,7 @@ mod tests {
         let start = pacer.elapsed(5_000_000_000);
         assert_eq!(start, Duration::ZERO);
         assert_eq!(pacer.elapsed(5_500_000_000), Duration::from_millis(500));
-        // Rien à redonner avant la première image.
+        // Nothing to give again before the first frame.
         assert_eq!(
             pacer.action(Captured::Idle, Duration::from_secs(9)),
             Action::Skip
@@ -318,7 +318,7 @@ mod tests {
         let later = Duration::from_secs(5);
         assert_eq!(pacer.action(Captured::Idle, later), Action::Repeat);
         assert_eq!(pacer.action(Captured::Other, later), Action::Skip);
-        // Une image perdue (encodeur en retard) n'arrête rien.
+        // A lost frame (encoder behind) stops nothing.
         pacer.pushed(later, Delivery::Dropped);
         assert_eq!(pacer.action(Captured::New, later), Action::Read);
     }
@@ -337,16 +337,16 @@ mod tests {
     #[test]
     fn the_source_is_scaled_down_never_up() {
         let cases = [
-            // Écran 5K et Pro Display XDR : 16/9 exact, plus grands que 4096.
+            // 5K screen and Pro Display XDR: exact 16/9, larger than 4096.
             ((5120, 2880), (1920, 1080)),
             ((6016, 3384), (1920, 1080)),
-            // Retina de 16 pouces : la hauteur décide.
+            // 16-inch Retina: the height decides.
             ((3456, 2234), (1670, 1080)),
-            // Fenêtres très étroites, très hautes.
+            // Very narrow, very tall windows.
             ((100, 3000), (36, 1080)),
             ((3, 3000), (2, 1080)),
             ((9000, 9000), (1080, 1080)),
-            // Plus petit que la limite : gardé, ramené au pair.
+            // Smaller than the limit: kept, brought down to even.
             ((1281, 721), (1280, 720)),
             ((1, 1), (2, 2)),
         ];

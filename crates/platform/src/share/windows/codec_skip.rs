@@ -1,24 +1,24 @@
-//! Règle de saut des tests de codec (fonction pure, tests seulement) :
-//! une machine sans encodeur H.264 logiciel (Windows Server sans Media
-//! Foundation, édition N) saute ces tests, sauf en CI où un saut est un
-//! échec, à moins que le job ne l'autorise explicitement.
+//! Rule for skipping codec tests (pure function, tests only):
+//! a machine without a software H.264 encoder (Windows Server without Media
+//! Foundation, N edition) skips these tests, except on CI where a skip is a
+//! failure, unless the job explicitly allows it.
 
-/// Variable posée par les services de CI (GitHub Actions compris).
+/// Variable set by CI services (GitHub Actions included).
 pub(super) const CI_VARIABLE: &str = "CI";
 
-/// Variable qu'un job de CI pose pour autoriser le saut.
+/// Variable that a CI job sets to allow the skip.
 pub(super) const ALLOW_VARIABLE: &str = "DISVOICE_ALLOW_CODEC_SKIP";
 
-/// Que faire quand le codec manque.
+/// What to do when the codec is missing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum SkipVerdict {
-    /// Sauter le test en le disant dans la sortie.
+    /// Skip the test, saying so in the output.
     Skip,
-    /// Faire échouer le test.
+    /// Fail the test.
     Fail,
 }
 
-/// Verdict selon la machine : en CI (`on_ci`), échec sauf autorisation.
+/// Verdict depending on the machine: on CI (`on_ci`), failure unless allowed.
 pub(super) fn skip_verdict(on_ci: bool, allowed: bool) -> SkipVerdict {
     if on_ci && !allowed {
         SkipVerdict::Fail
@@ -27,7 +27,7 @@ pub(super) fn skip_verdict(on_ci: bool, allowed: bool) -> SkipVerdict {
     }
 }
 
-/// Une variable d'environnement posée et ni vide ni `false` ni `0`.
+/// An environment variable that is set and neither empty nor `false` nor `0`.
 pub(super) fn is_set(value: Option<&str>) -> bool {
     value.is_some_and(|value| !matches!(value.trim(), "" | "0" | "false"))
 }

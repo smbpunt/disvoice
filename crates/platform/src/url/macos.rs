@@ -1,7 +1,7 @@
-//! Liens sous macOS : le schéma est déclaré par `Info.plist`
-//! (`CFBundleURLTypes`) et inscrit par LaunchServices à l'installation de
-//! l'application ; le système garde une seule instance de l'application et
-//! lui remet les liens (GPUI : `on_open_urls`). Rien à faire au lancement.
+//! Links on macOS: the scheme is declared by `Info.plist`
+//! (`CFBundleURLTypes`) and registered by LaunchServices when the
+//! application is installed; the system keeps a single instance of the application and
+//! hands it the links (GPUI: `on_open_urls`). Nothing to do at launch.
 
 use std::path::Path;
 

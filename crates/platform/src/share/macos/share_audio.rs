@@ -1,23 +1,23 @@
-//! Son du partage (F122), par ScreenCaptureKit : son de l'écran sans celui
-//! de Disvoice (`excludesCurrentProcessAudio`), ou son de la seule
-//! application de la fenêtre choisie (filtre du sélecteur). Stéréo 48 kHz
-//! en `f32`, écrit dans le [`ShareAudioSink`].
+//! Share sound (F122), through ScreenCaptureKit: the screen's sound without
+//! Disvoice's (`excludesCurrentProcessAudio`), or the sound of only the
+//! application of the chosen window (picker filter). 48 kHz stereo
+//! as `f32`, written into the [`ShareAudioSink`].
 //!
-//! Un flux à part, sur la même sélection que l'image : le son démarre et
-//! s'arrête indépendamment de l'image, comme le veulent les traits. Son
-//! image (minuscule, deux par seconde) est ignorée.
+//! A separate stream, on the same selection as the image: the sound starts and
+//! stops independently of the image, as the traits require. Its
+//! image (tiny, two per second) is ignored.
 //!
-//! Notre rappel n'alloue pas et ne prend aucun verrou : liste de tampons sur
-//! la pile, accès exclusif sans attente ([`Exclusive`]), tampon de
-//! conversion fixe. Avant de l'appeler, `screencapturekit` prend un
-//! `RwLock` en lecture et alloue (copie de la liste des rappels) : c'est
-//! acceptable parce que ce rappel arrive sur une file dispatch du système,
-//! pas sur un fil audio temps réel. Le temps réel est du côté de la lecture,
-//! dans le [`ShareAudioSink`].
+//! Our callback does not allocate and takes no lock: buffer list on
+//! the stack, exclusive access without waiting ([`Exclusive`]), fixed
+//! conversion buffer. Before calling it, `screencapturekit` takes an
+//! `RwLock` for reading and allocates (copy of the callback list): this is
+//! acceptable because this callback arrives on a system dispatch queue,
+//! not on a real-time audio thread. Real time is on the playback side,
+//! in the [`ShareAudioSink`].
 //!
-//! Format : le flux demande du stéréo 48 kHz en `f32`. Un autre format
-//! (qu'on ne connaît qu'au premier échantillon, donc pas au démarrage) est
-//! journalisé une fois et ignoré : le partage continue sans son.
+//! Format: the stream asks for 48 kHz stereo as `f32`. Any other format
+//! (known only at the first sample, hence not at startup) is
+//! logged once and ignored: the share continues without sound.
 
 use std::ffi::c_void;
 use std::ptr::NonNull;
@@ -36,17 +36,17 @@ use super::capture::{self, Running, Selection};
 use super::exclusive::Exclusive;
 use super::stereo::{self, Format};
 
-/// Images stéréo converties par passe (tampon sur la pile).
+/// Stereo frames converted per pass (buffer on the stack).
 const CHUNK_FRAMES: usize = 512;
 
-/// Taille de l'image du flux du son, qui n'est pas lue.
+/// Frame size of the sound stream, which is not read.
 const IGNORED_SIDE: u32 = 64;
 
-/// Rythme demandé pour l'image du flux du son, qui n'est pas lue : le plus
-/// bas ; [`capture::frame_interval`] en laisse passer deux par seconde.
+/// Rate requested for the sound stream's frame, which is not read: the
+/// lowest; [`capture::frame_interval`] lets two per second through.
 const IGNORED_RATE: u32 = 1;
 
-/// Source du son du partage. Lâcher la source arrête son flux.
+/// Share sound source. Dropping the source stops its stream.
 pub(crate) struct MacShareAudio {
     selection: Arc<Selection>,
     stream: Option<Running>,
@@ -63,7 +63,7 @@ impl MacShareAudio {
 
 impl ShareAudioSource for MacShareAudio {
     fn start(&mut self, sink: ShareAudioSink) -> Result<(), MediaError> {
-        // Un seul flux à la fois : l'ancien s'arrête avant le nouveau.
+        // One stream at a time: the old one stops before the new one.
         self.stream = None;
         let config = SCStreamConfiguration::new()
             .with_width(IGNORED_SIDE)
@@ -85,20 +85,20 @@ impl ShareAudioSource for MacShareAudio {
                 },
                 SCStreamOutputType::Audio,
             )?;
-            // Sans sortie image, ScreenCaptureKit se plaint à chaque image.
+            // Without an image output, ScreenCaptureKit complains on every frame.
             stream.add_output_handler(|_: CMSampleBuffer, _| {}, SCStreamOutputType::Screen)?;
             Ok(())
         };
-        // L'arrêt de la source se dit par le flux de l'image.
-        let running = Running::start(&self.selection, &config, "du son", outputs, || {})?;
+        // The source's stop is signalled through the image stream.
+        let running = Running::start(&self.selection, &config, "sound", outputs, || {})?;
         self.stream = Some(running);
         Ok(())
     }
 }
 
-/// Liste de tampons sur la pile, assez grande pour [`stereo::MAX_CHANNELS`]
-/// canaux séparés (`AudioBufferList` déclare un seul tampon, les suivants
-/// sont à la suite en mémoire).
+/// Buffer list on the stack, large enough for [`stereo::MAX_CHANNELS`]
+/// separate channels (`AudioBufferList` declares a single buffer, the following
+/// ones come after it in memory).
 #[repr(C)]
 struct BufferList {
     list: AudioBufferList,
@@ -121,19 +121,19 @@ impl BufferList {
         }
     }
 
-    /// Remplit la liste avec les tampons de l'échantillon ; rend le bloc
-    /// qui porte les données (retenu), à garder tant qu'on les lit.
+    /// Fills the list with the sample's buffers; returns the block
+    /// that carries the data (retained), to keep while they are read.
     fn fill(&mut self, sample: &RawSampleBuffer) -> Option<CFRetained<CMBlockBuffer>> {
-        // Pointeur tiré de toute la structure, pas du seul premier champ :
-        // CoreMedia écrit aussi dans `more`.
+        // Pointer taken from the whole structure, not just the first field:
+        // CoreMedia also writes into `more`.
         let list = std::ptr::from_mut(self).cast::<AudioBufferList>();
         let mut block: *mut CMBlockBuffer = std::ptr::null_mut();
-        // SAFETY: `list` pointe sur `size_of::<Self>()` octets inscriptibles,
-        // sur la pile, disposés comme une `AudioBufferList` de
-        // `MAX_CHANNELS` tampons (`repr(C)`) ; `block` reçoit un bloc
-        // retenu (+1). Les deux `None` désignent l'allocateur par défaut,
-        // dont CoreMedia ne se sert que s'il doit rendre contiguës des
-        // données qui ne le sont pas ; sinon il retient le bloc existant.
+        // SAFETY: `list` points to `size_of::<Self>()` writable bytes,
+        // on the stack, laid out like an `AudioBufferList` of
+        // `MAX_CHANNELS` buffers (`repr(C)`); `block` receives a
+        // retained block (+1). The two `None`s designate the default allocator,
+        // which CoreMedia only uses if it must make contiguous
+        // data that is not; otherwise it retains the existing block.
         let status = unsafe {
             sample.audio_buffer_list_with_retained_block_buffer(
                 std::ptr::null_mut(),
@@ -145,26 +145,26 @@ impl BufferList {
                 &mut block,
             )
         };
-        // SAFETY: bloc rendu retenu (+1) par l'appel ci-dessus, relâché par
-        // `CFRetained` (sans allocation : l'échantillon le retient aussi).
+        // SAFETY: block returned retained (+1) by the call above, released by
+        // `CFRetained` (without allocation: the sample retains it too).
         let block = NonNull::new(block).map(|block| unsafe { CFRetained::from_raw(block) });
         block.filter(|_| status == 0)
     }
 }
 
-/// Ce que le rappel du son possède.
+/// What the sound callback owns.
 struct Writer {
     sink: ShareAudioSink,
     scratch: [f32; CHUNK_FRAMES * 2],
-    /// Un format refusé a déjà été journalisé.
+    /// A refused format has already been logged.
     refused: bool,
 }
 
 impl Writer {
-    /// Copie un échantillon de son dans le tampon du partage.
+    /// Copies a sound sample into the share buffer.
     fn write(&mut self, sample: &CMSampleBuffer) {
         let raw = sample.as_ptr().cast::<RawSampleBuffer>();
-        // SAFETY: l'échantillon est retenu par `sample` pendant tout l'appel.
+        // SAFETY: the sample is retained by `sample` for the whole call.
         let Some(raw) = (unsafe { raw.as_ref() }) else {
             return;
         };
@@ -173,14 +173,14 @@ impl Writer {
         };
         let Some(layout) = stereo::layout(format) else {
             if !self.refused {
-                // Une seule fois : le partage continue sans son (F122).
+                // Only once: the share continues without sound (F122).
                 self.refused = true;
-                tracing::warn!("son du partage ignoré, format non pris en charge : {format:?}");
+                tracing::warn!("share sound ignored, unsupported format: {format:?}");
             }
             return;
         };
         let mut list = BufferList::empty();
-        // Gardé jusqu'à la fin : les tampons de `list` pointent dedans.
+        // Kept until the end: the buffers of `list` point into it.
         let Some(_block) = list.fill(raw) else {
             return;
         };
@@ -203,14 +203,14 @@ impl Writer {
     }
 }
 
-/// Format du son d'un échantillon ; `None` s'il n'en décrit pas.
+/// Sound format of a sample; `None` if it describes none.
 fn format_of(sample: &RawSampleBuffer) -> Option<Format> {
-    // SAFETY: lecture sur un échantillon vivant ; la description rendue est
-    // retenue (compteur atomique, sans allocation).
+    // SAFETY: read on a live sample; the returned description is
+    // retained (atomic counter, no allocation).
     let format = unsafe { sample.format_description() }?;
-    // SAFETY: description vivante (retenue ci-dessus) ; le pointeur rendu est
-    // nul (pas du son) ou valide tant que `format` vit, ici toute la
-    // fonction.
+    // SAFETY: live description (retained above); the returned pointer is
+    // null (not sound) or valid as long as `format` lives, here the whole
+    // function.
     let description =
         unsafe { CMAudioFormatDescriptionGetStreamBasicDescription(&format).as_ref() }?;
     Some(Format {
@@ -222,7 +222,7 @@ fn format_of(sample: &RawSampleBuffer) -> Option<Format> {
     })
 }
 
-/// Échantillons `f32` d'un tampon ; vide s'il est nul ou mal aligné.
+/// `f32` samples of a buffer; empty if it is null or misaligned.
 fn samples(buffer: &AudioBuffer) -> &[f32] {
     let data = buffer.mData.cast::<f32>().cast_const();
     let aligned = !data.is_null() && data.cast::<c_void>().align_offset(align_of::<f32>()) == 0;
@@ -230,7 +230,7 @@ fn samples(buffer: &AudioBuffer) -> &[f32] {
         return &[];
     }
     let len = buffer.mDataByteSize as usize / size_of::<f32>();
-    // SAFETY: `mData` pointe sur `mDataByteSize` octets du bloc retenu par
-    // l'appelant pendant toute la durée d'utilisation, alignés pour `f32`.
+    // SAFETY: `mData` points to `mDataByteSize` bytes of the block retained by
+    // the caller for the whole duration of use, aligned for `f32`.
     unsafe { std::slice::from_raw_parts(data, len) }
 }

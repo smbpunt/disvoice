@@ -1,18 +1,18 @@
-//! Lien `disvoice://` (F105) : inscription du schéma auprès du système,
-//! instance unique du client, et liens reçus d'une seconde instance.
+//! `disvoice://` link (F105): registering the scheme with the system,
+//! single client instance, and links received from a second instance.
 //!
-//! Le texte d'un lien est transmis tel quel : son analyse et sa validation
-//! sont faites par `disvoice-client-core`, jamais ici.
+//! The text of a link is passed on as is: its parsing and validation
+//! are done by `disvoice-client-core`, never here.
 //!
-//! - macOS : le schéma est déclaré dans `Info.plist` (`CFBundleURLTypes`),
-//!   le système garde une seule instance et remet les liens à GPUI
-//!   (`on_open_urls`). Rien à faire au lancement.
-//! - Windows : GPUI ne transmet pas les liens. Le client s'inscrit sous
-//!   `HKCU\Software\Classes\disvoice` à chaque lancement ; Windows lance
-//!   `disvoice.exe -- "<lien>"`, et cette seconde instance passe le lien à
-//!   la première (mutex nommé, puis canal nommé) avant de quitter. Une
-//!   instance par dossier de données ([`instance_key`]).
-//! - Autres systèmes : indisponible ; un lien collé reste accepté (F106).
+//! - macOS: the scheme is declared in `Info.plist` (`CFBundleURLTypes`),
+//!   the system keeps a single instance and hands the links to GPUI
+//!   (`on_open_urls`). Nothing to do at launch.
+//! - Windows: GPUI does not pass links on. The client registers under
+//!   `HKCU\Software\Classes\disvoice` at each launch; Windows runs
+//!   `disvoice.exe -- "<link>"`, and this second instance hands the link to
+//!   the first (named mutex, then named pipe) before quitting. One
+//!   instance per data folder ([`instance_key`]).
+//! - Other systems: unavailable; a pasted link is still accepted (F106).
 
 use std::path::Path;
 
@@ -22,46 +22,46 @@ mod unavailable;
 #[cfg(windows)]
 mod windows;
 
-/// Taille maximale d'un message reçu d'une autre instance, en octets.
-/// Au-delà de la longueur d'un lien : un message plus long arrive tronqué
-/// à cette taille et sera refusé comme trop long par le client.
+/// Maximum size of a message received from another instance, in bytes.
+/// Beyond the length of a link: a longer message arrives truncated
+/// to this size and will be refused as too long by the client.
 pub const MAX_MESSAGE: usize = 2048;
 
-/// Lien ou fonction indisponible sur ce système.
+/// Link or function unavailable on this system.
 #[derive(Debug, thiserror::Error)]
 pub enum UrlError {
-    /// Pas de schéma d'URL ni d'instance unique sur ce système.
-    #[error("liens disvoice:// non pris en charge sur ce système")]
+    /// No URL scheme or single instance on this system.
+    #[error("disvoice:// links not supported on this system")]
     Unavailable,
-    /// Appel au système refusé.
-    #[error("liens disvoice:// : {0}")]
+    /// System call refused.
+    #[error("disvoice:// links: {0}")]
     System(String),
 }
 
-/// Rôle de ce processus.
+/// Role of this process.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Instance {
-    /// Première instance : elle affiche l'interface et reçoit les liens
-    /// des suivantes.
+    /// First instance: it shows the interface and receives the links
+    /// of the following ones.
     Primary,
-    /// Une instance tourne déjà et a reçu le lien (ou l'ordre de passer au
-    /// premier plan) : ce processus doit quitter.
+    /// An instance is already running and received the link (or the order to come to the
+    /// foreground): this process must quit.
     Forwarded,
 }
 
-/// Ce qu'une autre instance transmet.
+/// What another instance passes on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Received {
-    /// Texte d'un lien, non vérifié.
+    /// Text of a link, unverified.
     Link(String),
-    /// Lancement sans lien : passer au premier plan.
+    /// Launch without a link: come to the foreground.
     Activate,
 }
 
-/// Clé d'une instance, tirée du chemin de son dossier de données (en
-/// UTF-16, comme Windows le donne) : 16 chiffres hexadécimaux, FNV-1a sur
-/// 64 bits, lettres ASCII mises en minuscules (chemins Windows insensibles
-/// à la casse). Deux dossiers distincts donnent deux instances.
+/// Key of an instance, derived from the path of its data folder (in
+/// UTF-16, as Windows gives it): 16 hexadecimal digits, 64-bit FNV-1a,
+/// ASCII letters lowercased (Windows paths are case-insensitive).
+/// Two distinct folders give two instances.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn instance_key(path: impl IntoIterator<Item = u16>) -> String {
     const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
@@ -79,8 +79,8 @@ pub(crate) fn instance_key(path: impl IntoIterator<Item = u16>) -> String {
     format!("{hash:016x}")
 }
 
-/// Inscrit le schéma `disvoice://` pour ce programme, si le système le
-/// demande au lancement (Windows).
+/// Registers the `disvoice://` scheme for this program, if the system
+/// requires it at launch (Windows).
 pub fn register_scheme() -> Result<(), UrlError> {
     #[cfg(target_os = "macos")]
     return macos::register_scheme();
@@ -90,10 +90,10 @@ pub fn register_scheme() -> Result<(), UrlError> {
     unavailable::register_scheme()
 }
 
-/// Prend la place de première instance pour ce dossier de données, ou
-/// passe `link` à celle qui tourne déjà. En première instance, `deliver`
-/// est appelé, depuis un autre fil, pour chaque lien reçu ensuite d'une
-/// seconde instance.
+/// Takes the first-instance role for this data folder, or
+/// passes `link` to the one already running. As first instance, `deliver`
+/// is called, from another thread, for each link received afterwards from a
+/// second instance.
 pub fn claim_instance(
     link: Option<&str>,
     data_dir: &Path,
@@ -115,7 +115,7 @@ mod tests {
         instance_key(path.encode_utf16())
     }
 
-    /// Un dossier, une instance : la clé suit le dossier, sans casse.
+    /// One folder, one instance: the key follows the folder, case-insensitively.
     #[test]
     fn the_instance_follows_the_data_directory() {
         let alice = key("C:\\Users\\Bob\\disvoice-alice");

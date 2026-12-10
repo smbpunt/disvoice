@@ -1,5 +1,5 @@
-//! Sortie NV12 du décodeur : choix du type proposé, et lecture d'un
-//! tampon décodé (pas des lignes, hauteur alignée) en [`VideoFrame`].
+//! NV12 output of the decoder: choice of the offered type, and reading of a
+//! decoded buffer (row stride, aligned height) into a [`VideoFrame`].
 
 use disvoice_client_core::media::{FrameSize, MediaError, VideoFrame};
 use windows::Win32::Media::MediaFoundation::{
@@ -12,31 +12,31 @@ use super::super::com::failed;
 use super::super::nv12::{contiguous_pitch, frame_from_buffer};
 use super::super::ticks::unpack;
 
-/// Disposition des tampons rendus par le décodeur. Un tampon à accès 2D
-/// (`IMF2DBuffer2`, le cas des décodeurs de Microsoft) donne son pas réel
-/// au verrou ; `stride` ne sert qu'aux tampons contigus.
+/// Layout of the buffers returned by the decoder. A 2D-access buffer
+/// (`IMF2DBuffer2`, the case of Microsoft's decoders) gives its real stride
+/// at lock time; `stride` only serves contiguous buffers.
 pub(super) struct OutputLayout {
-    /// Lignes du plan de luminance dans le tampon (alignées sur 16).
+    /// Rows of the luma plane in the buffer (aligned to 16).
     plane_height: usize,
-    /// Pas des lignes d'un tampon contigu.
+    /// Row stride of a contiguous buffer.
     stride: usize,
 }
 
 impl OutputLayout {
-    /// Choisit NV12 parmi les sorties proposées ; `size` est la taille
-    /// affichée (celle du SPS).
+    /// Picks NV12 among the offered outputs; `size` is the displayed
+    /// size (the SPS's).
     pub(super) fn negotiate(transform: &IMFTransform, size: FrameSize) -> Result<Self, MediaError> {
         for index in 0.. {
-            // SAFETY: parcours des types proposés par un MFT vivant, dans
-            // son fil ; le type retenu lui est rendu tel quel.
+            // SAFETY: walk through the types offered by a live MFT, in
+            // its thread; the chosen type is handed back to it as is.
             let proposed = unsafe { transform.GetOutputAvailableType(0, index) }
                 .map_err(failed("pas de sortie NV12 proposée par le décodeur"))?;
-            // SAFETY: lectures d'attributs d'un type vivant.
+            // SAFETY: reads of attributes of a live type.
             let subtype = unsafe { proposed.GetGUID(&MF_MT_SUBTYPE) }.ok();
             if subtype != Some(MFVideoFormat_NV12) {
                 continue;
             }
-            // SAFETY: idem, et réglage du type proposé.
+            // SAFETY: same, and setting of the offered type.
             unsafe {
                 transform
                     .SetOutputType(0, &proposed, 0)
@@ -54,42 +54,42 @@ impl OutputLayout {
         Err(MediaError::Codec("pas de sortie NV12".into()))
     }
 
-    /// Copie un tampon décodé, recadré à `size`.
+    /// Copies a decoded buffer, cropped to `size`.
     pub(super) fn read(
         &self,
         sample: &IMFSample,
         size: FrameSize,
     ) -> Result<VideoFrame, MediaError> {
-        // SAFETY: tampon d'un échantillon vivant rendu par le MFT.
+        // SAFETY: buffer of a live sample returned by the MFT.
         let buffer = unsafe { sample.GetBufferByIndex(0) }.map_err(failed("GetBufferByIndex"))?;
         if let Ok(buffer_2d) = buffer.cast::<IMF2DBuffer2>() {
             return self.read_2d(&buffer_2d, size);
         }
         let mut data = std::ptr::null_mut();
         let mut length = 0u32;
-        // SAFETY: verrou en lecture d'un tampon contigu ; la longueur
-        // courante est rendue par le verrou ; déverrouillé ensuite.
+        // SAFETY: read lock on a contiguous buffer; the current length
+        // is returned by the lock; unlocked afterwards.
         unsafe { buffer.Lock(&mut data, None, Some(&mut length)) }
             .map_err(failed("IMFMediaBuffer::Lock"))?;
         let pitch = self.stride;
         let frame = if data.is_null() {
             Err(MediaError::Codec("tampon décodé vide".into()))
         } else {
-            // SAFETY: `length` octets lisibles dans la mémoire verrouillée.
+            // SAFETY: `length` bytes readable in the locked memory.
             let bytes = unsafe { std::slice::from_raw_parts(data.cast_const(), length as usize) };
             self.copy(bytes, pitch, size)
         };
-        // SAFETY: équilibre le verrou réussi.
+        // SAFETY: balances the successful lock.
         let _ = unsafe { buffer.Unlock() };
         frame
     }
 
-    /// Lit un tampon à accès 2D (pas des lignes rendu par le verrou).
+    /// Reads a 2D-access buffer (row stride returned by the lock).
     fn read_2d(&self, buffer: &IMF2DBuffer2, size: FrameSize) -> Result<VideoFrame, MediaError> {
         let (mut scanline, mut start) = (std::ptr::null_mut(), std::ptr::null_mut());
         let (mut pitch, mut length) = (0i32, 0u32);
-        // SAFETY: verrou en lecture, qui rend aussi le début et la taille
-        // du tampon ; déverrouillé avant de rendre la main.
+        // SAFETY: read lock, which also returns the start and size
+        // of the buffer; unlocked before handing control back.
         unsafe {
             buffer.Lock2DSize(
                 MF2DBuffer_LockFlags_Read,
@@ -104,19 +104,19 @@ impl OutputLayout {
         let available = offset.and_then(|offset| (length as usize).checked_sub(offset));
         let frame = match (usize::try_from(pitch), available) {
             (Ok(pitch), Some(available)) if !scanline.is_null() => {
-                // SAFETY: `available` octets lisibles depuis `scanline`,
-                // dans la mémoire verrouillée.
+                // SAFETY: `available` bytes readable from `scanline`,
+                // in the locked memory.
                 let bytes = unsafe { std::slice::from_raw_parts(scanline.cast_const(), available) };
                 self.copy(bytes, pitch, size)
             }
             _ => Err(MediaError::Codec("tampon décodé à l'envers ou vide".into())),
         };
-        // SAFETY: équilibre le verrou réussi ; la tranche ne sert plus.
+        // SAFETY: balances the successful lock; the slice is no longer used.
         let _ = unsafe { buffer.Unlock2D() };
         frame
     }
 
-    /// Plans NV12 d'un tampon de pas `pitch` (bornes vérifiées par
+    /// NV12 planes of a buffer of stride `pitch` (bounds checked by
     /// [`frame_from_buffer`]).
     fn copy(&self, bytes: &[u8], pitch: usize, size: FrameSize) -> Result<VideoFrame, MediaError> {
         frame_from_buffer(bytes, pitch, self.plane_height, size)

@@ -1,23 +1,23 @@
-//! Touche de push-to-talk et raccourcis globaux sous Windows (F101, F145) :
-//! Raw Input avec `RIDEV_INPUTSINK`.
-//! Une fenêtre cachée, jamais affichée, reçoit une copie des saisies du
-//! clavier et de la souris même quand une autre application a le focus ;
-//! rien n'est avalé, le jeu au premier plan reçoit la touche. La fenêtre a
-//! son propre fil et sa propre pompe de messages.
+//! Push-to-talk key and global shortcuts on Windows (F101, F145):
+//! Raw Input with `RIDEV_INPUTSINK`.
+//! A hidden window, never shown, receives a copy of keyboard and mouse
+//! input even when another application has focus;
+//! nothing is swallowed, the foreground game receives the key. The window has
+//! its own thread and its own message pump.
 //!
-//! Raw Input ne garantit pas le relâchement : un jeu lancé en
-//! administrateur au premier plan ou le bureau sécurisé (Ctrl+Alt+Suppr)
-//! le retiennent. Un minuteur (4 fois par seconde, sans effet si rien
-//! n'est tenu) relit donc l'état réel des touches tenues
-//! (`GetAsyncKeyState`) et signale « relâché » si plus aucune n'est
-//! enfoncée : le micro ne reste jamais ouvert. Les modificateurs d'un
-//! raccourci se lisent de même, à l'appui de sa touche.
+//! Raw Input does not guarantee the release: a game launched as
+//! administrator in the foreground or the secure desktop (Ctrl+Alt+Del)
+//! hold it back. A timer (4 times per second, no effect if nothing
+//! is held) therefore reads the real state of the held keys again
+//! (`GetAsyncKeyState`) and signals "released" if none is
+//! pressed anymore: the microphone never stays open. A shortcut's
+//! modifiers are read the same way, when its key is pressed.
 //!
-//! Le périphérique (clavier, souris, ou les deux) n'est inscrit à Raw
-//! Input que pendant l'écoute, et retiré (`RIDEV_REMOVE`) ensuite : hors
-//! du vocal, rien n'est lu. L'inscription vaut pour tout le
-//! processus : une seule écoute à la fois (le client n'en crée qu'une, par
-//! `listener()`). Elle est faite sur le fil de la fenêtre, par message.
+//! The device (keyboard, mouse, or both) is registered with Raw
+//! Input only while listening, and removed (`RIDEV_REMOVE`) afterwards: outside
+//! voice, nothing is read. Registration applies to the whole
+//! process: a single listener at a time (the client only creates one, through
+//! `listener()`). It is done on the window's thread, by message.
 
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::thread;
@@ -44,39 +44,39 @@ mod watched;
 use target::{Seen, side_vk};
 use watched::{Watched, entries};
 
-/// Code virtuel factice de Raw Input (partie d'une séquence échappée).
+/// Dummy Raw Input virtual code (part of an escaped sequence).
 const VK_FAKE: u16 = 0xFF;
 
-/// Période de la relecture de l'état réel des touches, en millisecondes.
+/// Period of the real key state re-read, in milliseconds.
 const CHECK_PERIOD_MS: u32 = 250;
 
-/// Page d'usage Raw Input « pupitre générique » (clavier, souris).
+/// Raw Input usage page "generic desktop" (keyboard, mouse).
 const GENERIC_DESKTOP: u16 = 0x01;
 
-/// Identifiant du minuteur de relecture.
+/// Identifier of the re-read timer.
 const CHECK_TIMER: usize = 1;
 
-/// Message au fil de la fenêtre : inscrire le périphérique (`wparam` :
-/// usage Raw Input).
+/// Message to the window's thread: register the device (`wparam`:
+/// Raw Input usage).
 const WM_LISTEN: u32 = WM_APP + 1;
 
-/// Message au fil de la fenêtre : retirer le périphérique (`wparam` :
-/// usage Raw Input).
+/// Message to the window's thread: remove the device (`wparam`:
+/// Raw Input usage).
 const WM_STOP: u32 = WM_APP + 2;
 
-/// État partagé entre l'écoute et la fenêtre cachée.
+/// State shared between the listener and the hidden window.
 type Shared = Mutex<Option<Watched>>;
 
-/// Écoute globale de la touche et des raccourcis sous Windows.
+/// Global key and shortcut listening on Windows.
 pub(crate) struct WindowsInput {
     shared: Arc<Shared>,
-    /// Fenêtre cachée, pour l'arrêter (`HWND` n'est pas `Send`).
+    /// Hidden window, to stop it (`HWND` is not `Send`).
     window: isize,
 }
 
 impl WindowsInput {
-    /// Crée la fenêtre cachée et inscrit l'écoute Raw Input, dans un fil
-    /// dédié qui fait tourner sa pompe de messages.
+    /// Creates the hidden window and registers the Raw Input listener, in a dedicated
+    /// thread that runs its message pump.
     pub(crate) fn start() -> std::io::Result<Self> {
         let shared = Arc::new(Shared::default());
         let for_window = Arc::clone(&shared);
@@ -86,7 +86,7 @@ impl WindowsInput {
             .spawn(move || pump(for_window, &ready_tx))?;
         let window = ready_rx
             .recv()
-            .map_err(|_| std::io::Error::other("fil de l'écoute arrêté"))?
+            .map_err(|_| std::io::Error::other("listener thread stopped"))?
             .map_err(std::io::Error::other)?;
         Ok(Self { shared, window })
     }
@@ -95,10 +95,10 @@ impl WindowsInput {
         self.shared.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Message au fil de la fenêtre (inscription, retrait, fermeture).
+    /// Message to the window's thread (registration, removal, closing).
     fn post(&self, message: u32, wparam: usize) -> bool {
-        // SAFETY: fenêtre de ce processus ; poster un message est permis
-        // depuis n'importe quel fil.
+        // SAFETY: window of this process; posting a message is allowed
+        // from any thread.
         unsafe {
             PostMessageW(
                 Some(HWND(self.window as *mut _)),
@@ -150,13 +150,13 @@ impl InputListener for WindowsInput {
 impl Drop for WindowsInput {
     fn drop(&mut self) {
         self.unwatch();
-        // Sa fermeture arrête la pompe.
+        // Closing it stops the pump.
         self.post(WM_CLOSE, 0);
     }
 }
 
-/// Fil de la fenêtre cachée : création, puis pompe de messages jusqu'à la
-/// fermeture.
+/// Hidden window's thread: creation, then message pump until
+/// closing.
 fn pump(shared: Arc<Shared>, ready: &mpsc::Sender<Result<isize, String>>) {
     let window = match create_window(shared) {
         Ok(window) => window,
@@ -166,14 +166,14 @@ fn pump(shared: Arc<Shared>, ready: &mpsc::Sender<Result<isize, String>>) {
         }
     };
     if ready.send(Ok(window.0 as isize)).is_err() {
-        // SAFETY: fenêtre créée par ce fil.
+        // SAFETY: window created by this thread.
         let _ = unsafe { DestroyWindow(window) };
         return;
     }
     let mut message = MSG::default();
-    // SAFETY: pompe de messages du fil qui possède la fenêtre.
+    // SAFETY: message pump of the thread that owns the window.
     unsafe {
-        // -1 signale une erreur : la pompe s'arrête aussi.
+        // -1 signals an error: the pump stops too.
         while GetMessageW(&mut message, None, 0, 0).0 > 0 {
             let _ = TranslateMessage(&message);
             DispatchMessageW(&message);
@@ -183,10 +183,10 @@ fn pump(shared: Arc<Shared>, ready: &mpsc::Sender<Result<isize, String>>) {
 
 fn create_window(shared: Arc<Shared>) -> Result<HWND, String> {
     let class = w!("DisvoiceInput");
-    // SAFETY: classe et fenêtre créées sur ce fil, qui porte la pompe ;
-    // `window_proc` ne lit que l'état rangé dans la fenêtre. Si la classe
-    // existe déjà, `RegisterClassW` échoue sans conséquence et la fenêtre
-    // se crée avec elle.
+    // SAFETY: class and window created on this thread, which carries the pump;
+    // `window_proc` only reads the state stored in the window. If the class
+    // already exists, `RegisterClassW` fails harmlessly and the window
+    // is created with it.
     let window = unsafe {
         let instance = GetModuleHandleW(None).map_err(|error| error.to_string())?;
         let description = WNDCLASSW {
@@ -213,34 +213,34 @@ fn create_window(shared: Arc<Shared>) -> Result<HWND, String> {
         .map_err(|error| error.to_string())?
     };
     let state = Box::into_raw(Box::new(shared));
-    // SAFETY: la boîte est rangée dans la fenêtre et rendue par
-    // `WM_NCDESTROY`, dernier message de la fenêtre.
+    // SAFETY: the box is stored in the window and returned by
+    // `WM_NCDESTROY`, the window's last message.
     unsafe { SetWindowLongPtrW(window, GWLP_USERDATA, state as isize) };
     if let Err(error) = start_timer(window) {
-        // SAFETY: fenêtre créée par ce fil ; sa destruction rend la boîte.
+        // SAFETY: window created by this thread; its destruction returns the box.
         let _ = unsafe { DestroyWindow(window) };
         return Err(error);
     }
     Ok(window)
 }
 
-/// Lance la relecture périodique de l'état réel des touches.
+/// Starts the periodic re-read of the real key state.
 fn start_timer(window: HWND) -> Result<(), String> {
-    // SAFETY: minuteur de notre fenêtre, arrêté avec elle ; `WM_TIMER`
-    // arrive sur ce fil.
+    // SAFETY: timer of our window, stopped with it; `WM_TIMER`
+    // arrives on this thread.
     match unsafe { SetTimer(Some(window), CHECK_TIMER, CHECK_PERIOD_MS, None) } {
-        0 => Err("minuteur de l'écoute refusé".to_owned()),
+        0 => Err("listener timer refused".to_owned()),
         _ => Ok(()),
     }
 }
 
-/// Inscrit (`listen`) ou retire le clavier ou la souris de Raw Input, sur
-/// le fil de la fenêtre.
+/// Registers (`listen`) or removes the keyboard or mouse from Raw Input, on
+/// the window's thread.
 fn register(window: HWND, usage: u16, listen: bool) {
     let (flags, target) = if listen {
         (RIDEV_INPUTSINK, window)
     } else {
-        // Retrait : sans fenêtre cible, d'après la documentation.
+        // Removal: without a target window, according to the documentation.
         (RIDEV_REMOVE, HWND::default())
     };
     let device = RAWINPUTDEVICE {
@@ -249,21 +249,21 @@ fn register(window: HWND, usage: u16, listen: bool) {
         dwFlags: RAWINPUTDEVICE_FLAGS(flags.0),
         hwndTarget: target,
     };
-    // SAFETY: descripteur complet ; l'inscription vaut pour le processus
-    // (une seule écoute à la fois).
+    // SAFETY: complete descriptor; registration applies to the process
+    // (a single listener at a time).
     let result =
         unsafe { RegisterRawInputDevices(&[device], std::mem::size_of::<RAWINPUTDEVICE>() as u32) };
     if let Err(error) = result {
-        tracing::warn!("Raw Input (usage {usage}, écoute {listen}) : {error}");
+        tracing::warn!("Raw Input (usage {usage}, listen {listen}): {error}");
     }
 }
 
-/// Applique `action` à la touche suivie, s'il y en a une.
+/// Applies `action` to the followed key, if there is one.
 fn with_watched(window: HWND, action: impl FnOnce(&Watched)) {
-    // SAFETY: valeur rangée par `create_window`, valide jusqu'à
-    // `WM_NCDESTROY` ; lue sur le fil de la fenêtre.
+    // SAFETY: value stored by `create_window`, valid until
+    // `WM_NCDESTROY`; read on the window's thread.
     let state = unsafe { GetWindowLongPtrW(window, GWLP_USERDATA) } as *const Arc<Shared>;
-    // SAFETY: nul avant le rangement, sinon la boîte vivante.
+    // SAFETY: null before storing, otherwise the live box.
     if let Some(shared) = unsafe { state.as_ref() } {
         let watched = shared.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(watched) = watched.as_ref() {
@@ -272,7 +272,7 @@ fn with_watched(window: HWND, action: impl FnOnce(&Watched)) {
     }
 }
 
-/// Procédure de la fenêtre cachée.
+/// Hidden window's procedure.
 extern "system" fn window_proc(
     window: HWND,
     message: u32,
@@ -292,12 +292,12 @@ extern "system" fn window_proc(
             }
         }
         WM_DESTROY => {
-            // SAFETY: fin de la pompe de ce fil.
+            // SAFETY: end of this thread's pump.
             unsafe { PostQuitMessage(0) };
         }
         WM_NCDESTROY => {
-            // SAFETY: dernier message de la fenêtre : la boîte rangée par
-            // `create_window` est reprise une seule fois, puis effacée.
+            // SAFETY: window's last message: the box stored by
+            // `create_window` is taken back only once, then cleared.
             unsafe {
                 let state = SetWindowLongPtrW(window, GWLP_USERDATA, 0) as *mut Arc<Shared>;
                 if !state.is_null() {
@@ -307,17 +307,17 @@ extern "system" fn window_proc(
         }
         _ => {}
     }
-    // SAFETY: traitement par défaut (libère aussi les données Raw Input).
+    // SAFETY: default handling (also frees the Raw Input data).
     unsafe { DefWindowProcW(window, message, wparam, lparam) }
 }
 
-/// Lit une saisie Raw Input : touche du clavier, ou boutons de souris.
+/// Reads a Raw Input event: keyboard key, or mouse buttons.
 fn read_input(lparam: LPARAM) -> Option<Seen> {
     let mut raw = RAWINPUT::default();
     let mut size = std::mem::size_of::<RAWINPUT>() as u32;
-    // SAFETY: tampon de `size` octets ; une saisie du clavier ou de la
-    // souris tient dans un `RAWINPUT` (seules les données HID sont plus
-    // longues, et elles ne sont pas demandées).
+    // SAFETY: buffer of `size` bytes; a keyboard or mouse input
+    // fits in a `RAWINPUT` (only HID data is longer,
+    // and it is not requested).
     let read = unsafe {
         GetRawInputData(
             HRAWINPUT(lparam.0 as *mut _),
@@ -330,7 +330,7 @@ fn read_input(lparam: LPARAM) -> Option<Seen> {
     if read == u32::MAX || read == 0 {
         return None;
     }
-    // SAFETY: union lue selon `dwType`, rempli par le système.
+    // SAFETY: union read according to `dwType`, filled by the system.
     unsafe {
         if raw.header.dwType == RIM_TYPEKEYBOARD.0 {
             let keyboard = raw.data.keyboard;

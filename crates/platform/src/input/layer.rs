@@ -1,39 +1,39 @@
-//! Touche caractère sur la disposition active (F143) : quelles touches
-//! produisent le caractère choisi, et si Maj est alors exigée.
+//! Character key on the active layout (F143): which keys
+//! produce the chosen character, and whether Shift is then required.
 //!
-//! À la saisie, l'interface nomme une touche hors a–z par le caractère
-//! qu'elle produit avec les modificateurs tenus, et retire Maj de ceux-ci :
-//! Ctrl+Maj+1 en QWERTY arrive « Ctrl+! », Ctrl+Maj+& en AZERTY arrive
-//! « Ctrl+1 ». Pour que ce raccourci se déclenche avec exactement ce qui a
-//! été tapé, un caractère de la couche Maj exige Maj en plus. Données
-//! pures, testées sur tous les systèmes.
+//! On capture, the interface names a key outside a–z by the character
+//! it produces with the held modifiers, and removes Shift from them:
+//! Ctrl+Shift+1 on QWERTY arrives as "Ctrl+!", Ctrl+Shift+& on AZERTY arrives
+//! as "Ctrl+1". For this shortcut to fire with exactly what was
+//! typed, a character on the Shift layer requires Shift in addition. Pure
+//! data, tested on all systems.
 
 use disvoice_client_core::{ModifierKey, Modifiers};
 
-/// Caractères d'une touche sur la disposition active.
+/// Characters of a key on the active layout.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct KeyChars {
-    /// Code de la touche.
+    /// Key code.
     pub(crate) code: u16,
-    /// Caractère sans modificateur.
+    /// Character without modifier.
     pub(crate) base: Option<char>,
-    /// Caractère avec Maj seule.
+    /// Character with Shift alone.
     pub(crate) shifted: Option<char>,
 }
 
-/// Couche de la disposition qui porte le caractère d'une touche.
+/// Layer of the layout that carries a key's character.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Layer {
-    /// Sans modificateur (et toutes les touches nommées).
+    /// No modifier (and all named keys).
     Base,
-    /// Avec Maj.
+    /// With Shift.
     Shift,
 }
 
-/// Touches qui produisent `wanted`, avec leur couche : sans modificateur,
-/// puis avec Maj (une touche déjà retenue sans modificateur ne l'est pas
-/// une seconde fois). Vide si aucune.
+/// Keys that produce `wanted`, with their layer: no modifier,
+/// then with Shift (a key already kept without modifier is not kept
+/// a second time). Empty if none.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) fn find_char(layout: &[KeyChars], wanted: char) -> Vec<(u16, Layer)> {
     let base = layout
@@ -47,9 +47,9 @@ pub(crate) fn find_char(layout: &[KeyChars], wanted: char) -> Vec<(u16, Layer)> 
     base.chain(shifted).collect()
 }
 
-/// Code virtuel et couche d'après la réponse de `VkKeyScanW` de Windows :
-/// l'octet bas est le code, le bit 0 de l'octet haut dit « avec Maj ».
-/// Les autres bits (Ctrl, Alt : AltGr) restent aux modificateurs choisis.
+/// Virtual code and layer from the answer of Windows' `VkKeyScanW`:
+/// the low byte is the code, bit 0 of the high byte means "with Shift".
+/// The other bits (Ctrl, Alt: AltGr) stay with the chosen modifiers.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn split_vk_scan(scan: u16) -> (u16, Layer) {
     let layer = if scan & 0x0100 != 0 {
@@ -60,8 +60,8 @@ pub(crate) fn split_vk_scan(scan: u16) -> (u16, Layer) {
     (scan & 0xFF, layer)
 }
 
-/// Modificateurs exigés quand la touche est sur `layer` : Maj en plus pour
-/// la couche Maj. `None` (push-to-talk, modificateurs ignorés) reste
+/// Modifiers required when the key is on `layer`: Shift in addition for
+/// the Shift layer. `None` (push-to-talk, modifiers ignored) stays
 /// `None`.
 pub(crate) fn with_layer(required: Option<Modifiers>, layer: Layer) -> Option<Modifiers> {
     match (required, layer) {
@@ -85,8 +85,8 @@ mod tests {
         }
     }
 
-    /// Rangée des chiffres (code 18) et pavé numérique (code 83), « m »
-    /// (code 46), en QWERTY et en AZERTY.
+    /// Digit row (code 18) and numeric keypad (code 83), "m"
+    /// (code 46), in QWERTY and AZERTY.
     fn qwerty() -> Vec<KeyChars> {
         vec![key(18, '1', '!'), key(83, '1', '1'), key(46, 'm', 'M')]
     }
@@ -111,13 +111,13 @@ mod tests {
         assert_eq!(find_char(&azerty(), 'é'), []);
     }
 
-    /// F143, QWERTY : Ctrl+Maj+1 arrive « Ctrl+! » à la saisie ; il exige
-    /// Ctrl et Maj sur la touche 1, et Ctrl+1 seul ne le déclenche pas.
+    /// F143, QWERTY: Ctrl+Shift+1 arrives as "Ctrl+!" on capture; it requires
+    /// Ctrl and Shift on key 1, and Ctrl+1 alone does not trigger it.
     #[test]
     fn shift_and_a_digit_in_qwerty() {
         let ctrl = Some(Modifiers::from_keys([Control]));
         let [(code, layer)] = find_char(&qwerty(), '!')[..] else {
-            panic!("une touche");
+            panic!("one key");
         };
         assert_eq!(code, 18);
         assert_eq!(
@@ -126,36 +126,36 @@ mod tests {
         );
     }
 
-    /// F143, AZERTY : Ctrl+Maj+& arrive « Ctrl+1 » à la saisie ; sur la
-    /// touche &, il exige Ctrl et Maj ; Ctrl+& n'est pas ce raccourci.
+    /// F143, AZERTY: Ctrl+Shift+& arrives as "Ctrl+1" on capture; on
+    /// key &, it requires Ctrl and Shift; Ctrl+& is not this shortcut.
     #[test]
     fn shift_and_a_digit_in_azerty() {
         let ctrl = Some(Modifiers::from_keys([Control]));
         let found = find_char(&azerty(), '1');
-        let row = found.iter().find(|(code, _)| *code == 18).expect("rangée");
+        let row = found.iter().find(|(code, _)| *code == 18).expect("row");
         assert_eq!(
             with_layer(ctrl, row.1),
             Some(Modifiers::from_keys([Control, Shift]))
         );
-        // Ctrl+& : touche de la couche sans modificateur, Ctrl seul.
+        // Ctrl+&: key of the no-modifier layer, Ctrl alone.
         let [(_, layer)] = find_char(&azerty(), '&')[..] else {
-            panic!("une touche");
+            panic!("one key");
         };
         assert_eq!(with_layer(ctrl, layer), ctrl);
     }
 
-    /// Windows : `VkKeyScanW` dit si le caractère demande Maj. QWERTY,
-    /// « ! » : touche 1 (0x31) avec Maj ; AZERTY, « 1 » : touche 1 avec
-    /// Maj, « & » : touche 1 seule.
+    /// Windows: `VkKeyScanW` says whether the character needs Shift. QWERTY,
+    /// "!": key 1 (0x31) with Shift; AZERTY, "1": key 1 with
+    /// Shift, "&": key 1 alone.
     #[test]
     fn windows_tells_the_layer_of_a_character() {
         assert_eq!(split_vk_scan(0x0131), (0x31, Layer::Shift));
         assert_eq!(split_vk_scan(0x0031), (0x31, Layer::Base));
-        // AltGr (Ctrl+Alt) sans Maj : couche sans modificateur.
+        // AltGr (Ctrl+Alt) without Shift: no-modifier layer.
         assert_eq!(split_vk_scan(0x0630), (0x30, Layer::Base));
     }
 
-    /// Le push-to-talk ignore toujours les modificateurs (F100).
+    /// Push-to-talk always ignores modifiers (F100).
     #[test]
     fn the_push_to_talk_ignores_the_layer() {
         assert_eq!(with_layer(None, Layer::Shift), None);

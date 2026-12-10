@@ -1,12 +1,12 @@
-//! `screencapturekit` embarque un pont Swift. Les bibliothèques Swift du
-//! système y sont presque toutes liées par chemin absolu (`/usr/lib/swift/…`),
-//! sauf `libswift_Concurrency.dylib`, liée par `@rpath` : sans rpath vers
-//! `/usr/lib/swift`, l'exécutable s'arrête au chargement (« Library not
-//! loaded: @rpath/libswift_Concurrency.dylib », vérifié sur les tests de ce
-//! crate). Les `rustc-link-arg` d'un script de compilation ne valent que
-//! pour les cibles de son propre paquet : ce rappel sert aux tests de ce
-//! crate (macOS, feature `share` seulement). Le binaire du client doit poser
-//! le même rpath de son côté (T31).
+//! `screencapturekit` ships a Swift bridge. Nearly all of the system Swift
+//! libraries are linked to it by absolute path (`/usr/lib/swift/…`), except
+//! `libswift_Concurrency.dylib`, which is linked through `@rpath`: without an
+//! rpath to `/usr/lib/swift`, the executable stops at load time ("Library not
+//! loaded: @rpath/libswift_Concurrency.dylib", checked on this crate's
+//! tests). The `rustc-link-arg`s of a build script only apply to the targets
+//! of its own package: this reminder serves this crate's tests (macOS,
+//! `share` feature only). The client binary must set the same rpath on its
+//! side (T31).
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");

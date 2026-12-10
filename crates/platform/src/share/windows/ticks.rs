@@ -1,32 +1,32 @@
-//! Temps et tailles au format de Media Foundation (fonctions pures) :
-//! unités de 100 ns, paires de `u32` rangées dans un `u64`.
+//! Times and sizes in Media Foundation format (pure functions):
+//! 100 ns units, pairs of `u32` stored in a `u64`.
 
 use std::time::Duration;
 
-/// Unités de Media Foundation par seconde (100 ns).
+/// Media Foundation units per second (100 ns).
 const TICKS_PER_SECOND: u64 = 10_000_000;
 
-/// Deux `u32` dans un `u64` (taille, fréquence d'un type de média).
+/// Two `u32` in a `u64` (size, frame rate of a media type).
 pub(super) fn pack(high: u32, low: u32) -> u64 {
     u64::from(high) << 32 | u64::from(low)
 }
 
-/// Les deux `u32` d'un `u64` (partie haute, partie basse).
+/// The two `u32` of a `u64` (high part, low part).
 pub(super) fn unpack(packed: u64) -> (u32, u32) {
     ((packed >> 32) as u32, packed as u32)
 }
 
-/// Instant en unités de 100 ns.
+/// Instant in 100 ns units.
 pub(super) fn to_ticks(time: Duration) -> i64 {
     i64::try_from(time.as_nanos() / 100).unwrap_or(i64::MAX)
 }
 
-/// Instant depuis des unités de 100 ns (négatif : zéro).
+/// Instant from 100 ns units (negative: zero).
 pub(super) fn from_ticks(ticks: i64) -> Duration {
     Duration::from_nanos(u64::try_from(ticks).unwrap_or(0).saturating_mul(100))
 }
 
-/// Durée d'une image à `frame_rate` images par seconde, en 100 ns.
+/// Duration of a frame at `frame_rate` frames per second, in 100 ns.
 pub(super) fn frame_ticks(frame_rate: u32) -> i64 {
     (TICKS_PER_SECOND / u64::from(frame_rate.max(1))) as i64
 }
@@ -47,7 +47,7 @@ mod tests {
         assert_eq!(
             frame_ticks(0),
             10_000_000,
-            "cadence nulle : une par seconde"
+            "zero frame rate: one per second"
         );
     }
 }

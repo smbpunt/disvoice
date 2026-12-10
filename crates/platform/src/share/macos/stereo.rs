@@ -1,6 +1,6 @@
-//! Son du partage, en fonctions pures : format reçu de ScreenCaptureKit
-//! (flottants 32 bits, canaux séparés ou entrelacés) → stéréo entrelacé à
-//! 48 kHz, sans allocation (appelé depuis le rappel du son).
+//! Share sound, as pure functions: format received from ScreenCaptureKit
+//! (32-bit floats, separate or interleaved channels) → interleaved stereo at
+//! 48 kHz, without allocation (called from the sound callback).
 
 /// `lpcm`.
 const LINEAR_PCM: u32 = u32::from_be_bytes(*b"lpcm");
@@ -11,22 +11,22 @@ const FLAG_FLOAT: u32 = 1;
 /// `kAudioFormatFlagIsNonInterleaved`.
 const FLAG_NON_INTERLEAVED: u32 = 1 << 5;
 
-/// Fréquence demandée à ScreenCaptureKit et attendue par la chaîne.
+/// Rate requested from ScreenCaptureKit and expected by the pipeline.
 pub(crate) const SAMPLE_RATE: f64 = 48_000.0;
 
-/// Plus de canaux que cela : format refusé.
+/// More channels than this: format refused.
 pub(crate) const MAX_CHANNELS: u32 = 8;
 
-/// Disposition des échantillons reçus.
+/// Layout of the received samples.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Layout {
-    /// Un tampon par canal.
+    /// One buffer per channel.
     Planar { channels: u32 },
-    /// Un seul tampon, canaux entrelacés.
+    /// A single buffer, interleaved channels.
     Interleaved { channels: u32 },
 }
 
-/// Champs utiles de la description du format reçu.
+/// Useful fields of the received format description.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Format {
     pub(crate) sample_rate: f64,
@@ -36,8 +36,8 @@ pub(crate) struct Format {
     pub(crate) channels: u32,
 }
 
-/// Disposition d'un format accepté (PCM flottant 32 bits à 48 kHz, 1 à
-/// [`MAX_CHANNELS`] canaux) ; `None` pour tout autre format.
+/// Layout of an accepted format (32-bit float PCM at 48 kHz, 1 to
+/// [`MAX_CHANNELS`] channels); `None` for any other format.
 pub(crate) fn layout(format: Format) -> Option<Layout> {
     let accepted = format.format_id == LINEAR_PCM
         && format.flags & FLAG_FLOAT != 0
@@ -55,7 +55,7 @@ pub(crate) fn layout(format: Format) -> Option<Layout> {
     })
 }
 
-/// Nombre d'images (instants) lisibles dans `buffers` selon `layout`.
+/// Number of frames (instants) readable in `buffers` according to `layout`.
 pub(crate) fn frames(layout: Layout, buffers: &[&[f32]]) -> usize {
     match layout {
         Layout::Planar { .. } => buffers.iter().take(2).map(|b| b.len()).min().unwrap_or(0),
@@ -65,10 +65,10 @@ pub(crate) fn frames(layout: Layout, buffers: &[&[f32]]) -> usize {
     }
 }
 
-/// Écrit dans `out` (paires gauche, droite) les images de `buffers` à
-/// partir de `start` ; rend le nombre d'images écrites. Un son mono est
-/// copié sur les deux côtés ; au-delà de deux canaux, seuls les deux
-/// premiers sont gardés.
+/// Writes into `out` (left, right pairs) the frames of `buffers` from
+/// `start`; returns the number of frames written. Mono sound is
+/// copied to both sides; beyond two channels, only the first
+/// two are kept.
 pub(crate) fn fill_stereo(
     layout: Layout,
     buffers: &[&[f32]],
@@ -126,7 +126,7 @@ mod tests {
 
     #[test]
     fn only_float_pcm_at_48_khz_is_accepted() {
-        // Ce que rend ScreenCaptureKit : flottants, canaux séparés, compacts.
+        // What ScreenCaptureKit returns: floats, separate channels, packed.
         assert_eq!(
             layout(format(0x29, 2)),
             Some(Layout::Planar { channels: 2 })
@@ -135,7 +135,7 @@ mod tests {
             layout(format(FLAG_FLOAT, 1)),
             Some(Layout::Interleaved { channels: 1 })
         );
-        assert_eq!(layout(format(0, 2)), None, "entiers");
+        assert_eq!(layout(format(0, 2)), None, "integers");
         assert_eq!(layout(format(FLAG_FLOAT, 0)), None);
         assert_eq!(layout(format(FLAG_FLOAT, 9)), None);
         let mut other = format(FLAG_FLOAT, 2);
@@ -168,7 +168,7 @@ mod tests {
         let mono = Layout::Planar { channels: 1 };
         assert_eq!(fill_stereo(mono, &[&[0.5, 0.25]], 0, &mut out), 2);
         assert_eq!(out, [0.5, 0.5, 0.25, 0.25]);
-        // 5.1 entrelacé : gauche et droite seulement.
+        // Interleaved 5.1: left and right only.
         let surround = Layout::Interleaved { channels: 6 };
         let samples = [
             1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0,
@@ -179,7 +179,7 @@ mod tests {
         let interleaved_mono = Layout::Interleaved { channels: 1 };
         assert_eq!(fill_stereo(interleaved_mono, &[&[0.75]], 0, &mut out), 1);
         assert_eq!(out[..2], [0.75, 0.75]);
-        // Canaux séparés de longueurs différentes : la plus courte compte.
+        // Separate channels of different lengths: the shortest counts.
         let planar = Layout::Planar { channels: 2 };
         assert_eq!(frames(planar, &[&[0.0; 3], &[0.0; 2]]), 2);
         assert_eq!(frames(planar, &[]), 0);

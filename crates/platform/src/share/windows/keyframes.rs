@@ -1,26 +1,26 @@
-//! Règles pures de l'encodeur autour des images clés : file de sortie
-//! bornée qui ne laisse jamais passer une image dont la référence a été
-//! jetée ([`Outbox`]), et surveillance d'une image clé demandée qui ne
-//! vient pas ([`KeyWatch`]).
+//! Pure encoder rules around keyframes: bounded output queue
+//! that never lets through a frame whose reference was
+//! dropped ([`Outbox`]), and monitoring of a requested keyframe that does not
+//! come ([`KeyWatch`]).
 
 use std::collections::VecDeque;
 
-/// Images données à l'encodeur après une demande d'image clé avant de la
-/// déclarer en retard (un encodeur asynchrone a quelques images de retard).
+/// Frames given to the encoder after a keyframe request before declaring it
+/// overdue (an asynchronous encoder is a few frames behind).
 pub(super) const KEY_DEADLINE_FRAMES: u32 = 8;
 
-/// File des images encodées en attente d'être rendues (une par appel).
+/// Queue of encoded frames waiting to be returned (one per call).
 ///
-/// Au-delà de sa capacité, jeter seulement la plus ancienne casserait la
-/// chaîne de références (elle peut être l'IDR) : toute la file est vidée,
-/// les images ordinaires suivantes sont refusées jusqu'à la prochaine image
-/// clé, et une image clé est réclamée ([`Outbox::take_key_request`]).
+/// Beyond its capacity, dropping only the oldest would break the
+/// reference chain (it may be the IDR): the whole queue is emptied,
+/// the following ordinary frames are refused until the next
+/// keyframe, and a keyframe is requested ([`Outbox::take_key_request`]).
 pub(super) struct Outbox<T> {
     pending: VecDeque<T>,
     capacity: usize,
     awaiting_key: bool,
     key_request: bool,
-    /// Images acceptées depuis le début, et parmi elles les images clés.
+    /// Frames accepted since the start, and among them the keyframes.
     accepted: u64,
     keys: u64,
 }
@@ -37,7 +37,7 @@ impl<T> Outbox<T> {
         }
     }
 
-    /// Range une image encodée ; `is_key` si c'est une image clé.
+    /// Stores an encoded frame; `is_key` if it is a keyframe.
     pub(super) fn push(&mut self, frame: T, is_key: bool) {
         if self.awaiting_key && !is_key {
             return;
@@ -58,63 +58,63 @@ impl<T> Outbox<T> {
         self.pending.push_back(frame);
     }
 
-    /// Prochaine image à rendre.
+    /// Next frame to return.
     pub(super) fn pop(&mut self) -> Option<T> {
         self.pending.pop_front()
     }
 
-    /// Une image clé est-elle à forcer (file débordée) ? Remis à zéro.
+    /// Is a keyframe to be forced (queue overflowed)? Reset to zero.
     pub(super) fn take_key_request(&mut self) -> bool {
         std::mem::take(&mut self.key_request)
     }
 
-    /// Images acceptées depuis le début (pour voir si un appel en a
-    /// produit).
+    /// Frames accepted since the start (to see whether a call
+    /// produced any).
     pub(super) fn accepted(&self) -> u64 {
         self.accepted
     }
 
-    /// Images clés acceptées depuis le début.
+    /// Keyframes accepted since the start.
     pub(super) fn keys(&self) -> u64 {
         self.keys
     }
 
-    /// Oublie tout (encodeur rouvert).
+    /// Forgets everything (encoder reopened).
     pub(super) fn clear(&mut self) {
         self.pending.clear();
         self.awaiting_key = false;
     }
 }
 
-/// Verdict sur une image clé demandée.
+/// Verdict on a requested keyframe.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum KeyVerdict {
-    /// Rien d'attendu, ou encore dans les temps.
+    /// Nothing expected, or still within time.
     Fine,
-    /// Aucune image clé après [`KEY_DEADLINE_FRAMES`] images : l'encodeur
-    /// ignore la demande, il faut le rouvrir.
+    /// No keyframe after [`KEY_DEADLINE_FRAMES`] frames: the encoder
+    /// ignores the request, it must be reopened.
     Overdue,
 }
 
-/// Compte les images données depuis une demande d'image clé.
+/// Counts the frames given since a keyframe request.
 #[derive(Debug, Default)]
 pub(super) struct KeyWatch {
     since_request: Option<u32>,
 }
 
 impl KeyWatch {
-    /// Une image clé vient d'être demandée (une demande déjà en cours garde
-    /// son compte).
+    /// A keyframe was just requested (a request already in progress keeps
+    /// its count).
     pub(super) fn requested(&mut self) {
         self.since_request.get_or_insert(0);
     }
 
-    /// Une image clé est sortie.
+    /// A keyframe came out.
     pub(super) fn key_seen(&mut self) {
         self.since_request = None;
     }
 
-    /// Une image vient d'être donnée à l'encodeur.
+    /// A frame was just given to the encoder.
     pub(super) fn frame_given(&mut self) -> KeyVerdict {
         let Some(count) = self.since_request.as_mut() else {
             return KeyVerdict::Fine;
@@ -138,12 +138,12 @@ mod tests {
         let mut outbox = Outbox::new(2);
         outbox.push("clé", true);
         outbox.push("p1", false);
-        // Débordement : la file entière est jetée, une image clé réclamée.
+        // Overflow: the whole queue is dropped, a keyframe requested.
         outbox.push("p2", false);
         assert_eq!(outbox.pop(), None);
         assert!(outbox.take_key_request());
-        assert!(!outbox.take_key_request(), "réclamée une seule fois");
-        // Les images ordinaires qui suivent référencent l'IDR jetée.
+        assert!(!outbox.take_key_request(), "requested only once");
+        // The ordinary frames that follow reference the dropped IDR.
         outbox.push("p3", false);
         assert_eq!(outbox.pop(), None);
         outbox.push("clé 2", true);
@@ -165,18 +165,18 @@ mod tests {
     #[test]
     fn a_requested_keyframe_that_never_comes_is_overdue() {
         let mut watch = KeyWatch::default();
-        assert_eq!(watch.frame_given(), KeyVerdict::Fine, "rien demandé");
+        assert_eq!(watch.frame_given(), KeyVerdict::Fine, "nothing requested");
         watch.requested();
         for _ in 0..KEY_DEADLINE_FRAMES {
             assert_eq!(watch.frame_given(), KeyVerdict::Fine);
         }
-        // Une nouvelle demande ne remet pas le compte à zéro.
+        // A new request does not reset the count.
         watch.requested();
         assert_eq!(watch.frame_given(), KeyVerdict::Overdue);
         assert_eq!(
             watch.frame_given(),
             KeyVerdict::Fine,
-            "verdict rendu une fois"
+            "verdict returned once"
         );
         watch.requested();
         watch.frame_given();

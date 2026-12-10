@@ -1,6 +1,6 @@
-//! Image rendue par l'encodeur VideoToolbox (`CMSampleBuffer` AVCC, jeux
-//! de paramètres dans sa description) → octets Annex B du réseau. Appelé
-//! depuis le rappel de sortie de l'encodeur (pas un rappel audio).
+//! Frame returned by the VideoToolbox encoder (AVCC `CMSampleBuffer`, parameter
+//! sets in its description) → network Annex B bytes. Called
+//! from the encoder's output callback (not an audio callback).
 
 use std::ptr::NonNull;
 
@@ -11,16 +11,16 @@ use objc2_core_media::{
 
 use super::{cf, h264};
 
-/// Image encodée (AVCC) → Annex B, avec SPS et PPS devant une IDR.
+/// Encoded frame (AVCC) → Annex B, with SPS and PPS in front of an IDR.
 pub(crate) fn to_annex_b(sample: &CMSampleBuffer) -> Result<(Vec<u8>, bool), MediaError> {
-    // SAFETY: lectures sur un tampon vivant ; objets rendus retenus.
+    // SAFETY: reads on a live buffer; returned objects retained.
     let (block, format) = unsafe { (sample.data_buffer(), sample.format_description()) };
     let block = block.ok_or(MediaError::Codec("image encodée sans données".into()))?;
-    // SAFETY: bloc vivant.
+    // SAFETY: live block.
     let len = unsafe { block.data_length() };
     let mut avcc = vec![0u8; len];
     if let Some(target) = NonNull::new(avcc.as_mut_ptr()) {
-        // SAFETY: `avcc` fait exactement `len` octets inscriptibles.
+        // SAFETY: `avcc` is exactly `len` writable bytes.
         let status = unsafe { block.copy_data_bytes(0, len, target.cast()) };
         cf::check("CMBlockBufferCopyDataBytes", status)?;
     }
@@ -38,11 +38,11 @@ pub(crate) fn to_annex_b(sample: &CMSampleBuffer) -> Result<(Vec<u8>, bool), Med
     Ok((out, keyframe))
 }
 
-/// SPS et PPS de la description d'un flux H.264.
+/// SPS and PPS of an H.264 stream's description.
 fn parameter_sets(format: &CMFormatDescription) -> Result<Vec<&[u8]>, MediaError> {
     let mut count = 0usize;
     let mut header_len = 0i32;
-    // SAFETY: description H.264 vivante ; pointeurs de sortie valides.
+    // SAFETY: live H.264 description; valid output pointers.
     let status = unsafe {
         CMVideoFormatDescriptionGetH264ParameterSetAtIndex(
             format,
@@ -63,7 +63,7 @@ fn parameter_sets(format: &CMFormatDescription) -> Result<Vec<&[u8]>, MediaError
         .map(|index| {
             let mut pointer: *const u8 = std::ptr::null();
             let mut size = 0usize;
-            // SAFETY: description vivante ; pointeurs de sortie valides.
+            // SAFETY: live description; valid output pointers.
             let status = unsafe {
                 CMVideoFormatDescriptionGetH264ParameterSetAtIndex(
                     format,
@@ -78,8 +78,8 @@ fn parameter_sets(format: &CMFormatDescription) -> Result<Vec<&[u8]>, MediaError
             if pointer.is_null() {
                 return Err(MediaError::Codec("jeu de paramètres vide".into()));
             }
-            // SAFETY: `size` octets lisibles à `pointer`, possédés par
-            // `format`, qui vit plus longtemps que la tranche rendue.
+            // SAFETY: `size` bytes readable at `pointer`, owned by
+            // `format`, which lives longer than the returned slice.
             Ok(unsafe { std::slice::from_raw_parts(pointer, size) })
         })
         .collect()

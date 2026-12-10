@@ -1,8 +1,8 @@
-//! Le partage du système aux contrats de `client-core` ([`SourcePicker`],
-//! [`VideoCodecs`]) : ce que le client donne à l'application au lancement.
-//! macOS : sélecteur du système ; Windows : liste dessinée par le client
-//! ([`sources`](super::sources), puis [`open`](super::open)) ; ailleurs :
-//! indisponible.
+//! System sharing under the `client-core` contracts ([`SourcePicker`],
+//! [`VideoCodecs`]): what the client gives the application at launch.
+//! macOS: system picker; Windows: list drawn by the client
+//! ([`sources`](super::sources), then [`open`](super::open)); elsewhere:
+//! unavailable.
 
 use disvoice_client_core::media::{
     MediaError, PickDone, ShareSupport, SourceKey, SourceOption, SourcePicker, VideoCodecs,
@@ -12,25 +12,25 @@ use disvoice_client_core::media::{
 use super::PickedShare;
 use super::ShareError;
 
-/// Partage d'écran du système.
+/// System screen sharing.
 #[derive(Default)]
 pub struct SystemShare {
-    /// Sources de la dernière liste rendue, avec leur clé (Windows).
+    /// Sources of the last list returned, with their key (Windows).
     #[cfg(windows)]
     listed: std::sync::Mutex<Vec<(SourceKey, super::SourceChoice)>>,
-    /// Prochaine clé : jamais deux fois la même, d'une liste à l'autre.
+    /// Next key: never the same twice, from one list to the next.
     #[cfg(windows)]
     next_key: std::sync::atomic::AtomicU64,
 }
 
 impl SystemShare {
-    /// Partage du système, sans liste encore rendue.
+    /// System sharing, with no list returned yet.
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Ouvre la source de cette clé dans la dernière liste (Windows) ; une
-    /// clé d'une liste remplacée depuis est refusée.
+    /// Opens the source with this key in the last list (Windows); a
+    /// key from a list replaced since is refused.
     #[cfg(windows)]
     fn open_listed(&self, choice: Option<SourceKey>) -> Result<PickedShare, ShareError> {
         let chosen = {
@@ -85,7 +85,7 @@ impl SourcePicker for SystemShare {
                     .map(|(key, entry)| (key, entry.choice))
                     .collect();
             }
-            Err(_) => tracing::warn!("liste des sources non retenue"),
+            Err(_) => tracing::warn!("source list not kept"),
         }
         Some(options)
     }
@@ -123,8 +123,8 @@ mod tests {
 
     use super::*;
 
-    /// Hors Windows, le client n'a pas de liste à dessiner ; un choix
-    /// rend toujours une réponse, une fois.
+    /// Outside Windows, the client has no list to draw; a choice
+    /// always returns an answer, once.
     #[test]
     #[cfg(not(windows))]
     fn the_system_picker_is_used_outside_windows() {

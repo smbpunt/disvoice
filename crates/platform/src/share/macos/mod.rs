@@ -1,12 +1,12 @@
-//! Partage d'écran sous macOS : sélecteur du système
-//! (`SCContentSharingPicker`), capture de l'image et du son par
-//! ScreenCaptureKit, encodeur et décodeur H.264 par VideoToolbox.
+//! Screen sharing on macOS: system picker
+//! (`SCContentSharingPicker`), image and sound capture through
+//! ScreenCaptureKit, H.264 encoder and decoder through VideoToolbox.
 //!
-//! Les règles et conversions (version minimale, Annex B ↔ AVCC, plans NV12,
-//! son stéréo) sont des fonctions pures (`version`, `h264`, `nv12`,
-//! `stereo`), testées sans écran ni autorisation ; le reste est une couche
-//! fine d'appels au système. Encodeur et décodeur sont testés ensemble sur
-//! des images générées (`tests`).
+//! The rules and conversions (minimum version, Annex B ↔ AVCC, NV12 planes,
+//! stereo sound) are pure functions (`version`, `h264`, `nv12`,
+//! `stereo`), tested without a screen or permission; the rest is a thin
+//! layer of system calls. Encoder and decoder are tested together on
+//! generated images (`tests`).
 
 mod capture;
 mod cf;

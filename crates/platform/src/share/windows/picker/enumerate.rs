@@ -1,5 +1,5 @@
-//! Énumération des écrans et des fenêtres par le système, traduite en
-//! [`RawMonitor`] et [`RawWindow`] ; le tri et le filtre sont dans
+//! Enumeration of screens and windows by the system, translated into
+//! [`RawMonitor`] and [`RawWindow`]; sorting and filtering are in
 //! `picker.rs`.
 
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, RECT};
@@ -19,21 +19,21 @@ use windows::core::{BOOL, PWSTR};
 
 use super::{RawMonitor, RawWindow, is_shell_class};
 
-/// Caractères lus d'un titre de fenêtre.
+/// Characters read from a window title.
 const TITLE_CHARS: usize = 256;
 
-/// Caractères lus d'un nom de classe (256 au plus selon Win32).
+/// Characters read from a class name (256 at most according to Win32).
 const CLASS_CHARS: usize = 257;
 
-/// Caractères d'un chemin d'exécutable (chemins longs compris).
+/// Characters of an executable path (long paths included).
 const PATH_CHARS: usize = 1024;
 
-/// Rappel de `EnumDisplayMonitors`.
+/// `EnumDisplayMonitors` callback.
 unsafe extern "system" fn on_monitor(handle: HMONITOR, _: HDC, _: *mut RECT, data: LPARAM) -> BOOL {
-    // SAFETY: `data` est le `&mut Vec<RawMonitor>` de `monitors()`, vivant
-    // et non partagé pendant toute l'énumération (appel synchrone) ;
-    // `MONITORINFOEXW` commence par un `MONITORINFO` dont `cbSize` annonce
-    // la taille complète.
+    // SAFETY: `data` is the `&mut Vec<RawMonitor>` of `monitors()`, alive
+    // and not shared during the whole enumeration (synchronous call);
+    // `MONITORINFOEXW` starts with a `MONITORINFO` whose `cbSize` announces
+    // the full size.
     unsafe {
         let list = &mut *(data.0 as *mut Vec<RawMonitor>);
         let mut info = MONITORINFOEXW::default();
@@ -57,11 +57,11 @@ unsafe extern "system" fn on_monitor(handle: HMONITOR, _: HDC, _: *mut RECT, dat
     true.into()
 }
 
-/// Écrans branchés (liste vide si le système n'en rend aucun).
+/// Connected screens (empty list if the system returns none).
 pub(in crate::share::windows) fn monitors() -> Vec<RawMonitor> {
     let mut list: Vec<RawMonitor> = Vec::new();
-    // SAFETY: le rappel ne reçoit que ce pointeur, valide pendant tout
-    // l'appel synchrone.
+    // SAFETY: the callback only receives this pointer, valid during the whole
+    // synchronous call.
     let _ = unsafe {
         EnumDisplayMonitors(
             None,
@@ -73,11 +73,11 @@ pub(in crate::share::windows) fn monitors() -> Vec<RawMonitor> {
     list
 }
 
-/// Nom de l'exécutable d'un processus, `None` s'il n'est pas lisible
-/// (processus protégé, d'un autre utilisateur).
+/// Name of a process's executable, `None` if it is unreadable
+/// (protected process, of another user).
 fn process_name(pid: u32) -> Option<String> {
-    // SAFETY: poignée ouverte en lecture limitée, fermée une fois avant de
-    // rendre la main ; tampon local de `length` caractères.
+    // SAFETY: handle opened with limited read access, closed once before
+    // handing control back; local buffer of `length` characters.
     unsafe {
         let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
         let mut buffer = [0u16; PATH_CHARS];
@@ -95,14 +95,14 @@ fn process_name(pid: u32) -> Option<String> {
     }
 }
 
-/// Lit une fenêtre de premier niveau.
+/// Reads a top-level window.
 ///
 /// # Safety
 ///
-/// `hwnd` est une fenêtre rendue par `EnumWindows` pendant l'énumération.
+/// `hwnd` is a window returned by `EnumWindows` during the enumeration.
 unsafe fn read_window(hwnd: HWND) -> RawWindow {
-    // SAFETY: lectures sur une fenêtre existante (garantie de l'appelant),
-    // dans des tampons locaux de la taille annoncée.
+    // SAFETY: reads on an existing window (caller's guarantee),
+    // in local buffers of the announced size.
     unsafe {
         let mut title = [0u16; TITLE_CHARS];
         let length = usize::try_from(GetWindowTextW(hwnd, &mut title)).unwrap_or(0);
@@ -139,10 +139,10 @@ unsafe fn read_window(hwnd: HWND) -> RawWindow {
     }
 }
 
-/// Rappel de `EnumWindows`.
+/// `EnumWindows` callback.
 unsafe extern "system" fn on_window(hwnd: HWND, data: LPARAM) -> BOOL {
-    // SAFETY: `data` est le `&mut Vec<RawWindow>` de `windows()`, vivant et
-    // non partagé pendant l'énumération ; `hwnd` vient d'`EnumWindows`.
+    // SAFETY: `data` is the `&mut Vec<RawWindow>` of `windows()`, alive and
+    // not shared during the enumeration; `hwnd` comes from `EnumWindows`.
     unsafe {
         let list = &mut *(data.0 as *mut Vec<RawWindow>);
         list.push(read_window(hwnd));
@@ -150,12 +150,12 @@ unsafe extern "system" fn on_window(hwnd: HWND, data: LPARAM) -> BOOL {
     true.into()
 }
 
-/// Fenêtres de premier niveau, dans l'ordre d'empilement, avec le nom de
-/// leur exécutable (lu seulement pour les fenêtres visibles).
+/// Top-level windows, in stacking order, with the name of
+/// their executable (read only for visible windows).
 pub(in crate::share::windows) fn windows() -> Vec<RawWindow> {
     let mut list: Vec<RawWindow> = Vec::new();
-    // SAFETY: le rappel ne reçoit que ce pointeur, valide pendant tout
-    // l'appel synchrone.
+    // SAFETY: the callback only receives this pointer, valid during the whole
+    // synchronous call.
     let _ = unsafe { EnumWindows(Some(on_window), LPARAM((&raw mut list) as isize)) };
     for window in list.iter_mut().filter(|window| window.visible) {
         window.exe = process_name(window.pid);
@@ -163,12 +163,12 @@ pub(in crate::share::windows) fn windows() -> Vec<RawWindow> {
     list
 }
 
-/// La fenêtre `hwnd` existe-t-elle encore, et appartient-elle toujours au
-/// processus `pid` (une poignée peut être réutilisée) ?
+/// Does window `hwnd` still exist, and does it still belong to
+/// process `pid` (a handle may be reused)?
 pub(in crate::share::windows) fn window_exists(hwnd: isize, pid: u32) -> bool {
     let hwnd = HWND(hwnd as *mut _);
-    // SAFETY: `IsWindow` accepte toute valeur ; la lecture du processus
-    // ne se fait que sur une fenêtre existante.
+    // SAFETY: `IsWindow` accepts any value; the read of the process
+    // is only done on an existing window.
     unsafe {
         if !IsWindow(Some(hwnd)).as_bool() {
             return false;

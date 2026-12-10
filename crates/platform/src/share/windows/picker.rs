@@ -1,10 +1,10 @@
-//! Liste des écrans et des fenêtres partageables (F117). Windows a un
-//! sélecteur (`GraphicsCapturePicker`), mais il ne dit pas quelle fenêtre a
-//! été choisie, donc pas son processus, dont il faut le son (F122) : la
-//! liste est construite ici et dessinée par le client (T31).
+//! List of shareable screens and windows (F117). Windows has a
+//! picker (`GraphicsCapturePicker`), but it does not say which window was
+//! chosen, hence not its process, whose sound is needed (F122): the
+//! list is built here and drawn by the client (T31).
 //!
-//! Le tri et le filtre sont des fonctions pures ([`build_list`]) ; les
-//! appels au système sont dans `picker/enumerate.rs`.
+//! Sorting and filtering are pure functions ([`build_list`]); the
+//! system calls are in `picker/enumerate.rs`.
 
 #[cfg(windows)]
 mod enumerate;
@@ -15,44 +15,44 @@ pub(super) use enumerate::{monitors, window_exists, windows};
 use disvoice_client_core::media::{ScreenName, SourceTitle};
 use disvoice_protocol::ShareSource;
 
-/// Source partageable, telle que le sélecteur du client la montre.
+/// Shareable source, as the client's picker shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SourceEntry {
-    /// Écran entier ou fenêtre.
+    /// Whole screen or window.
     pub kind: ShareSource,
-    /// Écran (rang, principal, définition), dont le client forme le
-    /// libellé dans sa langue, ou titre de la fenêtre.
+    /// Screen (rank, primary, resolution), from which the client forms the
+    /// label in its language, or window title.
     pub title: SourceTitle,
-    /// Exécutable de la fenêtre (`firefox.exe`) ; `None` pour un écran ou
-    /// un processus illisible.
+    /// Window's executable (`firefox.exe`); `None` for a screen or an
+    /// unreadable process.
     pub process: Option<String>,
-    /// Fenêtre réduite dans la barre des tâches : listée, mais sa capture
-    /// ne montre rien tant qu'elle n'est pas restaurée (à signaler à
-    /// l'utilisateur). Toujours `false` pour un écran.
+    /// Window minimised in the taskbar: listed, but its capture
+    /// shows nothing until it is restored (to be reported to
+    /// the user). Always `false` for a screen.
     pub minimized: bool,
-    /// Ce qu'il faut rendre à [`open`](super::open) pour partager cette
+    /// What must be given back to [`open`](super::open) to share this
     /// source.
     pub choice: SourceChoice,
 }
 
-/// Source choisie, à passer à [`open`](super::open). Opaque : poignées du
-/// système, revérifiées à l'ouverture (la fenêtre a pu se fermer, l'écran
-/// se débrancher).
+/// Chosen source, to pass to [`open`](super::open). Opaque: system
+/// handles, rechecked at opening (the window may have closed, the screen
+/// been unplugged).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SourceChoice(pub(super) Target);
 
-/// Poignées d'une source, en entiers pour rester `Send`.
+/// Handles of a source, as integers to stay `Send`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Target {
-    /// Écran : poignée `HMONITOR` et nom du périphérique (`\\.\DISPLAY1`),
-    /// qui la retrouve si elle a changé.
+    /// Screen: `HMONITOR` handle and device name (`\\.\DISPLAY1`),
+    /// which finds it again if it changed.
     Monitor { handle: isize, device: String },
-    /// Fenêtre : poignée `HWND` et processus propriétaire (une poignée
-    /// réutilisée par une autre fenêtre n'est pas confondue).
+    /// Window: `HWND` handle and owning process (a handle
+    /// reused by another window is not mistaken).
     Window { hwnd: isize, pid: u32 },
 }
 
-/// Écran tel que l'énumère le système.
+/// Screen as the system enumerates it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct RawMonitor {
     pub(super) handle: isize,
@@ -64,7 +64,7 @@ pub(super) struct RawMonitor {
     pub(super) primary: bool,
 }
 
-/// Fenêtre de premier niveau telle que l'énumère le système.
+/// Top-level window as the system enumerates it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct RawWindow {
     pub(super) hwnd: isize,
@@ -72,24 +72,24 @@ pub(super) struct RawWindow {
     pub(super) pid: u32,
     pub(super) exe: Option<String>,
     pub(super) visible: bool,
-    /// Fenêtre d'outil (`WS_EX_TOOLWINDOW`) : palettes, bulles.
+    /// Tool window (`WS_EX_TOOLWINDOW`): palettes, tooltips.
     pub(super) tool: bool,
-    /// Fenêtre possédée par une autre (boîte de dialogue).
+    /// Window owned by another (dialog box).
     pub(super) owned: bool,
-    /// Masquée par DWM (application suspendue, autre bureau virtuel).
+    /// Cloaked by DWM (suspended application, other virtual desktop).
     pub(super) cloaked: bool,
-    /// Bureau du shell (« Program Manager », classes `Progman`, `WorkerW`).
+    /// Shell desktop ("Program Manager", classes `Progman`, `WorkerW`).
     pub(super) shell: bool,
-    /// Réduite dans la barre des tâches.
+    /// Minimised in the taskbar.
     pub(super) minimized: bool,
     pub(super) width: i32,
     pub(super) height: i32,
 }
 
 impl RawWindow {
-    /// Une fenêtre qu'un utilisateur reconnaît et peut vouloir partager ;
-    /// jamais le bureau du shell (c'est un écran, pas une fenêtre) ni
-    /// celles de Disvoice (`own_pid`).
+    /// A window that a user recognises and may want to share;
+    /// never the shell desktop (it is a screen, not a window) nor
+    /// Disvoice's own (`own_pid`).
     fn is_shareable(&self, own_pid: u32) -> bool {
         self.visible
             && !self.shell
@@ -103,14 +103,14 @@ impl RawWindow {
     }
 }
 
-/// Classe de fenêtre du bureau du shell (fond d'écran et icônes).
+/// Window class of the shell desktop (wallpaper and icons).
 pub(super) fn is_shell_class(class: &str) -> bool {
     matches!(class, "Progman" | "WorkerW")
 }
 
-/// Construit la liste du sélecteur : écrans d'abord (le principal en
-/// premier, puis de gauche à droite), numérotés ; puis les fenêtres
-/// partageables, dans l'ordre d'empilement (la plus en avant d'abord).
+/// Builds the picker list: screens first (the primary one
+/// first, then left to right), numbered; then the shareable
+/// windows, in stacking order (the frontmost first).
 pub(super) fn build_list(
     mut monitors: Vec<RawMonitor>,
     windows: Vec<RawWindow>,
@@ -151,8 +151,8 @@ pub(super) fn build_list(
     screens.chain(windows).collect()
 }
 
-/// Poignée actuelle de l'écran `device` (elle change quand les écrans
-/// sont rebranchés).
+/// Current handle of screen `device` (it changes when the screens
+/// are plugged back in).
 pub(super) fn find_monitor(monitors: &[RawMonitor], device: &str) -> Option<isize> {
     monitors
         .iter()
@@ -166,7 +166,7 @@ mod tests {
 
     use super::*;
 
-    /// Libellé d'une source tel que le client le montre en français.
+    /// Label of a source as the client shows it in French.
     fn french(title: &SourceTitle) -> String {
         match title {
             SourceTitle::Screen(screen) => ShareText::Screen(*screen).text(Lang::Fr),

@@ -1,50 +1,50 @@
-//! Version de Windows et ce qu'elle permet (règles pures, F129, F122) :
-//! partager demande Windows.Graphics.Capture (Windows 10 1903) ; le son
-//! d'une application demande le bouclage WASAPI par processus
-//! (`AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK`, build 20348 : Windows 11
-//! et Windows Server 2022). Sous Windows 10, le partage part donc sans son.
+//! Windows version and what it allows (pure rules, F129, F122):
+//! sharing requires Windows.Graphics.Capture (Windows 10 1903); an
+//! application's sound requires per-process WASAPI loopback
+//! (`AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK`, build 20348: Windows 11
+//! and Windows Server 2022). On Windows 10, sharing therefore starts without sound.
 
-/// Première build où le partage est possible (Windows 10 1903).
+/// First build where sharing is possible (Windows 10 1903).
 pub(super) const CAPTURE_MIN_BUILD: u32 = 18_362;
 
-/// Première version où le partage est possible, telle qu'on l'affiche.
+/// First version where sharing is possible, as it is displayed.
 pub(super) const CAPTURE_MIN_LABEL: &str = "Windows 10 (1903)";
 
-/// Première build qui a le bouclage audio par processus.
+/// First build that has per-process audio loopback.
 pub(super) const PROCESS_LOOPBACK_MIN_BUILD: u32 = 20_348;
 
-/// Capture de l'image possible sur cette build ? Une build inconnue est
-/// laissée à l'essai (la capture dira elle-même si elle est absente).
+/// Frame capture possible on this build? An unknown build is
+/// left to a trial (the capture itself will say if it is absent).
 pub(super) fn capture_allowed(build: Option<u32>) -> bool {
     build.is_none_or(|build| build >= CAPTURE_MIN_BUILD)
 }
 
-/// Son d'une application (bouclage par processus) possible sur cette
-/// build ? Une build inconnue est laissée à l'essai : un échec au
-/// démarrage fait partir le partage sans son.
+/// Application sound (per-process loopback) possible on this
+/// build? An unknown build is left to a trial: a failure at
+/// startup makes the share start without sound.
 pub(super) fn app_audio_allowed(build: Option<u32>) -> bool {
     build.is_none_or(|build| build >= PROCESS_LOOPBACK_MIN_BUILD)
 }
 
-/// Première build de Windows 11.
+/// First Windows 11 build.
 const WINDOWS_11_BUILD: u32 = 22_000;
 
-/// Version affichée par « À propos » (F147) : « 11 (26100) » ou
-/// « 10 (19045) », d'après la build (le nom de produit du registre dit
-/// « Windows 10 » même sous Windows 11).
+/// Version displayed by "About" (F147): "11 (26100)" or
+/// "10 (19045)", from the build (the registry's product name says
+/// "Windows 10" even on Windows 11).
 pub(super) fn label(build: u32) -> String {
     let major = if build >= WINDOWS_11_BUILD { 11 } else { 10 };
     format!("{major} ({build})")
 }
 
-/// Build lue dans le registre (`CurrentBuildNumber`, texte décimal).
+/// Build read from the registry (`CurrentBuildNumber`, decimal text).
 pub(super) fn parse_build(text: &str) -> Option<u32> {
     text.trim_end_matches('\0').trim().parse().ok()
 }
 
-/// Build de ce Windows, lue dans
+/// Build of this Windows, read from
 /// `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\CurrentBuildNumber`
-/// (`GetVersionEx` ment sans manifeste).
+/// (`GetVersionEx` lies without a manifest).
 #[cfg(windows)]
 pub(super) fn current_build() -> Option<u32> {
     use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
@@ -52,8 +52,8 @@ pub(super) fn current_build() -> Option<u32> {
 
     let mut buffer = [0u16; 32];
     let mut size = std::mem::size_of_val(&buffer) as u32;
-    // SAFETY: tampon local de `size` octets, valeur texte (REG_SZ) seulement ;
-    // `RegGetValueW` termine la chaîne et met à jour `size`.
+    // SAFETY: local buffer of `size` bytes, text value (REG_SZ) only;
+    // `RegGetValueW` terminates the string and updates `size`.
     let status = unsafe {
         RegGetValueW(
             HKEY_LOCAL_MACHINE,
@@ -78,16 +78,16 @@ mod tests {
 
     #[test]
     fn windows_10_shares_without_sound_and_windows_11_with_it() {
-        // Windows 10 1809 : pas de partage.
+        // Windows 10 1809: no sharing.
         assert!(!capture_allowed(Some(17_763)));
-        // Windows 10 1903 et 22H2 : partage sans son.
+        // Windows 10 1903 and 22H2: sharing without sound.
         assert!(capture_allowed(Some(18_362)));
         assert!(capture_allowed(Some(19_045)));
         assert!(!app_audio_allowed(Some(19_045)));
-        // Windows Server 2022, Windows 11 : avec le son.
+        // Windows Server 2022, Windows 11: with sound.
         assert!(app_audio_allowed(Some(20_348)));
         assert!(app_audio_allowed(Some(22_631)));
-        // Build illisible : on essaie.
+        // Unreadable build: we try.
         assert!(capture_allowed(None));
         assert!(app_audio_allowed(None));
     }

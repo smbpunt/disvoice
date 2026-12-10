@@ -1,6 +1,6 @@
-//! Processeur vidéo de Direct3D 11 : mise à l'échelle et conversion d'une
-//! texture BGRA en texture NV12, pour une taille d'entrée et une taille de
-//! sortie données.
+//! Direct3D 11 video processor: scaling and conversion of a
+//! BGRA texture into an NV12 texture, for a given input size and
+//! output size.
 
 use std::mem::ManuallyDrop;
 
@@ -22,23 +22,23 @@ use windows::core::Interface as _;
 use super::super::com::failed;
 use super::Gpu;
 
-/// Espace de couleur d'entrée : RVB pleine échelle (champs de bits :
-/// Usage, RGB_Range, YCbCr_Matrix, YCbCr_xvYCC, Nominal_Range sur 2 bits).
+/// Input colour space: full-range RGB (bit fields:
+/// Usage, RGB_Range, YCbCr_Matrix, YCbCr_xvYCC, Nominal_Range on 2 bits).
 const RGB_FULL: u32 = 0;
 
-/// Espace de couleur de sortie : matrice BT.709 (bit 2), plage nominale
-/// 16–235 (valeur 1 aux bits 4 et 5).
+/// Output colour space: BT.709 matrix (bit 2), nominal range
+/// 16–235 (value 1 at bits 4 and 5).
 const YUV_709_LIMITED: u32 = 1 << 2 | 1 << 4;
 
-/// Cadence annoncée au processeur (sans effet sur la conversion d'une
-/// image isolée).
+/// Frame rate announced to the processor (no effect on the conversion of a
+/// single frame).
 const NOMINAL_RATE: DXGI_RATIONAL = DXGI_RATIONAL {
     Numerator: 60,
     Denominator: 1,
 };
 
-/// Processeur prêt, avec ses vues sur la texture d'entrée et la texture
-/// NV12 de sortie.
+/// Ready processor, with its views on the input texture and the
+/// NV12 output texture.
 pub(super) struct Processor {
     video_context: ID3D11VideoContext,
     processor: ID3D11VideoProcessor,
@@ -56,8 +56,8 @@ fn rect(size: (u32, u32)) -> RECT {
 }
 
 impl Processor {
-    /// Prépare la conversion de `input` (BGRA, taille `input_size`) vers
-    /// `output` (NV12, taille `output_size`), image entière.
+    /// Prepares the conversion from `input` (BGRA, size `input_size`) to
+    /// `output` (NV12, size `output_size`), whole frame.
     pub(super) fn new(
         gpu: &Gpu,
         input_size: (u32, u32),
@@ -79,7 +79,7 @@ impl Processor {
             OutputHeight: output_size.1,
             Usage: D3D11_VIDEO_USAGE_PLAYBACK_NORMAL,
         };
-        // SAFETY: création sur un périphérique vivant, descripteur complet.
+        // SAFETY: creation on a live device, complete descriptor.
         let (enumerator, processor) = unsafe {
             let enumerator = video_device
                 .CreateVideoProcessorEnumerator(&content)
@@ -100,7 +100,7 @@ impl Processor {
     }
 }
 
-/// Vues du processeur sur la texture d'entrée et la texture de sortie.
+/// Processor views on the input texture and the output texture.
 fn views(
     video_device: &ID3D11VideoDevice,
     enumerator: &ID3D11VideoProcessorEnumerator,
@@ -131,8 +131,8 @@ fn views(
     };
     let mut input_view = None;
     let mut output_view = None;
-    // SAFETY: descripteurs complets ; les vues visent deux textures vivantes
-    // du même périphérique, retenues par l'appelant.
+    // SAFETY: complete descriptors; the views target two live textures
+    // of the same device, retained by the caller.
     unsafe {
         video_device
             .CreateVideoProcessorInputView(input, enumerator, &input_desc, Some(&mut input_view))
@@ -151,16 +151,16 @@ fn views(
         .ok_or_else(|| MediaError::Codec("vues du processeur vidéo absentes".into()))
 }
 
-/// Espaces de couleur, format progressif et rectangles (image entière,
-/// mise à l'échelle vers la sortie).
+/// Colour spaces, progressive format and rectangles (whole frame,
+/// scaled to the output).
 fn configure(
     video_context: &ID3D11VideoContext,
     processor: &ID3D11VideoProcessor,
     input_size: (u32, u32),
     output_size: (u32, u32),
 ) {
-    // SAFETY: réglages d'un processeur vivant, structures locales lues
-    // pendant l'appel seulement.
+    // SAFETY: settings on a live processor, local structures read
+    // during the call only.
     unsafe {
         let input_space = D3D11_VIDEO_PROCESSOR_COLOR_SPACE {
             _bitfield: RGB_FULL,
@@ -184,12 +184,12 @@ fn configure(
 }
 
 impl Processor {
-    /// Convertit la zone `source` (en haut à gauche) de l'entrée dans toute
-    /// la sortie.
+    /// Converts the `source` area (top left) of the input into the whole
+    /// output.
     pub(super) fn blit(&self, source: (u32, u32)) -> Result<(), MediaError> {
         let source = rect(source);
-        // SAFETY: réglage d'un processeur vivant ; rectangle local lu
-        // pendant l'appel.
+        // SAFETY: setting on a live processor; local rectangle read
+        // during the call.
         unsafe {
             self.video_context.VideoProcessorSetStreamSourceRect(
                 &self.processor,
@@ -203,9 +203,9 @@ impl Processor {
             pInputSurface: ManuallyDrop::new(Some(self.input_view.clone())),
             ..Default::default()
         };
-        // SAFETY: processeur et vues vivants ; `pInputSurface` retient une
-        // référence (le `clone` ci-dessus) que `D3D11_VIDEO_PROCESSOR_STREAM`
-        // ne libère pas : elle est relâchée une fois, juste après l'appel.
+        // SAFETY: live processor and views; `pInputSurface` retains a
+        // reference (the `clone` above) that `D3D11_VIDEO_PROCESSOR_STREAM`
+        // does not release: it is released once, right after the call.
         let result = unsafe {
             let result = self.video_context.VideoProcessorBlt(
                 &self.processor,

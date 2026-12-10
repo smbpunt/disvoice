@@ -1,20 +1,20 @@
-//! Touche de push-to-talk et raccourcis globaux sous macOS (F101, F103,
-//! F145) : un seul `CGEventTap` pour toutes les lignes, en écoute seule
-//! (`ListenOnly`), au niveau de la session. Le système ne fait qu'en
-//! envoyer une copie : l'application au premier plan, un jeu par exemple,
-//! reçoit toujours la touche.
+//! Push-to-talk key and global shortcuts on macOS (F101, F103,
+//! F145): a single `CGEventTap` for all lines, listen-only
+//! (`ListenOnly`), at session level. The system only sends
+//! a copy: the foreground application, a game for example,
+//! still receives the key.
 //!
-//! Un fil dédié fait tourner la boucle d'événements (`CFRunLoop`) qui
-//! appelle le rappel ; [`MacInput::watch`] crée l'écoute sur le fil
-//! appelant et l'ajoute à cette boucle. Le clavier demande l'autorisation
-//! « Surveillance des saisies » (F103).
+//! A dedicated thread runs the event loop (`CFRunLoop`) that
+//! calls the callback; [`MacInput::watch`] creates the tap on the
+//! calling thread and adds it to that loop. The keyboard asks for the
+//! "Input Monitoring" permission (F103).
 //!
-//! Un relâchement peut manquer (saisie sécurisée, écran verrouillé,
-//! autorisation retirée pendant l'appui). À chaque tour de la boucle
-//! (250 ms), pour chaque ligne tenue, l'état réel est relu
-//! (`CGEventSource…State`, et l'autorisation) : plus enfoncée, elle est
-//! relâchée. Le micro ne reste jamais ouvert, et un raccourci dont le
-//! relâchement a manqué compte de nouveau au prochain appui.
+//! A release can be missed (secure input, locked screen,
+//! permission withdrawn during the press). On each loop turn
+//! (250 ms), for each held line, the real state is read again
+//! (`CGEventSource…State`, and the permission): no longer pressed, it is
+//! released. The microphone never stays open, and a shortcut whose
+//! release was missed counts again on the next press.
 
 use std::ffi::c_void;
 use std::ptr::NonNull;
@@ -43,63 +43,63 @@ use context::{TapContext, TapEntry};
 use event::seen;
 use target::MacTarget;
 
-/// Durée d'un tour de la boucle de l'écoute, en secondes : le délai au
-/// plus pour remarquer l'arrêt ou libérer une écoute retirée.
+/// Duration of one tap loop turn, in seconds: the maximum delay to
+/// notice the stop or to free a removed tap.
 const LOOP_TURN: f64 = 0.25;
 
-/// Rappel de l'écoute, appelé par CoreGraphics sur le fil de la boucle.
+/// Tap callback, called by CoreGraphics on the loop thread.
 ///
 /// # Safety
 ///
-/// `user_info` est le `TapContext` donné à la création de l'écoute, et
-/// `event` un événement valide pendant l'appel.
+/// `user_info` is the `TapContext` given when the tap was created, and
+/// `event` an event valid for the duration of the call.
 unsafe extern "C-unwind" fn on_event(
     _proxy: CGEventTapProxy,
     kind: CGEventType,
     event: NonNull<CGEvent>,
     user_info: *mut c_void,
 ) -> *mut CGEvent {
-    // SAFETY: `user_info` pointe sur le `TapContext` de l'écoute, libéré
-    // par le fil de la boucle seulement après le retrait de la source et
-    // la fin du tour en cours, donc jamais pendant un rappel.
+    // SAFETY: `user_info` points to the tap's `TapContext`, freed
+    // by the loop thread only after the source is removed and
+    // the current turn is over, hence never during a callback.
     let context = unsafe { &*user_info.cast::<TapContext>() };
-    // SAFETY: événement valide pendant l'appel (contrat de CoreGraphics).
+    // SAFETY: event valid during the call (CoreGraphics contract).
     let event_ref = unsafe { event.as_ref() };
     if let Some(seen) = seen(kind, event_ref) {
         context.handle(seen);
     }
-    // Écoute seule : la valeur rendue est ignorée, l'événement poursuit
-    // sa route vers l'application au premier plan.
+    // Listen-only: the returned value is ignored, the event carries on
+    // its way to the foreground application.
     event.as_ptr()
 }
 
-/// Écoute en cours.
+/// Running tap.
 struct Tap {
     context: Arc<TapContext>,
     port: CFRetained<CFMachPort>,
     source: CFRetained<CFRunLoopSource>,
 }
 
-/// Écoute retirée, libérée par le fil de la boucle entre deux tours.
+/// Removed tap, freed by the loop thread between two turns.
 struct Retired(#[allow(dead_code)] Tap);
 
-// SAFETY: une écoute retirée n'est plus que libérée, par le fil de la
-// boucle ; libérer des objets CoreFoundation depuis un autre fil que celui
-// qui les a créés est permis.
+// SAFETY: a removed tap is only freed, by the loop
+// thread; freeing CoreFoundation objects from a thread other than the one
+// that created them is allowed.
 unsafe impl Send for Retired {}
 
-/// Boucle de l'écoute, transmise du fil qui la fait tourner.
+/// Tap loop, passed from the thread that runs it.
 struct LoopHandle(CFRetained<CFRunLoop>);
 
-// SAFETY: les fonctions de `CFRunLoop` utilisées depuis un autre fil
-// (ajout et retrait d'une source, réveil) sont sûres entre fils, d'après
-// la documentation d'Apple.
+// SAFETY: the `CFRunLoop` functions used from another thread
+// (adding and removing a source, waking up) are thread-safe, according to
+// Apple's documentation.
 unsafe impl Send for LoopHandle {}
 
-/// Écoute en cours, vue du fil de la boucle pour le garde-fou.
+/// Running tap, seen from the loop thread for the safety net.
 type Current = Arc<Mutex<Option<Arc<TapContext>>>>;
 
-/// Écoute globale de la touche sous macOS.
+/// Global key listening on macOS.
 pub(crate) struct MacInput {
     run_loop: CFRetained<CFRunLoop>,
     tap: Option<Tap>,
@@ -108,15 +108,15 @@ pub(crate) struct MacInput {
     stop: Arc<AtomicBool>,
 }
 
-// SAFETY: `MacInput` n'est utilisé que par un fil à la fois (`&mut self`),
-// et ses objets CoreFoundation n'y servent qu'à des appels sûrs entre fils
-// (source ajoutée ou retirée de la boucle, réveil, écoute activée ou
-// désactivée, port invalidé). Le contexte n'est touché que sous son verrou
-// ou par atomiques.
+// SAFETY: `MacInput` is used by one thread at a time (`&mut self`),
+// and its CoreFoundation objects serve only for thread-safe calls
+// (source added to or removed from the loop, wake-up, tap enabled or
+// disabled, port invalidated). The context is touched only under its lock
+// or through atomics.
 unsafe impl Send for MacInput {}
 
 impl MacInput {
-    /// Démarre le fil de la boucle, sans encore rien écouter.
+    /// Starts the loop thread, without listening to anything yet.
     pub(crate) fn start() -> std::io::Result<Self> {
         let (handle_tx, handle_rx) = mpsc::channel();
         let (retired, graveyard) = mpsc::channel();
@@ -129,7 +129,7 @@ impl MacInput {
             .spawn(move || run_loop(&handle_tx, &graveyard, &checked, &stopping))?;
         let LoopHandle(run_loop) = handle_rx
             .recv()
-            .map_err(|_| std::io::Error::other("boucle d'événements introuvable"))?;
+            .map_err(|_| std::io::Error::other("event loop not found"))?;
         Ok(Self {
             run_loop,
             tap: None,
@@ -144,17 +144,17 @@ impl MacInput {
     }
 
     fn common_modes() -> Option<&'static objc2_core_foundation::CFRunLoopMode> {
-        // SAFETY: lecture d'une constante de CoreFoundation.
+        // SAFETY: reading a CoreFoundation constant.
         unsafe { kCFRunLoopCommonModes }
     }
 
-    /// Crée l'écoute des lignes du contexte et l'ajoute à la boucle.
+    /// Creates the tap for the context's lines and adds it to the loop.
     fn create_tap(&self, context: &Arc<TapContext>) -> Result<Tap, InputError> {
         let user_info: *const TapContext = Arc::as_ptr(context);
-        // SAFETY: `on_event` respecte le contrat du rappel ; le contexte
-        // reste à la même adresse (`Arc`) et vit au moins jusqu'à la
-        // libération de l'écoute par le fil de la boucle, après le retrait
-        // de la source. Sans source dans une boucle, aucun rappel n'a lieu.
+        // SAFETY: `on_event` honours the callback contract; the context
+        // stays at the same address (`Arc`) and lives at least until the
+        // tap is freed by the loop thread, after the source is
+        // removed. Without a source in a loop, no callback happens.
         let port = unsafe {
             CGEvent::tap_create(
                 CGEventTapLocation::SessionEventTap,
@@ -185,9 +185,9 @@ impl MacInput {
     }
 }
 
-/// Fil de la boucle : sert les écoutes, libère celles qui sont retirées,
-/// entre deux tours, jamais pendant un rappel, et relit l'état réel de la
-/// touche tenue à chaque tour (garde-fou).
+/// Loop thread: serves the taps, frees the removed ones
+/// between two turns, never during a callback, and reads the real state of
+/// the held key again on each turn (safety net).
 fn run_loop(
     handle: &mpsc::Sender<LoopHandle>,
     graveyard: &mpsc::Receiver<Retired>,
@@ -201,7 +201,7 @@ fn run_loop(
         return;
     }
     while !stop.load(Ordering::Acquire) {
-        // SAFETY: lecture d'une constante de CoreFoundation.
+        // SAFETY: reading a CoreFoundation constant.
         let mode = unsafe { kCFRunLoopDefaultMode };
         let result = CFRunLoop::run_in_mode(mode, LOOP_TURN, false);
         while let Ok(retired) = graveyard.try_recv() {
@@ -214,23 +214,23 @@ fn run_loop(
         if let Some(context) = watched {
             context.check();
         }
-        // Sans écoute, la boucle rend la main aussitôt : attendre un tour.
+        // Without a tap, the loop returns immediately: wait for one turn.
         if result == CFRunLoopRunResult::Finished {
             thread::sleep(Duration::from_secs_f64(LOOP_TURN));
         }
     }
 }
 
-/// Lignes que l'écoute peut suivre, et celles refusées : touche inconnue
-/// d'un Mac, ou clavier sans l'autorisation « Surveillance des saisies »
-/// (F103). Dans ce dernier cas, la demande du système s'ouvre, une fois
-/// par écoute ; l'utilisateur saisit de nouveau la touche ou le raccourci
-/// après l'avoir accordée. Les boutons de souris restent suivis.
+/// Lines the tap can follow, and those refused: key unknown
+/// to a Mac, or keyboard without the "Input Monitoring" permission
+/// (F103). In the latter case, the system prompt opens, once
+/// per tap; the user captures the key or shortcut again
+/// after granting it. Mouse buttons are still followed.
 fn entries(list: &WatchList) -> (Vec<TapEntry>, Refusals) {
     let mut entries = Vec::new();
     let mut refusals = Refusals::new();
     let mut denied = false;
-    // La disposition n'est lue que si une touche caractère est suivie.
+    // The layout is read only if a character key is followed.
     let layout = if keymap::entries(list)
         .any(|(_, binding, _)| matches!(keymap::target(binding), Some(keymap::Target::Char(_))))
     {
@@ -269,7 +269,7 @@ impl InputListener for MacInput {
                 self.tap = Some(tap);
             }
             Err(error) => {
-                // Rien n'a été écrit : l'écoute n'a jamais tourné.
+                // Nothing was written: the tap never ran.
                 refusals.extend(lines.into_iter().map(|line| (line, error.clone())));
             }
         }
@@ -287,8 +287,8 @@ impl InputListener for MacInput {
             .remove_source(Some(&tap.source), Self::common_modes());
         tap.port.invalidate();
         self.run_loop.wake_up();
-        // Fil de la boucle arrêté : plus aucun rappel, l'écoute peut être
-        // libérée ici.
+        // Loop thread stopped: no more callbacks, the tap can be
+        // freed here.
         if let Err(mpsc::SendError(retired)) = self.retired.send(Retired(tap)) {
             drop(retired);
         }

@@ -18,8 +18,8 @@ fn key(code: u16, down: bool) -> Seen {
 
 const MIC: ShortcutLine = ShortcutLine::Toggle(ShortcutAction::ToggleMic);
 
-/// Disposition QWERTY réduite : « a » (code 0), « m » (code 46), « 1 »
-/// et « ! » (code 18).
+/// Reduced QWERTY layout: "a" (code 0), "m" (code 46), "1"
+/// and "!" (code 18).
 fn qwerty() -> Vec<KeyChars> {
     [(0, 'a', 'A'), (46, 'm', 'M'), (18, '1', '!')]
         .into_iter()
@@ -51,8 +51,8 @@ fn named_keys_follow_their_code() {
     );
 }
 
-/// Touche caractère : son code vient de la disposition active, sans appui
-/// préalable ; un caractère absent de la disposition est refusé.
+/// Character key: its code comes from the active layout, without a prior
+/// press; a character absent from the layout is refused.
 #[test]
 fn a_character_key_is_found_on_the_layout() {
     let a = target("a");
@@ -67,9 +67,9 @@ fn a_character_key_is_found_on_the_layout() {
     );
 }
 
-/// La disposition se lit sur le fil principal ; sans boucle d'événements
-/// sur celui-ci (cas des tests), elle reste vide après le délai, sans
-/// arrêter le programme. La lecture réelle s'essaie à la main.
+/// The layout is read on the main thread; without an event loop
+/// on it (the case in tests), it stays empty after the timeout, without
+/// stopping the program. Real reading is tried by hand.
 #[test]
 fn the_layout_waits_for_the_main_thread() {
     assert!(layout::current().is_empty());
@@ -99,7 +99,7 @@ fn modifiers_and_mouse_buttons() {
     assert!(!back.needs_permission() && shift.needs_permission());
 }
 
-/// Contrat d'`InputListener` : écoute perdue, touche relâchée.
+/// `InputListener` contract: tap lost, key released.
 #[test]
 fn a_lost_tap_releases_the_key() {
     assert_eq!(
@@ -108,9 +108,9 @@ fn a_lost_tap_releases_the_key() {
     );
 }
 
-/// Le fil de la boucle démarre et s'arrête ; sans touche suivie, rien
-/// n'est écrit. L'écoute réelle d'une touche demande l'autorisation
-/// du système : elle s'essaie à la main.
+/// The loop thread starts and stops; without a followed key, nothing
+/// is written. Real listening to a key requires the system's
+/// permission: it is tried by hand.
 #[test]
 fn the_listener_starts_and_stops_without_watching() {
     let mut listener = MacInput::start().unwrap();
@@ -118,9 +118,9 @@ fn the_listener_starts_and_stops_without_watching() {
     drop(listener);
 }
 
-/// Suivre un bouton de souris ne demande pas la surveillance des saisies,
-/// mais le système peut refuser le tap : les deux issues sont admises,
-/// jamais une panique. Les vrais clics s'essaient à la main.
+/// Following a mouse button does not require input monitoring,
+/// but the system may refuse the tap: both outcomes are accepted,
+/// never a panic. Real clicks are tried by hand.
 #[test]
 fn watching_a_mouse_button_creates_a_tap_or_reports_the_refusal() {
     let mut listener = MacInput::start().unwrap();
@@ -141,7 +141,7 @@ fn watching_a_mouse_button_creates_a_tap_or_reports_the_refusal() {
     key.apply(InputEvent::Pressed);
     listener.unwatch();
     if refusals.is_empty() {
-        assert!(!key.is_down(), "relâchée à l'arrêt");
+        assert!(!key.is_down(), "released on stop");
     }
 }
 
@@ -153,8 +153,8 @@ fn context(target: MacTarget, key: &KeyState) -> TapContext {
     )
 }
 
-/// Fin de l'écoute : « relâché », puis plus rien n'est écrit (contrat
-/// d'`InputListener`).
+/// End of the tap: "released", then nothing is written anymore (`InputListener`
+/// contract).
 #[test]
 fn stopping_releases_then_writes_nothing() {
     let state = KeyState::new();
@@ -162,13 +162,13 @@ fn stopping_releases_then_writes_nothing() {
     tap.handle(key(105, true));
     assert!(state.is_down());
     tap.release();
-    assert!(!state.is_down(), "relâchée à l'arrêt");
+    assert!(!state.is_down(), "released on stop");
     tap.handle(key(105, true));
-    assert!(!state.is_down(), "plus rien après l'arrêt");
+    assert!(!state.is_down(), "nothing after stop");
 }
 
-/// Garde-fou : une touche tenue que l'état réel ne voit plus enfoncée
-/// est relâchée (ici F13, que personne ne tient pendant les tests).
+/// Safety net: a held key that the real state no longer sees as pressed
+/// is released (here F13, which nobody holds during the tests).
 #[test]
 fn the_check_releases_a_key_no_longer_down() {
     let key = KeyState::new();
@@ -178,7 +178,7 @@ fn the_check_releases_a_key_no_longer_down() {
     assert!(!key.is_down());
 }
 
-/// Ce que le garde-fou relit, selon la cible.
+/// What the safety net reads again, depending on the target.
 #[test]
 fn the_probe_follows_the_target() {
     assert_eq!(target("f13").probe(), Probe::Keys(vec![105]));
@@ -203,8 +203,8 @@ fn pressed_with(code: u16, held: Modifiers) -> Seen {
     }
 }
 
-/// F143 : les drapeaux de l'événement donnent les modificateurs tenus,
-/// sans le verrouillage des majuscules ni « fn ».
+/// F143: the event's flags give the held modifiers,
+/// without caps lock or "fn".
 #[test]
 fn the_flags_give_the_held_modifiers() {
     let flags = CGEventFlags::MaskCommand
@@ -218,10 +218,10 @@ fn the_flags_give_the_held_modifiers() {
     assert_eq!(modifiers_of(CGEventFlags::empty()), Modifiers::NONE);
 }
 
-/// F145 : la touche de push-to-talk et un raccourci sont suivis par la
-/// même écoute ; le raccourci compte dès le premier appui, avec exactement
-/// ses modificateurs, une fois par appui, et le push-to-talk ignore les
-/// modificateurs comme avant.
+/// F145: the push-to-talk key and a shortcut are followed by the
+/// same tap; the shortcut counts from the first press, with exactly
+/// its modifiers, once per press, and push-to-talk ignores
+/// modifiers as before.
 #[test]
 fn a_shortcut_and_the_key_share_one_tap() {
     let ptt = KeyState::new();
@@ -238,26 +238,26 @@ fn a_shortcut_and_the_key_share_one_tap() {
         ],
         sink,
     );
-    // « m » sans modificateur : pas d'appui.
+    // "m" without modifier: no press.
     tap.handle(pressed_with(46, Modifiers::NONE));
     tap.handle(key(46, false));
     assert!(hits.try_recv().is_err());
-    // Ctrl+Maj+M, répété par le clavier : un seul appui.
+    // Ctrl+Shift+M, repeated by the keyboard: a single press.
     for _ in 0..3 {
         tap.handle(pressed_with(46, ctrl_shift()));
     }
     assert_eq!(hits.try_recv(), Ok(ShortcutAction::ToggleMic));
     assert!(hits.try_recv().is_err());
     tap.handle(key(46, false));
-    // Le push-to-talk avec des modificateurs tenus : appuyé.
+    // Push-to-talk with held modifiers: pressed.
     tap.handle(pressed_with(105, ctrl_shift()));
     assert!(ptt.is_down());
     tap.release();
     assert!(!ptt.is_down());
 }
 
-/// F143 : Ctrl ou Option sur une lettre marche dès le premier appui, sans
-/// que la lettre ait été tapée seule avant.
+/// F143: Ctrl or Option on a letter works from the first press, without
+/// the letter having been typed alone beforehand.
 #[test]
 fn control_and_option_on_a_letter_work_on_the_first_press() {
     let (sink, mut hits) = InputSink::new(KeyState::new());
@@ -267,8 +267,8 @@ fn control_and_option_on_a_letter_work_on_the_first_press() {
     assert_eq!(hits.try_recv(), Ok(ShortcutAction::ToggleMic));
 }
 
-/// F143, QWERTY : Ctrl+Maj+1, gardé « Ctrl+! » à la saisie, se déclenche
-/// avec Ctrl et Maj sur la touche 1, pas avec Ctrl seul.
+/// F143, QWERTY: Ctrl+Shift+1, kept as "Ctrl+!" on capture, triggers
+/// with Ctrl and Shift on key 1, not with Ctrl alone.
 #[test]
 fn a_shifted_character_needs_shift() {
     let (sink, mut hits) = InputSink::new(KeyState::new());
@@ -276,7 +276,7 @@ fn a_shifted_character_needs_shift() {
     let tap = TapContext::new(vec![TapEntry::new(MIC, target("!"), Some(ctrl))], sink);
     tap.handle(pressed_with(18, ctrl));
     tap.handle(key(18, false));
-    assert!(hits.try_recv().is_err(), "Ctrl+1 sans Maj");
+    assert!(hits.try_recv().is_err(), "Ctrl+1 without Shift");
     tap.handle(pressed_with(18, ctrl_shift()));
     assert_eq!(hits.try_recv(), Ok(ShortcutAction::ToggleMic));
 }

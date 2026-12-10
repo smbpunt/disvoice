@@ -59,8 +59,8 @@ fn mouse_buttons_follow_their_flags() {
     assert_eq!(decide(&back, Seen::Mouse { flags: 0x0010 }), None);
 }
 
-/// La fenêtre cachée se crée et s'arrête ; écouter puis arrêter
-/// relâche la touche. Les vraies saisies s'essaient à la main.
+/// The hidden window is created and stops; listening then stopping
+/// releases the key. Real inputs are tried by hand.
 #[test]
 fn the_listener_watches_and_releases() {
     let mut listener = WindowsInput::start().unwrap();
@@ -73,8 +73,8 @@ fn the_listener_watches_and_releases() {
     assert!(listener.watch(&list, sink.clone()).is_empty());
     key_state.apply(InputEvent::Pressed);
     listener.unwatch();
-    assert!(!key_state.is_down(), "relâchée à l'arrêt");
-    // Arrêt de l'écoute : plus rien n'est écrit ensuite.
+    assert!(!key_state.is_down(), "released on stop");
+    // Listening stopped: nothing is written afterwards.
     key_state.apply(InputEvent::Pressed);
     listener.unwatch();
     assert!(key_state.is_down());
@@ -89,8 +89,8 @@ fn the_listener_watches_and_releases() {
     );
 }
 
-/// Ctrl, Alt et Maj sont suivis côté par côté ; les autres touches
-/// gardent leur code.
+/// Ctrl, Alt and Shift are followed side by side; the other keys
+/// keep their code.
 #[test]
 fn modifiers_are_followed_side_by_side() {
     assert_eq!(side_vk(0x10, 0x2A, false), 0xA0);
@@ -113,8 +113,8 @@ fn modifiers_are_followed_side_by_side() {
     assert_eq!(shift.usage(), 0x06);
 }
 
-/// Relâcher un côté d'un modificateur (ou une des deux touches Windows) ne relâche pas la cible si
-/// l'autre est encore enfoncée.
+/// Releasing one side of a modifier (or one of the two Windows keys) does not release the target if
+/// the other is still pressed.
 #[test]
 fn a_release_waits_for_the_other_key() {
     assert_eq!(settle(InputEvent::Released, true), None);
@@ -125,8 +125,8 @@ fn a_release_waits_for_the_other_key() {
     assert_eq!(settle(InputEvent::Pressed, true), Some(InputEvent::Pressed));
 }
 
-/// F143 : les modificateurs tenus se lisent par code virtuel, un côté
-/// suffit.
+/// F143: held modifiers are read by virtual code, one side
+/// is enough.
 #[test]
 fn held_modifiers_come_from_the_virtual_codes() {
     let held = |codes: &[u16]| modifiers_from(|code| codes.contains(&code));
@@ -139,8 +139,8 @@ fn held_modifiers_come_from_the_virtual_codes() {
     assert_eq!(held(&[0x12]), Modifiers::from_keys([ModifierKey::Alt]));
 }
 
-/// F145 : la touche de push-to-talk et un raccourci sont suivis par la
-/// même écoute, et le périphérique de chacun est inscrit.
+/// F145: the push-to-talk key and a shortcut are followed by the
+/// same listener, and each one's device is registered.
 #[test]
 fn the_key_and_a_shortcut_share_the_listener() {
     let m = Shortcut::new(

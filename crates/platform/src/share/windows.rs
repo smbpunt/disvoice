@@ -1,27 +1,27 @@
-//! Partage d'écran sous Windows (F117, F121, F122) :
+//! Screen sharing on Windows (F117, F121, F122):
 //!
-//! - **Sélecteur** : liste des écrans et des fenêtres construite ici
-//!   ([`sources`]) et dessinée par le client ; [`open`] ouvre la source
-//!   choisie. Le sélecteur du système (`pick`) n'est pas utilisé : il ne dit
-//!   pas quelle fenêtre a été choisie, donc pas de quel processus capturer
-//!   le son.
-//! - **Image** : Windows.Graphics.Capture (curseur compris), conversion en
-//!   NV12 à la taille voulue par le processeur vidéo de Direct3D 11, puis
-//!   relecture en mémoire : les traits de `client-core` font passer des
-//!   images en mémoire (coût de la relecture non mesuré).
-//! - **Son** : bouclage WASAPI par processus, « ce processus et ses
-//!   enfants » pour une fenêtre, « tout sauf Disvoice » pour un écran.
-//!   Absent avant la build 20348 (Windows 10) : le partage part sans son.
-//! - **Codec** : encodeur H.264 de Media Foundation (matériel s'il y en a
-//!   un qui accepte des images en mémoire, logiciel sinon) et décodeur
-//!   H.264 de Media Foundation, chacun dans son propre fil COM.
+//! - **Picker**: list of screens and windows built here
+//!   ([`sources`]) and drawn by the client; [`open`] opens the chosen
+//!   source. The system picker (`pick`) is not used: it does not say
+//!   which window was chosen, hence which process to capture
+//!   the sound from.
+//! - **Image**: Windows.Graphics.Capture (cursor included), conversion to
+//!   NV12 at the wanted size by the Direct3D 11 video processor, then
+//!   read back into memory: the `client-core` traits pass in-memory
+//!   frames (cost of the read-back not measured).
+//! - **Sound**: per-process WASAPI loopback, "this process and its
+//!   children" for a window, "everything except Disvoice" for a screen.
+//!   Absent before build 20348 (Windows 10): the share starts without sound.
+//! - **Codec**: Media Foundation H.264 encoder (hardware if there is
+//!   one that accepts in-memory frames, software otherwise) and Media
+//!   Foundation H.264 decoder, each in its own COM thread.
 //!
-//! Les règles (version, liste, taille, format du son, rythme, flux H.264)
-//! sont des fonctions pures, compilées et testées sur tous les systèmes ;
-//! le reste n'existe que sous Windows.
+//! The rules (version, list, size, sound format, pacing, H.264 stream)
+//! are pure functions, compiled and tested on all systems;
+//! the rest exists only on Windows.
 
-// Hors Windows, seules les règles pures sont compilées (pour leurs tests) :
-// les fonctions qui les appellent n'existent pas.
+// Outside Windows, only the pure rules are compiled (for their tests):
+// the functions that call them do not exist.
 #![cfg_attr(not(windows), allow(dead_code, unused_imports))]
 
 mod audio_format;
@@ -77,14 +77,14 @@ mod platform {
     use super::{capture, decoder, mfplat, version};
     use crate::share::{PickDone, PickedShare, ShareError, ShareSupport, UnavailableReason};
 
-    /// Version de Windows, pour « À propos » (F147).
+    /// Windows version, for "About" (F147).
     pub(crate) fn system_version() -> Option<String> {
         version::current_build().map(version::label)
     }
 
-    /// Partager est-il possible ? Windows 10 1903 au moins, et
-    /// Windows.Graphics.Capture présent (absent de certaines éditions
-    /// serveur).
+    /// Is sharing possible? Windows 10 1903 at least, and
+    /// Windows.Graphics.Capture present (absent from some server
+    /// editions).
     pub(crate) fn support() -> ShareSupport {
         if !version::capture_allowed(version::current_build()) {
             return ShareSupport::Unavailable(UnavailableReason::SystemTooOld {
@@ -95,7 +95,7 @@ mod platform {
             return ShareSupport::Unavailable(UnavailableReason::NotSupported);
         }
         if !mfplat::is_present() {
-            tracing::warn!("partage indisponible : {}", mfplat::COMPONENT);
+            tracing::warn!("sharing unavailable: {}", mfplat::COMPONENT);
             return ShareSupport::Unavailable(UnavailableReason::MissingComponent {
                 component: mfplat::COMPONENT,
             });
@@ -103,26 +103,26 @@ mod platform {
         ShareSupport::Available
     }
 
-    /// Le sélecteur du système n'est pas utilisé sous Windows (voir le
-    /// module) : le client montre [`sources`] et appelle [`open`].
+    /// The system picker is not used on Windows (see the
+    /// module): the client shows [`sources`] and calls [`open`].
     pub(crate) fn pick(done: PickDone) {
         done(Err(ShareError::Unavailable(
             UnavailableReason::NotSupported,
         )));
     }
 
-    /// Écrans et fenêtres partageables, pour le sélecteur du client : les
-    /// écrans d'abord (le principal en premier), puis les fenêtres de
-    /// premier plan, sans celles de Disvoice. Vide si le système ne rend
-    /// rien (session sans bureau) ; ne panique pas.
+    /// Shareable screens and windows, for the client's picker: the
+    /// screens first (the main one first), then the foreground
+    /// windows, without Disvoice's. Empty if the system returns
+    /// nothing (session without a desktop); does not panic.
     pub fn sources() -> Vec<SourceEntry> {
         picker::build_list(picker::monitors(), picker::windows(), std::process::id())
     }
 
-    /// Ouvre la source choisie dans [`sources`] : la capture de l'image, et
-    /// celle du son si ce Windows sait isoler le son d'une application
-    /// (F122) ; sinon `audio` est `None` et le partage part sans son. La
-    /// capture ne démarre qu'au `start` des sources rendues.
+    /// Opens the source chosen in [`sources`]: the image capture, and
+    /// the sound capture if this Windows can isolate an application's sound
+    /// (F122); otherwise `audio` is `None` and the share starts without sound. The
+    /// capture only starts at the `start` of the returned sources.
     pub fn open(choice: &SourceChoice) -> Result<PickedShare, ShareError> {
         if let ShareSupport::Unavailable(reason) = support() {
             return Err(ShareError::Unavailable(reason));
@@ -152,7 +152,7 @@ mod platform {
         let audio = version::app_audio_allowed(version::current_build())
             .then(|| Box::new(ProcessLoopback::new(loopback)) as _);
         if audio.is_none() {
-            tracing::info!("bouclage audio par processus absent : partage sans son");
+            tracing::info!("per-process audio loopback absent: sharing without sound");
         }
         Ok(PickedShare {
             video: Box::new(WindowsScreen::new(target, kind)),
@@ -160,14 +160,14 @@ mod platform {
         })
     }
 
-    /// Encodeur H.264 de Media Foundation, matériel d'abord.
+    /// Media Foundation H.264 encoder, hardware first.
     pub(crate) fn video_encoder() -> Result<Box<dyn VideoEncoder>, ShareError> {
         MfEncoder::new(EncoderChoice::HardwareFirst)
             .map(|encoder| Box::new(encoder) as _)
             .map_err(|error| ShareError::System(error.to_string()))
     }
 
-    /// Décodeur H.264 de Media Foundation.
+    /// Media Foundation H.264 decoder.
     pub(crate) fn video_decoder() -> Result<Box<dyn VideoDecoder>, ShareError> {
         decoder::MfDecoder::new()
             .map(|decoder| Box::new(decoder) as _)

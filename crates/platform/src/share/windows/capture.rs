@@ -1,20 +1,20 @@
-//! Capture d'un écran ou d'une fenêtre par Windows.Graphics.Capture
-//! ([`ScreenSource`], F117, F121) : curseur visible, images au rythme
-//! demandé, mises à la taille demandée (proportions gardées, jamais
-//! agrandies), converties en NV12 et poussées en mémoire.
+//! Capture of a screen or window through Windows.Graphics.Capture
+//! ([`ScreenSource`], F117, F121): visible cursor, frames at the requested
+//! rate, brought to the requested size (proportions kept, never
+//! enlarged), converted to NV12 and pushed into memory.
 //!
-//! Un fil par capture : il entre dans l'appartement COM, crée la session
-//! et attend l'ordre d'arrêt. Les images arrivent sur un fil du système
-//! (réserve « libre de fil ») et y sont converties. La capture s'arrête
-//! quand la source est lâchée, quand la chaîne ferme sa file, quand la
-//! fenêtre partagée se ferme (ou l'écran se débranche), ou quand le
-//! périphérique graphique est perdu.
+//! One thread per capture: it enters the COM apartment, creates the session
+//! and waits for the stop order. Frames arrive on a system thread
+//! ("free-threaded" pool) and are converted there. The capture stops
+//! when the source is dropped, when the pipeline closes its queue, when the
+//! shared window closes (or the screen is unplugged), or when the
+//! graphics device is lost.
 //!
-//! Ces deux dernières fins ne peuvent pas être dites à la chaîne : ni
-//! `ScreenSource` ni `FrameSink` n'ont de quoi signaler une source finie.
-//! Elles sont journalisées en `warn` ; il faudrait au trait, par exemple,
-//! un `FrameSink::end(raison)` ou un rappel « source terminée » pour que
-//! l'interface arrête le partage (à décider avec T31).
+//! These last two endings cannot be reported to the pipeline: neither
+//! `ScreenSource` nor `FrameSink` has a way to signal a finished source.
+//! They are logged at `warn`; the trait would need, for example,
+//! a `FrameSink::end(reason)` or a "source ended" callback for
+//! the interface to stop the share (to be decided with T31).
 
 mod frames;
 mod session;
@@ -29,36 +29,36 @@ use self::session::Capture;
 use super::com::{ComApartment, ComThread, Ready};
 use super::picker::Target;
 
-/// Windows.Graphics.Capture est-il là (Windows 10 1903 et plus, hors
-/// éditions serveur sans bureau) ?
+/// Is Windows.Graphics.Capture there (Windows 10 1903 and later, excluding
+/// server editions without a desktop)?
 pub(super) fn is_supported() -> bool {
     GraphicsCaptureSession::IsSupported().unwrap_or(false)
 }
 
-/// Pourquoi une capture s'arrête.
+/// Why a capture stops.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum StopReason {
-    /// La source a été lâchée ou redémarrée.
+    /// The source was dropped or restarted.
     Dropped,
-    /// La chaîne a fermé sa file.
+    /// The pipeline closed its queue.
     SinkClosed,
-    /// La fenêtre partagée s'est fermée, ou l'écran a été débranché.
+    /// The shared window closed, or the screen was unplugged.
     SourceClosed,
-    /// Le périphérique graphique a été perdu.
+    /// The graphics device was lost.
     DeviceLost,
 }
 
-/// Écran ou fenêtre choisi, capturé à partir de `start`.
+/// Chosen screen or window, captured from `start`.
 pub(super) struct WindowsScreen {
     target: Target,
     kind: ShareSource,
     running: Option<Running>,
 }
 
-/// Fil de capture en cours.
+/// Capture thread in progress.
 struct Running {
-    /// Ordre d'arrêt (les gestionnaires du système en gardent une copie
-    /// pour arrêter aussi).
+    /// Stop order (the system handlers keep a copy
+    /// to stop as well).
     stop: Sender<StopReason>,
     _thread: ComThread,
 }
@@ -79,13 +79,13 @@ impl ScreenSource for WindowsScreen {
     }
 
     fn start(&mut self, request: CaptureRequest, sink: FrameSink) -> Result<(), MediaError> {
-        // Une capture déjà lancée est arrêtée avant la nouvelle.
+        // A capture already running is stopped before the new one.
         self.running = None;
         let (stop, stopped) = channel::<StopReason>();
         let target = self.target.clone();
         let handler_stop = stop.clone();
-        // Démarrage trop lent : l'appelant a abandonné, le fil le voit à
-        // l'envoi de son signal et arrête aussitôt la capture.
+        // Start too slow: the caller gave up, the thread sees it when
+        // sending its signal and stops the capture at once.
         let thread = ComThread::spawn("capture d'écran", move |ready| {
             run(target, request, (sink, handler_stop), &stopped, ready);
         })?;
@@ -97,7 +97,7 @@ impl ScreenSource for WindowsScreen {
     }
 }
 
-/// Corps du fil de capture : COM, session, attente de l'arrêt, fermeture.
+/// Capture thread body: COM, session, waiting for the stop, closing.
 fn run(
     target: Target,
     request: CaptureRequest,
@@ -105,7 +105,7 @@ fn run(
     stopped: &Receiver<StopReason>,
     ready: &Ready,
 ) {
-    // Gardée pour dire à la chaîne que la source s'est arrêtée seule.
+    // Kept to tell the pipeline that the source stopped on its own.
     let ended = sink.clone();
     let started = ComApartment::multithreaded()
         .and_then(|com| Ok((com, Capture::start(&target, request, sink, handler_stop)?)));
@@ -120,14 +120,14 @@ fn run(
         capture.stop();
         return;
     }
-    // Un message, ou tous les émetteurs partis : fin.
+    // A message, or all senders gone: end.
     match stopped.recv().unwrap_or(StopReason::Dropped) {
         StopReason::SourceClosed => {
-            tracing::warn!("source du partage fermée (fenêtre fermée ou écran débranché)");
+            tracing::warn!("share source closed (window closed or screen unplugged)");
             ended.end();
         }
         StopReason::DeviceLost => {
-            tracing::warn!("partage arrêté : périphérique graphique perdu");
+            tracing::warn!("share stopped: graphics device lost");
             ended.end();
         }
         StopReason::Dropped | StopReason::SinkClosed => {}
@@ -137,7 +137,7 @@ fn run(
 
 impl Drop for Running {
     fn drop(&mut self) {
-        // Ordre d'arrêt ; le champ `_thread` attend ensuite la fin du fil.
+        // Stop order; the `_thread` field then waits for the thread to end.
         let _ = self.stop.send(StopReason::Dropped);
     }
 }

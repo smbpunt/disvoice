@@ -1,19 +1,19 @@
-//! Direct3D 11 pour la capture : périphérique partagé avec
-//! Windows.Graphics.Capture, conversion BGRA → NV12 à la taille voulue par
-//! le processeur vidéo du GPU, puis relecture en mémoire ([`VideoFrame`]).
+//! Direct3D 11 for the capture: device shared with
+//! Windows.Graphics.Capture, BGRA → NV12 conversion at the wanted size by
+//! the GPU's video processor, then read-back into memory ([`VideoFrame`]).
 //!
-//! Le contexte immédiat n'est pas libre de fil : le périphérique est créé
-//! avec la protection multithread (`ID3D11Multithread`), et la conversion
-//! est de plus sérialisée par son propre verrou (`capture/frames.rs`).
-//! Couleurs : RVB pleine échelle en entrée, YUV BT.709 plage limitée en
-//! sortie.
+//! The immediate context is not free-threaded: the device is created
+//! with multithread protection (`ID3D11Multithread`), and the conversion
+//! is furthermore serialised by its own lock (`capture/frames.rs`).
+//! Colours: full-range RGB as input, limited-range BT.709 YUV as
+//! output.
 //!
-//! Texture d'entrée du processeur vidéo : `D3D11_BIND_RENDER_TARGET` et
-//! `D3D11_USAGE_DEFAULT` suffisent. La documentation de
-//! `CreateVideoProcessorInputView` admet toute combinaison qui comprend
-//! `RENDER_TARGET`, `DECODER`, `VIDEO_ENCODER` ou `UNORDERED_ACCESS`, ou
-//! aucun drapeau, sans multiéchantillonnage et en `USAGE_DEFAULT` ;
-//! `SHADER_RESOURCE` n'y est pas exigé.
+//! Video processor input texture: `D3D11_BIND_RENDER_TARGET` and
+//! `D3D11_USAGE_DEFAULT` are enough. The documentation of
+//! `CreateVideoProcessorInputView` allows any combination that includes
+//! `RENDER_TARGET`, `DECODER`, `VIDEO_ENCODER` or `UNORDERED_ACCESS`, or
+//! no flag, without multisampling and with `USAGE_DEFAULT`;
+//! `SHADER_RESOURCE` is not required.
 
 use std::time::Duration;
 
@@ -38,8 +38,8 @@ mod processor;
 
 use self::processor::Processor;
 
-/// Périphérique D3D11 matériel, avec prise en charge vidéo, protégé pour
-/// l'usage multithread.
+/// Hardware D3D11 device, with video support, protected for
+/// multithreaded use.
 #[derive(Clone)]
 pub(super) struct Gpu {
     pub(super) device: ID3D11Device,
@@ -50,8 +50,8 @@ impl Gpu {
     pub(super) fn new() -> Result<Self, MediaError> {
         let mut device = None;
         let mut context = None;
-        // SAFETY: création d'un périphérique matériel par défaut ; les
-        // sorties sont des `Option` locales.
+        // SAFETY: creation of a default hardware device; the
+        // outputs are local `Option`s.
         unsafe {
             D3D11CreateDevice(
                 None,
@@ -70,14 +70,14 @@ impl Gpu {
             return Err(MediaError::Codec("D3D11CreateDevice n'a rien rendu".into()));
         };
         let multithread: ID3D11Multithread = device.cast().map_err(failed("ID3D11Multithread"))?;
-        // SAFETY: réglage d'un périphérique vivant : ses appels au contexte
-        // immédiat sont désormais sérialisés.
+        // SAFETY: setting on a live device: its calls to the immediate
+        // context are now serialised.
         let _ = unsafe { multithread.SetMultithreadProtected(true) };
         Ok(Self { device, context })
     }
 
-    /// Texture 2D simple : cible du GPU (`staging` faux) ou texture de
-    /// relecture lisible par le processeur.
+    /// Plain 2D texture: GPU target (`staging` false) or CPU-readable
+    /// read-back texture.
     pub(super) fn texture(
         &self,
         size: (u32, u32),
@@ -112,26 +112,26 @@ impl Gpu {
             MiscFlags: 0,
         };
         let mut texture = None;
-        // SAFETY: descripteur complet, aucune donnée initiale.
+        // SAFETY: complete descriptor, no initial data.
         unsafe { self.device.CreateTexture2D(&desc, None, Some(&mut texture)) }
             .map_err(failed("CreateTexture2D"))?;
         texture.ok_or_else(|| MediaError::Codec("CreateTexture2D n'a rien rendu".into()))
     }
 }
 
-/// Conversion d'une image capturée (BGRA) en image NV12 en mémoire.
+/// Conversion of a captured frame (BGRA) into an in-memory NV12 frame.
 pub(super) struct Converter {
     gpu: Gpu,
-    /// Selon les tailles d'entrée et de sortie courantes.
+    /// According to the current input and output sizes.
     stage: Option<Stage>,
 }
 
-/// Ressources pour une taille d'entrée et une taille de sortie.
+/// Resources for an input size and an output size.
 struct Stage {
     input: (u32, u32),
     output: FrameSize,
     processor: Processor,
-    /// Copie de l'image capturée (les textures du système tournent).
+    /// Copy of the captured frame (the system's textures rotate).
     copy: ID3D11Texture2D,
     nv12: ID3D11Texture2D,
     staging: ID3D11Texture2D,
@@ -142,16 +142,16 @@ impl Converter {
         Self { gpu, stage: None }
     }
 
-    /// Le périphérique a-t-il été perdu (pilote mis à jour, carte retirée,
-    /// `DXGI_ERROR_DEVICE_REMOVED`) ? Rien ne peut alors continuer.
+    /// Has the device been lost (driver updated, card removed,
+    /// `DXGI_ERROR_DEVICE_REMOVED`)? Nothing can then continue.
     pub(super) fn device_lost(&self) -> bool {
-        // SAFETY: simple lecture de l'état d'un périphérique vivant.
+        // SAFETY: simple read of a live device's state.
         unsafe { self.gpu.device.GetDeviceRemovedReason() }.is_err()
     }
 
-    /// Prépare les textures et le processeur pour une copie de taille
-    /// `input` convertie en `output` : appelé au démarrage pour qu'une
-    /// erreur remonte à `start`, puis à chaque taille adoptée.
+    /// Prepares the textures and the processor for a copy of size
+    /// `input` converted to `output`: called at startup so that an
+    /// error comes up at `start`, then at each adopted size.
     pub(super) fn prepare(
         &mut self,
         input: (u32, u32),
@@ -185,9 +185,9 @@ impl Converter {
             .ok_or_else(|| MediaError::Codec("conversion non préparée".into()))
     }
 
-    /// Convertit la zone `visible` en haut à gauche de `source` en une
-    /// image NV12 de taille `output`, mise à l'échelle. `input` est la
-    /// taille de la copie (taille adoptée) ; `visible` y tient (voir
+    /// Converts the `visible` area at the top left of `source` into an
+    /// NV12 frame of size `output`, scaled. `input` is the
+    /// size of the copy (adopted size); `visible` fits in it (see
     /// `sizing::visible_region`).
     pub(super) fn convert(
         &mut self,
@@ -206,19 +206,19 @@ impl Converter {
             bottom: visible.1.min(input.1),
             back: 1,
         };
-        // SAFETY: textures vivantes du même périphérique ; la zone copiée
-        // tient dans la source (bornée par l'appelant à sa taille) et dans
-        // la copie (bornée ci-dessus).
+        // SAFETY: live textures of the same device; the copied area
+        // fits in the source (bounded by the caller to its size) and in
+        // the copy (bounded above).
         unsafe { context.CopySubresourceRegion(&stage.copy, 0, 0, 0, 0, source, 0, Some(&region)) };
         stage.processor.blit((region.right, region.bottom))?;
-        // SAFETY: copie GPU vers la texture de relecture, de même taille et
-        // de même format.
+        // SAFETY: GPU copy to the read-back texture, of the same size and
+        // the same format.
         unsafe { context.CopyResource(&stage.staging, &stage.nv12) };
         read_nv12(&context, &stage.staging, output, timestamp)
     }
 }
 
-/// Relit une texture NV12 de relecture en [`VideoFrame`].
+/// Reads an NV12 read-back texture into a [`VideoFrame`].
 fn read_nv12(
     context: &ID3D11DeviceContext,
     staging: &ID3D11Texture2D,
@@ -226,8 +226,8 @@ fn read_nv12(
     timestamp: Duration,
 ) -> Result<VideoFrame, MediaError> {
     let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
-    // SAFETY: texture de relecture verrouillée en lecture ; déverrouillée
-    // avant de rendre la main dans tous les cas.
+    // SAFETY: read-back texture locked for reading; unlocked
+    // before handing control back in all cases.
     unsafe { context.Map(staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped)) }
         .map_err(failed("Map (NV12)"))?;
     let pitch = mapped.RowPitch as usize;
@@ -235,10 +235,10 @@ fn read_nv12(
     let lengths = plane_len(pitch, width, rows).zip(plane_len(pitch, width, rows / 2));
     let frame = match lengths {
         Some((luma_len, chroma_len)) if !mapped.pData.is_null() && pitch >= width => {
-            // SAFETY: disposition documentée d'une texture NV12 verrouillée :
-            // `rows` lignes de luminance de `pitch` octets, puis `rows / 2`
-            // lignes de chrominance au même pas ; la dernière ligne de
-            // chaque plan n'est lue que sur `width` octets.
+            // SAFETY: documented layout of a locked NV12 texture:
+            // `rows` luma rows of `pitch` bytes, then `rows / 2`
+            // chroma rows at the same stride; the last row of
+            // each plane is only read for `width` bytes.
             let (luma, chroma) = unsafe {
                 let base = mapped.pData.cast::<u8>().cast_const();
                 (
@@ -250,7 +250,7 @@ fn read_nv12(
         }
         _ => Err(MediaError::Codec("texture NV12 illisible".into())),
     };
-    // SAFETY: équilibre le `Map` réussi ; les tranches ne servent plus.
+    // SAFETY: balances the successful `Map`; the slices are no longer used.
     unsafe { context.Unmap(staging, 0) };
     frame
 }

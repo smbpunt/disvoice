@@ -1,6 +1,6 @@
-//! Outils communs aux MFT de Media Foundation (encodeur et décodeur) :
-//! types de média, échantillons en mémoire, lecture des sorties. Appelés
-//! seulement depuis le fil COM qui possède le MFT ([`super::com::Worker`]).
+//! Tools shared by the Media Foundation MFTs (encoder and decoder):
+//! media types, in-memory samples, reading of outputs. Called
+//! only from the COM thread that owns the MFT ([`super::com::Worker`]).
 
 use std::mem::ManuallyDrop;
 
@@ -19,11 +19,11 @@ use super::com::failed;
 use super::mfplat::Mfplat;
 use super::ticks::pack;
 
-/// Sorties lues d'affilée au plus par un `drain` (un MFT qui annoncerait
-/// sans fin des changements de type ne bloque pas le fil).
+/// Outputs read in a row at most by a `drain` (an MFT that would announce
+/// type changes endlessly does not block the thread).
 pub(super) const MAX_OUTPUTS_PER_DRAIN: usize = 64;
 
-/// Type vidéo : `subtype` (NV12, H.264), taille et fréquence, progressif.
+/// Video type: `subtype` (NV12, H.264), size and frame rate, progressive.
 pub(super) fn video_type(
     api: Mfplat,
     subtype: &GUID,
@@ -31,8 +31,8 @@ pub(super) fn video_type(
     frame_rate: u32,
 ) -> Result<IMFMediaType, MediaError> {
     let media_type = api.create_media_type()?;
-    // SAFETY: type de média neuf, possédé ici ; attributs et valeurs du
-    // type attendu par chaque clé.
+    // SAFETY: new media type, owned here; attributes and values of the
+    // type each key expects.
     unsafe {
         media_type
             .SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)
@@ -50,7 +50,7 @@ pub(super) fn video_type(
     }
 }
 
-/// Échantillon en mémoire qui contient une copie de `data`.
+/// In-memory sample that contains a copy of `data`.
 pub(super) fn memory_sample(
     api: Mfplat,
     data: &[u8],
@@ -61,9 +61,9 @@ pub(super) fn memory_sample(
         .map_err(|_| MediaError::InvalidFrame("échantillon trop grand"))?;
     let buffer = api.create_memory_buffer(length)?;
     let sample = api.create_sample()?;
-    // SAFETY: tampon neuf d'au moins `length` octets, verrouillé pendant la
-    // copie de `length` octets puis déverrouillé ; l'échantillon retient le
-    // tampon.
+    // SAFETY: new buffer of at least `length` bytes, locked during the
+    // copy of `length` bytes then unlocked; the sample retains the
+    // buffer.
     unsafe {
         let mut target = std::ptr::null_mut();
         buffer
@@ -83,20 +83,20 @@ pub(super) fn memory_sample(
     }
 }
 
-/// Résultat d'un `ProcessOutput`.
+/// Result of a `ProcessOutput`.
 pub(super) enum Output {
-    /// Une sortie prête.
+    /// A ready output.
     Sample(IMFSample),
-    /// Le MFT attend d'autres entrées.
+    /// The MFT is waiting for more input.
     NeedMoreInput,
-    /// Le type de sortie a changé : à renégocier avant de relire.
+    /// The output type changed: to renegotiate before reading again.
     StreamChange,
 }
 
-/// Un appel à `ProcessOutput` sur le flux 0, avec notre échantillon si le
-/// MFT ne fournit pas les siens.
+/// A call to `ProcessOutput` on stream 0, with our sample if the
+/// MFT does not provide its own.
 pub(super) fn process_output(api: Mfplat, transform: &IMFTransform) -> Result<Output, MediaError> {
-    // SAFETY: lecture des besoins du flux 0 d'un MFT vivant, dans son fil.
+    // SAFETY: reading the needs of stream 0 of a live MFT, in its thread.
     let info =
         unsafe { transform.GetOutputStreamInfo(0) }.map_err(failed("GetOutputStreamInfo"))?;
     let provided =
@@ -106,13 +106,13 @@ pub(super) fn process_output(api: Mfplat, transform: &IMFTransform) -> Result<Ou
     } else {
         let buffer = api.create_memory_buffer(info.cbSize.max(1))?;
         let sample = api.create_sample()?;
-        // SAFETY: échantillon et tampon neufs, possédés ici.
+        // SAFETY: new sample and buffer, owned here.
         unsafe { sample.AddBuffer(&buffer) }.map_err(failed("AddBuffer"))?;
         Some(sample)
     };
-    // SAFETY: la structure de sortie est possédée ici ; ses deux champs
-    // `ManuallyDrop` sont repris (donc libérés une fois) juste après
-    // l'appel, que le MFT ait rempli notre échantillon ou fourni le sien.
+    // SAFETY: the output structure is owned here; its two
+    // `ManuallyDrop` fields are taken back (hence freed once) right after
+    // the call, whether the MFT filled our sample or provided its own.
     unsafe {
         let mut buffers = [MFT_OUTPUT_DATA_BUFFER {
             dwStreamID: 0,
@@ -137,10 +137,10 @@ pub(super) fn process_output(api: Mfplat, transform: &IMFTransform) -> Result<Ou
     }
 }
 
-/// Octets d'un échantillon (tampons mis bout à bout) et son instant.
+/// Bytes of a sample (buffers laid end to end) and its instant.
 pub(super) fn sample_bytes(sample: &IMFSample) -> Result<(Vec<u8>, i64), MediaError> {
-    // SAFETY: tampon contigu verrouillé pendant la copie de `length`
-    // octets, la longueur courante rendue par le verrou lui-même.
+    // SAFETY: contiguous buffer locked during the copy of `length`
+    // bytes, the current length returned by the lock itself.
     unsafe {
         let buffer = sample
             .ConvertToContiguousBuffer()
@@ -161,10 +161,10 @@ pub(super) fn sample_bytes(sample: &IMFSample) -> Result<(Vec<u8>, i64), MediaEr
     }
 }
 
-/// Valeur d'un attribut « blob » (en-tête de séquence), si présent.
+/// Value of a "blob" attribute (sequence header), if present.
 pub(super) fn blob(media_type: &IMFMediaType, key: &GUID) -> Option<Vec<u8>> {
-    // SAFETY: tampon de la taille annoncée par `GetBlobSize`, rempli par
-    // `GetBlob` qui ne dépasse pas la tranche donnée.
+    // SAFETY: buffer of the size announced by `GetBlobSize`, filled by
+    // `GetBlob` which does not exceed the given slice.
     unsafe {
         let size = media_type.GetBlobSize(key).ok()?;
         let mut data = vec![0u8; size as usize];
@@ -173,10 +173,10 @@ pub(super) fn blob(media_type: &IMFMediaType, key: &GUID) -> Option<Vec<u8>> {
     }
 }
 
-/// Règle une propriété du codec ; rend `false` s'il la refuse (les
-/// encodeurs n'acceptent pas tous les mêmes).
+/// Sets a codec property; returns `false` if it refuses (encoders
+/// do not all accept the same ones).
 pub(super) fn set_codec_value(codec: &ICodecAPI, key: &GUID, value: VARIANT) -> bool {
-    // SAFETY: clé et VARIANT valides pendant l'appel ; le VARIANT reste
-    // possédé ici (le codec en copie la valeur).
+    // SAFETY: key and VARIANT valid during the call; the VARIANT stays
+    // owned here (the codec copies its value).
     unsafe { codec.SetValue(key, &value) }.is_ok()
 }

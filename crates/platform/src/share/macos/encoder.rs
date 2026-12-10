@@ -1,11 +1,11 @@
-//! Encodeur H.264 VideoToolbox : profil Constrained Baseline (`42e01f` côté
-//! SDP), sans image B, temps réel, régulation normale du débit (T20 : la
-//! régulation faible latence jette des images au-delà du débit visé).
-//! Image clé seulement à la demande. Sortie AVCC convertie en Annex B, SPS
-//! et PPS devant chaque IDR.
+//! VideoToolbox H.264 encoder: Constrained Baseline profile (`42e01f` on the
+//! SDP side), no B-frames, real time, normal bitrate regulation (T20: low
+//! latency regulation drops frames beyond the target bitrate).
+//! Keyframe only on request. AVCC output converted to Annex B, SPS
+//! and PPS before each IDR.
 //!
-//! Synchrone : chaque image est attendue (`CompleteFrames`) avant de rendre
-//! la main, ce qui garde l'ordre de sortie égal à l'ordre d'entrée.
+//! Synchronous: each frame is awaited (`CompleteFrames`) before returning
+//! control, which keeps the output order equal to the input order.
 
 use std::ffi::c_void;
 use std::ptr::NonNull;
@@ -32,31 +32,31 @@ use objc2_video_toolbox::{
 use super::cf::{self, Failure};
 use super::{encoded, nv12, pixels};
 
-/// Ce que le rappel de sortie rend pour une image.
+/// What the output callback returns for a frame.
 enum Output {
-    /// Image encodée, en Annex B.
+    /// Encoded frame, in Annex B.
     Frame { data: Vec<u8>, keyframe: bool },
-    /// Image sautée par la régulation du débit.
+    /// Frame skipped by bitrate regulation.
     Dropped,
-    /// Erreur de l'encodeur ou de la conversion.
+    /// Encoder or conversion error.
     Failed(String),
 }
 
-/// Session ouverte pour une taille et une plage données.
+/// Session opened for a given size and range.
 struct Session {
     session: CFRetained<VTCompressionSession>,
     size: FrameSize,
     range: ColorRange,
     outputs: Receiver<Output>,
-    /// `Box<Sender<Output>>` lu par le rappel ; libéré après `invalidate`.
+    /// `Box<Sender<Output>>` read by the callback; freed after `invalidate`.
     context: *mut Sender<Output>,
 }
 
 impl Drop for Session {
     fn drop(&mut self) {
-        // SAFETY: session vivante. `CompleteFrames` rend toutes les images en
-        // cours, puis `Invalidate` garantit qu'aucun rappel ne suit : le
-        // contexte peut alors être libéré, une seule fois.
+        // SAFETY: live session. `CompleteFrames` returns all frames in
+        // progress, then `Invalidate` guarantees that no callback follows: the
+        // context can then be freed, once.
         unsafe {
             let _ = self.session.complete_frames(kCMTimeInvalid);
             self.session.invalidate();
@@ -65,18 +65,18 @@ impl Drop for Session {
     }
 }
 
-/// Encodeur VideoToolbox, ouvert à la première image et rouvert quand la
-/// taille ou la plage change.
+/// VideoToolbox encoder, opened on the first frame and reopened when the
+/// size or range changes.
 pub(crate) struct VtEncoder {
     session: Option<Session>,
     target: EncoderTarget,
-    /// Dernier instant passé à l'encodeur, qui les veut croissants.
+    /// Last instant passed to the encoder, which wants them increasing.
     last_pts: Option<Duration>,
 }
 
-// SAFETY: la session VideoToolbox est un objet CF à compteur atomique,
-// utilisable depuis n'importe quel fil ; l'encodeur n'est appelé que depuis
-// un fil à la fois (`&mut self`). Le contexte (`Sender`) est `Send`.
+// SAFETY: the VideoToolbox session is a CF object with an atomic counter,
+// usable from any thread; the encoder is only called from one
+// thread at a time (`&mut self`). The context (`Sender`) is `Send`.
 unsafe impl Send for VtEncoder {}
 
 impl VtEncoder {
@@ -92,14 +92,14 @@ impl VtEncoder {
         }
     }
 
-    /// Session pour cette image, ouverte ou rouverte au besoin.
+    /// Session for this frame, opened or reopened as needed.
     fn session_for(&mut self, frame: &VideoFrame) -> Result<&Session, Failure> {
         let session = match self.session.take() {
             Some(current) if current.size == frame.size() && current.range == frame.range() => {
                 current
             }
             stale => {
-                // L'ancienne session est fermée avant d'ouvrir la nouvelle.
+                // The old session is closed before opening the new one.
                 drop(stale);
                 let session = open(frame.size(), frame.range())?;
                 apply_target(&session.session, self.target)?;
@@ -109,7 +109,7 @@ impl VtEncoder {
         Ok(self.session.insert(session))
     }
 
-    /// Encode une image sur la session voulue.
+    /// Encodes a frame on the wanted session.
     fn encode_at(
         &mut self,
         frame: &VideoFrame,
@@ -120,9 +120,9 @@ impl VtEncoder {
         let buffer = pool_buffer(&session.session)?;
         pixels::write_frame(frame, &buffer)?;
         submit(&session.session, &buffer, pts, wanted == FrameKind::Key)?;
-        // Une sortie par image soumise, déjà rendue par `CompleteFrames`. Un
-        // appel en erreur lâche la session et sa file (`encode`) : ce qui est
-        // là vient de cette image.
+        // One output per submitted frame, already returned by `CompleteFrames`. A
+        // call in error drops the session and its queue (`encode`): what is
+        // there comes from this frame.
         match session.outputs.try_recv().ok() {
             Some(Output::Frame { data, keyframe }) => {
                 let kind = if keyframe {
@@ -137,13 +137,13 @@ impl VtEncoder {
         }
     }
 
-    /// Met la session hors d'usage sans la lâcher, comme le ferait le
-    /// système (tests).
+    /// Puts the session out of use without dropping it, as the
+    /// system would (tests).
     #[cfg(test)]
     pub(crate) fn break_session(&self) {
         if let Some(session) = &self.session {
-            // SAFETY: session vivante ; `Invalidate` peut être rappelé par
-            // le `Drop`, qui ignore alors l'erreur de `CompleteFrames`.
+            // SAFETY: live session; `Invalidate` can be called again by
+            // `Drop`, which then ignores the error of `CompleteFrames`.
             unsafe { session.session.invalidate() };
         }
     }
@@ -159,10 +159,10 @@ impl VideoEncoder for VtEncoder {
         self.last_pts = Some(pts);
         let result = self.encode_at(frame, pts, wanted);
         if result.is_err() {
-            // Session peut-être hors d'usage (`kVTInvalidSessionErr`…) : la
-            // suivante est rouverte et repart sur une image clé. Sa file de
-            // sorties part avec elle : aucun reste d'un appel en erreur ne
-            // peut être rendu pour une image suivante.
+            // Session possibly out of use (`kVTInvalidSessionErr`…): the
+            // next one is reopened and restarts on a keyframe. Its queue of
+            // outputs goes with it: no leftover of a call in error can
+            // be returned for a later frame.
             self.session = None;
         }
         result
@@ -177,8 +177,8 @@ impl VideoEncoder for VtEncoder {
     }
 }
 
-/// Instant à donner à l'encodeur : celui de l'image, ou une microseconde
-/// après le précédent s'il ne croît pas (VideoToolbox les veut croissants).
+/// Instant to give the encoder: the frame's, or one microsecond
+/// after the previous one if it does not increase (VideoToolbox wants them increasing).
 pub(crate) fn next_pts(last: Option<Duration>, timestamp: Duration) -> Duration {
     match last {
         Some(last) if timestamp <= last => last + Duration::from_micros(1),
@@ -186,25 +186,25 @@ pub(crate) fn next_pts(last: Option<Duration>, timestamp: Duration) -> Duration 
     }
 }
 
-/// L'encodeur H.264 s'ouvre-t-il sur cette machine ? (tests)
+/// Does the H.264 encoder open on this machine? (tests)
 #[cfg(test)]
 pub(crate) fn probe(size: FrameSize) -> Result<(), Failure> {
     open(size, ColorRange::Full).map(drop)
 }
 
-/// Ouvre une session de compression.
+/// Opens a compression session.
 fn open(size: FrameSize, range: ColorRange) -> Result<Session, Failure> {
-    // SAFETY: constante `CFStringRef` exportée par VideoToolbox.
+    // SAFETY: `CFStringRef` constant exported by VideoToolbox.
     let hardware = unsafe { kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder };
-    // Matériel de préférence, logiciel accepté (machine virtuelle).
+    // Hardware preferred, software accepted (virtual machine).
     let specification: CFRetained<CFDictionary<CFString, CFType>> =
         CFDictionary::from_slices(&[hardware], &[cf::cf_bool(true)]);
     let source = cf::nv12_attributes(&[nv12::format_of(range)], Some(size));
     let (sender, outputs) = channel();
     let context = Box::into_raw(Box::new(sender));
     let mut out: *mut VTCompressionSession = std::ptr::null_mut();
-    // SAFETY: dictionnaires CF valides ; `context` vit jusqu'au `Drop` de la
-    // session, après `invalidate` ; `out` reçoit une session retenue (+1).
+    // SAFETY: valid CF dictionaries; `context` lives until the session's `Drop`,
+    // after `invalidate`; `out` receives a retained session (+1).
     let status = unsafe {
         VTCompressionSession::create(
             None,
@@ -220,7 +220,7 @@ fn open(size: FrameSize, range: ColorRange) -> Result<Session, Failure> {
         )
     };
     let Some(pointer) = NonNull::new(out).filter(|_| status == 0) else {
-        // SAFETY: aucune session n'a été créée : le contexte est à nous seuls.
+        // SAFETY: no session was created: the context is ours alone.
         drop(unsafe { Box::from_raw(context) });
         return Err(Failure {
             call: "VTCompressionSessionCreate",
@@ -228,7 +228,7 @@ fn open(size: FrameSize, range: ColorRange) -> Result<Session, Failure> {
         });
     };
     let session = Session {
-        // SAFETY: session rendue retenue (+1) par une fonction « Create ».
+        // SAFETY: session returned retained (+1) by a "Create" function.
         session: unsafe { CFRetained::from_raw(pointer) },
         size,
         range,
@@ -239,13 +239,13 @@ fn open(size: FrameSize, range: ColorRange) -> Result<Session, Failure> {
     Ok(session)
 }
 
-/// Réglages fixes : temps réel, sans réordonnancement, Constrained Baseline.
+/// Fixed settings: real time, no reordering, Constrained Baseline.
 fn configure(session: &VTCompressionSession) -> Result<(), Failure> {
     let target: &CFType = session;
-    // SAFETY: tout le bloc porte sur une session de compression vivante :
-    // les clés sont des constantes `CFStringRef` de VideoToolbox, chaque
-    // valeur a le type que sa clé attend (booléen, chaîne de profil, nombre),
-    // et `PrepareToEncodeFrames` ne demande qu'une session valide.
+    // SAFETY: the whole block works on a live compression session:
+    // the keys are VideoToolbox `CFStringRef` constants, each
+    // value has the type its key expects (boolean, profile string, number),
+    // and `PrepareToEncodeFrames` only needs a valid session.
     unsafe {
         cf::set_property(
             target,
@@ -257,18 +257,18 @@ fn configure(session: &VTCompressionSession) -> Result<(), Failure> {
             kVTCompressionPropertyKey_AllowFrameReordering,
             cf::cf_bool(false),
         )?;
-        // Profil Constrained Baseline (42e0) : le niveau, lui, suit la taille
-        // (4.0 ou plus en 1080p) alors que le SDP annonce 42e01f (3.1). Fixer
-        // 3.1 plafonnerait à 720p ; les décodeurs (VideoToolbox, Media
-        // Foundation) ne refusent pas un niveau plus haut qu'annoncé.
+        // Constrained Baseline profile (42e0): the level, for its part, follows the size
+        // (4.0 or more at 1080p) whereas the SDP announces 42e01f (3.1). Fixing
+        // 3.1 would cap at 720p; the decoders (VideoToolbox, Media
+        // Foundation) do not refuse a level higher than announced.
         cf::set_property(
             target,
             kVTCompressionPropertyKey_ProfileLevel,
             kVTProfileLevel_H264_ConstrainedBaseline_AutoLevel,
         )?;
-        // Pas d'image clé périodique : la chaîne les demande quand un
-        // spectateur en a besoin. Zéro (« sans limite ») ne suffit pas :
-        // VideoToolbox en met alors une 30 images après chaque image clé.
+        // No periodic keyframe: the pipeline requests them when a
+        // viewer needs one. Zero ("no limit") is not enough:
+        // VideoToolbox then puts one 30 frames after each keyframe.
         let frames = CFNumber::new_i32(i32::MAX);
         let seconds = CFNumber::new_f64(1.0e9);
         cf::set_property(
@@ -285,7 +285,7 @@ fn configure(session: &VTCompressionSession) -> Result<(), Failure> {
     }
 }
 
-/// Débit moyen, débit de pointe sur une seconde et rythme attendu.
+/// Average bitrate, peak bitrate over one second and expected rate.
 fn apply_target(session: &VTCompressionSession, target: EncoderTarget) -> Result<(), Failure> {
     let average = CFNumber::new_i64(i64::from(target.bitrate_kbps) * 1_000);
     let peak_bytes = CFNumber::new_i64(i64::from(target.max_bitrate_kbps) * 1_000 / 8);
@@ -293,9 +293,9 @@ fn apply_target(session: &VTCompressionSession, target: EncoderTarget) -> Result
     let limits = CFArray::<CFType>::from_objects(&[&*peak_bytes as &CFType, &*one_second]);
     let rate = CFNumber::new_i64(i64::from(target.frame_rate));
     let session: &CFType = session;
-    // SAFETY: session de compression vivante ; clés constantes de
-    // VideoToolbox ; nombres pour les débits et le rythme, tableau
-    // [octets, secondes] pour `DataRateLimits`.
+    // SAFETY: live compression session; constant keys of
+    // VideoToolbox; numbers for the bitrates and the rate, array
+    // [bytes, seconds] for `DataRateLimits`.
     unsafe {
         cf::set_property(session, kVTCompressionPropertyKey_AverageBitRate, &average)?;
         cf::set_property(session, kVTCompressionPropertyKey_DataRateLimits, &limits)?;
@@ -303,26 +303,26 @@ fn apply_target(session: &VTCompressionSession, target: EncoderTarget) -> Result
     }
 }
 
-/// Tampon source pris dans le pool de la session (pas de copie de plus).
+/// Source buffer taken from the session's pool (no extra copy).
 fn pool_buffer(session: &VTCompressionSession) -> Result<CFRetained<CVPixelBuffer>, Failure> {
-    // SAFETY: session vivante ; le pool rendu est retenu.
+    // SAFETY: live session; the returned pool is retained.
     let pool = unsafe { session.pixel_buffer_pool() }.ok_or(Failure {
         call: "VTCompressionSessionGetPixelBufferPool",
         status: -1,
     })?;
     let mut out: *mut CVPixelBuffer = std::ptr::null_mut();
-    // SAFETY: pool vivant ; `out` reçoit un tampon retenu (+1).
+    // SAFETY: live pool; `out` receives a retained buffer (+1).
     let status =
         unsafe { CVPixelBufferPool::create_pixel_buffer(None, &pool, NonNull::from(&mut out)) };
     let pointer = NonNull::new(out).filter(|_| status == 0).ok_or(Failure {
         call: "CVPixelBufferPoolCreatePixelBuffer",
         status,
     })?;
-    // SAFETY: tampon rendu retenu (+1) par une fonction « Create ».
+    // SAFETY: buffer returned retained (+1) by a "Create" function.
     Ok(unsafe { CFRetained::from_raw(pointer) })
 }
 
-/// Soumet une image et attend sa sortie.
+/// Submits a frame and waits for its output.
 fn submit(
     session: &VTCompressionSession,
     buffer: &CVPixelBuffer,
@@ -330,15 +330,15 @@ fn submit(
     keyframe: bool,
 ) -> Result<(), Failure> {
     let options: Option<CFRetained<CFDictionary<CFString, CFType>>> = keyframe.then(|| {
-        // SAFETY: constante `CFStringRef` exportée par VideoToolbox.
+        // SAFETY: `CFStringRef` constant exported by VideoToolbox.
         let key = unsafe { kVTEncodeFrameOptionKey_ForceKeyFrame };
         CFDictionary::from_slices(&[key], &[cf::cf_bool(true)])
     });
     let time = cf::cm_time(pts);
     let mut flags = VTEncodeInfoFlags::empty();
-    // SAFETY: session, tampon et options vivants pendant l'appel ;
-    // l'encodeur retient le tampon s'il le garde. Pas de référence par
-    // image (`source_frame_refcon` nul).
+    // SAFETY: session, buffer and options alive during the call;
+    // the encoder retains the buffer if it keeps it. No per-frame
+    // reference (`source_frame_refcon` null).
     let status = unsafe {
         session.encode_frame(
             buffer,
@@ -350,18 +350,18 @@ fn submit(
         )
     };
     cf::check("VTCompressionSessionEncodeFrame", status)?;
-    // SAFETY: session vivante ; rend la main quand l'image est sortie.
+    // SAFETY: live session; returns when the frame is out.
     let status = unsafe { session.complete_frames(time) };
     cf::check("VTCompressionSessionCompleteFrames", status)
 }
 
-/// Rappel de sortie de VideoToolbox.
+/// VideoToolbox output callback.
 ///
 /// # Safety
 ///
-/// Appelé par VideoToolbox seulement : `context` est le `Box<Sender>` de la
-/// session (libéré après `invalidate`), `sample` est nul ou prêté (+0)
-/// pendant l'appel.
+/// Called by VideoToolbox only: `context` is the session's `Box<Sender>`
+/// (freed after `invalidate`), `sample` is null or lent (+0)
+/// during the call.
 unsafe extern "C-unwind" fn compression_output(
     context: *mut c_void,
     _frame: *mut c_void,
@@ -369,14 +369,14 @@ unsafe extern "C-unwind" fn compression_output(
     flags: VTEncodeInfoFlags,
     sample: *mut CMSampleBuffer,
 ) {
-    // SAFETY: voir « Safety » ci-dessus.
+    // SAFETY: see "Safety" above.
     let sender = unsafe { &*context.cast::<Sender<Output>>() };
     let output = if status != 0 {
         Output::Failed(format!("encodage : statut {status}"))
     } else if flags.contains(VTEncodeInfoFlags::FrameDropped) || sample.is_null() {
         Output::Dropped
     } else {
-        // SAFETY: tampon non nul, prêté pendant l'appel.
+        // SAFETY: non-null buffer, lent during the call.
         match encoded::to_annex_b(unsafe { &*sample }) {
             Ok((data, keyframe)) => Output::Frame { data, keyframe },
             Err(error) => Output::Failed(error.to_string()),

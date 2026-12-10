@@ -1,12 +1,12 @@
-//! Décodeur H.264 de Media Foundation ([`VideoDecoder`]) : Annex B → NV12
-//! en mémoire, recadré à la taille du SPS (le décodeur rend des tampons
-//! alignés, 1088 lignes pour du 1080p).
+//! Media Foundation H.264 decoder ([`VideoDecoder`]): Annex B → in-memory
+//! NV12, cropped to the SPS size (the decoder returns aligned buffers,
+//! 1088 rows for 1080p).
 //!
-//! Le MFT (« H264 Video Decoder MFT » de Microsoft, synchrone, faible
-//! latence, sans carte graphique) vit dans son propre fil COM ([`Worker`]).
-//! Il est créé au premier SPS reçu, et recréé si la taille change. Avant
-//! la première image clé, chaque image est refusée par une erreur : la
-//! chaîne redemande alors une image clé.
+//! The MFT (Microsoft's "H264 Video Decoder MFT", synchronous, low
+//! latency, no graphics card) lives in its own COM thread ([`Worker`]).
+//! It is created at the first SPS received, and recreated if the size changes. Before
+//! the first keyframe, each frame is refused with an error: the
+//! pipeline then asks for a keyframe again.
 
 mod output;
 
@@ -31,26 +31,26 @@ use super::mf::{
 use super::mfplat::Mfplat;
 use super::ticks::frame_ticks;
 
-/// Attente maximale d'une réponse du décodeur.
+/// Maximum wait for a decoder answer.
 const CALL_WAIT: Duration = Duration::from_secs(3);
 
-/// Attente maximale quand l'image porte un SPS : le décodeur peut être
-/// (re)créé pendant l'appel.
+/// Maximum wait when the frame carries an SPS: the decoder may be
+/// (re)created during the call.
 const OPEN_WAIT: Duration = Duration::from_secs(10);
 
-/// Cadence annoncée au décodeur (sans effet sur le décodage).
+/// Frame rate announced to the decoder (no effect on decoding).
 const NOMINAL_RATE: u32 = 30;
 
 type Reply = Result<Option<VideoFrame>, MediaError>;
 
-/// Décodeur H.264 de Media Foundation.
+/// Media Foundation H.264 decoder.
 pub(super) struct MfDecoder {
     worker: Worker<Vec<u8>, Reply>,
 }
 
 impl MfDecoder {
-    /// Démarre le fil du décodeur (COM et Media Foundation) ; le MFT est
-    /// créé au premier SPS.
+    /// Starts the decoder thread (COM and Media Foundation); the MFT is
+    /// created at the first SPS.
     pub(super) fn new() -> Result<Self, MediaError> {
         let worker = Worker::spawn(
             "décodeur H.264",
@@ -97,28 +97,28 @@ impl DecoderState {
         };
         let decoded = session.decode(data);
         if decoded.is_err() {
-            // MFT en erreur : recréé à la prochaine image clé (la chaîne en
-            // redemande une sur cette erreur).
+            // MFT in error: recreated at the next keyframe (the pipeline asks
+            // for one again on this error).
             self.session = None;
         }
         decoded
     }
 }
 
-/// MFT décodeur ouvert pour une taille.
+/// Decoder MFT opened for a size.
 struct DecodeSession {
     api: Mfplat,
     transform: IMFTransform,
     size: FrameSize,
     layout: OutputLayout,
-    /// Numéro de l'image suivante (horodatage interne au MFT).
+    /// Number of the next frame (internal timestamp of the MFT).
     index: i64,
 }
 
 impl DecodeSession {
     fn open(api: Mfplat, size: FrameSize) -> Result<Self, MediaError> {
-        // SAFETY: MFT créé, réglé et utilisé dans ce fil (appartement
-        // multithread du `Worker`) ; types de média complets.
+        // SAFETY: MFT created, set up and used in this thread (multithreaded
+        // apartment of the `Worker`); complete media types.
         let transform = unsafe {
             let transform: IMFTransform =
                 CoCreateInstance(&CLSID_MSH264DecoderMFT, None, CLSCTX_INPROC_SERVER).map_err(
@@ -137,7 +137,7 @@ impl DecodeSession {
             transform
         };
         let layout = OutputLayout::negotiate(&transform, size)?;
-        // SAFETY: MFT réglé, début du flux.
+        // SAFETY: MFT set up, start of the stream.
         unsafe {
             transform
                 .ProcessMessage(MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, 0)
@@ -153,19 +153,19 @@ impl DecodeSession {
         })
     }
 
-    /// Donne une image ; rend la dernière image décodée prête.
+    /// Gives a frame; returns the last decoded frame ready.
     fn decode(&mut self, data: &[u8]) -> Reply {
         let duration = frame_ticks(NOMINAL_RATE);
         let sample = memory_sample(self.api, data, self.index * duration, duration)?;
         self.index += 1;
         let mut latest = None;
-        // SAFETY: échantillon complet, MFT en cours de flux, dans son fil.
+        // SAFETY: complete sample, MFT streaming, in its thread.
         match unsafe { self.transform.ProcessInput(0, &sample, 0) } {
             Err(error) if error.code() == MF_E_NOTACCEPTING => {
-                // Des sorties attendent : on les lit, puis on redonne
-                // l'image une fois.
+                // Outputs are waiting: read them, then give the
+                // frame again once.
                 self.drain(&mut latest)?;
-                // SAFETY: idem.
+                // SAFETY: same.
                 unsafe { self.transform.ProcessInput(0, &sample, 0) }
                     .map_err(failed("ProcessInput"))?;
             }
@@ -175,8 +175,8 @@ impl DecodeSession {
         Ok(latest)
     }
 
-    /// Lit les sorties prêtes ([`MAX_OUTPUTS_PER_DRAIN`] au plus) ; garde
-    /// la plus récente.
+    /// Reads the ready outputs ([`MAX_OUTPUTS_PER_DRAIN`] at most); keeps
+    /// the most recent.
     fn drain(&mut self, latest: &mut Option<VideoFrame>) -> Result<(), MediaError> {
         for _ in 0..MAX_OUTPUTS_PER_DRAIN {
             match process_output(self.api, &self.transform)? {

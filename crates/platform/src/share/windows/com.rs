@@ -1,10 +1,10 @@
-//! COM et Media Foundation : démarrage et arrêt appariés, et fil dédié qui
-//! possède des objets COM.
+//! COM and Media Foundation: paired startup and shutdown, and a dedicated thread that
+//! owns COM objects.
 //!
-//! Les traits de `client-core` sont `Send` : un encodeur peut être créé
-//! sur un fil et utilisé sur un autre. Les objets COM ne quittent donc
-//! jamais le fil qui les a créés ([`Worker`]) : ils y naissent, y servent et
-//! y sont libérés, avant `MFShutdown` et `CoUninitialize` du même fil.
+//! The `client-core` traits are `Send`: an encoder can be created
+//! on one thread and used on another. COM objects therefore never leave
+//! the thread that created them ([`Worker`]): they are born there, serve there and
+//! are freed there, before `MFShutdown` and `CoUninitialize` of the same thread.
 
 use std::marker::PhantomData;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, sync_channel};
@@ -17,29 +17,29 @@ use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninit
 use super::exchange::{CallError, Exchange, Server, exchange};
 use super::mfplat::{MediaFoundation, Mfplat};
 
-/// Attente maximale du démarrage d'un fil (création des objets COM ; pour
-/// le son, activation comprise, elle-même bornée à 5 s).
+/// Maximum wait for a thread to start (creation of the COM objects; for
+/// sound, activation included, itself bounded to 5 s).
 const START_WAIT: Duration = Duration::from_secs(8);
 
-/// Attente maximale de la fin d'un fil lâché.
+/// Maximum wait for a dropped thread to end.
 const STOP_WAIT: Duration = Duration::from_secs(2);
 
-/// Transforme une erreur du système en erreur de codec, avec ce qui a
-/// échoué.
+/// Turns a system error into a codec error, with what
+/// failed.
 pub(super) fn failed(what: &'static str) -> impl FnOnce(windows::core::Error) -> MediaError {
     move |error| MediaError::Codec(format!("{what} : {error}"))
 }
 
-/// Appartement COM multithread du fil courant, quitté au `Drop`. Pas
-/// `Send` : la garde reste sur le fil qui est entré.
+/// Multithreaded COM apartment of the current thread, left on `Drop`. Not
+/// `Send`: the guard stays on the thread that entered.
 pub(super) struct ComApartment(PhantomData<*const ()>);
 
 impl ComApartment {
-    /// Entre dans l'appartement multithread (MTA), qui sert aussi WinRT.
+    /// Enters the multithreaded apartment (MTA), which also serves WinRT.
     pub(super) fn multithreaded() -> Result<Self, MediaError> {
-        // SAFETY: initialisation COM du fil courant ; seul un succès
-        // (S_OK ou S_FALSE) construit la garde qui appelle
-        // `CoUninitialize`, une fois, sur ce même fil.
+        // SAFETY: COM initialisation of the current thread; only a success
+        // (S_OK or S_FALSE) builds the guard that calls
+        // `CoUninitialize`, once, on this same thread.
         unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }
             .ok()
             .map_err(failed("CoInitializeEx"))?;
@@ -49,27 +49,27 @@ impl ComApartment {
 
 impl Drop for ComApartment {
     fn drop(&mut self) {
-        // SAFETY: équilibre le `CoInitializeEx` réussi de ce fil.
+        // SAFETY: balances this thread's successful `CoInitializeEx`.
         unsafe { CoUninitialize() };
     }
 }
 
-/// Signal de démarrage qu'un fil rend à celui qui l'a lancé.
+/// Startup signal that a thread returns to the one that launched it.
 pub(super) type Ready = SyncSender<Result<(), MediaError>>;
 
-/// Fil nommé dont le démarrage est attendu au plus [`START_WAIT`] et la fin
-/// au plus [`STOP_WAIT`] (au `Drop`) : un fil bloqué dans un pilote est
-/// laissé finir seul, avec un avertissement, plutôt que de bloquer
-/// l'appelant. Celui qui le possède lui demande de s'arrêter avant de le
-/// lâcher.
+/// Named thread whose startup is awaited at most [`START_WAIT`] and whose end
+/// at most [`STOP_WAIT`] (on `Drop`): a thread blocked in a driver is
+/// left to finish alone, with a warning, rather than blocking
+/// the caller. The one that owns it asks it to stop before
+/// dropping it.
 pub(super) struct ComThread {
     finished: Receiver<()>,
     thread: Option<JoinHandle<()>>,
 }
 
 impl ComThread {
-    /// Lance `body` sur le fil `name` ; `body` signale son démarrage par
-    /// `Ready` (erreur rendue ici) puis continue jusqu'à son arrêt.
+    /// Launches `body` on thread `name`; `body` signals its startup through
+    /// `Ready` (error returned here) then continues until its stop.
     pub(super) fn spawn(
         name: &str,
         body: impl FnOnce(&Ready) + Send + 'static,
@@ -107,9 +107,9 @@ impl Drop for ComThread {
                 let _ = thread.join();
             }
             Err(RecvTimeoutError::Timeout) => {
-                // Pilote bloqué dans un appel : rien ne peut l'interrompre.
+                // Driver blocked in a call: nothing can interrupt it.
                 tracing::warn!(
-                    "fil {:?} toujours occupé après 2 s : laissé finir seul",
+                    "thread {:?} still busy after 2 s: left to finish alone",
                     thread.thread().name()
                 );
             }
@@ -117,23 +117,23 @@ impl Drop for ComThread {
     }
 }
 
-/// Fil qui possède un état fait d'objets COM et traite des requêtes une à
-/// une. Lâcher le `Worker` arrête le fil : il libère son état, puis Media
-/// Foundation et COM ; on l'attend au plus [`STOP_WAIT`].
+/// Thread that owns a state made of COM objects and processes requests one
+/// by one. Dropping the `Worker` stops the thread: it frees its state, then Media
+/// Foundation and COM; it is awaited at most [`STOP_WAIT`].
 ///
-/// Les requêtes sont numérotées ([`Exchange`]) : une réponse en retard est
-/// jetée, et l'appel suivant attend la sienne ; le fil n'est jamais tenu
-/// pour mort après un dépassement.
+/// Requests are numbered ([`Exchange`]): a late answer is
+/// dropped, and the next call waits for its own; the thread is never held
+/// for dead after a timeout.
 pub(super) struct Worker<Request, Reply> {
     exchange: Exchange<Request, Reply>,
-    /// Après `exchange` : le fil est arrêté avant d'être attendu.
+    /// After `exchange`: the thread is stopped before being awaited.
     _thread: ComThread,
 }
 
 impl<Request: Send + 'static, Reply: Send + 'static> Worker<Request, Reply> {
-    /// Démarre le fil `name` : COM, Media Foundation, puis `init` crée
-    /// l'état avec les fonctions de Media Foundation ; chaque requête passe
-    /// par `handle`. Rend l'erreur de `init` (ou `Unavailable` sans Media
+    /// Starts thread `name`: COM, Media Foundation, then `init` creates
+    /// the state with Media Foundation functions; each request goes through
+    /// `handle`. Returns the error of `init` (or `Unavailable` without Media
     /// Foundation).
     pub(super) fn spawn<State, Init, Handle>(
         name: &str,
@@ -154,7 +154,7 @@ impl<Request: Send + 'static, Reply: Send + 'static> Worker<Request, Reply> {
         })
     }
 
-    /// Envoie une requête et attend sa réponse au plus `timeout`.
+    /// Sends a request and waits for its answer at most `timeout`.
     pub(super) fn call(
         &mut self,
         request: Request,
@@ -169,8 +169,8 @@ impl<Request: Send + 'static, Reply: Send + 'static> Worker<Request, Reply> {
     }
 }
 
-/// Corps du fil : les gardes sont créées d'abord, donc libérées en
-/// dernier, après l'état.
+/// Thread body: the guards are created first, hence dropped
+/// last, after the state.
 fn run<Request, Reply, State>(
     init: impl FnOnce(Mfplat) -> Result<State, MediaError>,
     handle: &mut impl FnMut(&mut State, Request) -> Reply,
@@ -198,8 +198,8 @@ fn run<Request, Reply, State>(
 
 impl<Request, Reply> Drop for Worker<Request, Reply> {
     fn drop(&mut self) {
-        // Plus de requêtes : la boucle du fil se termine, puis le champ
-        // `_thread` l'attend.
+        // No more requests: the thread's loop ends, then the `_thread`
+        // field waits for it.
         self.exchange.close();
     }
 }

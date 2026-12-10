@@ -1,6 +1,6 @@
-//! État partagé avec le rappel de l'écoute macOS : les lignes suivies
-//! (touche de push-to-talk, raccourcis), où écrire, et le garde-fou qui
-//! relâche ce que l'état réel ne voit plus enfoncé.
+//! State shared with the macOS tap callback: the followed lines
+//! (push-to-talk key, shortcuts), where to write, and the safety net that
+//! releases whatever the real state no longer sees as pressed.
 
 use std::sync::atomic::{AtomicPtr, Ordering};
 use std::sync::{Mutex, PoisonError};
@@ -16,11 +16,11 @@ use super::super::keymap::gate;
 use super::super::layer::with_layer;
 use super::target::{MacTarget, Probe, Seen, decide, held};
 
-/// Ligne suivie.
+/// Followed line.
 pub(super) struct TapEntry {
     pub(super) line: ShortcutLine,
     pub(super) target: MacTarget,
-    /// Modificateurs exigés (raccourci) ; `None` : ignorés (push-to-talk).
+    /// Required modifiers (shortcut); `None`: ignored (push-to-talk).
     modifiers: Option<Modifiers>,
 }
 
@@ -33,14 +33,14 @@ impl TapEntry {
         }
     }
 
-    /// Effet de l'événement sur la ligne : un raccourci dont le caractère
-    /// est sur la couche Maj exige Maj en plus.
+    /// Effect of the event on the line: a shortcut whose character
+    /// is on the Shift layer requires Shift in addition.
     fn decide(&self, seen: Seen) -> Option<InputEvent> {
         let (event, layer) = decide(&self.target, seen)?;
         gate(event, with_layer(self.modifiers, layer), held(seen))
     }
 
-    /// Relit l'état réel de la touche de la ligne.
+    /// Reads the line's real key state again.
     fn still_down(&self) -> bool {
         if self.target.needs_permission() && !CGPreflightListenEventAccess() {
             return false;
@@ -57,13 +57,13 @@ impl TapEntry {
     }
 }
 
-/// État partagé avec le rappel de l'écoute.
+/// State shared with the tap callback.
 pub(super) struct TapContext {
     pub(super) entries: Vec<TapEntry>,
-    /// Où écrire ; vidé à l'arrêt, sous le verrou, pour que plus rien n'y
-    /// soit écrit ensuite (contrat d'`InputListener`).
+    /// Where to write; emptied on stop, under the lock, so that nothing is
+    /// written there afterwards (`InputListener` contract).
     sink: Mutex<Option<InputSink>>,
-    /// Port de l'écoute, pour la réactiver après une désactivation.
+    /// Tap port, to re-enable it after a disable.
     pub(super) port: AtomicPtr<CFMachPort>,
 }
 
@@ -76,7 +76,7 @@ impl TapContext {
         }
     }
 
-    /// Événements à recevoir : ceux de toutes les lignes.
+    /// Events to receive: those of all lines.
     pub(super) fn mask(&self) -> CGEventMask {
         self.entries
             .iter()
@@ -86,9 +86,9 @@ impl TapContext {
     pub(super) fn handle(&self, seen: Seen) {
         if seen == Seen::Lost {
             let port = self.port.load(Ordering::Acquire);
-            // SAFETY: le port vit au moins aussi longtemps que ce contexte :
-            // ils sont libérés ensemble par le fil de la boucle, hors de
-            // tout rappel (voir `Retired`).
+            // SAFETY: the port lives at least as long as this context:
+            // they are freed together by the loop thread, outside
+            // any callback (see `Retired`).
             if let Some(port) = unsafe { port.as_ref() } {
                 CGEvent::tap_enable(port, true);
             }
@@ -104,9 +104,9 @@ impl TapContext {
         }
     }
 
-    /// Garde-fou : une ligne tenue dont la touche n'est plus enfoncée
-    /// (relâchement manqué) ou dont l'autorisation a été retirée est
-    /// relâchée.
+    /// Safety net: a held line whose key is no longer pressed
+    /// (missed release) or whose permission was withdrawn is
+    /// released.
     pub(super) fn check(&self) {
         let sink = self.sink.lock().unwrap_or_else(PoisonError::into_inner);
         let Some(sink) = sink.as_ref() else {
@@ -119,7 +119,7 @@ impl TapContext {
         }
     }
 
-    /// Fin de l'écoute : tout est relâché, puis plus rien n'est écrit.
+    /// End of the tap: everything is released, then nothing is written anymore.
     pub(super) fn release(&self) {
         let mut sink = self.sink.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(sink) = sink.take() {
