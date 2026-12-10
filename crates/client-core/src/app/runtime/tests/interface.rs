@@ -164,6 +164,11 @@ async fn the_relaunch_tells_the_previous_visit() {
         .ok()
         .and_then(|prefs| prefs.last_visit)
         .expect("fermeture enregistrée");
+    // La relance écrit sa date une seule fois : dans la même milliseconde
+    // que la fermeture, elle ne la dépasserait jamais.
+    while chrono::Utc::now().timestamp_millis() <= closed.0 {
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
 
     let app = launch(dir.path(), "fr-FR").await;
     let relaunched = last_visit(dir.path(), Timestamp(closed.0 + 1)).await;

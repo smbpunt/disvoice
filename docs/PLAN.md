@@ -58,7 +58,7 @@ Les essais à la main de la V1.2 à la V1.5 sont regroupés dans une seule liste
 **À savoir pour la suite** :
 
 - après chaque fusion : `cargo clippy -p disvoice-bot -p disvoice-mcp --all-targets -- -D warnings`, `cargo clippy -p disvoice-client-core --no-default-features --all-targets -- -D warnings`, puis `gh run list --branch main`. `cargo test --workspace` ne voit pas ces configurations : la CI est restée rouge de T63 à T68 sans être regardée ;
-- `the_relaunch_tells_the_previous_visit` dépend de l'horloge murale et a échoué une fois sur la CI (T63) ; non corrigé ;
+- `the_relaunch_tells_the_previous_visit` dépend de l'horloge murale et a échoué une fois sur la CI (T63) ; corrigé le 10/12/2026 (la relance attend la milliseconde suivante) ;
 - les secondes passes de correction de T63 à T69 n'ont pas été relues par un agent indépendant ; celle de T70 non plus.
 
 ### Architecture V1.5
