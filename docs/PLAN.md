@@ -141,18 +141,18 @@ Corrections des retours RS1, RS3 et RS4 de [v1.5/essais.md](v1.5/essais.md). Cli
 
 | Étape | Agent 1 | Agent 2 |
 | --- | --- | --- |
-| 45 | T71 — recherche dans la colonne de droite (RS1) | T72 — raccourcis de saisie (RS3) |
+| 45 | T71 — barre de recherche dans la barre de titre (RS1) | T72 — raccourcis de saisie (RS3) |
 | 46 | T73 — actions d'un message (RS4), lancée dès que T71 est fusionnée | — |
 
 Un worktree par agent. T72 ne croise personne (`text_field`, `keys.rs`, `text_input/`). T71 et T73 se suivent parce qu'elles touchent toutes deux `icons.rs`, `app/intent.rs` et `i18n/mod.rs`.
 
 Refus à la relecture, en plus de ceux de la V1.5 : un changement dans `crates/protocol`, `crates/server` ou `crates/text` ; une règle (droit à une action, portée, découpage en mots, historique d'annulation) écrite dans `crates/client` ; un texte affiché hors des catalogues `i18n` ; RS2 ou l'écran d'administration touchés.
 
-- [ ] **T71** — Client : recherche dans la colonne de droite (RS1). F220 modifiée, F183, F222.
-  - **Fichiers** : `client-core/src/app/model/search/`, `app/model/side.rs`, `app/view/side.rs`, `app/view/search.rs`, `app/intent/` (recherche), `app/focus.rs`, `i18n/search.rs` (et `fr/`, `en/`) ; `crates/client/src/views/chat.rs` (en-tête), `views/search_results.rs`, `views/side_panel.rs`, `icons.rs`, `assets/icons/search.svg` (nouveau).
-  - **Contenu** : la barre de recherche quitte l'en-tête. Une loupe, à côté de l'épingle et sur son modèle (infobulle, teinte quand la recherche est ouverte), ouvre et ferme la recherche dans la colonne de droite : champ en pleine largeur qui prend le focus, pastilles « Ce canal » / « Tout le serveur » dessous, puis les résultats. La colonne s'ouvre avant toute recherche (champ vide, pas de résultat). Le reste de F222 et F224 ne change pas : résultats gardés au changement de canal, « Fermer » et Échap rendent la colonne aux membres, vident le champ et rendent le focus à la zone d'écriture.
-  - **Tests** : la loupe ouvre la recherche sans requête et la referme ; épinglés → recherche → épinglés ; changement de canal qui garde la recherche ouverte, changement de serveur qui la ferme ; Échap ; portée changée avant la première recherche ; les tests de T69 passent toujours, adaptés.
-  - **Refusé si** : il reste un champ de recherche dans l'en-tête ; l'état « recherche ouverte » est tenu dans `crates/client`.
+- [ ] **T71** — Client : barre de recherche dans la barre de titre (RS1, revu par Bastien le 10/12/2026 sur une maquette). F220 modifiée, F183, F222.
+  - **Fichiers** : `client-core/src/app/model/search/`, `app/model/side.rs`, `app/view/side.rs`, `app/view/search.rs`, `app/intent/` (recherche), `app/focus.rs`, `i18n/search.rs` (et `fr/`, `en/`) ; `crates/client/src/views/top_bar.rs` (barre), `views/chat.rs` (en-tête, d'où la barre part), `views/search_results.rs`, `views/side_panel.rs`, `icons.rs`, `assets/icons/search.svg` (nouveau).
+  - **Contenu** : la barre de recherche quitte l'en-tête du chat pour la barre de titre de la fenêtre, centrée, assez large pour se lire, avec une loupe et l'invite « Rechercher dans {serveur} ». Elle n'existe que si un serveur est ouvert (cachée sur l'accueil). Entrée lance la recherche ; les résultats restent dans la colonne de droite. Les pastilles « Ce canal » / « Tout le serveur » sont en haut des résultats ; un clic sur l'une relance tout de suite la recherche affichée avec cette portée. Pas de loupe ni de pastilles dans l'en-tête du chat. Le reste de F222 et F224 ne change pas : résultats gardés au changement de canal, « Fermer » et Échap rendent la colonne aux membres, vident la barre et rendent le focus à la zone d'écriture.
+  - **Tests** : barre présente avec un serveur ouvert, absente sur l'accueil ; invite au nom du serveur ; changement de portée qui relance la recherche affichée (première page, une seule demande en route) et qui ne lance rien sans recherche ; épinglés → résultats → épinglés ; changement de canal qui garde les résultats, changement de serveur qui les ferme et vide la barre ; Échap ; les tests de T69 passent toujours, adaptés.
+  - **Refusé si** : il reste un champ de recherche ou des pastilles dans l'en-tête du chat ; la fenêtre ne se déplace plus par sa barre de titre autour du champ ; l'état de la recherche est tenu dans `crates/client`.
   - **Dépend de** : T69.
 
 - [ ] **T72** — Client : raccourcis de saisie d'un champ texte ordinaire (RS3). F225.
