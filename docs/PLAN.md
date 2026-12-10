@@ -44,16 +44,16 @@ Les essais à la main de la V1.2 à la V1.5 sont regroupés dans une seule liste
 
 ### Reprise — état au 10/12/2026
 
-**La V1.5 est codée : T56 à T70 sont faits et sur `main`**, version `0.5.0-beta.1` dans `Cargo.toml`. Recette : [v1.5/recette.md](v1.5/recette.md), « Recette V1.5 ». Aucune tâche en cours, aucune branche à fusionner (prototypes sur `proto/v1.5`, non fusionnée, à garder pour mémoire).
+**La V1.5 est codée : T56 à T73 sont faits et sur `main`**, version `0.5.0-beta.2` dans `Cargo.toml`, tag `v0.5.0-beta.2` posé. Recette : [v1.5/recette.md](v1.5/recette.md), « Recette V1.5 » (faite sur `0.5.0-beta.1`, avant T71 à T73). Aucune tâche en cours, aucune branche à fusionner (prototypes sur `proto/v1.5`, non fusionnée, à garder pour mémoire).
+
+**Retours de la séance du 10/12/2026** ([v1.5/essais.md](v1.5/essais.md), « Retours de la séance ») : RS1, RS3 et RS4 sont corrigés par T71, T72 et T73. RS2 (bouton des épinglés) est reporté dans [PISTES.md](PISTES.md) ; l'écran d'administration reste de côté.
 
 **Reste à Bastien** :
 
-- la séance d'essais à la main : [ESSAIS.md](ESSAIS.md), dans l'ordre de la liste. Rien de la V1.5 n'a été vu à l'écran après T63, sauf les captures de T56, T61 et T63 ;
-- la mémoire du client avec un fil de 300 messages et le sélecteur d'emojis ouvert : non mesurée (T70.2 ; le prototype T56 ne tenait pas le critère) ;
-- les « Choix à valider (V1.5) », à la fin de [v1.5/essais.md](v1.5/essais.md) ;
-- le tag `v0.5.0-beta.1`, qui publie les binaires ; puis la ligne d'image Docker du README à passer en `0.5.0-beta.1`.
-
-**Retours de la séance du 10/12/2026** : [v1.5/essais.md](v1.5/essais.md), « Retours de la séance ». RS1, RS3 et RS4 sont corrigés par T71, T72 et T73, ci-dessous (« Retours de la séance — T71 à T73 »), pour la version `0.5.0-beta.2`. RS2 (bouton des épinglés) est reporté dans [PISTES.md](PISTES.md) ; l'écran d'administration reste de côté.
+- la séance d'essais à la main : [ESSAIS.md](ESSAIS.md), dans l'ordre de la liste, **en commençant par T71.1 à T71.3** (la fenêtre n'a plus de barre de titre native : la déplacer, l'agrandir, la fermer, sur Mac puis sous Windows). Rien de T71 à T73 n'a été vu à l'écran ;
+- la mémoire du client avec un fil de 300 messages et le sélecteur d'emojis ouvert : non mesurée (T70.2) ;
+- les « Choix à valider (V1.5) », à la fin de [v1.5/essais.md](v1.5/essais.md), et les choix de T71 à T73 dans [v1.5/decisions.md](v1.5/decisions.md) ;
+- la ligne d'image Docker du README à passer en `0.5.0-beta.2` une fois les binaires publiés par le tag.
 
 **À savoir pour la suite** :
 
@@ -148,14 +148,7 @@ Un worktree par agent. T72 ne croise personne (`text_field`, `keys.rs`, `text_in
 
 Refus à la relecture, en plus de ceux de la V1.5 : un changement dans `crates/protocol`, `crates/server` ou `crates/text` ; une règle (droit à une action, portée, découpage en mots, historique d'annulation) écrite dans `crates/client` ; un texte affiché hors des catalogues `i18n` ; RS2 ou l'écran d'administration touchés.
 
-T71 et T72 sont faites : voir [v1.5/historique.md](v1.5/historique.md). T73 a été lancée avant la fusion de T71, pour ne pas attendre ses corrections ; le seul conflit a été `icons.rs`.
-
-- [ ] **T73** — Client : actions d'un message (RS4). F226, F227.
-  - **Fichiers** : `client-core/src/app/model/` (menu ouvert, copie), `app/view/chat.rs` et types des actions, `app/intent/`, `app/dismiss.rs`, `i18n/` (catalogue `actions.rs` nouveau ou `chat.rs`) ; `crates/client/src/views/message.rs`, `views/message_actions.rs` (nouveau : barre et menu), `chat_list/`, `icons.rs`, `assets/icons/` (répondre, modifier, supprimer, copier, désépingler).
-  - **Contenu** : les liens texte « Réagir », « Répondre », « Modifier », « Épingler », « Supprimer » disparaissent. Au survol, une barre d'icônes flotte en haut à droite du message : Réagir, Répondre, Modifier, « … », avec infobulles. Le clic droit sur le message, ou « … », ouvre un menu (icône et texte) : Réagir, Répondre, Modifier, Épingler ou Désépingler, Copier le texte, puis Supprimer à part, en rouge. « Copier le texte » met dans le presse-papiers le texte tel qu'écrit. Les droits ne changent pas : la liste des actions permises vient de `client-core`, la même pour la barre et le menu.
-  - **Tests** : actions offertes selon le rôle et l'auteur (membre sur son message, sur celui d'un autre, admin), message épinglé ou non, hors ligne ; un seul menu ouvert à la fois ; fermeture par un choix, Échap (avant la liste des pseudos, le sélecteur, la modification et la bande), changement de canal, message supprimé ; « Copier le texte » rend le texte brut d'un message mis en forme, spoiler compris.
-  - **Refusé si** : une action interdite paraît dans la barre ou le menu ; la barre déplace le texte du message quand elle apparaît ; un dessin au repos (fenêtre immobile) ajouté par le survol.
-  - **Dépend de** : T66, T67, T68, T71.
+T71, T72 et T73 sont faites : voir [v1.5/historique.md](v1.5/historique.md). T73 a été lancée avant la fusion de T71, pour ne pas attendre ses corrections ; le seul conflit a été `icons.rs`.
 
 ## Boucle de travail
 

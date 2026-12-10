@@ -4,7 +4,7 @@ Partie V1.5 de [ESSAIS.md](../ESSAIS.md).
 
 ## 9. V1.5
 
-Une séance, à faire sur la V1.5 complète (`0.5.0-beta.1`). Rien ici n'est vérifié. Les cases « Revu » sont à Bastien.
+Une séance, à faire sur la V1.5 complète (`0.5.0-beta.2`). Rien ici n'est vérifié. Les cases « Revu » sont à Bastien.
 
 ### Déroulé conseillé de la séance (T70)
 
@@ -191,14 +191,29 @@ Rien n'a été vu à l'écran ; les liaisons de Windows ne sont compilées que p
 | T72.7 | Rien de perdu : ⌘B, ⌘I, Maj+Entrée, Entrée, ↑ / ↓ dans la liste des pseudos et entre les lignes, Échap, Début / Fin. | |
 | T72.8 | Long paragraphe replié : ⌘← va au début du paragraphe et ⌘⌫ efface jusque-là (ligne écrite, pas ligne affichée) : dire si cela convient. | |
 
+### T73 — actions d'un message (F226, F227)
+
+Rien n'a été vu à l'écran. Deux clients : alice (admin) et bob (membre).
+
+| N° | Essai | Revu |
+| --- | --- | --- |
+| T73.1 | Survol : la barre d'icônes apparaît en haut à droite du message survolé seulement, sans bouger le texte ni changer la hauteur ; essayer un message d'une ligne, une réponse (ligne citée) et le premier message visible. Infobulles de Réagir, Répondre, Modifier et « … » (« Plus »). | |
+| T73.2 | Clic droit sur un message, puis « … » : le menu s'ouvre près du pointeur ; près du bord bas ou droit de la fenêtre, il bascule et reste visible ; tout en haut du fil, il passe par-dessus la rangée du haut et reste cliquable. | |
+| T73.3 | Contenu du menu : icônes, ordre, séparateur, « Supprimer » en rouge. Bob sur son message, bob sur celui d'alice, alice, message épinglé (« Désépingler »), hors ligne. Comparer les icônes à Lucide. | |
+| T73.4 | Fermeture : un choix, un clic à côté (sur une pastille ou un lien : rien d'autre ne se passe), un clic droit sur un autre message (son menu s'ouvre), Échap avec le focus dans la zone d'écriture (le menu d'abord), la molette, un changement de canal ou de serveur. | |
+| T73.5 | Pavé tactile du Mac : clic droit à deux doigts, le menu reste ouvert (il ne se referme pas tout seul). | |
+| T73.6 | « Copier le texte » sur un message avec `**gras**` et `||spoiler||`, puis coller ailleurs : le texte tel qu'écrit. | |
+| T73.7 | Les clics d'avant marchent : liens, spoilers, pastilles et leur infobulle, ligne citée, y compris sous le coin de la barre quand elle est cachée ; un clic dans un interstice de la barre ne fait rien. | |
+| T73.8 | Fenêtre immobile, menu ouvert ou non : rien ne se redessine (critère de T56). Sous Windows : clic droit, presse-papiers, icônes. | |
+
 ### Retours de la séance (10/12/2026)
 
-Écarts relevés par Bastien en lançant le client `0.5.0-beta.1`. Rien n'est corrigé ; à reprendre dans une tâche de correction.
+Écarts relevés par Bastien en lançant le client `0.5.0-beta.1`. RS1, RS3 et RS4 sont corrigés dans la `0.5.0-beta.2` (T71 à T73) ; RS2 est mis de côté.
 
 - **RS1 — Recherche** (corrigé par T71, essais T71.1 à T71.9) : le champ est écrasé (une trentaine de pixels, on ne lit que « Re… »). La barre n'a qu'une largeur maximale, le champ part d'une largeur nulle et la place libre de l'en-tête va à la note vide après le nom du canal (`views/search_results.rs`, `views/chat.rs`). Les pastilles « Ce canal » / « Tout le serveur » n'ont pas non plus leur place dans l'en-tête. Décision, revue par Bastien le même jour sur une maquette : la barre de recherche va dans la barre de titre de la fenêtre, centrée, avec l'invite « Rechercher dans {serveur} », cachée sur l'accueil. Les résultats restent dans la colonne de droite ; les pastilles de portée sont en haut des résultats, et un clic relance la recherche affichée. La barre de titre native de la fenêtre disparaît : les boutons de la fenêtre se fondent dans la rangée du haut (F228). F220 est modifiée (T71). Une première décision (loupe dans l'en-tête, champ dans la colonne de droite) est abandonnée.
 - **RS2 — Messages épinglés** : ne pas afficher le bouton de l'en-tête quand le canal n'a aucun épinglé. Le client ne connaît ce nombre qu'en ouvrant la liste (`FetchPins`) : il faut un changement de protocole. Mis de côté, noté dans [PISTES.md](../PISTES.md).
 - **RS3 — Saisie** (corrigé par T72, essais T72.1 à T72.8) : les champs doivent se comporter comme n'importe quel champ texte du système. Il manque le déplacement, la sélection et l'effacement par mot (⌥ + flèches et ⌥⌫ sur Mac, Ctrl sur Windows), par ligne et par texte sur Mac (⌘ + flèches, ⌘⌫, ⌘↑ / ⌘↓), Maj + Début / Fin, annuler et rétablir (⌘Z, ⇧⌘Z ; Ctrl+Z, Ctrl+Y), le double-clic sur un mot et le triple-clic sur une ligne. Logique dans `client-core` (`app/text_field.rs`), raccourcis dans `crates/client/src/keys.rs`. Vaut pour tous les champs : zone d'écriture, recherche, formulaires.
-- **RS4 — Actions d'un message** : « Réagir », « Répondre », « Modifier », « Épingler », « Supprimer » en liens texte prennent trop de place. Décision, sur le modèle de Discord :
+- **RS4 — Actions d'un message** (corrigé par T73, essais T73.1 à T73.8) : « Réagir », « Répondre », « Modifier », « Épingler », « Supprimer » en liens texte prennent trop de place. Décision, sur le modèle de Discord :
   - au survol, une petite barre d'icônes flotte en haut à droite du message, par-dessus son coin : Réagir (icône d'emoji), Répondre, Modifier, puis « … » qui ouvre le menu ci-dessous ; chaque icône a son infobulle ;
   - un clic droit sur le message ouvre un menu avec toutes les actions permises, icône et texte : Réagir, Répondre, Modifier, Épingler ou Désépingler, Copier le texte, puis Supprimer à part, en rouge ;
   - « Copier le texte » est une action nouvelle, demandée par Bastien : elle copie le texte du message tel qu'écrit (signes de mise en forme compris), dans le presse-papiers, pour tout lecteur ;
@@ -315,7 +330,7 @@ Réponses :
 | R7 | Une réaction n'est ni un non-lu ni une mention (cadrage). | |
 | R8 | Envoi refusé : `not_found` rend le texte sans la bande, avec l'avis ; autre erreur, avec la bande (T68). | |
 | R9 | Échap : liste, sélecteur, modification, puis bande (T68). | |
-| R10 | Ordre des actions : Réagir, Répondre, Modifier, Épingler, Supprimer ; ligne citée atténuée au-dessus de l'en-tête (T68). | À changer : RS4 |
+| R10 | Ordre des actions : Réagir, Répondre, Modifier, Épingler, Supprimer ; ligne citée atténuée au-dessus de l'en-tête (T68). | Changé : T73 |
 | R11 | `reply_to` sans clé étrangère : l'identifiant du message cité supprimé est gardé (T60). | |
 | R12 | Limites de T68 : réponses comptées à la connexion non décomptées après suppression du message cité ; canal supprimé pendant l'envoi dit « supprimé » ; bande perdue après un échec si le message visé n'est plus chargé. | |
 

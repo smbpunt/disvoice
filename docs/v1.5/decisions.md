@@ -358,3 +358,15 @@ Choix à valider par Bastien :
 - **Icônes** : `search`, `minus`, `square`, `copy`, `x`, écrites de mémoire d'après Lucide, non comparées au dépôt officiel.
 - **Limites** : rien n'est vu à l'écran ; Windows n'est compilé que par la CI ; l'ombre et le bord haut de la fenêtre sous Windows sont supposés « comme Zed ».
 
+**T73 — actions d'un message** (10/12/2026, à valider par Bastien) :
+
+- **Ordre** : celui de F226 (Réagir, Répondre, Modifier, Épingler ou Désépingler, Copier le texte, Supprimer) ; il remplace R10.
+- **Hors ligne** : Modifier, Supprimer et Épingler restent proposés, comme avant (le serveur reste juge) ; seuls Réagir et Répondre disparaissent. « Copier le texte » reste.
+- **Fermeture du menu** : en plus d'un choix, d'un clic à côté et d'Échap, il se ferme quand on fait défiler le fil (il reste au point de la fenêtre où il s'est ouvert) et à toute autre action dans le client. Un clic gauche à côté ne fait que le fermer ; un clic droit sur un autre message ouvre le menu de celui-ci ; « … » d'un autre message demande deux appuis (le premier ferme).
+- **Sélecteur d'emojis** : ouvrir le menu ferme le sélecteur ; ils ne sont jamais ouverts ensemble.
+- **Place du menu** : par « … », il s'ouvre au point de l'appui, vers le bas et la gauche, et non calé sous le bouton ; au clic droit, vers le bas et la droite ; il bascule s'il sortait de la fenêtre.
+- **Surlignage** : le message garde son fond de survol tant que son menu est ouvert ; ce fond remplace alors ceux de la mention, du saut et de la modification.
+- **Textes nouveaux** : « Copier le texte » / « Copy text », « Plus » / « More ».
+- **Icônes** : `reply`, `pencil`, `trash-2`, `pin-off`, écrites de mémoire d'après Lucide, non comparées au dépôt officiel ; « copier » reprend `copy.svg` de T71.
+- **Limites** : un menu dont la ligne sort de l'écran parce que des messages arrivent reste ouvert dans le modèle, et le prochain Échap ne fait que le fermer ; le menu ne suit pas sa ligne quand le fil se décale tout seul ; au survol d'un interstice de la barre, le curseur peut prendre la forme d'une main au-dessus d'un lien caché dessous. `keeps_menu` fait environ 55 lignes (liste exhaustive des actions, non découpée).
+

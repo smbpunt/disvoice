@@ -1,6 +1,6 @@
 # Disvoice — Essais à la main
 
-Liste unique de ce qui reste à essayer sur la version actuelle (`0.5.0-beta.1`), triée le 10/12/2026 à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
+Liste unique de ce qui reste à essayer sur la version actuelle (`0.5.0-beta.2`), triée le 10/12/2026 à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
 
 Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la V1 et la V1.1), [V1.3](v1.3/essais.md), [V1.4](v1.4/essais.md), [V1.5](v1.5/essais.md).
 
@@ -8,7 +8,7 @@ Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la 
 
 **Machines** : le Mac (macOS 14 ou plus) avec un écran externe ; un PC sous Windows 11, réglable à 100 %, 125 % et 150 % ; si possible un PC sous Windows 10 (1903 ou plus) et un Mac sous macOS 13. Un jeu en plein écran sur chaque système, dont un lancé en administrateur sous Windows. Micro, casque, haut-parleurs, une souris à boutons latéraux, claviers QWERTY et AZERTY (ou les deux dispositions du système). Un navigateur pour les maquettes de `docs/design/v1.4/`.
 
-**Binaires** (commit de `main`, version `0.5.0-beta.1`) :
+**Binaires** (commit de `main`, version `0.5.0-beta.2`) :
 
 - macOS : `scripts/bundle-macos.sh` donne `dist/Disvoice.app` et le `.dmg`, signés ad hoc.
 - Windows : workflow « Release » lancé à la main sur GitHub, artefacts `client-windows` (`disvoice.exe`) et `deepfilter_bench-windows`.
@@ -220,7 +220,11 @@ Bob mentionne alice (`@alice`, `@tous`) dans quatre salons du principal et écri
 | T72.4, T72.5 | Annuler et rétablir : frappe d'un seul coup, gras, complétions, accent mort ; rien après l'envoi. | |
 | T72.6, T72.7, T72.8 | Double et triple clic, mot de passe ; raccourcis d'avant gardés ; ⌘⌫ dans un paragraphe replié : dire si cela convient. | |
 
-Les retours RS1 à RS4 de la séance du 10/12/2026 ne sont pas des essais : voir [V1.5, « Retours de la séance »](v1.5/essais.md#retours-de-la-séance-10122026).
+| T73.1, T73.2, T73.3 | Actions d'un message : barre d'icônes au survol, menu au clic droit et par « … », contenu selon le rôle. | |
+| T73.4, T73.5 | Fermeture du menu (clic à côté, Échap, molette, changement de canal) ; pavé tactile : il reste ouvert. | |
+| T73.6, T73.7, T73.8 | « Copier le texte » ; clics d'avant gardés ; rien ne se redessine au repos ; Windows. | |
+
+Les retours RS1 à RS4 de la séance du 10/12/2026 ne sont pas des essais (RS1, RS3 et RS4 corrigés par T71 à T73) : voir [V1.5, « Retours de la séance »](v1.5/essais.md#retours-de-la-séance-10122026).
 
 ## 11. Fin de séance (relances, fichiers abîmés)
 
@@ -259,7 +263,7 @@ Ce ne sont pas des essais : répondre « gardé » ou « à changer » sur chaqu
 - V1.2 : 9 choix, [« Choix à valider »](v1.2/essais.md#6-choix-à-valider).
 - V1.3 : 53 choix, [« Choix à valider (V1.3) »](v1.3/essais.md#choix-à-valider-v13).
 - V1.4 : 56 choix, [« Choix à valider (V1.4) »](v1.4/essais.md#choix-à-valider-v14).
-- V1.5 : 95 choix (V1 à V7, M1 à M16, S1 à S7, L1 à L2, E1 à E17, R1 à R12, P1 à P9, C1 à C15, J1 à J6, X1 à X4), [« Choix à valider (V1.5) »](v1.5/essais.md#choix-à-valider-v15) ; R10, C1 et C13 déjà « à changer » (RS1, RS4).
+- V1.5 : 95 choix (V1 à V7, M1 à M16, S1 à S7, L1 à L2, E1 à E17, R1 à R12, P1 à P9, C1 à C15, J1 à J6, X1 à X4), [« Choix à valider (V1.5) »](v1.5/essais.md#choix-à-valider-v15) ; R10, C1 et C13 changés par T71 et T73 ; s'y ajoutent les choix de T71 à T73 dans [v1.5/decisions.md](v1.5/decisions.md).
 
 ## Annexe — essais retirés
 
