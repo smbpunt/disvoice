@@ -60,6 +60,7 @@ pub use disvoice_protocol::{
 /// (F108), présents dans les actions.
 pub use disvoice_protocol::{ServerMute, SharePolicy};
 pub use emoji::EmojiCategory;
+pub use field_text::Rewrite;
 /// Messages épinglés (F217, F218).
 pub use intent::PinIntent;
 /// Réponses (F211 à F216).
@@ -84,7 +85,7 @@ pub use monogram::{Monogram, Tint};
 pub use runtime::{
     AppConfig, AppHandle, Closing, LaunchError, ShareBackend, VideoFeed, launch, launch_with_input,
 };
-pub use text_field::TextField;
+pub use text_field::{Motion, TextField};
 /// Fil du chat : en bas ou non, défilement demandé (F214).
 pub use thread::{Reading, ScrollOrder, ScrollReport, ScrollTo};
 pub use time::TimeZoneChoice;

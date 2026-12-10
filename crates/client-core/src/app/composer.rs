@@ -143,7 +143,7 @@ impl Composer {
         let Some(formatted) = format::apply(self.draft.text(), selection, button) else {
             return;
         };
-        self.rewrite(&formatted.text, revisions);
+        self.rewrite_for_user(&formatted.text, revisions);
         self.error = None;
         self.caret = Some(formatted.selection.end);
         self.anchor = Some(formatted.selection.start);
@@ -202,7 +202,7 @@ impl Composer {
             return false;
         };
         let (completed, caret) = mention::complete(draft, typed, name);
-        self.rewrite(&completed, revisions);
+        self.rewrite_for_user(&completed, revisions);
         self.caret = Some(caret);
         true
     }
@@ -214,6 +214,17 @@ impl Composer {
     /// même « @jean » complété rouvrirait « Jean Pierre ».
     fn rewrite(&mut self, text: &str, revisions: &mut Revisions) {
         self.draft.write(text, revisions);
+        self.rewritten();
+    }
+
+    /// Like [`Self::rewrite`], for a change the user asked for (toolbar
+    /// button, completion, emoji): the field can undo it (F225).
+    fn rewrite_for_user(&mut self, text: &str, revisions: &mut Revisions) {
+        self.draft.write_edit(text, revisions);
+        self.rewritten();
+    }
+
+    fn rewritten(&mut self) {
         self.suggestions.dismiss();
         self.caret = None;
         self.anchor = None;

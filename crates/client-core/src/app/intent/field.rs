@@ -111,13 +111,18 @@ impl Field {
         }
     }
 
-    /// Contenu vide de ce champ, avec sa limite et ses lignes : celui que
-    /// l'interface édite.
+    /// Empty content of this field, with its limit, lines and mask: the
+    /// one the interface edits.
     pub fn empty_text(self) -> TextField {
-        if self.multiline() {
+        let field = if self.multiline() {
             TextField::multiline(self.max_chars())
         } else {
             TextField::new(self.max_chars())
+        };
+        if self.masked() {
+            field.with_mask()
+        } else {
+            field
         }
     }
 
