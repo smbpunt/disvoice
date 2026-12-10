@@ -1,7 +1,7 @@
-//! Le binaire `disvoice-mcp` contre un vrai serveur : `init` crée
-//! l'identité et épingle l'empreinte (F86), `serve` parle MCP par ses
-//! tubes (`initialize`, `tools/list`, `tools/call`) et ne met que du
-//! JSON-RPC sur sa sortie standard (F85, F87, F89, F90).
+//! The `disvoice-mcp` binary against a real server: `init` creates the
+//! identity and pins the fingerprint (F86), `serve` speaks MCP over its
+//! pipes (`initialize`, `tools/list`, `tools/call`) and puts only
+//! JSON-RPC on its standard output (F85, F87, F89, F90).
 
 use std::path::Path;
 use std::process::{Output, Stdio};
@@ -19,7 +19,7 @@ const WAIT: Duration = Duration::from_secs(20);
 
 const BINARY: &str = env!("CARGO_BIN_EXE_disvoice-mcp");
 
-/// Serveur avec un canal texte ; `admin` est admin s'il est donné.
+/// Server with one text channel; `admin` is an admin if given.
 async fn server(data: &TempDir, admin: Option<PublicKey>) -> RunningServer {
     let admins = admin.map_or(String::new(), |key| format!("admins = [\"{key}\"]\n"));
     let config = Config::from_toml(&format!(
@@ -46,8 +46,8 @@ async fn init(dir: &Path, server: &RunningServer) -> Output {
     tokio::time::timeout(WAIT, run).await.unwrap().unwrap()
 }
 
-/// F86 : `init` crée l'identité dans son dossier, épingle le certificat
-/// du serveur et affiche la clé et la ligne `admins` à ajouter.
+/// F86: `init` creates the identity in its folder, pins the server
+/// certificate and prints the key and the `admins` line to add.
 #[tokio::test]
 async fn init_creates_the_identity_and_pins_the_certificate() {
     let data = tempfile::tempdir().unwrap();
@@ -67,11 +67,11 @@ async fn init_creates_the_identity_and_pins_the_certificate() {
     let known = KnownServers::load(dir.path()).unwrap();
     let addr = server.local_addr();
     let address = ServerAddress::new(&addr.ip().to_string(), addr.port()).unwrap();
-    let pinned = known.pinned(&address).expect("empreinte épinglée");
+    let pinned = known.pinned(&address).expect("pinned fingerprint");
     assert_eq!(pinned.to_string(), server.certificate_fingerprint());
     assert!(stdout.contains(server.certificate_fingerprint()));
 
-    // Relancé, il garde la même identité.
+    // Run again, it keeps the same identity.
     let again = init(dir.path(), &server).await;
     let stdout = String::from_utf8(again.stdout).unwrap();
     assert!(stdout.contains("déjà présente"), "{stdout}");
@@ -79,7 +79,7 @@ async fn init_creates_the_identity_and_pins_the_certificate() {
     server.shutdown().await;
 }
 
-/// Sans `init`, `serve` refuse de démarrer et dit quoi faire.
+/// Without `init`, `serve` refuses to start and says what to do.
 #[tokio::test]
 async fn serve_requires_init() {
     let dir = tempfile::tempdir().unwrap();
@@ -90,12 +90,12 @@ async fn serve_requires_init() {
         .output();
     let output = tokio::time::timeout(WAIT, run).await.unwrap().unwrap();
     assert!(!output.status.success());
-    assert!(output.stdout.is_empty(), "rien sur la sortie standard");
+    assert!(output.stdout.is_empty(), "nothing on standard output");
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert!(stderr.contains("disvoice-mcp init"), "{stderr}");
 }
 
-/// Client MCP minimal : une requête JSON-RPC par ligne.
+/// Minimal MCP client: one JSON-RPC request per line.
 struct Mcp {
     child: Child,
     stdin: ChildStdin,
@@ -128,8 +128,8 @@ impl Mcp {
         self.stdin.flush().await.unwrap();
     }
 
-    /// Envoie une requête et rend son résultat ; toute ligne lue doit
-    /// être du JSON-RPC.
+    /// Sends a request and returns its result; every line read must be
+    /// JSON-RPC.
     async fn request(&mut self, id: u64, method: &str, params: Value) -> Value {
         let request = json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params });
         self.send(request).await;
@@ -138,8 +138,8 @@ impl Mcp {
                 .await
                 .unwrap()
                 .unwrap()
-                .expect("réponse attendue");
-            let message: Value = serde_json::from_str(&line).expect("ligne JSON-RPC");
+                .expect("expected a reply");
+            let message: Value = serde_json::from_str(&line).expect("JSON-RPC line");
             assert_eq!(message["jsonrpc"], "2.0", "{line}");
             if message["id"] == json!(id) {
                 assert!(message.get("error").is_none(), "{line}");
@@ -156,9 +156,9 @@ impl Mcp {
     }
 }
 
-/// T59 : le MCP parle la version 5 du protocole. Le serveur refuse toute
-/// autre version (`unsupported_version`, `crates/server/tests/handshake.rs`) :
-/// une session admin ouverte par le MCP prouve la poignée de main en 5.
+/// T59: the MCP speaks protocol version 5. The server refuses any other
+/// version (`unsupported_version`, `crates/server/tests/handshake.rs`):
+/// an admin session opened by the MCP proves the handshake in 5.
 #[tokio::test]
 async fn serve_connects_in_protocol_version_five() {
     assert_eq!(PROTOCOL_VERSION, 5);
@@ -186,8 +186,8 @@ async fn serve_connects_in_protocol_version_five() {
     server.shutdown().await;
 }
 
-/// F85, F87, F89, F90 : initialisation, liste des outils et appels par les
-/// tubes, contre un vrai serveur ; fin propre à la fermeture de l'entrée.
+/// F85, F87, F89, F90: initialization, tool listing and calls over the
+/// pipes, against a real server; clean exit when the input is closed.
 #[tokio::test]
 async fn serve_speaks_mcp_over_stdio() {
     let dir = tempfile::tempdir().unwrap();
@@ -240,7 +240,7 @@ async fn serve_speaks_mcp_over_stdio() {
         "{users}"
     );
 
-    // Le TOML suit la ligne vide ; sans ses canaux, il les supprime.
+    // The TOML follows the blank line; without its channels, it deletes them.
     let (_, toml) = config.split_once("\n\n").unwrap();
     let without_channels: String = toml
         .lines()

@@ -1,11 +1,11 @@
-//! Binaire `disvoice-mcp` : serveur MCP (stdio) qui administre un serveur
-//! Disvoice à distance, connecté comme un client avec sa propre identité
-//! (F85, F86). Les outils viennent de `client-core::admin_tools` ; ce
-//! binaire ne fait que les déclarer et les relayer.
+//! `disvoice-mcp` binary: an MCP server (stdio) that administers a Disvoice
+//! server remotely, connected like a client with its own identity
+//! (F85, F86). The tools come from `client-core::admin_tools`; this
+//! binary only declares and relays them.
 //!
-//! La sortie standard est réservée au protocole MCP : les journaux vont
-//! sur la sortie d'erreur. Le mot de passe du serveur, s'il en faut un, se
-//! lit dans `DISVOICE_SERVER_PASSWORD`, jamais en argument.
+//! Standard output is reserved for the MCP protocol: logs go to standard
+//! error. The server password, if one is needed, is read from
+//! `DISVOICE_SERVER_PASSWORD`, never from an argument.
 
 mod init;
 mod server;
@@ -19,7 +19,7 @@ use disvoice_client_core::{ConnectRequest, ServerAddress};
 use disvoice_protocol::{Nickname, ServerPassword};
 use tracing_subscriber::EnvFilter;
 
-/// Variable d'environnement du mot de passe du serveur.
+/// Environment variable holding the server password.
 const PASSWORD_VARIABLE: &str = "DISVOICE_SERVER_PASSWORD";
 
 /// Serveur MCP d'administration d'un serveur Disvoice.
@@ -71,7 +71,7 @@ fn main() -> anyhow::Result<()> {
     }
 }
 
-/// Adresse, pseudo et mot de passe (lu dans l'environnement).
+/// Address, nickname and password (read from the environment).
 fn connect_request(server: &ServerArgs) -> anyhow::Result<ConnectRequest> {
     let address: ServerAddress = server.address.parse().context("adresse invalide")?;
     let nickname = Nickname::new(server.nickname.as_str()).context("pseudo invalide")?;

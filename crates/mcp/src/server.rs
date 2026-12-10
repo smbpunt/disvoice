@@ -1,6 +1,6 @@
-//! `disvoice-mcp serve` (F85) : serveur MCP sur l'entrée et la sortie
-//! standard. Les outils sont déclarés depuis `ToolSpec` et chaque appel
-//! est délégué au moteur d'outils de `client-core`.
+//! `disvoice-mcp serve` (F85): MCP server over standard input and
+//! output. Tools are declared from `ToolSpec` and each call is delegated
+//! to the tool engine of `client-core`.
 
 use std::path::Path;
 use std::time::Duration;
@@ -18,17 +18,17 @@ use serde_json::Value;
 
 use crate::session::Session;
 
-/// Attente maximale de la fermeture de la connexion au serveur Disvoice.
+/// Maximum wait for the connection to the Disvoice server to close.
 const CLOSE_WAIT: Duration = Duration::from_secs(5);
 
-/// Consignes données au LLM à l'initialisation.
+/// Instructions given to the LLM at initialization.
 const INSTRUCTIONS: &str = "Administration d'un serveur Disvoice (vocal et chat). \
     Lire la configuration avec read_config, la modifier en TOML, montrer le plan \
     (plan_config) à l'utilisateur, puis appliquer (apply_config). Ne jamais mettre \
     allow_deletions à true sans l'accord explicite de l'utilisateur sur les suppressions.";
 
-/// Lit l'identité et l'empreinte épinglées par `init`, puis sert le
-/// protocole MCP jusqu'à la fermeture de l'entrée standard.
+/// Reads the identity and fingerprint pinned by `init`, then serves the
+/// MCP protocol until standard input is closed.
 pub(crate) fn run(dir: &Path, request: ConnectRequest) -> anyhow::Result<()> {
     if !dir.join(IDENTITY_FILE).exists() {
         bail!(
@@ -54,21 +54,21 @@ async fn serve(
     known: KnownServers,
     request: ConnectRequest,
 ) -> anyhow::Result<()> {
-    tracing::info!("disvoice-mcp : serveur {}", request.address);
+    tracing::info!("disvoice-mcp: server {}", request.address);
     let (session, task) = Session::start(identity, known, request)?;
     let service = AdminServer { session }
         .serve(rmcp::transport::stdio())
         .await
         .context("initialisation MCP")?;
     let reason = service.waiting().await?;
-    tracing::info!("fin de la session MCP : {reason:?}");
+    tracing::info!("MCP session ended: {reason:?}");
     if tokio::time::timeout(CLOSE_WAIT, task).await.is_err() {
-        tracing::warn!("connexion au serveur Disvoice non fermée à temps");
+        tracing::warn!("connection to the Disvoice server not closed in time");
     }
     Ok(())
 }
 
-/// Gestionnaire MCP : déclare les outils et relaie leurs appels.
+/// MCP handler: declares the tools and relays their calls.
 struct AdminServer {
     session: Session,
 }

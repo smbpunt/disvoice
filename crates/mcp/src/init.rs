@@ -1,6 +1,6 @@
-//! `disvoice-mcp init` (F86) : identité dédiée dans le dossier du MCP,
-//! épinglage du certificat à la première connexion, puis la clé publique et
-//! la ligne `admins` à ajouter côté serveur.
+//! `disvoice-mcp init` (F86): dedicated identity in the MCP folder,
+//! certificate pinning on first connection, then the public key and the
+//! `admins` line to add on the server side.
 
 use std::path::Path;
 
@@ -10,14 +10,14 @@ use disvoice_client_core::{
 };
 use disvoice_protocol::{PublicKey, Role};
 
-/// Ce que la connexion d'essai a appris.
+/// What the trial connection learned.
 struct Pinned {
     fingerprint: Fingerprint,
     role: Role,
 }
 
-/// Crée (ou relit) l'identité, se connecte une fois pour épingler le
-/// certificat, et affiche ce qu'il faut déclarer côté serveur.
+/// Creates (or reloads) the identity, connects once to pin the
+/// certificate, and prints what must be declared on the server side.
 pub(crate) fn run(dir: &Path, request: ConnectRequest) -> anyhow::Result<()> {
     let (identity, origin) = Identity::load_or_create(dir)
         .with_context(|| format!("identité du MCP dans {}", dir.display()))?;
@@ -66,7 +66,7 @@ fn explain(error: ConnectError, request: &ConnectRequest, dir: &Path) -> anyhow:
     anyhow::Error::new(error).context(hint)
 }
 
-/// Résultat de `init`, pour l'humain qui le lance.
+/// Result of `init`, for the human who runs it.
 fn report(
     dir: &Path,
     origin: IdentityOrigin,
