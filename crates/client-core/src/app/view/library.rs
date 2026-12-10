@@ -96,7 +96,7 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> LibraryView {
             address: slot.saved.address.clone(),
             name: server_items::name(slot, states.state(slot.id)),
             reach: state.map_or(Reach::Unreachable, |state| {
-                Reach::Online(home::server_activity(state))
+                Reach::Online(home::server_activity(state, model.interface.reply_notice))
             }),
         })
         .collect();

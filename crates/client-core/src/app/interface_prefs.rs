@@ -1,5 +1,6 @@
-//! Réglages d'interface persistés (F161, F186) : thème et langue choisis,
-//! et date de la dernière visite, qui ne sert qu'à la phrase du bonjour
+//! Réglages d'interface persistés (F161, F186, F216) : thème et langue
+//! choisis, « Me prévenir quand on répond à mes messages », et date de la
+//! dernière visite, qui ne sert qu'à la phrase du bonjour
 //! (F167), gardés dans `interface.json` du dossier du client. Lecture
 //! tolérante : une valeur inconnue vaut celle par défaut sans perdre
 //! l'autre réglage.
@@ -56,6 +57,39 @@ impl ThemeChoice {
     }
 }
 
+/// « Me prévenir quand on répond à mes messages » (F216), coché par
+/// défaut. Décoché, une réponse à un de mes messages n'est ni surlignée,
+/// ni comptée, ni annoncée par un son ; une réponse qui me mentionne
+/// aussi reste une mention.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ReplyNotice {
+    /// Les réponses me préviennent comme une mention. Par défaut.
+    #[default]
+    On,
+    /// Les réponses sont des messages ordinaires.
+    Off,
+}
+
+impl ReplyNotice {
+    /// L'autre choix : un clic sur la case.
+    pub(crate) fn toggled(self) -> Self {
+        match self {
+            Self::On => Self::Off,
+            Self::Off => Self::On,
+        }
+    }
+
+    /// Ce que comptent `replies` réponses non lues : elles-mêmes si elles
+    /// me préviennent, rien sinon.
+    pub(crate) fn counted(self, replies: u64) -> u64 {
+        match self {
+            Self::On => replies,
+            Self::Off => 0,
+        }
+    }
+}
+
 /// Erreur de lecture ou d'écriture des réglages d'interface.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum InterfacePrefsError {
@@ -81,6 +115,10 @@ pub(crate) struct InterfacePrefs {
     /// absente : aucune.
     #[serde(deserialize_with = "lenient")]
     pub(crate) last_visit: Option<Timestamp>,
+    /// Me prévenir des réponses (F216) ; illisible ou absent (fichier
+    /// d'avant la V1.5) : coché.
+    #[serde(deserialize_with = "lenient")]
+    pub(crate) reply_notice: ReplyNotice,
 }
 
 impl InterfacePrefs {
@@ -122,6 +160,29 @@ impl InterfacePrefs {
 mod tests {
     use super::*;
 
+    /// F216 : un fichier d'avant la V1.5, sans la case, se lit sans erreur
+    /// et la case y est cochée ; décochée, elle est gardée.
+    #[test]
+    fn the_reply_notice_is_on_unless_saved_off() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join(INTERFACE_FILE),
+            r#"{"theme":"dark","language":"fr","last_visit":null}"#,
+        )
+        .unwrap();
+        let read = InterfacePrefs::load(dir.path()).unwrap();
+        assert_eq!(read.reply_notice, ReplyNotice::On);
+        assert_eq!(read.theme, ThemeChoice::Dark);
+        let off = InterfacePrefs {
+            reply_notice: ReplyNotice::On.toggled(),
+            ..read
+        };
+        off.save(dir.path()).unwrap();
+        let text = std::fs::read_to_string(dir.path().join(INTERFACE_FILE)).unwrap();
+        assert!(text.contains(r#""reply_notice": "off""#), "{text}");
+        assert_eq!(InterfacePrefs::load(dir.path()).unwrap(), off);
+    }
+
     #[test]
     fn the_theme_follows_the_choice_then_the_system() {
         use Appearance::{Dark, Light};
@@ -144,6 +205,7 @@ mod tests {
             theme: ThemeChoice::Light,
             language: LanguageChoice::En,
             last_visit: Some(Timestamp(1_796_161_200_000)),
+            reply_notice: ReplyNotice::Off,
         };
         chosen.save(dir.path()).unwrap();
         assert_eq!(InterfacePrefs::load(dir.path()).unwrap(), chosen);
@@ -169,6 +231,11 @@ mod tests {
         assert_eq!(
             InterfacePrefs::load_or_default(dir.path()),
             InterfacePrefs::default()
+        );
+        std::fs::write(&path, r#"{"reply_notice":"parfois"}"#).unwrap();
+        assert_eq!(
+            InterfacePrefs::load(dir.path()).unwrap().reply_notice,
+            ReplyNotice::On
         );
         std::fs::write(&path, r#"{"language":42}"#).unwrap();
         assert_eq!(

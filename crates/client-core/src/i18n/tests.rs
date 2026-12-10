@@ -236,7 +236,8 @@ fn common_words_are_translated_once() {
 
 /// R2, R3, R4 : les infobulles des boutons sans action le disent, et
 /// « Retirer ce serveur » du menu reprend le texte de l'écran hors ligne,
-/// dans les deux langues.
+/// dans les deux langues. Le menu du serveur n'existe qu'avec le modèle.
+#[cfg(feature = "share")]
 #[test]
 fn buttons_without_action_say_so() {
     use super::{CommonLabel, ServersLabel};

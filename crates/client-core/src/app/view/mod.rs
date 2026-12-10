@@ -23,6 +23,7 @@ mod panel_types;
 mod panels;
 mod pins;
 mod reactions;
+mod replies;
 mod rich;
 mod search;
 mod server;
@@ -61,6 +62,7 @@ pub use reactions::{
     ActionView, CategoryTabView, ChipView, EmojiCellView, EmojiPickerView, GridKey, PickerContent,
     ReactionsView, TipView,
 };
+pub use replies::{QuoteView, ReplyBandView, ReplyNoticeView};
 pub use rich::{Emphasis, Look, NumberedLine, RichBlock, RichLine, RichText, Run};
 /// Recherche (F220 à F224).
 pub use search::{

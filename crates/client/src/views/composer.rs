@@ -1,5 +1,6 @@
 //! Zone d'écriture (F30) : barre d'outils (F195), champ à plusieurs
 //! lignes (F197), compteur sur 2 000, erreur, mode modification (F33),
+//! bande « Réponse à {pseudo} » (F211),
 //! pseudos proposés après `@` (F113) ou emojis après `:` (F204), bouton
 //! emoji et son sélecteur (F203).
 
@@ -14,7 +15,7 @@ use gpui::{
 };
 
 use super::widgets::{error_text, keep_focus, raised};
-use super::{Ctx, emoji_picker};
+use super::{Ctx, emoji_picker, replies};
 use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
@@ -23,11 +24,6 @@ use crate::tooltip::Tooltip;
 pub(crate) fn render(chat: &ChatView, ctx: &Ctx, cx: &App) -> impl IntoElement {
     let t = ctx.theme;
     let composer = &chat.composer;
-    let counter_color = if composer.over_limit {
-        t.color.danger_text
-    } else {
-        t.color.muted
-    };
     let field = if composer.enabled {
         ctx.input(Field::Composer, cx)
     } else {
@@ -42,31 +38,45 @@ pub(crate) fn render(chat: &ChatView, ctx: &Ctx, cx: &App) -> impl IntoElement {
         .px(t.space.x2l)
         .pb(t.space.x2l)
         .children(suggestions(&composer.suggestions, ctx))
-        .children(composer.editing.then(|| {
-            div()
-                .text_size(t.text.xs)
-                .font_weight(t.weight.medium)
-                .text_color(t.color.accent_text)
-                .child(ChatText::EditingHint.text(ctx.lang))
-        }))
+        .children(composer.editing.then(|| editing_hint(ctx)))
+        .children(composer.reply.as_ref().map(|band| replies::band(band, ctx)))
         .children(tools(composer, ctx, cx))
         .child(field)
-        .child(
-            div()
-                .flex()
-                .justify_between()
-                .child(div().children(error_text(composer.error.as_ref(), t)))
-                .child(
-                    div()
-                        .text_size(t.text.xs)
-                        .text_color(counter_color)
-                        .child(SharedString::from(composer.counter.clone())),
-                ),
-        )
+        .child(footer(composer, ctx))
         .children(
             chat.picker
                 .as_ref()
                 .map(|picker| emoji_picker::render(picker, ctx, cx)),
+        )
+}
+
+/// Rappel du mode modification (F33).
+fn editing_hint(ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    div()
+        .text_size(t.text.xs)
+        .font_weight(t.weight.medium)
+        .text_color(t.color.accent_text)
+        .child(ChatText::EditingHint.text(ctx.lang))
+}
+
+/// Sous le champ : l'erreur à gauche, le compteur sur 2 000 à droite.
+fn footer(composer: &ComposerView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    let counter_color = if composer.over_limit {
+        t.color.danger_text
+    } else {
+        t.color.muted
+    };
+    div()
+        .flex()
+        .justify_between()
+        .child(div().children(error_text(composer.error.as_ref(), t)))
+        .child(
+            div()
+                .text_size(t.text.xs)
+                .text_color(counter_color)
+                .child(SharedString::from(composer.counter.clone())),
         )
 }
 

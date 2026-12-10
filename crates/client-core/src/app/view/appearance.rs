@@ -1,5 +1,6 @@
-//! Onglet « Apparence » (F161, F186) : « Thème » et « Langue », chacun
-//! avec ses choix, dans la langue affichée.
+//! Onglet « Apparence » (F161, F186, F216) : « Thème » et « Langue »,
+//! chacun avec ses choix, dans la langue affichée, puis la case « Me
+//! prévenir quand on répond à mes messages ».
 
 use super::super::intent::{Intent, SettingsTab};
 use super::super::interface_prefs::ThemeChoice;
@@ -30,6 +31,9 @@ pub struct AppearanceView {
     pub language_title: String,
     /// « Système », « Français », « English ».
     pub languages: Vec<AppearanceOption>,
+    /// « Me prévenir quand on répond à mes messages » (F216), faute
+    /// d'onglet de notifications.
+    pub reply_notice: super::ReplyNoticeView,
 }
 
 pub(super) fn view(model: &AppModel) -> AppearanceView {
@@ -55,5 +59,6 @@ pub(super) fn view(model: &AppModel) -> AppearanceView {
                 intent: Intent::SetLanguage(language),
             })
             .collect(),
+        reply_notice: super::replies::notice(model),
     }
 }

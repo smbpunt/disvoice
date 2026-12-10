@@ -27,10 +27,10 @@ use crate::requests::HistoryPage;
 use chat::ChannelChat;
 #[cfg(feature = "share")]
 pub(crate) use pins::{PinAnswer, PinCursor, PinList, PinRefusal, PinRequests, Pinned};
-pub(crate) use reactions::Chip;
 use voice::VoicePresence;
 use window::Page;
-pub(crate) use window::WindowPlace;
+#[cfg(feature = "share")]
+pub(crate) use {reactions::Chip, window::WindowPlace};
 
 /// Ce que le client sait d'un serveur auquel il est connecté.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -245,6 +245,7 @@ impl ServerState {
     }
 
     /// Ce canal existe-t-il encore ?
+    #[cfg(feature = "share")]
     pub(crate) fn has_channel(&self, channel_id: ChannelId) -> bool {
         self.channels.iter().any(|known| known.id == channel_id)
     }

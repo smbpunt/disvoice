@@ -111,15 +111,17 @@ impl AppModel {
         Vec::new()
     }
 
-    /// Son court pour un message reçu qui me mentionne, si « Sons
-    /// d'interface » est coché et le casque ouvert (F115).
+    /// Son court pour un message reçu qui me mentionne, ou qui répond à un
+    /// de mes messages si la case de F216 est cochée, si « Sons
+    /// d'interface » est coché et le casque ouvert (F115, F215).
     pub(super) fn mention_cue(
         &self,
         state: &ServerState,
         message: &ChatMessage,
     ) -> Option<Command> {
         let wanted = self.prefs.audio.cues == Toggle::On && self.prefs.audio.mute.plays();
-        (wanted && mentions_me(state, message)).then_some(Command::Cue(CueKind::Mention))
+        (wanted && super::replies::notifies_me(state, message, self.interface.reply_notice))
+            .then_some(Command::Cue(CueKind::Mention))
     }
 
     /// Rien n'est ouvert par-dessus le chat : Échap s'adresse à lui.

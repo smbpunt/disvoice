@@ -11,6 +11,8 @@ fn message(id: u64, body: &str) -> MessageView {
         body: body.to_owned(),
         text: RichText::default(),
         mentions_me: false,
+        quote: None,
+        can_reply: false,
         edited: false,
         own: false,
         can_edit: false,

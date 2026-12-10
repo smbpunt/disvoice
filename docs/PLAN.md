@@ -40,7 +40,7 @@ La V1.4 reste en attente des essais à la main de Bastien (section suivante) : l
 
 ### Reprise — état au 09/12/2026
 
-Étapes 37 à 42 terminées : T56 à T67 sont faits et sur `main` (prototypes sur `proto/v1.5`, non fusionnée). Étape 43 en cours : T68 (client : réponses) sur `v1.5/t68` et T69 (client : recherche) sur `v1.5/t69`, ni relus ni fusionnés. Ensuite : T70 (recette).
+Étapes 37 à 42 terminées, et T68 (étape 43) : T56 à T68 sont faits et sur `main` (prototypes sur `proto/v1.5`, non fusionnée). T69 (client : recherche) est en correction après relecture sur `v1.5/t69`, pas encore fusionné ; sa branche part d'avant T68. **La CI est rouge depuis T63** : le job Windows de `disvoice-platform` refuse les avertissements de `client-core` compilé sans la feature `share` (imports inutilisés et code mort de T65 et T66) ; à nettoyer après la fusion de T69, avant T70. Après chaque fusion : `cargo check -p disvoice-bot -p disvoice-mcp`, `cargo clippy -p disvoice-client-core --no-default-features -- -D warnings`, puis `gh run list --branch main`.
 
 ### Architecture V1.5
 
@@ -118,12 +118,7 @@ T62 à T67 sont faits : voir [HISTORIQUE.md](HISTORIQUE.md).
 
 ### Étape 43 — Réponses, recherche (2 agents)
 
-- [ ] **T68** — Client : réponses. F211 à F213, F215, F216, et F153, F168 à F171, F174, F177, F180 (réponses comptées).
-  - **Fichiers** : `client-core/src/app/composer.rs`, `state/chat.rs` (compteur de réponses), `app/model/mentions.rs`, `app/model/chat.rs`, `app/view/chat.rs` (ligne du message cité), `app/home/`, `app/library/` (tri « Activité »), `app/model/events.rs`, `app/interface_prefs.rs`, `app/panels/settings.rs`, `app/intent.rs`, `i18n/mod.rs`, `i18n/replies.rs` ; `crates/client/src/views/chat.rs`, `views/composer.rs`, `views/message.rs`, `views/appearance.rs`.
-  - **Contenu** : action « Répondre », bande « Réponse à {pseudo} » propre au canal, et son annulation ; ligne du message cité, son extrait, son clic (saut de T65) ; « Message supprimé » en direct et au rechargement ; ligne mise à jour quand le message cité est modifié ; envoi refusé (`not_found`) : texte rendu à la saisie sans la bande ; réponse à moi : surlignage, pastilles, son, accueil (calme ou non, F171), cartes et tri ; texte de « On parle de vous » rendu par l'extrait de `crates/text` ; case « Me prévenir quand on répond à mes messages » dans `interface.json`.
-  - **Tests** : bande posée, annulée, changement de canal, cible supprimée pendant la saisie, envoi refusé ; message cité supprimé, modifié, `unavailable` (pas de surlignage) ; réponse à soi-même ; case décochée (ni surlignage, ni compteur, ni son), réponse qui mentionne aussi ; compteurs de l'accueil, des cartes et du panneau des salons, tri « Activité » ; une réponse non lue empêche l'accueil calme, sauf case décochée ; spoiler masqué dans « On parle de vous ».
-  - **Refusé si** : « Message supprimé » se clique ; un compteur de réponses tenu dans `crates/client`.
-  - **Dépend de** : T60, T65, T66.
+T68 est fait : voir [HISTORIQUE.md](HISTORIQUE.md).
 
 - [ ] **T69** — Client : recherche. F220, F222, F224.
   - **Fichiers** : `client-core/src/state/search.rs` (nouveau), `app/model/events.rs`, `app/model/search.rs` (nouveau), `app/view/side.rs`, `app/intent.rs`, `i18n/mod.rs`, `i18n/search.rs` ; `crates/client/src/views/chat.rs` (barre de l'en-tête), `views/side_panel.rs`, `views/search_results.rs` (nouveau).

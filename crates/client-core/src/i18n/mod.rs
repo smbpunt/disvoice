@@ -95,6 +95,10 @@ mod pins;
 #[cfg(feature = "share")]
 pub use pins::{PinsLabel, PinsText};
 #[cfg(feature = "share")]
+mod replies;
+#[cfg(feature = "share")]
+pub use replies::{ReplyLabel, ReplyText};
+#[cfg(feature = "share")]
 mod search;
 #[cfg(feature = "share")]
 pub use search::{SearchLabel, SearchText};

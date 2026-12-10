@@ -28,6 +28,7 @@ pub(crate) mod moderation;
 pub(crate) mod participants;
 pub(crate) mod pins;
 pub(crate) mod reactions;
+mod replies;
 pub(crate) mod rich_text;
 pub(crate) mod search_results;
 pub(crate) mod servers;

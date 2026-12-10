@@ -15,9 +15,9 @@ use crate::servers::ServerId;
 pub enum CenterView {
     /// Chat du canal affiché, salon vocal compris quand son chat a été
     /// ouvert (F184).
-    Chat(ChatView),
+    Chat(Box<ChatView>),
     /// Vue d'appel : le canal affiché est le vocal où l'on est (F181).
-    Call(CallView),
+    Call(Box<CallView>),
     /// Serveur sans canal.
     NoChannel,
 }

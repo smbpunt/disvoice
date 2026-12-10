@@ -1,6 +1,9 @@
 //! Messages connus et non-lus d'un canal (F32, F33, F35), mentions
-//! `@pseudo` et `@tous` comptées à part (F152), en logique pure. Les
-//! messages chargés forment une seule fenêtre ([`MessageWindow`], F214).
+//! `@pseudo` et `@tous` comptées à part (F152), réponses à mes messages
+//! aussi (F215, [`replies`]), en logique pure. Les messages chargés forment
+//! une seule fenêtre ([`MessageWindow`], F214).
+
+pub(crate) mod replies;
 
 use std::collections::BTreeSet;
 
@@ -9,7 +12,10 @@ use disvoice_protocol::{
 };
 
 use super::reactions::Reactions;
-use super::window::{MessageWindow, Page, WindowPlace};
+#[cfg(any(feature = "share", test))]
+use super::window::WindowPlace;
+use super::window::{MessageWindow, Page};
+use replies::UnreadReplies;
 
 /// Chat d'un canal tel que le client le connaît.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -33,6 +39,9 @@ pub(crate) struct ChannelChat {
     last_mentioned: Option<ChatMessage>,
     /// Réactions des messages chargés (F206).
     reactions: Reactions,
+    /// Non-lus qui répondent à un de mes messages sans me mentionner
+    /// (F215).
+    replies: UnreadReplies,
 }
 
 impl ChannelChat {
@@ -42,6 +51,7 @@ impl ChannelChat {
             unread_before_session: unread.count,
             mentions_before_session: unread.mentions,
             everyone_before_session: unread.everyone_mentions,
+            replies: UnreadReplies::before_session(unread.replies),
             ..Self::default()
         }
     }
@@ -93,6 +103,21 @@ impl ChannelChat {
             .or_else(|| self.window.get(last))
     }
 
+    /// Nombre de non-lus qui répondent à un de mes messages sans me
+    /// mentionner (F215).
+    #[cfg(any(feature = "share", test))]
+    pub(crate) fn unread_replies(&self) -> u64 {
+        self.replies.count()
+    }
+
+    /// Dernière réponse non lue à un de mes messages reçue pendant la
+    /// session (F170, F215).
+    #[cfg(any(feature = "share", test))]
+    pub(crate) fn last_reply(&self) -> Option<&ChatMessage> {
+        let (last, kept) = self.replies.last()?;
+        kept.or_else(|| self.window.get(last))
+    }
+
     /// Nouveau message en temps réel : non lu s'il vient d'un autre, et
     /// compté à part s'il nous mentionne (mentions résolues par le serveur).
     /// Il n'entre dans la fenêtre que si elle est aux derniers messages.
@@ -104,8 +129,9 @@ impl ChannelChat {
         self.window.created(message);
     }
 
-    /// Range un non-lu parmi les mentions `@pseudo` ou `@tous`, ou nulle
-    /// part s'il ne nous mentionne plus.
+    /// Range un non-lu parmi les mentions `@pseudo` ou `@tous`, sinon parmi
+    /// les réponses à mes messages, ou nulle part (F215 : un message ne
+    /// compte qu'une fois, comme pour le serveur).
     fn count_mention(&mut self, message: &ChatMessage, me: UserId) {
         self.mention_ids.remove(&message.id);
         self.everyone_ids.remove(&message.id);
@@ -123,20 +149,29 @@ impl ChannelChat {
         if mentioned && latest {
             self.last_mentioned = Some(message.clone());
         }
+        self.replies.arrived(message, me, mentioned);
     }
 
     /// Message modifié : remplacé s'il est chargé ; encore non lu, sa
-    /// mention suit ses nouvelles mentions.
+    /// mention suit ses nouvelles mentions. Les réponses qui le citent
+    /// suivent son texte (F212).
     pub(crate) fn edited(&mut self, message: ChatMessage, me: UserId) {
         if self.unread_ids.contains(&message.id) {
             self.count_mention(&message, me);
         }
+        self.window
+            .each_mut(|loaded| replies::quote_edited(loaded, &message));
         self.window.edited(message);
     }
 
-    /// Message supprimé : retiré, et des non-lus s'il en faisait partie.
+    /// Message supprimé : retiré, et des non-lus s'il en faisait partie ;
+    /// les réponses qui le citent disent « Message supprimé » et ne me
+    /// préviennent plus (F213, F215).
     pub(crate) fn deleted(&mut self, id: MessageId) {
         self.window.deleted(id);
+        self.window
+            .each_mut(|loaded| replies::quote_deleted(loaded, id));
+        self.replies.deleted(id);
         self.reactions.forget(id);
         self.unread_ids.remove(&id);
         self.mention_ids.remove(&id);
@@ -172,6 +207,7 @@ impl ChannelChat {
     }
 
     /// Réactions des messages chargés (F206).
+    #[cfg(any(feature = "share", test))]
     pub(crate) fn reactions(&self) -> &Reactions {
         &self.reactions
     }
@@ -205,6 +241,7 @@ impl ChannelChat {
         self.unread_ids.retain(|id| *id > up_to);
         self.mention_ids.retain(|id| *id > up_to);
         self.everyone_ids.retain(|id| *id > up_to);
+        self.replies.mark_read(up_to);
         if self
             .last_mentioned
             .as_ref()
@@ -223,6 +260,21 @@ impl super::ServerState {
         self.chats.get(&channel_id)?.last_mention()
     }
 
+    /// Ce message d'un autre répond-il à un de mes messages, qu'il cite et
+    /// que je peux lire (F215) ? Jamais une réponse à soi-même, ni un
+    /// message cité supprimé ou illisible.
+    #[cfg(feature = "share")]
+    pub(crate) fn replies_to_me(&self, message: &ChatMessage) -> bool {
+        replies::cited_mine(message, self.me).is_some()
+    }
+
+    /// Dernière réponse non lue d'un canal à un de mes messages, si elle a
+    /// été reçue pendant la session (F170, F215).
+    #[cfg(feature = "share")]
+    pub(crate) fn last_unread_reply(&self, channel_id: ChannelId) -> Option<&ChatMessage> {
+        self.chats.get(&channel_id)?.last_reply()
+    }
+
     /// Messages chargés d'un canal, du plus ancien au plus récent.
     pub fn messages(&self, channel_id: ChannelId) -> Vec<&ChatMessage> {
         self.chats
@@ -238,12 +290,14 @@ impl super::ServerState {
 
     /// Plus récent message chargé : l'`after` de la page suivante d'une
     /// fenêtre détachée (F214).
+    #[cfg(feature = "share")]
     pub(crate) fn newest_loaded(&self, channel_id: ChannelId) -> Option<MessageId> {
         self.chats.get(&channel_id)?.window().newest()
     }
 
     /// Ce message est-il chargé, dans une fenêtre qui a reçu une page ?
     /// Des messages reçus en direct seuls ne sont pas un historique.
+    #[cfg(feature = "share")]
     pub(crate) fn is_loaded(&self, channel_id: ChannelId, message_id: MessageId) -> bool {
         self.chats
             .get(&channel_id)
@@ -251,6 +305,7 @@ impl super::ServerState {
     }
 
     /// La fenêtre du canal a-t-elle reçu au moins une page ?
+    #[cfg(feature = "share")]
     pub(crate) fn history_paged(&self, channel_id: ChannelId) -> bool {
         self.chats
             .get(&channel_id)
@@ -259,6 +314,7 @@ impl super::ServerState {
 
     /// Premier message chargé après `message_id` : début d'une page plus
     /// récente arrivée (F214).
+    #[cfg(feature = "share")]
     pub(crate) fn first_loaded_after(
         &self,
         channel_id: ChannelId,
@@ -279,6 +335,7 @@ impl super::ServerState {
 
     /// Fenêtre aux derniers messages ou détachée (F214) ; un canal dont
     /// rien n'est chargé est aux derniers messages.
+    #[cfg(feature = "share")]
     pub(crate) fn window_place(&self, channel_id: ChannelId) -> WindowPlace {
         self.chats
             .get(&channel_id)
@@ -287,11 +344,13 @@ impl super::ServerState {
 
     /// Page d'historique demandée et pas encore reçue. Une demande refusée
     /// reste là jusqu'à la suivante : sa page ne viendra jamais.
+    #[cfg(feature = "share")]
     pub(crate) fn awaited_history(&self, channel_id: ChannelId) -> Option<HistoryAnchor> {
         self.chats.get(&channel_id)?.window().awaited()
     }
 
     /// Message chargé d'un canal.
+    #[cfg(feature = "share")]
     pub(crate) fn loaded_message(
         &self,
         channel_id: ChannelId,

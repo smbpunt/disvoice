@@ -231,9 +231,8 @@ pub struct ChatView {
     pub composer: ComposerView,
     /// Sélecteur d'emojis ouvert (F203, F206).
     pub picker: Option<EmojiPickerView>,
-    /// Barre de recherche de l'en-tête (F220), en boîte pour garder
-    /// `CenterView` petit.
-    pub search: Box<super::SearchBarView>,
+    /// Barre de recherche de l'en-tête (F220).
+    pub search: super::SearchBarView,
 }
 
 /// Historique au-dessus des messages chargés.
@@ -263,8 +262,15 @@ pub struct MessageView {
     /// spoilers masqués ou révélés et ses mentions hors du code (F112,
     /// F198).
     pub text: RichText,
-    /// Le message me mentionne : il est surligné (F115).
+    /// Le message me mentionne, ou répond à un de mes messages si la case
+    /// de F216 est cochée : il est surligné (F115, F215).
     pub mentions_me: bool,
+    /// Ligne du message cité, si le message est une réponse (F212, F213).
+    pub quote: Option<super::QuoteView>,
+    /// « Répondre » proposé : serveur connecté (F211). Il reste affiché
+    /// pendant la modification d'un message, où il ne fait rien : le
+    /// cacher changerait tous les messages du fil à la fois.
+    pub can_reply: bool,
     /// Affiche « modifié ».
     pub edited: bool,
     /// Message de l'utilisateur.
@@ -333,6 +339,9 @@ pub struct ComposerView {
     pub over_limit: bool,
     /// Modification d'un message en cours.
     pub editing: bool,
+    /// Bande « Réponse à {pseudo} », si le brouillon répond à un message ;
+    /// cachée pendant une modification (F211).
+    pub reply: Option<super::ReplyBandView>,
     /// Erreur de validation.
     pub error: Option<String>,
     /// Écriture possible (serveur connecté).

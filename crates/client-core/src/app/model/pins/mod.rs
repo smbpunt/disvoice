@@ -4,7 +4,6 @@
 //! le serveur : la liste ne montre que ce qu'il rend ou annonce.
 
 mod events;
-mod excerpts;
 mod notices;
 mod sync;
 
@@ -15,12 +14,12 @@ use disvoice_protocol::{ChannelId, ClientMessage, ErrorCode, HistoryMode, Messag
 use super::super::command::{Command, Purpose};
 use super::super::intent::PinIntent;
 use super::super::states::ServerStates;
+use super::bodies::excerpts::Excerpts;
 use super::side::Side;
 use super::{AppModel, Slot};
 use crate::i18n::{ConnectionText, PinsLabel, PinsText, Translated};
 use crate::servers::{RequestError, ServerId};
 use crate::state::{PinCursor, PinList, PinRequests};
-use excerpts::Excerpts;
 use notices::PinNotices;
 
 /// Liste des épinglés d'un chat, ouverte dans la colonne de droite (F218).
@@ -220,7 +219,13 @@ impl AppModel {
                 .map(|info| info.formatting)
         });
         if let Some(formatting) = formatting {
-            panel.excerpts.sync(formatting, panel.list.messages());
+            panel.excerpts.sync(
+                formatting,
+                panel
+                    .list
+                    .messages()
+                    .map(|message| (message.id, message.body.as_str())),
+            );
         }
     }
 }

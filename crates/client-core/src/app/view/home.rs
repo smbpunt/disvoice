@@ -76,7 +76,12 @@ fn listed<'a>(model: &'a AppModel, states: &'a dyn ServerStates) -> Vec<Listed<'
             let state = slot.is_online().then(|| states.state(slot.id)).flatten();
             (
                 slot,
-                state.map(|state| (state, home::server_activity(state))),
+                state.map(|state| {
+                    (
+                        state,
+                        home::server_activity(state, model.interface.reply_notice),
+                    )
+                }),
             )
         })
         .collect()

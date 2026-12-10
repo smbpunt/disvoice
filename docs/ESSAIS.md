@@ -835,3 +835,18 @@ Rien n'a été vu à l'écran. Deux clients : alice (admin) et bob (membre).
 | T66.8 | Infobulle à 3 personnes, puis à plus de 50 (« et N autres »). Couper le réseau pendant le survol : « Liste indisponible ». | |
 | T66.9 | Rendu des drapeaux et des teintes de peau, sous macOS et sous Windows. Mémoire du client avec le sélecteur ouvert sur la plus grosse catégorie (critère de T56 non tenu : dire si le repli convient). | |
 
+### T68 — réponses
+
+Rien n'a été vu à l'écran. Deux clients : alice et bob.
+
+| N° | Essai | Revu |
+| --- | --- | --- |
+| T68.1 | « Répondre » au survol d'un message, entre Réagir et Modifier. La bande « Réponse à {pseudo} » s'affiche au-dessus de la saisie ; « Annuler » et Échap la retirent ; changer de canal la retire, le brouillon reste. | |
+| T68.2 | Bob répond à un message d'alice : la ligne citée (auteur, extrait sur une ligne, spoiler masqué) est au-dessus de la réponse. Cliquer la ligne saute au message cité, mis en évidence, même s'il n'est pas chargé. | |
+| T68.3 | Alice modifie puis supprime le message cité : la ligne suit, puis devient « Message supprimé », sans main au survol ni clic. | |
+| T68.4 | Chez alice : la réponse de bob est surlignée, le son joue une fois, le canal a sa pastille, l'accueil la compte (chiffre, cartes, « On parle de vous » avec l'extrait, tri « Activité ») et n'est pas « calme ». | |
+| T68.5 | Paramètres → Apparence : décocher « Me prévenir quand on répond à mes messages » : surlignage et pastilles disparaissent tout de suite. Une réponse qui mentionne aussi alice reste une mention. Recocher : ils reviennent. | |
+| T68.6 | Alice répond à son propre message, bob répond à un message de carol : rien pour alice. | |
+| T68.7 | Bob écrit une réponse ; alice supprime le message visé avant l'envoi : la bande disparaît. Suppression juste pendant l'envoi : le texte revient, avec l'avis « Réponse non envoyée… ». | |
+| T68.8 | Échap, avec une bande posée : il ferme d'abord la liste des pseudos ou des emojis, puis la modification en cours, puis la bande. | |
+

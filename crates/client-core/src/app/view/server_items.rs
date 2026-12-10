@@ -3,6 +3,7 @@
 //! tests ; nom et pastille d'état servent aussi aux cartes de « Vos
 //! serveurs ».
 
+use super::super::home;
 use super::super::model::{AppModel, Slot};
 use super::super::monogram::Monogram;
 use super::super::states::ServerStates;
@@ -26,7 +27,9 @@ pub(super) fn items(model: &AppModel, states: &dyn ServerStates) -> Vec<ServerIt
                 badge: connection_badge(&slot.status),
                 status: ConnectionText::Status(slot.status.clone(), model.zone).text(model.lang()),
                 unread: state.and_then(|state| badge(state.total_unread())),
-                mentions: state.and_then(|state| badge(state.total_unread_mentions())),
+                mentions: state.and_then(|state| {
+                    badge(home::server_activity(state, model.interface.reply_notice).mentions())
+                }),
                 in_voice: states
                     .active_voice()
                     .is_some_and(|(server, _)| server == slot.id),

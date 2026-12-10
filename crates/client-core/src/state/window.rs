@@ -13,6 +13,7 @@
 //! trou.
 
 use std::collections::{BTreeMap, BTreeSet};
+#[cfg(any(feature = "share", test))]
 use std::ops::Bound;
 
 use disvoice_protocol::{ChatMessage, HistoryAnchor, HistoryState, MessageId, PinState};
@@ -85,21 +86,25 @@ impl MessageWindow {
     }
 
     /// Aux derniers messages ou détachée.
+    #[cfg(any(feature = "share", test))]
     pub(crate) fn place(&self) -> WindowPlace {
         self.place
     }
 
     /// Page demandée et pas encore reçue.
+    #[cfg(feature = "share")]
     pub(crate) fn awaited(&self) -> Option<HistoryAnchor> {
         self.awaited
     }
 
     /// A-t-elle reçu au moins une page ?
+    #[cfg(any(feature = "share", test))]
     pub(crate) fn paged(&self) -> bool {
         self.paged
     }
 
     /// Premier message chargé après `id`.
+    #[cfg(any(feature = "share", test))]
     pub(crate) fn first_after(&self, id: MessageId) -> Option<MessageId> {
         self.messages
             .range((Bound::Excluded(id), Bound::Unbounded))
@@ -250,6 +255,11 @@ impl MessageWindow {
         if let Some(known) = self.messages.get_mut(&id) {
             known.pin = pin;
         }
+    }
+
+    /// Change chaque message chargé (ligne du message cité, F212, F213).
+    pub(crate) fn each_mut(&mut self, change: impl FnMut(&mut ChatMessage)) {
+        self.messages.values_mut().for_each(change);
     }
 
     /// Message supprimé : retiré.
