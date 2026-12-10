@@ -25,7 +25,7 @@ cargo test --workspace
 - Le protocole ne change que dans `crates/protocol`, avec `docs/PROTOCOL.md` mis à jour dans le même changement.
 - `crates/client` ne contient que de l'interface ; la logique vit dans `client-core`.
 - Rien hors du périmètre V1 (voir la fin de `docs/SPEC.md`).
-- Commentaires et docs en français, identifiants en anglais.
+- Anglais par défaut : identifiants, commentaires, journaux, messages d'erreur internes, noms de tests. Seules les docs de `docs/` (et ce fichier) restent en français. Les textes affichés à l'utilisateur passent par les catalogues `i18n` (français et anglais). Le code existant encore en français se traduit quand on le touche, sans passe dédiée.
 
 ## Conception
 
@@ -44,4 +44,4 @@ Les principes SOLID, traduits en Rust. La revue de code les vérifie.
 
 ## Commits
 
-Messages en français, courts et directs. Les agents ne commitent pas : c'est la session principale qui commite après vérification.
+Messages en anglais, courts et directs. Les agents ne commitent pas : c'est la session principale qui commite après vérification.

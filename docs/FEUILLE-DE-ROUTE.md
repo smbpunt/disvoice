@@ -79,4 +79,4 @@ Toutes les fonctionnalités envisagées, pour n'en oublier aucune, rangées par 
 | Overlay en jeu             | Petite fenêtre par-dessus le jeu (qui parle, micro coupé), très peu gourmande | Plus tard |
 | Sauvegarde et restauration | Archive complète du serveur, et sa remise en place                            | Plus tard |
 | Voix enregistrées          | Remplacer les sons d'interface par des voix                                   | Plus tard |
-| Journaux en anglais        | Journaux du serveur (et du client) écrits en anglais, comme ceux des autres logiciels | Plus tard |
+| Code en anglais            | Traduire d'un coup ce qui reste en français : journaux du serveur et du client, commentaires, erreurs internes (le code neuf est déjà en anglais, voir `CLAUDE.md`) | Plus tard |
