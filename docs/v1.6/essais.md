@@ -14,3 +14,12 @@ Rien ici n'est vérifié. Les cases « Revu » sont à Bastien. La liste se remp
 ### T76 — transport des fichiers
 
 - [ ] **T76.1** — Construire l'image Docker du serveur avec la dépendance `hyper` (`docker build -t disvoice .` puis `docker image inspect disvoice --format '{{.Size}}'`) : elle reste sous 50 Mo. À faire une fois T78 fusionnée.
+
+### T75 — mémoire des images (prototype)
+
+- [ ] **T75.1** — Windows : fil de 200 miniatures parcouru puis quitté ; mémoire au départ, au pic et 3 s après (Gestionnaire des tâches).
+- [ ] **T75.2** — Windows : un GIF animé et un WebP s'affichent dans le fil et dans la visionneuse.
+- [ ] **T75.3** — Windows : visionneuse ouverte et fermée 20 fois ; mémoire avant et après.
+- [ ] **T75.4** — macOS : netteté des miniatures à la taille retenue sur un écran Retina, à l'œil.
+- [ ] **T75.5** — macOS : un vrai survol anime le GIF, et l'animation s'arrête quand la souris sort.
+- [ ] **T75.6** — macOS : mesure (a) refaite sur un écran externe à l'échelle 1 et à 60 Hz.

@@ -44,11 +44,15 @@ La V1.5 est dans [v1.5/plan.md](v1.5/plan.md).
 
 ### Reprise — état au 10/12/2026
 
-**La V1.6 commence.** T74 (code en anglais) est faite et sur `main` ; les exigences F229 à F265, le protocole 6 (« prévu ») et ce plan sont écrits. Version dans `Cargo.toml` : toujours `0.5.0-beta.2`.
+**ARRÊT sur le prototype T75 (mémoire des images) : à trancher par Bastien.** Ses critères ne tiennent pas tels qu'écrits, et la visionneuse ne tient sur aucun repli de la liste. Trois questions, à la fin de la section T75 de [v1.6/decisions.md](v1.6/decisions.md) : comment lire « moins de 150 Mo » (une fenêtre qui dessine dépasse 183 Mo sans image), que faire de la mémoire gardée par `malloc` (+45 Mo après la visionneuse, bornée), miniatures de 240 ou 400 px et GIF animés décodés image par image.
 
-**Prochaine étape : 48**, les deux prototypes T75 (mémoire des images dans GPUI) et T76 (HTTP sur le port du WebSocket), en parallèle. Aucune tâche en cours, aucune tâche bloquée, aucune branche à fusionner.
+**Fait et sur `main`** : T74 (code en anglais), les exigences F229 à F265, le protocole 6 (« prévu »), ce plan, T76 (transport : `hyper` retenu, consignes pour T78 et T81 plus bas). Version dans `Cargo.toml` : toujours `0.5.0-beta.2`. Code des deux prototypes : branche `proto/v1.6`, non fusionnée.
 
-**Reste à Bastien** (rien de tout cela ne bloque la V1.6) :
+**En cours au moment de l'arrêt** : T77 (protocole 6), lancée avant le rapport de T75 et indépendante de lui. Son travail n'est pas fusionné tant que l'arrêt n'est pas levé.
+
+**À la reprise** : une fois les trois questions tranchées, écrire « Résultat de T75 » sous l'étape 48 (cache, taille de miniature, GIF, consignes pour T79, T83 et T84), cocher T75, vérifier et fusionner T77, puis étape 50 (T78 et T79).
+
+**Reste aussi à Bastien** (rien de cela ne bloque la V1.6) :
 
 - la séance d'essais à la main des versions précédentes : [ESSAIS.md](ESSAIS.md), en commençant par T71.1 à T71.3 ;
 - les « choix du cadrage » de la V1.6, tous à valider : [v1.6/decisions.md](v1.6/decisions.md).

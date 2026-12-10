@@ -71,7 +71,85 @@ Journaux changés qu'un admin connaît peut-être : le jeton admin du premier d�
 
 ## V1.6 — mesures des prototypes
 
-T75 : à écrire.
+### T75 — mémoire des images dans GPUI 0.2.2
+
+**État : critères non tenus tels qu'écrits, à trancher par Bastien** (les trois points sont à la fin de cette section). T79, T83 et T84 attendent.
+
+Mesuré le 10/12/2026 sur un Apple M3 Pro (18 Go, écran intégré à l'échelle 2 et à 120 Hz), fenêtre de 1440×900. Prototype et sorties brutes : `crates/client/examples/proto_images/` (dossier `out/`) de la branche `proto/v1.6`.
+
+Conditions :
+
+- Trois passages par cas, chacun dans un processus neuf, tous rapportés.
+- Mémoire lue par le processus : empreinte physique (échantillonnée toutes les 5 ms pour le pic) et RSS.
+- Défilement par `ListState::scroll_by` (60 px par image, environ 10 s), ni clic ni frappe.
+- Fil de 200 messages, miniatures JPEG et PNG en alternance, place réservée d'après les dimensions.
+- « sys » : allocateur du système. « mmap » : allocateur d'essai qui prend et rend directement au système les blocs de 256 Kio et plus (environ 60 lignes d'`unsafe`, hors de ce que CLAUDE.md permet).
+- Une partie des passages a tourné pendant que d'autres agents compilaient.
+
+**Deux lectures des critères faites par l'agent, non validées** :
+
+- **Pic.** Un fil sans aucune image, défilé de la même façon (témoin), monte déjà à 183 à 196 Mo d'empreinte : ce sont les surfaces Metal de la fenêtre pendant qu'elle dessine (environ 100 Mo, rendues au repos). Une fenêtre au repos pèse 63 à 87 Mo. « Pic < 150 Mo » est donc hors d'atteinte tel qu'écrit. L'agent l'a jugé sur le coût des images : pic moins pic du témoin, à tenir sous 66 Mo (150 moins 84 au repos).
+- **Retour.** L'empreinte au repos bouge de ±20 à 40 Mo selon l'état des surfaces (le témoin lui-même « revient » entre +4 et +40 Mo). Le retour est jugé sur la RSS, stable (témoin : +3,0 à +3,7 Mo).
+
+La colonne « Tenu » ci-dessous suit ces deux lectures.
+
+| Essai | Mesuré | Tenu |
+| --- | --- | --- |
+| (a) Cache de GPUI (`RetainAllImageCache`) sur chaque `img`, sys | pic 500,8 / 501,6 / 499,8 Mo ; retour RSS +114,3 / +115,7 / +113,7 ; p95 10,17 / 9,56 / 10,14 ms ; 0 miniature manquante | **non** |
+| (a) Même piste, mmap | pic 487,4 / 487,9 / 487,3 ; retour RSS +5,8 / +5,7 / +6,0 | **non** (pic) |
+| (a) `image_cache()` autour de la `list` (1 passage) | pic 600,3 ; retour RSS +214 | non |
+| (a) `img()` sans cache (1 passage) | pic 493,0 ; retour RSS +215 | non |
+| (a) Repli 1 : notre cache, 400 px, sys (6 passages) | pic 203,5 à 216,8 (+25 à +33 sur le témoin) ; retour RSS +8,2 / +12,2 / +12,4 / +12,4 / +11,7 / +11,9 ; p95 10,06 à 10,19 ms ; 0 manquante | **non** (retour, de 2 Mo) |
+| (a) Repli 2 : 320 px, sys | pic 209,2 / 210,3 / 209,6 ; retour RSS +11,2 / +10,7 / +10,0 | **non** |
+| (a) Repli 2 : 240 px, sys | pic 207,2 / 207,5 / 207,4 ; retour RSS +7,8 / +7,8 / +7,8 ; p95 10,06 / 10,29 / 10,15 ; 0 manquante | **oui** |
+| (a) Repli 1, 400 px, mmap (6 passages) | pic 199,5 à 211,9 ; retour RSS +4,9 à +6,2 ; 0 manquante | oui, hors liste |
+| (b) Visionneuse 2 560 px, 20 fois, sys | après : RSS +45,5 / +45,9 / +46,0, empreinte +44,6 / +53,2 / +45,1 ; de la 2ᵉ à la 20ᵉ ouverture : +1,6 Mo ; ouverture au plus 48 ms | **non** |
+| (b) Même chose, mmap | après : RSS +1,0 / +1,2 / +1,2, empreinte +0,2 / +0,3 / +0,4 | oui, hors liste |
+| (c) 10 GIF animés par `img()`, mmap | pic 1 328,8 / 1 328,9 / 1 330,8 ; sortis de la vue : 1 236 à 1 282, rien n'est rendu | **non** |
+| (c) Repli 1 : notre cache, GIF animés | pic 1 329,0 ×3 | **non** |
+| (c) Repli 3 : GIF figés 400×300, sys | pic 212,9 / 212,2 / 211,3 ; sortis de la vue : RSS +13,5 / +13,1 / +11,9 | **non** (de 2 à 4 Mo) |
+| (c) Repli 3 : GIF figés 240 px, sys | pic 203,3 / 202,9 / 203,6 ; sortis de la vue : RSS +8,2 / +7,8 / +8,5 | **oui** |
+| (c) Repli 3 : figés 400 px, mmap | pic 210,8 / 210,8 / 211,5 ; RSS +6,7 / +6,9 / +7,3 | oui, hors liste |
+| (c) Repli 3 au survol : 9 figés et 1 animé par `img()` | sys 325,5 / 327,2 / 326,4 ; mmap 318,6 / 318,7 / 319,5 : un seul GIF coûte environ +115 Mo | **non** |
+| (c) Survol, GIF décodé image par image, sys | pic 225,5 / 225,0 / 227,4 ; RSS +21,6 / +19,9 / +20,6 | non |
+| (c) Survol, GIF décodé image par image, mmap | pic 225,1 / 226,4 / 223,4 ; RSS +7,3 / +7,2 / +7,5 | oui, hors liste |
+| (c) 10 GIF décodés image par image | mmap 268,5 / 272,5 / 268,8 ; sys 293,9 / 287,6 / 294,5 | non |
+
+Ce que les mesures disent :
+
+- **Images fixes** : le cache de GPUI garde tout. Notre cache (repli 1), posé sur chaque `img`, tient le pic ; avec l'allocateur du système, le retour ne tient qu'en **240 px** (repli 2). En 400 px il dépasse de 2 Mo.
+- **Visionneuse** : (b) ne tient sur aucune piste avec l'allocateur du système, et aucun repli de la liste ne la concerne. Ce n'est pas une fuite : `malloc` de macOS garde environ 45 Mo de gros blocs libérés, une fois, sans croissance (+1,6 Mo de la 2ᵉ à la 20ᵉ ouverture ; tas vivant de 6,7 Mo à la fin).
+- **GIF** : GPUI décode un GIF en entier, environ 115 Mo pour un seul GIF de 400×300 sur 100 images. Figés dans le fil (repli 3), ils tiennent en 240 px. Une animation au survol ou dans la visionneuse ne tient que décodée image par image, et le retour seulement avec l'allocateur d'essai.
+
+Pièges de GPUI 0.2.2 relevés (pour T83 et T84) :
+
+- Un `list` enveloppé dans `image_cache(...)` contourne le cache : chaque image est décodée deux fois, dont une par le magasin global, jamais libéré. Poser le cache sur chaque `img` (`img(..).image_cache(&cache)`).
+- Un cache qui n'évince que dans `load` garde tout quand plus rien n'est demandé. L'éviction se fait dans le `render` de la vue qui possède le cache.
+- `drop_image` une seule fois par image, pendant un dessin ou à la libération de la vue.
+- `ImageSource::Image(Arc<gpui::Image>)` passe par le magasin global et garde tout.
+- Jamais `img()` sur un GIF.
+
+Décodage (crate `image` 0.25, le chemin de GPUI ; mémoire décodée : largeur × hauteur × 4) :
+
+| Côté | Décodé | JPEG q80 : fichier, temps | PNG : fichier, temps | WebP sans perte : fichier, temps |
+| --- | --- | --- | --- | --- |
+| 400 px | 478 Ko | 19,8 Ko, 0,43 ms | 244 Ko, 0,62 ms | 138 Ko, 1,40 ms |
+| 320 px | 306 Ko | 13,4 Ko, 0,28 ms | 157 Ko, 0,40 ms | 92 Ko, 0,90 ms |
+| 240 px | 172 Ko | 8,2 Ko, 0,17 ms | 88 Ko, 0,23 ms | 54 Ko, 0,52 ms |
+
+Un GIF de 400×300 sur 100 images (5,7 Mo) : 45,8 Mo décodés en 52 ms. L'image de 2 560×1 600 : 15,6 Mo en 12 ms.
+
+Vérification par le chef d'orchestre : chiffres du rapport recoupés avec deux sorties brutes (visionneuse sys : +44,6 Mo ; `img()` sans cache : pic 493,0 Mo). Les mesures n'ont pas été refaites.
+
+Non mesuré : Windows (essais T75.1 à T75.3), un écran à l'échelle 1, `mimalloc`, WebP affiché dans une fenêtre.
+
+Fenêtre du prototype : environ 30 minutes à l'écran sur 89 lancements, sans clic ni frappe simulés. Deux lancements du début (16 s chacun) ont pu prendre le clavier ; corrigé ensuite (application « accessory », désactivée au premier dessin).
+
+**À trancher par Bastien** :
+
+1. **Comment lire « moins de 150 Mo ».** L'empreinte d'une fenêtre qui dessine dépasse déjà 183 Mo sans image. Choix : l'empreinte au repos, la RSS, ou le coût des images au-dessus d'un témoin (lecture de l'agent).
+2. **La mémoire gardée par `malloc`** (visionneuse : +45 Mo une fois ; fil en 400 px : +2 Mo de trop). Choix : l'accepter comme bornée (le critère (b) deviendrait « pas de croissance d'une ouverture à l'autre ») ; ou un autre allocateur (`mimalloc`, non mesuré ; ou l'allocateur d'essai, qui demande de l'`unsafe` hors du cadre de CLAUDE.md).
+3. **Miniatures de 240 px ou de 400 px, et GIF animés au survol décodés image par image** (hors de la liste des replis). Sans décodage image par image, aucune animation ne tient ; sans réponse au point 2, les miniatures sont en 240 px.
 
 ### T76 — HTTP sur le port du WebSocket
 
