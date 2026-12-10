@@ -46,7 +46,7 @@ Les essais à la main de la V1.2 à la V1.5 sont regroupés dans une seule liste
 
 **La V1.5 est codée : T56 à T73 sont faits et sur `main`**, version `0.5.0-beta.2` dans `Cargo.toml`, tag `v0.5.0-beta.2` posé. Recette : [v1.5/recette.md](v1.5/recette.md), « Recette V1.5 » (faite sur `0.5.0-beta.1`, avant T71 à T73). Aucune tâche en cours, aucune branche à fusionner (prototypes sur `proto/v1.5`, non fusionnée, à garder pour mémoire).
 
-**Retours de la séance du 10/12/2026** ([v1.5/essais.md](v1.5/essais.md), « Retours de la séance ») : RS1, RS3 et RS4 sont corrigés par T71, T72 et T73. RS2 (bouton des épinglés) est reporté dans [PISTES.md](PISTES.md) ; l'écran d'administration reste de côté.
+**Retours de la séance du 10/12/2026** ([v1.5/essais.md](v1.5/essais.md), « Retours de la séance ») : RS1, RS3 et RS4 sont corrigés par T71, T72 et T73. RS2 (bouton des épinglés) est reporté dans [PISTES.md](PISTES.md) ; l'écran d'administration reste de côté. RS5 à RS7, relevés ensuite sous Windows sur la `0.5.0-beta.2` (boutons du partage qui débordent, boutons de la fenêtre qui flottent, « Plein écran » sans effet), restent à corriger.
 
 **Reste à Bastien** :
 
@@ -157,4 +157,4 @@ Le chef d'orchestre (session principale) ne code pas les tâches lui-même :
 2. L'agent implémente, fait passer `cargo fmt`, `cargo clippy` et `cargo test`, lance le skill `code-review` sur ses changements (depuis `HEAD`), corrige ce qu'il juge fondé, puis rend la main avec un rapport : ce qui est fait, ce qui ne l'est pas, les remarques de revue écartées et pourquoi. Il ne commite pas.
 3. Pour une grosse tâche seulement (protocole, serveur ou droits touchés, plusieurs crates, ou plus de 300 lignes de diff), un sous-agent Fable relit le diff sans voir ce rapport : exigences F, `CLAUDE.md`, « Refus à la relecture » de la version en cours. Ce qu'il trouve de fondé retourne à l'agent Opus. Sinon, le chef d'orchestre passe directement au point 4.
 4. Le chef d'orchestre vérifie : relit le diff, relance build, lint et tests lui-même, compare aux exigences F. Si c'est insuffisant, il renvoie l'agent corriger.
-5. Il coche la tâche, la déplace dans `historique.md` du dossier de la version en cours, note les décisions dans son `decisions.md` et les essais à la main dans son `essais.md`, avec une ligne dans la liste vivante [ESSAIS.md](ESSAIS.md), commite, pousse sur `main`, puis lance la tâche suivante.
+5. Il coche la tâche, la déplace dans `historique.md` du dossier de la version en cours, note les décisions dans son `decisions.md` et les essais à la main dans son `essais.md`, avec une ligne dans la liste vivante [ESSAIS.md](ESSAIS.md), commite, pousse sur `main`, supprime le worktree de l'agent (`git worktree remove`, la branche reste), puis lance la tâche suivante. Filet de sécurité : `scripts/clean-worktrees.sh`, lancé par un hook Claude local, retire les worktrees propres déjà fusionnés et vide le `target/` des autres après une heure sans activité.

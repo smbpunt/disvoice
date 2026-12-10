@@ -206,7 +206,7 @@ Bob mentionne alice (`@alice`, `@tous`) dans quatre salons du principal et écri
 | T67.5, T67.6 | Épinglé modifié, supprimé, désépinglé : la liste suit ; canal « depuis l'arrivée » filtré. | |
 | T67.7, T67.8 | 51ᵉ refusé, suite chargée ; fil remonté, pas de ligne chez bob : dire si cela convient. | |
 | T71.1, T71.2 | **En premier.** Mac : glisser la fenêtre par la rangée du haut, double-clic, boutons du système, plein écran. | |
-| T71.3 | Windows : glisser, double-clic, réduire, agrandir, restaurer, fermer, bords et ombre. | |
+| T71.3 | Windows : glisser, double-clic, réduire, agrandir, restaurer, fermer, bords et ombre. | 10/12 : boutons de la fenêtre qui flottent, hors du coin (RS6) ; reste à voir |
 | T71.4, T71.5, T71.6 | Champ et onglets cliquables sans déplacer ; modales ouvertes : la fenêtre se déplace encore ; fenêtre étroite, thèmes. | |
 | T71.7, T71.8, T71.9 | Barre de recherche du haut : invite, absente de l'accueil, pastilles en haut des résultats qui relancent ; Échap et « Fermer » ; long glisser en appel sans plantage. | |
 | T69.2, T69.3 | Résultats (auteur, date, canal, extrait, mots en évidence), sans accents ni majuscules ; « Tapez au moins deux caractères. », « Aucun résultat. ». | |
@@ -224,7 +224,7 @@ Bob mentionne alice (`@alice`, `@tous`) dans quatre salons du principal et écri
 | T73.4, T73.5 | Fermeture du menu (clic à côté, Échap, molette, changement de canal) ; pavé tactile : il reste ouvert. | |
 | T73.6, T73.7, T73.8 | « Copier le texte » ; clics d'avant gardés ; rien ne se redessine au repos ; Windows. | |
 
-Les retours RS1 à RS4 de la séance du 10/12/2026 ne sont pas des essais (RS1, RS3 et RS4 corrigés par T71 à T73) : voir [V1.5, « Retours de la séance »](v1.5/essais.md#retours-de-la-séance-10122026).
+Les retours RS1 à RS7 de la séance du 10/12/2026 ne sont pas des essais (RS1, RS3 et RS4 corrigés par T71 à T73 ; RS5 à RS7, relevés sous Windows, à corriger) : voir [V1.5, « Retours de la séance »](v1.5/essais.md#retours-de-la-séance-10122026).
 
 ## 11. Fin de séance (relances, fichiers abîmés)
 

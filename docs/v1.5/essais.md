@@ -219,6 +219,12 @@ Rien n'a été vu à l'écran. Deux clients : alice (admin) et bob (membre).
   - « Copier le texte » est une action nouvelle, demandée par Bastien : elle copie le texte du message tel qu'écrit (signes de mise en forme compris), dans le presse-papiers, pour tout lecteur ;
   - les droits ne changent pas : une action interdite n'apparaît ni dans la barre ni dans le menu.
 
+Écarts relevés par Bastien sous Windows sur la `0.5.0-beta.2` (même jour), non corrigés :
+
+- **RS5 — Boutons du partage regardé** : « Plein écran », « Ouvrir dans une fenêtre » et « Ne plus regarder » débordent de la vue d'appel à droite (« Ne plus regarde » coupé sous la colonne des membres), fenêtre de 1100 px de large.
+- **RS6 — Boutons de la fenêtre sous Windows** (suite de T71) : réduire, agrandir et fermer ne sont pas collés au coin en haut à droite, ils flottent dans la rangée du haut ; pas dans le style de Windows. Ils sont aussi trop hauts : respecter les conventions de Windows sur la taille de leur rectangle.
+- **RS7 — « Plein écran »** du partage regardé ne fait rien sous Windows.
+
 ### Mesure de la mémoire du client (T70.2)
 
 Non mesurée par T70 : le client n'a pas été lancé pendant que Bastien travaillait sur la machine. À faire par Bastien, sur le Mac, puis sur le PC Windows si possible.

@@ -26,7 +26,6 @@ Toutes les fonctionnalités envisagées, pour n'en oublier aucune, rangées par 
 | --------------------- | ------------------------------------------------------------------------------------------- | ------- |
 | Images                | Glisser-déposer, coller, affichage dans le fil, agrandissement                              | 1.6     |
 | Pièces jointes        | Envoi et téléchargement de fichiers                                                         | 1.6     |
-| Avatars               |                                                                                             | 1.6     |
 | Vue du stockage       | Taille de la base, des fichiers, place libre, poids par canal                               | 1.6     |
 | Nettoyage             | Vider un canal, supprimer les fichiers anciens ou d'un canal, avec aperçu avant suppression | 1.6     |
 | Rétention automatique | Fichiers ou messages supprimés après une durée choisie par canal                            | 1.6     |
@@ -40,6 +39,10 @@ Toutes les fonctionnalités envisagées, pour n'en oublier aucune, rangées par 
 | Notifications système  | Alerte du système pour une mention ou un message privé, réglable par serveur et par canal | 1.7     |
 | Rester en arrière-plan | Choix : la croix ferme l'appli ou la laisse tourner (icône près de l'horloge)             | 1.7     |
 | Statut                 | En ligne, absent, ne pas déranger, texte libre                                            | 1.7     |
+| Amis en ligne          | Sur l'accueil, les membres en ligne, triés par nombre de messages privés échangés         | 1.7     |
+| Changer de pseudo      | Depuis l'onglet « Identité »                                                              | 1.7     |
+| Photo de profil        | Image choisie par le membre ; un réglage masque toutes les photos de profil               | 1.7     |
+| Réglage des sons       | Activer ou couper chaque son d'interface un par un                                        | 1.7     |
 
 ## 1.8 — Vocal et rôles
 
@@ -51,6 +54,7 @@ Toutes les fonctionnalités envisagées, pour n'en oublier aucune, rangées par 
 | Limite de places par canal |                                                                                 | 1.8     |
 | Mot de passe par canal     |                                                                                 | 1.8     |
 | Chuchotement               | Parler à quelqu'un sans rejoindre son canal                                     | 1.8     |
+| Alerte micro coupé         | Micro coupé et voix détectée un moment (pas une toux) : un son prévient qu'on parle dans le vide | 1.8     |
 | Bot musique                | Joue dans un canal vocal le morceau demandé dans le chat (YouTube)              | 1.8     |
 | Vidéo YouTube en commun    | Le bot diffuse une vidéo YouTube dans le canal, regardée par tous en même temps | 1.8     |
 
@@ -58,7 +62,8 @@ Toutes les fonctionnalités envisagées, pour n'en oublier aucune, rangées par 
 
 | Fonctionnalité          | En bref                                           | Version |
 | ----------------------- | ------------------------------------------------- | ------- |
-| Lanceur de partage revu | Écrans et applications rangés à part, avec aperçu | 1.9     |
+| Lanceur de partage revu | Écrans et applications rangés à part, aperçu en direct de la source choisie avant de lancer le partage | 1.9     |
+| Voir son propre partage | Pendant le partage, voir ce que les autres reçoivent                                                     | 1.9     |
 | Mosaïque de partages    | Regarder plusieurs partages d'écran à la fois     | 1.9     |
 | Webcam                  |                                                   | 1.9     |
 
