@@ -14,7 +14,7 @@ use gpui::{
 use super::controls::{accent_button, chip};
 use super::message::Painter;
 use super::widgets::link;
-use super::{Ctx, composer, message, pins, search_results};
+use super::{Ctx, composer, message, pins};
 use crate::icons;
 use crate::theme::{self, Theme};
 
@@ -36,12 +36,12 @@ pub(crate) fn render(server: &ServerView, ctx: &Ctx, cx: &App) -> impl IntoEleme
         .flex_1()
         .min_w_0()
         .h_full()
-        .child(header(chat, ctx, cx))
+        .child(header(chat, ctx))
         .child(messages(chat, ctx))
         .child(composer::render(chat, ctx, cx))
 }
 
-fn header(chat: &ChatView, ctx: &Ctx, cx: &App) -> impl IntoElement {
+fn header(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let (icon, note) = match chat.kind {
         ChannelKindView::Text => ("#", None),
@@ -80,7 +80,6 @@ fn header(chat: &ChatView, ctx: &Ctx, cx: &App) -> impl IntoElement {
                 .text_color(t.color.muted)
                 .children(note),
         )
-        .child(search_results::bar(chat, ctx, cx))
         .child(pins::header_button(chat, ctx))
         .children(back_to_call(chat, ctx))
 }

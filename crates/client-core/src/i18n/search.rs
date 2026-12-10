@@ -1,13 +1,11 @@
-//! Recherche (F220 à F224) : barre de l'en-tête du chat, résultats de la
-//! colonne de droite et refus.
+//! Search (F220 to F224): bar of the top row, results of the right column
+//! and refusals.
 
 use super::{Lang, en, fr};
 
 /// Libellé de la recherche.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SearchLabel {
-    /// Invite de la barre vide.
-    Placeholder,
     /// Portée « Ce canal » (F220).
     ThisChannel,
     /// Portée « Tout le serveur » (F220).
@@ -37,6 +35,9 @@ impl SearchLabel {
 /// Phrase de la recherche, avec ses paramètres.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SearchText {
+    /// Placeholder of the empty bar, with the name of the open server
+    /// (F220).
+    Placeholder(String),
     /// Recherche refusée ou interrompue, avec la raison.
     Failed(String),
 }
@@ -70,5 +71,13 @@ mod tests {
         assert_eq!(failed.text(Lang::Fr), "Recherche impossible : introuvable");
         let failed = SearchText::Failed("not found".into());
         assert_eq!(failed.text(Lang::En), "Search failed: not found");
+    }
+
+    /// F220: the placeholder of the bar names the open server.
+    #[test]
+    fn the_placeholder_names_the_open_server() {
+        let placeholder = SearchText::Placeholder("Les Amis".into());
+        assert_eq!(placeholder.text(Lang::Fr), "Rechercher dans Les Amis");
+        assert_eq!(placeholder.text(Lang::En), "Search in Les Amis");
     }
 }

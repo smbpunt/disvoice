@@ -100,8 +100,8 @@ pub use view::{
     PickerView, PushToTalkView, RemoveServerView, RoleChange, SendingView, ServerItem,
     ServerMenuItem, ServerView, SettingsView, ShareButtonView, ShareItemView, ShareStage,
     ShareView, ShortcutRowView, ShortcutsView, SliderView, SourceItemView, StatusTone,
-    SuggestionView, TokenView, ToolbarButtonView, UserCardView, ViewerView, VoiceBarView,
-    VoiceIcon, VoiceLinkView,
+    SuggestionView, TitleBarView, TokenView, ToolbarButtonView, UserCardView, ViewerView,
+    VoiceBarView, VoiceIcon, VoiceLinkView,
 };
 pub use view::{
     ActionView, CategoryTabView, ChipView, EmojiCellView, EmojiPickerView, GridKey, PickerContent,

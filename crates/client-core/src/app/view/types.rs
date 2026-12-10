@@ -25,12 +25,13 @@ pub struct AppView {
     /// l'interface, qui montre [`MainView::Servers`] (F173) : vue gardée
     /// pour les tests du modèle et du moteur.
     pub servers: Vec<ServerItem>,
-    /// Onglet ouvert de la barre du haut ; pas de barre du haut dans un
-    /// serveur (F164, F165).
-    pub tab: Option<super::NavTab>,
-    /// Mon avatar à droite de la barre du haut (R2), sans action : les
-    /// initiales et la teinte du pseudo du bonjour (F167). Absent sans
-    /// serveur ou sans barre du haut.
+    /// What the top row carries; it stands in for the title bar on every
+    /// screen (F228): tabs outside a server (F164, F165), search bar in an
+    /// open server (F220).
+    pub title_bar: super::TitleBarView,
+    /// My avatar on the right of the top row (R2), without action: the
+    /// initials and tint of the greeting nickname (F167). Absent without a
+    /// server or outside the tabs.
     pub me: Option<Monogram>,
     /// Partie principale : accueil, « Vos serveurs », ou canaux et chat du
     /// serveur affiché.
@@ -231,8 +232,6 @@ pub struct ChatView {
     pub composer: ComposerView,
     /// Sélecteur d'emojis ouvert (F203, F206).
     pub picker: Option<EmojiPickerView>,
-    /// Barre de recherche de l'en-tête (F220).
-    pub search: super::SearchBarView,
 }
 
 /// Historique au-dessus des messages chargés.

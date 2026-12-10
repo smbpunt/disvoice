@@ -1,17 +1,17 @@
 //! Recherche (F220, F222) : ce qui arrive autour des résultats ouverts —
-//! reconnexion, changement de serveur, mise en forme du canal changée,
-//! Échap avec le sélecteur d'emojis ouvert.
+//! reconnexion, changement de serveur ou de portée, mise en forme du canal
+//! changée, Échap avec le sélecteur d'emojis ouvert, serveur hors ligne.
 
 use std::time::Duration;
 
-use disvoice_protocol::{ChannelFormatting, Role, ServerMessage};
+use disvoice_protocol::{ChannelFormatting, Role, SearchScope, ServerMessage};
 
 use super::pins::{DONE, MORE, SERVER, opened};
 use super::search::{found, items, results, search, search_request, shown, written};
 use super::{ANNONCES, Harness, channel, saved};
 use crate::app::command::Origin;
-use crate::app::intent::{Intent, ReactIntent, SearchIntent, SearchScopeChoice};
-use crate::app::view::{SearchBody, SideView};
+use crate::app::intent::{Field, Intent, ReactIntent, SearchIntent, SearchScopeChoice};
+use crate::app::view::{SearchBody, SideView, TitleBarView};
 use crate::servers::{ConnectionStatus, RetryCause, ServerEventKind, ServerId};
 
 const OTHER: ServerId = ServerId(2);
@@ -165,4 +165,57 @@ fn escape_closes_the_emoji_picker_first() {
     assert!(matches!(harness.server_view().side, SideView::Search(_)));
     harness.intent(Intent::Search(SearchIntent::Close));
     assert_eq!(harness.server_view().side, SideView::Members);
+}
+
+/// F220 : la portée changée vaut aussi pour la relance faite à la
+/// reconnexion.
+#[test]
+fn a_relaunch_after_reconnecting_keeps_the_new_scope() {
+    let mut harness = opened(Role::Member);
+    search(&mut harness, "été");
+    harness.message(SERVER, results(&[160], DONE));
+    let server = Intent::Search(SearchIntent::Scope(SearchScopeChoice::Server));
+    assert!(search_request(&harness.intent(server)).is_some());
+    harness.message(SERVER, results(&[150], DONE));
+    cut(&mut harness);
+    assert_eq!(
+        search_request(&reconnect(&mut harness)).map(|(scope, text, ..)| (scope, text)),
+        Some((SearchScope::Server, "été".to_owned()))
+    );
+    assert!(shown(&harness).scopes[1].selected);
+}
+
+/// F220 : sans canal affiché, la recherche ne peut pas être relancée ; la
+/// pastille ne change pas au-dessus des résultats de l'ancienne portée.
+#[test]
+fn a_scope_change_without_a_channel_changes_nothing() {
+    let mut harness = opened(Role::Member);
+    search(&mut harness, "été");
+    harness.message(SERVER, results(&[160], DONE));
+    if let Some(slot) = harness.model.slot_mut(SERVER) {
+        slot.channel = None;
+    }
+    let server = Intent::Search(SearchIntent::Scope(SearchScopeChoice::Server));
+    assert!(harness.intent(server).is_empty());
+    let scopes = shown(&harness).scopes;
+    assert!(scopes[0].selected && !scopes[1].selected);
+    assert_eq!(found(&harness), [160]);
+}
+
+/// F228 : un serveur hors ligne n'a dans la rangée du haut ni onglets ni
+/// barre de recherche ; elle ne sert qu'à déplacer la fenêtre.
+#[test]
+fn an_offline_server_has_a_blank_title_bar() {
+    let mut harness = opened(Role::Member);
+    let address = "ailleurs.example.org";
+    harness.model.saved.add(saved(address));
+    harness
+        .model
+        .server_added(saved(address), Origin::Saved, Ok(OTHER));
+    harness.intent(Intent::SelectServer(OTHER));
+    let view = harness.view();
+    assert_eq!(view.title_bar, TitleBarView::Blank);
+    assert_eq!(view.title_bar.tab(), None);
+    assert_eq!(view.field(Field::Search), None);
+    assert_eq!(view.me, None);
 }

@@ -1998,6 +1998,7 @@ dependencies = [
  "disvoice-client-core",
  "disvoice-protocol",
  "libc",
+ "objc2",
  "objc2-core-audio-types",
  "objc2-core-foundation",
  "objc2-core-graphics",

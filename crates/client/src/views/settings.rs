@@ -19,7 +19,9 @@ use gpui::{
 use super::modals::{buttons, card};
 use super::slider::slider;
 use super::widgets::{ButtonKind, button, caption, heading, panel};
-use super::{Ctx, about, appearance, audio_settings, identity, shortcuts};
+use super::{
+    Ctx, about, appearance, audio_settings, identity, shortcuts, top_bar, window_controls,
+};
 
 /// Page complète, par-dessus toute la fenêtre : fond uni du thème, onglets
 /// et contenu sur deux panneaux.
@@ -32,13 +34,23 @@ pub(crate) fn page(settings: &SettingsView, ctx: &Ctx, cx: &App) -> AnyElement {
         SettingsView::Identity(view) => identity::render(view, ctx, cx),
         SettingsView::About(view) => about::render(view, ctx),
     };
+    // Where the client draws the title bar, the page leaves its height
+    // free: the strip that stands for it there moves the window and
+    // carries its buttons (F228).
+    let top = if window_controls::DRAWN {
+        top_bar::height(t)
+    } else {
+        t.space.md
+    };
     let page = div()
         .id("settings-page")
         .absolute()
         .inset_0()
         .flex()
         .gap(t.space.md)
-        .p(t.space.md)
+        .px(t.space.md)
+        .pb(t.space.md)
+        .pt(top)
         .bg(t.color.background)
         .text_color(t.color.text)
         .occlude();

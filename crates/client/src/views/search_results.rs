@@ -1,28 +1,29 @@
-//! Recherche (F220 à F224), telle que le modèle l'a préparée : barre de
-//! l'en-tête du chat (champ sur une ligne et choix de la portée) et
-//! résultats de la colonne de droite, avec l'extrait de chacun. Rien
-//! n'est décidé ici. Les clics dans la barre et dans les résultats
-//! laissent le focus où il est.
+//! Search (F220 to F224), as the model prepared it: the bar of the top row
+//! (magnifier and one-line field), and in the right column the choice of
+//! scope then the results, with the excerpt of each. Nothing is decided
+//! here. Clicks in the column leave the focus where it is.
 
 use disvoice_client_core::app::{
-    ChatView, Field, Intent, SearchBody, SearchFailureView, SearchIntent, SearchItemView,
-    SearchMore, SearchView,
+    Field, Intent, SearchBody, SearchFailureView, SearchIntent, SearchItemView, SearchMore,
+    SearchView,
 };
 use disvoice_client_core::i18n::{ChatText, CommonLabel, SearchLabel, ServersLabel};
 use gpui::{
     AnyElement, App, Div, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
-    SharedString, StatefulInteractiveElement as _, Styled as _, div,
+    SharedString, StatefulInteractiveElement as _, Styled as _, div, svg,
 };
 
 use super::Ctx;
 use super::controls::chip;
 use super::pins::excerpt;
 use super::widgets::{caption, channel_sign, keep_focus, link, section_label};
+use crate::icons;
 use crate::keys::Cancel;
 
-/// Barre de recherche de l'en-tête (F220) : Entrée lance (par le champ),
-/// Échap dans le champ ferme la recherche.
-pub(crate) fn bar(chat: &ChatView, ctx: &Ctx, cx: &App) -> impl IntoElement {
+/// Search bar of the top row (F220): the magnifier, then the field; Enter
+/// launches (through the field), Escape in the field closes the search.
+/// `bar_width` wide, it shrinks with the window down to `bar_min_width`.
+pub(crate) fn bar(ctx: &Ctx, cx: &App) -> impl IntoElement {
     let t = ctx.theme;
     let intents = ctx.intents.clone();
     let field = div()
@@ -32,7 +33,28 @@ pub(crate) fn bar(chat: &ChatView, ctx: &Ctx, cx: &App) -> impl IntoElement {
             intents.send(Intent::Search(SearchIntent::Close));
         })
         .child(ctx.input(Field::Search, cx));
-    let scopes = chat.search.scopes.iter().enumerate().map(|(index, scope)| {
+    div()
+        .flex()
+        .flex_shrink()
+        .items_center()
+        .gap(t.space.sm)
+        .w(t.search.bar_width)
+        .min_w(t.search.bar_min_width)
+        .child(
+            svg()
+                .flex_none()
+                .path(icons::SEARCH)
+                .size(t.size.icon)
+                .text_color(t.color.muted),
+        )
+        .child(field)
+}
+
+/// « Ce canal » and « Tout le serveur », at the top of the results (F220):
+/// a click relaunches the shown search with this scope.
+fn scopes(search: &SearchView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    let chips = search.scopes.iter().enumerate().map(|(index, scope)| {
         chip(
             SharedString::from(format!("search-scope-{index}")),
             scope.label.clone(),
@@ -45,13 +67,11 @@ pub(crate) fn bar(chat: &ChatView, ctx: &Ctx, cx: &App) -> impl IntoElement {
     });
     div()
         .flex()
-        .flex_shrink()
-        .min_w_0()
-        .max_w(t.search.bar_width)
-        .items_center()
+        .flex_wrap()
         .gap(t.space.sm)
-        .child(field)
-        .children(scopes)
+        .px(t.space.md)
+        .pb(t.space.sm)
+        .children(chips)
 }
 
 /// Titre de la colonne : « Résultats » et le bouton qui ferme la
@@ -75,7 +95,8 @@ pub(crate) fn title(search: &SearchView, ctx: &Ctx) -> Div {
         )
 }
 
-/// Résultats, sous le titre de la colonne de droite (F222).
+/// Choice of scope then results, under the title of the right column
+/// (F220, F222).
 pub(crate) fn list(search: &SearchView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let note = |text: &str| {
@@ -96,7 +117,7 @@ pub(crate) fn list(search: &SearchView, ctx: &Ctx) -> impl IntoElement {
             .map(|(index, item)| row(index, item, ctx).into_any_element())
             .collect(),
     };
-    div()
+    let results = div()
         .id("search-results")
         .flex()
         .flex_col()
@@ -105,7 +126,14 @@ pub(crate) fn list(search: &SearchView, ctx: &Ctx) -> impl IntoElement {
         .min_h_0()
         .overflow_y_scroll()
         .children(body)
-        .children(more(&search.more, ctx))
+        .children(more(&search.more, ctx));
+    div()
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_h_0()
+        .child(scopes(search, ctx))
+        .child(results)
 }
 
 /// Un résultat : auteur, date, canal, extrait ; un clic saute au message

@@ -1,6 +1,6 @@
-//! Recherche à l'écran (F220 à F224) : barre de l'en-tête du chat et
-//! résultats de la colonne de droite, tels que le modèle les tient. Les
-//! extraits viennent de `crates/text` ; rien n'est filtré ici.
+//! Search on screen (F220 to F224): the bar of the top row, and the results
+//! of the right column with the choice of scope, as the model holds them.
+//! Excerpts come from `crates/text`; nothing is filtered here.
 
 use disvoice_protocol::ChatMessage;
 
@@ -14,31 +14,32 @@ use crate::i18n::{ConnectionText, SearchLabel, SearchText};
 use crate::servers::RequestError;
 use crate::state::ServerState;
 
-/// Barre de recherche de l'en-tête du chat (F220).
+/// Search bar of the top row, while a server is open (F220).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SearchBarView {
     /// Texte saisi.
     pub query: FieldView,
-    /// Invite de la barre vide.
+    /// Placeholder of the empty bar: « Rechercher dans {serveur} ».
     pub placeholder: String,
-    /// « Ce canal » et « Tout le serveur », dans cet ordre.
-    pub scopes: Vec<SearchScopeView>,
 }
 
-/// Choix de portée de la barre.
+/// Choice of scope, at the top of the results.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SearchScopeView {
     /// « Ce canal » ou « Tout le serveur ».
     pub label: String,
     /// Choix en cours.
     pub selected: bool,
-    /// Action d'un clic.
+    /// Action of a click: relaunches the shown search with this scope.
     pub intent: Intent,
 }
 
 /// Résultats de la colonne de droite (F222).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SearchView {
+    /// « Ce canal » and « Tout le serveur », in this order, at the top of
+    /// the results (F220).
+    pub scopes: Vec<SearchScopeView>,
     /// Contenu.
     pub body: SearchBody,
     /// Bas de la liste.
@@ -101,13 +102,22 @@ pub struct SearchItemView {
     pub jump: Intent,
 }
 
-/// Barre de recherche, dans l'en-tête du chat affiché.
-pub(super) fn bar(model: &AppModel) -> SearchBarView {
-    let lang = model.lang();
-    let memory = &model.side.search;
+/// Search bar of the open server, named `server`.
+pub(super) fn bar(model: &AppModel, server: &str) -> SearchBarView {
     SearchBarView {
-        query: field_view(&memory.bar),
-        placeholder: SearchLabel::Placeholder.text(lang).to_owned(),
+        query: field_view(&model.side.search.bar),
+        placeholder: SearchText::Placeholder(server.to_owned()).text(model.lang()),
+    }
+}
+
+/// Results open on the shown server, the scope at the top.
+pub(super) fn list(model: &AppModel, panel: &SearchPanel, state: &ServerState) -> SearchView {
+    let lang = model.lang();
+    let (body, more) = match &panel.lookup {
+        Lookup::TooShort => (SearchBody::TooShort, SearchMore::Complete),
+        Lookup::Sent(running) => (body(model, running, state), more(model, running)),
+    };
+    SearchView {
         scopes: SearchScopeChoice::ALL
             .into_iter()
             .map(|choice| SearchScopeView {
@@ -117,20 +127,10 @@ pub(super) fn bar(model: &AppModel) -> SearchBarView {
                 }
                 .text(lang)
                 .to_owned(),
-                selected: memory.scope == choice,
+                selected: model.side.search.scope == choice,
                 intent: Intent::Search(SearchIntent::Scope(choice)),
             })
             .collect(),
-    }
-}
-
-/// Résultats ouverts sur le serveur affiché.
-pub(super) fn list(model: &AppModel, panel: &SearchPanel, state: &ServerState) -> SearchView {
-    let (body, more) = match &panel.lookup {
-        Lookup::TooShort => (SearchBody::TooShort, SearchMore::Complete),
-        Lookup::Sent(running) => (body(model, running, state), more(model, running)),
-    };
-    SearchView {
         body,
         more,
         close: Intent::Search(SearchIntent::Close),

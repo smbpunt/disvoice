@@ -4,7 +4,6 @@ use crate::i18n::search::{SearchLabel, SearchText};
 
 pub(crate) fn label(label: SearchLabel) -> &'static str {
     match label {
-        SearchLabel::Placeholder => "Search",
         SearchLabel::ThisChannel => "This channel",
         SearchLabel::WholeServer => "Whole server",
         SearchLabel::Title => "Results",
@@ -17,6 +16,7 @@ pub(crate) fn label(label: SearchLabel) -> &'static str {
 
 pub(crate) fn text(text: &SearchText) -> String {
     match text {
+        SearchText::Placeholder(server) => format!("Search in {server}"),
         SearchText::Failed(reason) => format!("Search failed: {reason}"),
     }
 }
