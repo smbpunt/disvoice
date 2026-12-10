@@ -1,6 +1,6 @@
-//! Session WebRTC vocale d'un participant, autour d'un `Link` str0m. Le
-//! serveur est en ICE-lite, ne propose que l'Opus, reçoit une piste du
-//! client et lui envoie une piste par autre membre du canal.
+//! Voice WebRTC session of a participant, around a str0m `Link`. The
+//! server is ICE-lite, proposes only Opus, receives one track from the
+//! client and sends it one track per other member of the channel.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -20,40 +20,40 @@ use super::sdp::{SdpChanges, parse_answer, parse_offer};
 use super::tracks::OutgoingTracks;
 use crate::throttle::{Throttle, ThrottlePolicy};
 
-/// Taille maximale d'une trame relayée : une trame Opus fait au plus
-/// 1275 octets (RFC 6716) ; au-delà, le paquet est ignoré.
+/// Maximum size of a relayed frame: an Opus frame is at most
+/// 1275 bytes (RFC 6716); beyond that, the packet is ignored.
 pub(crate) const MAX_FRAME_BYTES: usize = 1275;
 
-/// Une trame reçue du client est-elle à relayer ? Seulement sur sa piste
-/// d'émission, d'une taille d'Opus valide, et s'il n'est pas coupé par un
+/// Is a frame received from the client to be relayed? Only on their send
+/// track, of a valid Opus size, and if they are not muted by an
 /// admin (F108).
 fn admits_frame(muted: bool, on_incoming_track: bool, length: usize) -> bool {
     !muted && on_incoming_track && length <= MAX_FRAME_BYTES
 }
 
-/// Offre du serveur prête à partir, et les pistes qu'elle ajoute.
+/// Server offer ready to go, and the tracks it adds.
 pub(crate) struct Renegotiation {
-    /// Pistes ajoutées : (locuteur, `mid`), annoncées par `voice_track`.
+    /// Tracks added: (speaker, `mid`), announced by `voice_track`.
     pub(crate) added: Vec<(UserId, MediaId)>,
-    /// Offre SDP.
+    /// SDP offer.
     pub(crate) sdp: SessionDescription,
 }
 
-/// Session WebRTC d'un participant.
+/// WebRTC session of a participant.
 pub(crate) struct Peer {
     link: Link,
     incoming: Option<Mid>,
     tracks: OutgoingTracks,
     pending: Option<SdpPendingOffer>,
     media: Throttle,
-    /// Micro coupé par un admin (F108) : ses trames sont jetées ici, avant
-    /// tout relais, quoi que fasse le client.
+    /// Mic muted by an admin (F108): its frames are dropped here, before
+    /// any relay, whatever the client does.
     muted: bool,
 }
 
 impl Peer {
-    /// Ouvre la session sur l'offre initiale du client ; rend la réponse.
-    /// `candidate` : adresse du port UDP vue par le client.
+    /// Opens the session on the initial offer of the client; returns the answer.
+    /// `candidate`: address of the UDP port as seen by the client.
     pub(crate) fn open(
         crypto: &Arc<CryptoProvider>,
         candidate: SocketAddr,
@@ -73,8 +73,8 @@ impl Peer {
         Ok((peer, answer))
     }
 
-    /// Accepte une offre du client ; rend la réponse. Une offre du serveur
-    /// encore sans réponse est abandonnée et sera refaite.
+    /// Accepts an offer from the client; returns the answer. A server offer
+    /// still without an answer is abandoned and will be redone.
     pub(crate) fn accept_offer(&mut self, sdp: &str) -> Result<SessionDescription, ErrorCode> {
         let offer = parse_offer(MediaSession::Voice, sdp)?;
         if self.pending.take().is_some() {
@@ -89,7 +89,7 @@ impl Peer {
         SessionDescription::new(answer.to_sdp_string()).map_err(crate::net::internal)
     }
 
-    /// Accepte la réponse du client à l'offre du serveur.
+    /// Accepts the answer of the client to the server offer.
     pub(crate) fn accept_answer(&mut self, sdp: &str) -> Result<(), ErrorCode> {
         let answer = parse_answer(sdp)?;
         let pending = self.pending.take().ok_or(ErrorCode::InvalidState)?;
@@ -105,7 +105,7 @@ impl Peer {
         }
     }
 
-    /// Ajoute un candidat ICE du client (au plus 16 par session).
+    /// Adds an ICE candidate of the client (at most 16 per session).
     pub(crate) fn add_remote_candidate(
         &mut self,
         line: &IceCandidateLine,
@@ -113,18 +113,18 @@ impl Peer {
         self.link.add_remote_candidate(line)
     }
 
-    /// Coupe ou rétablit la voix du participant (F108).
+    /// Mutes or unmutes the voice of the participant (F108).
     pub(crate) fn set_muted(&mut self, muted: bool) {
         self.muted = muted;
     }
 
-    /// Pistes sortantes, à ouvrir ou fermer quand le canal change.
+    /// Outgoing tracks, to open or close when the channel changes.
     pub(crate) fn tracks_mut(&mut self) -> &mut OutgoingTracks {
         &mut self.tracks
     }
 
-    /// Prépare une offre si des pistes sont à négocier et qu'aucune offre
-    /// n'attend déjà de réponse.
+    /// Prepares an offer if tracks are to be negotiated and no offer
+    /// is already waiting for an answer.
     pub(crate) fn renegotiate(&mut self) -> Option<Renegotiation> {
         if self.pending.is_some() || !self.tracks.has_changes() {
             return None;
@@ -132,17 +132,17 @@ impl Peer {
         let mut changes = SdpChanges(self.link.rtc().sdp_api());
         let added = self.tracks.plan(&mut changes);
         let Some((offer, pending)) = changes.0.apply() else {
-            // Changements appliqués sans négociation.
+            // Changes applied without negotiation.
             self.tracks.confirm();
             return None;
         };
         let sdp = match SessionDescription::new(offer.to_sdp_string()) {
             Ok(sdp) => sdp,
             Err(error) => {
-                // Offre hors bornes (canal trop peuplé) : abandonnée, ce qui
-                // l'annule côté str0m ; elle sera retentée au prochain
-                // changement du canal.
-                tracing::error!("offre SDP non envoyée : {error}");
+                // Offer out of bounds (channel too populated): abandoned, which
+                // cancels it on the str0m side; it will be retried at the next
+                // change of the channel.
+                tracing::error!("SDP offer not sent: {error}");
                 self.tracks.rollback();
                 return None;
             }
@@ -155,24 +155,24 @@ impl Peer {
         Some(Renegotiation { added, sdp })
     }
 
-    /// Session str0m partagée avec la boucle de la tâche (réception,
-    /// échéances, `ufrag`).
+    /// str0m session shared with the task loop (reception,
+    /// deadlines, `ufrag`).
     pub(crate) fn link(&mut self) -> &mut Link {
         &mut self.link
     }
 
-    /// Prochaine échéance de la session.
+    /// Next deadline of the session.
     pub(crate) fn deadline(&self) -> Instant {
         self.link.deadline()
     }
 
-    /// La session est-elle encore utilisable ?
+    /// Is the session still usable?
     pub(crate) fn is_alive(&self) -> bool {
         self.link.is_alive()
     }
 
-    /// Vide les sorties de la session : envoie ses datagrammes et rend les
-    /// trames reçues du client, jusqu'à la prochaine échéance.
+    /// Drains the outputs of the session: sends its datagrams and returns the
+    /// frames received from the client, until the next deadline.
     pub(crate) fn poll(&mut self, socket: &UdpSocket, frames: &mut Vec<MediaData>) {
         let Self {
             link,
@@ -195,14 +195,14 @@ impl Peer {
             {
                 frames.push(data);
             }
-            // Les autres événements (statistiques, demandes d'image clé…)
-            // ne concernent pas un relais audio.
+            // The other events (statistics, key frame requests…)
+            // do not concern an audio relay.
             _ => {}
         });
     }
 
-    /// Relaie au client une trame d'un autre membre, sans la décoder ni la
-    /// copier (la charge utile est partagée).
+    /// Relays to the client a frame of another member, without decoding or
+    /// copying it (the payload is shared).
     pub(crate) fn relay(&mut self, source: UserId, frame: &MediaData) {
         let Some(mid) = self.tracks.route(source) else {
             return;
@@ -215,11 +215,11 @@ impl Peer {
         };
         let payload = Arc::clone(&frame.data);
         if let Err(error) = writer.write(pt, frame.network_time, frame.time, payload) {
-            tracing::debug!("relais vers la piste {mid} impossible : {error}");
+            tracing::debug!("relaying to track {mid} impossible: {error}");
         }
     }
 
-    /// Ferme la session.
+    /// Closes the session.
     pub(crate) fn close(&mut self) {
         self.link.close();
     }
@@ -229,7 +229,7 @@ impl Peer {
 mod tests {
     use super::*;
 
-    /// F108 : la voix d'un utilisateur coupé est jetée avant le relais.
+    /// F108: the voice of a muted user is dropped before the relay.
     #[test]
     fn muted_frames_are_dropped_before_relay() {
         assert!(admits_frame(false, true, 100));

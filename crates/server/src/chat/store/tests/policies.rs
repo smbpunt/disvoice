@@ -1,11 +1,11 @@
-//! Historique « depuis l'arrivée », non-lus avec le plancher et canal
-//! réservé aux admins : mêmes scénarios en mémoire et en SQLite.
+//! "Since arrival" history, unread counts with the floor and channel
+//! reserved to admins: same scenarios in memory and in SQLite.
 
 use disvoice_protocol::ErrorCode;
 
 use super::*;
 
-/// Alice (membre) poste `before` messages dans le canal, puis carol arrive.
+/// Alice (member) posts `before` messages in the channel, then carol arrives.
 fn newcomer_after<S: Setup>(
     store: &mut S,
     channel: ChannelId,
@@ -51,7 +51,7 @@ fn since_join_pages_stop_at_the_floor<S: Setup>(mut store: S) {
             HistoryState::Complete
         )
     );
-    // Une page demandée sous le plancher est vide.
+    // A page requested under the floor is empty.
     let (below, state) = history(&store, reader, channel, Some(old[10])).unwrap();
     assert_eq!((below.len(), state), (0, HistoryState::Complete));
 }
@@ -68,7 +68,7 @@ fn full_history_shows_everything<S: Setup>(mut store: S) {
     let (page, state) = history(&store, as_member(&carol).viewer, full, None).unwrap();
     assert_eq!(state, HistoryState::Complete);
     assert_eq!(ids(&page), old.iter().rev().copied().collect::<Vec<_>>());
-    // Le message ancien est lisible : carol peut le marquer comme lu.
+    // The old message is readable: carol can mark it as read.
     mark_read(&mut store, as_member(&carol), full, old[2]).unwrap();
 }
 
@@ -87,7 +87,7 @@ fn old_messages_do_not_exist_for_the_newcomer<S: Setup>(mut store: S) {
     ));
     let read_error = mark_read(&mut store, as_member(&carol), channel, old[1]).unwrap_err();
     assert!(not_found(read_error));
-    // Alice, arrivée avant, garde la main sur ses messages.
+    // Alice, who arrived before, keeps control of her messages.
     delete(&mut store, member(alice), old[0]).unwrap();
 }
 

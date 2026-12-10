@@ -1,7 +1,7 @@
-//! Opérations du chat sur le stockage, à exécuter d'un bloc dans le thread
-//! de la base. Les traits sont définis ici, côté consommateur. Ce que
-//! l'appelant voit est décidé par `rights` : un canal caché ou un message
-//! antérieur à son arrivée n'existe pas pour lui (`NotFound`).
+//! Chat operations on the storage, to be run in one go on the
+//! database thread. The traits are defined here, on the consumer side. What
+//! the caller sees is decided by `rights`: a hidden channel or a message
+//! predating their arrival does not exist for them (`NotFound`).
 
 use disvoice_protocol::{
     ChannelId, ChatMessage, MentionSet, MessageBody, MessageId, Nickname, Role, Timestamp,
@@ -17,22 +17,22 @@ use crate::rights::{
 };
 use crate::storage::StoreError;
 
-/// Politique des canaux.
+/// Channel policy.
 pub(crate) trait ChannelLookup {
-    /// Historique et accès du canal ; `None` s'il n'existe pas.
+    /// History and access of the channel; `None` if it does not exist.
     fn channel_policy(&self, id: ChannelId) -> Result<Option<ChannelPolicy>, StoreError>;
 }
 
-/// Lecture des messages, avec le pseudo courant de leur auteur. Le message
-/// cité par une réponse (`ChatMessage.reply`) est rendu tel qu'il est :
-/// `available` s'il existe, `unavailable` s'il est supprimé ; ce qu'en voit
-/// chaque lecteur est choisi ensuite par `rights::message_for`.
+/// Reading of messages, with the current nickname of their author. The message
+/// quoted by a reply (`ChatMessage.reply`) is returned as it is:
+/// `available` if it exists, `unavailable` if it is deleted; what each
+/// reader sees of it is chosen afterwards by `rights::message_for`.
 pub(crate) trait MessageReader {
-    /// Message par identifiant.
+    /// Message by identifier.
     fn message(&self, id: MessageId) -> Result<Option<ChatMessage>, StoreError>;
-    /// Au plus `limit` messages du canal antérieurs à `before` (tous si
-    /// `None`) et postérieurs à `floor` (tous si `None`), du plus récent au
-    /// plus ancien.
+    /// At most `limit` messages of the channel before `before` (all if
+    /// `None`) and after `floor` (all if `None`), from newest to
+    /// oldest.
     fn messages_before(
         &self,
         channel: ChannelId,
@@ -40,8 +40,8 @@ pub(crate) trait MessageReader {
         floor: Option<HistoryFloor>,
         limit: usize,
     ) -> Result<Vec<ChatMessage>, StoreError>;
-    /// Au plus `limit` messages du canal postérieurs à `after` et à `floor`
-    /// (tous si `None`), du plus ancien au plus récent (F214).
+    /// At most `limit` messages of the channel after `after` and `floor`
+    /// (all if `None`), from oldest to newest (F214).
     fn messages_after(
         &self,
         channel: ChannelId,
@@ -51,71 +51,71 @@ pub(crate) trait MessageReader {
     ) -> Result<Vec<ChatMessage>, StoreError>;
 }
 
-/// Message à enregistrer.
+/// Message to store.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct MessageDraft {
-    /// Canal.
+    /// Channel.
     pub(crate) channel_id: ChannelId,
-    /// Auteur.
+    /// Author.
     pub(crate) author_id: UserId,
-    /// Texte.
+    /// Text.
     pub(crate) body: MessageBody,
-    /// Date d'envoi.
+    /// Send date.
     pub(crate) created_at: Timestamp,
-    /// Message auquel il répond (F211), vérifié par `send`.
+    /// Message it replies to (F211), verified by `send`.
     pub(crate) reply_to: Option<MessageId>,
 }
 
-/// Écriture des messages.
+/// Writing of messages.
 pub(crate) trait MessageWriter {
-    /// Enregistre un message ; son identifiant croît avec le temps.
+    /// Stores a message; its identifier grows with time.
     fn insert_message(&mut self, draft: &MessageDraft) -> Result<MessageId, StoreError>;
-    /// Remplace le texte et note la date de modification (F33).
+    /// Replaces the text and notes the modification date (F33).
     fn update_message(
         &mut self,
         id: MessageId,
         body: &MessageBody,
         edited_at: Timestamp,
     ) -> Result<(), StoreError>;
-    /// Supprime un message (et ses mentions).
+    /// Deletes a message (and its mentions).
     fn delete_message(&mut self, id: MessageId) -> Result<(), StoreError>;
-    /// Remplace les mentions d'un message (F112, F114).
+    /// Replaces the mentions of a message (F112, F114).
     fn set_mentions(&mut self, id: MessageId, mentions: &MentionSet) -> Result<(), StoreError>;
 }
 
-/// Utilisateur connu, candidat à une mention.
+/// Known user, candidate for a mention.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct MentionProfile {
-    /// Utilisateur.
+    /// User.
     pub(crate) user_id: UserId,
-    /// Son pseudo.
+    /// Their nickname.
     pub(crate) nickname: Nickname,
-    /// Son rôle et son plancher d'historique, connecté ou non.
+    /// Their role and history floor, connected or not.
     pub(crate) viewer: Viewer,
 }
 
-/// Utilisateurs connus, connectés ou non, pour résoudre les mentions.
+/// Known users, connected or not, to resolve mentions.
 pub(crate) trait MentionDirectory {
-    /// Tous les utilisateurs connus.
+    /// All known users.
     fn mention_profiles(&self) -> Result<Vec<MentionProfile>, StoreError>;
 }
 
-/// Dernier message lu par utilisateur et par canal (F35).
+/// Last message read per user and per channel (F35).
 pub(crate) trait ReadStateStore {
-    /// Dernier message lu dans ce canal.
+    /// Last message read in this channel.
     fn last_read(&self, user: UserId, channel: ChannelId) -> Result<Option<MessageId>, StoreError>;
-    /// Enregistre le dernier message lu.
+    /// Stores the last message read.
     fn set_last_read(
         &mut self,
         user: UserId,
         channel: ChannelId,
         message: MessageId,
     ) -> Result<(), StoreError>;
-    /// Non-lus de chaque canal qui en a, selon `rules::is_unread` : les
-    /// messages sous le plancher `floor` ne comptent jamais (F56). Parmi
-    /// eux, ceux qui mentionnent `user` par `@pseudo`, ceux qui portent
-    /// `@tous` (F115, F116, F152), et ceux qui répondent à un message
-    /// existant de `user` sans le mentionner (F215), selon
+    /// Unread counts of each channel that has any, according to `rules::is_unread`: the
+    /// messages under the `floor` never count (F56). Among
+    /// them, those that mention `user` by `@nickname`, those that carry
+    /// `@tous` (F115, F116, F152), and those that reply to an
+    /// existing message of `user` without mentioning them (F215), according to
     /// `replies::notice`.
     fn unread_counts(
         &self,
@@ -124,32 +124,32 @@ pub(crate) trait ReadStateStore {
     ) -> Result<Vec<UnreadCount>, StoreError>;
 }
 
-/// Requête de chat refusée.
+/// Refused chat request.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum ChatError {
-    /// Canal ou message inconnu, ou invisible pour l'appelant.
-    #[error("canal ou message introuvable")]
+    /// Unknown channel or message, or invisible to the caller.
+    #[error("channel or message not found")]
     NotFound,
-    /// Refus des droits : message d'un autre (F33, F34), canal caché (F74).
+    /// Rights refusal: message of another (F33, F34), hidden channel (F74).
     #[error(transparent)]
     Forbidden(#[from] Denied),
-    /// Le message porte déjà 5 emojis différents (F209).
-    #[error("le message porte déjà le nombre maximal d'emojis")]
+    /// The message already carries 5 different emojis (F209).
+    #[error("the message already carries the maximum number of emojis")]
     ReactionLimitReached,
-    /// Le canal porte déjà 50 messages épinglés (F217).
-    #[error("le canal porte déjà le nombre maximal d'épinglés")]
+    /// The channel already carries 50 pinned messages (F217).
+    #[error("the channel already carries the maximum number of pinned messages")]
     PinLimitReached,
-    /// Erreur de stockage.
+    /// Storage error.
     #[error(transparent)]
     Store(#[from] StoreError),
 }
 
-/// Qui fait la demande.
+/// Who makes the request.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Requester {
-    /// Utilisateur.
+    /// User.
     pub(crate) user_id: UserId,
-    /// Rôle courant et plancher d'historique.
+    /// Current role and history floor.
     pub(crate) viewer: Viewer,
 }
 
@@ -164,8 +164,8 @@ fn require_message<S: MessageReader>(store: &S, id: MessageId) -> Result<ChatMes
     store.message(id)?.ok_or(ChatError::NotFound)
 }
 
-/// Message que `viewer` peut lire (F55, F74, F110) ; `NotFound` sinon,
-/// comme un identifiant inconnu (voir `rights::can_read_message`).
+/// Message that `viewer` can read (F55, F74, F110); `NotFound` otherwise,
+/// like an unknown identifier (see `rights::can_read_message`).
 pub(super) fn require_readable<S>(
     store: &S,
     viewer: Viewer,
@@ -183,9 +183,9 @@ where
     }
 }
 
-/// Mentions de `body`, message `id` d'un canal réglé par `policy`, écrit
-/// par `author` de rôle `role` : seuls ceux qui peuvent le lire sont
-/// retenus (F112, F114, F116).
+/// Mentions of `body`, message `id` of a channel set by `policy`, written
+/// by `author` of role `role`: only those who can read it are
+/// kept (F112, F114, F116).
 fn mentions_of<S: MentionDirectory>(
     store: &S,
     (author, role): (UserId, Role),
@@ -209,9 +209,9 @@ fn mentions_of<S: MentionDirectory>(
     Ok(resolve(body.as_str(), author, everyone, &known))
 }
 
-/// Enregistre un message (F30, F31), sa cible s'il répond à un message
-/// (F211) et ses mentions, en une transaction, et le rend tel qu'il est
-/// stocké (message cité compris, à filtrer pour chaque lecteur).
+/// Stores a message (F30, F31), its target if it replies to a message
+/// (F211) and its mentions, in one transaction, and returns it as it is
+/// stored (quoted message included, to be filtered for each reader).
 pub(crate) fn send<S>(
     store: &mut S,
     viewer: Viewer,
@@ -237,9 +237,9 @@ where
     })
 }
 
-/// Modifie le texte d'un message de `requester` (F33) ; ses mentions sont
-/// recalculées dans la même transaction. Une réponse répond toujours au
-/// même message (F211).
+/// Edits the text of a message of `requester` (F33); its mentions are
+/// recomputed in the same transaction. A reply always replies to the
+/// same message (F211).
 pub(crate) fn edit<S>(
     store: &mut S,
     requester: Requester,
@@ -267,8 +267,8 @@ where
     })
 }
 
-/// Supprime un message : le sien, ou n'importe lequel pour un admin (F33,
-/// F34). Rend le canal du message.
+/// Deletes a message: their own, or any for an admin (F33,
+/// F34). Returns the channel of the message.
 pub(crate) fn delete<S>(
     store: &mut S,
     requester: Requester,
@@ -288,8 +288,8 @@ where
     Ok(message.channel_id)
 }
 
-/// Marque le canal lu jusqu'à `message`, qui doit en faire partie et être
-/// lisible par l'appelant (F35, F55).
+/// Marks the channel read up to `message`, which must belong to it and be
+/// readable by the caller (F35, F55).
 pub(crate) fn mark_read<S>(
     store: &mut S,
     requester: Requester,

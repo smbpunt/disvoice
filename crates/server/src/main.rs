@@ -1,4 +1,4 @@
-//! Binaire `disvoice-server`.
+//! `disvoice-server` binary.
 
 use std::io::IsTerminal;
 use std::path::PathBuf;
@@ -27,7 +27,7 @@ struct Args {
     public_audio_address: Option<PublicAudioAddress>,
 }
 
-/// Variable du mot de passe d'un serveur neuf (F78).
+/// Variable holding the password of a new server (F78).
 const INITIAL_PASSWORD: &str = "DISVOICE_INITIAL_PASSWORD";
 
 fn main() -> anyhow::Result<()> {
@@ -36,28 +36,28 @@ fn main() -> anyhow::Result<()> {
             tracing_subscriber::EnvFilter::try_from_default_env()
                 .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
         )
-        // Pas de codes couleur dans un fichier ou dans `docker logs`.
+        // No color codes in a file or in `docker logs`.
         .with_ansi(std::io::stdout().is_terminal())
         .init();
     let args = Args::parse();
     let mut options = ServerOptions::mirrored(args.config, args.data_dir);
     options.public_audio_address = args.public_audio_address;
-    // Utilisé par le serveur seulement si la base est vide.
+    // Used by the server only if the database is empty.
     options.initial_password = initial_password()?;
-    let runtime = tokio::runtime::Runtime::new().context("démarrage du runtime")?;
+    let runtime = tokio::runtime::Runtime::new().context("starting the runtime")?;
     runtime.block_on(run(options))
 }
 
-/// Mot de passe initial, s'il est défini et non vide.
+/// Initial password, if it is defined and non-empty.
 fn initial_password() -> anyhow::Result<Option<ServerPassword>> {
     match std::env::var(INITIAL_PASSWORD) {
         Ok(text) if text.is_empty() => Ok(None),
         Ok(text) => ServerPassword::new(text)
             .map(Some)
-            .with_context(|| format!("{INITIAL_PASSWORD} invalide")),
+            .with_context(|| format!("{INITIAL_PASSWORD} invalid")),
         Err(std::env::VarError::NotPresent) => Ok(None),
         Err(std::env::VarError::NotUnicode(_)) => {
-            anyhow::bail!("{INITIAL_PASSWORD} n'est pas du texte UTF-8")
+            anyhow::bail!("{INITIAL_PASSWORD} is not UTF-8 text")
         }
     }
 }
@@ -65,29 +65,29 @@ fn initial_password() -> anyhow::Result<Option<ServerPassword>> {
 async fn run(options: ServerOptions) -> anyhow::Result<()> {
     let server = disvoice_server::start(options)
         .await
-        .context("démarrage du serveur")?;
+        .context("starting the server")?;
     stop_requested().await?;
-    tracing::info!("arrêt demandé");
+    tracing::info!("shutdown requested");
     server.shutdown().await;
-    tracing::info!("serveur arrêté");
+    tracing::info!("server stopped");
     Ok(())
 }
 
-/// Attend Ctrl+C ou, sous Unix, SIGTERM (envoyé par `docker stop`).
+/// Waits for Ctrl+C or, on Unix, SIGTERM (sent by `docker stop`).
 #[cfg(unix)]
 async fn stop_requested() -> anyhow::Result<()> {
     use tokio::signal::unix::{SignalKind, signal};
-    let mut terminate = signal(SignalKind::terminate()).context("écoute de SIGTERM")?;
+    let mut terminate = signal(SignalKind::terminate()).context("listening for SIGTERM")?;
     tokio::select! {
-        result = tokio::signal::ctrl_c() => result.context("attente de Ctrl+C"),
+        result = tokio::signal::ctrl_c() => result.context("waiting for Ctrl+C"),
         _ = terminate.recv() => Ok(()),
     }
 }
 
-/// Attend Ctrl+C.
+/// Waits for Ctrl+C.
 #[cfg(not(unix))]
 async fn stop_requested() -> anyhow::Result<()> {
     tokio::signal::ctrl_c()
         .await
-        .context("attente du signal d'arrêt")
+        .context("waiting for the shutdown signal")
 }

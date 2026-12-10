@@ -34,7 +34,7 @@ fn channel(id: u64, audience: ChannelAudience) -> ChannelInfo {
     }
 }
 
-/// Canal 1 public, canal 2 réservé aux admins.
+/// Channel 1 public, channel 2 reserved to admins.
 fn layout() -> Layout {
     Layout {
         categories: Vec::new(),
@@ -136,8 +136,8 @@ fn slow_session_is_dropped_and_its_departure_announced() {
     assert_eq!(drain(&mut fast_rx), [message.clone(), message, gone]);
 }
 
-/// Diffusion filtrée : un membre ne reçoit rien d'un canal réservé, ni un
-/// message antérieur à son arrivée.
+/// Filtered broadcast: a member receives nothing from a reserved channel, nor a
+/// message predating their arrival.
 #[test]
 fn scoped_broadcasts_follow_each_session_rights() {
     let mut roster = roster();
@@ -169,8 +169,8 @@ fn scoped_broadcasts_follow_each_session_rights() {
     assert_eq!(drain(&mut admin_rx), [event(reserved), event(public)]);
 }
 
-/// Chaque session reçoit la disposition qu'elle voit, et le registre suit
-/// les changements de politique et de rôle.
+/// Each session receives the layout it sees, and the registry follows
+/// the changes of policy and role.
 #[test]
 fn layout_is_published_per_session_and_roles_follow() {
     let mut roster = roster();
@@ -199,8 +199,8 @@ fn layout_is_published_per_session_and_roles_follow() {
     assert_eq!(roster.sessions()[0].viewer().role, Role::Admin);
 }
 
-/// F110 : l'invité d'un canal réservé en reçoit le vocal, pas le chat ; en
-/// perdant son invitation, il reçoit la disposition sans le canal.
+/// F110: the guest of a reserved channel receives its voice, not its chat; when
+/// losing their invitation, they receive the layout without the channel.
 #[test]
 fn guest_receives_the_voice_of_its_channel_and_loses_it_on_leaving() {
     let mut roster = roster();
@@ -220,7 +220,7 @@ fn guest_receives_the_voice_of_its_channel_and_loses_it_on_leaving() {
     roster.broadcast_to(Scope::Channel(reserved), &voice);
     roster.broadcast_to(chat, &voice);
     assert_eq!(drain(&mut member_rx), std::slice::from_ref(&voice));
-    // Une fin d'invitation d'un autre canal ne retire rien.
+    // An invitation end from another channel removes nothing.
     let other = ChannelId::new(1).unwrap();
     roster.set_guest(user(1).user_id, GuestChange::Leave(other));
     assert!(drain(&mut member_rx).is_empty());
@@ -234,9 +234,9 @@ fn guest_receives_the_voice_of_its_channel_and_loses_it_on_leaving() {
     assert!(drain(&mut member_rx).is_empty());
 }
 
-/// F213, F55 : une réponse diffusée part avec le texte cité vers qui peut
-/// lire le message cité, `unavailable` vers un lecteur arrivé après lui ;
-/// rien vers qui ne lit pas la réponse.
+/// F213, F55: a broadcast reply goes out with the quoted text to whoever can
+/// read the quoted message, `unavailable` to a reader who arrived after it;
+/// nothing to whoever does not read the reply.
 #[test]
 fn chat_broadcasts_choose_the_quote_for_each_reader() {
     let mut roster = roster();

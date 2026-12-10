@@ -1,8 +1,8 @@
-//! État du relais vocal : présence, sessions WebRTC et routage des trames.
-//! Toutes les méthodes sont synchrones ; les messages à envoyer sur le
-//! WebSocket sont accumulés dans `notices`, que la boucle de la tâche
-//! transmet ensuite au registre des sessions. Places et modération dans
-//! `seats`, partages annoncés dans `sharing`.
+//! State of the voice relay: presence, WebRTC sessions and frame routing.
+//! All methods are synchronous; the messages to send on the
+//! WebSocket are accumulated in `notices`, which the task loop
+//! then passes to the session registry. Seats and moderation in
+//! `seats`, announced shares in `sharing`.
 
 mod seats;
 mod sharing;
@@ -29,52 +29,52 @@ use super::presence::{Participant, Presence};
 use super::screen::{ScreenHandle, VoiceEvent};
 use super::shares::Shares;
 
-/// Message de signalisation à envoyer.
+/// Signaling message to send.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Notice {
-    /// Aux connectés qui voient ce canal (F12, F25, F74).
+    /// To the connected users who see this channel (F12, F25, F74).
     Channel(ChannelId, ServerMessage),
-    /// Départ du vocal de cet utilisateur : aux connectés qui voient ce
-    /// canal, et à lui une seule fois même s'il ne le voit plus (F136).
+    /// Departure from voice of this user: to the connected users who see this
+    /// channel, and to them once even if they no longer see it (F136).
     Departure(ChannelId, UserId, ServerMessage),
-    /// À un seul utilisateur.
+    /// To a single user.
     To(UserId, ServerMessage),
-    /// À tous les connectés.
+    /// To all connected users.
     Everyone(ServerMessage),
-    /// Cet utilisateur vient d'être déplacé dans un canal réservé, où il
-    /// est invité (F110) : avant les messages de ce canal.
+    /// This user was just moved into a reserved channel, where they
+    /// are invited (F110): before the messages of this channel.
     GuestEntered(UserId, ChannelId),
-    /// Cet utilisateur a quitté le canal réservé où il était invité (F110).
+    /// This user left the reserved channel where they were invited (F110).
     GuestLeft(UserId, ChannelId),
 }
 
-/// Relais vocal : un seul propriétaire, la tâche du vocal.
+/// Voice relay: a single owner, the voice task.
 pub(crate) struct Relay {
     crypto: Arc<CryptoProvider>,
-    /// Adresse du port UDP annoncée aux clients.
+    /// Address of the UDP port announced to clients.
     endpoint: Endpoint,
     presence: Presence,
-    /// Utilisateurs dont le micro est coupé par un admin (F108).
+    /// Users whose mic is muted by an admin (F108).
     mutes: Mutes,
-    /// Partages annoncés et spectateurs (F118, F120).
+    /// Announced shares and viewers (F118, F120).
     shares: Shares,
     peers: HashMap<UserId, Peer>,
-    /// Table de routage de la boucle de réception.
+    /// Routing table of the receive loop.
     routes: mpsc::UnboundedSender<RouteChange>,
-    /// Tâche de l'écran, tenue au courant des places et des partages.
+    /// Screen task, kept informed of the seats and shares.
     screen: ScreenHandle,
-    /// Trames reçues et pas encore relayées, avec leur locuteur.
+    /// Frames received and not yet relayed, with their speaker.
     queue: VecDeque<(UserId, MediaData)>,
     scratch: Vec<MediaData>,
     notices: Vec<Notice>,
-    /// Sessions fermées dont la fin (DTLS `close_notify`, RTCP BYE) reste
-    /// à envoyer : le client l'apprend aussitôt, sans attendre la perte
-    /// d'ICE.
+    /// Closed sessions whose end (DTLS `close_notify`, RTCP BYE) remains
+    /// to be sent: the client learns it right away, without waiting for the ICE
+    /// loss.
     closing: Vec<Peer>,
 }
 
 impl Relay {
-    /// Relais vide ; `muted` : coupures conservées en base (F109).
+    /// Empty relay; `muted`: mutes kept in the database (F109).
     pub(crate) fn new(
         crypto: Arc<CryptoProvider>,
         endpoint: Endpoint,
@@ -98,14 +98,14 @@ impl Relay {
         }
     }
 
-    /// Messages de signalisation produits depuis le dernier appel.
+    /// Signaling messages produced since the last call.
     pub(crate) fn take_notices(&mut self) -> Vec<Notice> {
         std::mem::take(&mut self.notices)
     }
 
-    /// Offre SDP du client : ouvre sa session, ou la renégocie.
-    /// Seule la session qui a rejoint le canal peut négocier : une autre
-    /// session doit d'abord envoyer `join_voice`.
+    /// SDP offer of the client: opens its session, or renegotiates it.
+    /// Only the session that joined the channel can negotiate: another
+    /// session must first send `join_voice`.
     pub(crate) fn offer(
         &mut self,
         Participant { user, serial }: Participant,
@@ -152,20 +152,20 @@ impl Relay {
         Ok(answer)
     }
 
-    /// Transmet un changement de routage à la boucle de réception.
+    /// Passes a routing change to the receive loop.
     pub(super) fn route(&self, change: RouteChange) {
-        // Boucle arrêtée : le serveur s'arrête, plus rien à router.
+        // Loop stopped: the server is stopping, nothing left to route.
         let _ = self.routes.send(change);
     }
 
-    /// Tient la tâche de l'écran au courant des places et des partages.
+    /// Keeps the screen task up to date on the seats and shares.
     pub(super) fn tell_screen(&self, event: VoiceEvent) {
         self.screen.notify(event);
     }
 
-    /// Réponse du client à une offre du serveur.
-    /// Même refusée, la réponse relance la négociation des pistes en
-    /// attente, pour qu'aucune ne reste bloquée.
+    /// Response of the client to a server offer.
+    /// Even refused, the response restarts the negotiation of the pending
+    /// tracks, so that none stays blocked.
     pub(crate) fn answer(
         &mut self,
         Participant { user, serial }: Participant,
@@ -176,7 +176,7 @@ impl Relay {
         result
     }
 
-    /// Candidat ICE du client.
+    /// ICE candidate of the client.
     pub(crate) fn candidate(
         &mut self,
         Participant { user, serial }: Participant,
@@ -185,8 +185,8 @@ impl Relay {
         self.peer_of(user, serial)?.add_remote_candidate(line)
     }
 
-    /// Début ou fin de parole (F25), diffusé à ceux qui voient le canal.
-    /// Un utilisateur coupé par un admin ne parle pas (F108).
+    /// Start or end of speech (F25), broadcast to those who see the channel.
+    /// A user muted by an admin does not speak (F108).
     pub(crate) fn speaking(
         &mut self,
         Participant { user, serial }: Participant,
@@ -205,23 +205,23 @@ impl Relay {
         Ok(())
     }
 
-    /// Session d'un membre du vocal ; `invalid_state` hors du vocal ou
-    /// avant l'offre initiale.
+    /// Session of a voice member; `invalid_state` outside voice or
+    /// before the initial offer.
     fn peer_of(&mut self, user: UserId, serial: u64) -> Result<&mut Peer, ErrorCode> {
         self.seat(user, serial)?;
         self.peers.get_mut(&user).ok_or(ErrorCode::InvalidState)
     }
 
-    /// Canal de la session `serial` de `user` ; `invalid_state` hors du
-    /// vocal ou depuis une autre session.
+    /// Channel of session `serial` of `user`; `invalid_state` outside
+    /// voice or from another session.
     fn seat(&self, user: UserId, serial: u64) -> Result<ChannelId, ErrorCode> {
         self.presence
             .channel_of_session(user, serial)
             .ok_or(ErrorCode::InvalidState)
     }
 
-    /// Envoie au client une offre pour les pistes à ajouter ou retirer,
-    /// précédée d'un `voice_track` par piste ajoutée.
+    /// Sends the client an offer for the tracks to add or remove,
+    /// preceded by a `voice_track` per added track.
     fn renegotiate(&mut self, user: UserId) {
         let Some(renegotiation) = self.peers.get_mut(&user).and_then(Peer::renegotiate) else {
             return;
@@ -240,9 +240,9 @@ impl Relay {
         self.notices.push(Notice::To(user, offer));
     }
 
-    /// Datagramme routé vers la session vocale d'un utilisateur : remis à
-    /// sa session, puis les trames qu'il libère sont relayées aux autres
-    /// membres du canal.
+    /// Datagram routed to the voice session of a user: handed to
+    /// their session, then the frames it releases are relayed to the other
+    /// members of the channel.
     pub(crate) fn receive(&mut self, socket: &UdpSocket, datagram: Datagram) {
         let user = datagram.user;
         let Some(peer) = self.peers.get_mut(&user) else {
@@ -252,14 +252,14 @@ impl Relay {
             .link()
             .receive(datagram.at, datagram.source, &datagram.data);
         if verified {
-            // Intégrité du STUN vérifiée : l'adresse est routée à la session.
+            // STUN integrity verified: the address is routed to the session.
             self.route(RouteChange::Learn(datagram.source, voice_key(user)));
         }
         self.poll(socket, user);
         self.relay_queued(socket);
     }
 
-    /// Fait avancer le temps des sessions arrivées à échéance.
+    /// Advances the time of the sessions whose deadline has arrived.
     pub(crate) fn tick(&mut self, socket: &UdpSocket, now: Instant) {
         let due: Vec<UserId> = self
             .peers
@@ -277,11 +277,11 @@ impl Relay {
         self.drop_dead_sessions();
     }
 
-    /// Envoie ce que les sessions modifiées par la signalisation ont à
-    /// envoyer, et recalcule leurs échéances.
+    /// Sends what the sessions modified by the signaling have to
+    /// send, and recomputes their deadlines.
     pub(crate) fn flush(&mut self, socket: &UdpSocket) {
-        // Une session fermée envoie sa fin une fois, au mieux, puis
-        // disparaît ; ses dernières trames ne sont pas relayées.
+        // A closed session sends its end once, at best, then
+        // disappears; its last frames are not relayed.
         for mut peer in self.closing.drain(..) {
             peer.poll(socket, &mut self.scratch);
             self.scratch.clear();
@@ -293,7 +293,7 @@ impl Relay {
         self.relay_queued(socket);
     }
 
-    /// Prochaine échéance parmi les sessions.
+    /// Next deadline among the sessions.
     pub(crate) fn next_deadline(&self) -> Option<Instant> {
         self.peers.values().map(Peer::deadline).min()
     }
@@ -307,8 +307,8 @@ impl Relay {
             .extend(self.scratch.drain(..).map(|frame| (user, frame)));
     }
 
-    /// Relaie chaque trame reçue aux autres membres du canal de son
-    /// locuteur, et seulement à eux.
+    /// Relays each received frame to the other members of the channel of its
+    /// speaker, and only to them.
     fn relay_queued(&mut self, socket: &UdpSocket) {
         let Self {
             presence,
@@ -328,8 +328,8 @@ impl Relay {
         }
     }
 
-    /// Une session morte (ICE perdu) est fermée ; l'utilisateur reste dans
-    /// le canal et peut renvoyer une offre.
+    /// A dead session (ICE lost) is closed; the user stays in
+    /// the channel and can send an offer again.
     fn drop_dead_sessions(&mut self) {
         let dead: Vec<UserId> = self
             .peers
@@ -344,7 +344,7 @@ impl Relay {
     }
 }
 
-/// Clé de routage de la session vocale de `user`.
+/// Routing key of the voice session of `user`.
 pub(super) fn voice_key(user: UserId) -> RouteKey {
     RouteKey {
         user,

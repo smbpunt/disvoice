@@ -1,11 +1,11 @@
-//! Réponses (F211 à F215) : message visé, message cité vu par chaque
-//! lecteur et compteur `replies`, mêmes scénarios en mémoire et en SQLite.
+//! Replies (F211 to F215): targeted message, quoted message seen by each
+//! reader and `replies` counter, same scenarios in memory and in SQLite.
 
 use disvoice_protocol::{MentionedUsers, Reply};
 
 use super::*;
 
-/// Répond à `target` dans `channel`.
+/// Replies to `target` in `channel`.
 fn reply<S: Store>(
     store: &mut S,
     author: Requester,
@@ -23,7 +23,7 @@ fn reply<S: Store>(
     send(store, author.viewer, &draft)
 }
 
-/// Message cité disponible, tel que rendu par le stockage.
+/// Available quoted message, as returned by the storage.
 fn quoting(message: &ChatMessage) -> Reply {
     Reply::Available {
         message_id: message.id,
@@ -33,7 +33,7 @@ fn quoting(message: &ChatMessage) -> Reply {
     }
 }
 
-/// Non-lus d'un canal : (messages, `@pseudo`, `@tous`, réponses).
+/// Unread counts of a channel: (messages, `@nickname`, `@tous`, replies).
 fn unread(store: &impl ReadStateStore, user: UserId, channel: ChannelId) -> (u64, u64, u64, u64) {
     store
         .unread_counts(user, HistoryFloor::default())
@@ -50,8 +50,8 @@ fn unread(store: &impl ReadStateStore, user: UserId, channel: ChannelId) -> (u64
         })
 }
 
-/// F211 : la cible doit être dans le même canal, exister et être lisible
-/// par l'auteur de la réponse ; répondre à soi-même est permis.
+/// F211: the target must be in the same channel, exist and be readable
+/// by the author of the reply; replying to oneself is allowed.
 fn reply_targets_are_checked<S: Setup>(mut store: S) {
     let (alice, bob, channel, other) = prepare(&mut store);
     let elsewhere = post(&mut store, member(alice), other, "ailleurs");
@@ -64,7 +64,7 @@ fn reply_targets_are_checked<S: Setup>(mut store: S) {
     let unknown = MessageId::new(999).unwrap();
     let refused = reply(&mut store, member(bob), channel, "non", unknown);
     assert!(matches!(refused, Err(ChatError::NotFound)));
-    // Sous le plancher de carol, dans un canal « depuis l'arrivée ».
+    // Under carol's floor, in a "since arrival" channel.
     let old = post(&mut store, member(alice), channel, "avant carol");
     let carol = create_user(&mut store, 3, "carol");
     let carol = Requester {
@@ -73,16 +73,16 @@ fn reply_targets_are_checked<S: Setup>(mut store: S) {
     };
     let refused = reply(&mut store, carol, channel, "non", old.id);
     assert!(matches!(refused, Err(ChatError::NotFound)));
-    // Rien n'a été écrit par les envois refusés.
+    // Nothing was written by the refused sends.
     let (page, _) = history(&store, member(alice).viewer, channel, None).unwrap();
     assert_eq!(page.len(), 1);
     let own = reply(&mut store, member(alice), channel, "moi encore", old.id).unwrap();
     assert_eq!(own.reply, Some(quoting(&old)));
 }
 
-/// F212, F213 : le message cité suit sa modification, puis devient
-/// `unavailable` à sa suppression ; une réponse modifiée répond toujours
-/// au même message.
+/// F212, F213: the quoted message follows its edit, then becomes
+/// `unavailable` when deleted; an edited reply still replies
+/// to the same message.
 fn quotes_follow_the_quoted_message<S: Setup>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
     let first = post(&mut store, member(alice), channel, "**question**");
@@ -103,8 +103,8 @@ fn quotes_follow_the_quoted_message<S: Setup>(mut store: S) {
     assert_eq!(page[0].reply, None);
 }
 
-/// F213, F55 : dans un canal « depuis l'arrivée », un lecteur arrivé après
-/// le message cité le reçoit `unavailable`, un ancien `available`.
+/// F213, F55: in a "since arrival" channel, a reader who arrived after
+/// the quoted message receives it `unavailable`, an older one `available`.
 fn quotes_are_hidden_from_later_readers<S: Setup>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
     let old = post(&mut store, member(alice), channel, "avant carol");
@@ -119,9 +119,9 @@ fn quotes_are_hidden_from_later_readers<S: Setup>(mut store: S) {
     assert_eq!(page[0].reply, Some(quoting(&old)));
 }
 
-/// F215 : une réponse compte pour l'auteur du message cité, pas pour soi,
-/// une seule fois avec une mention, et plus du tout une fois le message
-/// cité supprimé ; `mark_read` la fait baisser.
+/// F215: a reply counts for the author of the quoted message, not for oneself,
+/// only once with a mention, and not at all once the quoted
+/// message is deleted; `mark_read` lowers it.
 fn replies_are_counted_for_the_quoted_author<S: Setup>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
     let question = post(&mut store, member(alice), channel, "question");
@@ -143,11 +143,11 @@ fn replies_are_counted_for_the_quoted_author<S: Setup>(mut store: S) {
         }
     );
     reply(&mut store, admin(bob), channel, "@tous et toi", question.id).unwrap();
-    // Bob répond à son propre message : rien pour personne.
+    // Bob replies to his own message: nothing for anyone.
     reply(&mut store, member(bob), channel, "je me réponds", mine.id).unwrap();
     assert_eq!(unread(&store, alice, channel), (4, 1, 1, 1));
     assert_eq!(unread(&store, bob, channel).3, 0);
-    // Alice se répond : ce n'est pas un non-lu pour elle.
+    // Alice replies to herself: this is not an unread for her.
     let own = reply(&mut store, member(alice), channel, "moi", question.id).unwrap();
     assert_eq!(unread(&store, alice, channel), (4, 1, 1, 1));
     assert_eq!(unread(&store, bob, channel), (2, 0, 0, 0));
@@ -157,9 +157,9 @@ fn replies_are_counted_for_the_quoted_author<S: Setup>(mut store: S) {
     assert_eq!(unread(&store, alice, channel), (0, 0, 0, 0));
 }
 
-/// Base incohérente : une réponse dont la cible est dans un autre canal
-/// (écrite sans passer par `send`) lit sa cible comme absente, et ne
-/// compte pas pour son auteur.
+/// Inconsistent database: a reply whose target is in another channel
+/// (written without going through `send`) reads its target as absent, and does not
+/// count for its author.
 fn quotes_from_another_channel_are_unavailable<S: Setup>(mut store: S) {
     let (alice, bob, channel, other) = prepare(&mut store);
     let elsewhere = post(&mut store, member(alice), other, "ailleurs");

@@ -1,5 +1,5 @@
-//! Certificat TLS auto-signé, généré au premier démarrage et conservé dans
-//! le dossier de données. Les clients épinglent son empreinte.
+//! Self-signed TLS certificate, generated at first start and kept in
+//! the data folder. Clients pin its fingerprint.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -14,31 +14,31 @@ use crate::files::write_private;
 const CERT_FILE: &str = "cert.pem";
 const KEY_FILE: &str = "key.pem";
 
-/// Erreur de préparation du TLS.
+/// TLS preparation error.
 #[derive(Debug, thiserror::Error)]
 pub enum TlsError {
-    /// Lecture ou écriture d'un fichier du dossier de données.
-    #[error("fichier TLS : {0}")]
+    /// Reading or writing a file of the data folder.
+    #[error("TLS file: {0}")]
     Io(#[from] std::io::Error),
-    /// Fichier PEM illisible.
-    #[error("PEM invalide : {0}")]
+    /// Unreadable PEM file.
+    #[error("invalid PEM: {0}")]
     Pem(#[from] rustls::pki_types::pem::Error),
-    /// Génération du certificat impossible.
-    #[error("génération du certificat : {0}")]
+    /// Certificate generation impossible.
+    #[error("certificate generation: {0}")]
     Generate(#[from] rcgen::Error),
-    /// Configuration rustls refusée.
-    #[error("configuration TLS : {0}")]
+    /// Rustls configuration refused.
+    #[error("TLS configuration: {0}")]
     Rustls(#[from] rustls::Error),
 }
 
-/// Certificat et clé du serveur.
+/// Server certificate and key.
 pub(crate) struct TlsIdentity {
     certificate: CertificateDer<'static>,
     key: PrivateKeyDer<'static>,
 }
 
 impl TlsIdentity {
-    /// Charge le certificat du dossier de données, ou le génère s'il manque.
+    /// Loads the certificate from the data folder, or generates it if missing.
     pub(crate) fn load_or_create(data_dir: &Path) -> Result<Self, TlsError> {
         let cert_path = data_dir.join(CERT_FILE);
         let key_path = data_dir.join(KEY_FILE);
@@ -47,7 +47,7 @@ impl TlsIdentity {
             write_private(&key_path, generated.signing_key.serialize_pem().as_bytes())?;
             std::fs::write(&cert_path, generated.cert.pem())?;
             tracing::info!(
-                "certificat TLS auto-signé généré dans {}",
+                "self-signed TLS certificate generated in {}",
                 data_dir.display()
             );
         }
@@ -57,13 +57,13 @@ impl TlsIdentity {
         })
     }
 
-    /// Empreinte SHA-256 du certificat, en hexadécimal : celle que les
-    /// clients épinglent.
+    /// SHA-256 fingerprint of the certificate, in hexadecimal: the one clients
+    /// pin.
     pub(crate) fn fingerprint(&self) -> String {
         hex::encode(Sha256::digest(self.certificate.as_ref()))
     }
 
-    /// Accepteur TLS pour le WebSocket.
+    /// TLS acceptor for the WebSocket.
     pub(crate) fn acceptor(&self) -> Result<TlsAcceptor, TlsError> {
         let provider = Arc::new(rustls::crypto::ring::default_provider());
         let config = rustls::ServerConfig::builder_with_provider(provider)

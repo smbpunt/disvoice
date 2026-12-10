@@ -1,11 +1,11 @@
-//! Lecture et contrôle des descriptions SDP reçues des clients, et pont
-//! entre la table des pistes et l'API de négociation de str0m.
+//! Reading and checking of the SDP descriptions received from clients, and bridge
+//! between the track table and the str0m negotiation API.
 //!
-//! Contenu accepté (logique pure) : la session `voice` ne décrit que de
-//! l'audio ; la session `screen` au plus une piste par (genre, sens) parmi
-//! vidéo et audio en envoi ou en réception, la vidéo en H.264 sans images
-//! B (type de charge 108, profil `42e01f`, et son RTX 109), l'audio en
-//! Opus. Le reste répond `invalid_state`.
+//! Accepted content (pure logic): the `voice` session describes only
+//! audio; the `screen` session at most one track per (kind, direction) among
+//! video and audio sending or receiving, video in H.264 without B
+//! frames (payload type 108, profile `42e01f`, and its RTX 109), audio in
+//! Opus. Anything else answers `invalid_state`.
 
 use disvoice_protocol::{
     ErrorCode, H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE, MediaSession,
@@ -16,22 +16,22 @@ use str0m::media::{Direction, MediaKind, Mid};
 
 use super::tracks::OfferBuilder;
 
-/// Lignes `m=` au plus dans la session `screen` : vidéo et audio, en envoi
-/// et en réception.
+/// `m=` lines at most in the `screen` session: video and audio, sending
+/// and receiving.
 const MAX_SCREEN_SECTIONS: usize = 4;
 
-/// Offre du client pour cette session, contenu contrôlé.
+/// Offer of the client for this session, content checked.
 pub(crate) fn parse_offer(session: MediaSession, sdp: &str) -> Result<SdpOffer, ErrorCode> {
     check_content(session, sdp)?;
     SdpOffer::from_sdp_string(sdp).map_err(|_| ErrorCode::MalformedMessage)
 }
 
-/// Réponse du client à une offre du serveur.
+/// Response of the client to a server offer.
 pub(crate) fn parse_answer(sdp: &str) -> Result<SdpAnswer, ErrorCode> {
     SdpAnswer::from_sdp_string(sdp).map_err(|_| ErrorCode::MalformedMessage)
 }
 
-/// Le contenu de l'offre est-il permis dans cette session ?
+/// Is the content of the offer allowed in this session?
 fn check_content(session: MediaSession, sdp: &str) -> Result<(), ErrorCode> {
     let sections = sections(sdp);
     let allowed = match session {
@@ -45,7 +45,7 @@ fn check_content(session: MediaSession, sdp: &str) -> Result<(), ErrorCode> {
     }
 }
 
-/// Une section `m=` : genre, formats et attributs.
+/// An `m=` section: kind, formats and attributes.
 struct Section<'a> {
     kind: &'a str,
     formats: Vec<&'a str>,
@@ -53,7 +53,7 @@ struct Section<'a> {
 }
 
 impl Section<'_> {
-    /// Sens déclaré (`sendrecv` par défaut, RFC 4566).
+    /// Declared direction (`sendrecv` by default, RFC 4566).
     fn direction(&self) -> &str {
         self.attributes
             .iter()
@@ -67,7 +67,7 @@ impl Section<'_> {
             .unwrap_or("sendrecv")
     }
 
-    /// Valeur de `a=<name>:<pt> <valeur>` pour ce type de charge.
+    /// Value of `a=<name>:<pt> <value>` for this payload type.
     fn format_attribute(&self, name: &str, pt: &str) -> Option<&str> {
         self.attributes.iter().find_map(|attribute| {
             let rest = attribute.strip_prefix(name)?.strip_prefix(':')?;
@@ -77,14 +77,14 @@ impl Section<'_> {
     }
 }
 
-/// Sections `m=` d'un SDP, dans l'ordre.
+/// `m=` sections of an SDP, in order.
 fn sections(sdp: &str) -> Vec<Section<'_>> {
     let mut sections: Vec<Section<'_>> = Vec::new();
     for line in sdp.lines().map(str::trim_end) {
         if let Some(media) = line.strip_prefix("m=") {
             let mut fields = media.split(' ');
             let kind = fields.next().unwrap_or_default();
-            // Port puis protocole, puis les formats.
+            // Port then protocol, then the formats.
             let formats = fields.skip(2).filter(|format| !format.is_empty()).collect();
             sections.push(Section {
                 kind,
@@ -100,8 +100,8 @@ fn sections(sdp: &str) -> Vec<Section<'_>> {
     sections
 }
 
-/// Session `screen` : au plus une piste active par (genre, sens), en envoi
-/// ou en réception seule, aux codecs permis.
+/// `screen` session: at most one active track per (kind, direction), sending
+/// or receive-only, with the allowed codecs.
 fn screen_content_allowed(sections: &[Section<'_>]) -> bool {
     if sections.len() > MAX_SCREEN_SECTIONS {
         return false;
@@ -120,7 +120,7 @@ fn screen_content_allowed(sections: &[Section<'_>]) -> bool {
                 seen.push((section.kind, direction));
                 !duplicate
             }
-            // Piste arrêtée d'une renégociation.
+            // Track stopped by a renegotiation.
             "inactive" => true,
             _ => false,
         };
@@ -131,7 +131,7 @@ fn screen_content_allowed(sections: &[Section<'_>]) -> bool {
     true
 }
 
-/// Vidéo : le seul type de charge H.264 permis, et éventuellement son RTX.
+/// Video: the only allowed H.264 payload type, and possibly its RTX.
 fn video_formats_allowed(section: &Section<'_>) -> bool {
     let h264 = H264_PAYLOAD_TYPE.to_string();
     let rtx = H264_RTX_PAYLOAD_TYPE.to_string();
@@ -153,7 +153,7 @@ fn video_formats_allowed(section: &Section<'_>) -> bool {
     only_known && has_h264 && codec && profile && rtx_ok
 }
 
-/// Paramètres `fmtp` du H.264 : profil `42e01f` et mode de paquétisation 1.
+/// `fmtp` parameters of H.264: profile `42e01f` and packetization mode 1.
 fn h264_parameters_allowed(parameters: &str) -> bool {
     let profile = format!("{H264_PROFILE_LEVEL_ID:06x}");
     let mut profile_ok = false;
@@ -172,7 +172,7 @@ fn h264_parameters_allowed(parameters: &str) -> bool {
     profile_ok && mode_ok
 }
 
-/// Audio : de l'Opus seulement.
+/// Audio: Opus only.
 fn audio_formats_allowed(section: &Section<'_>) -> bool {
     !section.formats.is_empty()
         && section.formats.iter().all(|format| {
@@ -182,8 +182,8 @@ fn audio_formats_allowed(section: &Section<'_>) -> bool {
         })
 }
 
-/// Changements d'une offre du serveur : une piste audio en envoi par
-/// locuteur, étiquetée de son identifiant.
+/// Changes of a server offer: one audio sending track per
+/// speaker, labeled with their identifier.
 pub(crate) struct SdpChanges<'a>(pub(crate) SdpApi<'a>);
 
 impl OfferBuilder for SdpChanges<'_> {
@@ -207,8 +207,8 @@ mod tests {
 
     use super::*;
 
-    /// Offre d'un client str0m réglé comme celui de Disvoice : H.264 108
-    /// (`42e01f`) et son RTX 109, Opus.
+    /// Offer of a str0m client set up like that of Disvoice: H.264 108
+    /// (`42e01f`) and its RTX 109, Opus.
     fn client_offer(media: &[(MediaKind, Direction)], profile: u32) -> String {
         let mut config = Rtc::builder().clear_codecs();
         config.codec_config().add_h264(
@@ -264,30 +264,30 @@ mod tests {
         let refused = |offer: &str| {
             parse_offer(MediaSession::Screen, offer).map(|_| ()) == Err(ErrorCode::InvalidState)
         };
-        // Autre profil H.264 (High, avec images B).
+        // Other H.264 profile (High, with B frames).
         assert!(refused(&client_offer(&SHARER, 0x64_00_1f)));
-        // Deux vidéos en envoi.
+        // Two sending videos.
         let twice = [
             (MediaKind::Video, Direction::SendOnly),
             (MediaKind::Video, Direction::SendOnly),
         ];
         assert!(refused(&client_offer(&twice, H264_PROFILE_LEVEL_ID)));
-        // Envoi et réception sur la même piste.
+        // Sending and receiving on the same track.
         assert!(refused(&client_offer(
             &[(MediaKind::Video, Direction::SendRecv)],
             H264_PROFILE_LEVEL_ID
         )));
-        // Cinq lignes.
+        // Five lines.
         let mut five = ALL.to_vec();
         five.push((MediaKind::Audio, Direction::Inactive));
         assert!(refused(&client_offer(&five, H264_PROFILE_LEVEL_ID)));
-        // Autre codec vidéo, canal de données.
+        // Other video codec, data channel.
         let vp8 = "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=sendonly\r\n\
                    a=rtpmap:96 VP8/90000\r\n";
         assert!(refused(vp8));
         let data = "v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n";
         assert!(refused(data));
-        // Audio autre qu'Opus.
+        // Audio other than Opus.
         let pcmu = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 0\r\na=sendonly\r\n\
                     a=rtpmap:0 PCMU/8000\r\n";
         assert!(refused(pcmu));

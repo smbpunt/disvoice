@@ -1,5 +1,5 @@
-//! Démarrage avec un fichier miroir : la décision de `startup`, exécutée
-//! (base créée, fichier appliqué, écrit ou mis de côté) avant d'écouter.
+//! Startup with a mirror file: the decision of `startup`, executed
+//! (database created, file applied, written or set aside) before listening.
 
 use std::sync::Arc;
 
@@ -17,32 +17,32 @@ use crate::hub::LayoutRevisions;
 use crate::server::StartError;
 use crate::storage::Database;
 
-/// Miroir prêt : réseau à écouter, mémoire et surveillance du fichier.
+/// Mirror ready: network to listen on, memory and file watching.
 #[derive(Debug)]
 pub(crate) struct Booted {
-    /// Réseau du fichier, lu à ce démarrage (F79).
+    /// Network of the file, read at this startup (F79).
     pub(crate) network: NetworkConfig,
     pub(super) mirror: Mirror,
     pub(super) watcher: Watcher,
 }
 
-/// Ce dont le démarrage a besoin.
+/// What the startup needs.
 pub(crate) struct BootContext<'a> {
-    /// Accès à la base.
+    /// Access to the database.
     pub(crate) database: &'a Database,
-    /// Emplacements du miroir.
+    /// Mirror locations.
     pub(crate) paths: &'a MirrorPaths,
-    /// Mot de passe d'une base neuve (`DISVOICE_INITIAL_PASSWORD`).
+    /// Password of a new database (`DISVOICE_INITIAL_PASSWORD`).
     pub(crate) password: Option<ServerPassword>,
-    /// Horloge.
+    /// Clock.
     pub(crate) clock: &'a Arc<dyn Clock>,
-    /// Numéros des dispositions.
+    /// Layout numbers.
     pub(crate) revisions: &'a LayoutRevisions,
 }
 
-/// Prépare base et fichier avant d'écouter : les quatre cas de démarrage
-/// (base vide ou non, fichier absent, V1 ou version 2), plus un fichier
-/// invalide sur une base existante, gardé intact et signalé.
+/// Prepares database and file before listening: the four startup cases
+/// (empty database or not, file absent, V1 or version 2), plus an invalid
+/// file on an existing database, kept intact and reported.
 pub(crate) async fn boot(context: BootContext<'_>) -> Result<Booted, StartError> {
     let database = context.database;
     let base = if database.call(|store| store.is_initialized()).await?? {
@@ -51,7 +51,7 @@ pub(crate) async fn boot(context: BootContext<'_>) -> Result<Booted, StartError>
         Base::Empty
     };
     if base == Base::Existing && context.password.is_some() {
-        tracing::info!("DISVOICE_INITIAL_PASSWORD ignoré : la base existe déjà");
+        tracing::info!("DISVOICE_INITIAL_PASSWORD ignored: the database already exists");
     }
     let (file, synced) = read_files(context.paths).await?;
     let on_disk = file.clone().map_or(OnDisk::Absent, OnDisk::Present);
@@ -64,8 +64,8 @@ pub(crate) async fn boot(context: BootContext<'_>) -> Result<Booted, StartError>
     })
 }
 
-/// Fichier de configuration et dernière version synchronisée ; une
-/// version synchronisée illisible est ignorée.
+/// Configuration file and last synchronized version; an
+/// unreadable synchronized version is ignored.
 async fn read_files(paths: &MirrorPaths) -> Result<(Option<String>, Option<Synced>), StartError> {
     let (file, synced) = (paths.file.clone(), paths.synced.clone());
     let (file, synced) =
@@ -73,15 +73,15 @@ async fn read_files(paths: &MirrorPaths) -> Result<(Option<String>, Option<Synce
     let synced = synced.and_then(|text| match Synced::read(text) {
         Ok(synced) => Some(synced),
         Err(error) => {
-            tracing::warn!("dernière version synchronisée illisible, ignorée : {error}");
+            tracing::warn!("last synchronized version unreadable, ignored: {error}");
             None
         }
     });
     Ok((file, synced))
 }
 
-/// Exécute la décision ; rend le miroir et le contenu du fichier sur le
-/// disque.
+/// Runs the decision; returns the mirror and the content of the file on
+/// disk.
 async fn execute(
     context: &BootContext<'_>,
     decision: Startup,
@@ -98,7 +98,7 @@ async fn execute(
             synced: _,
             change: Some(change),
         } => {
-            tracing::info!("{path} modifié pendant l'arrêt : changements appliqués");
+            tracing::info!("{path} modified during the shutdown: changes applied");
             applied(context, change, None).await?
         }
         Startup::Sync {
@@ -107,20 +107,20 @@ async fn execute(
         } => resync(context, synced).await?,
         Startup::Adopt(file) => {
             tracing::warn!(
-                "aucune version synchronisée de {path} : la base fait foi, le fichier est \
-                 réécrit d'après elle"
+                "no synchronized version of {path}: the database is authoritative, the file is \
+                 rewritten from it"
             );
             resync(context, file).await?
         }
         Startup::WriteFromBase(network) => {
-            tracing::info!("{path} absent : écrit depuis la base");
+            tracing::info!("{path} absent: written from the database");
             render_from_base(database, paths, &network).await?
         }
         Startup::ReplaceLegacy(legacy) => replace_legacy(context, legacy).await?,
         Startup::KeepInvalid { synced, error } => {
             tracing::error!(
-                "{path} invalide, ignoré (le fichier n'est pas modifié) ; démarrage sur la \
-                 dernière version synchronisée : {error}"
+                "{path} invalid, ignored (the file is not modified); starting on the \
+                 last synchronized version: {error}"
             );
             let mut mirror = Mirror::new(synced);
             mirror.reject();
@@ -131,8 +131,8 @@ async fn execute(
     Ok((Mirror::new(synced), known))
 }
 
-/// Base vide : créée depuis le fichier (le fichier par défaut s'il manque),
-/// identifiants écrits dans le fichier.
+/// Empty database: created from the file (the default file if missing),
+/// identifiers written into the file.
 async fn seed_from(
     context: &BootContext<'_>,
     change: FileChange,
@@ -143,7 +143,7 @@ async fn seed_from(
         let text = change.file.text.clone();
         blocking(move || write_atomic(&path, &text)).await?;
         tracing::info!(
-            "configuration par défaut écrite dans {}",
+            "default configuration written to {}",
             context.paths.file.display()
         );
     }
@@ -151,12 +151,12 @@ async fn seed_from(
     let now = context.clock.now();
     let settings = initial_settings(name, context.password.clone(), now).await?;
     let synced = applied(context, change, Some(settings)).await?;
-    tracing::info!("premier démarrage : base créée depuis la configuration");
+    tracing::info!("first start: database created from the configuration");
     Ok(synced)
 }
 
-/// Applique un fichier et rend la nouvelle version synchronisée. Avec
-/// `seed` (base vide), la base est d'abord initialisée, dans la même
+/// Applies a file and returns the new synchronized version. With
+/// `seed` (empty database), the database is first initialized, in the same
 /// transaction.
 async fn applied(
     context: &BootContext<'_>,
@@ -174,17 +174,17 @@ async fn applied(
     )
     .await?;
     tracing::info!(
-        "configuration appliquée depuis {} :\n{}",
+        "configuration applied from {}:\n{}",
         context.paths.file.display(),
         applied.outcome.summary
     );
     Ok(applied.synced)
 }
 
-/// Réécrit le fichier si la base a changé sans lui.
+/// Rewrites the file if the database changed without it.
 async fn resync(context: &BootContext<'_>, synced: Synced) -> Result<Synced, StartError> {
     match rewrite_from_base(context.database, context.paths, &synced).await? {
-        // Déjà gardée par la réécriture.
+        // Already kept by the rewrite.
         Some(rewritten) => Ok(rewritten),
         None => {
             super::save_synced(context.paths, &synced.text).await?;
@@ -193,10 +193,10 @@ async fn resync(context: &BootContext<'_>, synced: Synced) -> Result<Synced, Sta
     }
 }
 
-/// Fichier V1 sur une base existante : copié de côté ; ses admins
-/// rejoignent la base ; miroir neuf écrit depuis la base avec son réseau.
-/// Le fichier V1 n'est remplacé qu'à la fin, d'un seul coup : un échec en
-/// route le laisse en place, et le démarrage suivant recommence.
+/// V1 file on an existing database: copied aside; its admins
+/// join the database; new mirror written from the database with its network.
+/// The V1 file is replaced only at the end, in one go: a failure on
+/// the way leaves it in place, and the next startup starts over.
 async fn replace_legacy(
     context: &BootContext<'_>,
     legacy: LegacyFile,
@@ -204,7 +204,7 @@ async fn replace_legacy(
     let path = context.paths.file.clone();
     let aside = blocking(move || set_aside(&path)).await?;
     tracing::warn!(
-        "{} est à l'ancien format : copié dans {}, miroir neuf écrit depuis la base",
+        "{} is in the old format: copied to {}, new mirror written from the database",
         context.paths.file.display(),
         aside.display()
     );

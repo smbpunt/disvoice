@@ -1,6 +1,6 @@
-//! Premier démarrage : réglages d'une base vide et jeton admin (F42). Le
-//! contenu de la configuration (canaux, admins, bannissements, limites) y
-//! est ensuite appliqué par `provisioning`, comme toute configuration.
+//! First start: settings of an empty database and admin token (F42). The
+//! content of the configuration (channels, admins, bans, limits) is
+//! then applied by `provisioning`, like any configuration.
 
 use disvoice_protocol::{
     AdminToken, CategoryName, ChannelKind, ChannelName, ServerName, ServerPassword, Timestamp,
@@ -11,54 +11,54 @@ use crate::random;
 use crate::server::StartError;
 use crate::storage::{Database, StoreError};
 
-/// Réglages initiaux du serveur.
+/// Initial server settings.
 #[derive(Debug, Clone)]
 pub(crate) struct InitialSettings {
-    /// Nom du serveur.
+    /// Server name.
     pub(crate) name: ServerName,
-    /// Mot de passe haché (`DISVOICE_INITIAL_PASSWORD`, F78) ; `None` pour
-    /// un serveur public.
+    /// Hashed password (`DISVOICE_INITIAL_PASSWORD`, F78); `None` for
+    /// a public server.
     pub(crate) password: Option<PasswordDigest>,
-    /// Jeton admin à usage unique.
+    /// One-time admin token.
     pub(crate) admin_token: AdminToken,
-    /// Date de création.
+    /// Creation date.
     pub(crate) now: Timestamp,
 }
 
-/// Canal à créer.
+/// Channel to create.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct NewChannel {
-    /// Nom.
+    /// Name.
     pub(crate) name: ChannelName,
-    /// Nature et débit.
+    /// Kind and bitrate.
     pub(crate) kind: ChannelKind,
 }
 
-/// Catégorie à créer, avec ses canaux dans l'ordre.
+/// Category to create, with its channels in order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct NewCategory {
-    /// Nom.
+    /// Name.
     pub(crate) name: CategoryName,
-    /// Canaux de la catégorie.
+    /// Channels of the category.
     pub(crate) channels: Vec<NewChannel>,
 }
 
-/// Disposition initiale : canaux hors catégorie puis catégories, dans
-/// l'ordre. Vide au démarrage (la configuration crée les canaux) ; les
-/// tests du stockage s'en servent pour peupler une base.
+/// Initial layout: channels outside any category then categories, in
+/// order. Empty at startup (the configuration creates the channels); the
+/// storage tests use it to populate a database.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct InitialLayout {
-    /// Canaux hors catégorie.
+    /// Channels outside any category.
     pub(crate) channels: Vec<NewChannel>,
-    /// Catégories.
+    /// Categories.
     pub(crate) categories: Vec<NewCategory>,
 }
 
-/// Stockage initialisable une seule fois.
+/// Storage that can be initialized only once.
 pub(crate) trait BootstrapStore {
-    /// La base a-t-elle déjà été initialisée ?
+    /// Has the database already been initialized?
     fn is_initialized(&self) -> Result<bool, StoreError>;
-    /// Écrit réglages et disposition, d'un seul tenant.
+    /// Writes settings and layout, in one go.
     fn initialize(
         &mut self,
         settings: &InitialSettings,
@@ -66,17 +66,17 @@ pub(crate) trait BootstrapStore {
     ) -> Result<(), StoreError>;
 }
 
-/// Ce qu'a fait l'amorçage.
+/// What the bootstrap did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SeedOutcome {
-    /// Base vide : elle a été initialisée.
+    /// Empty database: it was initialized.
     Seeded,
-    /// Base déjà initialisée : rien n'a été modifié.
+    /// Database already initialized: nothing was modified.
     AlreadyInitialized,
 }
 
-/// Initialise une base vide : nom, mot de passe initial haché et jeton
-/// admin. Le mot de passe n'est donc lu que sur une base vide (F78).
+/// Initializes an empty database: name, hashed initial password and admin
+/// token. The password is thus read only on an empty database (F78).
 pub(crate) async fn seed(
     database: &Database,
     name: ServerName,
@@ -88,13 +88,13 @@ pub(crate) async fn seed(
         .call(move |store| seed_if_empty(store, &settings))
         .await??;
     if outcome == SeedOutcome::Seeded {
-        tracing::info!("premier démarrage : base créée depuis la configuration");
+        tracing::info!("first start: database created from the configuration");
     }
     Ok(())
 }
 
-/// Réglages d'une base neuve : mot de passe haché (calcul bloquant, hors
-/// des tâches Tokio) et jeton admin tiré au hasard.
+/// Settings of a new database: hashed password (blocking computation, outside
+/// Tokio tasks) and randomly drawn admin token.
 pub(crate) async fn initial_settings(
     name: ServerName,
     password: Option<ServerPassword>,
@@ -111,7 +111,7 @@ pub(crate) async fn initial_settings(
     .await?
 }
 
-/// Initialise la base si elle est vide.
+/// Initializes the database if it is empty.
 pub(crate) fn seed_if_empty<S: BootstrapStore>(
     store: &mut S,
     settings: &InitialSettings,

@@ -1,22 +1,22 @@
-//! Partageurs vers spectateurs (F120, F125) : logique pure, sans réseau.
-//! Qui reçoit quelle trame d'un partage, quand demander une image clé, et
-//! ce que le plafond de débit laisse passer.
+//! Sharers to viewers (F120, F125): pure logic, without network.
+//! Who receives which frame of a share, when to request a key frame, and
+//! what the bitrate cap lets through.
 //!
-//! - Un spectateur ne reçoit rien tant que sa session n'est pas prête
-//!   (connectée, avec sa piste de réception) ; il commence par une image
-//!   clé, et le son du partage ne lui est relayé qu'ensuite.
-//! - Une image clé est demandée quand un spectateur devient prêt (session
-//!   établie, rouverte, ou piste de réception ajoutée par renégociation),
-//!   sur son PLI, et à chaque bascule d'un partage à l'autre. Tant qu'un
-//!   spectateur prêt l'attend, chaque image du partage la redemande, au
-//!   rythme du limiteur.
-//! - Un trou dans le flux (image refusée par le plafond, ou trou dans ce
-//!   que le partageur a envoyé) remet tous les spectateurs du partage en
-//!   attente d'une image clé, et la demande : aucun ne reçoit une image
-//!   qu'il ne pourrait pas décoder. De même quand la session du partageur
-//!   est rouverte.
-//! - Le plafond compte ce qui est relayé : une image que personne ne peut
-//!   recevoir ne l'use pas, pour qu'une image clé attendue y trouve place.
+//! - A viewer receives nothing as long as their session is not ready
+//!   (connected, with its receiving track); they start with a key
+//!   frame, and the share's sound is relayed to them only afterwards.
+//! - A key frame is requested when a viewer becomes ready (session
+//!   established, reopened, or receiving track added by renegotiation),
+//!   on their PLI, and at each switch from one share to another. As long as a
+//!   ready viewer waits for it, each frame of the share requests it again, at the
+//!   pace of the limiter.
+//! - A gap in the flow (frame refused by the cap, or gap in what
+//!   the sharer sent) puts all the viewers of the share back to
+//!   waiting for a key frame, and requests it: none receives a frame
+//!   it could not decode. Likewise when the sharer's session
+//!   is reopened.
+//! - The cap counts what is relayed: a frame that nobody can
+//!   receive does not wear it down, so that an awaited key frame finds room there.
 
 use std::collections::HashMap;
 use std::time::Instant;
@@ -26,37 +26,37 @@ use disvoice_protocol::{ErrorCode, ShareAudio, UserId, VideoBitrate};
 use super::budget::ShareBudget;
 use super::keyframe::KeyframeLimiter;
 
-/// Ce que le relais regarde d'une image reçue du partageur.
+/// What the relay looks at in a frame received from the sharer.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct FrameInfo {
-    /// Taille, en octets.
+    /// Size, in bytes.
     pub(crate) bytes: usize,
-    /// Image clé.
+    /// Key frame.
     pub(crate) keyframe: bool,
-    /// Rien ne manque depuis l'image précédente du partageur.
+    /// Nothing is missing since the previous frame of the sharer.
     pub(crate) contiguous: bool,
 }
 
-/// Un partage relayé.
+/// A relayed share.
 #[derive(Debug)]
 struct Share {
-    /// Spectateurs, dans l'ordre de leur arrivée.
+    /// Viewers, in the order of their arrival.
     viewers: Vec<UserId>,
-    /// Le partage a été annoncé avec son son (F122).
+    /// The share was announced with its sound (F122).
     audio: ShareAudio,
     keyframes: KeyframeLimiter,
     budget: ShareBudget,
 }
 
-/// Un spectateur et le partage qu'il regarde.
+/// A viewer and the share they watch.
 #[derive(Debug, Clone, Copy)]
 struct Viewer {
     sharer: UserId,
-    /// N'a pas encore reçu d'image clé de ce partage.
+    /// Has not received a key frame of this share yet.
     needs_keyframe: bool,
 }
 
-/// Partages relayés et leurs spectateurs.
+/// Relayed shares and their viewers.
 #[derive(Debug)]
 pub(crate) struct Fanout {
     shares: HashMap<UserId, Share>,
@@ -65,7 +65,7 @@ pub(crate) struct Fanout {
 }
 
 impl Fanout {
-    /// Aucun partage ; plafond de débit `cap`.
+    /// No share; bitrate cap `cap`.
     pub(crate) fn new(cap: VideoBitrate) -> Self {
         Self {
             shares: HashMap::new(),
@@ -74,7 +74,7 @@ impl Fanout {
         }
     }
 
-    /// Nouveau plafond, appliqué à chaud à tous les partages.
+    /// New cap, applied live to all shares.
     pub(crate) fn set_cap(&mut self, cap: VideoBitrate, now: Instant) {
         self.cap = cap;
         for share in self.shares.values_mut() {
@@ -82,7 +82,7 @@ impl Fanout {
         }
     }
 
-    /// `sharer` commence à partager, avec ou sans son.
+    /// `sharer` starts sharing, with or without sound.
     pub(crate) fn start(&mut self, sharer: UserId, audio: ShareAudio, now: Instant) {
         let share = Share {
             viewers: Vec::new(),
@@ -93,8 +93,8 @@ impl Fanout {
         self.shares.insert(sharer, share);
     }
 
-    /// Le partage de `sharer` s'arrête : ses spectateurs ne regardent plus
-    /// rien.
+    /// The share of `sharer` stops: its viewers watch
+    /// nothing anymore.
     pub(crate) fn stop(&mut self, sharer: UserId) {
         if let Some(share) = self.shares.remove(&sharer) {
             for viewer in share.viewers {
@@ -103,8 +103,8 @@ impl Fanout {
         }
     }
 
-    /// `viewer` regarde le partage de `sharer`, à la place du précédent ;
-    /// `ready` : sa session peut déjà recevoir, et l'image clé est demandée.
+    /// `viewer` watches the share of `sharer`, in place of the previous one;
+    /// `ready`: their session can already receive, and the key frame is requested.
     pub(crate) fn watch(&mut self, viewer: UserId, sharer: UserId, ready: bool) {
         self.unwatch(viewer);
         let Some(share) = self.shares.get_mut(&sharer) else {
@@ -121,7 +121,7 @@ impl Fanout {
         self.viewers.insert(viewer, watch);
     }
 
-    /// `viewer` ne regarde plus rien.
+    /// `viewer` watches nothing anymore.
     pub(crate) fn unwatch(&mut self, viewer: UserId) {
         let Some(watch) = self.viewers.remove(&viewer) else {
             return;
@@ -131,20 +131,20 @@ impl Fanout {
         }
     }
 
-    /// `user` quitte le vocal : son partage s'arrête, il ne regarde plus.
+    /// `user` leaves voice: their share stops, they no longer watch.
     pub(crate) fn left(&mut self, user: UserId) {
         self.stop(user);
         self.unwatch(user);
     }
 
-    /// `user` partage-t-il ou regarde-t-il quelque chose ?
+    /// Does `user` share or watch something?
     pub(crate) fn has_use(&self, user: UserId) -> bool {
         self.shares.contains_key(&user) || self.viewers.contains_key(&user)
     }
 
-    /// La session de `viewer` vient de devenir prête à recevoir l'image
-    /// (établie, rouverte, ou piste ajoutée) : il repart d'une image clé,
-    /// demandée au partage regardé.
+    /// The session of `viewer` just became ready to receive the frame
+    /// (established, reopened, or track added): they restart from a key frame,
+    /// requested from the watched share.
     pub(crate) fn viewer_ready(&mut self, viewer: UserId) {
         let Some(watch) = self.viewers.get_mut(&viewer) else {
             return;
@@ -155,17 +155,17 @@ impl Fanout {
         }
     }
 
-    /// La session de `sharer` vient d'être établie (ou rouverte après une
-    /// perte d'ICE) : son flux repart de zéro, ses spectateurs attendent
-    /// une image clé.
+    /// The session of `sharer` was just established (or reopened after an
+    /// ICE loss): its flow restarts from zero, its viewers wait for
+    /// a key frame.
     pub(crate) fn sharer_ready(&mut self, sharer: UserId) {
         if let Some(share) = self.shares.get_mut(&sharer) {
             lose_frame(share, &mut self.viewers);
         }
     }
 
-    /// `viewer` signale une image perdue (PLI ou FIR) : une image clé est
-    /// demandée au partage regardé.
+    /// `viewer` signals a lost frame (PLI or FIR): a key frame is
+    /// requested from the watched share.
     pub(crate) fn viewer_wants_keyframe(&mut self, viewer: UserId) {
         let Some(watch) = self.viewers.get(&viewer) else {
             return;
@@ -175,11 +175,11 @@ impl Fanout {
         }
     }
 
-    /// Spectateurs à qui relayer une image de `sharer` reçue à `now`,
-    /// parmi ceux dont la session est prête (`ready`). Ceux qui attendent
-    /// une image clé ne reçoivent qu'elle ; s'il en reste qui l'attendent,
-    /// elle est redemandée. Une image refusée par le plafond, ou un trou
-    /// dans le flux du partageur, remet tout le partage en attente.
+    /// Viewers to whom to relay a frame of `sharer` received at `now`,
+    /// among those whose session is ready (`ready`). Those waiting for
+    /// a key frame receive only it; if some are still waiting for it,
+    /// it is requested again. A frame refused by the cap, or a gap
+    /// in the sharer's flow, puts the whole share back to waiting.
     pub(crate) fn video_targets(
         &mut self,
         sharer: UserId,
@@ -224,11 +224,11 @@ impl Fanout {
         }
     }
 
-    /// Spectateurs à qui relayer une trame de son de `sharer`, de `bytes`
-    /// octets reçue à `now` : seulement si le partage a été annoncé avec
-    /// son son (F122), aux spectateurs prêts (`ready`) qui ont déjà reçu
-    /// une image clé. Le son relayé compte dans le plafond sans jamais être
-    /// refusé : il est borné à part (taille et cadence).
+    /// Viewers to whom to relay a sound frame of `sharer`, of `bytes`
+    /// bytes received at `now`: only if the share was announced with
+    /// its sound (F122), to ready viewers (`ready`) who already received
+    /// a key frame. The relayed sound counts in the cap without ever being
+    /// refused: it is bounded separately (size and pace).
     pub(crate) fn audio_targets(
         &mut self,
         sharer: UserId,
@@ -256,7 +256,7 @@ impl Fanout {
         }
     }
 
-    /// Partageurs à qui envoyer une demande d'image clé à `now`.
+    /// Sharers to whom to send a key frame request at `now`.
     pub(crate) fn due_keyframe_requests(&self, now: Instant, due: &mut Vec<UserId>) {
         due.extend(
             self.shares
@@ -266,24 +266,24 @@ impl Fanout {
         );
     }
 
-    /// La demande d'image clé de `sharer` est partie à `now`.
+    /// The key frame request of `sharer` went out at `now`.
     pub(crate) fn keyframe_requested(&mut self, sharer: UserId, now: Instant) {
         if let Some(share) = self.shares.get_mut(&sharer) {
             share.keyframes.sent(now);
         }
     }
 
-    /// La session de `sharer` ne peut pas recevoir la demande (absente,
-    /// fermée ou pas établie) : elle est abandonnée. Ses spectateurs
-    /// attendent toujours ; sa prochaine image non clé la refera.
+    /// The session of `sharer` cannot receive the request (absent,
+    /// closed or not established): it is abandoned. Its viewers
+    /// still wait; its next non-key frame will redo it.
     pub(crate) fn keyframe_undeliverable(&mut self, sharer: UserId) {
         if let Some(share) = self.shares.get_mut(&sharer) {
             share.keyframes.cancel();
         }
     }
 
-    /// Prochaine demande d'image clé en attente de la fin de son
-    /// intervalle, après `now`.
+    /// Next key frame request waiting for the end of its
+    /// interval, after `now`.
     pub(crate) fn next_deadline(&self, now: Instant) -> Option<Instant> {
         self.shares
             .values()
@@ -292,8 +292,8 @@ impl Fanout {
     }
 }
 
-/// Trou dans le flux de `share` : tous ses spectateurs attendent une image
-/// clé, demandée au partageur s'il en a.
+/// Gap in the flow of `share`: all its viewers wait for a key
+/// frame, requested from the sharer if they have one.
 fn lose_frame(share: &mut Share, viewers: &mut HashMap<UserId, Viewer>) {
     for viewer in &share.viewers {
         if let Some(watch) = viewers.get_mut(viewer) {
@@ -305,9 +305,9 @@ fn lose_frame(share: &mut Share, viewers: &mut HashMap<UserId, Viewer>) {
     }
 }
 
-/// La session WebSocket `serial` peut-elle ouvrir (ou renégocier) la
-/// session `screen` ? Seulement si c'est elle qui occupe la place dans le
-/// vocal (`seat`), et si l'utilisateur partage ou regarde (`in_use`).
+/// Can WebSocket session `serial` open (or renegotiate) the
+/// `screen` session? Only if it is the one that occupies the seat in
+/// voice (`seat`), and if the user shares or watches (`in_use`).
 pub(crate) fn may_open(seat: Option<u64>, serial: u64, in_use: bool) -> Result<(), ErrorCode> {
     if seat == Some(serial) && in_use {
         Ok(())

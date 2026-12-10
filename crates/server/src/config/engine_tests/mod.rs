@@ -1,5 +1,5 @@
-//! Tests du moteur de configuration : un fichier annoté de référence, et
-//! des aides partagées.
+//! Tests of the configuration engine: an annotated reference file, and
+//! shared helpers.
 
 use std::collections::HashMap;
 
@@ -18,8 +18,8 @@ mod rules;
 pub(super) const KEY_A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 pub(super) const KEY_C: &str = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
 
-/// Fichier tel qu'un admin l'aurait annoté : chaque ligne utile est
-/// précédée d'un commentaire, certains en fin de ligne.
+/// File as an admin would have annotated it: each useful line is
+/// preceded by a comment, some at the end of the line.
 pub(super) const FIXTURE: &str = r#"# Mes notes sur ce serveur.
 config_version = 2
 # Le nom.
@@ -108,21 +108,21 @@ type = "voice"
 bitrate_kbps = 96
 "#;
 
-/// Analyse qui doit réussir.
+/// Parse that must succeed.
 pub(super) fn doc(text: &str) -> ConfigDocument {
     match parse(text) {
         Ok(document) => document,
-        Err(error) => panic!("analyse refusée : {error}\n{text}"),
+        Err(error) => panic!("parse refused: {error}\n{text}"),
     }
 }
 
-/// Le fixture avec un remplacement, qui doit avoir lieu.
+/// The fixture with a replacement, which must take place.
 pub(super) fn edited(from: &str, to: &str) -> String {
     assert!(FIXTURE.contains(from), "absent du fichier : {from}");
     FIXTURE.replacen(from, to, 1)
 }
 
-/// F51 : chaque ligne utile est précédée d'un commentaire.
+/// F51: each useful line is preceded by a comment.
 pub(super) fn assert_fully_commented(text: &str) {
     let lines: Vec<&str> = text.lines().map(str::trim).collect();
     for (index, line) in lines.iter().enumerate() {
@@ -130,14 +130,14 @@ pub(super) fn assert_fully_commented(text: &str) {
             let previous = index.checked_sub(1).map_or("", |i| lines[i]);
             assert!(
                 previous.starts_with('#'),
-                "ligne {} sans commentaire : {line}\n{text}",
+                "line {} without comment: {line}\n{text}",
                 index + 1
             );
         }
     }
 }
 
-/// Nombre de messages par canal, en mémoire.
+/// Number of messages per channel, in memory.
 #[derive(Default)]
 pub(super) struct Counts(pub(super) HashMap<ChannelId, u64>);
 

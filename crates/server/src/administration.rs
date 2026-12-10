@@ -1,6 +1,6 @@
-//! Réglages du serveur modifiés par les admins : nom et mot de passe.
-//! Les sessions ouvertes restent connectées ; les nouvelles voient le
-//! nouveau nom dans `hello` et doivent fournir le nouveau mot de passe.
+//! Server settings changed by admins: name and password.
+//! Open sessions stay connected; new ones see the
+//! new name in `hello` and must provide the new password.
 
 use disvoice_protocol::{
     Bitrate, ErrorCode, ServerMessage, ServerName, ServerPassword, VideoBitrate,
@@ -14,27 +14,27 @@ use crate::net::{Context, internal};
 use crate::rights::{Action, authorize};
 use crate::storage::StoreError;
 
-/// Écriture des réglages du serveur.
+/// Writing of the server settings.
 pub(crate) trait SettingsWriter {
-    /// Enregistre le nom du serveur.
+    /// Stores the server name.
     fn set_server_name(&mut self, name: &ServerName) -> Result<(), StoreError>;
-    /// Enregistre le mot de passe haché ; `None` rend le serveur public.
+    /// Stores the hashed password; `None` makes the server public.
     fn set_server_password(&mut self, digest: Option<&PasswordDigest>) -> Result<(), StoreError>;
 }
 
-/// Écriture des réglages modifiables à chaud : ils sont relus en base à
-/// chaque connexion (maximum d'utilisateurs) et à chaque création de canal
-/// vocal (débit par défaut).
+/// Writing of the settings that can be changed live: they are re-read from the database on
+/// each connection (maximum users) and on each voice channel
+/// creation (default bitrate).
 pub(crate) trait LimitsWriter {
-    /// Enregistre le nombre maximum d'utilisateurs connectés.
+    /// Stores the maximum number of connected users.
     fn set_max_users(&mut self, max_users: MaxUsers) -> Result<(), StoreError>;
-    /// Enregistre le débit des nouveaux canaux vocaux.
+    /// Stores the bitrate of new voice channels.
     fn set_default_bitrate(&mut self, bitrate: Bitrate) -> Result<(), StoreError>;
-    /// Enregistre le plafond de débit d'un partage d'écran (F125).
+    /// Stores the bitrate ceiling of a screen share (F125).
     fn set_share_max_bitrate(&mut self, bitrate: VideoBitrate) -> Result<(), StoreError>;
 }
 
-/// `set_server_name` : enregistre puis diffuse `server_renamed`.
+/// `set_server_name`: stores then broadcasts `server_renamed`.
 pub(crate) async fn set_server_name(
     context: &Context,
     caller: Caller,
@@ -56,8 +56,8 @@ pub(crate) async fn set_server_name(
         .map_err(internal)
 }
 
-/// `set_server_password` : hache (Argon2, hors des tâches Tokio), enregistre
-/// puis diffuse `server_access_changed`.
+/// `set_server_password`: hashes (Argon2, outside Tokio tasks), stores
+/// then broadcasts `server_access_changed`.
 pub(crate) async fn set_server_password(
     context: &Context,
     caller: Caller,

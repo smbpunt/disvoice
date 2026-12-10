@@ -1,6 +1,6 @@
-//! Différence de disposition : catégories et canaux, reconnus par leur
-//! identifiant (F77). Un renommage garde l'identifiant ; un élément absent
-//! de la cible est supprimé (F83).
+//! Layout difference: categories and channels, recognized by their
+//! identifier (F77). A renaming keeps the identifier; an element absent
+//! from the target is deleted (F83).
 
 use std::collections::{HashMap, HashSet};
 
@@ -9,21 +9,21 @@ use disvoice_protocol::{CategoryId, ChannelId, Position};
 use super::super::document::{CategoryEntry, ChannelEntry, ConfigDocument};
 use super::{Change, Parent};
 
-/// Canal du document de départ et son emplacement.
+/// Channel of the starting document and its location.
 struct OldChannel<'a> {
     parent: Option<CategoryId>,
     index: usize,
     entry: &'a ChannelEntry,
 }
 
-/// Élément resté dans le même conteneur : candidat à ne pas bouger.
+/// Element that stayed in the same container: candidate not to move.
 struct Kept<T> {
     index: usize,
     old_index: usize,
     item: T,
 }
 
-/// Changements de disposition, suppressions en dernier.
+/// Layout changes, deletions last.
 pub(super) fn diff_layout(before: &ConfigDocument, after: &ConfigDocument) -> Vec<Change> {
     let mut changes = categories(before.categories(), after.categories());
     let old = old_channels(before);
@@ -69,7 +69,7 @@ pub(super) fn diff_layout(before: &ConfigDocument, after: &ConfigDocument) -> Ve
     changes
 }
 
-/// Créations, renommages et déplacements de catégories.
+/// Creations, renamings and moves of categories.
 fn categories(before: &[CategoryEntry], after: &[CategoryEntry]) -> Vec<Change> {
     let old: HashMap<CategoryId, (usize, &CategoryEntry)> = before
         .iter()
@@ -113,7 +113,7 @@ fn categories(before: &[CategoryEntry], after: &[CategoryEntry]) -> Vec<Change> 
     changes
 }
 
-/// Canaux du document de départ qui ont un identifiant.
+/// Channels of the starting document that have an identifier.
 fn old_channels(before: &ConfigDocument) -> HashMap<ChannelId, OldChannel<'_>> {
     let mut old = HashMap::new();
     collect_channels(&mut old, None, before.channels());
@@ -144,8 +144,8 @@ fn collect_channels<'a>(
     }
 }
 
-/// Créations, renommages, modifications et déplacements des canaux d'un
-/// conteneur cible.
+/// Creations, renamings, modifications and moves of the channels of a
+/// target container.
 fn channels_in(
     parent: Parent,
     channels: &[ChannelEntry],
@@ -182,7 +182,7 @@ fn channels_in(
     changes
 }
 
-/// Renommage et modification d'un canal existant.
+/// Rename and modification of an existing channel.
 fn edits(id: ChannelId, before: &ChannelEntry, after: &ChannelEntry) -> Vec<Change> {
     let mut changes = Vec::new();
     if before.name != after.name {
@@ -212,7 +212,7 @@ fn moved_channel(id: ChannelId, channel: &ChannelEntry, parent: Parent, index: u
     }
 }
 
-/// Le conteneur cible est-il celui d'origine ?
+/// Is the target container the original one?
 fn same_container(parent: Parent, old_parent: Option<CategoryId>) -> bool {
     match parent {
         Parent::Root => old_parent.is_none(),
@@ -221,9 +221,9 @@ fn same_container(parent: Parent, old_parent: Option<CategoryId>) -> bool {
     }
 }
 
-/// Éléments restés dans leur conteneur qui doivent bouger : tous sauf la
-/// plus longue suite déjà dans le bon ordre, pour un minimum de
-/// déplacements.
+/// Elements that stayed in their container and must move: all except the
+/// longest subsequence already in the right order, for a minimum of
+/// moves.
 fn moved<T>(kept: Vec<Kept<T>>) -> impl Iterator<Item = (usize, T)> {
     let order: Vec<usize> = kept.iter().map(|k| k.old_index).collect();
     let stays = longest_increasing(&order);
@@ -233,7 +233,7 @@ fn moved<T>(kept: Vec<Kept<T>>) -> impl Iterator<Item = (usize, T)> {
         .map(|(kept, _)| (kept.index, kept.item))
 }
 
-/// Marque les éléments d'une plus longue sous-suite croissante.
+/// Marks the elements of a longest increasing subsequence.
 fn longest_increasing(values: &[usize]) -> Vec<bool> {
     let mut length = vec![1_usize; values.len()];
     let mut previous = vec![None; values.len()];
@@ -255,7 +255,7 @@ fn longest_increasing(values: &[usize]) -> Vec<bool> {
     marks
 }
 
-/// Position d'affichage d'un index de liste.
+/// Display position of a list index.
 pub(crate) fn position(index: usize) -> Position {
     Position(u32::try_from(index).unwrap_or(u32::MAX))
 }

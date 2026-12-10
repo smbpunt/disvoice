@@ -1,12 +1,12 @@
-//! Session str0m du client de test et sa boucle : réception, envoi des
-//! images et du son factices, renégociation.
+//! str0m session of the test client and its loop: reception, sending of the
+//! fake frames and sound, renegotiation.
 //!
-//! Pendant une renégociation, le client doit pouvoir recevoir sur les
-//! pistes qu'il offre dès que son offre est appliquée (JSEP) : le serveur
-//! y relaie dès qu'il a répondu, avant que la réponse ne parvienne au
-//! client. str0m ne connaît ces pistes qu'à la réponse et jetterait ce qui
-//! arrive entre-temps (l'image clé demandée pour le nouveau spectateur) :
-//! les datagrammes sont retenus jusqu'à la réponse, puis passés à str0m.
+//! During a renegotiation, the client must be able to receive on the
+//! tracks it offers as soon as its offer is applied (JSEP): the server
+//! relays there as soon as it has answered, before the answer reaches the
+//! client. str0m only knows these tracks at the answer and would drop what
+//! arrives in the meantime (the key frame requested for the new viewer):
+//! the datagrams are held until the answer, then passed to str0m.
 
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};
@@ -24,17 +24,17 @@ use super::{
     Stats, read_video, video_frame,
 };
 
-/// Datagrammes retenus au plus pendant une renégociation (au-delà, le
-/// test a un autre problème).
+/// Datagrams held at most during a renegotiation (beyond that, the
+/// test has another problem).
 const MAX_HELD: usize = 4096;
 
-/// Pistes à ajouter par renégociation ; l'offre revient par `reply`.
+/// Tracks to add per renegotiation; the offer comes back through `reply`.
 pub(super) struct Renegotiation {
     pub(super) media: Vec<(MediaKind, Direction)>,
     pub(super) reply: oneshot::Sender<String>,
 }
 
-/// Session str0m du client et sa socket.
+/// str0m session of the client and its socket.
 pub(super) struct Session {
     rtc: Rtc,
     socket: UdpSocket,
@@ -43,10 +43,10 @@ pub(super) struct Session {
     part: Part,
     video: Mid,
     audio: Option<Mid>,
-    /// Pistes de réception ajoutées par renégociation.
+    /// Receiving tracks added by renegotiation.
     received: Vec<Mid>,
-    /// Datagrammes arrivés pendant une renégociation, passés à str0m après
-    /// la réponse : source et contenu.
+    /// Datagrams that arrived during a renegotiation, passed to str0m after
+    /// the answer: source and content.
     held: Vec<(SocketAddr, Vec<u8>)>,
     connected: bool,
     wants_keyframe: bool,
@@ -134,11 +134,11 @@ impl Session {
         }
     }
 
-    /// Passe un datagramme à str0m, ou le retient si une renégociation de
-    /// la session établie attend sa réponse.
+    /// Passes a datagram to str0m, or holds it if a renegotiation of
+    /// the established session awaits its answer.
     fn receive(&mut self, source: SocketAddr, datagram: &[u8]) {
         if self.connected && self.pending.is_some() {
-            assert!(self.held.len() < MAX_HELD, "renégociation sans réponse");
+            assert!(self.held.len() < MAX_HELD, "renegotiation without answer");
             self.held.push((source, datagram.to_vec()));
             return;
         }
@@ -149,8 +149,8 @@ impl Session {
         }
     }
 
-    /// Applique la réponse du serveur, puis passe à str0m ce qui a été
-    /// retenu pendant la renégociation, dans l'ordre d'arrivée.
+    /// Applies the server answer, then passes to str0m what was
+    /// held during the renegotiation, in order of arrival.
     fn accept_answer(&mut self, sdp: &str) {
         let answer = SdpAnswer::from_sdp_string(sdp).unwrap();
         let pending = self.pending.take().unwrap();

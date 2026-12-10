@@ -1,4 +1,4 @@
-//! Plan : texte en clair (F88), suppressions, dernier admin.
+//! Plan: plain text (F88), deletions, last admin.
 
 use super::super::plan::{Plan, PlanError};
 use super::{Counts, FIXTURE, KEY_A, KEY_C, channel_id, doc, edited};
@@ -70,7 +70,7 @@ fn removing_the_last_admin_is_refused() {
     let still_none = Plan::new(&doc(&no_admin), &doc(&no_admin), &Counts::default());
     assert!(
         still_none.is_ok(),
-        "un serveur sans admin (jeton) n'est pas bloqué"
+        "a server without admin (token) is not blocked"
     );
 }
 

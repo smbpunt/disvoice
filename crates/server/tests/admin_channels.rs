@@ -1,7 +1,7 @@
-//! Canal réservé aux admins (F73–F75) : pour un membre, il n'existe pas.
-//! Il ne reçoit rien de ce canal (accueil, chat, disposition, vocal), ses
-//! requêtes y répondent `not_found`, et les changements à chaud (promotion,
-//! rétrogradation, canal réservé puis rendu à tous) sont suivis.
+//! Channel reserved to admins (F73–F75): for a member, it does not exist.
+//! They receive nothing from this channel (welcome, chat, layout, voice), their
+//! requests there answer `not_found`, and the live changes (promotion,
+//! demotion, channel reserved then returned to everyone) are followed.
 
 mod common;
 mod policy_common;
@@ -25,8 +25,8 @@ const CHANNELS: &str = "[[channels]]\nname = \"public\"\ntype = \"text\"\n\
                         [[channels]]\nname = \"salon\"\ntype = \"voice\"\n\
                         [[channels]]\nname = \"coulisses\"\ntype = \"voice\"\n";
 
-/// Serveur avec deux admins du fichier (`chief`, `deputy`) ; « secret »
-/// (historique complet) et « coulisses » sont réservés aux admins.
+/// Server with two admins of the file (`chief`, `deputy`); "secret"
+/// (full history) and "coulisses" are reserved to admins.
 struct Setup {
     server: RunningServer,
     _data: TempDir,
@@ -88,14 +88,14 @@ impl Setup {
         [self.secret, self.coulisses]
     }
 
-    /// Aucun des messages ne trahit un canal réservé.
+    /// None of the messages betrays a reserved channel.
     fn assert_hidden(&self, received: &[ServerMessage]) {
         for channel in self.reserved() {
             let leaks: Vec<&ServerMessage> = received
                 .iter()
                 .filter(|message| mentions(message, channel))
                 .collect();
-            assert!(leaks.is_empty(), "canal {channel} visible : {leaks:?}");
+            assert!(leaks.is_empty(), "channel {channel} visible: {leaks:?}");
         }
     }
 
@@ -117,7 +117,7 @@ fn is_layout(message: &ServerMessage) -> bool {
 fn refreshed(received: &[ServerMessage]) -> &ServerSnapshot {
     match received.last() {
         Some(ServerMessage::ViewRefreshed { server }) => server,
-        other => panic!("view_refreshed attendu : {other:?}"),
+        other => panic!("view_refreshed expected: {other:?}"),
     }
 }
 
@@ -137,9 +137,9 @@ fn seat(user_id: UserId, channel_id: ChannelId) -> VoiceState {
     }
 }
 
-/// Ce que les admins font dans les canaux réservés pendant que le membre
-/// écoute : messages, modification, suppression, vocal, « qui parle »,
-/// changement de disposition.
+/// What the admins do in the reserved channels while the member
+/// listens: messages, edit, deletion, voice, "who speaks",
+/// layout change.
 async fn reserved_activity(setup: &mut Setup, deputy: &mut Connection) {
     let (secret, coulisses) = (setup.secret, setup.coulisses);
     let chief = &mut setup.chief;
@@ -159,7 +159,7 @@ async fn reserved_activity(setup: &mut Setup, deputy: &mut Connection) {
     let renamed = ChannelName::new("secret-bis").unwrap();
     chief.rename_channel(secret, renamed).await.unwrap();
     post(chief, setup.public, "témoin").await;
-    // Témoin positif : un admin reçoit bien tout cela.
+    // Positive witness: an admin does receive all of this.
     let seen = collect_until(deputy, created_text("témoin")).await;
     for channel in setup.reserved() {
         assert!(seen.iter().any(|message| mentions(message, channel)));
@@ -168,8 +168,8 @@ async fn reserved_activity(setup: &mut Setup, deputy: &mut Connection) {
         ServerMessage::SpeakingChanged { channel_id, .. } if *channel_id == coulisses)));
 }
 
-/// F74 : accueil, chat, disposition, vocal et non-lus d'un canal réservé
-/// n'atteignent jamais un membre ; ses requêtes y répondent `not_found`.
+/// F74: welcome, chat, layout, voice and unread counts of a reserved channel
+/// never reach a member; their requests there answer `not_found`.
 #[tokio::test]
 async fn a_member_receives_nothing_from_a_reserved_channel() {
     let mut setup = setup().await;
@@ -184,7 +184,7 @@ async fn a_member_receives_nothing_from_a_reserved_channel() {
     setup.assert_hidden(&received);
     assert!(received.iter().any(is_layout), "{received:?}");
 
-    // Chaque requête visant le canal réservé : `not_found`.
+    // Each request targeting the reserved channel: `not_found`.
     let secret = setup.secret;
     let page = setup.chief.fetch_history(secret, None).await.unwrap();
     let kept = page.messages[0].id;
@@ -207,7 +207,7 @@ async fn a_member_receives_nothing_from_a_reserved_channel() {
     assert_eq!(answer, Err(not_found));
     setup.assert_hidden(&during);
 
-    // Accueil après reconnexion : ni canal, ni présence, ni non-lu.
+    // Welcome after reconnection: no channel, no presence, no unread count.
     member.close().await.unwrap();
     let again = setup.connect(&member_client, "membre").await;
     setup.assert_snapshot_hidden(&again.welcome().server);
@@ -231,9 +231,9 @@ async fn a_member_receives_nothing_from_a_reserved_channel() {
     setup.server.shutdown().await;
 }
 
-/// F75 : un membre promu voit aussitôt les canaux réservés ; rétrogradé, il
-/// les perd et quitte leur vocal (les admins le voient partir). Les autres
-/// membres n'en voient rien.
+/// F75: a promoted member immediately sees the reserved channels; demoted, they
+/// lose them and leave their voice (the admins see them leave). The other
+/// members see nothing of it.
 #[tokio::test]
 async fn promotion_and_demotion_are_followed_at_runtime() {
     let mut setup = setup().await;
@@ -277,8 +277,8 @@ async fn promotion_and_demotion_are_followed_at_runtime() {
         user_id: member_id,
         role: Role::Member,
     };
-    // Après sa rétrogradation, plus rien du canal réservé, sauf son propre
-    // départ (`restricted`, F136) : l'état complet suivant ne le montre plus.
+    // After their demotion, nothing more of the reserved channel, except their own
+    // departure (`restricted`, F136): the following full state no longer shows it.
     let left = ServerMessage::VoiceLeft {
         user_id: member_id,
         channel_id: setup.coulisses,
@@ -306,9 +306,9 @@ async fn promotion_and_demotion_are_followed_at_runtime() {
     setup.server.shutdown().await;
 }
 
-/// F75 : un canal qui devient réservé disparaît pour les membres et les
-/// fait sortir de son vocal (les admins les voient partir) ; rendu à tous,
-/// il revient avec `view_refreshed`, non-lus compris.
+/// F75: a channel that becomes reserved disappears for members and
+/// makes them leave its voice (the admins see them leave); returned to everyone,
+/// it comes back with `view_refreshed`, unread counts included.
 #[tokio::test]
 async fn a_channel_made_reserved_then_public_at_runtime() {
     let mut setup = setup().await;
@@ -368,7 +368,7 @@ async fn a_channel_made_reserved_then_public_at_runtime() {
     let ids: Vec<_> = page.messages.iter().map(|message| message.id).collect();
     assert_eq!(ids, [second.id, first.id]);
 
-    // Un admin ne gagne rien : pas d'état complet pour lui.
+    // An admin gains nothing: no full state for them.
     chief.send_message(public, body("témoin")).await.unwrap();
     let seen = collect_until(chief, created_text("témoin")).await;
     assert!(!seen.iter().any(is_view_refreshed), "{seen:?}");

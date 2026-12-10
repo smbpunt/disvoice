@@ -1,22 +1,22 @@
-//! Réactions d'un message en logique pure : emojis présents et leur ordre,
-//! limite de 5 emojis différents (F209), nombre de personnes sous un emoji
-//! et pastilles vues par un lecteur (F206).
+//! Reactions of a message in pure logic: emojis present and their order,
+//! limit of 5 different emojis (F209), number of people under an emoji
+//! and badges as seen by a reader (F206).
 
 use disvoice_protocol::{
     Emoji, MAX_REACTION_EMOJIS, MessageId, MessageReaction, OwnReaction, ReactionCount, UserId,
 };
 
-/// Une réaction enregistrée : un emoji mis par une personne.
+/// A stored reaction: an emoji put by a person.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Reaction {
     /// Emoji.
     pub(crate) emoji: Emoji,
-    /// Qui l'a mis.
+    /// Who added it.
     pub(crate) user_id: UserId,
 }
 
-/// Emojis différents de `reactions` (rangées de la plus ancienne à la plus
-/// récente), dans l'ordre de leur plus ancienne réaction encore présente.
+/// Different emojis of `reactions` (rows ordered from oldest to
+/// newest), in the order of their oldest reaction still present.
 pub(crate) fn emojis(reactions: &[Reaction]) -> Vec<Emoji> {
     let mut found: Vec<Emoji> = Vec::new();
     for reaction in reactions {
@@ -27,16 +27,16 @@ pub(crate) fn emojis(reactions: &[Reaction]) -> Vec<Emoji> {
     found
 }
 
-/// Peut-on ajouter `emoji` à un message qui porte `reactions` (F209) ? Un
-/// emoji déjà porté, toujours ; un nouveau, tant que le message en porte
-/// moins de 5. Un emoji qui n'a plus personne n'est plus dans `reactions`
-/// et ne compte donc plus.
+/// Can `emoji` be added to a message carrying `reactions` (F209)? An
+/// emoji already carried, always; a new one, as long as the message carries
+/// fewer than 5. An emoji that nobody has anymore is no longer in `reactions`
+/// and therefore no longer counts.
 pub(crate) fn admits(reactions: &[Reaction], emoji: Emoji) -> bool {
     let present = emojis(reactions);
     present.contains(&emoji) || present.len() < MAX_REACTION_EMOJIS
 }
 
-/// Nombre de personnes sous `emoji`.
+/// Number of people under `emoji`.
 pub(crate) fn count(reactions: &[Reaction], emoji: Emoji) -> ReactionCount {
     let people = reactions
         .iter()
@@ -45,8 +45,8 @@ pub(crate) fn count(reactions: &[Reaction], emoji: Emoji) -> ReactionCount {
     ReactionCount(u32::try_from(people).unwrap_or(u32::MAX))
 }
 
-/// Pastilles du message `message_id` vues par `reader`, dans l'ordre de
-/// `emojis` : nombre de personnes, et si `reader` en fait partie.
+/// Badges of message `message_id` seen by `reader`, in the order of
+/// `emojis`: number of people, and whether `reader` is one of them.
 pub(crate) fn summary(
     message_id: MessageId,
     reactions: &[Reaction],
@@ -94,8 +94,8 @@ mod tests {
 
     const FIVE: [&str; 5] = ["👍", "🎉", "😀", "🔥", "👀"];
 
-    /// F209 : à 5 emojis, un nouveau est refusé, un emoji porté accepté ;
-    /// à 4, un nouveau passe. Deux teintes sont deux emojis.
+    /// F209: at 5 emojis, a new one is refused, a carried emoji accepted;
+    /// at 4, a new one passes. Two skin tones are two emojis.
     #[test]
     fn five_different_emojis_at_most() {
         let four: Vec<Reaction> = FIVE[..4].iter().map(|text| by(text, 1)).collect();
@@ -104,14 +104,14 @@ mod tests {
         assert!(!admits(&five, emoji("🚀")));
         assert!(admits(&five, emoji("🎉")));
         assert!(!admits(&five, emoji("👍🏽")));
-        // Plusieurs personnes sous un même emoji ne prennent qu'une place.
+        // Several people under the same emoji take only one place.
         let crowded: Vec<Reaction> = (1..=9).map(|id| by("👍", id)).collect();
         assert_eq!(emojis(&crowded), [emoji("👍")]);
         assert!(admits(&crowded, emoji("🚀")));
     }
 
-    /// F206 : pastilles rangées par la plus ancienne réaction encore
-    /// présente, avec le nombre et « j'ai réagi » propre au lecteur.
+    /// F206: badges ordered by the oldest reaction still
+    /// present, with the number and the reader's own "I reacted".
     #[test]
     fn summary_is_ordered_and_depends_on_the_reader() {
         let id = MessageId::new(7).unwrap();
@@ -119,7 +119,7 @@ mod tests {
         let seen = summary(id, &reactions, user(1));
         let shown: Vec<(&str, u32, OwnReaction)> = seen
             .iter()
-            .map(|pastille| (pastille.emoji.as_str(), pastille.count.0, pastille.own))
+            .map(|badge| (badge.emoji.as_str(), badge.count.0, badge.own))
             .collect();
         assert_eq!(
             shown,
@@ -129,7 +129,7 @@ mod tests {
                 ("👍🏽", 1, OwnReaction::None),
             ]
         );
-        assert!(seen.iter().all(|pastille| pastille.message_id == id));
+        assert!(seen.iter().all(|badge| badge.message_id == id));
         let other = summary(id, &reactions, user(2));
         assert_eq!(other[1].own, OwnReaction::None);
         assert!(summary(id, &[], user(1)).is_empty());

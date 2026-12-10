@@ -1,5 +1,5 @@
-//! Revérification des lignes de l'index : un index qui rend des lignes que
-//! la règle pure refuse ne fausse ni l'état ni la suite des pages.
+//! Re-check of the index rows: an index that returns rows that
+//! the pure rule refuses distorts neither the state nor the following pages.
 
 use disvoice_protocol::{
     ChannelId, ChatMessage, HistoryState, MentionSet, MessageBody, MessageId, Nickname, PinState,
@@ -11,10 +11,10 @@ use super::{SearchReader, checked_page};
 use crate::rights::{HistoryFloor, Searchable};
 use crate::storage::StoreError;
 
-/// Index de test : rend ses lignes sans regarder la requête, comme un
-/// index qui divergerait de la règle pure.
+/// Test index: returns its rows without looking at the query, like an
+/// index that would diverge from the pure rule.
 struct LooseIndex {
-    /// Du plus récent au plus ancien.
+    /// From newest to oldest.
     rows: Vec<ChatMessage>,
 }
 
@@ -51,8 +51,8 @@ fn message(id: u64, body: &str) -> ChatMessage {
     }
 }
 
-/// `count` lignes d'identifiants décroissants ; celles de `refused` ne
-/// contiennent pas le mot cherché.
+/// `count` rows of decreasing identifiers; those of `refused` do not
+/// contain the searched word.
 fn index(count: u64, refused: &[u64]) -> LooseIndex {
     let rows = (1..=count)
         .rev()
@@ -78,7 +78,7 @@ fn everything() -> Searchable {
     }
 }
 
-/// Toutes les pages, en suivant `before` = dernier résultat rendu.
+/// All pages, following `before` = last returned result.
 fn all_pages(store: &LooseIndex) -> Vec<(Vec<u64>, HistoryState)> {
     let (query, within) = (Query::new("chat"), everything());
     let (mut pages, mut before) = (Vec::new(), None);
@@ -95,7 +95,7 @@ fn all_pages(store: &LooseIndex) -> Vec<(Vec<u64>, HistoryState)> {
 #[test]
 fn a_refused_row_keeps_the_page_open() {
     let size = SEARCH_PAGE_SIZE as u64;
-    // 26 lignes rendues, dont une refusée : la page doit rester `more`.
+    // 26 rows returned, one of them refused: the page must stay `more`.
     let store = index(size + 1, &[size]);
     let (rows, state) = checked_page(&store, &Query::new("chat"), &everything(), None).unwrap();
     assert_eq!(state, HistoryState::More);
@@ -106,7 +106,7 @@ fn a_refused_row_keeps_the_page_open() {
 #[test]
 fn refused_rows_skip_nothing_and_repeat_nothing() {
     let size = SEARCH_PAGE_SIZE as u64;
-    // Refus en fin de page, puis une page entière refusée.
+    // Refusal at the end of a page, then an entire refused page.
     let mut refused = vec![size * 3 - 1, size * 3];
     refused.extend(size + 1..=size * 2 + 1);
     let store = index(size * 3, &refused);

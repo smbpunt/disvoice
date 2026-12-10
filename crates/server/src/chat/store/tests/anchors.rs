@@ -1,5 +1,5 @@
-//! Historique ancré (F214) et pages bornées en octets (F32) : mêmes
-//! scénarios en mémoire et en SQLite.
+//! Anchored history (F214) and pages bounded in bytes (F32): same
+//! scenarios in memory and in SQLite.
 
 use disvoice_protocol::{ErrorCode, HistoryAnchor, MAX_FRAME_BYTES, MAX_PAGE_BYTES, ServerMessage};
 
@@ -15,7 +15,7 @@ fn page<S: Store>(
     anchored(store, reading(viewer), channel, anchor).unwrap()
 }
 
-/// Identifiants de la page, du plus ancien au plus récent.
+/// Identifiers of the page, from oldest to newest.
 fn ascending(page: &HistoryPage) -> Vec<MessageId> {
     page.messages
         .iter()
@@ -31,10 +31,10 @@ fn states(page: &HistoryPage) -> (HistoryState, HistoryState) {
 const MORE: HistoryState = HistoryState::More;
 const DONE: HistoryState = HistoryState::Complete;
 
-/// Identifiants (du plus ancien au plus récent) et états d'une page.
+/// Identifiers (from oldest to newest) and states of a page.
 type Seen = (Vec<MessageId>, (HistoryState, HistoryState));
 
-/// 120 messages postés par alice : leurs identifiants, le canal, sa vue.
+/// 120 messages posted by alice: their identifiers, the channel, its view.
 fn hundred_twenty<S: Setup>(store: &mut S) -> (Vec<MessageId>, ChannelId, Viewer) {
     let (alice, _, channel, _) = prepare(store);
     let sent = (0..120)
@@ -57,7 +57,7 @@ fn before_and_after_give_both_sides<S: Setup>(mut store: S) {
     assert_eq!(latest, (sent[70..].to_vec(), (MORE, DONE)));
     assert_eq!(at(before(sent[60])), (sent[10..60].to_vec(), (MORE, MORE)));
     assert_eq!(at(before(sent[30])), (sent[..30].to_vec(), (DONE, MORE)));
-    // `after` rend ceux qui suivent immédiatement, pas les plus récents.
+    // `after` returns those that follow immediately, not the most recent.
     assert_eq!(at(after(sent[9])), (sent[10..60].to_vec(), (MORE, MORE)));
     assert_eq!(at(after(sent[80])), (sent[81..].to_vec(), (MORE, DONE)));
 }
@@ -69,7 +69,7 @@ fn around_keeps_twenty_five_before_and_twenty_four_after<S: Setup>(mut store: S)
         seen(&store, reader, channel, anchor)
     };
     assert_eq!(around(sent[60]), (sent[35..85].to_vec(), (MORE, MORE)));
-    // Près d'un bord, la page se complète de l'autre côté.
+    // Near an edge, the page is completed from the other side.
     assert_eq!(around(sent[3]), (sent[..28].to_vec(), (DONE, MORE)));
     assert_eq!(around(sent[110]), (sent[85..].to_vec(), (MORE, DONE)));
 }
@@ -87,7 +87,7 @@ fn around_needs_a_readable_message_of_the_channel<S: Setup>(mut store: S) {
         (member(alice).viewer, unknown),
         (member(alice).viewer, gone),
         (member(alice).viewer, elsewhere),
-        // Sous le plancher en « depuis l'arrivée ».
+        // Under the floor in "since arrival".
         (newcomer, old),
     ] {
         let found = anchored(
@@ -100,9 +100,9 @@ fn around_needs_a_readable_message_of_the_channel<S: Setup>(mut store: S) {
     }
 }
 
-/// `around` par un membre sur un message d'un canal réservé : même réponse
-/// que pour un message qui n'existe pas, par le canal réservé comme par un
-/// canal public.
+/// `around` by a member on a message of a reserved channel: same answer
+/// as for a message that does not exist, through the reserved channel as through a
+/// public channel.
 fn around_does_not_reveal_a_reserved_message<S: Setup>(mut store: S) {
     let (alice, bob, public, _) = prepare(&mut store);
     let reserved = create_channel(
@@ -128,9 +128,9 @@ fn around_does_not_reveal_a_reserved_message<S: Setup>(mut store: S) {
     assert_eq!(around(reserved, secret), unknown);
 }
 
-/// Sous le plancher d'un canal « depuis l'arrivée », `before` et `after`
-/// rendent la même page que la borne existe ou non : rien ne trahit les
-/// messages d'avant l'arrivée.
+/// Under the floor of a "since arrival" channel, `before` and `after`
+/// return the same page whether the bound exists or not: nothing betrays the
+/// messages from before the arrival.
 fn bounds_under_the_floor_reveal_nothing<S: Setup>(mut store: S) {
     let (alice, _, channel, _) = prepare(&mut store);
     let old: Vec<MessageId> = (0..4)
@@ -152,8 +152,8 @@ fn bounds_under_the_floor_reveal_nothing<S: Setup>(mut store: S) {
     assert_eq!(at(after(existing)), at(after(gone)));
 }
 
-/// `before` et `after` ne sont que des bornes : un message supprimé entre
-/// deux pages ne bloque pas la suite.
+/// `before` and `after` are only bounds: a message deleted between
+/// two pages does not block the rest.
 fn bounds_may_be_deleted<S: Setup>(mut store: S) {
     let (alice, _, channel, _) = prepare(&mut store);
     let sent: Vec<MessageId> = (0..5)
@@ -183,8 +183,8 @@ fn bounds_may_be_deleted<S: Setup>(mut store: S) {
     assert_eq!(states(&before), (DONE, MORE));
 }
 
-/// 50 messages de 2 000 caractères de 4 octets : la page tient dans une
-/// trame, coupée du côté ancien ; `around` garde le message visé.
+/// 50 messages of 2,000 characters of 4 bytes: the page fits in one
+/// frame, cut on the old side; `around` keeps the targeted message.
 fn pages_are_bounded_in_bytes<S: Setup>(mut store: S) {
     let (alice, _, channel, _) = prepare(&mut store);
     let long = "😀".repeat(disvoice_protocol::MAX_MESSAGE_CHARS);
@@ -228,7 +228,7 @@ fn pages_are_bounded_in_bytes<S: Setup>(mut store: S) {
     );
     let ids = ascending(&around);
     assert!(ids.contains(&sent[30]) && frame(&around) <= MAX_PAGE_BYTES);
-    // Coupée des deux côtés, à une place près autour du message visé.
+    // Cut on both sides, one place short around the targeted message.
     let position = ids.iter().position(|id| *id == sent[30]).unwrap();
     assert!(position.abs_diff(ids.len() - 1 - position) <= 1, "{ids:?}");
     assert_eq!(states(&around), (MORE, MORE));

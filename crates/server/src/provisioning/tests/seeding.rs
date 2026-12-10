@@ -1,5 +1,5 @@
-//! Premier démarrage : base initialisée et fichier appliqué ensemble, ou
-//! rien du tout.
+//! First start: database initialized and file applied together, or
+//! nothing at all.
 
 use disvoice_protocol::{CategoryId, CategoryName, ServerName, Timestamp};
 
@@ -25,8 +25,8 @@ fn stamp() -> Stamp {
     }
 }
 
-/// Un changement inapplicable (catégorie inconnue) : la base reste vide,
-/// le démarrage suivant repartira du fichier.
+/// An inapplicable change (unknown category): the database stays empty,
+/// the next start will start over from the file.
 fn failure_leaves_the_base_empty<S: Store>(mut store: S) {
     let changes = [
         Change::AddAdmin(admin()),
@@ -41,8 +41,8 @@ fn failure_leaves_the_base_empty<S: Store>(mut store: S) {
     assert!(!store.is_initialized().unwrap());
 }
 
-/// Sans échec, la base est initialisée et le fichier appliqué ; une
-/// seconde fois, la base déjà initialisée est refusée, sans rien écrire.
+/// Without failure, the database is initialized and the file applied; a
+/// second time, the already initialized database is refused, without writing anything.
 fn success_seeds_and_applies<S: Store>(mut store: S) {
     let changes = [Change::AddAdmin(admin())];
     seed_and_apply(&mut store, &settings(), &network(), &changes, stamp()).unwrap();

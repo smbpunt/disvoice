@@ -1,6 +1,6 @@
-//! Opérations des réactions sur le stockage, à exécuter d'un bloc dans le
-//! thread de la base. Chaque écriture vérifie le droit, l'existence et la
-//! limite dans la même transaction que l'écriture (F209).
+//! Reaction operations on the storage, to be run in one go on the
+//! database thread. Each write checks the right, the existence and the
+//! limit in the same transaction as the write (F209).
 
 use disvoice_protocol::{
     ChannelId, Emoji, MAX_REACTORS, MessageId, ReactionChange, ReactionCount, Reactor,
@@ -12,12 +12,12 @@ use crate::provisioning::Atomic;
 use crate::rights::{Action, authorize};
 use crate::storage::StoreError;
 
-/// Lecture des réactions.
+/// Reading of reactions.
 pub(crate) trait ReactionReader {
-    /// Réactions du message, de la plus ancienne à la plus récente.
+    /// Reactions of the message, from oldest to newest.
     fn reactions_of(&self, message: MessageId) -> Result<Vec<Reaction>, StoreError>;
-    /// Les `limit` premiers à avoir mis `emoji` sur ce message, du premier
-    /// au dernier, avec leur pseudo courant (F208).
+    /// The first `limit` to have put `emoji` on this message, from first
+    /// to last, with their current nickname (F208).
     fn reactors(
         &self,
         message: MessageId,
@@ -26,38 +26,38 @@ pub(crate) trait ReactionReader {
     ) -> Result<Vec<Reactor>, StoreError>;
 }
 
-/// Écriture des réactions.
+/// Writing of reactions.
 pub(crate) trait ReactionWriter {
-    /// Ajoute la réaction après les autres ; `false` si elle existait.
+    /// Adds the reaction after the others; `false` if it existed.
     fn insert_reaction(
         &mut self,
         message: MessageId,
         reaction: Reaction,
     ) -> Result<bool, StoreError>;
-    /// Retire la réaction ; `false` si elle n'existait pas.
+    /// Removes the reaction; `false` if it did not exist.
     fn delete_reaction(
         &mut self,
         message: MessageId,
         reaction: Reaction,
     ) -> Result<bool, StoreError>;
-    /// Retire `emoji` du message pour tous ; `false` si personne ne l'avait.
+    /// Removes `emoji` from the message for everyone; `false` if nobody had it.
     fn clear_reaction(&mut self, message: MessageId, emoji: Emoji) -> Result<bool, StoreError>;
 }
 
-/// Réaction ajoutée ou retirée, à diffuser (`reaction_changed`).
+/// Reaction added or removed, to broadcast (`reaction_changed`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Changed {
-    /// Canal du message.
+    /// Channel of the message.
     pub(crate) channel: ChannelId,
-    /// Ajout ou retrait.
+    /// Addition or removal.
     pub(crate) change: ReactionChange,
-    /// Nouveau nombre de personnes sous l'emoji ; 0 : la pastille disparaît.
+    /// New number of people under the emoji; 0: the badge disappears.
     pub(crate) count: ReactionCount,
 }
 
-/// Ajoute la réaction de `requester` (F207). Déjà mise : `None`, sans
-/// effet. Un emoji que le message ne porte pas encore est refusé s'il en
-/// porte déjà 5 (F209).
+/// Adds the reaction of `requester` (F207). Already set: `None`, no
+/// effect. An emoji the message does not carry yet is refused if it
+/// already carries 5 (F209).
 pub(crate) fn add<S>(
     store: &mut S,
     requester: Requester,
@@ -85,7 +85,7 @@ where
     })
 }
 
-/// Retire la réaction de `requester` (F207). Absente : `None`, sans effet.
+/// Removes the reaction of `requester` (F207). Absent: `None`, no effect.
 pub(crate) fn remove<S>(
     store: &mut S,
     requester: Requester,
@@ -123,8 +123,8 @@ fn changed<S: ReactionReader>(
     }))
 }
 
-/// Retire `emoji` du message pour tous (F210), réservé aux admins. Rend le
-/// canal du message, ou `None` si personne ne l'avait mis.
+/// Removes `emoji` from the message for everyone (F210), reserved to admins. Returns the
+/// channel of the message, or `None` if nobody had put it.
 pub(crate) fn clear<S>(
     store: &mut S,
     requester: Requester,
@@ -141,8 +141,8 @@ where
     })
 }
 
-/// Les 50 premiers à avoir mis `emoji` sur le message, et leur nombre
-/// total (F208) ; emoji absent : liste vide et 0.
+/// The first 50 to have put `emoji` on the message, and their total
+/// number (F208); absent emoji: empty list and 0.
 pub(crate) fn reactors<S>(
     store: &S,
     requester: Requester,

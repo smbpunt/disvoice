@@ -1,11 +1,11 @@
-//! Adresse audio annoncée aux clients dans le candidat ICE du serveur.
+//! Audio address announced to clients in the server's ICE candidate.
 //!
-//! Une IP configurée est annoncée telle quelle. Un nom d'hôte (DNS
-//! dynamique d'une box, par exemple) est résolu au démarrage puis à
-//! intervalle régulier : le serveur suit les changements d'IP sans
-//! redémarrer, et garde la dernière adresse connue quand le DNS ne répond
-//! pas. Le choix parmi les adresses résolues est une fonction pure
-//! (`choose`), la résolution passe par le trait [`Resolve`].
+//! A configured IP is announced as is. A host name (a router's dynamic
+//! DNS, for example) is resolved at startup then at
+//! regular intervals: the server follows IP changes without
+//! restarting, and keeps the last known address when the DNS does not answer.
+//! The choice among the resolved addresses is a pure function
+//! (`choose`), resolution goes through the [`Resolve`] trait.
 
 mod choose;
 mod refresh;
@@ -19,19 +19,19 @@ use crate::config::{PublicAudioAddress, PublicHost};
 
 pub(crate) use resolver::{Resolve, SystemResolver};
 
-/// Adresse annoncée courante ; `None` tant qu'aucune n'est connue, le
-/// candidat retombe alors sur l'adresse d'écoute.
+/// Current announced address; `None` as long as none is known, the
+/// candidate then falls back to the listening address.
 pub(crate) type Announced = watch::Receiver<Option<SocketAddr>>;
 
-/// Adresse annoncée qui ne change jamais.
+/// Announced address that never changes.
 pub(crate) fn fixed(address: Option<SocketAddr>) -> Announced {
     watch::channel(address).1
 }
 
-/// Adresse annoncée pour l'adresse publique configurée, le port UDP
-/// écoutant sur `local`. Un nom d'hôte est résolu une première fois avant
-/// de rendre la main, puis rafraîchi par une tâche de fond qui s'arrête
-/// quand plus personne ne lit l'adresse.
+/// Address announced for the configured public address, the UDP port
+/// listening on `local`. A host name is resolved a first time before
+/// returning control, then refreshed by a background task that stops
+/// when nobody reads the address anymore.
 pub(crate) async fn start<R: Resolve>(
     public: Option<&PublicAudioAddress>,
     local: SocketAddr,
@@ -44,7 +44,7 @@ pub(crate) async fn start<R: Resolve>(
     match public.host() {
         PublicHost::Ip(ip) => {
             let address = SocketAddr::new(*ip, port);
-            tracing::info!("adresse audio annoncée {address}");
+            tracing::info!("audio address announced {address}");
             fixed(Some(address))
         }
         PublicHost::Name(name) => {

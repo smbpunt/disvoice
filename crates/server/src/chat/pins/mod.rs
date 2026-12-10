@@ -1,6 +1,6 @@
-//! Messages épinglés (F217 à F219) : épingler et désépingler (admins), et
-//! liste des épinglés d'un canal. Les changements sont diffusés aux seules
-//! sessions qui peuvent lire le message (portée `Scope::Message`).
+//! Pinned messages (F217 to F219): pin and unpin (admins), and
+//! list of the pinned messages of a channel. Changes are broadcast only to the
+//! sessions that can read the message (scope `Scope::Message`).
 
 pub(crate) mod store;
 
@@ -12,7 +12,7 @@ use super::{broadcast_if_changed, current_requester, run, send_to_caller, viewer
 use crate::net::Context;
 use crate::net::dispatch::Caller;
 
-/// `pin_message` : épingle puis diffuse `message_pinned` (F217, F219).
+/// `pin_message`: pins then broadcasts `message_pinned` (F217, F219).
 pub(crate) async fn pin_message(
     context: &Context,
     caller: Caller,
@@ -29,7 +29,7 @@ pub(crate) async fn pin_message(
     .await
 }
 
-/// `unpin_message` : désépingle puis diffuse `message_unpinned` (F217).
+/// `unpin_message`: unpins then broadcasts `message_unpinned` (F217).
 pub(crate) async fn unpin_message(
     context: &Context,
     caller: Caller,
@@ -46,7 +46,7 @@ pub(crate) async fn unpin_message(
     .await
 }
 
-/// `fetch_pins` : envoie la page (`pins`) au seul demandeur (F218).
+/// `fetch_pins`: sends the page (`pins`) to the requester alone (F218).
 pub(crate) async fn fetch_pins(
     context: &Context,
     caller: Caller,

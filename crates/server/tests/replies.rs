@@ -1,13 +1,13 @@
-//! Réponses contre un vrai serveur (F211 à F215) : message visé refusé,
-//! message cité choisi pour chaque lecteur en direct et à l'historique,
-//! réponse modifiée, message cité supprimé, et compteur `replies`.
+//! Replies against a real server (F211 to F215): targeted message refused,
+//! quoted message chosen for each reader live and in the history,
+//! edited reply, deleted quoted message, and `replies` counter.
 //!
-//! Limite connue, non testée ici : un `delete_message` du message cité
-//! traité entre la lecture d'une réponse en base et sa diffusion peut faire
-//! arriver `message_deleted` avant un `message_created` (ou
-//! `message_edited`) qui porte encore le texte cité. Seuls des lecteurs qui
-//! pouvaient lire le message cité le reçoivent, et le texte disparaît au
-//! rechargement (voir les limites connues de la V1.5 dans `PROTOCOL.md`).
+//! Known limit, not tested here: a `delete_message` of the quoted message
+//! handled between the read of a reply in the database and its broadcast can make
+//! `message_deleted` arrive before a `message_created` (or
+//! `message_edited`) that still carries the quoted text. Only readers who
+//! could read the quoted message receive it, and the text disappears on
+//! reload (see the known limits of V1.5 in `PROTOCOL.md`).
 
 mod common;
 mod policy_common;
@@ -32,7 +32,7 @@ fn reply_request(channel_id: ChannelId, text: &str, target: MessageId) -> Client
     }
 }
 
-/// Répond à `target` et rend la réponse telle que l'auteur la reçoit.
+/// Replies to `target` and returns the reply as the author receives it.
 async fn reply(
     connection: &mut Connection,
     channel: ChannelId,
@@ -46,7 +46,7 @@ async fn reply(
     created(connection, text).await
 }
 
-/// `message_created` de ce texte, reçu par cette session.
+/// `message_created` of this text, received by this session.
 async fn created(connection: &mut Connection, text: &str) -> ChatMessage {
     let wanted = |message: &ServerMessage| {
         matches!(message, ServerMessage::MessageCreated { message }
@@ -58,7 +58,7 @@ async fn created(connection: &mut Connection, text: &str) -> ChatMessage {
     }
 }
 
-/// `message_edited` de ce message, reçu par cette session.
+/// `message_edited` of this message, received by this session.
 async fn edited(connection: &mut Connection, id: MessageId) -> ChatMessage {
     let wanted = |message: &ServerMessage| matches!(message, ServerMessage::MessageEdited { message } if message.id == id);
     match collect_until(connection, wanted).await.pop() {
@@ -67,7 +67,7 @@ async fn edited(connection: &mut Connection, id: MessageId) -> ChatMessage {
     }
 }
 
-/// Message cité disponible.
+/// Available quoted message.
 fn quoting(message: &ChatMessage) -> Option<Reply> {
     Some(Reply::Available {
         message_id: message.id,
@@ -77,18 +77,18 @@ fn quoting(message: &ChatMessage) -> Option<Reply> {
     })
 }
 
-/// Message cité de la réponse `id`, rechargé par l'historique.
+/// Quoted message of reply `id`, reloaded from the history.
 async fn reloaded(connection: &mut Connection, channel: ChannelId, id: MessageId) -> Option<Reply> {
     let page = connection.fetch_history(channel, None).await.unwrap();
     page.messages
         .into_iter()
         .find(|message| message.id == id)
-        .expect("réponse dans la page")
+        .expect("reply in the page")
         .reply
 }
 
-/// Non-lus d'un canal annoncés à la connexion : (messages, `@pseudo`,
-/// `@tous`, réponses).
+/// Unread counts of a channel announced at connection: (messages, `@nickname`,
+/// `@tous`, replies).
 fn unread_of(connection: &Connection, channel: ChannelId) -> (u64, u64, u64, u64) {
     connection
         .welcome()
@@ -108,8 +108,8 @@ fn unread_of(connection: &Connection, channel: ChannelId) -> (u64, u64, u64, u64
         )
 }
 
-/// F211 : un message d'un autre canal, supprimé, inconnu ou sous le
-/// plancher de l'auteur de la réponse : `not_found`, et rien n'est envoyé.
+/// F211: a message of another channel, deleted, unknown or under the
+/// floor of the author of the reply: `not_found`, and nothing is sent.
 #[tokio::test]
 async fn unreadable_targets_are_not_found() {
     let data = tempfile::tempdir().unwrap();
@@ -135,16 +135,16 @@ async fn unreadable_targets_are_not_found() {
         };
         assert!(!received.iter().any(sent), "{received:?}");
     }
-    // Alice, arrivée avant, peut répondre à ce message, et à elle-même.
+    // Alice, who arrived before, can reply to this message, and to herself.
     let own = reply(&mut alice, general, "je précise", before_bob.id).await;
     assert_eq!(own.reply, quoting(&before_bob));
     server.shutdown().await;
 }
 
-/// F212, F213, F55 : carol répond à un message antérieur à l'arrivée de
-/// bob ; alice reçoit le texte cité, bob `unavailable`, en direct comme à
-/// l'historique, et de même quand la réponse est modifiée. Une fois le
-/// message cité supprimé, il est `unavailable` pour tous au rechargement.
+/// F212, F213, F55: carol replies to a message predating the arrival of
+/// bob; alice receives the quoted text, bob `unavailable`, live as in
+/// the history, and likewise when the reply is edited. Once the
+/// quoted message is deleted, it is `unavailable` for everyone on reload.
 #[tokio::test]
 async fn each_reader_gets_the_quote_he_may_read() {
     let data = tempfile::tempdir().unwrap();
@@ -173,7 +173,7 @@ async fn each_reader_gets_the_quote_he_may_read() {
         quoting(&question)
     );
 
-    // Réponse modifiée : même message cité, même choix par lecteur.
+    // Edited reply: same quoted message, same choice per reader.
     carol
         .edit_message(answer.id, body("réponse modifiée"))
         .await
@@ -188,7 +188,7 @@ async fn each_reader_gets_the_quote_he_may_read() {
         Some(Reply::Unavailable)
     );
 
-    // Message cité modifié : la réponse rechargée suit son nouveau texte.
+    // Edited quoted message: the reloaded reply follows its new text.
     alice
         .edit_message(question.id, body("question corrigée"))
         .await
@@ -209,18 +209,18 @@ async fn each_reader_gets_the_quote_he_may_read() {
     server.shutdown().await;
 }
 
-/// Reconnecte `client` sous ce pseudo : son accueil porte les non-lus
-/// recalculés par le serveur.
+/// Reconnects `client` under this nickname: its welcome carries the unread counts
+/// recomputed by the server.
 async fn reconnect(client: &Client, server: std::net::SocketAddr, nickname: &str) -> Connection {
     client.connect(server, nickname, None).await.unwrap()
 }
 
-/// F215 : l'auteur du message cité, hors ligne, retrouve la réponse dans
-/// `replies` ; une réponse qui le mentionne (`@pseudo` ou `@tous`) ne
-/// compte qu'une fois, comme mention ; une réponse modifiée pour le
-/// mentionner passe de `replies` à `mentions` ; ni une réponse à un autre,
-/// ni sa propre réponse, postée après son dernier message lu ; plus rien
-/// une fois le message cité supprimé.
+/// F215: the author of the quoted message, offline, finds the reply in
+/// `replies`; a reply that mentions them (`@nickname` or `@tous`) counts
+/// only once, as a mention; a reply edited to
+/// mention them goes from `replies` to `mentions`; neither a reply to another,
+/// nor their own reply, posted after their last read message; nothing more
+/// once the quoted message is deleted.
 #[tokio::test]
 async fn replies_are_counted_for_the_quoted_author_offline() {
     let data = tempfile::tempdir().unwrap();
@@ -235,7 +235,7 @@ async fn replies_are_counted_for_the_quoted_author_offline() {
     let question = post(&mut alice, general, "question").await;
     let from_bob = post(&mut bob, general, "de bob").await;
     alice.mark_read(general, from_bob.id).await.unwrap();
-    // Après son dernier message lu : seule sa qualité d'auteur l'exclut.
+    // After their last read message: only their quality of author excludes it.
     let own = reply(&mut alice, general, "je me réponds", question.id).await;
     alice.close().await.unwrap();
 
@@ -244,7 +244,7 @@ async fn replies_are_counted_for_the_quoted_author_offline() {
     reply(&mut chief, general, "@tous on en parle", question.id).await;
     let to_edit = reply(&mut bob, general, "à modifier", question.id).await;
     bob.mark_read(general, to_edit.id).await.unwrap();
-    // Bob se répond après son dernier message lu.
+    // Bob replies to himself after his last read message.
     reply(&mut bob, general, "à moi-même", from_bob.id).await;
     reply(&mut bob, general, "à elle-même", own.id).await;
     let alice = reconnect(&alice_client, address, "alice").await;
@@ -260,7 +260,11 @@ async fn replies_are_counted_for_the_quoted_author_offline() {
     reply(&mut alice, general, "pour bob", from_bob.id).await;
     bob.close().await.unwrap();
     let bob = reconnect(&bob_client, address, "bob").await;
-    assert_eq!(unread_of(&bob, general), (1, 0, 0, 1), "pas « à moi-même »");
+    assert_eq!(
+        unread_of(&bob, general),
+        (1, 0, 0, 1),
+        "not the reply to oneself"
+    );
 
     alice.delete_message(question.id).await.unwrap();
     alice.close().await.unwrap();
@@ -269,8 +273,8 @@ async fn replies_are_counted_for_the_quoted_author_offline() {
     server.shutdown().await;
 }
 
-/// F215, F116 : un admin rétrogradé ne lit plus le canal réservé où l'on a
-/// répondu à son message : la réponse ne compte plus pour lui.
+/// F215, F116: a demoted admin no longer reads the reserved channel where
+/// their message was replied to: the reply no longer counts for them.
 #[tokio::test]
 async fn replies_skip_an_author_who_can_no_longer_read_the_channel() {
     let data = tempfile::tempdir().unwrap();

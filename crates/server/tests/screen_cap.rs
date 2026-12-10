@@ -1,7 +1,7 @@
-//! Plafond de débit d'un partage d'écran, de bout en bout sur un vrai
-//! serveur (F125) : le surplus est ignoré, les spectateurs reprennent sur
-//! une image clé après chaque image ignorée, et un plafond changé par la
-//! configuration s'applique à chaud.
+//! Bitrate cap of a screen share, end to end on a real
+//! server (F125): the surplus is ignored, viewers resume on
+//! a key frame after each ignored frame, and a cap changed by the
+//! configuration applies live.
 
 mod common;
 mod screen_common;
@@ -15,11 +15,11 @@ use disvoice_protocol::{ConfigText, DeletionPolicy};
 use screen_common::{MEDIA_WAIT, ScreenClient, assert_resumes_on_keyframes, seated, share, watch};
 use voice_common::{Member, start_with_admin, start_with_settings};
 
-/// Octets par seconde au plafond minimal (1 000 kbit/s).
+/// Bytes per second at the minimal cap (1,000 kbit/s).
 const MIN_CAP_BYTES: f64 = 125_000.0;
 
-/// Octets reçus par le spectateur et envoyés par le partageur pendant
-/// `duration`, mesurés à partir de maintenant.
+/// Bytes received by the viewer and sent by the sharer during
+/// `duration`, measured from now.
 async fn measure(sharer: &ScreenClient, viewer: &ScreenClient, duration: Duration) -> (f64, f64) {
     let from = Instant::now();
     tokio::time::sleep(duration).await;
@@ -29,9 +29,9 @@ async fn measure(sharer: &ScreenClient, viewer: &ScreenClient, duration: Duratio
     (received as f64, sent as f64)
 }
 
-/// F125 : ce qu'un partageur envoie au-delà du plafond du serveur est
-/// ignoré, et le spectateur reprend toujours sur une image clé après une
-/// image ignorée (jamais un flux troué qu'il ne pourrait pas décoder).
+/// F125: what a sharer sends beyond the server cap is
+/// ignored, and the viewer always resumes on a key frame after an
+/// ignored frame (never a holey flow that it could not decode).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn bitrate_above_the_cap_is_ignored() {
     let server = start_with_settings("share_max_bitrate_kbps = 1000").await;
@@ -47,24 +47,21 @@ async fn bitrate_above_the_cap_is_ignored() {
     let seconds = 4.0;
     let (received, sent) = measure(&sharer, &viewer, Duration::from_secs(4)).await;
     let cap = MIN_CAP_BYTES * seconds;
-    // Au plus le plafond, plus une seconde de rafale.
-    assert!(received <= cap + MIN_CAP_BYTES, "reçu {received} octets");
-    assert!(sent > 3.0 * cap, "envoyé {sent} octets");
-    assert!(received > 0.0, "le relais continue sous le plafond");
+    // At most the cap, plus one second of burst.
+    assert!(received <= cap + MIN_CAP_BYTES, "received {received} bytes");
+    assert!(sent > 3.0 * cap, "sent {sent} bytes");
+    assert!(received > 0.0, "the relay keeps going under the cap");
 
     let frames = viewer.snapshot().frames;
     assert!(frames[0].keyframe, "{:?}", frames[0]);
     let gaps = assert_resumes_on_keyframes(&frames);
-    assert!(
-        gaps >= 2,
-        "des images ont dû être ignorées : {gaps} trou(s)"
-    );
+    assert!(gaps >= 2, "frames must have been ignored: {gaps} gap(s)");
     assert!(sharer.snapshot().keyframe_requests >= 2);
     viewer.stop().await;
     sharer.stop().await;
 }
 
-/// Porte le plafond de débit d'un partage à `kbps` par `apply_config`.
+/// Sets the bitrate cap of a share to `kbps` through `apply_config`.
 async fn set_cap(chief: &mut Connection, kbps: u32) {
     let config = chief.get_config().await.unwrap();
     let setting = format!("share_max_bitrate_kbps = {kbps}");
@@ -97,8 +94,8 @@ async fn set_cap(chief: &mut Connection, kbps: u32) {
         .unwrap();
 }
 
-/// F125 : un plafond changé par la configuration s'applique à chaud au
-/// partage en cours.
+/// F125: a cap changed by the configuration applies live to the
+/// share in progress.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_cap_changed_by_the_configuration_applies_live() {
     let admin = Client::new();
@@ -113,18 +110,21 @@ async fn a_cap_changed_by_the_configuration_applies_live() {
             .wait_until(MEDIA_WAIT, |s| s.frames.len() >= 10)
             .await
     );
-    // Sous le plafond par défaut (8 000 kbit/s), tout passe.
+    // Under the default cap (8,000 kbit/s), everything passes.
     let (received, sent) = measure(&sharer, &viewer, Duration::from_secs(2)).await;
-    assert!(received >= 0.8 * sent, "reçu {received} sur {sent} octets");
+    assert!(
+        received >= 0.8 * sent,
+        "received {received} of {sent} bytes"
+    );
 
     set_cap(&mut chief.connection, 1000).await;
     tokio::time::sleep(Duration::from_millis(300)).await;
     let seconds = 4.0;
     let (received, sent) = measure(&sharer, &viewer, Duration::from_secs(4)).await;
     let cap = MIN_CAP_BYTES * seconds;
-    assert!(received <= cap + MIN_CAP_BYTES, "reçu {received} octets");
-    assert!(sent > 3.0 * cap, "envoyé {sent} octets");
-    assert!(received > 0.0, "le relais continue sous le nouveau plafond");
+    assert!(received <= cap + MIN_CAP_BYTES, "received {received} bytes");
+    assert!(sent > 3.0 * cap, "sent {sent} bytes");
+    assert!(received > 0.0, "the relay keeps going under the new cap");
     assert_resumes_on_keyframes(&viewer.snapshot().frames);
     viewer.stop().await;
     sharer.stop().await;

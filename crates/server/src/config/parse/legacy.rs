@@ -1,7 +1,7 @@
-//! Lecture d'un fichier à l'ancien format (V1, sans `config_version`),
-//! limitée à ce qui survit au passage au fichier miroir : le réseau et les
-//! admins. Il n'est jamais appliqué tel quel (« absent = supprimé »
-//! effacerait les canaux créés depuis les clients).
+//! Reading of an old-format file (V1, without `config_version`),
+//! limited to what survives the move to the mirror file: the network and the
+//! admins. It is never applied as is ("absent = deleted"
+//! would erase the channels created from the clients).
 
 use disvoice_protocol::PublicKey;
 
@@ -10,7 +10,7 @@ use super::super::vocabulary as word;
 use super::fields::{Fields, convert};
 use super::{ParseError, network, toml_of};
 
-/// Champs admis à la racine d'un fichier V1.
+/// Fields allowed at the root of a V1 file.
 const LEGACY_ROOT_KEYS: &[&str] = &[
     word::NAME,
     word::PASSWORD,
@@ -22,16 +22,16 @@ const LEGACY_ROOT_KEYS: &[&str] = &[
     word::CATEGORIES,
 ];
 
-/// Ce qu'un fichier V1 transmet au miroir neuf.
+/// What a V1 file passes on to the new mirror.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct LegacyFile {
-    /// Adresse et ports d'écoute.
+    /// Listening address and ports.
     pub(crate) network: NetworkConfig,
-    /// Clés publiques des admins.
+    /// Public keys of the admins.
     pub(crate) admins: Vec<PublicKey>,
 }
 
-/// Réseau et admins d'un fichier V1.
+/// Network and admins of a V1 file.
 pub(crate) fn legacy(text: &str) -> Result<LegacyFile, ParseError> {
     let toml = toml_of(text)?;
     let root = Fields::new(text, toml.as_table(), LEGACY_ROOT_KEYS)?;
@@ -60,6 +60,6 @@ mod tests {
         assert_eq!(file.network.websocket_port, 9000);
         assert_eq!(file.network.audio_port, 9001);
         assert_eq!(file.admins, [PublicKey::from_hex(&key).unwrap()]);
-        assert!(legacy("name = \"x\"\n").is_err(), "réseau obligatoire");
+        assert!(legacy("name = \"x\"\n").is_err(), "network required");
     }
 }

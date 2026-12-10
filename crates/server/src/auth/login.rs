@@ -1,44 +1,44 @@
-//! Connexion d'une identité : pseudo unique (F04), bannissement par clé
-//! (F41), création de l'utilisateur à sa première visite et rôle, lu dans
-//! la liste des clés admins (F76).
+//! Login of an identity: unique nickname (F04), ban by key
+//! (F41), creation of the user at their first visit and role, read from
+//! the list of admin keys (F76).
 
 use disvoice_protocol::{BanExpiry, Nickname, NicknameKey, PublicKey, Role, Timestamp, UserId};
 
 use crate::rights::HistoryFloor;
 use crate::storage::StoreError;
 
-/// Utilisateur tel que stocké.
+/// User as stored.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct UserRecord {
-    /// Identifiant.
+    /// Identifier.
     pub(crate) id: UserId,
-    /// Clé publique de l'identité.
+    /// Public key of the identity.
     pub(crate) public_key: PublicKey,
-    /// Dernier pseudo utilisé.
+    /// Last nickname used.
     pub(crate) nickname: Nickname,
-    /// Dernier message existant à sa création (F54, F56).
+    /// Last existing message at their creation (F54, F56).
     pub(crate) history_floor: HistoryFloor,
 }
 
-/// Recherche d'utilisateurs.
+/// User lookup.
 pub(crate) trait UserLookup {
-    /// Utilisateur de cette identité.
+    /// User of this identity.
     fn user_by_key(&self, key: &PublicKey) -> Result<Option<UserRecord>, StoreError>;
-    /// Utilisateur qui porte ce pseudo (sans tenir compte de la casse).
+    /// User who carries this nickname (case-insensitive).
     fn user_by_nickname(&self, key: &NicknameKey) -> Result<Option<UserRecord>, StoreError>;
 }
 
-/// Écriture des utilisateurs.
+/// Writing of users.
 pub(crate) trait UserWriter {
-    /// Crée l'utilisateur d'une nouvelle identité, avec pour plancher
-    /// d'historique le dernier message existant.
+    /// Creates the user of a new identity, with the last existing message
+    /// as history floor.
     fn create_user(
         &mut self,
         key: &PublicKey,
         nickname: &Nickname,
         now: Timestamp,
     ) -> Result<UserRecord, StoreError>;
-    /// Note une connexion : pseudo courant et date de passage.
+    /// Notes a connection: current nickname and date of visit.
     fn record_login(
         &mut self,
         user: UserId,
@@ -47,66 +47,66 @@ pub(crate) trait UserWriter {
     ) -> Result<(), StoreError>;
 }
 
-/// Lecture des bannissements, par clé publique : une identité jamais vue
-/// peut être bannie.
+/// Reading of bans, by public key: an identity never seen
+/// can be banned.
 pub(crate) trait BanLookup {
-    /// Bannissement enregistré pour cette identité, actif ou expiré.
+    /// Ban recorded for this identity, active or expired.
     fn ban_of(&self, key: &PublicKey) -> Result<Option<BanExpiry>, StoreError>;
 }
 
-/// Lecture du rôle, qui vient de la liste des clés admins : une clé peut y
-/// figurer avant la première connexion de son identité.
+/// Reading of the role, which comes from the list of admin keys: a key can
+/// appear there before the first login of its identity.
 pub(crate) trait RoleLookup {
-    /// Rôle de cette identité.
+    /// Role of this identity.
     fn role_of_key(&self, key: &PublicKey) -> Result<Role, StoreError>;
 }
 
-/// Demande de connexion, signature et mot de passe déjà vérifiés.
+/// Login request, signature and password already verified.
 #[derive(Debug, Clone)]
 pub(crate) struct LoginRequest {
-    /// Identité authentifiée.
+    /// Authenticated identity.
     pub(crate) public_key: PublicKey,
-    /// Pseudo demandé.
+    /// Requested nickname.
     pub(crate) nickname: Nickname,
-    /// Heure de la demande.
+    /// Time of the request.
     pub(crate) now: Timestamp,
 }
 
-/// Utilisateur connecté.
+/// Connected user.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct LoggedIn {
-    /// Identifiant.
+    /// Identifier.
     pub(crate) user_id: UserId,
-    /// Pseudo de la session.
+    /// Nickname of the session.
     pub(crate) nickname: Nickname,
-    /// Rôle, d'après les clés admins.
+    /// Role, according to the admin keys.
     pub(crate) role: Role,
-    /// Plancher d'historique.
+    /// History floor.
     pub(crate) history_floor: HistoryFloor,
 }
 
-/// Refus de connexion.
+/// Connection refusal.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum LoginError {
-    /// Pseudo déjà lié à une autre identité.
-    #[error("pseudo déjà pris")]
+    /// Nickname already linked to another identity.
+    #[error("nickname already taken")]
     NicknameTaken,
-    /// Identité bannie.
-    #[error("identité bannie")]
+    /// Banned identity.
+    #[error("identity banned")]
     Banned(BanExpiry),
-    /// Erreur de stockage.
+    /// Storage error.
     #[error(transparent)]
     Store(#[from] StoreError),
 }
 
-/// Le pseudo est-il disponible pour cette identité ? (F04)
+/// Is the nickname available for this identity? (F04)
 pub(crate) fn nickname_available(owner: Option<&PublicKey>, requester: &PublicKey) -> bool {
     owner.is_none_or(|owner| owner == requester)
 }
 
-/// Connecte une identité : vérifie pseudo et bannissement (par clé, même
-/// pour une identité jamais vue), crée ou met à jour l'utilisateur, lit son
-/// rôle. À exécuter d'un bloc dans le thread de la base.
+/// Logs in an identity: checks nickname and ban (by key, even
+/// for an identity never seen), creates or updates the user, reads their
+/// role. To be run in one go on the database thread.
 pub(crate) fn login<S>(store: &mut S, request: &LoginRequest) -> Result<LoggedIn, LoginError>
 where
     S: UserLookup + UserWriter + BanLookup + RoleLookup,
@@ -194,8 +194,8 @@ mod tests {
         assert!(login(&mut store, &later).is_ok());
     }
 
-    /// Une identité bannie avant sa première connexion est refusée, sans
-    /// qu'un utilisateur soit créé pour elle.
+    /// An identity banned before its first login is refused, without
+    /// a user being created for it.
     #[test]
     fn never_seen_key_can_be_banned() {
         let mut store = MemoryStore::default();
@@ -206,8 +206,8 @@ mod tests {
         assert_eq!(store.user_by_key(&key).unwrap(), None);
     }
 
-    /// Le rôle vient des clés admins, y compris pour une clé déclarée avant
-    /// la première connexion de son identité.
+    /// The role comes from the admin keys, including for a key declared before
+    /// the first login of its identity.
     #[test]
     fn role_comes_from_admin_keys() {
         let mut store = MemoryStore::default();

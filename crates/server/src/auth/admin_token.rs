@@ -1,30 +1,30 @@
-//! Jeton admin à usage unique du premier démarrage (F42).
+//! One-time admin token of the first start (F42).
 
 use disvoice_protocol::{AdminToken, Timestamp, UserId};
 
 use crate::storage::StoreError;
 
-/// Accès au jeton admin en attente.
+/// Access to the pending admin token.
 pub(crate) trait AdminTokenStore {
-    /// Jeton encore valide, s'il en reste un.
+    /// Token still valid, if one remains.
     fn pending_admin_token(&self) -> Result<Option<AdminToken>, StoreError>;
-    /// Invalide le jeton et ajoute la clé de `user` aux admins, d'un seul
-    /// tenant.
+    /// Invalidates the token and adds the key of `user` to the admins, in one
+    /// go.
     fn consume_admin_token(&mut self, user: UserId, now: Timestamp) -> Result<(), StoreError>;
 }
 
-/// Échec de la saisie du jeton.
+/// Failure to enter the token.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum RedeemError {
-    /// Jeton faux, ou déjà utilisé.
-    #[error("jeton admin invalide")]
+    /// Wrong token, or already used.
+    #[error("invalid admin token")]
     Invalid,
-    /// Erreur de stockage.
+    /// Storage error.
     #[error(transparent)]
     Store(#[from] StoreError),
 }
 
-/// Compare deux jetons en temps constant.
+/// Compares two tokens in constant time.
 pub(crate) fn token_matches(pending: Option<&AdminToken>, given: &AdminToken) -> bool {
     pending.is_some_and(|pending| {
         let difference = pending
@@ -36,8 +36,8 @@ pub(crate) fn token_matches(pending: Option<&AdminToken>, given: &AdminToken) ->
     })
 }
 
-/// Le premier qui saisit le bon jeton devient admin ; le jeton est ensuite
-/// invalidé. À exécuter d'un bloc dans le thread de la base.
+/// The first to enter the right token becomes admin; the token is then
+/// invalidated. To be run in one go on the database thread.
 pub(crate) fn redeem<S: AdminTokenStore>(
     store: &mut S,
     user: UserId,

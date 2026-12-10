@@ -1,6 +1,6 @@
-//! Mentions sur un vrai serveur (F112, F114, F116) : mention reçue avec le
-//! message, compteur de mentions d'un absent à sa connexion, recalcul à la
-//! modification, canal réservé, `@tous`, et rien dans le code (F198).
+//! Mentions on a real server (F112, F114, F116): mention received with the
+//! message, mention counter of an absent user at their connection, recomputation on
+//! edit, reserved channel, `@tous`, and nothing in code (F198).
 
 mod common;
 mod policy_common;
@@ -23,8 +23,8 @@ fn users(ids: &[UserId]) -> MentionSet {
     }
 }
 
-/// Non-lus d'un canal annoncés à la connexion : (messages, mentions
-/// `@pseudo`, mentions `@tous`).
+/// Unread counts of a channel announced at connection: (messages, `@nickname`
+/// mentions, `@tous` mentions).
 fn unread_of(connection: &Connection, channel: ChannelId) -> (u64, u64, u64) {
     connection
         .welcome()
@@ -43,8 +43,8 @@ fn unread_of(connection: &Connection, channel: ChannelId) -> (u64, u64, u64) {
         )
 }
 
-/// F112, F116 : la mention arrive avec le message ; un absent la retrouve
-/// à son retour ; une modification la recalcule.
+/// F112, F116: the mention arrives with the message; an absent user finds it
+/// on their return; an edit recomputes it.
 #[tokio::test]
 async fn mentions_reach_their_target_now_or_later_and_follow_edits() {
     let data = tempfile::tempdir().unwrap();
@@ -97,9 +97,9 @@ async fn mentions_reach_their_target_now_or_later_and_follow_edits() {
     assert_eq!(unread_of(&carol, general), (1, 0, 0));
 }
 
-/// F114, F116 : `@tous` d'un admin mentionne chaque lecteur, d'un membre
-/// personne ; un membre n'est pas mentionné dans un canal réservé, qu'il
-/// ne lit pas.
+/// F114, F116: `@tous` from an admin mentions each reader, from a member
+/// nobody; a member is not mentioned in a reserved channel, which they
+/// do not read.
 #[tokio::test]
 async fn everyone_is_for_admins_and_reserved_channels_mention_only_readers() {
     let data = tempfile::tempdir().unwrap();
@@ -127,18 +127,18 @@ async fn everyone_is_for_admins_and_reserved_channels_mention_only_readers() {
 
     bob.close().await.unwrap();
     let bob = bob_client.connect(address, "bob", None).await.unwrap();
-    assert_eq!(unread_of(&bob, general), (1, 0, 1), "le @tous du chef");
+    assert_eq!(unread_of(&bob, general), (1, 0, 1), "the chief's @tous");
     assert_eq!(unread_of(&bob, reserved), (0, 0, 0));
 }
 
-/// Un canal mis en forme et un canal en texte brut (F199).
+/// A formatted channel and a plain-text channel (F199).
 const FORMATTED_AND_RAW: &str = "[[channels]]\nname = \"general\"\ntype = \"text\"\n\
                                  [[channels]]\nname = \"brut\"\ntype = \"text\"\n\
                                  formatting = \"disabled\"\n";
 
-/// F198 : `@pseudo` et `@tous` écrits dans du code, en ligne ou en bloc, ne
-/// mentionnent personne, à l'envoi comme à la modification, que le canal
-/// soit mis en forme ou non ; hors du code, ils mentionnent.
+/// F198: `@nickname` and `@tous` written in code, inline or in a block,
+/// mention nobody, on send as on edit, whether the channel
+/// is formatted or not; outside code, they mention.
 #[tokio::test]
 async fn mentions_in_code_mention_nobody_whatever_the_formatting() {
     let data = tempfile::tempdir().unwrap();
@@ -180,7 +180,7 @@ async fn mentions_in_code_mention_nobody_whatever_the_formatting() {
     server.shutdown().await;
 }
 
-/// `message_edited` de ce message, reçu par cette session.
+/// `message_edited` of this message, received by this session.
 async fn edited_message(connection: &mut Connection, id: MessageId) -> ChatMessage {
     let wanted = |message: &ServerMessage| matches!(message, ServerMessage::MessageEdited { message } if message.id == id);
     match collect_until(connection, wanted).await.pop() {

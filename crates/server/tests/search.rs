@@ -1,8 +1,8 @@
-//! Recherche contre un vrai serveur (F220 à F222, F224) : règle de
-//! correspondance (casse, accents, préfixe, plusieurs mots, mot d'un
-//! caractère, signes de mise en forme), « ce canal » et « tout le
-//! serveur », message modifié ou supprimé, canal supprimé, pages de 25
-//! bornées en octets et leur suite, recherche sans mot. Droits et migration : `search_rights.rs`,
+//! Search against a real server (F220 to F222, F224): matching
+//! rule (case, accents, prefix, several words, one-character word,
+//! formatting signs), "this channel" and "whole
+//! server", edited or deleted message, deleted channel, pages of 25
+//! bounded in bytes and their continuation, search without a word. Rights and migration: `search_rights.rs`,
 //! `search_migration.rs`.
 
 mod common;
@@ -23,15 +23,15 @@ use search_common::{SERVER, bodies, channel, first_page, ids, search};
 const MORE: HistoryState = HistoryState::More;
 const DONE: HistoryState = HistoryState::Complete;
 
-/// Textes trouvés par `text` dans tout le serveur.
+/// Texts found by `text` in the whole server.
 async fn found(connection: &mut Connection, text: &str) -> Vec<String> {
     let (messages, _) = first_page(connection, SERVER, text).await;
     bodies(&messages).into_iter().map(str::to_owned).collect()
 }
 
-/// F221 : casse et accents ignorés, début de mot, tous les mots dans
-/// n'importe quel ordre, mots d'un caractère ignorés, signes de mise en
-/// forme ni cherchés ni gênants.
+/// F221: case and accents ignored, word start, all words in
+/// any order, one-character words ignored, formatting signs
+/// neither searched nor bothersome.
 #[tokio::test]
 async fn the_matching_rule_is_that_of_f221() {
     let data = tempfile::tempdir().unwrap();
@@ -60,22 +60,22 @@ async fn the_matching_rule_is_that_of_f221() {
         found(&mut alice, "**EPINGLE**").await,
         ["Un **épinglé** important"]
     );
-    // Début de mot : « chat » ne trouve pas « achat ».
+    // Word start: "chat" does not find "achat".
     assert_eq!(found(&mut alice, "chat").await, ["chat et chien"]);
     assert_eq!(
         found(&mut alice, "CAFÉ réunion").await,
         ["Réunion à 10h, au café"]
     );
     assert_eq!(found(&mut alice, "café chien").await, Vec::<String>::new());
-    // « a » et « x » sont ignorés : reste « chien ».
+    // "a" and "x" are ignored: "chien" remains.
     assert_eq!(found(&mut alice, "a chien x").await, ["chat et chien"]);
     assert_eq!(found(&mut alice, "10h").await, ["Réunion à 10h, au café"]);
     server.shutdown().await;
 }
 
-/// F220 : « ce canal » ne cherche que dans le canal visé, « tout le
-/// serveur » dans tous ceux qu'on lit ; canal inconnu : `not_found`. La
-/// recherche ne diffuse rien.
+/// F220: "this channel" searches only the targeted channel, "whole
+/// server" in all those one reads; unknown channel: `not_found`. The
+/// search broadcasts nothing.
 #[tokio::test]
 async fn channel_and_server_scopes() {
     let data = tempfile::tempdir().unwrap();
@@ -96,15 +96,15 @@ async fn channel_and_server_scopes() {
     let unknown = channel(ChannelId::new(999).unwrap());
     let refused = search(&mut bob, unknown, "bonjour", None).await;
     assert_eq!(refused, Err(ErrorCode::NotFound));
-    // Alice ne reçoit rien des recherches de bob.
+    // Alice receives nothing of bob's searches.
     post(&mut bob, general, "témoin").await;
     let received = collect_until(&mut alice, policy_common::created_text("témoin")).await;
     assert_eq!(received.len(), 1, "{received:?}");
     server.shutdown().await;
 }
 
-/// F224 : un message modifié se trouve par son nouveau texte et plus par
-/// l'ancien ; supprimé, il n'est plus rendu.
+/// F224: an edited message is found by its new text and no longer by
+/// the old one; deleted, it is no longer returned.
 #[tokio::test]
 async fn edited_and_deleted_messages() {
     let data = tempfile::tempdir().unwrap();
@@ -133,8 +133,8 @@ async fn edited_and_deleted_messages() {
     server.shutdown().await;
 }
 
-/// Envoie `count` messages numérotés contenant `word` ; rend leurs
-/// identifiants, du plus ancien au plus récent.
+/// Sends `count` numbered messages containing `word`; returns their
+/// identifiers, from oldest to newest.
 async fn post_many(
     connection: &mut Connection,
     channel: ChannelId,
@@ -148,9 +148,9 @@ async fn post_many(
     sent
 }
 
-/// F222 : pages de 25, du plus récent au plus ancien, la suite par
-/// `before` ; une page coupée en octets garde les plus récents et dit
-/// qu'il en reste.
+/// F222: pages of 25, from newest to oldest, the rest through
+/// `before`; a page cut in bytes keeps the most recent and says
+/// that some remain.
 #[tokio::test]
 async fn results_come_in_pages() {
     let data = tempfile::tempdir().unwrap();
@@ -182,7 +182,7 @@ async fn results_come_in_pages() {
     assert_eq!(states, expected);
     sent.reverse();
     assert_eq!(seen, sent);
-    // 25 messages de 2 000 caractères ne tiennent pas dans une trame.
+    // 25 messages of 2,000 characters do not fit in a frame.
     let long = format!("long {}", "x".repeat(MAX_MESSAGE_CHARS - 5));
     for _ in 0..SEARCH_PAGE_SIZE {
         alice
@@ -196,8 +196,8 @@ async fn results_come_in_pages() {
     server.shutdown().await;
 }
 
-/// `before` n'est qu'une borne : un message supprimé entre deux pages, ou
-/// un identifiant qui n'existe pas encore, ne bloque pas la suite.
+/// `before` is only a bound: a message deleted between two pages, or
+/// an identifier that does not exist yet, does not block the rest.
 #[tokio::test]
 async fn before_is_only_a_bound() {
     let data = tempfile::tempdir().unwrap();
@@ -221,8 +221,8 @@ async fn before_is_only_a_bound() {
     server.shutdown().await;
 }
 
-/// F221 : une recherche sans mot de deux caractères rend une page vide et
-/// complète, pas une erreur ; elle ne marque rien comme lu.
+/// F221: a search without a word of two characters returns an empty and
+/// complete page, not an error; it marks nothing as read.
 #[tokio::test]
 async fn a_query_without_usable_words_gets_an_empty_page() {
     let data = tempfile::tempdir().unwrap();
@@ -246,8 +246,8 @@ async fn a_query_without_usable_words_gets_an_empty_page() {
     server.shutdown().await;
 }
 
-/// F222 : la suite d'une page coupée en octets reprend par `before`, sans
-/// saut ni doublon, jusqu'à `complete`.
+/// F222: the continuation of a page cut in bytes resumes through `before`, without
+/// skip or duplicate, up to `complete`.
 #[tokio::test]
 async fn pages_cut_in_bytes_resume_without_gap() {
     let data = tempfile::tempdir().unwrap();
@@ -261,7 +261,7 @@ async fn pages_cut_in_bytes_resume_without_gap() {
     for n in 0..50 {
         let filler = match n % 3 {
             0 => "court".to_owned(),
-            // Lettres de deux octets : environ 3 000 octets par message.
+            // Two-byte letters: about 3,000 bytes per message.
             _ => "é ".repeat((MAX_MESSAGE_CHARS - 10) / 2),
         };
         let text = format!("long {n} {filler}");
@@ -280,14 +280,14 @@ async fn pages_cut_in_bytes_resume_without_gap() {
             break;
         }
     }
-    assert!(cuts >= 2, "{cuts} pages coupées en octets");
+    assert!(cuts >= 2, "{cuts} pages cut in bytes");
     sent.reverse();
     assert_eq!(seen, sent);
     server.shutdown().await;
 }
 
-/// F224 : les messages d'un canal supprimé ne ressortent plus, et l'index
-/// ne garde aucune de leurs lignes.
+/// F224: the messages of a deleted channel no longer come out, and the index
+/// keeps none of their rows.
 #[tokio::test]
 async fn a_deleted_channel_leaves_no_result() {
     let data = tempfile::tempdir().unwrap();
@@ -318,5 +318,5 @@ async fn a_deleted_channel_leaves_no_result() {
             |row| row.get(0),
         )
         .unwrap();
-    assert_eq!(rows, 1, "lignes d'index restantes");
+    assert_eq!(rows, 1, "index rows remaining");
 }

@@ -1,7 +1,7 @@
-//! Relais vocal de bout en bout, sur un vrai serveur en boucle locale :
-//! trois clients dans un canal s'entendent deux à deux (et pas eux-mêmes),
-//! un client d'un autre canal n'entend rien d'eux, un client hors du vocal
-//! voit la présence (F12) sans recevoir de signalisation WebRTC.
+//! Voice relay end to end, on a real server on loopback:
+//! three clients in a channel hear each other two by two (and not themselves),
+//! a client of another channel hears nothing of them, a client out of voice
+//! sees the presence (F12) without receiving WebRTC signaling.
 
 mod common;
 mod voice_common;
@@ -15,8 +15,8 @@ use std::time::Duration;
 use disvoice_protocol::{ChannelId, ServerMessage, UserId};
 use voice_common::{ENOUGH, Member, RUN_TIMEOUT, Speaker, VoiceServer, converse, start};
 
-/// Fait parler un participant jusqu'à ce que tous soient servis ; rend ce
-/// qu'il a reçu par locuteur.
+/// Makes a participant talk until everyone is served; returns what
+/// they received per speaker.
 async fn speak(
     server: Arc<VoiceServer>,
     nickname: &'static str,
@@ -46,7 +46,7 @@ async fn speak(
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn three_clients_hear_each_other_and_only_each_other() {
     let server = Arc::new(start().await);
-    // Témoin connecté mais hors du vocal.
+    // Witness connected but out of voice.
     let mut watcher = Member::connect(&server, "temoin").await;
     let satisfied = Arc::new(AtomicUsize::new(0));
     let total = 4;
@@ -55,7 +55,7 @@ async fn three_clients_hear_each_other_and_only_each_other() {
         ("alice", lobby, 2),
         ("bob", lobby, 2),
         ("carole", lobby, 2),
-        // Seul dans un autre canal : n'attend personne.
+        // Alone in another channel: waits for nobody.
         ("dave", other, 0),
     ]
     .into_iter()
@@ -84,21 +84,21 @@ async fn three_clients_hear_each_other_and_only_each_other() {
         expected.sort();
         assert_eq!(
             heard, expected,
-            "{user} doit entendre les deux autres, et eux seuls"
+            "{user} must hear the other two, and only them"
         );
         assert!(received.values().all(|count| *count >= ENOUGH));
     }
     let (_, dave_heard) = &results[3];
     assert!(
         dave_heard.is_empty(),
-        "un autre canal n'entend rien : {dave_heard:?}"
+        "another channel hears nothing: {dave_heard:?}"
     );
 
     let everyone: Vec<UserId> = results.iter().map(|(id, _)| *id).collect();
     witness_sees_arrivals_only(&mut watcher, everyone).await;
 }
 
-/// Le témoin, hors du vocal, voit les arrivées sans signalisation WebRTC.
+/// The witness, out of voice, sees the arrivals without WebRTC signaling.
 async fn witness_sees_arrivals_only(watcher: &mut Member, mut everyone: Vec<UserId>) {
     let mut joined = Vec::new();
     while joined.len() < everyone.len() {
@@ -106,7 +106,7 @@ async fn witness_sees_arrivals_only(watcher: &mut Member, mut everyone: Vec<User
             ServerMessage::VoiceJoined { user_id, .. } => joined.push(user_id),
             ServerMessage::SdpOffer { .. }
             | ServerMessage::SdpAnswer { .. }
-            | ServerMessage::VoiceTrack { .. } => panic!("signalisation reçue hors du vocal"),
+            | ServerMessage::VoiceTrack { .. } => panic!("signaling received outside voice"),
             _ => {}
         }
     }
@@ -115,8 +115,8 @@ async fn witness_sees_arrivals_only(watcher: &mut Member, mut everyone: Vec<User
     assert_eq!(joined, everyone);
 }
 
-/// Un départ retire la piste chez les autres (renégociation), et un retour
-/// en ajoute une nouvelle : l'audio reprend.
+/// A departure removes the track for the others (renegotiation), and a return
+/// adds a new one: audio resumes.
 #[tokio::test]
 async fn departure_and_return_are_renegotiated() {
     let server = start().await;
@@ -124,20 +124,16 @@ async fn departure_and_return_are_renegotiated() {
     let mut bob = Speaker::join(&server, "bob", server.lobby).await;
     converse(&mut alice, &mut bob).await;
 
-    // Bob quitte le canal : alice reçoit une offre qui retire sa piste et
-    // n'entend plus rien.
+    // Bob leaves the channel: alice receives an offer that removes their track and
+    // hears nothing anymore.
     bob.leave().await;
-    // Les trames déjà en route au moment du départ sont écoulées d'abord.
+    // The frames already on their way at the time of departure are drained first.
     alice.run_until(Duration::from_millis(300), |_| false).await;
     alice.received.clear();
     alice.run_until(Duration::from_secs(1), |_| false).await;
-    assert!(
-        alice.received.is_empty(),
-        "bob est parti : {:?}",
-        alice.received
-    );
+    assert!(alice.received.is_empty(), "bob left: {:?}", alice.received);
 
-    // Retour de bob avec une nouvelle session : nouvelle piste, l'audio reprend.
+    // Bob's return with a new session: new track, audio resumes.
     bob.rejoin(server.lobby).await;
     converse(&mut alice, &mut bob).await;
 }

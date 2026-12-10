@@ -1,12 +1,12 @@
-//! Migration 0006 sur une base peuplée en version 5 (V1.4 et `0005`, T60).
+//! Migration 0006 on a database populated in version 5 (V1.4 and `0005`, T60).
 
 use rusqlite::Connection;
 
 use super::{migrate, migrate_to};
 
-/// Les messages existants ne sont pas des réponses et ne changent pas ; une
-/// réponse garde l'identifiant du message cité même s'il est supprimé ; un
-/// identifiant nul ou négatif est refusé.
+/// Existing messages are not replies and do not change; a
+/// reply keeps the identifier of the quoted message even if it is deleted; a
+/// null or negative identifier is refused.
 #[test]
 fn migration_0006_on_a_populated_0005_database() {
     let mut connection = Connection::open_in_memory().unwrap();
@@ -57,7 +57,7 @@ fn migration_0006_on_a_populated_0005_database() {
     assert!(connection.execute(insert, [1]).is_ok());
     assert!(connection.execute(insert, [0]).is_err());
     assert!(connection.execute(insert, [-3]).is_err());
-    // Le message cité peut disparaître : la réponse garde son identifiant.
+    // The quoted message may disappear: the reply keeps its identifier.
     connection
         .execute("DELETE FROM messages WHERE id = 1", [])
         .unwrap();

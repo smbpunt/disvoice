@@ -1,6 +1,6 @@
-//! Outils des tests d'historique, de non-lus et de canaux réservés : relevé
-//! de tout ce qu'une session reçoit jusqu'à un message témoin, et recherche
-//! d'une trace d'un canal dans ce relevé.
+//! Tools for the history, unread and reserved channel tests: record
+//! of everything a session receives up to a witness message, and search
+//! for a trace of a channel in this record.
 
 #![allow(dead_code)]
 
@@ -12,12 +12,12 @@ use disvoice_protocol::{
 
 use crate::support::EVENT_TIMEOUT;
 
-/// Texte d'un message.
+/// Text of a message.
 pub fn body(text: &str) -> MessageBody {
     MessageBody::new(text).unwrap()
 }
 
-/// Canal de ce nom dans l'accueil.
+/// Channel of this name in the welcome.
 pub fn channel_named(connection: &Connection, name: &str) -> ChannelId {
     connection
         .welcome()
@@ -25,11 +25,11 @@ pub fn channel_named(connection: &Connection, name: &str) -> ChannelId {
         .channels
         .iter()
         .find(|channel| channel.name.as_str() == name)
-        .unwrap_or_else(|| panic!("canal {name} absent"))
+        .unwrap_or_else(|| panic!("channel {name} missing"))
         .id
 }
 
-/// Envoie un message et rend sa version diffusée (reçue par l'auteur).
+/// Sends a message and returns its broadcast version (received by the author).
 pub async fn post(connection: &mut Connection, channel: ChannelId, text: &str) -> ChatMessage {
     connection.send_message(channel, body(text)).await.unwrap();
     let wanted = |message: &ServerMessage| {
@@ -42,7 +42,7 @@ pub async fn post(connection: &mut Connection, channel: ChannelId, text: &str) -
     }
 }
 
-/// Tous les messages reçus jusqu'au premier qui vérifie `last`, inclus.
+/// All the messages received up to the first that satisfies `last`, included.
 pub async fn collect_until<F>(connection: &mut Connection, last: F) -> Vec<ServerMessage>
 where
     F: Fn(&ServerMessage) -> bool,
@@ -50,7 +50,7 @@ where
     let collecting = async {
         let mut received = Vec::new();
         loop {
-            let message = connection.next_message().await.expect("message du serveur");
+            let message = connection.next_message().await.expect("server message");
             let done = last(&message);
             received.push(message);
             if done {
@@ -60,11 +60,11 @@ where
     };
     tokio::time::timeout(EVENT_TIMEOUT, collecting)
         .await
-        .expect("message témoin attendu dans le délai")
+        .expect("witness message expected within the delay")
 }
 
-/// Envoie une requête brute et attend sa réponse ; rend aussi les autres
-/// messages reçus en attendant, pour les examiner.
+/// Sends a raw request and waits for its response; also returns the other
+/// messages received while waiting, to examine them.
 pub async fn ask(
     connection: &mut Connection,
     request: ClientMessage,
@@ -83,7 +83,7 @@ pub async fn ask(
     }
 }
 
-/// Le message témoin : `message_created` de ce texte.
+/// The witness message: `message_created` of this text.
 pub fn created_text(text: &'static str) -> impl Fn(&ServerMessage) -> bool {
     move |message| {
         matches!(message, ServerMessage::MessageCreated { message }
@@ -91,7 +91,7 @@ pub fn created_text(text: &'static str) -> impl Fn(&ServerMessage) -> bool {
     }
 }
 
-/// L'état complet mentionne-t-il ce canal (canaux, présences, non-lus) ?
+/// Does the full state mention this channel (channels, presences, unread counts)?
 pub fn snapshot_mentions(server: &ServerSnapshot, channel: ChannelId) -> bool {
     server.channels.iter().any(|known| known.id == channel)
         || server
@@ -108,7 +108,7 @@ pub fn snapshot_mentions(server: &ServerSnapshot, channel: ChannelId) -> bool {
             .any(|share| share.channel_id == channel)
 }
 
-/// Ce message du serveur trahit-il l'existence de ce canal ?
+/// Does this server message betray the existence of this channel?
 pub fn mentions(message: &ServerMessage, channel: ChannelId) -> bool {
     match message {
         ServerMessage::MessageCreated { message } | ServerMessage::MessageEdited { message } => {
@@ -137,7 +137,7 @@ pub fn mentions(message: &ServerMessage, channel: ChannelId) -> bool {
         ServerMessage::SearchResults { messages, .. } => {
             messages.iter().any(|message| message.channel_id == channel)
         }
-        // Réponse au seul demandeur, qui nomme le message et non le canal.
+        // Response to the requester alone, which names the message and not the channel.
         ServerMessage::Reactors { .. } => false,
         ServerMessage::Hello { .. }
         | ServerMessage::Ack { .. }
@@ -155,16 +155,16 @@ pub fn mentions(message: &ServerMessage, channel: ChannelId) -> bool {
         | ServerMessage::VoiceTrack { .. }
         | ServerMessage::ServerMuteChanged { .. }
         | ServerMessage::ShareBitrateChanged { .. } => false,
-        // Réponses aux seuls admins qui les demandent : un membre reçoit
-        // `forbidden` (voir `config_requests.rs`).
+        // Responses to the admins alone who request them: a member receives
+        // `forbidden` (see `config_requests.rs`).
         ServerMessage::Config { .. }
         | ServerMessage::ConfigPlan { .. }
         | ServerMessage::ConfigApplied { .. } => false,
     }
 }
 
-/// Ce message concerne-t-il ce message de chat (création, modification,
-/// suppression) ?
+/// Does this message concern this chat message (creation, edit,
+/// deletion)?
 pub fn about_message(message: &ServerMessage, id: MessageId) -> bool {
     let changed = matches!(message,
         ServerMessage::MessageCreated { message } | ServerMessage::MessageEdited { message }

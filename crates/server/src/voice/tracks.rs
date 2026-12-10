@@ -1,22 +1,22 @@
-//! Pistes sortantes d'un participant : une par autre membre du canal, qui
-//! porte sa voix. Logique pure de négociation, sans `Rtc` ni réseau ;
-//! c'est la table de routage « qui → qui » vue depuis un auditeur.
+//! Outgoing tracks of a participant: one per other member of the channel, which
+//! carries their voice. Pure negotiation logic, without `Rtc` or network;
+//! it is the "who → who" routing table seen from a listener.
 
 use disvoice_protocol::UserId;
 use str0m::media::Mid;
 
-/// Étape d'une piste sortante.
+/// Stage of an outgoing track.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Stage {
-    /// À ajouter à la prochaine offre.
+    /// To add to the next offer.
     ToOpen,
-    /// Ajoutée dans l'offre en attente de réponse.
+    /// Added in the offer awaiting an answer.
     Opening(Mid),
-    /// Négociée : les trames de la source y sont relayées.
+    /// Negotiated: the frames of the source are relayed there.
     Open(Mid),
-    /// À retirer à la prochaine offre.
+    /// To remove at the next offer.
     ToStop(Mid),
-    /// Retirée dans l'offre en attente de réponse.
+    /// Removed in the offer awaiting an answer.
     Stopping(Mid),
 }
 
@@ -26,22 +26,22 @@ struct Track {
     stage: Stage,
 }
 
-/// Changements à porter dans une offre SDP.
+/// Changes to carry in an SDP offer.
 pub(crate) trait OfferBuilder {
-    /// Ajoute une piste audio en envoi pour `source` ; rend son `mid`.
+    /// Adds an audio sending track for `source`; returns its `mid`.
     fn add_track(&mut self, source: UserId) -> Mid;
-    /// Retire la piste `mid`.
+    /// Removes track `mid`.
     fn stop_track(&mut self, mid: Mid);
 }
 
-/// Pistes sortantes d'un participant.
+/// Outgoing tracks of a participant.
 #[derive(Debug, Default)]
 pub(crate) struct OutgoingTracks {
     tracks: Vec<Track>,
 }
 
 impl OutgoingTracks {
-    /// Demande une piste pour la voix de `source`.
+    /// Requests a track for the voice of `source`.
     pub(crate) fn open(&mut self, source: UserId) {
         let wanted = self.tracks.iter().any(|track| {
             track.source == source
@@ -58,7 +58,7 @@ impl OutgoingTracks {
         }
     }
 
-    /// Retire la piste de `source` (il a quitté le canal).
+    /// Removes the track of `source` (they left the channel).
     pub(crate) fn stop(&mut self, source: UserId) {
         self.tracks
             .retain(|track| !(track.source == source && track.stage == Stage::ToOpen));
@@ -69,15 +69,15 @@ impl OutgoingTracks {
         }
     }
 
-    /// Reste-t-il des changements à négocier ?
+    /// Are there changes left to negotiate?
     pub(crate) fn has_changes(&self) -> bool {
         self.tracks
             .iter()
             .any(|track| matches!(track.stage, Stage::ToOpen | Stage::ToStop(_)))
     }
 
-    /// Porte les changements en attente dans une offre ; rend les pistes
-    /// ajoutées (source, `mid`) pour les annoncer par `voice_track`.
+    /// Carries the pending changes in an offer; returns the added
+    /// tracks (source, `mid`) to announce them through `voice_track`.
     pub(crate) fn plan(&mut self, offer: &mut impl OfferBuilder) -> Vec<(UserId, Mid)> {
         let mut added = Vec::new();
         for track in &mut self.tracks {
@@ -97,7 +97,7 @@ impl OutgoingTracks {
         added
     }
 
-    /// Le client a accepté l'offre.
+    /// The client accepted the offer.
     pub(crate) fn confirm(&mut self) {
         self.tracks
             .retain(|track| !matches!(track.stage, Stage::Stopping(_)));
@@ -108,7 +108,7 @@ impl OutgoingTracks {
         }
     }
 
-    /// L'offre a été abandonnée : ses changements seront renégociés.
+    /// The offer was abandoned: its changes will be renegotiated.
     pub(crate) fn rollback(&mut self) {
         for track in &mut self.tracks {
             track.stage = match track.stage {
@@ -119,7 +119,7 @@ impl OutgoingTracks {
         }
     }
 
-    /// Piste négociée qui porte la voix de `source`.
+    /// Negotiated track that carries the voice of `source`.
     pub(crate) fn route(&self, source: UserId) -> Option<Mid> {
         self.tracks.iter().find_map(|track| match track.stage {
             Stage::Open(mid) if track.source == source => Some(mid),
@@ -136,7 +136,7 @@ impl OutgoingTracks {
 mod tests {
     use super::*;
 
-    /// Offre factice : numérote les `mid` et note les retraits.
+    /// Fake offer: numbers the `mid`s and notes the removals.
     #[derive(Default)]
     struct FakeOffer {
         next: u32,
@@ -186,7 +186,7 @@ mod tests {
         assert_eq!(offer.stopped, vec![Mid::from("1")]);
         tracks.confirm();
         assert!(!tracks.has_changes());
-        // Retour du même utilisateur : nouvelle piste.
+        // Return of the same user: new track.
         tracks.open(user(2));
         assert_eq!(tracks.plan(&mut offer), vec![(user(2), Mid::from("2"))]);
     }

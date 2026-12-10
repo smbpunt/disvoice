@@ -1,5 +1,5 @@
-//! Modération vocale et partages annoncés, par les messages de la tâche du
-//! vocal, sans client WebRTC (F108, F110, F111, F118, F120, F124).
+//! Voice moderation and announced shares, through the messages of the
+//! voice task, without WebRTC client (F108, F110, F111, F118, F120, F124).
 
 use disvoice_protocol::{ShareAudio, ShareInfo, ShareSource, ShareStopReason};
 
@@ -24,9 +24,9 @@ fn share(id: u64, channel_id: u64) -> ShareInfo {
     }
 }
 
-/// F108 : un coupé est annoncé à tous, arrive avec son icône, est annoncé
-/// silencieux et ne peut plus signaler qu'il parle ; rétabli, il le peut
-/// de nouveau.
+/// F108: a muted user is announced to everyone, arrives with their icon, is announced
+/// silent and can no longer signal that they speak; unmuted, they can
+/// again.
 #[tokio::test]
 async fn muted_user_is_silenced_and_flagged() {
     let (voice, _task, mut inboxes) = setup(&[1, 2]).await;
@@ -79,9 +79,9 @@ async fn muted_user_is_silenced_and_flagged() {
     }
 }
 
-/// F109 : deux admins agissent en même temps ; l'ordre écrit en dernier en
-/// base l'emporte au relais, même arrivé en premier, et seul lui est
-/// annoncé.
+/// F109: two admins act at the same time; the order written last in the
+/// database prevails at the relay, even arrived first, and only it is
+/// announced.
 #[tokio::test]
 async fn the_last_written_mute_wins_whatever_the_arrival_order() {
     let (voice, _task, mut inboxes) = setup(&[1, 2]).await;
@@ -115,8 +115,8 @@ async fn the_last_written_mute_wins_whatever_the_arrival_order() {
     ));
 }
 
-/// F110, F111, F124 : déplacé, l'utilisateur part, arrive et en est
-/// prévenu ; sorti, il part ; son partage s'arrête à chaque fois.
+/// F110, F111, F124: moved, the user leaves, arrives and is
+/// notified of it; removed, they leave; their share stops each time.
 #[tokio::test]
 async fn moved_and_removed_users_leave_with_their_share() {
     let (voice, _task, mut inboxes) = setup(&[1, 2]).await;
@@ -168,8 +168,8 @@ async fn moved_and_removed_users_leave_with_their_share() {
     assert_eq!(voice.moderate(order(6)).await, Err(ErrorCode::InvalidState));
 }
 
-/// F118 : 3 partages au plus par canal, un par utilisateur, hors vocal
-/// refusé ; F120 : on ne regarde qu'un partage de son canal.
+/// F118: at most 3 shares per channel, one per user, outside voice
+/// refused; F120: one watches only one share of their channel.
 #[tokio::test]
 async fn shares_follow_their_limits() {
     let (voice, _task, _inboxes) = setup(&[1, 2, 3, 4, 5]).await;
@@ -197,7 +197,7 @@ async fn shares_follow_their_limits() {
     assert_eq!(
         voice.share(start(who(5), 5)).await,
         Err(ErrorCode::InvalidState),
-        "pas dans ce canal"
+        "not in this channel"
     );
     let watch = |spectator, sharer| ShareOrder::Watch(who(spectator), user(sharer));
     assert_eq!(voice.share(watch(4, 1)).await, Ok(()));
@@ -212,9 +212,9 @@ async fn shares_follow_their_limits() {
     voice.share(start(who(4), 5)).await.unwrap();
 }
 
-/// F110 : l'invitation est posée par le déplacement réussi, avant les
-/// messages du canal réservé ; en le quittant, l'invité reçoit la
-/// disposition sans ce canal.
+/// F110: the invitation is set by the successful move, before the
+/// messages of the reserved channel; when leaving it, the guest receives the
+/// layout without this channel.
 #[tokio::test]
 async fn guest_receives_its_reserved_channel_until_it_leaves() {
     let (voice, _task, mut inboxes) = setup(&[1]).await;
@@ -242,21 +242,25 @@ async fn guest_receives_its_reserved_channel_until_it_leaves() {
     assert_eq!(layout_ids(next_voice(&mut inboxes[0]).await), [5, 6]);
 }
 
-/// F110 : un déplacement refusé (cible sortie du vocal entre-temps, ou
-/// déjà dans ce canal) ne pose ni ne retire d'invitation.
+/// F110: a refused move (target left voice in the meantime, or
+/// already in this channel) neither sets nor removes an invitation.
 #[tokio::test]
 async fn a_refused_move_changes_no_invitation() {
     let (voice, _task, mut inboxes) = setup(&[1, 2]).await;
     let refused = voice.moderate(move_to(7, true)).await;
-    assert_eq!(refused, Err(ErrorCode::InvalidState), "hors vocal");
+    assert_eq!(refused, Err(ErrorCode::InvalidState), "outside voice");
     voice
         .join(who(1), channel(5), SelfVoice::Open)
         .await
         .unwrap();
     voice.moderate(move_to(7, true)).await.unwrap();
     let again = voice.moderate(move_to(7, true)).await;
-    assert_eq!(again, Err(ErrorCode::InvalidState), "déjà dans ce canal");
-    // Toujours invité : il reçoit l'arrivée d'un autre dans le canal 7.
+    assert_eq!(
+        again,
+        Err(ErrorCode::InvalidState),
+        "already in this channel"
+    );
+    // Still invited: they receive the arrival of another in channel 7.
     voice
         .join(who(2), channel(7), SelfVoice::Open)
         .await
@@ -266,15 +270,15 @@ async fn a_refused_move_changes_no_invitation() {
         let message = next_voice(&mut inboxes[0]).await;
         assert!(
             !matches!(message, ServerMessage::LayoutChanged { .. }),
-            "invitation retirée"
+            "invitation removed"
         );
         joined =
             matches!(message, ServerMessage::VoiceJoined { user_id, .. } if user_id == user(2));
     }
 }
 
-/// F110 : deux déplacements de suite du même membre, d'abord dans le canal
-/// réservé puis ailleurs : il finit assis ailleurs, sans invitation.
+/// F110: two moves in a row of the same member, first into the
+/// reserved channel then elsewhere: they end up seated elsewhere, without invitation.
 #[tokio::test]
 async fn successive_moves_leave_no_seated_guest_without_invitation() {
     let (voice, _task, mut inboxes) = setup(&[1]).await;
@@ -305,7 +309,7 @@ fn move_to(channel_id: u64, guest: bool) -> Moderation {
 
 fn layout_ids(message: ServerMessage) -> Vec<u64> {
     let ServerMessage::LayoutChanged { channels, .. } = message else {
-        panic!("disposition attendue : {message:?}");
+        panic!("layout expected: {message:?}");
     };
     channels.iter().map(|channel| channel.id.get()).collect()
 }

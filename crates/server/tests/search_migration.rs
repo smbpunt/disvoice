@@ -1,6 +1,6 @@
-//! Migration 0008 contre un vrai serveur : une base en version 7 peuplée
-//! de messages est indexée au démarrage ; ses messages se trouvent, et
-//! l'index suit ensuite les envois, modifications et suppressions.
+//! Migration 0008 against a real server: a version 7 database populated
+//! with messages is indexed at startup; its messages are found, and
+//! the index then follows sends, edits and deletions.
 
 mod common;
 mod policy_common;
@@ -16,12 +16,12 @@ use reaction_common::CHANNELS;
 use rusqlite::{Connection, params};
 use search_common::{SERVER, bodies, first_page};
 
-/// Fichier de la base dans le dossier de données du serveur.
+/// Database file in the data folder of the server.
 const DATABASE_FILE: &str = "disvoice.sqlite";
 
-/// Ramène la base à la version 7 (avant l'index de recherche) et y écrit
-/// des messages sans passer par le serveur, comme une base de la V1.5 en
-/// cours avant T64.
+/// Brings the database back to version 7 (before the search index) and writes into it
+/// messages without going through the server, like a V1.5 database in
+/// use before T64.
 fn downgrade_and_fill(data: &Path, author: i64, channel: i64, bodies: &[&str]) {
     let connection = Connection::open(data.join(DATABASE_FILE)).unwrap();
     connection
@@ -42,8 +42,8 @@ fn downgrade_and_fill(data: &Path, author: i64, channel: i64, bodies: &[&str]) {
     }
 }
 
-/// Les messages d'une base 0007 se trouvent après la migration ; l'index
-/// est ensuite tenu à jour (envoi, modification, suppression).
+/// The messages of a 0007 database are found after the migration; the index
+/// is then kept up to date (send, edit, deletion).
 #[tokio::test]
 async fn a_database_migrated_from_0007_is_searchable() {
     let data = tempfile::tempdir().unwrap();

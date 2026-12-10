@@ -13,7 +13,7 @@ path = "src/main.rs"
 
 [dependencies]
 disvoice-protocol.workspace = true
-# Plages de code d'un message, où les mentions ne sont pas actives (F198).
+# Code ranges of a message, where mentions are not active (F198).
 disvoice-text.workspace = true
 anyhow.workspace = true
 argon2.workspace = true
@@ -37,7 +37,7 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 
 [dev-dependencies]
-# Horloge figée des tests de rafraîchissement DNS.
+# Frozen clock of the DNS refresh tests.
 tokio = { workspace = true, features = ["test-util"] }
 disvoice-client-core.workspace = true
 tempfile.workspace = true

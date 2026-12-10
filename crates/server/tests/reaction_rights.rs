@@ -1,7 +1,7 @@
-//! Réactions contre un vrai serveur, côté droits et lecteurs (F206, F207,
-//! F55, F74, F110) : pastilles de l'historique et leur ordre, message
-//! illisible (`not_found`, invité compris), diffusions filtrées par
-//! le plancher et le canal réservé, réaction qui n'est ni un non-lu ni une
+//! Reactions against a real server, rights and readers side (F206, F207,
+//! F55, F74, F110): history badges and their order, unreadable
+//! message (`not_found`, guest included), broadcasts filtered by
+//! the floor and the reserved channel, reaction that is neither an unread nor a
 //! modification.
 
 mod common;
@@ -13,7 +13,7 @@ mod voice_common;
 use common::{Client, config, config_with_admin, start_server};
 use disvoice_protocol::{ChannelAudience, ClientMessage, ErrorCode, OwnReaction, ServerMessage};
 use policy_common::{ask, channel_named, collect_until, post};
-use reaction_common::{CHANNELS, emoji, latest_page, pastilles, react, unreact};
+use reaction_common::{CHANNELS, badges, emoji, latest_page, react, unreact};
 use voice_common::{Member, start_with_admin};
 
 const REACTED: OwnReaction = OwnReaction::Reacted;
@@ -23,9 +23,9 @@ fn seen(text: &str, count: u32, own: OwnReaction) -> (String, u32, OwnReaction) 
     (text.to_owned(), count, own)
 }
 
-/// F206 : l'historique porte les pastilles de chaque message, rangées par
-/// la plus ancienne réaction encore présente, avec « j'ai réagi » propre
-/// au demandeur ; une réaction ne modifie pas le message.
+/// F206: the history carries the badges of each message, ordered by
+/// the oldest reaction still present, with "I reacted" specific
+/// to the requester; a reaction does not modify the message.
 #[tokio::test]
 async fn history_carries_ordered_reactions_for_each_reader() {
     let data = tempfile::tempdir().unwrap();
@@ -42,31 +42,31 @@ async fn history_carries_ordered_reactions_for_each_reader() {
     assert_eq!(ask(&mut bob, react(second, "🔥")).await.0, Ok(()));
     let (messages, reactions) = latest_page(&mut alice, general).await;
     assert!(messages.iter().all(|message| message.edited_at.is_none()));
-    // Pastilles dans l'ordre des messages, du plus récent au plus ancien.
+    // Badges in the order of the messages, from newest to oldest.
     let order: Vec<_> = reactions
         .iter()
         .map(|reaction| reaction.message_id)
         .collect();
     assert_eq!(order, [second, first, first]);
-    assert_eq!(pastilles(&reactions, second), [seen("🔥", 1, NONE)]);
+    assert_eq!(badges(&reactions, second), [seen("🔥", 1, NONE)]);
     assert_eq!(
-        pastilles(&reactions, first),
+        badges(&reactions, first),
         [seen("🎉", 2, REACTED), seen("👍", 1, REACTED)]
     );
-    // Bob, le premier sous 🎉, se retire : 👍 devient la plus ancienne.
+    // Bob, the first under 🎉, removes his: 👍 becomes the oldest.
     assert_eq!(ask(&mut bob, unreact(first, "🎉")).await.0, Ok(()));
     let (_, reactions) = latest_page(&mut bob, general).await;
     assert_eq!(
-        pastilles(&reactions, first),
+        badges(&reactions, first),
         [seen("👍", 1, NONE), seen("🎉", 1, NONE)]
     );
-    assert_eq!(pastilles(&reactions, second), [seen("🔥", 1, REACTED)]);
+    assert_eq!(badges(&reactions, second), [seen("🔥", 1, REACTED)]);
     server.shutdown().await;
 }
 
-/// F55, F74 : message inconnu, d'un canal réservé pour un membre, ou
-/// antérieur à l'arrivée en « depuis l'arrivée » : `not_found` pour toutes
-/// les requêtes de réaction, comme pour un message qui n'existe pas.
+/// F55, F74: unknown message, from a reserved channel for a member, or
+/// predating the arrival in "since arrival": `not_found` for all
+/// reaction requests, as for a message that does not exist.
 #[tokio::test]
 async fn unreadable_messages_are_not_found() {
     let data = tempfile::tempdir().unwrap();
@@ -108,15 +108,15 @@ async fn unreadable_messages_are_not_found() {
         emoji: thumbs,
     };
     assert_eq!(ask(&mut chief, clear).await.0, Err(ErrorCode::NotFound));
-    // L'admin, arrivé avant, réagit au message que carol ne lit pas.
+    // The admin, who arrived before, reacts to the message that carol does not read.
     assert_eq!(ask(&mut chief, react(old, "👍")).await.0, Ok(()));
     server.shutdown().await;
 }
 
-/// F110 : un membre invité dans le vocal d'un canal réservé reçoit
-/// `not_found` pour un message de son chat comme pour un identifiant
-/// inconnu, `forbidden` pour la liste des épinglés du canal, et ne reçoit
-/// ni ses réactions ni ses épingles.
+/// F110: a member invited to the voice of a reserved channel receives
+/// `not_found` for a message of their chat as for an unknown
+/// identifier, `forbidden` for the list of pinned messages of the channel, and receives
+/// neither its reactions nor its pins.
 #[tokio::test]
 async fn a_guest_does_not_react_in_the_reserved_chat() {
     let admin_client = Client::new();
@@ -148,7 +148,7 @@ async fn a_guest_does_not_react_in_the_reserved_chat() {
         before: None,
     };
     assert_eq!(alice.request(list).await, Err(ErrorCode::Forbidden));
-    // Ni réaction, ni retrait pour tous, ni épingle, ni désépingle.
+    // Neither reaction, nor removal for everyone, nor pin, nor unpin.
     chief.request(react(target, "👍")).await.unwrap();
     chief.request(pin(target)).await.unwrap();
     chief.request(clear(target, "👍")).await.unwrap();
@@ -182,7 +182,7 @@ fn clear(message_id: disvoice_protocol::MessageId, text: &str) -> ClientMessage 
     }
 }
 
-/// Réponses de l'invité aux six requêtes adressées par `message_id`.
+/// Responses of the guest to the six requests addressed by `message_id`.
 async fn by_message_id(
     guest: &mut Member,
     message_id: disvoice_protocol::MessageId,
@@ -205,10 +205,10 @@ async fn by_message_id(
     answers
 }
 
-/// F55, F74, F207, F210 : une réaction, ou son retrait pour tous, n'atteint
-/// que ceux qui peuvent lire le message : ni le membre arrivé après lui, ni
-/// un membre pour un canal réservé ; le lecteur arrivé après la reçoit pour
-/// un message récent.
+/// F55, F74, F207, F210: a reaction, or its removal for everyone, reaches
+/// only those who can read the message: neither the member who arrived after it, nor
+/// a member for a reserved channel; the reader who arrived afterwards receives it for
+/// a recent message.
 #[tokio::test]
 async fn reactions_reach_only_readers_of_the_message() {
     let data = tempfile::tempdir().unwrap();
@@ -243,7 +243,7 @@ async fn reactions_reach_only_readers_of_the_message() {
     let received = collect_until(&mut bob, |message| *message == on_fresh).await;
     assert!(received.iter().any(about(old.id)), "{received:?}");
     assert!(!received.iter().any(about(hidden.id)), "{received:?}");
-    // Le retrait pour tous suit le même filtre, prouvé par un témoin.
+    // The removal for everyone follows the same filter, proven by a witness.
     for (id, text) in [(old.id, "👍"), (hidden.id, "👍"), (fresh.id, "🎉")] {
         let clear = ClientMessage::ClearReaction {
             message_id: id,
@@ -257,7 +257,7 @@ async fn reactions_reach_only_readers_of_the_message() {
     server.shutdown().await;
 }
 
-/// Messages dont une réaction a été retirée pour tous, dans l'ordre reçu.
+/// Messages whose reaction was removed for everyone, in the order received.
 fn cleared(received: &[ServerMessage]) -> Vec<disvoice_protocol::MessageId> {
     received
         .iter()
@@ -268,8 +268,8 @@ fn cleared(received: &[ServerMessage]) -> Vec<disvoice_protocol::MessageId> {
         .collect()
 }
 
-/// F207 : une réaction n'est ni un non-lu ni une mention, pour l'auteur du
-/// message comme pour les autres.
+/// F207: a reaction is neither an unread nor a mention, for the author of the
+/// message as for the others.
 #[tokio::test]
 async fn a_reaction_is_neither_unread_nor_a_mention() {
     let data = tempfile::tempdir().unwrap();

@@ -1,5 +1,5 @@
-//! Outils des tests de recherche : une page de résultats demandée au
-//! serveur, et ce qu'on en regarde.
+//! Tools for the search tests: a results page requested from the
+//! server, and what is looked at in it.
 
 #![allow(dead_code)]
 
@@ -12,25 +12,25 @@ use disvoice_protocol::{
 use crate::policy_common::ask;
 use crate::support::wait_for;
 
-/// « Tout le serveur ».
+/// "Whole server".
 pub const SERVER: SearchScope = SearchScope::Server;
 
-/// « Ce canal ».
+/// "This channel".
 pub fn channel(channel_id: ChannelId) -> SearchScope {
     SearchScope::Channel { channel_id }
 }
 
-/// Page de résultats : messages (du plus récent au plus ancien) et état.
+/// Results page: messages (from newest to oldest) and state.
 pub type Results = (Vec<ChatMessage>, HistoryState);
 
 fn is_page(message: &ServerMessage) -> bool {
     matches!(message, ServerMessage::SearchResults { .. })
 }
 
-/// Envoie `search_messages` et rend la page reçue, ou le refus ; sa trame
-/// tient dans `MAX_PAGE_BYTES`, et un refus n'est précédé d'aucune page.
-/// La page part par la file de la session, comme `pins` et `reactors` :
-/// elle arrive en pratique juste après l'`ack` (voir `PROTOCOL.md`).
+/// Sends `search_messages` and returns the page received, or the refusal; its frame
+/// fits in `MAX_PAGE_BYTES`, and a refusal is not preceded by any page.
+/// The page goes through the session queue, like `pins` and `reactors`:
+/// in practice it arrives right after the `ack` (see `PROTOCOL.md`).
 pub async fn search(
     connection: &mut Connection,
     scope: SearchScope,
@@ -45,9 +45,9 @@ pub async fn search(
     };
     let (answer, received) = ask(connection, request).await;
     let mut early: Vec<ServerMessage> = received.into_iter().filter(is_page).collect();
-    assert!(early.len() <= 1, "une seule page par requête");
+    assert!(early.len() <= 1, "only one page per request");
     if let Err(error) = answer {
-        assert!(early.is_empty(), "page envoyée malgré le refus {error:?}");
+        assert!(early.is_empty(), "page sent despite the refusal {error:?}");
         return Err(error);
     }
     let page = match early.pop() {
@@ -55,19 +55,19 @@ pub async fn search(
         None => wait_for(connection, is_page).await,
     };
     let bytes = serde_json::to_vec(&page).unwrap().len();
-    assert!(bytes <= MAX_PAGE_BYTES, "{bytes} octets");
+    assert!(bytes <= MAX_PAGE_BYTES, "{bytes} bytes");
     match page {
         ServerMessage::SearchResults { messages, state } => Ok((messages, state)),
         other => unreachable!("{other:?}"),
     }
 }
 
-/// Première page, qui doit être acceptée.
+/// First page, which must be accepted.
 pub async fn first_page(connection: &mut Connection, scope: SearchScope, text: &str) -> Results {
     search(connection, scope, text, None).await.unwrap()
 }
 
-/// Textes des résultats, du plus récent au plus ancien.
+/// Texts of the results, from newest to oldest.
 pub fn bodies(messages: &[ChatMessage]) -> Vec<&str> {
     messages
         .iter()
@@ -75,7 +75,7 @@ pub fn bodies(messages: &[ChatMessage]) -> Vec<&str> {
         .collect()
 }
 
-/// Identifiants des résultats, du plus récent au plus ancien.
+/// Identifiers of the results, from newest to oldest.
 pub fn ids(messages: &[ChatMessage]) -> Vec<MessageId> {
     messages.iter().map(|message| message.id).collect()
 }

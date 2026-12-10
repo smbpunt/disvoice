@@ -1,5 +1,5 @@
-//! Plan d'application : les changements qui mènent de l'état courant au
-//! document cible, leur texte en clair (F88) et les règles qui le refusent.
+//! Application plan: the changes that lead from the current state to the
+//! target document, their plain text (F88) and the rules that refuse it.
 
 use std::collections::HashSet;
 
@@ -9,36 +9,36 @@ use super::describe::describe;
 use super::diff::{Change, diff};
 use super::document::{ConfigDocument, all_channels};
 
-/// Nombre de messages d'un canal, fourni par l'appelant : une table en
-/// test, la base dans `provisioning/` (T13), qui apporte la seconde
-/// implémentation.
+/// Number of messages of a channel, provided by the caller: a table in
+/// tests, the database in `provisioning/` (T13), which brings the second
+/// implementation.
 pub(crate) trait MessageCounts {
-    /// Messages du canal ; 0 pour un canal inconnu.
+    /// Messages of the channel; 0 for an unknown channel.
     fn message_count(&self, channel: ChannelId) -> u64;
 }
 
-/// Plan refusé. Pour un identifiant inconnu, l'appelant qui a le texte le
-/// situe avec `parse::locate` (ligne et colonne, F82).
+/// Refused plan. For an unknown identifier, the caller that has the text
+/// locates it with `parse::locate` (line and column, F82).
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum PlanError {
-    /// Le document cible porte un identifiant de canal que l'état ne
-    /// connaît pas (F77).
+    /// The target document carries a channel identifier that the state does not
+    /// know (F77).
     #[error(
         "identifiant de canal {0} inconnu : pour créer un canal, retirer sa ligne « id » \
          (le serveur l'écrira)"
     )]
     UnknownChannelId(ChannelId),
-    /// Identifiant de catégorie inconnu (F77).
+    /// Unknown category identifier (F77).
     #[error(
         "identifiant de catégorie {0} inconnu : pour créer une catégorie, retirer sa ligne « id » \
          (le serveur l'écrira)"
     )]
     UnknownCategoryId(CategoryId),
-    /// Le document cible retire le dernier admin.
+    /// The target document removes the last admin.
     #[error("le dernier admin ne peut pas être retiré : garder au moins une clé dans admins")]
     LastAdminRemoved,
-    /// Le type d'un canal existant change : le serveur ne sait pas
-    /// convertir un canal vocal en canal texte, ni l'inverse.
+    /// The type of an existing channel changes: the server cannot
+    /// convert a voice channel into a text channel, nor the reverse.
     #[error(
         "le type du canal {0} ne peut pas changer : retirer sa ligne « id » pour créer un \
          nouveau canal (l'ancien et son historique seront supprimés)"
@@ -46,7 +46,7 @@ pub(crate) enum PlanError {
     ChannelTypeChanged(ChannelId),
 }
 
-/// Changements validés et leur description.
+/// Validated changes and their description.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Plan {
     changes: Vec<Change>,
@@ -54,7 +54,7 @@ pub(crate) struct Plan {
 }
 
 impl Plan {
-    /// Plan qui mène de `current` (l'état du serveur) à `target`.
+    /// Plan leading from `current` (the server state) to `target`.
     pub(crate) fn new(
         current: &ConfigDocument,
         target: &ConfigDocument,
@@ -73,17 +73,17 @@ impl Plan {
         Ok(Self { changes, lines })
     }
 
-    /// Changements, dans l'ordre d'application.
+    /// Changes, in application order.
     pub(crate) fn changes(&self) -> &[Change] {
         &self.changes
     }
 
-    /// Une phrase par changement.
+    /// One sentence per change.
     pub(crate) fn lines(&self) -> &[String] {
         &self.lines
     }
 
-    /// Texte en clair du plan, une ligne par changement.
+    /// Plain text of the plan, one line per change.
     pub(crate) fn text(&self) -> String {
         if self.lines.is_empty() {
             return "aucun changement".to_owned();
@@ -95,13 +95,13 @@ impl Plan {
             .join("\n")
     }
 
-    /// Le plan supprime-t-il un canal ou une catégorie (F84, F89) ?
+    /// Does the plan delete a channel or a category (F84, F89)?
     pub(crate) fn has_deletions(&self) -> bool {
         self.changes.iter().any(Change::is_deletion)
     }
 }
 
-/// Tout identifiant du document cible existe dans l'état courant.
+/// Every identifier of the target document exists in the current state.
 fn check_ids(current: &ConfigDocument, target: &ConfigDocument) -> Result<(), PlanError> {
     let known: HashSet<ChannelId> = all_channels(current.channels(), current.categories())
         .filter_map(|channel| channel.id)
@@ -121,7 +121,7 @@ fn check_ids(current: &ConfigDocument, target: &ConfigDocument) -> Result<(), Pl
     unknown.map_or(Ok(()), |id| Err(PlanError::UnknownCategoryId(id)))
 }
 
-/// Aucun canal existant ne change de type.
+/// No existing channel changes type.
 fn check_types(changes: &[Change]) -> Result<(), PlanError> {
     for change in changes {
         if let Change::UpdateChannel { id, from, to, .. } = change

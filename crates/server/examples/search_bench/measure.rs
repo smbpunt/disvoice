@@ -1,5 +1,5 @@
-//! Mesures du banc contre le serveur lancé : pages de recherche, envois,
-//! envois pendant 10 recherches par seconde, mémoire du serveur.
+//! Bench measurements against the launched server: search pages, sends,
+//! sends during 10 searches per second, server memory.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -13,12 +13,12 @@ use disvoice_text::Query;
 use crate::clients::{self, Pool};
 use crate::corpus::{Generator, Rng};
 
-/// Millisecondes d'une durée.
+/// Milliseconds of a duration.
 pub(crate) fn ms(duration: Duration) -> f64 {
     duration.as_secs_f64() * 1000.0
 }
 
-/// Centile `p` (0 à 1) des valeurs.
+/// Percentile `p` (0 to 1) of the values.
 pub(crate) fn percentile(values: &[f64], p: f64) -> f64 {
     let mut sorted = values.to_vec();
     sorted.sort_by(f64::total_cmp);
@@ -26,7 +26,7 @@ pub(crate) fn percentile(values: &[f64], p: f64) -> f64 {
     sorted.get(rank).copied().unwrap_or(f64::NAN)
 }
 
-/// Médiane des passes et pire passe, « 1,23 (1,50) ».
+/// Median of the passes and worst pass, "1,23 (1,50)".
 pub(crate) fn summary(passes: &[f64], higher_is_worse: bool) -> String {
     let worst = passes.iter().copied().fold(f64::NAN, |a, b| {
         if a.is_nan() || (higher_is_worse && b > a) || (!higher_is_worse && b < a) {
@@ -43,11 +43,11 @@ pub(crate) fn summary(passes: &[f64], higher_is_worse: bool) -> String {
     )
 }
 
-/// Recherche sans mot utilisable : aller-retour à vide.
+/// Search without a usable word: empty round trip.
 const IDLE: &str = "aller-retour à vide (recherche sans mot)";
 
-/// Classes de recherches, tirées comme T57 (même générateur, mêmes
-/// indices, même hasard pour les trois mots).
+/// Search classes, drawn like T57 (same generator, same
+/// indices, same randomness for the three words).
 pub(crate) struct QuerySet {
     classes: Vec<(&'static str, Vec<String>)>,
 }
@@ -68,8 +68,8 @@ impl QuerySet {
         let hidden = vec!["confidentiel".to_owned(); 20];
         Self {
             classes: vec![
-                // Coût fixe : même trajet (session, fil de la base, page
-                // vide), sans lecture de l'index.
+                // Fixed cost: same path (session, database thread, empty
+                // page), without reading the index.
                 (IDLE, vec!["a".to_owned(); 20]),
                 ("mot fréquent", frequent),
                 ("mot rare", rare),
@@ -82,8 +82,8 @@ impl QuerySet {
         }
     }
 
-    /// Mélange des classes de T57 (sans l'aller-retour à vide), pour
-    /// l'essai simultané.
+    /// Mix of the T57 classes (without the empty round trip), for
+    /// the simultaneous trial.
     pub(crate) fn mixed(&self) -> Vec<String> {
         self.classes
             .iter()
@@ -93,8 +93,8 @@ impl QuerySet {
     }
 }
 
-/// Portée d'une recherche : « tout le serveur », ou à tour de rôle un des
-/// canaux lisibles par le membre.
+/// Scope of a search: "whole server", or in turn one of the
+/// channels readable by the member.
 fn scope(server: bool, readable: &[ChannelId], turn: usize) -> SearchScope {
     if server {
         SearchScope::Server
@@ -105,9 +105,9 @@ fn scope(server: bool, readable: &[ChannelId], turn: usize) -> SearchScope {
     }
 }
 
-/// p95 (ms) d'une page par classe et par portée, pour une passe : chaque
-/// recherche de la classe `reps` fois. Rend aussi le nombre moyen de
-/// résultats.
+/// p95 (ms) of a page per class and per scope, for one pass: each
+/// search of the class `reps` times. Also returns the mean number of
+/// results.
 pub(crate) async fn query_pass(
     pool: &mut Pool,
     queries: &QuerySet,
@@ -139,8 +139,8 @@ pub(crate) async fn query_pass(
     Ok(out)
 }
 
-/// Médianes (ms) des envois avec mots et sans mot, alternés, sur une
-/// passe de `count` envois de chaque sorte.
+/// Medians (ms) of sends with words and without words, alternated, over one
+/// pass of `count` sends of each kind.
 pub(crate) async fn send_pass(
     pool: &mut Pool,
     channel: ChannelId,
@@ -160,14 +160,14 @@ pub(crate) async fn send_pass(
     Ok((percentile(&with_words, 0.5), percentile(&without, 0.5)))
 }
 
-/// Texte sans aucun mot (emojis et ponctuation) d'environ `chars`
-/// caractères : rien n'est écrit dans l'index pour lui.
+/// Text without any word (emojis and punctuation) of about `chars`
+/// characters: nothing is written into the index for it.
 fn wordless(chars: usize) -> String {
     let unit = "🎉 ! ";
     unit.repeat((chars / unit.chars().count()).max(1))
 }
 
-/// Mémoire résidente maximale du processus `pid` pendant une phase.
+/// Maximum resident memory of process `pid` during a phase.
 pub(crate) struct RssWatch {
     peak: Arc<AtomicU64>,
     stop: Arc<AtomicBool>,
@@ -190,7 +190,7 @@ impl RssWatch {
         Self { peak, stop, thread }
     }
 
-    /// Arrête la surveillance ; rend le maximum vu, en Mo.
+    /// Stops the monitoring; returns the maximum seen, in MB.
     pub(crate) fn finish(self) -> f64 {
         self.stop.store(true, Ordering::Relaxed);
         let _ = self.thread.join();
@@ -198,8 +198,8 @@ impl RssWatch {
     }
 }
 
-/// Résultat d'un essai simultané : p95 et médiane des envois, p95 des
-/// recherches, nombres.
+/// Result of a simultaneous trial: p95 and median of the sends, p95 of the
+/// searches, counts.
 pub(crate) struct Concurrent {
     pub(crate) send_p95: f64,
     pub(crate) send_median: f64,
@@ -208,8 +208,8 @@ pub(crate) struct Concurrent {
     pub(crate) searches: usize,
 }
 
-/// Instant d'où compter une latence : l'heure prévue si on est en retard
-/// (le retard compte), sinon le réveil.
+/// Instant from which to count a latency: the scheduled time if we are late
+/// (the delay counts), otherwise the wake-up.
 async fn origin(due: Instant) -> Instant {
     if due > Instant::now() {
         tokio::time::sleep_until(due.into()).await;
@@ -219,7 +219,7 @@ async fn origin(due: Instant) -> Instant {
     }
 }
 
-/// Une session qui envoie à `rate` par seconde pendant `length`.
+/// A session that sends at `rate` per second during `length`.
 async fn sender(
     mut connection: Connection,
     channel: ChannelId,
@@ -240,7 +240,7 @@ async fn sender(
     Ok(latencies)
 }
 
-/// Une session qui cherche à `rate` par seconde pendant `length`.
+/// A session that searches at `rate` per second during `length`.
 async fn searcher(
     mut connection: Connection,
     queries: Vec<(SearchScope, String)>,
@@ -260,8 +260,8 @@ async fn searcher(
     Ok(latencies)
 }
 
-/// 50 envois par seconde (répartis entre les sessions de `authors`) et
-/// 10 recherches par seconde (entre celles de `members`) pendant `length`.
+/// 50 sends per second (spread across the sessions of `authors`) and
+/// 10 searches per second (across those of `members`) during `length`.
 pub(crate) async fn concurrent_pass(
     authors: Pool,
     members: Pool,

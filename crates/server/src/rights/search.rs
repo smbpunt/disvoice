@@ -1,25 +1,25 @@
-//! Ce qu'un demandeur peut chercher (F223) : les mêmes messages que ceux
-//! qu'il peut lire (`can_read_message`), décrits pour être appliqués dans
-//! la requête de recherche, avant la limite d'une page.
+//! What a requester can search (F223): the same messages as those
+//! they can read (`can_read_message`), described to be applied in
+//! the search query, before the limit of a page.
 
 use disvoice_protocol::{ChannelId, ChannelInfo, HistoryMode, MessageId};
 
 use super::{ChannelPolicy, Denied, HistoryFloor, Viewer, authorize, can_read_chat, chat_action};
 
-/// Messages qu'une recherche peut rendre : tous ceux des canaux `full`, et
-/// ceux des canaux `since_join` postérieurs au plancher `floor` (F54).
+/// Messages a search can return: all those of `full` channels, and
+/// those of `since_join` channels after the `floor` (F54).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Searchable {
-    /// Canaux lus en entier.
+    /// Channels read in full.
     pub(crate) full: Vec<ChannelId>,
-    /// Canaux en « depuis l'arrivée ».
+    /// Channels in "since arrival".
     pub(crate) since_join: Vec<ChannelId>,
-    /// Plancher du demandeur, pour les canaux `since_join`.
+    /// Floor of the requester, for `since_join` channels.
     pub(crate) floor: HistoryFloor,
 }
 
 impl Searchable {
-    /// Canaux lisibles par `viewer`, rangés selon leur historique.
+    /// Channels readable by `viewer`, sorted according to their history.
     fn of(viewer: Viewer, channels: impl IntoIterator<Item = (ChannelId, ChannelPolicy)>) -> Self {
         let mut searchable = Self {
             full: Vec::new(),
@@ -35,29 +35,29 @@ impl Searchable {
         searchable
     }
 
-    /// Aucun canal à parcourir.
+    /// No channel to scan.
     pub(crate) fn is_empty(&self) -> bool {
         self.full.is_empty() && self.since_join.is_empty()
     }
 
-    /// Le message `id` du canal `channel` peut-il être rendu ? Même réponse
-    /// que `can_read_message` pour un canal lisible.
+    /// Can message `id` of channel `channel` be returned? Same answer
+    /// as `can_read_message` for a readable channel.
     pub(crate) fn admits(&self, channel: ChannelId, id: MessageId) -> bool {
         self.full.contains(&channel)
             || (self.since_join.contains(&channel) && self.floor.admits(id))
     }
 
-    /// Plancher commun à tous les canaux parcourus : quand il n'y a que des
-    /// canaux « depuis l'arrivée », aucun message à ou sous `floor` n'est
-    /// lisible ; `None` sinon.
+    /// Floor common to all scanned channels: when there are only
+    /// "since arrival" channels, no message at or under `floor` is
+    /// readable; `None` otherwise.
     pub(crate) fn common_floor(&self) -> Option<HistoryFloor> {
         self.full.is_empty().then_some(self.floor)
     }
 }
 
-/// Recherche dans un canal (« Ce canal ») : mêmes droits que l'historique
-/// (`fetch_history`). Un canal réservé est refusé à un membre comme
-/// inexistant (`not_found`), à l'invité de son vocal par `forbidden` (F110).
+/// Search in a channel ("This channel"): same rights as the history
+/// (`fetch_history`). A reserved channel is refused to a member as
+/// nonexistent (`not_found`), to the guest of its voice with `forbidden` (F110).
 pub(crate) fn search_in_channel(
     viewer: Viewer,
     channel: ChannelId,
@@ -67,8 +67,8 @@ pub(crate) fn search_in_channel(
     Ok(Searchable::of(viewer, [(channel, policy)]))
 }
 
-/// Recherche dans tout le serveur : les canaux dont `viewer` lit le chat,
-/// sans le canal réservé où il n'est qu'invité au vocal (F110, F223).
+/// Search in the whole server: the channels whose chat `viewer` reads,
+/// without the reserved channel where they are only a voice guest (F110, F223).
 pub(crate) fn search_on_server(viewer: Viewer, channels: &[ChannelInfo]) -> Searchable {
     let readable = channels
         .iter()
@@ -103,8 +103,8 @@ mod tests {
         }
     }
 
-    /// Un canal de chaque sorte : complet, « depuis l'arrivée », réservé
-    /// complet, réservé « depuis l'arrivée ».
+    /// One channel of each kind: full, "since arrival", reserved
+    /// full, reserved "since arrival".
     fn channels() -> Vec<ChannelInfo> {
         let (full, since) = (HistoryMode::Full, HistoryMode::SinceJoin);
         let (all, admins) = (ChannelAudience::Everyone, ChannelAudience::Admins);
@@ -129,8 +129,8 @@ mod tests {
         ]
     }
 
-    /// F223 : « tout le serveur » admet exactement les messages que le
-    /// demandeur peut lire, membre, admin ou invité.
+    /// F223: "whole server" admits exactly the messages that the
+    /// requester can read, member, admin or guest.
     #[test]
     fn the_server_scope_admits_what_the_viewer_reads() {
         for viewer in viewers() {
@@ -146,8 +146,8 @@ mod tests {
         }
     }
 
-    /// F223, F110 : « ce canal » suit l'historique : canal réservé refusé
-    /// au membre comme inexistant, à l'invité par `forbidden`.
+    /// F223, F110: "this channel" follows the history: reserved channel refused
+    /// to the member as nonexistent, to the guest with `forbidden`.
     #[test]
     fn the_channel_scope_follows_history_rights() {
         let [member, admin, guest] = viewers()[..] else {
@@ -169,11 +169,11 @@ mod tests {
         assert_eq!(searchable.common_floor(), Some(HistoryFloor::new(5)));
         assert!(!searchable.admits(id(2), id(5)));
         assert!(searchable.admits(id(2), id(6)));
-        assert!(!searchable.admits(id(1), id(6)), "autre canal");
+        assert!(!searchable.admits(id(1), id(6)), "other channel");
     }
 
-    /// Le plancher commun ne vaut que sans canal complet ; un invité sans
-    /// autre canal lisible n'a rien à parcourir.
+    /// The common floor applies only without a full channel; a guest with no
+    /// other readable channel has nothing to scan.
     #[test]
     fn common_floor_and_emptiness() {
         let [member, _, guest] = viewers()[..] else {

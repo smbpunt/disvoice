@@ -1,47 +1,47 @@
-//! Mot de passe serveur haché avec Argon2.
+//! Server password hashed with Argon2.
 //!
-//! Le hachage et la vérification coûtent des dizaines de millisecondes de
-//! calcul : les appelants asynchrones passent par `spawn_blocking`.
+//! Hashing and verification cost tens of milliseconds of
+//! computation: asynchronous callers go through `spawn_blocking`.
 
 use argon2::Argon2;
 use argon2::password_hash::phc::PasswordHash;
 use argon2::password_hash::{PasswordHasher, PasswordVerifier};
 use disvoice_protocol::{ServerAccess, ServerPassword};
 
-/// Mot de passe haché, au format PHC (`$argon2id$…`).
+/// Hashed password, in PHC format (`$argon2id$…`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct PasswordDigest(String);
 
 impl PasswordDigest {
-    /// Reprend un haché lu en base, après contrôle de son format.
+    /// Takes a hash read from the database, after checking its format.
     pub(crate) fn parse(text: String) -> Result<Self, PasswordError> {
         PasswordHash::new(&text).map_err(|error| PasswordError(error.to_string()))?;
         Ok(Self(text))
     }
 
-    /// Texte PHC à stocker.
+    /// PHC text to store.
     pub(crate) fn as_str(&self) -> &str {
         &self.0
     }
 }
 
-/// Échec du calcul Argon2 (paramètres ou générateur aléatoire).
+/// Failure of the Argon2 computation (parameters or random generator).
 #[derive(Debug, thiserror::Error)]
-#[error("hachage du mot de passe impossible : {0}")]
+#[error("password hashing impossible: {0}")]
 pub(crate) struct PasswordError(String);
 
-/// Résultat du contrôle du mot de passe fourni à la connexion.
+/// Result of the check of the password provided at login.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PasswordCheck {
-    /// Accès accordé.
+    /// Access granted.
     Granted,
-    /// Serveur protégé, aucun mot de passe fourni (F66).
+    /// Protected server, no password provided (F66).
     Missing,
-    /// Mot de passe faux.
+    /// Wrong password.
     Wrong,
 }
 
-/// Hache un mot de passe avec un sel aléatoire.
+/// Hashes a password with a random salt.
 pub(crate) fn hash(password: &ServerPassword) -> Result<PasswordDigest, PasswordError> {
     Argon2::default()
         .hash_password(password.as_str().as_bytes())
@@ -49,7 +49,7 @@ pub(crate) fn hash(password: &ServerPassword) -> Result<PasswordDigest, Password
         .map_err(|error| PasswordError(error.to_string()))
 }
 
-/// Contrôle le mot de passe fourni contre le haché du serveur.
+/// Checks the provided password against the server hash.
 pub(crate) fn check(
     digest: Option<&PasswordDigest>,
     given: Option<&ServerPassword>,
@@ -72,7 +72,7 @@ pub(crate) fn check(
     }
 }
 
-/// Accès annoncé aux clients selon la présence d'un mot de passe.
+/// Access announced to clients depending on the presence of a password.
 pub(crate) fn access(digest: Option<&PasswordDigest>) -> ServerAccess {
     match digest {
         Some(_) => ServerAccess::PasswordProtected,

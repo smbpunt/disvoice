@@ -1,4 +1,4 @@
-//! Migration 0004 sur une base V1.1 peuplée (T23).
+//! Migration 0004 on a populated V1.1 database (T23).
 
 use rusqlite::Connection;
 
@@ -8,9 +8,9 @@ fn count(connection: &Connection, sql: &str) -> i64 {
     connection.query_row(sql, [], |row| row.get(0)).unwrap()
 }
 
-/// Canaux existants partageables par tous, messages sans mention, plafond
-/// de débit par défaut ; les nouvelles contraintes refusent les valeurs
-/// hors vocabulaire, et les mentions partent avec leur message.
+/// Existing channels shareable by everyone, messages without mention, default
+/// bitrate ceiling; the new constraints refuse values
+/// outside the vocabulary, and mentions leave with their message.
 #[test]
 fn migration_0004_on_a_populated_v1_1_database() {
     let mut connection = Connection::open_in_memory().unwrap();
@@ -73,7 +73,7 @@ fn migration_0004_on_a_populated_v1_1_database() {
                 []
             )
             .is_err(),
-        "une mention n'est enregistrée qu'une fois"
+        "a mention is recorded only once"
     );
     connection
         .execute("DELETE FROM messages WHERE id = 1", [])

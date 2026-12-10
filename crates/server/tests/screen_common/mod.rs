@@ -1,7 +1,7 @@
-//! Outils des tests du relais d'écran : client WebRTC de la session
-//! `screen` (str0m, H.264 108 profil `42e01f` avec son RTX 109, et Opus),
-//! partageur et spectateur synthétiques. Le client tourne dans sa propre
-//! tâche (`session`) ; ses comptes sont lus par le test.
+//! Tools for the screen relay tests: WebRTC client of the `screen`
+//! session (str0m, H.264 108 profile `42e01f` with its RTX 109, and Opus),
+//! synthetic sharer and viewer. The client runs in its own
+//! task (`session`); its counts are read by the test.
 
 #![allow(dead_code)]
 
@@ -23,13 +23,13 @@ use session::{Renegotiation, Session};
 
 pub use disvoice_protocol::{H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE};
 
-/// Délai maximal des attentes de média.
+/// Maximum delay of media waits.
 pub const MEDIA_WAIT: Duration = Duration::from_secs(10);
 
-/// Débit des partageurs de test, sous le plafond par défaut.
+/// Bitrate of the test sharers, under the default cap.
 pub const KBPS: u32 = 2000;
 
-/// Membre connecté et assis dans `channel`, sans session vocale WebRTC.
+/// Member connected and seated in `channel`, without WebRTC voice session.
 pub async fn seated(server: &VoiceServer, nickname: &str, channel: ChannelId) -> Member {
     let mut member = Member::connect(server, nickname).await;
     let join = ClientMessage::JoinVoice {
@@ -40,7 +40,7 @@ pub async fn seated(server: &VoiceServer, nickname: &str, channel: ChannelId) ->
     member
 }
 
-/// Annonce un partage et ouvre sa session `screen`, établie au retour.
+/// Announces a share and opens its `screen` session, established on return.
 pub async fn share(member: &mut Member, kbps: u32, audio: bool) -> ScreenClient {
     let start = ClientMessage::StartShare {
         source: ShareSource::Screen,
@@ -59,19 +59,19 @@ pub async fn share(member: &mut Member, kbps: u32, audio: bool) -> ScreenClient 
     let client = ScreenClient::open(member, part).await;
     assert!(
         client.wait_until(MEDIA_WAIT, |stats| stats.connected).await,
-        "session du partageur non établie"
+        "sharer session not established"
     );
     client
 }
 
-/// Regarde le partage de `sharer` et ouvre sa session `screen`.
+/// Watches the share of `sharer` and opens its `screen` session.
 pub async fn watch(member: &mut Member, sharer: UserId) -> ScreenClient {
     let watch = ClientMessage::WatchShare { user_id: sharer };
     member.request(watch).await.unwrap();
     ScreenClient::open(member, Part::Viewer).await
 }
 
-/// Images reçues de `sharer`.
+/// Frames received from `sharer`.
 pub fn frames_from(stats: &Stats, sharer: UserId) -> usize {
     stats
         .frames
@@ -80,28 +80,28 @@ pub fn frames_from(stats: &Stats, sharer: UserId) -> usize {
         .count()
 }
 
-/// Après chaque trou dans les numéros d'images reçues, le flux reprend
-/// par une image clé ; rend le nombre de trous.
+/// After each gap in the received frame numbers, the flow resumes
+/// with a key frame; returns the number of gaps.
 pub fn assert_resumes_on_keyframes(frames: &[Received]) -> usize {
     let mut gaps = 0;
     for pair in frames.windows(2) {
         if pair[1].sequence != pair[0].sequence + 1 {
             gaps += 1;
-            assert!(pair[1].keyframe, "reprise sans image clé : {pair:?}");
+            assert!(pair[1].keyframe, "resume without key frame: {pair:?}");
         }
     }
     gaps
 }
 
-/// Marque de l'en-tête des images factices.
+/// Header mark of the fake frames.
 const VIDEO_MAGIC: &[u8; 4] = b"DVV|";
 
-/// Taille d'une trame de son du partage (Opus stéréo, 128 kbit/s, 20 ms).
+/// Size of a share sound frame (stereo Opus, 128 kbit/s, 20 ms).
 const AUDIO_BYTES: usize = 320;
 
-/// Image H.264 factice (Annex B) : SPS, PPS et tranche IDR pour une image
-/// clé, tranche ordinaire sinon. L'en-tête (partageur, numéro) est écrit
-/// en hexadécimal ASCII pour ne jamais imiter un code de début (00 00 01).
+/// Fake H.264 frame (Annex B): SPS, PPS and IDR slice for a key
+/// frame, ordinary slice otherwise. The header (sharer, number) is written
+/// in ASCII hexadecimal to never imitate a start code (00 00 01).
 pub fn video_frame(sharer: u64, sequence: u64, keyframe: bool, size: usize) -> Vec<u8> {
     let mut data = Vec::with_capacity(size);
     if keyframe {
@@ -117,7 +117,7 @@ pub fn video_frame(sharer: u64, sequence: u64, keyframe: bool, size: usize) -> V
     data
 }
 
-/// Partageur et numéro d'une image factice reçue, et si c'est une image clé.
+/// Sharer and number of a received fake frame, and whether it is a key frame.
 pub fn read_video(data: &[u8]) -> Option<(u64, u64, bool)> {
     let start = data.windows(4).position(|window| window == VIDEO_MAGIC)? + 4;
     let text = std::str::from_utf8(data.get(start..start + 34)?).ok()?;
@@ -130,42 +130,42 @@ pub fn read_video(data: &[u8]) -> Option<(u64, u64, bool)> {
     Some((sharer, sequence, keyframe))
 }
 
-/// Image reçue par un spectateur.
+/// Frame received by a viewer.
 #[derive(Debug, Clone, Copy)]
 pub struct Received {
-    /// Partageur qui l'a envoyée.
+    /// Sharer who sent it.
     pub sharer: u64,
-    /// Numéro de l'image chez le partageur (consécutifs à l'envoi).
+    /// Number of the frame at the sharer (consecutive at sending).
     pub sequence: u64,
-    /// Image clé.
+    /// Key frame.
     pub keyframe: bool,
-    /// Taille, en octets.
+    /// Size, in bytes.
     pub bytes: usize,
-    /// Instant de réception.
+    /// Instant of reception.
     pub at: Instant,
 }
 
-/// Comptes d'un client.
+/// Counts of a client.
 #[derive(Debug, Clone, Default)]
 pub struct Stats {
-    /// Session établie (ICE et DTLS).
+    /// Session established (ICE and DTLS).
     pub connected: bool,
-    /// Session fermée (fin reçue du serveur ou ICE perdu).
+    /// Session closed (end received from the server or ICE lost).
     pub closed: bool,
-    /// Images reçues (spectateur).
+    /// Frames received (viewer).
     pub frames: Vec<Received>,
-    /// Partageur de chaque trame de son reçue (spectateur).
+    /// Sharer of each sound frame received (viewer).
     pub audio: Vec<u64>,
-    /// Images envoyées : instant et taille (partageur).
+    /// Frames sent: instant and size (sharer).
     pub sent: Vec<(Instant, usize)>,
-    /// Demandes d'image clé reçues du serveur (partageur).
+    /// Key frame requests received from the server (sharer).
     pub keyframe_requests: u64,
-    /// Images clés envoyées (partageur).
+    /// Key frames sent (sharer).
     pub keyframes_sent: u64,
 }
 
 impl Stats {
-    /// Octets reçus entre ces instants.
+    /// Bytes received between these instants.
     pub fn received_between(&self, from: Instant, to: Instant) -> usize {
         self.frames
             .iter()
@@ -174,7 +174,7 @@ impl Stats {
             .sum()
     }
 
-    /// Octets envoyés entre ces instants.
+    /// Bytes sent between these instants.
     pub fn sent_between(&self, from: Instant, to: Instant) -> usize {
         self.sent
             .iter()
@@ -184,35 +184,35 @@ impl Stats {
     }
 }
 
-/// Rôle du client dans la session `screen`.
+/// Role of the client in the `screen` session.
 #[derive(Debug, Clone, Copy)]
 pub enum Part {
-    /// Envoie des images factices à `kbps`, 30 par seconde, et son son si
-    /// `audio`. Image clé au départ et sur demande du serveur seulement.
+    /// Sends fake frames at `kbps`, 30 per second, and its sound if
+    /// `audio`. Key frame at the start and on server request only.
     Sharer {
-        /// Identifiant du partageur, écrit dans chaque image.
+        /// Identifier of the sharer, written into each frame.
         user: u64,
-        /// Débit des images ordinaires (une image clé pèse trois fois plus).
+        /// Bitrate of ordinary frames (a key frame weighs three times more).
         kbps: u32,
-        /// Envoie aussi le son du partage.
+        /// Also sends the share sound.
         audio: bool,
     },
-    /// Propose une piste vidéo et une piste audio en réception.
+    /// Offers a video track and an audio track for reception.
     Viewer,
 }
 
-/// Client de la session `screen`.
+/// Client of the `screen` session.
 pub struct ScreenClient {
     answers: mpsc::Sender<String>,
     offers: mpsc::Sender<Renegotiation>,
-    /// Comptes du client, tenus par sa tâche.
+    /// Counts of the client, kept by its task.
     pub stats: Arc<Mutex<Stats>>,
     task: JoinHandle<()>,
 }
 
 impl ScreenClient {
-    /// Prépare la session sur l'interface par laquelle `member` joint le
-    /// serveur ; rend l'offre `sdp_offer` à envoyer.
+    /// Prepares the session on the interface through which `member` reaches the
+    /// server; returns the offer `sdp_offer` to send.
     pub async fn start(member: &Member, part: Part) -> (Self, ClientMessage) {
         let local_ip = member.connection.local_addr().unwrap().ip();
         let media: &[(MediaKind, Direction)] = match part {
@@ -246,15 +246,15 @@ impl ScreenClient {
         )
     }
 
-    /// Ouvre la session : envoie l'offre et passe la réponse du serveur.
+    /// Opens the session: sends the offer and passes the server answer.
     pub async fn open(member: &mut Member, part: Part) -> Self {
         let (client, offer) = Self::start(member, part).await;
         client.negotiate(member, offer).await;
         client
     }
 
-    /// Renégocie la session ouverte en y ajoutant ces pistes (un partageur
-    /// qui se met à regarder, par exemple).
+    /// Renegotiates the open session by adding these tracks (a sharer
+    /// who starts watching, for example).
     pub async fn renegotiate(&self, member: &mut Member, media: &[(MediaKind, Direction)]) {
         let (reply, offer) = oneshot::channel();
         let request = Renegotiation {
@@ -270,7 +270,7 @@ impl ScreenClient {
         self.negotiate(member, offer).await;
     }
 
-    /// Envoie une offre et passe la réponse du serveur à la session.
+    /// Sends an offer and passes the server answer to the session.
     async fn negotiate(&self, member: &mut Member, offer: ClientMessage) {
         member.connection.send(offer).await.unwrap();
         let answer = member
@@ -285,17 +285,17 @@ impl ScreenClient {
             })
             .await;
         let ServerMessage::SdpAnswer { sdp, .. } = answer else {
-            panic!("offre « écran » refusée : {answer:?}");
+            panic!("\"screen\" offer refused: {answer:?}");
         };
         self.answers.send(sdp.into_inner()).await.unwrap();
     }
 
-    /// Copie des comptes.
+    /// Copy of the counts.
     pub fn snapshot(&self) -> Stats {
         self.stats.lock().unwrap().clone()
     }
 
-    /// Attend que `done` soit vrai ; `false` après `timeout`.
+    /// Waits until `done` is true; `false` after `timeout`.
     pub async fn wait_until(&self, timeout: Duration, done: impl Fn(&Stats) -> bool) -> bool {
         let deadline = Instant::now() + timeout;
         while Instant::now() < deadline {
@@ -307,7 +307,7 @@ impl ScreenClient {
         done(&self.stats.lock().unwrap())
     }
 
-    /// Arrête le client ; rend ses comptes.
+    /// Stops the client; returns its counts.
     pub async fn stop(self) -> Stats {
         drop(self.answers);
         self.task.await.unwrap();

@@ -1,6 +1,6 @@
-//! Admins et bannissements par clé publique, réglages modifiables à chaud
-//! (F76, F90). La base est écrite à côté du serveur, comme le feront
-//! l'application d'une configuration et le fichier miroir.
+//! Admins and bans by public key, settings modifiable live
+//! (F76, F90). The database is written next to the server, as will
+//! the application of a configuration and the mirror file.
 
 mod common;
 mod support;
@@ -15,10 +15,10 @@ use disvoice_protocol::{
 use rusqlite::Connection as Database;
 use support::wait_for;
 
-/// Nom du fichier de base dans le dossier de données.
+/// Name of the database file in the data folder.
 const DATABASE_FILE: &str = "disvoice.sqlite";
 
-/// Exécute `sql` sur la base d'un serveur, en marche ou arrêté.
+/// Runs `sql` on the database of a server, running or stopped.
 fn write_database(data_dir: &Path, sql: &str, params: impl rusqlite::Params) {
     let database = Database::open(data_dir.join(DATABASE_FILE)).unwrap();
     database
@@ -30,14 +30,14 @@ fn write_database(data_dir: &Path, sql: &str, params: impl rusqlite::Params) {
 fn refused(result: Result<Connection, ConnectError>) -> ErrorCode {
     match result {
         Err(ConnectError::Rejected(code)) => code,
-        Err(other) => panic!("refus attendu, reçu {other:?}"),
-        Ok(_) => panic!("refus attendu, connexion acceptée"),
+        Err(other) => panic!("refusal expected, got {other:?}"),
+        Ok(_) => panic!("refusal expected, connection accepted"),
     }
 }
 
-/// Une clé déclarée admin avant la première connexion de son identité (la
-/// clé du MCP) est admin dès son arrivée, et le reste après un redémarrage
-/// sans elle dans le fichier : la base fait foi.
+/// A key declared admin before the first connection of its identity (the
+/// MCP key) is admin from its arrival, and stays so after a restart
+/// without it in the file: the database is authoritative.
 #[tokio::test]
 async fn admin_key_declared_before_first_connection() {
     let data = tempfile::tempdir().unwrap();
@@ -59,8 +59,8 @@ async fn admin_key_declared_before_first_connection() {
     server.shutdown().await;
 }
 
-/// Une clé bannie avant la première connexion de son identité est refusée
-/// dès son arrivée.
+/// A key banned before the first connection of its identity is refused
+/// from its arrival.
 #[tokio::test]
 async fn never_seen_key_can_be_banned() {
     let data = tempfile::tempdir().unwrap();
@@ -82,8 +82,8 @@ async fn never_seen_key_can_be_banned() {
     server.shutdown().await;
 }
 
-/// Le maximum d'utilisateurs est relu en base à chaque connexion : changé,
-/// il s'applique sans redémarrage. Les sessions ouvertes restent.
+/// The maximum number of users is re-read from the database at each connection: changed,
+/// it applies without restart. Open sessions stay.
 #[tokio::test]
 async fn max_users_changes_without_restart() {
     let data = tempfile::tempdir().unwrap();
@@ -111,7 +111,7 @@ async fn max_users_changes_without_restart() {
     server.shutdown().await;
 }
 
-/// Le débit par défaut est lu en base à chaque création de canal vocal.
+/// The default bitrate is read from the database at each voice channel creation.
 #[tokio::test]
 async fn default_bitrate_is_read_from_the_database() {
     let data = tempfile::tempdir().unwrap();

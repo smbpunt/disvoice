@@ -1,5 +1,5 @@
-//! Le vrai serveur dans un processus à part : sa mémoire résidente est la
-//! sienne seule, et son journal dit combien de temps la migration a pris.
+//! The real server in a separate process: its resident memory is its
+//! own alone, and its log says how long the migration took.
 
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -11,12 +11,12 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail};
 use disvoice_server::{Config, ServerOptions, start};
 
-/// Ligne écrite par le processus serveur quand il écoute.
+/// Line written by the server process when it listens.
 const READY: &str = "PRÊT ";
 
-/// Mode « serveur » du banc : démarre `disvoice_server::start` sur `data`
-/// avec la configuration `config`, annonce son adresse, s'arrête quand
-/// l'entrée standard se ferme. Journal sur la sortie d'erreur.
+/// "Server" mode of the bench: starts `disvoice_server::start` on `data`
+/// with the `config` configuration, announces its address, stops when
+/// standard input closes. Log on standard error.
 pub(crate) fn serve(data: &Path, config: &Path) -> Result<()> {
     tracing_subscriber::fmt()
         .with_max_level(tracing::Level::INFO)
@@ -40,19 +40,19 @@ pub(crate) fn serve(data: &Path, config: &Path) -> Result<()> {
     })
 }
 
-/// Processus serveur lancé par le banc.
+/// Server process launched by the bench.
 pub(crate) struct Server {
     process: Child,
     stdin: Option<ChildStdin>,
-    /// Adresse WebSocket.
+    /// WebSocket address.
     pub(crate) address: SocketAddr,
-    /// Délai entre le lancement et l'écoute (migrations comprises).
+    /// Delay between launch and listening (migrations included).
     pub(crate) ready_after: Duration,
     log: PathBuf,
 }
 
 impl Server {
-    /// Lance le banc en mode serveur ; attend qu'il écoute.
+    /// Launches the bench in server mode; waits until it listens.
     pub(crate) fn spawn(data: &Path, config: &Path, log: &Path) -> Result<Self> {
         let started = Instant::now();
         let mut process = Command::new(std::env::current_exe()?)
@@ -63,11 +63,11 @@ impl Server {
             .stdout(Stdio::piped())
             .stderr(File::create(log)?)
             .spawn()?;
-        let stdout = process.stdout.take().context("sortie du serveur")?;
+        let stdout = process.stdout.take().context("server output")?;
         let mut line = String::new();
         BufReader::new(stdout).read_line(&mut line)?;
         let Some(address) = line.trim().strip_prefix(READY) else {
-            bail!("serveur non démarré (voir {})", log.display());
+            bail!("server not started (see {})", log.display());
         };
         Ok(Self {
             address: address.parse()?,
@@ -78,33 +78,33 @@ impl Server {
         })
     }
 
-    /// Identifiant du processus serveur.
+    /// Server process identifier.
     pub(crate) fn pid(&self) -> u32 {
         self.process.id()
     }
 
-    /// Durée de la migration `version` notée dans le journal, en ms.
+    /// Duration of migration `version` noted in the log, in ms.
     pub(crate) fn migration_ms(&self, version: u32) -> Option<u64> {
         let text = std::fs::read_to_string(&self.log).ok()?;
-        let prefix = format!("migration {version} appliquée en ");
+        let prefix = format!("migration {version} applied in ");
         text.lines().find_map(|line| {
             let rest = &line[line.find(&prefix)? + prefix.len()..];
             rest.strip_suffix(" ms")?.parse().ok()
         })
     }
 
-    /// Arrête le serveur proprement (entrée standard fermée).
+    /// Stops the server cleanly (standard input closed).
     pub(crate) fn stop(mut self) -> Result<()> {
         drop(self.stdin.take());
         let status = self.process.wait()?;
         if !status.success() {
-            bail!("arrêt du serveur : {status}");
+            bail!("server shutdown: {status}");
         }
         Ok(())
     }
 }
 
-/// Mémoire résidente d'un processus (Kio), lue par `ps`.
+/// Resident memory of a process (KiB), read through `ps`.
 pub(crate) fn rss_kib(pid: u32) -> Option<u64> {
     let out = Command::new("ps")
         .args(["-o", "rss=", "-p", &pid.to_string()])

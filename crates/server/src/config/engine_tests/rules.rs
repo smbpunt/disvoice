@@ -1,5 +1,5 @@
-//! Fichiers invalides : version, `password`, champs inconnus, doublons,
-//! identifiants inconnus, chacun situé par ligne et colonne.
+//! Invalid files: version, `password`, unknown fields, duplicates,
+//! unknown identifiers, each located by line and column.
 
 use super::super::document::DocumentError;
 use super::super::parse::{Element, Location, ParseError, Problem, locate, parse};
@@ -8,12 +8,12 @@ use super::{Counts, FIXTURE, channel_id, doc, edited};
 
 fn error(text: &str) -> ParseError {
     match parse(text) {
-        Ok(_) => panic!("devrait être refusé :\n{text}"),
+        Ok(_) => panic!("should be refused:\n{text}"),
         Err(error) => error,
     }
 }
 
-/// Ligne (à partir de 1) de la première occurrence de `needle` après `after`.
+/// Line (from 1) of the first occurrence of `needle` after `after`.
 fn line_of(text: &str, after: &str, needle: &str) -> usize {
     let start = text.find(after).unwrap();
     let offset = start + text[start..].find(needle).unwrap();

@@ -1,5 +1,5 @@
-//! Portée d'une diffusion et politique des canaux connue du registre :
-//! logique pure. Qui reçoit quoi est décidé par les fonctions de `rights`.
+//! Scope of a broadcast and channel policy known to the registry:
+//! pure logic. Who receives what is decided by the functions of `rights`.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -10,54 +10,54 @@ use disvoice_protocol::{ChannelId, MessageId, UserId};
 use crate::rights::{self, ChannelPolicy, Viewer};
 use crate::server_info::Layout;
 
-/// À qui s'adresse une diffusion.
+/// To whom a broadcast is addressed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Scope {
-    /// Toutes les sessions (utilisateurs, nom du serveur…).
+    /// All sessions (users, server name…).
     Everyone,
-    /// Les sessions qui voient ce canal et son vocal (présences, « qui
-    /// parle », partages), invité compris (F110).
+    /// The sessions that see this channel and its voice (presences, "who
+    /// speaks", shares), guest included (F110).
     Channel(ChannelId),
-    /// Départ du vocal (F136) : les sessions qui voient ce canal, plus
-    /// celle de l'utilisateur qui part, une seule fois même s'il voit
-    /// encore le canal.
+    /// Departure from voice (F136): the sessions that see this channel, plus
+    /// that of the user who leaves, once even if they
+    /// still see the channel.
     Departure {
-        /// Canal quitté.
+        /// Channel left.
         channel: ChannelId,
-        /// Utilisateur qui part.
+        /// User who leaves.
         user: UserId,
     },
-    /// Les sessions qui peuvent lire ce message (chat).
+    /// The sessions that can read this message (chat).
     Message {
-        /// Canal du message.
+        /// Channel of the message.
         channel: ChannelId,
-        /// Message concerné.
+        /// Message concerned.
         id: MessageId,
     },
 }
 
-/// Numéro d'une disposition, croissant dans l'ordre des écritures en base.
+/// Number of a layout, increasing in the order of the writes in the database.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct LayoutRevision(u64);
 
-/// Distributeur des numéros de disposition, à appeler dans le thread de la
-/// base juste après l'écriture : deux modifications concurrentes ne peuvent
-/// pas laisser au registre une politique périmée.
+/// Dispenser of layout numbers, to be called in the database thread
+/// right after the write: two concurrent modifications cannot
+/// leave the registry with a stale policy.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct LayoutRevisions(Arc<AtomicU64>);
 
 impl LayoutRevisions {
-    /// Numéro suivant (le premier vaut 1 ; 0 est la disposition de départ).
+    /// Next number (the first is 1; 0 is the starting layout).
     pub(crate) fn next(&self) -> LayoutRevision {
         LayoutRevision(self.0.fetch_add(1, Ordering::SeqCst) + 1)
     }
 }
 
-/// Politique de chaque canal, tenue à jour à chaque nouvelle disposition.
+/// Policy of each channel, kept up to date at each new layout.
 ///
-/// Un canal supprimé garde sa dernière politique : ses derniers événements
-/// (départs du vocal) restent filtrés comme avant. Un canal jamais vu n'est
-/// montré à personne.
+/// A deleted channel keeps its last policy: its last events
+/// (voice departures) stay filtered as before. A channel never seen is
+/// shown to nobody.
 #[derive(Debug, Default)]
 pub(crate) struct Policies {
     channels: HashMap<ChannelId, ChannelPolicy>,
@@ -65,15 +65,15 @@ pub(crate) struct Policies {
 }
 
 impl Policies {
-    /// Politiques de la disposition de départ.
+    /// Policies of the starting layout.
     pub(crate) fn from_layout(layout: &Layout) -> Self {
         let mut policies = Self::default();
         policies.insert(layout);
         policies
     }
 
-    /// Reprend la politique de chaque canal de `layout`, sauf si une
-    /// disposition plus récente est déjà connue ; rend `false` alors.
+    /// Takes over the policy of each channel of `layout`, unless a
+    /// more recent layout is already known; returns `false` then.
     pub(crate) fn update(&mut self, layout: &Layout, revision: LayoutRevision) -> bool {
         if revision <= self.revision {
             return false;
@@ -89,13 +89,13 @@ impl Policies {
         }
     }
 
-    /// Politique connue de ce canal.
+    /// Known policy of this channel.
     pub(crate) fn policy(&self, channel: ChannelId) -> Option<ChannelPolicy> {
         self.channels.get(&channel).copied()
     }
 
-    /// La session de `user`, vue comme `viewer`, doit-elle recevoir une
-    /// diffusion de cette portée ?
+    /// Must the session of `user`, seen as `viewer`, receive a
+    /// broadcast of this scope?
     pub(crate) fn admits(&self, user: UserId, viewer: Viewer, scope: Scope) -> bool {
         match scope {
             Scope::Everyone => true,
@@ -171,12 +171,12 @@ mod tests {
         assert!(policies.admits(other(), member, Scope::Channel(public)));
         assert!(!policies.admits(other(), member, Scope::Channel(reserved)));
         assert!(policies.admits(other(), admin, Scope::Channel(reserved)));
-        // Plancher : depuis l'arrivée dans le canal 1, complet dans le 2.
+        // Floor: since arrival in channel 1, full in channel 2.
         assert!(!policies.admits(other(), member, message(public, 5)));
         assert!(policies.admits(other(), member, message(public, 6)));
         assert!(!policies.admits(other(), member, message(reserved, 1)));
         assert!(policies.admits(other(), admin, message(reserved, 1)));
-        // Invité du canal réservé : son vocal, pas son chat (F110).
+        // Guest of the reserved channel: its voice, not its chat (F110).
         let guest = Viewer {
             guest: Some(reserved),
             ..member
@@ -199,14 +199,14 @@ mod tests {
         let stale = revisions.next();
         assert!(policies.update(&layout(ChannelAudience::Everyone), public));
         assert!(policies.admits(other(), member, Scope::Channel(reserved)));
-        // Une disposition plus ancienne arrivée en retard est ignorée.
+        // An older layout arrived late is ignored.
         assert!(!policies.update(&layout(ChannelAudience::Admins), public));
         assert!(policies.update(&layout(ChannelAudience::Admins), stale));
         assert!(!policies.admits(other(), member, Scope::Channel(reserved)));
     }
 
-    /// Qui perd l'accès au canal apprend son propre départ, et une seule
-    /// fois s'il le voit encore (disposition pas encore reçue, course).
+    /// Whoever loses access to the channel learns their own departure, and only
+    /// once if they still see it (layout not yet received, race).
     #[test]
     fn departures_reach_the_leaving_user_exactly_once() {
         let policies = Policies::from_layout(&layout(ChannelAudience::Admins));

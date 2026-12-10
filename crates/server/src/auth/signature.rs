@@ -1,14 +1,14 @@
-//! Vérification de la signature du défi (identité Ed25519).
+//! Verification of the challenge signature (Ed25519 identity).
 
 use disvoice_protocol::{Challenge, PublicKey, Signature, auth_payload};
 use ed25519_dalek::VerifyingKey;
 
-/// Signature invalide ou clé publique invalide.
+/// Invalid signature or invalid public key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("signature du défi invalide")]
+#[error("invalid challenge signature")]
 pub(crate) struct BadSignature;
 
-/// Vérifie que `signature` est la signature du défi par la clé `public_key`.
+/// Checks that `signature` is the signature of the challenge by the key `public_key`.
 pub(crate) fn verify_challenge(
     public_key: &PublicKey,
     challenge: &Challenge,

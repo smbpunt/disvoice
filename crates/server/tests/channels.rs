@@ -1,5 +1,5 @@
-//! Catégories et canaux (F10, F11, F13) et débit par canal (F26) : gérés
-//! par les admins, diffusés à tous, conservés après redémarrage.
+//! Categories and channels (F10, F11, F13) and bitrate per channel (F26): managed
+//! by admins, broadcast to everyone, kept after restart.
 
 mod common;
 mod support;
@@ -20,7 +20,7 @@ fn channel_name(text: &str) -> ChannelName {
     ChannelName::new(text).unwrap()
 }
 
-/// Attend la prochaine disposition diffusée.
+/// Waits for the next broadcast layout.
 async fn next_layout(connection: &mut Connection) -> (Vec<(CategoryId, String)>, Vec<ChannelInfo>) {
     match wait_for(connection, |m| {
         matches!(m, ServerMessage::LayoutChanged { .. })
@@ -56,8 +56,8 @@ fn find(channels: &[ChannelInfo], name: &str) -> ChannelId {
         .id
 }
 
-/// F10, F11, F13 : un admin crée, renomme, déplace et supprime ; tous les
-/// connectés reçoivent la nouvelle disposition, qui survit au redémarrage.
+/// F10, F11, F13: an admin creates, renames, moves and deletes; all
+/// connected users receive the new layout, which survives the restart.
 #[tokio::test]
 async fn admin_manages_layout_and_everyone_sees_it() {
     let data = tempfile::tempdir().unwrap();
@@ -106,15 +106,15 @@ async fn admin_manages_layout_and_everyone_sees_it() {
             ("partie", Some(games), 1)
         ]
     );
-    // F11 : un canal vocal prend le débit par défaut, un canal texte n'en a pas.
+    // F11: a voice channel takes the default bitrate, a text channel has none.
     let default_voice = ChannelKind::Voice {
         share: disvoice_protocol::SharePolicy::Everyone,
         bitrate: Bitrate::DEFAULT,
     };
     assert_eq!(channels[1].kind, default_voice);
     assert_eq!(channels[0].kind, ChannelKind::Text);
-    // F53, F73 : un canal créé depuis le client est en « depuis l'arrivée »
-    // et ouvert à tous.
+    // F53, F73: a channel created from the client is in "since arrival"
+    // and open to everyone.
     assert!(channels.iter().all(|channel| {
         channel.history == HistoryMode::SinceJoin && channel.audience == ChannelAudience::Everyone
     }));
@@ -153,7 +153,7 @@ async fn admin_manages_layout_and_everyone_sees_it() {
         ]
     );
 
-    // Supprimer une catégorie sort ses canaux de toute catégorie.
+    // Deleting a category moves its channels out of any category.
     chief.delete_category(misc).await.unwrap();
     let (categories, channels) = next_layout(&mut member).await;
     assert_eq!(categories.len(), 1);
@@ -178,7 +178,7 @@ async fn admin_manages_layout_and_everyone_sees_it() {
     restarted.shutdown().await;
 }
 
-/// F26 : le débit se règle sur un canal vocal seulement, et persiste.
+/// F26: the bitrate is set on a voice channel only, and persists.
 #[tokio::test]
 async fn bitrate_is_set_on_voice_channels_only() {
     let data = tempfile::tempdir().unwrap();
@@ -230,8 +230,8 @@ async fn bitrate_is_set_on_voice_channels_only() {
     restarted.shutdown().await;
 }
 
-/// Supprimer un canal supprime son historique ; un identifiant inconnu
-/// répond `not_found`.
+/// Deleting a channel deletes its history; an unknown identifier
+/// answers `not_found`.
 #[tokio::test]
 async fn deleting_a_channel_deletes_its_history() {
     let data = tempfile::tempdir().unwrap();

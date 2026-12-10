@@ -1,5 +1,5 @@
-//! Conversion entre les dates TOML (fin d'un bannissement) et les instants
-//! du protocole, en UTC, sans dépendance.
+//! Conversion between TOML dates (end of a ban) and the protocol
+//! instants, in UTC, without dependency.
 
 use disvoice_protocol::Timestamp;
 use toml_edit::{Date, Datetime, Offset, Time};
@@ -7,7 +7,7 @@ use toml_edit::{Date, Datetime, Offset, Time};
 const SECONDS_PER_DAY: i64 = 86_400;
 const NANOS_PER_MILLI: u32 = 1_000_000;
 
-/// Instant d'une date TOML complète avec fuseau (`2026-12-05T18:00:00Z`).
+/// Instant of a complete TOML date with time zone (`2026-12-05T18:00:00Z`).
 pub(crate) fn to_timestamp(datetime: &Datetime) -> Result<Timestamp, &'static str> {
     let incomplete =
         "date et heure complètes avec fuseau attendues, par exemple 2026-12-05T18:00:00Z";
@@ -33,8 +33,8 @@ pub(crate) fn to_timestamp(datetime: &Datetime) -> Result<Timestamp, &'static st
     Ok(Timestamp(seconds * 1000 + millis))
 }
 
-/// Date TOML en UTC d'un instant ; les millisecondes ne sont écrites que si
-/// elles ne sont pas nulles.
+/// TOML date in UTC of an instant; milliseconds are written only if
+/// they are not zero.
 pub(crate) fn from_timestamp(timestamp: Timestamp) -> Datetime {
     let seconds = timestamp.0.div_euclid(1000);
     let millis = timestamp.0.rem_euclid(1000);
@@ -57,12 +57,12 @@ pub(crate) fn from_timestamp(timestamp: Timestamp) -> Datetime {
     }
 }
 
-/// Valeur déjà bornée (heure, minute, seconde, mois, jour).
+/// Already bounded value (hour, minute, second, month, day).
 fn small(value: i64) -> u8 {
     u8::try_from(value).unwrap_or(0)
 }
 
-/// Jours depuis le 1er janvier 1970 (algorithme de H. Hinnant).
+/// Days since 1 January 1970 (algorithm by H. Hinnant).
 fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     let year = if month <= 2 { year - 1 } else { year };
     let era = year.div_euclid(400);
@@ -73,7 +73,7 @@ fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     era * 146_097 + day_of_era - 719_468
 }
 
-/// Année, mois et jour d'un nombre de jours depuis 1970.
+/// Year, month and day of a number of days since 1970.
 fn civil_from_days(days: i64) -> (i64, u8, u8) {
     let days = days + 719_468;
     let era = days.div_euclid(146_097);

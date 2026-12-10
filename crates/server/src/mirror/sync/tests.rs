@@ -1,4 +1,4 @@
-//! Décisions du miroir, sans fichier ni base.
+//! Mirror decisions, without file or database.
 
 use disvoice_protocol::ChannelId;
 
@@ -7,7 +7,7 @@ use crate::config::rebase;
 
 const KEY: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
-/// Fichier synchronisé : un admin, #accueil (1) commenté.
+/// Synchronized file: one admin, #accueil (1) commented.
 fn file(name: &str, port: u16, extra: &str) -> String {
     format!(
         "# Mon serveur.\nconfig_version = 2\n# Nom.\nname = \"Serveur\"\n# Max.\nmax_users = 10\n\
@@ -30,14 +30,14 @@ fn mirror() -> Mirror {
 fn apply(decision: FileDecision) -> FileChange {
     match decision {
         FileDecision::Apply(change) => change,
-        other => panic!("application attendue : {other:?}"),
+        other => panic!("application expected: {other:?}"),
     }
 }
 
 fn rejected(decision: FileDecision) -> InvalidConfig {
     match decision {
         FileDecision::Reject(error) => error,
-        other => panic!("refus attendu : {other:?}"),
+        other => panic!("refusal expected: {other:?}"),
     }
 }
 
@@ -68,7 +68,7 @@ fn an_edit_is_the_difference_with_the_synced_version() {
     ));
 }
 
-/// F82 : erreur claire, avec la ligne.
+/// F82: clear error, with the line.
 #[test]
 fn an_invalid_file_is_rejected_with_its_line() {
     let broken = file("accueil", 1, "").replace("max_users = 10", "max_users = ");
@@ -82,7 +82,7 @@ fn an_invalid_file_is_rejected_with_its_line() {
     );
     let error = rejected(mirror().on_file(&unknown));
     assert!(error.message.contains("identifiant de canal 9"), "{error}");
-    assert_eq!(error.line, Some(28), "ligne de son « id = 9 »");
+    assert_eq!(error.line, Some(28), "line of its « id = 9 »");
     let password = format!("password = \"x\"\n{}", file("accueil", 1, ""));
     let error = rejected(mirror().on_file(&password));
     assert!(error.message.contains("DISVOICE_INITIAL_PASSWORD"));
@@ -94,7 +94,7 @@ fn an_invalid_file_is_rejected_with_its_line() {
     );
 }
 
-/// F79 : un changement de réseau est signalé.
+/// F79: a network change is reported.
 #[test]
 fn a_network_edit_is_flagged() {
     let change = apply(mirror().on_file(&file("accueil", 7, "")));
@@ -108,15 +108,15 @@ fn base_changes_wait_while_the_file_is_rejected() {
     assert_eq!(mirror.on_base_change(), BaseDecision::Rewrite);
     mirror.reject();
     assert_eq!(mirror.on_base_change(), BaseDecision::Wait);
-    // Revenu à la version synchronisée : il faut quand même réécrire ce
-    // que les clients ont changé entre-temps.
+    // Back to the synchronized version: what the clients changed in the
+    // meantime must still be rewritten.
     let change = apply(mirror.on_file(&file("accueil", 1, "")));
     assert!(change.changes.is_empty());
     mirror.settle(change.file);
     assert_eq!(mirror.on_base_change(), BaseDecision::Rewrite);
 }
 
-/// F80 : l'identifiant d'un canal créé est écrit, les commentaires restent.
+/// F80: the identifier of a created channel is written, the comments stay.
 #[test]
 fn the_rewrite_writes_created_ids_and_keeps_comments() {
     let created = "# Mon nouveau canal.\n[[channels]]\nname = \"neuf\"\ntype = \"voice\"\n";
@@ -126,7 +126,7 @@ fn the_rewrite_writes_created_ids_and_keeps_comments() {
         &change.changes[..],
         [Change::CreateChannel { channel, .. }] if channel.id.is_none()
     ));
-    // Après application, la base a attribué l'identifiant 2.
+    // After application, the database assigned identifier 2.
     let with_id = file(
         "accueil",
         1,
@@ -141,8 +141,8 @@ fn the_rewrite_writes_created_ids_and_keeps_comments() {
     assert_eq!(rewrite(&rewritten, &state).unwrap(), None);
 }
 
-/// Un client crée un canal pendant que le fichier est invalide ; le
-/// fichier corrigé renomme #accueil : les deux restent.
+/// A client creates a channel while the file is invalid; the
+/// fixed file renames #accueil: both stay.
 #[test]
 fn a_client_change_made_while_the_file_was_invalid_survives() {
     let mut mirror = mirror();

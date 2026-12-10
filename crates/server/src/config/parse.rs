@@ -1,5 +1,5 @@
-//! Analyse d'un fichier de configuration version 2 en [`ConfigDocument`],
-//! avec la ligne et la colonne de chaque erreur (F82).
+//! Parsing of a version 2 configuration file into [`ConfigDocument`],
+//! with the line and column of each error (F82).
 
 use std::ops::Range;
 
@@ -24,20 +24,20 @@ mod locate;
 pub(crate) use legacy::{LegacyFile, legacy};
 pub(crate) use locate::{Element, locate};
 
-/// Position dans le texte, comptée à partir de 1.
+/// Position in the text, counted from 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Location {
-    /// Ligne.
+    /// Line.
     pub(crate) line: usize,
-    /// Colonne, en caractères.
+    /// Column, in characters.
     pub(crate) column: usize,
 }
 
 impl Location {
-    /// Début du fichier, quand l'erreur ne vise aucun endroit précis.
+    /// Start of the file, when the error targets no precise place.
     pub(crate) const START: Location = Location { line: 1, column: 1 };
 
-    /// Position d'un octet du texte.
+    /// Position of a byte of the text.
     pub(crate) fn of(text: &str, offset: usize) -> Self {
         let before = text.get(..offset).unwrap_or(text);
         let line_start = before.rfind('\n').map_or(0, |index| index + 1);
@@ -47,82 +47,82 @@ impl Location {
         }
     }
 
-    /// Position du début d'une plage, ou début du fichier.
+    /// Position of the start of a range, or start of the file.
     pub(crate) fn of_span(text: &str, span: Option<Range<usize>>) -> Self {
         span.map_or(Self::START, |span| Self::of(text, span.start))
     }
 }
 
-/// Fichier invalide : où, et pourquoi.
+/// Invalid file: where, and why.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("ligne {}, colonne {} : {problem}", location.line, location.column)]
 pub(crate) struct ParseError {
-    /// Endroit de l'erreur.
+    /// Location of the error.
     pub(crate) location: Location,
-    /// Raison.
+    /// Reason.
     pub(crate) problem: Problem,
 }
 
-/// Raison d'un fichier invalide.
+/// Reason for an invalid file.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum Problem {
-    /// Le texte n'est pas du TOML.
+    /// The text is not TOML.
     #[error("TOML invalide : {0}")]
     Syntax(String),
-    /// Fichier sans `config_version` : ancien format (V1).
+    /// File without `config_version`: old format (V1).
     #[error("« config_version = 2 » manquant : ce fichier est à l'ancien format")]
     MissingVersion,
-    /// Version de format inconnue.
+    /// Unknown format version.
     #[error("config_version = {0} n'est pas pris en charge, seule la version 2 l'est")]
     UnsupportedVersion(String),
-    /// Champ `password` : le mot de passe n'est plus dans le fichier (F78).
+    /// `password` field: the password is no longer in the file (F78).
     #[error(
         "le champ « password » n'est plus accepté : le mot de passe se change dans le client, \
          ou vient de la variable d'environnement DISVOICE_INITIAL_PASSWORD au premier démarrage \
          (base vide)"
     )]
     Password,
-    /// Champ inconnu.
+    /// Unknown field.
     #[error("champ inconnu « {0} »")]
     UnknownField(String),
-    /// Champ obligatoire absent.
+    /// Required field missing.
     #[error("champ obligatoire « {0} » manquant")]
     MissingField(&'static str),
-    /// Valeur de mauvais type ou hors bornes.
+    /// Value of the wrong type or out of bounds.
     #[error("« {field} » : {reason}")]
     InvalidValue {
-        /// Champ en cause.
+        /// Field concerned.
         field: &'static str,
-        /// Explication.
+        /// Explanation.
         reason: String,
     },
-    /// Doublon ou ports identiques (F77).
+    /// Duplicate or identical ports (F77).
     #[error(transparent)]
     Document(#[from] DocumentError),
 }
 
-/// Règle de `config_version`.
+/// Rule for `config_version`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum VersionRule {
-    /// Fichier sur le disque : la version est obligatoire, un fichier sans
-    /// version est à l'ancien format (V1).
+    /// File on disk: the version is mandatory, a file without
+    /// version is in the old format (V1).
     Required,
-    /// Texte donné par le code : la version, si elle est écrite, vaut 2.
+    /// Text given by the code: the version, if written, is 2.
     Implied,
 }
 
-/// Analyse et valide un fichier version 2.
+/// Parses and validates a version 2 file.
 pub(crate) fn parse(text: &str) -> Result<ConfigDocument, ParseError> {
     parse_with(text, VersionRule::Required)
 }
 
-/// Analyse et valide une configuration donnée par le code, où
-/// `config_version` est facultatif.
+/// Parses and validates a configuration given by the code, where
+/// `config_version` is optional.
 pub(super) fn parse_embedded(text: &str) -> Result<ConfigDocument, ParseError> {
     parse_with(text, VersionRule::Implied)
 }
 
-/// Texte TOML, chaque erreur de syntaxe située.
+/// TOML text, each syntax error located.
 fn toml_of(text: &str) -> Result<Document<&str>, ParseError> {
     Document::parse(text).map_err(|error| ParseError {
         location: Location::of_span(text, error.span()),
@@ -147,7 +147,7 @@ fn parse_with(text: &str, rule: VersionRule) -> Result<ConfigDocument, ParseErro
     })
 }
 
-/// `config_version` égal à 2, présent si la règle l'exige.
+/// `config_version` equal to 2, present if the rule requires it.
 fn check_version(text: &str, root: &Table, rule: VersionRule) -> Result<(), ParseError> {
     let Some(item) = root.get(word::CONFIG_VERSION) else {
         return match rule {
@@ -170,7 +170,7 @@ fn check_version(text: &str, root: &Table, rule: VersionRule) -> Result<(), Pars
     })
 }
 
-/// Contenu du document, champ par champ.
+/// Content of the document, field by field.
 fn document_parts(root: &Fields) -> Result<DocumentParts, ParseError> {
     let settings = ServerSettings {
         name: root.required(word::NAME, convert::<ServerName>)?,
@@ -209,7 +209,7 @@ fn document_parts(root: &Fields) -> Result<DocumentParts, ParseError> {
     })
 }
 
-/// Section `[network]`.
+/// `[network]` section.
 fn network(fields: &Fields) -> Result<NetworkConfig, ParseError> {
     Ok(NetworkConfig {
         bind_address: fields.required(word::BIND_ADDRESS, convert)?,
@@ -219,7 +219,7 @@ fn network(fields: &Fields) -> Result<NetworkConfig, ParseError> {
     })
 }
 
-/// Bloc `[[bans]]` ; sans `expires`, le bannissement est définitif.
+/// `[[bans]]` block; without `expires`, the ban is permanent.
 fn ban(fields: &Fields) -> Result<BanEntry, ParseError> {
     let expiry = fields.optional(word::EXPIRES, |item| {
         let datetime = item.as_datetime().ok_or("date attendue")?;
@@ -233,8 +233,8 @@ fn ban(fields: &Fields) -> Result<BanEntry, ParseError> {
     })
 }
 
-/// Bloc de canal ; un canal vocal sans débit prend le débit par défaut, et
-/// sans droit de partager, « tout le monde » (F119).
+/// Channel block; a voice channel without bitrate takes the default bitrate, and
+/// without sharing right, "everyone" (F119).
 fn channel(fields: &Fields, default_bitrate: Bitrate) -> Result<ChannelEntry, ParseError> {
     let channel_type = fields.required(word::TYPE, convert::<ChannelType>)?;
     let bitrate = fields.optional(word::BITRATE, convert::<Bitrate>)?;
@@ -267,7 +267,7 @@ fn channel(fields: &Fields, default_bitrate: Bitrate) -> Result<ChannelEntry, Pa
     })
 }
 
-/// Bloc `[[categories]]` et ses `[[categories.channels]]`.
+/// `[[categories]]` block and its `[[categories.channels]]`.
 fn category(fields: &Fields, default_bitrate: Bitrate) -> Result<CategoryEntry, ParseError> {
     Ok(CategoryEntry {
         id: fields.optional(word::ID, convert)?,

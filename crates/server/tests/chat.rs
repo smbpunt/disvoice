@@ -1,5 +1,5 @@
-//! Chat (F30–F35) : temps réel, auteur et date, historique persistant et
-//! paginé, modification et suppression, non-lus.
+//! Chat (F30–F35): real time, author and date, persistent and
+//! paginated history, edit and deletion, unread counts.
 
 mod common;
 mod support;
@@ -36,9 +36,9 @@ async fn created(connection: &mut Connection) -> ChatMessage {
     }
 }
 
-/// F30, F31, F35 : un message arrive chez les autres en moins de 500 ms,
-/// avec son auteur et sa date ; l'auteur le reçoit aussi. Le chat d'un
-/// canal vocal fonctionne comme celui d'un canal texte (F11).
+/// F30, F31, F35: a message reaches the others in under 500 ms,
+/// with its author and date; the author receives it too. The chat of a
+/// voice channel works like that of a text channel (F11).
 #[tokio::test]
 async fn message_reaches_others_within_500_ms() {
     let data = tempfile::tempdir().unwrap();
@@ -74,8 +74,8 @@ async fn message_reaches_others_within_500_ms() {
     server.shutdown().await;
 }
 
-/// F32 : l'historique survit au redémarrage du serveur et se charge par
-/// pages de 50 en remontant.
+/// F32: the history survives the server restart and loads in
+/// pages of 50, going back.
 #[tokio::test]
 async fn history_survives_restart_and_pages_by_fifty() {
     let data = tempfile::tempdir().unwrap();
@@ -132,9 +132,9 @@ async fn history_survives_restart_and_pages_by_fifty() {
     restarted.shutdown().await;
 }
 
-/// F33, F34 : l'auteur modifie (marque « modifié ») et supprime ses
-/// messages ; un admin supprime ceux des autres mais ne les modifie pas ;
-/// un membre ne touche pas aux messages des autres.
+/// F33, F34: the author edits (marks "modifié") and deletes their
+/// messages; an admin deletes those of others but does not edit them;
+/// a member does not touch the messages of others.
 #[tokio::test]
 async fn edit_and_delete_follow_the_roles_table() {
     let data = tempfile::tempdir().unwrap();
@@ -207,15 +207,15 @@ async fn edit_and_delete_follow_the_roles_table() {
     server.shutdown().await;
 }
 
-/// F35 : les non-lus par canal sont dans `welcome` et disparaissent après
-/// `mark_read` ; ses propres messages ne comptent pas.
+/// F35: the unread counts per channel are in `welcome` and disappear after
+/// `mark_read`; their own messages do not count.
 #[tokio::test]
 async fn unread_counts_are_kept_per_channel() {
     let data = tempfile::tempdir().unwrap();
     let admin = Client::new();
     let server = start_server(config_with_admin(&admin, CHANNELS), data.path()).await;
     let bob_client = Client::new();
-    // Bob se connecte une première fois pour exister sur le serveur.
+    // Bob connects a first time to exist on the server.
     let bob = bob_client
         .connect(server.local_addr(), "bob", None)
         .await

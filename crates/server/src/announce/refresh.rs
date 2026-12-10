@@ -1,4 +1,4 @@
-//! Rafraîchissement périodique de l'adresse annoncée pour un nom d'hôte.
+//! Periodic refresh of the address announced for a host name.
 
 use std::io;
 use std::net::{IpAddr, SocketAddr};
@@ -10,22 +10,22 @@ use super::choose::{choose, is_local_only};
 use super::{Announced, Resolve};
 use crate::config::HostName;
 
-/// Intervalle entre deux résolutions quand une adresse est connue. Le
-/// résolveur du système ne donne pas le TTL ; une minute suit un DNS
-/// dynamique (TTL usuels de 60 à 300 s) sans charger le résolveur.
+/// Interval between two resolutions when an address is known. The
+/// system resolver does not give the TTL; one minute follows a dynamic
+/// DNS (usual TTLs of 60 to 300 s) without loading the resolver.
 const REFRESH: Duration = Duration::from_secs(60);
-/// Intervalle entre deux essais tant qu'aucune adresse n'est connue (DNS
-/// pas encore prêt au démarrage du NAS, par exemple).
+/// Interval between two attempts as long as no address is known (DNS
+/// not ready yet at NAS startup, for example).
 const RETRY: Duration = Duration::from_secs(10);
 
-/// Nom à résoudre, port annoncé et adresse d'écoute du socket UDP.
+/// Name to resolve, announced port and listening address of the UDP socket.
 pub(super) struct Target {
     pub(super) name: HostName,
     pub(super) port: u16,
     pub(super) bind: IpAddr,
 }
 
-/// Cadence des résolutions.
+/// Pace of the resolutions.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Schedule {
     refresh: Duration,
@@ -41,20 +41,20 @@ impl Default for Schedule {
     }
 }
 
-/// Résolution qui n'a rien donné d'annonçable.
+/// Resolution that yielded nothing announceable.
 #[derive(Debug, thiserror::Error)]
 enum ResolveError {
-    /// Le résolveur a échoué (nom inconnu, DNS muet, délai dépassé).
+    /// The resolver failed (unknown name, silent DNS, timeout).
     #[error("{0}")]
     Lookup(io::Error),
-    /// Des adresses, mais aucune que le socket puisse servir.
-    #[error("aucune adresse utilisable parmi {0:?}")]
+    /// Addresses, but none that the socket can serve.
+    #[error("no usable address among {0:?}")]
     Unusable(Vec<SocketAddr>),
 }
 
-/// Résout `target` une première fois, puis lance la tâche qui la
-/// rafraîchit ; elle s'arrête quand toutes les copies de l'adresse rendue
-/// ont disparu.
+/// Resolves `target` a first time, then launches the task that
+/// refreshes it; it stops when all copies of the returned address
+/// are gone.
 pub(super) async fn spawn<R: Resolve>(
     target: Target,
     resolver: R,
@@ -68,18 +68,18 @@ pub(super) async fn spawn<R: Resolve>(
         failing: false,
     };
     refresher.refresh().await;
-    // La première résolution fait partie de l'état rendu, pas d'un changement.
+    // The first resolution is part of the returned state, not of a change.
     receiver.mark_unchanged();
     tokio::spawn(refresher.run(schedule));
     receiver
 }
 
-/// État de la tâche de rafraîchissement.
+/// State of the refresh task.
 struct Refresher<R> {
     target: Target,
     resolver: R,
     sender: watch::Sender<Option<SocketAddr>>,
-    /// La dernière résolution a échoué : l'échec est déjà signalé.
+    /// The last resolution failed: the failure is already reported.
     failing: bool,
 }
 
@@ -114,7 +114,7 @@ impl<R: Resolve> Refresher<R> {
         choose(&found, self.target.bind).ok_or(ResolveError::Unusable(found))
     }
 
-    /// Publie `address` si elle change ; ne journalise que les changements.
+    /// Publishes `address` if it changes; logs only the changes.
     fn found(&mut self, address: SocketAddr) {
         self.failing = false;
         let changed = self.sender.send_if_modified(|current| {
@@ -126,18 +126,18 @@ impl<R: Resolve> Refresher<R> {
             return;
         }
         let name = &self.target.name;
-        tracing::info!("adresse audio annoncée {address}, résolue depuis {name}");
+        tracing::info!("audio address announced {address}, resolved from {name}");
         if is_local_only(address.ip()) {
             tracing::warn!(
-                "{address} (résolue depuis {name}) n'est joignable que sur le réseau local : \
-                 les clients extérieurs n'auront pas l'audio ; vérifier que le nom pointe \
-                 vers l'IP publique"
+                "{address} (resolved from {name}) is reachable only on the local network: \
+                 external clients will not get audio; check that the name points \
+                 to the public IP"
             );
         }
     }
 
-    /// Garde la dernière adresse connue ; ne signale que le premier échec
-    /// d'une série.
+    /// Keeps the last known address; reports only the first failure
+    /// of a series.
     fn failed(&mut self, error: &ResolveError) {
         if std::mem::replace(&mut self.failing, true) {
             return;
@@ -145,11 +145,11 @@ impl<R: Resolve> Refresher<R> {
         let name = &self.target.name;
         match *self.sender.borrow() {
             Some(last) => {
-                tracing::warn!("résolution de {name} impossible ({error}) : {last} reste annoncée")
+                tracing::warn!("resolution of {name} failed ({error}): {last} stays announced")
             }
             None => tracing::warn!(
-                "résolution de {name} impossible ({error}) : l'adresse d'écoute est annoncée \
-                 en attendant, nouvel essai toutes les {} s",
+                "resolution of {name} failed ({error}): the listening address is announced \
+                 in the meantime, retrying every {} s",
                 RETRY.as_secs()
             ),
         }
@@ -164,7 +164,7 @@ mod tests {
 
     use super::*;
 
-    /// Résolveur qui rend des réponses écrites d'avance, puis des échecs.
+    /// Resolver that returns pre-written answers, then failures.
     #[derive(Clone, Default)]
     struct Scripted {
         answers: Arc<Mutex<VecDeque<io::Result<Vec<SocketAddr>>>>>,
@@ -228,8 +228,8 @@ mod tests {
             Ok("198.51.100.9:7444"),
         ]);
         let mut announced = spawn(target(), resolver, Schedule::default()).await;
-        // Les échecs ne publient rien : le prochain changement est la
-        // nouvelle adresse, trois rafraîchissements plus tard.
+        // Failures publish nothing: the next change is the
+        // new address, three refreshes later.
         let before = tokio::time::Instant::now();
         announced.changed().await.unwrap();
         assert_eq!(*announced.borrow(), address("198.51.100.9:7444"));

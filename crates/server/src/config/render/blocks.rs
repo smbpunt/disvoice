@@ -1,6 +1,6 @@
-//! Blocs TOML d'un document (réseau, bannissement, canal, catégorie),
-//! partagés par le rendu d'un fichier neuf et la retouche d'un fichier
-//! existant.
+//! TOML blocks of a document (network, ban, channel, category),
+//! shared by the rendering of a new file and the patching of an
+//! existing file.
 
 use disvoice_protocol::{BanExpiry, CategoryId, CategoryName, ChannelKind, PublicKey};
 use toml_edit::{Array, Item, Key, Table, Value};
@@ -11,21 +11,21 @@ use super::super::document::{BanEntry, ChannelEntry, ChannelSettings};
 use super::super::vocabulary as word;
 use super::{comments, integer};
 
-/// Avec ou sans commentaires.
+/// With or without comments.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Style {
-    /// Chaque bloc et chaque champ précédé de son explication.
+    /// Each block and each field preceded by its explanation.
     Commented,
-    /// Aucun commentaire (forme canonique).
+    /// No comment (canonical form).
     Bare,
 }
 
-/// Lignes de commentaire, chacune préfixée de « # ».
+/// Comment lines, each prefixed with "# ".
 fn comment_lines(comment: &str) -> String {
     comment.lines().map(|line| format!("# {line}\n")).collect()
 }
 
-/// Commentaire placé avant un en-tête de bloc.
+/// Comment placed before a block header.
 fn header_decor(table: &mut Table, comment: &str, style: Style) {
     if style == Style::Commented {
         table
@@ -34,7 +34,7 @@ fn header_decor(table: &mut Table, comment: &str, style: Style) {
     }
 }
 
-/// Clé précédée de son commentaire.
+/// Key preceded by its comment.
 fn commented_key(name: &str, comment: &str, style: Style) -> Key {
     let mut key = Key::new(name);
     if style == Style::Commented {
@@ -43,9 +43,9 @@ fn commented_key(name: &str, comment: &str, style: Style) -> Key {
     key
 }
 
-/// Donne sa valeur à un champ : un champ existant garde sa mise en forme
-/// et son commentaire de fin de ligne, un champ nouveau est ajouté avec
-/// son commentaire.
+/// Gives a field its value: an existing field keeps its formatting
+/// and its end-of-line comment, a new field is added with
+/// its comment.
 pub(crate) fn set_field(
     table: &mut Table,
     name: &str,
@@ -67,12 +67,12 @@ pub(crate) fn set_field(
     }
 }
 
-/// Liste des admins, sur une ligne.
+/// List of the admins, on one line.
 pub(crate) fn admins_value(admins: &[PublicKey]) -> Value {
     Value::Array(admins.iter().map(PublicKey::to_hex).collect::<Array>())
 }
 
-/// Section `[network]`.
+/// `[network]` section.
 pub(crate) fn network_table(network: &NetworkConfig, style: Style) -> Table {
     let mut table = Table::new();
     header_decor(&mut table, comments::NETWORK, style);
@@ -80,7 +80,7 @@ pub(crate) fn network_table(network: &NetworkConfig, style: Style) -> Table {
     table
 }
 
-/// Écrit les réglages réseau dans une section existante ou neuve.
+/// Writes the network settings in an existing or new section.
 pub(crate) fn apply_network(table: &mut Table, network: &NetworkConfig, style: Style) {
     let address = Value::from(network.bind_address.to_string());
     set_field(
@@ -117,7 +117,7 @@ pub(crate) fn apply_network(table: &mut Table, network: &NetworkConfig, style: S
     }
 }
 
-/// Bloc `[[bans]]`.
+/// `[[bans]]` block.
 pub(crate) fn ban_table(ban: &BanEntry, style: Style) -> Table {
     let mut table = Table::new();
     header_decor(&mut table, comments::BAN, style);
@@ -127,7 +127,7 @@ pub(crate) fn ban_table(ban: &BanEntry, style: Style) -> Table {
     table
 }
 
-/// Écrit la fin d'un bannissement ; définitif : pas de date.
+/// Writes the end of a ban; permanent: no date.
 pub(crate) fn apply_ban_expiry(table: &mut Table, expiry: BanExpiry, style: Style) {
     match expiry {
         BanExpiry::Permanent => {
@@ -140,7 +140,7 @@ pub(crate) fn apply_ban_expiry(table: &mut Table, expiry: BanExpiry, style: Styl
     }
 }
 
-/// Bloc de canal, précédé de `header`.
+/// Channel block, preceded by `header`.
 pub(crate) fn channel_table(channel: &ChannelEntry, style: Style, header: &str) -> Table {
     let mut table = Table::new();
     header_decor(&mut table, header, style);
@@ -153,8 +153,8 @@ pub(crate) fn channel_table(channel: &ChannelEntry, style: Style, header: &str) 
     table
 }
 
-/// Écrit type, débit, droit de partager, historique, accès et mise en
-/// forme d'un canal.
+/// Writes type, bitrate, sharing right, history, access and
+/// formatting of a channel.
 pub(crate) fn apply_channel_settings(table: &mut Table, settings: &ChannelSettings, style: Style) {
     let kind = Value::from(word::channel_type_word(settings.kind.channel_type()));
     set_field(table, word::TYPE, kind, comments::CHANNEL_TYPE, style);
@@ -196,7 +196,7 @@ pub(crate) fn apply_channel_settings(table: &mut Table, settings: &ChannelSettin
     );
 }
 
-/// Bloc `[[categories]]`, sans ses canaux.
+/// `[[categories]]` block, without its channels.
 pub(crate) fn category_table(id: Option<CategoryId>, name: &CategoryName, style: Style) -> Table {
     let mut table = Table::new();
     header_decor(&mut table, comments::CATEGORY, style);
@@ -208,8 +208,8 @@ pub(crate) fn category_table(id: Option<CategoryId>, name: &CategoryName, style:
     table
 }
 
-/// Ajoute l'identifiant en tête d'un bloc qui n'en avait pas, en gardant
-/// ses commentaires (élément créé depuis le fichier, F77).
+/// Adds the identifier at the head of a block that had none, keeping
+/// its comments (element created from the file, F77).
 pub(crate) fn prepend_id(table: &mut Table, id: u64) {
     let mut rebuilt = Table::new();
     *rebuilt.decor_mut() = table.decor().clone();

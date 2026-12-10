@@ -1,12 +1,12 @@
-//! Migration 0008 sur une base peuplée en version 7 (T62, réactions et
-//! épinglés) : les messages existants sont indexés.
+//! Migration 0008 on a database populated in version 7 (T62, reactions and
+//! pinned messages): the existing messages are indexed.
 
 use rusqlite::Connection;
 
 use super::{migrate, migrate_to};
 
-/// Base en version 7 : un utilisateur, deux canaux, quatre messages dont un
-/// sans mot, une réaction et une épingle.
+/// Database in version 7: one user, two channels, four messages including one
+/// without word, a reaction and a pin.
 fn populated_0007() -> Connection {
     let mut connection = Connection::open_in_memory().unwrap();
     connection
@@ -30,8 +30,8 @@ fn populated_0007() -> Connection {
     connection
 }
 
-/// Messages trouvés par une expression `MATCH`, du plus récent au plus
-/// ancien.
+/// Messages found by a `MATCH` expression, from newest to
+/// oldest.
 fn found(connection: &Connection, expression: &str) -> Vec<i64> {
     connection
         .prepare("SELECT rowid FROM message_words WHERE message_words MATCH ?1 ORDER BY rowid DESC")
@@ -46,8 +46,8 @@ fn count(connection: &Connection, sql: &str) -> i64 {
     connection.query_row(sql, [], |row| row.get(0)).unwrap()
 }
 
-/// Les messages existants sont indexés par leurs mots pliés, sans ligne
-/// pour un message sans mot ; le reste de la base est gardé.
+/// The existing messages are indexed by their folded words, without row
+/// for a message without a word; the rest of the database is kept.
 #[test]
 fn migration_0008_indexes_existing_messages() {
     let mut connection = populated_0007();
@@ -63,7 +63,7 @@ fn migration_0008_indexes_existing_messages() {
     assert_eq!(count(&connection, "SELECT COUNT(*) FROM pins"), 1);
 }
 
-/// Supprimer un message, ou son canal, retire ses mots de l'index.
+/// Deleting a message, or its channel, removes its words from the index.
 #[test]
 fn migration_0008_deleted_messages_leave_the_index() {
     let mut connection = populated_0007();

@@ -1,5 +1,5 @@
-//! Outils des tests de configuration par le protocole : un serveur dont
-//! un client est admin, et une configuration TOML écrite à la main.
+//! Tools for the configuration through the protocol tests: a server whose
+//! client is admin, and a hand-written TOML configuration.
 
 #![allow(dead_code)]
 
@@ -14,7 +14,7 @@ use tempfile::TempDir;
 
 use crate::common::{Client, config_with_admin, start_server};
 
-/// Serveur dont `admin` est admin, et sa session connectée.
+/// Server whose admin is `admin`, and its connected session.
 pub struct Setup {
     pub data: TempDir,
     pub server: RunningServer,
@@ -49,13 +49,13 @@ impl Setup {
     }
 }
 
-/// Configuration voulue, écrite à la main comme le ferait un LLM.
+/// Wanted configuration, hand-written as an LLM would.
 pub struct Target {
     pub name: &'static str,
     pub max_users: u32,
     pub bitrate: u32,
     pub admins: Vec<PublicKey>,
-    /// Blocs `[[bans]]`, `[[channels]]` et `[[categories]]`.
+    /// `[[bans]]`, `[[channels]]` and `[[categories]]` blocks.
     pub blocks: String,
 }
 
@@ -90,7 +90,7 @@ impl Target {
     }
 }
 
-/// Bloc d'un canal hors catégorie.
+/// Block of a channel outside any category.
 pub fn channel(id: Option<u64>, name: &str, kind: &str) -> String {
     let id = id.map_or(String::new(), |id| format!("id = {id}\n"));
     format!("[[channels]]\n{id}name = \"{name}\"\ntype = \"{kind}\"\n")
@@ -100,7 +100,7 @@ pub async fn revision(connection: &mut Connection) -> ConfigRevision {
     connection.get_config().await.unwrap().revision
 }
 
-/// Applique `target` en acceptant les suppressions.
+/// Applies `target` while accepting deletions.
 pub async fn apply(connection: &mut Connection, target: &Target) -> ConfigRevision {
     let base = revision(connection).await;
     connection
@@ -110,8 +110,8 @@ pub async fn apply(connection: &mut Connection, target: &Target) -> ConfigRevisi
         .revision
 }
 
-/// Crée #général (1, texte) et #salon (2, vocal), et poste `count`
-/// messages dans #général.
+/// Creates #général (1, text) and #salon (2, voice), and posts `count`
+/// messages in #général.
 pub async fn two_channels(setup: &mut Setup, count: usize) -> Target {
     let blocks = channel(None, "général", "text") + &channel(None, "salon", "voice");
     apply(&mut setup.chief, &Target::new(&setup.admin, &blocks)).await;

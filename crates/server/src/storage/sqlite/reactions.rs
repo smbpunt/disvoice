@@ -1,4 +1,4 @@
-//! Réactions des messages (F206 à F210).
+//! Reactions of messages (F206 to F210).
 
 use disvoice_protocol::{Emoji, MessageId, Nickname, Reactor};
 use rusqlite::params;

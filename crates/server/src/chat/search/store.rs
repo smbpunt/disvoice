@@ -1,7 +1,7 @@
-//! Recherche sur le stockage, à exécuter d'un bloc dans le thread de la
-//! base : ce que le demandeur peut chercher vient de `rights` et est
-//! appliqué par le stockage avant la limite de la page ; chaque résultat
-//! est revérifié par la règle pure (`Query::matches`).
+//! Search on the storage, to be run in one go on the database
+//! thread: what the requester can search comes from `rights` and is
+//! applied by the storage before the page limit; each result
+//! is re-checked by the pure rule (`Query::matches`).
 
 use disvoice_protocol::{
     ChannelId, ChatMessage, HistoryState, MAX_PAGE_BYTES, MessageId, SEARCH_PAGE_SIZE, SearchQuery,
@@ -16,12 +16,12 @@ use crate::rights::{self, ChannelPolicy, Searchable, Viewer};
 use crate::server_info::{Layout, LayoutStore};
 use crate::storage::StoreError;
 
-/// Lecture de l'index de recherche.
+/// Reading of the search index.
 pub(crate) trait SearchReader {
-    /// Au plus `limit` messages qui correspondent à `query` (F221), que
-    /// `within` admet, antérieurs à `before` (tous si `None`), du plus
-    /// récent au plus ancien. Le filtre `within` est appliqué avant la
-    /// limite : une page n'est jamais creusée par les droits.
+    /// At most `limit` messages matching `query` (F221), that
+    /// `within` admits, before `before` (all if `None`), from
+    /// newest to oldest. The `within` filter is applied before the
+    /// limit: a page is never hollowed out by the rights.
     fn search_messages(
         &self,
         query: &Query,
@@ -31,17 +31,17 @@ pub(crate) trait SearchReader {
     ) -> Result<Vec<ChatMessage>, StoreError>;
 }
 
-/// Page de résultats prête à envoyer.
+/// Page of results ready to send.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct SearchPage {
-    /// Résultats, du plus récent au plus ancien.
+    /// Results, from newest to oldest.
     pub(crate) messages: Vec<ChatMessage>,
-    /// Reste-t-il des résultats plus anciens ?
+    /// Are there older results left?
     pub(crate) state: HistoryState,
 }
 
 impl SearchPage {
-    /// Page vide, rien de plus.
+    /// Empty page, nothing more.
     fn empty() -> Self {
         Self {
             messages: Vec::new(),
@@ -50,10 +50,10 @@ impl SearchPage {
     }
 }
 
-/// Résultats de `query` dans `scope` antérieurs à `before`, vus par
-/// `viewer` (F221 à F223) : au plus 25, bornés en octets, chacun avec la
-/// variante du message cité choisie pour lui (F213). Les droits sont relus
-/// à chaque page. Une recherche sans mot utilisable rend une page vide.
+/// Results of `query` in `scope` before `before`, seen by
+/// `viewer` (F221 to F223): at most 25, bounded in bytes, each with the
+/// quoted-message variant chosen for them (F213). The rights are re-read
+/// at each page. A search without a usable word returns an empty page.
 pub(crate) fn search<S>(
     store: &S,
     viewer: Viewer,
@@ -81,13 +81,13 @@ where
     Ok(bounded(messages, state))
 }
 
-/// Au plus 25 lignes lues dans l'index, revérifiées par la règle pure et
-/// par les droits. L'état vient de l'index : `more` dès qu'il a rendu une
-/// 26ᵉ ligne, même si la revérification en écarte. Une ligne écartée ne
-/// fait rien sauter : la page suivante (`before` = dernier résultat
-/// rendu) la relit et l'écarte de nouveau. Si toutes les lignes lues sont
-/// écartées et qu'il en reste, la lecture continue après la dernière lue,
-/// pour ne jamais rendre une page vide marquée `more`.
+/// At most 25 rows read from the index, re-checked by the pure rule and
+/// by the rights. The state comes from the index: `more` as soon as it returned a
+/// 26th row, even if the re-check discards it. A discarded row does not
+/// make anything skip: the next page (`before` = last returned result)
+/// re-reads it and discards it again. If all rows read are
+/// discarded and some remain, reading continues after the last one read,
+/// so as never to return an empty page marked `more`.
 fn checked_page<S: SearchReader>(
     store: &S,
     query: &Query,
@@ -105,10 +105,7 @@ fn checked_page<S: SearchReader>(
             .filter(|message| within.admits(message.channel_id, message.id))
             .collect();
         if kept.len() < total {
-            tracing::warn!(
-                "recherche : {} lignes de l'index écartées",
-                total - kept.len()
-            );
+            tracing::warn!("search: {} index rows discarded", total - kept.len());
         }
         if !kept.is_empty() || state == HistoryState::Complete {
             return Ok((kept, state));
@@ -117,8 +114,8 @@ fn checked_page<S: SearchReader>(
     }
 }
 
-/// Ce que `viewer` peut chercher dans `scope`. Un canal visé inconnu est
-/// introuvable ; ses droits sont ceux de l'historique.
+/// What `viewer` can search in `scope`. An unknown targeted channel is
+/// not found; its rights are those of the history.
 fn searchable(
     viewer: Viewer,
     layout: &Layout,
@@ -133,7 +130,7 @@ fn searchable(
     }
 }
 
-/// Politique d'un canal de la disposition ; `None` s'il n'existe pas.
+/// Policy of a channel of the layout; `None` if it does not exist.
 fn policy_of(layout: &Layout, channel_id: ChannelId) -> Option<ChannelPolicy> {
     layout
         .channels
@@ -142,8 +139,8 @@ fn policy_of(layout: &Layout, channel_id: ChannelId) -> Option<ChannelPolicy> {
         .map(ChannelPolicy::of)
 }
 
-/// Coupe la page (du plus récent au plus ancien) pour que la trame tienne
-/// dans `MAX_PAGE_BYTES`, en gardant les plus récents.
+/// Cuts the page (from newest to oldest) so that the frame fits
+/// in `MAX_PAGE_BYTES`, keeping the most recent.
 fn bounded(mut messages: Vec<ChatMessage>, state: HistoryState) -> SearchPage {
     let sizes: Vec<usize> = messages.iter().map(message_bytes).collect();
     let budget = MAX_PAGE_BYTES.saturating_sub(search_envelope_bytes());

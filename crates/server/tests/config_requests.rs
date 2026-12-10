@@ -1,6 +1,6 @@
-//! Configuration par le protocole (F83, F84, F87 à F89) contre un vrai
-//! serveur : `get_config`, `plan_config`, `apply_config`, leurs réponses
-//! et leurs refus.
+//! Configuration through the protocol (F83, F84, F87 to F89) against a real
+//! server: `get_config`, `plan_config`, `apply_config`, their responses
+//! and their refusals.
 
 mod common;
 mod config_common;
@@ -16,7 +16,7 @@ use disvoice_protocol::{
 };
 use support::{rejection, wait_for};
 
-/// Les trois requêtes sont réservées aux admins.
+/// The three requests are reserved to admins.
 #[tokio::test]
 async fn member_is_refused() {
     let setup = setup().await;
@@ -32,8 +32,8 @@ async fn member_is_refused() {
     assert_eq!(rejection(applied), ErrorCode::Forbidden);
 }
 
-/// `get_config` rend le TOML commenté de l'état ; `plan_config` dit ce qui
-/// changerait, avec le nombre de messages perdus, sans rien modifier.
+/// `get_config` returns the commented TOML of the state; `plan_config` says what
+/// would change, with the number of messages lost, without modifying anything.
 #[tokio::test]
 async fn plan_changes_nothing_and_counts_messages() {
     let mut setup = setup().await;
@@ -58,8 +58,8 @@ async fn plan_changes_nothing_and_counts_messages() {
     assert_eq!(backups(setup.data.path()), 0);
 }
 
-/// Sans `allow`, une suppression refuse tout le plan : le canal et son
-/// historique restent (F89).
+/// Without `allow`, a deletion refuses the whole plan: the channel and its
+/// history stay (F89).
 #[tokio::test]
 async fn deletions_are_refused_without_allow() {
     let mut setup = setup().await;
@@ -79,9 +79,9 @@ async fn deletions_are_refused_without_allow() {
     assert_eq!(backups(setup.data.path()), 0);
 }
 
-/// Une application est vue par un autre client : nom, débit par défaut,
-/// disposition, vocal vidé du canal supprimé. L'historique supprimé est
-/// perdu, et la base a été sauvegardée avant (F83, F84).
+/// An application is seen by another client: name, default bitrate,
+/// layout, voice emptied of the deleted channel. The deleted history is
+/// lost, and the database was backed up before (F83, F84).
 #[tokio::test]
 async fn application_is_seen_by_another_client() {
     let mut setup = setup().await;
@@ -127,7 +127,7 @@ async fn application_is_seen_by_another_client() {
     })
     .await;
     let ServerMessage::LayoutChanged { channels, .. } = layout else {
-        unreachable!("filtré ci-dessus");
+        unreachable!("filtered above");
     };
     let names: Vec<&str> = channels.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(names, ["général", "jeux"]);
@@ -150,8 +150,8 @@ async fn application_is_seen_by_another_client() {
     assert_eq!(backups(setup.data.path()), 1);
 }
 
-/// Un TOML lu avant un changement ne l'écrase pas : `config_conflict` avec
-/// la révision courante (F89).
+/// A TOML read before a change does not overwrite it: `config_conflict` with
+/// the current revision (F89).
 #[tokio::test]
 async fn stale_revision_is_a_conflict() {
     let mut setup = setup().await;
@@ -176,8 +176,8 @@ async fn stale_revision_is_a_conflict() {
     assert_eq!(revision(&mut setup.chief).await, current);
 }
 
-/// TOML invalide, réseau modifié, identifiant inconnu : `invalid_config`,
-/// avec la ligne quand elle est connue.
+/// Invalid TOML, modified network, unknown identifier: `invalid_config`,
+/// with the line when it is known.
 #[tokio::test]
 async fn invalid_configs_are_explained() {
     let mut setup = setup().await;
@@ -185,7 +185,7 @@ async fn invalid_configs_are_explained() {
     let broken = ConfigText::new("config_version = 2\nname = ").unwrap();
     match rejection(setup.chief.plan_config(broken, base).await) {
         ErrorCode::InvalidConfig { line, .. } => assert_eq!(line, Some(2)),
-        other => panic!("invalid_config attendu : {other:?}"),
+        other => panic!("invalid_config expected: {other:?}"),
     }
     let target = Target::new(&setup.admin, "");
     let port = target
@@ -195,7 +195,7 @@ async fn invalid_configs_are_explained() {
     let port = ConfigText::new(port).unwrap();
     match rejection(setup.chief.plan_config(port, base).await) {
         ErrorCode::InvalidConfig { message, .. } => assert!(message.contains("[network]")),
-        other => panic!("invalid_config attendu : {other:?}"),
+        other => panic!("invalid_config expected: {other:?}"),
     }
     let unknown = Target::new(&setup.admin, &channel(Some(42), "fantôme", "text"));
     let applied = setup
@@ -206,13 +206,13 @@ async fn invalid_configs_are_explained() {
         ErrorCode::InvalidConfig { line, message } => {
             assert_eq!(line, Some(11), "{message}");
         }
-        other => panic!("invalid_config attendu : {other:?}"),
+        other => panic!("invalid_config expected: {other:?}"),
     }
 }
 
-/// F78 : un champ `password` est refusé en renvoyant vers
-/// `DISVOICE_INITIAL_PASSWORD` ; F77 : un identifiant en double rend le
-/// TOML invalide ; retirer le dernier admin est refusé. Rien n'est appliqué.
+/// F78: a `password` field is refused by pointing to
+/// `DISVOICE_INITIAL_PASSWORD`; F77: a duplicate identifier makes the
+/// TOML invalid; removing the last admin is refused. Nothing is applied.
 #[tokio::test]
 async fn password_duplicate_id_and_last_admin_are_refused() {
     let mut setup = setup().await;
@@ -226,7 +226,7 @@ async fn password_duplicate_id_and_last_admin_are_refused() {
         ErrorCode::InvalidConfig { message, .. } => {
             assert!(message.contains("DISVOICE_INITIAL_PASSWORD"), "{message}");
         }
-        other => panic!("invalid_config attendu : {other:?}"),
+        other => panic!("invalid_config expected: {other:?}"),
     }
     let twice = channel(Some(1), "un", "text") + &channel(Some(1), "deux", "text");
     let twice = Target::new(&setup.admin, &twice);
@@ -248,10 +248,10 @@ async fn password_duplicate_id_and_last_admin_are_refused() {
         rejection(applied),
         ErrorCode::InvalidConfig { .. }
     ));
-    assert_eq!(revision(&mut setup.chief).await, base, "rien d'appliqué");
+    assert_eq!(revision(&mut setup.chief).await, base, "nothing applied");
 }
 
-/// Un canal renommé par son identifiant garde son historique (F77).
+/// A channel renamed by its identifier keeps its history (F77).
 #[tokio::test]
 async fn renamed_channel_keeps_its_history() {
     let mut setup = setup().await;
@@ -278,8 +278,8 @@ async fn renamed_channel_keeps_its_history() {
     assert_eq!(backups(setup.data.path()), 0);
 }
 
-/// Une clé bannie par le TOML est déconnectée si elle est en ligne, puis
-/// refusée ; une clé ajoutée aux admins le devient à chaud.
+/// A key banned by the TOML is disconnected if online, then
+/// refused; a key added to the admins becomes one live.
 #[tokio::test]
 async fn banned_key_is_disconnected_and_admins_follow_the_toml() {
     let mut setup = setup().await;
@@ -308,7 +308,7 @@ async fn banned_key_is_disconnected_and_admins_follow_the_toml() {
                 }
             );
         }
-        other => panic!("bannissement attendu : {:?}", other.map(|_| ())),
+        other => panic!("ban expected: {:?}", other.map(|_| ())),
     }
     let me = promoted.welcome().user_id;
     let role = ServerMessage::RoleChanged {
@@ -321,7 +321,7 @@ async fn banned_key_is_disconnected_and_admins_follow_the_toml() {
     })
     .await;
 
-    // Retirée du TOML, la clé redevient membre, à chaud.
+    // Removed from the TOML, the key becomes a member again, live.
     target.admins.pop();
     apply(&mut setup.chief, &target).await;
     let role = ServerMessage::RoleChanged {
@@ -336,8 +336,8 @@ async fn banned_key_is_disconnected_and_admins_follow_the_toml() {
     assert_eq!(rejection(promoted.get_config().await), ErrorCode::Forbidden);
 }
 
-/// Le maximum d'utilisateurs s'applique à chaud, sans déconnecter
-/// personne : la connexion suivante est refusée.
+/// The maximum number of users applies live, without disconnecting
+/// anyone: the next connection is refused.
 #[tokio::test]
 async fn max_users_is_applied_hot() {
     let mut setup = setup().await;
@@ -350,7 +350,7 @@ async fn max_users_is_applied_hot() {
         .await;
     match third {
         Err(ConnectError::Rejected(code)) => assert_eq!(code, ErrorCode::ServerFull),
-        other => panic!("serveur plein attendu : {:?}", other.map(|_| ())),
+        other => panic!("server full expected: {:?}", other.map(|_| ())),
     }
     let name = ChannelName::new("encore là").unwrap();
     setup
@@ -364,8 +364,8 @@ async fn max_users_is_applied_hot() {
     .await;
 }
 
-/// Une configuration qui ne tient pas dans 32 Kio, même sans
-/// commentaires, est refusée par `config_too_large`.
+/// A configuration that does not fit in 32 KiB, even without
+/// comments, is refused with `config_too_large`.
 #[tokio::test]
 async fn too_large_config_is_refused() {
     let mut setup = setup().await;

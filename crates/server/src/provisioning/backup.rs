@@ -1,5 +1,5 @@
-//! Sauvegarde de la base avant une application qui supprime quelque chose
-//! (F84) : copie horodatée dans `backups/`, les 10 plus récentes gardées.
+//! Backup of the database before an application that deletes something
+//! (F84): timestamped copy in `backups/`, the 10 most recent kept.
 
 use std::path::{Path, PathBuf};
 
@@ -8,35 +8,35 @@ use disvoice_protocol::Timestamp;
 use crate::config::from_timestamp;
 use crate::storage::StoreError;
 
-/// Nombre de copies gardées.
+/// Number of copies kept.
 pub(crate) const KEPT_BACKUPS: usize = 10;
 
-/// Début et fin du nom d'une copie.
+/// Start and end of the name of a copy.
 const PREFIX: &str = "disvoice-";
 const SUFFIX: &str = ".sqlite";
 
-/// Numéros de copie possibles dans une même milliseconde (trois chiffres).
+/// Possible copy numbers within the same millisecond (three digits).
 const MAX_SEQUENCE: u32 = 1000;
 
-/// Copie cohérente de toute la base dans un fichier neuf.
+/// Consistent copy of the whole database into a new file.
 pub(crate) trait Snapshot {
-    /// Écrit la copie ; le fichier ne doit pas exister.
+    /// Writes the copy; the file must not exist.
     fn snapshot_into(&self, path: &Path) -> Result<(), StoreError>;
 }
 
-/// Échec de la sauvegarde : rien n'est appliqué.
+/// Backup failure: nothing is applied.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum BackupError {
-    /// Dossier illisible ou copie impossible à écrire ou à effacer.
-    #[error("sauvegarde de la base : {0}")]
+    /// Folder unreadable or copy impossible to write or to delete.
+    #[error("database backup: {0}")]
     Io(#[from] std::io::Error),
-    /// La base n'a pas pu se copier.
-    #[error("sauvegarde de la base : {0}")]
+    /// The database could not be copied.
+    #[error("database backup: {0}")]
     Store(#[from] StoreError),
 }
 
-/// Nom de la copie faite à `now` ; `sequence` départage deux copies de la
-/// même milliseconde. L'ordre alphabétique des noms est l'ordre des dates.
+/// Name of the copy made at `now`; `sequence` tells apart two copies of the
+/// same millisecond. The alphabetical order of the names is the order of the dates.
 pub(crate) fn backup_name(now: Timestamp, sequence: u32) -> String {
     let datetime = from_timestamp(now);
     let (date, time) = (datetime.date, datetime.time);
@@ -56,8 +56,8 @@ pub(crate) fn backup_name(now: Timestamp, sequence: u32) -> String {
     )
 }
 
-/// Copies à effacer pour n'en garder que `keep`, les plus anciennes
-/// d'abord. Les autres fichiers du dossier ne sont jamais visés.
+/// Copies to delete to keep only `keep`, the oldest
+/// first. The other files of the folder are never targeted.
 pub(crate) fn stale_backups(names: &[String], keep: usize) -> Vec<String> {
     let mut backups: Vec<&String> = names
         .iter()
@@ -68,9 +68,9 @@ pub(crate) fn stale_backups(names: &[String], keep: usize) -> Vec<String> {
     backups.into_iter().take(excess).cloned().collect()
 }
 
-/// Sauvegarde la base dans `dir` puis efface les copies en trop ; rend le
-/// chemin de la nouvelle copie. Opérations bloquantes : à exécuter dans le
-/// thread de la base, avant la transaction.
+/// Backs up the database into `dir` then deletes the surplus copies; returns the
+/// path of the new copy. Blocking operations: to be run in the
+/// database thread, before the transaction.
 pub(crate) fn back_up<S: Snapshot>(
     store: &S,
     dir: &Path,
@@ -83,19 +83,19 @@ pub(crate) fn back_up<S: Snapshot>(
         .ok_or_else(|| {
             std::io::Error::new(
                 std::io::ErrorKind::AlreadyExists,
-                "trop de sauvegardes dans la même milliseconde",
+                "too many backups within the same millisecond",
             )
         })?;
     store.snapshot_into(&path)?;
-    tracing::info!("base sauvegardée avant suppression dans {}", path.display());
+    tracing::info!("database backed up before deletion into {}", path.display());
     for stale in stale_backups(&file_names(dir)?, KEPT_BACKUPS) {
         std::fs::remove_file(dir.join(&stale))?;
-        tracing::info!("ancienne sauvegarde effacée : {stale}");
+        tracing::info!("old backup deleted: {stale}");
     }
     Ok(path)
 }
 
-/// Noms des fichiers d'un dossier.
+/// Names of the files of a folder.
 fn file_names(dir: &Path) -> Result<Vec<String>, std::io::Error> {
     let mut names = Vec::new();
     for entry in std::fs::read_dir(dir)? {

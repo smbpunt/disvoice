@@ -1,7 +1,7 @@
-//! Réactions contre un vrai serveur (F206 à F210) : ajouter, retirer,
-//! ajouter deux fois ; limite de 5 emojis, teintes, place rendue ; deux
-//! sixièmes en même temps ; retrait pour tous par un admin ; qui a réagi.
-//! Droits, diffusions filtrées et historique : `reaction_rights.rs`.
+//! Reactions against a real server (F206 to F210): add, remove,
+//! add twice; limit of 5 emojis, tones, place given back; two
+//! sixths at the same time; removal for everyone by an admin; who reacted.
+//! Rights, filtered broadcasts and history: `reaction_rights.rs`.
 
 mod common;
 mod policy_common;
@@ -12,15 +12,15 @@ use common::{Client, config, config_with_admin, start_server};
 use disvoice_protocol::{ClientMessage, ErrorCode, MAX_REACTORS, ReactionChange, ServerMessage};
 use policy_common::{ask, channel_named, collect_until, post};
 use reaction_common::{
-    CHANNELS, changed, emoji, latest_page, next_change, pastilles, react, reactors, unreact,
+    CHANNELS, badges, changed, emoji, latest_page, next_change, react, reactors, unreact,
 };
 use support::wait_for;
 
 const ADDED: ReactionChange = ReactionChange::Added;
 const REMOVED: ReactionChange = ReactionChange::Removed;
 
-/// F207 : chacun reçoit la réaction, auteur compris ; ajouter deux fois ou
-/// retirer une réaction absente est accepté sans rien diffuser.
+/// F207: everyone receives the reaction, author included; adding twice or
+/// removing an absent reaction is accepted without broadcasting anything.
 #[tokio::test]
 async fn add_remove_and_add_twice() {
     let data = tempfile::tempdir().unwrap();
@@ -36,7 +36,7 @@ async fn add_remove_and_add_twice() {
     let first = changed(&message, "👍", alice_id, ADDED, 1);
     assert_eq!(next_change(&mut bob).await, first);
     assert_eq!(next_change(&mut alice).await, first);
-    // Deux fois : sans effet, rien n'est diffusé avant la réaction de bob.
+    // Twice: no effect, nothing is broadcast before bob's reaction.
     assert_eq!(ask(&mut alice, react(message.id, "👍")).await.0, Ok(()));
     assert_eq!(ask(&mut bob, react(message.id, "👍")).await.0, Ok(()));
     let second = changed(&message, "👍", bob_id, ADDED, 2);
@@ -47,7 +47,7 @@ async fn add_remove_and_add_twice() {
     assert_eq!(next_change(&mut alice).await, removed);
     assert_eq!(ask(&mut alice, unreact(message.id, "👍")).await.0, Ok(()));
     assert_eq!(ask(&mut bob, unreact(message.id, "👍")).await.0, Ok(()));
-    // La pastille disparaît : 0.
+    // The badge disappears: 0.
     let gone = changed(&message, "👍", bob_id, REMOVED, 0);
     assert_eq!(next_change(&mut alice).await, gone);
     let (_, reactions) = latest_page(&mut alice, general).await;
@@ -55,9 +55,9 @@ async fn add_remove_and_add_twice() {
     server.shutdown().await;
 }
 
-/// F209 : le 5ᵉ emoji passe, le 6ᵉ est refusé ; un emoji porté passe à 5 ;
-/// deux teintes du même emoji prennent deux places ; une place revient
-/// quand un emoji n'a plus personne.
+/// F209: the 5th emoji passes, the 6th is refused; a carried emoji passes at 5;
+/// two tones of the same emoji take two places; a place comes back
+/// when an emoji has nobody anymore.
 #[tokio::test]
 async fn five_different_emojis_at_most() {
     let data = tempfile::tempdir().unwrap();
@@ -75,20 +75,20 @@ async fn five_different_emojis_at_most() {
     assert_eq!(ask(&mut bob, react(id, "🚀")).await.0, limit);
     assert_eq!(ask(&mut bob, react(id, "👍🏽")).await.0, Ok(()));
     let (_, reactions) = latest_page(&mut bob, general).await;
-    let shown: Vec<String> = pastilles(&reactions, id)
+    let shown: Vec<String> = badges(&reactions, id)
         .into_iter()
         .map(|(text, ..)| text)
         .collect();
     assert_eq!(shown, ["👍", "👍🏽", "😀", "🔥", "👀"]);
-    // 🔥 n'a plus personne : sa place revient.
+    // 🔥 has nobody anymore: its place comes back.
     assert_eq!(ask(&mut alice, unreact(id, "🔥")).await.0, Ok(()));
     assert_eq!(ask(&mut bob, react(id, "🚀")).await.0, Ok(()));
     assert_eq!(ask(&mut alice, react(id, "🔥")).await.0, limit);
     server.shutdown().await;
 }
 
-/// F209 : deux nouveaux emojis envoyés en même temps sur un message qui en
-/// porte 4 : un seul passe, l'autre serait le sixième.
+/// F209: two new emojis sent at the same time on a message that
+/// carries 4: only one passes, the other would be the sixth.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn two_concurrent_sixths_let_only_one_through() {
     let data = tempfile::tempdir().unwrap();
@@ -115,13 +115,13 @@ async fn two_concurrent_sixths_let_only_one_through() {
             "tour {round}"
         );
         let (_, reactions) = latest_page(&mut alice, general).await;
-        assert_eq!(pastilles(&reactions, id).len(), 5, "tour {round}");
+        assert_eq!(badges(&reactions, id).len(), 5, "round {round}");
     }
     server.shutdown().await;
 }
 
-/// F210 : un admin retire un emoji pour tous (`reaction_cleared`) ; un
-/// membre est refusé ; un emoji absent est sans effet.
+/// F210: an admin removes an emoji for everyone (`reaction_cleared`); a
+/// member is refused; an absent emoji has no effect.
 #[tokio::test]
 async fn admins_clear_an_emoji_for_everyone() {
     let data = tempfile::tempdir().unwrap();
@@ -160,7 +160,7 @@ async fn admins_clear_an_emoji_for_everyone() {
     }
     assert_eq!(reactors(&mut alice, id, "👍").await, (Vec::new(), 0));
     assert_eq!(reactors(&mut alice, id, "🎉").await.1, 1);
-    // Plus personne sous 👍 : sans effet, rien n'est diffusé.
+    // Nobody left under 👍: no effect, nothing is broadcast.
     assert_eq!(ask(&mut chief, clear("👍")).await.0, Ok(()));
     post(&mut chief, general, "témoin").await;
     let received = collect_until(&mut bob, policy_common::created_text("témoin")).await;
@@ -169,9 +169,9 @@ async fn admins_clear_an_emoji_for_everyone() {
     server.shutdown().await;
 }
 
-/// F208 : 3 personnes, dans l'ordre ; 50 personnes, toutes rendues ; 51
-/// personnes, 50 rendues et 51 au total ; emoji absent, liste vide et 0. Canal à l'historique complet :
-/// les personnes arrivées après le message le lisent.
+/// F208: 3 people, in order; 50 people, all returned; 51
+/// people, 50 returned and 51 in total; absent emoji, empty list and 0. Channel with full history:
+/// the people who arrived after the message read it.
 #[tokio::test]
 async fn reactors_are_the_first_fifty() {
     let data = tempfile::tempdir().unwrap();
@@ -196,7 +196,7 @@ async fn reactors_are_the_first_fifty() {
             assert_eq!(three[0].nickname.as_str(), "u0");
         }
         if n + 1 == MAX_REACTORS {
-            // Juste à la limite : tous rendus.
+            // Right at the limit: all returned.
             let (all, total) = reactors(&mut alice, id, "👍").await;
             assert_eq!((all.len(), total), (MAX_REACTORS, 50));
         }

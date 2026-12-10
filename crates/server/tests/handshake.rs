@@ -1,7 +1,7 @@
-//! Refus de la poignée de main et trames illisibles, contre un vrai
-//! serveur et par un client brut : `unsupported_version`, `auth_required`,
-//! `authentication_failed`, `handshake_timeout`, `malformed_message` et
-//! `already_authenticated`, que `client-core` ne provoque jamais.
+//! Handshake refusals and unreadable frames, against a real
+//! server and by a raw client: `unsupported_version`, `auth_required`,
+//! `authentication_failed`, `handshake_timeout`, `malformed_message` and
+//! `already_authenticated`, which `client-core` never causes.
 
 mod common;
 mod raw_common;
@@ -15,20 +15,20 @@ use disvoice_protocol::{
 use raw_common::{Raw, Received};
 use tokio_tungstenite::tungstenite::Message;
 
-/// Erreur reçue, puis fermeture de la connexion.
+/// Error received, then closing of the connection.
 async fn refused_then_closed(raw: &mut Raw) -> (Option<RequestId>, ErrorCode) {
     let ServerMessage::Error { request_id, error } = raw.error().await else {
         unreachable!()
     };
     assert!(
         matches!(raw.receive().await, Received::Closed),
-        "connexion fermée après un refus de la poignée de main"
+        "connection closed after a handshake refusal"
     );
     (request_id, error)
 }
 
-/// Un client en version 1 reçoit `unsupported_version` avec la version du
-/// serveur.
+/// A version 1 client receives `unsupported_version` with the version of the
+/// server.
 #[tokio::test]
 async fn an_older_protocol_version_is_refused() {
     let data = tempfile::tempdir().unwrap();
@@ -44,7 +44,7 @@ async fn an_older_protocol_version_is_refused() {
     server.shutdown().await;
 }
 
-/// Avant l'authentification, seul `auth` est accepté.
+/// Before authentication, only `auth` is accepted.
 #[tokio::test]
 async fn a_request_before_auth_is_refused() {
     let data = tempfile::tempdir().unwrap();
@@ -56,7 +56,7 @@ async fn a_request_before_auth_is_refused() {
     server.shutdown().await;
 }
 
-/// Une signature qui ne répond pas au défi est refusée.
+/// A signature that does not answer the challenge is refused.
 #[tokio::test]
 async fn a_wrong_signature_is_refused() {
     let data = tempfile::tempdir().unwrap();
@@ -78,8 +78,8 @@ async fn a_wrong_signature_is_refused() {
     server.shutdown().await;
 }
 
-/// Sans réponse au défi en 10 secondes, le serveur répond
-/// `handshake_timeout` et ferme.
+/// Without an answer to the challenge within 10 seconds, the server answers
+/// `handshake_timeout` and closes.
 #[tokio::test]
 async fn silence_after_hello_times_out() {
     let data = tempfile::tempdir().unwrap();
@@ -88,12 +88,12 @@ async fn silence_after_hello_times_out() {
     let started = std::time::Instant::now();
     let refused = refused_then_closed(&mut raw).await;
     assert_eq!(refused, (None, ErrorCode::HandshakeTimeout));
-    assert!(started.elapsed() >= Duration::from_secs(9), "délai de 10 s");
+    assert!(started.elapsed() >= Duration::from_secs(9), "10 s delay");
     server.shutdown().await;
 }
 
-/// Une trame illisible avant l'authentification : `malformed_message` sans
-/// numéro de requête, puis fermeture.
+/// An unreadable frame before authentication: `malformed_message` without
+/// request number, then closing.
 #[tokio::test]
 async fn an_unreadable_frame_before_auth_is_malformed() {
     let data = tempfile::tempdir().unwrap();
@@ -105,9 +105,9 @@ async fn an_unreadable_frame_before_auth_is_malformed() {
     server.shutdown().await;
 }
 
-/// Après `welcome` : JSON illisible, trame binaire, type inconnu et valeur
-/// hors bornes reçoivent `malformed_message` ; un second `auth` reçoit
-/// `already_authenticated`. Aucune ne ferme la session.
+/// After `welcome`: unreadable JSON, binary frame, unknown type and out-of-bounds
+/// value receive `malformed_message`; a second `auth` receives
+/// `already_authenticated`. None closes the session.
 #[tokio::test]
 async fn bad_frames_after_welcome_keep_the_session() {
     let data = tempfile::tempdir().unwrap();
@@ -136,7 +136,7 @@ async fn bad_frames_after_welcome_keep_the_session() {
         (request_id, error),
         (Some(RequestId(1)), ErrorCode::AlreadyAuthenticated)
     );
-    // La session répond toujours.
+    // The session still answers.
     raw.send(9, ClientMessage::LeaveVoice).await;
     match raw.receive().await {
         Received::Message(message) => assert_eq!(
@@ -145,7 +145,7 @@ async fn bad_frames_after_welcome_keep_the_session() {
                 request_id: RequestId(9)
             }
         ),
-        Received::Closed => panic!("session fermée"),
+        Received::Closed => panic!("session closed"),
     }
     server.shutdown().await;
 }

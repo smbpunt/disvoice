@@ -1,6 +1,6 @@
-//! Opérations des messages épinglés sur le stockage, à exécuter d'un bloc
-//! dans le thread de la base. Épingler vérifie le droit, l'existence et la
-//! limite de 50 par canal dans la transaction qui écrit (F217).
+//! Pinned-message operations on the storage, to be run in one go
+//! on the database thread. Pinning checks the right, the existence and the
+//! limit of 50 per channel in the transaction that writes (F217).
 
 use disvoice_protocol::{
     ChannelId, ChatMessage, HISTORY_PAGE_SIZE, HistoryState, MAX_PAGE_BYTES, MAX_PINS_PER_CHANNEL,
@@ -16,14 +16,14 @@ use crate::provisioning::Atomic;
 use crate::rights::{self, Action, HistoryFloor, Viewer, authorize};
 use crate::storage::StoreError;
 
-/// Lecture des épingles. Un message lu par `MessageReader` porte aussi la
-/// sienne (`ChatMessage.pin`).
+/// Reading of pins. A message read through `MessageReader` also carries
+/// its own (`ChatMessage.pin`).
 pub(crate) trait PinReader {
-    /// Nombre de messages épinglés du canal, tous lecteurs confondus.
+    /// Number of pinned messages of the channel, all readers combined.
     fn pinned_count(&self, channel: ChannelId) -> Result<usize, StoreError>;
-    /// Au plus `limit` messages épinglés du canal, antérieurs à `before`
-    /// (tous si `None`) et postérieurs à `floor` (tous si `None`), du plus
-    /// récent au plus ancien.
+    /// At most `limit` pinned messages of the channel, before `before`
+    /// (all if `None`) and after `floor` (all if `None`), from
+    /// newest to oldest.
     fn pinned_before(
         &self,
         channel: ChannelId,
@@ -33,22 +33,22 @@ pub(crate) trait PinReader {
     ) -> Result<Vec<ChatMessage>, StoreError>;
 }
 
-/// Écriture des épingles.
+/// Writing of pins.
 pub(crate) trait PinWriter {
-    /// Épingle un message qui ne l'est pas.
+    /// Pins a message that is not pinned.
     fn insert_pin(&mut self, message: MessageId) -> Result<(), StoreError>;
-    /// Désépingle ; `false` s'il ne l'était pas.
+    /// Unpins; `false` if it was not pinned.
     fn delete_pin(&mut self, message: MessageId) -> Result<bool, StoreError>;
 }
 
-/// Un canal qui porte `pinned` épinglés peut-il en recevoir un de plus
-/// (F217) ?
+/// Can a channel carrying `pinned` pins receive one more
+/// (F217)?
 pub(crate) fn admits(pinned: usize) -> bool {
     pinned < MAX_PINS_PER_CHANNEL
 }
 
-/// Épingle le message (admins, F217). Rend son canal, ou `None` s'il était
-/// déjà épinglé (sans effet, même à 50).
+/// Pins the message (admins, F217). Returns its channel, or `None` if it was
+/// already pinned (no effect, even at 50).
 pub(crate) fn pin<S>(
     store: &mut S,
     requester: Requester,
@@ -71,8 +71,8 @@ where
     })
 }
 
-/// Désépingle le message (admins, F217). Rend son canal, ou `None` s'il
-/// n'était pas épinglé (sans effet).
+/// Unpins the message (admins, F217). Returns its channel, or `None` if it
+/// was not pinned (no effect).
 pub(crate) fn unpin<S>(
     store: &mut S,
     requester: Requester,
@@ -88,19 +88,19 @@ where
     })
 }
 
-/// Page d'épinglés prête à envoyer.
+/// Page of pinned messages ready to send.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct PinsPage {
-    /// Épinglés lisibles, du plus récent au plus ancien.
+    /// Readable pinned messages, from newest to oldest.
     pub(crate) messages: Vec<ChatMessage>,
-    /// Reste-t-il des épinglés plus anciens ?
+    /// Are there older pinned messages left?
     pub(crate) state: HistoryState,
 }
 
-/// Épinglés du canal antérieurs à `before` que `viewer` peut lire (F218) :
-/// mêmes droits que l'historique (canal caché : `NotFound`, invité :
-/// `Forbidden`, sous le plancher : absents), au plus 50, bornés en octets,
-/// chacun avec la variante du message cité choisie pour `viewer` (F213).
+/// Pinned messages of the channel before `before` that `viewer` can read (F218):
+/// same rights as the history (hidden channel: `NotFound`, guest:
+/// `Forbidden`, under the floor: absent), at most 50, bounded in bytes,
+/// each with the quoted-message variant chosen for `viewer` (F213).
 pub(crate) fn pins<S>(
     store: &S,
     viewer: Viewer,
@@ -122,8 +122,8 @@ where
     Ok(bounded(messages, state, channel))
 }
 
-/// Coupe la page (du plus récent au plus ancien) pour que la trame tienne
-/// dans `MAX_PAGE_BYTES`, en gardant les plus récents.
+/// Cuts the page (from newest to oldest) so that the frame fits
+/// in `MAX_PAGE_BYTES`, keeping the most recent.
 fn bounded(messages: Vec<ChatMessage>, state: HistoryState, channel: ChannelId) -> PinsPage {
     let sizes: Vec<usize> = messages.iter().map(message_bytes).collect();
     let budget = MAX_PAGE_BYTES.saturating_sub(pins_envelope_bytes(channel));
@@ -142,7 +142,7 @@ fn bounded(messages: Vec<ChatMessage>, state: HistoryState, channel: ChannelId) 
 mod tests {
     use super::*;
 
-    /// F217 : le 50ᵉ passe, le 51ᵉ non.
+    /// F217: the 50th passes, the 51st does not.
     #[test]
     fn fifty_pins_per_channel_at_most() {
         assert!(admits(0));

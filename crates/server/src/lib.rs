@@ -1,7 +1,7 @@
-//! Serveur vocal Disvoice : configuration TOML, base SQLite, WebSocket TLS,
-//! authentification par défi signé, registre des sessions.
+//! Disvoice voice server: TOML configuration, SQLite database, TLS WebSocket,
+//! authentication by signed challenge, session registry.
 //!
-//! Le binaire `disvoice-server` n'est qu'une fine couche autour de [`start`].
+//! The `disvoice-server` binary is only a thin layer around [`start`].
 
 #![warn(missing_docs)]
 

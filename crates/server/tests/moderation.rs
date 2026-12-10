@@ -1,5 +1,5 @@
-//! Modération et administration (F40 côté serveur, F41, tableau des rôles) :
-//! expulsion, bannissement par identité, rôles, nom et mot de passe.
+//! Moderation and administration (F40 server side, F41, role table):
+//! kick, ban by identity, roles, name and password.
 
 mod common;
 mod support;
@@ -18,13 +18,13 @@ use support::{rejection, wait_for};
 fn refused(result: Result<disvoice_client_core::Connection, ConnectError>) -> ErrorCode {
     match result {
         Err(ConnectError::Rejected(code)) => code,
-        Err(other) => panic!("refus attendu, reçu {other:?}"),
-        Ok(_) => panic!("refus attendu, connexion acceptée"),
+        Err(other) => panic!("refusal expected, got {other:?}"),
+        Ok(_) => panic!("refusal expected, connection accepted"),
     }
 }
 
-/// Une expulsion déconnecte la cible, prévient les autres ; la cible peut
-/// revenir. Hors ligne : `not_found` ; soi-même : `invalid_state`.
+/// A kick disconnects the target, notifies the others; the target can
+/// come back. Offline: `not_found`; oneself: `invalid_state`.
 #[tokio::test]
 async fn kicked_user_is_disconnected_and_may_return() {
     let data = tempfile::tempdir().unwrap();
@@ -61,9 +61,9 @@ async fn kicked_user_is_disconnected_and_may_return() {
     server.shutdown().await;
 }
 
-/// F41 : le bannissement vise l'identité. Il survit à un changement de
-/// pseudo et à l'import de l'identité sur une autre machine ; une autre
-/// identité depuis la même adresse IP reste acceptée.
+/// F41: the ban targets the identity. It survives a nickname
+/// change and the import of the identity on another machine; another
+/// identity from the same IP address stays accepted.
 #[tokio::test]
 async fn permanent_ban_follows_the_identity() {
     let data = tempfile::tempdir().unwrap();
@@ -110,7 +110,7 @@ async fn permanent_ban_follows_the_identity() {
             .await
             .is_ok()
     );
-    // Une identité hors ligne peut aussi être bannie ; un inconnu non.
+    // An offline identity can also be banned; an unknown one cannot.
     let unknown = UserId::new(999).unwrap();
     assert_eq!(
         rejection(chief.ban(unknown, BanDuration::Permanent).await),
@@ -119,8 +119,8 @@ async fn permanent_ban_follows_the_identity() {
     server.shutdown().await;
 }
 
-/// F90 : `unban` lève le bannissement d'une identité, qui peut revenir
-/// aussitôt ; il est refusé à un membre, et une clé non bannie répond
+/// F90: `unban` lifts the ban of an identity, which can come back
+/// right away; it is refused to a member, and a key that is not banned answers
 /// `not_found`.
 #[tokio::test]
 async fn unban_lets_the_identity_back_and_is_refused_to_members() {
@@ -165,7 +165,7 @@ async fn unban_lets_the_identity_back_and_is_refused_to_members() {
     server.shutdown().await;
 }
 
-/// F41 : un bannissement à durée expire (horloge manuelle).
+/// F41: a ban with a duration expires (manual clock).
 #[tokio::test]
 async fn temporary_ban_expires() {
     let data = tempfile::tempdir().unwrap();
@@ -207,9 +207,9 @@ async fn temporary_ban_expires() {
     server.shutdown().await;
 }
 
-/// Promotion et rétrogradation : diffusées, persistées, effectives. Un admin
-/// déclaré par le fichier se rétrograde comme les autres ; le dernier admin
-/// ne peut pas l'être (`invalid_state`).
+/// Promotion and demotion: broadcast, persisted, effective. An admin
+/// declared by the file is demoted like the others; the last admin
+/// cannot be (`invalid_state`).
 #[tokio::test]
 async fn roles_are_promoted_demoted_and_persisted() {
     let data = tempfile::tempdir().unwrap();
@@ -242,7 +242,7 @@ async fn roles_are_promoted_demoted_and_persisted() {
         .unwrap();
     assert_eq!(alice.welcome().role, Role::Admin);
 
-    // Le fichier n'impose plus rien : le chef rétrogradé devient membre.
+    // The file no longer imposes anything: the demoted chief becomes a member.
     alice.set_role(chief_id, Role::Member).await.unwrap();
     let chief_demoted = ServerMessage::RoleChanged {
         user_id: chief_id,
@@ -253,7 +253,7 @@ async fn roles_are_promoted_demoted_and_persisted() {
         rejection(chief.create_category(category()).await),
         ErrorCode::Forbidden
     );
-    // Dernier admin : il ne peut pas être rétrogradé.
+    // Last admin: they cannot be demoted.
     assert_eq!(
         rejection(alice.set_role(alice_id, Role::Member).await),
         ErrorCode::InvalidState
@@ -285,8 +285,8 @@ async fn roles_are_promoted_demoted_and_persisted() {
     server.shutdown().await;
 }
 
-/// Nom et mot de passe du serveur : diffusés et persistés ; les sessions
-/// ouvertes restent connectées, les nouvelles doivent fournir le mot de passe.
+/// Name and password of the server: broadcast and persisted; open
+/// sessions stay connected, new ones must provide the password.
 #[tokio::test]
 async fn server_name_and_password_are_changed_by_admins() {
     let data = tempfile::tempdir().unwrap();
@@ -313,7 +313,7 @@ async fn server_name_and_password_are_changed_by_admins() {
         access: ServerAccess::PasswordProtected,
     };
     wait_for(&mut alice, |m| *m == protected).await;
-    // La session ouverte d'Alice reste active : elle reçoit une réponse.
+    // Alice's open session stays active: she receives a response.
     let chief_id = chief.welcome().user_id;
     assert_eq!(rejection(alice.kick(chief_id).await), ErrorCode::Forbidden);
     let without = Client::new()

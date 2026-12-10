@@ -1,5 +1,5 @@
-//! Outils des tests du fichier miroir : un vrai serveur qui surveille un
-//! vrai fichier, scruté souvent pour que les tests restent rapides.
+//! Tools for the mirror file tests: a real server that watches a
+//! real file, polled often so the tests stay fast.
 
 #![allow(dead_code)]
 
@@ -16,16 +16,16 @@ use tempfile::TempDir;
 use crate::common::Client;
 use crate::support::wait_for;
 
-/// Période de scrutation en test.
+/// Polling period in tests.
 pub const POLL: Duration = Duration::from_millis(20);
 
-/// Délai maximal d'attente d'un fichier.
+/// Maximum wait time for a file.
 pub const WAIT: Duration = Duration::from_secs(10);
 
-/// Assez de scrutations pour qu'un changement ait été vu s'il devait l'être.
+/// Enough polls for a change to have been seen if it was to be.
 pub const SETTLE: Duration = Duration::from_millis(400);
 
-/// Dossier de test : le fichier de configuration et le dossier de données.
+/// Test folder: the configuration file and the data folder.
 pub struct Paths {
     pub dir: TempDir,
     pub file: PathBuf,
@@ -34,22 +34,22 @@ pub struct Paths {
 
 impl Paths {
     pub fn new() -> Self {
-        let dir = tempfile::tempdir().expect("dossier temporaire");
+        let dir = tempfile::tempdir().expect("temporary folder");
         let file = dir.path().join("disvoice.toml");
         let data = dir.path().join("data");
         Self { dir, file, data }
     }
 
     pub fn read(&self) -> String {
-        std::fs::read_to_string(&self.file).expect("fichier de configuration")
+        std::fs::read_to_string(&self.file).expect("configuration file")
     }
 
-    /// Écrit le fichier comme un éditeur.
+    /// Writes the file like an editor.
     pub fn write(&self, text: &str) {
-        std::fs::write(&self.file, text).expect("écriture du fichier");
+        std::fs::write(&self.file, text).expect("file write");
     }
 
-    /// Attend que le fichier vérifie `wanted`, et le rend.
+    /// Waits until the file satisfies `wanted`, and returns it.
     pub async fn file_until(&self, wanted: impl Fn(&str) -> bool) -> String {
         let waiting = async {
             loop {
@@ -63,32 +63,32 @@ impl Paths {
         };
         match tokio::time::timeout(WAIT, waiting).await {
             Ok(text) => text,
-            Err(_) => panic!("fichier attendu, trouvé :\n{}", self.read()),
+            Err(_) => panic!("file expected, found:\n{}", self.read()),
         }
     }
 
-    /// Fichiers de `backups/`.
+    /// Files of `backups/`.
     pub fn backups(&self) -> usize {
         std::fs::read_dir(self.data.join("backups")).map_or(0, |entries| entries.count())
     }
 }
 
-/// Démarre un serveur sur ce fichier, mot de passe initial éventuel.
+/// Starts a server on this file, initial password optional.
 pub async fn try_start(paths: &Paths, password: Option<&str>) -> Result<RunningServer, StartError> {
     log_buffer();
     let options = ServerOptions {
         poll_interval: POLL,
-        initial_password: password.map(|text| ServerPassword::new(text).expect("mot de passe")),
+        initial_password: password.map(|text| ServerPassword::new(text).expect("password")),
         ..ServerOptions::mirrored(paths.file.clone(), paths.data.clone())
     };
     start(options).await
 }
 
 pub async fn start_mirrored(paths: &Paths) -> RunningServer {
-    try_start(paths, None).await.expect("démarrage du serveur")
+    try_start(paths, None).await.expect("server start")
 }
 
-/// Fichier version 2 annoté, dont `admin` est admin ; `blocks` vient après
+/// Annotated version 2 file, whose admin is `admin`; `blocks` comes after
 /// `[network]`.
 pub fn mirror_file(admin: &Client, blocks: &str) -> String {
     format!(
@@ -101,7 +101,7 @@ pub fn mirror_file(admin: &Client, blocks: &str) -> String {
     )
 }
 
-/// Bloc commenté d'un canal hors catégorie.
+/// Commented block of a channel outside any category.
 pub fn channel_block(id: Option<u64>, name: &str, kind: &str) -> String {
     let id = id.map_or(String::new(), |id| format!("# Id.\nid = {id}\n"));
     format!(
@@ -109,7 +109,7 @@ pub fn channel_block(id: Option<u64>, name: &str, kind: &str) -> String {
     )
 }
 
-/// Attend une disposition qui vérifie `wanted` ; rend ses canaux.
+/// Waits for a layout that satisfies `wanted`; returns its channels.
 pub async fn layout_until(
     connection: &mut Connection,
     wanted: impl Fn(&[ChannelInfo]) -> bool,
@@ -120,11 +120,11 @@ pub async fn layout_until(
     .await;
     match message {
         ServerMessage::LayoutChanged { channels, .. } => channels,
-        other => panic!("disposition attendue : {other:?}"),
+        other => panic!("layout expected: {other:?}"),
     }
 }
 
-/// Noms des canaux.
+/// Names of the channels.
 pub fn names(channels: &[ChannelInfo]) -> Vec<&str> {
     channels
         .iter()
@@ -132,16 +132,16 @@ pub fn names(channels: &[ChannelInfo]) -> Vec<&str> {
         .collect()
 }
 
-/// Journaux de tous les tests de ce binaire (F79, F82, F84 : ce que le
-/// serveur signale dans ses logs). Chaque test a son propre dossier : il
-/// retrouve ses lignes par le chemin du fichier ou des données.
+/// Logs of all the tests of this binary (F79, F82, F84: what the
+/// server reports in its logs). Each test has its own folder: it
+/// finds its lines through the path of the file or of the data.
 pub fn logs() -> String {
     let buffer = log_buffer();
     let bytes = buffer.lock().unwrap_or_else(PoisonError::into_inner);
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
-/// Attend une ligne de journal qui vérifie `wanted`, et la rend.
+/// Waits for a log line that satisfies `wanted`, and returns it.
 pub async fn log_until(wanted: impl Fn(&str) -> bool) -> String {
     let waiting = async {
         loop {
@@ -153,7 +153,7 @@ pub async fn log_until(wanted: impl Fn(&str) -> bool) -> String {
     };
     match tokio::time::timeout(WAIT, waiting).await {
         Ok(line) => line,
-        Err(_) => panic!("ligne de journal attendue, journaux :\n{}", logs()),
+        Err(_) => panic!("log line expected, logs:\n{}", logs()),
     }
 }
 

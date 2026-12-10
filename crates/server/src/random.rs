@@ -1,10 +1,10 @@
-//! Tirages aléatoires cryptographiques (défis, jeton admin).
+//! Cryptographic random draws (challenges, admin token).
 
 use disvoice_protocol::{ADMIN_TOKEN_BYTES, AdminToken, CHALLENGE_BYTES, Challenge};
 
-/// Le générateur aléatoire du système est indisponible.
+/// The system random generator is unavailable.
 #[derive(Debug, thiserror::Error)]
-#[error("générateur aléatoire du système indisponible : {0}")]
+#[error("system random generator unavailable: {0}")]
 pub struct RandomError(String);
 
 fn random_bytes<const N: usize>() -> Result<[u8; N], RandomError> {
@@ -13,12 +13,12 @@ fn random_bytes<const N: usize>() -> Result<[u8; N], RandomError> {
     Ok(bytes)
 }
 
-/// Nouveau défi d'authentification.
+/// New authentication challenge.
 pub(crate) fn challenge() -> Result<Challenge, RandomError> {
     random_bytes::<CHALLENGE_BYTES>().map(Challenge::from_bytes)
 }
 
-/// Nouveau jeton admin (F42).
+/// New admin token (F42).
 pub(crate) fn admin_token() -> Result<AdminToken, RandomError> {
     random_bytes::<ADMIN_TOKEN_BYTES>().map(AdminToken::from_bytes)
 }

@@ -1,7 +1,7 @@
-//! Gestionnaire multi-serveurs sur de vrais serveurs : un client reste
-//! connecté à deux serveurs à la fois et lit leurs chats sans rejoindre de
-//! vocal (F06, critère de validation) ; un seul canal vocal actif tous
-//! serveurs confondus (F07).
+//! Multi-server manager on real servers: a client stays
+//! connected to two servers at once and reads their chats without joining
+//! voice (F06, validation criterion); a single active voice channel across all
+//! servers combined (F07).
 
 mod common;
 mod manager_common;
@@ -26,7 +26,7 @@ async fn stays_connected_to_two_servers_and_reads_both_chats() {
     let a = managed.add(first.server.local_addr(), "alice");
     let b = managed.add(second.server.local_addr(), "alice");
     managed
-        .wait("connecté aux deux serveurs", |m| {
+        .wait("connected to both servers", |m| {
             connected(m, a) && connected(m, b)
         })
         .await;
@@ -54,7 +54,7 @@ async fn stays_connected_to_two_servers_and_reads_both_chats() {
             ServerEventKind::Message(ServerMessage::MessageCreated { message }) if message.body == body
         )));
     }
-    // Toujours connecté aux deux, sans canal vocal actif.
+    // Still connected to both, without active voice channel.
     assert!(connected(&managed, a) && connected(&managed, b));
     assert_eq!(managed.manager.active_voice(), None);
     managed.manager.shutdown().await;
@@ -70,7 +70,7 @@ async fn joining_voice_on_another_server_leaves_the_previous_one() {
     let a = managed.add(first.server.local_addr(), "alice");
     let b = managed.add(second.server.local_addr(), "alice");
     managed
-        .wait("connecté aux deux serveurs", |m| {
+        .wait("connected to both servers", |m| {
             connected(m, a) && connected(m, b)
         })
         .await;
@@ -78,7 +78,7 @@ async fn joining_voice_on_another_server_leaves_the_previous_one() {
     managed.manager.join_voice(a, first.lobby).unwrap();
     let lobby_a = first.lobby;
     managed
-        .wait("vocal établi sur A", |m| {
+        .wait("voice established on A", |m| {
             m.saw(a, |e| {
                 e.kind == ServerEventKind::Voice(VoiceStatus::Connected(lobby_a))
             })
@@ -90,12 +90,12 @@ async fn joining_voice_on_another_server_leaves_the_previous_one() {
         Some(first.lobby)
     );
 
-    // Rejoindre B quitte A (F07).
+    // Joining B leaves A (F07).
     managed.manager.join_voice(b, second.lobby).unwrap();
     assert_eq!(managed.manager.active_voice(), Some((b, second.lobby)));
     let lobby_b = second.lobby;
     managed
-        .wait("A quitté, B établi", |m| {
+        .wait("A left, B established", |m| {
             let left_a = m.manager.state(a).unwrap().voice_channel_of(me_a).is_none();
             let joined_b = m.saw(b, |e| {
                 e.kind == ServerEventKind::Voice(VoiceStatus::Connected(lobby_b))
@@ -105,19 +105,19 @@ async fn joining_voice_on_another_server_leaves_the_previous_one() {
         .await;
     assert!(managed.saw(a, |e| e.kind == ServerEventKind::Voice(VoiceStatus::Left)));
 
-    // L'audio passe sur B, dans les deux sens.
+    // Audio passes on B, in both directions.
     let mut bob = Speaker::join(&second, "bob", second.lobby).await;
     managed.converse(b, &mut bob).await;
-    // Toujours un seul canal : A n'a personne de nous.
+    // Still a single channel: A has nobody of ours.
     let state_a = managed.manager.state(a).unwrap();
     assert!(state_a.voice_participants(first.lobby).is_empty());
 
-    // Quitter le vocal le quitte sur B.
+    // Leaving voice leaves it on B.
     managed.manager.leave_voice();
     assert_eq!(managed.manager.active_voice(), None);
     let me_b = managed.me(b);
     managed
-        .wait("B quitté", |m| {
+        .wait("B left", |m| {
             m.manager.state(b).unwrap().voice_channel_of(me_b).is_none()
         })
         .await;
@@ -127,19 +127,19 @@ async fn joining_voice_on_another_server_leaves_the_previous_one() {
     second.server.shutdown().await;
 }
 
-/// Un canal vocal supprimé par un admin fait quitter le vocal ; le client
-/// n'essaie pas d'y revenir (ce n'est pas une coupure).
+/// A voice channel deleted by an admin makes them leave voice; the client
+/// does not try to come back (this is not a drop).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_deleted_voice_channel_is_left_for_good() {
     let admin = Client::new();
     let server = start_with_admin(&admin).await;
     let mut managed = Managed::new();
     let id = managed.add(server.server.local_addr(), "alice");
-    managed.wait("connecté", |m| connected(m, id)).await;
+    managed.wait("connected", |m| connected(m, id)).await;
     let lobby = server.lobby;
     managed.manager.join_voice(id, lobby).unwrap();
     managed
-        .wait("vocal établi", |m| {
+        .wait("voice established", |m| {
             m.saw(id, |e| {
                 e.kind == ServerEventKind::Voice(VoiceStatus::Connected(lobby))
             })
@@ -149,13 +149,13 @@ async fn a_deleted_voice_channel_is_left_for_good() {
     let mut chief = Member::connect_as(&server, admin, "chef").await;
     chief.connection.delete_channel(lobby).await.unwrap();
     managed
-        .wait("vocal quitté", |m| {
+        .wait("voice left", |m| {
             m.saw(id, |e| e.kind == ServerEventKind::Voice(VoiceStatus::Left))
         })
         .await;
     assert_eq!(managed.manager.active_voice(), None);
     let joins_before = joins(&managed);
-    // Plus longtemps que l'attente maximale : aucun nouvel essai.
+    // Longer than the maximum wait: no new attempt.
     let _ = tokio::time::timeout(std::time::Duration::from_secs(2), async {
         loop {
             let event = managed.manager.next_event().await.unwrap();
@@ -180,19 +180,19 @@ fn joins(managed: &Managed) -> usize {
         .count()
 }
 
-/// F110 : déplacé par un admin, le client rouvre sa session dans le
-/// nouveau canal sans quitter le vocal, et l'audio y passe.
+/// F110: moved by an admin, the client reopens its session in the
+/// new channel without leaving voice, and audio passes there.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_moved_client_follows_into_its_new_channel() {
     let admin = Client::new();
     let server = start_with_admin(&admin).await;
     let mut managed = Managed::new();
     let id = managed.add(server.server.local_addr(), "alice");
-    managed.wait("connecté", |m| connected(m, id)).await;
+    managed.wait("connected", |m| connected(m, id)).await;
     let (lobby, other) = (server.lobby, server.other);
     managed.manager.join_voice(id, lobby).unwrap();
     managed
-        .wait("vocal établi", |m| {
+        .wait("voice established", |m| {
             m.saw(id, |e| {
                 e.kind == ServerEventKind::Voice(VoiceStatus::Connected(lobby))
             })
@@ -203,7 +203,7 @@ async fn a_moved_client_follows_into_its_new_channel() {
     let me = managed.me(id);
     chief.connection.move_voice(me, other).await.unwrap();
     managed
-        .wait("vocal rétabli dans l'autre canal", |m| {
+        .wait("voice restored in the other channel", |m| {
             m.saw(id, |e| {
                 e.kind == ServerEventKind::Voice(VoiceStatus::Connected(other))
             })

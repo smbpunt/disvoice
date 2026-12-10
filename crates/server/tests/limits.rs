@@ -1,5 +1,5 @@
-//! Limites du serveur : tentatives de connexion par IP, nombre maximum
-//! d'utilisateurs connectés et cadence des requêtes d'une session.
+//! Server limits: connection attempts per IP, maximum number
+//! of connected users and pace of the requests of a session.
 
 mod common;
 
@@ -10,8 +10,8 @@ use disvoice_client_core::ConnectError;
 use disvoice_protocol::{ErrorCode, Timestamp};
 use disvoice_server::{ManualClock, SystemClock};
 
-/// Après 5 échecs en une minute, l'adresse est refusée même avec le bon mot
-/// de passe ; une minute plus tard, elle peut réessayer.
+/// After 5 failures in one minute, the address is refused even with the right
+/// password; one minute later, it can retry.
 #[tokio::test]
 async fn repeated_failures_block_the_ip_for_a_while() {
     let data = tempfile::tempdir().unwrap();
@@ -53,9 +53,9 @@ async fn repeated_failures_block_the_ip_for_a_while() {
     server.shutdown().await;
 }
 
-/// F67 : se présenter sans mot de passe à un serveur protégé n'est pas une
-/// tentative d'intrusion. Six essais sans mot de passe ne bloquent pas
-/// l'adresse ; le bon mot de passe passe ensuite.
+/// F67: presenting oneself without a password to a protected server is not an
+/// intrusion attempt. Six attempts without a password do not block
+/// the address; the right password then passes.
 #[tokio::test]
 async fn auth_without_password_does_not_block_the_ip() {
     let data = tempfile::tempdir().unwrap();
@@ -81,8 +81,8 @@ async fn auth_without_password_does_not_block_the_ip() {
     server.shutdown().await;
 }
 
-/// Des tentatives lancées en parallèle ne dépassent pas la limite : chaque
-/// `auth` est compté avant la vérification du mot de passe.
+/// Attempts launched in parallel do not exceed the limit: each
+/// `auth` is counted before the password verification.
 #[tokio::test]
 async fn parallel_attempts_do_not_bypass_the_limit() {
     let data = tempfile::tempdir().unwrap();
@@ -103,17 +103,14 @@ async fn parallel_attempts_do_not_bypass_the_limit() {
         match attempt.await.unwrap() {
             ConnectError::Rejected(ErrorCode::WrongPassword) => wrong_password += 1,
             ConnectError::Rejected(ErrorCode::TooManyAttempts { .. }) => {}
-            other => panic!("erreur inattendue : {other:?}"),
+            other => panic!("unexpected error: {other:?}"),
         }
     }
-    assert!(
-        wrong_password <= 5,
-        "{wrong_password} essais de mot de passe"
-    );
+    assert!(wrong_password <= 5, "{wrong_password} password attempts");
     server.shutdown().await;
 }
 
-/// Au-delà de `max_users` sessions, les nouvelles identités sont refusées.
+/// Beyond `max_users` sessions, new identities are refused.
 #[tokio::test]
 async fn max_users_is_enforced() {
     let data = tempfile::tempdir().unwrap();
@@ -141,7 +138,7 @@ async fn max_users_is_enforced() {
         matches!(error, ConnectError::Rejected(ErrorCode::ServerFull)),
         "{error:?}"
     );
-    // Une place libérée redevient disponible.
+    // A freed place becomes available again.
     b.close().await.unwrap();
     let mut admitted = false;
     for _ in 0..20 {
@@ -159,8 +156,8 @@ async fn max_users_is_enforced() {
     server.shutdown().await;
 }
 
-/// Anti-inondation : au-delà d'une rafale de 40 trames, une session est
-/// ramenée à 10 requêtes par seconde ; ses requêtes restent toutes servies.
+/// Anti-flooding: beyond a burst of 40 frames, a session is
+/// brought down to 10 requests per second; all its requests are still served.
 #[tokio::test]
 async fn a_flooding_session_is_slowed_down_not_refused() {
     let data = tempfile::tempdir().unwrap();
@@ -171,9 +168,9 @@ async fn a_flooding_session_is_slowed_down_not_refused() {
         .unwrap();
     let start = std::time::Instant::now();
     for _ in 0..60 {
-        alice.leave_voice().await.expect("requête servie");
+        alice.leave_voice().await.expect("request served");
     }
-    // 20 requêtes au-delà de la rafale, à 100 ms d'écart.
+    // 20 requests beyond the burst, 100 ms apart.
     let elapsed = start.elapsed();
     assert!(
         elapsed >= std::time::Duration::from_millis(1800),

@@ -1,5 +1,5 @@
-//! Document de configuration version 2 : tout l'état administrable du
-//! serveur (F76), validé à la construction.
+//! Configuration document version 2: the whole administrable state of the
+//! server (F76), validated at construction.
 
 use std::collections::HashSet;
 use std::hash::Hash;
@@ -11,115 +11,115 @@ use disvoice_protocol::{
 
 use super::{MaxUsers, NetworkConfig};
 
-/// Seule version du format de fichier acceptée par le moteur.
+/// Only version of the file format accepted by the engine.
 pub(crate) const SUPPORTED_VERSION: i64 = 2;
 
-/// Réglages du serveur modifiables à chaud.
+/// Server settings that can be changed live.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ServerSettings {
-    /// Nom du serveur.
+    /// Server name.
     pub(crate) name: ServerName,
-    /// Nombre maximum d'utilisateurs connectés.
+    /// Maximum number of connected users.
     pub(crate) max_users: MaxUsers,
-    /// Débit des nouveaux canaux vocaux.
+    /// Bitrate of new voice channels.
     pub(crate) default_bitrate: Bitrate,
-    /// Plafond de débit d'un partage d'écran (F125).
+    /// Bitrate ceiling of a screen share (F125).
     pub(crate) share_max_bitrate: VideoBitrate,
 }
 
-/// Bannissement d'une clé publique.
+/// Ban of a public key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct BanEntry {
-    /// Clé bannie.
+    /// Banned key.
     pub(crate) public_key: PublicKey,
-    /// Définitif ou date de fin absolue.
+    /// Permanent or absolute end date.
     pub(crate) expiry: BanExpiry,
 }
 
-/// Réglages propres d'un canal.
+/// Own settings of a channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ChannelSettings {
-    /// Texte, ou vocal avec son débit et son droit de partager.
+    /// Text, or voice with its bitrate and its right to share.
     pub(crate) kind: ChannelKind,
-    /// Historique complet ou depuis l'arrivée.
+    /// Full history or since arrival.
     pub(crate) history: HistoryMode,
-    /// Tous, ou réservé aux admins.
+    /// Everyone, or reserved to admins.
     pub(crate) audience: ChannelAudience,
-    /// Texte mis en forme ou brut (F199).
+    /// Formatted or raw text (F199).
     pub(crate) formatting: ChannelFormatting,
 }
 
-/// Canal du document.
+/// Channel of the document.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ChannelEntry {
-    /// Identifiant stable ; `None` : canal à créer, le serveur attribuera
-    /// l'identifiant.
+    /// Stable identifier; `None`: channel to create, the server will assign
+    /// the identifier.
     pub(crate) id: Option<ChannelId>,
-    /// Nom affiché.
+    /// Displayed name.
     pub(crate) name: ChannelName,
-    /// Type, débit, historique, accès.
+    /// Type, bitrate, history, access.
     pub(crate) settings: ChannelSettings,
 }
 
-/// Catégorie du document et ses canaux, dans l'ordre d'affichage.
+/// Category of the document and its channels, in display order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct CategoryEntry {
-    /// Identifiant stable ; `None` : catégorie à créer.
+    /// Stable identifier; `None`: category to create.
     pub(crate) id: Option<CategoryId>,
-    /// Nom affiché.
+    /// Displayed name.
     pub(crate) name: CategoryName,
-    /// Canaux de la catégorie, dans l'ordre.
+    /// Channels of the category, in order.
     pub(crate) channels: Vec<ChannelEntry>,
 }
 
-/// Contenu brut d'un document, avant validation.
+/// Raw content of a document, before validation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct DocumentParts {
-    /// Nom, maximum d'utilisateurs, débit par défaut.
+    /// Name, maximum users, default bitrate.
     pub(crate) settings: ServerSettings,
-    /// Adresse et ports, appliqués au redémarrage seulement (F79).
+    /// Address and ports, applied at restart only (F79).
     pub(crate) network: NetworkConfig,
-    /// Clés publiques des admins.
+    /// Public keys of the admins.
     pub(crate) admins: Vec<PublicKey>,
-    /// Bannissements.
+    /// Bans.
     pub(crate) bans: Vec<BanEntry>,
-    /// Canaux hors catégorie, affichés avant les catégories.
+    /// Channels outside any category, displayed before the categories.
     pub(crate) channels: Vec<ChannelEntry>,
-    /// Catégories, dans l'ordre.
+    /// Categories, in order.
     pub(crate) categories: Vec<CategoryEntry>,
 }
 
-/// Incohérence interne d'un document.
+/// Internal inconsistency of a document.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum DocumentError {
-    /// Une clé apparaît deux fois dans `admins`.
+    /// A key appears twice in `admins`.
     #[error("la clé {0} apparaît deux fois dans admins")]
     DuplicateAdmin(PublicKey),
-    /// Une clé est bannie deux fois.
+    /// A key is banned twice.
     #[error("la clé {0} apparaît dans deux blocs [[bans]]")]
     DuplicateBan(PublicKey),
-    /// Deux canaux portent le même identifiant (F77).
+    /// Two channels carry the same identifier (F77).
     #[error("l'identifiant de canal {0} apparaît deux fois")]
     DuplicateChannelId(ChannelId),
-    /// Deux catégories portent le même identifiant (F77).
+    /// Two categories carry the same identifier (F77).
     #[error("l'identifiant de catégorie {0} apparaît deux fois")]
     DuplicateCategoryId(CategoryId),
-    /// Ports WebSocket et audio identiques.
+    /// Identical WebSocket and audio ports.
     #[error("websocket_port et audio_port doivent être différents")]
     SamePorts,
 }
 
-/// État administrable complet du serveur, cohérent par construction :
-/// aucun identifiant, admin ou bannissement en double, ports distincts.
-/// Le contenu est en boîte : le document voyage dans des `enum` (décisions
-/// du miroir) qui restent ainsi petits.
+/// Complete administrable state of the server, consistent by construction:
+/// no duplicate identifier, admin or ban, distinct ports.
+/// The content is boxed: the document travels in `enum`s (mirror
+/// decisions) which thus stay small.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ConfigDocument {
     parts: Box<DocumentParts>,
 }
 
 impl ConfigDocument {
-    /// Valide et construit le document.
+    /// Validates and builds the document.
     pub(crate) fn new(parts: DocumentParts) -> Result<Self, DocumentError> {
         let network = &parts.network;
         if network.websocket_port != 0 && network.websocket_port == network.audio_port {
@@ -139,38 +139,38 @@ impl ConfigDocument {
         })
     }
 
-    /// Nom, maximum d'utilisateurs, débit par défaut.
+    /// Name, maximum users, default bitrate.
     pub(crate) fn settings(&self) -> &ServerSettings {
         &self.parts.settings
     }
 
-    /// Adresse et ports.
+    /// Address and ports.
     pub(crate) fn network(&self) -> &NetworkConfig {
         &self.parts.network
     }
 
-    /// Clés publiques des admins.
+    /// Public keys of the admins.
     pub(crate) fn admins(&self) -> &[PublicKey] {
         &self.parts.admins
     }
 
-    /// Bannissements.
+    /// Bans.
     pub(crate) fn bans(&self) -> &[BanEntry] {
         &self.parts.bans
     }
 
-    /// Canaux hors catégorie.
+    /// Channels outside any category.
     pub(crate) fn channels(&self) -> &[ChannelEntry] {
         &self.parts.channels
     }
 
-    /// Catégories et leurs canaux.
+    /// Categories and their channels.
     pub(crate) fn categories(&self) -> &[CategoryEntry] {
         &self.parts.categories
     }
 }
 
-/// Tous les canaux, hors catégorie d'abord, puis catégorie par catégorie.
+/// All channels, outside any category first, then category by category.
 pub(crate) fn all_channels<'a>(
     channels: &'a [ChannelEntry],
     categories: &'a [CategoryEntry],
@@ -180,7 +180,7 @@ pub(crate) fn all_channels<'a>(
         .chain(categories.iter().flat_map(|category| &category.channels))
 }
 
-/// Premier élément déjà vu dans la séquence.
+/// First element already seen in the sequence.
 fn first_duplicate<T: Eq + Hash + Copy>(items: impl Iterator<Item = T>) -> Option<T> {
     let mut seen = HashSet::new();
     items.into_iter().find(|item| !seen.insert(*item))

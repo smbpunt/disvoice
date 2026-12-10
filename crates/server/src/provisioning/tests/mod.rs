@@ -1,5 +1,5 @@
-//! Lecture, plan et application d'une configuration : mêmes scénarios en
-//! mémoire et en SQLite.
+//! Reading, plan and application of a configuration: same scenarios in
+//! memory and in SQLite.
 
 mod failing;
 mod scenarios;
@@ -19,7 +19,7 @@ use crate::chat::{MessageDraft, MessageWriter};
 use crate::config::{ConfigRevision, NetworkConfig};
 use crate::moderation::AdminKeys;
 
-/// Ce qu'un stockage doit savoir faire pour ces scénarios.
+/// What a storage must be able to do for these scenarios.
 trait Store:
     ConfigStateStore + ConfigWriter + Atomic + Snapshot + BootstrapStore + MessageWriter + UserWriter
 {
@@ -64,9 +64,9 @@ fn channel(name: &str, kind: ChannelKind) -> NewChannel {
     }
 }
 
-/// Base de départ : #accueil (1), catégorie « Général » (1) avec #salon
-/// (2, vocal) et #discussion (3) ; un message dans #accueil, deux dans
-/// #discussion ; une clé admin.
+/// Starting database: #accueil (1), category "Général" (1) with #salon
+/// (2, voice) and #discussion (3); one message in #accueil, two in
+/// #discussion; one admin key.
 fn seeded<S: Store>(mut store: S) -> S {
     let settings = InitialSettings {
         name: ServerName::new("Avant").unwrap(),
@@ -107,8 +107,8 @@ fn seeded<S: Store>(mut store: S) -> S {
     store
 }
 
-/// TOML qui décrit exactement la base de départ, sauf `[[bans]]` et ce que
-/// `edit` remplace.
+/// TOML that describes exactly the starting database, except `[[bans]]` and what
+/// `edit` replaces.
 fn base_toml() -> String {
     format!(
         "config_version = 2\nname = \"Avant\"\nmax_users = 50\ndefault_bitrate_kbps = 64\n\
@@ -122,7 +122,7 @@ fn base_toml() -> String {
     )
 }
 
-/// Révision courante, telle qu'envoyée au client.
+/// Current revision, as sent to the client.
 fn revision<S: Store>(store: &S) -> WireRevision {
     current(store).into()
 }

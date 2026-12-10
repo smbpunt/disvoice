@@ -1,10 +1,10 @@
-//! Relais des partages d'écran de bout en bout, sur un vrai serveur en
-//! boucle locale (F117, F120, F124, F125) : rien n'est reçu sans
-//! `watch_share`, image clé demandée à l'arrivée d'un spectateur (et à un
-//! partageur qui se met à regarder), bascule d'un partage à l'autre sans
-//! renégociation, vidéo refusée dans la session vocale, session `screen`
-//! fermée au départ du vocal, candidats ICE validés et limités à 16. Le
-//! plafond de débit : `screen_cap.rs`.
+//! Screen share relay end to end, on a real server on
+//! loopback (F117, F120, F124, F125): nothing is received without
+//! `watch_share`, key frame requested at the arrival of a viewer (and of a
+//! sharer who starts watching), switch from one share to another without
+//! renegotiation, video refused in the voice session, `screen` session
+//! closed at the departure from voice, ICE candidates validated and limited to 16. The
+//! bitrate cap: `screen_cap.rs`.
 
 mod common;
 mod screen_common;
@@ -23,9 +23,9 @@ use str0m::Rtc;
 use str0m::media::{Direction, MediaKind};
 use voice_common::{Member, start};
 
-/// F120 : le serveur n'envoie un partage qu'à ceux qui le regardent ; qui
-/// ne regarde rien ne peut même pas ouvrir de session `screen`, et ne plus
-/// regarder coupe le flux.
+/// F120: the server sends a share only to those who watch it; whoever
+/// watches nothing cannot even open a `screen` session, and no longer
+/// watching cuts the flow.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn nothing_is_received_without_watch_share() {
     let server = start().await;
@@ -44,10 +44,7 @@ async fn nothing_is_received_without_watch_share() {
     let enough = |stats: &Stats| stats.frames.len() >= 30 && stats.audio.len() >= 10;
     assert!(viewer.wait_until(MEDIA_WAIT, enough).await);
     let stats = viewer.snapshot();
-    assert!(
-        stats.frames[0].keyframe,
-        "le flux commence par une image clé"
-    );
+    assert!(stats.frames[0].keyframe, "the flow starts with a key frame");
     assert_eq!(frames_from(&stats, alice.user_id), 0, "{stats:?}");
     assert!(
         stats
@@ -63,22 +60,22 @@ async fn nothing_is_received_without_watch_share() {
     assert_eq!(
         viewer.snapshot().frames.len(),
         after_unwatch,
-        "plus rien après unwatch_share"
+        "nothing more after unwatch_share"
     );
     viewer.stop().await;
     alice_share.stop().await;
     carol_share.stop().await;
 }
 
-/// F120 : quand la session d'un spectateur est établie, le serveur demande
-/// une image clé au partageur, et le spectateur commence par elle.
+/// F120: when the session of a viewer is established, the server requests
+/// a key frame from the sharer, and the viewer starts with it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_keyframe_is_requested_when_a_spectator_arrives() {
     let server = start().await;
     let mut alice = seated(&server, "alice", server.lobby).await;
     let mut bob = seated(&server, "bob", server.lobby).await;
     let sharer = share(&mut alice, KBPS, false).await;
-    // Sans spectateur, aucune demande : seule l'image clé de départ.
+    // Without a viewer, no request: only the initial key frame.
     tokio::time::sleep(Duration::from_millis(700)).await;
     assert_eq!(sharer.snapshot().keyframe_requests, 0);
 
@@ -87,7 +84,7 @@ async fn a_keyframe_is_requested_when_a_spectator_arrives() {
         sharer
             .wait_until(MEDIA_WAIT, |stats| stats.keyframe_requests >= 1)
             .await,
-        "pas de demande d'image clé à l'arrivée du spectateur"
+        "no key frame request at the arrival of the viewer"
     );
     assert!(
         viewer
@@ -96,7 +93,7 @@ async fn a_keyframe_is_requested_when_a_spectator_arrives() {
     );
     let frames = viewer.snapshot().frames;
     assert!(frames[0].keyframe, "{:?}", frames[0]);
-    // Numéros contigus à partir de l'image clé : rien de perdu.
+    // Contiguous numbers starting from the key frame: nothing lost.
     for pair in frames.windows(2) {
         assert_eq!(pair[1].sequence, pair[0].sequence + 1);
     }
@@ -104,9 +101,9 @@ async fn a_keyframe_is_requested_when_a_spectator_arrives() {
     sharer.stop().await;
 }
 
-/// F120 : un partageur dont la session est déjà établie se met à regarder
-/// un autre partage ; sa renégociation ajoute les pistes de réception, et
-/// le serveur demande aussitôt une image clé pour lui.
+/// F120: a sharer whose session is already established starts watching
+/// another share; their renegotiation adds the receiving tracks, and
+/// the server requests a key frame for them right away.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_sharer_who_starts_watching_gets_a_keyframe() {
     let server = start().await;
@@ -130,7 +127,7 @@ async fn a_sharer_who_starts_watching_gets_a_keyframe() {
         carol_share
             .wait_until(MEDIA_WAIT, |stats| stats.keyframe_requests > before)
             .await,
-        "pas de demande d'image clé après la renégociation"
+        "no key frame request after the renegotiation"
     );
     let carol_id = carol.user_id;
     assert!(
@@ -144,7 +141,7 @@ async fn a_sharer_who_starts_watching_gets_a_keyframe() {
     carol_share.stop().await;
 }
 
-/// Rien de la session `screen` (offre ou réponse) n'arrive en 500 ms.
+/// Nothing from the `screen` session (offer or answer) arrives within 500 ms.
 async fn assert_no_screen_signaling(member: &mut Member) {
     let renegotiation = tokio::time::timeout(
         Duration::from_millis(500),
@@ -165,8 +162,8 @@ async fn assert_no_screen_signaling(member: &mut Member) {
     assert!(renegotiation.is_err(), "{renegotiation:?}");
 }
 
-/// F120 : basculer d'un partage à l'autre ne renégocie rien : le serveur
-/// change la source des pistes de réception et repart d'une image clé.
+/// F120: switching from one share to another renegotiates nothing: the server
+/// changes the source of the receiving tracks and restarts from a key frame.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn switching_shares_needs_no_renegotiation() {
     let server = start().await;
@@ -200,23 +197,23 @@ async fn switching_shares_needs_no_renegotiation() {
         .iter()
         .find(|frame| frame.sharer == carol_id.get())
         .unwrap();
-    assert!(first.keyframe, "bascule par une image clé");
+    assert!(first.keyframe, "switch through a key frame");
     let late_alice = stats
         .frames
         .iter()
         .filter(|frame| frame.sharer == alice.user_id.get() && frame.at > first.at)
         .count();
-    assert_eq!(late_alice, 0, "plus rien de l'ancien partage");
+    assert_eq!(late_alice, 0, "nothing more from the old share");
     assert!(first.at - switched_at < Duration::from_secs(2));
-    // Aucune signalisation de la session `screen` après la bascule.
+    // No signaling of the `screen` session after the switch.
     assert_no_screen_signaling(&mut bob).await;
     viewer.stop().await;
     alice_share.stop().await;
     carol_share.stop().await;
 }
 
-/// La session vocale n'accepte que de l'audio ; la session `screen` refuse
-/// ce qui sort de son contenu (deux vidéos en envoi).
+/// The voice session accepts only audio; the `screen` session refuses
+/// what goes beyond its content (two sending videos).
 #[tokio::test]
 async fn a_video_offer_in_the_voice_session_is_refused() {
     let server = start().await;
@@ -256,8 +253,8 @@ async fn a_video_offer_in_the_voice_session_is_refused() {
     assert_eq!(alice.request(screen).await, Err(ErrorCode::InvalidState));
 }
 
-/// F124 : quitter le vocal ferme la session `screen` (spectateur comme
-/// partageur) et arrête le partage.
+/// F124: leaving voice closes the `screen` session (viewer as
+/// sharer) and stops the share.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_screen_session_closes_when_leaving_voice() {
     let server = start().await;
@@ -270,14 +267,14 @@ async fn the_screen_session_closes_when_leaving_voice() {
     bob.request(ClientMessage::LeaveVoice).await.unwrap();
     assert!(
         viewer.wait_until(MEDIA_WAIT, |stats| stats.closed).await,
-        "session du spectateur toujours ouverte"
+        "viewer session still open"
     );
     alice.request(ClientMessage::LeaveVoice).await.unwrap();
     assert!(
         sharer.wait_until(MEDIA_WAIT, |stats| stats.closed).await,
-        "session du partageur toujours ouverte"
+        "sharer session still open"
     );
-    // Revenu dans le vocal sans partager, bob ne peut pas rouvrir de session.
+    // Back in voice without sharing, bob cannot reopen a session.
     let join = ClientMessage::JoinVoice {
         channel_id: server.lobby,
         self_voice: disvoice_protocol::SelfVoice::Open,
@@ -287,9 +284,9 @@ async fn the_screen_session_closes_when_leaving_voice() {
     assert_eq!(bob.request(offer).await, Err(ErrorCode::InvalidState));
 }
 
-/// Signalisation de la session `screen` : sur une session ouverte, un
-/// candidat ICE est accepté, un candidat illisible donne
-/// `malformed_message`, et au plus 16 sont acceptés, comme pour la voix.
+/// Signaling of the `screen` session: on an open session, an
+/// ICE candidate is accepted, an unreadable candidate gives
+/// `malformed_message`, and at most 16 are accepted, as for voice.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn screen_ice_candidates_are_validated_and_bounded() {
     let server = start().await;
@@ -310,7 +307,7 @@ async fn screen_ice_candidates_are_validated_and_bounded() {
         alice.request(garbage).await,
         Err(ErrorCode::MalformedMessage)
     );
-    // Limite du serveur par session, la même que pour la voix.
+    // Server limit per session, the same as for voice.
     const MAX_CANDIDATES: u16 = 16;
     const FIRST_PORT: u16 = 41_000;
     for port in FIRST_PORT..FIRST_PORT + MAX_CANDIDATES {

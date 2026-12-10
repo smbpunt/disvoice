@@ -1,6 +1,6 @@
-//! Boucle de réception, seule à lire le port UDP partagé par les sessions
-//! `voice` et `screen` : elle route chaque datagramme par (utilisateur,
-//! session) (`demux`) vers la tâche qui possède la session.
+//! Receive loop, the only one to read the UDP port shared by the
+//! `voice` and `screen` sessions: it routes each datagram by (user,
+//! session) (`demux`) to the task that owns the session.
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -11,20 +11,20 @@ use tokio::sync::{mpsc, oneshot};
 
 use super::demux::{Datagram, Demux, RouteChange};
 
-/// Taille du tampon de réception UDP (au-delà de la MTU usuelle).
+/// Size of the UDP receive buffer (beyond the usual MTU).
 const DATAGRAM_BUFFER: usize = 2048;
 
-/// Files des tâches qui possèdent les sessions.
+/// Queues of the tasks that own the sessions.
 pub(super) struct Targets {
-    /// Tâche du vocal.
+    /// Voice task.
     pub(super) voice: mpsc::Sender<Datagram>,
-    /// Tâche de l'écran.
+    /// Screen task.
     pub(super) screen: mpsc::Sender<Datagram>,
 }
 
-/// Boucle de réception, seule à lire le port UDP : route chaque datagramme
-/// vers la tâche de sa session, sans jamais attendre l'une d'elles. Les
-/// changements de routage passent avant les datagrammes.
+/// Receive loop, the only one to read the UDP port: routes each datagram
+/// to the task of its session, without ever waiting for one of them. Routing
+/// changes go before the datagrams.
 pub(super) async fn run(
     socket: Arc<UdpSocket>,
     mut route_changes: mpsc::UnboundedReceiver<RouteChange>,
@@ -56,10 +56,10 @@ pub(super) async fn run(
                         data: data.to_vec(),
                     };
                     if target.try_send(datagram).is_err() {
-                        tracing::debug!("datagramme jeté : tâche {:?} en retard", key.session);
+                        tracing::debug!("datagram dropped: task {:?} lagging", key.session);
                     }
                 }
-                Err(error) => tracing::debug!("réception UDP : {error}"),
+                Err(error) => tracing::debug!("UDP receive: {error}"),
             },
         }
     }

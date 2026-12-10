@@ -1,10 +1,10 @@
-//! Changements d'un plan tels qu'envoyés au client : nature et phrase.
+//! Changes of a plan as sent to the client: kind and sentence.
 
 use disvoice_protocol::{ChangeAction, ChangeSummary, ConfigChange, ValidationError};
 
 use crate::config::{Change, ConfigDocument, Plan};
 
-/// Changements du plan tels qu'envoyés au client.
+/// Changes of the plan as sent to the client.
 pub(super) fn describe(
     plan: &Plan,
     current: &ConfigDocument,
@@ -21,8 +21,8 @@ pub(super) fn describe(
         .collect()
 }
 
-/// Nature d'un changement ; un bannissement d'une clé déjà bannie en
-/// change la fin.
+/// Kind of a change; a ban of a key already banned
+/// changes its end.
 fn action_of(change: &Change, current: &ConfigDocument) -> ChangeAction {
     match change {
         Change::CreateCategory { .. } | Change::CreateChannel { .. } | Change::AddAdmin(_) => {

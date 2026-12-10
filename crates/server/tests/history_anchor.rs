@@ -1,7 +1,7 @@
-//! Historique ancré du protocole 5 (F214) contre un vrai serveur : quatre
-//! ancres et leurs deux états, refus de `around`, bornes supprimées, rien
-//! de révélé d'un canal réservé ni d'avant l'arrivée, page bornée en
-//! octets, texte cité compris. La recherche : `search.rs`.
+//! Anchored history of protocol 5 (F214) against a real server: four
+//! anchors and their two states, refusal of `around`, deleted bounds, nothing
+//! revealed of a reserved channel nor from before the arrival, page bounded in
+//! bytes, quoted text included. Search: `search.rs`.
 
 mod common;
 mod policy_common;
@@ -22,7 +22,7 @@ const CHANNELS: &str = "[[channels]]\nname = \"général\"\ntype = \"text\"\n\
 const MORE: HistoryState = HistoryState::More;
 const DONE: HistoryState = HistoryState::Complete;
 
-/// Identifiants de la page, du plus ancien au plus récent.
+/// Identifiers of the page, from oldest to newest.
 fn ascending(page: &HistoryPage) -> Vec<MessageId> {
     page.messages
         .iter()
@@ -39,9 +39,9 @@ async fn fetch(
     connection.fetch_history_at(channel, anchor).await.unwrap()
 }
 
-/// Page reçue telle que le serveur l'envoie ; sa trame, le JSON du
-/// message, tient dans `MAX_PAGE_BYTES`. Rend ses messages, du plus récent
-/// au plus ancien, et ses deux états.
+/// Page received as the server sends it; its frame, the JSON of the
+/// message, fits in `MAX_PAGE_BYTES`. Returns its messages, from newest
+/// to oldest, and its two states.
 async fn raw_page(
     connection: &mut Connection,
     channel_id: ChannelId,
@@ -54,7 +54,7 @@ async fn raw_page(
     })
     .await;
     let bytes = serde_json::to_string(&page).unwrap().len();
-    assert!(bytes <= MAX_PAGE_BYTES, "{bytes} octets");
+    assert!(bytes <= MAX_PAGE_BYTES, "{bytes} bytes");
     let ServerMessage::History {
         messages,
         older,
@@ -65,7 +65,7 @@ async fn raw_page(
     else {
         unreachable!()
     };
-    // Rien de ce qui viendra plus tard n'est encore servi.
+    // Nothing of what will come later is served yet.
     assert!(reactions.is_empty());
     (messages, older, newer)
 }
@@ -78,7 +78,7 @@ async fn posted(connection: &mut Connection, channel: ChannelId, count: usize) -
     ids
 }
 
-/// `latest`, `before`, `after` et `around`, avec leurs deux états.
+/// `latest`, `before`, `after` and `around`, with their two states.
 #[tokio::test]
 async fn the_four_anchors_and_their_states() {
     let data = tempfile::tempdir().unwrap();
@@ -96,7 +96,7 @@ async fn the_four_anchors_and_their_states() {
     let before = fetch(&mut alice, general, HistoryAnchor::Before { message_id }).await;
     assert_eq!(ascending(&before), sent[..40]);
     assert_eq!((before.older, before.newer), (DONE, MORE));
-    // `after` rend les messages qui suivent immédiatement.
+    // `after` returns the messages that follow immediately.
     let message_id = sent[9];
     let after = fetch(&mut alice, general, HistoryAnchor::After { message_id }).await;
     assert_eq!(ascending(&after), sent[10..60]);
@@ -112,8 +112,8 @@ async fn the_four_anchors_and_their_states() {
     server.shutdown().await;
 }
 
-/// `around` exige un message lisible du canal ; `before` et `after` sur un
-/// message supprimé rendent la suite.
+/// `around` requires a readable message of the channel; `before` and `after` on a
+/// deleted message return the rest.
 #[tokio::test]
 async fn around_refuses_what_cannot_be_read_and_bounds_may_be_deleted() {
     let data = tempfile::tempdir().unwrap();
@@ -140,7 +140,7 @@ async fn around_refuses_what_cannot_be_read_and_bounds_may_be_deleted() {
             .await;
         assert_eq!(rejection(page), ErrorCode::NotFound, "{message_id}");
     }
-    // « Depuis l'arrivée » : sous le plancher de bob.
+    // "Since arrival": under bob's floor.
     let message_id = sent[0];
     let page = bob
         .fetch_history_at(general, HistoryAnchor::Around { message_id })
@@ -155,9 +155,9 @@ async fn around_refuses_what_cannot_be_read_and_bounds_may_be_deleted() {
     server.shutdown().await;
 }
 
-/// 50 messages de 2 000 caractères de 4 octets : la trame reste sous
-/// `MAX_PAGE_BYTES` (48 Kio, donc sous 64 Kio), et `around` garde le
-/// message visé.
+/// 50 messages of 2,000 characters of 4 bytes: the frame stays under
+/// `MAX_PAGE_BYTES` (48 KiB, hence under 64 KiB), and `around` keeps the
+/// targeted message.
 #[tokio::test]
 async fn pages_stay_under_a_frame() {
     let data = tempfile::tempdir().unwrap();
@@ -189,9 +189,9 @@ async fn pages_stay_under_a_frame() {
     server.shutdown().await;
 }
 
-/// Réponses de 2 000 caractères de 4 octets citant un message aussi long :
-/// le texte cité compte dans le budget de la page, qui garde moins de
-/// messages qu'une page sans citation et reste sous `MAX_PAGE_BYTES`.
+/// Replies of 2,000 characters of 4 bytes quoting an equally long message:
+/// the quoted text counts in the page budget, which keeps fewer
+/// messages than a page without quotation and stays under `MAX_PAGE_BYTES`.
 #[tokio::test]
 async fn quoted_text_counts_in_the_page_size() {
     let data = tempfile::tempdir().unwrap();
@@ -215,8 +215,8 @@ async fn quoted_text_counts_in_the_page_size() {
     assert_eq!(older, MORE);
     assert!(!messages.is_empty());
     assert!(messages.iter().all(|message| message.reply.is_some()));
-    // Sans le texte cité, deux fois plus de messages tiendraient : la page
-    // en garde au plus la moitié, plus un.
+    // Without the quoted text, twice as many messages would fit: the page
+    // keeps at most half, plus one.
     let alone = MAX_PAGE_BYTES / (long.len() + 100);
     assert!(
         messages.len() <= alone / 2 + 1,
@@ -226,9 +226,9 @@ async fn quoted_text_counts_in_the_page_size() {
     server.shutdown().await;
 }
 
-/// `around` par un membre sur un message d'un canal réservé : même réponse
-/// que pour un message inexistant, qu'il le demande par le canal réservé
-/// ou par un canal public.
+/// `around` by a member on a message of a reserved channel: same answer
+/// as for a nonexistent message, whether they ask through the reserved channel
+/// or through a public channel.
 #[tokio::test]
 async fn around_does_not_reveal_a_reserved_message() {
     let data = tempfile::tempdir().unwrap();
@@ -261,9 +261,9 @@ async fn around_does_not_reveal_a_reserved_message() {
     server.shutdown().await;
 }
 
-/// Sous le plancher d'un canal « depuis l'arrivée », `before` et `after`
-/// rendent la même page, `older` et `newer` compris, que la borne existe
-/// ou non.
+/// Under the floor of a "since arrival" channel, `before` and `after`
+/// return the same page, `older` and `newer` included, whether the bound exists
+/// or not.
 #[tokio::test]
 async fn bounds_under_the_floor_reveal_nothing() {
     let data = tempfile::tempdir().unwrap();

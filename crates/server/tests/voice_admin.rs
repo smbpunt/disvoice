@@ -1,6 +1,6 @@
-//! Vocal et administration ensemble, sur un vrai serveur : suppression d'un
-//! canal vocal occupé, expulsion et bannissement d'un participant, débit
-//! réglé par un admin (F26), chat d'un canal vocal sans le rejoindre (F11,
+//! Voice and administration together, on a real server: deletion of an
+//! occupied voice channel, kick and ban of a participant, bitrate
+//! set by an admin (F26), chat of a voice channel without joining it (F11,
 //! F06).
 
 mod common;
@@ -15,12 +15,12 @@ use disvoice_protocol::{
 };
 use voice_common::{Member, Speaker, VoiceServer, WAIT, converse, left, start, start_with_admin};
 
-/// Délai laissé au client pour constater la fermeture de sa session
-/// WebRTC : bien moins que la perte d'ICE (une vingtaine de secondes), le
-/// serveur doit donc lui avoir envoyé la fin de session.
+/// Delay given to the client to notice the closing of its WebRTC
+/// session: much less than the ICE loss (about twenty seconds), the
+/// server must therefore have sent it the end of the session.
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Serveur de test et son admin connecté.
+/// Test server and its connected admin.
 async fn start_with_connected_admin() -> (VoiceServer, Member) {
     let client = Client::new();
     let server = start_with_admin(&client).await;
@@ -28,22 +28,22 @@ async fn start_with_connected_admin() -> (VoiceServer, Member) {
     (server, admin)
 }
 
-/// Prochain `voice_left` reçu.
+/// Next `voice_left` received.
 async fn next_departure(member: &mut Member) -> ServerMessage {
     member
         .expect(|message| matches!(message, ServerMessage::VoiceLeft { .. }))
         .await
 }
 
-/// Présence vocale vue par un client qui arrive sous ce pseudo.
+/// Voice presence seen by a client arriving under this nickname.
 async fn presence_seen_by(server: &VoiceServer, nickname: &str) -> usize {
     let newcomer = Member::connect(server, nickname).await;
     newcomer.connection.welcome().server.voice_states.len()
 }
 
-/// Supprimer un canal vocal occupé en fait sortir les participants : tout
-/// le monde reçoit `voice_left`, la présence se vide et le serveur ferme
-/// leurs sessions WebRTC.
+/// Deleting an occupied voice channel makes the participants leave: everyone
+/// receives `voice_left`, the presence empties and the server closes
+/// their WebRTC sessions.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn deleting_an_occupied_voice_channel_empties_it() {
     let (server, mut admin) = start_with_connected_admin().await;
@@ -62,7 +62,7 @@ async fn deleting_an_occupied_voice_channel_empties_it() {
     let (alice_left, bob_left) = (left(alice_id, lobby, deleted), left(bob_id, lobby, deleted));
     assert!(
         (first == alice_left && second == bob_left) || (first == bob_left && second == alice_left),
-        "départs reçus : {first:?}, {second:?}"
+        "departures received: {first:?}, {second:?}"
     );
 
     for speaker in [&mut alice, &mut bob] {
@@ -72,7 +72,7 @@ async fn deleting_an_occupied_voice_channel_empties_it() {
             .expect(|message| matches!(message, ServerMessage::VoiceLeft { user_id, .. } if *user_id == me))
             .await;
         assert_eq!(own, left(me, lobby, deleted));
-        // Plus de place dans le vocal côté serveur…
+        // No more seat in voice on the server side…
         let speaking = ClientMessage::SetSpeaking {
             state: SpeakingState::Speaking,
         };
@@ -80,18 +80,18 @@ async fn deleting_an_occupied_voice_channel_empties_it() {
             speaker.member.request(speaking).await,
             Err(ErrorCode::InvalidState)
         );
-        // … et la session WebRTC est fermée : le client le constate.
+        // … and the WebRTC session is closed: the client notices it.
         assert!(
             speaker.wait_closed(CLOSE_TIMEOUT).await,
-            "session WebRTC de {me} toujours ouverte"
+            "WebRTC session of {me} still open"
         );
     }
     assert_eq!(presence_seen_by(&server, "carole").await, 0);
 }
 
-/// L'expulsion et le bannissement font quitter le vocal (F136) : le
-/// `voice_left` porte sa raison et part avant `user_disconnected`, pour
-/// les témoins comme pour la cible, qui le reçoit avant `disconnected`.
+/// Kick and ban make them leave voice (F136): the
+/// `voice_left` carries its reason and goes before `user_disconnected`, for
+/// the witnesses as for the target, who receives it before `disconnected`.
 #[tokio::test]
 async fn kicked_or_banned_users_leave_voice() {
     let (server, mut admin) = start_with_connected_admin().await;
@@ -124,8 +124,8 @@ async fn kicked_or_banned_users_leave_voice() {
     assert_eq!(presence_seen_by(&server, "dave").await, 0);
 }
 
-/// Premier message reçu sur le départ de `user` : son `voice_left`, que
-/// `user_disconnected` doit suivre.
+/// First message received about the departure of `user`: their `voice_left`, which
+/// `user_disconnected` must follow.
 async fn departure_then_gone(watcher: &mut Member, user: UserId) -> ServerMessage {
     let about = |message: &ServerMessage| {
         matches!(message,
@@ -138,7 +138,7 @@ async fn departure_then_gone(watcher: &mut Member, user: UserId) -> ServerMessag
     first
 }
 
-/// Côté cible : son propre `voice_left`, puis `disconnected`.
+/// Target side: their own `voice_left`, then `disconnected`.
 async fn own_departure_then_end(target: &mut Member) -> ServerMessage {
     let me = target.user_id;
     let ending = |message: &ServerMessage| {
@@ -154,8 +154,8 @@ async fn own_departure_then_end(target: &mut Member) -> ServerMessage {
     first
 }
 
-/// F26 de bout en bout : un client en vocal voit le débit réglé par un
-/// admin sur son canal, et règle son encodeur dessus.
+/// F26 end to end: a client in voice sees the bitrate set by an
+/// admin on its channel, and sets its encoder to it.
 #[tokio::test]
 async fn bitrate_set_by_admin_reaches_the_client_in_voice() {
     let (server, mut admin) = start_with_connected_admin().await;
@@ -180,8 +180,8 @@ async fn bitrate_set_by_admin_reaches_the_client_in_voice() {
     assert_eq!(kbps(&alice), Some(48));
 }
 
-/// F11, F06 : le chat d'un canal vocal se lit et s'écrit sans rejoindre le
-/// vocal.
+/// F11, F06: the chat of a voice channel is read and written without joining the
+/// voice.
 #[tokio::test]
 async fn voice_channel_chat_works_without_joining_voice() {
     let server = start().await;
@@ -199,7 +199,7 @@ async fn voice_channel_chat_works_without_joining_voice() {
         .expect(|message| matches!(message, ServerMessage::MessageCreated { .. }))
         .await;
     let ServerMessage::MessageCreated { message } = created else {
-        unreachable!("filtré par expect");
+        unreachable!("filtered by expect");
     };
     assert_eq!(message.channel_id, lobby);
     assert_eq!(message.author_id, alice.user_id);

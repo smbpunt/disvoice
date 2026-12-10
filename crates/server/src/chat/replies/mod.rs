@@ -1,20 +1,20 @@
-//! Réponses (F211 à F215) : message visé par une réponse, et ce qu'une
-//! réponse non lue compte pour son lecteur.
+//! Replies (F211 to F215): message targeted by a reply, and what an
+//! unread reply counts for its reader.
 //!
-//! Ce que chaque lecteur voit du message cité est décidé par
-//! `rights::quote_for` ; le stockage rend le message cité tel qu'il est
-//! (`available`, ou `unavailable` s'il est supprimé), et chaque envoi à un
-//! lecteur passe par `rights::message_for`.
+//! What each reader sees of the quoted message is decided by
+//! `rights::quote_for`; the storage returns the quoted message as it is
+//! (`available`, or `unavailable` if it is deleted), and each send to a
+//! reader goes through `rights::message_for`.
 
 use disvoice_protocol::{ChannelId, MessageId};
 
 use super::store::{ChannelLookup, ChatError, MessageReader, require_readable};
 use crate::rights::Viewer;
 
-/// Vérifie que `viewer` peut répondre au message `target` depuis `channel` :
-/// il doit exister, être dans ce canal et lisible par l'auteur de la
-/// réponse (F55, F74). Sinon `NotFound` (autre canal, supprimé, sous son
-/// plancher). Répondre à son propre message est permis.
+/// Checks that `viewer` can reply to message `target` from `channel`:
+/// it must exist, be in this channel and be readable by the author of the
+/// reply (F55, F74). Otherwise `NotFound` (other channel, deleted, under their
+/// floor). Replying to one's own message is allowed.
 pub(crate) fn require_target<S>(
     store: &S,
     viewer: Viewer,
@@ -32,26 +32,26 @@ where
     }
 }
 
-/// Ce qu'un message non lu compte pour son lecteur, en plus de `count`
-/// (F152, F215) : un seul compteur, dans cet ordre de priorité.
+/// What an unread message counts for its reader, in addition to `count`
+/// (F152, F215): a single counter, in this order of priority.
 #[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Notice {
-    /// Il mentionne le lecteur par `@pseudo`.
+    /// It mentions the reader by `@nickname`.
     Mention,
-    /// Il porte `@tous`.
+    /// It carries `@tous`.
     Everyone,
-    /// Il répond à un message existant du lecteur, sans le mentionner.
+    /// It replies to an existing message of the reader, without mentioning them.
     Reply,
-    /// Rien de plus qu'un non-lu.
+    /// Nothing more than an unread.
     Nothing,
 }
 
-/// Compteur d'un message non lu pour `reader`. `quoted_author` : auteur du
-/// message cité s'il existe encore (`None` : pas une réponse, ou message
-/// cité supprimé, qui ne prévient plus personne). SQLite applique la même
-/// règle dans sa requête de comptage ; les deux stockages passent les
-/// mêmes scénarios.
+/// Counter of an unread message for `reader`. `quoted_author`: author of the
+/// quoted message if it still exists (`None`: not a reply, or quoted
+/// message deleted, which no longer notifies anyone). SQLite applies the same
+/// rule in its counting query; both storages pass the
+/// same scenarios.
 #[cfg(test)]
 pub(crate) fn notice(
     mentions: &disvoice_protocol::MentionSet,
@@ -76,8 +76,8 @@ mod tests {
         UserId::new(id).unwrap()
     }
 
-    /// F215 : une réponse compte une seule fois, après les mentions ; pas
-    /// une fois le message cité supprimé, ni pour un autre que son auteur.
+    /// F215: a reply counts only once, after the mentions; not
+    /// once the quoted message is deleted, nor for anyone other than its author.
     #[test]
     fn a_reply_counts_once_and_after_mentions() {
         let (me, other) = (user(1), user(2));

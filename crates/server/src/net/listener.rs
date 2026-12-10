@@ -1,5 +1,5 @@
-//! Boucle d'écoute TCP : applique la limite de tentatives par IP et lance
-//! une tâche par connexion.
+//! TCP listening loop: applies the per-IP attempt limit and launches
+//! one task per connection.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -12,10 +12,10 @@ use super::session;
 use super::{AttemptEvent, Context};
 use crate::auth::limiter::AttemptLimiter;
 
-/// Pause après une erreur d'acceptation (ex. trop de fichiers ouverts).
+/// Pause after an accept error (e.g. too many open files).
 const ACCEPT_BACKOFF: Duration = Duration::from_millis(100);
 
-/// Accepte les connexions jusqu'au signal d'arrêt.
+/// Accepts connections until the shutdown signal.
 pub(crate) async fn run(
     listener: TcpListener,
     context: Arc<Context>,
@@ -25,8 +25,8 @@ pub(crate) async fn run(
 ) {
     loop {
         tokio::select! {
-            // Les tentatives passent avant les nouvelles connexions : un
-            // client qui réessaie aussitôt voit son échec déjà compté.
+            // Attempts go before new connections: a
+            // client that retries right away sees its failure already counted.
             biased;
             _ = &mut shutdown => break,
             Some(event) = attempts.recv() => record_attempt(&mut limiter, event, &context),
@@ -38,7 +38,7 @@ pub(crate) async fn run(
                             tokio::spawn(session::handle(Arc::clone(&context), tcp, ip));
                         }
                         Err(blocked) => {
-                            tracing::warn!("connexion refusée pour {ip} : trop de tentatives");
+                            tracing::warn!("connection refused for {ip}: too many attempts");
                             let error = ErrorCode::TooManyAttempts {
                                 retry_after_secs: blocked.retry_after_secs,
                             };
@@ -47,14 +47,14 @@ pub(crate) async fn run(
                     }
                 }
                 Err(error) => {
-                    tracing::warn!("acceptation impossible : {error}");
+                    tracing::warn!("accept failed: {error}");
                     tokio::time::sleep(ACCEPT_BACKOFF).await;
                 }
             },
         }
     }
     if context.hub.shutdown().await.is_err() {
-        tracing::warn!("registre déjà arrêté");
+        tracing::warn!("registry already stopped");
     }
 }
 
@@ -64,7 +64,7 @@ fn record_attempt(limiter: &mut AttemptLimiter, event: AttemptEvent, context: &C
             let verdict = limiter
                 .begin(ip, context.clock.now())
                 .map_err(|blocked| blocked.retry_after_secs);
-            // La session a pu se fermer entre-temps.
+            // The session may have closed in the meantime.
             let _ = reply.send(verdict);
         }
         AttemptEvent::Forgive { ip } => limiter.forgive(ip),

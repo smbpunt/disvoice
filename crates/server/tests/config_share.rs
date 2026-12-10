@@ -1,5 +1,5 @@
-//! Droit de partager et plafond de débit d'un partage par la configuration,
-//! contre un vrai serveur (F119, F125).
+//! Sharing right and bitrate ceiling of a share through the configuration,
+//! against a real server (F119, F125).
 
 mod common;
 mod config_common;
@@ -12,9 +12,9 @@ use disvoice_protocol::{
 };
 use support::{rejection, wait_for};
 
-/// F119, F125 : le droit de partager d'un canal vocal et le plafond de
-/// débit d'un partage se règlent par la configuration, à chaud ; un canal
-/// texte ne porte pas de droit de partager.
+/// F119, F125: the sharing right of a voice channel and the bitrate
+/// ceiling of a share are set through the configuration, live; a text
+/// channel carries no sharing right.
 #[tokio::test]
 async fn share_right_and_share_bitrate_are_configured() {
     let mut setup = setup().await;
@@ -90,6 +90,6 @@ async fn share_right_and_share_bitrate_are_configured() {
             rejection(error),
             ErrorCode::InvalidConfig { line: Some(_), .. }
         ),
-        "un canal texte ne partage pas"
+        "a text channel does not share"
     );
 }

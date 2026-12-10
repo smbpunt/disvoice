@@ -1,13 +1,13 @@
-//! Choix de l'adresse à annoncer parmi celles que le DNS renvoie.
+//! Choice of the address to announce among those the DNS returns.
 
 use std::net::{IpAddr, SocketAddr};
 
-/// Adresse à annoncer parmi `found`, pour un port UDP écoutant sur `bind`.
+/// Address to announce among `found`, for a UDP port listening on `bind`.
 ///
-/// Sont écartées l'adresse « toutes les interfaces » et celles d'une
-/// famille que le socket ne peut pas servir (IPv6 pour une écoute IPv4, et
-/// l'inverse ; `::` sert les deux). Parmi le reste, la première IPv4 est
-/// préférée : c'est elle que les box redirigent le plus souvent.
+/// The "all interfaces" address and those of a
+/// family the socket cannot serve are discarded (IPv6 for an IPv4 listener, and
+/// the reverse; `::` serves both). Among the rest, the first IPv4 is
+/// preferred: it is the one that home routers redirect most often.
 pub(super) fn choose(found: &[SocketAddr], bind: IpAddr) -> Option<SocketAddr> {
     let usable =
         |address: &&SocketAddr| !address.ip().is_unspecified() && servable_by(bind, address.ip());
@@ -19,7 +19,7 @@ pub(super) fn choose(found: &[SocketAddr], bind: IpAddr) -> Option<SocketAddr> {
         .copied()
 }
 
-/// Un socket écoutant sur `bind` peut-il recevoir pour `ip` ?
+/// Can a socket listening on `bind` receive for `ip`?
 fn servable_by(bind: IpAddr, ip: IpAddr) -> bool {
     match bind {
         IpAddr::V4(_) => ip.is_ipv4(),
@@ -28,9 +28,9 @@ fn servable_by(bind: IpAddr, ip: IpAddr) -> bool {
     }
 }
 
-/// Adresse joignable seulement en local ou sur le réseau privé (boucle,
-/// RFC 1918, lien local, ULA) : souvent le signe d'un DNS « split horizon »
-/// ou d'une erreur de configuration, d'où un avertissement.
+/// Address reachable only locally or on the private network (loopback,
+/// RFC 1918, link-local, ULA): often the sign of a "split horizon" DNS
+/// or of a configuration error, hence a warning.
 pub(super) fn is_local_only(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v4) => v4.is_loopback() || v4.is_private() || v4.is_link_local(),

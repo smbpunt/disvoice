@@ -1,10 +1,10 @@
-//! Report de changements sur un autre document que celui dont ils viennent.
+//! Carrying of changes over a document other than the one they come from.
 //!
-//! Le miroir calcule les changements du fichier depuis sa dernière version
-//! synchronisée, puis les reporte sur l'état courant : ce que les clients
-//! ont changé entre-temps reste. Le report passe par la retouche
-//! (`patch`) de la forme canonique de l'état, puis par l'analyse : aucune
-//! règle n'est réécrite ici.
+//! The mirror computes the changes of the file since its last
+//! synchronized version, then carries them over to the current state: what the clients
+//! changed in the meantime stays. The carrying goes through the patching
+//! (`patch`) of the canonical form of the state, then through parsing: no
+//! rule is rewritten here.
 
 use toml_edit::DocumentMut;
 
@@ -14,21 +14,21 @@ use super::parse::{ParseError, parse};
 use super::patch::{PatchError, patch};
 use super::render::canonical;
 
-/// Les changements ne s'appliquent pas à l'état courant.
+/// The changes do not apply to the current state.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum RebaseError {
-    /// Un élément visé a disparu de l'état (supprimé depuis un client).
+    /// A targeted element disappeared from the state (deleted from a client).
     #[error("{0}")]
     Patch(#[from] PatchError),
-    /// Le résultat n'est pas un document valide (doublon, par exemple).
+    /// The result is not a valid document (duplicate, for example).
     #[error("{0}")]
     Parse(#[from] ParseError),
-    /// La forme canonique n'a pas pu être relue : défaut du moteur.
+    /// The canonical form could not be re-read: engine defect.
     #[error("forme canonique illisible : {0}")]
     Canonical(String),
 }
 
-/// Document obtenu en appliquant `changes` à `state`.
+/// Document obtained by applying `changes` to `state`.
 pub(crate) fn rebase(
     state: &ConfigDocument,
     changes: &[Change],
@@ -56,8 +56,8 @@ mod tests {
     const ROOT: &str = "[[channels]]\nid = 1\nname = \"a\"\ntype = \"text\"\n";
     const CLIENT: &str = "[[channels]]\nid = 2\nname = \"client\"\ntype = \"text\"\n";
 
-    /// Le fichier renomme « a » pendant qu'un client a créé un canal : le
-    /// renommage est reporté, le canal du client reste.
+    /// The file renames "a" while a client created a channel: the
+    /// renaming is carried over, the client's channel stays.
     #[test]
     fn file_changes_keep_what_clients_did_meanwhile() {
         let synced = doc(ROOT);

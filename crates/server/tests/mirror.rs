@@ -1,7 +1,7 @@
-//! Fichier miroir surveillé, contre un vrai serveur et un vrai fichier :
-//! édition appliquée à chaud (F81), fichier invalide ignoré (F82),
-//! changement d'un client réécrit (F80), suppression après sauvegarde
-//! (F83, F84), réseau au redémarrage seulement (F79).
+//! Watched mirror file, against a real server and a real file:
+//! edit applied live (F81), invalid file ignored (F82),
+//! client change rewritten (F80), deletion after backup
+//! (F83, F84), network at restart only (F79).
 
 mod common;
 mod mirror_common;
@@ -15,8 +15,8 @@ use mirror_common::{
     Paths, SETTLE, channel_block, layout_until, log_until, mirror_file, names, start_mirrored,
 };
 
-/// Serveur créé depuis un fichier qui décrit #accueil, et la session de
-/// son admin ; le serveur a écrit l'identifiant de #accueil.
+/// Server created from a file that describes #accueil, and the session of
+/// its admin; the server wrote the identifier of #accueil.
 async fn started(paths: &Paths, admin: &Client) -> (RunningServer, Connection) {
     paths.write(&mirror_file(admin, &channel_block(None, "accueil", "text")));
     let server = start_mirrored(paths).await;
@@ -27,13 +27,13 @@ async fn started(paths: &Paths, admin: &Client) -> (RunningServer, Connection) {
     (server, chief)
 }
 
-/// Fichier tel que réécrit au démarrage : #accueil porte l'id 1.
+/// File as rewritten at startup: #accueil carries id 1.
 fn synced_file(admin: &Client, extra: &str) -> String {
     mirror_file(admin, &(channel_block(Some(1), "accueil", "text") + extra))
 }
 
-/// F81 : une édition du fichier est appliquée à chaud et vue par un client
-/// connecté ; F80 : l'identifiant d'un canal créé par le fichier y est écrit.
+/// F81: an edit of the file is applied live and seen by a connected
+/// client; F80: the identifier of a channel created by the file is written into it.
 #[tokio::test]
 async fn an_edit_of_the_file_is_applied_live() {
     let (paths, admin) = (Paths::new(), Client::new());
@@ -48,7 +48,7 @@ async fn an_edit_of_the_file_is_applied_live() {
     assert_eq!(
         channels[0].id,
         ChannelId::new(1).unwrap(),
-        "renommé, pas recréé"
+        "renamed, not recreated"
     );
     let written = paths.file_until(|text| text.contains("id = 2")).await;
     assert!(written.contains("# Le canal neuf."), "{written}");
@@ -56,8 +56,8 @@ async fn an_edit_of_the_file_is_applied_live() {
     server.shutdown().await;
 }
 
-/// F82 : un fichier invalide est ignoré, et jamais écrasé, même quand un
-/// client change la configuration.
+/// F82: an invalid file is ignored, and never overwritten, even when a
+/// client changes the configuration.
 #[tokio::test]
 async fn an_invalid_file_is_ignored_and_left_intact() {
     let (paths, admin) = (Paths::new(), Client::new());
@@ -66,9 +66,9 @@ async fn an_invalid_file_is_ignored_and_left_intact() {
     let before = chief.get_config().await.unwrap();
     let invalid = synced_file(&admin, "").replace("type = \"text\"", "type = \"vidéo\"");
     paths.write(&invalid);
-    // Erreur claire dans les logs : le fichier, la ligne et la raison.
+    // Clear error in the logs: the file, the line and the reason.
     let file = paths.file.display().to_string();
-    let line = log_until(|line| line.contains(&file) && line.contains("invalide")).await;
+    let line = log_until(|line| line.contains(&file) && line.contains("invalid")).await;
     assert!(line.contains("ERROR"), "{line}");
     let wrong = invalid
         .lines()
@@ -87,11 +87,11 @@ async fn an_invalid_file_is_ignored_and_left_intact() {
     tokio::time::sleep(SETTLE).await;
     assert_eq!(paths.read(), invalid);
     server.shutdown().await;
-    assert_eq!(paths.read(), invalid, "intact après l'arrêt");
+    assert_eq!(paths.read(), invalid, "intact after shutdown");
 }
 
-/// F80 : un changement fait depuis un client réécrit le fichier, sans
-/// perdre les commentaires.
+/// F80: a change made from a client rewrites the file, without
+/// losing the comments.
 #[tokio::test]
 async fn a_client_change_is_written_back_with_comments_kept() {
     let (paths, admin) = (Paths::new(), Client::new());
@@ -111,18 +111,18 @@ async fn a_client_change_is_written_back_with_comments_kept() {
     assert!(text.contains("name = \"hall\""), "{text}");
     assert!(
         text.contains("# Le canal accueil."),
-        "commentaire gardé :\n{text}"
+        "comment kept:\n{text}"
     );
     assert!(text.contains("# Notes de l'admin, à garder."));
     assert!(
         text.contains("id = 2"),
-        "identifiant du canal créé :\n{text}"
+        "created channel identifier:\n{text}"
     );
     server.shutdown().await;
 }
 
-/// F83, F84 : un canal retiré du fichier est supprimé, après une sauvegarde
-/// de la base.
+/// F83, F84: a channel removed from the file is deleted, after a backup
+/// of the database.
 #[tokio::test]
 async fn a_removed_channel_is_deleted_after_a_backup() {
     let (paths, admin) = (Paths::new(), Client::new());
@@ -137,14 +137,14 @@ async fn a_removed_channel_is_deleted_after_a_backup() {
     let channels = layout_until(&mut chief, |channels| channels.len() == 1).await;
     assert_eq!(names(&channels), ["accueil"]);
     assert_eq!(paths.backups(), 1);
-    // La sauvegarde est indiquée dans les logs.
+    // The backup is indicated in the logs.
     let backups = paths.data.join("backups").display().to_string();
-    log_until(|line| line.contains("base sauvegardée") && line.contains(&backups)).await;
+    log_until(|line| line.contains("database backed up") && line.contains(&backups)).await;
     server.shutdown().await;
 }
 
-/// F79 : un changement de port est signalé sans effet à chaud ; le reste de
-/// la même édition est appliqué, et le fichier garde le nouveau port.
+/// F79: a port change is reported without live effect; the rest of
+/// the same edit is applied, and the file keeps the new port.
 #[tokio::test]
 async fn a_port_change_has_no_live_effect() {
     let (paths, admin) = (Paths::new(), Client::new());
@@ -157,20 +157,20 @@ async fn a_port_change_has_no_live_effect() {
     layout_until(&mut chief, |channels| names(channels) == ["bienvenue"]).await;
     let file = paths.file.display().to_string();
     let line = log_until(|line| line.contains("[network]") && line.contains(&file)).await;
-    assert!(line.contains("redémarrage"), "{line}");
+    assert!(line.contains("restart"), "{line}");
     let other = Client::new()
         .connect(server.local_addr(), "autre", None)
         .await
-        .expect("toujours à l'écoute sur le même port");
+        .expect("still listening on the same port");
     drop(other);
     tokio::time::sleep(SETTLE).await;
     assert_eq!(paths.read(), edited);
     server.shutdown().await;
 }
 
-/// Un client crée un canal pendant que le fichier est invalide : une fois
-/// le fichier corrigé, ses changements sont appliqués et le canal du client
-/// reste, réécrit dans le fichier.
+/// A client creates a channel while the file is invalid: once
+/// the file is fixed, its changes are applied and the client's channel
+/// stays, rewritten into the file.
 #[tokio::test]
 async fn a_client_change_made_while_the_file_was_invalid_survives() {
     let (paths, admin) = (Paths::new(), Client::new());
@@ -196,9 +196,9 @@ async fn a_client_change_made_while_the_file_was_invalid_survives() {
     server.shutdown().await;
 }
 
-/// F119 : le droit de partager réglé depuis un client est réécrit dans le
-/// fichier, commentaires gardés ; réglé dans le fichier, il est appliqué à
-/// chaud. Le champ `share` survit à une réécriture pour une autre raison.
+/// F119: the sharing right set from a client is rewritten into the
+/// file, comments kept; set in the file, it is applied live.
+/// The `share` field survives a rewrite for another reason.
 #[tokio::test]
 async fn the_share_right_follows_between_the_file_and_the_clients() {
     let (paths, admin) = (Paths::new(), Client::new());
@@ -224,7 +224,7 @@ async fn the_share_right_follows_between_the_file_and_the_clients() {
         .await
         .unwrap();
     let text = paths.file_until(|text| text.contains("autre")).await;
-    assert!(text.contains("share = \"admins\""), "share perdu :\n{text}");
+    assert!(text.contains("share = \"admins\""), "share lost:\n{text}");
 
     paths.write(&text.replace("share = \"admins\"", "share = \"nobody\""));
     let shared = |channels: &[disvoice_protocol::ChannelInfo]| {

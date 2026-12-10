@@ -1,5 +1,5 @@
-//! Authentification : signature du défi, mot de passe serveur, identité et
-//! pseudo, jeton admin, limite de tentatives par IP.
+//! Authentication: challenge signature, server password, identity and
+//! nickname, admin token, per-IP attempt limit.
 
 pub(crate) mod admin_token;
 pub(crate) mod limiter;

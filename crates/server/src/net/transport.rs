@@ -1,4 +1,4 @@
-//! Trames WebSocket : sérialisation JSON des messages du protocole.
+//! WebSocket frames: JSON serialization of the protocol messages.
 
 use disvoice_protocol::{ClientFrame, MAX_FRAME_BYTES, ServerMessage};
 use futures_util::{SinkExt, StreamExt};
@@ -8,28 +8,28 @@ use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 
-/// WebSocket d'un client, sur TLS.
+/// WebSocket of a client, over TLS.
 pub(crate) type Ws = WebSocketStream<TlsStream<TcpStream>>;
 
-/// Trame reçue d'un client.
+/// Frame received from a client.
 #[derive(Debug)]
 pub(crate) enum Incoming {
-    /// Trame valide.
+    /// Valid frame.
     Frame(ClientFrame),
-    /// Trame illisible (JSON invalide, binaire, valeur hors bornes).
+    /// Unreadable frame (invalid JSON, binary, out-of-bounds value).
     Malformed,
-    /// Connexion fermée ou en erreur.
+    /// Connection closed or in error.
     Closed,
 }
 
-/// Limites de taille appliquées au WebSocket.
+/// Size limits applied to the WebSocket.
 pub(crate) fn websocket_config() -> WebSocketConfig {
     WebSocketConfig::default()
         .max_message_size(Some(MAX_FRAME_BYTES))
         .max_frame_size(Some(MAX_FRAME_BYTES))
 }
 
-/// Décode le texte d'une trame client.
+/// Decodes the text of a client frame.
 pub(crate) fn decode(text: &str) -> Incoming {
     match serde_json::from_str(text) {
         Ok(frame) => Incoming::Frame(frame),
@@ -37,7 +37,7 @@ pub(crate) fn decode(text: &str) -> Incoming {
     }
 }
 
-/// Attend la prochaine trame utile (les ping/pong sont gérés par tungstenite).
+/// Waits for the next useful frame (ping/pong are handled by tungstenite).
 pub(crate) async fn receive(ws: &mut Ws) -> Incoming {
     loop {
         return match ws.next().await {
@@ -49,23 +49,23 @@ pub(crate) async fn receive(ws: &mut Ws) -> Incoming {
     }
 }
 
-/// Envoie un message au client.
+/// Sends a message to the client.
 pub(crate) async fn send(ws: &mut Ws, message: &ServerMessage) -> Result<(), SendError> {
     let text = serde_json::to_string(message).map_err(|_| SendError)?;
     ws.send(Message::text(text)).await.map_err(|_| SendError)
 }
 
-/// Échec d'envoi : la connexion est perdue.
+/// Send failure: the connection is lost.
 #[derive(Debug, Clone, Copy, thiserror::Error)]
-#[error("envoi impossible, connexion perdue")]
+#[error("send impossible, connection lost")]
 pub(crate) struct SendError;
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// Au-delà de 64 Kio, tungstenite refuse le message et la session se
-    /// ferme (`Incoming::Closed`).
+    /// Beyond 64 KiB, tungstenite refuses the message and the session
+    /// closes (`Incoming::Closed`).
     #[test]
     fn incoming_messages_are_capped_at_64_kib() {
         let config = websocket_config();

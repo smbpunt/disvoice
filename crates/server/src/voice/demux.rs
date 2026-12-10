@@ -1,16 +1,16 @@
-//! Démultiplexage des datagrammes UDP entre les sessions WebRTC, par
-//! (utilisateur, session) : logique pure. Un paquet STUN porte, dans son
-//! attribut USERNAME, le `ufrag` ICE du serveur (« serveur:client »), qui
-//! désigne la session ; il lui est remis tel quel. L'adresse source n'est
-//! retenue (pour DTLS, SRTP et SRTCP) qu'une fois que la session a vérifié
-//! l'intégrité du STUN (MESSAGE-INTEGRITY, mot de passe ICE) et l'a dit
-//! (`RouteChange::Learn`) : un `ufrag` seul, qui circule en clair, ne
-//! détourne rien.
+//! Demultiplexing of UDP datagrams between WebRTC sessions, by
+//! (user, session): pure logic. A STUN packet carries, in its
+//! USERNAME attribute, the server's ICE `ufrag` ("server:client"), which
+//! designates the session; it is handed over as is. The source address is
+//! retained (for DTLS, SRTP and SRTCP) only once the session has verified
+//! the STUN integrity (MESSAGE-INTEGRITY, ICE password) and said so
+//! (`RouteChange::Learn`): a `ufrag` alone, which travels in clear, hijacks
+//! nothing.
 //!
-//! Une adresse déjà retenue pour une session n'est jamais donnée à une
-//! autre tant que la première est ouverte, et chaque session retient au
-//! plus `MAX_ADDRESSES_PER_SESSION` adresses (la moins récemment vérifiée
-//! est oubliée) : la table reste bornée par le nombre de sessions.
+//! An address already retained for a session is never given to
+//! another as long as the first is open, and each session retains at
+//! most `MAX_ADDRESSES_PER_SESSION` addresses (the least recently verified
+//! is forgotten): the table stays bounded by the number of sessions.
 
 use std::collections::{HashMap, VecDeque};
 use std::net::SocketAddr;
@@ -18,59 +18,59 @@ use std::time::Instant;
 
 use disvoice_protocol::{MediaSession, UserId};
 
-/// Adresses retenues au plus par session : autant que de candidats ICE
-/// acceptés d'un client (`link`), pour que l'adresse en usage ne soit
-/// jamais chassée par les vérifications des autres.
+/// Maximum addresses retained per session: as many as ICE candidates
+/// accepted from a client (`link`), so that the address in use is
+/// never evicted by the verifications of the others.
 const MAX_ADDRESSES_PER_SESSION: usize = 16;
 
-/// Session WebRTC destinataire : celle d'un utilisateur, voix ou écran.
+/// Destination WebRTC session: that of a user, voice or screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct RouteKey {
-    /// Utilisateur.
+    /// User.
     pub(crate) user: UserId,
-    /// Session vocale ou session des partages d'écran.
+    /// Voice session or screen share session.
     pub(crate) session: MediaSession,
 }
 
-/// Changement de la table de routage, demandé par la tâche qui possède
-/// la session.
+/// Change of the routing table, requested by the task that owns
+/// the session.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum RouteChange {
-    /// Une session s'ouvre (ou a renouvelé ses identifiants ICE) : ses
-    /// paquets STUN portent ce `ufrag`.
+    /// A session opens (or renewed its ICE credentials): its
+    /// STUN packets carry this `ufrag`.
     Register(String, RouteKey),
-    /// La session a reçu de cette adresse un STUN dont elle a vérifié
-    /// l'intégrité : ce qui en vient lui revient.
+    /// The session received from this address a STUN whose integrity it verified:
+    /// what comes from it goes back to it.
     Learn(SocketAddr, RouteKey),
-    /// Une session est fermée : son `ufrag` et ses adresses sont oubliés.
+    /// A session is closed: its `ufrag` and its addresses are forgotten.
     Forget(RouteKey),
 }
 
-/// Datagramme reçu, remis à la tâche de sa session.
+/// Datagram received, handed to the task of its session.
 #[derive(Debug)]
 pub(crate) struct Datagram {
-    /// Utilisateur dont la session est destinataire.
+    /// User whose session is the destination.
     pub(crate) user: UserId,
-    /// Instant de réception.
+    /// Instant of reception.
     pub(crate) at: Instant,
-    /// Adresse source.
+    /// Source address.
     pub(crate) source: SocketAddr,
-    /// Contenu.
+    /// Content.
     pub(crate) data: Vec<u8>,
 }
 
-/// Table de routage de la boucle de réception.
+/// Routing table of the receive loop.
 #[derive(Debug, Default)]
 pub(crate) struct Demux {
     ufrags: HashMap<String, RouteKey>,
     known: HashMap<SocketAddr, RouteKey>,
-    /// Adresses retenues de chaque session, de la plus ancienne à la plus
-    /// récente.
+    /// Addresses retained for each session, from oldest to
+    /// newest.
     addresses: HashMap<RouteKey, VecDeque<SocketAddr>>,
 }
 
 impl Demux {
-    /// Applique un changement de la table.
+    /// Applies a change of the table.
     pub(crate) fn apply(&mut self, change: RouteChange) {
         match change {
             RouteChange::Register(ufrag, key) => {
@@ -89,8 +89,8 @@ impl Demux {
         }
     }
 
-    /// Retient `source` pour `key`, sauf si une autre session la tient ;
-    /// une adresse déjà retenue redevient la plus récente.
+    /// Retains `source` for `key`, unless another session holds it;
+    /// an address already retained becomes the most recent again.
     fn learn(&mut self, source: SocketAddr, key: RouteKey) {
         match self.known.get(&source) {
             Some(owner) if *owner != key => return,
@@ -111,8 +111,8 @@ impl Demux {
         }
     }
 
-    /// Session destinataire d'un datagramme venu de `source` : par le
-    /// `ufrag` d'un paquet STUN, sinon par l'adresse déjà retenue.
+    /// Destination session of a datagram coming from `source`: through the
+    /// `ufrag` of a STUN packet, otherwise through the address already retained.
     pub(crate) fn route(&self, source: SocketAddr, data: &[u8]) -> Option<RouteKey> {
         stun_server_ufrag(data)
             .and_then(|ufrag| self.ufrags.get(ufrag).copied())
@@ -120,20 +120,20 @@ impl Demux {
     }
 }
 
-/// Le datagramme est-il un message STUN avec un USERNAME (une vérification
-/// ICE) ?
+/// Is the datagram a STUN message with a USERNAME (an ICE
+/// check)?
 pub(crate) fn is_ice_check(data: &[u8]) -> bool {
     stun_server_ufrag(data).is_some()
 }
 
-/// Cookie magique d'un message STUN (RFC 5389).
+/// Magic cookie of a STUN message (RFC 5389).
 const STUN_MAGIC: [u8; 4] = [0x21, 0x12, 0xA4, 0x42];
 
-/// Attribut USERNAME.
+/// USERNAME attribute.
 const STUN_USERNAME: u16 = 0x0006;
 
-/// `ufrag` du serveur dans un message STUN (USERNAME = « serveur:client ») ;
-/// `None` si le datagramme n'est pas du STUN ou n'a pas d'USERNAME.
+/// Server `ufrag` in a STUN message (USERNAME = "server:client");
+/// `None` if the datagram is not STUN or has no USERNAME.
 pub(crate) fn stun_server_ufrag(data: &[u8]) -> Option<&str> {
     let header = data.get(..20)?;
     if header[0] & 0xC0 != 0 || header[4..8] != STUN_MAGIC {
@@ -147,7 +147,7 @@ pub(crate) fn stun_server_ufrag(data: &[u8]) -> Option<&str> {
         if kind == STUN_USERNAME {
             return std::str::from_utf8(value).ok()?.split(':').next();
         }
-        // Les attributs sont alignés sur 4 octets.
+        // Attributes are aligned on 4 bytes.
         position += 4 + length.div_ceil(4) * 4;
     }
     None
@@ -168,8 +168,8 @@ mod tests {
         }
     }
 
-    /// Requête STUN minimale avec un attribut USERNAME (précédé d'un autre
-    /// attribut de longueur non alignée).
+    /// Minimal STUN request with a USERNAME attribute (preceded by another
+    /// attribute of unaligned length).
     fn stun(username: &str) -> Vec<u8> {
         let mut attributes = Vec::new();
         attributes.extend_from_slice(&[0x80, 0x22, 0x00, 0x03, b'a', b'b', b'c', 0]);
@@ -190,11 +190,11 @@ mod tests {
     fn stun_username_gives_the_server_ufrag() {
         assert_eq!(stun_server_ufrag(&stun("srv1:cli")), Some("srv1"));
         assert_eq!(stun_server_ufrag(b"pas du stun"), None);
-        // DTLS (premier octet 20 à 63) ou RTP (128 à 191) : pas du STUN.
+        // DTLS (first byte 20 to 63) or RTP (128 to 191): not STUN.
         let mut rtp = stun("srv1:cli");
         rtp[0] = 0x80;
         assert_eq!(stun_server_ufrag(&rtp), None);
-        // Attribut tronqué : rien plutôt qu'une lecture hors limites.
+        // Truncated attribute: nothing rather than an out-of-bounds read.
         let full = stun("srv1:cli");
         assert_eq!(stun_server_ufrag(&full[..full.len() - 6]), None);
     }
@@ -209,9 +209,9 @@ mod tests {
         assert_eq!(demux.route(addr(1), b"dtls avant stun"), None);
         assert_eq!(demux.route(addr(1), &stun("voix:a")), Some(voice));
         assert_eq!(demux.route(addr(2), &stun("ecran:b")), Some(screen));
-        // Le `ufrag` seul ne fait rien retenir.
+        // The `ufrag` alone does not cause anything to be retained.
         assert_eq!(demux.route(addr(1), b"srtp"), None);
-        // Intégrité vérifiée par la session : DTLS et SRTP suivent l'adresse.
+        // Integrity verified by the session: DTLS and SRTP follow the address.
         demux.apply(RouteChange::Learn(addr(1), voice));
         demux.apply(RouteChange::Learn(addr(2), screen));
         assert_eq!(demux.route(addr(1), b"srtp"), Some(voice));
@@ -219,8 +219,8 @@ mod tests {
         assert_eq!(demux.route(addr(3), &stun("inconnu:c")), None);
     }
 
-    /// Un membre qui envoie du STUN avec son propre `ufrag` depuis une
-    /// adresse usurpée ne détourne pas les datagrammes de la victime.
+    /// A member who sends STUN with their own `ufrag` from a
+    /// spoofed address does not hijack the victim's datagrams.
     #[test]
     fn an_address_is_never_taken_from_another_session() {
         let mut demux = Demux::default();
@@ -229,19 +229,19 @@ mod tests {
         demux.apply(RouteChange::Register("victime".into(), victim));
         demux.apply(RouteChange::Register("voleur".into(), thief));
         demux.apply(RouteChange::Learn(addr(1), victim));
-        // Le STUN usurpé atteint la session du voleur, qui le vérifie…
+        // The spoofed STUN reaches the thief's session, which verifies it…
         assert_eq!(demux.route(addr(1), &stun("voleur:x")), Some(thief));
-        // … mais l'adresse reste à la victime.
+        // … but the address stays with the victim.
         demux.apply(RouteChange::Learn(addr(1), thief));
         assert_eq!(demux.route(addr(1), b"srtp"), Some(victim));
-        // Libérée par la fermeture de la session, elle peut être reprise.
+        // Freed by the closing of the session, it can be taken again.
         demux.apply(RouteChange::Forget(victim));
         demux.apply(RouteChange::Learn(addr(1), thief));
         assert_eq!(demux.route(addr(1), b"srtp"), Some(thief));
     }
 
-    /// Des milliers d'adresses d'une même session ne font pas grossir la
-    /// table : seules les plus récentes restent.
+    /// Thousands of addresses of the same session do not grow the
+    /// table: only the most recent ones stay.
     #[test]
     fn addresses_per_session_are_bounded() {
         let mut demux = Demux::default();
@@ -252,8 +252,8 @@ mod tests {
         assert_eq!(demux.known.len(), MAX_ADDRESSES_PER_SESSION);
         assert_eq!(demux.route(addr(5000), b"srtp"), Some(screen));
         assert_eq!(demux.route(addr(1), b"srtp"), None);
-        // Une adresse déjà retenue ne compte pas deux fois, et redevient la
-        // plus récente : l'adresse en usage n'est pas chassée.
+        // An address already retained does not count twice, and becomes the
+        // most recent again: the address in use is not evicted.
         let oldest = 5001 - u16::try_from(MAX_ADDRESSES_PER_SESSION).unwrap();
         demux.apply(RouteChange::Learn(addr(oldest), screen));
         demux.apply(RouteChange::Learn(addr(9000), screen));
@@ -274,7 +274,7 @@ mod tests {
         demux.apply(RouteChange::Forget(voice));
         assert_eq!(demux.route(addr(1), b"srtp"), None);
         assert_eq!(demux.route(addr(1), &stun("ancien:a")), None);
-        // Session rouverte : nouveau `ufrag`, l'ancien ne route plus.
+        // Session reopened: new `ufrag`, the old one no longer routes.
         demux.apply(RouteChange::Register("nouveau".into(), voice));
         demux.apply(RouteChange::Register("renouvele".into(), voice));
         assert_eq!(demux.route(addr(1), &stun("nouveau:a")), None);

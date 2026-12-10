@@ -1,4 +1,4 @@
-//! Tests des pistes et de la cadence de la session `screen`.
+//! Tests of the tracks and pace of the `screen` session.
 
 use super::*;
 
@@ -21,9 +21,9 @@ fn first_track_of_each_kind_and_direction_is_kept() {
     assert_eq!(tracks.video_out(), None);
 }
 
-/// Une renégociation qui change le sens d'une piste est suivie : une
-/// piste arrêtée (`inactive`) ne reçoit plus rien, une piste ajoutée
-/// inactive puis activée sert ensuite.
+/// A renegotiation that changes the direction of a track is followed: a
+/// stopped track (`inactive`) no longer receives anything, a track added
+/// inactive then activated serves afterwards.
 #[test]
 fn tracks_follow_direction_changes() {
     let mut tracks = Tracks::default();
@@ -35,11 +35,11 @@ fn tracks_follow_direction_changes() {
     tracks.changed(Mid::from("1"), Direction::SendOnly);
     assert_eq!(tracks.video_out(), Some(Mid::from("1")));
     tracks.changed(Mid::from("7"), Direction::RecvOnly);
-    assert_eq!(tracks.video_in(), None, "piste inconnue ignorée");
+    assert_eq!(tracks.video_in(), None, "unknown track ignored");
 }
 
-/// « Prête » n'est signalé qu'au passage : à la connexion avec la piste,
-/// ou à l'ajout de la piste sur une session déjà établie.
+/// "Ready" is signaled only at the transition: at connection with the track,
+/// or at the addition of the track on an already established session.
 #[test]
 fn readiness_is_signalled_once_when_it_starts() {
     let mut tracks = Tracks::default();
@@ -48,7 +48,7 @@ fn readiness_is_signalled_once_when_it_starts() {
     let before = Readiness::of(false, &tracks);
     before.push_changes(Readiness::of(true, &tracks), &mut events);
     assert!(matches!(events[..], [PeerEvent::VideoReady]));
-    // Le partageur ajoute sa piste d'envoi par renégociation.
+    // The sharer adds their sending track by renegotiation.
     events.clear();
     let before = Readiness::of(true, &tracks);
     tracks.added(MediaKind::Video, Direction::RecvOnly, Mid::from("1"));
@@ -75,8 +75,8 @@ fn tracks_are_bounded() {
     assert_eq!(tracks.video_out(), None);
 }
 
-/// Une offre d'une nouvelle session du client se reconnaît à son empreinte
-/// DTLS ; une renégociation garde la sienne.
+/// An offer from a new session of the client is recognized by its DTLS
+/// fingerprint; a renegotiation keeps its own.
 #[test]
 fn the_dtls_fingerprint_tells_a_new_session_from_a_renegotiation() {
     let first = "v=0\r\na=fingerprint:sha-256 AA:BB\r\nm=video 9\r\n";

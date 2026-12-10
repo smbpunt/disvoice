@@ -1,5 +1,5 @@
-//! Déroulé du banc : base 0007 générée, migration 0008 chronométrée,
-//! mesures sur le serveur lancé, surcoût de l'index sur la base seule.
+//! Bench flow: 0007 database generated, 0008 migration timed,
+//! measurements on the launched server, index overhead on the database alone.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -19,11 +19,11 @@ use crate::direct;
 use crate::measure::{self, QuerySet, RssWatch, summary};
 use crate::reactions;
 
-/// Sessions de membres (recherches) et d'auteurs (envois, admins) : le
-/// serveur limite chaque session à 10 requêtes par seconde.
+/// Member sessions (searches) and author sessions (sends, admins): the
+/// server limits each session to 10 requests per second.
 const SESSIONS: usize = 10;
 
-/// Fichier de base du serveur dans son dossier de données.
+/// Server database file in its data folder.
 const DATABASE: &str = "disvoice.sqlite";
 
 struct Bench {
@@ -52,7 +52,7 @@ pub(crate) fn run(options: &Options) -> Result<()> {
     Ok(())
 }
 
-/// Machine et charge, pour situer les chiffres.
+/// Machine and load, to put the figures in context.
 fn machine(moment: &str) {
     let read = |program: &str, args: &[&str]| {
         Command::new(program)
@@ -94,7 +94,7 @@ impl Bench {
         Server::spawn(&self.data, &self.config, &self.root.join(log))
     }
 
-    /// Configuration : 20 canaux, les auteurs admins.
+    /// Configuration: 20 channels, authors are admins.
     fn write_config(&self) -> Result<()> {
         let mut admins = Vec::new();
         for author in &self.authors {
@@ -112,8 +112,8 @@ impl Bench {
         Ok(())
     }
 
-    /// Base neuve créée par le serveur, utilisateurs connectés une fois,
-    /// puis ramenée à 0007 et remplie ; copie gardée pour les migrations.
+    /// New database created by the server, users connected once,
+    /// then brought back to 0007 and filled; copy kept for the migrations.
     fn prepare(&self, runtime: &Runtime, messages: usize) -> Result<()> {
         println!("== Préparation de la base 0007");
         for entry in std::fs::read_dir(&self.data)? {
@@ -150,13 +150,13 @@ impl Bench {
                     .query_row("SELECT id FROM users WHERE nickname = ?1", [name], |r| {
                         r.get(0)
                     })
-                    .with_context(|| format!("utilisateur {name}"))
+                    .with_context(|| format!("user {name}"))
             })
             .collect()
     }
 
-    /// La base 0007 copiée, puis le serveur démarré dessus : durée de la
-    /// migration 0008 lue dans son journal, et délai jusqu'à l'écoute.
+    /// The 0007 database copied, then the server started on it: duration of the
+    /// 0008 migration read from its log, and delay until listening.
     fn migrations(&self, passes: usize) -> Result<()> {
         println!("== Migration 0008");
         let before = corpus::db_size(&self.base)?;
@@ -170,7 +170,7 @@ impl Bench {
             let server = self.spawn(&format!("migration-{pass}.log"))?;
             let ms = server
                 .migration_ms(8)
-                .context("durée de la migration absente du journal")?;
+                .context("migration duration missing from the log")?;
             migration.push(ms as f64 / 1000.0);
             ready.push(server.ready_after.as_secs_f64());
             server.stop()?;
@@ -203,7 +203,7 @@ impl Bench {
             .collect()
     }
 
-    /// Mesures sur le serveur lancé, base migrée.
+    /// Measurements on the launched server, migrated database.
     fn measures(&self, runtime: &Runtime, options: &Options) -> Result<()> {
         let generator = Generator::new(corpus::SEED);
         let three = corpus::three_word_queries(&self.database(), 20)?;
@@ -234,8 +234,8 @@ impl Bench {
         server.stop()
     }
 
-    /// Suivi de T62 (réactions dans une page) et contrôle de T57 (règle
-    /// pure), sur le serveur relancé ; la base est modifiée ensuite.
+    /// T62 follow-up (reactions in a page) and T57 check (pure
+    /// rule), on the restarted server; the database is modified afterwards.
     fn checks(&self, runtime: &Runtime, passes: usize) -> Result<()> {
         let channels = self.channel_ids()?;
         let author_ids = self.user_ids(&self.authors)?;
@@ -277,12 +277,12 @@ impl Bench {
     }
 }
 
-/// Mégaoctets (10⁶ octets).
+/// Megabytes (10⁶ bytes).
 fn mb(bytes: u64) -> f64 {
     bytes as f64 / 1_000_000.0
 }
 
-/// Ce dont les phases de mesure ont besoin.
+/// What the measurement phases need.
 struct Phases<'a> {
     root: &'a Path,
     server: &'a Server,
@@ -308,7 +308,7 @@ impl Phases<'_> {
             "mémoire du serveur au repos, {} sessions : {idle:.1} Mo",
             self.members.len()
         );
-        // Tour de chauffe (cache chaud, comme T57), non compté.
+        // Warm-up round (hot cache, like T57), not counted.
         measure::query_pass(&mut pool, queries, readable, 1).await?;
         let watch = self.watch();
         let mut rows: Vec<(String, Vec<f64>, f64)> = Vec::new();

@@ -1,12 +1,12 @@
-//! Nature d'un canal : débit d'un canal vocal (F26) et droit de partager
-//! son écran (F119), refusés pour un canal texte.
+//! Kind of a channel: bitrate of a voice channel (F26) and right to share
+//! its screen (F119), refused for a text channel.
 
 use disvoice_protocol::{Bitrate, ChannelKind, ChannelType, SharePolicy};
 
 use super::LayoutError;
 
-/// Nature d'un nouveau canal (F11) : un canal vocal prend le débit par
-/// défaut, et tout le monde peut y partager son écran (F119).
+/// Kind of a new channel (F11): a voice channel takes the default
+/// bitrate, and everyone can share their screen there (F119).
 pub(super) fn new_channel_kind(channel_type: ChannelType, default_bitrate: Bitrate) -> ChannelKind {
     match channel_type {
         ChannelType::Voice => ChannelKind::Voice {
@@ -17,7 +17,7 @@ pub(super) fn new_channel_kind(channel_type: ChannelType, default_bitrate: Bitra
     }
 }
 
-/// Change le débit d'un canal vocal (F26) ; refusé pour un canal texte.
+/// Changes the bitrate of a voice channel (F26); refused for a text channel.
 pub(super) fn with_bitrate(
     kind: ChannelKind,
     bitrate: Bitrate,
@@ -28,8 +28,8 @@ pub(super) fn with_bitrate(
     }
 }
 
-/// Change le droit de partager d'un canal vocal (F119) ; refusé pour un
-/// canal texte.
+/// Changes the sharing right of a voice channel (F119); refused for a
+/// text channel.
 pub(super) fn with_share(
     kind: ChannelKind,
     share: SharePolicy,

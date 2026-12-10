@@ -1,9 +1,9 @@
-//! Écriture de fichiers sensibles du dossier de données.
+//! Writing of sensitive files of the data folder.
 
 use std::io::Write;
 use std::path::Path;
 
-/// Écrit un fichier lisible par son seul propriétaire (clé privée TLS).
+/// Writes a file readable by its owner only (TLS private key).
 pub(crate) fn write_private(path: &Path, contents: &[u8]) -> std::io::Result<()> {
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create(true).truncate(true);

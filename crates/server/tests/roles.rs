@@ -1,5 +1,5 @@
-//! Tableau des rôles : un membre reçoit `forbidden` sur chaque action
-//! réservée aux admins, sans effet sur le serveur.
+//! Role table: a member receives `forbidden` on each action
+//! reserved to admins, without effect on the server.
 
 mod common;
 mod support;
@@ -16,17 +16,17 @@ use support::{rejection, wait_for};
 const LAYOUT: &str = "[[channels]]\nname = \"vocal\"\ntype = \"voice\"\n\
                       [[categories]]\nname = \"Jeux\"";
 
-/// TOML quelconque : le refus précède toute analyse.
+/// Any TOML: the refusal precedes any parsing.
 fn config_text() -> ConfigText {
     ConfigText::new("config_version = 2\n").unwrap()
 }
 
-/// Révision quelconque.
+/// Any revision.
 fn revision() -> ConfigRevision {
     ConfigRevision::from_bytes([0; 32])
 }
 
-/// Chaque action d'admin, tentée par `member` ; rend les refus reçus.
+/// Each admin action, attempted by `member`; returns the refusals received.
 async fn try_every_admin_action(
     member: &mut Connection,
     admin: &Connection,
@@ -48,8 +48,8 @@ async fn try_every_admin_action(
         rejection(member.move_channel(channel, None, Position(0)).await),
         rejection(member.delete_channel(channel).await),
         rejection(member.set_channel_bitrate(channel, Bitrate::DEFAULT).await),
-        // V1.1 : historique et accès d'un canal (F57, F73), configuration
-        // (F87 à F89), débannissement (F90).
+        // V1.1: history and access of a channel (F57, F73), configuration
+        // (F87 to F89), unban (F90).
         rejection(member.set_channel_history(channel, HistoryMode::Full).await),
         rejection(
             member
@@ -75,8 +75,8 @@ async fn try_every_admin_action(
                 .await,
         ),
         rejection(member.set_server_password(None).await),
-        // V1.2 : modération vocale (F108, F110, F111), droit de partager
-        // (F119), arrêt du partage d'un autre (F124).
+        // V1.2: voice moderation (F108, F110, F111), sharing right
+        // (F119), stop of another's share (F124).
         rejection(member.server_mute(target, ServerMute::Muted).await),
         rejection(member.move_voice(target, channel).await),
         rejection(member.remove_from_voice(target).await),
@@ -108,7 +108,7 @@ async fn member_is_forbidden_every_admin_action() {
         "{refusals:?}"
     );
 
-    // Supprimer ou modifier le message d'un autre : interdit aussi.
+    // Deleting or editing another's message: forbidden too.
     let channel = chief.welcome().server.channels[0].id;
     chief
         .send_message(channel, MessageBody::new("de l'admin").unwrap())
@@ -129,7 +129,7 @@ async fn member_is_forbidden_every_admin_action() {
     let edit = member.edit_message(message.id, MessageBody::new("non").unwrap());
     assert_eq!(rejection(edit.await), forbidden);
 
-    // Rien n'a changé, et le membre est toujours connecté et membre.
+    // Nothing changed, and the member is still connected and a member.
     member.close().await.unwrap();
     let again = member_client
         .connect(server.local_addr(), "membre", None)

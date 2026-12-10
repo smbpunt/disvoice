@@ -1,4 +1,4 @@
-//! Tests de la logique du relais d'écran.
+//! Tests of the screen relay logic.
 
 use std::time::Duration;
 
@@ -15,7 +15,7 @@ fn fanout(now: Instant) -> Fanout {
     fanout
 }
 
-/// Image de 320 octets, à la suite de la précédente.
+/// Frame of 320 bytes, following the previous one.
 fn image(keyframe: bool) -> FrameInfo {
     FrameInfo {
         bytes: 320,
@@ -54,8 +54,8 @@ fn due(fanout: &Fanout, now: Instant) -> Vec<u64> {
     due.into_iter().map(UserId::get).collect()
 }
 
-/// Seule la session assise dans le vocal, qui partage ou regarde, ouvre
-/// sa session `screen`.
+/// Only the session seated in voice, which shares or watches, opens
+/// its `screen` session.
 #[test]
 fn only_the_seated_session_in_use_may_open() {
     assert_eq!(may_open(Some(4), 4, true), Ok(()));
@@ -65,7 +65,7 @@ fn only_the_seated_session_in_use_may_open() {
     assert_eq!(may_open(None, 4, true), refused);
 }
 
-/// F122 : le son d'un partage annoncé sans son n'est pas relayé.
+/// F122: the sound of a share announced without sound is not relayed.
 #[test]
 fn a_silent_share_relays_no_sound() {
     let now = Instant::now();
@@ -78,19 +78,19 @@ fn a_silent_share_relays_no_sound() {
     assert!(audio(&mut fanout, 2, &[4]).is_empty());
 }
 
-/// F120 : rien n'est relayé à qui ne regarde pas, ni avant que sa
-/// session soit prête ; il commence par une image clé, le son suit.
+/// F120: nothing is relayed to whoever does not watch, nor before their
+/// session is ready; they start with a key frame, the sound follows.
 #[test]
 fn spectators_start_with_a_keyframe_then_get_the_sound() {
     let now = Instant::now();
     let mut fanout = fanout(now);
-    assert!(video(&mut fanout, 1, true, &[3, 4]).is_empty(), "personne");
+    assert!(video(&mut fanout, 1, true, &[3, 4]).is_empty(), "nobody");
     fanout.watch(user(3), user(1), false);
-    assert!(video(&mut fanout, 1, true, &[]).is_empty(), "pas prêt");
-    assert!(video(&mut fanout, 1, false, &[3]).is_empty(), "image clé");
+    assert!(video(&mut fanout, 1, true, &[]).is_empty(), "not ready");
+    assert!(video(&mut fanout, 1, false, &[3]).is_empty(), "key frame");
     assert!(
         audio(&mut fanout, 1, &[3]).is_empty(),
-        "son après l'image clé"
+        "sound after the key frame"
     );
     assert_eq!(video(&mut fanout, 1, true, &[3]), [3]);
     assert_eq!(video(&mut fanout, 1, false, &[3]), [3]);
@@ -101,29 +101,29 @@ fn spectators_start_with_a_keyframe_then_get_the_sound() {
     );
 }
 
-/// F120 : une image clé est demandée quand le spectateur est prêt, au
-/// plus une fois par 500 ms, et pas de nouveau quand elle est arrivée.
+/// F120: a key frame is requested when the viewer is ready, at
+/// most once per 500 ms, and not again once it has arrived.
 #[test]
 fn keyframes_are_requested_for_ready_spectators() {
     let now = Instant::now();
     let mut fanout = fanout(now);
     fanout.watch(user(3), user(1), false);
-    assert!(due(&fanout, now).is_empty(), "session pas prête");
+    assert!(due(&fanout, now).is_empty(), "session not ready");
     fanout.viewer_ready(user(3));
     assert_eq!(due(&fanout, now), [1]);
     fanout.keyframe_requested(user(1), now);
-    // Deuxième spectateur déjà prêt : demande retenue 500 ms.
+    // Second viewer already ready: request held for 500 ms.
     fanout.watch(user(4), user(1), true);
     assert!(due(&fanout, now + Duration::from_millis(100)).is_empty());
     assert_eq!(
         fanout.next_deadline(now + Duration::from_millis(100)),
         Some(now + Duration::from_millis(500))
     );
-    // L'image clé de la première demande sert les deux.
+    // The key frame of the first request serves both.
     assert_eq!(video(&mut fanout, 1, true, &[3, 4]), [3, 4]);
     assert!(due(&fanout, now + Duration::from_secs(1)).is_empty());
-    // Un spectateur prêt qui attend encore (image clé perdue) : chaque
-    // image redemande, au rythme du limiteur.
+    // A ready viewer who is still waiting (key frame lost): each
+    // frame requests again, at the pace of the limiter.
     fanout.watch(user(5), user(1), false);
     assert_eq!(video(&mut fanout, 1, false, &[3, 4]), [3, 4]);
     assert!(due(&fanout, now + Duration::from_secs(1)).is_empty());
@@ -132,14 +132,14 @@ fn keyframes_are_requested_for_ready_spectators() {
     fanout.keyframe_requested(user(1), now + Duration::from_secs(1));
     assert_eq!(video(&mut fanout, 1, true, &[3, 4, 5]), [3, 4, 5]);
     assert!(due(&fanout, now + Duration::from_secs(2)).is_empty());
-    // Un PLI redemande.
+    // A PLI asks again.
     fanout.viewer_wants_keyframe(user(4));
     assert_eq!(due(&fanout, now + Duration::from_secs(2)), [1]);
 }
 
-/// Un partageur qui ne peut pas recevoir la demande (session perdue) : la
-/// demande est abandonnée, il ne reste ni demande due ni échéance passée.
-/// Sa prochaine image non clé la refait.
+/// A sharer who cannot receive the request (lost session): the
+/// request is abandoned, no due request or past deadline remains.
+/// Its next non-key frame redoes it.
 #[test]
 fn an_undeliverable_request_does_not_stay_due() {
     let now = Instant::now();
@@ -149,18 +149,18 @@ fn an_undeliverable_request_does_not_stay_due() {
     fanout.viewer_wants_keyframe(user(3));
     let late = now + Duration::from_secs(5);
     assert_eq!(due(&fanout, late), [1]);
-    assert_eq!(fanout.next_deadline(late), None, "pas d'échéance passée");
+    assert_eq!(fanout.next_deadline(late), None, "no past deadline");
     fanout.keyframe_undeliverable(user(1));
     assert!(due(&fanout, late).is_empty());
     assert_eq!(fanout.next_deadline(late), None);
-    // Le spectateur attend toujours : la prochaine image la redemande.
+    // The viewer still waits: the next frame requests it again.
     assert!(video(&mut fanout, 1, false, &[3]).is_empty());
     assert_eq!(due(&fanout, late), [1]);
 }
 
-/// Une session devenue prête (renégociation qui ajoute la piste, ou
-/// session rouverte après une perte d'ICE) repart d'une image clé, même
-/// si elle en avait déjà reçu une.
+/// A session that became ready (renegotiation that adds the track, or
+/// session reopened after an ICE loss) restarts from a key frame, even
+/// if it had already received one.
 #[test]
 fn a_session_ready_again_restarts_from_a_keyframe() {
     let now = Instant::now();
@@ -173,13 +173,13 @@ fn a_session_ready_again_restarts_from_a_keyframe() {
     assert!(audio(&mut fanout, 1, &[3]).is_empty());
     assert_eq!(due(&fanout, now + Duration::from_millis(500)), [1]);
     assert_eq!(video(&mut fanout, 1, true, &[3]), [3]);
-    // Qui ne regarde rien n'attend rien.
+    // Whoever watches nothing waits for nothing.
     fanout.viewer_ready(user(9));
     assert!(due(&fanout, now + Duration::from_secs(1)).is_empty());
 }
 
-/// Un trou dans ce qu'envoie le partageur : tous ses spectateurs repartent
-/// d'une image clé, demandée aussitôt.
+/// A gap in what the sharer sends: all its viewers restart
+/// from a key frame, requested right away.
 #[test]
 fn a_gap_from_the_sharer_waits_for_a_keyframe() {
     let now = Instant::now();
@@ -197,7 +197,7 @@ fn a_gap_from_the_sharer_waits_for_a_keyframe() {
     assert!(video(&mut fanout, 1, false, &[3, 4]).is_empty());
     assert!(audio(&mut fanout, 1, &[3, 4]).is_empty());
     assert_eq!(due(&fanout, now + Duration::from_millis(500)), [1]);
-    // Une image clé après un trou se décode : elle passe.
+    // A key frame after a gap is decodable: it passes.
     let keyframe_after_gap = FrameInfo {
         contiguous: false,
         ..image(true)
@@ -207,9 +207,9 @@ fn a_gap_from_the_sharer_waits_for_a_keyframe() {
     assert_eq!(video(&mut fanout, 1, false, &[3, 4]), [3, 4]);
 }
 
-/// F125 : une image refusée par le plafond est un trou ; les spectateurs
-/// repartent de l'image clé suivante, qui trouve place dans le plafond
-/// parce que les images que personne ne peut recevoir ne l'usent pas.
+/// F125: a frame refused by the cap is a gap; the viewers
+/// restart from the next key frame, which finds room in the cap
+/// because the frames that nobody can receive do not wear it down.
 #[test]
 fn an_image_over_the_cap_waits_for_the_next_keyframe() {
     let now = Instant::now();
@@ -227,20 +227,20 @@ fn an_image_over_the_cap_waits_for_the_next_keyframe() {
     );
     fanout.keyframe_requested(user(1), now);
     let refused = video_at(&mut fanout, 1, frame(30_000, false), now, &[3]);
-    assert!(refused.is_empty(), "au-delà d'une seconde de plafond");
-    // La suivante tiendrait, mais le spectateur attend une image clé.
+    assert!(refused.is_empty(), "beyond one second of cap");
+    // The next one would fit, but the viewer waits for a key frame.
     let after = now + Duration::from_millis(10);
     assert!(video_at(&mut fanout, 1, frame(10_000, false), after, &[3]).is_empty());
     assert_eq!(due(&fanout, now + Duration::from_millis(500)), [1]);
-    // Les images ignorées n'ont rien coûté : l'image clé passe dès que la
-    // dette de la première le permet.
+    // The ignored frames cost nothing: the key frame passes as soon as the
+    // debt of the first allows it.
     let later = now + Duration::from_millis(650);
     let keyframe = video_at(&mut fanout, 1, frame(100_000, true), later, &[3]);
     assert_eq!(keyframe, [3]);
 }
 
-/// Bascule d'un partage à l'autre : on repart d'une image clé du
-/// nouveau, sans rien recevoir de l'ancien.
+/// Switch from one share to another: restart from a key frame of the
+/// new one, without receiving anything from the old one.
 #[test]
 fn switching_shares_restarts_from_a_keyframe() {
     let now = Instant::now();
@@ -257,8 +257,8 @@ fn switching_shares_restarts_from_a_keyframe() {
     assert!(!fanout.has_use(user(3)));
 }
 
-/// F124 : un partage arrêté n'a plus de spectateurs ; quitter le vocal
-/// arrête son partage et ce qu'on regardait.
+/// F124: a stopped share has no more viewers; leaving voice
+/// stops their share and what they were watching.
 #[test]
 fn stopped_shares_and_departures_release_everyone() {
     let now = Instant::now();
@@ -267,18 +267,18 @@ fn stopped_shares_and_departures_release_everyone() {
     fanout.watch(user(1), user(2), true);
     assert!(fanout.has_use(user(3)));
     fanout.left(user(1));
-    assert!(!fanout.has_use(user(3)), "son partage s'est arrêté");
+    assert!(!fanout.has_use(user(3)), "its share stopped");
     assert!(!fanout.has_use(user(1)));
     assert!(
         video(&mut fanout, 1, true, &[3]).is_empty(),
-        "plus de partage"
+        "no more share"
     );
     assert!(video(&mut fanout, 2, true, &[1]).is_empty());
     fanout.stop(user(2));
     assert!(!fanout.has_use(user(2)));
 }
 
-/// F125 : le plafond s'applique à chaque partage, et change à chaud.
+/// F125: the cap applies to each share, and changes live.
 #[test]
 fn the_cap_holds_each_share_and_changes_live() {
     let now = Instant::now();
@@ -290,8 +290,8 @@ fn the_cap_holds_each_share_and_changes_live() {
         keyframe: true,
         contiguous: true,
     };
-    // 125 000 octets par seconde, une seconde de rafale : une image qui la
-    // remplit passe, la suivante non.
+    // 125,000 bytes per second, one second of burst: a frame that
+    // fills it passes, the next one does not.
     assert_eq!(video_at(&mut fanout, 1, keyframe(125_000), now, &[3]), [3]);
     let soon = now + Duration::from_millis(10);
     assert!(video_at(&mut fanout, 1, keyframe(2_000), soon, &[3]).is_empty());
@@ -299,15 +299,15 @@ fn the_cap_holds_each_share_and_changes_live() {
     assert_eq!(video_at(&mut fanout, 1, keyframe(900_000), soon, &[3]), [3]);
 }
 
-/// Session du partageur rouverte (perte d'ICE) : son flux repart de zéro,
-/// ses spectateurs attendent une image clé ; un partage sans spectateur
-/// ne demande rien.
+/// Session of the sharer reopened (ICE loss): its flow restarts from zero,
+/// its viewers wait for a key frame; a share without viewers
+/// requests nothing.
 #[test]
 fn a_reopened_sharer_session_restarts_its_viewers() {
     let now = Instant::now();
     let mut fanout = fanout(now);
     fanout.sharer_ready(user(2));
-    assert!(due(&fanout, now).is_empty(), "personne ne regarde");
+    assert!(due(&fanout, now).is_empty(), "nobody watches");
     fanout.watch(user(3), user(1), true);
     assert_eq!(video(&mut fanout, 1, true, &[3]), [3]);
     fanout.sharer_ready(user(1));

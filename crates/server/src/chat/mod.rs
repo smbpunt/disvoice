@@ -1,10 +1,10 @@
-//! Chat des canaux (F30–F35, F53–F56) : envoi, modification, suppression,
-//! historique, non-lus, mentions (F112, F114–F116, F198), réponses (F211 à
-//! F215), réactions (F206 à F210, `reactions`), messages épinglés (F217
-//! à F219, `pins`) et recherche (F220 à F224, `search`). Les événements
-//! sont diffusés, auteur compris, aux seules sessions qui peuvent lire le
-//! message (portée `Scope::Message`), chacune avec la variante du message
-//! cité choisie pour elle.
+//! Channel chat (F30–F35, F53–F56): sending, editing, deleting,
+//! history, unread counts, mentions (F112, F114–F116, F198), replies (F211 to
+//! F215), reactions (F206 to F210, `reactions`), pinned messages (F217
+//! to F219, `pins`) and search (F220 to F224, `search`). Events
+//! are broadcast, author included, only to the sessions that can read the
+//! message (scope `Scope::Message`), each with the variant of the quoted
+//! message chosen for it.
 
 mod history;
 mod mentions;
@@ -51,7 +51,7 @@ impl From<ChatError> for ErrorCode {
     }
 }
 
-/// Exécute une opération du chat dans le thread de la base.
+/// Runs a chat operation on the database thread.
 async fn run<R, F>(context: &Context, job: F) -> Result<R, ErrorCode>
 where
     R: Send + 'static,
@@ -65,7 +65,7 @@ where
         .map_err(ErrorCode::from)
 }
 
-/// Diffuse un message créé ou modifié à ceux qui peuvent le lire (F35,
+/// Broadcasts a created or edited message to those who can read it (F35,
 /// F213).
 async fn broadcast_chat(
     context: &Context,
@@ -79,7 +79,7 @@ async fn broadcast_chat(
         .map_err(internal)
 }
 
-/// Diffuse un événement du message `id` à ceux qui peuvent le lire.
+/// Broadcasts an event of message `id` to those who can read it.
 async fn broadcast(
     context: &Context,
     channel: ChannelId,
@@ -94,9 +94,9 @@ async fn broadcast(
         .map_err(internal)
 }
 
-/// Diffuse l'événement `event` du message `id` à ceux qui peuvent le
-/// lire, si la requête a changé quelque chose : `changed` porte alors le
-/// canal du message ; `None` (requête sans effet), rien n'est diffusé.
+/// Broadcasts the event `event` of message `id` to those who can
+/// read it, if the request changed something: `changed` then carries the
+/// channel of the message; `None` (request without effect), nothing is broadcast.
 async fn broadcast_if_changed(
     context: &Context,
     changed: Option<ChannelId>,
@@ -109,7 +109,7 @@ async fn broadcast_if_changed(
     }
 }
 
-/// Envoie une réponse au seul appelant (`history`, `reactors`, `pins`).
+/// Sends a response to the caller alone (`history`, `reactors`, `pins`).
 async fn send_to_caller(
     context: &Context,
     caller: Caller,
@@ -129,9 +129,9 @@ fn requester(caller: Caller) -> Requester {
     }
 }
 
-/// Ce que voit l'appelant selon le registre : rôle courant (un admin
-/// rétrogradé n'écrit plus `@tous`) et invitation dans un canal réservé
-/// (F110), dont le chat lui est refusé (`forbidden`) plutôt qu'inexistant.
+/// What the caller sees according to the registry: current role (a demoted
+/// admin no longer writes `@tous`) and invitation in a reserved channel
+/// (F110), whose chat is refused to them (`forbidden`) rather than nonexistent.
 async fn viewer_of(context: &Context, caller: Caller) -> Result<Viewer, ErrorCode> {
     let session = context
         .hub
@@ -141,8 +141,8 @@ async fn viewer_of(context: &Context, caller: Caller) -> Result<Viewer, ErrorCod
     Ok(current_viewer(caller.viewer(), session.as_ref()))
 }
 
-/// L'appelant, avec ce que le registre sait de lui (`viewer_of`) : rôle
-/// courant et invitation dans un canal réservé.
+/// The caller, with what the registry knows about them (`viewer_of`): current
+/// role and invitation in a reserved channel.
 async fn current_requester(context: &Context, caller: Caller) -> Result<Requester, ErrorCode> {
     Ok(Requester {
         viewer: viewer_of(context, caller).await?,
@@ -150,14 +150,14 @@ async fn current_requester(context: &Context, caller: Caller) -> Result<Requeste
     })
 }
 
-/// Ce que voit la session d'après le registre, plus récent que ce que la
-/// session sait d'elle-même ; hors registre (session qui se ferme), ce
-/// qu'elle sait.
+/// What the session sees according to the registry, more recent than what the
+/// session knows about itself; outside the registry (session closing), what
+/// it knows.
 fn current_viewer(known: Viewer, session: Option<&OnlineSession>) -> Viewer {
     session.map_or(known, OnlineSession::viewer)
 }
 
-/// `send_message` : enregistre avec sa cible et ses mentions puis diffuse
+/// `send_message`: stores with its target and its mentions then broadcasts
 /// `message_created` (F30, F31, F35, F112, F211).
 pub(crate) async fn send(
     context: &Context,
@@ -178,8 +178,8 @@ pub(crate) async fn send(
     broadcast_chat(context, ChatEvent::Created, message).await
 }
 
-/// `edit_message` : modifie son message, recalcule ses mentions puis
-/// diffuse `message_edited` (F33, F112).
+/// `edit_message`: edits their message, recomputes its mentions then
+/// broadcasts `message_edited` (F33, F112).
 pub(crate) async fn edit(
     context: &Context,
     caller: Caller,
@@ -194,7 +194,7 @@ pub(crate) async fn edit(
     broadcast_chat(context, ChatEvent::Edited, message).await
 }
 
-/// `delete_message` : supprime puis diffuse `message_deleted` (F33, F34).
+/// `delete_message`: deletes then broadcasts `message_deleted` (F33, F34).
 pub(crate) async fn delete(
     context: &Context,
     caller: Caller,
@@ -209,8 +209,8 @@ pub(crate) async fn delete(
     broadcast(context, channel_id, message_id, message).await
 }
 
-/// `fetch_history` : envoie la page (`history`) autour de l'ancre au seul
-/// demandeur, avec les réactions de ses messages vues par lui (F32, F206,
+/// `fetch_history`: sends the page (`history`) around the anchor to the
+/// requester alone, with the reactions of their messages as seen by them (F32, F206,
 /// F214).
 pub(crate) async fn history(
     context: &Context,
@@ -233,7 +233,7 @@ pub(crate) async fn history(
     send_to_caller(context, caller, page).await
 }
 
-/// `mark_read` : avance le dernier message lu du canal (F35).
+/// `mark_read`: advances the last read message of the channel (F35).
 pub(crate) async fn mark_read(
     context: &Context,
     caller: Caller,
@@ -247,8 +247,8 @@ pub(crate) async fn mark_read(
     .await
 }
 
-/// Non-lus de l'utilisateur, postérieurs à son arrivée (F35, F56), avant
-/// filtrage des canaux qu'il ne voit pas.
+/// Unread counts of the user, posterior to their arrival (F35, F56), before
+/// filtering the channels they do not see.
 pub(crate) async fn unread_for(
     context: &Context,
     user: UserId,
@@ -262,8 +262,8 @@ mod tests {
     use super::*;
     use disvoice_protocol::{Nickname, OnlineUser, Role};
 
-    /// F114 : le rôle vient du registre ; un admin rétrogradé dont la
-    /// session ne le sait pas encore n'a plus le droit de `@tous`.
+    /// F114: the role comes from the registry; a demoted admin whose
+    /// session does not know it yet no longer has the right to `@tous`.
     #[test]
     fn the_registry_role_wins_over_the_session_one() {
         let floor = HistoryFloor::new(3);

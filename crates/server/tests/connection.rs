@@ -1,5 +1,5 @@
-//! Connexion et authentification d'un client réel sur un serveur réel :
-//! identité (F02, F03), pseudo unique (F04), mot de passe, TLS épinglé.
+//! Connection and authentication of a real client on a real server:
+//! identity (F02, F03), unique nickname (F04), password, pinned TLS.
 
 mod common;
 mod support;
@@ -30,8 +30,8 @@ async fn client_connects_and_receives_welcome() {
     server.shutdown().await;
 }
 
-/// Les connectés voient arriver et partir les autres (`user_connected`,
-/// `user_disconnected`) ; à l'arrêt du serveur, chaque session reçoit
+/// Connected users see the others arrive and leave (`user_connected`,
+/// `user_disconnected`); at server shutdown, each session receives
 /// `disconnected` (`server_shutdown`).
 #[tokio::test]
 async fn arrivals_departures_and_shutdown_are_announced() {
@@ -72,7 +72,7 @@ async fn arrivals_departures_and_shutdown_are_announced() {
     stopping.await.unwrap();
 }
 
-/// F02 : la même identité retrouve le même utilisateur à chaque connexion.
+/// F02: the same identity finds the same user at each connection.
 #[tokio::test]
 async fn same_identity_gets_same_user_id() {
     let data = tempfile::tempdir().unwrap();
@@ -92,7 +92,7 @@ async fn same_identity_gets_same_user_id() {
     server.shutdown().await;
 }
 
-/// F03 : une identité exportée puis importée ailleurs garde son utilisateur.
+/// F03: an identity exported then imported elsewhere keeps its user.
 #[tokio::test]
 async fn imported_identity_keeps_its_user() {
     let data = tempfile::tempdir().unwrap();
@@ -118,7 +118,7 @@ async fn imported_identity_keeps_its_user() {
     server.shutdown().await;
 }
 
-/// F04 : un pseudo lié à une identité est refusé aux autres, même hors ligne.
+/// F04: a nickname linked to an identity is refused to others, even offline.
 #[tokio::test]
 async fn nickname_of_another_identity_is_refused() {
     let data = tempfile::tempdir().unwrap();
@@ -155,7 +155,7 @@ async fn password_protected_server_checks_password() {
     let data = tempfile::tempdir().unwrap();
     let server = start_protected_server(config(""), data.path(), Arc::new(SystemClock)).await;
     let client = Client::new();
-    // F66 : mot de passe absent et mot de passe faux sont distingués.
+    // F66: missing password and wrong password are distinguished.
     for (given, expected) in [
         (None, ErrorCode::PasswordRequired),
         (Some("mauvais"), ErrorCode::WrongPassword),
@@ -181,8 +181,8 @@ async fn password_protected_server_checks_password() {
     server.shutdown().await;
 }
 
-/// TLS : l'empreinte est épinglée à la première connexion ; un autre
-/// certificat sur la même adresse est refusé avec une erreur distincte.
+/// TLS: the fingerprint is pinned at the first connection; another
+/// certificate on the same address is refused with a distinct error.
 #[tokio::test]
 async fn changed_certificate_is_detected() {
     let first_data = tempfile::tempdir().unwrap();
@@ -202,7 +202,7 @@ async fn changed_certificate_is_detected() {
     connection.close().await.unwrap();
     server.shutdown().await;
 
-    // Même adresse, autre dossier de données : nouveau certificat.
+    // Same address, other data folder: new certificate.
     let second_data = tempfile::tempdir().unwrap();
     let other = common::config_on_port(address.port(), "");
     let impostor = start_server(other, second_data.path()).await;
@@ -218,12 +218,12 @@ async fn changed_certificate_is_detected() {
             );
             assert_eq!(presented.to_string(), impostor.certificate_fingerprint());
         }
-        other => panic!("CertificateChanged attendu, reçu {other:?}"),
+        other => panic!("CertificateChanged expected, got {other:?}"),
     }
     impostor.shutdown().await;
 }
 
-/// Une deuxième connexion de la même identité remplace la première.
+/// A second connection of the same identity replaces the first.
 #[tokio::test]
 async fn second_session_replaces_the_first() {
     let data = tempfile::tempdir().unwrap();

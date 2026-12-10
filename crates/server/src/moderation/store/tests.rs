@@ -1,5 +1,5 @@
-//! Mêmes scénarios en mémoire et en SQLite : rôles par clé, dernier admin,
-//! bannissements par clé, débannissement, ordre stable des listes.
+//! Same scenarios in memory and in SQLite: roles by key, last admin,
+//! bans by key, unban, stable order of the lists.
 
 use super::*;
 use crate::auth::login::{
@@ -54,7 +54,7 @@ fn connect<S: Store>(store: &mut S, byte: u8, nickname: &str) -> Result<Role, Lo
     login(store, &request).map(|logged| logged.role)
 }
 
-/// Promotion, rétrogradation, dernier admin non rétrogradable.
+/// Promotion, demotion, last admin not demotable.
 fn roles<S: Store>(mut store: S) {
     let alice = create(&mut store, 1, "alice");
     let bob = create(&mut store, 2, "bob");
@@ -66,7 +66,7 @@ fn roles<S: Store>(mut store: S) {
         set_role(&mut store, alice, Role::Member, Timestamp(0)),
         Err(ModerationError::LastAdmin)
     ));
-    // Rétrograder un membre ne retire aucun admin.
+    // Demoting a member removes no admin.
     set_role(&mut store, bob, Role::Member, Timestamp(0)).unwrap();
     set_role(&mut store, bob, Role::Admin, Timestamp(0)).unwrap();
     set_role(&mut store, alice, Role::Member, Timestamp(0)).unwrap();
@@ -79,8 +79,8 @@ fn roles<S: Store>(mut store: S) {
     ));
 }
 
-/// Une clé déclarée admin avant sa première connexion est admin dès son
-/// arrivée ; la liste est rendue dans l'ordre des octets.
+/// A key declared admin before its first connection is admin from its
+/// arrival; the list is returned in byte order.
 fn admin_declared_before_first_login<S: Store>(mut store: S) {
     store.add_admin_key(&key(9), Timestamp(0)).unwrap();
     store.add_admin_key(&key(3), Timestamp(0)).unwrap();
@@ -90,7 +90,7 @@ fn admin_declared_before_first_login<S: Store>(mut store: S) {
     assert_eq!(connect(&mut store, 4, "membre").unwrap(), Role::Member);
 }
 
-/// Bannissement d'un utilisateur connu, d'une clé jamais vue, puis levée.
+/// Ban of a known user, of a never-seen key, then lifted.
 fn bans<S: Store>(mut store: S) {
     let alice = create(&mut store, 1, "alice");
     let admin = create(&mut store, 2, "chef");
@@ -112,7 +112,7 @@ fn bans<S: Store>(mut store: S) {
         Err(ModerationError::NotFound)
     ));
 
-    // Clé jamais vue : bannie sans utilisateur, refusée à sa première venue.
+    // Never-seen key: banned without user, refused at its first visit.
     let stranger = BanRecord {
         public_key: key(0),
         banned_by: None,
@@ -183,12 +183,12 @@ fn only_the_sole_admin_is_the_last_one() {
     assert!(removes_last_admin(&[key(1)], &key(1)));
     assert!(!removes_last_admin(&[key(1)], &key(2)));
     assert!(!removes_last_admin(&[key(1), key(2)], &key(1)));
-    // Un serveur sans admin (jeton pas encore utilisé) reste modifiable.
+    // A server without admin (token not used yet) stays modifiable.
     assert!(!removes_last_admin(&[], &key(1)));
 }
 
-/// F108, F109 : la coupure est conservée par clé, levée par un admin
-/// seulement ; un utilisateur inconnu est introuvable.
+/// F108, F109: the mute is kept by key, lifted by an admin
+/// only; an unknown user is not found.
 fn mutes<S: Store>(mut store: S) {
     let alice = create(&mut store, 1, "alice");
     let bob = create(&mut store, 2, "bob");

@@ -1,5 +1,5 @@
-//! Tout ou rien : un stockage qui échoue à la n-ième écriture, pour chaque
-//! n, laisse la base intacte.
+//! All or nothing: a storage that fails at the n-th write, for each
+//! n, leaves the database intact.
 
 use disvoice_protocol::{
     Bitrate, CategoryId, CategoryInfo, CategoryName, ChannelId, ChannelInfo, Position, PublicKey,
@@ -17,7 +17,7 @@ use crate::server_info::{Layout, LayoutStore};
 use crate::storage::memory::MemoryStore;
 use crate::storage::{SqliteStore, StoreError};
 
-/// Délègue au stockage, mais refuse toute écriture après `left` réussies.
+/// Delegates to the storage, but refuses any write after `left` successes.
 struct Failing<'a, S> {
     inner: &'a mut S,
     left: usize,
@@ -127,8 +127,8 @@ impl<S: LimitsWriter> LimitsWriter for Failing<'_, S> {
     }
 }
 
-/// Pour chaque écriture du plan complet, un échec à cet endroit laisse la
-/// base exactement comme avant ; sans échec, le plan passe.
+/// For each write of the complete plan, a failure at that point leaves the
+/// database exactly as before; without failure, the plan passes.
 fn all_or_nothing<S: Store>(mut store: S) {
     let before = read_state(&store, &network()).unwrap();
     let counts = store.message_counts().unwrap();
@@ -153,13 +153,13 @@ fn all_or_nothing<S: Store>(mut store: S) {
         assert_eq!(
             read_state(&store, &network()).unwrap(),
             before,
-            "échec après {writes} écritures"
+            "failure after {writes} writes"
         );
         assert_eq!(store.message_counts().unwrap(), counts);
         writes += 1;
-        assert!(writes < 50, "le plan devrait aboutir");
+        assert!(writes < 50, "the plan should have succeeded");
     }
-    assert!(writes > 5, "{writes} écritures seulement");
+    assert!(writes > 5, "only {writes} writes");
     assert_ne!(read_state(&store, &network()).unwrap(), before);
 }
 

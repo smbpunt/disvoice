@@ -1,7 +1,7 @@
-//! Recherche (F221 à F224) sur les deux stockages : droits appliqués avant
-//! la limite (pas de page creuse), plancher, pages, taille en octets,
-//! message modifié ou supprimé, recherche sans mot. Les mêmes cas contre un
-//! vrai serveur : `tests/search*.rs`.
+//! Search (F221 to F224) on both storages: rights applied before
+//! the limit (no hollow page), floor, pages, size in bytes,
+//! edited or deleted message, search without a word. The same cases against a
+//! real server: `tests/search*.rs`.
 
 use disvoice_protocol::{
     ErrorCode, MAX_MESSAGE_CHARS, MAX_PAGE_BYTES, SEARCH_PAGE_SIZE, SearchQuery, SearchScope,
@@ -44,8 +44,8 @@ fn newest_first(sent: &[MessageId]) -> Vec<MessageId> {
     sent.iter().rev().copied().collect()
 }
 
-/// F223 : 30 résultats récents dans un canal réservé ne creusent pas la
-/// page d'un membre : il reçoit ses 25 résultats lisibles, plus anciens.
+/// F223: 30 recent results in a reserved channel do not hollow out the
+/// page of a member: they receive their 25 readable, older results.
 fn rights_apply_before_the_limit<S: Searching>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
     let (full, admins) = (HistoryMode::Full, ChannelAudience::Admins);
@@ -71,8 +71,8 @@ fn channel_scope(channel_id: ChannelId) -> SearchScope {
     SearchScope::Channel { channel_id }
 }
 
-/// F54, F223 : sous le plancher, un message « depuis l'arrivée » n'est
-/// pas rendu ; dans un canal complet, il l'est.
+/// F54, F223: under the floor, a "since arrival" message is not
+/// returned; in a full channel, it is.
 fn the_floor_hides_old_messages<S: Searching>(mut store: S) {
     let (alice, _, since_join, _) = prepare(&mut store);
     let full = create_channel(
@@ -95,7 +95,7 @@ fn the_floor_hides_old_messages<S: Searching>(mut store: S) {
     assert!(page.messages.is_empty());
 }
 
-/// F222 : pages de 25, la suite par `before`.
+/// F222: pages of 25, the rest through `before`.
 fn pages_go_backwards<S: Searching>(mut store: S) {
     let (alice, _, channel, other) = prepare(&mut store);
     let sent: Vec<MessageId> = (0..30)
@@ -117,8 +117,8 @@ fn pages_go_backwards<S: Searching>(mut store: S) {
     assert_eq!(mine.messages.len(), 15);
 }
 
-/// `MAX_PAGE_BYTES` : 25 longs résultats ne tiennent pas dans une trame ;
-/// la page garde les plus récents et dit qu'il en reste.
+/// `MAX_PAGE_BYTES`: 25 long results do not fit in a frame;
+/// the page keeps the most recent and says that some remain.
 fn pages_are_bounded_in_bytes<S: Searching>(mut store: S) {
     let (alice, _, channel, _) = prepare(&mut store);
     let long = format!("mot {}", "x".repeat(MAX_MESSAGE_CHARS - 4));
@@ -136,8 +136,8 @@ fn pages_are_bounded_in_bytes<S: Searching>(mut store: S) {
     assert!(serde_json::to_vec(&frame).unwrap().len() <= MAX_PAGE_BYTES);
 }
 
-/// F224 : un message modifié se trouve par son nouveau texte, plus par
-/// l'ancien ; supprimé, il n'est plus rendu.
+/// F224: an edited message is found by its new text, no longer by
+/// the old one; deleted, it is no longer returned.
 fn edits_and_deletions_follow<S: Searching>(mut store: S) {
     let (alice, _, channel, _) = prepare(&mut store);
     let id = post(&mut store, member(alice), channel, "ancien texte").id;
@@ -152,8 +152,8 @@ fn edits_and_deletions_follow<S: Searching>(mut store: S) {
     assert!(on_server(&store, reader, "texte").messages.is_empty());
 }
 
-/// F221 : sans mot de deux caractères, page vide et complète ; le canal
-/// visé est vérifié d'abord.
+/// F221: without a word of two characters, empty and complete page; the targeted
+/// channel is checked first.
 fn a_query_without_words_finds_nothing<S: Searching>(mut store: S) {
     let (alice, _, channel, _) = prepare(&mut store);
     post(&mut store, member(alice), channel, "a b c 🎉 !");

@@ -1,6 +1,6 @@
-//! Non-lus (F35, F56) : un nouveau venu n'a aucun non-lu, quel que soit le
-//! réglage d'historique ; seuls les messages postés après son arrivée
-//! comptent.
+//! Unread counts (F35, F56): a newcomer has no unread, whatever the
+//! history setting; only the messages posted after their arrival
+//! count.
 
 mod common;
 mod policy_common;
@@ -41,7 +41,7 @@ async fn a_newcomer_has_no_unread_whatever_the_setting() {
         .await
         .unwrap();
     assert_eq!(bob.welcome().server.unread, []);
-    // L'historique complet reste lisible, sans compter comme non-lu.
+    // The full history stays readable, without counting as unread.
     let page = bob.fetch_history(full, None).await.unwrap();
     assert_eq!(page.messages.len(), 5);
     bob.close().await.unwrap();
@@ -66,8 +66,8 @@ async fn a_newcomer_has_no_unread_whatever_the_setting() {
     server.shutdown().await;
 }
 
-/// F152 : les non-lus comptent à part les mentions `@pseudo` et `@tous`,
-/// dans l'instantané de `welcome` comme dans celui de `view_refreshed`.
+/// F152: unread counts count `@nickname` and `@tous` mentions apart,
+/// in the `welcome` snapshot as in that of `view_refreshed`.
 #[tokio::test]
 async fn personal_and_everyone_mentions_are_counted_apart() {
     let data = tempfile::tempdir().unwrap();
@@ -90,7 +90,7 @@ async fn personal_and_everyone_mentions_are_counted_apart() {
     post(&mut chief, channel, "@bob tu viens ?").await;
     post(&mut chief, channel, "@bob et @tous").await;
     post(&mut chief, channel, "sans mention").await;
-    // « @bob et @tous » d'un admin : `@tous` l'emporte, jamais les deux.
+    // "@bob and @tous" from an admin: `@tous` prevails, never both.
     let expected = UnreadCount {
         channel_id: channel,
         count: 4,
@@ -117,7 +117,7 @@ async fn personal_and_everyone_mentions_are_counted_apart() {
     .await;
     let Some(disvoice_protocol::ServerMessage::ViewRefreshed { server: view }) = received.last()
     else {
-        unreachable!("filtré par collect_until")
+        unreachable!("filtered by collect_until")
     };
     assert_eq!(view.unread, [expected]);
     server.shutdown().await;

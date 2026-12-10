@@ -1,7 +1,7 @@
-//! Textes des commentaires du fichier : l'en-tête explique les règles, puis
-//! chaque bloc et chaque champ porte sa propre explication (F51 étendue).
+//! Texts of the file comments: the header explains the rules, then
+//! each block and each field carries its own explanation (F51 extended).
 
-/// En-tête du fichier : rôle du fichier et règles à connaître.
+/// Header of the file: role of the file and rules to know.
 pub(crate) const HEADER: &str = "\
 # =============================================================================
 # Configuration d'un serveur Disvoice (format version 2)

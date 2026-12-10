@@ -1,8 +1,8 @@
-//! Partages d'écran annoncés sur un vrai serveur, sans média (F118 à F120,
-//! F124) : 4ᵉ partage refusé, droit du canal, arrêt par un admin, arrêt au
-//! départ du vocal et au changement de droit, spectateurs, session
-//! « écran » refusée à qui ne partage ni ne regarde. Le média de la
-//! session « écran » : `screen_relay.rs`.
+//! Screen shares announced on a real server, without media (F118 to F120,
+//! F124): 4th share refused, channel right, stop by an admin, stop at
+//! departure from voice and at change of right, viewers, "screen"
+//! session refused to whoever neither shares nor watches. The media of the
+//! "screen" session: `screen_relay.rs`.
 
 mod common;
 mod voice_common;
@@ -36,7 +36,7 @@ async fn start_with_connected_admin() -> (VoiceServer, Member) {
     (server, admin)
 }
 
-/// Membre connecté et assis dans `channel`, sans session WebRTC.
+/// Member connected and seated in `channel`, without WebRTC session.
 async fn seated(server: &VoiceServer, nickname: &str, channel: ChannelId) -> Member {
     let mut member = Member::connect(server, nickname).await;
     member
@@ -49,9 +49,9 @@ async fn seated(server: &VoiceServer, nickname: &str, channel: ChannelId) -> Mem
     member
 }
 
-/// F118, F120 : 3 partages au plus par canal, un seul par utilisateur,
-/// hors vocal refusé ; les partages en cours sont dans l'accueil, et
-/// annoncés à ceux qui voient le canal.
+/// F118, F120: at most 3 shares per channel, only one per user,
+/// outside voice refused; ongoing shares are in the welcome, and
+/// announced to those who see the channel.
 #[tokio::test]
 async fn fourth_share_is_refused_and_shares_are_announced() {
     let (server, _admin) = start_with_connected_admin().await;
@@ -90,8 +90,8 @@ async fn fourth_share_is_refused_and_shares_are_announced() {
     assert_eq!(newcomer.connection.welcome().server.shares.len(), 3);
 }
 
-/// F119 : droit du canal ; un changement à chaud arrête les partages qui
-/// ne sont plus permis, après la nouvelle disposition.
+/// F119: channel right; a live change stops the shares that
+/// are no longer allowed, after the new layout.
 #[tokio::test]
 async fn channel_right_is_enforced_and_its_change_stops_shares() {
     let (server, mut admin) = start_with_connected_admin().await;
@@ -137,8 +137,8 @@ async fn channel_right_is_enforced_and_its_change_stops_shares() {
     );
 }
 
-/// F119 : le droit de partager ne se règle que sur un canal vocal qui
-/// existe.
+/// F119: the sharing right is set only on a voice channel that
+/// exists.
 #[tokio::test]
 async fn share_right_is_refused_on_a_text_or_unknown_channel() {
     let (server, mut admin) = start_with_connected_admin().await;
@@ -149,7 +149,7 @@ async fn share_right_is_refused_on_a_text_or_unknown_channel() {
     assert_eq!(
         admin.request(share_right(server.text)).await,
         Err(ErrorCode::InvalidState),
-        "un canal texte ne partage pas"
+        "a text channel does not share"
     );
     assert_eq!(
         admin
@@ -159,8 +159,8 @@ async fn share_right_is_refused_on_a_text_or_unknown_channel() {
     );
 }
 
-/// F124 : arrêt par le partageur ou par un admin, jamais par un autre
-/// membre ; arrêt au départ du vocal, au déplacement et à la déconnexion.
+/// F124: stop by the sharer or by an admin, never by another
+/// member; stop at departure from voice, at move and at disconnection.
 #[tokio::test]
 async fn shares_stop_by_their_owner_an_admin_or_leaving_voice() {
     let (server, mut admin) = start_with_connected_admin().await;
@@ -209,9 +209,9 @@ async fn shares_stop_by_their_owner_an_admin_or_leaving_voice() {
     watcher.expect(|message| *message == gone).await;
 }
 
-/// F120 : on regarde un partage de son canal, pas le sien. Qui ne regarde
-/// plus rien (et ne partage pas) ne peut pas ouvrir de session « écran » ;
-/// le serveur n'y fait jamais d'offre, une réponse y est donc hors d'état.
+/// F120: one watches a share of their channel, not their own. Whoever watches
+/// nothing anymore (and does not share) cannot open a "screen" session;
+/// the server never makes an offer there, an answer is therefore out of state.
 #[tokio::test]
 async fn spectators_watch_shares_of_their_channel() {
     let (server, _admin) = start_with_connected_admin().await;
@@ -252,8 +252,8 @@ async fn spectators_watch_shares_of_their_channel() {
     assert_eq!(bob.request(candidate).await, Err(ErrorCode::InvalidState));
 }
 
-/// F119 : rétrogradé, un admin qui partage dans un canal « admins » voit
-/// son partage arrêté (`not_allowed`).
+/// F119: demoted, an admin who shares in an "admins" channel sees
+/// their share stopped (`not_allowed`).
 #[tokio::test]
 async fn a_demoted_sharer_loses_a_share_reserved_to_admins() {
     let (server, mut admin) = start_with_connected_admin().await;

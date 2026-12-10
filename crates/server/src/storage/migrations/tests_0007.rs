@@ -1,11 +1,11 @@
-//! Migration 0007 sur une base peuplée en version 6 (T60, réponses).
+//! Migration 0007 on a database populated in version 6 (T60, replies).
 
 use rusqlite::Connection;
 
 use super::{migrate, migrate_to};
 
-/// Base en version 6 : deux utilisateurs, deux canaux, trois messages dont
-/// une réponse, des mentions et un dernier message lu.
+/// Database in version 6: two users, two channels, three messages including
+/// a reply, mentions and a last read message.
 fn populated_0006() -> Connection {
     let mut connection = Connection::open_in_memory().unwrap();
     connection
@@ -35,8 +35,8 @@ fn count(connection: &Connection, sql: &str) -> i64 {
     connection.query_row(sql, [], |row| row.get(0)).unwrap()
 }
 
-/// Rien ne change pour les messages existants : aucune réaction, aucune
-/// épingle ; mentions, réponses et dernier lu sont gardés.
+/// Nothing changes for the existing messages: no reaction, no
+/// pin; mentions, replies and last read are kept.
 #[test]
 fn migration_0007_keeps_a_populated_0006_database() {
     let mut connection = populated_0006();
@@ -58,9 +58,9 @@ fn migration_0007_keeps_a_populated_0006_database() {
     );
 }
 
-/// Une personne met un emoji une fois au plus ; un message inconnu ne
-/// porte ni réaction ni épingle ; supprimer un message ou son canal
-/// supprime ses réactions et son épingle.
+/// A person puts an emoji at most once; an unknown message does not
+/// carry reaction or pin; deleting a message or its channel
+/// deletes its reactions and its pin.
 #[test]
 fn migration_0007_reactions_and_pins_follow_their_message() {
     let mut connection = populated_0006();

@@ -1,7 +1,7 @@
-//! Index de recherche (table FTS5 `message_words`, migration 0008) : tenue
-//! à jour à l'envoi et à la modification, requête par préfixes avec les
-//! droits appliqués avant la limite (schéma et requête mesurés par T57).
-//! La suppression passe par le trigger `message_words_after_delete`.
+//! Search index (FTS5 table `message_words`, migration 0008): kept
+//! up to date on send and on edit, prefix query with the
+//! rights applied before the limit (schema and query measured by T57).
+//! Deletion goes through the trigger `message_words_after_delete`.
 
 use disvoice_protocol::{ChannelId, ChatMessage, MessageId};
 use disvoice_text::Query;
@@ -13,9 +13,9 @@ use crate::chat::SearchReader;
 use crate::rights::Searchable;
 use crate::storage::StoreError;
 
-/// Indexe le message `id` de texte `body` : ses mots pliés
-/// (`text::index_text`) ; rien pour un message sans mot. À appeler dans la
-/// transaction qui écrit le message.
+/// Indexes message `id` of text `body`: its folded words
+/// (`text::index_text`); nothing for a message without a word. To be called in the
+/// transaction that writes the message.
 pub(super) fn index(connection: &Connection, id: i64, body: &str) -> Result<(), StoreError> {
     let words = disvoice_text::index_text(body);
     if !words.is_empty() {
@@ -26,7 +26,7 @@ pub(super) fn index(connection: &Connection, id: i64, body: &str) -> Result<(), 
     Ok(())
 }
 
-/// Remplace les mots indexés du message `id` par ceux de `body`.
+/// Replaces the indexed words of message `id` with those of `body`.
 pub(super) fn reindex(connection: &Connection, id: i64, body: &str) -> Result<(), StoreError> {
     connection
         .prepare_cached("DELETE FROM message_words WHERE rowid = ?1")?
@@ -34,9 +34,9 @@ pub(super) fn reindex(connection: &Connection, id: i64, body: &str) -> Result<()
     index(connection, id, body)
 }
 
-/// Expression `MATCH` : chaque mot entre guillemets, en préfixe, tous
-/// requis. Les mots de `Query` ne contiennent que des lettres et des
-/// chiffres : une saisie ne peut pas détourner la syntaxe.
+/// `MATCH` expression: each word quoted, as a prefix, all
+/// required. The words of `Query` contain only letters and
+/// digits: an input cannot hijack the syntax.
 fn match_expression(query: &Query) -> String {
     let parts: Vec<String> = query
         .words()
@@ -46,15 +46,15 @@ fn match_expression(query: &Query) -> String {
     parts.join(" ")
 }
 
-/// Liste JSON d'identifiants de canaux, lue par `json_each`.
+/// JSON list of channel identifiers, read by `json_each`.
 fn json_ids(channels: &[ChannelId]) -> String {
     let ids: Vec<String> = channels.iter().map(|id| id.get().to_string()).collect();
     format!("[{}]", ids.join(","))
 }
 
-/// Identifiants trouvés par l'index, droits appliqués (canaux complets,
-/// canaux « depuis l'arrivée » au-dessus du plancher), du plus récent au
-/// plus ancien ; FTS5 pilote la jointure (`CROSS JOIN`).
+/// Identifiers found by the index, rights applied (full channels,
+/// "since arrival" channels above the floor), from newest to
+/// oldest; FTS5 drives the join (`CROSS JOIN`).
 const FOUND_IDS: &str = "SELECT w.rowid
      FROM message_words w CROSS JOIN messages s ON s.id = w.rowid
      WHERE w.message_words MATCH ?1 AND w.rowid < ?2 AND w.rowid > ?3

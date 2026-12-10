@@ -1,7 +1,7 @@
-//! Places dans le vocal et modération vocale : rejoindre, quitter, être
-//! déplacé ou sorti par un admin (F110, F111), micro coupé (F108), état
-//! micro/casque choisi (F140). Chaque arrivée et chaque départ porte sa
-//! raison (F136) ; chaque départ arrête le partage du partant (F124).
+//! Seats in voice and voice moderation: join, leave, be
+//! moved or removed by an admin (F110, F111), mic muted (F108), chosen
+//! mic/headset state (F140). Each arrival and each departure carries its
+//! reason (F136); each departure stops the share of the leaver (F124).
 
 use disvoice_protocol::{
     ChannelId, ErrorCode, SelfVoice, ServerMessage, ServerMute, ShareStopReason, SpeakingState,
@@ -15,8 +15,8 @@ use crate::voice::screen::VoiceEvent;
 use crate::voice::{Eviction, MuteRevision};
 
 impl Relay {
-    /// `user` rejoint `channel` avec son état micro/casque ; il quitte
-    /// d'abord son canal précédent (`left`).
+    /// `user` joins `channel` with their mic/headset state; they first leave
+    /// their previous channel (`left`).
     pub(crate) fn join(
         &mut self,
         Participant { user, serial }: Participant,
@@ -32,9 +32,9 @@ impl Relay {
         self.seat_in(user, seat, VoiceJoinReason::Joined);
     }
 
-    /// `set_self_voice` (F140) : seule la session qui a rejoint le canal
-    /// change son état ; hors du vocal, `invalid_state`. Un changement est
-    /// diffusé à ceux qui voient le canal ; le même état n'annonce rien.
+    /// `set_self_voice` (F140): only the session that joined the channel
+    /// changes its state; outside voice, `invalid_state`. A change is
+    /// broadcast to those who see the channel; the same state announces nothing.
     pub(crate) fn set_self_voice(
         &mut self,
         Participant { user, serial }: Participant,
@@ -55,11 +55,11 @@ impl Relay {
         Ok(())
     }
 
-    /// Un admin déplace `user` vers `channel` (F110) ; `guest` : il y est
-    /// invité, sans en voir le chat, et le registre l'apprend avant tout
-    /// message de ce canal. Il en est prévenu (`voice_moved`), puis sa
-    /// session WebRTC est fermée. Hors vocal, ou déjà dans ce canal :
-    /// `invalid_state`, sans invitation.
+    /// An admin moves `user` to `channel` (F110); `guest`: they are
+    /// invited there, without seeing its chat, and the registry learns it before any
+    /// message of this channel. They are notified (`voice_moved`), then their
+    /// WebRTC session is closed. Outside voice, or already in this channel:
+    /// `invalid_state`, without invitation.
     pub(crate) fn move_voice(
         &mut self,
         user: UserId,
@@ -70,13 +70,13 @@ impl Relay {
         if seat.channel == channel {
             return Err(ErrorCode::InvalidState);
         }
-        // Invité avant les messages du canal réservé, et seulement si le
-        // déplacement a lieu : un refus ne montre rien de ce canal.
+        // Invited before the messages of the reserved channel, and only if the
+        // move takes place: a refusal shows nothing of this channel.
         if guest {
             self.notices.push(Notice::GuestEntered(user, channel));
         }
-        // Prévenu ensuite : son client sait que le départ qui suit n'est
-        // pas une sortie du vocal, et rouvre sa session dans ce canal.
+        // Notified afterwards: their client knows that the departure that follows is not
+        // a voice exit, and reopens its session in this channel.
         let moved = ServerMessage::VoiceMoved {
             channel_id: channel,
         };
@@ -90,7 +90,7 @@ impl Relay {
         Ok(())
     }
 
-    /// Un admin sort `user` du vocal (F111) ; hors vocal : `invalid_state`.
+    /// An admin removes `user` from voice (F111); outside voice: `invalid_state`.
     pub(crate) fn remove(&mut self, user: UserId) -> Result<(), ErrorCode> {
         let seat = self
             .presence
@@ -100,16 +100,16 @@ impl Relay {
         Ok(())
     }
 
-    /// `user` quitte le vocal pour cette raison (requête, expulsion…).
+    /// `user` leaves voice for this reason (request, kick…).
     pub(crate) fn leave(&mut self, user: UserId, reason: VoiceLeaveReason) {
         if let Some(seat) = self.presence.leave(user, None) {
             self.depart(user, seat, reason);
         }
     }
 
-    /// Fin de la session `serial` : `user` quitte le vocal seulement si sa
-    /// place appartient à cette session (une session remplacée ne fait pas
-    /// sortir la nouvelle).
+    /// End of session `serial`: `user` leaves voice only if their
+    /// seat belongs to this session (a replaced session does not make
+    /// the new one leave).
     pub(crate) fn disconnect(
         &mut self,
         Participant { user, serial }: Participant,
@@ -120,8 +120,8 @@ impl Relay {
         }
     }
 
-    /// Libère ces places (canal supprimé ou devenu invisible pour son
-    /// occupant) ; une place déjà quittée ou changée est ignorée.
+    /// Frees these seats (channel deleted or became invisible to its
+    /// occupant); a seat already left or changed is ignored.
     pub(crate) fn evict(&mut self, evictions: &[Eviction]) {
         for eviction in evictions {
             if self.presence.channel_of(eviction.user) == Some(eviction.channel) {
@@ -130,10 +130,10 @@ impl Relay {
         }
     }
 
-    /// Coupe ou rétablit le micro de `user` (F108) par l'écriture numérotée
-    /// `revision` ; un ordre plus ancien que le dernier appliqué est ignoré.
-    /// Appliqué, il est annoncé à tous (`server_mute_changed`) ; coupé en
-    /// vocal, l'utilisateur est annoncé silencieux à son canal.
+    /// Mutes or unmutes the mic of `user` (F108) through the numbered write
+    /// `revision`; an order older than the last one applied is ignored.
+    /// Applied, it is announced to everyone (`server_mute_changed`); muted in
+    /// voice, the user is announced silent to their channel.
     pub(crate) fn set_mute(&mut self, user: UserId, state: ServerMute, revision: MuteRevision) {
         if !self.mutes.apply(user, state, revision) {
             return;
@@ -157,9 +157,9 @@ impl Relay {
         }
     }
 
-    /// Inscrit `user` à cette place : il quitte la précédente (`left`, ou
-    /// `moved` pour un déplacement), les autres membres reçoivent une piste
-    /// pour sa voix et son arrivée est annoncée avec sa raison.
+    /// Registers `user` at this seat: they leave the previous one (`left`, or
+    /// `moved` for a move), the other members receive a track
+    /// for their voice and their arrival is announced with its reason.
     fn seat_in(&mut self, user: UserId, seat: Seat, reason: VoiceJoinReason) {
         if let Some(previous) = self.presence.join(user, seat) {
             let left = match reason {
@@ -189,9 +189,9 @@ impl Relay {
         self.notices.push(Notice::Channel(seat.channel, joined));
     }
 
-    /// Ferme la session de `user`, arrête son partage, retire sa voix des
-    /// autres membres de son canal et annonce son départ ; un invité perd
-    /// ensuite le canal. Sa place est déjà libérée.
+    /// Closes the session of `user`, stops their share, removes their voice from the
+    /// other members of their channel and announces their departure; a guest then
+    /// loses the channel. Their seat is already freed.
     fn depart(&mut self, user: UserId, seat: Seat, reason: VoiceLeaveReason) {
         let channel = seat.channel;
         if let Some(mut peer) = self.peers.remove(&user) {
@@ -199,8 +199,8 @@ impl Relay {
             self.route(RouteChange::Forget(voice_key(user)));
             self.closing.push(peer);
         }
-        // La session `screen` se ferme, le partage et ce qu'il regardait
-        // s'arrêtent aussi côté écran.
+        // The `screen` session closes, the share and what they were watching
+        // stop on the screen side too.
         self.tell_screen(VoiceEvent::Left(user));
         if let Some(share) = self.shares.left_voice(user) {
             self.announce_stop(share.user_id, share.channel_id, ShareStopReason::LeftVoice);
@@ -216,9 +216,9 @@ impl Relay {
             channel_id: channel,
             reason,
         };
-        // Qui part apprend son propre départ une seule fois, même s'il ne
-        // voit plus le canal (`restricted`, F136), tant que sa session est
-        // ouverte.
+        // Whoever leaves learns their own departure once, even if they no longer
+        // see the channel (`restricted`, F136), as long as their session is
+        // open.
         self.notices.push(Notice::Departure(channel, user, left));
         if seat.guest {
             self.notices.push(Notice::GuestLeft(user, channel));

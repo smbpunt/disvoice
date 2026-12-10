@@ -1,5 +1,5 @@
-//! Application d'une configuration en SQLite : comptes de messages,
-//! transaction englobante et sauvegarde par `VACUUM INTO` (F84).
+//! Application of a configuration in SQLite: message counts,
+//! enclosing transaction and backup through `VACUUM INTO` (F84).
 
 use std::path::Path;
 
@@ -24,9 +24,9 @@ impl ConfigStateStore for SqliteStore {
 }
 
 impl Atomic for SqliteStore {
-    /// `BEGIN IMMEDIATE` prend tout de suite le verrou d'écriture ; les
-    /// écrivains qui ouvrent leur propre transaction utilisent un point de
-    /// sauvegarde, qui s'imbrique dans celle-ci.
+    /// `BEGIN IMMEDIATE` takes the write lock right away; writers
+    /// that open their own transaction use a savepoint, which
+    /// nests in this one.
     fn atomically<R, E: From<StoreError>>(
         &mut self,
         job: impl FnOnce(&mut Self) -> Result<R, E>,
@@ -48,22 +48,22 @@ impl Atomic for SqliteStore {
 }
 
 impl SqliteStore {
-    /// Annule une transaction restée ouverte après un `COMMIT` refusé.
+    /// Cancels a transaction left open after a refused `COMMIT`.
     fn roll_back_if_open(&self) {
         if !self.connection.is_autocommit()
             && let Err(error) = self.connection.execute_batch("ROLLBACK")
         {
-            tracing::error!("annulation de la transaction impossible : {error}");
+            tracing::error!("transaction rollback impossible: {error}");
         }
     }
 }
 
 impl Snapshot for SqliteStore {
-    /// Copie cohérente même en mode WAL, en une instruction.
+    /// Consistent copy even in WAL mode, in one statement.
     fn snapshot_into(&self, path: &Path) -> Result<(), StoreError> {
         let target = path
             .to_str()
-            .ok_or_else(|| StoreError::Corrupt(format!("chemin non UTF-8 : {}", path.display())))?;
+            .ok_or_else(|| StoreError::Corrupt(format!("non-UTF-8 path: {}", path.display())))?;
         self.connection.execute("VACUUM INTO ?1", [target])?;
         Ok(())
     }

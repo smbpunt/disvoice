@@ -1,6 +1,6 @@
-//! Modération (F41, F90, F108, tableau des rôles) : expulsion,
-//! bannissement et débannissement par identité, promotion et
-//! rétrogradation, micro coupé conservé par clé. Réservée aux admins.
+//! Moderation (F41, F90, F108, role table): kick,
+//! ban and unban by identity, promotion and
+//! demotion, mic mute kept by key. Reserved to admins.
 
 mod store;
 
@@ -28,8 +28,8 @@ impl From<ModerationError> for ErrorCode {
     }
 }
 
-/// Un admin ne s'expulse ni ne se bannit lui-même : il perdrait la main
-/// sur le serveur sans le vouloir.
+/// An admin neither kicks nor bans themselves: they would lose control
+/// of the server without meaning to.
 fn ensure_other(caller: UserId, target: UserId) -> Result<(), ErrorCode> {
     if caller == target {
         Err(ErrorCode::InvalidState)
@@ -38,8 +38,8 @@ fn ensure_other(caller: UserId, target: UserId) -> Result<(), ErrorCode> {
     }
 }
 
-/// `kick` : la cible connectée reçoit `disconnected` (`kicked`) ; elle peut
-/// revenir. Hors ligne : `not_found`.
+/// `kick`: the connected target receives `disconnected` (`kicked`); they can
+/// come back. Offline: `not_found`.
 pub(crate) async fn kick(
     context: &Context,
     caller: Caller,
@@ -54,7 +54,7 @@ pub(crate) async fn kick(
     }
 }
 
-/// Raison du départ du vocal d'un utilisateur déconnecté par le serveur.
+/// Reason for leaving voice of a user disconnected by the server.
 fn leave_reason(reason: DisconnectReason) -> VoiceLeaveReason {
     match reason {
         DisconnectReason::Kicked => VoiceLeaveReason::Kicked,
@@ -65,10 +65,10 @@ fn leave_reason(reason: DisconnectReason) -> VoiceLeaveReason {
     }
 }
 
-/// Déconnecte `target` pour cette raison ; `false` s'il est hors ligne.
-/// Il quitte d'abord le vocal, avec la raison correspondante (`kicked`,
-/// `banned`) : `voice_left` part avant `user_disconnected` (F136). Si la
-/// tâche du vocal ne répond plus, la déconnexion a lieu quand même.
+/// Disconnects `target` for this reason; `false` if they are offline.
+/// They first leave voice, with the matching reason (`kicked`,
+/// `banned`): `voice_left` goes before `user_disconnected` (F136). If the
+/// voice task no longer answers, the disconnection takes place anyway.
 pub(crate) async fn expel(
     context: &Context,
     target: UserId,
@@ -78,7 +78,7 @@ pub(crate) async fn expel(
         tracing::warn!(
             ?target,
             ?code,
-            "départ du vocal impossible, déconnexion quand même"
+            "voice departure impossible, disconnecting anyway"
         );
     }
     context
@@ -88,9 +88,9 @@ pub(crate) async fn expel(
         .map_err(internal)
 }
 
-/// `ban` : bannit l'identité (F41), définitivement ou pour une durée ; si
-/// elle est connectée, elle reçoit `disconnected` (`banned`). Le refus à la
-/// reconnexion est fait par `auth::login`, d'après la clé.
+/// `ban`: bans the identity (F41), permanently or for a duration; if
+/// they are connected, they receive `disconnected` (`banned`). The refusal at
+/// reconnection is done by `auth::login`, from the key.
 pub(crate) async fn ban(
     context: &Context,
     caller: Caller,
@@ -110,16 +110,16 @@ pub(crate) async fn ban(
         .call(move |db| store::ban(db, target, terms))
         .await
         .map_err(internal)??;
-    tracing::info!("utilisateur {target} banni par {}", caller.user_id);
+    tracing::info!("user {target} banned by {}", caller.user_id);
     let reason = DisconnectReason::Banned {
         expiry: terms.expiry,
     };
-    // Une cible hors ligne sera refusée à sa prochaine connexion.
+    // An offline target will be refused at their next connection.
     expel(context, target, reason).await.map(|_| ())
 }
 
-/// `unban` : lève le bannissement de cette identité (F90) ; elle peut
-/// revenir aussitôt. Clé non bannie : `not_found`.
+/// `unban`: lifts the ban of this identity (F90); they can
+/// come back right away. Key not banned: `not_found`.
 pub(crate) async fn unban(
     context: &Context,
     caller: Caller,
@@ -131,18 +131,14 @@ pub(crate) async fn unban(
         .call(move |db| store::unban(db, &key))
         .await
         .map_err(internal)??;
-    tracing::info!(
-        "bannissement de {} levé par {}",
-        key.to_hex(),
-        caller.user_id
-    );
+    tracing::info!("ban of {} lifted by {}", key.to_hex(), caller.user_id);
     Ok(())
 }
 
-/// `server_mute` (F108, F109) : coupe ou rétablit le micro d'un utilisateur,
-/// connecté ou non ; la coupure est conservée par clé et appliquée par le
-/// relais, qui jette sa voix. `server_mute_changed` est diffusé à tous. On
-/// ne se coupe ni ne se rétablit soi-même (`forbidden`).
+/// `server_mute` (F108, F109): mutes or unmutes the mic of a user,
+/// connected or not; the mute is kept by key and applied by the
+/// relay, which drops their voice. `server_mute_changed` is broadcast to everyone. One
+/// neither mutes nor unmutes oneself (`forbidden`).
 pub(crate) async fn server_mute(
     context: &Context,
     caller: Caller,
@@ -152,25 +148,25 @@ pub(crate) async fn server_mute(
     rights::authorize_voice_moderation(caller.role, caller.user_id, target)?;
     let now = context.clock.now();
     let revisions = context.mute_revisions.clone();
-    // Numérotée dans le thread de la base, juste après l'écriture : le
-    // relais applique les ordres dans l'ordre des écritures, et annonce
-    // lui-même `server_mute_changed`.
+    // Numbered in the database thread, right after the write: the
+    // relay applies the orders in the order of the writes, and announces
+    // `server_mute_changed` itself.
     let revision = context
         .database
         .call(move |db| store::server_mute(db, target, state, now).map(|()| revisions.next()))
         .await
         .map_err(internal)??;
-    tracing::info!("micro de {target} : {state:?} par {}", caller.user_id);
+    tracing::info!("mic of {target}: {state:?} by {}", caller.user_id);
     context
         .voice
         .moderate(Moderation::Mute(target, state, revision))
         .await
 }
 
-/// `set_role` : la clé de la cible entre dans les admins ou en sort, puis
-/// `role_changed` est diffusé. Rétrograder le dernier admin : `invalid_state`.
-/// La cible reçoit `view_refreshed` ; rétrogradée, elle quitte d'abord un
-/// vocal réservé (F75).
+/// `set_role`: the key of the target enters or leaves the admins, then
+/// `role_changed` is broadcast. Demoting the last admin: `invalid_state`.
+/// The target receives `view_refreshed`; demoted, they first leave a
+/// reserved voice channel (F75).
 pub(crate) async fn set_role(
     context: &Context,
     caller: Caller,

@@ -1,11 +1,11 @@
-//! Décisions du miroir, logique pure : que faire d'un contenu du fichier,
-//! d'un changement de la base, et comment retoucher le fichier pour qu'il
-//! décrive l'état (F52, F80 à F82).
+//! Mirror decisions, pure logic: what to do with a file content,
+//! with a database change, and how to patch the file so that it
+//! describes the state (F52, F80 to F82).
 //!
-//! Un changement du fichier est sa différence avec la dernière version
-//! synchronisée, reportée sur l'état courant par `provisioning` ; jamais le
-//! fichier entier imposé à l'état. Ce que les clients ont changé pendant
-//! que le fichier était invalide n'est donc pas annulé.
+//! A change of the file is its difference with the last
+//! synchronized version, carried over to the current state by `provisioning`; never the
+//! whole file imposed on the state. What the clients changed while
+//! the file was invalid is therefore not undone.
 
 use disvoice_protocol::ChannelId;
 use toml_edit::DocumentMut;
@@ -16,78 +16,78 @@ use crate::config::{
 };
 use crate::provisioning::{InvalidConfig, parse_text, plan_for};
 
-/// Contenu du fichier : son texte, commentaires compris, et ce qu'il dit.
+/// Content of the file: its text, comments included, and what it says.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Synced {
-    /// Texte du fichier.
+    /// Text of the file.
     pub(crate) text: String,
-    /// Document qu'il décrit.
+    /// Document it describes.
     pub(crate) document: ConfigDocument,
 }
 
 impl Synced {
-    /// Lit un texte version 2.
+    /// Reads a version 2 text.
     pub(crate) fn read(text: String) -> Result<Self, InvalidConfig> {
         let document = parse_text(&text)?;
         Ok(Self { text, document })
     }
 
-    /// Réseau décrit par le fichier.
+    /// Network described by the file.
     pub(crate) fn network(&self) -> &NetworkConfig {
         self.document.network()
     }
 }
 
-/// Changements d'un fichier à appliquer.
+/// Changes of a file to apply.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FileChange {
-    /// Le fichier lu.
+    /// The file read.
     pub(crate) file: Synced,
-    /// Sa différence avec la dernière version synchronisée ; vide si seuls
-    /// les commentaires ont changé.
+    /// Its difference with the last synchronized version; empty if only
+    /// the comments changed.
     pub(crate) changes: Vec<Change>,
-    /// La section `[network]` a changé : signalé, sans effet à chaud (F79).
+    /// The `[network]` section changed: reported, without live effect (F79).
     pub(crate) network_changed: bool,
 }
 
-/// Que faire d'un contenu du fichier, stable sur deux lectures.
+/// What to do with a file content, stable over two reads.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum FileDecision {
-    /// Rien : c'est la dernière version synchronisée.
+    /// Nothing: it is the last synchronized version.
     Ignore,
-    /// Fichier invalide : signalé dans les logs, jamais écrasé (F82).
+    /// Invalid file: reported in the logs, never overwritten (F82).
     Reject(InvalidConfig),
-    /// Changements à appliquer à la base, puis fichier à réécrire.
+    /// Changes to apply to the database, then file to rewrite.
     Apply(FileChange),
 }
 
-/// Que faire quand un client a changé la configuration.
+/// What to do when a client changed the configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum BaseDecision {
-    /// Réécrire le fichier depuis l'état (F80).
+    /// Rewrite the file from the state (F80).
     Rewrite,
-    /// Attendre : le fichier est invalide ou en conflit, on n'y touche
-    /// pas ; ses changements seront réécrits une fois le fichier corrigé.
+    /// Wait: the file is invalid or in conflict, we do not touch it;
+    /// its changes will be rewritten once the file is fixed.
     Wait,
 }
 
-/// Le fichier suit-il l'état ?
+/// Does the file follow the state?
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum FileStatus {
-    /// Le fichier est la dernière version synchronisée.
+    /// The file is the last synchronized version.
     InSync,
-    /// Son dernier contenu a été refusé.
+    /// Its last content was refused.
     Rejected,
 }
 
-/// Mémoire du miroir : dernière version synchronisée, état du fichier.
+/// Memory of the mirror: last synchronized version, state of the file.
 #[derive(Debug, Clone)]
 pub(crate) struct Mirror {
     synced: Synced,
     status: FileStatus,
 }
 
-/// Aucun message : les plans du miroir ne servent qu'à valider.
+/// No message: the mirror plans are only used to validate.
 struct NoMessages;
 
 impl MessageCounts for NoMessages {
@@ -97,7 +97,7 @@ impl MessageCounts for NoMessages {
 }
 
 impl Mirror {
-    /// Miroir synchronisé.
+    /// Synchronized mirror.
     pub(crate) fn new(synced: Synced) -> Self {
         Self {
             synced,
@@ -105,12 +105,12 @@ impl Mirror {
         }
     }
 
-    /// Dernière version synchronisée.
+    /// Last synchronized version.
     pub(crate) fn synced(&self) -> &Synced {
         &self.synced
     }
 
-    /// Décision devant le contenu `text` du fichier.
+    /// Decision on the content `text` of the file.
     pub(crate) fn on_file(&self, text: &str) -> FileDecision {
         if self.status == FileStatus::InSync && text == self.synced.text {
             return FileDecision::Ignore;
@@ -121,7 +121,7 @@ impl Mirror {
         }
     }
 
-    /// Décision quand la base a changé.
+    /// Decision when the database changed.
     pub(crate) fn on_base_change(&self) -> BaseDecision {
         match self.status {
             FileStatus::InSync => BaseDecision::Rewrite,
@@ -129,20 +129,20 @@ impl Mirror {
         }
     }
 
-    /// Le dernier contenu du fichier est refusé.
+    /// The last content of the file is refused.
     pub(crate) fn reject(&mut self) {
         self.status = FileStatus::Rejected;
     }
 
-    /// Fichier et base de nouveau d'accord sur `synced`.
+    /// File and database agree again on `synced`.
     pub(crate) fn settle(&mut self, synced: Synced) {
         self.synced = synced;
         self.status = FileStatus::InSync;
     }
 }
 
-/// Changements de `text` depuis `synced`, validés : syntaxe, identifiants
-/// connus, dernier admin, type de canal inchangé ; chaque refus situé.
+/// Changes of `text` since `synced`, validated: syntax, known
+/// identifiers, last admin, unchanged channel type; each refusal located.
 pub(crate) fn change_from(
     synced: &ConfigDocument,
     text: &str,
@@ -156,23 +156,23 @@ pub(crate) fn change_from(
     })
 }
 
-/// Retouche impossible : défaut du moteur, le fichier n'est pas écrit.
+/// Patching impossible: engine defect, the file is not written.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum RewriteError {
-    /// Le texte du fichier n'est pas du TOML.
-    #[error("fichier illisible : {0}")]
+    /// The text of the file is not TOML.
+    #[error("unreadable file: {0}")]
     Toml(String),
-    /// Un élément à retoucher manque au fichier.
+    /// An element to patch is missing from the file.
     #[error(transparent)]
     Patch(#[from] PatchError),
-    /// Le fichier retouché n'est pas valide.
-    #[error("fichier retouché invalide : {0}")]
+    /// The patched file is not valid.
+    #[error("invalid patched file: {0}")]
     Parse(#[from] ParseError),
 }
 
-/// Fichier `file` retouché pour décrire `state`, commentaires conservés et
-/// identifiants des éléments créés écrits (F80) ; `None` s'il le décrit
-/// déjà. `state` doit être lu avec le réseau du fichier.
+/// File `file` patched to describe `state`, comments kept and
+/// identifiers of the created elements written (F80); `None` if it already
+/// describes it. `state` must be read with the network of the file.
 pub(crate) fn rewrite(
     file: &Synced,
     state: &ConfigDocument,

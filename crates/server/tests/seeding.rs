@@ -1,7 +1,7 @@
-//! F52 : une base vide est créée depuis la configuration, par le même
-//! moteur qu'une configuration appliquée (canaux, catégories, réglages des
-//! canaux, admins, bannissements, limites). Une base existante n'est pas
-//! recréée.
+//! F52: an empty database is created from the configuration, by the same
+//! engine as an applied configuration (channels, categories, channel
+//! settings, admins, bans, limits). An existing database is not
+//! recreated.
 
 mod common;
 
@@ -10,7 +10,7 @@ use disvoice_client_core::ConnectError;
 use disvoice_protocol::{Bitrate, ChannelAudience, ChannelKind, ErrorCode, HistoryMode, Role};
 use disvoice_server::{Config, DEFAULT_CONFIG};
 
-/// Le fichier par défaut, sur la boucle locale et des ports libres.
+/// The default file, on loopback and free ports.
 fn default_config_on_free_port() -> Config {
     let text = DEFAULT_CONFIG
         .replace("bind_address = \"0.0.0.0\"", "bind_address = \"127.0.0.1\"")
@@ -60,7 +60,7 @@ async fn configured_channels_are_created_only_in_an_empty_database() {
     let token = server.admin_token();
     server.shutdown().await;
 
-    // Redémarrage avec une autre configuration : la base ne change pas.
+    // Restart with another configuration: the database does not change.
     let other = config("[[channels]]\nname = \"autre\"\ntype = \"text\"");
     let restarted = start_server(other, data.path()).await;
     let again = client
@@ -71,13 +71,13 @@ async fn configured_channels_are_created_only_in_an_empty_database() {
     assert_eq!(after.name, snapshot.name);
     assert_eq!(after.categories, snapshot.categories);
     assert_eq!(after.channels, snapshot.channels);
-    // Le jeton admin non utilisé reste le même.
+    // The unused admin token stays the same.
     assert_eq!(restarted.admin_token(), token);
     restarted.shutdown().await;
 }
 
-/// Tout ce que décrit le format version 2 entre dans la base neuve :
-/// admins, bannissements, historique et accès des canaux.
+/// Everything described by the version 2 format goes into the new database:
+/// admins, bans, history and access of the channels.
 #[tokio::test]
 async fn admins_bans_and_channel_settings_are_seeded() {
     let (admin, banned, member) = (Client::new(), Client::new(), Client::new());

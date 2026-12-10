@@ -1,41 +1,41 @@
-//! Adresse audio publique annoncée aux clients (NAT, Docker), validée à
-//! la lecture de la configuration. Un nom d'hôte est résolu par le module
-//! `announce`, pas ici.
+//! Public audio address announced to clients (NAT, Docker), validated when
+//! the configuration is read. A host name is resolved by the `announce`
+//! module, not here.
 
 use std::fmt;
 use std::net::{IpAddr, SocketAddr};
 use std::str::FromStr;
 
-/// Longueur maximale d'un nom d'hôte (RFC 1035).
+/// Maximum length of a host name (RFC 1035).
 const MAX_NAME_LEN: usize = 253;
-/// Longueur maximale d'un label de nom d'hôte.
+/// Maximum length of a host name label.
 const MAX_LABEL_LEN: usize = 63;
 
-/// Adresse publique du port audio : une IP ou un nom d'hôte, avec un port
-/// facultatif quand le port publié diffère du port d'écoute (redirection
-/// de la box, Docker).
+/// Public address of the audio port: an IP or a host name, with an optional
+/// port when the published port differs from the listening port (router
+/// redirection, Docker).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PublicAudioAddress {
     host: PublicHost,
     port: Option<u16>,
 }
 
-/// Hôte de l'adresse publique.
+/// Host of the public address.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum PublicHost {
-    /// Adresse IP, annoncée telle quelle.
+    /// IP address, announced as is.
     Ip(IpAddr),
-    /// Nom d'hôte (ex. DNS dynamique), résolu régulièrement.
+    /// Host name (e.g. dynamic DNS), resolved regularly.
     Name(HostName),
 }
 
-/// Nom d'hôte DNS valide (RFC 1123), en minuscules, point final éventuel
-/// conservé.
+/// Valid DNS host name (RFC 1123), in lowercase, trailing dot possibly
+/// kept.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct HostName(String);
 
 impl HostName {
-    /// Le nom, tel que passé au résolveur.
+    /// The name, as passed to the resolver.
     pub(crate) fn as_str(&self) -> &str {
         &self.0
     }
@@ -59,17 +59,17 @@ impl fmt::Display for HostName {
     }
 }
 
-/// Adresse publique illisible ou inutilisable.
+/// Unreadable or unusable public address.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum PublicAddressError {
-    /// Ni une IP, ni un nom d'hôte, avec ou sans port.
+    /// Neither an IP nor a host name, with or without port.
     #[error(
         "« {0} » n'est ni une adresse IP ni un nom d'hôte ; formes admises : 203.0.113.7, \
          [2001:db8::1], nom.exemple.org, suivies ou non de :port (nom accentué : l'écrire \
          en punycode xn--…)"
     )]
     Unreadable(String),
-    /// Adresse « toutes les interfaces » : les clients ne peuvent pas la joindre.
+    /// "All interfaces" address: clients cannot reach it.
     #[error("l'adresse publique ne peut pas être 0.0.0.0 ou ::")]
     Unspecified,
     /// Port 0.
@@ -78,12 +78,12 @@ pub enum PublicAddressError {
 }
 
 impl PublicAudioAddress {
-    /// Hôte à annoncer (ou à résoudre).
+    /// Host to announce (or to resolve).
     pub(crate) fn host(&self) -> &PublicHost {
         &self.host
     }
 
-    /// Port annoncé : celui donné, sinon le port d'écoute.
+    /// Announced port: the given one, otherwise the listening port.
     pub fn port_or(&self, listening_port: u16) -> u16 {
         self.port.unwrap_or(listening_port)
     }
@@ -92,8 +92,8 @@ impl PublicAudioAddress {
 impl FromStr for PublicAudioAddress {
     type Err = PublicAddressError;
 
-    /// Accepte `IP`, `IP:port`, `IPv6`, `[IPv6]`, `[IPv6]:port`, `nom` et
-    /// `nom:port`.
+    /// Accepts `IP`, `IP:port`, `IPv6`, `[IPv6]`, `[IPv6]:port`, `name` and
+    /// `name:port`.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         let text = text.trim();
         let bare = text
@@ -115,7 +115,7 @@ impl FromStr for PublicAudioAddress {
     }
 }
 
-/// `nom` ou `nom:port`.
+/// `name` or `name:port`.
 fn parse_name(text: &str) -> Result<(PublicHost, Option<u16>), PublicAddressError> {
     let unreadable = || PublicAddressError::Unreadable(text.to_owned());
     let (name, port) = match text.rsplit_once(':') {
@@ -126,10 +126,10 @@ fn parse_name(text: &str) -> Result<(PublicHost, Option<u16>), PublicAddressErro
     Ok((PublicHost::Name(name), port))
 }
 
-/// Nom d'hôte valide (RFC 1123) : 253 caractères au plus, labels de 1 à
-/// 63 lettres ASCII, chiffres et tirets, sans tiret au bord, séparés par
-/// des points. Le dernier label contient une lettre (RFC 3696, § 2) : un
-/// nom tout en chiffres comme `1.2.3` serait pris pour une IP.
+/// Valid host name (RFC 1123): at most 253 characters, labels of 1 to
+/// 63 ASCII letters, digits and hyphens, without hyphen at the edge, separated by
+/// dots. The last label contains a letter (RFC 3696, § 2): a
+/// name made only of digits like `1.2.3` would be taken for an IP.
 fn is_host_name(name: &str) -> bool {
     let name = name.strip_suffix('.').unwrap_or(name);
     let label_ok = |label: &str| {
@@ -152,7 +152,7 @@ fn is_host_name(name: &str) -> bool {
 }
 
 impl fmt::Display for PublicAudioAddress {
-    /// Forme relue par [`FromStr`].
+    /// Form re-read by [`FromStr`].
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match (&self.host, self.port) {
             (PublicHost::Ip(ip), Some(port)) => SocketAddr::new(*ip, port).fmt(f),
@@ -227,7 +227,7 @@ mod tests {
         ] {
             assert!(
                 invalid.parse::<PublicAudioAddress>().is_err(),
-                "devrait échouer : {invalid}"
+                "should fail: {invalid}"
             );
         }
         let too_long_label = format!("{}.org", "a".repeat(MAX_LABEL_LEN + 1));

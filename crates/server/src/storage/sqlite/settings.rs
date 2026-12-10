@@ -1,4 +1,4 @@
-//! Réglages du serveur, premier démarrage et jeton admin.
+//! Server settings, first start and admin token.
 
 use disvoice_protocol::{AdminToken, Bitrate, ServerName, Timestamp, UserId, VideoBitrate};
 use rusqlite::{OptionalExtension, params};
@@ -25,8 +25,8 @@ impl BootstrapStore for SqliteStore {
         settings: &InitialSettings,
         layout: &InitialLayout,
     ) -> Result<(), StoreError> {
-        // Point de sauvegarde : seul, une transaction ; dans celle de
-        // l'appelant (application d'une configuration), il s'y imbrique.
+        // Savepoint: alone, a transaction; within that of
+        // the caller (application of a configuration), it nests in it.
         let transaction = self.connection.savepoint()?;
         transaction.execute(
             "INSERT INTO settings (id, name, password_hash, admin_token, created_at)

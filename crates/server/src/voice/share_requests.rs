@@ -1,6 +1,6 @@
-//! Requêtes de partage d'écran d'une session (F117 à F124), sans média :
-//! droits (`rights`), droit de partager du canal, puis transmission à la
-//! tâche du vocal, qui tient les règles des partages (`shares`).
+//! Screen share requests of a session (F117 to F124), without media:
+//! rights (`rights`), sharing right of the channel, then passing to the
+//! voice task, which holds the rules of the shares (`shares`).
 
 use disvoice_protocol::{ErrorCode, ShareAudio, ShareSource, UserId};
 
@@ -12,11 +12,11 @@ use crate::net::dispatch::Caller;
 use crate::rights::{Action, Ownership, authorize};
 use crate::server_info::share_policy;
 
-/// `start_share` : hors vocal ou déjà en partage, `invalid_state` ; droit
-/// du canal refusé, `forbidden` ; canal plein, `share_limit_reached`.
+/// `start_share`: outside voice or already sharing, `invalid_state`; channel
+/// right refused, `forbidden`; full channel, `share_limit_reached`.
 ///
-/// Le droit est revérifié après l'annonce : un changement de droit arrivé
-/// entre-temps arrête aussitôt le partage (`not_allowed`).
+/// The right is re-verified after the announcement: a change of right that arrived
+/// in the meantime stops the share right away (`not_allowed`).
 pub(crate) async fn start(
     context: &Context,
     caller: Caller,
@@ -31,8 +31,8 @@ pub(crate) async fn start(
         .ok_or(ErrorCode::InvalidState)?;
     let layout = read_layout(context).await?;
     let policy = share_policy(voice_channel(&layout, channel)?.kind);
-    // Rôle du registre : une promotion ou une rétrogradation toute
-    // récente compte déjà.
+    // Role from the registry: a very recent promotion or demotion
+    // already counts.
     let role = current_role(context, caller).await?;
     authorize(role, Action::Share(policy))?;
     let order = ShareOrder::Start {
@@ -45,8 +45,8 @@ pub(crate) async fn start(
     crate::view::stop_unallowed_shares(context).await
 }
 
-/// `stop_share` : son partage, ou celui d'un autre pour un admin ;
-/// `not_found` s'il n'y en a pas.
+/// `stop_share`: their own share, or that of another for an admin;
+/// `not_found` if there is none.
 pub(crate) async fn stop(
     context: &Context,
     caller: Caller,
@@ -58,7 +58,7 @@ pub(crate) async fn stop(
     context.voice.share(order).await
 }
 
-/// `watch_share` : regarde ce partage de son canal vocal.
+/// `watch_share`: watches this share of their voice channel.
 pub(crate) async fn watch(
     context: &Context,
     caller: Caller,
@@ -68,7 +68,7 @@ pub(crate) async fn watch(
     context.voice.share(order).await
 }
 
-/// `unwatch_share` : ne regarde plus rien ; toujours accepté.
+/// `unwatch_share`: watches nothing anymore; always accepted.
 pub(crate) async fn unwatch(context: &Context, caller: Caller) -> Result<(), ErrorCode> {
     let order = ShareOrder::Unwatch(caller.participant());
     context.voice.share(order).await

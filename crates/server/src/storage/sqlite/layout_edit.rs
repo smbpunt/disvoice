@@ -1,4 +1,4 @@
-//! Écriture des catégories et des canaux.
+//! Writing of categories and channels.
 
 use disvoice_protocol::{CategoryId, CategoryInfo, CategoryName, ChannelId, ChannelInfo, Position};
 use rusqlite::params;
@@ -26,8 +26,8 @@ impl CategoryWriter for SqliteStore {
     }
 
     fn save_categories(&mut self, categories: &[CategoryInfo]) -> Result<(), StoreError> {
-        // Point de sauvegarde : seul, une transaction ; dans celle de
-        // l'appelant (application d'une configuration), il s'y imbrique.
+        // Savepoint: alone, a transaction; within that of
+        // the caller (application of a configuration), it nests in it.
         let transaction = self.connection.savepoint()?;
         for category in categories {
             transaction.execute(
@@ -102,8 +102,8 @@ impl ChannelWriter for SqliteStore {
     }
 
     fn delete_channel(&mut self, id: ChannelId) -> Result<(), StoreError> {
-        // Messages et non-lus partent avec le canal, réactions et épingles
-        // avec leurs messages (ON DELETE CASCADE).
+        // Messages and unread counts leave with the channel, reactions and pins
+        // with their messages (ON DELETE CASCADE).
         self.connection
             .execute("DELETE FROM channels WHERE id = ?1", [id_to_sql(id)?])?;
         Ok(())

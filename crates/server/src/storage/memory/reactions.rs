@@ -1,4 +1,4 @@
-//! Réactions et épingles en mémoire.
+//! Reactions and pins in memory.
 
 use disvoice_protocol::{ChannelId, ChatMessage, Emoji, MessageId, Reactor};
 
@@ -8,8 +8,8 @@ use crate::rights::HistoryFloor;
 use crate::storage::StoreError;
 
 impl MemoryStore {
-    /// Retire les réactions et les épingles des messages supprimés, comme
-    /// `ON DELETE CASCADE` en SQLite.
+    /// Removes the reactions and pins of deleted messages, like
+    /// `ON DELETE CASCADE` in SQLite.
     pub(super) fn forget_orphans(&mut self) {
         let messages = &self.messages;
         let exists = |id: &MessageId| messages.iter().any(|message| message.id == *id);
@@ -62,7 +62,7 @@ impl ReactionWriter for MemoryStore {
         reaction: Reaction,
     ) -> Result<bool, StoreError> {
         if self.channel_of(message).is_none() {
-            return Err(StoreError::Corrupt("réaction à un message inconnu".into()));
+            return Err(StoreError::Corrupt("reaction to an unknown message".into()));
         }
         if self.reactions.contains(&(message, reaction)) {
             return Ok(false);
@@ -120,7 +120,7 @@ impl PinReader for MemoryStore {
 impl PinWriter for MemoryStore {
     fn insert_pin(&mut self, message: MessageId) -> Result<(), StoreError> {
         if self.channel_of(message).is_none() || !self.pins.insert(message) {
-            return Err(StoreError::Corrupt("épingle impossible".into()));
+            return Err(StoreError::Corrupt("pin impossible".into()));
         }
         Ok(())
     }

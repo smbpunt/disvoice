@@ -1,5 +1,5 @@
-//! Aller-retour texte, document, texte ; fichier généré commenté ;
-//! révision stable.
+//! Round trip text, document, text; generated commented file;
+//! stable revision.
 
 use disvoice_protocol::{
     BanExpiry, ChannelAudience, ChannelFormatting, ChannelKind, HistoryMode, Timestamp,
@@ -26,7 +26,7 @@ fn fixture_is_read_with_defaults_and_order() {
     assert_eq!(welcome.settings.history, HistoryMode::SinceJoin);
     assert_eq!(welcome.settings.audience, ChannelAudience::Everyone);
     assert_eq!(welcome.settings.formatting, ChannelFormatting::Enabled);
-    // Absente, la mise en forme est activée.
+    // When absent, formatting is enabled.
     let general = &document.categories()[0].channels[0];
     assert_eq!(general.settings.formatting, ChannelFormatting::Enabled);
     let names: Vec<&str> = document
@@ -88,7 +88,7 @@ fn round_trip_keeps_every_kind_of_value() {
     assert!(rendered.contains("expires = 2026-12-05T18:00:00.25Z"));
     assert!(
         rendered.contains("bitrate_kbps = 64"),
-        "débit par défaut écrit"
+        "default bitrate written"
     );
 }
 
@@ -97,7 +97,10 @@ fn generated_file_is_fully_commented() {
     let rendered = render(&doc(FIXTURE));
     assert_fully_commented(&rendered);
     for needle in ["DISVOICE_INITIAL_PASSWORD", "SUPPRIMÉ", "id", "redémarrage"] {
-        assert!(rendered.contains(needle), "{needle} absent de l'en-tête");
+        assert!(
+            rendered.contains(needle),
+            "{needle} missing from the header"
+        );
     }
     let empty = doc(
         "config_version = 2\nname = \"x\"\nmax_users = 1\ndefault_bitrate_kbps = 64\n\

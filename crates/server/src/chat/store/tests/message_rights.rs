@@ -1,7 +1,7 @@
-//! Droits des requêtes qui visent un message par son identifiant
-//! (réactions et épinglés) : la lecture passe avant le rôle, et l'invité
-//! d'un canal réservé ne distingue pas un message existant d'un
-//! identifiant inconnu. Mêmes scénarios en mémoire et en SQLite.
+//! Rights of requests that target a message by its identifier
+//! (reactions and pins): reading goes before the role, and the guest
+//! of a reserved channel does not tell an existing message from an
+//! unknown identifier. Same scenarios in memory and in SQLite.
 
 use disvoice_protocol::{Emoji, ErrorCode};
 
@@ -9,7 +9,7 @@ use super::*;
 use crate::chat::pins::store::{pin, pins, unpin};
 use crate::chat::reactions::store::{add, clear, reactors, remove};
 
-/// Code d'erreur des six requêtes adressées par `message_id`, dans l'ordre :
+/// Error code of the six requests addressed by `message_id`, in order:
 /// `add_reaction`, `remove_reaction`, `clear_reaction`, `fetch_reactors`,
 /// `pin_message`, `unpin_message`.
 fn answers<S: Store>(store: &mut S, who: Requester, id: MessageId) -> Vec<Result<(), ErrorCode>> {
@@ -25,9 +25,9 @@ fn answers<S: Store>(store: &mut S, who: Requester, id: MessageId) -> Vec<Result
     ]
 }
 
-/// F110 : l'invité du vocal d'un canal réservé reçoit `not_found` pour un
-/// message de ce chat comme pour un identifiant inconnu, quel que soit son
-/// rôle supposé ; `fetch_pins`, qui nomme le canal, répond `forbidden`.
+/// F110: the voice guest of a reserved channel receives `not_found` for a
+/// message of this chat as for an unknown identifier, whatever their
+/// supposed role; `fetch_pins`, which names the channel, answers `forbidden`.
 fn a_guest_cannot_tell_messages_apart<S: Setup>(mut store: S) {
     let (alice, bob, _, _) = prepare(&mut store);
     let reserved = create_channel(
@@ -55,9 +55,9 @@ fn a_guest_cannot_tell_messages_apart<S: Setup>(mut store: S) {
     assert_eq!(store.pinned_count(reserved).unwrap(), 1);
 }
 
-/// F210, F217 : un membre qui retire une réaction pour tous ou désépingle
-/// reçoit `not_found` pour un message qu'il ne lit pas (sous son plancher,
-/// canal réservé) et `forbidden` seulement pour un message qu'il lit.
+/// F210, F217: a member who removes a reaction for everyone or unpins
+/// receives `not_found` for a message they do not read (under their floor,
+/// reserved channel) and `forbidden` only for a message they read.
 fn a_member_reads_before_his_role_counts<S: Setup>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
     let reserved = create_channel(
@@ -88,10 +88,10 @@ fn a_member_reads_before_his_role_counts<S: Setup>(mut store: S) {
             .collect::<Vec<_>>()
     };
     let not_found = vec![Err(ErrorCode::NotFound); 2];
-    assert_eq!(refused(&mut store, secret), not_found, "canal réservé");
-    assert_eq!(refused(&mut store, old), not_found, "sous le plancher");
+    assert_eq!(refused(&mut store, secret), not_found, "reserved channel");
+    assert_eq!(refused(&mut store, old), not_found, "under the floor");
     let forbidden = vec![Err(ErrorCode::Forbidden); 2];
-    assert_eq!(refused(&mut store, seen), forbidden, "message lu");
+    assert_eq!(refused(&mut store, seen), forbidden, "message read");
 }
 
 #[test]

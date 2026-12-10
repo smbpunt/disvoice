@@ -1,13 +1,13 @@
-//! Relais des partages d'écran (F117, F120, F124, F125), dans sa propre
-//! tâche Tokio : la vidéo ne passe jamais par la tâche du vocal et ne
-//! retarde donc pas la voix.
+//! Screen share relay (F117, F120, F124, F125), in its own
+//! Tokio task: video never goes through the voice task and thus does not
+//! delay voice.
 //!
-//! La tâche possède les sessions `screen` et reçoit leurs datagrammes de
-//! la boucle de réception. La tâche du vocal, qui tient les places et les
-//! partages annoncés, lui en signale chaque changement (`VoiceEvent`) ;
-//! les sessions WebSocket lui passent l'offre SDP et les candidats de leur
-//! session `screen`. Les deux arrivent dans la même file, dans l'ordre :
-//! un `watch_share` accepté précède toujours l'offre qui le suit.
+//! The task owns the `screen` sessions and receives their datagrams from
+//! the receive loop. The voice task, which holds the seats and the
+//! announced shares, signals each change to it (`VoiceEvent`);
+//! the WebSocket sessions pass it the SDP offer and the candidates of their
+//! `screen` session. Both arrive in the same queue, in order:
+//! an accepted `watch_share` always precedes the offer that follows it.
 
 mod budget;
 mod keyframe;
@@ -32,37 +32,37 @@ use super::link::Endpoint;
 use super::presence::Participant;
 use sessions::Sessions;
 
-/// Attente maximale sans échéance.
+/// Maximum wait without a deadline.
 const IDLE_WAKEUP: Duration = Duration::from_secs(1);
 
-/// Datagrammes déjà arrivés traités d'affilée avant de rendre la main aux
-/// commandes et aux échéances.
+/// Already arrived datagrams handled in a row before yielding to the
+/// commands and deadlines.
 const DATAGRAM_BATCH: usize = 64;
 
-/// Changement signalé par la tâche du vocal, qui en décide.
+/// Change signaled by the voice task, which decides it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum VoiceEvent {
-    /// Cette session WebSocket occupe une place dans le vocal.
+    /// This WebSocket session occupies a seat in voice.
     Seated(Participant),
-    /// Cet utilisateur a quitté le vocal (départ, déplacement, sortie,
-    /// déconnexion) : sa session `screen` se ferme.
+    /// This user left voice (departure, move, removal,
+    /// disconnection): their `screen` session closes.
     Left(UserId),
-    /// Cet utilisateur partage, avec ou sans son.
+    /// This user shares, with or without sound.
     ShareStarted(UserId, ShareAudio),
-    /// Son partage s'est arrêté.
+    /// Their share stopped.
     ShareStopped(UserId),
-    /// Ce spectateur regarde ce partage, à la place du précédent.
+    /// This viewer watches this share, in place of the previous one.
     Watch {
-        /// Spectateur.
+        /// Viewer.
         viewer: UserId,
-        /// Partageur regardé.
+        /// Sharer watched.
         sharer: UserId,
     },
-    /// Ce spectateur ne regarde plus rien.
+    /// This viewer watches nothing anymore.
     Unwatch(UserId),
 }
 
-/// Réponse à une offre : la réponse SDP.
+/// Response to an offer: the SDP answer.
 type AnswerReply = oneshot::Sender<Result<SessionDescription, ErrorCode>>;
 
 enum Command {
@@ -81,24 +81,24 @@ enum Command {
     Bitrate(VideoBitrate),
 }
 
-/// Accès à la tâche de l'écran.
+/// Access to the screen task.
 ///
-/// File sans borne : la tâche du vocal ne doit jamais attendre l'écran, et
-/// chaque session WebSocket n'a qu'une requête en cours à la fois (bornée
-/// par sa cadence) : la file ne grossit qu'avec le nombre de sessions.
+/// Unbounded queue: the voice task must never wait for the screen, and
+/// each WebSocket session has only one request in progress at a time (bounded
+/// by its pace): the queue grows only with the number of sessions.
 #[derive(Clone)]
 pub(crate) struct ScreenHandle {
     commands: mpsc::UnboundedSender<Command>,
 }
 
 impl ScreenHandle {
-    /// Signale un changement des places ou des partages, sans attendre.
+    /// Signals a change of seats or shares, without waiting.
     pub(crate) fn notify(&self, event: VoiceEvent) {
-        // Tâche arrêtée : le serveur s'arrête.
+        // Task stopped: the server is stopping.
         let _ = self.commands.send(Command::Voice(event));
     }
 
-    /// Offre SDP de la session `screen` de `who` ; rend la réponse.
+    /// SDP offer of the `screen` session of `who`; returns the answer.
     pub(crate) async fn offer(
         &self,
         who: Participant,
@@ -116,7 +116,7 @@ impl ScreenHandle {
         response.await.map_err(closed)?
     }
 
-    /// Candidat ICE de la session `screen` de `who`.
+    /// ICE candidate of the `screen` session of `who`.
     pub(crate) async fn candidate(
         &self,
         who: Participant,
@@ -132,36 +132,36 @@ impl ScreenHandle {
         response.await.map_err(closed)?
     }
 
-    /// Nouveau plafond de débit d'un partage (F125).
+    /// New bitrate ceiling of a share (F125).
     pub(crate) fn set_bitrate(&self, cap: VideoBitrate) {
         let _ = self.commands.send(Command::Bitrate(cap));
     }
 }
 
-/// La tâche de l'écran s'est arrêtée.
+/// The screen task stopped.
 #[derive(Debug, Clone, Copy, thiserror::Error)]
-#[error("tâche de l'écran arrêtée")]
+#[error("screen task stopped")]
 struct ScreenClosed;
 
 fn closed<E>(_: E) -> ErrorCode {
     crate::net::internal(ScreenClosed)
 }
 
-/// Ce que la tâche partage avec le reste du vocal.
+/// What the task shares with the rest of voice.
 pub(crate) struct Setup {
-    /// Port UDP, pour l'envoi.
+    /// UDP port, for sending.
     pub(crate) socket: Arc<UdpSocket>,
-    /// Fournisseur cryptographique de DTLS-SRTP.
+    /// Cryptographic provider of DTLS-SRTP.
     pub(crate) crypto: Arc<CryptoProvider>,
-    /// Adresse du port UDP annoncée aux clients.
+    /// Address of the UDP port announced to clients.
     pub(crate) endpoint: Endpoint,
-    /// Plafond de débit d'un partage au démarrage.
+    /// Bitrate ceiling of a share at startup.
     pub(crate) cap: VideoBitrate,
-    /// Table de routage de la boucle de réception.
+    /// Routing table of the receive loop.
     pub(crate) routes: mpsc::UnboundedSender<RouteChange>,
 }
 
-/// Démarre la tâche ; elle s'arrête avec la boucle de réception (fin de
+/// Starts the task; it stops with the receive loop (end of
 /// `datagrams`).
 pub(crate) fn spawn(
     setup: Setup,

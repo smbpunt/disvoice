@@ -1,5 +1,5 @@
-//! Liste des sessions en ligne : logique pure, sans tâche ni réseau. Chaque
-//! diffusion est filtrée par destinataire selon sa portée.
+//! List of online sessions: pure logic, without task or network. Each
+//! broadcast is filtered per recipient according to its scope.
 
 use std::collections::HashMap;
 
@@ -14,27 +14,27 @@ use crate::config::MaxUsers;
 use crate::rights::{self, HistoryFloor, Viewer};
 use crate::server_info::Layout;
 
-/// File d'envoi d'une session.
+/// Send queue of a session.
 pub(crate) type Outbox = mpsc::Sender<ServerMessage>;
 
-/// Nombre maximal d'utilisateurs connectés atteint.
+/// Maximum number of connected users reached.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("serveur plein")]
+#[error("server full")]
 pub(crate) struct ServerFull;
 
-/// Utilisateur d'une session en ligne, avec ce qui décide de ce qu'il voit.
+/// User of an online session, with what decides what they see.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct OnlineSession {
-    /// Utilisateur tel qu'annoncé aux autres.
+    /// User as announced to the others.
     pub(crate) user: OnlineUser,
-    /// Plancher d'historique.
+    /// History floor.
     pub(crate) history_floor: HistoryFloor,
-    /// Canal réservé où un admin l'a déplacé (F110).
+    /// Reserved channel where an admin moved them (F110).
     pub(crate) guest: Option<ChannelId>,
 }
 
 impl OnlineSession {
-    /// Session sans invitation.
+    /// Session without invitation.
     pub(crate) fn new(user: OnlineUser, history_floor: HistoryFloor) -> Self {
         Self {
             user,
@@ -43,7 +43,7 @@ impl OnlineSession {
         }
     }
 
-    /// Ce que voit cette session.
+    /// What this session sees.
     pub(crate) fn viewer(&self) -> Viewer {
         Viewer {
             role: self.user.role,
@@ -53,21 +53,21 @@ impl OnlineSession {
     }
 }
 
-/// Invitation d'un membre dans un canal réservé (F110).
+/// Invitation of a member in a reserved channel (F110).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum GuestChange {
-    /// Invité dans ce canal, à la place d'une invitation précédente.
+    /// Invited in this channel, in place of a previous invitation.
     Enter(ChannelId),
-    /// Fin de l'invitation dans ce canal, s'il y est encore invité.
+    /// End of the invitation in this channel, if they are still invited.
     Leave(ChannelId),
 }
 
-/// Résultat d'une inscription.
+/// Result of a registration.
 #[derive(Debug)]
 pub(crate) struct Joined {
-    /// Numéro attribué à la session.
+    /// Number assigned to the session.
     pub(crate) serial: u64,
-    /// File de la session remplacée, pour la prévenir.
+    /// Queue of the replaced session, to warn it.
     pub(crate) replaced: Option<Outbox>,
 }
 
@@ -78,19 +78,19 @@ struct Entry {
     outbox: Outbox,
 }
 
-/// Sessions en ligne, une par identité.
+/// Online sessions, one per identity.
 #[derive(Debug)]
 pub(crate) struct Roster {
     next_serial: u64,
     entries: HashMap<UserId, Entry>,
     policies: Policies,
-    /// Dernière disposition reçue, pour renvoyer à un invité qui part la
-    /// disposition sans son canal.
+    /// Last layout received, to send a guest who leaves the
+    /// layout without their channel.
     layout: Layout,
 }
 
 impl Roster {
-    /// Liste vide, avec la disposition courante des canaux.
+    /// Empty list, with the current channel layout.
     pub(crate) fn new(layout: &Layout) -> Self {
         Self {
             next_serial: 1,
@@ -100,8 +100,8 @@ impl Roster {
         }
     }
 
-    /// Inscrit une session s'il y a moins de `max_users` sessions ; remplace
-    /// celle de la même identité, sans compter dans la limite.
+    /// Registers a session if there are fewer than `max_users` sessions; replaces
+    /// that of the same identity, without counting in the limit.
     pub(crate) fn join(
         &mut self,
         session: OnlineSession,
@@ -124,8 +124,8 @@ impl Roster {
         Ok(Joined { serial, replaced })
     }
 
-    /// Retire la session `serial` de cet utilisateur ; `false` si elle a
-    /// déjà été remplacée ou retirée.
+    /// Removes session `serial` of this user; `false` if it was
+    /// already replaced or removed.
     pub(crate) fn leave(&mut self, user_id: UserId, serial: u64) -> bool {
         let current = self
             .entries
@@ -137,7 +137,7 @@ impl Roster {
         current
     }
 
-    /// Change le rôle d'un utilisateur en ligne ; `false` s'il est hors ligne.
+    /// Changes the role of an online user; `false` if they are offline.
     pub(crate) fn set_role(&mut self, user_id: UserId, role: Role) -> bool {
         match self.entries.get_mut(&user_id) {
             Some(entry) => {
@@ -148,10 +148,10 @@ impl Roster {
         }
     }
 
-    /// Invite `user_id` dans un canal réservé, ou retire son invitation de
-    /// ce canal s'il y est encore invité (F110). L'invité qui perd son
-    /// canal reçoit la disposition sans lui (`layout_changed`), comme un
-    /// membre dont le canal devient réservé.
+    /// Invites `user_id` into a reserved channel, or removes their invitation from
+    /// this channel if they are still invited (F110). A guest who loses their
+    /// channel receives the layout without it (`layout_changed`), like a
+    /// member whose channel becomes reserved.
     pub(crate) fn set_guest(&mut self, user_id: UserId, change: GuestChange) {
         let Some(entry) = self.entries.get_mut(&user_id) else {
             return;
@@ -173,14 +173,14 @@ impl Roster {
         }
     }
 
-    /// Session en ligne de cet utilisateur.
+    /// Online session of this user.
     pub(crate) fn session_of(&self, user_id: UserId) -> Option<OnlineSession> {
         self.entries
             .get(&user_id)
             .map(|entry| entry.session.clone())
     }
 
-    /// Sessions en ligne, par identifiant croissant.
+    /// Online sessions, by ascending identifier.
     pub(crate) fn sessions(&self) -> Vec<OnlineSession> {
         let mut sessions: Vec<OnlineSession> = self
             .entries
@@ -191,7 +191,7 @@ impl Roster {
         sessions
     }
 
-    /// Utilisateurs en ligne, par identifiant croissant.
+    /// Online users, by ascending identifier.
     pub(crate) fn users(&self) -> Vec<OnlineUser> {
         self.sessions()
             .into_iter()
@@ -199,20 +199,20 @@ impl Roster {
             .collect()
     }
 
-    /// Envoie `message` à la seule session de `user_id`.
+    /// Sends `message` to the session of `user_id` alone.
     pub(crate) fn send_to(&mut self, user_id: UserId, message: ServerMessage) {
         deliver(&mut self.entries, |id, _| {
             (id == user_id).then(|| message.clone())
         });
     }
 
-    /// Prévient la session de `user_id` de sa déconnexion, la retire et
-    /// diffuse son départ ; `false` si l'utilisateur est hors ligne.
+    /// Warns the session of `user_id` of its disconnection, removes it and
+    /// broadcasts its departure; `false` if the user is offline.
     pub(crate) fn disconnect(&mut self, user_id: UserId, reason: DisconnectReason) -> bool {
         let Some(entry) = self.entries.remove(&user_id) else {
             return false;
         };
-        // La session peut déjà être fermée : elle part de toute façon.
+        // The session may already be closed: it leaves anyway.
         let _ = entry
             .outbox
             .try_send(ServerMessage::Disconnected { reason });
@@ -220,19 +220,19 @@ impl Roster {
         true
     }
 
-    /// Retire toutes les sessions ; leurs files se ferment.
+    /// Removes all sessions; their queues close.
     pub(crate) fn clear(&mut self) {
         self.entries.clear();
     }
 
-    /// Envoie `message` à toutes les sessions sauf `except`.
+    /// Sends `message` to all sessions except `except`.
     pub(crate) fn broadcast(&mut self, except: Option<UserId>, message: &ServerMessage) {
         deliver(&mut self.entries, |id, _| {
             (Some(id) != except).then(|| message.clone())
         });
     }
 
-    /// Envoie `message` aux seules sessions admises par `scope`.
+    /// Sends `message` to the sessions admitted by `scope` only.
     pub(crate) fn broadcast_to(&mut self, scope: Scope, message: &ServerMessage) {
         let policies = &self.policies;
         deliver(&mut self.entries, |user_id, session| {
@@ -242,8 +242,8 @@ impl Roster {
         });
     }
 
-    /// Envoie un message de chat créé ou modifié aux sessions qui peuvent
-    /// le lire, chacune avec sa variante du message cité (F213).
+    /// Sends a created or edited chat message to the sessions that can
+    /// read it, each with its quoted-message variant (F213).
     pub(crate) fn broadcast_chat(&mut self, event: ChatEvent, message: &ChatMessage) {
         let (channel, id) = (message.channel_id, message.id);
         let scope = Scope::Message { channel, id };
@@ -257,8 +257,8 @@ impl Roster {
         });
     }
 
-    /// Nouvelle disposition : chaque session reçoit `layout_changed` avec
-    /// les seuls canaux qu'elle voit. Une disposition périmée est ignorée.
+    /// New layout: each session receives `layout_changed` with
+    /// only the channels it sees. A stale layout is ignored.
     pub(crate) fn publish_layout(&mut self, layout: &Layout, revision: LayoutRevision) {
         if !self.policies.update(layout, revision) {
             return;
@@ -274,9 +274,9 @@ impl Roster {
     }
 }
 
-/// Envoie à chaque session le message que `message_for` lui destine. Une
-/// session dont la file est pleine ou fermée est retirée, et son départ
-/// diffusé à toutes les autres.
+/// Sends each session the message that `message_for` destines to it. A
+/// session whose queue is full or closed is removed, and its departure
+/// broadcast to all the others.
 fn deliver<F>(entries: &mut HashMap<UserId, Entry>, message_for: F)
 where
     F: Fn(UserId, &OnlineSession) -> Option<ServerMessage>,

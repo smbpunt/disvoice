@@ -1,12 +1,12 @@
-//! Traduction des messages du protocole en modifications de la disposition.
+//! Translation of protocol messages into layout changes.
 
 use disvoice_protocol::ClientMessage;
 
 use super::plan::LayoutEdit;
 
 impl LayoutEdit {
-    /// Modification portée par un message de disposition ; `None` pour tout
-    /// autre message.
+    /// Change carried by a layout message; `None` for any
+    /// other message.
     pub(crate) fn from_message(message: ClientMessage) -> Option<LayoutEdit> {
         let edit = match message {
             ClientMessage::CreateCategory { name } => LayoutEdit::CreateCategory { name },

@@ -1,8 +1,8 @@
-//! Suivi de T62 : coût des réactions dans une page d'historique. Le
-//! serveur lit les réactions par une requête SQLite par message de la
-//! page. Mesure : page des 50 derniers messages d'un canal dont chaque
-//! message porte 3 emojis, contre la même page d'un canal sans réaction,
-//! demandées à tour de rôle par les membres.
+//! T62 follow-up: cost of reactions in a history page. The
+//! server reads the reactions through one SQLite query per message of the
+//! page. Measure: page of the 50 latest messages of a channel where each
+//! message carries 3 emojis, against the same page of a channel without reactions,
+//! requested in turn by the members.
 
 use anyhow::{Result, bail};
 use disvoice_protocol::ChannelId;
@@ -10,13 +10,13 @@ use disvoice_protocol::ChannelId;
 use crate::clients::{self, Pool};
 use crate::measure::{ms, percentile, summary};
 
-/// Emojis posés sur chaque message (forme exacte de la table).
+/// Emojis placed on each message (exact shape of the table).
 const EMOJIS: [&str; 3] = ["👍", "🎉", "😀"];
-/// Pages demandées par canal et par passe.
+/// Pages requested per channel and per pass.
 const REQUESTS: usize = 200;
 
-/// `with` reçoit les réactions, `without` n'en a aucune ; tous deux en
-/// historique complet et lisibles par les membres.
+/// `with` receives the reactions, `without` has none; both with
+/// full history and readable by the members.
 pub(crate) async fn page_cost(
     authors: &mut Pool,
     members: &mut Pool,
@@ -27,7 +27,7 @@ pub(crate) async fn page_cost(
     println!("== Réactions dans une page d'historique (suivi de T62)");
     let (_, page) = clients::latest(authors.take().await, with).await?;
     if page.ids.len() != 50 {
-        bail!("page de {} messages au lieu de 50", page.ids.len());
+        bail!("page of {} messages instead of 50", page.ids.len());
     }
     for id in &page.ids {
         for emoji in EMOJIS {

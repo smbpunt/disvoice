@@ -1,9 +1,9 @@
-//! Session `screen` d'un participant, autour d'un `Link` str0m : H.264 (un
-//! seul type de charge et son RTX) et Opus. Le partageur y envoie sa vidéo
-//! et son son ; le spectateur y propose une piste vidéo et une piste audio
-//! en réception, dont le serveur change la source sans renégocier. Toutes
-//! les offres viennent du client ; une renégociation peut ajouter une piste
-//! ou en changer le sens (`MediaChanged`), et les pistes suivent.
+//! `screen` session of a participant, around a str0m `Link`: H.264 (a
+//! single payload type and its RTX) and Opus. The sharer sends their video
+//! and sound there; the viewer proposes a video track and an audio track
+//! in reception there, whose source the server changes without renegotiating. All
+//! offers come from the client; a renegotiation can add a track
+//! or change its direction (`MediaChanged`), and the tracks follow.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -23,45 +23,45 @@ use crate::voice::link::Link;
 use crate::voice::peer::MAX_FRAME_BYTES;
 use crate::voice::sdp::parse_offer;
 
-/// Ce que la session rend à la tâche de l'écran.
+/// What the session returns to the screen task.
 #[derive(Debug)]
 pub(crate) enum PeerEvent {
-    /// La session vient de devenir capable de recevoir l'image : établie
-    /// (ICE et DTLS) avec sa piste vidéo de réception, ou piste ajoutée
-    /// par une renégociation d'une session déjà établie.
+    /// The session just became able to receive the frame: established
+    /// (ICE and DTLS) with its receiving video track, or track added
+    /// by a renegotiation of an already established session.
     VideoReady,
-    /// La session vient de devenir capable de recevoir l'image du
-    /// partageur (établie ou rouverte, avec sa piste vidéo d'envoi).
+    /// The session just became able to receive the frame of the
+    /// sharer (established or reopened, with its sending video track).
     SharerReady,
-    /// Image reçue du partageur.
+    /// Frame received from the sharer.
     Video(MediaData),
-    /// Trame de son reçue du partageur, de taille et de cadence admises.
+    /// Sound frame received from the sharer, of allowed size and pace.
     Audio(MediaData),
-    /// Le spectateur demande une image clé (PLI ou FIR).
+    /// The viewer requests a key frame (PLI or FIR).
     KeyframeRequest,
 }
 
-/// Lignes `m=` négociées au plus : la session `screen` en accepte 4, et
-/// une renégociation n'en retire jamais.
+/// `m=` lines negotiated at most: the `screen` session accepts 4, and
+/// a renegotiation never removes any.
 const MAX_TRACKS: usize = 4;
 
-/// Une ligne `m=` négociée.
+/// A negotiated `m=` line.
 #[derive(Debug, Clone, Copy)]
 struct Line {
     mid: Mid,
     kind: MediaKind,
-    /// Sens courant, vu du serveur.
+    /// Current direction, seen from the server.
     direction: Direction,
 }
 
-/// Pistes négociées, dans l'ordre de leur ajout.
+/// Negotiated tracks, in the order they were added.
 #[derive(Debug, Default, Clone)]
 struct Tracks {
     lines: Vec<Line>,
 }
 
 impl Tracks {
-    /// Une piste est ajoutée (au-delà de `MAX_TRACKS`, ignorée).
+    /// A track is added (beyond `MAX_TRACKS`, ignored).
     fn added(&mut self, kind: MediaKind, direction: Direction, mid: Mid) {
         if self.lines.len() < MAX_TRACKS && self.lines.iter().all(|line| line.mid != mid) {
             self.lines.push(Line {
@@ -72,14 +72,14 @@ impl Tracks {
         }
     }
 
-    /// Une renégociation a changé le sens d'une piste.
+    /// A renegotiation changed the direction of a track.
     fn changed(&mut self, mid: Mid, direction: Direction) {
         if let Some(line) = self.lines.iter_mut().find(|line| line.mid == mid) {
             line.direction = direction;
         }
     }
 
-    /// Première piste de ce genre et de ce sens.
+    /// First track of this kind and this direction.
     fn find(&self, kind: MediaKind, direction: Direction) -> Option<Mid> {
         self.lines
             .iter()
@@ -87,29 +87,29 @@ impl Tracks {
             .map(|line| line.mid)
     }
 
-    /// Piste vidéo reçue du partageur.
+    /// Video track received from the sharer.
     fn video_in(&self) -> Option<Mid> {
         self.find(MediaKind::Video, Direction::RecvOnly)
     }
 
-    /// Piste audio reçue du partageur.
+    /// Audio track received from the sharer.
     fn audio_in(&self) -> Option<Mid> {
         self.find(MediaKind::Audio, Direction::RecvOnly)
     }
 
-    /// Piste vidéo envoyée au spectateur.
+    /// Video track sent to the viewer.
     fn video_out(&self) -> Option<Mid> {
         self.find(MediaKind::Video, Direction::SendOnly)
     }
 
-    /// Piste audio envoyée au spectateur.
+    /// Audio track sent to the viewer.
     fn audio_out(&self) -> Option<Mid> {
         self.find(MediaKind::Audio, Direction::SendOnly)
     }
 }
 
-/// Ce que la session peut faire de l'image, selon sa connexion et ses
-/// pistes : la recevoir (spectateur), l'envoyer (partageur).
+/// What the session can do with the frame, according to its connection and its
+/// tracks: receive it (viewer), send it (sharer).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Readiness {
     video_out: bool,
@@ -124,7 +124,7 @@ impl Readiness {
         }
     }
 
-    /// Rend les événements de ce qui vient de devenir possible.
+    /// Returns the events of what just became possible.
     fn push_changes(self, after: Self, events: &mut Vec<PeerEvent>) {
         if after.video_out && !self.video_out {
             events.push(PeerEvent::VideoReady);
@@ -135,29 +135,29 @@ impl Readiness {
     }
 }
 
-/// Une trame de son du partage est-elle à relayer ? D'une taille d'Opus
-/// valide, et dans la cadence de l'audio.
+/// Is a share sound frame to be relayed? Of a valid Opus size,
+/// and within the audio pace.
 fn admits_audio(length: usize) -> bool {
     length <= MAX_FRAME_BYTES
 }
 
-/// Session `screen` d'un participant.
+/// `screen` session of a participant.
 pub(crate) struct ScreenPeer {
     link: Link,
-    /// Session WebSocket qui l'a ouverte (place dans le vocal).
+    /// WebSocket session that opened it (seat in voice).
     serial: u64,
     tracks: Tracks,
     connected: bool,
-    /// Cadence du son du partage reçu.
+    /// Pace of the received share sound.
     audio: Throttle,
-    /// Empreinte DTLS de l'offre qui l'a ouverte : une offre d'une autre
-    /// empreinte vient d'une nouvelle session du client.
+    /// DTLS fingerprint of the offer that opened it: an offer with another
+    /// fingerprint comes from a new session of the client.
     remote_fingerprint: Option<String>,
 }
 
 impl ScreenPeer {
-    /// Ouvre la session sur l'offre du client ; rend la réponse.
-    /// `candidate` : adresse du port UDP vue par le client.
+    /// Opens the session on the offer of the client; returns the answer.
+    /// `candidate`: address of the UDP port seen by the client.
     pub(crate) fn open(
         crypto: &Arc<CryptoProvider>,
         candidate: SocketAddr,
@@ -185,8 +185,8 @@ impl ScreenPeer {
         Ok((peer, answer))
     }
 
-    /// Accepte une offre du client (initiale ou renégociation) ; rend la
-    /// réponse.
+    /// Accepts an offer of the client (initial or renegotiation); returns the
+    /// answer.
     pub(crate) fn accept_offer(&mut self, sdp: &str) -> Result<SessionDescription, ErrorCode> {
         let offer = parse_offer(MediaSession::Screen, sdp)?;
         let answer = self
@@ -198,52 +198,52 @@ impl ScreenPeer {
         SessionDescription::new(answer.to_sdp_string()).map_err(crate::net::internal)
     }
 
-    /// L'offre vient-elle d'une autre session du client (nouvelle empreinte
-    /// DTLS) ? Le client rouvre sa session après une perte que le serveur
-    /// n'a pas encore vue : l'ancienne est alors à remplacer, une
-    /// renégociation n'y suffirait pas.
+    /// Does the offer come from another session of the client (new DTLS
+    /// fingerprint)? The client reopens its session after a loss that the server
+    /// has not seen yet: the old one is then to be replaced, a
+    /// renegotiation would not suffice.
     pub(crate) fn is_from_another_session(&self, offer: &str) -> bool {
         dtls_fingerprint(offer) != self.remote_fingerprint.as_deref()
     }
 
-    /// Session WebSocket qui a ouvert la session.
+    /// WebSocket session that opened the session.
     pub(crate) fn serial(&self) -> u64 {
         self.serial
     }
 
-    /// Session str0m partagée avec la boucle de la tâche.
+    /// str0m session shared with the task loop.
     pub(crate) fn link(&mut self) -> &mut Link {
         &mut self.link
     }
 
-    /// Prochaine échéance de la session.
+    /// Next deadline of the session.
     pub(crate) fn deadline(&self) -> Instant {
         self.link.deadline()
     }
 
-    /// La session est-elle encore utilisable ?
+    /// Is the session still usable?
     pub(crate) fn is_alive(&self) -> bool {
         self.link.is_alive()
     }
 
-    /// Peut-elle recevoir de la vidéo ? (Une écriture avant la connexion
-    /// serait perdue.)
+    /// Can it receive video? (A write before the connection
+    /// would be lost.)
     pub(crate) fn receives_video(&self) -> bool {
         self.is_up() && self.tracks.video_out().is_some()
     }
 
-    /// Peut-elle recevoir du son ?
+    /// Can it receive sound?
     pub(crate) fn receives_audio(&self) -> bool {
         self.is_up() && self.tracks.audio_out().is_some()
     }
 
-    /// Établie et pas perdue.
+    /// Established and not lost.
     fn is_up(&self) -> bool {
         self.connected && self.is_alive()
     }
 
-    /// Vide les sorties de la session : envoie ses datagrammes et rend ses
-    /// événements, jusqu'à la prochaine échéance.
+    /// Drains the outputs of the session: sends its datagrams and returns its
+    /// events, until the next deadline.
     pub(crate) fn poll(&mut self, socket: &UdpSocket, events: &mut Vec<PeerEvent>) {
         let Self {
             link,
@@ -253,9 +253,9 @@ impl ScreenPeer {
             ..
         } = self;
         link.poll(socket, |event| match event {
-            // La session est vivante pendant `poll` : l'état ne dépend que
-            // de la connexion et des pistes. Les événements « prête »
-            // précèdent les trames qui suivent.
+            // The session is alive during `poll`: the state depends only
+            // on the connection and the tracks. The "ready" events
+            // precede the frames that follow.
             Event::Connected => {
                 let before = Readiness::of(*connected, tracks);
                 *connected = true;
@@ -284,18 +284,18 @@ impl ScreenPeer {
             Event::KeyframeRequest(request) if Some(request.mid) == tracks.video_out() => {
                 events.push(PeerEvent::KeyframeRequest);
             }
-            // Statistiques, trames sur une autre piste… : ignorées.
+            // Statistics, frames on another track…: ignored.
             _ => {}
         });
     }
 
-    /// Relaie une image d'un partage sur la piste vidéo de réception, sans
-    /// la copier (la charge utile est partagée).
+    /// Relays a frame of a share on the receiving video track, without
+    /// copying it (the payload is shared).
     pub(crate) fn write_video(&mut self, frame: &MediaData) {
         self.write(self.tracks.video_out(), frame);
     }
 
-    /// Relaie le son d'un partage sur la piste audio de réception.
+    /// Relays the sound of a share on the receiving audio track.
     pub(crate) fn write_audio(&mut self, frame: &MediaData) {
         self.write(self.tracks.audio_out(), frame);
     }
@@ -312,12 +312,12 @@ impl ScreenPeer {
         };
         let payload = Arc::clone(&frame.data);
         if let Err(error) = writer.write(pt, frame.network_time, frame.time, payload) {
-            tracing::debug!("relais vers la piste {mid} impossible : {error}");
+            tracing::debug!("relaying to track {mid} impossible: {error}");
         }
     }
 
-    /// Demande une image clé au partageur (PLI) ; `false` si sa session ne
-    /// le permet pas encore.
+    /// Requests a key frame from the sharer (PLI); `false` if their session does not
+    /// allow it yet.
     pub(crate) fn request_keyframe(&mut self) -> bool {
         let (true, Some(mid)) = (self.is_up(), self.tracks.video_in()) else {
             return false;
@@ -329,13 +329,13 @@ impl ScreenPeer {
         })
     }
 
-    /// Ferme la session.
+    /// Closes the session.
     pub(crate) fn close(&mut self) {
         self.link.close();
     }
 }
 
-/// Empreinte DTLS d'une offre SDP (ligne `a=fingerprint:`).
+/// DTLS fingerprint of an SDP offer (`a=fingerprint:` line).
 fn dtls_fingerprint(sdp: &str) -> Option<&str> {
     sdp.lines()
         .find_map(|line| line.trim_end().strip_prefix("a=fingerprint:"))

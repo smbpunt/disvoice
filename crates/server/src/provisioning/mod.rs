@@ -1,12 +1,12 @@
-//! Configuration complète du serveur (F83, F84, F87 à F89) : lire l'état
-//! en TOML, planifier un TOML sans rien modifier, l'appliquer en entier ou
-//! pas du tout.
+//! Complete server configuration (F83, F84, F87 to F89): read the state
+//! as TOML, plan a TOML without modifying anything, apply it entirely or
+//! not at all.
 //!
-//! Le moteur est `crate::config` (analyse, différence, plan, révision) ; ce
-//! module le relie à la base (`state`, `apply`, `backup`) et aux sessions
-//! (`effects`). Deux portes d'entrée : les requêtes du protocole
-//! (`requests`, autorisées par `Action::ManageConfig`) et le fichier miroir
-//! (`apply_changes`, changements déjà calculés).
+//! The engine is `crate::config` (parsing, difference, plan, revision); this
+//! module links it to the database (`state`, `apply`, `backup`) and to the sessions
+//! (`effects`). Two entry doors: the protocol requests
+//! (`requests`, authorized by `Action::ManageConfig`) and the mirror file
+//! (`apply_changes`, changes already computed).
 
 mod apply;
 mod backup;
@@ -42,18 +42,18 @@ use backup::{BackupError, back_up};
 use describe::describe;
 use state::ChannelCounts;
 
-/// Dossier des sauvegardes, dans le dossier de données.
+/// Folder of the backups, in the data folder.
 pub(crate) const BACKUP_DIR: &str = "backups";
 
-/// Révision telle qu'elle circule dans le protocole.
+/// Revision as it travels in the protocol.
 type WireRevision = disvoice_protocol::ConfigRevision;
 
-/// TOML refusé : sa ligne si elle est connue, et la raison en clair (F82).
+/// Refused TOML: its line if known, and the plain reason (F82).
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub(crate) struct InvalidConfig {
-    /// Ligne en cause.
+    /// Line concerned.
     pub(crate) line: Option<u32>,
-    /// Raison en clair.
+    /// Reason in plain language.
     pub(crate) message: String,
 }
 
@@ -66,36 +66,36 @@ impl std::fmt::Display for InvalidConfig {
     }
 }
 
-/// Refus ou échec d'une configuration.
+/// Refusal or failure of a configuration.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum ProvisioningError {
-    /// TOML refusé, avec sa ligne si elle est connue.
-    #[error("configuration invalide : {message}")]
+    /// TOML refused, with its line if known.
+    #[error("invalid configuration: {message}")]
     Invalid {
-        /// Ligne en cause.
+        /// Line concerned.
         line: Option<u32>,
-        /// Raison en clair.
+        /// Reason in plain language.
         message: String,
     },
-    /// L'état a changé depuis la révision de base ; voici la courante.
-    #[error("révision périmée, révision courante {0}")]
+    /// The state changed since the base revision; here is the current one.
+    #[error("stale revision, current revision {0}")]
     Conflict(ConfigRevision),
-    /// Le plan supprime quelque chose et les suppressions sont refusées.
-    #[error("suppressions refusées")]
+    /// The plan deletes something and deletions are refused.
+    #[error("deletions refused")]
     DeletionsNotAllowed,
-    /// La configuration courante ne tient pas dans un `ConfigText`.
-    #[error("configuration trop grande")]
+    /// The current configuration does not fit in a `ConfigText`.
+    #[error("configuration too large")]
     TooLarge,
-    /// Un résumé de changement sort des bornes du protocole.
-    #[error("résumé de changement invalide : {0}")]
+    /// A change summary goes out of the protocol bounds.
+    #[error("invalid change summary: {0}")]
     Summary(#[from] ValidationError),
-    /// Échec pendant l'application, transaction annulée.
+    /// Failure during the application, transaction cancelled.
     #[error(transparent)]
     Apply(#[from] ApplyError),
-    /// Sauvegarde impossible, rien n'est appliqué.
+    /// Backup impossible, nothing is applied.
     #[error(transparent)]
     Backup(#[from] BackupError),
-    /// Erreur de stockage.
+    /// Storage error.
     #[error(transparent)]
     Store(#[from] StoreError),
 }
@@ -125,49 +125,49 @@ impl From<ProvisioningError> for ErrorCode {
     }
 }
 
-/// Un TOML planifié sur l'état courant.
+/// A TOML planned on the current state.
 #[derive(Debug)]
 pub(crate) struct Planned {
-    /// Révision de l'état sur lequel porte le plan.
+    /// Revision of the state the plan is about.
     pub(crate) revision: ConfigRevision,
-    /// Document voulu.
+    /// Wanted document.
     pub(crate) target: ConfigDocument,
-    /// Changements validés.
+    /// Validated changes.
     pub(crate) plan: Plan,
-    /// Changements tels qu'envoyés au client.
+    /// Changes as sent to the client.
     pub(crate) changes: Vec<ConfigChange>,
 }
 
-/// Une demande d'application.
+/// An application request.
 #[derive(Debug, Clone)]
 pub(crate) struct ApplyRequest {
-    /// TOML voulu.
+    /// Wanted TOML.
     pub(crate) text: String,
-    /// Révision sur laquelle le TOML a été écrit.
+    /// Revision on which the TOML was written.
     pub(crate) base: WireRevision,
-    /// Suppressions acceptées ou non (F89).
+    /// Deletions accepted or not (F89).
     pub(crate) deletions: DeletionPolicy,
-    /// Date et auteur.
+    /// Date and author.
     pub(crate) stamp: Stamp,
-    /// Dossier des sauvegardes.
+    /// Folder of the backups.
     pub(crate) backup_dir: PathBuf,
 }
 
-/// Résultat d'une application réussie.
+/// Result of a successful application.
 #[derive(Debug)]
 pub(crate) struct Outcome {
-    /// Nouvelle révision.
+    /// New revision.
     pub(crate) revision: ConfigRevision,
-    /// Changements appliqués.
+    /// Applied changes.
     pub(crate) changes: Vec<ConfigChange>,
-    /// Ce qu'il faut annoncer aux sessions.
+    /// What must be announced to the sessions.
     pub(crate) effects: Effects,
-    /// Texte du plan, pour les logs.
+    /// Text of the plan, for the logs.
     pub(crate) summary: String,
 }
 
-/// Configuration courante, en TOML commenté, et sa révision. Sans les
-/// commentaires si le fichier commenté dépasse la taille d'un `ConfigText`.
+/// Current configuration, as commented TOML, and its revision. Without the
+/// comments if the commented file exceeds the size of a `ConfigText`.
 pub(crate) fn current_config<S: ConfigStateStore>(
     store: &S,
     network: &NetworkConfig,
@@ -179,13 +179,13 @@ pub(crate) fn current_config<S: ConfigStateStore>(
     Ok((text, ConfigRevision::of(&document)))
 }
 
-/// Analyse un TOML ; l'erreur porte sa ligne (F82).
+/// Parses a TOML; the error carries its line (F82).
 pub(crate) fn parse_text(text: &str) -> Result<ConfigDocument, InvalidConfig> {
     Ok(parse(text)?)
 }
 
-/// Planifie `target`, lu dans `text`, sur `current`, sans rien modifier ;
-/// un refus est situé dans le texte quand il vise un élément.
+/// Plans `target`, read from `text`, on `current`, without modifying anything;
+/// a refusal is located in the text when it targets an element.
 pub(crate) fn plan_for(
     current: &ConfigDocument,
     target: &ConfigDocument,
@@ -195,8 +195,8 @@ pub(crate) fn plan_for(
     Plan::new(current, target, counts).map_err(|error| refused_plan(text, error))
 }
 
-/// Plan qui mène l'état courant à `text`, sans rien modifier. Refusé si
-/// l'état a changé depuis `base` ou si le TOML touche à `[network]`.
+/// Plan leading the current state to `text`, without modifying anything. Refused if
+/// the state changed since `base` or if the TOML touches `[network]`.
 pub(crate) fn plan_text<S: ConfigStateStore>(
     store: &S,
     network: &NetworkConfig,
@@ -232,9 +232,9 @@ pub(crate) fn plan_text<S: ConfigStateStore>(
 const NETWORK_READ_ONLY: &str = "la section [network] ne se change pas par le protocole : la \
      modifier dans le fichier du serveur, elle sera lue au prochain redémarrage";
 
-/// Planifie puis applique `request` en une transaction, après une
-/// sauvegarde s'il y a des suppressions. La révision est vérifiée avant
-/// toute écriture ; rien n'est écrit si quoi que ce soit échoue.
+/// Plans then applies `request` in one transaction, after a
+/// backup if there are deletions. The revision is checked before
+/// any write; nothing is written if anything fails.
 pub(crate) fn apply_text<S>(
     store: &mut S,
     network: &NetworkConfig,
@@ -266,20 +266,20 @@ where
     })
 }
 
-/// Changements du fichier miroir appliqués : texte du plan et effets.
+/// Mirror file changes applied: plan text and effects.
 #[derive(Debug)]
 pub(crate) struct FileApplied {
-    /// Texte du plan, pour les logs.
+    /// Text of the plan, for the logs.
     pub(crate) summary: String,
-    /// Ce qu'il faut annoncer aux sessions.
+    /// What must be announced to the sessions.
     pub(crate) effects: Effects,
 }
 
-/// Applique à l'état courant des changements déjà calculés : ceux du
-/// fichier miroir depuis sa dernière version synchronisée (F81). L'état est
-/// lu avec le réseau du fichier, qui ne change donc jamais ici (F79). Ce
-/// que les clients ont changé entre-temps reste ; un changement qui vise un
-/// élément disparu est refusé en entier.
+/// Applies to the current state already computed changes: those of the
+/// mirror file since its last synchronized version (F81). The state is
+/// read with the network of the file, which therefore never changes here (F79). What
+/// the clients changed in the meantime stays; a change that targets a
+/// vanished element is refused entirely.
 pub(crate) fn apply_changes<S>(
     store: &mut S,
     network: &NetworkConfig,
@@ -298,8 +298,8 @@ where
     })
 }
 
-/// Plan des changements du fichier rebasés sur l'état courant, et l'état
-/// visé.
+/// Plan of the file changes rebased on the current state, and the
+/// targeted state.
 fn plan_changes<S: ConfigStateStore>(
     store: &S,
     network: &NetworkConfig,
@@ -312,7 +312,7 @@ fn plan_changes<S: ConfigStateStore>(
     Ok((plan, target))
 }
 
-/// Sauvegarde s'il y a perte de données, puis application en une
+/// Backs up if there is data loss, then applies in one
 /// transaction.
 fn execute<S>(
     store: &mut S,
@@ -327,16 +327,16 @@ where
     if plan.changes().is_empty() {
         return Ok(Effects::default());
     }
-    // Deux notions voulues : toute suppression (admin, bannissement compris)
-    // demande l'accord par le protocole (F89) ; seule une perte de données
-    // (canal, catégorie) justifie une sauvegarde (F84, décision T9).
+    // Two intended notions: any deletion (admin, ban included)
+    // requires agreement through the protocol (F89); only data loss
+    // (channel, category) justifies a backup (F84, decision T9).
     if plan.has_deletions() {
         back_up(store, backup_dir, stamp.now)?;
     }
     Ok(store.atomically(|store| apply::apply(store, plan, target, stamp))?)
 }
 
-/// Changements du fichier inapplicables à l'état courant.
+/// File changes not applicable to the current state.
 fn conflict(error: impl std::fmt::Display) -> ProvisioningError {
     ProvisioningError::Invalid {
         line: None,
@@ -344,7 +344,7 @@ fn conflict(error: impl std::fmt::Display) -> ProvisioningError {
     }
 }
 
-/// Erreur d'analyse : ligne, raison et colonne.
+/// Parsing error: line, reason and column.
 impl From<ParseError> for InvalidConfig {
     fn from(error: ParseError) -> Self {
         InvalidConfig {
@@ -354,7 +354,7 @@ impl From<ParseError> for InvalidConfig {
     }
 }
 
-/// Plan refusé, situé dans le texte quand il vise un élément.
+/// Plan refused, located in the text when it targets an element.
 fn refused_plan(text: &str, error: PlanError) -> InvalidConfig {
     let element = match &error {
         PlanError::UnknownChannelId(id) | PlanError::ChannelTypeChanged(id) => {

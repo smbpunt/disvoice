@@ -1,6 +1,6 @@
-//! Démarrage avec un fichier miroir, contre un vrai serveur : les quatre
-//! cas (base vide ou non, fichier absent, V1 ou version 2) et le mot de
-//! passe initial, lu seulement sur une base vide (F50, F52, F78).
+//! Startup with a mirror file, against a real server: the four
+//! cases (empty database or not, file absent, V1 or version 2) and the initial
+//! password, read only on an empty database (F50, F52, F78).
 
 mod common;
 mod mirror_common;
@@ -13,30 +13,30 @@ use disvoice_server::{DEFAULT_CONFIG, StartError};
 use mirror_common::{Paths, channel_block, mirror_file, start_mirrored, try_start};
 
 fn free_port() -> u16 {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("port libre");
-    listener.local_addr().expect("adresse").port()
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("free port");
+    listener.local_addr().expect("address").port()
 }
 
-/// Base vide, fichier absent : le fichier par défaut est écrit, la base
-/// créée d'après lui, et les identifiants écrits dans le fichier.
+/// Empty database, file absent: the default file is written, the database
+/// created from it, and the identifiers written into the file.
 #[tokio::test]
 async fn empty_base_without_file_writes_the_default_file() {
     let paths = Paths::new();
-    // Le fichier par défaut écoute sur les ports 7443 et 7444 : s'ils sont
-    // pris sur cette machine, seul le démarrage échoue, après l'écriture.
+    // The default file listens on ports 7443 and 7444: if they are
+    // taken on this machine, only the startup fails, after the write.
     match try_start(&paths, None).await {
         Ok(server) => server.shutdown().await,
         Err(StartError::Io(error)) if error.kind() == std::io::ErrorKind::AddrInUse => {}
-        Err(error) => panic!("démarrage : {error}"),
+        Err(error) => panic!("startup: {error}"),
     }
     let text = paths.read();
     assert!(text.starts_with(&DEFAULT_CONFIG[..200]), "{text}");
-    assert!(text.contains("id = 4"), "identifiants écrits :\n{text}");
+    assert!(text.contains("id = 4"), "identifiers written:\n{text}");
 }
 
-/// Base vide, fichier version 2 : la base est créée depuis le fichier, le
-/// mot de passe vient de `DISVOICE_INITIAL_PASSWORD` ; au redémarrage, un
-/// autre mot de passe initial est ignoré.
+/// Empty database, version 2 file: the database is created from the file, the
+/// password comes from `DISVOICE_INITIAL_PASSWORD`; at restart, another
+/// initial password is ignored.
 #[tokio::test]
 async fn empty_base_is_created_from_the_file_with_the_initial_password() {
     let (paths, admin) = (Paths::new(), Client::new());
@@ -90,8 +90,8 @@ async fn empty_base_is_created_from_the_file_with_the_initial_password() {
     restarted.shutdown().await;
 }
 
-/// Base existante, fichier absent : il est écrit depuis la base, entièrement
-/// commenté.
+/// Existing database, file absent: it is written from the database, fully
+/// commented.
 #[tokio::test]
 async fn missing_file_is_written_from_the_base() {
     let (paths, admin) = (Paths::new(), Client::new());
@@ -108,13 +108,13 @@ async fn missing_file_is_written_from_the_base() {
     assert!(text.contains(&admin.identity.public_key().to_hex()));
     assert!(
         text.contains("format version 2"),
-        "en-tête commenté :\n{text}"
+        "commented header:\n{text}"
     );
     server.shutdown().await;
 }
 
-/// Base existante, fichier V1 : mis de côté en `disvoice.toml.v1`, miroir
-/// neuf écrit depuis la base, avec le réseau et les admins du V1.
+/// Existing database, V1 file: set aside as `disvoice.toml.v1`, new mirror
+/// written from the database, with the network and admins of the V1.
 #[tokio::test]
 async fn legacy_file_on_an_existing_base_is_replaced() {
     let (paths, admin, newcomer) = (Paths::new(), Client::new(), Client::new());
@@ -133,14 +133,14 @@ async fn legacy_file_on_an_existing_base_is_replaced() {
     );
     paths.write(&legacy);
     let server = start_mirrored(&paths).await;
-    assert_eq!(server.local_addr().port(), port, "réseau du V1 gardé");
+    assert_eq!(server.local_addr().port(), port, "V1 network kept");
     let aside = std::fs::read_to_string(paths.file.with_file_name("disvoice.toml.v1")).unwrap();
     assert_eq!(aside, legacy);
     let text = paths.read();
     assert!(text.contains("config_version = 2"), "{text}");
     assert!(
         text.contains("name = \"accueil\""),
-        "la base fait foi :\n{text}"
+        "the database is authoritative:\n{text}"
     );
     assert!(!text.contains("name = \"autre\""), "{text}");
     assert!(
@@ -151,16 +151,12 @@ async fn legacy_file_on_an_existing_base_is_replaced() {
         .connect(server.local_addr(), "nouveau", None)
         .await
         .unwrap();
-    assert_eq!(
-        connection.welcome().role,
-        Role::Admin,
-        "admins du V1 gardés"
-    );
+    assert_eq!(connection.welcome().role, Role::Admin, "V1 admins kept");
     drop(connection);
     server.shutdown().await;
 }
 
-/// Base vide, fichier V1 : démarrage refusé avec un message clair, fichier
+/// Empty database, V1 file: startup refused with a clear message, file
 /// intact.
 #[tokio::test]
 async fn legacy_file_on_an_empty_base_is_refused() {
@@ -173,8 +169,8 @@ async fn legacy_file_on_an_empty_base_is_refused() {
     assert_eq!(paths.read(), legacy);
 }
 
-/// Base existante, fichier invalide : le serveur démarre sur la dernière
-/// version synchronisée, sans toucher au fichier.
+/// Existing database, invalid file: the server starts on the last
+/// synchronized version, without touching the file.
 #[tokio::test]
 async fn invalid_file_on_an_existing_base_is_kept() {
     let (paths, admin) = (Paths::new(), Client::new());

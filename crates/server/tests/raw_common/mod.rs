@@ -1,6 +1,6 @@
-//! Client WebSocket brut des tests : il envoie des trames que `client-core`
-//! n'enverrait jamais (version périmée, signature fausse, JSON illisible),
-//! pour vérifier les refus du serveur pendant et après la poignée de main.
+//! Raw WebSocket client of the tests: it sends frames that `client-core`
+//! would never send (outdated version, wrong signature, unreadable JSON),
+//! to verify the server refusals during and after the handshake.
 
 #![allow(dead_code)]
 
@@ -24,44 +24,44 @@ use tokio_rustls::client::TlsStream;
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message;
 
-/// Délai maximal d'attente d'une trame.
+/// Maximum wait time for a frame.
 const RECEIVE_TIMEOUT: Duration = Duration::from_secs(15);
 
-/// Ce que le serveur a envoyé, ou la fin de la connexion.
+/// What the server sent, or the end of the connection.
 #[derive(Debug)]
 pub enum Received {
     Message(Box<ServerMessage>),
     Closed,
 }
 
-/// Connexion brute, après `hello`.
+/// Raw connection, after `hello`.
 pub struct Raw {
     ws: WebSocketStream<TlsStream<TcpStream>>,
     pub challenge: Challenge,
 }
 
 impl Raw {
-    /// Ouvre TCP, TLS (certificat accepté sans épinglage : seul le serveur
-    /// de test répond) et WebSocket, puis lit `hello`.
+    /// Opens TCP, TLS (certificate accepted without pinning: only the test
+    /// server answers) and WebSocket, then reads `hello`.
     pub async fn open(server: SocketAddr) -> Self {
-        let tcp = TcpStream::connect(server).await.expect("connexion TCP");
+        let tcp = TcpStream::connect(server).await.expect("TCP connection");
         let provider = rustls::crypto::ring::default_provider();
         let verifier = AnyCertificate(provider.signature_verification_algorithms);
         let config = rustls::ClientConfig::builder_with_provider(Arc::new(provider))
             .with_safe_default_protocol_versions()
-            .expect("versions TLS")
+            .expect("TLS versions")
             .dangerous()
             .with_custom_certificate_verifier(Arc::new(verifier))
             .with_no_client_auth();
-        let name = ServerName::try_from(server.ip().to_string()).expect("nom TLS");
+        let name = ServerName::try_from(server.ip().to_string()).expect("TLS name");
         let tls = TlsConnector::from(Arc::new(config))
             .connect(name, tcp)
             .await
-            .expect("poignée de main TLS");
+            .expect("TLS handshake");
         let url = format!("wss://{server}/");
         let (ws, _) = tokio_tungstenite::client_async(url, tls)
             .await
-            .expect("ouverture du WebSocket");
+            .expect("WebSocket opening");
         let mut raw = Self {
             ws,
             challenge: Challenge::from_bytes([0; 32]),
@@ -69,36 +69,36 @@ impl Raw {
         match raw.receive().await {
             Received::Message(message) => match *message {
                 ServerMessage::Hello { challenge, .. } => raw.challenge = challenge,
-                other => panic!("hello attendu, reçu {other:?}"),
+                other => panic!("hello expected, got {other:?}"),
             },
-            Received::Closed => panic!("hello attendu, connexion fermée"),
+            Received::Closed => panic!("hello expected, connection closed"),
         }
         raw
     }
 
-    /// Envoie une requête numérotée.
+    /// Sends a numbered request.
     pub async fn send(&mut self, request_id: u32, message: ClientMessage) {
         let frame = ClientFrame {
             request_id: RequestId(request_id),
             message,
         };
-        let text = serde_json::to_string(&frame).expect("trame sérialisée");
+        let text = serde_json::to_string(&frame).expect("frame serialized");
         self.send_raw(Message::text(text)).await;
     }
 
-    /// Envoie une trame telle quelle.
+    /// Sends a frame as is.
     pub async fn send_raw(&mut self, message: Message) {
-        self.ws.send(message).await.expect("envoi de la trame");
+        self.ws.send(message).await.expect("frame sending");
     }
 
-    /// `auth` signé par `identity`, avec la version de protocole donnée.
+    /// `auth` signed by `identity`, with the given protocol version.
     pub async fn auth(&mut self, identity: &Identity, nickname: &str, protocol_version: u32) {
         let signature = identity.sign_challenge(&self.challenge);
         self.auth_signed(identity, nickname, protocol_version, signature)
             .await;
     }
 
-    /// `auth` avec une signature quelconque.
+    /// `auth` with any signature.
     pub async fn auth_signed(
         &mut self,
         identity: &Identity,
@@ -109,23 +109,23 @@ impl Raw {
         let message = ClientMessage::Auth {
             protocol_version,
             public_key: identity.public_key(),
-            nickname: Nickname::new(nickname).expect("pseudo valide"),
+            nickname: Nickname::new(nickname).expect("valid nickname"),
             password: None,
             signature,
         };
         self.send(1, message).await;
     }
 
-    /// Authentifie `identity` et attend `welcome`.
+    /// Authenticates `identity` and waits for `welcome`.
     pub async fn log_in(&mut self, identity: &Identity, nickname: &str) {
         self.auth(identity, nickname, PROTOCOL_VERSION).await;
         match self.receive().await {
             Received::Message(message) if matches!(*message, ServerMessage::Welcome { .. }) => {}
-            other => panic!("welcome attendu, reçu {other:?}"),
+            other => panic!("welcome expected, got {other:?}"),
         }
     }
 
-    /// Prochain message du serveur (les trames de contrôle sont ignorées).
+    /// Next message of the server (control frames are ignored).
     pub async fn receive(&mut self) -> Received {
         let waiting = async {
             loop {
@@ -133,7 +133,7 @@ impl Raw {
                     None | Some(Err(_)) => return Received::Closed,
                     Some(Ok(Message::Close(_))) => return Received::Closed,
                     Some(Ok(Message::Text(text))) => {
-                        let message = serde_json::from_str(text.as_str()).expect("trame serveur");
+                        let message = serde_json::from_str(text.as_str()).expect("server frame");
                         return Received::Message(Box::new(message));
                     }
                     Some(Ok(_)) => {}
@@ -142,10 +142,10 @@ impl Raw {
         };
         tokio::time::timeout(RECEIVE_TIMEOUT, waiting)
             .await
-            .expect("trame attendue dans le délai")
+            .expect("frame expected within the delay")
     }
 
-    /// Attend l'erreur du serveur, en ignorant les diffusions.
+    /// Waits for the server error, ignoring broadcasts.
     pub async fn error(&mut self) -> ServerMessage {
         loop {
             match self.receive().await {
@@ -153,14 +153,14 @@ impl Raw {
                     return *message;
                 }
                 Received::Message(_) => {}
-                Received::Closed => panic!("erreur attendue, connexion fermée"),
+                Received::Closed => panic!("error expected, connection closed"),
             }
         }
     }
 }
 
-/// Accepte tout certificat ; les signatures de la poignée de main restent
-/// vérifiées.
+/// Accepts any certificate; the handshake signatures stay
+/// verified.
 #[derive(Debug)]
 struct AnyCertificate(WebPkiSupportedAlgorithms);
 

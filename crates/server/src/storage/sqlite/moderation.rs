@@ -1,4 +1,4 @@
-//! Clés admins, bannissements et réglages modifiés par les admins.
+//! Admin keys, bans and settings modified by admins.
 
 use disvoice_protocol::{
     BanExpiry, Bitrate, PublicKey, ServerMute, ServerName, Timestamp, UserId, VideoBitrate,

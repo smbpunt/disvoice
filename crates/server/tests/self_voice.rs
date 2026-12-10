@@ -1,6 +1,6 @@
-//! État micro/casque choisi par chacun (F140) sur un vrai serveur : connu
-//! dès l'arrivée, suivi en direct, oublié à la sortie, refusé hors du
-//! vocal, filtré comme les présences et repris par `view_refreshed`.
+//! Mic/headset state chosen by each one (F140) on a real server: known
+//! from arrival, followed live, forgotten at leaving, refused outside
+//! voice, filtered like presences and resumed by `view_refreshed`.
 
 mod common;
 mod voice_common;
@@ -26,9 +26,9 @@ fn is_self_voice(message: &ServerMessage) -> bool {
     matches!(message, ServerMessage::SelfVoiceChanged { .. })
 }
 
-/// `join_voice` porte l'état, diffusé dans `voice_joined` et l'instantané ;
-/// `set_self_voice` le change (`self_voice_changed`), un état inchangé
-/// n'annonce rien ; sorti du vocal, l'état est oublié.
+/// `join_voice` carries the state, broadcast in `voice_joined` and the snapshot;
+/// `set_self_voice` changes it (`self_voice_changed`), an unchanged state
+/// announces nothing; out of voice, the state is forgotten.
 #[tokio::test]
 async fn self_voice_is_known_on_arrival_and_followed_live() {
     let server = start().await;
@@ -68,7 +68,7 @@ async fn self_voice_is_known_on_arrival_and_followed_live() {
                 channel_id: lobby,
                 state,
             },
-            "le second « deafened » n'est pas annoncé"
+            "the second `deafened` is not announced"
         );
     }
 
@@ -92,8 +92,8 @@ async fn self_voice_is_known_on_arrival_and_followed_live() {
     );
 }
 
-/// `set_self_voice` hors du vocal : `invalid_state`, avant d'y entrer
-/// comme après en être sorti.
+/// `set_self_voice` outside voice: `invalid_state`, before entering
+/// as after leaving.
 #[tokio::test]
 async fn set_self_voice_outside_voice_is_refused() {
     let server = start().await;
@@ -109,8 +109,8 @@ async fn set_self_voice_outside_voice_is_refused() {
     assert_eq!(alice.request(set(SelfVoice::Deafened)).await, refused);
 }
 
-/// L'état d'un canal réservé ne parvient pas à un membre ; promu, celui-ci
-/// le reçoit dans `view_refreshed`.
+/// The state of a reserved channel does not reach a member; promoted, they
+/// receive it in `view_refreshed`.
 #[tokio::test]
 async fn self_voice_follows_channel_visibility() {
     let chief_client = Client::new();
@@ -130,7 +130,7 @@ async fn self_voice_follows_channel_visibility() {
         .await
         .unwrap();
     chief.request(set(SelfVoice::Deafened)).await.unwrap();
-    // Témoin : le premier état reçu par bob vient du salon public.
+    // Witness: the first state received by bob comes from the public lounge.
     chief.request(join(lobby, SelfVoice::Open)).await.unwrap();
     chief.request(set(SelfVoice::Muted)).await.unwrap();
     let first = bob.expect(is_self_voice).await;
@@ -153,13 +153,13 @@ async fn self_voice_follows_channel_visibility() {
         .expect(|message| matches!(message, ServerMessage::ViewRefreshed { .. }))
         .await;
     let ServerMessage::ViewRefreshed { server: view } = refreshed else {
-        unreachable!("filtré par expect")
+        unreachable!("filtered by expect")
     };
     let seat = view
         .voice_states
         .iter()
         .find(|state| state.user_id == chief.user_id)
-        .expect("présence du chef dans le canal réservé");
+        .expect("presence of the chief in the reserved channel");
     assert_eq!(
         (seat.channel_id, seat.self_voice),
         (reserved, SelfVoice::Deafened)

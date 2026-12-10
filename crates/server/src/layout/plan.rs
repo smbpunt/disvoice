@@ -1,7 +1,7 @@
-//! Règles de la disposition (F10, F11, F13, F26), en logique pure : à partir
-//! de la disposition courante et d'une modification demandée, calcule les
-//! écritures à faire. Les positions restent contiguës (0, 1, 2…) dans chaque
-//! fratrie.
+//! Layout rules (F10, F11, F13, F26), in pure logic: from
+//! the current layout and a requested change, computes the
+//! writes to do. Positions stay contiguous (0, 1, 2…) in each
+//! sibling group.
 
 use disvoice_protocol::{
     Bitrate, CategoryId, CategoryInfo, CategoryName, ChannelAudience, ChannelFormatting, ChannelId,
@@ -15,77 +15,77 @@ mod kind;
 
 use kind::{new_channel_kind, with_bitrate, with_share};
 
-/// Modification de la disposition demandée par un admin.
+/// Layout change requested by an admin.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum LayoutEdit {
-    /// Nouvelle catégorie en dernière position.
+    /// New category in last position.
     CreateCategory { name: CategoryName },
-    /// Nouveau nom de catégorie.
+    /// New category name.
     RenameCategory {
         category_id: CategoryId,
         name: CategoryName,
     },
-    /// Nouvelle position de catégorie, bornée au nombre de catégories.
+    /// New category position, bounded to the number of categories.
     MoveCategory {
         category_id: CategoryId,
         position: Position,
     },
-    /// Suppression d'une catégorie ; ses canaux passent hors catégorie.
+    /// Deletion of a category; its channels go outside any category.
     DeleteCategory { category_id: CategoryId },
-    /// Nouveau canal en dernière position de sa catégorie.
+    /// New channel in last position of its category.
     CreateChannel {
         category_id: Option<CategoryId>,
         name: ChannelName,
         channel_type: ChannelType,
     },
-    /// Nouveau nom de canal.
+    /// New channel name.
     RenameChannel {
         channel_id: ChannelId,
         name: ChannelName,
     },
-    /// Déplacement d'un canal, éventuellement vers une autre catégorie.
+    /// Move of a channel, possibly to another category.
     MoveChannel {
         channel_id: ChannelId,
         category_id: Option<CategoryId>,
         position: Position,
     },
-    /// Suppression d'un canal (et de son historique).
+    /// Deletion of a channel (and of its history).
     DeleteChannel { channel_id: ChannelId },
-    /// Nouveau débit d'un canal vocal.
+    /// New bitrate of a voice channel.
     SetChannelBitrate {
         channel_id: ChannelId,
         bitrate: Bitrate,
     },
-    /// Nouvel historique d'un canal (F53, F57).
+    /// New history of a channel (F53, F57).
     SetChannelHistory {
         channel_id: ChannelId,
         history: HistoryMode,
     },
-    /// Nouvel accès d'un canal (F73).
+    /// New access of a channel (F73).
     SetChannelAudience {
         channel_id: ChannelId,
         audience: ChannelAudience,
     },
-    /// Nouveau droit de partager d'un canal vocal (F119).
+    /// New sharing right of a voice channel (F119).
     SetChannelShare {
         channel_id: ChannelId,
         share: SharePolicy,
     },
-    /// Nouvelle mise en forme du chat d'un canal (F199).
+    /// New chat formatting of a channel (F199).
     SetChannelFormatting {
         channel_id: ChannelId,
         formatting: ChannelFormatting,
     },
 }
 
-/// Modification refusée.
+/// Refused change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum LayoutError {
-    /// Canal ou catégorie inconnu.
-    #[error("canal ou catégorie introuvable")]
+    /// Unknown channel or category.
+    #[error("channel or category not found")]
     NotFound,
-    /// Débit ou droit de partager demandé pour un canal texte.
-    #[error("le canal n'est pas vocal")]
+    /// Bitrate or sharing right requested for a text channel.
+    #[error("the channel is not a voice channel")]
     NotVoice,
 }
 
@@ -98,32 +98,32 @@ impl From<LayoutError> for ErrorCode {
     }
 }
 
-/// Écriture à faire en base, dans l'ordre.
+/// Write to do on the database, in order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Step {
-    /// Insère une catégorie.
+    /// Inserts a category.
     InsertCategory {
         name: CategoryName,
         position: Position,
     },
-    /// Insère un canal.
+    /// Inserts a channel.
     InsertChannel {
         category_id: Option<CategoryId>,
         name: ChannelName,
         kind: ChannelKind,
         position: Position,
     },
-    /// Enregistre ces catégories modifiées (nom, position).
+    /// Stores these modified categories (name, position).
     SaveCategories(Vec<CategoryInfo>),
-    /// Enregistre ces canaux modifiés (nom, nature, catégorie, position).
+    /// Stores these modified channels (name, kind, category, position).
     SaveChannels(Vec<ChannelInfo>),
-    /// Supprime une catégorie vide.
+    /// Deletes an empty category.
     DeleteCategory(CategoryId),
-    /// Supprime un canal et son historique.
+    /// Deletes a channel and its history.
     DeleteChannel(ChannelId),
 }
 
-/// Écritures qui appliquent `edit` à `layout`. Un nouveau canal vocal prend
+/// Writes that apply `edit` to `layout`. A new voice channel takes
 /// `default_bitrate`.
 pub(crate) fn plan(
     layout: &Layout,
@@ -184,7 +184,7 @@ pub(crate) fn plan(
     }
 }
 
-/// Insère `item` à `target` dans `siblings`, borné à la fin de la liste.
+/// Inserts `item` at `target` in `siblings`, bounded to the end of the list.
 pub(crate) fn insert_at<T>(mut siblings: Vec<T>, item: T, target: Position) -> Vec<T> {
     let index = usize::try_from(target.0)
         .unwrap_or(usize::MAX)
@@ -220,7 +220,7 @@ fn check_category(layout: &Layout, id: Option<CategoryId>) -> Result<(), LayoutE
     }
 }
 
-/// Canaux d'une catégorie (ou hors catégorie), dans l'ordre, sauf `except`.
+/// Channels of a category (or outside any category), in order, except `except`.
 fn siblings(
     layout: &Layout,
     category: Option<CategoryId>,
@@ -234,8 +234,8 @@ fn siblings(
         .collect()
 }
 
-/// Numérote les canaux dans l'ordre donné sous `category` ; ne rend que
-/// ceux qui changent.
+/// Numbers the channels in the given order under `category`; returns only
+/// those that change.
 fn renumber_channels(order: Vec<ChannelInfo>, category: Option<CategoryId>) -> Vec<ChannelInfo> {
     order
         .into_iter()
@@ -251,7 +251,7 @@ fn renumber_channels(order: Vec<ChannelInfo>, category: Option<CategoryId>) -> V
         .collect()
 }
 
-/// Numérote les catégories dans l'ordre donné ; ne rend que celles qui changent.
+/// Numbers the categories in the given order; returns only those that change.
 fn renumber_categories(order: Vec<CategoryInfo>) -> Vec<CategoryInfo> {
     order
         .into_iter()
@@ -287,7 +287,7 @@ fn rename_category(
     Ok(vec![Step::SaveCategories(vec![category])])
 }
 
-/// Enregistre le canal `id` modifié par `change`.
+/// Stores channel `id` modified by `change`.
 fn update_channel(
     layout: &Layout,
     id: ChannelId,

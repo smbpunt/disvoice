@@ -1,7 +1,7 @@
-//! Partages d'écran annoncés (F118, F120, F124) : logique pure, sans réseau
-//! ni média. Qui partage dans quel canal, qui regarde quoi, et les règles :
-//! 3 partages au plus par canal, un seul par utilisateur, un seul partage
-//! regardé à la fois, dans son propre canal vocal.
+//! Announced screen shares (F118, F120, F124): pure logic, without network
+//! or media. Who shares in which channel, who watches what, and the rules:
+//! at most 3 shares per channel, only one per user, only one share
+//! watched at a time, in their own voice channel.
 
 use std::collections::HashMap;
 
@@ -12,8 +12,8 @@ use disvoice_protocol::{
 
 use crate::rights::Ownership;
 
-/// Raison de l'arrêt d'un partage demandé par `stop_share` : par le
-/// partageur, ou par un admin (F124).
+/// Reason for the stop of a share requested by `stop_share`: by the
+/// sharer, or by an admin (F124).
 pub(crate) fn stop_reason(ownership: Ownership) -> ShareStopReason {
     match ownership {
         Ownership::Own => ShareStopReason::Stopped,
@@ -21,20 +21,20 @@ pub(crate) fn stop_reason(ownership: Ownership) -> ShareStopReason {
     }
 }
 
-/// Demande de partage ou de spectateur refusée.
+/// Refused share or viewer request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum ShareError {
-    /// Déjà en train de partager.
-    #[error("partage déjà en cours")]
+    /// Already sharing.
+    #[error("share already in progress")]
     AlreadySharing,
-    /// Le canal porte déjà le maximum de partages.
-    #[error("trop de partages dans le canal")]
+    /// The channel already carries the maximum of shares.
+    #[error("too many shares in the channel")]
     LimitReached,
-    /// Partage inconnu, ou le sien quand on veut le regarder.
-    #[error("partage introuvable")]
+    /// Unknown share, or their own when they want to watch it.
+    #[error("share not found")]
     NotFound,
-    /// Le spectateur n'est pas dans le canal vocal du partage.
-    #[error("pas dans le canal du partage")]
+    /// The viewer is not in the voice channel of the share.
+    #[error("not in the channel of the share")]
     OutsideChannel,
 }
 
@@ -48,17 +48,17 @@ impl From<ShareError> for ErrorCode {
     }
 }
 
-/// Partages en cours et spectateurs.
+/// Ongoing shares and viewers.
 #[derive(Debug, Default)]
 pub(crate) struct Shares {
-    /// Partages, dans l'ordre de leur annonce.
+    /// Shares, in the order of their announcement.
     active: Vec<ShareInfo>,
-    /// Partage regardé par chaque spectateur : spectateur → partageur.
+    /// Share watched by each viewer: viewer → sharer.
     watching: HashMap<UserId, UserId>,
 }
 
 impl Shares {
-    /// Annonce le partage de `user` dans `channel`, où il est en vocal.
+    /// Announces the share of `user` in `channel`, where they are in voice.
     pub(crate) fn start(
         &mut self,
         user: UserId,
@@ -83,8 +83,8 @@ impl Shares {
         Ok(share)
     }
 
-    /// Arrête le partage de `sharer` ; ses spectateurs ne regardent plus
-    /// rien. `None` s'il ne partageait pas.
+    /// Stops the share of `sharer`; its viewers watch
+    /// nothing anymore. `None` if they were not sharing.
     pub(crate) fn stop(&mut self, sharer: UserId) -> Option<ShareInfo> {
         let index = self
             .active
@@ -95,8 +95,8 @@ impl Shares {
         Some(share)
     }
 
-    /// `spectator`, en vocal dans `seat`, regarde le partage de `sharer` à
-    /// la place de celui qu'il regardait.
+    /// `spectator`, in voice in `seat`, watches the share of `sharer` in
+    /// place of the one they were watching.
     pub(crate) fn watch(
         &mut self,
         spectator: UserId,
@@ -114,19 +114,19 @@ impl Shares {
         Ok(())
     }
 
-    /// `spectator` ne regarde plus rien.
+    /// `spectator` watches nothing anymore.
     pub(crate) fn unwatch(&mut self, spectator: UserId) {
         self.watching.remove(&spectator);
     }
 
-    /// `user` quitte le vocal : son partage s'arrête et il ne regarde plus
-    /// rien. Rend son partage arrêté, s'il en avait un.
+    /// `user` leaves voice: their share stops and they watch
+    /// nothing anymore. Returns their stopped share, if they had one.
     pub(crate) fn left_voice(&mut self, user: UserId) -> Option<ShareInfo> {
         self.unwatch(user);
         self.stop(user)
     }
 
-    /// Partage de `sharer`.
+    /// Share of `sharer`.
     pub(crate) fn of(&self, sharer: UserId) -> Option<ShareInfo> {
         self.active
             .iter()
@@ -134,13 +134,13 @@ impl Shares {
             .copied()
     }
 
-    /// Partage regardé par `spectator`.
+    /// Share watched by `spectator`.
     #[cfg(test)]
     pub(crate) fn watched_by(&self, spectator: UserId) -> Option<UserId> {
         self.watching.get(&spectator).copied()
     }
 
-    /// Tous les partages en cours, dans l'ordre de leur annonce.
+    /// All ongoing shares, in the order of their announcement.
     pub(crate) fn all(&self) -> Vec<ShareInfo> {
         self.active.clone()
     }
@@ -173,7 +173,7 @@ mod tests {
         )
     }
 
-    /// F118 : 3 partages au plus par canal, un seul par utilisateur.
+    /// F118: at most 3 shares per channel, only one per user.
     #[test]
     fn three_shares_per_channel_and_one_per_user() {
         let mut shares = Shares::default();
@@ -184,17 +184,17 @@ mod tests {
         assert_eq!(start(&mut shares, 1, 11), Err(ShareError::AlreadySharing));
         assert!(
             start(&mut shares, 4, 11).is_ok(),
-            "autre canal, autre limite"
+            "other channel, other limit"
         );
         assert!(shares.stop(user(2)).is_some());
-        assert!(start(&mut shares, 5, 10).is_ok(), "une place s'est libérée");
+        assert!(start(&mut shares, 5, 10).is_ok(), "a place was freed");
         assert_eq!(
             ErrorCode::from(ShareError::LimitReached),
             ErrorCode::ShareLimitReached
         );
     }
 
-    /// F120 : on regarde un seul partage, de son propre canal, jamais le sien.
+    /// F120: one watches a single share, from their own channel, never their own.
     #[test]
     fn spectators_watch_one_share_of_their_channel() {
         let mut shares = Shares::default();
@@ -220,13 +220,13 @@ mod tests {
         );
         shares.watch(user(9), seat, user(1)).unwrap();
         shares.watch(user(9), seat, user(2)).unwrap();
-        assert_eq!(shares.watched_by(user(9)), Some(user(2)), "bascule");
+        assert_eq!(shares.watched_by(user(9)), Some(user(2)), "switch");
         shares.unwatch(user(9));
         assert_eq!(shares.watched_by(user(9)), None);
     }
 
-    /// F124 : un partage arrêté n'a plus de spectateurs ; quitter le vocal
-    /// arrête son partage et ce qu'on regardait.
+    /// F124: a stopped share has no more viewers; leaving voice
+    /// stops their share and what they were watching.
     #[test]
     fn stops_release_spectators() {
         let mut shares = Shares::default();

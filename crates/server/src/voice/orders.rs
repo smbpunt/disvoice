@@ -1,5 +1,5 @@
-//! Ordres de modération vocale et de partage passés à la tâche du vocal,
-//! et leur exécution par le relais.
+//! Voice moderation and share orders passed to the voice task,
+//! and their execution by the relay.
 
 use disvoice_protocol::{
     ChannelId, ErrorCode, SelfVoice, ServerMute, ShareAudio, ShareInfo, ShareSource,
@@ -10,81 +10,81 @@ use super::mutes::MuteRevision;
 use super::presence::Participant;
 use super::relay::Relay;
 
-/// Geste d'un admin sur le vocal d'un utilisateur, déjà autorisé.
+/// Gesture of an admin on the voice of a user, already authorized.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Moderation {
-    /// Coupe ou rétablit son micro (F108).
+    /// Mutes or unmutes their mic (F108).
     Mute(UserId, ServerMute, MuteRevision),
-    /// Le déplace vers ce canal, en invité ou non (F110).
+    /// Moves them to this channel, as a guest or not (F110).
     Move {
-        /// Utilisateur déplacé.
+        /// User moved.
         user: UserId,
-        /// Canal vocal de destination.
+        /// Destination voice channel.
         channel: ChannelId,
-        /// Invité d'un canal réservé.
+        /// Guest of a reserved channel.
         guest: bool,
     },
-    /// Le sort du vocal (F111).
+    /// Removes them from voice (F111).
     Remove(UserId),
 }
 
-/// Changement de place d'une session dans le vocal, droits déjà vérifiés.
+/// Change of place of a session in voice, rights already verified.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum SeatChange {
-    /// Rejoint ce canal avec cet état micro/casque (F140).
+    /// Joins this channel with this mic/headset state (F140).
     Join(Participant, ChannelId, SelfVoice),
-    /// Quitte le vocal, quelle que soit sa session, pour cette raison.
+    /// Leaves voice, whatever their session, for this reason.
     Leave(UserId, VoiceLeaveReason),
-    /// Fin de cette session, pour cette raison.
+    /// End of this session, for this reason.
     Disconnect(Participant, VoiceLeaveReason),
-    /// Change son état micro/casque (F140) ; hors du vocal, refusé.
+    /// Changes their mic/headset state (F140); outside voice, refused.
     SetSelfVoice(Participant, SelfVoice),
-    /// Libère ces places (F74, F110).
+    /// Frees these seats (F74, F110).
     Evict(Vec<Eviction>),
 }
 
-/// Place du vocal à libérer : son canal a disparu ou n'est plus visible
-/// par son occupant (F74, F110).
+/// Voice seat to free: its channel disappeared or is no longer visible
+/// to its occupant (F74, F110).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Eviction {
     /// Occupant.
     pub(crate) user: UserId,
-    /// Canal qu'il quitte ; une place déjà changée n'est pas libérée.
+    /// Channel they leave; a seat already changed is not freed.
     pub(crate) channel: ChannelId,
-    /// `deleted` ou `restricted` (F136).
+    /// `deleted` or `restricted` (F136).
     pub(crate) reason: VoiceLeaveReason,
 }
 
-/// Demande sur les partages annoncés, droits déjà vérifiés.
+/// Request on announced shares, rights already verified.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ShareOrder {
-    /// Annonce un partage dans ce canal.
+    /// Announces a share in this channel.
     Start {
-        /// Partageur.
+        /// Sharer.
         who: Participant,
-        /// Son canal vocal, où le droit a été vérifié.
+        /// Its voice channel, where the right was verified.
         channel: ChannelId,
-        /// Écran ou fenêtre.
+        /// Screen or window.
         source: ShareSource,
-        /// Avec ou sans son.
+        /// With or without sound.
         audio: ShareAudio,
     },
-    /// Arrête ces partages, pour cette raison.
+    /// Stops these shares, for this reason.
     Stop(Vec<UserId>, ShareStopReason),
-    /// Arrête un partage précis ; `not_found` s'il n'existe pas.
+    /// Stops one specific share; `not_found` if it does not exist.
     StopOne(UserId, ShareStopReason),
-    /// Regarde ce partage.
+    /// Watches this share.
     Watch(Participant, UserId),
-    /// Ne regarde plus rien.
+    /// Watches nothing anymore.
     Unwatch(Participant),
 }
 
-/// Ce que le vocal montre d'un coup : présences et partages en cours.
+/// What voice shows at once: presences and ongoing shares.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct VoiceSnapshot {
-    /// Présences, par utilisateur croissant.
+    /// Presences, by increasing user.
     pub(crate) states: Vec<VoiceState>,
-    /// Partages, dans l'ordre de leur annonce.
+    /// Shares, in the order of their announcement.
     pub(crate) shares: Vec<ShareInfo>,
 }
 

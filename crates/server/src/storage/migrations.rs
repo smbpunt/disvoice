@@ -1,7 +1,7 @@
-//! Migrations numérotées, embarquées dans le binaire.
+//! Numbered migrations, embedded in the binary.
 //!
-//! La version du schéma est gardée dans `PRAGMA user_version` : la migration
-//! d'indice `i` amène le schéma de la version `i` à la version `i + 1`.
+//! The schema version is kept in `PRAGMA user_version`: the migration
+//! of index `i` brings the schema from version `i` to version `i + 1`.
 
 use std::time::Instant;
 
@@ -9,15 +9,15 @@ use rusqlite::{Connection, Transaction};
 
 mod search_index;
 
-/// Une migration : son script SQL, puis, au besoin, une étape en Rust dans
-/// la même transaction (ce que SQL ne sait pas faire, comme plier un
-/// texte).
+/// A migration: its SQL script, then, if needed, a step in Rust in
+/// the same transaction (what SQL cannot do, like folding a
+/// text).
 struct Migration {
     sql: &'static str,
     rust_step: Option<fn(&Transaction<'_>) -> rusqlite::Result<()>>,
 }
 
-/// Migration faite d'un seul script SQL.
+/// Migration made of a single SQL script.
 const fn script(sql: &'static str) -> Migration {
     Migration {
         sql,
@@ -25,8 +25,8 @@ const fn script(sql: &'static str) -> Migration {
     }
 }
 
-/// Migrations dans l'ordre ; ne jamais modifier une migration publiée,
-/// toujours en ajouter une nouvelle.
+/// Migrations in order; never modify a published migration,
+/// always add a new one.
 const MIGRATIONS: &[Migration] = &[
     script(include_str!("../../migrations/0001_initial.sql")),
     script(include_str!("../../migrations/0002_channel_policies.sql")),
@@ -41,14 +41,14 @@ const MIGRATIONS: &[Migration] = &[
     },
 ];
 
-/// Applique les migrations manquantes, chacune dans sa transaction.
+/// Applies the missing migrations, each in its transaction.
 pub(crate) fn migrate(connection: &mut Connection) -> rusqlite::Result<()> {
     migrate_to(connection, MIGRATIONS.len())
 }
 
-/// Applique les migrations manquantes jusqu'à la version `target` incluse.
-/// La durée de chacune va au journal : sur une grosse base, l'indexation
-/// de 0008 prend quelques secondes au démarrage.
+/// Applies the missing migrations up to version `target` included.
+/// The duration of each goes to the log: on a large database, the indexing
+/// of 0008 takes a few seconds at startup.
 fn migrate_to(connection: &mut Connection, target: usize) -> rusqlite::Result<()> {
     let current: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     let applied = usize::try_from(current).unwrap_or(0);
@@ -63,12 +63,12 @@ fn migrate_to(connection: &mut Connection, target: usize) -> rusqlite::Result<()
         transaction.pragma_update(None, "user_version", version)?;
         transaction.commit()?;
         let elapsed = started.elapsed().as_millis();
-        tracing::info!("migration {version} appliquée en {elapsed} ms");
+        tracing::info!("migration {version} applied in {elapsed} ms");
     }
     Ok(())
 }
 
-/// Version de schéma attendue après migration.
+/// Schema version expected after migration.
 #[cfg(test)]
 pub(crate) fn latest_version() -> i64 {
     i64::try_from(MIGRATIONS.len()).unwrap_or(i64::MAX)
@@ -119,9 +119,9 @@ mod tests {
         assert!(connection.execute(insert, ("c", "voice", Some(64))).is_ok());
     }
 
-    /// Migration 0002 sur une base V1 peuplée : canaux existants en « depuis
-    /// l'arrivée » et ouverts à tous, plancher de chaque utilisateur calculé
-    /// depuis sa date de création.
+    /// Migration 0002 on a populated V1 database: existing channels in "since
+    /// arrival" and open to everyone, floor of each user computed
+    /// from their creation date.
     #[test]
     fn migration_0002_on_a_populated_v1_database() {
         let mut connection = Connection::open_in_memory().unwrap();
@@ -157,7 +157,7 @@ mod tests {
         assert!(refused.is_err());
     }
 
-    /// Lignes d'une requête à deux colonnes.
+    /// Rows of a two-column query.
     fn pairs<A: rusqlite::types::FromSql, B: rusqlite::types::FromSql>(
         connection: &Connection,
         sql: &str,
@@ -171,9 +171,9 @@ mod tests {
             .unwrap()
     }
 
-    /// Migration 0003 sur une base V1.1 peuplée d'admins et de bannis : les
-    /// rôles deviennent des clés admins, les bannissements passent par la
-    /// clé, les réglages prennent les valeurs par défaut.
+    /// Migration 0003 on a V1.1 database populated with admins and banned users: the
+    /// roles become admin keys, bans go through the
+    /// key, settings take the default values.
     #[test]
     fn migration_0003_on_a_database_with_admins_and_bans() {
         let mut connection = Connection::open_in_memory().unwrap();
@@ -212,7 +212,7 @@ mod tests {
         );
         assert_eq!(settings, [(50, 64)]);
         let role = connection.execute("UPDATE users SET role = 'admin'", []);
-        assert!(role.is_err(), "la colonne role a disparu");
+        assert!(role.is_err(), "the role column disappeared");
         let refused = connection.execute("UPDATE settings SET max_users = 0", []);
         assert!(refused.is_err());
     }

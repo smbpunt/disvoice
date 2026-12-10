@@ -1,6 +1,6 @@
-//! Exécution d'un plan validé sur le stockage, d'un seul tenant (F83), et
-//! liste de ce qu'il faut annoncer aux sessions. Ne connaît que des traits :
-//! les mêmes scénarios passent en mémoire et en SQLite.
+//! Execution of a validated plan on the storage, in one go (F83), and
+//! list of what must be announced to the sessions. Knows only traits:
+//! the same scenarios run in memory and in SQLite.
 
 use std::collections::HashMap;
 
@@ -16,18 +16,18 @@ use crate::moderation::{AdminKeys, BanRecord, BanWriter};
 use crate::server_info::{Layout, LayoutStore};
 use crate::storage::StoreError;
 
-/// Exécution d'un travail d'un seul tenant : ses écritures sont toutes
-/// gardées s'il réussit, toutes annulées s'il échoue.
+/// Execution of a job in one go: its writes are all
+/// kept if it succeeds, all cancelled if it fails.
 pub(crate) trait Atomic: Sized {
-    /// Exécute `job` dans une transaction.
+    /// Runs `job` in a transaction.
     fn atomically<R, E: From<StoreError>>(
         &mut self,
         job: impl FnOnce(&mut Self) -> Result<R, E>,
     ) -> Result<R, E>;
 }
 
-/// Tout ce qu'une application de configuration écrit, et la disposition
-/// qu'elle relit avant et après.
+/// Everything a configuration application writes, and the layout
+/// it re-reads before and after.
 pub(crate) trait ConfigWriter:
     LayoutStore + CategoryWriter + ChannelWriter + AdminKeys + BanWriter + SettingsWriter + LimitsWriter
 {
@@ -44,64 +44,64 @@ impl<S> ConfigWriter for S where
 {
 }
 
-/// Date des écritures, et admin qui les demande (aucun pour le fichier).
+/// Date of the writes, and admin who requests them (none for the file).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Stamp {
-    /// Date de l'application.
+    /// Date of the application.
     pub(crate) now: Timestamp,
-    /// Auteur des bannissements.
+    /// Author of the bans.
     pub(crate) author: Option<UserId>,
 }
 
-/// Ce qu'une application a changé et que les sessions doivent apprendre.
+/// What an application changed and that the sessions must learn.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Effects {
-    /// Disposition avant et après, si elle a changé.
+    /// Layout before and after, if it changed.
     pub(crate) layout: Option<Applied>,
-    /// Nouveau nom du serveur.
+    /// New server name.
     pub(crate) server_name: Option<ServerName>,
-    /// Nouveau maximum d'utilisateurs.
+    /// New maximum number of users.
     pub(crate) max_users: Option<MaxUsers>,
-    /// Nouveau débit par défaut.
+    /// New default bitrate.
     pub(crate) default_bitrate: Option<Bitrate>,
-    /// Nouveau plafond de débit d'un partage d'écran (F125).
+    /// New bitrate ceiling of a screen share (F125).
     pub(crate) share_max_bitrate: Option<VideoBitrate>,
-    /// Clés entrées dans les admins ou sorties, et leur nouveau rôle.
+    /// Keys entered into or left from the admins, and their new role.
     pub(crate) roles: Vec<(PublicKey, Role)>,
-    /// Bannissements posés ou prolongés.
+    /// Bans set or extended.
     pub(crate) bans: Vec<BanEntry>,
 }
 
-/// Échec d'une application ; la transaction de l'appelant est annulée.
+/// Failure of an application; the caller's transaction is cancelled.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum ApplyError {
-    /// Le plan change le réseau : refusé avant d'arriver ici.
-    #[error("le réseau ne se change pas à chaud")]
+    /// The plan changes the network: refused before getting here.
+    #[error("the network cannot be changed live")]
     NetworkChange,
-    /// Un élément du document cible n'a ni identifiant ni création.
-    #[error("élément du document sans identifiant après les créations")]
+    /// An element of the target document has neither identifier nor creation.
+    #[error("document element without identifier after the creations")]
     MissingId,
-    /// Erreur de stockage.
+    /// Storage error.
     #[error(transparent)]
     Store(#[from] StoreError),
 }
 
-/// Identifiants attribués aux éléments créés, par emplacement dans le
-/// document cible.
+/// Identifiers assigned to the created elements, by location in the
+/// target document.
 #[derive(Debug, Default)]
 struct Created {
     categories: HashMap<Position, CategoryId>,
     channels: HashMap<(Option<CategoryId>, Position), ChannelId>,
 }
 
-/// Applique `plan`, qui mène l'état courant à `target`, et rend ce qu'il
-/// faut annoncer. À exécuter dans `Atomic::atomically` : une erreur laisse
-/// des écritures partielles que seule la transaction annule.
+/// Applies `plan`, which leads the current state to `target`, and returns what
+/// must be announced. To be run in `Atomic::atomically`: an error leaves
+/// partial writes that only the transaction cancels.
 ///
-/// Créations et réglages d'abord ; puis toute la disposition est écrite
-/// telle que dans `target` (noms, places, réglages des canaux : c'est ce
-/// qui porte renommages, déplacements et modifications) ; les suppressions
-/// viennent en dernier, canaux avant catégories.
+/// Creations and settings first; then the whole layout is written
+/// as in `target` (names, places, channel settings: this is what
+/// carries renamings, moves and modifications); deletions
+/// come last, channels before categories.
 pub(crate) fn apply<S: ConfigWriter>(
     store: &mut S,
     plan: &Plan,
@@ -129,9 +129,9 @@ pub(crate) fn apply<S: ConfigWriter>(
     Ok(effects)
 }
 
-/// Exécute un changement : réglages, admins et bannissements tout de suite,
-/// créations et suppressions de la disposition ; le reste est porté par
-/// l'écriture de la disposition cible.
+/// Runs a change: settings, admins and bans right away,
+/// creations and deletions of the layout; the rest is carried by
+/// the writing of the target layout.
 fn execute<S: ConfigWriter>(
     store: &mut S,
     change: &Change,
@@ -180,7 +180,7 @@ fn execute<S: ConfigWriter>(
     Ok(())
 }
 
-/// Admins et bannissements, par clé publique.
+/// Admins and bans, by public key.
 fn execute_access<S: ConfigWriter>(
     store: &mut S,
     change: &Change,
@@ -252,8 +252,8 @@ fn create_channel<S: ConfigWriter>(
     Ok(())
 }
 
-/// Disposition décrite par `target`, avec les identifiants attribués aux
-/// créations ; les positions sont les rangs dans le document.
+/// Layout described by `target`, with the identifiers assigned to the
+/// creations; positions are the ranks in the document.
 fn target_layout(target: &ConfigDocument, created: &Created) -> Result<Layout, ApplyError> {
     let mut layout = Layout::default();
     push_channels(&mut layout, None, target.channels(), created)?;
@@ -305,8 +305,8 @@ fn push_channels(
     Ok(())
 }
 
-/// Rang dans une liste du document ; le document tient en 32 Kio, bien
-/// en deçà de `u32::MAX` éléments.
+/// Rank in a list of the document; the document fits in 32 KiB, well
+/// below `u32::MAX` elements.
 fn rank(index: usize) -> Position {
     Position(u32::try_from(index).unwrap_or(u32::MAX))
 }

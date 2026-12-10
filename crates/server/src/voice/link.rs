@@ -1,7 +1,7 @@
-//! Session WebRTC str0m sur le port UDP partagé : ce qui est commun aux
-//! sessions `voice` et `screen` (ICE-lite, candidat annoncé, envoi des
-//! datagrammes, échéances, fermeture). Le contenu de chaque session est
-//! décidé par `peer` (voix) et `screen::peer` (écran).
+//! str0m WebRTC session on the shared UDP port: what is common to the
+//! `voice` and `screen` sessions (ICE-lite, announced candidate, sending of
+//! datagrams, deadlines, closing). The content of each session is
+//! decided by `peer` (voice) and `screen::peer` (screen).
 
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
@@ -16,25 +16,25 @@ use tokio::net::UdpSocket;
 use super::demux::is_ice_check;
 use crate::announce::Announced;
 
-/// Candidats ICE acceptés d'un client par session : au-delà, un client
-/// ferait grossir sans fin la liste des paires à vérifier.
+/// ICE candidates accepted from a client per session: beyond that, a client
+/// would endlessly grow the list of pairs to check.
 const MAX_REMOTE_CANDIDATES: usize = 16;
 
-/// Adresse annoncée aux clients pour le port UDP du serveur.
+/// Address announced to clients for the UDP port of the server.
 #[derive(Debug, Clone)]
 pub(crate) struct Endpoint {
-    /// Port UDP local.
+    /// Local UDP port.
     port: u16,
-    /// Adresse d'écoute ; si elle n'est pas « toutes les interfaces »,
-    /// c'est elle qui est annoncée.
+    /// Listening address; if it is not "all interfaces",
+    /// it is the one announced.
     bind_ip: IpAddr,
-    /// Adresse publique configurée (NAT, Docker), tenue à jour quand
-    /// c'est un nom d'hôte : annoncée en priorité quand elle est connue.
+    /// Configured public address (NAT, Docker), kept up to date when
+    /// it is a host name: announced first when it is known.
     announced: Announced,
 }
 
 impl Endpoint {
-    /// Port écoutant sur `local`, annoncé comme `announced` s'il y en a une.
+    /// Port listening on `local`, announced as `announced` if there is one.
     pub(crate) fn new(local: SocketAddr, announced: Announced) -> Self {
         Self {
             port: local.port(),
@@ -43,9 +43,9 @@ impl Endpoint {
         }
     }
 
-    /// Candidat annoncé à un client qui joint le serveur par `local_ip` :
-    /// l'adresse publique configurée, sinon l'adresse d'écoute, sinon (écoute
-    /// sur toutes les interfaces) celle par laquelle il nous a joints.
+    /// Candidate announced to a client who reaches the server through `local_ip`:
+    /// the configured public address, otherwise the listening address, otherwise (listening
+    /// on all interfaces) the one through which it reached us.
     pub(crate) fn candidate_for(&self, local_ip: IpAddr) -> SocketAddr {
         if let Some(announced) = *self.announced.borrow() {
             return announced;
@@ -59,18 +59,18 @@ impl Endpoint {
     }
 }
 
-/// Session str0m d'un participant, en ICE-lite, avec un seul candidat.
+/// str0m session of a participant, in ICE-lite, with a single candidate.
 pub(crate) struct Link {
     rtc: Rtc,
     candidate: SocketAddr,
     deadline: Instant,
-    /// `ufrag` ICE local, qui route le premier paquet STUN d'une adresse.
+    /// Local ICE `ufrag`, which routes the first STUN packet of an address.
     ufrag: String,
     remote_candidates: usize,
 }
 
 impl Link {
-    /// Session neuve sur cette configuration de codecs, annonçant
+    /// New session on this codec configuration, announcing
     /// `candidate`.
     pub(crate) fn open(
         config: RtcConfig,
@@ -83,7 +83,7 @@ impl Link {
             .set_ice_lite(true)
             .build(now);
         let host = Candidate::host(candidate, "udp").map_err(|error| {
-            tracing::error!("candidat ICE {candidate} refusé : {error}");
+            tracing::error!("ICE candidate {candidate} refused: {error}");
             ErrorCode::Internal
         })?;
         rtc.add_local_candidate(host);
@@ -97,18 +97,18 @@ impl Link {
         })
     }
 
-    /// Session str0m, pour la négociation et les pistes.
+    /// str0m session, for negotiation and tracks.
     pub(crate) fn rtc(&mut self) -> &mut Rtc {
         &mut self.rtc
     }
 
-    /// `ufrag` ICE local courant.
+    /// Current local ICE `ufrag`.
     pub(crate) fn ufrag(&self) -> &str {
         &self.ufrag
     }
 
-    /// Après une négociation : le nouveau `ufrag` local si un redémarrage
-    /// ICE l'a changé, pour que le routage suive.
+    /// After a negotiation: the new local `ufrag` if an ICE restart
+    /// changed it, so that routing follows.
     pub(crate) fn renewed_ufrag(&mut self) -> Option<String> {
         let current = self.rtc.direct_api().local_ice_credentials().ufrag;
         if current == self.ufrag {
@@ -118,8 +118,8 @@ impl Link {
         Some(current)
     }
 
-    /// Ajoute un candidat ICE du client ; `invalid_state` au-delà de
-    /// `MAX_REMOTE_CANDIDATES`, `malformed_message` s'il est illisible.
+    /// Adds an ICE candidate of the client; `invalid_state` beyond
+    /// `MAX_REMOTE_CANDIDATES`, `malformed_message` if it is unreadable.
     pub(crate) fn add_remote_candidate(
         &mut self,
         line: &IceCandidateLine,
@@ -136,9 +136,9 @@ impl Link {
         Ok(())
     }
 
-    /// Fournit un datagramme reçu à `at` depuis `source` ; rend vrai si
-    /// c'est un STUN que la session accepte, intégrité vérifiée : l'adresse
-    /// peut alors lui être routée (`demux`).
+    /// Provides a datagram received at `at` from `source`; returns true if
+    /// it is a STUN that the session accepts, integrity verified: the address
+    /// can then be routed to it (`demux`).
     pub(crate) fn receive(&mut self, at: Instant, source: SocketAddr, data: &[u8]) -> bool {
         let Ok(receive) = Receive::new(Protocol::Udp, source, self.candidate, data) else {
             return false;
@@ -149,31 +149,31 @@ impl Link {
         verified
     }
 
-    /// Fait avancer le temps de la session.
+    /// Advances the time of the session.
     pub(crate) fn timeout(&mut self, now: Instant) {
         self.handle(Input::Timeout(now));
     }
 
     fn handle(&mut self, input: Input) {
         if let Err(error) = self.rtc.handle_input(input) {
-            tracing::debug!("session WebRTC fermée : {error}");
+            tracing::debug!("WebRTC session closed: {error}");
             self.rtc.disconnect();
         }
     }
 
-    /// Prochaine échéance de la session.
+    /// Next deadline of the session.
     pub(crate) fn deadline(&self) -> Instant {
         self.deadline
     }
 
-    /// La session est-elle encore utilisable ?
+    /// Is the session still usable?
     pub(crate) fn is_alive(&self) -> bool {
         self.rtc.is_alive()
     }
 
-    /// Vide les sorties de la session jusqu'à la prochaine échéance :
-    /// envoie ses datagrammes et passe ses événements à `on_event`. Une
-    /// perte d'ICE ferme la session.
+    /// Drains the outputs of the session until the next deadline:
+    /// sends its datagrams and passes its events to `on_event`. An
+    /// ICE loss closes the session.
     pub(crate) fn poll(&mut self, socket: &UdpSocket, mut on_event: impl FnMut(Event)) {
         while self.rtc.is_alive() {
             match self.rtc.poll_output() {
@@ -182,7 +182,7 @@ impl Link {
                     return;
                 }
                 Ok(Output::Transmit(transmit)) => {
-                    // UDP : un datagramme perdu faute de place est acceptable.
+                    // UDP: a datagram lost for lack of room is acceptable.
                     let _ = socket.try_send_to(&transmit.contents, transmit.destination);
                 }
                 Ok(Output::Event(Event::IceConnectionStateChange(
@@ -190,15 +190,15 @@ impl Link {
                 ))) => self.rtc.disconnect(),
                 Ok(Output::Event(event)) => on_event(event),
                 Err(error) => {
-                    tracing::debug!("session WebRTC en erreur : {error}");
+                    tracing::debug!("WebRTC session in error: {error}");
                     self.rtc.disconnect();
                 }
             }
         }
     }
 
-    /// Ferme la session : la fin (DTLS `close_notify`, RTCP BYE) part au
-    /// prochain `poll`.
+    /// Closes the session: the end (DTLS `close_notify`, RTCP BYE) goes out at the
+    /// next `poll`.
     pub(crate) fn close(&mut self) {
         if self.rtc.close().is_err() {
             self.rtc.disconnect();

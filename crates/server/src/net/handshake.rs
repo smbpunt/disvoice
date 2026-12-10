@@ -1,4 +1,4 @@
-//! Ouverture d'une session : défi, authentification, inscription au registre.
+//! Opening of a session: challenge, authentication, registration in the registry.
 
 use std::net::IpAddr;
 use std::time::Duration;
@@ -20,20 +20,20 @@ use crate::random;
 use crate::rights::Viewer;
 use crate::server_info::{ServerSettings, SettingsStore};
 
-/// Délai laissé au client pour répondre au défi.
+/// Delay given to the client to answer the challenge.
 const AUTH_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Session authentifiée et inscrite au registre.
+/// Authenticated session registered in the registry.
 pub(crate) struct Authenticated {
-    /// Utilisateur connecté.
+    /// Connected user.
     pub(crate) user: LoggedIn,
-    /// Numéro de la session dans le registre.
+    /// Number of the session in the registry.
     pub(crate) serial: u64,
-    /// Messages à envoyer au client.
+    /// Messages to send to the client.
     pub(crate) outbox: mpsc::Receiver<ServerMessage>,
 }
 
-/// Champs du message `auth`.
+/// Fields of the `auth` message.
 struct AuthRequest {
     protocol_version: u32,
     public_key: PublicKey,
@@ -42,8 +42,8 @@ struct AuthRequest {
     signature: Signature,
 }
 
-/// Déroule l'authentification. En cas d'échec, l'erreur est envoyée au
-/// client et `None` est rendu : il ne reste qu'à fermer.
+/// Runs the authentication. On failure, the error is sent to the
+/// client and `None` is returned: all that remains is to close.
 pub(crate) async fn run(context: &Context, ws: &mut Ws, ip: IpAddr) -> Option<Authenticated> {
     let (request_id, result) = authenticate(context, ws, ip).await?;
     match result {
@@ -55,7 +55,7 @@ pub(crate) async fn run(context: &Context, ws: &mut Ws, ip: IpAddr) -> Option<Au
     }
 }
 
-/// Ouvre une tentative auprès du limiteur, avant toute vérification.
+/// Opens an attempt with the limiter, before any verification.
 async fn begin_attempt(context: &Context, ip: IpAddr) -> Result<(), ErrorCode> {
     let (reply, verdict) = oneshot::channel();
     let event = AttemptEvent::Begin { ip, reply };
@@ -66,8 +66,8 @@ async fn begin_attempt(context: &Context, ip: IpAddr) -> Result<(), ErrorCode> {
     }
 }
 
-/// Signale au limiteur l'issue d'une étape ; `opened` indique si une
-/// tentative a été ouverte par `begin_attempt`.
+/// Reports the outcome of a step to the limiter; `opened` indicates whether an
+/// attempt was opened by `begin_attempt`.
 async fn settle_attempt(context: &Context, ip: IpAddr, error: Option<&ErrorCode>, opened: bool) {
     let suspicious = error.is_some_and(counts_as_failure);
     let event = match (opened, suspicious) {
@@ -76,14 +76,14 @@ async fn settle_attempt(context: &Context, ip: IpAddr, error: Option<&ErrorCode>
         (false, true) => AttemptEvent::Fail { ip },
     };
     if context.attempts.send(event).await.is_err() {
-        tracing::warn!("limiteur de tentatives arrêté");
+        tracing::warn!("attempt limiter stopped");
     }
 }
 
-/// Résultat de l'authentification, avec le numéro de la requête `auth`.
+/// Result of the authentication, with the number of the `auth` request.
 type Outcome = (Option<RequestId>, Result<Authenticated, ErrorCode>);
 
-/// `None` : le client a fermé la connexion sans rien dire.
+/// `None`: the client closed the connection without saying anything.
 async fn authenticate(context: &Context, ws: &mut Ws, ip: IpAddr) -> Option<Outcome> {
     let (settings, challenge) = match prepare(context).await {
         Ok(prepared) => prepared,
@@ -123,7 +123,7 @@ async fn prepare(context: &Context) -> Result<(ServerSettings, Challenge), Error
     Ok((settings, challenge))
 }
 
-/// Attend le message `auth`, seul accepté avant l'authentification.
+/// Waits for the `auth` message, the only one accepted before authentication.
 async fn read_auth(
     ws: &mut Ws,
 ) -> Option<Result<(RequestId, AuthRequest), (Option<RequestId>, ErrorCode)>> {
@@ -153,8 +153,8 @@ async fn read_auth(
     Some(Ok((frame.request_id, request)))
 }
 
-/// Vérifie l'identité, le mot de passe et le pseudo, inscrit la session et
-/// envoie `welcome`.
+/// Verifies identity, password and nickname, registers the session and
+/// sends `welcome`.
 async fn admit(
     context: &Context,
     ws: &mut Ws,
@@ -173,12 +173,12 @@ async fn admit(
     let user = log_in(context, request.public_key, request.nickname).await?;
     let (ticket, outbox) = register(context, &user, settings.max_users).await?;
     let viewer = Viewer::new(user.role, user.history_floor);
-    // Lu après l'inscription : un changement ultérieur arrive par diffusion.
+    // Read after registration: a later change arrives through broadcast.
     let server = crate::view::snapshot_for(context, user.user_id, viewer, ticket.users).await;
     let server = match server {
         Ok(server) => server,
         Err(error) => {
-            // Registre arrêté : la session n'y est plus de toute façon.
+            // Registry stopped: the session is no longer there anyway.
             let _ = context.hub.leave(user.user_id, ticket.serial).await;
             return Err(error);
         }
@@ -199,8 +199,8 @@ async fn admit(
     })
 }
 
-/// Inscrit la session au registre ; refuse si le serveur est plein. La
-/// limite est celle lue en base pour cette connexion : elle change à chaud.
+/// Registers the session in the registry; refuses if the server is full. The
+/// limit is the one read from the database for this connection: it changes live.
 async fn register(
     context: &Context,
     user: &LoggedIn,
@@ -222,7 +222,7 @@ async fn register(
     Ok((ticket, receiver))
 }
 
-/// Argon2 coûte cher : la vérification passe dans le pool bloquant.
+/// Argon2 is expensive: the verification goes through the blocking pool.
 async fn check_password(
     settings: &ServerSettings,
     given: Option<ServerPassword>,
@@ -261,9 +261,9 @@ async fn log_in(
     })
 }
 
-/// Erreurs qui comptent dans la limite de tentatives par IP : celles d'un
-/// client qui essaie de deviner ou envoie n'importe quoi. Ne rien saisir
-/// n'est pas une tentative d'intrusion (F67).
+/// Errors that count towards the per-IP attempt limit: those of a
+/// client that tries to guess or sends anything. Entering nothing
+/// is not an intrusion attempt (F67).
 fn counts_as_failure(error: &ErrorCode) -> bool {
     match error {
         ErrorCode::AuthenticationFailed

@@ -1,11 +1,11 @@
-//! Règles du chat en logique pure : nombre de messages d'une page
-//! d'historique (F32) et non-lus (F35, F56).
+//! Chat rules in pure logic: number of messages of a history
+//! page (F32) and unread counts (F35, F56).
 
 use disvoice_protocol::{ChatMessage, HistoryState, MessageId};
 
-/// Découpe une page d'historique. `rows` contient au plus `size + 1`
-/// messages, du plus récent au plus ancien : le message en trop prouve
-/// qu'il en reste de plus anciens.
+/// Splits a history page. `rows` contains at most `size + 1`
+/// messages, from newest to oldest: the extra message proves
+/// that older ones remain.
 pub(crate) fn page(mut rows: Vec<ChatMessage>, size: usize) -> (Vec<ChatMessage>, HistoryState) {
     if rows.len() > size {
         rows.truncate(size);
@@ -15,8 +15,8 @@ pub(crate) fn page(mut rows: Vec<ChatMessage>, size: usize) -> (Vec<ChatMessage>
     }
 }
 
-/// Nouveau « dernier message lu » : le pointeur n'avance que vers des
-/// messages plus récents ; `None` s'il ne change pas.
+/// New "last read message": the pointer only advances towards
+/// more recent messages; `None` if it does not change.
 pub(crate) fn advance_read(current: Option<MessageId>, read: MessageId) -> Option<MessageId> {
     match current {
         Some(current) if current >= read => None,
@@ -24,11 +24,11 @@ pub(crate) fn advance_read(current: Option<MessageId>, read: MessageId) -> Optio
     }
 }
 
-/// Un message compte-t-il comme non lu pour `reader` ? Ses propres messages
-/// ne comptent jamais, ni ceux antérieurs à son arrivée (sous `floor`),
-/// quel que soit le réglage d'historique du canal (F56). SQLite applique la
-/// même règle dans sa requête de comptage ; les deux stockages passent les
-/// mêmes scénarios de test.
+/// Does a message count as unread for `reader`? Their own messages
+/// never count, nor those predating their arrival (under `floor`),
+/// whatever the history setting of the channel (F56). SQLite applies the
+/// same rule in its counting query; both storages pass the
+/// same test scenarios.
 #[cfg(test)]
 pub(crate) fn is_unread(
     message: MessageId,
@@ -93,7 +93,7 @@ mod tests {
         assert!(is_unread(id(4), other, me, Some(id(3)), none));
         assert!(!is_unread(id(3), other, me, Some(id(3)), none));
         assert!(!is_unread(id(9), me, me, None, none));
-        // Antérieur à l'arrivée : jamais non lu (F56).
+        // Predating the arrival: never unread (F56).
         let floor = HistoryFloor::new(4);
         assert!(!is_unread(id(4), other, me, None, floor));
         assert!(is_unread(id(5), other, me, None, floor));

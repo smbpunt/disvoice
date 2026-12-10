@@ -1,45 +1,45 @@
-//! Résolution des mentions d'un message (F112, F114, F116), en logique
-//! pure : à partir du texte, des pseudos connus, du droit de l'auteur à
-//! mentionner tout le monde et de qui peut lire le message, dit qui est
-//! mentionné.
+//! Resolution of the mentions of a message (F112, F114, F116), in pure
+//! logic: from the text, the known nicknames, the author's right to
+//! mention everyone and who can read the message, says who is
+//! mentioned.
 //!
-//! Un `@` en début de texte ou après un blanc, suivi d'un pseudo connu,
-//! mentionne cet utilisateur. La comparaison ignore la casse et retient le
-//! plus long pseudo qui correspond (un pseudo peut contenir des espaces) ;
-//! le pseudo doit être suivi de la fin du texte ou d'un caractère qui n'est
-//! ni une lettre ni un chiffre. `@tous` passe avant un utilisateur nommé
-//! « tous ». Un `@` écrit dans du code, en ligne ou en bloc, ne mentionne
-//! personne (F198) : les plages de code viennent de `disvoice_text`.
+//! An `@` at the start of the text or after a blank, followed by a known nickname,
+//! mentions that user. The comparison ignores case and keeps the
+//! longest matching nickname (a nickname may contain spaces);
+//! the nickname must be followed by the end of the text or a character that is
+//! neither a letter nor a digit. `@tous` takes precedence over a user named
+//! "tous". An `@` written in code, inline or in a block, mentions
+//! nobody (F198): the code ranges come from `disvoice_text`.
 
 use disvoice_protocol::{
     EVERYONE_MENTION, MAX_MENTIONS, MentionSet, MentionedUsers, Nickname, UserId,
 };
 
-/// Utilisateur connu du serveur, candidat à une mention.
+/// User known to the server, candidate for a mention.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Mentionable<'a> {
-    /// Utilisateur.
+    /// User.
     pub(crate) user_id: UserId,
-    /// Son pseudo.
+    /// Their nickname.
     pub(crate) nickname: &'a Nickname,
-    /// Peut-il lire le message (canal réservé, historique « depuis
-    /// l'arrivée ») ? Sinon, il n'est pas mentionné.
+    /// Can they read the message (reserved channel, "since
+    /// arrival" history)? Otherwise, they are not mentioned.
     pub(crate) can_read: bool,
 }
 
-/// Ce que désigne un `@`.
+/// What an `@` designates.
 #[derive(Debug, Clone, Copy)]
 enum Target<'a> {
     Everyone,
     User(Mentionable<'a>),
 }
 
-/// Nombre maximal de `@` examinés par message : le travail reste borné
-/// quel que soit le texte (un message de 2000 caractères peut en compter
-/// 1000), sur le thread unique de la base.
+/// Maximum number of `@` examined per message: the work stays bounded
+/// whatever the text (a message of 2000 characters can have
+/// 1000 of them), on the single database thread.
 pub(crate) const MAX_MENTION_STARTS: usize = 2 * MAX_MENTIONS;
 
-/// Pseudo en minuscules, calculé une fois par message.
+/// Nickname in lowercase, computed once per message.
 struct Folded<'a> {
     target: Target<'a>,
     word: Vec<char>,
@@ -54,11 +54,11 @@ impl<'a> Folded<'a> {
     }
 }
 
-/// Mentions du message `body` écrit par `author`. `may_mention_everyone` :
-/// l'auteur a le droit d'écrire `@tous` (admin) ; pour un membre, c'est du
-/// texte ordinaire. L'auteur n'est jamais mentionné, ni un utilisateur qui
-/// ne peut pas lire le message ; au-delà de `MAX_MENTIONS` utilisateurs,
-/// ou de `MAX_MENTION_STARTS` `@`, la suite reste du texte.
+/// Mentions of the message `body` written by `author`. `may_mention_everyone`:
+/// the author has the right to write `@tous` (admin); for a member, it is
+/// ordinary text. The author is never mentioned, nor a user who
+/// cannot read the message; beyond `MAX_MENTIONS` users,
+/// or `MAX_MENTION_STARTS` `@`, the rest stays text.
 pub(crate) fn resolve(
     body: &str,
     author: UserId,
@@ -86,15 +86,15 @@ pub(crate) fn resolve(
             Some(Target::Everyone | Target::User(_)) | None => {}
         }
     }
-    // Sans doublon et bornée par construction.
+    // Without duplicates and bounded by construction.
     MentionedUsers::new(users)
         .map_or_else(|_| MentionSet::none(), |users| MentionSet::Users { users })
 }
 
-/// Texte qui suit chaque `@` placé en début de texte ou après un blanc, et
-/// suivi d'autre chose qu'un blanc (aucun pseudo ne commence par un blanc).
-/// Un `@` qui tombe dans une plage de code (`text::code_ranges`) ne
-/// mentionne personne (F198), quel que soit le réglage du canal.
+/// Text following each `@` placed at the start of the text or after a blank, and
+/// followed by something other than a blank (no nickname starts with a blank).
+/// An `@` falling in a code range (`text::code_ranges`) mentions
+/// nobody (F198), whatever the channel setting.
 fn mention_starts(body: &str) -> impl Iterator<Item = &str> {
     let code = disvoice_text::code_ranges(body);
     let mut previous: Option<char> = None;
@@ -112,8 +112,8 @@ fn mention_starts(body: &str) -> impl Iterator<Item = &str> {
     })
 }
 
-/// Plus long pseudo (ou `tous`, premier candidat) au début de `rest` ; à
-/// longueur égale, le premier candidat l'emporte.
+/// Longest nickname (or `tous`, first candidate) at the start of `rest`; at
+/// equal length, the first candidate wins.
 fn longest_target<'a>(rest: &str, candidates: &[Folded<'a>]) -> Option<Target<'a>> {
     let mut best: Option<(usize, Target<'a>)> = None;
     for candidate in candidates {
@@ -126,9 +126,9 @@ fn longest_target<'a>(rest: &str, candidates: &[Folded<'a>]) -> Option<Target<'a
     best.map(|(_, target)| target)
 }
 
-/// `rest` commence-t-il par `word` (déjà en minuscules), sans tenir compte
-/// de la casse, suivi de la fin du texte ou d'un caractère qui n'est ni
-/// lettre ni chiffre ? Rend la longueur de `word`. Sans allocation.
+/// Does `rest` start with `word` (already in lowercase), ignoring
+/// case, followed by the end of the text or a character that is neither
+/// letter nor digit? Returns the length of `word`. No allocation.
 fn starts_with_folded(rest: &str, word: &[char]) -> Option<usize> {
     let mut text = rest.chars();
     let mut wanted = word.iter();
@@ -163,8 +163,8 @@ mod tests {
         }
     }
 
-    /// alice (1), bob (2), « Jean Paul » (3), « jean » (4), « tous » (5) ;
-    /// carol (6) ne peut pas lire le message.
+    /// alice (1), bob (2), "Jean Paul" (3), "jean" (4), "tous" (5);
+    /// carol (6) cannot read the message.
     fn directory(names: &[Nickname]) -> Vec<Mentionable<'_>> {
         names
             .iter()
@@ -202,7 +202,7 @@ mod tests {
         assert_eq!(resolve("rien à voir", author, false, &known), users(&[]));
     }
 
-    /// Un pseudo avec des espaces, et le plus long pseudo qui correspond.
+    /// A nickname with spaces, and the longest matching nickname.
     #[test]
     fn longest_nickname_wins_and_may_contain_spaces() {
         let names = names();
@@ -215,8 +215,8 @@ mod tests {
         assert_eq!(resolve("@jean pierre", author, false, &known), users(&[4]));
     }
 
-    /// F114 : `@tous` d'un admin mentionne tout le monde ; d'un membre, il
-    /// ne mentionne personne, pas même l'utilisateur « tous ».
+    /// F114: `@tous` from an admin mentions everyone; from a member, it
+    /// mentions nobody, not even the user "tous".
     #[test]
     fn everyone_is_reserved_to_admins_and_beats_a_user_named_tous() {
         let names = names();
@@ -234,7 +234,7 @@ mod tests {
         assert_eq!(resolve("@tous et @bob", author, false, &known), users(&[2]));
     }
 
-    /// F116 : ni l'auteur, ni un utilisateur qui ne peut pas lire.
+    /// F116: neither the author, nor a user who cannot read.
     #[test]
     fn author_and_unreadable_users_are_excluded() {
         let names = names();
@@ -249,8 +249,8 @@ mod tests {
         );
     }
 
-    /// F198 : un `@pseudo` ou un `@tous` dans du code, en ligne ou en
-    /// bloc, ne mentionne personne ; le reste du message, si.
+    /// F198: a `@nickname` or a `@tous` in code, inline or in a
+    /// block, mentions nobody; the rest of the message does.
     #[test]
     fn mentions_in_code_are_inactive() {
         let names = names();
@@ -266,7 +266,7 @@ mod tests {
             users(&[2])
         );
         assert_eq!(resolve("`ping @tous`", author, true, &known), users(&[]));
-        // Accent grave sans fermeture : pas de code, la mention compte.
+        // Backtick without closing: no code, the mention counts.
         assert_eq!(resolve("` @alice", author, false, &known), users(&[1]));
     }
 
@@ -286,14 +286,14 @@ mod tests {
             .collect();
         let body: String = names.iter().map(|name| format!("@{name} ")).collect();
         let MentionSet::Users { users } = resolve(&body, user(999), false, &known) else {
-            panic!("pas de @tous");
+            panic!("no @tous");
         };
         assert_eq!(users.as_slice().len(), MAX_MENTIONS);
     }
 
-    /// Pire cas : un message de 2000 caractères fait de `@a ` face à 5000
-    /// pseudos qui commencent tous par « a » ; le travail est borné par
-    /// `MAX_MENTION_STARTS`, sans allocation par comparaison.
+    /// Worst case: a message of 2000 characters made of `@a ` facing 5000
+    /// nicknames that all start with "a"; the work is bounded by
+    /// `MAX_MENTION_STARTS`, without allocation per comparison.
     #[test]
     fn worst_case_work_is_bounded() {
         let names: Vec<Nickname> = (0..5000).map(|i| nick(&format!("a{i:04}"))).collect();
@@ -318,7 +318,7 @@ mod tests {
             "{:?}",
             started.elapsed()
         );
-        // Au-delà de `MAX_MENTION_STARTS` `@`, la suite reste du texte.
+        // Beyond `MAX_MENTION_STARTS` `@`, the rest stays text.
         let late = format!("{}@a0001", "@x ".repeat(MAX_MENTION_STARTS));
         assert_eq!(
             resolve(&late, user(9999), false, &known),

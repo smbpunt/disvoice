@@ -1,8 +1,8 @@
-//! Surveillance du fichier par scrutation : taille et date d'abord, puis
-//! empreinte du contenu. Un contenu n'est rendu qu'après deux lectures
-//! identiques (un fichier à moitié écrit ne supprime rien), et jamais
-//! quand c'est la propre écriture du serveur. Sans crate : fiable sur un
-//! volume Docker et avec les éditeurs qui remplacent le fichier.
+//! Watching of the file by polling: size and date first, then
+//! content fingerprint. A content is returned only after two identical
+//! reads (a half-written file deletes nothing), and never
+//! when it is the server's own write. Without a crate: reliable on a Docker
+//! volume and with editors that replace the file.
 
 use std::io::ErrorKind;
 use std::path::PathBuf;
@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 
 use super::write::read_optional;
 
-/// Empreinte SHA-256 d'un contenu.
+/// SHA-256 fingerprint of a content.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Fingerprint([u8; 32]);
 
@@ -22,34 +22,34 @@ impl Fingerprint {
     }
 }
 
-/// Ce que montre le disque.
+/// What the disk shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Seen {
-    /// Pas de fichier.
+    /// No file.
     Missing,
-    /// Un contenu.
+    /// A content.
     Content(Fingerprint),
 }
 
-/// Taille et date de modification, lues sans ouvrir le fichier.
+/// Size and modification date, read without opening the file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Probe {
     Missing,
     Present { len: u64, modified: SystemTime },
 }
 
-/// Ce qu'une scrutation a trouvé.
+/// What a poll found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Event {
-    /// Rien de nouveau, ou un contenu pas encore stable.
+    /// Nothing new, or a content not yet stable.
     Quiet,
-    /// Nouveau contenu, identique sur deux lectures.
+    /// New content, identical over two reads.
     Changed(String),
-    /// Le fichier a disparu, sur deux lectures.
+    /// The file disappeared, over two reads.
     Missing,
 }
 
-/// Règle des deux lectures identiques.
+/// Rule of the two identical reads.
 #[derive(Debug, Default)]
 struct Stability {
     accepted: Option<Seen>,
@@ -57,7 +57,7 @@ struct Stability {
 }
 
 impl Stability {
-    /// Vrai si `seen` est nouveau et vu pour la deuxième fois de suite.
+    /// True if `seen` is new and seen for the second time in a row.
     fn observe(&mut self, seen: Seen) -> bool {
         if self.accepted == Some(seen) {
             self.candidate = None;
@@ -72,19 +72,19 @@ impl Stability {
         false
     }
 
-    /// `seen` est connu : il ne sera pas rendu.
+    /// `seen` is known: it will not be returned.
     fn accept(&mut self, seen: Seen) {
         self.accepted = Some(seen);
         self.candidate = None;
     }
 
-    /// Aucun contenu en attente d'une seconde lecture.
+    /// No content waiting for a second read.
     fn settled(&self) -> bool {
         self.candidate.is_none()
     }
 }
 
-/// Surveillance d'un fichier.
+/// Watching of a file.
 #[derive(Debug)]
 pub(crate) struct Watcher {
     path: PathBuf,
@@ -93,7 +93,7 @@ pub(crate) struct Watcher {
 }
 
 impl Watcher {
-    /// Surveille `path`, dont le contenu `known` est déjà traité.
+    /// Watches `path`, whose content `known` is already handled.
     pub(crate) fn new(path: PathBuf, known: &str) -> Self {
         let mut watcher = Self {
             path,
@@ -104,14 +104,14 @@ impl Watcher {
         watcher
     }
 
-    /// Le serveur vient d'écrire `text` : ce contenu ne sera pas rendu.
+    /// The server just wrote `text`: this content will not be returned.
     pub(crate) fn accept_own(&mut self, text: &str) {
         self.stability.accept(Seen::Content(Fingerprint::of(text)));
         self.probe = None;
     }
 
-    /// Une scrutation, hors des tâches Tokio. Une erreur de `JoinError`
-    /// (runtime arrêté) ne rend pas la surveillance.
+    /// One poll, outside Tokio tasks. A `JoinError`
+    /// (runtime stopped) does not return the watching.
     pub(crate) async fn poll(
         mut self,
     ) -> Result<(Self, std::io::Result<Event>), tokio::task::JoinError> {
@@ -166,10 +166,10 @@ mod tests {
         let mut stability = Stability::default();
         stability.accept(content("a"));
         assert!(!stability.observe(content("a")));
-        assert!(!stability.observe(content("ab")), "à moitié écrit");
-        assert!(!stability.observe(content("abc")), "toujours en cours");
+        assert!(!stability.observe(content("ab")), "half written");
+        assert!(!stability.observe(content("abc")), "still in progress");
         assert!(stability.observe(content("abc")), "stable");
-        assert!(!stability.observe(content("abc")), "déjà rendu");
+        assert!(!stability.observe(content("abc")), "already returned");
     }
 
     #[test]
@@ -185,7 +185,7 @@ mod tests {
     fn a_missing_file_is_reported_after_two_reads() {
         let mut stability = Stability::default();
         stability.accept(content("a"));
-        assert!(!stability.observe(Seen::Missing), "éditeur qui remplace");
+        assert!(!stability.observe(Seen::Missing), "editor that replaces");
         assert!(!stability.observe(content("a")));
         assert!(!stability.observe(Seen::Missing));
         assert!(stability.observe(Seen::Missing));

@@ -1,8 +1,8 @@
-//! Ce que chaque session voit du serveur, et son suivi à chaud (F74, F75) :
-//! état complet pour `welcome` et `view_refreshed`, sortie du vocal d'un
-//! canal devenu invisible, arrêt des partages qui ne sont plus permis
-//! (F119), changement de rôle. Les décisions viennent de `rights` ; ce
-//! module assemble et prévient.
+//! What each session sees of the server, and its live tracking (F74, F75):
+//! full state for `welcome` and `view_refreshed`, leaving voice in a
+//! channel that became invisible, stopping the shares that are no longer allowed
+//! (F119), role change. The decisions come from `rights`; this
+//! module assembles and notifies.
 
 use disvoice_protocol::{
     ChannelId, ErrorCode, OnlineUser, Role, ServerMessage, ServerSnapshot, ShareInfo,
@@ -18,7 +18,7 @@ use crate::storage::StoreError;
 use crate::voice::requests::read_layout;
 use crate::voice::{Eviction, ShareOrder};
 
-/// État du serveur vu par `user`, pour `welcome` et `view_refreshed`.
+/// Server state as seen by `user`, for `welcome` and `view_refreshed`.
 pub(crate) async fn snapshot_for(
     context: &Context,
     user: UserId,
@@ -44,8 +44,8 @@ pub(crate) async fn snapshot_for(
     Ok(server_info::snapshot(viewer, view))
 }
 
-/// Envoie `view_refreshed` à `user` s'il est en ligne : ce qu'il a le droit
-/// de voir a changé.
+/// Sends `view_refreshed` to `user` if online: what they are allowed
+/// to see has changed.
 pub(crate) async fn refresh(context: &Context, user: UserId) -> Result<(), ErrorCode> {
     let sessions = context.hub.sessions().await.map_err(internal)?;
     let Some(session) = sessions.iter().find(|session| session.user.user_id == user) else {
@@ -61,10 +61,10 @@ pub(crate) async fn refresh(context: &Context, user: UserId) -> Result<(), Error
     context.hub.send_to(user, message).await.map_err(internal)
 }
 
-/// Fait sortir du vocal ceux dont le canal a disparu ou leur est devenu
-/// invisible. Appelé une fois le registre à jour (nouvelle disposition ou
-/// nouveau rôle) : `voice_left` ne part qu'à ceux qui voient encore le
-/// canal ; les autres l'ont déjà perdu avec ses présences.
+/// Removes from voice those whose channel disappeared or became
+/// invisible to them. Called once the registry is up to date (new layout or
+/// new role): `voice_left` goes only to those who still see the
+/// channel; the others already lost it with its presences.
 async fn evict_unseen(context: &Context, layout: &Layout) -> Result<(), ErrorCode> {
     let sessions = context.hub.sessions().await.map_err(internal)?;
     let states = context.voice.states().await.map_err(internal)?;
@@ -75,9 +75,9 @@ async fn evict_unseen(context: &Context, layout: &Layout) -> Result<(), ErrorCod
     context.voice.evict(seats).await
 }
 
-/// Nouveau rôle de `user` (promotion, rétrogradation, jeton admin) : le
-/// registre filtre aussitôt avec le nouveau rôle (`role_changed` diffusé),
-/// un admin rétrogradé quitte un vocal réservé, puis la cible reçoit
+/// New role of `user` (promotion, demotion, admin token): the
+/// registry immediately filters with the new role (`role_changed` broadcast),
+/// a demoted admin leaves a reserved voice channel, then the target receives
 /// `view_refreshed` (F75).
 pub(crate) async fn change_role(
     context: &Context,
@@ -96,9 +96,9 @@ pub(crate) async fn change_role(
     refresh(context, user).await
 }
 
-/// Arrête les partages que le droit de leur canal ne permet plus à leur
-/// partageur (F119), après un changement de droit, de rôle ou un partage
-/// annoncé pendant ce changement.
+/// Stops the shares that the right of their channel no longer allows their
+/// sharer (F119), after a change of right, of role or a share
+/// announced during that change.
 pub(crate) async fn stop_unallowed_shares(context: &Context) -> Result<(), ErrorCode> {
     let layout = read_layout(context).await?;
     stop_shares_against(context, &layout).await
@@ -115,9 +115,9 @@ async fn stop_shares_against(context: &Context, layout: &Layout) -> Result<(), E
     context.voice.share(order).await
 }
 
-/// Partageurs que le droit de partager de leur canal n'autorise plus. Un
-/// partageur inconnu du registre est traité comme un membre ; un canal
-/// disparu est laissé à la sortie du vocal (`left_voice`).
+/// Sharers that the sharing right of their channel no longer authorizes. A
+/// sharer unknown to the registry is treated as a member; a vanished
+/// channel is left to the voice exit (`left_voice`).
 fn unallowed_shares(
     shares: &[ShareInfo],
     layout: &Layout,
@@ -139,12 +139,12 @@ fn unallowed_shares(
         .collect()
 }
 
-/// Nouvelle disposition, numérotée dans l'ordre des écritures : le registre
-/// la prend aussitôt (`layout_changed` filtré pour chacun, diffusions
-/// suivantes filtrées par la nouvelle politique), puis les places des
-/// canaux devenus invisibles sont libérées et les sessions qui gagnent
-/// l'accès à un canal existant reçoivent `view_refreshed` (canal rendu à
-/// tous).
+/// New layout, numbered in write order: the registry
+/// takes it immediately (`layout_changed` filtered for each, following
+/// broadcasts filtered by the new policy), then the seats of
+/// channels that became invisible are freed and the sessions that gain
+/// access to an existing channel receive `view_refreshed` (channel opened
+/// to everyone).
 pub(crate) async fn publish_layout(
     context: &Context,
     applied: Applied,
@@ -170,10 +170,10 @@ pub(crate) async fn publish_layout(
     Ok(())
 }
 
-/// Places du vocal à libérer : leur canal n'existe plus (`deleted`) ou
-/// n'est plus visible par leur occupant, invitation comprise (F110,
-/// `restricted`). Un occupant inconnu du registre (session en cours de
-/// fermeture) est traité comme un membre sans invitation.
+/// Voice seats to free: their channel no longer exists (`deleted`) or
+/// is no longer visible to their occupant, invitation included (F110,
+/// `restricted`). An occupant unknown to the registry (session being
+/// closed) is treated as a member without an invitation.
 fn unseen_seats(
     states: Vec<VoiceState>,
     layout: &Layout,
@@ -200,8 +200,8 @@ fn unseen_seats(
         .collect()
 }
 
-/// Raison du départ d'une place devenue inaccessible (F136) : canal
-/// disparu (`deleted`) ou caché à son occupant (`restricted`).
+/// Reason for leaving a seat that became inaccessible (F136): vanished
+/// channel (`deleted`) or hidden from its occupant (`restricted`).
 pub(crate) fn lost_seat_reason(layout: &Layout, channel: ChannelId) -> VoiceLeaveReason {
     if layout.channels.iter().any(|known| known.id == channel) {
         VoiceLeaveReason::Restricted
@@ -210,7 +210,7 @@ pub(crate) fn lost_seat_reason(layout: &Layout, channel: ChannelId) -> VoiceLeav
     }
 }
 
-/// `role` voit-il désormais un canal qui existait déjà mais lui était caché ?
+/// Does `role` now see a channel that already existed but was hidden from them?
 fn gains_access(role: Role, before: &Layout, after: &Layout) -> bool {
     let viewer = Viewer::new(role, Default::default());
     let seen_before = rights::visible_channels(viewer, before);
@@ -296,7 +296,7 @@ mod tests {
             seat(3, 2),
         ];
         let freed = unseen_seats(states, &after, &sessions);
-        // F136 : canal réservé → `restricted`, canal disparu → `deleted`.
+        // F136: reserved channel → `restricted`, vanished channel → `deleted`.
         assert_eq!(
             freed,
             [
@@ -307,8 +307,8 @@ mod tests {
         );
     }
 
-    /// F119 : un changement de droit arrête les partages qui ne sont plus
-    /// permis à leur partageur.
+    /// F119: a change of right stops the shares that are no longer
+    /// allowed to their sharer.
     #[test]
     fn shares_no_longer_allowed_are_listed() {
         let voice = |id, share| ChannelInfo {
@@ -351,7 +351,7 @@ mod tests {
         assert!(gains_access(Role::Member, &reserved, &public));
         assert!(!gains_access(Role::Admin, &reserved, &public));
         assert!(!gains_access(Role::Member, &public, &reserved));
-        // Un canal créé arrive par `layout_changed`, sans état complet.
+        // A created channel arrives through `layout_changed`, without full state.
         let created = layout(vec![
             channel(1, ChannelAudience::Admins),
             channel(2, ChannelAudience::Everyone),

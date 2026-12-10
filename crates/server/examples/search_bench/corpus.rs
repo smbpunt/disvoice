@@ -1,6 +1,6 @@
-//! Corpus du banc, repris du prototype T57 (`proto/v1.5`) : générateur
-//! pseudo-aléatoire, vocabulaire français accentué en loi de Zipf, cas
-//! limites, et base d'un million de messages écrite dans le schéma 0007.
+//! Bench corpus, taken from the T57 prototype (`proto/v1.5`): pseudo-random
+//! generator, accented French vocabulary in a Zipf law, edge
+//! cases, and a database of a million messages written in schema 0007.
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -9,11 +9,11 @@ use anyhow::{Context, Result};
 use disvoice_text::{Query, fold};
 use rusqlite::{Connection, params};
 
-/// Graine du générateur de T57 : même vocabulaire, donc mêmes mots
-/// fréquents et mêmes mots rares.
+/// Seed of the T57 generator: same vocabulary, hence same frequent
+/// words and same rare words.
 pub(crate) const SEED: u64 = 1;
 
-/// Générateur pseudo-aléatoire (SplitMix64), reproductible.
+/// Pseudo-random generator (SplitMix64), reproducible.
 pub(crate) struct Rng(u64);
 
 impl Rng {
@@ -41,10 +41,10 @@ impl Rng {
     }
 }
 
-/// Mots français courants, du plus fréquent au moins fréquent (approché).
+/// Common French words, from most to least frequent (approximate).
 const COMMON: &str = "de la le et les des en un une du est à que pour dans qui pas ce sur au il elle on avec ne se plus par je tu nous vous mais ou son sa ses leur été être avoir fait faire comme tout très bien aussi même après avant encore déjà jamais toujours là où quand donc car alors puis ici demain hier ça voilà oui non merci salut bonjour bonsoir peut faut veux sais crois pense dit vu mis pris fini parti venu allé arrivé resté serveur canal message vocal micro casque voix appel partage salon admin membre pseudo lien image fichier bouton réglage version mise jour soir matin semaine mois temps chose monde gens personne ami amie travail projet code test essai erreur retour question réponse recherche chat achat chaton élève école café thé crème fenêtre forêt hôpital île maïs noël naïf cœur œuvre sœur garçon français leçon reçu façade début préféré réunion problème système mémoire numéro idée réseau vidéo écran clé entrée journée soirée année épinglé réglé résultat paramètre téléphone général sécurité qualité activité événement élément intérêt côté goût août hôtel château bâtiment tâche fête tête honnête prêt arrêt chaîne maître connaître boîte sûr mûr déçu aperçu gâteau pâte âge âme près exprès succès accès procès progrès collègue règle siècle mère père frère lumière première dernière manière matière rivière prière soleil plage montagne voiture vélo train gare ville pays maison cuisine repas dîner déjeuner musique chanson film série livre jeu partie équipe match victoire défaite";
 
-/// Syllabes des mots synthétiques de la longue traîne.
+/// Syllables of the synthetic words of the long tail.
 const SYLLABLES: &[&str] = &[
     "ba", "bé", "bri", "ca", "ché", "ço", "cru", "da", "dé", "dra", "é", "è", "fa", "fê", "gè",
     "gri", "la", "lé", "lu", "ma", "mè", "mo", "na", "né", "no", "pa", "pé", "pli", "ra", "ré",
@@ -53,7 +53,7 @@ const SYLLABLES: &[&str] = &[
     "ja", "jo", "chu", "gn", "ph", "tz", "wa",
 ];
 
-/// Jetons rares et cas limites, glissés dans les messages.
+/// Rare tokens and edge cases, slipped into the messages.
 pub(crate) const EXOTIC: &[&str] = &[
     "Straße",
     "Œuvre",
@@ -116,13 +116,13 @@ const WRAPS: &[(&str, &str)] = &[
 ];
 const CONTRACTIONS: &[&str] = &["l'", "d'", "qu'", "j'", "n'", "s'", "l’"];
 
-/// Vocabulaire (mots courants puis longue traîne) et loi de Zipf.
+/// Vocabulary (common words then long tail) and Zipf law.
 pub(crate) struct Generator {
     pub(crate) vocab: Vec<String>,
     cumulative: Vec<f64>,
 }
 
-/// Nombre total de mots du vocabulaire.
+/// Total number of words of the vocabulary.
 const VOCAB: usize = 30_000;
 
 impl Generator {
@@ -153,7 +153,7 @@ impl Generator {
         &self.vocab[i]
     }
 
-    /// Un message d'environ 80 caractères en moyenne.
+    /// A message of about 80 characters on average.
     pub(crate) fn message(&self, rng: &mut Rng) -> String {
         let target = 15 + rng.below(131);
         let mut s = String::with_capacity(target + 16);
@@ -228,9 +228,9 @@ fn capitalize(word: &str) -> String {
     }
 }
 
-/// Canaux du banc : 20 canaux texte ; 1 à 4 et 19 « depuis l'arrivée » ;
-/// 19 et 20 réservés aux admins (19 est donc réservé et « depuis
-/// l'arrivée » à la fois), comme T57.
+/// Bench channels: 20 text channels; 1 to 4 and 19 "since arrival";
+/// 19 and 20 reserved to admins (19 is thus both reserved and "since
+/// arrival"), like T57.
 pub(crate) const CHANNELS: u32 = 20;
 
 pub(crate) fn since_join(channel: u32) -> bool {
@@ -241,7 +241,7 @@ pub(crate) fn reserved(channel: u32) -> bool {
     channel >= 19
 }
 
-/// Canaux du fichier de configuration.
+/// Channels of the configuration file.
 pub(crate) fn channels_toml() -> String {
     (1..=CHANNELS)
         .map(|c| {
@@ -255,17 +255,17 @@ pub(crate) fn channels_toml() -> String {
         .collect()
 }
 
-/// Identifiant en base du canal `canal-{c}`.
+/// Database identifier of channel `canal-{c}`.
 pub(crate) fn channel_id(connection: &Connection, c: u32) -> Result<i64> {
     let name = format!("canal-{c}");
     connection
         .query_row("SELECT id FROM channels WHERE name = ?1", [&name], |r| {
             r.get(0)
         })
-        .with_context(|| format!("canal {name}"))
+        .with_context(|| format!("channel {name}"))
 }
 
-/// Poids du fichier de base, journal vidé d'abord.
+/// Size of the database file, journal emptied first.
 pub(crate) fn db_size(path: &Path) -> Result<u64> {
     let connection = Connection::open(path)?;
     connection.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
@@ -274,7 +274,7 @@ pub(crate) fn db_size(path: &Path) -> Result<u64> {
     Ok(u64::try_from(pages * size)?)
 }
 
-/// Canal tiré selon une loi de Zipf douce (1/rang^0,7, rangs mélangés).
+/// Channel drawn from a soft Zipf law (1/rank^0.7, ranks shuffled).
 fn pick_channel(rng: &mut Rng) -> u32 {
     const ORDER: [u32; 20] = [
         7, 1, 12, 19, 3, 15, 9, 20, 5, 2, 17, 11, 4, 14, 8, 18, 6, 13, 10, 16,
@@ -291,12 +291,12 @@ fn pick_channel(rng: &mut Rng) -> u32 {
     ORDER[ORDER.len() - 1]
 }
 
-/// Ramène la base créée par le serveur au schéma 0007 (sans l'index de
-/// recherche), y écrit `n` messages d'`authors`, et place le plancher de
-/// `members` à la moitié de l'historique (T57 : membre arrivé à
-/// mi-parcours). Rend la longueur moyenne d'un message, en caractères.
-/// Même tirage que T57 (générateur 1, hasard 42 avancé des 60 clés
-/// d'utilisateurs, auteur parmi 60) : mêmes textes, mêmes canaux.
+/// Brings the database created by the server back to schema 0007 (without the search
+/// index), writes `n` messages of `authors` into it, and sets the floor of
+/// `members` at half of the history (T57: member who joined
+/// mid-way). Returns the mean length of a message, in characters.
+/// Same draw as T57 (generator 1, randomness 42 advanced by the 60 user
+/// keys, author among 60): same texts, same channels.
 pub(crate) fn fill(path: &Path, n: usize, authors: &[i64], members: &[i64]) -> Result<f64> {
     let generator = Generator::new(SEED);
     let mut connection = Connection::open(path)?;
@@ -321,7 +321,7 @@ pub(crate) fn fill(path: &Path, n: usize, authors: &[i64], members: &[i64]) -> R
         for i in 0..n {
             let channel = pick_channel(&mut rng);
             let mut body = generator.message(&mut rng);
-            // Mot fréquent des seuls canaux réservés : pire cas des droits.
+            // Frequent word of the reserved channels only: worst case of the rights.
             if reserved(channel) && rng.chance(0.3) {
                 body.push_str(" confidentiel");
             }
@@ -344,9 +344,9 @@ pub(crate) fn fill(path: &Path, n: usize, authors: &[i64], members: &[i64]) -> R
     Ok(chars as f64 / n as f64)
 }
 
-/// Recherches de trois mots, tirées comme T57 : identifiants au hasard
-/// dans toute la base (hasard 99), trois mots d'au moins deux caractères
-/// pris dans le même message.
+/// Searches of three words, drawn like T57: identifiers at random
+/// in the whole database (randomness 99), three words of at least two characters
+/// taken from the same message.
 pub(crate) fn three_word_queries(path: &Path, count: usize) -> Result<Vec<String>> {
     let connection = Connection::open(path)?;
     let max: i64 = connection.query_row("SELECT MAX(id) FROM messages", [], |r| r.get(0))?;

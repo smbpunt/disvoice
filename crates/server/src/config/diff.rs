@@ -1,9 +1,9 @@
-//! Différence entre deux documents, sous forme de changements unitaires.
+//! Difference between two documents, as unit changes.
 //!
-//! Elle sert dans les deux sens : fichier vers base (`avant` = état de la
-//! base, `après` = fichier) et base vers fichier (`avant` = fichier,
-//! `après` = état de la base). Un élément sans identifiant dans `avant` est
-//! une création pas encore faite : il est ignoré.
+//! It serves both ways: file to database (`before` = state of the
+//! database, `after` = file) and database to file (`before` = file,
+//! `after` = state of the database). An element without an identifier in `before` is
+//! a creation not done yet: it is ignored.
 
 use disvoice_protocol::{
     Bitrate, CategoryId, CategoryName, ChannelId, ChannelName, Position, PublicKey, ServerName,
@@ -15,95 +15,95 @@ use super::{MaxUsers, NetworkConfig};
 
 mod layout;
 
-/// Emplacement d'un canal dans le document cible.
+/// Location of a channel in the target document.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Parent {
-    /// Hors catégorie.
+    /// Outside any category.
     Root,
-    /// Dans une catégorie qui a un identifiant.
+    /// In a category that has an identifier.
     Category(CategoryId),
-    /// Dans la catégorie créée à cette position, encore sans identifiant.
+    /// In the category created at this position, still without identifier.
     NewCategory(Position),
 }
 
-/// Un changement unitaire. Les positions sont celles du document cible.
+/// A unit change. Positions are those of the target document.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Change {
-    /// Nouveau nom du serveur.
+    /// New name of the server.
     RenameServer { from: ServerName, to: ServerName },
-    /// Nouveau maximum d'utilisateurs.
+    /// New maximum number of users.
     SetMaxUsers { from: MaxUsers, to: MaxUsers },
-    /// Nouveau débit par défaut.
+    /// New default bitrate.
     SetDefaultBitrate { from: Bitrate, to: Bitrate },
-    /// Nouveau plafond de débit d'un partage d'écran (F125).
+    /// New bitrate ceiling of a screen share (F125).
     SetShareMaxBitrate {
         from: VideoBitrate,
         to: VideoBitrate,
     },
-    /// Réseau modifié, appliqué au redémarrage seulement (F79).
+    /// Network modified, applied at restart only (F79).
     SetNetwork(NetworkConfig),
-    /// Clé ajoutée aux admins.
+    /// Key added to the admins.
     AddAdmin(PublicKey),
-    /// Clé retirée des admins.
+    /// Key removed from the admins.
     RemoveAdmin(PublicKey),
-    /// Clé bannie, ou date de fin changée.
+    /// Key banned, or end date changed.
     Ban(BanEntry),
-    /// Clé débannie.
+    /// Key unbanned.
     Unban(PublicKey),
-    /// Catégorie créée ; l'identifiant n'est connu que dans le sens base
-    /// vers fichier.
+    /// Category created; the identifier is known only in the database
+    /// to file direction.
     CreateCategory {
         id: Option<CategoryId>,
         name: CategoryName,
         position: Position,
     },
-    /// Catégorie renommée, sans perte (F77).
+    /// Category renamed, without loss (F77).
     RenameCategory {
         id: CategoryId,
         from: CategoryName,
         to: CategoryName,
     },
-    /// Catégorie déplacée.
+    /// Category moved.
     MoveCategory {
         id: CategoryId,
         name: CategoryName,
         position: Position,
     },
-    /// Catégorie supprimée (F83).
+    /// Category deleted (F83).
     DeleteCategory { id: CategoryId, name: CategoryName },
-    /// Canal créé.
+    /// Channel created.
     CreateChannel {
         channel: ChannelEntry,
         parent: Parent,
         position: Position,
     },
-    /// Canal renommé, historique conservé (F77).
+    /// Channel renamed, history kept (F77).
     RenameChannel {
         id: ChannelId,
         from: ChannelName,
         to: ChannelName,
     },
-    /// Canal déplacé, dans sa catégorie ou dans une autre.
+    /// Channel moved, within its category or to another.
     MoveChannel {
         id: ChannelId,
         name: ChannelName,
         parent: Parent,
         position: Position,
     },
-    /// Type, débit, droit de partager, historique ou accès d'un canal
-    /// modifié.
+    /// Type, bitrate, sharing right, history or access of a modified
+    /// channel.
     UpdateChannel {
         id: ChannelId,
         name: ChannelName,
         from: ChannelSettings,
         to: ChannelSettings,
     },
-    /// Canal supprimé avec son historique (F83).
+    /// Channel deleted with its history (F83).
     DeleteChannel { id: ChannelId, name: ChannelName },
 }
 
 impl Change {
-    /// Le changement détruit-il des données (canal ou catégorie) ?
+    /// Does the change destroy data (channel or category)?
     pub(crate) fn is_deletion(&self) -> bool {
         match self {
             Change::DeleteCategory { .. } | Change::DeleteChannel { .. } => true,
@@ -127,9 +127,9 @@ impl Change {
     }
 }
 
-/// Changements qui font passer de `before` à `after`, dans un ordre
-/// applicable : réglages, admins, bannissements, créations et
-/// modifications, puis suppressions de canaux et enfin de catégories.
+/// Changes that lead from `before` to `after`, in an
+/// applicable order: settings, admins, bans, creations and
+/// modifications, then channel deletions and finally category deletions.
 pub(crate) fn diff(before: &ConfigDocument, after: &ConfigDocument) -> Vec<Change> {
     let mut changes = settings(before.settings(), after.settings());
     if before.network() != after.network() {
@@ -170,7 +170,7 @@ fn settings(before: &ServerSettings, after: &ServerSettings) -> Vec<Change> {
     changes
 }
 
-/// Retraits puis ajouts ; l'ordre de la liste ne compte pas.
+/// Removals then additions; the order of the list does not matter.
 fn admins(before: &[PublicKey], after: &[PublicKey]) -> Vec<Change> {
     let removed = before.iter().filter(|key| !after.contains(key));
     let added = after.iter().filter(|key| !before.contains(key));
@@ -180,7 +180,7 @@ fn admins(before: &[PublicKey], after: &[PublicKey]) -> Vec<Change> {
         .collect()
 }
 
-/// Débannissements, puis bannissements nouveaux ou dont la fin a changé.
+/// Unbans, then new bans or bans whose end changed.
 fn bans(before: &[BanEntry], after: &[BanEntry]) -> Vec<Change> {
     let find =
         |list: &[BanEntry], key: PublicKey| list.iter().find(|ban| ban.public_key == key).copied();

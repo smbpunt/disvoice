@@ -1,8 +1,8 @@
-//! Réactions (F206 à F210) : ajout, retrait, retrait d'un emoji pour tous
-//! par un admin, et qui a réagi. Les changements sont diffusés aux seules
-//! sessions qui peuvent lire le message (portée `Scope::Message`) ; ce qui
-//! dépend du lecteur (« j'ai réagi ») ne voyage que dans `history`, ou dans
-//! `reaction_changed`, qui nomme l'utilisateur.
+//! Reactions (F206 to F210): add, remove, removal of an emoji for everyone
+//! by an admin, and who reacted. Changes are broadcast only to the
+//! sessions that can read the message (scope `Scope::Message`); what
+//! depends on the reader ("I reacted") travels only in `history`, or in
+//! `reaction_changed`, which names the user.
 
 pub(crate) mod store;
 mod summary;
@@ -19,12 +19,12 @@ use crate::net::dispatch::Caller;
 use crate::storage::SqliteStore;
 use store::Changed;
 
-/// Opération sur sa propre réaction : `store::add` ou `store::remove`.
+/// Operation on one's own reaction: `store::add` or `store::remove`.
 type OwnReactionChange =
     fn(&mut SqliteStore, Requester, MessageId, Emoji) -> Result<Option<Changed>, ChatError>;
 
-/// Ajoute ou retire la réaction de l'appelant, puis diffuse
-/// `reaction_changed` à ceux qui peuvent lire le message.
+/// Adds or removes the caller's reaction, then broadcasts
+/// `reaction_changed` to those who can read the message.
 async fn change(
     context: &Context,
     caller: Caller,
@@ -51,7 +51,7 @@ async fn change(
     broadcast(context, changed.channel, message_id, message).await
 }
 
-/// `add_reaction` : ajoute sa réaction (F207, F209).
+/// `add_reaction`: adds their reaction (F207, F209).
 pub(crate) async fn add(
     context: &Context,
     caller: Caller,
@@ -61,7 +61,7 @@ pub(crate) async fn add(
     change(context, caller, message_id, emoji, store::add).await
 }
 
-/// `remove_reaction` : retire sa réaction (F207).
+/// `remove_reaction`: removes their reaction (F207).
 pub(crate) async fn remove(
     context: &Context,
     caller: Caller,
@@ -71,8 +71,8 @@ pub(crate) async fn remove(
     change(context, caller, message_id, emoji, store::remove).await
 }
 
-/// `clear_reaction` : un admin retire l'emoji pour tous (F210), puis
-/// `reaction_cleared` est diffusé.
+/// `clear_reaction`: an admin removes the emoji for everyone (F210), then
+/// `reaction_cleared` is broadcast.
 pub(crate) async fn clear(
     context: &Context,
     caller: Caller,
@@ -94,7 +94,7 @@ pub(crate) async fn clear(
     .await
 }
 
-/// `fetch_reactors` : envoie `reactors` au seul demandeur (F208).
+/// `fetch_reactors`: sends `reactors` to the requester alone (F208).
 pub(crate) async fn reactors(
     context: &Context,
     caller: Caller,

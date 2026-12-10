@@ -1,4 +1,4 @@
-//! Utilisateurs, rôle lu dans les clés admins, bannissements par clé.
+//! Users, role read from the admin keys, bans by key.
 
 use disvoice_protocol::{BanExpiry, Nickname, NicknameKey, PublicKey, Role, Timestamp, UserId};
 use rusqlite::{OptionalExtension, params};
@@ -10,17 +10,13 @@ use crate::storage::StoreError;
 
 type UserRow = (i64, Vec<u8>, String, i64);
 
-/// Clé publique telle que lue en base.
+/// Public key as read from the database.
 pub(super) fn key_from_sql(bytes: Vec<u8>) -> Result<PublicKey, StoreError> {
-    let bytes: [u8; 32] = decode(
-        bytes
-            .try_into()
-            .map_err(|_| "clé publique de taille invalide"),
-    )?;
+    let bytes: [u8; 32] = decode(bytes.try_into().map_err(|_| "public key of invalid size"))?;
     Ok(PublicKey::from_bytes(bytes))
 }
 
-/// Fin de bannissement telle qu'en base : `None` pour un bannissement définitif.
+/// End of a ban as in the database: `None` for a permanent ban.
 pub(super) fn expiry_from_sql(expires_at: Option<i64>) -> BanExpiry {
     match expires_at {
         None => BanExpiry::Permanent,
@@ -72,7 +68,7 @@ impl UserWriter for SqliteStore {
         nickname: &Nickname,
         now: Timestamp,
     ) -> Result<UserRecord, StoreError> {
-        // Plancher d'historique : le dernier message existant à la création.
+        // History floor: the last existing message at creation.
         let (id, floor): (i64, i64) = self.connection.query_row(
             "INSERT INTO users (public_key, nickname, nickname_key, created_at, last_seen_at,
                                 history_floor)

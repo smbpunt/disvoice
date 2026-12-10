@@ -1,12 +1,12 @@
-//! Étape en Rust de la migration 0008 : indexer les messages existants.
+//! Rust step of migration 0008: index the existing messages.
 
 use rusqlite::{Transaction, params};
 
-/// Remplit l'index de recherche avec les mots pliés de chaque message
-/// existant (`text::index_text`, pas de ligne pour un message sans mot),
-/// puis le compacte une fois (`optimize`). C'est le seul `optimize` du
-/// serveur : ni au démarrage ni sur minuterie, il bloquerait le fil de la
-/// base (mesure de T57).
+/// Fills the search index with the folded words of each existing
+/// message (`text::index_text`, no row for a message without a word),
+/// then compacts it once (`optimize`). It is the only `optimize` of the
+/// server: neither at startup nor on a timer, it would block the database
+/// thread (T57 measurement).
 pub(super) fn index_existing_messages(transaction: &Transaction<'_>) -> rusqlite::Result<()> {
     let mut read = transaction.prepare("SELECT id, body FROM messages ORDER BY id")?;
     let mut insert =

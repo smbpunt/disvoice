@@ -1,4 +1,4 @@
-//! Implémentation SQLite des traits de stockage.
+//! SQLite implementation of the storage traits.
 
 mod chat;
 mod layout;
@@ -18,19 +18,19 @@ use rusqlite::Connection;
 use super::StoreError;
 use super::migrations::migrate;
 
-/// Base SQLite ouverte et migrée. Ne s'utilise que depuis le thread de la
-/// base (voir `Database`).
+/// SQLite database opened and migrated. To be used only from the
+/// database thread (see `Database`).
 pub(crate) struct SqliteStore {
     connection: Connection,
 }
 
 impl SqliteStore {
-    /// Ouvre le fichier de base, le crée au besoin et applique les migrations.
+    /// Opens the database file, creates it if needed and applies the migrations.
     pub(crate) fn open(path: &Path) -> Result<Self, StoreError> {
         Self::prepare(Connection::open(path)?)
     }
 
-    /// Base en mémoire, pour les tests.
+    /// In-memory database, for tests.
     #[cfg(test)]
     pub(crate) fn open_in_memory() -> Result<Self, StoreError> {
         Self::prepare(Connection::open_in_memory()?)
@@ -45,18 +45,18 @@ impl SqliteStore {
     }
 }
 
-/// Convertit une valeur lue en base vers un type validé.
+/// Converts a value read from the database to a validated type.
 fn decode<T, E: std::fmt::Display>(result: Result<T, E>) -> Result<T, StoreError> {
     result.map_err(|error| StoreError::Corrupt(error.to_string()))
 }
 
-/// Convertit un entier SQLite en `u64` strictement positif d'identifiant.
+/// Converts an SQLite integer into a strictly positive `u64` identifier.
 fn id_from_sql<M>(value: i64) -> Result<disvoice_protocol::Id<M>, StoreError> {
     let unsigned = decode(u64::try_from(value))?;
     decode(disvoice_protocol::Id::new(unsigned))
 }
 
-/// Convertit un identifiant en entier SQLite.
+/// Converts an identifier into an SQLite integer.
 fn id_to_sql<M>(id: disvoice_protocol::Id<M>) -> Result<i64, StoreError> {
     decode(i64::try_from(id.get()))
 }

@@ -1,5 +1,5 @@
-//! Tâche du vocal pilotée par ses messages, sans client WebRTC : présence,
-//! diffusion et refus hors du vocal. Modération et partages : `tests/`.
+//! Voice task driven by its messages, without WebRTC client: presence,
+//! broadcast and refusal outside voice. Moderation and shares: `tests/`.
 
 mod moderation;
 
@@ -42,7 +42,7 @@ fn channel(id: u64) -> ChannelId {
     ChannelId::new(id).unwrap()
 }
 
-/// Canaux vocaux publics 5 et 6, et canal 7 réservé aux admins.
+/// Public voice channels 5 and 6, and channel 7 reserved to admins.
 fn layout() -> Layout {
     let voice = |id, audience| ChannelInfo {
         id: channel(id),
@@ -67,14 +67,14 @@ fn layout() -> Layout {
     }
 }
 
-/// Registre, tâche du vocal et une session de membre inscrite par
-/// utilisateur. La tâche du vocal vit tant que son `VoiceTask` est gardé.
+/// Registry, voice task and one registered member session per
+/// user. The voice task lives as long as its `VoiceTask` is kept.
 async fn setup(users: &[u64]) -> (VoiceHandle, VoiceTask, Vec<mpsc::Receiver<ServerMessage>>) {
     let (voice, task, inboxes, _hub) = setup_with_hub(users).await;
     (voice, task, inboxes)
 }
 
-/// Comme `setup`, avec le registre.
+/// Like `setup`, with the registry.
 async fn setup_with_hub(
     users: &[u64],
 ) -> (
@@ -111,7 +111,7 @@ async fn setup_with_hub(
     (voice, task, inboxes, hub)
 }
 
-/// Prochain message vocal reçu (les arrivées d'utilisateurs sont ignorées).
+/// Next voice message received (user arrivals are ignored).
 async fn next_voice(inbox: &mut mpsc::Receiver<ServerMessage>) -> ServerMessage {
     loop {
         match inbox.recv().await.unwrap() {
@@ -138,7 +138,7 @@ async fn presence_is_broadcast_and_listed() {
     assert_eq!(next_voice(&mut inboxes[1]).await, joined);
     let states = voice.states().await.unwrap();
     assert_eq!(states, vec![seat(1, 5)]);
-    // Fin d'une ancienne session : ignorée ; fin de la bonne : départ.
+    // End of an old session: ignored; end of the right one: departure.
     voice
         .disconnect(
             Participant {
@@ -177,7 +177,7 @@ async fn evicted_seats_leave_and_others_stay() {
         .join(who(3), channel(6), SelfVoice::Open)
         .await
         .unwrap();
-    // La place de 3 a changé entre-temps : ignorée.
+    // The seat of 3 changed in the meantime: ignored.
     let eviction = |id, channel_id, reason| Eviction {
         user: user(id),
         channel: channel(channel_id),
@@ -191,7 +191,7 @@ async fn evicted_seats_leave_and_others_stay() {
     voice.evict(evictions).await.unwrap();
     let states = voice.states().await.unwrap();
     assert_eq!(states, vec![seat(3, 6)]);
-    // Chaque départ porte la raison de sa place (F136).
+    // Each departure carries the reason of its seat (F136).
     let mut left = Vec::new();
     while left.len() < 2 {
         if let ServerMessage::VoiceLeft {
@@ -211,7 +211,7 @@ async fn evicted_seats_leave_and_others_stay() {
     );
 }
 
-/// Un membre ne reçoit ni présence ni « qui parle » d'un canal réservé.
+/// A member receives neither presence nor "who speaks" of a reserved channel.
 #[tokio::test]
 async fn reserved_channel_events_do_not_reach_members() {
     let (voice, _task, mut inboxes) = setup(&[1, 2]).await;
@@ -234,7 +234,7 @@ async fn reserved_channel_events_do_not_reach_members() {
         self_voice: SelfVoice::Open,
         reason: disvoice_protocol::VoiceJoinReason::Joined,
     };
-    // Rien du canal 7 : le premier message vocal reçu est l'arrivée dans 5.
+    // Nothing from channel 7: the first voice message received is the arrival in 5.
     assert_eq!(next_voice(&mut inboxes[1]).await, joined);
 }
 
@@ -250,7 +250,7 @@ async fn requests_outside_voice_are_invalid() {
         voice.speaking(who(1), SpeakingState::Speaking).await,
         refused
     );
-    // Quitter sans être dans un canal est sans effet.
+    // Leaving without being in a channel has no effect.
     assert_eq!(voice.leave(user(1), VoiceLeaveReason::Left).await, Ok(()));
 }
 
@@ -267,7 +267,7 @@ async fn invalid_offer_is_refused_without_opening_a_session() {
         voice.offer(who(1), local, garbage).await,
         Err(ErrorCode::MalformedMessage)
     );
-    // Pas de session ouverte : une réponse reste hors d'état.
+    // No open session: an answer stays out of state.
     let answer = SessionDescription::new("v=0").unwrap();
     assert_eq!(
         voice.answer(who(1), answer).await,

@@ -1,4 +1,4 @@
-//! Messages, mentions et non-lus en mémoire.
+//! Messages, mentions and unread counts in memory.
 
 use disvoice_protocol::{
     ChannelId, ChatMessage, MentionSet, MessageBody, MessageId, Nickname, PinState, Reply,
@@ -14,7 +14,7 @@ use crate::chat::{
 use crate::rights::{ChannelPolicy, HistoryFloor, Searchable, Viewer};
 use crate::storage::StoreError;
 
-/// Message tel que stocké : le pseudo de l'auteur est lu à l'affichage.
+/// Message as stored: the author's nickname is read at display time.
 #[derive(Debug, Clone)]
 pub(super) struct StoredMessage {
     pub(super) id: MessageId,
@@ -28,7 +28,7 @@ pub(super) struct StoredMessage {
 }
 
 impl MemoryStore {
-    /// Identifiant du dernier message existant (0 : aucun).
+    /// Identifier of the last existing message (0: none).
     pub(super) fn last_message_id(&self) -> u64 {
         self.messages
             .iter()
@@ -49,8 +49,8 @@ impl MemoryStore {
         self.messages.iter().find(|message| message.id == id)
     }
 
-    /// Message cité par `reply` : `unavailable` s'il est supprimé, ou
-    /// d'un autre canal (base incohérente), comme en SQLite.
+    /// Message quoted by `reply`: `unavailable` if it is deleted, or
+    /// from another channel (inconsistent database), like in SQLite.
     fn quote(&self, reply: &StoredMessage, reply_to: MessageId) -> Result<Reply, StoreError> {
         let same_channel = |quoted: &&StoredMessage| quoted.channel_id == reply.channel_id;
         let Some(quoted) = self.stored(reply_to).filter(same_channel) else {
@@ -144,7 +144,7 @@ impl MessageReader for MemoryStore {
 
 impl MessageWriter for MemoryStore {
     fn insert_message(&mut self, draft: &MessageDraft) -> Result<MessageId, StoreError> {
-        // Identifiants jamais réutilisés, comme AUTOINCREMENT.
+        // Identifiers never reused, like AUTOINCREMENT.
         let last = self.messages.last().map_or(0, |message| message.id.get());
         let id = MessageId::new(last.max(self.highest_deleted_message_id) + 1)
             .map_err(|error| StoreError::Corrupt(error.to_string()))?;
@@ -189,7 +189,7 @@ impl MessageWriter for MemoryStore {
     }
 }
 
-/// Sans index : chaque message est comparé par la règle pure (F221).
+/// Without index: each message is compared by the pure rule (F221).
 impl SearchReader for MemoryStore {
     fn search_messages(
         &self,
@@ -250,7 +250,7 @@ impl ReadStateStore for MemoryStore {
             if !is_unread(message.id, message.author_id, user, last_read, floor) {
                 continue;
             }
-            // Un seul compteur par message (F152, F215).
+            // A single counter per message (F152, F215).
             let quoted_author = message
                 .reply_to
                 .and_then(|id| self.stored(id))

@@ -1,6 +1,6 @@
-//! Retouche d'un fichier existant par une liste de changements (F80) : les
-//! commentaires et la mise en forme restent, les blocs ajoutés sont
-//! commentés comme un fichier neuf.
+//! Patching of an existing file by a list of changes (F80): comments
+//! and formatting stay, added blocks are
+//! commented like a new file.
 
 use disvoice_protocol::{CategoryId, ChannelId, PublicKey};
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, Value};
@@ -17,25 +17,25 @@ use layout::LayoutChanges;
 
 mod layout;
 
-/// Le fichier ne contient pas un élément que les changements visent.
+/// The file does not contain an element that the changes target.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum PatchError {
-    /// Canal à modifier absent du fichier.
+    /// Channel to modify absent from the file.
     #[error("le canal {0} est introuvable dans le fichier")]
     MissingChannel(ChannelId),
-    /// Catégorie à modifier absente du fichier.
+    /// Category to modify absent from the file.
     #[error("la catégorie {0} est introuvable dans le fichier")]
     MissingCategory(CategoryId),
-    /// Catégorie créée introuvable à sa position.
+    /// Created category not found at its position.
     #[error("aucune catégorie à la position {0} du fichier")]
     MissingNewCategory(u32),
-    /// Un champ attendu comme liste de blocs ne l'est pas.
+    /// A field expected as a list of blocks is not.
     #[error("« {0} » n'est pas une liste de blocs [[{0}]]")]
     NotTables(&'static str),
 }
 
-/// Applique les changements au fichier, qui doit correspondre au document
-/// de départ de la différence.
+/// Applies the changes to the file, which must match the starting
+/// document of the difference.
 pub(crate) fn patch(file: &mut DocumentMut, changes: &[Change]) -> Result<(), PatchError> {
     let root = file.as_table_mut();
     let mut layout = LayoutChanges::default();
@@ -47,8 +47,8 @@ pub(crate) fn patch(file: &mut DocumentMut, changes: &[Change]) -> Result<(), Pa
     Ok(())
 }
 
-/// Applique un changement de réglage ; range ceux de disposition, qui
-/// s'appliquent ensemble.
+/// Applies a setting change; sets aside those of layout, which
+/// are applied together.
 fn apply<'a>(
     root: &mut Table,
     change: &'a Change,
@@ -91,7 +91,7 @@ fn apply<'a>(
     Ok(())
 }
 
-/// Champ de la racine.
+/// Root field.
 fn set_root(root: &mut Table, key: &str, value: impl Into<Value>, comment: &str) {
     set_field(root, key, value.into(), comment, Style::Commented);
 }
@@ -138,7 +138,7 @@ fn add_admin(root: &mut Table, key: PublicKey) {
     }
 }
 
-/// Bannissement nouveau (bloc ajouté) ou date de fin changée.
+/// New ban (added block) or end date changed.
 fn apply_ban(root: &mut Table, ban: &BanEntry) -> Result<(), PatchError> {
     let bans = tables_or_new(root, word::BANS)?;
     let existing = bans
@@ -151,7 +151,7 @@ fn apply_ban(root: &mut Table, ban: &BanEntry) -> Result<(), PatchError> {
     Ok(())
 }
 
-/// Blocs `[[key]]` d'une table, s'il y en a.
+/// `[[key]]` blocks of a table, if there are any.
 fn tables_mut<'a>(
     table: &'a mut Table,
     key: &'static str,
@@ -165,8 +165,8 @@ fn tables_mut<'a>(
     }
 }
 
-/// Blocs `[[key]]` d'une table, créés vides au besoin (un `key = []`
-/// devient une liste de blocs).
+/// `[[key]]` blocks of a table, created empty if needed (a `key = []`
+/// becomes a list of blocks).
 fn tables_or_new<'a>(
     table: &'a mut Table,
     key: &'static str,
@@ -181,14 +181,14 @@ fn tables_or_new<'a>(
         .ok_or(PatchError::NotTables(key))
 }
 
-/// Clé publique d'une valeur texte.
+/// Public key of a text value.
 fn value_key(value: &Value) -> Option<PublicKey> {
     value
         .as_str()
         .and_then(|text| PublicKey::from_hex(text).ok())
 }
 
-/// Clé publique d'un bloc `[[bans]]`.
+/// Public key of a `[[bans]]` block.
 fn table_key(table: &Table) -> Option<PublicKey> {
     table
         .get(word::PUBLIC_KEY)
@@ -196,7 +196,7 @@ fn table_key(table: &Table) -> Option<PublicKey> {
         .and_then(value_key)
 }
 
-/// Identifiant d'un bloc de canal ou de catégorie.
+/// Identifier of a channel or category block.
 fn table_id(table: &Table) -> Option<u64> {
     table
         .get(word::ID)

@@ -1,5 +1,5 @@
-//! Noms des champs et des valeurs du fichier version 2 : une seule source
-//! pour l'analyse, le rendu et la retouche.
+//! Names of the fields and values of the version 2 file: a single source
+//! for parsing, rendering and patching.
 
 use disvoice_protocol::{
     ChannelAudience, ChannelFormatting, ChannelType, HistoryMode, SharePolicy,
@@ -33,7 +33,7 @@ pub(crate) const AUDIENCE: &str = "audience";
 pub(crate) const SHARE: &str = "share";
 pub(crate) const FORMATTING: &str = "formatting";
 
-/// Champs admis à la racine (`password` est traité à part).
+/// Fields allowed at the root (`password` is handled separately).
 pub(crate) const ROOT_KEYS: &[&str] = &[
     CONFIG_VERSION,
     NAME,
@@ -46,23 +46,23 @@ pub(crate) const ROOT_KEYS: &[&str] = &[
     CHANNELS,
     CATEGORIES,
 ];
-/// Champs admis dans `[network]`.
+/// Fields allowed in `[network]`.
 pub(crate) const NETWORK_KEYS: &[&str] = &[
     BIND_ADDRESS,
     WEBSOCKET_PORT,
     AUDIO_PORT,
     PUBLIC_AUDIO_ADDRESS,
 ];
-/// Champs admis dans un bloc `[[bans]]`.
+/// Fields allowed in a `[[bans]]` block.
 pub(crate) const BAN_KEYS: &[&str] = &[PUBLIC_KEY, EXPIRES];
-/// Champs admis dans un bloc de canal.
+/// Fields allowed in a channel block.
 pub(crate) const CHANNEL_KEYS: &[&str] = &[
     ID, NAME, TYPE, BITRATE, HISTORY, AUDIENCE, SHARE, FORMATTING,
 ];
-/// Champs admis dans un bloc `[[categories]]`.
+/// Fields allowed in a `[[categories]]` block.
 pub(crate) const CATEGORY_KEYS: &[&str] = &[ID, NAME, CHANNELS];
 
-/// Mot du fichier pour un type de canal.
+/// Word of the file for a channel type.
 pub(crate) fn channel_type_word(channel_type: ChannelType) -> &'static str {
     match channel_type {
         ChannelType::Voice => "voice",
@@ -70,7 +70,7 @@ pub(crate) fn channel_type_word(channel_type: ChannelType) -> &'static str {
     }
 }
 
-/// Type de canal d'après son mot.
+/// Channel type from its word.
 pub(crate) fn channel_type_from(word: &str) -> Option<ChannelType> {
     find_word(
         [ChannelType::Voice, ChannelType::Text],
@@ -79,7 +79,7 @@ pub(crate) fn channel_type_from(word: &str) -> Option<ChannelType> {
     )
 }
 
-/// Mot du fichier pour un réglage d'historique.
+/// Word of the file for a history setting.
 pub(crate) fn history_word(history: HistoryMode) -> &'static str {
     match history {
         HistoryMode::Full => "full",
@@ -87,7 +87,7 @@ pub(crate) fn history_word(history: HistoryMode) -> &'static str {
     }
 }
 
-/// Réglage d'historique d'après son mot.
+/// History setting from its word.
 pub(crate) fn history_from(word: &str) -> Option<HistoryMode> {
     find_word(
         [HistoryMode::Full, HistoryMode::SinceJoin],
@@ -96,7 +96,7 @@ pub(crate) fn history_from(word: &str) -> Option<HistoryMode> {
     )
 }
 
-/// Mot du fichier pour l'accès à un canal.
+/// Word of the file for the access to a channel.
 pub(crate) fn audience_word(audience: ChannelAudience) -> &'static str {
     match audience {
         ChannelAudience::Everyone => "everyone",
@@ -104,7 +104,7 @@ pub(crate) fn audience_word(audience: ChannelAudience) -> &'static str {
     }
 }
 
-/// Accès à un canal d'après son mot.
+/// Access to a channel from its word.
 pub(crate) fn audience_from(word: &str) -> Option<ChannelAudience> {
     find_word(
         [ChannelAudience::Everyone, ChannelAudience::Admins],
@@ -113,7 +113,7 @@ pub(crate) fn audience_from(word: &str) -> Option<ChannelAudience> {
     )
 }
 
-/// Mot du fichier pour le droit de partager d'un canal vocal.
+/// Word of the file for the sharing right of a voice channel.
 pub(crate) fn share_word(share: SharePolicy) -> &'static str {
     match share {
         SharePolicy::Everyone => "everyone",
@@ -122,7 +122,7 @@ pub(crate) fn share_word(share: SharePolicy) -> &'static str {
     }
 }
 
-/// Droit de partager d'après son mot.
+/// Sharing right from its word.
 pub(crate) fn share_from(word: &str) -> Option<SharePolicy> {
     find_word(
         [
@@ -135,7 +135,7 @@ pub(crate) fn share_from(word: &str) -> Option<SharePolicy> {
     )
 }
 
-/// Mot du fichier pour la mise en forme d'un canal (F199).
+/// Word of the file for the formatting of a channel (F199).
 pub(crate) fn formatting_word(formatting: ChannelFormatting) -> &'static str {
     match formatting {
         ChannelFormatting::Enabled => "enabled",
@@ -143,7 +143,7 @@ pub(crate) fn formatting_word(formatting: ChannelFormatting) -> &'static str {
     }
 }
 
-/// Mise en forme d'après son mot.
+/// Formatting from its word.
 pub(crate) fn formatting_from(word: &str) -> Option<ChannelFormatting> {
     find_word(
         [ChannelFormatting::Enabled, ChannelFormatting::Disabled],
@@ -152,7 +152,7 @@ pub(crate) fn formatting_from(word: &str) -> Option<ChannelFormatting> {
     )
 }
 
-/// Valeur dont le mot est `word`, parmi toutes les valeurs du type.
+/// Value whose word is `word`, among all the values of the type.
 fn find_word<T: Copy, const N: usize>(
     all: [T; N],
     word_of: fn(T) -> &'static str,

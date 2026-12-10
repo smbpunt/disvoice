@@ -1,6 +1,6 @@
-//! Catégories et canaux (F10, F11, F13, F26, F53, F73 côté stockage) :
-//! réservés aux admins, chaque changement diffuse à chaque session la
-//! disposition qu'elle voit.
+//! Categories and channels (F10, F11, F13, F26, F53, F73 storage side):
+//! reserved to admins, each change broadcasts to each session the
+//! layout it sees.
 
 mod plan;
 mod request;
@@ -17,33 +17,33 @@ use crate::rights::{Action, authorize};
 use crate::server_info::SettingsStore;
 use store::{EditError, apply};
 
-/// Traite un message de disposition reçu par `dispatch`.
+/// Handles a layout message received by `dispatch`.
 pub(crate) async fn handle(
     context: &Context,
     caller: Caller,
     message: ClientMessage,
 ) -> Result<(), ErrorCode> {
-    // `dispatch` n'aiguille ici que les messages de disposition.
+    // `dispatch` routes only layout messages here.
     let edit = LayoutEdit::from_message(message)
-        .ok_or_else(|| internal("message hors disposition aiguillé vers layout"))?;
+        .ok_or_else(|| internal("non-layout message routed to layout"))?;
     self::edit(context, caller, edit).await
 }
 
-/// Applique une modification demandée par `caller` puis diffuse la
-/// nouvelle disposition (`layout_changed`, filtré par session).
+/// Applies a change requested by `caller` then broadcasts the
+/// new layout (`layout_changed`, filtered by session).
 ///
-/// Les participants d'un canal vocal supprimé, ou devenu réservé pour les
-/// membres, le quittent d'abord (`voice_left`) ; les membres qui gagnent un
-/// canal rendu à tous reçoivent `view_refreshed` (F75).
+/// The participants of a deleted voice channel, or one that became reserved for
+/// members, leave it first (`voice_left`); the members who gain a
+/// channel opened to everyone receive `view_refreshed` (F75).
 async fn edit(context: &Context, caller: Caller, edit: LayoutEdit) -> Result<(), ErrorCode> {
     authorize(caller.role, Action::ManageChannels)?;
     let revisions = context.layout_revisions.clone();
-    // Numérotée dans le thread de la base : l'ordre des numéros est celui
-    // des écritures, et le registre ignore une disposition périmée.
+    // Numbered on the database thread: the order of the numbers is that
+    // of the writes, and the registry ignores a stale layout.
     let (applied, revision) = context
         .database
         .call(move |store| {
-            // Débit par défaut lu en base : il change à chaud.
+            // Default bitrate read from the database: it changes live.
             let default_bitrate = store.server_settings()?.default_bitrate;
             let applied = apply(store, edit, default_bitrate)?;
             Ok::<_, EditError>((applied, revisions.next()))

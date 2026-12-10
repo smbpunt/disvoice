@@ -1,23 +1,23 @@
-//! Diffusion d'un message de chat créé ou modifié, en logique pure : chaque
-//! lecteur reçoit le message avec la variante du message cité choisie pour
-//! lui par `rights::message_for` (F213).
+//! Broadcast of a created or edited chat message, in pure logic: each
+//! reader receives the message with the quoted-message variant chosen for
+//! them by `rights::message_for` (F213).
 
 use disvoice_protocol::{ChatMessage, ServerMessage};
 
 use crate::rights::{self, ChannelPolicy, Viewer};
 
-/// Ce qui arrive au message diffusé.
+/// What happens to the broadcast message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ChatEvent {
-    /// Nouveau message (`message_created`).
+    /// New message (`message_created`).
     Created,
-    /// Message modifié (`message_edited`).
+    /// Message edited (`message_edited`).
     Edited,
 }
 
 impl ChatEvent {
-    /// Événement destiné à `viewer`, qui peut lire `message`, d'un canal
-    /// réglé par `policy`.
+    /// Event destined to `viewer`, who can read `message`, of a channel
+    /// set by `policy`.
     pub(crate) fn server_message_for(
         self,
         viewer: Viewer,

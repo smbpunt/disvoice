@@ -1,5 +1,5 @@
-//! Retouche du fichier : pour chaque sorte de changement, le fichier
-//! retouché décrit l'état cible et garde les commentaires (F80).
+//! Patching of the file: for each kind of change, the patched file
+//! describes the target state and keeps the comments (F80).
 
 use std::collections::HashSet;
 
@@ -9,25 +9,25 @@ use super::super::diff::diff;
 use super::super::patch::patch;
 use super::{FIXTURE, KEY_C, assert_fully_commented, doc, edited};
 
-/// Retouche `file` pour qu'il décrive `target`, et vérifie le résultat.
+/// Patches `file` so that it describes `target`, and checks the result.
 fn patched(file: &str, target: &str) -> String {
     let changes = diff(&doc(file), &doc(target));
     let mut toml: DocumentMut = file.parse().unwrap();
     patch(&mut toml, &changes).unwrap();
     let text = toml.to_string();
-    assert_eq!(doc(&text), doc(target), "état cible attendu :\n{text}");
+    assert_eq!(doc(&text), doc(target), "expected target state:\n{text}");
     assert_fully_commented(&text);
     text
 }
 
-/// Commentaires du fixture (lignes « # … » et fins de ligne).
+/// Fixture comments ("# …" lines and end-of-line comments).
 fn comments(text: &str) -> HashSet<String> {
     text.lines()
         .filter_map(|line| line.find('#').map(|start| line[start..].trim().to_owned()))
         .collect()
 }
 
-/// Le fichier retouché garde tous les commentaires, sauf `lost`.
+/// The patched file keeps all the comments, except `lost`.
 fn assert_comments_kept(result: &str, lost: &[&str]) {
     let kept = comments(result);
     for comment in comments(FIXTURE) {
@@ -42,7 +42,7 @@ fn assert_comments_kept(result: &str, lost: &[&str]) {
 
 type Case<'a> = (&'a str, String, &'a [&'a str]);
 
-/// Chaque cas : le fichier retouché décrit la cible et garde ses commentaires.
+/// Each case: the patched file describes the target and keeps its comments.
 fn check_cases(cases: Vec<Case>) {
     for (label, target, lost) in cases {
         let result = patched(FIXTURE, &target);
@@ -54,35 +54,31 @@ fn check_cases(cases: Vec<Case>) {
 #[test]
 fn setting_changes_keep_comments() {
     check_cases(vec![
-        (
-            "nom du serveur",
-            edited("\"Mon serveur\"", "\"Autre\""),
-            &[],
-        ),
+        ("server name", edited("\"Mon serveur\"", "\"Autre\""), &[]),
         ("maximum", edited("max_users = 50", "max_users = 80"), &[]),
         (
-            "débit par défaut",
+            "default bitrate",
             edited("default_bitrate_kbps = 64", "default_bitrate_kbps = 96"),
             &[],
         ),
         (
-            "réseau",
+            "network",
             edited("websocket_port = 7443", "websocket_port = 8443"),
             &[],
         ),
         (
-            "admin ajouté",
+            "admin added",
             edited("\"]\n", &format!("\", \"{KEY_C}\"]\n")),
             &[],
         ),
         (
-            "admin retiré",
+            "admin removed",
             edited(&format!("[\"{}\"]", super::KEY_A), "[]"),
             &[],
         ),
-        ("ban changé", edited("18:00:00Z", "19:00:00Z"), &[]),
+        ("ban changed", edited("18:00:00Z", "19:00:00Z"), &[]),
         (
-            "débannissement",
+            "unban",
             edited(
                 "# Un fâcheux.\n[[bans]]\n# Sa clé.\npublic_key = \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n# Jusqu'à quand.\nexpires = 2026-12-05T18:00:00Z   # absent : définitif\n",
                 "",
@@ -103,12 +99,12 @@ fn layout_changes_keep_comments() {
     let games = "# Les jeux.\n[[categories]]\n# Son id.\nid = 2\n# Son nom.\nname = \"Jeux\"\n";
     check_cases(vec![
         (
-            "canal renommé",
+            "channel renamed",
             edited("name = \"Partie\"", "name = \"Tournoi\""),
             &[],
         ),
         (
-            "canal modifié",
+            "channel modified",
             edited("bitrate_kbps = 96", "bitrate_kbps = 128").replace(
                 "audience = \"everyone\"    # ou \"admins\"",
                 "audience = \"admins\"    # ou \"admins\"",
@@ -116,7 +112,7 @@ fn layout_changes_keep_comments() {
             &[],
         ),
         (
-            "canal devenu texte",
+            "channel became text",
             edited(
                 "type = \"voice\"\n# Son débit.\nbitrate_kbps = 96",
                 "type = \"text\"",
@@ -124,18 +120,18 @@ fn layout_changes_keep_comments() {
             &[],
         ),
         (
-            "catégorie renommée",
+            "category renamed",
             edited("name = \"Jeux\"", "name = \"Loisirs\""),
             &[],
         ),
-        ("canal supprimé", edited(party, ""), &["# La partie."]),
+        ("channel deleted", edited(party, ""), &["# La partie."]),
         (
-            "catégorie supprimée",
+            "category deleted",
             edited(party, "").replace(games, ""),
             &["# La partie.", "# Les jeux."],
         ),
         (
-            "canal déplacé ailleurs",
+            "channel moved elsewhere",
             edited(party, "").replace(
                 "# Son débit.\nbitrate_kbps = 64\n",
                 &format!("# Son débit.\nbitrate_kbps = 64\n{party}"),
@@ -143,7 +139,7 @@ fn layout_changes_keep_comments() {
             &[],
         ),
         (
-            "catégories réordonnées",
+            "categories reordered",
             edited(party, "").replace(games, "").replace(
                 "# La catégorie générale.",
                 &format!("{games}{party}\n# La catégorie générale."),
@@ -180,7 +176,7 @@ fn added_blocks_are_commented() {
     );
     assert!(
         !result.contains("# x"),
-        "le fichier retouché n'a pas les commentaires de la cible"
+        "the patched file lacks the comments of the target"
     );
     assert_comments_kept(&result, &[]);
 }

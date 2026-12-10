@@ -1,5 +1,5 @@
-//! Mentions enregistrées avec leur message, recalculées à la modification
-//! et comptées dans les non-lus : mêmes scénarios en mémoire et en SQLite
+//! Mentions stored with their message, recomputed on modification
+//! and counted in the unread counts: same scenarios in memory and in SQLite
 //! (F112, F114, F116).
 
 use disvoice_protocol::MentionedUsers;
@@ -13,7 +13,7 @@ fn users(ids: &[UserId]) -> MentionSet {
     }
 }
 
-/// Non-lus d'un canal : (messages, mentions `@pseudo`, mentions `@tous`).
+/// Unread counts of a channel: (messages, `@pseudo` mentions, `@tous` mentions).
 fn unread(store: &impl ReadStateStore, user: UserId, channel: ChannelId) -> (u64, u64, u64) {
     store
         .unread_counts(user, HistoryFloor::default())
@@ -25,8 +25,8 @@ fn unread(store: &impl ReadStateStore, user: UserId, channel: ChannelId) -> (u64
         })
 }
 
-/// La mention est rendue avec le message, comptée à part des non-lus, et
-/// recalculée quand le message change ; l'auteur ne se mentionne pas.
+/// The mention is returned with the message, counted apart from unread counts, and
+/// recomputed when the message changes; the author does not mention themselves.
 fn mentions_are_stored_counted_and_recomputed<S: Setup>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
     let sent = post(&mut store, member(alice), channel, "@bob @alice on y va ?");
@@ -46,8 +46,8 @@ fn mentions_are_stored_counted_and_recomputed<S: Setup>(mut store: S) {
     assert_eq!(unread(&store, bob, channel), (1, 0, 0));
 }
 
-/// F114, F152 : `@tous` d'un admin compte pour chaque lecteur, à part des
-/// mentions `@pseudo` ; d'un membre, ce n'est que du texte.
+/// F114, F152: `@tous` from an admin counts for each reader, apart from the
+/// `@nickname` mentions; from a member, it is only text.
 fn everyone_is_reserved_to_admins<S: Setup>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
     let plain = post(&mut store, member(alice), channel, "@tous ce soir ?");
@@ -61,9 +61,9 @@ fn everyone_is_reserved_to_admins<S: Setup>(mut store: S) {
     assert_eq!(unread(&store, bob, channel), (3, 1, 1));
 }
 
-/// F116 : un membre n'est pas mentionné dans un canal réservé ; un
-/// arrivant n'est pas mentionné par la modification d'un message antérieur
-/// à son arrivée en « depuis l'arrivée ».
+/// F116: a member is not mentioned in a reserved channel; a
+/// newcomer is not mentioned by the edit of a message predating
+/// their arrival in "since arrival".
 fn only_readers_are_mentioned<S: Setup + AdminKeys>(mut store: S) {
     let (alice, bob, public, _) = prepare(&mut store);
     let dave = create_user(&mut store, 4, "dave");

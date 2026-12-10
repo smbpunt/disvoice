@@ -1,18 +1,18 @@
-//! Premier démarrage sur un fichier miroir (F52) : la base vide est
-//! initialisée et le fichier y est appliqué dans une seule transaction.
-//! Un échec entre les deux ne laisse pas une base initialisée mais vide,
-//! que le démarrage suivant prendrait pour l'état qui fait foi (il
-//! réécrirait alors le fichier de l'admin d'après elle).
+//! First start on a mirror file (F52): the empty database is
+//! initialized and the file is applied to it in a single transaction.
+//! A failure between the two does not leave an initialized but empty database,
+//! which the next start would take for the authoritative state (it would
+//! then rewrite the admin's file from it).
 
 use super::apply::{self, Atomic, ConfigWriter, Stamp};
 use super::{ConfigStateStore, FileApplied, ProvisioningError, plan_changes};
 use crate::bootstrap::{BootstrapStore, InitialSettings, SeedOutcome, seed_if_empty};
 use crate::config::{Change, NetworkConfig};
 
-/// Initialise la base vide avec `settings`, puis applique les changements
-/// du fichier, en entier ou pas du tout. Sans sauvegarde : une base neuve
-/// n'a rien à perdre. Une base déjà initialisée est refusée, sans rien
-/// écrire : elle passerait sinon des suppressions sans sauvegarde (F84).
+/// Initializes the empty database with `settings`, then applies the changes
+/// of the file, entirely or not at all. Without backup: a new database
+/// has nothing to lose. An already initialized database is refused, without
+/// writing anything: it would otherwise pass deletions without backup (F84).
 pub(crate) fn seed_and_apply<S>(
     store: &mut S,
     settings: &InitialSettings,

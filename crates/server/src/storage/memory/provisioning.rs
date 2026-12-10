@@ -1,5 +1,5 @@
-//! Application d'une configuration en mémoire : comptes de messages,
-//! transaction par copie de l'état et sauvegarde dans un fichier texte.
+//! Application of a configuration in memory: message counts,
+//! transaction by copy of the state and backup into a text file.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -21,7 +21,7 @@ impl ConfigStateStore for MemoryStore {
 }
 
 impl Atomic for MemoryStore {
-    /// L'état d'avant est gardé, et remis en place si `job` échoue.
+    /// The previous state is kept, and put back if `job` fails.
     fn atomically<R, E: From<StoreError>>(
         &mut self,
         job: impl FnOnce(&mut Self) -> Result<R, E>,

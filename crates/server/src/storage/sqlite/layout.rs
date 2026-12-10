@@ -1,4 +1,4 @@
-//! Catégories et canaux.
+//! Categories and channels.
 
 use disvoice_protocol::{
     Bitrate, CategoryInfo, CategoryName, ChannelAudience, ChannelFormatting, ChannelInfo,
@@ -19,8 +19,8 @@ fn position_from_sql(value: i64) -> Result<Position, StoreError> {
     decode(u32::try_from(value)).map(Position)
 }
 
-/// Colonnes `kind`, `bitrate_kbps` et `share` d'un canal ; un canal texte
-/// garde le droit de partager par défaut, sans effet.
+/// Columns `kind`, `bitrate_kbps` and `share` of a channel; a text channel
+/// keeps the default sharing right, without effect.
 pub(super) fn kind_to_sql(kind: ChannelKind) -> (&'static str, Option<u32>, &'static str) {
     match kind {
         ChannelKind::Voice { bitrate, share } => {
@@ -38,12 +38,12 @@ fn kind_from_sql(kind: &str, bitrate: Option<u32>, share: &str) -> Result<Channe
         }),
         ("text", None) => Ok(ChannelKind::Text),
         (other, _) => Err(StoreError::Corrupt(format!(
-            "canal de type {other} incohérent"
+            "channel of inconsistent type {other}"
         ))),
     }
 }
 
-/// Historique tel qu'écrit dans la colonne `channels.history`.
+/// History as written in the column `channels.history`.
 pub(super) fn history_to_sql(history: HistoryMode) -> &'static str {
     match history {
         HistoryMode::Full => "full",
@@ -55,11 +55,11 @@ pub(super) fn history_from_sql(text: &str) -> Result<HistoryMode, StoreError> {
     match text {
         "full" => Ok(HistoryMode::Full),
         "since_join" => Ok(HistoryMode::SinceJoin),
-        other => Err(StoreError::Corrupt(format!("historique inconnu : {other}"))),
+        other => Err(StoreError::Corrupt(format!("unknown history: {other}"))),
     }
 }
 
-/// Accès tel qu'écrit dans la colonne `channels.audience`.
+/// Access as written in the column `channels.audience`.
 pub(super) fn audience_to_sql(audience: ChannelAudience) -> &'static str {
     match audience {
         ChannelAudience::Everyone => "everyone",
@@ -71,11 +71,11 @@ pub(super) fn audience_from_sql(text: &str) -> Result<ChannelAudience, StoreErro
     match text {
         "everyone" => Ok(ChannelAudience::Everyone),
         "admins" => Ok(ChannelAudience::Admins),
-        other => Err(StoreError::Corrupt(format!("accès inconnu : {other}"))),
+        other => Err(StoreError::Corrupt(format!("unknown access: {other}"))),
     }
 }
 
-/// Mise en forme telle qu'écrite dans la colonne `channels.formatting`.
+/// Formatting as written in the column `channels.formatting`.
 pub(super) fn formatting_to_sql(formatting: ChannelFormatting) -> &'static str {
     match formatting {
         ChannelFormatting::Enabled => "enabled",
@@ -87,13 +87,11 @@ fn formatting_from_sql(text: &str) -> Result<ChannelFormatting, StoreError> {
     match text {
         "enabled" => Ok(ChannelFormatting::Enabled),
         "disabled" => Ok(ChannelFormatting::Disabled),
-        other => Err(StoreError::Corrupt(format!(
-            "mise en forme inconnue : {other}"
-        ))),
+        other => Err(StoreError::Corrupt(format!("unknown formatting: {other}"))),
     }
 }
 
-/// Droit de partager tel qu'écrit dans la colonne `channels.share`.
+/// Sharing right as written in the column `channels.share`.
 fn share_to_sql(share: SharePolicy) -> &'static str {
     match share {
         SharePolicy::Everyone => "everyone",
@@ -108,13 +106,13 @@ fn share_from_sql(text: &str) -> Result<SharePolicy, StoreError> {
         "admins" => Ok(SharePolicy::Admins),
         "nobody" => Ok(SharePolicy::Nobody),
         other => Err(StoreError::Corrupt(format!(
-            "droit de partager inconnu : {other}"
+            "unknown sharing right: {other}"
         ))),
     }
 }
 
-/// Ligne lue dans `channels` : identifiant, catégorie, nom, type, débit,
-/// position, historique, accès, droit de partager, mise en forme.
+/// Row read from `channels`: identifier, category, name, type, bitrate,
+/// position, history, access, sharing right, formatting.
 type ChannelRow = (
     i64,
     Option<i64>,
@@ -165,7 +163,7 @@ fn insert_channels(
     Ok(())
 }
 
-/// Écrit la disposition initiale (dans la transaction de l'appelant).
+/// Writes the initial layout (in the caller's transaction).
 pub(super) fn insert_layout(
     connection: &Connection,
     layout: &InitialLayout,

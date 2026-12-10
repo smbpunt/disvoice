@@ -1,4 +1,4 @@
-//! Écriture de la disposition : traits de stockage et exécution d'un plan.
+//! Writing of the layout: storage traits and execution of a plan.
 
 use disvoice_protocol::{
     Bitrate, CategoryId, CategoryInfo, CategoryName, ChannelAudience, ChannelFormatting, ChannelId,
@@ -9,72 +9,72 @@ use super::plan::{LayoutEdit, LayoutError, Step, plan};
 use crate::server_info::{Layout, LayoutStore};
 use crate::storage::StoreError;
 
-/// Écriture des catégories.
+/// Writing of categories.
 pub(crate) trait CategoryWriter {
-    /// Crée une catégorie.
+    /// Creates a category.
     fn insert_category(
         &mut self,
         name: &CategoryName,
         position: Position,
     ) -> Result<CategoryId, StoreError>;
-    /// Enregistre nom et position de ces catégories, d'un seul tenant.
+    /// Stores name and position of these categories, in one go.
     fn save_categories(&mut self, categories: &[CategoryInfo]) -> Result<(), StoreError>;
-    /// Supprime une catégorie.
+    /// Deletes a category.
     fn delete_category(&mut self, id: CategoryId) -> Result<(), StoreError>;
 }
 
-/// Canal à insérer.
+/// Channel to insert.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ChannelDraft {
-    /// Catégorie parente.
+    /// Parent category.
     pub(crate) category_id: Option<CategoryId>,
-    /// Nom.
+    /// Name.
     pub(crate) name: ChannelName,
-    /// Nature et débit.
+    /// Kind and bitrate.
     pub(crate) kind: ChannelKind,
-    /// Position dans la catégorie.
+    /// Position in the category.
     pub(crate) position: Position,
-    /// Historique complet ou depuis l'arrivée.
+    /// Full history or since arrival.
     pub(crate) history: HistoryMode,
-    /// Tous, ou réservé aux admins.
+    /// Everyone, or reserved to admins.
     pub(crate) audience: ChannelAudience,
-    /// Texte mis en forme ou brut (F199).
+    /// Formatted or raw text (F199).
     pub(crate) formatting: ChannelFormatting,
 }
 
-/// Écriture des canaux.
+/// Writing of channels.
 pub(crate) trait ChannelWriter {
-    /// Crée un canal.
+    /// Creates a channel.
     fn insert_channel(&mut self, draft: &ChannelDraft) -> Result<ChannelId, StoreError>;
-    /// Enregistre ces canaux (nom, nature, catégorie, position, historique,
-    /// accès, mise en forme), d'un seul tenant.
+    /// Stores these channels (name, kind, category, position, history,
+    /// access, formatting), in one go.
     fn save_channels(&mut self, channels: &[ChannelInfo]) -> Result<(), StoreError>;
-    /// Supprime un canal, son historique et ses non-lus.
+    /// Deletes a channel, its history and its unread counts.
     fn delete_channel(&mut self, id: ChannelId) -> Result<(), StoreError>;
 }
 
-/// Échec d'une modification de la disposition.
+/// Failure of a layout change.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum EditError {
-    /// Refusée par les règles.
+    /// Refused by the rules.
     #[error(transparent)]
     Refused(#[from] LayoutError),
-    /// Erreur de stockage.
+    /// Storage error.
     #[error(transparent)]
     Store(#[from] StoreError),
 }
 
-/// Disposition avant et après une modification.
+/// Layout before and after a change.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Applied {
-    /// Disposition avant.
+    /// Layout before.
     pub(crate) before: Layout,
-    /// Disposition après.
+    /// Layout after.
     pub(crate) after: Layout,
 }
 
-/// Applique `edit` et rend la disposition avant et après. À exécuter d'un
-/// bloc dans le thread de la base.
+/// Applies `edit` and returns the layout before and after. To be run in one
+/// go on the database thread.
 pub(crate) fn apply<S>(
     store: &mut S,
     edit: LayoutEdit,

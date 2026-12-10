@@ -1,5 +1,5 @@
-//! Vie d'une connexion : TLS, WebSocket, authentification, puis échange de
-//! messages jusqu'à la fermeture.
+//! Life of a connection: TLS, WebSocket, authentication, then exchange of
+//! messages until closing.
 
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -16,10 +16,10 @@ use super::handshake::{self, Authenticated};
 use super::transport::{Incoming, Ws, receive, send, websocket_config};
 use crate::throttle::{Throttle, ThrottlePolicy};
 
-/// Délai pour établir TLS et WebSocket.
+/// Delay to establish TLS and WebSocket.
 const OPEN_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Établit TLS puis WebSocket.
+/// Establishes TLS then WebSocket.
 pub(crate) async fn open(context: &Context, tcp: TcpStream) -> Option<Ws> {
     let opening = async {
         let tls = context.tls.accept(tcp).await.ok()?;
@@ -33,7 +33,7 @@ pub(crate) async fn open(context: &Context, tcp: TcpStream) -> Option<Ws> {
         .flatten()
 }
 
-/// Gère une connexion acceptée par la boucle d'écoute.
+/// Handles a connection accepted by the listening loop.
 pub(crate) async fn handle(context: Arc<Context>, tcp: TcpStream, ip: IpAddr) {
     let Some(mut ws) = open(&context, tcp).await else {
         return;
@@ -44,7 +44,7 @@ pub(crate) async fn handle(context: Arc<Context>, tcp: TcpStream, ip: IpAddr) {
     let _ = ws.close(None).await;
 }
 
-/// Refuse une connexion d'une adresse bloquée, avec une erreur typée.
+/// Refuses a connection from a blocked address, with a typed error.
 pub(crate) async fn reject(context: Arc<Context>, tcp: TcpStream, error: ErrorCode) {
     let Some(mut ws) = open(&context, tcp).await else {
         return;
@@ -60,8 +60,8 @@ pub(crate) async fn reject(context: Arc<Context>, tcp: TcpStream, error: ErrorCo
     let _ = ws.close(None).await;
 }
 
-/// Traite une requête et rend la réponse : `ack` ou `error`. Après un
-/// `ack`, le miroir est prévenu si la requête touche la configuration.
+/// Handles a request and returns the response: `ack` or `error`. After an
+/// `ack`, the mirror is notified if the request touches the configuration.
 async fn answer(context: &Context, caller: Caller, frame: ClientFrame) -> ServerMessage {
     let request_id = frame.request_id;
     let changes_config = touches_config(&frame.message);
@@ -79,8 +79,8 @@ async fn answer(context: &Context, caller: Caller, frame: ClientFrame) -> Server
     }
 }
 
-/// La requête, si elle réussit, change-t-elle ce que décrit le fichier de
-/// configuration (F80) ? Exhaustif : un nouveau message oblige à trancher.
+/// Does the request, if it succeeds, change what the configuration
+/// file describes (F80)? Exhaustive: a new message forces a decision.
 fn touches_config(message: &ClientMessage) -> bool {
     match message {
         ClientMessage::RedeemAdminToken { .. }
@@ -102,10 +102,10 @@ fn touches_config(message: &ClientMessage) -> bool {
         | ClientMessage::SetRole { .. }
         | ClientMessage::SetServerName { .. }
         | ClientMessage::ApplyConfig { .. } => true,
-        // Le mot de passe n'est pas dans le fichier (F78) ; expulser ne
-        // bannit pas ; les coupures de micro ne sont pas dans le fichier
-        // (modération courante) ; le reste ne touche ni réglages, ni
-        // admins, ni bannissements, ni disposition.
+        // The password is not in the file (F78); kicking does not
+        // ban; mic mutes are not in the file
+        // (ongoing moderation); the rest touches neither settings,
+        // admins, bans nor layout.
         ClientMessage::Auth { .. }
         | ClientMessage::SetServerPassword { .. }
         | ClientMessage::Kick { .. }
@@ -141,8 +141,8 @@ fn touches_config(message: &ClientMessage) -> bool {
     }
 }
 
-/// Ce que la session sait de son utilisateur ; l'adresse locale de la
-/// connexion TCP est celle par laquelle le client joint le serveur.
+/// What the session knows about its user; the local address of the
+/// TCP connection is the one through which the client reaches the server.
 fn caller_of(context: &Context, ws: &Ws, session: &Authenticated) -> Caller {
     let local_ip = match ws.get_ref().get_ref().0.local_addr() {
         Ok(local) => local.ip(),
@@ -157,21 +157,21 @@ fn caller_of(context: &Context, ws: &Ws, session: &Authenticated) -> Caller {
     }
 }
 
-/// Anti-inondation : retarde la trame si la session dépasse sa cadence.
+/// Anti-flooding: delays the frame if the session exceeds its pace.
 async fn slow_down(throttle: &mut Throttle, user_id: UserId) {
     let wait = throttle.admit(Instant::now());
     if !wait.is_zero() {
-        tracing::debug!("utilisateur {user_id} ralenti de {} ms", wait.as_millis());
+        tracing::debug!("user {user_id} slowed down by {} ms", wait.as_millis());
         tokio::time::sleep(wait).await;
     }
 }
 
-/// Boucle d'une session authentifiée.
+/// Loop of an authenticated session.
 async fn serve(context: &Context, ws: &mut Ws, mut session: Authenticated) {
     let user_id = session.user.user_id;
     let mut caller = caller_of(context, ws, &session);
     let mut throttle = Throttle::new(ThrottlePolicy::SIGNALING, Instant::now());
-    tracing::info!("{} connecté (utilisateur {user_id})", session.user.nickname);
+    tracing::info!("{} connected (user {user_id})", session.user.nickname);
     loop {
         tokio::select! {
             incoming = receive(ws) => {
@@ -210,7 +210,7 @@ async fn serve(context: &Context, ws: &mut Ws, mut session: Authenticated) {
     end(context, caller, &session).await;
 }
 
-/// Fin d'une session : `voice_left` (`disconnected`) part avant
+/// End of a session: `voice_left` (`disconnected`) goes before
 /// `user_disconnected`.
 async fn end(context: &Context, caller: Caller, session: &Authenticated) {
     let _ = context
@@ -219,10 +219,7 @@ async fn end(context: &Context, caller: Caller, session: &Authenticated) {
         .await;
     let user_id = session.user.user_id;
     let _ = context.hub.leave(user_id, session.serial).await;
-    tracing::info!(
-        "{} déconnecté (utilisateur {user_id})",
-        session.user.nickname
-    );
+    tracing::info!("{} disconnected (user {user_id})", session.user.nickname);
 }
 
 #[cfg(test)]

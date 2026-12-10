@@ -1,6 +1,6 @@
-//! Surcoût de l'index mesuré sur la base seule, comme T57 : les mêmes
-//! instructions que le serveur (`text::index_text`, puis l'insertion dans
-//! `message_words`), hors réseau, en transactions alternées avec et sans
+//! Index overhead measured on the database alone, like T57: the same
+//! instructions as the server (`text::index_text`, then the insertion into
+//! `message_words`), without network, in alternating transactions with and without
 //! index.
 
 use std::path::Path;
@@ -12,7 +12,7 @@ use rusqlite::{Connection, params};
 use crate::corpus::{Generator, Rng, SEED};
 use crate::measure::{ms, percentile};
 
-/// Un envoi en une transaction : le message, puis ses mots si `indexed`.
+/// One send in one transaction: the message, then its words if `indexed`.
 fn insert(
     connection: &mut Connection,
     channel: i64,
@@ -37,8 +37,8 @@ fn insert(
     Ok(id)
 }
 
-/// Médianes (ms) d'un envoi sans puis avec index, sur `count` envois de
-/// chaque sorte alternés ; les messages de la mesure sont retirés ensuite.
+/// Medians (ms) of a send without then with index, over `count` sends of
+/// each kind alternated; the messages of the measurement are removed afterwards.
 pub(crate) fn send_overhead(
     path: &Path,
     channel: i64,

@@ -1,4 +1,4 @@
-//! Messages épinglés (F217 à F219).
+//! Pinned messages (F217 to F219).
 
 use disvoice_protocol::{ChannelId, ChatMessage, MessageId};
 use rusqlite::params;
@@ -27,7 +27,7 @@ impl PinReader for SqliteStore {
         floor: Option<HistoryFloor>,
         limit: usize,
     ) -> Result<Vec<ChatMessage>, StoreError> {
-        // Les épingles mènent la lecture : il y en a peu par canal.
+        // Pins drive the read: there are few per channel.
         let sql = format!(
             "{MESSAGE_COLUMNS} WHERE m.id IN (SELECT message_id FROM pins)
              AND m.channel_id = ?1 AND (?2 IS NULL OR m.id < ?2) AND m.id > ?3

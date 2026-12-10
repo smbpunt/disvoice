@@ -1,20 +1,20 @@
-//! Vocal : présence dans les canaux (F12), « qui parle » (F25), relais
-//! SFU WebRTC (str0m) sur un seul port UDP, modération vocale (F108 à
-//! F111), partages d'écran (F117 à F125).
+//! Voice: presence in channels (F12), "who speaks" (F25), WebRTC
+//! SFU relay (str0m) on a single UDP port, voice moderation (F108 to
+//! F111), screen shares (F117 to F125).
 //!
-//! Trois tâches se partagent le port UDP :
-//! - la boucle de réception, seule à lire le port : elle route chaque
-//!   datagramme par (utilisateur, session) (`demux`) vers la tâche qui
-//!   possède la session ;
-//! - la tâche du vocal possède l'état (présence, partages annoncés,
-//!   sessions `voice`). Les sessions WebSocket lui parlent par messages ;
-//!   elle répond par le registre des sessions (`hub`) et tient la tâche de
-//!   l'écran informée des places et des partages ;
-//! - la tâche de l'écran (`screen`) possède les sessions `screen` et relaie
-//!   les partages : la vidéo ne passe jamais par la tâche du vocal, et ne
-//!   retarde donc pas la voix.
+//! Three tasks share the UDP port:
+//! - the receive loop, the only one to read the port: it routes each
+//!   datagram by (user, session) (`demux`) to the task that
+//!   owns the session;
+//! - the voice task owns the state (presence, announced shares,
+//!   `voice` sessions). The WebSocket sessions talk to it by messages;
+//!   it answers through the session registry (`hub`) and keeps the
+//!   screen task informed of the seats and shares;
+//! - the screen task (`screen`) owns the `screen` sessions and relays
+//!   the shares: video never goes through the voice task, and thus does not
+//!   delay voice.
 //!
-//! Le serveur ne décode jamais rien : il relaie les trames.
+//! The server never decodes anything: it relays the frames.
 
 mod demux;
 mod handle;
@@ -56,47 +56,47 @@ use orders::{moderate, seat, share};
 pub(crate) use presence::Participant;
 use relay::{Notice, Relay};
 
-/// Capacité de la file de commandes du vocal.
+/// Capacity of the voice command queue.
 const COMMAND_CAPACITY: usize = 1024;
 
-/// Attente maximale sans échéance de session.
+/// Maximum wait without a session deadline.
 const IDLE_WAKEUP: Duration = Duration::from_secs(1);
 
-/// Datagrammes en attente vers chaque tâche ; au-delà, la boucle de
-/// réception jette le datagramme plutôt que de se bloquer.
+/// Datagrams waiting for each task; beyond that, the receive
+/// loop drops the datagram rather than blocking.
 const DATAGRAM_QUEUE: usize = 4096;
 
-/// Datagrammes déjà arrivés traités d'affilée avant de rendre la main aux
-/// commandes et aux échéances.
+/// Already arrived datagrams handled in a row before yielding to the
+/// commands and deadlines.
 const DATAGRAM_BATCH: usize = 64;
 
-/// Tâches du vocal démarrées : de quoi les arrêter et attendre qu'elles
-/// aient libéré le port UDP. L'abandonner arrête aussi les tâches, comme la
-/// boucle d'écoute quand on abandonne le serveur.
+/// Voice tasks started: what is needed to stop them and wait until they
+/// have released the UDP port. Dropping it also stops the tasks, like the
+/// listening loop when the server is dropped.
 pub(crate) struct VoiceTask {
     stop: oneshot::Sender<()>,
     tasks: [JoinHandle<()>; 3],
 }
 
 impl VoiceTask {
-    /// Arrête la boucle de réception, ce qui arrête les tâches du vocal et
-    /// de l'écran (les sessions WebRTC restantes sont abandonnées), et
-    /// attend la fermeture du port UDP.
+    /// Stops the receive loop, which stops the voice and screen
+    /// tasks (the remaining WebRTC sessions are abandoned), and
+    /// waits for the UDP port to close.
     pub(crate) async fn stop(self) {
-        // La boucle a pu s'arrêter d'elle-même.
+        // The loop may have stopped by itself.
         let _ = self.stop.send(());
         for task in self.tasks {
             if let Err(error) = task.await {
-                tracing::warn!("arrêt d'une tâche du vocal : {error}");
+                tracing::warn!("voice task stopped: {error}");
             }
         }
     }
 }
 
-/// Démarre les tâches du vocal sur le port UDP déjà ouvert. `announced`
-/// est l'adresse publique à annoncer aux clients, tenue à jour (NAT,
-/// Docker) ; `muted` : les coupures conservées en base (F109) ;
-/// `share_cap` : le plafond de débit d'un partage (F125).
+/// Starts the voice tasks on the already opened UDP port. `announced`
+/// is the public address to announce to clients, kept up to date (NAT,
+/// Docker); `muted`: the mutes kept in the database (F109);
+/// `share_cap`: the bitrate ceiling of a share (F125).
 pub(crate) fn spawn(
     socket: UdpSocket,
     announced: Announced,
@@ -148,7 +148,7 @@ async fn run(
         let mut answered = None;
         tokio::select! {
             datagram = datagrams.recv() => {
-                // Boucle de réception arrêtée : fin de la tâche.
+                // Receive loop stopped: end of the task.
                 let Some(datagram) = datagram else { break };
                 relay.receive(&socket, datagram);
                 for _ in 0..DATAGRAM_BATCH {
@@ -164,15 +164,15 @@ async fn run(
             () = tokio::time::sleep_until(deadline.into()) => relay.tick(&socket, Instant::now()),
         }
         deliver(&hub, relay.take_notices()).await;
-        // La réponse part après les messages qu'elle a provoqués.
+        // The response goes out after the messages it caused.
         if let Some((reply, result)) = answered {
             let _ = reply.send(result);
         }
     }
 }
 
-/// Exécute une commande ; rend la réponse à envoyer une fois les messages
-/// de signalisation transmis.
+/// Runs a command; returns the response to send once the signaling messages
+/// are transmitted.
 fn execute(relay: &mut Relay, command: Command) -> Option<(Reply, Result<(), ErrorCode>)> {
     let now = Instant::now();
     match command {
@@ -203,7 +203,7 @@ fn execute(relay: &mut Relay, command: Command) -> Option<(Reply, Result<(), Err
     }
 }
 
-/// Transmet les messages de signalisation au registre des sessions.
+/// Passes the signaling messages on to the session registry.
 async fn deliver(hub: &HubHandle, notices: Vec<Notice>) {
     for notice in notices {
         let sent = match notice {
@@ -220,7 +220,7 @@ async fn deliver(hub: &HubHandle, notices: Vec<Notice>) {
             Notice::GuestLeft(user, channel) => hub.leave_guest(user, channel).await,
         };
         if sent.is_err() {
-            tracing::warn!("registre des sessions arrêté : signalisation vocale perdue");
+            tracing::warn!("session registry stopped: voice signaling lost");
             return;
         }
     }

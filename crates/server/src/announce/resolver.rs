@@ -1,17 +1,17 @@
-//! Résolution d'un nom d'hôte : le DNS du système, ou un faux en test.
+//! Resolution of a host name: the system DNS, or a fake in tests.
 
 use std::future::Future;
 use std::io;
 use std::net::SocketAddr;
 use std::time::Duration;
 
-/// Temps laissé au résolveur du système : `getaddrinfo` peut attendre
-/// bien plus longtemps quand le DNS ne répond pas.
+/// Time left to the system resolver: `getaddrinfo` may wait
+/// much longer when the DNS does not answer.
 const LOOKUP_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Résout un nom d'hôte en adresses.
+/// Resolves a host name into addresses.
 pub(crate) trait Resolve: Send + Sync + 'static {
-    /// Adresses de `name`, avec le port `port`.
+    /// Addresses of `name`, with port `port`.
     fn lookup(
         &self,
         name: &str,
@@ -19,8 +19,8 @@ pub(crate) trait Resolve: Send + Sync + 'static {
     ) -> impl Future<Output = io::Result<Vec<SocketAddr>>> + Send;
 }
 
-/// Résolveur du système (`getaddrinfo` sur un thread de Tokio), borné
-/// dans le temps.
+/// System resolver (`getaddrinfo` on a Tokio thread), bounded
+/// in time.
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct SystemResolver;
 
@@ -31,7 +31,7 @@ impl Resolve for SystemResolver {
             Ok(found) => Ok(found?.collect()),
             Err(_) => Err(io::Error::new(
                 io::ErrorKind::TimedOut,
-                "le DNS n'a pas répondu à temps",
+                "the DNS did not answer in time",
             )),
         }
     }

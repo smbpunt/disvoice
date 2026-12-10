@@ -1,7 +1,7 @@
-//! Partages d'écran annoncés (F118, F120, F124) : signalisation et état.
-//! Les règles vivent dans `voice::shares` ; ici, leurs effets sur la
-//! présence et les diffusions. La tâche de l'écran, qui relaie le média,
-//! apprend chaque changement (`VoiceEvent`).
+//! Announced screen shares (F118, F120, F124): signaling and state.
+//! The rules live in `voice::shares`; here, their effects on
+//! presence and broadcasts. The screen task, which relays the media,
+//! learns each change (`VoiceEvent`).
 
 use disvoice_protocol::{
     ChannelId, ErrorCode, ServerMessage, ShareAudio, ShareSource, ShareStopReason, UserId,
@@ -13,7 +13,7 @@ use crate::voice::presence::Participant;
 use crate::voice::screen::VoiceEvent;
 
 impl Relay {
-    /// Canal vocal de la session de `who`, s'il y est.
+    /// Voice channel of the session of `who`, if they are in one.
     pub(crate) fn seat_channel(
         &self,
         Participant { user, serial }: Participant,
@@ -21,8 +21,8 @@ impl Relay {
         self.presence.channel_of_session(user, serial)
     }
 
-    /// Annonce le partage de `who` dans `channel`, où son droit de partager
-    /// a été vérifié ; `invalid_state` s'il n'y est plus.
+    /// Announces the share of `who` in `channel`, where their sharing right
+    /// was verified; `invalid_state` if they are no longer there.
     pub(crate) fn start_share(
         &mut self,
         who: Participant,
@@ -40,7 +40,7 @@ impl Relay {
         Ok(())
     }
 
-    /// Arrête le partage de `sharer` ; `not_found` s'il ne partage pas.
+    /// Stops the share of `sharer`; `not_found` if they do not share.
     pub(crate) fn stop_share(
         &mut self,
         sharer: UserId,
@@ -52,15 +52,15 @@ impl Relay {
         Ok(())
     }
 
-    /// Arrête les partages de ces utilisateurs, s'ils partagent encore.
+    /// Stops the shares of these users, if they still share.
     pub(crate) fn stop_shares(&mut self, sharers: &[UserId], reason: ShareStopReason) {
         for sharer in sharers {
-            // Un partage déjà arrêté entre-temps n'a rien à annoncer.
+            // A share already stopped in the meantime has nothing to announce.
             let _ = self.stop_share(*sharer, reason);
         }
     }
 
-    /// `who` regarde le partage de `sharer` (F120).
+    /// `who` watches the share of `sharer` (F120).
     pub(crate) fn watch(&mut self, who: Participant, sharer: UserId) -> Result<(), ErrorCode> {
         let seat = self.seat_channel(who);
         self.shares.watch(who.user, seat, sharer)?;
@@ -71,13 +71,13 @@ impl Relay {
         Ok(())
     }
 
-    /// `who` ne regarde plus rien.
+    /// `who` watches nothing anymore.
     pub(crate) fn unwatch(&mut self, who: Participant) {
         self.shares.unwatch(who.user);
         self.tell_screen(VoiceEvent::Unwatch(who.user));
     }
 
-    /// Présences et partages, pour `welcome` et `view_refreshed`.
+    /// Presences and shares, for `welcome` and `view_refreshed`.
     pub(crate) fn snapshot(&self) -> VoiceSnapshot {
         VoiceSnapshot {
             states: self.presence.states(self.mutes.set()),
@@ -85,7 +85,7 @@ impl Relay {
         }
     }
 
-    /// Diffuse l'arrêt d'un partage à ceux qui voient son canal.
+    /// Broadcasts the stop of a share to those who see its channel.
     pub(super) fn announce_stop(
         &mut self,
         user: UserId,

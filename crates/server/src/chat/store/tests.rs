@@ -1,4 +1,4 @@
-//! Chaque scénario tourne sur les deux stockages : mémoire et SQLite.
+//! Each scenario runs on both storages: memory and SQLite.
 
 mod anchors;
 mod mentions;
@@ -79,7 +79,7 @@ fn create_channel<S: Setup>(
     store.insert_channel(&draft).unwrap()
 }
 
-/// Deux utilisateurs (alice, bob) et deux canaux publics.
+/// Two users (alice, bob) and two public channels.
 fn prepare<S: Setup>(store: &mut S) -> (UserId, UserId, ChannelId, ChannelId) {
     let (alice, bob) = (create_user(store, 1, "alice"), create_user(store, 2, "bob"));
     let public = |store: &mut S, name| {
@@ -94,8 +94,8 @@ fn prepare<S: Setup>(store: &mut S) -> (UserId, UserId, ChannelId, ChannelId) {
     (alice.id, bob.id, un, deux)
 }
 
-/// Page `latest` ou `before`, comme les demande le client de la V1.4 :
-/// messages et état du côté ancien.
+/// `latest` or `before` page, as the V1.4 client requests them:
+/// messages and state of the old side.
 fn history<S: Store>(
     store: &S,
     viewer: Viewer,
@@ -107,8 +107,8 @@ fn history<S: Store>(
     Ok((page.messages, page.older))
 }
 
-/// Lecteur sans réaction ni message : les tests d'historique ne regardent
-/// que ce qu'il voit.
+/// Reader with no reaction or message: the history tests only look
+/// at what they see.
 fn reading(viewer: Viewer) -> Requester {
     Requester {
         user_id: UserId::new(u64::MAX >> 1).unwrap(),
@@ -181,7 +181,7 @@ fn deletion_by_author_or_admin<S: Setup>(mut store: S) {
     assert_eq!(delete(&mut store, admin(bob), second.id).unwrap(), channel);
     let error = delete(&mut store, admin(bob), second.id).unwrap_err();
     assert!(matches!(error, ChatError::NotFound));
-    // Un identifiant supprimé n'est jamais réutilisé.
+    // A deleted identifier is never reused.
     assert!(post(&mut store, member(alice), channel, "trois").id > second.id);
 }
 
@@ -230,7 +230,7 @@ fn unread_counts_follow_mark_read<S: Setup>(mut store: S) {
     );
     assert!(store.unread_counts(alice, none).unwrap() == [count(channel, 1)]);
     mark_read(&mut store, member(bob), channel, ids[1]).unwrap();
-    // Revenir en arrière ne fait pas réapparaître de non-lus.
+    // Going backwards does not make unread counts reappear.
     mark_read(&mut store, member(bob), channel, ids[0]).unwrap();
     assert_eq!(
         store.unread_counts(bob, none).unwrap(),

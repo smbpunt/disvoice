@@ -1,5 +1,5 @@
-//! Les trois requêtes de configuration du protocole, autorisées par
-//! `Action::ManageConfig` ; leurs réponses vont au seul demandeur.
+//! The three configuration requests of the protocol, authorized by
+//! `Action::ManageConfig`; their responses go to the requester alone.
 
 use disvoice_protocol::{ConfigText, DeletionPolicy, ErrorCode, ServerMessage};
 
@@ -11,7 +11,7 @@ use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 use crate::rights::{Action, authorize};
 
-/// `get_config` : la configuration courante, au seul demandeur (F87).
+/// `get_config`: the current configuration, to the requester alone (F87).
 pub(crate) async fn get_config(context: &Context, caller: Caller) -> Result<(), ErrorCode> {
     authorize(caller.role, Action::ManageConfig)?;
     let network = context.network.clone();
@@ -24,7 +24,7 @@ pub(crate) async fn get_config(context: &Context, caller: Caller) -> Result<(), 
     reply(context, caller, ServerMessage::Config { toml, revision }).await
 }
 
-/// `plan_config` : ce qu'appliquer ce TOML changerait, sans rien modifier
+/// `plan_config`: what applying this TOML would change, without modifying anything
 /// (F88).
 pub(crate) async fn plan_config(
     context: &Context,
@@ -46,8 +46,8 @@ pub(crate) async fn plan_config(
     reply(context, caller, message).await
 }
 
-/// `apply_config` : applique ce TOML en entier ou pas du tout (F83, F84,
-/// F89), répond au demandeur puis annonce les effets à chacun.
+/// `apply_config`: applies this TOML entirely or not at all (F83, F84,
+/// F89), answers the requester then announces the effects to everyone.
 pub(crate) async fn apply_config(
     context: &Context,
     caller: Caller,
@@ -68,7 +68,7 @@ pub(crate) async fn apply_config(
         backup_dir: context.data_dir.join(BACKUP_DIR),
     };
     let revisions = context.layout_revisions.clone();
-    // Numérotée dans le thread de la base, comme toute disposition écrite.
+    // Numbered in the database thread, like any written layout.
     let (outcome, revision) = context
         .database
         .call(move |store| {
@@ -78,7 +78,7 @@ pub(crate) async fn apply_config(
         .await
         .map_err(internal)??;
     tracing::info!(
-        "configuration appliquée par l'utilisateur {} :\n{}",
+        "configuration applied by user {}:\n{}",
         caller.user_id,
         outcome.summary
     );
@@ -90,7 +90,7 @@ pub(crate) async fn apply_config(
     effects::publish(context, outcome.effects, revision).await
 }
 
-/// Réponse au seul demandeur, juste après son `ack`.
+/// Response to the requester alone, right after their `ack`.
 async fn reply(context: &Context, caller: Caller, message: ServerMessage) -> Result<(), ErrorCode> {
     context
         .hub

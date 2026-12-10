@@ -1,12 +1,12 @@
-//! Migration 0005 sur une base V1.4 peuplée (T59).
+//! Migration 0005 on a populated V1.4 database (T59).
 
 use rusqlite::Connection;
 
 use super::{migrate, migrate_to};
 
-/// Canaux existants, texte comme vocal, mis en forme par défaut (F199) ;
-/// la contrainte refuse une valeur hors vocabulaire ; aucun message n'est
-/// touché.
+/// Existing channels, text as well as voice, formatted by default (F199);
+/// the constraint refuses a value outside the vocabulary; no message is
+/// touched.
 #[test]
 fn migration_0005_on_a_populated_v1_4_database() {
     let mut connection = Connection::open_in_memory().unwrap();

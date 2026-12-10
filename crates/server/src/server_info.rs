@@ -1,4 +1,4 @@
-//! Réglages et disposition du serveur tels qu'envoyés aux clients.
+//! Settings and layout of the server as sent to clients.
 
 use disvoice_protocol::{
     Bitrate, CategoryInfo, ChannelInfo, ChannelKind, OnlineUser, ServerName, ServerSnapshot,
@@ -10,63 +10,63 @@ use crate::config::MaxUsers;
 use crate::rights::{self, Viewer};
 use crate::storage::StoreError;
 
-/// Réglages modifiables du serveur, tels qu'en base.
+/// Modifiable settings of the server, as stored in the database.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ServerSettings {
-    /// Nom du serveur.
+    /// Server name.
     pub(crate) name: ServerName,
-    /// Mot de passe haché ; `None` pour un serveur public.
+    /// Hashed password; `None` for a public server.
     pub(crate) password: Option<PasswordDigest>,
-    /// Nombre maximum d'utilisateurs connectés, relu à chaque connexion.
+    /// Maximum number of connected users, re-read at each connection.
     pub(crate) max_users: MaxUsers,
-    /// Débit des nouveaux canaux vocaux.
+    /// Bitrate of new voice channels.
     pub(crate) default_bitrate: Bitrate,
-    /// Plafond de débit d'un partage d'écran (F125).
+    /// Bitrate ceiling of a screen share (F125).
     pub(crate) share_max_bitrate: VideoBitrate,
 }
 
-/// Catégories et canaux, triés pour l'affichage.
+/// Categories and channels, sorted for display.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Layout {
-    /// Catégories par position.
+    /// Categories by position.
     pub(crate) categories: Vec<CategoryInfo>,
-    /// Canaux par catégorie (hors catégorie d'abord) puis position.
+    /// Channels by category (outside any category first) then position.
     pub(crate) channels: Vec<ChannelInfo>,
 }
 
-/// Lecture des réglages du serveur.
+/// Reading of the server settings.
 pub(crate) trait SettingsStore {
-    /// Réglages courants.
+    /// Current settings.
     fn server_settings(&self) -> Result<ServerSettings, StoreError>;
 }
 
-/// Lecture de la disposition des canaux.
+/// Reading of the channel layout.
 pub(crate) trait LayoutStore {
-    /// Disposition courante.
+    /// Current layout.
     fn layout(&self) -> Result<Layout, StoreError>;
 }
 
-/// Tout l'état du serveur, avant filtrage selon ce que voit une session.
+/// The whole server state, before filtering according to what a session sees.
 #[derive(Debug, Clone)]
 pub(crate) struct ServerView {
-    /// Réglages.
+    /// Settings.
     pub(crate) settings: ServerSettings,
-    /// Disposition complète.
+    /// Complete layout.
     pub(crate) layout: Layout,
-    /// Utilisateurs en ligne.
+    /// Online users.
     pub(crate) users: Vec<OnlineUser>,
-    /// Présences dans tous les canaux vocaux.
+    /// Presences in all voice channels.
     pub(crate) voice_states: Vec<VoiceState>,
-    /// Partages d'écran en cours, tous canaux confondus.
+    /// Screen shares in progress, all channels combined.
     pub(crate) shares: Vec<ShareInfo>,
-    /// Non-lus de la session, tous canaux confondus.
+    /// Unread counts of the session, all channels combined.
     pub(crate) unread: Vec<UnreadCount>,
 }
 
-/// État envoyé dans `welcome` et `view_refreshed` : seuls les canaux que
-/// `viewer` voit, avec leurs présences et leurs partages (F74), et les
-/// non-lus des seuls canaux dont il lit le chat : un invité voit le vocal
-/// d'un canal réservé, pas son chat (F110).
+/// State sent in `welcome` and `view_refreshed`: only the channels that
+/// `viewer` sees, with their presences and shares (F74), and the
+/// unread counts of only the channels whose chat they read: a guest sees the voice
+/// of a reserved channel, not its chat (F110).
 pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
     let layout = rights::visible_layout(viewer, &view.layout);
     let visible = |channel| layout.channels.iter().any(|known| known.id == channel);
@@ -104,7 +104,7 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
     }
 }
 
-/// Droit de partager d'un canal vocal ; un canal texte ne partage pas.
+/// Right to share of a voice channel; a text channel does not share.
 pub(crate) fn share_policy(kind: ChannelKind) -> SharePolicy {
     match kind {
         ChannelKind::Voice { share, .. } => share,
@@ -206,8 +206,8 @@ mod tests {
         assert_eq!(admin.share_max_bitrate, VideoBitrate::DEFAULT);
     }
 
-    /// F110 : l'invité voit le canal réservé, ses présences et ses partages,
-    /// pas ses non-lus.
+    /// F110: the guest sees the reserved channel, its presences and its shares,
+    /// not its unread counts.
     #[test]
     fn guest_sees_the_voice_of_its_channel_without_its_unread() {
         let guest = Viewer {

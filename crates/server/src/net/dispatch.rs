@@ -1,7 +1,7 @@
-//! Traitement des messages d'une session authentifiée.
+//! Handling of the messages of an authenticated session.
 //!
-//! Le `match` est exhaustif et sans joker : un nouveau message du protocole
-//! oblige à décider ici de son traitement.
+//! The `match` is exhaustive and without wildcard: a new protocol message
+//! forces a decision here about its handling.
 
 use std::net::IpAddr;
 
@@ -17,30 +17,30 @@ use crate::voice::requests as voice;
 use crate::voice::share_requests as share;
 use crate::{administration, chat, moderation, provisioning};
 
-/// Ce que la session sait de son utilisateur.
+/// What the session knows about its user.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Caller {
-    /// Utilisateur de la session.
+    /// User of the session.
     pub(crate) user_id: UserId,
-    /// Rôle courant.
+    /// Current role.
     pub(crate) role: Role,
-    /// Plancher d'historique (F54).
+    /// History floor (F54).
     pub(crate) history_floor: HistoryFloor,
-    /// Numéro de la session dans le registre.
+    /// Number of the session in the registry.
     pub(crate) serial: u64,
-    /// Adresse du serveur vue par le client (candidat ICE annoncé).
+    /// Server address as seen by the client (announced ICE candidate).
     pub(crate) local_ip: IpAddr,
 }
 
 impl Caller {
-    /// Ce que l'appelant a le droit de voir.
-    /// Sans invitation dans un canal réservé (F110) : celle-ci est tenue
-    /// par le registre (`HubHandle::session_of`).
+    /// What the caller is allowed to see.
+    /// Without an invitation in a reserved channel (F110): the latter is held
+    /// by the registry (`HubHandle::session_of`).
     pub(crate) fn viewer(self) -> Viewer {
         Viewer::new(self.role, self.history_floor)
     }
 
-    /// Session de l'appelant, vue par le vocal.
+    /// Session of the caller, as seen by voice.
     pub(crate) fn participant(self) -> Participant {
         Participant {
             user: self.user_id,
@@ -49,8 +49,8 @@ impl Caller {
     }
 }
 
-/// Traite un message ; une erreur est renvoyée au client avec le numéro de
-/// sa requête.
+/// Handles a message; an error is returned to the client with the number of
+/// its request.
 pub(crate) async fn dispatch(
     context: &Context,
     caller: Caller,
@@ -179,7 +179,7 @@ pub(crate) async fn dispatch(
     }
 }
 
-/// F42 : le premier qui saisit le jeton devient admin.
+/// F42: the first to enter the token becomes admin.
 async fn redeem_admin_token(
     context: &Context,
     caller: Caller,
@@ -194,7 +194,7 @@ async fn redeem_admin_token(
         .map_err(internal)?;
     match result {
         Ok(()) => {
-            tracing::info!("utilisateur {user_id} devenu admin par le jeton du premier démarrage");
+            tracing::info!("user {user_id} became admin through the first-start token");
             crate::view::change_role(context, user_id, Role::Admin).await
         }
         Err(RedeemError::Invalid) => Err(ErrorCode::InvalidAdminToken),

@@ -1,53 +1,53 @@
-//! Présence dans les canaux vocaux (F12) : logique pure, sans réseau.
+//! Presence in voice channels (F12): pure logic, without network.
 //!
-//! Un utilisateur est dans au plus un canal vocal par serveur ; il y est
-//! inscrit avec le numéro de sa session, pour qu'une session remplacée ne
-//! fasse pas sortir la nouvelle en se fermant. Sa place garde l'état
-//! micro/casque qu'il a choisi (F140), oublié à sa sortie du vocal.
+//! A user is in at most one voice channel per server; they are
+//! registered there with the number of their session, so that a replaced session does not
+//! remove the new one when it closes. Their seat keeps the mic/headset
+//! state they chose (F140), forgotten when they leave voice.
 
 use std::collections::{HashMap, HashSet};
 
 use disvoice_protocol::{ChannelId, SelfVoice, ServerMute, UserId, VoiceState};
 
-/// Session WebSocket d'un utilisateur : seules les requêtes de la session
-/// qui a rejoint le canal agissent sur sa place.
+/// WebSocket session of a user: only the requests of the session
+/// that joined the channel act on their seat.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Participant {
-    /// Utilisateur.
+    /// User.
     pub(crate) user: UserId,
-    /// Numéro de sa session dans le registre.
+    /// Number of their session in the registry.
     pub(crate) serial: u64,
 }
 
-/// Place d'un utilisateur dans le vocal.
+/// Seat of a user in voice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Seat {
-    /// Canal vocal.
+    /// Voice channel.
     pub(crate) channel: ChannelId,
-    /// Numéro de la session qui l'occupe.
+    /// Number of the session that occupies it.
     pub(crate) serial: u64,
-    /// Un admin y a déplacé un membre qui ne voit pas ce canal (F110).
+    /// An admin moved a member there who does not see this channel (F110).
     pub(crate) guest: bool,
-    /// Micro et casque choisis par l'utilisateur (F140), pour l'affichage.
+    /// Mic and headset chosen by the user (F140), for display.
     pub(crate) self_voice: SelfVoice,
 }
 
-/// Qui est dans quel canal vocal.
+/// Who is in which voice channel.
 #[derive(Debug, Default)]
 pub(crate) struct Presence {
     seats: HashMap<UserId, Seat>,
 }
 
 impl Presence {
-    /// Inscrit `user` à cette place ; rend la place quittée, s'il était
-    /// déjà dans un canal vocal (même le même : rejoindre réinitialise la
-    /// place).
+    /// Registers `user` at this seat; returns the seat left, if they were
+    /// already in a voice channel (even the same: joining resets the
+    /// seat).
     pub(crate) fn join(&mut self, user: UserId, seat: Seat) -> Option<Seat> {
         self.seats.insert(user, seat)
     }
 
-    /// Retire `user` du vocal ; rend la place quittée. Avec `serial`, ne
-    /// retire que si la place appartient à cette session.
+    /// Removes `user` from voice; returns the seat left. With `serial`, removes
+    /// only if the seat belongs to this session.
     pub(crate) fn leave(&mut self, user: UserId, serial: Option<u64>) -> Option<Seat> {
         let seat = *self.seats.get(&user)?;
         if serial.is_some_and(|serial| serial != seat.serial) {
@@ -57,17 +57,17 @@ impl Presence {
         Some(seat)
     }
 
-    /// Place de `user`, quelle que soit sa session.
+    /// Seat of `user`, whatever their session.
     pub(crate) fn seat_of(&self, user: UserId) -> Option<Seat> {
         self.seats.get(&user).copied()
     }
 
-    /// Canal vocal de `user`.
+    /// Voice channel of `user`.
     pub(crate) fn channel_of(&self, user: UserId) -> Option<ChannelId> {
         self.seats.get(&user).map(|seat| seat.channel)
     }
 
-    /// Canal vocal de `user`, si sa place appartient à la session `serial`.
+    /// Voice channel of `user`, if their seat belongs to session `serial`.
     pub(crate) fn channel_of_session(&self, user: UserId, serial: u64) -> Option<ChannelId> {
         self.seats
             .get(&user)
@@ -75,8 +75,8 @@ impl Presence {
             .map(|seat| seat.channel)
     }
 
-    /// Change l'état micro/casque de la place de la session `serial` ; rend
-    /// son canal et si l'état a changé. Hors du vocal : `None`.
+    /// Changes the mic/headset state of the seat of session `serial`; returns
+    /// its channel and whether the state changed. Outside voice: `None`.
     pub(crate) fn set_self_voice(
         &mut self,
         user: UserId,
@@ -92,7 +92,7 @@ impl Presence {
         Some((seat.channel, changed))
     }
 
-    /// Membres de `channel`, par identifiant croissant.
+    /// Members of `channel`, by ascending identifier.
     pub(crate) fn members(&self, channel: ChannelId) -> Vec<UserId> {
         let mut members: Vec<UserId> = self
             .seats
@@ -104,8 +104,8 @@ impl Presence {
         members
     }
 
-    /// Ceux qui entendent `source` : les autres membres de son canal. Sans
-    /// allocation, car appelé pour chaque trame relayée.
+    /// Those who hear `source`: the other members of their channel. Without
+    /// allocation, as it is called for each relayed frame.
     pub(crate) fn listeners_of(&self, source: UserId) -> impl Iterator<Item = UserId> + '_ {
         let channel = self.channel_of(source);
         self.seats
@@ -114,8 +114,8 @@ impl Presence {
             .map(|(user, _)| *user)
     }
 
-    /// Présences, par utilisateur croissant (pour `welcome`), avec la
-    /// coupure et l'état micro/casque de chacun.
+    /// Presences, by increasing user (for `welcome`), with the
+    /// mute and the mic/headset state of each.
     pub(crate) fn states(&self, muted: &HashSet<UserId>) -> Vec<VoiceState> {
         let mut states: Vec<VoiceState> = self
             .seats
@@ -132,7 +132,7 @@ impl Presence {
     }
 }
 
-/// Coupure d'un utilisateur selon l'ensemble des coupés (F108).
+/// Mute of a user according to the set of muted users (F108).
 pub(crate) fn mute_of(muted: &HashSet<UserId>, user: UserId) -> ServerMute {
     if muted.contains(&user) {
         ServerMute::Muted
@@ -213,8 +213,8 @@ mod tests {
         assert_eq!(states[0].server_mute, ServerMute::Unmuted);
     }
 
-    /// F140 : l'état micro/casque appartient à la session qui a rejoint, et
-    /// se perd avec la place.
+    /// F140: the mic/headset state belongs to the session that joined, and
+    /// is lost with the seat.
     #[test]
     fn self_voice_follows_the_seat_of_the_session() {
         let mut presence = Presence::default();

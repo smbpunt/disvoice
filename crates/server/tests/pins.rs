@@ -1,7 +1,7 @@
-//! Messages épinglés contre un vrai serveur (F217 à F219) : 50ᵉ accepté,
-//! 51ᵉ refusé ; épingler deux fois ; désépingler ; épinglé supprimé ;
-//! membre refusé ; diffusions et liste filtrées par le plancher, liste
-//! paginée et bornée en octets. L'invité : `reaction_rights.rs`.
+//! Pinned messages against a real server (F217 to F219): 50th accepted,
+//! 51st refused; pinning twice; unpinning; deleted pinned message;
+//! member refused; broadcasts and list filtered by the floor, list
+//! paginated and bounded in bytes. The guest: `reaction_rights.rs`.
 
 mod common;
 mod policy_common;
@@ -26,7 +26,7 @@ fn unpin(message_id: MessageId) -> ClientMessage {
     ClientMessage::UnpinMessage { message_id }
 }
 
-/// Page d'épinglés telle que le serveur l'envoie ; sa trame tient dans
+/// Page of pinned messages as the server sends it; its frame fits in
 /// `MAX_PAGE_BYTES`.
 async fn pins_page(
     connection: &mut Connection,
@@ -40,7 +40,7 @@ async fn pins_page(
     })
     .await;
     let bytes = serde_json::to_vec(&page).unwrap().len();
-    assert!(bytes <= MAX_PAGE_BYTES, "{bytes} octets");
+    assert!(bytes <= MAX_PAGE_BYTES, "{bytes} bytes");
     match page {
         ServerMessage::Pins {
             messages, state, ..
@@ -53,8 +53,8 @@ fn ids(messages: &[ChatMessage]) -> Vec<MessageId> {
     messages.iter().map(|message| message.id).collect()
 }
 
-/// F217 : le 50ᵉ épinglé passe, le 51ᵉ est refusé ; épingler deux fois est
-/// sans effet ; désépingler rend la place ; un membre est refusé.
+/// F217: the 50th pinned message passes, the 51st is refused; pinning twice is
+/// without effect; unpinning gives the place back; a member is refused.
 #[tokio::test]
 async fn fifty_pins_per_channel_for_admins_only() {
     let data = tempfile::tempdir().unwrap();
@@ -80,7 +80,7 @@ async fn fifty_pins_per_channel_for_admins_only() {
         ask(&mut chief, pin(last)).await.0,
         Err(ErrorCode::PinLimitReached)
     );
-    // Déjà épinglé : accepté sans effet, même à 50.
+    // Already pinned: accepted without effect, even at 50.
     assert_eq!(ask(&mut chief, pin(sent[0])).await.0, Ok(()));
     assert_eq!(ask(&mut chief, unpin(sent[0])).await.0, Ok(()));
     let unpinned = ServerMessage::MessageUnpinned {
@@ -94,10 +94,10 @@ async fn fifty_pins_per_channel_for_admins_only() {
         ask(&mut alice, unpin(last)).await.0,
         Err(ErrorCode::Forbidden)
     );
-    // Pas épinglé : accepté sans effet ; la place est revenue.
+    // Not pinned: accepted without effect; the place came back.
     assert_eq!(ask(&mut chief, unpin(sent[0])).await.0, Ok(()));
     assert_eq!(ask(&mut chief, pin(last)).await.0, Ok(()));
-    // Les 50 plus récents, `sent[1..]`, sont tous épinglés.
+    // The 50 most recent, `sent[1..]`, are all pinned.
     let (messages, _) = latest_page(&mut alice, general).await;
     let pins: Vec<_> = messages.iter().map(|message| message.pin).collect();
     assert_eq!(pins, [PinState::Pinned; MAX_PINS_PER_CHANNEL]);
@@ -106,9 +106,9 @@ async fn fifty_pins_per_channel_for_admins_only() {
     server.shutdown().await;
 }
 
-/// F219 : un message épinglé modifié le reste dans `message_edited` ;
-/// supprimé, il quitte la liste : les lecteurs reçoivent `message_deleted`,
-/// sans `message_unpinned`.
+/// F219: an edited pinned message stays so in `message_edited`;
+/// deleted, it leaves the list: readers receive `message_deleted`,
+/// without `message_unpinned`.
 #[tokio::test]
 async fn a_deleted_pin_leaves_the_list() {
     let data = tempfile::tempdir().unwrap();
@@ -165,10 +165,10 @@ async fn a_deleted_pin_leaves_the_list() {
     server.shutdown().await;
 }
 
-/// F55, F218 : épingle et liste n'atteignent que ceux qui lisent le
-/// message : le membre arrivé après ne reçoit ni `message_pinned` ni
-/// `message_unpinned` et ne voit pas l'épinglé ; un canal réservé est
-/// introuvable pour un membre.
+/// F55, F218: pin and list reach only those who read the
+/// message: the member who arrived afterwards receives neither `message_pinned` nor
+/// `message_unpinned` and does not see the pinned message; a reserved channel is
+/// not found for a member.
 #[tokio::test]
 async fn pins_follow_the_floor_and_the_reserved_channel() {
     let data = tempfile::tempdir().unwrap();
@@ -211,8 +211,8 @@ async fn pins_follow_the_floor_and_the_reserved_channel() {
         Err(ErrorCode::NotFound)
     );
     assert_eq!(ask(&mut carol, pin(old)).await.0, Err(ErrorCode::NotFound));
-    // Désépingler suit le même filtre : seul `fresh` atteint carol, avant
-    // le message témoin.
+    // Unpinning follows the same filter: only `fresh` reaches carol, before
+    // the witness message.
     for id in [old, hidden, fresh] {
         assert_eq!(ask(&mut chief, unpin(id)).await.0, Ok(()));
     }
@@ -229,10 +229,10 @@ async fn pins_follow_the_floor_and_the_reserved_channel() {
     server.shutdown().await;
 }
 
-/// F218 : 50 longs épinglés ne tiennent pas dans une trame : chaque page
-/// garde les plus récents (`more`), la suite part du plus ancien reçu, et
-/// les pages bout à bout rendent tous les épinglés, du plus récent au plus
-/// ancien.
+/// F218: 50 long pinned messages do not fit in a frame: each page
+/// keeps the most recent (`more`), the rest starts from the oldest received, and
+/// the pages end to end return all the pinned messages, from newest to
+/// oldest.
 #[tokio::test]
 async fn the_list_is_paged_in_bytes() {
     let data = tempfile::tempdir().unwrap();

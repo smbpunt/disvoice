@@ -1,4 +1,4 @@
-//! Messages de chat, leurs mentions, leur épingle et les non-lus.
+//! Chat messages, their mentions, their pin and unread counts.
 
 use disvoice_protocol::{
     ChannelId, ChatMessage, MentionSet, MentionedUsers, MessageBody, MessageId, Nickname, PinState,
@@ -15,12 +15,12 @@ use crate::chat::{
 use crate::rights::{ChannelPolicy, HistoryFloor, Viewer};
 use crate::storage::StoreError;
 
-/// Colonnes d'un message avec le pseudo courant de son auteur, ses
-/// mentions (`@tous`, puis les identifiants séparés par des virgules) et le
-/// message qu'il cite (`q`, absent s'il est supprimé), avec le pseudo
-/// courant de son auteur, puis son épingle. Un message cité d'un autre
-/// canal (base incohérente) est lu comme absent : il ne serait pas jugé
-/// avec la politique de son propre canal.
+/// Columns of a message with the current nickname of its author, its
+/// mentions (`@tous`, then the identifiers separated by commas) and the
+/// message it quotes (`q`, absent if deleted), with the current
+/// nickname of its author, then its pin. A quoted message from another
+/// channel (inconsistent database) is read as absent: it would not be judged
+/// with the policy of its own channel.
 pub(super) const MESSAGE_COLUMNS: &str = "SELECT m.id, m.channel_id, m.author_id, u.nickname,
      m.body, m.created_at, m.edited_at, m.mentions_everyone,
      (SELECT group_concat(mm.user_id) FROM message_mentions mm WHERE mm.message_id = m.id),
@@ -30,7 +30,7 @@ pub(super) const MESSAGE_COLUMNS: &str = "SELECT m.id, m.channel_id, m.author_id
      LEFT JOIN messages q ON q.id = m.reply_to AND q.channel_id = m.channel_id
      LEFT JOIN users qu ON qu.id = q.author_id";
 
-/// Message lu en base, mentions comprises.
+/// Message read from the database, mentions included.
 pub(super) struct MessageRow {
     id: i64,
     channel: i64,
@@ -46,7 +46,7 @@ pub(super) struct MessageRow {
     pinned: bool,
 }
 
-/// Message cité lu en base : auteur, pseudo courant et texte.
+/// Quoted message read from the database: author, current nickname and text.
 struct QuotedRow {
     author: i64,
     nickname: String,
@@ -77,7 +77,7 @@ pub(super) fn read_row(row: &Row<'_>) -> rusqlite::Result<MessageRow> {
     })
 }
 
-/// Mentions telles qu'en base.
+/// Mentions as in the database.
 fn mentions_from_sql(everyone: bool, mentioned: Option<String>) -> Result<MentionSet, StoreError> {
     if everyone {
         return Ok(MentionSet::Everyone);
@@ -92,12 +92,12 @@ fn mentions_from_sql(everyone: bool, mentioned: Option<String>) -> Result<Mentio
     })
 }
 
-/// Plancher d'historique en entier SQLite.
+/// History floor as an SQLite integer.
 pub(super) fn floor_to_sql(floor: HistoryFloor) -> Result<i64, StoreError> {
     decode(i64::try_from(floor.get()))
 }
 
-/// Message cité tel qu'en base : `unavailable` s'il est supprimé.
+/// Quoted message as in the database: `unavailable` if it is deleted.
 fn reply_from_sql(
     reply_to: Option<i64>,
     quoted: Option<QuotedRow>,
@@ -207,7 +207,7 @@ impl MessageReader for SqliteStore {
 }
 
 impl MessageWriter for SqliteStore {
-    /// Le message et ses mots indexés (F221) sont écrits ensemble.
+    /// The message and its indexed words (F221) are written together.
     fn insert_message(&mut self, draft: &MessageDraft) -> Result<MessageId, StoreError> {
         let transaction = self.connection.savepoint()?;
         transaction.execute(
@@ -227,7 +227,7 @@ impl MessageWriter for SqliteStore {
         id_from_sql(id)
     }
 
-    /// Le texte et ses mots indexés (F224) changent ensemble.
+    /// The text and its indexed words (F224) change together.
     fn update_message(
         &mut self,
         id: MessageId,
@@ -246,8 +246,8 @@ impl MessageWriter for SqliteStore {
     }
 
     fn delete_message(&mut self, id: MessageId) -> Result<(), StoreError> {
-        // Ses mentions, ses réactions et son épingle partent avec lui (ON
-        // DELETE CASCADE), ses mots indexés par un trigger (F224).
+        // Its mentions, its reactions and its pin leave with it (ON
+        // DELETE CASCADE), its indexed words through a trigger (F224).
         self.connection
             .execute("DELETE FROM messages WHERE id = ?1", [id_to_sql(id)?])?;
         Ok(())
@@ -335,12 +335,12 @@ impl ReadStateStore for SqliteStore {
         Ok(())
     }
 
-    /// Même règle que `chat::is_unread`, en SQL : messages des autres,
-    /// postérieurs au dernier lu et à l'arrivée de l'utilisateur ; parmi
-    /// eux, ceux qui le mentionnent par `@pseudo`, à part ceux qui
-    /// mentionnent tout le monde (F152), et à part encore ceux qui
-    /// répondent à un message existant de l'utilisateur sans le mentionner
-    /// (F215), comme `chat::notice`.
+    /// Same rule as `chat::is_unread`, in SQL: messages of others,
+    /// after the last read and the arrival of the user; among
+    /// them, those that mention them by `@nickname`, apart from those that
+    /// mention everyone (F152), and apart again from those that
+    /// reply to an existing message of the user without mentioning them
+    /// (F215), like `chat::notice`.
     fn unread_counts(
         &self,
         user: UserId,

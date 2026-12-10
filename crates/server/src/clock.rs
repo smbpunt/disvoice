@@ -1,17 +1,17 @@
-//! Horloge murale, derrière un trait pour pouvoir la piloter en test.
+//! Wall clock, behind a trait so it can be driven in tests.
 
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use disvoice_protocol::Timestamp;
 
-/// Source de l'heure courante.
+/// Source of the current time.
 pub trait Clock: Send + Sync {
-    /// Instant présent.
+    /// Current instant.
     fn now(&self) -> Timestamp;
 }
 
-/// Horloge système.
+/// System clock.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct SystemClock;
 
@@ -25,21 +25,21 @@ impl Clock for SystemClock {
     }
 }
 
-/// Horloge manuelle pour les tests : elle n'avance que sur demande.
+/// Manual clock for tests: it only advances on request.
 #[derive(Debug)]
 pub struct ManualClock {
     millis: AtomicI64,
 }
 
 impl ManualClock {
-    /// Horloge arrêtée à `start`.
+    /// Clock stopped at `start`.
     pub fn new(start: Timestamp) -> Self {
         Self {
             millis: AtomicI64::new(start.0),
         }
     }
 
-    /// Avance l'horloge de `seconds` secondes.
+    /// Advances the clock by `seconds` seconds.
     pub fn advance_seconds(&self, seconds: i64) {
         self.millis.fetch_add(seconds * 1000, Ordering::SeqCst);
     }

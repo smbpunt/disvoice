@@ -1,7 +1,7 @@
-//! Micros coupés par un admin (F108, F109), en logique pure : chaque ordre
-//! porte le numéro de son écriture en base, et un ordre plus ancien que le
-//! dernier appliqué à cet utilisateur est ignoré. Base et relais finissent
-//! donc dans le même état, même si deux admins agissent en même temps.
+//! Mics muted by an admin (F108, F109), in pure logic: each order
+//! carries the number of its write in the database, and an order older than the
+//! last one applied to this user is ignored. Database and relay thus end
+//! in the same state, even if two admins act at the same time.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -9,24 +9,24 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use disvoice_protocol::{ServerMute, UserId};
 
-/// Numéro d'une écriture de coupure, croissant dans l'ordre des écritures
-/// en base. 0 : l'état lu au démarrage.
+/// Number of a mute write, increasing in the order of the writes
+/// in the database. 0: the state read at startup.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct MuteRevision(u64);
 
-/// Distributeur des numéros, à appeler dans le thread de la base juste
-/// après l'écriture.
+/// Number dispenser, to be called in the database thread right
+/// after the write.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct MuteRevisions(Arc<AtomicU64>);
 
 impl MuteRevisions {
-    /// Numéro suivant (le premier vaut 1).
+    /// Next number (the first is 1).
     pub(crate) fn next(&self) -> MuteRevision {
         MuteRevision(self.0.fetch_add(1, Ordering::SeqCst) + 1)
     }
 }
 
-/// Coupures connues du relais.
+/// Mutes known to the relay.
 #[derive(Debug, Default)]
 pub(crate) struct Mutes {
     muted: HashSet<UserId>,
@@ -34,7 +34,7 @@ pub(crate) struct Mutes {
 }
 
 impl Mutes {
-    /// Coupures lues en base au démarrage.
+    /// Mutes read from the database at startup.
     pub(crate) fn new(muted: HashSet<UserId>) -> Self {
         Self {
             muted,
@@ -42,8 +42,8 @@ impl Mutes {
         }
     }
 
-    /// Applique l'ordre numéroté `revision` ; `false` s'il est plus ancien
-    /// que le dernier appliqué à cet utilisateur (rien ne change alors).
+    /// Applies the numbered order `revision`; `false` if it is older
+    /// than the last one applied to this user (nothing changes then).
     pub(crate) fn apply(
         &mut self,
         user: UserId,
@@ -65,12 +65,12 @@ impl Mutes {
         true
     }
 
-    /// Cet utilisateur est-il coupé ?
+    /// Is this user muted?
     pub(crate) fn contains(&self, user: UserId) -> bool {
         self.muted.contains(&user)
     }
 
-    /// Utilisateurs coupés.
+    /// Muted users.
     pub(crate) fn set(&self) -> &HashSet<UserId> {
         &self.muted
     }
@@ -80,8 +80,8 @@ impl Mutes {
 mod tests {
     use super::*;
 
-    /// Deux admins : coupure écrite en 2, rétablissement écrit en 1 mais
-    /// arrivé après ; le relais garde l'état de la dernière écriture.
+    /// Two admins: mute written as 2, unmute written as 1 but
+    /// arrived later; the relay keeps the state of the last write.
     #[test]
     fn an_older_order_arriving_late_is_ignored() {
         let user = UserId::new(1).unwrap();
@@ -95,9 +95,6 @@ mod tests {
         assert!(mutes.apply(user, ServerMute::Unmuted, third));
         assert!(!mutes.contains(user));
         let other = UserId::new(2).unwrap();
-        assert!(
-            mutes.apply(other, ServerMute::Muted, first),
-            "par utilisateur"
-        );
+        assert!(mutes.apply(other, ServerMute::Muted, first), "per user");
     }
 }

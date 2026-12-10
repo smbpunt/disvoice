@@ -1,5 +1,5 @@
-//! Scénarios de lecture, de plan et d'application, joués sur chaque
-//! stockage.
+//! Scenarios of reading, plan and application, played on each
+//! storage.
 
 use disvoice_protocol::{
     BanExpiry, Bitrate, ChangeAction, ChannelAudience, ChannelId, ChannelKind, DeletionPolicy,
@@ -21,17 +21,17 @@ fn sqlite() -> SqliteStore {
     seeded(SqliteStore::open_in_memory().unwrap())
 }
 
-/// Le TOML rendu décrit la base : relu, il redonne le même document.
+/// The rendered TOML describes the database: re-read, it gives the same document.
 fn reads_the_state<S: Store>(store: S) {
     let (text, revision) = current_config(&store, &network()).unwrap();
     let document = read_state(&store, &network()).unwrap();
     assert_eq!(parse(text.as_str()).unwrap(), document);
     assert_eq!(ConfigRevision::of(&parse(&base_toml()).unwrap()), revision);
-    assert!(text.as_str().starts_with('#'), "fichier commenté");
+    assert!(text.as_str().starts_with('#'), "commented file");
 }
 
-/// Trop de canaux pour le fichier commenté : la configuration part sans
-/// commentaires plutôt que d'être refusée.
+/// Too many channels for the commented file: the configuration goes out without
+/// comments rather than being refused.
 fn large_state_drops_comments<S: Store>(mut store: S) {
     for index in 0..80 {
         let draft = crate::layout::ChannelDraft {
@@ -72,7 +72,7 @@ fn state_is_read_in_sqlite() {
     reads_the_state(sqlite());
 }
 
-/// Le plan ne modifie rien et compte les messages perdus (F88).
+/// The plan modifies nothing and counts the lost messages (F88).
 fn plan_changes_nothing<S: Store>(store: S) {
     let before = revision(&store);
     let text = base_toml().replace(
@@ -100,9 +100,9 @@ fn plan_changes_nothing_in_sqlite() {
     plan_changes_nothing(sqlite());
 }
 
-/// Document cible de l'application complète : renommages, réglages,
-/// admin et bannissement ajoutés, catégorie et canal créés, catégorie
-/// déplacée, canal réglé, #discussion supprimé.
+/// Target document of the complete application: renamings, settings,
+/// admin and ban added, category and channel created, category
+/// moved, channel set, #discussion deleted.
 pub(super) fn full_target() -> String {
     format!(
         "config_version = 2\nname = \"Après\"\nmax_users = 3\ndefault_bitrate_kbps = 96\n\
@@ -161,7 +161,7 @@ fn applies_everything<S: Store>(mut store: S) {
     let salon = &state.categories()[1].channels;
     assert_eq!(salon.len(), 1);
     assert_eq!(salon[0].settings.audience, ChannelAudience::Admins);
-    // Le renommage garde l'historique, la suppression l'emporte.
+    // The renaming keeps the history, the deletion prevails.
     let one = ChannelId::new(1).unwrap();
     assert_eq!(store.message_counts().unwrap(), [(one, 1)]);
     check_effects(&outcome.effects);
@@ -174,7 +174,7 @@ fn check_effects(effects: &super::super::Effects) {
     assert_eq!(effects.default_bitrate, Bitrate::from_kbps(96).ok());
     assert_eq!(effects.roles, [(other(), Role::Admin)]);
     assert_eq!(effects.bans.len(), 1);
-    let layout = effects.layout.as_ref().expect("disposition changée");
+    let layout = effects.layout.as_ref().expect("layout changed");
     let ids: Vec<u64> = layout.after.channels.iter().map(|c| c.id.get()).collect();
     assert_eq!(ids, [1, 4, 2]);
     assert_eq!(layout.before.channels.len(), 3);
@@ -190,13 +190,13 @@ fn everything_is_applied_in_sqlite() {
     applies_everything(sqlite());
 }
 
-/// Sans autorisation, une suppression (canal ou admin) refuse tout le plan
-/// et rien n'est écrit, pas même une sauvegarde (F89).
+/// Without authorization, a deletion (channel or admin) refuses the whole plan
+/// and nothing is written, not even a backup (F89).
 fn deletions_need_allow<S: Store>(mut store: S) {
     let backups = tempfile::tempdir().unwrap();
     store.add_admin_key(&other(), Timestamp(0)).unwrap();
     let before = revision(&store);
-    // `base_toml` n'a qu'un admin : l'autre est retiré.
+    // `base_toml` has only one admin: the other is removed.
     for text in [base_toml(), full_target()] {
         let mut asked = request(text, before, DeletionPolicy::Refuse);
         asked.backup_dir = backups.path().join("backups");
@@ -220,8 +220,8 @@ fn deletions_need_allow_in_sqlite() {
     deletions_need_allow(sqlite());
 }
 
-/// Révision périmée, réseau modifié, identifiant inconnu : refusés avant
-/// toute écriture.
+/// Stale revision, modified network, unknown identifier: refused before
+/// any write.
 fn refusals_before_writing<S: Store>(mut store: S) {
     let current = current(&store);
     let stale = request(
@@ -231,19 +231,19 @@ fn refusals_before_writing<S: Store>(mut store: S) {
     );
     match apply_text(&mut store, &network(), &stale) {
         Err(ProvisioningError::Conflict(revision)) => assert_eq!(revision, current),
-        other => panic!("conflit attendu : {other:?}"),
+        other => panic!("conflict expected: {other:?}"),
     }
     let port = base_toml().replace("audio_port = 0", "audio_port = 9000");
     let moved = request(port, current.into(), DeletionPolicy::Allow);
     match apply_text(&mut store, &network(), &moved) {
         Err(ProvisioningError::Invalid { message, .. }) => assert!(message.contains("[network]")),
-        other => panic!("réseau refusé attendu : {other:?}"),
+        other => panic!("network refusal expected: {other:?}"),
     }
     let unknown = base_toml().replace("id = 3", "id = 99");
     let unknown = request(unknown, current.into(), DeletionPolicy::Allow);
     match apply_text(&mut store, &network(), &unknown) {
         Err(ProvisioningError::Invalid { line, .. }) => assert_eq!(line, Some(22)),
-        other => panic!("identifiant inconnu attendu : {other:?}"),
+        other => panic!("unknown identifier expected: {other:?}"),
     }
     let broken = request(
         "config_version = 2\nname =".to_owned(),
@@ -252,7 +252,7 @@ fn refusals_before_writing<S: Store>(mut store: S) {
     );
     match apply_text(&mut store, &network(), &broken) {
         Err(ProvisioningError::Invalid { line, .. }) => assert_eq!(line, Some(2)),
-        other => panic!("TOML invalide attendu : {other:?}"),
+        other => panic!("invalid TOML expected: {other:?}"),
     }
     assert_eq!(super::current(&store), current);
 }
@@ -267,7 +267,7 @@ fn refusals_happen_before_writing_in_sqlite() {
     refusals_before_writing(sqlite());
 }
 
-/// Une application sans suppression ne sauvegarde pas la base.
+/// An application without deletion does not back up the database.
 fn no_backup_without_deletion<S: Store>(mut store: S) {
     let backups = tempfile::tempdir().unwrap();
     let text = base_toml().replace("name = \"accueil\"", "name = \"bienvenue\"");
@@ -277,7 +277,7 @@ fn no_backup_without_deletion<S: Store>(mut store: S) {
     assert_eq!(outcome.changes.len(), 1);
     assert_eq!(outcome.changes[0].action, ChangeAction::Modify);
     assert!(!asked.backup_dir.exists());
-    // Rejouer le même TOML ne change plus rien.
+    // Replaying the same TOML no longer changes anything.
     let mut again = asked.clone();
     again.base = outcome.revision.into();
     let outcome = apply_text(&mut store, &network(), &again).unwrap();
@@ -295,8 +295,8 @@ fn no_backup_without_deletion_in_sqlite() {
     no_backup_without_deletion(sqlite());
 }
 
-/// Douze sauvegardes, dont deux dans la même milliseconde : dix gardées,
-/// les plus récentes (F84).
+/// Twelve backups, two of them within the same millisecond: ten kept,
+/// the most recent (F84).
 fn ten_backups_are_kept<S: Store>(store: S) {
     let dir = tempfile::tempdir().unwrap();
     let mut last = None;

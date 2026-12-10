@@ -1,6 +1,6 @@
-//! Décision de démarrage, logique pure : d'après la base (vide ou non), le
-//! fichier sur le disque et la dernière version synchronisée, que faire
-//! avant d'écouter (F50, F52).
+//! Startup decision, pure logic: from the database (empty or not), the
+//! file on disk and the last synchronized version, what to do
+//! before listening (F50, F52).
 
 use crate::config::{
     ConfigDocument, DEFAULT_CONFIG, DocumentParts, LegacyFile, NetworkConfig, Problem, legacy,
@@ -10,88 +10,88 @@ use crate::provisioning::InvalidConfig;
 
 use super::sync::{FileChange, FileDecision, Mirror, Synced, change_from};
 
-/// La base a-t-elle déjà été initialisée ?
+/// Has the database already been initialized?
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Base {
-    /// Base neuve.
+    /// New database.
     Empty,
-    /// Base déjà en service.
+    /// Database already in service.
     Existing,
 }
 
-/// Le fichier de configuration sur le disque.
+/// The configuration file on disk.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum OnDisk {
-    /// Pas de fichier.
+    /// No file.
     Absent,
-    /// Son contenu.
+    /// Its content.
     Present(String),
 }
 
-/// Ce que le démarrage doit faire.
+/// What the startup must do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Startup {
-    /// Base vide : créée depuis le fichier (le fichier par défaut, écrit
-    /// d'abord, s'il manquait), puis identifiants écrits dans le fichier.
+    /// Empty database: created from the file (the default file, written
+    /// first, if it was missing), then identifiers written into the file.
     Seed {
-        /// Contenu du fichier, à appliquer à la base neuve.
+        /// Content of the file, to apply to the new database.
         change: FileChange,
-        /// Le fichier manquait : écrire d'abord le fichier par défaut.
+        /// The file was missing: write the default file first.
         write_default: bool,
     },
-    /// Base existante, fichier valide : ses changements depuis la dernière
-    /// version synchronisée sont appliqués (`None` : aucun), puis le
-    /// fichier est réécrit depuis l'état.
+    /// Existing database, valid file: its changes since the last
+    /// synchronized version are applied (`None`: none), then the
+    /// file is rewritten from the state.
     Sync {
-        /// Dernière version synchronisée.
+        /// Last synchronized version.
         synced: Synced,
-        /// Changements faits dans le fichier pendant l'arrêt.
+        /// Changes made in the file during the shutdown.
         change: Option<FileChange>,
     },
-    /// Base existante, fichier valide mais aucune version synchronisée
-    /// connue : la base fait foi, le fichier est réécrit depuis l'état.
+    /// Existing database, valid file but no synchronized version
+    /// known: the database is authoritative, the file is rewritten from the state.
     Adopt(Synced),
-    /// Base existante, fichier absent : écrit depuis la base.
+    /// Existing database, file absent: written from the database.
     WriteFromBase(NetworkConfig),
-    /// Base existante, fichier à l'ancien format : mis de côté, miroir neuf
-    /// écrit depuis la base avec son réseau et ses admins.
+    /// Existing database, file in the old format: set aside, new mirror
+    /// written from the database with its network and its admins.
     ReplaceLegacy(LegacyFile),
-    /// Base existante, fichier invalide : laissé intact et signalé ; le
-    /// serveur démarre sur la dernière version synchronisée.
+    /// Existing database, invalid file: left intact and reported; the
+    /// server starts on the last synchronized version.
     KeepInvalid {
-        /// Dernière version synchronisée.
+        /// Last synchronized version.
         synced: Synced,
-        /// Raison du refus.
+        /// Reason for the refusal.
         error: InvalidConfig,
     },
 }
 
-/// Démarrage impossible.
+/// Startup impossible.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum StartupError {
-    /// Fichier V1 et base vide : il serait appliqué en supprimant tout ce
-    /// qu'il ne décrit pas ; on ne devine pas.
+    /// V1 file and empty database: it would be applied by deleting everything
+    /// it does not describe; we do not guess.
     #[error(
-        "le fichier de configuration est à l'ancien format (sans « config_version = 2 ») et \
-         la base est vide : écrire un fichier au format version 2 (supprimer le fichier pour \
-         partir du fichier par défaut, entièrement commenté)"
+        "the configuration file is in the old format (without \"config_version = 2\") and \
+         the database is empty: write a version 2 file (delete the file to \
+         start from the default file, fully commented)"
     )]
     LegacyOnEmptyBase,
-    /// Fichier invalide et base vide.
-    #[error("fichier de configuration invalide : {0}")]
+    /// Invalid file and empty database.
+    #[error("invalid configuration file: {0}")]
     InvalidOnEmptyBase(InvalidConfig),
-    /// Fichier invalide, et aucune version synchronisée pour démarrer.
+    /// Invalid file, and no synchronized version to start from.
     #[error(
-        "fichier de configuration invalide, et aucune version synchronisée dans le dossier de \
-         données pour démarrer quand même : {0}"
+        "invalid configuration file, and no synchronized version in the data folder to \
+         start anyway: {0}"
     )]
     InvalidWithoutSynced(InvalidConfig),
-    /// Le fichier par défaut intégré est invalide : défaut du programme.
-    #[error("fichier par défaut invalide : {0}")]
+    /// The built-in default file is invalid: program defect.
+    #[error("invalid default file: {0}")]
     DefaultFile(InvalidConfig),
 }
 
-/// Contenu du fichier, classé.
+/// Content of the file, classified.
 enum Content {
     Current(Synced),
     Legacy(LegacyFile),
@@ -109,7 +109,7 @@ fn classify(text: String) -> Content {
     }
 }
 
-/// Décide du démarrage.
+/// Decides the startup.
 pub(crate) fn decide(
     base: Base,
     file: OnDisk,
@@ -121,8 +121,8 @@ pub(crate) fn decide(
     }
 }
 
-/// Base vide : la dernière version synchronisée est la base vide, et tout
-/// le fichier est à appliquer.
+/// Empty database: the last synchronized version is the empty database, and the whole
+/// file is to be applied.
 fn seed(file: OnDisk) -> Result<Startup, StartupError> {
     let (text, write_default) = match file {
         OnDisk::Absent => (DEFAULT_CONFIG.to_owned(), true),
@@ -143,9 +143,9 @@ fn seed(file: OnDisk) -> Result<Startup, StartupError> {
     })
 }
 
-/// État d'une base neuve qui porterait les réglages et le réseau du
-/// fichier : ni admin, ni bannissement, ni canal. Un identifiant du fichier
-/// y est donc inconnu.
+/// State of a new database that would carry the settings and network of the
+/// file: no admin, no ban, no channel. An identifier of the file
+/// is therefore unknown in it.
 fn empty_like(document: &ConfigDocument) -> Result<ConfigDocument, InvalidConfig> {
     let parts = DocumentParts {
         settings: document.settings().clone(),
@@ -161,7 +161,7 @@ fn empty_like(document: &ConfigDocument) -> Result<ConfigDocument, InvalidConfig
     })
 }
 
-/// Base existante.
+/// Existing database.
 fn resume(file: OnDisk, synced: Option<Synced>) -> Result<Startup, StartupError> {
     let text = match file {
         OnDisk::Absent => {
@@ -195,7 +195,7 @@ fn resume(file: OnDisk, synced: Option<Synced>) -> Result<Startup, StartupError>
     }
 }
 
-/// Réseau du fichier par défaut.
+/// Network of the default file.
 fn default_network() -> Result<NetworkConfig, StartupError> {
     Synced::read(DEFAULT_CONFIG.to_owned())
         .map(|synced| synced.network().clone())

@@ -1,4 +1,4 @@
-//! Démarrage et arrêt du serveur.
+//! Server startup and shutdown.
 
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
@@ -28,39 +28,39 @@ use crate::server_info::{LayoutStore, SettingsStore};
 use crate::storage::{Database, StoreError};
 use crate::voice::VoiceTask;
 
-/// Nom du fichier de base dans le dossier de données.
+/// Name of the database file in the data folder.
 const DATABASE_FILE: &str = "disvoice.sqlite";
 
-/// Capacité de la file des tentatives de connexion.
+/// Capacity of the queue of connection attempts.
 const ATTEMPT_QUEUE: usize = 1024;
 
-/// Période de scrutation du fichier miroir par défaut.
+/// Default polling period of the mirror file.
 pub const DEFAULT_POLL_INTERVAL: Duration = Duration::from_secs(2);
 
-/// Erreur au démarrage.
+/// Startup error.
 #[derive(Debug, thiserror::Error)]
 pub enum StartError {
-    /// Dossier de données ou écoute réseau.
-    #[error("entrée/sortie : {0}")]
+    /// Data folder or network listening.
+    #[error("I/O: {0}")]
     Io(#[from] std::io::Error),
-    /// Certificat TLS.
+    /// TLS certificate.
     #[error(transparent)]
     Tls(#[from] TlsError),
-    /// Base de données.
+    /// Database.
     #[error(transparent)]
     Store(#[from] StoreError),
-    /// Générateur aléatoire.
+    /// Random generator.
     #[error(transparent)]
     Random(#[from] RandomError),
-    /// Hachage du mot de passe.
+    /// Password hashing.
     #[error("{0}")]
     Password(String),
-    /// Configuration refusée (fichier invalide, ancien format sur une base
-    /// vide…), avec la raison.
+    /// Configuration refused (invalid file, old format on an empty
+    /// database…), with the reason.
     #[error("{0}")]
     Config(String),
-    /// Tâche de préparation interrompue.
-    #[error("préparation interrompue : {0}")]
+    /// Preparation task interrupted.
+    #[error("preparation interrupted: {0}")]
     Join(#[from] tokio::task::JoinError),
 }
 
@@ -76,44 +76,44 @@ impl From<ProvisioningError> for StartError {
     }
 }
 
-/// D'où vient la configuration.
+/// Where the configuration comes from.
 #[derive(Debug, Clone)]
 pub enum ConfigSource {
-    /// Fichier miroir surveillé (F52) : le fichier suit l'état et l'état
-    /// suit le fichier, à chaud. Absent sur une base vide, le fichier par
-    /// défaut y est écrit.
+    /// Watched mirror file (F52): the file follows the state and the state
+    /// follows the file, live. Absent on an empty database, the default
+    /// file is written there.
     Mirror(PathBuf),
-    /// Configuration fixée par le code (tests, intégration), sans fichier :
-    /// elle crée une base vide, et son réseau sert à chaque démarrage.
+    /// Configuration fixed by the code (tests, integration), without a file:
+    /// it creates an empty database, and its network is served at each start.
     Fixed(Config),
 }
 
-/// Paramètres de démarrage.
+/// Startup parameters.
 pub struct ServerOptions {
-    /// Source de la configuration.
+    /// Source of the configuration.
     pub config: ConfigSource,
-    /// Dossier de données : base SQLite, certificat TLS, sauvegardes et
-    /// dernière version synchronisée du fichier.
+    /// Data folder: SQLite database, TLS certificate, backups and
+    /// last synchronized version of the file.
     pub data_dir: PathBuf,
-    /// Horloge (système en production, manuelle en test).
+    /// Clock (system in production, manual in tests).
     pub clock: Arc<dyn Clock>,
-    /// Mot de passe d'une base neuve (`DISVOICE_INITIAL_PASSWORD`, F78) ;
-    /// ignoré si la base existe déjà.
+    /// Password of a new database (`DISVOICE_INITIAL_PASSWORD`, F78);
+    /// ignored if the database already exists.
     pub initial_password: Option<ServerPassword>,
-    /// Adresse audio publique imposée (`DISVOICE_PUBLIC_AUDIO_ADDRESS`) :
-    /// l'emporte sur celle du fichier, sans y être écrite.
+    /// Imposed public audio address (`DISVOICE_PUBLIC_AUDIO_ADDRESS`):
+    /// takes precedence over that of the file, without being written to it.
     pub public_audio_address: Option<PublicAudioAddress>,
-    /// Période de scrutation du fichier miroir (courte en test).
+    /// Polling period of the mirror file (short in tests).
     pub poll_interval: Duration,
 }
 
 impl ServerOptions {
-    /// Options d'une configuration fixée par le code, horloge système.
+    /// Options of a configuration fixed by the code, system clock.
     pub fn new(config: Config, data_dir: PathBuf) -> Self {
         Self::with_source(ConfigSource::Fixed(config), data_dir)
     }
 
-    /// Options d'un fichier miroir surveillé, horloge système.
+    /// Options of a watched mirror file, system clock.
     pub fn mirrored(file: PathBuf, data_dir: PathBuf) -> Self {
         Self::with_source(ConfigSource::Mirror(file), data_dir)
     }
@@ -130,7 +130,7 @@ impl ServerOptions {
     }
 }
 
-/// Serveur démarré.
+/// Started server.
 pub struct RunningServer {
     local_addr: SocketAddr,
     fingerprint: String,
@@ -142,29 +142,29 @@ pub struct RunningServer {
 }
 
 impl RunningServer {
-    /// Adresse d'écoute effective du WebSocket (utile avec le port 0).
+    /// Effective listening address of the WebSocket (useful with port 0).
     pub fn local_addr(&self) -> SocketAddr {
         self.local_addr
     }
 
-    /// Empreinte SHA-256 (hex) du certificat TLS.
+    /// SHA-256 fingerprint (hex) of the TLS certificate.
     pub fn certificate_fingerprint(&self) -> &str {
         &self.fingerprint
     }
 
-    /// Jeton admin encore valide au démarrage, tel qu'affiché dans les logs (F42).
+    /// Admin token still valid at startup, as displayed in the logs (F42).
     pub fn admin_token(&self) -> Option<AdminToken> {
         self.admin_token
     }
 
-    /// Arrête l'écoute, déconnecte les sessions (`server_shutdown`), arrête
-    /// le miroir et ferme le port audio : au retour, les deux ports sont
-    /// libérés et un nouveau serveur peut les reprendre.
+    /// Stops listening, disconnects the sessions (`server_shutdown`), stops
+    /// the mirror and closes the audio port: on return, both ports are
+    /// released and a new server can take them again.
     pub async fn shutdown(self) {
-        // La boucle d'écoute a pu s'arrêter d'elle-même.
+        // The listening loop may have stopped by itself.
         let _ = self.shutdown.send(());
         if let Err(error) = self.task.await {
-            tracing::warn!("arrêt de la boucle d'écoute : {error}");
+            tracing::warn!("listening loop stopped: {error}");
         }
         if let Some(mirror) = self.mirror {
             mirror.stop().await;
@@ -173,13 +173,13 @@ impl RunningServer {
     }
 }
 
-/// Ce que prépare le démarrage, hors de toute tâche asynchrone.
+/// What startup prepares, outside any asynchronous task.
 struct Prepared {
     database: Database,
     tls: TlsIdentity,
 }
 
-/// Opérations bloquantes du démarrage : dossier, certificat, base.
+/// Blocking startup operations: folder, certificate, database.
 fn prepare(data_dir: &Path) -> Result<Prepared, StartError> {
     std::fs::create_dir_all(data_dir)?;
     let tls = TlsIdentity::load_or_create(data_dir)?;
@@ -187,9 +187,9 @@ fn prepare(data_dir: &Path) -> Result<Prepared, StartError> {
     Ok(Prepared { database, tls })
 }
 
-/// Configuration fixée par le code : une base vide est créée et la
-/// configuration y est appliquée comme un fichier ; une base existante est
-/// gardée telle quelle.
+/// Configuration fixed by the code: an empty database is created and the
+/// configuration is applied to it like a file; an existing database is
+/// kept as is.
 async fn boot_fixed(
     database: &Database,
     config: &Config,
@@ -214,28 +214,28 @@ async fn boot_fixed(
     Ok(())
 }
 
-/// Jeton admin encore valide, affiché dans les logs (F42).
+/// Admin token still valid, displayed in the logs (F42).
 async fn pending_admin_token(database: &Database) -> Result<Option<AdminToken>, StartError> {
     let admin_token = database.call(|store| store.pending_admin_token()).await??;
     if let Some(token) = admin_token {
         tracing::warn!(
-            "jeton admin à usage unique : {} — le premier utilisateur qui le saisit devient admin",
+            "one-time admin token: {} — the first user to enter it becomes admin",
             token.to_hex()
         );
     }
     Ok(admin_token)
 }
 
-/// Ouvre le port audio et prépare l'adresse publique à annoncer.
+/// Opens the audio port and prepares the public address to announce.
 async fn bind_audio(network: &NetworkConfig) -> Result<(UdpSocket, Announced), StartError> {
     let udp = UdpSocket::bind(SocketAddr::new(network.bind_address, network.audio_port)).await?;
     let audio = udp.local_addr()?;
-    tracing::info!("écoute audio UDP sur {audio}");
+    tracing::info!("audio UDP listening on {audio}");
     if network.should_warn_unannounced_audio() {
         tracing::warn!(
-            "aucune adresse audio publique : chaque client recevra l'adresse par laquelle il \
-             joint le serveur, ce qui ne fonctionne pas dans Docker ni derrière un NAT ; \
-             définir DISVOICE_PUBLIC_AUDIO_ADDRESS (ou public_audio_address dans [network])"
+            "no public audio address: each client will receive the address through which it \
+             reaches the server, which does not work in Docker or behind a NAT; \
+             set DISVOICE_PUBLIC_AUDIO_ADDRESS (or public_audio_address in [network])"
         );
     }
     let public = network.public_audio_address.as_ref();
@@ -243,7 +243,7 @@ async fn bind_audio(network: &NetworkConfig) -> Result<(UdpSocket, Announced), S
     Ok((udp, announced))
 }
 
-/// Base et configuration prêtes : réseau à écouter, miroir éventuel.
+/// Database and configuration ready: network to listen on, possible mirror.
 async fn configure(
     database: &Database,
     options: &ServerOptions,
@@ -273,10 +273,10 @@ async fn configure(
     Ok((network, mirror))
 }
 
-/// Miroir prêt à tourner.
+/// Mirror ready to run.
 type PendingMirror = (MirrorPaths, Booted, mpsc::Receiver<()>);
 
-/// Lien par lequel les sessions préviennent le miroir, s'il y en a un.
+/// Link through which sessions notify the mirror, if there is one.
 fn link_mirror(mirror: Option<(MirrorPaths, Booted)>) -> (MirrorLink, Option<PendingMirror>) {
     match mirror {
         Some((paths, booted)) => {
@@ -287,7 +287,7 @@ fn link_mirror(mirror: Option<(MirrorPaths, Booted)>) -> (MirrorLink, Option<Pen
     }
 }
 
-/// Ouvre le port WebSocket ; rend aussi l'adresse effective (port 0).
+/// Opens the WebSocket port; also returns the effective address (port 0).
 async fn bind_websocket(
     network: &NetworkConfig,
     fingerprint: &str,
@@ -295,18 +295,20 @@ async fn bind_websocket(
     let address = SocketAddr::new(network.bind_address, network.websocket_port);
     let tcp = TcpListener::bind(address).await?;
     let local_addr = tcp.local_addr()?;
-    tracing::info!("écoute WebSocket TLS sur {local_addr}, empreinte du certificat {fingerprint}");
+    tracing::info!(
+        "TLS WebSocket listening on {local_addr}, certificate fingerprint {fingerprint}"
+    );
     Ok((tcp, local_addr))
 }
 
-/// Plafond de débit d'un partage d'écran (F125), lu en base.
+/// Bitrate ceiling of a screen share (F125), read from the database.
 async fn share_cap(database: &Database) -> Result<disvoice_protocol::VideoBitrate, StartError> {
     let settings = database.call(|store| store.server_settings()).await??;
     Ok(settings.share_max_bitrate)
 }
 
-/// Démarre le serveur : prépare données et certificat, prépare la base et
-/// le fichier de configuration, puis écoute.
+/// Starts the server: prepares data and certificate, prepares the database and
+/// the configuration file, then listens.
 pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> {
     let prepared = {
         let data_dir = options.data_dir.clone();

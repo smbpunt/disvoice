@@ -1,19 +1,19 @@
-//! Entrées/sorties du miroir : écriture atomique (fichier temporaire puis
-//! renommage : personne ne lit un fichier tronqué), dernière version
-//! synchronisée dans le dossier de données, fichier V1 mis de côté. Tout
-//! est bloquant : à appeler par [`blocking`].
+//! Mirror input/output: atomic write (temporary file then
+//! rename: nobody reads a truncated file), last synchronized version
+//! in the data folder, V1 file set aside. Everything
+//! is blocking: to be called through [`blocking`].
 
 use std::ffi::OsString;
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
-/// Nom de la dernière version synchronisée, dans le dossier de données.
+/// Name of the last synchronized version, in the data folder.
 pub(crate) const SYNCED_FILE: &str = "disvoice.synced.toml";
 
-/// Suffixe du fichier V1 mis de côté.
+/// Suffix of the V1 file set aside.
 const LEGACY_SUFFIX: &str = ".v1";
 
-/// Exécute une entrée/sortie hors des tâches Tokio.
+/// Runs an input/output outside Tokio tasks.
 pub(crate) async fn blocking<R, F>(job: F) -> std::io::Result<R>
 where
     R: Send + 'static,
@@ -24,8 +24,8 @@ where
         .map_err(std::io::Error::other)?
 }
 
-/// Contenu d'un fichier, `None` s'il n'existe pas ; un octet hors UTF-8
-/// devient « � », et l'analyse le signale à sa ligne.
+/// Content of a file, `None` if it does not exist; a non-UTF-8 byte
+/// becomes "�", and the parsing reports it at its line.
 pub(crate) fn read_optional(path: &Path) -> std::io::Result<Option<String>> {
     match std::fs::read(path) {
         Ok(bytes) => Ok(Some(String::from_utf8_lossy(&bytes).into_owned())),
@@ -34,7 +34,7 @@ pub(crate) fn read_optional(path: &Path) -> std::io::Result<Option<String>> {
     }
 }
 
-/// Remplace le contenu de `path` d'un seul coup.
+/// Replaces the content of `path` in one go.
 pub(crate) fn write_atomic(path: &Path, text: &str) -> std::io::Result<()> {
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         std::fs::create_dir_all(parent)?;
@@ -47,8 +47,8 @@ pub(crate) fn write_atomic(path: &Path, text: &str) -> std::io::Result<()> {
     std::fs::rename(&temporary, path)
 }
 
-/// Écrit `text` si le disque montre encore `expected` : une édition en
-/// cours, pas encore stable, n'est pas écrasée. Rend vrai si écrit.
+/// Writes `text` if the disk still shows `expected`: an edit in
+/// progress, not yet stable, is not overwritten. Returns true if written.
 pub(crate) fn replace_if(path: &Path, expected: &str, text: &str) -> std::io::Result<bool> {
     if read_optional(path)?.as_deref() != Some(expected) {
         return Ok(false);
@@ -57,15 +57,15 @@ pub(crate) fn replace_if(path: &Path, expected: &str, text: &str) -> std::io::Re
     Ok(true)
 }
 
-/// Copie le fichier V1 de côté (`disvoice.toml.v1`) ; rend le chemin de la
-/// copie. L'original reste en place jusqu'à son remplacement atomique.
+/// Copies the V1 file aside (`disvoice.toml.v1`); returns the path of the
+/// copy. The original stays in place until its atomic replacement.
 pub(crate) fn set_aside(path: &Path) -> std::io::Result<PathBuf> {
     let aside = sibling(path, "", LEGACY_SUFFIX);
     std::fs::copy(path, &aside)?;
     Ok(aside)
 }
 
-/// Chemin voisin : même dossier, nom entouré de `prefix` et `suffix`.
+/// Neighboring path: same folder, name surrounded by `prefix` and `suffix`.
 fn sibling(path: &Path, prefix: &str, suffix: &str) -> PathBuf {
     let mut name = OsString::from(prefix);
     name.push(path.file_name().unwrap_or(path.as_os_str()));
@@ -85,7 +85,7 @@ mod tests {
         write_atomic(&path, "b").unwrap();
         assert_eq!(read_optional(&path).unwrap().as_deref(), Some("b"));
         let names: Vec<_> = std::fs::read_dir(dir.path()).unwrap().collect();
-        assert_eq!(names.len(), 1, "aucun fichier temporaire laissé");
+        assert_eq!(names.len(), 1, "no temporary file left");
     }
 
     #[test]

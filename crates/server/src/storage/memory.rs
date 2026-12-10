@@ -1,4 +1,4 @@
-//! Stockage en mémoire, pour tester la logique sans SQLite.
+//! In-memory storage, to test the logic without SQLite.
 
 mod chat;
 mod layout;
@@ -23,7 +23,7 @@ use crate::moderation::AdminKeys;
 use crate::rights::HistoryFloor;
 use crate::server_info::{Layout, LayoutStore, ServerSettings, SettingsStore};
 
-/// Base en mémoire.
+/// In-memory database.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct MemoryStore {
     users: Vec<UserRecord>,
@@ -35,16 +35,16 @@ pub(crate) struct MemoryStore {
     layout: Layout,
     messages: Vec<chat::StoredMessage>,
     read_states: HashMap<(UserId, ChannelId), disvoice_protocol::MessageId>,
-    /// Réactions, de la plus ancienne à la plus récente.
+    /// Reactions, from oldest to newest.
     reactions: Vec<(disvoice_protocol::MessageId, crate::chat::Reaction)>,
-    /// Messages épinglés.
+    /// Pinned messages.
     pins: BTreeSet<disvoice_protocol::MessageId>,
-    /// Plus grand identifiant de message supprimé, pour ne jamais le réutiliser.
+    /// Largest deleted message identifier, to never reuse it.
     highest_deleted_message_id: u64,
 }
 
 impl MemoryStore {
-    /// Base dont le jeton admin est en attente.
+    /// Database whose admin token is pending.
     pub(crate) fn with_admin_token(token: AdminToken) -> Self {
         Self {
             admin_token: Some(token),
@@ -52,17 +52,17 @@ impl MemoryStore {
         }
     }
 
-    /// Bannit une identité, connue ou non.
+    /// Bans an identity, known or not.
     pub(crate) fn ban(&mut self, key: PublicKey, expiry: BanExpiry) {
         self.bans.push((key, expiry));
     }
 
-    /// Déclare une clé admin, connue ou non.
+    /// Declares an admin key, known or not.
     pub(crate) fn declare_admin(&mut self, key: PublicKey) {
         self.admin_keys.push(key);
     }
 
-    /// Rôle d'un utilisateur connu, d'après les clés admins.
+    /// Role of a known user, according to the admin keys.
     pub(crate) fn role_of(&self, user: UserId) -> Option<Role> {
         let key = self.users.iter().find(|u| u.id == user)?.public_key;
         Some(self.role_by_key(&key))

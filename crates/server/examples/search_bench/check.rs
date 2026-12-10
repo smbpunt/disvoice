@@ -1,10 +1,10 @@
-//! Contrôle de T57 refait sur le vrai serveur : 2 000 modifications et
-//! 1 000 suppressions par de vrais clients, puis 1 000 recherches tirées
-//! au hasard (demandeur, portée, texte) comparées à la règle pure
-//! (`Query::matches` de `crates/text`) appliquée à tous les messages de la
-//! base, avec le droit de lecture recalculé depuis la configuration du
-//! banc. Le serveur rend des pages de 25 : chaque recherche compare sa
-//! première page et son `more` ; une sur cinq suit jusqu'à 4 pages.
+//! T57 check redone on the real server: 2,000 edits and
+//! 1,000 deletions by real clients, then 1,000 searches drawn
+//! at random (requester, scope, text) compared with the pure rule
+//! (`Query::matches` of `crates/text`) applied to every message of the
+//! database, with the read right recomputed from the bench
+//! configuration. The server returns pages of 25: each search compares its
+//! first page and its `more`; one in five follows up to 4 pages.
 
 use std::path::Path;
 use std::time::Instant;
@@ -17,35 +17,35 @@ use rusqlite::Connection;
 use crate::clients::{self, Answer, Page, Pool};
 use crate::corpus::{self, CHANNELS, EXOTIC, Generator, Rng};
 
-/// Résultats d'une page (F222).
+/// Results of one page (F222).
 const PAGE: usize = 25;
-/// Longueur maximale d'une recherche (F221).
+/// Maximum length of a search (F221).
 const MAX_QUERY_CHARS: usize = 100;
 
-/// Message relu en base.
+/// Message re-read from the database.
 struct Stored {
     id: u64,
-    /// Numéro du canal dans le banc (1 à 20).
+    /// Channel number in the bench (1 to 20).
     channel: u32,
     author: i64,
     body: String,
 }
 
-/// Demandeur : admin ou membre, et son plancher d'historique.
+/// Requester: admin or member, and their history floor.
 #[derive(Clone, Copy, Debug)]
 struct Viewer {
     admin: bool,
     floor: u64,
 }
 
-/// Droit de lecture recalculé depuis la configuration du banc (règle de
+/// Read right recomputed from the bench configuration (rule of
 /// `rights.rs`, `can_read_message`).
 fn may_read(viewer: Viewer, channel: u32, id: u64) -> bool {
     let sees = viewer.admin || !corpus::reserved(channel);
     sees && (!corpus::since_join(channel) || id > viewer.floor)
 }
 
-/// Bilan du contrôle.
+/// Outcome of the check.
 #[derive(Default)]
 struct Report {
     compared: usize,
@@ -65,7 +65,7 @@ impl Report {
     }
 }
 
-/// Sessions du contrôle.
+/// Sessions of the check.
 pub(crate) struct Sessions<'a> {
     pub(crate) members: Pool,
     pub(crate) authors: Pool,
@@ -115,8 +115,8 @@ pub(crate) async fn against_rule(sessions: &mut Sessions<'_>, db: &Path) -> Resu
     Ok(())
 }
 
-/// Une recherche : refus attendu pour un canal réservé à un membre, sinon
-/// pages comparées à la règle pure.
+/// One search: refusal expected for a member-only channel, otherwise
+/// pages compared with the pure rule.
 async fn compare(
     sessions: &mut Sessions<'_>,
     stored: &[Stored],
@@ -165,7 +165,7 @@ async fn compare(
     Ok(())
 }
 
-/// Suit les pages par `before`, 4 au plus.
+/// Follows pages through `before`, at most 4.
 async fn follow(
     pool: &mut Pool,
     scope: SearchScope,
@@ -176,13 +176,13 @@ async fn follow(
         let before = pages.last().and_then(|page| page.ids.last().copied());
         match clients::search_page(pool.take().await, scope, query, before).await? {
             Answer::Done(Some(page)) => pages.push(page),
-            _ => bail!("page suivante refusée"),
+            _ => bail!("next page refused"),
         }
     }
     Ok(())
 }
 
-/// Chaque page doit être la tranche attendue, et `more` dire s'il en reste.
+/// Each page must be the expected slice, and `more` must say whether any remain.
 fn check_pages(pages: &[Page], expected: &[u64], label: &str, report: &mut Report) {
     for (index, page) in pages.iter().enumerate() {
         let start = (index * PAGE).min(expected.len());
@@ -199,8 +199,8 @@ fn check_pages(pages: &[Page], expected: &[u64], label: &str, report: &mut Repor
     }
 }
 
-/// Attendu : règle pure et droit recalculé sur tous les messages, en
-/// parallèle, du plus récent au plus ancien.
+/// Expected: pure rule and read right recomputed over all messages, in
+/// parallel, from newest to oldest.
 fn expected_ids(
     stored: &[Stored],
     query: &Query,
@@ -234,8 +234,8 @@ fn expected_ids(
     })
 }
 
-/// 2 000 modifications (chaque auteur modifie ses messages) et 1 000
-/// suppressions (les auteurs sont admins), par le serveur.
+/// 2,000 edits (each author edits their own messages) and 1,000
+/// deletions (authors are admins), through the server.
 async fn churn(
     sessions: &mut Sessions<'_>,
     stored: &[Stored],
@@ -262,13 +262,13 @@ async fn churn(
     for _ in 0..1000 {
         let id = rng.pick(stored).id;
         let connection = sessions.authors.take().await;
-        // Un message tiré deux fois est déjà supprimé : `not_found`.
+        // A message drawn twice is already deleted: `not_found`.
         let _ = clients::delete(connection, MessageId::new(id)?).await;
     }
     Ok(())
 }
 
-/// Messages de la base, du plus récent au plus ancien.
+/// Messages of the database, from newest to oldest.
 fn load(db: &Path, channels: &[ChannelId]) -> Result<Vec<Stored>> {
     let connection = Connection::open(db)?;
     let mut statement = connection
@@ -293,7 +293,7 @@ fn load(db: &Path, channels: &[ChannelId]) -> Result<Vec<Stored>> {
     Ok(stored)
 }
 
-/// Plancher d'un membre ou d'un auteur (admin), relu en base.
+/// Floor of a member or of an author (admin), re-read from the database.
 fn floor(db: &Path, admin: bool) -> Result<Viewer> {
     let connection = Connection::open(db)?;
     let name = if admin { "auteur1" } else { "membre1" };
@@ -308,9 +308,9 @@ fn floor(db: &Path, admin: bool) -> Result<Viewer> {
     })
 }
 
-/// Recherche tirée comme T57 : morceaux de messages réels (casse,
-/// accents, troncatures, ponctuation, emojis), mots du vocabulaire,
-/// deux lettres, cas limites.
+/// Search drawn like T57: pieces of real messages (case,
+/// accents, truncations, punctuation, emojis), vocabulary words,
+/// two letters, edge cases.
 fn random_query(rng: &mut Rng, generator: &Generator, stored: &[Stored]) -> String {
     let r = rng.unit();
     let mut query = String::new();

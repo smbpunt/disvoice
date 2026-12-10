@@ -1,6 +1,6 @@
-//! Raisons des arrivées et des départs du vocal (F136) sur un vrai
-//! serveur : `joined`, `left`, `disconnected`, `moved`, `removed`,
-//! `restricted`. `kicked`, `banned` et `deleted` sont dans
+//! Reasons for voice arrivals and departures (F136) on a real
+//! server: `joined`, `left`, `disconnected`, `moved`, `removed`,
+//! `restricted`. `kicked`, `banned` and `deleted` are in
 //! `voice_admin.rs`.
 
 mod common;
@@ -13,7 +13,7 @@ use disvoice_protocol::{
 };
 use voice_common::{Member, VoiceServer, join, left, start, start_with_admin};
 
-/// Prochaine arrivée ou prochain départ concernant `user`.
+/// Next arrival or next departure concerning `user`.
 async fn presence_of(member: &mut Member, user: UserId) -> ServerMessage {
     member
         .expect(|message| {
@@ -24,7 +24,7 @@ async fn presence_of(member: &mut Member, user: UserId) -> ServerMessage {
         .await
 }
 
-/// Raison d'une arrivée annoncée.
+/// Reason of an announced arrival.
 fn join_reason(message: &ServerMessage) -> Option<(ChannelId, VoiceJoinReason)> {
     let ServerMessage::VoiceJoined {
         channel_id, reason, ..
@@ -42,8 +42,8 @@ async fn with_admin() -> (VoiceServer, Member) {
     (server, admin)
 }
 
-/// `joined` à l'arrivée ; `left` pour `leave_voice` et pour `join_voice`
-/// ailleurs ; `disconnected` pour une connexion fermée ou remplacée.
+/// `joined` at arrival; `left` for `leave_voice` and for `join_voice`
+/// elsewhere; `disconnected` for a closed or replaced connection.
 #[tokio::test]
 async fn joining_leaving_and_disconnecting_carry_their_reasons() {
     let server = start().await;
@@ -70,7 +70,7 @@ async fn joining_leaving_and_disconnecting_carry_their_reasons() {
     let departure = presence_of(&mut watcher, alice_id).await;
     assert_eq!(departure, left(alice_id, other, VoiceLeaveReason::Left));
 
-    // Connexion remplacée par la même identité, puis fermée.
+    // Connection replaced by the same identity, then closed.
     alice.request(join(lobby)).await.unwrap();
     presence_of(&mut watcher, alice_id).await;
     let twin = Member::connect_as(&server, alice.client.twin(), "alice").await;
@@ -84,8 +84,8 @@ async fn joining_leaving_and_disconnecting_carry_their_reasons() {
     assert_eq!(presence_of(&mut watcher, alice_id).await, disconnected);
 }
 
-/// `move_voice` : `moved` au départ comme à l'arrivée, état micro/casque
-/// gardé ; `remove_from_voice` : `removed`, reçu aussi par la cible.
+/// `move_voice`: `moved` at departure as at arrival, mic/headset state
+/// kept; `remove_from_voice`: `removed`, received by the target too.
 #[tokio::test]
 async fn moved_and_removed_users_carry_their_reasons() {
     let (server, mut admin) = with_admin().await;
@@ -122,7 +122,7 @@ async fn moved_and_removed_users_carry_their_reasons() {
     admin.request(order).await.unwrap();
     let removed = left(alice_id, other, VoiceLeaveReason::Removed);
     assert_eq!(presence_of(&mut watcher, alice_id).await, removed);
-    // Son départ de `other` (celui du salon, `moved`, est arrivé avant).
+    // Their departure from `other` (the lounge one, `moved`, arrived before).
     let own = alice
         .expect(|message| {
             matches!(message, ServerMessage::VoiceLeft { channel_id, .. } if *channel_id == other)
@@ -131,9 +131,9 @@ async fn moved_and_removed_users_carry_their_reasons() {
     assert_eq!(own, removed);
 }
 
-/// `restricted` : un canal devenu réservé fait partir le membre, qui
-/// reçoit son propre départ après la disposition sans ce canal ; un admin
-/// rétrogradé quitte de même un canal réservé.
+/// `restricted`: a channel that became reserved makes the member leave, who
+/// receives their own departure after the layout without this channel; a demoted
+/// admin leaves a reserved channel likewise.
 #[tokio::test]
 async fn losing_access_to_the_channel_is_restricted() {
     let (server, mut admin) = with_admin().await;
@@ -167,7 +167,7 @@ async fn losing_access_to_the_channel_is_restricted() {
         .await;
     assert_eq!(own, restricted);
 
-    // Admin rétrogradé dans le canal réservé.
+    // Admin demoted in the reserved channel.
     let mut bob = Member::connect(&server, "bob").await;
     let bob_id = bob.user_id;
     admin

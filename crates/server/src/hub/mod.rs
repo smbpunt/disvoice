@@ -1,7 +1,7 @@
-//! Registre des sessions connectées : une tâche unique possède la liste des
-//! utilisateurs en ligne, ce que chacun a le droit de voir et la politique
-//! des canaux, et diffuse les événements en les filtrant par destinataire.
-//! Les sessions lui parlent par messages, sans état partagé.
+//! Registry of connected sessions: a single task owns the list of
+//! online users, what each is allowed to see and the policy
+//! of the channels, and broadcasts events by filtering them per recipient.
+//! The sessions talk to it by messages, without shared state.
 
 mod chat;
 mod roster;
@@ -20,19 +20,19 @@ use roster::Roster;
 pub(crate) use roster::{OnlineSession, Outbox, ServerFull};
 pub(crate) use scope::{LayoutRevision, LayoutRevisions, Scope};
 
-/// Capacité de la file d'envoi de chaque session.
+/// Capacity of the send queue of each session.
 pub(crate) const OUTBOX_CAPACITY: usize = 256;
 
-/// Capacité de la file de commandes du registre.
+/// Capacity of the command queue of the registry.
 const COMMAND_CAPACITY: usize = 1024;
 
-/// Session inscrite au registre.
+/// Session entered in the registry.
 #[derive(Debug)]
 pub(crate) struct Ticket {
-    /// Numéro de la session, pour se désinscrire sans toucher une session
-    /// plus récente de la même identité.
+    /// Number of the session, to unregister without touching a more
+    /// recent session of the same identity.
     pub(crate) serial: u64,
-    /// Utilisateurs en ligne, soi compris.
+    /// Online users, oneself included.
     pub(crate) users: Vec<OnlineUser>,
 }
 
@@ -83,21 +83,21 @@ enum Command {
     Shutdown,
 }
 
-/// Le registre s'est arrêté.
+/// The registry stopped.
 #[derive(Debug, Clone, Copy, thiserror::Error)]
-#[error("registre des sessions arrêté")]
+#[error("session registry stopped")]
 pub(crate) struct HubClosed;
 
-/// Accès au registre, clonable entre les sessions.
+/// Access to the registry, cloneable between sessions.
 #[derive(Clone)]
 pub(crate) struct HubHandle {
     commands: mpsc::Sender<Command>,
 }
 
 impl HubHandle {
-    /// Inscrit une session authentifiée si le serveur compte moins de
-    /// `max_users` sessions, limite lue en base à chaque connexion. Une
-    /// session plus ancienne de la même identité est remplacée.
+    /// Registers an authenticated session if the server has fewer than
+    /// `max_users` sessions, a limit read from the database at each connection. An
+    /// older session of the same identity is replaced.
     pub(crate) async fn join(
         &self,
         session: OnlineSession,
@@ -115,18 +115,18 @@ impl HubHandle {
         response.await.map_err(|_| HubClosed)
     }
 
-    /// Désinscrit une session.
+    /// Unregisters a session.
     pub(crate) async fn leave(&self, user_id: UserId, serial: u64) -> Result<(), HubClosed> {
         self.send(Command::Leave { user_id, serial }).await
     }
 
-    /// Change le rôle d'un utilisateur en ligne et le diffuse à tous.
+    /// Changes the role of an online user and broadcasts it to everyone.
     pub(crate) async fn set_role(&self, user_id: UserId, role: Role) -> Result<(), HubClosed> {
         self.send(Command::SetRole { user_id, role }).await
     }
 
-    /// Invite `user_id` dans ce canal réservé (F110) : il en voit le vocal
-    /// jusqu'à `leave_guest`.
+    /// Invites `user_id` into this reserved channel (F110): they see its voice
+    /// until `leave_guest`.
     pub(crate) async fn enter_guest(
         &self,
         user_id: UserId,
@@ -139,8 +139,8 @@ impl HubHandle {
         self.send(command).await
     }
 
-    /// Fin de l'invitation de `user_id` dans `channel`, s'il y est encore
-    /// invité : il reçoit la disposition sans ce canal.
+    /// End of the invitation of `user_id` in `channel`, if they are still
+    /// invited: they receive the layout without this channel.
     pub(crate) async fn leave_guest(
         &self,
         user_id: UserId,
@@ -153,8 +153,8 @@ impl HubHandle {
         self.send(command).await
     }
 
-    /// Session en ligne de cet utilisateur, avec son rôle et son invitation
-    /// à jour.
+    /// Online session of this user, with their role and invitation
+    /// up to date.
     pub(crate) async fn session_of(
         &self,
         user_id: UserId,
@@ -164,7 +164,7 @@ impl HubHandle {
         response.await.map_err(|_| HubClosed)
     }
 
-    /// Diffuse un événement aux sessions admises par `scope`.
+    /// Broadcasts an event to the sessions admitted by `scope`.
     pub(crate) async fn broadcast(
         &self,
         scope: Scope,
@@ -173,9 +173,9 @@ impl HubHandle {
         self.send(Command::Broadcast { scope, message }).await
     }
 
-    /// Diffuse un message de chat créé ou modifié à ceux qui peuvent le
-    /// lire, chacun avec la variante du message cité choisie pour lui
-    /// (F213). `message` est tel que stocké.
+    /// Broadcasts a created or edited chat message to those who can
+    /// read it, each with the quoted-message variant chosen for them
+    /// (F213). `message` is as stored.
     pub(crate) async fn broadcast_chat(
         &self,
         event: ChatEvent,
@@ -184,10 +184,10 @@ impl HubHandle {
         self.send(Command::BroadcastChat { event, message }).await
     }
 
-    /// Nouvelle disposition : chaque session reçoit `layout_changed` avec
-    /// les canaux qu'elle voit, et les diffusions suivantes suivent la
-    /// nouvelle politique des canaux. Ignorée si une disposition plus
-    /// récente est déjà arrivée.
+    /// New layout: each session receives `layout_changed` with
+    /// the channels it sees, and the following broadcasts follow the
+    /// new channel policy. Ignored if a more
+    /// recent layout has already arrived.
     pub(crate) async fn publish_layout(
         &self,
         layout: Layout,
@@ -196,7 +196,7 @@ impl HubHandle {
         self.send(Command::Layout(layout, revision)).await
     }
 
-    /// Envoie un message à la seule session de cet utilisateur.
+    /// Sends a message to the session of this user alone.
     pub(crate) async fn send_to(
         &self,
         user_id: UserId,
@@ -205,15 +205,15 @@ impl HubHandle {
         self.send(Command::SendTo { user_id, message }).await
     }
 
-    /// Sessions en ligne, avec ce que chacune voit.
+    /// Online sessions, with what each sees.
     pub(crate) async fn sessions(&self) -> Result<Vec<OnlineSession>, HubClosed> {
         let (reply, response) = oneshot::channel();
         self.send(Command::Sessions { reply }).await?;
         response.await.map_err(|_| HubClosed)
     }
 
-    /// Déconnecte un utilisateur avec cette raison ; `false` s'il était
-    /// hors ligne.
+    /// Disconnects a user with this reason; `false` if they were
+    /// offline.
     pub(crate) async fn disconnect(
         &self,
         user_id: UserId,
@@ -229,7 +229,7 @@ impl HubHandle {
         response.await.map_err(|_| HubClosed)
     }
 
-    /// Prévient toutes les sessions de l'arrêt du serveur et les ferme.
+    /// Warns all sessions of the server shutdown and closes them.
     pub(crate) async fn shutdown(&self) -> Result<(), HubClosed> {
         self.send(Command::Shutdown).await
     }
@@ -239,7 +239,7 @@ impl HubHandle {
     }
 }
 
-/// Démarre la tâche du registre avec la disposition courante des canaux.
+/// Starts the registry task with the current channel layout.
 pub(crate) fn spawn(layout: &Layout) -> HubHandle {
     let (commands, receiver) = mpsc::channel(COMMAND_CAPACITY);
     tokio::spawn(run(receiver, Roster::new(layout)));
@@ -273,7 +273,7 @@ fn handle(roster: &mut Roster, command: Command) {
         }
         Command::SetGuest { user_id, change } => roster.set_guest(user_id, change),
         Command::SessionOf { user_id, reply } => {
-            // Le demandeur a pu abandonner.
+            // The requester may have given up.
             let _ = reply.send(roster.session_of(user_id));
         }
         Command::Broadcast { scope, message } => roster.broadcast_to(scope, &message),
@@ -281,7 +281,7 @@ fn handle(roster: &mut Roster, command: Command) {
         Command::Layout(layout, revision) => roster.publish_layout(&layout, revision),
         Command::SendTo { user_id, message } => roster.send_to(user_id, message),
         Command::Sessions { reply } => {
-            // Le demandeur a pu abandonner.
+            // The requester may have given up.
             let _ = reply.send(roster.sessions());
         }
         Command::Disconnect {
@@ -289,7 +289,7 @@ fn handle(roster: &mut Roster, command: Command) {
             reason,
             reply,
         } => {
-            // Le demandeur a pu abandonner : la déconnexion a lieu quand même.
+            // The requester may have given up: the disconnection takes place anyway.
             let _ = reply.send(roster.disconnect(user_id, reason));
         }
         Command::Shutdown => {
@@ -312,14 +312,14 @@ fn handle_join(
     let joined = match roster.join(session, outbox, max_users) {
         Ok(joined) => joined,
         Err(full) => {
-            // Le demandeur a pu abandonner : rien à annuler.
+            // The requester may have given up: nothing to cancel.
             let _ = reply.send(Err(full));
             return;
         }
     };
     if let Some(previous) = joined.replaced {
         let reason = DisconnectReason::SessionReplaced;
-        // L'ancienne session peut déjà être fermée.
+        // The old session may already be closed.
         let _ = previous.try_send(ServerMessage::Disconnected { reason });
     }
     roster.broadcast(Some(user_id), &ServerMessage::UserConnected { user });
@@ -328,7 +328,7 @@ fn handle_join(
         users: roster.users(),
     };
     if reply.send(Ok(ticket)).is_err() && roster.leave(user_id, joined.serial) {
-        // Le demandeur a disparu : il ne se désinscrira jamais lui-même.
+        // The requester disappeared: they will never unregister themselves.
         roster.broadcast(Some(user_id), &ServerMessage::UserDisconnected { user_id });
     }
 }

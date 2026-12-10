@@ -1,5 +1,5 @@
-//! Adresse audio publique donnée par un nom d'hôte, sur un vrai serveur :
-//! le nom est résolu et l'audio passe par l'adresse obtenue.
+//! Public audio address given by a host name, on a real server:
+//! the name is resolved and audio passes through the obtained address.
 
 mod common;
 mod manager_common;
@@ -15,28 +15,28 @@ async fn voice_goes_through_the_resolved_host_name() {
     let upstream = format!("127.0.0.1:{}", ports.1).parse().unwrap();
     let relay = UdpRelay::start(upstream).await;
     let data = tempfile::tempdir().unwrap();
-    // `localhost` rend 127.0.0.1 (et souvent ::1) : le serveur écoute en
-    // IPv4, c'est donc 127.0.0.1 qui est annoncée, au port du relais.
+    // `localhost` returns 127.0.0.1 (and often ::1): the server listens on
+    // IPv4, so 127.0.0.1 is the one announced, at the relay port.
     let public = format!("localhost:{}", relay.address.port());
     let server = start_server(config_on(ports, Some(&public), ""), data.path()).await;
     let mut managed = Managed::new();
     let id = managed.add(server.local_addr(), "alice");
     managed
-        .wait("connecté", |m| {
+        .wait("connected", |m| {
             m.manager.status(id) == Some(&ConnectionStatus::Connected)
         })
         .await;
     let lobby = channel_named(&managed, id, "salon");
     managed.manager.join_voice(id, lobby).unwrap();
     managed
-        .wait("vocal établi par le nom résolu", |m| {
+        .wait("voice established through the resolved name", |m| {
             m.saw(id, |e| {
                 e.kind == ServerEventKind::Voice(VoiceStatus::Connected(lobby))
             })
         })
         .await;
 
-    // Le relais coupé, l'audio tombe : il passait bien par lui.
+    // The relay cut, audio drops: it did go through it.
     relay.cut(true);
     managed
         .wait("session vocale perdue avec le relais", |m| {

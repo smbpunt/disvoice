@@ -1,5 +1,5 @@
-//! Outils des tests de réactions et d'épinglés : requêtes, événements
-//! attendus et page d'historique brute, réactions comprises.
+//! Tools for the reaction and pinned message tests: requests, expected
+//! events and raw history page, reactions included.
 
 #![allow(dead_code)]
 
@@ -11,15 +11,15 @@ use disvoice_protocol::{
 
 use crate::support::wait_for;
 
-/// Canaux de test : deux canaux texte ouverts à tous, en « depuis
-/// l'arrivée » (valeur par défaut), un autre à l'historique complet, et un
-/// canal réservé aux admins.
+/// Test channels: two text channels open to everyone, in "since
+/// arrival" (default value), another with full history, and a
+/// channel reserved to admins.
 pub const CHANNELS: &str = "[[channels]]\nname = \"général\"\ntype = \"text\"\n\
      [[channels]]\nname = \"autre\"\ntype = \"text\"\n\
      [[channels]]\nname = \"complet\"\ntype = \"text\"\nhistory = \"full\"\n\
      [[channels]]\nname = \"secret\"\ntype = \"text\"\naudience = \"admins\"\n";
 
-/// Emoji de la table.
+/// Emoji of the table.
 pub fn emoji(text: &str) -> Emoji {
     Emoji::new(text).unwrap()
 }
@@ -40,7 +40,7 @@ pub fn unreact(message_id: MessageId, text: &str) -> ClientMessage {
     }
 }
 
-/// `reaction_changed` attendu.
+/// Expected `reaction_changed`.
 pub fn changed(
     message: &ChatMessage,
     text: &str,
@@ -58,7 +58,7 @@ pub fn changed(
     }
 }
 
-/// Prochain `reaction_changed` reçu par cette session.
+/// Next `reaction_changed` received by this session.
 pub async fn next_change(connection: &mut Connection) -> ServerMessage {
     wait_for(connection, |message| {
         matches!(message, ServerMessage::ReactionChanged { .. })
@@ -66,8 +66,8 @@ pub async fn next_change(connection: &mut Connection) -> ServerMessage {
     .await
 }
 
-/// Page d'historique la plus récente telle que le serveur l'envoie :
-/// messages (du plus récent au plus ancien) et réactions.
+/// Most recent history page as the server sends it:
+/// messages (from newest to oldest) and reactions.
 pub async fn latest_page(
     connection: &mut Connection,
     channel_id: ChannelId,
@@ -89,8 +89,8 @@ pub async fn latest_page(
     }
 }
 
-/// Pastilles d'un message dans la page : (emoji, nombre, « j'ai réagi »).
-pub fn pastilles(
+/// Badges of a message in the page: (emoji, count, "I reacted").
+pub fn badges(
     reactions: &[MessageReaction],
     id: MessageId,
 ) -> Vec<(String, u32, disvoice_protocol::OwnReaction)> {
@@ -107,7 +107,7 @@ pub fn pastilles(
         .collect()
 }
 
-/// Réponse à `fetch_reactors` : les personnes et le total.
+/// Response to `fetch_reactors`: the people and the total.
 pub async fn reactors(
     connection: &mut Connection,
     message_id: MessageId,

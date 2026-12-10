@@ -1,7 +1,7 @@
-//! Droits de la recherche contre un vrai serveur (F223, F54, F74, F110) :
-//! canal réservé pour un membre et pour l'invité de son vocal, plancher en
-//! « depuis l'arrivée » (et message cité sous le plancher), membre
-//! rétrogradé entre deux pages.
+//! Search rights against a real server (F223, F54, F74, F110):
+//! reserved channel for a member and for the guest of its voice, floor in
+//! "since arrival" (and quoted message under the floor), member
+//! demoted between two pages.
 
 mod common;
 mod policy_common;
@@ -20,8 +20,8 @@ use reaction_common::CHANNELS;
 use search_common::{SERVER, bodies, channel, first_page, ids, search};
 use voice_common::{Member, start_with_admin};
 
-/// F74, F223 : un membre ne trouve rien d'un canal réservé, et le viser
-/// répond `not_found`, comme un canal inconnu ; l'admin y trouve tout.
+/// F74, F223: a member finds nothing of a reserved channel, and targeting it
+/// answers `not_found`, like an unknown channel; the admin finds everything there.
 #[tokio::test]
 async fn a_reserved_channel_is_hidden_from_members() {
     let data = tempfile::tempdir().unwrap();
@@ -47,8 +47,8 @@ async fn a_reserved_channel_is_hidden_from_members() {
     server.shutdown().await;
 }
 
-/// F110, F223 : l'invité du vocal d'un canal réservé reçoit `forbidden`
-/// s'il en cherche le chat, et « tout le serveur » ne le parcourt pas.
+/// F110, F223: the guest of the voice of a reserved channel receives `forbidden`
+/// if they search its chat, and "whole server" does not scan it.
 #[tokio::test]
 async fn a_guest_does_not_search_the_reserved_chat() {
     let admin_client = Client::new();
@@ -78,8 +78,8 @@ async fn a_guest_does_not_search_the_reserved_chat() {
     assert_eq!(bodies(&messages), ["consigne publique"]);
 }
 
-/// F54, F223 : sous le plancher, un message « depuis l'arrivée » n'est pas
-/// rendu ; dans un canal à l'historique complet, il l'est.
+/// F54, F223: under the floor, a "since arrival" message is not
+/// returned; in a channel with full history, it is.
 #[tokio::test]
 async fn the_floor_hides_old_messages_of_since_join_channels() {
     let data = tempfile::tempdir().unwrap();
@@ -103,13 +103,13 @@ async fn the_floor_hides_old_messages_of_since_join_channels() {
         (vec![fresh], HistoryState::Complete)
     );
     let (messages, _) = first_page(&mut alice, channel(general), "ancien").await;
-    assert_eq!(messages.len(), 2, "alice est arrivée avant");
+    assert_eq!(messages.len(), 2, "alice arrived before");
     server.shutdown().await;
 }
 
-/// F55, F213 : un résultat au-dessus du plancher qui cite un message sous
-/// le plancher rend la citation `unavailable` à ce lecteur, `available` à
-/// celui qui lit tout le canal.
+/// F55, F213: a result above the floor that quotes a message under
+/// the floor returns the quotation `unavailable` to this reader, `available` to
+/// the one who reads the whole channel.
 #[tokio::test]
 async fn the_quoted_message_follows_the_reader_floor() {
     let data = tempfile::tempdir().unwrap();
@@ -138,8 +138,8 @@ async fn the_quoted_message_follows_the_reader_floor() {
     server.shutdown().await;
 }
 
-/// F223 : les droits sont relus à chaque page. Un admin rétrogradé entre
-/// deux pages ne reçoit plus rien du canal réservé.
+/// F223: the rights are re-read at each page. An admin demoted between
+/// two pages no longer receives anything from the reserved channel.
 #[tokio::test]
 async fn a_member_demoted_between_two_pages() {
     let data = tempfile::tempdir().unwrap();

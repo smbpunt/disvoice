@@ -1,9 +1,9 @@
-//! Retouche de la disposition : les blocs de canaux et de catégories sont
-//! retirés, modifiés puis replacés, avec leurs commentaires.
+//! Patching of the layout: channel and category blocks are
+//! removed, modified then put back, with their comments.
 //!
-//! Les blocs qui bougent sont d'abord sortis du fichier ; les autres sont
-//! déjà dans le bon ordre relatif. Replacer les blocs sortis par position
-//! croissante donne alors l'ordre du document cible.
+//! The blocks that move are first taken out of the file; the others are
+//! already in the right relative order. Putting the extracted blocks back by
+//! increasing position then gives the order of the target document.
 
 use std::collections::HashMap;
 
@@ -18,7 +18,7 @@ use super::super::render::{
 use super::super::vocabulary as word;
 use super::{PatchError, table_id, tables_mut, tables_or_new};
 
-/// Changements de disposition, rangés par sorte.
+/// Layout changes, sorted by kind.
 #[derive(Default)]
 pub(super) struct LayoutChanges<'a> {
     category_creates: Vec<(Option<CategoryId>, &'a CategoryName, Position)>,
@@ -32,7 +32,7 @@ pub(super) struct LayoutChanges<'a> {
     channel_deletes: Vec<ChannelId>,
 }
 
-/// Bloc à replacer dans un conteneur.
+/// Block to put back in a container.
 struct Placement {
     parent: Parent,
     position: Position,
@@ -40,7 +40,7 @@ struct Placement {
 }
 
 impl<'a> LayoutChanges<'a> {
-    /// Range un changement ; ceux de réglage sont ignorés.
+    /// Sorts a change; those of settings are ignored.
     pub(super) fn add(&mut self, change: &'a Change) {
         match change {
             Change::CreateCategory { id, name, position } => {
@@ -77,7 +77,7 @@ impl<'a> LayoutChanges<'a> {
         }
     }
 
-    /// Applique les changements rangés au fichier.
+    /// Applies the sorted changes to the file.
     pub(super) fn apply(self, root: &mut Table) -> Result<(), PatchError> {
         let mut moving = HashMap::new();
         for (id, _, _) in &self.channel_moves {
@@ -156,7 +156,7 @@ impl<'a> LayoutChanges<'a> {
     }
 }
 
-/// Replace canaux déplacés et créés, conteneur par conteneur.
+/// Puts back moved and created channels, container by container.
 fn place_channels(
     root: &mut Table,
     mut placements: Vec<Placement>,
@@ -184,8 +184,8 @@ fn place_channels(
     Ok(())
 }
 
-/// Bloc d'un canal créé : le bloc sans identifiant du même nom s'il y en a
-/// un (le serveur y écrit l'identifiant), sinon un bloc neuf commenté.
+/// Block of a created channel: the block without identifier of the same name if there is
+/// one (the server writes the identifier there), otherwise a new commented block.
 fn created_channel(list: &mut ArrayOfTables, channel: &ChannelEntry, parent: Parent) -> Table {
     let adopted = channel
         .id
@@ -199,7 +199,7 @@ fn created_channel(list: &mut ArrayOfTables, channel: &ChannelEntry, parent: Par
     })
 }
 
-/// Sort le bloc sans identifiant nommé `name` et lui donne `id`.
+/// Takes out the block without identifier named `name` and gives it `id`.
 fn adopt(list: &mut ArrayOfTables, name: &str, id: u64) -> Option<Table> {
     let index = list.iter().position(|table| {
         table_id(table).is_none() && table.get(word::NAME).and_then(Item::as_str) == Some(name)
@@ -209,7 +209,7 @@ fn adopt(list: &mut ArrayOfTables, name: &str, id: u64) -> Option<Table> {
     Some(table)
 }
 
-/// Liste des canaux d'un conteneur, créée au besoin.
+/// List of the channels of a container, created if needed.
 fn container(root: &mut Table, parent: Parent) -> Result<&mut ArrayOfTables, PatchError> {
     let category = match parent {
         Parent::Root => return tables_or_new(root, word::CHANNELS),
@@ -224,7 +224,7 @@ fn container(root: &mut Table, parent: Parent) -> Result<&mut ArrayOfTables, Pat
     tables_or_new(category, word::CHANNELS)
 }
 
-/// Toutes les listes de canaux du fichier.
+/// All the channel lists of the file.
 fn channel_lists(root: &mut Table) -> Vec<&mut ArrayOfTables> {
     let mut lists = Vec::new();
     for (key, item) in root.iter_mut() {
@@ -243,14 +243,14 @@ fn channel_lists(root: &mut Table) -> Vec<&mut ArrayOfTables> {
     lists
 }
 
-/// Sort le bloc d'un canal du fichier.
+/// Takes the block of a channel out of the file.
 fn take_channel(root: &mut Table, id: ChannelId) -> Option<Table> {
     channel_lists(root)
         .into_iter()
         .find_map(|list| take(list, id.get()))
 }
 
-/// Bloc d'un canal, dans le fichier ou parmi les blocs sortis.
+/// Block of a channel, in the file or among the extracted blocks.
 fn find_channel<'t>(
     root: &'t mut Table,
     moving: &'t mut HashMap<ChannelId, Table>,
@@ -268,13 +268,13 @@ fn find_channel<'t>(
         .ok_or(PatchError::MissingChannel(id))
 }
 
-/// Sort le bloc qui porte cet identifiant.
+/// Takes out the block that carries this identifier.
 fn take(list: &mut ArrayOfTables, id: u64) -> Option<Table> {
     let index = list.iter().position(|table| table_id(table) == Some(id))?;
     Some(list.remove(index))
 }
 
-/// Replace des blocs à leur position cible, par position croissante.
+/// Puts blocks back at their target position, by increasing position.
 fn insert_sorted(list: &mut ArrayOfTables, mut placed: Vec<(Position, Table)>) {
     placed.sort_by_key(|(position, _)| *position);
     for (position, table) in placed {

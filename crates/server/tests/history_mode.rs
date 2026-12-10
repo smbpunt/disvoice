@@ -1,6 +1,6 @@
-//! Historique par canal (F53–F55, F57) : « depuis l'arrivée » par défaut,
-//! pagination arrêtée au plancher, mode complet, modifications d'un vieux
-//! message jamais reçues, canaux existants après la migration d'une base V1.
+//! History per channel (F53–F55, F57): "since arrival" by default,
+//! pagination stopped at the floor, full mode, edits of an old
+//! message never received, existing channels after the migration of a V1 database.
 
 mod common;
 mod policy_common;
@@ -19,8 +19,8 @@ fn ids(page: &disvoice_client_core::HistoryPage) -> Vec<MessageId> {
     page.messages.iter().map(|message| message.id).collect()
 }
 
-/// F54 : un nouveau venu ne lit que ce qui a été posté après son arrivée,
-/// sur toutes les pages.
+/// F54: a newcomer reads only what was posted after their arrival,
+/// on all pages.
 #[tokio::test]
 async fn newcomer_pages_stop_at_his_arrival() {
     let data = tempfile::tempdir().unwrap();
@@ -61,14 +61,14 @@ async fn newcomer_pages_stop_at_his_arrival() {
     assert_eq!(second.older, HistoryState::Complete);
     let expected: Vec<MessageId> = after[..25].iter().rev().copied().collect();
     assert_eq!(ids(&second), expected);
-    // Alice, arrivée la première, lit tout.
+    // Alice, who arrived first, reads everything.
     let page = alice.fetch_history(general, None).await.unwrap();
     assert_eq!(page.older, HistoryState::More);
     server.shutdown().await;
 }
 
-/// F53, F57 : un admin passe le canal en historique complet (un membre est
-/// refusé) ; le nouveau venu lit alors les anciens messages.
+/// F53, F57: an admin switches the channel to full history (a member is
+/// refused); the newcomer then reads the old messages.
 #[tokio::test]
 async fn full_history_is_set_by_an_admin_and_shows_everything() {
     let data = tempfile::tempdir().unwrap();
@@ -122,9 +122,9 @@ async fn full_history_is_set_by_an_admin_and_shows_everything() {
     server.shutdown().await;
 }
 
-/// F55 : la modification et la suppression d'un message antérieur à
-/// l'arrivée n'atteignent pas le nouveau venu, qui ne peut ni le marquer lu
-/// ni le supprimer, même admin.
+/// F55: the edit and deletion of a message predating
+/// the arrival do not reach the newcomer, who can neither mark it read
+/// nor delete it, even as admin.
 #[tokio::test]
 async fn changes_to_an_old_message_never_reach_the_newcomer() {
     let data = tempfile::tempdir().unwrap();
@@ -165,9 +165,9 @@ async fn changes_to_an_old_message_never_reach_the_newcomer() {
     server.shutdown().await;
 }
 
-/// Base V1 peuplée : après la migration, ses canaux sont en « depuis
-/// l'arrivée » et chaque utilisateur existant ne lit que ce qui a suivi sa
-/// création.
+/// Populated V1 database: after the migration, its channels are in "since
+/// arrival" and each existing user reads only what followed their
+/// creation.
 #[tokio::test]
 async fn existing_channels_are_since_join_after_migration() {
     let data = tempfile::tempdir().unwrap();
@@ -195,8 +195,8 @@ async fn existing_channels_are_since_join_after_migration() {
     server.shutdown().await;
 }
 
-/// Écrit une base au schéma V1 : « ancien » (créé à 100) a posté à 500 et
-/// à 1500 ; `veteran` a été créé à 1000. Rend le canal.
+/// Writes a database in the V1 schema: "ancien" (created at 100) posted at 500 and
+/// at 1500; `veteran` was created at 1000. Returns the channel.
 fn write_v1_database(dir: &std::path::Path, veteran: &Client) -> ChannelId {
     let connection = rusqlite::Connection::open(dir.join("disvoice.sqlite")).unwrap();
     connection

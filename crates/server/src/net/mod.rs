@@ -1,4 +1,4 @@
-//! Couche réseau : écoute TCP, TLS, WebSocket et cycle de vie des sessions.
+//! Network layer: TCP listening, TLS, WebSocket and session lifecycle.
 
 pub(crate) mod dispatch;
 pub(crate) mod handshake;
@@ -22,58 +22,58 @@ use crate::mirror::MirrorLink;
 use crate::storage::Database;
 use crate::voice::{MuteRevisions, VoiceHandle};
 
-/// Dépendances partagées par toutes les sessions.
+/// Dependencies shared by all sessions.
 pub(crate) struct Context {
-    /// Réseau lu au démarrage (adresse publique imposée comprise) ; le
-    /// reste de l'état vit en base.
+    /// Network read at startup (imposed public address included); the
+    /// rest of the state lives in the database.
     pub(crate) network: NetworkConfig,
-    /// Dossier de données (base, certificat, sauvegardes).
+    /// Data folder (database, certificate, backups).
     pub(crate) data_dir: PathBuf,
-    /// Accès à la base.
+    /// Access to the database.
     pub(crate) database: Database,
-    /// Registre des sessions.
+    /// Session registry.
     pub(crate) hub: HubHandle,
-    /// Tâche du vocal (présence et relais WebRTC).
+    /// Voice task (presence and WebRTC relay).
     pub(crate) voice: VoiceHandle,
-    /// Numéros des dispositions, dans l'ordre des écritures.
+    /// Layout numbers, in write order.
     pub(crate) layout_revisions: LayoutRevisions,
-    /// Numéros des coupures de micro, dans l'ordre des écritures.
+    /// Mic mute numbers, in write order.
     pub(crate) mute_revisions: MuteRevisions,
-    /// Horloge.
+    /// Clock.
     pub(crate) clock: Arc<dyn Clock>,
-    /// Accepteur TLS.
+    /// TLS acceptor.
     pub(crate) tls: TlsAcceptor,
-    /// Comptage des tentatives par la boucle d'écoute (limite par IP).
+    /// Counting of attempts by the listening loop (per-IP limit).
     pub(crate) attempts: mpsc::Sender<AttemptEvent>,
-    /// Signal au fichier miroir après un changement de configuration.
+    /// Signal to the mirror file after a configuration change.
     pub(crate) mirror: MirrorLink,
 }
 
-/// Événement de tentative de connexion, adressé à la boucle d'écoute qui
-/// possède le limiteur.
+/// Login attempt event, addressed to the listening loop that
+/// owns the limiter.
 pub(crate) enum AttemptEvent {
-    /// Une adresse présente un `auth` : la tentative est comptée d'avance,
-    /// ou refusée si l'adresse est bloquée.
+    /// An address presents an `auth`: the attempt is counted in advance,
+    /// or refused if the address is blocked.
     Begin {
-        /// Adresse du client.
+        /// Address of the client.
         ip: IpAddr,
-        /// Accord, ou délai avant de pouvoir réessayer (secondes).
+        /// Grant, or delay before being able to retry (seconds).
         reply: oneshot::Sender<Result<(), u64>>,
     },
-    /// La tentative ouverte a réussi ou n'était pas suspecte.
+    /// The opened attempt succeeded or was not suspicious.
     Forgive {
-        /// Adresse du client.
+        /// Address of the client.
         ip: IpAddr,
     },
-    /// Échec avant même `auth` (trame illisible, délai dépassé…).
+    /// Failure even before `auth` (unreadable frame, timeout…).
     Fail {
-        /// Adresse du client.
+        /// Address of the client.
         ip: IpAddr,
     },
 }
 
-/// Journalise une erreur interne et la masque au client.
+/// Logs an internal error and hides it from the client.
 pub(crate) fn internal(error: impl std::fmt::Display) -> ErrorCode {
-    tracing::error!("erreur interne : {error}");
+    tracing::error!("internal error: {error}");
     ErrorCode::Internal
 }

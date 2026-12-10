@@ -1,5 +1,5 @@
-//! Outils des tests vocaux : serveur à deux canaux vocaux et un canal
-//! texte, attente de messages, participant qui émet des trames factices.
+//! Tools for the voice tests: server with two voice channels and a text
+//! channel, message waiting, participant that emits fake frames.
 
 #![allow(dead_code)]
 
@@ -16,26 +16,26 @@ use tempfile::TempDir;
 
 use crate::common::{Client, config, config_with_admin, start_server};
 
-/// Délai maximal d'attente d'un message.
+/// Maximum wait time for a message.
 pub const WAIT: Duration = Duration::from_secs(10);
 
-/// Taille des trames factices : 20 ms à 64 kbit/s.
+/// Size of the fake frames: 20 ms at 64 kbit/s.
 pub const FRAME_BYTES: usize = 160;
 
-/// Trames à recevoir d'un autre participant pour dire qu'on l'entend (une
-/// demi-seconde).
+/// Frames to receive from another participant to say one hears them (half
+/// a second).
 pub const ENOUGH: usize = 25;
 
-/// Durée maximale d'un échange audio.
+/// Maximum duration of an audio exchange.
 pub const RUN_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// Canaux de test : « salon » (vocal), « autre » (vocal, 96 kbit/s) et
-/// « texte ».
+/// Test channels: "salon" (voice), "autre" (voice, 96 kbit/s) and
+/// "texte".
 const CHANNELS: &str = "[[channels]]\nname = \"salon\"\ntype = \"voice\"\n\
                         [[channels]]\nname = \"autre\"\ntype = \"voice\"\nbitrate_kbps = 96\n\
                         [[channels]]\nname = \"texte\"\ntype = \"text\"\n";
 
-/// `join_voice` vers ce canal, micro et casque ouverts.
+/// `join_voice` to this channel, mic and headset open.
 pub fn join(channel_id: ChannelId) -> ClientMessage {
     ClientMessage::JoinVoice {
         channel_id,
@@ -43,7 +43,7 @@ pub fn join(channel_id: ChannelId) -> ClientMessage {
     }
 }
 
-/// `voice_left` attendu (F136).
+/// Expected `voice_left` (F136).
 pub fn left(user_id: UserId, channel_id: ChannelId, reason: VoiceLeaveReason) -> ServerMessage {
     ServerMessage::VoiceLeft {
         user_id,
@@ -52,7 +52,7 @@ pub fn left(user_id: UserId, channel_id: ChannelId, reason: VoiceLeaveReason) ->
     }
 }
 
-/// Serveur de test et ses canaux.
+/// Test server and its channels.
 pub struct VoiceServer {
     pub server: RunningServer,
     pub data: TempDir,
@@ -61,24 +61,24 @@ pub struct VoiceServer {
     pub text: ChannelId,
 }
 
-/// Démarre un serveur avec les canaux de test.
+/// Starts a server with the test channels.
 pub async fn start() -> VoiceServer {
     launch(config(CHANNELS)).await
 }
 
-/// Démarre un serveur avec les canaux de test et ces réglages (TOML).
+/// Starts a server with the test channels and these settings (TOML).
 pub async fn start_with_settings(settings: &str) -> VoiceServer {
     launch(config(&format!("{settings}\n{CHANNELS}"))).await
 }
 
-/// Démarre un serveur avec les canaux de test, où `admin` est admin.
+/// Starts a server with the test channels, where `admin` is admin.
 pub async fn start_with_admin(admin: &Client) -> VoiceServer {
     launch(config_with_admin(admin, CHANNELS)).await
 }
 
 impl VoiceServer {
-    /// Arrête le serveur puis le redémarre sur la même base (nouveaux
-    /// ports) ; les canaux gardent leurs identifiants.
+    /// Stops the server then restarts it on the same database (new
+    /// ports); the channels keep their identifiers.
     pub async fn restart(self, admin: &Client) -> VoiceServer {
         let VoiceServer {
             server,
@@ -128,7 +128,7 @@ async fn launch(config: disvoice_server::Config) -> VoiceServer {
     }
 }
 
-/// Client connecté, avec son identité gardée en vie.
+/// Connected client, with its identity kept alive.
 pub struct Member {
     pub client: Client,
     pub connection: Connection,
@@ -136,12 +136,12 @@ pub struct Member {
 }
 
 impl Member {
-    /// Connecte un nouveau client.
+    /// Connects a new client.
     pub async fn connect(server: &VoiceServer, nickname: &str) -> Self {
         Self::connect_as(server, Client::new(), nickname).await
     }
 
-    /// Connecte un client existant (un admin, par exemple).
+    /// Connects an existing client (an admin, for example).
     pub async fn connect_as(server: &VoiceServer, client: Client, nickname: &str) -> Self {
         let connection = client
             .connect(server.server.local_addr(), nickname, None)
@@ -155,7 +155,7 @@ impl Member {
         }
     }
 
-    /// Attend un message qui satisfait `wanted` ; les autres sont ignorés.
+    /// Waits for a message that satisfies `wanted`; the others are ignored.
     pub async fn expect(&mut self, wanted: impl Fn(&ServerMessage) -> bool) -> ServerMessage {
         tokio::time::timeout(WAIT, async {
             loop {
@@ -166,11 +166,11 @@ impl Member {
             }
         })
         .await
-        .expect("message attendu non reçu")
+        .expect("expected message not received")
     }
 
-    /// Envoie une requête et attend sa réponse : `Ok` pour `ack`. Les
-    /// messages reçus avant la réponse sont perdus.
+    /// Sends a request and waits for its response: `Ok` for `ack`. The
+    /// messages received before the response are lost.
     pub async fn request(&mut self, message: ClientMessage) -> Result<(), ErrorCode> {
         let id = self.connection.send(message).await.unwrap();
         match self
@@ -187,8 +187,8 @@ impl Member {
     }
 }
 
-/// Charge utile factice vérifiable : identifiant de l'émetteur, numéro de
-/// trame, puis bourrage jusqu'à une taille réaliste.
+/// Verifiable fake payload: sender identifier, frame number,
+/// then padding up to a realistic size.
 pub fn synthetic_payload(sender: UserId, sequence: u64) -> Vec<u8> {
     let mut payload = Vec::with_capacity(FRAME_BYTES);
     payload.extend_from_slice(&sender.get().to_be_bytes());
@@ -197,14 +197,14 @@ pub fn synthetic_payload(sender: UserId, sequence: u64) -> Vec<u8> {
     payload
 }
 
-/// Émetteur déclaré dans une charge utile factice.
+/// Sender declared in a fake payload.
 pub fn payload_sender(payload: &[u8]) -> Option<u64> {
     let bytes: [u8; 8] = payload.get(..8)?.try_into().ok()?;
     Some(u64::from_be_bytes(bytes))
 }
 
-/// Participant au vocal : envoie une trame toutes les 20 ms et compte ce
-/// qu'il reçoit, par locuteur.
+/// Voice participant: sends a frame every 20 ms and counts what it
+/// receives, per speaker.
 pub struct Speaker {
     pub member: Member,
     pub session: VoiceSession,
@@ -214,13 +214,13 @@ pub struct Speaker {
 }
 
 impl Speaker {
-    /// Connecte un client et le fait entrer dans `channel`.
+    /// Connects a client and makes it enter `channel`.
     pub async fn join(server: &VoiceServer, nickname: &str, channel: ChannelId) -> Self {
         Self::join_as(server, Client::new(), nickname, channel).await
     }
 
-    /// Connecte ce client (un admin, une identité qui revient) et le fait
-    /// entrer dans `channel`.
+    /// Connects this client (an admin, a returning identity) and makes it
+    /// enter `channel`.
     pub async fn join_as(
         server: &VoiceServer,
         client: Client,
@@ -241,7 +241,7 @@ impl Speaker {
         }
     }
 
-    /// Quitte le canal ; le serveur ferme sa session WebRTC.
+    /// Leaves the channel; the server closes its WebRTC session.
     pub async fn leave(&mut self) {
         self.member
             .request(ClientMessage::LeaveVoice)
@@ -249,16 +249,16 @@ impl Speaker {
             .unwrap();
     }
 
-    /// Fait vivre la session jusqu'à ce qu'elle soit établie (ICE et DTLS),
-    /// pour que des requêtes ultérieures ne perdent pas sa signalisation.
+    /// Keeps the session alive until it is established (ICE and DTLS),
+    /// so that later requests do not lose its signaling.
     pub async fn settle(&mut self) {
         let state = self.session.connection_state();
         self.run_until(RUN_TIMEOUT, |_| *state.borrow()).await;
-        assert!(*state.borrow(), "session vocale non établie");
+        assert!(*state.borrow(), "voice session not established");
     }
 
-    /// Après `voice_moved` (F110) : rouvre une session WebRTC dans le
-    /// nouveau canal, par une offre seule, sans `join_voice`.
+    /// After `voice_moved` (F110): reopens a WebRTC session in the
+    /// new channel, by an offer alone, without `join_voice`.
     pub async fn reopen(&mut self) {
         let local_ip = self.member.connection.local_addr().unwrap().ip();
         let (session, offer) = VoiceSession::start(local_ip).await.unwrap();
@@ -266,7 +266,7 @@ impl Speaker {
         std::mem::replace(&mut self.session, session).close().await;
     }
 
-    /// Rejoint `channel` avec une nouvelle session WebRTC.
+    /// Rejoins `channel` with a new WebRTC session.
     pub async fn rejoin(&mut self, channel: ChannelId) {
         let session = VoiceSession::join(&mut self.member.connection, channel)
             .await
@@ -274,8 +274,8 @@ impl Speaker {
         std::mem::replace(&mut self.session, session).close().await;
     }
 
-    /// Fait vivre la session (signalisation, envoi, réception) jusqu'à ce
-    /// que `done` soit vrai ou que le délai expire.
+    /// Keeps the session alive (signaling, sending, receiving) until
+    /// `done` is true or the delay expires.
     pub async fn run_until(&mut self, timeout: Duration, done: impl Fn(&Self) -> bool) {
         let deadline = tokio::time::Instant::now() + timeout;
         let mut ticker = tokio::time::interval(Duration::from_millis(20));
@@ -290,11 +290,11 @@ impl Speaker {
                     }
                 }
                 frame = self.session.next_frame() => {
-                    let frame = frame.expect("session vocale fermée");
+                    let frame = frame.expect("voice session closed");
                     assert_eq!(
                         payload_sender(&frame.payload),
                         Some(frame.user_id.get()),
-                        "trame attribuée au mauvais locuteur"
+                        "frame attributed to the wrong speaker"
                     );
                     assert_eq!(frame.payload.len(), FRAME_BYTES);
                     *self.received.entry(frame.user_id).or_default() += 1;
@@ -304,9 +304,9 @@ impl Speaker {
         }
     }
 
-    /// Attend la fin de la session WebRTC côté client (fermée par le
-    /// serveur) en jetant les trames encore en route ; `false` si elle
-    /// est toujours ouverte après `timeout`.
+    /// Waits for the end of the WebRTC session on the client side (closed by the
+    /// server) while dropping the frames still on their way; `false` if it
+    /// is still open after `timeout`.
     pub async fn wait_closed(&mut self, timeout: Duration) -> bool {
         tokio::time::timeout(timeout, async {
             while self.session.next_frame().await.is_some() {}
@@ -322,12 +322,12 @@ impl Speaker {
             payload,
         };
         self.sequence += 1;
-        // File pleine : trame perdue, comme en direct.
+        // Queue full: frame lost, as in live.
         let _ = self.session.send_frame(frame);
     }
 }
 
-/// Alice parle avec bob jusqu'à l'avoir assez entendu.
+/// Alice talks with bob until having heard them enough.
 pub async fn converse(alice: &mut Speaker, bob: &mut Speaker) {
     let bob_id = bob.member.user_id;
     let heard = AtomicBool::new(false);
@@ -341,7 +341,7 @@ pub async fn converse(alice: &mut Speaker, bob: &mut Speaker) {
     );
     assert!(
         heard.load(Ordering::SeqCst),
-        "alice n'entend pas bob : {:?}",
+        "alice does not hear bob: {:?}",
         alice.received
     );
 }

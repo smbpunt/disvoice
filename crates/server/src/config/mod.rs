@@ -1,7 +1,7 @@
-//! Configuration du serveur, format version 2 (F50, F51, F76 à F83).
+//! Server configuration, format version 2 (F50, F51, F76 to F83).
 //!
-//! Moteur pur : analyse, différence, plan, retouche et rendu. Appliqué à la
-//! base par `provisioning/`, relié au fichier par `mirror/`.
+//! Pure engine: parsing, difference, plan, patching and rendering. Applied to the
+//! database by `provisioning/`, linked to the file by `mirror/`.
 
 use std::net::IpAddr;
 
@@ -38,79 +38,79 @@ pub(crate) use rebase::rebase;
 pub(crate) use render::{canonical, render};
 pub(crate) use revision::ConfigRevision;
 
-/// Fichier de configuration fourni par défaut, entièrement commenté (F51).
+/// Default configuration file provided, fully commented (F51).
 pub const DEFAULT_CONFIG: &str = include_str!("../../config/disvoice.toml");
 
-/// Nombre maximal d'utilisateurs autorisé dans la configuration.
+/// Maximum number of users allowed in the configuration.
 const MAX_USERS_LIMIT: u32 = 1000;
 
-/// Configuration refusée : ligne, colonne et raison.
+/// Configuration refused: line, column and reason.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("configuration invalide : {0}")]
 pub struct ConfigError(String);
 
-/// Configuration de départ d'un serveur lancé par du code (tests,
-/// intégration), sans fichier miroir. Même format que le fichier version 2,
-/// lu par le même moteur ; le texte ne venant pas d'un fichier à migrer,
-/// `config_version` y est facultatif.
+/// Starting configuration of a server launched by code (tests,
+/// integration), without a mirror file. Same format as the version 2 file,
+/// read by the same engine; the text not coming from a file to migrate,
+/// `config_version` is optional in it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
     document: ConfigDocument,
 }
 
 impl Config {
-    /// Analyse et valide une configuration.
+    /// Parses and validates a configuration.
     pub fn from_toml(text: &str) -> Result<Self, ConfigError> {
         parse::parse_embedded(text)
             .map(|document| Self { document })
             .map_err(|error| ConfigError(error.to_string()))
     }
 
-    /// Adresse et ports d'écoute.
+    /// Listening address and ports.
     pub fn network(&self) -> &NetworkConfig {
         self.document.network()
     }
 
-    /// Document complet.
+    /// Complete document.
     pub(crate) fn document(&self) -> &ConfigDocument {
         &self.document
     }
 }
 
-/// Adresse et ports d'écoute.
+/// Listening address and ports.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NetworkConfig {
-    /// Adresse IP d'écoute.
+    /// Listening IP address.
     pub bind_address: IpAddr,
-    /// Port TCP du WebSocket TLS ; 0 laisse le système choisir.
+    /// TCP port of the TLS WebSocket; 0 lets the system choose.
     pub websocket_port: u16,
-    /// Port UDP du transport audio.
+    /// UDP port of the audio transport.
     pub audio_port: u16,
-    /// Adresse UDP annoncée aux clients dans les candidats ICE, quand le
-    /// serveur est derrière un NAT ou dans un conteneur ; à défaut,
-    /// l'adresse d'écoute (ou celle par laquelle le client l'a joint).
+    /// UDP address announced to clients in the ICE candidates, when the
+    /// server is behind a NAT or in a container; by default,
+    /// the listening address (or the one through which the client reached it).
     pub public_audio_address: Option<PublicAudioAddress>,
 }
 
 impl NetworkConfig {
-    /// Sans adresse publique et à l'écoute sur toutes les interfaces,
-    /// l'adresse audio annoncée sera celle par laquelle chaque client joint
-    /// le serveur : faux dans un conteneur ou derrière un NAT, d'où un
-    /// avertissement au démarrage.
+    /// Without a public address and listening on all interfaces,
+    /// the announced audio address will be the one through which each client reaches
+    /// the server: wrong in a container or behind a NAT, hence a
+    /// warning at startup.
     pub fn should_warn_unannounced_audio(&self) -> bool {
         self.public_audio_address.is_none() && self.bind_address.is_unspecified()
     }
 }
 
-/// Nombre maximum d'utilisateurs connectés, de 1 à 1000.
+/// Maximum number of connected users, from 1 to 1000.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MaxUsers(u32);
 
 impl MaxUsers {
-    /// Limite d'une base neuve, avant que la configuration ne l'impose.
+    /// Limit of a new database, before the configuration imposes it.
     pub const DEFAULT: MaxUsers = MaxUsers(50);
 
-    /// Valide et construit la limite.
+    /// Validates and builds the limit.
     pub fn new(value: u32) -> Result<Self, ValidationError> {
         if (1..=MAX_USERS_LIMIT).contains(&value) {
             Ok(Self(value))
@@ -124,12 +124,12 @@ impl MaxUsers {
         }
     }
 
-    /// Valeur de la limite.
+    /// Value of the limit.
     pub fn get(self) -> usize {
         usize::try_from(self.0).unwrap_or(usize::MAX)
     }
 
-    /// Valeur de la limite, telle qu'écrite en base ou dans le fichier.
+    /// Value of the limit, as written in the database or in the file.
     pub fn value(self) -> u32 {
         self.0
     }
@@ -163,7 +163,7 @@ mod tests {
         );
     }
 
-    /// F51 : chaque réglage du fichier est précédé d'un commentaire.
+    /// F51: each setting of the file is preceded by a comment.
     fn assert_fully_commented(text: &str) {
         let lines: Vec<&str> = text.lines().map(str::trim).collect();
         for (index, line) in lines.iter().enumerate() {
@@ -172,15 +172,15 @@ mod tests {
                 let previous = index.checked_sub(1).map(|i| lines[i]).unwrap_or("");
                 assert!(
                     previous.starts_with('#'),
-                    "ligne {} sans commentaire : {line}\n{text}",
+                    "line {} without comment: {line}\n{text}",
                     index + 1
                 );
             }
         }
     }
 
-    /// Le fichier par défaut tel que réécrit par le serveur après le premier
-    /// démarrage (identifiants) puis un canal créé depuis un client.
+    /// The default file as rewritten by the server after the first
+    /// start (identifiers) then a channel created from a client.
     fn rewritten_default() -> String {
         let file = parse(DEFAULT_CONFIG).unwrap();
         let mut parts = DocumentParts {
@@ -213,8 +213,8 @@ mod tests {
         text
     }
 
-    /// F51 étendue : le fichier par défaut et le fichier réécrit par le
-    /// serveur sont entièrement commentés.
+    /// F51 extended: the default file and the file rewritten by the
+    /// server are fully commented.
     #[test]
     fn default_file_is_fully_commented() {
         assert_fully_commented(DEFAULT_CONFIG);
@@ -238,7 +238,7 @@ mod tests {
         assert!(error.to_string().contains("DISVOICE_INITIAL_PASSWORD"));
         assert!(
             parse(&text).is_err(),
-            "un fichier sans version reste refusé"
+            "a file without a version is still refused"
         );
     }
 
@@ -277,7 +277,7 @@ mod tests {
             ("ts.exemple.org".into(), 2)
         );
         for invalid in ["0.0.0.0", "::", "1.2.3.4:0", "exemple_org", ""] {
-            assert!(read(invalid).is_err(), "devrait échouer : {invalid}");
+            assert!(read(invalid).is_err(), "should fail: {invalid}");
         }
     }
 

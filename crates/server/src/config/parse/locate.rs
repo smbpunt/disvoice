@@ -1,5 +1,5 @@
-//! Retrouve dans le texte l'endroit d'un élément du document, pour situer
-//! une erreur découverte après l'analyse (doublon, identifiant inconnu).
+//! Finds in the text the place of an element of the document, to locate
+//! an error discovered after parsing (duplicate, unknown identifier).
 
 use disvoice_protocol::{CategoryId, ChannelId, PublicKey};
 use toml_edit::{Document, Item, Table, Value};
@@ -8,23 +8,23 @@ use super::super::document::DocumentError;
 use super::super::vocabulary as word;
 use super::Location;
 
-/// Élément du fichier à retrouver.
+/// Element of the file to find.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Element {
-    /// Une clé de la liste `admins`.
+    /// A key of the `admins` list.
     Admin(PublicKey),
-    /// Le bloc `[[bans]]` d'une clé.
+    /// The `[[bans]]` block of a key.
     Ban(PublicKey),
-    /// Le bloc d'un canal, par son identifiant.
+    /// The block of a channel, by its identifier.
     Channel(ChannelId),
-    /// Le bloc d'une catégorie, par son identifiant.
+    /// The block of a category, by its identifier.
     Category(CategoryId),
-    /// Le port audio de `[network]`.
+    /// The audio port of `[network]`.
     AudioPort,
 }
 
 impl Element {
-    /// Élément en cause dans une incohérence du document.
+    /// Element at fault in an inconsistency of the document.
     pub(crate) fn of_error(error: &DocumentError) -> Self {
         match error {
             DocumentError::DuplicateAdmin(key) => Element::Admin(*key),
@@ -36,8 +36,8 @@ impl Element {
     }
 }
 
-/// Position de la `occurrence`-ième apparition (à partir de 0) de
-/// l'élément, si le texte est du TOML et la contient.
+/// Position of the `occurrence`-th appearance (from 0) of
+/// the element, if the text is TOML and contains it.
 pub(crate) fn locate(text: &str, element: &Element, occurrence: usize) -> Option<Location> {
     let document = Document::parse(text).ok()?;
     let root = document.as_table();
@@ -76,7 +76,7 @@ pub(crate) fn locate(text: &str, element: &Element, occurrence: usize) -> Option
     span.map(|span| Location::of(text, span.start))
 }
 
-/// Blocs `[[key]]` d'une table, ou aucun.
+/// `[[key]]` blocks of a table, or none.
 fn tables<'a>(table: &'a Table, key: &str) -> impl Iterator<Item = &'a Table> {
     table
         .get(key)
@@ -85,7 +85,7 @@ fn tables<'a>(table: &'a Table, key: &str) -> impl Iterator<Item = &'a Table> {
         .flat_map(|array| array.iter())
 }
 
-/// Plage du champ `field` du `occurrence`-ième bloc dont ce champ convient.
+/// Range of the field `field` of the `occurrence`-th block for which this field matches.
 fn nth_field<'a>(
     tables: impl Iterator<Item = &'a Table>,
     field: &str,

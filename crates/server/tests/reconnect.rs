@@ -1,9 +1,9 @@
-//! Reconnexion automatique (F08) sur de vrais serveurs : le serveur
-//! s'arrête puis repart sur les mêmes ports et les mêmes données, le client
-//! revient seul, retrouve son état et son canal vocal, et l'audio repasse ;
-//! une session WebRTC perdue alors que le WebSocket vit est rouverte, et
-//! signalée injoignable après des échecs répétés ; pas de reconnexion après
-//! un bannissement.
+//! Automatic reconnection (F08) on real servers: the server
+//! stops then restarts on the same ports and the same data, the client
+//! comes back alone, finds its state and its voice channel, and audio flows again;
+//! a WebRTC session lost while the WebSocket lives is reopened, and
+//! reported unreachable after repeated failures; no reconnection after
+//! a ban.
 
 mod common;
 mod manager_common;
@@ -21,7 +21,7 @@ fn connected(managed: &Managed, server: ServerId) -> bool {
     managed.manager.status(server) == Some(&ConnectionStatus::Connected)
 }
 
-/// Nombre de fois où la session vocale s'est établie sur `channel`.
+/// Number of times the voice session was established on `channel`.
 fn voice_connections(managed: &Managed, server: ServerId, channel: ChannelId) -> usize {
     managed
         .events
@@ -33,7 +33,7 @@ fn voice_connections(managed: &Managed, server: ServerId, channel: ChannelId) ->
         .count()
 }
 
-/// Serveur de test autour d'un serveur démarré, pour `Speaker`.
+/// Test server around a started server, for `Speaker`.
 fn voice_server(
     managed: &Managed,
     id: ServerId,
@@ -56,11 +56,13 @@ async fn returns_to_its_voice_channel_after_a_server_restart() {
     let server = start_server(config_on(ports, None, ""), data.path()).await;
     let mut managed = Managed::new();
     let id = managed.add(server.local_addr(), "alice");
-    managed.wait("connecté", |m| connected(m, id)).await;
+    managed.wait("connected", |m| connected(m, id)).await;
     let lobby = channel_named(&managed, id, "salon");
     managed.manager.join_voice(id, lobby).unwrap();
     managed
-        .wait("vocal établi", |m| voice_connections(m, id, lobby) == 1)
+        .wait("voice established", |m| {
+            voice_connections(m, id, lobby) == 1
+        })
         .await;
 
     server.shutdown().await;
@@ -75,7 +77,7 @@ async fn returns_to_its_voice_channel_after_a_server_restart() {
     assert!(managed.saw(id, |e| e.kind
         == ServerEventKind::Voice(VoiceStatus::Interrupted(lobby))));
 
-    // Même port, mêmes données : le client revient seul dans son canal.
+    // Same port, same data: the client comes back alone in its channel.
     let server = start_server(config_on(ports, None, ""), data.path()).await;
     let synchronized_before = synchronizations(&managed, id);
     managed
@@ -90,7 +92,7 @@ async fn returns_to_its_voice_channel_after_a_server_restart() {
     assert_eq!(state.voice_channel_of(me), Some(lobby));
     assert_eq!(managed.manager.active_voice(), Some((id, lobby)));
 
-    // L'audio repasse, dans les deux sens.
+    // Audio flows again, in both directions.
     let server = voice_server(&managed, id, server, data);
     let mut bob = Speaker::join(&server, "bob", lobby).await;
     managed.converse(id, &mut bob).await;
@@ -117,16 +119,16 @@ async fn reopens_a_lost_voice_session_while_the_websocket_lives() {
     let server = start_server(config, data.path()).await;
     let mut managed = Managed::new();
     let id = managed.add(server.local_addr(), "alice");
-    managed.wait("connecté", |m| connected(m, id)).await;
+    managed.wait("connected", |m| connected(m, id)).await;
     let lobby = channel_named(&managed, id, "salon");
     managed.manager.join_voice(id, lobby).unwrap();
     managed
-        .wait("vocal établi par l'adresse publique", |m| {
+        .wait("voice established through the public address", |m| {
             voice_connections(m, id, lobby) == 1
         })
         .await;
 
-    // Chemin audio coupé : ICE tombe, le WebSocket reste ouvert.
+    // Audio path cut: ICE drops, the WebSocket stays open.
     relay.cut(true);
     managed
         .wait("session vocale perdue", |m| {
@@ -146,7 +148,7 @@ async fn reopens_a_lost_voice_session_while_the_websocket_lives() {
             e.kind,
             ServerEventKind::Status(ConnectionStatus::Reconnecting { .. })
         )),
-        "le WebSocket n'aurait pas dû tomber"
+        "the WebSocket should not have dropped"
     );
 
     let server = voice_server(&managed, id, server, data);
@@ -157,9 +159,9 @@ async fn reopens_a_lost_voice_session_while_the_websocket_lives() {
     server.server.shutdown().await;
 }
 
-/// Adresse audio injoignable dès le départ (cas d'un conteneur sans
-/// adresse publique) : après plusieurs échecs, le client annonce l'audio
-/// injoignable, continue d'essayer et se connecte dès que le chemin s'ouvre.
+/// Audio address unreachable from the start (case of a container without
+/// public address): after several failures, the client announces audio
+/// unreachable, keeps trying and connects as soon as the path opens.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn repeated_voice_failures_are_reported_as_unreachable() {
     let ports = free_ports();
@@ -174,10 +176,10 @@ async fn repeated_voice_failures_are_reported_as_unreachable() {
     .await;
     let mut managed = Managed::new();
     let id = managed.add(server.local_addr(), "alice");
-    managed.wait("connecté", |m| connected(m, id)).await;
+    managed.wait("connected", |m| connected(m, id)).await;
     let lobby = channel_named(&managed, id, "salon");
     managed.manager.join_voice(id, lobby).unwrap();
-    // Chaque échec attend l'abandon d'ICE : une attente par échec.
+    // Each failure waits for ICE to give up: one wait per failure.
     let interrupted = |m: &Managed| {
         m.events
             .iter()
@@ -186,7 +188,7 @@ async fn repeated_voice_failures_are_reported_as_unreachable() {
     };
     for failures in 1..=2 {
         managed
-            .wait("échec vocal", |m| interrupted(m) == failures)
+            .wait("voice failure", |m| interrupted(m) == failures)
             .await;
     }
     managed
@@ -198,10 +200,10 @@ async fn repeated_voice_failures_are_reported_as_unreachable() {
         .await;
     assert_eq!(voice_connections(&managed, id, lobby), 0);
 
-    // Raccrocher puis rejoindre : nouvelle demande, de nouveau « Joining ».
+    // Hang up then rejoin: new request, "Joining" again.
     managed.manager.leave_voice();
     managed
-        .wait("vocal quitté", |m| {
+        .wait("voice left", |m| {
             m.saw(id, |e| e.kind == ServerEventKind::Voice(VoiceStatus::Left))
         })
         .await;
@@ -217,7 +219,7 @@ async fn repeated_voice_failures_are_reported_as_unreachable() {
 
     relay.cut(false);
     managed
-        .wait("vocal établi après les échecs", |m| {
+        .wait("voice established after the failures", |m| {
             voice_connections(m, id, lobby) == 1
         })
         .await;
@@ -226,7 +228,7 @@ async fn repeated_voice_failures_are_reported_as_unreachable() {
             e.kind,
             ServerEventKind::Status(ConnectionStatus::Reconnecting { .. })
         )),
-        "le WebSocket n'aurait pas dû tomber"
+        "the WebSocket should not have dropped"
     );
     managed.manager.shutdown().await;
     server.shutdown().await;
@@ -241,7 +243,7 @@ async fn a_banned_client_does_not_reconnect() {
     let server = start_server(config_on(ports, None, &admins), data.path()).await;
     let mut managed = Managed::new();
     let id = managed.add(server.local_addr(), "alice");
-    managed.wait("connecté", |m| connected(m, id)).await;
+    managed.wait("connected", |m| connected(m, id)).await;
     let me = managed.me(id);
 
     let mut chief = admin
@@ -251,14 +253,14 @@ async fn a_banned_client_does_not_reconnect() {
     chief.ban(me, BanDuration::Permanent).await.unwrap();
     let banned = ConnectionStatus::Stopped(StopReason::Banned(BanExpiry::Permanent));
     managed
-        .wait("arrêt après bannissement", |m| {
+        .wait("stopped after ban", |m| {
             m.manager.status(id) == Some(&banned)
         })
         .await;
 
-    // Plus longtemps que l'attente maximale : aucune nouvelle tentative.
+    // Longer than the maximum wait: no new attempt.
     let quiet = tokio::time::timeout(Duration::from_secs(2), managed.manager.next_event()).await;
-    assert!(quiet.is_err(), "événement inattendu : {quiet:?}");
+    assert!(quiet.is_err(), "unexpected event: {quiet:?}");
     assert!(!managed.saw(id, |e| matches!(
         e.kind,
         ServerEventKind::Status(ConnectionStatus::Reconnecting { .. })

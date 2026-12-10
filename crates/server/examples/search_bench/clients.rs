@@ -1,6 +1,6 @@
-//! Clients du banc : vrais clients `client-core` (TLS, WebSocket,
-//! signature), identités gardées dans le dossier du banc pour se
-//! reconnecter d'un démarrage du serveur à l'autre.
+//! Bench clients: real `client-core` clients (TLS, WebSocket,
+//! signature), identities kept in the bench folder to reconnect
+//! from one server start to the next.
 
 use std::net::SocketAddr;
 use std::path::Path;
@@ -15,22 +15,22 @@ use disvoice_protocol::{
     MessageId, Nickname, RequestId, SearchQuery, SearchScope, ServerMessage,
 };
 
-/// Le serveur ralentit une session au-delà de 10 requêtes par seconde
-/// (`ThrottlePolicy::SIGNALING`) : le banc n'en envoie pas plus de 8 par
+/// The server throttles a session beyond 10 requests per second
+/// (`ThrottlePolicy::SIGNALING`): the bench sends no more than 8 per
 /// session.
 pub(crate) const MIN_GAP: Duration = Duration::from_millis(125);
 
-/// Délai maximal d'une réponse.
+/// Maximum delay of a response.
 const TIMEOUT: Duration = Duration::from_secs(60);
 
-/// Identité du client `name` (créée au premier appel).
+/// Identity of client `name` (created on the first call).
 pub(crate) fn identity(root: &Path, name: &str) -> Result<Identity> {
     let dir = root.join("ids").join(name);
     std::fs::create_dir_all(&dir)?;
     Ok(Identity::load_or_create(&dir)?.0)
 }
 
-/// Connecte le client `name`.
+/// Connects client `name`.
 pub(crate) async fn connect_as(root: &Path, name: &str, server: SocketAddr) -> Result<Connection> {
     let identity = identity(root, name)?;
     let request = ConnectRequest {
@@ -43,11 +43,11 @@ pub(crate) async fn connect_as(root: &Path, name: &str, server: SocketAddr) -> R
     let mut known = KnownServers::load(&known_dir)?;
     connect(&request, &identity, &mut known)
         .await
-        .with_context(|| format!("connexion de {name}"))
+        .with_context(|| format!("connection of {name}"))
 }
 
-/// Page reçue (recherche ou historique) : identifiants, du plus récent
-/// au plus ancien, et s'il en reste de ce côté.
+/// Page received (search or history): identifiers, from newest
+/// to oldest, and whether any remain on that side.
 pub(crate) struct Page {
     pub(crate) ids: Vec<MessageId>,
     pub(crate) more: bool,
@@ -62,21 +62,21 @@ impl Page {
     }
 }
 
-/// Issue d'une requête.
+/// Outcome of a request.
 pub(crate) enum Answer {
-    /// Acquittée, avec sa page s'il en vient une.
+    /// Acknowledged, with its page if one comes.
     Done(Option<Page>),
-    /// Refusée par le serveur.
+    /// Refused by the server.
     Refused(ErrorCode),
 }
 
-/// Ce que le banc retient d'un message du serveur.
+/// What the bench keeps of a server message.
 enum Seen {
     Ack(RequestId),
     Refused(Option<RequestId>, ErrorCode),
-    /// Page de recherche ou d'historique.
+    /// Search or history page.
     Page(Page),
-    /// Événement sans intérêt pour la mesure.
+    /// Event irrelevant to the measurement.
     Other,
 }
 
@@ -127,9 +127,9 @@ fn seen(message: ServerMessage) -> Seen {
     }
 }
 
-/// Envoie une requête et lit jusqu'à son `ack` (et, pour une recherche
-/// ou un historique, jusqu'à sa page) ou son refus ; les autres messages
-/// sont jetés.
+/// Sends a request and reads until its `ack` (and, for a search
+/// or a history, until its page) or its refusal; other messages
+/// are dropped.
 pub(crate) async fn ask(connection: &mut Connection, request: ClientMessage) -> Result<Answer> {
     let wants_page = matches!(
         request,
@@ -153,15 +153,15 @@ pub(crate) async fn ask(connection: &mut Connection, request: ClientMessage) -> 
     tokio::time::timeout(TIMEOUT, reading).await?
 }
 
-/// Comme [`ask`], un refus étant une erreur.
+/// Like [`ask`], a refusal being an error.
 async fn exchange(connection: &mut Connection, request: ClientMessage) -> Result<Option<Page>> {
     match ask(connection, request).await? {
         Answer::Done(page) => Ok(page),
-        Answer::Refused(error) => bail!("requête refusée : {error:?}"),
+        Answer::Refused(error) => bail!("request refused: {error:?}"),
     }
 }
 
-/// Page de recherche avant `before`, ou son refus.
+/// Search page before `before`, or its refusal.
 pub(crate) async fn search_page(
     connection: &mut Connection,
     scope: SearchScope,
@@ -176,7 +176,7 @@ pub(crate) async fn search_page(
     ask(connection, request).await
 }
 
-/// Derniers messages d'un canal : durée jusqu'à la page, et la page.
+/// Latest messages of a channel: time until the page, and the page.
 pub(crate) async fn latest(
     connection: &mut Connection,
     channel_id: ChannelId,
@@ -188,11 +188,11 @@ pub(crate) async fn latest(
     let started = Instant::now();
     let page = exchange(connection, request)
         .await?
-        .context("page absente")?;
+        .context("page missing")?;
     Ok((started.elapsed(), page))
 }
 
-/// Ajoute une réaction.
+/// Adds a reaction.
 pub(crate) async fn react(
     connection: &mut Connection,
     message_id: MessageId,
@@ -203,7 +203,7 @@ pub(crate) async fn react(
     Ok(())
 }
 
-/// Modifie un message de la session.
+/// Edits a message of the session.
 pub(crate) async fn edit(
     connection: &mut Connection,
     message_id: MessageId,
@@ -214,13 +214,13 @@ pub(crate) async fn edit(
     Ok(())
 }
 
-/// Supprime un message (admin).
+/// Deletes a message (admin).
 pub(crate) async fn delete(connection: &mut Connection, message_id: MessageId) -> Result<()> {
     exchange(connection, ClientMessage::DeleteMessage { message_id }).await?;
     Ok(())
 }
 
-/// Recherche : durée jusqu'à l'`ack` et la page, et nombre de résultats.
+/// Search: time until the `ack` and the page, and number of results.
 pub(crate) async fn search(
     connection: &mut Connection,
     scope: SearchScope,
@@ -236,8 +236,8 @@ pub(crate) async fn search(
     Ok((started.elapsed(), found.map_or(0, |page| page.ids.len())))
 }
 
-/// Envoi d'un message : durée jusqu'à l'`ack` (message écrit, index
-/// compris, et diffusé).
+/// Sending a message: time until the `ack` (message written, index
+/// included, and broadcast).
 pub(crate) async fn send(
     connection: &mut Connection,
     channel_id: ChannelId,
@@ -253,7 +253,7 @@ pub(crate) async fn send(
     Ok(started.elapsed())
 }
 
-/// Sessions utilisées à tour de rôle, chacune au plus toutes les
+/// Sessions used in turn, each at most once every
 /// `MIN_GAP`.
 pub(crate) struct Pool {
     sessions: Vec<(Connection, Instant)>,
@@ -270,13 +270,13 @@ impl Pool {
         Ok(Self { sessions, next: 0 })
     }
 
-    /// Prochaine session, après avoir attendu son tour.
+    /// Next session, after waiting for its turn.
     pub(crate) async fn take(&mut self) -> &mut Connection {
         self.take_indexed().await.1
     }
 
-    /// Prochaine session et son rang dans `names`, après avoir attendu
-    /// son tour.
+    /// Next session and its rank in `names`, after waiting
+    /// for its turn.
     pub(crate) async fn take_indexed(&mut self) -> (usize, &mut Connection) {
         let index = self.next;
         self.next = (self.next + 1) % self.sessions.len();
@@ -286,7 +286,7 @@ impl Pool {
         (index, connection)
     }
 
-    /// Rend les sessions, pour les confier chacune à une tâche.
+    /// Returns the sessions, to hand each to a task.
     pub(crate) fn into_connections(self) -> Vec<Connection> {
         self.sessions.into_iter().map(|(c, _)| c).collect()
     }

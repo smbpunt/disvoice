@@ -1,4 +1,4 @@
-//! Registre des sessions piloté par ses messages.
+//! Session registry driven by its messages.
 
 use super::*;
 use crate::rights::HistoryFloor;
@@ -51,8 +51,8 @@ async fn join_broadcasts_and_respects_max_users() {
         Ok(Err(ServerFull))
     ));
     assert_eq!(hub.sessions().await.unwrap(), [session(1), session(2)]);
-    // Limite relevée à chaud : la connexion suivante passe ; abaissée,
-    // elle ne déconnecte personne mais refuse les suivantes.
+    // Limit raised live: the next connection passes; lowered,
+    // it disconnects nobody but refuses the following ones.
     let (third_tx, _third_rx) = mpsc::channel(8);
     assert!(
         hub.join(session(3), third_tx, limit(3))
@@ -86,7 +86,7 @@ async fn new_session_replaces_old_one() {
         old_rx.recv().await,
         Some(ServerMessage::Disconnected { reason })
     );
-    // Le départ tardif de l'ancienne session ne retire pas la nouvelle.
+    // The late departure of the old session does not remove the new one.
     hub.leave(user(1).user_id, old.serial).await.unwrap();
     hub.set_role(user(1).user_id, Role::Admin).await.unwrap();
     let expected = ServerMessage::RoleChanged {

@@ -1,5 +1,5 @@
-//! Thread dédié à SQLite : les tâches Tokio lui envoient des fonctions à
-//! exécuter et attendent la réponse sans jamais bloquer.
+//! Thread dedicated to SQLite: Tokio tasks send it functions to
+//! run and wait for the response without ever blocking.
 
 use std::path::Path;
 use std::sync::mpsc;
@@ -10,15 +10,15 @@ use super::{SqliteStore, StoreError};
 
 type Job = Box<dyn FnOnce(&mut SqliteStore) + Send>;
 
-/// Accès asynchrone à la base, clonable entre les tâches.
+/// Asynchronous access to the database, cloneable between tasks.
 #[derive(Clone)]
 pub(crate) struct Database {
     jobs: mpsc::Sender<Job>,
 }
 
 impl Database {
-    /// Ouvre (et migre) la base, puis démarre son thread. Le thread s'arrête
-    /// quand la dernière copie de `Database` disparaît.
+    /// Opens (and migrates) the database, then starts its thread. The thread stops
+    /// when the last copy of `Database` disappears.
     pub(crate) fn open(path: &Path) -> Result<Self, StoreError> {
         Self::spawn(SqliteStore::open(path)?)
     }
@@ -36,7 +36,7 @@ impl Database {
         Ok(Self { jobs })
     }
 
-    /// Exécute `job` dans le thread de la base et rend son résultat.
+    /// Runs `job` in the database thread and returns its result.
     pub(crate) async fn call<R, F>(&self, job: F) -> Result<R, StoreError>
     where
         R: Send + 'static,
@@ -44,7 +44,7 @@ impl Database {
     {
         let (reply, response) = oneshot::channel();
         let job: Job = Box::new(move |store| {
-            // Le demandeur a pu abandonner : la réponse est alors perdue.
+            // The requester may have given up: the response is then lost.
             let _ = reply.send(job(store));
         });
         self.jobs.send(job).map_err(|_| StoreError::Unavailable)?;

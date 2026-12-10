@@ -1,32 +1,32 @@
-//! Demandes d'image clé faites au partageur : logique pure. Au plus une
-//! demande toutes les 500 ms par partage ; une demande faite trop tôt
-//! attend la fin de l'intervalle. Une image clé arrivée sert tous les
-//! spectateurs prêts et retire la demande en attente ; elle n'est refaite
-//! que si l'un d'eux attend encore (`relay`). Une demande que le
-//! partageur ne peut pas recevoir (session absente ou pas établie) est
-//! abandonnée : aucune échéance ne reste due sans effet.
+//! Key frame requests made to the sharer: pure logic. At most one
+//! request every 500 ms per share; a request made too early
+//! waits for the end of the interval. A key frame that arrived serves all
+//! ready viewers and removes the pending request; it is redone
+//! only if one of them is still waiting (`relay`). A request that the
+//! sharer cannot receive (session absent or not established) is
+//! abandoned: no deadline stays due without effect.
 
 use std::time::{Duration, Instant};
 
-/// Intervalle minimal entre deux demandes d'image clé d'un même partage.
+/// Minimum interval between two key frame requests of the same share.
 pub(crate) const KEYFRAME_INTERVAL: Duration = Duration::from_millis(500);
 
-/// Demandes d'image clé d'un partage.
+/// Key frame requests of a share.
 #[derive(Debug, Default)]
 pub(crate) struct KeyframeLimiter {
-    /// Dernière demande envoyée.
+    /// Last request sent.
     last_sent: Option<Instant>,
-    /// Une image clé est voulue.
+    /// A key frame is wanted.
     pending: bool,
 }
 
 impl KeyframeLimiter {
-    /// Une image clé est voulue (spectateur arrivé, image perdue).
+    /// A key frame is wanted (viewer arrived, frame lost).
     pub(crate) fn ask(&mut self) {
         self.pending = true;
     }
 
-    /// Faut-il envoyer la demande à `now` ?
+    /// Must the request be sent at `now`?
     pub(crate) fn is_due(&self, now: Instant) -> bool {
         self.pending
             && self
@@ -34,28 +34,28 @@ impl KeyframeLimiter {
                 .is_none_or(|at| now.saturating_duration_since(at) >= KEYFRAME_INTERVAL)
     }
 
-    /// La demande est partie à `now`.
+    /// The request went out at `now`.
     pub(crate) fn sent(&mut self, now: Instant) {
         self.pending = false;
         self.last_sent = Some(now);
     }
 
-    /// Une image clé est arrivée : la demande en attente est servie.
+    /// A key frame arrived: the pending request is served.
     pub(crate) fn keyframe_arrived(&mut self) {
         self.pending = false;
     }
 
-    /// La demande ne peut pas partir (le partageur ne peut pas la
-    /// recevoir) : elle est abandonnée. Une image non clé qu'un spectateur
-    /// ne peut pas recevoir la refera.
+    /// The request cannot go out (the sharer cannot
+    /// receive it): it is abandoned. A non-key frame that a viewer
+    /// cannot receive will redo it.
     pub(crate) fn cancel(&mut self) {
         self.pending = false;
     }
 
-    /// Instant où une demande en attente pourra partir, s'il est après
-    /// `now`. Une demande déjà due n'a pas d'échéance : elle part (ou est
-    /// abandonnée) au prochain passage, qui ne doit pas être un réveil
-    /// sans effet.
+    /// Instant when a pending request can go out, if it is after
+    /// `now`. A request already due has no deadline: it goes out (or is
+    /// abandoned) at the next pass, which must not be a wake-up
+    /// without effect.
     pub(crate) fn deadline(&self, now: Instant) -> Option<Instant> {
         if !self.pending {
             return None;
@@ -74,13 +74,13 @@ mod tests {
     fn at_most_one_request_per_interval() {
         let start = Instant::now();
         let mut limiter = KeyframeLimiter::default();
-        assert!(!limiter.is_due(start), "rien n'est demandé");
+        assert!(!limiter.is_due(start), "nothing is requested");
         limiter.ask();
-        assert!(limiter.is_due(start), "première demande immédiate");
+        assert!(limiter.is_due(start), "first request immediate");
         limiter.sent(start);
         assert!(!limiter.is_due(start));
-        // Deux spectateurs de plus pendant l'intervalle : une seule demande,
-        // à sa fin.
+        // Two more viewers during the interval: a single request,
+        // at its end.
         limiter.ask();
         limiter.ask();
         let early = start + Duration::from_millis(499);
@@ -88,7 +88,7 @@ mod tests {
         assert_eq!(limiter.deadline(early), Some(start + KEYFRAME_INTERVAL));
         let due = start + KEYFRAME_INTERVAL;
         assert!(limiter.is_due(due));
-        assert_eq!(limiter.deadline(due), None, "due : pas d'échéance");
+        assert_eq!(limiter.deadline(due), None, "due: no deadline");
         limiter.sent(due);
         assert_eq!(limiter.deadline(due), None);
         assert!(!limiter.is_due(due + Duration::from_secs(5)));
@@ -101,14 +101,14 @@ mod tests {
         limiter.ask();
         limiter.sent(start);
         limiter.ask();
-        // L'image clé de la première demande sert tout le monde.
+        // The key frame of the first request serves everyone.
         limiter.keyframe_arrived();
         assert!(!limiter.is_due(start + Duration::from_secs(1)));
         assert_eq!(limiter.deadline(start), None);
     }
 
-    /// Une demande que le partageur ne peut pas recevoir ne laisse ni
-    /// demande due ni échéance passée (la tâche tournerait à vide).
+    /// A request that the sharer cannot receive leaves neither a
+    /// due request nor a past deadline (the task would spin idle).
     #[test]
     fn an_undeliverable_request_leaves_nothing_due() {
         let start = Instant::now();
@@ -117,12 +117,12 @@ mod tests {
         limiter.sent(start);
         limiter.ask();
         let late = start + Duration::from_secs(3);
-        assert_eq!(limiter.deadline(late), None, "échéance passée");
+        assert_eq!(limiter.deadline(late), None, "deadline passed");
         assert!(limiter.is_due(late));
         limiter.cancel();
         assert!(!limiter.is_due(late));
         assert_eq!(limiter.deadline(late), None);
-        // Redemandée plus tard, elle repart normalement.
+        // Requested again later, it goes out normally.
         limiter.ask();
         assert!(limiter.is_due(late));
     }

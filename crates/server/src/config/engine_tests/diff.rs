@@ -1,5 +1,5 @@
-//! Différence : renommage contre suppression et recréation, déplacements
-//! minimaux, réglages, admins, bannissements.
+//! Difference: renaming against deletion and recreation, minimal moves,
+//! settings, admins, bans.
 
 use disvoice_protocol::{BanExpiry, CategoryId, Position, PublicKey};
 

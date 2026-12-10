@@ -22,7 +22,7 @@ fn channel(id: u64, category: Option<u64>, position: u32) -> ChannelInfo {
     }
 }
 
-/// Hors catégorie : canal 1 ; catégorie 1 : canaux 2, 3, 4 ; catégorie 2 : canal 5.
+/// Outside any category: channel 1; category 1: channels 2, 3, 4; category 2: channel 5.
 fn layout() -> Layout {
     Layout {
         categories: vec![category(1, 0), category(2, 1)],
@@ -198,8 +198,8 @@ fn bitrate_applies_to_voice_channels_only() {
     );
 }
 
-/// F119 : le droit de partager se règle sur un canal vocal seulement, sans
-/// toucher à son débit.
+/// F119: the sharing right is set on a voice channel only, without
+/// touching its bitrate.
 #[test]
 fn share_policy_applies_to_voice_channels_only() {
     let edit = LayoutEdit::SetChannelShare {

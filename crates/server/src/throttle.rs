@@ -1,58 +1,58 @@
-//! Anti-inondation : une rafale de trames, puis un débit soutenu.
+//! Anti-flooding: a burst of frames, then a sustained rate.
 //!
-//! - WebSocket : au-delà, les trames d'une session sont traitées en retard
-//!   (sans erreur) ; un client normal ne le voit jamais, un client qui
-//!   inonde le serveur est ralenti, et la pression remonte jusqu'à lui par
+//! - WebSocket: beyond it, a session's frames are handled late
+//!   (without error); a normal client never sees it, a client that
+//!   floods the server is slowed down, and the pressure goes back up to it through
 //!   TCP ([`Throttle::admit`]).
-//! - Audio : au-delà, les trames d'un participant sont jetées au lieu d'être
-//!   relayées à tout le canal ([`Throttle::try_admit`]).
-//! - Partage d'écran : la même règle compte des octets au lieu de trames
-//!   ([`Throttle::try_admit_many`], voir `voice::screen::budget`).
+//! - Audio: beyond it, a participant's frames are dropped instead of being
+//!   relayed to the whole channel ([`Throttle::try_admit`]).
+//! - Screen share: the same rule counts bytes instead of frames
+//!   ([`Throttle::try_admit_many`], see `voice::screen::budget`).
 //!
-//! Logique pure (algorithme GCRA, « seau percé ») : l'instant est passé en
-//! paramètre, pour tester sans attendre.
+//! GCRA algorithm ("leaky bucket"), pure logic: the instant is passed as a
+//! parameter, to test without waiting.
 
 use std::time::{Duration, Instant};
 
-/// Rafale et débit autorisés à une session.
+/// Burst and rate allowed to a session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ThrottlePolicy {
-    /// Trames acceptées d'affilée sans attente.
+    /// Frames accepted in a row without waiting.
     pub(crate) burst: u32,
-    /// Trames par seconde une fois la rafale épuisée.
+    /// Frames per second once the burst is used up.
     pub(crate) per_second: u32,
 }
 
 impl ThrottlePolicy {
-    /// Trames WebSocket d'une session : large pour un humain (chat, vocal,
-    /// administration), étroit pour un robot.
+    /// WebSocket frames of a session: wide for a human (chat, voice,
+    /// administration), narrow for a robot.
     pub(crate) const SIGNALING: Self = Self {
         burst: 40,
         per_second: 10,
     };
 
-    /// Trames audio relayées d'un participant : 50 par seconde en temps
-    /// normal (une toutes les 20 ms), avec de la marge pour la gigue.
-    /// Au-delà, un client ferait relayer un flot sans limite à tout le canal.
+    /// Audio frames relayed from a participant: 50 per second in
+    /// normal time (one every 20 ms), with margin for jitter.
+    /// Beyond that, a client could make the whole channel relay an unbounded flow.
     pub(crate) const MEDIA: Self = Self {
         burst: 50,
         per_second: 60,
     };
 }
 
-/// Cadence d'une session.
+/// Pace of a session.
 #[derive(Debug)]
 pub(crate) struct Throttle {
-    /// Écart entre deux trames au débit soutenu.
+    /// Gap between two frames at the sustained rate.
     interval: Duration,
-    /// Avance tolérée sur ce débit : la rafale.
+    /// Advance tolerated on this rate: the burst.
     tolerance: Duration,
-    /// Instant théorique de la prochaine trame au débit soutenu.
+    /// Theoretical instant of the next frame at the sustained rate.
     next: Instant,
 }
 
 impl Throttle {
-    /// Cadence neuve : la rafale entière est disponible à `now`.
+    /// New pace: the whole burst is available at `now`.
     pub(crate) fn new(policy: ThrottlePolicy, now: Instant) -> Self {
         let interval = Duration::from_secs(1) / policy.per_second.max(1);
         Self {
@@ -62,8 +62,8 @@ impl Throttle {
         }
     }
 
-    /// Compte une trame reçue à `now` ; rend le délai à attendre avant de
-    /// la traiter (nul tant que la session reste dans sa rafale).
+    /// Counts a frame received at `now`; returns the delay to wait before
+    /// processing it (zero as long as the session stays within its burst).
     pub(crate) fn admit(&mut self, now: Instant) -> Duration {
         let theoretical = self.next.max(now);
         let wait = self.wait(theoretical, now);
@@ -71,16 +71,16 @@ impl Throttle {
         wait
     }
 
-    /// Accepte une trame reçue à `now` si elle tient dans la cadence ; une
-    /// trame refusée ne compte pas.
+    /// Accepts a frame received at `now` if it fits in the pace; a
+    /// refused frame does not count.
     pub(crate) fn try_admit(&mut self, now: Instant) -> bool {
         self.try_admit_many(now, 1)
     }
 
-    /// Accepte `count` unités d'un coup (les octets d'une image) si elles
-    /// tiennent entières dans la rafale, dette en cours comprise ;
-    /// refusées, elles ne comptent pas. Un paquet plus grand que la rafale
-    /// ne passe donc jamais.
+    /// Accepts `count` units at once (the bytes of an image) if they
+    /// fit entirely in the burst, current debt included;
+    /// refused, they do not count. A packet larger than the burst
+    /// therefore never passes.
     pub(crate) fn try_admit_many(&mut self, now: Instant, count: u32) -> bool {
         let theoretical = self.next.max(now);
         let last_unit = theoretical + self.interval * count.saturating_sub(1);
@@ -91,13 +91,13 @@ impl Throttle {
         accepted
     }
 
-    /// Compte `count` unités reçues à `now` sans jamais les refuser (ce qui
-    /// est déjà borné ailleurs) : elles creusent la dette des suivantes.
+    /// Counts `count` units received at `now` without ever refusing them (which
+    /// is already bounded elsewhere): they deepen the debt of the following ones.
     pub(crate) fn charge(&mut self, now: Instant, count: u32) {
         self.next = self.next.max(now) + self.interval * count;
     }
 
-    /// Attente imposée à une trame dont l'instant théorique est `theoretical`.
+    /// Wait imposed on a frame whose theoretical instant is `theoretical`.
     fn wait(&self, theoretical: Instant, now: Instant) -> Duration {
         theoretical
             .checked_sub(self.tolerance)
@@ -143,8 +143,8 @@ mod tests {
         let mut throttle = Throttle::new(POLICY, start);
         let accepted = (0..100).filter(|_| throttle.try_admit(start)).count();
         assert_eq!(accepted, 4);
-        // Un flot continu n'use pas la cadence : la trame suivante, à son
-        // heure, passe.
+        // A continuous flow does not wear out the pace: the next frame, on
+        // time, passes.
         assert!(throttle.try_admit(start + Duration::from_millis(100)));
         assert!(!throttle.try_admit(start + Duration::from_millis(100)));
     }
@@ -154,10 +154,10 @@ mod tests {
         let start = Instant::now();
         let mut throttle = Throttle::new(POLICY, start);
         assert!(throttle.try_admit_many(start, 4));
-        // Rafale épuisée d'un coup : la suite attend le débit soutenu.
+        // Burst used up at once: the rest waits for the sustained rate.
         assert!(!throttle.try_admit(start));
         assert!(throttle.try_admit(start + Duration::from_millis(100)));
-        // Dette et paquet ensemble ne dépassent jamais la rafale.
+        // Debt and packet together never exceed the burst.
         let later = start + Duration::from_secs(10);
         assert!(throttle.try_admit_many(later, 3));
         assert!(!throttle.try_admit_many(later, 2));
@@ -180,7 +180,7 @@ mod tests {
         let mut throttle = Throttle::new(POLICY, start);
         throttle.charge(start, 6);
         assert!(!throttle.try_admit(start));
-        // Dette de 6 trames, rafale de 4 : la suivante passe à 300 ms.
+        // Debt of 6 frames, burst of 4: the next one passes at 300 ms.
         assert!(!throttle.try_admit(start + Duration::from_millis(250)));
         assert!(throttle.try_admit(start + Duration::from_millis(300)));
     }

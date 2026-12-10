@@ -1,4 +1,4 @@
-//! Texte en clair d'un changement, pour le plan (F88) : « supprime #général
+//! Plain-language text of a change, for the plan (F88): « supprime #général
 //! et ses 340 messages ».
 
 use disvoice_protocol::{
@@ -11,8 +11,8 @@ use super::diff::{Change, Parent};
 use super::document::{BanEntry, ChannelSettings, ConfigDocument};
 use super::plan::MessageCounts;
 
-/// Phrase qui décrit le changement ; `target` donne le nom des catégories
-/// de destination, `counts` le nombre de messages perdus.
+/// Sentence describing the change; `target` gives the name of the destination
+/// categories, `counts` the number of messages lost.
 pub(crate) fn describe(
     change: &Change,
     target: &ConfigDocument,
@@ -111,7 +111,7 @@ fn deletion_text(name: &ChannelName, messages: u64) -> String {
     }
 }
 
-/// Clé abrégée : quatre premiers et quatre derniers caractères.
+/// Abbreviated key: first four and last four characters.
 fn short_key(key: &PublicKey) -> String {
     let hex = key.to_hex();
     let start = hex.get(..4).unwrap_or_default();
@@ -142,7 +142,7 @@ fn place(parent: Parent, target: &ConfigDocument) -> String {
     )
 }
 
-/// Ce qui change dans les réglages d'un canal.
+/// What changes in the settings of a channel.
 fn settings_delta(from: &ChannelSettings, to: &ChannelSettings) -> Vec<String> {
     let mut parts = kind_delta(from.kind, to.kind);
     if from.history != to.history {
@@ -166,7 +166,7 @@ fn settings_delta(from: &ChannelSettings, to: &ChannelSettings) -> Vec<String> {
     parts
 }
 
-/// Ce qui change dans la nature d'un canal : débit et droit de partager.
+/// What changes in the kind of a channel: bitrate and right to share.
 fn kind_delta(from: ChannelKind, to: ChannelKind) -> Vec<String> {
     match (from, to) {
         (ChannelKind::Text, ChannelKind::Text) => Vec::new(),
@@ -196,7 +196,7 @@ fn kind_delta(from: ChannelKind, to: ChannelKind) -> Vec<String> {
     }
 }
 
-/// Droit de partager, en clair (F119).
+/// Sharing right, in plain language (F119).
 fn share_text(share: SharePolicy) -> &'static str {
     match share {
         SharePolicy::Everyone => "partage d'écran ouvert à tous",
@@ -210,8 +210,8 @@ mod tests {
     use super::*;
     use disvoice_protocol::Bitrate;
 
-    /// F119 : le texte du plan dit le droit de partager d'un canal qui
-    /// devient vocal, ou dont le droit change.
+    /// F119: the plan text states the sharing right of a channel that
+    /// becomes voice, or whose right changes.
     #[test]
     fn share_right_is_spelled_out() {
         let voice = |share| ChannelKind::Voice {

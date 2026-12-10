@@ -1,6 +1,6 @@
-//! Rendu d'un document en fichier TOML neuf, entièrement commenté pour
-//! qu'un LLM le comprenne sans autre doc (F51 étendue), et forme canonique
-//! sans commentaires pour la révision.
+//! Rendering of a document into a new TOML file, fully commented so
+//! that an LLM understands it without other docs (F51 extended), and canonical form
+//! without comments for the revision.
 
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table};
 
@@ -15,12 +15,12 @@ pub(crate) use blocks::{
 mod blocks;
 pub(crate) mod comments;
 
-/// Fichier neuf, entièrement commenté.
+/// New file, fully commented.
 pub(crate) fn render(document: &ConfigDocument) -> String {
     build(document, Style::Commented).to_string()
 }
 
-/// Forme canonique : même contenu, sans commentaires.
+/// Canonical form: same content, without comments.
 pub(crate) fn canonical(document: &ConfigDocument) -> String {
     build(document, Style::Bare).to_string()
 }
@@ -52,7 +52,7 @@ fn build(document: &ConfigDocument, style: Style) -> DocumentMut {
     toml
 }
 
-/// Champs de la racine : version, réglages, admins.
+/// Root fields: version, settings, admins.
 fn root_fields(root: &mut Table, document: &ConfigDocument, style: Style) {
     let settings = document.settings();
     let version = toml_edit::Value::from(SUPPORTED_VERSION);
@@ -87,7 +87,7 @@ fn root_fields(root: &mut Table, document: &ConfigDocument, style: Style) {
     set_field(root, word::ADMINS, admins, comments::ADMINS, style);
 }
 
-/// Ajoute des blocs `[[key]]`, s'il y en a.
+/// Adds `[[key]]` blocks, if there are any.
 fn insert_tables(table: &mut Table, key: &str, tables: impl Iterator<Item = Table>) {
     let array: ArrayOfTables = tables.collect();
     if !array.is_empty() {
@@ -95,9 +95,9 @@ fn insert_tables(table: &mut Table, key: &str, tables: impl Iterator<Item = Tabl
     }
 }
 
-/// Numérote les tables dans l'ordre du document : `toml_edit` les écrit
-/// dans l'ordre de ces numéros, et une table déplacée garderait sinon sa
-/// place d'origine.
+/// Numbers the tables in document order: `toml_edit` writes them
+/// in the order of these numbers, and a moved table would otherwise keep its
+/// original place.
 pub(crate) fn renumber(document: &mut DocumentMut) {
     let mut next = 1;
     number_tables(document.as_table_mut(), &mut next);
@@ -123,7 +123,7 @@ fn number_one(table: &mut Table, next: &mut isize) {
     number_tables(table, next);
 }
 
-/// Valeur TOML d'un entier positif (identifiant).
+/// TOML value of a positive integer (identifier).
 pub(crate) fn integer(value: u64) -> toml_edit::Value {
     toml_edit::Value::from(i64::try_from(value).unwrap_or(i64::MAX))
 }

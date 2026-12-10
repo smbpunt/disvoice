@@ -1,6 +1,6 @@
-//! Mise en forme par canal (F199), contre un vrai serveur : réglée par un
-//! admin, refusée à un membre, annoncée par `layout_changed`, suivie entre
-//! le fichier miroir et les clients, et décrite par le plan.
+//! Formatting per channel (F199), against a real server: set by an
+//! admin, refused to a member, announced by `layout_changed`, followed between
+//! the mirror file and the clients, and described by the plan.
 
 mod common;
 mod config_common;
@@ -31,8 +31,8 @@ fn formatting_of(channels: &[ChannelInfo], id: ChannelId) -> Option<ChannelForma
         .map(|channel| channel.formatting)
 }
 
-/// Un admin désactive la mise en forme : tous reçoivent `layout_changed` ;
-/// un membre est refusé et rien ne change.
+/// An admin disables formatting: everyone receives `layout_changed`;
+/// a member is refused and nothing changes.
 #[tokio::test]
 async fn an_admin_sets_formatting_and_a_member_is_refused() {
     let mut setup = setup().await;
@@ -62,13 +62,13 @@ async fn an_admin_sets_formatting_and_a_member_is_refused() {
         "{}",
         config.toml.as_str()
     );
-    // Un canal inconnu : `not_found`, comme les autres réglages.
+    // An unknown channel: `not_found`, like the other settings.
     let unknown = ChannelId::new(99).unwrap();
     let (missing, _) = ask(&mut setup.chief, set(unknown, ChannelFormatting::Enabled)).await;
     assert_eq!(missing, Err(ErrorCode::NotFound));
 }
 
-/// Le plan décrit le changement de mise en forme, sans rien appliquer.
+/// The plan describes the formatting change, without applying anything.
 #[tokio::test]
 async fn the_plan_describes_a_formatting_change() {
     let mut setup = setup().await;
@@ -94,8 +94,8 @@ async fn the_plan_describes_a_formatting_change() {
     );
 }
 
-/// Réglée par un client, la mise en forme est écrite dans le fichier ;
-/// réglée dans le fichier, elle est appliquée à chaud.
+/// Set by a client, formatting is written into the file;
+/// set in the file, it is applied live.
 #[tokio::test]
 async fn formatting_follows_between_the_file_and_the_clients() {
     let (paths, admin) = (Paths::new(), Client::new());
@@ -108,7 +108,7 @@ async fn formatting_follows_between_the_file_and_the_clients() {
         .connect(server.local_addr(), "chef", None)
         .await
         .unwrap();
-    // Un canal dont la ligne n'est pas écrite garde sa valeur par défaut.
+    // A channel whose line is not written keeps its default value.
     paths.file_until(|text| text.contains("id = 1")).await;
     let welcome = &chief.welcome().server.channels;
     let general = ChannelId::new(1).unwrap();
@@ -131,7 +131,7 @@ async fn formatting_follows_between_the_file_and_the_clients() {
     server.shutdown().await;
 }
 
-/// Une valeur inconnue est refusée par le plan, qui nomme le champ.
+/// An unknown value is refused by the plan, which names the field.
 #[tokio::test]
 async fn an_unknown_formatting_word_is_refused() {
     let mut setup = setup().await;
@@ -146,13 +146,13 @@ async fn an_unknown_formatting_word_is_refused() {
         ErrorCode::InvalidConfig { message, .. } => {
             assert!(message.contains("formatting"), "{message}");
         }
-        other => panic!("invalid_config attendu, reçu {other:?}"),
+        other => panic!("invalid_config expected, got {other:?}"),
     }
 }
 
-/// Un canal créé depuis un client, texte ou vocal, naît avec la mise en
-/// forme activée (F199) ; le réglage vaut aussi pour le chat d'un canal
-/// vocal, et chacun le reçoit par `layout_changed`.
+/// A channel created from a client, text or voice, is born with
+/// formatting enabled (F199); the setting also applies to the chat of a
+/// voice channel, and everyone receives it through `layout_changed`.
 #[tokio::test]
 async fn new_text_and_voice_channels_start_enabled_and_voice_switches_too() {
     let mut setup = setup().await;

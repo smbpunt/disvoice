@@ -1,4 +1,4 @@
-//! Outils communs aux tests des canaux, du chat et de la modération.
+//! Tools shared by the channel, chat and moderation tests.
 
 #![allow(dead_code)]
 
@@ -7,17 +7,17 @@ use std::time::Duration;
 use disvoice_client_core::{Connection, ConnectionError};
 use disvoice_protocol::{ErrorCode, ServerMessage};
 
-/// Délai maximal d'attente d'un événement.
+/// Maximum wait time for an event.
 pub const EVENT_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Attend le prochain message qui vérifie `wanted`, en ignorant les autres.
+/// Waits for the next message that satisfies `wanted`, ignoring the others.
 pub async fn wait_for<F>(connection: &mut Connection, wanted: F) -> ServerMessage
 where
     F: Fn(&ServerMessage) -> bool,
 {
     let waiting = async {
         loop {
-            let message = connection.next_message().await.expect("message du serveur");
+            let message = connection.next_message().await.expect("server message");
             if wanted(&message) {
                 return message;
             }
@@ -25,13 +25,13 @@ where
     };
     tokio::time::timeout(EVENT_TIMEOUT, waiting)
         .await
-        .expect("événement attendu dans le délai")
+        .expect("event expected within the delay")
 }
 
-/// Code d'erreur d'une requête refusée.
+/// Error code of a refused request.
 pub fn rejection<T: std::fmt::Debug>(result: Result<T, ConnectionError>) -> ErrorCode {
     match result {
         Err(ConnectionError::Rejected(code)) => code,
-        other => panic!("refus attendu, reçu {other:?}"),
+        other => panic!("refusal expected, got {other:?}"),
     }
 }

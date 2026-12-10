@@ -1,4 +1,4 @@
-//! Lecture typée des champs d'une table TOML, chaque erreur située.
+//! Typed reading of the fields of a TOML table, each error located.
 
 use std::net::IpAddr;
 
@@ -12,25 +12,25 @@ use super::super::PublicAudioAddress;
 use super::super::vocabulary as word;
 use super::{Location, ParseError, Problem};
 
-/// Valeur qui se lit depuis un élément TOML.
+/// Value that is read from a TOML element.
 pub(super) trait FromItem: Sized {
-    /// Convertit l'élément, ou explique pourquoi c'est impossible.
+    /// Converts the element, or explains why it is impossible.
     fn from_item(item: &Item) -> Result<Self, String>;
 }
 
-/// Conversion d'un élément vers un type qui sait se lire.
+/// Conversion of an element to a type that knows how to read itself.
 pub(super) fn convert<T: FromItem>(item: &Item) -> Result<T, String> {
     T::from_item(item)
 }
 
-/// Champs d'une table, dont les noms admis sont vérifiés à la création.
+/// Fields of a table, whose allowed names are checked at creation.
 pub(super) struct Fields<'a> {
     text: &'a str,
     table: &'a Table,
 }
 
 impl<'a> Fields<'a> {
-    /// Refuse tout champ hors de `allowed`.
+    /// Refuses any field outside `allowed`.
     pub(super) fn new(
         text: &'a str,
         table: &'a Table,
@@ -47,12 +47,12 @@ impl<'a> Fields<'a> {
         Ok(Self { text, table })
     }
 
-    /// Texte complet du fichier.
+    /// Full text of the file.
     pub(super) fn text(&self) -> &'a str {
         self.text
     }
 
-    /// Champ obligatoire.
+    /// Required field.
     pub(super) fn required<T>(
         &self,
         key: &'static str,
@@ -62,7 +62,7 @@ impl<'a> Fields<'a> {
             .ok_or_else(|| self.error_here(Problem::MissingField(key)))
     }
 
-    /// Champ facultatif.
+    /// Optional field.
     pub(super) fn optional<T>(
         &self,
         key: &'static str,
@@ -77,7 +77,7 @@ impl<'a> Fields<'a> {
         })
     }
 
-    /// Sous-table obligatoire (`[network]`).
+    /// Required sub-table (`[network]`).
     pub(super) fn required_table(&self, key: &'static str) -> Result<&'a Table, ParseError> {
         match self.table.get(key) {
             None => Err(self.error_here(Problem::MissingField(key))),
@@ -91,7 +91,7 @@ impl<'a> Fields<'a> {
         }
     }
 
-    /// Blocs `[[key]]`, lus un par un ; absent ou `[]` : aucun.
+    /// `[[key]]` blocks, read one by one; absent or `[]`: none.
     pub(super) fn tables<T>(
         &self,
         key: &'static str,
@@ -119,7 +119,7 @@ impl<'a> Fields<'a> {
             .collect()
     }
 
-    /// Valeur refusée d'un champ présent.
+    /// Refused value of a present field.
     pub(super) fn invalid(&self, key: &'static str, reason: &str) -> ParseError {
         let span = self.table.get(key).and_then(Item::span);
         ParseError {
@@ -131,7 +131,7 @@ impl<'a> Fields<'a> {
         }
     }
 
-    /// Erreur située sur l'en-tête de la table.
+    /// Error located on the header of the table.
     fn error_here(&self, problem: Problem) -> ParseError {
         ParseError {
             location: Location::of_span(self.text, self.table.span()),
@@ -228,7 +228,7 @@ impl FromItem for PublicAudioAddress {
     }
 }
 
-/// Mot du vocabulaire du fichier, ou la liste des mots admis.
+/// Word of the file vocabulary, or the list of allowed words.
 fn word_of<T>(item: &Item, from: fn(&str) -> Option<T>, expected: &str) -> Result<T, String> {
     from(text(item)?).ok_or_else(|| format!("{expected} attendu"))
 }

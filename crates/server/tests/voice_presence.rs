@@ -1,7 +1,7 @@
-//! Présence vocale (F12), « qui parle » (F25) et refus des requêtes
-//! vocales hors d'un canal vocal, limite des candidats ICE, sur un vrai
-//! serveur. Le débit (F26) est
-//! vérifié de bout en bout dans `voice_admin.rs`.
+//! Voice presence (F12), "who speaks" (F25) and refusal of voice
+//! requests outside a voice channel, ICE candidate limit, on a real
+//! server. The bitrate (F26) is
+//! verified end to end in `voice_admin.rs`.
 
 mod common;
 mod voice_common;
@@ -46,7 +46,7 @@ async fn presence_is_visible_without_joining_and_departures_are_broadcast() {
         .unwrap();
     assert_eq!(watcher.expect(voice_event).await, joined(alice_id, lobby));
 
-    // Un client arrivé ensuite voit la présence dans `welcome`.
+    // A client arriving afterwards sees the presence in `welcome`.
     let late = Member::connect(&server, "carole").await;
     assert_eq!(
         late.connection.welcome().server.voice_states,
@@ -58,7 +58,7 @@ async fn presence_is_visible_without_joining_and_departures_are_broadcast() {
         }]
     );
 
-    // Rejoindre un autre canal quitte le précédent.
+    // Joining another channel leaves the previous one.
     alice
         .request(ClientMessage::JoinVoice {
             channel_id: other,
@@ -78,7 +78,7 @@ async fn presence_is_visible_without_joining_and_departures_are_broadcast() {
         left(alice_id, other, VoiceLeaveReason::Left)
     );
 
-    // La déconnexion fait sortir du canal.
+    // Disconnecting makes them leave the channel.
     let mut bob = Member::connect(&server, "bob").await;
     let bob_id = bob.user_id;
     bob.request(ClientMessage::JoinVoice {
@@ -136,7 +136,7 @@ async fn webrtc_signaling_outside_voice_is_refused() {
     for request in requests {
         assert_eq!(alice.request(request).await, Err(ErrorCode::InvalidState));
     }
-    // Dans le canal, une réponse sans offre du serveur reste refusée.
+    // In the channel, an answer without a server offer stays refused.
     alice
         .request(ClientMessage::JoinVoice {
             channel_id: server.lobby,
@@ -182,8 +182,8 @@ async fn speaking_changes_are_broadcast() {
     }
 }
 
-/// Un client en vocal envoie au plus 16 candidats ICE par session ; une
-/// ligne illisible est refusée sans compter.
+/// A client in voice sends at most 16 ICE candidates per session; an
+/// unreadable line is refused without counting.
 #[tokio::test]
 async fn ice_candidates_are_validated_and_bounded() {
     let server = start().await;

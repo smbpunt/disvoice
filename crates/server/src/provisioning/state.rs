@@ -1,5 +1,5 @@
-//! L'état de la base vu comme un document de configuration (F87) : la même
-//! description que le fichier, pour planifier et pour la révision.
+//! The database state seen as a configuration document (F87): the same
+//! description as the file, to plan and for the revision.
 
 use std::collections::HashMap;
 
@@ -13,19 +13,19 @@ use crate::moderation::{AdminKeys, BanList};
 use crate::server_info::{Layout, LayoutStore, SettingsStore};
 use crate::storage::StoreError;
 
-/// Lecture de tout l'état configurable, et du nombre de messages de chaque
-/// canal pour le texte du plan (« supprime #général et ses 340 messages »).
-/// Admins et bannissements sont rendus dans un ordre stable : la révision en
-/// dépend.
+/// Reading of the whole configurable state, and of the number of messages of each
+/// channel for the plan text (« supprime #général et ses 340 messages »).
+/// Admins and bans are rendered in a stable order: the revision
+/// depends on it.
 pub(crate) trait ConfigStateStore:
     SettingsStore + LayoutStore + AdminKeys + BanList
 {
-    /// Nombre de messages de chaque canal qui en a au moins un.
+    /// Number of messages of each channel that has at least one.
     fn message_counts(&self) -> Result<Vec<(ChannelId, u64)>, StoreError>;
 }
 
-/// Document qui décrit l'état de la base ; `network` est celui que le
-/// serveur utilise (le protocole ne le change pas).
+/// Document describing the database state; `network` is the one the
+/// server uses (the protocol does not change it).
 pub(crate) fn read_state<S: ConfigStateStore>(
     store: &S,
     network: &NetworkConfig,
@@ -56,8 +56,8 @@ pub(crate) fn read_state<S: ConfigStateStore>(
     ConfigDocument::new(parts).map_err(|error| StoreError::Corrupt(error.to_string()))
 }
 
-/// Canaux hors catégorie, puis catégories et leurs canaux, dans l'ordre
-/// d'affichage de la disposition.
+/// Channels outside any category, then categories and their channels, in the
+/// display order of the layout.
 fn layout_entries(layout: &Layout) -> (Vec<ChannelEntry>, Vec<CategoryEntry>) {
     let channels_of = |category| {
         layout
@@ -92,12 +92,12 @@ fn channel_entry(channel: &ChannelInfo) -> ChannelEntry {
     }
 }
 
-/// Nombre de messages par canal, lu une fois en base.
+/// Number of messages per channel, read once from the database.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct ChannelCounts(HashMap<ChannelId, u64>);
 
 impl ChannelCounts {
-    /// Comptes de la base.
+    /// Database counts.
     pub(crate) fn read<S: ConfigStateStore>(store: &S) -> Result<Self, StoreError> {
         Ok(Self(store.message_counts()?.into_iter().collect()))
     }

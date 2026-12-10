@@ -69,7 +69,7 @@ fn roles_table() {
     }
 }
 
-/// F108 à F111, F119, F124 : refus en `forbidden`, jamais en `not_found`.
+/// F108 to F111, F119, F124: refusal as `forbidden`, never as `not_found`.
 #[test]
 fn voice_and_share_refusals_are_forbidden() {
     for action in [
@@ -83,8 +83,8 @@ fn voice_and_share_refusals_are_forbidden() {
     }
 }
 
-/// F110 : un membre déplacé dans un canal réservé voit ce canal et son
-/// vocal, pas son chat ; un admin n'est jamais invité.
+/// F110: a member moved into a reserved channel sees this channel and its
+/// voice, not its chat; an admin is never invited.
 #[test]
 fn guest_sees_the_voice_of_a_reserved_channel_but_not_its_chat() {
     let reserved = ChannelId::new(2).unwrap();
@@ -131,8 +131,8 @@ fn hidden_channel_is_not_found_other_refusals_are_forbidden() {
     }
 }
 
-/// F210, F217 : retirer un emoji pour tous et épingler sont refusés à un
-/// membre par `forbidden`.
+/// F210, F217: removing an emoji for everyone and pinning are refused to a
+/// member with `forbidden`.
 #[test]
 fn clearing_reactions_and_pinning_are_forbidden_to_members() {
     for action in [Action::ClearReaction, Action::Pin] {
@@ -192,7 +192,7 @@ fn reserved_messages_reach_admins_only() {
         full_reserved,
         id(5)
     ));
-    // Le plancher s'applique aussi aux admins.
+    // The floor also applies to admins.
     assert!(!can_read_message(viewer(Role::Admin, 9), RESERVED, id(5)));
 }
 
@@ -232,8 +232,8 @@ fn layout_is_filtered_by_role() {
     assert_eq!(visible_layout(viewer(Role::Admin, 0), &layout), layout);
 }
 
-/// Une catégorie qui ne contient que des canaux cachés disparaît aussi ;
-/// une catégorie vide reste visible.
+/// A category that contains only hidden channels disappears too;
+/// an empty category stays visible.
 #[test]
 fn categories_of_hidden_channels_are_hidden() {
     let category = |value: u64| CategoryInfo {
@@ -276,8 +276,8 @@ fn quoted(id: u64) -> Reply {
     }
 }
 
-/// F213, F55 : le texte cité ne part que vers qui peut le lire ; un message
-/// supprimé reste `unavailable` pour tous.
+/// F213, F55: the quoted text goes only to whoever can read it; a deleted
+/// message stays `unavailable` for everyone.
 #[test]
 fn a_quote_is_shown_only_to_readers_of_the_quoted_message() {
     let full = ChannelPolicy {

@@ -1,94 +1,94 @@
-//! Opérations de modération sur le stockage, à exécuter d'un bloc dans le
-//! thread de la base. Les traits sont définis ici, côté consommateur.
+//! Moderation operations on the storage, to be run in one go on the
+//! database thread. The traits are defined here, on the consumer side.
 //!
-//! Admins et bannissements sont rangés par clé publique : on peut déclarer
-//! admin ou bannir une identité qui ne s'est jamais connectée.
+//! Admins and bans are sorted by public key: one can declare an
+//! admin or ban an identity that never connected.
 
 use disvoice_protocol::{BanExpiry, PublicKey, Role, ServerMute, Timestamp, UserId};
 
 use crate::auth::login::UserRecord;
 use crate::storage::StoreError;
 
-/// Recherche d'un utilisateur par identifiant.
+/// Lookup of a user by identifier.
 pub(crate) trait UserDirectory {
-    /// Utilisateur, connecté ou non.
+    /// User, connected or not.
     fn user_by_id(&self, id: UserId) -> Result<Option<UserRecord>, StoreError>;
 }
 
-/// Liste des clés admins.
+/// List of admin keys.
 pub(crate) trait AdminKeys {
-    /// Clés admins, triées par octets : l'ordre est stable d'une lecture à
-    /// l'autre (la révision de la configuration en dépend).
+    /// Admin keys, sorted by bytes: the order is stable from one read to
+    /// the next (the configuration revision depends on it).
     fn admin_keys(&self) -> Result<Vec<PublicKey>, StoreError>;
-    /// Ajoute une clé admin ; sans effet si elle y est déjà.
+    /// Adds an admin key; no effect if it is already there.
     fn add_admin_key(&mut self, key: &PublicKey, now: Timestamp) -> Result<(), StoreError>;
-    /// Retire une clé admin ; sans effet si elle n'y est pas.
+    /// Removes an admin key; no effect if it is not there.
     fn remove_admin_key(&mut self, key: &PublicKey) -> Result<(), StoreError>;
 }
 
-/// Bannissement à enregistrer (F41). La clé peut être celle d'une identité
-/// jamais vue : elle sera refusée à sa première connexion.
+/// Ban to store (F41). The key can be that of an identity
+/// never seen: it will be refused at its first connection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct BanRecord {
-    /// Identité bannie, connue ou non.
+    /// Banned identity, known or not.
     pub(crate) public_key: PublicKey,
-    /// Admin auteur du bannissement ; `None` s'il n'est pas connu.
+    /// Admin author of the ban; `None` if not known.
     pub(crate) banned_by: Option<UserId>,
-    /// Date du bannissement.
+    /// Date of the ban.
     pub(crate) created_at: Timestamp,
-    /// Fin du bannissement.
+    /// End of the ban.
     pub(crate) expiry: BanExpiry,
 }
 
-/// Bannissement tel que lu en base.
+/// Ban as read from the database.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct KeyBan {
-    /// Identité bannie.
+    /// Banned identity.
     pub(crate) public_key: PublicKey,
-    /// Fin du bannissement.
+    /// End of the ban.
     pub(crate) expiry: BanExpiry,
 }
 
-/// Écriture des bannissements.
+/// Writing of bans.
 pub(crate) trait BanWriter {
-    /// Enregistre un bannissement ; remplace le précédent de cette identité.
+    /// Stores a ban; replaces the previous one of this identity.
     fn record_ban(&mut self, ban: &BanRecord) -> Result<(), StoreError>;
-    /// Lève le bannissement de cette identité ; `false` s'il n'y en avait pas.
+    /// Lifts the ban of this identity; `false` if there was none.
     fn remove_ban(&mut self, key: &PublicKey) -> Result<bool, StoreError>;
 }
 
-/// Liste des bannissements.
+/// List of bans.
 pub(crate) trait BanList {
-    /// Bannissements, actifs ou expirés, triés par clé : l'ordre est stable
-    /// d'une lecture à l'autre (la révision de la configuration en dépend).
+    /// Bans, active or expired, sorted by key: the order is stable
+    /// from one read to the next (the configuration revision depends on it).
     fn bans(&self) -> Result<Vec<KeyBan>, StoreError>;
 }
 
-/// Micros coupés par un admin, conservés par clé publique (F109) : ni une
-/// reconnexion ni un redémarrage ne les lèvent. Hors du fichier miroir.
+/// Mics muted by an admin, kept by public key (F109): neither a
+/// reconnection nor a restart lifts them. Outside the mirror file.
 pub(crate) trait MuteStore {
-    /// Coupe ou rétablit le micro de cette identité ; sans effet s'il l'est
-    /// déjà.
+    /// Mutes or unmutes the mic of this identity; no effect if it already
+    /// is.
     fn set_voice_mute(
         &mut self,
         key: &PublicKey,
         state: ServerMute,
         now: Timestamp,
     ) -> Result<(), StoreError>;
-    /// Utilisateurs connus dont le micro est coupé.
+    /// Known users whose mic is muted.
     fn muted_users(&self) -> Result<Vec<UserId>, StoreError>;
 }
 
-/// Refus d'une opération de modération, ou erreur de stockage.
+/// Refusal of a moderation operation, or storage error.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum ModerationError {
-    /// Utilisateur inconnu, ou identité non bannie.
-    #[error("cible introuvable")]
+    /// Unknown user, or identity not banned.
+    #[error("target not found")]
     NotFound,
-    /// L'opération retirerait le dernier admin.
-    #[error("dernier admin")]
+    /// The operation would remove the last admin.
+    #[error("last admin")]
     LastAdmin,
-    /// Erreur de stockage.
+    /// Storage error.
     #[error(transparent)]
     Store(#[from] StoreError),
 }
@@ -97,18 +97,18 @@ fn require_user<S: UserDirectory>(store: &S, id: UserId) -> Result<UserRecord, M
     store.user_by_id(id)?.ok_or(ModerationError::NotFound)
 }
 
-/// Conditions d'un bannissement demandé par un admin.
+/// Conditions of a ban requested by an admin.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct BanTerms {
-    /// Admin auteur du bannissement.
+    /// Admin author of the ban.
     pub(crate) banned_by: UserId,
-    /// Date du bannissement.
+    /// Date of the ban.
     pub(crate) created_at: Timestamp,
-    /// Fin du bannissement.
+    /// End of the ban.
     pub(crate) expiry: BanExpiry,
 }
 
-/// Bannit l'identité d'un utilisateur connu, connecté ou non.
+/// Bans the identity of a known user, connected or not.
 pub(crate) fn ban<S>(store: &mut S, user: UserId, terms: BanTerms) -> Result<(), ModerationError>
 where
     S: UserDirectory + BanWriter,
@@ -123,7 +123,7 @@ where
     Ok(())
 }
 
-/// Lève le bannissement d'une identité ; `NotFound` si elle n'est pas bannie.
+/// Lifts the ban of an identity; `NotFound` if it is not banned.
 pub(crate) fn unban<S: BanWriter>(store: &mut S, key: &PublicKey) -> Result<(), ModerationError> {
     if store.remove_ban(key)? {
         Ok(())
@@ -132,7 +132,7 @@ pub(crate) fn unban<S: BanWriter>(store: &mut S, key: &PublicKey) -> Result<(), 
     }
 }
 
-/// Coupe ou rétablit le micro d'un utilisateur connu, connecté ou non
+/// Mutes or unmutes the mic of a known user, connected or not
 /// (F108).
 pub(crate) fn server_mute<S>(
     store: &mut S,
@@ -148,13 +148,13 @@ where
     Ok(())
 }
 
-/// Retirer `target` des admins laisserait-il le serveur sans admin ?
+/// Would removing `target` from the admins leave the server without admin?
 pub(crate) fn removes_last_admin(admins: &[PublicKey], target: &PublicKey) -> bool {
     admins.len() == 1 && admins.contains(target)
 }
 
-/// Enregistre le rôle d'un utilisateur connu : sa clé entre dans les admins
-/// ou en sort. Rétrograder le dernier admin est refusé.
+/// Stores the role of a known user: their key enters the admins
+/// or leaves them. Demoting the last admin is refused.
 pub(crate) fn set_role<S>(
     store: &mut S,
     user: UserId,

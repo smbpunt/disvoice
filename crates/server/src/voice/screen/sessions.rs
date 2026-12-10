@@ -1,7 +1,7 @@
-//! Sessions `screen` et relais de leurs trames : couche d'entrées/sorties
-//! autour des règles de `relay` (qui reçoit quoi, quand demander une image
-//! clé, plafond de débit). Toutes les méthodes sont synchrones ; la tâche
-//! de l'écran les appelle.
+//! `screen` sessions and relay of their frames: input/output layer
+//! around the rules of `relay` (who receives what, when to request a key
+//! frame, bitrate cap). All methods are synchronous; the screen
+//! task calls them.
 
 use std::collections::{HashMap, VecDeque};
 use std::net::IpAddr;
@@ -23,26 +23,26 @@ use crate::voice::demux::{Datagram, RouteChange, RouteKey};
 use crate::voice::link::Endpoint;
 use crate::voice::presence::Participant;
 
-/// Sessions `screen` et partages relayés.
+/// `screen` sessions and relayed shares.
 pub(crate) struct Sessions {
     crypto: Arc<CryptoProvider>,
     endpoint: Endpoint,
     routes: mpsc::UnboundedSender<RouteChange>,
-    /// Places dans le vocal, tenues par la tâche du vocal : utilisateur →
-    /// session WebSocket qui l'occupe.
+    /// Seats in voice, held by the voice task: user →
+    /// WebSocket session that occupies it.
     seats: HashMap<UserId, u64>,
     peers: HashMap<UserId, ScreenPeer>,
     fanout: Fanout,
-    /// Événements des sessions pas encore traités, avec leur utilisateur.
+    /// Events of the sessions not yet handled, with their user.
     events: VecDeque<(UserId, PeerEvent)>,
     scratch: Vec<PeerEvent>,
     targets: Vec<UserId>,
-    /// Sessions fermées dont la fin (DTLS `close_notify`) reste à envoyer.
+    /// Closed sessions whose end (DTLS `close_notify`) remains to be sent.
     closing: Vec<ScreenPeer>,
 }
 
 impl Sessions {
-    /// Aucune session.
+    /// No session.
     pub(crate) fn new(setup: Setup) -> Self {
         Self {
             crypto: setup.crypto,
@@ -58,7 +58,7 @@ impl Sessions {
         }
     }
 
-    /// Applique un changement décidé par la tâche du vocal.
+    /// Applies a change decided by the voice task.
     pub(crate) fn on_voice(&mut self, socket: &UdpSocket, event: VoiceEvent, now: Instant) {
         match event {
             VoiceEvent::Seated(Participant { user, serial }) => {
@@ -83,8 +83,8 @@ impl Sessions {
         self.process(socket, now);
     }
 
-    /// Offre de la session `screen` de `who` : seule la session WebSocket
-    /// assise dans le vocal, qui partage ou regarde, peut l'ouvrir.
+    /// Offer of the `screen` session of `who`: only the WebSocket session
+    /// seated in voice, which shares or watches, can open it.
     pub(crate) fn offer(
         &mut self,
         Participant { user, serial }: Participant,
@@ -121,7 +121,7 @@ impl Sessions {
         Ok(answer)
     }
 
-    /// Candidat ICE de la session `screen` de `who`.
+    /// ICE candidate of the `screen` session of `who`.
     pub(crate) fn candidate(
         &mut self,
         Participant { user, serial }: Participant,
@@ -133,12 +133,12 @@ impl Sessions {
         }
     }
 
-    /// Nouveau plafond de débit des partages (F125).
+    /// New bitrate cap of the shares (F125).
     pub(crate) fn set_cap(&mut self, cap: VideoBitrate, now: Instant) {
         self.fanout.set_cap(cap, now);
     }
 
-    /// Datagramme routé vers la session `screen` d'un utilisateur.
+    /// Datagram routed to the `screen` session of a user.
     pub(crate) fn receive(&mut self, socket: &UdpSocket, datagram: &Datagram) {
         let Some(peer) = self.peers.get_mut(&datagram.user) else {
             return;
@@ -154,8 +154,8 @@ impl Sessions {
         self.process(socket, datagram.at);
     }
 
-    /// Fait avancer le temps des sessions arrivées à échéance ; ferme les
-    /// sessions mortes (ICE perdu).
+    /// Advances the time of the sessions whose deadline has arrived; closes
+    /// dead sessions (ICE lost).
     pub(crate) fn tick(&mut self, socket: &UdpSocket, now: Instant) {
         let due: Vec<UserId> = self
             .peers
@@ -182,8 +182,8 @@ impl Sessions {
         }
     }
 
-    /// Envoie ce que les sessions modifiées par une commande ont à envoyer
-    /// (fins de session comprises), et recalcule leurs échéances.
+    /// Sends what the sessions modified by a command have to send
+    /// (session ends included), and recomputes their deadlines.
     pub(crate) fn flush(&mut self, socket: &UdpSocket) {
         for mut peer in self.closing.drain(..) {
             peer.poll(socket, &mut self.scratch);
@@ -196,9 +196,9 @@ impl Sessions {
         self.process(socket, Instant::now());
     }
 
-    /// Envoie les demandes d'image clé dues aux partageurs ; abandonne
-    /// celles qu'un partageur ne peut pas recevoir (session absente,
-    /// perdue ou pas établie), pour qu'aucune ne reste due sans effet.
+    /// Sends the key frame requests due to the sharers; abandons
+    /// those that a sharer cannot receive (absent, lost
+    /// or not established session), so that none stays due without effect.
     pub(crate) fn request_keyframes(&mut self, socket: &UdpSocket, now: Instant) {
         let mut due = std::mem::take(&mut self.targets);
         self.fanout.due_keyframe_requests(now, &mut due);
@@ -218,8 +218,8 @@ impl Sessions {
         self.process(socket, now);
     }
 
-    /// Prochaine échéance : sessions et demandes d'image clé retenues
-    /// (celles-ci seulement après `now`).
+    /// Next deadline: sessions and key frame requests held
+    /// (the latter only after `now`).
     pub(crate) fn next_deadline(&self, now: Instant) -> Option<Instant> {
         let sessions = self.peers.values().map(ScreenPeer::deadline).min();
         match (sessions, self.fanout.next_deadline(now)) {
@@ -229,11 +229,11 @@ impl Sessions {
     }
 
     fn route(&self, change: RouteChange) {
-        // Boucle arrêtée : le serveur s'arrête, plus rien à router.
+        // Loop stopped: the server is stopping, nothing left to route.
         let _ = self.routes.send(change);
     }
 
-    /// Ferme la session `screen` de `user` ; sa fin part au prochain envoi.
+    /// Closes the `screen` session of `user`; its end goes out at the next send.
     fn close(&mut self, user: UserId) {
         if let Some(mut peer) = self.peers.remove(&user) {
             peer.close();
@@ -251,8 +251,8 @@ impl Sessions {
             .extend(self.scratch.drain(..).map(|event| (user, event)));
     }
 
-    /// Traite les événements des sessions, y compris ceux que leur
-    /// traitement provoque (un spectateur qui partage aussi).
+    /// Handles the events of the sessions, including those that their
+    /// handling causes (a viewer who also shares).
     fn process(&mut self, socket: &UdpSocket, now: Instant) {
         while let Some((user, event)) = self.events.pop_front() {
             match event {
@@ -265,8 +265,8 @@ impl Sessions {
         }
     }
 
-    /// Relaie une image de `sharer` à ses spectateurs prêts, sous le
-    /// plafond de débit.
+    /// Relays a frame of `sharer` to their ready viewers, under the
+    /// bitrate cap.
     fn relay_video(&mut self, socket: &UdpSocket, sharer: UserId, frame: &MediaData, now: Instant) {
         let info = FrameInfo {
             bytes: frame.data.len(),
@@ -291,7 +291,7 @@ impl Sessions {
         self.targets = targets;
     }
 
-    /// Relaie le son de `sharer` aux spectateurs qui ont déjà son image.
+    /// Relays the sound of `sharer` to the viewers who already have their frame.
     fn relay_audio(&mut self, socket: &UdpSocket, sharer: UserId, frame: &MediaData, now: Instant) {
         let mut targets = std::mem::take(&mut self.targets);
         let peers = &self.peers;
@@ -312,7 +312,7 @@ impl Sessions {
     }
 }
 
-/// Clé de routage de la session `screen` de `user`.
+/// Routing key of the `screen` session of `user`.
 fn screen_key(user: UserId) -> RouteKey {
     RouteKey {
         user,

@@ -1,4 +1,4 @@
-//! Écriture de la disposition en mémoire.
+//! Writing of the layout in memory.
 
 use disvoice_protocol::{
     CategoryId, CategoryInfo, CategoryName, ChannelId, ChannelInfo, Id, Position,
@@ -8,14 +8,14 @@ use super::MemoryStore;
 use crate::layout::{CategoryWriter, ChannelDraft, ChannelWriter};
 use crate::storage::StoreError;
 
-/// Identifiant suivant le plus grand déjà attribué (jamais réutilisé).
+/// Identifier following the largest already assigned (never reused).
 fn next_id<M>(existing: impl Iterator<Item = Id<M>>) -> Result<Id<M>, StoreError> {
     let max = existing.map(Id::get).max().unwrap_or(0);
     Id::new(max + 1).map_err(|error| StoreError::Corrupt(error.to_string()))
 }
 
 impl MemoryStore {
-    /// Remet catégories et canaux dans l'ordre d'affichage, comme SQLite.
+    /// Puts categories and channels back in display order, like SQLite.
     fn sort_layout(&mut self) {
         self.layout
             .categories

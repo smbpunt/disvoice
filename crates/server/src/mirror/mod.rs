@@ -1,11 +1,11 @@
-//! Fichier de configuration miroir, surveillé (F52, F78 à F84) : le fichier
-//! suit l'état et l'état suit le fichier, à chaud.
+//! Mirror configuration file, watched (F52, F78 to F84): the file
+//! follows the state and the state follows the file, live.
 //!
-//! Les décisions sont pures (`startup`, `sync`) ; la surveillance (`watch`)
-//! et les écritures (`write`) sont de fines couches d'entrées/sorties ;
-//! l'analyse, la différence, le plan et l'application restent dans
-//! `config` et `provisioning`. `boot` prépare le démarrage, `run` est la
-//! boucle qui tourne ensuite.
+//! The decisions are pure (`startup`, `sync`); the watching (`watch`)
+//! and the writes (`write`) are thin input/output layers;
+//! parsing, difference, plan and application stay in
+//! `config` and `provisioning`. `boot` prepares the startup, `run` is the
+//! loop that runs afterwards.
 
 mod boot;
 mod run;
@@ -32,29 +32,29 @@ use crate::storage::{Database, StoreError};
 use sync::{FileChange, RewriteError, Synced, rewrite};
 use write::{SYNCED_FILE, blocking, replace_if, write_atomic};
 
-/// Lien des sessions vers le miroir : « un client a changé la
-/// configuration, réécrire le fichier ».
+/// Link from the sessions to the mirror: "a client changed the
+/// configuration, rewrite the file".
 #[derive(Debug, Clone)]
 pub(crate) enum MirrorLink {
-    /// Pas de fichier miroir (configuration fixée par le code).
+    /// No mirror file (configuration fixed by the code).
     Off,
-    /// Signal vers la boucle du miroir ; les signaux en attente se
-    /// confondent.
+    /// Signal to the mirror loop; pending signals
+    /// merge.
     On(mpsc::Sender<()>),
 }
 
 impl MirrorLink {
-    /// Lien et réception des signaux.
+    /// Link and reception of the signals.
     pub(crate) fn channel() -> (Self, mpsc::Receiver<()>) {
         let (sender, receiver) = mpsc::channel(1);
         (Self::On(sender), receiver)
     }
 
-    /// Signale un changement de la configuration en base.
+    /// Signals a change of the configuration in the database.
     pub(crate) fn notify(&self) {
         match self {
             MirrorLink::Off => {}
-            // Plein : un signal attend déjà. Fermé : le serveur s'arrête.
+            // Full: a signal is already waiting. Closed: the server is stopping.
             MirrorLink::On(sender) => {
                 let _ = sender.try_send(());
             }
@@ -62,19 +62,19 @@ impl MirrorLink {
     }
 }
 
-/// Emplacements du miroir.
+/// Mirror locations.
 #[derive(Debug, Clone)]
 pub(crate) struct MirrorPaths {
-    /// Fichier de configuration surveillé.
+    /// Watched configuration file.
     pub(crate) file: PathBuf,
-    /// Dernière version synchronisée, dans le dossier de données.
+    /// Last synchronized version, in the data folder.
     synced: PathBuf,
-    /// Sauvegardes de la base avant suppression (F84).
+    /// Backups of the database before deletion (F84).
     backups: PathBuf,
 }
 
 impl MirrorPaths {
-    /// Fichier `file`, données dans `data_dir`.
+    /// File `file`, data in `data_dir`.
     pub(crate) fn new(file: PathBuf, data_dir: &Path) -> Self {
         Self {
             file,
@@ -84,19 +84,19 @@ impl MirrorPaths {
     }
 }
 
-/// Échec d'une synchronisation ; le fichier n'est pas écrasé.
+/// Failure of a synchronization; the file is not overwritten.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum MirrorError {
-    /// Changements refusés ou application échouée.
+    /// Changes refused or application failed.
     #[error(transparent)]
     Provisioning(#[from] ProvisioningError),
-    /// Retouche du fichier impossible.
+    /// Patching of the file impossible.
     #[error(transparent)]
     Rewrite(#[from] RewriteError),
-    /// Lecture ou écriture d'un fichier.
-    #[error("entrée/sortie : {0}")]
+    /// Reading or writing of a file.
+    #[error("I/O: {0}")]
     Io(#[from] std::io::Error),
-    /// Base indisponible.
+    /// Database unavailable.
     #[error(transparent)]
     Store(#[from] StoreError),
 }
@@ -107,23 +107,23 @@ impl From<MirrorError> for crate::server::StartError {
     }
 }
 
-/// Fichier appliqué puis réécrit.
+/// File applied then rewritten.
 #[derive(Debug)]
 struct Applied {
-    /// Nouvelle version synchronisée.
+    /// New synchronized version.
     synced: Synced,
-    /// Texte écrit dans le fichier, s'il a été réécrit.
+    /// Text written to the file, if it was rewritten.
     written: Option<String>,
-    /// Texte du plan et effets à annoncer.
+    /// Plan text and effects to announce.
     outcome: FileApplied,
-    /// Numéro de la disposition écrite.
+    /// Number of the layout written.
     revision: LayoutRevision,
 }
 
-/// Applique les changements du fichier à l'état courant (sauvegarde avant
-/// toute suppression), puis le réécrit pour qu'il décrive l'état :
-/// identifiants des créations, changements des clients. Avec `seed`, la
-/// base vide est d'abord initialisée, dans la même transaction.
+/// Applies the changes of the file to the current state (backup before
+/// any deletion), then rewrites it so that it describes the state:
+/// identifiers of the creations, changes of the clients. With `seed`, the
+/// empty database is first initialized, in the same transaction.
 async fn apply_file(
     database: &Database,
     paths: &MirrorPaths,
@@ -145,9 +145,9 @@ async fn apply_file(
             Ok::<_, ProvisioningError>((outcome, revision, read_state(store, &network)?))
         })
         .await??;
-    // Une édition arrivée entre-temps n'est pas écrasée : la version
-    // synchronisée reste alors le fichier appliqué, pour que l'édition
-    // suivante ne défasse ni les créations ni les changements des clients.
+    // An edit that arrived in the meantime is not overwritten: the synchronized
+    // version then stays the applied file, so that the next
+    // edit undoes neither the creations nor the changes of the clients.
     let (synced, written) = match rewrite(&change.file, &state)? {
         Some(rewritten) => match replace(paths, &change.file.text, &rewritten.text).await? {
             Some(text) => (rewritten, Some(text)),
@@ -164,9 +164,9 @@ async fn apply_file(
     })
 }
 
-/// Réécrit le fichier depuis l'état, s'il ne le décrit plus (F80) ; rend la
-/// nouvelle version synchronisée si le fichier a été écrit. Une édition en
-/// cours n'est pas écrasée : elle sera appliquée, puis réécrite à son tour.
+/// Rewrites the file from the state, if it no longer describes it (F80); returns the
+/// new synchronized version if the file was written. An edit in
+/// progress is not overwritten: it will be applied, then rewritten in its turn.
 async fn rewrite_from_base(
     database: &Database,
     paths: &MirrorPaths,
@@ -186,7 +186,7 @@ async fn rewrite_from_base(
     Ok(Some(rewritten))
 }
 
-/// Écrit un fichier neuf, entièrement commenté, depuis l'état.
+/// Writes a new file, fully commented, from the state.
 async fn render_from_base(
     database: &Database,
     paths: &MirrorPaths,
@@ -203,7 +203,7 @@ async fn render_from_base(
     Ok(synced)
 }
 
-/// Applique des changements sans réécrire le fichier.
+/// Applies changes without rewriting the file.
 async fn apply_only(
     database: &Database,
     paths: &MirrorPaths,
@@ -218,7 +218,7 @@ async fn apply_only(
         .await??)
 }
 
-/// État de la base, avec le réseau du fichier.
+/// State of the database, with the network of the file.
 async fn state(
     database: &Database,
     network: &NetworkConfig,
@@ -229,8 +229,8 @@ async fn state(
         .await??)
 }
 
-/// Remplace le fichier s'il contient encore `expected` ; rend le texte
-/// écrit.
+/// Replaces the file if it still contains `expected`; returns the text
+/// written.
 async fn replace(
     paths: &MirrorPaths,
     expected: &str,
@@ -244,7 +244,7 @@ async fn replace(
     .await?)
 }
 
-/// Garde la dernière version synchronisée dans le dossier de données.
+/// Keeps the last synchronized version in the data folder.
 async fn save_synced(paths: &MirrorPaths, text: &str) -> Result<(), MirrorError> {
     let (path, text) = (paths.synced.clone(), text.to_owned());
     Ok(blocking(move || write_atomic(&path, &text)).await?)

@@ -1,5 +1,5 @@
-//! Rôles d'admin : jeton du premier démarrage (F42), admins du fichier de
-//! configuration (F50). Les droits de chaque action : `roles.rs`.
+//! Admin roles: first-start token (F42), admins of the
+//! configuration file (F50). The rights of each action: `roles.rs`.
 
 mod common;
 
@@ -7,15 +7,15 @@ use common::{Client, config, config_with_admin, start_server};
 use disvoice_client_core::ConnectionError;
 use disvoice_protocol::{ErrorCode, Role, ServerMessage};
 
-/// F42 : le premier qui saisit le jeton devient admin, le jeton est ensuite
-/// invalidé, et le rôle persiste.
+/// F42: the first to enter the token becomes admin, the token is then
+/// invalidated, and the role persists.
 #[tokio::test]
 async fn first_redeemer_of_admin_token_becomes_admin() {
     let data = tempfile::tempdir().unwrap();
     let server = start_server(config(""), data.path()).await;
     let token = server
         .admin_token()
-        .expect("jeton affiché au premier démarrage");
+        .expect("token displayed at first start");
     let alice = Client::new();
     let bob = Client::new();
     let mut alice_connection = alice
@@ -37,7 +37,7 @@ async fn first_redeemer_of_admin_token_becomes_admin() {
         ),
         "{error:?}"
     );
-    // Bob a été prévenu de la promotion d'Alice.
+    // Bob was notified of Alice's promotion.
     let mut saw_promotion = false;
     while let Ok(Ok(message)) = tokio::time::timeout(
         std::time::Duration::from_millis(200),
@@ -52,7 +52,7 @@ async fn first_redeemer_of_admin_token_becomes_admin() {
             };
     }
     assert!(saw_promotion);
-    // F75 : Alice reçoit l'état complet vu par un admin.
+    // F75: Alice receives the full state as seen by an admin.
     let refreshed = tokio::time::timeout(std::time::Duration::from_secs(5), async {
         loop {
             if let ServerMessage::ViewRefreshed { server } =
@@ -63,7 +63,7 @@ async fn first_redeemer_of_admin_token_becomes_admin() {
         }
     })
     .await
-    .expect("view_refreshed après le jeton");
+    .expect("view_refreshed after the token");
     let me = refreshed.users.iter().find(|user| user.user_id == alice_id);
     assert_eq!(me.map(|user| user.role), Some(Role::Admin));
 
@@ -80,7 +80,7 @@ async fn first_redeemer_of_admin_token_becomes_admin() {
     restarted.shutdown().await;
 }
 
-/// F50 : une clé publique listée dans `admins` est admin dès sa connexion.
+/// F50: a public key listed in `admins` is admin from its connection.
 #[tokio::test]
 async fn configured_admin_key_is_admin() {
     let data = tempfile::tempdir().unwrap();

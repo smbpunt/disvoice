@@ -1,6 +1,6 @@
-//! Messages épinglés (F217 à F219) : limite de 50 par canal, épingler deux
-//! fois, désépingler, épinglé supprimé, droits, liste filtrée par le
-//! plancher et bornée en octets, mêmes scénarios en mémoire et en SQLite.
+//! Pinned messages (F217 to F219): limit of 50 per channel, pinning twice,
+//! unpinning, deleted pinned message, rights, list filtered by the
+//! floor and bounded in bytes, same scenarios in memory and in SQLite.
 
 use disvoice_protocol::{MAX_PAGE_BYTES, MAX_PINS_PER_CHANNEL, PinState, Reply, ServerMessage};
 
@@ -16,9 +16,9 @@ fn ids(page: &PinsPage) -> Vec<MessageId> {
     page.messages.iter().map(|message| message.id).collect()
 }
 
-/// F217 : le 50ᵉ épinglé passe, le 51ᵉ est refusé ; épingler deux fois
-/// est sans effet, même à 50 ; une place revient après une désépingle ;
-/// les épinglés d'un autre canal ne comptent pas.
+/// F217: the 50th pinned message passes, the 51st is refused; pinning twice
+/// has no effect, even at 50; a place comes back after an unpin;
+/// the pinned messages of another channel do not count.
 fn fifty_pins_per_channel<S: Setup>(mut store: S) {
     let (alice, bob, channel, other) = prepare(&mut store);
     let chief = admin(bob);
@@ -42,8 +42,8 @@ fn fifty_pins_per_channel<S: Setup>(mut store: S) {
     assert_eq!(pin(&mut store, chief, last).unwrap(), Some(channel));
 }
 
-/// F217 : un membre ne peut ni épingler ni désépingler ; un message
-/// illisible pour l'admin est introuvable.
+/// F217: a member can neither pin nor unpin; a message
+/// unreadable for the admin is not found.
 fn pinning_is_for_admins<S: Setup>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
     let id = post(&mut store, member(alice), channel, "à épingler").id;
@@ -64,8 +64,8 @@ fn pinning_is_for_admins<S: Setup>(mut store: S) {
     }
 }
 
-/// F219 : un message épinglé le dit dans l'historique et une fois modifié ;
-/// supprimé, il quitte la liste et rend sa place.
+/// F219: a pinned message says so in the history and once edited;
+/// deleted, it leaves the list and gives back its place.
 fn deleted_pins_disappear<S: Setup>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
     let id = post(&mut store, member(alice), channel, "épinglé").id;
@@ -85,9 +85,9 @@ fn deleted_pins_disappear<S: Setup>(mut store: S) {
     assert_eq!(store.pinned_count(channel).unwrap(), 0);
 }
 
-/// F218 : la liste ne montre que les épinglés lisibles (plancher), du plus
-/// récent au plus ancien, avec le message cité choisi pour le lecteur ;
-/// canal réservé introuvable pour un membre.
+/// F218: the list shows only the readable pinned messages (floor), from
+/// newest to oldest, with the quoted message chosen for the reader;
+/// reserved channel not found for a member.
 fn the_list_follows_the_floor<S: Setup>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
     let old = post(&mut store, member(alice), channel, "avant carol").id;
@@ -122,9 +122,9 @@ fn the_list_follows_the_floor<S: Setup>(mut store: S) {
     assert_eq!(hidden.map_err(ErrorCode::from), Err(ErrorCode::NotFound));
 }
 
-/// F218 : 50 longs épinglés ne tiennent pas dans une trame ; chaque page
-/// garde les plus récents (`more`), la suite part du plus ancien reçu, et
-/// les pages mises bout à bout rendent tous les épinglés.
+/// F218: 50 long pinned messages do not fit in a frame; each page
+/// keeps the most recent (`more`), the rest starts from the oldest received, and
+/// the pages put end to end return all the pinned messages.
 fn the_list_is_paged_in_bytes<S: Setup>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
     let text = "é".repeat(1_500);

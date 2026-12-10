@@ -1,6 +1,6 @@
-//! Réactions (F206 à F210) : ajout, retrait, limite de 5 emojis, retrait
-//! pour tous, qui a réagi, pastilles de l'historique et droits, mêmes
-//! scénarios en mémoire et en SQLite.
+//! Reactions (F206 to F210): add, remove, limit of 5 emojis, removal
+//! for everyone, who reacted, history badges and rights, same
+//! scenarios in memory and in SQLite.
 
 use disvoice_protocol::{
     Emoji, MAX_PAGE_BYTES, MAX_REACTORS, OwnReaction, ReactionChange, ReactionCount, ServerMessage,
@@ -30,8 +30,8 @@ fn removed(channel: ChannelId, count: u32) -> Option<Changed> {
     })
 }
 
-/// Pastilles de l'historique : (emoji, nombre, « j'ai réagi ») par message.
-fn pastilles<S: Store>(
+/// History badges: (emoji, count, "I reacted") per message.
+fn badges<S: Store>(
     store: &S,
     reader: Requester,
     channel: ChannelId,
@@ -47,8 +47,8 @@ fn pastilles<S: Store>(
         .collect()
 }
 
-/// F207 : ajouter, ajouter deux fois (sans effet), retirer, retirer deux
-/// fois (sans effet) ; le nombre suit.
+/// F207: add, add twice (no effect), remove, remove twice
+/// (no effect); the count follows.
 fn add_remove_and_add_twice<S: Setup>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
     let id = post(&mut store, member(alice), channel, "salut").id;
@@ -74,9 +74,9 @@ fn add_remove_and_add_twice<S: Setup>(mut store: S) {
     assert!(store.reactions_of(id).unwrap().is_empty());
 }
 
-/// F209 : le 5ᵉ emoji passe, le 6ᵉ non ; un emoji porté passe à 5 ; une
-/// place revient quand un emoji n'a plus personne ; deux teintes du même
-/// emoji prennent deux places.
+/// F209: the 5th emoji passes, the 6th does not; a carried emoji passes at 5; a
+/// place comes back when an emoji has nobody anymore; two tones of the same
+/// emoji take two places.
 fn five_emojis_at_most<S: Setup>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
     let id = post(&mut store, member(alice), channel, "vote").id;
@@ -103,8 +103,8 @@ fn five_emojis_at_most<S: Setup>(mut store: S) {
     assert!(matches!(seventh, Err(ChatError::ReactionLimitReached)));
 }
 
-/// F210 : un admin retire l'emoji pour tous ; un membre est refusé ; un
-/// emoji absent est sans effet.
+/// F210: an admin removes the emoji for everyone; a member is refused; an
+/// absent emoji has no effect.
 fn clear_is_for_admins<S: Setup>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
     let id = post(&mut store, member(alice), channel, "x").id;
@@ -124,8 +124,8 @@ fn clear_is_for_admins<S: Setup>(mut store: S) {
     assert_eq!(left[0].emoji, party);
 }
 
-/// F208 : les 50 premiers à avoir réagi, dans l'ordre, et le total ; emoji
-/// absent : liste vide et 0.
+/// F208: the first 50 to have reacted, in order, and the total; absent
+/// emoji: empty list and 0.
 fn reactors_are_the_first_fifty<S: Setup>(mut store: S) {
     let (alice, _, channel, _) = prepare(&mut store);
     let id = post(&mut store, member(alice), channel, "populaire").id;
@@ -153,8 +153,8 @@ fn reactors_are_the_first_fifty<S: Setup>(mut store: S) {
     assert_eq!((none.len(), total), (0, ReactionCount(0)));
 }
 
-/// F206 : pastilles de l'historique rangées par la plus ancienne réaction
-/// encore présente, « j'ai réagi » propre au lecteur.
+/// F206: history badges ordered by the oldest reaction
+/// still present, "I reacted" specific to the reader.
 fn history_carries_ordered_reactions<S: Setup>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
     let first = post(&mut store, member(alice), channel, "un").id;
@@ -164,7 +164,7 @@ fn history_carries_ordered_reactions<S: Setup>(mut store: S) {
     add(&mut store, member(alice), first, emoji("🎉")).unwrap();
     add(&mut store, member(bob), second, emoji("🔥")).unwrap();
     let reacted = OwnReaction::Reacted;
-    let seen = pastilles(&store, member(alice), channel);
+    let seen = badges(&store, member(alice), channel);
     assert_eq!(
         seen,
         [
@@ -173,16 +173,16 @@ fn history_carries_ordered_reactions<S: Setup>(mut store: S) {
             (first, "👍".to_owned(), 1, reacted),
         ]
     );
-    // Le premier à avoir mis 🎉 se retire : 👍 devient la plus ancienne.
+    // The first to have put 🎉 removes theirs: 👍 becomes the oldest.
     remove(&mut store, member(bob), first, emoji("🎉")).unwrap();
-    let seen = pastilles(&store, member(bob), channel);
+    let seen = badges(&store, member(bob), channel);
     assert_eq!(seen[1], (first, "👍".to_owned(), 1, OwnReaction::None));
     assert_eq!(seen[2], (first, "🎉".to_owned(), 1, OwnReaction::None));
 }
 
-/// Les réactions comptent dans la taille de la page : 50 messages de
-/// 700 caractères tiennent seuls dans 48 Kio, plus avec 5 pastilles
-/// chacun ; la trame reste sous la limite.
+/// Reactions count in the page size: 50 messages of
+/// 700 characters fit alone in 48 KiB, no longer with 5 badges
+/// each; the frame stays under the limit.
 fn reactions_count_in_the_page_size<S: Setup>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
     let text = "a".repeat(700);
@@ -211,17 +211,17 @@ fn reactions_count_in_the_page_size<S: Setup>(mut store: S) {
         reactions: found.reactions,
     };
     let bytes = serde_json::to_vec(&frame).unwrap().len();
-    assert!(bytes <= MAX_PAGE_BYTES, "{bytes} octets");
+    assert!(bytes <= MAX_PAGE_BYTES, "{bytes} bytes");
 }
 
-/// Code d'erreur envoyé au client.
+/// Error code sent to the client.
 fn code<T>(result: Result<T, ChatError>) -> Result<(), ErrorCode> {
     result.map(|_| ()).map_err(ErrorCode::from)
 }
 
-/// Réagir demande de pouvoir lire le message : canal réservé ou message
-/// sous le plancher, `NotFound`, comme un identifiant inconnu. Rien n'est
-/// écrit. L'invité est vu dans `message_rights`.
+/// Reacting requires being able to read the message: reserved channel or message
+/// under the floor, `NotFound`, like an unknown identifier. Nothing is
+/// written. The guest is seen in `message_rights`.
 fn unreadable_messages_take_no_reaction<S: Setup>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
     let reserved = create_channel(
@@ -254,8 +254,8 @@ fn unreadable_messages_take_no_reaction<S: Setup>(mut store: S) {
     assert!(store.reactions_of(old).unwrap().is_empty());
 }
 
-/// F207 : supprimer un message ou son canal supprime ses réactions ; une
-/// réaction n'est ni un non-lu ni une mention.
+/// F207: deleting a message or its channel deletes its reactions; a
+/// reaction is neither an unread nor a mention.
 fn reactions_follow_their_message<S: Setup>(mut store: S) {
     let (alice, bob, channel, other) = prepare(&mut store);
     let id = post(&mut store, member(alice), channel, "un").id;

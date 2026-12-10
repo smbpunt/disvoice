@@ -1,8 +1,8 @@
-//! Modération vocale sur un vrai serveur (F108 à F111) : un coupé n'est
-//! plus entendu, y compris après reconnexion et redémarrage du serveur ;
-//! déplacement vers un canal réservé puis départ ; sortie du vocal ; refus
-//! d'un membre ; coupure d'un admin et d'un utilisateur hors ligne ; cibles
-//! impossibles.
+//! Voice moderation on a real server (F108 to F111): a muted user is no
+//! longer heard, including after reconnection and server restart;
+//! move to a reserved channel then departure; leaving voice; refusal
+//! of a member; muting an admin and an offline user; impossible
+//! targets.
 
 mod common;
 mod voice_common;
@@ -16,10 +16,10 @@ use disvoice_protocol::{
 };
 use voice_common::{Member, Speaker, VoiceServer, converse, start_with_admin};
 
-/// Écoute laissée à un auditeur pour constater qu'il n'entend plus rien.
+/// Listening time left to a listener to confirm they hear nothing anymore.
 const SILENCE: Duration = Duration::from_millis(1500);
 
-/// Temps laissé aux trames déjà relayées pour arriver.
+/// Time left for already relayed frames to arrive.
 const IN_FLIGHT: Duration = Duration::from_millis(300);
 
 async fn start_with_connected_admin() -> (VoiceServer, Client, Member) {
@@ -33,8 +33,8 @@ fn mute(user_id: UserId, state: ServerMute) -> ClientMessage {
     ClientMessage::ServerMute { user_id, state }
 }
 
-/// Alice et bob parlent pendant `SILENCE` ; rend ce que bob a reçu d'alice.
-/// Les trames déjà en route au début sont d'abord écoulées.
+/// Alice and bob talk during `SILENCE`; returns what bob received from alice.
+/// The frames already on their way at the start are drained first.
 async fn frames_heard_from(alice: &mut Speaker, bob: &mut Speaker) -> usize {
     let alice_id = alice.member.user_id;
     for listening in [IN_FLIGHT, SILENCE] {
@@ -47,8 +47,8 @@ async fn frames_heard_from(alice: &mut Speaker, bob: &mut Speaker) -> usize {
     bob.received.get(&alice_id).copied().unwrap_or(0)
 }
 
-/// F108, F109 : la coupure est faite par le serveur, annoncée à tous, et
-/// survit à une reconnexion et à un redémarrage ; la cible ne la lève pas.
+/// F108, F109: the mute is done by the server, announced to everyone, and
+/// survives a reconnection and a restart; the target does not lift it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn muted_user_is_not_heard_even_after_reconnection_and_restart() {
     let (server, admin_client, mut admin) = start_with_connected_admin().await;
@@ -70,14 +70,14 @@ async fn muted_user_is_not_heard_even_after_reconnection_and_restart() {
     };
     watcher.expect(|message| *message == changed).await;
     assert_eq!(frames_heard_from(&mut alice, &mut bob).await, 0);
-    // La cible ne lève pas sa coupure, ni un membre celle d'un autre.
+    // The target does not lift their mute, nor a member that of another.
     let lift = alice
         .member
         .request(mute(alice_id, ServerMute::Unmuted))
         .await;
     assert_eq!(lift, Err(ErrorCode::Forbidden));
 
-    // Reconnexion : toujours coupée, annoncée à l'arrivée.
+    // Reconnection: still muted, announced at arrival.
     alice.session.close().await;
     alice.member.connection.close().await.unwrap();
     let mut alice = Speaker::join_as(&server, alice_client.twin(), "alice", lobby).await;
@@ -96,7 +96,7 @@ async fn muted_user_is_not_heard_even_after_reconnection_and_restart() {
     bob.session.close().await;
     drop((admin, watcher));
 
-    // Redémarrage du serveur : la coupure est relue en base.
+    // Server restart: the mute is re-read from the database.
     let server = server.restart(&admin_client).await;
     let mut alice = Speaker::join_as(&server, alice_client.twin(), "alice", lobby).await;
     alice.run_until(IN_FLIGHT, |_| false).await;
@@ -109,7 +109,7 @@ async fn muted_user_is_not_heard_even_after_reconnection_and_restart() {
     );
     assert_eq!(frames_heard_from(&mut alice, &mut bob).await, 0);
 
-    // Un admin la lève : alice est de nouveau entendue.
+    // An admin lifts it: alice is heard again.
     let mut admin = Member::connect_as(&server, admin_client.twin(), "chef").await;
     admin
         .request(mute(alice_id, ServerMute::Unmuted))
@@ -118,8 +118,8 @@ async fn muted_user_is_not_heard_even_after_reconnection_and_restart() {
     converse(&mut bob, &mut alice).await;
 }
 
-/// F110 : un membre déplacé dans un canal réservé le voit et y parle, sans
-/// son chat ; il le perd en le quittant et ne peut pas y revenir seul.
+/// F110: a member moved to a reserved channel sees it and speaks there, without
+/// its chat; they lose it on leaving and cannot come back alone.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn member_moved_into_a_reserved_channel_is_a_guest_until_leaving() {
     let (server, admin_client, mut admin) = start_with_connected_admin().await;
@@ -135,8 +135,8 @@ async fn member_moved_into_a_reserved_channel_is_a_guest_until_leaving() {
     let mut boss = Speaker::join_as(&server, admin_client.twin(), "chef", reserved).await;
     boss.settle().await;
 
-    // Envoyé sans attendre l'`ack` : la boucle de `converse` garde la
-    // signalisation du chef, qu'une attente de réponse jetterait.
+    // Sent without waiting for the `ack`: the `converse` loop keeps the
+    // chief's signaling, which waiting for a response would discard.
     let order = ClientMessage::MoveVoice {
         user_id: alice_id,
         channel_id: reserved,
@@ -158,7 +158,7 @@ async fn member_moved_into_a_reserved_channel_is_a_guest_until_leaving() {
     assert!(
         matches!(joined, ServerMessage::VoiceJoined { user_id, channel_id, .. }
             if user_id == alice_id && channel_id == reserved),
-        "l'invité reçoit son arrivée dans le canal réservé : {joined:?}"
+        "the guest receives their arrival in the reserved channel: {joined:?}"
     );
     let refreshed = alice
         .member
@@ -171,7 +171,7 @@ async fn member_moved_into_a_reserved_channel_is_a_guest_until_leaving() {
     alice.reopen().await;
     converse(&mut alice, &mut boss).await;
 
-    // Pas de chat pour l'invité : refusé, et rien ne lui parvient.
+    // No chat for the guest: refused, and nothing reaches them.
     let text = MessageBody::new("réservé").unwrap();
     let refused = alice
         .member
@@ -191,7 +191,7 @@ async fn member_moved_into_a_reserved_channel_is_a_guest_until_leaving() {
         .await
         .unwrap();
 
-    // En partant, il perd le canal, et ne peut pas y revenir seul.
+    // On leaving, they lose the channel, and cannot come back alone.
     alice
         .member
         .request(ClientMessage::LeaveVoice)
@@ -202,7 +202,7 @@ async fn member_moved_into_a_reserved_channel_is_a_guest_until_leaving() {
         .expect(|message| {
             assert!(
                 !matches!(message, ServerMessage::MessageCreated { .. }),
-                "message du chat réservé reçu par l'invité"
+                "reserved chat message received by the guest"
             );
             matches!(message, ServerMessage::LayoutChanged { .. })
         })
@@ -221,8 +221,8 @@ async fn member_moved_into_a_reserved_channel_is_a_guest_until_leaving() {
     assert_eq!(back, Err(ErrorCode::NotFound));
 }
 
-/// F111 : sorti du vocal, l'utilisateur reste connecté ; un membre ne
-/// modère pas, et les cibles impossibles sont refusées.
+/// F111: out of voice, the user stays connected; a member does not
+/// moderate, and impossible targets are refused.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn removal_keeps_the_user_connected_and_members_are_refused() {
     let (server, _admin_client, mut admin) = start_with_connected_admin().await;
@@ -274,7 +274,7 @@ async fn removal_keeps_the_user_connected_and_members_are_refused() {
             anchor: disvoice_protocol::HistoryAnchor::Latest,
         })
         .await;
-    assert_eq!(still, Ok(()), "toujours connecté");
+    assert_eq!(still, Ok(()), "still connected");
     let unknown = ChannelId::new(999).unwrap();
     let nowhere = ClientMessage::MoveVoice {
         user_id: bob_id,
@@ -283,8 +283,8 @@ async fn removal_keeps_the_user_connected_and_members_are_refused() {
     assert_eq!(admin.request(nowhere).await, Err(ErrorCode::NotFound));
 }
 
-/// F108, F110 : couper un utilisateur inconnu donne `not_found` ; déplacer
-/// quelqu'un vers le canal où il est déjà donne `invalid_state`.
+/// F108, F110: muting an unknown user gives `not_found`; moving
+/// someone to the channel where they already are gives `invalid_state`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn impossible_moderation_targets_are_refused() {
     let (server, _admin_client, mut admin) = start_with_connected_admin().await;
@@ -311,8 +311,8 @@ async fn impossible_moderation_targets_are_refused() {
     );
 }
 
-/// F108 : un admin peut couper un autre admin ; en vocal, celui-ci ne peut
-/// plus se dire en train de parler.
+/// F108: an admin can mute another admin; in voice, the latter can no
+/// longer say they are speaking.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn an_admin_can_mute_another_admin() {
     let (server, _admin_client, mut admin) = start_with_connected_admin().await;
@@ -345,9 +345,9 @@ async fn an_admin_can_mute_another_admin() {
     assert_eq!(bob.request(speaking).await, Err(ErrorCode::InvalidState));
 }
 
-/// F108, F109 : un utilisateur connu hors ligne peut être coupé ; la
-/// coupure est annoncée à tous, et il revient en vocal coupé, sans pouvoir
-/// se dire en train de parler.
+/// F108, F109: a known offline user can be muted; the
+/// mute is announced to everyone, and they come back to voice muted, without being able to
+/// say they are speaking.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn an_offline_user_is_muted_and_comes_back_muted() {
     let (server, _admin_client, mut admin) = start_with_connected_admin().await;

@@ -1,5 +1,5 @@
-//! Décision de démarrage : les quatre cas de la spec et leurs variantes,
-//! sans fichier ni base.
+//! Startup decision: the four cases of the spec and their variants,
+//! without file or database.
 
 use super::*;
 use crate::config::Change;
@@ -41,7 +41,7 @@ fn empty_base_without_file_starts_from_the_default_file() {
         write_default,
     } = decision
     else {
-        panic!("amorçage attendu : {decision:?}");
+        panic!("seeding expected: {decision:?}");
     };
     assert!(write_default);
     assert_eq!(change.file.text, DEFAULT_CONFIG);
@@ -53,8 +53,8 @@ fn empty_base_without_file_starts_from_the_default_file() {
     assert_eq!(created, 4);
 }
 
-/// Base vide : la base est créée depuis le fichier ; une synchronisée qui
-/// traînerait dans le dossier de données est ignorée.
+/// Empty database: the database is created from the file; a synchronized version that
+/// lingers in the data folder is ignored.
 #[test]
 fn empty_base_is_created_from_the_file() {
     let text = v2(1, "[[channels]]\nname = \"accueil\"\ntype = \"text\"\n");
@@ -64,7 +64,7 @@ fn empty_base_is_created_from_the_file() {
         write_default,
     } = decision
     else {
-        panic!("amorçage attendu : {decision:?}");
+        panic!("seeding expected: {decision:?}");
     };
     assert!(!write_default);
     assert_eq!(change.file.text, text);
@@ -77,13 +77,13 @@ fn empty_base_is_created_from_the_file() {
 fn empty_base_refuses_ids_it_does_not_know() {
     let error = decide(Base::Empty, present(&v2(1, ACCUEIL)), None).unwrap_err();
     let StartupError::InvalidOnEmptyBase(error) = error else {
-        panic!("refus attendu : {error:?}");
+        panic!("refusal expected: {error:?}");
     };
     assert!(error.message.contains("identifiant de canal 1"), "{error}");
     assert!(error.line.is_some());
 }
 
-/// Quatrième cas : fichier V1 sur une base vide, démarrage refusé.
+/// Fourth case: V1 file on an empty database, startup refused.
 #[test]
 fn empty_base_refuses_a_legacy_file() {
     let error = decide(Base::Empty, present(&v1()), None).unwrap_err();
@@ -97,8 +97,8 @@ fn empty_base_refuses_an_invalid_file() {
     assert!(matches!(error, StartupError::InvalidOnEmptyBase(_)));
 }
 
-/// Fichier absent sur une base existante : écrit depuis la base, avec le
-/// réseau de la dernière version synchronisée, sinon celui par défaut.
+/// File absent on an existing database: written from the database, with the
+/// network of the last synchronized version, otherwise the default one.
 #[test]
 fn missing_file_is_written_from_the_base() {
     let decision = decide(Base::Existing, OnDisk::Absent, Some(synced(&v2(5, "")))).unwrap();
@@ -107,13 +107,13 @@ fn missing_file_is_written_from_the_base() {
     assert!(matches!(decision, Startup::WriteFromBase(network) if network.websocket_port == 7443));
 }
 
-/// Fichier V1 sur une base existante : mis de côté, réseau et admins
-/// gardés.
+/// V1 file on an existing database: set aside, network and admins
+/// kept.
 #[test]
 fn legacy_file_on_an_existing_base_is_replaced() {
     let decision = decide(Base::Existing, present(&v1()), None).unwrap();
     let Startup::ReplaceLegacy(file) = decision else {
-        panic!("remplacement attendu : {decision:?}");
+        panic!("replacement expected: {decision:?}");
     };
     assert_eq!(file.network.websocket_port, 9000);
     assert_eq!(file.admins.len(), 1);
@@ -132,8 +132,8 @@ fn unchanged_file_needs_no_application() {
     );
 }
 
-/// Un fichier modifié pendant l'arrêt : sa différence avec la dernière
-/// version synchronisée est appliquée au démarrage.
+/// A file modified during the shutdown: its difference with the last
+/// synchronized version is applied at startup.
 #[test]
 fn file_edited_while_stopped_is_applied() {
     let before = v2(1, ACCUEIL);
@@ -144,7 +144,7 @@ fn file_edited_while_stopped_is_applied() {
         ..
     } = decision
     else {
-        panic!("synchronisation attendue : {decision:?}");
+        panic!("synchronization expected: {decision:?}");
     };
     assert!(matches!(change.changes[..], [Change::RenameChannel { .. }]));
 }
@@ -162,7 +162,7 @@ fn invalid_file_on_an_existing_base_is_kept_and_reported() {
     let broken = v2(1, ACCUEIL).replace("type = \"text\"", "type = 3");
     let decision = decide(Base::Existing, present(&broken), Some(good.clone())).unwrap();
     let Startup::KeepInvalid { synced, error } = decision else {
-        panic!("fichier gardé attendu : {decision:?}");
+        panic!("kept file expected: {decision:?}");
     };
     assert_eq!(synced, good);
     assert_eq!(error.line, Some(13));
