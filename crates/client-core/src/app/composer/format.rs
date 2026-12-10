@@ -4,7 +4,7 @@
 //! en forme est lu par `disvoice_text::parse` ([`read`]), sans règle
 //! réécrite ici.
 //!
-//! Règles (DECISIONS.md, « Boutons (F195) ») :
+//! Règles (docs/v1.5/decisions.md, « Boutons (F195) ») :
 //!
 //! - avec une sélection, « Gras », « Italique », « Barré », « Spoiler » et
 //!   « Code » entourent chaque ligne touchée de leurs signes, blancs du bord

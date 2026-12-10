@@ -409,7 +409,7 @@ jobs:
           if-no-files-found: error
 
       # Banc de la réduction « Avancée » (DeepFilterNet), à lancer à la main
-      # par Bastien (docs/ESSAIS.md, « T22 et T33 ») : construit après
+      # par Bastien (docs/v1.2/essais.md, « T22 et T33 ») : construit après
       # l'archive du client, avec les dépendances déjà compilées pour lui,
       # puis `--help` avec un délai maximal (aucune mesure sur le runner).
       # Son échec n'empêche pas la release.

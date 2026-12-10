@@ -1,0 +1,145 @@
+# Disvoice V1.2 — Plan d'implémentation
+
+Partie V1.2 de [PLAN.md](../PLAN.md).
+
+## V1.2
+
+Exigences F99 à F129 de [SPEC.md](../SPEC.md), F01, F20 et F23 modifiées. Choix fonctionnels : `SPEC-V1.2.md`. Changements de protocole prévus : section « V1.2 » de [PROTOCOL.md](../PROTOCOL.md).
+
+Les choix techniques viennent de deux études indépendantes (un agent Fable, un agent Opus, même consigne, le 29/11/2026), réconciliées par le chef d'orchestre. Ce qu'aucune ne garantit sans essai est un prototype (T18 à T22), avec un critère chiffré et un repli.
+
+### Reprise — état au 05/12/2026
+
+**Arrêt sur essais.** Toutes les tâches de code de la V1.2 (T19, T22 à T33) sont cochées et sur `main`. Il ne reste que les essais à la main de Bastien, tous dans [v1.2/essais.md](essais.md) (une séance : un Mac, un PC Windows 11, si possible Windows 10). T18, T20 et T21 restent non cochées jusqu'à ces essais ; les choix à valider sont au §6 du même document.
+
+| Tâche | État | Où |
+| --- | --- | --- |
+| T19, T22 à T33 | cochées | `main`, détail dans [v1.2/historique.md](historique.md) |
+| T21 | relu, corrigé, compilé et lancé (`--help`) par la CI ; **mesures à faire par Bastien** | `proto/v1.2` (poussée), consignes dans [v1.2/essais.md](essais.md) |
+| T18 | macOS mesuré ; mesure Windows à faire par Bastien | `proto/v1.2`, consignes dans [v1.2/essais.md](essais.md) |
+| T20 | mesuré sans geste humain ; 5 essais à la main à faire par Bastien | `proto/v1.2`, consignes dans [v1.2/essais.md](essais.md) |
+
+Ordre de reprise :
+
+1. Essais à la main de Bastien ([v1.2/essais.md](essais.md)).
+2. Selon leurs résultats : cocher T18, T20, T21, ou rouvrir la tâche concernée (replis dans « Prototypes et replis »).
+3. Trancher les points « à décider » de la recette V1.2 ([v1.2/recette.md](recette.md), « Écarts et limites connus »).
+
+**Règle levée par Bastien le 29/11/2026** : une tâche peut démarrer sans attendre les mesures à la main du prototype dont elle dépend. On construit sur le choix principal ; Bastien fait tous les essais à la main (Windows T18 et T21, Mac T20, recette) en une seule séance à la fin. Les prototypes T18, T20 et T21 restent non cochés jusqu'à ses mesures, et rien de ce qui se vérifie à la main n'est déclaré vérifié. Si un essai échoue alors, le repli du tableau s'applique à la tâche concernée.
+
+**Ce que T27 laisse aux tâches suivantes** :
+
+- Pour T29 et T30 : traits de `disvoice_client_core::media`, tous `Send`. `ScreenSource::start(CaptureRequest, FrameSink)` pousse depuis son fil (file de 2, jamais bloquant) ; `ShareAudioSource::start(ShareAudioSink)` écrit du stéréo entrelacé à 48 kHz en `f32`, sans allocation ni verrou ; `VideoEncoder::encode` rend de l'Annex B avec SPS et PPS avant chaque IDR (VideoToolbox sort de l'AVCC : à convertir), sans image B, profil `42e01f`, débit jamais demandé sous 250 kbit/s ; `VideoDecoder::decode`. Images en NV12 (`VideoFrame`) ; `VideoFrame::from_planes` exige `lignes × pas` octets par plan.
+- Pour T31, côté `crates/platform` (T29) : activer la feature `share` de `disvoice-platform` dans le client ; poser sur le binaire du client le chemin `-rpath /usr/lib/swift` (comme `crates/platform/build.rs`), sans quoi il ne se charge pas ; `share::support()`, `share::pick(done)` sous macOS (sélecteur du système), `share::video_encoder()`, `share::video_decoder()` ; `PreparedShare::start` et la libération d'une source bloquent : hors d'une tâche Tokio.
+- Pour T31, sous Windows (T30) : `share::pick` rend « non pris en charge » ; le client dessine sa liste avec `share::sources()` (`SourceEntry { kind, title, process, minimized, choice }`) et ouvre avec `share::open(&choice)` ; `support()` peut rendre `UnavailableReason::MissingComponent` (Media Foundation absente d'une édition N) ; une fenêtre fermée ou un écran débranché arrête la capture sans que la chaîne le sache (il faudrait un rappel « source terminée » dans le trait : à décider en T31).
+- Pour T31 : `PreparedShare::start`, puis `start_share`, puis `ScreenShare::start_sharing` après l'`ack` ; `ScreenShare::request_watch` rend le `watch_share`, puis `ScreenShare::watch` après l'`ack` (ou `watch(ancien)` / `unwatch()` si le serveur refuse) ; **`ScreenShare::offer_sent(RequestId)` après chaque offre envoyée**, sinon une offre refusée bloque la session ; chaque message du serveur passe par `handle_server_message` ; `frames()` rend les images ; `send_state()` dit si le partage ne peut pas partir au plafond du serveur ; `AudioEngine::set_share_volume`. Restent à faire en T31 : routage de `sdp_answer` avec `session: "screen"` dans `ServerManager`, réouverture de la session après une perte d'ICE ou une réponse SDP inacceptable, volume du partage conservé dans les réglages.
+
+### Architecture V1.2
+
+Un nouveau crate, pas de nouveau binaire :
+
+| Crate | Rôle |
+| --- | --- |
+| `crates/platform` | Code propre à chaque système : capture d'écran, son d'une application, encodeur et décodeur vidéo, touche globale, schéma d'URL et instance unique. Un dossier par système (`macos/`, `windows/`), et une implémentation « indisponible » pour les autres. |
+
+- **Traits côté consommateur** : `client-core/src/media/` définit `ScreenSource`, `ShareAudioSource`, `VideoEncoder` et `VideoDecoder`, et `client-core/src/audio/input.rs` définit `InputListener` (la touche de push-to-talk), chacun de 1 à 3 méthodes, chacun avec un faux de test. `crates/platform` les implémente, `crates/client` assemble. `client-core` reste testable sans écran, sans carte graphique et sans système particulier.
+- **Images** : elles traversent les traits en mémoire, au format NV12 (`VideoFrame`). Pas de texture partagée entre crates en V1.2.
+- **Relais d'écran** : `crates/server/src/voice/screen/`, dans sa propre tâche Tokio, pour que la vidéo ne retarde jamais la voix. Une seule boucle de réception UDP ; `voice/demux.rs` route par (utilisateur, session).
+- **Deux sessions WebRTC par participant** : la session vocale ne change pas ; la session « écran » porte les partages émis et regardés, et ne s'ouvre qu'à la demande.
+- **Droits** : `rights.rs` reste le seul endroit qui décide : qui partage, qui modère le vocal, qui est mentionnable, et ce que voit un membre invité dans un canal réservé.
+- **Features Cargo de `client-core`** : `share` (module `media/`, active par défaut) et `deepfilter` (réduction de bruit « Avancée »). Le MCP et le bot désactivent les deux.
+- **`unsafe`** : autorisé dans `crates/platform` pour les appels système, commenté (`CLAUDE.md` mis à jour).
+
+Fichier miroir, champs ajoutés (facultatifs, `config_version` reste à 2) :
+
+```toml
+share_max_bitrate_kbps = 8000   # débit maximal d'un partage d'écran
+
+[[categories.channels]]
+id = 2
+name = "Salon vocal"
+type = "voice"
+share = "everyone"              # ou "admins", "nobody"
+```
+
+### Prototypes et replis
+
+Les prototypes sont du code jetable, dans des `examples/` sur une branche `proto/v1.2` qui n'est pas fusionnée. Seules leurs mesures entrent dans [v1.2/decisions.md](decisions.md). Les mesures Windows sont faites par Bastien sur sa machine.
+
+| Prototype | Ce qu'on mesure | Critère de réussite | Repli si le critère n'est pas atteint |
+| --- | --- | --- | --- |
+| **T18** — affichage GPUI | Images 1080p générées, affichées 10 min à 30 puis 60 images par seconde, fenêtre et plein écran | macOS : 60 images par seconde, moins de 15 % d'un cœur. Windows : 30 images par seconde avec un intervalle p95 < 40 ms, moins de 30 % d'un cœur, mémoire stable à 20 Mo près | Dans l'ordre : image réduite à la taille de la vue avant l'envoi au GPU ; affichage limité à 720p sous Windows ; surfaces NV12 ajoutées au moteur DirectX dans une copie épinglée de GPUI |
+| **T19** — relais str0m | 3 partages synthétiques à 6 Mbit/s, 10 spectateurs chacun, en plus des 50 clients audio du test de charge | 0 perte audio ; p95 du relais audio < 5 ms ; mémoire serveur < 200 Mio ; première image < 1 s après `watch_share` ; SDP de la session écran < 10 Kio | Mode RTP dans la session écran ; tampon de renvoi vidéo réduit ; pistes ajoutées par le serveur (`share_track`) ; plafond de spectateurs par partage |
+| **T20** — macOS | Sélecteur du système → ScreenCaptureKit → VideoToolbox → boucle locale → décodage → `surface` ; son d'une fenêtre ; touche globale dans un jeu plein écran ; ouverture d'un lien | 1080p à 30 images par seconde pendant 5 min sans image perdue ; moins de 15 % d'un cœur (M1) ; capture → affichage < 150 ms ; aucune voix de Disvoice dans le son capturé ; son de la seule application pour une fenêtre ; 200 appuis sur 200 vus en moins de 20 ms ; fenêtre de confirmation du lien en moins de 2 s | Sélecteur construit dans le client, avec l'autorisation « Enregistrement de l'écran » ; « process taps » Core Audio, sinon partage de fenêtre sans son ; ajout par lien collé seulement |
+| **T21** — Windows | Capture → Media Foundation (encodage et décodage H.264) → affichage ; son par processus dans les deux modes ; touche globale dans un jeu plein écran, dont un lancé en administrateur ; registre et instance unique | Encodage 1080p à 30 images par seconde avec moins de 10 % de processeur ; le jeu partagé ne perd pas plus de 10 % de ses images par seconde ; son de la seule application ; 200 appuis sur 200 vus en moins de 20 ms ; lien ouvert dans l'instance déjà lancée en moins de 2 s | OpenH264 (binaire Cisco téléchargé avec l'accord de l'utilisateur), et 720p par défaut s'il prend plus de 30 % d'un cœur ; partage sans son ; scrutation du clavier (`GetAsyncKeyState`) à la place de Raw Input ; ajout par lien collé seulement |
+| **T22** — DeepFilterNet | Compilation macOS et Windows (MSVC) ; temps par bloc de 10 ms ; latence ajoutée ; 5 min de silence numérique ; taille du binaire | Médiane < 2 ms et p99 < 4 ms par bloc ; latence ajoutée ≤ 40 ms ; aucun échantillon invalide (NaN) ; binaire alourdi de 30 Mo au plus (15 Mo à l'origine, relevé par Bastien le 04/12/2026) | « Avancée » n'est pas livrée : feature `deepfilter` désactivée, F128 s'applique, T24 ne garde que deux niveaux et « Tester mon micro » |
+
+Mesure sans critère, en T20 : installer deux versions du client à la suite et noter si macOS redemande ses autorisations (signature ad hoc). Le résultat est documenté dans le README, pas corrigé en V1.2.
+
+Si le partage reste sous ses critères sur un système après tous les replis, il n'y est pas livré en V1.2 : le bouton « Partager » y est signalé indisponible (F129), et regarder reste possible si l'affichage tient.
+
+### Ordre des tâches
+
+| Étape | Agent 1 | Agent 2 |
+| --- | --- | --- |
+| 13 | T18 — prototype d'affichage | T19 — prototype de relais |
+| 14 | T20 — prototype macOS | T22 — prototype DeepFilterNet |
+| 15 | T21 — prototype Windows (avec Bastien) | — |
+| 16 | T23 — protocole 3 et serveur | T24 — push-to-talk et réduction de bruit (audio) |
+| 17 | T25 — relais d'écran | T26 — touche globale et lien d'invitation |
+| 18 | T27 — chaîne de partage du client | T28 — interface : mentions et modération vocale |
+| 19 | T29 — capture et vidéo macOS | T30 — capture et vidéo Windows |
+| 20 | T31 — interface du partage | — |
+| 20 bis | T33 — réduction de bruit « Avancée » | — |
+| 21 | T32 — recette V1.2 | — |
+
+Les règles des étapes à deux agents de la V1.1 s'appliquent : un worktree par agent, les corrections mécaniques des `match` exhaustifs à la tâche qui touche `crates/protocol`, seuls `Cargo.toml` (racine) et `Cargo.lock` peuvent se croiser.
+
+### Refus à la relecture
+
+Le chef d'orchestre renvoie une tâche, sans la cocher, dans chacun de ces cas. Chaque tâche ajoute les siens.
+
+- `cargo fmt`, `cargo clippy -- -D warnings` ou `cargo test --workspace` échoue, ou un test est ignoré sans raison écrite.
+- Une exigence F de la tâche n'a pas de test, ou son test d'intégration ne démarre pas un vrai serveur.
+- Un appel propre à un système, ou un `unsafe`, hors de `crates/platform` ; un `unsafe` sans commentaire.
+- Une règle métier (droits, limites, résolution des mentions, état d'un partage) écrite dans une couche d'entrées/sorties au lieu d'une fonction pure testée.
+- Un droit décidé ailleurs que dans `rights.rs`, ou une valeur du client crue sans validation (tailles, débit, nombre de pistes, état).
+- Le protocole modifié hors de `crates/protocol`, ou sans `docs/PROTOCOL.md` dans le même changement ; un `match` sur un message avec `_ =>`.
+- Une allocation ou un verrou dans un rappel audio ; un appel bloquant dans une tâche Tokio.
+- De la logique dans `crates/client` ; un trait sans son faux de test.
+- Une mesure de la V1.1 qui régresse (test de charge, mémoire du serveur, image Docker) sans décision écrite.
+- Un prototype rendu sans ses chiffres, ou une tâche commencée alors que le prototype dont elle dépend a échoué sans que son repli soit choisi.
+- Quelque chose hors du périmètre de `SPEC-V1.2.md`.
+
+### Étape 13 — Prototypes d'affichage et de relais (2 agents)
+
+- [ ] **T18** — Prototype d'affichage vidéo dans GPUI 0.2.2. Risque principal de F123.
+  - **Fichiers** : `crates/client/examples/video_view.rs`, jetable.
+  - **Contenu** : images NV12 générées (mire animée, compteur d'images incrusté). macOS : `surface()` avec un `CVPixelBuffer`. Windows : conversion en BGRA, `RenderImage`, `img()`, et `drop_image` de l'image précédente à chaque trame. Vue vidéo dans sa propre entité, plein écran dans une fenêtre à part.
+  - **Sortie** : le tableau de mesures de T18 rempli pour les deux systèmes, et le repli retenu s'il y en a un.
+  - **Refusé si** : la mesure Windows manque ; la mémoire n'est pas relevée sur 10 min ; le compteur d'images affichées n'est pas comparé au compteur d'images produites.
+  - **Dépend de** : rien.
+  - **Reste à faire par Bastien** : les mesures et essais à la main, décrits dans [v1.2/essais.md](essais.md), section T18.
+
+### Étape 14 — Prototypes macOS et DeepFilterNet (2 agents)
+
+- [ ] **T20** — Prototype macOS : capture, son, encodeur, touche, lien.
+  - **Fichiers** : squelette de `crates/platform` et ses `examples/macos_*.rs`, jetables.
+  - **Contenu** : `SCContentSharingPicker`, ScreenCaptureKit en NV12 avec curseur, VideoToolbox en encodage et décodage sans images B, son d'un écran et d'une fenêtre avec exclusion du processus, `CGEventTap` en écoute seule (touches et boutons de souris), `CFBundleURLTypes` et `on_open_urls` dans un bundle signé ad hoc.
+  - **Sortie** : mesures de T20, versions exactes des crates à épingler (`screencapturekit`, liaisons VideoToolbox), autorisations demandées par macOS et leur tenue après une seconde version.
+  - **Refusé si** : le son d'une fenêtre n'est pas vérifié avec une autre application qui joue du son en même temps ; l'essai de la touche n'est pas fait dans un jeu en plein écran.
+  - **Dépend de** : T18 (affichage par `surface`).
+  - **Reste à faire par Bastien** : les mesures et essais à la main, décrits dans [v1.2/essais.md](essais.md), section T20.
+
+### Étape 15 — Prototype Windows (1 agent, mesures par Bastien)
+
+- [ ] **T21** — Prototype Windows : capture, son, encodeur, touche, lien.
+  - **Fichiers** : `crates/platform/examples/windows_*.rs`, jetables. L'agent écrit et fait compiler par la CI ; Bastien lance et relève les chiffres.
+  - **Contenu** : Windows.Graphics.Capture avec une liste d'écrans et de fenêtres construite à la main (pour garder la fenêtre choisie, donc son processus), conversion en NV12, Media Foundation en encodage et décodage H.264, bouclage WASAPI par processus (« inclure » pour une fenêtre, « exclure Disvoice » pour un écran), Raw Input et scrutation du clavier côte à côte, clé `HKCU\Software\Classes\disvoice` et instance unique.
+  - **Sortie** : mesures de T21, système et carte graphique de l'essai, choix entre Raw Input et scrutation, repli retenu pour l'encodeur s'il y en a un.
+  - **Refusé si** : un chiffre vient d'une estimation et pas de la machine ; le jeu lancé en administrateur n'est pas essayé.
+  - **Dépend de** : T18, T20 (squelette du crate).
+  - **État au 04/12/2026** — relu par un agent indépendant, corrigé (double libération dans le bouclage audio par processus, chiffres qui pouvaient être flatteurs), fusionné dans `proto/v1.2` (commit `75ce2ec`) et poussé. Prouvé par la CI : compilation, édition de liens et lancement `--help` des quatre exemples sous Windows. **Rien n'est mesuré.**
+    - Écart avec le plan : l'API `windows` 0.62.2 est utilisée directement, pas `windows-capture` 2.0.1 (qui rend des images BGRA en mémoire et ne partage pas le périphérique D3D11 avec Media Foundation). La chaîne reste sur le GPU : texture capturée → conversion NV12 par le processeur vidéo D3D11 → encodeur.
+    - OpenH264 (repli de l'encodeur) n'est pas prototypé.
+  - **Reste à faire par Bastien** : les mesures et essais à la main, décrits dans [v1.2/essais.md](essais.md), section T21.

@@ -1,6 +1,6 @@
 # Disvoice
 
-Serveur vocal self-hosted (Rust). Spec : `docs/SPEC.md`. Architecture, tâches en cours et boucle de travail : `docs/PLAN.md`. Tâches terminées : `docs/HISTORIQUE.md`. Décisions et mesures : `docs/DECISIONS.md`. Essais à la main : `docs/ESSAIS.md`. Recettes : `docs/RECETTE.md`.
+Serveur vocal self-hosted (Rust). Spec : `docs/SPEC.md`. Architecture, tâches en cours et boucle de travail : `docs/PLAN.md`. Le suivi est rangé par version dans `docs/v1.x/` (`historique.md`, `decisions.md`, `essais.md`, `recette.md`, `plan.md` des versions passées) ; `docs/HISTORIQUE.md`, `DECISIONS.md`, `ESSAIS.md` et `RECETTE.md` n'en sont que l'index. Une tâche ne lit que le dossier de sa version ; une exigence F d'une version passée se retrouve par une recherche dans `docs/`.
 
 ## Commandes
 

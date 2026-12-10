@@ -114,7 +114,7 @@ Ce qui n'est pas listé ici n'est pas dans la V1.
 
 ## Spécifications fonctionnelles V1.1
 
-La V1.1 s'ajoute à la V1. Les choix fonctionnels viennent de `SPEC-V1.1.md` ; le découpage en tâches est dans [HISTORIQUE.md](HISTORIQUE.md).
+La V1.1 s'ajoute à la V1. Les choix fonctionnels viennent de `SPEC-V1.1.md` ; le découpage en tâches est dans [v1.1/historique.md](v1.1/historique.md).
 
 ### Exigences V1 modifiées
 
@@ -206,7 +206,7 @@ La V1.1 s'ajoute à la V1. Les choix fonctionnels viennent de `SPEC-V1.1.md` ; l
 
 ## Spécifications fonctionnelles V1.2
 
-La V1.2 s'ajoute à la V1.1. Les choix fonctionnels viennent de `SPEC-V1.2.md` ; les choix techniques, les prototypes et le découpage en tâches sont dans [PLAN.md](PLAN.md).
+La V1.2 s'ajoute à la V1.1. Les choix fonctionnels viennent de `SPEC-V1.2.md` ; les choix techniques, les prototypes et le découpage en tâches sont dans [v1.2/plan.md](v1.2/plan.md).
 
 ### Exigences modifiées
 
@@ -292,7 +292,7 @@ La V1.2 s'ajoute à la V1.1. Les choix fonctionnels viennent de `SPEC-V1.2.md` ;
 
 ### Exigences non fonctionnelles V1.2
 
-Les cibles marquées « prototype » sont vérifiées par les tâches T18 à T22 de [PLAN.md](PLAN.md), qui donnent aussi le repli.
+Les cibles marquées « prototype » sont vérifiées par les tâches T18 à T22 de [v1.2/plan.md](v1.2/plan.md), qui donnent aussi le repli.
 
 | Exigence | Cible V1.2 |
 | --- | --- |
@@ -313,7 +313,7 @@ Les cibles marquées « prototype » sont vérifiées par les tâches T18 à T22
 
 ## Spécifications fonctionnelles V1.3
 
-La V1.3 s'ajoute à la V1.2 et porte sur l'expérience utilisateur. Les choix fonctionnels, avec les textes exacts de l'interface et le tableau des sons, viennent de `SPEC-V1.3.md` (le § cité entre parenthèses) ; le découpage en tâches est dans [PLAN.md](PLAN.md), les changements de protocole (version 4) dans [PROTOCOL.md](PROTOCOL.md). Les textes entre guillemets sont à reprendre mot pour mot.
+La V1.3 s'ajoute à la V1.2 et porte sur l'expérience utilisateur. Les choix fonctionnels, avec les textes exacts de l'interface et le tableau des sons, viennent de `SPEC-V1.3.md` (le § cité entre parenthèses) ; le découpage en tâches est dans [v1.3/plan.md](v1.3/plan.md), les changements de protocole (version 4) dans [PROTOCOL.md](PROTOCOL.md). Les textes entre guillemets sont à reprendre mot pour mot.
 
 ### Exigences modifiées
 
@@ -384,7 +384,7 @@ Celles de la V1.2 ne changent pas : ports, image Docker, mémoire, latences. Le 
 
 ## Spécifications fonctionnelles V1.4
 
-La V1.4 s'ajoute à la V1.3 et porte sur l'identité visuelle, la navigation et la traduction. Les choix fonctionnels viennent de `SPEC-V1.4.md` (le § cité entre parenthèses) et de la maquette de `docs/design/v1.4/` ; le découpage en tâches est dans [PLAN.md](PLAN.md). Le serveur, le protocole, l'audio et la vidéo ne changent pas. Les textes entre guillemets sont les textes français, à reprendre mot pour mot ; leur traduction anglaise est dans les catalogues (F187). Les choix faits là où `SPEC-V1.4.md` ne dit rien sont notés « à valider par Bastien » dans [DECISIONS.md](DECISIONS.md), section « V1.4 — choix du cadrage ».
+La V1.4 s'ajoute à la V1.3 et porte sur l'identité visuelle, la navigation et la traduction. Les choix fonctionnels viennent de `SPEC-V1.4.md` (le § cité entre parenthèses) et de la maquette de `docs/design/v1.4/` ; le découpage en tâches est dans [v1.4/plan.md](v1.4/plan.md). Le serveur, le protocole, l'audio et la vidéo ne changent pas. Les textes entre guillemets sont les textes français, à reprendre mot pour mot ; leur traduction anglaise est dans les catalogues (F187). Les choix faits là où `SPEC-V1.4.md` ne dit rien sont notés « à valider par Bastien » dans [v1.4/decisions.md](v1.4/decisions.md), section « V1.4 — choix du cadrage ».
 
 ### Exigences modifiées
 
@@ -463,7 +463,7 @@ Celles de la V1.3 ne changent pas. Le serveur et `crates/protocol` ne changent p
 
 ## Spécifications fonctionnelles V1.5
 
-La V1.5 s'ajoute à la V1.4 et porte sur le chat texte : mise en forme, liens, emojis et réactions, réponses, messages épinglés, recherche. Les choix fonctionnels viennent de `SPEC-V1.5.md` (le § cité entre parenthèses) ; les choix techniques, les prototypes et le découpage en tâches sont dans [PLAN.md](PLAN.md), les changements de protocole (version 5) dans [PROTOCOL.md](PROTOCOL.md). L'audio, la vidéo et le partage d'écran ne changent pas. Le style est celui de la V1.4. Les textes entre guillemets sont les textes français ; leur traduction anglaise est dans les catalogues (F187). Les choix faits là où `SPEC-V1.5.md` ne dit rien sont notés « à valider par Bastien » dans [DECISIONS.md](DECISIONS.md), section « V1.5 — choix du cadrage ».
+La V1.5 s'ajoute à la V1.4 et porte sur le chat texte : mise en forme, liens, emojis et réactions, réponses, messages épinglés, recherche. Les choix fonctionnels viennent de `SPEC-V1.5.md` (le § cité entre parenthèses) ; les choix techniques, les prototypes et le découpage en tâches sont dans [PLAN.md](PLAN.md), les changements de protocole (version 5) dans [PROTOCOL.md](PROTOCOL.md). L'audio, la vidéo et le partage d'écran ne changent pas. Le style est celui de la V1.4. Les textes entre guillemets sont les textes français ; leur traduction anglaise est dans les catalogues (F187). Les choix faits là où `SPEC-V1.5.md` ne dit rien sont notés « à valider par Bastien » dans [v1.5/decisions.md](v1.5/decisions.md), section « V1.5 — choix du cadrage ».
 
 ### Exigences modifiées
 
@@ -556,7 +556,7 @@ La V1.5 s'ajoute à la V1.4 et porte sur le chat texte : mise en forme, liens, e
 
 ### Exigences non fonctionnelles V1.5
 
-Celles de la V1.4 ne changent pas : ports, image Docker, mémoire du serveur et du client, latences, démarrage. Sa phrase « le serveur et `crates/protocol` ne changent pas » ne vaut plus, ni celle de la V1.3 « le serveur n'ajoute aucune dépendance » : la V1.5 change le serveur et le protocole, et ajoute au serveur les deux dépendances notées dans [DECISIONS.md](DECISIONS.md). Les cibles marquées « prototype » sont vérifiées par T56 et T57 de [PLAN.md](PLAN.md), qui donnent aussi le repli.
+Celles de la V1.4 ne changent pas : ports, image Docker, mémoire du serveur et du client, latences, démarrage. Sa phrase « le serveur et `crates/protocol` ne changent pas » ne vaut plus, ni celle de la V1.3 « le serveur n'ajoute aucune dépendance » : la V1.5 change le serveur et le protocole, et ajoute au serveur les deux dépendances notées dans [v1.5/decisions.md](v1.5/decisions.md). Les cibles marquées « prototype » sont vérifiées par T56 et T57 de [PLAN.md](PLAN.md), qui donnent aussi le repli.
 
 | Exigence | Cible V1.5 |
 | --- | --- |

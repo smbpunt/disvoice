@@ -1,0 +1,124 @@
+# Disvoice V1.1 — Décisions et mesures
+
+Partie V1.1 de [DECISIONS.md](../DECISIONS.md).
+
+## V1.1 — choix de `SPEC-V1.1.md`
+
+- **Historique** — Réglage par canal, « depuis l'arrivée » par défaut, y compris pour les canaux existants : un nouveau venu ne lit pas ce qui s'est dit avant lui.
+- **Non-lus** — Les messages antérieurs à l'arrivée ne comptent jamais : c'est la correction du bug où un nouveau voyait tout l'historique en non-lu.
+- **Sons** — Générés dans le code et mixés localement : aucun fichier audio, aucune licence, rien d'envoyé aux autres.
+- **Page de réglages** — Une icône engrenage et une page à onglets : les petits boutons du bas ne tenaient plus.
+- **Administration et jeton admin** — Dans un menu sur le nom du serveur : ils sont propres à chaque serveur, pas à l'application.
+- **Mot de passe absent** — Message distinct du mot de passe faux, et non compté dans la limite par IP : ne rien saisir n'est pas une tentative d'intrusion.
+- **Popups** — Le clic extérieur ne ferme qu'une popup intacte, et jamais l'alerte d'empreinte : on ne perd pas une saisie ni une alerte de sécurité par un clic à côté.
+- **Retrait d'un serveur** — Confirmation demandée : l'action efface le serveur de la liste.
+- **Formulaires** — Tab, Maj+Tab et Entrée partout : comportement attendu de tout formulaire.
+- **Fichier de configuration** — Il décrit tout l'état administrable et remplace F52 : on peut le donner à un LLM pour administrer le serveur.
+- **Mot de passe hors du fichier** — Changé dans le client, ou `DISVOICE_INITIAL_PASSWORD` sur base vide : un secret ne traîne pas dans un fichier relu par un LLM.
+- **Réseau** — Dans le fichier, appliqué au redémarrage seulement : on ne change pas un port d'écoute à chaud.
+- **Identifiants stables** — Chaque canal et catégorie en porte un : un renommage ne détruit pas l'historique.
+- **Miroir** — Le fichier suit l'état et l'état suit le fichier, à chaud : une seule description du serveur, toujours à jour.
+- **Fichier invalide** — Ignoré, signalé dans les logs, jamais écrasé : l'admin garde son travail en cours.
+- **Absent = supprimé** — Avec sauvegarde de la base avant (10 gardées) : le fichier décrit l'état complet, et une erreur reste rattrapable.
+- **MCP** — Binaire stdio lancé chez l'admin, connecté par le WebSocket comme un client : les droits restent vérifiés au même endroit, et ça marche avec un serveur distant ou sous Docker.
+- **Identité dédiée du MCP** — Une identité n'a qu'une session : réutiliser celle de l'admin déconnecterait son client.
+- **`allow_deletions`** — « Appliquer » refuse toute suppression sans cette option : un LLM ne détruit rien par accident.
+- **Canal réservé aux admins** — Réglage de canal appliqué par le serveur : il sert de salon admin et de canal du bot.
+- **Bot** — Processus séparé, identité à lui : le serveur ne contacte toujours aucun service externe.
+- **Bot, un seul canal** — Il ne lit que son canal réservé et n'obéit qu'aux admins : cela limite l'injection de prompt.
+- **Bot, confirmation** — Plan posté puis réponse explicite d'un admin avant toute action destructive : un LLM ne supprime, n'expulse ni ne bannit seul.
+- **Bot, fournisseurs** — API Anthropic et API compatible OpenAI : cela couvre les services courants et les modèles locaux.
+- **Bot, clé API** — Par variable d'environnement, jamais dans un fichier ni dans les logs : c'est un secret.
+- **Bot, garde-fous** — Requêtes par minute et taille du contexte réglables : le coût reste borné.
+- **Périmètre** — Le MCP admin et le bot admin unique entrent ; les bots non admins restent dehors.
+
+## V1.1 — choix techniques
+
+- **Protocole version 2** — `ChannelInfo` change de forme : un client V1 reçoit `unsupported_version`, client et serveur se mettent à jour ensemble.
+- **Plancher d'historique** — « Depuis l'arrivée » se mesure par l'identifiant du dernier message existant à la création de l'utilisateur, pas par la date : les identifiants croissent toujours, une horloge peut reculer.
+- **Canal réservé invisible** — Une requête d'un membre sur un canal réservé répond `not_found`, pas `forbidden` : le canal n'existe pas pour lui.
+- **Diffusions filtrées dans le registre** — Chaque diffusion porte une portée et le registre décide par destinataire avec les fonctions de `rights` : un seul endroit, impossible d'oublier un filtre dans un module.
+- **`view_refreshed`** — Quand ce qu'une session a le droit de voir change (rôle, canal rendu public), elle reçoit un état complet : pas de message dédié pour les non-lus et les présences à rattraper.
+- **Sons** — Deux sons (entrée, sortie), aucun pour les présents à mon arrivée ni au retour automatique après une coupure : un son signale un mouvement, pas un état.
+- **Journaux dans le client** — Lecture de la fin du fichier pendant que l'onglet est ouvert : même source que « Ouvrir le fichier », pas d'état global ni de dépendance en plus dans `client-core`.
+- **Entrée dans l'onglet Identité** — Elle ne valide rien : il y a deux actions (exporter, importer), à l'utilisateur de choisir.
+- **Focus** — L'ordre des champs vit dans le modèle, et le champ actif envoie son nom avec Tab : le modèle ne sait pas où l'utilisateur a cliqué.
+- **Moteur de configuration dans le serveur** — Module `config/` pur, pas un crate à part : seul le serveur analyse et applique, le MCP et le bot envoient du TOML par le protocole.
+- **`toml_edit`** — Pour réécrire le fichier en gardant commentaires et mise en forme ; régénérer le fichier les perdrait.
+- **Identifiant stable = identifiant de la base** — Écrit par le serveur dans le fichier : déjà unique, aucune colonne en plus.
+- **`config_version = 2`** — Un fichier V1 n'est jamais appliqué : « absent = supprimé » effacerait tous les canaux créés depuis le client.
+- **Bannissements avec date de fin** — Le fichier porte une date absolue, pas une durée : une durée relue repartirait de zéro à chaque application.
+- **Admins et bannissements par clé publique** — Tables `admin_keys` et `bans` indexées par la clé : on peut déclarer admin ou bannir une identité jamais connectée (la clé du MCP est ajoutée avant sa première connexion).
+- **Fin des « admins du TOML toujours admins »** (décision T1) — La liste du fichier est le miroir des rôles : rétrograder depuis le client retire la clé du fichier.
+- **Dernier admin** — Un plan ou un fichier qui retire le dernier admin est refusé : le jeton du premier démarrage ne sert qu'une fois.
+- **Maximum d'utilisateurs et débit par défaut en base** — Ils changent à chaud ; `Context.config` ne garde que le réseau.
+- **Surveillance par scrutation** — Taille, date puis empreinte toutes les 2 secondes, sans crate : fiable sur un volume Docker et avec les éditeurs qui remplacent le fichier, là où `notify` ne l'est pas.
+- **Deux lectures identiques** — Un contenu n'est appliqué qu'une fois stable : un fichier à moitié écrit ne supprime rien.
+- **Dernière version synchronisée gardée** — Un changement du fichier est sa différence avec cette version : corriger un fichier invalide n'annule pas ce que les clients ont fait entre-temps.
+- **Écriture atomique** — Fichier temporaire puis renommage : personne ne lit un fichier tronqué.
+- **Sauvegarde par `VACUUM INTO`** — Copie cohérente en mode WAL, en une instruction ; copier le fichier de la base ne le serait pas.
+- **Application en une transaction** — Les écrivains acceptent la transaction de l'appelant : un plan s'applique en entier ou pas du tout.
+- **Révision** — SHA-256 de la forme canonique de l'état, vérifiée par `plan_config` et `apply_config` : un TOML lu avant un changement ne l'écrase pas.
+- **Réseau en lecture seule par le protocole** — `[network]` ne se change que dans le fichier sur le serveur : un LLM ne rend pas le serveur injoignable.
+- **TOML borné à 32 Kio** — Il passe dans une trame de 64 Kio, échappement JSON compris.
+- **Signal au miroir** — Une fonction pure au `match` exhaustif sur `ClientMessage` dit si une requête touche la configuration : un nouveau message ne peut pas être oublié.
+- **Feature `audio` de `client-core`** — Le MCP et le bot se compilent sans cpal, Opus ni meson, et le bot tient dans une image musl.
+- **Moteur d'outils dans `client-core`** — Module `admin_tools`, pas un crate à part : c'est de la logique cliente, et deux binaires seulement s'en servent.
+- **`rmcp`** — SDK Rust officiel de MCP, transport stdio : il suit les évolutions du protocole MCP.
+- **`schemars`** — Un seul schéma d'arguments par outil, pour le MCP et les deux fournisseurs.
+- **`reqwest` avec rustls** — Client HTTP en flux pour les fournisseurs, racines de certificats embarquées pour l'image `scratch`.
+- **Clients LLM maison** — Un trait `LlmProvider` et deux implémentations fines, analyseur SSE pur : deux formats seulement, et le faux fournisseur de test est trivial.
+- **Confirmation par code** — Le bot donne un code, l'admin répond « confirmer CODE », et c'est le code du bot qui vérifie : le LLM ne décide jamais qu'une confirmation a eu lieu.
+- **Éditions du bot** — Au plus une par seconde : la cadence d'une session est de 10 trames par seconde.
+
+## V1.1 — en cours de route
+
+- **T7** — À chaud, le registre reçoit la nouvelle disposition ou le nouveau rôle avant les sorties du vocal : un membre qui perd un canal ne reçoit pas de `voice_left`, `layout_changed` ou `view_refreshed` l'efface déjà. Les admins reçoivent ce `voice_left`.
+- **T7** — Chaque disposition porte un numéro attribué dans le thread de la base ; le registre ignore une disposition plus ancienne que la sienne.
+- **T7** — Une catégorie dont tous les canaux sont réservés est cachée aux membres ; une catégorie vide reste visible. Un canal inconnu du registre n'est montré à personne.
+- **T7** — Le plancher d'historique s'applique aussi aux admins : modifier ou supprimer un message antérieur à son arrivée, en « depuis l'arrivée », répond `not_found`.
+- **T7** — `view_refreshed` est envoyé à chaque changement de rôle et aux membres qui gagnent un canal existant ; un canal nouvellement créé n'en déclenche pas.
+- **T7** — Seul `join_voice` vérifie l'accès au canal ; le reste de la signalisation vocale n'agit que sur la place de la session.
+- **T8** — Mes sons viennent de mon geste (rejoindre, raccrocher), pas des présences diffusées : être expulsé ou voir son canal supprimé ne joue pas de son de départ. Le son d'entrée part au clic.
+- **T8** — Un nouveau son remplace celui en cours. Après un départ, la sortie reste ouverte au plus 1 s pour finir le son.
+- **T8** — Par défaut : sons cochés, volume 50 %.
+- **T8** — Écho acoustique : sur haut-parleurs, l'annulation d'écho n'efface pas toujours un son court ; il peut ouvrir l'activation vocale et repartir par le micro. Non corrigé, à trancher.
+- **T9** — Un identifiant inconnu est refusé par le plan, pas par l'analyse : il faut connaître l'état. `locate` donne sa ligne pour le message d'erreur.
+- **T9** — `has_deletions` ne compte que les canaux et les catégories (perte de données) ; retirer un admin ou débannir n'en fait pas partie.
+- **T9** — Le plan refuse de retirer le dernier admin seulement si l'état courant en a un : un serveur qui attend son jeton reste modifiable.
+- **T9** — Changer le type (texte, vocal) d'un canal existant est refusé par le plan. Un canal vocal sans `bitrate_kbps` prend le débit par défaut ; `history` et `audience` sont facultatifs.
+- **T9** — `diff` ne déplace que les éléments hors de la plus longue suite déjà dans l'ordre. Après une retouche, une section créée (par exemple `[[bans]]`) se place en fin de fichier.
+- **T9, pour T13 et T14** — La base doit rendre admins et bannissements dans un ordre stable (la révision en dépend). Le miroir construit l'état avec le `[network]` du fichier, et applique `diff(dernière version synchronisée, fichier)`, jamais `Plan::new(état, fichier)`.
+- **T10** — Le menu du serveur est un menu déroulant sous son nom, que toute autre action referme. Quitter un onglet des réglages remet son état à zéro.
+- **T10** — Journaux : ligne la plus récente en haut, « Copier » copie les lignes affichées (filtrées), une ligne sans niveau prend celui de la précédente. Lecture toutes les 300 ms, à partir des 128 derniers Kio.
+- **T10** — Sans serveur, la page de réglages s'ouvre par un bouton « Réglages » de l'écran vide et de l'écran hors ligne (`main_area.rs`).
+- **T11** — Transition jusqu'à T14 : à chaque démarrage, les admins du fichier V1 s'ajoutent à la base (sans en retirer) et le maximum d'utilisateurs et le débit par défaut du fichier remplacent ceux de la base. Un admin du fichier rétrogradé depuis le client redevient donc admin au redémarrage, jusqu'à T14.
+- **T11** — Le maximum d'utilisateurs est relu en base à chaque connexion ; le changer ne déconnecte personne.
+- **T11** — `unban` passe par `Action::Moderate`. Débannir une clé non bannie répond `not_found` ; un bannissement expiré reste levable tant que sa ligne existe.
+- **T11, pour T13** — Le serveur n'envoie pas encore `default_bitrate_changed` : T13 l'ajoute aux effets de l'application d'une configuration. Aucune requête ne bannit une clé jamais vue ni ne change le maximum d'utilisateurs avant T13.
+- **T12** — Une saisie compte comme modifiée dès la première frappe, même effacée ensuite. Comptent aussi : un ajout de serveur en cours, un jeton envoyé, un renommage, un bannissement ou une confirmation ouverts dans l'administration.
+- **T12** — La confirmation du retrait d'un serveur n'a pas de champ : Entrée ne la valide pas, il faut cliquer « Retirer ». Un clic extérieur l'annule.
+- **T12** — En administration, aucun champ n'a le focus à l'ouverture ; la saisie qu'on vient d'ouvrir le reçoit. Historique et accès d'un canal se règlent par un bouton qui bascule.
+- **T13** — Sans `allow`, `apply_config` refuse tout changement qui retire quelque chose, y compris retirer un admin ou débannir. La sauvegarde, elle, n'a lieu que s'il y a perte de données (canal ou catégorie).
+- **T13** — Si le TOML commenté dépasse 32 Kio (vers 45 canaux), `get_config` rend la forme sans commentaires ; `config_too_large` seulement si elle dépasse aussi.
+- **T13** — `[network]` modifié par le protocole : `invalid_config` sans ligne. Erreur d'analyse : sa ligne, la colonne dans le message.
+- **T13** — Sauvegardes dans `<data>/backups/`, nommées `disvoice-AAAAMMJJTHHMMSS.mmmZ-NNN.sqlite`. Le maximum d'utilisateurs appliqué n'est pas diffusé : il est relu à chaque connexion.
+- **T13, pour T14** — `apply` prend un `Plan` : le miroir a besoin d'un point d'entrée qui applique des changements déjà calculés (`diff(dernière version synchronisée, fichier)`).
+- **T14** — Deux sources de configuration : le fichier miroir pour le binaire, une configuration fixe sans fichier pour les tests des autres crates (`config_version` y est facultatif). Sur le disque, un fichier sans version reste un fichier V1.
+- **T14** — Démarrage, en plus des quatre cas : base existante et fichier invalide, le serveur démarre sur la dernière version synchronisée et laisse le fichier intact ; fichier valide sans version synchronisée connue, la base fait foi et le fichier est réécrit.
+- **T14** — Base vide et fichier qui contient déjà des `id` : refusé. Fichier supprimé à chaud : réécrit depuis l'état. Changement du fichier qui vise un canal supprimé entre-temps par un client : fichier refusé en entier, comme invalide.
+- **T14** — Dernière version synchronisée gardée dans `data/disvoice.synced.toml`. Le fichier V1 est copié en `.v1` puis remplacé à la fin.
+- **T14** — `DISVOICE_INITIAL_PASSWORD` sur une base existante : ignoré, avec une ligne dans les logs ; une valeur invalide bloque le démarrage.
+- **T14** — Limite connue : un éditeur qui réenregistre un ancien contenu sans les `id` écrits par le serveur provoque une suppression suivie d'une recréation.
+- **T15** — La connexion des outils passe par `ServerManager` (reconnexion, liste des connectés tenue à jour) : aucune requête ne donne la liste des connectés.
+- **T15** — `list_users` est refusé à un non-admin d'après le rôle annoncé par le serveur : seul contrôle fait côté client, il ne donne aucun droit.
+- **T15** — `read_config` rend la révision puis le TOML intact. `serve` refuse de démarrer sans `init`. Pseudo par défaut : `disvoice-mcp`.
+- **T16** — Le contexte est formé des messages du canal reçus depuis le lancement du bot, sans relecture de l'historique au démarrage (le rôle des auteurs hors ligne est inconnu).
+- **T16** — Actions à confirmer : `apply_config` avec suppressions, `kick` et `ban`. `unban` et `apply_config` sans suppression passent directement.
+- **T16** — Code de 6 caractères, à usage unique, valable 5 minutes par défaut ; au plus 8 actions en attente. Le plan et le code sont postés dans le canal ; le LLM apprend seulement que l'action attend un admin.
+- **T16** — Au plus 8 requêtes enchaînées par tour. Canal non réservé : le bot l'explique dans le canal et ne répond pas. Expulsé ou banni, il s'arrête en erreur.
+- **T16** — Anthropic : en-tête `anthropic-version: 2026-10-21`, `max_tokens` 16 000 par défaut. OpenAI compatible : `max_tokens`, clé facultative (modèles locaux).
+- **T16** — Deux fichiers en plus de la liste (`session.rs`, `turn.rs`) pour rester sous 400 lignes. Le fournisseur scénarisé est compilé dans la bibliothèque mais ne peut pas être choisi dans la configuration.
+- **T17** — Premier démarrage : initialisation de la base et application du fichier dans une seule transaction (`provisioning/seed.rs`). Avant, un échec entre les deux laissait une base vide qui faisait ensuite foi sur le fichier.
+- **T17** — Essais à la main non faits (MCP dans Claude Code, bot avec un vrai fournisseur) : notés non vérifiés dans la recette.
+- **T17** — Test de charge relancé par le chef d'orchestre après fusion, serveur démarré par le test avec le fichier version 2 : 50 clients, 0 perte sur 337 500 trames, médiane 0,79 ms, p95 1,91 ms, pic mémoire 44,9 Mio.

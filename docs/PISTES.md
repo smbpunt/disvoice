@@ -107,5 +107,7 @@ Par intérêt estimé :
 - **Soundboard** : petits sons joués dans le canal, proche du bot musique.
 - **Journal d'audit** des actions d'admin, consultable dans le client.
 - **Nombre total de membres** d'un serveur, sous son nom (« 12 en ligne · 41 membres », maquette V1.4) : `welcome` ne donne que les connectés, il faut un champ de protocole de plus. Reporté par Bastien le 09/12/2026.
+- **Bouton des épinglés masqué sans épinglé** (retour RS2, [v1.5/essais.md](v1.5/essais.md)) : le client ne connaît le nombre d'épinglés d'un canal qu'en ouvrant la liste ; il faut le donner dans le protocole et le tenir à jour à l'épinglage. À faire au fil de l'eau. Reporté par Bastien le 10/12/2026.
+- **Écran d'administration à revoir** (onglet « Canaux » surtout) : chaque ligne aligne flèches, « Catégorie → », « Renommer » et un « Supprimer » rouge, plus une seconde rangée de boutons d'état (« Historique depuis l'arrivée », « Pour tous », « Mise en forme : activée ») qu'on ne distingue pas d'actions ; champs de création sans libellé ni invite ; « Dans : » et la catégorie affichée en double. Piste : une ligne par canal avec son nom, une fiche ou un menu pour les actions et les réglages. Demandé par Bastien le 10/12/2026, pour plus tard.
 
 Déjà repoussés et toujours à garder en tête : client web (V2), client Linux, webcam, invitations à jeton.

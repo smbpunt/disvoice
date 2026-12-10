@@ -3,7 +3,7 @@
 //! thème, la taille ou le facteur d'échelle change, jamais fenêtre au
 //! repos. Les pixels (taches et tuile de grain) sont calculés par
 //! `client-core`, hors du fil de l'interface ; ici, on les étire et on les
-//! répète (piste B du prototype T43, consignes de `docs/DECISIONS.md`).
+//! répète (piste B du prototype T43, consignes de `docs/v1.4/decisions.md`).
 //!
 //! - Les images des deux thèmes sont calculées une fois et gardées : un
 //!   `drop_image` ne libère l'atlas que quand toute sa texture est vide, et

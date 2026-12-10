@@ -622,11 +622,11 @@ V1.2 :
 
 ## V1.2 — reste à livrer
 
-Tout le protocole de la V1.2 est livré : serveur, `client-core` (session `screen`, T27), captures et codecs de macOS et Windows (T29, T30) et interface (T31). Il ne reste que les essais à la main de [ESSAIS.md](ESSAIS.md).
+Tout le protocole de la V1.2 est livré : serveur, `client-core` (session `screen`, T27), captures et codecs de macOS et Windows (T29, T30) et interface (T31). Il ne reste que les essais à la main de [v1.2/essais.md](v1.2/essais.md).
 
 Le push-to-talk (F99–F103), le lien d'invitation (F104–F107), la réduction de bruit (F126–F128) et l'autocomplétion (F113) ne changent rien au protocole : le lien est fabriqué par le client avec l'adresse et l'empreinte qu'il connaît.
 
-Points tranchés par le prototype de relais (T19, voir « V1.2 — mesures des prototypes » de [DECISIONS.md](DECISIONS.md)) :
+Points tranchés par le prototype de relais (T19, voir « V1.2 — mesures des prototypes » de [v1.2/decisions.md](v1.2/decisions.md)) :
 
 - Pistes de réception proposées par le client, dont le serveur change la source sans renégocier : confirmé (aussi avec des horloges RTP différentes par partageur). Le repli `share_track` est inutile et n'existe pas.
 - Mode de str0m pour la vidéo : par trames, comme l'audio.

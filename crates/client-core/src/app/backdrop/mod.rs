@@ -1,6 +1,6 @@
 //! Fond de la fenêtre (F157), calculé sans interface : couleur unie, deux
 //! taches de dégradé et une tuile de grain, selon la piste B du prototype
-//! T43 (`docs/DECISIONS.md`, « V1.4 — mesures du prototype »).
+//! T43 (`docs/v1.4/decisions.md`, « V1.4 — mesures du prototype »).
 //!
 //! Les taches sont calculées une fois par apparence, en basse résolution
 //! (un texel tous les [`BLOB_STEP`] points), et l'interface les étire. La
