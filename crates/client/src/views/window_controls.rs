@@ -29,6 +29,8 @@ mod platform {
         Styled as _, TitlebarOptions, Window, div,
     };
 
+    use disvoice_platform::window::WindowDrag;
+
     use crate::theme::Theme;
 
     /// The client draws the title bar.
@@ -56,12 +58,19 @@ mod platform {
 
     /// A press on the row moves the window (GPUI 0.2.2 cannot, the
     /// system does it); not the second press of a double click, which
-    /// does the action of the system setting.
+    /// does the action of the system setting. The move starts in a
+    /// foreground task, run later from the main queue: never while the
+    /// app is borrowed by the event dispatch (see `disvoice-platform`).
     pub(crate) fn window_gestures(row: Stateful<Div>) -> Stateful<Div> {
         row.occlude()
-            .on_mouse_down(MouseButton::Left, |event, _, _| {
-                if event.click_count < 2 {
-                    disvoice_platform::window::drag_window_with_current_event();
+            .on_mouse_down(MouseButton::Left, |event, _, cx| {
+                if event.click_count >= 2 {
+                    return;
+                }
+                if let Some(drag) = WindowDrag::capture() {
+                    cx.foreground_executor()
+                        .spawn(async move { drag.perform() })
+                        .detach();
                 }
             })
             .on_click(|event, window, _| {
