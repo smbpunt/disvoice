@@ -804,3 +804,18 @@ Rien n'a été vu à l'écran. Les sauts se déclenchent depuis les épinglés, 
 | T65.7 | Aux derniers messages, en bas : un message qui arrive fait suivre le fil ; fil remonté, non. Après un défilement à la molette, le bouton et le marquage lu suivent sans retard visible. | |
 | T65.8 | Sauter à un message supprimé entre-temps : le fil reste où il est, « Ce message n'est plus disponible. » s'affiche. | |
 
+### T67 — épinglés et colonne de droite
+
+Rien n'a été vu à l'écran. Deux clients : alice (admin) et bob (membre).
+
+| N° | Essai | Revu |
+| --- | --- | --- |
+| T67.1 | Alice survole un message : « Épingler » est proposé ; bob ne l'a pas. Après l'épinglage, la marque « Épinglé » apparaît à côté de la date chez les deux, et la ligne « Un message a été épinglé. » sous le dernier message. Elle ne compte pas comme non-lu et disparaît au changement de canal. | |
+| T67.2 | Bouton de l'en-tête (dessin de l'épingle à comparer à Lucide, infobulle, teinte quand la liste est ouverte) : la colonne de droite passe des membres aux épinglés, et revient aux membres par le bouton et par un changement de canal. | |
+| T67.3 | Liste : auteur, date, extrait sur une ligne, spoiler masqué ; « Aucun message épinglé. » pour un canal sans épinglé ; survol ; thème sombre. | |
+| T67.4 | Cliquer un épinglé ancien : le fil saute au message, mis en évidence (essais T65.2 à T65.6). | |
+| T67.5 | Modifier puis supprimer un message épinglé : la liste suit sans la rouvrir. Alice désépingle : la marque et la ligne de la liste disparaissent chez bob. | |
+| T67.6 | Canal « depuis l'arrivée » : bob ne voit dans la liste que les épinglés postérieurs à son arrivée. | |
+| T67.7 | 51ᵉ épinglé : « Ce canal a déjà 50 messages épinglés. ». Avec beaucoup de longs messages épinglés, le lien en bas de la liste charge la suite. | |
+| T67.8 | Fil remonté par un saut, alice épingle un message : pas de ligne « Un message a été épinglé. » chez bob (écart à F219) : dire si cela convient. | |
+

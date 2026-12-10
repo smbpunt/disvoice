@@ -27,6 +27,7 @@ impl AppModel {
         self.remember_room(states);
         self.shown_changed(shown);
         commands.extend(self.settle_thread(states));
+        commands.extend(self.pins_event(event, states));
         commands.extend(self.end_rename_out_of_focus());
         commands.extend(self.share_reconcile(states));
         commands
@@ -177,11 +178,12 @@ impl AppModel {
                 users,
                 total,
             } => self.reactors_arrived(server, *message_id, *emoji, (users, *total)),
-            // Protocole 5 pas encore montré : réactions (T66), épinglés
-            // (T67) et recherche (T69) remplacent ces bras.
+            // Épinglés (T67) : suivis par `pins_event`.
             ServerMessage::MessagePinned { .. }
             | ServerMessage::MessageUnpinned { .. }
             | ServerMessage::Pins { .. } => Vec::new(),
+            // Protocole 5 pas encore montré : la recherche (T69) remplace ce
+            // bras.
             ServerMessage::SearchResults { .. } => Vec::new(),
         }
     }

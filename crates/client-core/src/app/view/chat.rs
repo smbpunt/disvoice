@@ -53,6 +53,7 @@ pub(super) fn view(
             .collect(),
         back_to_latest: !model.thread.sees_latest(state.window_place(channel_id)),
         scroll: model.thread.order(),
+        pins_open: model.side.shown.pins().is_some(),
         composer: composer_view(model, slot, channel.name.as_str(), state, place),
         picker: reactions::picker(model, state, (slot.id, channel_id)),
     })
@@ -103,6 +104,7 @@ fn message_view(
         editing: model.composer.editing() == Some(message.id),
         focused: model.thread.focused() == Some(message.id),
         reactions: reactions::message(model, state, (place.0, place.1), message.id),
+        pin: super::pins::message_pin(model, state, place, message),
     }
 }
 

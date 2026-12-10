@@ -1,9 +1,10 @@
 //! Partie principale : accueil (F150), ou invitation à ajouter un serveur
 //! quand il n'y en a aucun, onglet « Vos serveurs » (F164), serveur hors
 //! ligne, ou un serveur synchronisé : salons avec « ← Accueil » (F165,
-//! F180), chat ou vue d'appel au centre (F181, F184) et membres en ligne
-//! (F183) ; bandeaux d'information, et rappel du partage regardé dans sa
-//! fenêtre à part (F154).
+//! F180), chat ou vue d'appel au centre (F181, F184) et colonne de
+//! droite, membres en ligne ou épinglés (F183, F218) ; bandeaux
+//! d'information, et rappel du partage regardé dans sa fenêtre à part
+//! (F154).
 
 use disvoice_client_core::app::{
     AppView, CenterView, Intent, MainView, OfflineView, ServerView, ShareIntent,
@@ -13,7 +14,7 @@ use gpui::{App, Div, IntoElement, ParentElement as _, SharedString, Styled as _,
 
 use super::controls::chip;
 use super::widgets::{ButtonKind, LinkGround, button, link_on, panel, two_tone};
-use super::{Ctx, call, call_bar, channels, chat, home, members, servers, top_bar};
+use super::{Ctx, call, call_bar, channels, chat, home, servers, side_panel, top_bar};
 use crate::theme::Theme;
 
 /// Tout ce qui est sous la barre du haut, ou tout l'écran d'un serveur.
@@ -50,7 +51,7 @@ pub(crate) fn render(view: &AppView, ctx: &Ctx, cx: &App) -> impl IntoElement {
 /// Serveur synchronisé : colonne des salons, au centre le chat dans son
 /// panneau ou la vue d'appel sur le fond, sous le rappel du partage et
 /// au-dessus de la barre d'appel, dont le bas est celui des colonnes (R1),
-/// puis les membres en ligne.
+/// puis la colonne de droite (F183).
 fn server_view(server: &ServerView, view: &AppView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     let center = match &server.center {
@@ -80,7 +81,7 @@ fn server_view(server: &ServerView, view: &AppView, ctx: &Ctx, cx: &App) -> Div 
                 .child(center.flex_1().min_h_0())
                 .children(call_bar::render(view, ctx)),
         )
-        .child(members::render(&server.members, ctx))
+        .child(side_panel::render(server, ctx))
 }
 
 fn notice_bar(notice: &str, ctx: &Ctx) -> impl IntoElement {

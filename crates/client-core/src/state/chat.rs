@@ -150,6 +150,12 @@ impl ChannelChat {
         }
     }
 
+    /// Message épinglé ou désépinglé (F219) : sa marque suit, s'il est
+    /// chargé.
+    pub(crate) fn pin_changed(&mut self, id: MessageId, pin: disvoice_protocol::PinState) {
+        self.window.pin_changed(id, pin);
+    }
+
     /// Page d'historique demandée par le gestionnaire : la seule attendue.
     pub(crate) fn requested(&mut self, anchor: HistoryAnchor) {
         self.window.requested(anchor);
@@ -283,6 +289,28 @@ impl super::ServerState {
     /// reste là jusqu'à la suivante : sa page ne viendra jamais.
     pub(crate) fn awaited_history(&self, channel_id: ChannelId) -> Option<HistoryAnchor> {
         self.chats.get(&channel_id)?.window().awaited()
+    }
+
+    /// Message chargé d'un canal.
+    pub(crate) fn loaded_message(
+        &self,
+        channel_id: ChannelId,
+        message_id: MessageId,
+    ) -> Option<&ChatMessage> {
+        self.chats.get(&channel_id)?.window().get(message_id)
+    }
+
+    /// Message épinglé ou désépinglé (F219) : sa marque suit s'il est
+    /// chargé ; un canal inconnu n'est pas créé pour autant.
+    pub(crate) fn pin_changed(
+        &mut self,
+        channel_id: ChannelId,
+        message_id: MessageId,
+        pin: disvoice_protocol::PinState,
+    ) {
+        if let Some(chat) = self.chats.get_mut(&channel_id) {
+            chat.pin_changed(message_id, pin);
+        }
     }
 
     /// Page d'historique demandée au serveur (F214) : la seule que la

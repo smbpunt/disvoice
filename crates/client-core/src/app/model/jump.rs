@@ -48,6 +48,9 @@ impl AppModel {
             // page plus ancienne ou plus récente en vol sera ignorée.
             slot.fetched.insert(channel);
             slot.loading.remove(&channel);
+            // La fenêtre sera remplacée : les lignes d'épinglage (F219)
+            // ne vont pas avec elle.
+            self.side.pins.thread_changed();
         }
         let mut commands = self.settle_thread(states);
         if loaded {
@@ -147,8 +150,8 @@ impl AppModel {
         self.mark_current_read(server, channel, states)
     }
 
-    /// Requête refusée, hors partage d'écran : un saut (F214) ici, le reste
-    /// dans [`Self::request_failed`].
+    /// Requête refusée, hors partage d'écran : un saut (F214) ici, les
+    /// épinglés dans `pins_refused`, le reste dans [`Self::request_failed`].
     pub(super) fn request_refused(
         &mut self,
         server: ServerId,
@@ -157,7 +160,15 @@ impl AppModel {
         states: &dyn ServerStates,
     ) -> Vec<Command> {
         if let Purpose::Jump(channel, message) = purpose {
-            return self.jump_refused(server, (channel, message), error, states);
+            let mut commands = self.jump_refused(server, (channel, message), error, states);
+            // Un épinglé disparu ne reste pas dans la liste ouverte.
+            if let RequestError::Rejected(ErrorCode::NotFound) = error {
+                commands.extend(self.pins_outdated(server, channel));
+            }
+            return commands;
+        }
+        if let Purpose::Pin(_) | Purpose::Pins(..) = purpose {
+            return self.pins_refused(server, &purpose, error);
         }
         self.request_failed(server, purpose, error);
         Vec::new()
@@ -211,6 +222,7 @@ impl AppModel {
         }
         slot.loading.insert(channel);
         slot.fetched.insert(channel);
+        self.side.pins.thread_changed();
         Some(fetch(server, channel, HistoryAnchor::Latest))
     }
 }

@@ -1,7 +1,8 @@
 //! Un message : auteur, date et heure (F31), texte mis en forme avec ses
 //! liens, ses spoilers et ses mentions mises en évidence (F190 à F202,
 //! F112), surligné s'il me mentionne (F115) ou s'il est visé par un
-//! saut (F214), marque « modifié » et actions permises (F33, F34).
+//! saut (F214), marque « modifié » et actions permises (F33, F34),
+//! marque d'épingle et « Épingler » ou « Désépingler » (F217, F219).
 //! Dessiné par la liste virtualisée du fil, hors du contexte des autres
 //! vues : il ne reçoit que ce qu'il dessine.
 
@@ -12,6 +13,7 @@ use gpui::{
     Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString, Styled as _, div,
 };
 
+use super::pins;
 use super::reactions;
 use super::rich_text;
 use super::widgets::link;
@@ -94,6 +96,7 @@ fn heading(message: &MessageView, ctx: &Painter<'_>, group: SharedString) -> Div
         .when(message.edited, |row| {
             row.child(small(ChatText::Edited.text(ctx.lang).into()))
         })
+        .when(message.pin.pinned, |row| row.child(pins::marker(ctx)))
         .child(actions(message, ctx, group))
 }
 
@@ -116,6 +119,14 @@ fn actions(message: &MessageView, ctx: &Painter<'_>, group: SharedString) -> imp
                 t,
             ))
         })
+        .children(message.pin.action.as_ref().map(|action| {
+            link(
+                SharedString::from(format!("pin-{id}")),
+                action.label.clone(),
+                ctx.intents.on_click(action.intent.clone()),
+                t,
+            )
+        }))
         .when(message.can_delete, |row| {
             row.child(link(
                 SharedString::from(format!("delete-{id}")),

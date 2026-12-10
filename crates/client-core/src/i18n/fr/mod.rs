@@ -20,6 +20,7 @@ pub(super) mod identity;
 pub(super) mod input;
 #[cfg(feature = "share")]
 pub(super) mod library;
+pub(super) mod pins;
 #[cfg(feature = "share")]
 pub(super) mod reactions;
 #[cfg(feature = "share")]

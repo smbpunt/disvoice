@@ -15,7 +15,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Bound;
 
-use disvoice_protocol::{ChatMessage, HistoryAnchor, HistoryState, MessageId};
+use disvoice_protocol::{ChatMessage, HistoryAnchor, HistoryState, MessageId, PinState};
 
 /// Où se trouve la fenêtre dans l'historique du canal.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -242,6 +242,13 @@ impl MessageWindow {
     pub(crate) fn edited(&mut self, message: ChatMessage) {
         if let Some(known) = self.messages.get_mut(&message.id) {
             *known = message;
+        }
+    }
+
+    /// Message épinglé ou désépinglé : sa marque suit, s'il est chargé.
+    pub(crate) fn pin_changed(&mut self, id: MessageId, pin: PinState) {
+        if let Some(known) = self.messages.get_mut(&id) {
+            known.pin = pin;
         }
     }
 

@@ -6,6 +6,7 @@ use std::path::PathBuf;
 mod admin;
 mod field;
 mod library;
+mod pins;
 mod react;
 mod settings;
 mod share;
@@ -23,6 +24,7 @@ use crate::servers::ServerId;
 pub use admin::{AdminIntent, AdminTab, AdminTarget, BanChoice, Moderation};
 pub use field::Field;
 pub use library::{DropTarget, LibraryIntent};
+pub use pins::PinIntent;
 pub use react::{HoverSpot, PointerMove, ReactIntent};
 pub use settings::{LogLevelFilter, SettingsTab};
 pub use share::ShareIntent;
@@ -304,4 +306,6 @@ pub enum Intent {
     Library(LibraryIntent),
     /// Emojis et réactions (F203 à F210).
     React(ReactIntent),
+    /// Messages épinglés du canal affiché (F217, F218).
+    Pins(PinIntent),
 }

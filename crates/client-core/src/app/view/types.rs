@@ -224,6 +224,9 @@ pub struct ChatView {
     pub back_to_latest: bool,
     /// Dernier défilement demandé, appliqué une fois par numéro (F214).
     pub scroll: Option<ScrollOrder>,
+    /// La liste des épinglés est ouverte dans la colonne de droite : le
+    /// bouton de l'en-tête la referme (F218).
+    pub pins_open: bool,
     /// Zone d'écriture.
     pub composer: ComposerView,
     /// Sélecteur d'emojis ouvert (F203, F206).
@@ -273,6 +276,8 @@ pub struct MessageView {
     pub focused: bool,
     /// Pastilles et « Réagir » (F206 à F210).
     pub reactions: ReactionsView,
+    /// Marque, action et lignes d'épinglage (F217, F219).
+    pub pin: super::MessagePinView,
 }
 
 /// Pseudo proposé sous la zone d'écriture (F113).

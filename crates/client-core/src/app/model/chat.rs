@@ -205,8 +205,10 @@ impl AppModel {
     /// Garde le texte analysé des messages chargés du canal affiché (F190
     /// à F194, F200) : appelé avant chaque écran publié, il n'analyse que
     /// les messages nouveaux ou modifiés, ou tous si le canal affiché ou
-    /// son réglage de mise en forme a changé (F199, bascule à chaud).
+    /// son réglage de mise en forme a changé (F199, bascule à chaud). Les
+    /// extraits de la liste des épinglés ouverte suivent (F218).
     pub(crate) fn sync_bodies(&mut self, states: &dyn ServerStates) {
+        self.sync_pin_excerpts(states);
         let Some((server, channel)) = self.current() else {
             return;
         };
@@ -283,6 +285,8 @@ impl AppModel {
             }
             // Saut refusé : passé par `jump_refused`.
             Purpose::Jump(..) => return,
+            // Épinglés : passés par `pins_refused`.
+            Purpose::Pin(_) | Purpose::Pins(..) => return,
             Purpose::Admin(action) => return self.admin_failed(action, error),
             Purpose::Token => return self.token_failed(error),
             Purpose::React => return self.reaction_failed(error),

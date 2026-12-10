@@ -42,6 +42,9 @@ pub struct ServerView {
     pub center: CenterView,
     /// Colonne des membres en ligne (F183).
     pub members: MembersView,
+    /// Ce que montre la colonne de droite : les membres, ou la liste des
+    /// épinglés du chat affiché (F183, F218).
+    pub side: super::SideView,
     /// Pseudo de l'utilisateur sur ce serveur.
     pub me: String,
     /// Initiales et teinte de mon avatar, en bas des salons (F180).

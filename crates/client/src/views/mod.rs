@@ -26,6 +26,7 @@ pub(crate) mod message;
 pub(crate) mod modals;
 pub(crate) mod moderation;
 pub(crate) mod participants;
+pub(crate) mod pins;
 pub(crate) mod reactions;
 pub(crate) mod rich_text;
 pub(crate) mod servers;
@@ -33,6 +34,7 @@ pub(crate) mod settings;
 pub(crate) mod share_picker;
 pub(crate) mod share_window;
 pub(crate) mod shortcuts;
+pub(crate) mod side_panel;
 pub(crate) mod slider;
 #[cfg(test)]
 mod tests;
