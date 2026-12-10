@@ -231,6 +231,8 @@ pub struct ChatView {
     pub composer: ComposerView,
     /// Sélecteur d'emojis ouvert (F203, F206).
     pub picker: Option<EmojiPickerView>,
+    /// Barre de recherche de l'en-tête (F220).
+    pub search: super::SearchBarView,
 }
 
 /// Historique au-dessus des messages chargés.

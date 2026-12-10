@@ -485,6 +485,7 @@ Historique des versions :
 - **V1.5, T66** : `client-core` envoie `add_reaction`, `remove_reaction`, `clear_reaction` et `fetch_reactors`, et suit `reaction_changed`, `reaction_cleared`, `reactors`, `reaction_limit_reached` et `history.reactions`.
 - **V1.5, T67** : `client-core` envoie `pin_message`, `unpin_message` et `fetch_pins`, et suit `message_pinned`, `message_unpinned`, `pins` et `ChatMessage.pin` ; le bot, le MCP et la ligne de commande ignorent toujours les épinglés.
 - **V1.5, T68** : `client-core` envoie `send_message.reply_to`, suit `ChatMessage.reply` (la ligne du message cité suit `message_edited` et `message_deleted` du message cité pour les messages chargés ; au rechargement, la variante envoyée par le serveur fait foi) et `UnreadCount.replies` ; le bot, le MCP et la ligne de commande envoient toujours `reply_to` à `null`.
+- **V1.5, T69** : `client-core` envoie `search_messages` (une seule à la fois, `search_results` ne portant pas de numéro de demande) et suit `search_results` ; le bot, le MCP et la ligne de commande n'envoient toujours pas de recherche.
 
 Limites connues de la V1 :
 

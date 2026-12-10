@@ -53,7 +53,7 @@ impl AppModel {
             groups: channels::groups(self, slot, state, active_voice),
             center: self.center(slot, state, states, active_voice, in_call),
             members: call::members(state, lang),
-            side: side::view(self, slot),
+            side: side::view(self, slot, state),
             me_monogram: Monogram::of(&me),
             me,
             my_voice: active_voice.and_then(|channel| call::in_voice(state, channel, lang)),
@@ -83,9 +83,10 @@ impl AppModel {
             let shared = in_call
                 .filter(|(place, _)| *place == (slot.id, channel))
                 .map(|(_, shared)| shared.clone());
-            return CenterView::Call(call::view(state, channel, shared, self.lang()));
+            return CenterView::Call(Box::new(call::view(state, channel, shared, self.lang())));
         }
-        chat::view(self, slot, state, states.active_voice())
-            .map_or(CenterView::NoChannel, CenterView::Chat)
+        chat::view(self, slot, state, states.active_voice()).map_or(CenterView::NoChannel, |chat| {
+            CenterView::Chat(Box::new(chat))
+        })
     }
 }

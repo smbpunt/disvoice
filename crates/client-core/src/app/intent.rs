@@ -9,6 +9,7 @@ mod library;
 mod pins;
 mod react;
 mod reply;
+mod search;
 mod settings;
 mod share;
 
@@ -28,6 +29,7 @@ pub use library::{DropTarget, LibraryIntent};
 pub use pins::PinIntent;
 pub use react::{HoverSpot, PointerMove, ReactIntent};
 pub use reply::ReplyIntent;
+pub use search::{SearchIntent, SearchScopeChoice};
 pub use settings::{LogLevelFilter, SettingsTab};
 pub use share::ShareIntent;
 
@@ -313,4 +315,6 @@ pub enum Intent {
     /// Réponses : « Répondre », annulation de la bande, case de F216
     /// (F211, F216).
     Reply(ReplyIntent),
+    /// Recherche dans les messages du serveur affiché (F220, F222).
+    Search(SearchIntent),
 }

@@ -39,6 +39,7 @@ impl ServerState {
 
     /// Non-lus d'un canal qui répondent à un de mes messages sans me
     /// mentionner (F215).
+    #[cfg(feature = "share")]
     pub(crate) fn unread_replies(&self, channel_id: ChannelId) -> u64 {
         self.chats
             .get(&channel_id)

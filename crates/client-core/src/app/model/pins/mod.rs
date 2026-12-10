@@ -94,7 +94,7 @@ impl AppModel {
         let Some((server, channel)) = self.chat_shown(states) else {
             return Vec::new();
         };
-        self.side.shown = Side::Pins(Box::new(PinsPanel {
+        self.show_side(Side::Pins(Box::new(PinsPanel {
             server,
             channel,
             list: PinList::default(),
@@ -103,7 +103,7 @@ impl AppModel {
                 .and_then(|state| state.channel_history(channel)),
             reload_due: false,
             excerpts: Excerpts::default(),
-        }));
+        })));
         self.request_pins(None).into_iter().collect()
     }
 

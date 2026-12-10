@@ -306,10 +306,7 @@ fn channel_row(channel: &ChannelItem, ctx: &Ctx) -> impl IntoElement {
 /// Signe du canal (« # » ou note), discret, en encre d'accent dans le
 /// vocal où l'on est.
 fn channel_mark(channel: &ChannelItem, t: &Theme) -> Div {
-    let icon = match channel.kind {
-        ChannelKindView::Text => "#",
-        ChannelKindView::Voice => "\u{266a}",
-    };
+    let icon = super::widgets::channel_sign(channel.kind);
     let color = if channel.in_voice {
         t.color.accent_ink
     } else {

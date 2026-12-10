@@ -75,12 +75,14 @@ impl UnreadReplies {
     }
 
     /// Nombre de réponses non lues.
+    #[cfg(any(feature = "share", test))]
     pub(crate) fn count(&self) -> u64 {
         self.before_session + self.ids.len() as u64
     }
 
     /// Plus récente réponse non lue reçue pendant la session, et le
     /// message entier s'il est gardé.
+    #[cfg(any(feature = "share", test))]
     pub(crate) fn last(&self) -> Option<(MessageId, Option<&ChatMessage>)> {
         let last = *self.ids.keys().next_back()?;
         let kept = self.last.as_ref().filter(|message| message.id == last);

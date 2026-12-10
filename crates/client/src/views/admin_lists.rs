@@ -272,10 +272,7 @@ fn channel_actions(channel: &AdminChannelView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     let target = AdminTarget::Channel(channel.id);
     let id = |what: &str| format!("channel-{what}-{}", channel.id);
-    let icon = match channel.kind {
-        ChannelKindView::Text => "#",
-        ChannelKindView::Voice => "\u{266a}",
-    };
+    let icon = super::widgets::channel_sign(channel.kind);
     line(ctx)
         .child(
             div()

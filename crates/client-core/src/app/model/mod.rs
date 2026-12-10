@@ -27,6 +27,7 @@ mod navigation;
 pub(crate) mod pins;
 mod reactions;
 pub(crate) mod replies;
+pub(crate) mod search;
 mod servers;
 mod settings;
 pub(crate) mod share;
@@ -358,6 +359,7 @@ impl AppModel {
             Intent::React(action) => self.react(action, states),
             Intent::Pins(action) => self.pins_intent(action, states),
             Intent::Reply(action) => self.reply_intent(action, states),
+            Intent::Search(action) => self.search_intent(action, states),
         }
     }
 

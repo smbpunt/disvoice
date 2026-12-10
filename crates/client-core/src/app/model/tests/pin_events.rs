@@ -288,3 +288,24 @@ fn a_pin_change_before_the_first_page_asks_again() {
     harness.message(SERVER, pins(ANNONCES, &[160], DONE));
     assert_eq!(listed(&harness), [160]);
 }
+
+/// F218 : reconnexion dans l'ordre réel, `Welcome` (synchronisé) puis
+/// `Connected` : la liste redemandée à la synchronisation n'est pas
+/// oubliée à `Connected`, sa page s'affiche.
+#[test]
+fn the_list_asked_at_synchronization_survives_connected() {
+    let mut harness = opened(Role::Member);
+    toggle(&mut harness);
+    harness.message(SERVER, pins(ANNONCES, &[160], DONE));
+    let cut = ConnectionStatus::Reconnecting {
+        attempt: 1,
+        retry_in: Duration::from_secs(1),
+        cause: RetryCause::Lost,
+    };
+    harness.event(SERVER, ServerEventKind::Status(cut));
+    let commands = harness.event(SERVER, ServerEventKind::Synchronized);
+    assert_eq!(pins_request(&commands), Some((ANNONCES, None)));
+    harness.event(SERVER, ServerEventKind::Status(ConnectionStatus::Connected));
+    harness.message(SERVER, pins(ANNONCES, &[190, 160], DONE));
+    assert_eq!(listed(&harness), [190, 160]);
+}

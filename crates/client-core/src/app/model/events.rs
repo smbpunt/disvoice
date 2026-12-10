@@ -28,6 +28,7 @@ impl AppModel {
         self.shown_changed(shown);
         commands.extend(self.settle_thread(states));
         commands.extend(self.pins_event(event, states));
+        commands.extend(self.search_event(event, states));
         commands.extend(self.end_rename_out_of_focus());
         commands.extend(self.share_reconcile(states));
         commands
@@ -183,8 +184,7 @@ impl AppModel {
             ServerMessage::MessagePinned { .. }
             | ServerMessage::MessageUnpinned { .. }
             | ServerMessage::Pins { .. } => Vec::new(),
-            // Protocole 5 pas encore montré : la recherche (T69) remplace ce
-            // bras.
+            // Recherche (T69) : suivie par `search_event`.
             ServerMessage::SearchResults { .. } => Vec::new(),
         }
     }

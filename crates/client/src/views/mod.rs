@@ -30,6 +30,7 @@ pub(crate) mod pins;
 pub(crate) mod reactions;
 mod replies;
 pub(crate) mod rich_text;
+pub(crate) mod search_results;
 pub(crate) mod servers;
 pub(crate) mod settings;
 pub(crate) mod share_picker;

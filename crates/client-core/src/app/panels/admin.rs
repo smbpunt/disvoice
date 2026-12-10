@@ -71,7 +71,8 @@ pub(crate) fn owns(field: Field) -> bool {
         | Field::IdentityPath
         | Field::AdminToken
         | Field::FolderName
-        | Field::EmojiSearch => false,
+        | Field::EmojiSearch
+        | Field::Search => false,
     }
 }
 
@@ -111,7 +112,8 @@ impl AdminPanel {
             | Field::IdentityPath
             | Field::AdminToken
             | Field::FolderName
-            | Field::EmojiSearch => None,
+            | Field::EmojiSearch
+            | Field::Search => None,
         }
     }
 

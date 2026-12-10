@@ -65,6 +65,8 @@ pub(crate) enum Purpose {
     /// Page de la liste des épinglés d'un canal (F218) : `None` pour les
     /// plus récents, sinon ceux d'avant ce message.
     Pins(ChannelId, Option<MessageId>),
+    /// Page de résultats de recherche (F222), par son numéro de demande.
+    Search(u64),
 }
 
 impl Purpose {

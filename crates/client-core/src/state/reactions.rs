@@ -12,9 +12,11 @@
 
 use std::collections::{HashMap, HashSet};
 
+#[cfg(any(feature = "share", test))]
+use disvoice_protocol::ChannelId;
 use disvoice_protocol::{
-    ChannelId, Emoji, MessageId, MessageReaction, OwnReaction, ReactionChange, ReactionCount,
-    ServerMessage, UserId,
+    Emoji, MessageId, MessageReaction, OwnReaction, ReactionChange, ReactionCount, ServerMessage,
+    UserId,
 };
 
 /// Pastille : un emoji sous un message.
@@ -47,6 +49,7 @@ pub(crate) struct Reactions {
 
 impl Reactions {
     /// Pastilles d'un message, dans leur ordre d'affichage.
+    #[cfg(any(feature = "share", test))]
     pub(crate) fn of(&self, message: MessageId) -> &[Chip] {
         self.by_message.get(&message).map_or(&[], Vec::as_slice)
     }
@@ -137,6 +140,7 @@ impl Reactions {
 /// Réactions vues du modèle et tenues à jour par les événements.
 impl super::ServerState {
     /// Pastilles d'un message chargé d'un canal (F206).
+    #[cfg(any(feature = "share", test))]
     pub(crate) fn reactions(&self, channel: ChannelId, message: MessageId) -> &[Chip] {
         self.chats
             .get(&channel)

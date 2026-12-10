@@ -19,6 +19,9 @@ pub enum ExcerptLook {
     Text,
     /// Spoiler, toujours masqué (F193).
     Spoiler,
+    /// Mot trouvé par la recherche, mis en évidence (F222) ; jamais dans
+    /// un spoiler masqué.
+    Highlight,
 }
 
 /// Morceaux d'un extrait.
@@ -29,10 +32,11 @@ pub(super) fn parts(excerpt: &Excerpt) -> Vec<ExcerptPart> {
         .map(|segment| ExcerptPart {
             text: segment.text.clone(),
             look: match segment.kind {
+                SegmentKind::Text => ExcerptLook::Text,
                 SegmentKind::Spoiler => ExcerptLook::Spoiler,
-                // Un mot trouvé n'existe que dans l'extrait d'un résultat
-                // de recherche (`search_excerpt`), jamais ici.
-                SegmentKind::Text | SegmentKind::Highlight => ExcerptLook::Text,
+                // Seul l'extrait d'un résultat de recherche
+                // (`search_excerpt`) en a.
+                SegmentKind::Highlight => ExcerptLook::Highlight,
             },
         })
         .collect()

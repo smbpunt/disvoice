@@ -43,7 +43,7 @@ pub(super) fn in_call() -> Harness {
 
 pub(super) fn call(harness: &Harness) -> Option<CallView> {
     match harness.server_view().center {
-        CenterView::Call(call) => Some(call),
+        CenterView::Call(call) => Some(*call),
         CenterView::Chat(_) | CenterView::NoChannel => None,
     }
 }

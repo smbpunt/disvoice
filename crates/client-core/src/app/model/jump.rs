@@ -162,9 +162,11 @@ impl AppModel {
     ) -> Vec<Command> {
         if let Purpose::Jump(channel, message) = purpose {
             let mut commands = self.jump_refused(server, (channel, message), error, states);
-            // Un épinglé disparu ne reste pas dans la liste ouverte.
-            if let RequestError::Rejected(ErrorCode::NotFound) = error {
+            // Un épinglé disparu ne reste pas dans la liste ouverte, un
+            // résultat de recherche devenu illisible non plus (F224).
+            if unreadable(error) {
                 commands.extend(self.pins_outdated(server, channel));
+                self.search_result_gone(server, message);
             }
             return commands;
         }
@@ -174,6 +176,9 @@ impl AppModel {
         }
         if let Purpose::Pin(_) | Purpose::Pins(..) = purpose {
             return self.pins_refused(server, &purpose, error);
+        }
+        if let Purpose::Search(ticket) = purpose {
+            return self.search_refused(ticket, error);
         }
         self.request_failed(server, purpose, error);
         Vec::new()
@@ -194,7 +199,7 @@ impl AppModel {
         }
         let zone = self.zone;
         self.notice = Some(match error {
-            RequestError::Rejected(ErrorCode::NotFound) => {
+            unread if unreadable(unread) => {
                 Translated::new(|lang| ChatText::JumpUnavailable.text(lang))
             }
             other => {
@@ -230,6 +235,15 @@ impl AppModel {
         self.side.pins.thread_changed();
         Some(fetch(server, channel, HistoryAnchor::Latest))
     }
+}
+
+/// Refus d'un saut dont le message n'est plus lisible : supprimé, ou
+/// canal devenu réservé (F224).
+fn unreadable(error: &RequestError) -> bool {
+    matches!(
+        error,
+        RequestError::Rejected(ErrorCode::NotFound | ErrorCode::Forbidden)
+    )
 }
 
 /// Demande d'une page d'historique placée par `anchor`.

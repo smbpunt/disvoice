@@ -8,6 +8,8 @@ mod chat;
 #[cfg(feature = "share")]
 mod pins;
 mod reactions;
+#[cfg(feature = "share")]
+pub(crate) mod search;
 mod unread;
 mod voice;
 mod window;
@@ -25,10 +27,10 @@ use crate::requests::HistoryPage;
 use chat::ChannelChat;
 #[cfg(feature = "share")]
 pub(crate) use pins::{PinAnswer, PinCursor, PinList, PinRefusal, PinRequests, Pinned};
-pub(crate) use reactions::Chip;
 use voice::VoicePresence;
 use window::Page;
-pub(crate) use window::WindowPlace;
+#[cfg(feature = "share")]
+pub(crate) use {reactions::Chip, window::WindowPlace};
 
 /// Ce que le client sait d'un serveur auquel il est connecté.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -168,8 +170,7 @@ impl ServerState {
             // Réactions (T66) : `state/reactions.rs`.
             ServerMessage::ReactionChanged { .. } => self.reaction_changed(message),
             ServerMessage::ReactionCleared { .. } => self.reaction_cleared(message),
-            // `reactors` et `pins` sont tenus par le modèle ; la recherche
-            // (T69) n'est pas encore tenue dans l'état connu.
+            // `reactors`, `pins` et la recherche sont tenus par le modèle.
             ServerMessage::Reactors { .. }
             | ServerMessage::Pins { .. }
             | ServerMessage::SearchResults { .. } => {}
@@ -244,6 +245,7 @@ impl ServerState {
     }
 
     /// Ce canal existe-t-il encore ?
+    #[cfg(feature = "share")]
     pub(crate) fn has_channel(&self, channel_id: ChannelId) -> bool {
         self.channels.iter().any(|known| known.id == channel_id)
     }
@@ -292,7 +294,8 @@ impl ServerState {
         self.channel(channel_id).map(|channel| channel.audience)
     }
 
-    fn channel(&self, channel_id: ChannelId) -> Option<&ChannelInfo> {
+    /// Canal de ma disposition, s'il y est.
+    pub(crate) fn channel(&self, channel_id: ChannelId) -> Option<&ChannelInfo> {
         self.channels
             .iter()
             .find(|channel| channel.id == channel_id)

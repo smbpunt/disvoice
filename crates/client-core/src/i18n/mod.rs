@@ -98,6 +98,10 @@ pub use pins::{PinsLabel, PinsText};
 mod replies;
 #[cfg(feature = "share")]
 pub use replies::{ReplyLabel, ReplyText};
+#[cfg(feature = "share")]
+mod search;
+#[cfg(feature = "share")]
+pub use search::{SearchLabel, SearchText};
 
 /// Langue de l'interface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

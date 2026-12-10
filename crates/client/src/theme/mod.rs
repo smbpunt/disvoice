@@ -10,6 +10,7 @@
 mod colors;
 mod emoji;
 mod metrics;
+mod search;
 #[cfg(test)]
 mod tests;
 
@@ -21,6 +22,7 @@ use gpui::{App, Global};
 pub(crate) use colors::Colors;
 pub(crate) use emoji::EmojiSizes;
 pub(crate) use metrics::{Fonts, Opacities, Radii, Shadows, Sizes, Spacing, TextSizes, Weights};
+pub(crate) use search::SearchSizes;
 
 /// Un thème complet.
 #[derive(Debug, Clone, PartialEq)]
@@ -38,6 +40,8 @@ pub(crate) struct Theme {
     pub(crate) font: Fonts,
     /// Sélecteur d'emojis et réactions.
     pub(crate) emoji: EmojiSizes,
+    /// Barre de recherche.
+    pub(crate) search: SearchSizes,
 }
 
 impl Theme {
@@ -64,6 +68,7 @@ impl Theme {
             opacity: Opacities::new(),
             font: Fonts::new(),
             emoji: EmojiSizes::new(),
+            search: SearchSizes::new(),
         }
     }
 }
