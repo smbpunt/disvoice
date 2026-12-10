@@ -13,3 +13,12 @@ Partie V1.6 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Non vérifié sur le Mac** : le code Windows de `crates/platform` et de `crates/client` (seuls des commentaires et des chaînes y changent ; la CI le compile).
   - **Écart** : trois fichiers de `client-core` croisaient un commit de documentation (chemin `docs/v1.3/spec.md` dans un commentaire) ; conflit résolu à la main par le chef d'orchestre. Un commentaire de `ci.yml` corrigé à la main (« TEST SKIPPED », le texte que le test affiche désormais).
   - **CI** : premier passage rouge sous Windows, une virgule perdue dans `crates/platform/src/share/windows/tests.rs` (code non compilé sur le Mac ; le contrôle jeton par jeton l'avait signalée et le chef d'orchestre l'avait prise pour un reformatage). Corrigée à la main.
+
+### Étape 48 — Prototypes
+
+- [x] **T76** — Prototype : HTTP sur le port du WebSocket.
+  - **Fait le 10/12/2026** par un agent Opus, sur la branche `proto/v1.6` (non fusionnée). Deux pistes mesurées sur un vrai serveur, trois passages chacune.
+  - **Résultat** : les deux pistes tiennent tous les critères mesurés. Piste retenue : A, `hyper` 1.x côté serveur et côté client. Chiffres dans [decisions.md](decisions.md), consignes pour T78 et T81 dans [PLAN.md](../PLAN.md).
+  - **Vérification** par le chef d'orchestre : tests du serveur relancés sur l'aiguillage du prototype, piste A : 572 réussis, 0 échec. Les autres chiffres sont ceux de l'agent, non refaits.
+  - **Non mesuré** : l'image Docker (Docker ne tourne pas sur la machine), le binaire musl, un vrai réseau, Windows. Le binaire macOS grossit de 331 Ko : l'image est attendue vers 19 Mo, essai T76.1.
+  - **Trouvé en route** : l'annulation d'un envoi par un client HTTP écrit à la main n'est pas fiable (9 lentes sur 16, cause non trouvée) ; `cancel_upload` doit couper le `PUT` côté serveur.

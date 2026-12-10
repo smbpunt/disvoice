@@ -243,6 +243,7 @@ Les retours RS1 à RS7 de la séance du 10/12/2026 ne sont pas des essais (RS1, 
 | --- | --- | --- |
 | T74.1 | Serveur lancé sur un dossier vide : jeton admin dans les journaux, en anglais (« one-time admin token »), accepté par le client. | |
 | T74.2 | Windows : le client démarre et affiche un partage regardé (code traduit compilé par la CI seulement). | |
+| T76.1 | Image Docker du serveur construite avec `hyper` : taille sous 50 Mo (non mesurée par le prototype). | |
 
 ## 12. Mesures chiffrées
 

@@ -133,9 +133,33 @@ T74 est faite : voir [v1.6/historique.md](v1.6/historique.md).
 - [ ] **T75** — Prototype : mémoire des images dans GPUI. Ligne T75 du tableau.
   - **Fichiers** : branche `proto/v1.6`, `crates/client/examples/` ; rien sur `main` hors de `docs/v1.6/decisions.md`.
   - **Rend** : les chiffres de chaque mesure, la piste retenue (cache de GPUI ou repli, taille de miniature, GIF animés ou figés), et les consignes pour T79, T83 et T84.
-- [ ] **T76** — Prototype : HTTP sur le port du WebSocket. Ligne T76 du tableau.
-  - **Fichiers** : branche `proto/v1.6`, `crates/server/examples/` et `crates/client-core/examples/` ; rien sur `main` hors de `docs/v1.6/decisions.md`.
-  - **Rend** : les chiffres, la piste retenue côté serveur et côté client, la taille de l'image Docker, et les consignes pour T78 et T81.
+T76 est faite : voir [v1.6/historique.md](v1.6/historique.md). Mesures dans [v1.6/decisions.md](v1.6/decisions.md).
+
+#### Résultat de T76 — consignes pour T78 et T81
+
+Piste A : `hyper` 1.x des deux côtés. Le code du prototype est sur la branche `proto/v1.6` (`crates/server/examples/http_port/router/`, `crates/client-core/examples/file_bench/`) : à lire, pas à fusionner.
+
+Serveur (T78) :
+
+- Dépendances de `disvoice-server` : `hyper` (`http1`, `server`, sans features par défaut), `hyper-util` (`tokio`), `http-body-util`, et `fs` dans les features de `tokio`. Coût mesuré : +331 Ko sur le binaire.
+- L'acceptation TLS reste sous le délai d'ouverture de 10 s ; l'aiguillage HTTP est **hors** de ce délai, sinon un transfert de plus de 10 s est coupé.
+- `http1::Builder` : `timer(TokioTimer)`, `header_read_timeout(10 s)` (ferme aussi les connexions inactives), `max_buf_size(8192)` (répond `431` au-delà de 8 Kio), `max_headers(32)`, `serve_connection(...).with_upgrades()`.
+- Requête `Upgrade: websocket` : vérifier `GET`, `Sec-WebSocket-Version: 13` et la clé, répondre `101` avec `derive_accept_key`, garder `hyper::upgrade::on`, puis `WebSocketStream::from_raw_socket(TokioIo::new(upgraded), Role::Server, ...)` sous 10 s. L'adresse IP se lit sur le `TcpStream` avant TLS.
+- Toute autre requête va aux fichiers. Chaque refus porte `Content-Length: 0` et `Connection: close`.
+- `PUT` : `Content-Length` obligatoire (`411`, `chunked` compris), égal à la taille annoncée (`413`) ; chaque morceau lu sous 30 s, en `select!` avec la révocation de la session ; SHA-256 et écriture au fil de l'eau par `tokio::fs` ; renommage depuis `tmp/` à la fin ; le fichier temporaire s'efface au `Drop` si l'envoi n'a pas fini.
+- `GET` : morceaux de 64 Kio par `StreamBody`, révocation vérifiée à chaque morceau.
+- 4 transferts à la fois par session (`Semaphore`, `try_acquire_owned`), sinon `503`.
+- Jeton : 32 octets tirés à la poignée de main, gardés par le hub avec un `watch` qui tombe au départ de la session. Le HTTP demande au hub « quelle session tient ce jeton ? », puis à la tâche de la base, par `rights.rs`, « cet utilisateur peut-il lire ce fichier, écrire cet envoi ? ». Le code HTTP ne décide rien.
+- Jeton inconnu : une tentative ratée pour la limite par IP ; adresse bloquée : `429` (à valider par Bastien).
+- `cancel_upload` reçu par le WebSocket coupe le `PUT` en cours de cet envoi (un `watch` par envoi), il ne se contente pas d'effacer ce qui est reçu.
+
+Client (T81) :
+
+- Feature `files` de `client-core` (`hyper` avec `http1` et `client`, `hyper-util`, `http-body-util`), tirée par le client graphique, jamais par le MCP ni le bot.
+- Connexion : le `client_config` épinglé existant, `TlsConnector`, puis `hyper::client::conn::http1::handshake`. La tâche de connexion est interrompue quand son garde tombe. Une connexion par transfert, 4 au plus à la fois.
+- Envoi : `StreamBody` sur des lectures de 256 Kio, progression comptée au passage, `Content-Length` explicite, jeton dans `Authorization: Bearer`.
+- Annulation : lâcher la requête, interrompre la tâche de connexion (moins de 10 ms mesurés) **et** envoyer `cancel_upload`. Ne pas écrire le client HTTP à la main : son annulation n'était pas fiable (9 lentes sur 16).
+- Téléchargement : itérer sur `body.frame()`, écrire dans le dossier choisi.
 
 ### Étape 49 — Protocole
 

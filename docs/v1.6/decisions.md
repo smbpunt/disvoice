@@ -71,7 +71,63 @@ Journaux changés qu'un admin connaît peut-être : le jeton admin du premier d�
 
 ## V1.6 — mesures des prototypes
 
-À écrire par T75 et T76.
+T75 : à écrire.
+
+### T76 — HTTP sur le port du WebSocket
+
+Mesuré le 10/12/2026 sur un Apple M3 Pro (11 cœurs, 18 Go, SSD interne), en boucle locale. Sorties brutes : `crates/server/examples/http_port/results-t76.log` de la branche `proto/v1.6`.
+
+Conditions :
+
+- **Machine chargée** : charge de 4 à 8 pendant les mesures, d'autres agents compilaient.
+- **Vrai serveur** dans un processus à part, avec un aiguillage provisoire dans `net/session.rs` : après l'acceptation TLS, la première requête part vers la session WebSocket existante ou vers le HTTP.
+- **Clients** : vrais clients `client-core` pour le WebSocket ; pour les fichiers, une connexion `tokio-rustls` à l'empreinte épinglée.
+- **Jeton** : tiré du pseudo (`welcome.file_token` n'existe pas encore), enregistré à l'authentification, révoqué à la fin de la session.
+- **Fichiers** : 100 Mio (104 857 600 octets). Débits en Mo/s (10⁶ octets par seconde).
+- **Répétitions** : trois passages par mesure, tous rapportés.
+- **Pistes** : A (`hyper` des deux côtés) et B (`httparse`, HTTP écrit à la main des deux côtés).
+
+| Critère | Seuil | A (hyper) | B (httparse) | Tenu |
+| --- | --- | --- | --- | --- |
+| 1 000 connexions WebSocket (authentification complète) mêlées à 1 000 requêtes HTTP (500 `PUT` de 16 Kio, 500 `GET`) | 0 échec | 0 / 0 / 0 échec (0,6 / 0,6 / 0,5 s) | 0 / 0 / 0 (0,5 / 0,6 / 0,6 s) | oui |
+| Tests du serveur sur l'aiguillage | tous passent | 572 / 572 (refait par l'orchestrateur : 572 / 572) | 572 / 572 | oui |
+| 100 Mio envoyés puis téléchargés : SHA-256 identique | identique | 3/3 (envoyé = stocké = téléchargé) | 3/3 | oui |
+| Débit d'envoi, écriture `tokio::fs` | > 100 Mo/s | 531 / 273 / 501 | 1 125 / 1 166 / 1 122 | oui |
+| Débit d'envoi, écriture `spawn_blocking` | > 100 Mo/s | 817 / 711 / 863 | 1 130 / 1 092 / 1 117 | oui |
+| Débit de téléchargement | > 100 Mo/s | 1 655 / 959 / 1 774 | 1 106 / 1 134 / 1 049 | oui |
+| Mémoire ajoutée au serveur, 5 envois de 100 Mio à la fois (10 vagues), `tokio::fs` | < 32 Mo | +1,5 / +1,7 / +1,5 Mio | +2,7 / +2,5 / +2,2 Mio | oui |
+| Même mesure, `spawn_blocking` | < 32 Mo | +1,7 / +1,7 / +1,8 Mio | +6,6 / +5,2 / +6,4 Mio | oui |
+| Aller-retour WebSocket (`fetch_pins` → `ack`) pendant ces envois, p95, `tokio::fs` | < 50 ms | 0,46 / 0,51 / 0,47 ms (n ≈ 515) | 2,81 / 0,92 / 9,62 ms (max 25 ms) | oui |
+| Même mesure, `spawn_blocking` | < 50 ms | 0,98 / 1,02 / 1,19 ms | 1,16 / 1,16 / 1,39 ms | oui |
+| Annulation à mi-envoi : fichier temporaire effacé | < 1 s | client `hyper` : 5,1 / 8,9 / 5,1 ms | client écrit à la main : **2 009 / 2 008** / 2,5 ms ; relancé : 4 lentes sur 6 | A oui ; client écrit à la main non |
+| Session WebSocket fermée pendant un envoi | — | envoi coupé en 2,8 / 2,7 / 2,9 ms, temporaire effacé, ancien jeton → `401` | 2,7 / 2,8 / 2,8 ms, même résultat | — |
+| En-tête de 9 Kio | refusé, fermé | `431` puis fermeture (3/3) | `431` puis fermeture (3/3) | oui |
+| `PUT` sans `Content-Length` | refusé, fermé, rien gardé | `411` (3/3) ; `chunked` aussi `411` | idem | oui |
+| `Content-Length` différent de la taille annoncée | refusé, rien gardé | `413`, fermé, rien gardé | idem | oui |
+| Corps plus court, puis le client ferme | fermé, rien gardé | temporaire effacé en moins de 1 ms | idem | oui |
+| Corps plus long que `Content-Length` | rien de trop gardé | `204` puis `400` sur le surplus ; 1 000 octets stockés | `204`, surplus ignoré ; 1 000 octets stockés | oui |
+| Corps muet, délai réel de 30 s | fermé, rien gardé | 30 003 / 30 004 / 30 004 ms | 30 003 / 30 004 / 30 003 ms | oui |
+| En-tête muet (délai de 10 s) | fermé | 10 013 / 10 003 / 10 003 ms | 10 001 / 10 004 / 10 003 ms | oui |
+| Octets illisibles, `DELETE`, chemin inconnu, `GET /uploads/…`, envoi en double | — | `400`, `405`, `404`, `405`, `409`, toujours fermé | idem | — |
+| 5ᵉ transfert simultané d'une session | `503` | `503` | `503` | — |
+| Binaire macOS release (LTO, `strip`) | image < 50 Mo | 12 418 624 octets, +331 424 (+2,7 %) | 12 203 344, +116 144 | image **non mesurée** |
+| `disvoice-mcp` et `disvoice-bot` : ni chaîne audio ni OpenSSL | aucun | aucun, `hyper` client derrière la feature `files` de `client-core` | — | oui |
+
+**Piste retenue : A, `hyper` 1.x côté serveur et côté client.** Aucun second port, aucun octet de fichier dans le WebSocket.
+
+- A ajoute 6 crates au serveur (`hyper`, `hyper-util`, `http-body`, `http-body-util`, `httpdate`, `atomic-waker`) ; B aucune. En échange, A laisse environ 60 lignes de protocole HTTP à tenir nous-mêmes, B environ 150.
+- **Tampon de `hyper` (`max_buf_size`) : 8 192 octets.** C'est la seule valeur qui refuse un en-tête de plus de 8 Kio ; le débit d'envoi reste cinq fois au-dessus du seuil (65 536 : 1 138 Mo/s ; défaut : 1 263 Mo/s).
+- **Écriture par `tokio::fs`** pour T78, plus simple ; `spawn_blocking` (+50 % de débit, mémoire égale) si le débit réel déçoit.
+- **Annulation** : quand le client écrit à la main lâche sa connexion, le serveur ne voit souvent rien avant le délai de corps (cause non trouvée, `SO_LINGER 0` ne suffit pas). Le client `hyper`, qui interrompt la tâche de connexion, est toujours rapide. Consigne pour T78 : `cancel_upload` reçu par le WebSocket coupe aussi le `PUT` en cours, pour que le critère ne dépende pas du TCP.
+- **Mémoire** : mémoire résidente lue par `ps` toutes les 10 ms environ, pas l'empreinte physique.
+- **Non mesuré** : l'image Docker (Docker ne tourne pas sur la machine ; 18,7 Mo à la recette V1.5, environ 19 Mo attendus), le binaire musl, le débit sur un vrai réseau, le client Windows. Essai T76.1.
+
+À valider par Bastien :
+
+- Une adresse bloquée par la limite de tentatives reçoit `429` en HTTP, même avec un bon jeton. Chaque jeton refusé compte comme une tentative ratée ; au 6ᵉ refus en une minute l'adresse est bloquée 60 s, WebSocket compris. `429` s'ajoute aux refus de `docs/PROTOCOL.md`.
+- `Connection: close` après chaque refus ; connexion gardée ouverte après un succès (fermée au bout de 10 s d'inactivité).
+- Lecture des fichiers par morceaux de 64 Kio ; 4 transferts à la fois par session, le 5ᵉ reçoit `503`.
+- Une requête HTTP/1.0 reçoit la réponse de `hyper` (`401` sans jeton) au lieu d'un refus.
 
 ## V1.6 — en cours de route
 
