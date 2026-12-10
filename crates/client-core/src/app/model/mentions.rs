@@ -125,7 +125,7 @@ impl AppModel {
     }
 
     /// Rien n'est ouvert par-dessus le chat : Échap s'adresse à lui.
-    fn nothing_over_the_chat(&self) -> bool {
+    pub(super) fn nothing_over_the_chat(&self) -> bool {
         self.modals.front().is_none()
             && self.form.is_none()
             && self.panel.is_none()

@@ -2,6 +2,8 @@
 //! sans `_ =>`. Les textes sont ceux de la spécification, mot pour mot.
 
 #[cfg(feature = "share")]
+pub(super) mod actions;
+#[cfg(feature = "share")]
 pub(super) mod admin;
 #[cfg(feature = "share")]
 pub(super) mod alerts;

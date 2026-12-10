@@ -5,7 +5,7 @@
 
 use std::borrow::Cow;
 
-use disvoice_client_core::app::{FormatButton, VoiceIcon};
+use disvoice_client_core::app::{FormatButton, MessageAction, VoiceIcon};
 use gpui::{AssetSource, SharedString};
 
 const MIC: &str = "icons/mic.svg";
@@ -51,8 +51,16 @@ const QUOTE: &str = "icons/quote.svg";
 const LIST: &str = "icons/list.svg";
 const EYE_OFF: &str = "icons/eye-off.svg";
 
+/// Actions of a message: hover bar and menu (F226, F227). React and Pin
+/// reuse [`SMILE`] and [`PIN`].
+const REPLY: &str = "icons/reply.svg";
+const PENCIL: &str = "icons/pencil.svg";
+const PIN_OFF: &str = "icons/pin-off.svg";
+const COPY: &str = "icons/copy.svg";
+const TRASH: &str = "icons/trash-2.svg";
+
 /// Fichiers embarqués, par chemin.
-const EMBEDDED: [(&str, &[u8]); 25] = [
+const EMBEDDED: [(&str, &[u8]); 30] = [
     (MIC, include_bytes!("../assets/icons/mic.svg")),
     (SMILE, include_bytes!("../assets/icons/smile.svg")),
     (MIC_OFF, include_bytes!("../assets/icons/mic-off.svg")),
@@ -102,6 +110,11 @@ const EMBEDDED: [(&str, &[u8]); 25] = [
     (LIST, include_bytes!("../assets/icons/list.svg")),
     (EYE_OFF, include_bytes!("../assets/icons/eye-off.svg")),
     (PIN, include_bytes!("../assets/icons/pin.svg")),
+    (REPLY, include_bytes!("../assets/icons/reply.svg")),
+    (PENCIL, include_bytes!("../assets/icons/pencil.svg")),
+    (PIN_OFF, include_bytes!("../assets/icons/pin-off.svg")),
+    (COPY, include_bytes!("../assets/icons/copy.svg")),
+    (TRASH, include_bytes!("../assets/icons/trash-2.svg")),
 ];
 
 /// Source des fichiers de l'interface, donnée à GPUI au lancement.
@@ -147,9 +160,32 @@ pub(crate) fn format(button: FormatButton) -> &'static str {
     }
 }
 
+/// Icon of an action of a message (F226).
+pub(crate) fn message_action(action: MessageAction) -> &'static str {
+    match action {
+        MessageAction::React => SMILE,
+        MessageAction::Reply => REPLY,
+        MessageAction::Edit => PENCIL,
+        MessageAction::Pin => PIN,
+        MessageAction::Unpin => PIN_OFF,
+        MessageAction::CopyText => COPY,
+        MessageAction::Delete => TRASH,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const ACTIONS: [MessageAction; 7] = [
+        MessageAction::React,
+        MessageAction::Reply,
+        MessageAction::Edit,
+        MessageAction::Pin,
+        MessageAction::Unpin,
+        MessageAction::CopyText,
+        MessageAction::Delete,
+    ];
 
     const ALL: [VoiceIcon; 4] = [
         VoiceIcon::Mic,
@@ -181,6 +217,7 @@ mod tests {
             .chain([CHEVRON_LEFT])
             .chain(library)
             .chain(FormatButton::ALL.map(format))
+            .chain([REPLY, PENCIL, PIN_OFF, COPY, TRASH])
             .collect();
         for path in &icons {
             let text = loaded_svg(path);
@@ -219,6 +256,15 @@ mod tests {
         paths.sort_unstable();
         paths.dedup();
         assert_eq!(paths.len(), ALL.len());
+    }
+
+    /// F226: each action of a message has its own icon.
+    #[test]
+    fn each_message_action_has_its_own_icon() {
+        let mut paths = ACTIONS.map(message_action).to_vec();
+        paths.sort_unstable();
+        paths.dedup();
+        assert_eq!(paths.len(), ACTIONS.len());
     }
 
     /// F195 : chaque bouton de la barre a sa propre icône.

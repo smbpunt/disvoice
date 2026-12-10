@@ -28,13 +28,12 @@ pub struct ActionView {
     pub intent: Intent,
 }
 
-/// Réactions d'un message (F206).
+/// Reactions of a message (F206); "Réagir" is an action of the message
+/// (`actions.rs`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ReactionsView {
     /// Pastilles, dans leur ordre : celui de `history`, puis d'arrivée.
     pub chips: Vec<ChipView>,
-    /// « Réagir », visible au survol du message ; absent hors ligne.
-    pub react: Option<ActionView>,
 }
 
 /// Pastille : un emoji et le nombre de personnes (F206).
@@ -139,20 +138,13 @@ pub(super) fn message(
     (server, channel): (ServerId, ChannelId),
     id: MessageId,
 ) -> ReactionsView {
-    let online = model.slot(server).is_some_and(Slot::is_online);
     let admin = state.role() == Role::Admin;
     let chips = state
         .reactions(channel, id)
         .iter()
         .map(|chip| chip_view(model, (server, id), *chip, admin))
         .collect();
-    ReactionsView {
-        chips,
-        react: online.then(|| ActionView {
-            label: ReactionText::React.text(model.lang()),
-            intent: Intent::React(ReactIntent::OpenForMessage(id)),
-        }),
-    }
+    ReactionsView { chips }
 }
 
 fn chip_view(

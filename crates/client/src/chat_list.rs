@@ -22,12 +22,13 @@ use std::sync::Arc;
 
 use disvoice_client_core::ServerId;
 use disvoice_client_core::app::{
-    AppView, ChannelId, HistoryView, Intent, MainView, MessageView, Reading, ScrollOrder,
-    ScrollReport, ScrollTo,
+    AppView, ChannelId, HistoryView, Intent, MainView, MessageMenuIntent, MessageView, Reading,
+    ScrollOrder, ScrollReport, ScrollTo,
 };
 use gpui::{ListAlignment, ListOffset, ListState, Pixels, px};
 
 use crate::intents::Intents;
+use crate::views::message_actions::MenuAnchor;
 use place::{Changed, Top, changed, next_top};
 
 mod place;
@@ -97,6 +98,11 @@ pub(crate) struct ChatList {
     /// sa place réelle se rapporte après le prochain dessin (un message
     /// proche du bas ne peut pas monter tout en haut).
     recheck: bool,
+    /// Point where the open menu of a message is drawn (F226).
+    menu: MenuAnchor,
+    /// A message of the thread has its menu open: scrolling closes it,
+    /// since the menu stays where it was opened (F226).
+    menu_open: Rc<Cell<bool>>,
 }
 
 impl ChatList {
@@ -104,10 +110,15 @@ impl ChatList {
     pub(crate) fn new(intents: Intents) -> Self {
         let state = ListState::new(0, ListAlignment::Bottom, px(OVERDRAW));
         let reported = Rc::new(Cell::new(Reported::default()));
+        let menu_open = Rc::new(Cell::new(false));
         let (list, known, sender) = (state.clone(), Rc::clone(&reported), intents.clone());
+        let open = Rc::clone(&menu_open);
         // Appelé pendant le défilement, liste empruntée : la place est lue
         // juste après.
         state.set_scroll_handler(move |_, _, cx| {
+            if open.replace(false) {
+                sender.send(Intent::MessageMenu(MessageMenuIntent::Close));
+            }
             let (list, known, sender) = (list.clone(), Rc::clone(&known), sender.clone());
             cx.defer(move |_| report(&list, &known, &sender, Trigger::User));
         });
@@ -117,6 +128,8 @@ impl ChatList {
             reported,
             intents,
             recheck: false,
+            menu: MenuAnchor::default(),
+            menu_open,
         }
     }
 
@@ -154,6 +167,11 @@ impl ChatList {
         &self.state
     }
 
+    /// Point where the open menu of a message is drawn (F226).
+    pub(crate) fn menu_anchor(&self) -> &MenuAnchor {
+        &self.menu
+    }
+
     /// Suit l'écran publié par le modèle.
     pub(crate) fn follow(&mut self, view: &AppView) {
         let next = shown(view);
@@ -176,6 +194,10 @@ impl ChatList {
         if let Some(new) = &next {
             self.apply_order(new);
         }
+        self.menu_open.set(
+            next.as_ref()
+                .is_some_and(|new| new.messages.iter().any(|message| message.menu_open)),
+        );
         self.shown = next;
     }
 

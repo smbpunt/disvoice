@@ -1,0 +1,246 @@
+//! Actions of a message (F226, F227), as the model lists them: the hover
+//! bar over the top right corner of the message, then the menu opened by a
+//! right click or by "…". Nothing is decided here: which actions, in which
+//! order, and whether the menu is open come from the model; only the point
+//! where the menu was asked for is kept here.
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use disvoice_client_core::app::{
+    ActionEffect, Intent, MessageActionView, MessageId, MessageMenuIntent, MessageView,
+};
+use disvoice_client_core::i18n::ActionLabel;
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
+    App, ClickEvent, ClipboardItem, Corner, Div, Hsla, InteractiveElement as _, IntoElement,
+    MouseButton, MouseDownEvent, ParentElement as _, Pixels, Point, SharedString, Stateful,
+    StatefulInteractiveElement as _, Styled as _, Window, div, svg,
+};
+
+use super::message::Painter;
+use super::widgets::{menu_at, raised};
+use crate::icons;
+use crate::intents::Intents;
+use crate::tooltip::Tooltip;
+
+/// What opened the menu: where it hangs from the point.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum Opener {
+    /// Right click: the menu opens down and right of the pointer.
+    #[default]
+    Pointer,
+    /// "…", at the right of the bar: the menu opens down and left of the
+    /// pointer, from the button.
+    More,
+}
+
+/// Point of the window where the open menu of a message is drawn, written
+/// by the click that asks for it (F226). Shared by the thread list and the
+/// messages it draws.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct MenuAnchor(Rc<Cell<(Point<Pixels>, Opener)>>);
+
+impl MenuAnchor {
+    fn set(&self, at: Point<Pixels>, opener: Opener) {
+        self.0.set((at, opener));
+    }
+
+    /// Point and corner of the menu on it.
+    fn get(&self) -> (Point<Pixels>, Corner) {
+        let (at, opener) = self.0.get();
+        let corner = match opener {
+            Opener::Pointer => Corner::TopLeft,
+            Opener::More => Corner::TopRight,
+        };
+        (at, corner)
+    }
+
+    /// Right click on a message: its menu opens at the pointer.
+    pub(crate) fn on_right_click(
+        &self,
+        id: MessageId,
+        intents: &Intents,
+    ) -> impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static {
+        let (anchor, intents) = (self.clone(), intents.clone());
+        move |event, _, cx| {
+            cx.stop_propagation();
+            anchor.set(event.position, Opener::Pointer);
+            intents.send(Intent::MessageMenu(MessageMenuIntent::Open(id)));
+        }
+    }
+}
+
+/// Bar of icons over the top right corner of the message, shown while the
+/// pointer is over the message or while its menu is open. Absolutely
+/// placed: the text does not move and the height does not change.
+pub(crate) fn bar(message: &MessageView, ctx: &Painter<'_>, group: SharedString) -> Div {
+    let t = ctx.theme;
+    let id = message.id;
+    let more = button(
+        format!("message-more-{id}"),
+        icons::ELLIPSIS,
+        ActionLabel::More.text(ctx.lang).to_owned(),
+        ctx,
+    )
+    .on_mouse_down(MouseButton::Left, open_from_more(message, ctx));
+    raised(t)
+        .absolute()
+        .top_0()
+        .right(t.space.md)
+        .flex()
+        .items_center()
+        .gap(t.space.hair)
+        .p(t.space.hair)
+        .rounded(t.radius.md)
+        .map(|bar| {
+            if message.menu_open {
+                bar
+            } else {
+                bar.invisible().group_hover(group, |style| style.visible())
+            }
+        })
+        .children(message.bar().map(|action| {
+            button(
+                format!("message-{id}-{:?}", action.action),
+                icons::message_action(action.action),
+                action.label.clone(),
+                ctx,
+            )
+            .on_click(choose(action, ctx.intents))
+        }))
+        .child(more)
+}
+
+/// Menu of the message: every permitted action, icon and text, "Supprimer"
+/// set apart at the end, in red. A click outside closes it.
+pub(crate) fn menu(message: &MessageView, ctx: &Painter<'_>) -> impl IntoElement {
+    let t = ctx.theme;
+    let (usual, apart): (Vec<_>, Vec<_>) = message
+        .actions
+        .iter()
+        .partition(|action| !action.action.is_destructive());
+    let intents = ctx.intents.clone();
+    let body = raised(t)
+        .w(t.size.message_menu)
+        .flex()
+        .flex_col()
+        .p(t.space.xs)
+        .rounded(t.radius.xl)
+        .font_family(t.font.ui)
+        .text_size(t.text.md)
+        .children(
+            usual
+                .into_iter()
+                .map(|action| entry(message.id, action, t.color.text, ctx)),
+        )
+        .when(!apart.is_empty(), |menu| {
+            menu.child(
+                div()
+                    .h(t.size.border)
+                    .mx(t.space.sm)
+                    .my(t.space.xs)
+                    .bg(t.color.divider),
+            )
+        })
+        .children(
+            apart
+                .into_iter()
+                .map(|action| entry(message.id, action, t.color.danger_text, ctx)),
+        )
+        .on_mouse_down_out(move |_, _, _| {
+            intents.send(Intent::MessageMenu(MessageMenuIntent::Close));
+        });
+    let (at, corner) = ctx.menu.get();
+    menu_at(body, at, corner)
+}
+
+/// Entry of the menu: icon and text.
+fn entry(id: MessageId, action: &MessageActionView, ink: Hsla, ctx: &Painter<'_>) -> Stateful<Div> {
+    let t = ctx.theme;
+    let hover = t.color.hover;
+    div()
+        .id(SharedString::from(format!(
+            "message-menu-{id}-{:?}",
+            action.action
+        )))
+        .flex()
+        .items_center()
+        .gap(t.space.md)
+        .px(t.space.lg)
+        .py(t.space.sm)
+        .rounded(t.radius.md)
+        .cursor_pointer()
+        .text_color(ink)
+        .hover(move |style| style.bg(hover))
+        .child(
+            svg()
+                .path(icons::message_action(action.action))
+                .size(t.size.icon)
+                .flex_none()
+                .text_color(ink),
+        )
+        .child(SharedString::from(action.label.clone()))
+        .on_click(choose(action, ctx.intents))
+}
+
+/// Icon button of the bar, with its tooltip.
+fn button(id: String, icon: &'static str, tooltip: String, ctx: &Painter<'_>) -> Stateful<Div> {
+    let t = ctx.theme;
+    let hover = t.color.hover;
+    div()
+        .id(SharedString::from(id))
+        .flex()
+        .items_center()
+        .justify_center()
+        .p(t.space.xs)
+        .rounded(t.radius.sm)
+        .cursor_pointer()
+        .hover(move |style| style.bg(hover))
+        .child(
+            svg()
+                .path(icon)
+                .size(t.size.icon)
+                .text_color(t.color.secondary),
+        )
+        .tooltip(Tooltip::text(tooltip))
+}
+
+/// Click on an action: its action goes to the model, or for "Copier le
+/// texte" the text goes to the clipboard and the menu closes (F227). The
+/// click stops here.
+fn choose(
+    action: &MessageActionView,
+    intents: &Intents,
+) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+    let (effect, intents) = (action.effect.clone(), intents.clone());
+    move |_, _, cx| {
+        cx.stop_propagation();
+        match &effect {
+            ActionEffect::Send(intent) => intents.send(intent.clone()),
+            ActionEffect::Copy(text) => {
+                cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+                intents.send(Intent::MessageMenu(MessageMenuIntent::Close));
+            }
+        }
+    }
+}
+
+/// "…", on the press: opens the menu under the button. With the menu
+/// already open, the same press outside the menu closes it (capture phase,
+/// first) and nothing reopens it: the handler is the one drawn with the
+/// menu open.
+fn open_from_more(
+    message: &MessageView,
+    ctx: &Painter<'_>,
+) -> impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static {
+    let (anchor, intents) = (ctx.menu.clone(), ctx.intents.clone());
+    let (id, reopen) = (message.id, !message.menu_open);
+    move |event, _, cx| {
+        cx.stop_propagation();
+        if reopen {
+            anchor.set(event.position, Opener::More);
+            intents.send(Intent::MessageMenu(MessageMenuIntent::Open(id)));
+        }
+    }
+}

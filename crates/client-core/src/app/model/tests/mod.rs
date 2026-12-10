@@ -23,6 +23,7 @@ mod jump;
 mod library;
 mod library_edit;
 mod mentions;
+mod message_menu;
 mod moderation;
 mod navigation;
 mod pin_events;

@@ -7,11 +7,12 @@ use disvoice_protocol::{
     ChatMessage, ClientMessage, ErrorCode, MessageBody, Reply, Role, ServerMessage,
 };
 
+use super::message_menu::offered;
 use super::pins::{SERVER, chat, opened, shown};
 use super::{ANNONCES, BOB, DISCUSSION, Harness, ME, channel, message, message_id};
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{Field, Intent, ReplyIntent};
-use crate::app::view::{ExcerptLook, QuoteView, ReplyBandView};
+use crate::app::view::{ExcerptLook, MessageAction, QuoteView, ReplyBandView};
 use crate::audio::CueKind;
 use crate::servers::RequestError;
 
@@ -234,7 +235,7 @@ fn refused_reply(harness: &mut Harness, code: ErrorCode) {
 fn no_reply_while_editing() {
     let mut harness = opened(Role::Member);
     created(&mut harness, message(201, ANNONCES, ME));
-    assert!(shown(&harness, 160).can_reply);
+    assert!(offered(&shown(&harness, 160)).contains(&MessageAction::Reply));
     start(&mut harness, 160);
     harness.intent(Intent::StartEdit(message_id(201)));
     assert_eq!(band(&harness), None);

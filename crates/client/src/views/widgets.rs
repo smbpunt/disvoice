@@ -5,9 +5,9 @@
 
 use disvoice_client_core::app::{ChannelKindView, ConnectionBadge, Monogram};
 use gpui::{
-    App, ClickEvent, Deferred, Div, ElementId, Hsla, InteractiveElement as _, MouseDownEvent,
-    ParentElement as _, Pixels, SharedString, Stateful, StatefulInteractiveElement as _,
-    Styled as _, Window, deferred, div, svg,
+    App, ClickEvent, Corner, Deferred, Div, ElementId, Hsla, InteractiveElement as _,
+    MouseDownEvent, ParentElement as _, Pixels, Point, SharedString, Stateful,
+    StatefulInteractiveElement as _, Styled as _, Window, anchored, deferred, div, svg,
 };
 
 use crate::theme::Theme;
@@ -375,4 +375,12 @@ pub(crate) fn keep_focus(_: &MouseDownEvent, window: &mut Window, _: &mut App) {
 /// arrête les clics destinés à ce qu'il couvre.
 pub(crate) fn floating_menu(menu: Div) -> Deferred {
     deferred(menu.occlude()).with_priority(MENU_LAYER)
+}
+
+/// Menu opened at a point of the window (menu of a message, F226): `corner`
+/// of the menu on the point, turned to the other side when it would leave
+/// the window, then pushed back inside it; painted after the page, and
+/// stops the clicks meant for what it covers.
+pub(crate) fn menu_at(menu: Div, at: Point<Pixels>, corner: Corner) -> Deferred {
+    deferred(anchored().position(at).anchor(corner).child(menu.occlude())).with_priority(MENU_LAYER)
 }

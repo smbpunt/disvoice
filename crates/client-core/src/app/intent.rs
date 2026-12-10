@@ -6,6 +6,7 @@ use std::path::PathBuf;
 mod admin;
 mod field;
 mod library;
+mod message_menu;
 mod pins;
 mod react;
 mod reply;
@@ -26,6 +27,7 @@ use crate::servers::ServerId;
 pub use admin::{AdminIntent, AdminTab, AdminTarget, BanChoice, Moderation};
 pub use field::Field;
 pub use library::{DropTarget, LibraryIntent};
+pub use message_menu::MessageMenuIntent;
 pub use pins::PinIntent;
 pub use react::{HoverSpot, PointerMove, ReactIntent};
 pub use reply::ReplyIntent;
@@ -317,4 +319,6 @@ pub enum Intent {
     Reply(ReplyIntent),
     /// Recherche dans les messages du serveur affiché (F220, F222).
     Search(SearchIntent),
+    /// Menu of a message (F226).
+    MessageMenu(MessageMenuIntent),
 }

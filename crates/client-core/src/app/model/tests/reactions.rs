@@ -137,7 +137,6 @@ fn chips_keep_their_order_and_mine_stands_out() {
         chips(&harness),
         [("🎉", "2".into(), false), ("👍", "1".into(), true)]
     );
-    assert!(reactions(&harness).react.is_some(), "« Réagir »");
     harness.message(SERVER, changed("😄", BOB, ReactionChange::Added, 1));
     harness.message(SERVER, changed("🎉", ME, ReactionChange::Added, 3));
     assert_eq!(

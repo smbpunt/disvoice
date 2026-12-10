@@ -192,6 +192,8 @@ pub(crate) struct Sizes {
     pub(crate) library_card: Pixels,
     /// Largeur du menu d'un dossier (F176).
     pub(crate) folder_menu: Pixels,
+    /// Width of the menu of a message (F226).
+    pub(crate) message_menu: Pixels,
     /// Avatar de la vue d'appel (F181).
     pub(crate) avatar_xl: Pixels,
     /// Pastille du pictogramme micro ou casque coupé sur un avatar de la
@@ -352,6 +354,7 @@ impl Sizes {
             library_page: px(1080.),
             library_card: px(320.),
             folder_menu: px(220.),
+            message_menu: px(200.),
             avatar_xl: px(132.),
             avatar_badge: px(34.),
             ring: px(3.),

@@ -1,14 +1,14 @@
-//! Épinglés à l'écran (F217 à F219) : marque, action et lignes
-//! d'épinglage d'un message du fil, et liste de la colonne de droite.
+//! Pins on screen (F217 to F219): mark and pin notices of a message of the
+//! thread, and the list of the right column. "Épingler" and "Désépingler"
+//! are actions of the message (`actions.rs`).
 
-use disvoice_protocol::{ChatMessage, PinState, Role};
+use disvoice_protocol::{ChatMessage, PinState};
 
-use super::super::intent::{Intent, PinIntent};
+use super::super::intent::Intent;
 use super::super::model::AppModel;
 use super::super::model::pins::PinsPanel;
 use super::HistoryView;
 use super::excerpt::{ExcerptPart, parts};
-use crate::i18n::PinsLabel;
 use crate::state::ServerState;
 
 /// Épingle d'un message du fil.
@@ -16,21 +16,9 @@ use crate::state::ServerState;
 pub struct MessagePinView {
     /// Le message est épinglé : il porte la marque (F219).
     pub pinned: bool,
-    /// « Épingler » ou « Désépingler », pour un admin seulement (F217) ;
-    /// le serveur reste juge.
-    pub action: Option<PinActionView>,
     /// Lignes « Un message a été épinglé. » à montrer sous ce message
     /// (F219) : elles ne sont pas des messages du canal.
     pub notices: usize,
-}
-
-/// Action d'épinglage proposée sur un message.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PinActionView {
-    /// « Épingler » ou « Désépingler ».
-    pub label: String,
-    /// Action d'un clic.
-    pub intent: Intent,
 }
 
 /// Liste des épinglés de la colonne de droite (F218).
@@ -79,21 +67,9 @@ pub(super) fn message_pin(
 ) -> MessagePinView {
     let (server, channel, _) = place;
     let pinned = message.pin == PinState::Pinned;
-    let action = (state.role() == Role::Admin).then(|| {
-        let (label, intent) = if pinned {
-            (PinsLabel::Unpin, PinIntent::Unpin(message.id))
-        } else {
-            (PinsLabel::Pin, PinIntent::Pin(message.id))
-        };
-        PinActionView {
-            label: label.text(model.lang()).to_owned(),
-            intent: Intent::Pins(intent),
-        }
-    });
     let next = state.first_loaded_after(channel, message.id);
     MessagePinView {
         pinned,
-        action,
         notices: model
             .side
             .pins

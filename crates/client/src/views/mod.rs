@@ -23,6 +23,7 @@ pub(crate) mod logs;
 pub(crate) mod main_area;
 pub(crate) mod members;
 pub(crate) mod message;
+pub(crate) mod message_actions;
 pub(crate) mod modals;
 pub(crate) mod moderation;
 pub(crate) mod participants;
@@ -51,8 +52,9 @@ use std::path::Path;
 
 use disvoice_client_core::app::Field;
 use disvoice_client_core::i18n::Lang;
-use gpui::{AnyElement, Entity, IntoElement as _, ListState};
+use gpui::{AnyElement, Entity, IntoElement as _};
 
+use crate::chat_list::ChatList;
 use crate::intents::Intents;
 use crate::text_input::TextInput;
 use crate::theme::Theme;
@@ -67,7 +69,7 @@ pub(crate) struct Ctx<'a> {
     pub(crate) intents: &'a Intents,
     pub(crate) inputs: &'a [Entity<TextInput>],
     /// Liste virtualisée du fil des messages, tenue par la racine.
-    pub(crate) chat_list: &'a ListState,
+    pub(crate) chat_list: &'a ChatList,
     /// Fichier des journaux, ouvert par « Ouvrir le fichier » de la vue
     /// des journaux (F64, F149) ; le moteur relit le même.
     pub(crate) log_file: &'a Path,

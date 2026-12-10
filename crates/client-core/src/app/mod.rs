@@ -61,6 +61,8 @@ pub use disvoice_protocol::{
 pub use disvoice_protocol::{ServerMute, SharePolicy};
 pub use emoji::EmojiCategory;
 pub use field_text::Rewrite;
+/// Actions of a message: hover bar and menu (F226, F227).
+pub use intent::MessageMenuIntent;
 /// Messages épinglés (F217, F218).
 pub use intent::PinIntent;
 /// Réponses (F211 à F216).
@@ -104,6 +106,7 @@ pub use view::{
     SuggestionView, TokenView, ToolbarButtonView, UserCardView, ViewerView, VoiceBarView,
     VoiceIcon, VoiceLinkView,
 };
+pub use view::{ActionEffect, MessageAction, MessageActionView};
 pub use view::{
     ActionView, CategoryTabView, ChipView, EmojiCellView, EmojiPickerView, GridKey, PickerContent,
     ReactionsView, TipView,
@@ -117,8 +120,7 @@ pub use view::{
 pub use view::{Emphasis, Look, NumberedLine, RichBlock, RichLine, RichText, Run};
 /// Épinglés et colonne de droite (F183, F217 à F219).
 pub use view::{
-    ExcerptLook, ExcerptPart, MessagePinView, PinActionView, PinItemView, PinsBody, PinsView,
-    SideView,
+    ExcerptLook, ExcerptPart, MessagePinView, PinItemView, PinsBody, PinsView, SideView,
 };
 pub use view::{FolderView, LibraryCard, LibraryView, RenamingView};
 pub use view::{QuoteView, ReplyBandView, ReplyNoticeView};

@@ -1,20 +1,21 @@
-//! Chat du canal affiché : messages avec auteur, date et heure (F31),
-//! marque « modifié » et droits (F33, F34), mentions mises en évidence et
-//! message qui me mentionne ou me répond surligné (F112, F115, F215),
-//! ligne du message cité (F212, F213), historique (F32), zone
-//! d'écriture (F30) et pseudos proposés (F113) ; texte mis en forme, ou
-//! brut si le canal est sans mise en forme (F190 à F202) ; message visé
-//! par un saut, retour aux derniers messages et défilement demandé (F214).
+//! Chat of the shown channel: messages with author, date and time (F31),
+//! "modifié" mark and permitted actions (F33, F34, F226), highlighted
+//! mentions and messages that mention or answer me (F112, F115, F215),
+//! quoted message line (F212, F213), history (F32), composer (F30) and
+//! proposed nicknames (F113); formatted text, or raw in a channel without
+//! formatting (F190 to F202); message targeted by a jump, back to the
+//! latest messages and requested scrolling (F214).
 
 use std::collections::HashMap;
 
 use disvoice_protocol::{
-    ChannelFormatting, ChannelId, ChatMessage, HistoryAnchor, MAX_MESSAGE_CHARS, Role, UserId,
+    ChannelFormatting, ChannelId, ChatMessage, HistoryAnchor, MAX_MESSAGE_CHARS, UserId,
 };
 
 use super::super::composer::FormatButton;
 use super::super::model::replies::notifies_me;
 use super::super::model::{AppModel, Place, Slot, candidates};
+use super::actions::{self, Standing};
 use super::channels::kind;
 use super::rich::{Marks, RichText, rich_text};
 use super::{
@@ -40,8 +41,7 @@ pub(super) fn view(
         .find(|channel| channel.id == channel_id)?;
     let known = mentions::known_nicknames(state, channel_id);
     let place = (slot.id, channel_id, channel.formatting);
-    // « Répondre » : serveur connecté (F211), le même pour tout le fil.
-    let can_reply = slot.is_online();
+    let online = slot.is_online();
     let (history, newer) = edges(slot, state, channel_id);
     Some(ChatView {
         id: channel_id,
@@ -53,7 +53,7 @@ pub(super) fn view(
         messages: state
             .messages(channel_id)
             .into_iter()
-            .map(|message| message_view(model, state, message, &known, place, can_reply))
+            .map(|message| message_view(model, state, message, &known, place, online))
             .collect(),
         back_to_latest: !model.thread.sees_latest(state.window_place(channel_id)),
         scroll: model.thread.order(),
@@ -93,9 +93,15 @@ fn message_view(
     message: &ChatMessage,
     known: &HashMap<UserId, &str>,
     place: Place,
-    can_reply: bool,
+    online: bool,
 ) -> MessageView {
     let own = message.author_id == state.user_id();
+    let standing = Standing {
+        online,
+        own,
+        role: state.role(),
+        pin: message.pin,
+    };
     MessageView {
         id: message.id,
         author: message.author_nickname.to_string(),
@@ -104,11 +110,12 @@ fn message_view(
         text: text(model, message, known, place),
         mentions_me: notifies_me(state, message, model.interface.reply_notice),
         quote: replies::quote(model, message),
-        can_reply,
         edited: message.edited_at.is_some(),
         own,
-        can_edit: own,
-        can_delete: own || state.role() == Role::Admin,
+        actions: actions::views(message, standing, model.lang()),
+        menu_open: model
+            .message_menu
+            .is_open_on((place.0, place.1), message.id),
         editing: model.composer.editing() == Some(message.id),
         focused: model.thread.focused() == Some(message.id),
         reactions: reactions::message(model, state, (place.0, place.1), message.id),
