@@ -886,3 +886,16 @@ Choix à valider par Bastien :
 - **Limites connues** : les réponses non lues comptées à la connexion ne sont pas décomptées si le message cité est supprimé ensuite (le protocole ne donne pas leurs identifiants) ; un canal supprimé pendant l'envoi d'une réponse donne aussi `not_found`, et l'avis dit « supprimé » à tort ; après un échec, la bande ne revient pas si l'on avait répondu loin dans l'historique (message visé plus chargé) ; le texte rendu l'est dans le canal affiché, même si ce n'est plus celui de l'envoi (déjà vrai avant).
 - **Dette** : l'extrait de « On parle de vous » est calculé à l'affichage (trois entrées au plus), pas en cache.
 
+**T69 — recherche côté client** (10/12/2026), choix à valider par Bastien :
+
+- **Une seule demande de recherche en route**, tous serveurs confondus : `search_results` ne dit pas à quelle demande il répond. Une recherche lancée pendant ce temps attend son tour ; une plus récente la remplace. Une recherche sur un serveur peut donc attendre la page d'un autre, plus lent. Un identifiant de demande dans `search_results` (et dans `pins`) lèverait la contrainte : changement de protocole, non fait.
+- **Barre vide** : Entrée n'ouvre rien. **Mots d'un seul caractère** : rien n'est envoyé, la colonne dit « Tapez au moins deux caractères. ».
+- **Portée** : « Ce canal » par défaut, c'est le canal affiché au moment où l'on lance ; un changement de portée vaut pour la recherche suivante.
+- **Durée de vie des résultats** : gardés au changement de canal, en vue d'appel du même serveur et sur l'accueil ; fermés dès que le serveur affiché change ; les épinglés les remplacent, et l'inverse. Toute fermeture vide la barre et remet « Ce canal » ; « Fermer » et Échap rendent en plus le focus à la zone d'écriture. Échap ferme d'abord le sélecteur d'emojis s'il est ouvert.
+- **Canal perdu, réglage d'historique changé, `view_refreshed`, reconnexion** : la recherche est relancée depuis la première page (F224 dit « retirés » : le client ne trie pas lui-même, il redemande). Les pages chargées par « Voir plus » sont perdues. Si le canal cherché n'est plus dans la disposition, les résultats se ferment.
+- **Nouveaux messages** : ils n'entrent pas dans des résultats déjà affichés.
+- **Saut refusé faute de droits** : dit comme un message disparu (« Ce message n'est plus disponible. »), pour tous les sauts, épinglés et réponses compris ; le résultat est retiré.
+- **Apparence** : mots trouvés sur fond `accent_soft`, texte `accent_ink` ; barre large de 360 px au plus (jeton `search.bar_width`, absent de la maquette). Textes absents de la spec : « Rechercher », « Résultats », « Recherche… », « Recherche impossible : {raison} », et l'anglais.
+- **Connexion** : seule une vraie perte de connexion (`Connecting`, `Reconnecting`, `Stopped`) fait oublier les demandes en route de la recherche et des épinglés ; l'état `Connected` arrive après la synchronisation et ne doit rien oublier.
+- **Limite connue** : hors ligne, « Réessayer » reste sans effet jusqu'à la reconnexion, qui relance la recherche.
+

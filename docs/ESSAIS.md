@@ -850,3 +850,20 @@ Rien n'a été vu à l'écran. Deux clients : alice et bob.
 | T68.7 | Bob écrit une réponse ; alice supprime le message visé avant l'envoi : la bande disparaît. Suppression juste pendant l'envoi : le texte revient, avec l'avis « Réponse non envoyée… ». | |
 | T68.8 | Échap, avec une bande posée : il ferme d'abord la liste des pseudos ou des emojis, puis la modification en cours, puis la bande. | |
 
+### T69 — recherche
+
+Rien n'a été vu à l'écran.
+
+| N° | Essai | Revu |
+| --- | --- | --- |
+| T69.1 | Barre dans l'en-tête du chat : largeur, comportement avec un nom de canal long et une fenêtre étroite, invite « Rechercher », pastilles « Ce canal » / « Tout le serveur ». | |
+| T69.2 | Taper un mot, Entrée : la colonne de droite montre les résultats (auteur, date, canal, extrait), les mots trouvés en évidence, lisibles en clair et en sombre. Sans accents ni majuscules, le début d'un mot suffit. | |
+| T69.3 | Un seul caractère : « Tapez au moins deux caractères. ». Mot introuvable : « Aucun résultat. ». | |
+| T69.4 | Plus de 25 résultats : « Voir plus de résultats » charge la suite, sans doublon. | |
+| T69.5 | Cliquer un résultat d'un autre canal : le fil y saute, message mis en évidence, les résultats restent affichés. | |
+| T69.6 | Mot caché dans un spoiler : le résultat sort, l'extrait ne révèle pas le spoiler. | |
+| T69.7 | Résultats affichés, un autre client modifie un message trouvé (il reste s'il correspond encore, sort sinon), puis en supprime un (il sort). | |
+| T69.8 | « Fermer » et Échap rendent la colonne aux membres, vident la barre et rendent le focus à la zone d'écriture. Passer des épinglés aux résultats et retour. Changer de serveur ferme les résultats. | |
+| T69.9 | Membre dans un canal « depuis l'arrivée » : aucun résultat d'avant son arrivée. Canal réservé : absent de « Tout le serveur ». | |
+| T69.10 | Couper puis rétablir le réseau, résultats affichés : la recherche est relancée et ses résultats reviennent (pas de « Recherche impossible »). Même essai avec la liste des épinglés ouverte. | |
+

@@ -40,7 +40,7 @@ La V1.4 reste en attente des essais à la main de Bastien (section suivante) : l
 
 ### Reprise — état au 09/12/2026
 
-Étapes 37 à 42 terminées, et T68 (étape 43) : T56 à T68 sont faits et sur `main` (prototypes sur `proto/v1.5`, non fusionnée). T69 (client : recherche) est en correction après relecture sur `v1.5/t69`, pas encore fusionné ; sa branche part d'avant T68. **La CI est rouge depuis T63** : le job Windows de `disvoice-platform` refuse les avertissements de `client-core` compilé sans la feature `share` (imports inutilisés et code mort de T65 et T66) ; à nettoyer après la fusion de T69, avant T70. Après chaque fusion : `cargo check -p disvoice-bot -p disvoice-mcp`, `cargo clippy -p disvoice-client-core --no-default-features -- -D warnings`, puis `gh run list --branch main`.
+Étapes 37 à 43 terminées : T56 à T69 sont faits et sur `main` (prototypes sur `proto/v1.5`, non fusionnée). Il reste l'étape 44, T70 (recette V1.5, README, version `0.5.0-beta.1`), en cours sur `v1.5/t70`. Après chaque fusion : `cargo check -p disvoice-bot -p disvoice-mcp`, `cargo clippy -p disvoice-client-core --no-default-features --all-targets -- -D warnings`, puis `gh run list --branch main` (la CI est restée rouge de T63 à T68 sans être regardée).
 
 ### Architecture V1.5
 
@@ -114,18 +114,7 @@ Ceux de la V1.2, de la V1.3 et de la V1.4 s'appliquent, avec `SPEC-V1.5.md` comm
 
 T56 et T57 sont faits : voir [HISTORIQUE.md](HISTORIQUE.md).
 
-T62 à T67 sont faits : voir [HISTORIQUE.md](HISTORIQUE.md).
-
-### Étape 43 — Réponses, recherche (2 agents)
-
-T68 est fait : voir [HISTORIQUE.md](HISTORIQUE.md).
-
-- [ ] **T69** — Client : recherche. F220, F222, F224.
-  - **Fichiers** : `client-core/src/state/search.rs` (nouveau), `app/model/events.rs`, `app/model/search.rs` (nouveau), `app/view/side.rs`, `app/intent.rs`, `i18n/mod.rs`, `i18n/search.rs` ; `crates/client/src/views/chat.rs` (barre de l'en-tête), `views/side_panel.rs`, `views/search_results.rs` (nouveau).
-  - **Contenu** : barre de recherche et choix de la portée ; résultats dans la colonne de droite, avec extrait et mots en évidence (`crates/text`), « Voir plus de résultats », clic qui saute (T65) en changeant de canal ; résultat modifié, supprimé, devenu illisible ; résultats d'un canal perdu ou dont le réglage d'historique change, retirés à `layout_changed` et `view_refreshed`.
-  - **Tests** : recherche vide, d'un seul caractère, paginée ; résultat supprimé pendant l'affichage ; résultat modifié qui correspond encore, qui ne correspond plus ; clic sur un résultat refusé par le serveur ; canal devenu réservé ; mot dans un spoiler ; « Ce canal » par défaut ; résultats gardés au changement de canal ; fermeture qui rend la colonne aux membres, depuis les résultats et depuis les épinglés.
-  - **Refusé si** : la mise en évidence utilise une autre règle que `text::matches` ; le client filtre lui-même ce qu'il a le droit de lire.
-  - **Dépend de** : T64, T65, T67.
+T62 à T69 sont faits : voir [HISTORIQUE.md](HISTORIQUE.md).
 
 ### Étape 44 — Recette
 
