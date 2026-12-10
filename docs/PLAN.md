@@ -36,118 +36,191 @@ Décisions :
 - **Bannissement** : par identité seule. **Licence** : AGPL-3.0-or-later (choisie le 28/11/2026, fichier `LICENSE`).
 - **Docker** : build multi-étapes, binaire statique (musl), image finale minimale, données dans un volume `/data`.
 
-## V1.5
+## V1.6
 
-Chat texte : mise en forme, liens, emojis et réactions, réponses, messages épinglés, recherche. Exigences F190 à F224 de [SPEC.md](SPEC.md), F30, F32, F33, F34, F35, F76, F112, F114, F115, F152, F153, F164, F168 à F171, F174, F177, F180 et F183 modifiées. Choix fonctionnels arrêtés : `docs/v1.5/spec.md`. Protocole 5 : [PROTOCOL.md](PROTOCOL.md). Version : `0.5.0-beta.1`, puis `0.5.0-beta.2` avec les corrections de la séance du 10/12/2026 (T71 à T73 : F220 modifiée, F225 à F227 ajoutées).
+Fichiers et stockage : images, pièces jointes, banque de GIF du serveur, vue et nettoyage du stockage, rétention, quotas. Exigences F229 à F265 de [SPEC.md](SPEC.md), F30, F33, F34, F61, F76, F83, F84, F87 à F90, F93, F96, F193, F200, F203 et F221 étendues. Choix fonctionnels arrêtés : `docs/v1.6/spec.md`, qui fait foi. Protocole 6 : [PROTOCOL.md](PROTOCOL.md), « V1.6 — prévu (protocole 6) ». Version visée à la fin : `0.6.0-beta.1`.
 
-Les essais à la main de la V1.2 à la V1.5 sont regroupés dans une seule liste, [ESSAIS.md](ESSAIS.md) (triée le 10/12/2026).
+La V1.5 est dans [v1.5/plan.md](v1.5/plan.md).
 
 ### Reprise — état au 10/12/2026
 
-**La V1.5 est codée : T56 à T73 sont faits et sur `main`**, version `0.5.0-beta.2` dans `Cargo.toml`, tag `v0.5.0-beta.2` posé. Recette : [v1.5/recette.md](v1.5/recette.md), « Recette V1.5 » (faite sur `0.5.0-beta.1`, avant T71 à T73). Aucune tâche en cours, aucune branche à fusionner (prototypes sur `proto/v1.5`, non fusionnée, à garder pour mémoire).
+**La V1.6 commence.** T74 (code en anglais) est faite et sur `main` ; les exigences F229 à F265, le protocole 6 (« prévu ») et ce plan sont écrits. Version dans `Cargo.toml` : toujours `0.5.0-beta.2`.
 
-**Retours de la séance du 10/12/2026** ([v1.5/essais.md](v1.5/essais.md), « Retours de la séance ») : RS1, RS3 et RS4 sont corrigés par T71, T72 et T73. RS2 (bouton des épinglés) est reporté dans [PISTES.md](PISTES.md) ; l'écran d'administration reste de côté. RS5 à RS7, relevés ensuite sous Windows sur la `0.5.0-beta.2` (boutons du partage qui débordent, boutons de la fenêtre qui flottent, « Plein écran » sans effet), restent à corriger.
+**Prochaine étape : 48**, les deux prototypes T75 (mémoire des images dans GPUI) et T76 (HTTP sur le port du WebSocket), en parallèle. Aucune tâche en cours, aucune tâche bloquée, aucune branche à fusionner.
 
-**Reste à Bastien** :
+**Reste à Bastien** (rien de tout cela ne bloque la V1.6) :
 
-- la séance d'essais à la main : [ESSAIS.md](ESSAIS.md), dans l'ordre de la liste, **en commençant par T71.1 à T71.3** (la fenêtre n'a plus de barre de titre native : la déplacer, l'agrandir, la fermer, sur Mac puis sous Windows). Rien de T71 à T73 n'a été vu à l'écran ;
-- la mémoire du client avec un fil de 300 messages et le sélecteur d'emojis ouvert : non mesurée (T70.2) ;
-- les « Choix à valider (V1.5) », à la fin de [v1.5/essais.md](v1.5/essais.md), et les choix de T71 à T73 dans [v1.5/decisions.md](v1.5/decisions.md) ;
+- la séance d'essais à la main des versions précédentes : [ESSAIS.md](ESSAIS.md), en commençant par T71.1 à T71.3 ;
+- les « choix du cadrage » de la V1.6, tous à valider : [v1.6/decisions.md](v1.6/decisions.md).
 
 **À savoir pour la suite** :
 
-- après chaque fusion : `cargo clippy -p disvoice-bot -p disvoice-mcp --all-targets -- -D warnings`, `cargo clippy -p disvoice-client-core --no-default-features --all-targets -- -D warnings`, puis `gh run list --branch main`. `cargo test --workspace` ne voit pas ces configurations : la CI est restée rouge de T63 à T68 sans être regardée ;
-- `the_relaunch_tells_the_previous_visit` dépend de l'horloge murale et a échoué une fois sur la CI (T63) ; corrigé le 10/12/2026 (la relance attend la milliseconde suivante) ;
-- les secondes passes de correction de T63 à T69 n'ont pas été relues par un agent indépendant ; celle de T70 non plus.
+- après chaque fusion : `cargo clippy -p disvoice-bot -p disvoice-mcp --all-targets -- -D warnings`, `cargo clippy -p disvoice-client-core --no-default-features --all-targets -- -D warnings`, puis `gh run list --branch main`. `cargo test --workspace` ne voit pas ces configurations ;
+- un worktree d'agent part de `origin/main`, pas du `main` local : pousser `main` avant de lancer un agent ;
+- le code Windows de `crates/platform` et de `crates/client` ne se compile pas sur le Mac : seule la CI le vérifie.
 
-### Architecture V1.5
+### Architecture V1.6
 
-Un nouveau crate, pas de nouveau binaire :
+Pas de nouveau crate, pas de nouveau binaire, pas de nouveau port.
 
-| Crate | Rôle |
-| --- | --- |
-| `crates/text` | Texte d'un message, en fonctions pures, sans E/S : analyse de la mise en forme, plages de code, liens, extrait sur une ligne, pliage (casse et accents), correspondance de recherche. Utilisé par `crates/server` (mentions hors du code, index et recherche) et par `client-core` (affichage, extraits, mots en évidence). |
-
-- **Le texte ne change pas** : le serveur garde et envoie le texte tel qu'écrit (`MessageBody`, 2 000 caractères). La mise en forme est un affichage, décidé par le client à partir du texte et du réglage du canal. Activer ou désactiver la mise en forme d'un canal ne touche donc aucun message.
-- **Analyseur** : `text::parse(&str) -> Document`, une liste de blocs (paragraphe, bloc de code, citation, liste à puces, liste numérotée) faits de morceaux (texte avec ses styles, code, lien, spoiler). Il ne refuse jamais rien. `text::plain(&str)` rend le même type pour un canal sans mise en forme (texte brut et liens). `text::excerpt` rend l'extrait sur une ligne, spoilers masqués. `text::code_ranges` rend les plages de code, pour les mentions (serveur et client).
-- **Recherche** : `text::fold` plie un texte (minuscules, sans accents) et `text::words` le découpe en mots ; `text::matches(query, body)` est la règle de F221, la seule référence. Le serveur indexe les mots pliés de chaque message dans une table FTS5 (piste retenue par T57), tenue à jour dans la transaction qui écrit, modifie ou supprime le message. Quels canaux et quels messages un demandeur peut chercher est une fonction pure de `rights.rs` ; la requête SQL ne fait que l'appliquer.
-- **Protocole 5** : types et messages dans `crates/protocol`, dont le type `Emoji` validé contre la table de la crate `emojis`. Ce qui dépend du lecteur (ma réaction, le message cité que je peux lire ou non) ne voyage que dans les réponses faites à ce lecteur ou dans une variante choisie pour lui par le hub, jamais dans un état partagé.
-- **Stockage** : quatre migrations, une par tâche du serveur. `0005` (T59) : colonne `formatting` des canaux. `0006` (T60) : colonne `reply_to` des messages. `0007` (T62) : tables `reactions` et `pins`. `0008` (T64) : index de recherche, construit pour les messages existants.
-- **Droits** : `rights.rs` reste le seul endroit qui décide : qui réagit, qui retire la réaction d'un autre, qui épingle, qui règle la mise en forme, ce qu'un lecteur voit d'un message cité, ce qu'il peut chercher.
-- **Fichier miroir** : un champ facultatif par canal, `formatting = "enabled"` ou `"disabled"` (`config_version` reste à 2).
-- **Client, logique** (`client-core`) : le document analysé et les extraits sont préparés dans les vues du modèle (`MessageView`), pas dans `crates/client`. Sont des fonctions pures testées : l'effet d'un bouton de la barre d'outils sur un brouillon et sa sélection, la complétion `:nom:`, l'état des spoilers révélés, l'état des réactions d'un message, la fenêtre de messages chargée et le saut (fil « aux derniers messages » ou « détaché » autour d'un message), ce qui compte comme une réponse qui me prévient, le contenu des panneaux « épinglés » et « résultats ».
-- **Client, interface** (`crates/client`) : le message est dessiné avec `StyledText::with_runs` et `InteractiveText` (liens, spoilers) ; la saisie sur une ligne (`text_input/`) gagne une variante à plusieurs lignes ; le sélecteur d'emojis est une vue à part, virtualisée ; la colonne de droite montre les membres, les épinglés ou les résultats. Le dessin, la saisie, le sélecteur et le saut sortent de T56.
-- **Traduction** : un type de message par domaine nouveau (`i18n/formatting.rs`, `reactions.rs`, `replies.rs`, `pins.rs`, `search.rs`), pour que deux tâches parallèles ne se croisent que sur `i18n/mod.rs`.
-- **Bot et MCP** : ils suivent le protocole 5 sans rien y ajouter. Les réponses du bot, écrites en Markdown par le modèle, s'affichent mises en forme.
+- **Deux canaux, un port** : le WebSocket porte les demandes (typées dans `crates/protocol`, droits décidés par `rights.rs`, quotas compris) ; le HTTP ne porte que des octets, sur le même port TLS. Après la poignée de main TLS, `net/` lit l'en-tête de la première requête et aiguille : passage en WebSocket vers la session existante, sinon vers `net/http/` (nouveau). Le HTTP ne connaît qu'un jeton, un identifiant et une longueur ; il demande au hub « cette session peut-elle lire ce fichier, écrire cet envoi ? » et ne décide rien lui-même.
+- **Fichiers sur le disque** (`crates/server/src/files/`, à côté de l'actuel `files.rs`) : `<données>/files/` porte un fichier par contenu, nommé par son SHA-256 (deux premiers caractères en sous-dossier), écrit d'abord dans `<données>/files/tmp/` puis renommé. Derrière un trait `BlobStore` défini côté consommateur (écrire au fil de l'eau, ouvrir, effacer, place libre), avec le vrai disque et une version de test. Les appels au disque passent par `spawn_blocking` ou `tokio::fs`, jamais dans la tâche de la base.
+- **SQLite** : `0009` (T78) : `blobs` (hash, taille, nombre de références), `uploads` (envois en attente), `attachments` (message, rang, nom, taille, genre, blob, blob de la miniature), colonne `files` des canaux, noms de fichiers dans l'index de recherche. `0010` (T80) : colonnes `keep_files` et `keep_messages` des canaux, réglages `max_file_bytes`, `total_quota_bytes`, `member_quota_bytes`. `0011` (T82) : `gifs` (identifiant, nom, blob, miniature, envois, retiré ou non), réglage `gif_library`. Un blob n'est effacé du disque que quand plus rien ne le référence, dans le même geste que la transaction qui retire la dernière référence (transaction d'abord, disque ensuite ; un fichier orphelin trouvé au démarrage est effacé, un blob sans fichier est une erreur journalisée).
+- **Le serveur ne décode rien** : il calcule un SHA-256 et lit six octets (signature GIF). Dimensions, format et miniature viennent du client et ne servent qu'à l'affichage.
+- **Droits** : `rights.rs` reste le seul endroit qui décide : qui envoie des fichiers dans un canal, qui lit un fichier (c'est la règle « peut lire le message », réutilisée, pas réécrite), qui règle, qui nettoie, qui gère la banque. Les quotas sont une fonction pure (`files/quota.rs` : usage, réservations en attente, limites → accepté ou refusé avec sa portée), appelée dans la transaction qui réserve.
+- **Rétention et nettoyage** : une seule fonction pure dit ce qui part (`cleanup::plan` : cible, horloge, épinglés → messages et fichiers visés) ; `plan_cleanup`, `apply_cleanup`, la passe horaire et le plan de configuration l'appellent tous. L'horloge passe par le trait `Clock` existant.
+- **Banque de GIF** : trait `GifSource` (`gifs/source.rs`) : `popular(curseur, limite)`, `search(requête, curseur, limite)`, `get(identifiant)`. Il ne prend et ne rend que des types de GIF (identifiant opaque, nom, dimensions, curseur, référence au contenu) : ni droits, ni quotas, ni SQLite dans le code qui appelle le trait. Deux implémentations : la banque du serveur (SQLite) et celle des tests. Droits et quotas sont appliqués par l'appelant, comme pour un envoi ordinaire. C'est l'exception voulue de `docs/v1.6/spec.md` § 4 à « pas d'abstraction anticipée », et elle s'arrête là.
+- **Fichier miroir** : champs facultatifs par canal (`files`, `keep_files`, `keep_messages`) et section `[storage]` ; `config_version` reste à 2.
+- **Client, logique** (`client-core`) : `files/` (nouveau, à côté de `files.rs`) : préparation d'une image (reconnaissance par signature, orientation, métadonnées, réduction, miniature : fonctions pures sur des octets, crate `image`), nom de fichier sûr et nom libre dans un dossier (fonctions pures), transferts (client HTTP au certificat épinglé, file d'envois, progression, annulation) derrière un trait `FileTransport` (le vrai et celui de test). État par canal des fichiers joints au brouillon, états d'un envoi et d'un téléchargement : des `enum`, dans `state/` et `app/`. Le MCP et le bot ne transfèrent rien : le transport de fichiers est derrière une feature de `client-core` qu'ils n'activent pas.
+- **Client, interface** (`crates/client`) : `views/attachments.rs` (miniatures, cartes), `views/image_viewer.rs`, `views/composer_files.rs` (fichiers joints, « Joindre », dépôt, collage), `views/gif_picker.rs`, `views/admin_storage.rs`, `views/admin_gifs.rs`. Le cache d'images est celui que T75 retient.
+- **Traduction** : un catalogue par domaine (`i18n/files.rs`, `gifs.rs`, `storage.rs`), pour que deux tâches parallèles ne se croisent que sur `i18n/mod.rs`.
 
 ### Prototypes et replis
 
-Code jetable, dans des `examples/` sur une branche `proto/v1.5` qui n'est pas fusionnée. Seules les mesures entrent dans [v1.5/decisions.md](v1.5/decisions.md). Relevé du 09/12/2026 dans les sources de GPUI 0.2.2 : `StyledText::with_runs` (une police par plage), `InteractiveText` (clic et infobulle par plage), `ScrollHandle::scroll_to_item` et `WrappedLineLayout::closest_index_for_position` existent ; aucun champ de saisie à plusieurs lignes n'est fourni. Les fichiers de Geist embarqués n'ont pas d'italique. SQLite embarqué : 3.54.1, FTS5 compilé (`libsqlite3-sys` 0.40.0).
+Code jetable, dans des `examples/` sur une branche `proto/v1.6` qui n'est pas fusionnée. Seules les mesures entrent dans [v1.6/decisions.md](v1.6/decisions.md). Relevé du 10/12/2026 dans les sources de GPUI 0.2.2 (`docs/v1.6/spec.md` § 3) : une image peut être libérée, mais seulement par un cache d'images attaché à la vue (`img()` sans cache garde tout jusqu'à la fermeture) ; un GIF animé est décodé en entier (400×300 sur 100 images : environ 48 Mo). Le serveur n'a aujourd'hui aucune bibliothèque HTTP ; `httparse` est déjà dans l'arbre par `tungstenite`.
 
 | Prototype | Ce qu'on mesure | Critère de réussite | Repli si le critère n'est pas atteint |
 | --- | --- | --- | --- |
-| **T56** — texte riche, saisie et emojis dans GPUI | (a) Fil de 300 messages de 500 caractères mêlant les 8 mises en forme, des liens, des emojis et des mentions, fenêtre de 1440×900. (b) Saisie à plusieurs lignes, brouillon de 2 000 caractères sur 40 lignes. (c) Sélecteur avec tous les emojis de la table et sa recherche. (d) Saut à un message du fil | (a) 8 mises en forme sur 8 distinctes sur une capture, en clair et en sombre ; défilement piloté : intervalle p95 entre deux dessins < 16,7 ms ; 0 dessin en 10 s fenêtre au repos ; moins de 30 Mo ajoutés ; 20 clics programmés sur 20 tombent sur le bon lien ou le bon spoiler. (b) Frappe → dessin p95 < 16,7 ms ; 50 clics programmés sur 50 placent le curseur au bon caractère, lignes repliées comprises ; flèches haut et bas, sélection sur plusieurs lignes. (c) Ouverture < 100 ms ; frappe → dessin p95 < 16,7 ms ; moins de 20 Mo ajoutés après avoir parcouru toute la grille. (d) 20 sauts sur 20 amènent le message visé dans la zone visible | Italique : fichiers italiques de Geist embarqués, sinon italique de la police du système. Code : fond seul, même police. Liens et spoilers dans la ligne : un lien par ligne sous le message, un bouton « Afficher les spoilers » par message. Défilement ou mémoire : liste virtualisée (`list` de GPUI), puis fil borné aux 100 derniers messages affichés. Dessin au repos : spoiler et survol sans état animé, sinon vue du message mise en cache. Saisie : repli des lignes calculé mot à mot par nous, puis pas de repli automatique (une ligne longue défile). Saut : défilement calculé par nous depuis les hauteurs mesurées des messages, puis fil rechargé centré sur le message visé. Emojis : une catégorie affichée à la fois, puis recherche seule, sans grille. Emojis sous Windows (essai à la main) : police d'emojis du système donnée en police de repli, sinon emojis en noir et blanc acceptés |
-| **T57** — recherche dans SQLite | Base d'un million de messages (80 caractères en moyenne, vocabulaire français accentué, 20 canaux dont 5 « depuis l'arrivée » et 2 réservés), SQLite du workspace. Pistes : (A) table FTS5 des mots pliés, requêtes par préfixe ; (B) colonne du texte plié, `LIKE`, puis filtre par `text::matches` | Page de 25 résultats : p95 < 100 ms pour un mot fréquent, un mot rare et trois mots, sur « ce canal » et « tout le serveur », droits appliqués. Envoi d'un message alourdi de moins de 1 ms en médiane ; pendant 10 recherches par seconde, p95 de l'envoi < 50 ms. Base alourdie de moins de 50 %. Index construit en moins de 60 s. Mémoire du serveur < 256 Mo pendant la recherche. Sur 1 000 requêtes tirées au hasard, 0 écart avec `text::matches` | Piste B. Puis une connexion SQLite de lecture à part, si c'est l'envoi qui cède. Puis recherche bornée aux 200 000 messages les plus récents, écrite comme une limite connue et soumise à Bastien |
+| **T75** — mémoire des images dans GPUI | Fenêtre de 1440×900, fil en `list` virtualisée (comme T56). (a) Fil de 200 messages portant chacun une miniature de 400 px (JPEG et PNG mêlés), parcouru de bout en bout par défilement piloté, puis quitté (vue remplacée). (b) Visionneuse ouverte sur une image de 2 560 px puis fermée, 20 fois. (c) 10 GIF animés visibles à la fois (400×300, 100 images chacun). Mémoire lue par le processus lui-même (empreinte physique), avant, pendant, après. | (a) Pic < 150 Mo ; fil quitté : retour à moins de 10 Mo du départ ; intervalle p95 entre deux dessins < 16,7 ms pendant le défilement ; aucune miniature absente d'une capture prise à l'arrêt. (b) Après 20 fois : moins de 10 Mo au-dessus du départ. (c) Pic < 150 Mo avec les 10 GIF animés ; GIF sortis de la zone visible : mémoire rendue. | Dans l'ordre de `docs/v1.6/spec.md` § 3 : (1) notre propre cache, qui ne garde que les images visibles et leurs voisines ; (2) miniatures plus petites (320 px, puis 240 px) ; (3) GIF figés dans le fil (leur miniature fixe), animés seulement au survol ou dans la visionneuse ; (4) miniatures affichées au clic. Aucun repli ne tient : arrêt complet. |
+| **T76** — HTTP sur le port du WebSocket | Vrai serveur de test, TLS, boucle locale. Pistes : (A) `hyper` 1.x côté serveur, passage en WebSocket par `hyper::upgrade` vers `tokio-tungstenite` ; (B) lecture de l'en-tête avec `httparse`, WebSocket rendu à `tokio-tungstenite` avec les octets déjà lus, HTTP/1.1 minimal écrit par nous. Côté client : connexion `tokio-rustls` existante (empreinte épinglée), avec `hyper` client (A) ou une requête écrite à la main (B). | 1 000 connexions WebSocket et 1 000 requêtes HTTP mêlées : 0 échec, et les tests d'intégration existants du serveur passent sur l'écoute du prototype. Envoi puis téléchargement de 100 Mo : contenu identique (SHA-256), plus de 100 Mo/s, moins de 32 Mo ajoutés à la mémoire du serveur pendant 5 envois à la fois. Pendant ces 5 envois : aller-retour d'une requête WebSocket p95 < 50 ms. Annulation à mi-envoi : fichier temporaire effacé en moins de 1 s. En-tête de 9 Kio, envoi sans longueur, corps muet 30 s : connexion fermée, rien gardé. Image Docker (musl) < 50 Mo avec la dépendance ; `disvoice-mcp` et `disvoice-bot` se compilent toujours sans chaîne audio ni OpenSSL. | Piste B si la piste A cède sur l'image, la mémoire ou le passage en WebSocket ; piste A si l'on a commencé par B. Aucune des deux ne tient : arrêt complet (un second port ou des fichiers dans le WebSocket sortent de la spec : à trancher par Bastien). |
 
-**Résultat de T57 (09/12/2026)** : piste A retenue (table FTS5 des mots pliés, `tokenize='ascii', detail=none, prefix='2'`, connexion unique), aucun repli. Tous les critères tenus sur un million de messages, juste après `optimize` comme sur un index qui a vécu sans. Chiffres, schéma, requête et consignes pour T58 et T64 dans [v1.5/decisions.md](v1.5/decisions.md), « V1.5 — mesures des prototypes ».
-
-**Résultat de T56 (09/12/2026)** : fil en `list` virtualisée de GPUI (le conteneur défilant ordinaire échoue sur la mémoire et sur la frappe), saisie maison sans repli, saut par `ListState::scroll_to` (message visé en haut), italique par le fichier `Geist-Italic.ttf`, code en `GeistMono-Regular.ttf`. **Sélecteur d'emojis : critère de mémoire non tenu, et aucun repli du tableau ne le tient** (environ 70 Ko par emoji distinct dessiné, jamais rendus par GPUI 0.2.2 : +45 Mo pour la plus grosse catégorie, +134 Mo une fois tous les emojis vus). T66 applique « une catégorie à la fois, plus la recherche » et la limite est soumise à Bastien ([v1.5/essais.md](v1.5/essais.md)). Chiffres et consignes pour T61, T63, T65 et T66 dans [v1.5/decisions.md](v1.5/decisions.md), « V1.5 — mesures des prototypes ».
-
-T56 est mesuré sous macOS par l'agent. Le rendu sous Windows (emojis en couleur, italique, police du code) et la composition au clavier (accent mort, `´` puis `e`) sont des essais à la main ([v1.5/essais.md](v1.5/essais.md)) : la V1.5 ne les attend pas (règle du 29/11/2026), et le repli du tableau s'applique à la tâche concernée si un essai échoue.
+T75 est mesuré sous macOS par l'agent, fenêtre ouverte le moins longtemps possible, sans clic ni frappe simulés (défilement piloté par le code du prototype). Le rendu sous Windows (GIF, WebP) est un essai à la main ([v1.6/essais.md](v1.6/essais.md)) : la V1.6 ne l'attend pas, et le repli du tableau s'applique à la tâche concernée si l'essai échoue.
 
 ### Ordre des tâches
 
 | Étape | Agent 1 | Agent 2 |
 | --- | --- | --- |
-| 37 | T56 — prototype : texte riche, saisie, emojis | T57 — prototype : recherche |
-| 38 | T58 — crate `text` | T59 — protocole 5, historique ancré, mise en forme par canal |
-| 39 | T60 — serveur : réponses, mentions hors du code | T61 — client : affichage de la mise en forme, liens, option du canal |
-| 40 | T62 — serveur : réactions et épinglés | T63 — client : saisie à plusieurs lignes et barre d'outils |
-| 41 | T64 — serveur : recherche | T65 — client : saut à un message |
-| 42 | T66 — client : emojis et réactions | T67 — client : épinglés et colonne de droite |
-| 43 | T68 — client : réponses | T69 — client : recherche |
-| 44 | T70 — recette V1.5 et version 0.5.0-beta.1 | — |
+| 47 | T74 — code en anglais (un agent Sonnet par crate, trois à la fois) | — |
+| 48 | T75 — prototype : mémoire des images | T76 — prototype : HTTP sur le port du WebSocket |
+| 49 | T77 — protocole 6 | — |
+| 50 | T78 — serveur : transport, fichiers des messages | T79 — client : préparation des images, fichiers joints au brouillon |
+| 51 | T80 — serveur : quotas, stockage, nettoyage, rétention | T81 — client : envoyer et télécharger |
+| 52 | T82 — serveur : banque de GIF | T83 — client : miniatures, cartes, visionneuse |
+| 53 | T84 — client : onglet GIF et gestion de la banque | T85 — client : stockage, rétention, quotas, alerte |
+| 54 | T86 — bot et MCP | T87 — RS5 à RS7 |
+| 55 | T88 — recette V1.6 et version 0.6.0-beta.1 | — |
 
-Les règles des étapes à deux agents s'appliquent : un worktree par agent (branche `v1.5/tNN`), les corrections mécaniques des `match` exhaustifs à la tâche qui touche `crates/protocol` (T59), seuls `Cargo.toml` (racine) et `Cargo.lock` peuvent se croiser, et le chef d'orchestre fusionne le second après le premier. Croisements connus, de quelques lignes chacun. Une tâche qui crée un module le déclare dans le fichier parent (`state/mod.rs`, `app/model/mod.rs`, `app/view/mod.rs`, `app/composer.rs`, `views/mod.rs`) et ajoute l'envoi de ses requêtes dans `servers/` : ces lignes font partie de ses fichiers, même quand sa liste ne les nomme pas, et se croisent aux étapes 42 et 43.
+Les règles des étapes à deux agents s'appliquent : un worktree par agent (branche `v1.6/tNN`), les corrections mécaniques des `match` exhaustifs à la tâche qui touche `crates/protocol` (T77), seuls `Cargo.toml` (racine) et `Cargo.lock` peuvent se croiser, et le chef d'orchestre fusionne le second après le premier. Une tâche qui crée un module le déclare dans le fichier parent et ajoute l'envoi de ses requêtes dans `servers/` : ces lignes font partie de ses fichiers. Croisements connus :
 
-- Étapes 38 à 41 : aucun. À l'étape 38, T59 ne dépend pas de `crates/text` ; de l'étape 39 à l'étape 41, un agent est sur le serveur et l'autre sur le client.
-- Étape 42 : `app/intent.rs`, `i18n/mod.rs` (un catalogue ajouté par tâche), `app/model/events.rs` (chacun y remplace ses bras ignorés), `state/chat.rs` (réactions de `history` pour T66, épingle des messages chargés pour T67), `app/view/chat.rs` et `views/message.rs` (pastilles et « Réagir » pour T66, marque et « Épingler » pour T67).
-- Étape 43 : `app/intent.rs`, `i18n/mod.rs`, `app/model/events.rs`, `views/chat.rs` (bande de réponse pour T68, barre de recherche de l'en-tête pour T69).
+- Étapes 50 à 52 : aucun, un agent est sur le serveur et l'autre sur le client. T79 n'a besoin d'aucun serveur ; T81 et T83 ont besoin de T78 fusionnée pour leurs tests d'intégration.
+- Étape 53 : `app/intent.rs`, `i18n/mod.rs`, `app/model/events.rs`, `views/admin.rs` (un onglet ajouté par tâche).
+- Étape 54 : aucun (T86 : `crates/bot`, `crates/mcp`, `client-core/admin_tools` ; T87 : `crates/client`, `crates/platform`).
 
 ### Refus à la relecture
 
-Ceux de la V1.2, de la V1.3 et de la V1.4 s'appliquent ([v1.2/plan.md](v1.2/plan.md), [v1.3/plan.md](v1.3/plan.md), [v1.4/plan.md](v1.4/plan.md)), avec `docs/v1.5/spec.md` comme périmètre. Deux sont levés : « un changement dans `crates/protocol`, `crates/server` » (V1.4 ; la chaîne audio et la chaîne vidéo de la même puce restent refusées) et « une dépendance ajoutée au serveur » (V1.3), remplacé ci-dessous. S'ajoutent :
+Ceux des versions précédentes s'appliquent ([v1.2/plan.md](v1.2/plan.md) à [v1.5/plan.md](v1.5/plan.md)), avec `docs/v1.6/spec.md` comme périmètre. S'ajoutent :
 
-- Le texte d'un message modifié par le serveur, ou par le client après la saisie (signes retirés, emoji remplacé par son nom, extrait gardé en base). Le nettoyage d'un collage à son insertion dans le brouillon (F197) n'en est pas un.
-- Une règle de texte (mise en forme, plage de code, lien, extrait, pliage, correspondance) écrite ailleurs que dans `crates/text`, ou écrite deux fois.
-- Un message cité, un épinglé, une réaction ou un résultat de recherche envoyé à quelqu'un qui ne peut pas lire le message, ou un droit de la V1.5 décidé ailleurs que dans `rights.rs`.
-- Une limite tenue par le client seul : 5 emojis par message, 50 épinglés par canal, une réaction par personne et par emoji, taille d'une trame.
-- Un lien dont le texte affiché n'est pas l'adresse ouverte, ou une adresse contactée par le client ou le serveur.
-- Une mise en forme, un emoji ou une réaction hors de `docs/v1.5/spec.md` : titres, tableaux, images, couleurs dans le code, souligné, emoji personnalisé, aperçu de lien.
-- Une dépendance ajoutée, au serveur comme au client, sans ligne dans [v1.5/decisions.md](v1.5/decisions.md) ; une dépendance du serveur autre que `emojis` et `unicode-normalization`, ou l'image Docker au-dessus de 50 Mo.
+- Un port de plus, des octets de fichier dans le WebSocket, un jeton dans une adresse, un fichier servi sans jeton ou sans relire le droit de lire son message.
+- Le serveur qui décode une image, lit un fichier au-delà de sa signature GIF, garde un fichier entier en mémoire, ou contacte un site extérieur ; le client qui contacte autre chose que son serveur pour un fichier ou un GIF.
+- Un droit, un quota ou une règle de rétention décidés ailleurs que dans `rights.rs`, `files/quota.rs` et `cleanup::plan`, ou écrits deux fois ; une limite tenue par le client seul (5 fichiers, taille, quotas, droit du canal).
+- Un quota vérifié hors de la transaction qui réserve ; un test de limite qui ne tente pas le cas juste au-dessus et juste en dessous.
+- Un nom de fichier reçu utilisé comme chemin sans passer par la fonction de nom sûr ; un fichier écrit hors du dossier de téléchargement ; un fichier ouvert ou exécuté par le client.
+- Une image envoyée avec ses métadonnées, ou une préparation d'image faite dans `crates/client`.
+- Une suppression (nettoyage, rétention raccourcie) faite sans avoir montré ce qui part, ou sans `allow_deletions` dans le MCP ; un message épinglé touché par la rétention.
+- Dans le protocole ou le client, un GIF désigné par un `FileId`, ou quoi que ce soit qui dise d'où vient un GIF ; du code d'une banque externe, un client HTTP sortant, une clé d'API, un réglage qui la prépare, un mode « lien ».
+- Hors de `docs/v1.6/spec.md` : spoiler sur une image, zoom, réduction des GIF, lecture des images par le bot, lien public, favoris de GIF, sauvegarde et restauration des fichiers, aperçu de PDF ou de vidéo, lecteur audio.
+- Une dépendance ajoutée sans ligne dans [v1.6/decisions.md](v1.6/decisions.md) ; l'image Docker au-dessus de 50 Mo ; le client au-dessus de 150 Mo.
 - Une tâche construite sur un prototype sans ses chiffres, ou sur une piste que le prototype a écartée.
-- Un essai à la main, un rendu ou une mesure déclarés vérifiés sans l'avoir été : essais dans [v1.5/essais.md](v1.5/essais.md), chiffres « non mesuré » sinon.
+- Un essai à la main, un rendu ou une mesure déclarés vérifiés sans l'avoir été ; un clic ou une frappe simulés sur la machine de Bastien.
+- Pour T74 seulement : tout changement autre que commentaires, journaux, erreurs internes et noms de tests.
 
-### Étape 37 — Prototypes (2 agents)
+### Étape 47 — Code en anglais
 
-T56 et T57 sont faits : voir [v1.5/historique.md](v1.5/historique.md).
+T74 est faite : voir [v1.6/historique.md](v1.6/historique.md).
 
-T62 à T70 sont faits : voir [v1.5/historique.md](v1.5/historique.md).
+### Étape 48 — Prototypes (2 agents)
 
-### Retours de la séance — T71 à T73
+- [ ] **T75** — Prototype : mémoire des images dans GPUI. Ligne T75 du tableau.
+  - **Fichiers** : branche `proto/v1.6`, `crates/client/examples/` ; rien sur `main` hors de `docs/v1.6/decisions.md`.
+  - **Rend** : les chiffres de chaque mesure, la piste retenue (cache de GPUI ou repli, taille de miniature, GIF animés ou figés), et les consignes pour T79, T83 et T84.
+- [ ] **T76** — Prototype : HTTP sur le port du WebSocket. Ligne T76 du tableau.
+  - **Fichiers** : branche `proto/v1.6`, `crates/server/examples/` et `crates/client-core/examples/` ; rien sur `main` hors de `docs/v1.6/decisions.md`.
+  - **Rend** : les chiffres, la piste retenue côté serveur et côté client, la taille de l'image Docker, et les consignes pour T78 et T81.
 
-Corrections des retours RS1, RS3 et RS4 de [v1.5/essais.md](v1.5/essais.md). Client seul : ni `crates/protocol`, ni `crates/server`, ni `crates/text` ne changent. Version `0.5.0-beta.2` et tag `v0.5.0-beta.2` une fois les trois tâches fusionnées et la CI verte.
+### Étape 49 — Protocole
 
-| Étape | Agent 1 | Agent 2 |
-| --- | --- | --- |
-| 45 | T71 — barre de recherche dans la barre de titre (RS1) | T72 — raccourcis de saisie (RS3) |
-| 46 | T73 — actions d'un message (RS4), lancée dès que T71 est fusionnée | — |
+- [ ] **T77** — Protocole 6. F229 à F262 (types et messages).
+  - **Fichiers** : `crates/protocol/` ; corrections mécaniques des `match` dans `crates/server`, `client-core`, `client-cli`, `bot`, `mcp` ; `docs/PROTOCOL.md` (« Ordre de livraison »).
+  - **Contenu** : tout « V1.6 — prévu (protocole 6) » : types validés à la construction, `ChatMessage.body` facultatif avec l'invariant « texte ou fichier », messages, erreurs, constantes, `PROTOCOL_VERSION = 6`. Le serveur rend les valeurs par défaut et répond `invalid_state` aux requêtes nouvelles ; migration des colonnes par défaut laissée aux tâches du serveur.
+  - **Tests** : aller-retour JSON de chaque type et message ; bornes de chaque type (juste dedans, juste dehors) ; message sans texte ni fichier refusé ; `FileName` (séparateurs, `..`, contrôle, 255 et 256 caractères) ; `GifId` et `GifCursor` (caractères, longueurs) ; client en version 5 refusé.
+  - **Refusé si** : un `_ =>` ajouté ; un état invalide représentable (miniature sans image, quota à 0, message vide).
+  - **Dépend de** : T74.
 
-Un worktree par agent. T72 ne croise personne (`text_field`, `keys.rs`, `text_input/`). T71 et T73 se suivent parce qu'elles touchent toutes deux `icons.rs`, `app/intent.rs` et `i18n/mod.rs`.
+### Étape 50 — Transport et fichiers des messages (2 agents)
 
-Refus à la relecture, en plus de ceux de la V1.5 : un changement dans `crates/protocol`, `crates/server` ou `crates/text` ; une règle (droit à une action, portée, découpage en mots, historique d'annulation) écrite dans `crates/client` ; un texte affiché hors des catalogues `i18n` ; RS2 ou l'écran d'administration touchés.
+- [ ] **T78** — Serveur : transport HTTP et fichiers des messages. F229 à F234, F236, F238, F245 (côté serveur).
+  - **Fichiers** : `crates/server/` : `net/` (aiguillage, `net/http/`), `files/` (disque, envois, quota sans limites réglables), `chat/` (pièces jointes dans l'écriture, les pages, la suppression, l'index), `rights.rs`, `hub/`, `layout/` et `config/` (champ `files` du canal), migration `0009` ; `docs/PROTOCOL.md`.
+  - **Contenu** : piste retenue par T76 ; `begin_upload` (cible `channel`), `cancel_upload`, `PUT` et `GET` au fil de l'eau, jeton de session, envois effacés à 10 minutes et à la fermeture ; `send_message.attachments`, `edit_message.remove_attachments`, effacement du disque à la suppression d'un message ou d'un canal ; `attachments` dans toutes les pages (comptés dans `MAX_PAGE_BYTES`) ; `set_channel_files` et le champ du fichier ; taille maximale par défaut ; noms de fichiers cherchés.
+  - **Tests** (vrai serveur) : envoyer puis télécharger, contenu identique ; sans jeton, jeton d'une session fermée ; fichier d'un canal réservé demandé par un membre, d'un message sous le plancher, par un invité : `404` identique à un fichier inconnu ; taille juste au-dessous et juste au-dessus ; corps plus long et plus court qu'annoncé ; 5 fichiers acceptés, 6 refusés ; envoi d'une autre session, d'un autre canal, incomplet ; canal « admins » et « personne » ; fichier retiré par son auteur, par un autre, dernier fichier d'un message sans texte ; message supprimé : fichier absent du disque ; deux messages portant le même contenu, l'un supprimé : l'autre se télécharge toujours ; envoi abandonné effacé (horloge de test) ; 11ᵉ envoi en attente ; recherche par nom de fichier, droits compris ; en-tête trop long, méthode inconnue, corps muet ; WebSocket toujours servi sur le même port.
+  - **Refusé si** : un corps gardé en mémoire ; un `GET` qui ne relit pas les droits ; un chemin de disque construit depuis un nom reçu.
+  - **Dépend de** : T76, T77.
+- [ ] **T79** — Client : préparation des images et fichiers joints au brouillon. F234, F235 (état), F239, F243 (noms).
+  - **Fichiers** : `crates/client-core/` : `files/` (image, noms), `state/` et `app/` (fichiers joints d'un brouillon, leurs erreurs), `i18n/files.rs`, `i18n/mod.rs`, `Cargo.toml`.
+  - **Contenu** : reconnaissance par signature ; orientation, retrait des métadonnées, réduction à 2 560 px, miniature à la taille retenue par T75, miniature fixe d'un GIF ; image illisible rendue comme fichier ordinaire ; nom sûr et nom libre dans un dossier ; état des fichiers joints (5 au plus, taille, doublon, canal sans droit) ; rien sur le réseau, rien dans `crates/client`. La préparation tourne hors de la tâche de l'interface.
+  - **Tests** : JPEG avec EXIF et GPS : plus aucune métadonnée dans le résultat, orientation appliquée (les 8 valeurs) ; 2 560 px laissé, 2 561 px réduit, proportions gardées ; PNG avec transparence ; WebP ; GIF inchangé octet pour octet, miniature fixe ; fichier tronqué, faux PNG ; noms `../x`, `C:\x`, `CON`, vide, 300 caractères, `a.png` déjà pris trois fois ; sixième fichier, fichier trop gros, fichier vide.
+  - **Refusé si** : une dépendance de décodage ajoutée au serveur ou à `crates/protocol` ; la mémoire d'une image de 8 000 px gardée après la préparation.
+  - **Dépend de** : T75, T77.
 
-T71, T72 et T73 sont faites : voir [v1.5/historique.md](v1.5/historique.md). T73 a été lancée avant la fusion de T71, pour ne pas attendre ses corrections ; le seul conflit a été `icons.rs`.
+### Étape 51 — Quotas et stockage, envoi et téléchargement (2 agents)
+
+- [ ] **T80** — Serveur : quotas, stockage, nettoyage, rétention, alerte. F247, F255 à F260 (côté serveur).
+  - **Fichiers** : `crates/server/` : `files/quota.rs`, `cleanup/` (nouveau), `storage/`, `hub/`, `rights.rs`, `config/` et `mirror/` (champs du canal, section `[storage]`, plan), migration `0010` ; `docs/PROTOCOL.md`.
+  - **Contenu** : `set_storage_limits`, `set_channel_retention`, quotas dans la transaction qui réserve, `fetch_storage`, `plan_cleanup`, `apply_cleanup`, passe de rétention (démarrage, horaire, après réglage), `history_reset`, `storage_alert` et sa ligne de journal, sauvegarde avant de vider un canal, rétention raccourcie vue comme une suppression par le plan de configuration.
+  - **Tests** (vrai serveur, horloge de test) : quota total et quota par membre, juste au-dessous et juste au-dessus ; deux envois simultanés sous un quota qui n'en accepte qu'un ; admin hors quota par membre ; chaque cible de nettoyage : plan égal à ce qui part ; message sans texte qui perd son dernier fichier ; épinglé épargné par la rétention, pas par « vider » ; rétention de 7 jours à 6 jours 23 h et à 7 jours 1 h ; `history_reset` reçu par un lecteur et pas par un membre d'un canal réservé ; alerte à 79 % et à 80 %, levée ensuite ; `deletions: "refuse"` ; membre refusé partout ; champs du fichier relus et réécrits, plan d'une rétention raccourcie.
+  - **Refusé si** : la règle de ce qui part écrite deux fois ; la place du disque lue dans la tâche de la base.
+  - **Dépend de** : T78.
+- [ ] **T81** — Client : envoyer et télécharger. F235 à F238, F243 (côté client).
+  - **Fichiers** : `crates/client-core/` : `files/transfer/`, `servers/`, `state/`, `app/` ; `crates/client/` : `views/composer_files.rs`, `views/composer.rs`, `views/chat.rs` (dépôt), `views/appearance.rs` (dossier), `views/channels.rs` ou la fenêtre du canal (réglage « Fichiers ») ; `i18n/files.rs`.
+  - **Contenu** : piste retenue par T76 côté client ; `begin_upload` puis `PUT` avec progression et annulation, `send_message.attachments` ; retour du brouillon en cas d'échec ; « Joindre », dépôt, collage ; fichiers joints au-dessus de la saisie ; téléchargement vers le dossier choisi avec nom libre ; réglage du dossier ; réglage « Fichiers » du canal ; retrait d'un fichier en modifiant.
+  - **Tests** : contre un vrai serveur : envoi de 1 et 5 fichiers, image préparée reçue sans métadonnées, annulation à mi-envoi, serveur coupé pendant l'envoi (brouillon rendu), refus du serveur (taille, droit) avec son texte ; téléchargement, nom déjà pris, dossier absent ; transport de test pour les états d'un envoi. Modèle : bouton absent là où je ne peux pas envoyer, texte du dépôt refusé.
+  - **Refusé si** : un envoi qui bloque la tâche de l'interface ; un fichier lu en entier en mémoire pour l'envoyer ; une règle (droit, limite) recopiée dans `crates/client`.
+  - **Dépend de** : T78, T79.
+
+### Étape 52 — Banque de GIF, affichage (2 agents)
+
+- [ ] **T82** — Serveur : banque de GIF. F248 à F254 (côté serveur).
+  - **Fichiers** : `crates/server/` : `gifs/` (nouveau : `source.rs`, banque, source de test), `hub/`, `rights.rs`, `net/http/` (routes `/gifs/`), `config/` (`gif_library`), `cleanup/` et `files/quota.rs` (ligne de la banque), migration `0011` ; `docs/PROTOCOL.md`.
+  - **Contenu** : trait `GifSource` et ses deux implémentations ; entrée automatique ; `fetch_gifs`, `send_gif`, `import_gif`, `rename_gif`, `remove_gif`, `set_gif_library` ; compteur d'envois ; la banque dans `fetch_storage` et dans le quota total.
+  - **Tests** (vrai serveur) : GIF d'un canal ouvert : entre ; d'un canal réservé : n'entre pas ; même fichier deux fois : une entrée ; faux GIF (extension seule) ; GIF retiré puis renvoyé : ne rentre pas, importé : rentre ; ordre « les plus envoyés » ; recherche pliée, par début de mot ; pagination par curseur sur 60 GIF, curseur illisible ; `send_gif` : pièce jointe ordinaire, droits du canal, quota du membre ; GIF retiré : le message envoyé se télécharge toujours ; banque désactivée ; membre refusé ; les mêmes parcours contre la source de test, par le code appelant.
+  - **Refusé si** : le code appelant qui connaît SQLite, ou le trait qui connaît les droits ; un `GifId` qui laisse lire un `FileId`.
+  - **Dépend de** : T80.
+- [ ] **T83** — Client : miniatures, cartes, visionneuse. F240 à F244, F246, F247 (côté client), F193 (extrait).
+  - **Fichiers** : `crates/client-core/` : `state/chat.rs`, `app/thread/`, `app/view/`, `files/` (miniatures chargées) ; `crates/client/` : `views/attachments.rs`, `views/image_viewer.rs`, `views/message.rs`, `views/replies.rs`, `views/pins.rs`, `views/search_results.rs`.
+  - **Contenu** : cache retenu par T75 ; miniatures à place réservée, chargées près de la zone visible ; GIF selon T75 ; cartes et téléchargement ; visionneuse (flèches, Échap, « Enregistrer sous ») ; extraits des messages sans texte ; `history_reset`.
+  - **Tests** : modèle : place réservée d'après les dimensions (bornées), ordre des images de la visionneuse, extrait d'un message sans texte, fichier retiré par `message_edited`, rechargement sur `history_reset`, canal sans mise en forme. Mesure : celle de T75 (a) et (b) refaite dans le vrai client par un point d'entrée de test, sans clic simulé ; sinon « non mesuré » et un essai à la main.
+  - **Refusé si** : `img()` sans le cache retenu ; l'image en grand chargée hors de la visionneuse.
+  - **Dépend de** : T75, T81.
+
+### Étape 53 — GIF et stockage dans le client (2 agents)
+
+- [ ] **T84** — Client : onglet GIF et gestion de la banque. F250 à F252, F254 (côté client).
+  - **Fichiers** : `crates/client-core/` : `app/` (état de l'onglet), `servers/`, `i18n/gifs.rs` ; `crates/client/` : `views/gif_picker.rs`, `views/emoji_picker.rs`, `views/admin_gifs.rs`, `views/admin.rs`.
+  - **Contenu** : onglet « GIF » (plus envoyés, recherche, pages), envoi par un clic ; onglet admin « GIF » (import multiple, renommer, retirer, activer ou désactiver).
+  - **Tests** : contre un vrai serveur : page, recherche, envoi en réponse, import de 3 GIF dont un faux ; modèle : onglet absent (banque désactivée, canal sans droit), une demande à la fois rattachée par son `request_id`.
+  - **Dépend de** : T82, T83.
+- [ ] **T85** — Client : stockage, rétention, quotas, alerte. F255 à F260 (côté client).
+  - **Fichiers** : `crates/client-core/` : `app/` (état de l'onglet, aperçu d'un nettoyage), `servers/`, `i18n/storage.rs` ; `crates/client/` : `views/admin_storage.rs`, `views/admin.rs`, la fenêtre du canal (rétention), bandeau d'alerte.
+  - **Contenu** : onglet « Stockage » ; quatre nettoyages avec aperçu et confirmation ; rétention par canal avec aperçu quand elle raccourcit ; quotas ; bandeau et son lien.
+  - **Tests** : contre un vrai serveur : chiffres lus, nettoyage confirmé, annulé ; modèle : tailles affichées (octets, Ko, Mo, Go, en français et en anglais), bandeau montré aux seuls admins, aperçu périmé redemandé.
+  - **Dépend de** : T80, T81.
+
+### Étape 54 — Bot et MCP, retours de la séance (2 agents)
+
+- [ ] **T86** — Bot et MCP. F261, F262.
+  - **Fichiers** : `crates/bot/`, `crates/mcp/`, `crates/client-core/src/admin_tools/` ; `docs/MCP.md`, `docs/BOT.md`.
+  - **Contenu** : noms de fichiers dans le contexte du bot ; outils « stockage », « préparer un nettoyage », « appliquer un nettoyage » (`allow_deletions`) ; réglages de la V1.6 par la configuration.
+  - **Tests** : contexte d'un message avec image et fichier ; nettoyage refusé sans `allow_deletions`, fait avec ; confirmation du bot avant un nettoyage ; identité non admin refusée ; aucun transfert de fichier dans l'arbre de dépendances du bot et du MCP.
+  - **Dépend de** : T80.
+- [ ] **T87** — Retours RS5 à RS7. F263 à F265. Client seul.
+  - **Fichiers** : `crates/client/` (`views/call_share.rs`, `views/window_controls.rs`, `views/viewer.rs`, `views/viewer_window.rs`), `crates/platform/` si le plein écran sous Windows le demande.
+  - **Contenu** : boutons du partage réduits à leur icône quand la place manque ; boutons de la fenêtre sous Windows ; plein écran sous Windows.
+  - **Tests** : règle pure « texte ou icône selon la largeur » ; métriques des boutons Windows. Le reste est un essai à la main sous Windows ([v1.6/essais.md](v1.6/essais.md)) : non vérifiable sur le Mac.
+  - **Refusé si** : `crates/protocol` ou `crates/server` touchés ; RS2 ou l'écran d'administration touchés.
+
+### Étape 55 — Recette
+
+- [ ] **T88** — Recette V1.6 et version `0.6.0-beta.1`.
+  - **Contenu** : [v1.6/recette.md](v1.6/recette.md) (traçabilité exigence → test, messages du protocole 6 → test, mesures, relecture de la spec contre le code, écarts) ; section « prévu » de `PROTOCOL.md` fondue dans le corps ; image Docker mesurée ; essais à la main rangés dans [v1.6/essais.md](v1.6/essais.md) et [ESSAIS.md](ESSAIS.md), avec les « Choix à valider (V1.6) » ; `README.md` ; version et tag.
 
 ## Boucle de travail
 

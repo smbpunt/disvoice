@@ -81,11 +81,11 @@ Ce qui n'est pas listé ici n'est pas dans la V1.
 
 ### Chat
 
-- **F30** — Messages en texte brut, 2 000 caractères maximum. *Modifiée en V1.5.*
+- **F30** — Messages en texte brut, 2 000 caractères maximum. *Modifiée en V1.5.* *Étendue en V1.6.*
 - **F31** — Chaque message affiche auteur, date et heure.
 - **F32** — Historique persistant et illimité, chargé par pages de 50 en remontant. *Étendue en V1.5.*
-- **F33** — L'auteur modifie ou supprime ses messages. Un message modifié affiche « modifié ». *Étendue en V1.5.*
-- **F34** — Un admin supprime n'importe quel message. *Étendue en V1.5.*
+- **F33** — L'auteur modifie ou supprime ses messages. Un message modifié affiche « modifié ». *Étendue en V1.5.* *Étendue en V1.6.*
+- **F34** — Un admin supprime n'importe quel message. *Étendue en V1.5.* *Étendue en V1.6.*
 - **F35** — Les messages arrivent en temps réel. Compteur de non-lus par canal et par serveur. *Précisée en V1.5.*
 
 ### Rôles
@@ -138,7 +138,7 @@ La V1.1 s'ajoute à la V1. Les choix fonctionnels viennent de `docs/v1.1/spec.md
 
 ### Page de réglages
 
-- **F61** — Une icône engrenage remplace les boutons du bas à gauche (Réglages audio, Identité, Jeton admin / Administration, Logs). Elle ouvre une page plein écran avec des onglets à gauche : Audio et micro, Identité, Journaux.
+- **F61** — Une icône engrenage remplace les boutons du bas à gauche (Réglages audio, Identité, Jeton admin / Administration, Logs). Elle ouvre une page plein écran avec des onglets à gauche : Audio et micro, Identité, Journaux. *Étendue en V1.6.*
 - **F62** — L'onglet « Audio et micro » regroupe tous les réglages audio : périphériques, gain, seuil et niveau, bruit, écho, sons d'interface.
 - **F63** — L'onglet « Identité » propose l'export et l'import, avec une explication en langage simple : à quoi sert le fichier, ce qu'on perd sans lui, où le garder.
 - **F64** — L'onglet « Journaux » affiche les dernières lignes des logs, mises à jour tant qu'il est ouvert, avec un filtre par niveau et les boutons « Copier » et « Ouvrir le fichier ».
@@ -165,15 +165,15 @@ La V1.1 s'ajoute à la V1. Les choix fonctionnels viennent de `docs/v1.1/spec.md
 
 ### Fichier de configuration miroir
 
-- **F76** — Le fichier décrit : catégories et canaux (identifiant stable, nom, ordre, type, débit, historique, réservé aux admins), réglages du serveur (nom, nombre maximum d'utilisateurs, débit par défaut), admins (clés publiques) et bannissements (clé publique, définitif ou date de fin). *Étendue en V1.5.*
+- **F76** — Le fichier décrit : catégories et canaux (identifiant stable, nom, ordre, type, débit, historique, réservé aux admins), réglages du serveur (nom, nombre maximum d'utilisateurs, débit par défaut), admins (clés publiques) et bannissements (clé publique, définitif ou date de fin). *Étendue en V1.5.* *Étendue en V1.6.*
 - **F77** — Un élément qui garde son identifiant et change de nom est renommé, sans perte d'historique. Un élément sans identifiant est créé, et le serveur écrit son identifiant dans le fichier. Un identifiant inconnu ou en double rend le fichier invalide.
 - **F78** — Le mot de passe du serveur n'est jamais dans le fichier : il se change dans le client. Pour un serveur neuf, il vient de la variable d'environnement `DISVOICE_INITIAL_PASSWORD`, lue seulement quand la base est vide.
 - **F79** — Les réglages réseau (ports, adresses) restent dans le fichier mais ne s'appliquent qu'au redémarrage. Le fichier le dit, et un changement à chaud est signalé dans les logs.
 - **F80** — Une modification faite depuis un client réécrit le fichier, sans perdre les commentaires.
 - **F81** — Une modification du fichier est appliquée à chaud, sans redémarrage. Les clients connectés voient le changement.
 - **F82** — Un fichier invalide est ignoré, avec une erreur claire dans les logs (ligne et raison), et n'est pas écrasé.
-- **F83** — Un élément absent du fichier est supprimé. Un canal supprimé perd son historique.
-- **F84** — Avant chaque application qui supprime quelque chose, le serveur sauvegarde la base (copie horodatée, les 10 dernières gardées) et l'indique dans les logs.
+- **F83** — Un élément absent du fichier est supprimé. Un canal supprimé perd son historique. *Étendue en V1.6.*
+- **F84** — Avant chaque application qui supprime quelque chose, le serveur sauvegarde la base (copie horodatée, les 10 dernières gardées) et l'indique dans les logs. *Étendue en V1.6.*
 
 ### MCP d'administration
 
@@ -191,7 +191,7 @@ La V1.1 s'ajoute à la V1. Les choix fonctionnels viennent de `docs/v1.1/spec.md
 - **F93** — Le bot a les mêmes outils que le MCP, sur le même moteur.
 - **F94** — Avant une suppression, une expulsion ou un bannissement, le bot poste le plan en clair. Il n'agit qu'après la réponse explicite d'un admin dans le canal.
 - **F95** — Deux fournisseurs : l'API Anthropic et toute API compatible OpenAI (OpenAI, Mistral, Ollama et autres modèles locaux). Fournisseur, URL et modèle se choisissent dans la configuration du bot. La clé API vient d'une variable d'environnement et n'apparaît jamais dans un fichier ni dans les logs.
-- **F96** — Le contexte de conversation est formé des derniers messages du canal, dans la limite d'une taille maximale réglable.
+- **F96** — Le contexte de conversation est formé des derniers messages du canal, dans la limite d'une taille maximale réglable. *Étendue en V1.6.*
 - **F97** — La réponse s'affiche au fil de l'eau en éditant le message du bot. Au-delà de 2 000 caractères, elle continue dans un nouveau message.
 - **F98** — Un nombre maximum de requêtes par minute, réglable, est appliqué. Une erreur de l'API (clé invalide, quota, réseau) est expliquée dans le canal.
 
@@ -483,14 +483,14 @@ La V1.5 s'ajoute à la V1.4 et porte sur le chat texte : mise en forme, liens, e
 - **F190** — Mise en forme dans une ligne : `**gras**`, `*italique*`, `~~barré~~`, `` `code` `` et `||spoiler||`. Gras, italique, barré et spoiler se combinent et s'emboîtent. Un signe ouvrant est suivi d'un caractère qui n'est pas un blanc, un signe fermant est précédé d'un caractère qui n'est pas un blanc (`2 * 3 * 4` reste tel quel). Une mise en forme ne traverse pas un saut de ligne.
 - **F191** — Mise en forme par blocs : un bloc de code entre deux lignes ` ``` ` ; une citation, faite des lignes qui commencent par `> ` ; une liste à puces (`- `) ; une liste numérotée (`1. `, `2. `…, affichée avec les numéros écrits). Des lignes voisines du même genre forment un seul bloc. Citations et listes portent la mise en forme de F190 ; les blocs ne s'emboîtent pas.
 - **F192** — Le code, en ligne ou en bloc, est affiché tel quel, dans une police à chasse fixe, sur un fond distinct, sans couleurs : ni mise en forme, ni lien, ni mention n'y sont actifs. Un mot collé aux ` ``` ` d'ouverture (nom de langage) n'est pas affiché.
-- **F193** — Un spoiler est masqué jusqu'à ce que je clique dessus. Le clic révèle ce spoiler-là, chez moi seulement ; il le reste jusqu'à ce que je change de canal, que le message soit modifié ou que le réglage du canal change (F199). Un lien dans un spoiler masqué ne s'ouvre pas : le premier clic révèle. Un extrait (message cité, liste des épinglés, résultat de recherche, « On parle de vous ») est le début du texte sans ses signes de mise en forme ni le mot de langage, les sauts de ligne remplacés par des espaces, coupé à la place disponible ; rien n'y est cliquable, les mentions y sont du texte ordinaire, et un spoiler y reste masqué sans pouvoir être révélé.
+- **F193** — Un spoiler est masqué jusqu'à ce que je clique dessus. Le clic révèle ce spoiler-là, chez moi seulement ; il le reste jusqu'à ce que je change de canal, que le message soit modifié ou que le réglage du canal change (F199). Un lien dans un spoiler masqué ne s'ouvre pas : le premier clic révèle. Un extrait (message cité, liste des épinglés, résultat de recherche, « On parle de vous ») est le début du texte sans ses signes de mise en forme ni le mot de langage, les sauts de ligne remplacés par des espaces, coupé à la place disponible ; rien n'y est cliquable, les mentions y sont du texte ordinaire, et un spoiler y reste masqué sans pouvoir être révélé. *Étendue en V1.6.*
 - **F194** — Aucun texte n'est refusé pour sa mise en forme : un signe sans son pendant (`**gras`, ` ``` ` jamais refermé) s'affiche comme du texte ordinaire. L'analyse est une fonction pure, la même pour tous les clients.
 - **F195** — Au-dessus de la saisie, une barre d'outils : « Gras », « Italique », « Barré », « Code », « Citation », « Liste », « Spoiler ». Avec un texte sélectionné, « Gras », « Italique », « Barré » et « Spoiler » entourent la sélection de leurs signes, ligne par ligne si elle en couvre plusieurs, les blancs du début et de la fin laissés hors des signes ; « Code » fait de même sur une ligne, et entoure d'un bloc de code une sélection de plusieurs lignes ; « Citation » et « Liste » posent leur signe au début de chaque ligne touchée. Sans sélection, un bouton insère ses signes et place le curseur dedans. Un second clic enlève : pour une sélection dont les signes sont juste à l'intérieur ou juste autour (au début de chaque ligne touchée pour « Citation » et « Liste »), et, sans sélection, pour un curseur placé entre une paire vide de ces signes. Une sélection mise en forme en partie seulement en reçoit de nouveaux. Un bouton qui ferait dépasser 2 000 caractères ne fait rien. La barre sert aussi pendant la modification d'un message (F33).
 - **F196** — Raccourcis dans la saisie : Ctrl+B (⌘B sous macOS) pour le gras, Ctrl+I (⌘I) pour l'italique. Ils font ce que font les boutons.
 - **F197** — La saisie accepte plusieurs lignes : Maj+Entrée insère un retour à la ligne, Entrée envoie. Un texte collé garde ses retours à la ligne ; ceux de Windows (`\r\n`, `\r`) deviennent `\n` et les autres caractères de contrôle, tabulation exceptée, sont retirés à l'insertion dans le brouillon. La saisie grandit avec le texte jusqu'à 8 lignes, puis défile.
 - **F198** — `@pseudo` et `@tous` écrits dans du code (en ligne ou en bloc) ne mentionnent personne : ni mise en évidence, ni pastille, ni son. La règle ne dépend que du texte du message, pas du réglage du canal (F199).
 - **F199** — Chaque canal, texte ou vocal, a un réglage « Mise en forme : activée / désactivée », activée par défaut, pour les nouveaux canaux comme pour les canaux existants. Un admin le change dans le client et dans le fichier de configuration ; un membre est refusé. Le changement s'applique à chaud chez tous ceux qui voient le canal.
-- **F200** — Mise en forme désactivée : la barre d'outils disparaît, les raccourcis de F196 ne font rien, et tous les messages du canal, anciens compris, s'affichent en texte brut, signes compris. Leurs extraits (F193) aussi : il n'y a alors ni signe retiré ni spoiler masqué. Les liens (dans tout le texte, puisqu'il n'y a plus de code), les emojis, les réactions, les mentions (toujours selon F198), les réponses, les épingles et la recherche restent actifs. Réactivée, tous les messages retrouvent leur mise en forme, sans rechargement.
+- **F200** — Mise en forme désactivée : la barre d'outils disparaît, les raccourcis de F196 ne font rien, et tous les messages du canal, anciens compris, s'affichent en texte brut, signes compris. Leurs extraits (F193) aussi : il n'y a alors ni signe retiré ni spoiler masqué. Les liens (dans tout le texte, puisqu'il n'y a plus de code), les emojis, les réactions, les mentions (toujours selon F198), les réponses, les épingles et la recherche restent actifs. Réactivée, tous les messages retrouvent leur mise en forme, sans rechargement. *Étendue en V1.6.*
 
 ### Liens (§ 2)
 
@@ -499,7 +499,7 @@ La V1.5 s'ajoute à la V1.4 et porte sur le chat texte : mise en forme, liens, e
 
 ### Emojis et réactions (§ 3)
 
-- **F203** — Un bouton emoji dans la saisie ouvre un sélecteur : la grille des emojis et un champ de recherche par nom. Un clic insère l'emoji à la place du curseur. Échap ou un clic à côté ferme le sélecteur.
+- **F203** — Un bouton emoji dans la saisie ouvre un sélecteur : la grille des emojis et un champ de recherche par nom. Un clic insère l'emoji à la place du curseur. Échap ou un clic à côté ferme le sélecteur. *Étendue en V1.6.*
 - **F204** — Taper `:`, en début de texte ou après un blanc et hors du code, suivi de deux caractères ou plus, propose les emojis dont le nom correspond, comme la liste des pseudos de F113 : les flèches choisissent, Entrée ou Tab valide, Échap ferme. L'emoji choisi remplace ce qui a été tapé. Un message contient l'emoji lui-même, jamais son nom.
 - **F205** — Le jeu d'emojis est le jeu Unicode standard, le même pour tous, avec pour noms les noms courts de GitHub (`:smile:`, `:thumbsup:`), en français comme en anglais. Pas d'emoji personnalisé.
 - **F206** — Sur un message, l'action « Réagir » ouvre le même sélecteur ; l'emoji choisi devient ma réaction. Les réactions s'affichent sous le message en pastilles, une par emoji, avec le nombre de personnes. Une pastille nouvelle se place après les autres. Une pastille où j'ai réagi est mise en avant.
@@ -526,7 +526,7 @@ La V1.5 s'ajoute à la V1.4 et porte sur le chat texte : mise en forme, liens, e
 ### Recherche (§ 6)
 
 - **F220 (modifiée le 10/12/2026)** — La barre de titre de la fenêtre porte une barre de recherche, centrée, avec l'invite « Rechercher dans {serveur} », tant qu'un serveur est ouvert ; elle est absente de l'accueil. Entrée lance la recherche, et ses résultats s'affichent dans la colonne de droite (F222). En haut des résultats, le choix « Ce canal » (par défaut) ou « Tout le serveur » ; en changer relance tout de suite la recherche affichée avec la nouvelle portée. « Fermer » ou Échap ferment la recherche et vident la barre. « Tout le serveur » cherche dans le serveur ouvert, pas dans les autres.
-- **F221** — La recherche ignore la casse et les accents (« ete » trouve « Été »). Les mots sont des suites de lettres et de chiffres : signes de mise en forme, ponctuation et emojis ne se cherchent pas. Les mots cherchés d'un seul caractère sont ignorés ; il en faut au moins un de deux caractères ou plus, sinon « Tapez au moins deux caractères. ». Un message est trouvé s'il contient tous les mots cherchés, dans n'importe quel ordre ; un mot cherché correspond au début d'un mot du message (« épingl » trouve « épinglé », « chat » ne trouve pas « achat »). Une recherche fait 100 caractères au plus.
+- **F221** — La recherche ignore la casse et les accents (« ete » trouve « Été »). Les mots sont des suites de lettres et de chiffres : signes de mise en forme, ponctuation et emojis ne se cherchent pas. Les mots cherchés d'un seul caractère sont ignorés ; il en faut au moins un de deux caractères ou plus, sinon « Tapez au moins deux caractères. ». Un message est trouvé s'il contient tous les mots cherchés, dans n'importe quel ordre ; un mot cherché correspond au début d'un mot du message (« épingl » trouve « épinglé », « chat » ne trouve pas « achat »). Une recherche fait 100 caractères au plus. *Étendue en V1.6.*
 - **F222** — Les résultats s'affichent dans la colonne de droite, à la place des membres, du plus récent au plus ancien, par pages de 25 (« Voir plus de résultats »). Chacun donne l'auteur, la date, le canal et un extrait du message (F193) où les mots cherchés sont en évidence ; un mot trouvé dans un spoiler masqué n'est pas mis en évidence. Cliquer saute au message (F214), en ouvrant son canal s'il le faut. Dans un résultat, l'extrait commence peu avant le premier mot trouvé visible ; si, dans un canal dont la mise en forme est activée, les mots ne sont trouvés que dans un spoiler ou dans le mot de langage d'un bloc, l'extrait part du début du texte, sans rien en évidence. Sans résultat : « Aucun résultat. ». Les résultats restent affichés quand on change de canal ; « Ce canal » vaut alors, pour la recherche suivante, le canal affiché. Fermer la recherche rend la colonne aux membres.
 - **F223** — Le serveur ne rend jamais un message que le demandeur ne peut pas lire : canal réservé aux admins pour un membre, message antérieur à son arrivée dans un canal « depuis l'arrivée », chat d'un canal réservé où il n'est qu'invité au vocal. La règle vaut pour chaque page.
 - **F224** — Un message supprimé disparaît des résultats, y compris de ceux déjà affichés. Un message modifié se trouve par son nouveau texte et plus par l'ancien ; un résultat affiché dont le message est modifié montre le nouveau texte, ou disparaît s'il ne correspond plus. Si un résultat affiché n'est plus lisible au moment du clic (supprimé entre-temps, canal devenu réservé), le client ne saute pas, affiche « Ce message n'est plus disponible. » et retire le résultat. Les résultats d'un canal que je ne vois plus sont retirés dès que je le perds, et ceux d'un canal dont le réglage d'historique change (F53) aussi ; la liste des épinglés ouverte sur ce canal est alors redemandée.
@@ -585,6 +585,124 @@ Celles de la V1.4 ne changent pas : ports, image Docker, mémoire du serveur et 
 | Image Docker du serveur, avec les deux dépendances ajoutées | inchangée : < 50 Mo (mesurée par T60, quand le serveur a les deux, puis par T70) |
 | Une trame d'historique, d'épinglés ou de résultats | tient dans 64 Kio, quels que soient les messages |
 
+## Spécifications fonctionnelles V1.6
+
+La V1.6 s'ajoute à la V1.5 et porte sur les fichiers et le stockage : images, pièces jointes, banque de GIF du serveur, vue et nettoyage du stockage, rétention, quotas. Les choix fonctionnels viennent de `docs/v1.6/spec.md` (le § cité entre parenthèses) ; les choix techniques, les prototypes et le découpage en tâches sont dans [PLAN.md](PLAN.md), les changements de protocole (version 6) dans [PROTOCOL.md](PROTOCOL.md). L'audio, la vidéo et le partage d'écran ne changent pas, à part les trois retours RS5 à RS7 (F263 à F265). Le style est celui de la V1.4. Les textes entre guillemets sont les textes français ; leur traduction anglaise est dans les catalogues (F187). Les choix faits là où `docs/v1.6/spec.md` ne dit rien sont notés « à valider par Bastien » dans [v1.6/decisions.md](v1.6/decisions.md), section « V1.6 — choix du cadrage ».
+
+Avant toute autre tâche, le code est traduit en anglais (§ 0, tâche T74) : aucune exigence F, le comportement ne change pas.
+
+### Exigences modifiées
+
+- **F30 (étendue)** — Un message porte du texte, des fichiers, ou les deux : 5 fichiers au plus (F234), et un message sans fichier garde au moins un caractère de texte. La limite de 2 000 caractères ne change pas.
+- **F33, F34 (étendues)** — En modifiant son message, l'auteur peut en retirer des fichiers (F238). Supprimer un message efface ses fichiers du disque tout de suite.
+- **F76 (étendue)** — Le fichier de configuration décrit aussi, pour chaque canal, le droit d'envoyer des fichiers (F236) et la rétention (F258), et pour le serveur les quotas (F259) et l'état de la banque de GIF (F252).
+- **F83, F84 (étendues)** — Un canal supprimé perd aussi ses fichiers. La sauvegarde de F84 copie la base, pas les fichiers.
+- **F87 à F90, F93 (étendues)** — Le MCP et le bot gagnent les outils de stockage et de nettoyage (F262).
+- **F96 (étendue)** — Dans le contexte du bot, un fichier joint se lit par son nom (F261).
+- **F193 (étendue)** — L'extrait d'un message sans texte est le nom de son premier fichier.
+- **F200 (étendue)** — Un canal sans mise en forme affiche quand même ses images et ses fichiers (F246).
+- **F203 (étendue)** — Le sélecteur d'emojis de la saisie a un second onglet, « GIF » (F250).
+- **F221 (étendue)** — Le nom d'un fichier se cherche comme un mot du message (F245).
+- **F61 (étendue)** — Les réglages du client ont le dossier de téléchargement (F243).
+
+### Transport et stockage (§ 1)
+
+- **F229** — Les fichiers circulent en HTTPS sur le port TCP du serveur, celui du WebSocket, avec le même certificat épinglé. Aucun port n'est ajouté : 1 TCP et 1 UDP.
+- **F230** — Chaque requête de fichier porte un jeton donné par le serveur à la session WebSocket, et qui meurt avec elle. Sans jeton valide, rien n'est servi ni reçu. Le jeton ne figure jamais dans une adresse : aucun lien vers un fichier ne fonctionne hors du client.
+- **F231** — Le serveur garde les fichiers sur le disque, dans son dossier de données, et leurs informations (nom, taille, message, auteur) dans SQLite. Il ne décode jamais une image et ne contacte aucun site extérieur.
+- **F232** — Un fichier suit les droits de son message : on ne télécharge, miniature comprise, que le fichier d'un message qu'on peut lire au moment de la demande (canal réservé aux admins, historique « depuis l'arrivée », invité au vocal d'un canal réservé). Un fichier illisible et un fichier inconnu reçoivent la même réponse.
+- **F233** — Le serveur vérifie tout envoi : droit d'envoyer dans le canal (F236), taille (F234), nombre de fichiers, quotas (F259), avant de recevoir le premier octet, puis pendant la réception (un envoi plus long qu'annoncé est coupé). Un fichier reçu qui n'est joint à aucun message dans les 10 minutes, ou dont la session se ferme, est effacé.
+
+### Envoyer un fichier (§ 2)
+
+- **F234** — Tout type de fichier est accepté. Un message porte 5 fichiers au plus, avec ou sans texte. Un fichier pèse 10 Mo au plus par défaut, limite réglable par un admin (F259). Au-delà : « Fichier trop volumineux (maximum {taille}). » et « 5 fichiers au plus par message. », sans rien envoyer. Un fichier vide est refusé.
+- **F235** — Trois façons de joindre : le bouton « Joindre » de la saisie, qui ouvre le sélecteur de fichiers du système (plusieurs fichiers à la fois) ; le glisser-déposer sur la fenêtre du chat ; le collage (Ctrl+V, ⌘V) d'une image copiée ou de fichiers copiés. Les fichiers joints s'affichent au-dessus de la saisie, chacun avec son nom, sa taille et un bouton pour le retirer ; une image y montre sa miniature. Ils sont propres au canal, comme le brouillon.
+- **F236** — Chaque canal, texte ou vocal, a un réglage « Fichiers : tout le monde / admins / personne », « tout le monde » par défaut, pour les nouveaux canaux comme pour les canaux existants. Un admin le change dans le client et dans le fichier de configuration ; un membre est refusé. Le changement s'applique à chaud. Là où je ne peux pas envoyer, le bouton « Joindre » et l'onglet « GIF » sont absents, et un dépôt ou un collage de fichier affiche « Ce canal n'accepte pas les fichiers. ». Le serveur refuse de toute façon.
+- **F237** — Entrée envoie le message : les fichiers partent d'abord, avec une barre de progression par fichier, puis le message. « Annuler » arrête l'envoi ; le texte et les fichiers reviennent alors dans la saisie. Un envoi qui échoue (réseau, refus du serveur) les y laisse aussi, avec la raison. Pendant l'envoi, la saisie du canal reste utilisable pour le message suivant.
+- **F238** — En modifiant son message, on peut retirer un fichier joint, pas en ajouter. Un fichier retiré est effacé du disque tout de suite. Retirer le dernier fichier d'un message sans texte est refusé : il faut écrire un texte ou supprimer le message.
+- **F239** — PNG, JPEG, WebP et GIF sont des images, reconnues par le début du fichier, pas par son extension. Avant l'envoi d'un PNG, d'un JPEG ou d'un WebP, le client applique l'orientation de la photo, retire les métadonnées (EXIF, position GPS), réduit l'image à 2 560 px sur son côté le plus long si elle est plus grande, et fabrique la miniature (F240). Un GIF part tel quel, avec une miniature fixe de sa première image. Une image que le client n'arrive pas à lire part comme un fichier ordinaire.
+
+### Afficher et télécharger (§ 3)
+
+- **F240** — Dans le fil, une image s'affiche en miniature sous le texte du message : 400 px au plus sur le côté le plus long (chiffre soumis au prototype T75). Sa place est réservée avant le chargement, d'après ses dimensions : le fil ne saute pas. Plusieurs images d'un message se suivent en rangée et passent à la ligne. Une miniature se charge quand le message approche de la zone visible.
+- **F241** — Les GIF s'animent dans le fil (sous réserve du prototype T75 ; repli : GIF figés dans le fil, animés au survol ou dans la visionneuse). L'image en grand n'est chargée que dans la visionneuse.
+- **F242** — Un clic sur une miniature ouvre la visionneuse : l'image en grand dans la fenêtre, à sa taille ou réduite pour tenir, « Enregistrer sous », des flèches (et ← →) pour passer aux autres images du message, Échap ou un clic à côté pour fermer. Pas de zoom. « Enregistrer sous » ouvre la boîte d'enregistrement du système.
+- **F243** — Un autre fichier s'affiche en carte : nom, taille, bouton « Télécharger ». Le fichier va dans le dossier Téléchargements du système, ou dans le dossier choisi dans les réglages du client (onglet « Apparence », « Dossier de téléchargement »). Un nom déjà pris reçoit un numéro (« notes (1).pdf »). La carte montre la progression, puis « Téléchargé ». Le client n'ouvre jamais un fichier lui-même, et n'écrit jamais hors du dossier choisi, quel que soit le nom reçu.
+- **F244** — La mémoire du client reste sous 150 Mo. Les images sorties de la zone visible sont rendues (prototype T75).
+- **F245** — Le nom d'un fichier se cherche comme un mot du message (F221) : « capture » trouve le message qui porte « capture-ecran.png ». Un résultat trouvé par un nom de fichier montre ce nom.
+- **F246** — Un canal dont la mise en forme est désactivée (F200) affiche ses images et ses fichiers comme les autres.
+- **F247** — Un message dont un fichier a été retiré par un nettoyage ou par la rétention (F256, F258) ne montre plus ce fichier, sans marque. Un message sans texte qui perd ainsi son dernier fichier est supprimé avec lui.
+
+### Banque de GIF du serveur (§ 4)
+
+- **F248** — Le serveur tient sa propre banque de GIF. Aucune banque extérieure n'est contactée, ni par le serveur ni par le client.
+- **F249** — Elle se remplit seule : un GIF envoyé dans un canal ouvert à tous les membres y entre, sous le nom de son fichier sans extension. Un GIF d'un canal réservé aux admins n'y entre pas. Le même fichier n'y est qu'une fois. Un GIF retiré par un admin n'y rentre pas tout seul.
+- **F250** — Le sélecteur d'emojis de la saisie a un onglet « GIF » : d'abord les plus envoyés, puis une recherche par nom, selon la règle de F221. Les GIF s'affichent en miniature, par pages. Un clic envoie le GIF dans le canal, comme une pièce jointe, dans un message à part (en réponse si une bande « Réponse à » est affichée) ; le brouillon ne bouge pas. Le droit d'envoyer des fichiers du canal s'applique (F236). Banque vide : « Aucun GIF pour l'instant. ».
+- **F251** — Un admin gère la banque depuis le menu admin, onglet « GIF » : importer des GIF (plusieurs à la fois), en renommer, en retirer. Un GIF retiré reste dans les messages déjà envoyés. Un fichier importé qui n'est pas un GIF est refusé. Un membre est refusé.
+- **F252** — Un réglage du serveur, dans le client et dans le fichier de configuration, désactive la banque. Désactivée, l'onglet « GIF » de la saisie n'apparaît pas, rien n'y entre et rien ne s'y importe ; son contenu est gardé, et un admin peut encore en retirer.
+- **F253** — La banque compte dans le quota total et dans la vue du stockage, sur sa propre ligne, pas dans le quota des membres. La rétention d'un canal et les nettoyages ne la touchent pas.
+- **F254** — Le client ne sait pas d'où vient un GIF proposé : il affiche le nom et la miniature que le serveur lui donne, et désigne un GIF par un identifiant qui n'est jamais celui d'un fichier stocké.
+
+### Stockage côté admin (§ 5)
+
+- **F255** — Le menu admin a un onglet « Stockage » : taille de la base, des fichiers, de la banque de GIF, place libre sur le disque ; les quotas et ce qui en est utilisé ; par canal, nombre de messages, nombre de fichiers et leur poids ; les 20 plus gros fichiers, avec leur canal, leur auteur et leur date. « Actualiser » relit les chiffres.
+- **F256** — Nettoyages, depuis cet onglet : vider un canal (tous ses messages, épinglés compris, et leurs fichiers) ; supprimer les fichiers d'un canal ; supprimer les fichiers de plus de N jours, sur tout le serveur ; supprimer un fichier de la liste des plus gros. Chaque action montre d'abord ce qui va partir (« 312 fichiers, 1,4 Go ») et demande une confirmation. Supprimer des fichiers laisse les messages (F247). Un membre est refusé.
+- **F257** — Avant de vider un canal, le serveur sauvegarde la base comme en F84. Ceux qui ont le canal ouvert voient le changement sans relancer.
+- **F258** — Rétention automatique, par canal, dans le client et dans le fichier de configuration : « Fichiers gardés » et « Messages gardés », chacun « toujours » (par défaut), 7, 30, 90 ou 365 jours. Le serveur l'applique au démarrage puis toutes les heures. Un message épinglé et ses fichiers sont épargnés. Raccourcir une rétention montre d'abord ce qui va partir tout de suite et demande une confirmation ; par le fichier, c'est une suppression au sens de F89.
+- **F259** — Quotas, réglés par un admin dans l'onglet « Stockage » et dans le fichier de configuration : taille maximale d'un fichier (10 Mo par défaut, de 1 Mo à 1 Go), quota total du serveur et quota par membre (aucun par défaut). Le quota total compte les fichiers et la banque de GIF ; le quota par membre compte les fichiers de ses messages. Quand un quota est atteint, l'envoi est refusé avec « Le serveur n'a plus de place pour les fichiers. » ou « Vous avez atteint votre quota de fichiers sur ce serveur. » ; rien n'est supprimé sans un admin. Les admins ne sont pas limités par le quota par membre.
+- **F260** — Alerte : à partir de 80 % du quota total, ou du disque du dossier de données, un bandeau « Le stockage du serveur est presque plein. » s'affiche chez les admins connectés, avec un lien « Voir le stockage » vers l'onglet. Le serveur écrit une ligne dans ses journaux quand le seuil est franchi. Le bandeau disparaît quand on repasse sous le seuil.
+
+### Bot et MCP (§ 6)
+
+- **F261** — Le bot lit le nom des fichiers d'un message : « [image : capture.png] », « [fichier : notes.pdf] ». Il ne télécharge ni n'envoie de fichier.
+- **F262** — Le MCP lit et règle, par le fichier de configuration, les réglages de la V1.6 (fichiers par canal, rétention, quotas, banque de GIF activée ou non). Il a trois outils de plus : lire le stockage (F255), préparer un nettoyage (ce qui partirait, sans rien toucher) et l'appliquer, refusé sans `allow_deletions` comme les autres suppressions. Le bot a les mêmes outils, avec la confirmation de F94. Ni l'un ni l'autre ne gère le contenu de la banque de GIF.
+
+### Retours de la séance du 10/12/2026, suite (RS5 à RS7)
+
+- **F263** — Les boutons du partage regardé (« Plein écran », « Ouvrir dans une fenêtre », « Ne plus regarder ») ne débordent jamais de la vue d'appel : quand la place manque, ils ne gardent que leur icône, avec leur infobulle (RS5).
+- **F264** — Sous Windows, les boutons de la fenêtre (réduire, agrandir, fermer) sont collés au coin en haut à droite, sans marge, sur toute la hauteur de la rangée, à la taille des boutons de Windows (46 × 32 px à 100 %), « fermer » en rouge au survol (RS6, précise F228).
+- **F265** — Sous Windows, « Plein écran » met le partage regardé en plein écran, et Échap en sort (RS7).
+
+### Rôles (ajouts V1.6)
+
+| Action | Membre | Admin |
+| --- | --- | --- |
+| Envoyer des fichiers et des GIF de la banque, canal « tout le monde » | Oui | Oui |
+| Envoyer des fichiers et des GIF, canal « admins » | Non | Oui |
+| Envoyer des fichiers et des GIF, canal « personne » | Non | Non |
+| Télécharger les fichiers des messages qu'on peut lire | Oui | Oui |
+| Retirer un fichier de son message | Oui | Oui |
+| Régler les fichiers et la rétention d'un canal | Non | Oui |
+| Régler les quotas et la taille maximale d'un fichier | Non | Oui |
+| Importer, renommer, retirer un GIF ; activer ou désactiver la banque | Non | Oui |
+| Voir le stockage, nettoyer | Non | Oui |
+| Dépasser le quota par membre | Non | Oui |
+
+### Choix techniques V1.6
+
+| Brique | Choix V1.6 |
+| --- | --- |
+| Transport des fichiers | HTTP/1.1 sur le port TLS du WebSocket, corps envoyé et reçu au fil de l'eau (sous réserve du prototype T76) |
+| Stockage | Un fichier sur le disque par contenu (nommé par son SHA-256), partagé par les messages et la banque qui le portent ; informations dans SQLite |
+| Images côté client | Crate `image` : lecture, orientation, réduction, miniature. Le serveur ne lit que les six premiers octets d'un fichier, pour reconnaître un GIF |
+| Affichage | `img()` de GPUI avec un cache d'images attaché au fil (sous réserve du prototype T75) |
+| Banque de GIF | Derrière un trait « source de GIF » du serveur ; identifiants et curseurs opaques dans le protocole |
+
+### Exigences non fonctionnelles V1.6
+
+Celles de la V1.5 ne changent pas. Les cibles marquées « prototype » sont vérifiées par T75 et T76 de [PLAN.md](PLAN.md), qui donnent aussi le repli.
+
+| Exigence | Cible V1.6 |
+| --- | --- |
+| Ports ouverts | inchangé : 1 TCP + 1 UDP |
+| Mémoire du client, fil de 200 images parcouru | < 150 Mo (prototype) |
+| Mémoire du client, fil quitté ou visionneuse fermée | revient à moins de 10 Mo du niveau de départ (prototype) |
+| Fil avec images, défilement | intervalle p95 entre deux dessins < 16,7 ms (prototype) |
+| Mémoire du serveur pendant 5 envois de 100 Mo à la fois | moins de 32 Mo ajoutés (prototype) ; < 256 Mo au total |
+| Réponse du WebSocket pendant ces envois | p95 < 50 ms (prototype) |
+| Image Docker du serveur | inchangée : < 50 Mo (mesurée par T76, puis par T88) |
+| Le serveur | ne décode aucune image, ne contacte aucun site |
+
 ## Exigences non fonctionnelles
 
 | Exigence | Cible V1 |
@@ -623,3 +741,5 @@ La V1.3 n'ouvre aucun nouveau domaine. Restent dehors : identité visuelle (V1.4
 La V1.4 fait entrer dans le périmètre l'identité visuelle et la traduction (français, anglais). Restent dehors : un accent ou un grain réglable, d'autres langues, le rangement des serveurs synchronisé, la recherche, les notifications, la liste des membres hors ligne, et tout ce que la feuille de route place après la 1.4.
 
 La V1.5 fait entrer dans le périmètre la mise en forme des messages (le « Markdown » écarté en V1, réduit à F190 et F191), les liens cliquables, les emojis et les réactions, les réponses, les messages épinglés et la recherche dans l'historique d'un serveur. Restent dehors : fichiers, images, avatars, messages privés, notifications système, couleurs dans les blocs de code, aperçu des liens, emojis personnalisés, texte cliquable qui cache une adresse, recherche sur plusieurs serveurs à la fois, liste des membres hors ligne, et tout ce que la feuille de route place après la 1.5.
+
+La V1.6 fait entrer dans le périmètre le partage de fichiers : images et pièces jointes dans le chat, banque de GIF tenue par le serveur, vue du stockage, nettoyage, rétention et quotas. Restent dehors : spoiler sur une image, zoom dans la visionneuse, réduction des GIF, lecture des images par le bot, lien public vers un fichier, banque de GIF publique (Klipy, GIPHY…), favoris de GIF par membre, aperçu ou lecture d'un PDF, d'un son ou d'une vidéo, sauvegarde et restauration des fichiers, avatars, messages privés, et tout ce que la feuille de route place après la 1.6.

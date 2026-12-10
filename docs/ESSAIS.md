@@ -2,7 +2,7 @@
 
 Liste unique de ce qui reste à essayer sur la version actuelle (`0.5.0-beta.2`), triée le 10/12/2026 à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
 
-Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la V1 et la V1.1), [V1.3](v1.3/essais.md), [V1.4](v1.4/essais.md), [V1.5](v1.5/essais.md).
+Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la V1 et la V1.1), [V1.3](v1.3/essais.md), [V1.4](v1.4/essais.md), [V1.5](v1.5/essais.md), [V1.6](v1.6/essais.md).
 
 ## Préparation
 
@@ -236,6 +236,13 @@ Les retours RS1 à RS7 de la séance du 10/12/2026 ne sont pas des essais (RS1, 
 | T50.10 | `library.json` abîmé : rangement vide, `library.json.bak` présent. | |
 | T35 point 3, T35 point 4 | Mot de passe changé : « incorrect », saisie, puis plus de demande ; serveur retiré : plus d'entrée dans `passwords.json`. | |
 | R7 (V1.2) | Facultatif : MCP dans un vrai Claude Code ([MCP.md](MCP.md)), bot avec un vrai fournisseur ([BOT.md](BOT.md)). | |
+
+## 11 bis. V1.6 (en cours, la liste grandit avec les tâches)
+
+| Réf. | Essai | Fait |
+| --- | --- | --- |
+| T74.1 | Serveur lancé sur un dossier vide : jeton admin dans les journaux, en anglais (« one-time admin token »), accepté par le client. | |
+| T74.2 | Windows : le client démarre et affiche un partage regardé (code traduit compilé par la CI seulement). | |
 
 ## 12. Mesures chiffrées
 
