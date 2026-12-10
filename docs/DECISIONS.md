@@ -875,3 +875,14 @@ Choix à valider par Bastien :
 - **Limites connues** : une réaction reçue pour un message hors de la fenêtre chargée est ignorée, la page fait foi quand elle arrive ; `message_deleted` avant un `reaction_changed` du même message : ce dernier est ignoré.
 - **Icône** `smile.svg` : Lucide.
 
+**T68 — réponses côté client** (10/12/2026), choix à valider par Bastien :
+
+- **Bande « Réponse à {pseudo} »** : perdue dès que le canal affiché change, accueil compris (F211) ; le brouillon reste. Pendant une modification elle est cachée et revient ensuite ; « Répondre » reste affiché mais ne fait rien. Bouton « Annuler », sans icône.
+- **Envoi refusé** : `not_found` rend le texte sans la bande, avec « Réponse non envoyée : le message auquel vous répondiez a été supprimé. ». Toute autre erreur rend le texte avec la bande, si le canal est toujours affiché et le message visé toujours chargé. Comme pour un message ordinaire, le texte ne revient que si la saisie est restée vide.
+- **Échap** : ferme d'abord une liste ouverte (pseudos, emojis), puis le sélecteur d'emojis, puis la modification, puis la bande. Derrière la vue d'appel, il ne touche ni à la bande ni à la modification du chat caché.
+- **Réglage** : clé `reply_notice` (`"on"` / `"off"`) dans `interface.json`, cochée par défaut ; un ancien fichier se lit comme « cochée ». Décochée : les réponses ne sont ni surlignées, ni comptées, ni sonores ; l'état continue de les compter, seul l'affichage les ignore.
+- **Ordre des actions d'un message** : Réagir, Répondre, Modifier, Épingler, Supprimer.
+- **Ligne citée** : style atténué, au-dessus de l'en-tête du message.
+- **Limites connues** : les réponses non lues comptées à la connexion ne sont pas décomptées si le message cité est supprimé ensuite (le protocole ne donne pas leurs identifiants) ; un canal supprimé pendant l'envoi d'une réponse donne aussi `not_found`, et l'avis dit « supprimé » à tort ; après un échec, la bande ne revient pas si l'on avait répondu loin dans l'historique (message visé plus chargé) ; le texte rendu l'est dans le canal affiché, même si ce n'est plus celui de l'envoi (déjà vrai avant).
+- **Dette** : l'extrait de « On parle de vous » est calculé à l'affichage (trois entrées au plus), pas en cache.
+
