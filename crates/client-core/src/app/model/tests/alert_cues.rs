@@ -1,5 +1,5 @@
 //! Alertes sonores (F135 à F138) : un test par ligne du tableau du § 3 de
-//! `SPEC-V1.3.md`, cible et témoin ; rien hors de mon canal vocal, sauf ce
+//! `docs/v1.3/spec.md`, cible et témoin ; rien hors de mon canal vocal, sauf ce
 //! qui me vise ; mes bascules ; « Sons d'interface » décoché et casque
 //! coupé.
 

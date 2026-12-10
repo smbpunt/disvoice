@@ -4,14 +4,14 @@ Partie V1.4 de [DECISIONS.md](../DECISIONS.md).
 
 ## V1.4 — choix du cadrage
 
-Choix faits le 08/12/2026 en écrivant F156 à F189, là où `SPEC-V1.4.md` et la maquette ne disent rien ou se heurtent au protocole. **Tous sont à valider par Bastien** (liste à cocher dans [v1.4/essais.md](essais.md)).
+Choix faits le 08/12/2026 en écrivant F156 à F189, là où `docs/v1.4/spec.md` et la maquette ne disent rien ou se heurtent au protocole. **Tous sont à valider par Bastien** (liste à cocher dans [v1.4/essais.md](essais.md)).
 
 Retiré de la maquette, parce que le protocole ou le client ne le donne pas (le protocole ne change pas en V1.4) :
 
 - La recherche, les notifications, « Créer un serveur », « Inviter dans le serveur » et « Plus d'options ».
 - L'aperçu du dernier message et le nombre total de membres sur les cartes (`welcome` ne donne ni l'un ni l'autre) ; il reste « {n} en ligne ».
 - La durée d'un vocal (« depuis 42 min »), la capacité d'un salon (« 5 / 12 » devient « 5 »), la description d'un salon, la latence (« 32 ms ») : l'état de la liaison garde son texte actuel.
-- Les membres hors ligne (F183) : le serveur n'envoie que les connectés. `SPEC-V1.4.md` § 7 les demandait ; les afficher voudrait un message de protocole de plus.
+- Les membres hors ligne (F183) : le serveur n'envoie que les connectés. `docs/v1.4/spec.md` § 7 les demandait ; les afficher voudrait un message de protocole de plus.
 - Le flou d'arrière-plan des panneaux (`backdrop-filter`) : GPUI 0.2.2 n'en a pas. Les panneaux sont translucides sans flou, sur un fond déjà flou.
 
 Tranché au plus simple :
@@ -28,7 +28,7 @@ Tranché au plus simple :
 - **Tri « Activité » (F177)** : l'ordre des cartes de l'accueil (mentions, puis non-lus), pas une date de dernier message, que le client n'a pas.
 - **Favoris (F175)** : un favori reste aussi dans son dossier, comme dans la maquette.
 - **Dossiers (F176)** : supprimer un dossier ne demande pas de confirmation (rien n'est perdu) ; deux dossiers peuvent porter le même nom.
-- **Catalogues (F187)** : les textes sont des types Rust, avec une fonction par langue et un `match` exhaustif. Une clé qui manque dans une langue empêche de compiler, ce qui est plus fort que le test demandé par `SPEC-V1.4.md` § 8 ; le test, lui, cherche les textes écrits hors des catalogues. Aucune dépendance de traduction.
+- **Catalogues (F187)** : les textes sont des types Rust, avec une fonction par langue et un `match` exhaustif. Une clé qui manque dans une langue empêche de compiler, ce qui est plus fort que le test demandé par `docs/v1.4/spec.md` § 8 ; le test, lui, cherche les textes écrits hors des catalogues. Aucune dépendance de traduction.
 - **Non traduit (F189)** : les journaux et le `resume.txt` de l'export restent en français, comme le bot et le MCP.
 - **Traduction anglaise** : écrite par les agents, à relire par Bastien.
 

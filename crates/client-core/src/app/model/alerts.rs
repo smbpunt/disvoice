@@ -4,7 +4,7 @@
 //! (cible) donne un son et un bandeau, où que je sois ; ce qui arrive à un
 //! autre participant de mon canal vocal (témoin) donne le même son, sans
 //! bandeau ; rien pour le reste. Un son précis remplace celui d'arrivée ou
-//! de départ. Textes : tableau du § 2 de `SPEC-V1.3.md`, mot pour mot.
+//! de départ. Textes : tableau du § 2 de `docs/v1.3/spec.md`, mot pour mot.
 
 use std::collections::HashMap;
 

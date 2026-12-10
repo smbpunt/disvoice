@@ -30,7 +30,8 @@ Toutes les fonctionnalités envisagées, pour n'en oublier aucune, rangées par 
 | Nettoyage             | Vider un canal, supprimer les fichiers anciens ou d'un canal, avec aperçu avant suppression | 1.6     |
 | Rétention automatique | Fichiers ou messages supprimés après une durée choisie par canal                            | 1.6     |
 | Quotas                | Taille max par fichier, quota total et par membre, alerte de remplissage                    | 1.6     |
-| Banque de GIF         | Recherche dans une banque publique via le serveur, un clic envoie le GIF                    | 1.6     |
+| Banque de GIF         | Banque propre au serveur, remplie par les GIF envoyés ; recherche, un clic envoie le GIF   | 1.6     |
+| Code en anglais       | Traduire d'un coup ce qui reste en français dans le code (commentaires, journaux, erreurs internes), au début de la 1.6 | 1.6     |
 
 ## 1.7 — Profil
 
@@ -95,4 +96,3 @@ Toutes les fonctionnalités envisagées, pour n'en oublier aucune, rangées par 
 | Overlay en jeu             | Petite fenêtre par-dessus le jeu (qui parle, micro coupé), très peu gourmande | Plus tard |
 | Sauvegarde et restauration | Archive complète du serveur, et sa remise en place                            | Plus tard |
 | Voix enregistrées          | Remplacer les sons d'interface par des voix                                   | Plus tard |
-| Code en anglais            | Traduire d'un coup ce qui reste en français : journaux du serveur et du client, commentaires, erreurs internes (le code neuf est déjà en anglais, voir `CLAUDE.md`) | Plus tard |

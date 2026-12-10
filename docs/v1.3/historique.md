@@ -51,7 +51,7 @@ Partie V1.3 de [HISTORIQUE.md](../HISTORIQUE.md).
 
 - [x] **T37** — Bandeau et sons des événements. F134 à F138.
   - **Fichiers** : `client-core/src/audio/cue.rs` et le mixage des sons, modèle de `client-core` (`moderation.rs`, `voice.rs`, `events.rs`, `identity.rs`, `share_events.rs`, et un module pour la fonction événement → son et bandeau), [v1.3/essais.md](essais.md).
-  - **Contenu** : les textes du § 2 et les sons du § 3 de `SPEC-V1.3.md`, y compris les quatre sons de bascule (joués par l'intention, donc au clic comme au raccourci) ; « Casque coupé » joué en entier avant la coupure.
+  - **Contenu** : les textes du § 2 et les sons du § 3 de `docs/v1.3/spec.md`, y compris les quatre sons de bascule (joués par l'intention, donc au clic comme au raccourci) ; « Casque coupé » joué en entier avant la coupure.
   - **Sortie** : un test par ligne des tableaux du § 2 et du § 3 (cible et témoin), avec un vrai serveur pour expulsion, bannissement, déplacement, sortie et canal devenu réservé ; un test que tous les sons sont deux à deux différents ; un test « Sons d'interface » décoché et casque coupé. Essai à l'oreille dans [v1.3/essais.md](essais.md) : les sons se distinguent.
   - **Refusé si** : une allocation ou un verrou dans le rappel audio ; un bandeau ou un son pour un événement hors de mon canal vocal (hors ceux qui me visent).
   - **Dépend de** : T34.

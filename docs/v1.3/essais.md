@@ -69,7 +69,7 @@ Windows :
 Trois clients (un admin, deux membres), « Sons d'interface » coché, volume par défaut. Non fait.
 
 - À l'oreille : chaque son se distingue de tous les autres. Témoin dans le salon : arrivée, départ, déplacé (arrivée), déplacé (départ), micro coupé et rétabli par un admin, sorti du vocal, expulsé, banni, partage démarré, partage arrêté par un admin ; hors du vocal : nommé admin, rôle admin retiré ; mes bascules : micro coupé, micro rétabli, casque coupé, casque rétabli (au clic, et au raccourci une fois T36 livré). Noter les paires qui se confondent.
-- Cible : chaque action d'un admin sur moi affiche son bandeau rouge (texte du § 2 de `SPEC-V1.3.md`) même si un autre serveur est affiché ; expulsé ou banni, la page « hors ligne » reste et le bandeau s'y ajoute.
+- Cible : chaque action d'un admin sur moi affiche son bandeau rouge (texte du § 2 de `docs/v1.3/spec.md`) même si un autre serveur est affiché ; expulsé ou banni, la page « hors ligne » reste et le bandeau s'y ajoute.
 - « Casque coupé » s'entend en entier, puis plus rien ; casque coupé, aucun autre son.
 - « Sons d'interface » décoché : aucun son, les bandeaux restent.
 - Hors du vocal, le son d'une action qui me vise sort sur la sortie choisie, sans ouvrir le micro.

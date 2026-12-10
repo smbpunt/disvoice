@@ -192,7 +192,7 @@ Partie V1.5 de [HISTORIQUE.md](../HISTORIQUE.md).
 
 - [x] **T70** — Recette V1.5 et version `0.5.0-beta.1`.
   - **Fichiers** : `docs/RECETTE.md` (recette V1.5 : une ligne par exigence F190 à F224 et par message du protocole 5, avec son test), `docs/ESSAIS.md` (§ 9 complété, avec la liste « Choix à valider (V1.5) »), `docs/PROTOCOL.md` (section « prévu » fondue dans le corps), `Cargo.toml` (version), README.
-  - **Contenu** : test de charge de la V1.1 relancé ; chiffres de T57 remesurés sur le serveur final ; mémoire du client avec un fil de 300 messages et le sélecteur ouvert ; taille de l'image Docker ; `SPEC-V1.5.md` relu ligne à ligne contre le client.
+  - **Contenu** : test de charge de la V1.1 relancé ; chiffres de T57 remesurés sur le serveur final ; mémoire du client avec un fil de 300 messages et le sélecteur ouvert ; taille de l'image Docker ; `docs/v1.5/spec.md` relu ligne à ligne contre le client.
   - **Refusé si** : une exigence sans test nommé ; une mesure reprise d'un prototype au lieu d'être refaite ; le tag posé (il reste à Bastien).
   - **Dépend de** : toutes.
   - **Fait le 10/12/2026** : recette V1.5 dans [v1.5/recette.md](recette.md) (une ligne par exigence et par message du protocole 5, noms de tests vérifiés par script) ; § 9 d'ESSAIS avec déroulé, mesure de la mémoire du client et « Choix à valider (V1.5) » ; « V1.5 — prévu » fondu dans PROTOCOL.md ; README ; version `0.5.0-beta.1`. Dix tests ajoutés. Le tag n'est pas posé.

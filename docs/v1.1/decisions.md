@@ -2,7 +2,7 @@
 
 Partie V1.1 de [DECISIONS.md](../DECISIONS.md).
 
-## V1.1 — choix de `SPEC-V1.1.md`
+## V1.1 — choix de `docs/v1.1/spec.md`
 
 - **Historique** — Réglage par canal, « depuis l'arrivée » par défaut, y compris pour les canaux existants : un nouveau venu ne lit pas ce qui s'est dit avant lui.
 - **Non-lus** — Les messages antérieurs à l'arrivée ne comptent jamais : c'est la correction du bug où un nouveau voyait tout l'historique en non-lu.

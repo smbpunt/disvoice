@@ -4,7 +4,7 @@ Partie V1.2 de [PLAN.md](../PLAN.md).
 
 ## V1.2
 
-Exigences F99 à F129 de [SPEC.md](../SPEC.md), F01, F20 et F23 modifiées. Choix fonctionnels : `SPEC-V1.2.md`. Changements de protocole prévus : section « V1.2 » de [PROTOCOL.md](../PROTOCOL.md).
+Exigences F99 à F129 de [SPEC.md](../SPEC.md), F01, F20 et F23 modifiées. Choix fonctionnels : `docs/v1.2/spec.md`. Changements de protocole prévus : section « V1.2 » de [PROTOCOL.md](../PROTOCOL.md).
 
 Les choix techniques viennent de deux études indépendantes (un agent Fable, un agent Opus, même consigne, le 29/11/2026), réconciliées par le chef d'orchestre. Ce qu'aucune ne garantit sans essai est un prototype (T18 à T22), avec un critère chiffré et un repli.
 
@@ -109,7 +109,7 @@ Le chef d'orchestre renvoie une tâche, sans la cocher, dans chacun de ces cas. 
 - De la logique dans `crates/client` ; un trait sans son faux de test.
 - Une mesure de la V1.1 qui régresse (test de charge, mémoire du serveur, image Docker) sans décision écrite.
 - Un prototype rendu sans ses chiffres, ou une tâche commencée alors que le prototype dont elle dépend a échoué sans que son repli soit choisi.
-- Quelque chose hors du périmètre de `SPEC-V1.2.md`.
+- Quelque chose hors du périmètre de `docs/v1.2/spec.md`.
 
 ### Étape 13 — Prototypes d'affichage et de relais (2 agents)
 

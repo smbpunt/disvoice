@@ -2,7 +2,7 @@
 
 La spec est dans [SPEC.md](SPEC.md). Ce fichier ne contient que le travail en cours : l'architecture, l'état de reprise et les tâches qui restent. Une tâche vérifiée et commitée est cochée, puis déplacée dans l'historique.
 
-Les documents de suivi sont rangés par version, dans `docs/v1.x/` : `plan.md` (versions passées), `historique.md`, `decisions.md`, `recette.md`, `essais.md`. Les fichiers du même nom à la racine de `docs/` n'en sont que l'index. Une tâche de la version en cours ne lit que ce fichier, [SPEC.md](SPEC.md) et le dossier de sa version ; une exigence F d'une version passée se retrouve par une recherche dans `docs/`.
+Les documents de suivi sont rangés par version, dans `docs/v1.x/` : `spec.md` (choix fonctionnels arrêtés avec Bastien), `plan.md` (versions passées), `historique.md`, `decisions.md`, `recette.md`, `essais.md`. Les fichiers du même nom à la racine de `docs/` n'en sont que l'index. Une tâche de la version en cours ne lit que ce fichier, [SPEC.md](SPEC.md) et le dossier de sa version ; une exigence F d'une version passée se retrouve par une recherche dans `docs/`.
 
 | Fichier | Contenu |
 | --- | --- |
@@ -38,7 +38,7 @@ Décisions :
 
 ## V1.5
 
-Chat texte : mise en forme, liens, emojis et réactions, réponses, messages épinglés, recherche. Exigences F190 à F224 de [SPEC.md](SPEC.md), F30, F32, F33, F34, F35, F76, F112, F114, F115, F152, F153, F164, F168 à F171, F174, F177, F180 et F183 modifiées. Choix fonctionnels arrêtés : `SPEC-V1.5.md`. Protocole 5 : [PROTOCOL.md](PROTOCOL.md). Version : `0.5.0-beta.1`, puis `0.5.0-beta.2` avec les corrections de la séance du 10/12/2026 (T71 à T73 : F220 modifiée, F225 à F227 ajoutées).
+Chat texte : mise en forme, liens, emojis et réactions, réponses, messages épinglés, recherche. Exigences F190 à F224 de [SPEC.md](SPEC.md), F30, F32, F33, F34, F35, F76, F112, F114, F115, F152, F153, F164, F168 à F171, F174, F177, F180 et F183 modifiées. Choix fonctionnels arrêtés : `docs/v1.5/spec.md`. Protocole 5 : [PROTOCOL.md](PROTOCOL.md). Version : `0.5.0-beta.1`, puis `0.5.0-beta.2` avec les corrections de la séance du 10/12/2026 (T71 à T73 : F220 modifiée, F225 à F227 ajoutées).
 
 Les essais à la main de la V1.2 à la V1.5 sont regroupés dans une seule liste, [ESSAIS.md](ESSAIS.md) (triée le 10/12/2026).
 
@@ -116,14 +116,14 @@ Les règles des étapes à deux agents s'appliquent : un worktree par agent (bra
 
 ### Refus à la relecture
 
-Ceux de la V1.2, de la V1.3 et de la V1.4 s'appliquent ([v1.2/plan.md](v1.2/plan.md), [v1.3/plan.md](v1.3/plan.md), [v1.4/plan.md](v1.4/plan.md)), avec `SPEC-V1.5.md` comme périmètre. Deux sont levés : « un changement dans `crates/protocol`, `crates/server` » (V1.4 ; la chaîne audio et la chaîne vidéo de la même puce restent refusées) et « une dépendance ajoutée au serveur » (V1.3), remplacé ci-dessous. S'ajoutent :
+Ceux de la V1.2, de la V1.3 et de la V1.4 s'appliquent ([v1.2/plan.md](v1.2/plan.md), [v1.3/plan.md](v1.3/plan.md), [v1.4/plan.md](v1.4/plan.md)), avec `docs/v1.5/spec.md` comme périmètre. Deux sont levés : « un changement dans `crates/protocol`, `crates/server` » (V1.4 ; la chaîne audio et la chaîne vidéo de la même puce restent refusées) et « une dépendance ajoutée au serveur » (V1.3), remplacé ci-dessous. S'ajoutent :
 
 - Le texte d'un message modifié par le serveur, ou par le client après la saisie (signes retirés, emoji remplacé par son nom, extrait gardé en base). Le nettoyage d'un collage à son insertion dans le brouillon (F197) n'en est pas un.
 - Une règle de texte (mise en forme, plage de code, lien, extrait, pliage, correspondance) écrite ailleurs que dans `crates/text`, ou écrite deux fois.
 - Un message cité, un épinglé, une réaction ou un résultat de recherche envoyé à quelqu'un qui ne peut pas lire le message, ou un droit de la V1.5 décidé ailleurs que dans `rights.rs`.
 - Une limite tenue par le client seul : 5 emojis par message, 50 épinglés par canal, une réaction par personne et par emoji, taille d'une trame.
 - Un lien dont le texte affiché n'est pas l'adresse ouverte, ou une adresse contactée par le client ou le serveur.
-- Une mise en forme, un emoji ou une réaction hors de `SPEC-V1.5.md` : titres, tableaux, images, couleurs dans le code, souligné, emoji personnalisé, aperçu de lien.
+- Une mise en forme, un emoji ou une réaction hors de `docs/v1.5/spec.md` : titres, tableaux, images, couleurs dans le code, souligné, emoji personnalisé, aperçu de lien.
 - Une dépendance ajoutée, au serveur comme au client, sans ligne dans [v1.5/decisions.md](v1.5/decisions.md) ; une dépendance du serveur autre que `emojis` et `unicode-normalization`, ou l'image Docker au-dessus de 50 Mo.
 - Une tâche construite sur un prototype sans ses chiffres, ou sur une piste que le prototype a écartée.
 - Un essai à la main, un rendu ou une mesure déclarés vérifiés sans l'avoir été : essais dans [v1.5/essais.md](v1.5/essais.md), chiffres « non mesuré » sinon.

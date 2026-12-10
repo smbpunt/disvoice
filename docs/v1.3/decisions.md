@@ -5,7 +5,7 @@ Partie V1.3 de [DECISIONS.md](../DECISIONS.md).
 ## V1.3 — en cours de route
 
 - **T35** (05/12/2026) — Le mot de passe serveur est maintenant gardé par le client (F130 à F133), ce qui remplace le choix de T3b (« jamais écrit sur le disque côté client »). Il va dans `passwords.json`, lisible par le seul propriétaire comme la clé d'identité, jamais dans `servers.json`. L'ancien argument du commentaire de `server_list.rs` (« un fichier en clair ne protège rien de plus qu'une saisie ») ne tient plus : le but n'est plus de protéger le secret contre la machine de l'utilisateur, déjà de confiance pour sa clé d'identité, mais de ne pas le redemander à chaque lancement. Le fichier n'est lu et écrit que pour le gestionnaire de serveurs, hors des tâches Tokio : il tient les mots de passe en mémoire et envoie chaque nouvelle image du fichier à une tâche d'écriture à part (la dernière gagne), pour qu'aucune attente d'écriture ne se glisse dans la lecture des événements, abandonnée à tout moment par le `select!` du moteur. Un fichier illisible n'empêche pas le lancement : les mots de passe sont alors redemandés. Seule l'application graphique garde les mots de passe : `disvoice-client-cli`, le MCP et le bot n'écrivent pas ce fichier. Le `Debug` de `ConnectRequest` masque le mot de passe ; celui de `ServerPassword` (`crates/protocol`) le montre encore.
-- **T35, à valider par Bastien** — Choix faits là où `SPEC-V1.3.md` ne dit rien :
+- **T35, à valider par Bastien** — Choix faits là où `docs/v1.3/spec.md` ne dit rien :
   - Seul le client graphique garde les mots de passe ; `disvoice-cli`, le MCP et le bot ne lisent ni n'écrivent `passwords.json`.
   - Un `passwords.json` illisible (abîmé, version inconnue) est remplacé à la prochaine écriture : ses autres entrées sont perdues, les mots de passe sont redemandés.
   - Une entrée dont le serveur n'est plus dans `servers.json` (arrêt brutal, fichier modifié à la main) n'est pas nettoyée ; elle est envoyée si l'adresse est rajoutée sans mot de passe.
@@ -24,7 +24,7 @@ Partie V1.3 de [DECISIONS.md](../DECISIONS.md).
 - **T34, ordres et courses connus** (écrits dans [PROTOCOL.md](../PROTOCOL.md)) — `voice_left` avant `user_disconnected` n'est garanti que pour l'expulsion, le bannissement et la fin normale d'une session ; une session retirée par le registre (file pleine) annonce `user_disconnected` d'abord ; à l'arrêt du serveur aucun `voice_left` ne part. Une cible expulsée qui relance `join_voice` juste avant sa déconnexion peut produire un `voice_left` (`disconnected`) après `user_disconnected`. Une session remplacée dont la nouvelle rejoint le vocal avant la fermeture de l'ancienne sort en `left`. Non corrigé : fenêtres très courtes, même son pour l'utilisateur.
 - **T34, serveur** — L'expulsion et le bannissement (configuration comprise) passent par `moderation::expel` : sortie du vocal, puis déconnexion ; si la tâche du vocal ne répond pas, la déconnexion a lieu quand même. En fin de session, le serveur attend que le vocal ait remis `voice_left` au registre avant `user_disconnected`.
 - **T36, dépendance** — `dispatch2 = "=0.3.1"` ajoutée à `crates/platform` (macOS seulement, déjà dans `Cargo.lock` par `objc2`) : la disposition du clavier (`TIS…`, `UCKeyTranslate`) ne se lit que sur le fil principal, sinon le système arrête l'application (plantage vu en test : « Text Input Sources … called in two threads concurrently »). L'écoute attend le fil principal 2 s au plus ; sans réponse, une touche caractère est refusée. Non essayé dans l'application réelle : essais T36.5 et T36.14.
-- **T36, à valider par Bastien** — Choix faits là où `SPEC-V1.3.md` ne dit rien :
+- **T36, à valider par Bastien** — Choix faits là où `docs/v1.3/spec.md` ne dit rien :
   - Les raccourcis ne sont écoutés qu'en vocal (ou onglet audio ouvert), comme le push-to-talk : hors vocal, le raccourci ne fait rien alors que le bouton bascule.
   - Un raccourci bascule même sous une fenêtre modale du client, là où le bouton est refusé (il doit marcher depuis un jeu) ; il ne fait rien pendant une saisie de touche.
   - Sous macOS, avec les raccourcis par défaut, la demande « Surveillance des saisies » apparaît à la première entrée en vocal, même en activation vocale. Un refus d'écoute n'a pas encore de texte : T39 l'affiche (`ShortcutsView.unavailable`).
@@ -33,7 +33,7 @@ Partie V1.3 de [DECISIONS.md](../DECISIONS.md).
   - Saisie invalide (modificateur seul, quatre modificateurs, touche inconnue) : la saisie attend toujours, sans texte. Échap annule, donc ne peut pas être choisi.
   - Un raccourci invalide dans `audio.json` fait rejeter tout le fichier (réglages audio par défaut), comme une touche de push-to-talk invalide avant.
 - **T36, limites connues** — Un push-to-talk posé sur un caractère de la couche Maj (« ! ») réagit aussi à la touche sans Maj. « Ctrl+Maj+1 » relu d'un fichier et « Ctrl+! » ne sont pas vus en conflit. Disposition de clavier changée en plein vocal : relue à la prochaine écoute. Cmd ou AltGr sur une touche hors lettres : non vérifié.
-- **T37, à valider par Bastien** — Choix faits là où `SPEC-V1.3.md` ne dit rien :
+- **T37, à valider par Bastien** — Choix faits là où `docs/v1.3/spec.md` ne dit rien :
   - « Casque coupé » : les voix se coupent dès la bascule, et le son « Casque coupé » joue seul, en entier (autre lecture possible de F137 : les voix continuent pendant le son).
   - Hors du vocal, les sons qui me visent et ceux des bascules jouent seuls ; si deux arrivent presque ensemble, le premier gagne et le second est perdu (en vocal, le dernier remplace).
   - Textes retirés : « Un admin a arrêté le partage de {pseudo} » montré aux spectateurs (ils n'ont plus que le son, § 3 : rien n'est affiché aux témoins) ; « Vous n'êtes plus admin de ce serveur », remplacé par le bandeau « … vous a retiré le rôle admin » ; le repli « un autre canal vocal » du bandeau « déplacé ».
@@ -45,13 +45,13 @@ Partie V1.3 de [DECISIONS.md](../DECISIONS.md).
   - Un admin rétrogradé qui partageait dans un canal où seuls les admins partagent lit le message « non autorisé » du partage, puis le bandeau du rôle.
 - **T37, ordre des messages** — Le modèle s'appuie sur l'ordre du serveur : `role_changed` puis `voice_left` (`restricted`) puis `view_refreshed` pour une rétrogradation (canal encore connu au départ → seul « retiré le rôle admin ») ; `layout_changed` avant l'éviction pour un canal devenu réservé ; `role_changed` avant l'`ack` du jeton admin.
 - **T37, sons** — 18 sons de 155 ms, mélodies dans `CueKind::melody` (`crates/client-core/src/audio/cue.rs`). « Sorti du vocal », « Déplacé (départ) » et « Départ » sont proches : à juger à l'oreille (essai T37).
-- **T38, à valider par Bastien** — Choix faits là où `SPEC-V1.3.md` ne dit rien :
+- **T38, à valider par Bastien** — Choix faits là où `docs/v1.3/spec.md` ne dit rien :
   - Micro coupé à la fois par l'utilisateur et par un admin : seul le micro barré rouge s'affiche.
   - Ma propre ligne de participant montre mon état tel que le serveur me le renvoie, pas mes réglages locaux.
   - Icônes de 16 px dans les boutons du bas, 14 px à côté des noms ; le bouton peut être un peu plus haut qu'avec le texte (essai T38.1).
   - `mute_button` (`views/user_panel.rs`) recopie le style de `chip` (`views/controls.rs`) : à factoriser plus tard.
 - **T38, envoi de `self_voice`** — L'état choisi passe par un `watch` du gestionnaire, lu par chaque connexion. Un `set_self_voice` refusé est seulement journalisé. `VoiceSession::join` (ligne de commande, test de charge, tests du serveur) envoie toujours `open`. Aucune dépendance ajoutée.
-- **T41, à valider par Bastien** — Choix faits là où `SPEC-V1.3.md` ne dit rien :
+- **T41, à valider par Bastien** — Choix faits là où `docs/v1.3/spec.md` ne dit rien :
   - Curseurs : la case n vaut le minimum plus n/N de la course, arrondi au pas ; la dernière vaut le maximum. Le minimum (0 %, −20 dB, −70 dBFS) n'est plus sur aucune case : il s'obtient par « − ». « Volume des sons » passe de 20 à 10 cases (avec 20, deux cases voisines auraient la même valeur). Les cases du seuil avancent de 3 à 4 dB ; une valeur hors case (seuil par défaut −50 dBFS) allume les cases qu'elle dépasse.
   - Fenêtre du partage : 960 × 540 au centre de l'écran principal à la première ouverture ; place reprise si son écran existe encore et qu'au moins 64 points de la fenêtre y restent, sinon centre de l'écran principal, taille ramenée à celle de l'écran. Écran reconnu par son identifiant GPUI.
   - La place est rangée dans `audio.json` et écrite à la fermeture de la fenêtre (« Ramener », croix, fin de regard), pas pendant le glisser : quitter ou tuer l'application fenêtre ouverte perd les déplacements faits depuis son ouverture. Un échec d'écriture s'annonce « Réglages audio non enregistrés ».
@@ -59,7 +59,7 @@ Partie V1.3 de [DECISIONS.md](../DECISIONS.md).
   - Les actions venues des fenêtres du partage (place, plein écran, « Ramener », « Arrêter de regarder », volume) passent même avec une fenêtre modale ouverte dans la fenêtre principale.
   - Le panneau garde « Ne plus regarder » ; « Arrêter de regarder » n'est que dans la fenêtre à part. En plein écran, « Ouvrir dans une fenêtre » est grisé, et la fenêtre à part dit « Quitter le plein écran ».
 - **T41, non vérifié** — Sous Windows, GPUI refuse des bornes dont le centre n'est pas sur l'écran demandé : une fenêtre à cheval sur deux écrans peut s'y rouvrir ailleurs. L'aller-retour exact de la taille sous macOS (cadre et contenu) est déduit des sources de GPUI 0.2.2 : essai T41.5.
-- **T40, à valider par Bastien** — Choix faits là où `SPEC-V1.3.md` ne dit rien :
+- **T40, à valider par Bastien** — Choix faits là où `docs/v1.3/spec.md` ne dit rien :
   - Chiffres d'une carte : les libellés du récap, sous la forme « 3 Messages non lus », « 1 Mentions personnelles », « 2 Mentions @tous ». Infobulle de l'icône : « Accueil ».
   - « {n} en vocal » me compte si je suis en vocal sur ce serveur.
   - Connecté = connexion établie et état reçu ; en connexion, en reconnexion ou arrêté = « injoignable ». Aucun serveur joignable : « Tout est lu » et « {n} serveur(s) injoignable(s) ».
@@ -73,7 +73,7 @@ Partie V1.3 de [DECISIONS.md](../DECISIONS.md).
 - **T39, informations de construction** — `crates/client/build.rs` lit le commit par `git rev-parse --short=7 HEAD` (« inconnu » sans git) et la date UTC par l'horloge, sans dépendance ; il ne repasse qu'après un commit ou un changement de branche (`HEAD`, `logs/HEAD`), donc la date est celle du dernier passage. Nom et architecture du système : `std::env::consts` ; version : `disvoice_platform::share::system_version()` (sysctl `kern.osproductversion` sous macOS, `CurrentBuildNumber` du registre sous Windows, rien ailleurs).
 - **T39, journaux et secrets** — Le fichier de journal ne garde rien au-dessus de `info` pour `tungstenite` et `tokio_tungstenite`, quel que soit `RUST_LOG` : en `trace`, ils écrivaient chaque trame, donc le mot de passe du `hello`, et ce fichier part dans l'export (F132). La console garde le filtre demandé. Vérifié à la main par l'agent, sans test automatique.
 - **T39, écoute des touches** — Touches et raccourcis sont écoutés pendant que la chaîne audio tourne, et aussi sur l'onglet « Raccourcis ». L'export tourne dans une tâche à part : le moteur continue pendant l'écriture.
-- **T39, à valider par Bastien** — Choix faits là où `SPEC-V1.3.md` ne dit rien :
+- **T39, à valider par Bastien** — Choix faits là où `docs/v1.3/spec.md` ne dit rien :
   - Un raccourci effacé s'affiche « Aucune » (texte existant). Une erreur d'export s'affiche « Export impossible : … » (texte existant) ; le détail de l'erreur vient du système, en anglais.
   - Intitulés de `resume.txt` : « Commit : », « Date de construction : », « Système : », « Architecture : », « Périphériques audio », « Réglages audio », « Serveurs », « (aucun) ». Les raccourcis et la touche de push-to-talk y sont rangés dans les réglages audio.
   - « À propos » : commit et date sur une ligne, « 264143c · 2026-12-05 18:21 UTC » ; « inconnu » sans git ; version de Windows sous la forme « 11 (26100) ».

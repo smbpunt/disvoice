@@ -2,7 +2,7 @@
 
 Partie V1.2 de [DECISIONS.md](../DECISIONS.md).
 
-## V1.2 — choix de `SPEC-V1.2.md`
+## V1.2 — choix de `docs/v1.2/spec.md`
 
 - **Push-to-talk** — Au choix avec l'activation vocale, touche librement configurable, sans combinaison : c'est le réglage attendu par les joueurs, et une seule touche se lit sans rien avaler.
 - **Lien d'invitation** — Adresse et empreinte, jamais de secret : tout membre peut le donner, et il supprime l'alerte de première connexion. Les invitations à jeton attendront.

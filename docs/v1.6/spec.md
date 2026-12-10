@@ -2,7 +2,7 @@
 
 Ce fichier rassemble les choix fonctionnels de la V1.6, arrêtés avec Bastien le 10/12/2026. Les exigences numérotées restent à écrire dans `docs/SPEC.md`, les tâches dans `docs/PLAN.md`.
 
-La V1.6 porte sur les fichiers et le stockage : images, pièces jointes, banque de GIF, vue et nettoyage du stockage, rétention, quotas. Elle ne touche ni à l'audio, ni à la vidéo, ni au partage d'écran.
+La V1.6 porte sur les fichiers et le stockage : images, pièces jointes, banque de GIF du serveur, vue et nettoyage du stockage, rétention, quotas. Elle ne touche ni à l'audio, ni à la vidéo, ni au partage d'écran.
 
 ## Consigne pour les agents
 
@@ -10,7 +10,8 @@ Lis d'abord `CLAUDE.md` et ce fichier. Ce qui n'est pas écrit ici n'est pas dan
 
 ## 0. Avant et pendant la V1.6
 
-- Les retours RS5 à RS7 de la séance du 10/12/2026 (boutons du partage qui débordent, boutons de la fenêtre qui flottent, « Plein écran » sans effet sous Windows, voir `docs/v1.5/essais.md`) sont corrigés pendant la V1.6, par une tâche à part, client seul.
+- **Code en anglais, en tout premier** : avant toute autre tâche de la V1.6, ce qui reste en français dans le code est traduit d'un coup (commentaires, journaux, erreurs internes, noms de tests), comme le demande `CLAUDE.md`. Environ 8 500 lignes de commentaires, réparties sur près de 900 fichiers (client-core 4 100, server 2 100, platform 900, client 700, le reste moins de 200 chacun). Une tâche par crate, en parallèle (les fichiers ne se croisent pas), et aucune autre tâche en route tant qu'elles ne sont pas toutes fusionnées. Rien d'autre ne change : ni le comportement, ni les textes affichés (catalogues `i18n`), ni les messages du protocole, ni le fichier de configuration. Les tests qui lisent un texte traduit suivent.
+- Les retours RS5 à RS7 de la séance du 10/12/2026 (boutons du partage qui débordent, boutons de la fenêtre qui flottent, « Plein écran » sans effet sous Windows, voir `docs/v1.5/essais.md`) sont corrigés pendant la V1.6, par une tâche à part, client seul, une fois la traduction fusionnée.
 
 ## 1. Transport et stockage
 
@@ -38,14 +39,21 @@ Lis d'abord `CLAUDE.md` et ce fichier. Ce qui n'est pas écrit ici n'est pas dan
 - **Recherche** : le nom d'un fichier se cherche comme un mot du message.
 - Un canal sans mise en forme affiche quand même ses images.
 
-## 4. Banque de GIF
+## 4. Banque de GIF du serveur
 
-- Une banque de GIF publique (un seul fournisseur), interrogée **par le serveur**, jamais par le client : le fournisseur ne voit que l'adresse du serveur.
-- La clé d'API vient d'une variable d'environnement du serveur. Elle n'apparaît jamais dans le fichier de configuration (que le MCP lit), ni dans les journaux.
-- La banque est active dès qu'une clé est présente. Un réglage du serveur, dans le fichier de configuration, permet de la couper. Sans clé ou coupée, l'onglet GIF n'apparaît pas.
-- Un onglet « GIF » dans le sélecteur d'emojis : recherche, puis un clic envoie le GIF dans le canal.
-- Le GIF envoyé est **copié sur le serveur** et devient une pièce jointe ordinaire : il reste visible si le fournisseur le retire, le regarder ne contacte rien, et il compte dans les quotas. Le droit d'envoyer des fichiers du canal s'applique.
-- C'est la seule adresse extérieure que le serveur contacte, et seulement quand la banque est active.
+- Le serveur tient sa propre banque de GIF. Rien d'extérieur n'est contacté : les banques publiques (Klipy, GIPHY, Heypster) interdisent de garder une copie ou de passer par un serveur, ou sont payantes (Heypster, 20 € par mois au moins). Vérifié le 10/12/2026 sur leurs pages officielles.
+- **Elle se remplit seule** : un GIF envoyé dans un canal ouvert à tous les membres y entre automatiquement. Un GIF d'un canal réservé aux admins n'y entre pas. Le même fichier n'y est qu'une fois.
+- Un admin peut aussi y importer des GIF (plusieurs à la fois), en renommer et en retirer. Un GIF retiré reste dans les messages déjà envoyés.
+- Un onglet « GIF » dans le sélecteur d'emojis montre d'abord les plus envoyés, puis cherche par nom (le nom du fichier, sans extension). Un clic envoie le GIF dans le canal, comme une pièce jointe. Le droit d'envoyer des fichiers du canal s'applique.
+- La banque compte dans le quota total et dans la vue du stockage (sa propre ligne), pas dans le quota des membres. La rétention d'un canal ne la touche pas.
+- Un réglage du serveur, dans le client et dans le fichier de configuration, la désactive. Désactivée, l'onglet GIF n'apparaît pas et rien n'y entre.
+
+**Conception : prévoir une banque externe.** Bastien veut pouvoir brancher un jour une banque publique sans refaire la fonction. C'est une exception voulue à « pas d'abstraction anticipée » de `CLAUDE.md`, bornée à ceci :
+
+- Côté serveur, la recherche passe par un petit trait « source de GIF » (les plus envoyés, recherche, obtenir un GIF), défini côté consommateur. Deux implémentations : la banque du serveur et celle des tests. Ni droits, ni quotas, ni SQLite dans le code qui appelle le trait.
+- Dans le protocole, un GIF proposé a un identifiant opaque, propre à sa source : jamais l'identifiant d'un fichier stocké. La recherche est paginée par un curseur opaque. Le client ne suppose rien d'autre de l'origine d'un GIF.
+- Le client n'affiche que ce que le serveur lui donne (nom, miniature) et ne sait pas d'où vient le GIF.
+- Pas maintenant : aucun code d'une banque externe, aucun client HTTP, aucune clé d'API, aucun réglage qui la prépare, aucun mode « lien ». Un GIF envoyé reste une pièce jointe ordinaire.
 
 ## 5. Stockage côté admin
 
@@ -59,13 +67,13 @@ Lis d'abord `CLAUDE.md` et ce fichier. Ce qui n'est pas écrit ici n'est pas dan
 ## 6. Bot et MCP
 
 - Le bot IA lit le nom des fichiers (« [image : capture.png] »). Il ne télécharge ni n'envoie de fichier.
-- Le MCP lit et règle les réglages de la V1.6 du fichier de configuration (fichiers par canal, rétention, quotas, banque de GIF) et fait les nettoyages de la section 5.
+- Le MCP lit et règle les réglages de la V1.6 du fichier de configuration (fichiers par canal, rétention, quotas, banque de GIF activée ou non) et fait les nettoyages de la section 5. Il ne gère pas le contenu de la banque.
 
 ## 7. Droits
 
-- Un membre : envoie des fichiers là où le canal le permet, télécharge ce qu'il peut lire, retire les fichiers de ses messages.
-- Un admin : tout cela, plus régler les fichiers d'un canal, la rétention, les quotas et la banque de GIF, voir le stockage et nettoyer.
+- Un membre : envoie des fichiers et des GIF de la banque là où le canal le permet, télécharge ce qu'il peut lire, retire les fichiers de ses messages.
+- Un admin : tout cela, plus régler les fichiers d'un canal, la rétention et les quotas, gérer la banque de GIF (importer, renommer, retirer, désactiver), voir le stockage et nettoyer.
 
 ## Hors V1.6
 
-Spoiler sur une image, zoom dans la visionneuse, réduction des GIF, lecture des images par le bot, lien public vers un fichier, banque de GIF propre au serveur, sauvegarde et restauration, et tout ce que la feuille de route place après la 1.6.
+Spoiler sur une image, zoom dans la visionneuse, réduction des GIF, lecture des images par le bot, lien public vers un fichier, banque de GIF publique (Klipy, GIPHY…), favoris de GIF par membre, sauvegarde et restauration, et tout ce que la feuille de route place après la 1.6.

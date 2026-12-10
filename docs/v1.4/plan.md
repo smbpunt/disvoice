@@ -4,7 +4,7 @@ Partie V1.4 de [PLAN.md](../PLAN.md).
 
 ## V1.4
 
-Identité visuelle, navigation et traduction. Choix fonctionnels arrêtés : `SPEC-V1.4.md`. Maquette : `docs/design/v1.4/`. Version visée à la fin : `0.4.0-beta.1`.
+Identité visuelle, navigation et traduction. Choix fonctionnels arrêtés : `docs/v1.4/spec.md`. Maquette : `docs/design/v1.4/`. Version visée à la fin : `0.4.0-beta.1`.
 
 ### Reprise — état au 09/12/2026
 
@@ -59,7 +59,7 @@ Les règles des étapes à deux agents s'appliquent : un worktree par agent (bra
 
 ### Refus à la relecture
 
-Ceux de la V1.2 et de la V1.3 s'appliquent (sauf « un changement visuel hors des icônes », levé), avec `SPEC-V1.4.md` et la maquette comme périmètre, plus :
+Ceux de la V1.2 et de la V1.3 s'appliquent (sauf « un changement visuel hors des icônes », levé), avec `docs/v1.4/spec.md` et la maquette comme périmètre, plus :
 
 - Un changement dans `crates/protocol`, `crates/server`, la chaîne audio ou la chaîne vidéo.
 - Une couleur, une taille, un rayon, un espacement ou une police écrits dans une vue au lieu du thème (à partir de T47).

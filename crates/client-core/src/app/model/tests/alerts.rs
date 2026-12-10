@@ -1,5 +1,5 @@
 //! Bandeau rouge des actions d'un admin qui me visent (F134, F135) : un
-//! test par ligne du tableau du § 2 de `SPEC-V1.3.md`, texte exact et son
+//! test par ligne du tableau du § 2 de `docs/v1.3/spec.md`, texte exact et son
 //! de l'événement, quel que soit le serveur affiché.
 
 use disvoice_protocol::{

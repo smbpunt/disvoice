@@ -1,5 +1,5 @@
 //! Bandeaux des actions d'un admin, en français (tableau du § 2 de
-//! `SPEC-V1.3.md`, mot pour mot).
+//! `docs/v1.3/spec.md`, mot pour mot).
 
 use disvoice_protocol::BanExpiry;
 

@@ -4,7 +4,7 @@ Partie V1.5 de [DECISIONS.md](../DECISIONS.md).
 
 ## V1.5 — choix du cadrage
 
-Choix faits le 09/12/2026 en écrivant F190 à F224, là où `SPEC-V1.5.md` ne dit rien. **Tous sont à valider par Bastien** (liste à cocher dans [v1.5/essais.md](essais.md), écrite par T70). Les choix de `SPEC-V1.5.md` lui-même ne sont pas rouverts.
+Choix faits le 09/12/2026 en écrivant F190 à F224, là où `docs/v1.5/spec.md` ne dit rien. **Tous sont à valider par Bastien** (liste à cocher dans [v1.5/essais.md](essais.md), écrite par T70). Les choix de `docs/v1.5/spec.md` lui-même ne sont pas rouverts.
 
 Mise en forme :
 
@@ -13,11 +13,11 @@ Mise en forme :
 - **Spoiler (F193)** : révélé jusqu'au changement de canal ou à la modification du message ; jamais révélé dans un extrait sur une ligne.
 - **Boutons (F195)** : « Code » donne du code en ligne, ou un bloc si la sélection couvre plusieurs lignes ; « Liste » donne une liste à puces (la liste numérotée s'écrit au clavier). Sur plusieurs lignes, gras, italique, barré et spoiler entourent chaque ligne (une mise en forme ne traverse pas un saut de ligne), et les blancs du bord de la sélection restent hors des signes. Le second clic n'enlève que si les signes sont juste à l'intérieur ou juste autour de la sélection (au début de chaque ligne pour « Citation » et « Liste »), ou si le curseur, sans sélection, est entre une paire vide ; sinon il ajoute. Un curseur posé dans un mot déjà en gras, sans sélection, insère donc une nouvelle paire. Un bouton qui ferait dépasser 2 000 caractères ne fait rien. La barre sert aussi pendant la modification d'un message.
 - **Extrait (F193)** : le début du texte, sans signes ni mot de langage, sauts de ligne remplacés par des espaces, coupé à la place disponible, rien de cliquable, mentions en texte ordinaire, spoiler masqué. Un clic sur un spoiler n'en révèle qu'un ; dans un spoiler masqué, un lien ne s'ouvre pas ; changer le réglage du canal remasque tout.
-- **Liens dans le code (F192)** : pas cliquables, comme les mentions n'y sont pas actives : le code s'affiche tel quel. `SPEC-V1.5.md` ne le dit que pour les mentions.
+- **Liens dans le code (F192)** : pas cliquables, comme les mentions n'y sont pas actives : le code s'affiche tel quel. `docs/v1.5/spec.md` ne le dit que pour les mentions.
 - **Saisie (F197)** : jusqu'à 8 lignes visibles, puis elle défile. Un collage est nettoyé à l'insertion (`\r\n` et `\r` deviennent `\n`, autres caractères de contrôle retirés) : sans cela, le serveur refuserait le message.
 - **Mentions dans le code (F198)** : la règle ne regarde que le texte, pas le réglage du canal. Dans un canal sans mise en forme, `` `@alice` `` ne mentionne donc pas alice non plus. Raison : une seule règle, et une mention ne change pas de sens quand un admin bascule le réglage.
-- **Option du canal (F199)** : elle vaut pour le chat des canaux vocaux aussi, et elle est dans le fichier de configuration (`formatting`), parce que le fichier est le miroir de tous les réglages d'un canal (F52, F76). `SPEC-V1.5.md` ne parle que du réglage dans le client.
-- **Canal sans mise en forme (F200)** : les extraits (message cité, épinglés, résultats) sont en texte brut aussi, spoilers visibles, puisqu'il n'y a plus de spoiler. Les raccourcis de F196 ne font rien. Mentions, réponses, épingles et recherche restent actifs, comme les liens, emojis et réactions que nomme `SPEC-V1.5.md`.
+- **Option du canal (F199)** : elle vaut pour le chat des canaux vocaux aussi, et elle est dans le fichier de configuration (`formatting`), parce que le fichier est le miroir de tous les réglages d'un canal (F52, F76). `docs/v1.5/spec.md` ne parle que du réglage dans le client.
+- **Canal sans mise en forme (F200)** : les extraits (message cité, épinglés, résultats) sont en texte brut aussi, spoilers visibles, puisqu'il n'y a plus de spoiler. Les raccourcis de F196 ne font rien. Mentions, réponses, épingles et recherche restent actifs, comme les liens, emojis et réactions que nomme `docs/v1.5/spec.md`.
 
 Liens :
 
@@ -46,7 +46,7 @@ Réponses :
 
 Épinglés :
 
-- **Ligne discrète (F219)** : « Un message a été épinglé. », sans le nom de l'admin (comme les actions d'admin sur le vocal, où le serveur ne dit pas qui a agi), affichée à ceux qui ont le canal ouvert à ce moment, pas gardée dans l'historique. La garder demanderait un nouveau genre de message (ni modifiable, ni citable, ni cherchable), que `SPEC-V1.5.md` ne demande pas. Rien à la désépingle.
+- **Ligne discrète (F219)** : « Un message a été épinglé. », sans le nom de l'admin (comme les actions d'admin sur le vocal, où le serveur ne dit pas qui a agi), affichée à ceux qui ont le canal ouvert à ce moment, pas gardée dans l'historique. La garder demanderait un nouveau genre de message (ni modifiable, ni citable, ni cherchable), que `docs/v1.5/spec.md` ne demande pas. Rien à la désépingle.
 - **Ordre de la liste (F218)** : par date du message, le plus récent en premier, et non par date d'épinglage : c'est l'ordre qui se pagine avec les identifiants de message.
 - **Textes** : « Aucun message épinglé. », « Aucun résultat. », « Revenir aux derniers messages », « Tapez au moins deux caractères. ».
 - **Limite (F217)** : texte « Ce canal a déjà 50 messages épinglés. ». Les 50 comptent tous les épinglés du canal, même ceux qu'un lecteur ne voit pas (antérieurs à son arrivée).
@@ -55,7 +55,7 @@ Recherche :
 
 - **Place (F220, F222)** : la barre dans l'en-tête du chat, les résultats dans la colonne de droite à la place des membres ; la liste des épinglés s'ouvre au même endroit. « Ce canal » par défaut. Entrée lance la recherche. La liste des épinglés se ferme par son bouton ou en changeant de canal ; les résultats restent quand on change de canal, puisque cliquer un résultat en change.
 - **Extrait d'un résultat (F222)** : il commence peu avant le premier mot trouvé visible. Un mot trouvé seulement dans un spoiler ou dans le mot de langage d'un bloc donne un résultat sans rien en évidence.
-- **« Tout le serveur »** : le serveur ouvert seulement. Chercher dans tous les serveurs à la fois n'est pas dans `SPEC-V1.5.md`.
+- **« Tout le serveur »** : le serveur ouvert seulement. Chercher dans tous les serveurs à la fois n'est pas dans `docs/v1.5/spec.md`.
 - **Correspondance (F221)** : par début de mot (« chat » ne trouve pas « achat »), tous les mots cherchés devant être présents, sans ordre. Les mots d'un caractère sont ignorés, et il en faut au moins un de deux. Emojis et ponctuation ne se cherchent pas. Une recherche fait 100 caractères au plus.
 - **Pages (F222)** : 25 résultats, du plus récent au plus ancien (pas de tri par pertinence), puis « Voir plus de résultats ».
 - **Résultat devenu illisible (F224)** : texte « Ce message n'est plus disponible. » ; le résultat est retiré. Un résultat dont le message est modifié suit le nouveau texte, ou disparaît s'il ne correspond plus. Quand le réglage d'historique d'un canal change, ses résultats sont retirés et sa liste d'épinglés redemandée.
@@ -67,7 +67,7 @@ Saut à un message (F214) : le message visé reste en évidence jusqu'au saut su
 Arrêtés le 09/12/2026 en écrivant le plan. Ceux qui dépendent d'un prototype le disent.
 
 - **Le texte reste le texte.** Le serveur garde `MessageBody` tel qu'écrit ; la mise en forme est un affichage. Conséquences : l'option par canal (F199) ne touche aucun message et vaut pour les anciens sans migration ; un client sans mise en forme (bot, ligne de commande) lit toujours le message ; la limite de 2 000 caractères ne change pas.
-- **Analyseur maison plutôt que `pulldown-cmark`** ([PISTES.md](../PISTES.md) § 3 le proposait). CommonMark fait des titres, des tableaux, des images, du HTML et des liens `[texte](adresse)` qui cachent une adresse : tout cela est hors de `SPEC-V1.5.md` et il faudrait le défaire. Il n'a pas de spoiler, et son italique `_` et ses règles de blancs ne sont pas celles de F190. Le serveur aurait aussi dû le compiler, pour les mentions hors du code. La grammaire de F190 et F191 est petite et sans emboîtement de blocs : une fonction pure, testée par propriétés.
+- **Analyseur maison plutôt que `pulldown-cmark`** ([PISTES.md](../PISTES.md) § 3 le proposait). CommonMark fait des titres, des tableaux, des images, du HTML et des liens `[texte](adresse)` qui cachent une adresse : tout cela est hors de `docs/v1.5/spec.md` et il faudrait le défaire. Il n'a pas de spoiler, et son italique `_` et ses règles de blancs ne sont pas celles de F190. Le serveur aurait aussi dû le compiler, pour les mentions hors du code. La grammaire de F190 et F191 est petite et sans emboîtement de blocs : une fonction pure, testée par propriétés.
 - **Nouveau crate `crates/text`.** Le serveur a besoin des plages de code (F198), du pliage et de la correspondance (F221) ; le client de tout. Ces règles ne doivent exister qu'une fois. `crates/protocol` reste réservé à ce qui voyage ; `client-core` n'est pas une dépendance du serveur. Dépendance : `unicode-normalization` 0.1.26, pour retirer les accents (décomposition NFD, marques retirées). Elle est déjà dans `Cargo.lock`, mais seulement pour le MCP (par `rmcp`) : elle est nouvelle pour le serveur et le client. Sans dépendance à elle. Poids **non mesuré** : T60 le relève, quand le serveur dépend de `crates/text`.
 - **Emojis : crate `emojis` 0.9.1**, dans `crates/protocol` (donc dans le serveur et le client). Table Unicode avec les noms courts de GitHub, cherchable sans allocation. Le serveur s'en sert pour refuser une réaction qui n'est pas un emoji ; le client pour le sélecteur et la complétion. Version relevée le 09/12/2026 par `cargo search`, épinglée exactement (`=0.9.1`) : client et serveur valident le type `Emoji` contre la même table, qui fait donc partie du protocole 5, et la changer demande une nouvelle version du protocole. Son poids dans le binaire du serveur est **non mesuré** : T59 le relève ; T60 mesure l'image Docker avec les deux dépendances (cible inchangée : < 50 Mo). Écarté : une table écrite à la main (à tenir à jour à chaque version d'Unicode) ; valider une réaction par « un seul graphème » (laisserait passer une lettre).
 - **Les emojis sont du texte.** Un message contient le caractère Unicode, dessiné par la police d'emojis du système ; aucune image d'emoji n'est embarquée. Rendu sous Windows : essai à la main (T56).
@@ -83,7 +83,7 @@ Arrêtés le 09/12/2026 en écrivant le plan. Ceux qui dépendent d'un prototype
 
 ## V1.5 — relecture de la spec et du plan
 
-Relecture par un sous-agent Opus qui ne voyait que `SPEC-V1.5.md`, `CLAUDE.md` et les quatre fichiers modifiés (09/12/2026).
+Relecture par un sous-agent Opus qui ne voyait que `docs/v1.5/spec.md`, `CLAUDE.md` et les quatre fichiers modifiés (09/12/2026).
 
 **Tour 1** : 27 constats (2 bloquants). Corrigés : nombre de réactions à 0 impossible à annoncer ; refus « dépendance ajoutée au serveur » de la V1.3 non levé ; ancres `after` et `around` imprécises ; réponse qui prévenait un auteur incapable de la lire, ou après la suppression du message cité ; collage venu de Windows refusé par le serveur ; boutons sur plusieurs lignes ; fin d'une adresse collée à des signes ; extrait non défini ; exigences touchées non listées (F35, F153, F169, F174, F177, F180, F183) ; choix non notés « à valider » ; noms d'emojis « de Discord » que la crate ne donne pas ; forme exacte d'un emoji et teintes ; envoi d'une réponse refusé ; mots d'un caractère ; cas limites de la recherche et du sélecteur à 5 ; trous du protocole ; tests manquants ; listes de fichiers et croisements ; repli du saut ; nombre de migrations. T59 et T67, trop grosses, sont découpées : le plan va maintenant de T56 à T70.
 
