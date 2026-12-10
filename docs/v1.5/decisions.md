@@ -324,3 +324,25 @@ Choix à valider par Bastien :
 - **Limite du champ de recherche** : la création du contenu d'un champ passe de `crates/client` à `client-core` (`Field::empty_text`), pour que le test exerce la vraie limite de 100 caractères.
 - **Test de la dernière visite** (`the_relaunch_tells_the_previous_visit`) : dépend de l'horloge murale (même milliseconde, ou horloge qui recule) ; 50 passages sur 50 réussis en local, un échec sur la CI à T63. Non corrigé.
 - **CI** : rouge de T63 à T68 sans être regardée. `cargo test --workspace` active toujours la feature `share` de `client-core` et ne voit ni le bot et le MCP compilés seuls, ni le code mort que la CI Windows refuse. Corrigé à T69 ; la vérification d'après fusion comprend maintenant ces configurations et la lecture de la CI.
+
+**T72 — raccourcis de saisie** (10/12/2026, à valider par Bastien) :
+
+| Action | macOS | Windows (et Linux) |
+| --- | --- | --- |
+| Mot précédent / suivant | ⌥← / ⌥→ (fin du mot) | Ctrl+← / Ctrl+→ (début du mot suivant) |
+| Sélection par mot | ⌥⇧← / ⌥⇧→ | Ctrl+Maj+← / Ctrl+Maj+→ |
+| Effacer le mot précédent / suivant | ⌥⌫ / ⌥Suppr | Ctrl+Retour arrière / Ctrl+Suppr |
+| Début / fin de ligne | ⌘← / ⌘→ | Début / Fin |
+| Sélection jusqu'au début / à la fin de ligne | ⌘⇧← / ⌘⇧→, Maj+Début / Maj+Fin | Maj+Début / Maj+Fin |
+| Début / fin du texte | ⌘↑ / ⌘↓ | Ctrl+Début / Ctrl+Fin |
+| Sélection jusqu'au début / à la fin du texte | ⌘⇧↑ / ⌘⇧↓ | Ctrl+Maj+Début / Ctrl+Maj+Fin |
+| Effacer jusqu'au début de la ligne | ⌘⌫ | — |
+| Annuler / rétablir | ⌘Z / ⇧⌘Z | Ctrl+Z / Ctrl+Y, Ctrl+Maj+Z |
+
+- **Ligne** : la ligne écrite, pas la ligne repliée (comme S6). Dans un long paragraphe replié, ⌘← va au début du paragraphe et ⌘⌫ efface tout ce qui précède le curseur ; ⌘Z le rend.
+- **Mots** : segments Unicode (UAX #29) ; « l'été » est un seul mot ; un emoji, même composé, est un mot ; €, ± et → comptent comme des lettres.
+- **Annulation** : 100 pas par champ. Une frappe continue, une suite de Retour arrière et une suite de Suppr font chacune un pas ; un déplacement du curseur ferme le pas ; collage, couper, mot ou ligne effacés : un pas chacun. Rien n'entre dans l'historique pendant une composition au clavier. Le champ masqué accepte annuler et rétablir.
+- **Clics** : le triple-clic prend la ligne sans son saut de ligne ; au-delà de trois clics, toujours la ligne ; un double-clic ne prend jamais un saut de ligne (rien sur une ligne vide).
+- **Limites** : après un double ou un triple clic, glisser n'étend pas la sélection par mot ou par ligne, et Maj+double-clic non plus ; un double-clic après la fin d'un texte fini par un blanc sélectionne le blanc.
+- **Code** : `ModalView::AddServer` porte un `Box<AddServerView>` (clippy `large_enum_variant` après l'ajout de `FieldView.rewrite`). Aucune dépendance ajoutée.
+

@@ -318,6 +318,7 @@ fn field_view(field: &FieldText) -> FieldView {
         revision: field.revision(),
         cursor: None,
         anchor: None,
+        rewrite: field.rewrite(),
     }
 }
 

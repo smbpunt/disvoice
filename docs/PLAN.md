@@ -141,26 +141,22 @@ Corrections des retours RS1, RS3 et RS4 de [v1.5/essais.md](v1.5/essais.md). Cli
 
 | Étape | Agent 1 | Agent 2 |
 | --- | --- | --- |
-| 45 | T71 — recherche dans la colonne de droite (RS1) | T72 — raccourcis de saisie (RS3) |
+| 45 | T71 — barre de recherche dans la barre de titre (RS1) | T72 — raccourcis de saisie (RS3) |
 | 46 | T73 — actions d'un message (RS4), lancée dès que T71 est fusionnée | — |
 
 Un worktree par agent. T72 ne croise personne (`text_field`, `keys.rs`, `text_input/`). T71 et T73 se suivent parce qu'elles touchent toutes deux `icons.rs`, `app/intent.rs` et `i18n/mod.rs`.
 
 Refus à la relecture, en plus de ceux de la V1.5 : un changement dans `crates/protocol`, `crates/server` ou `crates/text` ; une règle (droit à une action, portée, découpage en mots, historique d'annulation) écrite dans `crates/client` ; un texte affiché hors des catalogues `i18n` ; RS2 ou l'écran d'administration touchés.
 
-- [ ] **T71** — Client : recherche dans la colonne de droite (RS1). F220 modifiée, F183, F222.
-  - **Fichiers** : `client-core/src/app/model/search/`, `app/model/side.rs`, `app/view/side.rs`, `app/view/search.rs`, `app/intent/` (recherche), `app/focus.rs`, `i18n/search.rs` (et `fr/`, `en/`) ; `crates/client/src/views/chat.rs` (en-tête), `views/search_results.rs`, `views/side_panel.rs`, `icons.rs`, `assets/icons/search.svg` (nouveau).
-  - **Contenu** : la barre de recherche quitte l'en-tête. Une loupe, à côté de l'épingle et sur son modèle (infobulle, teinte quand la recherche est ouverte), ouvre et ferme la recherche dans la colonne de droite : champ en pleine largeur qui prend le focus, pastilles « Ce canal » / « Tout le serveur » dessous, puis les résultats. La colonne s'ouvre avant toute recherche (champ vide, pas de résultat). Le reste de F222 et F224 ne change pas : résultats gardés au changement de canal, « Fermer » et Échap rendent la colonne aux membres, vident le champ et rendent le focus à la zone d'écriture.
-  - **Tests** : la loupe ouvre la recherche sans requête et la referme ; épinglés → recherche → épinglés ; changement de canal qui garde la recherche ouverte, changement de serveur qui la ferme ; Échap ; portée changée avant la première recherche ; les tests de T69 passent toujours, adaptés.
-  - **Refusé si** : il reste un champ de recherche dans l'en-tête ; l'état « recherche ouverte » est tenu dans `crates/client`.
+- [ ] **T71** — Client : barre de titre dessinée par le client, avec la barre de recherche (RS1, revu par Bastien le 10/12/2026 sur une maquette). F220 modifiée, F228, F183, F222.
+  - **Fichiers** : `client-core/src/app/model/search/`, `app/model/side.rs`, `app/view/side.rs`, `app/view/search.rs`, `app/intent/` (recherche), `app/focus.rs`, `i18n/search.rs` (et `fr/`, `en/`) ; `crates/client/src/views/top_bar.rs` (barre), `views/chat.rs` (en-tête, d'où la barre part), `views/search_results.rs`, `views/side_panel.rs`, `icons.rs`, `assets/icons/search.svg` (nouveau).
+  - **Barre de titre (F228)** : la fenêtre principale perd la barre de titre native. Sa rangée du haut, dessinée par le client, sert de barre de titre partout (accueil, « Vos serveurs », serveur ouvert) : elle se glisse pour déplacer la fenêtre, un double-clic l'agrandit, et les boutons de la fenêtre s'y fondent (ceux du système sous macOS, avec la place qu'il leur faut à gauche ; réduire, agrandir, fermer dessinés par le client à droite sous Windows, par les zones de contrôle de GPUI). Les fenêtres du partage d'écran ne changent pas. Fichiers en plus : `crates/client/src/main.rs` (options de la fenêtre), `root.rs`, `shell.rs`.
+  - **Contenu** : la barre de recherche quitte l'en-tête du chat pour la barre de titre de la fenêtre, centrée, assez large pour se lire, avec une loupe et l'invite « Rechercher dans {serveur} ». Elle n'existe que si un serveur est ouvert (cachée sur l'accueil). Entrée lance la recherche ; les résultats restent dans la colonne de droite. Les pastilles « Ce canal » / « Tout le serveur » sont en haut des résultats ; un clic sur l'une relance tout de suite la recherche affichée avec cette portée. Pas de loupe ni de pastilles dans l'en-tête du chat. Le reste de F222 et F224 ne change pas : résultats gardés au changement de canal, « Fermer » et Échap rendent la colonne aux membres, vident la barre et rendent le focus à la zone d'écriture.
+  - **Tests** : barre présente avec un serveur ouvert, absente sur l'accueil ; invite au nom du serveur ; changement de portée qui relance la recherche affichée (première page, une seule demande en route) et qui ne lance rien sans recherche ; épinglés → résultats → épinglés ; changement de canal qui garde les résultats, changement de serveur qui les ferme et vide la barre ; Échap ; les tests de T69 passent toujours, adaptés.
+  - **Refusé si** : il reste un champ de recherche ou des pastilles dans l'en-tête du chat ; la fenêtre ne se déplace plus par sa barre de titre autour du champ ; l'état de la recherche est tenu dans `crates/client`.
   - **Dépend de** : T69.
 
-- [ ] **T72** — Client : raccourcis de saisie d'un champ texte ordinaire (RS3). F225.
-  - **Fichiers** : `client-core/src/app/text_field.rs` et `app/text_field/`, `app/model/input.rs`, `app/intent/` (saisie) ; `crates/client/src/keys.rs`, `text_input/`.
-  - **Contenu** : pour tous les champs (zone d'écriture, recherche, formulaires) : déplacement, sélection et effacement par mot ; par ligne et par texte ; Maj + Début / Fin ; annuler et rétablir, par champ ; double-clic sur un mot, triple-clic sur une ligne. Raccourcis de macOS et de Windows, chacun sur sa plateforme. Le découpage en mots et l'historique d'annulation sont des fonctions pures de `client-core`.
-  - **Tests** : chaque mouvement, sélection et effacement, sur une et sur plusieurs lignes, avec accents, emojis et ponctuation ; champ masqué (mot de passe) ; annuler et rétablir (frappe groupée, collage, bouton de la barre d'outils, composition au clavier, limite de l'historique, rétablir perdu après une frappe) ; double et triple clic ; les raccourcis existants (⌘B, ⌘I, Maj+Entrée, complétions) marchent toujours.
-  - **Refusé si** : un champ masqué laisse voir où sont ses mots ; un raccourci ne vaut que pour la zone d'écriture ; une allocation par frappe proportionnelle à tout l'historique.
-  - **Dépend de** : T63.
+T72 est faite : voir [v1.5/historique.md](v1.5/historique.md).
 
 - [ ] **T73** — Client : actions d'un message (RS4). F226, F227.
   - **Fichiers** : `client-core/src/app/model/` (menu ouvert, copie), `app/view/chat.rs` et types des actions, `app/intent/`, `app/dismiss.rs`, `i18n/` (catalogue `actions.rs` nouveau ou `chat.rs`) ; `crates/client/src/views/message.rs`, `views/message_actions.rs` (nouveau : barre et menu), `chat_list/`, `icons.rs`, `assets/icons/` (répondre, modifier, supprimer, copier, désépingler).

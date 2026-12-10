@@ -6,6 +6,7 @@ use std::sync::Arc;
 use disvoice_protocol::{ChannelId, MessageId, UserId};
 
 use super::super::composer::FormatButton;
+use super::super::field_text::Rewrite;
 use super::super::intent::{Field, Intent};
 use super::super::thread::ScrollOrder;
 use super::modal_types::ModalView;
@@ -314,6 +315,9 @@ pub struct FieldView {
     /// Autre bout de la sélection à reprendre avec le texte, en octets
     /// (après un bouton de mise en forme, F195) ; `None` : simple curseur.
     pub anchor: Option<usize>,
+    /// Whether this rewrite starts the undo history afresh or is one undo
+    /// step (F225).
+    pub rewrite: Rewrite,
 }
 
 /// Bouton de la barre d'outils de la zone d'écriture (F195).

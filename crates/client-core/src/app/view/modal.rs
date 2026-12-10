@@ -35,7 +35,7 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<ModalV
         });
     }
     let form = model.form.as_ref()?;
-    Some(ModalView::AddServer(AddServerView {
+    Some(ModalView::AddServer(Box::new(AddServerView {
         host: field_view(&form.host),
         port: field_view(&form.port),
         nickname: field_view(&form.nickname),
@@ -50,7 +50,7 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<ModalV
             server: shown_address(invite.address()),
             fingerprint: invite.fingerprint().to_string(),
         }),
-    }))
+    })))
 }
 
 fn fingerprint(alert: &FingerprintAlert) -> FingerprintView {
