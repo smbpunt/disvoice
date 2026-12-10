@@ -177,7 +177,7 @@ impl Render for Root {
             lang: view.lang,
             intents: &self.intents,
             inputs: &self.inputs,
-            chat_list: self.chat_list.state(),
+            chat_list: &self.chat_list,
             log_file: &self.log_file,
             video_slot: &self.video_slot,
         };

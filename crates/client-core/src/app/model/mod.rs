@@ -22,6 +22,7 @@ mod interface;
 mod jump;
 mod library;
 mod mentions;
+mod message_menu;
 mod moderation;
 mod navigation;
 pub(crate) mod pins;
@@ -158,6 +159,8 @@ pub(crate) struct AppModel {
     pub(crate) reacting: super::reactions::ReactUi,
     /// Colonne de droite, membres ou épinglés, et suivi des épinglés.
     pub(crate) side: side::SideColumn,
+    /// Menu of a message, open or not (F226).
+    pub(crate) message_menu: message_menu::MessageMenu,
 }
 
 impl AppModel {
@@ -202,6 +205,7 @@ impl AppModel {
             thread: Thread::default(),
             reacting: super::reactions::ReactUi::default(),
             side: side::SideColumn::default(),
+            message_menu: message_menu::MessageMenu::default(),
         }
     }
 
@@ -230,7 +234,7 @@ impl AppModel {
         intent: Intent,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
-        if !self.accepts(&intent) {
+        if !self.accepts(&intent) || self.message_menu_takes(&intent) {
             return Vec::new();
         }
         // Toute autre action ferme le menu du serveur (F65) ; la fenêtre
@@ -254,6 +258,7 @@ impl AppModel {
         self.remember_room(states);
         self.shown_changed(shown);
         commands.extend(self.settle_thread(states));
+        self.settle_message_menu(states);
         // Onglet audio quitté (fermeture, autre onglet) : le test du micro
         // s'arrête, même si la chaîne audio continue pour le vocal (F127).
         if audio_tab && !self.wants_level() && self.mic_test != MicTestPhase::Idle {
@@ -360,6 +365,7 @@ impl AppModel {
             Intent::Pins(action) => self.pins_intent(action, states),
             Intent::Reply(action) => self.reply_intent(action, states),
             Intent::Search(action) => self.search_intent(action, states),
+            Intent::MessageMenu(action) => self.message_menu_intent(action, states),
         }
     }
 

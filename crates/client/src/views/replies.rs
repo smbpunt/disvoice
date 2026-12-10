@@ -1,7 +1,7 @@
-//! Réponses (F211 à F213), telles que le modèle les a préparées : ligne du
-//! message cité au-dessus d'une réponse, action « Répondre », bande
-//! « Réponse à {pseudo} » au-dessus de la saisie. Rien n'est décidé ici,
-//! aucun compteur n'est tenu ici.
+//! Replies (F211 to F213), as the model prepared them: quoted message line
+//! above a reply and "Réponse à {pseudo}" band above the composer;
+//! "Répondre" is an action of the message (`message_actions.rs`). Nothing
+//! is decided here, no counter is kept here.
 
 use disvoice_client_core::app::{Intent, MessageId, QuoteView, ReplyBandView, ReplyIntent};
 use disvoice_client_core::i18n::ReplyLabel;
@@ -56,16 +56,6 @@ pub(crate) fn quote(id: MessageId, quote: &QuoteView, ctx: &Painter<'_>) -> AnyE
             .child(ReplyLabel::Deleted.text(ctx.lang))
             .into_any_element(),
     }
-}
-
-/// « Répondre », parmi les actions du message au survol (F211).
-pub(crate) fn reply_link(id: MessageId, ctx: &Painter<'_>) -> impl IntoElement {
-    link(
-        SharedString::from(format!("reply-{id}")),
-        ReplyLabel::Reply.text(ctx.lang),
-        ctx.intents.on_click(Intent::Reply(ReplyIntent::Start(id))),
-        ctx.theme,
-    )
 }
 
 /// Bande au-dessus de la saisie : « Réponse à {pseudo} » et « Annuler »

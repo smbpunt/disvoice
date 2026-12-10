@@ -130,19 +130,3 @@ fn tip_view(key: &str, chip: &ChipView, tip: &TipView, ctx: &Painter<'_>) -> imp
     )
     .with_priority(TIP_LAYER)
 }
-
-/// « Réagir », parmi les actions visibles au survol du message.
-pub(crate) fn react_link(
-    id: impl std::fmt::Display,
-    view: &ReactionsView,
-    ctx: &Painter<'_>,
-) -> Option<impl IntoElement> {
-    let react = view.react.as_ref()?;
-    let intent = react.intent.clone();
-    Some(link(
-        SharedString::from(format!("react-{id}")),
-        react.label.clone(),
-        ctx.intents.on_click_here(intent),
-        ctx.theme,
-    ))
-}

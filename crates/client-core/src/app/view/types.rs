@@ -267,25 +267,25 @@ pub struct MessageView {
     pub mentions_me: bool,
     /// Ligne du message cité, si le message est une réponse (F212, F213).
     pub quote: Option<super::QuoteView>,
-    /// « Répondre » proposé : serveur connecté (F211). Il reste affiché
-    /// pendant la modification d'un message, où il ne fait rien : le
-    /// cacher changerait tous les messages du fil à la fois.
-    pub can_reply: bool,
     /// Affiche « modifié ».
     pub edited: bool,
     /// Message de l'utilisateur.
     pub own: bool,
-    /// L'utilisateur peut le modifier (F33).
-    pub can_edit: bool,
-    /// L'utilisateur peut le supprimer (F33, F34).
-    pub can_delete: bool,
+    /// Actions of the hover bar, before "…": the permitted actions that
+    /// have a place in the bar, in menu order (F226). "Répondre" stays
+    /// during the editing of a message, where it does nothing: hiding it
+    /// would change every message of the thread at once.
+    pub bar: Vec<super::MessageActionView>,
+    /// Every permitted action, in menu order, while the menu of this
+    /// message is open (F226, F227); `None` otherwise.
+    pub menu: Option<Vec<super::MessageActionView>>,
     /// En cours de modification dans la zone d'écriture.
     pub editing: bool,
     /// Message visé par le dernier saut, mis en évidence (F214).
     pub focused: bool,
-    /// Pastilles et « Réagir » (F206 à F210).
+    /// Pastilles (F206 à F210).
     pub reactions: ReactionsView,
-    /// Marque, action et lignes d'épinglage (F217, F219).
+    /// Marque et lignes d'épinglage (F217, F219).
     pub pin: super::MessagePinView,
 }
 

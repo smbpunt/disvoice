@@ -83,6 +83,10 @@ pub use welcome::WelcomeLabel;
 #[cfg(feature = "share")]
 pub(crate) use welcome::WelcomeText;
 #[cfg(feature = "share")]
+mod actions;
+#[cfg(feature = "share")]
+pub use actions::ActionLabel;
+#[cfg(feature = "share")]
 mod reactions;
 #[cfg(feature = "share")]
 pub use reactions::ReactionText;

@@ -7,11 +7,13 @@ use disvoice_protocol::{
     Timestamp,
 };
 
+use super::message_menu::offered;
 use super::{
     ANNONCES, BOB, DISCUSSION, Harness, ME, SALON, channel, history_request, message, message_id,
 };
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{Field, Intent};
+use crate::app::view::MessageAction::{Delete, Edit};
 use crate::app::view::{ChannelKindView, ChatView, HistoryView};
 use crate::servers::{RequestError, ServerId};
 
@@ -179,9 +181,10 @@ fn authors_edit_their_messages_which_then_show_edited() {
     harness.connect(1, "Un", Role::Member);
     created(&mut harness, message(5, ANNONCES, ME));
     created(&mut harness, message(6, ANNONCES, BOB));
-    let messages = chat(&harness).messages;
-    assert!(messages[0].can_edit && messages[0].can_delete);
-    assert!(!messages[1].can_edit && !messages[1].can_delete);
+    let own = offered(&mut harness, 5);
+    assert!(own.contains(&Edit) && own.contains(&Delete));
+    let other = offered(&mut harness, 6);
+    assert!(!other.contains(&Edit) && !other.contains(&Delete));
     harness.intent(Intent::StartEdit(message_id(6)));
     assert!(!chat(&harness).composer.editing);
     harness.intent(Intent::StartEdit(message_id(5)));
@@ -231,7 +234,7 @@ fn deletion_is_for_authors_and_admins() {
     let mut admin = Harness::new();
     admin.connect(1, "Un", Role::Admin);
     created(&mut admin, message(6, ANNONCES, BOB));
-    assert!(chat(&admin).messages[0].can_delete);
+    assert!(offered(&mut admin, 6).contains(&Delete));
     let commands = admin.intent(Intent::DeleteMessage(message_id(6)));
     assert_eq!(requests(&commands).len(), 1);
     admin.message(

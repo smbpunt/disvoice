@@ -2,6 +2,7 @@
 //! partir du modèle et de l'état des serveurs.
 
 mod about;
+mod actions;
 mod admin;
 mod appearance;
 mod call;
@@ -38,6 +39,7 @@ mod voice;
 mod voice_types;
 
 pub use about::{AboutView, ExportStatus, ExportView, LogsView};
+pub use actions::{ActionEffect, MessageAction, MessageActionView};
 pub use appearance::{AppearanceOption, AppearanceView};
 pub use call_types::{CallShareView, CallView, MemberView, MembersView, ShareStage};
 /// Épinglés et colonne de droite (F183, F217 à F219).
@@ -57,7 +59,7 @@ pub use panel_types::{
     ChannelSettingView, DeviceOption, DevicesView, IdentityView, LevelView, MicTestView,
     ParentOption, PushToTalkView, RoleChange, SettingsView, SliderView, TokenView, UserCardView,
 };
-pub use pins::{MessagePinView, PinActionView, PinItemView, PinsBody, PinsView};
+pub use pins::{MessagePinView, PinItemView, PinsBody, PinsView};
 pub use reactions::{
     ActionView, CategoryTabView, ChipView, EmojiCellView, EmojiPickerView, GridKey, PickerContent,
     ReactionsView, TipView,

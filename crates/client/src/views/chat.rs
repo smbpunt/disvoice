@@ -108,12 +108,14 @@ fn messages(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
     let (history, newer) = (chat.history, chat.newer);
     let (title, lang) = (chat.title.clone(), ctx.lang);
     let intents = ctx.intents.clone();
-    let thread = list(ctx.chat_list.clone(), move |index, _, cx| {
+    let menu = ctx.chat_list.menu_anchor().clone();
+    let thread = list(ctx.chat_list.state().clone(), move |index, _, cx| {
         let theme = theme::current(cx);
         let painter = Painter {
             theme: &theme,
             lang,
             intents: &intents,
+            menu: &menu,
         };
         match index.checked_sub(1) {
             None => history_row(history, &title, &painter),

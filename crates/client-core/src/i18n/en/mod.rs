@@ -2,6 +2,8 @@
 //! `_ =>`. Anglais d'interface, sobre ; à relire par Bastien.
 
 #[cfg(feature = "share")]
+pub(super) mod actions;
+#[cfg(feature = "share")]
 pub(super) mod admin;
 #[cfg(feature = "share")]
 pub(super) mod alerts;

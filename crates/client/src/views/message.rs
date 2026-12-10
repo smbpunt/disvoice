@@ -1,24 +1,24 @@
-//! Un message : auteur, date et heure (F31), texte mis en forme avec ses
-//! liens, ses spoilers et ses mentions mises en évidence (F190 à F202,
-//! F112), surligné s'il me mentionne (F115) ou s'il est visé par un
-//! saut (F214), marque « modifié » et actions permises (F33, F34),
-//! marque d'épingle et « Épingler » ou « Désépingler » (F217, F219), ligne
-//! du message cité et « Répondre » (F211 à F213).
-//! Dessiné par la liste virtualisée du fil, hors du contexte des autres
-//! vues : il ne reçoit que ce qu'il dessine.
+//! One message: author, date and time (F31), formatted text with its
+//! links, spoilers and highlighted mentions (F190 to F202, F112), lit when
+//! it mentions me (F115) or is targeted by a jump (F214), "modifié" and pin
+//! marks (F219), quoted message line (F212, F213), and its actions: hover
+//! bar, menu on a right click or on "…" (F226).
+//! Drawn by the virtualised thread list, outside the context of the other
+//! views: it only gets what it draws.
 
-use disvoice_client_core::app::{Intent, MessageView};
-use disvoice_client_core::i18n::{ChatText, CommonLabel, Lang};
+use disvoice_client_core::app::MessageView;
+use disvoice_client_core::i18n::{ChatText, Lang};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString, Styled as _, div,
+    Div, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, SharedString,
+    Styled as _, div,
 };
 
+use super::message_actions::{self, MenuAnchor};
 use super::pins;
 use super::reactions;
 use super::replies;
 use super::rich_text;
-use super::widgets::link;
 use crate::intents::Intents;
 use crate::theme::Theme;
 
@@ -27,6 +27,8 @@ pub(crate) struct Painter<'a> {
     pub(crate) theme: &'a Theme,
     pub(crate) lang: Lang,
     pub(crate) intents: &'a Intents,
+    /// Where the open menu of a message is drawn (F226).
+    pub(crate) menu: &'a MenuAnchor,
 }
 
 /// Ligne d'un message.
@@ -38,6 +40,7 @@ pub(crate) fn render(message: &MessageView, ctx: &Painter<'_>) -> impl IntoEleme
     // message en page à part, sans hériter de la racine.
     div()
         .group(group.clone())
+        .relative()
         .w_full()
         .font_family(t.font.ui)
         .text_size(t.text.md)
@@ -61,13 +64,19 @@ pub(crate) fn render(message: &MessageView, ctx: &Painter<'_>) -> impl IntoEleme
                 .border_color(t.color.mention_ink)
         })
         .when(message.editing, |row| row.bg(t.color.selected))
+        // Menu open: the message stays lit as under the pointer (F226).
+        .when(message.menu_open(), |row| row.bg(hover))
+        .on_mouse_down(
+            MouseButton::Right,
+            ctx.menu.on_right_click(message.id, ctx.intents),
+        )
         .children(
             message
                 .quote
                 .as_ref()
                 .map(|quote| replies::quote(message.id, quote, ctx)),
         )
-        .child(heading(message, ctx, group))
+        .child(heading(message, ctx))
         .child(
             div()
                 .text_color(t.color.body)
@@ -75,9 +84,16 @@ pub(crate) fn render(message: &MessageView, ctx: &Painter<'_>) -> impl IntoEleme
                 .child(rich_text::render(message.id, &message.text, t, ctx.intents)),
         )
         .children(reactions::chips(message.id, &message.reactions, ctx))
+        .child(message_actions::bar(message, ctx, group))
+        .children(
+            message
+                .menu
+                .as_deref()
+                .map(|menu| message_actions::menu(message.id, menu, ctx)),
+        )
 }
 
-fn heading(message: &MessageView, ctx: &Painter<'_>, group: SharedString) -> Div {
+fn heading(message: &MessageView, ctx: &Painter<'_>) -> Div {
     let t = ctx.theme;
     let author = if message.own {
         t.color.accent_text
@@ -105,46 +121,4 @@ fn heading(message: &MessageView, ctx: &Painter<'_>, group: SharedString) -> Div
             row.child(small(ChatText::Edited.text(ctx.lang).into()))
         })
         .when(message.pin.pinned, |row| row.child(pins::marker(ctx)))
-        .child(actions(message, ctx, group))
-}
-
-/// Réagir, Répondre, Modifier, Épingler, Supprimer, visibles au survol du
-/// message.
-fn actions(message: &MessageView, ctx: &Painter<'_>, group: SharedString) -> impl IntoElement {
-    let t = ctx.theme;
-    let id = message.id;
-    div()
-        .flex()
-        .gap(t.space.xl)
-        .ml(t.space.x2l)
-        .invisible()
-        .group_hover(group, |style| style.visible())
-        .children(reactions::react_link(id, &message.reactions, ctx))
-        .when(message.can_reply, |row| {
-            row.child(replies::reply_link(id, ctx))
-        })
-        .when(message.can_edit, |row| {
-            row.child(link(
-                SharedString::from(format!("edit-{id}")),
-                CommonLabel::Edit.text(ctx.lang),
-                ctx.intents.on_click(Intent::StartEdit(id)),
-                t,
-            ))
-        })
-        .children(message.pin.action.as_ref().map(|action| {
-            link(
-                SharedString::from(format!("pin-{id}")),
-                action.label.clone(),
-                ctx.intents.on_click(action.intent.clone()),
-                t,
-            )
-        }))
-        .when(message.can_delete, |row| {
-            row.child(link(
-                SharedString::from(format!("delete-{id}")),
-                CommonLabel::Delete.text(ctx.lang),
-                ctx.intents.on_click(Intent::DeleteMessage(id)),
-                t,
-            ))
-        })
 }
