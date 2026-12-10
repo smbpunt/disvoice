@@ -114,7 +114,15 @@ pub enum ErrorCode {
     },
     /// L'authentification n'a pas abouti dans le délai imparti.
     HandshakeTimeout,
-    /// Action réservée aux admins.
+    /// Action refusée par les droits, sur une cible que l'appelant voit :
+    /// action réservée aux admins tentée par un membre (canaux, catégories,
+    /// nom et mot de passe du serveur, configuration, rôles, expulsion et
+    /// bannissement, message d'un autre supprimé, vocal ou partage d'un
+    /// autre, emoji retiré pour tous, épingle) ;
+    /// message d'un autre modifié, admin compris ; se couper, se déplacer
+    /// ou se sortir soi-même du vocal ; partage d'écran refusé par le
+    /// réglage du canal ; chat du canal réservé où l'on n'est qu'invité au
+    /// vocal. Une cible que l'appelant ne voit pas répond [`Self::NotFound`].
     Forbidden,
     /// Canal, catégorie, message ou utilisateur introuvable.
     NotFound,

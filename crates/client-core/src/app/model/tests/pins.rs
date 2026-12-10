@@ -174,6 +174,19 @@ fn an_empty_list_says_so() {
     assert_eq!(list(&harness).body, PinsBody::Empty);
 }
 
+/// F218 : chaque épinglé donne son auteur et sa date.
+#[test]
+fn each_pin_gives_its_author_and_date() {
+    let mut harness = opened(Role::Member);
+    toggle(&mut harness);
+    harness.message(SERVER, pins(ANNONCES, &[190], DONE));
+    let first = &items(&harness)[0];
+    assert_eq!(
+        (first.author.as_str(), first.time.as_str()),
+        ("bob", "27/11/2026 13:05")
+    );
+}
+
 /// F218 : une page coupée laisse charger les plus anciens, une seule
 /// demande à la fois, avec le plus ancien reçu pour curseur.
 #[test]
@@ -305,14 +318,15 @@ fn the_server_refuses_the_fifty_first_pin() {
     assert!(notice.starts_with("Désépinglage impossible : "), "{notice}");
 }
 
-/// F218, F193, F200 : l'extrait d'un épinglé masque ses spoilers ; dans un
+/// F218, F193, F200 : l'extrait d'un épinglé masque ses spoilers comme
+/// le fil (un `x` par caractère, emoji compris) ; dans un
 /// canal sans mise en forme, il est en texte brut.
 #[test]
 fn excerpts_hide_spoilers() {
     let mut harness = opened(Role::Member);
     toggle(&mut harness);
     let secret = ChatMessage {
-        body: MessageBody::new("voir **ça** ||la fin||").unwrap(),
+        body: MessageBody::new("voir **ça** ||la fin 😀||").unwrap(),
         ..pinned(160, ANNONCES)
     };
     harness.message(
@@ -325,13 +339,13 @@ fn excerpts_hide_spoilers() {
     );
     let parts = items(&harness)[0].excerpt.clone();
     let text: String = parts.iter().map(|part| part.text.as_str()).collect();
-    assert_eq!(text, "voir ça la fin");
+    assert_eq!(text, "voir ça xx xxx x");
     let hidden: Vec<&str> = parts
         .iter()
         .filter(|part| part.look == ExcerptLook::Spoiler)
         .map(|part| part.text.as_str())
         .collect();
-    assert_eq!(hidden, ["la fin"]);
+    assert_eq!(hidden, ["xx xxx x"], "ni le texte ni l'emoji");
     let mut channels = harness.states.servers[&SERVER].channels().to_vec();
     channels[0].formatting = ChannelFormatting::Disabled;
     let categories = harness.states.servers[&SERVER].categories().to_vec();
@@ -344,5 +358,5 @@ fn excerpts_hide_spoilers() {
     );
     let parts = items(&harness)[0].excerpt.clone();
     assert!(parts.iter().all(|part| part.look == ExcerptLook::Text));
-    assert_eq!(parts[0].text, "voir **ça** ||la fin||");
+    assert_eq!(parts[0].text, "voir **ça** ||la fin 😀||");
 }

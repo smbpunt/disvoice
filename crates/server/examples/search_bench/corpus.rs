@@ -30,13 +30,13 @@ impl Rng {
     pub(crate) fn below(&mut self, n: usize) -> usize {
         (self.next() % n.max(1) as u64) as usize
     }
-    fn chance(&mut self, p: f64) -> bool {
+    pub(crate) fn chance(&mut self, p: f64) -> bool {
         self.unit() < p
     }
-    fn unit(&mut self) -> f64 {
+    pub(crate) fn unit(&mut self) -> f64 {
         (self.next() >> 11) as f64 / (1u64 << 53) as f64
     }
-    fn pick<'a, T>(&mut self, items: &'a [T]) -> &'a T {
+    pub(crate) fn pick<'a, T>(&mut self, items: &'a [T]) -> &'a T {
         &items[self.below(items.len())]
     }
 }
@@ -54,7 +54,7 @@ const SYLLABLES: &[&str] = &[
 ];
 
 /// Jetons rares et cas limites, glissés dans les messages.
-const EXOTIC: &[&str] = &[
+pub(crate) const EXOTIC: &[&str] = &[
     "Straße",
     "Œuvre",
     "ŒUF",
@@ -146,7 +146,7 @@ impl Generator {
         Self { vocab, cumulative }
     }
 
-    fn zipf(&self, rng: &mut Rng) -> &str {
+    pub(crate) fn zipf(&self, rng: &mut Rng) -> &str {
         let total = self.cumulative[VOCAB - 1];
         let x = rng.unit() * total;
         let i = self.cumulative.partition_point(|&c| c < x).min(VOCAB - 1);

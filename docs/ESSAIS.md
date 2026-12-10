@@ -746,6 +746,28 @@ Décisions marquées « à valider par Bastien » dans [DECISIONS.md](DECISIONS.
 
 Une séance, à faire sur la V1.5 complète (`0.5.0-beta.1`). Rien ici n'est vérifié. Les cases « Revu » sont à Bastien.
 
+### Déroulé conseillé de la séance (T70)
+
+À préparer :
+
+- Serveur local en release (`cargo build --release -p disvoice-server -p disvoice-client-cli`, puis comme au début de ce fichier), client `cargo run --release -p disvoice-client`.
+- Deux clients : **alice**, admin (jeton des logs), sur le Mac ; **bob**, membre, sur le PC Windows (il couvre aussi T56.4 et T66.9). Un troisième pseudo (carol) pour T68.6, par `disvoice-cli`.
+- Canaux : un canal texte ordinaire, un canal en « depuis l'arrivée » où bob arrive après des messages, un canal réservé aux admins, un salon vocal. La mise en forme se bascule sur le canal ordinaire (T61.5).
+- Un fil long d'au moins 300 messages dans le canal ordinaire, envoyé par la ligne de commande (voir T70.2), avec quelques messages mis en forme : spoiler (dont un avec un emoji dedans), code, lien, liste, `@bob` dans du code et hors du code. Il sert aux sauts, aux épinglés, à la recherche (plus de 25 résultats pour un même mot) et à la mesure de mémoire.
+
+Ordre, pour ne monter qu'une fois chaque situation :
+
+1. **Mémoire d'abord**, client neuf : T70.2 (fil de 300 messages, sélecteur d'emojis), avec T56.5 et la fin de T66.9.
+2. **Saisie et barre d'outils** (alice seule) : T63.1 à T63.9, T56.3.
+3. **Affichage** (alice et bob) : T56.1, T56.2, T61.1 à T61.4, T61.8, puis le réglage du canal T61.5, T63.8, T66.7, T70.3, et le défilement T61.6, T61.7.
+4. **Emojis et réactions** : T66.1 (en premier), T66.2 à T66.8, puis Windows : T56.4, T66.9.
+5. **Réponses** : T68.1 à T68.8 (avec carol pour T68.6).
+6. **Sauts** : T65.1 à T65.8 ; ils se déclenchent depuis les épinglés, les réponses et la recherche, donc à faire avec les étapes 5, 7 et 8.
+7. **Épinglés** : T67.1 à T67.8.
+8. **Recherche** : T69.1 à T69.9, T70.1.
+9. **Coupures de réseau à la fin** : T69.10, T66.8 (« Liste indisponible »), T70.4.
+10. **Choix à valider (V1.5)**, en bas de ce paragraphe : cocher ou répondre, en commençant par les choix en gras.
+
 ### T56 — texte riche, saisie, emojis (prototype, branche `proto/v1.5`)
 
 `git switch proto/v1.5`, puis `cargo run --release -p disvoice-client --example chat_text -- --theme light --thread list --jump top --italic geist-file --picker category` (`--theme dark` pour le sombre). Rien n'est fait. Ces essais peuvent se faire sur le vrai client une fois la V1.5 terminée : les mêmes points y sont repris, tâche par tâche.
@@ -866,4 +888,184 @@ Rien n'a été vu à l'écran.
 | T69.8 | « Fermer » et Échap rendent la colonne aux membres, vident la barre et rendent le focus à la zone d'écriture. Passer des épinglés aux résultats et retour. Changer de serveur ferme les résultats. | |
 | T69.9 | Membre dans un canal « depuis l'arrivée » : aucun résultat d'avant son arrivée. Canal réservé : absent de « Tout le serveur ». | |
 | T69.10 | Couper puis rétablir le réseau, résultats affichés : la recherche est relancée et ses résultats reviennent (pas de « Recherche impossible »). Même essai avec la liste des épinglés ouverte. | |
+
+### T70 — recette
+
+Points relevés par la relecture de T70 ; rien n'est vu à l'écran. L'écart à F193 (spoiler des extraits) est corrigé par T70 ; T70.3 et T70.4 sont des écarts mineurs laissés à trancher.
+
+| N° | Essai | Revu |
+| --- | --- | --- |
+| T70.1 | Vérifier à l'écran qu'un spoiler d'extrait est masqué comme dans le fil (F193, corrigé par T70). Un message `@alice voici ||secret 😀||` : le citer (réponse), l'épingler, le trouver par la recherche (« voici », puis « secret ») et le voir dans « On parle de vous ». Dans ces quatre extraits, le spoiler a le même aspect que dans le fil : ni le texte ni l'emoji ne se voient, ni à la sélection ni à la copie ; « secret » n'est pas mis en évidence. | |
+| T70.2 | Mémoire du client avec un fil de 300 messages et le sélecteur d'emojis ouvert : mesure ci-dessous. | |
+| T70.3 | Canal sans mise en forme : taper `` `:sm `` (après un accent grave). La liste des emojis s'ouvre, alors qu'avec la mise en forme elle ne s'ouvre pas dans du code ; une mention `` `@bob` ``, elle, ne compte jamais (F198). Dire si cela convient. | |
+| T70.4 | Hors ligne, le bouton emoji de la zone d'écriture disparaît, comme la barre d'outils (T63). Dire si cela convient. | |
+
+### Mesure de la mémoire du client (T70.2)
+
+Non mesurée par T70 : le client n'a pas été lancé pendant que Bastien travaillait sur la machine. À faire par Bastien, sur le Mac, puis sur le PC Windows si possible.
+
+1. Serveur local lancé, client fermé. Remplir le canal ordinaire (identifiant donné par `./target/release/disvoice-cli channels 127.0.0.1 --nickname carol list`) :
+   `for i in $(seq 1 300); do ./target/release/disvoice-cli chat 127.0.0.1 --nickname carol send <canal> "Message $i : du texte pour remplir une ligne entière du fil, avec **un peu** de mise en forme."; done`
+2. `cargo run --release -p disvoice-client`, se connecter, ouvrir un autre canal (court). Attendre 1 min. Relever la mémoire du processus `disvoice` : Moniteur d'activité, colonne « Mémoire » (Gestionnaire des tâches sous Windows). Valeur **A**.
+3. Ouvrir le canal de 300 messages, remonter jusqu'au « Début du canal » (« Charger plus ancien » autant qu'il faut), redescendre. Attendre 30 s. Valeur **B**.
+4. Ouvrir le sélecteur d'emojis par le bouton de la zone d'écriture, onglet de la plus grosse catégorie, faire défiler la grille jusqu'en bas. Attendre 30 s. Valeur **C**.
+5. Fermer le sélecteur, attendre 30 s. Valeur **D** (la mémoire du sélecteur n'est pas rendue, voir T56.5).
+
+Critères : fil, **B − A < 30 Mo** (T56) ; sélecteur, **C − B < 20 Mo** (T56, déjà non tenu au prototype : +45 Mo pour la plus grosse catégorie) ; client entier, **C < 150 Mo** (V1.4). Noter A, B, C, D ici :
+
+| Mesure | Mac | Windows |
+| --- | --- | --- |
+| A — client connecté, canal court | | |
+| B — fil de 300 messages lu en entier | | |
+| C — sélecteur, plus grosse catégorie défilée | | |
+| D — sélecteur refermé | | |
+
+### Choix à valider (V1.5)
+
+Tous les choix marqués « à valider par Bastien » dans [DECISIONS.md](DECISIONS.md) (« V1.5 — choix du cadrage », T57, T56, « V1.5 — en cours de route » de T58 à T69), une ligne chacun. Le détail est dans DECISIONS.md. Cocher, ou écrire la réponse dans la case.
+
+Les plus lourds d'abord :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| V1 | **Mémoire du sélecteur d'emojis** (T56, T66) : critère de T56 non tenu (+45 Mo pour la plus grosse catégorie, +134 Mo après avoir tout vu, jamais rendus). Accepter, ou une autre façon de dessiner les emojis. | |
+| V2 | **Invité d'un canal réservé** (T62) : `not_found` et non `forbidden` pour réagir, épingler, lister qui a réagi sur un message de ce chat. | |
+| V3 | **Pas de ligne « Un message a été épinglé. » dans un fil détaché** (T67) : écart à F219. | |
+| V4 | **Une seule recherche en route à la fois**, tous serveurs confondus (T69), faute d'identifiant de demande dans `search_results`. | |
+| V5 | **Noms des emojis en anglais** (noms courts de GitHub), dans les deux langues (cadrage, T66). | |
+| V6 | **Icônes écrites de mémoire d'après Lucide**, non comparées au dépôt officiel : les sept de la barre d'outils (T63) et `pin.svg` (T67). | |
+| V7 | **Polices Geist téléchargées** (`vercel/geist-font` v1.9.2, OFL) : `Geist-Italic.ttf` et `GeistMono-Regular.ttf` embarquées (T56). | |
+
+Mise en forme :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| M1 | Signes de Discord, pas de `_italique_` ni d'échappement, pas de blocs emboîtés ; `2 * 3 * 4` ne met rien en forme (cadrage). | |
+| M2 | `2*3*4` met le 3 en italique ; la paire intérieure gagne ; spoiler dans un spoiler fondu (T58). | |
+| M3 | Blocs reconnus strictement en début de ligne ; ` ``` ` suivi d'au plus un mot ; lignes vides du bord retirées (T58). | |
+| M4 | Mot de langage d'un bloc de code caché, sans couleur (cadrage). | |
+| M5 | Liens et mentions inactifs dans le code (cadrage). | |
+| M6 | Mentions dans le code inactives même dans un canal sans mise en forme (cadrage). | |
+| M7 | Spoiler révélé jusqu'au changement de canal ou à la modification ; jamais dans un extrait (cadrage) ; gardé par un passage à l'accueil (T61). | |
+| M8 | Spoiler masqué : texte remplacé par des `x` de la couleur du fond, le texte bouge un peu à la révélation (T61). | |
+| M9 | Extrait : début du texte, sans signes, numéros de liste gardés, code en texte, rien de cliquable (cadrage, T58). | |
+| M10 | Option par canal valable aussi pour le chat vocal, et dans le fichier (`formatting`) (cadrage). | |
+| M11 | Canal sans mise en forme : extraits en texte brut, spoilers visibles, raccourcis sans effet (cadrage). | |
+| M12 | Fil court affiché en bas de la zone (T61). | |
+| M13 | Couleurs ajoutées au thème (lien, code, spoiler, `target`, mise en évidence de la recherche) absentes de la maquette (T61, T65, T69). | |
+| M14 | Bloc de code : une ligne longue passe à la ligne (T61). Texte anglais « Formatting: on / off » (T61). | |
+| M15 | Limites de T61 : `**@bob**` mis en évidence sans être compté ; appui sur un lien relâché ailleurs reste armé (GPUI) ; « Charger plus ancien » remonte de la hauteur de sa ligne. | |
+| M16 | Extraits (ligne citée, épinglés, résultats, « On parle de vous ») : spoiler masqué par des `x` comme dans le fil, longueur des mots visible (T70, correction de F193 ; essai T70.1). | |
+
+Saisie et barre d'outils :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| S1 | Saisie jusqu'à 8 lignes, collage nettoyé (`\r`, caractères de contrôle) ; message modifié contenant `\r` nettoyé aussi (cadrage, T63). | |
+| S2 | « Code » donne un bloc sur plusieurs lignes ; « Liste » à puces seulement ; chaque ligne entourée à part ; un bouton qui dépasserait 2 000 caractères ne fait rien (cadrage, T63). | |
+| S3 | « Déjà mis en forme » lu par l'analyseur ; paire vide enlevée au second clic ; signes fondus dans la nouvelle paire (T63). | |
+| S4 | Bloc de code au milieu d'une ligne mis sur ses propres lignes ; sélection gardée sans les signes après un bouton (T63). | |
+| S5 | Barre cachée hors ligne ; un clic ne prend pas le focus ; infobulles sans le raccourci (T63). | |
+| S6 | Raccourcis et Maj+Entrée seulement dans la zone d'écriture ; Début et Fin sur la ligne écrite (T63). | |
+| S7 | Limites de T63 : accent grave seul dans du code, sortir du gras un mot entouré de blancs, Code sur un bloc déjà écrit : le bouton ne change rien. | |
+
+Liens :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| L1 | `http://` et `https://` seulement, ponctuation finale et signes collés retirés, pas de confirmation avant d'ouvrir (cadrage). | |
+| L2 | Limites : `<https://ex.fr>` garde le `>` ; `https://a.fr,https://b.fr` fait un seul lien (T58). | |
+
+Emojis et réactions :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| E1 | Complétion après deux caractères, hors du code ; `:smile:` tapé en entier reste du texte (cadrage, T66). | |
+| E2 | Recherche par début de nom ou de mot ; 53 emojis sans nom court introuvables ; 40 caractères, 80 résultats (T66). | |
+| E3 | Teinte de base seulement dans le sélecteur ; deux teintes font deux pastilles (cadrage, T66). | |
+| E4 | Nouvelle pastille à la fin, la mienne mise en avant, action d'admin « Retirer » ; ordre au rechargement par la plus ancienne réaction présente (cadrage, T62). | |
+| E5 | Sélecteur fermé par Échap, clic dehors, après un choix ; ouvert au-dessus de la zone d'écriture même depuis « Réagir » (cadrage, T66). | |
+| E6 | Qui a réagi : 50 pseudos puis « et {n} autres », demandés au serveur au survol (cadrage, T66). | |
+| E7 | À 5 emojis : texte de la limite à la place de la grille ; un emoji déjà porté peut encore partir (cadrage, T66). | |
+| E8 | « Retirer » enlève l'emoji entier pour tous, pas la réaction d'une personne (cadrage). | |
+| E9 | Pas d'état optimiste : une pastille ne change qu'à la diffusion du serveur (T66). | |
+| E10 | Emoji qui ferait dépasser 2 000 caractères non inséré ; insertion au curseur sans remplacer la sélection (T66). | |
+| E11 | Réaction sans effet (déjà mise, absente) acquittée sans diffusion ; épingle déjà là acceptée même à 50 (T62). | |
+| E12 | Réactions d'un utilisateur qui ne lit plus le canal gardées ; `pins` ne garde ni l'admin ni la date (T62). | |
+| E13 | Ordre des vérifications : lire le message avant le rôle (`not_found` puis `forbidden`) (T62). | |
+| E14 | Textes absents de la spec : « Réagir », « Retirer », « Emoji », « Rechercher un emoji », « Aucun emoji trouvé », « Liste indisponible », « Réaction refusée : {raison} », catégories (T66). | |
+| E15 | Infobulle : une demande à l'ouverture, une de plus si l'emoji change ; réaction hors de la fenêtre chargée ignorée (T66). | |
+| E16 | **Écart nouveau (T70)** : dans un canal sans mise en forme, la complétion `:nom` s'ouvre entre accents graves, alors qu'une mention n'y compte jamais (essai T70.3). | |
+| E17 | **Écart nouveau (T70)** : le bouton emoji de la zone d'écriture est caché hors ligne, comme la barre d'outils (essai T70.4). | |
+
+Réponses :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| R1 | Message cité illisible (arrivée postérieure) : « Message supprimé » (cadrage). | |
+| R2 | Cible supprimée pendant la saisie : la bande part, le brouillon reste ; bande perdue au changement de canal, accueil compris (cadrage, T68). | |
+| R3 | Réponse à un message supprimé : ne prévient plus (cadrage, T60). | |
+| R4 | Réponses comptées avec les mentions dans les cartes, les tris et l'accueil calme (cadrage). | |
+| R5 | Case « Me prévenir… » dans « Apparence » ; clé `reply_notice` ; le serveur compte toujours (cadrage, T68). | |
+| R6 | Réponse et mention : comptée une fois, comme mention ; `@tous` avant réponse (cadrage, T60). | |
+| R7 | Une réaction n'est ni un non-lu ni une mention (cadrage). | |
+| R8 | Envoi refusé : `not_found` rend le texte sans la bande, avec l'avis ; autre erreur, avec la bande (T68). | |
+| R9 | Échap : liste, sélecteur, modification, puis bande (T68). | |
+| R10 | Ordre des actions : Réagir, Répondre, Modifier, Épingler, Supprimer ; ligne citée atténuée au-dessus de l'en-tête (T68). | |
+| R11 | `reply_to` sans clé étrangère : l'identifiant du message cité supprimé est gardé (T60). | |
+| R12 | Limites de T68 : réponses comptées à la connexion non décomptées après suppression du message cité ; canal supprimé pendant l'envoi dit « supprimé » ; bande perdue après un échec si le message visé n'est plus chargé. | |
+
+Épinglés :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| P1 | Ligne « Un message a été épinglé. » sans le nom de l'admin, non gardée dans l'historique, rien à la désépingle (cadrage). | |
+| P2 | Liste par date du message, le plus récent en premier (cadrage). | |
+| P3 | Les 50 comptent aussi les épinglés qu'un lecteur ne voit pas (cadrage). | |
+| P4 | Liste fermée au changement de canal et à la vue d'appel ; « Désépingler » seulement dans le fil (T67). | |
+| P5 | Première page refusée : texte sans bouton « Réessayer » ; une redemande à la fois ; file de demandes par connexion (T67). | |
+| P6 | Textes absents de la spec : « Messages épinglés », « Épinglé », « Épinglage impossible : {raison} », « Désépinglage impossible : {raison} » (T67). | |
+| P7 | Pages d'épinglés : 50 au plus, puis coupe en octets qui garde les plus récents (T62). | |
+| P8 | Pages `pins` sans identifiant de demande : une page mal rattachée peut s'afficher un instant ; lignes d'épinglage retirées dès l'envoi d'un saut, même refusé (T67). | |
+| P9 | Textes du cadrage : « Aucun message épinglé. », « Aucun résultat. », « Revenir aux derniers messages », « Tapez au moins deux caractères. ». | |
+
+Recherche :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| C1 | Barre dans l'en-tête du chat, résultats à la place des membres, « Ce canal » par défaut ; résultats gardés au changement de canal (cadrage, T69). | |
+| C2 | « Tout le serveur » = le serveur ouvert seulement (cadrage). | |
+| C3 | Correspondance par début de mot, tous les mots, mots d'un caractère ignorés, 100 caractères (cadrage). | |
+| C4 | Pliage : minuscules, accents retirés, table à la main (œ, æ, ß…), pas de NFKD ; « ２０２６ » non plié, signes voyelles indiens retirés (T57, T58). | |
+| C5 | 25 résultats du plus récent au plus ancien, pas de tri par pertinence (cadrage). | |
+| C6 | Extrait décalé avant le premier mot trouvé, mot affiché entier en évidence ; rien en évidence dans un spoiler (cadrage, T58). | |
+| C7 | Résultat devenu illisible : « Ce message n'est plus disponible. » et retiré ; modifié : suit ou disparaît (cadrage). | |
+| C8 | Droits avant « aucun mot utilisable » ; `before` simple borne ; résultat refusé par la règle écarté avec un `warn` ; coupe en octets (T64). | |
+| C9 | Migration `0008` : démarrage retardé de quelques secondes par million de messages, une fois (T64 ; 6,4 s mesuré par T70). | |
+| C10 | Barre vide : rien ; un caractère : « Tapez au moins deux caractères. », rien n'est envoyé (T69). | |
+| C11 | Résultats fermés au changement de serveur ; fermeture qui vide la barre ; relance depuis la première page à la reconnexion ou au changement de droits (T69). | |
+| C12 | Nouveaux messages hors des résultats affichés ; saut refusé dit « Ce message n'est plus disponible. » (T69). | |
+| C13 | Barre de 360 px au plus ; textes « Rechercher », « Résultats », « Recherche… », « Recherche impossible : {raison} » (T69). | |
+| C14 | Limite : un mot fréquent dans des canaux illisibles répond plus lentement (≈ 23 ms au lieu de 2 à 3 ms) (T57, T64). | |
+| C15 | Seule une vraie perte de connexion oublie les demandes en route ; hors ligne, « Réessayer » ne fait rien jusqu'à la reconnexion (T69). | |
+
+Saut à un message :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| J1 | Mise en évidence jusqu'au saut suivant ou au retour, sans animation ; un message qui arrive fil remonté reste non lu (cadrage, T65). | |
+| J2 | « Charger les messages suivants » ; « Revenir aux derniers messages » redemande la page si détaché (T65). | |
+| J3 | Canal quitté détaché rouvert en bas ; envoyer ramène en bas ; `view_refreshed` aussi (T65). | |
+| J4 | Saut hors ligne ignoré sans message ; saut refusé vers un autre canal : on reste, avec l'avis (T65). | |
+| J5 | Message reçu pendant qu'une page rejoint la fin : un clic de plus sur « Charger les messages suivants » (T65). | |
+| J6 | Place du fil tenue par le modèle seul ; mention reçue fil détaché gardée pour « On parle de vous » (T65). | |
+
+Protocole et serveur :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| X1 | Droit de régler la mise en forme : celui de gérer les canaux ; fichier miroir qui n'écrit `formatting` qu'au changement (T59). | |
+| X2 | Page `around` coupée côté le plus long d'abord ; `older` et `newer` (T59). | |
+| X3 | `SearchQuery` : blancs acceptés au bord, pas une requête de blancs seuls (T59). | |
+| X4 | Poids : `emojis` +649 Kio, `unicode-normalization` +134 Kio dans le serveur (T59, T60). | |
 

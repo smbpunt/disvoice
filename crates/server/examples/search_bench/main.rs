@@ -14,13 +14,16 @@
 //!
 //! Options : `--messages N` (1 000 000), `--passes N` (3), `--seconds N`
 //! (30, durée de l'essai simultané), `--reuse` (garde la base 0007 déjà
-//! générée dans `--dir`).
+//! générée dans `--dir`), `--only-checks` (seulement le coût des réactions
+//! et le contrôle contre la règle pure, sans les mesures de temps).
 
+mod check;
 mod child;
 mod clients;
 mod corpus;
 mod direct;
 mod measure;
+mod reactions;
 mod run;
 
 use std::path::PathBuf;
@@ -34,6 +37,7 @@ pub(crate) struct Options {
     pub(crate) passes: usize,
     pub(crate) seconds: u64,
     pub(crate) reuse: bool,
+    pub(crate) only_checks: bool,
 }
 
 fn parse(args: &[String]) -> Result<Options> {
@@ -43,6 +47,7 @@ fn parse(args: &[String]) -> Result<Options> {
         passes: 3,
         seconds: 30,
         reuse: false,
+        only_checks: false,
     };
     let mut args = args.iter();
     while let Some(arg) = args.next() {
@@ -53,6 +58,7 @@ fn parse(args: &[String]) -> Result<Options> {
             "--passes" => options.passes = value()?.parse()?,
             "--seconds" => options.seconds = value()?.parse()?,
             "--reuse" => options.reuse = true,
+            "--only-checks" => options.only_checks = true,
             other => bail!("option inconnue : {other}"),
         }
     }

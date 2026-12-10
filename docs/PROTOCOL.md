@@ -2,7 +2,7 @@
 
 Ce document décrit tout ce qui circule entre un client et un serveur Disvoice. Le code de référence est le crate `crates/protocol` : toute évolution du protocole se fait dans ce crate et dans ce fichier, dans le même changement.
 
-Version du protocole : **5** (`PROTOCOL_VERSION`, V1.5, depuis T59). Un client en version 4 reçoit `unsupported_version` : client et serveur se mettent à jour ensemble. Les messages et types de la version 5 sont décrits dans « V1.5 — prévu (protocole 5) » jusqu'à T70, qui les fondra dans le corps du document ; « Ordre de livraison » dit ce que le serveur sert déjà.
+Version du protocole : **5** (`PROTOCOL_VERSION`, V1.5). Un client en version 4 reçoit `unsupported_version` : client et serveur se mettent à jour ensemble. La version 5 ajoute la mise en forme par canal, les réponses, l'historique autour d'un message, les réactions, les messages épinglés et la recherche (F190 à F224) ; « État d'implémentation » retrace les versions.
 
 ## Transport
 
@@ -37,7 +37,7 @@ Toutes les valeurs sont validées à la désérialisation, côté client comme c
 | `UserId`, `ChannelId`, `CategoryId`, `MessageId` | entier | strictement positif, attribué par le serveur |
 | `RequestId` | entier | 0 à 2³²−1, choisi par le client |
 | `Nickname` | chaîne | 2 à 32 caractères, une ligne, sans espace au début ni à la fin ; unicité sans tenir compte de la casse |
-| `MessageBody` | chaîne | 1 à 2000 caractères (F30), texte brut ; sauts de ligne et tabulations autorisés, autres caractères de contrôle interdits, pas uniquement des blancs |
+| `MessageBody` | chaîne | 1 à 2000 caractères (F30), texte tel qu'écrit, signes de mise en forme compris ; sauts de ligne et tabulations autorisés, autres caractères de contrôle interdits, pas uniquement des blancs. La mise en forme (F190, F191), les liens (F201) et les emojis ne sont pas des champs du protocole : ils se lisent dans le texte, par les fonctions de `crates/text`. Le serveur ne modifie jamais un texte |
 | `ServerName`, `CategoryName`, `ChannelName` | chaîne | 1 à 64 caractères, une ligne, sans espace au début ni à la fin |
 | `ServerPassword` | chaîne | 1 à 128 caractères, une ligne ; transmis en clair dans le TLS |
 | `SessionDescription` | chaîne | SDP, 1 à 49 152 caractères (48 Kio : une piste par autre membre du canal, jusqu'à 50 participants) |
@@ -54,7 +54,7 @@ Toutes les valeurs sont validées à la désérialisation, côté client comme c
 | `ServerAccess` | chaîne | `"public"` ou `"password_protected"` |
 | `ChannelType` | chaîne | `"voice"` ou `"text"` (F11) |
 | `SpeakingState` | chaîne | `"speaking"` ou `"silent"` (F25) |
-| `HistoryState` | chaîne | `"more"` (messages plus anciens disponibles) ou `"complete"` |
+| `HistoryState` | chaîne | `"more"` (il reste des messages de ce côté de la page) ou `"complete"` |
 | `HistoryMode` | chaîne | `"full"` (historique complet) ou `"since_join"` (depuis l'arrivée, par défaut) (F53) |
 | `ChannelAudience` | chaîne | `"everyone"` (par défaut) ou `"admins"` (canal réservé aux admins) (F73) |
 | `ConfigText` | chaîne | configuration TOML, 1 à 32 768 octets, sans caractère de contrôle autre que saut de ligne, retour chariot et tabulation (elle tient dans une trame, échappement JSON compris) |
@@ -71,6 +71,13 @@ Toutes les valeurs sont validées à la désérialisation, côté client comme c
 | `ShareAudio` | chaîne | `"with_audio"` ou `"silent"` (F122) |
 | `ShareStopReason` | chaîne | `"stopped"`, `"left_voice"`, `"not_allowed"` ou `"stopped_by_admin"` (F124) |
 | `VideoBitrate` | entier | débit maximal d'un partage en kbit/s, 1 000 à 20 000, 8 000 par défaut (F125) |
+| `ChannelFormatting` | chaîne | `"enabled"` (par défaut) ou `"disabled"` : mise en forme du chat du canal (F199) |
+| `Emoji` | chaîne | un emoji de la table Unicode de `crates/protocol` (crate `emojis`), dans la forme exacte de la table (forme « pleinement qualifiée », avec U+FE0F quand la table l'a), et rien d'autre : une autre écriture du même emoji rend la trame invalide (F205). La table fait partie de la version 5 : la version de la crate est épinglée exactement (`=0.9.1`), et en changer demande une nouvelle version du protocole. Chaque teinte de peau est un emoji à part. Deux `Emoji` sont le même emoji s'ils sont la même chaîne |
+| `SearchQuery` | chaîne | 1 à 100 caractères, une ligne, pas uniquement des blancs (F221) |
+| `PinState` | chaîne | `"pinned"` ou `"unpinned"` (F219) |
+| `OwnReaction` | chaîne | `"reacted"` ou `"none"` : le demandeur a-t-il mis cet emoji (F206) |
+| `ReactionChange` | chaîne | `"added"` ou `"removed"` |
+| `ReactionCount` | entier | 0 à 2³²−1 : nombre de personnes sous un emoji. 0 ne se voit que dans `reaction_changed` (la pastille disparaît) et dans `reactors.total` |
 
 Types composés :
 
@@ -79,15 +86,22 @@ Types composés :
 - **`BanExpiry`** : `{"kind": "permanent"}` ou `{"kind": "until", "at": <Timestamp>}`.
 - **`DisconnectReason`** : `{"kind": "kicked"}`, `{"kind": "banned", "expiry": <BanExpiry>}`, `{"kind": "session_replaced"}`, `{"kind": "server_shutdown"}`.
 - **`CategoryInfo`** : `{"id", "name", "position"}`.
-- **`ChannelInfo`** : `{"id", "category_id" (null = hors catégorie), "name", "kind": <ChannelKind>, "position", "history": <HistoryMode>, "audience": <ChannelAudience>}`.
+- **`ChannelInfo`** : `{"id", "category_id" (null = hors catégorie), "name", "kind": <ChannelKind>, "position", "history": <HistoryMode>, "audience": <ChannelAudience>, "formatting": <ChannelFormatting>}`. `formatting` vaut pour un canal texte comme pour le chat d'un canal vocal.
 - **`OnlineUser`** : `{"user_id", "nickname", "role"}`.
 - **`VoiceState`** : `{"user_id", "channel_id", "server_mute": <ServerMute>, "self_voice": <SelfVoice>}` (F12, F109, F140).
-- **`UnreadCount`** : `{"channel_id", "count", "mentions", "everyone_mentions"}` (F35). Parmi les non-lus, `mentions` compte ceux qui mentionnent la session par `@pseudo` (F115) et `everyone_mentions` ceux qui portent `@tous` (F116, F152). Un message ne compte jamais dans les deux (`MentionSet`) : le total des mentions est leur somme.
+- **`UnreadCount`** : `{"channel_id", "count", "mentions", "everyone_mentions", "replies"}` (F35). Parmi les non-lus, `mentions` compte ceux qui mentionnent la session par `@pseudo` (F115), `everyone_mentions` ceux qui portent `@tous` (F116, F152) et `replies` ceux qui répondent à un message de la session sans la mentionner (F215). Un message compte dans un seul des trois, dans cet ordre de priorité.
 - **`MentionSet`** : `{"kind": "users", "users": [<UserId>…]}` (0 à 50 utilisateurs, sans doublon, par identifiant croissant) ou `{"kind": "everyone"}` (F112, F114).
-- **`ChatMessage`** : `{"id", "channel_id", "author_id", "author_nickname", "body", "created_at", "edited_at" (null = jamais modifié), "mentions": <MentionSet>}` (F31, F33, F112). `mentions` est calculé par le serveur.
+- **`ChatMessage`** : `{"id", "channel_id", "author_id", "author_nickname", "body", "created_at", "edited_at" (null = jamais modifié), "mentions": <MentionSet>, "reply" (null = pas une réponse, sinon <Reply>), "pin": <PinState>}` (F31, F33, F112, F211, F219). `mentions` et `reply` sont calculés par le serveur. Il ne porte pas les réactions.
+- **`Reply`** (F211 à F213) : `{"state": "available", "message_id", "author_id", "author_nickname", "body": <MessageBody>}` ou `{"state": "unavailable"}`. `body` est le texte entier du message cité : c'est le client qui en tire l'extrait sur une ligne, pour ne jamais couper un spoiler. `unavailable` : le message cité est supprimé, ou le destinataire ne peut pas le lire.
+- **`MessageReaction`** : `{"message_id", "emoji": <Emoji>, "count": <ReactionCount>, "own": <OwnReaction>}`, `count` d'au moins 1. Propre au demandeur : n'existe que dans `history`.
+- **`Reactor`** : `{"user_id", "nickname"}`.
+- **`HistoryAnchor`** (F214) : `{"kind": "latest"}`, `{"kind": "before", "message_id"}`, `{"kind": "after", "message_id"}` ou `{"kind": "around", "message_id"}`.
+- **`SearchScope`** (F220) : `{"kind": "channel", "channel_id"}` ou `{"kind": "server"}`.
 - **`ShareInfo`** : `{"user_id", "channel_id", "source": <ShareSource>, "audio": <ShareAudio>}` (F120).
 - **`ConfigChange`** : `{"action": <ChangeAction>, "summary"}`. `summary` est une phrase en clair d'une ligne, 1 à 512 caractères, par exemple « supprime #général et ses 340 messages » (F88).
 - **`ServerSnapshot`** : `{"name", "access", "default_bitrate", "categories", "channels", "users", "voice_states", "unread", "shares": [<ShareInfo>…], "share_max_bitrate": <VideoBitrate>}`. Catégories triées par position ; canaux triés hors catégorie d'abord, puis par position de catégorie, puis par position. Il ne contient que ce que la session voit : un canal réservé est absent pour un membre, avec ses présences, ses partages et ses non-lus (sauf pour un membre qui y est invité, voir « Modération vocale »).
+
+Constantes : `MAX_REACTION_EMOJIS = 5` (F209), `MAX_PINS_PER_CHANNEL = 50` (F217), `SEARCH_PAGE_SIZE = 25` (F222), `MAX_REACTORS = 50` (F208), `MAX_SEARCH_CHARS = 100` (F221), `MAX_PAGE_BYTES = 48 * 1024` (voir « Taille des pages »).
 
 ## Connexion et authentification
 
@@ -163,8 +177,15 @@ Les droits sont vérifiés côté serveur, à un seul endroit (module `rights` d
 | Partager son écran dans un canal « tout le monde » / « admins » / « personne » | oui / non / non | oui / oui / non |
 | Arrêter son partage / celui d'un autre | oui / non | oui / oui |
 | Mentionner tout le monde (`@tous`) | non (texte ordinaire) | oui |
+| Réagir, retirer sa réaction, voir qui a réagi | oui | oui |
+| Retirer un emoji d'un message pour tous (`clear_reaction`) | non | oui |
+| Répondre à un message | oui | oui |
+| Lire les messages épinglés | oui | oui |
+| Épingler, désépingler | non | oui |
+| Chercher dans ce qu'on peut lire | oui | oui |
+| Régler la mise en forme d'un canal | non | oui |
 
-Une action interdite reçoit `forbidden`. Une requête d'un membre sur un canal réservé reçoit `not_found` : le canal n'existe pas pour lui ; sur le canal réservé où il est invité au vocal, les requêtes de chat qui nomment le canal reçoivent `forbidden`, et celles qui visent un de ses messages par son identifiant `not_found`, comme un identifiant inconnu.
+Une action interdite reçoit `forbidden`. Une requête d'un membre sur un canal réservé reçoit `not_found` : le canal n'existe pas pour lui ; sur le canal réservé où il est invité au vocal, les requêtes de chat qui nomment le canal reçoivent `forbidden`, et celles qui visent un de ses messages par son identifiant `not_found`, comme un identifiant inconnu (sinon la différence lui dirait quels messages existent dans ce chat). Pour `clear_reaction`, `pin_message` et `unpin_message`, le droit de lire le message passe avant le rôle : un membre reçoit `not_found` pour un message qu'il ne lit pas, `forbidden` pour un message qu'il lit.
 
 ## Utilisateurs et serveur
 
@@ -205,6 +226,7 @@ Canaux à plat, rangés dans des catégories ou hors catégorie ; pas de sous-ca
 | `set_channel_history` | `channel_id`, `history` | historique complet ou depuis l'arrivée (F53, F57) |
 | `set_channel_audience` | `channel_id`, `audience` | réserve le canal aux admins ou le rend à tous (F73) ; voir « Canal réservé aux admins » |
 | `set_channel_share` | `channel_id`, `share: SharePolicy` | droit de partager son écran d'un canal vocal (F119) ; canal texte : `invalid_state`. Voir « Partage d'écran » |
+| `set_channel_formatting` | `channel_id`, `formatting: ChannelFormatting` | mise en forme du chat du canal, texte ou vocal (F199). Le réglage ne touche aucun message et ne change rien à ce que le serveur accepte : c'est le client qui affiche le texte brut ou mis en forme (F200) |
 
 Après chaque changement, le serveur envoie à chaque session la disposition complète, sans les canaux qu'elle ne voit pas :
 
@@ -213,6 +235,8 @@ Après chaque changement, le serveur envoie à chaque session la disposition com
 ```
 
 Identifiant inconnu : `not_found`.
+
+Mise en forme (F199) : fichier de configuration, un canal accepte `formatting = "enabled" | "disabled"` (facultatif, `enabled` par défaut ; `config_version` reste à 2). Un changement par le fichier ou par `apply_config` donne `layout_changed`, et un `ConfigChange` `modify` dans le plan. Un canal créé, par le fichier ou par `create_channel`, a la mise en forme activée.
 
 ## Vocal
 
@@ -261,26 +285,49 @@ Précisions :
 
 ## Chat (F30–F35)
 
-Canaux vocaux et texte ont chacun leur chat. Messages en texte brut, 2000 caractères maximum.
+Canaux vocaux et texte ont chacun leur chat. Messages de 2000 caractères au plus, gardés et envoyés tels qu'écrits ; la mise en forme est un affichage du client (F190 à F200).
 
 | Sens | Message | Champs | Rôle |
 | --- | --- | --- | --- |
-| C → S | `send_message` | `channel_id`, `body` | envoie un message |
-| C → S | `edit_message` | `message_id`, `body` | modifie son message (F33) ; message d'un autre : `forbidden` |
-| C → S | `delete_message` | `message_id` | supprime son message, ou n'importe lequel pour un admin (F33, F34) |
-| C → S | `fetch_history` | `channel_id`, `before` (null = plus récents) | demande une page de 50 messages plus anciens que `before` (F32) |
+| C → S | `send_message` | `channel_id`, `body`, `reply_to` (`MessageId` ou `null`, omis = `null`) | envoie un message, en réponse à `reply_to` s'il est donné (F211) |
+| C → S | `edit_message` | `message_id`, `body` | modifie son message (F33) ; message d'un autre : `forbidden`. Une réponse modifiée répond toujours au même message |
+| C → S | `delete_message` | `message_id` | supprime son message, ou n'importe lequel pour un admin (F33, F34) ; ses réactions et son épingle partent avec lui |
+| C → S | `fetch_history` | `channel_id`, `anchor: HistoryAnchor` | demande une page de 50 messages au plus, placée par son ancre (F32, F214, voir « Historique autour d'un message ») |
 | C → S | `mark_read` | `channel_id`, `message_id` | dernier message lu, pour les non-lus (F35) |
 | S → C | `message_created` | `message: ChatMessage` | diffusé à ceux qui peuvent le lire, auteur compris (F35) |
-| S → C | `message_edited` | `message: ChatMessage` | diffusé à ceux qui peuvent le lire ; `edited_at` renseigné |
-| S → C | `message_deleted` | `channel_id`, `message_id` | diffusé à ceux qui pouvaient le lire |
-| S → C | `history` | `channel_id`, `messages`, `state` | au plus 50 messages, du plus récent au plus ancien ; `state` = `more` s'il en reste |
+| S → C | `message_edited` | `message: ChatMessage` | diffusé à ceux qui peuvent le lire ; `edited_at` renseigné ; ne porte pas les réactions (le client garde celles qu'il connaît) |
+| S → C | `message_deleted` | `channel_id`, `message_id` | diffusé à ceux qui pouvaient le lire ; vaut aussi pour ses réactions et son épingle |
+| S → C | `history` | `channel_id`, `messages`, `older: HistoryState`, `newer: HistoryState`, `reactions: [<MessageReaction>…]` | au plus 50 messages (voir « Taille des pages »), du plus récent au plus ancien ; `older` et `newer` disent s'il en reste de chaque côté ; `reactions` porte celles des messages de la page, et pour un message, les emojis sont rangés par la plus ancienne réaction encore présente |
 
-Les identifiants de message croissent avec le temps : un client remonte l'historique en passant comme `before` l'identifiant du plus ancien message reçu. Les non-lus de chaque canal sont dans `welcome` (`unread`) ; ensuite le client les tient à jour avec `message_created` et `mark_read`.
+Les identifiants de message croissent avec le temps : un client remonte l'historique par `before` avec le plus ancien message reçu, et redescend par `after` avec le plus récent. Les non-lus de chaque canal sont dans `welcome` (`unread`) ; ensuite le client les tient à jour avec `message_created` et `mark_read`.
 
-### Mentions (F112, F114–F116)
+### Taille des pages
 
-`send_message` et `edit_message` restent du texte brut : le serveur résout les mentions et les envoie dans `ChatMessage.mentions`.
+`history`, `pins` et `search_results` portent des messages entiers. Une page s'arrête avant que sa trame, une fois en JSON, dépasse `MAX_PAGE_BYTES` (48 Kio) ; elle contient toujours au moins un message, et son état dit qu'il en reste (`more`). Les textes cités et les réactions de la page comptent dans ce budget. Pour l'ancre `around`, la page contient toujours le message visé : le serveur retire d'abord les messages les plus éloignés de lui, le côté le plus long d'abord, le côté récent à égalité. Un message avec le texte qu'il cite tient toujours dans une trame de 64 Kio. Une page coupée garde les messages les plus proches de la borne : les plus récents pour `latest` et `before` (et pour `pins` et `search_results`), ceux qui suivent immédiatement l'ancre pour `after`. (En version 4, une page de 50 longs messages pouvait dépasser 64 Kio : limite relevée par le calcul en préparant la V1.5, pas par un essai.)
 
+### Historique autour d'un message (F214, F32)
+
+| Ancre | Page rendue |
+| --- | --- |
+| `latest` | les messages les plus récents |
+| `before` | ceux qui précèdent immédiatement ce message |
+| `after` | ceux qui suivent immédiatement ce message (pas les plus récents du canal) |
+| `around` | ce message, les 25 d'avant et les 24 d'après au plus |
+
+`around` sur un message inconnu, supprimé, d'un autre canal ou sous le plancher : `not_found`. `before` et `after` ne sont que des bornes : l'identifiant n'a pas besoin d'exister encore (un message supprimé entre deux pages ne bloque pas la suite), seul le canal est vérifié. Pour `before X`, `newer` dit s'il reste un message lisible après le plus récent de la page (ou dans le canal si la page est vide) ; `after` suit la même règle en sens inverse. Le plancher de F54 borne `older`.
+
+### Réponses (F211 à F215)
+
+- Le message visé par `reply_to` doit être dans le même canal et lisible par l'auteur de la réponse : sinon `not_found` (autre canal, supprimé, inconnu, sous son plancher). Répondre à son propre message est permis.
+- `ChatMessage.reply` est calculé par le serveur à chaque envoi du message (`message_created`, `message_edited`, `history`, `pins`, `search_results`), **pour chaque destinataire** : `unavailable` si le message cité est supprimé, ou s'il est sous le plancher du destinataire dans un canal en `since_join` (F55). Le serveur choisit donc entre deux variantes du même message ; la règle est une fonction pure de `rights`.
+- Rien n'est envoyé aux clients quand un message cité est modifié ou supprimé, au-delà de `message_edited` et `message_deleted` : le client met à jour lui-même les réponses qu'il a chargées.
+- **Prévenir** : une réponse à un message d'un autre utilisateur compte pour lui dans `unread.replies` (hors ligne compris), s'il peut lire la réponse d'après `rights` (comme une mention, F116) et tant que le message cité existe : une fois le message cité supprimé, la réponse ne compte plus, dans `welcome` comme dans `view_refreshed`, et le client, qui la reçoit `unavailable`, ne la surligne plus. Elle ne compte pas non plus si elle le mentionne déjà (`mentions`, `everyone_mentions`). Jamais pour sa propre réponse. `mark_read` le fait baisser comme les autres compteurs. La case « Me prévenir… » (F216) est un réglage du client : le serveur compte toujours.
+
+### Mentions (F112, F114–F116, F198)
+
+`send_message` et `edit_message` portent du texte : le serveur résout les mentions et les envoie dans `ChatMessage.mentions`.
+
+- La résolution saute les plages de code du texte (`text::code_ranges` : code en ligne et blocs de code), à l'envoi comme à la modification, quel que soit le réglage `formatting` du canal (F198). Le client applique la même fonction pour la mise en évidence.
 - Un `@` en début de message ou après un blanc, suivi d'un pseudo connu du serveur (connecté ou non), mentionne cet utilisateur. La comparaison ignore la casse et retient le plus long pseudo qui correspond (un pseudo peut contenir des espaces) ; le pseudo doit être suivi de la fin du texte ou d'un caractère qui n'est ni une lettre ni un chiffre (`@alice,` mentionne alice, `@alicex` personne).
 - Seuls les utilisateurs qui peuvent lire le message sont retenus, d'après `rights` (canal réservé, plancher d'historique). L'auteur n'est jamais retenu. Au-delà de 50 utilisateurs, les pseudos suivants restent du texte.
 - `@tous` donne `{"kind": "everyone"}` si l'auteur est admin. Pour un membre, il ne mentionne personne. `@tous` passe avant un utilisateur dont le pseudo serait « tous » (mais pas avant un pseudo plus long, « tous les jours »).
@@ -291,9 +338,9 @@ Les identifiants de message croissent avec le temps : un client remonte l'histor
 
 Chaque utilisateur a un plancher : le dernier message qui existait à sa création. Dans un canal en `since_join` :
 
-- `fetch_history` ne rend que les messages au-dessus du plancher ; `state` vaut `complete` quand il est atteint ;
-- `message_edited` et `message_deleted` d'un message sous le plancher ne lui sont pas envoyés ;
-- `mark_read`, `edit_message` et `delete_message` sur un tel message répondent `not_found` (admin compris).
+- `fetch_history` ne rend que les messages au-dessus du plancher ; `older` vaut `complete` quand il est atteint ; `fetch_pins` et `search_messages` non plus ne rendent rien sous le plancher ;
+- `message_edited`, `message_deleted`, `reaction_changed`, `reaction_cleared`, `message_pinned` et `message_unpinned` d'un message sous le plancher ne lui sont pas envoyés, et un message sous le plancher lui est cité `unavailable` ;
+- `mark_read`, `edit_message`, `delete_message`, `fetch_history` (`around`), `send_message` (`reply_to`) et les requêtes de réactions et d'épingles sur un tel message répondent `not_found` (admin compris).
 
 Dans tous les canaux, quel que soit le réglage, les messages sous le plancher ne comptent pas dans `unread`. Le plancher se mesure par identifiant de message, pas par date : les identifiants croissent toujours, une horloge peut reculer.
 
@@ -302,8 +349,8 @@ Dans tous les canaux, quel que soit le réglage, les messages sous le plancher n
 Pour un membre, un canal en `audience: "admins"` n'existe pas :
 
 - il est absent de `welcome`, `layout_changed` et `view_refreshed` (canaux, `voice_states`, `unread`), tout comme une catégorie qui ne contient que des canaux réservés (une catégorie vide reste visible) ;
-- aucun événement de ce canal ne lui est envoyé : `message_created`, `message_edited`, `message_deleted`, `voice_joined`, `voice_left`, `self_voice_changed`, `speaking_changed`, `share_started`, `share_stopped` (sauf son propre départ quand il perd l'accès, voir ci-dessous) ;
-- `fetch_history`, `send_message`, `edit_message`, `delete_message`, `mark_read` et `join_voice` y répondent `not_found`.
+- aucun événement de ce canal ne lui est envoyé : `message_created`, `message_edited`, `message_deleted`, `reaction_changed`, `reaction_cleared`, `message_pinned`, `message_unpinned`, `voice_joined`, `voice_left`, `self_voice_changed`, `speaking_changed`, `share_started`, `share_stopped` (sauf son propre départ quand il perd l'accès, voir ci-dessous) ;
+- `fetch_history`, `send_message`, `edit_message`, `delete_message`, `mark_read`, `fetch_pins`, `search_messages` (portée `channel`), les requêtes de réactions et d'épingles et `join_voice` y répondent `not_found` ; la recherche « tout le serveur » ne le parcourt pas.
 
 Un membre déplacé par un admin dans un canal réservé y est invité pour le vocal seulement : voir « Modération vocale ».
 
@@ -313,6 +360,62 @@ Changements à chaud :
 - **Canal rendu à tous** : `layout_changed`, puis `view_refreshed` aux membres, qui gagnent le canal avec ses non-lus et ses présences.
 - **Promotion** (`set_role`, jeton admin) : `role_changed` diffusé, puis `view_refreshed` à la cible.
 - **Rétrogradation** : `role_changed` diffusé ; la cible quitte un vocal réservé (`voice_left`, `restricted`, reçu par les admins et par elle), puis reçoit `view_refreshed` sans les canaux réservés.
+
+## Réactions (F206 à F210)
+
+| Sens | Message | Champs | Rôle |
+| --- | --- | --- | --- |
+| C → S | `add_reaction` | `message_id`, `emoji` | ajoute sa réaction ; déjà mise : accepté sans effet |
+| C → S | `remove_reaction` | `message_id`, `emoji` | retire sa réaction ; absente : accepté sans effet |
+| C → S | `clear_reaction` | `message_id`, `emoji` | réservé aux admins : retire cet emoji du message, pour tous (F210) ; absent : accepté sans effet |
+| C → S | `fetch_reactors` | `message_id`, `emoji` | demande qui a réagi (F208) |
+| S → C | `reaction_changed` | `channel_id`, `message_id`, `emoji`, `user_id`, `change: ReactionChange`, `count` | diffusé à ceux qui peuvent lire le message, auteur de la réaction compris ; `count` est le nouveau nombre (0 : la pastille disparaît) |
+| S → C | `reaction_cleared` | `channel_id`, `message_id`, `emoji` | diffusé à ceux qui peuvent lire le message |
+| S → C | `reactors` | `message_id`, `emoji`, `users: [<Reactor>…]`, `total: ReactionCount` | réponse à `fetch_reactors`, juste après son `ack` : les 50 premiers à avoir réagi (0 à 50), et le nombre total ; emoji que le message ne porte pas : liste vide et `total` à 0 |
+
+Règles :
+
+- **Droit** : il faut pouvoir lire le message. Message inconnu, canal réservé pour un membre, message sous le plancher, message du chat du canal réservé où l'on est invité : `not_found`. `clear_reaction` par un membre : `forbidden` pour un message qu'il lit.
+- **Limite** (F209) : `add_reaction` d'un emoji que le message ne porte pas encore, alors qu'il en porte déjà 5 différents : `reaction_limit_reached`. Un emoji déjà porté est toujours accepté. La vérification et l'écriture se font dans la même transaction : de deux sixièmes emojis envoyés en même temps, un seul passe. Un emoji qui n'a plus personne ne compte plus.
+- **Une par personne et par emoji** ; une personne peut mettre plusieurs emojis différents.
+- **Requête sans effet** (réaction déjà mise ou absente, emoji absent pour `clear_reaction`) : `ack`, rien n'est diffusé.
+- **Ordre des pastilles** : au rechargement, par la plus ancienne réaction encore présente. En direct, le client place un emoji nouveau à la fin et ne déplace rien quand quelqu'un se retire : après le retrait du premier à avoir réagi, l'ordre en direct et l'ordre au rechargement peuvent différer (limite connue).
+- **Effets de bord** : aucune réaction n'est un non-lu, une mention ou une modification du message (`edited_at` ne bouge pas). `message_deleted` vaut pour les réactions du message : rien d'autre n'est envoyé.
+- **Message modifié** : `message_edited` ne porte pas les réactions ; le client garde celles qu'il connaît.
+
+## Messages épinglés (F217 à F219)
+
+| Sens | Message | Champs | Rôle |
+| --- | --- | --- | --- |
+| C → S | `pin_message` | `message_id` | réservé aux admins ; déjà épinglé : accepté sans effet (même quand le canal en a 50) |
+| C → S | `unpin_message` | `message_id` | réservé aux admins ; pas épinglé : accepté sans effet |
+| C → S | `fetch_pins` | `channel_id`, `before` (`null` = plus récents) | demande une page de 50 messages épinglés du canal au plus (voir « Taille des pages ») |
+| S → C | `message_pinned` | `channel_id`, `message_id` | diffusé à ceux qui peuvent lire le message |
+| S → C | `message_unpinned` | `channel_id`, `message_id` | diffusé à ceux qui peuvent lire le message |
+| S → C | `pins` | `channel_id`, `messages`, `state: HistoryState` | réponse à `fetch_pins`, juste après son `ack` : messages épinglés lisibles par le demandeur, du plus récent au plus ancien (par identifiant de message) |
+
+Règles :
+
+- **Droit** : `pin_message` et `unpin_message` par un membre : `forbidden` pour un message qu'il lit. Message inconnu ou illisible (sous le plancher, canal réservé, chat du canal réservé où l'on est invité) : `not_found`, comme pour les réactions. `fetch_pins` suit les règles de `fetch_history` : canal inconnu ou réservé pour un membre, `not_found` ; l'invité reçoit `forbidden`, car il connaît déjà le canal.
+- **Limite** (F217) : 50 épinglés par canal, tous lecteurs confondus (même ceux qu'un lecteur ne voit pas) ; le 51ᵉ : `pin_limit_reached`, vérifié dans la transaction qui écrit.
+- **Requête sans effet** : `ack`, rien n'est diffusé.
+- `before` n'est qu'une borne. Le serveur ne dit pas quel admin a épinglé, ni quand. `message_deleted` vaut pour l'épingle.
+- La ligne « Un message a été épinglé. » (F219) est affichée par le client à la réception de `message_pinned` : elle n'est pas un message du canal.
+
+## Recherche (F220 à F224)
+
+| Sens | Message | Champs | Rôle |
+| --- | --- | --- | --- |
+| C → S | `search_messages` | `scope: <SearchScope>`, `query: SearchQuery`, `before` (`null` = plus récents) | cherche dans un canal ou dans tout ce que la session peut lire sur ce serveur |
+| S → C | `search_results` | `messages`, `state: HistoryState` | réponse, juste après l'`ack` : au plus 25 messages, du plus récent au plus ancien ; `more` s'il en reste |
+
+Règles :
+
+- **Correspondance** (F221) : celle de `text::matches`. La requête et le texte sont pliés (minuscules, sans accents) et découpés en mots (suites de lettres et de chiffres) ; un message correspond si chaque mot de la requête est le début d'un de ses mots. Les mots d'un seul caractère de la requête sont ignorés ; une requête sans mot d'au moins deux caractères rend une page vide, `complete`. Emojis, ponctuation et signes de mise en forme ne sont pas des mots.
+- **Droits** (F223) : ils passent avant tout le reste, requête vide comprise. `scope` `channel` suit `fetch_history` (`not_found` pour un canal inconnu ou réservé, `forbidden` pour l'invité). `scope` `server` ne parcourt que les canaux que la session voit, sans celui où elle n'est qu'invitée. Dans un canal en `since_join`, seuls les messages au-dessus du plancher. Le filtre est dans la requête, avant la limite de 25.
+- **Index** : table FTS5 `message_words` des mots pliés (`text::index_text`), tenue à jour dans la transaction qui crée ou modifie un message, et retirée par un trigger à la suppression du message ou de son canal. Un message supprimé n'est plus rendu ; un message modifié correspond par son nouveau texte. Chaque résultat est revérifié par la règle pure avant l'envoi.
+- **Suite** : `before` prend l'identifiant du plus ancien message reçu ; il n'est qu'une borne et n'a pas besoin d'exister. Rien n'est gardé côté serveur entre deux pages : les droits sont relus à chaque page.
+- La recherche ne diffuse rien et ne marque rien comme lu.
 
 ## Modération vocale (F108–F111)
 
@@ -330,7 +433,7 @@ Règles :
 
 - **Coupure** (F108, F109) : le serveur jette les trames audio de la session `voice` d'un utilisateur coupé avant de les relayer, et refuse son `set_speaking` (`invalid_state`) ; coupé pendant qu'il est en vocal, il est annoncé silencieux (`speaking_changed`, `silent`). Chaque coupure est numérotée dans l'ordre de son écriture en base, et le relais ignore un ordre plus ancien que le dernier appliqué : deux admins qui agissent en même temps laissent base et relais dans le même état, et `server_mute_changed` n'annonce que l'ordre appliqué. La coupure est conservée par clé publique, hors du fichier de configuration : ni une reconnexion ni un redémarrage du serveur ne la lèvent. `voice_joined` et `VoiceState` portent `server_mute`. Le son d'un partage n'est pas concerné : un admin arrête le partage à part.
 - **Déplacement** (F110) : `voice_moved` à la cible, puis `voice_left` (`moved`) et `voice_joined` (`moved`, état micro/casque gardé) diffusés comme pour un départ et une arrivée, à ceux qui voient chaque canal. Un partage en cours de la cible s'arrête (`left_voice`).
-- **Invité d'un canal réservé** (F110) : un membre déplacé dans un canal en `audience: "admins"` y est invité seulement si le déplacement réussit : il reçoit `voice_moved`, les présences du déplacement (son `voice_joined` dans ce canal compris), puis `view_refreshed` avec ce canal, ses présences et ses partages (sans ses non-lus). Un déplacement refusé ne lui montre rien du canal. Tant qu'il y est, il reçoit ses `voice_joined`, `voice_left`, `self_voice_changed`, `speaking_changed`, `share_started` et `share_stopped` ; `send_message`, `fetch_history` et `mark_read` dans ce canal lui répondent `forbidden`, et aucun message de son chat ne lui est envoyé. En le quittant (départ, déplacement, sortie, déconnexion), il reçoit `layout_changed` sans le canal, comme un membre dont le canal devient réservé. `join_voice` vers ce canal lui répond toujours `not_found`.
+- **Invité d'un canal réservé** (F110) : un membre déplacé dans un canal en `audience: "admins"` y est invité seulement si le déplacement réussit : il reçoit `voice_moved`, les présences du déplacement (son `voice_joined` dans ce canal compris), puis `view_refreshed` avec ce canal, ses présences et ses partages (sans ses non-lus). Un déplacement refusé ne lui montre rien du canal. Tant qu'il y est, il reçoit ses `voice_joined`, `voice_left`, `self_voice_changed`, `speaking_changed`, `share_started` et `share_stopped` ; `send_message`, `fetch_history`, `mark_read`, `fetch_pins` et `search_messages` (portée `channel`) dans ce canal lui répondent `forbidden` ; les requêtes de réactions et d'épingles qui visent un message de ce chat par son identifiant lui répondent `not_found`, comme un identifiant inconnu ; aucun message de son chat ni aucun de ses événements de réaction ou d'épingle ne lui est envoyé, et la recherche « tout le serveur » ne le parcourt pas. En le quittant (départ, déplacement, sortie, déconnexion), il reçoit `layout_changed` sans le canal, comme un membre dont le canal devient réservé. `join_voice` vers ce canal lui répond toujours `not_found`.
 - **Sortie** (F111) : la cible et ceux qui voient le canal reçoivent `voice_left` (`removed`). Aucun message de plus.
 
 ## Partage d'écran (F117–F125)
@@ -425,7 +528,7 @@ Règles :
 - **Absent = supprimé** (F83) : un canal ou une catégorie absent du TOML est supprimé ; un canal supprimé perd son historique. Un élément sans `id` est créé. Garder l'`id` et changer le nom renomme sans perte.
 - **Sauvegarde** (F84) : avant une application qui supprime un canal ou une catégorie, le serveur copie la base (`VACUUM INTO`) dans `backups/` de son dossier de données, sous un nom horodaté, garde les 10 copies les plus récentes et l'indique dans ses logs.
 - **Tout ou rien** : l'application se fait dans une seule transaction ; un échec n'écrit rien.
-- **Effets** : les sessions reçoivent les événements habituels, filtrés comme d'ordinaire : `server_renamed`, `default_bitrate_changed`, `share_bitrate_changed`, `layout_changed` (et `voice_left` pour un canal vocal supprimé ou devenu réservé, `deleted` ou `restricted`, `view_refreshed` pour un canal rendu à tous, `share_stopped` pour un partage que le nouveau droit ne permet plus), `role_changed` puis `view_refreshed` pour une clé entrée dans les admins ou sortie, `voice_left` (`banned`) puis `disconnected` (`banned`) pour une identité bannie connectée. Le maximum d'utilisateurs s'applique aux connexions suivantes, sans déconnecter personne.
+- **Effets** : les sessions reçoivent les événements habituels, filtrés comme d'ordinaire : `server_renamed`, `default_bitrate_changed`, `share_bitrate_changed`, `layout_changed` (mise en forme comprise ; et `voice_left` pour un canal vocal supprimé ou devenu réservé, `deleted` ou `restricted`, `view_refreshed` pour un canal rendu à tous, `share_stopped` pour un partage que le nouveau droit ne permet plus), `role_changed` puis `view_refreshed` pour une clé entrée dans les admins ou sortie, `voice_left` (`banned`) puis `disconnected` (`banned`) pour une identité bannie connectée. Le maximum d'utilisateurs s'applique aux connexions suivantes, sans déconnecter personne.
 
 ## Erreurs
 
@@ -449,8 +552,8 @@ Règles :
 | `server_full` | | nombre maximum d'utilisateurs atteint |
 | `too_many_attempts` | `retry_after_secs` | trop d'échecs depuis cette IP |
 | `handshake_timeout` | | pas de réponse au défi dans les 10 s |
-| `forbidden` | | action réservée aux admins, droit de partager du canal refusé, se modérer soi-même, requête qui nomme le canal réservé où l'on est invité |
-| `not_found` | | canal, catégorie, message ou utilisateur inconnu, canal réservé pour un membre, message antérieur à l'arrivée en « depuis l'arrivée » |
+| `forbidden` | | action refusée par les droits, sur une cible que l'appelant voit : action réservée aux admins tentée par un membre (canaux et catégories, dont `set_channel_formatting` ; `set_server_name`, `set_server_password` ; configuration ; `set_role` ; `kick`, `ban`, `unban` ; supprimer le message d'un autre ; couper, déplacer ou sortir un autre du vocal ; arrêter le partage d'un autre ; `clear_reaction`, `pin_message`, `unpin_message` sur un message qu'il lit) ; modifier le message d'un autre, admin compris ; se couper, se déplacer ou se sortir soi-même du vocal ; partage d'écran refusé par le réglage du canal ; requête qui nomme le chat du canal réservé où l'on est invité. Une cible invisible répond `not_found` |
+| `not_found` | | canal, catégorie, message ou utilisateur inconnu, canal réservé pour un membre, message antérieur à l'arrivée en « depuis l'arrivée » ; message visé par une réponse, une réaction, une épingle ou un saut (`around`) quand il est inconnu ou illisible |
 | `invalid_state` | | action impossible dans l'état courant |
 | `invalid_admin_token` | | jeton faux ou déjà utilisé (F42) |
 | `invalid_config` | `line` (null si inconnue), `message` | TOML refusé, avec la raison en clair |
@@ -458,15 +561,17 @@ Règles :
 | `deletions_not_allowed` | | le plan supprime quelque chose et `deletions` vaut `refuse` |
 | `config_too_large` | | la configuration courante dépasse la taille de `ConfigText`, même sans commentaires |
 | `share_limit_reached` | | le canal porte déjà 3 partages d'écran (F118) |
+| `reaction_limit_reached` | | le message porte déjà 5 emojis différents (F209) |
+| `pin_limit_reached` | | le canal porte déjà 50 messages épinglés (F217) |
 | `internal` | | erreur interne du serveur (détails dans ses logs) |
 
 Pendant l'authentification, toute erreur est suivie de la fermeture de la connexion. Après, une erreur ne ferme pas la session.
 
 ## État d'implémentation
 
-Le protocole ci-dessus (version 4, V1.3) est implémenté par le serveur : connexion, authentification et jeton admin, catégories et canaux, débit, historique, accès et droit de partager par canal, chat, non-lus et mentions, modération, débannissement et administration, modération vocale (coupure, déplacement, sortie, invité d'un canal réservé), état micro/casque de chacun, raisons des arrivées et départs du vocal, mentions `@pseudo` et `@tous` comptées à part, configuration en TOML, vocal (présence, relais WebRTC, renégociation, `speaking_changed`), partages d'écran (annonce, arrêts, spectateurs, limites, relais de la session `screen` et plafond de débit), cadence par session. `client-core` implémente tout, dont la session `screen` et la chaîne de partage (T27), et l'interface s'en sert (T31). En V1.3, `client-core` garde `self_voice` et les deux compteurs de mentions dans l'état connu (T34) ; il envoie l'état micro/casque choisi dans chaque `join_voice`, reconnexion comprise, et `set_self_voice` à chaque bascule en vocal, jusqu'à ce que l'état annoncé par le serveur soit celui choisi ; l'interface le montre par des icônes à côté de chaque participant (T38). `VoiceSession::join` (ligne de commande, test de charge) envoie toujours `"open"`. Le MCP et le bot passent par `client-core` et n'ajoutent aucun message.
+Le protocole ci-dessus (version 5, V1.5) est implémenté par le serveur : connexion, authentification et jeton admin, catégories et canaux, débit, historique (ancré, pages bornées en octets), accès, droit de partager et mise en forme par canal, chat, réponses, réactions, messages épinglés, recherche (index FTS5, migration `0008`), non-lus, mentions (hors du code) et réponses comptées à part, modération, débannissement et administration, modération vocale (coupure, déplacement, sortie, invité d'un canal réservé), état micro/casque de chacun, raisons des arrivées et départs du vocal, mentions `@pseudo` et `@tous` comptées à part, configuration en TOML, vocal (présence, relais WebRTC, renégociation, `speaking_changed`), partages d'écran (annonce, arrêts, spectateurs, limites, relais de la session `screen` et plafond de débit), cadence par session. `client-core` implémente tout, dont la session `screen` et la chaîne de partage (T27), et l'interface s'en sert (T31). En V1.3, `client-core` garde `self_voice` et les deux compteurs de mentions dans l'état connu (T34) ; il envoie l'état micro/casque choisi dans chaque `join_voice`, reconnexion comprise, et `set_self_voice` à chaque bascule en vocal, jusqu'à ce que l'état annoncé par le serveur soit celui choisi ; l'interface le montre par des icônes à côté de chaque participant (T38). `VoiceSession::join` (ligne de commande, test de charge) envoie toujours `"open"`. En V1.5, `client-core` envoie toutes les requêtes du protocole 5 et suit tous ses messages (T65 à T69) ; il n'a qu'une recherche en route à la fois, tous serveurs confondus, et tient ses demandes d'épinglés en file par connexion, parce que `search_results` et `pins` ne disent pas à quelle demande ils répondent. Le MCP, le bot et la ligne de commande passent par `client-core`, n'ajoutent aucun message, ne demandent que les ancres `latest` et `before`, envoient `reply_to` à `null` et n'envoient ni réaction, ni épingle, ni recherche.
 
-Chaque requête, chaque message du serveur et chaque code d'erreur a un test d'intégration contre un vrai serveur (`crates/server/tests`, `crates/client-core`), avec trois exceptions : le serveur n'envoie jamais `ice_candidate` (il est ICE-lite et annonce son candidat dans le SDP), il n'envoie jamais `sdp_offer` dans la session `screen` (c'est toujours le client qui offre), et `internal` ne se produit que sur une panne de la base. La table message → test est dans les recettes V1.1 et V1.2 de [RECETTE.md](RECETTE.md), et sera dans celle de la V1.3 (T42).
+Chaque requête, chaque message du serveur et chaque code d'erreur a un test d'intégration contre un vrai serveur (`crates/server/tests`, `crates/client-core`), avec trois exceptions : le serveur n'envoie jamais `ice_candidate` (il est ICE-lite et annonce son candidat dans le SDP), il n'envoie jamais `sdp_offer` dans la session `screen` (c'est toujours le client qui offre), et `internal` ne se produit que sur une panne de la base. La table message → test est dans les recettes V1.1, V1.2, V1.3 et V1.5 de [RECETTE.md](RECETTE.md) (la V1.4 ne change pas le protocole).
 
 Historique des versions :
 
@@ -486,6 +591,7 @@ Historique des versions :
 - **V1.5, T67** : `client-core` envoie `pin_message`, `unpin_message` et `fetch_pins`, et suit `message_pinned`, `message_unpinned`, `pins` et `ChatMessage.pin` ; le bot, le MCP et la ligne de commande ignorent toujours les épinglés.
 - **V1.5, T68** : `client-core` envoie `send_message.reply_to`, suit `ChatMessage.reply` (la ligne du message cité suit `message_edited` et `message_deleted` du message cité pour les messages chargés ; au rechargement, la variante envoyée par le serveur fait foi) et `UnreadCount.replies` ; le bot, le MCP et la ligne de commande envoient toujours `reply_to` à `null`.
 - **V1.5, T69** : `client-core` envoie `search_messages` (une seule à la fois, `search_results` ne portant pas de numéro de demande) et suit `search_results` ; le bot, le MCP et la ligne de commande n'envoient toujours pas de recherche.
+- **V1.5, T70** : la section « V1.5 — prévu (protocole 5) » est fondue dans le corps du document, sans changement de sens ; ses limites connues sont dans « Limites connues (V1.5) ».
 
 Limites connues de la V1 :
 
@@ -526,158 +632,11 @@ Points tranchés par le prototype de relais (T19, voir « V1.2 — mesures des p
 - Mode de str0m pour la vidéo : par trames, comme l'audio.
 - Tampon de renvoi vidéo : 1 000 paquets par piste (valeur par défaut de str0m).
 
-## V1.5 — prévu (protocole 5)
-
-Cette section décrit la version **5**, pour F190 à F224. Depuis T59, `PROTOCOL_VERSION` vaut 5 et tous ses types et messages sont dans `crates/protocol` ; ce que le serveur sert déjà est dit dans « Ordre de livraison ». Un client en version 4 reçoit `unsupported_version` : client et serveur se mettent à jour ensemble. T70 fondra cette section dans le corps du document.
-
-Ce qui ne change pas : `MessageBody` reste le texte tel qu'écrit, 1 à 2 000 caractères. La mise en forme (F190, F191), les liens (F201) et les emojis d'un message ne sont pas des champs du protocole : ils se lisent dans le texte, par les fonctions de `crates/text`. Le serveur ne modifie jamais un texte.
-
-### Types ajoutés ou modifiés
-
-| Type | JSON | Règle |
-| --- | --- | --- |
-| `ChannelFormatting` | chaîne | `"enabled"` (par défaut) ou `"disabled"` : mise en forme du chat du canal (F199) |
-| `Emoji` | chaîne | un emoji de la table Unicode de `crates/protocol` (crate `emojis`), dans la forme exacte de la table (forme « pleinement qualifiée », avec U+FE0F quand la table l'a), et rien d'autre : une autre écriture du même emoji rend la trame invalide (F205). La table fait partie de la version 5 : la version de la crate est épinglée exactement, et en changer demande une nouvelle version du protocole. Chaque teinte de peau est un emoji à part. Deux `Emoji` sont le même emoji s'ils sont la même chaîne |
-| `SearchQuery` | chaîne | 1 à 100 caractères, une ligne, pas uniquement des blancs (F221) |
-| `PinState` | chaîne | `"pinned"` ou `"unpinned"` (F219) |
-| `OwnReaction` | chaîne | `"reacted"` ou `"none"` : le demandeur a-t-il mis cet emoji (F206) |
-| `ReactionChange` | chaîne | `"added"` ou `"removed"` |
-| `ReactionCount` | entier | 0 à 2³²−1 : nombre de personnes sous un emoji. 0 ne se voit que dans `reaction_changed` (la pastille disparaît) et dans `reactors.total` |
-
-Types composés :
-
-- **`ChannelInfo`** gagne `"formatting": <ChannelFormatting>`, pour un canal texte comme pour un canal vocal.
-- **`Reply`** (F211 à F213) : `{"state": "available", "message_id", "author_id", "author_nickname", "body": <MessageBody>}` ou `{"state": "unavailable"}`. `body` est le texte entier du message cité : c'est le client qui en tire l'extrait sur une ligne, pour ne jamais couper un spoiler. `unavailable` : le message cité est supprimé, ou le destinataire ne peut pas le lire.
-- **`ChatMessage`** gagne `"reply"` (`null` = pas une réponse, sinon `<Reply>`) et `"pin": <PinState>`. Il ne porte pas les réactions.
-- **`MessageReaction`** : `{"message_id", "emoji": <Emoji>, "count": <ReactionCount>, "own": <OwnReaction>}`, `count` d'au moins 1. Propre au demandeur : n'existe que dans `history`.
-- **`HistoryState`** ne change pas de valeurs (`more`, `complete`) mais sert maintenant des deux côtés : « il reste des messages de ce côté » ou non.
-- **`Reactor`** : `{"user_id", "nickname"}`.
-- **`UnreadCount`** gagne `"replies"` : parmi les non-lus, ceux qui répondent à un message de la session sans la mentionner (F215). Un message compte dans un seul de `mentions`, `everyone_mentions` et `replies`, dans cet ordre de priorité.
-- **`HistoryAnchor`** (F214) : `{"kind": "latest"}`, `{"kind": "before", "message_id"}`, `{"kind": "after", "message_id"}` ou `{"kind": "around", "message_id"}`.
-- **`SearchScope`** (F220) : `{"kind": "channel", "channel_id"}` ou `{"kind": "server"}`.
-
-Constantes : `MAX_REACTION_EMOJIS = 5` (F209), `MAX_PINS_PER_CHANNEL = 50` (F217), `SEARCH_PAGE_SIZE = 25` (F222), `MAX_REACTORS = 50` (F208), `MAX_SEARCH_CHARS = 100`, `MAX_PAGE_BYTES = 48 * 1024`.
-
-### Taille des pages
-
-`history`, `pins` et `search_results` portent des messages entiers. Une page s'arrête avant que sa trame, une fois en JSON, dépasse `MAX_PAGE_BYTES` ; elle contient toujours au moins un message, et son état dit qu'il en reste (`more`). Pour l'ancre `around`, la page contient toujours le message visé : le serveur retire d'abord les messages les plus éloignés de lui, un côté puis l'autre. Un message avec le texte qu'il cite tient toujours dans une trame de 64 Kio. Le client demande la suite vers le haut par `before` avec le plus ancien message reçu, vers le bas par `after` avec le plus récent. Une page coupée garde les messages les plus proches de la borne : les plus récents pour `latest` et `before`, ceux qui suivent immédiatement l'ancre pour `after`. (En version 4, une page de 50 longs messages peut dépasser 64 Kio : limite relevée par le calcul en préparant la V1.5, pas par un essai.)
-
-### Mise en forme d'un canal (F199, F200)
-
-| Message (C → S) | Champs | Effet |
-| --- | --- | --- |
-| `set_channel_formatting` | `channel_id`, `formatting: ChannelFormatting` | réservé aux admins (`forbidden`) ; canal inconnu : `not_found`. `layout_changed` à chaque session qui voit le canal |
-
-Le réglage ne touche aucun message et ne change rien à ce que le serveur accepte : c'est le client qui affiche le texte brut ou mis en forme. Fichier de configuration : un canal accepte `formatting = "enabled" | "disabled"` (facultatif, `enabled` par défaut ; `config_version` reste à 2). Un changement par le fichier ou par `apply_config` donne `layout_changed`, et un `ConfigChange` `modify` dans le plan.
-
-### Mentions hors du code (F198)
-
-La résolution des mentions (F112, F114) saute les plages de code du texte (`text::code_ranges` : code en ligne et blocs de code), à l'envoi comme à la modification, quel que soit le réglage `formatting` du canal. Le client applique la même fonction pour la mise en évidence.
-
-### Réponses (F211 à F215)
-
-`send_message` gagne `reply_to` (`MessageId` ou `null`, omis = `null`). `edit_message` ne change pas : une réponse modifiée répond toujours au même message.
-
-- Le message visé doit être dans le même canal et lisible par l'auteur de la réponse : sinon `not_found` (autre canal, supprimé, sous son plancher). Répondre à son propre message est permis.
-- `ChatMessage.reply` est calculé par le serveur à chaque envoi du message (`message_created`, `message_edited`, `history`, `pins`, `search_results`), **pour chaque destinataire** : `unavailable` si le message cité est supprimé, ou s'il est sous le plancher du destinataire dans un canal en `since_join` (F55). Le hub choisit donc entre deux variantes du même message ; la règle est une fonction pure de `rights`.
-- Rien n'est envoyé aux clients quand un message cité est modifié ou supprimé, au-delà de `message_edited` et `message_deleted` : le client met à jour lui-même les réponses qu'il a chargées.
-- **Prévenir** : une réponse à un message d'un autre utilisateur compte pour lui dans `unread.replies` (hors ligne compris), s'il peut lire la réponse d'après `rights` (comme une mention, F116) et tant que le message cité existe : une fois le message cité supprimé, la réponse ne compte plus, dans `welcome` comme dans `view_refreshed`, et le client, qui la reçoit `unavailable`, ne la surligne plus. Elle ne compte pas non plus si elle le mentionne déjà (`mentions`, `everyone_mentions`). Jamais pour sa propre réponse. Limite connue : le client ne sait pas lesquelles des réponses comptées dans `welcome` visaient un message supprimé ensuite ; sa pastille peut rester trop haute jusqu'à ce qu'il lise le canal ou se reconnecte. `mark_read` le fait baisser comme les autres compteurs. La case « Me prévenir… » (F216) est un réglage du client : le serveur compte toujours.
-
-### Historique autour d'un message (F214, F32)
-
-`fetch_history` remplace `before` par `anchor: <HistoryAnchor>` ; `history` remplace `state` par deux états et gagne les réactions de la page.
-
-| Sens | Message | Champs | Rôle |
-| --- | --- | --- | --- |
-| C → S | `fetch_history` | `channel_id`, `anchor` | `latest` : les plus récents ; `before` : ceux qui précèdent immédiatement ce message ; `after` : ceux qui suivent immédiatement ce message (pas les plus récents du canal) ; `around` : ce message, les 25 d'avant et les 24 d'après au plus |
-| S → C | `history` | `channel_id`, `messages`, `older: HistoryState`, `newer: HistoryState`, `reactions: [<MessageReaction>…]` | au plus 50 messages (voir « Taille des pages »), du plus récent au plus ancien ; `older` et `newer` disent s'il en reste de chaque côté ; `reactions` porte celles des messages de la page ; pour un message, les emojis sont rangés par la plus ancienne réaction encore présente |
-
-`around` sur un message inconnu, supprimé, d'un autre canal ou sous le plancher : `not_found`. `before` et `after` ne sont que des bornes : l'identifiant n'a pas besoin d'exister encore (un message supprimé entre deux pages ne bloque pas la suite), seul le canal est vérifié. Le plancher de F54 borne `older` comme aujourd'hui.
-
-### Réactions (F206 à F210)
-
-| Sens | Message | Champs | Rôle |
-| --- | --- | --- | --- |
-| C → S | `add_reaction` | `message_id`, `emoji` | ajoute sa réaction ; déjà mise : accepté sans effet |
-| C → S | `remove_reaction` | `message_id`, `emoji` | retire sa réaction ; absente : accepté sans effet |
-| C → S | `clear_reaction` | `message_id`, `emoji` | réservé aux admins : retire cet emoji du message, pour tous (F210) ; absent : accepté sans effet |
-| C → S | `fetch_reactors` | `message_id`, `emoji` | demande qui a réagi (F208) |
-| S → C | `reaction_changed` | `channel_id`, `message_id`, `emoji`, `user_id`, `change: ReactionChange`, `count` | diffusé à ceux qui peuvent lire le message, auteur de la réaction compris ; `count` est le nouveau nombre (0 : la pastille disparaît) |
-| S → C | `reaction_cleared` | `channel_id`, `message_id`, `emoji` | diffusé à ceux qui peuvent lire le message |
-| S → C | `reactors` | `message_id`, `emoji`, `users: [<Reactor>…]`, `total: ReactionCount` | réponse à `fetch_reactors`, juste après son `ack` : les 50 premiers à avoir réagi (0 à 50), et le nombre total ; emoji que le message ne porte pas : liste vide et `total` à 0 |
-
-Règles :
-
-- **Droit** : il faut pouvoir lire le message. Message inconnu, canal réservé pour un membre, message sous le plancher, message du chat du canal réservé où l'on est invité : `not_found`. L'invité reçoit lui aussi `not_found`, pas `forbidden` : sinon la différence avec un identifiant inconnu lui dirait quels messages existent dans ce chat. `clear_reaction` par un membre : `forbidden` pour un message qu'il lit.
-- **Limite** (F209) : `add_reaction` d'un emoji que le message ne porte pas encore, alors qu'il en porte déjà 5 différents : `reaction_limit_reached`. Un emoji déjà porté est toujours accepté. La vérification et l'écriture se font dans la même transaction : de deux sixièmes emojis envoyés en même temps, un seul passe. Un emoji qui n'a plus personne ne compte plus.
-- **Une par personne et par emoji** ; une personne peut mettre plusieurs emojis différents.
-- **Ordre des pastilles** : au rechargement, par la plus ancienne réaction encore présente. En direct, le client place un emoji nouveau à la fin et ne déplace rien quand quelqu'un se retire : après le retrait du premier à avoir réagi, l'ordre en direct et l'ordre au rechargement peuvent différer (limite connue).
-- **Effets de bord** : aucune réaction n'est un non-lu, une mention ou une modification du message (`edited_at` ne bouge pas). `message_deleted` vaut pour les réactions du message : rien d'autre n'est envoyé.
-- **Message modifié** : `message_edited` ne porte pas les réactions ; le client garde celles qu'il connaît.
-
-### Messages épinglés (F217 à F219)
-
-| Sens | Message | Champs | Rôle |
-| --- | --- | --- | --- |
-| C → S | `pin_message` | `message_id` | réservé aux admins ; déjà épinglé : accepté sans effet |
-| C → S | `unpin_message` | `message_id` | réservé aux admins ; pas épinglé : accepté sans effet |
-| C → S | `fetch_pins` | `channel_id`, `before` (null = plus récents) | demande une page de 50 messages épinglés du canal au plus (voir « Taille des pages ») |
-| S → C | `message_pinned` | `channel_id`, `message_id` | diffusé à ceux qui peuvent lire le message |
-| S → C | `message_unpinned` | `channel_id`, `message_id` | diffusé à ceux qui peuvent lire le message |
-| S → C | `pins` | `channel_id`, `messages`, `state: HistoryState` | réponse à `fetch_pins`, juste après son `ack` : messages épinglés lisibles par le demandeur, du plus récent au plus ancien (par identifiant de message) |
-
-Règles :
-
-- **Droit** : `pin_message` et `unpin_message` par un membre : `forbidden` pour un message qu'il lit. Message inconnu ou illisible (sous le plancher, canal réservé, chat du canal réservé où l'on est invité) : `not_found`, comme pour les réactions. `fetch_pins` suit les règles de `fetch_history` : l'invité reçoit `forbidden`, car il connaît déjà le canal.
-- **Limite** (F217) : 50 épinglés par canal, tous lecteurs confondus ; le 51ᵉ : `pin_limit_reached`, vérifié dans la transaction qui écrit.
-- Le serveur ne dit pas quel admin a épinglé. `message_deleted` vaut pour l'épingle.
-
-### Recherche (F220 à F224)
-
-| Sens | Message | Champs | Rôle |
-| --- | --- | --- | --- |
-| C → S | `search_messages` | `scope: <SearchScope>`, `query: SearchQuery`, `before` (null = plus récents) | cherche dans un canal ou dans tout ce que la session peut lire |
-| S → C | `search_results` | `messages`, `state: HistoryState` | réponse, juste après l'`ack` : au plus 25 messages, du plus récent au plus ancien ; `more` s'il en reste |
-
-Règles :
-
-- **Correspondance** (F221) : celle de `text::matches`. La requête et le texte sont pliés (minuscules, sans accents) et découpés en mots (suites de lettres et de chiffres) ; un message correspond si chaque mot de la requête est le début d'un de ses mots. Les mots d'un seul caractère de la requête sont ignorés ; une requête sans mot d'au moins deux caractères rend une page vide, `complete`. Emojis, ponctuation et signes de mise en forme ne sont pas des mots.
-- **Droits** (F223) : `scope` `channel` suit `fetch_history` (`not_found` pour un canal réservé, `forbidden` pour l'invité). `scope` `server` ne parcourt que les canaux que la session voit, sans celui où elle n'est qu'invitée. Dans un canal en `since_join`, seuls les messages au-dessus du plancher. Le filtre est dans la requête, avant la limite de 25.
-- **Index** : tenu à jour dans la transaction qui crée, modifie ou supprime un message. Un message supprimé n'est plus rendu ; un message modifié correspond par son nouveau texte.
-- **Suite** : `before` prend l'identifiant du plus ancien message reçu. Rien n'est gardé côté serveur entre deux pages : les droits sont relus à chaque page.
-- La recherche ne diffuse rien et ne marque rien comme lu.
-
-### Erreurs ajoutées
-
-| `code` | Champs | Sens |
-| --- | --- | --- |
-| `reaction_limit_reached` | | le message porte déjà 5 emojis différents (F209) |
-| `pin_limit_reached` | | le canal porte déjà 50 messages épinglés (F217) |
-
-`forbidden` vaut aussi pour `clear_reaction`, `pin_message`, `unpin_message` et `set_channel_formatting` envoyés par un membre. `not_found` vaut aussi pour un message visé par une réponse, une réaction, une épingle ou un saut, quand il est inconnu ou illisible.
-
-### Droits ajoutés
-
-| Action | Membre | Admin |
-| --- | --- | --- |
-| Réagir, retirer sa réaction, voir qui a réagi | oui | oui |
-| Retirer un emoji d'un message (`clear_reaction`) | non | oui |
-| Répondre à un message | oui | oui |
-| Lire les messages épinglés | oui | oui |
-| Épingler, désépingler | non | oui |
-| Chercher dans ce qu'on peut lire | oui | oui |
-| Régler la mise en forme d'un canal | non | oui |
-
-### Limites connues (V1.5)
+## Limites connues (V1.5)
 
 - **Ordre des `reaction_changed`** (T62) : chaque `count` est exact au moment de son écriture, mais deux réactions au même emoji traitées presque en même temps par deux sessions peuvent être diffusées dans l'ordre inverse de leur écriture ; un lecteur peut alors afficher l'avant-dernier nombre jusqu'au rechargement de l'historique ou au changement suivant. Même cas que deux `message_edited` rapprochés.
 - **Message supprimé pendant une diffusion de réaction ou d'épingle** (T62) : un `delete_message` traité entre l'écriture d'une réaction (ou d'une épingle) et sa diffusion peut faire arriver `message_deleted` avant `reaction_changed` (ou `message_pinned`). Seuls des lecteurs du message le reçoivent ; le client ignore un événement sur un message qu'il ne connaît plus.
 - **Message cité supprimé pendant une diffusion** (T60) : un `delete_message` du message cité, traité entre la lecture en base d'une réponse (envoi ou modification) et sa diffusion, peut faire arriver `message_deleted` avant un `message_created` ou un `message_edited` qui porte encore le texte cité (`available`). Seuls des lecteurs qui pouvaient lire le message cité le reçoivent ; le texte disparaît au rechargement (`unavailable`).
-- **Durée de la recherche** (T57, T64) : la recherche tourne sur le fil unique de la base. Un mot très fréquent qui n'existe que dans des canaux que le demandeur ne lit pas est le pire cas : toutes ses correspondances sont lues puis écartées par les droits (environ 24 ms sur un million de messages, contre moins d'une milliseconde pour un mot rare ; mesures de T57, sans le trajet réseau). Ce temps de réponse laisse deviner qu'un mot est très employé dans des canaux illisibles, sans rien dire de leurs messages.
-
-### Ordre de livraison
-
-- **T59** (livré) : version 5, tous les types et messages ci-dessus dans `crates/protocol` ; le serveur livre l'historique ancré, les pages bornées et la mise en forme d'un canal. En attendant la suite, `send_message` avec un `reply_to` non nul et les requêtes de réactions, d'épinglés et de recherche répondent `invalid_state` ; `reply` vaut `null`, `pin` `unpinned`, `replies` 0 et `reactions` est vide. Ces requêtes répondent `invalid_state` avant toute vérification de droits ou d'existence ; `MessageReaction`, `Reactor`, `Reply` disponible et les messages `reaction_changed`, `reaction_cleared`, `reactors`, `message_pinned`, `message_unpinned`, `pins` et `search_results` ne sont jamais envoyés.
-- **T60** (livré) : réponses (`reply_to`, `reply` choisi pour chaque destinataire, `replies`), mentions hors du code. `send_message` avec un `reply_to` non nul ne répond plus `invalid_state`, et `Reply` disponible est envoyé ; le reste de la puce T59 tient toujours.
-- **T62** (livré) : réactions, épinglés. Toutes les requêtes de réactions et d'épinglés sont traitées ; seule `search_messages` répond encore `invalid_state`, et `search_results` n'est jamais envoyé. Une requête sans effet (réaction déjà mise ou absente, emoji absent pour `clear_reaction`, message déjà épinglé ou pas épinglé) reçoit son `ack` sans rien diffuser. Pour `clear_reaction`, `pin_message` et `unpin_message`, le droit de lire le message est vérifié avant le rôle : un membre reçoit `not_found` pour un message qu'il ne lit pas, `forbidden` pour un message qu'il lit. L'invité d'un canal réservé reçoit `not_found` pour toute requête qui vise un message de ce chat par son identifiant, comme pour un identifiant inconnu, pour ne pas lui dire quels messages existent ; seule `fetch_pins`, qui nomme un canal qu'il connaît, lui répond `forbidden`.
-- **T64** (livré) : recherche. `search_messages` est traitée et `search_results` envoyé : plus aucune requête du protocole 5 ne répond `invalid_state`. Les droits passent avant la requête : canal visé inconnu ou réservé pour un membre, `not_found` ; invité du vocal de ce canal, `forbidden`. Ensuite seulement, une recherche sans mot d'au moins deux caractères rend une page vide, `complete`. `before` n'est qu'une borne : l'identifiant n'a pas besoin d'exister. Index : table FTS5 `message_words` des mots pliés (`text::index_text`), écrite dans la transaction de l'envoi et de la modification, retirée par un trigger à la suppression du message ou de son canal ; la migration `0008` indexe les messages existants au démarrage, puis compacte l'index une fois. Chaque résultat est revérifié par `text::matches` avant l'envoi. Comme `history`, les réponses `search_results`, `pins`, `reactors` et `config` arrivent juste après l'`ack` (le texte disait « avant » ; le serveur fait ainsi depuis la V1).
+- **Réponses comptées à la connexion** (T60, T68) : le client ne sait pas lesquelles des réponses comptées dans `welcome` visaient un message supprimé ensuite ; sa pastille peut rester trop haute jusqu'à ce qu'il lise le canal ou se reconnecte.
+- **`pins` et `search_results` sans numéro de demande** (T67, T69) : une page ne dit pas à quelle demande elle répond (seulement son canal pour `pins`). Le client n'a donc qu'une recherche en route à la fois et tient ses demandes d'épinglés en file ; une page mal rattachée peut être montrée un instant avant d'être redemandée. Un identifiant de demande lèverait la contrainte : changement de protocole, non fait.
+- **Durée de la recherche** (T57, T64) : la recherche tourne sur le fil unique de la base. Un mot très fréquent qui n'existe que dans des canaux que le demandeur ne lit pas est le pire cas : toutes ses correspondances sont lues puis écartées par les droits (environ 23 ms par page sur un million de messages, contre 2 à 3 ms pour un mot rare, aller-retour compris ; mesures de T70). Ce temps de réponse laisse deviner qu'un mot est très employé dans des canaux illisibles, sans rien dire de leurs messages.

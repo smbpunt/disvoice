@@ -1,14 +1,17 @@
 //! Sélecteur sur un message déjà à 5 emojis (F209), focus de sa
 //! recherche (F203), Entrée dans la recherche, Tab dans la complétion, et
-//! complétion `:nom` à côté des mentions (F204, F113).
+//! complétion `:nom` à côté des mentions (F204, F113), clic à côté du
+//! sélecteur (F203), réaction qui n'est ni non-lu ni mention (F207).
 
-use disvoice_protocol::{ClientMessage, OwnReaction, Role};
-
-use super::Harness;
-use super::reactions::{
-    LIMIT, POST, chat, emoji, four, harness, picker_content, react, reaction, requests,
+use disvoice_protocol::{
+    ClientMessage, OwnReaction, ReactionChange, ReactionCount, Role, ServerMessage,
 };
-use crate::app::command::Purpose;
+
+use super::reactions::{
+    LIMIT, POST, SERVER, chat, emoji, four, harness, picker_content, react, reaction, requests,
+};
+use super::{ANNONCES, BOB, DISCUSSION, Harness, channel, message_id, user};
+use crate::app::command::{Command, Purpose};
 use crate::app::intent::{Field, Intent, ReactIntent};
 use crate::app::view::PickerContent;
 
@@ -97,4 +100,57 @@ fn names_and_mentions_live_side_by_side() {
     assert_eq!(labels(&harness), ["@bob"]);
     harness.intent(Intent::Edit(Field::Composer, "@bob :thumbsu".into()));
     assert_eq!(labels(&harness), ["👍 :thumbsup:"]);
+}
+
+/// F203 : un clic à côté du sélecteur (l'interface envoie `ClosePicker`)
+/// le ferme, qu'il ait été ouvert pour écrire ou pour réagir.
+#[test]
+fn a_click_outside_closes_the_picker() {
+    let mut harness = harness(Role::Member, Vec::new());
+    react(&mut harness, ReactIntent::OpenForDraft);
+    assert!(chat(&harness).picker.is_some());
+    react(&mut harness, ReactIntent::ClosePicker);
+    assert!(chat(&harness).picker.is_none());
+    react(
+        &mut harness,
+        ReactIntent::OpenForMessage(super::message_id(POST)),
+    );
+    assert!(chat(&harness).picker.is_some());
+    react(&mut harness, ReactIntent::ClosePicker);
+    assert!(chat(&harness).picker.is_none());
+}
+
+/// F207 : une réaction à mon message, dans un canal que je ne lis pas,
+/// n'est ni un non-lu ni une mention : ni compteur, ni pastille de
+/// mention, ni son.
+#[test]
+fn a_reaction_is_neither_unread_nor_a_mention() {
+    let mut harness = harness(Role::Member, Vec::new());
+    harness.intent(Intent::SelectChannel(channel(DISCUSSION)));
+    let commands = harness.message(
+        SERVER,
+        ServerMessage::ReactionChanged {
+            channel_id: channel(ANNONCES),
+            message_id: message_id(POST + 1),
+            emoji: emoji("👍"),
+            user_id: user(BOB),
+            change: ReactionChange::Added,
+            count: ReactionCount(1),
+        },
+    );
+    assert!(
+        !commands
+            .iter()
+            .any(|command| matches!(command, Command::Cue(_))),
+        "{commands:?}"
+    );
+    let annonces = harness
+        .server_view()
+        .groups
+        .iter()
+        .flat_map(|group| &group.channels)
+        .find(|item| item.id == channel(ANNONCES))
+        .cloned()
+        .expect("annonces dans le panneau");
+    assert_eq!((annonces.unread, annonces.mentions), (None, None));
 }

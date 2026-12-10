@@ -19,12 +19,16 @@ Serveur vocal auto-hébergé, écrit en Rust : chacun héberge son serveur, comm
 - Signalisation en WebSocket TLS, certificat auto-signé épinglé à la première connexion, comme SSH ; lien d'invitation `disvoice://` qui porte l'empreinte.
 - Mentions (`@pseudo`, `@tous` pour les admins), modération vocale (couper, déplacer, sortir du vocal).
 - Canaux réservés aux admins, historique complet ou visible depuis l'arrivée, messages non lus.
+- Messages mis en forme (gras, italique, barré, code, citation, liste, spoiler), avec une barre d'outils et une saisie sur plusieurs lignes ; liens cliquables ; mise en forme activable par canal.
+- Emojis (sélecteur, complétion `:nom`) et réactions sous les messages, 5 emojis différents au plus par message.
+- Réponses à un message, avec le message cité ; son auteur est prévenu.
+- Messages épinglés par les admins (50 par canal), recherche dans un canal ou dans tout le serveur, saut à un message ancien.
 - Configuration dans un fichier TOML, appliquée à chaud et tenue à jour par le serveur.
 - Administration par un LLM : serveur MCP ou bot dans un canal admin.
 
 | Programme | Rôle |
 | --- | --- |
-| `disvoice-server` | Serveur : image Docker de 17 Mo, SQLite, aucune dépendance externe |
+| `disvoice-server` | Serveur : image Docker de 19 Mo, SQLite, aucune dépendance externe |
 | `disvoice` | Client natif (GPUI) pour macOS et Windows, plusieurs serveurs à la fois |
 | `disvoice-cli` | Client en ligne de commande : chat, administration, test de charge |
 | `disvoice-mcp` | Serveur MCP d'administration |
@@ -37,7 +41,7 @@ Dans un dossier `disvoice/`, créez `compose.yaml` :
 ```yaml
 services:
   disvoice:
-    image: smbpunt/disvoice-server:0.3.0-beta.1
+    image: smbpunt/disvoice-server:0.4.0-beta.1
     restart: unless-stopped
     # Votre utilisateur et votre groupe (commande `id`) : ils possèdent data/
     user: "1000:1000"
@@ -58,7 +62,7 @@ docker compose up -d
 docker compose logs
 ```
 
-La 0.4 n'est pas encore publiée : l'image et les téléchargements sont en 0.3.0-beta.1. Le serveur et le protocole n'ont pas changé : un client 0.4 construit depuis les sources se connecte à ce serveur.
+La 0.5 n'est pas encore publiée : l'image et les téléchargements sont en 0.4.0-beta.1. La 0.5 change le protocole (version 5) : un client 0.5 ne se connecte pas à un serveur 0.4, ni l'inverse. Pour essayer la 0.5, construisez aussi le serveur depuis les sources (plus bas). Au premier démarrage, le serveur 0.5 indexe l'historique pour la recherche, une fois (environ 6 s pour un million de messages).
 
 Les logs donnent :
 
@@ -90,6 +94,7 @@ docker compose up -d --build
 - Retirer un canal du fichier le supprime avec son historique. La base est sauvegardée avant dans `data/backups/`.
 - Chaque canal et chaque catégorie porte un `id` écrit par le serveur : ne pas le changer.
 - `share = "everyone" | "admins" | "nobody"` règle qui peut partager son écran dans un canal vocal.
+- `formatting = "enabled" | "disabled"` active ou non la mise en forme des messages d'un canal (activée par défaut).
 
 ### Débit sortant pour le partage d'écran
 
@@ -112,7 +117,7 @@ cargo build --release -p disvoice-server
 
 ## Client
 
-Téléchargement sur la [page des releases](https://github.com/smbpunt/disvoice/releases) : `.dmg` pour macOS (Apple Silicon et Intel), `.zip` pour Windows. Les binaires ne sont pas signés : macOS et Windows demandent une confirmation au premier lancement. Les binaires publiés sont en 0.3 ; ce qui suit décrit la 0.4, à construire depuis les sources.
+Téléchargement sur la [page des releases](https://github.com/smbpunt/disvoice/releases) : `.dmg` pour macOS (Apple Silicon et Intel), `.zip` pour Windows. Les binaires ne sont pas signés : macOS et Windows demandent une confirmation au premier lancement. Les binaires publiés sont en 0.4 ; ce qui suit décrit la 0.5, à construire depuis les sources.
 
 Depuis les sources, avec Rust 1.100 ou plus récent, `cmake`, `meson` et `ninja` :
 
@@ -126,6 +131,12 @@ cargo run --release -p disvoice-client
 - **Réglages** : engrenage de la barre du haut, ou en bas de la liste des canaux dans un serveur (audio, raccourcis, apparence, identité, à propos). Exportez votre identité pour la retrouver sur un autre poste. « À propos » › « Exporter les journaux » écrit un `.zip` à joindre à un signalement de bug, sans clé ni mot de passe.
 - **Vos serveurs** : l'étoile met un serveur en favori ; « Nouveau dossier » et le glisser-déposer rangent les cartes. Ce rangement reste sur votre poste (`library.json`), aucun serveur ne le reçoit.
 - **Raccourcis** par défaut : « ⌘⇧M » (micro) et « ⌘⇧D » (son) sous macOS, « Ctrl+Maj+M » et « Ctrl+Maj+D » sous Windows. Ils ne marchent que pendant qu'on est en vocal.
+- **Écrire** : `**gras**`, `*italique*`, `~~barré~~`, `` `code` ``, ` ``` ` pour un bloc de code, `> ` pour une citation, `- ` ou `1. ` pour une liste, `||spoiler||` ; ou la barre au-dessus de la zone d'écriture. « ⌘B » et « ⌘I » (« Ctrl+B » et « Ctrl+I » sous Windows) mettent la sélection en gras ou en italique. Entrée envoie, Maj+Entrée passe à la ligne. Un admin peut couper la mise en forme d'un canal (Administration › canal).
+- **Emojis** : bouton de la zone d'écriture, ou `:` suivi d'au moins deux lettres du nom anglais (`:smi`), puis Entrée ou Tab.
+- **Au survol d'un message** : « Réagir » (5 emojis différents au plus par message ; un clic sur une pastille ajoute ou retire la sienne), « Répondre » (Échap annule), et « Épingler » pour un admin.
+- **Épinglés** : bouton de l'en-tête du chat ; la liste remplace les membres, un clic saute au message.
+- **Recherche** : barre de l'en-tête du chat, « Ce canal » ou « Tout le serveur », Entrée lance ; un clic sur un résultat saute au message, « Revenir aux derniers messages » ramène en bas.
+- **Réponses** : on est prévenu quand quelqu'un répond à un de ses messages ; décocher « Me prévenir quand on répond à mes messages » dans Réglages › Apparence pour ne plus l'être.
 
 ### Systèmes
 
@@ -227,13 +238,14 @@ Les tests d'intégration démarrent de vrais serveurs sur des ports libres. Docu
 - Développé et testé sous macOS seulement. Le client Windows est compilé et testé sans matériel par la CI, jamais lancé sur un vrai poste.
 - Partage d'écran jamais essayé de bout en bout sur de vrais écrans : la chaîne est testée avec des sources et des codecs simulés, le relais avec des partages synthétiques (3 partages, 30 spectateurs, 0 perte de voix).
 - Qualité du son, annulation d'écho et latence réelle non mesurées. Le délai logiciel de bout en bout est de 66 à 68 ms, hors cartes son ; « Avancée » y ajoute 30 ms.
-- Rendu de l'interface non contrôlé visuellement. Les écrans de la 0.3 (accueil, icônes, raccourcis, « À propos », fenêtre du partage) et ceux de la 0.4 (thèmes clair et sombre, police, fond, icône de l'application, onglets, accueil, « Vos serveurs », vue d'appel, traduction anglaise) n'ont jamais été affichés : seul leur comportement est testé, sans fenêtre. Sous macOS, les couleurs d'un partage regardé peuvent être légèrement décalées (conversion BT.601 au lieu de BT.709).
+- Rendu de l'interface peu contrôlé. Les écrans de la 0.5 (mise en forme, saisie sur plusieurs lignes, barre d'outils, emojis et réactions, réponses, épinglés, recherche, saut à un message) n'ont jamais été affichés : seul leur comportement est testé, sans fenêtre. Le sélecteur d'emojis garde environ 45 Mo de mémoire après l'ouverture de sa plus grosse catégorie (mesuré sur un prototype) ; la mémoire du client 0.5 n'est pas mesurée. Sous macOS, les couleurs d'un partage regardé peuvent être légèrement décalées (conversion BT.601 au lieu de BT.709).
 - En changeant de partage regardé, une image de l'ancien peut s'afficher brièvement.
 - Le mode « Fluide » (60 images par seconde) n'est pas prouvé : la capture et le débit au-delà de 6 Mbit/s restent à mesurer.
 - Un client qui se connecte ne voit qu'un utilisateur est coupé par un admin que lorsque celui-ci rejoint un canal vocal.
 - MCP et bot testés avec des flux scénarisés seulement, pas avec un vrai LLM.
 - Sur haut-parleurs, un son d'interface peut repartir par le micro.
-- Hors périmètre : client web, client Linux, messages privés, Markdown, webcam, mosaïque de partages, notifications système, fichiers, chiffrement de bout en bout.
+- La recherche, les épinglés, les réactions et les réponses ne passent ni par la ligne de commande, ni par le MCP, ni par le bot, qui lisent et envoient les messages comme avant.
+- Hors périmètre : client web, client Linux, messages privés, webcam, mosaïque de partages, notifications système, fichiers et images, avatars, couleurs dans les blocs de code, aperçu des liens, emojis personnalisés, recherche sur plusieurs serveurs à la fois, chiffrement de bout en bout.
 
 ## Licence
 
@@ -244,8 +256,9 @@ Dépendances tierces notables, embarquées dans le client :
 - **DeepFilterNet 3** (libDF et les poids du modèle, embarqués pour « Avancée ») : MIT ou Apache-2.0, au choix. Commit `7b14b895` du dépôt [Rikorose/DeepFilterNet](https://github.com/Rikorose/DeepFilterNet).
 - **tract** (`tract-onnx`, `tract-pulse` et leurs dépendances, 0.21.4), moteur d'inférence du modèle : MIT ou Apache-2.0.
 - **RNNoise** (`nnnoiseless`) : BSD-3-Clause ; **WebRTC Audio Processing** (annulation d'écho) : licence BSD de Google ; **GPUI** : Apache-2.0 ; **str0m** et **screencapturekit** : MIT ou Apache-2.0.
-- **Lucide** (icônes du micro, du casque, de l'appel, des favoris, des dossiers et des menus, fichiers SVG copiés dans `crates/client/assets/icons/`) : ISC, et MIT pour les icônes issues de Feather (dont `headphones`) ; textes dans [`crates/client/assets/icons/LICENSE`](crates/client/assets/icons/LICENSE).
+- **Lucide** (icônes du micro, du casque, de l'appel, des favoris, des dossiers, des menus, de l'emoji et de la barre de mise en forme, fichiers SVG dans `crates/client/assets/icons/` ; celles de la barre et l'épingle sont écrites de mémoire d'après Lucide, non comparées au dépôt officiel) : ISC, et MIT pour les icônes issues de Feather (dont `headphones`) ; textes dans [`crates/client/assets/icons/LICENSE`](crates/client/assets/icons/LICENSE).
 - **Geist** et **Geist Mono** (police de l'interface, graisses 400, 500 et 600 et italique 400, et police du code des messages, graisse 400 ; publication 1.9.2 du dépôt [vercel/geist-font](https://github.com/vercel/geist-font), fichiers TTF en « Version 1.900 », copiés dans `crates/client/assets/fonts/`) : SIL Open Font License 1.1 ; texte dans [`crates/client/assets/fonts/OFL.txt`](crates/client/assets/fonts/OFL.txt).
+- **emojis** (0.9.1, table Unicode des emojis et noms courts de GitHub, aussi dans le serveur) : MIT ou Apache-2.0, et licence Unicode-3.0 pour les données.
 - **OpenH264** (BSD-2-Clause) ne sert qu'aux tests : il n'est dans aucun binaire distribué. Le partage utilise les encodeurs du système (VideoToolbox, Media Foundation).
 
 Les autres dépendances sont sous licences permissives (MIT, Apache-2.0, BSD, ISC, Zlib, Unicode, CC0) ou MPL-2.0. Liste complète : `cargo tree -p disvoice-client -e normal --format '{p} {l}'`. Les textes de ces licences ne sont pas encore joints aux archives du client.
