@@ -346,3 +346,15 @@ Choix à valider par Bastien :
 - **Limites** : après un double ou un triple clic, glisser n'étend pas la sélection par mot ou par ligne, et Maj+double-clic non plus ; un double-clic après la fin d'un texte fini par un blanc sélectionne le blanc.
 - **Code** : `ModalView::AddServer` porte un `Box<AddServerView>` (clippy `large_enum_variant` après l'ajout de `FieldView.rewrite`). Aucune dépendance ajoutée.
 
+**T71 — barre de titre et recherche** (10/12/2026, à valider par Bastien) :
+
+- **Rangée d'un serveur hors ligne** : vide, elle ne sert qu'à déplacer la fenêtre.
+- **Portée** : choisir la portée déjà active ne relance rien ; la relance reprend le texte de la recherche affichée, pas celui de la barre s'il a changé depuis ; sans canal affiché, la pastille ne change pas.
+- **Barre** : 340 px, jamais moins de 200 ; vidée en passant à un autre serveur, même sans résultats, gardée par un détour par l'accueil ; la loupe est à gauche du champ, hors de son cadre.
+- **Rangée** : 60 px de haut ; 76 px laissés aux boutons de macOS, rien en plein écran ; chaque bouton de Windows fait 46 px, sans infobulle.
+- **Boutons de macOS** : placés à (18, 12), dans la barre native de 28 pt, donc un peu au-dessus du centre de la rangée. Plus bas, ils sortaient de la vue du système et leur moitié basse risquait de ne plus répondre.
+- **Glisser sous macOS** : GPUI 0.2.2 ne sait pas déplacer une fenêtre sous macOS. `disvoice_platform::window::WindowDrag` retient le clic et appelle `performWindowDragWithEvent:` depuis une tâche de premier plan, hors de l'emprunt de l'application (`AsyncApp::update` panique sur un double emprunt). Dépendance directe ajoutée à `crates/platform` : `objc2 = "=0.6.5"`, déjà tirée par `dispatch2` (aucun crate nouveau).
+- **Modales** : une bande transparente de la hauteur de la rangée est peinte par-dessus les modales, pour le glisser, le double-clic et, sous Windows, les boutons de la fenêtre (non assombris par le voile). Un clic dans cette hauteur ne ferme plus la modale. La page de réglages laisse cette bande vide en haut.
+- **Icônes** : `search`, `minus`, `square`, `copy`, `x`, écrites de mémoire d'après Lucide, non comparées au dépôt officiel.
+- **Limites** : rien n'est vu à l'écran ; Windows n'est compilé que par la CI ; l'ombre et le bord haut de la fenêtre sous Windows sont supposés « comme Zed ».
+

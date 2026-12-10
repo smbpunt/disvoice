@@ -138,7 +138,7 @@ Rien n'a été vu à l'écran.
 
 | N° | Essai | Revu |
 | --- | --- | --- |
-| T69.1 | Barre dans l'en-tête du chat : largeur, comportement avec un nom de canal long et une fenêtre étroite, invite « Rechercher », pastilles « Ce canal » / « Tout le serveur ». | Écart : RS1 |
+| T69.1 | Remplacé par T71.6 et T71.7 (la barre est dans la rangée du haut depuis T71). | Écart : RS1, corrigé |
 | T69.2 | Taper un mot, Entrée : la colonne de droite montre les résultats (auteur, date, canal, extrait), les mots trouvés en évidence, lisibles en clair et en sombre. Sans accents ni majuscules, le début d'un mot suffit. | |
 | T69.3 | Un seul caractère : « Tapez au moins deux caractères. ». Mot introuvable : « Aucun résultat. ». | |
 | T69.4 | Plus de 25 résultats : « Voir plus de résultats » charge la suite, sans doublon. | |
@@ -160,6 +160,22 @@ Points relevés par la relecture de T70 ; rien n'est vu à l'écran. L'écart à
 | T70.3 | Canal sans mise en forme : taper `` `:sm `` (après un accent grave). La liste des emojis s'ouvre, alors qu'avec la mise en forme elle ne s'ouvre pas dans du code ; une mention `` `@bob` ``, elle, ne compte jamais (F198). Dire si cela convient. | |
 | T70.4 | Hors ligne, le bouton emoji de la zone d'écriture disparaît, comme la barre d'outils (T63). Dire si cela convient. | |
 
+### T71 — barre de titre et recherche (F220, F228)
+
+Rien n'a été vu à l'écran ; le code de Windows n'est compilé que par la CI. **À faire en premier** : si la fenêtre ne se déplace plus ou ne se ferme plus, le reste de la séance est gêné.
+
+| N° | Essai | Revu |
+| --- | --- | --- |
+| T71.1 | Mac : glisser la fenêtre par toute la hauteur de la rangée du haut, autour du champ et des onglets ; elle suit la souris dès le départ ; un clic bref ne la déplace pas. Double-clic sur la rangée : agrandit (ou réduit, selon le réglage du système). | |
+| T71.2 | Mac : les trois boutons du système répondent sur toute leur surface, rien de cliquable dessous ; ils sont un peu au-dessus du centre de la rangée : dire si cela convient. Plein écran : pas de place vide à gauche, puis retour. | |
+| T71.3 | Windows : glisser et double-clic sur la rangée ; réduire, agrandir puis restaurer (l'icône change), fermer (rouge au survol) ; boutons collés en haut à droite ; redimensionnement par les bords, ombre. | |
+| T71.4 | Mac et Windows : champ, onglets, engrenage et avatar se cliquent sans déplacer la fenêtre ; un clic dans la rangée n'enlève pas le focus de la zone d'écriture. | |
+| T71.5 | Réglages, ajout d'un serveur, sélecteur de partage ouverts : la fenêtre se déplace encore, ses boutons marchent (Windows : non assombris) ; les onglets et le champ restent inactifs. Réglages : bande vide en haut, les boutons du système n'y recouvrent rien. | |
+| T71.6 | Fenêtre étroite (860 px) : barre lisible, centrée, sans chevauchement. Thème clair et sombre. Fenêtres du partage d'écran : barre native gardée. | |
+| T71.7 | Recherche : invite « Rechercher dans {serveur} » ; barre absente sur l'accueil et « Vos serveurs » ; Entrée ouvre les résultats, pastilles en haut ; un clic sur « Tout le serveur » relance tout de suite. | |
+| T71.8 | Échap et « Fermer » : colonne rendue aux membres, barre vidée, focus à la zone d'écriture. Un caractère : « Tapez au moins deux caractères. ». Changement de canal : résultats gardés ; changement de serveur : résultats fermés, barre vidée. | |
+| T71.9 | Mac : pendant un long glisser de la fenêtre en appel vocal, le client ne plante pas et les journaux ne se remplissent pas d'erreurs. | |
+
 ### T72 — raccourcis de saisie (F225)
 
 Rien n'a été vu à l'écran ; les liaisons de Windows ne sont compilées que par la CI. À faire dans la zone d'écriture, la barre de recherche, le formulaire d'ajout d'un serveur et un champ de mot de passe.
@@ -179,7 +195,7 @@ Rien n'a été vu à l'écran ; les liaisons de Windows ne sont compilées que p
 
 Écarts relevés par Bastien en lançant le client `0.5.0-beta.1`. Rien n'est corrigé ; à reprendre dans une tâche de correction.
 
-- **RS1 — Recherche** : le champ est écrasé (une trentaine de pixels, on ne lit que « Re… »). La barre n'a qu'une largeur maximale, le champ part d'une largeur nulle et la place libre de l'en-tête va à la note vide après le nom du canal (`views/search_results.rs`, `views/chat.rs`). Les pastilles « Ce canal » / « Tout le serveur » n'ont pas non plus leur place dans l'en-tête. Décision, revue par Bastien le même jour sur une maquette : la barre de recherche va dans la barre de titre de la fenêtre, centrée, avec l'invite « Rechercher dans {serveur} », cachée sur l'accueil. Les résultats restent dans la colonne de droite ; les pastilles de portée sont en haut des résultats, et un clic relance la recherche affichée. La barre de titre native de la fenêtre disparaît : les boutons de la fenêtre se fondent dans la rangée du haut (F228). F220 est modifiée (T71). Une première décision (loupe dans l'en-tête, champ dans la colonne de droite) est abandonnée.
+- **RS1 — Recherche** (corrigé par T71, essais T71.1 à T71.9) : le champ est écrasé (une trentaine de pixels, on ne lit que « Re… »). La barre n'a qu'une largeur maximale, le champ part d'une largeur nulle et la place libre de l'en-tête va à la note vide après le nom du canal (`views/search_results.rs`, `views/chat.rs`). Les pastilles « Ce canal » / « Tout le serveur » n'ont pas non plus leur place dans l'en-tête. Décision, revue par Bastien le même jour sur une maquette : la barre de recherche va dans la barre de titre de la fenêtre, centrée, avec l'invite « Rechercher dans {serveur} », cachée sur l'accueil. Les résultats restent dans la colonne de droite ; les pastilles de portée sont en haut des résultats, et un clic relance la recherche affichée. La barre de titre native de la fenêtre disparaît : les boutons de la fenêtre se fondent dans la rangée du haut (F228). F220 est modifiée (T71). Une première décision (loupe dans l'en-tête, champ dans la colonne de droite) est abandonnée.
 - **RS2 — Messages épinglés** : ne pas afficher le bouton de l'en-tête quand le canal n'a aucun épinglé. Le client ne connaît ce nombre qu'en ouvrant la liste (`FetchPins`) : il faut un changement de protocole. Mis de côté, noté dans [PISTES.md](../PISTES.md).
 - **RS3 — Saisie** (corrigé par T72, essais T72.1 à T72.8) : les champs doivent se comporter comme n'importe quel champ texte du système. Il manque le déplacement, la sélection et l'effacement par mot (⌥ + flèches et ⌥⌫ sur Mac, Ctrl sur Windows), par ligne et par texte sur Mac (⌘ + flèches, ⌘⌫, ⌘↑ / ⌘↓), Maj + Début / Fin, annuler et rétablir (⌘Z, ⇧⌘Z ; Ctrl+Z, Ctrl+Y), le double-clic sur un mot et le triple-clic sur une ligne. Logique dans `client-core` (`app/text_field.rs`), raccourcis dans `crates/client/src/keys.rs`. Vaut pour tous les champs : zone d'écriture, recherche, formulaires.
 - **RS4 — Actions d'un message** : « Réagir », « Répondre », « Modifier », « Épingler », « Supprimer » en liens texte prennent trop de place. Décision, sur le modèle de Discord :
@@ -321,7 +337,7 @@ Recherche :
 
 | N° | Choix | Revu |
 | --- | --- | --- |
-| C1 | Barre dans l'en-tête du chat, résultats à la place des membres, « Ce canal » par défaut ; résultats gardés au changement de canal (cadrage, T69). | À changer : RS1 |
+| C1 | Barre dans la rangée du haut de la fenêtre (T71, à la place de l'en-tête du chat), résultats à la place des membres, « Ce canal » par défaut ; résultats gardés au changement de canal (cadrage, T69). | Changé : T71 |
 | C2 | « Tout le serveur » = le serveur ouvert seulement (cadrage). | |
 | C3 | Correspondance par début de mot, tous les mots, mots d'un caractère ignorés, 100 caractères (cadrage). | |
 | C4 | Pliage : minuscules, accents retirés, table à la main (œ, æ, ß…), pas de NFKD ; « ２０２６ » non plié, signes voyelles indiens retirés (T57, T58). | |
@@ -333,7 +349,7 @@ Recherche :
 | C10 | Barre vide : rien ; un caractère : « Tapez au moins deux caractères. », rien n'est envoyé (T69). | |
 | C11 | Résultats fermés au changement de serveur ; fermeture qui vide la barre ; relance depuis la première page à la reconnexion ou au changement de droits (T69). | |
 | C12 | Nouveaux messages hors des résultats affichés ; saut refusé dit « Ce message n'est plus disponible. » (T69). | |
-| C13 | Barre de 360 px au plus ; textes « Rechercher », « Résultats », « Recherche… », « Recherche impossible : {raison} » (T69). | À changer : RS1 |
+| C13 | Barre de 340 px, jamais moins de 200 (T71) ; textes « Rechercher dans {serveur} », « Résultats », « Recherche… », « Recherche impossible : {raison} » (T69, T71). | Changé : T71 |
 | C14 | Limite : un mot fréquent dans des canaux illisibles répond plus lentement (≈ 23 ms au lieu de 2 à 3 ms) (T57, T64). | |
 | C15 | Seule une vraie perte de connexion oublie les demandes en route ; hors ligne, « Réessayer » ne fait rien jusqu'à la reconnexion (T69). | |
 

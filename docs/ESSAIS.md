@@ -205,7 +205,10 @@ Bob mentionne alice (`@alice`, `@tous`) dans quatre salons du principal et écri
 | T67.3, T67.4 | Liste (auteur, date, extrait, spoiler masqué, liste vide, sombre) ; clic : saut et mise en évidence. | |
 | T67.5, T67.6 | Épinglé modifié, supprimé, désépinglé : la liste suit ; canal « depuis l'arrivée » filtré. | |
 | T67.7, T67.8 | 51ᵉ refusé, suite chargée ; fil remonté, pas de ligne chez bob : dire si cela convient. | |
-| T69.1 | Barre de recherche dans l'en-tête. Écart RS1 relevé le 10/12 : à refaire après sa correction. | |
+| T71.1, T71.2 | **En premier.** Mac : glisser la fenêtre par la rangée du haut, double-clic, boutons du système, plein écran. | |
+| T71.3 | Windows : glisser, double-clic, réduire, agrandir, restaurer, fermer, bords et ombre. | |
+| T71.4, T71.5, T71.6 | Champ et onglets cliquables sans déplacer ; modales ouvertes : la fenêtre se déplace encore ; fenêtre étroite, thèmes. | |
+| T71.7, T71.8, T71.9 | Barre de recherche du haut : invite, absente de l'accueil, pastilles en haut des résultats qui relancent ; Échap et « Fermer » ; long glisser en appel sans plantage. | |
 | T69.2, T69.3 | Résultats (auteur, date, canal, extrait, mots en évidence), sans accents ni majuscules ; « Tapez au moins deux caractères. », « Aucun résultat. ». | |
 | T69.4, T69.5, T69.6 | « Voir plus de résultats » sans doublon ; saut vers un autre canal ; spoiler jamais révélé. | |
 | T69.7, T69.8 | Résultats suivent modification et suppression ; « Fermer » et Échap ; changement de serveur ferme. | |
