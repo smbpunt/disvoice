@@ -166,3 +166,37 @@ fn an_edited_message_with_carriage_returns_is_cleaned() {
     assert_eq!(composer.draft().text(), "un\n**deux**");
     assert_eq!((composer.anchor(), composer.caret()), (Some(5), 9));
 }
+
+/// F225: a toolbar button, a completion and an emoji are undoable in the
+/// field; sending, editing a message, a channel change and a restored
+/// draft start its history afresh.
+#[test]
+fn the_rewrites_tell_the_field_what_to_undo() {
+    use super::super::field_text::Rewrite;
+    use disvoice_protocol::Emoji;
+
+    let mut revisions = Revisions::default();
+    let mut composer = Composer::default();
+    let rewrite = |composer: &Composer| composer.draft().rewrite();
+    composer.edited("salut @al".to_owned());
+    let candidates = vec!["alice".to_owned()];
+    assert!(composer.accept(None, &candidates, &mut revisions));
+    assert_eq!(rewrite(&composer), Rewrite::Edit);
+    composer.format(FormatButton::Bold, 0..5, &mut revisions);
+    assert_eq!(rewrite(&composer), Rewrite::Edit);
+    let wave = Emoji::new("👋").expect("emoji");
+    assert!(composer.insert_emoji(wave, &mut revisions));
+    assert_eq!(rewrite(&composer), Rewrite::Edit);
+    assert!(composer.take(&mut revisions).is_some());
+    assert_eq!(rewrite(&composer), Rewrite::Reset);
+    composer.start_edit(id(1), "ancien", &mut revisions);
+    assert_eq!(rewrite(&composer), Rewrite::Reset);
+    composer.format(FormatButton::Italic, 0..6, &mut revisions);
+    assert_eq!(rewrite(&composer), Rewrite::Edit);
+    assert!(composer.cancel_edit(&mut revisions));
+    assert_eq!(rewrite(&composer), Rewrite::Reset);
+    let body = MessageBody::new("perdu").expect("body");
+    composer.park(&mut revisions);
+    composer.restore(&body, &mut revisions);
+    assert_eq!(rewrite(&composer), Rewrite::Reset);
+}

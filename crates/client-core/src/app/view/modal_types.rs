@@ -7,8 +7,9 @@ use super::panel_types::{AdminView, SettingsView, TokenView, UserCardView};
 /// Fenêtre bloquante.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ModalView {
-    /// Formulaire d'ajout d'un serveur (F01).
-    AddServer(AddServerView),
+    /// Formulaire d'ajout d'un serveur (F01). Boxed: its four fields make
+    /// it far larger than the other variants.
+    AddServer(Box<AddServerView>),
     /// Alerte : le certificat du serveur a changé.
     Fingerprint(FingerprintView),
     /// Alerte : le lien d'invitation d'un serveur de la liste porte une

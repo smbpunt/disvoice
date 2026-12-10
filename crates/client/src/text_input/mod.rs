@@ -1,9 +1,10 @@
 //! Champ de saisie, sur une ligne ou sur plusieurs (zone d'écriture,
 //! F197). L'édition (curseur, sélection, composition, limite de longueur,
-//! nettoyage d'un collage) est celle de `TextField`, dans `client-core` ;
-//! ce widget traduit touches et clics, dessine le résultat et signale
-//! chaque changement à la vue racine.
+//! nettoyage d'un collage, mots, annulation) est celle de `TextField`,
+//! dans `client-core` ; ce widget traduit touches et clics, dessine le
+//! résultat et signale chaque changement à la vue racine.
 
+mod editing;
 mod element;
 mod ime;
 mod lines_element;
@@ -21,9 +22,9 @@ use gpui::{
 };
 
 use crate::keys::{
-    Backspace, Copy, Cut, Delete, Down, End, FocusNext, FocusPrevious, FormatBold, FormatItalic,
-    Home, Left, MULTILINE_INPUT, Newline, Paste, Right, SelectAll, SelectDown, SelectLeft,
-    SelectRight, SelectUp, Submit, TEXT_INPUT, Up,
+    Backspace, Copy, Cut, Delete, Down, FocusNext, FocusPrevious, FormatBold, FormatItalic, Left,
+    MULTILINE_INPUT, Newline, Paste, Right, SelectAll, SelectDown, SelectLeft, SelectRight,
+    SelectUp, Submit, TEXT_INPUT, Up,
 };
 use crate::{keys, theme};
 use element::TextElement;
@@ -101,19 +102,11 @@ impl TextInput {
 
     /// Reprend le texte du modèle s'il l'a réécrit depuis, curseur (et
     /// sélection, après un bouton de mise en forme) à la place qu'il
-    /// demande.
+    /// demande ; `TextField::sync` décide de l'historique d'annulation.
     pub(crate) fn sync(&mut self, view: &FieldView, cx: &mut Context<Self>) {
         if view.revision > self.applied {
             self.applied = view.revision;
-            self.state.set_text(&view.text);
-            match (view.anchor, view.cursor) {
-                (Some(anchor), Some(cursor)) => {
-                    self.state.move_to(anchor);
-                    self.state.select_to(cursor);
-                }
-                (None, Some(cursor)) => self.state.move_to(cursor),
-                (_, None) => {}
-            }
+            self.state.sync(view);
             self.lines.changed();
             cx.notify();
         }
@@ -194,13 +187,15 @@ impl TextInput {
 
     fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus);
-        self.selecting = true;
+        // A drag extends a single click only: after a double or triple
+        // click, the slightest move would shrink the word or line.
+        self.selecting = event.click_count <= 1;
         let index = self.index_for_mouse(event.position, window);
         self.change(cx, |state| {
-            if event.modifiers.shift {
+            if event.modifiers.shift && event.click_count <= 1 {
                 state.select_to(index);
             } else {
-                state.move_to(index);
+                state.click(index, event.click_count);
             }
         });
     }
@@ -218,7 +213,7 @@ impl TextInput {
 
     fn paste(&mut self, _: &Paste, _: &mut Window, cx: &mut Context<Self>) {
         if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-            self.change(cx, |state| state.replace(None, &text));
+            self.change(cx, |state| state.paste(&text));
         }
     }
 
@@ -232,7 +227,7 @@ impl TextInput {
     fn cut(&mut self, _: &Cut, window: &mut Window, cx: &mut Context<Self>) {
         self.copy(&Copy, window, cx);
         if !self.masked {
-            self.change(cx, |state| state.replace(None, ""));
+            self.change(cx, TextField::erase_selection);
         }
     }
 
@@ -284,7 +279,8 @@ impl Render for TextInput {
         } else {
             base.key_context(TEXT_INPUT)
         };
-        base.track_focus(&self.focus)
+        self.editing_actions(base, cx)
+            .track_focus(&self.focus)
             .cursor(CursorStyle::IBeam)
             .on_action(
                 cx.listener(|this, _: &Backspace, _, cx| this.change(cx, TextField::backspace)),
@@ -303,8 +299,6 @@ impl Render for TextInput {
             .on_action(
                 cx.listener(|this, _: &SelectAll, _, cx| this.change(cx, TextField::select_all)),
             )
-            .on_action(cx.listener(|this, _: &Home, _, cx| this.change(cx, TextField::home)))
-            .on_action(cx.listener(|this, _: &End, _, cx| this.change(cx, TextField::end)))
             .on_action(cx.listener(|_, _: &Submit, _, cx| cx.emit(InputEvent::Submit)))
             .on_action(cx.listener(|_, _: &FocusNext, _, cx| cx.emit(InputEvent::FocusNext)))
             .on_action(

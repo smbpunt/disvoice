@@ -1,5 +1,10 @@
 //! Tests de l'édition d'un champ.
 
+mod clicks;
+mod history;
+mod motion;
+mod units;
+
 use super::*;
 
 fn field(text: &str) -> TextField {
@@ -17,10 +22,10 @@ fn typing_and_erasing_follow_the_cursor() {
     field.backspace();
     field.delete();
     assert_eq!(field.text(), "salu");
-    field.home();
+    field.jump(Motion::LineStart);
     field.delete();
     assert_eq!(field.text(), "alu");
-    field.end();
+    field.jump(Motion::LineEnd);
     assert_eq!(field.cursor(), 3);
 }
 
@@ -142,22 +147,22 @@ fn the_limit_counts_kept_line_breaks() {
 fn home_and_end_stay_on_the_line_of_the_cursor() {
     let mut field = lines("un\ndeux\ntrois");
     field.move_to(5);
-    field.home();
+    field.jump(Motion::LineStart);
     assert_eq!(field.cursor(), 3);
-    field.end();
+    field.jump(Motion::LineEnd);
     assert_eq!(field.cursor(), 7);
     field.move_to(0);
-    field.end();
+    field.jump(Motion::LineEnd);
     assert_eq!(field.cursor(), 2);
     field.move_to(field.text().len());
-    field.home();
+    field.jump(Motion::LineStart);
     assert_eq!(field.cursor(), 8);
     // Ligne vide.
     let mut field = lines("a\n\nb");
     field.move_to(2);
-    field.home();
+    field.jump(Motion::LineStart);
     assert_eq!(field.cursor(), 2);
-    field.end();
+    field.jump(Motion::LineEnd);
     assert_eq!(field.cursor(), 2);
 }
 

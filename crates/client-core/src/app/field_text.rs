@@ -47,6 +47,19 @@ impl Changes {
     }
 }
 
+/// How the model last rewrote a field, which tells the field what to do
+/// with its undo history (F225).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Rewrite {
+    /// The application replaced the text (field opened, message sent,
+    /// form reset): the undo history starts afresh.
+    #[default]
+    Reset,
+    /// The user changed the text through the application (toolbar button,
+    /// completion, emoji inserted): one undo step.
+    Edit,
+}
+
 /// Texte d'un champ, révision de sa dernière réécriture par le modèle, et
 /// modification par l'utilisateur depuis.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -54,6 +67,7 @@ pub(crate) struct FieldText {
     text: String,
     revision: u64,
     changes: Changes,
+    rewrite: Rewrite,
 }
 
 impl FieldText {
@@ -63,12 +77,20 @@ impl FieldText {
             text: text.to_owned(),
             revision: revisions.next(),
             changes: Changes::Untouched,
+            rewrite: Rewrite::Reset,
         }
     }
 
     /// Le modèle réécrit le champ.
     pub(crate) fn write(&mut self, text: &str, revisions: &mut Revisions) {
         *self = Self::written(text, revisions);
+    }
+
+    /// The model rewrites the field on behalf of the user (toolbar button,
+    /// completion): like [`Self::write`], but undoable in one step.
+    pub(crate) fn write_edit(&mut self, text: &str, revisions: &mut Revisions) {
+        self.write(text, revisions);
+        self.rewrite = Rewrite::Edit;
     }
 
     /// L'utilisateur a modifié le champ : pas de nouvelle révision.
@@ -98,6 +120,11 @@ impl FieldText {
     pub(crate) fn revision(&self) -> u64 {
         self.revision
     }
+
+    /// Kind of the last rewrite by the model.
+    pub(crate) fn rewrite(&self) -> Rewrite {
+        self.rewrite
+    }
 }
 
 #[cfg(test)]
@@ -113,6 +140,21 @@ mod tests {
         assert_eq!((field.text(), field.revision()), ("ab", first));
         field.write("", &mut revisions);
         assert!(field.revision() > first);
+    }
+
+    /// F225: a rewrite on behalf of the user is undoable; any other one
+    /// starts the undo history afresh.
+    #[test]
+    fn rewrites_tell_whether_they_can_be_undone() {
+        let mut revisions = Revisions::default();
+        let mut field = FieldText::written("a", &mut revisions);
+        assert_eq!(field.rewrite(), Rewrite::Reset);
+        field.write_edit("**a**", &mut revisions);
+        assert_eq!((field.text(), field.rewrite()), ("**a**", Rewrite::Edit));
+        field.edited("**a** b".to_owned());
+        assert_eq!(field.rewrite(), Rewrite::Edit);
+        field.write("", &mut revisions);
+        assert_eq!(field.rewrite(), Rewrite::Reset);
     }
 
     /// F68 : une frappe marque le champ modifié ; une réécriture par le

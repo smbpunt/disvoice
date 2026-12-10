@@ -135,7 +135,7 @@ impl Composer {
             typed(draft, self.caret(), &code).and_then(|typed| complete(draft, typed, entry.emoji));
         match completed {
             Some((text, caret)) => {
-                self.rewrite(&text, revisions);
+                self.rewrite_for_user(&text, revisions);
                 self.caret = Some(caret);
             }
             // Trop long : la liste se ferme, le nom reste tel quel.
@@ -160,7 +160,7 @@ impl Composer {
         let Some((text, caret)) = insert(self.draft.text(), self.caret(), emoji) else {
             return false;
         };
-        self.rewrite(&text, revisions);
+        self.rewrite_for_user(&text, revisions);
         self.error = None;
         self.caret = Some(caret);
         true

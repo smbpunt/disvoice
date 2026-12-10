@@ -30,6 +30,24 @@ actions!(
         SelectDown,
         FormatBold,
         FormatItalic,
+        WordLeft,
+        WordRight,
+        SelectWordLeft,
+        SelectWordRight,
+        DeleteWordLeft,
+        DeleteWordRight,
+        SelectHome,
+        SelectEnd,
+        TextStart,
+        TextEnd,
+        SelectTextStart,
+        SelectTextEnd,
+        DeleteToLineStart,
+        Undo,
+        Redo,
+        NextWordStart,
+        SelectNextWordStart,
+        DeleteToNextWordStart,
     ]
 );
 
@@ -66,7 +84,7 @@ pub(crate) fn bind(cx: &mut App) {
 fn bindings() -> Vec<KeyBinding> {
     let input = Some(TEXT_INPUT);
     let multiline = Some(MULTILINE);
-    vec![
+    let mut bindings = vec![
         KeyBinding::new("backspace", Backspace, input),
         KeyBinding::new("delete", Delete, input),
         KeyBinding::new("left", Left, input),
@@ -94,6 +112,59 @@ fn bindings() -> Vec<KeyBinding> {
         KeyBinding::new("secondary-i", FormatItalic, multiline),
         KeyBinding::new("escape", Cancel, None),
         KeyBinding::new("secondary-q", Quit, None),
+        // Every field, every platform (F225).
+        KeyBinding::new("shift-home", SelectHome, input),
+        KeyBinding::new("shift-end", SelectEnd, input),
+        KeyBinding::new("secondary-z", Undo, input),
+    ];
+    bindings.extend(platform_bindings());
+    bindings
+}
+
+/// Keys of the system text fields of macOS (F225): Option by word,
+/// Command by line and by text.
+#[cfg(target_os = "macos")]
+fn platform_bindings() -> Vec<KeyBinding> {
+    let input = Some(TEXT_INPUT);
+    vec![
+        KeyBinding::new("alt-left", WordLeft, input),
+        KeyBinding::new("alt-right", WordRight, input),
+        KeyBinding::new("alt-shift-left", SelectWordLeft, input),
+        KeyBinding::new("alt-shift-right", SelectWordRight, input),
+        KeyBinding::new("alt-backspace", DeleteWordLeft, input),
+        KeyBinding::new("alt-delete", DeleteWordRight, input),
+        KeyBinding::new("cmd-left", Home, input),
+        KeyBinding::new("cmd-right", End, input),
+        KeyBinding::new("cmd-shift-left", SelectHome, input),
+        KeyBinding::new("cmd-shift-right", SelectEnd, input),
+        KeyBinding::new("cmd-up", TextStart, input),
+        KeyBinding::new("cmd-down", TextEnd, input),
+        KeyBinding::new("cmd-shift-up", SelectTextStart, input),
+        KeyBinding::new("cmd-shift-down", SelectTextEnd, input),
+        KeyBinding::new("cmd-backspace", DeleteToLineStart, input),
+        KeyBinding::new("cmd-shift-z", Redo, input),
+    ]
+}
+
+/// Keys of the system text fields of Windows (F225): Control by word
+/// (rightwards, to the start of the next word) and, with Home and End, by
+/// text.
+#[cfg(not(target_os = "macos"))]
+fn platform_bindings() -> Vec<KeyBinding> {
+    let input = Some(TEXT_INPUT);
+    vec![
+        KeyBinding::new("ctrl-left", WordLeft, input),
+        KeyBinding::new("ctrl-right", NextWordStart, input),
+        KeyBinding::new("ctrl-shift-left", SelectWordLeft, input),
+        KeyBinding::new("ctrl-shift-right", SelectNextWordStart, input),
+        KeyBinding::new("ctrl-backspace", DeleteWordLeft, input),
+        KeyBinding::new("ctrl-delete", DeleteToNextWordStart, input),
+        KeyBinding::new("ctrl-home", TextStart, input),
+        KeyBinding::new("ctrl-end", TextEnd, input),
+        KeyBinding::new("ctrl-shift-home", SelectTextStart, input),
+        KeyBinding::new("ctrl-shift-end", SelectTextEnd, input),
+        KeyBinding::new("ctrl-y", Redo, input),
+        KeyBinding::new("ctrl-shift-z", Redo, input),
     ]
 }
 
@@ -164,5 +235,88 @@ mod tests {
             assert_eq!(action(keys, TEXT_INPUT), None, "{keys}");
         }
         assert_eq!(action("enter", TEXT_INPUT), Some(Submit.name()));
+    }
+
+    /// Typed `keys` give `expected` in every field, one line or several.
+    fn everywhere(table: &[(&str, &'static str)]) {
+        for (keys, expected) in table {
+            for context in [TEXT_INPUT, MULTILINE_INPUT] {
+                assert_eq!(
+                    action(keys, context),
+                    Some(*expected),
+                    "{keys} in {context}"
+                );
+            }
+        }
+    }
+
+    /// F225: keys of every platform, in every field.
+    #[test]
+    fn editing_keys_hold_in_every_field() {
+        everywhere(&[
+            ("shift-home", SelectHome.name()),
+            ("shift-end", SelectEnd.name()),
+            ("secondary-z", Undo.name()),
+            // Unchanged (S6, F197): Home and End on the written line,
+            // arrows, Enter, Escape.
+            ("home", Home.name()),
+            ("end", End.name()),
+            ("up", Up.name()),
+            ("down", Down.name()),
+            ("enter", Submit.name()),
+            ("escape", Cancel.name()),
+            ("backspace", Backspace.name()),
+            ("delete", Delete.name()),
+        ]);
+    }
+
+    /// F225, macOS: Option by word, Command by line and by text.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn macos_keys() {
+        everywhere(&[
+            ("alt-left", WordLeft.name()),
+            ("alt-right", WordRight.name()),
+            ("alt-shift-left", SelectWordLeft.name()),
+            ("alt-shift-right", SelectWordRight.name()),
+            ("alt-backspace", DeleteWordLeft.name()),
+            ("alt-delete", DeleteWordRight.name()),
+            ("cmd-left", Home.name()),
+            ("cmd-right", End.name()),
+            ("cmd-shift-left", SelectHome.name()),
+            ("cmd-shift-right", SelectEnd.name()),
+            ("cmd-up", TextStart.name()),
+            ("cmd-down", TextEnd.name()),
+            ("cmd-shift-up", SelectTextStart.name()),
+            ("cmd-shift-down", SelectTextEnd.name()),
+            ("cmd-backspace", DeleteToLineStart.name()),
+            ("cmd-z", Undo.name()),
+            ("cmd-shift-z", Redo.name()),
+        ]);
+        // Control is not the word key on macOS.
+        assert_eq!(action("ctrl-left", TEXT_INPUT), None);
+        assert_eq!(action("ctrl-y", TEXT_INPUT), None);
+    }
+
+    /// F225, Windows: Control by word and, with Home and End, by text.
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn windows_keys() {
+        everywhere(&[
+            ("ctrl-left", WordLeft.name()),
+            ("ctrl-right", NextWordStart.name()),
+            ("ctrl-shift-left", SelectWordLeft.name()),
+            ("ctrl-shift-right", SelectNextWordStart.name()),
+            ("ctrl-backspace", DeleteWordLeft.name()),
+            ("ctrl-delete", DeleteToNextWordStart.name()),
+            ("ctrl-home", TextStart.name()),
+            ("ctrl-end", TextEnd.name()),
+            ("ctrl-shift-home", SelectTextStart.name()),
+            ("ctrl-shift-end", SelectTextEnd.name()),
+            ("ctrl-z", Undo.name()),
+            ("ctrl-y", Redo.name()),
+            ("ctrl-shift-z", Redo.name()),
+        ]);
+        assert_eq!(action("alt-left", TEXT_INPUT), None);
     }
 }
