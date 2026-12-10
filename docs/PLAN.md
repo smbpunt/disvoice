@@ -38,7 +38,7 @@ Décisions :
 
 ## V1.5
 
-Chat texte : mise en forme, liens, emojis et réactions, réponses, messages épinglés, recherche. Exigences F190 à F224 de [SPEC.md](SPEC.md), F30, F32, F33, F34, F35, F76, F112, F114, F115, F152, F153, F164, F168 à F171, F174, F177, F180 et F183 modifiées. Choix fonctionnels arrêtés : `SPEC-V1.5.md`. Protocole 5 : [PROTOCOL.md](PROTOCOL.md). Version : `0.5.0-beta.1`.
+Chat texte : mise en forme, liens, emojis et réactions, réponses, messages épinglés, recherche. Exigences F190 à F224 de [SPEC.md](SPEC.md), F30, F32, F33, F34, F35, F76, F112, F114, F115, F152, F153, F164, F168 à F171, F174, F177, F180 et F183 modifiées. Choix fonctionnels arrêtés : `SPEC-V1.5.md`. Protocole 5 : [PROTOCOL.md](PROTOCOL.md). Version : `0.5.0-beta.1`, puis `0.5.0-beta.2` avec les corrections de la séance du 10/12/2026 (T71 à T73 : F220 modifiée, F225 à F227 ajoutées).
 
 Les essais à la main de la V1.2 à la V1.5 sont regroupés dans une seule liste, [ESSAIS.md](ESSAIS.md) (triée le 10/12/2026).
 
@@ -53,7 +53,7 @@ Les essais à la main de la V1.2 à la V1.5 sont regroupés dans une seule liste
 - les « Choix à valider (V1.5) », à la fin de [v1.5/essais.md](v1.5/essais.md) ;
 - le tag `v0.5.0-beta.1`, qui publie les binaires ; puis la ligne d'image Docker du README à passer en `0.5.0-beta.1`.
 
-**Retours de la séance du 10/12/2026** : [v1.5/essais.md](v1.5/essais.md), « Retours de la séance », RS1 (recherche dans la colonne de droite, ouverte par une loupe), RS3 (raccourcis de saisie d'un champ texte ordinaire) et RS4 (actions d'un message : barre d'icônes au survol et menu au clic droit) sont à corriger ; aucune tâche n'est encore ouverte. RS2 (bouton des épinglés) est reporté dans [PISTES.md](PISTES.md).
+**Retours de la séance du 10/12/2026** : [v1.5/essais.md](v1.5/essais.md), « Retours de la séance ». RS1, RS3 et RS4 sont corrigés par T71, T72 et T73, ci-dessous (« Retours de la séance — T71 à T73 »), pour la version `0.5.0-beta.2`. RS2 (bouton des épinglés) est reporté dans [PISTES.md](PISTES.md) ; l'écran d'administration reste de côté.
 
 **À savoir pour la suite** :
 
@@ -134,6 +134,40 @@ Ceux de la V1.2, de la V1.3 et de la V1.4 s'appliquent ([v1.2/plan.md](v1.2/plan
 T56 et T57 sont faits : voir [v1.5/historique.md](v1.5/historique.md).
 
 T62 à T70 sont faits : voir [v1.5/historique.md](v1.5/historique.md).
+
+### Retours de la séance — T71 à T73
+
+Corrections des retours RS1, RS3 et RS4 de [v1.5/essais.md](v1.5/essais.md). Client seul : ni `crates/protocol`, ni `crates/server`, ni `crates/text` ne changent. Version `0.5.0-beta.2` et tag `v0.5.0-beta.2` une fois les trois tâches fusionnées et la CI verte.
+
+| Étape | Agent 1 | Agent 2 |
+| --- | --- | --- |
+| 45 | T71 — recherche dans la colonne de droite (RS1) | T72 — raccourcis de saisie (RS3) |
+| 46 | T73 — actions d'un message (RS4), lancée dès que T71 est fusionnée | — |
+
+Un worktree par agent. T72 ne croise personne (`text_field`, `keys.rs`, `text_input/`). T71 et T73 se suivent parce qu'elles touchent toutes deux `icons.rs`, `app/intent.rs` et `i18n/mod.rs`.
+
+Refus à la relecture, en plus de ceux de la V1.5 : un changement dans `crates/protocol`, `crates/server` ou `crates/text` ; une règle (droit à une action, portée, découpage en mots, historique d'annulation) écrite dans `crates/client` ; un texte affiché hors des catalogues `i18n` ; RS2 ou l'écran d'administration touchés.
+
+- [ ] **T71** — Client : recherche dans la colonne de droite (RS1). F220 modifiée, F183, F222.
+  - **Fichiers** : `client-core/src/app/model/search/`, `app/model/side.rs`, `app/view/side.rs`, `app/view/search.rs`, `app/intent/` (recherche), `app/focus.rs`, `i18n/search.rs` (et `fr/`, `en/`) ; `crates/client/src/views/chat.rs` (en-tête), `views/search_results.rs`, `views/side_panel.rs`, `icons.rs`, `assets/icons/search.svg` (nouveau).
+  - **Contenu** : la barre de recherche quitte l'en-tête. Une loupe, à côté de l'épingle et sur son modèle (infobulle, teinte quand la recherche est ouverte), ouvre et ferme la recherche dans la colonne de droite : champ en pleine largeur qui prend le focus, pastilles « Ce canal » / « Tout le serveur » dessous, puis les résultats. La colonne s'ouvre avant toute recherche (champ vide, pas de résultat). Le reste de F222 et F224 ne change pas : résultats gardés au changement de canal, « Fermer » et Échap rendent la colonne aux membres, vident le champ et rendent le focus à la zone d'écriture.
+  - **Tests** : la loupe ouvre la recherche sans requête et la referme ; épinglés → recherche → épinglés ; changement de canal qui garde la recherche ouverte, changement de serveur qui la ferme ; Échap ; portée changée avant la première recherche ; les tests de T69 passent toujours, adaptés.
+  - **Refusé si** : il reste un champ de recherche dans l'en-tête ; l'état « recherche ouverte » est tenu dans `crates/client`.
+  - **Dépend de** : T69.
+
+- [ ] **T72** — Client : raccourcis de saisie d'un champ texte ordinaire (RS3). F225.
+  - **Fichiers** : `client-core/src/app/text_field.rs` et `app/text_field/`, `app/model/input.rs`, `app/intent/` (saisie) ; `crates/client/src/keys.rs`, `text_input/`.
+  - **Contenu** : pour tous les champs (zone d'écriture, recherche, formulaires) : déplacement, sélection et effacement par mot ; par ligne et par texte ; Maj + Début / Fin ; annuler et rétablir, par champ ; double-clic sur un mot, triple-clic sur une ligne. Raccourcis de macOS et de Windows, chacun sur sa plateforme. Le découpage en mots et l'historique d'annulation sont des fonctions pures de `client-core`.
+  - **Tests** : chaque mouvement, sélection et effacement, sur une et sur plusieurs lignes, avec accents, emojis et ponctuation ; champ masqué (mot de passe) ; annuler et rétablir (frappe groupée, collage, bouton de la barre d'outils, composition au clavier, limite de l'historique, rétablir perdu après une frappe) ; double et triple clic ; les raccourcis existants (⌘B, ⌘I, Maj+Entrée, complétions) marchent toujours.
+  - **Refusé si** : un champ masqué laisse voir où sont ses mots ; un raccourci ne vaut que pour la zone d'écriture ; une allocation par frappe proportionnelle à tout l'historique.
+  - **Dépend de** : T63.
+
+- [ ] **T73** — Client : actions d'un message (RS4). F226, F227.
+  - **Fichiers** : `client-core/src/app/model/` (menu ouvert, copie), `app/view/chat.rs` et types des actions, `app/intent/`, `app/dismiss.rs`, `i18n/` (catalogue `actions.rs` nouveau ou `chat.rs`) ; `crates/client/src/views/message.rs`, `views/message_actions.rs` (nouveau : barre et menu), `chat_list/`, `icons.rs`, `assets/icons/` (répondre, modifier, supprimer, copier, désépingler).
+  - **Contenu** : les liens texte « Réagir », « Répondre », « Modifier », « Épingler », « Supprimer » disparaissent. Au survol, une barre d'icônes flotte en haut à droite du message : Réagir, Répondre, Modifier, « … », avec infobulles. Le clic droit sur le message, ou « … », ouvre un menu (icône et texte) : Réagir, Répondre, Modifier, Épingler ou Désépingler, Copier le texte, puis Supprimer à part, en rouge. « Copier le texte » met dans le presse-papiers le texte tel qu'écrit. Les droits ne changent pas : la liste des actions permises vient de `client-core`, la même pour la barre et le menu.
+  - **Tests** : actions offertes selon le rôle et l'auteur (membre sur son message, sur celui d'un autre, admin), message épinglé ou non, hors ligne ; un seul menu ouvert à la fois ; fermeture par un choix, Échap (avant la liste des pseudos, le sélecteur, la modification et la bande), changement de canal, message supprimé ; « Copier le texte » rend le texte brut d'un message mis en forme, spoiler compris.
+  - **Refusé si** : une action interdite paraît dans la barre ou le menu ; la barre déplace le texte du message quand elle apparaît ; un dessin au repos (fenêtre immobile) ajouté par le survol.
+  - **Dépend de** : T66, T67, T68, T71.
 
 ## Boucle de travail
 

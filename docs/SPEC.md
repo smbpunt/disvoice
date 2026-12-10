@@ -476,7 +476,7 @@ La V1.5 s'ajoute à la V1.4 et porte sur le chat texte : mise en forme, liens, e
 - **F115, F152 (étendues)** — Une réponse à l'un de mes messages me prévient comme une mention, et le serveur la compte à part (F215, F216).
 - **F164 (modifiée)** — La recherche existe, dans un serveur (F220). Les notifications restent absentes.
 - **F153, F168, F169, F170, F171, F174, F177, F180 (étendues)** — Partout où le client compte, affiche ou trie par mentions personnelles (accueil, accueil calme ou non, cartes, « On parle de vous », tri « Activité », panneau des salons), les réponses à mes messages comptent avec elles, si la case de F216 est cochée. Le texte montré par « On parle de vous » est un extrait au sens de F193, sur deux lignes au plus.
-- **F183 (modifiée)** — La colonne de droite montre les membres, ou la liste des épinglés (F218), ou les résultats de recherche (F222), un seul à la fois.
+- **F183 (modifiée)** — La colonne de droite montre les membres, ou la liste des épinglés (F218), ou la recherche et ses résultats (F220, F222), un seul à la fois.
 
 ### Mise en forme (§ 1)
 
@@ -525,11 +525,26 @@ La V1.5 s'ajoute à la V1.4 et porte sur le chat texte : mise en forme, liens, e
 
 ### Recherche (§ 6)
 
-- **F220** — L'en-tête du chat porte une barre de recherche, avec le choix « Ce canal » (par défaut) ou « Tout le serveur ». Entrée lance la recherche. « Tout le serveur » cherche dans le serveur ouvert, pas dans les autres.
+- **F220 (modifiée le 10/12/2026)** — Un bouton loupe dans l'en-tête du chat, à côté de celui des épinglés, ouvre la recherche dans la colonne de droite, à la place des membres : le champ de recherche sur toute la largeur de la colonne, dessous le choix « Ce canal » (par défaut) ou « Tout le serveur », puis les résultats (F222). Le champ prend le focus à l'ouverture. Entrée lance la recherche. Le même bouton, « Fermer » ou Échap ferment la recherche. « Tout le serveur » cherche dans le serveur ouvert, pas dans les autres.
 - **F221** — La recherche ignore la casse et les accents (« ete » trouve « Été »). Les mots sont des suites de lettres et de chiffres : signes de mise en forme, ponctuation et emojis ne se cherchent pas. Les mots cherchés d'un seul caractère sont ignorés ; il en faut au moins un de deux caractères ou plus, sinon « Tapez au moins deux caractères. ». Un message est trouvé s'il contient tous les mots cherchés, dans n'importe quel ordre ; un mot cherché correspond au début d'un mot du message (« épingl » trouve « épinglé », « chat » ne trouve pas « achat »). Une recherche fait 100 caractères au plus.
 - **F222** — Les résultats s'affichent dans la colonne de droite, à la place des membres, du plus récent au plus ancien, par pages de 25 (« Voir plus de résultats »). Chacun donne l'auteur, la date, le canal et un extrait du message (F193) où les mots cherchés sont en évidence ; un mot trouvé dans un spoiler masqué n'est pas mis en évidence. Cliquer saute au message (F214), en ouvrant son canal s'il le faut. Dans un résultat, l'extrait commence peu avant le premier mot trouvé visible ; si, dans un canal dont la mise en forme est activée, les mots ne sont trouvés que dans un spoiler ou dans le mot de langage d'un bloc, l'extrait part du début du texte, sans rien en évidence. Sans résultat : « Aucun résultat. ». Les résultats restent affichés quand on change de canal ; « Ce canal » vaut alors, pour la recherche suivante, le canal affiché. Fermer la recherche rend la colonne aux membres.
 - **F223** — Le serveur ne rend jamais un message que le demandeur ne peut pas lire : canal réservé aux admins pour un membre, message antérieur à son arrivée dans un canal « depuis l'arrivée », chat d'un canal réservé où il n'est qu'invité au vocal. La règle vaut pour chaque page.
 - **F224** — Un message supprimé disparaît des résultats, y compris de ceux déjà affichés. Un message modifié se trouve par son nouveau texte et plus par l'ancien ; un résultat affiché dont le message est modifié montre le nouveau texte, ou disparaît s'il ne correspond plus. Si un résultat affiché n'est plus lisible au moment du clic (supprimé entre-temps, canal devenu réservé), le client ne saute pas, affiche « Ce message n'est plus disponible. » et retire le résultat. Les résultats d'un canal que je ne vois plus sont retirés dès que je le perds, et ceux d'un canal dont le réglage d'historique change (F53) aussi ; la liste des épinglés ouverte sur ce canal est alors redemandée.
+
+### Retours de la séance du 10/12/2026
+
+Corrections demandées par Bastien après les premiers essais de la V1.5 (version `0.5.0-beta.2`). F220 est modifiée, plus haut.
+
+- **F225** — Tous les champs de saisie (zone d'écriture, recherche, formulaires) se comportent comme un champ texte du système :
+  - par mot : ⌥← et ⌥→ déplacent le curseur (Ctrl+← et Ctrl+→ sous Windows), avec Maj ils sélectionnent ; ⌥⌫ efface le mot précédent et ⌥Suppr le mot suivant (Ctrl+Retour arrière, Ctrl+Suppr) ;
+  - par ligne et par texte, sous macOS : ⌘← et ⌘→ vont au début et à la fin de la ligne, ⌘↑ et ⌘↓ au début et à la fin du texte, avec Maj ils sélectionnent ; ⌘⌫ efface jusqu'au début de la ligne. Sous Windows : Début et Fin pour la ligne, Ctrl+Début et Ctrl+Fin pour le texte ;
+  - Maj+Début et Maj+Fin sélectionnent jusqu'au début et à la fin de la ligne ;
+  - annuler et rétablir : ⌘Z et ⇧⌘Z (Ctrl+Z et Ctrl+Y sous Windows). L'historique est propre à chaque champ ; une frappe continue s'annule d'un seul coup ; il se vide quand le champ est vidé par l'application (message envoyé, formulaire fermé) ;
+  - un double-clic sélectionne le mot, un triple-clic la ligne.
+
+  Dans un champ masqué (mot de passe), le champ entier compte pour un seul mot.
+- **F226** — Les actions d'un message ne sont plus des liens texte. Au survol, une barre d'icônes flotte en haut à droite du message, par-dessus son coin, sans déplacer le texte : « Réagir », « Répondre », « Modifier », puis « … » ; chaque icône a son infobulle. Un clic droit sur le message, ou « … », ouvre un menu de toutes les actions permises, icône et texte : « Réagir », « Répondre », « Modifier », « Épingler » ou « Désépingler », « Copier le texte », puis « Supprimer » à part, en rouge. Le menu se ferme par un choix, un clic à côté ou Échap. Les droits ne changent pas (F33, F34, F206, F211, F217) : une action interdite n'apparaît ni dans la barre ni dans le menu.
+- **F227** — « Copier le texte » copie dans le presse-papiers le texte du message tel qu'il a été écrit, signes de mise en forme compris. Tout lecteur du message a cette action.
 
 ### Rôles (ajouts V1.5)
 
