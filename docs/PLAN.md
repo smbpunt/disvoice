@@ -156,12 +156,7 @@ Refus à la relecture, en plus de ceux de la V1.5 : un changement dans `crates/p
   - **Refusé si** : il reste un champ de recherche ou des pastilles dans l'en-tête du chat ; la fenêtre ne se déplace plus par sa barre de titre autour du champ ; l'état de la recherche est tenu dans `crates/client`.
   - **Dépend de** : T69.
 
-- [ ] **T72** — Client : raccourcis de saisie d'un champ texte ordinaire (RS3). F225.
-  - **Fichiers** : `client-core/src/app/text_field.rs` et `app/text_field/`, `app/model/input.rs`, `app/intent/` (saisie) ; `crates/client/src/keys.rs`, `text_input/`.
-  - **Contenu** : pour tous les champs (zone d'écriture, recherche, formulaires) : déplacement, sélection et effacement par mot ; par ligne et par texte ; Maj + Début / Fin ; annuler et rétablir, par champ ; double-clic sur un mot, triple-clic sur une ligne. Raccourcis de macOS et de Windows, chacun sur sa plateforme. Le découpage en mots et l'historique d'annulation sont des fonctions pures de `client-core`.
-  - **Tests** : chaque mouvement, sélection et effacement, sur une et sur plusieurs lignes, avec accents, emojis et ponctuation ; champ masqué (mot de passe) ; annuler et rétablir (frappe groupée, collage, bouton de la barre d'outils, composition au clavier, limite de l'historique, rétablir perdu après une frappe) ; double et triple clic ; les raccourcis existants (⌘B, ⌘I, Maj+Entrée, complétions) marchent toujours.
-  - **Refusé si** : un champ masqué laisse voir où sont ses mots ; un raccourci ne vaut que pour la zone d'écriture ; une allocation par frappe proportionnelle à tout l'historique.
-  - **Dépend de** : T63.
+T72 est faite : voir [v1.5/historique.md](v1.5/historique.md).
 
 - [ ] **T73** — Client : actions d'un message (RS4). F226, F227.
   - **Fichiers** : `client-core/src/app/model/` (menu ouvert, copie), `app/view/chat.rs` et types des actions, `app/intent/`, `app/dismiss.rs`, `i18n/` (catalogue `actions.rs` nouveau ou `chat.rs`) ; `crates/client/src/views/message.rs`, `views/message_actions.rs` (nouveau : barre et menu), `chat_list/`, `icons.rs`, `assets/icons/` (répondre, modifier, supprimer, copier, désépingler).

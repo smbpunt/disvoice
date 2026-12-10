@@ -213,6 +213,10 @@ Bob mentionne alice (`@alice`, `@tous`) dans quatre salons du principal et écri
 | T70.1 | `@alice voici ||secret 😀||` cité, épinglé, cherché, dans « On parle de vous » : spoiler masqué partout. | |
 | T66.8, T69.10, T70.4 | Fin de séance, réseau coupé : « Liste indisponible » ; résultats et épinglés reviennent ; bouton emoji caché hors ligne : dire si cela convient. | |
 
+| T72.1, T72.2, T72.3 | Raccourcis d'un champ texte ordinaire dans tous les champs : par mot, par ligne, par texte, sur Mac puis sous Windows. | |
+| T72.4, T72.5 | Annuler et rétablir : frappe d'un seul coup, gras, complétions, accent mort ; rien après l'envoi. | |
+| T72.6, T72.7, T72.8 | Double et triple clic, mot de passe ; raccourcis d'avant gardés ; ⌘⌫ dans un paragraphe replié : dire si cela convient. | |
+
 Les retours RS1 à RS4 de la séance du 10/12/2026 ne sont pas des essais : voir [V1.5, « Retours de la séance »](v1.5/essais.md#retours-de-la-séance-10122026).
 
 ## 11. Fin de séance (relances, fichiers abîmés)

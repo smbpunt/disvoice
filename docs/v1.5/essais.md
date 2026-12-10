@@ -160,13 +160,28 @@ Points relevés par la relecture de T70 ; rien n'est vu à l'écran. L'écart à
 | T70.3 | Canal sans mise en forme : taper `` `:sm `` (après un accent grave). La liste des emojis s'ouvre, alors qu'avec la mise en forme elle ne s'ouvre pas dans du code ; une mention `` `@bob` ``, elle, ne compte jamais (F198). Dire si cela convient. | |
 | T70.4 | Hors ligne, le bouton emoji de la zone d'écriture disparaît, comme la barre d'outils (T63). Dire si cela convient. | |
 
+### T72 — raccourcis de saisie (F225)
+
+Rien n'a été vu à l'écran ; les liaisons de Windows ne sont compilées que par la CI. À faire dans la zone d'écriture, la barre de recherche, le formulaire d'ajout d'un serveur et un champ de mot de passe.
+
+| N° | Essai | Revu |
+| --- | --- | --- |
+| T72.1 | Mac, par mot : ⌥← / ⌥→, avec ⇧ la sélection, ⌥⌫ et ⌥Suppr. Aucun n'est pris par le système. | |
+| T72.2 | Mac, par ligne et par texte : ⌘← / ⌘→, ⌘↑ / ⌘↓, avec ⇧ la sélection ; ⌘⌫ au milieu puis au début d'une ligne ; Maj+Début / Maj+Fin. | |
+| T72.3 | Windows : Ctrl+← / Ctrl+→ (début du mot suivant), avec Maj la sélection, Ctrl+Retour arrière, Ctrl+Suppr, Début / Fin, Ctrl+Début / Ctrl+Fin, Ctrl+Z, Ctrl+Y. | |
+| T72.4 | Annuler : une phrase tapée part d'un seul ⌘Z ; après ⌘Z puis une frappe, ⇧⌘Z ne fait rien ; gras par ⌘B, complétion `@pseudo`, `:nom`, emoji du sélecteur : un ⌘Z chacun ; après un message envoyé, ⌘Z ne rend rien. | |
+| T72.5 | Accent mort (`^` puis `e`), accent par appui long, méthode de saisie : ⌘Z ne laisse pas de `^` seul et annule avec le mot autour. | |
+| T72.6 | Double-clic sur un mot, un emoji, un signe, une ligne vide (rien) ; triple-clic sur une ligne de la zone d'écriture ; double-clic dans un mot de passe : tout est sélectionné, et ⌥← va au bout du champ. | |
+| T72.7 | Rien de perdu : ⌘B, ⌘I, Maj+Entrée, Entrée, ↑ / ↓ dans la liste des pseudos et entre les lignes, Échap, Début / Fin. | |
+| T72.8 | Long paragraphe replié : ⌘← va au début du paragraphe et ⌘⌫ efface jusque-là (ligne écrite, pas ligne affichée) : dire si cela convient. | |
+
 ### Retours de la séance (10/12/2026)
 
 Écarts relevés par Bastien en lançant le client `0.5.0-beta.1`. Rien n'est corrigé ; à reprendre dans une tâche de correction.
 
 - **RS1 — Recherche** : le champ est écrasé (une trentaine de pixels, on ne lit que « Re… »). La barre n'a qu'une largeur maximale, le champ part d'une largeur nulle et la place libre de l'en-tête va à la note vide après le nom du canal (`views/search_results.rs`, `views/chat.rs`). Les pastilles « Ce canal » / « Tout le serveur » n'ont pas non plus leur place dans l'en-tête. Décision, revue par Bastien le même jour sur une maquette : la barre de recherche va dans la barre de titre de la fenêtre, centrée, avec l'invite « Rechercher dans {serveur} », cachée sur l'accueil. Les résultats restent dans la colonne de droite ; les pastilles de portée sont en haut des résultats, et un clic relance la recherche affichée. La barre de titre native de la fenêtre disparaît : les boutons de la fenêtre se fondent dans la rangée du haut (F228). F220 est modifiée (T71). Une première décision (loupe dans l'en-tête, champ dans la colonne de droite) est abandonnée.
 - **RS2 — Messages épinglés** : ne pas afficher le bouton de l'en-tête quand le canal n'a aucun épinglé. Le client ne connaît ce nombre qu'en ouvrant la liste (`FetchPins`) : il faut un changement de protocole. Mis de côté, noté dans [PISTES.md](../PISTES.md).
-- **RS3 — Saisie** : les champs doivent se comporter comme n'importe quel champ texte du système. Il manque le déplacement, la sélection et l'effacement par mot (⌥ + flèches et ⌥⌫ sur Mac, Ctrl sur Windows), par ligne et par texte sur Mac (⌘ + flèches, ⌘⌫, ⌘↑ / ⌘↓), Maj + Début / Fin, annuler et rétablir (⌘Z, ⇧⌘Z ; Ctrl+Z, Ctrl+Y), le double-clic sur un mot et le triple-clic sur une ligne. Logique dans `client-core` (`app/text_field.rs`), raccourcis dans `crates/client/src/keys.rs`. Vaut pour tous les champs : zone d'écriture, recherche, formulaires.
+- **RS3 — Saisie** (corrigé par T72, essais T72.1 à T72.8) : les champs doivent se comporter comme n'importe quel champ texte du système. Il manque le déplacement, la sélection et l'effacement par mot (⌥ + flèches et ⌥⌫ sur Mac, Ctrl sur Windows), par ligne et par texte sur Mac (⌘ + flèches, ⌘⌫, ⌘↑ / ⌘↓), Maj + Début / Fin, annuler et rétablir (⌘Z, ⇧⌘Z ; Ctrl+Z, Ctrl+Y), le double-clic sur un mot et le triple-clic sur une ligne. Logique dans `client-core` (`app/text_field.rs`), raccourcis dans `crates/client/src/keys.rs`. Vaut pour tous les champs : zone d'écriture, recherche, formulaires.
 - **RS4 — Actions d'un message** : « Réagir », « Répondre », « Modifier », « Épingler », « Supprimer » en liens texte prennent trop de place. Décision, sur le modèle de Discord :
   - au survol, une petite barre d'icônes flotte en haut à droite du message, par-dessus son coin : Réagir (icône d'emoji), Répondre, Modifier, puis « … » qui ouvre le menu ci-dessous ; chaque icône a son infobulle ;
   - un clic droit sur le message ouvre un menu avec toutes les actions permises, icône et texte : Réagir, Répondre, Modifier, Épingler ou Désépingler, Copier le texte, puis Supprimer à part, en rouge ;
