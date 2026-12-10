@@ -1,13 +1,13 @@
-//! Navigation à l'écran (F164 à F166, F182) : onglet ouvert de la barre du
-//! haut, et barre d'appel, présente sur tous les écrans tant qu'on est en
-//! vocal, sauf sur la page de réglages.
+//! Navigation on screen (F164 to F166, F182, F228): what the top row
+//! carries, and the call bar, shown on every screen while in voice, except
+//! on the settings page.
 
 use super::super::intent::Slider;
 use super::super::model::AppModel;
 use super::super::panels::Panel;
 use super::super::states::ServerStates;
 use super::panels::slider;
-use super::{MainView, SliderView};
+use super::{MainView, SearchBarView, SliderView, search};
 use crate::i18n::VoiceLabel;
 
 /// Onglet de la barre du haut (F164).
@@ -34,13 +34,37 @@ pub struct CallBarView {
     pub watching: Option<String>,
 }
 
-/// Onglet ouvert : la barre du haut n'existe que hors d'un serveur (F164,
-/// F165).
-pub(super) fn tab(main: &MainView) -> Option<NavTab> {
+/// What the top row, title bar of the window, carries (F228).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TitleBarView {
+    /// Outside a server: logo, tabs with this one open, settings and my
+    /// avatar (F164).
+    Navigation(NavTab),
+    /// In an open server: the search bar (F220).
+    Search(SearchBarView),
+    /// Server offline or connecting: only room to move the window (F165,
+    /// F228).
+    Blank,
+}
+
+impl TitleBarView {
+    /// Open tab, outside a server.
+    pub fn tab(&self) -> Option<NavTab> {
+        match self {
+            Self::Navigation(tab) => Some(*tab),
+            Self::Search(_) | Self::Blank => None,
+        }
+    }
+}
+
+/// Top row for the screen: tabs only outside a server (F164, F165), the
+/// search bar only in an open server (F220).
+pub(super) fn title_bar(model: &AppModel, main: &MainView) -> TitleBarView {
     match main {
-        MainView::Empty | MainView::Home(_) => Some(NavTab::Home),
-        MainView::Servers(_) => Some(NavTab::Servers),
-        MainView::Offline(_) | MainView::Server(_) => None,
+        MainView::Empty | MainView::Home(_) => TitleBarView::Navigation(NavTab::Home),
+        MainView::Servers(_) => TitleBarView::Navigation(NavTab::Servers),
+        MainView::Server(server) => TitleBarView::Search(search::bar(model, &server.name)),
+        MainView::Offline(_) => TitleBarView::Blank,
     }
 }
 

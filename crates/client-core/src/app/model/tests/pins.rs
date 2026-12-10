@@ -6,6 +6,7 @@ use disvoice_protocol::{
     Role, ServerMessage,
 };
 
+use super::message_menu::{menu, offered};
 use super::{ANNONCES, BOB, DISCUSSION, Harness, channel, history_anchor, message, message_id};
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{Intent, PinIntent};
@@ -246,12 +247,11 @@ fn only_admins_see_the_pin_actions() {
             message_id: message_id(160),
         },
     );
-    assert!(chat(&member).messages.iter().all(|shown| {
-        !shown
-            .actions
-            .iter()
-            .any(|a| matches!(a.action, MessageAction::Pin | MessageAction::Unpin))
-    }));
+    for id in [160, 161] {
+        let offered = offered(&mut member, id);
+        assert!(!offered.contains(&MessageAction::Pin), "{id}");
+        assert!(!offered.contains(&MessageAction::Unpin), "{id}");
+    }
     assert!(shown(&member, 160).pin.pinned);
     let mut admin = opened(Role::Admin);
     admin.message(
@@ -261,9 +261,8 @@ fn only_admins_see_the_pin_actions() {
             message_id: message_id(160),
         },
     );
-    let pin_action = |id: u64| {
-        shown(&admin, id)
-            .actions
+    let mut pin_action = |id: u64| {
+        menu(&mut admin, id)
             .into_iter()
             .find(|a| matches!(a.action, MessageAction::Pin | MessageAction::Unpin))
             .expect("action")

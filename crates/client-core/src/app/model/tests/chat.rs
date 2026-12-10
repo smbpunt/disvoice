@@ -181,10 +181,10 @@ fn authors_edit_their_messages_which_then_show_edited() {
     harness.connect(1, "Un", Role::Member);
     created(&mut harness, message(5, ANNONCES, ME));
     created(&mut harness, message(6, ANNONCES, BOB));
-    let messages = chat(&harness).messages;
-    let offered = |index: usize| offered(&messages[index]);
-    assert!(offered(0).contains(&Edit) && offered(0).contains(&Delete));
-    assert!(!offered(1).contains(&Edit) && !offered(1).contains(&Delete));
+    let own = offered(&mut harness, 5);
+    assert!(own.contains(&Edit) && own.contains(&Delete));
+    let other = offered(&mut harness, 6);
+    assert!(!other.contains(&Edit) && !other.contains(&Delete));
     harness.intent(Intent::StartEdit(message_id(6)));
     assert!(!chat(&harness).composer.editing);
     harness.intent(Intent::StartEdit(message_id(5)));
@@ -234,7 +234,7 @@ fn deletion_is_for_authors_and_admins() {
     let mut admin = Harness::new();
     admin.connect(1, "Un", Role::Admin);
     created(&mut admin, message(6, ANNONCES, BOB));
-    assert!(offered(&chat(&admin).messages[0]).contains(&Delete));
+    assert!(offered(&mut admin, 6).contains(&Delete));
     let commands = admin.intent(Intent::DeleteMessage(message_id(6)));
     assert_eq!(requests(&commands).len(), 1);
     admin.message(

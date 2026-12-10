@@ -71,10 +71,9 @@ pub enum ActionEffect {
 }
 
 impl MessageView {
-    /// Actions of the hover bar, before "…": those of the menu that have a
-    /// place in the bar, in the same order (F226).
-    pub fn bar(&self) -> impl Iterator<Item = &MessageActionView> {
-        self.actions.iter().filter(|view| view.action.in_bar())
+    /// The menu of this message is open: its bar stays shown (F226).
+    pub fn menu_open(&self) -> bool {
+        self.menu.is_some()
     }
 }
 
@@ -120,20 +119,30 @@ pub(super) fn permitted(standing: Standing) -> Vec<MessageAction> {
     .collect()
 }
 
-/// Permitted actions of `message`, with their text and their effect.
+/// Actions of `message` on screen, with their text and their effect: the
+/// bar always (the head of the permitted list), the whole list only while
+/// the menu is open. The menu alone offers "Copier le texte": only the
+/// message whose menu is open carries its text.
 pub(super) fn views(
     message: &ChatMessage,
     standing: Standing,
     lang: Lang,
-) -> Vec<MessageActionView> {
-    permitted(standing)
-        .into_iter()
-        .map(|action| MessageActionView {
-            action,
-            label: label(action, lang),
-            effect: effect(action, message),
-        })
-        .collect()
+    menu_open: bool,
+) -> (Vec<MessageActionView>, Option<Vec<MessageActionView>>) {
+    let permitted = permitted(standing);
+    let view = |action| MessageActionView {
+        action,
+        label: label(action, lang),
+        effect: effect(action, message),
+    };
+    let bar = permitted
+        .iter()
+        .copied()
+        .filter(|action| action.in_bar())
+        .map(view)
+        .collect();
+    let menu = menu_open.then(|| permitted.into_iter().map(view).collect());
+    (bar, menu)
 }
 
 /// Text of an action: the existing label of each action, and the new one

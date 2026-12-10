@@ -13,6 +13,8 @@ mod metrics;
 mod search;
 #[cfg(test)]
 mod tests;
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+mod title_bar;
 
 use std::rc::Rc;
 
@@ -23,6 +25,8 @@ pub(crate) use colors::Colors;
 pub(crate) use emoji::EmojiSizes;
 pub(crate) use metrics::{Fonts, Opacities, Radii, Shadows, Sizes, Spacing, TextSizes, Weights};
 pub(crate) use search::SearchSizes;
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+pub(crate) use title_bar::TitleBarSizes;
 
 /// Un thème complet.
 #[derive(Debug, Clone, PartialEq)]
@@ -42,6 +46,9 @@ pub(crate) struct Theme {
     pub(crate) emoji: EmojiSizes,
     /// Barre de recherche.
     pub(crate) search: SearchSizes,
+    /// Top row, title bar of the window (F228), where the client draws it.
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    pub(crate) title_bar: TitleBarSizes,
 }
 
 impl Theme {
@@ -69,6 +76,8 @@ impl Theme {
             font: Fonts::new(),
             emoji: EmojiSizes::new(),
             search: SearchSizes::new(),
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
+            title_bar: TitleBarSizes::new(),
         }
     }
 }

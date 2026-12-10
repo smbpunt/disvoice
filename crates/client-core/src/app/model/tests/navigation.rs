@@ -53,7 +53,7 @@ fn the_client_opens_on_home() {
     let harness = Harness::new();
     assert_eq!(harness.model.screen, Screen::Home);
     let view = harness.view();
-    assert_eq!(view.tab, Some(NavTab::Home));
+    assert_eq!(view.title_bar.tab(), Some(NavTab::Home));
     assert_eq!(view.main, MainView::Empty);
     assert_eq!(view.call, None);
 }
@@ -64,10 +64,10 @@ fn the_client_opens_on_home() {
 fn each_tab_shows_its_screen() {
     let mut harness = two_servers_at_home();
     assert!(matches!(harness.view().main, MainView::Home(_)));
-    assert_eq!(harness.view().tab, Some(NavTab::Home));
+    assert_eq!(harness.view().title_bar.tab(), Some(NavTab::Home));
     assert!(harness.intent(Intent::OpenServers).is_empty());
     let view = harness.view();
-    assert_eq!(view.tab, Some(NavTab::Servers));
+    assert_eq!(view.title_bar.tab(), Some(NavTab::Servers));
     assert!(matches!(view.main, MainView::Servers(_)));
     let names: Vec<_> = view.servers.iter().map(|item| item.name.as_str()).collect();
     assert_eq!(names, ["Alpha", "Bravo"]);
@@ -93,11 +93,14 @@ fn a_server_is_opened_then_left() {
     harness.intent(Intent::OpenServers);
     harness.intent(Intent::SelectServer(A));
     let view = harness.view();
-    assert_eq!((shown_server(&view), view.tab), (Some(A), None));
+    assert_eq!((shown_server(&view), view.title_bar.tab()), (Some(A), None));
     assert_eq!(harness.model.screen, Screen::Server(A));
     harness.intent(Intent::OpenHome);
     let view = harness.view();
-    assert_eq!((shown_server(&view), view.tab), (None, Some(NavTab::Home)));
+    assert_eq!(
+        (shown_server(&view), view.title_bar.tab()),
+        (None, Some(NavTab::Home))
+    );
 
     harness.event(
         B,
@@ -107,7 +110,7 @@ fn a_server_is_opened_then_left() {
     harness.intent(Intent::SelectServer(B));
     let view = harness.view();
     assert!(matches!(view.main, MainView::Offline(_)), "{:?}", view.main);
-    assert_eq!(view.tab, None);
+    assert_eq!(view.title_bar.tab(), None);
     // Un serveur retiré pendant qu'il est affiché : retour à l'accueil.
     harness.intent(Intent::RemoveServer(B));
     harness.intent(Intent::ConfirmRemoveServer);
@@ -346,7 +349,7 @@ fn the_top_bar_shows_my_avatar() {
     assert_eq!(harness.view().me, None);
     let mut harness_with_servers = two_servers_at_home();
     let view = harness_with_servers.view();
-    assert_eq!(view.tab, Some(NavTab::Home));
+    assert_eq!(view.title_bar.tab(), Some(NavTab::Home));
     assert_eq!(view.me, Some(Monogram::of("alice")));
     harness_with_servers.intent(Intent::OpenServers);
     assert_eq!(harness_with_servers.view().me, Some(Monogram::of("alice")));

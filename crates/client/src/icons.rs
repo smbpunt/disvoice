@@ -41,6 +41,14 @@ pub(crate) const SMILE: &str = "icons/smile.svg";
 /// Épinglés : bouton de l'en-tête du chat, marque et ligne d'épinglage
 /// du fil (F218, F219).
 pub(crate) const PIN: &str = "icons/pin.svg";
+/// Magnifier of the search bar, in the top row (F220).
+pub(crate) const SEARCH: &str = "icons/search.svg";
+/// Window buttons drawn by the client on Windows (F228): minimise,
+/// maximise, restore, close.
+pub(crate) const WINDOW_MINIMIZE: &str = "icons/minus.svg";
+pub(crate) const WINDOW_MAXIMIZE: &str = "icons/square.svg";
+pub(crate) const WINDOW_RESTORE: &str = "icons/copy.svg";
+pub(crate) const WINDOW_CLOSE: &str = "icons/x.svg";
 
 /// Boutons de la barre d'outils de la zone d'écriture (F195).
 const BOLD: &str = "icons/bold.svg";
@@ -52,15 +60,16 @@ const LIST: &str = "icons/list.svg";
 const EYE_OFF: &str = "icons/eye-off.svg";
 
 /// Actions of a message: hover bar and menu (F226, F227). React and Pin
-/// reuse [`SMILE`] and [`PIN`].
+/// reuse [`SMILE`] and [`PIN`]; "Copier le texte" reuses the Lucide "copy"
+/// drawing of [`WINDOW_RESTORE`], embedded once.
 const REPLY: &str = "icons/reply.svg";
 const PENCIL: &str = "icons/pencil.svg";
 const PIN_OFF: &str = "icons/pin-off.svg";
-const COPY: &str = "icons/copy.svg";
+const COPY: &str = WINDOW_RESTORE;
 const TRASH: &str = "icons/trash-2.svg";
 
 /// Fichiers embarqués, par chemin.
-const EMBEDDED: [(&str, &[u8]); 30] = [
+const EMBEDDED: [(&str, &[u8]); 34] = [
     (MIC, include_bytes!("../assets/icons/mic.svg")),
     (SMILE, include_bytes!("../assets/icons/smile.svg")),
     (MIC_OFF, include_bytes!("../assets/icons/mic-off.svg")),
@@ -110,10 +119,17 @@ const EMBEDDED: [(&str, &[u8]); 30] = [
     (LIST, include_bytes!("../assets/icons/list.svg")),
     (EYE_OFF, include_bytes!("../assets/icons/eye-off.svg")),
     (PIN, include_bytes!("../assets/icons/pin.svg")),
+    (SEARCH, include_bytes!("../assets/icons/search.svg")),
+    (WINDOW_MINIMIZE, include_bytes!("../assets/icons/minus.svg")),
+    (
+        WINDOW_MAXIMIZE,
+        include_bytes!("../assets/icons/square.svg"),
+    ),
+    (WINDOW_RESTORE, include_bytes!("../assets/icons/copy.svg")),
+    (WINDOW_CLOSE, include_bytes!("../assets/icons/x.svg")),
     (REPLY, include_bytes!("../assets/icons/reply.svg")),
     (PENCIL, include_bytes!("../assets/icons/pencil.svg")),
     (PIN_OFF, include_bytes!("../assets/icons/pin-off.svg")),
-    (COPY, include_bytes!("../assets/icons/copy.svg")),
     (TRASH, include_bytes!("../assets/icons/trash-2.svg")),
 ];
 
@@ -210,6 +226,11 @@ mod tests {
             SETTINGS,
             SMILE,
             PIN,
+            SEARCH,
+            WINDOW_MINIMIZE,
+            WINDOW_MAXIMIZE,
+            WINDOW_RESTORE,
+            WINDOW_CLOSE,
         ];
         let icons: Vec<&str> = ALL
             .map(path)
@@ -217,7 +238,7 @@ mod tests {
             .chain([CHEVRON_LEFT])
             .chain(library)
             .chain(FormatButton::ALL.map(format))
-            .chain([REPLY, PENCIL, PIN_OFF, COPY, TRASH])
+            .chain([REPLY, PENCIL, PIN_OFF, TRASH])
             .collect();
         for path in &icons {
             let text = loaded_svg(path);

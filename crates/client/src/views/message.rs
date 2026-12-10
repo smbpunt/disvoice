@@ -65,7 +65,7 @@ pub(crate) fn render(message: &MessageView, ctx: &Painter<'_>) -> impl IntoEleme
         })
         .when(message.editing, |row| row.bg(t.color.selected))
         // Menu open: the message stays lit as under the pointer (F226).
-        .when(message.menu_open, |row| row.bg(hover))
+        .when(message.menu_open(), |row| row.bg(hover))
         .on_mouse_down(
             MouseButton::Right,
             ctx.menu.on_right_click(message.id, ctx.intents),
@@ -87,8 +87,9 @@ pub(crate) fn render(message: &MessageView, ctx: &Painter<'_>) -> impl IntoEleme
         .child(message_actions::bar(message, ctx, group))
         .children(
             message
-                .menu_open
-                .then(|| message_actions::menu(message, ctx)),
+                .menu
+                .as_deref()
+                .map(|menu| message_actions::menu(message.id, menu, ctx)),
         )
 }
 

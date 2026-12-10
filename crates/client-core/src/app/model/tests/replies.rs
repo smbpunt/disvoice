@@ -235,7 +235,7 @@ fn refused_reply(harness: &mut Harness, code: ErrorCode) {
 fn no_reply_while_editing() {
     let mut harness = opened(Role::Member);
     created(&mut harness, message(201, ANNONCES, ME));
-    assert!(offered(&shown(&harness, 160)).contains(&MessageAction::Reply));
+    assert!(offered(&mut harness, 160).contains(&MessageAction::Reply));
     start(&mut harness, 160);
     harness.intent(Intent::StartEdit(message_id(201)));
     assert_eq!(band(&harness), None);

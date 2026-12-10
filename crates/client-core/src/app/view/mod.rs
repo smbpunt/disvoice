@@ -53,7 +53,7 @@ pub use modal_types::{
     AddServerView, FingerprintView, InviteView, ModalView, PasswordView, RemoveServerView,
 };
 pub use moderation::{ModerationAction, ModerationView};
-pub use navigation::{CallBarView, NavTab};
+pub use navigation::{CallBarView, NavTab, TitleBarView};
 pub use panel_types::{
     AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, AudioView, BanOption, BanView,
     ChannelSettingView, DeviceOption, DevicesView, IdentityView, LevelView, MicTestView,
@@ -107,11 +107,11 @@ impl AppModel {
         let in_call = share::in_call(self, share.viewer.as_ref(), covered);
         let main = self.main_view(states, in_call.as_ref());
         let (focus, focus_revision) = self.focus_target(modal.as_ref(), &main);
-        let tab = navigation::tab(&main);
+        let title_bar = navigation::title_bar(self, &main);
         AppView {
             servers: server_items::items(self, states),
-            tab,
-            me: tab.and_then(|_| home::my_monogram(self)),
+            me: title_bar.tab().and_then(|_| home::my_monogram(self)),
+            title_bar,
             focus,
             focus_revision,
             main,
@@ -226,9 +226,10 @@ impl AppView {
                 .chat()
                 .and_then(|chat| chat.picker.as_ref())
                 .map(|picker| &picker.search),
-            (Field::Search, None, MainView::Server(server)) => {
-                server.chat().map(|chat| &chat.search.query)
-            }
+            (Field::Search, None, MainView::Server(_)) => match &self.title_bar {
+                TitleBarView::Search(bar) => Some(&bar.query),
+                TitleBarView::Navigation(_) | TitleBarView::Blank => None,
+            },
             (
                 Field::Host
                 | Field::Port

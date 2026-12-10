@@ -6,34 +6,55 @@
 
 use std::time::Duration;
 
-use disvoice_protocol::{ChatMessage, MessageBody, PinState, Role, ServerMessage};
+use disvoice_protocol::{
+    ChatMessage, ErrorCode, HistoryState, MessageBody, PinState, Role, ServerMessage,
+};
 
-use super::pins::{SERVER, chat, opened, shown};
+use super::call::in_call;
+use super::pins::{DONE, SERVER, chat, opened, page, shown};
 use super::replies::created;
-use super::{ANNONCES, BOB, DISCUSSION, Harness, ME, channel, message, message_id};
+use super::{ANNONCES, BOB, DISCUSSION, Harness, ME, SALON, channel, message, message_id};
 use crate::app::intent::{
     Field, HoverSpot, Intent, MessageMenuIntent, PinIntent, PointerMove, ReactIntent, ReplyIntent,
 };
+use crate::app::thread::{Reading, ScrollReport};
+use crate::app::view::CenterView;
 use crate::app::view::MessageAction::{self, CopyText, Delete, Edit, Pin, React, Reply, Unpin};
-use crate::app::view::{ActionEffect, MessageView};
-use crate::servers::{ConnectionStatus, RetryCause, ServerEventKind, ServerId};
+use crate::app::view::{ActionEffect, MessageActionView};
+use crate::servers::{ConnectionStatus, RetryCause, ServerEventKind, ServerId, StopReason};
 
-/// Action sent by an entry of a message's menu.
-fn sent(view: &MessageView, action: MessageAction) -> Intent {
-    match view
-        .actions
-        .iter()
-        .find(|a| a.action == action)
-        .map(|a| &a.effect)
-    {
-        Some(ActionEffect::Send(intent)) => intent.clone(),
-        other => panic!("{action:?}: {other:?}"),
-    }
+/// Entries of the menu of message `id`, read with the menu open; the menu
+/// is closed again.
+pub(super) fn menu(harness: &mut Harness, id: u64) -> Vec<MessageActionView> {
+    open(harness, id);
+    let entries = shown(harness, id).menu.expect("menu open");
+    harness.intent(Intent::MessageMenu(MessageMenuIntent::Close));
+    entries
 }
 
-/// Actions offered on a message, in menu order.
-pub(super) fn offered(view: &MessageView) -> Vec<MessageAction> {
-    view.actions.iter().map(|action| action.action).collect()
+/// Actions offered on message `id`, in menu order.
+pub(super) fn offered(harness: &mut Harness, id: u64) -> Vec<MessageAction> {
+    menu(harness, id).iter().map(|entry| entry.action).collect()
+}
+
+/// Actions of the hover bar of message `id`.
+fn bar(harness: &Harness, id: u64) -> Vec<MessageAction> {
+    shown(harness, id)
+        .bar
+        .iter()
+        .map(|entry| entry.action)
+        .collect()
+}
+
+/// Action sent by the entry `action` of the menu of message `id`.
+fn sent(harness: &mut Harness, id: u64, action: MessageAction) -> Intent {
+    match menu(harness, id).into_iter().find(|a| a.action == action) {
+        Some(MessageActionView {
+            effect: ActionEffect::Send(intent),
+            ..
+        }) => intent,
+        other => panic!("{action:?}: {other:?}"),
+    }
 }
 
 fn open(harness: &mut Harness, id: u64) {
@@ -45,7 +66,7 @@ fn open_on(harness: &Harness) -> Vec<u64> {
     chat(harness)
         .messages
         .iter()
-        .filter(|shown| shown.menu_open)
+        .filter(|shown| shown.menu_open())
         .map(|shown| shown.id.get())
         .collect()
 }
@@ -66,11 +87,11 @@ fn a_member_gets_edit_and_delete_on_their_own_message_only() {
     created(&mut harness, message(201, ANNONCES, ME));
     created(&mut harness, pinned(202));
     assert_eq!(
-        offered(&shown(&harness, 201)),
+        offered(&mut harness, 201),
         [React, Reply, Edit, CopyText, Delete]
     );
-    assert_eq!(offered(&shown(&harness, 160)), [React, Reply, CopyText]);
-    assert_eq!(offered(&shown(&harness, 202)), [React, Reply, CopyText]);
+    assert_eq!(offered(&mut harness, 160), [React, Reply, CopyText]);
+    assert_eq!(offered(&mut harness, 202), [React, Reply, CopyText]);
 }
 
 /// F34, F217: an admin pins or unpins and deletes any message, and edits
@@ -80,9 +101,8 @@ fn an_admin_pins_unpins_and_deletes_any_message() {
     let mut harness = opened(Role::Admin);
     created(&mut harness, pinned(202));
     created(&mut harness, message(203, ANNONCES, ME));
-    let other = shown(&harness, 160);
-    assert_eq!(offered(&other), [React, Reply, Pin, CopyText, Delete]);
-    let effects: Vec<ActionEffect> = other.actions.iter().map(|a| a.effect.clone()).collect();
+    let other = menu(&mut harness, 160);
+    let effects: Vec<ActionEffect> = other.iter().map(|a| a.effect.clone()).collect();
     let id = message_id(160);
     assert_eq!(
         effects,
@@ -94,7 +114,7 @@ fn an_admin_pins_unpins_and_deletes_any_message() {
             ActionEffect::Send(Intent::DeleteMessage(id)),
         ]
     );
-    let labels: Vec<&str> = other.actions.iter().map(|a| a.label.as_str()).collect();
+    let labels: Vec<&str> = other.iter().map(|a| a.label.as_str()).collect();
     assert_eq!(
         labels,
         [
@@ -105,15 +125,16 @@ fn an_admin_pins_unpins_and_deletes_any_message() {
             "Supprimer"
         ]
     );
-    let pinned = shown(&harness, 202);
-    assert_eq!(offered(&pinned), [React, Reply, Unpin, CopyText, Delete]);
-    assert_eq!(pinned.actions[2].label, "Désépingler");
+    let pinned = menu(&mut harness, 202);
+    let actions: Vec<_> = pinned.iter().map(|a| a.action).collect();
+    assert_eq!(actions, [React, Reply, Unpin, CopyText, Delete]);
+    assert_eq!(pinned[2].label, "Désépingler");
     assert_eq!(
-        pinned.actions[2].effect,
+        pinned[2].effect,
         ActionEffect::Send(Intent::Pins(PinIntent::Unpin(message_id(202))))
     );
     assert_eq!(
-        offered(&shown(&harness, 203)),
+        offered(&mut harness, 203),
         [React, Reply, Edit, Pin, CopyText, Delete]
     );
 }
@@ -130,32 +151,29 @@ fn offline_drops_react_and_reply() {
         cause: RetryCause::Lost,
     };
     harness.event(SERVER, ServerEventKind::Status(cut));
-    let own = shown(&harness, 201);
-    assert_eq!(offered(&own), [Edit, CopyText, Delete]);
-    assert_eq!(own.bar().count(), 1);
-    assert_eq!(offered(&shown(&harness, 160)), [CopyText]);
-    assert_eq!(shown(&harness, 160).bar().count(), 0);
+    assert_eq!(offered(&mut harness, 201), [Edit, CopyText, Delete]);
+    assert_eq!(bar(&harness, 201), [Edit]);
+    assert_eq!(offered(&mut harness, 160), [CopyText]);
+    assert!(bar(&harness, 160).is_empty());
 }
 
-/// F226: the bar shows the first actions of the menu (React, Reply,
-/// Edit), the same entries in the same order.
+/// F226: the bar shows the first entries of the menu (React, Reply,
+/// Edit), the same entries in the same order; a closed menu has no list.
 #[test]
 fn the_bar_is_the_head_of_the_menu() {
     let mut harness = opened(Role::Admin);
     created(&mut harness, message(201, ANNONCES, ME));
-    let own = shown(&harness, 201);
-    let bar: Vec<_> = own.bar().cloned().collect();
-    assert_eq!(bar, own.actions[..3]);
-    assert_eq!(
-        bar.iter().map(|a| a.action).collect::<Vec<_>>(),
-        [React, Reply, Edit]
-    );
-    let other = shown(&harness, 160);
-    assert_eq!(other.bar().cloned().collect::<Vec<_>>(), other.actions[..2]);
+    for (id, head) in [(201, 3), (160, 2)] {
+        let bar = shown(&harness, id).bar;
+        assert!(shown(&harness, id).menu.is_none());
+        assert_eq!(bar, menu(&mut harness, id)[..head]);
+    }
+    assert_eq!(bar(&harness, 201), [React, Reply, Edit]);
 }
 
 /// F227: "Copier le texte" gives the text as written, formatting signs
-/// and spoilers included, to every reader; the menu then closes.
+/// and spoilers included, to every reader; only the message whose menu is
+/// open carries it, and the menu then closes.
 #[test]
 fn copy_text_gives_the_text_as_written() {
     let mut harness = opened(Role::Member);
@@ -165,15 +183,21 @@ fn copy_text_gives_the_text_as_written() {
         ..message(201, ANNONCES, BOB)
     };
     created(&mut harness, formatted);
-    let shown_message = shown(&harness, 201);
-    let copy = shown_message
-        .actions
-        .iter()
-        .find(|a| a.action == CopyText)
-        .expect("Copier le texte");
-    assert_eq!(copy.effect, ActionEffect::Copy(written.into()));
     open(&mut harness, 201);
     assert_eq!(open_on(&harness), [201], "a live message has its menu");
+    let entries = shown(&harness, 201).menu.expect("menu open");
+    let copy = entries.iter().find(|a| a.action == CopyText);
+    assert_eq!(
+        copy.map(|a| &a.effect),
+        Some(&ActionEffect::Copy(written.into()))
+    );
+    let carried = chat(&harness)
+        .messages
+        .iter()
+        .flat_map(|shown| shown.bar.iter().chain(shown.menu.iter().flatten()))
+        .filter(|a| matches!(a.effect, ActionEffect::Copy(_)))
+        .count();
+    assert_eq!(carried, 1, "only the open menu carries a text");
     // What the interface sends once the text is on the clipboard.
     harness.intent(Intent::MessageMenu(MessageMenuIntent::Close));
     assert!(open_on(&harness).is_empty());
@@ -198,6 +222,7 @@ fn one_menu_at_a_time() {
 #[test]
 fn a_choice_or_a_click_outside_closes_the_menu() {
     let mut harness = opened(Role::Member);
+    let reply = sent(&mut harness, 160, Reply);
     open(&mut harness, 160);
     let hover = ReactIntent::Pointer(
         message_id(160),
@@ -207,7 +232,6 @@ fn a_choice_or_a_click_outside_closes_the_menu() {
     );
     harness.intent(Intent::React(hover));
     assert_eq!(open_on(&harness), [160]);
-    let reply = sent(&shown(&harness, 160), Reply);
     harness.intent(reply);
     assert!(open_on(&harness).is_empty());
     assert!(chat(&harness).composer.reply.is_some(), "band shown");
@@ -251,7 +275,7 @@ fn the_menu_replaces_the_picker() {
     assert_eq!(open_on(&harness), [160]);
     harness.intent(Intent::Cancel);
     assert!(open_on(&harness).is_empty());
-    let react = sent(&shown(&harness, 160), React);
+    let react = sent(&mut harness, 160, React);
     harness.intent(react);
     assert!(chat(&harness).picker.is_some(), "choosing React opens it");
 }
@@ -312,4 +336,91 @@ fn another_server_closes_the_menu() {
     harness.intent(Intent::SelectServer(ServerId(2)));
     harness.intent(Intent::SelectServer(SERVER));
     assert!(open_on(&harness).is_empty());
+}
+
+/// Is the menu of message `id` of « annonces » open, chat shown or not?
+fn open_in_model(harness: &Harness, id: u64) -> bool {
+    harness
+        .model
+        .message_menu
+        .is_open_on((SERVER, channel(ANNONCES)), message_id(id))
+}
+
+/// F226, F214: a jump that takes the thread away from the message closes
+/// its menu; once the message is out of the loaded window, it cannot be
+/// opened again.
+#[test]
+fn leaving_the_loaded_window_closes_the_menu() {
+    let mut harness = opened(Role::Member);
+    open(&mut harness, 160);
+    harness.intent(Intent::JumpToMessage(channel(ANNONCES), message_id(20)));
+    assert!(!open_in_model(&harness, 160));
+    harness.message(
+        SERVER,
+        ServerMessage::History {
+            channel_id: channel(ANNONCES),
+            messages: (10..=30)
+                .rev()
+                .map(|id| message(id, ANNONCES, BOB))
+                .collect(),
+            older: HistoryState::More,
+            newer: HistoryState::More,
+            reactions: Vec::new(),
+        },
+    );
+    open(&mut harness, 160);
+    assert!(!open_in_model(&harness, 160), "160 is no longer loaded");
+    open(&mut harness, 20);
+    assert_eq!(open_on(&harness), [20]);
+}
+
+/// F226, F131: a password window raised by the server over the chat closes
+/// the menu, without any action of the user.
+#[test]
+fn a_modal_over_the_chat_closes_the_menu() {
+    let mut harness = opened(Role::Member);
+    open(&mut harness, 160);
+    assert!(open_in_model(&harness, 160));
+    let refused = StopReason::Refused(ErrorCode::PasswordRequired);
+    harness.event(
+        SERVER,
+        ServerEventKind::Status(ConnectionStatus::Stopped(refused)),
+    );
+    assert!(harness.view().modal.is_some(), "password asked");
+    assert!(!open_in_model(&harness, 160));
+}
+
+/// F226, F184: going back to the call view closes the menu of the voice
+/// channel's chat; it is closed when the chat comes back.
+#[test]
+fn the_call_view_closes_the_menu() {
+    let mut harness = in_call();
+    harness.intent(Intent::SelectChannel(channel(SALON)));
+    harness.message(SERVER, page(SALON, (1, 3), DONE));
+    open(&mut harness, 2);
+    assert_eq!(open_on(&harness), [2]);
+    let back = chat(&harness).call.back_to_call().expect("bouton");
+    harness.intent(back);
+    assert!(matches!(harness.server_view().center, CenterView::Call(_)));
+    harness.intent(Intent::SelectChannel(channel(SALON)));
+    assert!(open_on(&harness).is_empty());
+}
+
+/// F226, F35: the thread position reported by the interface keeps the
+/// menu open; `Close` without an open menu does nothing.
+#[test]
+fn thread_reports_keep_the_menu_and_a_lone_close_does_nothing() {
+    let mut harness = opened(Role::Member);
+    open(&mut harness, 160);
+    let report = ScrollReport {
+        serial: 0,
+        reading: Reading::Above,
+    };
+    harness.intent(Intent::ThreadScrolled(report));
+    assert_eq!(open_on(&harness), [160]);
+    harness.intent(Intent::Cancel);
+    let before = harness.view();
+    let commands = harness.intent(Intent::MessageMenu(MessageMenuIntent::Close));
+    assert!(commands.is_empty());
+    assert_eq!(harness.view(), before);
 }

@@ -100,14 +100,59 @@ fn shows(
         .is_some_and(|state| state.loaded_message(channel, id).is_some())
 }
 
-/// Actions that leave an open menu as it is.
+/// Actions that leave an open menu as it is: what is not a gesture of the
+/// user (system, thread position, other windows, the pointer over a
+/// reaction), and the opening of a menu, which replaces it. Every variant
+/// is named: a new action must say whether it closes the menu.
 fn keeps_menu(intent: &Intent) -> bool {
-    matches!(
-        intent,
-        Intent::MessageMenu(MessageMenuIntent::Open(_))
-            | Intent::SystemAppearance(_)
-            | Intent::ThreadScrolled(_)
-            | Intent::ReleaseSlider(_)
-            | Intent::React(ReactIntent::Pointer(..))
-    ) || share_viewer::from_viewer_windows(intent)
+    match intent {
+        Intent::SystemAppearance(_) | Intent::ThreadScrolled(_) | Intent::ReleaseSlider(_) => true,
+        Intent::PlaceViewerWindow(_) | Intent::Share(_) | Intent::Slide(..) => {
+            share_viewer::from_viewer_windows(intent)
+        }
+        Intent::MessageMenu(action) => match action {
+            MessageMenuIntent::Open(_) => true,
+            MessageMenuIntent::Close => false,
+        },
+        Intent::React(action) => match action {
+            ReactIntent::Pointer(..) => true,
+            ReactIntent::OpenForDraft
+            | ReactIntent::OpenForMessage(_)
+            | ReactIntent::ClosePicker
+            | ReactIntent::ShowCategory(_)
+            | ReactIntent::Pick(_)
+            | ReactIntent::PickFirst
+            | ReactIntent::Toggle(..)
+            | ReactIntent::Clear(..) => false,
+        },
+        // Typing and forms.
+        Intent::Edit(..) | Intent::Submit(_) | Intent::Cancel | Intent::DismissOutside => false,
+        Intent::FocusNext(_) | Intent::FocusPrevious(_) | Intent::ArrowUp(_) => false,
+        Intent::ArrowDown(_) | Intent::PickSuggestion(_) | Intent::Caret(..) => false,
+        Intent::Format(..) | Intent::OpenAddServer | Intent::ConfirmAddServer => false,
+        Intent::OpenInvite(_) | Intent::InviteCopied | Intent::ConfirmPassword => false,
+        // Navigation and the thread.
+        Intent::SelectServer(_) | Intent::OpenHome | Intent::OpenServers => false,
+        Intent::OpenCall | Intent::OpenHomeCard(_) | Intent::Reconnect(_) => false,
+        Intent::RemoveServer(_) | Intent::ConfirmRemoveServer | Intent::SelectChannel(_) => false,
+        Intent::LoadOlder | Intent::JumpToMessage(..) | Intent::LoadNewer => false,
+        Intent::BackToLatest | Intent::SendDraft | Intent::StartEdit(_) => false,
+        Intent::DeleteMessage(_) | Intent::RevealSpoiler(..) | Intent::TrustCertificate => false,
+        Intent::RejectCertificate | Intent::DismissNotice | Intent::OpenHomeChannel(..) => false,
+        Intent::JoinFromHome(..) | Intent::ShowAllMentions | Intent::Library(_) => false,
+        Intent::Pins(_) | Intent::Reply(_) | Intent::Search(_) => false,
+        // Voice, settings and administration.
+        Intent::JoinVoice(_) | Intent::LeaveVoice | Intent::ToggleMic => false,
+        Intent::ToggleDeafen | Intent::OpenUser(_) | Intent::OpenSettings => false,
+        Intent::ShowSettingsTab(_) | Intent::FilterLogs(_) | Intent::ToggleAdvancedAudio => false,
+        Intent::ClickVersion(_) | Intent::ExportLogs(_) | Intent::ToggleServerMenu => false,
+        Intent::SelectInput(_) | Intent::SelectOutput(_) | Intent::SetNoiseReduction(_) => false,
+        Intent::SetActivation(_) | Intent::StartKeyCapture | Intent::CaptureKey(_) => false,
+        Intent::CaptureMouse(..) | Intent::ModifiersChanged(_) | Intent::EditShortcut(_) => false,
+        Intent::ClearShortcut(_) | Intent::StartMicTest | Intent::StopMicTest => false,
+        Intent::ToggleEchoCancellation | Intent::ToggleCues | Intent::SetTheme(_) => false,
+        Intent::SetLanguage(_) | Intent::PathChosen(_) | Intent::ExportIdentity => false,
+        Intent::ImportIdentity | Intent::ConfirmImport | Intent::OpenAdminToken => false,
+        Intent::RedeemToken | Intent::Admin(_) | Intent::Moderate(_) => false,
+    }
 }

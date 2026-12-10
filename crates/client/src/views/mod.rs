@@ -47,6 +47,7 @@ pub(crate) mod video;
 pub(crate) mod viewer;
 pub(crate) mod viewer_window;
 pub(crate) mod widgets;
+pub(crate) mod window_controls;
 
 use std::path::Path;
 

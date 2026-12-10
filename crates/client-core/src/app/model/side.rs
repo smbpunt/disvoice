@@ -97,7 +97,8 @@ impl AppModel {
 
     /// Les résultats d'une recherche restent tant qu'on ne passe pas à un
     /// autre serveur (F222), quoi que celui-ci montre (chat, vue d'appel,
-    /// hors ligne).
+    /// hors ligne). The bar belongs to the server it was typed in: another
+    /// server gets it empty, even with no results shown (F220).
     pub(super) fn search_follows_server(&mut self) {
         let other = self.selected();
         if self
@@ -108,5 +109,6 @@ impl AppModel {
         {
             self.show_side(Side::Members);
         }
+        self.search_bar_follows(other);
     }
 }

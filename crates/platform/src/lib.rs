@@ -1,7 +1,8 @@
 //! Code propre à chaque système (F129) : touche de push-to-talk et
 //! raccourcis globaux ([`input`]), schéma d'URL `disvoice://` et instance unique ([`url`]),
 //! et, avec la feature `share`, partage d'écran (`share` : sélecteur,
-//! capture, son, encodeur et décodeur vidéo).
+//! capture, son, encodeur et décodeur vidéo). Sous macOS seulement,
+//! déplacement de la fenêtre par sa barre de titre dessinée (`window`).
 //!
 //! Un fichier par système (`macos`, `windows`) et une implémentation
 //! « indisponible » pour les autres : le client Linux n'est pas développé,
@@ -20,3 +21,5 @@ pub mod input;
 #[cfg(feature = "share")]
 pub mod share;
 pub mod url;
+#[cfg(target_os = "macos")]
+pub mod window;

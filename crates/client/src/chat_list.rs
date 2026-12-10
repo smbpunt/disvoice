@@ -25,7 +25,7 @@ use disvoice_client_core::app::{
     AppView, ChannelId, HistoryView, Intent, MainView, MessageMenuIntent, MessageView, Reading,
     ScrollOrder, ScrollReport, ScrollTo,
 };
-use gpui::{ListAlignment, ListOffset, ListState, Pixels, px};
+use gpui::{ListAlignment, ListOffset, ListState, Pixels, Point, px};
 
 use crate::intents::Intents;
 use crate::views::message_actions::MenuAnchor;
@@ -100,9 +100,10 @@ pub(crate) struct ChatList {
     recheck: bool,
     /// Point where the open menu of a message is drawn (F226).
     menu: MenuAnchor,
-    /// A message of the thread has its menu open: scrolling closes it,
-    /// since the menu stays where it was opened (F226).
-    menu_open: Rc<Cell<bool>>,
+    /// Scroll offset of the thread while a message has its menu open: the
+    /// user moving the thread away from it closes the menu, which stays
+    /// where it was opened (F226). `None` without an open menu.
+    menu_at: Rc<Cell<Option<Point<Pixels>>>>,
 }
 
 impl ChatList {
@@ -110,17 +111,18 @@ impl ChatList {
     pub(crate) fn new(intents: Intents) -> Self {
         let state = ListState::new(0, ListAlignment::Bottom, px(OVERDRAW));
         let reported = Rc::new(Cell::new(Reported::default()));
-        let menu_open = Rc::new(Cell::new(false));
+        let menu_at = Rc::new(Cell::new(None));
         let (list, known, sender) = (state.clone(), Rc::clone(&reported), intents.clone());
-        let open = Rc::clone(&menu_open);
+        let at = Rc::clone(&menu_at);
         // Appelé pendant le défilement, liste empruntée : la place est lue
         // juste après.
         state.set_scroll_handler(move |_, _, cx| {
-            if open.replace(false) {
-                sender.send(Intent::MessageMenu(MessageMenuIntent::Close));
-            }
             let (list, known, sender) = (list.clone(), Rc::clone(&known), sender.clone());
-            cx.defer(move |_| report(&list, &known, &sender, Trigger::User));
+            let at = Rc::clone(&at);
+            cx.defer(move |_| {
+                close_menu_if_moved(&list, &at, &sender);
+                report(&list, &known, &sender, Trigger::User);
+            });
         });
         Self {
             state,
@@ -129,7 +131,7 @@ impl ChatList {
             intents,
             recheck: false,
             menu: MenuAnchor::default(),
-            menu_open,
+            menu_at,
         }
     }
 
@@ -194,10 +196,11 @@ impl ChatList {
         if let Some(new) = &next {
             self.apply_order(new);
         }
-        self.menu_open.set(
-            next.as_ref()
-                .is_some_and(|new| new.messages.iter().any(|message| message.menu_open)),
-        );
+        let menu_open = next
+            .as_ref()
+            .is_some_and(|new| new.messages.iter().any(MessageView::menu_open));
+        self.menu_at
+            .set(menu_open.then(|| self.state.scroll_px_offset_for_scrollbar()));
         self.shown = next;
     }
 
@@ -281,6 +284,18 @@ fn near_bottom(state: &ListState) -> bool {
     let max = state.max_offset_for_scrollbar().height;
     let offset = state.scroll_px_offset_for_scrollbar().y;
     max + offset <= px(FOLLOW_MARGIN)
+}
+
+/// A wheel event over the thread: the open menu closes if the thread really
+/// moved. GPUI calls the scroll handler for every wheel event, those
+/// without a delta included (end of a trackpad gesture).
+fn close_menu_if_moved(list: &ListState, menu_at: &Cell<Option<Point<Pixels>>>, intents: &Intents) {
+    if let Some(at) = menu_at.get()
+        && list.scroll_px_offset_for_scrollbar() != at
+    {
+        menu_at.set(None);
+        intents.send(Intent::MessageMenu(MessageMenuIntent::Close));
+    }
 }
 
 /// Rapporte au modèle la place mesurée du fil (F35, F214).

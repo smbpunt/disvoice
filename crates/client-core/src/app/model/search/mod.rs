@@ -1,4 +1,4 @@
-//! Recherche (F220 à F224), côté modèle : barre de l'en-tête du chat
+//! Recherche (F220 à F224), côté modèle : barre de la rangée du haut
 //! (texte et portée), résultats ouverts dans la colonne de droite, pages
 //! demandées une à une. Ce qui est lisible est décidé par le serveur : la
 //! liste ne montre que ce qu'il rend, et ne retire que ce qu'il annonce
@@ -28,6 +28,9 @@ use excerpts::SearchExcerpts;
 pub(crate) struct SearchMemory {
     /// Texte de la barre (F220).
     pub(crate) bar: FieldText,
+    /// Server shown when the bar was last followed: the bar is emptied
+    /// when another one is shown.
+    bar_server: Option<ServerId>,
     /// Portée choisie pour la recherche suivante ; « Ce canal » par
     /// défaut (F220).
     pub(crate) scope: SearchScopeChoice,
@@ -136,11 +139,11 @@ impl AppModel {
         states: &dyn ServerStates,
     ) -> Vec<Command> {
         match action {
-            SearchIntent::Scope(choice) => {
-                self.side.search.scope = choice;
-                Vec::new()
+            SearchIntent::Scope(choice) => self.change_scope(choice, states),
+            SearchIntent::Launch => {
+                let text = self.side.search.bar.text().to_owned();
+                self.launch_search(&text, states)
             }
-            SearchIntent::Launch => self.launch_search(states),
             SearchIntent::More => self.more_results(),
             SearchIntent::Retry => self.retry_search(),
             // Échap dans la barre ferme d'abord le sélecteur d'emojis
@@ -153,15 +156,42 @@ impl AppModel {
         }
     }
 
-    /// Entrée dans la barre : la recherche saisie s'ouvre dans la colonne
-    /// de droite, à la place des membres ou des épinglés. Barre vide :
-    /// rien ne s'ouvre. Sans mot d'au moins deux caractères, rien n'est
-    /// envoyé (F221). « Ce canal » vaut le canal affiché (F222).
-    fn launch_search(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+    /// Choice of scope at the top of the results (F220): the search shown
+    /// is relaunched at once with the new scope, from its first page; a
+    /// page still on its way will be ignored. Without a sent search
+    /// shown, the scope changes for the next one and nothing is sent; with
+    /// the same scope, or without a shown channel to relaunch in, nothing
+    /// changes: the chip never tells a scope its results do not have.
+    fn change_scope(
+        &mut self,
+        choice: SearchScopeChoice,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        if self.side.search.scope == choice {
+            return Vec::new();
+        }
+        let Some(text) = self
+            .running()
+            .map(|running| running.query.as_str().to_owned())
+        else {
+            self.side.search.scope = choice;
+            return Vec::new();
+        };
+        if self.current().is_none() {
+            return Vec::new();
+        }
+        self.side.search.scope = choice;
+        self.launch_search(&text, states)
+    }
+
+    /// Enter in the bar (or a scope change): the search for `text` opens in
+    /// the right column, in place of the members or the pins. Empty text:
+    /// nothing opens. Without a word of at least two characters, nothing
+    /// is sent (F221). « Ce canal » means the shown channel (F222).
+    fn launch_search(&mut self, text: &str, states: &dyn ServerStates) -> Vec<Command> {
         let Some((server, channel)) = self.current() else {
             return Vec::new();
         };
-        let text = self.side.search.bar.text();
         if text.trim().is_empty() {
             return Vec::new();
         }
@@ -248,6 +278,21 @@ impl AppModel {
         self.side.search.requests.drop_queued();
         self.side.search.bar.write("", &mut self.revisions);
         self.side.search.scope = SearchScopeChoice::default();
+    }
+
+    /// The bar follows the shown server: text typed in one server, not
+    /// yet searched, is not left in the bar of another (F220). A detour
+    /// through a screen without a server (home) keeps it, like the
+    /// results.
+    pub(super) fn search_bar_follows(&mut self, shown: Option<ServerId>) {
+        let memory = &mut self.side.search;
+        if shown.is_none() || memory.bar_server == shown {
+            return;
+        }
+        memory.bar_server = shown;
+        if !memory.bar.text().is_empty() {
+            memory.bar.write("", &mut self.revisions);
+        }
     }
 
     /// Recherche envoyée et ouverte.

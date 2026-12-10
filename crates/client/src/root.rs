@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use disvoice_client_core::app::{AppHandle, AppView, Field, Intent, MainView};
+use disvoice_client_core::app::{AppHandle, AppView, Field, Intent, MainView, TitleBarView};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AppContext as _, Context, Entity, FocusHandle, Focusable as _, InteractiveElement as _,
@@ -56,10 +56,14 @@ impl Root {
             .into_iter()
             .map(|field| cx.new(|cx| TextInput::new(field, cx)))
             .collect();
-        let subscriptions = inputs
+        let mut subscriptions: Vec<Subscription> = inputs
             .iter()
             .map(|input| cx.subscribe(input, Self::input_event))
             .collect();
+        // Full screen, maximised or restored window: the top row changes
+        // (room for the system buttons, « restore » icon, F228). The root
+        // is drawn cached, it redraws here.
+        subscriptions.push(cx.observe_window_bounds(window, |_, _, cx| cx.notify()));
         let mut views = engine.views();
         let first = views.borrow_and_update().clone();
         let stream = cx.spawn(async move |root, cx| {
@@ -131,10 +135,9 @@ impl Root {
                 {
                     input.set_placeholder(&picker.placeholder, cx);
                 }
-                if let (Field::Search, MainView::Server(server)) = (input.field(), &view.main)
-                    && let Some(chat) = server.chat()
+                if let (Field::Search, TitleBarView::Search(bar)) = (input.field(), &view.title_bar)
                 {
-                    input.set_placeholder(&chat.search.placeholder, cx);
+                    input.set_placeholder(&bar.placeholder, cx);
                 }
             });
         }
@@ -202,16 +205,16 @@ impl Render for Root {
             .font_family(theme.font.ui)
             .text_color(theme.color.text)
             .text_size(theme.text.md)
-            .children(screen(&view, &ctx, cx))
+            .children(screen(&view, &ctx, window, cx))
     }
 }
 
-/// Barre du haut hors d'un serveur (F164), partie principale et barre
-/// d'appel en vocal (F166), avec une marge qui laisse voir le fond autour
-/// des panneaux (F158), puis ce qui passe par-dessus : fenêtre modale et
-/// sélecteur de source du partage.
-fn screen(view: &AppView, ctx: &Ctx, cx: &gpui::App) -> Vec<gpui::AnyElement> {
-    let panels = panels(view, ctx, cx).into_any_element();
+/// Top row (F164, F220, F228), main part and call bar in voice (F166), with
+/// a margin that shows the backdrop around the panels (F158), then what
+/// goes on top: modal window, share source picker, and the strip that
+/// stands for the top row over them.
+fn screen(view: &AppView, ctx: &Ctx, window: &Window, cx: &gpui::App) -> Vec<gpui::AnyElement> {
+    let panels = panels(view, ctx, window, cx).into_any_element();
     // Rien par-dessus : la vue d'appel montre alors l'image du partage
     // regardé ; la même règle ([`AppView::covered`]) l'en retire (F185).
     if !view.covered() {
@@ -226,25 +229,25 @@ fn screen(view: &AppView, ctx: &Ctx, cx: &gpui::App) -> Vec<gpui::AnyElement> {
         .picker
         .as_ref()
         .map(|picker| views::share_picker::render(picker, ctx));
-    [Some(panels), modal, picker]
+    // Over them all, the window still moves and keeps its buttons (F228).
+    let frame = views::top_bar::frame(window, ctx.theme);
+    [Some(panels), modal, picker, frame]
         .into_iter()
         .flatten()
         .collect()
 }
 
-/// Barre du haut, partie principale et barre d'appel.
-fn panels(view: &AppView, ctx: &Ctx, cx: &gpui::App) -> gpui::Div {
+/// Top row, title bar of the window (F228), then main part and call bar.
+fn panels(view: &AppView, ctx: &Ctx, window: &Window, cx: &gpui::App) -> gpui::Div {
     let t = ctx.theme;
-    div()
+    let body = div()
         .flex()
         .flex_col()
-        .size_full()
+        .flex_1()
+        .min_h_0()
         .gap(t.space.md)
-        .p(t.space.md)
-        .children(
-            view.tab
-                .map(|open| views::top_bar::render(open, view.me.as_ref(), ctx)),
-        )
+        .px(t.space.md)
+        .pb(t.space.md)
         .child(
             div()
                 .flex()
@@ -258,5 +261,11 @@ fn panels(view: &AppView, ctx: &Ctx, cx: &gpui::App) -> gpui::Div {
             (!matches!(view.main, MainView::Server(_)))
                 .then(|| views::call_bar::render(view, ctx))
                 .flatten(),
-        )
+        );
+    div()
+        .flex()
+        .flex_col()
+        .size_full()
+        .child(views::top_bar::render(view, ctx, window, cx))
+        .child(body)
 }

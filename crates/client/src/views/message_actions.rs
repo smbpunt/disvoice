@@ -94,13 +94,18 @@ pub(crate) fn bar(message: &MessageView, ctx: &Painter<'_>, group: SharedString)
         .p(t.space.hair)
         .rounded(t.radius.md)
         .map(|bar| {
-            if message.menu_open {
+            if message.menu_open() {
                 bar
             } else {
                 bar.invisible().group_hover(group, |style| style.visible())
             }
         })
-        .children(message.bar().map(|action| {
+        // A press between the buttons stays on the bar: it does not reach
+        // the quoted line or a link under it. Registered only while the bar
+        // is shown (a hidden element takes no listener), so the corner
+        // stays clickable at rest. The buttons, drawn after, act first.
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .children(message.bar.iter().map(|action| {
             button(
                 format!("message-{id}-{:?}", action.action),
                 icons::message_action(action.action),
@@ -112,12 +117,18 @@ pub(crate) fn bar(message: &MessageView, ctx: &Painter<'_>, group: SharedString)
         .child(more)
 }
 
-/// Menu of the message: every permitted action, icon and text, "Supprimer"
-/// set apart at the end, in red. A click outside closes it.
-pub(crate) fn menu(message: &MessageView, ctx: &Painter<'_>) -> impl IntoElement {
+/// Menu of message `id`: every permitted action, icon and text,
+/// "Supprimer" set apart at the end, in red. A press outside closes it; a
+/// left press does nothing else (it is stopped in the capture phase, before
+/// anything under it), while a right press goes on to open the menu of the
+/// message under it.
+pub(crate) fn menu(
+    id: MessageId,
+    actions: &[MessageActionView],
+    ctx: &Painter<'_>,
+) -> impl IntoElement {
     let t = ctx.theme;
-    let (usual, apart): (Vec<_>, Vec<_>) = message
-        .actions
+    let (usual, apart): (Vec<_>, Vec<_>) = actions
         .iter()
         .partition(|action| !action.action.is_destructive());
     let intents = ctx.intents.clone();
@@ -132,7 +143,7 @@ pub(crate) fn menu(message: &MessageView, ctx: &Painter<'_>) -> impl IntoElement
         .children(
             usual
                 .into_iter()
-                .map(|action| entry(message.id, action, t.color.text, ctx)),
+                .map(|action| entry(id, action, t.color.text, ctx)),
         )
         .when(!apart.is_empty(), |menu| {
             menu.child(
@@ -146,9 +157,12 @@ pub(crate) fn menu(message: &MessageView, ctx: &Painter<'_>) -> impl IntoElement
         .children(
             apart
                 .into_iter()
-                .map(|action| entry(message.id, action, t.color.danger_text, ctx)),
+                .map(|action| entry(id, action, t.color.danger_text, ctx)),
         )
-        .on_mouse_down_out(move |_, _, _| {
+        .on_mouse_down_out(move |event: &MouseDownEvent, _, cx| {
+            if event.button == MouseButton::Left {
+                cx.stop_propagation();
+            }
             intents.send(Intent::MessageMenu(MessageMenuIntent::Close));
         });
     let (at, corner) = ctx.menu.get();
@@ -226,21 +240,17 @@ fn choose(
     }
 }
 
-/// "…", on the press: opens the menu under the button. With the menu
-/// already open, the same press outside the menu closes it (capture phase,
-/// first) and nothing reopens it: the handler is the one drawn with the
-/// menu open.
+/// "…", on the press: opens the menu from the button. With a menu open,
+/// the press never gets here: the menu stops it in the capture phase and
+/// only closes (so "…" of the same message closes its menu).
 fn open_from_more(
     message: &MessageView,
     ctx: &Painter<'_>,
 ) -> impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static {
-    let (anchor, intents) = (ctx.menu.clone(), ctx.intents.clone());
-    let (id, reopen) = (message.id, !message.menu_open);
+    let (anchor, intents, id) = (ctx.menu.clone(), ctx.intents.clone(), message.id);
     move |event, _, cx| {
         cx.stop_propagation();
-        if reopen {
-            anchor.set(event.position, Opener::More);
-            intents.send(Intent::MessageMenu(MessageMenuIntent::Open(id)));
-        }
+        anchor.set(event.position, Opener::More);
+        intents.send(Intent::MessageMenu(MessageMenuIntent::Open(id)));
     }
 }

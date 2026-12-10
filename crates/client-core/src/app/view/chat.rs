@@ -60,7 +60,6 @@ pub(super) fn view(
         pins_open: model.side.shown.pins().is_some(),
         composer: composer_view(model, slot, channel.name.as_str(), state, place),
         picker: reactions::picker(model, state, (slot.id, channel_id)),
-        search: super::search::bar(model),
     })
 }
 
@@ -102,6 +101,10 @@ fn message_view(
         role: state.role(),
         pin: message.pin,
     };
+    let menu_open = model
+        .message_menu
+        .is_open_on((place.0, place.1), message.id);
+    let (bar, menu) = actions::views(message, standing, model.lang(), menu_open);
     MessageView {
         id: message.id,
         author: message.author_nickname.to_string(),
@@ -112,10 +115,8 @@ fn message_view(
         quote: replies::quote(model, message),
         edited: message.edited_at.is_some(),
         own,
-        actions: actions::views(message, standing, model.lang()),
-        menu_open: model
-            .message_menu
-            .is_open_on((place.0, place.1), message.id),
+        bar,
+        menu,
         editing: model.composer.editing() == Some(message.id),
         focused: model.thread.focused() == Some(message.id),
         reactions: reactions::message(model, state, (place.0, place.1), message.id),
