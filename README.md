@@ -41,7 +41,7 @@ Dans un dossier `disvoice/`, créez `compose.yaml` :
 ```yaml
 services:
   disvoice:
-    image: smbpunt/disvoice-server:0.4.0-beta.1
+    image: smbpunt/disvoice-server:0.5.0-beta.2
     restart: unless-stopped
     # Votre utilisateur et votre groupe (commande `id`) : ils possèdent data/
     user: "1000:1000"
@@ -62,7 +62,7 @@ docker compose up -d
 docker compose logs
 ```
 
-La 0.5 n'est pas encore publiée : l'image et les téléchargements sont en 0.4.0-beta.1. La 0.5 change le protocole (version 5) : un client 0.5 ne se connecte pas à un serveur 0.4, ni l'inverse. Pour essayer la 0.5, construisez aussi le serveur depuis les sources (plus bas). Au premier démarrage, le serveur 0.5 indexe l'historique pour la recherche, une fois (environ 6 s pour un million de messages).
+L'image et les téléchargements sont en 0.5.0-beta.2. La 0.5 change le protocole (version 5) : un client 0.5 ne se connecte pas à un serveur 0.4, ni l'inverse ; mettez à jour le serveur et les clients ensemble. Au premier démarrage, le serveur 0.5 indexe l'historique pour la recherche, une fois (environ 6 s pour un million de messages).
 
 Les logs donnent :
 
@@ -117,7 +117,7 @@ cargo build --release -p disvoice-server
 
 ## Client
 
-Téléchargement sur la [page des releases](https://github.com/smbpunt/disvoice/releases) : `.dmg` pour macOS (Apple Silicon et Intel), `.zip` pour Windows. Les binaires ne sont pas signés : macOS et Windows demandent une confirmation au premier lancement. Les binaires publiés sont en 0.4 ; ce qui suit décrit la 0.5, à construire depuis les sources.
+Téléchargement sur la [page des releases](https://github.com/smbpunt/disvoice/releases) : `.dmg` pour macOS (Apple Silicon et Intel), `.zip` pour Windows. Les binaires ne sont pas signés : macOS et Windows demandent une confirmation au premier lancement.
 
 Depuis les sources, avec Rust 1.100 ou plus récent, `cmake`, `meson` et `ninja` :
 

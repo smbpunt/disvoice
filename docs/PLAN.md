@@ -53,7 +53,6 @@ Les essais à la main de la V1.2 à la V1.5 sont regroupés dans une seule liste
 - la séance d'essais à la main : [ESSAIS.md](ESSAIS.md), dans l'ordre de la liste, **en commençant par T71.1 à T71.3** (la fenêtre n'a plus de barre de titre native : la déplacer, l'agrandir, la fermer, sur Mac puis sous Windows). Rien de T71 à T73 n'a été vu à l'écran ;
 - la mémoire du client avec un fil de 300 messages et le sélecteur d'emojis ouvert : non mesurée (T70.2) ;
 - les « Choix à valider (V1.5) », à la fin de [v1.5/essais.md](v1.5/essais.md), et les choix de T71 à T73 dans [v1.5/decisions.md](v1.5/decisions.md) ;
-- la ligne d'image Docker du README à passer en `0.5.0-beta.2` une fois les binaires publiés par le tag.
 
 **À savoir pour la suite** :
 
