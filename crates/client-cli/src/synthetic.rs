@@ -1,42 +1,41 @@
-//! Trames factices, vérifiables à l'arrivée.
+//! Fake frames, verifiable on arrival.
 //!
-//! - Opus : en-tête (marque, émetteur, numéro, heure d'envoi) puis
-//!   bourrage jusqu'à la taille d'une vraie trame de 20 ms au débit du
-//!   canal. Le son d'un partage d'écran a la même forme.
-//! - H.264 (partage d'écran) : une image Annex B factice, SPS, PPS et
-//!   tranche IDR pour une image clé, tranche ordinaire sinon, dont
-//!   l'en-tête est écrit en hexadécimal ASCII pour ne jamais imiter un code
-//!   de début (00 00 01).
+//! - Opus: header (magic, sender, sequence number, send time) then padding
+//!   up to the size of a real 20 ms frame at the channel bitrate. Screen
+//!   share audio has the same shape.
+//! - H.264 (screen share): a fake Annex B picture, SPS, PPS and IDR slice
+//!   for a keyframe, plain slice otherwise, whose header is written as
+//!   ASCII hexadecimal so it never imitates a start code (00 00 01).
 
 use std::collections::BTreeMap;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use disvoice_protocol::{Bitrate, UserId};
 
-/// Marque des trames factices.
+/// Magic bytes of fake frames.
 const MAGIC: [u8; 4] = *b"DVSY";
 
-/// Taille de l'en-tête : marque, émetteur, numéro, heure d'envoi.
+/// Header size: magic, sender, sequence number, send time.
 const HEADER_BYTES: usize = 4 + 8 + 8 + 8;
 
-/// Taille d'une trame de 20 ms au débit `bitrate` (au moins l'en-tête).
+/// Size of a 20 ms frame at `bitrate` (at least the header).
 pub(crate) fn frame_bytes(bitrate: Bitrate) -> usize {
     let bytes = usize::try_from(bitrate.kbps() * 20 / 8).unwrap_or(HEADER_BYTES);
     bytes.max(HEADER_BYTES)
 }
 
-/// En-tête lu dans une trame factice.
+/// Header read from a fake frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Header {
-    /// Émetteur déclaré.
+    /// Declared sender.
     pub(crate) sender: u64,
-    /// Numéro de la trame.
+    /// Frame sequence number.
     pub(crate) sequence: u64,
-    /// Heure d'envoi, en microsecondes depuis l'époque Unix.
+    /// Send time, in microseconds since the Unix epoch.
     pub(crate) sent_at_us: u64,
 }
 
-/// Construit une trame factice de `size` octets.
+/// Builds a fake frame of `size` bytes.
 pub(crate) fn encode(header: Header, size: usize) -> Vec<u8> {
     let mut payload = Vec::with_capacity(size.max(HEADER_BYTES));
     payload.extend_from_slice(&MAGIC);
@@ -47,7 +46,7 @@ pub(crate) fn encode(header: Header, size: usize) -> Vec<u8> {
     payload
 }
 
-/// Lit l'en-tête d'une trame factice ; `None` si ce n'en est pas une.
+/// Reads the header of a fake frame; `None` if it is not one.
 pub(crate) fn decode(payload: &[u8]) -> Option<Header> {
     let field = |start: usize| -> Option<u64> {
         let bytes: [u8; 8] = payload.get(start..start + 8)?.try_into().ok()?;
@@ -63,15 +62,15 @@ pub(crate) fn decode(payload: &[u8]) -> Option<Header> {
     })
 }
 
-/// Marque des images factices.
+/// Magic bytes of fake pictures.
 const VIDEO_MAGIC: [u8; 4] = *b"DVV|";
 
-/// Longueur de l'en-tête ASCII d'une image : trois champs de 16 chiffres
-/// hexadécimaux, chacun suivi d'un `|`.
+/// Length of the ASCII header of a picture: three fields of 16 hexadecimal
+/// digits, each followed by a `|`.
 const VIDEO_HEADER_BYTES: usize = 3 * 17;
 
-/// Construit une image H.264 factice de `size` octets (au moins son
-/// en-tête), image clé ou non.
+/// Builds a fake H.264 picture of `size` bytes (at least its header),
+/// keyframe or not.
 pub(crate) fn encode_video(header: Header, keyframe: bool, size: usize) -> Vec<u8> {
     let mut data = Vec::with_capacity(size);
     if keyframe {
@@ -91,8 +90,8 @@ pub(crate) fn encode_video(header: Header, keyframe: bool, size: usize) -> Vec<u
     data
 }
 
-/// Lit l'en-tête d'une image factice, et si c'est une image clé (tranche
-/// IDR) ; `None` si ce n'en est pas une.
+/// Reads the header of a fake picture, and whether it is a keyframe (IDR
+/// slice); `None` if it is not one.
 pub(crate) fn decode_video(data: &[u8]) -> Option<(Header, bool)> {
     let start = data
         .windows(VIDEO_MAGIC.len())
@@ -112,22 +111,22 @@ pub(crate) fn decode_video(data: &[u8]) -> Option<(Header, bool)> {
     Some((header, keyframe))
 }
 
-/// Comptes de réception d'un locuteur.
+/// Reception counts for one speaker.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct SpeakerStats {
-    /// Trames reçues.
+    /// Frames received.
     pub(crate) frames: u64,
-    /// Trames dont l'émetteur déclaré n'est pas le locuteur annoncé.
+    /// Frames whose declared sender is not the announced speaker.
     pub(crate) misattributed: u64,
-    /// Trames manquantes d'après les numéros (pertes ou désordre).
+    /// Frames missing according to sequence numbers (loss or reordering).
     pub(crate) missing: u64,
-    /// Somme des délais d'acheminement, en microsecondes.
+    /// Sum of delivery delays, in microseconds.
     pub(crate) delay_sum_us: u64,
     last_sequence: Option<u64>,
 }
 
 impl SpeakerStats {
-    /// Délai moyen d'acheminement (même horloge : mesure locale seulement).
+    /// Mean delivery delay (same clock: local measurement only).
     pub(crate) fn mean_delay_ms(&self) -> Option<u64> {
         self.delay_sum_us
             .checked_div(self.frames)
@@ -135,8 +134,8 @@ impl SpeakerStats {
     }
 }
 
-/// Heure courante en microsecondes depuis l'époque Unix (horloge commune
-/// à l'émetteur et au récepteur quand ils tournent sur la même machine).
+/// Current time in microseconds since the Unix epoch (clock shared by
+/// sender and receiver when they run on the same machine).
 pub(crate) fn now_us() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -145,14 +144,14 @@ pub(crate) fn now_us() -> u64 {
         })
 }
 
-/// Comptes de réception, par locuteur.
+/// Reception counts, per speaker.
 #[derive(Debug, Default)]
 pub(crate) struct Tally {
     speakers: BTreeMap<UserId, SpeakerStats>,
 }
 
 impl Tally {
-    /// Enregistre une trame reçue de `speaker` à l'instant `now_us`.
+    /// Records a frame received from `speaker` at time `now_us`.
     pub(crate) fn record(&mut self, speaker: UserId, payload: &[u8], now_us: u64) {
         let stats = self.speakers.entry(speaker).or_default();
         stats.frames += 1;
@@ -172,7 +171,7 @@ impl Tally {
         stats.delay_sum_us += now_us.saturating_sub(header.sent_at_us);
     }
 
-    /// Comptes par locuteur.
+    /// Counts per speaker.
     pub(crate) fn speakers(&self) -> impl Iterator<Item = (&UserId, &SpeakerStats)> {
         self.speakers.iter()
     }
@@ -213,7 +212,7 @@ mod tests {
         assert_eq!(decode_video(&key), Some((header, true)));
         let delta = encode_video(header, false, 10);
         assert_eq!(decode_video(&delta), Some((header, false)));
-        // Trois codes de début dans l'image clé, un seul sinon.
+        // Three start codes in the keyframe, a single one otherwise.
         let starts = |data: &[u8]| data.windows(3).filter(|w| *w == [0, 0, 1]).count();
         assert_eq!(starts(&key), 3);
         assert_eq!(starts(&delta), 1);

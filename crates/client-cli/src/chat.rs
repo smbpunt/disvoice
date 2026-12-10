@@ -1,5 +1,5 @@
-//! Sous-commande `chat` : envoyer, modifier, supprimer, lire l'historique,
-//! marquer comme lu et écouter les messages en temps réel (F30–F35).
+//! `chat` subcommand: send, edit, delete, read history, mark as read and
+//! listen to messages in real time (F30–F35).
 
 use std::path::Path;
 
@@ -64,7 +64,7 @@ pub(crate) fn run(dir: &Path, server: &ServerArgs, command: ChatCommand) -> anyh
 }
 
 fn body(text: String) -> anyhow::Result<MessageBody> {
-    MessageBody::new(text).context("message invalide (1 à 2000 caractères, texte brut)")
+    MessageBody::new(text).context("invalid message (1 to 2000 characters, plain text)")
 }
 
 async fn execute(connection: &mut Connection, command: ChatCommand) -> anyhow::Result<()> {
@@ -99,16 +99,16 @@ async fn execute(connection: &mut Connection, command: ChatCommand) -> anyhow::R
     Ok(())
 }
 
-/// Affiche les événements du chat jusqu'à Ctrl+C ou la fermeture.
+/// Prints chat events until Ctrl+C or close.
 async fn listen(connection: &mut Connection, only: Option<ChannelId>) -> anyhow::Result<()> {
     let shown = |channel: ChannelId| only.is_none_or(|only| only == channel);
     loop {
         let message = tokio::select! {
             _ = tokio::signal::ctrl_c() => return Ok(()),
-            message = connection.next_message() => message.context("connexion interrompue")?,
+            message = connection.next_message() => message.context("connection interrupted")?,
         };
         if let ServerMessage::Disconnected { reason } = message {
-            bail!("déconnecté par le serveur : {reason:?}");
+            bail!("disconnected by the server: {reason:?}");
         }
         if let Some((channel, line)) = chat_event(&message)
             && shown(channel)
@@ -118,8 +118,8 @@ async fn listen(connection: &mut Connection, only: Option<ChannelId>) -> anyhow:
     }
 }
 
-/// Ligne à afficher pour un événement du chat ; `None` pour les autres
-/// messages (présence, disposition, vocal).
+/// Line to print for a chat event; `None` for other messages (presence,
+/// layout, voice).
 fn chat_event(message: &ServerMessage) -> Option<(ChannelId, String)> {
     if let ServerMessage::MessageCreated { message } | ServerMessage::MessageEdited { message } =
         message
@@ -137,7 +137,7 @@ fn chat_event(message: &ServerMessage) -> Option<(ChannelId, String)> {
     None
 }
 
-/// Une ligne par message : canal, numéro, date, auteur, texte (F31, F33).
+/// One line per message: channel, number, date, author, text (F31, F33).
 fn describe(message: &ChatMessage) -> String {
     let edited = if message.edited_at.is_some() {
         " (modifié)"
@@ -154,11 +154,11 @@ fn describe(message: &ChatMessage) -> String {
     )
 }
 
-/// Date et heure UTC lisibles, `AAAA-MM-JJ hh:mm`.
+/// Readable UTC date and time, `YYYY-MM-DD hh:mm`.
 fn format_utc(timestamp: Timestamp) -> String {
     let seconds = timestamp.0.div_euclid(1000);
     let (days, of_day) = (seconds.div_euclid(86_400), seconds.rem_euclid(86_400));
-    // Conversion jours → date civile (algorithme de H. Hinnant).
+    // Days → civil date conversion (H. Hinnant's algorithm).
     let shifted = days + 719_468;
     let era = shifted.div_euclid(146_097);
     let day_of_era = shifted.rem_euclid(146_097);

@@ -1,6 +1,6 @@
-//! Sous-commande `config` : lire, planifier et appliquer la configuration
-//! du serveur (F87 à F89), réservée aux admins. Le TOML est analysé par le
-//! serveur ; ici, il est seulement lu et écrit.
+//! `config` subcommand: read, plan and apply the server configuration
+//! (F87 to F89), admins only. The server parses the TOML; here it is only
+//! read and written.
 
 use std::path::{Path, PathBuf};
 
@@ -87,24 +87,24 @@ fn get(dir: &Path, server: &ServerArgs, output: Option<PathBuf>) -> anyhow::Resu
             Ok(connection)
         }
     })?;
-    let config = received.context("configuration non reçue")?;
+    let config = received.context("configuration not received")?;
     match output {
         Some(path) => std::fs::write(&path, config.toml.as_str())
-            .with_context(|| format!("écriture de {}", path.display()))?,
+            .with_context(|| format!("writing {}", path.display()))?,
         None => print!("{}", config.toml),
     }
     eprintln!("révision : {}", config.revision);
     Ok(())
 }
 
-/// Fichier et révision saisis, validés avant toute connexion.
+/// File and revision given, validated before any connection.
 fn read_request(file: &Path, base_revision: &str) -> anyhow::Result<(ConfigText, ConfigRevision)> {
     let text =
-        std::fs::read_to_string(file).with_context(|| format!("lecture de {}", file.display()))?;
+        std::fs::read_to_string(file).with_context(|| format!("reading {}", file.display()))?;
     let toml = ConfigText::new(text).with_context(|| {
-        format!("fichier vide, trop grand ({MAX_CONFIG_BYTES} octets au plus) ou illisible")
+        format!("file is empty, too large (at most {MAX_CONFIG_BYTES} bytes) or unreadable")
     })?;
-    let base = ConfigRevision::from_hex(base_revision.trim()).context("révision invalide")?;
+    let base = ConfigRevision::from_hex(base_revision.trim()).context("invalid revision")?;
     Ok((toml, base))
 }
 

@@ -1,21 +1,20 @@
-//! Sous-commande `loadtest` : N clients en vocal, répartis sur plusieurs
-//! canaux, avec un nombre fixe de locuteurs simultanés par canal ; mesure
-//! les pertes, les trames mal attribuées, le délai de relais et la mémoire
-//! du serveur, puis rend un verdict (code de sortie non nul en cas d'échec).
+//! `loadtest` subcommand: N clients in voice, spread over several channels,
+//! with a fixed number of simultaneous speakers per channel; measures
+//! losses, misattributed frames, relay delay and server memory, then gives
+//! a verdict (non-zero exit code on failure).
 //!
-//! Déroulé : un admin prépare les canaux, les clients se connectent et
-//! entrent dans leur canal, les locuteurs émettent des trames d'amorçage
-//! jusqu'à ce que chacun entende tous les locuteurs de son canal, puis
-//! chaque locuteur émet exactement `seconds × 50` trames mesurées.
+//! Flow: an admin prepares the channels, the clients connect and join
+//! their channel, the speakers send warm-up frames until everyone hears
+//! all the speakers of their channel, then each speaker sends exactly
+//! `seconds × 50` measured frames.
 //!
-//! Avec `--screen` (charge du prototype T19), en même temps : des partages
-//! d'écran synthétiques, chacun dans son canal avec ses spectateurs, pris
-//! parmi les clients vocaux. Les partageurs partagent dès leur entrée ; les
-//! spectateurs regardent `--watch-after` secondes après le début de la
-//! mesure. Les canaux des partages ont donc plus de membres que les
-//! autres, mais chaque canal garde ses locuteurs : le nombre de trames
-//! audio relayées reste celui de la répartition égale (`Σ locuteurs ×
-//! (membres − 1)`).
+//! With `--screen` (T19 prototype load), at the same time: synthetic
+//! screen shares, each in its own channel with its viewers, taken from the
+//! voice clients. Sharers share as soon as they join; viewers watch
+//! `--watch-after` seconds after the measurement starts. Share channels
+//! therefore have more members than the others, but every channel keeps
+//! its speakers: the number of relayed audio frames stays that of the
+//! even split (`Σ speakers × (members − 1)`).
 
 mod client;
 mod memory;
@@ -43,13 +42,13 @@ use server::SpawnedServer;
 use sharing::{ScreenPart, ScreenSettings};
 use stats::MemoryReading;
 
-/// Authentifications simultanées (le serveur bloque une IP au-delà de 5).
+/// Simultaneous authentications (the server blocks an IP beyond 5).
 const CONNECT_SLOTS: usize = 4;
 
-/// Attente des trames en route après la fin de l'émission.
+/// Wait for in-flight frames after sending ends.
 const DRAIN: Duration = Duration::from_secs(2);
 
-/// Arguments de `disvoice-cli loadtest`.
+/// Arguments of `disvoice-cli loadtest`.
 #[derive(Debug, clap::Args)]
 pub(crate) struct LoadtestArgs {
     /// Adresse du serveur (hôte:port) ; inutile avec --server-bin.
@@ -120,10 +119,10 @@ pub(crate) struct LoadtestArgs {
     max_first_frame_ms: f64,
 }
 
-/// Lance la sous-commande.
+/// Runs the subcommand.
 pub(crate) fn run(dir: &Path, args: LoadtestArgs) -> anyhow::Result<()> {
     if args.clients == 0 || args.channels == 0 || args.seconds == 0 {
-        bail!("--clients, --channels et --seconds doivent être positifs");
+        bail!("--clients, --channels and --seconds must be positive");
     }
     let identity = crate::load_identity(dir)?;
     let spawned = match &args.server_bin {
@@ -154,9 +153,7 @@ fn run_against(
             Some(MemorySource::Pid(server.pid())),
         ),
         None => (
-            args.address
-                .clone()
-                .context("adresse du serveur manquante")?,
+            args.address.clone().context("server address missing")?,
             dir.to_path_buf(),
             memory_source(args),
         ),
@@ -165,14 +162,14 @@ fn run_against(
     let request = ConnectRequest {
         address: address
             .parse::<ServerAddress>()
-            .context("adresse invalide")?,
+            .context("invalid address")?,
         nickname: Nickname::new("charge-admin")?,
         password: args
             .password
             .as_deref()
             .map(ServerPassword::new)
             .transpose()
-            .context("mot de passe invalide")?,
+            .context("invalid password")?,
     };
     let runtime = tokio::runtime::Runtime::new()?;
     let measured =
@@ -188,7 +185,7 @@ fn memory_source(args: &LoadtestArgs) -> Option<MemorySource> {
     }
 }
 
-/// Résultat brut d'un test.
+/// Raw result of a test.
 pub(crate) struct Measured {
     clients: Vec<ClientResult>,
     setup: Duration,
@@ -196,7 +193,7 @@ pub(crate) struct Measured {
     frames_per_speaker: u64,
 }
 
-/// Prépare les canaux, lance les clients et fait avancer les phases.
+/// Prepares the channels, starts the clients and advances the phases.
 async fn orchestrate(
     args: &LoadtestArgs,
     admin: ConnectRequest,
@@ -240,7 +237,7 @@ async fn orchestrate(
     })
 }
 
-/// Ce que partagent les clients simulés.
+/// What the simulated clients share.
 fn shared(
     args: &LoadtestArgs,
     request: ConnectRequest,
@@ -261,7 +258,7 @@ fn shared(
     }
 }
 
-/// Arrête la mesure de mémoire du serveur et rend son pic.
+/// Stops the server memory measurement and returns its peak.
 async fn peak_memory(watch: Option<MemoryWatch>) -> anyhow::Result<MemoryReading> {
     let Some(watch) = watch else {
         return Ok(MemoryReading::NotRequested);
@@ -274,7 +271,7 @@ async fn peak_memory(watch: Option<MemoryWatch>) -> anyhow::Result<MemoryReading
     )
 }
 
-/// Lance un client simulé par plan.
+/// Starts one simulated client per plan.
 fn spawn_clients(
     plans: &[ClientPlan],
     shared: &Arc<ClientShared>,
@@ -293,26 +290,26 @@ fn spawn_clients(
     tasks
 }
 
-/// Bilans des clients, dans l'ordre des plans.
+/// Client results, in plan order.
 async fn collect(
     mut tasks: JoinSet<anyhow::Result<ClientResult>>,
 ) -> anyhow::Result<Vec<ClientResult>> {
     let mut clients = Vec::new();
     while let Some(result) = tasks.join_next().await {
-        clients.push(result.context("client simulé interrompu")??);
+        clients.push(result.context("simulated client interrupted")??);
     }
     clients.sort_by_key(|client| client.plan.index);
     Ok(clients)
 }
 
-/// Suffixe des pseudos de ce lancement : de nouvelles identités à chaque
-/// fois ne doivent pas réclamer des pseudos déjà pris (F04).
+/// Suffix of the nicknames of this run: fresh identities each time must not
+/// claim nicknames already taken (F04).
 fn run_tag() -> String {
     format!("{:06x}", crate::synthetic::now_us() & 0xFF_FFFF)
 }
 
-/// Attend que tous les clients soient dans leur canal ; rend les
-/// locuteurs et le partageur de chaque canal.
+/// Waits until all clients are in their channel; returns the speakers and
+/// the sharer of each channel.
 async fn wait_joined(
     plans: &[ClientPlan],
     progress: &mut mpsc::Receiver<Progress>,
@@ -321,9 +318,9 @@ async fn wait_joined(
 ) -> anyhow::Result<Roster> {
     let mut roster = Roster::default();
     for _ in plans {
-        match next_progress(progress, tasks, deadline, "entrée dans les canaux").await? {
+        match next_progress(progress, tasks, deadline, "joining the channels").await? {
             Progress::Joined { index, user } => {
-                let plan = plans.get(index).context("client inconnu")?;
+                let plan = plans.get(index).context("unknown client")?;
                 if plan.part == Part::Speaker {
                     roster.speakers.entry(plan.channel).or_default().push(user);
                 }
@@ -331,13 +328,13 @@ async fn wait_joined(
                     roster.sharers.insert(plan.channel, user);
                 }
             }
-            Progress::Ready { .. } => bail!("client prêt avant la phase d'amorçage"),
+            Progress::Ready { .. } => bail!("client ready before the warm-up phase"),
         }
     }
     Ok(roster)
 }
 
-/// Attend que chaque client entende tous les locuteurs de son canal.
+/// Waits until every client hears all the speakers of its channel.
 async fn wait_ready(
     clients: usize,
     progress: &mut mpsc::Receiver<Progress>,
@@ -346,15 +343,15 @@ async fn wait_ready(
 ) -> anyhow::Result<()> {
     let mut ready = vec![false; clients];
     for _ in 0..clients {
-        match next_progress(progress, tasks, deadline, "amorçage de l'audio").await {
+        match next_progress(progress, tasks, deadline, "audio warm-up").await {
             Ok(Progress::Ready { index }) => {
-                *ready.get_mut(index).context("client inconnu")? = true;
+                *ready.get_mut(index).context("unknown client")? = true;
             }
-            Ok(Progress::Joined { .. }) => bail!("client entré deux fois"),
+            Ok(Progress::Joined { .. }) => bail!("client joined twice"),
             Err(error) => {
                 let waiting: Vec<usize> = (0..clients).filter(|index| !ready[*index]).collect();
                 return Err(
-                    error.context(format!("clients qui n'entendent pas tout : {waiting:?}"))
+                    error.context(format!("clients that do not hear everything: {waiting:?}"))
                 );
             }
         }
@@ -362,7 +359,7 @@ async fn wait_ready(
     Ok(())
 }
 
-/// Prochain avancement ; échec si un client s'arrête ou si le délai expire.
+/// Next progress report; fails if a client stops or the deadline expires.
 async fn next_progress(
     progress: &mut mpsc::Receiver<Progress>,
     tasks: &mut JoinSet<anyhow::Result<ClientResult>>,
@@ -371,12 +368,12 @@ async fn next_progress(
 ) -> anyhow::Result<Progress> {
     let deadline = tokio::time::Instant::from_std(deadline);
     tokio::select! {
-        received = progress.recv() => received.context("plus aucun client"),
+        received = progress.recv() => received.context("no client left"),
         Some(ended) = tasks.join_next() => match ended {
-            Ok(Ok(_)) => bail!("un client s'est arrêté pendant : {step}"),
-            Ok(Err(error)) => Err(error.context(format!("pendant : {step}"))),
-            Err(error) => Err(anyhow::Error::new(error).context(format!("pendant : {step}"))),
+            Ok(Ok(_)) => bail!("a client stopped during: {step}"),
+            Ok(Err(error)) => Err(error.context(format!("during: {step}"))),
+            Err(error) => Err(anyhow::Error::new(error).context(format!("during: {step}"))),
         },
-        () = tokio::time::sleep_until(deadline) => bail!("délai dépassé pendant : {step}"),
+        () = tokio::time::sleep_until(deadline) => bail!("deadline exceeded during: {step}"),
     }
 }

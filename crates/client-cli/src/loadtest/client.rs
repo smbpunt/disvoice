@@ -1,8 +1,7 @@
-//! Un client simulé du test de charge : se connecte, rejoint son canal
-//! vocal, émet des trames factices s'il est locuteur et compte ce qu'il
-//! reçoit, au rythme des phases données par l'orchestrateur. Avec
-//! `--screen`, il peut aussi partager son écran ou regarder un partage
-//! (`sharing`).
+//! A simulated client of the load test: connects, joins its voice channel,
+//! sends fake frames if it is a speaker and counts what it receives, paced
+//! by the phases given by the orchestrator. With `--screen`, it can also
+//! share its screen or watch a share (`sharing`).
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -20,44 +19,43 @@ use super::stats::{Counts, ListenerStats, WARMUP_FLAG};
 use crate::screen::ScreenReport;
 use crate::synthetic::{self, Header};
 
-/// Phase du test, publiée par l'orchestrateur.
+/// Test phase, published by the orchestrator.
 #[derive(Debug, Clone)]
 pub(super) enum Phase {
-    /// Connexion et entrée dans les canaux.
+    /// Connecting and joining the channels.
     Joining,
-    /// Les locuteurs émettent des trames d'amorçage ; chacun attend
-    /// d'entendre tous ceux de son canal (et un partageur, que sa session
-    /// `screen` soit établie).
+    /// Speakers send warm-up frames; each waits to hear all those of its
+    /// channel (and a sharer, until its `screen` session is established).
     WarmUp(Arc<Roster>),
-    /// Mesure : chaque locuteur émet exactement le nombre prévu de trames.
+    /// Measurement: each speaker sends exactly the planned number of frames.
     Measure,
-    /// Fin : chacun rend ses comptes.
+    /// End: everyone returns their counts.
     Done,
 }
 
-/// Locuteurs de chaque canal.
+/// Speakers of each channel.
 pub(super) type Speakers = HashMap<ChannelId, Vec<UserId>>;
 
-/// Qui fait quoi, connu une fois tout le monde entré.
+/// Who does what, known once everyone has joined.
 #[derive(Debug, Default)]
 pub(super) struct Roster {
-    /// Locuteurs de chaque canal.
+    /// Speakers of each channel.
     pub(super) speakers: Speakers,
-    /// Partageur de chaque canal (`--screen`).
+    /// Sharer of each channel (`--screen`).
     pub(super) sharers: HashMap<ChannelId, UserId>,
 }
 
-/// Rôle d'un client dans son canal.
+/// Role of a client in its channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Part {
-    /// Émet des trames et écoute.
+    /// Sends frames and listens.
     Speaker,
-    /// Écoute seulement.
+    /// Listens only.
     Listener,
 }
 
 impl Part {
-    /// Nom affiché dans le rapport.
+    /// Name shown in the report.
     pub(super) fn label(self) -> &'static str {
         match self {
             Self::Speaker => "locuteur",
@@ -66,16 +64,16 @@ impl Part {
     }
 }
 
-/// Avancement d'un client, pour l'orchestrateur.
+/// Progress of a client, for the orchestrator.
 #[derive(Debug)]
 pub(super) enum Progress {
-    /// Entré dans son canal vocal.
+    /// Joined its voice channel.
     Joined { index: usize, user: UserId },
-    /// Entend tous les locuteurs de son canal.
+    /// Hears all the speakers of its channel.
     Ready { index: usize },
 }
 
-/// Rôle d'un client.
+/// Role of a client.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct ClientPlan {
     pub(super) index: usize,
@@ -85,51 +83,51 @@ pub(super) struct ClientPlan {
     pub(super) screen: ScreenPart,
 }
 
-/// Ce que partagent tous les clients simulés.
+/// What all simulated clients share.
 pub(super) struct ClientShared {
     pub(super) request: ConnectRequest,
-    /// Suffixe des pseudos, propre à ce lancement (pseudos uniques, F04).
+    /// Nickname suffix, specific to this run (unique nicknames, F04).
     pub(super) tag: String,
     pub(super) known: KnownServers,
-    /// Authentifications simultanées : le serveur en refuse plus de 5 par IP.
+    /// Simultaneous authentications: the server refuses more than 5 per IP.
     pub(super) connect_slots: Semaphore,
-    /// Trames mesurées par locuteur.
+    /// Measured frames per speaker.
     pub(super) frames: u64,
-    /// Réglages des partages d'écran synthétiques.
+    /// Settings of the synthetic screen shares.
     pub(super) screen: ScreenSettings,
 }
 
-/// Bilan d'un client.
+/// Result of a client.
 #[derive(Debug)]
 pub(super) struct ClientResult {
     pub(super) plan: ClientPlan,
     pub(super) user: UserId,
     pub(super) counts: Counts,
     pub(super) delays_us: Vec<u64>,
-    /// Bilan de sa session `screen`, s'il en a ouvert une.
+    /// Result of its `screen` session, if it opened one.
     pub(super) screen: Option<ScreenReport>,
 }
 
-/// Client connecté, dans son canal.
+/// Connected client, in its channel.
 struct Simulated {
     plan: ClientPlan,
     me: UserId,
     connection: Connection,
     session: VoiceSession,
     screen: ClientScreen,
-    /// Partageur de son canal, connu à l'amorçage.
+    /// Sharer of its channel, known at warm-up.
     sharer: Option<UserId>,
     stats: ListenerStats,
     phase: Phase,
-    /// Trames émises (numérotation RTP).
+    /// Frames sent (RTP numbering).
     sent: u64,
-    /// Trames mesurées émises.
+    /// Measured frames sent.
     measured: u64,
     frames: u64,
     ready: bool,
 }
 
-/// Fait vivre un client jusqu'à la phase `Done`.
+/// Runs a client until the `Done` phase.
 pub(super) async fn run(
     plan: ClientPlan,
     shared: Arc<ClientShared>,
@@ -152,18 +150,18 @@ pub(super) async fn run(
                 }
             }
             message = client.connection.next_message() => {
-                let message = message.context("connexion interrompue")?;
+                let message = message.context("connection interrupted")?;
                 client.on_message(&message).await?;
             }
             frame = client.session.next_frame() => {
-                let frame = frame.context("session vocale fermée")?;
+                let frame = frame.context("voice session closed")?;
                 client.stats.record(frame.user_id, &frame.payload, synthetic::now_us());
                 if client.warmed_up() {
                     progress.send(Progress::Ready { index: plan.index }).await?;
                 }
             }
             changed = phase.changed() => {
-                changed.context("orchestrateur arrêté")?;
+                changed.context("orchestrator stopped")?;
                 let next = phase.borrow_and_update().clone();
                 if client.enter(next) {
                     progress.send(Progress::Ready { index: plan.index }).await?;
@@ -178,7 +176,7 @@ pub(super) async fn run(
 }
 
 impl Simulated {
-    /// Connexion (en nombre limité à la fois), puis entrée dans le canal.
+    /// Connects (a limited number at a time), then joins the channel.
     async fn join(plan: ClientPlan, shared: &ClientShared) -> anyhow::Result<Self> {
         let identity = Identity::generate()?;
         let mut request = shared.request.clone();
@@ -188,7 +186,7 @@ impl Simulated {
             let _slot = shared.connect_slots.acquire().await?;
             connect(&request, &identity, &mut known)
                 .await
-                .with_context(|| format!("connexion du client {}", plan.index))?
+                .with_context(|| format!("connecting client {}", plan.index))?
         };
         let me = connection.welcome().user_id;
         let session = VoiceSession::join(&mut connection, plan.channel).await?;
@@ -210,8 +208,8 @@ impl Simulated {
         })
     }
 
-    /// Toutes les 20 ms : une trame s'il parle, ce qui est dû au partage ;
-    /// rend `true` si le client vient de devenir prêt.
+    /// Every 20 ms: a frame if it speaks, whatever the share is due;
+    /// returns `true` if the client has just become ready.
     async fn tick(&mut self) -> anyhow::Result<bool> {
         if self.plan.part == Part::Speaker {
             self.speak();
@@ -222,8 +220,8 @@ impl Simulated {
         Ok(self.warmed_up())
     }
 
-    /// Nouvelle phase ; rend `true` si le client se déclare prêt d'emblée
-    /// (aucun locuteur à attendre).
+    /// New phase; returns `true` if the client declares itself ready right
+    /// away (no speaker to wait for).
     fn enter(&mut self, phase: Phase) -> bool {
         if let Phase::WarmUp(roster) = &phase {
             let me = self.me;
@@ -244,7 +242,7 @@ impl Simulated {
         self.warmed_up()
     }
 
-    /// Vrai la première fois que le client entend tous ses locuteurs.
+    /// True the first time the client hears all its speakers.
     fn warmed_up(&mut self) -> bool {
         if self.ready
             || !matches!(self.phase, Phase::WarmUp(_))
@@ -257,7 +255,7 @@ impl Simulated {
         true
     }
 
-    /// Une trame toutes les 20 ms : d'amorçage, puis mesurée.
+    /// One frame every 20 ms: warm-up first, then measured.
     fn speak(&mut self) {
         let sequence = match self.phase {
             Phase::Joining | Phase::Done => return,
@@ -279,7 +277,7 @@ impl Simulated {
             payload,
         };
         self.sent += 1;
-        // File pleine : trame perdue, comptée comme telle chez les auditeurs.
+        // Queue full: frame dropped, counted as such by the listeners.
         let _ = self.session.send_frame(frame);
     }
 
@@ -289,7 +287,7 @@ impl Simulated {
         }
         self.screen.on_message(message).await?;
         if let ServerMessage::Disconnected { reason } = message {
-            bail!("client {} déconnecté : {reason:?}", self.plan.index);
+            bail!("client {} disconnected: {reason:?}", self.plan.index);
         }
         Ok(())
     }
@@ -297,7 +295,7 @@ impl Simulated {
     async fn finish(self) -> anyhow::Result<ClientResult> {
         let screen = self.screen.finish().await?;
         self.session.close().await;
-        // Fin de test : une fermeture ratée ne change rien aux comptes.
+        // End of test: a failed close changes nothing to the counts.
         let _ = self.connection.close().await;
         let counts = self.stats.counts();
         Ok(ClientResult {

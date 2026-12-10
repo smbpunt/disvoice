@@ -1,6 +1,5 @@
-//! Rapport du test de charge : une ligne par auditeur, les totaux, le délai
-//! de relais, la mémoire du serveur, le bilan vidéo (`--screen`) et le
-//! verdict.
+//! Load test report: one line per listener, the totals, the relay delay,
+//! the server memory, the video summary (`--screen`) and the verdict.
 
 use anyhow::bail;
 
@@ -9,7 +8,7 @@ use super::memory::MemorySource;
 use super::stats::{self, Counts, Delays, Failure, Limits, MemoryReading, mib, ms};
 use super::{LoadtestArgs, Measured, video};
 
-/// Affiche le rapport ; erreur (code de sortie non nul) si un seuil est franchi.
+/// Prints the report; error (non-zero exit code) if a threshold is crossed.
 pub(super) fn print(
     args: &LoadtestArgs,
     measured: &Measured,
@@ -47,7 +46,7 @@ pub(super) fn print(
     )
 }
 
-/// Une ligne par auditeur ; rend les totaux et les délais de tous.
+/// One line per listener; returns the totals and the delays of all.
 fn print_listeners(measured: &Measured) -> (Counts, Option<Delays>) {
     println!();
     println!(

@@ -1,39 +1,39 @@
-//! Bilan vidéo du test de charge (`--screen`) : logique pure. Première
-//! image après `watch_share`, images perdues, débit relayé aux spectateurs
-//! et délai d'acheminement des images.
+//! Video summary of the load test (`--screen`): pure logic. First picture
+//! after `watch_share`, lost pictures, bitrate relayed to viewers and
+//! picture delivery delay.
 
 use super::client::ClientResult;
 use super::stats::{Delays, ms};
 use crate::screen::{ScreenReport, SharerReport, ViewerReport};
 
-/// Bilan vidéo de tous les clients.
+/// Video summary of all clients.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct VideoSummary {
-    /// Partageurs.
+    /// Sharers.
     pub(super) sharers: usize,
-    /// Spectateurs.
+    /// Viewers.
     pub(super) viewers: usize,
-    /// Spectateurs qui n'ont reçu aucune image.
+    /// Viewers that received no picture.
     pub(super) blind: usize,
-    /// Spectateurs dont la première image n'était pas une image clé.
+    /// Viewers whose first picture was not a keyframe.
     pub(super) not_keyframe_first: usize,
-    /// Première image après `watch_share`, en microsecondes.
+    /// First picture after `watch_share`, in microseconds.
     pub(super) first_frame: Option<Delays>,
-    /// Images reçues par l'ensemble des spectateurs.
+    /// Pictures received by all viewers together.
     pub(super) frames: u64,
-    /// Images manquantes chez les spectateurs.
+    /// Pictures missing at the viewers.
     pub(super) lost: u64,
-    /// Débit relayé à l'ensemble des spectateurs, en Mbit/s.
+    /// Bitrate relayed to all viewers together, in Mbit/s.
     pub(super) relayed_mbps: f64,
-    /// Délai d'acheminement des images, en microsecondes.
+    /// Picture delivery delay, in microseconds.
     pub(super) delays: Option<Delays>,
-    /// Ce qu'ont envoyé les partageurs.
+    /// What the sharers sent.
     pub(super) sent: SharerReport,
-    /// Trames de son des partages reçues.
+    /// Share audio frames received.
     pub(super) audio_frames: u64,
 }
 
-/// Bilan vidéo ; `None` sans aucune session `screen`.
+/// Video summary; `None` without any `screen` session.
 pub(super) fn summarize(clients: &[ClientResult]) -> Option<VideoSummary> {
     let mut sharers = Vec::new();
     let mut viewers: Vec<&ViewerReport> = Vec::new();
@@ -79,7 +79,7 @@ pub(super) fn summarize(clients: &[ClientResult]) -> Option<VideoSummary> {
     })
 }
 
-/// Ce qu'ont envoyé tous les partageurs.
+/// What all the sharers sent.
 fn total_sent(sharers: &[SharerReport]) -> SharerReport {
     sharers
         .iter()
@@ -91,21 +91,21 @@ fn total_sent(sharers: &[SharerReport]) -> SharerReport {
         })
 }
 
-/// Seuil vidéo franchi.
+/// Crossed video threshold.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum VideoFailure {
-    /// Des spectateurs n'ont rien reçu.
+    /// Some viewers received nothing.
     Blind(usize),
-    /// Des spectateurs n'ont pas commencé par une image clé.
+    /// Some viewers did not start with a keyframe.
     NotKeyframeFirst(usize),
-    /// Images manquantes chez les spectateurs.
+    /// Pictures missing at the viewers.
     Lost(u64),
-    /// Première image trop tardive au 95e centile (ms).
+    /// First picture too late at the 95th percentile (ms).
     FirstFrame(f64),
 }
 
 impl VideoFailure {
-    /// Description pour le rapport.
+    /// Description for the report.
     pub(super) fn describe(&self, max_first_frame_ms: f64) -> String {
         match self {
             Self::Blind(count) => format!("{count} spectateur(s) sans aucune image"),
@@ -120,7 +120,7 @@ impl VideoFailure {
     }
 }
 
-/// Seuils vidéo franchis ; vide si la mesure réussit.
+/// Crossed video thresholds; empty if the measurement succeeds.
 pub(super) fn verdict(summary: &VideoSummary, max_first_frame_ms: f64) -> Vec<VideoFailure> {
     let mut failures = Vec::new();
     if summary.blind > 0 {
@@ -141,7 +141,7 @@ pub(super) fn verdict(summary: &VideoSummary, max_first_frame_ms: f64) -> Vec<Vi
     failures
 }
 
-/// Affiche le bilan vidéo.
+/// Prints the video summary.
 pub(super) fn print(summary: &VideoSummary) {
     println!(
         "Vidéo : {} partages, {} spectateurs ; envoyé {} images ({} images clés, {} demandes \

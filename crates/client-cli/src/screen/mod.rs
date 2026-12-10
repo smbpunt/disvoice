@@ -1,13 +1,13 @@
-//! Partageur et spectateur synthétiques de la session `screen` (test de
-//! charge, F117, F120) : un client str0m par session, sur sa propre socket
-//! UDP, dans sa propre tâche. Réglé comme le client Disvoice : H.264 108
-//! (profil `42e01f`) et son RTX 109, Opus.
+//! Synthetic sharer and viewer of the `screen` session (load test, F117,
+//! F120): one str0m client per session, on its own UDP socket, in its own
+//! task. Configured like the Disvoice client: H.264 108 (profile `42e01f`)
+//! and its RTX 109, Opus.
 //!
-//! - Le partageur émet des images H.264 factices au débit voulu (image clé
-//!   au départ et à chaque demande du serveur, trois fois plus grosse) et
-//!   le son du partage (Opus factice à 128 kbit/s).
-//! - Le spectateur propose une piste vidéo et une piste audio en réception
-//!   et compte ce qu'il reçoit (`ViewerReport`).
+//! - The sharer sends fake H.264 pictures at the requested bitrate
+//!   (keyframe at the start and at each server request, three times
+//!   bigger) and the share audio (fake Opus at 128 kbit/s).
+//! - The viewer offers a receive-only video track and audio track and
+//!   counts what it receives (`ViewerReport`).
 
 mod report;
 
@@ -31,28 +31,28 @@ pub(crate) use report::{ScreenReport, SharerReport, ViewerReport};
 
 use crate::synthetic::{self, Header};
 
-/// Une image clé pèse autant que trois images ordinaires.
+/// A keyframe weighs as much as three ordinary pictures.
 const KEYFRAME_FACTOR: usize = 3;
 
-/// Son du partage : Opus stéréo à 128 kbit/s, trames de 20 ms.
+/// Share audio: stereo Opus at 128 kbit/s, 20 ms frames.
 const SHARE_AUDIO_BYTES: usize = 128_000 / 8 / 50;
 
-/// Taille du tampon de réception UDP.
+/// Size of the UDP receive buffer.
 const DATAGRAM_BUFFER: usize = 2048;
 
-/// Attente maximale sans échéance.
+/// Maximum wait without a deadline.
 const IDLE_WAKEUP: Duration = Duration::from_secs(1);
 
-/// Rôle d'une session `screen` synthétique.
+/// Role of a synthetic `screen` session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ScreenRole {
-    /// Partage à `kbps`, `fps` images par seconde, avec le son.
+    /// Shares at `kbps`, `fps` pictures per second, with audio.
     Sharer { user: UserId, kbps: u32, fps: u32 },
-    /// Regarde un partage.
+    /// Watches a share.
     Viewer,
 }
 
-/// Session `screen` synthétique, dans sa tâche.
+/// Synthetic `screen` session, in its task.
 pub(crate) struct ScreenLink {
     answers: mpsc::Sender<String>,
     connected: watch::Receiver<bool>,
@@ -60,8 +60,8 @@ pub(crate) struct ScreenLink {
 }
 
 impl ScreenLink {
-    /// Prépare la session sur `local_ip` (adresse locale vers le serveur) ;
-    /// rend l'offre `sdp_offer` à envoyer.
+    /// Prepares the session on `local_ip` (local address towards the
+    /// server); returns the `sdp_offer` offer to send.
     pub(crate) async fn start(
         local_ip: IpAddr,
         role: ScreenRole,
@@ -72,7 +72,7 @@ impl ScreenLink {
         let task = tokio::spawn(session.run(inbox));
         let offer = ClientMessage::SdpOffer {
             session: MediaSession::Screen,
-            sdp: SessionDescription::new(offer).context("offre « écran » trop longue")?,
+            sdp: SessionDescription::new(offer).context("« screen » offer too long")?,
         };
         let link = Self {
             answers,
@@ -82,27 +82,27 @@ impl ScreenLink {
         Ok((link, offer))
     }
 
-    /// Réponse du serveur à l'offre.
+    /// Server answer to the offer.
     pub(crate) async fn answer(&self, sdp: &SessionDescription) -> anyhow::Result<()> {
         self.answers
             .send(sdp.as_str().to_owned())
             .await
-            .context("session « écran » fermée")
+            .context("« screen » session closed")
     }
 
-    /// Suivi de l'établissement de la session (ICE et DTLS).
+    /// Tracks the establishment of the session (ICE and DTLS).
     pub(crate) fn connected(&self) -> watch::Receiver<bool> {
         self.connected.clone()
     }
 
-    /// Ferme la session ; rend son bilan.
+    /// Closes the session; returns its result.
     pub(crate) async fn finish(self) -> anyhow::Result<ScreenReport> {
         drop(self.answers);
-        self.task.await.context("session « écran » interrompue")
+        self.task.await.context("« screen » session interrupted")
     }
 }
 
-/// Session str0m et ses comptes.
+/// str0m session and its counts.
 struct Session {
     rtc: Rtc,
     socket: UdpSocket,
@@ -145,7 +145,7 @@ impl Session {
         let mut changes = rtc.sdp_api();
         let video = changes.add_media(MediaKind::Video, direction, None, None, None);
         let audio = changes.add_media(MediaKind::Audio, direction, None, None, None);
-        let (offer, pending) = changes.apply().context("offre « écran » vide")?;
+        let (offer, pending) = changes.apply().context("empty « screen » offer")?;
         let session = Self {
             rtc,
             socket,
@@ -173,7 +173,7 @@ impl Session {
         };
         let sharing = matches!(self.role, ScreenRole::Sharer { .. });
         let mut video_tick = tokio::time::interval(Duration::from_secs(1) / fps);
-        // Un partageur en retard ne rattrape pas en rafale : comme un encodeur.
+        // A late sharer does not catch up in a burst: like an encoder.
         video_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         let mut audio_tick = tokio::time::interval(Duration::from_millis(20));
         while self.rtc.is_alive() {
@@ -214,8 +214,8 @@ impl Session {
             self.rtc.sdp_api().accept_answer(pending, answer).ok()
         });
         if accepted.is_none() {
-            // Réponse illisible : la session ne s'établira pas, ce que
-            // l'orchestrateur verra (client jamais prêt, aucune image).
+            // Unreadable answer: the session will not establish, which the
+            // orchestrator will see (client never ready, no picture).
             self.rtc.disconnect();
         }
     }
@@ -232,13 +232,13 @@ impl Session {
         }
     }
 
-    /// Vide les sorties de la session ; rend la prochaine échéance.
+    /// Drains the session outputs; returns the next deadline.
     fn poll(&mut self) -> Instant {
         while self.rtc.is_alive() {
             match self.rtc.poll_output() {
                 Ok(Output::Timeout(deadline)) => return deadline,
                 Ok(Output::Transmit(transmit)) => {
-                    // UDP : un datagramme perdu faute de place est acceptable.
+                    // UDP: a datagram dropped for lack of room is acceptable.
                     let _ = self
                         .socket
                         .try_send_to(&transmit.contents, transmit.destination);

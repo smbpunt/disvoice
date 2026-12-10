@@ -1,4 +1,4 @@
-//! Comptes du test de charge et verdict : logique pure, sans réseau.
+//! Load test counts and verdict: pure logic, no network.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -6,15 +6,15 @@ use disvoice_protocol::UserId;
 
 use crate::synthetic;
 
-/// Marque des trames d'amorçage (hors mesure), dans le numéro de trame.
+/// Marker of warm-up frames (not measured), in the frame sequence number.
 pub(super) const WARMUP_FLAG: u64 = 1 << 63;
 
-/// Ce qu'un auditeur reçoit de ses locuteurs pendant la mesure.
+/// What a listener receives from its speakers during the measurement.
 #[derive(Debug, Default)]
 pub(super) struct ListenerStats {
     frames_per_speaker: u64,
     expected: BTreeSet<u64>,
-    /// Pour chaque locuteur, les numéros de trame mesurée reçus.
+    /// For each speaker, the measured frame numbers received.
     seen: HashMap<u64, Vec<bool>>,
     warmed: BTreeSet<u64>,
     misattributed: u64,
@@ -22,19 +22,19 @@ pub(super) struct ListenerStats {
     delays_us: Vec<u64>,
 }
 
-/// Bilan d'un auditeur.
+/// Result of a listener.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct Counts {
-    /// Trames que les locuteurs du canal ont émises pendant la mesure.
+    /// Frames the channel's speakers sent during the measurement.
     pub(super) expected: u64,
-    /// Trames distinctes reçues.
+    /// Distinct frames received.
     pub(super) received: u64,
-    /// Trames jamais arrivées.
+    /// Frames that never arrived.
     pub(super) lost: u64,
-    /// Trames d'un autre émetteur que le locuteur annoncé, ou d'un locuteur
-    /// d'un autre canal.
+    /// Frames from a sender other than the announced speaker, or from a
+    /// speaker of another channel.
     pub(super) misattributed: u64,
-    /// Trames reçues deux fois.
+    /// Frames received twice.
     pub(super) duplicates: u64,
 }
 
@@ -49,7 +49,7 @@ impl std::ops::AddAssign for Counts {
 }
 
 impl ListenerStats {
-    /// Auditeur qui attend `frames_per_speaker` trames mesurées par locuteur.
+    /// Listener expecting `frames_per_speaker` measured frames per speaker.
     pub(super) fn new(frames_per_speaker: u64) -> Self {
         Self {
             frames_per_speaker,
@@ -57,17 +57,17 @@ impl ListenerStats {
         }
     }
 
-    /// Locuteurs du canal (soi exclu), connus une fois tout le monde entré.
+    /// Speakers of the channel (self excluded), known once everyone has joined.
     pub(super) fn expect(&mut self, speakers: impl IntoIterator<Item = UserId>) {
         self.expected = speakers.into_iter().map(UserId::get).collect();
     }
 
-    /// A-t-on reçu au moins une trame d'amorçage de chaque locuteur ?
+    /// Has at least one warm-up frame been received from each speaker?
     pub(super) fn is_warm(&self) -> bool {
         self.expected.is_subset(&self.warmed)
     }
 
-    /// Enregistre une trame reçue sur la piste de `speaker` à `now_us`.
+    /// Records a frame received on the track of `speaker` at `now_us`.
     pub(super) fn record(&mut self, speaker: UserId, payload: &[u8], now_us: u64) {
         let Some(header) = synthetic::decode(payload) else {
             self.misattributed += 1;
@@ -103,7 +103,7 @@ impl ListenerStats {
             .push(now_us.saturating_sub(header.sent_at_us));
     }
 
-    /// Bilan de la mesure.
+    /// Result of the measurement.
     pub(super) fn counts(&self) -> Counts {
         let expected = self.frames_per_speaker * self.expected.len() as u64;
         let received = self.delays_us.len() as u64;
@@ -116,13 +116,13 @@ impl ListenerStats {
         }
     }
 
-    /// Délais d'acheminement des trames reçues, en microsecondes.
+    /// Delivery delays of the received frames, in microseconds.
     pub(super) fn into_delays(self) -> Vec<u64> {
         self.delays_us
     }
 }
 
-/// Délai de relais, de l'émission à la réception, en microsecondes.
+/// Relay delay, from sending to reception, in microseconds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Delays {
     pub(super) median_us: u64,
@@ -131,7 +131,7 @@ pub(super) struct Delays {
 }
 
 impl Delays {
-    /// Médiane, 95e centile et maximum ; `None` sans aucune trame.
+    /// Median, 95th percentile and maximum; `None` without any frame.
     pub(super) fn of(mut delays: Vec<u64>) -> Option<Self> {
         delays.sort_unstable();
         let max_us = *delays.last()?;
@@ -143,34 +143,34 @@ impl Delays {
     }
 }
 
-/// Centile `p` (rang le plus proche) d'une liste triée non vide.
+/// Percentile `p` (nearest rank) of a sorted non-empty list.
 fn percentile(sorted: &[u64], p: usize) -> u64 {
     let rank = (sorted.len() * p).div_ceil(100).max(1);
     sorted[rank.min(sorted.len()) - 1]
 }
 
-/// Mémoire du serveur relevée pendant le test.
+/// Server memory sampled during the test.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum MemoryReading {
-    /// Aucune source donnée : le seuil ne s'applique pas.
+    /// No source given: the threshold does not apply.
     NotRequested,
-    /// Source donnée mais illisible : le seuil n'est pas vérifiable.
+    /// Source given but unreadable: the threshold cannot be checked.
     Unreadable,
-    /// Pic de RSS, en Kio.
+    /// RSS peak, in KiB.
     Peak(u64),
 }
 
-/// Microsecondes en millisecondes.
+/// Microseconds to milliseconds.
 pub(super) fn ms(us: u64) -> f64 {
     us as f64 / 1000.0
 }
 
-/// Kio en Mio.
+/// KiB to MiB.
 pub(super) fn mib(kib: u64) -> f64 {
     kib as f64 / 1024.0
 }
 
-/// Seuils d'échec.
+/// Failure thresholds.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Limits {
     pub(super) max_loss_percent: f64,
@@ -178,24 +178,24 @@ pub(super) struct Limits {
     pub(super) max_rss_mib: f64,
 }
 
-/// Seuil franchi.
+/// Crossed threshold.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Failure {
-    /// Aucune trame mesurée reçue.
+    /// No measured frame received.
     NoFrames,
-    /// Trop de pertes (pourcentage).
+    /// Too many losses (percentage).
     Loss(f64),
-    /// Trames mal attribuées (il n'en faut aucune).
+    /// Misattributed frames (there must be none).
     Misattributed(u64),
-    /// Délai au 95e centile trop long (ms).
+    /// 95th percentile delay too long (ms).
     Delay(f64),
-    /// Mémoire du serveur trop élevée (Mio).
+    /// Server memory too high (MiB).
     Memory(f64),
-    /// Mémoire demandée mais impossible à lire.
+    /// Memory requested but impossible to read.
     MemoryUnreadable,
 }
 
-/// Seuils franchis par la mesure ; vide si elle réussit.
+/// Thresholds crossed by the measurement; empty if it succeeds.
 pub(super) fn verdict(
     totals: Counts,
     delays: Option<Delays>,
@@ -230,7 +230,7 @@ pub(super) fn verdict(
     failures
 }
 
-/// Pourcentage de trames perdues.
+/// Percentage of lost frames.
 pub(super) fn loss_percent(counts: Counts) -> f64 {
     if counts.expected == 0 {
         return 0.0;
@@ -271,7 +271,7 @@ mod tests {
         }
         stats.record(user(1), &frame(1, 0, 1_000), 3_000);
         stats.record(user(2), &frame(2, 1, 1_000), 2_000);
-        // Mauvaise piste, locuteur d'un autre canal, numéro hors mesure.
+        // Wrong track, speaker of another channel, number outside the measurement.
         stats.record(user(2), &frame(1, 2, 0), 0);
         stats.record(user(9), &frame(9, 0, 0), 0);
         stats.record(user(2), &frame(2, 4, 0), 0);

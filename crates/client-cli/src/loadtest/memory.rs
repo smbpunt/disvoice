@@ -1,9 +1,9 @@
-//! Mémoire du serveur sous test (RSS), relevée pendant tout le test par un
-//! fil d'exécution dédié (commandes externes bloquantes, hors de Tokio).
+//! Memory (RSS) of the server under test, sampled throughout the test by a
+//! dedicated thread (blocking external commands, outside Tokio).
 //!
-//! Pour Docker, un seul `docker stats` en continu : sous Docker Desktop,
-//! chaque `docker stats --no-stream` gèle le conteneur quelques centaines
-//! de millisecondes, ce qui fausserait les pertes et le délai mesurés.
+//! For Docker, a single continuous `docker stats`: under Docker Desktop,
+//! each `docker stats --no-stream` freezes the container for a few hundred
+//! milliseconds, which would skew the measured losses and delay.
 
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
@@ -11,19 +11,19 @@ use std::sync::mpsc;
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-/// Intervalle entre deux relevés `ps`.
+/// Interval between two `ps` samples.
 const PS_PERIOD: Duration = Duration::from_millis(500);
 
-/// D'où lire la mémoire du serveur.
+/// Where to read the server memory from.
 #[derive(Debug, Clone)]
 pub(super) enum MemorySource {
-    /// Processus local (`ps`).
+    /// Local process (`ps`).
     Pid(u32),
-    /// Conteneur Docker (`docker stats`).
+    /// Docker container (`docker stats`).
     Docker(String),
 }
 
-/// Relevé en cours ; [`MemoryWatch::finish`] rend le pic.
+/// Sampling in progress; [`MemoryWatch::finish`] returns the peak.
 pub(super) struct MemoryWatch {
     stop: mpsc::Sender<()>,
     child: Option<Child>,
@@ -31,7 +31,7 @@ pub(super) struct MemoryWatch {
 }
 
 impl MemoryWatch {
-    /// Commence les relevés.
+    /// Starts sampling.
     pub(super) fn start(source: &MemorySource) -> std::io::Result<Self> {
         let (stop, stopped) = mpsc::channel();
         match source {
@@ -53,7 +53,7 @@ impl MemoryWatch {
                 let stdout = child
                     .stdout
                     .take()
-                    .ok_or_else(|| std::io::Error::other("sortie de docker stats indisponible"))?;
+                    .ok_or_else(|| std::io::Error::other("docker stats output unavailable"))?;
                 let thread = std::thread::spawn(move || watch_lines(BufReader::new(stdout)));
                 Ok(Self {
                     stop,
@@ -64,7 +64,7 @@ impl MemoryWatch {
         }
     }
 
-    /// Arrête les relevés ; rend le pic en Kio. Bloquant (attend le fil).
+    /// Stops sampling; returns the peak in KiB. Blocking (waits for the thread).
     pub(super) fn finish(self) -> Option<u64> {
         let _ = self.stop.send(());
         if let Some(mut child) = self.child {
@@ -103,7 +103,7 @@ fn watch_lines(lines: impl BufRead) -> Option<u64> {
         .max()
 }
 
-/// Retire les séquences d'échappement du terminal (`ESC [ … lettre`).
+/// Strips terminal escape sequences (`ESC [ … letter`).
 fn strip_escapes(line: &str) -> String {
     let mut clean = String::with_capacity(line.len());
     let mut chars = line.chars();
@@ -121,13 +121,13 @@ fn strip_escapes(line: &str) -> String {
     clean
 }
 
-/// Sortie de `ps -o rss=` : un entier en Kio.
+/// Output of `ps -o rss=`: an integer in KiB.
 fn parse_ps_rss(text: &str) -> Option<u64> {
     text.trim().parse().ok()
 }
 
-/// Sortie de `docker stats` : « 12.5MiB / 7.6GiB » ; rend la partie
-/// gauche en Kio.
+/// Output of `docker stats`: « 12.5MiB / 7.6GiB »; returns the left part
+/// in KiB.
 fn parse_docker_memory(text: &str) -> Option<u64> {
     let used = text.split('/').next()?.trim();
     let split = used.find(|c: char| c.is_ascii_alphabetic())?;

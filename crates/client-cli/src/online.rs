@@ -1,5 +1,5 @@
-//! Connexion d'une commande ponctuelle : identité et serveurs connus lus en
-//! synchrone, puis connexion dans un runtime Tokio.
+//! Connection for a one-shot command: identity and known servers are read
+//! synchronously, then the connection runs in a Tokio runtime.
 
 use std::future::Future;
 use std::path::Path;
@@ -10,7 +10,7 @@ use disvoice_protocol::{Id, Nickname, ServerPassword};
 
 use crate::{ServerArgs, explain, load_identity};
 
-/// Se connecte, exécute `action` sur la connexion puis la ferme.
+/// Connects, runs `action` on the connection, then closes it.
 pub(crate) fn with_connection<F, Fut>(
     dir: &Path,
     server: &ServerArgs,
@@ -23,14 +23,14 @@ where
     let identity = load_identity(dir)?;
     let mut known = KnownServers::load(dir)?;
     let request = ConnectRequest {
-        address: server.address.parse().context("adresse invalide")?,
-        nickname: Nickname::new(server.nickname.as_str()).context("pseudo invalide")?,
+        address: server.address.parse().context("invalid address")?,
+        nickname: Nickname::new(server.nickname.as_str()).context("invalid nickname")?,
         password: server
             .password
             .as_deref()
             .map(ServerPassword::new)
             .transpose()
-            .context("mot de passe invalide")?,
+            .context("invalid password")?,
     };
     let runtime = tokio::runtime::Runtime::new()?;
     runtime.block_on(async {
@@ -43,7 +43,7 @@ where
     })
 }
 
-/// Identifiant saisi en ligne de commande.
+/// Identifier given on the command line.
 pub(crate) fn id<M>(value: u64) -> anyhow::Result<Id<M>> {
-    Id::new(value).context("identifiant invalide")
+    Id::new(value).context("invalid identifier")
 }

@@ -1,6 +1,6 @@
-//! Sous-commande `voice` : rejoint un canal vocal, émet des trames Opus
-//! factices toutes les 20 ms et compte ce qui est reçu, par locuteur ;
-//! peut aussi annoncer un partage d'écran, sans média (F117, F120).
+//! `voice` subcommand: joins a voice channel, sends fake Opus frames every
+//! 20 ms and counts what is received, per speaker; can also announce a
+//! screen share, without media (F117, F120).
 
 use std::path::Path;
 use std::time::Duration;
@@ -35,7 +35,7 @@ pub(crate) struct VoiceArgs {
     share: Option<ShareArg>,
 }
 
-/// Partage annoncé, en argument.
+/// Announced share, as an argument.
 #[derive(Debug, Clone, Copy, clap::ValueEnum)]
 pub(crate) enum ShareArg {
     /// Écran entier, avec le son.
@@ -56,20 +56,20 @@ impl ShareArg {
     }
 }
 
-/// Lance la sous-commande.
+/// Runs the subcommand.
 pub(crate) fn run(dir: &Path, args: VoiceArgs) -> anyhow::Result<()> {
     let identity = load_identity(dir)?;
     let mut known = KnownServers::load(dir)?;
     let request = ConnectRequest {
-        address: args.server.address.parse().context("adresse invalide")?,
-        nickname: Nickname::new(args.server.nickname.as_str()).context("pseudo invalide")?,
+        address: args.server.address.parse().context("invalid address")?,
+        nickname: Nickname::new(args.server.nickname.as_str()).context("invalid nickname")?,
         password: args
             .server
             .password
             .as_deref()
             .map(ServerPassword::new)
             .transpose()
-            .context("mot de passe invalide")?,
+            .context("invalid password")?,
     };
     let runtime = tokio::runtime::Runtime::new()?;
     runtime.block_on(async {
@@ -84,20 +84,20 @@ pub(crate) fn run(dir: &Path, args: VoiceArgs) -> anyhow::Result<()> {
     })
 }
 
-/// Trouve le canal vocal par identifiant ou par nom ; rend aussi son débit.
+/// Finds the voice channel by identifier or name; also returns its bitrate.
 fn find_channel(state: &ServerState, wanted: &str) -> anyhow::Result<(ChannelId, Bitrate)> {
     let channel = state
         .channels()
         .iter()
         .find(|channel| channel.id.to_string() == wanted || channel.name.as_str() == wanted)
-        .with_context(|| format!("canal « {wanted} » introuvable"))?;
+        .with_context(|| format!("channel « {wanted} » not found"))?;
     match state.channel_bitrate(channel.id) {
         Some(bitrate) => Ok((channel.id, bitrate)),
-        None => bail!("« {wanted} » n'est pas un canal vocal"),
+        None => bail!("« {wanted} » is not a voice channel"),
     }
 }
 
-/// Reste dans le canal le temps demandé : signalisation, émission, réception.
+/// Stays in the channel for the requested time: signalling, sending, receiving.
 async fn speak(connection: &mut Connection, args: &VoiceArgs) -> anyhow::Result<Tally> {
     let mut state = ServerState::from_welcome(connection.welcome());
     let (channel, bitrate) = find_channel(&state, &args.channel)?;
@@ -120,20 +120,20 @@ async fn speak(connection: &mut Connection, args: &VoiceArgs) -> anyhow::Result<
         tokio::select! {
             () = &mut end => break,
             _ = ticker.tick(), if !args.listen_only => {
-                // Le débit suit celui du canal, même s'il change en cours.
+                // The bitrate follows the channel's, even if it changes meanwhile.
                 let size = synthetic::frame_bytes(state.active_bitrate().unwrap_or(bitrate));
                 let header = Header { sender: me.get(), sequence, sent_at_us: synthetic::now_us() };
                 let frame = OutgoingFrame { sequence, payload: synthetic::encode(header, size) };
                 sequence += 1;
-                // Trame perdue si la file est pleine, comme en direct.
+                // Frame dropped if the queue is full, as in live use.
                 let _ = session.send_frame(frame);
             }
             message = connection.next_message() => {
-                let message = message.context("connexion interrompue")?;
+                let message = message.context("connection interrupted")?;
                 on_message(connection, &session, &mut state, &message).await?;
             }
             frame = session.next_frame() => {
-                let frame = frame.context("session vocale fermée")?;
+                let frame = frame.context("voice session closed")?;
                 tally.record(frame.user_id, &frame.payload, synthetic::now_us());
             }
         }
@@ -153,7 +153,7 @@ async fn on_message(
     if let Some(reply) = session.handle_server_message(message).await? {
         connection.send(reply).await?;
     }
-    // Seuls quelques messages sont affichés ; l'état suit les autres.
+    // Only a few messages are printed; the state tracks the others.
     if let ServerMessage::VoiceJoined {
         user_id,
         channel_id,
@@ -183,7 +183,7 @@ async fn on_message(
     } else if let ServerMessage::Error { error, .. } = message {
         println!("refusé : {error:?}");
     } else if let ServerMessage::Disconnected { reason } = message {
-        bail!("déconnecté par le serveur : {reason:?}");
+        bail!("disconnected by the server: {reason:?}");
     }
     Ok(())
 }

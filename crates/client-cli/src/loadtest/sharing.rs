@@ -1,7 +1,7 @@
-//! Partage d'écran d'un client simulé (`loadtest --screen`) : le partageur
-//! annonce son partage et ouvre sa session `screen` dès son entrée dans le
-//! canal ; le spectateur regarde le partage de son canal quelques secondes
-//! après le début de la mesure (`watch_share`, puis son offre).
+//! Screen share of a simulated client (`loadtest --screen`): the sharer
+//! announces its share and opens its `screen` session as soon as it joins
+//! the channel; the viewer watches the share of its channel a few seconds
+//! after the measurement starts (`watch_share`, then its offer).
 
 use std::time::{Duration, Instant};
 
@@ -14,19 +14,19 @@ use tokio::sync::watch;
 
 use crate::screen::{ScreenLink, ScreenReport, ScreenRole};
 
-/// Rôle d'un client dans les partages.
+/// Role of a client in the shares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum ScreenPart {
-    /// Ni partage ni spectateur.
+    /// Neither sharer nor viewer.
     None,
-    /// Partage son écran.
+    /// Shares its screen.
     Sharer,
-    /// Regarde le partage de son canal.
+    /// Watches the share of its channel.
     Viewer,
 }
 
 impl ScreenPart {
-    /// Nom affiché dans le rapport.
+    /// Name shown in the report.
     pub(super) fn label(self) -> &'static str {
         match self {
             Self::None => "",
@@ -36,30 +36,30 @@ impl ScreenPart {
     }
 }
 
-/// Réglages des partages synthétiques.
+/// Settings of the synthetic shares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct ScreenSettings {
-    /// Débit d'un partage, en kbit/s.
+    /// Bitrate of a share, in kbit/s.
     pub(super) kbps: u32,
-    /// Images par seconde.
+    /// Frames per second.
     pub(super) fps: u32,
-    /// Délai entre le début de la mesure et `watch_share`.
+    /// Delay between the start of the measurement and `watch_share`.
     pub(super) watch_after: Duration,
 }
 
-/// Partage d'écran d'un client.
+/// Screen share of a client.
 pub(super) struct ClientScreen {
     part: ScreenPart,
     settings: ScreenSettings,
     link: Option<ScreenLink>,
     connected: Option<watch::Receiver<bool>>,
-    /// Requêtes du partage, dont un refus arrête le client.
+    /// Share requests, any refusal of which stops the client.
     requests: Vec<RequestId>,
     watch_at: Option<Instant>,
 }
 
 impl ClientScreen {
-    /// Partage d'un client de ce rôle.
+    /// Share of a client with this role.
     pub(super) fn new(part: ScreenPart, settings: ScreenSettings) -> Self {
         Self {
             part,
@@ -71,8 +71,8 @@ impl ClientScreen {
         }
     }
 
-    /// Juste après l'entrée dans le canal : un partageur annonce son
-    /// partage et ouvre sa session `screen`.
+    /// Right after joining the channel: a sharer announces its share and
+    /// opens its `screen` session.
     pub(super) async fn after_join(
         &mut self,
         connection: &mut Connection,
@@ -94,7 +94,7 @@ impl ClientScreen {
         self.open(connection, role).await
     }
 
-    /// Prêt pour la mesure : un partageur attend que sa session soit établie.
+    /// Ready for the measurement: a sharer waits until its session is established.
     pub(super) fn is_ready(&self) -> bool {
         match self.part {
             ScreenPart::Sharer => self
@@ -105,14 +105,14 @@ impl ClientScreen {
         }
     }
 
-    /// La mesure commence à `now` : le spectateur regardera bientôt.
+    /// The measurement starts at `now`: the viewer will watch soon.
     pub(super) fn measure_started(&mut self, now: Instant) {
         if self.part == ScreenPart::Viewer {
             self.watch_at = Some(now + self.settings.watch_after);
         }
     }
 
-    /// Fait ce qui est dû à `now` : le spectateur regarde `sharer`.
+    /// Does what is due at `now`: the viewer watches `sharer`.
     pub(super) async fn tick(
         &mut self,
         connection: &mut Connection,
@@ -131,8 +131,8 @@ impl ClientScreen {
         self.open(connection, ScreenRole::Viewer).await
     }
 
-    /// Message du serveur : réponse SDP de la session `screen`, ou refus
-    /// d'une requête du partage.
+    /// Server message: SDP answer of the `screen` session, or refusal of a
+    /// share request.
     pub(super) async fn on_message(&mut self, message: &ServerMessage) -> anyhow::Result<()> {
         if let ServerMessage::SdpAnswer {
             session: MediaSession::Screen,
@@ -140,7 +140,7 @@ impl ClientScreen {
         } = message
         {
             let Some(link) = &self.link else {
-                bail!("réponse « écran » sans session");
+                bail!("« screen » answer without a session");
             };
             link.answer(sdp).await?;
         }
@@ -150,12 +150,12 @@ impl ClientScreen {
         } = message
             && self.requests.contains(id)
         {
-            bail!("partage d'écran refusé par le serveur : {error:?}");
+            bail!("screen share refused by the server: {error:?}");
         }
         Ok(())
     }
 
-    /// Ferme la session `screen` ; rend son bilan.
+    /// Closes the `screen` session; returns its result.
     pub(super) async fn finish(self) -> anyhow::Result<Option<ScreenReport>> {
         match self.link {
             Some(link) => Ok(Some(link.finish().await?)),

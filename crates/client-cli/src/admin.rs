@@ -1,6 +1,6 @@
-//! Sous-commande `admin` : modération et réglages du serveur (F40, F41, F90),
-//! modération vocale et arrêt d'un partage (F108, F110, F111, F124),
-//! réservés aux admins.
+//! `admin` subcommand: server moderation and settings (F40, F41, F90),
+//! voice moderation and stopping a share (F108, F110, F111, F124),
+//! admins only.
 
 use std::path::Path;
 
@@ -14,7 +14,7 @@ use disvoice_protocol::{
 use crate::ServerArgs;
 use crate::online::{id, with_connection};
 
-/// Rôle saisi en ligne de commande.
+/// Role given on the command line.
 #[derive(Debug, Clone, Copy, ValueEnum)]
 pub(crate) enum RoleArg {
     /// Membre.
@@ -117,14 +117,14 @@ async fn execute(connection: &mut Connection, command: AdminCommand) -> anyhow::
         AdminCommand::Ban { user, seconds } => {
             let duration = match seconds {
                 Some(seconds) => BanDuration::Temporary {
-                    seconds: BanSeconds::new(seconds).context("durée invalide")?,
+                    seconds: BanSeconds::new(seconds).context("invalid duration")?,
                 },
                 None => BanDuration::Permanent,
             };
             connection.ban(id(user)?, duration).await?;
         }
         AdminCommand::Unban { public_key } => {
-            let key = PublicKey::from_hex(&public_key).context("clé publique invalide")?;
+            let key = PublicKey::from_hex(&public_key).context("invalid public key")?;
             connection.unban(key).await?;
         }
         AdminCommand::SetRole { user, role } => connection.set_role(id(user)?, role.into()).await?,
@@ -140,14 +140,14 @@ async fn execute(connection: &mut Connection, command: AdminCommand) -> anyhow::
         AdminCommand::RemoveFromVoice { user } => connection.remove_from_voice(id(user)?).await?,
         AdminCommand::StopShare { user } => connection.stop_share(id(user)?).await?,
         AdminCommand::SetServerName { name } => {
-            let name = ServerName::new(name).context("nom invalide")?;
+            let name = ServerName::new(name).context("invalid name")?;
             connection.set_server_name(name).await?;
         }
         AdminCommand::SetServerPassword { new_password, .. } => {
             let password = new_password
                 .map(ServerPassword::new)
                 .transpose()
-                .context("mot de passe invalide")?;
+                .context("invalid password")?;
             connection.set_server_password(password).await?;
         }
     }

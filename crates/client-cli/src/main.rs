@@ -1,4 +1,4 @@
-//! Binaire `disvoice-cli` : client Disvoice sans interface.
+//! `disvoice-cli` binary: headless Disvoice client.
 
 mod admin;
 mod channels;
@@ -124,7 +124,7 @@ fn main() -> anyhow::Result<()> {
     let dir = match args.data_dir {
         Some(dir) => dir,
         None => dirs::data_dir()
-            .context("dossier de données introuvable, utiliser --data-dir")?
+            .context("data directory not found, use --data-dir")?
             .join("disvoice"),
     };
     match args.command {
@@ -134,7 +134,7 @@ fn main() -> anyhow::Result<()> {
         Command::Voice(args) => voice::run(&dir, args),
         Command::Loadtest(args) => loadtest::run(&dir, *args),
         Command::RedeemAdminToken { server, token } => {
-            let token = AdminToken::from_hex(&token).context("jeton invalide")?;
+            let token = AdminToken::from_hex(&token).context("invalid token")?;
             run_online(&dir, &server, Some(token))
         }
         Command::Channels { server, command } => channels::run(&dir, &server, command),
@@ -145,7 +145,7 @@ fn main() -> anyhow::Result<()> {
 }
 
 fn load_identity(dir: &Path) -> anyhow::Result<Identity> {
-    let (identity, origin) = Identity::load_or_create(dir).context("chargement de l'identité")?;
+    let (identity, origin) = Identity::load_or_create(dir).context("loading identity")?;
     if origin == IdentityOrigin::Created {
         println!("Nouvelle identité créée : {}", identity.public_key());
     }
@@ -160,7 +160,7 @@ fn identity_command(dir: &Path, command: IdentityCommand) -> anyhow::Result<()> 
         IdentityCommand::Export { file } => {
             load_identity(dir)?
                 .export_to(&file)
-                .context("export de l'identité")?;
+                .context("exporting identity")?;
             println!(
                 "Identité exportée dans {} (contient la clé secrète).",
                 file.display()
@@ -172,7 +172,7 @@ fn identity_command(dir: &Path, command: IdentityCommand) -> anyhow::Result<()> 
             } else {
                 ImportMode::KeepExisting
             };
-            let identity = Identity::import(&file, dir, mode).context("import de l'identité")?;
+            let identity = Identity::import(&file, dir, mode).context("importing identity")?;
             println!("Identité importée : {}", identity.public_key());
         }
     }
@@ -180,7 +180,7 @@ fn identity_command(dir: &Path, command: IdentityCommand) -> anyhow::Result<()> 
 }
 
 fn forget_server(dir: &Path, address: &str) -> anyhow::Result<()> {
-    let address: ServerAddress = address.parse().context("adresse invalide")?;
+    let address: ServerAddress = address.parse().context("invalid address")?;
     let mut known = KnownServers::load(dir)?;
     if known.forget(&address) {
         known.save()?;
@@ -191,20 +191,20 @@ fn forget_server(dir: &Path, address: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Prépare identité et serveurs connus (fichiers, en synchrone), puis
-/// lance la partie réseau dans un runtime Tokio.
+/// Loads identity and known servers (files, synchronously), then runs the
+/// network part in a Tokio runtime.
 fn run_online(dir: &Path, server: &ServerArgs, token: Option<AdminToken>) -> anyhow::Result<()> {
     let identity = load_identity(dir)?;
     let mut known = KnownServers::load(dir)?;
     let request = ConnectRequest {
-        address: server.address.parse().context("adresse invalide")?,
-        nickname: Nickname::new(server.nickname.as_str()).context("pseudo invalide")?,
+        address: server.address.parse().context("invalid address")?,
+        nickname: Nickname::new(server.nickname.as_str()).context("invalid nickname")?,
         password: server
             .password
             .as_deref()
             .map(ServerPassword::new)
             .transpose()
-            .context("mot de passe invalide")?,
+            .context("invalid password")?,
     };
     let runtime = tokio::runtime::Runtime::new()?;
     runtime.block_on(async {
@@ -217,7 +217,7 @@ fn run_online(dir: &Path, server: &ServerArgs, token: Option<AdminToken>) -> any
             let role = connection
                 .redeem_admin_token(token)
                 .await
-                .context("jeton refusé")?;
+                .context("token rejected")?;
             println!("Rôle désormais : {role:?}");
             connection.close().await?;
             return Ok(());
@@ -239,7 +239,7 @@ fn explain(error: ConnectError, address: &ServerAddress) -> anyhow::Error {
         eprintln!("(serveur réinstallé), vérifier l'empreinte auprès de l'admin puis lancer :");
         eprintln!("  disvoice-cli forget-server {address}");
     }
-    anyhow::Error::new(error).context(format!("connexion à {address}"))
+    anyhow::Error::new(error).context(format!("connecting to {address}"))
 }
 
 fn print_welcome(connection: &Connection) {
@@ -259,7 +259,7 @@ fn print_welcome(connection: &Connection) {
     }
 }
 
-/// Affiche les messages du serveur jusqu'à Ctrl+C ou la fermeture.
+/// Prints server messages until Ctrl+C or close.
 async fn follow(connection: &mut Connection) -> anyhow::Result<()> {
     loop {
         tokio::select! {
@@ -268,10 +268,10 @@ async fn follow(connection: &mut Connection) -> anyhow::Result<()> {
                 return Ok(());
             }
             message = connection.next_message() => {
-                let message = message.context("connexion interrompue")?;
+                let message = message.context("connection interrupted")?;
                 println!("{}", serde_json::to_string(&message)?);
                 if let ServerMessage::Disconnected { reason } = message {
-                    bail!("déconnecté par le serveur : {reason:?}");
+                    bail!("disconnected by the server: {reason:?}");
                 }
             }
         }

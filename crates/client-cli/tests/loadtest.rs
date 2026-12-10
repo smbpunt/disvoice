@@ -1,13 +1,12 @@
-//! Test de charge réduit, de bout en bout : un vrai serveur sur un port
-//! libre et `disvoice-cli loadtest` avec 8 clients sur 2 canaux pendant
-//! quelques secondes, puis avec des partages d'écran (`--screen`). Le test
-//! à 50 clients reste une commande manuelle (voir `disvoice-cli loadtest
-//! --help`).
+//! Reduced end-to-end load test: a real server on a free port and
+//! `disvoice-cli loadtest` with 8 clients on 2 channels for a few seconds,
+//! then with screen shares (`--screen`). The 50-client test remains a
+//! manual command (see `disvoice-cli loadtest --help`).
 //!
-//! Le test avec partages tolère un p95 de relais de 250 ms : sur la CI, le
-//! relais audio y dépasse les 40 ms du critère sans aucune perte. Le
-//! critère de délai est vérifié par le test de charge lancé à la main
-//! (recette). Les autres seuils restent ceux de l'outil.
+//! The test with shares tolerates a relay p95 of 250 ms: on CI, audio
+//! relay exceeds the 40 ms criterion there without any loss. The delay
+//! criterion is checked by the load test run by hand (acceptance test).
+//! The other thresholds remain those of the tool.
 
 use std::path::Path;
 use std::process::{Command, Output};
@@ -16,19 +15,19 @@ use disvoice_server::{Config, ServerOptions, start};
 
 const CLI: &str = env!("CARGO_BIN_EXE_disvoice-cli");
 
-/// Délai de relais p95 toléré avec partages, en ms (le critère de la
-/// spec, 40 ms, est mesuré à la main).
+/// Relay p95 delay tolerated with shares, in ms (the spec criterion,
+/// 40 ms, is measured by hand).
 const SCREEN_LOAD_P95_DELAY_MS: &str = "250";
 
-/// Lance `disvoice-cli` hors du runtime (appel bloquant).
+/// Runs `disvoice-cli` outside the runtime (blocking call).
 async fn cli(args: Vec<String>) -> Output {
     tokio::task::spawn_blocking(move || Command::new(CLI).args(args).output())
         .await
-        .expect("tâche du client")
-        .expect("lancement de disvoice-cli")
+        .expect("client task")
+        .expect("launching disvoice-cli")
 }
 
-/// Clé publique de l'identité du dossier client (créée au besoin).
+/// Public key of the identity in the client directory (created if needed).
 async fn public_key(dir: &Path) -> String {
     let output = cli(vec![
         "--data-dir".into(),
@@ -42,12 +41,12 @@ async fn public_key(dir: &Path) -> String {
     stdout
         .lines()
         .last()
-        .expect("clé affichée")
+        .expect("key printed")
         .trim()
         .to_owned()
 }
 
-/// Serveur de test dont l'identité du dossier `client` est admin.
+/// Test server whose admin is the identity of the `client` directory.
 async fn server_for(client: &Path) -> (disvoice_server::RunningServer, tempfile::TempDir) {
     let key = public_key(client).await;
     let config = Config::from_toml(&format!(
@@ -62,7 +61,7 @@ async fn server_for(client: &Path) -> (disvoice_server::RunningServer, tempfile:
     (server, data)
 }
 
-/// `disvoice-cli loadtest` contre `server`, avec ces options en plus.
+/// `disvoice-cli loadtest` against `server`, with these extra options.
 async fn loadtest(
     client: &Path,
     server: &disvoice_server::RunningServer,
@@ -73,7 +72,7 @@ async fn loadtest(
         client.display().to_string(),
         "loadtest".into(),
         server.local_addr().to_string(),
-        // Le serveur tourne dans ce processus de test.
+        // The server runs in this test process.
         "--server-pid".into(),
         std::process::id().to_string(),
     ];
@@ -101,17 +100,17 @@ async fn eight_clients_on_two_channels_pass_the_load_test() {
         "3",
     ];
     let stdout = loadtest(client.path(), &server, &options).await;
-    // T59 : les 8 clients se sont connectés en version 5 (le serveur refuse
-    // toute autre version, voir `crates/server/tests/handshake.rs`).
+    // T59: the 8 clients connected with version 5 (the server refuses any
+    // other version, see `crates/server/tests/handshake.rs`).
     assert_eq!(disvoice_protocol::PROTOCOL_VERSION, 5);
-    // 2 canaux de 4 : 3 locuteurs chacun, 150 trames mesurées par locuteur.
+    // 2 channels of 4: 3 speakers each, 150 measured frames per speaker.
     assert!(stdout.contains("Clients : 8 dont 6 locuteurs"), "{stdout}");
     assert!(stdout.contains("0 mal attribuées"), "{stdout}");
     server.shutdown().await;
 }
 
-/// Partages d'écran synthétiques en même temps que l'audio : chaque
-/// spectateur reçoit son partage, à partir d'une image clé.
+/// Synthetic screen shares alongside the audio: each viewer receives its
+/// share, starting from a keyframe.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn screen_shares_run_alongside_the_audio_load() {
     let client = tempfile::tempdir().unwrap();
@@ -136,7 +135,7 @@ async fn screen_shares_run_alongside_the_audio_load() {
         SCREEN_LOAD_P95_DELAY_MS,
     ];
     let stdout = loadtest(client.path(), &server, &options).await;
-    // 2 partages de 2 spectateurs ; 4 clients dans le troisième canal.
+    // 2 shares of 2 viewers; 4 clients in the third channel.
     assert!(stdout.contains("Clients : 10 dont 6 locuteurs"), "{stdout}");
     assert!(stdout.contains("0 mal attribuées"), "{stdout}");
     assert!(

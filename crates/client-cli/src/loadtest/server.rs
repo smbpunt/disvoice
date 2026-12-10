@@ -1,4 +1,4 @@
-//! Serveur lancé par le test de charge lui-même, sur la boucle locale.
+//! Server started by the load test itself, on the loopback interface.
 
 use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
@@ -8,11 +8,11 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, bail};
 use disvoice_protocol::PublicKey;
 
-/// Délai maximal de démarrage d'un serveur lancé par le test.
+/// Maximum startup time of a server started by the test.
 const START_TIMEOUT: Duration = Duration::from_secs(15);
 
-/// Serveur lancé par le test, dans un dossier temporaire, sur la boucle
-/// locale ; arrêté (SIGTERM) et nettoyé à la fin.
+/// Server started by the test, in a temporary directory, on the loopback
+/// interface; stopped (SIGTERM) and cleaned up at the end.
 pub(super) struct SpawnedServer {
     child: Child,
     dir: PathBuf,
@@ -20,8 +20,8 @@ pub(super) struct SpawnedServer {
 }
 
 impl SpawnedServer {
-    /// Lance `binary` avec une configuration où `admin` est admin et qui
-    /// accepte `max_users` utilisateurs, puis attend son port WebSocket.
+    /// Starts `binary` with a configuration where `admin` is admin and which
+    /// accepts `max_users` users, then waits for its WebSocket port.
     pub(super) fn start(binary: &Path, admin: PublicKey, max_users: usize) -> anyhow::Result<Self> {
         let stamp = crate::synthetic::now_us();
         let dir =
@@ -46,7 +46,7 @@ impl SpawnedServer {
             .stdout(Stdio::from(log.try_clone()?))
             .stderr(Stdio::from(log))
             .spawn()
-            .with_context(|| format!("lancement de {}", binary.display()))?;
+            .with_context(|| format!("starting {}", binary.display()))?;
         let address = SocketAddr::from(([127, 0, 0, 1], websocket_port));
         let server = Self {
             child,
@@ -61,29 +61,29 @@ impl SpawnedServer {
         let deadline = Instant::now() + START_TIMEOUT;
         while TcpStream::connect(self.address).is_err() {
             if Instant::now() > deadline {
-                bail!("le serveur n'écoute pas sur {}", self.address);
+                bail!("the server is not listening on {}", self.address);
             }
             std::thread::sleep(Duration::from_millis(50));
         }
         Ok(())
     }
 
-    /// Adresse WebSocket.
+    /// WebSocket address.
     pub(super) fn address(&self) -> SocketAddr {
         self.address
     }
 
-    /// PID du serveur.
+    /// Server PID.
     pub(super) fn pid(&self) -> u32 {
         self.child.id()
     }
 
-    /// Dossier temporaire du test (serveurs connus du client compris).
+    /// Temporary directory of the test (including the client's known servers).
     pub(super) fn dir(&self) -> &Path {
         &self.dir
     }
 
-    /// Arrêt propre (SIGTERM), puis nettoyage.
+    /// Clean stop (SIGTERM), then cleanup.
     pub(super) fn stop(mut self) {
         let terminated = Command::new("kill")
             .args(["-TERM", &self.child.id().to_string()])
@@ -97,7 +97,7 @@ impl SpawnedServer {
     }
 }
 
-/// Deux ports libres sur la boucle locale (TCP et UDP).
+/// Two free ports on the loopback interface (TCP and UDP).
 fn free_ports() -> anyhow::Result<(u16, u16)> {
     let tcp = std::net::TcpListener::bind("127.0.0.1:0")?;
     let udp = std::net::UdpSocket::bind("127.0.0.1:0")?;

@@ -1,6 +1,5 @@
-//! Sous-commande `channels` : affichage du serveur et gestion des
-//! catégories et canaux (F10–F13, F26, F53, F73 ; admins pour les
-//! modifications).
+//! `channels` subcommand: server display and management of categories and
+//! channels (F10–F13, F26, F53, F73; admins for edits).
 
 use std::path::Path;
 
@@ -124,7 +123,7 @@ pub(crate) enum ChannelEdit {
     },
 }
 
-/// Droit de partager d'un canal vocal, en argument.
+/// Share permission of a voice channel, as an argument.
 #[derive(Debug, Clone, Copy, ValueEnum)]
 pub(crate) enum ShareArg {
     /// Tout le monde.
@@ -145,7 +144,7 @@ impl From<ShareArg> for SharePolicy {
     }
 }
 
-/// Historique d'un canal, en argument.
+/// History of a channel, as an argument.
 #[derive(Debug, Clone, Copy, ValueEnum)]
 pub(crate) enum HistoryArg {
     /// Tout l'historique.
@@ -163,7 +162,7 @@ impl From<HistoryArg> for HistoryMode {
     }
 }
 
-/// Accès d'un canal, en argument.
+/// Access to a channel, as an argument.
 #[derive(Debug, Clone, Copy, ValueEnum)]
 pub(crate) enum AudienceArg {
     /// Tous les utilisateurs.
@@ -200,7 +199,7 @@ pub(crate) fn run(dir: &Path, server: &ServerArgs, command: ChannelCommand) -> a
 }
 
 async fn edit_category(connection: &mut Connection, command: CategoryEdit) -> anyhow::Result<()> {
-    let category_name = |name: String| CategoryName::new(name).context("nom de catégorie invalide");
+    let category_name = |name: String| CategoryName::new(name).context("invalid category name");
     match command {
         CategoryEdit::Create { name } => {
             Ok(connection.create_category(category_name(name)?).await?)
@@ -216,7 +215,7 @@ async fn edit_category(connection: &mut Connection, command: CategoryEdit) -> an
 }
 
 async fn edit_channel(connection: &mut Connection, command: ChannelEdit) -> anyhow::Result<()> {
-    let channel_name = |name: String| ChannelName::new(name).context("nom de canal invalide");
+    let channel_name = |name: String| ChannelName::new(name).context("invalid channel name");
     let optional = |category: Option<u64>| category.map(id).transpose();
     match command {
         ChannelEdit::CreateChannel {
@@ -247,7 +246,7 @@ async fn edit_channel(connection: &mut Connection, command: ChannelEdit) -> anyh
             Ok(connection.delete_channel(id(channel)?).await?)
         }
         ChannelEdit::SetBitrate { channel, kbps } => {
-            let bitrate = Bitrate::from_kbps(kbps).context("débit invalide")?;
+            let bitrate = Bitrate::from_kbps(kbps).context("invalid bitrate")?;
             Ok(connection
                 .set_channel_bitrate(id(channel)?, bitrate)
                 .await?)

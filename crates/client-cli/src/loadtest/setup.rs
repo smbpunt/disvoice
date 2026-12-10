@@ -1,6 +1,6 @@
-//! Canaux du test de charge : un admin crée les canaux « charge-1… » qui
-//! manquent ; sans droits d'admin, le test prend les premiers canaux
-//! vocaux existants (canaux initiaux du fichier de configuration).
+//! Load test channels: an admin creates the missing « charge-1… » channels;
+//! without admin rights, the test takes the first existing voice channels
+//! (initial channels of the configuration file).
 
 use anyhow::{Context, bail};
 use disvoice_client_core::{
@@ -10,15 +10,15 @@ use disvoice_protocol::{AdminToken, Bitrate, ChannelId, ChannelName, ChannelType
 
 use super::LoadtestArgs;
 
-/// Canal vocal du test.
+/// Voice channel of the test.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct TestChannel {
     pub(super) id: ChannelId,
     pub(super) bitrate: Bitrate,
 }
 
-/// Se connecte en admin, prépare les canaux, puis se déconnecte (pour ne
-/// pas occuper une place du maximum d'utilisateurs).
+/// Connects as admin, prepares the channels, then disconnects (so as not to
+/// take one of the maximum user slots).
 pub(super) async fn prepare_channels(
     request: &ConnectRequest,
     identity: &Identity,
@@ -29,11 +29,11 @@ pub(super) async fn prepare_channels(
         .await
         .map_err(|error| crate::explain(error, &request.address))?;
     if let Some(token) = &args.admin_token {
-        let token = AdminToken::from_hex(token).context("jeton admin invalide")?;
+        let token = AdminToken::from_hex(token).context("invalid admin token")?;
         connection
             .redeem_admin_token(token)
             .await
-            .context("jeton admin refusé")?;
+            .context("admin token rejected")?;
     }
     let mut state = ServerState::from_welcome(connection.welcome());
     let channels = if connection.welcome().role == Role::Admin {
@@ -45,12 +45,12 @@ pub(super) async fn prepare_channels(
     Ok(channels)
 }
 
-/// Nom du canal numéro `index` (à partir de 1).
+/// Name of channel number `index` (starting at 1).
 fn channel_name(index: usize) -> anyhow::Result<ChannelName> {
     Ok(ChannelName::new(format!("charge-{index}"))?)
 }
 
-/// Crée les canaux « charge-k » absents et attend qu'ils apparaissent.
+/// Creates the missing « charge-k » channels and waits for them to appear.
 async fn create_missing(
     connection: &mut Connection,
     state: &mut ServerState,
@@ -64,7 +64,7 @@ async fn create_missing(
             connection
                 .create_channel(None, name.clone(), ChannelType::Voice)
                 .await
-                .with_context(|| format!("création du canal {name}"))?;
+                .with_context(|| format!("creating channel {name}"))?;
         }
     }
     while names.iter().any(|name| find(state, name).is_none()) {
@@ -73,7 +73,7 @@ async fn create_missing(
     }
     names
         .iter()
-        .map(|name| find(state, name).context("canal disparu"))
+        .map(|name| find(state, name).context("channel vanished"))
         .collect()
 }
 
@@ -89,7 +89,7 @@ fn find(state: &ServerState, name: &ChannelName) -> Option<TestChannel> {
     })
 }
 
-/// Sans droits d'admin : les `count` premiers canaux vocaux du serveur.
+/// Without admin rights: the first `count` voice channels of the server.
 fn existing_voice_channels(state: &ServerState, count: usize) -> anyhow::Result<Vec<TestChannel>> {
     let channels: Vec<TestChannel> = state
         .channels()
@@ -105,8 +105,8 @@ fn existing_voice_channels(state: &ServerState, count: usize) -> anyhow::Result<
         .collect();
     if channels.len() < count {
         bail!(
-            "{count} canaux vocaux demandés, {} sur le serveur : mettre la clé de \
-             `disvoice-cli identity show` dans `admins`, ou passer --admin-token",
+            "{count} voice channels requested, {} on the server: put the key from \
+             `disvoice-cli identity show` in `admins`, or pass --admin-token",
             channels.len()
         );
     }

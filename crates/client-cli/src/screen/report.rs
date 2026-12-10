@@ -1,50 +1,50 @@
-//! Bilans des sessions `screen` synthétiques : ce qu'un partageur a
-//! envoyé, ce qu'un spectateur a reçu (logique pure).
+//! Results of the synthetic `screen` sessions: what a sharer sent, what a
+//! viewer received (pure logic).
 
 use std::time::{Duration, Instant};
 
 use crate::synthetic;
 
-/// Bilan d'un partageur.
+/// Result of a sharer.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct SharerReport {
-    /// Images envoyées.
+    /// Pictures sent.
     pub(crate) frames: u64,
-    /// Images clés envoyées.
+    /// Keyframes sent.
     pub(crate) keyframes: u64,
-    /// Demandes d'image clé reçues du serveur.
+    /// Keyframe requests received from the server.
     pub(crate) keyframe_requests: u64,
-    /// Octets d'image envoyés.
+    /// Picture bytes sent.
     pub(crate) bytes: u64,
 }
 
-/// Bilan d'un spectateur.
+/// Result of a viewer.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct ViewerReport {
-    /// Délai entre l'ouverture de la session (juste après `watch_share`)
-    /// et la première image.
+    /// Delay between opening the session (right after `watch_share`) and
+    /// the first picture.
     pub(crate) first_frame: Option<Duration>,
-    /// La première image était une image clé.
+    /// The first picture was a keyframe.
     pub(crate) first_is_keyframe: bool,
-    /// Images reçues.
+    /// Pictures received.
     pub(crate) frames: u64,
-    /// Images manquantes d'après les numéros, depuis la première reçue.
+    /// Pictures missing according to sequence numbers, since the first received.
     pub(crate) lost: u64,
-    /// Octets d'image reçus.
+    /// Picture bytes received.
     pub(crate) bytes: u64,
-    /// Temps entre la première et la dernière image reçue.
+    /// Time between the first and the last picture received.
     pub(crate) active: Duration,
-    /// Délais d'acheminement des images (même horloge), en microsecondes.
+    /// Picture delivery delays (same clock), in microseconds.
     pub(crate) delays_us: Vec<u64>,
-    /// Trames de son du partage reçues.
+    /// Share audio frames received.
     pub(crate) audio_frames: u64,
     last_sequence: Option<u64>,
     first_at: Option<Instant>,
 }
 
 impl ViewerReport {
-    /// Enregistre une image reçue à `at` (`now_us` : même instant, horloge
-    /// murale) ; `opened` : ouverture de la session.
+    /// Records a picture received at `at` (`now_us`: same instant, wall
+    /// clock); `opened`: opening of the session.
     pub(super) fn record_video(&mut self, data: &[u8], opened: Instant, at: Instant, now_us: u64) {
         let Some((header, keyframe)) = synthetic::decode_video(data) else {
             return;
@@ -68,7 +68,7 @@ impl ViewerReport {
     }
 }
 
-/// Bilan d'une session `screen`.
+/// Result of a `screen` session.
 #[derive(Debug, Clone)]
 pub(crate) enum ScreenReport {
     Sharer(SharerReport),
