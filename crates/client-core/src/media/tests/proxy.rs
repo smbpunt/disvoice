@@ -1,7 +1,7 @@
-//! Relais UDP à pertes entre une session `screen` et le serveur : le client
-//! croit joindre le serveur au port du relais (candidat réécrit dans la
-//! réponse SDP), et le relais perd la part voulue des paquets qui
-//! descendent vers lui.
+//! Lossy UDP relay between a `screen` session and the server: the client
+//! believes it reaches the server at the relay's port (candidate rewritten in the
+//! SDP answer), and the relay drops the wanted share of the packets
+//! going down to it.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -11,13 +11,13 @@ use tokio::net::UdpSocket;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
-/// Relais à pertes.
+/// Lossy relay.
 pub(super) struct LossyProxy {
-    /// Adresse que voit le client.
+    /// Address the client sees.
     front: SocketAddr,
-    /// Adresse UDP du serveur, lue dans sa réponse SDP.
+    /// UDP address of the server, read from its SDP answer.
     server: watch::Sender<Option<SocketAddr>>,
-    /// Paquets perdus vers le client, pour mille.
+    /// Packets lost towards the client, per thousand.
     loss: Arc<AtomicU32>,
     /// Paquets effectivement perdus.
     dropped: Arc<AtomicU32>,
@@ -25,7 +25,7 @@ pub(super) struct LossyProxy {
 }
 
 impl LossyProxy {
-    /// Relais vers le serveur dont la réponse SDP passera par
+    /// Relay towards the server whose SDP answer will go through
     /// [`Self::rewrite`].
     pub(super) async fn start() -> Self {
         let front = UdpSocket::bind("127.0.0.1:0").await.unwrap();
@@ -45,7 +45,7 @@ impl LossyProxy {
         }
     }
 
-    /// Part des paquets perdus vers le client, en pour cent.
+    /// Share of the packets lost towards the client, in percent.
     pub(super) fn set_loss_percent(&self, percent: u32) {
         self.loss.store(percent * 10, Ordering::Relaxed);
     }
@@ -55,13 +55,13 @@ impl LossyProxy {
         self.dropped.load(Ordering::Relaxed)
     }
 
-    /// Réponse SDP du serveur où son candidat devient le relais.
+    /// SDP answer of the server where its candidate becomes the relay.
     pub(super) fn rewrite(&self, sdp: &str) -> String {
-        // a=candidate:<fondation> <composant> udp <priorité> <ip> <port> typ host
+        // a=candidate:<foundation> <component> udp <priority> <ip> <port> typ host
         let candidate = sdp
             .lines()
             .find(|line| line.starts_with("a=candidate:"))
-            .expect("candidat du serveur");
+            .expect("server candidate");
         let fields: Vec<&str> = candidate.split_whitespace().collect();
         let server: SocketAddr = format!("{}:{}", fields[4], fields[5]).parse().unwrap();
         self.server.send_replace(Some(server));
@@ -88,7 +88,7 @@ async fn relay(
     };
     let mut client: Option<SocketAddr> = None;
     let (mut up, mut down) = (vec![0u8; 2048], vec![0u8; 2048]);
-    // Tirage reproductible (xorshift) : le même test perd les mêmes paquets.
+    // Reproducible draw (xorshift): the same test loses the same packets.
     let mut state = 0x2545_f491_u32;
     loop {
         tokio::select! {

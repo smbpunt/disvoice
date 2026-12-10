@@ -1,4 +1,4 @@
-//! Voix émise et reçue, coupures, écho, changement de périphérique, arrêt.
+//! Voice sent and received, cuts, echo, device change, stop.
 
 use super::*;
 
@@ -68,9 +68,9 @@ fn mute_and_deafen_apply_while_running() {
     assert_eq!(*rig.speaking.borrow(), SpeakingState::Silent);
 }
 
-/// Un autre participant envoie `far` (mono 48 kHz) pendant que le micro
-/// capte `echo × ce que joue le haut-parleur` ; rend les trames envoyées
-/// pendant la dernière seconde.
+/// Another participant sends `far` (mono 48 kHz) while the microphone
+/// picks up `echo × what the speaker plays`; returns the frames sent
+/// during the last second.
 fn talk_over_speaker(rig: &mut Rig, far: &[f32], echo: f32) -> usize {
     let mut encoder = VoiceEncoder::new(Bitrate::DEFAULT).unwrap();
     let mut last_second = 0;
@@ -122,13 +122,13 @@ fn received_voices_are_played_with_their_volume() {
 
 #[test]
 fn echo_of_the_speaker_is_not_sent_back() {
-    // Parole lointaine simulée : bruit modulé, plus réaliste qu'un son pur.
+    // Simulated far-end speech: modulated noise, more realistic than a pure tone.
     let far: Vec<f32> = white_noise(0.4, 4 * 48_000, 9)
         .iter()
         .enumerate()
         .map(|(index, sample)| sample * (0.6 + 0.4 * (index as f32 / 3_000.0).sin()))
         .collect();
-    // L'écho arrive au micro vers -20 dBFS ; seuil d'activation à -40.
+    // The echo reaches the microphone at about -20 dBFS; activation threshold at -40.
     let threshold = VoiceThreshold::from_dbfs(-40.0).unwrap();
     let settings = AudioSettings {
         threshold,
@@ -138,7 +138,7 @@ fn echo_of_the_speaker_is_not_sent_back() {
     let echoed = talk_over_speaker(&mut without, &far, 0.5);
     assert!(
         echoed >= 45,
-        "sans annulation, l'écho part : {echoed} trames"
+        "without cancellation, the echo goes out: {echoed} frames"
     );
 
     let settings = AudioSettings {
@@ -147,7 +147,7 @@ fn echo_of_the_speaker_is_not_sent_back() {
     };
     let mut with = rig(settings, SAMPLE_RATE, 1);
     let cancelled = talk_over_speaker(&mut with, &far, 0.5);
-    assert!(cancelled <= 5, "avec annulation : {cancelled} trames");
+    assert!(cancelled <= 5, "with cancellation: {cancelled} frames");
 }
 
 #[test]
@@ -160,7 +160,7 @@ fn devices_are_switched_while_running() {
         panic!("micro attendu");
     };
     assert_eq!(device, "b");
-    // L'ancien micro n'est plus écouté, le nouveau l'est.
+    // The old microphone is no longer listened to, the new one is.
     rig.speak(440.0, 0.3, 100);
     assert!(rig.sent().is_empty());
     rig.mic = sink;
@@ -182,13 +182,13 @@ fn the_worker_stops_on_command_or_when_the_engine_is_gone() {
     stopped.commands.send(Command::Stop).unwrap();
     assert_eq!(stopped.worker.step(), Flow::Stop);
 
-    // Le moteur a disparu : plus aucun émetteur de commandes.
+    // The engine is gone: no more command senders.
     let mut orphaned = rig(plain_settings(), SAMPLE_RATE, 1);
     let (orphan, _) = mpsc::unbounded_channel();
     drop(std::mem::replace(&mut orphaned.commands, orphan));
     assert_eq!(orphaned.worker.step(), Flow::Stop);
 
-    // Arrêt après le son (F58) : il va au bout, le micro n'est plus écouté.
+    // Stop after the sound (F58): it goes to the end, the microphone is no longer listened to.
     let mut finishing = rig(plain_settings(), SAMPLE_RATE, 1);
     finishing
         .commands
@@ -203,6 +203,6 @@ fn the_worker_stops_on_command_or_when_the_engine_is_gone() {
         finishing.speaker.fill(&mut [0.0; 480], identity);
         steps += 1;
     }
-    assert!((15..30).contains(&steps), "{steps} étapes");
+    assert!((15..30).contains(&steps), "{steps} steps");
     assert!(finishing.sent().is_empty());
 }

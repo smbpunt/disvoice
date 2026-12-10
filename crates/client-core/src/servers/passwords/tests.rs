@@ -1,5 +1,5 @@
-//! Mots de passe gardés, côté gestionnaire : traduction des événements,
-//! puis gestionnaire contre un vrai serveur.
+//! Kept passwords, manager side: translation of events,
+//! then manager against a real server.
 
 use disvoice_protocol::ServerAccess;
 
@@ -9,8 +9,8 @@ fn stopped(reason: StopReason) -> LinkEvent {
     LinkEvent::Status(ConnectionStatus::Stopped(reason))
 }
 
-/// F131 : seul un refus pour le mot de passe l'efface ; une autre
-/// coupure le garde.
+/// F131: only a refusal for the password erases it; another
+/// cut keeps it.
 #[test]
 fn only_a_password_refusal_forgets_it() {
     for code in [ErrorCode::WrongPassword, ErrorCode::PasswordRequired] {
@@ -28,8 +28,8 @@ fn only_a_password_refusal_forgets_it() {
     assert!(password_event(&connecting, None).is_none());
 }
 
-/// F132, F133 : accès annoncé par le serveur et changement accepté de
-/// ce client.
+/// F132, F133: access announced by the server and accepted change
+/// from this client.
 #[test]
 fn access_changes_and_own_changes_are_followed() {
     let public = LinkEvent::Message(ServerMessage::ServerAccessChanged {
@@ -46,7 +46,7 @@ fn access_changes_and_own_changes_are_followed() {
     assert!(password_event(&LinkEvent::Voice(super::super::VoiceStatus::Left), None).is_none());
 }
 
-/// Gestionnaire contre un vrai serveur protégé.
+/// Manager against a real protected server.
 mod live {
     use std::path::Path;
     use std::sync::Arc;
@@ -67,8 +67,8 @@ mod live {
 
     const WAIT: Duration = Duration::from_secs(30);
 
-    /// Serveur protégé par `password` à sa création ; `admins` est la
-    /// ligne `admins = […]` du fichier, ou rien.
+    /// Server protected by `password` at its creation; `admins` is the
+    /// `admins = […]` line of the file, or nothing.
     pub(super) async fn protected_server(
         data: &Path,
         port: u16,
@@ -83,7 +83,7 @@ mod live {
         .expect("configuration de test valide");
         let mut options = ServerOptions::new(config, data.to_path_buf());
         options.initial_password = Some(ServerPassword::new(password).expect("mot de passe"));
-        start(options).await.expect("démarrage du serveur")
+        start(options).await.expect("server start")
     }
 
     pub(super) fn free_port() -> u16 {
@@ -91,19 +91,19 @@ mod live {
         listener.local_addr().expect("adresse").port()
     }
 
-    /// Utilisateur : gestionnaire qui garde ses mots de passe dans son
-    /// dossier.
+    /// User: manager that keeps its passwords in its
+    /// folder.
     pub(super) struct Member {
         pub(super) manager: ServerManager,
         pub(super) dir: TempDir,
     }
 
     impl Member {
-        /// Identité créée tout de suite (pour la ligne des admins), rien
-        /// de gardé.
+        /// Identity created right away (for the admins line), nothing
+        /// kept.
         pub(super) fn new() -> (Self, String) {
             let dir = tempfile::tempdir().expect("dossier temporaire");
-            let (identity, _) = Identity::load_or_create(dir.path()).expect("identité");
+            let (identity, _) = Identity::load_or_create(dir.path()).expect("identity");
             let key = identity.public_key().to_hex();
             let known = KnownServers::load(dir.path()).expect("serveurs connus");
             let options = ManagerOptions {
@@ -118,7 +118,7 @@ mod live {
             (Self { manager, dir }, key)
         }
 
-        /// Garde ce mot de passe comme s'il avait déjà été accepté.
+        /// Keeps this password as if it had already been accepted.
         pub(super) fn keep(&mut self, address: &ServerAddress, password: &str) {
             let mut saved = SavedPasswords::empty(self.dir.path());
             let password = ServerPassword::new(password).expect("mot de passe");
@@ -126,17 +126,17 @@ mod live {
             self.manager.keep_passwords(saved);
         }
 
-        /// Ajoute le serveur sans mot de passe saisi.
+        /// Adds the server with no typed password.
         pub(super) fn add(&mut self, address: &ServerAddress, nickname: &str) -> ServerId {
             let request = ConnectRequest {
                 address: address.clone(),
                 nickname: Nickname::new(nickname).expect("pseudo"),
                 password: None,
             };
-            self.manager.add_server(request).expect("serveur ajouté")
+            self.manager.add_server(request).expect("server added")
         }
 
-        /// Lit les événements jusqu'à celui qui vérifie `done`.
+        /// Reads events until the one that satisfies `done`.
         pub(super) async fn until(&mut self, what: &str, done: impl Fn(&ServerEventKind) -> bool) {
             let reading = async {
                 loop {
@@ -151,9 +151,9 @@ mod live {
                 .unwrap_or_else(|_| panic!("attendu : {what}"));
         }
 
-        /// Lit les événements comme le moteur de l'application : dans un
-        /// `select!` dont une autre branche, prête à chaque tour, abandonne
-        /// souvent la lecture en cours.
+        /// Reads events like the application engine: in a
+        /// `select!` whose other branch, ready on every turn, often abandons
+        /// the reading in progress.
         pub(super) async fn until_interrupted(
             &mut self,
             what: &str,
@@ -178,12 +178,12 @@ mod live {
                 .unwrap_or_else(|_| panic!("attendu : {what}"));
         }
 
-        /// Mots de passe du fichier.
+        /// Passwords of the file.
         pub(super) fn file(&self) -> String {
             std::fs::read_to_string(self.dir.path().join(PASSWORD_FILE)).unwrap_or_default()
         }
 
-        /// Attend que le fichier vérifie `done`.
+        /// Waits until the file satisfies `done`.
         pub(super) async fn until_file(&self, what: &str, done: impl Fn(&str) -> bool) {
             let deadline = tokio::time::Instant::now() + WAIT;
             while !done(&self.file()) {
@@ -208,8 +208,8 @@ fn refused(kind: &ServerEventKind, code: &ErrorCode) -> bool {
     )
 }
 
-/// Lecture abandonnée par le moteur pendant que le mot de passe refusé est
-/// effacé : l'événement n'est pas perdu (F131), et le fichier est écrit.
+/// Reading abandoned by the engine while the refused password is
+/// erased: the event is not lost (F131), and the file is written.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_refusal_survives_an_interrupted_read() {
     let data = tempfile::tempdir().expect("dossier temporaire");
@@ -218,11 +218,11 @@ async fn a_refusal_survives_an_interrupted_read() {
     let (mut bob, _) = Member::new();
     bob.keep(&address, "t35-ancien");
     bob.add(&address, "bob");
-    bob.until_interrupted("refus livré", |kind| {
+    bob.until_interrupted("refusal delivered", |kind| {
         refused(kind, &ErrorCode::WrongPassword)
     })
     .await;
-    bob.until_file("ancien effacé", |text| !text.contains("t35-ancien"))
+    bob.until_file("old one erased", |text| !text.contains("t35-ancien"))
         .await;
     server.shutdown().await;
 }
@@ -240,9 +240,9 @@ fn set_password(password: Option<&str>) -> ClientMessage {
     }
 }
 
-/// Mot de passe envoyé par la connexion à ce serveur.
+/// Password sent by the connection to this server.
 fn sent(member: &Member, server: ServerId) -> Option<String> {
-    let entry = member.manager.servers.get(&server).expect("serveur ajouté");
+    let entry = member.manager.servers.get(&server).expect("server added");
     entry
         .request
         .password
@@ -250,8 +250,8 @@ fn sent(member: &Member, server: ServerId) -> Option<String> {
         .map(|password| password.as_str().to_owned())
 }
 
-/// F133 : un `set_server_password` refusé (membre sans droit) ne change ni
-/// le fichier ni le mot de passe envoyé.
+/// F133: a refused `set_server_password` (member without rights) changes neither
+/// the file nor the sent password.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_refused_password_change_keeps_everything() {
     let data = tempfile::tempdir().expect("dossier temporaire");
@@ -260,7 +260,7 @@ async fn a_refused_password_change_keeps_everything() {
     let (mut bob, _) = Member::new();
     bob.keep(&address, "t35-membre");
     let id = bob.add(&address, "bob");
-    bob.until("connecté", |kind| {
+    bob.until("connected", |kind| {
         matches!(kind, ServerEventKind::Synchronized)
     })
     .await;
@@ -268,16 +268,16 @@ async fn a_refused_password_change_keeps_everything() {
         .manager
         .request(id, set_password(Some("t35-pirate")))
         .await;
-    assert!(refused.is_err(), "un membre ne change pas le mot de passe");
+    assert!(refused.is_err(), "a member does not change the password");
     assert_eq!(sent(&bob, id).as_deref(), Some("t35-membre"));
-    assert!(bob.file().is_empty(), "rien de réécrit");
+    assert!(bob.file().is_empty(), "nothing rewritten");
     server.shutdown().await;
 }
 
-/// F132 : gardé, puis serveur rendu public, puis reprotégé : le mot de
-/// passe effacé n'est plus envoyé, ni par le gestionnaire ni par la
-/// connexion qui se reconnecte seule ; le serveur le dit « protégé », pas
-/// « incorrect ».
+/// F132: kept, then server made public, then protected again: the erased
+/// password is no longer sent, neither by the manager nor by the
+/// connection that reconnects by itself; the server says "protected", not
+/// "incorrect".
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_public_server_no_longer_receives_the_old_password() {
     let data = tempfile::tempdir().expect("dossier temporaire");
@@ -289,14 +289,14 @@ async fn a_public_server_no_longer_receives_the_old_password() {
     alice.keep(&address, "t35-p1");
     let admin = alice.add(&address, "alice");
     alice
-        .until("admin connectée", |kind| {
+        .until("admin connected", |kind| {
             matches!(kind, ServerEventKind::Synchronized)
         })
         .await;
     let (mut bob, _) = Member::new();
     bob.keep(&address, "t35-p1");
     let id = bob.add(&address, "bob");
-    bob.until("connecté", |kind| {
+    bob.until("connected", |kind| {
         matches!(kind, ServerEventKind::Synchronized)
     })
     .await;
@@ -311,22 +311,22 @@ async fn a_public_server_no_longer_receives_the_old_password() {
     })
     .await;
     assert_eq!(sent(&bob, id), None);
-    bob.until_file("effacé", |text| !text.contains("t35-p1"))
+    bob.until_file("erased", |text| !text.contains("t35-p1"))
         .await;
     alice
         .manager
         .request(admin, set_password(Some("t35-p2")))
         .await
-        .expect("reprotégé");
-    bob.until("reprotégé", |kind| {
+        .expect("protected again");
+    bob.until("protected again", |kind| {
         access_changed(kind, ServerAccess::PasswordProtected)
     })
     .await;
 
-    // La connexion se reconnecte seule, sans le mot de passe effacé.
+    // The connection reconnects by itself, without the erased password.
     server.shutdown().await;
     let server = protected_server(data.path(), port, &admins, "inutilisé").await;
-    bob.until("redemandé comme absent", |kind| {
+    bob.until("asked again as missing", |kind| {
         refused(kind, &ErrorCode::PasswordRequired)
     })
     .await;

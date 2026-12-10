@@ -1,11 +1,11 @@
-//! Réducteurs de test, commandés par le test : aucun ne dépend de la
-//! vitesse de la machine (construction retenue jusqu'au feu vert, réducteur
-//! figé jusqu'à ce que le test le libère).
+//! Test reducers, driven by the test: none depends on the
+//! machine's speed (construction held until the green light, reducer
+//! frozen until the test releases it).
 
 use super::Denoiser;
 use crate::audio::BLOCK_SAMPLES;
 
-/// Multiplie le signal par un facteur, sans état.
+/// Multiplies the signal by a factor, stateless.
 pub(crate) struct Scale(pub(crate) f32);
 
 impl Denoiser for Scale {
@@ -28,15 +28,15 @@ mod advanced {
     use crate::audio::denoise::Build;
     use crate::audio::{AudioError, BLOCK_SAMPLES};
 
-    /// Construction d'un réducteur « Avancée » de test.
+    /// Construction of a test "Advanced" reducer.
     pub(crate) struct FakeBuild {
         pub(crate) build: Build,
-        /// Nombre de constructions lancées.
+        /// Number of constructions started.
         pub(crate) builds: Arc<AtomicUsize>,
     }
 
     impl FakeBuild {
-        /// Construction immédiate par `make`, comptée.
+        /// Immediate construction by `make`, counted.
         pub(crate) fn new(
             make: impl Fn() -> Result<Box<dyn Denoiser>, AudioError> + Send + Sync + 'static,
         ) -> Self {
@@ -49,9 +49,9 @@ mod advanced {
             Self { build, builds }
         }
 
-        /// Construction par `make` retenue jusqu'au feu vert du test (un
-        /// envoi sur la file rendue ; la fermer fait échouer la
-        /// construction).
+        /// Construction by `make` held until the test's green light (a
+        /// send on the returned queue; closing it makes the
+        /// construction fail).
         pub(crate) fn gated(
             make: impl Fn() -> Box<dyn Denoiser> + Send + Sync + 'static,
         ) -> (Self, mpsc::Sender<()>) {
@@ -60,37 +60,37 @@ mod advanced {
             let fake = Self::new(move || {
                 let gate = gate.lock().expect("feu vert");
                 gate.recv()
-                    .map_err(|_| AudioError::Denoise("construction annulée".into()))?;
+                    .map_err(|_| AudioError::Denoise("construction cancelled".into()))?;
                 Ok(make())
             });
             (fake, go)
         }
 
-        /// Constructions lancées jusqu'ici.
+        /// Constructions started so far.
         pub(crate) fn count(&self) -> usize {
             self.builds.load(Ordering::SeqCst)
         }
     }
 
-    /// Construction en échec (modèle illisible).
+    /// Failed construction (unreadable model).
     pub(crate) fn failing() -> FakeBuild {
-        FakeBuild::new(|| Err(AudioError::Denoise("modèle illisible".into())))
+        FakeBuild::new(|| Err(AudioError::Denoise("unreadable model".into())))
     }
 
-    /// Réducteur à état : note le premier échantillon de chaque bloc reçu,
-    /// puis le multiplie par 0,25.
+    /// Stateful reducer: notes the first sample of each block received,
+    /// then multiplies it by 0.25.
     pub(crate) struct Recorder(pub(crate) Arc<Mutex<Vec<f32>>>);
 
     impl Denoiser for Recorder {
         fn denoise(&mut self, block: &mut [f32; BLOCK_SAMPLES]) {
-            self.0.lock().expect("journal du faux").push(block[0]);
+            self.0.lock().expect("fake's log").push(block[0]);
             Scale(0.25).denoise(block);
         }
     }
 
-    /// Réducteur qui répond (×0,25) aux `after` premiers blocs, puis se fige
-    /// sur chaque bloc jusqu'à un envoi du test (réponse en retard) ou la
-    /// fermeture de sa file.
+    /// Reducer that answers (×0.25) the first `after` blocks, then freezes
+    /// on each block until a send from the test (late response) or the
+    /// closing of its queue.
     pub(crate) struct Stalling {
         answered: usize,
         after: usize,
@@ -107,14 +107,14 @@ mod advanced {
         }
     }
 
-    /// Construction immédiate d'un [`Stalling`] ; la file rendue le libère.
-    /// Une construction suivante (nouvel essai) donne un réducteur qui ne se
-    /// fige pas.
+    /// Immediate construction of a [`Stalling`]; the returned queue releases it.
+    /// A later construction (new attempt) gives a reducer that does not
+    /// freeze.
     pub(crate) fn stalling(after: usize) -> (FakeBuild, mpsc::Sender<()>) {
         let (release_tx, release) = mpsc::channel();
         let release = Mutex::new(Some(release));
         let fake = FakeBuild::new(move || {
-            let taken = release.lock().expect("file du faux").take();
+            let taken = release.lock().expect("fake's queue").take();
             let release = taken.unwrap_or_else(|| mpsc::channel().1);
             Ok(Box::new(Stalling {
                 answered: 0,

@@ -1,9 +1,9 @@
-//! Messages que seul le gestionnaire envoie, et que `submit` refuse.
+//! Messages that only the manager sends, and that `submit` refuses.
 
 use disvoice_protocol::ClientMessage;
 
-/// Messages que seul le gestionnaire envoie : authentification et vocal
-/// (F07 et la renégociation en dépendent).
+/// Messages that only the manager sends: authentication and voice
+/// (F07 and renegotiation depend on them).
 pub(super) fn is_reserved(message: &ClientMessage) -> bool {
     match message {
         ClientMessage::Auth { .. }

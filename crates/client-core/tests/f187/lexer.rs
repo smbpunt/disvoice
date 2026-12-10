@@ -1,22 +1,22 @@
-//! Découpage d'un source Rust en jetons, juste assez pour trouver ses
-//! littéraux de chaîne : commentaires (de ligne, de bloc, imbriqués)
-//! ignorés, chaînes normales et brutes décodées, caractères et durées de
-//! vie distingués, chaînes d'octets mises à part (jamais affichées).
+//! Splitting a Rust source into tokens, just enough to find its
+//! string literals: comments (line, block, nested)
+//! ignored, normal and raw strings decoded, characters and
+//! lifetimes told apart, byte strings set aside (never displayed).
 
-/// Jeton du source.
+/// Token of the source.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Token {
-    /// Identifiant ou mot-clé.
+    /// Identifier or keyword.
     Ident(String),
-    /// Chaîne de caractères, décodée, et la ligne où elle commence.
+    /// String of characters, decoded, and the line where it starts.
     Str { text: String, line: usize },
-    /// Ponctuation, un caractère à la fois.
+    /// Punctuation, one character at a time.
     Punct(char),
-    /// Nombre, caractère, chaîne d'octets : rien à vérifier.
+    /// Number, character, byte string: nothing to check.
     Other,
 }
 
-/// Jetons de `source`, dans l'ordre.
+/// Tokens of `source`, in order.
 pub fn tokens(source: &str) -> Vec<Token> {
     let mut lexer = Lexer {
         chars: source.chars().collect(),
@@ -40,7 +40,7 @@ impl Lexer {
         self.chars.get(self.at + ahead).copied()
     }
 
-    /// Caractère suivant, en comptant les lignes.
+    /// Next character, counting lines.
     fn bump(&mut self) -> Option<char> {
         let c = self.peek(0)?;
         self.at += 1;
@@ -89,7 +89,7 @@ impl Lexer {
         }
     }
 
-    /// Commentaire de bloc, imbriqué comme en Rust.
+    /// Block comment, nested as in Rust.
     fn block_comment(&mut self) {
         let mut depth = 0;
         while let Some(c) = self.bump() {
@@ -106,7 +106,7 @@ impl Lexer {
         }
     }
 
-    /// Contenu d'une chaîne normale, guillemet ouvrant déjà lu.
+    /// Content of a normal string, opening quote already read.
     fn string(&mut self) -> String {
         let mut text = String::new();
         while let Some(c) = self.bump() {
@@ -119,8 +119,8 @@ impl Lexer {
         text
     }
 
-    /// Séquence d'échappement, barre oblique déjà lue. Une fin de ligne
-    /// échappée saute la fin de ligne et les blancs qui suivent.
+    /// Escape sequence, backslash already read. An escaped line
+    /// end skips the line end and the whitespace that follows.
     fn escape(&mut self, text: &mut String) {
         match self.bump() {
             Some('n') => text.push('\n'),
@@ -154,7 +154,7 @@ impl Lexer {
         }
     }
 
-    /// Chaîne brute (`r"…"`, `r#"…"#`), préfixe déjà lu.
+    /// Raw string (`r"…"`, `r#"…"#`), prefix already read.
     fn raw_string(&mut self) -> String {
         let mut hashes = 0;
         while self.peek(0) == Some('#') {
@@ -175,7 +175,7 @@ impl Lexer {
         text
     }
 
-    /// Identifiant, ou préfixe d'une chaîne : `r`, `b`, `br`, `c`, `cr`.
+    /// Identifier, or string prefix: `r`, `b`, `br`, `c`, `cr`.
     fn word(&mut self) {
         let line = self.line;
         let mut word = String::new();
@@ -211,8 +211,8 @@ impl Lexer {
         self.out.push(token);
     }
 
-    /// Des `#` suivis d'un guillemet : début d'une chaîne brute, et non
-    /// identifiant brut (`r#type`).
+    /// `#` followed by a quote: start of a raw string, and not a
+    /// raw identifier (`r#type`).
     fn raw_quote_follows(&self) -> bool {
         let mut ahead = 0;
         while self.peek(ahead) == Some('#') {
@@ -221,8 +221,8 @@ impl Lexer {
         self.peek(ahead) == Some('"')
     }
 
-    /// Apostrophe : caractère (`'a'`, `'\n'`, `'\u{1F600}'`) ou durée de
-    /// vie (`'a`, `'static`).
+    /// Apostrophe: character (`'a'`, `'\n'`, `'\u{1F600}'`) or
+    /// lifetime (`'a`, `'static`).
     fn quote(&mut self) {
         self.bump();
         let char_literal = self.peek(0) == Some('\\') || self.peek(1) == Some('\'');

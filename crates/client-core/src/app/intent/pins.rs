@@ -1,19 +1,19 @@
-//! Actions sur les messages épinglés (F217, F218). Le clic sur un épinglé
-//! de la liste est un saut ordinaire (`Intent::JumpToMessage`, F214).
+//! Actions on pinned messages (F217, F218). A click on a pin
+//! in the list is an ordinary jump (`Intent::JumpToMessage`, F214).
 
 use disvoice_protocol::MessageId;
 
-/// Action de l'utilisateur sur les épinglés du canal affiché.
+/// User action on the pins of the displayed channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PinIntent {
-    /// Bouton de l'en-tête du chat : ouvre la liste des épinglés dans la
-    /// colonne de droite, ou la referme et rend la colonne aux membres
+    /// Chat header button: opens the list of pins in the
+    /// right column, or closes it and gives the column back to the members
     /// (F218).
     Toggle,
-    /// Épinglés plus anciens, au bas de la liste.
+    /// Older pins, at the bottom of the list.
     More,
-    /// « Épingler » sur un message (F217) ; le serveur juge du droit.
+    /// "Pin" on a message (F217); the server judges the right.
     Pin(MessageId),
-    /// « Désépingler » sur un message épinglé (F217).
+    /// "Unpin" on a pinned message (F217).
     Unpin(MessageId),
 }

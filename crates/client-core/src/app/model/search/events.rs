@@ -1,9 +1,9 @@
-//! Événements des serveurs qui touchent la recherche (F222, F224) : les
-//! résultats ouverts suivent suppressions et modifications ; ils sont
-//! redemandés quand ce que le lecteur peut lire a pu changer (canal perdu,
-//! réglage d'historique changé, vue rafraîchie, reconnexion). Le client
-//! ne trie jamais lui-même ce qu'il a le droit de lire : il relance la
-//! recherche et montre ce que le serveur rend.
+//! Server events that touch the search (F222, F224): the
+//! open results follow deletions and edits; they are
+//! requested again when what the reader can read may have changed (channel lost,
+//! history setting changed, refreshed view, reconnection). The client
+//! never itself sorts what it has the right to read: it relaunches the
+//! search and shows what the server returns.
 
 use disvoice_protocol::{ChatMessage, MessageId, SearchScope, ServerMessage};
 
@@ -16,9 +16,9 @@ use crate::servers::{ServerEvent, ServerEventKind, ServerId};
 use crate::state::search::SearchList;
 
 impl AppModel {
-    /// Événement d'un serveur, après le reste du modèle (l'état du serveur
-    /// est déjà à jour). Une connexion perdue n'aura pas les pages qu'elle
-    /// attendait ; synchronisée, elle relance la recherche ouverte.
+    /// Server event, after the rest of the model (the server state
+    /// is already up to date). A lost connection will not get the pages it
+    /// was awaiting; synchronized, it relaunches the open search.
     pub(in super::super) fn search_event(
         &mut self,
         event: &ServerEvent,
@@ -26,8 +26,8 @@ impl AppModel {
     ) -> Vec<Command> {
         let server = event.server;
         match &event.kind {
-            // `Connected` suit la synchronisation : la relance faite alors
-            // est en route, elle n'est pas oubliée.
+            // `Connected` follows synchronization: the relaunch done then
+            // is on its way, it is not forgotten.
             ServerEventKind::Status(status) if status.without_session() => {
                 self.results_lost(server)
             }
@@ -38,8 +38,8 @@ impl AppModel {
         }
     }
 
-    /// Message d'un serveur : chaque message qui touche la recherche a sa
-    /// fonction ; les autres ne la touchent pas.
+    /// Server message: each message that touches the search has its
+    /// function; the others do not touch it.
     fn search_message(
         &mut self,
         server: ServerId,
@@ -74,31 +74,31 @@ impl AppModel {
             M::ReactionChanged { .. } | M::ReactionCleared { .. } => Vec::new(),
             M::MessagePinned { .. } | M::MessageUnpinned { .. } | M::Pins { .. } => Vec::new(),
             M::Config { .. } | M::ConfigPlan { .. } | M::ConfigApplied { .. } => Vec::new(),
-            // Un message nouveau n'entre pas dans des résultats déjà
-            // affichés : une nouvelle recherche le trouvera.
+            // A new message does not enter results already
+            // displayed: a new search will find it.
             M::MessageCreated { .. } => Vec::new(),
         }
     }
 
-    /// Supprimé : il disparaît des résultats affichés (F224).
+    /// Deleted: it disappears from the displayed results (F224).
     fn result_deleted(&mut self, server: ServerId, id: MessageId) {
         if let Some(running) = self.running_on(server) {
             running.list.removed(id);
         }
     }
 
-    /// Modifié : le résultat montre le nouveau texte s'il correspond
-    /// encore, et disparaît sinon (F224).
+    /// Edited: the result shows the new text if it still matches,
+    /// and disappears otherwise (F224).
     fn result_edited(&mut self, server: ServerId, message: &ChatMessage) {
         if let Some(running) = self.running_on(server) {
             running.list.edited(message, &running.words);
         }
     }
 
-    /// Nouvelle disposition : un canal perdu, ou dont le réglage
-    /// d'historique a changé (F53), peut avoir des résultats que je ne
-    /// peux plus lire (F224). La recherche est alors relancée : le serveur
-    /// seul dit ce qui est lisible.
+    /// New layout: a lost channel, or one whose history setting
+    /// changed (F53), may have results I can no longer read
+    /// (F224). The search is then relaunched: only the server
+    /// says what is readable.
     fn layout_moved(&mut self, server: ServerId, states: &dyn ServerStates) -> Vec<Command> {
         let now = states.state(server).map(layout).unwrap_or_default();
         match self.running_on(server) {
@@ -107,12 +107,12 @@ impl AppModel {
         }
     }
 
-    /// Ce que la session peut lire a pu changer (reconnexion, vue
-    /// rafraîchie, disposition) : la recherche ouverte sur ce serveur
-    /// repart de sa première page, et ses anciens résultats sont retirés.
-    /// Une page encore en route pour elle sera ignorée. Cherchée dans un
-    /// canal qui n'est plus du tout dans ma disposition, elle ne peut plus
-    /// être demandée : les résultats se ferment.
+    /// What the session can read may have changed (reconnection, refreshed
+    /// view, layout): the search open on this server
+    /// restarts from its first page, and its old results are removed.
+    /// A page still on its way for it will be ignored. Searched in a
+    /// channel that is no longer in my layout at all, it can no longer
+    /// be requested: the results close.
     fn relaunch_search(&mut self, server: ServerId, states: &dyn ServerStates) -> Vec<Command> {
         let search = self.side.search.searches + 1;
         let state = states.state(server);

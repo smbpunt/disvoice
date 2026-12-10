@@ -1,6 +1,6 @@
-//! Vie d'une connexion établie : messages du serveur, ordres du
-//! gestionnaire, trames vocales et surveillance du silence, jusqu'à la
-//! coupure.
+//! Life of an established connection: server messages, manager
+//! orders, voice frames and silence monitoring, until the
+//! cut.
 
 use std::collections::HashMap;
 
@@ -23,7 +23,7 @@ use crate::servers::policy::{ConnectionStatus, Interruption};
 use crate::voice::VoiceSession;
 use pending::Pending;
 
-/// Connexion établie et ce qui en dépend.
+/// Established connection and what depends on it.
 struct Online<'a> {
     link: &'a mut Link,
     connection: Connection,
@@ -31,12 +31,12 @@ struct Online<'a> {
     leg: VoiceLeg,
     seat: Seat,
     pending: HashMap<RequestId, Pending>,
-    /// Essais consécutifs de réouverture de la session vocale.
+    /// Consecutive attempts to reopen the voice session.
     voice_attempt: u32,
 }
 
-/// Fait vivre la connexion ; rend la cause de la coupure, ou `None` si
-/// l'arrêt a été demandé.
+/// Keeps the connection alive; returns the cause of the cut, or `None` if
+/// stopping was requested.
 pub(super) async fn run(link: &mut Link, connection: Connection) -> Option<Interruption> {
     link.pinned = Some(connection.certificate_fingerprint());
     let welcome = connection.welcome().clone();
@@ -62,7 +62,7 @@ pub(super) async fn run(link: &mut Link, connection: Connection) -> Option<Inter
     };
     online.leg.replace(VoiceLeg::Idle).await;
     if outcome.is_none() {
-        // Départ volontaire : le serveur retire aussi la présence vocale.
+        // Voluntary departure: the server also removes the voice presence.
         let _ = online.connection.close().await;
     } else if let Some(channel) = online.link.desired_voice {
         online.emit_voice(VoiceStatus::Interrupted(channel));
@@ -71,8 +71,8 @@ pub(super) async fn run(link: &mut Link, connection: Connection) -> Option<Inter
 }
 
 impl Online<'_> {
-    /// Annonce la connexion et l'état complet, puis revient dans le dernier
-    /// canal vocal s'il existe encore (F08).
+    /// Announces the connection and the full state, then returns to the last
+    /// voice channel if it still exists (F08).
     async fn synchronize(&mut self, welcome: Welcome) -> Result<(), ConnectionError> {
         let fingerprint = self.connection.certificate_fingerprint();
         #[cfg(feature = "share")]
@@ -110,8 +110,8 @@ impl Online<'_> {
             tokio::time::interval_at(Instant::now() + keepalive.interval, keepalive.interval);
         ping.set_missed_tick_behavior(MissedTickBehavior::Delay);
         let mut outgoing_open = true;
-        // Changements de micro et casque à venir : celui déjà envoyé dans
-        // `join_voice` est vérifié à l'arrivée dans le canal (F140).
+        // Upcoming microphone and headset changes: the one already sent in
+        // `join_voice` is checked on arrival in the channel (F140).
         let mut self_voice = self.link.shared.self_voice.clone();
         self_voice.mark_unchanged();
         let mut self_voice_open = true;
@@ -149,11 +149,11 @@ impl Online<'_> {
         }
     }
 
-    /// Ping, ou coupure si le serveur se tait depuis trop longtemps.
+    /// Ping, or cut if the server has been silent for too long.
     async fn keep_alive(&mut self) -> Result<(), Interruption> {
         if self.connection.idle_for() > self.link.shared.keepalive.timeout {
             tracing::info!(
-                "{} muet : connexion jugée perdue",
+                "{} silent: connection judged lost",
                 self.link.request.address
             );
             return Err(Interruption::Lost);
@@ -180,7 +180,7 @@ impl Online<'_> {
         }
     }
 
-    /// Suit notre place dans le vocal d'après la présence diffusée.
+    /// Tracks our place in voice from the broadcast presence.
     async fn track_seat(&mut self, message: &ServerMessage) -> Result<(), ConnectionError> {
         if let ServerMessage::VoiceJoined {
             user_id,
@@ -211,7 +211,7 @@ impl Online<'_> {
         Ok(())
     }
 
-    /// Signalisation WebRTC : remise à la session ouverte, réponse renvoyée.
+    /// WebRTC signalling: handed to the open session, response sent back.
     async fn signal(&mut self, message: &ServerMessage) -> Result<(), ConnectionError> {
         let Some(session) = self.leg.session() else {
             return Ok(());
@@ -220,14 +220,14 @@ impl Online<'_> {
             Ok(Some(reply)) => self.send_signal(reply).await,
             Ok(None) => Ok(()),
             Err(error) => {
-                tracing::debug!("signalisation vocale refusée : {error}");
+                tracing::debug!("voice signalling refused: {error}");
                 Ok(())
             }
         }
     }
 
-    /// Le serveur nous a retirés du vocal (canal supprimé…) : on n'y
-    /// retourne pas.
+    /// The server removed us from voice (channel deleted...): we do not
+    /// go back.
     async fn removed_from_voice(&mut self) {
         if self.leg.channel().is_none() {
             return;
@@ -243,7 +243,7 @@ impl Online<'_> {
                 let live = matches!(&self.leg, VoiceLeg::Live(live) if live.channel == channel);
                 self.link.desired_voice = Some(channel);
                 if !live {
-                    // Demande volontaire : repart de « Connexion au vocal… ».
+                    // Voluntary request: starts again from "Connecting to voice...".
                     self.voice_attempt = 0;
                     self.join(channel).await?;
                 }
@@ -265,12 +265,12 @@ impl Online<'_> {
             }
             #[cfg(feature = "share")]
             LinkCommand::Signal { message, sent } => {
-                // Connexion fermée pendant l'envoi : `sent` lâché, l'appelant
-                // l'entend comme « pas connecté ».
+                // Connection closed while sending: `sent` dropped, the caller
+                // hears it as "not connected".
                 let request_id = self.connection.send(message).await?;
                 let _ = sent.send(Ok(request_id));
             }
-            // Traité par la boucle.
+            // Handled by the loop.
             LinkCommand::Stop => {}
         }
         Ok(())
@@ -284,7 +284,7 @@ impl Online<'_> {
                         server: self.link.id,
                         frame,
                     };
-                    // Lecteur en retard : la trame est perdue.
+                    // Late reader: the frame is lost.
                     let _ = self.link.shared.frames_in.try_send(frame);
                 }
             }
@@ -299,8 +299,8 @@ impl Online<'_> {
         Ok(())
     }
 
-    /// Session vocale perdue alors que la connexion vit : le canal voulu
-    /// sera rejoint après une attente croissante.
+    /// Voice session lost while the connection is alive: the wanted channel
+    /// will be rejoined after an increasing wait.
     async fn voice_lost(&mut self) {
         let Some(channel) = self.link.desired_voice else {
             self.leg.replace(VoiceLeg::Idle).await;
@@ -318,7 +318,7 @@ impl Online<'_> {
         self.emit_voice(lost_status(channel, self.voice_attempt));
     }
 
-    /// Rejoint `channel` avec une nouvelle session WebRTC.
+    /// Joins `channel` with a new WebRTC session.
     async fn join(&mut self, channel: ChannelId) -> Result<(), ConnectionError> {
         self.leg.replace(VoiceLeg::Idle).await;
         let local_ip = match self.connection.local_addr() {
@@ -328,14 +328,14 @@ impl Online<'_> {
         let (session, offer) = match VoiceSession::start(local_ip).await {
             Ok(started) => started,
             Err(error) => {
-                tracing::warn!("ouverture de la session vocale impossible : {error}");
+                tracing::warn!("cannot open the voice session: {error}");
                 self.voice_lost().await;
                 return Ok(());
             }
         };
         self.seat.will_move();
-        // Micro et casque choisis (F140) ; un changement d'ici l'arrivée
-        // dans le canal est rattrapé par `announce_self_voice`.
+        // Microphone and headset chosen (F140); a change between now and arrival
+        // in the channel is caught up by `announce_self_voice`.
         let self_voice = self.chosen_self_voice();
         let join = self
             .connection
@@ -347,14 +347,14 @@ impl Online<'_> {
         self.pending.insert(join, Pending::Join(channel));
         self.leg = VoiceLeg::Live(LiveSession::new(channel, session));
         self.send_signal(offer).await?;
-        // Audio injoignable : le message reste affiché pendant les essais.
+        // Audio unreachable: the message stays displayed during the attempts.
         if !is_unreachable(self.voice_attempt) {
             self.emit_voice(VoiceStatus::Joining(channel));
         }
         Ok(())
     }
 
-    /// Trame à émettre : seulement si ce serveur porte le canal actif.
+    /// Frame to send: only if this server carries the active channel.
     fn send_frame(&mut self, frame: crate::voice::OutgoingFrame) {
         if !self.link.is_active() {
             return;

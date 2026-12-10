@@ -1,6 +1,6 @@
-//! Outils des tests d'intégration du modèle d'application : un vrai
-//! serveur sur un port libre, le client dans un dossier temporaire, et
-//! l'attente d'un écran.
+//! Tools for the app model integration tests: a real
+//! server on a free port, the client in a temporary folder, and
+//! waiting for a screen.
 
 #![allow(dead_code)]
 
@@ -17,8 +17,8 @@ use tokio::sync::watch;
 
 pub const WAIT: Duration = Duration::from_secs(30);
 
-/// Canal texte hors catégorie, puis « Général » (texte et vocal) ; `admins`
-/// est la ligne `admins = […]` du fichier, ou rien.
+/// Text channel outside any category, then "Général" (text and voice); `admins`
+/// is the `admins = […]` line of the file, or nothing.
 pub fn config(port: u16, admins: &str) -> Config {
     let text = format!(
         "name = \"Chez nous\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n{admins}\n\
@@ -38,7 +38,7 @@ pub async fn server(port: u16, data: &Path) -> RunningServer {
 pub async fn server_with_admins(port: u16, data: &Path, admins: &str) -> RunningServer {
     start(ServerOptions::new(config(port, admins), data.to_path_buf()))
         .await
-        .expect("démarrage du serveur")
+        .expect("server start")
 }
 
 pub fn free_port() -> u16 {
@@ -64,10 +64,10 @@ pub async fn app(dir: &Path) -> AppHandle {
         appearance: disvoice_client_core::app::Appearance::Dark,
     })
     .await
-    .expect("lancement de l'application")
+    .expect("app launch")
 }
 
-/// Attend un écran vérifiant `done`.
+/// Waits for a screen satisfying `done`.
 pub async fn wait(
     views: &mut watch::Receiver<Arc<AppView>>,
     what: &str,
@@ -84,7 +84,7 @@ pub async fn wait(
     };
     match tokio::time::timeout(WAIT, waiting).await {
         Ok(view) => view,
-        Err(_) => panic!("attendu : {what} ; dernier écran : {:#?}", views.borrow()),
+        Err(_) => panic!("expected: {what}; last screen: {:#?}", views.borrow()),
     }
 }
 
@@ -95,9 +95,9 @@ pub fn shown_server(view: &AppView) -> Option<&ServerView> {
     }
 }
 
-/// Premier serveur de la liste connecté et synchronisé (son nom est
-/// connu), sans fenêtre ouverte. Le client s'ouvre sur l'accueil (F150) :
-/// l'état se lit sur la liste des serveurs, pas sur le serveur affiché.
+/// First server of the list, connected and synchronized (its name is
+/// known), with no window open. The client opens on the home (F150):
+/// the state is read on the server list, not on the displayed server.
 pub fn listed_and_connected(view: &AppView, name: &str) -> bool {
     view.modal.is_none()
         && view

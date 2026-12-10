@@ -1,7 +1,7 @@
-//! Lien d'invitation contre un vrai serveur (F105, F107) : le serveur
-//! est ajouté avec l'empreinte du lien épinglée, le même lien le rouvre,
-//! et une empreinte différente déclenche l'alerte sans jamais remplacer
-//! celle connue.
+//! Invitation link against a real server (F105, F107): the server
+//! is added with the link's fingerprint pinned, the same link reopens it,
+//! and a different fingerprint triggers the alert without ever replacing
+//! the known one.
 
 #![cfg(feature = "audio")]
 
@@ -11,15 +11,15 @@ use common::{app, free_port, server, shown_server, wait};
 use disvoice_client_core::app::{Field, Intent, ModalView};
 use disvoice_client_core::{KnownServers, ServerAddress, ServerList};
 
-/// Lien d'invitation du serveur de test, avec cette empreinte.
+/// Invitation link of the test server, with this fingerprint.
 fn invite(port: u16, fingerprint: &str) -> String {
     format!("disvoice://127.0.0.1:{port}?fp={fingerprint}")
 }
 
-/// F105, F107 : un lien cliqué préremplit l'ajout ; validé, le serveur est
-/// ajouté sans alerte et l'empreinte du lien est épinglée. Le même lien
-/// rouvre ensuite le serveur ; un lien avec une autre empreinte ouvre
-/// l'alerte et l'empreinte connue reste.
+/// F105, F107: a clicked link prefills the add form; validated, the server is
+/// added without alert and the link's fingerprint is pinned. The same link
+/// then reopens the server; a link with another fingerprint opens
+/// the alert and the known fingerprint stays.
 #[tokio::test]
 async fn an_invite_link_adds_the_server_pinned_and_never_replaces_the_pin() {
     let port = free_port();
@@ -33,12 +33,12 @@ async fn an_invite_link_adds_the_server_pinned_and_never_replaces_the_pin() {
     app.send(Intent::OpenInvite(invite(port, &fingerprint)));
     let view = wait(
         &mut views,
-        "ajout prérempli",
+        "prefilled add",
         |view| matches!(&view.modal, Some(ModalView::AddServer(form)) if form.invite.is_some()),
     )
     .await;
     let Some(ModalView::AddServer(form)) = &view.modal else {
-        unreachable!("formulaire vérifié par l'attente");
+        unreachable!("form checked by the wait");
     };
     assert_eq!(
         form.invite
@@ -49,7 +49,7 @@ async fn an_invite_link_adds_the_server_pinned_and_never_replaces_the_pin() {
     assert_eq!(form.host.text, "127.0.0.1");
     app.send(Intent::Edit(Field::Nickname, "alice".into()));
     app.send(Intent::ConfirmAddServer);
-    let view = wait(&mut views, "serveur ajouté", |view| {
+    let view = wait(&mut views, "server added", |view| {
         shown_server(view).is_some()
     })
     .await;
@@ -60,20 +60,20 @@ async fn an_invite_link_adds_the_server_pinned_and_never_replaces_the_pin() {
         Some(expected.as_str())
     );
 
-    // Même lien : le serveur est rouvert, rien d'autre.
+    // Same link: the server is reopened, nothing else.
     app.send(Intent::OpenInvite(expected.clone()));
     let other = "ab".repeat(32);
     app.send(Intent::OpenInvite(invite(port, &other)));
-    let view = wait(&mut views, "alerte du lien", |view| {
+    let view = wait(&mut views, "link alert", |view| {
         matches!(view.modal, Some(ModalView::InviteMismatch(_)))
     })
     .await;
     let Some(ModalView::InviteMismatch(alert)) = &view.modal else {
-        unreachable!("alerte vérifiée par l'attente");
+        unreachable!("alert checked by the wait");
     };
     assert_eq!((&alert.expected, &alert.presented), (&fingerprint, &other));
     app.send(Intent::Cancel);
-    wait(&mut views, "alerte fermée", |view| view.modal.is_none()).await;
+    wait(&mut views, "alert closed", |view| view.modal.is_none()).await;
 
     app.shutdown().await;
     let known = KnownServers::load(dir.path()).expect("serveurs connus");
@@ -85,8 +85,8 @@ async fn an_invite_link_adds_the_server_pinned_and_never_replaces_the_pin() {
     running.shutdown().await;
 }
 
-/// F107 : un lien dont l'empreinte n'est pas celle du serveur déclenche
-/// l'alerte d'empreinte ; refusé, rien n'est ajouté ni épinglé.
+/// F107: a link whose fingerprint is not the server's triggers
+/// the fingerprint alert; refused, nothing is added or pinned.
 #[tokio::test]
 async fn an_invite_link_with_the_wrong_fingerprint_raises_the_alert() {
     let port = free_port();
@@ -101,18 +101,18 @@ async fn an_invite_link_with_the_wrong_fingerprint_raises_the_alert() {
     app.send(Intent::OpenInvite(invite(port, &wrong)));
     app.send(Intent::Edit(Field::Nickname, "alice".into()));
     app.send(Intent::ConfirmAddServer);
-    let view = wait(&mut views, "alerte d'empreinte", |view| {
+    let view = wait(&mut views, "fingerprint alert", |view| {
         matches!(view.modal, Some(ModalView::Fingerprint(_)))
     })
     .await;
     let Some(ModalView::Fingerprint(alert)) = &view.modal else {
-        unreachable!("alerte vérifiée par l'attente");
+        unreachable!("alert checked by the wait");
     };
     assert_eq!((&alert.expected, &alert.presented), (&wrong, &real));
     app.send(Intent::RejectCertificate);
     let view = wait(
         &mut views,
-        "ajout refusé",
+        "add refused",
         |view| matches!(&view.modal, Some(ModalView::AddServer(form)) if form.error.is_some()),
     )
     .await;
@@ -124,7 +124,7 @@ async fn an_invite_link_with_the_wrong_fingerprint_raises_the_alert() {
     assert_eq!(known.pinned(&address), None);
     assert!(
         ServerList::load(dir.path())
-            .expect("liste des serveurs")
+            .expect("server list")
             .iter()
             .next()
             .is_none()

@@ -1,39 +1,39 @@
-//! Actions des emojis et des réactions (F203 à F210).
+//! Actions of emojis and reactions (F203 to F210).
 
 use disvoice_protocol::{Emoji, MessageId};
 
 use super::super::emoji::EmojiCategory;
 
-/// Action sur le sélecteur d'emojis ou sur les réactions d'un message du
-/// canal affiché.
+/// Action on the emoji picker or on the reactions of a message of the
+/// displayed channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReactIntent {
-    /// Bouton emoji de la zone d'écriture : ouvre le sélecteur, dont le
-    /// choix va dans le brouillon (F203).
+    /// Emoji button of the writing area: opens the picker, whose
+    /// choice goes into the draft (F203).
     OpenForDraft,
-    /// « Réagir » sur un message : ouvre le sélecteur, dont le choix
-    /// devient ma réaction (F206).
+    /// "React" on a message: opens the picker, whose choice
+    /// becomes my reaction (F206).
     OpenForMessage(MessageId),
-    /// Échap ou clic à côté : ferme le sélecteur (F203).
+    /// Escape or click beside: closes the picker (F203).
     ClosePicker,
-    /// Onglet d'une catégorie du sélecteur : la recherche est vidée.
+    /// Tab of a picker category: the search is cleared.
     ShowCategory(EmojiCategory),
-    /// Clic sur un emoji du sélecteur.
+    /// Click on a picker emoji.
     Pick(Emoji),
-    /// Entrée dans la recherche : le premier emoji trouvé.
+    /// Enter in the search: the first emoji found.
     PickFirst,
-    /// Clic sur une pastille : ajoute ma réaction ou la retire (F207).
+    /// Click on a pill: adds my reaction or removes it (F207).
     Toggle(MessageId, Emoji),
-    /// « Retirer » d'une pastille, pour un admin : l'emoji disparaît du
-    /// message pour tous (F210).
+    /// "Remove" on a pill, for an admin: the emoji disappears from the
+    /// message for everyone (F210).
     Clear(MessageId, Emoji),
-    /// Le curseur entre sur une pastille ou sur son infobulle, ou en sort :
-    /// l'infobulle « qui a réagi » est ouverte tant qu'il est sur l'une des
-    /// deux (F208), quel que soit l'ordre d'arrivée des deux annonces.
+    /// The cursor enters a pill or its tooltip, or leaves it:
+    /// the "who reacted" tooltip is open as long as it is on one of the
+    /// two (F208), whatever the arrival order of the two announcements.
     Pointer(MessageId, Emoji, HoverSpot, PointerMove),
 }
 
-/// Ce que survole le curseur.
+/// What the cursor hovers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HoverSpot {
     /// La pastille.
@@ -42,7 +42,7 @@ pub enum HoverSpot {
     Tip,
 }
 
-/// Le curseur entre ou sort.
+/// The cursor enters or leaves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PointerMove {
     /// Il entre.

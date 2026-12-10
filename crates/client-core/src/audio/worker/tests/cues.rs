@@ -1,9 +1,9 @@
-//! Sons d'interface (F58–F60) et test du micro (F127).
+//! Interface sounds (F58–F60) and microphone test (F127).
 
 use super::*;
 
-/// Lance un son puis fait tourner 300 ms, micro silencieux. Rend ce qui a
-/// été joué et le nombre de trames envoyées.
+/// Starts a sound then runs 300 ms, microphone silent. Returns what was
+/// played and the number of frames sent.
 fn cue_heard(rig: &mut Rig, kind: CueKind) -> (Vec<f32>, usize) {
     rig.sent();
     rig.played.clear();
@@ -14,9 +14,9 @@ fn cue_heard(rig: &mut Rig, kind: CueKind) -> (Vec<f32>, usize) {
     (std::mem::take(&mut rig.played), rig.sent().len())
 }
 
-/// F59 : le son est mixé localement et ne rejoint jamais la chaîne
-/// d'émission : ni niveau du micro, ni activation vocale, ni trame, avec
-/// ou sans annulation d'écho (dont il est la référence).
+/// F59: the sound is mixed locally and never joins the transmit
+/// chain: no microphone level, no voice activation, no frame, with
+/// or without echo cancellation (of which it is the reference).
 #[test]
 fn a_cue_is_played_locally_and_never_sent() {
     for echo_cancellation in [Toggle::Off, Toggle::On] {
@@ -35,7 +35,7 @@ fn a_cue_is_played_locally_and_never_sent() {
     }
 }
 
-/// F60 : case décochée ou casque coupé, aucun son ; le volume s'applique.
+/// F60: checkbox unchecked or headset muted, no sound; the volume applies.
 #[test]
 fn no_cue_when_cues_are_off_or_deafened() {
     let mut rig = rig(plain_settings(), SAMPLE_RATE, 1);
@@ -63,8 +63,8 @@ fn no_cue_when_cues_are_off_or_deafened() {
     );
 }
 
-/// F127 : le test du micro enregistre sans rien envoyer, puis rejoue
-/// l'enregistrement au haut-parleur ; son étape est publiée.
+/// F127: the microphone test records without sending anything, then replays
+/// the recording on the speaker; its step is published.
 #[test]
 fn the_mic_test_is_replayed_locally_and_never_sent() {
     let mut rig = rig(plain_settings(), SAMPLE_RATE, 1);
@@ -83,24 +83,21 @@ fn the_mic_test_is_replayed_locally_and_never_sent() {
     rig.speak(440.0, 0.0, 1_200);
     assert_eq!(*rig.mic_test.borrow(), MicTestPhase::Idle);
     assert!(rig.sent().is_empty());
-    // Une seconde de sinus rejouée, à son niveau.
+    // One second of sine replayed, at its level.
     let loud = rig
         .played
         .iter()
         .filter(|sample| sample.abs() > 0.2)
         .count();
-    assert!(
-        (20_000..=40_000).contains(&loud),
-        "{loud} échantillons forts"
-    );
+    assert!((20_000..=40_000).contains(&loud), "{loud} loud samples");
 
-    // Le test terminé, la voix repart.
+    // The test finished, the voice resumes.
     rig.speak(440.0, 0.3, 100);
     assert_eq!(rig.sent().len(), 5);
 }
 
-/// F127 : un test abandonné (réglages quittés) s'arrête sans relecture, et
-/// la voix repart.
+/// F127: an abandoned test (settings left) stops without playback, and
+/// the voice resumes.
 #[test]
 fn a_cancelled_mic_test_is_not_replayed() {
     let mut rig = rig(plain_settings(), SAMPLE_RATE, 1);

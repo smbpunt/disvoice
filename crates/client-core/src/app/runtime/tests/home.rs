@@ -1,6 +1,6 @@
-//! Accueil contre un vrai serveur (F151 à F153, F168 à F171) : mentions
-//! comptées à part, une mention reçue en direct apparaît avec son texte et
-//! disparaît quand le salon est lu, salons en direct, « Rejoindre ».
+//! Home against a real server (F151 to F153, F168 to F171): mentions
+//! counted apart, a mention received live appears with its text and
+//! disappears when the room is read, live rooms, "Join".
 
 use super::admin::redeem;
 use super::{Client, RunningServer, channel, server, shown};
@@ -27,7 +27,7 @@ fn calm(view: &AppView) -> Option<&CalmHomeView> {
     }
 }
 
-/// Un serveur, Alice et Bob dessus ; Bob regarde l'accueil.
+/// A server, Alice and Bob on it; Bob looks at the home.
 async fn alice_and_bob(data: &std::path::Path) -> (RunningServer, Client, Client) {
     let server = server(data).await;
     let mut alice = Client::launch().await;
@@ -38,7 +38,7 @@ async fn alice_and_bob(data: &std::path::Path) -> (RunningServer, Client, Client
     (server, alice, bob)
 }
 
-/// Bob voit l'accueil calme, tout lu.
+/// Bob sees the calm home, everything read.
 async fn all_read(bob: &mut Client, what: &str) {
     bob.wait(what, |view| {
         calm(view).is_some_and(|calm| calm.reading == "Tout est lu.")
@@ -46,19 +46,19 @@ async fn all_read(bob: &mut Client, what: &str) {
     .await;
 }
 
-/// Arrête les deux clients puis le serveur.
+/// Stops the two clients then the server.
 async fn stop(alice: Client, bob: Client, server: RunningServer) {
     alice.shutdown().await;
     bob.shutdown().await;
     server.shutdown().await;
 }
 
-/// Alice écrit `body` dans le canal qu'elle affiche.
+/// Alice writes `body` in the channel she displays.
 async fn post(alice: &mut Client, body: &str) {
     alice.send(Intent::Edit(Field::Composer, body.into()));
     alice.send(Intent::SendDraft);
     alice
-        .wait("message envoyé", |view| {
+        .wait("message sent", |view| {
             shown(view)
                 .and_then(|server| server.chat())
                 .is_some_and(|chat| {
@@ -69,23 +69,23 @@ async fn post(alice: &mut Client, body: &str) {
         .await;
 }
 
-/// F168, F170 : la mention arrive pendant que Bob regarde l'accueil, avec
-/// son texte ; le salon ouvert depuis l'entrée est lu, et l'accueil
-/// redevient calme.
+/// F168, F170: the mention arrives while Bob looks at the home, with
+/// its text; the room opened from the entry is read, and the home
+/// becomes calm again.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_live_mention_appears_then_goes_once_read() {
     let data = tempfile::tempdir().expect("dossier temporaire");
     let (server, mut alice, mut bob) = alice_and_bob(data.path()).await;
-    let token = server.admin_token().expect("jeton du premier démarrage");
-    // `@tous` est réservé aux admins (F114).
+    let token = server.admin_token().expect("first-start token");
+    // `@all` is reserved to admins (F114).
     redeem(&mut alice, &token.to_hex()).await;
-    all_read(&mut bob, "accueil calme, tout est lu").await;
+    all_read(&mut bob, "calm home, everything read").await;
 
     post(&mut alice, "@tous à table").await;
     post(&mut alice, "@bob tu viens ?").await;
     post(&mut alice, "sans mention").await;
     let view = bob
-        .wait("trois non-lus, mentions à part", |view| {
+        .wait("three unreads, mentions apart", |view| {
             busy(view).is_some_and(|busy| {
                 let values: Vec<u64> = busy.figures.iter().map(|figure| figure.value).collect();
                 values == [3, 1, 1, 1, 0]
@@ -99,7 +99,7 @@ async fn a_live_mention_appears_then_goes_once_read() {
     let entry = &page.mentions[0];
     assert_eq!(entry.place, "Chez nous · #accueil");
     assert_eq!(entry.count, "2");
-    let message = entry.message.as_ref().expect("mention reçue en direct");
+    let message = entry.message.as_ref().expect("mention received live");
     assert_eq!(
         (
             message.author.as_str(),
@@ -114,7 +114,7 @@ async fn a_live_mention_appears_then_goes_once_read() {
     );
 
     bob.send(Intent::OpenHomeChannel(entry.server, entry.channel));
-    bob.wait("salon ouvert et lu", |view| {
+    bob.wait("room open and read", |view| {
         channel(view, "accueil").is_some_and(|item| item.selected && item.unread.is_none())
     })
     .await;
@@ -124,9 +124,9 @@ async fn a_live_mention_appears_then_goes_once_read() {
     stop(alice, bob, server).await;
 }
 
-/// F169, F171 : Alice en vocal se voit sur la carte « En direct » de
-/// l'accueil calme, puis sur la carte du serveur ; « Rejoindre » y fait
-/// entrer Bob.
+/// F169, F171: Alice in voice sees herself on the "Live" card of the
+/// calm home, then on the server's card; "Join" there makes
+/// Bob enter.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn join_from_home_joins_the_room() {
     let data = tempfile::tempdir().expect("dossier temporaire");
@@ -134,8 +134,8 @@ async fn join_from_home_joins_the_room() {
     let view = alice.views.borrow().clone();
     let salon = channel(&view, "salon").expect("salon").id;
     alice.send(Intent::JoinVoice(salon));
-    // Alice écrit dans le chat du salon vocal, ouvert depuis la vue
-    // d'appel (F184).
+    // Alice writes in the voice room's chat, opened from the
+    // call view (F184).
     alice.send(Intent::SelectChannel(salon));
     bob.wait("Alice en direct", |view| {
         calm(view).is_some_and(|calm| {
@@ -150,7 +150,7 @@ async fn join_from_home_joins_the_room() {
 
     post(&mut alice, "@bob on t'attend").await;
     let view = bob
-        .wait("carte avec le vocal", |view| {
+        .wait("card with voice", |view| {
             busy(view).is_some_and(|busy| {
                 busy.cards.first().is_some_and(|card| {
                     card.voice
@@ -161,9 +161,9 @@ async fn join_from_home_joins_the_room() {
         })
         .await;
     let card = &busy(&view).expect("accueil ordinaire").cards[0];
-    let room = card.voice.as_ref().expect("salon occupé").channel;
+    let room = card.voice.as_ref().expect("busy room").channel;
     bob.send(Intent::JoinFromHome(card.server, room));
-    bob.wait("Bob en vocal dans le salon", |view| {
+    bob.wait("Bob in voice in the room", |view| {
         view.voice
             .as_ref()
             .is_some_and(|bar| bar.server == card.server)

@@ -1,6 +1,6 @@
-//! Vocal à l'écran : canal actif tous serveurs confondus (F07), état de la
-//! liaison, boutons micro et casque en icônes (F21, F139), participants et
-//! qui parle (F25), leur état micro/casque et la coupure par un admin
+//! Voice on screen: active channel all servers combined (F07), link
+//! state, microphone and headset buttons as icons (F21, F139), participants and
+//! who speaks (F25), their microphone/headset state and the cut by an admin
 //! (F109, F140).
 
 use disvoice_protocol::{ChannelId, SelfVoice, UserId};
@@ -18,7 +18,7 @@ use crate::i18n::{Lang, VoiceLabel, VoiceText};
 use crate::servers::{ConnectionStatus, VoiceStatus};
 use crate::state::ServerState;
 
-/// Canal vocal actif et état de sa liaison.
+/// Active voice channel and the state of its link.
 pub(super) fn bar(model: &AppModel, states: &dyn ServerStates) -> Option<VoiceBarView> {
     let (server, channel) = states.active_voice()?;
     let slot = model.slot(server)?;
@@ -65,8 +65,8 @@ fn link(status: Option<&VoiceStatus>, channel: ChannelId) -> VoiceLinkView {
     }
 }
 
-/// Boutons micro et casque (F21, F139) ; tant qu'un admin a coupé le
-/// micro dans le vocal actif, le bouton micro est inactif et le dit (F109).
+/// Microphone and headset buttons (F21, F139); as long as an admin has cut the
+/// microphone in the active voice, the microphone button is inactive and says so (F109).
 pub(super) fn controls(model: &AppModel, states: &dyn ServerStates) -> ControlsView {
     let mute = model.prefs.audio.mute;
     let server_muted = server_muted(states);
@@ -88,8 +88,8 @@ pub(super) fn controls(model: &AppModel, states: &dyn ServerStates) -> ControlsV
     }
 }
 
-/// Icônes de mes boutons micro et casque (F139) : le micro est barré dès
-/// qu'il est coupé, par moi, par le casque ou par un admin.
+/// Icons of my microphone and headset buttons (F139): the microphone is crossed out as soon
+/// as it is cut, by me, by the headset or by an admin.
 pub(super) fn control_icons(mute: MuteState, server_muted: bool) -> (VoiceIcon, VoiceIcon) {
     let mic = if mute.transmits() && !server_muted {
         VoiceIcon::Mic
@@ -104,11 +104,11 @@ pub(super) fn control_icons(mute: MuteState, server_muted: bool) -> (VoiceIcon, 
     (mic, deafen)
 }
 
-/// Icônes à droite du nom d'un participant (F140) : casque barré corail
-/// s'il a coupé son casque, sinon micro barré corail s'il a coupé son
-/// micro ; micro barré rouge s'il est coupé par un admin, qui remplace le
-/// micro corail et s'ajoute au casque corail. État inconnu : rien de
-/// choisi par lui.
+/// Icons to the right of a participant's name (F140): coral crossed-out headset
+/// if they cut their headset, otherwise coral crossed-out microphone if they cut their
+/// microphone; red crossed-out microphone if cut by an admin, which replaces the
+/// coral microphone and adds to the coral headset. Unknown state: nothing
+/// chosen by them.
 pub(super) fn participant_icons(
     self_voice: Option<SelfVoice>,
     server_muted: bool,
@@ -129,10 +129,10 @@ pub(super) fn participant_icons(
     own.into_iter().chain(admin).collect()
 }
 
-/// Participants d'un canal vocal (F12), qui parle (F25), leur état
-/// micro/casque (F140) et l'état sous leur nom dans la vue d'appel
-/// (F181). Le volume local (F24) n'est plus affiché à côté du nom (F141) :
-/// il se règle dans la fiche.
+/// Participants of a voice channel (F12), who speaks (F25), their state
+/// microphone/headset (F140) and the state under their name in the call view
+/// (F181). The local volume (F24) is no longer displayed next to the name (F141):
+/// it is set in the card.
 pub(super) fn participants(
     state: &ServerState,
     channel: ChannelId,
@@ -172,7 +172,7 @@ pub(super) fn participants(
         .collect()
 }
 
-/// Pseudo d'un utilisateur en ligne, sinon son identifiant.
+/// Nickname of an online user, otherwise their identifier.
 pub(crate) fn nickname(state: &ServerState, user: UserId) -> String {
     state
         .users()
@@ -198,8 +198,8 @@ mod tests {
         tone: IconTone::Danger,
     };
 
-    /// F140, R5 : aucune, micro corail, casque corail, micro rouge, casque
-    /// corail et micro rouge ; le micro rouge remplace le micro corail.
+    /// F140, R5: none, coral microphone, coral headset, red microphone, coral headset
+    /// and red microphone; the red microphone replaces the coral microphone.
     #[test]
     fn participant_icons_for_every_combination() {
         let cases = [
@@ -220,13 +220,13 @@ mod tests {
             assert_eq!(
                 participant_icons(self_voice, server_muted),
                 expected,
-                "{self_voice:?}, coupé par un admin : {server_muted}"
+                "{self_voice:?}, cut by an admin: {server_muted}"
             );
         }
     }
 
-    /// F139 : micro barré s'il est coupé par moi, par le casque ou par un
-    /// admin ; casque barré s'il est coupé.
+    /// F139: microphone crossed out if cut by me, by the headset or by an
+    /// admin; headset crossed out if cut.
     #[test]
     fn control_icons_for_every_combination() {
         use VoiceIcon::{HeadphoneOff, Headphones, Mic, MicOff};

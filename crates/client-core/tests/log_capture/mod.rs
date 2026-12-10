@@ -1,6 +1,6 @@
-//! Journal du processus de test : chaque événement et chaque span
-//! `tracing`, à tous les niveaux et champs compris, copiés dans un texte
-//! qu'un test relit (rien ne doit y fuir, F132).
+//! Test process log: every `tracing` event and span,
+//! at all levels and fields included, copied into a text
+//! that a test reads back (nothing must leak into it, F132).
 
 use std::fmt::{self, Write as _};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -10,7 +10,7 @@ use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};
 use tracing::{Event, Metadata, Subscriber};
 
-/// Texte du journal, partagé avec l'abonné installé pour tout le processus.
+/// Log text, shared with the subscriber installed for the whole process.
 type Journal = Arc<Mutex<String>>;
 
 struct Capture {
@@ -77,7 +77,7 @@ impl Subscriber for Capture {
     fn exit(&self, _: &Id) {}
 }
 
-/// Installe l'abonné pour tout le processus (une fois) et rend le journal.
+/// Installs the subscriber for the whole process (once) and returns the log.
 pub fn install() -> Journal {
     static JOURNAL: OnceLock<Journal> = OnceLock::new();
     Arc::clone(JOURNAL.get_or_init(|| {
@@ -86,12 +86,12 @@ pub fn install() -> Journal {
             journal: Arc::clone(&journal),
             next_span: AtomicU64::new(0),
         };
-        tracing::subscriber::set_global_default(capture).expect("abonné unique du processus");
+        tracing::subscriber::set_global_default(capture).expect("single subscriber of the process");
         journal
     }))
 }
 
-/// Texte du journal jusqu'ici.
+/// Log text so far.
 pub fn text(journal: &Journal) -> String {
     journal.lock().expect("journal lisible").clone()
 }

@@ -1,6 +1,6 @@
-//! Sons et bandeau de la modération dans le vocal, contre un vrai serveur
-//! (F134 à F136) : micro coupé et rétabli par un admin, partage arrêté par
-//! un admin ; la cible et le témoin entendent le son une fois.
+//! Sounds and banner of the moderation in voice, against a real server
+//! (F134 to F136): microphone cut and restored by an admin, share stopped by
+//! an admin; the target and the witness hear the sound once.
 
 use disvoice_protocol::ServerMute;
 
@@ -11,13 +11,13 @@ use super::share::{participant, share, sharing_client};
 use crate::app::intent::{Intent, Moderation, ShareIntent};
 use crate::audio::CueKind;
 
-/// Micro coupé puis rétabli par un admin : la cible lit le bandeau, la
-/// cible et le témoin entendent le son, une seule fois.
+/// Microphone cut then restored by an admin: the target reads the banner, the
+/// target and the witness hear the sound, once only.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn admin_mute_is_heard_and_shown() {
     let data = tempfile::tempdir().expect("dossier temporaire");
     let server = server(data.path()).await;
-    let token = server.admin_token().expect("jeton du premier démarrage");
+    let token = server.admin_token().expect("first-start token");
     let (mut alice, mut bob, mut carol) = (
         Client::launch().await,
         Client::launch().await,
@@ -58,14 +58,14 @@ async fn admin_mute_is_heard_and_shown() {
     server.shutdown().await;
 }
 
-/// Partage démarré puis arrêté par un admin : le témoin entend
-/// « Partage démarré » ; la cible lit le bandeau ; tous deux entendent
-/// « Partage arrêté par un admin », une seule fois.
+/// Share started then stopped by an admin: the witness hears
+/// "Share started"; the target reads the banner; both hear
+/// "Share stopped by an admin", once only.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn share_stopped_by_an_admin_is_heard_and_shown() {
     let data = tempfile::tempdir().expect("dossier temporaire");
     let server = server(data.path()).await;
-    let token = server.admin_token().expect("jeton du premier démarrage");
+    let token = server.admin_token().expect("first-start token");
     let (mut alice, _alice_system) = sharing_client(1).await;
     let mut bob = Client::launch().await;
     let mut carole = Client::launch().await;

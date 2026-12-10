@@ -1,5 +1,5 @@
-//! Accès du modèle d'application à l'état de chaque serveur, tenu par le
-//! gestionnaire de serveurs (ou par une table en test).
+//! Access of the application model to the state of each server, held by the
+//! server manager (or by a table in tests).
 
 use disvoice_protocol::ChannelId;
 
@@ -8,13 +8,13 @@ use crate::fingerprint::Fingerprint;
 use crate::servers::{ServerId, ServerManager};
 use crate::state::ServerState;
 
-/// États des serveurs connectés.
+/// States of the connected servers.
 pub(crate) trait ServerStates {
-    /// État d'un serveur, une fois synchronisé.
+    /// State of a server, once synchronized.
     fn state(&self, server: ServerId) -> Option<&ServerState>;
     /// Canal vocal actif, tous serveurs confondus (F07).
     fn active_voice(&self) -> Option<(ServerId, ChannelId)>;
-    /// Empreinte enregistrée pour cette adresse (F104, F107).
+    /// Fingerprint recorded for this address (F104, F107).
     fn pinned(&self, address: &ServerAddress) -> Option<Fingerprint>;
 }
 

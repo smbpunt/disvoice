@@ -1,29 +1,29 @@
-//! « Code » sur une sélection de plusieurs lignes : bloc de code (F191,
-//! F195), ajouté autour des lignes ou enlevé.
+//! "Code" on a multi-line selection: code block (F191,
+//! F195), added around the lines or removed.
 
 use std::ops::Range;
 
 use super::{Edits, Lean, line_end, line_start};
 
-/// Clôture d'un bloc de code.
+/// Fence of a code block.
 const FENCE: &str = "```";
 
-/// Ligne qui ouvre un bloc : ` ``` ` suivi d'au plus un mot (F192).
+/// Line that opens a block: ` ``` ` followed by at most one word (F192).
 fn opens_block(line: &str) -> bool {
     line.strip_prefix(FENCE)
         .is_some_and(|word| !word.contains(char::is_whitespace) && !word.contains('`'))
 }
 
-/// « Code » sur plusieurs lignes : bloc autour des lignes `block`, ou bloc
-/// enlevé si ses clôtures sont juste dedans ou juste autour.
+/// "Code" on several lines: block around the lines `block`, or block
+/// removed if its fences are just inside or just around.
 pub(super) fn code_block(text: &str, block: Range<usize>) -> (Edits, Range<usize>) {
     if let Some(edits) = block_inside(text, &block).or_else(|| block_around(text, &block)) {
         let selection = edits.map(block.start, Lean::After)..edits.map(block.end, Lean::Before);
         return (edits, selection);
     }
-    // Les blancs qui précèdent la première ligne et suivent la dernière
-    // restent dans le bloc (indentation du code) ; un autre texte sur ces
-    // lignes reste hors du bloc, qui commence sur sa propre ligne.
+    // The blanks that precede the first line and follow the last
+    // stay in the block (code indentation); other text on these
+    // lines stays outside the block, which starts on its own line.
     let first = line_start(text, block.start);
     let last = line_end(text, block.end);
     let (open_at, open) = if text[first..block.start].trim().is_empty() {
@@ -43,7 +43,7 @@ pub(super) fn code_block(text: &str, block: Range<usize>) -> (Edits, Range<usize
     (edits, selection)
 }
 
-/// Clôtures sur la première et la dernière ligne de la sélection.
+/// Fences on the first and the last line of the selection.
 fn block_inside(text: &str, block: &Range<usize>) -> Option<Edits> {
     let part = &text[block.clone()];
     let first = &part[..part.find('\n')?];
@@ -62,7 +62,7 @@ fn block_inside(text: &str, block: &Range<usize>) -> Option<Edits> {
     Some(edits)
 }
 
-/// Clôtures sur la ligne d'avant et la ligne d'après.
+/// Fences on the line before and the line after.
 fn block_around(text: &str, block: &Range<usize>) -> Option<Edits> {
     let first = line_start(text, block.start);
     let last = line_end(text, block.end);

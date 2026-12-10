@@ -1,6 +1,6 @@
-//! Menu d'administration (F13, F26, F40–F41, F57, F73, F119) : visible des seuls admins
-//! (décidé ici à partir du rôle), il traduit les formulaires en requêtes.
-//! Le serveur reste seul juge : ses refus s'affichent dans le menu.
+//! Administration menu (F13, F26, F40–F41, F57, F73, F119): visible to admins only
+//! (decided here from the role), it translates the forms into requests.
+//! The server remains the only judge: its refusals are displayed in the menu.
 
 use disvoice_protocol::{
     CategoryName, ChannelId, ChannelName, ChannelType, ClientMessage, Role, ServerName,
@@ -21,7 +21,7 @@ use crate::i18n::{AdminAction, AdminLabel, AdminText, ConnectionText, Translated
 use crate::servers::RequestError;
 use crate::state::ServerState;
 
-/// Requête d'administration et son nom, pour expliquer un refus.
+/// Administration request and its name, to explain a refusal.
 type Request = (ClientMessage, AdminAction);
 
 impl AppModel {
@@ -55,7 +55,7 @@ impl AppModel {
             .collect()
     }
 
-    /// Ouvre le menu du serveur affiché, pour un admin seulement (F40).
+    /// Opens the menu of the displayed server, for an admin only (F40).
     fn open_admin(&mut self, states: &dyn ServerStates) {
         let Some(server) = self.selected() else {
             return;
@@ -69,7 +69,7 @@ impl AppModel {
         }
     }
 
-    /// Refus du serveur (`forbidden`, `invalid_state`, `not_found`…).
+    /// Server refusal (`forbidden`, `invalid_state`, `not_found`...).
     pub(super) fn admin_failed(&mut self, action: AdminAction, error: &RequestError) {
         let zone = self.zone;
         let text = Translated::new(|lang| {
@@ -83,14 +83,14 @@ impl AppModel {
     }
 }
 
-/// Le menu ouvert et de quoi réécrire ses champs.
+/// The open menu and what is needed to rewrite its fields.
 struct Form<'a> {
     panel: &'a mut AdminPanel,
     revisions: &'a mut Revisions,
 }
 
 impl Form<'_> {
-    /// Saisie refusée : la règle à suivre, affichée dans le menu.
+    /// Input refused: the rule to follow, displayed in the menu.
     fn refuse(&mut self, rule: AdminLabel) {
         self.panel.error = Some(Translated::new(|lang| rule.text(lang).to_owned()));
     }
@@ -163,7 +163,7 @@ fn apply(form: Form<'_>, action: AdminIntent, state: &ServerState) -> Option<Req
     }
 }
 
-/// Actions qui préparent le formulaire sans rien envoyer.
+/// Actions that prepare the form without sending anything.
 fn prepare(
     panel: &mut AdminPanel,
     action: AdminIntent,
@@ -265,7 +265,7 @@ fn rename(mut form: Form<'_>) -> Option<Request> {
     Some((message, AdminAction::Rename))
 }
 
-/// Nom actuel d'une catégorie ou d'un canal ; `None` s'il n'existe plus.
+/// Current name of a category or a channel; `None` if it no longer exists.
 fn name_of(state: &ServerState, target: AdminTarget) -> Option<String> {
     match target {
         AdminTarget::Category(id) => state
@@ -281,8 +281,8 @@ fn name_of(state: &ServerState, target: AdminTarget) -> Option<String> {
     }
 }
 
-/// Monte ou descend parmi les voisins : les catégories entre elles, un
-/// canal parmi ceux de sa catégorie.
+/// Moves up or down among the neighbours: categories among themselves, a
+/// channel among those of its category.
 fn move_target(state: &ServerState, target: AdminTarget, step: Step) -> Option<Request> {
     match target {
         AdminTarget::Category(category_id) => {
@@ -315,7 +315,7 @@ fn move_target(state: &ServerState, target: AdminTarget, step: Step) -> Option<R
     }
 }
 
-/// Range un canal à la fin de la catégorie suivante.
+/// Moves a channel to the end of the next category.
 fn move_to_next_category(state: &ServerState, channel_id: ChannelId) -> Option<Request> {
     let channel = state.channels().iter().find(|c| c.id == channel_id)?;
     let category_id = next_category(channel.category_id, state.categories());

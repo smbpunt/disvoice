@@ -1,16 +1,16 @@
-//! Code d'un source Rust, sans commentaires ni contenu de chaînes ou de
-//! caractères : juste assez pour y chercher des appels. Les fins de ligne
-//! restent à leur place, pour garder les numéros de ligne ; l'élément que
-//! porte `#[cfg(test)]` (et tout le fichier après `#![cfg(test)]`) est
-//! effacé, le code qui le suit est lu.
+//! Code of a Rust source, without comments or the content of strings or
+//! characters: just enough to look for calls in it. Line ends
+//! stay in place, to keep line numbers; the item carried
+//! by `#[cfg(test)]` (and the whole file after `#![cfg(test)]`) is
+//! erased, the code that follows it is read.
 //!
-//! Le lexeur de F187 n'est pas repris : ses jetons ne gardent ni les
-//! nombres ni la position des identifiants, dont cette règle a besoin.
+//! The F187 lexer is not reused: its tokens keep neither
+//! numbers nor the position of identifiers, which this rule needs.
 
 mod test_items;
 
-/// Code de `source`, commentaires et code de test effacés, contenu des
-/// chaînes et des caractères remplacé par des blancs (guillemets gardés).
+/// Code of `source`, comments and test code erased, content of
+/// strings and characters replaced by blanks (quotes kept).
 pub fn code(source: &str) -> String {
     let mut out = String::with_capacity(source.len());
     let chars: Vec<char> = source.chars().collect();
@@ -38,7 +38,7 @@ fn skip_line_comment(chars: &[char], mut at: usize) -> usize {
     at
 }
 
-/// Commentaire de bloc, imbriqué ; ses fins de ligne sont gardées.
+/// Block comment, nested; its line ends are kept.
 fn skip_block_comment(chars: &[char], mut at: usize, out: &mut String) -> usize {
     let mut depth = 0;
     while at < chars.len() {
@@ -65,7 +65,7 @@ fn skip_block_comment(chars: &[char], mut at: usize, out: &mut String) -> usize 
     at
 }
 
-/// `r"…"` ou `r#"…"#`, et non un identifiant qui finit par `r`.
+/// `r"…"` or `r#"…"#`, and not an identifier ending in `r`.
 fn is_raw(chars: &[char], at: usize) -> bool {
     let before = at.checked_sub(1).map(|i| chars[i]);
     let starts = !before.is_some_and(|c| c.is_alphanumeric() || c == '_');
@@ -86,9 +86,9 @@ fn raw_string(chars: &[char], at: usize, out: &mut String) -> usize {
     string(chars, next + 1, hashes, out)
 }
 
-/// Contenu d'une chaîne qui commence à `at` (après son guillemet) ; une
-/// chaîne brute (`hashes` > 0 ou `r"…"`) ne connaît pas l'échappement,
-/// mais ses `\` n'y changent rien ici que dans le cas `\"`, rare en brut.
+/// Content of a string that starts at `at` (after its quote); a
+/// raw string (`hashes` > 0 or `r"…"`) knows no escaping,
+/// but its `\` change nothing here except in the `\"` case, rare in raw.
 fn string(chars: &[char], mut at: usize, hashes: usize, out: &mut String) -> usize {
     out.push('"');
     while at < chars.len() {
@@ -111,7 +111,7 @@ fn string(chars: &[char], mut at: usize, hashes: usize, out: &mut String) -> usi
     at
 }
 
-/// Caractère (`'a'`, `'\''`, `'\u{e9}'`) ou durée de vie (`'a`).
+/// Character (`'a'`, `'\''`, `'\u{e9}'`) or lifetime (`'a`).
 fn quote(chars: &[char], at: usize, out: &mut String) -> usize {
     let close = match chars.get(at + 1) {
         Some('\\') => (at + 3..chars.len()).find(|&i| chars[i] == '\''),

@@ -1,5 +1,5 @@
-//! F179 : le rangement de « Vos serveurs » est écrit dans `library.json`,
-//! à côté de `servers.json`, puis relu à la relance.
+//! F179: the arrangement of "Your servers" is written in `library.json`,
+//! next to `servers.json`, then read back on restart.
 
 use std::time::Duration;
 
@@ -13,8 +13,8 @@ use crate::app::library::{LIBRARY_FILE, Library, SortMode};
 use crate::app::view::{AppView, LibraryView, MainView};
 use crate::server_list::{SavedServer, ServerList};
 
-/// Deux serveurs dans la liste, qui ne répondent pas : ils restent
-/// affichés, non connectés.
+/// Two servers in the list, which do not answer: they stay
+/// displayed, not connected.
 fn two_servers(dir: &std::path::Path) {
     let mut list = ServerList::default();
     for address in ["127.0.0.1:9", "127.0.0.1:19"] {
@@ -23,7 +23,7 @@ fn two_servers(dir: &std::path::Path) {
             nickname: Nickname::new("alice").expect("pseudo"),
         });
     }
-    list.save(dir).expect("liste enregistrée");
+    list.save(dir).expect("list saved");
 }
 
 fn library(view: &AppView) -> Option<LibraryView> {
@@ -33,7 +33,7 @@ fn library(view: &AppView) -> Option<LibraryView> {
     }
 }
 
-/// Ouvre « Vos serveurs » et attend que ses deux cartes soient là.
+/// Opens "Your servers" and waits for its two cards to be there.
 async fn open_library(app: &AppHandle) -> LibraryView {
     assert!(app.send(Intent::OpenServers));
     let mut views = app.views();
@@ -41,7 +41,7 @@ async fn open_library(app: &AppHandle) -> LibraryView {
         .wait_for(|view| library(view).is_some_and(|library| library.unfiled.len() == 2))
         .await
         .map(|view| library(&view))
-        .expect("moteur arrêté")
+        .expect("engine stopped")
         .expect("« Vos serveurs »")
 }
 
@@ -64,10 +64,7 @@ async fn the_library_survives_a_restart() {
         .ok()
         .is_none_or(|saved| saved.sort() != SortMode::Name)
     {
-        assert!(
-            tokio::time::Instant::now() < deadline,
-            "rangement enregistré"
-        );
+        assert!(tokio::time::Instant::now() < deadline, "arrangement saved");
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     app.shutdown().await;
@@ -84,15 +81,15 @@ async fn the_library_survives_a_restart() {
     app.shutdown().await;
 }
 
-/// Un `library.json` qu'on ne peut pas écrire (ici, un dossier à sa
-/// place) : un bandeau le dit, le rangement reste appliqué à l'écran.
+/// A `library.json` that cannot be written (here, a folder in its
+/// place): a banner says so, the arrangement stays applied on screen.
 #[tokio::test]
 async fn a_failed_save_shows_a_notice() {
     let dir = tempfile::tempdir().expect("dossier temporaire");
     two_servers(dir.path());
     let blocker = dir.path().join(LIBRARY_FILE);
-    std::fs::create_dir(&blocker).expect("dossier à la place du fichier");
-    std::fs::write(blocker.join("occupé"), "").expect("dossier non vide");
+    std::fs::create_dir(&blocker).expect("folder in place of the file");
+    std::fs::write(blocker.join("occupé"), "").expect("non-empty folder");
     let app = launch(dir.path(), "fr-FR").await;
     let shown = open_library(&app).await;
     let first = shown.unfiled[0].server;
@@ -102,7 +99,7 @@ async fn a_failed_save_shows_a_notice() {
         .wait_for(|view| view.notice.is_some())
         .await
         .map(|view| (*view).clone())
-        .expect("moteur arrêté");
+        .expect("engine stopped");
     let notice = view.notice.as_deref().unwrap_or_default();
     assert!(
         notice.starts_with("Rangement des serveurs non enregistré"),

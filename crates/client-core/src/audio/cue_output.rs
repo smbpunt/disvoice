@@ -1,6 +1,6 @@
-//! Son d'interface joué hors du vocal (F115) : quand la chaîne audio ne
-//! tourne pas, le son de mention ouvre la seule sortie choisie, le temps
-//! de le jouer, puis la referme. Aucun micro n'est ouvert.
+//! Interface sound played outside voice (F115): when the audio chain is not
+//! running, the mention sound opens the single chosen output, for the time
+//! needed to play it, then closes it again. No microphone is opened.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -12,12 +12,12 @@ use super::resample::Resampler;
 use super::settings::{CueVolume, DeviceChoice};
 use super::{AudioError, SAMPLE_RATE};
 
-/// Marge après la fin du son avant de refermer la sortie : le rappel du
-/// haut-parleur a le temps de vider son tampon.
+/// Margin after the end of the sound before closing the output: the speaker
+/// callback has time to drain its buffer.
 const TAIL: Duration = Duration::from_millis(150);
 
-/// Ouvre la sortie `output` et y dépose le son `kind` à `volume`. La
-/// sortie reste ouverte tant que le lien rendu vit.
+/// Opens the `output` output and drops the `kind` sound at `volume` into it. The
+/// output stays open as long as the returned link lives.
 pub(crate) fn queue_alone(
     devices: &Devices,
     output: &DeviceChoice,
@@ -33,8 +33,8 @@ pub(crate) fn queue_alone(
     let mut samples = Vec::with_capacity(scaled.len());
     Resampler::new(SAMPLE_RATE, link.sample_rate).process(&scaled, &mut samples);
     for sample in samples {
-        // Son mono, le même sur les deux voies. Tampon de 200 ms pour un
-        // son de 155 ms : il n'est jamais plein.
+        // Mono sound, the same on both channels. 200 ms buffer for a
+        // 155 ms sound: it is never full.
         if link.producer.push([sample, sample]).is_err() {
             break;
         }
@@ -42,19 +42,19 @@ pub(crate) fn queue_alone(
     Ok(link)
 }
 
-/// Sons d'interface hors du vocal, un seul à la fois : un son demandé
-/// pendant qu'un autre joue est abandonné, pour que plusieurs mentions
-/// d'affilée ne rouvrent pas la sortie chacune.
+/// Interface sounds outside voice, one at a time: a sound requested
+/// while another plays is dropped, so that several mentions
+/// in a row do not each reopen the output.
 #[derive(Debug, Default)]
 pub(crate) struct LoneCue {
-    /// Un son joue : la sortie est ouverte pour lui.
+    /// A sound plays: the output is open for it.
     playing: Arc<AtomicBool>,
 }
 
 impl LoneCue {
-    /// Joue le son en entier hors des tâches asynchrones, puis referme la
-    /// sortie ; `false` si un autre joue déjà (rien n'est ouvert). Un
-    /// échec (sortie absente) est sans conséquence.
+    /// Plays the whole sound outside async tasks, then closes the
+    /// output; `false` if another is already playing (nothing is opened). A
+    /// failure (absent output) has no consequence.
     pub(crate) fn play(
         &self,
         devices: Arc<Devices>,
@@ -73,17 +73,17 @@ impl LoneCue {
                     std::thread::sleep(CUE_LENGTH + TAIL);
                     drop(link);
                 }
-                Err(error) => tracing::debug!("son d'interface hors du vocal : {error}"),
+                Err(error) => tracing::debug!("interface sound outside voice: {error}"),
             }
         });
         true
     }
 }
 
-/// Durée d'un son d'interface.
+/// Duration of an interface sound.
 const CUE_LENGTH: Duration = Duration::from_millis(CUE_SAMPLES as u64 * 1000 / SAMPLE_RATE as u64);
 
-/// Place prise par le son en cours, rendue à sa fin, échec compris.
+/// Space taken by the current sound, returned at its end, failure included.
 struct Playing(Arc<AtomicBool>);
 
 impl Drop for Playing {
@@ -97,8 +97,8 @@ mod tests {
     use super::*;
     use crate::audio::fake_device::{FakeDevices, FakeStream};
 
-    /// F115 : hors du vocal, le son de mention sort seul, à son volume, sur
-    /// la sortie choisie, sans ouvrir de micro.
+    /// F115: outside voice, the mention sound plays alone, at its volume, on
+    /// the chosen output, without opening a microphone.
     #[test]
     fn the_mention_cue_is_played_on_the_output_alone() {
         let (fake, streams) = FakeDevices::new(&["casque"], 48_000, 2);
@@ -125,14 +125,14 @@ mod tests {
             assert!((frame[0] - sample * 0.5).abs() < 1e-6);
             assert_eq!(frame[0], frame[1]);
         }
-        assert!(streams.try_recv().is_err(), "aucun autre flux ouvert");
+        assert!(streams.try_recv().is_err(), "no other stream open");
         drop(link);
         let missing = DeviceChoice::Device("fake:absent".into());
         assert!(queue_alone(&devices, &missing, volume, CueKind::Mention).is_err());
     }
 
-    /// F115 : des mentions arrivées pendant qu'un son joue n'ouvrent rien ;
-    /// une fois le son fini, la suivante rejoue.
+    /// F115: mentions arriving while a sound plays open nothing;
+    /// once the sound is over, the next one replays.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn one_cue_at_a_time_out_of_voice() {
         let (fake, streams) = FakeDevices::new(&["casque"], 48_000, 2);
@@ -155,10 +155,10 @@ mod tests {
         assert!(!play());
         let wait = CUE_LENGTH + TAIL;
         assert!(streams.recv_timeout(wait).is_ok(), "sortie ouverte");
-        assert!(streams.try_recv().is_err(), "une seule sortie");
+        assert!(streams.try_recv().is_err(), "a single output");
         let deadline = std::time::Instant::now() + wait * 4;
         while !play() {
-            assert!(std::time::Instant::now() < deadline, "son jamais fini");
+            assert!(std::time::Instant::now() < deadline, "sound never finished");
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
         assert!(streams.recv_timeout(wait).is_ok(), "sortie rouverte");

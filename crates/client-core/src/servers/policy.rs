@@ -1,6 +1,6 @@
-//! Faut-il se reconnecter (F08) ? Décision pure, d'après la cause de la
-//! coupure : le serveur s'est arrêté ou le réseau a lâché, on réessaie ;
-//! on a été expulsé, banni, remplacé ou refusé, on s'arrête.
+//! Should we reconnect (F08)? Pure decision, from the cause of the
+//! cut: the server stopped or the network dropped, we retry;
+//! we were kicked, banned, replaced or refused, we stop.
 
 use std::time::Duration;
 
@@ -9,31 +9,31 @@ use disvoice_protocol::{BanExpiry, DisconnectReason, ErrorCode};
 use crate::connection::ConnectError;
 use crate::fingerprint::Fingerprint;
 
-/// État de la connexion à un serveur.
+/// State of the connection to a server.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConnectionStatus {
-    /// Première tentative en cours.
+    /// First attempt in progress.
     Connecting,
-    /// Connecté et authentifié ; l'état est synchronisé.
+    /// Connected and authenticated; the state is synchronised.
     Connected,
-    /// Coupé : l'essai numéro `attempt` part dans `retry_in`.
+    /// Cut: try number `attempt` goes in `retry_in`.
     Reconnecting {
-        /// Numéro de l'essai, à partir de 1.
+        /// Number of the try, starting at 1.
         attempt: u32,
         /// Attente avant cet essai.
         retry_in: Duration,
-        /// Cause de l'échec précédent.
+        /// Cause of the previous failure.
         cause: RetryCause,
     },
-    /// Arrêté pour de bon : aucune nouvelle tentative.
+    /// Stopped for good: no new attempt.
     Stopped(StopReason),
 }
 
 #[cfg(feature = "share")]
 impl ConnectionStatus {
-    /// Aucune session ouverte : les requêtes parties n'auront pas de
-    /// réponse. `Connected` arrive après la synchronisation (`Welcome`) :
-    /// les requêtes faites à la synchronisation sont alors en route.
+    /// No open session: the requests sent will get no
+    /// response. `Connected` arrives after synchronisation (`Welcome`):
+    /// requests made at synchronisation are then on their way.
     pub(crate) fn without_session(&self) -> bool {
         match self {
             Self::Connecting | Self::Reconnecting { .. } | Self::Stopped(_) => true,
@@ -42,90 +42,90 @@ impl ConnectionStatus {
     }
 }
 
-/// Pourquoi la connexion est à refaire : de quoi l'expliquer à l'utilisateur.
+/// Why the connection must be redone: enough to explain it to the user.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RetryCause {
-    /// Réseau coupé, serveur injoignable ou muet.
+    /// Network cut, server unreachable or silent.
     Lost,
-    /// Le serveur s'est arrêté.
+    /// The server stopped.
     ServerShutdown,
-    /// Le serveur a atteint son nombre maximum d'utilisateurs.
+    /// The server reached its maximum number of users.
     ServerFull,
-    /// Le serveur n'a pas pu répondre (erreur interne, délai dépassé).
+    /// The server could not answer (internal error, timeout).
     ServerBusy,
-    /// Trop d'échecs depuis cette adresse IP : le serveur fait patienter.
+    /// Too many failures from this IP address: the server makes it wait.
     RateLimited,
 }
 
-/// Pourquoi la connexion à un serveur est arrêtée.
+/// Why the connection to a server is stopped.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StopReason {
-    /// Serveur retiré, ou gestionnaire fermé.
+    /// Server removed, or manager closed.
     Removed,
-    /// Expulsé par un admin.
+    /// Kicked by an admin.
     Kicked,
     /// Banni (F41).
     Banned(BanExpiry),
-    /// Une autre connexion de la même identité a pris la place.
+    /// Another connection of the same identity took the place.
     SessionReplaced,
-    /// Le serveur refuse l'authentification (mot de passe, pseudo…).
+    /// The server refuses authentication (password, nickname...).
     Refused(ErrorCode),
-    /// Le certificat a changé depuis la première connexion.
+    /// The certificate changed since the first connection.
     CertificateChanged {
-        /// Empreinte épinglée.
+        /// Pinned fingerprint.
         expected: Fingerprint,
-        /// Empreinte présentée.
+        /// Presented fingerprint.
         presented: Fingerprint,
     },
-    /// Le serveur parle une autre version du protocole.
+    /// The server speaks another protocol version.
     UnsupportedVersion {
-        /// Version du serveur.
+        /// Server version.
         server: u32,
     },
-    /// Adresse inutilisable ou serveur sans certificat.
+    /// Unusable address or server without a certificate.
     Unusable(UnusableAddress),
 }
 
-/// Pourquoi l'adresse d'un serveur est inutilisable ; le message, en
-/// français, est celui des journaux et de l'interface en français.
+/// Why a server's address is unusable; the message, in
+/// French, is the one of the logs and of the French interface.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum UnusableAddress {
-    /// Nom d'hôte inutilisable pour TLS.
+    /// Host name unusable for TLS.
     #[error("nom d'hôte invalide : {0}")]
     InvalidHost(String),
-    /// Le serveur n'a présenté aucun certificat.
+    /// The server presented no certificate.
     #[error("le serveur n'a présenté aucun certificat")]
     MissingCertificate,
 }
 
-/// Cause d'une coupure ou d'un échec de connexion.
+/// Cause of a cut or of a connection failure.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Interruption {
-    /// Le serveur a fermé la session en annonçant pourquoi.
+    /// The server closed the session, announcing why.
     Disconnected(DisconnectReason),
-    /// Le serveur a refusé l'authentification.
+    /// The server refused authentication.
     Refused(ErrorCode),
-    /// Échec qui ne se réglera pas en réessayant.
+    /// Failure that will not be fixed by retrying.
     Fatal(StopReason),
-    /// Réseau coupé, serveur injoignable ou muet.
+    /// Network cut, server unreachable or silent.
     Lost,
 }
 
-/// Que faire après une coupure.
+/// What to do after a cut.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Decision {
-    /// Réessayer, pas avant `at_least`.
+    /// Retry, not before `at_least`.
     Retry {
-        /// Attente minimale imposée par le serveur.
+        /// Minimum wait imposed by the server.
         at_least: Duration,
-        /// Cause à annoncer pendant l'attente.
+        /// Cause to announce during the wait.
         cause: RetryCause,
     },
-    /// Ne plus réessayer.
+    /// Stop retrying.
     Stop(StopReason),
 }
 
-/// Réessayer sans attente imposée.
+/// Retry without imposed wait.
 const fn retry(cause: RetryCause) -> Decision {
     Decision::Retry {
         at_least: Duration::ZERO,
@@ -162,7 +162,7 @@ impl From<&ConnectError> for Interruption {
     }
 }
 
-/// Décide de la suite après une coupure.
+/// Decides what follows after a cut.
 pub(crate) fn decide(interruption: &Interruption) -> Decision {
     match interruption {
         Interruption::Lost => retry(RetryCause::Lost),
@@ -183,7 +183,7 @@ fn after_disconnect(reason: &DisconnectReason) -> Decision {
 
 fn after_refusal(code: &ErrorCode) -> Decision {
     match code {
-        // Passagers : le serveur est plein, occupé ou trop sollicité.
+        // Transient: the server is full, busy or overloaded.
         ErrorCode::ServerFull => retry(RetryCause::ServerFull),
         ErrorCode::HandshakeTimeout | ErrorCode::Internal => retry(RetryCause::ServerBusy),
         ErrorCode::TooManyAttempts { retry_after_secs } => Decision::Retry {
@@ -196,7 +196,7 @@ fn after_refusal(code: &ErrorCode) -> Decision {
                 server: *server_version,
             })
         }
-        // Définitifs : réessayer redonnerait le même refus.
+        // Final: retrying would give the same refusal again.
         ErrorCode::WrongPassword
         | ErrorCode::PasswordRequired
         | ErrorCode::NicknameTaken

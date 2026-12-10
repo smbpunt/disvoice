@@ -1,4 +1,4 @@
-//! État des réactions sous les événements, dans tous les ordres (F206,
+//! Reactions state under events, in every order (F206,
 //! F207, F209, F210).
 
 use disvoice_protocol::{
@@ -73,8 +73,8 @@ fn reaction(message: u64, text: &str, count: u32, own: OwnReaction) -> MessageRe
     }
 }
 
-/// Page d'historique demandée puis reçue : `ids` du plus récent au plus
-/// ancien, avec ces réactions.
+/// History page requested then received: `ids` from newest to
+/// oldest, with these reactions.
 fn page(
     state: &mut ServerState,
     anchor: HistoryAnchor,
@@ -91,7 +91,7 @@ fn page(
     });
 }
 
-/// Fil chargé de trois messages, 10, 11 et 12, et ces réactions.
+/// Thread loaded with three messages, 10, 11 and 12, and these reactions.
 fn loaded(reactions: Vec<MessageReaction>) -> ServerState {
     let mut state = state();
     page(&mut state, HistoryAnchor::Latest, &[12, 11, 10], reactions);
@@ -115,7 +115,7 @@ fn changed(
     }
 }
 
-/// Pastilles d'un message : emoji, nombre, la mienne.
+/// Badges of a message: emoji, count, mine.
 fn chips(state: &ServerState, message: u64) -> Vec<(&'static str, u32, bool)> {
     state
         .reactions(id(1), id(message))
@@ -127,8 +127,8 @@ fn chips(state: &ServerState, message: u64) -> Vec<(&'static str, u32, bool)> {
 use OwnReaction::{None as Not, Reacted};
 use ReactionChange::{Added, Removed};
 
-/// F206 : `history` donne les pastilles dans son ordre, ma réaction
-/// comprise, pour les messages de sa page seulement.
+/// F206: `history` gives the badges in its order, my reaction
+/// included, for the messages of its page only.
 #[test]
 fn history_gives_the_chips_in_its_order() {
     let state = loaded(vec![
@@ -141,9 +141,9 @@ fn history_gives_the_chips_in_its_order() {
     assert!(chips(&state, 99).is_empty());
 }
 
-/// F206, F207 : un emoji nouveau va à la fin, un nombre qui change ne
-/// déplace rien, ma réaction suit mes ajouts et retraits ; à 0, la
-/// pastille disparaît, et revient à la fin.
+/// F206, F207: a new emoji goes to the end, a count that changes does not
+/// move anything, my reaction follows my additions and removals; at 0, the
+/// badge disappears, and comes back at the end.
 #[test]
 fn live_changes_keep_the_order_and_append_new_emojis() {
     let mut state = loaded(vec![reaction(11, "🎉", 1, Not)]);
@@ -163,7 +163,7 @@ fn live_changes_keep_the_order_and_append_new_emojis() {
     assert_eq!(chips(&state, 11)[2], ("🎉", 1, false));
 }
 
-/// Protocole : `count` à 0 pour une pastille inconnue ne crée rien.
+/// Protocol: `count` at 0 for an unknown badge creates nothing.
 #[test]
 fn a_zero_count_never_creates_a_chip() {
     let mut state = loaded(Vec::new());
@@ -171,8 +171,8 @@ fn a_zero_count_never_creates_a_chip() {
     assert!(chips(&state, 10).is_empty());
 }
 
-/// F210 : `reaction_cleared` retire la pastille pour tous ; un emoji
-/// absent ne change rien.
+/// F210: `reaction_cleared` removes the badge for everyone; an absent
+/// emoji changes nothing.
 #[test]
 fn a_cleared_emoji_disappears() {
     let mut state = loaded(vec![
@@ -189,9 +189,9 @@ fn a_cleared_emoji_disappears() {
     assert_eq!(chips(&state, 10), [("🎉", 1, false)]);
 }
 
-/// F207 : supprimer un message supprime ses réactions ; un événement
-/// arrivé ensuite (limite connue : `message_deleted` peut passer devant)
-/// est ignoré, comme pour un message inconnu.
+/// F207: deleting a message deletes its reactions; an event
+/// arriving afterwards (known limit: `message_deleted` can overtake)
+/// is ignored, as for an unknown message.
 #[test]
 fn a_deleted_or_unknown_message_has_no_chips() {
     let mut state = loaded(vec![reaction(12, "👍", 1, Not)]);
@@ -206,7 +206,7 @@ fn a_deleted_or_unknown_message_has_no_chips() {
     assert!(chips(&state, 77).is_empty());
 }
 
-/// Un message modifié garde ses réactions.
+/// An edited message keeps its reactions.
 #[test]
 fn an_edited_message_keeps_its_chips() {
     let mut state = loaded(vec![reaction(10, "👍", 2, Reacted)]);
@@ -217,8 +217,8 @@ fn an_edited_message_keeps_its_chips() {
     assert_eq!(chips(&state, 10), [("👍", 2, true)]);
 }
 
-/// F214 : fenêtre détachée, un message hors d'elle n'a pas de
-/// réactions ; la page qui le charge apporte les siennes.
+/// F214: detached window, a message outside it has no
+/// reactions; the page that loads it brings its own.
 #[test]
 fn a_message_out_of_the_window_waits_for_its_page() {
     let mut state = state();
@@ -239,13 +239,13 @@ fn a_message_out_of_the_window_waits_for_its_page() {
     assert_eq!(chips(&state, 5), [("👍", 1, false)]);
 }
 
-/// `history` remplace l'état de ses messages : ce qui a été manqué ou
-/// reçu dans le désordre est corrigé au rechargement.
+/// `history` replaces the state of its messages: what was missed or
+/// received out of order is corrected on reload.
 #[test]
 fn history_replaces_what_was_known() {
     let mut state = loaded(vec![reaction(10, "👍", 1, Not)]);
-    // Deux réactions au même emoji diffusées dans l'ordre inverse : le
-    // nombre affiché est l'avant-dernier, sans rien bloquer.
+    // Two reactions to the same emoji broadcast in reverse order: the
+    // count shown is the second-to-last, without blocking anything.
     state.apply(&changed(10, "👍", 3, Added, 3));
     state.apply(&changed(10, "👍", 4, Added, 2));
     assert_eq!(chips(&state, 10), [("👍", 2, false)]);
@@ -258,8 +258,8 @@ fn history_replaces_what_was_known() {
     assert_eq!(chips(&state, 10), [("🎉", 1, true), ("👍", 3, false)]);
 }
 
-/// Une page en retard, ignorée par la fenêtre, ne touche pas aux
-/// réactions.
+/// A late page, ignored by the window, does not touch the
+/// reactions.
 #[test]
 fn an_ignored_page_changes_nothing() {
     let mut state = loaded(vec![reaction(10, "👍", 1, Not)]);
@@ -273,7 +273,7 @@ fn an_ignored_page_changes_nothing() {
     assert_eq!(chips(&state, 10), [("👍", 1, false)]);
 }
 
-/// F205 : deux teintes de peau d'un même emoji font deux pastilles.
+/// F205: two skin tones of the same emoji make two badges.
 #[test]
 fn two_skin_tones_are_two_chips() {
     let state = loaded(vec![
@@ -283,8 +283,8 @@ fn two_skin_tones_are_two_chips() {
     assert_eq!(chips(&state, 10), [("👍", 1, false), ("👍🏽", 2, true)]);
 }
 
-/// F214 : une page `around` remplace la fenêtre ; les réactions des
-/// messages qui en sortent sont oubliées.
+/// F214: an `around` page replaces the window; the reactions of the
+/// messages that leave it are forgotten.
 #[test]
 fn a_page_around_forgets_the_reactions_left_behind() {
     let mut state = loaded(vec![reaction(12, "👍", 1, Not)]);

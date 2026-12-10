@@ -1,7 +1,7 @@
-//! Serveurs ajoutés (F05) : initiales, état, non-lus (F35) et mentions non
-//! lues (F115). La liste n'est plus lue par l'interface, seulement par les
-//! tests ; nom et pastille d'état servent aussi aux cartes de « Vos
-//! serveurs ».
+//! Added servers (F05): initials, state, unreads (F35) and unread
+//! mentions (F115). The list is no longer read by the interface, only by
+//! the tests; name and state pill also serve the cards of "Your
+//! servers".
 
 use super::super::home;
 use super::super::model::{AppModel, Slot};
@@ -12,7 +12,7 @@ use crate::i18n::ConnectionText;
 use crate::servers::ConnectionStatus;
 use crate::state::ServerState;
 
-/// Serveurs, dans l'ordre de la liste.
+/// Servers, in list order.
 pub(super) fn items(model: &AppModel, states: &dyn ServerStates) -> Vec<ServerItem> {
     model
         .slots
@@ -38,7 +38,7 @@ pub(super) fn items(model: &AppModel, states: &dyn ServerStates) -> Vec<ServerIt
         .collect()
 }
 
-/// Nom du serveur une fois connu, son adresse avant.
+/// Server name once known, its address before.
 pub(super) fn name(slot: &Slot, state: Option<&ServerState>) -> String {
     state.map_or_else(
         || slot.saved.address.to_string(),

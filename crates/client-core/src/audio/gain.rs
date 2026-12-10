@@ -1,8 +1,8 @@
-//! Gain du micro (F23), premier étage de la chaîne d'émission.
+//! Microphone gain (F23), first stage of the transmit chain.
 
 use super::settings::MicGain;
 
-/// Applique le gain à un bloc, en écrêtant à la pleine échelle.
+/// Applies the gain to a block, clipping at full scale.
 pub(crate) fn apply_gain(block: &mut [f32], gain: MicGain) {
     let factor = gain.factor();
     if factor == 1.0 {

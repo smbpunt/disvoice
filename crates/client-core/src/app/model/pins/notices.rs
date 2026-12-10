@@ -1,7 +1,7 @@
-//! Lignes « Un message a été épinglé. » du fil affiché (F219), en logique
-//! pure. Elles ne sont pas des messages du canal : elles n'entrent pas dans
-//! la fenêtre de messages, ne comptent pas comme non-lues, et disparaissent
-//! quand le fil change ou se recharge.
+//! "A message was pinned." lines of the displayed thread (F219), in pure
+//! logic. They are not channel messages: they do not enter
+//! the message window, do not count as unread, and disappear
+//! when the thread changes or reloads.
 
 use std::collections::BTreeSet;
 
@@ -9,27 +9,27 @@ use disvoice_protocol::{ChannelId, MessageId};
 
 use crate::servers::ServerId;
 
-/// Lignes d'épinglage du fil affiché et messages supprimés depuis son
-/// ouverture.
+/// Pin lines of the displayed thread and messages deleted since its
+/// opening.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct PinNotices {
-    /// Chat dont c'est le fil.
+    /// Chat whose thread it is.
     place: Option<(ServerId, ChannelId)>,
-    /// Une ligne par épinglage, placée après le message le plus récent
-    /// chargé à ce moment.
+    /// One line per pin, placed after the most recent message
+    /// loaded at that moment.
     after: Vec<MessageId>,
-    /// Messages supprimés : un épinglage annoncé après leur suppression
-    /// (limite connue du protocole) est ignoré.
+    /// Deleted messages: a pin announced after their deletion
+    /// (known protocol limit) is ignored.
     gone: BTreeSet<MessageId>,
 }
 
 impl PinNotices {
-    /// Le fil a changé ou s'est rechargé : plus aucune ligne.
+    /// The thread changed or reloaded: no line any more.
     pub(crate) fn clear(&mut self) {
         *self = Self::default();
     }
 
-    /// Fil de `place`, vidé s'il était celui d'un autre chat.
+    /// Thread of `place`, emptied if it was that of another chat.
     fn at(&mut self, place: (ServerId, ChannelId)) -> &mut Self {
         if self.place != Some(place) {
             *self = Self {
@@ -40,26 +40,26 @@ impl PinNotices {
         self
     }
 
-    /// Un admin a épinglé un message : une ligne après `last`, le message
-    /// le plus récent du fil.
+    /// An admin pinned a message: a line after `last`, the most
+    /// recent message of the thread.
     pub(crate) fn pinned(&mut self, place: (ServerId, ChannelId), last: MessageId) {
         self.at(place).after.push(last);
     }
 
-    /// Message supprimé dans le fil affiché (l'appelant ne passe que
-    /// celui-là : une suppression ailleurs ne vide pas ses lignes).
+    /// Message deleted in the displayed thread (the caller only passes
+    /// that one: a deletion elsewhere does not empty its lines).
     pub(crate) fn deleted(&mut self, place: (ServerId, ChannelId), id: MessageId) {
         self.at(place).gone.insert(id);
     }
 
-    /// Ce message a-t-il été supprimé dans le fil affiché ?
+    /// Was this message deleted in the displayed thread?
     pub(crate) fn is_gone(&self, place: (ServerId, ChannelId), id: MessageId) -> bool {
         self.place == Some(place) && self.gone.contains(&id)
     }
 
-    /// Nombre de lignes à montrer sous le message `id`, dont le message
-    /// chargé suivant est `next` : celles placées après lui ou après un
-    /// message disparu depuis, qui le suivait.
+    /// Number of lines to show under message `id`, whose next loaded
+    /// message is `next`: those placed after it or after a message
+    /// that has since disappeared, which followed it.
     pub(crate) fn under(
         &self,
         place: (ServerId, ChannelId),
@@ -88,8 +88,8 @@ mod tests {
         MessageId::new(id).expect("identifiant")
     }
 
-    /// Une ligne s'affiche sous le message après lequel elle est placée,
-    /// ou sous le précédent si celui-ci a disparu ; rien pour un autre fil.
+    /// A line is displayed under the message after which it is placed,
+    /// or under the previous one if that one has disappeared; nothing for another thread.
     #[test]
     fn a_notice_follows_its_message() {
         let (here, other) = (place(1), place(2));

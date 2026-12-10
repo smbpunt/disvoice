@@ -1,6 +1,6 @@
-//! Accueil (F150 à F153, F167 à F169) : lancement sur l'accueil,
-//! « ← Accueil », chiffres des serveurs connectés seuls, cartes et clic
-//! sur une carte, « Rejoindre ».
+//! Home (F150 to F153, F167 to F169): launch on the home,
+//! "← Home", figures of connected servers only, cards and click
+//! on a card, "Join".
 
 use disvoice_protocol::{HistoryState, Role, ServerMessage, UnreadCount};
 
@@ -16,7 +16,7 @@ use crate::app::view::{
 use crate::servers::{ConnectionStatus, RetryCause, ServerEventKind, ServerId};
 use crate::state::ServerState;
 
-/// Non-lus d'un canal : total, mentions personnelles, mentions `@tous`.
+/// Unreads of a channel: total, personal mentions, `@all` mentions.
 pub(super) fn unread(channel_id: u64, count: u64, personal: u64, everyone: u64) -> UnreadCount {
     UnreadCount {
         channel_id: channel(channel_id),
@@ -27,14 +27,14 @@ pub(super) fn unread(channel_id: u64, count: u64, personal: u64, everyone: u64) 
     }
 }
 
-/// Remplace les non-lus d'un serveur connecté, comme une resynchronisation.
+/// Replaces the unreads of a connected server, like a resynchronization.
 pub(super) fn set_unread(harness: &mut Harness, id: u32, name: &str, counts: Vec<UnreadCount>) {
     let mut welcome = welcome(name, Role::Member);
     welcome.server.unread = counts;
     resync(harness, id, &welcome);
 }
 
-/// Mêmes non-lus, personne en vocal sur ce serveur.
+/// Same unreads, nobody in voice on this server.
 fn set_unread_without_voice(harness: &mut Harness, id: u32, name: &str, counts: Vec<UnreadCount>) {
     let mut welcome = welcome(name, Role::Member);
     welcome.server.unread = counts;
@@ -52,7 +52,7 @@ fn resync(harness: &mut Harness, id: u32, welcome: &crate::connection::Welcome) 
 pub(super) fn home(harness: &Harness) -> HomeView {
     match harness.view().main {
         MainView::Home(home) => home,
-        other => panic!("accueil attendu, reçu {other:?}"),
+        other => panic!("home expected, got {other:?}"),
     }
 }
 
@@ -60,11 +60,11 @@ pub(super) fn home(harness: &Harness) -> HomeView {
 pub(super) fn busy(harness: &Harness) -> BusyHomeView {
     match home(harness).page {
         HomePage::Busy(busy) => busy,
-        HomePage::Calm(calm) => panic!("accueil ordinaire attendu, reçu {calm:?}"),
+        HomePage::Calm(calm) => panic!("ordinary home expected, got {calm:?}"),
     }
 }
 
-/// Valeurs des cinq chiffres, dans l'ordre affiché.
+/// Values of the five figures, in displayed order.
 pub(super) fn figures(busy: &BusyHomeView) -> Vec<u64> {
     busy.figures.iter().map(|figure| figure.value).collect()
 }
@@ -79,13 +79,13 @@ fn marked_read(commands: &[Command]) -> bool {
         .any(|command| matches!(command, Command::MarkRead { .. }))
 }
 
-/// Canal ouvert : celui dont la première page d'historique est demandée.
+/// Open channel: the one whose first history page is requested.
 fn opened(commands: &[Command]) -> Option<u64> {
     history_request(commands).map(|(channel, _)| channel.get())
 }
 
-/// F150 : au lancement, l'accueil est affiché, aucun serveur n'est
-/// sélectionné, et rien n'est marqué comme lu.
+/// F150: at launch, the home is displayed, no server is
+/// selected, and nothing is marked as read.
 #[test]
 fn the_client_opens_on_home() {
     let mut harness = Harness::new();
@@ -107,11 +107,11 @@ fn the_client_opens_on_home() {
     assert!(!marked_read(&commands), "{commands:?}");
     assert_eq!(history_request(&commands), None);
     assert_eq!(harness.model.selected(), None);
-    // Les 12 non-lus de « discussion » restent à lire ; Bob est en vocal.
+    // The 12 unreads of "discussion" remain to be read; Bob is in voice.
     assert_eq!(figures(&busy(&harness)), [12, 0, 0, 1, 1]);
 }
 
-/// F150, F165 : « ← Accueil » quitte le serveur affiché pour l'accueil.
+/// F150, F165: "← Home" leaves the displayed server for the home.
 #[test]
 fn back_to_home_opens_home() {
     let mut harness = Harness::new();
@@ -124,7 +124,7 @@ fn back_to_home_opens_home() {
     assert_eq!(harness.server_view().name, "Un");
 }
 
-/// F150, F172 : sans serveur, l'accueil est l'invitation à en ajouter un.
+/// F150, F172: without a server, the home is the invitation to add one.
 #[test]
 fn home_without_server_invites_to_add_one() {
     let mut harness = Harness::new();
@@ -133,8 +133,8 @@ fn home_without_server_invites_to_add_one() {
     assert_eq!(harness.view().main, MainView::Empty);
 }
 
-/// F151, F168 : un serveur en reconnexion ou en connexion ne compte dans
-/// aucun chiffre, seulement dans « injoignable(s) ».
+/// F151, F168: a server reconnecting or connecting counts in
+/// no figure, only in "unreachable".
 #[test]
 fn unreachable_servers_are_left_out_of_the_figures() {
     let mut harness = Harness::new();
@@ -163,8 +163,8 @@ fn unreachable_servers_are_left_out_of_the_figures() {
     assert_eq!(card_names(&page), ["Un"]);
 }
 
-/// F168 : les mentions de votre nom sont en corail quand il y en a, et
-/// seulement alors.
+/// F168: mentions of your name are in coral when there are any, and
+/// only then.
 #[test]
 fn personal_mentions_are_highlighted_when_there_are_some() {
     let mut harness = Harness::new();
@@ -183,8 +183,8 @@ fn personal_mentions_are_highlighted_when_there_are_some() {
     assert_eq!(alerts(&busy(&harness)), [HomeFigure::PersonalMentions]);
 }
 
-/// F153, F169 : cartes triées par mentions personnelles, puis `@tous`,
-/// puis non-lus, puis ordre de la liste ; contenu d'une carte.
+/// F153, F169: cards sorted by personal mentions, then `@all`,
+/// then unreads, then list order; content of a card.
 #[test]
 fn cards_are_ranked_and_show_their_figures() {
     let mut harness = Harness::new();
@@ -211,7 +211,7 @@ fn cards_are_ranked_and_show_their_figures() {
             voice: None,
         }
     );
-    // Bob est dans le salon des autres serveurs.
+    // Bob is in the room of the other servers.
     assert_eq!(
         page.cards[0].voice,
         Some(CardVoiceView {
@@ -222,8 +222,8 @@ fn cards_are_ranked_and_show_their_figures() {
     assert_eq!(page.cards[0].unread, "1 non lu");
 }
 
-/// F153 : la carte ouvre le serveur sur son canal le plus actif ; une
-/// fois lu, l'accueil le suit.
+/// F153: the card opens the server on its most active channel; once
+/// read, the home follows.
 #[test]
 fn a_card_opens_the_most_active_channel() {
     let mut harness = Harness::new();
@@ -256,8 +256,8 @@ fn a_card_opens_the_most_active_channel() {
     assert_eq!(deux, Some(("15 non lus".to_owned(), None)));
 }
 
-/// F153 : à égalité, le premier canal dans l'ordre de la liste (hors
-/// catégorie d'abord) est ouvert.
+/// F153: on a tie, the first channel in list order (outside a
+/// category first) is opened.
 #[test]
 fn a_card_breaks_channel_ties_by_list_order() {
     let mut harness = Harness::new();
@@ -272,7 +272,7 @@ fn a_card_breaks_channel_ties_by_list_order() {
     harness.intent(Intent::OpenHome);
     let commands = harness.intent(Intent::OpenHomeCard(ServerId(2)));
     assert_eq!(opened(&commands), Some(ANNONCES));
-    // Seule « discussion » a une mention `@tous` en plus : elle passe.
+    // Only "discussion" has an `@all` mention in addition: it goes first.
     set_unread(
         &mut harness,
         1,
@@ -284,8 +284,8 @@ fn a_card_breaks_channel_ties_by_list_order() {
     assert_eq!(opened(&commands), Some(DISCUSSION));
 }
 
-/// F152 : les pastilles de mention du canal et du serveur gardent leur
-/// total ; la carte montre mentions personnelles et `@tous` ensemble.
+/// F152: the mention pills of the channel and the server keep their
+/// total; the card shows personal mentions and `@all` together.
 #[test]
 fn mention_pills_keep_the_total() {
     let mut harness = Harness::new();
@@ -296,7 +296,7 @@ fn mention_pills_keep_the_total() {
     assert_eq!(busy(&harness).cards[0].mentions.as_deref(), Some("3"));
 }
 
-/// F169 : « Rejoindre » ouvre le serveur et rejoint le salon de la carte.
+/// F169: "Join" opens the server and joins the card's room.
 #[test]
 fn join_from_a_card_opens_the_server_and_joins() {
     let mut harness = Harness::new();
@@ -311,7 +311,7 @@ fn join_from_a_card_opens_the_server_and_joins() {
     )));
     assert_eq!(harness.server_view().id, ServerId(2));
     assert_eq!(harness.states.voice, Some((ServerId(2), channel(SALON))));
-    // Déjà dans le salon : il s'affiche, sans rejoindre de nouveau.
+    // Already in the room: it is displayed, without joining again.
     harness.intent(Intent::OpenHome);
     let again = harness.intent(Intent::JoinFromHome(ServerId(2), channel(SALON)));
     assert!(
@@ -319,7 +319,7 @@ fn join_from_a_card_opens_the_server_and_joins() {
             .iter()
             .any(|command| matches!(command, Command::JoinVoice { .. }))
     );
-    // Un serveur retiré ne fait rien.
+    // A removed server does nothing.
     harness.intent(Intent::OpenHome);
     assert!(
         harness

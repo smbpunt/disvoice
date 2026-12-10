@@ -1,11 +1,11 @@
-//! Adresse d'un serveur saisie par l'utilisateur (F01).
+//! Server address typed by the user (F01).
 
 use std::fmt;
 use std::str::FromStr;
 
 use disvoice_protocol::DEFAULT_WEBSOCKET_PORT;
 
-/// Hôte et port TCP d'un serveur.
+/// Host and TCP port of a server.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ServerAddress {
     host: String,
@@ -15,19 +15,19 @@ pub struct ServerAddress {
 /// Adresse illisible.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum AddressError {
-    /// Hôte vide.
-    #[error("hôte manquant")]
+    /// Empty host.
+    #[error("missing host")]
     MissingHost,
-    /// Port non numérique ou hors bornes.
+    /// Non-numeric or out-of-range port.
     #[error("port invalide")]
     InvalidPort,
-    /// Crochet IPv6 non refermé.
-    #[error("adresse IPv6 mal formée")]
+    /// Unclosed IPv6 bracket.
+    #[error("malformed IPv6 address")]
     InvalidIpv6,
 }
 
 impl ServerAddress {
-    /// Construit une adresse ; l'hôte est mis en minuscules.
+    /// Builds an address; the host is lowercased.
     pub fn new(host: &str, port: u16) -> Result<Self, AddressError> {
         let host = host.trim().to_lowercase();
         if host.is_empty() {
@@ -36,12 +36,12 @@ impl ServerAddress {
         Ok(Self { host, port })
     }
 
-    /// Nom d'hôte ou adresse IP, sans crochets.
+    /// Host name or IP address, without brackets.
     pub fn host(&self) -> &str {
         &self.host
     }
 
-    /// Port TCP du WebSocket.
+    /// TCP port of the WebSocket.
     pub fn port(&self) -> u16 {
         self.port
     }
@@ -50,8 +50,8 @@ impl ServerAddress {
 impl FromStr for ServerAddress {
     type Err = AddressError;
 
-    /// Accepte `hôte`, `hôte:port`, `[ipv6]` et `[ipv6]:port` ; le port par
-    /// défaut est celui du protocole.
+    /// Accepts `host`, `host:port`, `[ipv6]` and `[ipv6]:port`; the default
+    /// port is the protocol's.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         let text = text.trim();
         let (host, port) = if let Some(rest) = text.strip_prefix('[') {
@@ -62,7 +62,7 @@ impl FromStr for ServerAddress {
             };
             (host, port)
         } else if text.matches(':').count() > 1 {
-            // IPv6 sans crochets ni port.
+            // IPv6 without brackets or port.
             (text, None)
         } else {
             match text.split_once(':') {

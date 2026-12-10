@@ -1,8 +1,8 @@
-//! Zone d'écriture du chat : brouillon en texte brut limité à 2 000
-//! caractères (F30), modification d'un de ses messages (F33), liste des
-//! pseudos proposés après `@` (F113), boutons de mise en forme (F195,
-//! F196), emoji inséré et complétion `:nom:` (F203, F204), message auquel
-//! le brouillon répond (F211).
+//! Chat writing area: plain-text draft limited to 2,000
+//! characters (F30), editing one of one's messages (F33), list of
+//! nicknames offered after `@` (F113), formatting buttons (F195,
+//! F196), inserted emoji and `:name:` completion (F203, F204), message the
+//! draft replies to (F211).
 
 mod emoji;
 mod format;
@@ -19,58 +19,58 @@ pub use format::FormatButton;
 use mention::Suggestions;
 pub(crate) use reply::{ReplyTarget, SentReply};
 
-/// Lignes visibles de la zone d'écriture au plus ; au-delà, elle défile
+/// Visible lines of the writing area at most; beyond that, it scrolls
 /// (F197).
 pub const COMPOSER_LINES: usize = 8;
 
-/// Pseudos proposés pour la mention en cours de frappe, et le choisi.
+/// Nicknames offered for the mention being typed, and the chosen one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Proposed<'a> {
     pub(crate) names: Vec<&'a str>,
     pub(crate) selected: usize,
 }
 
-/// Flèche dans la liste proposée.
+/// Arrow in the offered list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Arrow {
     Up,
     Down,
 }
 
-/// Ce que l'envoi du brouillon doit produire.
+/// What sending the draft must produce.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Outgoing {
     /// Nouveau message.
     New(MessageBody),
-    /// Nouveau texte d'un message existant.
+    /// New text of an existing message.
     Edit(MessageId, MessageBody),
-    /// Nouveau message qui répond à ce message (F211).
+    /// New message that replies to this message (F211).
     Reply(MessageBody, ReplyTarget),
 }
 
-/// Brouillon et mode de la zone d'écriture.
+/// Draft and mode of the writing area.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Composer {
     draft: FieldText,
     /// Message en cours de modification.
     editing: Option<MessageId>,
-    /// Brouillon mis de côté pendant une modification, rendu après.
+    /// Draft set aside during an edit, given back afterwards.
     saved: String,
     error: Option<ChatText>,
     suggestions: Suggestions,
-    /// Place du curseur dans le brouillon, en octets, signalée par
-    /// l'interface ou fixée par une complétion ; `None` : en fin de texte.
+    /// Cursor position in the draft, in bytes, reported by
+    /// the interface or set by a completion; `None`: at the end of the text.
     caret: Option<usize>,
-    /// Autre bout de la sélection laissée par un bouton de mise en forme,
-    /// à reprendre avec le brouillon ; `None` : simple curseur.
+    /// Other end of the selection left by a formatting button,
+    /// to restore with the draft; `None`: simple cursor.
     anchor: Option<usize>,
-    /// Message auquel le brouillon répond (F211) : la bande, cachée
-    /// pendant une modification et rendue après, comme le brouillon.
+    /// Message the draft replies to (F211): the strip, hidden
+    /// during an edit and restored afterwards, like the draft.
     reply: Option<ReplyTarget>,
 }
 
 impl Composer {
-    /// Texte du brouillon.
+    /// Text of the draft.
     pub(crate) fn draft(&self) -> &FieldText {
         &self.draft
     }
@@ -80,25 +80,25 @@ impl Composer {
         self.editing
     }
 
-    /// Erreur de validation à afficher, dans la langue de l'interface.
+    /// Validation error to display, in the interface language.
     pub(crate) fn error_in(&self, lang: Lang) -> Option<String> {
         self.error.as_ref().map(|error| error.text(lang))
     }
 
-    /// La même erreur, en français, telle que les tests du module la
-    /// vérifient.
+    /// The same error, in French, as the module's tests
+    /// check it.
     #[cfg(test)]
     fn error(&self) -> Option<String> {
         self.error_in(Lang::Fr)
     }
 
-    /// Nombre de caractères du brouillon.
+    /// Number of characters of the draft.
     pub(crate) fn chars(&self) -> usize {
         self.draft.text().chars().count()
     }
 
-    /// Saisie de l'utilisateur ; le curseur suit en fin de texte jusqu'à ce
-    /// que l'interface signale sa place.
+    /// User input; the cursor follows at the end of the text until
+    /// the interface reports its place.
     pub(crate) fn edited(&mut self, text: String) {
         self.draft.edited(text);
         self.error = None;
@@ -107,14 +107,14 @@ impl Composer {
         self.anchor = None;
     }
 
-    /// L'interface signale la place du curseur, en octets.
+    /// The interface reports the cursor place, in bytes.
     pub(crate) fn moved(&mut self, caret: usize) {
         self.caret = Some(caret);
         self.anchor = None;
     }
 
-    /// Place du curseur, en octets ; la fin du texte si celle connue n'y
-    /// tombe pas sur un caractère.
+    /// Cursor place, in bytes; the end of the text if the known one
+    /// does not fall on a character.
     pub(crate) fn caret(&self) -> usize {
         let text = self.draft.text();
         self.caret
@@ -122,18 +122,18 @@ impl Composer {
             .unwrap_or(text.len())
     }
 
-    /// Autre bout de la sélection à reprendre avec le brouillon, s'il y en
-    /// a une et qu'elle tombe sur un caractère.
+    /// Other end of the selection to restore with the draft, if there is one
+    /// and it falls on a character.
     pub(crate) fn anchor(&self) -> Option<usize> {
         let text = self.draft.text();
         self.anchor
             .filter(|anchor| text.is_char_boundary(*anchor) && *anchor != self.caret())
     }
 
-    /// Bouton de la barre d'outils ou raccourci (F195, F196), appliqué au
-    /// brouillon dont `selection` est sélectionnée : le brouillon est
-    /// réécrit, avec la sélection qui en résulte. Rien si le bouton ne
-    /// fait rien (sélection hors du brouillon, 2 000 caractères dépassés).
+    /// Toolbar button or shortcut (F195, F196), applied to the
+    /// draft whose `selection` is selected: the draft is
+    /// rewritten, with the resulting selection. Nothing if the button
+    /// does nothing (selection outside the draft, 2,000 characters exceeded).
     pub(crate) fn format(
         &mut self,
         button: FormatButton,
@@ -149,16 +149,16 @@ impl Composer {
         self.anchor = Some(formatted.selection.start);
     }
 
-    /// Une mention est-elle en cours de frappe, liste non fermée ? Sans
-    /// elle, inutile de chercher les pseudos à proposer.
+    /// Is a mention being typed, list not closed? Without
+    /// one, no need to look for nicknames to offer.
     pub(crate) fn mentioning(&self) -> bool {
         !self.suggestions.dismissed() && mention::typed(self.draft.text(), self.caret()).is_some()
     }
 
-    /// Pseudos proposés parmi `candidates` pour la mention en cours de
-    /// frappe devant le curseur ; `None` sans mention en cours, sans pseudo
-    /// qui corresponde, pour une mention déjà complète
-    /// ([`mention::settled`]) ou après Échap (F113).
+    /// Nicknames offered among `candidates` for the mention being
+    /// typed before the cursor; `None` without a mention in progress, without a nickname
+    /// that matches, for an already complete mention
+    /// ([`mention::settled`]) or after Escape (F113).
     pub(crate) fn proposed<'a>(&self, candidates: &'a [String]) -> Option<Proposed<'a>> {
         if self.suggestions.dismissed() {
             return None;
@@ -172,7 +172,7 @@ impl Composer {
         (!names.is_empty()).then_some(Proposed { names, selected })
     }
 
-    /// Flèche haut ou bas : change de pseudo choisi ; `false` sans liste.
+    /// Up or down arrow: changes the chosen nickname; `false` without a list.
     pub(crate) fn arrow(&mut self, arrow: Arrow, candidates: &[String]) -> bool {
         let Some(count) = self.proposed(candidates).map(|list| list.names.len()) else {
             return false;
@@ -184,8 +184,8 @@ impl Composer {
         true
     }
 
-    /// Entrée, Tab ou clic : le pseudo choisi (ou celui à la place `pick`)
-    /// remplace la mention tapée ; `false` sans liste.
+    /// Enter, Tab or click: the chosen nickname (or the one at place `pick`)
+    /// replaces the typed mention; `false` without a list.
     pub(crate) fn accept(
         &mut self,
         pick: Option<usize>,
@@ -207,11 +207,11 @@ impl Composer {
         true
     }
 
-    /// Le modèle réécrit le brouillon : curseur en fin de texte, liste
-    /// fermée jusqu'à la prochaine frappe. Sinon un brouillon repris
-    /// (« salut @bob » à modifier, brouillon d'un autre canal) rouvrirait
-    /// la liste et la première Entrée compléterait au lieu d'envoyer ; de
-    /// même « @jean » complété rouvrirait « Jean Pierre ».
+    /// The model rewrites the draft: cursor at the end of the text, list
+    /// closed until the next keystroke. Otherwise a restored draft
+    /// ("hi @bob" to edit, draft from another channel) would reopen
+    /// the list and the first Enter would complete instead of sending; in the
+    /// same way a completed "@jean" would reopen "Jean Pierre".
     fn rewrite(&mut self, text: &str, revisions: &mut Revisions) {
         self.draft.write(text, revisions);
         self.rewritten();
@@ -230,7 +230,7 @@ impl Composer {
         self.anchor = None;
     }
 
-    /// Échap : ferme la liste ouverte ; `false` s'il n'y en avait pas.
+    /// Escape: closes the open list; `false` if there was none.
     pub(crate) fn dismiss(&mut self, candidates: &[String]) -> bool {
         if self.proposed(candidates).is_none() {
             return false;
@@ -239,8 +239,8 @@ impl Composer {
         true
     }
 
-    /// Valide le brouillon et le vide ; `None` s'il est vide ou invalide
-    /// (l'erreur est alors affichée et le brouillon gardé).
+    /// Validates the draft and empties it; `None` if it is empty or invalid
+    /// (the error is then displayed and the draft kept).
     pub(crate) fn take(&mut self, revisions: &mut Revisions) -> Option<Outgoing> {
         let text = self.draft.text();
         if text.trim().is_empty() {
@@ -255,7 +255,7 @@ impl Composer {
         };
         let outgoing = match (self.editing.take(), self.reply.take()) {
             (Some(id), reply) => {
-                // La bande attend la fin de la modification (F211).
+                // The strip waits for the end of the edit (F211).
                 self.reply = reply;
                 Outgoing::Edit(id, body)
             }
@@ -267,21 +267,21 @@ impl Composer {
         Some(outgoing)
     }
 
-    /// Commence la modification d'un message : son texte devient le
-    /// brouillon, le brouillon en cours est mis de côté.
+    /// Starts editing a message: its text becomes the
+    /// draft, the current draft is set aside.
     pub(crate) fn start_edit(&mut self, id: MessageId, body: &str, revisions: &mut Revisions) {
         if self.editing.replace(id).is_none() {
             self.saved = self.draft.text().to_owned();
         }
         self.error = None;
-        // Le champ à plusieurs lignes nettoie le texte (`\r`, caractères de
-        // contrôle) : le brouillon le suit, pour que les positions que le
-        // champ signale tombent au même endroit.
+        // The multi-line field cleans the text (`\r`, control
+        // characters): the draft follows it, so that the positions the
+        // field reports fall in the same place.
         self.rewrite(&super::text_field::multiline(body), revisions);
     }
 
-    /// Abandonne la modification en cours et rend le brouillon mis de
-    /// côté ; `false` s'il n'y en avait pas.
+    /// Abandons the current edit and gives back the draft set aside;
+    /// `false` if there was none.
     pub(crate) fn cancel_edit(&mut self, revisions: &mut Revisions) -> bool {
         if self.editing.take().is_none() {
             return false;
@@ -292,9 +292,9 @@ impl Composer {
         true
     }
 
-    /// Le canal affiché change : la modification en cours est abandonnée,
-    /// la bande de réponse disparaît (F211) et le brouillon de ce canal est
-    /// rendu, pour être gardé à part.
+    /// The displayed channel changes: the current edit is abandoned,
+    /// the reply strip disappears (F211) and this channel's draft is
+    /// given back, to be kept apart.
     pub(crate) fn park(&mut self, revisions: &mut Revisions) -> String {
         self.cancel_edit(revisions);
         self.reply = None;
@@ -304,12 +304,12 @@ impl Composer {
         text
     }
 
-    /// Reprend le brouillon gardé du canal qui s'affiche.
+    /// Restores the kept draft of the displayed channel.
     pub(crate) fn unpark(&mut self, text: &str, revisions: &mut Revisions) {
         self.rewrite(text, revisions);
     }
 
-    /// Rend au brouillon le texte d'un envoi échoué, s'il est resté vide.
+    /// Gives back to the draft the text of a failed send, if it stayed empty.
     pub(crate) fn restore(&mut self, body: &MessageBody, revisions: &mut Revisions) {
         if self.editing.is_none() && self.draft.text().is_empty() {
             self.rewrite(body.as_str(), revisions);

@@ -1,5 +1,5 @@
-//! Session vocale d'une connexion : ouverte, établie, ou en attente d'être
-//! rouverte après une perte (fermeture par le serveur, ICE tombé).
+//! Voice session of a connection: open, established, or waiting to be
+//! reopened after a loss (closure by the server, ICE dropped).
 
 use disvoice_protocol::{ChannelId, SelfVoice};
 use tokio::sync::watch;
@@ -8,16 +8,16 @@ use tokio::time::Instant;
 use crate::servers::events::VoiceStatus;
 use crate::voice::{IncomingFrame, VoiceSession};
 
-/// Échecs consécutifs de la session vocale, connexion vivante, à partir
-/// desquels l'audio est jugé injoignable.
+/// Consecutive failures of the voice session, connection alive, from
+/// which audio is judged unreachable.
 const UNREACHABLE_AFTER: u32 = 3;
 
-/// Après `failures` échecs consécutifs, l'audio est-il jugé injoignable ?
+/// After `failures` consecutive failures, is audio judged unreachable?
 pub(super) fn is_unreachable(failures: u32) -> bool {
     failures >= UNREACHABLE_AFTER
 }
 
-/// État annoncé après le `failures`-ième échec consécutif de la session.
+/// State announced after the `failures`-th consecutive failure of the session.
 pub(super) fn lost_status(channel: ChannelId, failures: u32) -> VoiceStatus {
     if is_unreachable(failures) {
         VoiceStatus::Unreachable(channel)
@@ -26,13 +26,13 @@ pub(super) fn lost_status(channel: ChannelId, failures: u32) -> VoiceStatus {
     }
 }
 
-/// Où en est le vocal sur ce serveur.
+/// Where voice stands on this server.
 pub(super) enum VoiceLeg {
-    /// Hors du vocal.
+    /// Out of voice.
     Idle,
     /// Session WebRTC ouverte vers `channel`.
     Live(LiveSession),
-    /// Session perdue : `channel` sera rejoint de nouveau à `until`.
+    /// Session lost: `channel` will be rejoined at `until`.
     Waiting { channel: ChannelId, until: Instant },
 }
 
@@ -41,37 +41,37 @@ pub(super) struct LiveSession {
     pub(super) channel: ChannelId,
     pub(super) session: VoiceSession,
     state: watch::Receiver<bool>,
-    /// ICE et DTLS établis : l'audio passe.
+    /// ICE and DTLS established: audio flows.
     pub(super) connected: bool,
 }
 
-/// Ce qui arrive au vocal.
+/// What happens to voice.
 pub(super) enum LegEvent {
-    /// Trame d'un autre participant.
+    /// Frame from another participant.
     Frame(IncomingFrame),
-    /// La session vient d'être établie.
+    /// The session has just been established.
     Connected(ChannelId),
-    /// La session s'est fermée.
+    /// The session has closed.
     Ended,
-    /// L'attente est finie : rejoindre ce canal.
+    /// The wait is over: join this channel.
     RejoinDue(ChannelId),
 }
 
-/// Place de l'utilisateur dans le vocal, vue par le serveur : distingue un
-/// `voice_left` provoqué par notre propre requête (`join_voice` fait
-/// d'abord quitter l'ancienne place, même dans le même canal) d'un retrait
-/// décidé par le serveur. L'`ack` de la requête peut arriver avant ce
-/// `voice_left` : il ne suffit pas à les distinguer. Garde aussi le
-/// dernier état micro/casque que le serveur a annoncé pour nous (F140).
+/// User's place in voice, as seen by the server: distinguishes a
+/// `voice_left` caused by our own request (`join_voice` first makes us
+/// leave the old place, even in the same channel) from a removal
+/// decided by the server. The request's `ack` may arrive before this
+/// `voice_left`: it is not enough to tell them apart. Also keeps the
+/// last microphone/headset state the server announced for us (F140).
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(super) struct Seat {
-    /// Canal où l'on est assis et notre état micro/casque connu du serveur.
+    /// Channel where we are seated and our microphone/headset state known to the server.
     place: Option<(ChannelId, SelfVoice)>,
     expected_departures: u32,
 }
 
 impl Seat {
-    /// Place d'après `welcome`.
+    /// Place from `welcome`.
     pub(super) fn new(place: Option<(ChannelId, SelfVoice)>) -> Self {
         Self {
             place,
@@ -79,16 +79,16 @@ impl Seat {
         }
     }
 
-    /// On envoie `join_voice` ou `leave_voice` : si l'on est assis, le
-    /// serveur annoncera notre départ.
+    /// We send `join_voice` or `leave_voice`: if we are seated, the
+    /// server will announce our departure.
     pub(super) fn will_move(&mut self) {
         if self.place.is_some() {
             self.expected_departures += 1;
         }
     }
 
-    /// Notre état micro/casque tel que le serveur l'a annoncé en dernier ;
-    /// `None` si l'on n'est pas assis.
+    /// Our microphone/headset state as the server last announced it;
+    /// `None` if we are not seated.
     pub(super) fn known_self_voice(&self) -> Option<SelfVoice> {
         self.place.map(|(_, state)| state)
     }
@@ -98,16 +98,16 @@ impl Seat {
         self.place = Some((channel, state));
     }
 
-    /// `self_voice_changed` nous concernant : ignoré si l'on n'est plus
-    /// assis (annonce d'une place déjà quittée).
+    /// `self_voice_changed` concerning us: ignored if we are no longer
+    /// seated (announcement of a place already left).
     pub(super) fn self_voice_changed(&mut self, state: SelfVoice) {
         if let Some((_, known)) = self.place.as_mut() {
             *known = state;
         }
     }
 
-    /// `voice_left` nous concernant ; `true` si c'est le serveur qui nous a
-    /// retirés.
+    /// `voice_left` concerning us; `true` if it is the server that
+    /// removed us.
     pub(super) fn left(&mut self) -> bool {
         self.place = None;
         if self.expected_departures > 0 {
@@ -132,7 +132,7 @@ impl LiveSession {
 }
 
 impl VoiceLeg {
-    /// Prochain événement du vocal ; ne se termine jamais hors du vocal.
+    /// Next voice event; never ends outside voice.
     pub(super) async fn next_event(&mut self) -> LegEvent {
         match self {
             Self::Idle => std::future::pending().await,
@@ -158,7 +158,7 @@ impl VoiceLeg {
         }
     }
 
-    /// Session établie, à qui donner les trames à émettre.
+    /// Established session, to whom to give the frames to send.
     pub(super) fn connected_session(&self) -> Option<&VoiceSession> {
         match self {
             Self::Live(live) if live.connected => Some(&live.session),
@@ -166,7 +166,7 @@ impl VoiceLeg {
         }
     }
 
-    /// Session ouverte, établie ou non (pour la signalisation).
+    /// Open session, established or not (for signalling).
     pub(super) fn session(&self) -> Option<&VoiceSession> {
         match self {
             Self::Live(live) => Some(&live.session),
@@ -174,7 +174,7 @@ impl VoiceLeg {
         }
     }
 
-    /// Canal visé par la session ouverte ou en attente.
+    /// Channel targeted by the open or waiting session.
     pub(super) fn channel(&self) -> Option<ChannelId> {
         match self {
             Self::Idle => None,
@@ -183,14 +183,14 @@ impl VoiceLeg {
         }
     }
 
-    /// Note que la session est établie.
+    /// Notes that the session is established.
     pub(super) fn mark_connected(&mut self) {
         if let Self::Live(live) = self {
             live.connected = true;
         }
     }
 
-    /// Ferme la session éventuelle et remplace l'état par `next`.
+    /// Closes the possible session and replaces the state with `next`.
     pub(super) async fn replace(&mut self, next: VoiceLeg) {
         if let Self::Live(live) = std::mem::replace(self, next) {
             live.session.close().await;
@@ -211,11 +211,11 @@ mod tests {
         let mut seat = Seat::new(None);
         seat.will_move();
         seat.joined(channel(1), SelfVoice::Open);
-        // Rejoindre le même canal : le serveur annonce d'abord le départ.
+        // Joining the same channel: the server first announces the departure.
         seat.will_move();
         assert!(!seat.left());
         seat.joined(channel(1), SelfVoice::Open);
-        // Puis le canal est supprimé : retrait décidé par le serveur.
+        // Then the channel is deleted: removal decided by the server.
         assert!(seat.left());
     }
 

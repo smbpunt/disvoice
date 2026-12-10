@@ -1,7 +1,7 @@
-//! Raccourcis du micro et du casque (F143 à F145) et touche de
-//! push-to-talk (F100) : valeurs par défaut, saisie avec modificateurs,
-//! « Effacer », refus d'un raccourci déjà pris, ce que l'écoute suit, et
-//! l'appui sur un raccourci, qui fait ce que fait le bouton.
+//! Microphone and headset shortcuts (F143 to F145) and push-to-talk
+//! key (F100): default values, input with modifiers,
+//! "Clear", refusal of an already taken shortcut, what the listening follows, and
+//! the press of a shortcut, which does what the button does.
 
 use disvoice_protocol::{Role, ServerMessage, ServerMute};
 
@@ -22,13 +22,13 @@ fn shortcuts(harness: &Harness) -> ShortcutsView {
     match harness.view().modal {
         Some(ModalView::Settings(settings)) => match *settings {
             SettingsView::Shortcuts(shortcuts) => shortcuts,
-            other => panic!("onglet raccourcis attendu, reçu {other:?}"),
+            other => panic!("shortcuts tab expected, got {other:?}"),
         },
-        other => panic!("réglages attendus, reçu {other:?}"),
+        other => panic!("settings expected, got {other:?}"),
     }
 }
 
-/// Page de réglages ouverte sur l'onglet « Raccourcis » (F142).
+/// Settings page open on the "Shortcuts" tab (F142).
 fn open_shortcuts(harness: &mut Harness) {
     harness.intent(Intent::OpenSettings);
     harness.intent(Intent::ShowSettingsTab(SettingsTab::Shortcuts));
@@ -39,7 +39,7 @@ fn row(harness: &Harness, line: ShortcutLine) -> ShortcutRowView {
         .rows
         .into_iter()
         .find(|row| row.line == line)
-        .expect("ligne affichée")
+        .expect("displayed row")
 }
 
 fn press(key: &str, held: &[ModifierKey]) -> Intent {
@@ -61,8 +61,8 @@ fn key(name: &str) -> InputBinding {
     InputBinding::Key(KeyName::new(name).unwrap())
 }
 
-/// F142 et F144 : trois lignes dans l'ordre ; micro et casque ont les
-/// valeurs du système, le push-to-talk n'a pas de touche.
+/// F142 and F144: three rows in order; microphone and headset have the
+/// system's values, push-to-talk has no key.
 #[test]
 fn the_three_lines_start_with_the_system_defaults() {
     let mut harness = Harness::new();
@@ -71,8 +71,8 @@ fn the_three_lines_start_with_the_system_defaults() {
     let lines: Vec<_> = view.rows.iter().map(|row| row.line).collect();
     assert_eq!(lines, ShortcutLine::ALL);
     let defaults = Shortcuts::default();
-    // Valeurs du style de clavier du système (`KeyboardStyle::current`,
-    // vérifié à part) : le test vaut sur Mac comme sur PC.
+    // Values of the system's keyboard style (`KeyboardStyle::current`,
+    // checked apart): the test holds on Mac as on PC.
     let expected = match KeyboardStyle::current() {
         KeyboardStyle::Mac => ["⌘⇧M", "⌘⇧D"],
         KeyboardStyle::Pc => ["Ctrl+Maj+M", "Ctrl+Maj+D"],
@@ -92,9 +92,9 @@ fn the_three_lines_start_with_the_system_defaults() {
     assert_eq!(view.unavailable, None);
 }
 
-/// F143 : « Modifier » attend une touche avec ses modificateurs, ou un
-/// bouton de souris avec les modificateurs tenus ; le choix est
-/// enregistré.
+/// F143: "Edit" waits for a key with its modifiers, or a mouse
+/// button with the modifiers held; the choice is
+/// saved.
 #[test]
 fn a_shortcut_is_captured_with_its_modifiers() {
     let mut harness = Harness::new();
@@ -112,8 +112,8 @@ fn a_shortcut_is_captured_with_its_modifiers() {
     assert!(!harness.view().captures_input());
     assert_eq!(row(&harness, MIC).shortcut, label(&chosen));
 
-    // Bouton de souris : les modificateurs tenus lors du clic, même
-    // appuyés avant « Modifier » (aucun `ModifiersChanged` reçu).
+    // Mouse button: the modifiers held at the click, even
+    // pressed before "Edit" (no `ModifiersChanged` received).
     harness.intent(Intent::EditShortcut(DEAFEN));
     assert!(saved(&harness.intent(Intent::CaptureMouse(
         MouseButton::Middle,
@@ -126,16 +126,16 @@ fn a_shortcut_is_captured_with_its_modifiers() {
     .unwrap();
     assert_eq!(harness.model.prefs.shortcuts.deafen, Some(mouse));
 
-    // Échap annule la saisie sans rien changer.
+    // Esc cancels the input without changing anything.
     harness.intent(Intent::EditShortcut(MIC));
     assert!(harness.intent(press("escape", &[])).is_empty());
     assert!(!harness.view().captures_input());
     assert_eq!(row(&harness, MIC).shortcut, label(&chosen));
 }
 
-/// F143 : un modificateur seul n'est pas un raccourci (la saisie
-/// continue), ni quatre modificateurs ; le clic gauche n'arrive jamais
-/// (`MouseButton` ne l'a pas, voir `input::shortcut`).
+/// F143: a lone modifier is not a shortcut (the input
+/// continues), nor are four modifiers; the left click never arrives
+/// (`MouseButton` does not have it, see `input::shortcut`).
 #[test]
 fn a_lone_modifier_does_not_end_the_capture() {
     let mut harness = Harness::new();
@@ -158,16 +158,16 @@ fn a_lone_modifier_does_not_end_the_capture() {
     assert_eq!(harness.model.prefs.shortcuts, before);
 }
 
-/// F145 : un raccourci déjà pris par une autre ligne est refusé avec le
-/// texte de la spec, dans les deux sens, y compris avec la touche de
-/// push-to-talk ; la saisie continue.
+/// F145: a shortcut already taken by another row is refused with the
+/// spec's text, both ways, including with the push-to-talk
+/// key; the input continues.
 #[test]
 fn a_shortcut_taken_by_another_line_is_refused_both_ways() {
     let mut harness = Harness::new();
     harness.model.prefs.shortcuts = Shortcuts::defaults(KeyboardStyle::Pc);
     open_shortcuts(&mut harness);
 
-    // Casque sur le raccourci du micro.
+    // Headset on the microphone's shortcut.
     harness.intent(Intent::EditShortcut(DEAFEN));
     assert!(harness.intent(press("m", &[Control, Shift])).is_empty());
     let refused = row(&harness, DEAFEN);
@@ -176,7 +176,7 @@ fn a_shortcut_taken_by_another_line_is_refused_both_ways() {
         refused.error.as_deref(),
         Some("Déjà utilisé par « Couper ou rétablir le micro »")
     );
-    // Micro sur le raccourci du casque.
+    // Microphone on the headset's shortcut.
     harness.intent(Intent::EditShortcut(MIC));
     assert!(harness.intent(press("d", &[Control, Shift])).is_empty());
     assert_eq!(
@@ -185,8 +185,8 @@ fn a_shortcut_taken_by_another_line_is_refused_both_ways() {
     );
     harness.intent(Intent::Cancel);
 
-    // Push-to-talk sur F13, puis micro sur F13, seul ou avec Ctrl : refusé
-    // (l'écoute ouvre le push-to-talk quels que soient les modificateurs).
+    // Push-to-talk on F13, then microphone on F13, alone or with Ctrl: refused
+    // (listening opens push-to-talk whatever the modifiers).
     harness.intent(Intent::EditShortcut(ShortcutLine::PushToTalk));
     assert!(saved(&harness.intent(press("f13", &[]))));
     harness.intent(Intent::EditShortcut(MIC));
@@ -200,8 +200,8 @@ fn a_shortcut_taken_by_another_line_is_refused_both_ways() {
     }
     assert!(saved(&harness.intent(press("f12", &[Control]))));
 
-    // Push-to-talk sur M, pris par Ctrl+Maj+M du micro (même touche,
-    // autres modificateurs) : refusé.
+    // Push-to-talk on M, taken by the microphone's Ctrl+Shift+M (same key,
+    // other modifiers): refused.
     harness.intent(Intent::EditShortcut(MIC));
     assert!(saved(&harness.intent(press("m", &[Control, Shift]))));
     harness.intent(Intent::StartKeyCapture);
@@ -213,8 +213,8 @@ fn a_shortcut_taken_by_another_line_is_refused_both_ways() {
     harness.intent(Intent::Cancel);
     open_shortcuts(&mut harness);
 
-    // Casque sur F14 seul, puis push-to-talk sur F14 : refusé, la touche
-    // reste F13.
+    // Headset on F14 alone, then push-to-talk on F14: refused, the key
+    // stays F13.
     harness.intent(Intent::EditShortcut(DEAFEN));
     assert!(saved(&harness.intent(press("f14", &[]))));
     harness.intent(Intent::StartKeyCapture);
@@ -228,8 +228,8 @@ fn a_shortcut_taken_by_another_line_is_refused_both_ways() {
     assert_eq!(harness.model.prefs.push_to_talk, Some(key("f13")));
 }
 
-/// F142 : « Effacer » retire le raccourci, qui n'est plus suivi ; il le
-/// reste après un redémarrage (voir `audio_prefs`).
+/// F142: "Clear" removes the shortcut, which is no longer followed; it
+/// stays so after a restart (see `audio_prefs`).
 #[test]
 fn a_cleared_shortcut_is_no_longer_watched() {
     let mut harness = Harness::new();
@@ -248,9 +248,9 @@ fn a_cleared_shortcut_is_no_longer_watched() {
     assert_eq!(row(&harness, MIC).shortcut, "Aucune");
     assert_eq!(watched(&harness).and_then(|list| list.mic), None);
     assert!(saved(&harness.intent(Intent::ClearShortcut(DEAFEN))));
-    assert_eq!(watched(&harness), None, "plus rien à suivre");
+    assert_eq!(watched(&harness), None, "nothing left to follow");
 
-    // Push-to-talk effacé : plus de touche suivie, même en push-to-talk.
+    // Push-to-talk cleared: no key followed any more, even in push-to-talk.
     harness.model.prefs.audio.activation = Activation::PushToTalk;
     harness.model.prefs.push_to_talk = Some(key("f13"));
     assert!(watched(&harness).is_some());
@@ -260,9 +260,9 @@ fn a_cleared_shortcut_is_no_longer_watched() {
     assert_eq!(watched(&harness), None);
 }
 
-/// F145 : l'action du bouton, son de la bascule compris (F137). Choix assumé : contrairement au bouton, le
-/// raccourci agit aussi sous une fenêtre modale (il sert depuis un jeu) ;
-/// il ne fait rien pendant une saisie.
+/// F145: the button's action, toggle sound included (F137). Deliberate choice: unlike the button, the
+/// shortcut also acts under a modal window (it is used from a game);
+/// it does nothing during an input.
 #[test]
 fn a_shortcut_does_what_the_button_does_even_under_a_modal() {
     let mut harness = Harness::new();
@@ -282,10 +282,10 @@ fn a_shortcut_does_what_the_button_does_even_under_a_modal() {
     assert_eq!(
         harness.model.prefs.audio.mute,
         MuteState::MicMuted,
-        "comme le bouton : le micro d'avant revient"
+        "like the button: the previous microphone state comes back"
     );
-    // Sous la fenêtre d'ajout d'un serveur, où le bouton serait refusé :
-    // le raccourci agit quand même.
+    // Under the add-a-server window, where the button would be refused:
+    // the shortcut acts all the same.
     harness.intent(Intent::OpenAddServer);
     harness.model.shortcut_pressed(mic, &harness.states);
     assert_eq!(harness.model.prefs.audio.mute, MuteState::Open);
@@ -302,8 +302,8 @@ fn a_shortcut_does_what_the_button_does_even_under_a_modal() {
     assert_eq!(harness.model.prefs.audio.mute, MuteState::Open);
 }
 
-/// F145 : micro coupé par un admin, le raccourci micro ne fait rien ; le
-/// casque reste utilisable, comme son bouton.
+/// F145: microphone cut by an admin, the microphone shortcut does nothing; the
+/// headset stays usable, like its button.
 #[test]
 fn the_mic_shortcut_does_nothing_while_muted_by_an_admin() {
     let mut harness = Harness::new();
@@ -331,16 +331,16 @@ fn the_mic_shortcut_does_nothing_while_muted_by_an_admin() {
     assert_eq!(harness.model.prefs.audio.mute, MuteState::Deafened);
 }
 
-/// F103 et F145 : un refus de l'écoute des raccourcis est gardé pour
-/// l'onglet, sans bandeau (aucun texte n'est arrêté) ; le refus du
-/// push-to-talk s'explique comme avant, et aussi dans l'onglet (F142) ;
-/// une écoute réussie efface tout.
+/// F103 and F145: a refusal to listen to the shortcuts is kept for
+/// the tab, without a banner (no text is stopped); the push-to-talk
+/// refusal is explained as before, and also in the tab (F142);
+/// a successful listening clears everything.
 #[test]
 fn a_refused_shortcut_watch_is_kept_apart_from_the_push_to_talk() {
     let mut harness = Harness::new();
     harness.model.prefs.audio.activation = Activation::PushToTalk;
     harness.model.prefs.push_to_talk = Some(InputBinding::Mouse(MouseButton::Back));
-    let list = harness.model.watch_request().expect("à suivre").list;
+    let list = harness.model.watch_request().expect("to follow").list;
     harness.model.inputs_watched(
         &list,
         &vec![
@@ -373,13 +373,16 @@ fn a_refused_shortcut_watch_is_kept_apart_from_the_push_to_talk() {
     harness.model.inputs_watched(&list, &Vec::new());
     assert_eq!(harness.model.input_error, None);
 
-    // Raccourcis refusés, puis tous deux effacés : plus de refus affiché.
+    // Shortcuts refused, then both cleared: no more refusal displayed.
     harness
         .model
         .inputs_watched(&list, &vec![(MIC, InputError::PermissionDenied)]);
     assert!(shortcuts(&harness).unavailable.is_some());
     harness.intent(Intent::ClearShortcut(MIC));
-    assert!(shortcuts(&harness).unavailable.is_some(), "le casque reste");
+    assert!(
+        shortcuts(&harness).unavailable.is_some(),
+        "the headset stays"
+    );
     harness.intent(Intent::ClearShortcut(DEAFEN));
     assert_eq!(shortcuts(&harness).unavailable, None);
 }

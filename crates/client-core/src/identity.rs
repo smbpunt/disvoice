@@ -1,5 +1,5 @@
-//! Identité locale : une paire de clés Ed25519 générée au premier lancement
-//! (F02), exportable et réimportable (F03).
+//! Local identity: an Ed25519 key pair generated at first launch
+//! (F02), exportable and re-importable (F03).
 
 use std::path::{Path, PathBuf};
 
@@ -9,51 +9,51 @@ use serde::{Deserialize, Serialize};
 
 use crate::files::{Visibility, write_atomic};
 
-/// Nom du fichier d'identité dans le dossier du client.
+/// Name of the identity file in the client folder.
 pub const IDENTITY_FILE: &str = "identity.json";
 
-/// Version du format de fichier d'identité.
+/// Version of the identity file format.
 const FORMAT_VERSION: u32 = 1;
 
-/// Erreur de gestion de l'identité.
+/// Identity handling error.
 #[derive(Debug, thiserror::Error)]
 pub enum IdentityError {
-    /// Lecture ou écriture du fichier.
+    /// Reading or writing the file.
     #[error("fichier d'identité : {0}")]
     Io(#[from] std::io::Error),
-    /// Contenu illisible.
+    /// Unreadable content.
     #[error("fichier d'identité invalide : {0}")]
     Invalid(String),
-    /// Générateur aléatoire indisponible.
+    /// Random generator unavailable.
     #[error("générateur aléatoire indisponible : {0}")]
     Random(String),
-    /// Une autre identité existe déjà dans le dossier.
+    /// Another identity already exists in the folder.
     #[error("une autre identité existe déjà ({existing}) ; importer en mode remplacement")]
     AlreadyExists {
-        /// Clé publique de l'identité existante.
+        /// Public key of the existing identity.
         existing: PublicKey,
     },
 }
 
-/// D'où vient l'identité chargée.
+/// Where the loaded identity comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IdentityOrigin {
-    /// Générée à l'instant (premier lancement).
+    /// Generated just now (first launch).
     Created,
-    /// Relue depuis le dossier.
+    /// Read back from the folder.
     Loaded,
 }
 
-/// Comportement de l'import si une autre identité existe déjà.
+/// Import behaviour when another identity already exists.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImportMode {
-    /// Refuser l'import.
+    /// Refuse the import.
     KeepExisting,
-    /// Remplacer l'identité existante.
+    /// Replace the existing identity.
     Replace,
 }
 
-/// Identité de l'utilisateur.
+/// The user's identity.
 pub struct Identity {
     key: SigningKey,
 }
@@ -65,7 +65,7 @@ struct IdentityFile {
 }
 
 impl Identity {
-    /// Génère une nouvelle identité.
+    /// Generates a new identity.
     pub fn generate() -> Result<Self, IdentityError> {
         let mut secret = [0u8; 32];
         getrandom::fill(&mut secret).map_err(|error| IdentityError::Random(error.to_string()))?;
@@ -74,17 +74,17 @@ impl Identity {
         })
     }
 
-    /// Clé publique, qui identifie l'utilisateur sur chaque serveur.
+    /// Public key, which identifies the user on each server.
     pub fn public_key(&self) -> PublicKey {
         PublicKey::from_bytes(self.key.verifying_key().to_bytes())
     }
 
-    /// Signe le défi d'authentification d'un serveur.
+    /// Signs a server's authentication challenge.
     pub fn sign_challenge(&self, challenge: &Challenge) -> Signature {
         Signature::from_bytes(self.key.sign(&auth_payload(challenge)).to_bytes())
     }
 
-    /// Charge l'identité du dossier, ou la crée au premier lancement (F02).
+    /// Loads the identity from the folder, or creates it at first launch (F02).
     pub fn load_or_create(dir: &Path) -> Result<(Self, IdentityOrigin), IdentityError> {
         let path = identity_path(dir);
         if path.exists() {
@@ -95,13 +95,13 @@ impl Identity {
         Ok((identity, IdentityOrigin::Created))
     }
 
-    /// Exporte l'identité dans un fichier (F03). Le fichier contient la clé
-    /// secrète : à garder en lieu sûr.
+    /// Exports the identity to a file (F03). The file contains the secret
+    /// key: keep it somewhere safe.
     pub fn export_to(&self, file: &Path) -> Result<(), IdentityError> {
         self.write(file)
     }
 
-    /// Importe une identité exportée dans le dossier du client (F03).
+    /// Imports an exported identity into the client folder (F03).
     pub fn import(file: &Path, dir: &Path, mode: ImportMode) -> Result<Self, IdentityError> {
         let imported = Self::read(file)?;
         let path = identity_path(dir);
@@ -146,7 +146,7 @@ impl Identity {
 }
 
 impl std::fmt::Debug for Identity {
-    /// N'affiche que la clé publique : la clé secrète ne sort jamais dans les traces.
+    /// Only shows the public key: the secret key never leaks into traces.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "Identity({})", self.public_key())
     }
@@ -160,7 +160,7 @@ fn identity_path(dir: &Path) -> PathBuf {
 mod tests {
     use super::*;
 
-    /// F02 : générée au premier lancement, relue ensuite.
+    /// F02: generated at first launch, read back afterwards.
     #[test]
     fn created_once_then_loaded() {
         let dir = tempfile::tempdir().unwrap();
@@ -171,7 +171,7 @@ mod tests {
         assert_eq!(first.public_key(), second.public_key());
     }
 
-    /// F03 : export puis import dans un autre dossier.
+    /// F03: export then import into another folder.
     #[test]
     fn export_then_import_keeps_the_same_key() {
         let source = tempfile::tempdir().unwrap();

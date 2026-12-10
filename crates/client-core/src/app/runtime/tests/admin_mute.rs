@@ -1,9 +1,9 @@
-//! Coupure par un admin jusqu'à la chaîne audio (F108), sur périphériques
-//! de test. Contre un vrai serveur : Bob, en push-to-talk touche
-//! enfoncée, n'est plus entendu une fois coupé par Alice, ni après un
-//! redémarrage de sa chaîne audio ; rétabli, il l'est de nouveau. Le
-//! serveur jetant lui aussi les trames d'un coupé, le maillon plan →
-//! moteur est vérifié à part, trames comptées à la sortie de la chaîne.
+//! Cut by an admin down to the audio chain (F108), on test devices.
+//! Against a real server: Bob, in push-to-talk key
+//! pressed, is no longer heard once cut by Alice, nor after a
+//! restart of his audio chain; restored, he is heard again. The
+//! server also dropping the frames of a muted user, the plan →
+//! engine link is checked apart, frames counted at the chain's output.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -32,26 +32,26 @@ use crate::voice::OutgoingFrame;
 
 const KEY: InputBinding = InputBinding::Mouse(MouseButton::Back);
 
-/// Alice coupe ou rétablit Bob depuis sa fiche ; Bob le voit.
+/// Alice cuts or restores Bob from his card; Bob sees it.
 async fn server_mute(alice: &mut Client, bob: &mut Client, bob_id: UserId, mute: ServerMute) {
     alice.send(Intent::OpenUser(bob_id));
     alice
         .wait(
-            "fiche de Bob",
+            "Bob's card",
             |view| matches!(&view.modal, Some(ModalView::User(card)) if card.moderation.is_some()),
         )
         .await;
     alice.send(Intent::Moderate(Moderation::ServerMute(bob_id, mute)));
     alice.send(Intent::Cancel);
     let muted = mute == ServerMute::Muted;
-    bob.wait("coupure reçue par Bob", |view| {
+    bob.wait("cut received by Bob", |view| {
         view.controls.server_muted == muted
     })
     .await;
 }
 
-/// Bob parle fort, touche enfoncée : Alice n'entend rien (passée une
-/// demi-seconde, le temps que le tampon de gigue se vide).
+/// Bob speaks loudly, key pressed: Alice hears nothing (after
+/// half a second, the time for the jitter buffer to empty).
 async fn silent(bob: &mut Sound, alice: &mut Sound) {
     let mut heard = Vec::new();
     run_for(
@@ -71,10 +71,10 @@ async fn silent(bob: &mut Sound, alice: &mut Sound) {
         &mut heard,
     )
     .await;
-    assert!(rms(&heard) < 1e-4, "Bob entendu coupé : {}", rms(&heard));
+    assert!(rms(&heard) < 1e-4, "Bob heard while cut: {}", rms(&heard));
 }
 
-/// Bob parle fort, touche enfoncée : Alice l'entend et le voit parler.
+/// Bob speaks loudly, key pressed: Alice hears him and sees him speak.
 async fn heard(bob: &mut Sound, alice: (&mut Sound, &mut Client)) {
     let mut heard = Vec::new();
     play_until(bob, alice, Some(0.3), &mut heard, |view, heard| {
@@ -87,7 +87,7 @@ async fn heard(bob: &mut Sound, alice: (&mut Sound, &mut Client)) {
 async fn a_server_muted_user_sends_no_frame_even_with_the_key_down() {
     let data = tempfile::tempdir().expect("dossier temporaire");
     let server = server(data.path()).await;
-    let token = server.admin_token().expect("jeton du premier démarrage");
+    let token = server.admin_token().expect("first-start token");
     let fake = FakeInput::default();
     let mut prefs = AudioPrefs::default();
     prefs.audio.activation = Activation::PushToTalk;
@@ -104,24 +104,23 @@ async fn a_server_muted_user_sends_no_frame_even_with_the_key_down() {
     let mut alice_sound = Sound::open(&alice).await;
     join_salon(&mut bob).await;
     let mut bob_sound = Sound::open(&bob).await;
-    alice.wait("Alice connectée", connected).await;
+    alice.wait("Alice connected", connected).await;
     alice
-        .wait("Bob dans le salon", |view| speaking(view, "bob").is_some())
+        .wait("Bob in the room", |view| speaking(view, "bob").is_some())
         .await;
     watched(&fake, Some(KEY)).await;
     fake.send(InputEvent::Pressed);
     heard(&mut bob_sound, (&mut alice_sound, &mut alice)).await;
 
-    // Coupé pendant qu'il parle : plus rien ne part.
+    // Cut while he speaks: nothing goes out any more.
     server_mute(&mut alice, &mut bob, bob_id, ServerMute::Muted).await;
     silent(&mut bob_sound, &mut alice_sound).await;
 
-    // Chaîne audio redémarrée (vocal quitté puis rejoint) : toujours coupé.
+    // Audio chain restarted (voice left then rejoined): still cut.
     bob.send(Intent::LeaveVoice);
-    bob.wait("Bob a raccroché", |view| view.voice.is_none())
-        .await;
+    bob.wait("Bob hung up", |view| view.voice.is_none()).await;
     alice
-        .wait("Bob sorti du salon", |view| speaking(view, "bob").is_none())
+        .wait("Bob left the room", |view| speaking(view, "bob").is_none())
         .await;
     join_salon(&mut bob).await;
     let mut bob_sound = Sound::open(&bob).await;
@@ -129,7 +128,7 @@ async fn a_server_muted_user_sends_no_frame_even_with_the_key_down() {
     fake.send(InputEvent::Pressed);
     silent(&mut bob_sound, &mut alice_sound).await;
 
-    // Rétabli : de nouveau entendu, touche toujours enfoncée.
+    // Restored: heard again, key still pressed.
     server_mute(&mut alice, &mut bob, bob_id, ServerMute::Unmuted).await;
     heard(&mut bob_sound, (&mut alice_sound, &mut alice)).await;
 
@@ -138,8 +137,8 @@ async fn a_server_muted_user_sends_no_frame_even_with_the_key_down() {
     server.shutdown().await;
 }
 
-/// Parle fort au micro pendant 400 ms, au rythme du temps réel ; rend le
-/// nombre de trames sorties de la chaîne pendant ce temps.
+/// Speaks loudly into the microphone for 400 ms, at real-time pace; returns the
+/// number of frames output by the chain during that time.
 async fn frames_while_talking(
     mic: &mut CaptureSink,
     frames: &mut broadcast::Receiver<OutgoingFrame>,
@@ -157,10 +156,10 @@ async fn frames_while_talking(
     count
 }
 
-/// Maillon plan → moteur, sans serveur (le serveur jette aussi les trames
-/// d'un coupé : seul ce test distingue la porte du client). Touche
-/// enfoncée : coupé dès le démarrage, rien ne sort ; rétabli, ça sort ;
-/// recoupé en marche, plus rien.
+/// Plan → engine link, without a server (the server also drops the frames
+/// of a muted user: only this test tells apart the client's gate). Key
+/// pressed: cut from the start, nothing comes out; restored, it comes out;
+/// cut again while running, nothing any more.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_audio_plan_closes_the_gate_of_the_engine() {
     let (fake, streams) = FakeDevices::new(&["test"], 48_000, 1);

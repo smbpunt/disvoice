@@ -1,6 +1,6 @@
-//! Icônes du micro et du casque : mes boutons (F139), l'état de chaque
-//! participant (F140), le libellé sans volume (F141), et l'état annoncé au
-//! serveur d'après mes boutons.
+//! Microphone and headset icons: my buttons (F139), each participant's
+//! state (F140), the label without volume (F141), and the state announced to the
+//! server from my buttons.
 
 use disvoice_protocol::{
     Role, SelfVoice, ServerMessage, ServerMute, VoiceJoinReason, VoiceLeaveReason,
@@ -80,8 +80,8 @@ fn arrives(harness: &mut Harness, user_id: u64, self_voice: SelfVoice, server_mu
     );
 }
 
-/// F140 : chaque cas, mis à jour en direct, coupure par un admin comprise
-/// (le micro rouge remplace le micro corail et s'ajoute au casque corail).
+/// F140: each case, updated live, cut by an admin included
+/// (the red microphone replaces the coral microphone and adds to the coral headset).
 #[test]
 fn participant_icons_follow_each_case_live() {
     let mut harness = connected();
@@ -100,7 +100,7 @@ fn participant_icons_follow_each_case_live() {
     assert_eq!(icons(&harness, "bob"), []);
 }
 
-/// F140 : l'état est montré dès l'arrivée dans le canal, le mien compris.
+/// F140: the state is shown from the arrival in the channel, mine included.
 #[test]
 fn participant_icons_are_shown_on_arrival() {
     let mut harness = connected();
@@ -121,12 +121,12 @@ fn participant_icons_are_shown_on_arrival() {
     assert_eq!(icons(&harness, "alice"), [MIC_RED]);
 }
 
-/// F141 : le volume local n'est plus à côté du nom ; « (vous) » reste.
+/// F141: the local volume is no longer next to the name; "(you)" stays.
 #[test]
 fn participant_label_has_no_volume() {
     let mut harness = connected();
     harness.intent(Intent::OpenUser(user(BOB)));
-    // Le quart de la barre du volume de Bob : 50 %.
+    // A quarter of Bob's volume bar: 50%.
     harness.intent(super::slide(Slider::UserVolume(user(BOB)), 250));
     harness.intent(Intent::Cancel);
     let address = harness.model.slot(SERVER).unwrap().saved.address.clone();
@@ -154,8 +154,8 @@ fn buttons(harness: &Harness) -> (VoiceIcon, VoiceIcon, bool, bool) {
     )
 }
 
-/// F139 : icône barrée (fond rouge) quand c'est coupé ; casque coupé, le
-/// micro s'affiche aussi barré. L'état annoncé au serveur suit (F140).
+/// F139: crossed-out icon (red background) when muted; headset muted, the
+/// microphone is also shown crossed out. The state announced to the server follows (F140).
 #[test]
 fn my_buttons_show_crossed_icons() {
     use VoiceIcon::{HeadphoneOff, Headphones, Mic, MicOff};
@@ -176,8 +176,8 @@ fn my_buttons_show_crossed_icons() {
     assert_eq!(harness.model.self_voice(), SelfVoice::Deafened);
 }
 
-/// F139 : micro coupé par un admin, icône barrée et bouton inactif, que
-/// mon casque soit ouvert ou coupé.
+/// F139: microphone cut by an admin, crossed-out icon and inactive button, whether
+/// my headset is open or muted.
 #[test]
 fn my_microphone_is_crossed_when_an_admin_mutes_it() {
     use VoiceIcon::{HeadphoneOff, Headphones, MicOff};
@@ -189,7 +189,7 @@ fn my_microphone_is_crossed_when_an_admin_mutes_it() {
     assert!(harness.view().controls.server_muted);
     harness.intent(Intent::ToggleDeafen);
     assert_eq!(buttons(&harness), (MicOff, HeadphoneOff, true, true));
-    // Le bouton micro inactif ne change pas l'état annoncé.
+    // The inactive microphone button does not change the announced state.
     harness.intent(Intent::ToggleMic);
     assert_eq!(harness.model.self_voice(), SelfVoice::Deafened);
 }

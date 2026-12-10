@@ -1,6 +1,6 @@
-//! Modèle d'application + gestionnaire de serveurs + vrai serveur : saut à
-//! un message ancien, chargement dans les deux sens, message reçu pendant
-//! que le fil est détaché, retour aux derniers messages, saut refusé
+//! App model + server manager + real server: jump to
+//! an old message, loading in both directions, message received while
+//! the thread is detached, return to the latest messages, refused jump
 //! (F214, F32, F35).
 
 #![cfg(feature = "audio")]
@@ -44,7 +44,7 @@ fn unread(view: &AppView) -> Option<String> {
         .clone()
 }
 
-/// Identifiant du message de ce texte, lu dans l'historique.
+/// Identifier of the message with this text, read in the history.
 async fn find(bob: &mut Connection, channel: ChannelId, text: &str) -> MessageId {
     let mut before = None;
     loop {
@@ -55,15 +55,15 @@ async fn find(bob: &mut Connection, channel: ChannelId, text: &str) -> MessageId
         if let Some(found) = page.messages.iter().find(|m| m.body.as_str() == text) {
             return found.id;
         }
-        before = Some(page.next_before().expect("message présent"));
+        before = Some(page.next_before().expect("message present"));
     }
 }
 
-/// Bob, admin du serveur, a écrit 120 messages dans « accueil », à
-/// l'historique complet.
+/// Bob, server admin, wrote 120 messages in "accueil", with the
+/// full history.
 async fn seeded(port: u16, data: &Path) -> (RunningServer, Connection, TempDir, ChannelId) {
     let bob_dir = tempfile::tempdir().expect("dossier temporaire");
-    let (bob_identity, _) = Identity::load_or_create(bob_dir.path()).expect("identité");
+    let (bob_identity, _) = Identity::load_or_create(bob_dir.path()).expect("identity");
     let admins = format!("admins = [\"{}\"]", bob_identity.public_key().to_hex());
     let server = server_with_admins(port, data, &admins).await;
     let mut known = KnownServers::load(bob_dir.path()).expect("serveurs connus");
@@ -88,12 +88,12 @@ async fn seeded(port: u16, data: &Path) -> (RunningServer, Connection, TempDir, 
         .expect("historique complet");
     for index in 0..120 {
         let body = MessageBody::new(format!("ancien {index}")).expect("texte");
-        bob.send_message(accueil, body).await.expect("envoyé");
+        bob.send_message(accueil, body).await.expect("sent");
     }
     (server, bob, bob_dir, accueil)
 }
 
-/// Alice ajoute le serveur et voit les 50 derniers messages d'« accueil ».
+/// Alice adds the server and sees the last 50 messages of "accueil".
 async fn alice(dir: &Path, port: u16) -> (AppHandle, Receiver<Arc<AppView>>) {
     let app = app(dir).await;
     let mut views = app.views();
@@ -109,7 +109,7 @@ async fn alice(dir: &Path, port: u16) -> (AppHandle, Receiver<Arc<AppView>>) {
     (app, views)
 }
 
-/// Vers le bas, page par page, jusqu'aux derniers messages.
+/// Downwards, page by page, up to the latest messages.
 async fn read_down(app: &AppHandle, views: &mut Receiver<Arc<AppView>>) -> Arc<AppView> {
     let mut count = chat(&views.borrow()).map_or(0, |chat| chat.messages.len());
     loop {
@@ -136,9 +136,9 @@ async fn a_jump_detaches_the_thread_until_going_back() {
     let dir = tempfile::tempdir().expect("dossier temporaire");
     let (app, mut views) = alice(dir.path(), port).await;
 
-    // Saut vers un message non chargé : la page qui l'entoure.
+    // Jump to a message not loaded: the page around it.
     app.send(Intent::JumpToMessage(accueil, target));
-    let view = wait(&mut views, "message visé", |view| {
+    let view = wait(&mut views, "targeted message", |view| {
         focused(view).as_deref() == Some("ancien 30")
     })
     .await;
@@ -146,9 +146,9 @@ async fn a_jump_detaches_the_thread_until_going_back() {
     assert_eq!(shown.newer, HistoryView::More);
     assert!(shown.back_to_latest);
 
-    // Un message reçu ne s'ajoute pas au fil détaché et reste non lu.
+    // A received message is not added to the detached thread and stays unread.
     let live = MessageBody::new("en direct").expect("texte");
-    bob.send_message(accueil, live).await.expect("envoyé");
+    bob.send_message(accueil, live).await.expect("sent");
     let view = wait(&mut views, "non-lu", |view| {
         unread(view).as_deref() == Some("1")
     })
@@ -159,7 +159,7 @@ async fn a_jump_detaches_the_thread_until_going_back() {
     assert_eq!(last_body(&view).as_deref(), Some("en direct"));
     assert_eq!(focused(&view).as_deref(), Some("ancien 30"));
 
-    // Retour aux derniers messages : en bas, lu, sans mise en évidence.
+    // Return to the latest messages: at the bottom, read, without highlight.
     app.send(Intent::BackToLatest);
     let view = wait(&mut views, "retour en bas", |view| {
         unread(view).is_none() && focused(view).is_none()
@@ -167,7 +167,7 @@ async fn a_jump_detaches_the_thread_until_going_back() {
     .await;
     assert!(!chat(&view).expect("chat").back_to_latest);
 
-    bob.delete_message(doomed).await.expect("supprimé");
+    bob.delete_message(doomed).await.expect("deleted");
     let view = refused_jump(&app, &mut views, accueil, doomed).await;
     assert_eq!(last_body(&view).as_deref(), Some("en direct"));
     assert!(focused(&view).is_none());
@@ -176,21 +176,21 @@ async fn a_jump_detaches_the_thread_until_going_back() {
     server.shutdown().await;
 }
 
-/// Saut vers un message supprimé : refusé, le fil reste où il est. Le
-/// message est encore chargé (la fenêtre a gardé la page du premier
-/// saut) : sa suppression doit être arrivée avant le saut.
+/// Jump to a deleted message: refused, the thread stays where it is. The
+/// message is still loaded (the window kept the page of the first
+/// jump): its deletion must have arrived before the jump.
 async fn refused_jump(
     app: &AppHandle,
     views: &mut Receiver<Arc<AppView>>,
     accueil: ChannelId,
     doomed: MessageId,
 ) -> Arc<AppView> {
-    wait(views, "suppression reçue", |view| {
+    wait(views, "deletion received", |view| {
         chat(view).is_some_and(|chat| chat.messages.iter().all(|shown| shown.id != doomed))
     })
     .await;
     app.send(Intent::JumpToMessage(accueil, doomed));
-    wait(views, "saut refusé", |view| {
+    wait(views, "jump refused", |view| {
         view.notice.as_deref() == Some("Ce message n'est plus disponible.")
     })
     .await

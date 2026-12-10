@@ -1,7 +1,7 @@
-//! État d'un partage émis et d'un partage regardé, logique pure : quand
-//! encoder, quand forcer une image clé, quand décoder ce qui arrive et
-//! quand redemander une image clé (F117, F120, F122). Le fil d'encodage et
-//! la session `screen` appliquent ces décisions sans en prendre d'autres.
+//! State of an outgoing and of a watched share, pure logic: when to
+//! encode, when to force a key frame, when to decode what arrives and
+//! when to ask again for a key frame (F117, F120, F122). The encoding thread and
+//! the `screen` session apply these decisions without making any others.
 
 use std::time::{Duration, Instant};
 
@@ -10,13 +10,13 @@ use disvoice_protocol::{
     UserId, VideoBitrate,
 };
 
-/// Intervalle minimal entre deux demandes d'image clé d'un spectateur : le
-/// serveur en fait autant de son côté (une toutes les 500 ms par partage).
+/// Minimum interval between two key frame requests from a viewer: the
+/// server does the same on its side (one every 500 ms per share).
 const KEYFRAME_REQUEST_INTERVAL: Duration = Duration::from_millis(250);
 
-/// Son annoncé par `start_share` (F122) : avec le son seulement si sa
-/// capture a démarré ; sinon le partage part sans son, et tout le monde le
-/// voit.
+/// Sound announced by `start_share` (F122): with sound only if its
+/// capture started; otherwise the share goes out without sound, and everyone
+/// sees it.
 pub(crate) fn announced_audio(audio_started: bool) -> ShareAudio {
     if audio_started {
         ShareAudio::WithAudio
@@ -25,16 +25,16 @@ pub(crate) fn announced_audio(audio_started: bool) -> ShareAudio {
     }
 }
 
-/// Ce que l'on fait d'une image capturée.
+/// What is done with a captured image.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum FramePlan {
-    /// Session pas encore établie : une écriture serait perdue.
+    /// Session not yet established: a write would be lost.
     Skip,
-    /// À encoder ; `keyframe` force une image clé.
+    /// To encode; `keyframe` forces a key frame.
     Encode { keyframe: bool },
 }
 
-/// Partage émis, vu du fil d'encodage.
+/// Outgoing share, as seen by the encoding thread.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct OutgoingShare {
     connected: bool,
@@ -51,8 +51,8 @@ impl Default for OutgoingShare {
 }
 
 impl OutgoingShare {
-    /// État de la session `screen` : à chaque (ré)ouverture, le flux repart
-    /// d'une image clé.
+    /// State of the `screen` session: at each (re)opening, the stream starts again
+    /// from a key frame.
     pub(crate) fn set_connected(&mut self, connected: bool) {
         if connected && !self.connected {
             self.keyframe_wanted = true;
@@ -60,12 +60,12 @@ impl OutgoingShare {
         self.connected = connected;
     }
 
-    /// Le serveur demande une image clé (PLI ou FIR).
+    /// The server asks for a key frame (PLI or FIR).
     pub(crate) fn keyframe_requested(&mut self) {
         self.keyframe_wanted = true;
     }
 
-    /// Que faire de l'image capturée suivante ?
+    /// What to do with the next captured image?
     pub(crate) fn plan(&self) -> FramePlan {
         if self.connected {
             FramePlan::Encode {
@@ -76,36 +76,36 @@ impl OutgoingShare {
         }
     }
 
-    /// Une image est partie ; une image clé satisfait la demande.
+    /// An image went out; a key frame satisfies the request.
     pub(crate) fn sent(&mut self, keyframe: bool) {
         if keyframe {
             self.keyframe_wanted = false;
         }
     }
 
-    /// Une image clé n'est pas partie (trop grosse, file pleine) : il en
-    /// faut une autre.
+    /// A key frame did not go out (too big, queue full): another
+    /// is needed.
     pub(crate) fn keyframe_lost(&mut self) {
         self.keyframe_wanted = true;
     }
 }
 
-/// Sort d'une image reçue par un spectateur.
+/// Fate of an image received by a viewer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum FrameVerdict {
-    /// À décoder.
+    /// To decode.
     Decode,
-    /// En attente d'une image clé : ignorée.
+    /// Waiting for a key frame: ignored.
     Skip,
-    /// Ignorée, et une image clé est à demander (PLI).
+    /// Ignored, and a key frame is to be requested (PLI).
     SkipAndRequest,
 }
 
-/// Partage regardé, vu de la session `screen` : on ne décode qu'à partir
-/// d'une image clé, et toute image non contiguë (paquets perdus) fait
-/// attendre et redemander la suivante. Le son n'est joué qu'après la
-/// première image clé, comme le serveur le relaie : une trame encore en
-/// route du partage regardé avant ne prend pas le nom de celui-ci.
+/// Watched share, as seen by the `screen` session: we decode only from
+/// a key frame, and any non-contiguous image (lost packets) makes us
+/// wait and ask again for the next one. The sound is played only after the
+/// first key frame, as the server relays it: a frame still on its
+/// way from the share watched before does not take the name of this one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct WatchGate {
     sharer: UserId,
@@ -115,8 +115,8 @@ pub(crate) struct WatchGate {
 }
 
 impl WatchGate {
-    /// On commence à regarder `sharer` : rien n'est décodé avant sa
-    /// première image clé.
+    /// We start watching `sharer`: nothing is decoded before its
+    /// first key frame.
     pub(crate) fn new(sharer: UserId) -> Self {
         Self {
             sharer,
@@ -126,21 +126,21 @@ impl WatchGate {
         }
     }
 
-    /// Partageur regardé.
+    /// Watched sharer.
     pub(crate) fn sharer(&self) -> UserId {
         self.sharer
     }
 
-    /// Le son du partage peut-il être joué ?
+    /// Can the share sound be played?
     pub(crate) fn audio_allowed(&self) -> bool {
         self.started
     }
 
-    /// Image reçue à `now`. En attente d'une image clé, la première image
-    /// qui n'en est pas une la fait demander tout de suite : celle que le
-    /// serveur a demandée de lui-même a pu arriver avant que l'on regarde
-    /// (bascule), et il ignore une demande en double (une toutes les 500 ms
-    /// par partage).
+    /// Image received at `now`. Waiting for a key frame, the first image
+    /// that is not one makes it be requested right away: the one the
+    /// server requested by itself may have arrived before we started watching
+    /// (switch), and it ignores a duplicate request (one every 500 ms
+    /// per share).
     pub(crate) fn on_frame(
         &mut self,
         contiguous: bool,
@@ -161,18 +161,18 @@ impl WatchGate {
         self.request(now)
     }
 
-    /// Une réponse SDP vient d'être appliquée : `true` s'il faut demander
-    /// une image clé maintenant. Le serveur relaie sur une piste nouvelle
-    /// dès sa réponse, et str0m jette ce qui arrive sur une piste qu'il ne
-    /// connaît pas encore : l'image clé demandée par le serveur a pu s'y
-    /// perdre.
+    /// An SDP answer has just been applied: `true` if a key frame must be requested
+    /// now. The server relays on a new track
+    /// as soon as its answer, and str0m discards what arrives on a track it does not
+    /// know yet: the key frame requested by the server may have been lost
+    /// there.
     pub(crate) fn answered(&mut self, now: Instant) -> bool {
         self.awaiting_keyframe && self.request(now) == FrameVerdict::SkipAndRequest
     }
 
-    /// Une image n'a pas pu être décodée (erreur, file du décodeur
-    /// pleine) : on attend la prochaine image clé ; `true` s'il faut la
-    /// demander maintenant.
+    /// An image could not be decoded (error, decoder queue
+    /// full): we wait for the next key frame; `true` if it must be
+    /// requested now.
     pub(crate) fn lost(&mut self, now: Instant) -> bool {
         self.awaiting_keyframe = true;
         self.request(now) == FrameVerdict::SkipAndRequest
@@ -191,30 +191,30 @@ impl WatchGate {
     }
 }
 
-/// Message du serveur qui concerne la chaîne de partage d'une session.
+/// Server message that concerns a session's share chain.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ScreenSignal {
-    /// Réponse à l'offre de la session `screen`.
+    /// Answer to the `screen` session's offer.
     Answer(SessionDescription),
-    /// Le serveur a refusé l'offre en attente (erreur liée à sa requête).
+    /// The server refused the pending offer (error tied to its request).
     OfferRefused,
-    /// Nouveau plafond de débit des partages (F125).
+    /// New bitrate ceiling of the shares (F125).
     Cap(VideoBitrate),
-    /// Notre propre partage est arrêté (par nous, un admin, le droit du
-    /// canal ou un départ du vocal, F124).
+    /// Our own share is stopped (by us, an admin, the channel's
+    /// right or leaving voice, F124).
     OwnShareEnded(ShareStopReason),
-    /// Le partage que l'on regarde est arrêté.
+    /// The watched share is stopped.
     WatchedShareEnded,
 }
 
-/// Ce que la chaîne sait quand un message arrive.
+/// What the chain knows when a message arrives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct SignalContext {
-    /// Utilisateur de la session.
+    /// User of the session.
     pub(crate) me: UserId,
-    /// Partage regardé.
+    /// Watched share.
     pub(crate) watched: Option<UserId>,
-    /// Requête de l'offre qui attend sa réponse, si l'appelant l'a donnée.
+    /// Request of the offer awaiting its answer, if the caller gave it.
     pub(crate) offer: Option<RequestId>,
 }
 
@@ -235,9 +235,9 @@ impl SignalContext {
 }
 
 impl ScreenSignal {
-    /// Extrait ce qui concerne la chaîne de partage. Le serveur ne fait
-    /// jamais d'offre dans la session `screen` ni n'y envoie de candidat
-    /// (ICE-lite) ; la voix a sa session.
+    /// Extracts what concerns the share chain. The server never makes
+    /// an offer in the `screen` session nor sends a candidate there
+    /// (ICE-lite); voice has its own session.
     pub(crate) fn from_message(message: &ServerMessage, context: &SignalContext) -> Option<Self> {
         match message {
             ServerMessage::SdpAnswer { session, sdp } => match session {

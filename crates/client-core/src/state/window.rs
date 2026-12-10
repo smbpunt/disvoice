@@ -1,16 +1,16 @@
-//! Fenêtre de messages chargée d'un canal (F32, F214), en logique pure :
-//! une seule par canal, aux derniers messages ou détachée autour d'un
-//! message ancien.
+//! Loaded message window of a channel (F32, F214), as pure logic:
+//! a single one per channel, at the latest messages or detached around an
+//! old message.
 //!
-//! Une page d'historique ne dit pas à quelle requête elle répond : la
-//! fenêtre retient la seule page qu'elle attend (la dernière demandée) et
-//! n'accepte qu'une page qui lui correspond. Une page en retard (requête
-//! remplacée par un saut ou un retour aux derniers messages) est ignorée,
-//! sauf si elle forme à elle seule une fenêtre valable pour la page
-//! attendue (elle contient le message visé, ou va jusqu'au dernier message
-//! du canal) : chaque page est une suite continue de messages, avec ses
-//! deux bords. La fenêtre ne garde jamais deux morceaux séparés par un
-//! trou.
+//! A history page does not say which request it answers: the
+//! window keeps the single page it awaits (the last requested) and
+//! accepts only a page that matches it. A late page (request
+//! replaced by a jump or a return to the latest messages) is ignored,
+//! unless it alone forms a valid window for the awaited page
+//! (it contains the target message, or goes up to the last message
+//! of the channel): each page is a continuous run of messages, with its
+//! two edges. The window never keeps two pieces separated by a
+//! gap.
 
 use std::collections::{BTreeMap, BTreeSet};
 #[cfg(any(feature = "share", test))]
@@ -18,20 +18,20 @@ use std::ops::Bound;
 
 use disvoice_protocol::{ChatMessage, HistoryAnchor, HistoryState, MessageId, PinState};
 
-/// Où se trouve la fenêtre dans l'historique du canal.
+/// Where the window stands in the channel history.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum WindowPlace {
-    /// Elle contient les derniers messages : un message reçu s'y ajoute.
+    /// It contains the latest messages: a received message is added to it.
     #[default]
     Latest,
-    /// Des messages plus récents existent hors d'elle : un message reçu
-    /// n'y entre pas (il laisserait un trou), il ne compte que comme
-    /// non-lu.
+    /// More recent messages exist outside it: a received message
+    /// does not enter it (it would leave a gap), it counts only as
+    /// unread.
     Detached,
 }
 
-/// Page d'historique reçue : au plus 50 messages, du plus récent au plus
-/// ancien, et ce qu'il reste de chaque côté.
+/// History page received: at most 50 messages, from newest to
+/// oldest, and what remains on each side.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Page<'a> {
     pub(crate) messages: &'a [ChatMessage],
@@ -39,71 +39,71 @@ pub(crate) struct Page<'a> {
     pub(crate) newer: HistoryState,
 }
 
-/// Messages chargés d'un canal.
+/// Loaded messages of a channel.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct MessageWindow {
-    /// Messages chargés, par identifiant croissant, sans trou.
+    /// Loaded messages, by increasing identifier, without gaps.
     messages: BTreeMap<MessageId, ChatMessage>,
-    /// Le début du canal a été atteint.
+    /// The start of the channel has been reached.
     start_reached: bool,
     place: WindowPlace,
-    /// Page demandée et pas encore reçue.
+    /// Page requested and not yet received.
     awaited: Option<HistoryAnchor>,
-    /// Messages reçus en direct pendant que la fenêtre était détachée, donc
-    /// hors d'elle : une page qui dit « plus rien après » mais finit avant
-    /// eux ne rejoint pas les derniers messages (elle a été lue avant
-    /// leur arrivée).
+    /// Messages received live while the window was detached, hence
+    /// outside it: a page that says "nothing after" but ends before
+    /// them does not reach the latest messages (it was read before
+    /// their arrival).
     beyond: BTreeSet<MessageId>,
-    /// La fenêtre a reçu au moins une page : sans elle, les messages reçus
-    /// en direct ne sont que la fin du canal, pas son historique.
+    /// The window has received at least one page: without it, the messages received
+    /// live are only the end of the channel, not its history.
     paged: bool,
 }
 
 impl MessageWindow {
-    /// Messages chargés, du plus ancien au plus récent.
+    /// Loaded messages, from oldest to newest.
     pub(crate) fn messages(&self) -> impl Iterator<Item = &ChatMessage> {
         self.messages.values()
     }
 
-    /// Message chargé.
+    /// Loaded message.
     pub(crate) fn get(&self, id: MessageId) -> Option<&ChatMessage> {
         self.messages.get(&id)
     }
 
-    /// Plus ancien message chargé.
+    /// Oldest loaded message.
     pub(crate) fn oldest(&self) -> Option<MessageId> {
         self.messages.keys().next().copied()
     }
 
-    /// Plus récent message chargé.
+    /// Newest loaded message.
     pub(crate) fn newest(&self) -> Option<MessageId> {
         self.messages.keys().next_back().copied()
     }
 
-    /// Le début du canal est-il chargé ?
+    /// Is the start of the channel loaded?
     pub(crate) fn start_reached(&self) -> bool {
         self.start_reached
     }
 
-    /// Aux derniers messages ou détachée.
+    /// At the latest messages or detached.
     #[cfg(any(feature = "share", test))]
     pub(crate) fn place(&self) -> WindowPlace {
         self.place
     }
 
-    /// Page demandée et pas encore reçue.
+    /// Page requested and not yet received.
     #[cfg(feature = "share")]
     pub(crate) fn awaited(&self) -> Option<HistoryAnchor> {
         self.awaited
     }
 
-    /// A-t-elle reçu au moins une page ?
+    /// Has it received at least one page?
     #[cfg(any(feature = "share", test))]
     pub(crate) fn paged(&self) -> bool {
         self.paged
     }
 
-    /// Premier message chargé après `id`.
+    /// First message loaded after `id`.
     #[cfg(any(feature = "share", test))]
     pub(crate) fn first_after(&self, id: MessageId) -> Option<MessageId> {
         self.messages
@@ -112,15 +112,15 @@ impl MessageWindow {
             .map(|(id, _)| *id)
     }
 
-    /// Une page est demandée : c'est désormais la seule attendue. La
-    /// fenêtre ne change qu'à son arrivée (un retour aux derniers messages
-    /// qui échoue la laisse telle quelle).
+    /// A page is requested: it is now the only one awaited. The
+    /// window changes only on its arrival (a return to the latest messages
+    /// that fails leaves it as it is).
     pub(crate) fn requested(&mut self, anchor: HistoryAnchor) {
         self.awaited = Some(anchor);
     }
 
-    /// Page reçue : prise si elle répond à la page attendue, ignorée sinon.
-    /// Rend `true` si elle est prise.
+    /// Page received: taken if it answers the awaited page, otherwise ignored.
+    /// Returns `true` if it is taken.
     pub(crate) fn received(&mut self, page: Page<'_>) -> bool {
         let Some(anchor) = self.awaited else {
             return false;
@@ -145,9 +145,9 @@ impl MessageWindow {
         true
     }
 
-    /// Place de la fenêtre après une page qui dit ce qu'il reste après
-    /// elle : « plus rien » ne vaut que si aucun message reçu hors de la
-    /// fenêtre n'est plus récent que sa fin.
+    /// Window position after a page that says what remains after
+    /// it: "nothing more" holds only if no message received outside the
+    /// window is more recent than its end.
     fn settle(&mut self, newer: HistoryState) {
         let missed = self
             .beyond
@@ -162,9 +162,9 @@ impl MessageWindow {
         };
     }
 
-    /// La page répond-elle à `anchor` ? `before` et `after` ne sont que des
-    /// bornes : leur message a pu être supprimé depuis la demande, la page
-    /// touche alors le nouveau bord de la fenêtre.
+    /// Does the page answer `anchor`? `before` and `after` are only
+    /// bounds: their message may have been deleted since the request, the page
+    /// then touches the new edge of the window.
     fn fits(&self, anchor: HistoryAnchor, page: &Page<'_>) -> bool {
         let mut ids = page.messages.iter().map(|message| message.id);
         match anchor {
@@ -182,9 +182,9 @@ impl MessageWindow {
         }
     }
 
-    /// Fenêtre remplacée par la page, placée d'après ses bords. Une
-    /// fenêtre aux derniers messages garde ceux, reçus en direct, qui
-    /// suivent une page allant jusqu'au bout.
+    /// Window replaced by the page, placed according to its edges. A
+    /// window at the latest messages keeps those received live that
+    /// follow a page going all the way.
     fn replace(&mut self, page: &Page<'_>) {
         let end = page.messages.iter().map(|message| message.id).max();
         let to_end = self.place == WindowPlace::Latest && page.newer == HistoryState::Complete;
@@ -203,8 +203,8 @@ impl MessageWindow {
         self.settle(page.newer);
     }
 
-    /// Derniers messages joints à une fenêtre qui les touche déjà : le
-    /// début du canal suit la page si elle descend plus bas que la fenêtre.
+    /// Latest messages joined to a window that already touches them: the
+    /// start of the channel follows the page if it goes lower than the window.
     fn join(&mut self, page: &Page<'_>) {
         let lowest = page.messages.iter().map(|message| message.id).min();
         if self
@@ -222,16 +222,16 @@ impl MessageWindow {
         }
     }
 
-    /// Page plus ancienne demandée hors du gestionnaire (`Connection`) :
-    /// ajoutée telle quelle.
+    /// Older page requested outside the manager (`Connection`):
+    /// added as is.
     pub(crate) fn add_older(&mut self, messages: &[ChatMessage], older: HistoryState) {
         self.paged = true;
         self.insert(messages);
         self.start_reached = older == HistoryState::Complete;
     }
 
-    /// Message reçu en direct : ajouté seulement aux derniers messages ;
-    /// hors d'eux, il est retenu pour ne pas être manqué.
+    /// Message received live: added only to the latest messages;
+    /// outside them, it is retained so as not to be missed.
     pub(crate) fn created(&mut self, message: ChatMessage) {
         match self.place {
             WindowPlace::Latest => {
@@ -243,26 +243,26 @@ impl MessageWindow {
         }
     }
 
-    /// Message modifié : remplacé s'il est chargé.
+    /// Edited message: replaced if loaded.
     pub(crate) fn edited(&mut self, message: ChatMessage) {
         if let Some(known) = self.messages.get_mut(&message.id) {
             *known = message;
         }
     }
 
-    /// Message épinglé ou désépinglé : sa marque suit, s'il est chargé.
+    /// Message pinned or unpinned: its mark follows, if loaded.
     pub(crate) fn pin_changed(&mut self, id: MessageId, pin: PinState) {
         if let Some(known) = self.messages.get_mut(&id) {
             known.pin = pin;
         }
     }
 
-    /// Change chaque message chargé (ligne du message cité, F212, F213).
+    /// Changes each loaded message (line of the quoted message, F212, F213).
     pub(crate) fn each_mut(&mut self, change: impl FnMut(&mut ChatMessage)) {
         self.messages.values_mut().for_each(change);
     }
 
-    /// Message supprimé : retiré.
+    /// Deleted message: removed.
     pub(crate) fn deleted(&mut self, id: MessageId) {
         self.messages.remove(&id);
         self.beyond.remove(&id);

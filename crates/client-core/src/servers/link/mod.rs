@@ -1,6 +1,6 @@
-//! Connexion à un serveur, tenue par une tâche : connexion, reconnexion
-//! automatique (F08) et retour dans le dernier canal vocal. La tâche reçoit
-//! ses ordres du gestionnaire et lui rend ses événements par messages.
+//! Connection to a server, held by a task: connection, automatic
+//! reconnection (F08) and return to the last voice channel. The task receives
+//! its orders from the manager and returns its events to it by messages.
 
 mod online;
 mod route;
@@ -23,17 +23,17 @@ use crate::fingerprint::Fingerprint;
 use crate::identity::Identity;
 use crate::voice::OutgoingFrame;
 
-/// Surveillance d'une connexion silencieuse (réseau coupé sans fermeture).
+/// Monitoring of a silent connection (network cut without closing).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Keepalive {
     /// Intervalle entre deux pings WebSocket.
     pub interval: Duration,
-    /// Silence du serveur au-delà duquel la connexion est jugée perdue.
+    /// Server silence beyond which the connection is judged lost.
     pub timeout: Duration,
 }
 
 impl Default for Keepalive {
-    /// Un ping toutes les 10 s, coupure après 30 s de silence.
+    /// One ping every 10 s, cut after 30 s of silence.
     fn default() -> Self {
         Self {
             interval: Duration::from_secs(10),
@@ -42,34 +42,34 @@ impl Default for Keepalive {
     }
 }
 
-/// Ordre du gestionnaire à une connexion.
+/// Manager order to a connection.
 pub(crate) enum LinkCommand {
-    /// Rejoindre ce canal vocal (et y revenir après une coupure).
+    /// Join this voice channel (and come back to it after a cut).
     JoinVoice(ChannelId),
-    /// Quitter le vocal.
+    /// Leave voice.
     LeaveVoice,
-    /// Envoyer une requête et rendre la réponse du serveur.
+    /// Send a request and return the server's response.
     Request {
         message: ClientMessage,
         reply: oneshot::Sender<Result<(), RequestError>>,
     },
-    /// Envoyer une offre de la session `screen` et rendre l'identifiant de
-    /// sa requête : sa réponse (`ack`, `error`, `sdp_answer`) arrive comme
-    /// un événement, pour la chaîne de partage.
+    /// Send an offer of the `screen` session and return the identifier of
+    /// its request: its response (`ack`, `error`, `sdp_answer`) arrives as
+    /// an event, for the share chain.
     #[cfg(feature = "share")]
     Signal {
         message: ClientMessage,
         sent: oneshot::Sender<Result<disvoice_protocol::RequestId, RequestError>>,
     },
-    /// Se déconnecter et arrêter la tâche.
+    /// Disconnect and stop the task.
     Stop,
 }
 
-/// Événement d'une connexion pour le gestionnaire.
+/// Event of a connection for the manager.
 pub(crate) enum LinkEvent {
     Status(ConnectionStatus),
-    /// Connexion établie : état complet du serveur, certificat présenté et
-    /// adresse locale vers le serveur (pour les sessions WebRTC).
+    /// Connection established: full server state, certificate presented and
+    /// local address towards the server (for WebRTC sessions).
     Welcome {
         welcome: Box<Welcome>,
         fingerprint: Fingerprint,
@@ -78,12 +78,12 @@ pub(crate) enum LinkEvent {
     },
     Message(ServerMessage),
     Voice(VoiceStatus),
-    /// `set_server_password` de ce client accepté (F133) : la connexion
-    /// envoie désormais ce mot de passe (`None` : serveur public).
+    /// This client's `set_server_password` accepted (F133): the connection
+    /// now sends this password (`None`: public server).
     PasswordSet(Option<ServerPassword>),
 }
 
-/// Dépendances communes à toutes les connexions.
+/// Dependencies common to all connections.
 #[derive(Clone)]
 pub(crate) struct LinkShared {
     pub(crate) identity: Arc<Identity>,
@@ -93,35 +93,35 @@ pub(crate) struct LinkShared {
     pub(crate) events: mpsc::UnboundedSender<(ServerId, LinkEvent)>,
     pub(crate) frames_in: mpsc::Sender<ServerFrame>,
     pub(crate) frames_out: broadcast::Sender<OutgoingFrame>,
-    /// Serveur dont le canal vocal est actif (F07) : seul lui émet et rend
-    /// des trames.
+    /// Server whose voice channel is active (F07): only it sends and returns
+    /// frames.
     pub(crate) active: watch::Receiver<Option<ServerId>>,
-    /// Micro et casque choisis (F140), annoncés au serveur.
+    /// Microphone and headset chosen (F140), announced to the server.
     pub(crate) self_voice: watch::Receiver<SelfVoice>,
 }
 
-/// Accès du gestionnaire à une connexion.
+/// Manager's access to a connection.
 pub(crate) struct LinkHandle {
     commands: mpsc::UnboundedSender<LinkCommand>,
     task: JoinHandle<()>,
 }
 
 impl LinkHandle {
-    /// Transmet un ordre ; `false` si la tâche est terminée.
+    /// Passes an order; `false` if the task has ended.
     pub(crate) fn send(&self, command: LinkCommand) -> bool {
         self.commands.send(command).is_ok()
     }
 
-    /// Arrête la connexion et attend la fin de la tâche.
+    /// Stops the connection and waits for the task to end.
     pub(crate) async fn stop(self) {
         let _ = self.commands.send(LinkCommand::Stop);
         if let Err(error) = self.task.await {
-            tracing::warn!("arrêt d'une connexion : {error}");
+            tracing::warn!("connection stopped: {error}");
         }
     }
 }
 
-/// Démarre la tâche d'une connexion.
+/// Starts the task of a connection.
 pub(crate) fn spawn(
     id: ServerId,
     request: ConnectRequest,
@@ -144,22 +144,22 @@ pub(crate) fn spawn(
     }
 }
 
-/// Suite après un ordre reçu hors connexion.
+/// What follows after an order received outside a connection.
 enum Flow {
     Continue,
     Stop,
 }
 
-/// État de la tâche, d'une connexion à l'autre.
+/// State of the task, from one connection to the next.
 struct Link {
     id: ServerId,
     request: ConnectRequest,
-    /// Empreinte épinglée : un certificat différent arrête tout.
+    /// Pinned fingerprint: a different certificate stops everything.
     pinned: Option<Fingerprint>,
     shared: LinkShared,
     commands: mpsc::UnboundedReceiver<LinkCommand>,
     frames_out: broadcast::Receiver<OutgoingFrame>,
-    /// Dernier canal vocal demandé, rejoint après chaque reconnexion (F08).
+    /// Last voice channel requested, rejoined after each reconnection (F08).
     desired_voice: Option<ChannelId>,
 }
 
@@ -200,7 +200,7 @@ impl Link {
         self.stopped(StopReason::Removed);
     }
 
-    /// Une tentative de connexion ; `None` si l'arrêt est demandé pendant.
+    /// One connection attempt; `None` if stopping is requested meanwhile.
     async fn connect(&mut self) -> Option<Result<Connection, ConnectError>> {
         let identity = Arc::clone(&self.shared.identity);
         let request = self.request.clone();
@@ -219,7 +219,7 @@ impl Link {
         }
     }
 
-    /// Attend avant le prochain essai ; `false` si l'arrêt est demandé.
+    /// Waits before the next try; `false` if stopping is requested.
     async fn wait(&mut self, delay: Duration) -> bool {
         let sleep = tokio::time::sleep(delay);
         tokio::pin!(sleep);
@@ -235,8 +235,8 @@ impl Link {
         }
     }
 
-    /// Ordre reçu sans connexion : le canal vocal voulu est retenu pour la
-    /// reconnexion, les requêtes sont refusées.
+    /// Order received without a connection: the wanted voice channel is kept for
+    /// the reconnection, requests are refused.
     fn offline_command(&mut self, command: Option<LinkCommand>) -> Flow {
         match command {
             None | Some(LinkCommand::Stop) => return Flow::Stop,
@@ -262,12 +262,12 @@ impl Link {
     }
 
     fn emit(&self, event: LinkEvent) {
-        // Gestionnaire fermé : plus personne n'écoute.
+        // Manager closed: nobody is listening any more.
         let _ = self.shared.events.send((self.id, event));
     }
 
-    /// Accès du serveur lu à la connexion ou annoncé : un serveur public ne
-    /// reçoit plus de mot de passe, ni maintenant ni aux reconnexions
+    /// Server access read at connection or announced: a public server no longer
+    /// receives a password, neither now nor at reconnections
     /// (F132).
     fn follow_access(&mut self, access: ServerAccess) {
         if access == ServerAccess::Public {
@@ -275,14 +275,14 @@ impl Link {
         }
     }
 
-    /// `set_server_password` de ce client accepté (F133) : le nouveau mot
-    /// de passe sert aux reconnexions, et le gestionnaire le garde.
+    /// This client's `set_server_password` accepted (F133): the new
+    /// password is used for reconnections, and the manager keeps it.
     fn password_set(&mut self, password: Option<ServerPassword>) {
         self.request.password = password.clone();
         self.emit(LinkEvent::PasswordSet(password));
     }
 
-    /// Le canal vocal de ce serveur est-il le canal actif (F07) ?
+    /// Is this server's voice channel the active channel (F07)?
     fn is_active(&self) -> bool {
         *self.shared.active.borrow() == Some(self.id)
     }

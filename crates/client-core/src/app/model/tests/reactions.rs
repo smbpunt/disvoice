@@ -1,6 +1,6 @@
-//! Réactions côté interface : pastilles (F206), clic qui ajoute ou retire
-//! (F207), infobulle « qui a réagi » (F208), limite à 5 annoncée par le
-//! sélecteur et refus du serveur (F209), « Retirer » d'un admin (F210).
+//! Interface-side reactions: pills (F206), click that adds or removes
+//! (F207), "who reacted" tooltip (F208), limit of 5 announced by the
+//! picker and server refusal (F209), an admin's "Remove" (F210).
 
 use disvoice_protocol::{
     ClientMessage, Emoji, ErrorCode, HistoryState, MessageReaction, OwnReaction, ReactionChange,
@@ -14,7 +14,7 @@ use crate::app::view::{ChatView, PickerContent, ReactionsView};
 use crate::servers::{RequestError, ServerId};
 
 pub(super) const SERVER: ServerId = ServerId(1);
-/// Message de bob qui porte les réactions.
+/// Message from bob that carries the reactions.
 pub(super) const POST: u64 = 10;
 /// Texte de F209.
 pub(super) const LIMIT: &str = "Ce message a déjà 5 réactions différentes.";
@@ -32,8 +32,8 @@ pub(super) fn reaction(text: &str, count: u32, own: OwnReaction) -> MessageReact
     }
 }
 
-/// Serveur affiché, « annonces » chargé : le message de bob, puis le mien,
-/// avec ces réactions au premier.
+/// Displayed server, "annonces" loaded: bob's message, then mine,
+/// with these reactions on the first.
 pub(super) fn harness(role: Role, reactions: Vec<MessageReaction>) -> Harness {
     let mut harness = Harness::new();
     harness.connect(1, "Un", role);
@@ -54,7 +54,11 @@ pub(super) fn harness(role: Role, reactions: Vec<MessageReaction>) -> Harness {
 }
 
 pub(super) fn chat(harness: &Harness) -> ChatView {
-    harness.server_view().chat().cloned().expect("chat affiché")
+    harness
+        .server_view()
+        .chat()
+        .cloned()
+        .expect("displayed chat")
 }
 
 pub(super) fn reactions(harness: &Harness) -> ReactionsView {
@@ -63,10 +67,10 @@ pub(super) fn reactions(harness: &Harness) -> ReactionsView {
         .messages
         .iter()
         .find(|shown| shown.id == message_id(POST));
-    post.expect("message chargé").reactions.clone()
+    post.expect("loaded message").reactions.clone()
 }
 
-/// Pastilles : emoji, nombre, la mienne.
+/// Pills: emoji, count, mine.
 fn chips(harness: &Harness) -> Vec<(&'static str, String, bool)> {
     let view = reactions(harness);
     view.chips
@@ -90,7 +94,7 @@ pub(super) fn changed(text: &str, by: u64, change: ReactionChange, count: u32) -
     }
 }
 
-/// Requêtes envoyées, avec leur but.
+/// Requests sent, with their purpose.
 pub(super) fn requests(commands: &[Command]) -> Vec<(ClientMessage, Purpose)> {
     commands
         .iter()
@@ -122,8 +126,8 @@ pub(super) fn four() -> Vec<MessageReaction> {
         .collect()
 }
 
-/// F206 : pastilles dans l'ordre de `history`, la mienne en avant sans
-/// changer de place ; un emoji nouveau va à la fin.
+/// F206: pills in `history` order, mine forward without
+/// changing place; a new emoji goes to the end.
 #[test]
 fn chips_keep_their_order_and_mine_stands_out() {
     let mut harness = harness(
@@ -149,8 +153,8 @@ fn chips_keep_their_order_and_mine_stands_out() {
     );
 }
 
-/// F207 : un clic retire ma réaction, ou ajoute la mienne ; jamais refusé
-/// par le client, même à 5 emojis.
+/// F207: a click removes my reaction, or adds mine; never refused
+/// by the client, even at 5 emojis.
 #[test]
 fn a_click_on_a_chip_adds_or_removes_mine() {
     let mut list = four();
@@ -189,12 +193,12 @@ fn a_click_on_a_chip_adds_or_removes_mine() {
         &mut harness,
         ReactIntent::Toggle(message_id(POST), emoji("🐶")),
     );
-    assert!(requests(&unknown).is_empty(), "pas de pastille");
+    assert!(requests(&unknown).is_empty(), "no pill");
 }
 
-/// F209 : le sélecteur ouvert pour un message à 4 emojis montre la grille,
-/// annonce la limite quand le cinquième arrive, puis la grille revient
-/// quand une pastille disparaît.
+/// F209: the picker opened for a message with 4 emojis shows the grid,
+/// announces the limit when the fifth arrives, then the grid comes back
+/// when a pill disappears.
 #[test]
 fn the_picker_announces_the_limit_live() {
     let mut harness = harness(Role::Member, four());
@@ -209,7 +213,7 @@ fn the_picker_announces_the_limit_live() {
         Some(PickerContent::Limit(LIMIT.into()))
     );
     let entered = react(&mut harness, ReactIntent::PickFirst);
-    assert!(requests(&entered).is_empty(), "grille masquée : rien");
+    assert!(requests(&entered).is_empty(), "grid hidden: nothing");
     harness.message(
         SERVER,
         ServerMessage::ReactionCleared {
@@ -233,11 +237,11 @@ fn the_picker_announces_the_limit_live() {
             Purpose::React
         )]
     );
-    assert!(chat(&harness).picker.is_none(), "fermé après le choix");
+    assert!(chat(&harness).picker.is_none(), "closed after the choice");
 }
 
-/// F209 : le refus du serveur dit le texte de la fiche ; un autre refus
-/// dit sa raison.
+/// F209: the server's refusal says the spec's text; another refusal
+/// says its reason.
 #[test]
 fn a_refusal_shows_the_limit_text() {
     let mut harness = harness(Role::Member, four());
@@ -247,12 +251,12 @@ fn a_refusal_shows_the_limit_text() {
     harness
         .model
         .request_failed(SERVER, Purpose::React, &RequestError::NotConnected);
-    let notice = harness.view().notice.expect("refus expliqué");
+    let notice = harness.view().notice.expect("refusal explained");
     assert!(notice.starts_with("Réaction refusée : "), "{notice}");
 }
 
-/// Le sélecteur du brouillon insère l'emoji à la place du curseur, comme
-/// un caractère (F203) ; Échap le ferme sans toucher au brouillon.
+/// The draft's picker inserts the emoji at the cursor's place, like
+/// a character (F203); Esc closes it without touching the draft.
 #[test]
 fn the_draft_picker_inserts_at_the_caret() {
     let mut harness = harness(Role::Member, Vec::new());
@@ -273,8 +277,8 @@ fn the_draft_picker_inserts_at_the_caret() {
     assert!(chat(&harness).picker.is_none());
 }
 
-/// F204 : `:nom` propose des emojis avant les pseudos ; flèches, Entrée
-/// qui remplace le nom par l'emoji sans envoyer, Échap qui ferme.
+/// F204: `:name` proposes emojis before nicknames; arrows, Enter
+/// which replaces the name with the emoji without sending, Esc which closes.
 #[test]
 fn typing_a_name_completes_an_emoji() {
     use crate::app::intent::Field;
@@ -287,7 +291,10 @@ fn typing_a_name_completes_an_emoji() {
     assert_eq!(labels(&harness), ["👍 :thumbsup:", "👎 :thumbsdown:"]);
     harness.intent(Intent::ArrowDown(Field::Composer));
     let commands = harness.intent(Intent::Submit(Field::Composer));
-    assert!(requests(&commands).is_empty(), "Entrée valide sans envoyer");
+    assert!(
+        requests(&commands).is_empty(),
+        "Enter validates without sending"
+    );
     assert_eq!(chat(&harness).composer.draft.text, "salut 👎");
     harness.intent(Intent::Edit(Field::Composer, "ok :smile".into()));
     assert!(!labels(&harness).is_empty());

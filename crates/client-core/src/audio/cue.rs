@@ -1,12 +1,12 @@
-//! Sons d'interface (F58, F59, F115, F135 à F138) : courtes formes d'onde
-//! générées dans le code (aucun fichier audio), une par événement,
-//! calculées une fois à la création du moteur, puis ajoutées au mixage
-//! local par le thread de traitement. Elles ne passent jamais par
-//! l'encodeur : rien n'est envoyé aux autres. Hors du vocal, un son est
-//! joué seul (voir `cue_output`).
+//! Interface sounds (F58, F59, F115, F135 to F138): short waveforms
+//! generated in code (no audio file), one per event,
+//! computed once at engine creation, then added to the local
+//! mix by the processing thread. They never go through
+//! the encoder: nothing is sent to the others. Outside voice, a sound is
+//! played alone (see `cue_output`).
 //!
-//! Chaque son est une courte mélodie de deux ou trois notes, toutes de la
-//! même durée totale ; deux événements n'ont jamais la même mélodie
+//! Each sound is a short melody of two or three notes, all of the
+//! same total duration; no two events ever have the same melody
 //! (F138).
 
 use std::f32::consts::TAU;
@@ -14,49 +14,49 @@ use std::f32::consts::TAU;
 use super::SAMPLE_RATE;
 use super::settings::{CueVolume, Toggle};
 
-/// Son d'interface : un par événement (F138).
+/// Interface sound: one per event (F138).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CueKind {
-    /// Arrivée dans le canal : deux notes montantes.
+    /// Arrival in the channel: two rising notes.
     Joined,
-    /// Départ du canal : deux notes descendantes.
+    /// Departure from the channel: two falling notes.
     Left,
-    /// Message qui me mentionne (F115) : deux notes aiguës montantes.
+    /// Message that mentions me (F115): two high rising notes.
     Mention,
-    /// Déplacé par un admin dans mon canal (F135, F136).
+    /// Moved by an admin into my channel (F135, F136).
     MovedIn,
-    /// Déplacé par un admin hors de mon canal (F136).
+    /// Moved by an admin out of my channel (F136).
     MovedOut,
-    /// Micro coupé par un admin (F135, F136).
+    /// Microphone muted by an admin (F135, F136).
     AdminMuted,
-    /// Micro rétabli par un admin (F135, F136).
+    /// Microphone restored by an admin (F135, F136).
     AdminUnmuted,
-    /// Sorti du vocal par un admin, ou canal devenu réservé (F135, F136).
+    /// Removed from voice by an admin, or channel became restricted (F135, F136).
     Removed,
-    /// Expulsé du serveur (F135, F136).
+    /// Kicked from the server (F135, F136).
     Kicked,
-    /// Banni du serveur (F135, F136).
+    /// Banned from the server (F135, F136).
     Banned,
-    /// Partage d'écran démarré dans mon canal (F136).
+    /// Screen share started in my channel (F136).
     ShareStarted,
-    /// Partage d'écran arrêté par un admin (F135, F136).
+    /// Screen share stopped by an admin (F135, F136).
     ShareStoppedByAdmin,
-    /// Nommé admin (F135).
+    /// Made admin (F135).
     Promoted,
-    /// Rôle admin retiré (F135).
+    /// Admin role removed (F135).
     Demoted,
-    /// Mon micro coupé par ma bascule (F137).
+    /// My microphone muted by my toggle (F137).
     MicMuted,
-    /// Mon micro rétabli par ma bascule (F137).
+    /// My microphone restored by my toggle (F137).
     MicUnmuted,
-    /// Mon casque coupé par ma bascule (F137) : seul son joué casque coupé.
+    /// My headset muted by my toggle (F137): the only sound played with the headset muted.
     Deafened,
-    /// Mon casque rétabli par ma bascule (F137).
+    /// My headset restored by my toggle (F137).
     Undeafened,
 }
 
 impl CueKind {
-    /// Tous les sons, dans l'ordre de leur déclaration.
+    /// All the sounds, in the order of their declaration.
     pub(crate) const ALL: [CueKind; 18] = [
         Self::Joined,
         Self::Left,
@@ -78,17 +78,17 @@ impl CueKind {
         Self::Undeafened,
     ];
 
-    /// Rang dans [`Self::ALL`].
+    /// Rank in [`Self::ALL`].
     fn index(self) -> usize {
         self as usize
     }
 
-    /// Le son est-il joué casque coupé (F138) ? Seul « Casque coupé ».
+    /// Is the sound played with the headset muted (F138)? Only "Headset muted".
     pub(crate) fn plays_when_deafened(self) -> bool {
         self == Self::Deafened
     }
 
-    /// Notes de la mélodie, en Hz.
+    /// Notes of the melody, in Hz.
     fn melody(self) -> &'static [f32] {
         match self {
             Self::Joined => &[D5, A5],
@@ -113,29 +113,29 @@ impl CueKind {
     }
 }
 
-/// Échantillons par milliseconde, à 48 kHz.
+/// Samples per millisecond, at 48 kHz.
 const PER_MS: usize = SAMPLE_RATE as usize / 1000;
 
-/// Durée de chaque note d'une mélodie de deux notes, en ms.
+/// Duration of each note of a two-note melody, in ms.
 const NOTE_MS: usize = 70;
 
-/// Silence entre deux notes d'une mélodie de deux notes, en ms.
+/// Silence between two notes of a two-note melody, in ms.
 const GAP_MS: usize = 15;
 
-/// Durée de chaque note d'une mélodie de trois notes, en ms : même durée
-/// totale qu'avec deux notes.
+/// Duration of each note of a three-note melody, in ms: same total duration
+/// as with two notes.
 const SHORT_NOTE_MS: usize = 45;
 
-/// Silence entre deux notes d'une mélodie de trois notes, en ms.
+/// Silence between two notes of a three-note melody, in ms.
 const SHORT_GAP_MS: usize = 10;
 
-/// Montée au début d'une note, en ms : évite le clic d'attaque.
+/// Rise at the start of a note, in ms: avoids the attack click.
 const ATTACK_MS: usize = 5;
 
-/// Extinction à la fin d'une note, en ms.
+/// Fade-out at the end of a note, in ms.
 const RELEASE_MS: usize = 30;
 
-/// Notes utilisées, en Hz (gamme tempérée, la 4 à 440 Hz).
+/// Notes used, in Hz (equal temperament, A4 at 440 Hz).
 const A4: f32 = 440.0;
 const D5: f32 = 587.33;
 const E5: f32 = 659.26;
@@ -146,15 +146,15 @@ const B5: f32 = 987.77;
 const D6: f32 = 1174.66;
 const E6: f32 = 1318.51;
 
-/// Crête d'un son à 100 % : sous le coude du limiteur, il passe intact
-/// quand personne ne parle.
+/// Peak of a sound at 100%: under the limiter's knee, it passes intact
+/// when nobody is speaking.
 const PEAK: f32 = 0.5;
 
-/// Longueur d'un son, en échantillons à 48 kHz (155 ms), quel qu'il soit.
+/// Length of a sound, in samples at 48 kHz (155 ms), whichever it is.
 pub(crate) const CUE_SAMPLES: usize = (2 * NOTE_MS + GAP_MS) * PER_MS;
 
-/// Formes d'onde de tous les sons, calculées une fois, rangées dans
-/// l'ordre de [`CueKind::ALL`].
+/// Waveforms of all the sounds, computed once, filed in
+/// the order of [`CueKind::ALL`].
 struct CueBank {
     waveforms: Box<[Box<[f32]>]>,
 }
@@ -174,8 +174,8 @@ impl CueBank {
     }
 }
 
-/// Forme d'onde d'un son, à 48 kHz, crête [`PEAK`], longue de
-/// [`CUE_SAMPLES`].
+/// Waveform of a sound, at 48 kHz, peak [`PEAK`], [`CUE_SAMPLES`]
+/// long.
 pub(crate) fn waveform(kind: CueKind) -> Box<[f32]> {
     let melody = kind.melody();
     let (note_ms, gap_ms) = match melody.len() {
@@ -193,9 +193,9 @@ pub(crate) fn waveform(kind: CueKind) -> Box<[f32]> {
     samples.into_boxed_slice()
 }
 
-/// Une note de `len` échantillons : fondamentale et deux harmoniques
-/// (timbre plus doux qu'un sinus pur), sous une enveloppe montée puis
-/// extinction.
+/// A note of `len` samples: fundamental and two harmonics
+/// (softer timbre than a pure sine), under a rising then
+/// fading envelope.
 fn note(frequency: f32, len: usize) -> impl Iterator<Item = f32> {
     (0..len).map(move |index| {
         let attack = index as f32 / (ATTACK_MS * PER_MS) as f32;
@@ -207,13 +207,13 @@ fn note(frequency: f32, len: usize) -> impl Iterator<Item = f32> {
     })
 }
 
-/// Lecteur des sons, tenu par la chaîne de réception. Il n'alloue qu'à sa
-/// création.
+/// Sound player, held by the receive chain. It allocates only at its
+/// creation.
 pub(crate) struct CuePlayer {
     bank: CueBank,
     enabled: Toggle,
     volume: CueVolume,
-    /// Son en cours et position dans sa forme d'onde.
+    /// Sound in progress and position in its waveform.
     playing: Option<(CueKind, usize)>,
 }
 
@@ -227,7 +227,7 @@ impl CuePlayer {
         }
     }
 
-    /// Case « Sons d'interface » (F60) ; décochée, le son en cours se tait.
+    /// "Interface sounds" checkbox (F60); unchecked, the current sound goes quiet.
     pub(crate) fn set_enabled(&mut self, enabled: Toggle) {
         self.enabled = enabled;
         if enabled == Toggle::Off {
@@ -235,13 +235,13 @@ impl CuePlayer {
         }
     }
 
-    /// Volume des sons (F60).
+    /// Volume of the sounds (F60).
     pub(crate) fn set_volume(&mut self, volume: CueVolume) {
         self.volume = volume;
     }
 
-    /// Lance un son depuis son début ; il remplace celui en cours. Rien si
-    /// les sons sont coupés.
+    /// Starts a sound from its beginning; it replaces the current one. Nothing if
+    /// the sounds are off.
     pub(crate) fn start(&mut self, kind: CueKind) {
         match self.enabled {
             Toggle::On => self.playing = Some((kind, 0)),
@@ -249,13 +249,13 @@ impl CuePlayer {
         }
     }
 
-    /// Interrompt le son en cours.
+    /// Interrupts the current sound.
     pub(crate) fn stop(&mut self) {
         self.playing = None;
     }
 
-    /// Casque coupé (F138) : le son en cours se tait, sauf « Casque coupé »
-    /// lui-même, qui passe en entier.
+    /// Headset muted (F138): the current sound goes quiet, except "Headset muted"
+    /// itself, which plays in full.
     pub(crate) fn deafen(&mut self) {
         if self
             .playing
@@ -265,12 +265,12 @@ impl CuePlayer {
         }
     }
 
-    /// Un son est-il en cours ?
+    /// Is a sound in progress?
     pub(crate) fn is_playing(&self) -> bool {
         self.playing.is_some()
     }
 
-    /// Ajoute au mixage la suite du son en cours, à son volume.
+    /// Adds to the mix the rest of the current sound, at its volume.
     pub(crate) fn add_to(&mut self, mix: &mut [f32]) {
         let Some((kind, position)) = self.playing else {
             return;

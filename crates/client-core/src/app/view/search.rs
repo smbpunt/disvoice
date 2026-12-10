@@ -19,14 +19,14 @@ use crate::state::ServerState;
 pub struct SearchBarView {
     /// Texte saisi.
     pub query: FieldView,
-    /// Placeholder of the empty bar: « Rechercher dans {serveur} ».
+    /// Placeholder of the empty bar: "Search in {server}".
     pub placeholder: String,
 }
 
 /// Choice of scope, at the top of the results.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SearchScopeView {
-    /// « Ce canal » ou « Tout le serveur ».
+    /// "This channel" or "Whole server".
     pub label: String,
     /// Choix en cours.
     pub selected: bool,
@@ -34,71 +34,71 @@ pub struct SearchScopeView {
     pub intent: Intent,
 }
 
-/// Résultats de la colonne de droite (F222).
+/// Right column results (F222).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SearchView {
-    /// « Ce canal » and « Tout le serveur », in this order, at the top of
+    /// "This channel" and "Whole server", in this order, at the top of
     /// the results (F220).
     pub scopes: Vec<SearchScopeView>,
     /// Contenu.
     pub body: SearchBody,
-    /// Bas de la liste.
+    /// Bottom of the list.
     pub more: SearchMore,
-    /// Ferme la recherche, la colonne revient aux membres.
+    /// Closes the search, the column goes back to the members.
     pub close: Intent,
 }
 
-/// Contenu des résultats.
+/// Content of the results.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SearchBody {
-    /// « Tapez au moins deux caractères. » : rien n'a été envoyé (F221).
+    /// "Type at least two characters.": nothing was sent (F221).
     TooShort,
-    /// Première page attendue.
+    /// First page awaited.
     Searching,
-    /// Première page refusée ou perdue.
+    /// First page refused or lost.
     Failed(SearchFailureView),
-    /// « Aucun résultat. » (F222).
+    /// "No results." (F222).
     Empty,
-    /// Résultats, du plus récent au plus ancien.
+    /// Results, from most recent to oldest.
     Items(Vec<SearchItemView>),
 }
 
-/// Bas de la liste des résultats.
+/// Bottom of the results list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SearchMore {
-    /// Plus rien à charger.
+    /// Nothing more to load.
     Complete,
-    /// « Voir plus de résultats ».
+    /// "See more results".
     More(Intent),
     /// Page suivante attendue.
     Loading,
-    /// Page suivante refusée ou perdue.
+    /// Next page refused or lost.
     Failed(SearchFailureView),
 }
 
-/// Échec d'une page, avec sa raison et de quoi réessayer.
+/// Failure of a page, with its reason and a way to retry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SearchFailureView {
     /// « Recherche impossible : {raison} ».
     pub text: String,
-    /// « Réessayer ».
+    /// "Retry".
     pub retry: Intent,
 }
 
-/// Un résultat (F222).
+/// A result (F222).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SearchItemView {
-    /// Pseudo de l'auteur.
+    /// Nickname of the author.
     pub author: String,
-    /// Date et heure d'envoi.
+    /// Date and time sent.
     pub time: String,
-    /// Nom du canal du message.
+    /// Channel name of the message.
     pub channel: String,
-    /// Texte ou vocal, pour le signe devant le nom.
+    /// Text or voice, for the sign before the name.
     pub channel_kind: ChannelKindView,
-    /// Extrait, mots trouvés en évidence, spoilers masqués (F193, F222).
+    /// Excerpt, found words highlighted, spoilers hidden (F193, F222).
     pub excerpt: Vec<ExcerptPart>,
-    /// Action d'un clic : saut au message, en ouvrant son canal (F214).
+    /// Click action: jump to the message, opening its channel (F214).
     pub jump: Intent,
 }
 
@@ -137,8 +137,8 @@ pub(super) fn list(model: &AppModel, panel: &SearchPanel, state: &ServerState) -
     }
 }
 
-/// Contenu : attente, échec ou aucun résultat tant que rien n'est
-/// arrivé, sinon les résultats.
+/// Content: waiting, failure or no result as long as nothing has
+/// arrived, otherwise the results.
 fn body(model: &AppModel, running: &Running, state: &ServerState) -> SearchBody {
     let list = &running.list;
     if !list.loaded() {
@@ -159,7 +159,7 @@ fn body(model: &AppModel, running: &Running, state: &ServerState) -> SearchBody 
     }
 }
 
-/// Bas de la liste, une fois la première page arrivée.
+/// Bottom of the list, once the first page has arrived.
 fn more(model: &AppModel, running: &Running) -> SearchMore {
     if !running.list.loaded() {
         return SearchMore::Complete;

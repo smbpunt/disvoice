@@ -1,4 +1,4 @@
-//! F177 : les trois tris, avec leurs égalités, appliqués dans chaque
+//! F177: the three sorts, with their ties, applied in each
 //! section.
 
 use super::super::super::home::{Activity, Reach};
@@ -21,14 +21,14 @@ fn offline(name: &str) -> Entry {
     }
 }
 
-/// Toutes les cartes sont « Sans dossier » : l'ordre de la section est
-/// celui du tri.
+/// All the cards are "No folder": the section order is
+/// that of the sort.
 fn sorted(library: &Library, entries: &[Entry]) -> Vec<String> {
     names(entries, &library.arrange(entries).unfiled)
 }
 
-/// « Activité » (par défaut) : mentions personnelles, puis `@tous`, puis
-/// non-lus, puis nom ; les serveurs non connectés en dernier, par nom.
+/// "Activity" (default): personal mentions, then `@all`, then
+/// unreads, then name; unconnected servers last, by name.
 #[test]
 fn activity_puts_mentions_first_and_offline_servers_last() {
     let library = Library::default();
@@ -56,8 +56,8 @@ fn activity_puts_mentions_first_and_offline_servers_last() {
     );
 }
 
-/// À activité égale, le nom (sans tenir compte des capitales) ; à nom
-/// égal, l'ordre de la liste.
+/// At equal activity, the name (ignoring capitals); at
+/// equal name, the list order.
 #[test]
 fn activity_ties_fall_back_to_the_name_then_the_list() {
     let library = Library::default();
@@ -74,11 +74,11 @@ fn activity_ties_fall_back_to_the_name_then_the_list() {
         names(&entries, &order),
         ["alpha", "Bravo", "delta", "Delta"]
     );
-    assert_eq!(order, [3, 1, 0, 2], "les deux « delta » gardent leur ordre");
+    assert_eq!(order, [3, 1, 0, 2], "the two \"delta\" keep their order");
 }
 
-/// « Nom » : par nom sans tenir compte des capitales, l'activité et l'état
-/// ne comptent pas ; à nom égal, l'ordre de la liste.
+/// "Name": by name ignoring capitals, activity and state
+/// do not count; at equal name, list order.
 #[test]
 fn name_sorts_alphabetically() {
     let mut library = Library::default();
@@ -96,8 +96,8 @@ fn name_sorts_alphabetically() {
     assert_eq!(order, [1, 2, 3, 0]);
 }
 
-/// « Ordre manuel » : l'ordre de la liste tant que rien n'a été déplacé,
-/// puis celui choisi ; l'activité ne compte pas.
+/// "Manual order": list order as long as nothing has been moved,
+/// then the chosen one; activity does not count.
 #[test]
 fn manual_order_follows_the_list_then_the_drops() {
     let mut library = Library::default();
@@ -110,8 +110,8 @@ fn manual_order_follows_the_list_then_the_drops() {
     assert_eq!(sorted(&library, &entries), ["c", "b", "a"]);
 }
 
-/// Le tri s'applique dans chaque section : favoris, dossiers et « Sans
-/// dossier » sont chacun triés.
+/// The sort applies in each section: favorites, folders and "No
+/// folder" are each sorted.
 #[test]
 fn the_sort_applies_in_each_section() {
     let mut library = Library::default();

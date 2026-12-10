@@ -1,5 +1,5 @@
-//! Faux lien des tests : retient les requêtes envoyées et rend des
-//! réponses préparées, ou le même refus à toutes.
+//! Fake link for tests: remembers the requests sent and returns
+//! prepared responses, or the same refusal to all.
 
 use disvoice_protocol::{
     BanDuration, ConfigChange, ConfigRevision, ConfigText, DeletionPolicy, Nickname, OnlineUser,
@@ -9,7 +9,7 @@ use disvoice_protocol::{
 use super::link::{ConfigLink, LinkError, ModerationLink, Presence, PresenceLink};
 use crate::requests::{ConfigOutcome, ServerConfig};
 
-/// Requête reçue par le faux lien.
+/// Request received by the fake link.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Sent {
     GetConfig,
@@ -23,9 +23,9 @@ pub(super) enum Sent {
 
 pub(super) struct FakeLink {
     pub(super) sent: Vec<Sent>,
-    /// Refus rendu à toute requête, s'il y en a un.
+    /// Refusal returned to any request, if there is one.
     pub(super) refusal: Option<LinkError>,
-    /// Changements rendus par le plan et l'application.
+    /// Changes returned by the plan and the apply.
     pub(super) changes: Vec<ConfigChange>,
     pub(super) config: ServerConfig,
     pub(super) presence: Presence,

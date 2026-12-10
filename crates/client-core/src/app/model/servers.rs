@@ -1,6 +1,6 @@
-//! Serveurs : ajout (F01), lien d'invitation (F104 à F107), liste des
-//! serveurs ajoutés (F05), bascule entre serveurs (F06), relance d'une connexion, retrait
-//! confirmé (F70) et fenêtres bloquantes (empreinte, mot de passe).
+//! Servers: adding (F01), invitation link (F104 to F107), list of
+//! added servers (F05), switching between servers (F06), connection retry, confirmed
+//! removal (F70) and blocking windows (fingerprint, password).
 
 use super::super::command::{Command, Origin};
 use super::super::form::{AddServerForm, FormStage, link_error, parse_password};
@@ -14,7 +14,7 @@ use crate::server_list::SavedServer;
 use crate::servers::{AlreadyAdded, ConnectionStatus, ServerEventKind, ServerId, StopReason};
 
 impl AppModel {
-    /// Le gestionnaire a pris en charge une connexion demandée par
+    /// The manager took charge of a connection requested by
     /// [`Command::Connect`].
     pub(crate) fn server_added(
         &mut self,
@@ -24,12 +24,12 @@ impl AppModel {
     ) {
         match (origin, result) {
             (Origin::Saved, Ok(id)) => {
-                // Le client s'ouvre sur l'accueil (F150) : rien n'est
-                // affiché d'office.
+                // The client opens on the home (F150): nothing is
+                // displayed by default.
                 self.slots
                     .push(Slot::new(id, saved, ConnectionStatus::Connecting));
             }
-            // Deux entrées de la liste ont la même adresse : impossible.
+            // Two entries of the list have the same address: impossible.
             (Origin::Saved, Err(_)) => {}
             (Origin::Form, Ok(id)) => {
                 if let Some(form) = self.form.as_mut() {
@@ -45,10 +45,10 @@ impl AppModel {
         }
     }
 
-    /// Validation du formulaire. Un lien collé (F106) vers un serveur déjà
-    /// listé suit la règle du lien cliqué (F107), sans exiger le reste du
-    /// formulaire : le serveur est ouvert, avec l'alerte si l'empreinte
-    /// diffère, sans rien ajouter.
+    /// Form validation. A pasted link (F106) to an already
+    /// listed server follows the rule of the clicked link (F107), without requiring the rest of the
+    /// form: the server is opened, with the alert if the fingerprint
+    /// differs, without adding anything.
     pub(super) fn confirm_add_server(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let Some(form) = self.form.as_ref() else {
             return Vec::new();
@@ -77,12 +77,12 @@ impl AppModel {
         }]
     }
 
-    /// Lien d'invitation cliqué (F105, F107). Rien n'est ajouté ni
-    /// contacté ici : un nouveau serveur ouvre le formulaire prérempli, à
-    /// valider ; un serveur de la liste est affiché, avec l'alerte
-    /// d'empreinte si le lien en porte une autre que celle connue, qui est
-    /// gardée. Une fenêtre ouverte ou un ajout déjà saisi ne sont jamais
-    /// remplacés : le lien est ignoré, avec une notice.
+    /// Clicked invitation link (F105, F107). Nothing is added or
+    /// contacted here: a new server opens the prefilled form, to be
+    /// validated; a server of the list is displayed, with the fingerprint
+    /// alert if the link carries a different one from the known one, which is
+    /// kept. An open window or an already typed add are never
+    /// replaced: the link is ignored, with a notice.
     pub(super) fn open_invite(&mut self, text: &str, states: &dyn ServerStates) -> Vec<Command> {
         let invite = match text.parse::<Invite>() {
             Ok(invite) => invite,
@@ -111,7 +111,7 @@ impl AppModel {
         }
     }
 
-    /// Serveur de la liste à l'adresse du lien.
+    /// Server of the list at the link's address.
     fn listed(&self, invite: &Invite) -> Option<ServerId> {
         self.slots
             .iter()
@@ -119,9 +119,9 @@ impl AppModel {
             .map(|slot| slot.id)
     }
 
-    /// Ouvre un serveur de la liste désigné par un lien ; l'alerte
-    /// s'affiche si le lien porte une autre empreinte que celle connue,
-    /// qui est gardée (F107).
+    /// Opens a server of the list designated by a link; the alert
+    /// is displayed if the link carries a different fingerprint from the known one,
+    /// which is kept (F107).
     fn open_listed(
         &mut self,
         server: ServerId,
@@ -144,7 +144,7 @@ impl AppModel {
         self.select_server(server, states)
     }
 
-    /// Le lien d'invitation vient d'être copié par l'interface (F104).
+    /// The invitation link was just copied by the interface (F104).
     pub(super) fn invite_copied(&mut self) -> Vec<Command> {
         self.notice = Some(Translated::new(|lang| {
             ServersLabel::InviteCopied.text(lang).to_owned()
@@ -152,8 +152,8 @@ impl AppModel {
         Vec::new()
     }
 
-    /// Événement du serveur en cours d'ajout : il rejoint la liste une fois
-    /// synchronisé, ou l'ajout échoue avec une erreur lisible.
+    /// Event of the server being added: it joins the list once
+    /// synchronized, or the add fails with a readable error.
     pub(super) fn form_event(
         &mut self,
         server: ServerId,
@@ -199,8 +199,8 @@ impl AppModel {
         vec![Command::Remove(server)]
     }
 
-    /// Le serveur ajouté par le formulaire répond : il est enregistré et
-    /// affiché.
+    /// The server added through the form answers: it is saved and
+    /// displayed.
     fn promote_form_server(&mut self) -> Vec<Command> {
         let Some(form) = self.form.take() else {
             return Vec::new();
@@ -216,8 +216,8 @@ impl AppModel {
         vec![Command::SaveServers(self.saved.clone())]
     }
 
-    /// Nouvel état de connexion d'un serveur de la liste ; ouvre l'alerte
-    /// d'empreinte ou redemande le mot de passe si besoin.
+    /// New connection state of a server of the list; opens the fingerprint
+    /// alert or asks for the password again if needed.
     pub(crate) fn status_changed(&mut self, id: ServerId, status: &ConnectionStatus) {
         let Some(slot) = self.slot_mut(id) else {
             return;
@@ -231,14 +231,14 @@ impl AppModel {
         }
     }
 
-    /// Ouvre le formulaire d'ajout d'un serveur (F01).
+    /// Opens the form to add a server (F01).
     pub(super) fn open_add_server(&mut self) -> Vec<Command> {
         self.form = Some(AddServerForm::new(&mut self.revisions));
         Vec::new()
     }
 
-    /// Ouvre ou ferme le menu sur le nom du serveur affiché, une fois son
-    /// état connu (F65).
+    /// Opens or closes the menu on the displayed server's name, once its
+    /// state is known (F65).
     pub(super) fn toggle_server_menu(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         self.server_menu = match self.server_menu {
             Some(_) => None,
@@ -281,7 +281,7 @@ impl AppModel {
         vec![Command::Reconnect(id)]
     }
 
-    /// Retirer un serveur : d'abord la confirmation (F70).
+    /// Remove a server: first the confirmation (F70).
     pub(super) fn ask_removal(&mut self, id: ServerId) -> Vec<Command> {
         if self.slot(id).is_some() {
             self.modals.push(Modal::ConfirmRemoval(id));
@@ -289,7 +289,7 @@ impl AppModel {
         Vec::new()
     }
 
-    /// Retrait confirmé.
+    /// Confirmed removal.
     pub(super) fn confirm_removal(&mut self) -> Vec<Command> {
         match self.modals.front() {
             Some(Modal::ConfirmRemoval(id)) => {
@@ -312,7 +312,7 @@ impl AppModel {
         self.modals.forget(id);
         self.alerts.forget(id);
         self.drafts.retain(|(server, _), _| *server != id);
-        // Le serveur affiché est retiré : retour à l'accueil (F164).
+        // The displayed server is removed: back to the home (F164).
         if self.selected() == Some(id) {
             self.open_home();
         }
@@ -320,7 +320,7 @@ impl AppModel {
             Command::Remove(id),
             Command::SaveServers(self.saved.clone()),
         ];
-        // Le serveur retiré disparaît aussi du rangement (F179).
+        // The removed server also disappears from the arrangement (F179).
         if self.shelf.library.forget(&slot.saved.address) {
             commands.push(self.save_library());
         }
@@ -355,7 +355,7 @@ impl AppModel {
         vec![Command::ReconnectWithPassword { server, password }]
     }
 
-    /// Alerte d'empreinte : l'utilisateur accepte le nouveau certificat.
+    /// Fingerprint alert: the user accepts the new certificate.
     pub(super) fn trust_certificate(&mut self) -> Vec<Command> {
         let Some(Modal::Fingerprint(alert)) = self.modals.pop() else {
             return Vec::new();
@@ -369,8 +369,8 @@ impl AppModel {
         }]
     }
 
-    /// Alerte d'empreinte : l'utilisateur refuse ; la connexion reste
-    /// bloquée (ou l'ajout échoue).
+    /// Fingerprint alert: the user refuses; the connection stays
+    /// blocked (or the add fails).
     pub(super) fn reject_certificate(&mut self) -> Vec<Command> {
         let Some(Modal::Fingerprint(alert)) = self.modals.pop() else {
             return Vec::new();

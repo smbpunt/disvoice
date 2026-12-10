@@ -1,5 +1,5 @@
-//! Écoute de test : le test appuie et relâche à la main, ou fait refuser
-//! l'écoute.
+//! Test listener: the test presses and releases by hand, or makes the
+//! listening get refused.
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -8,7 +8,7 @@ use super::{
     WatchList,
 };
 
-/// Écoute de test, partagée entre le moteur et le test.
+/// Test listener, shared between the engine and the test.
 #[derive(Clone, Default)]
 pub(crate) struct FakeInput {
     shared: Arc<Mutex<FakeInputState>>,
@@ -21,7 +21,7 @@ struct FakeInputState {
 }
 
 impl FakeInput {
-    /// Écoute qui refuse toujours toutes les lignes, avec cette erreur.
+    /// Listener that always refuses all lines, with this error.
     pub(crate) fn refusing(error: InputError) -> Self {
         let fake = Self::default();
         fake.state().refusal = Some(error);
@@ -42,32 +42,32 @@ impl FakeInput {
             .and_then(|(list, _)| list.push_to_talk.clone())
     }
 
-    /// Tout ce qui est suivi.
+    /// Everything that is tracked.
     pub(crate) fn watching(&self) -> Option<WatchList> {
         self.state().watched.as_ref().map(|(list, _)| list.clone())
     }
 
-    /// Fait refuser (ou accepter) les prochaines écoutes.
+    /// Makes the next listens get refused (or accepted).
     #[cfg_attr(not(feature = "audio"), allow(dead_code))]
     pub(crate) fn set_refusal(&self, refusal: Option<InputError>) {
         self.state().refusal = refusal;
     }
 
-    /// Le système retire l'écoute en cours (autorisation révoquée) : tout
-    /// est relâché, comme le contrat l'exige.
+    /// The system removes the current listener (permission revoked): everything
+    /// is released, as the contract requires.
     pub(crate) fn lose(&self) {
         if let Some((_, sink)) = self.state().watched.take() {
             sink.release_all();
         }
     }
 
-    /// Appuie (ou relâche) la touche de push-to-talk suivie, comme le
-    /// ferait le système.
+    /// Presses (or releases) the tracked push-to-talk key, as the
+    /// system would.
     pub(crate) fn send(&self, event: InputEvent) {
         self.send_line(ShortcutLine::PushToTalk, event);
     }
 
-    /// Appuie (ou relâche) une ligne suivie, comme le ferait le système.
+    /// Presses (or releases) a tracked line, as the system would.
     pub(crate) fn send_line(&self, line: ShortcutLine, event: InputEvent) {
         if let Some((list, sink)) = &self.state().watched
             && list.lines().any(|watched| watched == line)
@@ -118,7 +118,7 @@ mod tests {
             InputEvent::Pressed,
         );
         assert_eq!(hits.try_recv(), Ok(ShortcutAction::ToggleMic));
-        // Le casque n'est pas suivi : rien.
+        // The headset is not tracked: nothing.
         fake.send_line(
             ShortcutLine::Toggle(ShortcutAction::ToggleDeafen),
             InputEvent::Pressed,
@@ -126,7 +126,7 @@ mod tests {
         assert!(hits.try_recv().is_err());
         fake.unwatch();
         assert_eq!(fake.watching(), None);
-        assert!(!key.is_down(), "relâchée à l'arrêt");
+        assert!(!key.is_down(), "released on stop");
 
         let mut refusing = FakeInput::refusing(InputError::PermissionDenied);
         assert_eq!(

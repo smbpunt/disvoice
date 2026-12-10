@@ -1,18 +1,18 @@
-//! « Citation » et « Liste » : signe en début de ligne (F191, F195).
+//! "Quote" and "List": sign at the start of a line (F191, F195).
 
 use std::ops::Range;
 
 use super::{Edits, Lean, line_start, lines};
 
-/// « Citation » et « Liste » : signe au début de chaque ligne touchée
-/// (lignes vides laissées, sauf si toutes le sont), ou enlevé si toutes
-/// l'ont déjà.
+/// "Quote" and "List": sign at the start of each touched line
+/// (empty lines left, unless all are), or removed if all
+/// have it already.
 pub(super) fn prefix_edits(
     text: &str,
     selection: Range<usize>,
     prefix: &str,
 ) -> (Edits, Range<usize>) {
-    // Une sélection qui finit au début d'une ligne ne la touche pas.
+    // A selection that ends at the start of a line does not touch it.
     let last = if !selection.is_empty() && line_start(text, selection.end) == selection.end {
         selection.end - 1
     } else {

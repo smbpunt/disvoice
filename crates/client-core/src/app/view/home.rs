@@ -1,7 +1,7 @@
-//! Accueil (F151, F153, F167 à F171) : dernière visite, serveurs
-//! injoignables, puis l'accueil ordinaire ou calme, calculés par
-//! `app::home`. Seuls les serveurs connectés et synchronisés comptent dans
-//! les chiffres.
+//! Home (F151, F153, F167 to F171): last visit, unreachable
+//! servers, then the ordinary or calm home, computed by
+//! `app::home`. Only connected and synchronized servers count in
+//! the figures.
 
 use disvoice_protocol::{ChannelId, ChannelKind};
 
@@ -13,14 +13,14 @@ use crate::app::monogram::Monogram;
 use crate::i18n::{ServersText, WelcomeText};
 use crate::state::ServerState;
 
-/// Serveur ajouté et, s'il est connecté et synchronisé, son état et
-/// ses non-lus.
+/// Added server and, if connected and synchronized, its state and
+/// its unreads.
 pub(super) type Listed<'a> = (&'a Slot, Option<(&'a ServerState, Activity)>);
 
-/// Serveur connecté et synchronisé, avec ses non-lus.
+/// Connected and synchronized server, with its unreads.
 pub(super) type Online<'a> = (&'a Slot, &'a ServerState, Activity);
 
-/// Accueil, d'après les non-lus et les vocaux actuels des serveurs ajoutés.
+/// Home, from the unreads and the current voices of the added servers.
 pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> HomeView {
     let listed = listed(model, states);
     let reaches: Vec<Reach> = listed
@@ -46,7 +46,7 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> HomeView {
     }
 }
 
-/// Accueil calme sans mention et avec peu de non-lus, ordinaire sinon
+/// Calm home without mention and with few unreads, ordinary otherwise
 /// (F171).
 fn page(
     model: &AppModel,
@@ -87,13 +87,13 @@ fn listed<'a>(model: &'a AppModel, states: &'a dyn ServerStates) -> Vec<Listed<'
         .collect()
 }
 
-/// Mon avatar dans la barre du haut (R2) : celui du pseudo du bonjour ;
-/// aucun sans serveur.
+/// My avatar in the top bar (R2): that of the greeting's nickname;
+/// none without a server.
 pub(super) fn my_monogram(model: &AppModel) -> Option<Monogram> {
     (!model.slots.is_empty()).then(|| Monogram::of(&nickname(model)))
 }
 
-/// Pseudo du bonjour : celui du premier serveur de la liste (F167).
+/// Greeting nickname: that of the first server of the list (F167).
 fn nickname(model: &AppModel) -> String {
     model
         .slots
@@ -102,8 +102,8 @@ fn nickname(model: &AppModel) -> String {
         .unwrap_or_default()
 }
 
-/// Salons vocaux d'un serveur dans l'ordre de la liste, avec leur nom et
-/// le nombre de leurs participants.
+/// Voice rooms of a server in list order, with their name and
+/// the number of their participants.
 pub(super) fn voice_rooms(state: &ServerState) -> Vec<((ChannelId, String), usize)> {
     state
         .channels()

@@ -1,38 +1,38 @@
-//! Tuile de grain : le `feTurbulence` de la maquette (`fractalNoise`,
-//! fréquence 0,85 par point, trois octaves, désaturé), approché par un
-//! bruit de gradient périodique, posé en `multiply` (clair) ou en
-//! `soft-light` (sombre) à 0,22 d'opacité.
+//! Grain tile: the mockup's `feTurbulence` (`fractalNoise`,
+//! frequency 0.85 per point, three octaves, desaturated), approximated by a
+//! periodic gradient noise, laid in `multiply` (light) or in
+//! `soft-light` (dark) at 0.22 opacity.
 //!
-//! Comme dans un navigateur, le bruit est calculé en RGB linéaire
-//! (`color-interpolation-filters`) puis son gris passe en sRGB avant d'être
-//! mélangé : c'est ce que le prototype ne faisait pas (grain trop marqué
-//! en clair, trop faible en sombre).
+//! As in a browser, the noise is computed in linear RGB
+//! (`color-interpolation-filters`) then its gray goes to sRGB before being
+//! blended: that is what the prototype did not do (grain too strong
+//! in light, too weak in dark).
 
 use super::{Appearance, base_color, channels, to_byte};
 
-/// Côté de la tuile, en pixels de l'écran.
+/// Side of the tile, in screen pixels.
 pub const TILE: usize = 256;
-/// Opacité du grain dans la maquette.
+/// Opacity of the grain in the mockup.
 const GRAIN_OPACITY: f32 = 0.22;
-/// `baseFrequency` du `feTurbulence`, par point.
+/// `baseFrequency` of the `feTurbulence`, per point.
 const FREQUENCY: f32 = 0.85;
-/// Octaves du bruit (`numOctaves`).
+/// Octaves of the noise (`numOctaves`).
 const OCTAVES: u32 = 3;
 
-/// Tuile de grain, à répéter.
+/// Grain tile, to repeat.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GrainTile {
-    /// Côté, en pixels de l'écran.
+    /// Side, in screen pixels.
     pub size: usize,
-    /// Pixels BGRA à alpha droit : noir ou blanc translucide.
+    /// BGRA pixels with straight alpha: translucent black or white.
     pub bgra: Vec<u8>,
 }
 
-/// Tuile de grain pour une apparence et un facteur d'échelle (pixels de
-/// l'écran par point).
+/// Grain tile for an appearance and a scale factor (screen pixels
+/// per point).
 pub fn grain_tile(appearance: Appearance, scale: f32) -> GrainTile {
-    // Composante rouge, la plus sombre du fond : celle du relevé de la
-    // maquette (le grain n'a qu'une couleur pour les trois composantes).
+    // Red component, the darkest of the background: that of the mockup
+    // measurement (the grain has only one color for the three components).
     let base = channels(base_color(appearance))[0];
     let mut bgra = Vec::with_capacity(TILE * TILE * 4);
     for (gray, alpha) in noise(scale) {
@@ -41,15 +41,15 @@ pub fn grain_tile(appearance: Appearance, scale: f32) -> GrainTile {
     GrainTile { size: TILE, bgra }
 }
 
-/// Pixel de la tuile : le mélange du grain sur le fond uni, écrit comme
-/// une couleur translucide posée par-dessus.
+/// Pixel of the tile: the blend of the grain over the solid background, written as
+/// a translucent color laid on top.
 fn overlay(appearance: Appearance, base: f32, gray: f32, alpha: f32) -> [u8; 4] {
     let k = GRAIN_OPACITY * alpha;
     match appearance {
-        // multiply : c × (1 − k·(1 − g)), soit du noir d'opacité k·(1 − g).
+        // multiply: c × (1 − k·(1 − g)), i.e. black of opacity k·(1 − g).
         Appearance::Light => [0, 0, 0, to_byte(k * (1.0 - gray))],
-        // soft-light dépend du fond : calculé sur le fond uni, ce qui
-        // approche le résultat sur les taches (un niveau sur 255 au plus).
+        // soft-light depends on the background: computed on the solid background, which
+        // approximates the result on the blobs (one level in 255 at most).
         Appearance::Dark => {
             let delta = k * (soft_light(base, gray) - base);
             if delta >= 0.0 {
@@ -61,7 +61,7 @@ fn overlay(appearance: Appearance, base: f32, gray: f32, alpha: f32) -> [u8; 4] 
     }
 }
 
-/// `soft-light` du W3C, pour une composante.
+/// W3C `soft-light`, for one component.
 fn soft_light(backdrop: f32, source: f32) -> f32 {
     if source <= 0.5 {
         backdrop - (1.0 - 2.0 * source) * backdrop * (1.0 - backdrop)
@@ -75,8 +75,8 @@ fn soft_light(backdrop: f32, source: f32) -> f32 {
     }
 }
 
-/// Gris (sRGB) et opacité du bruit pour chaque pixel de la tuile, ligne
-/// par ligne. La fréquence est arrondie pour que la tuile se répète.
+/// Gray (sRGB) and opacity of the noise for each pixel of the tile, row
+/// by row. The frequency is rounded so that the tile repeats.
 fn noise(scale: f32) -> impl Iterator<Item = (f32, f32)> {
     let cells = ((TILE as f32 * FREQUENCY / scale.max(0.1)).round() as i32).max(1);
     let frequency = cells as f32 / TILE as f32;
@@ -92,7 +92,7 @@ fn noise(scale: f32) -> impl Iterator<Item = (f32, f32)> {
     })
 }
 
-/// Conversion d'une composante du RGB linéaire vers le sRGB.
+/// Conversion of a component from linear RGB to sRGB.
 fn to_srgb(linear: f32) -> f32 {
     if linear <= 0.003_130_8 {
         12.92 * linear
@@ -101,8 +101,8 @@ fn to_srgb(linear: f32) -> f32 {
     }
 }
 
-/// Somme fractale (`fractalNoise`) : chaque octave double la fréquence et
-/// divise l'amplitude par deux.
+/// Fractal sum (`fractalNoise`): each octave doubles the frequency and
+/// halves the amplitude.
 fn fractal(x: f32, y: f32, period: i32, seed: u32) -> f32 {
     (0..OCTAVES)
         .map(|octave| {
@@ -113,7 +113,7 @@ fn fractal(x: f32, y: f32, period: i32, seed: u32) -> f32 {
         .sum()
 }
 
-/// Bruit de gradient (Perlin), périodique de `period` cellules.
+/// Gradient noise (Perlin), periodic over `period` cells.
 fn gradient_noise(x: f32, y: f32, period: i32, seed: u32) -> f32 {
     let (x0, y0) = (x.floor(), y.floor());
     let (fx, fy) = (x - x0, y - y0);
@@ -129,7 +129,7 @@ fn gradient_noise(x: f32, y: f32, period: i32, seed: u32) -> f32 {
     top + (bottom - top) * sy
 }
 
-/// Gradient unitaire d'un nœud du réseau, parmi huit directions.
+/// Unit gradient of a lattice node, among eight directions.
 fn gradient(ix: i32, iy: i32, period: i32, seed: u32) -> [f32; 2] {
     const DIAGONAL: f32 = std::f32::consts::FRAC_1_SQRT_2;
     const DIRECTIONS: [[f32; 2]; 8] = [
@@ -152,18 +152,18 @@ fn gradient(ix: i32, iy: i32, period: i32, seed: u32) -> [f32; 2] {
     DIRECTIONS[(hash & 7) as usize]
 }
 
-/// Tuile placée : début et côté, en points.
+/// Placed tile: start and side, in points.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TileSpan {
-    /// Début, en points.
+    /// Start, in points.
     pub start: f32,
-    /// Côté, en points.
+    /// Side, in points.
     pub length: f32,
 }
 
-/// Tuiles qui couvrent `[start, start + length]` points sur un axe, placées
-/// à partir des pixels de l'écran : chacune commence sur un pixel entier et
-/// touche la suivante, sans couture aux échelles fractionnaires.
+/// Tiles covering `[start, start + length]` points on an axis, placed
+/// from the screen pixels: each starts on a whole pixel and
+/// touches the next, without a seam at fractional scales.
 pub fn tile_spans(start: f32, length: f32, scale: f32) -> Vec<TileSpan> {
     let scale = scale.max(0.1);
     let first = (start * scale).floor() as i64;
@@ -182,12 +182,12 @@ pub fn tile_spans(start: f32, length: f32, scale: f32) -> Vec<TileSpan> {
 mod tests {
     use super::*;
 
-    /// Moyenne et écart type de la composante rouge du fond uni sous la tuile,
-    /// mélangée comme le ferait l'interface (alpha droit, octets).
+    /// Mean and standard deviation of the red component of the solid background under the tile,
+    /// blended as the interface would (straight alpha, bytes).
     fn stats(appearance: Appearance, scale: f32) -> (f32, f32) {
         let tile = grain_tile(appearance, scale);
-        // Composante rouge, celle du relevé (fond à 246 en clair, 16 en
-        // sombre).
+        // Red component, that of the measurement (background at 246 in light, 16 in
+        // dark).
         let base = f32::from(to_byte(channels(base_color(appearance))[0]));
         let values: Vec<f32> = tile
             .bgra
@@ -202,9 +202,9 @@ mod tests {
         (mean, variance.sqrt())
     }
 
-    /// Valeurs relevées sur la maquette rendue par un navigateur, zone sans
-    /// tache : clair, moyenne 238,5 et écart type 2,4 sur un fond à 246 ;
-    /// sombre, 17,9 et 0,76 sur un fond à 16.
+    /// Values measured on the mockup rendered by a browser, area without
+    /// a blob: light, mean 238.5 and standard deviation 2.4 on a background at 246;
+    /// dark, 17.9 and 0.76 on a background at 16.
     #[test]
     fn grain_matches_the_mockup() {
         for scale in [1.0, 2.0] {
@@ -215,7 +215,7 @@ mod tests {
             );
             assert!(
                 (deviation - 2.4).abs() <= 0.4,
-                "clair ×{scale} : écart {deviation}"
+                "light ×{scale}: deviation {deviation}"
             );
             let (mean, deviation) = stats(Appearance::Dark, scale);
             assert!(
@@ -224,7 +224,7 @@ mod tests {
             );
             assert!(
                 (deviation - 0.76).abs() <= 0.2,
-                "sombre ×{scale} : écart {deviation}"
+                "dark ×{scale}: deviation {deviation}"
             );
         }
     }
@@ -234,8 +234,8 @@ mod tests {
         for scale in [1.0, 1.25, 2.0] {
             let (gray, alpha): (Vec<f32>, Vec<f32>) = noise(scale).unzip();
             let at = |x: usize, y: usize| (gray[y * TILE + x], alpha[y * TILE + x]);
-            // Le pixel qui suivrait le bord droit (ou bas) est le premier de
-            // la tuile : on compare l'écart au bord à l'écart intérieur.
+            // The pixel that would follow the right (or bottom) edge is the first of
+            // the tile: we compare the edge gap to the inner gap.
             let mut seam = 0.0f32;
             let mut inner = 0.0f32;
             for k in 0..TILE {
@@ -248,7 +248,7 @@ mod tests {
                 seam <= inner * 1.5 + 1e-3,
                 "×{scale} : {seam} contre {inner}"
             );
-            // Bruit périodique : bord gauche et bord droit prolongé égaux.
+            // Periodic noise: left edge and extended right edge equal.
             let cells = ((TILE as f32 * FREQUENCY / scale).round() as i32).max(1);
             let frequency = cells as f32 / TILE as f32;
             for k in [0, 17, 128, 255] {
@@ -284,8 +284,8 @@ mod tests {
         for scale in [1.0, 1.25, 1.5, 1.75, 2.0] {
             for (start, length) in [(0.0, 1440.0), (12.3, 901.7), (0.0, 1.0)] {
                 let spans = tile_spans(start, length, scale);
-                let first = spans.first().expect("au moins une tuile");
-                let last = spans.last().expect("au moins une tuile");
+                let first = spans.first().expect("at least one tile");
+                let last = spans.last().expect("at least one tile");
                 assert!(first.start <= start);
                 assert!(last.start + last.length >= start + length);
                 for pair in spans.windows(2) {

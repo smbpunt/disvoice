@@ -1,7 +1,7 @@
-//! Panneaux ouverts par-dessus l'écran, un à la fois : page de réglages à
-//! onglets, administration, jeton admin, fiche d'un utilisateur. Chaque
-//! panneau ne laisse passer que ses propres actions. Aussi : le menu sur le
-//! nom du serveur (F65), qui dépend du rôle.
+//! Panels opened over the screen, one at a time: tabbed settings
+//! page, administration, admin token, user card. Each
+//! panel lets through only its own actions. Also: the menu on the
+//! server name (F65), which depends on the role.
 
 pub(crate) mod admin;
 pub(crate) mod identity;
@@ -19,17 +19,17 @@ use crate::servers::ServerId;
 use admin::AdminPanel;
 pub(crate) use settings::{DeviceList, SettingsPanel};
 
-/// Saisie du jeton admin du premier démarrage (F42).
+/// First-start admin token input (F42).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct TokenPanel {
     pub(crate) server: ServerId,
     pub(crate) token: FieldText,
     pub(crate) error: Option<Translated>,
-    /// Jeton envoyé, réponse attendue.
+    /// Token sent, response awaited.
     pub(crate) sent: bool,
 }
 
-/// Fiche d'un utilisateur : volume local (F24).
+/// User card: local volume (F24).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct UserCard {
     pub(crate) server: ServerId,
@@ -46,7 +46,7 @@ pub(crate) enum Panel {
 }
 
 impl Panel {
-    /// Page de réglages, si c'est elle qui est ouverte.
+    /// Settings page, if it is the one that is open.
     pub(crate) fn settings_mut(&mut self) -> Option<&mut SettingsPanel> {
         match self {
             Self::Settings(settings) => Some(settings),
@@ -54,10 +54,10 @@ impl Panel {
         }
     }
 
-    /// L'action est-elle possible avec ce panneau ouvert ? Les commandes
-    /// vocales (micro, casque, raccrocher) restent toujours accessibles.
+    /// Is the action possible with this panel open? The voice
+    /// commands (microphone, headset, hang up) always remain accessible.
     pub(crate) fn accepts(&self, intent: &Intent) -> bool {
-        // Le vocal et le partage d'écran restent à portée sous un panneau.
+        // Voice and screen share stay within reach under a panel.
         if matches!(
             intent,
             Intent::Cancel
@@ -93,9 +93,9 @@ impl Panel {
     }
 }
 
-/// Entrées du menu sur le nom du serveur (F65) : l'administration pour un
-/// admin, la saisie du jeton admin pour un membre, puis « Retirer ce
-/// serveur » pour tous.
+/// Entries of the menu on the server name (F65): administration for an
+/// admin, admin token input for a member, then "Remove this
+/// server" for everyone.
 pub(crate) fn server_menu(role: Role, invite: bool) -> Vec<ServerMenuItem> {
     let copy = invite.then_some(ServerMenuItem::CopyInvite);
     let by_role = match role {
@@ -107,8 +107,8 @@ pub(crate) fn server_menu(role: Role, invite: bool) -> Vec<ServerMenuItem> {
         .collect()
 }
 
-/// Chemin saisi, s'il est utilisable : absolu, une fois les blancs ôtés ;
-/// sinon, ce qu'il faut corriger.
+/// Path typed, if usable: absolute, once the blanks are removed;
+/// otherwise, what to correct.
 pub(crate) fn parse_path(text: &str) -> Result<PathBuf, SettingsLabel> {
     let path = PathBuf::from(text.trim());
     if text.trim().is_empty() {
@@ -126,21 +126,21 @@ mod tests {
     use crate::app::field_text::Revisions;
     use crate::app::intent::{LogLevelFilter, SettingsTab};
 
-    /// F65 : le menu du serveur dépend du rôle ; « Retirer ce serveur »
-    /// y est pour tous (R4).
+    /// F65: the server menu depends on the role; "Remove this server"
+    /// is there for everyone (R4).
     #[test]
     fn server_menu_follows_the_role() {
         use ServerMenuItem::{AdminToken, Administration, CopyInvite, Remove};
         assert_eq!(server_menu(Role::Admin, false), [Administration, Remove]);
         assert_eq!(server_menu(Role::Member, false), [AdminToken, Remove]);
-        // F104 : tout membre copie le lien, dès que l'empreinte est connue.
+        // F104: every member copies the link, as soon as the fingerprint is known.
         for (role, own) in [(Role::Admin, Administration), (Role::Member, AdminToken)] {
             assert_eq!(server_menu(role, true), [CopyInvite, own, Remove]);
         }
     }
 
-    /// F61, F142, F147 : chaque onglet ne laisse passer que ses actions ;
-    /// changer d'onglet et les commandes vocales passent toujours.
+    /// F61, F142, F147: each tab lets through only its actions;
+    /// changing tab and the voice commands always go through.
     #[test]
     fn each_tab_accepts_its_own_actions() {
         let mut revisions = Revisions::default();

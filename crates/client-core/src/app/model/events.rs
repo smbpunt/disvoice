@@ -1,5 +1,5 @@
-//! Événements des serveurs : état des connexions, synchronisation et
-//! messages en temps réel (F35).
+//! Server events: connection state, synchronization and
+//! real-time messages (F35).
 
 use disvoice_protocol::{MessageId, Role, ServerMessage, UserId};
 
@@ -14,8 +14,8 @@ use crate::servers::{ConnectionStatus, ServerEvent, ServerEventKind, ServerId, S
 use crate::state::ServerState;
 
 impl AppModel {
-    /// Applique un événement de serveur, déjà appliqué à son état par le
-    /// gestionnaire.
+    /// Applies a server event, already applied to its state by the
+    /// manager.
     pub(crate) fn handle_event(
         &mut self,
         event: &ServerEvent,
@@ -45,8 +45,8 @@ impl AppModel {
         }
         match &event.kind {
             ServerEventKind::Status(status) => {
-                // Seule une session ouverte est fermée par un admin : un
-                // bannissement lu à la connexion n'est pas une action (F134).
+                // Only an open session is closed by an admin: a
+                // ban read at connection is not an action (F134).
                 let live = self.slot(server).is_some_and(Slot::is_online);
                 self.status_changed(server, status);
                 self.reacting.forget_server(server);
@@ -77,8 +77,8 @@ impl AppModel {
         }
     }
 
-    /// Connexion (ou reconnexion) établie : l'état vient d'être reconstruit,
-    /// l'historique du canal affiché est à recharger.
+    /// Connection (or reconnection) established: the state has just been rebuilt,
+    /// the history of the displayed channel is to be reloaded.
     fn synchronized(&mut self, server: ServerId, states: &dyn ServerStates) -> Vec<Command> {
         if let Some(slot) = self.slot_mut(server) {
             slot.status = ConnectionStatus::Connected;
@@ -146,13 +146,13 @@ impl AppModel {
             | ServerMessage::DefaultBitrateChanged { .. }
             | ServerMessage::MessageEdited { .. }
             | ServerMessage::SpeakingChanged { .. }
-            // Sons et bandeau : `message_alert`.
+            // Sounds and banner: `message_alert`.
             | ServerMessage::VoiceJoined { .. }
             | ServerMessage::VoiceLeft { .. }
             | ServerMessage::VoiceMoved { .. }
             | ServerMessage::ServerMuteChanged { .. }
-            // Suivi par l'état du serveur, montré par les icônes des
-            // participants (F140).
+            // Followed by the server state, shown by the participants'
+            // icons (F140).
             | ServerMessage::SelfVoiceChanged { .. }
             | ServerMessage::SdpOffer { .. }
             | ServerMessage::SdpAnswer { .. }
@@ -161,11 +161,11 @@ impl AppModel {
             | ServerMessage::Config { .. }
             | ServerMessage::ConfigPlan { .. }
             | ServerMessage::ConfigApplied { .. }
-            // Suivis par l'état du serveur ; la chaîne de partage lit le
-            // plafond elle-même.
+            // Followed by the server state; the share chain reads the
+            // ceiling itself.
             | ServerMessage::ShareStarted { .. }
             | ServerMessage::ShareBitrateChanged { .. } => Vec::new(),
-            // Réactions (T66) : l'infobulle « qui a réagi » suit.
+            // Reactions (T66): the "who reacted" tooltip follows.
             ServerMessage::ReactionChanged {
                 message_id,
                 emoji,
@@ -181,7 +181,7 @@ impl AppModel {
                 users,
                 total,
             } => self.reactors_arrived(server, *message_id, *emoji, (users, *total)),
-            // Épinglés (T67) : suivis par `pins_event`.
+            // Pinned (T67): followed by `pins_event`.
             ServerMessage::MessagePinned { .. }
             | ServerMessage::MessageUnpinned { .. }
             | ServerMessage::Pins { .. } => Vec::new(),
@@ -190,7 +190,7 @@ impl AppModel {
         }
     }
 
-    /// Le message en cours de modification a été supprimé.
+    /// The message being edited was deleted.
     fn message_deleted(&mut self, server: ServerId, message: MessageId) {
         if self.selected() == Some(server)
             && self.composer.editing() == Some(message)
@@ -202,7 +202,7 @@ impl AppModel {
         }
     }
 
-    /// Nouvelle disposition : le canal affiché peut avoir disparu.
+    /// New layout: the displayed channel may have disappeared.
     pub(super) fn layout_changed(
         &mut self,
         server: ServerId,
@@ -216,8 +216,8 @@ impl AppModel {
         }
     }
 
-    /// Un rôle change : le nôtre fait apparaître ou disparaître le menu
-    /// d'administration.
+    /// A role changes: ours makes the administration menu appear or
+    /// disappear.
     fn role_changed(
         &mut self,
         server: ServerId,
@@ -231,7 +231,7 @@ impl AppModel {
         }
     }
 
-    /// Un utilisateur se déconnecte : sa fiche se ferme.
+    /// A user disconnects: their card closes.
     fn user_left(&mut self, server: ServerId, user: UserId) {
         if let Some(Panel::User(card)) = &self.panel
             && card.server == server
@@ -241,9 +241,9 @@ impl AppModel {
         }
     }
 
-    /// Le canal affiché reçoit des messages : ils sont lus (F35), sauf
-    /// derrière la vue d'appel (F181), et seulement fil en bas sur les
-    /// derniers messages (F214).
+    /// The displayed channel receives messages: they are read (F35), except
+    /// behind the call view (F181), and only with the thread at the bottom on the
+    /// latest messages (F214).
     pub(super) fn mark_current_read(
         &self,
         server: ServerId,
@@ -262,10 +262,10 @@ impl AppModel {
     }
 }
 
-/// Sons et bandeau des événements (F134 à F138) : la règle est dans
-/// `alerts`, ici ce qu'elle lit et ce qu'elle change.
+/// Sounds and banner of the events (F134 to F138): the rule is in
+/// `alerts`, here what it reads and what it changes.
 impl AppModel {
-    /// Son et bandeau d'un message, d'après ce que je sais.
+    /// Sound and banner of a message, from what I know.
     fn message_alert(
         &mut self,
         server: ServerId,
@@ -296,9 +296,9 @@ impl AppModel {
         self.raise(found)
     }
 
-    /// Ce que le modèle retient d'un message pour la suite : le jeton a eu
-    /// sa réponse ; le nom d'un canal où l'on m'a déplacé, encore inconnu,
-    /// arrive avec la vue rafraîchie.
+    /// What the model keeps of a message for what follows: the token has had
+    /// its answer; the name of a channel where I was moved, still unknown,
+    /// arrives with the refreshed view.
     fn follow_alert(
         &mut self,
         server: ServerId,
@@ -323,7 +323,7 @@ impl AppModel {
         }
     }
 
-    /// Bandeau « déplacé » en attente, si le canal est maintenant connu.
+    /// Pending "moved" banner, if the channel is now known.
     fn pending_move_banner(&mut self, server: ServerId, state: &ServerState) -> Option<AlertText> {
         let (at, channel) = self.alerts.pending_move?;
         let banner = channel_info(state, channel)
@@ -333,7 +333,7 @@ impl AppModel {
         Some(banner)
     }
 
-    /// Fin de session annoncée : expulsé ou banni (F134, F135).
+    /// End of session announced: kicked or banned (F134, F135).
     fn stopped_alert(
         &mut self,
         server: ServerId,
@@ -349,8 +349,8 @@ impl AppModel {
         self.raise(found)
     }
 
-    /// Affiche le bandeau (il remplace le précédent) et rend le son, s'il
-    /// doit être joué.
+    /// Displays the banner (it replaces the previous one) and returns the sound, if it
+    /// is to be played.
     fn raise(&mut self, found: Alert) -> Vec<Command> {
         if let Some(banner) = found.banner {
             self.notice = Some(Translated::new(|lang| banner.text(lang)));
@@ -362,9 +362,9 @@ impl AppModel {
             .collect()
     }
 
-    /// Garde le nom de mon canal vocal : un canal devenu réservé disparaît
-    /// de l'état avant que j'en sorte (F134). Un bandeau « déplacé » en
-    /// attente sur un serveur où je ne suis plus en vocal est oublié.
+    /// Keeps the name of my voice channel: a channel made reserved disappears
+    /// from the state before I leave it (F134). A pending "moved" banner
+    /// on a server where I am no longer in voice is forgotten.
     pub(super) fn remember_room(&mut self, states: &dyn ServerStates) {
         let active = states.active_voice();
         if let Some((at, _)) = self.alerts.pending_move

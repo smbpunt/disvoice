@@ -1,10 +1,10 @@
-//! F178 : dépôts sans effet ou à la limite (dossier supprimé ou replié,
-//! « Favoris », carte déjà à sa place).
+//! F178: drops with no effect or at the limit (folder deleted or collapsed,
+//! "Favorites", card already in place).
 
 use super::{Destination, Library, Section, SortMode, known, name};
 
-/// Un dossier supprimé ne reçoit plus rien ; un dossier replié reçoit la
-/// carte et reste replié.
+/// A deleted folder no longer receives anything; a collapsed folder receives the
+/// card and stays collapsed.
 #[test]
 fn dropping_on_a_deleted_or_collapsed_folder() {
     let mut library = Library::default();
@@ -22,8 +22,8 @@ fn dropping_on_a_deleted_or_collapsed_folder() {
     assert!(library.folder(jeux).unwrap().collapsed);
 }
 
-/// En ordre manuel, déposer sur une carte de « Favoris » ou sur une carte
-/// d'un dossier qui n'existe plus ne change ni la section ni l'ordre.
+/// In manual order, dropping on a card of "Favorites" or on a card
+/// of a folder that no longer exists changes neither the section nor the order.
 #[test]
 fn dropping_on_a_favorite_or_a_vanished_folder_card_does_nothing() {
     let mut library = Library::default();
@@ -33,7 +33,7 @@ fn dropping_on_a_favorite_or_a_vanished_folder_card_does_nothing() {
     library.toggle_favorite(&servers[0]);
     let on_a = |section| Destination::Card(servers[0].clone(), section);
     let (_, changed) = library.drop_server(&servers[2], on_a(Section::Favorites), &servers);
-    assert!(!changed, "« Favoris » n'est pas une cible de dépôt");
+    assert!(!changed, "\"Favorites\" is not a drop target");
     assert_eq!(library.manual_order(&servers), servers);
     assert_eq!(library.folder_of(&servers[2]), None);
     library.delete_folder(jeux);
@@ -43,8 +43,8 @@ fn dropping_on_a_favorite_or_a_vanished_folder_card_does_nothing() {
     assert_eq!(library.folder_of(&servers[2]), None);
 }
 
-/// En ordre manuel, déposer une carte sur sa voisine, qu'elle précède déjà,
-/// ne change rien et n'écrit rien, même avant tout autre dépôt.
+/// In manual order, dropping a card on its neighbor, which it already precedes,
+/// changes nothing and writes nothing, even before any other drop.
 #[test]
 fn dropping_on_the_next_card_changes_nothing() {
     let mut library = Library::default();

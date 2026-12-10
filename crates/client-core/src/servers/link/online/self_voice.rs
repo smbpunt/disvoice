@@ -1,9 +1,9 @@
-//! Micro et casque annoncés au serveur (F140). La connexion compare l'état
-//! choisi au dernier état que le serveur a annoncé pour nous
-//! (`voice_joined`, `self_voice_changed`) et envoie `set_self_voice` tant
-//! qu'ils diffèrent : l'état final est toujours celui choisi, même quand
-//! les bascules croisent un changement de canal, un déplacement par un
-//! admin ou un `join_voice` en attente.
+//! Microphone and headset announced to the server (F140). The connection compares the
+//! chosen state with the last state the server announced for us
+//! (`voice_joined`, `self_voice_changed`) and sends `set_self_voice` as long
+//! as they differ: the final state is always the chosen one, even when
+//! toggles cross a channel change, a move by an
+//! admin or a pending `join_voice`.
 
 use disvoice_protocol::{ClientMessage, SelfVoice};
 
@@ -11,10 +11,10 @@ use super::Online;
 use super::pending::Pending;
 use crate::connection::ConnectionError;
 
-/// Faut-il envoyer `set_self_voice` ? Seulement si l'on veut être en vocal
-/// sur ce serveur, qu'on y est assis (`known` : notre état annoncé par le
-/// serveur) et que cet état n'est pas celui choisi. Pas assis : le
-/// prochain `voice_joined` relance la comparaison.
+/// Should `set_self_voice` be sent? Only if we want to be in voice
+/// on this server, are seated there (`known`: our state announced by the
+/// server) and that state is not the chosen one. Not seated: the
+/// next `voice_joined` restarts the comparison.
 pub(super) fn needs_announce(
     chosen: SelfVoice,
     known: Option<SelfVoice>,
@@ -24,8 +24,8 @@ pub(super) fn needs_announce(
 }
 
 impl Online<'_> {
-    /// Après un changement de l'état choisi ou de celui annoncé par le
-    /// serveur : envoie l'état choisi s'il le faut.
+    /// After a change of the chosen state or of the one announced by the
+    /// server: sends the chosen state if needed.
     pub(super) async fn announce_self_voice(&mut self) -> Result<(), ConnectionError> {
         let chosen = self.chosen_self_voice();
         let wants_voice = self.link.desired_voice.is_some();
@@ -40,7 +40,7 @@ impl Online<'_> {
         Ok(())
     }
 
-    /// Micro et casque choisis en ce moment.
+    /// Microphone and headset chosen at the moment.
     pub(super) fn chosen_self_voice(&self) -> SelfVoice {
         *self.link.shared.self_voice.borrow()
     }
@@ -58,8 +58,8 @@ mod tests {
         ChannelId::new(id).unwrap()
     }
 
-    /// Simule ce que fait la connexion : chaque événement relance la
-    /// décision ; un envoi est noté.
+    /// Simulates what the connection does: each event restarts the
+    /// decision; a send is noted.
     struct Link {
         seat: Seat,
         chosen: SelfVoice,
@@ -109,37 +109,37 @@ mod tests {
         assert!(needs_announce(Muted, Some(Open), true));
     }
 
-    /// Deux serveurs, vocal sur un seul : l'autre connexion n'est ni assise
-    /// ni en attente de vocal, elle n'envoie rien.
+    /// Two servers, voice on only one: the other connection is neither seated
+    /// nor waiting for voice, it sends nothing.
     #[test]
     fn nothing_is_sent_outside_the_voice() {
         assert!(!needs_announce(Muted, None, false));
         assert!(!needs_announce(Muted, None, true));
-        // Vocal quitté, départ pas encore annoncé.
+        // Voice left, departure not announced yet.
         assert!(!needs_announce(Muted, Some(Open), false));
     }
 
-    /// Bob, assis dans A micro ouvert, rejoint B ; il coupe puis rouvre son
-    /// micro pendant le changement. Le serveur a noté « coupé » pour B : il
-    /// faut le corriger, sans quoi Bob paraît coupé alors qu'il parle.
+    /// Bob, seated in A with microphone open, joins B; he mutes then reopens his
+    /// microphone during the change. The server noted "muted" for B: it
+    /// must be corrected, otherwise Bob appears muted while he speaks.
     #[test]
     fn two_toggles_while_changing_channel_converge() {
         let mut link = Link::seated(1, Open);
-        link.seat.will_move(); // join_voice(B, open) envoyé
-        link.choose(Muted); // encore assis dans A : envoyé
+        link.seat.will_move(); // join_voice(B, open) sent
+        link.choose(Muted); // still seated in A: sent
         assert_eq!(link.sent, [Muted]);
         link.left(); // voice_left(A)
-        link.choose(Open); // pas assis : rien
-        link.joined(2, Open); // voice_joined(B, open) : égal au choix
+        link.choose(Open); // not seated: nothing
+        link.joined(2, Open); // voice_joined(B, open): equal to the choice
         assert_eq!(link.sent, [Muted]);
-        link.changed(Muted); // l'envoi d'avant, appliqué à B
+        link.changed(Muted); // the earlier send, applied to B
         assert_eq!(link.sent, [Muted, Open]);
         link.changed(Open);
         assert_eq!(link.sent, [Muted, Open]);
     }
 
-    /// Déplacé par un admin : l'état est gardé par le serveur, rien à
-    /// envoyer ; une bascule pendant le déplacement est rattrapée.
+    /// Moved by an admin: the state is kept by the server, nothing to
+    /// send; a toggle during the move is caught up.
     #[test]
     fn a_move_by_an_admin_keeps_or_catches_up_the_state() {
         let mut link = Link::seated(1, Muted);
@@ -150,13 +150,13 @@ mod tests {
 
         link.seat.will_move();
         link.left();
-        link.choose(Open); // pendant le déplacement
+        link.choose(Open); // during the move
         assert!(link.sent.is_empty());
         link.joined(3, Muted);
         assert_eq!(link.sent, [Open]);
     }
 
-    /// Bascule pendant un `join_voice` en attente : rattrapée à l'arrivée.
+    /// Toggle during a pending `join_voice`: caught up on arrival.
     #[test]
     fn a_toggle_during_a_pending_join_is_caught_up() {
         let mut link = Link {

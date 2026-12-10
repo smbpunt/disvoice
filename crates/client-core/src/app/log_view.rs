@@ -1,20 +1,20 @@
-//! Journaux affichés dans la page de réglages (F64) : analyse d'une ligne
-//! du fichier, tampon borné des dernières lignes et filtre par niveau.
-//! Rien ici ne lit le fichier : le moteur remet les lignes lues.
+//! Logs displayed in the settings page (F64): parsing of a line
+//! of the file, bounded buffer of the last lines and filter by level.
+//! Nothing here reads the file: the engine hands over the lines read.
 
 use std::collections::VecDeque;
 
 use super::intent::LogLevelFilter;
 
-/// Nombre de lignes gardées : les plus anciennes sont oubliées.
+/// Number of lines kept: the oldest are forgotten.
 pub(crate) const MAX_LOG_LINES: usize = 500;
 
-/// Niveau d'une ligne de journal, du moins au plus grave.
+/// Level of a log line, from the least to the most serious.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum LogLevel {
-    /// Trace détaillée.
+    /// Detailed trace.
     Trace,
-    /// Mise au point.
+    /// Debugging.
     Debug,
     /// Information.
     Info,
@@ -24,18 +24,18 @@ pub enum LogLevel {
     Error,
 }
 
-/// Ligne de journal telle qu'affichée.
+/// Log line as displayed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LogLine {
-    /// Niveau ; une ligne de suite (message sur plusieurs lignes) prend
-    /// celui de la ligne qui la précède, absent s'il est inconnu.
+    /// Level; a continuation line (message over several lines) takes
+    /// that of the line before it, absent if unknown.
     pub level: Option<LogLevel>,
-    /// Texte complet de la ligne.
+    /// Full text of the line.
     pub text: String,
 }
 
-/// Niveau écrit par `tracing` après la date : `2026-11-28T10:00:00Z  INFO
-/// cible: message`. `None` pour une ligne d'une autre forme.
+/// Level written by `tracing` after the date: `2026-11-28T10:00:00Z  INFO
+/// target: message`. `None` for a line of another form.
 pub(crate) fn parse_level(line: &str) -> Option<LogLevel> {
     let mut words = line.split_whitespace();
     let _date = words.next()?;
@@ -50,8 +50,8 @@ pub(crate) fn parse_level(line: &str) -> Option<LogLevel> {
 }
 
 impl LogLevelFilter {
-    /// La ligne de ce niveau passe-t-elle le filtre ? Une ligne de niveau
-    /// inconnu ne s'affiche qu'avec « Tout ».
+    /// Does the line of this level pass the filter? A line of unknown
+    /// level is displayed only with "All".
     pub(crate) fn accepts(self, level: Option<LogLevel>) -> bool {
         let minimum = match self {
             LogLevelFilter::All => return true,
@@ -63,14 +63,14 @@ impl LogLevelFilter {
     }
 }
 
-/// Dernières lignes lues, au plus [`MAX_LOG_LINES`].
+/// Last lines read, at most [`MAX_LOG_LINES`].
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct LogBuffer {
     lines: VecDeque<LogLine>,
 }
 
 impl LogBuffer {
-    /// Ajoute une ligne lue ; la plus ancienne part au-delà de la limite.
+    /// Adds a line read; the oldest leaves beyond the limit.
     pub(crate) fn push(&mut self, text: String) {
         let level = parse_level(&text).or_else(|| self.lines.back().and_then(|line| line.level));
         if self.lines.len() == MAX_LOG_LINES {
@@ -79,7 +79,7 @@ impl LogBuffer {
         self.lines.push_back(LogLine { level, text });
     }
 
-    /// Lignes qui passent le filtre, de la plus récente à la plus ancienne.
+    /// Lines that pass the filter, from the most recent to the oldest.
     pub(crate) fn newest_first(&self, filter: LogLevelFilter) -> Vec<LogLine> {
         self.lines
             .iter()
@@ -99,7 +99,7 @@ mod tests {
     const ERROR: &str = "2026-11-28T10:00:02.000000Z ERROR disvoice: échec";
     const DEBUG: &str = "2026-11-28T10:00:03.000000Z DEBUG disvoice: détail";
 
-    /// F64 : le niveau se lit après la date ; une autre forme n'en a pas.
+    /// F64: the level is read after the date; another form has none.
     #[test]
     fn level_is_read_after_the_date() {
         assert_eq!(parse_level(INFO), Some(LogLevel::Info));
@@ -112,7 +112,7 @@ mod tests {
         assert_eq!(parse_level(""), None);
     }
 
-    /// F64 : chaque filtre garde son niveau et les plus graves.
+    /// F64: each filter keeps its level and the most serious.
     #[test]
     fn filter_keeps_the_level_and_above() {
         let levels = [
@@ -137,8 +137,8 @@ mod tests {
         assert!(LogLevelFilter::Warn.accepts(Some(LogLevel::Error)));
     }
 
-    /// F64 : une ligne de suite prend le niveau de la précédente, et le
-    /// filtre s'applique aux lignes gardées, la plus récente en tête.
+    /// F64: a continuation line takes the level of the previous one, and
+    /// the filter applies to the kept lines, the most recent first.
     #[test]
     fn continuation_lines_follow_their_message() {
         let mut buffer = LogBuffer::default();
@@ -155,7 +155,7 @@ mod tests {
         assert_eq!(buffer.newest_first(LogLevelFilter::Info).len(), 3);
     }
 
-    /// F64 : le tampon garde les 500 dernières lignes.
+    /// F64: the buffer keeps the last 500 lines.
     #[test]
     fn buffer_keeps_the_last_lines() {
         let mut buffer = LogBuffer::default();

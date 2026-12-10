@@ -1,7 +1,7 @@
-//! Sélecteur sur un message déjà à 5 emojis (F209), focus de sa
-//! recherche (F203), Entrée dans la recherche, Tab dans la complétion, et
-//! complétion `:nom` à côté des mentions (F204, F113), clic à côté du
-//! sélecteur (F203), réaction qui n'est ni non-lu ni mention (F207).
+//! Picker on a message already at 5 emojis (F209), focus of its
+//! search (F203), Enter in the search, Tab in the completion, and
+//! `:name` completion next to mentions (F204, F113), click beside the
+//! picker (F203), reaction that is neither unread nor mention (F207).
 
 use disvoice_protocol::{
     ClientMessage, OwnReaction, ReactionChange, ReactionCount, Role, ServerMessage,
@@ -26,9 +26,9 @@ fn labels(harness: &Harness) -> Vec<String> {
     suggestions.into_iter().map(|item| item.label).collect()
 }
 
-/// F209 : ouvert sur un message qui a déjà 5 emojis, le sélecteur annonce
-/// la limite, ses onglets sont inactifs ; un nouvel emoji ne part pas (le
-/// sélecteur reste), un des 5 part.
+/// F209: opened on a message that already has 5 emojis, the picker announces
+/// the limit, its tabs are inactive; a new emoji does not go out (the
+/// picker stays), one of the 5 does.
 #[test]
 fn a_picker_opened_at_five_refuses_only_a_new_emoji() {
     let mut harness = harness(Role::Member, five());
@@ -52,7 +52,7 @@ fn a_picker_opened_at_five_refuses_only_a_new_emoji() {
     assert_eq!(requests(&picked), [(expected, Purpose::React)]);
 }
 
-/// F203 : Entrée dans la recherche choisit le premier résultat.
+/// F203: Enter in the search chooses the first result.
 #[test]
 fn enter_in_the_search_picks_the_first_result() {
     let mut harness = harness(Role::Member, Vec::new());
@@ -63,8 +63,8 @@ fn enter_in_the_search_picks_the_first_result() {
     assert!(chat(&harness).picker.is_none());
 }
 
-/// C1 : chaque ouverture redonne le focus à la recherche, même quand le
-/// sélecteur se rouvre aussitôt fermé (clic sur un autre « Réagir »).
+/// C1: each opening gives the focus back to the search, even when the
+/// picker reopens right after closing (click on another "React").
 #[test]
 fn each_opening_gives_the_focus_back_to_the_search() {
     let mut harness = harness(Role::Member, Vec::new());
@@ -81,7 +81,7 @@ fn each_opening_gives_the_focus_back_to_the_search() {
     assert_ne!(first.focus_revision, second.focus_revision);
 }
 
-/// F204 : Tab valide l'emoji choisi, sans envoyer.
+/// F204: Tab validates the chosen emoji, without sending.
 #[test]
 fn tab_completes_an_emoji() {
     let mut harness = harness(Role::Member, Vec::new());
@@ -91,8 +91,8 @@ fn tab_completes_an_emoji() {
     assert_eq!(chat(&harness).composer.draft.text, "ok 👍");
 }
 
-/// F204, F113 : un `:nom` déjà écrit n'empêche pas la liste des pseudos,
-/// ni une mention celle des emojis.
+/// F204, F113: a `:name` already written does not prevent the nickname list,
+/// nor a mention the emoji one.
 #[test]
 fn names_and_mentions_live_side_by_side() {
     let mut harness = harness(Role::Member, Vec::new());
@@ -102,8 +102,8 @@ fn names_and_mentions_live_side_by_side() {
     assert_eq!(labels(&harness), ["👍 :thumbsup:"]);
 }
 
-/// F203 : un clic à côté du sélecteur (l'interface envoie `ClosePicker`)
-/// le ferme, qu'il ait été ouvert pour écrire ou pour réagir.
+/// F203: a click beside the picker (the interface sends `ClosePicker`)
+/// closes it, whether it was opened to write or to react.
 #[test]
 fn a_click_outside_closes_the_picker() {
     let mut harness = harness(Role::Member, Vec::new());
@@ -120,9 +120,9 @@ fn a_click_outside_closes_the_picker() {
     assert!(chat(&harness).picker.is_none());
 }
 
-/// F207 : une réaction à mon message, dans un canal que je ne lis pas,
-/// n'est ni un non-lu ni une mention : ni compteur, ni pastille de
-/// mention, ni son.
+/// F207: a reaction to my message, in a channel I am not reading,
+/// is neither an unread nor a mention: neither counter, nor mention
+/// pill, nor sound.
 #[test]
 fn a_reaction_is_neither_unread_nor_a_mention() {
     let mut harness = harness(Role::Member, Vec::new());
@@ -151,6 +151,6 @@ fn a_reaction_is_neither_unread_nor_a_mention() {
         .flat_map(|group| &group.channels)
         .find(|item| item.id == channel(ANNONCES))
         .cloned()
-        .expect("annonces dans le panneau");
+        .expect("annonces in the panel");
     assert_eq!((annonces.unread, annonces.mentions), (None, None));
 }

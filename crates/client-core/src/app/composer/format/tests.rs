@@ -1,9 +1,9 @@
-//! Tests des boutons de la barre d'outils (F195) : chaque bouton avec et
-//! sans sélection, second clic, plusieurs lignes, blancs du bord,
-//! sélection en partie mise en forme, limite de 2 000 caractères, curseur
-//! après chaque opération, et lecture du résultat par `disvoice_text`.
+//! Tests of the toolbar buttons (F195): each button with and
+//! without a selection, second click, several lines, edge blanks,
+//! partly formatted selection, 2,000-character limit, cursor
+//! after each operation, and reading of the result by `disvoice_text`.
 //!
-//! Notation : `«` et `»` bornent la sélection, `‸` est le curseur.
+//! Notation: `«` and `»` bound the selection, `‸` is the cursor.
 
 use disvoice_text::{Block, Document, Line, Piece, Span, Style};
 
@@ -13,17 +13,17 @@ use FormatButton::{Bold, Code, Italic, List, Quote, Spoiler, Strike};
 
 mod reading;
 
-/// Texte et sélection d'un brouillon noté.
+/// Text and selection of a noted draft.
 fn draft(marked: &str) -> (String, Range<usize>) {
     if let Some(at) = marked.find('‸') {
         return (marked.replacen('‸', "", 1), at..at);
     }
-    let start = marked.find('«').expect("sélection ou curseur");
-    let end = marked.find('»').expect("fin de sélection") - '«'.len_utf8();
+    let start = marked.find('«').expect("selection or cursor");
+    let end = marked.find('»').expect("end of selection") - '«'.len_utf8();
     (marked.replacen('«', "", 1).replacen('»', "", 1), start..end)
 }
 
-/// Brouillon noté.
+/// Noted draft.
 fn noted(formatted: &Formatted) -> String {
     let Formatted { text, selection } = formatted;
     if selection.is_empty() {
@@ -37,25 +37,25 @@ fn noted(formatted: &Formatted) -> String {
     )
 }
 
-/// Applique `button` au brouillon noté.
+/// Applies `button` to the noted draft.
 fn press(marked: &str, button: FormatButton) -> String {
     let (text, selection) = draft(marked);
-    noted(&apply(&text, selection, button).expect("bouton appliqué"))
+    noted(&apply(&text, selection, button).expect("button applied"))
 }
 
-/// Appuie, vérifie, appuie de nouveau : le second clic revient au départ.
+/// Presses, checks, presses again: the second click returns to the start.
 fn toggles(start: &str, button: FormatButton, once: &str) {
     let first = press(start, button);
     assert_eq!(first, once, "{button:?} sur {start:?}");
     assert_eq!(press(&first, button), start, "{button:?} sur {first:?}");
 }
 
-/// Texte du brouillon, sans les marques.
+/// Text of the draft, without the marks.
 fn plain(marked: &str) -> String {
     marked.replace(['«', '»', '‸'], "")
 }
 
-/// Morceaux de la seule ligne d'un document fait d'un paragraphe.
+/// Pieces of the only line of a document made of one paragraph.
 fn spans(document: &Document) -> Vec<(String, Style, &'static str)> {
     let [Block::Paragraph(lines)] = document.blocks.as_slice() else {
         panic!("un paragraphe attendu : {document:?}");
@@ -78,7 +78,7 @@ fn line_spans(line: &Line) -> Vec<(String, Style, &'static str)> {
         .collect()
 }
 
-/// Morceau `word` du paragraphe `marked`, lu par l'analyseur.
+/// Piece `word` of the paragraph `marked`, read by the parser.
 fn read(marked: &str, word: &str) -> (Style, &'static str) {
     let document = disvoice_text::parse(&plain(marked));
     spans(&document)
@@ -109,9 +109,9 @@ const BOTH: Style = Style {
     strike: false,
 };
 
-/// F195 : chaque bouton sur une sélection l'entoure (ou pose son signe en
-/// début de ligne), la sélection reste sur le texte ; un second clic
-/// l'enlève.
+/// F195: each button on a selection wraps it (or puts its sign at the
+/// start of the line), the selection stays on the text; a second click
+/// removes it.
 #[test]
 fn each_button_on_a_selection_then_again() {
     toggles("un «mot» ici", Bold, "un **«mot»** ici");
@@ -123,8 +123,8 @@ fn each_button_on_a_selection_then_again() {
     toggles("un «mot» ici", List, "- un «mot» ici");
 }
 
-/// F195 : sans sélection, un bouton insère ses signes, curseur dedans ;
-/// le second clic enlève la paire vide.
+/// F195: without a selection, a button inserts its signs, cursor inside;
+/// the second click removes the empty pair.
 #[test]
 fn each_button_without_a_selection_then_again() {
     toggles("un ‸", Bold, "un **‸**");
@@ -132,16 +132,16 @@ fn each_button_without_a_selection_then_again() {
     toggles("un ‸", Strike, "un ~~‸~~");
     toggles("un ‸", Code, "un `‸`");
     toggles("un ‸", Spoiler, "un ||‸||");
-    // Citation et liste : signe au début de la ligne du curseur, qui
-    // reste devant le même texte.
+    // Quote and list: sign at the start of the cursor's line, which
+    // stays in front of the same text.
     toggles("un‸ deux", Quote, "> un‸ deux");
     toggles("‸", Quote, "> ‸");
     toggles("a\nb‸c", List, "a\n- b‸c");
     toggles("‸", List, "- ‸");
 }
 
-/// F190, F191 : ce que produit chaque bouton est lu comme tel par
-/// l'analyseur, et le second clic rend un texte sans mise en forme.
+/// F190, F191: what each button produces is read as such by
+/// the parser, and the second click returns a text without formatting.
 #[test]
 fn the_parser_reads_what_each_button_writes() {
     let once = |button| press("un «mot» ici", button);
@@ -163,9 +163,9 @@ fn the_parser_reads_what_each_button_writes() {
     }
 }
 
-/// F195 : sur plusieurs lignes, les paires entourent chaque ligne,
-/// « Code » fait un bloc, « Citation » et « Liste » marquent chaque ligne ;
-/// le second clic enlève tout.
+/// F195: on several lines, the pairs wrap each line,
+/// "Code" makes a block, "Quote" and "List" mark each line;
+/// the second click removes everything.
 #[test]
 fn a_selection_over_several_lines_for_each_button() {
     toggles("«un\ndeux»", Bold, "**«un**\n**deux»**");
@@ -175,7 +175,7 @@ fn a_selection_over_several_lines_for_each_button() {
     toggles("«un\ndeux»", Code, "```\n«un\ndeux»\n```");
     toggles("«un\ndeux»", Quote, "> «un\n> deux»");
     toggles("«un\ndeux»", List, "- «un\n- deux»");
-    // Lecture par l'analyseur.
+    // Reading by the parser.
     let bold = plain(&press("«un\ndeux»", Bold));
     let document = disvoice_text::parse(&bold);
     assert!(spans(&document).iter().all(|(_, style, _)| *style == BOLD));
@@ -190,12 +190,12 @@ fn a_selection_over_several_lines_for_each_button() {
         panic!("citation attendue");
     };
     assert_eq!(lines.len(), 2);
-    // Une sélection qui finit au début d'une ligne ne la touche pas.
+    // A selection that ends at the start of a line does not touch it.
     assert_eq!(press("«un\n»deux", List), "- «un\n»deux");
 }
 
-/// F195 : les blancs du bord de la sélection restent hors des signes, sur
-/// chaque ligne ; une ligne vide ou blanche n'en reçoit pas.
+/// F195: the edge blanks of the selection stay outside the signs, on
+/// each line; an empty or blank line receives none.
 #[test]
 fn a_selection_bordered_by_blanks() {
     assert_eq!(press("« mot  »", Bold), " **«mot»**  ");
@@ -205,21 +205,21 @@ fn a_selection_bordered_by_blanks() {
         "  ||«un|| \n\n ||deux»|| "
     );
     assert_eq!(press("«un\n\n\tdeux»", Quote), "> «un\n\n> \tdeux»");
-    // Indentation du code gardée dans le bloc.
+    // Code indentation kept in the block.
     toggles(
         "avant\n  «x = 1\ny = 2»\napres",
         Code,
         "avant\n```\n«  x = 1\ny = 2»\n```\napres",
     );
-    // Une sélection faite de blancs seulement : comme un curseur à sa fin.
+    // A selection made of blanks only: like a cursor at its end.
     assert_eq!(press("a«  »b", Bold), "a  **‸**b");
 }
 
-/// F195 : une sélection mise en forme en partie seulement en reçoit de
-/// nouveaux ; des signes juste à l'intérieur ou juste autour s'enlèvent.
+/// F195: a selection only partly formatted receives new signs;
+/// signs just inside or just around are removed.
 #[test]
 fn a_selection_partly_formatted() {
-    // Signes du même bouton collés au bord : l'analyseur lit tout en gras.
+    // Signs of the same button stuck at the edge: the parser reads everything as bold.
     let edge = press("«**a** b»", Bold);
     assert_eq!(edge, "**«**a** b»**");
     assert_eq!(read(&edge, "a b"), (BOLD, "texte"));
@@ -227,32 +227,32 @@ fn a_selection_partly_formatted() {
     assert_eq!(partly, "**«a *b* c»**");
     assert_eq!(read(&partly, "a "), (BOLD, "texte"));
     assert_eq!(read(&partly, "b"), (BOTH, "texte"));
-    // Signes juste dedans, juste autour, ou à cheval.
+    // Signs just inside, just around, or straddling.
     assert_eq!(press("«**mot**»", Bold), "«mot»");
     assert_eq!(press("**«mot»**", Bold), "«mot»");
     assert_eq!(press("«**mot»**", Bold), "«mot»");
-    // Ligne déjà en gras parmi d'autres : seules les autres en reçoivent,
-    // et le clic suivant enlève tout.
+    // Line already bold among others: only the others receive some,
+    // and the next click removes everything.
     let lines = press("«**un**\ndeux»", Bold);
     assert_eq!(lines, "«**un**\n**deux»**");
     assert_eq!(press(&lines, Bold), "«un\ndeux»");
-    // Gras et italique partagent l'astérisque.
+    // Bold and italic share the asterisk.
     assert_eq!(press("**«mot»**", Italic), "***«mot»***");
     assert_eq!(read(&press("**«mot»**", Italic), "mot"), (BOTH, "texte"));
     assert_eq!(press("***«mot»***", Bold), "*«mot»*");
     assert_eq!(press("***«mot»***", Italic), "**«mot»**");
     assert_eq!(press("*«mot»*", Bold), "***«mot»***");
-    // Limite connue : l'analyseur lit « ```mot``` » comme du code entouré
-    // d'accents graves affichés ; aucune écriture lue correctement n'enlève
-    // le code, le bouton laisse la ligne.
+    // Known limit: the parser reads "```word```" as code wrapped
+    // in displayed backticks; no correctly read writing removes
+    // the code, the button leaves the line.
     assert_eq!(press("```«mot»```", Code), "```«mot»```");
-    // Liste déjà posée sur une ligne sur deux : posée sur l'autre.
+    // List already placed on every other line: placed on the other.
     assert_eq!(press("«- un\ndeux»", List), "«- un\n- deux»");
 }
 
-/// F195 : sans sélection, le second clic n'enlève qu'une paire vide
-/// autour du curseur ; un curseur dans un mot déjà en gras insère une
-/// nouvelle paire.
+/// F195: without a selection, the second click removes only an empty pair
+/// around the cursor; a cursor in an already bold word inserts a
+/// new pair.
 #[test]
 fn a_cursor_between_an_empty_pair() {
     assert_eq!(press("a **‸** b", Bold), "a ‸ b");
@@ -260,24 +260,24 @@ fn a_cursor_between_an_empty_pair() {
     assert_eq!(press("~~‸~~", Strike), "‸");
     assert_eq!(press("`‸`", Code), "‸");
     assert_eq!(press("||‸||", Spoiler), "‸");
-    // Paire de gras vide et italique : une paire d'italique s'ajoute.
+    // Empty bold pair and italic: an italic pair is added.
     assert_eq!(press("**‸**", Italic), "***‸***");
     assert_eq!(press("***‸***", Italic), "**‸**");
-    // Curseur dans un mot en gras.
+    // Cursor in a bold word.
     assert_eq!(press("**mo‸t**", Bold), "**mo**‸**t**");
-    // Curseur après un mot en gras : pas une paire vide.
+    // Cursor after a bold word: not an empty pair.
     assert_eq!(press("**mot**‸", Bold), "**mot****‸**");
     assert_eq!(press("**mot****‸**", Bold), "**mot**‸");
-    // Entre deux mises en forme collées : rien n'est fusionné, une paire
-    // s'ajoute.
+    // Between two stuck-together formattings: nothing is merged, a pair
+    // is added.
     assert_eq!(press("*a*‸*b*", Italic), "*a**‸**b*");
     assert_eq!(press("**x**‸**y**", Bold), "**x****‸****y**");
     assert_eq!(press("`a`‸`b`", Code), "`a``‸``b`");
-    // Paire vide en bord de ligne ou près d'un blanc : enlevée.
+    // Empty pair at a line edge or near a blank: removed.
     assert_eq!(press("a\n**‸**b", Bold), "a\n‸b");
     assert_eq!(press("a**‸** b", Bold), "a‸ b");
-    // Paire vide au milieu d'un mot, entre signes de ponctuation ou
-    // lettres accentuées : le second clic revient au départ.
+    // Empty pair in the middle of a word, between punctuation signs or
+    // accented letters: the second click returns to the start.
     for (button, empty) in [
         (Bold, "a**‸**b"),
         (Italic, "a*‸*b"),
@@ -292,8 +292,8 @@ fn a_cursor_between_an_empty_pair() {
     }
 }
 
-/// F195 : un bouton qui ferait dépasser 2 000 caractères ne fait rien ;
-/// à 2 000 tout juste, il agit. Enlever reste possible.
+/// F195: a button that would exceed 2,000 characters does nothing;
+/// at exactly 2,000, it acts. Removing stays possible.
 #[test]
 fn a_button_that_would_exceed_2000_characters() {
     let near = "é".repeat(MAX_MESSAGE_CHARS - 2);
@@ -303,19 +303,19 @@ fn a_button_that_would_exceed_2000_characters() {
     assert_eq!(apply(&near, all.clone(), Spoiler), None);
     assert_eq!(apply(&near, near.len()..near.len(), Bold), None);
     for button in [Italic, Code, Quote, List] {
-        let fits = apply(&near, all.clone(), button).expect("2 000 tout juste");
+        let fits = apply(&near, all.clone(), button).expect("exactly 2,000");
         assert_eq!(fits.text.chars().count(), MAX_MESSAGE_CHARS, "{button:?}");
     }
     let full = format!("**{}**", "a".repeat(MAX_MESSAGE_CHARS - 4));
     let removed = apply(&full, 2..full.len() - 2, Bold).expect("enlever");
     assert_eq!(removed.text.chars().count(), MAX_MESSAGE_CHARS - 4);
-    // Brouillon déjà trop long (refusé à l'envoi) : enlever reste permis.
+    // Draft already too long (refused on send): removing stays allowed.
     let over = format!("**{}**", "a".repeat(MAX_MESSAGE_CHARS));
     assert!(apply(&over, 2..over.len() - 2, Bold).is_some());
     assert_eq!(apply(&over, 0..0, Bold), None);
 }
 
-/// Une sélection hors du texte ou au milieu d'un caractère est ignorée.
+/// A selection outside the text or in the middle of a character is ignored.
 #[test]
 fn an_invalid_selection_does_nothing() {
     assert_eq!(apply("é", 1..1, Bold), None);
@@ -324,23 +324,23 @@ fn an_invalid_selection_does_nothing() {
     assert_eq!(apply("ab", reversed, Bold), None);
 }
 
-/// Curseur et sélection après chaque opération, y compris quand le
-/// curseur est au milieu d'un signe enlevé ou dans un texte accentué.
+/// Cursor and selection after each operation, including when the
+/// cursor is in the middle of a removed sign or in accented text.
 #[test]
 fn the_cursor_after_each_operation() {
-    // Sélection inchangée sur le texte, signes autour.
+    // Selection unchanged on the text, signs around.
     assert_eq!(press("été «déjà» là", Bold), "été **«déjà»** là");
-    // Curseur dans le signe de citation enlevé : au début de la ligne.
-    let removed = apply("> un", 1..1, Quote).expect("citation enlevée");
+    // Cursor in the removed quote sign: at the start of the line.
+    let removed = apply("> un", 1..1, Quote).expect("quote removed");
     assert_eq!(noted(&removed), "‸un");
-    // Sélection qui commence au début d'une ligne : après le signe posé.
+    // Selection that starts at the start of a line: after the sign placed.
     assert_eq!(press("a\n«b»", Quote), "a\n> «b»");
-    // Bloc de code ajouté au milieu d'une ligne : le bloc commence sur sa
-    // propre ligne, la sélection reste sur le code.
+    // Code block added in the middle of a line: the block starts on its
+    // own line, the selection stays on the code.
     assert_eq!(
         press("dit «un\ndeux» fin", Code),
         "dit \n```\n«un\ndeux»\n```\n fin"
     );
-    // Bloc dont les clôtures sont dans la sélection : enlevé.
+    // Block whose fences are in the selection: removed.
     assert_eq!(press("«```rust\nfn x\n```»", Code), "«fn x»");
 }

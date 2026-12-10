@@ -1,6 +1,6 @@
-//! Tâche du transport vocal : possède la session WebRTC (str0m) et son
-//! port UDP. Envoie les trames Opus du client sur sa piste, et rend celles
-//! des autres participants, identifiées par la piste qui les porte.
+//! Voice transport task: owns the WebRTC session (str0m) and its
+//! UDP port. Sends the client's Opus frames on its track, and returns those
+//! of the other participants, identified by the track that carries them.
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -18,27 +18,27 @@ use tokio::sync::{mpsc, oneshot, watch};
 
 use super::{IncomingFrame, OutgoingFrame, SAMPLES_PER_FRAME, VoiceError};
 
-/// Taille du tampon de réception UDP.
+/// UDP receive buffer size.
 const DATAGRAM_BUFFER: usize = 2048;
 
-/// Attente maximale sans échéance.
+/// Maximum wait with no deadline.
 const IDLE_WAKEUP: Duration = Duration::from_secs(1);
 
-/// Commande envoyée à la tâche.
+/// Command sent to the task.
 pub(super) enum Command {
-    /// Réponse du serveur à l'offre initiale.
+    /// Server answer to the initial offer.
     Answer(String, oneshot::Sender<Result<(), VoiceError>>),
-    /// Offre du serveur ; la réponse SDP est rendue.
+    /// Server offer; the SDP answer is returned.
     Offer(String, oneshot::Sender<Result<String, VoiceError>>),
-    /// Association d'une piste à un locuteur.
+    /// Association of a track with a speaker.
     Track(UserId, Mid),
-    /// Candidat ICE du serveur.
+    /// ICE candidate from the server.
     Candidate(String),
-    /// Trame Opus à envoyer.
+    /// Opus frame to send.
     Frame(OutgoingFrame),
 }
 
-/// Session WebRTC du client et sa table piste → locuteur.
+/// Client WebRTC session and its track → speaker table.
 pub(super) struct Transport {
     rtc: Rtc,
     socket: UdpSocket,
@@ -51,7 +51,7 @@ pub(super) struct Transport {
 }
 
 impl Transport {
-    /// Prépare la session et son offre initiale (une piste audio en envoi).
+    /// Prepares the session and its initial offer (one outgoing audio track).
     pub(super) fn new(
         crypto: Arc<CryptoProvider>,
         socket: UdpSocket,
@@ -85,7 +85,7 @@ impl Transport {
         Ok((transport, offer.to_sdp_string()))
     }
 
-    /// Boucle de la tâche, jusqu'à la fermeture de la session.
+    /// Task loop, until the session closes.
     pub(super) async fn run(mut self, mut commands: mpsc::Receiver<Command>) {
         let mut buffer = vec![0u8; DATAGRAM_BUFFER];
         while self.rtc.is_alive() {
@@ -93,7 +93,7 @@ impl Transport {
             tokio::select! {
                 received = self.socket.recv_from(&mut buffer) => match received {
                     Ok((length, source)) => self.receive(source, &buffer[..length]),
-                    Err(error) => tracing::debug!("réception UDP : {error}"),
+                    Err(error) => tracing::debug!("UDP receive: {error}"),
                 },
                 command = commands.recv() => match command {
                     Some(command) => self.execute(command),
@@ -101,7 +101,7 @@ impl Transport {
                         if self.rtc.close().is_err() {
                             self.rtc.disconnect();
                         }
-                        // Laisse partir la fin de session (RTCP BYE, DTLS).
+                        // Lets the end of the session go out (RTCP BYE, DTLS).
                         self.poll();
                         break;
                     }
@@ -111,7 +111,7 @@ impl Transport {
                 }
             }
         }
-        // Indique la fin de session à ceux qui attendaient la connexion.
+        // Signals the end of the session to those waiting for the connection.
         let _ = self.connected.send(false);
     }
 
@@ -123,7 +123,7 @@ impl Transport {
 
     fn handle(&mut self, input: Input) {
         if let Err(error) = self.rtc.handle_input(input) {
-            tracing::warn!("session vocale fermée : {error}");
+            tracing::warn!("voice session closed: {error}");
             self.rtc.disconnect();
         }
     }
@@ -143,7 +143,7 @@ impl Transport {
                 let text = line.strip_prefix("a=").unwrap_or(&line);
                 match Candidate::from_sdp_string(text) {
                     Ok(candidate) => self.rtc.add_remote_candidate(candidate),
-                    Err(error) => tracing::debug!("candidat ICE ignoré : {error}"),
+                    Err(error) => tracing::debug!("ICE candidate ignored: {error}"),
                 }
             }
             Command::Frame(frame) => self.write(frame),
@@ -172,8 +172,8 @@ impl Transport {
         Ok(answer.to_sdp_string())
     }
 
-    /// Envoie une trame sur la piste du client. Avant la connexion, la
-    /// trame est perdue, comme le serait de l'audio en direct.
+    /// Sends a frame on the client's track. Before the connection, the
+    /// frame is lost, as live audio would be.
     fn write(&mut self, frame: OutgoingFrame) {
         let Some(writer) = self.rtc.writer(self.own_mid) else {
             return;
@@ -186,17 +186,17 @@ impl Transport {
             Frequency::FORTY_EIGHT_KHZ,
         );
         if let Err(error) = writer.write(pt, Instant::now(), rtp_time, frame.payload) {
-            tracing::debug!("trame non envoyée : {error}");
+            tracing::debug!("frame not sent: {error}");
         }
     }
 
-    /// Vide les sorties de la session ; rend la prochaine échéance.
+    /// Drains the session outputs; returns the next deadline.
     fn poll(&mut self) -> Instant {
         while self.rtc.is_alive() {
             match self.rtc.poll_output() {
                 Ok(Output::Timeout(deadline)) => return deadline,
                 Ok(Output::Transmit(transmit)) => {
-                    // UDP : un datagramme perdu faute de place est acceptable.
+                    // UDP: a datagram lost for lack of room is acceptable.
                     let _ = self
                         .socket
                         .try_send_to(&transmit.contents, transmit.destination);
@@ -228,11 +228,11 @@ impl Transport {
                     rtp_time: data.time.numer(),
                     payload: data.data,
                 };
-                // Consommateur en retard : la trame est perdue plutôt que
-                // de bloquer le transport.
+                // Late consumer: the frame is lost rather than
+                // blocking the transport.
                 let _ = self.frames.try_send(frame);
             }
-            // Statistiques, pistes ajoutées… : rien à faire ici.
+            // Statistics, added tracks...: nothing to do here.
             _ => {}
         }
     }

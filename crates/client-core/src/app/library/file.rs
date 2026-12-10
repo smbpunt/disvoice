@@ -1,7 +1,7 @@
-//! Fichier `library.json`, à côté de `servers.json` (F179). Lecture
-//! tolérante : une valeur illisible ne fait perdre qu'elle-même (adresse,
-//! dossier au nom refusé, couleur ou tri inconnus), un fichier illisible
-//! donne un rangement vide. Appels bloquants, hors des tâches Tokio.
+//! `library.json` file, next to `servers.json` (F179). Tolerant
+//! reading: an unreadable value loses only itself (address,
+//! folder with a refused name, unknown color or sort), an unreadable file
+//! gives an empty arrangement. Blocking calls, outside Tokio tasks.
 
 use std::path::Path;
 
@@ -13,31 +13,31 @@ use super::{Folder, FolderName, Library, SortMode};
 use crate::address::ServerAddress;
 use crate::files::{Visibility, write_atomic};
 
-/// Nom du fichier du rangement dans le dossier du client.
+/// Name of the arrangement file in the client folder.
 pub(crate) const LIBRARY_FILE: &str = "library.json";
 
-/// Copie d'un `library.json` illisible, gardée avant qu'il soit réécrit.
+/// Copy of an unreadable `library.json`, kept before it is rewritten.
 pub(crate) const LIBRARY_BACKUP: &str = "library.json.bak";
 
-/// Version du format du fichier.
+/// Version of the file format.
 const FORMAT_VERSION: u32 = 1;
 
-/// Erreur de lecture ou d'écriture du rangement.
+/// Error reading or writing the arrangement.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum LibraryError {
-    /// Lecture ou écriture du fichier.
+    /// Reading or writing the file.
     #[error("rangement des serveurs : {0}")]
     Io(#[from] std::io::Error),
-    /// Contenu illisible.
+    /// Unreadable content.
     #[error("rangement des serveurs invalide : {0}")]
     Invalid(String),
-    /// Fichier d'une autre version.
+    /// File of another version.
     #[error("rangement des serveurs invalide : version {0} inconnue")]
     Version(u32),
 }
 
-/// Contenu du fichier ; à la lecture, les dossiers sont relus un à un
-/// (`F` vaut `serde_json::Value`) : un dossier abîmé ne fait perdre que lui.
+/// Content of the file; on reading, the folders are read back one by one
+/// (`F` is `serde_json::Value`): a damaged folder loses only itself.
 #[derive(Serialize, Deserialize, Default)]
 #[serde(
     default,
@@ -66,8 +66,8 @@ struct FolderFile {
     servers: Vec<String>,
 }
 
-/// Liste de textes relue sans faire échouer le fichier : ce qui n'est pas
-/// un texte est ignoré, et ce qui n'est pas une liste vaut une liste vide.
+/// List of texts read back without making the file fail: what is not
+/// a text is ignored, and what is not a list is an empty list.
 fn strings<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -82,14 +82,14 @@ where
         .collect())
 }
 
-/// Adresses lisibles d'une liste, les autres ignorées.
+/// Readable addresses of a list, the others ignored.
 fn addresses(texts: &[String]) -> impl Iterator<Item = ServerAddress> + '_ {
     texts.iter().filter_map(|text| text.parse().ok())
 }
 
 impl Library {
-    /// Relit le rangement du dossier : vide s'il n'y en a pas ; erreur si
-    /// le fichier n'est pas un objet JSON de la bonne version.
+    /// Reads the arrangement back from the folder: empty if there is none; error if
+    /// the file is not a JSON object of the right version.
     pub(crate) fn load(dir: &Path) -> Result<Self, LibraryError> {
         let path = dir.join(LIBRARY_FILE);
         if !path.exists() {
@@ -104,21 +104,21 @@ impl Library {
         Ok(Self::from_file(file))
     }
 
-    /// Relit le rangement ; illisible, un rangement vide et une ligne de
-    /// journal, sans bandeau : les serveurs restent tous affichés. Le
-    /// fichier illisible est d'abord copié dans `library.json.bak`, pour
-    /// ne pas être perdu à la première réécriture.
+    /// Reads the arrangement back; unreadable, an empty arrangement and a
+    /// log line, without a banner: the servers all stay displayed. The
+    /// unreadable file is first copied to `library.json.bak`, so as not
+    /// to be lost on the first rewrite.
     pub(crate) fn load_or_default(dir: &Path) -> Self {
         Self::load(dir).unwrap_or_else(|error| {
             let backup = dir.join(LIBRARY_BACKUP);
             match std::fs::copy(dir.join(LIBRARY_FILE), &backup) {
                 Ok(_) => tracing::warn!(
-                    "{error} : rangement des serveurs vide, ancien fichier copié dans {}",
+                    "{error}: empty server arrangement, old file copied to {}",
                     backup.display()
                 ),
-                Err(copy) => tracing::warn!(
-                    "{error} : rangement des serveurs vide, copie impossible ({copy})"
-                ),
+                Err(copy) => {
+                    tracing::warn!("{error}: empty server arrangement, copy impossible ({copy})")
+                }
             }
             Self::default()
         })
@@ -153,7 +153,7 @@ impl Library {
             if folder.collapsed {
                 library.toggle_collapsed(id);
             }
-            // Un serveur déjà rangé reste dans le premier dossier lu.
+            // A server already arranged stays in the first folder read.
             for server in addresses(&folder.servers) {
                 library.placement.entry(server).or_insert(id);
             }
@@ -183,7 +183,7 @@ impl Library {
             .filter(|(_, id)| **id == folder.id)
             .map(|(server, _)| server.to_string())
             .collect();
-        // Ordre stable d'une écriture à l'autre.
+        // Stable order from one write to the next.
         servers.sort();
         FolderFile {
             name: folder.name.as_str().to_owned(),
@@ -193,7 +193,7 @@ impl Library {
         }
     }
 
-    /// Enregistre le rangement dans le dossier (F179).
+    /// Saves the arrangement in the folder (F179).
     pub(crate) fn save(&self, dir: &Path) -> Result<(), LibraryError> {
         let text = serde_json::to_string_pretty(&self.to_file())
             .map_err(|error| LibraryError::Invalid(error.to_string()))?;

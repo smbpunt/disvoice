@@ -1,20 +1,20 @@
-//! Navigation au clavier dans les formulaires (F71, F72) : ordre des champs
-//! de chaque formulaire pour Tab et Maj+Tab, champ activé à l'ouverture et
-//! action d'Entrée dans chaque champ. Le champ actif envoie son nom avec
-//! Tab : le modèle ne sait pas où l'utilisateur a cliqué.
+//! Keyboard navigation in forms (F71, F72): field order
+//! of each form for Tab and Shift+Tab, field activated on opening and
+//! Enter action in each field. The active field sends its name with
+//! Tab: the model does not know where the user clicked.
 
 use super::intent::{AdminIntent, Field, Intent, LibraryIntent, ReactIntent, SearchIntent};
 
-/// Formulaire affiché, tel que le clavier le parcourt.
+/// Form displayed, as the keyboard walks through it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Form {
-    /// Ajout d'un serveur (F01).
+    /// Adding a server (F01).
     AddServer,
-    /// Mot de passe redemandé.
+    /// Password asked again.
     Password,
-    /// Jeton admin du premier démarrage (F42).
+    /// First-start admin token (F42).
     AdminToken,
-    /// Onglet « Identité » de la page de réglages (F63).
+    /// "Identity" tab of the settings page (F63).
     Identity,
     /// Administration, onglet « Canaux ».
     AdminChannels(Renaming),
@@ -22,12 +22,12 @@ pub(crate) enum Form {
     AdminMembers(BanEntry),
     /// Administration, onglet « Serveur ».
     AdminServer,
-    /// « Vos serveurs » : nom d'un dossier en renommage (F176).
+    /// "Your servers": name of a folder being renamed (F176).
     FolderName,
 }
 
-/// Renommage en cours dans l'onglet « Canaux » : le champ s'affiche à la
-/// place du nom, dans la liste des catégories ou dans celle des canaux.
+/// Rename in progress in the "Channels" tab: the field is displayed in
+/// place of the name, in the list of categories or in that of channels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Renaming {
     Nothing,
@@ -35,16 +35,16 @@ pub(crate) enum Renaming {
     Channel,
 }
 
-/// Champ de durée du bannissement en préparation.
+/// Ban duration field being prepared.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum BanEntry {
-    /// Pas de bannissement en cours, ou durée proposée choisie.
+    /// No ban in progress, or proposed duration chosen.
     Hidden,
-    /// « Autre durée » choisie : le champ est affiché.
+    /// "Other duration" chosen: the field is displayed.
     Shown,
 }
 
-/// Sens du déplacement.
+/// Direction of the move.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Direction {
     /// Tab.
@@ -53,7 +53,7 @@ pub(crate) enum Direction {
     Previous,
 }
 
-/// Champ où Tab a mené, dans quel formulaire, et numéro du déplacement.
+/// Field where Tab led, in which form, and number of the move.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct FocusMove {
     pub(crate) form: Form,
@@ -61,7 +61,7 @@ pub(crate) struct FocusMove {
     pub(crate) revision: u64,
 }
 
-/// Champs du formulaire, dans l'ordre de l'écran.
+/// Fields of the form, in screen order.
 pub(crate) fn fields(form: Form) -> &'static [Field] {
     match form {
         Form::AddServer => &[Field::Host, Field::Port, Field::Nickname, Field::Password],
@@ -82,8 +82,8 @@ pub(crate) fn fields(form: Form) -> &'static [Field] {
     }
 }
 
-/// Champ activé quand le formulaire s'affiche. L'administration n'en
-/// active un que pour la saisie qu'on vient d'ouvrir (renommage, durée).
+/// Field activated when the form is displayed. Administration
+/// activates one only for the input just opened (rename, duration).
 pub(crate) fn initial(form: Form) -> Option<Field> {
     match form {
         Form::AddServer | Form::Password | Form::AdminToken | Form::Identity | Form::FolderName => {
@@ -97,8 +97,8 @@ pub(crate) fn initial(form: Form) -> Option<Field> {
     }
 }
 
-/// Champ suivant ou précédent de `from`, en bouclant ; depuis un champ
-/// hors du formulaire, le premier (ou le dernier) champ.
+/// Next or previous field from `from`, wrapping around; from a field
+/// outside the form, the first (or the last) field.
 pub(crate) fn step(form: Form, from: Field, direction: Direction) -> Option<Field> {
     let fields = fields(form);
     let count = fields.len();
@@ -111,9 +111,9 @@ pub(crate) fn step(form: Form, from: Field, direction: Direction) -> Option<Fiel
     fields.get(index).copied()
 }
 
-/// Champ actif du formulaire et numéro de son dernier déplacement : celui
-/// où Tab a mené s'il appartient encore à ce formulaire, sinon le champ
-/// d'ouverture (numéro 0).
+/// Active field of the form and number of its last move: the one
+/// where Tab led if it still belongs to this form, otherwise the
+/// opening field (number 0).
 pub(crate) fn current(form: Form, moved: Option<FocusMove>) -> (Option<Field>, u64) {
     match moved {
         Some(moved) if moved.form == form && fields(form).contains(&moved.field) => {
@@ -123,8 +123,8 @@ pub(crate) fn current(form: Form, moved: Option<FocusMove>) -> (Option<Field>, u
     }
 }
 
-/// Action d'Entrée dans un champ (F72) ; rien dans l'onglet « Identité »,
-/// où l'utilisateur choisit entre exporter et importer.
+/// Enter action in a field (F72); nothing in the "Identity" tab,
+/// where the user chooses between export and import.
 pub(crate) fn on_enter(field: Field) -> Option<Intent> {
     let admin = |action| Some(Intent::Admin(action));
     match field {
@@ -151,7 +151,7 @@ pub(crate) fn on_enter(field: Field) -> Option<Intent> {
 mod tests {
     use super::*;
 
-    /// Tous les formulaires, dans chacun de leurs états.
+    /// All the forms, in each of their states.
     const FORMS: [Form; 11] = [
         Form::FolderName,
         Form::AddServer,
@@ -166,8 +166,8 @@ mod tests {
         Form::AdminServer,
     ];
 
-    /// Champs visités par Tab (ou Maj+Tab) depuis le premier, un tour plus
-    /// un champ.
+    /// Fields visited by Tab (or Shift+Tab) from the first, one lap plus
+    /// one field.
     fn tour(form: Form, direction: Direction) -> Vec<Field> {
         let fields = fields(form);
         let mut visited = Vec::new();
@@ -179,7 +179,7 @@ mod tests {
         visited
     }
 
-    /// F71 : ordre de Tab dans le formulaire d'ajout, retour au premier.
+    /// F71: Tab order in the add form, back to the first.
     #[test]
     fn tab_walks_the_add_server_form_and_wraps() {
         use Field::{Host, Nickname, Password, Port};
@@ -193,7 +193,7 @@ mod tests {
         );
     }
 
-    /// F71 : ordre de l'écran dans chaque onglet d'administration.
+    /// F71: screen order in each admin tab.
     #[test]
     fn tab_follows_the_screen_order_in_administration() {
         use Field::{BanDuration, NewCategory, NewChannel, Rename, ServerName, ServerPassword};
@@ -228,8 +228,8 @@ mod tests {
         );
     }
 
-    /// F71 : un seul champ, Tab y reste ; depuis un champ étranger au
-    /// formulaire, Tab va au premier et Maj+Tab au dernier.
+    /// F71: a single field, Tab stays there; from a field foreign to the
+    /// form, Tab goes to the first and Shift+Tab to the last.
     #[test]
     fn single_field_forms_and_foreign_fields() {
         for form in [
@@ -251,8 +251,8 @@ mod tests {
         );
     }
 
-    /// Le champ d'ouverture fait partie du formulaire ; un déplacement ne
-    /// vaut que dans le formulaire où il a eu lieu.
+    /// The opening field is part of the form; a move
+    /// is valid only in the form where it took place.
     #[test]
     fn moves_only_count_in_their_own_form() {
         for form in FORMS {
@@ -276,8 +276,8 @@ mod tests {
         );
     }
 
-    /// F72 : Entrée valide le formulaire de chaque champ, sauf l'onglet
-    /// « Identité » (deux actions possibles).
+    /// F72: Enter validates the form from each field, except the
+    /// "Identity" tab (two possible actions).
     #[test]
     fn enter_submits_each_form() {
         let admin = |action| Some(Intent::Admin(action));

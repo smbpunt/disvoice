@@ -1,5 +1,5 @@
-//! Accueil ordinaire (F168 à F170) : bande de cinq chiffres, cartes des
-//! serveurs actifs et « On parle de vous ».
+//! Ordinary home (F168 to F170): strip of five figures, cards of the
+//! active servers and "Talking about you".
 
 use disvoice_protocol::{ChannelFormatting, ChannelId};
 
@@ -19,7 +19,7 @@ use super::{
 use crate::i18n::{Lang, WelcomeText};
 use crate::state::ServerState;
 
-/// Accueil ordinaire, sous le titre `title`.
+/// Ordinary home, under the title `title`.
 pub(super) fn view(
     model: &AppModel,
     online: &[Online],
@@ -44,7 +44,7 @@ pub(super) fn view(
     }
 }
 
-/// Les cinq chiffres, sur les serveurs connectés seuls (F168).
+/// The five figures, over connected servers only (F168).
 fn figures(online: &[Online], summary: Summary) -> Vec<FigureView> {
     let total = summary.total;
     let in_voice: usize = online
@@ -69,7 +69,7 @@ fn figures(online: &[Online], summary: Summary) -> Vec<FigureView> {
     ]
 }
 
-/// Carte d'un serveur actif (F169).
+/// Card of an active server (F169).
 fn card(slot: &Slot, state: &ServerState, activity: Activity, lang: Lang) -> HomeCardView {
     let name = server_items::name(slot, Some(state));
     HomeCardView {
@@ -86,7 +86,7 @@ fn card(slot: &Slot, state: &ServerState, activity: Activity, lang: Lang) -> Hom
     }
 }
 
-/// Entrées montrées de « On parle de vous » et nombre des cachées (F170).
+/// Shown entries of "Talking about you" and number of hidden ones (F170).
 fn mentions(model: &AppModel, online: &[Online]) -> (Vec<MentionEntryView>, usize) {
     let channels = online
         .iter()
@@ -106,8 +106,8 @@ fn mentions(model: &AppModel, online: &[Online]) -> (Vec<MentionEntryView>, usiz
     (entries, hidden)
 }
 
-/// Entrée d'un salon, avec son dernier message qui me mentionne s'il a
-/// été reçu depuis le lancement.
+/// Entry of a room, with its last message that mentions me if it
+/// was received since launch.
 fn mention_entry(
     model: &AppModel,
     slot: &Slot,
@@ -133,7 +133,7 @@ fn mention_entry(
         channel,
         monogram,
         place: WelcomeText::Place(server, room).text(lang),
-        // Les entrées n'ont que des salons mentionnés : jamais vide.
+        // The entries only have mentioned rooms: never empty.
         count: badge(activity.mentions()).unwrap_or_default(),
         message,
     }

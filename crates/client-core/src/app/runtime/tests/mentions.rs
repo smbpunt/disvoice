@@ -1,8 +1,8 @@
-//! Mentions et modération vocale de bout en bout, depuis l'application,
-//! contre un vrai serveur : une mention tapée avec l'autocomplétion est
-//! vue, surlignée, comptée et sonnée chez le second client (F112, F113,
-//! F115) ; un admin coupe, déplace puis sort un participant depuis sa
-//! fiche (F108–F111).
+//! Mentions and voice moderation end to end, from the application,
+//! against a real server: a mention typed with autocompletion is
+//! seen, highlighted, counted and sounded at the second client (F112, F113,
+//! F115); an admin cuts, moves then removes a participant from their
+//! card (F108–F111).
 
 use std::path::Path;
 use std::time::Duration;
@@ -16,7 +16,7 @@ use crate::app::intent::{Field, Intent, Moderation};
 use crate::app::view::{AppView, Look, ModalView, ModerationView};
 use crate::audio::fake_device::FakeStream;
 
-/// Serveur avec un canal texte et deux canaux vocaux.
+/// Server with a text channel and two voice channels.
 async fn server(data: &Path) -> RunningServer {
     let config = Config::from_toml(
         "name = \"Chez nous\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n\
@@ -28,7 +28,7 @@ async fn server(data: &Path) -> RunningServer {
     .expect("configuration de test valide");
     start(ServerOptions::new(config, data.to_path_buf()))
         .await
-        .expect("démarrage du serveur")
+        .expect("server start")
 }
 
 fn channel_id(view: &AppView, name: &str) -> ChannelId {
@@ -54,25 +54,25 @@ fn draft(view: &AppView) -> Option<&str> {
         .map(|chat| chat.composer.draft.text.as_str())
 }
 
-/// Alice écrit `@bo`, Tab complète en `@bob `, Entrée envoie.
+/// Alice writes `@bo`, Tab completes to `@bob `, Enter sends.
 async fn mention_bob(alice: &mut Client) {
     alice.send(Intent::Edit(Field::Composer, "salut @bo".into()));
     alice
-        .wait("bob proposé", |view| suggestions(view) == ["@bob"])
+        .wait("bob offered", |view| suggestions(view) == ["@bob"])
         .await;
     alice.send(Intent::FocusNext(Field::Composer));
     alice
-        .wait("pseudo complété", |view| {
+        .wait("nickname completed", |view| {
             draft(view) == Some("salut @bob ")
         })
         .await;
     alice.send(Intent::Submit(Field::Composer));
     alice
-        .wait("message envoyé", |view| draft(view) == Some(""))
+        .wait("message sent", |view| draft(view) == Some(""))
         .await;
 }
 
-/// Le message affiché chez Bob le mentionne, mention mise en évidence.
+/// The message displayed at Bob's mentions him, mention highlighted.
 fn mention_seen(view: &AppView) -> bool {
     shown(view)
         .and_then(|server| server.chat())
@@ -87,11 +87,11 @@ fn mention_seen(view: &AppView) -> bool {
         })
 }
 
-/// F115 : hors du vocal, le son de mention ouvre la seule sortie et y
-/// joue quelque chose.
+/// F115: outside voice, the mention sound opens the only output and
+/// plays something there.
 async fn mention_cue_heard(bob: &Client) {
     let FakeStream::Output { mut source, .. } = bob.stream().await else {
-        panic!("sortie attendue pour le son de mention");
+        panic!("output expected for the mention sound");
     };
     tokio::time::sleep(Duration::from_millis(100)).await;
     let mut played = vec![0.0_f32; 48_000 / 10];
@@ -108,16 +108,16 @@ async fn a_mention_typed_in_the_app_is_seen_by_the_other_client() {
     alice.add_server(&server, "alice").await;
     bob.add_server(&server, "bob").await;
 
-    // Dans le canal affiché par Bob : vu, surligné, sonné.
+    // In the channel displayed by Bob: seen, highlighted, sounded.
     mention_bob(&mut alice).await;
     bob.wait("mention vue par Bob", mention_seen).await;
     mention_cue_heard(&bob).await;
 
-    // Dans un autre canal : pastille de mention à part des non-lus.
+    // In another channel: mention badge apart from the unreads.
     let view = alice.views.borrow().clone();
     alice.send(Intent::SelectChannel(channel_id(&view, "salon")));
     mention_bob(&mut alice).await;
-    bob.wait("pastille de mention sur salon", |view| {
+    bob.wait("mention badge on room", |view| {
         channel(view, "salon").is_some_and(|item| {
             item.mentions.as_deref() == Some("1") && item.unread.as_deref() == Some("1")
         }) && view
@@ -139,7 +139,7 @@ fn moderation(view: &AppView) -> Option<&ModerationView> {
     }
 }
 
-/// Canal vocal où se trouve Bob, vu par lui-même.
+/// Voice channel where Bob is, seen by himself.
 fn bob_voice(view: &AppView) -> Option<ChannelId> {
     view.voice.as_ref().map(|bar| bar.channel)
 }
@@ -148,7 +148,7 @@ fn bob_voice(view: &AppView) -> Option<ChannelId> {
 async fn voice_moderation_is_done_from_the_app() {
     let data = tempfile::tempdir().expect("dossier temporaire");
     let server = server(data.path()).await;
-    let token = server.admin_token().expect("jeton du premier démarrage");
+    let token = server.admin_token().expect("first-start token");
     let mut alice = Client::launch().await;
     let mut bob = Client::launch().await;
     alice.add_server(&server, "alice").await;
@@ -160,21 +160,21 @@ async fn voice_moderation_is_done_from_the_app() {
     let bob_id = member_id(&mut alice, "bob").await;
     alice.send(Intent::Cancel);
     alice
-        .wait("Bob dans le salon", |view| {
+        .wait("Bob in the room", |view| {
             channel(view, "salon").is_some_and(|item| !item.participants.is_empty())
         })
         .await;
 
-    // F108, F109 : coupé depuis sa fiche ; Bob est prévenu, tous le voient.
+    // F108, F109: cut from his card; Bob is notified, everyone sees it.
     alice.send(Intent::OpenUser(bob_id));
     alice
-        .wait("menu de modération", |view| moderation(view).is_some())
+        .wait("moderation menu", |view| moderation(view).is_some())
         .await;
     alice.send(Intent::Moderate(Moderation::ServerMute(
         bob_id,
         ServerMute::Muted,
     )));
-    bob.wait("Bob coupé et prévenu", |view| {
+    bob.wait("Bob cut and notified", |view| {
         view.controls.server_muted
             && view
                 .notice
@@ -192,18 +192,18 @@ async fn voice_moderation_is_done_from_the_app() {
         })
         .await;
 
-    // F110 : déplacé vers « jeux ».
+    // F110: moved to "jeux".
     alice.send(Intent::Moderate(Moderation::Move(bob_id, jeux)));
-    bob.wait("Bob déplacé", |view| {
+    bob.wait("Bob moved", |view| {
         bob_voice(view) == Some(jeux)
             && view.notice.as_deref()
                 == Some("Un admin de « Chez nous » vous a déplacé dans « jeux »")
     })
     .await;
 
-    // F111 : sorti du vocal, toujours connecté.
+    // F111: removed from voice, still connected.
     alice.send(Intent::Moderate(Moderation::RemoveFromVoice(bob_id)));
-    bob.wait("Bob sorti du vocal", |view| {
+    bob.wait("Bob removed from voice", |view| {
         bob_voice(view).is_none() && shown(view).is_some_and(|server| server.banner.is_none())
     })
     .await;
@@ -212,7 +212,7 @@ async fn voice_moderation_is_done_from_the_app() {
         bob_id,
         ServerMute::Unmuted,
     )));
-    bob.wait("Bob rétabli", |view| {
+    bob.wait("Bob restored", |view| {
         view.notice.as_deref() == Some("Un admin de « Chez nous » a rétabli votre micro")
     })
     .await;

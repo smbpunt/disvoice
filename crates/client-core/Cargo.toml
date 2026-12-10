@@ -9,8 +9,8 @@ license.workspace = true
 
 [features]
 default = ["audio", "share"]
-# Chaîne audio (capture, traitement, Opus, lecture). Le MCP et le bot s'en passent : sans elle,
-# ni cpal, ni Opus, ni webrtc-audio-processing (donc ni meson ni ninja).
+# Audio chain (capture, processing, Opus, playback). The MCP and the bot do without it: without it,
+# no cpal, no Opus, no webrtc-audio-processing (hence no meson or ninja).
 audio = [
     "dep:cpal",
     "dep:nnnoiseless",
@@ -18,19 +18,19 @@ audio = [
     "dep:rtrb",
     "dep:webrtc-audio-processing",
 ]
-# Chaîne de partage d'écran (module `media`, session `screen`) : traits de
-# capture et de codec vidéo, rythme du débit, son du partage en Opus stéréo ;
-# et modèle de l'application graphique (`app`), qui s'en sert (dates et
-# découpage du texte : chrono, unicode-segmentation ; mise en forme des
-# messages : disvoice-text). Le MCP et le bot s'en
-# passent. L'export de débogage de l'application (F148) y écrit son archive
+# Screen-share chain (`media` module, `screen` session): video capture and
+# codec traits, bitrate pacing, share sound in stereo Opus;
+# and the graphical application model (`app`), which uses it (dates and
+# text segmentation: chrono, unicode-segmentation; message formatting:
+# disvoice-text). The MCP and the bot do without it.
+# The application's debug export (F148) writes its archive here
 # `.zip` (`zip`).
 share = ["audio", "dep:chrono", "dep:disvoice-text", "dep:emojis", "dep:unicode-segmentation", "dep:zip"]
-# Réduction de bruit « Avancée » (DeepFilterNet 3 par libDF, F126) : modèle
-# et `tract` alourdissent le binaire d'environ 25 Mo. Activée par le client
-# graphique (feature par défaut de `disvoice-client`) ; jamais par le MCP, le
-# bot, `disvoice-client-cli`, `disvoice-platform` ni le serveur (vérifié par
-# la CI). Sans elle, le niveau « Avancée » n'existe pas (F128).
+# "Advanced" noise reduction (DeepFilterNet 3 through libDF, F126): the model
+# and `tract` add about 25 MB to the binary. Enabled by the graphical client
+# (default feature of `disvoice-client`); never by the MCP, the
+# bot, `disvoice-client-cli`, `disvoice-platform` or the server (checked by
+# the CI). Without it, the "Advanced" level does not exist (F128).
 deepfilter = ["audio", "dep:deep_filter", "dep:tract-onnx", "dep:tract-pulse"]
 
 [dependencies]
@@ -40,9 +40,9 @@ deep_filter = { workspace = true, optional = true }
 disvoice-protocol.workspace = true
 disvoice-text = { workspace = true, optional = true }
 ed25519-dalek.workspace = true
-# Table des emojis du sélecteur et de la complétion `:nom:` (F203 à F205),
-# feature `share` : la même que celle du type `Emoji` du protocole (version
-# épinglée dans le workspace).
+# Emoji table of the picker and of `:name:` completion (F203 to F205),
+# `share` feature: the same one as the protocol's `Emoji` type (version
+# pinned in the workspace).
 emojis = { workspace = true, optional = true }
 futures-util.workspace = true
 getrandom.workspace = true
@@ -61,32 +61,32 @@ tokio.workspace = true
 tokio-rustls.workspace = true
 tokio-tungstenite.workspace = true
 tracing.workspace = true
-# `tract-onnx` donne le type des tampons de libDF (`ndarray`) ; les deux
-# épinglent la version de `tract` que libDF sait compiler.
+# `tract-onnx` provides libDF's buffer type (`ndarray`); both
+# pin the `tract` version that libDF can compile.
 tract-onnx = { workspace = true, optional = true }
 tract-pulse = { workspace = true, optional = true }
 unicode-segmentation = { workspace = true, optional = true }
 webrtc-audio-processing = { workspace = true, optional = true }
-# Archive de l'export de débogage (F148), feature `share` : écriture et
-# lecture (tests), compression « deflate » en Rust pur, sans chiffrement ni
-# autre format.
+# Debug export archive (F148), `share` feature: writing and
+# reading (tests), pure-Rust "deflate" compression, no encryption or
+# other format.
 zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"], optional = true }
 
 [dev-dependencies]
 disvoice-server = { path = "../server" }
-# Journal de libDF (crate `log`) observé par les tests de la réduction
-# « Avancée ».
+# libDF log (`log` crate) observed by the "Advanced"
+# noise reduction tests.
 log = "0.4"
-# Codec H.264 des tests de la chaîne de partage, compilé depuis les sources
-# (C et C++, sans assembleur). Jamais dans un binaire distribué : les vrais
-# encodeurs et décodeurs sont ceux du système (`crates/platform`).
+# H.264 codec for the share chain tests, built from source
+# (C and C++, no assembly). Never in a distributed binary: the real
+# encoders and decoders are the system's (`crates/platform`).
 openh264 = { version = "=0.9.10", default-features = false, features = ["source"] }
 tempfile.workspace = true
 
-# Banc de mesure de la réduction « Avancée » (T33) : temps par bloc, latence,
-# silence. Construit pour Windows par `release.yml` (artefact
-# `deepfilter_bench-windows`). Binaire plutôt qu'exemple : sa construction
-# ne compile pas les dépendances de développement (serveur, openh264).
+# Measurement bench for "Advanced" reduction (T33): time per block, latency,
+# silence. Built for Windows by `release.yml` (artifact
+# `deepfilter_bench-windows`). A binary rather than an example: building it
+# does not compile the dev dependencies (server, openh264).
 [[bin]]
 name = "deepfilter_bench"
 path = "src/bin/deepfilter_bench.rs"

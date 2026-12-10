@@ -1,6 +1,6 @@
-//! Partage d'écran à l'écran (F117–F125, F129) : bouton « Partager »,
-//! indicateur permanent du partage émis, sélecteur de source, partages en
-//! cours d'un canal vocal et partage regardé.
+//! Screen share on screen (F117–F125, F129): "Share" button,
+//! permanent indicator of the outgoing share, source picker, shares in
+//! progress of a voice channel and watched share.
 
 use disvoice_protocol::UserId;
 
@@ -10,131 +10,131 @@ use super::panel_types::SliderView;
 use crate::i18n::Lang;
 use crate::servers::ServerId;
 
-/// Partage d'écran, hors de la liste des canaux.
+/// Screen share, outside the channel list.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ShareView {
-    /// Bouton « Partager », dans le vocal seulement.
+    /// "Share" button, in voice only.
     pub button: Option<ShareButtonView>,
-    /// Indicateur permanent tant qu'on partage, avec « Arrêter ».
+    /// Permanent indicator while sharing, with "Stop".
     pub sending: Option<SendingView>,
-    /// Sélecteur de source ouvert.
+    /// Source picker open.
     pub picker: Option<PickerView>,
-    /// Partage regardé.
+    /// Watched share.
     pub viewer: Option<ViewerView>,
 }
 
 /// Bouton « Partager » (F117, F129).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShareButtonView {
-    /// Cliquable : système capable, rien en cours.
+    /// Clickable: capable system, nothing in progress.
     pub enabled: bool,
-    /// Infobulle : l'action, ou pourquoi elle est impossible.
+    /// Tooltip: the action, or why it is impossible.
     pub hint: String,
 }
 
-/// Indicateur du partage émis.
+/// Indicator of the outgoing share.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SendingView {
-    /// « Vous partagez une fenêtre », « Annonce du partage… ».
+    /// "You are sharing a window", "Announcing the share…".
     pub label: String,
     /// L'image part.
     pub live: bool,
-    /// Partage sans son, dit au partageur (F122).
+    /// Share without sound, told to the sharer (F122).
     pub silent: Option<String>,
-    /// Problème en cours, en clair (F125).
+    /// Current problem, in plain words (F125).
     pub error: Option<String>,
 }
 
-/// Sélecteur de source (F117, F121).
+/// Source picker (F117, F121).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PickerView {
-    /// Ce que montre le sélecteur.
+    /// What the picker shows.
     pub stage: PickerStageView,
-    /// « Définition : 1080p » ou « Définition : Source (1440p) ».
+    /// "Resolution: 1080p" or "Resolution: Source (1440p)".
     pub definition: String,
-    /// « Rythme : 30 images/s » ou « Rythme : Fluide (60 images/s) ».
+    /// "Frame rate: 30 frames/s" or "Frame rate: Smooth (60 frames/s)".
     pub smoothness: String,
-    /// Les deux réglages peuvent encore changer.
+    /// The two settings can still change.
     pub can_change_quality: bool,
 }
 
-/// Contenu du sélecteur.
+/// Picker content.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PickerStageView {
-    /// Liste en préparation.
+    /// List being prepared.
     Loading,
-    /// Sources à choisir (sélecteur du client).
+    /// Sources to choose from (client picker).
     List(Vec<SourceItemView>),
-    /// Sélecteur du système à ouvrir (macOS), une fois la qualité choisie.
+    /// System picker to open (macOS), once the quality is chosen.
     System,
-    /// Source choisie, ou sélecteur du système ouvert : le texte le dit.
+    /// Chosen source, or system picker open: the text says so.
     Waiting(String),
 }
 
-/// Source proposée dans le sélecteur du client.
+/// Source offered in the client picker.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SourceItemView {
-    /// Place dans la liste, à rendre par `ShareIntent::Pick`.
+    /// Place in the list, to be returned by `ShareIntent::Pick`.
     pub index: usize,
-    /// Titre de la fenêtre ou nom de l'écran.
+    /// Window title or screen name.
     pub title: String,
-    /// « Écran », « Fenêtre · notepad.exe », « … · réduite ».
+    /// "Screen", "Window · notepad.exe", "… · minimized".
     pub detail: String,
 }
 
-/// Partage en cours dans un canal vocal (F120).
+/// Share in progress in a voice channel (F120).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShareItemView {
     /// Partageur.
     pub sharer: UserId,
-    /// « alice partage son écran », « … une fenêtre ».
+    /// "alice shares their screen", "… a window".
     pub label: String,
     /// Sans son (F122).
     pub silent: bool,
-    /// Regardé en ce moment.
+    /// Currently watched.
     pub watching: bool,
-    /// « Regarder » proposé : dans ce vocal, partage d'un autre.
+    /// "Watch" offered: in this voice, share of another.
     pub can_watch: bool,
-    /// « Arrêter » proposé à un admin, pour le partage d'un autre (F124).
+    /// "Stop" offered to an admin, for another's share (F124).
     pub can_stop: bool,
 }
 
-/// Partage regardé (F120, F123).
+/// Watched share (F120, F123).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ViewerView {
-    /// Serveur du partage.
+    /// Server of the share.
     pub server: ServerId,
     /// Partageur.
     pub sharer: UserId,
-    /// « Écran de alice ».
+    /// "alice's screen".
     pub title: String,
-    /// Image demandée, pas encore acceptée par le serveur.
+    /// Image requested, not yet accepted by the server.
     pub waiting: bool,
-    /// Ligne d'état sous le titre : « Demande de l'image… », sinon « Sans
-    /// son » (F122), sinon rien.
+    /// State line under the title: "Requesting the image…", otherwise "No
+    /// sound" (F122), otherwise nothing.
     pub status: Option<String>,
-    /// Volume du partage, à part des voix (F123).
+    /// Share volume, apart from the voices (F123).
     pub volume: SliderView,
-    /// Où il est regardé : vue d'appel, fenêtre à part ou plein écran
+    /// Where it is watched: call view, separate window or fullscreen
     /// (F154, F185).
     pub place: ViewerPlace,
-    /// Bouton du plein écran : « Plein écran », ou « Quitter le plein
-    /// écran » quand il est ouvert.
+    /// Fullscreen button: "Fullscreen", or "Exit
+    /// fullscreen" when it is open.
     pub fullscreen_button: String,
-    /// « Ouvrir dans une fenêtre » proposé : partage dans la vue d'appel,
-    /// hors plein écran.
+    /// "Open in a window" offered: share in the call view,
+    /// not fullscreen.
     pub window_button: bool,
-    /// Titre de la fenêtre à part : « alice — partage d'écran ».
+    /// Title of the separate window: "alice — screen share".
     pub window_title: String,
-    /// Rappel de la fenêtre principale tant que la fenêtre à part est
-    /// ouverte, quoi que montre la fenêtre principale : « Partage de alice
-    /// ouvert dans une fenêtre ».
+    /// Reminder of the main window as long as the separate window is
+    /// open, whatever the main window shows: "alice's share
+    /// open in a window".
     pub reminder: Option<String>,
-    /// Place gardée de la fenêtre à part (celle de sa dernière fermeture),
-    /// à passer à [`crate::app::viewer_window_placement`] avec les écrans
-    /// branchés. Ne change pas pendant qu'elle bouge.
+    /// Kept place of the separate window (that of its last closing),
+    /// to pass to [`crate::app::viewer_window_placement`] with the connected
+    /// screens. Does not change while it moves.
     pub window: Option<WindowPlacement>,
-    /// Langue affichée, pour les textes que les fenêtres du partage
-    /// demandent elles-mêmes aux catalogues (F187).
+    /// Displayed language, for the texts that the share windows
+    /// ask the catalogues for themselves (F187).
     pub lang: Lang,
 }

@@ -1,8 +1,8 @@
 //! Actions of a message (F226, F227): the same permitted list for the
 //! hover bar and the menu, by role, author, pin and connection; one menu
 //! at a time, closed by a choice, Escape (before everything else of the
-//! chat), a channel change or the deletion of its message; "Copier le
-//! texte" gives the text as written.
+//! chat), a channel change or the deletion of its message; "Copy
+//! text" gives the text as written.
 
 use std::time::Duration;
 
@@ -171,7 +171,7 @@ fn the_bar_is_the_head_of_the_menu() {
     assert_eq!(bar(&harness, 201), [React, Reply, Edit]);
 }
 
-/// F227: "Copier le texte" gives the text as written, formatting signs
+/// F227: "Copy text" gives the text as written, formatting signs
 /// and spoilers included, to every reader; only the message whose menu is
 /// open carries it, and the menu then closes.
 #[test]

@@ -1,5 +1,5 @@
 //! Chat of the shown channel: messages with author, date and time (F31),
-//! "modifié" mark and permitted actions (F33, F34, F226), highlighted
+//! "edited" mark and permitted actions (F33, F34, F226), highlighted
 //! mentions and messages that mention or answer me (F112, F115, F215),
 //! quoted message line (F212, F213), history (F32), composer (F30) and
 //! proposed nicknames (F113); formatted text, or raw in a channel without
@@ -26,8 +26,8 @@ use crate::i18n::{ChatText, FormattingLabel};
 use crate::servers::ServerId;
 use crate::state::{ServerState, WindowPlace};
 
-/// Chat du canal affiché sur ce serveur ; `voice` est le vocal actif,
-/// tous serveurs confondus (F07).
+/// Chat of the channel displayed on this server; `voice` is the active voice,
+/// all servers combined (F07).
 pub(super) fn view(
     model: &AppModel,
     slot: &Slot,
@@ -63,8 +63,8 @@ pub(super) fn view(
     })
 }
 
-/// Haut et bas des messages chargés (F32, F214) : la page attendue se
-/// charge du côté de son ancre, `after` en bas, les autres en haut.
+/// Top and bottom of the loaded messages (F32, F214): the awaited page
+/// loads on the side of its anchor, `after` at the bottom, the others at the top.
 fn edges(slot: &Slot, state: &ServerState, channel: ChannelId) -> (HistoryView, HistoryView) {
     let loading = slot.loading.contains(&channel);
     let below = matches!(
@@ -124,10 +124,10 @@ fn message_view(
     }
 }
 
-/// Texte d'un message prêt à dessiner, depuis son document gardé par le
-/// modèle. L'écran n'analyse rien : le moteur met les documents à jour
-/// avant chaque écran (`AppModel::sync_bodies`). Un message qu'il n'a pas
-/// vu reste vide, et les tests du moteur le voient.
+/// Text of a message ready to draw, from its document kept by the
+/// model. The screen parses nothing: the engine updates the documents
+/// before each screen (`AppModel::sync_bodies`). A message it has not
+/// seen stays empty, and the engine tests see it.
 fn text(
     model: &AppModel,
     message: &ChatMessage,
@@ -157,7 +157,7 @@ fn composer_view(
     let composer = &model.composer;
     let chars = composer.chars();
     let editing = composer.editing().is_some();
-    // Pseudos cherchés seulement pendant la frappe d'une mention.
+    // Nicknames searched only while a mention is being typed.
     let candidates = if composer.mentioning() {
         candidates(state, channel_id)
     } else {
@@ -187,8 +187,8 @@ fn composer_view(
     }
 }
 
-/// Barre d'outils de la zone d'écriture (F195) : absente dans un canal
-/// sans mise en forme (F200) et hors ligne, où la saisie l'est aussi.
+/// Toolbar of the composer (F195): absent in a channel
+/// without formatting (F200) and offline, where typing is too.
 fn toolbar(model: &AppModel, slot: &Slot, formatting: ChannelFormatting) -> Vec<ToolbarButtonView> {
     match formatting {
         ChannelFormatting::Enabled if slot.is_online() => FormatButton::ALL

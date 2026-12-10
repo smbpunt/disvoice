@@ -1,6 +1,6 @@
-//! Clics de l'accueil (F153, F169 à F171) : seul le salon montré est
-//! marqué comme lu, une carte sans non-lu ouvre le salon mémorisé, et le
-//! retour forcé à l'accueil replie « On parle de vous ».
+//! Home clicks (F153, F169 to F171): only the shown room is
+//! marked as read, a card without unreads opens the remembered room, and the
+//! forced return to the home folds "Talking about you".
 
 use disvoice_protocol::{Role, ServerMessage};
 
@@ -10,7 +10,7 @@ use crate::app::command::Command;
 use crate::app::intent::Intent;
 use crate::servers::ServerId;
 
-/// Canaux marqués comme lus par ces commandes.
+/// Channels marked as read by these commands.
 fn marked(commands: &[Command]) -> Vec<u64> {
     commands
         .iter()
@@ -23,7 +23,7 @@ fn marked(commands: &[Command]) -> Vec<u64> {
         .collect()
 }
 
-/// Canal affiché du serveur montré.
+/// Displayed channel of the shown server.
 fn shown(harness: &Harness) -> Option<u64> {
     harness
         .server_view()
@@ -34,8 +34,8 @@ fn shown(harness: &Harness) -> Option<u64> {
         .map(|item| item.id.get())
 }
 
-/// Deux serveurs ; « Deux » a été ouvert sur #annonces, puis on est revenu
-/// à l'accueil, et Bob y a écrit depuis.
+/// Two servers; "Deux" was opened on #annonces, then we went back
+/// to the home, and Bob has written there since.
 fn annonces_written_while_home() -> Harness {
     let mut harness = Harness::new();
     harness.connect(1, "Un", Role::Member);
@@ -50,8 +50,8 @@ fn annonces_written_while_home() -> Harness {
     harness
 }
 
-/// F170 : l'entrée de #discussion ouvre ce salon et ne marque lu que lui,
-/// pas #annonces, le salon mémorisé que l'on n'a pas vu.
+/// F170: the #discussion entry opens this room and only marks it read,
+/// not #annonces, the remembered room that was not seen.
 #[test]
 fn a_mention_entry_marks_only_its_channel_read() {
     let mut harness = annonces_written_while_home();
@@ -64,8 +64,8 @@ fn a_mention_entry_marks_only_its_channel_read() {
     assert_eq!(marked(&commands), [DISCUSSION]);
 }
 
-/// F169, F171 : « Rejoindre » montre le salon vocal et le rejoint ; aucun
-/// salon texte n'est marqué comme lu, #annonces garde son non-lu.
+/// F169, F171: "Join" shows the voice room and joins it; no
+/// text room is marked as read, #annonces keeps its unread.
 #[test]
 fn joining_from_home_marks_no_text_channel_read() {
     let mut harness = annonces_written_while_home();
@@ -87,8 +87,8 @@ fn joining_from_home_marks_no_text_channel_read() {
     assert_eq!(annonces.as_deref(), Some("1"));
 }
 
-/// F153, F171 : une carte ou une pastille d'un serveur sans non-lu ouvre
-/// le serveur sur son salon mémorisé, qui ne change pas.
+/// F153, F171: a card or a pill of a server without unreads opens
+/// the server on its remembered room, which does not change.
 #[test]
 fn a_server_without_unread_opens_on_its_remembered_channel() {
     let mut harness = Harness::new();
@@ -103,8 +103,8 @@ fn a_server_without_unread_opens_on_its_remembered_channel() {
     assert_eq!(shown(&harness), Some(DISCUSSION));
 }
 
-/// F164, F170 : retirer le serveur affiché ramène à l'accueil, colonne
-/// « On parle de vous » repliée comme par « ← Accueil ».
+/// F164, F170: removing the displayed server brings back the home, the
+/// "Talking about you" column folded as by "← Home".
 #[test]
 fn removing_the_shown_server_folds_the_mentions() {
     let mut harness = Harness::new();

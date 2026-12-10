@@ -1,5 +1,5 @@
-//! Connexion à un serveur : TCP, TLS épinglé, WebSocket, authentification
-//! par défi signé, puis échange de messages.
+//! Connection to a server: TCP, pinned TLS, WebSocket, authentication
+//! by signed challenge, then message exchange.
 
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -26,20 +26,20 @@ use crate::tls::client_config;
 
 mod exchange;
 
-/// Délai maximal pour établir la connexion et s'authentifier.
+/// Maximum delay to establish the connection and authenticate.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 
 type Ws = WebSocketStream<TlsStream<TcpStream>>;
 
-/// Ce que l'utilisateur saisit pour se connecter (F01). Son `Debug` ne
-/// montre pas le mot de passe (F132).
+/// What the user types to connect (F01). Its `Debug` does not
+/// show the password (F132).
 #[derive(Clone)]
 pub struct ConnectRequest {
-    /// Hôte et port.
+    /// Host and port.
     pub address: ServerAddress,
     /// Pseudo.
     pub nickname: Nickname,
-    /// Mot de passe serveur, si le serveur en demande un.
+    /// Server password, if the server asks for one.
     pub password: Option<ServerPassword>,
 }
 
@@ -54,87 +54,87 @@ impl std::fmt::Debug for ConnectRequest {
     }
 }
 
-/// Échec de connexion.
+/// Connection failure.
 #[derive(Debug, thiserror::Error)]
 pub enum ConnectError {
-    /// Réseau.
-    #[error("réseau : {0}")]
+    /// Network.
+    #[error("network: {0}")]
     Io(#[from] std::io::Error),
-    /// Poignée de main TLS.
+    /// TLS handshake.
     #[error("TLS : {0}")]
     Tls(#[from] rustls::Error),
-    /// Le certificat du serveur a changé depuis la première connexion :
-    /// possible usurpation. Aucune donnée n'a été envoyée.
-    #[error("le certificat du serveur a changé (épinglé {expected}, présenté {presented})")]
+    /// The server's certificate changed since the first connection:
+    /// possible impersonation. No data was sent.
+    #[error("server certificate changed (pinned {expected}, presented {presented})")]
     CertificateChanged {
-        /// Empreinte épinglée.
+        /// Pinned fingerprint.
         expected: Fingerprint,
-        /// Empreinte présentée.
+        /// Fingerprint presented.
         presented: Fingerprint,
     },
-    /// Le serveur a refusé la connexion (mot de passe, pseudo, bannissement…).
-    #[error("refusé par le serveur : {0:?}")]
+    /// The server refused the connection (password, nickname, ban...).
+    #[error("refused by the server: {0:?}")]
     Rejected(ErrorCode),
-    /// Le serveur parle une autre version du protocole.
-    #[error("version de protocole du serveur {server}, attendue {PROTOCOL_VERSION}")]
+    /// The server speaks another protocol version.
+    #[error("server protocol version {server}, expected {PROTOCOL_VERSION}")]
     UnsupportedVersion {
-        /// Version du serveur.
+        /// Server version.
         server: u32,
     },
-    /// Nom d'hôte inutilisable pour TLS.
-    #[error("nom d'hôte invalide : {0}")]
+    /// Host name unusable for TLS.
+    #[error("invalid host name: {0}")]
     InvalidHost(String),
-    /// Le serveur n'a présenté aucun certificat.
-    #[error("le serveur n'a présenté aucun certificat")]
+    /// The server presented no certificate.
+    #[error("the server presented no certificate")]
     MissingCertificate,
-    /// Le serveur n'a pas répondu à temps.
-    #[error("délai de connexion dépassé")]
+    /// The server did not answer in time.
+    #[error("connection timed out")]
     Timeout,
-    /// Mémorisation de l'empreinte.
+    /// Fingerprint storage.
     #[error(transparent)]
     KnownServers(#[from] KnownServersError),
-    /// Échange WebSocket.
+    /// WebSocket exchange.
     #[error(transparent)]
     Connection(#[from] ConnectionError),
 }
 
-/// Erreur sur une connexion établie.
+/// Error on an established connection.
 #[derive(Debug, thiserror::Error)]
 pub enum ConnectionError {
-    /// Échange WebSocket.
+    /// WebSocket exchange.
     #[error("WebSocket : {0}")]
     WebSocket(#[from] tokio_tungstenite::tungstenite::Error),
-    /// La connexion est fermée.
+    /// The connection is closed.
     #[error("connexion fermée")]
     Closed,
-    /// Message inattendu ou illisible.
+    /// Unexpected or unreadable message.
     #[error("protocole : {0}")]
     Protocol(String),
-    /// Le serveur a refusé la requête.
+    /// The server refused the request.
     #[error("refusé par le serveur : {0:?}")]
     Rejected(ErrorCode),
 }
 
-/// Accueil du serveur après authentification.
+/// Server welcome after authentication.
 #[derive(Debug, Clone)]
 pub struct Welcome {
-    /// Identifiant attribué par le serveur.
+    /// Identifier assigned by the server.
     pub user_id: UserId,
-    /// Rôle sur ce serveur.
+    /// Role on this server.
     pub role: Role,
-    /// État du serveur.
+    /// Server state.
     pub server: ServerSnapshot,
 }
 
-/// WebSocket ouvert et numérotation des requêtes.
+/// Open WebSocket and request numbering.
 struct Channel {
     ws: Ws,
     next_request: u32,
-    /// Dernière trame reçue, quelle qu'elle soit (pong compris).
+    /// Last frame received, whatever it is (pong included).
     last_received: Instant,
 }
 
-/// Connexion authentifiée à un serveur.
+/// Authenticated connection to a server.
 pub struct Connection {
     channel: Channel,
     pending: VecDeque<ServerMessage>,
@@ -142,9 +142,9 @@ pub struct Connection {
     fingerprint: Fingerprint,
 }
 
-/// Se connecte et s'authentifie. À la première connexion, l'empreinte du
-/// certificat est épinglée dans `known` (et enregistrée) ; si elle change
-/// ensuite, la connexion est refusée avec `CertificateChanged`.
+/// Connects and authenticates. On the first connection, the certificate
+/// fingerprint is pinned in `known` (and saved); if it changes
+/// afterwards, the connection is refused with `CertificateChanged`.
 pub async fn connect(
     request: &ConnectRequest,
     identity: &Identity,
@@ -163,10 +163,10 @@ pub async fn connect(
     Ok(connection)
 }
 
-/// Se connecte et s'authentifie avec une empreinte épinglée connue (ou
-/// aucune à la première connexion), sans toucher aux fichiers : c'est à
-/// l'appelant d'épingler `Connection::certificate_fingerprint`. Même délai
-/// maximal que [`connect`].
+/// Connects and authenticates with a known pinned fingerprint (or
+/// none on the first connection), without touching files: the caller
+/// must pin `Connection::certificate_fingerprint`. Same maximum
+/// delay as [`connect`].
 pub(crate) async fn connect_pinned(
     request: &ConnectRequest,
     identity: &Identity,
@@ -192,7 +192,7 @@ pub(crate) async fn connect_pinned(
         .map_err(|_| ConnectError::Timeout)?
 }
 
-/// TCP, TLS épinglé, puis WebSocket.
+/// TCP, pinned TLS, then WebSocket.
 async fn open(
     address: &ServerAddress,
     pinned: Option<Fingerprint>,
@@ -232,7 +232,7 @@ async fn open(
     Ok((ws, fingerprint))
 }
 
-/// Répond au défi du serveur et attend l'accueil.
+/// Answers the server's challenge and waits for the welcome.
 async fn authenticate(
     channel: &mut Channel,
     request: &ConnectRequest,
@@ -252,8 +252,8 @@ async fn authenticate(
             challenge
         }
         ServerMessage::Error { error, .. } => return Err(ConnectError::Rejected(error)),
-        // Avant l'authentification, tout autre message viole le protocole :
-        // un nouveau message n'a rien à décider ici.
+        // Before authentication, any other message violates the protocol:
+        // a new message has nothing to decide here.
         other => return Err(unexpected(&other).into()),
     };
     channel
@@ -276,35 +276,35 @@ async fn authenticate(
             server,
         }),
         ServerMessage::Error { error, .. } => Err(ConnectError::Rejected(error)),
-        // Seuls `welcome` ou `error` peuvent répondre à `auth`.
+        // Only `welcome` or `error` can answer `auth`.
         other => Err(unexpected(&other).into()),
     }
 }
 
 impl Connection {
-    /// Accueil reçu à la connexion.
+    /// Welcome received at connection.
     pub fn welcome(&self) -> &Welcome {
         &self.welcome
     }
 
-    /// Empreinte du certificat du serveur.
+    /// Fingerprint of the server's certificate.
     pub fn certificate_fingerprint(&self) -> Fingerprint {
         self.fingerprint
     }
 
-    /// Adresse locale de la connexion : l'interface par laquelle on joint
-    /// le serveur, utilisée pour le transport vocal.
+    /// Local address of the connection: the interface through which the
+    /// server is reached, used for voice transport.
     pub fn local_addr(&self) -> std::io::Result<std::net::SocketAddr> {
         self.channel.ws.get_ref().get_ref().0.local_addr()
     }
 
-    /// Envoie un message ; rend le numéro de requête, repris dans une
-    /// éventuelle erreur du serveur.
+    /// Sends a message; returns the request number, carried in any
+    /// server error.
     pub async fn send(&mut self, message: ClientMessage) -> Result<RequestId, ConnectionError> {
         self.channel.send(message).await
     }
 
-    /// Prochain message du serveur.
+    /// Next message from the server.
     pub async fn next_message(&mut self) -> Result<ServerMessage, ConnectionError> {
         match self.pending.pop_front() {
             Some(message) => Ok(message),
@@ -312,8 +312,8 @@ impl Connection {
         }
     }
 
-    /// Saisit le jeton admin du premier démarrage (F42) ; rend le nouveau
-    /// rôle. Les autres messages reçus entre-temps restent disponibles via
+    /// Enters the admin token of the first start (F42); returns the new
+    /// role. Other messages received in the meantime remain available via
     /// `next_message`.
     pub async fn redeem_admin_token(&mut self, token: AdminToken) -> Result<Role, ConnectionError> {
         self.request(ClientMessage::RedeemAdminToken { token })
@@ -322,8 +322,8 @@ impl Connection {
         Ok(Role::Admin)
     }
 
-    /// Envoie un ping WebSocket : le pong du serveur prouve que la
-    /// connexion vit (voir [`Self::idle_for`]).
+    /// Sends a WebSocket ping: the server's pong proves that the
+    /// connection is alive (see [`Self::idle_for`]).
     pub(crate) async fn ping(&mut self) -> Result<(), ConnectionError> {
         self.channel
             .ws
@@ -332,12 +332,12 @@ impl Connection {
         Ok(())
     }
 
-    /// Temps écoulé depuis la dernière trame reçue du serveur.
+    /// Time elapsed since the last frame received from the server.
     pub(crate) fn idle_for(&self) -> Duration {
         self.channel.last_received.elapsed()
     }
 
-    /// Ferme proprement la connexion.
+    /// Closes the connection cleanly.
     pub async fn close(mut self) -> Result<(), ConnectionError> {
         self.channel.ws.close(None).await?;
         Ok(())

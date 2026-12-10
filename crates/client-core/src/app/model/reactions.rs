@@ -1,10 +1,10 @@
-//! Emojis et réactions du canal affiché (F203 à F210) : sélecteur, emoji
-//! inséré ou mis en réaction, clic sur une pastille, « Retirer » d'un
-//! admin, infobulle « qui a réagi », complétion `:nom:` et refus du
-//! serveur. Les réactions elles-mêmes sont dans l'état du serveur
-//! (`state/reactions.rs`) ; le serveur reste seul juge des droits et de
-//! la limite à 5 emojis : le client ne refuse jamais un clic sur une
-//! pastille.
+//! Emojis and reactions of the displayed channel (F203 to F210): picker, emoji
+//! inserted or turned into a reaction, click on a pill, an admin's "Remove",
+//! "who reacted" tooltip, `:name:` completion and server
+//! refusal. The reactions themselves are in the server state
+//! (`state/reactions.rs`); the server remains the only judge of rights and of
+//! the 5-emoji limit: the client never refuses a click on a
+//! pill.
 
 use disvoice_protocol::{
     ChannelFormatting, ChannelId, ClientMessage, Emoji, ErrorCode, MAX_REACTION_EMOJIS, MessageId,
@@ -22,7 +22,7 @@ use crate::servers::{RequestError, ServerId};
 use crate::state::{Chip, ServerState};
 
 impl AppModel {
-    /// Action sur le sélecteur ou sur une pastille.
+    /// Action on the picker or on a pill.
     pub(super) fn react(&mut self, action: ReactIntent, states: &dyn ServerStates) -> Vec<Command> {
         match action {
             ReactIntent::OpenForDraft => self.open_emoji_picker(PickerTarget::Draft, states),
@@ -55,7 +55,7 @@ impl AppModel {
         }
     }
 
-    /// Canal affiché, son état, et peut-on y écrire (serveur en ligne) ?
+    /// Displayed channel, its state, and can one write there (server online)?
     fn shown_chat<'a>(
         &self,
         states: &'a dyn ServerStates,
@@ -66,8 +66,8 @@ impl AppModel {
         online.then_some((server, channel, state))
     }
 
-    /// Ouvre le sélecteur, pour le brouillon ou pour un message chargé du
-    /// canal affiché ; il remplace celui qui était ouvert.
+    /// Opens the picker, for the draft or for a loaded message of the
+    /// displayed channel; it replaces the one that was open.
     fn open_emoji_picker(
         &mut self,
         target: PickerTarget,
@@ -85,9 +85,9 @@ impl AppModel {
         Vec::new()
     }
 
-    /// Emoji choisi : inséré dans le brouillon, ou envoyé en réaction ;
-    /// le sélecteur se ferme. Un message qui porte déjà 5 emojis n'en
-    /// reçoit pas de nouveau (F209) : seul un des siens part.
+    /// Emoji chosen: inserted into the draft, or sent as a reaction;
+    /// the picker closes. A message that already carries 5 emojis does not
+    /// get a new one (F209): only one of its own goes out.
     fn pick_emoji(&mut self, emoji: Emoji, states: &dyn ServerStates) -> Vec<Command> {
         let Some((server, channel, state)) = self.shown_chat(states) else {
             return Vec::new();
@@ -96,7 +96,7 @@ impl AppModel {
             Some(picker) if picker.place == (server, channel) => picker.target,
             Some(_) | None => return Vec::new(),
         };
-        // Un nouvel emoji sur un message à 5 : rien, le sélecteur reste.
+        // A new emoji on a message at 5: nothing, the picker stays.
         if let PickerTarget::Message(id) = target
             && at_limit(state, channel, id, emoji)
         {
@@ -108,8 +108,8 @@ impl AppModel {
                 self.composer.insert_emoji(emoji, &mut self.revisions);
                 Vec::new()
             }
-            // Le serveur juge aussi de la limite : un cinquième emoji arrivé
-            // entre-temps fait refuser le sixième, avec le même texte.
+            // The server also judges the limit: a fifth emoji that arrived
+            // in the meantime makes the sixth refused, with the same text.
             PickerTarget::Message(id) if loaded(state, channel, id) => {
                 vec![react_request(
                     server,
@@ -123,8 +123,8 @@ impl AppModel {
         }
     }
 
-    /// Clic sur une pastille : retire ma réaction si je l'ai mise, sinon
-    /// l'ajoute (F207). Jamais refusé par le client, même à 5 emojis.
+    /// Click on a pill: removes my reaction if I put it, otherwise
+    /// adds it (F207). Never refused by the client, even at 5 emojis.
     fn toggle_reaction(
         &mut self,
         message: MessageId,
@@ -151,7 +151,7 @@ impl AppModel {
         vec![react_request(server, request)]
     }
 
-    /// « Retirer » d'une pastille, pour un admin (F210).
+    /// "Remove" on a pill, for an admin (F210).
     fn clear_reaction(
         &mut self,
         message: MessageId,
@@ -173,7 +173,7 @@ impl AppModel {
         )]
     }
 
-    /// Le curseur entre sur une pastille ou son infobulle, ou en sort
+    /// The cursor enters a pill or its tooltip, or leaves it
     /// (F208).
     fn pointer(
         &mut self,
@@ -197,9 +197,9 @@ impl AppModel {
         }
     }
 
-    /// Une pastille a changé (`reaction_changed`, `reaction_cleared`) :
-    /// son infobulle ouverte redemande qui a réagi ; fermée, ou si la
-    /// pastille disparaît, elle est oubliée.
+    /// A pill changed (`reaction_changed`, `reaction_cleared`):
+    /// its open tooltip requests who reacted again; closed, or if the
+    /// pill disappears, it is forgotten.
     pub(super) fn reaction_moved(
         &mut self,
         server: ServerId,
@@ -215,8 +215,8 @@ impl AppModel {
         }
     }
 
-    /// Réponse `reactors` : gardée seulement pour l'infobulle de cette
-    /// pastille.
+    /// `reactors` response: kept only for the tooltip of this
+    /// pill.
     pub(super) fn reactors_arrived(
         &mut self,
         server: ServerId,
@@ -236,14 +236,14 @@ impl AppModel {
         }
     }
 
-    /// Demande « qui a réagi » refusée : l'infobulle le dit, et un nouveau
-    /// survol redemande.
+    /// "Who reacted" request refused: the tooltip says so, and a new
+    /// hover requests again.
     pub(super) fn reactors_failed(&mut self, server: ServerId, message: MessageId, emoji: Emoji) {
         self.reacting
             .reactors_failed(TipKey::new(server, message, emoji));
     }
 
-    /// Réaction refusée : le texte de F209 pour la limite, sinon la raison.
+    /// Reaction refused: the text of F209 for the limit, otherwise the reason.
     pub(super) fn reaction_failed(&mut self, error: &RequestError) {
         let zone = self.zone;
         let error = error.clone();
@@ -261,21 +261,21 @@ impl AppModel {
         }));
     }
 
-    /// Frappe dans la recherche du sélecteur.
+    /// Typing in the picker's search.
     pub(super) fn search_emoji(&mut self, text: String) {
         if let Some(picker) = self.reacting.picker.as_mut() {
             picker.searched(text);
         }
     }
 
-    /// Mise en forme du canal affiché, pour savoir s'il a du code (F204).
+    /// Formatting of the displayed channel, to know whether it has code (F204).
     fn draft_formatting(&self, states: &dyn ServerStates) -> ChannelFormatting {
         self.current_formatting(states)
             .unwrap_or(ChannelFormatting::Disabled)
     }
 
-    /// Entrée ou Tab (`validates`), ou Échap, sur la liste des emojis
-    /// proposés (F204) ; `true` si elle était ouverte.
+    /// Enter or Tab (`validates`), or Esc, on the list of proposed
+    /// emojis (F204); `true` if it was open.
     pub(super) fn emoji_list_key(&mut self, validates: bool, states: &dyn ServerStates) -> bool {
         let formatting = self.draft_formatting(states);
         if validates {
@@ -286,13 +286,13 @@ impl AppModel {
         }
     }
 
-    /// Flèche dans la liste des emojis proposés ; `false` sans liste.
+    /// Arrow in the list of proposed emojis; `false` without a list.
     pub(super) fn emoji_list_arrow(&mut self, arrow: Arrow, states: &dyn ServerStates) -> bool {
         let formatting = self.draft_formatting(states);
         self.composer.emoji_arrow(arrow, formatting)
     }
 
-    /// Clic sur un emoji proposé ; `false` sans liste.
+    /// Click on a proposed emoji; `false` without a list.
     pub(super) fn emoji_list_pick(&mut self, index: usize, states: &dyn ServerStates) -> bool {
         let formatting = self.draft_formatting(states);
         self.composer
@@ -300,7 +300,7 @@ impl AppModel {
     }
 }
 
-/// Ce message est-il chargé dans ce canal ?
+/// Is this message loaded in this channel?
 fn loaded(state: &ServerState, channel: ChannelId, message: MessageId) -> bool {
     state
         .messages(channel)
@@ -308,13 +308,13 @@ fn loaded(state: &ServerState, channel: ChannelId, message: MessageId) -> bool {
         .any(|known| known.id == message)
 }
 
-/// Ce message porte déjà 5 emojis, et `emoji` n'en est pas (F209).
+/// This message already carries 5 emojis, and `emoji` is not one (F209).
 fn at_limit(state: &ServerState, channel: ChannelId, message: MessageId, emoji: Emoji) -> bool {
     let chips = state.reactions(channel, message);
     chips.len() >= MAX_REACTION_EMOJIS && chips.iter().all(|chip| chip.emoji != emoji)
 }
 
-/// Pastille de cet emoji sous ce message, si elle existe.
+/// Pill of this emoji under this message, if it exists.
 fn chip(state: &ServerState, channel: ChannelId, message: MessageId, emoji: Emoji) -> Option<Chip> {
     state
         .reactions(channel, message)

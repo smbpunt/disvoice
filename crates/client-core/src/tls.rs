@@ -1,5 +1,5 @@
-//! TLS côté client : le certificat auto-signé du serveur est accepté sur la
-//! foi de son empreinte épinglée, pas d'une autorité de certification.
+//! Client-side TLS: the server's self-signed certificate is accepted on the
+//! strength of its pinned fingerprint, not of a certificate authority.
 
 use std::sync::{Arc, OnceLock};
 
@@ -13,10 +13,10 @@ use rustls::{CertificateError, DigitallySignedStruct, SignatureScheme};
 use crate::fingerprint::Fingerprint;
 use crate::known_servers::{PinCheck, check_pin};
 
-/// Vérificateur qui compare l'empreinte du certificat à celle épinglée et
-/// note l'empreinte présentée. Les signatures de la poignée de main restent
-/// vérifiées : seul le détenteur de la clé du certificat peut se faire passer
-/// pour le serveur.
+/// Verifier that compares the certificate fingerprint to the pinned one and
+/// records the fingerprint presented. The handshake signatures are still
+/// verified: only the holder of the certificate's key can pass
+/// for the server.
 #[derive(Debug)]
 pub(crate) struct PinningVerifier {
     pinned: Option<Fingerprint>,
@@ -34,7 +34,7 @@ impl ServerCertVerifier for PinningVerifier {
         _now: UnixTime,
     ) -> Result<ServerCertVerified, rustls::Error> {
         let presented = Fingerprint::of_certificate(end_entity.as_ref());
-        // Une seule poignée de main par vérificateur : la valeur est unique.
+        // A single handshake per verifier: the value is set once.
         let _ = self.presented.set(presented);
         match check_pin(self.pinned, presented) {
             PinCheck::Trusted | PinCheck::FirstUse => Ok(ServerCertVerified::assertion()),
@@ -67,8 +67,8 @@ impl ServerCertVerifier for PinningVerifier {
     }
 }
 
-/// Configuration TLS pour une connexion, et la case où sera notée
-/// l'empreinte présentée par le serveur.
+/// TLS configuration for a connection, and the cell where the fingerprint
+/// presented by the server will be recorded.
 pub(crate) fn client_config(
     pinned: Option<Fingerprint>,
 ) -> Result<(rustls::ClientConfig, Arc<OnceLock<Fingerprint>>), rustls::Error> {

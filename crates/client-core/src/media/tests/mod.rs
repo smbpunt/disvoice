@@ -1,5 +1,5 @@
-//! Chaîne de partage de bout en bout contre un vrai serveur, sur des ports
-//! libres, avec les faux (`media::fake`) : mire, bip stéréo et OpenH264.
+//! End-to-end share chain against a real server, on free ports,
+//! with the fakes (`media::fake`): pattern, stereo beep and OpenH264.
 
 mod audio;
 mod chain;
@@ -29,23 +29,23 @@ use crate::voice::IncomingFrame;
 use crate::{ConnectRequest, Connection, Identity, KnownServers, ServerAddress, connect};
 use proxy::LossyProxy;
 
-/// Délai maximal des attentes de condition : large, pour qu'une machine
-/// lente ou chargée (runner de CI à 2 cœurs, OpenH264 logiciel en 1080p)
-/// mette plus de temps sans faire échouer le test. Aucune affirmation ne
-/// compte ce qui arrive dans une fenêtre de temps fixe.
+/// Maximum delay of condition waits: wide, so that a slow or loaded
+/// machine (2-core CI runner, software OpenH264 at 1080p)
+/// takes longer without failing the test. No assertion
+/// counts what arrives within a fixed time window.
 const WAIT: Duration = Duration::from_secs(30);
 
-/// Taille de la mire : 1080p, ce que vise le partage par défaut (F121).
+/// Size of the pattern: 1080p, what the default share targets (F121).
 const FULL_HD: FrameSize = FrameSize::FULL_HD;
 
-/// Taille réduite des tests à plusieurs partages ou à pertes : la mire, sa
-/// relecture et OpenH264 tournent sur le processeur des tests, en parallèle
-/// du test de latence de la voix, qui mesure du temps réel.
+/// Reduced size of the tests with several shares or with losses: the pattern, its
+/// readback and OpenH264 run on the tests' processor, in parallel
+/// with the voice latency test, which measures real time.
 fn small() -> FrameSize {
     FrameSize::new(640, 360).unwrap()
 }
 
-/// Serveur avec un canal vocal « salon ».
+/// Server with a "lounge" voice channel.
 async fn server(data: &TempDir) -> RunningServer {
     let config = Config::from_toml(
         "name = \"Test\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n\
@@ -58,24 +58,24 @@ async fn server(data: &TempDir) -> RunningServer {
         .unwrap()
 }
 
-/// Participant du salon, avec sa chaîne de partage.
+/// Participant of the lounge, with their share chain.
 struct Peer {
     connection: Connection,
     share: ScreenShare,
-    /// Proxy à pertes entre la session `screen` et le serveur, s'il y en a.
+    /// Lossy proxy between the `screen` session and the server, if there is one.
     proxy: Option<LossyProxy>,
-    /// Retard donné à chaque réponse SDP avant de la passer à la chaîne.
+    /// Delay given to each SDP answer before passing it to the chain.
     answer_delay: Duration,
-    /// Instant où la dernière réponse SDP a été passée à la chaîne.
+    /// Instant when the last SDP answer was passed to the chain.
     answered_at: Option<Instant>,
-    /// Qualité des partages lancés par ce participant.
+    /// Quality of the shares started by this participant.
     quality: ShareQuality,
     _dir: TempDir,
 }
 
 impl Peer {
-    /// Connecte `nickname`, le fait entrer dans le salon et prépare sa
-    /// session `screen`.
+    /// Connects `nickname`, has it enter the lounge and prepares its
+    /// `screen` session.
     async fn join(server: &RunningServer, nickname: &str) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let (identity, _) = Identity::load_or_create(dir.path()).unwrap();
@@ -108,7 +108,7 @@ impl Peer {
         peer
     }
 
-    /// Envoie une requête et attend son `ack`.
+    /// Sends a request and waits for its `ack`.
     async fn request(&mut self, message: ClientMessage) {
         let id = self.connection.send(message).await.unwrap();
         let reply = self
@@ -119,7 +119,7 @@ impl Peer {
             .await;
         assert!(
             matches!(reply, ServerMessage::Ack { .. }),
-            "requête refusée : {reply:?}"
+            "request refused: {reply:?}"
         );
     }
 
@@ -127,7 +127,7 @@ impl Peer {
         self.connection.welcome().user_id
     }
 
-    /// Partage la mire étiquetée `tag`, avec ce son ; rend le son annoncé.
+    /// Shares the pattern labelled `tag`, with this sound; returns the announced sound.
     async fn share_pattern(
         &mut self,
         size: FrameSize,
@@ -140,8 +140,8 @@ impl Peer {
         announced
     }
 
-    /// Démarre la capture et annonce le partage ; rend le son annoncé et
-    /// l'offre, pas encore envoyée.
+    /// Starts the capture and announces the share; returns the announced sound and
+    /// the offer, not yet sent.
     async fn start_share(
         &mut self,
         size: FrameSize,
@@ -167,15 +167,15 @@ impl Peer {
         (announced, offer)
     }
 
-    /// Regarde `sharer` ; rend le son du partage reçu.
+    /// Watches `sharer`; returns the received share sound.
     async fn watch(&mut self, sharer: UserId) -> mpsc::Receiver<IncomingFrame> {
         let (offer, received) = self.start_watch(sharer).await;
         self.negotiate(offer).await;
         received
     }
 
-    /// `watch_share`, puis branche le décodeur ; rend l'offre, pas encore
-    /// envoyée, et le son du partage reçu.
+    /// `watch_share`, then plugs in the decoder; returns the offer, not yet
+    /// sent, and the received share sound.
     async fn start_watch(
         &mut self,
         sharer: UserId,
@@ -188,8 +188,8 @@ impl Peer {
         (offer, received)
     }
 
-    /// Envoie l'offre et passe chaque réponse à la chaîne, jusqu'à ce qu'il
-    /// n'y ait plus d'offre à faire.
+    /// Sends the offer and passes each answer to the chain, until there is
+    /// no offer left to make.
     async fn negotiate(&mut self, mut offer: Option<ClientMessage>) {
         while let Some(message) = offer.take() {
             let id = self.connection.send(message).await.unwrap();
@@ -217,7 +217,7 @@ impl Peer {
             };
             assert!(
                 matches!(answer, ServerMessage::SdpAnswer { .. }),
-                "offre « écran » refusée : {answer:?}"
+                "\"screen\" offer refused: {answer:?}"
             );
             tokio::time::sleep(self.answer_delay).await;
             offer = self.share.handle_server_message(&answer).await.unwrap();
@@ -225,7 +225,7 @@ impl Peer {
         }
     }
 
-    /// Prochain message du serveur vérifiant `wanted`.
+    /// Next server message satisfying `wanted`.
     async fn expect(&mut self, wanted: impl Fn(&ServerMessage) -> bool) -> ServerMessage {
         tokio::time::timeout(WAIT, async {
             loop {
@@ -244,7 +244,7 @@ fn salon(connection: &Connection) -> ChannelId {
     connection.welcome().server.channels[0].id
 }
 
-/// Image décodée relue : étiquette, numéro, taille et qualité.
+/// Decoded image read back: label, number, size and quality.
 #[derive(Debug, Clone, Copy)]
 struct Seen {
     tag: u8,
@@ -253,7 +253,7 @@ struct Seen {
     psnr: f64,
 }
 
-/// Relit une image décodée et la compare à l'image envoyée.
+/// Reads back a decoded image and compares it with the sent image.
 fn seen(frame: &VideoFrame) -> Seen {
     let (tag, index) = read_pattern(frame);
     let sent = super::fake::pattern(frame.size(), tag, index);
@@ -265,11 +265,11 @@ fn seen(frame: &VideoFrame) -> Seen {
     }
 }
 
-/// Images montées par `viewer` (chaque nouvelle image publiée), tant que
-/// `more` le demande ; échoue après [`WAIT`]. `more` est aussi revu sans
-/// nouvelle image : il peut attendre autre chose (paquets perdus).
+/// Images mounted by `viewer` (each new published image), as long as
+/// `more` asks for it; fails after [`WAIT`]. `more` is also rechecked without a
+/// new image: it may be waiting for something else (lost packets).
 async fn frames_while(viewer: &Peer, mut more: impl FnMut(&[Seen]) -> bool) -> Vec<Seen> {
-    let mut frames = viewer.share.frames().expect("partage regardé");
+    let mut frames = viewer.share.frames().expect("watched share");
     let deadline = Instant::now() + WAIT;
     let mut seen_frames = Vec::new();
     while more(&seen_frames) {
@@ -281,7 +281,7 @@ async fn frames_while(viewer: &Peer, mut more: impl FnMut(&[Seen]) -> bool) -> V
         if let Ok(changed) =
             tokio::time::timeout(Duration::from_millis(100), frames.changed()).await
         {
-            changed.expect("fil de décodage arrêté");
+            changed.expect("decoding thread stopped");
             let frame: Option<Arc<VideoFrame>> = frames.borrow_and_update().clone();
             if let Some(frame) = frame {
                 seen_frames.push(seen(&frame));
@@ -291,32 +291,32 @@ async fn frames_while(viewer: &Peer, mut more: impl FnMut(&[Seen]) -> bool) -> V
     seen_frames
 }
 
-/// Attend que `viewer` ait monté `count` images ; les rend.
+/// Waits until `viewer` has mounted `count` images; returns them.
 async fn frames_until(viewer: &Peer, count: usize) -> Vec<Seen> {
     frames_while(viewer, |seen| seen.len() < count).await
 }
 
-/// Attend la première image montée par `viewer`, qui doit venir du
-/// partage étiqueté `tag` : une image d'un autre partage fait échouer le
+/// Waits for the first image mounted by `viewer`, which must come from the
+/// share labelled `tag`: an image from another share fails the
 /// test.
 async fn first_frame_of(viewer: &Peer, tag: u8) -> Seen {
-    let mut frames = viewer.share.frames().expect("partage regardé");
+    let mut frames = viewer.share.frames().expect("watched share");
     tokio::time::timeout(WAIT, async {
         loop {
             frames.changed().await.unwrap();
             let frame = frames.borrow_and_update().clone();
             if let Some(frame) = frame {
                 let seen = seen(&frame);
-                assert_eq!(seen.tag, tag, "image d'un autre partage : {seen:?}");
+                assert_eq!(seen.tag, tag, "image from another share: {seen:?}");
                 return seen;
             }
         }
     })
     .await
-    .expect("image du partage attendue")
+    .expect("share image expected")
 }
 
-/// Encodeur de test qui compte les images qu'on lui fait encoder.
+/// Test encoder that counts the images it is made to encode.
 struct CountingEncoder {
     inner: OpenH264Encoder,
     encoded: Arc<AtomicUsize>,

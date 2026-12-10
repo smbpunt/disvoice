@@ -1,6 +1,6 @@
-//! Identité (F03), dans l'onglet de la page de réglages (F63) : export,
-//! import après avertissement ; jeton admin du
-//! premier démarrage (F42), ouvert aux membres puisqu'il sert à devenir
+//! Identity (F03), in the settings page tab (F63): export,
+//! import after a warning; first-start admin
+//! token (F42), open to members since it is used to become
 //! admin.
 
 use std::path::Path;
@@ -18,8 +18,8 @@ use crate::i18n::{ConnectionText, ErrorText, Lang, SettingsLabel, SettingsText, 
 use crate::servers::{RequestError, ServerId};
 
 impl AppModel {
-    /// Fichiers lus au lancement : réglages audio (ou l'erreur qui les a
-    /// fait remplacer par ceux par défaut) et clé publique.
+    /// Files read at launch: audio settings (or the error that had them
+    /// replaced by the default ones) and public key.
     pub(crate) fn loaded(
         &mut self,
         prefs: AudioPrefs,
@@ -46,7 +46,7 @@ impl AppModel {
         self.identity_request(IdentityPanel::export)
     }
 
-    /// Demande l'import : l'avertissement s'affiche d'abord.
+    /// Requests the import: the warning is displayed first.
     pub(super) fn import_identity(&mut self) -> Vec<Command> {
         if let Some(panel) = identity_page(self.panel.as_mut()) {
             panel.ask_import();
@@ -72,8 +72,8 @@ impl AppModel {
         }
     }
 
-    /// Fin d'un export ou d'un import ; onglet quitté entre-temps, un échec
-    /// passe au bandeau d'information.
+    /// End of an export or an import; tab left in the meantime, a failure
+    /// goes to the information banner.
     pub(crate) fn identity_finished(&mut self, outcome: Result<Translated, Translated>) {
         let outcome = match outcome {
             Ok(done) => Outcome::Done(done),
@@ -89,8 +89,8 @@ impl AppModel {
         }
     }
 
-    /// Nouvelle identité : toutes les connexions sont refaites, l'écran
-    /// repart de la liste des serveurs enregistrés.
+    /// New identity: all connections are redone, the screen
+    /// starts again from the list of registered servers.
     pub(crate) fn identity_switched(&mut self, public_key: String) -> Vec<Command> {
         self.public_key = public_key;
         self.slots.clear();
@@ -103,7 +103,7 @@ impl AppModel {
         self.start()
     }
 
-    /// Saisie du jeton admin sur le serveur affiché, connecté.
+    /// Entry of the admin token on the displayed, connected server.
     pub(super) fn open_token(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let Some(server) = self.selected() else {
             return Vec::new();
@@ -128,8 +128,8 @@ impl AppModel {
             Ok(token) => {
                 panel.error = None;
                 panel.sent = true;
-                // Devenir admin par son propre jeton n'est pas « nommé
-                // admin » (F134).
+                // Becoming admin through one's own token is not being "named
+                // admin" (F134).
                 self.alerts.redeeming = Some(panel.server);
                 vec![Command::Request {
                     server: panel.server,
@@ -146,7 +146,7 @@ impl AppModel {
         }
     }
 
-    /// Refus du jeton.
+    /// Token refusal.
     pub(super) fn token_failed(&mut self, error: &RequestError) {
         self.alerts.redeeming = None;
         let zone = self.zone;
@@ -169,9 +169,9 @@ impl AppModel {
         }
     }
 
-    /// Notre rôle a changé sur un serveur : le jeton accepté ferme sa
-    /// saisie, un admin rétrogradé perd le menu d'administration (le
-    /// bandeau vient de `alerts`, F134).
+    /// Our role changed on a server: the accepted token closes its
+    /// entry, a demoted admin loses the administration menu (the
+    /// banner comes from `alerts`, F134).
     pub(super) fn own_role_changed(&mut self, server: ServerId, role: Role) {
         let close = match (&self.panel, role) {
             (Some(Panel::Token(panel)), Role::Admin) => panel.server == server,
@@ -184,7 +184,7 @@ impl AppModel {
     }
 }
 
-/// Onglet « Identité » de la page de réglages, s'il est affiché.
+/// "Identity" tab of the settings page, if displayed.
 fn identity_page(panel: Option<&mut Panel>) -> Option<&mut IdentityPanel> {
     panel?.settings_mut()?.identity_mut()
 }

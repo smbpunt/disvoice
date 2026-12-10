@@ -1,6 +1,6 @@
-//! R6 : chaque curseur est une barre continue ; un clic ou un glisser sur
-//! la barre place la valeur sous le point, bornée et arrondie au pas, et
-//! la poignée suit. Valeurs attendues écrites à part du calcul du modèle.
+//! R6: each slider is a continuous bar; a click or drag on
+//! the bar places the value under the point, bounded and rounded to the step, and
+//! the handle follows. Expected values written apart from the model's calculation.
 
 use super::share_watch::{two_shares, watch};
 use super::{BOB, Harness, slide, user};
@@ -9,9 +9,9 @@ use crate::app::intent::{Intent, Slider};
 use crate::app::view::{ModalView, SettingsView, SliderView};
 use disvoice_protocol::Role;
 
-/// Clique les bords et le milieu de la barre, puis au-delà de chaque bord,
-/// et compare la valeur affichée et la place de la poignée à celles
-/// attendues ; `shown` lit le curseur dans l'écran.
+/// Clicks the edges and the middle of the bar, then beyond each edge,
+/// and compares the displayed value and the handle's place with the
+/// expected ones; `shown` reads the slider in the screen.
 fn click_along(
     harness: &mut Harness,
     slider: Slider,
@@ -43,18 +43,18 @@ fn audio_slider(
     match harness.view().modal {
         Some(ModalView::Settings(settings)) => match *settings {
             SettingsView::Audio(audio) => pick(&audio),
-            other => panic!("onglet audio attendu, reçu {other:?}"),
+            other => panic!("audio tab expected, got {other:?}"),
         },
-        other => panic!("réglages attendus, reçu {other:?}"),
+        other => panic!("settings expected, got {other:?}"),
     }
 }
 
-/// Volume du partage : de 0 à 200 %.
+/// Share volume: from 0 to 200%.
 #[test]
 fn share_volume_along_the_bar() {
     let mut harness = two_shares();
     watch(&mut harness, BOB);
-    let shown = |harness: &Harness| harness.view().share.viewer.expect("regardé").volume;
+    let shown = |harness: &Harness| harness.view().share.viewer.expect("watched").volume;
     click_along(
         &mut harness,
         Slider::ShareVolume,
@@ -63,7 +63,7 @@ fn share_volume_along_the_bar() {
     );
 }
 
-/// Volume d'un utilisateur, sur sa fiche : de 0 à 200 %.
+/// A user's volume, on their card: from 0 to 200%.
 #[test]
 fn user_volume_along_the_bar() {
     let mut harness = Harness::new();
@@ -72,13 +72,13 @@ fn user_volume_along_the_bar() {
     harness.intent(Intent::OpenUser(user(BOB)));
     let shown = |harness: &Harness| match harness.view().modal {
         Some(ModalView::User(card)) => card.volume.expect("volume"),
-        other => panic!("fiche attendue, reçu {other:?}"),
+        other => panic!("card expected, got {other:?}"),
     };
     let slider = Slider::UserVolume(user(BOB));
     click_along(&mut harness, slider, ["0 %", "100 %", "200 %"], shown);
 }
 
-/// Volume des sons : de 0 à 100 %.
+/// Sounds volume: from 0 to 100%.
 #[test]
 fn cue_volume_along_the_bar() {
     let mut harness = Harness::new();
@@ -92,7 +92,7 @@ fn cue_volume_along_the_bar() {
     );
 }
 
-/// Gain : de -20 à +20 dB.
+/// Gain: from -20 to +20 dB.
 #[test]
 fn gain_along_the_bar() {
     let mut harness = Harness::new();
@@ -106,7 +106,7 @@ fn gain_along_the_bar() {
     );
 }
 
-/// Seuil : de -70 à 0 dBFS.
+/// Threshold: from -70 to 0 dBFS.
 #[test]
 fn threshold_along_the_bar() {
     let mut harness = Harness::new();
@@ -120,20 +120,20 @@ fn threshold_along_the_bar() {
     );
 }
 
-/// Écritures de `commands`, avec le volume des sons enregistré.
+/// Writes of `commands`, with the saved sounds volume.
 fn saved_cue_volumes(commands: &[Command]) -> Vec<u16> {
     commands
         .iter()
         .map(|command| match command {
             Command::SaveAudio(prefs) => prefs.audio.cue_volume.percent(),
-            other => panic!("seul un enregistrement est attendu, reçu {other:?}"),
+            other => panic!("only a save is expected, got {other:?}"),
         })
         .collect()
 }
 
-/// R6 : un glisser envoie un point à chaque mouvement ; la valeur suit le
-/// point, arrondie au pas, sans rien écrire ; le relâchement écrit une
-/// seule fois, avec la dernière valeur.
+/// R6: a drag sends a point at each movement; the value follows the
+/// point, rounded to the step, without writing anything; the release writes
+/// only once, with the last value.
 #[test]
 fn a_drag_sets_the_value_under_the_pointer() {
     let mut harness = Harness::new();
@@ -164,12 +164,12 @@ fn a_drag_sets_the_value_under_the_pointer() {
     }
     let released = harness.intent(Intent::ReleaseSlider(Slider::CueVolume));
     assert_eq!(saved_cue_volumes(&released), [60]);
-    // Relâché une seconde fois (sur la barre puis ailleurs) : rien de plus.
+    // Released a second time (on the bar then elsewhere): nothing more.
     let again = harness.intent(Intent::ReleaseSlider(Slider::CueVolume));
     assert_eq!(saved_cue_volumes(&again), [] as [u16; 0]);
 }
 
-/// R6 : un simple clic (appui puis relâchement) écrit une fois.
+/// R6: a simple click (press then release) writes once.
 #[test]
 fn a_click_saves_once() {
     let mut harness = Harness::new();
@@ -179,7 +179,7 @@ fn a_click_saves_once() {
     assert_eq!(saved_cue_volumes(&released), [20]);
 }
 
-/// R6 : un glisser qui revient à la valeur de départ (50 %) n'écrit pas.
+/// R6: a drag that returns to the starting value (50%) does not write.
 #[test]
 fn a_drag_back_to_the_start_saves_nothing() {
     let mut harness = Harness::new();
@@ -191,9 +191,9 @@ fn a_drag_back_to_the_start_saves_nothing() {
     assert_eq!(saved_cue_volumes(&released), [] as [u16; 0]);
 }
 
-/// R6 : relâché hors de la barre, sous une popup ouverte entre-temps, le
-/// glisser est quand même enregistré ; le relâchement d'un autre curseur
-/// n'enregistre rien.
+/// R6: released off the bar, under a popup opened in the meantime, the
+/// drag is saved all the same; the release of another slider
+/// saves nothing.
 #[test]
 fn a_release_anywhere_saves() {
     let mut harness = Harness::new();
@@ -202,14 +202,14 @@ fn a_release_anywhere_saves() {
     let other = harness.intent(Intent::ReleaseSlider(Slider::Gain));
     assert_eq!(saved_cue_volumes(&other), [] as [u16; 0]);
     harness.intent(Intent::Cancel);
-    assert!(harness.view().modal.is_none(), "réglages refermés");
+    assert!(harness.view().modal.is_none(), "settings closed again");
     let released = harness.intent(Intent::ReleaseSlider(Slider::CueVolume));
     assert_eq!(saved_cue_volumes(&released), [100]);
 }
 
-/// R6 : même règle pour le volume des voix de la barre d'appel, celui
-/// d'un utilisateur et celui du partage ; un curseur dont le relâchement
-/// s'est perdu est enregistré quand un autre est saisi.
+/// R6: same rule for the call bar's voices volume, that
+/// of a user and that of the share; a slider whose release
+/// was lost is saved when another is grabbed.
 #[test]
 fn every_volume_saves_on_release() {
     let mut harness = two_shares();

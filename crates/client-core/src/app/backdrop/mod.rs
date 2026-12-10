@@ -1,12 +1,12 @@
-//! Fond de la fenêtre (F157), calculé sans interface : couleur unie, deux
-//! taches de dégradé et une tuile de grain, selon la piste B du prototype
-//! T43 (`docs/v1.4/decisions.md`, « V1.4 — mesures du prototype »).
+//! Window background (F157), computed without an interface: solid color, two
+//! gradient blobs and a grain tile, following track B of prototype
+//! T43 (`docs/v1.4/decisions.md`, "V1.4 — prototype measurements").
 //!
-//! Les taches sont calculées une fois par apparence, en basse résolution
-//! (un texel tous les [`BLOB_STEP`] points), et l'interface les étire. La
-//! tuile de grain a [`TILE`] pixels de l'écran de côté et se répète ; elle
-//! dépend du facteur d'échelle, pas de la taille de la fenêtre. Tout est
-//! rendu en BGRA à alpha droit, l'ordre qu'attend l'image de GPUI.
+//! The blobs are computed once per appearance, at low resolution
+//! (one texel every [`BLOB_STEP`] points), and the interface stretches them. The
+//! grain tile is [`TILE`] screen pixels on a side and repeats; it
+//! depends on the scale factor, not on the window size. Everything is
+//! rendered in BGRA with straight alpha, the order GPUI's image expects.
 
 mod blobs;
 mod grain;
@@ -16,7 +16,7 @@ pub use grain::{GrainTile, TILE, TileSpan, grain_tile, tile_spans};
 
 use super::interface_prefs::Appearance;
 
-/// Couleur du fond uni (`#F6F5F2` en clair, `#101115` en sombre), en
+/// Solid background color (`#F6F5F2` in light, `#101115` in dark), as
 /// `0xRRGGBB`.
 pub fn base_color(appearance: Appearance) -> u32 {
     match appearance {
@@ -25,13 +25,13 @@ pub fn base_color(appearance: Appearance) -> u32 {
     }
 }
 
-/// Composantes 0..1 d'une couleur `0xRRGGBB`, dans l'ordre R, V, B.
+/// Components 0..1 of a `0xRRGGBB` color, in R, G, B order.
 fn channels(color: u32) -> [f32; 3] {
     [16, 8, 0].map(|shift| ((color >> shift) & 0xff) as f32 / 255.0)
 }
 
-/// Octet d'une composante 0..1, arrondi.
+/// Byte of a 0..1 component, rounded.
 fn to_byte(value: f32) -> u8 {
-    // Borné à 0..255 avant la conversion : aucune troncature.
+    // Bounded to 0..255 before the conversion: no truncation.
     (value.clamp(0.0, 1.0) * 255.0).round() as u8
 }

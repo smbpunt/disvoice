@@ -1,6 +1,6 @@
-//! Requêtes de configuration (F87 à F89), réservées aux admins. Le client
-//! envoie et reçoit du TOML : l'analyse, la différence et le plan sont
-//! faits par le serveur.
+//! Configuration requests (F87 to F89), reserved for admins. The client
+//! sends and receives TOML: parsing, diff and plan are
+//! done by the server.
 
 use disvoice_protocol::{
     ClientMessage, ConfigChange, ConfigRevision, ConfigText, DeletionPolicy, ServerMessage,
@@ -8,27 +8,27 @@ use disvoice_protocol::{
 
 use crate::connection::{Connection, ConnectionError};
 
-/// Configuration courante du serveur, reçue par `get_config`.
+/// Current server configuration, received through `get_config`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServerConfig {
-    /// TOML commenté, même texte que le fichier du serveur.
+    /// Commented TOML, same text as the server's file.
     pub toml: ConfigText,
-    /// Révision à rendre dans `plan_config` et `apply_config`.
+    /// Revision to pass in `plan_config` and `apply_config`.
     pub revision: ConfigRevision,
 }
 
-/// Changements d'un plan, ou changements appliqués.
+/// Changes of a plan, or applied changes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConfigOutcome {
-    /// Révision de l'état sur lequel porte le plan ; après une
-    /// application, la nouvelle révision.
+    /// Revision of the state the plan applies to; after an
+    /// apply, the new revision.
     pub revision: ConfigRevision,
-    /// Changements, dans l'ordre d'application.
+    /// Changes, in order of application.
     pub changes: Vec<ConfigChange>,
 }
 
 impl Connection {
-    /// Lit la configuration courante (F87).
+    /// Reads the current configuration (F87).
     pub async fn get_config(&mut self) -> Result<ServerConfig, ConnectionError> {
         self.request(ClientMessage::GetConfig).await?;
         self.take_message(|message| match message {
@@ -38,8 +38,8 @@ impl Connection {
         .await
     }
 
-    /// Ce qu'appliquer `toml` changerait, sans rien modifier (F88).
-    /// `config_conflict` si l'état a changé depuis `base_revision`.
+    /// What applying `toml` would change, without modifying anything (F88).
+    /// `config_conflict` if the state changed since `base_revision`.
     pub async fn plan_config(
         &mut self,
         toml: ConfigText,
@@ -59,8 +59,8 @@ impl Connection {
         .await
     }
 
-    /// Applique `toml`, en entier ou pas du tout (F89) ; avec
-    /// `DeletionPolicy::Refuse`, un plan qui supprime quelque chose répond
+    /// Applies `toml`, entirely or not at all (F89); with
+    /// `DeletionPolicy::Refuse`, a plan that deletes something answers
     /// `deletions_not_allowed`.
     pub async fn apply_config(
         &mut self,

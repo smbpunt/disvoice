@@ -1,11 +1,11 @@
-//! Modèle de l'application, sans interface ni réseau : serveurs ajoutés,
-//! écran, serveur et canal affichés, formulaire d'ajout, fenêtres
-//! bloquantes, zone d'écriture, pagination de l'historique, vocal, réglages
-//! audio, identité et administration.
+//! Application model, without interface or network: added servers,
+//! displayed screen, server and channel, add form, blocking
+//! windows, composer, history pagination, voice, audio
+//! settings, identity and administration.
 //!
-//! Il reçoit les actions de l'utilisateur et les événements des serveurs,
-//! et rend les effets à exécuter ([`Command`]). L'état de chaque serveur
-//! (canaux, messages, non-lus) reste celui du gestionnaire, lu par
+//! It receives the user's actions and the servers' events,
+//! and returns the effects to execute ([`Command`]). The state of each server
+//! (channels, messages, unreads) stays the manager's, read through
 //! [`ServerStates`].
 
 mod about;
@@ -78,93 +78,93 @@ pub(crate) use shortcuts::WatchRequest;
 pub(crate) use slot::Slot;
 pub(crate) use voice::{AudioPlan, server_muted};
 
-/// État de l'interface.
+/// Interface state.
 #[derive(Debug, Clone)]
 pub(crate) struct AppModel {
     pub(crate) saved: ServerList,
     pub(crate) slots: Vec<Slot>,
-    /// Écran affiché : accueil (où le client s'ouvre), « Vos serveurs » ou
-    /// un serveur (F164, F165).
+    /// Displayed screen: home (where the client opens), "Your servers" or
+    /// a server (F164, F165).
     pub(crate) screen: Screen,
     pub(crate) form: Option<AddServerForm>,
     pub(crate) modals: Modals,
-    /// Zone d'écriture du canal affiché.
+    /// Composer of the displayed channel.
     pub(crate) composer: Composer,
-    /// Brouillons des autres canaux, gardés pendant qu'ils sont cachés.
+    /// Drafts of the other channels, kept while they are hidden.
     drafts: HashMap<(ServerId, ChannelId), String>,
     pub(crate) notice: Option<Translated>,
     pub(crate) zone: TimeZoneChoice,
     revisions: Revisions,
-    /// Panneau ouvert (réglages, administration, identité…).
+    /// Open panel (settings, administration, identity...).
     pub(crate) panel: Option<Panel>,
-    /// Réglages audio persistés.
+    /// Persisted audio settings.
     pub(crate) prefs: AudioPrefs,
-    /// Dernier état du transport vocal de chaque serveur.
+    /// Last voice transport state of each server.
     pub(crate) voice_links: HashMap<ServerId, VoiceStatus>,
-    /// Parle-t-on, d'après l'activation vocale (F25) ?
+    /// Is anyone speaking, according to voice activation (F25)?
     pub(crate) speaking: SpeakingState,
-    /// Niveau du micro, quand la chaîne audio tourne (F20).
+    /// Microphone level, when the audio chain runs (F20).
     pub(crate) level: Option<Level>,
-    /// Dernier refus de l'écoute de la touche de push-to-talk (F103).
+    /// Last refusal of the push-to-talk key listening (F103).
     pub(crate) input_error: Option<InputError>,
-    /// Dernier refus de l'écoute des raccourcis du micro et du casque
-    /// (F145, même autorisation que F103).
+    /// Last refusal of the microphone and headset shortcuts listening
+    /// (F145, same permission as F103).
     pub(crate) shortcut_error: Option<InputError>,
-    /// Nombre de saisies de la touche de push-to-talk et des raccourcis
-    /// (F100, F143) : une nouvelle saisie retente une écoute refusée.
+    /// Number of inputs of the push-to-talk key and the shortcuts
+    /// (F100, F143): a new input retries a refused listening.
     pub(crate) input_attempt: u64,
-    /// Étape réelle du test du micro, publiée par la chaîne audio (F127).
+    /// Actual step of the microphone test, published by the audio chain (F127).
     pub(crate) mic_test: MicTestPhase,
-    /// État de la réduction de bruit, publié par la chaîne audio (F126).
+    /// Noise reduction state, published by the audio chain (F126).
     pub(crate) noise_status: NoiseStatus,
-    /// Le micro était coupé avant de couper le casque (F21).
+    /// The microphone was muted before muting the headset (F21).
     muted_before_deafen: bool,
-    /// Clé publique de l'identité, affichée dans son panneau (F03).
+    /// Public key of the identity, displayed in its panel (F03).
     pub(crate) public_key: String,
-    /// Serveur dont le menu sur le nom est ouvert (F65).
+    /// Server whose menu on the name is open (F65).
     pub(crate) server_menu: Option<ServerId>,
-    /// Curseur tenu (clic ou glisser en cours) et sa valeur à l'appui.
+    /// Held slider (click or drag in progress) and its value at press.
     grip: Option<Grip>,
-    /// Dernier champ où Tab a mené (F71), oublié quand le formulaire
-    /// affiché change.
+    /// Last field Tab led to (F71), forgotten when the displayed
+    /// form changes.
     pub(crate) focus_moved: Option<FocusMove>,
-    /// Partage d'écran émis et regardé (F117–F125).
+    /// Outgoing and watched screen share (F117–F125).
     pub(crate) share: ShareModel,
-    /// Ce que retiennent les bandeaux des événements (F134).
+    /// What the event banners keep (F134).
     alerts: alerts::AlertMemory,
-    /// Construction et système, pour « À propos » et l'export (F147,
+    /// Build and system, for "About" and the export (F147,
     /// F148).
     pub(crate) about: AboutInfo,
-    /// Dossier des données du client (F147).
+    /// Client data folder (F147).
     pub(crate) data_dir: PathBuf,
-    /// Thème et langue choisis (F161, F186).
+    /// Theme and language chosen (F161, F186).
     pub(crate) interface: InterfacePrefs,
-    /// Langue du système, résolue ; le français tant que l'interface ne
-    /// l'a pas donnée.
+    /// System language, resolved; French until the interface
+    /// has given it.
     system_lang: Lang,
-    /// Apparence du système ; sombre tant que l'interface ne l'a pas
-    /// donnée.
+    /// System appearance; dark until the interface
+    /// has given it.
     system_appearance: Appearance,
-    /// Mentions dépliées et dernière visite de l'accueil (F167, F170).
+    /// Expanded mentions and last visit of the home (F167, F170).
     pub(crate) home: home::HomeMemory,
-    /// Rangement de « Vos serveurs » et ce que l'onglet a en cours (F173).
+    /// Arrangement of "Your servers" and what the tab has in progress (F173).
     pub(crate) shelf: library::Shelf,
-    /// Texte analysé des messages du canal affiché et spoilers révélés
-    /// (F190 à F194, F200).
+    /// Parsed text of the messages of the displayed channel and revealed spoilers
+    /// (F190 to F194, F200).
     pub(crate) bodies: bodies::Bodies,
-    /// Fil du canal affiché : en bas ou non, message visé par un saut
+    /// Thread of the displayed channel: at the bottom or not, message targeted by a jump
     /// (F214, F35).
     pub(crate) thread: Thread,
-    /// Sélecteur d'emojis et infobulle des réactions (F203, F208).
+    /// Emoji picker and reactions tooltip (F203, F208).
     pub(crate) reacting: super::reactions::ReactUi,
-    /// Colonne de droite, membres ou épinglés, et suivi des épinglés.
+    /// Right column, members or pinned, and pinned tracking.
     pub(crate) side: side::SideColumn,
     /// Menu of a message, open or not (F226).
     pub(crate) message_menu: message_menu::MessageMenu,
 }
 
 impl AppModel {
-    /// Modèle au lancement, avec la liste des serveurs enregistrés (F05).
+    /// Model at launch, with the list of registered servers (F05).
     pub(crate) fn new(saved: ServerList, zone: TimeZoneChoice) -> Self {
         Self {
             saved,
@@ -209,9 +209,9 @@ impl AppModel {
         }
     }
 
-    /// Connexions à ouvrir au lancement : tous les serveurs enregistrés,
-    /// sans mot de passe saisi ; le gestionnaire envoie celui gardé (F130),
-    /// et il est redemandé si le serveur le refuse (F131).
+    /// Connections to open at launch: all registered servers,
+    /// without a typed password; the manager sends the kept one (F130),
+    /// and it is asked again if the server refuses it (F131).
     pub(crate) fn start(&self) -> Vec<Command> {
         self.saved
             .iter()
@@ -227,8 +227,8 @@ impl AppModel {
             .collect()
     }
 
-    /// Applique une action de l'utilisateur. Tant qu'une fenêtre bloquante
-    /// ou le formulaire d'ajout est ouvert, seules leurs actions comptent.
+    /// Applies a user action. As long as a blocking window
+    /// or the add form is open, only their actions count.
     pub(crate) fn handle_intent(
         &mut self,
         intent: Intent,
@@ -237,9 +237,9 @@ impl AppModel {
         if !self.accepts(&intent) || self.message_menu_takes(&intent) {
             return Vec::new();
         }
-        // Toute autre action ferme le menu du serveur (F65) ; la fenêtre
-        // du partage qui bouge, ce que dit le système et le défilement du
-        // fil n'en sont pas.
+        // Any other action closes the server menu (F65); the share
+        // window that moves, what the system says and the thread's
+        // scrolling are not one.
         if !matches!(
             intent,
             Intent::ToggleServerMenu
@@ -259,8 +259,8 @@ impl AppModel {
         self.shown_changed(shown);
         commands.extend(self.settle_thread(states));
         self.settle_message_menu(states);
-        // Onglet audio quitté (fermeture, autre onglet) : le test du micro
-        // s'arrête, même si la chaîne audio continue pour le vocal (F127).
+        // Audio tab left (closing, other tab): the microphone test
+        // stops, even if the audio chain continues for voice (F127).
         if audio_tab && !self.wants_level() && self.mic_test != MicTestPhase::Idle {
             commands.push(Command::MicTest(MicTestAction::Cancel));
         }
@@ -377,13 +377,13 @@ impl AppModel {
         self.slots.iter_mut().find(|slot| slot.id == id)
     }
 
-    /// Serveur affiché et son canal affiché.
+    /// Displayed server and its displayed channel.
     pub(crate) fn current(&self) -> Option<(ServerId, ChannelId)> {
         let slot = self.slot(self.selected()?)?;
         Some((slot.id, slot.channel?))
     }
 
-    /// Serveur en cours d'ajout par le formulaire.
+    /// Server being added through the form.
     fn form_server(&self) -> Option<ServerId> {
         match &self.form.as_ref()?.stage {
             FormStage::Connecting(server, _) => Some(*server),

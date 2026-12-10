@@ -1,4 +1,4 @@
-//! Ce que l'interface dessine de l'accueil (F167 à F171).
+//! What the interface draws of the home (F167 to F171).
 
 use disvoice_protocol::ChannelId;
 
@@ -6,46 +6,46 @@ use super::ParticipantView;
 use crate::app::Monogram;
 use crate::servers::ServerId;
 
-/// Écran d'accueil, quand au moins un serveur est ajouté.
+/// Home screen, when at least one server is added.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HomeView {
-    /// « Depuis votre dernier passage · {jour}, {heure} » ; absente au tout
-    /// premier lancement (F167).
+    /// "Since your last visit · {day}, {time}"; absent at the very
+    /// first launch (F167).
     pub last_visit: Option<String>,
     /// « {n} serveur(s) injoignable(s) », s'il y en a (F151).
     pub unreachable: Option<String>,
-    /// Accueil ordinaire ou calme (F171).
+    /// Ordinary or calm home (F171).
     pub page: HomePage,
 }
 
-/// Accueil ordinaire ou calme.
+/// Ordinary or calm home.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HomePage {
-    /// Mentions ou plus de 10 non-lus : chiffres, cartes, mentions.
+    /// Mentions or more than 10 unreads: figures, cards, mentions.
     Busy(BusyHomeView),
-    /// Aucune mention et 10 non-lus au plus (F171).
+    /// No mention and at most 10 unreads (F171).
     Calm(CalmHomeView),
 }
 
-/// Accueil ordinaire (F167 à F170).
+/// Ordinary home (F167 to F170).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BusyHomeView {
     /// « Bon retour, {pseudo}. », suivi en second ton de
     /// [`WelcomeLabel::WhatAwaits`](crate::i18n::WelcomeLabel::WhatAwaits).
     pub title: String,
-    /// Les cinq chiffres, dans l'ordre d'affichage (F168).
+    /// The five figures, in display order (F168).
     pub figures: Vec<FigureView>,
-    /// Cartes des serveurs actifs, 5 au plus, triées (F169).
+    /// Cards of the active servers, 5 at most, sorted (F169).
     pub cards: Vec<HomeCardView>,
-    /// Entrées montrées de « On parle de vous » ; vide : pas de colonne
+    /// Shown entries of "Talking about you"; empty: no column
     /// (F170).
     pub mentions: Vec<MentionEntryView>,
-    /// « Voir les {n} autres mentions », tant qu'il en reste de cachées ;
-    /// un clic transmet `Intent::ShowAllMentions`.
+    /// "See the other {n} mentions", as long as some remain hidden;
+    /// a click sends `Intent::ShowAllMentions`.
     pub more_mentions: Option<String>,
 }
 
-/// Chiffre de la bande de l'accueil (F168).
+/// Figure of the home strip (F168).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum HomeFigure {
     /// « messages non lus ».
@@ -60,10 +60,10 @@ pub enum HomeFigure {
     InVoice,
 }
 
-/// Un chiffre de la bande, sur les serveurs connectés seuls.
+/// A figure of the strip, over connected servers only.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FigureView {
-    /// Ce qui est compté.
+    /// What is counted.
     pub figure: HomeFigure,
     /// Valeur.
     pub value: u64,
@@ -71,27 +71,27 @@ pub struct FigureView {
     pub alert: bool,
 }
 
-/// Carte d'un serveur actif (F169) ; un clic transmet
+/// Card of an active server (F169); a click sends
 /// `Intent::OpenHomeCard`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HomeCardView {
     /// Serveur.
     pub server: ServerId,
-    /// Initiales et teinte du serveur.
+    /// Initials and tint of the server.
     pub monogram: Monogram,
-    /// Nom du serveur.
+    /// Server name.
     pub name: String,
     /// « {n} en ligne ».
     pub online: String,
     /// « {n} non lus ».
     pub unread: String,
-    /// Mentions non lues, personnelles et `@tous` ensemble, s'il y en a.
+    /// Unread mentions, personal and `@all` together, if any.
     pub mentions: Option<String>,
-    /// Salon vocal le plus peuplé, s'il y a quelqu'un en vocal.
+    /// Most populated voice room, if someone is in voice.
     pub voice: Option<CardVoiceView>,
 }
 
-/// Vocal d'une carte : « {salon} · {n} en vocal » et « Rejoindre »
+/// Voice of a card: "{room} · {n} in voice" and "Join"
 /// (`Intent::JoinFromHome`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CardVoiceView {
@@ -101,7 +101,7 @@ pub struct CardVoiceView {
     pub text: String,
 }
 
-/// Entrée de « On parle de vous » (F170) ; un clic transmet
+/// Entry of "Talking about you" (F170); a click sends
 /// `Intent::OpenHomeChannel`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MentionEntryView {
@@ -109,78 +109,78 @@ pub struct MentionEntryView {
     pub server: ServerId,
     /// Salon.
     pub channel: ChannelId,
-    /// Initiales de l'auteur du message connu, sinon du serveur.
+    /// Initials of the author of the known message, otherwise of the server.
     pub monogram: Monogram,
     /// « {serveur} · #{salon} ».
     pub place: String,
-    /// Mentions non lues du salon.
+    /// Unread mentions of the room.
     pub count: String,
-    /// Dernier message qui me mentionne, s'il a été reçu depuis le
-    /// lancement.
+    /// Last message that mentions me, if it was received since
+    /// launch.
     pub message: Option<MentionMessageView>,
 }
 
-/// Message d'une entrée de « On parle de vous ».
+/// Message of an entry of "Talking about you".
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MentionMessageView {
-    /// Pseudo de l'auteur.
+    /// Nickname of the author.
     pub author: String,
-    /// Date et heure, dans la langue de l'interface (F188).
+    /// Date and time, in the interface language (F188).
     pub time: String,
-    /// Extrait du texte (F193 : spoilers masqués, sans signes), montré
-    /// sur deux lignes au plus.
+    /// Excerpt of the text (F193: spoilers hidden, without markers), shown
+    /// on two lines at most.
     pub text: Vec<super::ExcerptPart>,
 }
 
 /// Accueil calme (F171).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CalmHomeView {
-    /// « Tout est calme, {pseudo}. ».
+    /// "Everything is calm, {nickname}.".
     pub title: String,
-    /// « {n} salons parlent en ce moment. », en second ton.
+    /// "{n} rooms are talking right now.", in a second tone.
     pub talking: String,
-    /// « {n} messages non lus, aucune mention. » ou « Tout est lu. ».
+    /// "{n} unread messages, no mention." or "Everything is read.".
     pub reading: String,
-    /// « En direct » : un salon vocal occupé par carte, les plus peuplés
-    /// d'abord.
+    /// "Live": one busy voice room per card, the most populated
+    /// first.
     pub live: Vec<LiveRoomView>,
-    /// « Ailleurs, tout est à jour », s'il y a des pastilles.
+    /// "Elsewhere, everything is up to date", if there are pills.
     pub elsewhere: Option<String>,
     /// Les autres serveurs, en pastilles.
     pub others: Vec<ServerChipView>,
 }
 
-/// Carte « En direct » d'un salon vocal occupé (F171).
+/// "Live" card of a busy voice room (F171).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LiveRoomView {
     /// Serveur.
     pub server: ServerId,
     /// Salon vocal.
     pub channel: ChannelId,
-    /// Initiales et teinte du serveur.
+    /// Initials and tint of the server.
     pub monogram: Monogram,
-    /// Nom du salon.
+    /// Room name.
     pub room: String,
-    /// Nom du serveur.
+    /// Server name.
     pub server_name: String,
-    /// Quatre participants au plus, avec qui parle.
+    /// Four participants at most, with who is speaking.
     pub faces: Vec<ParticipantView>,
-    /// « Rom, Shadow, Kita et 2 autres ».
+    /// "Rom, Shadow, Kita and 2 others".
     pub names: String,
-    /// J'y suis : « Revenir à l'appel » au lieu de « Rejoindre l'appel ».
+    /// I am in it: "Back to the call" instead of "Join the call".
     pub joined: bool,
 }
 
-/// Pastille d'un autre serveur de l'accueil calme (F171) ; un clic
-/// transmet `Intent::OpenHomeCard`.
+/// Pill of another server of the calm home (F171); a click
+/// sends `Intent::OpenHomeCard`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServerChipView {
     /// Serveur.
     pub server: ServerId,
-    /// Initiales et teinte.
+    /// Initials and tint.
     pub monogram: Monogram,
     /// Nom.
     pub name: String,
-    /// Non-lus, s'il y en a (serveur connecté seulement).
+    /// Unreads, if any (connected server only).
     pub unread: Option<String>,
 }

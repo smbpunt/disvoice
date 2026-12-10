@@ -1,21 +1,21 @@
-//! Effacement du code de test dans un code déjà sans commentaires ni
-//! contenu de chaînes : l'élément que porte `#[cfg(test)]`, ses autres
-//! attributs compris, et tout ce qui suit `#![cfg(test)]`. Les fins de
-//! ligne restent, le reste devient des blancs.
+//! Erasing test code in code already free of comments and
+//! string content: the item carried by `#[cfg(test)]`, its other
+//! attributes included, and everything after `#![cfg(test)]`. Line
+//! ends stay, the rest becomes blanks.
 
 const ITEM_MARK: &str = "#[cfg(test)]";
 const FILE_MARK: &str = "#![cfg(test)]";
 
-/// Mots qui ouvrent un élément (fonction, module, type…), après sa
-/// visibilité : il finit à son `;` ou à la fin de son bloc `{…}`. Tout
-/// autre élément marqué (champ, variante, instruction) finit à sa virgule,
-/// à son `;` ou au délimiteur qui l'entoure.
+/// Words that open an item (function, module, type…), after its
+/// visibility: it ends at its `;` or at the end of its `{…}` block. Any
+/// other marked item (field, variant, statement) ends at its comma,
+/// at its `;` or at the delimiter that surrounds it.
 const ITEMS: [&str; 13] = [
     "fn", "mod", "impl", "struct", "enum", "const", "static", "use", "type", "trait", "async",
     "unsafe", "extern",
 ];
 
-/// `code` sans son code de test.
+/// `code` without its test code.
 pub fn erase(code: &str) -> String {
     let mut chars: Vec<char> = code.chars().collect();
     if let Some(at) = find(&chars, FILE_MARK, 0) {
@@ -45,7 +45,7 @@ fn blank(chars: &mut [char], from: usize, to: usize) {
     }
 }
 
-/// Fin de ce que porte l'attribut qui finit à `at`.
+/// End of what the attribute ending at `at` carries.
 fn marked_end(chars: &[char], mut at: usize) -> usize {
     at = skip_blank(chars, at);
     while chars.get(at) == Some(&'#') && chars.get(skip_blank(chars, at + 1)) == Some(&'[') {
@@ -67,7 +67,7 @@ fn marked_end(chars: &[char], mut at: usize) -> usize {
     }
 }
 
-/// Élément : jusqu'au `;` final ou jusqu'à la fin de son bloc `{…}`.
+/// Item: up to the final `;` or the end of its `{…}` block.
 fn item_end(chars: &[char], mut at: usize) -> usize {
     while let Some(&c) = chars.get(at) {
         match c {
@@ -80,8 +80,8 @@ fn item_end(chars: &[char], mut at: usize) -> usize {
     at
 }
 
-/// Champ, variante ou instruction : jusqu'à la `,` ou au `;` de son
-/// niveau (compris), ou au délimiteur fermant qui l'entoure (non compris).
+/// Field, variant or statement: up to the `,` or `;` of its
+/// level (included), or the closing delimiter that surrounds it (not included).
 fn element_end(chars: &[char], mut at: usize) -> usize {
     while let Some(&c) = chars.get(at) {
         match c {
@@ -94,7 +94,7 @@ fn element_end(chars: &[char], mut at: usize) -> usize {
     at
 }
 
-/// Indice qui suit le délimiteur fermant du groupe ouvert à `open`.
+/// Index following the closing delimiter of the group opened at `open`.
 fn group_end(chars: &[char], open: usize) -> usize {
     let mut depth = 0usize;
     for (at, c) in chars.iter().enumerate().skip(open) {
@@ -119,7 +119,7 @@ fn skip_blank(chars: &[char], mut at: usize) -> usize {
     at
 }
 
-/// Identifiant qui commence à `at`, et l'indice qui le suit.
+/// Identifier starting at `at`, and the index that follows it.
 fn word(chars: &[char], at: usize) -> (String, usize) {
     let mut end = at;
     while chars

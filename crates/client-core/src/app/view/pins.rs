@@ -1,5 +1,5 @@
 //! Pins on screen (F217 to F219): mark and pin notices of a message of the
-//! thread, and the list of the right column. "Épingler" and "Désépingler"
+//! thread, and the list of the right column. "Pin" and "Unpin"
 //! are actions of the message (`actions.rs`).
 
 use disvoice_protocol::{ChatMessage, PinState};
@@ -11,54 +11,54 @@ use super::HistoryView;
 use super::excerpt::{ExcerptPart, parts};
 use crate::state::ServerState;
 
-/// Épingle d'un message du fil.
+/// Pin of a message of the thread.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MessagePinView {
-    /// Le message est épinglé : il porte la marque (F219).
+    /// The message is pinned: it carries the mark (F219).
     pub pinned: bool,
-    /// Lignes « Un message a été épinglé. » à montrer sous ce message
-    /// (F219) : elles ne sont pas des messages du canal.
+    /// "A message was pinned." lines to show under this message
+    /// (F219): they are not messages of the channel.
     pub notices: usize,
 }
 
-/// Liste des épinglés de la colonne de droite (F218).
+/// Pinned list of the right column (F218).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PinsView {
-    /// Contenu de la liste.
+    /// List content.
     pub body: PinsBody,
-    /// Bas de la liste : épinglés plus anciens à charger, en cours de
-    /// chargement, ou aucun.
+    /// Bottom of the list: older pinned messages to load, being
+    /// loaded, or none.
     pub more: HistoryView,
 }
 
-/// Contenu de la liste des épinglés.
+/// Content of the pinned list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PinsBody {
-    /// Première page attendue.
+    /// First page awaited.
     Loading,
-    /// Aucun épinglé : « Aucun message épinglé. ».
+    /// No pinned message: "No pinned message.".
     Empty,
-    /// Première page refusée ou perdue, plus rien en route : rouvrir la
-    /// liste la redemande.
+    /// First page refused or lost, nothing more on the way: reopening the
+    /// list requests it again.
     Unavailable,
-    /// Épinglés, du plus récent au plus ancien.
+    /// Pinned messages, from most recent to oldest.
     Items(Vec<PinItemView>),
 }
 
-/// Un épinglé de la liste.
+/// A pinned message of the list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PinItemView {
-    /// Pseudo de l'auteur.
+    /// Nickname of the author.
     pub author: String,
-    /// Date et heure d'envoi.
+    /// Date and time sent.
     pub time: String,
-    /// Début du texte, spoilers masqués (F193).
+    /// Start of the text, spoilers hidden (F193).
     pub excerpt: Vec<ExcerptPart>,
-    /// Action d'un clic : saut au message (F214).
+    /// Click action: jump to the message (F214).
     pub jump: Intent,
 }
 
-/// Épingle d'un message du fil affiché.
+/// Pin of a message of the displayed thread.
 pub(super) fn message_pin(
     model: &AppModel,
     state: &ServerState,
@@ -78,8 +78,8 @@ pub(super) fn message_pin(
     }
 }
 
-/// Liste ouverte : la première page attendue, indisponible, vide, ou ses
-/// épinglés. Sans page et plus rien en route, elle est indisponible.
+/// Open list: the first page awaited, unavailable, empty, or its
+/// pinned messages. Without a page and nothing more on the way, it is unavailable.
 pub(super) fn list(model: &AppModel, panel: &PinsPanel) -> PinsView {
     let waiting = model.side.pins.waiting(panel.place());
     let list = &panel.list;

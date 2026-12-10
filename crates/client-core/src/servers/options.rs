@@ -1,17 +1,17 @@
-//! Réglages du gestionnaire de serveurs.
+//! Server manager settings.
 
 use std::sync::Arc;
 
 use super::{Jitter, Keepalive, ReconnectPolicy, SystemJitter};
 
-/// Réglages du gestionnaire.
+/// Manager settings.
 #[derive(Clone)]
 pub struct ManagerOptions {
     /// Attente entre deux tentatives de reconnexion.
     pub reconnect: ReconnectPolicy,
-    /// Détection d'une connexion devenue muette.
+    /// Detection of a connection that went silent.
     pub keepalive: Keepalive,
-    /// Gigue des attentes.
+    /// Jitter of the waits.
     pub jitter: Arc<dyn Jitter>,
 }
 

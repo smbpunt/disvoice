@@ -1,6 +1,6 @@
-//! Ce que l'écoute du système suit ([`WatchList`]) et où elle écrit
-//! ([`InputSink`]) : l'état de la touche de push-to-talk, lu par la chaîne
-//! audio, et un appui par raccourci, transmis au moteur de l'application.
+//! What the system listener tracks ([`WatchList`]) and where it writes
+//! ([`InputSink`]): the push-to-talk key state, read by the audio
+//! chain, and one press per shortcut, passed to the application engine.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -10,24 +10,24 @@ use tokio::sync::mpsc;
 use super::shortcut::{Shortcut, ShortcutAction, ShortcutLine};
 use super::{InputBinding, InputError, InputEvent, KeyState};
 
-/// Touches et raccourcis à suivre en même temps.
+/// Keys and shortcuts to track at the same time.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct WatchList {
-    /// Touche de push-to-talk (F100), suivie appuyée ou relâchée.
+    /// Push-to-talk key (F100), tracked as pressed or released.
     pub push_to_talk: Option<InputBinding>,
-    /// Raccourci du micro (F143), un appui à la fois.
+    /// Microphone shortcut (F143), one press at a time.
     pub mic: Option<Shortcut>,
-    /// Raccourci du casque (F143), un appui à la fois.
+    /// Headset shortcut (F143), one press at a time.
     pub deafen: Option<Shortcut>,
 }
 
 impl WatchList {
-    /// Rien à suivre ?
+    /// Nothing to track?
     pub fn is_empty(&self) -> bool {
         self.push_to_talk.is_none() && self.mic.is_none() && self.deafen.is_none()
     }
 
-    /// Raccourci suivi d'une action.
+    /// Tracked shortcut of an action.
     pub fn shortcut(&self, action: ShortcutAction) -> Option<&Shortcut> {
         match action {
             ShortcutAction::ToggleMic => self.mic.as_ref(),
@@ -35,7 +35,7 @@ impl WatchList {
         }
     }
 
-    /// Raccourcis à suivre, avec leur action.
+    /// Shortcuts to track, with their action.
     pub fn shortcuts(&self) -> impl Iterator<Item = (ShortcutAction, &Shortcut)> {
         ShortcutAction::ALL
             .into_iter()
@@ -51,14 +51,14 @@ impl WatchList {
     }
 }
 
-/// Lignes que l'écoute n'a pas pu suivre, avec la raison ; les autres
-/// sont suivies.
+/// Lines that the listener could not track, with the reason; the others
+/// are tracked.
 pub type Refusals = Vec<(ShortcutLine, InputError)>;
 
-/// Où l'écoute écrit : la position de la touche de push-to-talk, et les
-/// appuis sur les raccourcis. Un raccourci tenu (répétition automatique du
-/// clavier, ou plusieurs « appuyé » de suite) ne compte qu'une fois, jusqu'à
-/// son relâchement.
+/// Where the listener writes: the position of the push-to-talk key, and the
+/// presses on the shortcuts. A held shortcut (automatic keyboard repeat,
+/// or several "pressed" in a row) counts only once, until its
+/// release.
 #[derive(Debug, Clone)]
 pub struct InputSink {
     key: KeyState,
@@ -68,8 +68,8 @@ pub struct InputSink {
 }
 
 impl InputSink {
-    /// Écrit dans `key` pour le push-to-talk ; les appuis sur les
-    /// raccourcis arrivent dans le récepteur rendu.
+    /// Writes into `key` for push-to-talk; the presses on the
+    /// shortcuts arrive in the returned receiver.
     pub fn new(key: KeyState) -> (Self, mpsc::UnboundedReceiver<ShortcutAction>) {
         let (hits, received) = mpsc::unbounded_channel();
         let sink = Self {
@@ -80,7 +80,7 @@ impl InputSink {
         (sink, received)
     }
 
-    /// Prend en compte un appui ou un relâchement de la ligne.
+    /// Takes a press or a release of the line into account.
     pub fn apply(&self, line: ShortcutLine, event: InputEvent) {
         match line {
             ShortcutLine::PushToTalk => self.key.apply(event),
@@ -88,15 +88,15 @@ impl InputSink {
                 let down = event == InputEvent::Pressed;
                 let was_down = self.held(action).swap(down, Ordering::AcqRel);
                 if down && !was_down {
-                    // Récepteur fermé : moteur arrêté, l'appui se perd.
+                    // Receiver closed: engine stopped, the press is lost.
                     let _ = self.hits.send(action);
                 }
             }
         }
     }
 
-    /// La ligne est-elle tenue ? Lecture pour le garde-fou des écoutes du
-    /// système.
+    /// Is the line held? Read for the listeners'
+    /// safeguard.
     pub fn is_down(&self, line: ShortcutLine) -> bool {
         match line {
             ShortcutLine::PushToTalk => self.key.is_down(),
@@ -104,7 +104,7 @@ impl InputSink {
         }
     }
 
-    /// Fin de l'écoute : tout est relâché.
+    /// End of listening: everything is released.
     pub fn release_all(&self) {
         for line in ShortcutLine::ALL {
             self.apply(line, InputEvent::Released);
@@ -124,8 +124,8 @@ mod tests {
     use super::*;
     use crate::input::{KeyName, Modifiers, MouseButton};
 
-    /// F145 : un raccourci tenu ne compte qu'une fois par appui, même si
-    /// le système répète l'appui tant que la touche est tenue.
+    /// F145: a held shortcut counts only once per press, even if
+    /// the system repeats the press while the key is held.
     #[test]
     fn a_held_shortcut_counts_once_per_press() {
         let (sink, mut hits) = InputSink::new(KeyState::new());
@@ -141,10 +141,10 @@ mod tests {
         assert_eq!(hits.try_recv(), Ok(ShortcutAction::ToggleMic));
         sink.release_all();
         assert!(!sink.is_down(mic));
-        assert!(hits.try_recv().is_err(), "relâcher n'est pas un appui");
+        assert!(hits.try_recv().is_err(), "releasing is not a press");
     }
 
-    /// Le push-to-talk écrit sa position, sans appui transmis.
+    /// Push-to-talk writes its position, with no press passed on.
     #[test]
     fn the_push_to_talk_writes_its_position() {
         let key = KeyState::new();

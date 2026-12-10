@@ -1,4 +1,4 @@
-//! Liste des épinglés et demandes en cours (F218), sans réseau.
+//! Pinned list and requests in progress (F218), without network.
 
 use disvoice_protocol::{
     ChannelId, ChatMessage, HistoryState, MentionSet, MessageBody, MessageId, Nickname, PinState,
@@ -33,7 +33,7 @@ fn message(number: u64, body: &str, pin: PinState) -> ChatMessage {
     }
 }
 
-/// Épinglés `ids`, du plus récent au plus ancien comme dans `pins`.
+/// Pinned messages `ids`, from newest to oldest as in `pins`.
 fn pinned(ids: &[u64]) -> Vec<ChatMessage> {
     ids.iter()
         .map(|number| message(*number, &format!("épinglé {number}"), PinState::Pinned))
@@ -44,9 +44,9 @@ fn ids(list: &PinList) -> Vec<u64> {
     list.messages().map(|message| message.id.get()).collect()
 }
 
-/// F218 : la première page remplace la liste, du plus récent au plus
-/// ancien ; la suivante ajoute les plus anciens, puis plus rien à
-/// demander.
+/// F218: the first page replaces the list, from newest to
+/// oldest; the next one adds the oldest, then nothing more to
+/// request.
 #[test]
 fn pages_fill_the_list_newest_first() {
     let mut list = PinList::default();
@@ -58,13 +58,13 @@ fn pages_fill_the_list_newest_first() {
     list.page(Some(id(30)), &pinned(&[20, 10]), DONE);
     assert_eq!(ids(&list), [40, 30, 20, 10]);
     assert_eq!(list.next_page(), None);
-    // Redemandée, la première page remplace tout.
+    // Requested again, the first page replaces everything.
     list.page(None, &pinned(&[40]), DONE);
     assert_eq!(ids(&list), [40]);
 }
 
-/// Une page suivante pour une liste sans première page est ignorée, et
-/// elle ne prend que ce qui précède son curseur.
+/// A later page for a list with no first page is ignored, and
+/// it takes only what precedes its cursor.
 #[test]
 fn a_following_page_only_extends_a_loaded_list() {
     let mut list = PinList::default();
@@ -75,9 +75,9 @@ fn a_following_page_only_extends_a_loaded_list() {
     assert_eq!(ids(&list), [40, 30, 20]);
 }
 
-/// F218 : un épinglé chargé dans le fil entre tout de suite ; inconnu, la
-/// liste est à redemander ; plus ancien que les chargés quand il en
-/// reste, ou avant la première page, une page à venir le contiendra.
+/// F218: a pinned message loaded in the thread enters right away; unknown, the
+/// list must be requested again; older than the loaded ones when any
+/// remain, or before the first page, an upcoming page will contain it.
 #[test]
 fn a_pinned_message_enters_the_list() {
     let mut list = PinList::default();
@@ -95,8 +95,8 @@ fn a_pinned_message_enters_the_list() {
     assert_eq!(list.pinned(id(40), None), Pinned::Nothing);
 }
 
-/// F219 : désépinglé ou supprimé, il sort de la liste ; modifié, son texte
-/// suit ; modifié alors qu'on le dit désépinglé, il sort.
+/// F219: unpinned or deleted, it leaves the list; edited, its text
+/// follows; edited while said to be unpinned, it leaves.
 #[test]
 fn the_list_follows_unpins_deletions_and_edits() {
     let mut list = PinList::default();
@@ -114,9 +114,9 @@ fn the_list_follows_unpins_deletions_and_edits() {
     assert_eq!(ids(&list), [40]);
 }
 
-/// Une page répond à la plus ancienne demande en cours pour son canal ;
-/// une demande refusée n'en attend plus ; une page que rien n'attend
-/// n'est rattachée à rien.
+/// A page answers the oldest request in progress for its channel;
+/// a refused request no longer waits for one; a page that nothing awaits
+/// is attached to nothing.
 #[test]
 fn pages_answer_requests_in_order() {
     let mut requests = PinRequests::default();
@@ -136,16 +136,16 @@ fn pages_answer_requests_in_order() {
         PinAnswer::Page(Some(id(30)))
     );
     assert!(!requests.waiting(channel(1)));
-    // Une demande d'un autre canal, devant, dont le refus n'est pas
-    // encore arrivé, est oubliée.
+    // A request from another channel, in front, whose refusal has not
+    // arrived yet, is forgotten.
     requests.sent(channel(2), None);
     requests.sent(channel(1), None);
     assert_eq!(requests.answered(channel(1), None), PinAnswer::Page(None));
     assert!(!requests.waiting(channel(2)));
 }
 
-/// Une redemande de la première page rend caduques les demandes
-/// précédentes du canal : leurs pages sont ignorées.
+/// A re-request of the first page makes the channel's previous requests
+/// obsolete: their pages are ignored.
 #[test]
 fn a_new_first_page_makes_older_requests_stale() {
     let mut requests = PinRequests::default();
@@ -162,11 +162,11 @@ fn a_new_first_page_makes_older_requests_stale() {
     assert!(!requests.waiting(channel(1)));
 }
 
-/// Refus arrivé après la page suivante : une page qui ne peut pas suivre
-/// le curseur fait tenir sa demande pour refusée, et le refus, arrivé
-/// ensuite, la retrouve ; une page qui aurait pu le suivre lui est
-/// rattachée, et le refus dit alors qu'elle a été mal lue. Dans les deux
-/// cas, plus rien n'est attendu.
+/// Refusal arrived after the next page: a page that cannot follow
+/// the cursor makes its request be held as refused, and the refusal, arriving
+/// afterwards, finds it; a page that could have followed it is attached
+/// to it, and the refusal then says it was misread. In both
+/// cases, nothing is awaited any more.
 #[test]
 fn a_late_refusal_never_leaves_a_request_waiting() {
     let mut requests = PinRequests::default();
@@ -194,8 +194,8 @@ fn a_late_refusal_never_leaves_a_request_waiting() {
     assert!(!requests.waiting(channel(1)));
 }
 
-/// Tous les chargés partis alors qu'il en reste : la liste est à
-/// redemander ; quand il n'en reste pas, elle est vide.
+/// All loaded ones gone while some remain: the list must be
+/// requested again; when none remain, it is empty.
 #[test]
 fn an_emptied_list_with_older_pins_is_exhausted() {
     let mut list = PinList::default();

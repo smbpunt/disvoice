@@ -1,7 +1,7 @@
-//! Moteur d'outils d'administration (F85 à F90) contre un vrai serveur, sur
-//! la vraie connexion ([`ManagerLink`]) : chaque outil, refus des
-//! suppressions sans `allow_deletions`, révision périmée, identité non
-//! admin refusée et expliquée.
+//! Administration tool engine (F85 to F90) against a real server, over
+//! the real connection ([`ManagerLink`]): each tool, refusal of
+//! deletions without `allow_deletions`, stale revision, non-admin
+//! identity refused and explained.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -18,7 +18,7 @@ use tempfile::TempDir;
 
 const WAIT: Duration = Duration::from_secs(10);
 
-/// Une identité et son dossier (serveurs connus).
+/// An identity and its folder (known servers).
 struct Client {
     dir: TempDir,
     identity: Arc<Identity>,
@@ -47,7 +47,7 @@ impl Client {
         }
     }
 
-    /// Connexion simple, pour un membre.
+    /// Plain connection, for a member.
     async fn connect(&self, server: &RunningServer, nickname: &str) -> Connection {
         let mut known = KnownServers::load(self.dir.path()).unwrap();
         connect(&self.request(server, nickname), &self.identity, &mut known)
@@ -55,7 +55,7 @@ impl Client {
             .unwrap()
     }
 
-    /// Gestionnaire connecté à `server`, comme le MCP et le bot.
+    /// Manager connected to `server`, like the MCP and the bot.
     fn manager(&self, server: &RunningServer, nickname: &str) -> (ServerManager, ServerId) {
         let known = KnownServers::load(self.dir.path()).unwrap();
         let identity = Arc::clone(&self.identity);
@@ -65,7 +65,7 @@ impl Client {
     }
 }
 
-/// Serveur dont `admin` est admin, avec un canal texte.
+/// Server whose admin is `admin`, with a text channel.
 async fn server(data: &TempDir, admin: &Client) -> RunningServer {
     let config = Config::from_toml(&format!(
         "name = \"Test\"\nmax_users = 10\ndefault_bitrate_kbps = 64\nadmins = [\"{}\"]\n\
@@ -79,7 +79,7 @@ async fn server(data: &TempDir, admin: &Client) -> RunningServer {
         .unwrap()
 }
 
-/// TOML voulu : `channels` est la suite des blocs `[[channels]]`.
+/// Wanted TOML: `channels` is the sequence of `[[channels]]` blocks.
 fn target(admin: &Client, channels: &str) -> String {
     format!(
         "config_version = 2\nname = \"Test\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n\
@@ -100,7 +100,7 @@ async fn tool(link: &mut ManagerLink<'_>, name: &str, arguments: Value) -> ToolR
         .unwrap()
 }
 
-/// Révision lue dans la réponse de `read_config`, comme le ferait un LLM.
+/// Revision read in the `read_config` response, as an LLM would.
 async fn read_revision(link: &mut ManagerLink<'_>) -> String {
     let reply = tool(link, "read_config", json!({})).await;
     assert!(!reply.is_refused(), "{}", reply.text());
@@ -120,7 +120,7 @@ async fn disconnection(connection: &mut Connection) -> DisconnectReason {
     }
 }
 
-/// F87 à F89 : lire, planifier (sans rien modifier) puis appliquer.
+/// F87 to F89: read, plan (without changing anything), then apply.
 #[tokio::test]
 async fn configuration_tools_read_plan_and_apply() {
     let data = tempfile::tempdir().unwrap();
@@ -146,7 +146,7 @@ async fn configuration_tools_read_plan_and_apply() {
     assert_eq!(
         read_revision(&mut link).await,
         base,
-        "le plan ne modifie rien"
+        "the plan changes nothing"
     );
 
     let applied = tool(&mut link, "apply_config", arguments).await;
@@ -161,8 +161,8 @@ async fn configuration_tools_read_plan_and_apply() {
     server.shutdown().await;
 }
 
-/// F89 : sans `allow_deletions`, rien n'est supprimé et le refus est
-/// expliqué ; avec, la suppression a lieu.
+/// F89: without `allow_deletions`, nothing is deleted and the refusal is
+/// explained; with it, the deletion happens.
 #[tokio::test]
 async fn deletions_are_refused_without_allow() {
     let data = tempfile::tempdir().unwrap();
@@ -196,7 +196,7 @@ async fn deletions_are_refused_without_allow() {
     server.shutdown().await;
 }
 
-/// F89 : une révision périmée est refusée, avec la marche à suivre.
+/// F89: a stale revision is refused, with the way forward.
 #[tokio::test]
 async fn stale_revision_is_refused() {
     let data = tempfile::tempdir().unwrap();
@@ -230,8 +230,8 @@ async fn stale_revision_is_refused() {
     server.shutdown().await;
 }
 
-/// Lit les événements du gestionnaire, comme la boucle du MCP entre deux
-/// appels d'outils, jusqu'à voir `user` dans l'état du serveur `id`.
+/// Reads the manager's events, like the MCP loop between two
+/// tool calls, until `user` shows in the state of server `id`.
 async fn wait_online(manager: &mut ServerManager, id: ServerId, user: u64) {
     let deadline = tokio::time::Instant::now() + WAIT;
     let online = |manager: &ServerManager| {
@@ -245,12 +245,12 @@ async fn wait_online(manager: &mut ServerManager, id: ServerId, user: u64) {
     while !online(manager) {
         tokio::time::timeout_at(deadline, manager.next_event())
             .await
-            .expect("arrivée du membre attendue")
+            .expect("member arrival expected")
             .unwrap();
     }
 }
 
-/// F90 : lister les connectés, expulser, bannir et débannir.
+/// F90: list those connected, kick, ban and unban.
 #[tokio::test]
 async fn moderation_tools_act_on_users() {
     let data = tempfile::tempdir().unwrap();
@@ -260,8 +260,8 @@ async fn moderation_tools_act_on_users() {
     let member = Client::new();
     let mut connection = member.connect(&server, "membre").await;
     let user = connection.welcome().user_id.get();
-    // L'arrivée du membre est un événement : la liste la montre une fois
-    // l'événement lu, pas forcément dès le retour de `connect`.
+    // The member's arrival is an event: the list shows it once
+    // the event is read, not necessarily as soon as `connect` returns.
     wait_online(&mut manager, id, user).await;
     let mut link = ManagerLink::new(&mut manager, id, admin.key());
 
@@ -305,8 +305,8 @@ async fn moderation_tools_act_on_users() {
     server.shutdown().await;
 }
 
-/// F85 : une identité non admin est refusée par le serveur, outil par
-/// outil, et le refus dit quelle clé déclarer admin.
+/// F85: a non-admin identity is refused by the server, tool by
+/// tool, and the refusal says which key to declare admin.
 #[tokio::test]
 async fn non_admin_identity_is_refused_and_told_why() {
     let data = tempfile::tempdir().unwrap();

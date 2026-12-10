@@ -1,5 +1,5 @@
-//! Moteur d'outils sur le faux lien : ce qui part au serveur, et le texte
-//! rendu au LLM pour chaque réponse ou refus.
+//! Tool engine on the fake link: what goes to the server, and the text
+//! returned to the LLM for each response or refusal.
 
 use disvoice_protocol::{
     BanDuration, BanSeconds, ChangeAction, ChangeSummary, ConfigChange, ConfigRevision,
@@ -32,7 +32,7 @@ async fn run(link: &mut FakeLink, name: &str, arguments: Value) -> ToolReply {
     call_tool(link, name, arguments).await
 }
 
-/// F87 : le TOML du serveur est rendu tel quel, avec sa révision.
+/// F87: the server's TOML is returned as is, with its revision.
 #[tokio::test]
 async fn read_config_renders_toml_and_revision() {
     let mut link = FakeLink::new();
@@ -47,8 +47,8 @@ async fn read_config_renders_toml_and_revision() {
     assert_eq!(link.sent, [Sent::GetConfig]);
 }
 
-/// F88 : le plan du serveur est dit en clair ; une suppression annonce
-/// qu'il faudra `allow_deletions`.
+/// F88: the server's plan is stated in plain words; a deletion announces
+/// that `allow_deletions` will be needed.
 #[tokio::test]
 async fn plan_is_told_in_clear_words() {
     let mut link = FakeLink::new();
@@ -74,8 +74,8 @@ async fn plan_is_told_in_clear_words() {
     assert!(reply.text().starts_with("Aucun changement"));
 }
 
-/// F89 : sans `allow_deletions`, les suppressions sont refusées ; le refus
-/// du serveur est relayé avec la marche à suivre.
+/// F89: without `allow_deletions`, deletions are refused; the server's
+/// refusal is relayed with the steps to follow.
 #[tokio::test]
 async fn deletions_need_explicit_permission() {
     let mut link = FakeLink::new();
@@ -98,7 +98,7 @@ async fn deletions_need_explicit_permission() {
     assert_eq!(deletions(&link.sent[1]), DeletionPolicy::Allow);
 }
 
-/// F89 : une révision périmée est refusée ; il faut relire.
+/// F89: a stale revision is refused; it must be read again.
 #[tokio::test]
 async fn stale_revision_asks_to_read_again() {
     let mut link = FakeLink::new();
@@ -112,8 +112,8 @@ async fn stale_revision_asks_to_read_again() {
     assert!(reply.text().contains("Relire avec read_config"));
 }
 
-/// F85 : une identité non admin est refusée par le serveur, et le refus
-/// dit quelle clé déclarer admin.
+/// F85: a non-admin identity is refused by the server, and the refusal
+/// says which key to declare admin.
 #[tokio::test]
 async fn non_admin_refusal_names_the_key_to_declare() {
     let mut link = FakeLink::new();
@@ -124,7 +124,7 @@ async fn non_admin_refusal_names_the_key_to_declare() {
     assert!(reply.text().contains(&format!("admins = [\"{}\"]", key())));
 }
 
-/// F90 : les connectés, avec leur identifiant et cette session marquée.
+/// F90: connected users, with their identifier and this session marked.
 #[tokio::test]
 async fn users_are_listed() {
     let mut link = FakeLink::new();
@@ -135,7 +135,7 @@ async fn users_are_listed() {
     assert!(text.contains("- user_id 2 : mcp (admin, cette session)"));
 }
 
-/// F90 : expulser, bannir et débannir envoient la bonne requête.
+/// F90: kick, ban and unban send the right request.
 #[tokio::test]
 async fn moderation_requests_are_sent() {
     let mut link = FakeLink::new();
@@ -167,7 +167,7 @@ async fn moderation_requests_are_sent() {
     );
 }
 
-/// Un refus `not_found` dit ce qui manque selon l'outil.
+/// A `not_found` refusal says what is missing depending on the tool.
 #[tokio::test]
 async fn not_found_depends_on_the_tool() {
     let mut link = FakeLink::new();
@@ -178,7 +178,7 @@ async fn not_found_depends_on_the_tool() {
     assert!(unban.text().contains("pas bannie"));
 }
 
-/// Un appel invalide n'atteint pas le serveur.
+/// An invalid call does not reach the server.
 #[tokio::test]
 async fn invalid_calls_send_nothing() {
     let mut link = FakeLink::new();
@@ -190,7 +190,7 @@ async fn invalid_calls_send_nothing() {
     assert!(link.sent.is_empty());
 }
 
-/// Sans connexion, la raison est expliquée.
+/// Without a connection, the reason is explained.
 #[tokio::test]
 async fn lost_connection_is_explained() {
     let mut link = FakeLink::new();
@@ -203,9 +203,9 @@ async fn lost_connection_is_explained() {
     assert!(reply.text().contains("a pu être faite ou non"));
 }
 
-/// F189 : les outils d'administration (MCP, bot) parlent français, même
-/// quand l'interface du client est en anglais : ils ne passent pas par les
-/// catalogues de l'interface.
+/// F189: the administration tools (MCP, bot) speak French, even
+/// when the client interface is in English: they do not go through the
+/// interface catalogues.
 #[cfg(feature = "share")]
 #[tokio::test]
 async fn tools_stay_in_french_when_the_client_is_in_english() {

@@ -1,8 +1,8 @@
-//! Touche de push-to-talk (F100, F103) et raccourcis du micro et du casque
-//! (F143 à F145) : saisie « appuyez sur une touche », « Effacer », refus
-//! d'un raccourci déjà pris par une autre ligne, ce que l'écoute du
-//! système doit suivre, et l'appui sur un raccourci, qui fait l'action du
-//! bouton, même sous une fenêtre modale.
+//! Push-to-talk key (F100, F103) and microphone and headset shortcuts
+//! (F143 to F145): "press a key" input, "Clear", refusal
+//! of a shortcut already taken by another row, what the system
+//! listening must follow, and the press of a shortcut, which does the button's
+//! action, even under a modal window.
 
 use super::super::command::Command;
 use super::super::intent::{Intent, KeyPress, ModifierKey, Modifiers};
@@ -17,19 +17,19 @@ use crate::input::{
     taken_by, taken_text,
 };
 
-/// Ce que l'écoute du système doit suivre, et la saisie dont cela vient :
-/// une nouvelle saisie retente une écoute refusée.
+/// What the system listening must follow, and the input it comes from:
+/// a new input retries a refused listening.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct WatchRequest {
     pub(crate) list: WatchList,
     pub(crate) attempt: u64,
 }
 
-/// Touche qui annule la saisie.
+/// Key that cancels the input.
 const CANCEL_KEY: &str = "escape";
 
 impl AppModel {
-    /// Attend la touche de push-to-talk (F100).
+    /// Waits for the push-to-talk key (F100).
     pub(super) fn start_key_capture(&mut self) -> Vec<Command> {
         if let Some(panel) = self.shortcuts_panel_mut() {
             panel.capture = KeyCapture::PushToTalk(Chord::Free);
@@ -38,8 +38,8 @@ impl AppModel {
         Vec::new()
     }
 
-    /// « Modifier » sur une ligne (F142) : attend sa touche, avec ses
-    /// modificateurs pour le micro et le casque (F143).
+    /// "Edit" on a row (F142): waits for its key, with its
+    /// modifiers for the microphone and headset (F143).
     pub(super) fn edit_shortcut(&mut self, line: ShortcutLine) -> Vec<Command> {
         let action = match line {
             ShortcutLine::PushToTalk => return self.start_key_capture(),
@@ -52,8 +52,8 @@ impl AppModel {
         Vec::new()
     }
 
-    /// « Effacer » sur une ligne (F142) : plus de touche ni de raccourci,
-    /// et plus rien à suivre pour elle.
+    /// "Clear" on a row (F142): no key or shortcut any more,
+    /// and nothing more to follow for it.
     pub(super) fn clear_shortcut(&mut self, line: ShortcutLine) -> Vec<Command> {
         if let Some(panel) = self.shortcuts_panel_mut()
             && panel.capture.line() == Some(line)
@@ -65,7 +65,7 @@ impl AppModel {
             ShortcutLine::PushToTalk => self.prefs.push_to_talk = None,
             ShortcutLine::Toggle(action) => self.prefs.shortcuts.set(action, None),
         }
-        // Plus aucun raccourci : plus rien à refuser.
+        // No shortcut any more: nothing more to refuse.
         if ShortcutAction::ALL
             .into_iter()
             .all(|action| self.prefs.shortcuts.get(action).is_none())
@@ -75,8 +75,8 @@ impl AppModel {
         vec![self.save_audio()]
     }
 
-    /// Touche du clavier pendant la saisie : Échap annule ; sinon, touche
-    /// de push-to-talk ou raccourci de la ligne en cours.
+    /// Keyboard key during input: Esc cancels; otherwise, push-to-talk key
+    /// or shortcut of the current row.
     pub(super) fn capture_key(&mut self, press: &KeyPress) -> Vec<Command> {
         let Some(panel) = self.shortcuts_panel_mut() else {
             return Vec::new();
@@ -91,20 +91,20 @@ impl AppModel {
             KeyCapture::PushToTalk(_) => self.capture_push_to_talk_key(press),
             KeyCapture::Shortcut(action) => match KeyName::new(&press.key) {
                 Ok(name) => self.capture_shortcut(action, InputBinding::Key(name), press.modifiers),
-                // Touche sans nom utilisable : la saisie continue.
+                // Key without a usable name: the input continues.
                 Err(_) => Vec::new(),
             },
         }
     }
 
-    /// Touche du push-to-talk : une touche appuyée avec un modificateur est
-    /// une combinaison, refusée (F100).
+    /// Push-to-talk key: a key pressed with a modifier is
+    /// a combination, refused (F100).
     fn capture_push_to_talk_key(&mut self, press: &KeyPress) -> Vec<Command> {
         let Some(panel) = self.shortcuts_panel_mut() else {
             return Vec::new();
         };
-        // Une touche sans modificateur prouve qu'aucun n'est tenu : l'état
-        // des modificateurs vu jusqu'ici ne compte plus.
+        // A key without a modifier proves that none is held: the modifier
+        // state seen so far no longer counts.
         let refused = match (press.modifiers.is_empty(), KeyName::new(&press.key)) {
             (true, Ok(name)) => return self.capture_binding(InputBinding::Key(name)),
             (false, _) => {
@@ -117,9 +117,9 @@ impl AppModel {
         Vec::new()
     }
 
-    /// Bouton de souris pendant la saisie : touche de push-to-talk
-    /// (modificateurs ignorés, F100), ou raccourci avec les modificateurs
-    /// tenus lors du clic, même appuyés avant « Modifier » (F143).
+    /// Mouse button during input: push-to-talk key
+    /// (modifiers ignored, F100), or shortcut with the modifiers
+    /// held at the click, even pressed before "Edit" (F143).
     pub(super) fn capture_mouse(
         &mut self,
         button: crate::input::MouseButton,
@@ -134,10 +134,10 @@ impl AppModel {
         }
     }
 
-    /// Modificateurs tenus pendant la saisie. Push-to-talk : un
-    /// modificateur relâché seul devient la touche, une combinaison
-    /// relâchée est refusée (F100). Raccourci : seuls, ils ne font pas un
-    /// raccourci (F143) ; la touche ou le clic les apporte.
+    /// Modifiers held during input. Push-to-talk: a
+    /// modifier released alone becomes the key, a released
+    /// combination is refused (F100). Shortcut: alone, they do not make a
+    /// shortcut (F143); the key or the click brings them.
     pub(super) fn modifiers_changed(&mut self, held: &[ModifierKey]) -> Vec<Command> {
         let Some(panel) = self.shortcuts_panel_mut() else {
             return Vec::new();
@@ -156,14 +156,14 @@ impl AppModel {
             }
             ChordStep::Chosen(key) => match KeyName::new(key.key_name()) {
                 Ok(name) => return self.capture_binding(InputBinding::Key(name)),
-                Err(error) => tracing::warn!("nom de modificateur refusé : {error}"),
+                Err(error) => tracing::warn!("modifier name refused: {error}"),
             },
         }
         Vec::new()
     }
 
-    /// Touche ou bouton choisi pour le push-to-talk (F100) ; refusé s'il
-    /// est déjà le raccourci d'une autre ligne (F145).
+    /// Key or button chosen for push-to-talk (F100); refused if it
+    /// is already the shortcut of another row (F145).
     pub(super) fn capture_binding(&mut self, binding: InputBinding) -> Vec<Command> {
         let taken = taken_by(
             ShortcutLine::PushToTalk,
@@ -185,15 +185,15 @@ impl AppModel {
             Some(_) | None => return Vec::new(),
         }
         self.prefs.push_to_talk = Some(binding);
-        // Nouvelle saisie : l'écoute est retentée, même pour une touche
-        // refusée ; l'erreur ne s'efface que sur une écoute réussie.
+        // New input: listening is retried, even for a refused
+        // key; the error only clears on a successful listening.
         self.input_attempt += 1;
         vec![self.save_audio()]
     }
 
-    /// Raccourci saisi pour le micro ou le casque (F143) ; un modificateur
-    /// seul ou quatre modificateurs ne terminent pas la saisie, un
-    /// raccourci déjà pris par une autre ligne est refusé (F145).
+    /// Shortcut entered for the microphone or the headset (F143); a modifier
+    /// alone or four modifiers do not end the input, a
+    /// shortcut already taken by another row is refused (F145).
     fn capture_shortcut(
         &mut self,
         action: ShortcutAction,
@@ -225,8 +225,8 @@ impl AppModel {
         vec![self.save_audio()]
     }
 
-    /// Ce que l'écoute doit suivre : la touche de push-to-talk en
-    /// push-to-talk, une fois choisie, et les raccourcis non effacés.
+    /// What the listening must follow: the push-to-talk key in
+    /// push-to-talk, once chosen, and the shortcuts not cleared.
     pub(crate) fn watch_request(&self) -> Option<WatchRequest> {
         let push_to_talk = match self.prefs.audio.activation {
             Activation::PushToTalk => self.prefs.push_to_talk.clone(),
@@ -243,9 +243,9 @@ impl AppModel {
         })
     }
 
-    /// Résultat d'une écoute de `list` (F103) : le push-to-talk est
-    /// expliqué comme avant ; un refus des raccourcis est gardé pour
-    /// l'onglet « Raccourcis ».
+    /// Result of a listen to `list` (F103): push-to-talk is
+    /// explained as before; a refusal of the shortcuts is kept for
+    /// the "Shortcuts" tab.
     pub(crate) fn inputs_watched(&mut self, list: &WatchList, refusals: &Refusals) {
         let refused = |line| {
             refusals
@@ -269,8 +269,8 @@ impl AppModel {
         }
     }
 
-    /// Résultat de l'écoute de la touche (F103) : sans elle, le
-    /// push-to-talk est indisponible, l'activation vocale reste possible.
+    /// Result of the key listening (F103): without it, push-to-talk
+    /// is unavailable, voice activation remains possible.
     pub(crate) fn input_watched(&mut self, result: Result<(), InputError>) {
         match result {
             Ok(()) => self.input_error = None,
@@ -283,12 +283,12 @@ impl AppModel {
         }
     }
 
-    /// Appui sur un raccourci global (F145) : l'action du bouton, avec ses
-    /// règles (micro coupé par un admin…). Choix assumé : contrairement au
-    /// bouton, refusé sous une fenêtre modale, le raccourci ne passe pas
-    /// par `accepts` et agit quelle que soit la fenêtre ouverte, car il
-    /// sert depuis une autre application (un jeu). Pendant une saisie, la
-    /// touche appuyée est la saisie, pas l'action.
+    /// Press of a global shortcut (F145): the button's action, with its
+    /// rules (microphone cut by an admin...). Deliberate choice: unlike the
+    /// button, refused under a modal window, the shortcut does not go through
+    /// `accepts` and acts whatever window is open, because it
+    /// is used from another application (a game). During an input, the
+    /// key pressed is the input, not the action.
     pub(crate) fn shortcut_pressed(
         &mut self,
         action: ShortcutAction,
@@ -304,7 +304,7 @@ impl AppModel {
         self.dispatch(intent, states)
     }
 
-    /// Ligne en cours de saisie, s'il y en a une.
+    /// Row being entered, if there is one.
     pub(crate) fn capture_line(&self) -> Option<ShortcutLine> {
         match &self.panel {
             Some(Panel::Settings(settings)) => settings.capture_line(),

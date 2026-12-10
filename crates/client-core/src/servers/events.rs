@@ -1,5 +1,5 @@
-//! Ce que le gestionnaire de serveurs expose : identifiants, événements
-//! étiquetés par serveur et canaux des trames vocales.
+//! What the server manager exposes: identifiers, events
+//! tagged by server and voice frame channels.
 
 use std::fmt;
 use std::future::Future;
@@ -12,7 +12,7 @@ use tokio::sync::{broadcast, mpsc, oneshot};
 use super::policy::ConnectionStatus;
 use crate::voice::{IncomingFrame, OutgoingFrame};
 
-/// Identifiant d'un serveur ajouté au gestionnaire, propre à ce lancement.
+/// Identifier of a server added to the manager, specific to this launch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ServerId(pub(crate) u32);
 
@@ -22,77 +22,77 @@ impl fmt::Display for ServerId {
     }
 }
 
-/// Événement d'un serveur.
+/// Event of a server.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ServerEvent {
-    /// Serveur concerné.
+    /// Server concerned.
     pub server: ServerId,
-    /// Ce qui s'est passé.
+    /// What happened.
     pub kind: ServerEventKind,
 }
 
-/// Nature d'un événement de serveur.
+/// Kind of a server event.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ServerEventKind {
-    /// La connexion change d'état (F08).
+    /// The connection changes state (F08).
     Status(ConnectionStatus),
-    /// Connexion (ou reconnexion) établie : l'état du serveur vient d'être
-    /// reconstruit depuis `welcome` (voir `ServerManager::state`).
+    /// Connection (or reconnection) established: the server state has just been
+    /// rebuilt from `welcome` (see `ServerManager::state`).
     Synchronized,
-    /// Message du serveur, déjà appliqué à son état (chat, présence…).
+    /// Server message, already applied to its state (chat, presence...).
     Message(ServerMessage),
-    /// Le transport vocal de ce serveur change d'état.
+    /// The voice transport of this server changes state.
     Voice(VoiceStatus),
 }
 
-/// État du vocal sur un serveur.
+/// Voice state on a server.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VoiceStatus {
-    /// Canal demandé, session WebRTC en cours d'ouverture.
+    /// Channel requested, WebRTC session being opened.
     Joining(ChannelId),
-    /// Session WebRTC établie : l'audio passe.
+    /// WebRTC session established: audio flows.
     Connected(ChannelId),
-    /// Session perdue (connexion, ICE ou fermeture par le serveur) : le
-    /// canal sera rejoint de nouveau dès que possible.
+    /// Session lost (connection, ICE or closure by the server): the
+    /// channel will be rejoined as soon as possible.
     Interrupted(ChannelId),
-    /// La session échoue à répétition alors que la connexion au serveur
-    /// vit : l'audio est sans doute injoignable (adresse audio annoncée par
-    /// le serveur). Les essais continuent en arrière-plan.
+    /// The session fails repeatedly while the connection to the server
+    /// is alive: audio is probably unreachable (audio address announced by
+    /// the server). Attempts continue in the background.
     Unreachable(ChannelId),
-    /// Plus dans aucun canal vocal sur ce serveur.
+    /// No longer in any voice channel on this server.
     Left,
-    /// Le serveur refuse le canal (supprimé, devenu texte…) : abandon.
+    /// The server refuses the channel (deleted, became text...): given up.
     Refused(ChannelId, ErrorCode),
 }
 
-/// Échec d'une requête passée par le gestionnaire.
+/// Failure of a request made through the manager.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum RequestError {
-    /// Serveur inconnu du gestionnaire.
-    #[error("serveur inconnu")]
+    /// Server unknown to the manager.
+    #[error("unknown server")]
     UnknownServer,
-    /// Pas connecté à ce serveur pour l'instant (reconnexion en cours).
-    #[error("pas connecté")]
+    /// Not connected to this server for now (reconnection in progress).
+    #[error("not connected")]
     NotConnected,
-    /// La connexion n'est pas arrêtée : rien à relancer, ou plus pour la
-    /// raison qui motivait la demande.
-    #[error("connexion encore active")]
+    /// The connection is not stopped: nothing to restart, or no longer for the
+    /// reason that motivated the request.
+    #[error("connection still active")]
     StillRunning,
-    /// La connexion a été coupée avant la réponse.
-    #[error("connexion coupée avant la réponse")]
+    /// The connection was cut before the response.
+    #[error("connection cut before the response")]
     Interrupted,
-    /// Message réservé au gestionnaire (authentification, vocal) : passer
-    /// par ses méthodes dédiées.
-    #[error("message géré par le gestionnaire")]
+    /// Message reserved for the manager (authentication, voice): go
+    /// through its dedicated methods.
+    #[error("message handled by the manager")]
     Reserved,
-    /// Le serveur a refusé la requête.
-    #[error("refusé par le serveur : {0:?}")]
+    /// The server refused the request.
+    #[error("refused by the server: {0:?}")]
     Rejected(ErrorCode),
 }
 
-/// Réponse attendue à une requête envoyée par
-/// [`ServerManager::submit`](super::ServerManager::submit) : se résout à
-/// l'`ack` ou au refus du serveur, sans retenir le gestionnaire.
+/// Expected response to a request sent through
+/// [`ServerManager::submit`](super::ServerManager::submit): resolves at
+/// the `ack` or the server's refusal, without holding the manager.
 #[derive(Debug)]
 pub struct PendingRequest(pub(crate) oneshot::Receiver<Result<(), RequestError>>);
 
@@ -106,18 +106,18 @@ impl Future for PendingRequest {
     }
 }
 
-/// Trame reçue sur le canal vocal actif, avec son serveur.
+/// Frame received on the active voice channel, with its server.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServerFrame {
-    /// Serveur d'où vient la trame.
+    /// Server the frame comes from.
     pub server: ServerId,
-    /// Trame d'un autre participant, identifié par son `UserId`.
+    /// Frame from another participant, identified by their `UserId`.
     pub frame: IncomingFrame,
 }
 
-/// Envoi des trames Opus encodées vers le canal vocal actif, quel que soit
-/// son serveur. Clonable, ne bloque jamais : sans canal actif, la trame
-/// est perdue, comme le serait de l'audio en direct.
+/// Sending of encoded Opus frames to the active voice channel, whatever
+/// its server. Cloneable, never blocks: without an active channel, the frame
+/// is lost, as live audio would be.
 #[derive(Debug, Clone)]
 pub struct VoiceSender {
     frames: broadcast::Sender<OutgoingFrame>,
@@ -128,18 +128,18 @@ impl VoiceSender {
         Self { frames }
     }
 
-    /// Envoie une trame au canal vocal actif.
+    /// Sends a frame to the active voice channel.
     pub fn send(&self, frame: OutgoingFrame) {
-        // Aucun serveur à l'écoute : rien à faire.
+        // No server listening: nothing to do.
         let _ = self.frames.send(frame);
     }
 }
 
-/// Canaux des trames vocales, à brancher sur la chaîne audio.
+/// Voice frame channels, to plug into the audio chain.
 #[derive(Debug)]
 pub struct VoiceIo {
-    /// Trames à émettre.
+    /// Frames to send.
     pub outgoing: VoiceSender,
-    /// Trames reçues des autres participants du canal actif.
+    /// Frames received from the other participants of the active channel.
     pub incoming: mpsc::Receiver<ServerFrame>,
 }

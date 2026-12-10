@@ -1,5 +1,5 @@
-//! Partage d'écran à l'écran : projection de l'état du partage (modèle)
-//! et des partages annoncés par le serveur (état du serveur).
+//! Screen share on screen: projection of the share state (model)
+//! and of the shares announced by the server (server state).
 
 use disvoice_protocol::{ChannelId, Role, ShareAudio};
 
@@ -19,7 +19,7 @@ use crate::media::{ShareSupport, SourceOption, SourceTitle};
 use crate::servers::ServerId;
 use crate::state::ServerState;
 
-/// Partage d'écran, hors de la liste des canaux.
+/// Screen share, outside the channel list.
 pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> ShareView {
     let share = &model.share;
     let in_voice = model.voice_place(states).is_some();
@@ -56,8 +56,8 @@ fn button(model: &AppModel) -> ShareButtonView {
     }
 }
 
-/// Indicateur permanent du partage émis (F117), son absent (F122), image
-/// trop lourde pour le plafond (F125).
+/// Permanent indicator of the outgoing share (F117), missing sound (F122), image
+/// too heavy for the ceiling (F125).
 fn sending(model: &AppModel, states: &dyn ServerStates) -> Option<SendingView> {
     let (source, audio, live, too_large) = match model.share.outgoing {
         Outgoing::Announcing { source, audio } => (source, audio, false, false),
@@ -186,13 +186,13 @@ fn viewer(model: &AppModel, states: &dyn ServerStates) -> Option<ViewerView> {
     })
 }
 
-/// Salon vocal du partage regardé, et ce que sa vue d'appel en montre.
+/// Voice room of the watched share, and what its call view shows of it.
 pub(super) type InCall = ((ServerId, ChannelId), CallShareView);
 
-/// Partage regardé à placer dans la vue d'appel de son salon (F185), et
-/// ce salon ; rien s'il n'y en a pas (rien de regardé, ou regardé dans sa
-/// fenêtre à part). `covered` : la racine peint quelque chose par-dessus
-/// la fenêtre principale ([`super::covers`]).
+/// Watched share to place in the call view of its room (F185), and
+/// that room; nothing if there is none (nothing watched, or watched in its
+/// own window). `covered`: the root paints something over
+/// the main window ([`super::covers`]).
 pub(super) fn in_call(
     model: &AppModel,
     viewer: Option<&ViewerView>,
@@ -209,9 +209,9 @@ pub(super) fn in_call(
     Some((place, CallShareView { stage, viewer }))
 }
 
-/// « Vous regardez le partage de {pseudo} », pour la barre d'appel hors
-/// de la vue d'appel (F185), quand le partage n'est montré nulle part
-/// ailleurs (sa fenêtre à part a son rappel, le plein écran se voit).
+/// "You are watching {nickname}'s share", for the call bar outside
+/// the call view (F185), when the share is shown nowhere
+/// else (its own window has its reminder, fullscreen is visible).
 pub(super) fn watching(model: &AppModel, states: &dyn ServerStates) -> Option<String> {
     if model.share.viewer != ViewerPlace::Call {
         return None;
@@ -222,8 +222,8 @@ pub(super) fn watching(model: &AppModel, states: &dyn ServerStates) -> Option<St
     Some(ShareText::Watching(nickname(state, sharer)).text(model.lang()))
 }
 
-/// Partages en cours dans un canal vocal (F120), avec « Regarder » dans
-/// son propre vocal et « Arrêter » pour un admin (F124).
+/// Shares in progress in a voice channel (F120), with "Watch" in
+/// its own voice and "Stop" for an admin (F124).
 pub(super) fn items(
     model: &AppModel,
     server: ServerId,
@@ -236,8 +236,8 @@ pub(super) fn items(
         .place
         .is_none_or(|place| place == (server, channel));
     let watched = here.then_some(model.share.watching.sharer()).flatten();
-    // « Regarder » seulement une fois la liaison vocale établie : avant,
-    // le modèle refuserait la demande.
+    // "Watch" only once the voice link is established: before,
+    // the model would refuse the request.
     let linked = in_voice && model.voice_linked(server, channel);
     state
         .shares()

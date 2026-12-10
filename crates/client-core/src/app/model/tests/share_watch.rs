@@ -1,6 +1,6 @@
-//! Partage regardé, sans réseau : un seul à la fois, bascule, refus puis
-//! nouvelle demande, session perdue puis reprise, arrêt par un admin,
-//! plein écran, volume du partage enregistré.
+//! Watched share, without a network: one at a time, switch, refusal then
+//! new request, session lost then resumed, stop by an admin,
+//! fullscreen, saved share volume.
 
 use disvoice_protocol::{
     ClientMessage, ErrorCode, Role, ServerMessage, ShareAudio, ShareStopReason,
@@ -14,13 +14,13 @@ use crate::app::model::ShareEvent;
 use crate::app::model::share::MAX_RETRIES;
 use crate::servers::{RequestError, ServerEventKind, VoiceStatus};
 
-/// Troisième participant, qui partage aussi.
+/// Third participant, who also shares.
 pub(super) const CAROLE: u64 = 3;
 
-/// Quatrième participant.
+/// Fourth participant.
 const DAVE: u64 = 4;
 
-/// Dans le salon, Bob et Carole partagent.
+/// In the room, Bob and Carole share.
 pub(super) fn two_shares() -> Harness {
     let mut harness = in_voice(Role::Member);
     harness.message(A, started(BOB, ShareAudio::WithAudio));
@@ -39,7 +39,7 @@ pub(super) fn watch_answer(
         .request_answered(A, purpose, result, &harness.states)
 }
 
-/// Demande et acceptation du partage de `sharer`.
+/// Request and acceptance of `sharer`'s share.
 pub(super) fn watch(harness: &mut Harness, sharer: u64) {
     let commands = harness.intent(Intent::Share(ShareIntent::Watch(user(sharer))));
     let request = ShareCommand::RequestWatch {
@@ -55,17 +55,17 @@ pub(super) fn watch(harness: &mut Harness, sharer: u64) {
     assert_eq!(share_commands(&commands), [view]);
 }
 
-/// F120 : un seul partage regardé ; regarder un autre le remplace.
+/// F120: only one share watched; watching another replaces it.
 #[test]
 fn one_share_is_watched_at_a_time() {
     let mut harness = two_shares();
     watch(&mut harness, BOB);
-    let viewer = harness.view().share.viewer.expect("partage regardé");
+    let viewer = harness.view().share.viewer.expect("watched share");
     assert_eq!(
         (viewer.title.as_str(), viewer.status),
         ("Écran de bob", None)
     );
-    // Le même : rien à refaire.
+    // The same: nothing to redo.
     assert!(
         harness
             .intent(Intent::Share(ShareIntent::Watch(user(BOB))))
@@ -74,7 +74,7 @@ fn one_share_is_watched_at_a_time() {
 
     watch(&mut harness, CAROLE);
     let view = harness.view();
-    let viewer = view.share.viewer.expect("partage regardé");
+    let viewer = view.share.viewer.expect("watched share");
     assert_eq!(viewer.sharer, user(CAROLE));
     assert_eq!(viewer.status.as_deref(), Some("Sans son"));
     let salon = harness
@@ -95,8 +95,8 @@ fn one_share_is_watched_at_a_time() {
     );
 }
 
-/// Refus de regarder : l'ancien partage reprend, puis une nouvelle
-/// demande passe.
+/// Refusal to watch: the old share resumes, then a new
+/// request goes through.
 #[test]
 fn a_refused_watch_resumes_the_previous_share_then_a_new_one_works() {
     let mut harness = two_shares();
@@ -118,12 +118,12 @@ fn a_refused_watch_resumes_the_previous_share_then_a_new_one_works() {
 
     watch(&mut harness, CAROLE);
     assert_eq!(
-        harness.view().share.viewer.expect("regardé").sharer,
+        harness.view().share.viewer.expect("watched").sharer,
         user(CAROLE)
     );
 }
 
-/// Refus sans partage précédent : plus rien de regardé.
+/// Refusal without a previous share: nothing watched any more.
 #[test]
 fn a_refused_first_watch_shows_nothing() {
     let mut harness = two_shares();
@@ -139,8 +139,8 @@ fn a_refused_first_watch_shows_nothing() {
     );
 }
 
-/// Session `screen` perdue : le partage regardé est redemandé, au plus
-/// trois fois d'affilée ; une session établie remet le compte à zéro.
+/// `screen` session lost: the watched share is requested again, at most
+/// three times in a row; an established session resets the count.
 #[test]
 fn a_lost_session_is_resumed_a_few_times() {
     let mut harness = two_shares();
@@ -180,8 +180,8 @@ fn a_lost_session_is_resumed_a_few_times() {
     );
 }
 
-/// F124 : arrêté par un admin, le spectateur le voit ; plein écran
-/// quitté avec lui.
+/// F124: stopped by an admin, the viewer sees it; fullscreen
+/// left with it.
 #[test]
 fn an_admin_stop_is_seen_by_the_viewer() {
     let mut harness = two_shares();
@@ -192,7 +192,7 @@ fn an_admin_stop_is_seen_by_the_viewer() {
             .view()
             .share
             .viewer
-            .expect("regardé")
+            .expect("watched")
             .place
             .fullscreen()
     );
@@ -205,7 +205,7 @@ fn an_admin_stop_is_seen_by_the_viewer() {
     assert_eq!(share_commands(&commands), [ShareCommand::Unwatch]);
     let view = harness.view();
     assert!(view.share.viewer.is_none() && !harness.model.share.viewer.fullscreen());
-    // Témoin : rien d'affiché, seulement le son (F136).
+    // Witness: nothing displayed, only the sound (F136).
     assert_eq!(view.notice, None);
     assert!(commands.iter().any(|command| matches!(
         command,
@@ -213,7 +213,7 @@ fn an_admin_stop_is_seen_by_the_viewer() {
     )));
 }
 
-/// F124 : un admin voit « Arrêter » sur le partage d'un autre.
+/// F124: an admin sees "Stop" on another's share.
 #[test]
 fn an_admin_can_stop_another_share() {
     let mut harness = in_voice(Role::Admin);
@@ -237,8 +237,8 @@ fn an_admin_can_stop_another_share() {
     );
 }
 
-/// F123 : le volume du partage se règle depuis le partage regardé et
-/// s'enregistre avec les réglages audio.
+/// F123: the share's volume is set from the watched share and
+/// saved with the audio settings.
 #[test]
 fn the_share_volume_is_saved() {
     let mut harness = two_shares();
@@ -248,13 +248,13 @@ fn the_share_volume_is_saved() {
         panic!("enregistrement attendu : {commands:?}");
     };
     assert_eq!(prefs.audio.share_volume.percent(), 50);
-    let volume = harness.view().share.viewer.expect("regardé").volume;
+    let volume = harness.view().share.viewer.expect("watched").volume;
     assert_eq!((volume.value.as_str(), volume.permille), ("50 %", 250));
 }
 
-/// Bascule rapide : Bob regarde Carole, demande un autre partage puis un
-/// troisième aussitôt arrêté. Le serveur accepte le premier, refuse le
-/// second : c'est le premier, que le serveur envoie, qui s'affiche.
+/// Quick switch: Bob watches Carole, requests another share then a
+/// third immediately stopped. The server accepts the first, refuses the
+/// second: it is the first, which the server sends, that is displayed.
 #[test]
 fn a_quick_switch_refused_resumes_what_the_server_sends() {
     let mut harness = two_shares();
@@ -272,7 +272,7 @@ fn a_quick_switch_refused_resumes_what_the_server_sends() {
     assert_eq!(share_commands(&commands), [shown]);
 }
 
-/// « Regarder » n'est proposé qu'une fois la liaison vocale établie.
+/// "Watch" is only offered once the voice link is established.
 #[test]
 fn watching_needs_an_established_voice_link() {
     let mut harness = two_shares();

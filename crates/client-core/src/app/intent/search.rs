@@ -1,34 +1,34 @@
-//! Actions sur la recherche (F220, F222). Entrée dans la barre la lance
-//! (`Intent::Submit(Field::Search)`) ; le clic sur un résultat est un saut
-//! ordinaire (`Intent::JumpToMessage`, F214).
+//! Actions on the search (F220, F222). Enter in the bar launches it
+//! (`Intent::Submit(Field::Search)`); a click on a result is an ordinary jump
+//! (`Intent::JumpToMessage`, F214).
 
-/// Portée choisie dans la barre de recherche (F220).
+/// Scope chosen in the search bar (F220).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum SearchScopeChoice {
-    /// « Ce canal » (par défaut) : le canal affiché au lancement.
+    /// "This channel" (default): the channel displayed at launch.
     #[default]
     Channel,
-    /// « Tout le serveur » : le serveur ouvert, pas les autres.
+    /// "The whole server": the open server, not the others.
     Server,
 }
 
 impl SearchScopeChoice {
-    /// Les deux choix, dans l'ordre de la barre.
+    /// The two choices, in bar order.
     pub const ALL: [Self; 2] = [Self::Channel, Self::Server];
 }
 
-/// Action de l'utilisateur sur la recherche.
+/// User action on the search.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SearchIntent {
-    /// Choix de la portée, pour la recherche suivante.
+    /// Choice of the scope, for the next search.
     Scope(SearchScopeChoice),
-    /// Entrée dans la barre : lance la recherche saisie.
+    /// Enter in the bar: launches the typed search.
     Launch,
-    /// « Voir plus de résultats ».
+    /// "See more results".
     More,
-    /// « Réessayer » après un échec.
+    /// "Retry" after a failure.
     Retry,
-    /// Ferme la recherche (bouton ou Échap dans la barre) : la colonne
-    /// revient aux membres.
+    /// Closes the search (button or Escape in the bar): the column
+    /// returns to the members.
     Close,
 }

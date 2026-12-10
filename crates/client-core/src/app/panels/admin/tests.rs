@@ -1,4 +1,4 @@
-//! Tests du menu d'administration.
+//! Tests of the admin menu.
 
 use disvoice_protocol::CategoryName;
 
@@ -8,7 +8,7 @@ fn kbps(value: u32) -> Bitrate {
     Bitrate::from_kbps(value).unwrap()
 }
 
-/// F26 : 32 à 128 kbit/s, par pas de 16.
+/// F26: 32 to 128 kbit/s, in steps of 16.
 #[test]
 fn bitrate_steps_stay_between_32_and_128() {
     assert_eq!(step_bitrate(kbps(64), Step::Up), Some(kbps(80)));
@@ -20,7 +20,7 @@ fn bitrate_steps_stay_between_32_and_128() {
     assert_eq!(step_bitrate(kbps(40), Step::Down), Some(kbps(32)));
 }
 
-/// F41 : définitif, durée proposée ou saisie.
+/// F41: permanent, proposed or typed duration.
 #[test]
 fn ban_durations() {
     assert_eq!(
@@ -41,7 +41,7 @@ fn ban_durations() {
     assert!(ban_duration(BanChoice::Custom, "5000j").is_err());
 }
 
-/// F57, F73 : le bouton d'un canal propose l'autre réglage.
+/// F57, F73: a channel's button offers the other setting.
 #[test]
 fn channel_settings_toggle() {
     assert_eq!(
@@ -62,7 +62,7 @@ fn channel_settings_toggle() {
         other_audience(ChannelAudience::Admins),
         ChannelAudience::Everyone
     );
-    // F119 : les trois droits de partager, à tour de rôle.
+    // F119: the three share rights, in turn.
     let mut share = SharePolicy::default();
     let mut seen = Vec::new();
     for _ in 0..3 {
@@ -79,8 +79,8 @@ fn channel_settings_toggle() {
     );
 }
 
-/// F68 : le menu est modifié dès qu'une saisie ou un choix est en
-/// cours, et redevient intact quand la saisie est envoyée.
+/// F68: the menu is modified as soon as an input or a choice is in
+/// progress, and becomes untouched again when the input is sent.
 #[test]
 fn admin_panel_changes() {
     let mut revisions = Revisions::default();
@@ -91,7 +91,7 @@ fn admin_panel_changes() {
     assert_eq!(panel.changes(), Changes::Modified);
     panel.server_name.accept();
     assert_eq!(panel.changes(), Changes::Untouched);
-    // Le type du prochain canal reste choisi après une création.
+    // The type of the next channel stays chosen after a creation.
     panel.new_kind = ChannelKindView::Voice;
     assert_eq!(panel.changes(), Changes::Untouched);
     panel.start_ban(UserId::new(2).unwrap(), &mut revisions);

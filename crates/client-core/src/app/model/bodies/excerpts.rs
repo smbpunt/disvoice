@@ -1,9 +1,9 @@
-//! Extraits sur une ligne (F193), tirés par `crates/text` du texte
-//! analysé selon le réglage du canal (F200). Ceux des épinglés de la liste
-//! ouverte (F218) et des messages cités du fil (F212) sont gardés tant que
-//! le texte et le réglage ne changent pas, pour que l'écran n'analyse
-//! rien ; ceux de « On parle de vous » (F170), trois au plus, sont tirés à
-//! l'affichage.
+//! One-line excerpts (F193), drawn by `crates/text` from the text
+//! parsed according to the channel setting (F200). Those of the pinned messages of the open
+//! list (F218) and of the quoted messages of the thread (F212) are kept as long as
+//! the text and the setting do not change, so that the screen parses
+//! nothing; those of "Talking about you" (F170), three at most, are drawn at
+//! display time.
 
 use std::collections::HashMap;
 
@@ -12,13 +12,13 @@ use disvoice_text::Excerpt;
 
 use super::analyse;
 
-/// Extrait d'un texte selon le réglage de son canal, spoilers masqués
+/// Excerpt of a text according to the setting of its channel, spoilers hidden
 /// (F193, F200).
 pub(crate) fn excerpt(body: &str, formatting: ChannelFormatting) -> Excerpt {
     disvoice_text::excerpt(&analyse(body, formatting))
 }
 
-/// Extrait de chaque message, avec le texte dont il vient.
+/// Excerpt of each message, with the text it comes from.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Excerpts {
     formatting: Option<ChannelFormatting>,
@@ -26,9 +26,9 @@ pub(crate) struct Excerpts {
 }
 
 impl Excerpts {
-    /// Met les extraits à jour pour ces messages, par identifiant et texte
-    /// (un message peut revenir plusieurs fois) : seuls les nouveaux ou les
-    /// modifiés sont analysés, tous si le réglage a changé.
+    /// Updates the excerpts for these messages, by identifier and text
+    /// (a message can come back several times): only the new or
+    /// edited ones are parsed, all of them if the setting changed.
     pub(crate) fn sync<'a>(
         &mut self,
         formatting: ChannelFormatting,
@@ -52,7 +52,7 @@ impl Excerpts {
         self.kept = kept;
     }
 
-    /// Extrait d'un message, s'il a été tiré.
+    /// Excerpt of a message, if it was drawn.
     pub(crate) fn get(&self, id: MessageId) -> Option<&Excerpt> {
         self.kept.get(&id).map(|(_, excerpt)| excerpt)
     }

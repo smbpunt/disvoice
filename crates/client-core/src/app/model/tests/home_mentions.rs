@@ -1,6 +1,6 @@
-//! « On parle de vous » (F170) : une entrée par salon, triée, avec le
-//! texte d'une mention reçue depuis le lancement, trois entrées puis
-//! « Voir les {n} autres mentions », un clic ouvre le salon.
+//! "Talking about you" (F170): one entry per room, sorted, with the
+//! text of a mention received since launch, three entries then
+//! "See the other {n} mentions", a click opens the room.
 
 use disvoice_protocol::{MentionSet, MentionedUsers, MessageBody, Role, ServerMessage};
 
@@ -15,9 +15,9 @@ fn places(entries: &[MentionEntryView]) -> Vec<&str> {
     entries.iter().map(|entry| entry.place.as_str()).collect()
 }
 
-/// F170 : mentions personnelles, puis `@tous`, puis ordre de
-/// `servers.json` ; trois entrées puis le reste sur demande ; sans
-/// mention, pas de colonne.
+/// F170: personal mentions, then `@all`, then order of
+/// `servers.json`; three entries then the rest on request; without a
+/// mention, no column.
 #[test]
 fn entries_are_sorted_and_folded() {
     let mut harness = Harness::new();
@@ -54,7 +54,7 @@ fn entries_are_sorted_and_folded() {
     assert_eq!(page.mentions.len(), 4);
     assert_eq!(page.mentions[3].place, "Deux · #salon");
     assert_eq!(page.more_mentions, None);
-    // Revenir à l'accueil replie la colonne.
+    // Going back to the home folds the column.
     harness.intent(Intent::OpenHome);
     assert_eq!(busy(&harness).mentions.len(), 3);
     // Plus de mention : plus de colonne.
@@ -65,8 +65,8 @@ fn entries_are_sorted_and_folded() {
     assert_eq!(page.more_mentions, None);
 }
 
-/// F170 : une mention reçue depuis le lancement montre son auteur, son
-/// heure et son texte ; un clic ouvre le salon.
+/// F170: a mention received since launch shows its author, its
+/// time and its text; a click opens the room.
 #[test]
 fn a_live_mention_shows_its_text_and_opens_its_channel() {
     let mut harness = Harness::new();
@@ -106,7 +106,7 @@ fn a_live_mention_shows_its_text_and_opens_its_channel() {
         .find(|item| item.selected)
         .map(|item| item.id.get());
     assert_eq!(shown, Some(DISCUSSION));
-    // Un salon inconnu ouvre le serveur, sur son canal habituel.
+    // An unknown room opens the server, on its usual channel.
     harness.intent(Intent::OpenHome);
     harness.intent(Intent::OpenHomeChannel(ServerId(1), channel(99)));
     assert_eq!(harness.server_view().id, ServerId(1));

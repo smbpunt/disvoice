@@ -1,4 +1,4 @@
-//! Requêtes du chat (F30–F35).
+//! Chat requests (F30–F35).
 
 use disvoice_protocol::{
     ChannelId, ChatMessage, ClientMessage, HistoryAnchor, HistoryState, MessageBody, MessageId,
@@ -7,19 +7,19 @@ use disvoice_protocol::{
 
 use crate::connection::{Connection, ConnectionError};
 
-/// Page d'historique reçue en réponse à `fetch_history` (F32, F214).
+/// History page received in response to `fetch_history` (F32, F214).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HistoryPage {
-    /// Au plus 50 messages, du plus récent au plus ancien.
+    /// At most 50 messages, from newest to oldest.
     pub messages: Vec<ChatMessage>,
-    /// Reste-t-il des messages plus anciens ?
+    /// Are there older messages left?
     pub older: HistoryState,
-    /// Reste-t-il des messages plus récents ?
+    /// Are there newer messages left?
     pub newer: HistoryState,
 }
 
 impl HistoryPage {
-    /// Identifiant à passer en `before` pour la page suivante, s'il en reste une.
+    /// Identifier to pass as `before` for the next page, if there is one.
     pub fn next_before(&self) -> Option<MessageId> {
         match self.older {
             HistoryState::More => self.messages.last().map(|message| message.id),
@@ -29,7 +29,7 @@ impl HistoryPage {
 }
 
 impl Connection {
-    /// Envoie un message (F30). Il revient à tous, auteur compris, par
+    /// Sends a message (F30). It comes back to everyone, author included, as
     /// `message_created`.
     pub async fn send_message(
         &mut self,
@@ -44,7 +44,7 @@ impl Connection {
         .await
     }
 
-    /// Modifie un de ses messages (F33).
+    /// Edits one of one's own messages (F33).
     pub async fn edit_message(
         &mut self,
         message_id: MessageId,
@@ -54,14 +54,14 @@ impl Connection {
             .await
     }
 
-    /// Supprime un message : le sien, ou n'importe lequel pour un admin (F33, F34).
+    /// Deletes a message: one's own, or any for an admin (F33, F34).
     pub async fn delete_message(&mut self, message_id: MessageId) -> Result<(), ConnectionError> {
         self.request(ClientMessage::DeleteMessage { message_id })
             .await
     }
 
-    /// Charge une page de 50 messages antérieurs à `before` (les plus récents
-    /// si `None`), en remontant (F32).
+    /// Loads a page of 50 messages older than `before` (the newest
+    /// if `None`), going backwards (F32).
     pub async fn fetch_history(
         &mut self,
         channel_id: ChannelId,
@@ -71,7 +71,7 @@ impl Connection {
             .await
     }
 
-    /// Charge une page de messages placée par son ancre (F32, F214).
+    /// Loads a page of messages placed by its anchor (F32, F214).
     pub async fn fetch_history_at(
         &mut self,
         channel_id: ChannelId,
@@ -79,7 +79,7 @@ impl Connection {
     ) -> Result<HistoryPage, ConnectionError> {
         self.request(ClientMessage::FetchHistory { channel_id, anchor })
             .await?;
-        // Filtre : un autre message est rendu intact pour `next_message`.
+        // Filter: another message is returned intact for `next_message`.
         self.take_message(|message| match message {
             ServerMessage::History {
                 channel_id: id,
@@ -97,7 +97,7 @@ impl Connection {
         .await
     }
 
-    /// Marque le canal lu jusqu'à ce message (F35).
+    /// Marks the channel read up to this message (F35).
     pub async fn mark_read(
         &mut self,
         channel_id: ChannelId,

@@ -1,7 +1,7 @@
-//! Mentions côté interface : pseudos proposés à la frappe de `@` et
-//! touches de leur liste (F113), son joué quand un message me mentionne
-//! (F115). Qui est mentionné, c'est le serveur qui le dit (`mentions` du
-//! message) ; le client ne fait que proposer du texte et le signaler.
+//! Interface-side mentions: nicknames proposed when `@` is typed and
+//! keys of their list (F113), sound played when a message mentions me
+//! (F115). Who is mentioned is said by the server (`mentions` of the
+//! message); the client only proposes text and signals it.
 
 use disvoice_protocol::{ChannelId, ChatMessage, EVERYONE_MENTION, Role};
 
@@ -13,8 +13,8 @@ use super::AppModel;
 use crate::audio::{CueKind, Toggle};
 use crate::state::ServerState;
 
-/// Pseudos proposés dans un canal : utilisateurs en ligne et auteurs des
-/// messages chargés, sauf soi-même ; `tous` pour un admin (F114).
+/// Nicknames proposed in a channel: online users and authors of the
+/// loaded messages, except oneself; `all` for an admin (F114).
 pub(crate) fn candidates(state: &ServerState, channel: ChannelId) -> Vec<String> {
     let me = state.user_id();
     let online = state
@@ -31,24 +31,24 @@ pub(crate) fn candidates(state: &ServerState, channel: ChannelId) -> Vec<String>
     online.chain(authors).chain(everyone).collect()
 }
 
-/// Ce message, reçu en direct, me mentionne-t-il ? Jamais le sien, même
-/// avec `@tous`.
+/// Does this message, received live, mention me? Never one's own, even
+/// with `@all`.
 pub(crate) fn mentions_me(state: &ServerState, message: &ChatMessage) -> bool {
     message.author_id != state.user_id() && message.mentions.mentions(state.user_id())
 }
 
 impl AppModel {
-    /// Pseudos proposés dans le canal affiché.
+    /// Nicknames proposed in the displayed channel.
     pub(crate) fn mention_candidates(&self, states: &dyn ServerStates) -> Vec<String> {
         self.current()
             .and_then(|(server, channel)| Some(candidates(states.state(server)?, channel)))
             .unwrap_or_default()
     }
 
-    /// Entrée ou Tab dans la zone d'écriture valide le pseudo (ou l'emoji,
-    /// F204) choisi, et Échap ferme la liste, quand elle est ouverte
-    /// (F113) ; `true` si l'action a servi à la liste. La liste des emojis
-    /// passe d'abord.
+    /// Enter or Tab in the composer validates the chosen nickname (or emoji,
+    /// F204), and Esc closes the list, when it is open
+    /// (F113); `true` if the action served the list. The emoji list
+    /// goes first.
     pub(super) fn handled_by_suggestions(
         &mut self,
         intent: &Intent,
@@ -73,7 +73,7 @@ impl AppModel {
         }
     }
 
-    /// Flèche haut ou bas dans la zone d'écriture (F113).
+    /// Up or down arrow in the composer (F113).
     pub(super) fn arrow(
         &mut self,
         field: Field,
@@ -87,8 +87,8 @@ impl AppModel {
         Vec::new()
     }
 
-    /// Place du curseur signalée par un champ ; seule la zone d'écriture
-    /// la retient (F113).
+    /// Cursor position reported by a field; only the composer
+    /// keeps it (F113).
     pub(super) fn caret(&mut self, field: Field, caret: usize) -> Vec<Command> {
         if field == Field::Composer {
             self.composer.moved(caret);
@@ -96,7 +96,7 @@ impl AppModel {
         Vec::new()
     }
 
-    /// Clic sur un pseudo proposé (F113).
+    /// Click on a proposed nickname (F113).
     pub(super) fn pick_suggestion(
         &mut self,
         index: usize,
@@ -111,9 +111,9 @@ impl AppModel {
         Vec::new()
     }
 
-    /// Son court pour un message reçu qui me mentionne, ou qui répond à un
-    /// de mes messages si la case de F216 est cochée, si « Sons
-    /// d'interface » est coché et le casque ouvert (F115, F215).
+    /// Short sound for a received message that mentions me, or that replies to one
+    /// of my messages if the box of F216 is ticked, if "Interface
+    /// sounds" is ticked and the headset open (F115, F215).
     pub(super) fn mention_cue(
         &self,
         state: &ServerState,
@@ -124,7 +124,7 @@ impl AppModel {
             .then_some(Command::Cue(CueKind::Mention))
     }
 
-    /// Rien n'est ouvert par-dessus le chat : Échap s'adresse à lui.
+    /// Nothing is open over the chat: Esc is addressed to it.
     pub(super) fn nothing_over_the_chat(&self) -> bool {
         self.modals.front().is_none()
             && self.form.is_none()

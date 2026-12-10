@@ -1,7 +1,7 @@
-//! Onglet « Apparence » (F161, F162, F186) : thème et langue choisis,
-//! enregistrés, appliqués tout de suite ; la langue et l'apparence du
-//! système suivies tant que « Système » est choisi ; textes du modèle
-//! dans la langue affichée (F187, F188).
+//! "Appearance" tab (F161, F162, F186): theme and language chosen,
+//! saved, applied right away; the system language and appearance
+//! followed as long as "System" is chosen; model texts
+//! in the displayed language (F187, F188).
 
 use disvoice_protocol::Role;
 
@@ -16,9 +16,9 @@ fn appearance_tab(harness: &Harness) -> AppearanceView {
     match harness.view().modal {
         Some(ModalView::Settings(settings)) => match *settings {
             SettingsView::Appearance(view) => view,
-            other => panic!("onglet apparence attendu, reçu {other:?}"),
+            other => panic!("appearance tab expected, got {other:?}"),
         },
-        other => panic!("page de réglages attendue, reçu {other:?}"),
+        other => panic!("settings page expected, got {other:?}"),
     }
 }
 
@@ -34,8 +34,8 @@ fn saved(commands: &[Command]) -> Option<InterfacePrefs> {
     }
 }
 
-/// F186 : « Système » suit la langue du système, donnée au lancement ; un
-/// choix l'emporte et est enregistré ; le système ne le change plus.
+/// F186: "System" follows the system language, given at launch; a
+/// choice wins and is saved; the system no longer changes it.
 #[test]
 fn the_language_follows_the_system_until_chosen() {
     let mut harness = Harness::new();
@@ -43,7 +43,7 @@ fn the_language_follows_the_system_until_chosen() {
     harness.model.system_language("en-US");
     assert_eq!(harness.view().lang, Lang::En);
     let commands = harness.intent(Intent::SetLanguage(LanguageChoice::Fr));
-    let prefs = saved(&commands).expect("réglages d'interface enregistrés");
+    let prefs = saved(&commands).expect("interface settings saved");
     assert_eq!(prefs.language, LanguageChoice::Fr);
     assert_eq!(harness.view().lang, Lang::Fr);
     harness.model.system_language("de-DE");
@@ -52,12 +52,12 @@ fn the_language_follows_the_system_until_chosen() {
         harness
             .intent(Intent::SetLanguage(LanguageChoice::Fr))
             .is_empty(),
-        "même choix : rien à enregistrer"
+        "same choice: nothing to save"
     );
 }
 
-/// F161, F162 : « Système » suit l'apparence du système et ses
-/// changements ; « Clair » ou « Sombre » l'emportent et sont enregistrés.
+/// F161, F162: "System" follows the system appearance and its
+/// changes; "Light" or "Dark" win and are saved.
 #[test]
 fn the_theme_follows_the_system_until_chosen() {
     let mut harness = Harness::new();
@@ -65,7 +65,7 @@ fn the_theme_follows_the_system_until_chosen() {
     harness.intent(Intent::SystemAppearance(Appearance::Light));
     assert_eq!(harness.view().appearance, Appearance::Light);
     let commands = harness.intent(Intent::SetTheme(ThemeChoice::Dark));
-    let prefs = saved(&commands).expect("réglages d'interface enregistrés");
+    let prefs = saved(&commands).expect("interface settings saved");
     assert_eq!(prefs.theme, ThemeChoice::Dark);
     assert_eq!(harness.view().appearance, Appearance::Dark);
     harness.intent(Intent::SystemAppearance(Appearance::Light));
@@ -74,9 +74,9 @@ fn the_theme_follows_the_system_until_chosen() {
     assert_eq!(harness.view().appearance, Appearance::Light);
 }
 
-/// F162 : l'apparence du système est donnée au lancement ; avec
-/// « Système », la première vue est déjà claire en clair, sans passer par
-/// le sombre par défaut.
+/// F162: the system appearance is given at launch; with
+/// "System", the first view is already light on light, without going through
+/// the default dark.
 #[test]
 fn the_first_view_uses_the_launch_appearance() {
     let mut harness = Harness::new();
@@ -88,8 +88,8 @@ fn the_first_view_uses_the_launch_appearance() {
     assert_eq!(harness.view().appearance, Appearance::Light);
 }
 
-/// F161, F186 : l'onglet montre « Thème » et « Langue » avec leurs choix,
-/// le choix actuel marqué ; un clic change le choix.
+/// F161, F186: the tab shows "Theme" and "Language" with their choices,
+/// the current choice marked; a click changes the choice.
 #[test]
 fn the_appearance_tab_shows_both_choices() {
     let mut harness = Harness::new();
@@ -124,8 +124,8 @@ fn the_appearance_tab_shows_both_choices() {
     assert!(appearance_tab(&harness).themes[1].selected);
 }
 
-/// F187 : changer de langue change les textes de la vue tout de suite,
-/// sans relancer : l'onglet ouvert, ses choix, le rôle du serveur affiché.
+/// F187: changing language changes the view's texts right away,
+/// without restarting: the open tab, its choices, the displayed server's role.
 #[test]
 fn switching_language_changes_the_view_without_restart() {
     let mut harness = Harness::new();
@@ -145,26 +145,22 @@ fn switching_language_changes_the_view_without_restart() {
     harness.intent(Intent::Cancel);
     assert_eq!(harness.server_view().role, "member");
     harness.model.system_language("fr_CA.UTF-8");
-    assert_eq!(
-        harness.server_view().role,
-        "member",
-        "choix « English » gardé"
-    );
+    assert_eq!(harness.server_view().role, "member", "English choice kept");
     harness.intent(Intent::SetLanguage(LanguageChoice::System));
     assert_eq!(harness.server_view().role, "membre");
 }
 
-/// F188 : un message du modèle est écrit dans la langue affichée.
+/// F188: a model message is written in the displayed language.
 #[test]
 fn model_messages_use_the_displayed_language() {
     let mut harness = Harness::new();
     harness.model.system_language("en-GB");
     harness.intent(Intent::OpenInvite("disvoice://tronqué".into()));
-    let notice = harness.view().notice.expect("lien refusé");
+    let notice = harness.view().notice.expect("link refused");
     assert!(notice.starts_with("Invalid invite link: "), "{notice}");
     harness.intent(Intent::SetLanguage(LanguageChoice::Fr));
     harness.intent(Intent::OpenInvite("disvoice://tronqué".into()));
-    let notice = harness.view().notice.expect("lien refusé");
+    let notice = harness.view().notice.expect("link refused");
     assert!(
         notice.starts_with("Lien d'invitation invalide : "),
         "{notice}"

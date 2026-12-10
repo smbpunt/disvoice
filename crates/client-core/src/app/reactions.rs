@@ -1,15 +1,15 @@
-//! Sélecteur d'emojis et infobulle « qui a réagi », en logique pure
+//! Emoji picker and "who reacted" tooltip, in pure logic
 //! (F203, F206, F208, F209).
 //!
-//! Le sélecteur ne montre qu'une catégorie à la fois, ou les résultats
-//! bornés de sa recherche (repli de T56 : la mémoire suit le nombre
-//! d'emojis distincts dessinés) ; rien n'est construit tant qu'il est
-//! fermé. L'infobulle est ouverte tant que le curseur est sur la pastille
-//! ou sur elle : deux faits tenus à part, car GPUI annonce l'entrée dans
-//! l'infobulle avant la sortie de la pastille. Elle ne demande qui a réagi
-//! qu'à son ouverture, une seule demande à la fois, et garde la réponse
-//! tant qu'aucune réaction ne change cet emoji ; après un échec, un nouveau
-//! survol redemande.
+//! The picker shows only one category at a time, or the bounded
+//! results of its search (fallback from T56: memory follows the number of
+//! distinct emojis drawn); nothing is built while it is
+//! closed. The tooltip is open as long as the cursor is on the pill
+//! or on it: two facts held apart, because GPUI announces entry into
+//! the tooltip before exit from the pill. It asks who reacted
+//! only on opening, one request at a time, and keeps the answer
+//! as long as no reaction changes this emoji; after a failure, a new
+//! hover asks again.
 
 use disvoice_protocol::{ChannelId, Emoji, MessageId};
 
@@ -18,29 +18,29 @@ use super::field_text::{FieldText, Revisions};
 use super::intent::{HoverSpot, PointerMove};
 use crate::servers::ServerId;
 
-/// Où va l'emoji choisi.
+/// Where the chosen emoji goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PickerTarget {
-    /// Dans le brouillon, à la place du curseur (F203).
+    /// Into the draft, at the cursor place (F203).
     Draft,
-    /// En réaction à ce message (F206).
+    /// As a reaction to this message (F206).
     Message(MessageId),
 }
 
-/// Sélecteur ouvert sur un canal.
+/// Picker open on a channel.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Picker {
     pub(crate) place: (ServerId, ChannelId),
     pub(crate) target: PickerTarget,
     category: EmojiCategory,
     search: FieldText,
-    /// Numéro de cette ouverture : le focus revient à la recherche à
-    /// chaque ouverture, même sur le même champ.
+    /// Number of this opening: focus returns to the search at
+    /// each opening, even on the same field.
     opened: u64,
 }
 
 impl Picker {
-    /// Sélecteur ouvert sur la première catégorie, recherche vide.
+    /// Picker open on the first category, empty search.
     pub(crate) fn new(
         place: (ServerId, ChannelId),
         target: PickerTarget,
@@ -56,27 +56,27 @@ impl Picker {
         }
     }
 
-    /// Numéro de cette ouverture.
+    /// Number of this opening.
     pub(crate) fn opened(&self) -> u64 {
         self.opened
     }
 
-    /// Catégorie affichée quand rien n'est cherché.
+    /// Category displayed when nothing is searched.
     pub(crate) fn category(&self) -> EmojiCategory {
         self.category
     }
 
-    /// Texte de la recherche.
+    /// Text of the search.
     pub(crate) fn search(&self) -> &FieldText {
         &self.search
     }
 
-    /// Une recherche est-elle en cours ?
+    /// Is a search in progress?
     pub(crate) fn searching(&self) -> bool {
         !self.search.text().trim().is_empty()
     }
 
-    /// Onglet choisi : la recherche est vidée.
+    /// Tab chosen: the search is cleared.
     pub(crate) fn show(&mut self, category: EmojiCategory, revisions: &mut Revisions) {
         self.category = category;
         if !self.search.text().is_empty() {
@@ -84,13 +84,13 @@ impl Picker {
         }
     }
 
-    /// Frappe dans la recherche.
+    /// Keystroke in the search.
     pub(crate) fn searched(&mut self, text: String) {
         self.search.edited(text);
     }
 
-    /// Emojis montrés : les résultats de la recherche, [`MAX_FOUND`] au
-    /// plus, ou la catégorie affichée.
+    /// Emojis shown: the search results, [`MAX_FOUND`] at
+    /// most, or the displayed category.
     pub(crate) fn shown(&self) -> Vec<Entry> {
         if self.searching() {
             find(self.search.text(), MAX_FOUND)
@@ -100,7 +100,7 @@ impl Picker {
     }
 }
 
-/// Pastille survolée : serveur, message et emoji.
+/// Pill hovered: server, message and emoji.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct TipKey {
     pub(crate) server: ServerId,
@@ -118,26 +118,26 @@ impl TipKey {
     }
 }
 
-/// Qui a réagi, d'après le serveur : 50 pseudos au plus et le total.
+/// Who reacted, according to the server: 50 nicknames at most and the total.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Reactors {
     pub(crate) names: Vec<String>,
     pub(crate) total: u32,
 }
 
-/// Réponse du serveur pour une infobulle.
+/// Server response for a tooltip.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Answer {
-    /// Demande en route ; `again` : une réaction a changé entre-temps, la
-    /// réponse attendue sera déjà vieille, on redemandera à son arrivée.
+    /// Request on its way; `again`: a reaction changed in the meantime, the
+    /// awaited response will already be old, we will ask again on its arrival.
     Asked { again: bool },
-    /// Réponse arrivée.
+    /// Response arrived.
     Known(Reactors),
-    /// Demande refusée : un nouveau survol redemande.
+    /// Request refused: a new hover asks again.
     Failed,
 }
 
-/// Infobulle d'une pastille, ouverte ou gardée fermée avec sa réponse.
+/// Tooltip of a pill, open or kept closed with its response.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Tip {
     pub(crate) key: TipKey,
@@ -147,13 +147,13 @@ pub(crate) struct Tip {
 }
 
 impl Tip {
-    /// Ouverte : le curseur est sur la pastille ou sur l'infobulle.
+    /// Open: the cursor is on the pill or on the tooltip.
     pub(crate) fn open(&self) -> bool {
         self.on_chip || self.on_tip
     }
 }
 
-/// Sélecteur et infobulle du canal affiché.
+/// Picker and tooltip of the displayed channel.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct ReactUi {
     pub(crate) picker: Option<Picker>,
@@ -161,15 +161,15 @@ pub(crate) struct ReactUi {
 }
 
 impl ReactUi {
-    /// Infobulle ouverte, si elle est celle de cette pastille.
+    /// Tooltip open, if it is that of this pill.
     pub(crate) fn open_tip(&self, key: TipKey) -> Option<&Tip> {
         self.tip.as_ref().filter(|tip| tip.open() && tip.key == key)
     }
 
-    /// Le curseur entre sur une pastille ou son infobulle, ou en sort ;
-    /// rend `true` s'il faut demander qui a réagi. Seule l'entrée sur une
-    /// pastille crée une infobulle ; une annonce pour une autre infobulle
-    /// que la gardée est ignorée.
+    /// The cursor enters a pill or its tooltip, or leaves it;
+    /// returns `true` if who reacted must be requested. Only entry onto a
+    /// pill creates a tooltip; an announcement for another tooltip
+    /// than the kept one is ignored.
     pub(crate) fn pointer(&mut self, key: TipKey, spot: HoverSpot, moved: PointerMove) -> bool {
         let inside = moved == PointerMove::Entered;
         let Some(tip) = self.tip.as_mut().filter(|tip| tip.key == key) else {
@@ -196,9 +196,9 @@ impl ReactUi {
         false
     }
 
-    /// Réponse `reactors` : gardée si elle répond à l'infobulle de cette
-    /// pastille, ignorée sinon (en retard pour un autre emoji) ; rend
-    /// `true` s'il faut redemander, une réaction ayant changé entre-temps.
+    /// Response `reactors`: kept if it answers the tooltip of this
+    /// pill, ignored otherwise (late for another emoji); returns
+    /// `true` if it must be asked again, a reaction having changed in the meantime.
     pub(crate) fn reactors_arrived(&mut self, key: TipKey, reactors: Reactors) -> bool {
         let Some(tip) = self.tip.as_mut().filter(|tip| tip.key == key) else {
             return false;
@@ -211,17 +211,17 @@ impl ReactUi {
         false
     }
 
-    /// La demande pour cette pastille a échoué.
+    /// The request for this pill failed.
     pub(crate) fn reactors_failed(&mut self, key: TipKey) {
         if let Some(tip) = self.tip.as_mut().filter(|tip| tip.key == key) {
             tip.answer = Answer::Failed;
         }
     }
 
-    /// Les réactions de cette pastille ont changé : rend `true` s'il faut
-    /// redemander qui a réagi (infobulle ouverte sur une pastille qui reste,
-    /// sans demande en route). Une infobulle fermée, ou dont la pastille
-    /// disparaît, est oubliée.
+    /// The reactions of this pill changed: returns `true` if
+    /// who reacted must be asked again (tooltip open on a pill that stays,
+    /// without a request on its way). A closed tooltip, or one whose pill
+    /// disappears, is forgotten.
     pub(crate) fn reactions_changed(&mut self, key: TipKey, gone: bool) -> bool {
         let Some(tip) = self.tip.as_mut().filter(|tip| tip.key == key) else {
             return false;
@@ -242,8 +242,8 @@ impl ReactUi {
         }
     }
 
-    /// Ce serveur se déconnecte ou se rafraîchit : son infobulle et son
-    /// sélecteur sont oubliés, leurs pseudos et leur état n'étant plus sûrs.
+    /// This server disconnects or refreshes: its tooltip and its
+    /// picker are forgotten, their nicknames and state no longer being sure.
     pub(crate) fn forget_server(&mut self, server: ServerId) {
         if self
             .tip
@@ -261,7 +261,7 @@ impl ReactUi {
         }
     }
 
-    /// Message supprimé : son infobulle et son sélecteur se ferment.
+    /// Message deleted: its tooltip and its picker close.
     pub(crate) fn message_gone(&mut self, server: ServerId, message: MessageId) {
         let key = self.tip.as_ref().map(|tip| tip.key);
         if key.is_some_and(|key| key.server == server && key.message == message) {
@@ -276,12 +276,12 @@ impl ReactUi {
         }
     }
 
-    /// Ferme le sélecteur ; `false` s'il était fermé.
+    /// Closes the picker; `false` if it was closed.
     pub(crate) fn close_picker(&mut self) -> bool {
         self.picker.take().is_some()
     }
 
-    /// Le canal affiché change : sélecteur et infobulle se ferment.
+    /// The current channel changes: picker and tooltip close.
     pub(crate) fn forget(&mut self) {
         *self = Self::default();
     }

@@ -1,6 +1,6 @@
-//! Onglet « À propos » (F147) : version, construction, licence, dépôt,
-//! système, dossier des données ; export des journaux (F148) ; et, après un
-//! triple clic sur la version, la vue des journaux de F64 (F149).
+//! "About" tab (F147): version, build, licence, repository,
+//! system, data folder; log export (F148); and, after a
+//! triple click on the version, the log view of F64 (F149).
 
 use std::path::PathBuf;
 
@@ -12,70 +12,70 @@ use super::super::panels::SettingsPanel;
 use super::super::panels::settings::{ExportState, LogPanel};
 use crate::i18n::{Lang, SettingsLabel};
 
-/// Onglet « À propos ».
+/// "About" tab.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AboutView {
     /// « Disvoice ».
     pub name: String,
-    /// Version (« 0.3.0-beta.1 ») ; un triple clic dessus envoie
-    /// `Intent::ClickVersion` avec le nombre de clics.
+    /// Version ("0.3.0-beta.1"); a triple click on it sends
+    /// `Intent::ClickVersion` with the number of clicks.
     pub version: String,
-    /// Commit court (7 caractères) ou « inconnu ».
+    /// Short commit (7 characters) or "unknown".
     pub commit: String,
     /// Date de construction (UTC).
     pub built_at: String,
     /// « AGPL-3.0-or-later ».
     pub license: String,
-    /// Dépôt du code, à ouvrir dans le navigateur.
+    /// Code repository, to open in the browser.
     pub repository: String,
-    /// Système, sa version et l'architecture, sur une ligne.
+    /// System, its version and the architecture, on one line.
     pub system: String,
-    /// Dossier des données du client, à ouvrir par « Ouvrir le dossier ».
+    /// Client data folder, to open with "Open folder".
     pub data_dir: PathBuf,
-    /// Export des journaux.
+    /// Log export.
     pub export: ExportView,
-    /// Vue des journaux, ouverte par le triple clic jusqu'à la sortie des
-    /// réglages ; rien ne l'annonce avant.
+    /// Log view, opened by the triple click until the settings are
+    /// left; nothing announces it before.
     pub logs: Option<LogsView>,
 }
 
-/// Bouton « Exporter les journaux » et ce qui s'affiche dessous (F148).
+/// "Export logs" button and what is displayed under it (F148).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExportView {
-    /// Libellé du bouton. Un clic ouvre le choix d'un dossier, puis envoie
-    /// `Intent::ExportLogs` avec lui ; inactif pendant un export.
+    /// Button label. A click opens the choice of a folder, then sends
+    /// `Intent::ExportLogs` with it; inactive during an export.
     pub label: String,
-    /// Où en est l'export.
+    /// Where the export stands.
     pub status: ExportStatus,
 }
 
-/// Où en est l'export des journaux (F148).
+/// Where the log export stands (F148).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ExportStatus {
-    /// Rien d'exporté depuis l'ouverture des réglages.
+    /// Nothing exported since the settings were opened.
     Idle,
-    /// Archive en cours d'écriture : le bouton est inactif.
+    /// Archive being written: the button is inactive.
     Running,
-    /// Chemin de l'archive écrite, sous le bouton.
+    /// Path of the written archive, under the button.
     Written(String),
-    /// Échec expliqué, sous le bouton.
+    /// Explained failure, under the button.
     Failed(String),
 }
 
-/// Journaux du client (F64), sous « À propos » une fois ouverts (F149).
+/// Client logs (F64), under "About" once opened (F149).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LogsView {
     /// Filtre de niveau choisi.
     pub filter: LogLevelFilter,
-    /// Lignes qui passent le filtre, la plus récente en tête.
+    /// Lines that pass the filter, the most recent first.
     pub lines: Vec<LogLine>,
-    /// Lecture du fichier impossible.
+    /// File reading impossible.
     pub error: Option<String>,
 }
 
 impl LogsView {
-    /// Texte copié par « Copier » : les lignes affichées, dans l'ordre du
-    /// fichier.
+    /// Text copied by "Copy": the displayed lines, in the order of the
+    /// file.
     pub fn text(&self) -> String {
         let lines: Vec<&str> = self
             .lines
@@ -87,7 +87,7 @@ impl LogsView {
     }
 }
 
-/// Onglet « À propos » d'après le modèle et l'état des réglages.
+/// "About" tab from the model and the state of the settings.
 pub(super) fn view(model: &AppModel, panel: &SettingsPanel) -> AboutView {
     let build = &model.about.build;
     AboutView {

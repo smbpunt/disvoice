@@ -1,6 +1,6 @@
-//! Moteur complet (modèle + gestionnaire + chaîne audio sur périphériques
-//! de test) contre un vrai serveur, sur des ports libres. Aucun vrai micro
-//! n'est ouvert.
+//! Complete engine (model + manager + audio chain on test devices)
+//! against a real server, on free ports. No real microphone
+//! is opened.
 
 mod admin;
 mod admin_mute;
@@ -43,12 +43,12 @@ use crate::servers::{ManagerOptions, ReconnectPolicy};
 
 const WAIT: Duration = Duration::from_secs(30);
 
-/// Serveur avec un canal texte et un canal vocal « salon ».
+/// Server with a text channel and a "salon" voice channel.
 async fn server(data: &Path) -> RunningServer {
     server_on(data, 0).await
 }
 
-/// Même serveur, sur un port WebSocket donné (0 : port libre).
+/// Same server, on a given WebSocket port (0: free port).
 async fn server_on(data: &Path, port: u16) -> RunningServer {
     let config = Config::from_toml(&format!(
         "name = \"Chez nous\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n\
@@ -59,33 +59,33 @@ async fn server_on(data: &Path, port: u16) -> RunningServer {
     .expect("configuration de test valide");
     start(ServerOptions::new(config, data.to_path_buf()))
         .await
-        .expect("démarrage du serveur")
+        .expect("server start")
 }
 
-/// Client complet : moteur de l'application sur des périphériques audio de
-/// test, dossier de données à lui.
+/// Complete client: application engine on test audio
+/// devices, its own data folder.
 struct Client {
     app: AppHandle,
     views: watch::Receiver<Arc<AppView>>,
     streams: std_mpsc::Receiver<FakeStream>,
-    /// Dossier de données du client.
+    /// Data folder of the client.
     dir: TempDir,
 }
 
 impl Client {
-    /// Lance un client ; la réduction de bruit est coupée (elle étoufferait
-    /// le sinus de test).
+    /// Launches a client; noise reduction is off (it would smother
+    /// the test sine).
     async fn launch() -> Self {
         Self::launch_with(AudioPrefs::default(), None).await
     }
 
-    /// Lance un client avec ces réglages (réduction de bruit coupée) et
-    /// cette écoute de la touche de push-to-talk.
+    /// Launches a client with these settings (noise reduction off) and
+    /// this push-to-talk key listener.
     async fn launch_with(prefs: AudioPrefs, input: Option<Box<dyn InputListener>>) -> Self {
         Self::launch_full(prefs, input, None).await
     }
 
-    /// Lance un client avec ce système de partage d'écran.
+    /// Launches a client with this screen share system.
     async fn launch_sharing(share: ShareBackend) -> Self {
         Self::launch_full(AudioPrefs::default(), None, Some(share)).await
     }
@@ -99,7 +99,7 @@ impl Client {
         Self::launch_in(dir, prefs, input, share).await
     }
 
-    /// Lance un client sur ce dossier de données, déjà rempli par le test.
+    /// Launches a client on this data folder, already filled by the test.
     async fn launch_in(
         dir: TempDir,
         mut prefs: AudioPrefs,
@@ -107,7 +107,7 @@ impl Client {
         share: Option<ShareBackend>,
     ) -> Self {
         prefs.audio.noise_reduction = NoiseReduction::Off;
-        prefs.save(dir.path()).expect("réglages de test");
+        prefs.save(dir.path()).expect("test settings");
         let (fake, streams) = FakeDevices::new(&["test"], 48_000, 1);
         let devices = Arc::new(Devices {
             inputs: Box::new(fake.clone()),
@@ -130,7 +130,7 @@ impl Client {
         };
         let app = launch_with(config, devices, input)
             .await
-            .expect("lancement de l'application");
+            .expect("application launch");
         let views = app.views();
         Self {
             app,
@@ -141,10 +141,10 @@ impl Client {
     }
 
     fn send(&self, intent: Intent) {
-        assert!(self.app.send(intent), "moteur arrêté");
+        assert!(self.app.send(intent), "engine stopped");
     }
 
-    /// Ajoute le serveur par le formulaire, comme l'utilisateur.
+    /// Adds the server through the form, like the user.
     async fn add_server(&mut self, server: &RunningServer, nickname: &str) {
         let port = server.local_addr().port();
         self.send(Intent::OpenAddServer);
@@ -152,13 +152,13 @@ impl Client {
         self.send(Intent::Edit(Field::Port, port.to_string()));
         self.send(Intent::Edit(Field::Nickname, nickname.into()));
         self.send(Intent::ConfirmAddServer);
-        self.wait("serveur ajouté", |view| {
+        self.wait("server added", |view| {
             view.modal.is_none() && shown(view).is_some_and(|server| server.banner.is_none())
         })
         .await;
     }
 
-    /// Attend un écran vérifiant `done`.
+    /// Waits for a screen satisfying `done`.
     async fn wait(&mut self, what: &str, done: impl Fn(&AppView) -> bool) -> Arc<AppView> {
         let views = &mut self.views;
         let waiting = async {
@@ -172,14 +172,11 @@ impl Client {
         };
         match tokio::time::timeout(WAIT, waiting).await {
             Ok(view) => view,
-            Err(_) => panic!(
-                "attendu : {what} ; dernier écran : {:#?}",
-                self.views.borrow()
-            ),
+            Err(_) => panic!("expected: {what}; last screen: {:#?}", self.views.borrow()),
         }
     }
 
-    /// Prochain flux ouvert par la chaîne audio.
+    /// Next stream opened by the audio chain.
     async fn stream(&self) -> FakeStream {
         let deadline = tokio::time::Instant::now() + WAIT;
         loop {
@@ -198,7 +195,7 @@ impl Client {
     }
 }
 
-/// Serveur affiché.
+/// Server displayed.
 fn shown(view: &AppView) -> Option<&ServerView> {
     match &view.main {
         MainView::Server(server) => Some(server),
@@ -206,7 +203,7 @@ fn shown(view: &AppView) -> Option<&ServerView> {
     }
 }
 
-/// Canal du serveur affiché.
+/// Channel of the displayed server.
 fn channel<'a>(view: &'a AppView, name: &str) -> Option<&'a ChannelItem> {
     shown(view)?
         .groups

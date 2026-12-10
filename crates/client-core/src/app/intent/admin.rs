@@ -1,5 +1,5 @@
-//! Actions du menu d'administration (F13, F26, F40, F41, F57, F73, F119)
-//! et de modération vocale d'un participant (F108, F110, F111).
+//! Actions of the admin menu (F13, F26, F40, F41, F57, F73, F119)
+//! and of a participant's voice moderation (F108, F110, F111).
 
 use disvoice_protocol::{
     CategoryId, ChannelAudience, ChannelFormatting, ChannelId, HistoryMode, Role, ServerMute,
@@ -9,27 +9,27 @@ use disvoice_protocol::{
 use super::Step;
 use crate::app::view::ChannelKindView;
 
-/// Onglet du menu d'administration.
+/// Tab of the admin menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AdminTab {
-    /// Catégories et canaux (F13, F26).
+    /// Categories and channels (F13, F26).
     Channels,
     /// Membres : expulser, bannir, promouvoir (F41).
     Members,
-    /// Nom et mot de passe du serveur.
+    /// Server name and password.
     Server,
 }
 
-/// Catégorie ou canal visé par une action d'administration.
+/// Category or channel targeted by an admin action.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AdminTarget {
-    /// Catégorie.
+    /// Category.
     Category(CategoryId),
     /// Canal.
     Channel(ChannelId),
 }
 
-/// Durée de bannissement proposée (F41).
+/// Ban duration offered (F41).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BanChoice {
     /// Une heure.
@@ -40,14 +40,14 @@ pub enum BanChoice {
     Week,
     /// Trente jours.
     Month,
-    /// Durée saisie dans [`Field::BanDuration`].
+    /// Duration typed in [`Field::BanDuration`].
     Custom,
-    /// Définitif.
+    /// Permanent.
     Permanent,
 }
 
 impl BanChoice {
-    /// Tous les choix, dans l'ordre d'affichage.
+    /// All the choices, in display order.
     pub const ALL: [BanChoice; 6] = [
         BanChoice::Hour,
         BanChoice::Day,
@@ -58,76 +58,76 @@ impl BanChoice {
     ];
 }
 
-/// Action du menu d'administration (F13, F26, F40, F41), réservé aux
-/// admins ; le serveur reste seul juge des droits.
+/// Action of the admin menu (F13, F26, F40, F41), reserved to
+/// admins; the server remains the sole judge of rights.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AdminIntent {
-    /// Ouvre le menu pour le serveur affiché.
+    /// Opens the menu for the displayed server.
     Open,
-    /// Change d'onglet.
+    /// Changes tab.
     ShowTab(AdminTab),
-    /// Crée une catégorie nommée par [`Field::NewCategory`].
+    /// Creates a category named by [`Field::NewCategory`].
     CreateCategory,
-    /// Type du prochain canal créé.
+    /// Type of the next channel created.
     SetNewChannelKind(ChannelKindView),
-    /// Catégorie du prochain canal créé (`None` : hors catégorie).
+    /// Category of the next channel created (`None`: no category).
     SetNewChannelCategory(Option<CategoryId>),
-    /// Crée un canal nommé par [`Field::NewChannel`].
+    /// Creates a channel named by [`Field::NewChannel`].
     CreateChannel,
-    /// Commence à renommer une catégorie ou un canal.
+    /// Starts renaming a category or a channel.
     StartRename(AdminTarget),
-    /// Valide le nouveau nom saisi dans [`Field::Rename`].
+    /// Validates the new name typed in [`Field::Rename`].
     ConfirmRename,
-    /// Monte ou descend une catégorie ou un canal parmi ses voisins.
+    /// Moves a category or a channel up or down among its neighbors.
     Move(AdminTarget, Step),
-    /// Range un canal dans la catégorie suivante (puis hors catégorie).
+    /// Puts a channel in the next category (then no category).
     MoveToNextCategory(ChannelId),
-    /// Supprime une catégorie ou un canal, après confirmation.
+    /// Deletes a category or a channel, after confirmation.
     Delete(AdminTarget),
-    /// Débit d'un canal vocal, par pas de 16 kbit/s (F26).
+    /// Bitrate of a voice channel, in steps of 16 kbit/s (F26).
     StepBitrate(ChannelId, Step),
-    /// Historique d'un canal : complet ou depuis l'arrivée (F57).
+    /// History of a channel: full or since arrival (F57).
     SetChannelHistory(ChannelId, HistoryMode),
-    /// Canal pour tous ou réservé aux admins (F73).
+    /// Channel for everyone or reserved to admins (F73).
     SetChannelAudience(ChannelId, ChannelAudience),
-    /// Droit de partager l'écran dans un canal vocal (F119).
+    /// Right to share the screen in a voice channel (F119).
     SetChannelShare(ChannelId, SharePolicy),
-    /// Mise en forme du chat d'un canal : activée ou désactivée (F199).
+    /// Formatting of a channel's chat: enabled or disabled (F199).
     SetChannelFormatting(ChannelId, ChannelFormatting),
-    /// Expulse un utilisateur, après confirmation.
+    /// Kicks a user, after confirmation.
     Kick(UserId),
-    /// Ouvre le choix de la durée de bannissement d'un utilisateur.
+    /// Opens the choice of a user's ban duration.
     StartBan(UserId),
-    /// Choisit la durée du bannissement en cours.
+    /// Chooses the duration of the ban in progress.
     SelectBan(BanChoice),
-    /// Valide le bannissement en cours.
+    /// Validates the ban in progress.
     ConfirmBan,
-    /// Promeut ou rétrograde un utilisateur.
+    /// Promotes or demotes a user.
     SetRole(UserId, Role),
-    /// Renomme le serveur avec [`Field::ServerName`].
+    /// Renames the server with [`Field::ServerName`].
     RenameServer,
-    /// Protège le serveur par le mot de passe de [`Field::ServerPassword`].
+    /// Protects the server with the password of [`Field::ServerPassword`].
     SetPassword,
-    /// Rend le serveur public (sans mot de passe).
+    /// Makes the server public (without a password).
     MakePublic,
-    /// Confirme l'action en attente (suppression, expulsion).
+    /// Confirms the pending action (deletion, kick).
     Confirm,
 }
 
-/// Modération vocale d'un participant (F108, F110, F111), proposée aux
-/// seuls admins.
+/// Voice moderation of a participant (F108, F110, F111), offered to
+/// admins only.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Moderation {
-    /// Coupe ou rétablit son micro (F108).
+    /// Mutes or restores their microphone (F108).
     ServerMute(UserId, ServerMute),
-    /// Le déplace vers un autre canal vocal (F110).
+    /// Moves them to another voice channel (F110).
     Move(UserId, ChannelId),
-    /// Le sort du vocal ; il reste connecté (F111).
+    /// Removes them from voice; they stay connected (F111).
     RemoveFromVoice(UserId),
 }
 
 impl Moderation {
-    /// Utilisateur visé.
+    /// Targeted user.
     pub fn target(self) -> UserId {
         match self {
             Self::ServerMute(user, _) | Self::Move(user, _) | Self::RemoveFromVoice(user) => user,

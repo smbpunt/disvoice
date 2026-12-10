@@ -1,7 +1,7 @@
-//! Périphériques réels, par cpal. Chaque flux s'ouvre dans la configuration
-//! par défaut du périphérique (fréquence, canaux, format) ; la conversion
-//! vers 48 kHz mono se fait ensuite. Non testé automatiquement : les tests
-//! n'ouvrent jamais de vrai périphérique.
+//! Real devices, through cpal. Each stream opens in the device's default
+//! configuration (rate, channels, format); conversion to 48 kHz mono
+//! happens afterwards. Not tested automatically: the tests
+//! never open a real device.
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{Device, DeviceId, FromSample, SampleFormat, SizedSample, StreamConfig};
@@ -13,7 +13,7 @@ use super::device::{
 };
 use super::settings::DeviceChoice;
 
-/// Périphériques de l'hôte audio par défaut du système.
+/// Devices of the system's default audio host.
 pub(crate) struct CpalDevices;
 
 impl InputDevices for CpalDevices {
@@ -80,7 +80,7 @@ impl OutputDevices for CpalDevices {
     }
 }
 
-/// Rappel du micro : conversion et écriture dans le tampon, sans allocation.
+/// Microphone callback: conversion and write into the buffer, without allocation.
 fn input_stream<T>(
     device: &Device,
     config: &StreamConfig,
@@ -94,13 +94,13 @@ where
         .build_input_stream::<T, _, _>(
             *config,
             move |data: &[T], _| sink.write(data, f32::from_sample_),
-            |error| tracing::warn!("flux du micro : {error}"),
+            |error| tracing::warn!("microphone stream: {error}"),
             None,
         )
         .map_err(AudioError::device)
 }
 
-/// Rappel du haut-parleur : lecture du tampon et conversion, sans
+/// Speaker callback: reading the buffer and conversion, without
 /// allocation.
 fn output_stream<T>(
     device: &Device,
@@ -114,7 +114,7 @@ where
         .build_output_stream::<T, _, _>(
             *config,
             move |data: &mut [T], _| source.fill(data, T::from_sample_),
-            |error| tracing::warn!("flux du haut-parleur : {error}"),
+            |error| tracing::warn!("speaker stream: {error}"),
             None,
         )
         .map_err(AudioError::device)

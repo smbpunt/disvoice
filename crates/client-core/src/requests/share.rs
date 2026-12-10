@@ -1,13 +1,13 @@
-//! Partage d'écran annoncé (F117 à F124) : signalisation sans média. La
-//! chaîne de partage (session « écran ») vient avec T27.
+//! Announced screen share (F117 to F124): signalling without media. The
+//! share chain (the "screen" session) comes with T27.
 
 use disvoice_protocol::{ClientMessage, ShareAudio, ShareSource, UserId};
 
 use crate::connection::{Connection, ConnectionError};
 
 impl Connection {
-    /// Annonce un partage dans son canal vocal ; `share_limit_reached` si
-    /// le canal en porte déjà 3, `forbidden` si son droit ne le permet pas.
+    /// Announces a share in its voice channel; `share_limit_reached` if
+    /// the channel already carries 3, `forbidden` if its right does not allow it.
     pub async fn start_share(
         &mut self,
         source: ShareSource,
@@ -17,17 +17,17 @@ impl Connection {
             .await
     }
 
-    /// Arrête son partage, ou celui d'un autre pour un admin.
+    /// Stops one's own share, or another's for an admin.
     pub async fn stop_share(&mut self, user_id: UserId) -> Result<(), ConnectionError> {
         self.request(ClientMessage::StopShare { user_id }).await
     }
 
-    /// Regarde ce partage, à la place de celui qu'on regardait.
+    /// Watches this share, in place of the one that was watched.
     pub async fn watch_share(&mut self, user_id: UserId) -> Result<(), ConnectionError> {
         self.request(ClientMessage::WatchShare { user_id }).await
     }
 
-    /// Ne regarde plus aucun partage.
+    /// Stops watching any share.
     pub async fn unwatch_share(&mut self) -> Result<(), ConnectionError> {
         self.request(ClientMessage::UnwatchShare).await
     }

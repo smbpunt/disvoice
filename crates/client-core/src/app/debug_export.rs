@@ -1,14 +1,14 @@
-//! Export de débogage (F148) : une archive `disvoice-debug-AAAAMMJJ-HHMMSS.zip`
-//! avec les fichiers de journaux du client et un `resume.txt`. Le nom et le
-//! résumé sont construits ici par des fonctions pures ; l'écriture de
-//! l'archive ([`write_archive`]) est un appel bloquant, fait hors des tâches
-//! Tokio.
+//! Debug export (F148): a `disvoice-debug-YYYYMMDD-HHMMSS.zip` archive
+//! with the client's log files and a `resume.txt`. The name and the
+//! summary are built here by pure functions; writing the
+//! archive ([`write_archive`]) is a blocking call, made outside Tokio
+//! tasks.
 //!
-//! Rien de secret n'y entre (F132) : le résumé ne lit que la construction,
-//! le système, les périphériques, les réglages audio et la liste des
-//! serveurs (adresse, pseudo, état), et l'archive ne reçoit que les fichiers
-//! nommés par l'appelant, jamais la clé d'identité ni les mots de passe
-//! gardés.
+//! Nothing secret goes in (F132): the summary reads only the build,
+//! the system, the devices, the audio settings and the list of
+//! servers (address, nickname, state), and the archive receives only the files
+//! named by the caller, never the identity key nor the saved
+//! passwords.
 
 use std::fmt::Write as _;
 use std::fs::File;
@@ -27,20 +27,20 @@ use crate::audio::{AudioSettings, DeviceChoice, DeviceInfo, Toggle};
 use crate::i18n::Lang;
 use crate::input::{KeyboardStyle, ShortcutAction};
 
-/// Nom du résumé dans l'archive.
+/// Name of the summary in the archive.
 pub(crate) const SUMMARY_FILE: &str = "resume.txt";
 
-/// Serveur de la liste, tel que le résumé le décrit.
+/// Server of the list, as the summary describes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ServerLine {
     pub(crate) address: String,
     pub(crate) nickname: String,
-    /// État de la connexion en toutes lettres.
+    /// Connection state in plain words.
     pub(crate) status: String,
 }
 
-/// Export demandé par le modèle ; le moteur y ajoute les périphériques,
-/// l'heure et les fichiers de journaux.
+/// Export requested by the model; the engine adds the devices,
+/// the time and the log files.
 #[derive(Debug, Clone)]
 pub(crate) struct ExportRequest {
     /// Dossier choisi.
@@ -48,14 +48,14 @@ pub(crate) struct ExportRequest {
     pub(crate) about: AboutInfo,
     pub(crate) prefs: AudioPrefs,
     pub(crate) servers: Vec<ServerLine>,
-    /// Fuseau de l'horodatage du nom.
+    /// Time zone of the name's timestamp.
     pub(crate) zone: TimeZoneChoice,
 }
 
-/// Périphériques audio énumérés au moment de l'export, ou l'erreur.
+/// Audio devices enumerated at the time of the export, or the error.
 pub(crate) type DeviceLists = Result<(Vec<DeviceInfo>, Vec<DeviceInfo>), String>;
 
-/// Ce que décrit le résumé.
+/// What the summary describes.
 pub(crate) struct Report<'a> {
     pub(crate) about: &'a AboutInfo,
     pub(crate) devices: &'a DeviceLists,
@@ -63,12 +63,12 @@ pub(crate) struct Report<'a> {
     pub(crate) servers: &'a [ServerLine],
 }
 
-/// Nom de l'archive pour cet horodatage `AAAAMMJJ-HHMMSS`.
+/// Name of the archive for this `YYYYMMDD-HHMMSS` timestamp.
 pub(crate) fn file_name(stamp: &str) -> String {
     format!("disvoice-debug-{stamp}.zip")
 }
 
-/// Texte du `resume.txt`.
+/// Text of the `resume.txt`.
 pub(crate) fn summary(report: &Report<'_>) -> String {
     let mut text = header(report.about);
     text.push('\n');
@@ -122,13 +122,13 @@ fn audio(prefs: &AudioPrefs) -> String {
         .into_iter()
         .chain(key_lines(prefs))
     {
-        // Écrire dans une `String` ne peut pas échouer.
+        // Writing to a `String` cannot fail.
         let _ = writeln!(text, "  {label} : {value}");
     }
     text
 }
 
-/// Périphériques, mode d'activation et réglages du son.
+/// Devices, activation mode and sound settings.
 fn sound_lines(audio: &AudioSettings) -> [(&'static str, String); 9] {
     let choice = |choice: &DeviceChoice| match choice {
         DeviceChoice::SystemDefault => "Par défaut du système".to_owned(),
@@ -163,7 +163,7 @@ fn sound_lines(audio: &AudioSettings) -> [(&'static str, String); 9] {
     ]
 }
 
-/// Touche de push-to-talk et raccourcis du micro et du casque.
+/// Push-to-talk key and microphone and headset shortcuts.
 fn key_lines(prefs: &AudioPrefs) -> [(&'static str, String); 3] {
     let style = KeyboardStyle::current();
     let shortcut = |action| {
@@ -211,14 +211,14 @@ fn servers(servers: &[ServerLine]) -> String {
     text
 }
 
-/// Écrit l'archive `target` (qui ne doit pas exister) avec les fichiers
-/// `logs`, sous leur seul nom, et le résumé. En cas d'échec, l'archive
-/// commencée est retirée. Appel bloquant.
+/// Writes the archive `target` (which must not exist) with the files
+/// `logs`, under their name alone, and the summary. On failure, the started
+/// archive is removed. Blocking call.
 pub(crate) fn write_archive(target: &Path, logs: &[PathBuf], summary: &str) -> std::io::Result<()> {
     let file = File::create_new(target)?;
     let result = fill(file, logs, summary);
     if result.is_err() {
-        // Archive incomplète : rien à garder ; l'erreur d'origine compte.
+        // Incomplete archive: nothing to keep; the original error matters.
         let _ = std::fs::remove_file(target);
     }
     result

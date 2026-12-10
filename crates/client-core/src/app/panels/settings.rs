@@ -1,6 +1,6 @@
-//! Page de réglages à onglets (F61) : audio et micro (F62, F146),
-//! raccourcis (F142), apparence (F161, F186), identité (F63), à propos (F147, F148) avec les
-//! journaux cachés (F64, F149). Chaque onglet ne laisse passer que ses
+//! Tabbed settings page (F61): audio and microphone (F62, F146),
+//! shortcuts (F142), appearance (F161, F186), identity (F63), about (F147, F148) with the
+//! hidden logs (F64, F149). Each tab lets through only its
 //! actions.
 
 use std::path::PathBuf;
@@ -15,31 +15,31 @@ use super::identity::IdentityPanel;
 use crate::audio::DeviceInfo;
 use crate::i18n::Translated;
 
-/// Liste de périphériques proposée (F22).
+/// List of devices offered (F22).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum DeviceList {
-    /// Énumération en cours.
+    /// Enumeration in progress.
     Loading,
-    /// Périphériques d'entrée et de sortie disponibles.
+    /// Input and output devices available.
     Ready {
         inputs: Vec<DeviceInfo>,
         outputs: Vec<DeviceInfo>,
     },
-    /// Énumération impossible.
+    /// Enumeration impossible.
     Failed(Translated),
 }
 
-/// Onglet « Journaux » : dernières lignes lues et filtre (F64).
+/// "Logs" tab: last lines read and filter (F64).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct LogPanel {
     pub(crate) buffer: LogBuffer,
     pub(crate) filter: LogLevelFilter,
-    /// Dernière lecture du fichier impossible.
+    /// Last reading of the file impossible.
     pub(crate) error: Option<String>,
 }
 
 impl LogPanel {
-    /// Résultat d'une lecture de la fin du fichier.
+    /// Result of reading the end of the file.
     pub(crate) fn read(&mut self, lines: Result<Vec<String>, String>) {
         match lines {
             Ok(lines) => {
@@ -53,17 +53,17 @@ impl LogPanel {
     }
 }
 
-/// Saisie de la touche de push-to-talk (F100) ou d'un raccourci (F143).
+/// Input of the push-to-talk key (F100) or of a shortcut (F143).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum KeyCapture {
     /// Pas de saisie.
     #[default]
     Idle,
-    /// Push-to-talk : en attente d'une touche ou d'un bouton de souris,
-    /// avec les modificateurs tenus jusqu'ici.
+    /// Push-to-talk: waiting for a key or a mouse button,
+    /// with the modifiers held so far.
     PushToTalk(Chord),
-    /// Raccourci du micro ou du casque : en attente d'une touche ou d'un
-    /// bouton de souris, avec les modificateurs tenus lors de l'appui.
+    /// Microphone or headset shortcut: waiting for a key or a
+    /// mouse button, with the modifiers held at the press.
     Shortcut(ShortcutAction),
 }
 
@@ -78,26 +78,26 @@ impl KeyCapture {
     }
 }
 
-/// Modificateurs tenus pendant la saisie. Un modificateur seul n'est retenu
-/// qu'à son relâchement, si rien d'autre n'a été enfoncé entre-temps.
+/// Modifiers held during input. A modifier alone is kept
+/// only on its release, if nothing else was pressed in the meantime.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Chord {
     /// Aucun modificateur tenu.
     Free,
     /// Un seul modificateur, encore tenu.
     Single(ModifierKey),
-    /// Une autre touche ou un autre modificateur s'y est ajouté.
+    /// Another key or modifier was added.
     Combination,
 }
 
-/// Suite d'un changement des modificateurs tenus.
+/// Outcome of a change of the held modifiers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ChordStep {
     /// La saisie continue.
     Pending(Chord),
-    /// Modificateur relâché seul : c'est la touche choisie.
+    /// Modifier released alone: it is the chosen key.
     Chosen(ModifierKey),
-    /// Combinaison relâchée : refusée.
+    /// Combination released: refused.
     Refused,
 }
 
@@ -117,31 +117,31 @@ impl Chord {
     }
 }
 
-/// Onglet « Raccourcis » : saisie de la touche de push-to-talk et des
-/// raccourcis (F142).
+/// "Shortcuts" tab: input of the push-to-talk key and of the
+/// shortcuts (F142).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct ShortcutsPanel {
     pub(crate) capture: KeyCapture,
-    /// Dernière touche refusée pendant la saisie (combinaison, nom
-    /// invalide, déjà prise par une autre ligne).
+    /// Last key refused during input (combination, invalid
+    /// name, already taken by another row).
     pub(crate) capture_error: Option<Translated>,
 }
 
-/// Export des journaux (F148).
+/// Log export (F148).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) enum ExportState {
-    /// Rien d'exporté depuis l'ouverture des réglages.
+    /// Nothing exported since the settings were opened.
     #[default]
     Idle,
-    /// Archive en cours d'écriture.
+    /// Archive being written.
     Running,
-    /// Archive écrite à ce chemin.
+    /// Archive written at this path.
     Written(PathBuf),
-    /// Échec, expliqué.
+    /// Failure, explained.
     Failed(Translated),
 }
 
-/// Onglet affiché et son état.
+/// Tab displayed and its state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum SettingsPage {
     Audio,
@@ -151,23 +151,23 @@ pub(crate) enum SettingsPage {
     About,
 }
 
-/// Page de réglages.
+/// Settings page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct SettingsPanel {
-    /// Périphériques, énumérés à l'ouverture de la page.
+    /// Devices, enumerated when the page opens.
     pub(crate) devices: DeviceList,
     pub(crate) page: SettingsPage,
-    /// Export des journaux (F148), gardé d'un onglet à l'autre : son issue
-    /// s'affiche au retour sur « À propos ».
+    /// Log export (F148), kept from one tab to the other: its outcome
+    /// is displayed on returning to "About".
     pub(crate) export: ExportState,
-    /// Journaux ouverts par le triple clic sur la version (F149) : `None`
-    /// jusque-là, puis affichés sous « À propos » jusqu'à la sortie des
-    /// réglages.
+    /// Logs opened by the triple click on the version (F149): `None`
+    /// until then, then displayed under "About" until leaving the
+    /// settings.
     logs: Option<LogPanel>,
 }
 
 impl SettingsPanel {
-    /// Page ouverte sur l'onglet audio.
+    /// Page open on the audio tab.
     pub(crate) fn new() -> Self {
         Self {
             devices: DeviceList::Loading,
@@ -177,7 +177,7 @@ impl SettingsPanel {
         }
     }
 
-    /// Onglet affiché.
+    /// Tab displayed.
     pub(crate) fn tab(&self) -> SettingsTab {
         match self.page {
             SettingsPage::Audio => SettingsTab::Audio,
@@ -188,8 +188,8 @@ impl SettingsPanel {
         }
     }
 
-    /// Change d'onglet ; l'onglet quitté repart de zéro au retour (les
-    /// journaux ouverts restent ouverts, relus depuis la fin du fichier).
+    /// Changes tab; the tab left starts from zero on return (the open
+    /// logs stay open, read again from the end of the file).
     pub(crate) fn show(&mut self, tab: SettingsTab, revisions: &mut Revisions) {
         if tab == self.tab() {
             return;
@@ -200,8 +200,8 @@ impl SettingsPanel {
             SettingsTab::Appearance => SettingsPage::Appearance,
             SettingsTab::Identity => SettingsPage::Identity(IdentityPanel::new(revisions)),
             SettingsTab::About => {
-                // Le suivi du fichier reprend depuis la fin : la vue repart
-                // de zéro, comme l'ancien onglet « Journaux ».
+                // File following resumes from the end: the view starts
+                // from zero, like the old "Logs" tab.
                 if let Some(logs) = &mut self.logs {
                     *logs = LogPanel::default();
                 }
@@ -210,16 +210,16 @@ impl SettingsPanel {
         };
     }
 
-    /// Ouvre les journaux sous « À propos » (F149) ; déjà ouverts, rien ne
-    /// change.
+    /// Opens the logs under "About" (F149); already open, nothing
+    /// changes.
     pub(crate) fn reveal_logs(&mut self) {
         if self.logs.is_none() {
             self.logs = Some(LogPanel::default());
         }
     }
 
-    /// Ligne en cours de saisie dans l'onglet « Raccourcis », s'il y en a
-    /// une.
+    /// Row being input in the "Shortcuts" tab, if there is
+    /// one.
     pub(crate) fn capture_line(&self) -> Option<ShortcutLine> {
         self.shortcuts().and_then(|panel| panel.capture.line())
     }
@@ -234,7 +234,7 @@ impl SettingsPanel {
         }
     }
 
-    /// Onglet « Raccourcis », s'il est affiché.
+    /// "Shortcuts" tab, if it is displayed.
     pub(crate) fn shortcuts_mut(&mut self) -> Option<&mut ShortcutsPanel> {
         match &mut self.page {
             SettingsPage::Shortcuts(panel) => Some(panel),
@@ -245,7 +245,7 @@ impl SettingsPanel {
         }
     }
 
-    /// Onglet « Identité », s'il est affiché.
+    /// "Identity" tab, if it is displayed.
     pub(crate) fn identity_mut(&mut self) -> Option<&mut IdentityPanel> {
         match &mut self.page {
             SettingsPage::Identity(identity) => Some(identity),
@@ -256,7 +256,7 @@ impl SettingsPanel {
         }
     }
 
-    /// Journaux affichés sous « À propos », s'ils le sont.
+    /// Logs displayed under "About", if they are.
     pub(crate) fn logs(&self) -> Option<&LogPanel> {
         match self.page {
             SettingsPage::About => self.logs.as_ref(),
@@ -267,12 +267,12 @@ impl SettingsPanel {
         }
     }
 
-    /// La vue des journaux est-elle affichée ?
+    /// Is the logs view displayed?
     pub(crate) fn logs_shown(&self) -> bool {
         self.logs().is_some()
     }
 
-    /// Journaux affichés sous « À propos », s'ils le sont.
+    /// Logs displayed under "About", if they are.
     pub(crate) fn logs_mut(&mut self) -> Option<&mut LogPanel> {
         match self.page {
             SettingsPage::About => self.logs.as_mut(),
@@ -283,8 +283,8 @@ impl SettingsPanel {
         }
     }
 
-    /// Échap : renonce d'abord à ce que l'onglet a en cours ; `false` s'il
-    /// n'y avait rien (la page se ferme alors).
+    /// Escape: first gives up what the tab has in progress; `false` if
+    /// there was nothing (the page then closes).
     pub(crate) fn cancel(&mut self) -> bool {
         match &mut self.page {
             SettingsPage::Identity(identity) => identity.cancel(),
@@ -297,8 +297,8 @@ impl SettingsPanel {
         }
     }
 
-    /// L'action est-elle possible sur l'onglet affiché ? Le changement
-    /// d'onglet l'est toujours.
+    /// Is the action possible on the displayed tab? Changing
+    /// tab always is.
     pub(crate) fn accepts(&self, intent: &Intent) -> bool {
         if matches!(intent, Intent::ShowSettingsTab(_)) {
             return true;
@@ -339,7 +339,7 @@ impl SettingsPanel {
     }
 }
 
-/// Actions de l'onglet « Audio et micro », réglages avancés compris
+/// Actions of the "Audio and microphone" tab, advanced settings included
 /// (F146).
 fn audio_accepts(intent: &Intent) -> bool {
     matches!(
@@ -374,8 +374,8 @@ mod tests {
         last
     }
 
-    /// F100 : un modificateur seul est retenu à son relâchement ; deux
-    /// modificateurs, même relâchés l'un après l'autre, sont refusés.
+    /// F100: a modifier alone is kept on its release; two
+    /// modifiers, even released one after the other, are refused.
     #[test]
     fn a_lone_modifier_is_chosen_on_release_and_a_chord_is_refused() {
         assert_eq!(run(&[&[Control], &[]]), ChordStep::Chosen(Control));

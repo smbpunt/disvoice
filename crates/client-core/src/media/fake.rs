@@ -1,10 +1,10 @@
-//! Faux des traits de la chaîne de partage, pour les tests : mire animée
-//! (source d'écran), bip stéréo (son du partage), et codec H.264 de test
-//! (OpenH264 compilé depuis les sources, dépendance de test seulement).
+//! Fakes of the share chain traits, for tests: animated test pattern
+//! (screen source), stereo beep (share sound), and test H.264 codec
+//! (OpenH264 built from source, test dependency only).
 //!
-//! La mire porte son numéro et une étiquette en clair (une rangée de carrés
-//! noirs et blancs), relus après décodage : un test sait quelle image il
-//! compare à quelle autre, même après des pertes ou une bascule.
+//! The pattern carries its number and a plain label (a row of black
+//! and white squares), read back after decoding: a test knows which image it
+//! compares to which other, even after losses or a switch.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -27,20 +27,20 @@ use super::traits::{
     VideoDecoder, VideoEncoder,
 };
 
-/// Bits du numéro d'image écrits dans la mire.
+/// Bits of the frame number written into the pattern.
 const INDEX_BITS: u32 = 16;
 
-/// Bits de l'étiquette (qui partage) écrits dans la mire.
+/// Bits of the label (who shares) written into the pattern.
 const TAG_BITS: u32 = 4;
 
-/// Carrés de la rangée codée.
+/// Squares of the coded row.
 const CODE_BLOCKS: u32 = INDEX_BITS + TAG_BITS;
 
-/// Fréquences du bip : gauche et droite.
+/// Beep frequencies: left and right.
 pub(crate) const BEEP_HZ: (f32, f32) = (440.0, 1_000.0);
 
-/// Image `index` de la mire étiquetée `tag` : dégradé qui défile, carré
-/// qui se déplace, et rangée codée en haut.
+/// Frame `index` of the pattern labelled `tag`: scrolling gradient, moving
+/// square, and coded row at the top.
 pub(crate) fn pattern(size: FrameSize, tag: u8, index: u32) -> VideoFrame {
     let (width, height) = (size.width() as usize, size.height() as usize);
     let mut data = vec![128u8; size.nv12_len()];
@@ -81,10 +81,10 @@ pub(crate) fn pattern(size: FrameSize, tag: u8, index: u32) -> VideoFrame {
     }
     let timestamp = Duration::from_secs(1) * index / 30;
     VideoFrame::new(size, ColorRange::Limited, timestamp, data)
-        .expect("invariant : plans à la taille de l'image")
+        .expect("invariant: planes sized to the image")
 }
 
-/// Relit l'étiquette et le numéro d'une image de la mire, décodée ou non.
+/// Reads back the label and number of a pattern image, decoded or not.
 pub(crate) fn read_pattern(frame: &VideoFrame) -> (u8, u32) {
     let width = frame.size().width() as usize;
     let block = width / (CODE_BLOCKS as usize + 4);
@@ -96,8 +96,8 @@ pub(crate) fn read_pattern(frame: &VideoFrame) -> (u8, u32) {
     ((code >> INDEX_BITS) as u8, code & ((1 << INDEX_BITS) - 1))
 }
 
-/// Rapport signal sur bruit crête de la luminance de deux images de même
-/// taille, en dB.
+/// Peak signal-to-noise ratio of the luma of two images of the same
+/// size, in dB.
 pub(crate) fn psnr(sent: &VideoFrame, received: &VideoFrame) -> f64 {
     assert_eq!(sent.size(), received.size());
     let error: f64 = sent
@@ -114,7 +114,7 @@ pub(crate) fn psnr(sent: &VideoFrame, received: &VideoFrame) -> f64 {
     }
 }
 
-/// Fil d'une source de test, arrêté quand la source est lâchée.
+/// Thread of a test source, stopped when the source is dropped.
 struct Feeder {
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
@@ -141,7 +141,7 @@ impl Drop for Feeder {
     }
 }
 
-/// Source d'écran de test : la mire, au rythme demandé.
+/// Test screen source: the pattern, at the requested rate.
 pub(crate) struct TestPattern {
     size: FrameSize,
     tag: u8,
@@ -149,7 +149,7 @@ pub(crate) struct TestPattern {
 }
 
 impl TestPattern {
-    /// Mire de `size`, étiquetée `tag`.
+    /// Pattern of `size`, labelled `tag`.
     pub(crate) fn new(size: FrameSize, tag: u8) -> Self {
         Self {
             size,
@@ -186,7 +186,7 @@ impl ScreenSource for TestPattern {
     }
 }
 
-/// Son de test : 440 Hz à gauche, 1 kHz plus bas à droite, en temps réel.
+/// Test sound: 440 Hz on the left, 1 kHz lower on the right, in real time.
 #[derive(Default)]
 pub(crate) struct StereoBeep {
     feeder: Option<Feeder>,
@@ -213,7 +213,7 @@ impl ShareAudioSource for StereoBeep {
     }
 }
 
-/// Son de partage que le système ne sait pas capturer.
+/// Share sound that the system cannot capture.
 pub(crate) struct NoShareAudio;
 
 impl ShareAudioSource for NoShareAudio {
@@ -222,7 +222,7 @@ impl ShareAudioSource for NoShareAudio {
     }
 }
 
-/// Encodeur H.264 de test (OpenH264), sans images B.
+/// Test H.264 encoder (OpenH264), without B-frames.
 pub(crate) struct OpenH264Encoder {
     encoder: Option<Encoder>,
     target: EncoderTarget,
@@ -272,7 +272,7 @@ impl VideoEncoder for OpenH264Encoder {
             frame.size().width() as usize,
             frame.size().height() as usize,
         );
-        // OpenH264 lit de l'I420 : plans U et V séparés.
+        // OpenH264 reads I420: separate U and V planes.
         let mut planes = std::mem::take(&mut self.planes);
         planes.clear();
         planes.extend(frame.chroma().iter().step_by(2));
@@ -303,8 +303,8 @@ impl VideoEncoder for OpenH264Encoder {
     }
 
     fn set_target(&mut self, target: EncoderTarget) -> Result<(), MediaError> {
-        // Sans API pour changer le débit à chaud (il faudrait `unsafe`),
-        // l'encodeur de test est recréé : seulement pour un vrai changement.
+        // With no API to change the bitrate live (it would need `unsafe`),
+        // the test encoder is recreated: only for a real change.
         let ratio = f64::from(target.bitrate_kbps) / f64::from(self.target.bitrate_kbps.max(1));
         if target.frame_rate != self.target.frame_rate || !(0.8..1.25).contains(&ratio) {
             self.target = target;
@@ -314,7 +314,7 @@ impl VideoEncoder for OpenH264Encoder {
     }
 }
 
-/// Décodeur H.264 de test (OpenH264).
+/// Test H.264 decoder (OpenH264).
 pub(crate) struct OpenH264Decoder {
     decoder: Decoder,
 }
@@ -382,13 +382,13 @@ mod tests {
                 .unwrap()
                 .unwrap();
             keyframes += usize::from(encoded.is_keyframe());
-            // Annex B : un code de début en tête.
+            // Annex B: a start code at the head.
             assert!(encoded.data().starts_with(&[0, 0, 0, 1]));
             let decoded = decoder.decode(encoded.data()).unwrap().unwrap();
             assert_eq!(read_pattern(&decoded), (1, index));
             assert!(psnr(&sent, &decoded) > 30.0, "{}", psnr(&sent, &decoded));
         }
-        // La première image et celle demandée.
+        // The first image and the requested one.
         assert_eq!(keyframes, 2);
     }
 }

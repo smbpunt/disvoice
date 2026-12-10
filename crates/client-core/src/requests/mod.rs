@@ -1,5 +1,5 @@
-//! Requêtes typées sur une connexion : chacune attend l'`ack` du serveur et
-//! rend son refus éventuel (`forbidden`, `not_found`, `invalid_state`…) en
+//! Typed requests on a connection: each waits for the server's `ack` and
+//! returns its possible refusal (`forbidden`, `not_found`, `invalid_state`...) as
 //! `ConnectionError::Rejected`.
 
 mod admin;

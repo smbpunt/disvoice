@@ -1,37 +1,37 @@
-//! Salons vocaux en direct (F169, F171) : salons occupés, les plus
-//! peuplés d'abord, et noms de leurs participants, « Rom, Shadow, Kita et
-//! 2 autres ».
+//! Live voice rooms (F169, F171): busy rooms, the most
+//! populated first, and names of their participants, "Rom, Shadow, Kita and
+//! 2 others".
 
-/// Avatars montrés au plus sur une carte « En direct » (F171).
+/// Avatars shown at most on a "Live" card (F171).
 pub(crate) const MAX_FACES: usize = 4;
 
-/// Noms montrés quand il y a plus de [`MAX_FACES`] personnes.
+/// Names shown when there are more than [`MAX_FACES`] people.
 const NAMED_WHEN_CROWDED: usize = 3;
 
-/// Salons occupés, les plus peuplés d'abord ; à égalité, l'ordre reçu
-/// (ordre de `servers.json`, puis de la liste des salons) est gardé.
+/// Busy rooms, the most populated first; on a tie, the received order
+/// (order of `servers.json`, then of the room list) is kept.
 pub(crate) fn live_rooms<T>(rooms: Vec<(T, usize)>) -> Vec<(T, usize)> {
     let mut live: Vec<(T, usize)> = rooms.into_iter().filter(|(_, count)| *count > 0).collect();
     live.sort_by(|(_, left), (_, right)| right.cmp(left));
     live
 }
 
-/// Salon le plus peuplé (F169), le premier dans l'ordre reçu à égalité.
+/// Most populated room (F169), the first in the received order on a tie.
 pub(crate) fn busiest<T>(rooms: Vec<(T, usize)>) -> Option<(T, usize)> {
     live_rooms(rooms).into_iter().next()
 }
 
-/// Noms d'un salon : tous jusqu'à quatre, sinon trois et le nombre des
-/// autres (toujours deux ou plus).
+/// Names of a room: all up to four, otherwise three and the number of
+/// others (always two or more).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct People {
-    /// Noms écrits, dans l'ordre reçu.
+    /// Names written, in received order.
     pub(crate) named: Vec<String>,
-    /// Personnes non nommées.
+    /// People not named.
     pub(crate) others: usize,
 }
 
-/// Noms à écrire pour ces participants.
+/// Names to write for these participants.
 pub(crate) fn people(mut names: Vec<String>) -> People {
     if names.len() <= MAX_FACES {
         return People {
@@ -60,8 +60,8 @@ mod tests {
         WelcomeText::People(people(names(list))).text(lang)
     }
 
-    /// F171 : les plus peuplés d'abord, l'ordre reçu à égalité, les salons
-    /// vides écartés.
+    /// F171: the most populated first, the received order on a tie, empty
+    /// rooms dropped.
     #[test]
     fn live_rooms_are_sorted_by_crowd() {
         let rooms = vec![("a", 2), ("b", 0), ("c", 5), ("d", 2), ("e", 1)];
@@ -74,8 +74,8 @@ mod tests {
         assert_eq!(busiest(vec![("a", 0)]), None);
     }
 
-    /// F171 : « Rom, Shadow, Kita et 2 autres » ; jusqu'à quatre, tous les
-    /// noms.
+    /// F171: "Rom, Shadow, Kita and 2 others"; up to four, all the
+    /// names.
     #[test]
     fn names_end_with_and_n_others() {
         assert_eq!(line(&["Lou"], Lang::Fr), "Lou");

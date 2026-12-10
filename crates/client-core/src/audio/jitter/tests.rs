@@ -1,4 +1,4 @@
-//! Tests du tampon de gigue, sur des flux simulés.
+//! Tests of the jitter buffer, on simulated streams.
 
 use super::*;
 
@@ -14,9 +14,9 @@ fn frame(index: u64) -> Playout {
     Playout::Frame(payload(index))
 }
 
-/// Flux simulé : la trame `i` part à `i × period` ms et arrive `delay(i)` ms
-/// plus tard ; le lecteur tire une trame toutes les 20 ms. Rend ce qui a
-/// été joué et le plus grand nombre de trames gardées.
+/// Simulated stream: frame `i` leaves at `i × period` ms and arrives `delay(i)` ms
+/// later; the player draws a frame every 20 ms. Returns what was
+/// played and the largest number of frames kept.
 fn simulate(
     buffer: &mut JitterBuffer,
     count: u64,
@@ -43,7 +43,7 @@ fn simulate(
     (played, peak)
 }
 
-/// Bruit pseudo-aléatoire reproductible dans [0, 1).
+/// Reproducible pseudo-random noise in [0, 1).
 fn noise(index: u64) -> f64 {
     let mixed = index.wrapping_mul(0x9E37_79B9_7F4A_7C15).rotate_left(17);
     (mixed >> 11) as f64 / (1u64 << 53) as f64
@@ -69,10 +69,10 @@ fn high_jitter_raises_the_target_without_exceeding_60_ms() {
     let mut buffer = JitterBuffer::new();
     let (played, _) = simulate(&mut buffer, 500, 20.0, |index| 40.0 + 60.0 * noise(index));
     assert_eq!(buffer.target_delay(), Duration::from_millis(60));
-    // Malgré une gigue de 60 ms, presque tout est joué.
+    // Despite a 60 ms jitter, almost everything is played.
     assert!(count_frames(&played) > 450, "{}", count_frames(&played));
 
-    // Gigue moyenne : cible intermédiaire.
+    // Average jitter: intermediate target.
     let mut buffer = JitterBuffer::new();
     simulate(&mut buffer, 500, 20.0, |index| 40.0 + 20.0 * noise(index));
     assert_eq!(buffer.target_delay(), Duration::from_millis(40));
@@ -87,7 +87,7 @@ fn missing_frames_are_reported_lost() {
     let played: Vec<Playout> = (0..7).map(|_| buffer.pop(Duration::ZERO)).collect();
     let expected = [frame(0), frame(1), Playout::Lost, frame(3), frame(4)];
     assert_eq!(played[..5], expected);
-    // Tampon vide : une trame masquée, puis le silence.
+    // Empty buffer: one concealed frame, then silence.
     assert_eq!(played[5..], [Playout::Lost, Playout::Idle]);
 }
 
@@ -112,7 +112,7 @@ fn duplicates_and_late_frames_are_dropped() {
     buffer.push(2, payload(2), Duration::ZERO);
     assert_eq!(buffer.pop(Duration::ZERO), frame(0));
     assert_eq!(buffer.pop(Duration::ZERO), Playout::Lost);
-    // La trame 1 arrive après avoir été masquée : trop tard.
+    // Frame 1 arrives after being concealed: too late.
     buffer.push(1, payload(1), Duration::ZERO);
     buffer.push(0, payload(0), Duration::ZERO);
     assert_eq!(buffer.pop(Duration::ZERO), frame(2));
@@ -123,10 +123,10 @@ fn duplicates_and_late_frames_are_dropped() {
 #[test]
 fn a_short_burst_is_played_after_the_target_delay() {
     let mut buffer = JitterBuffer::new();
-    // Gigue forte : la cible passe à 60 ms.
+    // Strong jitter: the target goes to 60 ms.
     simulate(&mut buffer, 300, 20.0, |index| 60.0 * noise(index));
     assert_eq!(buffer.target_delay(), Duration::from_millis(60));
-    // Une seule trame arrive : elle est jouée après 60 ms d'attente.
+    // A single frame arrives: it is played after 60 ms of waiting.
     let start = ms(300.0 * 20.0 + 30.0);
     buffer.push(300, payload(300), start);
     assert_eq!(buffer.pop(start), Playout::Idle);
@@ -151,23 +151,23 @@ fn memory_stays_bounded_and_jumps_restart_the_stream() {
 
 #[test]
 fn clock_drift_is_absorbed_by_skipping_frames() {
-    // L'émetteur est 2 % plus rapide que notre lecture.
+    // The sender is 2% faster than our playback.
     let mut buffer = JitterBuffer::new();
     let (played, peak) = simulate(&mut buffer, 2_000, 19.6, |index| 30.0 + noise(index));
-    assert!(peak <= 4, "{peak} trames gardées");
+    assert!(peak <= 4, "{peak} frames kept");
     let lost = played
         .iter()
         .filter(|playout| **playout == Playout::Lost)
         .count();
-    assert!(lost <= 1, "{lost} trames masquées");
-    // Les trames sautées compensent l'avance : environ 2 %.
+    assert!(lost <= 1, "{lost} frames concealed");
+    // The skipped frames make up for the lead: about 2%.
     let frames = count_frames(&played);
-    assert!((1_920..2_000).contains(&frames), "{frames} trames jouées");
+    assert!((1_920..2_000).contains(&frames), "{frames} frames played");
 
-    // L'émetteur est plus lent : le tampon se vide et se remplit à nouveau,
-    // sans grossir.
+    // The sender is slower: the buffer empties and fills up again,
+    // without growing.
     let mut buffer = JitterBuffer::new();
     let (played, peak) = simulate(&mut buffer, 1_000, 21.0, |index| 30.0 + noise(index));
-    assert!(peak <= 3, "{peak} trames gardées");
+    assert!(peak <= 3, "{peak} frames kept");
     assert_eq!(count_frames(&played), 1_000);
 }

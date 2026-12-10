@@ -1,5 +1,5 @@
-//! Exécution d'un appel d'outil sur un [`AdminLink`] : une requête au
-//! serveur, puis sa réponse ou son refus mis en texte pour le LLM.
+//! Execution of a tool call on an [`AdminLink`]: one request to the
+//! server, then its response or refusal turned into text for the LLM.
 
 use serde_json::Value;
 
@@ -8,7 +8,7 @@ use super::describe::{self, ToolReply};
 use super::explain;
 use super::link::AdminLink;
 
-/// Exécute un appel validé.
+/// Executes a validated call.
 pub async fn execute<L: AdminLink>(link: &mut L, call: ToolCall) -> ToolReply {
     let tool = call.tool();
     let result = match call {
@@ -51,8 +51,8 @@ pub async fn execute<L: AdminLink>(link: &mut L, call: ToolCall) -> ToolReply {
     }
 }
 
-/// Valide puis exécute l'appel de l'outil `name` avec les `arguments`
-/// JSON reçus du LLM ; un appel invalide n'atteint pas le serveur.
+/// Validates then executes the call of tool `name` with the JSON
+/// `arguments` received from the LLM; an invalid call does not reach the server.
 pub async fn call_tool<L: AdminLink>(link: &mut L, name: &str, arguments: Value) -> ToolReply {
     match ToolCall::parse(name, arguments) {
         Ok(call) => execute(link, call).await,

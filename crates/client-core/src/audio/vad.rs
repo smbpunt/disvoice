@@ -1,18 +1,18 @@
-//! Détection de voix à seuil (F20) : on parle dès qu'un bloc dépasse le
-//! seuil, et on le reste pendant un temps de maintien après le dernier bloc
-//! fort, pour ne pas hacher les fins de mots. Les transitions servent à
-//! envoyer `set_speaking` (F25).
+//! Threshold voice detection (F20): one speaks as soon as a block exceeds the
+//! threshold, and stays so for a hold time after the last loud
+//! block, so as not to chop word endings. The transitions are used to
+//! send `set_speaking` (F25).
 
 use disvoice_protocol::SpeakingState;
 
 use super::level::Level;
 use super::settings::VoiceThreshold;
 
-/// Temps de maintien après le dernier bloc au-dessus du seuil, en blocs de
-/// 10 ms (300 ms).
+/// Hold time after the last block above the threshold, in
+/// 10 ms blocks (300 ms).
 pub(crate) const HOLD_BLOCKS: u32 = 30;
 
-/// Détecteur de voix d'un micro.
+/// Voice detector of a microphone.
 #[derive(Debug)]
 pub(crate) struct VoiceDetector {
     threshold: VoiceThreshold,
@@ -38,8 +38,8 @@ impl VoiceDetector {
         self.state
     }
 
-    /// Prend en compte le niveau d'un bloc de 10 ms ; rend le nouvel état
-    /// s'il a changé.
+    /// Takes the level of a 10 ms block into account; returns the new state
+    /// if it changed.
     pub(crate) fn update(&mut self, level: Level) -> Option<SpeakingState> {
         if level.exceeds(self.threshold) {
             self.hold = HOLD_BLOCKS;
@@ -55,15 +55,15 @@ impl VoiceDetector {
         }
     }
 
-    /// Passe immédiatement en parole (push-to-talk enfoncé) ; rend la
-    /// transition éventuelle.
+    /// Switches immediately to speech (push-to-talk pressed); returns the
+    /// possible transition.
     pub(crate) fn speak(&mut self) -> Option<SpeakingState> {
         self.hold = 0;
         self.transition(SpeakingState::Speaking)
     }
 
-    /// Repasse immédiatement en silence (micro coupé) ; rend la transition
-    /// éventuelle.
+    /// Switches immediately back to silence (microphone muted); returns the
+    /// possible transition.
     pub(crate) fn silence(&mut self) -> Option<SpeakingState> {
         self.hold = 0;
         self.transition(SpeakingState::Silent)
@@ -92,7 +92,7 @@ mod tests {
         assert_eq!(detector.update(level(-60.0)), None);
         assert_eq!(detector.update(level(-20.0)), Some(SpeakingState::Speaking));
         assert_eq!(detector.update(level(-20.0)), None);
-        // Fin de mot : on reste « parle » pendant le maintien.
+        // End of word: we stay "speaking" during the hold.
         for _ in 1..HOLD_BLOCKS {
             assert_eq!(detector.update(level(-60.0)), None);
             assert_eq!(detector.state(), SpeakingState::Speaking);
@@ -108,7 +108,7 @@ mod tests {
         for _ in 0..HOLD_BLOCKS / 2 {
             assert_eq!(detector.update(level(-90.0)), None);
         }
-        // La parole reprend : le maintien repart de zéro.
+        // Speech resumes: the hold starts again from zero.
         assert_eq!(detector.update(level(-10.0)), None);
         for _ in 1..HOLD_BLOCKS {
             assert_eq!(detector.update(level(-90.0)), None);

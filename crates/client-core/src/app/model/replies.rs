@@ -1,9 +1,9 @@
-//! Réponses côté modèle (F211 à F216) : « Répondre » et sa bande, envoi
-//! refusé parce que le message visé n'existe plus, case « Me prévenir
-//! quand on répond à mes messages », et ce qui compte comme une réponse
-//! qui me prévient. Les compteurs viennent de l'état connu
-//! (`UnreadCount.replies` et messages reçus en direct) ; seul le modèle
-//! décide s'ils comptent.
+//! Replies, model side (F211 to F216): "Reply" and its band, send
+//! refused because the targeted message no longer exists, "Notify me
+//! when someone replies to my messages" checkbox, and what counts as a reply
+//! that notifies me. The counters come from the known state
+//! (`UnreadCount.replies` and messages received live); only the model
+//! decides whether they count.
 
 use disvoice_protocol::{ChannelId, ChatMessage, ErrorCode, MessageId, Reply};
 
@@ -17,15 +17,15 @@ use crate::i18n::{ReplyLabel, Translated};
 use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
 
-/// Ce message me prévient-il comme une mention (F115, F215) : il me
-/// mentionne, ou il répond à un de mes messages et la case de F216 est
-/// cochée. Jamais le mien.
+/// Does this message notify me like a mention (F115, F215): it
+/// mentions me, or it replies to one of my messages and the box of F216 is
+/// ticked. Never my own.
 pub(crate) fn notifies_me(state: &ServerState, message: &ChatMessage, notice: ReplyNotice) -> bool {
     mentions_me(state, message) || (notice == ReplyNotice::On && state.replies_to_me(message))
 }
 
-/// Dernier message non lu d'un canal qui me prévient, reçu pendant la
-/// session (F170) : mention, ou réponse si la case est cochée.
+/// Last unread message of a channel that notifies me, received during the
+/// session (F170): mention, or reply if the box is ticked.
 pub(crate) fn last_unread_notice(
     state: &ServerState,
     channel: ChannelId,
@@ -42,8 +42,8 @@ pub(crate) fn last_unread_notice(
         .max_by_key(|message| message.id)
 }
 
-/// Message cité lisible d'une réponse, et son texte : de quoi tirer
-/// l'extrait de sa ligne (F212).
+/// Readable quoted message of a reply, and its text: enough to draw
+/// the excerpt of its line (F212).
 pub(crate) fn cited(message: &ChatMessage) -> Option<(MessageId, &str)> {
     match message.reply.as_ref()? {
         Reply::Available {
@@ -53,14 +53,14 @@ pub(crate) fn cited(message: &ChatMessage) -> Option<(MessageId, &str)> {
     }
 }
 
-/// Le serveur a-t-il refusé une réponse parce que le message visé
-/// n'existe plus, ou n'est plus lisible (F211) ?
+/// Did the server refuse a reply because the targeted message
+/// no longer exists, or is no longer readable (F211)?
 pub(super) fn target_gone(error: &RequestError) -> bool {
     matches!(error, RequestError::Rejected(ErrorCode::NotFound))
 }
 
 impl AppModel {
-    /// Actions sur les réponses.
+    /// Actions on replies.
     pub(super) fn reply_intent(
         &mut self,
         action: ReplyIntent,
@@ -79,8 +79,8 @@ impl AppModel {
         Vec::new()
     }
 
-    /// « Répondre » sur un message chargé du canal affiché, serveur
-    /// connecté, hors modification d'un message (F211).
+    /// "Reply" on a loaded message of the displayed channel, server
+    /// connected, outside the editing of a message (F211).
     fn start_reply(&mut self, id: MessageId, states: &dyn ServerStates) {
         let Some((server, channel)) = self.current() else {
             return;
@@ -100,19 +100,19 @@ impl AppModel {
         }
     }
 
-    /// Un message est supprimé : la bande du canal affiché qui le visait
-    /// disparaît, le brouillon reste (F211).
+    /// A message is deleted: the displayed channel's band that targeted it
+    /// disappears, the draft stays (F211).
     pub(super) fn reply_target_deleted(&mut self, server: ServerId, message: MessageId) {
         if self.selected() == Some(server) {
             self.composer.reply_target_deleted(message);
         }
     }
 
-    /// Réponse non envoyée (F211) : le texte revient dans la saisie. Le
-    /// message visé disparu (`not_found`), sans la bande, avec un avis à
-    /// part ; sinon avec la bande, si le canal de l'envoi est toujours
-    /// affiché et que le message visé y est toujours chargé, et l'avis
-    /// d'un envoi échoué.
+    /// Reply not sent (F211): the text comes back into the input. The
+    /// targeted message vanished (`not_found`), without the band, with a
+    /// separate notice; otherwise with the band, if the send's channel is still
+    /// displayed and the targeted message is still loaded there, and the notice
+    /// of a failed send.
     pub(super) fn reply_failed(
         &mut self,
         server: ServerId,

@@ -1,10 +1,10 @@
-//! F156 : toutes les couleurs, tailles, graisses, rayons, espacements et
-//! ombres viennent du thème. Le test lit tout le code du client graphique
-//! (`crates/client/src`, sous-dossiers compris), hors tests et hors
-//! exclusions de [`EXCLUDED`], et échoue sur chaque valeur de style écrite
-//! en dur, avec `fichier:ligne`. La règle exacte est dans `f156/mod.rs`.
-//! Il tourne dans `client-core` pour passer aussi sur la CI Linux, qui ne
-//! construit pas le client graphique.
+//! F156: all colours, sizes, weights, radii, spacings and
+//! shadows come from the theme. The test reads all the code of the graphical client
+//! (`crates/client/src`, subfolders included), outside tests and outside
+//! the exclusions of [`EXCLUDED`], and fails on each hard-coded
+//! style value, with `file:line`. The exact rule is in `f156/mod.rs`.
+//! It runs in `client-core` so as to also pass on the Linux CI, which does not
+//! build the graphical client.
 
 mod f156;
 
@@ -12,12 +12,12 @@ use std::path::{Path, PathBuf};
 
 use f156::{Finding, findings};
 
-/// Dossiers et fichiers non lus, chemin relatif à `crates/client/src` :
-/// - `theme` : le thème lui-même, seul endroit où les valeurs sont écrites ;
-/// - `tests`, `tests.rs` : fichiers de tests, qui comparent des valeurs.
+/// Folders and files not read, path relative to `crates/client/src`:
+/// - `theme`: the theme itself, the only place where values are written;
+/// - `tests`, `tests.rs`: test files, which compare values.
 const EXCLUDED: [&str; 3] = ["theme", "tests", "tests.rs"];
 
-/// Fichiers `.rs` sous `dir`, triés, hors [`EXCLUDED`].
+/// `.rs` files under `dir`, sorted, outside [`EXCLUDED`].
 fn rust_files(dir: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();
     for entry in std::fs::read_dir(dir).unwrap().flatten() {
@@ -43,7 +43,7 @@ fn views_take_their_style_from_the_theme() {
         .canonicalize()
         .unwrap();
     let files = rust_files(&workspace.join("crates/client/src"));
-    // Un chemin faux ne doit pas faire passer le test sans rien lire.
+    // A wrong path must not make the test pass without reading anything.
     assert!(files.len() > 35, "{} fichiers lus seulement", files.len());
     let mut report = Vec::new();
     for file in files {
@@ -55,7 +55,7 @@ fn views_take_their_style_from_the_theme() {
     }
     assert!(
         report.is_empty(),
-        "{} valeur(s) de style écrite(s) en dur, à prendre dans le thème (F156) :\n{}",
+        "{} hard-coded style value(s), to take from the theme (F156):\n{}",
         report.len(),
         report.join("\n")
     );
@@ -186,11 +186,11 @@ fn neutral_layout_and_theme_values_are_allowed() {
         "div().text_color(t.color.text).border_color(t.color.border).truncate()",
         "div().w(px(f32::from(width))).left(relative(fraction))",
         "div().font_family(t.font.mono).font_weight(t.weight.semibold)",
-        // Calcul sur le thème et longueur nommée.
+        // Calculation on the theme and named length.
         "div().p(t.space.md * 2.).w(px(WIDTH)).size(relative(1.))",
-        // Le type d'une valeur, pas une valeur construite.
+        // The type of a value, not a constructed value.
         "fn colour(t: &Theme) -> Hsla { t.color.text }\nimpl From<X> for Rgba { }",
-        // Dans un commentaire, une chaîne ou un caractère, rien ne compte.
+        // In a comment, a string or a character, nothing counts.
         "// .p_2() rgb(0xffffff)\nlet s = \"rgb(0) .p_2()\"; let c = '\\'';",
     ];
     for source in allowed {

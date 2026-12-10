@@ -1,6 +1,6 @@
-//! Serveur synchronisé à l'écran : en-tête et salons (F180), centre en
-//! chat ou en vue d'appel (F181, F184), membres en ligne (F183), et mon
-//! pseudo en bas des salons.
+//! Synchronized server on screen: header and rooms (F180), centre as
+//! chat or call view (F181, F184), online members (F183), and my
+//! nickname at the bottom of the rooms.
 
 use disvoice_protocol::{ChannelId, Role};
 
@@ -57,8 +57,8 @@ impl AppModel {
             me_monogram: Monogram::of(&me),
             me,
             my_voice: active_voice.and_then(|channel| call::in_voice(state, channel, lang)),
-            // Micro et casque sont ici quand il n'y a pas de vocal : sinon
-            // la barre d'appel les porte, quel que soit le serveur affiché.
+            // Microphone and headset are here when there is no voice: otherwise
+            // the call bar carries them, whichever server is displayed.
             mute_in_panel: voice::bar(self, states).is_none(),
             admin: state.role() == Role::Admin,
             role: ServersLabel::Role(state.role()).text(lang).to_owned(),
@@ -68,9 +68,9 @@ impl AppModel {
         }
     }
 
-    /// Centre : la vue d'appel quand le salon affiché est le vocal où
-    /// l'on est (F181), avec le partage qui y est regardé (F185), sinon le
-    /// chat du canal affiché (F184).
+    /// Centre: the call view when the displayed room is the voice room one
+    /// is in (F181), with the share watched in it (F185), otherwise the
+    /// chat of the displayed channel (F184).
     fn center(
         &self,
         slot: &Slot,

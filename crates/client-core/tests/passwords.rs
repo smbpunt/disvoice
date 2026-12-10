@@ -1,9 +1,9 @@
-//! Mot de passe gardé de bout en bout (F130 à F133), contre un vrai
-//! serveur : relance sans saisie, mot de passe changé par un admin puis
-//! redemandé et remplacé, effacé quand le serveur devient public ou est
-//! retiré, changé ou retiré par l'admin depuis son propre client. Le
-//! mot de passe n'apparaît que dans `passwords.json` : ni dans
-//! `servers.json`, ni dans les journaux.
+//! Saved password end to end (F130 to F133), against a real
+//! server: relaunch without input, password changed by an admin then
+//! asked again and replaced, erased when the server becomes public or is
+//! removed, changed or removed by the admin from their own client. The
+//! password only appears in `passwords.json`: neither in
+//! `servers.json`, nor in the logs.
 
 #![cfg(feature = "share")]
 
@@ -24,14 +24,14 @@ use disvoice_server::RunningServer;
 use disvoice_server::ServerOptions;
 use tempfile::TempDir;
 
-/// Fichier des mots de passe gardés (F130).
+/// File of saved passwords (F130).
 const PASSWORD_FILE: &str = "passwords.json";
 
 const MISSING: &str = "Serveur protégé par mot de passe. Veuillez le saisir.";
 const WRONG: &str = "Mot de passe du serveur incorrect";
 
-/// Client de test : moteur et dossier de données, gardé d'un lancement à
-/// l'autre.
+/// Test client: engine and data folder, kept from one launch to
+/// the next.
 struct Client {
     app: AppHandle,
     dir: TempDir,
@@ -46,7 +46,7 @@ impl Client {
     }
 
     fn send(&self, intent: Intent) {
-        assert!(self.app.send(intent), "moteur arrêté");
+        assert!(self.app.send(intent), "engine stopped");
     }
 
     async fn wait(&self, what: &str, done: impl Fn(&AppView) -> bool) -> Arc<AppView> {
@@ -54,18 +54,18 @@ impl Client {
         wait(&mut views, what, done).await
     }
 
-    /// Ferme le client puis le relance sur le même dossier (F130).
+    /// Closes the client then relaunches it on the same folder (F130).
     async fn relaunch(self) -> Self {
         self.app.shutdown().await;
         Self::launch(self.dir).await
     }
 
-    /// Mots de passe gardés, relus dans le fichier : (adresse, mot de passe).
+    /// Saved passwords, read back from the file: (address, password).
     fn kept(&self) -> Vec<(String, String)> {
         kept_in(self.dir.path())
     }
 
-    /// Attend que le fichier garde exactement ces mots de passe.
+    /// Waits until the file keeps exactly these passwords.
     async fn until_kept(&self, what: &str, expected: &[&str]) {
         let deadline = tokio::time::Instant::now() + WAIT;
         loop {
@@ -75,7 +75,7 @@ impl Client {
             }
             assert!(
                 tokio::time::Instant::now() < deadline,
-                "attendu : {what} ; gardés : {} entrée(s)",
+                "expected: {what}; kept: {} entrie(s)",
                 kept.len()
             );
             tokio::time::sleep(Duration::from_millis(20)).await;
@@ -87,13 +87,13 @@ fn kept_in(dir: &Path) -> Vec<(String, String)> {
     let Ok(text) = std::fs::read_to_string(dir.join(PASSWORD_FILE)) else {
         return Vec::new();
     };
-    // Illisible : rien de gardé.
+    // Unreadable: nothing kept.
     let Ok(file) = serde_json::from_str::<serde_json::Value>(&text) else {
         return Vec::new();
     };
     file["servers"]
         .as_array()
-        .expect("liste des serveurs")
+        .expect("server list")
         .iter()
         .map(|entry| {
             let field = |name: &str| entry[name].as_str().expect("texte").to_owned();
@@ -102,7 +102,7 @@ fn kept_in(dir: &Path) -> Vec<(String, String)> {
         .collect()
 }
 
-/// Le serveur « Chez nous » est connecté, sans fenêtre.
+/// The "Chez nous" server is connected, without a window.
 fn connected(view: &AppView) -> bool {
     listed_and_connected(view, "Chez nous")
 }
@@ -114,12 +114,12 @@ fn prompt_reason(view: &AppView) -> Option<&str> {
     }
 }
 
-/// Serveur dont Alice est admin (par sa clé, dans la configuration).
-/// Rend aussi la ligne des admins, pour redémarrer le serveur.
+/// Server whose admin is Alice (by her key, in the configuration).
+/// Also returns the admins line, to restart the server.
 async fn protected_setup() -> (RunningServer, TempDir, String, Client) {
     let data = tempfile::tempdir().expect("dossier temporaire");
     let alice_dir = tempfile::tempdir().expect("dossier temporaire");
-    let (identity, _) = Identity::load_or_create(alice_dir.path()).expect("identité");
+    let (identity, _) = Identity::load_or_create(alice_dir.path()).expect("identity");
     let admins = format!("admins = [\"{}\"]", identity.public_key().to_hex());
     let server = server_with_admins(free_port(), data.path(), &admins).await;
     let alice = Client::launch(alice_dir).await;
@@ -127,7 +127,7 @@ async fn protected_setup() -> (RunningServer, TempDir, String, Client) {
     (server, data, admins, alice)
 }
 
-/// Ajoute le serveur par le formulaire, avec ou sans mot de passe.
+/// Adds the server through the form, with or without a password.
 async fn add_server(
     client: &Client,
     server: &RunningServer,
@@ -143,62 +143,58 @@ async fn add_server(
         client.send(Intent::Edit(Field::Password, password.into()));
     }
     client.send(Intent::ConfirmAddServer);
-    client.wait("serveur ajouté", connected).await;
+    client.wait("server added", connected).await;
 }
 
-/// L'admin protège le serveur depuis son client ; il garde le nouveau mot
-/// de passe dès que le serveur l'accepte (F133).
+/// The admin protects the server from their client; they keep the new
+/// password as soon as the server accepts it (F133).
 async fn set_password(alice: &Client, password: &str) {
     alice.send(Intent::Admin(AdminIntent::Open));
     alice.send(Intent::Edit(Field::ServerPassword, password.into()));
     alice.send(Intent::Admin(AdminIntent::SetPassword));
-    alice
-        .until_kept("mot de passe de l'admin gardé", &[password])
-        .await;
+    alice.until_kept("admin's password kept", &[password]).await;
     alice.send(Intent::Cancel);
 }
 
-/// L'admin rend le serveur public : son mot de passe gardé est effacé
+/// The admin makes the server public: their saved password is erased
 /// (F133).
 async fn make_public(alice: &Client) {
     alice.send(Intent::Admin(AdminIntent::Open));
     alice.send(Intent::Admin(AdminIntent::MakePublic));
-    alice
-        .until_kept("mot de passe de l'admin effacé", &[])
-        .await;
+    alice.until_kept("admin's password erased", &[]).await;
     alice.send(Intent::Cancel);
 }
 
-/// Le client demande le mot de passe pour cette raison (F66) ; rien n'est
-/// gardé tant qu'il n'est pas accepté. Le bon mot de passe reconnecte et
-/// est gardé (F131).
+/// The client asks for the password for this reason (F66); nothing is
+/// kept until it is accepted. The right password reconnects and
+/// is kept (F131).
 async fn answer_prompt(client: &Client, reason: &str, password: &str) {
     client
-        .wait("mot de passe demandé", |view| {
-            prompt_reason(view) == Some(reason)
-        })
+        .wait("password asked", |view| prompt_reason(view) == Some(reason))
         .await;
-    client.until_kept("rien de gardé avant l'accord", &[]).await;
+    client
+        .until_kept("nothing kept before the agreement", &[])
+        .await;
     client.send(Intent::Edit(Field::PromptPassword, password.into()));
     client.send(Intent::ConfirmPassword);
-    client.wait("reconnecté", connected).await;
+    client.wait("reconnected", connected).await;
     client
-        .until_kept("mot de passe accepté gardé", &[password])
+        .until_kept("accepted password kept", &[password])
         .await;
 }
 
-/// Ni `servers.json` ni les journaux ne contiennent les mots de passe.
+/// Neither `servers.json` nor the logs contain the passwords.
 fn assert_nowhere_else(clients: &[&Client], journal: &str, secrets: &[&str]) {
-    assert!(!journal.is_empty(), "journal capturé");
+    assert!(!journal.is_empty(), "log captured");
     for client in clients {
-        let list = std::fs::read_to_string(client.dir.path().join(SERVER_LIST_FILE))
-            .expect("liste des serveurs");
+        let list =
+            std::fs::read_to_string(client.dir.path().join(SERVER_LIST_FILE)).expect("server list");
         for secret in secrets {
-            assert!(!list.contains(secret), "mot de passe dans servers.json");
+            assert!(!list.contains(secret), "password in servers.json");
         }
     }
     for secret in secrets {
-        assert!(!journal.contains(secret), "mot de passe dans les journaux");
+        assert!(!journal.contains(secret), "password in the logs");
     }
 }
 
@@ -206,15 +202,15 @@ fn assert_nowhere_else(clients: &[&Client], journal: &str, secrets: &[&str]) {
 fn assert_private(dir: &Path) {
     use std::os::unix::fs::PermissionsExt;
     let mode = std::fs::metadata(dir.join(PASSWORD_FILE))
-        .expect("fichier des mots de passe")
+        .expect("password file")
         .permissions()
         .mode();
-    assert_eq!(mode & 0o777, 0o600, "lisible par le seul propriétaire");
+    assert_eq!(mode & 0o777, 0o600, "readable by the owner only");
 }
 
-/// F130, F131, F133 : Bob relance son client sans rien saisir ; l'admin
-/// change le mot de passe, Bob le voit redemandé (l'ancien effacé), puis
-/// le nouveau gardé.
+/// F130, F131, F133: Bob relaunches his client without typing anything; the admin
+/// changes the password, Bob sees it asked again (the old one erased), then
+/// the new one kept.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn kept_password_survives_relaunch_and_is_replaced_after_a_change() {
     const FIRST: &str = "t35-premier-secret";
@@ -225,29 +221,29 @@ async fn kept_password_survives_relaunch_and_is_replaced_after_a_change() {
 
     let bob = Client::launch(tempfile::tempdir().expect("dossier temporaire")).await;
     add_server(&bob, &server, "bob", Some(FIRST)).await;
-    bob.until_kept("mot de passe saisi gardé", &[FIRST]).await;
+    bob.until_kept("typed password kept", &[FIRST]).await;
     let (address, _) = bob.kept().remove(0);
     assert_eq!(address, format!("127.0.0.1:{}", server.local_addr().port()));
     #[cfg(unix)]
     assert_private(bob.dir.path());
 
     let bob = bob.relaunch().await;
-    bob.wait("reconnecté sans saisie", connected).await;
+    bob.wait("reconnected without input", connected).await;
 
     set_password(&alice, SECOND).await;
     let bob = bob.relaunch().await;
     answer_prompt(&bob, WRONG, SECOND).await;
     let bob = bob.relaunch().await;
-    bob.wait("reconnecté avec le nouveau", connected).await;
+    bob.wait("reconnected with the new one", connected).await;
 
-    // Reconnexion automatique après une coupure : rien n'est demandé.
+    // Automatic reconnection after a cut: nothing is asked.
     let port = server.local_addr().port();
     server.shutdown().await;
     bob.wait("connexion perdue", |view| !connected(view)).await;
     let server = server_with_admins(port, data.path(), &admins).await;
-    bob.wait("reconnecté sans saisie après la coupure", connected)
+    bob.wait("reconnected without input after the cut", connected)
         .await;
-    alice.wait("admin reconnectée", connected).await;
+    alice.wait("admin reconnected", connected).await;
 
     assert_nowhere_else(
         &[&alice, &bob],
@@ -259,10 +255,10 @@ async fn kept_password_survives_relaunch_and_is_replaced_after_a_change() {
     server.shutdown().await;
 }
 
-/// F132, F133 : le mot de passe gardé est effacé quand le serveur devient
-/// public (annoncé en direct, ou lu dans l'instantané à la connexion),
-/// quand l'admin le retire depuis son client, et quand le serveur est
-/// retiré de la liste.
+/// F132, F133: the saved password is erased when the server becomes
+/// public (announced live, or read in the snapshot on connection),
+/// when the admin removes it from their client, and when the server is
+/// removed from the list.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn kept_password_is_forgotten_when_public_or_removed() {
     const FIRST: &str = "t35-public-un";
@@ -273,30 +269,30 @@ async fn kept_password_is_forgotten_when_public_or_removed() {
     set_password(&alice, FIRST).await;
     let bob = Client::launch(tempfile::tempdir().expect("dossier temporaire")).await;
     add_server(&bob, &server, "bob", Some(FIRST)).await;
-    bob.until_kept("mot de passe saisi gardé", &[FIRST]).await;
+    bob.until_kept("typed password kept", &[FIRST]).await;
 
-    // Devenu public pendant que Bob est connecté.
+    // Became public while Bob is connected.
     make_public(&alice).await;
-    bob.until_kept("effacé à l'annonce", &[]).await;
+    bob.until_kept("erased on the announcement", &[]).await;
 
-    // Devenu public pendant que Bob est absent : effacé à la connexion.
+    // Became public while Bob is away: erased on connection.
     set_password(&alice, SECOND).await;
     let bob = bob.relaunch().await;
     answer_prompt(&bob, MISSING, SECOND).await;
     bob.app.shutdown().await;
     make_public(&alice).await;
     let bob = Client::launch(bob.dir).await;
-    bob.wait("connecté au serveur public", connected).await;
-    bob.until_kept("effacé à la connexion", &[]).await;
+    bob.wait("connected to the public server", connected).await;
+    bob.until_kept("erased on connection", &[]).await;
 
-    // Serveur retiré de la liste.
+    // Server removed from the list.
     set_password(&alice, THIRD).await;
     let bob = bob.relaunch().await;
     answer_prompt(&bob, MISSING, THIRD).await;
-    let view = bob.wait("serveur listé", connected).await;
+    let view = bob.wait("server listed", connected).await;
     bob.send(Intent::RemoveServer(view.servers[0].id));
     bob.send(Intent::ConfirmRemoveServer);
-    bob.until_kept("effacé au retrait", &[]).await;
+    bob.until_kept("erased on removal", &[]).await;
 
     let secrets = [FIRST, SECOND, THIRD];
     assert_nowhere_else(&[&alice, &bob], &log_capture::text(&journal), &secrets);
@@ -305,8 +301,8 @@ async fn kept_password_is_forgotten_when_public_or_removed() {
     server.shutdown().await;
 }
 
-/// F132 : le `Debug` d'une demande de connexion ne montre pas le mot de
-/// passe.
+/// F132: the `Debug` of a connection request does not show the
+/// password.
 #[test]
 fn connect_request_debug_hides_the_password() {
     let request = disvoice_client_core::ConnectRequest {
@@ -317,13 +313,11 @@ fn connect_request_debug_hides_the_password() {
     assert!(!format!("{request:?}").contains("t35-debug"));
 }
 
-/// Serveur protégé dès sa création, sans admin.
+/// Server protected from its creation, without admin.
 async fn protected_from_start(data: &Path, password: &str) -> RunningServer {
     let mut options = ServerOptions::new(common::config(free_port(), ""), data.to_path_buf());
     options.initial_password = Some(ServerPassword::new(password).expect("mot de passe"));
-    disvoice_server::start(options)
-        .await
-        .expect("démarrage du serveur")
+    disvoice_server::start(options).await.expect("server start")
 }
 
 fn identity_message(view: &AppView) -> Option<&str> {
@@ -339,8 +333,8 @@ fn identity_message(view: &AppView) -> Option<&str> {
     }
 }
 
-/// F130 : après l'import d'une identité (F03), les connexions refaites
-/// envoient le mot de passe gardé, sans rien demander.
+/// F130: after the import of an identity (F03), reconnections made
+/// send the saved password, without asking anything.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn kept_password_survives_an_identity_import() {
     const SECRET: &str = "t35-import";
@@ -348,7 +342,7 @@ async fn kept_password_survives_an_identity_import() {
     let server = protected_from_start(data.path(), SECRET).await;
     let bob = Client::launch(tempfile::tempdir().expect("dossier temporaire")).await;
     add_server(&bob, &server, "bob", Some(SECRET)).await;
-    bob.until_kept("mot de passe gardé", &[SECRET]).await;
+    bob.until_kept("password kept", &[SECRET]).await;
 
     let backup = tempfile::tempdir().expect("dossier temporaire");
     let file = backup.path().join("identite.json");
@@ -356,7 +350,7 @@ async fn kept_password_survives_an_identity_import() {
     bob.send(Intent::ShowSettingsTab(SettingsTab::Identity));
     bob.send(Intent::PathChosen(file.clone()));
     bob.send(Intent::ExportIdentity);
-    bob.wait("identité exportée", |view| {
+    bob.wait("identity exported", |view| {
         identity_message(view).is_some_and(|text| text.contains("exportée"))
     })
     .await;
@@ -366,19 +360,19 @@ async fn kept_password_survives_an_identity_import() {
     ));
     bob.send(Intent::ImportIdentity);
     bob.send(Intent::ConfirmImport);
-    bob.wait("identité importée", |view| {
+    bob.wait("identity imported", |view| {
         identity_message(view).is_some_and(|text| text.contains("importée"))
     })
     .await;
     bob.send(Intent::Cancel);
-    bob.wait("reconnecté sans saisie", connected).await;
+    bob.wait("reconnected without input", connected).await;
     assert_eq!(bob.kept().len(), 1);
     bob.app.shutdown().await;
     server.shutdown().await;
 }
 
-/// Un `passwords.json` illisible n'empêche pas le lancement : le mot de
-/// passe est redemandé, puis gardé dans un fichier de nouveau lisible.
+/// An unreadable `passwords.json` does not prevent launch: the
+/// password is asked again, then kept in a file that is readable again.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn unreadable_password_file_asks_again() {
     const SECRET: &str = "t35-illisible";
@@ -390,8 +384,8 @@ async fn unreadable_password_file_asks_again() {
         address: ServerAddress::new("127.0.0.1", server.local_addr().port()).expect("adresse"),
         nickname: Nickname::new("bob").expect("pseudo"),
     });
-    list.save(dir.path()).expect("liste des serveurs");
-    std::fs::write(dir.path().join(PASSWORD_FILE), "{pas du json").expect("fichier abîmé");
+    list.save(dir.path()).expect("server list");
+    std::fs::write(dir.path().join(PASSWORD_FILE), "{pas du json").expect("damaged file");
 
     let bob = Client::launch(dir).await;
     answer_prompt(&bob, MISSING, SECRET).await;

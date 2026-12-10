@@ -1,4 +1,4 @@
-//! Règles des mots de passe gardés et fichier `passwords.json`.
+//! Rules of the kept passwords and `passwords.json` file.
 
 use super::*;
 
@@ -16,8 +16,8 @@ fn kept(saved: &SavedPasswords, server: &str) -> Option<String> {
         .map(|password| password.as_str().to_owned())
 }
 
-/// F130, F131, F133 : accepté → gardé ; changé par ce client →
-/// remplacé ; refusé → effacé.
+/// F130, F131, F133: accepted → kept; changed by this client →
+/// replaced; refused → erased.
 #[test]
 fn accepted_password_is_kept_and_refused_one_forgotten() {
     let mut saved = SavedPasswords::empty(Path::new("."));
@@ -28,12 +28,12 @@ fn accepted_password_is_kept_and_refused_one_forgotten() {
         sent: Some(&first),
     };
     assert!(saved.apply(&server, welcomed));
-    assert!(!saved.apply(&server, welcomed), "déjà gardé");
+    assert!(!saved.apply(&server, welcomed), "already kept");
     assert_eq!(kept(&saved, "a.org").as_deref(), Some("sésame"));
     let second = password("ouvre-toi");
     assert!(saved.apply(&server, PasswordEvent::Changed(Some(&second))));
     assert_eq!(kept(&saved, "a.org").as_deref(), Some("ouvre-toi"));
-    // Protégé par un autre admin : rien ne change avant le refus.
+    // Protected by another admin: nothing changes before the refusal.
     let protected = PasswordEvent::AccessChanged(ServerAccess::PasswordProtected);
     assert!(!saved.apply(&server, protected));
     assert!(saved.apply(&server, PasswordEvent::Refused));
@@ -41,8 +41,8 @@ fn accepted_password_is_kept_and_refused_one_forgotten() {
     assert!(!saved.apply(&server, PasswordEvent::Refused));
 }
 
-/// F132, F133 : retiré, devenu public (instantané, diffusion ou retrait
-/// par ce client) → effacé ; les autres serveurs restent.
+/// F132, F133: removed, became public (snapshot, broadcast or removal
+/// by this client) → erased; the other servers stay.
 #[test]
 fn removed_or_public_server_forgets_its_password() {
     let secret = password("sésame");
@@ -71,7 +71,7 @@ fn removed_or_public_server_forgets_its_password() {
     assert!(!saved.apply(&address("a.org"), anonymous));
 }
 
-/// F131 à F133 : ce que les prochaines connexions envoient.
+/// F131 to F133: what the next connections send.
 #[test]
 fn sent_password_follows_refusals_access_and_own_changes() {
     let secret = password("sésame");
@@ -121,7 +121,7 @@ fn json_round_trip_and_validation() {
     assert!(SavedPasswords::from_json(dir, bad_version).is_err());
 }
 
-/// Ni `Debug` ni une erreur de lecture ne montrent le mot de passe.
+/// Neither `Debug` nor a read error shows the password.
 #[test]
 fn password_never_shown_by_debug_or_errors() {
     let mut saved = SavedPasswords::empty(Path::new("."));
@@ -136,8 +136,8 @@ fn password_never_shown_by_debug_or_errors() {
     assert!(!error.to_string().contains("same-secret"), "{error}");
 }
 
-/// F130 : le fichier survit à la relance et n'est lisible que par son
-/// propriétaire.
+/// F130: the file survives a restart and is readable only by its
+/// owner.
 #[test]
 fn file_survives_save_and_load_and_is_private() {
     let dir = tempfile::tempdir().unwrap();

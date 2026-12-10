@@ -1,4 +1,4 @@
-//! Tests du brouillon : envoi, limite, modification, mentions.
+//! Tests of the draft: send, limit, edit, mentions.
 
 use super::*;
 
@@ -31,8 +31,8 @@ fn too_long_draft_is_kept_with_an_error() {
     assert_eq!(composer.chars(), MAX_MESSAGE_CHARS + 1);
 }
 
-/// F188 : l'erreur est gardée telle quelle et écrite dans la langue
-/// affichée.
+/// F188: the error is kept as is and written in the displayed
+/// language.
 #[test]
 fn the_error_follows_the_language() {
     let mut revisions = Revisions::default();
@@ -85,9 +85,9 @@ fn names(list: &[&str]) -> Vec<String> {
     list.iter().map(|name| (*name).to_owned()).collect()
 }
 
-/// F113 : un brouillon réécrit par le modèle (message à modifier,
-/// modification abandonnée, brouillon d'un autre canal) n'ouvre pas la
-/// liste : Entrée envoie au lieu de compléter.
+/// F113: a draft rewritten by the model (message to edit,
+/// edit abandoned, draft of another channel) does not open the
+/// list: Enter sends instead of completing.
 #[test]
 fn a_rewritten_draft_keeps_the_list_closed() {
     let mut revisions = Revisions::default();
@@ -106,9 +106,9 @@ fn a_rewritten_draft_keeps_the_list_closed() {
     assert!(!composer.mentioning());
 }
 
-/// F113 : la mention complétée est celle devant le curseur, et le
-/// curseur passe après elle ; curseur en début de texte, rien à
-/// compléter.
+/// F113: the completed mention is the one before the cursor, and the
+/// cursor moves after it; cursor at the start of the text, nothing to
+/// complete.
 #[test]
 fn the_mention_at_the_caret_is_completed() {
     let mut revisions = Revisions::default();
@@ -121,7 +121,7 @@ fn the_mention_at_the_caret_is_completed() {
     assert!(composer.accept(None, &candidates, &mut revisions));
     assert_eq!(composer.draft().text(), "@bob et @carol");
     assert_eq!(&composer.draft().text()[composer.caret()..], "et @carol");
-    // Curseur signalé hors d'un caractère : fin du texte.
+    // Cursor reported outside a character: end of the text.
     composer.edited("é".to_owned());
     composer.moved(1);
     assert_eq!(composer.caret(), 2);
@@ -139,8 +139,8 @@ fn failed_send_restores_an_empty_draft() {
     assert_eq!(composer.draft().text(), "autre");
 }
 
-/// F113 dans la zone à plusieurs lignes (F197) : un `@` en début de
-/// ligne propose les pseudos, la complétion garde les sauts de ligne.
+/// F113 in the multi-line area (F197): an `@` at the start of a
+/// line offers the nicknames, the completion keeps the line breaks.
 #[test]
 fn a_mention_after_a_line_break_is_completed() {
     let mut revisions = Revisions::default();
@@ -154,8 +154,8 @@ fn a_mention_after_a_line_break_is_completed() {
     assert_eq!(composer.draft().text(), "salut\n@carol\nfin");
 }
 
-/// Message modifié écrit avec `\r\n` : le brouillon est celui que montre
-/// le champ, et un bouton sur la sélection du champ tombe au bon endroit.
+/// Message edited written with `\r\n`: the draft is the one the
+/// field shows, and a button on the field's selection lands in the right place.
 #[test]
 fn an_edited_message_with_carriage_returns_is_cleaned() {
     let mut revisions = Revisions::default();

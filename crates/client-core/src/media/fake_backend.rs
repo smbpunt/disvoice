@@ -1,6 +1,6 @@
-//! Faux du système pour l'interface du partage (tests) : disponibilité
-//! choisie, sélecteur du client ou du système, mire et codec de test, et
-//! source qu'un test peut arrêter comme une fenêtre fermée.
+//! Fake system for the share interface (tests): chosen
+//! availability, client or system picker, test pattern and codec, and
+//! a source that a test can stop like a closed window.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -19,35 +19,35 @@ use super::traits::{
     CaptureRequest, FrameSink, ScreenSource, ShareAudioSource, VideoDecoder, VideoEncoder,
 };
 
-/// Comment le faux sélecteur répond.
+/// How the fake picker answers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum FakePick {
-    /// Mire étiquetée, avec ou sans son.
+    /// Labelled pattern, with or without sound.
     Pattern { tag: u8, audio: bool },
-    /// L'utilisateur ferme le sélecteur.
+    /// The user closes the picker.
     Cancel,
 }
 
-/// Faux système de partage.
+/// Fake share system.
 pub(crate) struct FakeShareSystem {
     support: ShareSupport,
-    /// `Some` : sélecteur dessiné par le client, avec ces sources.
+    /// `Some`: picker drawn by the client, with these sources.
     sources: Option<Vec<SourceOption>>,
     pick: Mutex<FakePick>,
-    /// Entrée de la dernière source démarrée, pour l'arrêter.
+    /// Entry of the last started source, to stop it.
     last_sink: Arc<Mutex<Option<FrameSink>>>,
-    /// Clés reçues par `pick`, dans l'ordre.
+    /// Keys received by `pick`, in order.
     picked: Mutex<Vec<Option<SourceKey>>>,
-    /// Demandes de capture reçues par les sources démarrées (F121).
+    /// Capture requests received by the started sources (F121).
     requests: Arc<Mutex<Vec<CaptureRequest>>>,
-    /// Les prochains décodeurs ne se créent pas.
+    /// The next decoders are not created.
     broken_decoder: AtomicBool,
-    /// Images clés gonflées, trop lourdes pour tout plafond (F125).
+    /// Inflated key frames, too heavy for any ceiling (F125).
     bloated: bool,
 }
 
 impl FakeShareSystem {
-    /// Partage possible, sélecteur du système, mire `tag` avec son.
+    /// Share possible, system picker, pattern `tag` with sound.
     pub(crate) fn new(tag: u8) -> Self {
         Self {
             support: ShareSupport::Available,
@@ -61,18 +61,18 @@ impl FakeShareSystem {
         }
     }
 
-    /// Encodeur aux images clés trop lourdes pour le plafond du serveur.
+    /// Encoder whose key frames are too heavy for the server's ceiling.
     pub(crate) fn with_bloated_keyframes(mut self) -> Self {
         self.bloated = true;
         self
     }
 
-    /// Les décodeurs créés désormais échouent.
+    /// Decoders created from now on fail.
     pub(crate) fn break_decoder(&self) {
         self.broken_decoder.store(true, Ordering::Relaxed);
     }
 
-    /// Partage impossible, pour cette raison.
+    /// Share impossible, for this reason.
     pub(crate) fn unavailable(support: ShareSupport) -> Self {
         Self {
             support,
@@ -80,7 +80,7 @@ impl FakeShareSystem {
         }
     }
 
-    /// Sélecteur dessiné par le client, avec ces sources.
+    /// Picker drawn by the client, with these sources.
     pub(crate) fn with_sources(mut self, sources: Vec<SourceOption>) -> Self {
         self.sources = Some(sources);
         self
@@ -91,17 +91,17 @@ impl FakeShareSystem {
         *self.pick.lock().unwrap() = pick;
     }
 
-    /// Clés reçues par `pick`.
+    /// Keys received by `pick`.
     pub(crate) fn picked(&self) -> Vec<Option<SourceKey>> {
         self.picked.lock().unwrap().clone()
     }
 
-    /// Demandes de capture reçues par les sources démarrées.
+    /// Capture requests received by the started sources.
     pub(crate) fn capture_requests(&self) -> Vec<CaptureRequest> {
         self.requests.lock().unwrap().clone()
     }
 
-    /// La dernière source partagée s'arrête d'elle-même (fenêtre fermée).
+    /// The last shared source stops by itself (window closed).
     pub(crate) fn end_source(&self) {
         if let Some(sink) = self.last_sink.lock().unwrap().as_ref() {
             sink.end();
@@ -120,7 +120,7 @@ impl SourcePicker for FakeShareSystem {
 
     fn pick(&self, choice: Option<SourceKey>, done: PickDone) {
         self.picked.lock().unwrap().push(choice);
-        // Comme le système : une clé hors de la liste est refusée.
+        // Like the system: a key outside the list is refused.
         let listed = match (&self.sources, choice) {
             (Some(sources), Some(key)) => sources.iter().any(|source| source.key == key),
             (None, None) => true,
@@ -142,7 +142,7 @@ impl SourcePicker for FakeShareSystem {
                 }),
             }),
         };
-        // Comme le sélecteur du système : réponse depuis un autre fil.
+        // Like the system picker: response from another thread.
         std::thread::spawn(move || done(result));
     }
 }
@@ -165,12 +165,12 @@ impl VideoCodecs for FakeShareSystem {
     }
 }
 
-/// Octets ajoutés à chaque image clé : bien plus qu'une seconde du plus
-/// haut plafond.
+/// Bytes added to each key frame: far more than one second of the
+/// highest ceiling.
 const BLOAT: usize = 8 * 1024 * 1024;
 
-/// Encodeur dont les images clés portent des zéros de fin (permis par
-/// H.264 Annex B), pour dépasser tout plafond.
+/// Encoder whose key frames carry trailing zeros (allowed by
+/// H.264 Annex B), to exceed any ceiling.
 struct Bloated(OpenH264Encoder);
 
 impl VideoEncoder for Bloated {
@@ -195,7 +195,7 @@ impl VideoEncoder for Bloated {
     }
 }
 
-/// Mire dont un test garde l'entrée, pour signaler sa fin.
+/// Pattern whose entry a test keeps, to signal its end.
 struct Endable {
     pattern: TestPattern,
     last_sink: Arc<Mutex<Option<FrameSink>>>,

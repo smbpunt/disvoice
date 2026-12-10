@@ -1,7 +1,7 @@
-//! Relance d'une connexion arrêtée, à la demande de l'utilisateur : après
-//! une expulsion, avec un nouveau mot de passe, ou après avoir accepté le
-//! nouveau certificat d'un serveur (alerte d'empreinte, comme SSH) ;
-//! épinglage du certificat à la première connexion.
+//! Restart of a stopped connection, at the user's request: after
+//! a kick, with a new password, or after accepting the
+//! server's new certificate (fingerprint alert, like SSH);
+//! pinning of the certificate at the first connection.
 
 use disvoice_protocol::ServerPassword;
 
@@ -13,15 +13,15 @@ use crate::address::ServerAddress;
 use crate::fingerprint::Fingerprint;
 
 impl ServerManager {
-    /// Relance la connexion arrêtée d'un serveur (expulsion, session
-    /// remplacée…), avec ce qui avait été saisi.
+    /// Restarts a server's stopped connection (kick, replaced
+    /// session...), with what had been typed.
     pub async fn reconnect(&mut self, id: ServerId) -> Result<(), RequestError> {
         self.restart(id, None).await
     }
 
-    /// Relance la connexion avec un autre mot de passe (le serveur avait
-    /// répondu `wrong_password`). Le mot de passe reste en mémoire, et il
-    /// est gardé dès que le serveur l'accepte (F131).
+    /// Restarts the connection with another password (the server had
+    /// answered `wrong_password`). The password stays in memory, and it
+    /// is kept as soon as the server accepts it (F131).
     pub async fn reconnect_with_password(
         &mut self,
         id: ServerId,
@@ -30,11 +30,11 @@ impl ServerManager {
         self.restart(id, Some(password)).await
     }
 
-    /// Fait confiance au nouveau certificat d'un serveur arrêté pour
-    /// `CertificateChanged` : l'empreinte présentée remplace l'ancienne
-    /// (enregistrée), puis la connexion repart. Refusé si le serveur n'est
-    /// pas arrêté pour cette empreinte précise, pour qu'un clic tardif ne
-    /// valide pas un autre certificat.
+    /// Trusts the new certificate of a server stopped for
+    /// `CertificateChanged`: the presented fingerprint replaces the old one
+    /// (saved), then the connection restarts. Refused if the server is
+    /// not stopped for this precise fingerprint, so that a late click does not
+    /// validate another certificate.
     pub async fn trust_certificate(
         &mut self,
         id: ServerId,
@@ -55,10 +55,10 @@ impl ServerManager {
         self.restart(id, None).await
     }
 
-    /// Remplace la connexion arrêtée d'un serveur par une nouvelle, avec la
-    /// requête et l'empreinte épinglée actuelles. Seule une connexion
-    /// arrêtée se relance : sa tâche est finie et n'émettra plus rien.
-    /// `password` remplace le mot de passe gardé en mémoire.
+    /// Replaces a server's stopped connection with a new one, with the
+    /// current request and pinned fingerprint. Only a stopped connection
+    /// can be restarted: its task is finished and will emit nothing more.
+    /// `password` replaces the password kept in memory.
     async fn restart(
         &mut self,
         id: ServerId,
@@ -84,7 +84,7 @@ impl ServerManager {
         Ok(())
     }
 
-    /// Épingle le certificat d'un serveur à sa première connexion.
+    /// Pins a server's certificate at its first connection.
     pub(super) async fn pin(&mut self, address: &ServerAddress, fingerprint: Fingerprint) {
         if self.known.pinned(address).is_some() {
             return;
@@ -93,13 +93,13 @@ impl ServerManager {
         self.save_known(address).await;
     }
 
-    /// Enregistre les empreintes épinglées, hors de la tâche asynchrone.
+    /// Saves the pinned fingerprints, outside the async task.
     pub(super) async fn save_known(&self, address: &ServerAddress) {
         let snapshot = self.known.clone();
         match tokio::task::spawn_blocking(move || snapshot.save()).await {
             Ok(Ok(())) => {}
-            Ok(Err(error)) => tracing::warn!("empreinte de {address} non enregistrée : {error}"),
-            Err(error) => tracing::warn!("empreinte de {address} non enregistrée : {error}"),
+            Ok(Err(error)) => tracing::warn!("fingerprint of {address} not saved: {error}"),
+            Err(error) => tracing::warn!("fingerprint of {address} not saved: {error}"),
         }
     }
 }

@@ -1,5 +1,5 @@
-//! Tests de la chaîne de réception : voix encodées en Opus, reçues au fil
-//! de l'eau, mixées.
+//! Tests of the receive chain: Opus-encoded voices, received as they
+//! come, mixed.
 
 use std::sync::Arc;
 
@@ -15,12 +15,12 @@ fn user(id: u64) -> UserId {
     UserId::new(id).unwrap()
 }
 
-/// Sons d'interface actifs, au volume par défaut.
+/// Interface sounds active, at the default volume.
 fn cues() -> CuePlayer {
     CuePlayer::new(Toggle::On, CueVolume::default())
 }
 
-/// Paquets Opus d'un sinus, une seconde.
+/// Opus packets of a sine, one second.
 fn packets(frequency: f32, amplitude: f32) -> Vec<Arc<[u8]>> {
     let mut encoder = VoiceEncoder::new(Bitrate::DEFAULT).unwrap();
     sine(frequency, amplitude, 48_000)
@@ -31,8 +31,8 @@ fn packets(frequency: f32, amplitude: f32) -> Vec<Arc<[u8]>> {
         .collect()
 }
 
-/// Chaque locuteur envoie une trame toutes les 20 ms (sauf `skip`) ; rend
-/// le mixage d'une seconde.
+/// Each speaker sends a frame every 20 ms (except `skip`); returns
+/// the one-second mix.
 fn run(
     playback: &mut PlaybackPipeline,
     voices: &[(UserId, Vec<Arc<[u8]>>)],
@@ -56,8 +56,8 @@ fn run(
     output
 }
 
-/// Trame jouée à `now` (canal gauche : sans partage, la voix est la même
-/// des deux côtés).
+/// Frame played at `now` (left channel: without a share, the voice is the same
+/// on both sides).
 fn left(playback: &mut PlaybackPipeline, now: Duration) -> Vec<f32> {
     let voices = *playback.voices(now);
     let stereo = playback.render(&voices, now);
@@ -98,7 +98,7 @@ fn each_user_has_a_local_volume() {
     let half = level_of(&[(1, 50)], 1);
     let double = level_of(&[(1, 200)], 1);
     let silenced = level_of(&[(1, 0)], 1);
-    // Le volume d'un autre utilisateur ne change rien.
+    // The volume of another user changes nothing.
     let other = level_of(&[(2, 0)], 1);
     assert!((half / normal - 0.5).abs() < 0.01, "{half} / {normal}");
     assert!((double / normal - 2.0).abs() < 0.02, "{double} / {normal}");
@@ -126,7 +126,7 @@ fn several_speakers_are_mixed_without_saturation() {
     assert!(rms(&output[9_600..]) > 0.5);
 }
 
-/// F58 : un son à plein volume par-dessus des voix fortes ne sature pas.
+/// F58: a full-volume sound over loud voices does not saturate.
 #[test]
 fn a_cue_over_loud_voices_does_not_saturate() {
     let loud = UserVolume::from_percent(200).unwrap();
@@ -143,7 +143,7 @@ fn a_cue_over_loud_voices_does_not_saturate() {
     assert!(output.iter().all(|sample| sample.abs() <= 1.0));
     assert!(rms(&output[..crate::audio::CUE_SAMPLES]) > 0.3);
 
-    // Seul, le son passe intact : sous le coude du limiteur.
+    // Alone, the sound passes intact: under the limiter's knee.
     let mut alone = PlaybackPipeline::new(BTreeMap::new(), MuteState::Open, cues());
     alone.set_cue_volume(CueVolume::from_percent(100).unwrap());
     alone.play_cue(CueKind::Joined);
@@ -156,7 +156,7 @@ fn a_cue_over_loud_voices_does_not_saturate() {
 fn a_lost_frame_is_concealed() {
     let mut playback = PlaybackPipeline::new(BTreeMap::new(), MuteState::Open, cues());
     let output = run(&mut playback, &[(user(1), packets(440.0, 0.4))], Some(25));
-    // La trame 25 manque à son tour de lecture : elle est masquée.
+    // Frame 25 is missing in its turn to play: it is concealed.
     let concealed = &output[25 * FRAME_SAMPLES..26 * FRAME_SAMPLES];
     assert!(rms(concealed) > 0.05, "{}", rms(concealed));
 }
@@ -167,13 +167,13 @@ fn deafened_plays_nothing() {
     let output = run(&mut playback, &[(user(1), packets(440.0, 0.4))], None);
     assert_eq!(rms(&output), 0.0);
     playback.set_mute(MuteState::MicMuted);
-    // Un autre locuteur (le premier rejouerait des horodatages déjà passés).
+    // Another speaker (the first would replay timestamps already past).
     let output = run(&mut playback, &[(user(2), packets(440.0, 0.4))], None);
     assert!(rms(&output[9_600..]) > 0.1);
 }
 
-/// F137, F138 : « Casque coupé » passe en entier, que la coupure arrive
-/// avant ou après lui ; les voix et tout autre son se taisent aussitôt.
+/// F137, F138: "Headset muted" plays in full, whether the mute arrives
+/// before or after it; the voices and any other sound go quiet at once.
 #[test]
 fn the_deafened_cue_is_played_in_full() {
     for cue_first in [true, false] {
@@ -185,15 +185,15 @@ fn the_deafened_cue_is_played_in_full() {
             playback.set_mute(MuteState::Deafened);
         } else {
             playback.set_mute(MuteState::Deafened);
-            assert!(!playback.cue_playing(), "le son d'arrivée se tait");
+            assert!(!playback.cue_playing(), "the arrival sound goes quiet");
             playback.play_cue(CueKind::Deafened);
         }
         let output = run(&mut playback, &[(user(1), packets(440.0, 0.4))], None);
         let expected = crate::audio::waveform(CueKind::Deafened);
         let cue = crate::audio::CUE_SAMPLES;
-        assert_eq!(output[..cue], expected[..], "son coupé ({cue_first})");
-        assert_eq!(rms(&output[cue..]), 0.0, "voix coupée ({cue_first})");
-        // Casque coupé, aucun autre son.
+        assert_eq!(output[..cue], expected[..], "sound muted ({cue_first})");
+        assert_eq!(rms(&output[cue..]), 0.0, "voice muted ({cue_first})");
+        // Headset muted, no other sound.
         playback.play_cue(CueKind::Undeafened);
         assert!(!playback.cue_playing());
     }
@@ -208,9 +208,9 @@ fn silent_speakers_are_forgotten() {
     assert!(playback.speakers.is_empty());
 }
 
-/// Une voix forte, sans partage, passe une seule fois au limiteur : la
-/// trame jouée est celle d'avant le son du partage, la même à gauche et à
-/// droite.
+/// A loud voice, without a share, goes through the limiter only once: the
+/// played frame is the one from before the share sound, the same on left and
+/// right.
 #[test]
 fn a_loud_voice_alone_is_limited_once() {
     let loud = UserVolume::from_percent(200).unwrap();
@@ -237,6 +237,6 @@ fn a_loud_voice_alone_is_limited_once() {
             assert_eq!(*pair, [sample, sample]);
         }
     }
-    // La voix dépasse bien le coude : le second passage l'aurait changée.
+    // The voice does exceed the knee: the second pass would have changed it.
     assert!(compressed > 1_000, "{compressed}");
 }

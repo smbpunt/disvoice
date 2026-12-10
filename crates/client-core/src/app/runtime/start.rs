@@ -1,5 +1,5 @@
-//! Modèle de départ du moteur, tiré des fichiers lus et de la
-//! configuration du lancement.
+//! Starting model of the engine, drawn from the files read and the
+//! launch configuration.
 
 use super::{AppConfig, LaunchError, ShareBackend};
 use crate::app::interface_prefs::InterfacePrefs;
@@ -7,8 +7,8 @@ use crate::app::model::AppModel;
 use crate::media::ShareSupport;
 use crate::server_list::ServerList;
 
-/// Modèle de départ : serveurs enregistrés, partage d'écran, interface et
-/// à-propos.
+/// Starting model: saved servers, screen share, interface and
+/// about.
 pub(super) async fn initial_model(
     config: &AppConfig,
     saved: ServerList,
@@ -23,8 +23,8 @@ pub(super) async fn initial_model(
     Ok(model)
 }
 
-/// F129 : partager dépend du système, lu hors des tâches Tokio. Regarder
-/// dépend d'un décodeur, vérifié ensuite sans retarder la fenêtre.
+/// F129: sharing depends on the system, read outside the Tokio tasks. Watching
+/// depends on a decoder, checked afterwards without delaying the window.
 async fn share_support(backend: ShareBackend) -> Result<ShareSupport, LaunchError> {
     tokio::task::spawn_blocking(move || backend.picker.support())
         .await

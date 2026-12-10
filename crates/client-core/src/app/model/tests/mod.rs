@@ -1,5 +1,5 @@
-//! Tests du modèle d'application, sans réseau : l'état des serveurs est une
-//! table tenue comme le ferait le gestionnaire.
+//! Application model tests, without a network: the server state is a
+//! table kept as the manager would keep it.
 
 mod about;
 mod admin;
@@ -76,23 +76,23 @@ use crate::server_list::{SavedServer, ServerList};
 use crate::servers::{ConnectionStatus, ServerEvent, ServerEventKind, ServerId};
 use crate::state::ServerState;
 
-/// Identifiant de l'utilisateur sur les serveurs de test.
+/// Identifier of the user on the test servers.
 pub(super) const ME: u64 = 1;
-/// Autre utilisateur, présent dans le canal vocal.
+/// Other user, present in the voice channel.
 pub(super) const BOB: u64 = 2;
-/// Canal texte « discussion », dans la catégorie « Jeux », 2 non-lus.
+/// Text channel "discussion", in the category "Jeux", 2 unreads.
 pub(super) const DISCUSSION: u64 = 1;
-/// Canal vocal « salon », dans la catégorie « Jeux ».
+/// Voice channel "salon", in the category "Jeux".
 pub(super) const SALON: u64 = 2;
-/// Canal texte « annonces », hors catégorie.
+/// Text channel "annonces", outside a category.
 pub(super) const ANNONCES: u64 = 3;
 
 pub(super) fn user(id: u64) -> UserId {
     UserId::new(id).unwrap()
 }
 
-/// Clic sur la barre d'un curseur à `permille` millièmes de sa longueur
-/// (R6) ; hors de 0 à 1000, au-delà d'un bord.
+/// Click on a slider's bar at `permille` thousandths of its length
+/// (R6); outside 0 to 1000, beyond an edge.
 pub(super) fn slide(slider: Slider, permille: i32) -> Intent {
     Intent::Slide(slider, TrackPoint::new(permille, 1000).expect("barre"))
 }
@@ -105,7 +105,7 @@ pub(super) fn message_id(id: u64) -> MessageId {
     MessageId::new(id).unwrap()
 }
 
-/// Message `id` de `author` dans `channel_id`, à 13:05 le 27/11/2026 UTC.
+/// Message `id` from `author` in `channel_id`, at 13:05 on 27/11/2026 UTC.
 pub(super) fn message(id: u64, channel_id: u64, author: u64) -> ChatMessage {
     ChatMessage {
         mentions: disvoice_protocol::MentionSet::none(),
@@ -142,8 +142,8 @@ fn category(id: u64, name: &str) -> CategoryInfo {
     }
 }
 
-/// Accueil d'un serveur « name » : « annonces » hors catégorie, « Jeux »
-/// (discussion, salon vocal où se trouve bob) et « Vide ».
+/// Home of a server "name": "annonces" outside a category, "Jeux"
+/// (discussion, voice room where bob is) and "Vide".
 pub(super) fn welcome(name: &str, role: Role) -> Welcome {
     let online = |id, nickname: &str| OnlineUser {
         user_id: user(id),
@@ -194,13 +194,13 @@ pub(super) fn saved(address: &str) -> SavedServer {
     }
 }
 
-/// États des serveurs et canal vocal actif, tenus comme par le
-/// gestionnaire.
+/// Server states and active voice channel, kept as the
+/// manager keeps them.
 #[derive(Default)]
 pub(super) struct TestStates {
     pub(super) servers: HashMap<ServerId, ServerState>,
     pub(super) voice: Option<(ServerId, ChannelId)>,
-    /// Empreintes enregistrées, par adresse.
+    /// Fingerprints saved, by address.
     pub(super) pins: HashMap<ServerAddress, Fingerprint>,
 }
 
@@ -218,7 +218,7 @@ impl ServerStates for TestStates {
     }
 }
 
-/// Modèle et états des serveurs, tenus comme par le moteur.
+/// Model and server states, kept as the engine keeps them.
 pub(super) struct Harness {
     pub(super) model: AppModel,
     pub(super) states: TestStates,
@@ -239,15 +239,15 @@ impl Harness {
         commands
     }
 
-    /// Clic sur la barre d'un curseur (R6) : appui à `permille` millièmes,
-    /// puis relâchement ; les commandes des deux.
+    /// Click on a slider's bar (R6): press at `permille` thousandths,
+    /// then release; the commands of both.
     pub(super) fn click(&mut self, slider: Slider, permille: i32) -> Vec<Command> {
         let mut commands = self.intent(slide(slider, permille));
         commands.extend(self.intent(Intent::ReleaseSlider(slider)));
         commands
     }
 
-    /// Événement d'un serveur, appliqué d'abord à son état.
+    /// Server event, applied first to its state.
     pub(super) fn event(&mut self, server: ServerId, kind: ServerEventKind) -> Vec<Command> {
         if let ServerEventKind::Message(message) = &kind
             && let Some(state) = self.states.servers.get_mut(&server)
@@ -258,7 +258,7 @@ impl Harness {
             .model
             .handle_event(&ServerEvent { server, kind }, &self.states);
         self.apply_local(&commands);
-        // Comme le moteur avant chaque écran publié.
+        // Like the engine before each published screen.
         self.model.sync_bodies(&self.states);
         commands
     }
@@ -267,10 +267,10 @@ impl Harness {
         self.event(server, ServerEventKind::Message(message))
     }
 
-    /// Serveur de la liste, connecté et synchronisé ; rend les effets de la
-    /// synchronisation. Le client s'ouvre sur l'accueil (F150) : le premier
-    /// serveur connecté est ensuite affiché comme par un clic dans « Vos
-    /// serveurs », et les effets de ce clic sont rendus aussi.
+    /// Server of the list, connected and synchronized; returns the effects of
+    /// the synchronization. The client opens on the home (F150): the first
+    /// connected server is then displayed as by a click in "Your
+    /// servers", and the effects of that click are returned too.
     pub(super) fn connect(&mut self, id: u32, name: &str, role: Role) -> Vec<Command> {
         let first = self.model.slots.is_empty();
         let mut commands = self.connect_in_background(id, name, role);
@@ -280,8 +280,8 @@ impl Harness {
         commands
     }
 
-    /// Serveur de la liste, connecté et synchronisé, sans rien changer à
-    /// ce qui est affiché.
+    /// Server of the list, connected and synchronized, without changing
+    /// what is displayed.
     pub(super) fn connect_in_background(
         &mut self,
         id: u32,
@@ -304,17 +304,17 @@ impl Harness {
         self.model.view(&self.states)
     }
 
-    /// Partie principale d'un serveur synchronisé.
+    /// Main part of a synchronized server.
     pub(super) fn server_view(&self) -> ServerView {
         match self.view().main {
             MainView::Server(server) => *server,
-            other => panic!("serveur attendu, reçu {other:?}"),
+            other => panic!("server expected, got {other:?}"),
         }
     }
 
-    /// Effets locaux du moteur : le marquage comme lu et la page
-    /// d'historique demandée touchent l'état tout de suite, le canal vocal
-    /// actif suit les ordres du modèle (F07).
+    /// Local effects of the engine: marking as read and the requested history
+    /// page touch the state right away, the active voice channel
+    /// follows the model's orders (F07).
     pub(super) fn apply_local(&mut self, commands: &[Command]) {
         for command in commands {
             match command {
@@ -346,8 +346,8 @@ impl Harness {
     }
 }
 
-/// Requête de page d'historique vers le haut, s'il y en a une parmi les
-/// effets, avec son `before` (`None` : `latest`).
+/// Upward history page request, if there is one among the
+/// effects, with its `before` (`None`: `latest`).
 pub(super) fn history_request(commands: &[Command]) -> Option<(ChannelId, Option<MessageId>)> {
     use disvoice_protocol::HistoryAnchor;
     history_anchor(commands).map(|(channel, anchor)| match anchor {
@@ -357,7 +357,7 @@ pub(super) fn history_request(commands: &[Command]) -> Option<(ChannelId, Option
     })
 }
 
-/// Page d'historique demandée parmi les effets, avec son ancre.
+/// History page requested among the effects, with its anchor.
 pub(super) fn history_anchor(
     commands: &[Command],
 ) -> Option<(ChannelId, disvoice_protocol::HistoryAnchor)> {

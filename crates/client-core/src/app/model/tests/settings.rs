@@ -1,7 +1,7 @@
-//! Réglages audio : seuil et niveau du micro (F20), périphériques (F22),
-//! gain, réduction de bruit et annulation d'écho (F23, F126), sons
-//! d'interface (F60), mode d'activation et touche de push-to-talk (F99,
-//! F100, F103), test du micro (F127), enregistrés à chaque changement.
+//! Audio settings: microphone threshold and level (F20), devices (F22),
+//! gain, noise reduction and echo cancellation (F23, F126), interface
+//! sounds (F60), activation mode and push-to-talk key (F99,
+//! F100, F103), microphone test (F127), saved at each change.
 
 use super::{Harness, slide};
 use crate::app::audio_prefs::AudioPrefs;
@@ -14,18 +14,18 @@ use crate::audio::{
 };
 use crate::input::ShortcutLine;
 
-/// Onglet audio de la page de réglages.
+/// Audio tab of the settings page.
 fn settings(harness: &Harness) -> AudioView {
     match harness.view().modal {
         Some(ModalView::Settings(settings)) => match *settings {
             SettingsView::Audio(audio) => *audio,
-            other => panic!("onglet audio attendu, reçu {other:?}"),
+            other => panic!("audio tab expected, got {other:?}"),
         },
-        other => panic!("réglages attendus, reçu {other:?}"),
+        other => panic!("settings expected, got {other:?}"),
     }
 }
 
-/// Ligne du push-to-talk de l'onglet « Raccourcis » (F142).
+/// Push-to-talk row of the "Shortcuts" tab (F142).
 fn ptt(harness: &Harness) -> ShortcutRowView {
     match harness.view().modal {
         Some(ModalView::Settings(settings)) => match *settings {
@@ -33,10 +33,10 @@ fn ptt(harness: &Harness) -> ShortcutRowView {
                 .rows
                 .into_iter()
                 .find(|row| row.line == ShortcutLine::PushToTalk)
-                .expect("ligne du push-to-talk"),
-            other => panic!("onglet raccourcis attendu, reçu {other:?}"),
+                .expect("push-to-talk row"),
+            other => panic!("shortcuts tab expected, got {other:?}"),
         },
-        other => panic!("réglages attendus, reçu {other:?}"),
+        other => panic!("settings expected, got {other:?}"),
     }
 }
 
@@ -51,7 +51,7 @@ fn device(name: &str) -> DeviceInfo {
     }
 }
 
-/// F22 : les périphériques sont énumérés à l'ouverture et choisis.
+/// F22: devices are enumerated on opening and chosen.
 #[test]
 fn devices_are_listed_and_chosen() {
     let mut harness = Harness::new();
@@ -62,7 +62,7 @@ fn devices_are_listed_and_chosen() {
         .model
         .devices_listed(Ok((vec![device("micro")], vec![device("casque")])));
     let DevicesView::Ready { inputs, outputs } = settings(&harness).devices else {
-        panic!("périphériques attendus");
+        panic!("devices expected");
     };
     assert_eq!(inputs.len(), 2);
     assert!(inputs[0].selected && inputs[0].choice == DeviceChoice::SystemDefault);
@@ -74,17 +74,17 @@ fn devices_are_listed_and_chosen() {
         DeviceChoice::Device("id:x".into())
     ))));
     let DevicesView::Ready { inputs, outputs } = settings(&harness).devices else {
-        panic!("périphériques attendus");
+        panic!("devices expected");
     };
     assert!(inputs[1].selected);
-    // Un choix enregistré mais absent reste visible.
+    // A saved but absent choice stays visible.
     assert!(
         outputs
             .last()
             .is_some_and(|option| option.selected && option.name.contains("absent"))
     );
 
-    // Un périphérique qui ne s'ouvre pas : retour à celui qui marche.
+    // A device that does not open: back to the one that works.
     let commands = harness.model.device_refused(
         DeviceChoice::SystemDefault,
         DeviceChoice::SystemDefault,
@@ -102,7 +102,7 @@ fn devices_are_listed_and_chosen() {
     assert!(harness.view().modal.is_none());
 }
 
-/// F20 : seuil réglable et niveau du micro en direct, sur la même échelle.
+/// F20: adjustable threshold and live microphone level, on the same scale.
 #[test]
 fn threshold_and_live_level() {
     let mut harness = Harness::new();
@@ -122,8 +122,8 @@ fn threshold_and_live_level() {
     assert!(!harness.model.wants_level());
 }
 
-/// F23 et F126 : gain borné, réduction de bruit par niveaux, annulation
-/// d'écho on/off.
+/// F23 and F126: bounded gain, noise reduction by levels, echo
+/// cancellation on/off.
 #[test]
 fn gain_and_processing() {
     let mut harness = Harness::new();
@@ -151,7 +151,7 @@ fn gain_and_processing() {
     let view = settings(&harness);
     assert!(view.noise_reduction == NoiseReduction::Off && !view.echo_cancellation);
     assert_eq!(harness.model.prefs.audio.echo_cancellation, Toggle::Off);
-    // Le volume d'un utilisateur ne se règle pas depuis les réglages.
+    // A user's volume is not set from the settings.
     let user = super::user(super::BOB);
     assert!(
         harness
@@ -160,8 +160,8 @@ fn gain_and_processing() {
     );
 }
 
-/// F60 : case « Sons d'interface » et volume, enregistrés à chaque
-/// changement et relus au lancement suivant.
+/// F60: "Interface sounds" checkbox and volume, saved at each
+/// change and read back at the next launch.
 #[test]
 fn interface_sounds_are_kept_across_launches() {
     let mut harness = Harness::new();
@@ -184,7 +184,7 @@ fn interface_sounds_are_kept_across_launches() {
     let reloaded = AudioPrefs::load(dir.path()).unwrap();
     assert_eq!(reloaded.audio.cues, Toggle::Off);
     assert_eq!(reloaded.audio.cue_volume.percent(), 90);
-    // Les réglages relus vont au moteur audio.
+    // The settings read back go to the audio engine.
     let engine = reloaded.engine_settings(None);
     assert_eq!(
         (engine.cues, engine.cue_volume.percent()),
@@ -199,8 +199,8 @@ fn press(key: &str, modifiers: Modifiers) -> Intent {
     })
 }
 
-/// F99 : le mode d'activation se choisit et s'enregistre ; activation
-/// vocale par défaut.
+/// F99: the activation mode is chosen and saved; voice
+/// activation by default.
 #[test]
 fn the_activation_mode_is_chosen_and_saved() {
     let mut harness = Harness::new();
@@ -219,21 +219,21 @@ fn the_activation_mode_is_chosen_and_saved() {
             .hint
             .is_some_and(|hint| hint.contains("Choisissez"))
     );
-    // Le mode part au moteur audio.
+    // The mode goes to the audio engine.
     assert_eq!(
         harness.model.prefs.engine_settings(None).activation,
         Activation::PushToTalk
     );
 }
 
-/// F100 : « appuyez sur une touche » : une touche seule ou un bouton de
-/// souris ; une combinaison est refusée, Échap annule.
+/// F100: "press a key": a single key or a mouse
+/// button; a combination is refused, Esc cancels.
 #[test]
 fn the_key_is_captured_by_pressing_it() {
     let mut harness = Harness::new();
     harness.intent(Intent::OpenSettings);
     harness.intent(Intent::ShowSettingsTab(SettingsTab::Shortcuts));
-    // Hors saisie, une touche ne fait rien.
+    // Outside input, a key does nothing.
     assert!(harness.intent(press("f13", Modifiers::NONE)).is_empty());
     assert!(!harness.view().captures_input());
 
@@ -264,12 +264,12 @@ fn the_key_is_captured_by_pressing_it() {
     assert!(harness.intent(Intent::Cancel).is_empty());
     assert!(
         harness.view().modal.is_some(),
-        "Échap annule d'abord la saisie"
+        "Esc cancels the input first"
     );
     assert!(!harness.view().captures_input());
 
-    // Un modificateur seul et une touche AZERTY sont des touches valides,
-    // même avec les raccourcis par défaut, qui exigent Maj (F100, F145).
+    // A lone modifier and an AZERTY key are valid keys,
+    // even with the default shortcuts, which require Shift (F100, F145).
     for (key, label) in [("shift", "Maj"), ("é", "É")] {
         harness.intent(Intent::StartKeyCapture);
         assert!(saved(&harness.intent(press(key, Modifiers::NONE))));
@@ -284,8 +284,8 @@ fn the_key_is_captured_by_pressing_it() {
     assert_eq!(ptt(&harness).shortcut, "Souris : précédent");
 }
 
-/// F100 : un modificateur seul est retenu à son relâchement ; Ctrl+A et
-/// Ctrl+Maj sont des combinaisons, refusées, et rien n'est enregistré.
+/// F100: a lone modifier is retained on its release; Ctrl+A and
+/// Ctrl+Shift are combinations, refused, and nothing is saved.
 #[test]
 fn a_lone_modifier_is_kept_on_release_and_chords_are_refused() {
     use ModifierKey::{Control, Shift};
@@ -301,7 +301,7 @@ fn a_lone_modifier_is_kept_on_release_and_chords_are_refused() {
     assert!(saved(&harness.intent(Intent::ModifiersChanged(vec![]))));
     assert_eq!(ptt(&harness).shortcut, "Ctrl");
 
-    // Ctrl+A : refus affiché dès l'appui sur A, rien au relâchement.
+    // Ctrl+A: refusal displayed as soon as A is pressed, nothing on release.
     harness.intent(Intent::StartKeyCapture);
     harness.intent(Intent::ModifiersChanged(vec![Control]));
     assert!(
@@ -313,7 +313,7 @@ fn a_lone_modifier_is_kept_on_release_and_chords_are_refused() {
     assert!(hint.contains("Ctrl"), "{hint}");
     assert!(harness.intent(Intent::ModifiersChanged(vec![])).is_empty());
 
-    // Ctrl+Maj, puis Maj relâché, puis Ctrl : rien n'est enregistré.
+    // Ctrl+Shift, then Shift released, then Ctrl: nothing is saved.
     for held in [vec![Control], vec![Control, Shift], vec![Control], vec![]] {
         assert!(harness.intent(Intent::ModifiersChanged(held)).is_empty());
     }
@@ -322,16 +322,16 @@ fn a_lone_modifier_is_kept_on_release_and_chords_are_refused() {
     assert_eq!(view.shortcut, "Ctrl");
 }
 
-/// F103 : la touche n'est suivie qu'en push-to-talk ; un refus de l'écoute
-/// est expliqué en une phrase, l'activation vocale reste possible. Saisir
-/// de nouveau la même touche fait retenter l'écoute, et l'explication ne
-/// disparaît que sur une écoute réussie.
+/// F103: the key is only followed in push-to-talk; a refusal to listen
+/// is explained in one sentence, voice activation remains possible. Typing
+/// the same key again retries the listening, and the explanation
+/// only goes away on a successful listening.
 #[test]
 fn the_key_is_watched_only_in_push_to_talk_and_a_refusal_is_explained() {
     let mut harness = Harness::new();
     let middle = InputBinding::Mouse(MouseButton::Middle);
     harness.model.prefs.push_to_talk = Some(middle.clone());
-    let watched = |harness: &Harness| harness.model.watch_request().expect("raccourcis à suivre");
+    let watched = |harness: &Harness| harness.model.watch_request().expect("shortcuts to follow");
     assert_eq!(watched(&harness).list.push_to_talk, None);
     harness.model.prefs.audio.activation = Activation::PushToTalk;
     let first = watched(&harness);
@@ -353,19 +353,19 @@ fn the_key_is_watched_only_in_push_to_talk_and_a_refusal_is_explained() {
     assert_eq!(retry.list.push_to_talk, Some(middle));
     assert_ne!(retry, first, "nouvelle tentative");
     assert_eq!(harness.model.inputs_wanted(false), Some(retry));
-    // L'explication de l'onglet audio, en attendant le résultat.
+    // The audio tab's explanation, while waiting for the result.
     harness.intent(Intent::ShowSettingsTab(SettingsTab::Audio));
     assert!(
         settings(&harness).push_to_talk.hint.is_some(),
-        "pas encore écoutée"
+        "not listened to yet"
     );
     harness.model.input_watched(Ok(()));
     assert_eq!(settings(&harness).push_to_talk.hint, None);
 }
 
-/// F103 : sans l'autorisation du système, le client explique où la donner
-/// et propose d'ouvrir ses réglages ; un système sans écoute ne le propose
-/// pas.
+/// F103: without the system's permission, the client explains where to grant it
+/// and offers to open its settings; a system without listening does not offer
+/// it.
 #[test]
 fn a_missing_permission_offers_the_system_settings() {
     let mut harness = Harness::new();

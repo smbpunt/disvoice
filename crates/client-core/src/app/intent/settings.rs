@@ -1,26 +1,26 @@
-//! Onglets de la page de réglages et filtre des journaux.
+//! Tabs of the settings page and log filter.
 
 use crate::i18n::{Lang, SettingsLabel};
 
-/// Onglet de la page de réglages (F61, F142, F147, F161, F186).
+/// Tab of the settings page (F61, F142, F147, F161, F186).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SettingsTab {
-    /// Audio et micro (F62, F146).
+    /// Audio and microphone (F62, F146).
     Audio,
-    /// Push-to-talk et raccourcis du micro et du casque (F142).
+    /// Push-to-talk and microphone and headset shortcuts (F142).
     Shortcuts,
-    /// Thème et langue (F161, F186).
+    /// Theme and language (F161, F186).
     Appearance,
-    /// Export et import de l'identité (F63).
+    /// Identity export and import (F63).
     Identity,
-    /// Version, licence, système, dossier des données et export des
-    /// journaux (F147, F148) ; journaux cachés (F149).
+    /// Version, license, system, data folder and log
+    /// export (F147, F148); hidden logs (F149).
     About,
 }
 
 impl SettingsTab {
-    /// Tous les onglets, dans l'ordre d'affichage : « Apparence » entre
-    /// « Raccourcis » et « Identité », « À propos » en dernier (F61).
+    /// All the tabs, in display order: "Appearance" between
+    /// "Shortcuts" and "Identity", "About" last (F61).
     pub const ALL: [SettingsTab; 5] = [
         SettingsTab::Audio,
         SettingsTab::Shortcuts,
@@ -29,28 +29,28 @@ impl SettingsTab {
         SettingsTab::About,
     ];
 
-    /// Libellé de l'onglet dans la langue de l'interface.
+    /// Label of the tab in the interface language.
     pub fn text(self, lang: Lang) -> &'static str {
         SettingsLabel::Tab(self).text(lang)
     }
 }
 
-/// Filtre de niveau des journaux (F64) : niveau minimal affiché.
+/// Log level filter (F64): minimum level displayed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum LogLevelFilter {
-    /// Toutes les lignes, détails de mise au point compris.
+    /// All the lines, debugging details included.
     #[default]
     All,
-    /// Informations, avertissements et erreurs.
+    /// Information, warnings and errors.
     Info,
-    /// Avertissements et erreurs.
+    /// Warnings and errors.
     Warn,
     /// Erreurs seules.
     Error,
 }
 
 impl LogLevelFilter {
-    /// Tous les filtres, dans l'ordre d'affichage.
+    /// All the filters, in display order.
     pub const ALL: [LogLevelFilter; 4] = [
         LogLevelFilter::All,
         LogLevelFilter::Info,
@@ -58,7 +58,7 @@ impl LogLevelFilter {
         LogLevelFilter::Error,
     ];
 
-    /// Libellé du filtre dans la langue de l'interface.
+    /// Label of the filter in the interface language.
     pub fn text(self, lang: Lang) -> &'static str {
         SettingsLabel::LogFilter(self).text(lang)
     }

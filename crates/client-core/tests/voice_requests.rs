@@ -1,5 +1,5 @@
-//! Requêtes vocales typées (`set_speaking`, `leave_voice`, F25) sur un vrai
-//! serveur, port libre.
+//! Typed voice requests (`set_speaking`, `leave_voice`, F25) on a real
+//! server, free port.
 
 use std::time::Duration;
 
@@ -40,7 +40,7 @@ async fn client(server: &RunningServer, nickname: &str) -> (Connection, TempDir)
     (connection, dir)
 }
 
-/// Attend le prochain message vérifiant `wanted`.
+/// Waits for the next message satisfying `wanted`.
 async fn expect(
     connection: &mut Connection,
     wanted: impl Fn(&ServerMessage) -> bool,
@@ -69,7 +69,7 @@ async fn speaking_and_leaving_are_broadcast() {
     let (mut bob, _bob_dir) = client(&server, "bob").await;
     let channel_id = lobby(&alice);
 
-    // Hors d'un canal vocal, parler est refusé.
+    // Outside a voice channel, speaking is refused.
     let refused = alice.set_speaking(SpeakingState::Speaking).await;
     assert!(matches!(
         refused,

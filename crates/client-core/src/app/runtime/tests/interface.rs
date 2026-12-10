@@ -1,6 +1,6 @@
-//! Langue et thème au lancement (F161, F186) : la langue du système est
-//! connue avant le premier message, et les choix de l'onglet « Apparence »
-//! sont relus à la relance.
+//! Language and theme at launch (F161, F186): the system language is
+//! known before the first message, and the choices of the "Appearance" tab
+//! are read back on restart.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -20,7 +20,7 @@ use crate::server_list::{SavedServer, ServerList};
 use crate::servers::ManagerOptions;
 use disvoice_protocol::{Nickname, Timestamp};
 
-/// Lance le moteur sur ce dossier, avec cette langue du système.
+/// Launches the engine on this folder, with this system language.
 pub(super) async fn launch(dir: &Path, locale: &str) -> AppHandle {
     let (fake, _streams) = FakeDevices::new(&["test"], 48_000, 1);
     let devices = Arc::new(Devices {
@@ -38,26 +38,26 @@ pub(super) async fn launch(dir: &Path, locale: &str) -> AppHandle {
     };
     launch_with(config, devices, None)
         .await
-        .expect("lancement de l'application")
+        .expect("application launch")
 }
 
-/// F186, F188 : système en anglais et réglages audio abîmés, le bandeau
-/// du lancement est en anglais dès le premier écran.
+/// F186, F188: English system and damaged audio settings, the launch
+/// banner is in English from the first screen.
 #[tokio::test]
 async fn the_launch_notice_uses_the_system_language() {
     let dir = tempfile::tempdir().expect("dossier temporaire");
-    std::fs::write(dir.path().join(AUDIO_FILE), "{ abîmé").expect("fichier abîmé");
+    std::fs::write(dir.path().join(AUDIO_FILE), "{ abîmé").expect("damaged file");
     let app = launch(dir.path(), "en-US").await;
     let view = app.views().borrow().clone();
     assert_eq!(view.lang, Lang::En);
-    let notice = view.notice.clone().expect("réglages audio remplacés");
+    let notice = view.notice.clone().expect("audio settings replaced");
     assert!(notice.starts_with("invalid audio settings: "), "{notice}");
     assert!(notice.ends_with(": default settings used"), "{notice}");
     app.shutdown().await;
 }
 
-/// F161, F186 : « English » et un thème choisis sont enregistrés, puis
-/// relus à la relance, sur un système en français.
+/// F161, F186: "English" and a theme chosen are saved, then
+/// read back on restart, on a French system.
 #[tokio::test]
 async fn language_and_theme_survive_a_restart() {
     let dir = tempfile::tempdir().expect("dossier temporaire");
@@ -70,10 +70,7 @@ async fn language_and_theme_survive_a_restart() {
     while InterfacePrefs::load(dir.path()).ok().map(saved)
         != Some((ThemeChoice::Light, LanguageChoice::En))
     {
-        assert!(
-            tokio::time::Instant::now() < deadline,
-            "réglages enregistrés"
-        );
+        assert!(tokio::time::Instant::now() < deadline, "settings saved");
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     app.shutdown().await;
@@ -85,8 +82,8 @@ async fn language_and_theme_survive_a_restart() {
     app.shutdown().await;
 }
 
-/// Dernière visite lue dans le dossier, une fois écrite et au moins égale
-/// à `after`.
+/// Last visit read from the folder, once written and at least equal
+/// to `after`.
 async fn last_visit(dir: &Path, after: Timestamp) -> Timestamp {
     let deadline = tokio::time::Instant::now() + WAIT;
     loop {
@@ -96,16 +93,13 @@ async fn last_visit(dir: &Path, after: Timestamp) -> Timestamp {
         if let Some(visit) = visit.filter(|visit| *visit >= after) {
             return visit;
         }
-        assert!(
-            tokio::time::Instant::now() < deadline,
-            "dernière visite écrite"
-        );
+        assert!(tokio::time::Instant::now() < deadline, "last visit written");
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
 }
 
-/// F167 : la dernière visite est écrite au lancement, puis à la fermeture
-/// avant que l'interface ne quitte ; le thème choisi est gardé avec elle.
+/// F167: the last visit is written at launch, then at closing
+/// before the interface quits; the chosen theme is kept with it.
 #[tokio::test]
 async fn the_last_visit_is_written_at_launch_and_at_closing() {
     let dir = tempfile::tempdir().expect("dossier temporaire");
@@ -120,29 +114,29 @@ async fn the_last_visit_is_written_at_launch_and_at_closing() {
         .map(|prefs| prefs.theme)
         != Some(ThemeChoice::Dark)
     {
-        assert!(tokio::time::Instant::now() < deadline, "thème enregistré");
+        assert!(tokio::time::Instant::now() < deadline, "theme saved");
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     app.closing().record_visit().await;
-    let prefs = InterfacePrefs::load(dir.path()).expect("réglages lisibles");
-    let closed = prefs.last_visit.expect("dernière visite");
-    assert!(closed > launched, "{closed:?} après {launched:?}");
+    let prefs = InterfacePrefs::load(dir.path()).expect("readable settings");
+    let closed = prefs.last_visit.expect("last visit");
+    assert!(closed > launched, "{closed:?} after {launched:?}");
     assert_eq!(prefs.theme, ThemeChoice::Dark);
     app.shutdown().await;
 }
 
-/// Dossier où un serveur injoignable est enregistré : l'accueil s'affiche
-/// au lancement, avec sa phrase de dernier passage.
+/// Folder where an unreachable server is saved: the home is displayed
+/// at launch, with its last-visit sentence.
 fn with_a_server(dir: &Path) {
     let mut list = ServerList::default();
     list.add(SavedServer {
         address: "127.0.0.1:1".parse().expect("adresse"),
         nickname: Nickname::new("alice").expect("pseudo"),
     });
-    list.save(dir).expect("liste des serveurs");
+    list.save(dir).expect("server list");
 }
 
-/// Phrase de dernier passage de l'accueil, une fois affiché.
+/// Last-visit sentence of the home, once displayed.
 fn shown_last_visit(app: &AppHandle) -> Option<String> {
     match &app.views().borrow().main {
         MainView::Home(home) => home.last_visit.clone(),
@@ -150,8 +144,8 @@ fn shown_last_visit(app: &AppHandle) -> Option<String> {
     }
 }
 
-/// F167 : lancer, fermer, relancer ; l'accueil dit la fermeture d'avant,
-/// vue depuis ce lancement, et non l'instant qui vient d'être écrit.
+/// F167: launch, close, relaunch; the home says the previous closing,
+/// seen from that launch, and not the instant that was just written.
 #[tokio::test]
 async fn the_relaunch_tells_the_previous_visit() {
     let dir = tempfile::tempdir().expect("dossier temporaire");
@@ -163,9 +157,9 @@ async fn the_relaunch_tells_the_previous_visit() {
     let closed = InterfacePrefs::load(dir.path())
         .ok()
         .and_then(|prefs| prefs.last_visit)
-        .expect("fermeture enregistrée");
-    // La relance écrit sa date une seule fois : dans la même milliseconde
-    // que la fermeture, elle ne la dépasserait jamais.
+        .expect("closing saved");
+    // The relaunch writes its date only once: in the same millisecond
+    // as the closing, it would never exceed it.
     while chrono::Utc::now().timestamp_millis() <= closed.0 {
         tokio::time::sleep(Duration::from_millis(1)).await;
     }
@@ -179,7 +173,7 @@ async fn the_relaunch_tells_the_previous_visit() {
     while shown_last_visit(&app) != expected {
         assert!(
             tokio::time::Instant::now() < deadline,
-            "{:?} au lieu de {expected:?}",
+            "{:?} instead of {expected:?}",
             shown_last_visit(&app)
         );
         tokio::time::sleep(Duration::from_millis(10)).await;
@@ -187,18 +181,18 @@ async fn the_relaunch_tells_the_previous_visit() {
     app.shutdown().await;
 }
 
-/// F167, F188 : réglages audio abîmés et `interface.json` impossible à
-/// écrire ; l'échec d'écriture de la date, au lancement comme à la
-/// fermeture, n'efface pas le bandeau des réglages audio remplacés.
+/// F167, F188: damaged audio settings and `interface.json` impossible to
+/// write; the failure to write the date, at launch as at
+/// closing, does not clear the banner of the replaced audio settings.
 #[tokio::test]
 async fn a_failed_visit_write_keeps_the_launch_notice() {
     let dir = tempfile::tempdir().expect("dossier temporaire");
-    std::fs::write(dir.path().join(AUDIO_FILE), "{ abîmé").expect("fichier abîmé");
-    std::fs::create_dir(dir.path().join(INTERFACE_FILE)).expect("dossier à sa place");
+    std::fs::write(dir.path().join(AUDIO_FILE), "{ abîmé").expect("damaged file");
+    std::fs::create_dir(dir.path().join(INTERFACE_FILE)).expect("folder in its place");
     let app = launch(dir.path(), "en-US").await;
     app.closing().record_visit().await;
     let notice = app.views().borrow().notice.clone();
-    let notice = notice.expect("bandeau des réglages audio");
+    let notice = notice.expect("audio settings banner");
     assert!(notice.starts_with("invalid audio settings: "), "{notice}");
     app.shutdown().await;
 }

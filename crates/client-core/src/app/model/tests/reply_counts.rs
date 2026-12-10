@@ -1,8 +1,8 @@
-//! Réponses comptées (F215, F216 ; F153, F168 à F171, F174, F177, F180
-//! étendues) : chiffres et cartes de l'accueil, « On parle de vous »,
-//! accueil calme, panneau des salons, tri « Activité » de « Vos
-//! serveurs », et la case « Me prévenir quand on répond à mes messages »
-//! qui les retire, surlignage et son compris.
+//! Counted replies (F215, F216; F153, F168 to F171, F174, F177, F180
+//! extended): home figures and cards, "Talking about you",
+//! calm home, rooms panel, "Activity" sort of "Your
+//! servers", and the "Notify me when someone replies to my messages"
+//! checkbox that removes them, highlight and sound included.
 
 use disvoice_protocol::{
     ChatMessage, MentionSet, MentionedUsers, MessageBody, Role, ServerMessage, UnreadCount,
@@ -20,7 +20,7 @@ use crate::app::view::{AppearanceView, ExcerptLook, HomePage, ModalView, Setting
 use crate::audio::CueKind;
 use crate::servers::ServerId;
 
-/// Non-lus de `channel_id` dont `replies` répondent à mes messages.
+/// Unreads of `channel_id` of which `replies` reply to my messages.
 fn replies(channel_id: u64, count: u64, replies: u64) -> UnreadCount {
     UnreadCount {
         replies,
@@ -28,8 +28,8 @@ fn replies(channel_id: u64, count: u64, replies: u64) -> UnreadCount {
     }
 }
 
-/// Deux serveurs : « Un » (affiché sur « annonces ») a 2 réponses à mes
-/// messages non lues dans « discussion », « Deux » 3 non-lus ordinaires.
+/// Two servers: "Un" (displayed on "annonces") has 2 unread replies to my
+/// messages in "discussion", "Deux" 3 ordinary unreads.
 fn two_servers() -> Harness {
     let mut harness = Harness::new();
     harness.connect(1, "Un", Role::Member);
@@ -39,8 +39,8 @@ fn two_servers() -> Harness {
     harness
 }
 
-/// Clic sur la case de l'onglet « Apparence », la page de réglages
-/// refermée ensuite ; rend le réglage enregistré.
+/// Click on the checkbox of the "Appearance" tab, the settings page
+/// closed afterwards; returns the saved setting.
 fn toggle_notice(harness: &mut Harness) -> ReplyNotice {
     harness.intent(Intent::OpenSettings);
     harness.intent(Intent::ShowSettingsTab(SettingsTab::Appearance));
@@ -49,7 +49,7 @@ fn toggle_notice(harness: &mut Harness) -> ReplyNotice {
     harness.intent(Intent::Cancel);
     match commands.as_slice() {
         [Command::SaveInterface(prefs)] => prefs.reply_notice,
-        other => panic!("réglages d'interface enregistrés attendus, reçu {other:?}"),
+        other => panic!("saved interface settings expected, got {other:?}"),
     }
 }
 
@@ -57,14 +57,14 @@ fn appearance_tab(harness: &Harness) -> AppearanceView {
     match harness.view().modal {
         Some(ModalView::Settings(settings)) => match *settings {
             SettingsView::Appearance(view) => view,
-            other => panic!("onglet apparence attendu, reçu {other:?}"),
+            other => panic!("appearance tab expected, got {other:?}"),
         },
-        other => panic!("page de réglages attendue, reçu {other:?}"),
+        other => panic!("settings page expected, got {other:?}"),
     }
 }
 
-/// Pastille des mentions de « discussion » dans le panneau des salons du
-/// serveur affiché (F180).
+/// Mention pill of "discussion" in the rooms panel of the
+/// displayed server (F180).
 fn discussion_badge(harness: &Harness) -> Option<String> {
     harness
         .server_view()
@@ -75,7 +75,7 @@ fn discussion_badge(harness: &Harness) -> Option<String> {
         .and_then(|item| item.mentions.clone())
 }
 
-/// Le son des mentions est-il parmi les effets ?
+/// Is the mention sound among the effects?
 fn cued(commands: &[Command]) -> bool {
     commands
         .iter()
@@ -91,9 +91,9 @@ fn unfiled_names(harness: &mut Harness) -> Vec<String> {
         .collect()
 }
 
-/// F168, F169, F170, F177, F180 : des réponses non lues comptent avec les
-/// mentions personnelles partout : chiffre, cartes, « On parle de vous »,
-/// panneau des salons, tri « Activité ». Case décochée, plus du tout.
+/// F168, F169, F170, F177, F180: unread replies count with the
+/// personal mentions everywhere: figure, cards, "Talking about you",
+/// rooms panel, "Activity" sort. Checkbox unticked, not at all.
 #[test]
 fn replies_count_as_mentions_until_the_box_is_unchecked() {
     let mut harness = two_servers();
@@ -102,11 +102,7 @@ fn replies_count_as_mentions_until_the_box_is_unchecked() {
     let page = busy(&harness);
     assert_eq!(figures(&page), [5, 2, 0, 2, 2]);
     let cards: Vec<&str> = page.cards.iter().map(|card| card.name.as_str()).collect();
-    assert_eq!(
-        cards,
-        ["Un", "Deux"],
-        "les réponses passent avant les non-lus"
-    );
+    assert_eq!(cards, ["Un", "Deux"], "replies come before unreads");
     assert_eq!(page.cards[0].mentions.as_deref(), Some("2"));
     assert_eq!(page.mentions.len(), 1);
     assert_eq!(page.mentions[0].place, "Un · #discussion");
@@ -122,8 +118,8 @@ fn replies_count_as_mentions_until_the_box_is_unchecked() {
     assert_eq!(discussion_badge(&harness).as_deref(), Some("2"));
 }
 
-/// F171 : une réponse non lue empêche l'accueil calme, sauf case
-/// décochée.
+/// F171: an unread reply prevents the calm home, unless the checkbox is
+/// unticked.
 #[test]
 fn an_unread_reply_breaks_the_calm_unless_unchecked() {
     let mut harness = two_servers();
@@ -134,9 +130,9 @@ fn an_unread_reply_breaks_the_calm_unless_unchecked() {
     assert!(matches!(home(&harness).page, HomePage::Calm(_)));
 }
 
-/// F215, F216 : case décochée, une réponse n'est ni surlignée, ni
-/// comptée, ni annoncée par un son ; une réponse qui me mentionne aussi
-/// reste une mention, comptée une fois.
+/// F215, F216: checkbox unticked, a reply is neither highlighted, nor
+/// counted, nor announced by a sound; a reply that also mentions me
+/// stays a mention, counted once.
 #[test]
 fn unchecked_replies_are_plain_messages_but_mentions_stay() {
     let mut harness = opened(Role::Member);
@@ -156,9 +152,9 @@ fn unchecked_replies_are_plain_messages_but_mentions_stay() {
     assert!(cued(&both));
     let state = &harness.states.servers[&SERVER];
     assert_eq!(state.unread_personal_mentions(channel(ANNONCES)), 1);
-    assert_eq!(state.unread_replies(channel(ANNONCES)), 1, "comptée à part");
+    assert_eq!(state.unread_replies(channel(ANNONCES)), 1, "counted apart");
     harness.intent(Intent::OpenHome);
-    assert_eq!(figures(&busy(&harness))[1], 1, "la mention, une fois");
+    assert_eq!(figures(&busy(&harness))[1], 1, "the mention, once");
     harness.intent(Intent::SelectServer(SERVER));
     harness.intent(Intent::SelectChannel(channel(ANNONCES)));
     assert!(!shown(&harness, 202).mentions_me);
@@ -166,12 +162,12 @@ fn unchecked_replies_are_plain_messages_but_mentions_stay() {
     toggle_notice(&mut harness);
     assert!(
         shown(&harness, 202).mentions_me,
-        "recochée, elle est surlignée"
+        "ticked again, it is highlighted"
     );
 }
 
-/// F215 : une réponse qui me mentionne aussi n'est comptée qu'une fois,
-/// case cochée comme décochée (le serveur ne la met pas dans `replies`).
+/// F215: a reply that also mentions me is only counted once,
+/// checkbox ticked as unticked (the server does not put it in `replies`).
 #[test]
 fn a_reply_that_mentions_me_is_counted_once() {
     let mut harness = opened(Role::Member);
@@ -189,8 +185,8 @@ fn a_reply_that_mentions_me_is_counted_once() {
     assert_eq!(busy(&harness).mentions[0].count, "1");
 }
 
-/// F170, F193 : le texte de « On parle de vous » est un extrait, spoiler
-/// masqué comme dans le fil ; une réponse reçue depuis le lancement y montre le sien.
+/// F170, F193: the text of "Talking about you" is an excerpt, spoiler
+/// hidden as in the thread; a reply received since launch shows its own there.
 #[test]
 fn the_home_mention_text_is_an_excerpt_with_hidden_spoilers() {
     let mut harness = opened(Role::Member);
@@ -205,7 +201,7 @@ fn the_home_mention_text_is_an_excerpt_with_hidden_spoilers() {
     let entry = busy(&harness).mentions.remove(0);
     let text = entry
         .message
-        .expect("réponse reçue pendant la session")
+        .expect("reply received during the session")
         .text;
     let whole: String = text.iter().map(|part| part.text.as_str()).collect();
     assert_eq!(whole, "fin du film : xx xxxxx x");
@@ -214,11 +210,11 @@ fn the_home_mention_text_is_an_excerpt_with_hidden_spoilers() {
         .filter(|part| part.look == ExcerptLook::Spoiler)
         .map(|part| part.text.as_str())
         .collect();
-    assert_eq!(hidden, ["xx xxxxx x"], "ni le texte ni l'emoji");
+    assert_eq!(hidden, ["xx xxxxx x"], "neither the text nor the emoji");
 }
 
-/// F215, F35 : lire le canal solde les réponses, comme les mentions ;
-/// la pastille du panneau des salons part avec elles.
+/// F215, F35: reading the channel clears the replies, like the mentions;
+/// the rooms panel pill goes with them.
 #[test]
 fn reading_the_channel_clears_the_replies() {
     let mut harness = two_servers();
@@ -238,9 +234,9 @@ fn reading_the_channel_clears_the_replies() {
     assert_eq!(discussion_badge(&harness), None);
 }
 
-/// F215 : à la reconnexion ou au rafraîchissement de la vue, le compteur
-/// des réponses reprend la valeur du serveur, sans s'ajouter à celui de
-/// la session.
+/// F215: on reconnection or view refresh, the replies counter
+/// takes the server's value back, without adding to that of
+/// the session.
 #[test]
 fn the_server_count_replaces_the_session_count() {
     let mut harness = opened(Role::Member);
@@ -258,8 +254,8 @@ fn the_server_count_replaces_the_session_count() {
     assert_eq!(count(&harness), 2);
 }
 
-/// F153 étendue : une carte de l'accueil ouvre le canal où l'on me
-/// répond, avant un canal plus actif sans réponse.
+/// F153 extended: a home card opens the channel where I am
+/// replied to, before a more active channel without a reply.
 #[test]
 fn a_card_opens_the_channel_with_a_reply() {
     let mut harness = Harness::new();

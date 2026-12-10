@@ -1,5 +1,5 @@
-//! « Vos serveurs » dans le modèle (F176) : couleur, repli, Échap avec le
-//! menu ouvert, et renommage clos quand le champ perd la main.
+//! "Your servers" in the model (F176): color, collapse, Esc with the
+//! menu open, and renaming closed when the field loses focus.
 
 use super::library::{act, library, saved_library, three_servers};
 use crate::app::intent::{Field, Intent, LibraryIntent};
@@ -7,14 +7,14 @@ use crate::app::library::FolderId;
 use crate::app::monogram::Tint;
 use crate::servers::ServerId;
 
-/// « Nouveau dossier », nom validé tel quel ; rend le dossier.
+/// "New folder", name validated as is; returns the folder.
 fn new_folder(harness: &mut super::Harness) -> FolderId {
     act(harness, LibraryIntent::NewFolder);
     harness.intent(Intent::Submit(Field::FolderName));
-    library(harness).folders.last().expect("dossier créé").id
+    library(harness).folders.last().expect("folder created").id
 }
 
-/// Noms des dossiers, et celui qui est en renommage.
+/// Names of the folders, and the one being renamed.
 fn names(harness: &super::Harness) -> (Vec<String>, Option<FolderId>) {
     let view = library(harness);
     let renaming = view
@@ -26,23 +26,23 @@ fn names(harness: &super::Harness) -> (Vec<String>, Option<FolderId>) {
     (names, renaming)
 }
 
-/// La couleur choisie dans le menu et le repli changent le dossier et
-/// sont enregistrés ; la même couleur n'écrit rien.
+/// The color chosen in the menu and the collapse change the folder and
+/// are saved; the same color writes nothing.
 #[test]
 fn color_and_collapse_are_saved() {
     let mut harness = three_servers();
     let folder = new_folder(&mut harness);
     let commands = act(&mut harness, LibraryIntent::SetColor(folder, Tint::Violet));
-    let saved = saved_library(&commands).expect("couleur enregistrée");
+    let saved = saved_library(&commands).expect("color saved");
     assert_eq!(
         saved.folder(folder).map(|folder| folder.color),
         Some(Tint::Violet)
     );
     assert_eq!(library(&harness).folders[0].color, Tint::Violet);
     let again = act(&mut harness, LibraryIntent::SetColor(folder, Tint::Violet));
-    assert!(saved_library(&again).is_none(), "même couleur");
+    assert!(saved_library(&again).is_none(), "same color");
     let commands = act(&mut harness, LibraryIntent::ToggleCollapsed(folder));
-    let saved = saved_library(&commands).expect("repli enregistré");
+    let saved = saved_library(&commands).expect("collapse saved");
     assert_eq!(
         saved.folder(folder).map(|folder| folder.collapsed),
         Some(true)
@@ -52,8 +52,8 @@ fn color_and_collapse_are_saved() {
     assert!(!library(&harness).folders[0].collapsed);
 }
 
-/// Échap avec le menu ouvert pendant un renommage ferme le menu seul ; un
-/// second Échap abandonne le renommage.
+/// Esc with the menu open during a renaming closes the menu alone; a
+/// second Esc abandons the renaming.
 #[test]
 fn escape_closes_the_menu_before_the_rename() {
     let mut harness = three_servers();
@@ -64,14 +64,14 @@ fn escape_closes_the_menu_before_the_rename() {
     harness.intent(Intent::Cancel);
     let view = &library(&harness).folders[0];
     assert!(!view.menu_open);
-    let renaming = view.renaming.as_ref().expect("renommage gardé");
+    let renaming = view.renaming.as_ref().expect("renaming kept");
     assert_eq!(renaming.name.text, "Jeux");
     harness.intent(Intent::Cancel);
     assert_eq!(names(&harness), (vec!["Nouveau dossier".into()], None));
 }
 
-/// Échap avec le menu ouvert, sans renommage : le menu se ferme, rien
-/// n'est écrit.
+/// Esc with the menu open, without renaming: the menu closes, nothing
+/// is written.
 #[test]
 fn escape_closes_an_open_menu() {
     let mut harness = three_servers();
@@ -82,8 +82,8 @@ fn escape_closes_an_open_menu() {
     assert!(!library(&harness).folders[0].menu_open);
 }
 
-/// Quitter l'onglet ou ouvrir un serveur clôt le renommage : un nom
-/// acceptable est validé et enregistré, un nom refusé est abandonné.
+/// Leaving the tab or opening a server closes the renaming: an acceptable
+/// name is validated and saved, a refused name is abandoned.
 #[test]
 fn leaving_the_tab_ends_the_rename() {
     let mut harness = three_servers();
@@ -97,13 +97,13 @@ fn leaving_the_tab_ends_the_rename() {
     act(&mut harness, LibraryIntent::StartRename(folder));
     harness.intent(Intent::Edit(Field::FolderName, "  ".into()));
     let commands = harness.intent(Intent::SelectServer(ServerId(1)));
-    assert!(saved_library(&commands).is_none(), "nom refusé");
+    assert!(saved_library(&commands).is_none(), "refused name");
     harness.intent(Intent::OpenServers);
     assert_eq!(names(&harness), (vec!["Jeux".into()], None));
 }
 
-/// Une fenêtre bloquante, ou un autre renommage, clôt le renommage en
-/// cours, validé.
+/// A blocking window, or another renaming, closes the renaming in
+/// progress, validated.
 #[test]
 fn a_modal_or_another_rename_ends_the_rename() {
     let mut harness = three_servers();

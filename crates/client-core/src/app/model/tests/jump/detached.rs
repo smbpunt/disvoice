@@ -1,5 +1,5 @@
-//! Fil détaché (F214, F35, F32) : messages reçus, lecture au bas du fil,
-//! pages dans les deux sens, envoi, canal quitté, modifications.
+//! Detached thread (F214, F35, F32): received messages, reading at the bottom of the thread,
+//! pages in both directions, send, channel left, edits.
 
 use disvoice_protocol::{ClientMessage, HistoryAnchor, MessageBody, ServerMessage};
 
@@ -13,8 +13,8 @@ use crate::app::intent::{Field, Intent};
 use crate::app::thread::{Reading, ScrollReport, ScrollTo};
 use crate::app::view::HistoryView;
 
-/// F35, F214 : fil détaché, un message reçu ne s'ajoute pas (il
-/// laisserait un trou), ne déplace rien et reste non lu.
+/// F35, F214: detached thread, a received message is not added (it
+/// would leave a gap), moves nothing and stays unread.
 #[test]
 fn a_message_received_while_detached_stays_unread_and_out_of_the_thread() {
     let mut harness = detached();
@@ -32,8 +32,8 @@ fn a_message_received_while_detached_stays_unread_and_out_of_the_thread() {
     assert_eq!(announces_unread(&harness).as_deref(), Some("1"));
 }
 
-/// F35, F214 : aux derniers messages mais remonté, un message reçu
-/// s'ajoute sans être lu ; il l'est quand le fil revient en bas.
+/// F35, F214: at the latest messages but scrolled up, a received message
+/// is added without being read; it is when the thread returns to the bottom.
 #[test]
 fn messages_are_read_only_at_the_bottom_of_the_thread() {
     let mut harness = opened();
@@ -52,7 +52,7 @@ fn messages_are_read_only_at_the_bottom_of_the_thread() {
     assert_eq!(marked_read(&commands), Some(201));
     assert_eq!(announces_unread(&harness), None);
     assert!(!chat(&harness).back_to_latest);
-    // En bas d'une fenêtre détachée, rien n'est lu.
+    // At the bottom of a detached window, nothing is read.
     let mut harness = detached();
     harness.message(
         SERVER,
@@ -66,11 +66,11 @@ fn messages_are_read_only_at_the_bottom_of_the_thread() {
     assert!(chat(&harness).back_to_latest);
 }
 
-/// F35, F214 : fil tenu en bas d'une fenêtre détachée, la page suivante
-/// qui rejoint les derniers messages est placée sur son début : rien n'est
-/// lu avant que l'interface ait appliqué ce défilement et dit où est le
-/// fil. Page longue : remonté, rien n'est lu ; page courte, que la liste
-/// ne peut pas monter : en bas, tout est lu.
+/// F35, F214: thread held at the bottom of a detached window, the next page
+/// that reaches the latest messages is placed on its start: nothing is
+/// read until the interface has applied that scroll and said where the
+/// thread is. Long page: scrolled up, nothing is read; short page, which the list
+/// cannot scroll up: at the bottom, everything is read.
 #[test]
 fn a_newer_page_reaching_the_latest_messages_is_read_only_once_seen() {
     for (reading, read) in [(Reading::Above, None), (Reading::Bottom, Some(201))] {
@@ -91,7 +91,7 @@ fn a_newer_page_reaching_the_latest_messages_is_read_only_once_seen() {
         let view = chat(&harness);
         assert_eq!(scroll(&view), Some(ScrollTo::Message(message_id(152))));
         assert!(view.back_to_latest);
-        // Un rapport d'avant ce défilement ne compte pas.
+        // A report from before that scroll does not count.
         let stale = ScrollReport {
             serial: before.map_or(0, |order| order.serial),
             reading: Reading::Bottom,
@@ -104,9 +104,9 @@ fn a_newer_page_reaching_the_latest_messages_is_read_only_once_seen() {
     }
 }
 
-/// F32, F214 : vers le bas, page par page, une page plus courte que 50
-/// rejoint les derniers messages ; vers le haut, une page courte atteint
-/// le début du canal (ou le plancher « depuis l'arrivée »).
+/// F32, F214: downwards, page by page, a page shorter than 50
+/// reaches the latest messages; upwards, a short page reaches
+/// the start of the channel (or the "since arrival" floor).
 #[test]
 fn short_pages_reach_both_ends() {
     let mut harness = detached();
@@ -136,8 +136,8 @@ fn short_pages_reach_both_ends() {
     assert!(harness.intent(Intent::LoadOlder).is_empty());
 }
 
-/// F214 : envoyer un message ramène au bas du fil ; fil détaché, les
-/// derniers messages sont redemandés, et le message envoyé y figure.
+/// F214: sending a message brings back to the bottom of the thread; thread detached, the
+/// latest messages are requested again, and the sent message is in them.
 #[test]
 fn sending_while_detached_returns_to_the_latest_messages() {
     let mut harness = detached();
@@ -162,11 +162,11 @@ fn sending_while_detached_returns_to_the_latest_messages() {
             message: own.clone(),
         },
     );
-    // La fenêtre ne change qu'à l'arrivée de la page, envoyée après le
-    // message : elle le contient.
+    // The window only changes on the page's arrival, sent after the
+    // message: it contains it.
     assert_eq!(ids(&chat(&harness)).first(), Some(&15));
     let ServerMessage::History { mut messages, .. } = page(ANNONCES, (152, 200), MORE, DONE) else {
-        unreachable!("page d'historique");
+        unreachable!("history page");
     };
     messages.insert(0, own);
     harness.message(
@@ -189,8 +189,8 @@ fn sending_while_detached_returns_to_the_latest_messages() {
     assert_eq!(announces_unread(&harness), None);
 }
 
-/// F214 : un canal quitté détaché redemande ses derniers messages ;
-/// rouvert, il s'affiche sur eux, sans mise en évidence.
+/// F214: a channel left detached requests its latest messages again;
+/// reopened, it is displayed on them, without highlight.
 #[test]
 fn a_channel_left_detached_reopens_on_its_latest_messages() {
     let mut harness = detached();
@@ -221,8 +221,8 @@ fn a_channel_left_detached_reopens_on_its_latest_messages() {
     assert_eq!(view.newer, HistoryView::Complete);
 }
 
-/// F214 : quitté pendant l'attente d'un saut, le canal redemande aussi
-/// ses derniers messages : la page du saut, arrivée après, est ignorée.
+/// F214: left while a jump is awaited, the channel also requests
+/// its latest messages again: the jump's page, arriving after, is ignored.
 #[test]
 fn a_channel_left_during_a_jump_does_not_reopen_detached() {
     let mut harness = opened();
@@ -241,9 +241,9 @@ fn a_channel_left_during_a_jump_does_not_reopen_detached() {
     assert!(focused(&view).is_empty());
 }
 
-/// La suite demandée après un message supprimé : avant la demande, la
-/// borne est le nouveau dernier message ; après, la page est prise quand
-/// même.
+/// The follow-up requested after a deleted message: before the request, the
+/// bound is the new last message; after, the page is taken
+/// all the same.
 #[test]
 fn the_next_page_after_a_deleted_message_is_kept() {
     let deleted = |id: u64| ServerMessage::MessageDeleted {
@@ -272,8 +272,8 @@ fn the_next_page_after_a_deleted_message_is_kept() {
     assert_eq!(view.newer, HistoryView::Complete);
 }
 
-/// Message modifié ou supprimé dans un fil détaché, mis en évidence
-/// compris.
+/// Message edited or deleted in a detached thread, highlight
+/// included.
 #[test]
 fn edits_and_deletions_inside_a_detached_thread() {
     let mut harness = detached();

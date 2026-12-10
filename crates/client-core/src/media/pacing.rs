@@ -1,14 +1,14 @@
-//! Débit et rythme d'un partage émis (F121, F125), logique pure : selon le
-//! mode choisi, le plafond du serveur et l'estimation de bande passante de
-//! la session, combien de kbit/s et d'images par seconde demander à
-//! l'encodeur. La résolution ne baisse jamais ici : quand le débit manque,
-//! ce sont les images par seconde qui baissent (F121).
+//! Bitrate and pacing of an outgoing share (F121, F125), pure logic: according to the
+//! chosen mode, the server's ceiling and the session's bandwidth estimate,
+//! how many kbit/s and frames per second to ask of the
+//! encoder. The resolution never drops here: when bitrate is lacking,
+//! it is the frames per second that drop (F121).
 //!
-//! Le serveur compte l'image et le son du partage dans le même plafond, et
-//! n'y relaie jamais une image plus grosse qu'une seconde de plafond
-//! (`docs/PROTOCOL.md`, « Débit ») : les images clés sont donc tenues sous
-//! une demi-seconde de plafond, et une image clé trop grosse fait baisser le
-//! débit demandé.
+//! The server counts the share's image and sound in the same ceiling, and
+//! never relays an image larger than one second of ceiling there
+//! (`docs/PROTOCOL.md`, "Bitrate"): key frames are therefore kept under
+//! half a second of ceiling, and a key frame that is too big lowers the
+//! requested bitrate.
 
 use std::time::{Duration, Instant};
 
@@ -16,56 +16,56 @@ use disvoice_protocol::VideoBitrate;
 
 use super::frame::FrameSize;
 
-/// Débit du son du partage, compté par le serveur dans le même plafond.
+/// Bitrate of the share sound, counted by the server in the same ceiling.
 const SHARE_AUDIO_KBPS: u32 = 128;
 
-/// Part du plafond (son déduit) laissée à l'encodeur : sa régulation
-/// dépasse parfois la cible.
+/// Share of the ceiling (sound deducted) left to the encoder: its regulation
+/// sometimes overshoots the target.
 const CAP_HEADROOM_PERCENT: u32 = 85;
 
-/// Part de l'estimation de bande passante laissée à l'image : l'estimation
-/// compte aussi le son, les en-têtes RTP et les renvois.
+/// Share of the bandwidth estimate left to the image: the estimate
+/// also counts sound, RTP headers and retransmissions.
 const ESTIMATE_SHARE_PERCENT: u32 = 85;
 
-/// Rythme minimal : en dessous, le partage n'est plus regardable, mieux
-/// vaut une image floue qu'aucune.
+/// Minimum pace: below it, the share is no longer watchable, better
+/// a blurry image than none.
 const MIN_FRAME_RATE: u32 = 5;
 
-/// Débit minimal demandé à l'encodeur, en kbit/s. À 5 images par seconde,
-/// cela laisse 50 kbit par image : un écran 1080p qui change peu (texte,
-/// fenêtres) reste lisible, alors qu'en dessous un encodeur matériel ne
-/// tient plus sa cible ou rend des images illisibles. Il reste sous le plus
-/// bas plafond du serveur une fois le son et la marge déduits (1 000 kbit/s
-/// donnent 741 kbit/s) : seule une estimation de bande passante plus basse
-/// est dépassée, et mieux vaut alors une image floue qu'aucune.
+/// Minimum bitrate requested of the encoder, in kbit/s. At 5 frames per second,
+/// that leaves 50 kbit per image: a 1080p screen that changes little (text,
+/// windows) stays readable, whereas below it a hardware encoder
+/// no longer holds its target or returns unreadable images. It stays under the lowest
+/// server ceiling once the sound and the margin are deducted (1,000 kbit/s
+/// give 741 kbit/s): only a lower bandwidth estimate
+/// is exceeded, and a blurry image is then better than none.
 const MIN_BITRATE_KBPS: u32 = 250;
 
-/// Estimation de bande passante retenue au plus, en kbit/s (1 Gbit/s) :
-/// bien au-delà du plus haut plafond du serveur (20 000 kbit/s), elle borne
-/// une valeur venue du réseau avant tout calcul.
+/// Bandwidth estimate retained at most, in kbit/s (1 Gbit/s):
+/// well beyond the highest server ceiling (20,000 kbit/s), it bounds
+/// a value coming from the network before any computation.
 const MAX_ESTIMATE_KBPS: u32 = 1_000_000;
 
-/// Réduction du débit à chaque image clé trop grosse, en pourcentage.
+/// Bitrate reduction at each key frame that is too big, in percent.
 const OVERSIZE_STEP_PERCENT: u32 = 70;
 
-/// Réduction maximale cumulée, en pourcentage du débit permis.
+/// Maximum cumulative reduction, in percent of the permitted bitrate.
 const OVERSIZE_FLOOR_PERCENT: u32 = 30;
 
-/// Délai sans image clé trop grosse après lequel le débit revient.
+/// Delay without a too-big key frame after which the bitrate returns.
 const OVERSIZE_RECOVERY: Duration = Duration::from_secs(10);
 
-/// Rythme du partage (F121).
+/// Share pace (F121).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Smoothness {
-    /// 30 images par seconde, par défaut.
+    /// 30 frames per second, by default.
     #[default]
     Standard,
-    /// « Fluide » : 60 images par seconde, avec un encodeur matériel.
+    /// "Smooth": 60 frames per second, with a hardware encoder.
     Fluid,
 }
 
 impl Smoothness {
-    /// Images par seconde visées.
+    /// Frames per second targeted.
     pub fn frame_rate(self) -> u32 {
         match self {
             Self::Standard => 30,
@@ -73,8 +73,8 @@ impl Smoothness {
         }
     }
 
-    /// Débit visé et débit de pointe, en kbit/s : 4 et 6 Mbit/s à 30
-    /// images par seconde, 6 et 8 à 60.
+    /// Target bitrate and peak bitrate, in kbit/s: 4 and 6 Mbit/s at 30
+    /// frames per second, 6 and 8 at 60.
     fn bitrates(self) -> (u32, u32) {
         match self {
             Self::Standard => (4_000, 6_000),
@@ -83,18 +83,18 @@ impl Smoothness {
     }
 }
 
-/// Résolution du partage (F121).
+/// Share resolution (F121).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Definition {
-    /// Jusqu'à 1080p, par défaut.
+    /// Up to 1080p, by default.
     #[default]
     FullHd,
-    /// « Source » : jusqu'à 1440p.
+    /// "Source": up to 1440p.
     Source,
 }
 
 impl Definition {
-    /// Taille maximale des images capturées.
+    /// Maximum size of the captured images.
     pub fn max_size(self) -> FrameSize {
         match self {
             Self::FullHd => FrameSize::FULL_HD,
@@ -103,58 +103,58 @@ impl Definition {
     }
 }
 
-/// Qualité choisie par le partageur.
+/// Quality chosen by the sharer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ShareQuality {
-    /// Résolution maximale.
+    /// Maximum resolution.
     pub definition: Definition,
-    /// Rythme visé.
+    /// Target pace.
     pub smoothness: Smoothness,
 }
 
-/// Ce que l'on demande à l'encodeur.
+/// What is asked of the encoder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EncoderTarget {
-    /// Débit moyen visé, en kbit/s.
+    /// Target average bitrate, in kbit/s.
     pub bitrate_kbps: u32,
-    /// Débit de pointe toléré, en kbit/s.
+    /// Peak bitrate tolerated, in kbit/s.
     pub max_bitrate_kbps: u32,
     /// Images par seconde.
     pub frame_rate: u32,
 }
 
-/// Sort d'une image clé encodée, selon sa taille.
+/// Fate of an encoded key frame, according to its size.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum KeyframeVerdict {
-    /// Sous une demi-seconde de plafond : envoyée.
+    /// Under half a second of ceiling: sent.
     Send,
-    /// Entre une demi et une seconde de plafond : envoyée (elle passe si
-    /// rien n'est en dette), mais le débit baisse.
+    /// Between half a second and one second of ceiling: sent (it goes through if
+    /// nothing is in debt), but the bitrate drops.
     SendAndSlowDown,
-    /// Plus d'une seconde de plafond : le serveur ne la relaierait jamais.
-    /// Elle n'est pas envoyée, le débit baisse et une autre est demandée.
+    /// More than one second of ceiling: the server would never relay it.
+    /// It is not sent, the bitrate drops and another is requested.
     Drop,
-    /// Plus d'une seconde de plafond alors que le débit est déjà au plus
-    /// bas : le partage ne peut pas partir à ce plafond. Elle n'est pas
-    /// envoyée ; une autre est demandée, au cas où l'image change ou le
-    /// plafond monte.
+    /// More than one second of ceiling while the bitrate is already at its
+    /// lowest: the share cannot go out at this ceiling. It is not
+    /// sent; another is requested, in case the image changes or the
+    /// ceiling rises.
     Unsendable,
 }
 
-/// Débit d'un partage émis.
+/// Bitrate of an outgoing share.
 #[derive(Debug, Clone)]
 pub(crate) struct Pacing {
     smoothness: Smoothness,
     cap: VideoBitrate,
     estimate_kbps: Option<u32>,
-    /// Débit permis après des images clés trop grosses, en pourcentage.
+    /// Bitrate allowed after too-big key frames, in percent.
     oversize_percent: u32,
     last_oversize: Option<Instant>,
 }
 
 impl Pacing {
-    /// Débit d'un partage au rythme `smoothness`, sous le plafond `cap` du
-    /// serveur, sans estimation encore.
+    /// Bitrate of a share at pace `smoothness`, under the server's ceiling `cap`,
+    /// with no estimate yet.
     pub(crate) fn new(smoothness: Smoothness, cap: VideoBitrate) -> Self {
         Self {
             smoothness,
@@ -165,18 +165,18 @@ impl Pacing {
         }
     }
 
-    /// Nouveau plafond du serveur (`share_bitrate_changed`).
+    /// New server ceiling (`share_bitrate_changed`).
     pub(crate) fn set_cap(&mut self, cap: VideoBitrate) {
         self.cap = cap;
     }
 
-    /// Estimation de la bande passante montante de la session, en kbit/s,
-    /// bornée : elle vient du réseau.
+    /// Estimate of the session's upstream bandwidth, in kbit/s,
+    /// bounded: it comes from the network.
     pub(crate) fn set_estimate(&mut self, kbps: u32) {
         self.estimate_kbps = Some(kbps.min(MAX_ESTIMATE_KBPS));
     }
 
-    /// Débit et rythme à demander à l'encodeur à `now`.
+    /// Bitrate and pace to request from the encoder at `now`.
     pub(crate) fn target(&mut self, now: Instant) -> EncoderTarget {
         if self
             .last_oversize
@@ -191,13 +191,13 @@ impl Pacing {
             (estimate * ESTIMATE_SHARE_PERCENT / 100).saturating_sub(SHARE_AUDIO_KBPS)
         });
         let allowed = cap.min(estimate);
-        // Une image clé trop grosse réduit le débit effectivement demandé,
-        // même sous le plafond.
+        // A key frame that is too big reduces the bitrate actually requested,
+        // even under the ceiling.
         let bitrate_kbps =
             (wanted.min(allowed) * self.oversize_percent / 100).max(MIN_BITRATE_KBPS);
         let max_bitrate_kbps = (peak.min(allowed) * self.oversize_percent / 100).max(bitrate_kbps);
-        // Sous la moitié du débit visé, les images par seconde baissent
-        // d'autant, jamais la résolution.
+        // Under half of the target bitrate, the frames per second drop
+        // by as much, never the resolution.
         let full = self.smoothness.frame_rate();
         let frame_rate = (u64::from(full) * u64::from(bitrate_kbps) * 2 / u64::from(wanted))
             .clamp(u64::from(MIN_FRAME_RATE), u64::from(full)) as u32;
@@ -208,12 +208,12 @@ impl Pacing {
         }
     }
 
-    /// Taille maximale d'une image clé : une demi-seconde de plafond.
+    /// Maximum size of a key frame: half a second of ceiling.
     pub(crate) fn keyframe_budget(&self) -> usize {
         self.second_of_cap() / 2
     }
 
-    /// Décide du sort d'une image clé de `bytes` octets encodée à `now`.
+    /// Decides the fate of an encoded key frame of `bytes` bytes encoded at `now`.
     pub(crate) fn judge_keyframe(&mut self, bytes: usize, now: Instant) -> KeyframeVerdict {
         let verdict = if bytes <= self.keyframe_budget() {
             KeyframeVerdict::Send
@@ -232,23 +232,23 @@ impl Pacing {
         verdict
     }
 
-    /// Octets d'une seconde de plafond.
+    /// Bytes of one second of ceiling.
     fn second_of_cap(&self) -> usize {
         self.cap.kbps() as usize * 1000 / 8
     }
 }
 
-/// Tri des images capturées selon le rythme visé : une source peut livrer
-/// plus d'images que l'encodeur n'en doit recevoir (réseau faible).
+/// Sorting of captured images according to the target pace: a source can deliver
+/// more images than the encoder must receive (weak network).
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FrameGate {
     next: Option<Duration>,
 }
 
 impl FrameGate {
-    /// L'image capturée à `timestamp` est-elle à encoder au rythme
-    /// `frame_rate` ? Une image qui arrive un peu tôt passe (gigue de la
-    /// capture) : on garde le rythme moyen, sans dériver.
+    /// Is the image captured at `timestamp` to be encoded at pace
+    /// `frame_rate`? An image that arrives a little early passes (capture
+    /// jitter): the average pace is kept, without drifting.
     pub(crate) fn admit(&mut self, timestamp: Duration, frame_rate: u32) -> bool {
         let interval = Duration::from_secs(1) / frame_rate.max(1);
         let slack = interval / 4;
@@ -258,8 +258,8 @@ impl FrameGate {
                 self.next = Some(next + interval);
                 true
             }
-            // Première image, ou retard d'au moins une image : on repart
-            // de celle-ci.
+            // First image, or lagging by at least one image: we start again
+            // from this one.
             _ => {
                 self.next = Some(timestamp + interval);
                 true

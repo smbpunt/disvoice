@@ -1,5 +1,5 @@
-//! Tests du thread de traitement, étape par étape, sur périphériques de
-//! test et horloge manuelle.
+//! Tests of the processing thread, step by step, on test devices
+//! and manual clock.
 
 mod activation;
 mod cues;
@@ -32,8 +32,8 @@ fn user(id: u64) -> UserId {
     UserId::new(id).unwrap()
 }
 
-/// Réglages où un sinus passe tel quel (la réduction de bruit est testée à
-/// part : elle atténue les sons purs).
+/// Settings where a sine passes as is (noise reduction is tested
+/// separately: it attenuates pure tones).
 fn plain_settings() -> AudioSettings {
     AudioSettings {
         noise_reduction: NoiseReduction::Off,
@@ -53,7 +53,7 @@ struct Rig {
     channels: u16,
     commands: mpsc::UnboundedSender<Command>,
     incoming: mpsc::Sender<IncomingFrame>,
-    /// Son du partage regardé (tests de la fonctionnalité `share`).
+    /// Watched share's sound (`share` feature tests).
     #[cfg_attr(not(feature = "share"), allow(dead_code))]
     share: mpsc::Sender<IncomingFrame>,
     outgoing: mpsc::Receiver<OutgoingFrame>,
@@ -63,13 +63,13 @@ struct Rig {
     #[cfg_attr(not(feature = "deepfilter"), allow(dead_code))]
     noise: watch::Receiver<NoiseStatus>,
     key: KeyState,
-    /// Ce que le haut-parleur a joué (premier canal).
+    /// What the speaker played (first channel).
     played: Vec<f32>,
-    /// Second canal joué, pour un haut-parleur stéréo.
+    /// Second channel played, for a stereo speaker.
     played_right: Vec<f32>,
 }
 
-/// Extrémités de test des canaux du thread.
+/// Test ends of the thread's channels.
 struct Ends {
     commands: mpsc::UnboundedSender<Command>,
     incoming: mpsc::Sender<IncomingFrame>,
@@ -167,7 +167,7 @@ fn rig(settings: AudioSettings, rate: u32, channels: u16) -> Rig {
     }
 }
 
-/// Micro et haut-parleur ouverts au démarrage.
+/// Microphone and speaker open at startup.
 fn opened(streams: &std_mpsc::Receiver<FakeStream>) -> (CaptureSink, PlaybackSource) {
     let Ok(FakeStream::Input { sink, .. }) = streams.try_recv() else {
         panic!("micro attendu");
@@ -183,8 +183,8 @@ impl Rig {
         self.rate as usize / 100
     }
 
-    /// 10 ms : le micro capte `mic` (mono), une étape, le haut-parleur
-    /// consomme 10 ms.
+    /// 10 ms: the microphone picks up `mic` (mono), one step, the speaker
+    /// consumes 10 ms.
     fn tick(&mut self, mic: &[f32]) {
         let channels = usize::from(self.channels);
         let interleaved: Vec<f32> = mic

@@ -1,17 +1,17 @@
-//! Frontière avec les périphériques audio (F22) : traits d'ouverture,
-//! implémentés par cpal et par les périphériques de test, et tampons
-//! circulaires sans verrou entre les rappels temps réel et le thread de
-//! traitement.
+//! Boundary with the audio devices (F22): opening traits,
+//! implemented by cpal and by the test devices, and lock-free
+//! ring buffers between the real-time callbacks and the processing
+//! thread.
 //!
-//! Côté rappel temps réel, [`CaptureSink::write`] et [`PlaybackSource::fill`]
-//! n'allouent pas et ne prennent aucun verrou : conversion d'échantillons,
-//! passage en mono (micro) ou répartition d'une image stéréo sur les canaux
-//! (haut-parleur), puis `push`/`pop` sans attente dans le tampon. Le
-//! changement de fréquence se fait côté thread de traitement.
+//! On the real-time callback side, [`CaptureSink::write`] and [`PlaybackSource::fill`]
+//! neither allocate nor take any lock: sample conversion,
+//! downmix to mono (microphone) or spreading a stereo frame over the channels
+//! (speaker), then wait-free `push`/`pop` in the buffer. The
+//! rate change happens on the processing thread side.
 //!
-//! La lecture est stéréo (son d'un partage d'écran, F123) : le tampon du
-//! haut-parleur porte des images `[gauche, droite]`, écrites d'un bloc, pour
-//! que le rappel ne lise jamais une moitié d'image.
+//! Playback is stereo (screen-share sound, F123): the speaker buffer
+//! carries `[left, right]` frames, written a block at a time, so
+//! that the callback never reads half a frame.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -22,52 +22,52 @@ use serde::{Deserialize, Serialize};
 use super::AudioError;
 use super::settings::DeviceChoice;
 
-/// Durée audio que peut contenir un tampon circulaire, en ms.
+/// Audio duration that a ring buffer can hold, in ms.
 const RING_MS: u32 = 200;
 
-/// Périphérique audio proposé à l'utilisateur (F22).
+/// Audio device offered to the user (F22).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeviceInfo {
-    /// Identifiant stable, à garder dans [`DeviceChoice::Device`].
+    /// Stable identifier, to keep in [`DeviceChoice::Device`].
     pub id: String,
     /// Nom lisible.
     pub name: String,
 }
 
-/// Périphériques d'entrée.
+/// Input devices.
 pub(crate) trait InputDevices: Send + Sync {
-    /// Périphériques d'entrée disponibles.
+    /// Available input devices.
     fn inputs(&self) -> Result<Vec<DeviceInfo>, AudioError>;
-    /// Ouvre et démarre la capture sur un périphérique.
+    /// Opens and starts capture on a device.
     fn open_input(&self, choice: &DeviceChoice) -> Result<CaptureLink, AudioError>;
 }
 
-/// Périphériques de sortie.
+/// Output devices.
 pub(crate) trait OutputDevices: Send + Sync {
-    /// Périphériques de sortie disponibles.
+    /// Available output devices.
     fn outputs(&self) -> Result<Vec<DeviceInfo>, AudioError>;
-    /// Ouvre et démarre la lecture sur un périphérique.
+    /// Opens and starts playback on a device.
     fn open_output(&self, choice: &DeviceChoice) -> Result<PlaybackLink, AudioError>;
 }
 
-/// Périphériques d'entrée et de sortie du moteur.
+/// Input and output devices of the engine.
 pub(crate) struct Devices {
     pub(crate) inputs: Box<dyn InputDevices>,
     pub(crate) outputs: Box<dyn OutputDevices>,
 }
 
-/// Flux ouvert ; le lâcher arrête le périphérique.
+/// Open stream; dropping it stops the device.
 pub(crate) type StreamGuard = Box<dyn Send>;
 
-/// Extrémité temps réel de la capture : rappel du micro.
+/// Real-time end of capture: microphone callback.
 pub(crate) struct CaptureSink {
     producer: Producer<f32>,
     channels: usize,
 }
 
 impl CaptureSink {
-    /// Écrit des échantillons entrelacés, passés en mono. Si le thread de
-    /// traitement ne suit plus, l'excédent est perdu.
+    /// Writes interleaved samples, downmixed to mono. If the processing
+    /// thread no longer keeps up, the excess is lost.
     pub(crate) fn write<T: Copy>(&mut self, data: &[T], to_f32: fn(T) -> f32) {
         for frame in data.chunks_exact(self.channels) {
             let sum: f32 = frame.iter().map(|&sample| to_f32(sample)).sum();
@@ -78,15 +78,15 @@ impl CaptureSink {
     }
 }
 
-/// Extrémité « traitement » de la capture.
+/// "Processing" end of capture.
 pub(crate) struct CaptureLink {
     pub(crate) consumer: Consumer<f32>,
     pub(crate) sample_rate: u32,
     _stream: StreamGuard,
 }
 
-/// Tampon de capture pour un périphérique à `sample_rate` Hz et `channels`
-/// canaux ; `stream` est gardé ouvert tant que le lien vit.
+/// Capture buffer for a device at `sample_rate` Hz and `channels`
+/// channels; `stream` is kept open as long as the link lives.
 pub(crate) fn capture_ring(
     sample_rate: u32,
     channels: u16,
@@ -104,24 +104,24 @@ pub(crate) fn capture_ring(
     (sink, link)
 }
 
-/// Image stéréo jouée : gauche, droite.
+/// Stereo frame played: left, right.
 pub(crate) type StereoSample = [f32; 2];
 
-/// Extrémité temps réel de la lecture : rappel du haut-parleur.
+/// Real-time end of playback: speaker callback.
 pub(crate) struct PlaybackSource {
     consumer: Consumer<StereoSample>,
     channels: usize,
-    /// Plus grand appel vu, partagé avec [`PlaybackLink::period`].
+    /// Largest call seen, shared with [`PlaybackLink::period`].
     period: Arc<AtomicUsize>,
 }
 
 impl PlaybackSource {
-    /// Remplit un tampon entrelacé : un périphérique mono reçoit la moyenne
-    /// des deux canaux, un périphérique stéréo ou plus reçoit gauche et
-    /// droite sur ses deux premiers canaux et la moyenne sur les autres ; du
-    /// silence si le thread de traitement est en retard.
+    /// Fills an interleaved buffer: a mono device receives the average
+    /// of the two channels, a stereo or larger device receives left and
+    /// right on its first two channels and the average on the others;
+    /// silence if the processing thread is late.
     pub(crate) fn fill<T: Copy>(&mut self, data: &mut [T], from_f32: fn(f32) -> T) {
-        // Opération atomique sans attente : permise dans le rappel.
+        // Wait-free atomic operation: allowed in the callback.
         self.period
             .fetch_max(data.len() / self.channels, Ordering::Relaxed);
         for frame in data.chunks_exact_mut(self.channels) {
@@ -140,7 +140,7 @@ impl PlaybackSource {
     }
 }
 
-/// Extrémité « traitement » de la lecture.
+/// "Processing" end of playback.
 pub(crate) struct PlaybackLink {
     pub(crate) producer: Producer<StereoSample>,
     pub(crate) sample_rate: u32,
@@ -149,20 +149,20 @@ pub(crate) struct PlaybackLink {
 }
 
 impl PlaybackLink {
-    /// Images stéréo en attente de lecture.
+    /// Stereo frames waiting to be played.
     pub(crate) fn queued(&self) -> usize {
         self.producer.buffer().capacity() - self.producer.slots()
     }
 
-    /// Plus grand nombre d'échantillons (par canal) demandés d'un coup par
-    /// le rappel du haut-parleur ; 0 avant le premier appel.
+    /// Largest number of samples (per channel) requested at once by
+    /// the speaker callback; 0 before the first call.
     pub(crate) fn period(&self) -> usize {
         self.period.load(Ordering::Relaxed)
     }
 }
 
-/// Tampon de lecture pour un périphérique à `sample_rate` Hz et `channels`
-/// canaux.
+/// Playback buffer for a device at `sample_rate` Hz and `channels`
+/// channels.
 pub(crate) fn playback_ring(
     sample_rate: u32,
     channels: u16,
@@ -202,7 +202,7 @@ mod tests {
         sink.write(&[0.2f32, 0.4, 1.0, -1.0, 0.5], identity);
         assert!((link.consumer.pop().unwrap() - 0.3).abs() < 1e-6);
         assert_eq!(link.consumer.pop(), Ok(0.0));
-        // La trame incomplète est ignorée.
+        // The incomplete frame is ignored.
         assert!(link.consumer.pop().is_err());
 
         let (mut sink, link) = capture_ring(16_000, 1);
@@ -230,12 +230,12 @@ mod tests {
         source.fill(&mut out, |sample| (sample * 32_767.0) as i16);
         assert_eq!(out, [8_191, 16_383, 0, 0]);
         assert_eq!(link.queued(), 0);
-        // Le plus gros appel du rappel est retenu, par canal.
+        // The largest callback call is retained, per channel.
         assert_eq!(link.period(), 2);
         source.fill(&mut [0i16; 2], |sample| sample as i16);
         assert_eq!(link.period(), 2);
 
-        // Mono : la moyenne ; au-delà de deux canaux, la moyenne aussi.
+        // Mono: the average; beyond two channels, the average too.
         let (mut mono, link) = playback_ring(48_000, 1);
         let mut link = link(Box::new(()));
         link.producer.push([0.25, 0.75]).unwrap();

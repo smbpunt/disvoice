@@ -1,8 +1,8 @@
-//! Sons et bandeau des événements de bout en bout (F134 à F138), contre
-//! un vrai serveur : expulsion, bannissement, déplacement, sortie du
-//! vocal, canal devenu réservé, rôles. Le son entendu est reconnu sur le
-//! haut-parleur simulé : celui de la chaîne audio en vocal, ou la sortie
-//! ouverte pour lui seul hors du vocal. « Casque coupé » passe en entier.
+//! Sounds and banner of the events end to end (F134 to F138), against
+//! a real server: kick, ban, move, leaving
+//! voice, channel made reserved, roles. The heard sound is recognized on the
+//! simulated speaker: that of the audio chain in voice, or the output
+//! opened for it alone outside voice. "Headset muted" plays in full.
 
 use std::path::Path;
 use std::time::Duration;
@@ -18,10 +18,10 @@ use crate::app::view::{AppView, MainView, ModalView};
 use crate::audio::fake_device::FakeStream;
 use crate::audio::{CUE_SAMPLES, CueKind, CueVolume, waveform};
 
-/// Silence après un son, le temps qu'un second aurait suivi.
+/// Silence after a sound, the time a second one would have followed.
 const QUIET: Duration = Duration::from_millis(400);
 
-/// Serveur avec un canal texte et deux canaux vocaux.
+/// Server with a text channel and two voice channels.
 pub(super) async fn server(data: &Path) -> RunningServer {
     let config = Config::from_toml(
         "name = \"Chez nous\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n\
@@ -33,11 +33,11 @@ pub(super) async fn server(data: &Path) -> RunningServer {
     .expect("configuration de test valide");
     start(ServerOptions::new(config, data.to_path_buf()))
         .await
-        .expect("démarrage du serveur")
+        .expect("server start")
 }
 
-/// Son reconnu au début de `heard` (premier échantillon non nul), joué en
-/// entier au volume par défaut.
+/// Sound recognized at the start of `heard` (first non-zero sample), played
+/// in full at the default volume.
 fn which_cue(heard: &[f32]) -> Option<CueKind> {
     let start = heard
         .iter()
@@ -54,12 +54,12 @@ fn which_cue(heard: &[f32]) -> Option<CueKind> {
     })
 }
 
-/// Prochain son entendu par la chaîne audio en vocal.
+/// Next sound heard by the audio chain in voice.
 pub(super) async fn heard_in_voice(sound: &mut Sound) -> Option<CueKind> {
     which_cue(&next_cue(sound).await)
 }
 
-/// Ce son, puis plus rien en vocal pour le même événement.
+/// This sound, then nothing more in voice for the same event.
 pub(super) async fn heard_once(sound: &mut Sound, kind: CueKind) {
     let heard = next_cue(sound).await;
     assert_eq!(which_cue(&heard), Some(kind));
@@ -74,11 +74,11 @@ pub(super) async fn heard_once(sound: &mut Sound, kind: CueKind) {
     }
 }
 
-/// Son joué seul, hors du vocal : une sortie s'ouvre pour lui ; aucune
-/// autre ne suit pour le même événement.
+/// Sound played alone, outside voice: an output opens for it; no
+/// other follows for the same event.
 async fn heard_alone(client: &Client) -> Option<CueKind> {
     let FakeStream::Output { mut source, .. } = client.stream().await else {
-        panic!("sortie attendue pour un son hors du vocal");
+        panic!("output expected for a sound outside voice");
     };
     tokio::time::sleep(Duration::from_millis(100)).await;
     let mut played = vec![0.0_f32; CUE_SAMPLES * 2];
@@ -86,7 +86,7 @@ async fn heard_alone(client: &Client) -> Option<CueKind> {
     tokio::time::sleep(QUIET).await;
     assert!(
         client.streams.try_recv().is_err(),
-        "second son hors du vocal"
+        "second sound outside voice"
     );
     let heard = which_cue(&played);
     let start = played.iter().position(|sample| *sample != 0.0).unwrap_or(0);
@@ -95,8 +95,8 @@ async fn heard_alone(client: &Client) -> Option<CueKind> {
     heard
 }
 
-/// Rejoint le salon et ouvre ses périphériques ; le son de l'arrivée est
-/// passé.
+/// Joins the room and opens its devices; the arrival sound is
+/// passed.
 pub(super) async fn in_salon(client: &mut Client) -> Sound {
     join_salon(client).await;
     let mut sound = Sound::open(client).await;
@@ -121,26 +121,26 @@ fn channel_id(view: &AppView, name: &str) -> ChannelId {
     channel(view, name).expect("canal").id
 }
 
-/// Alice (admin) agit depuis la fiche d'un participant.
+/// Alice (admin) acts from a participant's card.
 pub(super) async fn moderate(alice: &mut Client, action: Moderation, target: UserId) {
     alice.send(Intent::Cancel);
     alice.send(Intent::OpenUser(target));
     alice
         .wait(
-            "menu de modération",
+            "moderation menu",
             |view| matches!(&view.modal, Some(ModalView::User(card)) if card.moderation.is_some()),
         )
         .await;
     alice.send(Intent::Moderate(action));
 }
 
-/// Expulsé, banni : la cible garde sa page « hors ligne », lit le bandeau
-/// et entend le son ; le témoin du salon entend le même son.
+/// Kicked, banned: the target keeps its "offline" page, reads the banner
+/// and hears the sound; the room's witness hears the same sound.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn kick_and_ban_are_heard_and_shown() {
     let data = tempfile::tempdir().expect("dossier temporaire");
     let server = server(data.path()).await;
-    let token = server.admin_token().expect("jeton du premier démarrage");
+    let token = server.admin_token().expect("first-start token");
     let mut alice = Client::launch().await;
     let (mut bob, mut carol, mut dave) = (
         Client::launch().await,
@@ -196,14 +196,14 @@ async fn kick_and_ban_are_heard_and_shown() {
     server.shutdown().await;
 }
 
-/// Déplacé hors du salon puis dedans, puis sorti du vocal : la cible lit
-/// le bandeau et entend le son ; le témoin entend « Déplacé (départ) »,
-/// « Déplacé (arrivée) », puis « Sorti du vocal ».
+/// Moved out of the room then into it, then out of voice: the target reads
+/// the banner and hears the sound; the witness hears "Moved (departure)",
+/// "Moved (arrival)", then "Left voice".
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn moves_and_removal_are_heard_and_shown() {
     let data = tempfile::tempdir().expect("dossier temporaire");
     let server = server(data.path()).await;
-    let token = server.admin_token().expect("jeton du premier démarrage");
+    let token = server.admin_token().expect("first-start token");
     let (mut alice, mut bob, mut carol) = (
         Client::launch().await,
         Client::launch().await,
@@ -254,15 +254,15 @@ async fn moves_and_removal_are_heard_and_shown() {
     server.shutdown().await;
 }
 
-/// Canal devenu réservé : le membre qui en sort lit le bandeau et entend
-/// « Sorti du vocal » ; l'admin resté entend « Départ ». Nommé admin hors
-/// du vocal, puis rétrogradé dans le canal réservé : la cible ne voit que
-/// « retiré le rôle admin ».
+/// Channel made reserved: the member who leaves it reads the banner and hears
+/// "Left voice"; the admin who stays hears "Departure". Named admin outside
+/// voice, then demoted in the reserved channel: the target sees only
+/// "removed the admin role".
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_reserved_channel_and_roles_are_heard_and_shown() {
     let data = tempfile::tempdir().expect("dossier temporaire");
     let server = server(data.path()).await;
-    let token = server.admin_token().expect("jeton du premier démarrage");
+    let token = server.admin_token().expect("first-start token");
     let (mut alice, mut bob, mut carol) = (
         Client::launch().await,
         Client::launch().await,
@@ -272,11 +272,7 @@ async fn a_reserved_channel_and_roles_are_heard_and_shown() {
     bob.add_server(&server, "bob").await;
     carol.add_server(&server, "carol").await;
     redeem(&mut alice, &token.to_hex()).await;
-    assert_eq!(
-        alice.views.borrow().notice,
-        None,
-        "jeton : pas de « nommé »"
-    );
+    assert_eq!(alice.views.borrow().notice, None, "token: no « nommé »");
     let mut alice_sound = in_salon(&mut alice).await;
     let _bob_sound = in_salon(&mut bob).await;
     assert_eq!(
@@ -313,7 +309,7 @@ async fn a_reserved_channel_and_roles_are_heard_and_shown() {
     heard_once(&mut alice_sound, CueKind::Left).await;
     let demoted = "Un admin de « Chez nous » vous a retiré le rôle admin";
     carol
-        .wait("rétrogradée, hors du vocal", |view| {
+        .wait("demoted, outside voice", |view| {
             view.voice.is_none() && view.notice.as_deref() == Some(demoted)
         })
         .await;
@@ -326,8 +322,8 @@ async fn a_reserved_channel_and_roles_are_heard_and_shown() {
     server.shutdown().await;
 }
 
-/// F137, F138 : « Casque coupé » passe en entier sur la chaîne audio en
-/// vocal ; « Casque rétabli » est entendu, le casque déjà rouvert.
+/// F137, F138: "Headset muted" plays in full on the audio chain in
+/// voice; "Headset restored" is heard, the headset already reopened.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_deafened_cue_is_heard_in_full() {
     let data = tempfile::tempdir().expect("dossier temporaire");

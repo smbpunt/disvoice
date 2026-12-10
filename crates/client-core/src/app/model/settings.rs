@@ -1,10 +1,10 @@
-//! Page de réglages à onglets (F61) : réglages audio (F20, F22, F23), mode
-//! d'activation (F99 ; la touche et les raccourcis sont dans
-//! [`super::shortcuts`]), réduction de bruit (F126), test du micro (F127),
-//! sons d'interface (F60), réglages avancés repliés (F146), journaux (F64 ;
-//! « À propos » est dans [`super::about`]) ; et volume par utilisateur
-//! (F24). Chaque changement de réglage est validé (valeurs bornées),
-//! appliqué et enregistré.
+//! Tabbed settings page (F61): audio settings (F20, F22, F23), activation
+//! mode (F99; the key and shortcuts are in
+//! [`super::shortcuts`]), noise reduction (F126), microphone test (F127),
+//! interface sounds (F60), folded advanced settings (F146), logs (F64;
+//! "About" is in [`super::about`]); and per-user volume
+//! (F24). Each setting change is validated (bounded values),
+//! applied and saved.
 
 use super::super::audio_prefs::Disclosure;
 use super::super::command::Command;
@@ -20,8 +20,8 @@ use crate::audio::{
 };
 use crate::i18n::{ErrorText, Lang, SavedFile, SettingsText, Translated};
 
-/// Curseur tenu pendant un clic ou un glisser (R6) et sa valeur à
-/// l'appui : l'enregistrement attend le relâchement.
+/// Slider held during a click or drag (R6) and its value at
+/// press: saving waits for the release.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Grip {
     slider: Slider,
@@ -29,14 +29,14 @@ pub(super) struct Grip {
 }
 
 impl AppModel {
-    /// Ouvre la page de réglages sur l'onglet audio ; les périphériques sont
-    /// énumérés à part. Possible sans aucun serveur.
+    /// Opens the settings page on the audio tab; devices are
+    /// enumerated apart. Possible without any server.
     pub(super) fn open_settings(&mut self) -> Vec<Command> {
         self.panel = Some(Panel::Settings(Box::new(SettingsPanel::new())));
         vec![Command::ListDevices]
     }
 
-    /// Change d'onglet (F61).
+    /// Changes tab (F61).
     pub(super) fn show_settings_tab(&mut self, tab: SettingsTab) -> Vec<Command> {
         if let Some(settings) = self.panel.as_mut().and_then(Panel::settings_mut) {
             settings.show(tab, &mut self.revisions);
@@ -44,7 +44,7 @@ impl AppModel {
         Vec::new()
     }
 
-    /// Filtre des journaux (F64).
+    /// Log filter (F64).
     pub(super) fn filter_logs(&mut self, filter: LogLevelFilter) -> Vec<Command> {
         if let Some(logs) = self.settings_mut().and_then(SettingsPanel::logs_mut) {
             logs.filter = filter;
@@ -52,8 +52,8 @@ impl AppModel {
         Vec::new()
     }
 
-    /// Lit-on la fin du fichier des journaux ? Seulement pendant que leur
-    /// vue est affichée sous « À propos » (F64, F149).
+    /// Is the end of the log file being read? Only while their
+    /// view is displayed under "About" (F64, F149).
     pub(crate) fn wants_logs(&self) -> bool {
         match &self.panel {
             Some(Panel::Settings(settings)) => settings.logs_shown(),
@@ -61,27 +61,27 @@ impl AppModel {
         }
     }
 
-    /// Ouvre ou replie les réglages audio avancés ; l'état est gardé d'un
-    /// lancement à l'autre (F146).
+    /// Opens or folds the advanced audio settings; the state is kept from one
+    /// launch to the next (F146).
     pub(super) fn toggle_advanced_audio(&mut self) -> Vec<Command> {
         self.prefs.advanced = self.prefs.advanced.toggled();
         let mut commands = vec![self.save_audio()];
-        // Replié : « Tester mon micro » et son bouton d'arrêt disparaissent,
-        // le test s'arrête comme à la sortie de l'onglet (F127).
+        // Folded: "Test my microphone" and its stop button disappear,
+        // the test stops as when the tab is left (F127).
         if self.prefs.advanced == Disclosure::Collapsed && self.mic_test != MicTestPhase::Idle {
             commands.push(Command::MicTest(MicTestAction::Cancel));
         }
         commands
     }
 
-    /// Lignes ajoutées au fichier des journaux, ou l'erreur de lecture.
+    /// Lines added to the log file, or the read error.
     pub(crate) fn logs_read(&mut self, lines: Result<Vec<String>, String>) {
         if let Some(logs) = self.settings_mut().and_then(SettingsPanel::logs_mut) {
             logs.read(lines);
         }
     }
 
-    /// Résultat de l'énumération des périphériques (F22).
+    /// Result of the device enumeration (F22).
     pub(crate) fn devices_listed(
         &mut self,
         result: Result<(Vec<DeviceInfo>, Vec<DeviceInfo>), AudioError>,
@@ -96,27 +96,27 @@ impl AppModel {
         }
     }
 
-    /// Niveau du micro mesuré par la chaîne audio (F20).
+    /// Microphone level measured by the audio chain (F20).
     pub(crate) fn set_level(&mut self, level: Level) {
         self.level = Some(level);
     }
 
-    /// Le micro s'ouvre-t-il pour le test et le niveau en direct ?
-    /// Seulement sur l'onglet audio de la page de réglages.
+    /// Does the microphone open for the test and the live level?
+    /// Only on the audio tab of the settings page.
     pub(crate) fn wants_level(&self) -> bool {
         self.settings_tab() == Some(SettingsTab::Audio)
     }
 
-    /// Ce que l'écoute doit suivre maintenant : rien hors de la chaîne
-    /// audio (`chain`), sauf sur l'onglet « Raccourcis », pour qu'une touche
-    /// ou un raccourci choisi là soit écouté, ou son refus expliqué, tout de
-    /// suite (F103, F142).
+    /// What the listening must follow now: nothing outside the audio
+    /// chain (`chain`), except on the "Shortcuts" tab, so that a key
+    /// or shortcut chosen there is listened to, or its refusal explained,
+    /// right away (F103, F142).
     pub(crate) fn inputs_wanted(&self, chain: bool) -> Option<WatchRequest> {
         let shown = self.settings_tab() == Some(SettingsTab::Shortcuts);
         (chain || shown).then(|| self.watch_request()).flatten()
     }
 
-    /// Onglet affiché, si la page de réglages est ouverte.
+    /// Displayed tab, if the settings page is open.
     fn settings_tab(&self) -> Option<SettingsTab> {
         match &self.panel {
             Some(Panel::Settings(settings)) => Some(settings.tab()),
@@ -128,8 +128,8 @@ impl AppModel {
         self.panel.as_mut().and_then(Panel::settings_mut)
     }
 
-    /// Valeur actuelle d'un curseur ; `None` pour un utilisateur sans fiche
-    /// ouverte.
+    /// Current value of a slider; `None` for a user without an open
+    /// card.
     pub(crate) fn slider_value(&self, slider: Slider) -> Option<f32> {
         match slider {
             Slider::Threshold => Some(self.prefs.audio.threshold.dbfs()),
@@ -148,10 +148,10 @@ impl AppModel {
         }
     }
 
-    /// Clic ou glisser sur la barre d'un curseur (R6) : la valeur sous ce
-    /// point s'applique tout de suite (le son suit), sans être enregistrée.
-    /// Le premier point d'un appui retient la valeur de départ ; un autre
-    /// curseur resté tenu (relâchement perdu) est d'abord enregistré.
+    /// Click or drag on a slider's bar (R6): the value under this
+    /// point applies right away (the sound follows), without being saved.
+    /// The first point of a press keeps the starting value; another
+    /// slider left held (lost release) is saved first.
     pub(super) fn slide(&mut self, slider: Slider, point: TrackPoint) -> Vec<Command> {
         let Some(current) = self.slider_value(slider) else {
             return Vec::new();
@@ -171,8 +171,8 @@ impl AppModel {
         commands
     }
 
-    /// Bouton relâché (R6) : une seule écriture, avec la dernière valeur,
-    /// si elle diffère de celle de l'appui.
+    /// Button released (R6): a single write, with the last value,
+    /// if it differs from the press one.
     pub(super) fn release_slider(&mut self, slider: Slider) -> Vec<Command> {
         match self.grip {
             Some(grip) if grip.slider == slider => self.release_grip(),
@@ -191,8 +191,8 @@ impl AppModel {
         }
     }
 
-    /// Place un curseur, sans l'enregistrer ; une valeur hors bornes est
-    /// ignorée.
+    /// Places a slider, without saving it; an out-of-bounds value is
+    /// ignored.
     fn set_slider(&mut self, slider: Slider, value: f32) {
         match slider {
             Slider::Threshold => {
@@ -239,54 +239,54 @@ impl AppModel {
         }
     }
 
-    /// Choix du micro (F22).
+    /// Microphone choice (F22).
     pub(super) fn select_input(&mut self, choice: DeviceChoice) -> Vec<Command> {
         self.prefs.audio.input = choice;
         vec![self.save_audio()]
     }
 
-    /// Choix de la sortie audio (F22).
+    /// Audio output choice (F22).
     pub(super) fn select_output(&mut self, choice: DeviceChoice) -> Vec<Command> {
         self.prefs.audio.output = choice;
         vec![self.save_audio()]
     }
 
-    /// Niveau de réduction de bruit (F126).
+    /// Noise reduction level (F126).
     pub(super) fn set_noise_reduction(&mut self, level: NoiseReduction) -> Vec<Command> {
         self.prefs.audio.noise_reduction = level;
         vec![self.save_audio()]
     }
 
-    /// Mode d'activation du micro (F99).
+    /// Microphone activation mode (F99).
     pub(super) fn set_activation(&mut self, activation: Activation) -> Vec<Command> {
         self.prefs.audio.activation = activation;
         vec![self.save_audio()]
     }
 
-    /// Étape du test du micro publiée par la chaîne audio (F127).
+    /// Microphone test step published by the audio chain (F127).
     pub(crate) fn mic_test_changed(&mut self, phase: MicTestPhase) {
         self.mic_test = phase;
     }
 
-    /// État de la réduction de bruit publié par la chaîne audio (F126).
+    /// Noise reduction state published by the audio chain (F126).
     pub(crate) fn noise_status_changed(&mut self, status: NoiseStatus) {
         self.noise_status = status;
     }
 
-    /// Annulation d'écho (F23).
+    /// Echo cancellation (F23).
     pub(super) fn toggle_echo_cancellation(&mut self) -> Vec<Command> {
         self.prefs.audio.echo_cancellation = flip(self.prefs.audio.echo_cancellation);
         vec![self.save_audio()]
     }
 
-    /// Case « Sons d'interface » (F60).
+    /// "Interface sounds" checkbox (F60).
     pub(super) fn toggle_cues(&mut self) -> Vec<Command> {
         self.prefs.audio.cues = flip(self.prefs.audio.cues);
         vec![self.save_audio()]
     }
 
-    /// Un périphérique choisi n'a pas pu s'ouvrir : on revient à celui qui
-    /// marche, pour ne pas réessayer sans fin (F22).
+    /// A chosen device could not open: we go back to the one that
+    /// works, so as not to retry endlessly (F22).
     pub(crate) fn device_refused(
         &mut self,
         input: DeviceChoice,
@@ -299,7 +299,7 @@ impl AppModel {
         vec![self.save_audio()]
     }
 
-    /// Un fichier du client n'a pas pu être écrit.
+    /// A client file could not be written.
     pub(crate) fn save_failed(&mut self, file: SavedFile, error: &Translated) {
         let text = Translated::new(|lang| {
             SettingsText::SaveFailed(file, error.text(lang).to_owned()).text(lang)
@@ -308,14 +308,14 @@ impl AppModel {
         self.notice = Some(text);
     }
 
-    /// Enregistrement des réglages.
+    /// Saving of the settings.
     pub(super) fn save_audio(&self) -> Command {
         Command::SaveAudio(Box::new(self.prefs.clone()))
     }
 }
 
-/// Pourcentage d'un curseur ; l'arrondi d'une valeur déjà bornée par la
-/// course tient dans un `u16`, la validation est faite par l'appelant.
+/// Percentage of a slider; the rounding of a value already bounded by the
+/// track fits in a `u16`, validation is done by the caller.
 fn percent(value: f32) -> u16 {
     value.round().clamp(0.0, f32::from(u16::MAX)) as u16
 }

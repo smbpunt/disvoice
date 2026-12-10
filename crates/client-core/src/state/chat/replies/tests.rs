@@ -31,7 +31,7 @@ fn message(message: u64, author: u64) -> ChatMessage {
     }
 }
 
-/// Réponse de `author` au message `cited` de `cited_author`.
+/// Reply by `author` to the message `cited` of `cited_author`.
 fn reply(message_id: u64, author: u64, cited: u64, cited_author: u64) -> ChatMessage {
     let mut reply = message(message_id, author);
     let quoted = message(cited, cited_author);
@@ -51,7 +51,7 @@ fn mentioning_me(mut message: ChatMessage) -> ChatMessage {
     message
 }
 
-/// Chat dont les messages de 1 à 9 sont chargés.
+/// Chat whose messages 1 to 9 are loaded.
 fn chat() -> ChannelChat {
     let mut chat = ChannelChat::default();
     (1..10).for_each(|n| {
@@ -65,9 +65,9 @@ fn quote(chat: &ChannelChat, message: u64) -> Option<Reply> {
     chat.window.get(id(message))?.reply.clone()
 }
 
-/// F215 : une réponse d'un autre à un de mes messages compte ; pas la
-/// mienne, pas une réponse au message d'un autre, pas un message cité
-/// illisible.
+/// F215: a reply from someone else to one of my messages counts; not
+/// mine, not a reply to someone else's message, not an unreadable
+/// quoted message.
 #[test]
 fn only_a_readable_reply_of_someone_else_to_me_counts() {
     let mut chat = chat();
@@ -81,9 +81,9 @@ fn only_a_readable_reply_of_someone_else_to_me_counts() {
     assert_eq!(chat.last_reply().map(|m| m.id), Some(id(20)));
 }
 
-/// F215 : comme le serveur, une réponse qui me mentionne aussi (ou porte
-/// `@tous`) est une mention, comptée une fois ; modifiée pour me
-/// mentionner, elle passe des réponses aux mentions.
+/// F215: like the server, a reply that also mentions me (or carries
+/// `@all`) is a mention, counted once; edited to
+/// mention me, it moves from the replies to the mentions.
 #[test]
 fn a_reply_that_mentions_me_is_counted_once_as_a_mention() {
     let mut chat = chat();
@@ -99,8 +99,8 @@ fn a_reply_that_mentions_me_is_counted_once_as_a_mention() {
     assert_eq!((chat.unread_replies(), chat.unread_mentions()), (0, 3));
 }
 
-/// F215, F35 : `welcome` annonce les réponses d'avant la session ; la
-/// lecture les solde avec celles reçues depuis.
+/// F215, F35: `welcome` announces the replies from before the session;
+/// reading settles them with those received since.
 #[test]
 fn replies_before_the_session_are_read_with_the_others() {
     let mut chat = ChannelChat::with_unread(&UnreadCount {
@@ -121,8 +121,8 @@ fn replies_before_the_session_are_read_with_the_others() {
     assert_eq!(chat.last_reply(), None);
 }
 
-/// F212 : la ligne du message cité suit sa modification, pour toutes les
-/// réponses chargées qui le citent.
+/// F212: the quoted message's line follows its edit, for all the
+/// loaded replies that quote it.
 #[test]
 fn the_quote_follows_an_edit_of_the_cited_message() {
     let mut chat = chat();
@@ -142,11 +142,15 @@ fn the_quote_follows_an_edit_of_the_cited_message() {
         quote(&chat, 22),
         Some(Reply::Available { body, .. }) if body.as_str() == "message 3"
     ));
-    assert_eq!(chat.unread_replies(), 3, "modifier le cité ne lit rien");
+    assert_eq!(
+        chat.unread_replies(),
+        3,
+        "editing the quoted message reads nothing"
+    );
 }
 
-/// F213, F215 : le message cité supprimé, ses réponses disent « Message
-/// supprimé » et ne me préviennent plus ; les autres restent.
+/// F213, F215: the quoted message deleted, its replies say "Message
+/// deleted" and no longer notify me; the others stay.
 #[test]
 fn a_deleted_cited_message_becomes_unavailable_and_stops_notifying() {
     let mut chat = chat();
@@ -164,8 +168,8 @@ fn a_deleted_cited_message_becomes_unavailable_and_stops_notifying() {
     assert_eq!(chat.last_reply(), None);
 }
 
-/// F170 : une réponse reçue fil détaché n'est pas dans la fenêtre ; elle
-/// est gardée en entier pour l'accueil.
+/// F170: a reply received while the window is detached is not in the window; it
+/// is kept whole for the welcome.
 #[test]
 fn the_last_reply_is_kept_whole_when_the_thread_is_detached() {
     let mut chat = ChannelChat::default();
@@ -177,6 +181,6 @@ fn the_last_reply_is_kept_whole_when_the_thread_is_detached() {
         newer: disvoice_protocol::HistoryState::More,
     });
     chat.created(reply(30, BOB, 1, ME), user(ME));
-    assert!(chat.window.get(id(30)).is_none(), "fil détaché");
+    assert!(chat.window.get(id(30)).is_none(), "detached window");
     assert_eq!(chat.last_reply().map(|m| m.id), Some(id(30)));
 }

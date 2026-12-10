@@ -1,8 +1,8 @@
-//! Partage qui revient dans la vue d'appel (F154, F185), sans réseau :
-//! « Ramener » (rappel, fenêtre à part, fermeture par le système) et la
-//! sortie du plein écran parti de la vue d'appel la ramènent à l'écran,
-//! d'où que l'on soit, sauf sous une fenêtre bloquante ; un refus du
-//! serveur après « Regarder » laisse la vue d'appel avec ses avatars.
+//! Share that comes back to the call view (F154, F185), without a network:
+//! "Bring back" (reminder, separate window, closing by the system) and the
+//! exit from fullscreen started from the call view bring it back on screen,
+//! wherever one is, except under a blocking window; a server
+//! refusal after "Watch" leaves the call view with its avatars.
 
 use disvoice_protocol::{ErrorCode, Role};
 
@@ -20,23 +20,23 @@ fn share(intent: ShareIntent) -> Intent {
     Intent::Share(intent)
 }
 
-/// La vue d'appel du serveur A est à l'écran, l'image du partage de Bob
-/// au centre.
+/// Server A's call view is on screen, the image of Bob's share
+/// in the centre.
 fn call_view_with_the_picture(harness: &Harness) {
     assert_eq!(harness.model.selected(), Some(A));
-    let shown = call(harness).expect("vue d'appel");
+    let shown = call(harness).expect("call view");
     assert_eq!(
         shown.share.map(|share| share.stage),
         Some(ShareStage::Video)
     );
     assert!(harness.view().share_in_call());
     assert_eq!(
-        harness.view().share.viewer.expect("regardé").sharer,
+        harness.view().share.viewer.expect("watched").sharer,
         user(BOB)
     );
 }
 
-/// Bob regardé dans sa fenêtre à part.
+/// Bob watched in his separate window.
 fn in_window() -> Harness {
     let mut harness = two_shares();
     watch(&mut harness, BOB);
@@ -44,7 +44,7 @@ fn in_window() -> Harness {
     harness
 }
 
-/// F154, F185 : « Ramener » depuis l'accueil.
+/// F154, F185: "Bring back" from the home.
 #[test]
 fn bringing_back_from_home_shows_the_call_view() {
     let mut harness = in_window();
@@ -54,7 +54,7 @@ fn bringing_back_from_home_shows_the_call_view() {
     call_view_with_the_picture(&harness);
 }
 
-/// F154, F185 : « Ramener » depuis un chat du même serveur.
+/// F154, F185: "Bring back" from a chat of the same server.
 #[test]
 fn bringing_back_from_a_chat_shows_the_call_view() {
     let mut harness = in_window();
@@ -75,8 +75,8 @@ fn bringing_back_from_another_server_shows_the_call_view() {
     call_view_with_the_picture(&harness);
 }
 
-/// Fenêtre à part fermée par le système (même intention que « Ramener »)
-/// pendant qu'un chat est affiché : la vue d'appel revient.
+/// Separate window closed by the system (same intent as "Bring back")
+/// while a chat is displayed: the call view comes back.
 #[test]
 fn the_system_closing_the_window_shows_the_call_view() {
     let mut harness = in_window();
@@ -86,9 +86,9 @@ fn the_system_closing_the_window_shows_the_call_view() {
     call_view_with_the_picture(&harness);
 }
 
-/// Sous une fenêtre bloquante, l'écran ne change pas, comme pour « Revenir
-/// à l'appel » : le partage revient à sa place, la barre d'appel le dit ;
-/// la fenêtre fermée, la barre d'appel ramène la vue d'appel.
+/// Under a blocking window, the screen does not change, as for "Back
+/// to the call": the share goes back to its place, the call bar says so;
+/// the window closed, the call bar brings back the call view.
 #[test]
 fn under_a_blocking_window_the_screen_stays() {
     let mut harness = in_window();
@@ -99,14 +99,14 @@ fn under_a_blocking_window_the_screen_stays() {
     assert_eq!(harness.model.share.viewer, ViewerPlace::Call);
     assert_eq!(chat_channel(&harness), Some(channel(DISCUSSION)));
     harness.intent(Intent::Cancel);
-    let bar = harness.view().call.expect("barre d'appel");
+    let bar = harness.view().call.expect("call bar");
     assert!(bar.watching.is_some());
     harness.intent(Intent::OpenCall);
     call_view_with_the_picture(&harness);
 }
 
-/// Échap du plein écran parti de la vue d'appel, la fenêtre principale
-/// étant passée sur un chat entre-temps : la vue d'appel revient.
+/// Esc from fullscreen started from the call view, the main window
+/// having gone to a chat in the meantime: the call view comes back.
 #[test]
 fn leaving_the_fullscreen_shows_the_call_view() {
     let mut harness = two_shares();
@@ -118,9 +118,9 @@ fn leaving_the_fullscreen_shows_the_call_view() {
     call_view_with_the_picture(&harness);
 }
 
-/// « Regarder » depuis un chat, puis refus du serveur : la vue d'appel
-/// reste, avec ses avatars en grand (pas de place vide) et le bandeau
-/// d'erreur.
+/// "Watch" from a chat, then server refusal: the call view
+/// stays, with its avatars large (no empty place) and the error
+/// banner.
 #[test]
 fn a_refused_watch_leaves_the_call_view_with_its_avatars() {
     let mut harness = two_shares();
@@ -130,12 +130,12 @@ fn a_refused_watch_leaves_the_call_view_with_its_avatars() {
     let refused = Err(RequestError::Rejected(ErrorCode::NotFound));
     let commands = watch_answer(&mut harness, BOB, refused);
     assert_eq!(share_commands(&commands), [ShareCommand::Unwatch]);
-    let shown = call(&harness).expect("vue d'appel");
+    let shown = call(&harness).expect("call view");
     assert_eq!(shown.share, None);
     assert!(!shown.participants.is_empty());
     let view = harness.view();
     assert!(view.share.viewer.is_none());
     assert!(!view.share_in_call());
     assert!(view.notice.is_some());
-    assert_eq!(view.call.expect("barre d'appel").watching, None);
+    assert_eq!(view.call.expect("call bar").watching, None);
 }

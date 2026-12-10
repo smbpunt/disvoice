@@ -1,8 +1,8 @@
-//! État local d'un serveur, tenu à jour à partir de `welcome` puis des
-//! événements reçus : disposition, utilisateurs en ligne, messages,
-//! non-lus et mentions (F152), présence vocale, coupures, état
-//! micro/casque (F140) et partages annoncés.
-//! Logique pure, sans réseau.
+//! Local state of a server, kept up to date from `welcome` then from the
+//! events received: layout, online users, messages,
+//! unread messages and mentions (F152), voice presence, cuts, microphone/headset
+//! state (F140) and announced shares.
+//! Pure logic, no network.
 
 mod chat;
 #[cfg(feature = "share")]
@@ -32,7 +32,7 @@ use window::Page;
 #[cfg(feature = "share")]
 pub(crate) use {reactions::Chip, window::WindowPlace};
 
-/// Ce que le client sait d'un serveur auquel il est connecté.
+/// What the client knows about a server it is connected to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServerState {
     me: UserId,
@@ -50,7 +50,7 @@ pub struct ServerState {
 }
 
 impl ServerState {
-    /// État initial, tiré de l'accueil du serveur.
+    /// Initial state, taken from the server's welcome.
     pub fn from_welcome(welcome: &Welcome) -> Self {
         Self::from_snapshot(welcome.user_id, welcome.role, &welcome.server)
     }
@@ -80,7 +80,7 @@ impl ServerState {
         }
     }
 
-    /// Met l'état à jour avec un message du serveur.
+    /// Updates the state with a server message.
     pub fn apply(&mut self, message: &ServerMessage) {
         match message {
             ServerMessage::UserConnected { user } => {
@@ -108,7 +108,7 @@ impl ServerState {
                 channel_id,
                 message_id,
             } => self.chat_mut(*channel_id).deleted(*message_id),
-            // Prise seulement si c'est la page attendue (F214).
+            // Taken only if it is the expected page (F214).
             ServerMessage::History {
                 channel_id,
                 messages,
@@ -120,7 +120,7 @@ impl ServerState {
                 older: *older,
                 newer: *newer,
             }),
-            // Connexion et réponses : traitées par `Connection`.
+            // Connection and responses: handled by `Connection`.
             ServerMessage::Hello { .. }
             | ServerMessage::Welcome { .. }
             | ServerMessage::Ack { .. }
@@ -129,7 +129,7 @@ impl ServerState {
             | ServerMessage::Config { .. }
             | ServerMessage::ConfigPlan { .. }
             | ServerMessage::ConfigApplied { .. } => {}
-            // La raison (F136) ne change pas la présence (sons : T37).
+            // The reason (F136) does not change the presence (sounds: T37).
             ServerMessage::VoiceJoined {
                 user_id,
                 channel_id,
@@ -155,27 +155,27 @@ impl ServerState {
             ServerMessage::ShareBitrateChanged { max_bitrate } => {
                 self.share_max_bitrate = *max_bitrate;
             }
-            // Signal au transport vocal : la présence suit par
-            // `voice_left` et `voice_joined`.
+            // Signal to the voice transport: the presence follows through
+            // `voice_left` and `voice_joined`.
             ServerMessage::VoiceMoved { .. } => {}
             ServerMessage::VoiceLeft { user_id, .. } => self.voice.left(*user_id),
             ServerMessage::SpeakingChanged { user_id, state, .. } => {
                 self.voice.speaking_changed(*user_id, *state);
             }
-            // Session WebRTC : traitée par `VoiceSession`.
+            // WebRTC session: handled by `VoiceSession`.
             ServerMessage::SdpOffer { .. }
             | ServerMessage::SdpAnswer { .. }
             | ServerMessage::IceCandidate { .. }
             | ServerMessage::VoiceTrack { .. } => {}
-            // Réactions (T66) : `state/reactions.rs`.
+            // Reactions (T66): `state/reactions.rs`.
             ServerMessage::ReactionChanged { .. } => self.reaction_changed(message),
             ServerMessage::ReactionCleared { .. } => self.reaction_cleared(message),
-            // `reactors`, `pins` et la recherche sont tenus par le modèle.
+            // `reactors`, `pins` and the search are kept by the model.
             ServerMessage::Reactors { .. }
             | ServerMessage::Pins { .. }
             | ServerMessage::SearchResults { .. } => {}
-            // Épingle des messages chargés (F219) ; la liste des épinglés
-            // est tenue par le modèle.
+            // Pins of the loaded messages (F219); the list of pinned messages
+            // is kept by the model.
             ServerMessage::MessagePinned {
                 channel_id,
                 message_id,
@@ -193,53 +193,53 @@ impl ServerState {
                 disvoice_protocol::PinState::Unpinned,
             ),
         }
-        // Réactions de la page d'historique prise, s'il y en a une (T66).
+        // Reactions of the history page taken, if there is one (T66).
         self.page_reactions(message);
     }
 
-    /// Ajoute une page d'historique reçue par `Connection::fetch_history`.
+    /// Adds a history page received by `Connection::fetch_history`.
     pub fn add_history(&mut self, channel_id: ChannelId, page: &HistoryPage) {
         self.chat_mut(channel_id)
             .add_page(&page.messages, page.older);
     }
 
-    /// Note localement la lecture jusqu'à `message_id` (à envoyer aussi au
-    /// serveur par `Connection::mark_read`).
+    /// Notes locally the reading up to `message_id` (to also send to the
+    /// server through `Connection::mark_read`).
     pub fn mark_read(&mut self, channel_id: ChannelId, message_id: MessageId) {
         self.chat_mut(channel_id).mark_read(message_id);
     }
 
-    /// Identifiant de l'utilisateur connecté.
+    /// Identifier of the connected user.
     pub fn user_id(&self) -> UserId {
         self.me
     }
 
-    /// Rôle de l'utilisateur connecté.
+    /// Role of the connected user.
     pub fn role(&self) -> Role {
         self.role
     }
 
-    /// Nom du serveur.
+    /// Server name.
     pub fn name(&self) -> &ServerName {
         &self.name
     }
 
-    /// Public ou protégé par mot de passe.
+    /// Public or password-protected.
     pub fn access(&self) -> ServerAccess {
         self.access
     }
 
-    /// Débit des nouveaux canaux vocaux.
+    /// Bitrate of new voice channels.
     pub fn default_bitrate(&self) -> Bitrate {
         self.default_bitrate
     }
 
-    /// Catégories, dans l'ordre d'affichage.
+    /// Categories, in display order.
     pub fn categories(&self) -> &[CategoryInfo] {
         &self.categories
     }
 
-    /// Canaux, hors catégorie d'abord puis par catégorie et position.
+    /// Channels, first those outside a category then by category and position.
     pub fn channels(&self) -> &[ChannelInfo] {
         &self.channels
     }
@@ -255,8 +255,8 @@ impl ServerState {
         &self.users
     }
 
-    /// Droit de partager d'un canal vocal (F119) ; `None` pour un canal
-    /// texte ou inconnu.
+    /// Screen-share right of a voice channel (F119); `None` for a text
+    /// or unknown channel.
     pub fn channel_share(&self, channel_id: ChannelId) -> Option<SharePolicy> {
         match self.channel(channel_id)?.kind {
             ChannelKind::Voice { share, .. } => Some(share),
@@ -264,44 +264,44 @@ impl ServerState {
         }
     }
 
-    /// Micro de cet utilisateur coupé par un admin (F109) ?
+    /// Is this user's microphone muted by an admin (F109)?
     pub fn is_server_muted(&self, user_id: UserId) -> bool {
         self.voice.is_muted(user_id)
     }
 
-    /// Micro et casque choisis en vocal (F140) ; `None` hors du vocal.
+    /// Microphone and headset chosen in voice (F140); `None` outside voice.
     pub fn self_voice(&self, user_id: UserId) -> Option<SelfVoice> {
         self.voice.self_voice(user_id)
     }
 
-    /// Partages d'écran en cours, dans l'ordre de leur annonce (F120).
+    /// Screen shares in progress, in the order of their announcement (F120).
     pub fn shares(&self) -> &[ShareInfo] {
         &self.shares
     }
 
-    /// Plafond de débit d'un partage d'écran (F125).
+    /// Bitrate ceiling of a screen share (F125).
     pub fn share_max_bitrate(&self) -> VideoBitrate {
         self.share_max_bitrate
     }
 
-    /// Historique d'un canal (F53) ; `None` pour un canal inconnu.
+    /// History of a channel (F53); `None` for an unknown channel.
     pub fn channel_history(&self, channel_id: ChannelId) -> Option<HistoryMode> {
         self.channel(channel_id).map(|channel| channel.history)
     }
 
-    /// Accès d'un canal (F73) ; `None` pour un canal inconnu.
+    /// Access of a channel (F73); `None` for an unknown channel.
     pub fn channel_audience(&self, channel_id: ChannelId) -> Option<ChannelAudience> {
         self.channel(channel_id).map(|channel| channel.audience)
     }
 
-    /// Canal de ma disposition, s'il y est.
+    /// Channel of my layout, if it is there.
     pub(crate) fn channel(&self, channel_id: ChannelId) -> Option<&ChannelInfo> {
         self.channels
             .iter()
             .find(|channel| channel.id == channel_id)
     }
 
-    /// Débit d'un canal vocal ; `None` pour un canal texte ou inconnu.
+    /// Bitrate of a voice channel; `None` for a text or unknown channel.
     pub fn channel_bitrate(&self, channel_id: ChannelId) -> Option<Bitrate> {
         let channel = self
             .channels
@@ -313,22 +313,22 @@ impl ServerState {
         }
     }
 
-    /// Canal vocal d'un utilisateur (F12).
+    /// Voice channel of a user (F12).
     pub fn voice_channel_of(&self, user_id: UserId) -> Option<ChannelId> {
         self.voice.channel_of(user_id)
     }
 
-    /// Canal vocal où l'on se trouve soi-même.
+    /// Voice channel where we ourselves are.
     pub fn active_voice_channel(&self) -> Option<ChannelId> {
         self.voice.channel_of(self.me)
     }
 
-    /// Débit du canal vocal actif, sur lequel régler l'encodeur (F26).
+    /// Bitrate of the active voice channel, on which to set the encoder (F26).
     pub fn active_bitrate(&self) -> Option<Bitrate> {
         self.channel_bitrate(self.active_voice_channel()?)
     }
 
-    /// Participants d'un canal vocal, par identifiant croissant (F12).
+    /// Participants of a voice channel, by increasing identifier (F12).
     pub fn voice_participants(&self, channel_id: ChannelId) -> Vec<UserId> {
         self.voice.participants(channel_id)
     }
@@ -363,9 +363,9 @@ impl ServerState {
         }
     }
 
-    /// Ce que la session voit a changé : l'état est remplacé, non-lus et
-    /// présences compris. Le rôle est celui que la liste des utilisateurs
-    /// donne pour soi.
+    /// What the session sees has changed: the state is replaced, unread messages and
+    /// presences included. The role is the one the user list
+    /// gives for oneself.
     fn view_refreshed(&mut self, server: &ServerSnapshot) {
         let role = server
             .users
@@ -378,11 +378,11 @@ impl ServerState {
     fn layout_changed(&mut self, categories: &[CategoryInfo], channels: &[ChannelInfo]) {
         self.categories = categories.to_vec();
         self.channels = channels.to_vec();
-        // Un canal supprimé emporte son historique et ses non-lus.
+        // A deleted channel takes its history and unread messages with it.
         self.chats
             .retain(|id, _| channels.iter().any(|channel| channel.id == *id));
-        // Les participants d'un canal supprimé le quittent, ses partages
-        // avec eux.
+        // The participants of a deleted channel leave it, its shares
+        // with them.
         self.voice.layout_changed(channels);
         self.shares.retain(|share| {
             channels

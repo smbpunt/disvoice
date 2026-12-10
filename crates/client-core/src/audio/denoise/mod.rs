@@ -1,24 +1,24 @@
-//! Réduction de bruit (F126) : un niveau choisi (« Désactivée »,
-//! « Standard » et, avec la feature `deepfilter`, « Avancée ») et des
-//! réducteurs derrière le trait [`Denoiser`]. Elle tourne dans le thread de
-//! traitement, jamais dans le rappel du micro : après l'annulation d'écho,
-//! avant la détection de voix.
+//! Noise reduction (F126): a chosen level ("Disabled",
+//! "Standard" and, with the `deepfilter` feature, "Advanced") and
+//! reducers behind the [`Denoiser`] trait. It runs in the processing
+//! thread, never in the microphone callback: after echo cancellation,
+//! before voice detection.
 //!
-//! Changer de niveau en cours d'appel ne coupe rien : le réducteur
-//! « Avancée » se construit et tourne sur un thread à lui (RNNoise filtre
-//! pendant sa construction, puis pendant 30 ms d'amorçage), et le passage
-//! d'un réducteur à l'autre se fait par un fondu enchaîné sur un bloc de
-//! 10 ms, sans saut du signal. Un réducteur « Avancée » quitté est rendu ;
-//! le suivant repart d'un état neuf.
+//! Changing level during a call cuts nothing: the "Advanced" reducer
+//! is built and runs on a thread of its own (RNNoise filters
+//! during its construction, then during 30 ms of priming), and the switch
+//! from one reducer to the other is a crossfade over one block of
+//! 10 ms, without a jump in the signal. An "Advanced" reducer that is left is returned;
+//! the next one starts from a fresh state.
 //!
-//! « Avancée » retarde le signal de 30 ms, RNNoise non : le fondu mélange
-//! donc, pendant 10 ms, deux signaux décalés de 30 ms. En entrant dans
-//! « Avancée », les 30 dernières ms sont rejouées ; en la quittant, elles
-//! sont sautées. Aligner les deux pendant le fondu ne servirait à rien :
-//! retarder RNNoise de 30 ms au seul bloc du fondu créerait le même saut
-//! juste avant lui. Le fondu évite tout claquement (aucune discontinuité) ;
-//! il reste, une fois par changement, 10 ms de signal brouillé, inaudible
-//! dans la parole.
+//! "Advanced" delays the signal by 30 ms, RNNoise does not: the crossfade
+//! therefore mixes, for 10 ms, two signals offset by 30 ms. On entering
+//! "Advanced", the last 30 ms are replayed; on leaving it, they
+//! are skipped. Aligning the two during the crossfade would be pointless:
+//! delaying RNNoise by 30 ms for the crossfade block alone would create the same jump
+//! just before it. The crossfade avoids any popping (no discontinuity);
+//! there remains, once per change, 10 ms of blurred signal, inaudible
+//! in speech.
 
 #[cfg(feature = "deepfilter")]
 mod deepfilter;
@@ -36,57 +36,57 @@ pub use deepfilter::{DeepFilter, HostedDeepFilter};
 pub(crate) use hosted::{Build, REPLY_TIMEOUT};
 use rnnoise::Rnnoise;
 
-/// Réducteur de bruit sur des blocs de 10 ms à 48 kHz. Pas forcément
-/// `Send` : DeepFilterNet ne l'est pas et reste sur son thread.
+/// Noise reducer on 10 ms blocks at 48 kHz. Not necessarily
+/// `Send`: DeepFilterNet is not and stays on its thread.
 pub(crate) trait Denoiser {
-    /// Débruite un bloc en place, sans allouer (sauf DeepFilterNet : libDF
-    /// alloue, hors de tout rappel audio).
+    /// Denoises a block in place, without allocating (except DeepFilterNet: libDF
+    /// allocates, outside any audio callback).
     fn denoise(&mut self, block: &mut [f32; BLOCK_SAMPLES]);
 }
 
-/// État de la réduction de bruit, pour l'interface (F126).
+/// State of the noise reduction, for the interface (F126).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum NoiseStatus {
-    /// Le niveau choisi est appliqué, ou en préparation.
+    /// The chosen level is applied, or being prepared.
     #[default]
     AsChosen,
-    /// « Avancée » est choisie mais indisponible sur cette machine
-    /// (construction en échec, réducteur trop lent ou arrêté) : « Standard »
-    /// est appliqué jusqu'au prochain choix de niveau. Jamais publié sans
-    /// la feature `deepfilter`, où « Avancée » n'existe pas.
+    /// "Advanced" is chosen but unavailable on this machine
+    /// (construction failed, reducer too slow or stopped): "Standard"
+    /// is applied until the next level choice. Never published without
+    /// the `deepfilter` feature, where "Advanced" does not exist.
     #[cfg_attr(not(feature = "deepfilter"), allow(dead_code))]
     AdvancedUnavailable,
 }
 
-/// Étage de réduction de bruit de la chaîne d'émission.
+/// Noise reduction stage of the transmit chain.
 pub(crate) struct NoiseStage {
     /// Niveau choisi.
     level: NoiseReduction,
-    /// Niveau appliqué au dernier bloc : « Standard » tant que « Avancée »
-    /// se prépare ou si elle est indisponible.
+    /// Level applied to the last block: "Standard" while "Advanced"
+    /// is getting ready or if it is unavailable.
     active: NoiseReduction,
     standard: Box<dyn Denoiser + Send>,
     #[cfg(feature = "deepfilter")]
     advanced: Advanced,
 }
 
-/// Réducteur « Avancée » et sa construction.
+/// "Advanced" reducer and its construction.
 #[cfg(feature = "deepfilter")]
 struct Advanced {
     build: hosted::Build,
     slot: hosted::Slot,
-    /// Attente maximale d'une réponse ([`hosted::REPLY_TIMEOUT`]).
+    /// Maximum wait for a response ([`hosted::REPLY_TIMEOUT`]).
     reply_timeout: std::time::Duration,
-    /// Blocs d'amorçage déjà passés au réducteur prêt.
+    /// Priming blocks already passed to the ready reducer.
     fed: usize,
 }
 
-/// Blocs d'amorçage de « Avancée » : son retard (30 ms) en blocs de 10 ms.
+/// "Advanced" priming blocks: its delay (30 ms) in 10 ms blocks.
 #[cfg(feature = "deepfilter")]
 const WARMUP_BLOCKS: usize = 3;
 
 impl NoiseStage {
-    /// Étage RNNoise (et DeepFilterNet avec la feature) au niveau donné.
+    /// RNNoise stage (and DeepFilterNet with the feature) at the given level.
     pub(crate) fn new(level: NoiseReduction) -> Self {
         Self::with(
             level,
@@ -98,8 +98,8 @@ impl NoiseStage {
         )
     }
 
-    /// Étage aux réducteurs donnés (tests) ; « Avancée » est abandonnée si
-    /// elle ne répond pas en `reply_timeout`.
+    /// Stage with the given reducers (tests); "Advanced" is given up if
+    /// it does not answer within `reply_timeout`.
     pub(crate) fn with(
         level: NoiseReduction,
         standard: Box<dyn Denoiser + Send>,
@@ -119,15 +119,15 @@ impl NoiseStage {
             },
         };
         stage.set(level);
-        // Pas de fondu au premier bloc : on part directement du niveau
-        // applicable (« Standard » si « Avancée » n'est pas encore prête).
+        // No crossfade on the first block: we start directly from the
+        // applicable level ("Standard" if "Advanced" is not ready yet).
         stage.active = stage.target();
         stage
     }
 
-    /// Change de niveau ; « Avancée » nouvellement choisie commence à se
-    /// construire, sans attendre. Indisponible, elle n'est réessayée qu'à
-    /// un nouveau choix (quitter le niveau rend l'emplacement).
+    /// Changes level; a newly chosen "Advanced" starts being
+    /// built, without waiting. Unavailable, it is retried only at
+    /// a new choice (leaving the level returns the slot).
     pub(crate) fn set(&mut self, level: NoiseReduction) {
         #[cfg(feature = "deepfilter")]
         if level == NoiseReduction::Advanced && self.level != level {
@@ -139,7 +139,7 @@ impl NoiseStage {
         self.level = level;
     }
 
-    /// État pour l'interface.
+    /// State for the interface.
     pub(crate) fn status(&self) -> NoiseStatus {
         #[cfg(feature = "deepfilter")]
         if self.level == NoiseReduction::Advanced && self.advanced.slot.is_unavailable() {
@@ -148,17 +148,17 @@ impl NoiseStage {
         NoiseStatus::AsChosen
     }
 
-    /// Débruite un bloc en place au niveau choisi ; au premier bloc d'un
-    /// nouveau niveau, fondu enchaîné depuis l'ancien. Chaque bloc passe une
-    /// seule fois par chaque réducteur.
+    /// Denoises a block in place at the chosen level; at the first block of a
+    /// new level, crossfade from the old one. Each block goes through
+    /// each reducer only once.
     pub(crate) fn process(&mut self, block: &mut [f32; BLOCK_SAMPLES]) {
         let input = *block;
         #[cfg(feature = "deepfilter")]
         self.advanced.slot.poll();
         let mut target = self.target();
         if !self.run(target, block) {
-            // « Avancée » perdue à ce bloc : RNNoise le prend, sans fondu
-            // depuis un réducteur qui ne répond plus.
+            // "Advanced" lost at this block: RNNoise takes it, without a crossfade
+            // from a reducer that no longer responds.
             self.standard.denoise(block);
             target = NoiseReduction::Standard;
             self.active = target;
@@ -175,21 +175,21 @@ impl NoiseStage {
         self.release_unused();
     }
 
-    /// Niveau appliqué au dernier bloc.
+    /// Level applied to the last block.
     #[cfg(test)]
     pub(crate) fn applied(&self) -> NoiseReduction {
         self.active
     }
 
-    /// Le réducteur « Avancée » est-il construit (tests) ?
+    /// Is the "Advanced" reducer built (tests)?
     #[cfg(all(test, feature = "deepfilter"))]
     pub(crate) fn advanced_ready(&mut self) -> bool {
         self.advanced.slot.poll();
         self.advanced.slot.is_ready()
     }
 
-    /// Niveau à appliquer à ce bloc : « Standard » tant que le réducteur
-    /// « Avancée » n'est pas prêt et amorcé.
+    /// Level to apply to this block: "Standard" as long as the
+    /// "Advanced" reducer is not ready and primed.
     fn target(&self) -> NoiseReduction {
         match self.level {
             NoiseReduction::Off => NoiseReduction::Off,
@@ -205,8 +205,8 @@ impl NoiseStage {
         }
     }
 
-    /// Passe le bloc au réducteur du niveau ; `false` si « Avancée » ne
-    /// l'a pas traité (réducteur perdu : bloc laissé tel quel).
+    /// Passes the block to the level's reducer; `false` if "Advanced" did not
+    /// process it (reducer lost: block left as is).
     fn run(&mut self, level: NoiseReduction, block: &mut [f32; BLOCK_SAMPLES]) -> bool {
         match level {
             NoiseReduction::Off => true,
@@ -219,10 +219,10 @@ impl NoiseStage {
         }
     }
 
-    /// Réducteur « Avancée » prêt mais pas encore amorcé : il reçoit le
-    /// bloc que RNNoise vient de traiter (sa sortie est jetée), pour que
-    /// ses 30 ms de retard soient remplies de vrai signal quand il prend le
-    /// relais, au bloc suivant le dernier bloc d'amorçage.
+    /// "Advanced" reducer ready but not yet primed: it receives the
+    /// block that RNNoise has just processed (its output is discarded), so that
+    /// its 30 ms of delay are filled with real signal when it takes
+    /// over, at the block after the last priming block.
     #[cfg(feature = "deepfilter")]
     fn warm_up(&mut self, target: NoiseReduction, input: &[f32; BLOCK_SAMPLES]) {
         let advanced = &mut self.advanced;
@@ -237,7 +237,7 @@ impl NoiseStage {
         }
     }
 
-    /// « Avancée » quittée (fondu compris) : son réducteur est rendu.
+    /// "Advanced" left (crossfade included): its reducer is returned.
     fn release_unused(&mut self) {
         #[cfg(feature = "deepfilter")]
         if self.level != NoiseReduction::Advanced && self.active != NoiseReduction::Advanced {
@@ -246,8 +246,8 @@ impl NoiseStage {
     }
 }
 
-/// Fondu enchaîné sur un bloc : `previous` s'efface pendant que `block`
-/// monte, linéairement ; le dernier échantillon est celui de `block`.
+/// Crossfade over one block: `previous` fades out while `block`
+/// rises, linearly; the last sample is that of `block`.
 fn crossfade(previous: &[f32; BLOCK_SAMPLES], block: &mut [f32; BLOCK_SAMPLES]) {
     for (index, (sample, old)) in block.iter_mut().zip(previous).enumerate() {
         let weight = (index + 1) as f32 / BLOCK_SAMPLES as f32;

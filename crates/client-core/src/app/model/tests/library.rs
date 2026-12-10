@@ -1,6 +1,6 @@
-//! « Vos serveurs » dans le modèle (F173 à F179) : sections et cartes
-//! affichées, actions de l'onglet, champ du nom, enregistrement du
-//! rangement, serveur retiré.
+//! "Your servers" in the model (F173 to F179): displayed sections and cards,
+//! tab actions, name field, saving of the
+//! arrangement, removed server.
 
 use disvoice_protocol::Role;
 
@@ -15,8 +15,8 @@ const A: ServerId = ServerId(1);
 const B: ServerId = ServerId(2);
 const C: ServerId = ServerId(3);
 
-/// Trois serveurs : « Alpha » et « Bravo » connectés (Alpha a 2 non-lus),
-/// le troisième en connexion ; « Vos serveurs » est ouvert.
+/// Three servers: "Alpha" and "Bravo" connected (Alpha has 2 unreads),
+/// the third connecting; "Your servers" is open.
 pub(super) fn three_servers() -> Harness {
     let mut harness = Harness::new();
     harness.connect(1, "Alpha", Role::Member);
@@ -32,7 +32,7 @@ pub(super) fn three_servers() -> Harness {
 pub(super) fn library(harness: &Harness) -> LibraryView {
     match harness.view().main {
         MainView::Servers(library) => *library,
-        other => panic!("« Vos serveurs » attendu, reçu {other:?}"),
+        other => panic!("\"Your servers\" expected, got {other:?}"),
     }
 }
 
@@ -40,7 +40,7 @@ pub(super) fn act(harness: &mut Harness, intent: LibraryIntent) -> Vec<Command> 
     harness.intent(Intent::Library(intent))
 }
 
-/// Le rangement enregistré, s'il l'a été.
+/// The saved arrangement, if it was saved.
 pub(super) fn saved_library(commands: &[Command]) -> Option<&Library> {
     commands.iter().find_map(|command| match command {
         Command::SaveLibrary(library) => Some(&**library),
@@ -48,8 +48,8 @@ pub(super) fn saved_library(commands: &[Command]) -> Option<&Library> {
     })
 }
 
-/// F173, F174 : tous les serveurs, connectés ou non, dans « Sans
-/// dossier » ; la phrase sous le titre ; ce que montre chaque carte.
+/// F173, F174: all the servers, connected or not, in "No
+/// folder"; the sentence under the title; what each card shows.
 #[test]
 fn every_server_has_a_card() {
     let harness = three_servers();
@@ -65,8 +65,8 @@ fn every_server_has_a_card() {
         .iter()
         .map(|card| (card.name.as_str(), card.meta.as_str()))
         .collect();
-    // Tri « Activité » : non-lus d'abord, le serveur non connecté en
-    // dernier, avec son état.
+    // "Activity" sort: unreads first, the unconnected server
+    // last, with its state.
     assert_eq!(
         cards,
         [
@@ -76,7 +76,7 @@ fn every_server_has_a_card() {
         ]
     );
     assert!(view.unfiled.iter().all(|card| !card.favorite));
-    // Pastille du vocal en cours ; aucune pour un serveur non connecté.
+    // Pill of the voice in progress; none for an unconnected server.
     let voice: Vec<Option<&str>> = view
         .unfiled
         .iter()
@@ -85,7 +85,7 @@ fn every_server_has_a_card() {
     assert_eq!(voice, [Some("1 en vocal"), Some("1 en vocal"), None]);
 }
 
-/// F174 : un clic sur une carte ouvre le serveur.
+/// F174: a click on a card opens the server.
 #[test]
 fn a_card_opens_its_server() {
     let mut harness = three_servers();
@@ -93,13 +93,13 @@ fn a_card_opens_its_server() {
     assert_eq!(harness.server_view().name, "Bravo");
 }
 
-/// F175 : l'étoile met en favori, enregistré ; la carte reste aussi dans
-/// sa section.
+/// F175: the star makes it a favorite, saved; the card also stays in
+/// its section.
 #[test]
 fn the_star_toggles_a_favorite() {
     let mut harness = three_servers();
     let commands = act(&mut harness, LibraryIntent::ToggleFavorite(B));
-    let saved = saved_library(&commands).expect("rangement enregistré");
+    let saved = saved_library(&commands).expect("arrangement saved");
     assert_eq!(saved, &harness.model.shelf.library);
     let view = library(&harness);
     assert_eq!(view.favorites.len(), 1);
@@ -110,15 +110,15 @@ fn the_star_toggles_a_favorite() {
     assert!(library(&harness).favorites.is_empty());
 }
 
-/// F176 : « Nouveau dossier » s'ouvre en renommage, le champ a la main ;
-/// Entrée valide un nom, refuse un nom vide, Échap abandonne.
+/// F176: "New folder" opens for renaming, the field has focus;
+/// Enter validates a name, refuses an empty name, Esc abandons.
 #[test]
 fn a_new_folder_opens_in_rename() {
     let mut harness = three_servers();
     assert!(saved_library(&act(&mut harness, LibraryIntent::NewFolder)).is_some());
     let view = harness.view();
     assert_eq!(view.focus, Some(Field::FolderName));
-    let name = view.field(Field::FolderName).expect("champ du nom");
+    let name = view.field(Field::FolderName).expect("name field");
     assert_eq!(name.text, "Nouveau dossier");
     harness.intent(Intent::Edit(Field::FolderName, "   ".into()));
     assert!(harness.intent(Intent::Submit(Field::FolderName)).is_empty());
@@ -138,7 +138,7 @@ fn a_new_folder_opens_in_rename() {
     assert_eq!(folder.name, "Jeux");
     assert_eq!(folder.renaming, None);
     assert_eq!(harness.view().focus, None);
-    // Échap abandonne un renommage.
+    // Esc abandons a renaming.
     act(&mut harness, LibraryIntent::StartRename(folder.id));
     harness.intent(Intent::Edit(Field::FolderName, "Autre".into()));
     harness.intent(Intent::Cancel);
@@ -146,8 +146,8 @@ fn a_new_folder_opens_in_rename() {
     assert_eq!((folder.name.as_str(), &folder.renaming), ("Jeux", &None));
 }
 
-/// F176 : le menu s'ouvre et se ferme ; « Supprimer le dossier » remet
-/// ses serveurs dans « Sans dossier », sans confirmation.
+/// F176: the menu opens and closes; "Delete folder" puts
+/// its servers back in "No folder", without confirmation.
 #[test]
 fn the_folder_menu_and_deletion() {
     let mut harness = three_servers();
@@ -167,22 +167,19 @@ fn the_folder_menu_and_deletion() {
     harness.intent(Intent::OpenServers);
     assert!(
         !library(&harness).folders[0].menu_open,
-        "fermé par une autre action"
+        "closed by another action"
     );
     assert_eq!(library(&harness).folders[0].cards.len(), 1);
     let commands = act(&mut harness, LibraryIntent::DeleteFolder(folder));
     assert!(saved_library(&commands).is_some());
-    assert!(
-        harness.model.modals.front().is_none(),
-        "pas de confirmation"
-    );
+    assert!(harness.model.modals.front().is_none(), "no confirmation");
     let view = library(&harness);
     assert!(view.folders.is_empty());
     assert_eq!(view.unfiled.len(), 3);
 }
 
-/// F177, F178 : le tri et les dépôts passent par le modèle ; déposer sur
-/// la zone crée un dossier en renommage.
+/// F177, F178: sorting and drops go through the model; dropping on
+/// the zone creates a folder in renaming.
 #[test]
 fn sort_and_drops() {
     let mut harness = three_servers();
@@ -203,22 +200,22 @@ fn sort_and_drops() {
     assert!(view.folders[0].renaming.is_some());
 }
 
-/// F179 : un serveur retiré disparaît du rangement, enregistré ; au
-/// lancement, ce qui désigne un serveur inconnu est ignoré.
+/// F179: a removed server disappears from the arrangement, saved; at
+/// launch, what designates an unknown server is ignored.
 #[test]
 fn a_removed_server_leaves_the_library() {
     let mut harness = three_servers();
     act(&mut harness, LibraryIntent::ToggleFavorite(B));
     harness.intent(Intent::RemoveServer(B));
     let commands = harness.intent(Intent::ConfirmRemoveServer);
-    let saved = saved_library(&commands).expect("rangement enregistré");
+    let saved = saved_library(&commands).expect("arrangement saved");
     assert!(!saved.is_favorite(&"serveur2.example.org".parse().unwrap()));
     assert!(library(&harness).favorites.is_empty());
-    // Retirer un serveur qui n'était pas rangé n'écrit rien.
+    // Removing a server that was not arranged writes nothing.
     harness.intent(Intent::RemoveServer(C));
     assert!(saved_library(&harness.intent(Intent::ConfirmRemoveServer)).is_none());
-    // Relu au lancement : l'entrée d'un serveur qui n'est plus dans la
-    // liste est ignorée.
+    // Read back at launch: the entry of a server that is no longer in the
+    // list is ignored.
     let mut stale = Library::default();
     stale.toggle_favorite(&"serveur2.example.org".parse().unwrap());
     stale.toggle_favorite(&"serveur1.example.org".parse().unwrap());

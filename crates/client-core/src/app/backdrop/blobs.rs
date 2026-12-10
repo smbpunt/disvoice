@@ -1,28 +1,28 @@
-//! Les deux taches du fond : dégradés elliptiques à trois arrêts
-//! (`radial-gradient(closest-side, …)` de la maquette), flous
-//! (`filter: blur(30px)`), à moitié opaques en sombre. Positions et
-//! couleurs de l'écran `Main` de la maquette.
+//! The two background blobs: elliptical gradients with three stops
+//! (`radial-gradient(closest-side, …)` of the mockup), blurred
+//! (`filter: blur(30px)`), half opaque in dark. Positions and
+//! colors of the mockup's `Main` screen.
 
 use super::{Appearance, channels, to_byte};
 
-/// Points par texel des taches : l'interface les étire.
+/// Points per texel of the blobs: the interface stretches them.
 pub const BLOB_STEP: f32 = 8.0;
-/// Écart type du flou, en points (`blur(30px)`).
+/// Standard deviation of the blur, in points (`blur(30px)`).
 const BLUR_SIGMA: f32 = 30.0;
-/// Marge autour d'une tache, pour que son flou ne soit pas coupé (3 σ).
+/// Margin around a blob, so that its blur is not cut off (3 σ).
 const BLUR_MARGIN: f32 = 3.0 * BLUR_SIGMA;
 
-/// Bord de la fenêtre auquel une tache est accrochée, et sa distance.
+/// Window edge a blob is attached to, and its distance.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Anchor {
-    /// Distances au bord haut et au bord droit (négatives : hors fenêtre).
+    /// Distances to the top edge and the right edge (negative: outside the window).
     TopRight { top: f32, right: f32 },
-    /// Distances au bord bas et au bord gauche.
+    /// Distances to the bottom edge and the left edge.
     BottomLeft { bottom: f32, left: f32 },
 }
 
-/// Arrêt d'un dégradé : position (0 au centre, 1 au bord), couleur
-/// `0xRRGGBB` et opacité.
+/// Stop of a gradient: position (0 at the center, 1 at the edge), color
+/// `0xRRGGBB` and opacity.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Stop {
     at: f32,
@@ -30,7 +30,7 @@ struct Stop {
     alpha: f32,
 }
 
-/// Une tache de la maquette.
+/// A blob of the mockup.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Blob {
     anchor: Anchor,
@@ -39,7 +39,7 @@ struct Blob {
     stops: [Stop; 3],
 }
 
-/// Corail en haut à droite, pervenche en bas à gauche (F157).
+/// Coral at the top right, periwinkle at the bottom left (F157).
 const BLOBS: [Blob; 2] = [
     Blob {
         anchor: Anchor::TopRight {
@@ -93,7 +93,7 @@ const BLOBS: [Blob; 2] = [
     },
 ];
 
-/// Rectangle en points, relatif au coin haut gauche de la fenêtre.
+/// Rectangle in points, relative to the top left corner of the window.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BlobRect {
     /// Bord gauche.
@@ -106,21 +106,21 @@ pub struct BlobRect {
     pub height: f32,
 }
 
-/// Image d'une tache, prête à étirer.
+/// Image of a blob, ready to stretch.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BlobImage {
     /// Texels en largeur.
     pub width: u32,
     /// Texels en hauteur.
     pub height: u32,
-    /// Pixels BGRA à alpha droit, ligne par ligne.
+    /// BGRA pixels with straight alpha, row by row.
     pub bgra: Vec<u8>,
     blob: Blob,
 }
 
 impl BlobImage {
-    /// Rectangle de toute l'image pour une fenêtre de `width` × `height`
-    /// points : la tache et sa marge de flou, un texel tous les
+    /// Rectangle of the whole image for a window of `width` × `height`
+    /// points: the blob and its blur margin, one texel every
     /// [`BLOB_STEP`] points.
     pub fn rect(&self, width: f32, height: f32) -> BlobRect {
         let (x, y) = match self.blob.anchor {
@@ -135,9 +135,9 @@ impl BlobImage {
         }
     }
 
-    /// Partie à montrer de [`Self::rect`], rentrée d'un demi-texel : l'atlas
-    /// de GPUI n'a pas de marge, et le bord d'une image étirée prendrait
-    /// sinon la couleur de sa voisine.
+    /// Part to show of [`Self::rect`], pulled in by half a texel: GPUI's atlas
+    /// has no margin, and the edge of a stretched image would otherwise take
+    /// the color of its neighbor.
     pub fn content(&self, width: f32, height: f32) -> BlobRect {
         let rect = self.rect(width, height);
         let half = BLOB_STEP / 2.0;
@@ -150,7 +150,7 @@ impl BlobImage {
     }
 }
 
-/// Images des deux taches pour une apparence.
+/// Images of the two blobs for an appearance.
 pub fn blob_images(appearance: Appearance) -> Vec<BlobImage> {
     BLOBS
         .iter()
@@ -158,7 +158,7 @@ pub fn blob_images(appearance: Appearance) -> Vec<BlobImage> {
         .collect()
 }
 
-/// Opacité des taches : 0,5 en sombre (`opacity: .5` de la maquette).
+/// Opacity of the blobs: 0.5 in dark (`opacity: .5` of the mockup).
 fn opacity(appearance: Appearance) -> f32 {
     match appearance {
         Appearance::Light => 1.0,
@@ -176,8 +176,8 @@ fn blob_image(blob: Blob, appearance: Appearance) -> BlobImage {
     let mut bgra = Vec::with_capacity(texels.len() * 4);
     for [r, g, b, a] in texels {
         let a = a * opacity;
-        // Alpha droit : couleur divisée par l'opacité (prémultipliée par le
-        // dégradé et le flou), celle du deuxième arrêt là où il n'y a rien.
+        // Straight alpha: color divided by the opacity (premultiplied by the
+        // gradient and the blur), that of the second stop where there is nothing.
         let rgb = if a > 1.0 / 512.0 {
             [r, g, b].map(|c| c * opacity / a)
         } else {
@@ -198,7 +198,7 @@ fn blob_image(blob: Blob, appearance: Appearance) -> BlobImage {
     }
 }
 
-/// Dégradé elliptique, prémultiplié, au centre de chaque texel.
+/// Elliptical gradient, premultiplied, at the center of each texel.
 fn gradient(blob: &Blob, width: usize, height: usize) -> Vec<[f32; 4]> {
     let (rx, ry) = (blob.width / 2.0, blob.height / 2.0);
     let mut texels = Vec::with_capacity(width * height);
@@ -213,7 +213,7 @@ fn gradient(blob: &Blob, width: usize, height: usize) -> Vec<[f32; 4]> {
     texels
 }
 
-/// Couleur prémultipliée du dégradé à la distance `t` du centre.
+/// Premultiplied color of the gradient at distance `t` from the center.
 fn premultiplied(stops: &[Stop; 3], t: f32) -> [f32; 4] {
     let [first, middle, last] = stops;
     let (from, to) = if t <= middle.at {
@@ -232,7 +232,7 @@ fn premultiplied(stops: &[Stop; 3], t: f32) -> [f32; 4] {
     std::array::from_fn(|k| a[k] + (b[k] - a[k]) * f)
 }
 
-/// Flou gaussien séparable, bords transparents.
+/// Separable Gaussian blur, transparent edges.
 fn blur(texels: &mut [[f32; 4]], width: usize, height: usize, sigma: f32) {
     let radius = (3.0 * sigma).ceil() as isize;
     let weights: Vec<f32> = (-radius..=radius)
@@ -245,7 +245,7 @@ fn blur(texels: &mut [[f32; 4]], width: usize, height: usize, sigma: f32) {
     blur_pass(&pass, texels, (width, height), &kernel, (0, 1));
 }
 
-/// Une passe du flou, dans la direction `(dx, dy)`.
+/// One pass of the blur, in direction `(dx, dy)`.
 fn blur_pass(
     source: &[[f32; 4]],
     target: &mut [[f32; 4]],
@@ -277,8 +277,8 @@ fn blur_pass(
 mod tests {
     use super::*;
 
-    /// Couleur (R, V, B) et opacité du texel qui couvre le point `(x, y)`
-    /// de la fenêtre.
+    /// Color (R, G, B) and opacity of the texel covering the point `(x, y)`
+    /// of the window.
     fn texel_at(image: &BlobImage, window: (f32, f32), x: f32, y: f32) -> ([u8; 3], u8) {
         let rect = image.rect(window.0, window.1);
         let i = ((x - rect.x) / BLOB_STEP) as usize;
@@ -292,15 +292,15 @@ mod tests {
     fn blobs_sit_where_the_mockup_puts_them() {
         let [coral, periwinkle] =
             <[BlobImage; 2]>::try_from(blob_images(Appearance::Light)).expect("deux taches");
-        // Fenêtre de 1440 × 900 : corail à 180 points du bord droit (hors
-        // fenêtre), 260 au-dessus ; pervenche à 260 à gauche, 200 en dessous.
+        // 1440 × 900 window: coral at 180 points from the right edge (outside
+        // the window), 260 above; periwinkle at 260 to the left, 200 below.
         let rect = coral.rect(1440.0, 900.0);
         assert_eq!(rect.x + BLUR_MARGIN, 1440.0 + 180.0 - 980.0);
         assert_eq!(rect.y + BLUR_MARGIN, -260.0);
         let rect = periwinkle.rect(1440.0, 900.0);
         assert_eq!(rect.x + BLUR_MARGIN, -260.0);
         assert_eq!(rect.y + BLUR_MARGIN, 900.0 + 200.0 - 640.0);
-        // La taille de la fenêtre déplace les taches sans changer l'image.
+        // The window size moves the blobs without changing the image.
         let wide = coral.rect(2560.0, 1440.0);
         assert_eq!(wide.width, coral.rect(1440.0, 900.0).width);
         assert!(rect.width >= 1000.0 + 2.0 * BLUR_MARGIN);
@@ -321,7 +321,7 @@ mod tests {
                 for (got, want) in rgb.iter().zip(color) {
                     assert!(got.abs_diff(want) <= 6, "{appearance:?} {rgb:?} {color:?}");
                 }
-                // Le flou abaisse un peu le centre : 8 % d'écart au plus.
+                // The blur lowers the center a little: 8% difference at most.
                 let want = alpha * opacity * 255.0;
                 assert!(
                     (f32::from(a) - want).abs() <= want * 0.08,

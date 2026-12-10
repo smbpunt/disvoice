@@ -1,7 +1,7 @@
-//! Formulaire d'ajout d'un serveur (F01) : adresse (hôte et port), pseudo,
-//! mot de passe serveur facultatif, validation et erreurs lisibles. Un lien
-//! d'invitation, cliqué (F105) ou collé dans l'hôte (F106), préremplit
-//! l'adresse et apporte l'empreinte à épingler (F107).
+//! Add-server form (F01): address (host and port), nickname,
+//! optional server password, validation and readable errors. An invitation
+//! link, clicked (F105) or pasted into the host (F106), pre-fills
+//! the address and brings the fingerprint to pin (F107).
 
 use disvoice_protocol::{DEFAULT_WEBSOCKET_PORT, Nickname, ServerPassword};
 
@@ -15,29 +15,29 @@ use crate::invite::{Invite, InviteError};
 use crate::server_list::SavedServer;
 use crate::servers::ServerId;
 
-/// Où en est l'ajout.
+/// Where the add stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum FormStage {
     /// Saisie en cours.
     Editing,
-    /// Validé : le serveur est confié au gestionnaire.
+    /// Validated: the server is entrusted to the manager.
     Submitted,
-    /// Connexion en cours vers ce serveur, à enregistrer s'il accepte.
+    /// Connection in progress to this server, to save if it accepts.
     Connecting(ServerId, SavedServer),
 }
 
-/// Erreurs affichées sous chaque champ, et en tête du formulaire.
+/// Errors displayed under each field, and at the top of the form.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct FormErrors {
     pub(crate) host: Option<String>,
     pub(crate) port: Option<String>,
     pub(crate) nickname: Option<String>,
     pub(crate) password: Option<String>,
-    /// Refus du serveur ou échec de connexion.
+    /// Server refusal or connection failure.
     pub(crate) general: Option<String>,
 }
 
-/// Formulaire d'ajout d'un serveur.
+/// Add-server form.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct AddServerForm {
     pub(crate) host: FieldText,
@@ -46,13 +46,13 @@ pub(crate) struct AddServerForm {
     pub(crate) password: FieldText,
     pub(crate) errors: FormErrors,
     pub(crate) stage: FormStage,
-    /// Lien d'invitation qui a rempli l'adresse : son empreinte est
-    /// épinglée tant que l'adresse n'est pas modifiée à la main.
+    /// Invitation link that filled the address: its fingerprint is
+    /// pinned as long as the address is not modified by hand.
     pub(crate) invite: Option<Invite>,
 }
 
-/// Saisie validée : la connexion à ouvrir et l'empreinte du lien
-/// d'invitation, à épingler dès la première connexion (F107).
+/// Validated input: the connection to open and the fingerprint of the
+/// invitation link, to pin from the first connection (F107).
 #[derive(Debug, Clone)]
 pub(crate) struct Validated {
     pub(crate) request: ConnectRequest,
@@ -60,7 +60,7 @@ pub(crate) struct Validated {
 }
 
 impl AddServerForm {
-    /// Formulaire vierge, port par défaut prérempli.
+    /// Blank form, default port pre-filled.
     pub(crate) fn new(revisions: &mut Revisions) -> Self {
         Self {
             host: FieldText::written("", revisions),
@@ -73,8 +73,8 @@ impl AddServerForm {
         }
     }
 
-    /// Rien n'a encore été saisi (port par défaut compris) : un lien
-    /// cliqué peut remplacer ce formulaire sans rien faire perdre.
+    /// Nothing has been typed yet (default port included): a clicked
+    /// link can replace this form without losing anything.
     pub(crate) fn is_blank(&self) -> bool {
         self.stage == FormStage::Editing
             && [&self.host, &self.nickname, &self.password]
@@ -83,9 +83,9 @@ impl AddServerForm {
             && self.port.text().trim() == DEFAULT_WEBSOCKET_PORT.to_string()
     }
 
-    /// Formulaire prérempli par un lien d'invitation (F105) : l'hôte et le
-    /// port du lien, son empreinte affichée ; il reste le pseudo et le mot
-    /// de passe éventuel.
+    /// Form pre-filled by an invitation link (F105): the link's host and
+    /// port, its fingerprint displayed; the nickname and the optional
+    /// password remain.
     pub(crate) fn from_invite(invite: Invite, revisions: &mut Revisions) -> Self {
         let mut form = Self::new(revisions);
         form.fill(invite, revisions);
@@ -101,9 +101,9 @@ impl AddServerForm {
         self.invite = Some(invite);
     }
 
-    /// Saisie dans un champ du formulaire ; `false` si le champ n'en est pas.
-    /// Un lien valide collé dans l'hôte remplit l'adresse (F106) ; une
-    /// adresse modifiée à la main oublie le lien.
+    /// Input in a form field; `false` if the field is not one.
+    /// A valid link pasted into the host fills the address (F106); an
+    /// address modified by hand forgets the link.
     pub(crate) fn edit(&mut self, field: Field, text: String, revisions: &mut Revisions) -> bool {
         if field == Field::Host
             && let Ok(invite) = text.parse::<Invite>()
@@ -130,8 +130,8 @@ impl AddServerForm {
             | Field::EmojiSearch
             | Field::Search => return false,
         };
-        // L'interface renvoie aussi le texte qu'écrit le modèle : seul un
-        // vrai changement d'adresse oublie le lien.
+        // The interface also sends back the text the model writes: only a
+        // real address change forgets the link.
         if matches!(field, Field::Host | Field::Port) && target.text() != text {
             self.invite = None;
         }
@@ -139,8 +139,8 @@ impl AddServerForm {
         true
     }
 
-    /// Valide la saisie : la connexion à ouvrir, ou les erreurs affichées,
-    /// dans la langue de l'interface.
+    /// Validates the input: the connection to open, or the displayed errors,
+    /// in the interface language.
     pub(crate) fn validate_in(&mut self, lang: Lang) -> Option<Validated> {
         self.errors = FormErrors::default();
         let port = parse_port(self.port.text(), lang);
@@ -148,8 +148,8 @@ impl AddServerForm {
         let label = |label: ServersLabel| label.text(lang).to_owned();
         let address = match (host.is_empty(), &port) {
             (true, _) => Err(label(ServersLabel::HostMissing)),
-            // Un lien valide aurait déjà rempli l'adresse (F106) : celui-ci
-            // ne l'est pas.
+            // A valid link would already have filled the address (F106): this one
+            // does not.
             (false, _) if Invite::looks_like_link(host) => Err(link_error(
                 host.parse::<Invite>()
                     .err()
@@ -190,21 +190,21 @@ impl AddServerForm {
         }
     }
 
-    /// La même validation, en français, telle que les tests du module la
-    /// vérifient.
+    /// The same validation, in French, as the module's tests
+    /// check it.
     #[cfg(test)]
     fn validate(&mut self) -> Option<Validated> {
         self.validate_in(Lang::Fr)
     }
 
-    /// Échec de l'ajout : retour à la saisie avec le message du serveur.
+    /// Add failure: back to the input with the server's message.
     pub(crate) fn fail(&mut self, message: String) {
         self.stage = FormStage::Editing;
         self.errors.general = Some(message);
     }
 }
 
-/// Message d'un lien refusé (F105, F106).
+/// Message of a refused link (F105, F106).
 pub(crate) fn link_error(error: InviteError, lang: Lang) -> String {
     ServersText::InviteInvalid(error).text(lang)
 }
@@ -216,7 +216,7 @@ fn parse_port(text: &str, lang: Lang) -> Result<u16, String> {
     }
 }
 
-/// Mot de passe facultatif : vide pour un serveur public.
+/// Optional password: empty for a public server.
 pub(crate) fn parse_password(text: &str, lang: Lang) -> Result<Option<ServerPassword>, String> {
     if text.is_empty() {
         return Ok(None);
@@ -260,13 +260,13 @@ mod tests {
         assert_eq!(request.address.to_string(), "jeux.example.org:9000");
         assert_eq!(request.nickname.as_str(), "alice");
         assert_eq!(request.password.unwrap().as_str(), "sésame");
-        assert_eq!(validated.pin, None, "pas de lien, rien d'épinglé");
+        assert_eq!(validated.pin, None, "no link, nothing pinned");
         let public = form("h", "7443", "bob", "").validate().unwrap();
         assert!(public.request.password.is_none());
     }
 
-    /// F106 : un lien collé dans l'hôte remplit l'adresse et apporte son
-    /// empreinte ; le port saisi ensuite ne change rien s'il est le même.
+    /// F106: a link pasted into the host fills the address and brings its
+    /// fingerprint; the port typed afterwards changes nothing if it is the same.
     #[test]
     fn a_pasted_link_fills_the_address_and_pins_its_fingerprint() {
         let (invite, text) = invite_link();
@@ -278,7 +278,7 @@ mod tests {
         assert_eq!(validated.pin, Some(invite.fingerprint()));
     }
 
-    /// F107 : l'empreinte d'un lien ne vaut que pour son adresse.
+    /// F107: the fingerprint of a link is valid only for its address.
     #[test]
     fn editing_the_address_forgets_the_link() {
         let (invite, _) = invite_link();
@@ -291,8 +291,8 @@ mod tests {
         assert_eq!(validated.pin, None);
     }
 
-    /// F105, F106 : un lien collé invalide est refusé avec sa raison, sans
-    /// rien remplir.
+    /// F105, F106: an invalid pasted link is refused with its reason, without
+    /// filling anything.
     #[test]
     fn an_invalid_pasted_link_is_explained() {
         let (_, text) = invite_link();
@@ -317,8 +317,8 @@ mod tests {
         assert!(bad_port.errors.port.is_some());
     }
 
-    /// F188 : les messages du formulaire sont écrits dans la langue
-    /// demandée.
+    /// F188: the form messages are written in the requested
+    /// language.
     #[test]
     fn messages_follow_the_language() {
         let mut bad = form("", "abc", "a", "");

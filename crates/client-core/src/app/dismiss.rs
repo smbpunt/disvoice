@@ -1,33 +1,33 @@
-//! Clic hors d'une popup (F68, F69) : une popup intacte se ferme, une
-//! popup modifiée reste ouverte, l'alerte d'empreinte exige toujours un
-//! choix explicite. Échap garde son propre comportement.
+//! Click outside a popup (F68, F69): an untouched popup closes, a
+//! modified popup stays open, the fingerprint alert always requires an
+//! explicit choice. Escape keeps its own behavior.
 
 use super::field_text::Changes;
 use super::form::{AddServerForm, FormStage};
 use super::modal::Modal;
 use super::panels::{Panel, TokenPanel};
 
-/// Ce qui est affiché par-dessus l'écran, vu du clic extérieur.
+/// What is displayed over the screen, as seen by the outside click.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Popup {
-    /// Alerte d'empreinte : jamais fermée par un clic extérieur (F69).
+    /// Fingerprint alert: never closed by an outside click (F69).
     CertificateAlert,
-    /// Page de réglages en plein écran : pas d'extérieur où cliquer.
+    /// Full-screen settings page: no outside to click.
     Page,
-    /// Popup ordinaire, intacte ou modifiée par l'utilisateur.
+    /// Ordinary popup, untouched or modified by the user.
     Window(Changes),
 }
 
-/// Effet d'un clic extérieur.
+/// Effect of an outside click.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum OutsideClick {
-    /// La popup se ferme, comme par Échap.
+    /// The popup closes, as with Escape.
     Close,
-    /// Rien ne se passe.
+    /// Nothing happens.
     Ignore,
 }
 
-/// Règle du clic extérieur (F68, F69).
+/// Rule of the outside click (F68, F69).
 pub(crate) fn outside_click(popup: Popup) -> OutsideClick {
     match popup {
         Popup::Window(Changes::Untouched) => OutsideClick::Close,
@@ -37,8 +37,8 @@ pub(crate) fn outside_click(popup: Popup) -> OutsideClick {
     }
 }
 
-/// Popup affichée : la fenêtre bloquante d'abord, puis le formulaire
-/// d'ajout, puis le panneau ouvert.
+/// Popup displayed: the blocking window first, then the add
+/// form, then the open panel.
 pub(crate) fn shown(
     modal: Option<&Modal>,
     form: Option<&AddServerForm>,
@@ -62,7 +62,7 @@ pub(crate) fn shown(
     })
 }
 
-/// Formulaire d'ajout : un champ modifié, ou un ajout en cours.
+/// Add form: a modified field, or an add in progress.
 fn add_server_changes(form: &AddServerForm) -> Changes {
     let busy = Changes::when(form.stage != FormStage::Editing);
     [&form.host, &form.port, &form.nickname, &form.password]
@@ -70,7 +70,7 @@ fn add_server_changes(form: &AddServerForm) -> Changes {
         .fold(busy, |changes, field| changes.or(field.changes()))
 }
 
-/// Jeton admin : saisi, ou envoyé et en attente de réponse.
+/// Admin token: typed, or sent and awaiting a response.
 fn token_changes(token: &TokenPanel) -> Changes {
     Changes::when(token.sent).or(token.token.changes())
 }
@@ -79,7 +79,7 @@ fn token_changes(token: &TokenPanel) -> Changes {
 mod tests {
     use super::*;
 
-    /// F68, F69 : seule une popup intacte se ferme au clic extérieur.
+    /// F68, F69: only an untouched popup closes on an outside click.
     #[test]
     fn only_untouched_windows_close_on_an_outside_click() {
         let cases = [

@@ -1,18 +1,18 @@
-//! Réducteur hébergé sur son propre thread. DeepFilterNet est long à
-//! construire (environ 200 ms) et son état n'est pas `Send` (libDF garde
-//! des `Rc`) : il est donc construit, utilisé et libéré sur un thread à lui,
-//! jamais sur le thread de traitement.
+//! Reducer hosted on its own thread. DeepFilterNet is slow to
+//! build (about 200 ms) and its state is not `Send` (libDF keeps
+//! `Rc`s): it is therefore built, used and released on a thread of its own,
+//! never on the processing thread.
 //!
-//! Le thread de traitement demande le réducteur, regarde à chaque bloc s'il
-//! est prêt (sans attendre), puis lui passe chaque bloc et attend sa
-//! réponse, au plus [`REPLY_TIMEOUT`] : un aller-retour par bloc de 10 ms,
-//! par deux files d'une place (aucune allocation par bloc). Rendre le
-//! réducteur ferme sa file : son thread s'arrête et libère le modèle de son
-//! côté.
+//! The processing thread asks for the reducer, checks at each block whether it
+//! is ready (without waiting), then passes it each block and waits for its
+//! response, at most [`REPLY_TIMEOUT`]: one round trip per 10 ms block,
+//! through two one-slot queues (no allocation per block). Returning the
+//! reducer closes its queue: its thread stops and releases the model on its
+//! side.
 //!
-//! Construction en échec, thread arrêté ou réponse trop lente : le
-//! réducteur est abandonné et l'emplacement passe à « indisponible », sans
-//! nouvel essai tant que le niveau n'est pas choisi de nouveau.
+//! Construction failed, thread stopped or response too slow: the
+//! reducer is given up and the slot becomes "unavailable", with no
+//! new attempt until the level is chosen again.
 
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
@@ -20,19 +20,19 @@ use std::time::Duration;
 use super::Denoiser;
 use crate::audio::{AudioError, BLOCK_SAMPLES};
 
-/// Construction d'un réducteur, appelée sur son thread.
+/// Construction of a reducer, called on its thread.
 pub(crate) type Build = Arc<dyn Fn() -> Result<Box<dyn Denoiser>, AudioError> + Send + Sync>;
 
-/// Attente maximale de la réponse du réducteur pour un bloc : trois blocs
-/// (30 ms). DeepFilterNet rend un bloc en 0,2 ms (p99 sous 1 ms sur un M3) ;
-/// un réducteur qui dépasse trois blocs ne tient de toute façon plus le
-/// temps réel, et le thread de traitement, qui alimente aussi le
-/// haut-parleur et lit les commandes, ne doit pas l'attendre davantage.
+/// Maximum wait for the reducer's response for a block: three blocks
+/// (30 ms). DeepFilterNet returns a block in 0.2 ms (p99 under 1 ms on an M3);
+/// a reducer that exceeds three blocks no longer keeps up with
+/// real time anyway, and the processing thread, which also feeds the
+/// speaker and reads the commands, must not wait for it any longer.
 pub(crate) const REPLY_TIMEOUT: Duration = Duration::from_millis(30);
 
 type Block = [f32; BLOCK_SAMPLES];
 
-/// Réducteur absent, en construction, prêt ou abandonné.
+/// Reducer absent, under construction, ready or given up.
 pub(super) enum Slot {
     Empty,
     Loading {
@@ -40,34 +40,34 @@ pub(super) enum Slot {
         built: mpsc::Receiver<Result<(), AudioError>>,
     },
     Ready(Remote),
-    /// Construction en échec ou réducteur abandonné : pas de nouvel essai
-    /// avant le prochain [`Slot::request`].
+    /// Construction failed or reducer given up: no new attempt
+    /// before the next [`Slot::request`].
     Unavailable,
 }
 
-/// Côté thread de traitement d'un réducteur hébergé.
+/// Processing-thread side of a hosted reducer.
 pub(crate) struct Remote {
     blocks: mpsc::SyncSender<Block>,
     results: mpsc::Receiver<Block>,
-    /// Attente maximale d'une réponse : [`REPLY_TIMEOUT`] (plus long dans
-    /// les tests où le réducteur doit toujours répondre, pour qu'une
-    /// machine de CI chargée ne le fasse pas abandonner).
+    /// Maximum wait for a response: [`REPLY_TIMEOUT`] (longer in
+    /// tests where the reducer must always answer, so that a loaded
+    /// CI machine does not make it give up).
     timeout: Duration,
 }
 
-/// Le réducteur hébergé ne répond plus.
+/// The hosted reducer no longer responds.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Lost {
-    /// Pas de réponse dans le délai : réducteur trop lent ou figé.
-    #[error("pas de réponse dans le délai (machine trop lente ?)")]
+    /// No response within the delay: reducer too slow or frozen.
+    #[error("no response within the delay (machine too slow?)")]
     TooSlow,
-    /// Le thread du réducteur s'est arrêté (panique de libDF).
-    #[error("thread du réducteur arrêté")]
+    /// The reducer thread has stopped (libDF panic).
+    #[error("reducer thread stopped")]
     Stopped,
 }
 
-/// Lance le thread d'un réducteur ; rend son côté (réponses attendues au
-/// plus `timeout`) et la file qui dira si la construction a réussi.
+/// Starts a reducer thread; returns its side (responses awaited at
+/// most `timeout`) and the queue that will say whether construction succeeded.
 pub(crate) fn spawn(
     build: Build,
     timeout: Duration,
@@ -87,7 +87,7 @@ pub(crate) fn spawn(
 }
 
 impl Slot {
-    /// Lance la construction si le réducteur n'est ni prêt ni en cours.
+    /// Starts the construction if the reducer is neither ready nor in progress.
     pub(super) fn request(&mut self, build: &Build, timeout: Duration) {
         if matches!(self, Self::Loading { .. } | Self::Ready(_)) {
             return;
@@ -95,14 +95,14 @@ impl Slot {
         match spawn(Arc::clone(build), timeout) {
             Ok((remote, built)) => *self = Self::Loading { remote, built },
             Err(error) => {
-                tracing::warn!("réduction de bruit « Avancée » : thread non créé : {error}");
+                tracing::warn!("\"Advanced\" noise reduction: thread not created: {error}");
                 *self = Self::Unavailable;
             }
         }
     }
 
-    /// Suit la construction, sans jamais bloquer ; un échec est journalisé
-    /// et rend l'emplacement indisponible.
+    /// Follows the construction, never blocking; a failure is logged
+    /// and makes the slot unavailable.
     pub(super) fn poll(&mut self) {
         let Self::Loading { built, .. } = self else {
             return;
@@ -114,11 +114,11 @@ impl Slot {
                 }
             }
             Ok(Err(error)) => {
-                tracing::warn!("réduction de bruit « Avancée » indisponible : {error}");
+                tracing::warn!("\"Advanced\" noise reduction unavailable: {error}");
                 *self = Self::Unavailable;
             }
             Err(mpsc::TryRecvError::Disconnected) => {
-                tracing::warn!("réduction de bruit « Avancée » : construction interrompue");
+                tracing::warn!("\"Advanced\" noise reduction: construction interrupted");
                 *self = Self::Unavailable;
             }
             Err(mpsc::TryRecvError::Empty) => {}
@@ -133,10 +133,10 @@ impl Slot {
         matches!(self, Self::Unavailable)
     }
 
-    /// Débruite un bloc par le réducteur prêt. Rend `false` si le bloc n'a
-    /// pas été traité (il est alors laissé tel quel) : réducteur pas prêt,
-    /// ou perdu à l'instant, auquel cas il est abandonné, sans attendre une
-    /// réponse en retard qui serait prise pour celle du bloc suivant.
+    /// Denoises a block through the ready reducer. Returns `false` if the block was not
+    /// processed (it is then left as is): reducer not ready,
+    /// or lost just now, in which case it is given up, without waiting for a
+    /// late response that would be taken for the next block's.
     pub(super) fn denoise(&mut self, block: &mut Block) -> bool {
         let Self::Ready(remote) = self else {
             return false;
@@ -144,29 +144,29 @@ impl Slot {
         match remote.denoise(block) {
             Ok(()) => true,
             Err(lost) => {
-                tracing::warn!("réduction de bruit « Avancée » abandonnée : {lost}");
+                tracing::warn!("\"Advanced\" noise reduction given up: {lost}");
                 *self = Self::Unavailable;
                 false
             }
         }
     }
 
-    /// Rend le réducteur (ou abandonne sa construction) : le prochain
-    /// [`Self::request`] en construira un neuf, à l'état remis à zéro.
+    /// Returns the reducer (or gives up its construction): the next
+    /// [`Self::request`] will build a new one, with its state reset.
     pub(super) fn release(&mut self) {
         *self = Self::Empty;
     }
 }
 
 impl Remote {
-    /// Aller-retour avec le thread du réducteur, borné par son délai. En
-    /// cas d'erreur, le bloc n'est pas modifié et ce côté ne doit plus
-    /// servir.
+    /// Round trip with the reducer thread, bounded by its delay. On
+    /// error, the block is not modified and this side does not need to be
+    /// used again.
     pub(crate) fn denoise(&mut self, block: &mut Block) -> Result<(), Lost> {
         if let Err(error) = self.blocks.try_send(*block) {
             return Err(match error {
-                // La file n'est pleine que si une réponse a été abandonnée :
-                // ce côté n'aurait pas dû resservir.
+                // The queue is full only if a response was abandoned:
+                // this side should not have been used again.
                 mpsc::TrySendError::Full(_) => Lost::TooSlow,
                 mpsc::TrySendError::Disconnected(_) => Lost::Stopped,
             });
@@ -182,8 +182,8 @@ impl Remote {
     }
 }
 
-/// Thread du réducteur : construction, puis un bloc rendu pour chaque bloc
-/// reçu, jusqu'à la fermeture de la file.
+/// Reducer thread: construction, then one block returned for each block
+/// received, until the queue closes.
 fn host(
     build: &(dyn Fn() -> Result<Box<dyn Denoiser>, AudioError> + Send + Sync),
     done: &mpsc::SyncSender<Result<(), AudioError>>,

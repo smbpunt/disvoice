@@ -1,7 +1,7 @@
-//! Image du partage couverte (F185), sans réseau : tout ce que la racine
-//! peint par-dessus la fenêtre principale (chaque fenêtre bloquante ou
-//! panneau, le sélecteur de source) retire l'image de la vue d'appel ;
-//! sans rien par-dessus, elle y est.
+//! Share image covered (F185), without a network: everything the root
+//! paints over the main window (each blocking window or
+//! panel, the source picker) removes the image from the call view;
+//! with nothing over it, it is there.
 
 use disvoice_protocol::{ErrorCode, Role, ShareAudio};
 
@@ -18,16 +18,16 @@ use crate::app::view::{ModalView, ShareStage};
 use crate::fingerprint::Fingerprint;
 use crate::servers::{ConnectionStatus, ServerEventKind, ServerId, StopReason};
 
-/// Ce qui prend la place des avatars, et si la vue le dit couvert.
+/// What takes the place of the avatars, and whether the view says it is covered.
 fn stage(harness: &Harness) -> (Option<ShareStage>, bool) {
-    let shown = call(harness).expect("vue d'appel");
+    let shown = call(harness).expect("call view");
     let view = harness.view();
     assert_eq!(view.share_in_call(), !view.covered());
     (shown.share.map(|share| share.stage), view.covered())
 }
 
-/// Bob regardé dans la vue d'appel, avec le rôle `role` ; un second
-/// serveur connecté en arrière-plan, pour ses alertes.
+/// Bob watched in the call view, with role `role`; a second
+/// server connected in the background, for its alerts.
 fn watching(role: Role) -> Harness {
     let mut harness = if role == Role::Member {
         two_shares()
@@ -49,7 +49,7 @@ fn stop_second(harness: &mut Harness, reason: StopReason) {
     );
 }
 
-/// Ouvre, par-dessus la vue d'appel, la fenêtre qui affiche `kind`.
+/// Opens, over the call view, the window that displays `kind`.
 fn open(kind: usize) -> Harness {
     let mut harness = watching(if kind == 6 { Role::Admin } else { Role::Member });
     let intent = match kind {
@@ -65,7 +65,7 @@ fn open(kind: usize) -> Harness {
     harness
 }
 
-/// Les alertes, ouvertes par le serveur ou par un lien.
+/// The alerts, opened by the server or by a link.
 fn open_by_event(mut harness: Harness, kind: usize) -> Harness {
     match kind {
         1 => stop_second(
@@ -89,8 +89,8 @@ fn open_by_event(mut harness: Harness, kind: usize) -> Harness {
     harness
 }
 
-/// Rang de chaque variante : le `match` exhaustif force à ouvrir aussi
-/// toute nouvelle fenêtre.
+/// Rank of each variant: the exhaustive `match` forces opening
+/// every new window too.
 fn rank(modal: &ModalView) -> usize {
     match modal {
         ModalView::AddServer(_) => 0,
@@ -105,18 +105,18 @@ fn rank(modal: &ModalView) -> usize {
     }
 }
 
-/// F185 : chaque fenêtre bloquante ou panneau couvre l'image.
+/// F185: each blocking window or panel covers the image.
 #[test]
 fn every_popup_covers_the_picture() {
     for kind in 0..9 {
         let harness = open(kind);
-        let modal = harness.view().modal.expect("fenêtre ouverte");
+        let modal = harness.view().modal.expect("open window");
         assert_eq!(rank(&modal), kind, "{modal:?}");
         assert_eq!(stage(&harness), (Some(ShareStage::Covered), true));
     }
 }
 
-/// F185 : le sélecteur de source couvre l'image ; annulé, elle revient.
+/// F185: the source picker covers the image; cancelled, it comes back.
 #[test]
 fn the_source_picker_covers_the_picture() {
     let mut harness = watching(Role::Member);

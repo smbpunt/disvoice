@@ -1,7 +1,7 @@
-//! Onglet « Apparence » (F161, F162, F186) : thème et langue choisis,
-//! gardés dans `interface.json`, et ce que le système en dit. La langue
-//! affichée et le thème appliqué se déduisent du choix et du système à
-//! chaque écran : un changement s'applique tout de suite, sans relancer.
+//! "Appearance" tab (F161, F162, F186): theme and language chosen,
+//! kept in `interface.json`, and what the system says about them. The displayed language
+//! and the applied theme are deduced from the choice and the system at
+//! each screen: a change applies right away, without restarting.
 
 use super::super::command::Command;
 use super::super::interface_prefs::{Appearance, InterfacePrefs, ThemeChoice};
@@ -9,9 +9,9 @@ use super::AppModel;
 use crate::i18n::{Lang, LanguageChoice};
 
 impl AppModel {
-    /// Réglages d'interface relus au lancement, langue du système telle
-    /// que le système la rend (F186) et apparence du système (F162), avant
-    /// tout message.
+    /// Interface settings read back at launch, system language as the
+    /// system returns it (F186) and system appearance (F162), before
+    /// any message.
     pub(crate) fn set_interface(
         &mut self,
         prefs: InterfacePrefs,
@@ -23,12 +23,12 @@ impl AppModel {
         self.system_appearance = appearance;
     }
 
-    /// Langue affichée : celle choisie, ou celle du système (F186).
+    /// Displayed language: the chosen one, or the system's (F186).
     pub(crate) fn lang(&self) -> Lang {
         self.interface.language.resolve(self.system_lang)
     }
 
-    /// Apparence appliquée : celle choisie, ou celle du système (F161,
+    /// Applied appearance: the chosen one, or the system's (F161,
     /// F162).
     pub(crate) fn appearance(&self) -> Appearance {
         self.interface.theme.resolve(self.system_appearance)
@@ -50,12 +50,12 @@ impl AppModel {
         vec![Command::SaveInterface(self.interface)]
     }
 
-    /// Langue du système, telle que le système la rend (F186).
+    /// System language, as the system returns it (F186).
     pub(super) fn system_language(&mut self, locale: &str) {
         self.system_lang = Lang::from_locale(locale);
     }
 
-    /// Apparence du système, au lancement et à chacun de ses changements
+    /// System appearance, at launch and at each of its changes
     /// (F162).
     pub(super) fn system_appearance_changed(&mut self, appearance: Appearance) -> Vec<Command> {
         self.system_appearance = appearance;

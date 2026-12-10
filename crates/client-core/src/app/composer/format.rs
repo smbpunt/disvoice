@@ -1,25 +1,25 @@
-//! Effet d'un bouton de la barre d'outils sur le brouillon (F195, F196) :
-//! fonction pure de (brouillon, sélection, bouton) vers (brouillon,
-//! sélection). Les signes sont ceux de F190 et F191 ; ce qui est déjà mis
-//! en forme est lu par `disvoice_text::parse` ([`read`]), sans règle
-//! réécrite ici.
+//! Effect of a toolbar button on the draft (F195, F196):
+//! pure function from (draft, selection, button) to (draft,
+//! selection). The signs are those of F190 and F191; what is already
+//! formatted is read by `disvoice_text::parse` ([`read`]), without any rule
+//! rewritten here.
 //!
-//! Règles (docs/v1.5/decisions.md, « Boutons (F195) ») :
+//! Rules (docs/v1.5/decisions.md, "Buttons (F195)"):
 //!
-//! - avec une sélection, « Gras », « Italique », « Barré », « Spoiler » et
-//!   « Code » entourent chaque ligne touchée de leurs signes, blancs du bord
-//!   et signe de citation ou de liste laissés dehors ; « Code » sur
-//!   plusieurs lignes donne un bloc ; « Citation » et « Liste » posent leur
-//!   signe au début de chaque ligne ;
-//! - une ligne que l'analyseur lit déjà entièrement mise en forme en sort
-//!   (signes juste dedans ou juste autour enlevés) quand toutes le sont ;
-//!   sinon les autres lignes en reçoivent, et un ajout n'est gardé que si
-//!   l'analyseur lit ensuite la ligne mise en forme sans signe visible :
-//!   sinon la ligne est laissée (limites connues dans les tests, par
-//!   exemple un accent grave seul dans une sélection passée en code) ;
-//! - sans sélection, un bouton insère ses signes et place le curseur
-//!   dedans ; un second clic enlève la paire vide autour du curseur ;
-//! - un bouton qui ferait dépasser 2 000 caractères ne fait rien.
+//! - with a selection, "Bold", "Italic", "Strikethrough", "Spoiler" and
+//!   "Code" wrap each touched line in their signs, edge blanks
+//!   and quote or list sign left outside; "Code" on
+//!   several lines gives a block; "Quote" and "List" put their
+//!   sign at the start of each line;
+//! - a line the parser already reads as entirely formatted comes out of it
+//!   (signs just inside or just around removed) when all of them are;
+//!   otherwise the other lines receive some, and an addition is kept only if
+//!   the parser then reads the line formatted with no visible sign:
+//!   otherwise the line is left (known limits in the tests, for
+//!   example a lone backtick in a selection turned into code);
+//! - without a selection, a button inserts its signs and places the cursor
+//!   inside; a second click removes the empty pair around the cursor;
+//! - a button that would exceed 2,000 characters does nothing.
 
 use std::ops::Range;
 
@@ -28,28 +28,28 @@ use disvoice_protocol::MAX_MESSAGE_CHARS;
 use pair::pair_edits;
 use prefix::prefix_edits;
 
-/// Bouton de la barre d'outils (F195) ; « Gras » et « Italique » ont aussi
-/// leur raccourci (F196).
+/// Toolbar button (F195); "Bold" and "Italic" also have
+/// their shortcut (F196).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FormatButton {
     /// Gras (`**`).
     Bold,
     /// Italique (`*`).
     Italic,
-    /// Barré (`~~`).
+    /// Strikethrough (`~~`).
     Strike,
-    /// Code en ligne (`` ` ``), ou bloc (` ``` `) sur plusieurs lignes.
+    /// Inline code (`` ` ``), or block (` ``` `) on several lines.
     Code,
-    /// Citation (`> ` en début de ligne).
+    /// Quote (`> ` at the start of a line).
     Quote,
-    /// Liste à puces (`- ` en début de ligne).
+    /// Bulleted list (`- ` at the start of a line).
     List,
     /// Spoiler (`||`).
     Spoiler,
 }
 
 impl FormatButton {
-    /// Les boutons, dans l'ordre de la barre.
+    /// The buttons, in toolbar order.
     pub const ALL: [FormatButton; 7] = [
         FormatButton::Bold,
         FormatButton::Italic,
@@ -61,17 +61,17 @@ impl FormatButton {
     ];
 }
 
-/// Brouillon et sélection après un bouton ; la sélection va de `start`
-/// (ancre) à `end` (curseur), vide pour un simple curseur.
+/// Draft and selection after a button; the selection goes from `start`
+/// (anchor) to `end` (cursor), empty for a simple cursor.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Formatted {
     pub(crate) text: String,
     pub(crate) selection: Range<usize>,
 }
 
-/// Applique `button` au brouillon `text` dont `selection` (octets) est
-/// sélectionnée. `None` : sélection hors du texte ou hors d'un caractère,
-/// ou résultat qui dépasserait 2 000 caractères (F195).
+/// Applies `button` to the draft `text` whose `selection` (bytes) is
+/// selected. `None`: selection outside the text or outside a character,
+/// or a result that would exceed 2,000 characters (F195).
 pub(crate) fn apply(
     text: &str,
     selection: Range<usize>,
@@ -99,11 +99,11 @@ pub(crate) fn apply(
     })
 }
 
-/// Signes d'un bouton.
+/// Signs of a button.
 enum Sign {
-    /// Paire autour du texte : un caractère répété.
+    /// Pair around the text: a repeated character.
     Pair(Pair),
-    /// Signe en début de ligne.
+    /// Sign at the start of a line.
     Prefix(&'static str),
 }
 
@@ -114,15 +114,15 @@ struct Pair {
     run: Run,
 }
 
-/// Quand une suite de signes collés porte la mise en forme d'une paire.
+/// When a run of stuck-together signs carries the formatting of a pair.
 #[derive(Clone, Copy)]
 enum Run {
     /// Au moins `count` signes.
     AtLeast,
-    /// Un nombre impair : gras et italique partagent l'astérisque, `***`
-    /// est les deux et `**` le gras seul (F190).
+    /// An odd number: bold and italic share the asterisk, `***`
+    /// is both and `**` bold alone (F190).
     Odd,
-    /// Un seul : le code en ligne tient entre deux accents graves simples.
+    /// Only one: inline code fits between two single backticks.
     One,
 }
 
@@ -131,7 +131,7 @@ impl Pair {
         self.ch.to_string().repeat(self.count)
     }
 
-    /// Une suite de `run` signes collés porte-t-elle cette mise en forme ?
+    /// Does a run of `run` stuck-together signs carry this formatting?
     fn present(self, run: usize) -> bool {
         match self.run {
             Run::AtLeast => run >= self.count,
@@ -154,8 +154,8 @@ fn sign(button: FormatButton) -> Sign {
     }
 }
 
-/// Morceau de chaque ligne touchée par la sélection, blancs du bord
-/// retirés ; les morceaux faits de blancs seulement sont laissés.
+/// Piece of each line touched by the selection, edge blanks
+/// removed; pieces made of blanks only are left.
 fn segments(text: &str, selection: &Range<usize>) -> Vec<Range<usize>> {
     if selection.is_empty() {
         return Vec::new();
@@ -170,7 +170,7 @@ fn segments(text: &str, selection: &Range<usize>) -> Vec<Range<usize>> {
         .collect()
 }
 
-/// `range` sans les blancs de ses bords.
+/// `range` without the blanks at its edges.
 fn trimmed(text: &str, range: Range<usize>) -> Range<usize> {
     let part = &text[range.clone()];
     let start = range.start + (part.len() - part.trim_start().len());
@@ -178,7 +178,7 @@ fn trimmed(text: &str, range: Range<usize>) -> Range<usize> {
     start..end.max(start)
 }
 
-/// Plages des lignes du texte, sans leur saut de ligne.
+/// Ranges of the lines of the text, without their line break.
 fn lines(text: &str) -> impl Iterator<Item = Range<usize>> + '_ {
     let mut start = 0;
     text.split('\n').map(move |line| {
@@ -196,7 +196,7 @@ fn line_end(text: &str, at: usize) -> usize {
     text[at..].find('\n').map_or(text.len(), |index| at + index)
 }
 
-/// Remplacements dans le texte, dans l'ordre du texte, sans chevauchement.
+/// Replacements in the text, in text order, without overlap.
 #[derive(Default)]
 struct Edits(Vec<(Range<usize>, String)>);
 
@@ -217,9 +217,9 @@ impl Edits {
         out
     }
 
-    /// Place dans le texte modifié de la position `at` ; `lean` dit de
-    /// quel côté d'un texte inséré juste à `at`, ou remplaçant une plage
-    /// qui contient `at`, elle se retrouve.
+    /// Place in the modified text of the position `at`; `lean` says on
+    /// which side of a text inserted right at `at`, or replacing a range
+    /// that contains `at`, it ends up.
     fn map(&self, at: usize, lean: Lean) -> usize {
         let after = lean == Lean::After;
         let (mut added, mut removed) = (0, 0);
@@ -239,12 +239,12 @@ impl Edits {
     }
 }
 
-/// Côté d'un texte inséré où se retrouve une position ([`Edits::map`]).
+/// Side of an inserted text where a position ends up ([`Edits::map`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Lean {
-    /// Avant le texte inséré.
+    /// Before the inserted text.
     Before,
-    /// Après le texte inséré.
+    /// After the inserted text.
     After,
 }
 

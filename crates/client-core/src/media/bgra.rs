@@ -1,16 +1,16 @@
-//! Conversion d'une image NV12 en BGRA pour un affichage par image (Windows,
-//! retenu en T18 : GPUI n'y dessine pas de surface NV12). Matrice BT.709,
-//! plage limitée (16 à 235, Media Foundation) ou complète (0 à 255), en
-//! virgule fixe sur 16 bits ; deux lignes de luminance par ligne de
-//! chrominance, deux pixels par couple (U, V). Logique pure.
+//! Conversion of an NV12 image to BGRA for frame-by-frame display (Windows,
+//! chosen in T18: GPUI draws no NV12 surface there). BT.709 matrix,
+//! limited range (16 to 235, Media Foundation) or full range (0 to 255), in
+//! 16-bit fixed point; two luma rows per chroma row,
+//! two pixels per (U, V) pair. Pure logic.
 
 use super::frame::{ColorRange, VideoFrame};
 
-/// Coefficients d'une plage, multipliés par 2^16.
+/// Coefficients of a range, multiplied by 2^16.
 struct Matrix {
-    /// Échelle de la luminance.
+    /// Luma scale.
     luma: i32,
-    /// Décalage de la luminance (16 en plage limitée).
+    /// Luma offset (16 in limited range).
     black: i32,
     rv: i32,
     gu: i32,
@@ -18,8 +18,8 @@ struct Matrix {
     bu: i32,
 }
 
-/// BT.709 plage complète : R = Y + 1,5748 V ; G = Y − 0,1873 U − 0,4681 V ;
-/// B = Y + 1,8556 U.
+/// BT.709 full range: R = Y + 1.5748 V; G = Y − 0.1873 U − 0.4681 V;
+/// B = Y + 1.8556 U.
 const FULL: Matrix = Matrix {
     luma: 65_536,
     black: 0,
@@ -29,7 +29,7 @@ const FULL: Matrix = Matrix {
     bu: 121_609,
 };
 
-/// BT.709 plage limitée : luminance × 255/219, chrominance × 255/224.
+/// BT.709 limited range: luma × 255/219, chroma × 255/224.
 const LIMITED: Matrix = Matrix {
     luma: 76_309,
     black: 16,
@@ -40,8 +40,8 @@ const LIMITED: Matrix = Matrix {
 };
 
 impl VideoFrame {
-    /// Écrit l'image en BGRA (B, G, R, 255 par pixel, lignes sans marge)
-    /// dans `out`, remplacé : `largeur × hauteur × 4` octets.
+    /// Writes the image as BGRA (B, G, R, 255 per pixel, rows without padding)
+    /// into `out`, replaced: `width × height × 4` bytes.
     pub fn write_bgra(&self, out: &mut Vec<u8>) {
         let matrix = match self.range() {
             ColorRange::Limited => &LIMITED,
@@ -59,7 +59,7 @@ impl VideoFrame {
     }
 }
 
-/// Une ligne : `luma` et `chroma` font la largeur, `out` quatre fois plus.
+/// One row: `luma` and `chroma` are the width, `out` four times more.
 fn convert_row(matrix: &Matrix, luma: &[u8], chroma: &[u8], out: &mut [u8]) {
     let clamp = |value: i32| ((value + 32_768) >> 16).clamp(0, 255) as u8;
     let pairs = luma
@@ -88,7 +88,7 @@ mod tests {
     use super::*;
     use crate::media::FrameSize;
 
-    /// Image 2 × 2 d'une seule couleur.
+    /// A 2 × 2 image of a single color.
     fn plain(range: ColorRange, (y, u, v): (u8, u8, u8)) -> VideoFrame {
         let size = FrameSize::new(2, 2).unwrap();
         VideoFrame::new(size, range, Duration::ZERO, vec![y, y, y, y, u, v]).unwrap()
@@ -112,7 +112,7 @@ mod tests {
             (ColorRange::Limited, (16, 128, 128), [0, 0, 0, 255]),
             (ColorRange::Limited, (235, 128, 128), [255, 255, 255, 255]),
             (ColorRange::Limited, (126, 128, 128), [128, 128, 128, 255]),
-            // Au-delà de la plage limitée : borné, jamais replié.
+            // Beyond the limited range: clamped, never wrapped.
             (ColorRange::Limited, (0, 128, 128), [0, 0, 0, 255]),
             (ColorRange::Limited, (255, 128, 128), [255, 255, 255, 255]),
             (ColorRange::Full, (0, 128, 128), [0, 0, 0, 255]),
@@ -127,7 +127,7 @@ mod tests {
 
     #[test]
     fn primaries_follow_bt709() {
-        // Rouge, vert et bleu purs, codés en BT.709 dans chaque plage.
+        // Pure red, green and blue, coded in BT.709 in each range.
         let cases = [
             (ColorRange::Limited, (63, 102, 240), [0, 0, 255, 255]),
             (ColorRange::Limited, (173, 42, 26), [0, 255, 0, 255]),
@@ -144,7 +144,7 @@ mod tests {
 
     #[test]
     fn each_chroma_pair_colours_a_two_by_two_block() {
-        // 4 × 2 : bloc de gauche gris, bloc de droite rouge (plage complète).
+        // 4 × 2: left block gray, right block red (full range).
         let size = FrameSize::new(4, 2).unwrap();
         let data = vec![128, 128, 54, 54, 128, 128, 54, 54, 128, 128, 99, 255];
         let frame = VideoFrame::new(size, ColorRange::Full, Duration::ZERO, data).unwrap();

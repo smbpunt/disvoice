@@ -1,42 +1,42 @@
-//! Dernière visite (F167) : le jour et l'heure du passage précédent, vus
-//! depuis le lancement. Le catalogue en fait la phrase « Depuis votre
-//! dernier passage · {jour}, {heure} ».
+//! Last visit (F167): the day and time of the previous visit, seen
+//! from the launch. The catalog turns it into the sentence "Since your
+//! last visit · {day}, {time}".
 
 use chrono::{DateTime, Datelike as _, NaiveDate, Timelike as _, Utc, Weekday};
 use disvoice_protocol::Timestamp;
 
 use super::super::time::TimeZoneChoice;
 
-/// Au-delà de ce nombre de jours, la date remplace le nom du jour.
+/// Beyond this number of days, the date replaces the day name.
 const NAMED_DAYS: i64 = 6;
 
-/// Jour de la dernière visite, vu depuis aujourd'hui.
+/// Day of the last visit, seen from today.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum VisitDay {
-    /// Aujourd'hui (ou plus tard, si l'horloge a reculé).
+    /// Today (or later, if the clock went back).
     Today,
     /// Hier.
     Yesterday,
-    /// Il y a deux à six jours : le nom du jour (à sept, ce serait celui
-    /// d'aujourd'hui).
+    /// Two to six days ago: the day name (at seven, it would be that
+    /// of today).
     Weekday(Weekday),
-    /// Plus loin : la date.
+    /// Further: the date.
     Date(NaiveDate),
 }
 
-/// Jour et heure de la dernière visite, dans le fuseau d'affichage.
+/// Day and time of the last visit, in the display time zone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct LastVisit {
-    /// Jour, relatif au lancement.
+    /// Day, relative to the launch.
     pub(crate) day: VisitDay,
-    /// Heure, de 0 à 23.
+    /// Time, from 0 to 23.
     pub(crate) hour: u32,
     /// Minute.
     pub(crate) minute: u32,
 }
 
-/// Dernière visite `previous` vue depuis `now`, dans le fuseau `zone` ;
-/// `None` pour un instant impossible à afficher.
+/// Last visit `previous` seen from `now`, in the time zone `zone`;
+/// `None` for an instant impossible to display.
 pub(crate) fn last_visit(
     previous: Timestamp,
     now: Timestamp,
@@ -63,7 +63,7 @@ mod tests {
     use super::*;
     use crate::i18n::{Lang, WelcomeText};
 
-    /// Mardi 1er décembre 2026, 21:40 UTC.
+    /// Tuesday 1 December 2026, 21:40 UTC.
     const TUESDAY: i64 = 1_796_161_200_000;
     const HOUR: i64 = 3_600_000;
     const DAY: i64 = 24 * HOUR;
@@ -86,8 +86,8 @@ mod tests {
         );
     }
 
-    /// F167, F188 : aujourd'hui, hier, six jours ; sept et huit, la date ; en français
-    /// (« 21 h 40 ») et en anglais (« 9:40 PM »).
+    /// F167, F188: today, yesterday, six days; seven and eight, the date; in French
+    /// ("21 h 40") and in English ("9:40 PM").
     #[test]
     fn the_last_visit_reads_as_a_day_and_an_hour() {
         let cases = [
@@ -109,11 +109,11 @@ mod tests {
         }
     }
 
-    /// Le jour se compte en dates du fuseau, pas en tranches de 24 h ; une
-    /// horloge qui a reculé donne « aujourd'hui ».
+    /// The day is counted in time zone dates, not in 24-hour slices; a
+    /// clock that went back gives "today".
     #[test]
     fn days_follow_the_calendar_of_the_zone() {
-        // 21:40 puis 00:10 le lendemain : « hier », moins de 3 h après.
+        // 21:40 then 00:10 the next day: "yesterday", less than 3 h after.
         assert_eq!(
             last_visit(
                 Timestamp(TUESDAY),
@@ -123,7 +123,7 @@ mod tests {
             .map(|visit| visit.day),
             Some(VisitDay::Yesterday)
         );
-        // Le même instant à UTC+3 tombe le mercredi à 00:40 : même jour.
+        // The same instant at UTC+3 falls on Wednesday at 00:40: same day.
         let shifted = last_visit(
             Timestamp(TUESDAY),
             Timestamp(TUESDAY + 2 * HOUR + 30 * 60_000),
@@ -156,7 +156,7 @@ mod tests {
         );
     }
 
-    /// Minuit et midi s'écrivent 12 AM et 12 PM en anglais, 0 h en français.
+    /// Midnight and noon are written 12 AM and 12 PM in English, 0 h in French.
     #[test]
     fn midnight_and_noon_read_well() {
         let midnight = TUESDAY - 21 * HOUR - 40 * 60_000;

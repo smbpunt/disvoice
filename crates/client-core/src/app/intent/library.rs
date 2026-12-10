@@ -1,45 +1,45 @@
-//! Actions de l'onglet « Vos serveurs » (F173 à F179). La vue ne fait que
-//! dire ce qui a été cliqué ou déposé ; le rangement est décidé par le
-//! modèle.
+//! Actions of the "Your servers" tab (F173 to F179). The view only
+//! says what was clicked or dropped; the arrangement is decided by the
+//! model.
 
 use super::super::library::{FolderId, Section, SortMode};
 use super::super::monogram::Tint;
 use crate::servers::ServerId;
 
-/// Action de l'utilisateur sur le rangement des serveurs.
+/// User action on the arrangement of servers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum LibraryIntent {
-    /// L'étoile d'une carte : ajoute aux favoris ou en retire (F175).
+    /// A card's star: adds to favorites or removes (F175).
     ToggleFavorite(ServerId),
-    /// « Nouveau dossier » : crée un dossier, ouvert en renommage (F176).
+    /// "New folder": creates a folder, opened in rename (F176).
     NewFolder,
-    /// Ouvre ou ferme le menu d'un dossier (F176).
+    /// Opens or closes a folder's menu (F176).
     ToggleMenu(FolderId),
-    /// « Renommer » : le nom du dossier devient un champ (F176).
+    /// "Rename": the folder name becomes a field (F176).
     StartRename(FolderId),
-    /// Entrée dans le champ du nom : valide le nouveau nom.
+    /// Enter in the name field: validates the new name.
     ConfirmRename,
-    /// « Couleur » : une des cinq teintes (F176).
+    /// "Color": one of the five tints (F176).
     SetColor(FolderId, Tint),
-    /// Replie ou déplie un dossier (F176).
+    /// Collapses or expands a folder (F176).
     ToggleCollapsed(FolderId),
-    /// « Supprimer le dossier », sans confirmation (F176).
+    /// "Delete the folder", without confirmation (F176).
     DeleteFolder(FolderId),
     /// « Trier » (F177).
     Sort(SortMode),
-    /// Une carte glissée puis déposée (F178).
+    /// A card dragged then dropped (F178).
     Drop(ServerId, DropTarget),
 }
 
-/// Ce sur quoi une carte a été déposée (F178).
+/// What a card was dropped on (F178).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DropTarget {
     /// Un dossier.
     Folder(FolderId),
     /// « Sans dossier ».
     Unfiled,
-    /// « Déposez un serveur ici pour créer un dossier ».
+    /// "Drop a server here to create a folder".
     NewFolder,
-    /// Une autre carte, montrée dans cette section.
+    /// Another card, shown in this section.
     Card(ServerId, Section),
 }

@@ -1,6 +1,6 @@
-//! Fenêtre bloquante affichée : alerte d'empreinte, mot de passe ou
-//! confirmation d'un retrait d'abord, dans l'ordre d'arrivée, puis le
-//! formulaire d'ajout.
+//! Blocking window displayed: fingerprint alert, password or
+//! confirmation of a removal first, in order of arrival, then the
+//! add form.
 
 use super::super::form::FormStage;
 use super::super::modal::{FingerprintAlert, Modal};

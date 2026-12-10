@@ -1,6 +1,6 @@
-//! Modèle d'application + gestionnaire de serveurs + vrai serveur : ajout
-//! d'un serveur (F01, F05), historique paginé (F32), messages en temps réel
-//! et non-lus (F35), alerte d'empreinte quand le certificat change.
+//! App model + server manager + real server: adding a server
+//! (F01, F05), paginated history (F32), real-time messages and
+//! unreads (F35), fingerprint alert when the certificate changes.
 
 #![cfg(feature = "audio")]
 
@@ -20,7 +20,7 @@ fn history(view: &AppView) -> Option<(usize, HistoryView)> {
     Some((chat.messages.len(), chat.history))
 }
 
-/// Ajoute le serveur par le formulaire, comme l'utilisateur.
+/// Adds the server through the form, like the user.
 fn add_server(app: &AppHandle, port: u16, nickname: &str) {
     app.send(Intent::OpenAddServer);
     app.send(Intent::Edit(Field::Host, "127.0.0.1".into()));
@@ -29,14 +29,14 @@ fn add_server(app: &AppHandle, port: u16, nickname: &str) {
     app.send(Intent::ConfirmAddServer);
 }
 
-/// Identité d'un autre utilisateur, dans son propre dossier.
+/// Identity of another user, in their own folder.
 fn other_identity() -> (Identity, TempDir) {
     let dir = tempfile::tempdir().expect("dossier temporaire");
-    let (identity, _) = Identity::load_or_create(dir.path()).expect("identité");
+    let (identity, _) = Identity::load_or_create(dir.path()).expect("identity");
     (identity, dir)
 }
 
-/// Autre utilisateur, connecté directement.
+/// Another user, connected directly.
 async fn other_user(port: u16, nickname: &str, user: (Identity, TempDir)) -> (Connection, TempDir) {
     let (identity, dir) = user;
     let mut known = KnownServers::load(dir.path()).expect("serveurs connus");
@@ -61,11 +61,11 @@ fn channel_named(connection: &Connection, name: &str) -> ChannelId {
 }
 
 async fn say(connection: &mut Connection, channel: ChannelId, text: &str) {
-    let body = MessageBody::new(text).expect("message valide");
+    let body = MessageBody::new(text).expect("valid message");
     connection
         .send_message(channel, body)
         .await
-        .expect("message envoyé");
+        .expect("message sent");
 }
 
 fn unread(view: &AppView, channel: &str) -> Option<String> {
@@ -88,7 +88,7 @@ async fn added_server_shows_paginated_history_live_messages_and_unread() {
     let (mut bob, _bob_dir) = other_user(port, "bob", bob_identity).await;
     let accueil = channel_named(&bob, "accueil");
     let discussion = channel_named(&bob, "discussion");
-    // Historique complet (F53) : alice, arrivée après, lit les anciens messages.
+    // Full history (F53): alice, who arrived later, reads the old messages.
     bob.set_channel_history(accueil, HistoryMode::Full)
         .await
         .expect("historique complet");
@@ -100,22 +100,22 @@ async fn added_server_shows_paginated_history_live_messages_and_unread() {
     let app = app(dir.path()).await;
     let mut views = app.views();
     add_server(&app, port, "alice");
-    let view = wait(&mut views, "première page", |view| {
+    let view = wait(&mut views, "first page", |view| {
         view.modal.is_none() && history(view) == Some((50, HistoryView::More))
     })
     .await;
     assert_eq!(view.servers[0].name, "Chez nous");
-    let saved = ServerList::load(dir.path()).expect("liste enregistrée");
+    let saved = ServerList::load(dir.path()).expect("saved list");
     assert_eq!(saved.iter().count(), 1);
     assert!(dir.path().join(SERVER_LIST_FILE).exists());
 
     app.send(Intent::LoadOlder);
-    wait(&mut views, "deuxième page", |view| {
+    wait(&mut views, "second page", |view| {
         history(view) == Some((100, HistoryView::More))
     })
     .await;
     app.send(Intent::LoadOlder);
-    let view = wait(&mut views, "début du canal", |view| {
+    let view = wait(&mut views, "start of the channel", |view| {
         history(view) == Some((120, HistoryView::Complete))
     })
     .await;
@@ -129,21 +129,21 @@ async fn added_server_shows_paginated_history_live_messages_and_unread() {
         ("bob", "ancien 0")
     );
 
-    // Autre canal : non-lu, au canal et au serveur (F35).
+    // Other channel: unread, on the channel and the server (F35).
     say(&mut bob, discussion, "tu es là ?").await;
     let view = wait(&mut views, "non-lu", |view| {
         unread(view, "discussion").as_deref() == Some("1")
     })
     .await;
     assert_eq!(view.servers[0].unread.as_deref(), Some("1"));
-    // Canal affiché : le message arrive en temps réel et reste lu.
+    // Displayed channel: the message arrives in real time and stays read.
     say(&mut bob, accueil, "en direct").await;
     let view = wait(&mut views, "message en direct", |view| {
         history(view).is_some_and(|(count, _)| count == 121)
     })
     .await;
     assert_eq!(unread(&view, "accueil"), None);
-    // Ouvrir le canal le marque lu.
+    // Opening the channel marks it read.
     let discussion_id = shown_server(&view)
         .expect("serveur")
         .groups
@@ -172,33 +172,29 @@ async fn changed_certificate_raises_the_alert_then_trust_reconnects() {
     let app = app(dir.path()).await;
     let mut views = app.views();
     add_server(&app, port, "alice");
-    wait(&mut views, "serveur ajouté", |view| {
+    wait(&mut views, "server added", |view| {
         shown_server(view).is_some()
     })
     .await;
     first.shutdown().await;
 
-    // Même adresse, autre certificat.
+    // Same address, other certificate.
     let second_data = tempfile::tempdir().expect("dossier temporaire");
     let impostor = server(port, second_data.path()).await;
     let new = impostor.certificate_fingerprint().to_owned();
-    let view = wait(&mut views, "alerte d'empreinte", |view| {
+    let view = wait(&mut views, "fingerprint alert", |view| {
         matches!(view.modal, Some(ModalView::Fingerprint(_)))
     })
     .await;
     let Some(ModalView::Fingerprint(alert)) = &view.modal else {
-        unreachable!("alerte vérifiée par l'attente");
+        unreachable!("alert checked by the wait");
     };
     assert_eq!((&alert.expected, &alert.presented), (&old, &new));
 
     app.send(Intent::TrustCertificate);
-    wait(
-        &mut views,
-        "reconnecté avec le nouveau certificat",
-        |view| {
-            view.modal.is_none() && shown_server(view).is_some_and(|server| server.banner.is_none())
-        },
-    )
+    wait(&mut views, "reconnected with the new certificate", |view| {
+        view.modal.is_none() && shown_server(view).is_some_and(|server| server.banner.is_none())
+    })
     .await;
     let known = KnownServers::load(dir.path()).expect("serveurs connus");
     let address = ServerAddress::new("127.0.0.1", port).expect("adresse");

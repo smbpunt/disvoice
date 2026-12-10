@@ -1,7 +1,7 @@
-//! Volume des voix de la barre d'appel (F182) : de 0 à 100 %, appliqué
-//! par-dessus le volume de chaque utilisateur (F24). Le modèle fait la
-//! multiplication avant de donner les volumes au moteur audio : la chaîne
-//! audio ne change pas. Logique pure.
+//! Volume of the call bar's voices (F182): from 0 to 100%, applied
+//! on top of each user's volume (F24). The model does the
+//! multiplication before giving the volumes to the audio engine: the audio
+//! chain does not change. Pure logic.
 
 use disvoice_protocol::UserId;
 use serde::{Deserialize, Serialize};
@@ -9,14 +9,14 @@ use serde::{Deserialize, Serialize};
 use super::audio_prefs::Volumes;
 use crate::audio::UserVolume;
 
-/// Volume des voix, en pourcentage, de 0 à 100 % ; 100 % par défaut.
+/// Volume of the voices, in percent, from 0 to 100%; 100% by default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "u16", into = "u16")]
 pub(crate) struct VoiceVolume(u16);
 
-/// Volume des voix au-delà de 100 %.
+/// Voices volume above 100%.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("volume des voix au-delà de 100 %")]
+#[error("voices volume above 100%")]
 pub(crate) struct VoiceVolumeOutOfRange;
 
 impl VoiceVolume {
@@ -37,12 +37,12 @@ impl VoiceVolume {
         self.0
     }
 
-    /// Volume d'un utilisateur une fois le volume des voix appliqué,
-    /// arrondi au pourcentage le plus proche.
+    /// Volume of a user once the voices volume is applied,
+    /// rounded to the nearest percent.
     pub(crate) fn scale(self, volume: UserVolume) -> UserVolume {
         let product = u32::from(volume.percent()) * u32::from(self.0);
         let percent = (product + 50) / 100;
-        // Au plus 200 % × 100 % : toujours dans les bornes d'un volume.
+        // At most 200% × 100%: always within the bounds of a volume.
         u16::try_from(percent)
             .ok()
             .and_then(|percent| UserVolume::from_percent(percent).ok())
@@ -70,11 +70,11 @@ impl From<VoiceVolume> for u16 {
     }
 }
 
-/// Volumes à donner au moteur audio : celui de chaque utilisateur réglé
-/// et de chaque participant présent (`present`), multiplié par le volume
-/// des voix. Un volume de 100 % n'est pas transmis : c'est celui que le
-/// moteur prend pour un inconnu. Un participant qui arrive est donc
-/// atténué dès qu'il est dans `present`.
+/// Volumes to give to the audio engine: that of each adjusted user
+/// and of each present participant (`present`), multiplied by the voices
+/// volume. A volume of 100% is not transmitted: it is the one the
+/// engine takes for an unknown. A participant who arrives is therefore
+/// attenuated as soon as they are in `present`.
 pub(crate) fn audible_volumes(
     volumes: &Volumes,
     present: &[UserId],
@@ -103,7 +103,7 @@ mod tests {
         UserVolume::from_percent(percent).unwrap()
     }
 
-    /// F182 : borné à 100 %, 100 % par défaut.
+    /// F182: bounded to 100%, 100% by default.
     #[test]
     fn the_voice_volume_is_bounded() {
         assert_eq!(VoiceVolume::default().percent(), 100);
@@ -112,7 +112,7 @@ mod tests {
         assert_eq!(VoiceVolume::from_percent(101), Err(VoiceVolumeOutOfRange));
     }
 
-    /// F182 : le volume des voix multiplie celui de chacun.
+    /// F182: the voice volume multiplies that of each user.
     #[test]
     fn the_voice_volume_multiplies_each_volume() {
         let half = VoiceVolume::from_percent(50).unwrap();
@@ -127,8 +127,8 @@ mod tests {
         assert_eq!(mute.scale(volume(200)), volume(0));
     }
 
-    /// F182 : à 100 %, rien ne change ; sinon chaque participant présent
-    /// est atténué, réglé ou non.
+    /// F182: at 100%, nothing changes; otherwise each present participant
+    /// is attenuated, adjusted or not.
     #[test]
     fn present_participants_are_scaled() {
         let mut volumes = Volumes::new();
@@ -141,7 +141,7 @@ mod tests {
         let half = VoiceVolume::from_percent(50).unwrap();
         let expected: Volumes = [(user(1), volume(75)), (user(2), volume(50))].into();
         assert_eq!(audible_volumes(&volumes, &present, half), expected);
-        // 200 % à 50 % : 100 %, le volume par défaut, n'est pas transmis.
+        // 200 % → 50 %: 100%, the default volume, not transmitted.
         volumes.insert(user(3), volume(200));
         assert!(!audible_volumes(&volumes, &[], half).contains_key(&user(3)));
     }

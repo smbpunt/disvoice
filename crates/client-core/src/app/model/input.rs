@@ -1,5 +1,5 @@
-//! Saisie : quelles actions passent selon ce qui est ouvert, texte des
-//! champs, Entrée, Tab et Maj+Tab, Échap et clic hors d'une popup.
+//! Input: which actions go through depending on what is open, text of
+//! the fields, Enter, Tab and Shift+Tab, Esc and click outside a popup.
 
 use super::super::command::Command;
 use super::super::dismiss::{self, OutsideClick};
@@ -13,18 +13,18 @@ use super::super::states::ServerStates;
 use super::{AppModel, Screen, share_viewer};
 
 impl AppModel {
-    /// L'action est-elle possible avec ce qui est ouvert à l'écran ?
+    /// Is the action possible with what is open on screen?
     pub(super) fn accepts(&self, intent: &Intent) -> bool {
         if let Some(same) = same_rights_as(intent) {
             return self.accepts(&same);
         }
-        // Un lien cliqué arrive à tout moment : le modèle décide (F105).
-        // Les fenêtres du partage regardé ne sont pas sous les popups de la
-        // fenêtre principale (F154).
-        // Ce que dit le système (apparence) passe toujours. Le relâchement
-        // d'un curseur aussi : il n'enregistre qu'une valeur déjà
-        // appliquée, une popup ouverte entre-temps ne doit pas la perdre.
-        // La place du fil (F214) est un fait, rapporté à tout moment.
+        // A clicked link arrives at any time: the model decides (F105).
+        // The windows of the watched share are not under the popups of the
+        // main window (F154).
+        // What the system says (appearance) always goes through. The release
+        // of a slider too: it only records a value already
+        // applied, a popup opened in the meantime must not lose it.
+        // The thread's position (F214) is a fact, reported at any time.
         if matches!(
             intent,
             Intent::OpenInvite(_)
@@ -53,7 +53,7 @@ impl AppModel {
         }
     }
 
-    /// Le texte d'un champ a changé.
+    /// The text of a field changed.
     pub(super) fn edit(&mut self, field: Field, text: String) -> Vec<Command> {
         self.edit_text(field, text);
         Vec::new()
@@ -102,7 +102,7 @@ impl AppModel {
         }
     }
 
-    /// Entrée dans un champ : valide son formulaire (F72).
+    /// Enter in a field: validates its form (F72).
     pub(super) fn submit(&mut self, field: Field, states: &dyn ServerStates) -> Vec<Command> {
         match focus::on_enter(field) {
             Some(intent) => self.dispatch(intent, states),
@@ -110,7 +110,7 @@ impl AppModel {
         }
     }
 
-    /// Formulaire affiché, tel que le clavier le parcourt (F71).
+    /// Displayed form, as the keyboard walks through it (F71).
     pub(crate) fn keyboard_form(&self) -> Option<Form> {
         match (self.modals.front(), &self.form) {
             (Some(Modal::Password(_)), _) => Some(Form::Password),
@@ -120,7 +120,7 @@ impl AppModel {
             ) => None,
             (None, Some(_)) => Some(Form::AddServer),
             (None, None) => match self.panel.as_ref() {
-                // Dossier en renommage sur « Vos serveurs » (F176).
+                // Folder being renamed on "Your servers" (F176).
                 None => (self.screen == Screen::Servers && self.shelf.renaming.is_some())
                     .then_some(Form::FolderName),
                 Some(Panel::Settings(settings)) => match settings.page {
@@ -137,7 +137,7 @@ impl AppModel {
         }
     }
 
-    /// Tab ou Maj+Tab depuis `from` (F71).
+    /// Tab or Shift+Tab from `from` (F71).
     pub(super) fn move_focus(&mut self, from: Field, direction: Direction) -> Vec<Command> {
         if let Some(form) = self.keyboard_form()
             && let Some(field) = focus::step(form, from, direction)
@@ -151,8 +151,8 @@ impl AppModel {
         Vec::new()
     }
 
-    /// Clic hors de la popup affichée (F68, F69) : ferme comme Échap une
-    /// popup intacte.
+    /// Click outside the displayed popup (F68, F69): closes like Esc an
+    /// untouched popup.
     pub(super) fn dismiss_outside(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let popup = dismiss::shown(self.modals.front(), self.form.as_ref(), self.panel.as_ref());
         match popup.map(dismiss::outside_click) {
@@ -161,10 +161,10 @@ impl AppModel {
         }
     }
 
-    /// Échap : sélecteur de source du partage, fenêtre de mot de passe ou
-    /// de confirmation, formulaire, panneau (d'abord ce qu'il a en cours),
-    /// sélecteur d'emojis (F203), puis, chat affiché, modification d'un
-    /// message, puis bande de réponse (F211).
+    /// Esc: share source picker, password or confirmation window,
+    /// form, panel (first what it has in progress),
+    /// emoji picker (F203), then, displayed chat, edit of a
+    /// message, then reply band (F211).
     pub(super) fn cancel(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         if self.share.picker_open() {
             return self.cancel_picker();
@@ -198,8 +198,8 @@ impl AppModel {
         if self.reacting.close_picker() {
             return Vec::new();
         }
-        // Modification d'un message, puis bande de réponse (F211) : rien
-        // de ce qui ne se voit pas, derrière la vue d'appel par exemple.
+        // Edit of a message, then reply band (F211): nothing
+        // that is not visible, behind the call view for example.
         if self.chat_shown(states).is_none() {
             return Vec::new();
         }
@@ -209,16 +209,16 @@ impl AppModel {
         Vec::new()
     }
 
-    /// Ferme le panneau ouvert ; si c'était l'onglet audio, le test du micro
-    /// est arrêté par [`AppModel::handle_intent`].
+    /// Closes the open panel; if it was the audio tab, the microphone test
+    /// is stopped by [`AppModel::handle_intent`].
     pub(super) fn close_panel(&mut self) {
         self.panel = None;
     }
 }
 
-/// Action qui passe là où en passe une autre : Tab, les flèches et le
-/// curseur là où Entrée passe dans ce champ ; un pseudo proposé et un
-/// bouton de mise en forme, là où passe la zone d'écriture (F113, F195).
+/// Action that goes through wherever another goes through: Tab, the arrows and the
+/// cursor where Enter goes through in this field; a proposed nickname and a
+/// formatting button, where the composer goes through (F113, F195).
 fn same_rights_as(intent: &Intent) -> Option<Intent> {
     if let Intent::FocusNext(field)
     | Intent::FocusPrevious(field)
@@ -234,7 +234,7 @@ fn same_rights_as(intent: &Intent) -> Option<Intent> {
     None
 }
 
-/// Seules les actions de la popup ouverte passent.
+/// Only the actions of the open popup go through.
 fn modal_accepts(modal: &Modal, intent: &Intent) -> bool {
     match modal {
         Modal::Fingerprint(_) => matches!(

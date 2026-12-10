@@ -1,16 +1,16 @@
-//! Mixage des locuteurs : chaque voix est pondérée par son volume (F24),
-//! puis la somme passe par un limiteur doux qui évite la saturation. Le son
-//! d'un partage (stéréo, F123) s'ajoute à la voix recopiée sur les deux
-//! canaux, pondéré par le volume du partage.
+//! Speaker mixing: each voice is weighted by its volume (F24),
+//! then the sum goes through a soft limiter that avoids saturation. The sound
+//! of a share (stereo, F123) is added to the voice copied onto both
+//! channels, weighted by the share volume.
 
 use super::FRAME_SAMPLES;
 use super::codec::STEREO_FRAME_SAMPLES;
 use super::settings::UserVolume;
 
-/// En dessous de ce niveau, le limiteur ne touche pas au signal.
+/// Below this level, the limiter does not touch the signal.
 const KNEE: f32 = 0.8;
 
-/// Ajoute une voix au mixage, pondérée par son volume.
+/// Adds a voice to the mix, weighted by its volume.
 pub(crate) fn add_voice(mix: &mut [f32], voice: &[f32], volume: UserVolume) {
     let factor = volume.factor();
     for (out, sample) in mix.iter_mut().zip(voice) {
@@ -18,14 +18,14 @@ pub(crate) fn add_voice(mix: &mut [f32], voice: &[f32], volume: UserVolume) {
     }
 }
 
-/// Recopie une trame mono à gauche et à droite d'une trame entrelacée.
+/// Copies a mono frame to the left and right of an interleaved frame.
 pub(crate) fn spread(mono: &[f32; FRAME_SAMPLES], stereo: &mut [f32; STEREO_FRAME_SAMPLES]) {
     for (pair, sample) in stereo.as_chunks_mut::<2>().0.iter_mut().zip(mono) {
         pair.fill(*sample);
     }
 }
 
-/// Ajoute le son du partage (stéréo entrelacé) au mixage, pondéré par son
+/// Adds the share sound (interleaved stereo) to the mix, weighted by its
 /// volume.
 pub(crate) fn add_share(
     mix: &mut [f32; STEREO_FRAME_SAMPLES],
@@ -38,8 +38,8 @@ pub(crate) fn add_share(
     }
 }
 
-/// Ramène le mixage dans [-1, 1] sans écrêtage brutal : linéaire jusqu'au
-/// coude, puis compression progressive vers la pleine échelle.
+/// Brings the mix back into [-1, 1] without brutal clipping: linear up to the
+/// knee, then progressive compression towards full scale.
 pub(crate) fn limit(mix: &mut [f32]) {
     let headroom = 1.0 - KNEE;
     for sample in mix.iter_mut() {
@@ -83,7 +83,7 @@ mod tests {
         assert!(mix.iter().any(|sample| sample.abs() > 1.0));
         limit(&mut mix);
         assert!(mix.iter().all(|sample| sample.abs() <= 1.0));
-        // Le limiteur est monotone et laisse intact ce qui est sous le coude.
+        // The limiter is monotone and leaves intact what is below the knee.
         let mut ramp: Vec<f32> = (0..=300).map(|index| index as f32 / 100.0).collect();
         limit(&mut ramp);
         assert!(ramp.windows(2).all(|pair| pair[0] <= pair[1]));

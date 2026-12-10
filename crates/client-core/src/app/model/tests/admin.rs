@@ -1,6 +1,6 @@
-//! Menu d'administration : visible des seuls admins (F40, tableau des
-//! rôles), catégories et canaux (F13), débit (F26), expulsion et
-//! bannissement (F41), nom et mot de passe du serveur, refus lisibles.
+//! Administration menu: visible to admins only (F40, table of
+//! roles), categories and channels (F13), bitrate (F26), kick and
+//! ban (F41), server name and password, readable refusals.
 
 use disvoice_protocol::{
     BanDuration, BanSeconds, CategoryId, ChannelAudience, ChannelType, ClientMessage, ErrorCode,
@@ -42,7 +42,7 @@ fn request(commands: &[Command]) -> Option<ClientMessage> {
 fn panel(harness: &Harness) -> AdminView {
     match harness.view().modal {
         Some(ModalView::Admin(view)) => *view,
-        other => panic!("menu d'administration attendu, reçu {other:?}"),
+        other => panic!("administration menu expected, got {other:?}"),
     }
 }
 
@@ -50,8 +50,8 @@ fn category(id: u64) -> CategoryId {
     CategoryId::new(id).unwrap()
 }
 
-/// F40 et tableau des rôles : le menu n'existe que pour un admin ; le
-/// jeton admin est proposé aux membres.
+/// F40 and role table: the menu only exists for an admin; the
+/// admin token is offered to members.
 #[test]
 fn admin_menu_only_for_admins() {
     let mut member = Harness::new();
@@ -68,7 +68,7 @@ fn admin_menu_only_for_admins() {
     let mut harness = admin_harness();
     assert!(harness.server_view().admin);
     assert_eq!(panel(&harness).title, "Alpha");
-    // Rétrogradé en cours de session : le menu disparaît.
+    // Demoted during the session: the menu disappears.
     harness.message(
         A,
         ServerMessage::RoleChanged {
@@ -80,7 +80,7 @@ fn admin_menu_only_for_admins() {
     assert!(!harness.server_view().admin);
 }
 
-/// F13 : créer catégories et canaux.
+/// F13: create categories and channels.
 #[test]
 fn create_categories_and_channels() {
     let mut harness = admin_harness();
@@ -112,8 +112,8 @@ fn create_categories_and_channels() {
     );
 }
 
-/// F57, F73 : historique et accès d'un canal, réglés d'un clic ; la vue
-/// suit l'état diffusé par le serveur.
+/// F57, F73: history and access of a channel, set with a click; the view
+/// follows the state broadcast by the server.
 #[test]
 fn channel_history_and_audience() {
     let mut harness = admin_harness();
@@ -172,7 +172,7 @@ fn channel_history_and_audience() {
     );
 }
 
-/// F13 : renommer et déplacer.
+/// F13: rename and move.
 #[test]
 fn rename_and_move() {
     let mut harness = admin_harness();
@@ -185,7 +185,7 @@ fn rename_and_move() {
         matches!(request(&renamed), Some(ClientMessage::RenameChannel { name, .. }) if name.as_str() == "blabla")
     );
 
-    // Discussion est la première de « Jeux » : elle ne monte pas.
+    // Discussion is the first of "Jeux": it does not move up.
     assert_eq!(
         admin(&mut harness, AdminIntent::Move(target, Step::Down)),
         None
@@ -219,7 +219,7 @@ fn rename_and_move() {
     ));
 }
 
-/// F13 : supprimer, après confirmation.
+/// F13: delete, after confirmation.
 #[test]
 fn delete_after_confirmation() {
     let mut harness = admin_harness();
@@ -237,7 +237,7 @@ fn delete_after_confirmation() {
     );
 }
 
-/// F26 : débit d'un canal vocal par pas, borné à 32–128 kbit/s.
+/// F26: bitrate of a voice channel by steps, bounded to 32–128 kbit/s.
 #[test]
 fn channel_bitrate() {
     let mut harness = admin_harness();
@@ -255,7 +255,7 @@ fn channel_bitrate() {
     assert!(
         matches!(faster, Some(ClientMessage::SetChannelBitrate { bitrate, .. }) if bitrate.kbps() == 80)
     );
-    // Un canal texte n'a pas de débit.
+    // A text channel has no bitrate.
     assert_eq!(
         admin(
             &mut harness,
@@ -265,7 +265,7 @@ fn channel_bitrate() {
     );
 }
 
-/// F41 : expulser après confirmation ; promouvoir.
+/// F41: kick after confirmation; promote.
 #[test]
 fn kick_and_roles() {
     let mut harness = admin_harness();
@@ -291,7 +291,7 @@ fn kick_and_roles() {
     );
 }
 
-/// F41 : bannir définitivement ou pour une durée choisie ou saisie.
+/// F41: ban permanently or for a chosen or typed duration.
 #[test]
 fn timed_and_permanent_bans() {
     let mut harness = admin_harness();
@@ -328,7 +328,7 @@ fn timed_and_permanent_bans() {
     ));
 }
 
-/// Nom et mot de passe du serveur.
+/// Server name and password.
 #[test]
 fn server_name_and_password() {
     let mut harness = admin_harness();
@@ -351,7 +351,7 @@ fn server_name_and_password() {
     );
 }
 
-/// Les refus du serveur s'affichent lisiblement dans le menu.
+/// The server's refusals are displayed readably in the menu.
 #[test]
 fn refusals_are_readable() {
     let mut harness = admin_harness();
@@ -365,7 +365,7 @@ fn refusals_are_readable() {
             Purpose::Admin(AdminAction::DeleteChannel),
             &RequestError::Rejected(code),
         );
-        let error = panel(&harness).error.expect("refus affiché");
+        let error = panel(&harness).error.expect("refusal shown");
         assert!(error.starts_with("Suppression du canal : "), "{error}");
         assert!(error.contains(text), "{error}");
     }

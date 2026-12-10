@@ -1,40 +1,40 @@
-//! Actions du partage d'écran (F117–F124).
+//! Screen share actions (F117–F124).
 
 use disvoice_protocol::UserId;
 
-/// Action de l'utilisateur sur le partage d'écran.
+/// User action on screen share.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ShareIntent {
-    /// « Partager » : ouvre le sélecteur de source (F117).
+    /// "Share": opens the source picker (F117).
     Open,
-    /// Sélecteur dessiné par le client : partage la source à cette place
-    /// de la liste affichée.
+    /// Picker drawn by the client: shares the source at this place
+    /// of the displayed list.
     Pick(usize),
-    /// Sélecteur du système (macOS) : l'ouvre, une fois la qualité choisie.
+    /// System picker (macOS): opens it, once the quality is chosen.
     OpenSystemPicker,
-    /// Bascule la définition entre 1080p et « Source » (F121).
+    /// Toggles the resolution between 1080p and "Source" (F121).
     ToggleDefinition,
-    /// Bascule le rythme entre 30 images par seconde et « Fluide » (F121).
+    /// Toggles the pace between 30 frames per second and "Smooth" (F121).
     ToggleSmoothness,
-    /// Ferme le sélecteur sans partager.
+    /// Closes the picker without sharing.
     CancelPicker,
-    /// « Arrêter » : arrête son partage (F124).
+    /// "Stop": stops one's own share (F124).
     Stop,
-    /// « Regarder » ce partage ; remplace celui qu'on regardait (F120).
+    /// "Watch" this share; replaces the one being watched (F120).
     Watch(UserId),
     /// Ne regarde plus rien.
     StopWatching,
-    /// Arrête le partage d'un autre, pour un admin (F124).
+    /// Stops someone else's share, for an admin (F124).
     StopOther(UserId),
-    /// Passe le partage regardé en plein écran, ou en revient.
+    /// Switches the watched share to full screen, or back.
     ToggleFullscreen,
-    /// Quitte le plein écran (Échap, fenêtre fermée) : retour à la vue
-    /// d'appel ou à la fenêtre du partage.
+    /// Leaves full screen (Escape, window closed): back to the
+    /// call view or to the share window.
     ExitFullscreen,
-    /// « Ouvrir dans une fenêtre » : le partage regardé passe dans sa
-    /// fenêtre à part (F154).
+    /// "Open in a window": the watched share goes into its
+    /// separate window (F154).
     OpenWindow,
-    /// « Ramener », ou fenêtre du partage fermée par le système : le
-    /// partage revient dans la vue d'appel, toujours regardé (F154, F185).
+    /// "Bring back", or share window closed by the system: the
+    /// share returns to the call view, still watched (F154, F185).
     BringBack,
 }

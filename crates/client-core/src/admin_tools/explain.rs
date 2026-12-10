@@ -1,5 +1,5 @@
-//! Refus expliqués au LLM : ce que le serveur a refusé, ou pourquoi il
-//! n'est pas joignable, et quoi faire ensuite. Fonctions pures.
+//! Refusals explained to the LLM: what the server refused, or why it
+//! is unreachable, and what to do next. Pure functions.
 
 use disvoice_protocol::{ErrorCode, PublicKey};
 
@@ -7,7 +7,7 @@ use super::link::LinkError;
 use super::spec::ToolName;
 use crate::servers::{ConnectionStatus, RetryCause, StopReason};
 
-/// Échec de `tool` ; `public_key` est l'identité de cette session.
+/// Failure of `tool`; `public_key` is the identity of this session.
 pub(crate) fn failure(tool: ToolName, error: &LinkError, public_key: PublicKey) -> String {
     let reason = match error {
         LinkError::Rejected(code) => rejection(tool, code, public_key),
@@ -26,7 +26,7 @@ pub(crate) fn failure(tool: ToolName, error: &LinkError, public_key: PublicKey) 
     format!("{} refusé : {reason}", tool.as_str())
 }
 
-/// Refus du serveur.
+/// Server refusal.
 fn rejection(tool: ToolName, code: &ErrorCode, public_key: PublicKey) -> String {
     match code {
         ErrorCode::Forbidden => not_admin(public_key),
@@ -98,7 +98,7 @@ fn not_found(tool: ToolName) -> String {
     }
 }
 
-/// Connexion au serveur absente.
+/// Server connection missing.
 fn unavailable(status: &ConnectionStatus, public_key: PublicKey) -> String {
     match status {
         ConnectionStatus::Connecting | ConnectionStatus::Connected => {
@@ -150,7 +150,7 @@ fn stop_reason(reason: &StopReason, public_key: PublicKey) -> String {
     }
 }
 
-/// Le serveur refuse l'authentification.
+/// The server refuses authentication.
 fn connection_refused(code: &ErrorCode) -> String {
     match code {
         ErrorCode::WrongPassword | ErrorCode::PasswordRequired => {

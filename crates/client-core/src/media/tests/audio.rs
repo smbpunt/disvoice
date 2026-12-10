@@ -1,6 +1,6 @@
-//! Son du partage regardé joué par le vrai moteur audio (périphériques de
-//! test), contre un vrai serveur : `ScreenShare::watch` relié à
-//! `VoiceLink::share`, volume du partage et casque coupé (F123).
+//! Watched share sound played by the real audio engine (test
+//! devices), against a real server: `ScreenShare::watch` linked to
+//! `VoiceLink::share`, share volume and headset muted (F123).
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -14,7 +14,7 @@ use crate::input::KeyState;
 use crate::{AudioEngine, AudioSettings, MuteState, NoiseReduction, UserVolume};
 use disvoice_protocol::Bitrate;
 
-/// Moteur audio sur un haut-parleur stéréo de test ; rend le haut-parleur.
+/// Audio engine on a test stereo speaker; returns the speaker.
 async fn engine() -> (AudioEngine, crate::VoiceLink, PlaybackSource) {
     let (devices, streams) = FakeDevices::new(&["a"], 48_000, 2);
     let devices = Arc::new(Devices {
@@ -36,7 +36,7 @@ async fn engine() -> (AudioEngine, crate::VoiceLink, PlaybackSource) {
     (engine, link, source)
 }
 
-/// Ce que joue le haut-parleur pendant `duration`, canal par canal.
+/// What the speaker plays during `duration`, channel by channel.
 async fn listen(speaker: &mut PlaybackSource, duration: Duration) -> (Vec<f32>, Vec<f32>) {
     let (mut left, mut right) = (Vec::new(), Vec::new());
     for _ in 0..duration.as_millis() / 10 {
@@ -51,9 +51,9 @@ async fn listen(speaker: &mut PlaybackSource, duration: Duration) -> (Vec<f32>, 
     (left, right)
 }
 
-/// Échantillons joués (non nuls) d'un canal : sur une machine chargée, le
-/// haut-parleur de test peut manquer d'avance et rendre des zéros, qui ne
-/// disent rien du volume.
+/// Samples played (non-zero) of a channel: on a loaded machine, the
+/// test speaker may run short of lead and return zeros, which
+/// say nothing about the volume.
 fn played(samples: &[f32]) -> Vec<f32> {
     samples
         .iter()
@@ -62,12 +62,12 @@ fn played(samples: &[f32]) -> Vec<f32> {
         .collect()
 }
 
-/// Écoute jusqu'à une seconde de son joué à gauche (échantillons non
-/// nuls, accumulés sur autant de fenêtres qu'il faut) dont le niveau vérifie
-/// `wanted` ; rend les échantillons joués des deux canaux. Une fenêtre dont
-/// le niveau ne convient pas (réglage pas encore appliqué) fait repartir de
-/// zéro. Échoue après [`WAIT`] : une machine lente met plus de temps, sans
-/// fausser le niveau.
+/// Listens for up to one second of sound played on the left (non-zero
+/// samples, accumulated over as many windows as needed) whose level satisfies
+/// `wanted`; returns the played samples of both channels. A window whose
+/// level does not fit (setting not applied yet) restarts from
+/// zero. Fails after [`WAIT`]: a slow machine takes longer, without
+/// distorting the level.
 async fn played_second(
     speaker: &mut PlaybackSource,
     wanted: impl Fn(f32) -> bool,
@@ -77,7 +77,7 @@ async fn played_second(
     while left.len() < 48_000 {
         assert!(
             tokio::time::Instant::now() < deadline,
-            "son attendu : {} échantillons joués",
+            "expected sound: {} samples played",
             left.len()
         );
         let (window_left, window_right) = listen(speaker, Duration::from_millis(200)).await;
@@ -96,14 +96,14 @@ async fn played_second(
     (left, right)
 }
 
-/// Attend que le haut-parleur se taise, puis vérifie une seconde de
-/// silence : une absence s'observe sur une fenêtre fixe.
+/// Waits for the speaker to go quiet, then checks one second of
+/// silence: an absence is observed over a fixed window.
 async fn silence(speaker: &mut PlaybackSource) {
     let deadline = tokio::time::Instant::now() + WAIT;
     while !played(&listen(speaker, Duration::from_millis(200)).await.0).is_empty() {
         assert!(
             tokio::time::Instant::now() < deadline,
-            "le partage joue encore"
+            "the share is still playing"
         );
     }
     let (left, right) = listen(speaker, Duration::from_secs(1)).await;
@@ -130,15 +130,15 @@ async fn the_watched_share_is_played_by_the_engine_at_its_own_volume() {
         .unwrap();
     bob.negotiate(offer).await;
 
-    // Une seconde jouée au plein volume, le temps qu'elle arrive.
+    // One second played at full volume, the time for it to arrive.
     let (left, right) = played_second(&mut speaker, |level| level > 0.1).await;
     let full = rms(&left);
-    assert!(full > 1.5 * rms(&right), "stéréo perdue");
+    assert!(full > 1.5 * rms(&right), "stereo lost");
 
     engine
         .set_share_volume(UserVolume::from_percent(50).unwrap())
         .unwrap();
-    // Gardé dans les réglages, enregistrés par l'interface (F123).
+    // Kept in the settings, saved by the interface (F123).
     assert_eq!(engine.settings().share_volume.percent(), 50);
     let (left, _) = played_second(&mut speaker, |level| level < 0.75 * full).await;
     let half = rms(&left);

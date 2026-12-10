@@ -1,6 +1,6 @@
-//! Recherche des textes d'interface écrits hors des catalogues (F187) :
-//! un littéral de chaîne affichable ([`rules::is_display_text`]) hors des
-//! tests, des journaux et des positions exemptées de [`rules`].
+//! Search for interface texts written outside the catalogues (F187):
+//! a displayable string literal ([`rules::is_display_text`]) outside
+//! tests, logs and the exempted positions of [`rules`].
 
 pub mod lexer;
 pub mod position;
@@ -11,15 +11,15 @@ use std::path::{Path, PathBuf};
 use lexer::Token;
 use rules::Place;
 
-/// Littéral affichable trouvé, avec sa ligne.
+/// Displayable literal found, with its line.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Finding {
     pub line: usize,
     pub text: String,
 }
 
-/// Littéraux affichables de `source`, lu dans `file`, hors positions
-/// exemptées.
+/// Displayable literals of `source`, read from `file`, outside exempted
+/// positions.
 pub fn findings(source: &str, file: &Path) -> Vec<Finding> {
     let tokens = lexer::tokens(source);
     let mut scan = Scan {
@@ -32,8 +32,8 @@ pub fn findings(source: &str, file: &Path) -> Vec<Finding> {
     scan.found
 }
 
-/// Fichiers `.rs` sous `dir`, sauf les fichiers de tests (`tests.rs`,
-/// dossiers `tests/`) et l'export de débogage, qui n'est pas traduit
+/// `.rs` files under `dir`, except test files (`tests.rs`,
+/// `tests/` folders) and the debug export, which is not translated
 /// (F189).
 pub fn rust_files(dir: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();
@@ -55,9 +55,9 @@ pub fn rust_files(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
-/// Mots qui ouvrent un élément (fonction, module, type…), après sa
-/// visibilité : il finit à son `;` ou à la fin de son bloc `{…}`. Tout
-/// autre élément marqué (champ, variante, instruction) finit à sa virgule.
+/// Words that open an item (function, module, type…), after its
+/// visibility: it ends at its `;` or at the end of its `{…}` block. Any
+/// other marked item (field, variant, statement) ends at its comma.
 const ITEMS: [&str; 13] = [
     "fn", "mod", "impl", "struct", "enum", "const", "static", "use", "type", "trait", "async",
     "unsafe", "extern",
@@ -114,7 +114,7 @@ impl Scan<'_> {
         }
     }
 
-    /// Position du littéral courant ; `None` s'il est exempté.
+    /// Position of the current literal; `None` if it is exempted.
     fn place(&self, text: &str) -> Option<Place> {
         let Some(call) = position::call_of(self.tokens, self.at, self.at + 1) else {
             return Some(Place::Other);
@@ -130,7 +130,7 @@ impl Scan<'_> {
         }
     }
 
-    /// `SharedString::from(…)` à une position qui l'affiche.
+    /// `SharedString::from(…)` at a position that displays it.
     fn shown_shared_string(&self, call: &position::Call) -> bool {
         if !call.is_associated("SharedString", "from") {
             return false;
@@ -140,9 +140,9 @@ impl Scan<'_> {
         rules::shared_string_is_shown(outer.as_ref())
     }
 
-    /// `#[…]` ou `#![…]` : un attribut exempté est sauté, `#[cfg(test)]`
-    /// fait sauter l'élément qu'il porte (`#![cfg(test)]`, tout le
-    /// fichier) ; les autres sont lus comme du code.
+    /// `#[…]` or `#![…]`: an exempted attribute is skipped, `#[cfg(test)]`
+    /// skips the item it carries (`#![cfg(test)]`, the whole
+    /// file); the others are read as code.
     fn attribute(&mut self) {
         let inner = self.punct(1, '!');
         let open = if inner { 2 } else { 1 };
@@ -171,9 +171,9 @@ impl Scan<'_> {
         }
     }
 
-    /// Saute ce que porte `#[cfg(test)]`, ses autres attributs compris :
-    /// un élément ([`ITEMS`]) ou, sinon, un champ, une variante, un bras
-    /// de `match` ou une instruction.
+    /// Skips what `#[cfg(test)]` carries, its other attributes included:
+    /// an item ([`ITEMS`]) or, otherwise, a field, a variant, a `match`
+    /// arm or a statement.
     fn skip_marked(&mut self) {
         while self.punct(0, '#') && self.punct(1, '[') {
             self.at = self.group_end(self.at + 1);
@@ -193,7 +193,7 @@ impl Scan<'_> {
         }
     }
 
-    /// Élément : jusqu'au `;` final ou jusqu'à la fin de son bloc `{…}`.
+    /// Item: up to the final `;` or the end of its `{…}` block.
     fn skip_item(&mut self) {
         while let Some(token) = self.token(0) {
             match token {
@@ -211,10 +211,10 @@ impl Scan<'_> {
         }
     }
 
-    /// Champ, variante, champ d'un littéral, bras de `match` ou
-    /// instruction : jusqu'à la `,` ou au `;` de son niveau (compris),
-    /// jusqu'au délimiteur fermant qui l'entoure (non compris), ou jusqu'à
-    /// la fin du bloc d'un bras (`=> {…}`).
+    /// Field, variant, field of a literal, `match` arm or
+    /// statement: up to the `,` or `;` of its level (included),
+    /// up to the closing delimiter that surrounds it (not included), or up to
+    /// the end of an arm's block (`=> {…}`).
     fn skip_element(&mut self) {
         while let Some(token) = self.token(0) {
             match token {
@@ -243,7 +243,7 @@ impl Scan<'_> {
         self.punct(offset, '(') || self.punct(offset, '[') || self.punct(offset, '{')
     }
 
-    /// Indice qui suit le délimiteur fermant du groupe ouvert à `start`.
+    /// Index following the closing delimiter of the group opened at `start`.
     fn group_end(&self, start: usize) -> usize {
         let mut depth = 0usize;
         for (index, token) in self.tokens.iter().enumerate().skip(start) {

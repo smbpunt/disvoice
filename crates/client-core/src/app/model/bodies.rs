@@ -1,9 +1,9 @@
-//! Texte analysé des messages du canal affiché et spoilers révélés
-//! (F190 à F194, F200). L'analyse (`crates/text`) est faite une fois par
-//! message et gardée avec lui ; elle n'est refaite que si son texte ou le
-//! réglage du canal change. Les spoilers révélés (F193) sont gardés ici,
-//! chez moi seulement, et oubliés quand je change de canal, quand le
-//! message est modifié ou quand le réglage du canal change.
+//! Parsed text of the messages of the displayed channel and revealed spoilers
+//! (F190 to F194, F200). The parsing (`crates/text`) is done once per
+//! message and kept with it; it is redone only if its text or the
+//! channel setting changes. Revealed spoilers (F193) are kept here,
+//! on my side only, and forgotten when I change channel, when the
+//! message is edited or when the channel setting changes.
 
 use std::collections::{BTreeSet, HashMap};
 use std::ops::Range;
@@ -16,33 +16,33 @@ use crate::servers::ServerId;
 
 pub(crate) mod excerpts;
 
-/// Canal dont les messages sont gardés, avec son réglage.
+/// Channel whose messages are kept, with its setting.
 pub(crate) type Place = (ServerId, ChannelId, ChannelFormatting);
 
-/// Documents gardés des messages d'un canal.
+/// Kept documents of the messages of a channel.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Bodies {
     place: Option<Place>,
     entries: HashMap<MessageId, Entry>,
-    /// Extraits des messages cités par les messages chargés (F212), par
-    /// identifiant du message cité.
+    /// Excerpts of the messages quoted by the loaded messages (F212), by
+    /// identifier of the quoted message.
     pub(crate) quotes: excerpts::Excerpts,
 }
 
 #[derive(Debug, Clone)]
 struct Entry {
-    /// Texte analysé, pour reconnaître une modification.
+    /// Parsed text, to recognize an edit.
     body: String,
     document: Arc<Document>,
-    /// Plages du code dans le texte brut, lues une fois quand le canal
-    /// n'a pas de mise en forme (les mentions n'y sont pas actives, F198) ;
-    /// vide sinon.
+    /// Code ranges in the raw text, read once when the channel
+    /// has no formatting (mentions are not active there, F198);
+    /// empty otherwise.
     raw_code: Arc<[Range<usize>]>,
-    /// Rangs des spoilers révélés.
+    /// Ranks of the revealed spoilers.
     revealed: BTreeSet<usize>,
 }
 
-/// Ce que l'écran lit d'un message gardé.
+/// What the screen reads of a kept message.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Kept<'a> {
     pub(crate) document: &'a Arc<Document>,
@@ -65,8 +65,8 @@ impl Entry {
     }
 }
 
-/// Document d'un texte selon le réglage du canal : mis en forme, ou brut
-/// avec ses liens (F200).
+/// Document of a text according to the channel setting: formatted, or raw
+/// with its links (F200).
 pub(crate) fn analyse(body: &str, formatting: ChannelFormatting) -> Document {
     match formatting {
         ChannelFormatting::Enabled => disvoice_text::parse(body),
@@ -74,7 +74,7 @@ pub(crate) fn analyse(body: &str, formatting: ChannelFormatting) -> Document {
     }
 }
 
-/// Nombre de spoilers d'un document.
+/// Number of spoilers of a document.
 fn spoilers(document: &Document) -> usize {
     let in_line = |line: &Line| {
         line.pieces
@@ -97,10 +97,10 @@ fn spoilers(document: &Document) -> usize {
 }
 
 impl Bodies {
-    /// Met les documents à jour pour les messages chargés du canal affiché
-    /// `place` : un autre canal ou un autre réglage oublie tout, un texte
-    /// modifié refait son document et oublie ses spoilers révélés, un
-    /// message disparu est oublié.
+    /// Updates the documents for the loaded messages of the displayed channel
+    /// `place`: another channel or another setting forgets everything, an
+    /// edited text redoes its document and forgets its revealed spoilers, a
+    /// vanished message is forgotten.
     pub(crate) fn sync<'a>(
         &mut self,
         place: Place,
@@ -122,9 +122,9 @@ impl Bodies {
         self.entries = kept;
     }
 
-    /// Document gardé d'un message de `place`, plages du code brut et
-    /// spoilers révélés ; `None` si le message n'a pas été vu par
-    /// [`Self::sync`] avec ce texte et ce réglage.
+    /// Kept document of a message of `place`, raw code ranges and
+    /// revealed spoilers; `None` if the message has not been seen by
+    /// [`Self::sync`] with this text and this setting.
     pub(crate) fn shown(&self, place: Place, id: MessageId, body: &str) -> Option<Kept<'_>> {
         if self.place != Some(place) {
             return None;
@@ -139,8 +139,8 @@ impl Bodies {
             })
     }
 
-    /// Révèle le spoiler de rang `spoiler` d'un message gardé (F193) ; un
-    /// rang qui n'existe pas ne fait rien.
+    /// Reveals the spoiler of rank `spoiler` of a kept message (F193); a
+    /// rank that does not exist does nothing.
     pub(crate) fn reveal(&mut self, id: MessageId, spoiler: usize) {
         if let Some(entry) = self.entries.get_mut(&id)
             && spoiler < spoilers(&entry.document)
@@ -173,7 +173,7 @@ mod tests {
             .unwrap_or_default()
     }
 
-    /// L'analyse est gardée : un second passage rend le même document.
+    /// The parsing is kept: a second pass returns the same document.
     #[test]
     fn a_document_is_kept_while_its_text_is_unchanged() {
         let mut bodies = Bodies::default();
@@ -182,12 +182,12 @@ mod tests {
         bodies.sync(enabled(), [(id(1), "**a**")]);
         let second = bodies.shown(enabled(), id(1), "**a**").unwrap().document;
         assert!(Arc::ptr_eq(&first, second));
-        // Un texte qui n'a pas été vu n'est pas servi.
+        // A text that has not been seen is not served.
         assert!(bodies.shown(enabled(), id(1), "**b**").is_none());
     }
 
-    /// F198 : sans mise en forme, les plages du code brut sont lues une
-    /// fois et gardées avec le document ; avec, il n'y en a pas.
+    /// F198: without formatting, the raw code ranges are read once
+    /// and kept with the document; with it, there are none.
     #[test]
     fn raw_code_ranges_are_kept_without_formatting() {
         let body = "a `@bob` b";
@@ -210,8 +210,8 @@ mod tests {
         );
     }
 
-    /// F193 : un clic ne révèle qu'un spoiler ; le changement de canal, la
-    /// modification et le changement de réglage les remasquent.
+    /// F193: a click reveals only one spoiler; changing channel,
+    /// editing and changing the setting mask them again.
     #[test]
     fn revealed_spoilers_are_forgotten() {
         let body = "||un|| et ||deux||";
@@ -222,7 +222,7 @@ mod tests {
         assert_eq!(revealed(&bodies, enabled(), 1, body), [1]);
         assert!(revealed(&bodies, enabled(), 2, body).is_empty());
 
-        // Modification : le document est refait, rien n'est révélé.
+        // Edit: the document is redone, nothing is revealed.
         bodies.sync(enabled(), [(id(1), "||un|| et ||trois||")]);
         assert!(revealed(&bodies, enabled(), 1, "||un|| et ||trois||").is_empty());
 
@@ -233,12 +233,12 @@ mod tests {
         bodies.sync(enabled(), [(id(1), "||un|| et ||trois||")]);
         assert!(revealed(&bodies, enabled(), 1, "||un|| et ||trois||").is_empty());
 
-        // Changement de réglage.
+        // Setting change.
         bodies.reveal(id(1), 0);
         let disabled = place(1, ChannelFormatting::Disabled);
         bodies.sync(disabled, [(id(1), "||un|| et ||trois||")]);
         bodies.reveal(id(1), 0);
-        // Sans mise en forme, il n'y a pas de spoiler à révéler.
+        // Without formatting, there is no spoiler to reveal.
         assert!(revealed(&bodies, disabled, 1, "||un|| et ||trois||").is_empty());
         assert!(
             bodies
@@ -247,7 +247,7 @@ mod tests {
         );
     }
 
-    /// Un message disparu du canal est oublié.
+    /// A message that vanished from the channel is forgotten.
     #[test]
     fn a_deleted_message_is_purged() {
         let mut bodies = Bodies::default();

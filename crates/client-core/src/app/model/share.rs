@@ -1,10 +1,10 @@
-//! Partage d'écran côté interface (F117–F125, F129) : partage émis (choix
-//! de la source, annonce, indicateur permanent, arrêt), partage regardé (un
-//! seul à la fois, bascule) et refus du serveur en clair. Le serveur décide
-//! de tout ; ce module tient l'état affiché et rend les effets que la
-//! chaîne de partage du moteur exécute ([`ShareCommand`]). Les réponses du
-//! serveur et de la chaîne sont dans `share_events` ; où le partage est
-//! regardé (vue d'appel, fenêtre, plein écran), dans `share_viewer`.
+//! Screen share, interface side (F117–F125, F129): outgoing share (source
+//! choice, announcement, permanent indicator, stop), watched share (only
+//! one at a time, switching) and plain-words server refusal. The server decides
+//! everything; this module holds the displayed state and returns the effects that the
+//! engine's share chain executes ([`ShareCommand`]). The server's and the chain's
+//! responses are in `share_events`; where the share is
+//! watched (call view, window, fullscreen), in `share_viewer`.
 
 use disvoice_protocol::{ChannelId, ClientMessage, ShareAudio, ShareSource, UserId};
 
@@ -21,62 +21,62 @@ use crate::media::{
 };
 use crate::servers::{ServerId, VoiceStatus};
 
-/// Où vit la session `screen` : serveur et canal vocal actif.
+/// Where the `screen` session lives: server and active voice channel.
 pub(crate) type Place = (ServerId, ChannelId);
 
-/// Partage émis.
+/// Outgoing share.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Outgoing {
     /// Rien.
     Idle,
-    /// Sélecteur de source ouvert.
+    /// Source picker open.
     Picker(PickerStage),
-    /// Source ouverte, `start_share` envoyé : on attend l'`ack`.
+    /// Source open, `start_share` sent: waiting for the `ack`.
     Announcing {
         source: ShareSource,
         audio: ShareAudio,
     },
-    /// Annoncé et relié à la session : l'image part (F117).
+    /// Announced and linked to the session: the image goes out (F117).
     Live {
         source: ShareSource,
         audio: ShareAudio,
-        /// Images clés trop grosses pour le plafond du serveur (F125).
+        /// Key frames too big for the server's ceiling (F125).
         too_large: bool,
     },
 }
 
-/// Étape du sélecteur de source.
+/// Source picker step.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum PickerStage {
-    /// Liste des sources demandée au système.
+    /// List of sources requested from the system.
     Loading,
-    /// Sources du sélecteur dessiné par le client (Windows).
+    /// Sources of the picker drawn by the client (Windows).
     List(Vec<SourceOption>),
-    /// Le système a son propre sélecteur (macOS), pas encore ouvert : la
-    /// qualité peut encore changer (F121).
+    /// The system has its own picker (macOS), not yet opened: the
+    /// quality can still change (F121).
     SystemReady,
-    /// Source en cours d'ouverture ; `system` : choisie dans le sélecteur
-    /// du système (macOS), encore ouvert.
+    /// Source being opened; `system`: chosen in the system
+    /// picker (macOS), still open.
     Opening { system: bool },
 }
 
-/// Partage regardé : un seul à la fois (F120).
+/// Watched share: only one at a time (F120).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Watching {
     /// Rien.
     None,
-    /// `watch_share` envoyé ; `previous` : partage regardé avant, repris
-    /// si le serveur refuse.
+    /// `watch_share` sent; `previous`: share watched before, resumed
+    /// if the server refuses.
     Requested {
         sharer: UserId,
         previous: Option<UserId>,
     },
-    /// Accepté : l'image est décodée et montrée.
+    /// Accepted: the image is decoded and shown.
     Viewing { sharer: UserId },
 }
 
 impl Watching {
-    /// Partage demandé ou regardé.
+    /// Share requested or watched.
     pub(crate) fn sharer(self) -> Option<UserId> {
         match self {
             Self::None => None,
@@ -85,51 +85,51 @@ impl Watching {
     }
 }
 
-/// Réponse de la chaîne de partage du moteur.
+/// Response of the engine's share chain.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ShareEvent {
-    /// Sources du sélecteur du client, ou `None` : le système a le sien.
+    /// Sources of the client's picker, or `None`: the system has its own.
     Listed(Option<Vec<SourceOption>>),
-    /// Source ouverte et capture démarrée, ou échec du choix.
+    /// Source opened and capture started, or choice failure.
     Opened(Result<(ShareSource, ShareAudio), PickError>),
-    /// Le partage annoncé n'a pas pu être relié à la session.
+    /// The announced share could not be linked to the session.
     BeginFailed(Translated),
-    /// Le partage accepté ne peut pas être décodé ni montré.
+    /// The accepted share cannot be decoded or shown.
     ViewFailed(Translated),
-    /// La source partagée s'est arrêtée d'elle-même (fenêtre fermée).
+    /// The shared source stopped by itself (window closed).
     SourceEnded,
-    /// Nouvel état d'envoi du partage émis (F125).
+    /// New send state of the outgoing share (F125).
     SendState(SendState),
-    /// La session `screen` est établie.
+    /// The `screen` session is established.
     SessionUp,
-    /// La session `screen` est perdue (ICE, réponse SDP inacceptable).
+    /// The `screen` session is lost (ICE, unacceptable SDP answer).
     SessionLost,
-    /// Un décodeur existe-t-il (F129) ? Sinon, regarder est impossible.
+    /// Does a decoder exist (F129)? If not, watching is impossible.
     WatchSupport(bool),
 }
 
-/// Réouvertures de la session d'affilée pour un partage regardé.
+/// Reopenings of the session in a row for a watched share.
 pub(crate) const MAX_RETRIES: u32 = 3;
 
-/// État du partage d'écran.
+/// Screen share state.
 #[derive(Debug, Clone)]
 pub(crate) struct ShareModel {
-    /// Partager est-il possible sur ce système (F129) ?
+    /// Is sharing possible on this system (F129)?
     pub(crate) support: ShareSupport,
-    /// Un décodeur existe-t-il ? Sinon, regarder est impossible aussi.
+    /// Does a decoder exist? If not, watching is impossible too.
     pub(crate) can_watch: bool,
-    /// Qualité choisie dans le sélecteur (F121).
+    /// Quality chosen in the picker (F121).
     pub(crate) quality: ShareQuality,
     pub(crate) outgoing: Outgoing,
     pub(crate) watching: Watching,
-    /// Où est regardé le partage : vue d'appel, fenêtre ou plein écran
+    /// Where the share is watched: call view, window or fullscreen
     /// (F154, F185).
     pub(crate) viewer: ViewerPlace,
-    /// Dernière place de la fenêtre du partage, gardée à sa fermeture.
+    /// Last place of the share window, kept on its closing.
     pub(crate) window_moved: Option<WindowPlacement>,
-    /// Lieu de la session `screen`, tant qu'elle peut servir.
+    /// Place of the `screen` session, as long as it can serve.
     pub(crate) place: Option<Place>,
-    /// Réouvertures de la session depuis la dernière établie.
+    /// Reopenings of the session since the last established one.
     pub(crate) retries: u32,
 }
 
@@ -150,13 +150,13 @@ impl Default for ShareModel {
 }
 
 impl ShareModel {
-    /// Le sélecteur de source est ouvert.
+    /// The source picker is open.
     pub(crate) fn picker_open(&self) -> bool {
         matches!(self.outgoing, Outgoing::Picker(_))
     }
 
-    /// Définition et rythme peuvent encore changer (F121) : la source
-    /// n'est pas encore choisie.
+    /// Resolution and frame rate can still change (F121): the source
+    /// is not yet chosen.
     pub(crate) fn quality_open(&self) -> bool {
         matches!(
             self.outgoing,
@@ -167,7 +167,7 @@ impl ShareModel {
     }
 }
 
-/// Requête du partage d'écran.
+/// Screen share request.
 pub(super) fn request(server: ServerId, message: ClientMessage, why: ShareRequest) -> Command {
     Command::Request {
         server,
@@ -177,21 +177,21 @@ pub(super) fn request(server: ServerId, message: ClientMessage, why: ShareReques
 }
 
 impl AppModel {
-    /// Disponibilité du partage sur ce système (F129), donnée au lancement.
+    /// Availability of sharing on this system (F129), given at launch.
     pub(crate) fn set_share_support(&mut self, support: ShareSupport, can_watch: bool) {
         self.share.support = support;
         self.share.can_watch = can_watch;
     }
 
-    /// Vocal actif où partager ou regarder : canal rejoint, serveur
-    /// connecté et liaison vocale établie.
+    /// Active voice where to share or watch: joined channel, connected
+    /// server and established voice link.
     pub(crate) fn voice_place(&self, states: &dyn ServerStates) -> Option<Place> {
         let (server, channel) = states.active_voice()?;
         let online = self.slot(server).is_some_and(super::Slot::is_online);
         (online && self.voice_linked(server, channel)).then_some((server, channel))
     }
 
-    /// Liaison vocale établie dans ce canal : on peut y regarder.
+    /// Voice link established in this channel: one can watch there.
     pub(crate) fn voice_linked(&self, server: ServerId, channel: ChannelId) -> bool {
         self.voice_links.get(&server) == Some(&VoiceStatus::Connected(channel))
     }
@@ -237,8 +237,8 @@ impl AppModel {
         }
     }
 
-    /// « Partager » (F117) : seulement dans un vocal établi, sur un
-    /// système qui le permet (F129). Le serveur juge du reste.
+    /// "Share" (F117): only in an established voice, on a
+    /// system that allows it (F129). The server judges the rest.
     fn open_picker(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         if let ShareSupport::Unavailable(reason) = self.share.support {
             self.notice = Some(Translated::new(|lang| {
@@ -272,7 +272,7 @@ impl AppModel {
         })]
     }
 
-    /// Ouvre le sélecteur du système avec la qualité choisie.
+    /// Opens the system picker with the chosen quality.
     fn open_system_picker(&mut self) -> Vec<Command> {
         if self.share.outgoing != Outgoing::Picker(PickerStage::SystemReady) {
             return Vec::new();
@@ -284,9 +284,9 @@ impl AppModel {
         })]
     }
 
-    /// Sélecteur fermé ; une source en cours d'ouverture sera lâchée, même
-    /// choisie plus tard dans le sélecteur du système (sa réponse est
-    /// écartée) : l'utilisateur n'est jamais bloqué derrière le voile.
+    /// Picker closed; a source being opened will be dropped, even
+    /// if chosen later in the system picker (its answer is
+    /// discarded): the user is never blocked behind the veil.
     pub(super) fn cancel_picker(&mut self) -> Vec<Command> {
         let Outgoing::Picker(stage) = &self.share.outgoing else {
             return Vec::new();
@@ -300,8 +300,8 @@ impl AppModel {
         }
     }
 
-    /// « Arrêter » (F124) : la capture s'arrête tout de suite, le serveur
-    /// est prévenu.
+    /// "Stop" (F124): the capture stops right away, the server
+    /// is notified.
     pub(super) fn stop_own_share(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let local = match self.share.outgoing {
             Outgoing::Announcing { .. } => ShareCommand::Discard,
@@ -310,7 +310,7 @@ impl AppModel {
         };
         self.share.outgoing = Outgoing::Idle;
         let mut commands = vec![Command::Share(local)];
-        // `stop_share` seulement si le serveur est synchronisé.
+        // `stop_share` only if the server is synchronized.
         let server = self.share.place.map(|(server, _)| server);
         if let Some((server, state)) = server.and_then(|id| Some((id, states.state(id)?))) {
             let stop = ClientMessage::StopShare {
@@ -321,8 +321,8 @@ impl AppModel {
         commands
     }
 
-    /// « Regarder » (F120) : un partage du canal vocal où l'on est ; il
-    /// remplace celui qu'on regardait.
+    /// "Watch" (F120): a share of the voice channel one is in; it
+    /// replaces the one that was being watched.
     pub(super) fn watch(&mut self, sharer: UserId, states: &dyn ServerStates) -> Vec<Command> {
         let Some((server, channel)) = self.voice_place(states) else {
             self.notice = Some(ShareLabel::JoinVoiceToWatch.translated());
@@ -366,15 +366,15 @@ impl AppModel {
         ]
     }
 
-    /// Plus rien de regardé : la fenêtre du partage et le plein écran se
-    /// ferment (F154).
+    /// Nothing watched any more: the share window and fullscreen
+    /// close (F154).
     pub(super) fn unwatched(&mut self) {
         self.share.watching = Watching::None;
         self.share.viewer = ViewerPlace::Call;
     }
 
-    /// Arrêt du partage d'un autre par un admin (F124), depuis la liste du
-    /// serveur affiché ; le serveur reste seul juge du droit.
+    /// Stop of another's share by an admin (F124), from the displayed
+    /// server's list; the server remains the only judge of the right.
     fn stop_other(&mut self, user: UserId, states: &dyn ServerStates) -> Vec<Command> {
         let Some(server) = self.selected() else {
             return Vec::new();

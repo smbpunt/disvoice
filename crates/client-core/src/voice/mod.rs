@@ -1,12 +1,12 @@
-//! Transport vocal du client : session WebRTC (str0m) vers le relais du
-//! serveur, indépendante de la carte son. On lui donne des trames Opus déjà
-//! encodées (48 kHz, 20 ms) ; elle rend celles des autres participants,
-//! identifiées par leur locuteur. La chaîne audio (capture, Opus, lecture)
-//! se branche au-dessus.
+//! Client voice transport: WebRTC session (str0m) to the server's relay,
+//! independent of the sound card. It is given already-encoded Opus frames
+//! (48 kHz, 20 ms); it returns those of the other participants,
+//! identified by their speaker. The audio chain (capture, Opus, playback)
+//! plugs in above it.
 //!
-//! La signalisation passe par la [`Connection`] : l'application lit les
-//! messages du serveur et donne chacun à [`VoiceSession::handle_server_message`],
-//! qui rend éventuellement une réponse à renvoyer.
+//! Signalling goes through the [`Connection`]: the application reads the
+//! server messages and gives each one to [`VoiceSession::handle_server_message`],
+//! which may return a response to send back.
 
 #[cfg(feature = "share")]
 pub(crate) mod screen_transport;
@@ -28,68 +28,68 @@ use crate::connection::{Connection, ConnectionError};
 use signal::VoiceSignal;
 use transport::{Command, Transport};
 
-/// Échantillons par trame : 20 ms à 48 kHz.
+/// Samples per frame: 20 ms at 48 kHz.
 pub const SAMPLES_PER_FRAME: u64 = 960;
 
-/// Trames reçues en attente de lecture, par session (une seconde de cinq
-/// locuteurs).
+/// Received frames waiting to be played, per session (one second of five
+/// speakers).
 const INCOMING_CAPACITY: usize = 256;
 
-/// Trames à envoyer en attente.
+/// Frames waiting to be sent.
 const OUTGOING_CAPACITY: usize = 64;
 
-/// Trame Opus encodée à envoyer.
+/// Encoded Opus frame to send.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OutgoingFrame {
-    /// Numéro de la trame de 20 ms depuis le début de l'émission ; un saut
-    /// de numéro correspond à un silence (activation vocale).
+    /// Number of the 20 ms frame since the start of transmission; a jump
+    /// in the number corresponds to a silence (voice activation).
     pub sequence: u64,
     /// Paquet Opus.
     pub payload: Vec<u8>,
 }
 
-/// Trame Opus reçue d'un autre participant.
+/// Opus frame received from another participant.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IncomingFrame {
     /// Locuteur.
     pub user_id: UserId,
-    /// Horodatage RTP, en échantillons à 48 kHz.
+    /// RTP timestamp, in samples at 48 kHz.
     pub rtp_time: u64,
-    /// Paquet Opus, tel qu'envoyé par le locuteur.
+    /// Opus packet, as sent by the speaker.
     pub payload: Arc<[u8]>,
 }
 
-/// Erreur du transport vocal.
+/// Voice transport error.
 #[derive(Debug, thiserror::Error)]
 pub enum VoiceError {
-    /// Port UDP.
+    /// UDP port.
     #[error("réseau : {0}")]
     Io(#[from] std::io::Error),
-    /// Description SDP refusée ou illisible.
+    /// SDP description refused or unreadable.
     #[error("SDP : {0}")]
     Sdp(String),
     /// Erreur WebRTC.
     #[error("WebRTC : {0}")]
     Rtc(String),
-    /// La session vocale est fermée.
+    /// The voice session is closed.
     #[error("session vocale fermée")]
     Closed,
-    /// La file d'envoi est pleine : la trame est perdue.
+    /// The send queue is full: the frame is lost.
     #[error("file d'envoi pleine")]
     Busy,
-    /// Signalisation sur le WebSocket.
+    /// Signalling on the WebSocket.
     #[error(transparent)]
     Connection(#[from] ConnectionError),
 }
 
 impl VoiceError {
-    /// Description SDP refusée ou illisible.
+    /// SDP description refused or unreadable.
     pub(crate) fn sdp(error: impl std::fmt::Display) -> Self {
         Self::Sdp(error.to_string())
     }
 }
 
-/// Session vocale ouverte vers le relais d'un serveur.
+/// Voice session open to a server's relay.
 pub struct VoiceSession {
     commands: mpsc::Sender<Command>,
     frames: mpsc::Receiver<IncomingFrame>,
@@ -98,23 +98,23 @@ pub struct VoiceSession {
 }
 
 impl VoiceSession {
-    /// Rejoint le canal vocal `channel` et ouvre la session WebRTC : envoie
-    /// `join_voice` puis l'offre SDP. La suite de la signalisation arrive
-    /// par [`Connection::next_message`] et passe par
+    /// Joins the voice channel `channel` and opens the WebRTC session: sends
+    /// `join_voice` then the SDP offer. The rest of the signalling arrives
+    /// through [`Connection::next_message`] and goes through
     /// [`Self::handle_server_message`].
     ///
-    /// Le serveur ferme la session WebRTC à chaque `join_voice` (même vers
-    /// le même canal) : changer de canal, c'est fermer cette session et en
-    /// rouvrir une avec `join`.
+    /// The server closes the WebRTC session on each `join_voice` (even to
+    /// the same channel): changing channel means closing this session and
+    /// reopening one with `join`.
     pub async fn join(connection: &mut Connection, channel: ChannelId) -> Result<Self, VoiceError> {
         let local_ip = connection.local_addr()?.ip();
         connection
             .send(ClientMessage::JoinVoice {
                 channel_id: channel,
-                // Sans boutons micro ni casque (outil en ligne de commande,
-                // test de charge, tests du serveur) : toujours ouverts. Le
-                // client graphique passe par le gestionnaire de serveurs,
-                // qui envoie l'état choisi (F140).
+                // Without microphone or headset buttons (command-line tool,
+                // load test, server tests): always open. The
+                // graphical client goes through the server manager,
+                // which sends the chosen state (F140).
                 self_voice: SelfVoice::Open,
             })
             .await?;
@@ -123,8 +123,8 @@ impl VoiceSession {
         Ok(session)
     }
 
-    /// Ouvre une session WebRTC sur `local_ip` (adresse locale vers le
-    /// serveur) ; rend l'offre `sdp_offer` à envoyer.
+    /// Opens a WebRTC session on `local_ip` (local address towards the
+    /// server); returns the offer `sdp_offer` to send.
     pub async fn start(local_ip: IpAddr) -> Result<(Self, ClientMessage), VoiceError> {
         let socket = UdpSocket::bind((local_ip, 0)).await?;
         let crypto = Arc::new(str0m::crypto::from_feature_flags());
@@ -147,8 +147,8 @@ impl VoiceSession {
         Ok((session, offer))
     }
 
-    /// Traite un message du serveur s'il concerne le transport vocal ;
-    /// rend la réponse à envoyer au serveur, le cas échéant.
+    /// Handles a server message if it concerns voice transport;
+    /// returns the response to send to the server, if any.
     pub async fn handle_server_message(
         &self,
         message: &ServerMessage,
@@ -187,8 +187,8 @@ impl VoiceSession {
         }
     }
 
-    /// Attend que la session soit établie (ICE et DTLS) ; les trames
-    /// envoyées avant sont perdues.
+    /// Waits for the session to be established (ICE and DTLS); frames
+    /// sent before are lost.
     pub async fn connected(&mut self) -> Result<(), VoiceError> {
         self.connected
             .wait_for(|connected| *connected)
@@ -197,14 +197,14 @@ impl VoiceSession {
             .map_err(|_| VoiceError::Closed)
     }
 
-    /// Suivi de l'état de la session : `true` une fois établie, `false`
-    /// avant et après sa fermeture.
+    /// Follows the session state: `true` once established, `false`
+    /// before and after it closes.
     pub fn connection_state(&self) -> watch::Receiver<bool> {
         self.connected.clone()
     }
 
-    /// Envoie une trame Opus sans attendre ; si la file est pleine, la
-    /// trame est perdue (`Busy`), comme le serait un paquet audio en retard.
+    /// Sends an Opus frame without waiting; if the queue is full, the
+    /// frame is lost (`Busy`), as a late audio packet would be.
     pub fn send_frame(&self, frame: OutgoingFrame) -> Result<(), VoiceError> {
         self.commands
             .try_send(Command::Frame(frame))
@@ -214,18 +214,18 @@ impl VoiceSession {
             })
     }
 
-    /// Prochaine trame reçue d'un autre participant ; `None` quand la
-    /// session est fermée.
+    /// Next frame received from another participant; `None` when the
+    /// session is closed.
     pub async fn next_frame(&mut self) -> Option<IncomingFrame> {
         self.frames.recv().await
     }
 
-    /// Ferme la session WebRTC (sans quitter le canal : envoyer
-    /// `leave_voice` pour cela).
+    /// Closes the WebRTC session (without leaving the channel: send
+    /// `leave_voice` for that).
     pub async fn close(self) {
         drop(self.commands);
         if let Err(error) = self.task.await {
-            tracing::warn!("arrêt du transport vocal : {error}");
+            tracing::warn!("voice transport stopped: {error}");
         }
     }
 

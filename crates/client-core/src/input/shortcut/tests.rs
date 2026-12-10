@@ -11,8 +11,8 @@ fn shortcut(name: &str, modifiers: &[ModifierKey]) -> Shortcut {
 
 use ModifierKey::{Alt, Command, Control, Shift};
 
-/// F143 : une touche ou un bouton de souris avec 0 à 3 modificateurs ; un
-/// modificateur seul n'est pas un raccourci.
+/// F143: a key or a mouse button with 0 to 3 modifiers; a
+/// lone modifier is not a shortcut.
 #[test]
 fn a_shortcut_is_a_key_or_button_with_up_to_three_modifiers() {
     assert!(Shortcut::new(key("f13"), Modifiers::NONE).is_ok());
@@ -37,13 +37,13 @@ fn a_shortcut_is_a_key_or_button_with_up_to_three_modifiers() {
         assert_eq!(
             Shortcut::new(key(modifier), Modifiers::from_keys([Shift])),
             Err(ShortcutError::ModifierAlone),
-            "{modifier} avec Maj"
+            "{modifier} with Shift"
         );
     }
 }
 
-/// F143 : le clic gauche n'est pas un raccourci, même relu d'un fichier ;
-/// un fichier ne peut pas non plus faire passer un modificateur seul.
+/// F143: the left click is not a shortcut, even read from a file;
+/// a file cannot pass off a lone modifier as one either.
 #[test]
 fn the_left_click_and_a_lone_modifier_are_refused_when_reloaded() {
     for refused in [
@@ -61,7 +61,7 @@ fn the_left_click_and_a_lone_modifier_are_refused_when_reloaded() {
     assert_eq!(serde_json::from_str::<Shortcut>(&text).unwrap(), kept);
 }
 
-/// F144 : valeurs par défaut de chaque système, avec leur libellé.
+/// F144: default values for each system, with their label.
 #[test]
 fn defaults_follow_the_system() {
     let mac = Shortcuts::defaults(KeyboardStyle::Mac);
@@ -117,8 +117,8 @@ fn labels_list_every_modifier() {
     assert_eq!(shortcut("space", &[]).label(KeyboardStyle::Mac), "Espace");
 }
 
-/// F145 : un raccourci déjà pris par une autre ligne est refusé, dans les
-/// deux sens, push-to-talk compris ; sa propre ligne ne le bloque pas.
+/// F145: a shortcut already taken by another line is refused, in both
+/// directions, push-to-talk included; its own line does not block it.
 #[test]
 fn a_shortcut_taken_by_another_line_is_refused() {
     let mic = ShortcutLine::Toggle(ShortcutAction::ToggleMic);
@@ -133,8 +133,8 @@ fn a_shortcut_taken_by_another_line_is_refused() {
     assert_eq!(taken(mic, &key("d"), ctrl_shift), Some(deafen));
     assert_eq!(taken(mic, &key("m"), ctrl_shift), None, "sa propre ligne");
     assert_eq!(taken(mic, &key("m"), Modifiers::from_keys([Control])), None);
-    // Push-to-talk → raccourci : F13 est pris, avec ou sans
-    // modificateurs (l'écoute ouvre le push-to-talk quels qu'ils soient).
+    // Push-to-talk → shortcut: F13 is taken, with or without
+    // modifiers (the listener opens push-to-talk whatever they are).
     assert_eq!(
         taken(mic, &push_to_talk, Modifiers::NONE),
         Some(ShortcutLine::PushToTalk)
@@ -143,8 +143,8 @@ fn a_shortcut_taken_by_another_line_is_refused() {
         taken(mic, &push_to_talk, Modifiers::from_keys([Control])),
         Some(ShortcutLine::PushToTalk)
     );
-    // Raccourci → push-to-talk : la touche d'un raccourci est prise, quels
-    // que soient ses modificateurs.
+    // Shortcut → push-to-talk: the key of a shortcut is taken, whatever
+    // its modifiers.
     let mut plain = shortcuts.clone();
     plain.set(ShortcutAction::ToggleDeafen, Some(shortcut("f14", &[])));
     let taken_by_ptt = |binding: &InputBinding| {
@@ -159,9 +159,9 @@ fn a_shortcut_taken_by_another_line_is_refused() {
     assert_eq!(taken_by_ptt(&key("f14")), Some(deafen));
     assert_eq!(taken_by_ptt(&key("m")), Some(mic), "Ctrl+Maj+M");
     assert_eq!(taken_by_ptt(&key("k")), None);
-    // Push-to-talk sur un modificateur : jamais en conflit avec un
-    // raccourci qui l'exige, dans les deux sens, sur les deux jeux de
-    // défauts.
+    // Push-to-talk on a modifier: never in conflict with a shortcut
+    // that requires it, in both directions, on both sets of
+    // defaults.
     for style in [KeyboardStyle::Mac, KeyboardStyle::Pc] {
         let defaults = Shortcuts::defaults(style);
         for modifier in ["ctrl", "shift", "cmd"] {
@@ -194,8 +194,8 @@ fn a_shortcut_taken_by_another_line_is_refused() {
     );
 }
 
-/// F144 : un fichier sans raccourci prend les valeurs par défaut ; un
-/// raccourci effacé reste effacé.
+/// F144: a file without shortcuts takes the default values; a
+/// cleared shortcut stays cleared.
 #[test]
 fn missing_shortcuts_take_the_defaults_and_cleared_ones_stay_cleared() {
     let reloaded: Shortcuts = serde_json::from_str("{}").unwrap();

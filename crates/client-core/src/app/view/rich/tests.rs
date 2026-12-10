@@ -1,5 +1,5 @@
-//! Texte d'un message prêt à dessiner : chaque mise en forme, texte brut,
-//! spoilers, liens et mentions hors du code.
+//! Text of a message ready to draw: each formatting, raw text,
+//! spoilers, links and mentions outside code.
 
 use std::collections::BTreeSet;
 
@@ -34,7 +34,7 @@ fn id() -> MessageId {
     MessageId::new(7).unwrap()
 }
 
-/// Texte d'un message, comme le fait la vue du chat.
+/// Text of a message, as the chat view does.
 fn build(body: &str, formatting: ChannelFormatting, names: &[&str], shown: &[usize]) -> RichText {
     let revealed: BTreeSet<usize> = shown.iter().copied().collect();
     let raw_code = match formatting {
@@ -54,7 +54,7 @@ fn formatted(body: &str) -> RichText {
     build(body, ChannelFormatting::Enabled, &[], &[])
 }
 
-/// Morceaux de la seule ligne d'un paragraphe.
+/// Pieces of the single line of a paragraph.
 fn runs(text: &RichText) -> Vec<(&str, &Look, bool)> {
     let [RichBlock::Paragraph(lines)] = text.blocks.as_slice() else {
         panic!("un paragraphe attendu : {text:?}");
@@ -70,7 +70,7 @@ fn reveal(spoiler: usize) -> Look {
     Look::Hidden(Intent::RevealSpoiler(id(), spoiler))
 }
 
-/// F190 : gras, italique, barré et code en ligne, chacun à part.
+/// F190: bold, italic, strikethrough and inline code, each apart.
 #[test]
 fn inline_formats_are_distinct() {
     let text = formatted("**g** *i* ~~b~~ `c`");
@@ -88,8 +88,8 @@ fn inline_formats_are_distinct() {
     );
 }
 
-/// F191, F192 : bloc de code sans mot de langage, citation, listes à
-/// puces et numérotée, chacun son bloc.
+/// F191, F192: code block without a language word, quote, bulleted
+/// and numbered lists, each its own block.
 #[test]
 fn blocks_are_distinct() {
     let text = formatted("```rust\nlet a = **1**;\n```\n> cité\n- puce\n3. trois\n4. quatre");
@@ -120,8 +120,8 @@ fn blocks_are_distinct() {
     );
 }
 
-/// F200 : sans mise en forme, le texte reste brut, signes compris, et ses
-/// liens restent des liens.
+/// F200: without formatting, the text stays raw, markers included, and its
+/// links stay links.
 #[test]
 fn a_disabled_channel_shows_the_raw_text() {
     let body = "**g** ||s|| `c` https://ex.fr/a";
@@ -135,8 +135,8 @@ fn a_disabled_channel_shows_the_raw_text() {
     );
 }
 
-/// F193 : un spoiler masqué ne montre rien de son texte et se révèle par
-/// son rang ; révéler l'un laisse l'autre masqué.
+/// F193: a hidden spoiler shows nothing of its text and is revealed by
+/// its rank; revealing one leaves the other hidden.
 #[test]
 fn one_spoiler_out_of_two_is_revealed() {
     let body = "||un 🙂|| et ||deux||";
@@ -160,8 +160,8 @@ fn one_spoiler_out_of_two_is_revealed() {
     );
 }
 
-/// F193 : un lien dans un spoiler masqué n'est pas un lien ; révélé, il
-/// en redevient un.
+/// F193: a link in a hidden spoiler is not a link; revealed, it
+/// becomes one again.
 #[test]
 fn a_link_in_a_hidden_spoiler_does_not_open() {
     let body = "||voir https://ex.fr||";
@@ -181,9 +181,9 @@ fn a_link_in_a_hidden_spoiler_does_not_open() {
     );
 }
 
-/// F201, F202 : le texte d'un lien est l'adresse ouverte ; `[texte](…)`
-/// reste affiché tel quel, seule l'adresse est cliquable ; la ponctuation
-/// finale n'en fait pas partie.
+/// F201, F202: the text of a link is the opened address; `[texte](…)`
+/// stays displayed as is, only the address is clickable; the final
+/// punctuation is not part of it.
 #[test]
 fn a_link_shows_the_address_it_opens() {
     let text = formatted("[ici](https://ex.fr/p?q=1). **https://gras.fr**");
@@ -198,7 +198,7 @@ fn a_link_shows_the_address_it_opens() {
             ("https://gras.fr", &Look::Link(BOLD), false),
         ]
     );
-    // `www.` seul, `mailto:` ou `disvoice://` restent du texte.
+    // A lone `www.`, `mailto:` or `disvoice://` stay text.
     let other = formatted("www.ex.fr mailto:a@b.fr disvoice://x");
     assert!(
         runs(&other)
@@ -207,8 +207,8 @@ fn a_link_shows_the_address_it_opens() {
     );
 }
 
-/// F112, F198 : une mention retenue est mise en évidence, pas dans du
-/// code, en ligne ou en bloc.
+/// F112, F198: a retained mention is highlighted, not in
+/// code, inline or block.
 #[test]
 fn a_mention_in_code_is_not_highlighted() {
     let text = build(
@@ -226,13 +226,13 @@ fn a_mention_in_code_is_not_highlighted() {
         looks,
         [&Look::Code, &Look::Text(NONE), &Look::Mention(NONE)]
     );
-    // En gras, la mention garde son style.
+    // In bold, the mention keeps its style.
     let bold = build("**@bob**", ChannelFormatting::Enabled, &["bob"], &[]);
     assert_eq!(runs(&bold), [("@bob", &Look::Mention(BOLD), false)]);
 }
 
-/// F198, F200 : sans mise en forme, une mention écrite dans du code n'est
-/// pas mise en évidence non plus.
+/// F198, F200: without formatting, a mention written in code is
+/// not highlighted either.
 #[test]
 fn a_mention_in_raw_code_is_not_highlighted() {
     let text = build(
@@ -251,10 +251,10 @@ fn a_mention_in_raw_code_is_not_highlighted() {
     );
 }
 
-/// F198, F200 : sans mise en forme, un bloc de code sur plusieurs lignes
-/// éteint les mentions de toutes ses lignes ; celles d'avant et d'après
-/// le bloc restent en évidence (les positions dans le texte brut suivent
-/// les sauts de ligne).
+/// F198, F200: without formatting, a multi-line code block
+/// turns off the mentions of all its lines; those before and after
+/// the block stay highlighted (positions in the raw text follow
+/// line breaks).
 #[test]
 fn a_mention_in_a_raw_code_block_is_not_highlighted() {
     let text = build(
@@ -280,7 +280,7 @@ fn a_mention_in_a_raw_code_block_is_not_highlighted() {
     assert_eq!(last, ["après ", "@bob"]);
 }
 
-/// Le cache d'un spoiler garde les blancs et cache tout le reste.
+/// A spoiler's mask keeps blanks and hides everything else.
 #[test]
 fn the_mask_keeps_blanks_only() {
     assert_eq!(mask("a b\tc🙂é"), "x x\txxx");

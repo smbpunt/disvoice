@@ -1,10 +1,10 @@
-//! Vraie connexion des outils : un serveur du [`ServerManager`], qui garde
-//! la connexion, la reconnexion et l'état (connectés) à jour.
+//! Real connection of the tools: a [`ServerManager`] server, which keeps
+//! the connection, reconnection and state (connected users) up to date.
 //!
-//! Les réponses `config`, `config_plan` et `config_applied` arrivent comme
-//! événements, avant l'`ack` de leur requête : elles sont prises dans le
-//! flux du gestionnaire. Les autres événements lus pendant une requête
-//! sont gardés pour l'appelant ([`ManagerLink::into_seen`]).
+//! The `config`, `config_plan` and `config_applied` responses arrive as
+//! events, before the `ack` of their request: they are taken from the
+//! manager's stream. The other events read during a request
+//! are kept for the caller ([`ManagerLink::into_seen`]).
 
 use std::time::Duration;
 
@@ -21,15 +21,15 @@ use crate::servers::{
     ServerManager, StopReason,
 };
 
-/// Attente maximale de la connexion avant une requête.
+/// Maximum wait for the connection before a request.
 const CONNECT_WAIT: Duration = Duration::from_secs(15);
 
-/// Attente maximale d'une réponse déjà annoncée par son `ack`.
+/// Maximum wait for a response already announced by its `ack`.
 const RESPONSE_WAIT: Duration = Duration::from_secs(5);
 
-/// Les outils sur un serveur ajouté à un [`ServerManager`]. Le gestionnaire
-/// est emprunté le temps d'un ou plusieurs appels d'outils : entre deux,
-/// l'appelant continue de lire ses événements.
+/// The tools on a server added to a [`ServerManager`]. The manager
+/// is borrowed for the duration of one or more tool calls: in between,
+/// the caller keeps reading its events.
 pub struct ManagerLink<'a> {
     manager: &'a mut ServerManager,
     server: ServerId,
@@ -38,7 +38,7 @@ pub struct ManagerLink<'a> {
 }
 
 impl<'a> ManagerLink<'a> {
-    /// Outils sur `server`, connecté avec l'identité de clé `public_key`.
+    /// Tools on `server`, connected with the identity of key `public_key`.
     pub fn new(manager: &'a mut ServerManager, server: ServerId, public_key: PublicKey) -> Self {
         Self {
             manager,
@@ -48,13 +48,13 @@ impl<'a> ManagerLink<'a> {
         }
     }
 
-    /// Événements lus pendant les requêtes, déjà appliqués à l'état du
-    /// gestionnaire, dans l'ordre d'arrivée.
+    /// Events read during the requests, already applied to the
+    /// manager's state, in order of arrival.
     pub fn into_seen(self) -> Vec<ServerEvent> {
         self.seen
     }
 
-    /// Attend que la connexion soit établie, au plus [`CONNECT_WAIT`].
+    /// Waits for the connection to be established, at most [`CONNECT_WAIT`].
     async fn ready(&mut self) -> Result<(), LinkError> {
         let deadline = Instant::now() + CONNECT_WAIT;
         loop {
@@ -72,8 +72,8 @@ impl<'a> ManagerLink<'a> {
         }
     }
 
-    /// Envoie une requête et attend son `ack`, en continuant de lire les
-    /// événements.
+    /// Sends a request and waits for its `ack`, while continuing to read
+    /// events.
     async fn request(&mut self, message: ClientMessage) -> Result<(), LinkError> {
         self.ready().await?;
         let pending = self
@@ -97,7 +97,7 @@ impl<'a> ManagerLink<'a> {
         }
     }
 
-    /// Requête de configuration : `ack`, puis sa réponse, arrivée avant.
+    /// Configuration request: `ack`, then its response, which arrived earlier.
     async fn config_request<T>(
         &mut self,
         message: ClientMessage,
@@ -117,8 +117,8 @@ impl<'a> ManagerLink<'a> {
         }
     }
 
-    /// Retire des événements lus le premier message de ce serveur que
-    /// `extract` reconnaît.
+    /// Removes from the events read the first message of this server that
+    /// `extract` recognises.
     fn take_seen<T>(&mut self, extract: fn(&ServerMessage) -> Option<T>) -> Option<T> {
         let server = self.server;
         let (index, found) =
@@ -138,7 +138,7 @@ impl<'a> ManagerLink<'a> {
         Some(found)
     }
 
-    /// État de la connexion ; un serveur retiré compte comme arrêté.
+    /// Connection state; a removed server counts as stopped.
     fn status(&self) -> ConnectionStatus {
         self.manager
             .status(self.server)
@@ -247,10 +247,10 @@ impl PresenceLink for ManagerLink<'_> {
             .manager
             .state(self.server)
             .ok_or(LinkError::Unavailable(ConnectionStatus::Connecting))?;
-        // Aucune requête ne liste les connectés : ils sont dans l'état tenu
-        // par les événements. Le rôle, lui, vient du serveur (accueil,
-        // `role_changed`) : un non-admin est refusé comme pour les autres
-        // outils (F85).
+        // No request lists the connected users: they are in the state kept
+        // up to date by the events. The role, for its part, comes from the server (welcome,
+        // `role_changed`): a non-admin is refused as for the other
+        // tools (F85).
         match state.role() {
             Role::Admin => {}
             Role::Member => return Err(LinkError::Rejected(ErrorCode::Forbidden)),

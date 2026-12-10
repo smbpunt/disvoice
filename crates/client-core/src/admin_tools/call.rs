@@ -1,5 +1,5 @@
-//! Appel d'outil reçu du LLM : nom et arguments JSON, validés en types du
-//! protocole avant tout envoi au serveur.
+//! Tool call received from the LLM: name and JSON arguments, validated into
+//! protocol types before anything is sent to the server.
 
 use disvoice_protocol::{
     BanDuration, BanSeconds, ConfigRevision, ConfigText, DeletionPolicy, Id, MAX_CONFIG_BYTES,
@@ -13,67 +13,67 @@ use super::spec::{
     UserArguments,
 };
 
-/// Appel d'outil validé.
+/// Validated tool call.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ToolCall {
-    /// Lire la configuration courante.
+    /// Read the current configuration.
     ReadConfig,
-    /// Dire ce que `toml` changerait.
+    /// Say what `toml` would change.
     PlanConfig {
         /// Configuration voulue.
         toml: ConfigText,
-        /// Révision lue.
+        /// Revision read.
         base_revision: ConfigRevision,
     },
     /// Appliquer `toml`.
     ApplyConfig {
         /// Configuration voulue.
         toml: ConfigText,
-        /// Révision lue.
+        /// Revision read.
         base_revision: ConfigRevision,
-        /// Suppressions acceptées ou refusées.
+        /// Deletions accepted or refused.
         deletions: DeletionPolicy,
     },
-    /// Lister les connectés.
+    /// List connected users.
     ListUsers,
     /// Expulser un utilisateur.
     Kick {
-        /// Utilisateur expulsé.
+        /// User kicked.
         user_id: UserId,
     },
     /// Bannir un utilisateur.
     Ban {
         /// Utilisateur banni.
         user_id: UserId,
-        /// Définitif ou temporaire.
+        /// Permanent or temporary.
         duration: BanDuration,
     },
-    /// Débannir une identité.
+    /// Unban an identity.
     Unban {
-        /// Clé publique de l'identité.
+        /// Public key of the identity.
         public_key: PublicKey,
     },
 }
 
-/// Appel d'outil refusé avant tout envoi au serveur.
+/// Tool call refused before anything is sent to the server.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ToolError {
-    /// Aucun outil de ce nom.
+    /// No tool of that name.
     #[error("outil inconnu : {0}")]
     UnknownTool(String),
-    /// Arguments absents, en trop ou hors bornes.
+    /// Missing, extra or out-of-range arguments.
     #[error("arguments de {tool} invalides : {reason}", tool = .tool.as_str())]
     InvalidArguments {
-        /// Outil appelé.
+        /// Tool called.
         tool: ToolName,
-        /// Ce qui ne va pas, en clair.
+        /// What is wrong, in plain words.
         reason: String,
     },
 }
 
 impl ToolCall {
-    /// Valide un appel : `arguments` est l'objet JSON envoyé par le LLM
-    /// (`null` vaut un objet vide).
+    /// Validates a call: `arguments` is the JSON object sent by the LLM
+    /// (`null` counts as an empty object).
     pub fn parse(name: &str, arguments: Value) -> Result<Self, ToolError> {
         let tool = ToolName::from_name(name).ok_or_else(|| ToolError::UnknownTool(name.into()))?;
         let arguments = match arguments {
@@ -83,7 +83,7 @@ impl ToolCall {
         build(tool, arguments).map_err(|reason| ToolError::InvalidArguments { tool, reason })
     }
 
-    /// Outil appelé.
+    /// Tool called.
     pub fn tool(&self) -> ToolName {
         match self {
             ToolCall::ReadConfig => ToolName::ReadConfig,
@@ -97,7 +97,7 @@ impl ToolCall {
     }
 }
 
-/// Lit les arguments de `tool` ; l'erreur dit ce qui ne va pas.
+/// Reads the arguments of `tool`; the error says what is wrong.
 fn build(tool: ToolName, arguments: Value) -> Result<ToolCall, String> {
     match tool {
         ToolName::ReadConfig => decode::<NoArguments>(arguments).map(|_| ToolCall::ReadConfig),
@@ -197,7 +197,7 @@ mod tests {
         let ToolCall::ApplyConfig { deletions, .. } = call else {
             panic!("appel inattendu : {call:?}");
         };
-        assert_eq!(deletions, DeletionPolicy::Refuse, "refus par défaut");
+        assert_eq!(deletions, DeletionPolicy::Refuse, "refused by default");
         let call = ToolCall::parse("ban", json!({ "user_id": 4, "duration_seconds": 60 }));
         assert_eq!(call.unwrap().tool(), ToolName::Ban);
     }

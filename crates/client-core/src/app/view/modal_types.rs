@@ -1,38 +1,38 @@
-//! Fenêtres bloquantes affichées, déjà calculées : ajout d'un serveur,
-//! alertes d'empreinte, mot de passe redemandé, retrait à confirmer.
+//! Blocking windows displayed, already computed: adding a server,
+//! fingerprint alerts, password asked again, removal to confirm.
 
 use super::FieldView;
 use super::panel_types::{AdminView, SettingsView, TokenView, UserCardView};
 
-/// Fenêtre bloquante.
+/// Blocking window.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ModalView {
-    /// Formulaire d'ajout d'un serveur (F01). Boxed: its four fields make
+    /// Form to add a server (F01). Boxed: its four fields make
     /// it far larger than the other variants.
     AddServer(Box<AddServerView>),
-    /// Alerte : le certificat du serveur a changé.
+    /// Alert: the server's certificate changed.
     Fingerprint(FingerprintView),
-    /// Alerte : le lien d'invitation d'un serveur de la liste porte une
-    /// autre empreinte que celle connue, qui est gardée (F107).
+    /// Alert: the invitation link of a server of the list carries a
+    /// different fingerprint from the known one, which is kept (F107).
     InviteMismatch(FingerprintView),
-    /// Mot de passe du serveur redemandé.
+    /// Server password asked again.
     Password(PasswordView),
-    /// Retrait d'un serveur à confirmer (F70).
+    /// Removal of a server to confirm (F70).
     RemoveServer(RemoveServerView),
-    /// Page de réglages à onglets, en plein écran (F61).
+    /// Tabbed settings page, fullscreen (F61).
     Settings(Box<SettingsView>),
-    /// Menu d'administration (F13, F26, F40, F41).
+    /// Administration menu (F13, F26, F40, F41).
     Admin(Box<AdminView>),
-    /// Jeton admin du premier démarrage (F42).
+    /// First-start admin token (F42).
     AdminToken(TokenView),
-    /// Fiche d'un utilisateur : volume local (F24).
+    /// User card: local volume (F24).
     User(UserCardView),
 }
 
-/// Formulaire d'ajout.
+/// Add form.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AddServerView {
-    /// Hôte.
+    /// Host.
     pub host: FieldView,
     /// Port.
     pub port: FieldView,
@@ -40,49 +40,49 @@ pub struct AddServerView {
     pub nickname: FieldView,
     /// Mot de passe facultatif.
     pub password: FieldView,
-    /// Erreur sous l'hôte.
+    /// Error under the host.
     pub host_error: Option<String>,
-    /// Erreur sous le port.
+    /// Error under the port.
     pub port_error: Option<String>,
-    /// Erreur sous le pseudo.
+    /// Error under the nickname.
     pub nickname_error: Option<String>,
-    /// Erreur sous le mot de passe.
+    /// Error under the password.
     pub password_error: Option<String>,
-    /// Refus du serveur ou échec de connexion.
+    /// Server refusal or connection failure.
     pub error: Option<String>,
-    /// Connexion en cours : saisie verrouillée.
+    /// Connection in progress: input locked.
     pub busy: bool,
-    /// Lien d'invitation qui a rempli l'adresse (F105, F107).
+    /// Invitation link that filled in the address (F105, F107).
     pub invite: Option<InviteView>,
 }
 
-/// Lien d'invitation à confirmer : serveur et empreinte épinglée à l'ajout.
+/// Invitation link to confirm: server and fingerprint pinned on adding.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InviteView {
-    /// Adresse du serveur, raccourcie par le début si elle est longue :
-    /// la fin du nom (le domaine réel) reste visible.
+    /// Server address, shortened from the start if long:
+    /// the end of the name (the real domain) stays visible.
     pub server: String,
-    /// Empreinte du certificat.
+    /// Certificate fingerprint.
     pub fingerprint: String,
 }
 
-/// Alerte d'empreinte, à la SSH.
+/// Fingerprint alert, SSH style.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FingerprintView {
-    /// Adresse du serveur, raccourcie par le début si elle est longue.
+    /// Server address, shortened from the start if long.
     pub address: String,
-    /// Empreinte mémorisée à la première connexion.
+    /// Fingerprint memorized at the first connection.
     pub expected: String,
-    /// Empreinte présentée maintenant.
+    /// Fingerprint presented now.
     pub presented: String,
 }
 
-/// Mot de passe redemandé.
+/// Password asked again.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PasswordView {
-    /// Adresse du serveur.
+    /// Server address.
     pub address: String,
-    /// Pourquoi il est demandé : aucun mot de passe saisi (F66), ou faux.
+    /// Why it is asked: no password typed (F66), or wrong.
     pub reason: String,
     /// Mot de passe.
     pub password: FieldView,
@@ -90,9 +90,9 @@ pub struct PasswordView {
     pub error: Option<String>,
 }
 
-/// Retrait d'un serveur à confirmer (F70).
+/// Removal of a server to confirm (F70).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RemoveServerView {
-    /// Question posée.
+    /// Question asked.
     pub question: String,
 }

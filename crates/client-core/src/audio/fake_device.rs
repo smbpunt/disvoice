@@ -1,6 +1,6 @@
-//! Périphériques de test : aucun matériel. Chaque ouverture remet au test
-//! l'extrémité temps réel du flux (où il écrit le « micro » et lit le
-//! « haut-parleur »), comme le ferait le rappel d'un vrai périphérique.
+//! Test devices: no hardware. Each opening hands the test
+//! the real-time end of the stream (where it writes the "microphone" and reads the
+//! "speaker"), as the callback of a real device would.
 
 use std::sync::mpsc;
 
@@ -11,18 +11,18 @@ use super::device::{
 };
 use super::settings::DeviceChoice;
 
-/// Flux ouvert par le moteur, remis au test.
+/// Stream opened by the engine, handed to the test.
 pub(crate) enum FakeStream {
-    /// Micro : le test y écrit.
+    /// Microphone: the test writes into it.
     Input { device: String, sink: CaptureSink },
-    /// Haut-parleur : le test y lit.
+    /// Speaker: the test reads from it.
     Output {
         device: String,
         source: PlaybackSource,
     },
 }
 
-/// Périphériques simulés, tous au même format.
+/// Simulated devices, all in the same format.
 #[derive(Clone)]
 pub(crate) struct FakeDevices {
     names: Vec<String>,
@@ -32,8 +32,8 @@ pub(crate) struct FakeDevices {
 }
 
 impl FakeDevices {
-    /// Périphériques `names` (le premier est celui par défaut) ; les flux
-    /// ouverts arrivent sur le récepteur rendu.
+    /// Devices `names` (the first is the default one); the opened
+    /// streams arrive on the returned receiver.
     pub(crate) fn new(
         names: &[&str],
         sample_rate: u32,
@@ -73,7 +73,7 @@ impl FakeDevices {
     fn deliver(&self, stream: FakeStream) -> Result<(), AudioError> {
         self.opened
             .send(stream)
-            .map_err(|_| AudioError::Device("test terminé".into()))
+            .map_err(|_| AudioError::Device("test finished".into()))
     }
 }
 

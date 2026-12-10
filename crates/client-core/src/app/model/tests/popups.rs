@@ -1,6 +1,6 @@
-//! Popups : clic extérieur sur une popup intacte ou modifiée, alerte
-//! d'empreinte (F68, F69), Échap inchangé ; Tab, Maj+Tab et Entrée dans
-//! les formulaires (F71, F72).
+//! Popups: outside click on an untouched or modified popup, fingerprint
+//! alert (F68, F69), Esc unchanged; Tab, Shift+Tab and Enter in
+//! the forms (F71, F72).
 
 use disvoice_protocol::{ClientMessage, ErrorCode, Role};
 
@@ -25,14 +25,14 @@ fn admin_harness() -> Harness {
     harness
 }
 
-/// Champ actif et numéro de son déplacement.
+/// Active field and number of its move.
 fn focus(harness: &Harness) -> (Option<Field>, u64) {
     let view = harness.view();
     (view.focus, view.focus_revision)
 }
 
-/// F68 : le formulaire d'ajout intact se ferme au clic extérieur ; une
-/// fois modifié, le clic ne fait rien, mais Échap le ferme toujours.
+/// F68: the untouched add form closes on an outside click; once
+/// modified, the click does nothing, but Esc still closes it.
 #[test]
 fn outside_click_closes_an_untouched_form_only() {
     let mut harness = Harness::new();
@@ -50,8 +50,8 @@ fn outside_click_closes_an_untouched_form_only() {
     assert_eq!(harness.view().modal, None);
 }
 
-/// F68 : même règle pour le mot de passe redemandé, le jeton admin, la
-/// fiche d'un utilisateur ; la page de réglages n'a pas d'extérieur.
+/// F68: same rule for the password asked again, the admin token, the
+/// user's card; the settings page has no outside.
 #[test]
 fn outside_click_on_other_popups() {
     let mut harness = Harness::new();
@@ -90,8 +90,8 @@ fn outside_click_on_other_popups() {
     assert!(matches!(harness.view().modal, Some(ModalView::Settings(_))));
 }
 
-/// F69 : l'alerte d'empreinte ne se ferme jamais au clic extérieur, ni
-/// par Échap.
+/// F69: the fingerprint alert never closes on an outside click, nor
+/// by Esc.
 #[test]
 fn outside_click_never_closes_the_fingerprint_alert() {
     let mut harness = Harness::new();
@@ -112,8 +112,8 @@ fn outside_click_never_closes_the_fingerprint_alert() {
     }
 }
 
-/// F68, F70 : la confirmation du retrait, intacte, se ferme au clic
-/// extérieur sans rien retirer.
+/// F68, F70: the removal confirmation, untouched, closes on an
+/// outside click without removing anything.
 #[test]
 fn outside_click_cancels_a_removal() {
     let mut harness = Harness::new();
@@ -124,8 +124,8 @@ fn outside_click_cancels_a_removal() {
     assert_eq!(harness.view().servers.len(), 1);
 }
 
-/// F68 : le menu d'administration intact se ferme ; un renommage en cours
-/// le garde ouvert, et Échap annule d'abord le renommage, comme avant.
+/// F68: the untouched administration menu closes; a rename in progress
+/// keeps it open, and Esc cancels the rename first, as before.
 #[test]
 fn outside_click_keeps_an_administration_in_progress() {
     let mut harness = admin_harness();
@@ -137,20 +137,20 @@ fn outside_click_keeps_an_administration_in_progress() {
     harness.intent(Intent::Admin(AdminIntent::StartRename(target)));
     harness.intent(Intent::DismissOutside);
     let Some(ModalView::Admin(admin)) = harness.view().modal else {
-        panic!("menu d'administration attendu");
+        panic!("administration menu expected");
     };
     assert!(admin.rename.is_some());
     harness.intent(Intent::Cancel);
     let Some(ModalView::Admin(admin)) = harness.view().modal else {
-        panic!("menu d'administration attendu");
+        panic!("administration menu expected");
     };
     assert_eq!(admin.rename, None);
     harness.intent(Intent::DismissOutside);
     assert_eq!(harness.view().modal, None);
 }
 
-/// F71 : Tab et Maj+Tab parcourent le formulaire d'ajout et bouclent ; le
-/// champ d'où part Tab est celui que l'interface signale.
+/// F71: Tab and Shift+Tab walk through the add form and wrap around; the
+/// field Tab starts from is the one the interface reports.
 #[test]
 fn tab_moves_through_the_add_server_form() {
     let mut harness = Harness::new();
@@ -159,8 +159,8 @@ fn tab_moves_through_the_add_server_form() {
     harness.intent(Intent::FocusNext(Field::Host));
     let (field, first) = focus(&harness);
     assert_eq!(field, Some(Field::Port));
-    // L'utilisateur a cliqué dans « Hôte » : Tab repart de là, et le
-    // numéro change même si le champ est le même.
+    // The user clicked in "Hôte": Tab restarts from there, and the
+    // number changes even if the field is the same.
     harness.intent(Intent::FocusNext(Field::Host));
     let (field, second) = focus(&harness);
     assert_eq!(field, Some(Field::Port));
@@ -169,16 +169,16 @@ fn tab_moves_through_the_add_server_form() {
     assert_eq!(focus(&harness).0, Some(Field::Password));
     harness.intent(Intent::FocusNext(Field::Password));
     assert_eq!(focus(&harness).0, Some(Field::Host));
-    // Rouvert, le formulaire repart du premier champ.
+    // Reopened, the form restarts from the first field.
     harness.intent(Intent::Cancel);
     harness.intent(Intent::OpenAddServer);
     assert_eq!(focus(&harness), (Some(Field::Host), 0));
-    // Un champ d'un autre formulaire n'est pas accepté.
+    // A field of another form is not accepted.
     harness.intent(Intent::FocusNext(Field::ServerName));
     assert_eq!(focus(&harness), (Some(Field::Host), 0));
 }
 
-/// F71 : Tab dans l'administration suit l'onglet affiché.
+/// F71: Tab in administration follows the displayed tab.
 #[test]
 fn tab_moves_through_administration_tabs() {
     let mut harness = admin_harness();
@@ -195,7 +195,7 @@ fn tab_moves_through_administration_tabs() {
     assert_eq!(focus(&harness).0, Some(Field::ServerPassword));
 }
 
-/// F72 : Entrée valide chaque formulaire, sauf l'onglet « Identité ».
+/// F72: Enter validates each form, except the "Identité" tab.
 #[test]
 fn enter_submits_each_form() {
     let mut harness = Harness::new();

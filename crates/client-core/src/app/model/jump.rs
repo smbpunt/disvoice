@@ -1,7 +1,7 @@
-//! Saut à un message, retour aux derniers messages et pages plus récentes
-//! (F214, F32) : ce que le fil du chat affiché demande au serveur. La
-//! fenêtre de messages est celle de l'état du serveur ; le fil
-//! ([`Thread`](super::super::thread::Thread)) dit où l'on en est.
+//! Jump to a message, return to the latest messages and newer pages
+//! (F214, F32): what the thread of the displayed chat asks of the server. The
+//! message window is that of the server state; the thread
+//! ([`Thread`](super::super::thread::Thread)) says where one stands.
 
 use disvoice_protocol::{ChannelId, ErrorCode, HistoryAnchor, MessageId};
 
@@ -13,9 +13,9 @@ use crate::servers::{RequestError, ServerId};
 use crate::state::WindowPlace;
 
 impl AppModel {
-    /// Saute à un message d'un canal du serveur affiché (F214) : déjà
-    /// chargé, le fil défile jusqu'à lui ; sinon la page qui l'entoure est
-    /// demandée, et le fil reste où il est jusqu'à son arrivée.
+    /// Jumps to a message of a channel of the displayed server (F214): already
+    /// loaded, the thread scrolls to it; otherwise the page around it is
+    /// requested, and the thread stays where it is until it arrives.
     pub(super) fn jump_to_message(
         &mut self,
         channel: ChannelId,
@@ -31,8 +31,8 @@ impl AppModel {
         else {
             return Vec::new();
         };
-        // Un saut en attente se remplace par une autre demande : sa page,
-        // en retard, ne doit pas remplacer la fenêtre sous le nouveau saut.
+        // A pending jump is replaced by another request: its page,
+        // late, must not replace the window under the new jump.
         let loaded = state.is_loaded(channel, message) && self.thread.awaiting().is_none();
         let Some(slot) = self.slot_mut(server) else {
             return Vec::new();
@@ -44,12 +44,12 @@ impl AppModel {
             slot.show(channel, Pane::Chat);
         }
         if !loaded {
-            // La page autour du message tient lieu de première page ; une
-            // page plus ancienne ou plus récente en vol sera ignorée.
+            // The page around the message stands in for the first page; an
+            // older or newer page in flight will be ignored.
             slot.fetched.insert(channel);
             slot.loading.remove(&channel);
-            // La fenêtre sera remplacée : les lignes d'épinglage (F219)
-            // ne vont pas avec elle.
+            // The window will be replaced: the pin lines (F219)
+            // do not go with it.
             self.side.pins.thread_changed();
         }
         let mut commands = self.settle_thread(states);
@@ -65,7 +65,7 @@ impl AppModel {
         commands
     }
 
-    /// « Revenir aux derniers messages » (F214).
+    /// "Back to the latest messages" (F214).
     pub(super) fn back_to_latest(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         match self.current() {
             Some((server, channel)) => self.return_to_latest(server, channel, states),
@@ -73,10 +73,10 @@ impl AppModel {
         }
     }
 
-    /// Le fil revient en bas, sans mise en évidence : bouton ou message
-    /// envoyé (F214). Une fenêtre détachée, ou qui attend la page d'un
-    /// saut, redemande les derniers messages ; sinon ce qui est affiché
-    /// est lu.
+    /// The thread goes back to the bottom, without highlight: button or sent
+    /// message (F214). A detached window, or one waiting for the page of a
+    /// jump, requests the latest messages again; otherwise what is displayed
+    /// is read.
     pub(super) fn return_to_latest(
         &mut self,
         server: ServerId,
@@ -94,7 +94,7 @@ impl AppModel {
         self.mark_current_read(server, channel, states)
     }
 
-    /// Page suivante d'une fenêtre détachée (F32, F214).
+    /// Next page of a detached window (F32, F214).
     pub(super) fn load_newer(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let Some((server, channel)) = self.current() else {
             return Vec::new();
@@ -118,10 +118,10 @@ impl AppModel {
         }
     }
 
-    /// Une page d'historique est arrivée : le chargement se termine, sauf
-    /// si la fenêtre attend encore la page demandée (celle-ci, en retard,
-    /// a été ignorée) ; le fil se place sur le message attendu, ou sur le
-    /// début d'une page plus récente ; les messages vus sont lus (F35).
+    /// A history page arrived: loading ends, unless
+    /// the window is still waiting for the requested page (this one, late,
+    /// was ignored); the thread settles on the awaited message, or on the
+    /// start of a newer page; the seen messages are read (F35).
     pub(super) fn history_arrived(
         &mut self,
         server: ServerId,
@@ -150,9 +150,9 @@ impl AppModel {
         self.mark_current_read(server, channel, states)
     }
 
-    /// Requête refusée, hors partage d'écran : un saut (F214) ici, les
-    /// épinglés dans `pins_refused`, une réponse dans `reply_failed`, le
-    /// reste dans [`Self::request_failed`].
+    /// Request refused, outside screen share: a jump (F214) here, the
+    /// pinned in `pins_refused`, a reply in `reply_failed`, the
+    /// rest in [`Self::request_failed`].
     pub(super) fn request_refused(
         &mut self,
         server: ServerId,
@@ -162,8 +162,8 @@ impl AppModel {
     ) -> Vec<Command> {
         if let Purpose::Jump(channel, message) = purpose {
             let mut commands = self.jump_refused(server, (channel, message), error, states);
-            // Un épinglé disparu ne reste pas dans la liste ouverte, un
-            // résultat de recherche devenu illisible non plus (F224).
+            // A vanished pinned message does not stay in the open list, nor does a
+            // search result that became unreadable (F224).
             if unreadable(error) {
                 commands.extend(self.pins_outdated(server, channel));
                 self.search_result_gone(server, message);
@@ -184,9 +184,9 @@ impl AppModel {
         Vec::new()
     }
 
-    /// Saut refusé : le fil reste où il est, un message court le dit
-    /// (F214). Un canal ouvert par ce saut, sans historique, reçoit ses
-    /// derniers messages.
+    /// Jump refused: the thread stays where it is, a short message says so
+    /// (F214). A channel opened by this jump, without history, receives its
+    /// latest messages.
     fn jump_refused(
         &mut self,
         server: ServerId,
@@ -220,7 +220,7 @@ impl AppModel {
         }
     }
 
-    /// Les derniers messages d'un canal, à la place de sa fenêtre.
+    /// The latest messages of a channel, in place of its window.
     pub(super) fn refetch_latest(
         &mut self,
         server: ServerId,
@@ -237,8 +237,8 @@ impl AppModel {
     }
 }
 
-/// Refus d'un saut dont le message n'est plus lisible : supprimé, ou
-/// canal devenu réservé (F224).
+/// Refusal of a jump whose message is no longer readable: deleted, or
+/// channel made reserved (F224).
 fn unreadable(error: &RequestError) -> bool {
     matches!(
         error,
@@ -246,7 +246,7 @@ fn unreadable(error: &RequestError) -> bool {
     )
 }
 
-/// Demande d'une page d'historique placée par `anchor`.
+/// Request of a history page placed by `anchor`.
 pub(super) fn fetch(server: ServerId, channel: ChannelId, anchor: HistoryAnchor) -> Command {
     Command::FetchHistory {
         server,

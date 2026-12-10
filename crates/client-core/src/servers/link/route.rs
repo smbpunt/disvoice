@@ -1,18 +1,18 @@
-//! Tri des messages du serveur pour une connexion établie : fin de
-//! session, réponse à une requête, signalisation WebRTC ou événement.
+//! Sorting of server messages for an established connection: end of
+//! session, response to a request, WebRTC signalling or event.
 
 use disvoice_protocol::{DisconnectReason, ErrorCode, MediaSession, RequestId, ServerMessage};
 
-/// Ce qu'un message du serveur demande à la connexion.
+/// What a server message asks of the connection.
 pub(super) enum Route {
-    /// Fin de session annoncée par le serveur.
+    /// End of session announced by the server.
     Disconnected(DisconnectReason),
-    /// Réponse à une requête (si elle est à nous).
+    /// Response to a request (if it is ours).
     Answer(RequestId, Result<(), ErrorCode>),
-    /// Signalisation WebRTC, pour la session vocale.
+    /// WebRTC signalling, for the voice session.
     Signal,
-    /// Événement du serveur, pour l'état et le gestionnaire (dont la
-    /// signalisation de la session `screen`, tenue par l'application).
+    /// Server event, for the state and the manager (including the
+    /// `screen` session signalling, held by the application).
     Event,
 }
 
@@ -52,12 +52,12 @@ pub(super) fn route(message: &ServerMessage) -> Route {
         | ServerMessage::MessageEdited { .. }
         | ServerMessage::MessageDeleted { .. }
         | ServerMessage::History { .. }
-        // Diffusions du protocole 5, comme `message_edited`.
+        // Protocol 5 broadcasts, like `message_edited`.
         | ServerMessage::ReactionChanged { .. }
         | ServerMessage::ReactionCleared { .. }
         | ServerMessage::MessagePinned { .. }
         | ServerMessage::MessageUnpinned { .. }
-        // Réponses envoyées avant l'`ack`, comme `history` et `config`.
+        // Responses sent before the `ack`, like `history` and `config`.
         | ServerMessage::Reactors { .. }
         | ServerMessage::Pins { .. }
         | ServerMessage::SearchResults { .. }
@@ -78,8 +78,8 @@ mod tests {
 
     use super::*;
 
-    /// La signalisation de la session `screen` passe à l'application ;
-    /// celle du vocal reste à la connexion.
+    /// The `screen` session signalling goes to the application;
+    /// the voice one stays with the connection.
     #[test]
     fn screen_signalling_goes_to_the_application() {
         let answer = |session| ServerMessage::SdpAnswer {

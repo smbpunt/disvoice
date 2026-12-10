@@ -1,17 +1,17 @@
-//! Mots de passe des serveurs gardés par le client (F130 à F133).
+//! Server passwords kept by the client (F130 to F133).
 //!
-//! Un mot de passe accepté par le serveur est gardé dans `passwords.json`,
-//! lisible par le seul propriétaire comme la clé d'identité, à côté de
-//! `servers.json` qui n'en contient aucun. Le gestionnaire de serveurs le
-//! joint à chaque connexion ; il l'efface quand le serveur le refuse, quand
-//! le serveur devient public et quand le serveur est retiré.
+//! A password accepted by the server is kept in `passwords.json`,
+//! readable by the owner only like the identity key, next to
+//! `servers.json` which contains none. The server manager attaches it
+//! to each connection; it erases it when the server refuses it, when
+//! the server becomes public and when the server is removed.
 //!
-//! Les règles (quoi garder, quoi effacer) sont dans [`SavedPasswords::apply`],
-//! sans disque ; la lecture et l'écriture du fichier sont des appels
-//! bloquants, à faire hors des tâches Tokio.
+//! The rules (what to keep, what to erase) are in [`SavedPasswords::apply`],
+//! with no disk; reading and writing the file are blocking
+//! calls, to be made outside Tokio tasks.
 
-// Seule l'application graphique (feature `share`) garde les mots de passe :
-// sans elle, ce module ne sert pas.
+// Only the graphical application (`share` feature) keeps the passwords:
+// without it, this module is unused.
 #![cfg_attr(not(feature = "share"), allow(dead_code))]
 
 use std::fmt;
@@ -23,46 +23,46 @@ use serde::{Deserialize, Serialize};
 use crate::address::ServerAddress;
 use crate::files::{Visibility, write_atomic};
 
-/// Nom du fichier des mots de passe dans le dossier du client.
+/// Name of the passwords file in the client folder.
 pub(crate) const PASSWORD_FILE: &str = "passwords.json";
 
-/// Version du format du fichier.
+/// Version of the file format.
 const FORMAT_VERSION: u32 = 1;
 
-/// Erreur de lecture ou d'écriture des mots de passe. Ne contient jamais
-/// de mot de passe : un contenu illisible n'est décrit que par sa position.
+/// Error reading or writing the passwords. Never contains
+/// a password: unreadable content is described only by its position.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum PasswordsError {
-    /// Lecture ou écriture du fichier.
-    #[error("mots de passe gardés : {0}")]
+    /// Reading or writing the file.
+    #[error("saved passwords: {0}")]
     Io(#[from] std::io::Error),
-    /// Contenu illisible.
-    #[error("mots de passe gardés illisibles : {0}")]
+    /// Unreadable content.
+    #[error("unreadable saved passwords: {0}")]
     Invalid(String),
 }
 
-/// Ce qui arrive au mot de passe d'un serveur.
+/// What happens to a server's password.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PasswordEvent<'a> {
-    /// Connexion acceptée (`welcome`) : l'instantané dit l'accès du serveur,
-    /// `sent` est le mot de passe envoyé.
+    /// Connection accepted (`welcome`): the snapshot gives the server's access,
+    /// `sent` is the password sent.
     Welcomed {
         access: ServerAccess,
         sent: Option<&'a ServerPassword>,
     },
-    /// Le serveur a refusé la connexion faute du bon mot de passe
+    /// The server refused the connection for lack of the right password
     /// (`wrong_password`, `password_required`).
     Refused,
-    /// Le serveur a changé d'accès (`server_access_changed`).
+    /// The server changed its access (`server_access_changed`).
     AccessChanged(ServerAccess),
-    /// `set_server_password` de ce client accepté : nouveau mot de passe,
-    /// ou `None` pour un serveur devenu public (F133).
+    /// This client's `set_server_password` accepted: new password,
+    /// or `None` for a server that became public (F133).
     Changed(Option<&'a ServerPassword>),
-    /// Le serveur est retiré de la liste.
+    /// The server is removed from the list.
     Removed,
 }
 
-/// Effet d'un événement sur le mot de passe gardé.
+/// Effect of an event on the kept password.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Effect<'a> {
     Keep(&'a ServerPassword),
@@ -70,8 +70,8 @@ enum Effect<'a> {
     Nothing,
 }
 
-/// Règle de F130 à F133 : un mot de passe accepté est gardé, un refusé ou
-/// devenu inutile est effacé.
+/// Rule of F130 to F133: an accepted password is kept, a refused or
+/// no-longer-useful one is erased.
 fn effect(event: PasswordEvent<'_>) -> Effect<'_> {
     match event {
         PasswordEvent::Welcomed {
@@ -87,8 +87,8 @@ fn effect(event: PasswordEvent<'_>) -> Effect<'_> {
             sent: Some(password),
         }
         | PasswordEvent::Changed(Some(password)) => Effect::Keep(password),
-        // Accepté sans mot de passe sur un serveur protégé : rien à garder.
-        // Protégé par un autre admin : l'ancien sera refusé, puis effacé.
+        // Accepted without a password on a protected server: nothing to keep.
+        // Protected by another admin: the old one will be refused, then erased.
         PasswordEvent::Welcomed {
             access: ServerAccess::PasswordProtected,
             sent: None,
@@ -97,9 +97,9 @@ fn effect(event: PasswordEvent<'_>) -> Effect<'_> {
     }
 }
 
-/// Nouveau mot de passe à envoyer aux prochaines connexions, si
-/// l'événement le change : rien après un refus ou quand le serveur est
-/// public (F131, F132), celui changé par ce client (F133).
+/// New password to send on the next connections, if
+/// the event changes it: nothing after a refusal or when the server is
+/// public (F131, F132), the one changed by this client (F133).
 pub(crate) fn next_sent(event: PasswordEvent<'_>) -> Option<Option<ServerPassword>> {
     match event {
         PasswordEvent::Refused
@@ -118,8 +118,8 @@ pub(crate) fn next_sent(event: PasswordEvent<'_>) -> Option<Option<ServerPasswor
     }
 }
 
-/// Mots de passe gardés, par adresse de serveur, et le dossier de leur
-/// fichier. Son `Debug` ne montre que les adresses.
+/// Kept passwords, by server address, and the folder of their
+/// file. Its `Debug` shows only the addresses.
 #[derive(Clone)]
 pub(crate) struct SavedPasswords {
     dir: PathBuf,
@@ -139,7 +139,7 @@ struct EntryFile {
 }
 
 impl SavedPasswords {
-    /// Aucun mot de passe gardé, fichier dans `dir`.
+    /// No password kept, file in `dir`.
     pub(crate) fn empty(dir: &Path) -> Self {
         Self {
             dir: dir.to_path_buf(),
@@ -147,7 +147,7 @@ impl SavedPasswords {
         }
     }
 
-    /// Mot de passe gardé pour ce serveur.
+    /// Password kept for this server.
     pub(crate) fn get(&self, address: &ServerAddress) -> Option<&ServerPassword> {
         self.entries
             .iter()
@@ -155,7 +155,7 @@ impl SavedPasswords {
             .map(|(_, password)| password)
     }
 
-    /// Applique un événement ; `true` si le fichier est à réécrire.
+    /// Applies an event; `true` if the file must be rewritten.
     pub(crate) fn apply(&mut self, address: &ServerAddress, event: PasswordEvent<'_>) -> bool {
         match effect(event) {
             Effect::Keep(password) => self.keep(address, password),
@@ -199,7 +199,7 @@ impl SavedPasswords {
         serde_json::to_string_pretty(&file).map_err(|error| invalid(&error))
     }
 
-    /// Relit le texte du fichier ; adresses et mots de passe sont revalidés.
+    /// Reads the file text back; addresses and passwords are re-validated.
     fn from_json(dir: &Path, text: &str) -> Result<Self, PasswordsError> {
         let file: PasswordsFile = serde_json::from_str(text).map_err(|error| invalid(&error))?;
         if file.version != FORMAT_VERSION {
@@ -219,8 +219,8 @@ impl SavedPasswords {
         Ok(saved)
     }
 
-    /// Charge les mots de passe du dossier du client ; aucun si le fichier
-    /// n'existe pas. Appel bloquant.
+    /// Loads the passwords from the client folder; none if the file
+    /// does not exist. Blocking call.
     pub(crate) fn load(dir: &Path) -> Result<Self, PasswordsError> {
         let path = dir.join(PASSWORD_FILE);
         if !path.exists() {
@@ -229,7 +229,7 @@ impl SavedPasswords {
         Self::from_json(dir, &std::fs::read_to_string(path)?)
     }
 
-    /// Écrit le fichier, lisible par le seul propriétaire. Appel bloquant.
+    /// Writes the file, readable by the owner only. Blocking call.
     pub(crate) fn save(&self) -> Result<(), PasswordsError> {
         let text = self.to_json()?;
         write_atomic(
@@ -241,8 +241,8 @@ impl SavedPasswords {
     }
 }
 
-/// Erreur JSON décrite par sa seule position : le message de `serde_json`
-/// pourrait citer le contenu.
+/// JSON error described only by its position: the `serde_json` message
+/// could quote the content.
 fn invalid(error: &serde_json::Error) -> PasswordsError {
     PasswordsError::Invalid(format!(
         "ligne {}, colonne {}",

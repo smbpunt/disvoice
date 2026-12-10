@@ -1,22 +1,22 @@
-//! Pistes de la session `screen` : celles que l'on veut et celles déjà
-//! négociées. Au plus une par genre et par sens (`docs/PROTOCOL.md`,
-//! « Contenu accepté ») ; une piste n'est jamais retirée : elle reste muette
-//! quand on ne partage ou ne regarde plus.
+//! Tracks of the `screen` session: those we want and those already
+//! negotiated. At most one per kind and direction (`docs/PROTOCOL.md`,
+//! "Accepted content"); a track is never removed: it stays silent
+//! when we no longer share or watch.
 
 use disvoice_protocol::ShareAudio;
 use str0m::media::{Direction, MediaKind, Mid};
 
-/// Pistes voulues dans la session.
+/// Tracks wanted in the session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct ScreenTracks {
-    /// Partage émis : vidéo, et son selon l'annonce.
+    /// Outgoing share: video, and sound depending on the announcement.
     send: Option<ShareAudio>,
-    /// Partage regardé : une piste vidéo et une piste audio en réception.
+    /// Watched share: a receiving video track and a receiving audio track.
     watch: bool,
 }
 
 impl ScreenTracks {
-    /// Pistes d'un partageur : vidéo, et son s'il est annoncé.
+    /// Tracks of a sharer: video, and sound if announced.
     pub(crate) fn sharing(audio: ShareAudio) -> Self {
         Self {
             send: Some(audio),
@@ -24,7 +24,7 @@ impl ScreenTracks {
         }
     }
 
-    /// Pistes d'un spectateur.
+    /// Tracks of a viewer.
     pub(crate) fn watching() -> Self {
         Self {
             send: None,
@@ -32,7 +32,7 @@ impl ScreenTracks {
         }
     }
 
-    /// Réunion de deux ensembles de pistes.
+    /// Union of two sets of tracks.
     pub(crate) fn union(self, other: Self) -> Self {
         let send = match (self.send, other.send) {
             (Some(ShareAudio::WithAudio), _) | (_, Some(ShareAudio::WithAudio)) => {
@@ -63,7 +63,7 @@ impl ScreenTracks {
     }
 }
 
-/// Pistes négociées (ou en cours de négociation).
+/// Negotiated tracks (or being negotiated).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Mids {
     pub(crate) video_out: Option<Mid>,
@@ -83,7 +83,7 @@ impl Mids {
         }
     }
 
-    /// Pistes voulues qui n'existent pas encore.
+    /// Wanted tracks that do not exist yet.
     fn missing(&self, wanted: ScreenTracks) -> Vec<(MediaKind, Direction)> {
         let mut known = self.clone();
         wanted
@@ -99,14 +99,14 @@ impl Mids {
             .collect()
     }
 
-    /// Note la piste ajoutée.
+    /// Records the added track.
     fn assign(&mut self, kind: MediaKind, direction: Direction, mid: Mid) {
         if let Some(slot) = self.slot(kind, direction) {
             *slot = Some(mid);
         }
     }
 
-    /// Pistes que ces lignes couvrent entièrement.
+    /// Tracks that these lines fully cover.
     fn covered(&self) -> ScreenTracks {
         let send = self.video_out.map(|_| {
             if self.audio_out.is_some() {
@@ -122,31 +122,31 @@ impl Mids {
     }
 }
 
-/// Offre partie, sans réponse encore.
+/// Offer sent, no answer yet.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct PendingOffer {
-    /// Pistes négociées si la réponse est acceptée.
+    /// Tracks negotiated if the answer is accepted.
     mids: Mids,
-    /// Pistes voulues depuis : elles partiront avec l'offre suivante.
+    /// Tracks wanted since: they will go with the next offer.
     queued: ScreenTracks,
 }
 
-/// Négociation des pistes de la session, logique pure : une seule offre à
-/// la fois ; une offre refusée par le serveur, ou dont la réponse est
-/// inacceptable, est oubliée sans bloquer la suivante.
+/// Negotiation of the session's tracks, pure logic: one offer at a
+/// time; an offer refused by the server, or whose answer is
+/// unacceptable, is forgotten without blocking the next one.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Negotiation {
-    /// Pistes voulues, offertes ou à offrir.
+    /// Tracks wanted, offered or to be offered.
     wanted: ScreenTracks,
-    /// Pistes négociées (réponse acceptée).
+    /// Negotiated tracks (answer accepted).
     negotiated: Mids,
     pending: Option<PendingOffer>,
 }
 
 impl Negotiation {
-    /// Ajoute aux pistes voulues ; rend celles à offrir maintenant. Rien
-    /// tant qu'une offre attend sa réponse : elles partiront avec la
-    /// suivante.
+    /// Adds to the wanted tracks; returns those to offer now. Nothing
+    /// while an offer awaits its answer: they will go with the
+    /// next one.
     pub(crate) fn want(&mut self, tracks: ScreenTracks) -> Vec<(MediaKind, Direction)> {
         if let Some(pending) = &mut self.pending {
             pending.queued = pending.queued.union(tracks);
@@ -156,7 +156,7 @@ impl Negotiation {
         self.negotiated.missing(self.wanted)
     }
 
-    /// L'offre qui ajoute ces pistes part.
+    /// The offer that adds these tracks goes out.
     pub(crate) fn offered(&mut self, added: &[(MediaKind, Direction, Mid)]) {
         let mut mids = self.negotiated.clone();
         for (kind, direction, mid) in added {
@@ -168,8 +168,8 @@ impl Negotiation {
         });
     }
 
-    /// Réponse acceptée : ses pistes sont négociées. Rend les pistes
-    /// voulues pendant l'attente, à redemander par [`Self::want`].
+    /// Answer accepted: its tracks are negotiated. Returns the tracks
+    /// wanted during the wait, to ask for again through [`Self::want`].
     pub(crate) fn answered(&mut self) -> ScreenTracks {
         let Some(pending) = self.pending.take() else {
             return ScreenTracks::default();
@@ -178,10 +178,10 @@ impl Negotiation {
         pending.queued
     }
 
-    /// Offre refusée par le serveur, ou réponse inacceptable : les pistes
-    /// qu'elle ajoutait ne sont plus voulues (une nouvelle demande les
-    /// refera offrir). Rend les pistes voulues pendant l'attente, à
-    /// redemander par [`Self::want`].
+    /// Offer refused by the server, or unacceptable answer: the tracks
+    /// it added are no longer wanted (a new request will
+    /// make them be offered again). Returns the tracks wanted during the wait, to
+    /// ask for again through [`Self::want`].
     pub(crate) fn refused(&mut self) -> ScreenTracks {
         let queued = self
             .pending
@@ -191,13 +191,13 @@ impl Negotiation {
         queued
     }
 
-    /// Pistes négociées : seules celles-ci portent du média.
+    /// Negotiated tracks: only these carry media.
     pub(crate) fn mids(&self) -> &Mids {
         &self.negotiated
     }
 
-    /// La vidéo émise peut-elle partir ? Seulement sur une session établie
-    /// et une piste négociée : avant, str0m perdrait l'image en silence.
+    /// Can the outgoing video go out? Only on an established session
+    /// and a negotiated track: before that, str0m would silently lose the frame.
     pub(crate) fn can_send_video(&self, connected: bool) -> bool {
         connected && self.negotiated.video_out.is_some()
     }
@@ -217,7 +217,7 @@ mod tests {
         );
         mids.assign(MediaKind::Video, Direction::SendOnly, Mid::from("0"));
         assert!(mids.missing(silent).is_empty());
-        // Le partageur se met à regarder : seules les pistes de réception.
+        // The sharer starts watching: only the receiving tracks.
         let both = silent.union(ScreenTracks::watching());
         assert_eq!(
             mids.missing(both),
@@ -226,7 +226,7 @@ mod tests {
                 (MediaKind::Audio, Direction::RecvOnly)
             ]
         );
-        // Le son l'emporte sur le silence dans la réunion.
+        // Sound wins over silence in the union.
         let loud = ScreenTracks::sharing(ShareAudio::WithAudio);
         assert_eq!(silent.union(loud), loud);
         assert_eq!(
@@ -239,7 +239,7 @@ mod tests {
         Mid::from(name)
     }
 
-    /// Offre les pistes rendues par `want`, numérotées à partir de `first`.
+    /// Offers the tracks returned by `want`, numbered from `first`.
     fn offer(negotiation: &mut Negotiation, tracks: ScreenTracks, first: u8) -> usize {
         let added: Vec<_> = negotiation
             .want(tracks)
@@ -257,17 +257,17 @@ mod tests {
     fn a_track_wanted_while_an_offer_waits_leaves_with_the_next_one() {
         let mut negotiation = Negotiation::default();
         assert_eq!(offer(&mut negotiation, ScreenTracks::watching(), 0), 2);
-        // Le partage demandé pendant l'attente ne part pas encore.
+        // The share requested during the wait does not go out yet.
         let sharing = ScreenTracks::sharing(ShareAudio::WithAudio);
         assert_eq!(offer(&mut negotiation, sharing, 2), 0);
         assert!(negotiation.pending.is_some());
         assert!(!negotiation.can_send_video(true));
-        // La réponse le rend : il part dans l'offre suivante.
+        // The answer returns it: it goes out in the next offer.
         let queued = negotiation.answered();
         assert_eq!(queued, sharing);
         assert_eq!(negotiation.mids().video_in, Some(mid("0")));
         assert_eq!(offer(&mut negotiation, queued, 2), 2);
-        // Pas de vidéo émise avant la réponse, ni avant la connexion.
+        // No outgoing video before the answer, nor before the connection.
         assert!(!negotiation.can_send_video(true));
         negotiation.answered();
         assert!(!negotiation.can_send_video(false));
@@ -279,13 +279,13 @@ mod tests {
     fn a_refused_offer_does_not_block_the_next_one() {
         let mut negotiation = Negotiation::default();
         assert_eq!(offer(&mut negotiation, ScreenTracks::watching(), 0), 2);
-        // Refusée (le partage regardé s'est arrêté avant l'offre) : rien
-        // n'est négocié, rien n'attend plus, et la piste n'est plus voulue.
+        // Refused (the watched share stopped before the offer): nothing
+        // is negotiated, nothing waits any more, and the track is no longer wanted.
         assert_eq!(negotiation.refused(), ScreenTracks::default());
         assert!(negotiation.pending.is_none());
         assert_eq!(negotiation.mids(), &Mids::default());
         assert_eq!(offer(&mut negotiation, ScreenTracks::default(), 2), 0);
-        // Un nouveau visionnage repart d'une offre.
+        // A new viewing starts again from an offer.
         assert_eq!(offer(&mut negotiation, ScreenTracks::watching(), 2), 2);
         negotiation.answered();
         assert!(negotiation.mids().video_in.is_some());
@@ -297,8 +297,8 @@ mod tests {
         let silent = ScreenTracks::sharing(ShareAudio::Silent);
         offer(&mut negotiation, silent, 0);
         negotiation.answered();
-        // Le partageur se met à regarder ; pendant l'attente, il demande le
-        // son de son partage.
+        // The sharer starts watching; during the wait, they ask for the
+        // sound of their share.
         assert_eq!(offer(&mut negotiation, ScreenTracks::watching(), 1), 2);
         let loud = ScreenTracks::sharing(ShareAudio::WithAudio);
         assert_eq!(offer(&mut negotiation, loud, 3), 0);
@@ -306,7 +306,7 @@ mod tests {
         assert_eq!(queued, loud);
         assert_eq!(negotiation.mids().video_out, Some(mid("0")));
         assert_eq!(negotiation.mids().video_in, None);
-        // Seul le son repart ; regarder sera redemandé à part.
+        // Only the sound goes out again; watching will be asked for separately.
         assert_eq!(
             negotiation.want(queued),
             [(MediaKind::Audio, Direction::SendOnly)]

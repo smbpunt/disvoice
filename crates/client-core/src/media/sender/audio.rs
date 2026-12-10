@@ -1,5 +1,5 @@
-//! Fil du son du partage émis : stéréo 48 kHz de la source → Opus stéréo
-//! → session. Ni annulation d'écho, ni réduction de bruit.
+//! Thread of the outgoing share sound: 48 kHz stereo from the source → stereo
+//! Opus → session. Neither echo cancellation nor noise reduction.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -10,10 +10,10 @@ use crate::media::traits::AudioQueue;
 use crate::voice::OutgoingFrame;
 use crate::voice::screen_transport::ScreenOutlet;
 
-/// Pause du fil du son quand une trame n'est pas encore complète.
+/// Pause of the sound thread when a frame is not yet complete.
 pub(super) const AUDIO_POLL: Duration = Duration::from_millis(5);
 
-/// Fil du son : source → Opus stéréo → session.
+/// Sound thread: source → stereo Opus → session.
 pub(super) struct AudioWorker {
     pub(super) queue: AudioQueue,
     pub(super) encoder: ShareAudioEncoder,
@@ -37,11 +37,11 @@ impl AudioWorker {
             match self.encoder.encode(&frame) {
                 Ok(packet) => {
                     let payload = packet.to_vec();
-                    // Session en retard : la trame est perdue, comme un
-                    // paquet en retard.
+                    // Late session: the frame is lost, like a late
+                    // packet.
                     self.outlet.audio(OutgoingFrame { sequence, payload });
                 }
-                Err(error) => tracing::debug!("encodage du son du partage : {error}"),
+                Err(error) => tracing::debug!("share sound encoding: {error}"),
             }
             sequence += 1;
         }

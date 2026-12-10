@@ -1,8 +1,8 @@
-//! Accueil, logique pure (F151, F153, F167 à F171) : chiffres de
-//! l'accueil, tri des cartes et canal ouvert par le clic sur une carte,
-//! accueil calme ou non ; salons en direct, « On parle de vous » et
-//! dernière visite dans les modules voisins. Rien ici ne lit le réseau :
-//! les chiffres viennent des non-lus que le serveur compte déjà (F35,
+//! Home, pure logic (F151, F153, F167 to F171): home
+//! figures, sorting of cards and channel opened by a click on a card,
+//! calm home or not; live rooms, "Talking about you" and
+//! last visit in the neighboring modules. Nothing here reads the network:
+//! the figures come from the unreads that the server already counts (F35,
 //! F152).
 
 pub(crate) mod live;
@@ -14,28 +14,28 @@ use disvoice_protocol::ChannelId;
 use super::interface_prefs::ReplyNotice;
 use crate::state::ServerState;
 
-/// Nombre maximal de cartes « Serveurs les plus actifs » (F153).
+/// Maximum number of "Most active servers" cards (F153).
 pub(crate) const MAX_CARDS: usize = 5;
 
-/// Non-lus d'un canal ou d'un serveur.
+/// Unreads of a channel or a server.
 ///
-/// L'ordre des champs fait l'ordre d'activité (F153) : mentions
-/// personnelles, puis mentions `@tous`, puis non-lus. La comparaison dérivée
-/// les compare dans cet ordre.
+/// The order of the fields makes the activity order (F153): personal
+/// mentions, then `@all` mentions, then unreads. The derived comparison
+/// compares them in that order.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Activity {
-    /// Non-lus qui me citent par `@pseudo`, et ceux qui répondent à un de
-    /// mes messages si la case de F216 est cochée (F153, F168 à F171,
-    /// F174, F177, F180 étendues).
+    /// Unreads that cite me by `@nickname`, and those that reply to one of
+    /// my messages if the F216 box is checked (F153, F168 to F171,
+    /// F174, F177, F180 extended).
     pub(crate) personal: u64,
-    /// Non-lus qui portent `@tous`.
+    /// Unreads that carry `@all`.
     pub(crate) everyone: u64,
-    /// Tous les non-lus.
+    /// All the unreads.
     pub(crate) unread: u64,
 }
 
 impl Activity {
-    /// Somme de deux activités.
+    /// Sum of two activities.
     fn plus(self, other: Self) -> Self {
         Self {
             personal: self.personal + other.personal,
@@ -49,34 +49,34 @@ impl Activity {
         self.unread > 0
     }
 
-    /// Mentions non lues, personnelles et `@tous` ensemble (F169).
+    /// Unread mentions, personal and `@all` together (F169).
     pub(crate) fn mentions(self) -> u64 {
         self.personal + self.everyone
     }
 }
 
-/// Ce que l'accueil sait d'un serveur ajouté.
+/// What the home knows about an added server.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Reach {
-    /// Connecté et synchronisé : ses non-lus comptent.
+    /// Connected and synchronized: its unreads count.
     Online(Activity),
-    /// Hors ligne ou en connexion : « injoignable », hors des chiffres.
+    /// Offline or connecting: "unreachable", outside the figures.
     Unreachable,
 }
 
-/// Chiffres du récap « À lire » (F151).
+/// Figures of the "To read" recap (F151).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct Summary {
-    /// Serveurs connectés avec au moins un non-lu.
+    /// Connected servers with at least one unread.
     pub(crate) active_servers: u64,
-    /// Non-lus et mentions, tous serveurs connectés confondus.
+    /// Unreads and mentions, all connected servers together.
     pub(crate) total: Activity,
-    /// Serveurs hors ligne ou en connexion.
+    /// Servers offline or connecting.
     pub(crate) unreachable: u64,
 }
 
-/// Récap « À lire » : seuls les serveurs connectés comptent, les autres
-/// sont comptés à part comme injoignables (F151).
+/// "To read" recap: only connected servers count, the others
+/// are counted apart as unreachable (F151).
 pub(crate) fn summary(servers: &[Reach]) -> Summary {
     servers
         .iter()
@@ -93,15 +93,15 @@ pub(crate) fn summary(servers: &[Reach]) -> Summary {
         })
 }
 
-/// Classe par activité décroissante ; à égalité, l'ordre reçu (ordre de la
-/// barre, ou de la liste des canaux) est gardé : le tri est stable.
+/// Sorts by decreasing activity; on a tie, the received order (order of the
+/// bar, or of the channel list) is kept: the sort is stable.
 fn ranked<T>(mut items: Vec<(T, Activity)>) -> Vec<(T, Activity)> {
     items.sort_by(|(_, left), (_, right)| right.cmp(left));
     items
 }
 
-/// « Serveurs les plus actifs » (F153) : serveurs avec au moins un non-lu,
-/// donnés dans l'ordre de la liste, triés, 5 au plus.
+/// "Most active servers" (F153): servers with at least one unread,
+/// given in list order, sorted, 5 at most.
 pub(crate) fn most_active<T>(servers: Vec<(T, Activity)>) -> Vec<(T, Activity)> {
     let mut active = ranked(
         servers
@@ -113,10 +113,10 @@ pub(crate) fn most_active<T>(servers: Vec<(T, Activity)>) -> Vec<(T, Activity)> 
     active
 }
 
-/// Canal ouvert par le clic sur une carte (F153), parmi les canaux donnés
-/// dans l'ordre de la liste : le plus actif, le premier à égalité. Aucun,
-/// si plus rien n'est à lire (tout a été lu depuis l'affichage de la
-/// carte) : le serveur s'ouvre alors comme depuis « Vos serveurs ».
+/// Channel opened by a click on a card (F153), among the given channels
+/// in list order: the most active, the first on a tie. None,
+/// if nothing is left to read (everything has been read since the card was
+/// displayed): the server then opens as from "Your servers".
 pub(crate) fn best_channel<T>(channels: Vec<(T, Activity)>) -> Option<T> {
     ranked(channels)
         .into_iter()
@@ -124,9 +124,9 @@ pub(crate) fn best_channel<T>(channels: Vec<(T, Activity)>) -> Option<T> {
         .map(|(channel, _)| channel)
 }
 
-/// Non-lus d'un canal ; les réponses à mes messages comptent avec les
-/// mentions personnelles si elles me préviennent (F215, F216). Comme le
-/// serveur, le client ne compte jamais un message dans les deux.
+/// Unreads of a channel; replies to my messages count with the
+/// personal mentions if they notify me (F215, F216). Like the
+/// server, the client never counts a message in both.
 pub(crate) fn channel_activity(
     state: &ServerState,
     channel: ChannelId,
@@ -140,10 +140,10 @@ pub(crate) fn channel_activity(
     }
 }
 
-/// Canaux d'un serveur dans l'ordre de la liste affichée, avec leurs
-/// non-lus. Le serveur les envoie déjà dans cet ordre : hors catégorie
-/// d'abord, puis par position de catégorie, puis par position
-/// (`ServerSnapshot` et `layout_changed`, docs/PROTOCOL.md).
+/// Channels of a server in displayed list order, with their
+/// unreads. The server already sends them in that order: uncategorized
+/// first, then by category position, then by position
+/// (`ServerSnapshot` and `layout_changed`, docs/PROTOCOL.md).
 pub(crate) fn channels_in_list_order(
     state: &ServerState,
     replies: ReplyNotice,
@@ -155,7 +155,7 @@ pub(crate) fn channels_in_list_order(
         .collect()
 }
 
-/// Non-lus d'un serveur : la somme de ceux de ses canaux.
+/// Unreads of a server: the sum of those of its channels.
 pub(crate) fn server_activity(state: &ServerState, replies: ReplyNotice) -> Activity {
     channels_in_list_order(state, replies)
         .into_iter()
@@ -164,7 +164,7 @@ pub(crate) fn server_activity(state: &ServerState, replies: ReplyNotice) -> Acti
         })
 }
 
-/// Nombre de personnes en vocal sur un serveur, soi compris.
+/// Number of people in voice on a server, oneself included.
 pub(crate) fn in_voice(state: &ServerState) -> usize {
     state
         .channels()
@@ -173,12 +173,12 @@ pub(crate) fn in_voice(state: &ServerState) -> usize {
         .sum()
 }
 
-/// Non-lus au plus, tous serveurs connectés confondus, pour l'accueil
-/// calme (F171).
+/// Unreads at most, all connected servers together, for the calm
+/// home (F171).
 pub(crate) const CALM_UNREAD_MAX: u64 = 10;
 
-/// Accueil calme (F171) : aucune mention non lue et 10 non-lus au plus
-/// sur l'ensemble des serveurs connectés.
+/// Calm home (F171): no unread mention and 10 unreads at most
+/// across all connected servers.
 pub(crate) fn is_calm(total: Activity) -> bool {
     total.mentions() == 0 && total.unread <= CALM_UNREAD_MAX
 }

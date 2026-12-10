@@ -1,8 +1,8 @@
-//! Onglet « Raccourcis » (F142 à F145) : une ligne par action, dans
-//! l'ordre de l'onglet, avec le raccourci choisi, la saisie en cours et son
-//! refus éventuel, et le refus d'écoute du système (F103). « Modifier » et
-//! « Effacer » envoient [`Intent::EditShortcut`] et [`Intent::ClearShortcut`]
-//! avec la ligne.
+//! "Shortcuts" tab (F142 to F145): one row per action, in
+//! tab order, with the chosen shortcut, the input in progress and its
+//! possible refusal, and the system's refusal to listen (F103). "Edit" and
+//! "Clear" send [`Intent::EditShortcut`] and [`Intent::ClearShortcut`]
+//! with the row.
 
 use super::super::model::AppModel;
 use super::super::panels::settings::ShortcutsPanel;
@@ -12,51 +12,51 @@ use crate::input::{InputError, KeyboardStyle, ShortcutLine};
 #[cfg(doc)]
 use super::super::intent::Intent;
 
-/// Ligne des raccourcis.
+/// Shortcuts row.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShortcutRowView {
-    /// Ligne ; son nom est [`ShortcutLine::text`].
+    /// Row; its name is [`ShortcutLine::text`].
     pub line: ShortcutLine,
-    /// Raccourci choisi, tel qu'il s'affiche (« F13 », « ⌘⇧M »,
-    /// « Ctrl+Maj+D »…) ; « Aucune » s'il est effacé.
+    /// Chosen shortcut, as displayed ("F13", "⌘⇧M",
+    /// "Ctrl+Shift+D"…); "None" if cleared.
     pub shortcut: String,
-    /// En attente d'une touche pour cette ligne : l'interface transmet la
-    /// prochaine touche ou le prochain bouton de souris, et les
-    /// modificateurs tenus.
+    /// Waiting for a key for this row: the interface passes on the
+    /// next key or the next mouse button, and the held
+    /// modifiers.
     pub capturing: bool,
-    /// Libellé du bouton de saisie : « Modifier », ou « Appuyez… »
-    /// pendant la saisie.
+    /// Label of the input button: "Edit", or "Press…"
+    /// during input.
     pub button: String,
-    /// Refus pendant la saisie (« Déjà utilisé par « … » »…).
+    /// Refusal during input ("Already used by "…"" …).
     pub error: Option<String>,
-    /// Ce qui s'affiche sous la ligne pendant la saisie : le refus, sinon
-    /// la consigne.
+    /// What is displayed under the row during input: the refusal, otherwise
+    /// the instruction.
     pub hint: Option<String>,
 }
 
 /// Onglet « Raccourcis ».
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShortcutsView {
-    /// Les trois lignes, dans l'ordre de [`ShortcutLine::ALL`].
+    /// The three rows, in the order of [`ShortcutLine::ALL`].
     pub rows: Vec<ShortcutRowView>,
-    /// L'écoute du système a refusé la touche de push-to-talk ou les
-    /// raccourcis du micro et du casque (F103, F145).
+    /// The system's listening refused the push-to-talk key or the
+    /// microphone and headset shortcuts (F103, F145).
     pub unavailable: Option<InputError>,
-    /// Explication du refus, avec le texte de F103.
+    /// Explanation of the refusal, with the text of F103.
     pub notice: Option<String>,
-    /// Le système refuse la lecture des touches : l'interface propose
-    /// d'ouvrir ses réglages (F103).
+    /// The system refuses to read keys: the interface offers
+    /// to open its settings (F103).
     pub system_settings: bool,
 }
 
 impl ShortcutsView {
-    /// Une ligne attend-elle une touche ?
+    /// Is a row waiting for a key?
     pub fn capturing(&self) -> bool {
         self.rows.iter().any(|row| row.capturing)
     }
 }
 
-/// Lignes des raccourcis, sur le clavier de ce système.
+/// Shortcut rows, on this system's keyboard.
 pub(super) fn view(model: &AppModel, panel: &ShortcutsPanel) -> ShortcutsView {
     let style = KeyboardStyle::current();
     let lang = model.lang();
@@ -105,8 +105,8 @@ pub(super) fn view(model: &AppModel, panel: &ShortcutsPanel) -> ShortcutsView {
     }
 }
 
-/// Touche ou raccourci d'une ligne, sur le clavier de ce système ; absent :
-/// « Aucune ».
+/// Key or shortcut of a row, on this system's keyboard; absent:
+/// "None".
 fn shortcut_text(model: &AppModel, line: ShortcutLine, style: KeyboardStyle, lang: Lang) -> String {
     match line {
         ShortcutLine::PushToTalk => model.prefs.push_to_talk.as_ref().map(|key| key.text(lang)),

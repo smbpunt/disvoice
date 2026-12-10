@@ -1,33 +1,33 @@
-//! Liste des outils : nom, description et schéma des arguments. Une seule
-//! source pour le MCP et le bot : le schéma est tiré des structures que
-//! [`ToolCall::parse`](super::ToolCall::parse) lit, il ne peut donc pas
-//! s'en écarter.
+//! List of tools: name, description and argument schema. A single
+//! source for the MCP and the bot: the schema is derived from the structs that
+//! [`ToolCall::parse`](super::ToolCall::parse) reads, so it cannot
+//! drift from them.
 
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-/// Outil d'administration.
+/// Administration tool.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ToolName {
-    /// Lire la configuration courante (F87).
+    /// Read the current configuration (F87).
     ReadConfig,
-    /// Dire ce qu'un TOML changerait, sans rien modifier (F88).
+    /// Say what a TOML would change, without modifying anything (F88).
     PlanConfig,
     /// Appliquer un TOML (F89).
     ApplyConfig,
-    /// Lister les connectés (F90).
+    /// List connected users (F90).
     ListUsers,
     /// Expulser (F90).
     Kick,
     /// Bannir (F90).
     Ban,
-    /// Débannir (F90).
+    /// Unban (F90).
     Unban,
 }
 
 impl ToolName {
-    /// Tous les outils, dans l'ordre de présentation.
+    /// All the tools, in presentation order.
     pub const ALL: [ToolName; 7] = [
         ToolName::ReadConfig,
         ToolName::PlanConfig,
@@ -38,7 +38,7 @@ impl ToolName {
         ToolName::Unban,
     ];
 
-    /// Nom de l'outil, tel que le LLM l'appelle.
+    /// Name of the tool, as the LLM calls it.
     pub fn as_str(self) -> &'static str {
         match self {
             ToolName::ReadConfig => "read_config",
@@ -51,12 +51,12 @@ impl ToolName {
         }
     }
 
-    /// Outil de ce nom ; `None` s'il n'existe pas.
+    /// Tool of that name; `None` if it does not exist.
     pub fn from_name(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|tool| tool.as_str() == name)
     }
 
-    /// Nom, description et schéma des arguments de l'outil.
+    /// Name, description and argument schema of the tool.
     pub fn spec(self) -> ToolSpec {
         let description = self.description();
         let input_schema = match self {
@@ -116,23 +116,23 @@ impl ToolName {
     }
 }
 
-/// Description d'un outil, à déclarer au LLM.
+/// Description of a tool, to declare to the LLM.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ToolSpec {
-    /// Outil décrit.
+    /// Tool described.
     pub name: ToolName,
-    /// Ce que fait l'outil et quand l'utiliser.
+    /// What the tool does and when to use it.
     pub description: &'static str,
-    /// Schéma JSON des arguments (un objet).
+    /// JSON schema of the arguments (an object).
     pub input_schema: Map<String, Value>,
 }
 
-/// Description de tous les outils, dans l'ordre de [`ToolName::ALL`].
+/// Description of all the tools, in the order of [`ToolName::ALL`].
 pub fn tool_specs() -> Vec<ToolSpec> {
     ToolName::ALL.into_iter().map(ToolName::spec).collect()
 }
 
-/// Schéma JSON d'une structure d'arguments, sans la ligne `$schema`.
+/// JSON schema of an argument struct, without the `$schema` line.
 fn schema<T: JsonSchema>() -> Map<String, Value> {
     let mut schema = schemars::schema_for!(T);
     schema.remove("$schema");
@@ -208,7 +208,7 @@ mod tests {
         assert_eq!(ToolName::from_name("drop_database"), None);
     }
 
-    /// Chaque schéma est un objet fermé, et ses champs sont ceux lus.
+    /// Each schema is a closed object, and its fields are the ones read.
     #[test]
     fn schemas_describe_the_arguments() {
         let specs = tool_specs();
@@ -221,7 +221,7 @@ mod tests {
         }
         let apply = ToolName::ApplyConfig.spec().input_schema;
         let required = apply["required"].as_array().unwrap();
-        assert_eq!(required.len(), 2, "allow_deletions est facultatif");
+        assert_eq!(required.len(), 2, "allow_deletions is optional");
         assert!(apply["properties"]["allow_deletions"]["description"].is_string());
         let ban = ToolName::Ban.spec().input_schema;
         assert_eq!(ban["required"], serde_json::json!(["user_id"]));

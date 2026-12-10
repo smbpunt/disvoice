@@ -1,17 +1,17 @@
-//! Chaîne de partage d'écran du client (F117, F120–F123), sans interface et
-//! sans code propre à un système : capture et codecs passent par les traits
-//! de [`traits`](ScreenSource), implémentés par `crates/platform` et par des
-//! faux de test.
+//! Client screen-share chain (F117, F120–F123), without interface and
+//! without system-specific code: capture and codecs go through the traits
+//! of [`traits`](ScreenSource), implemented by `crates/platform` and by
+//! test fakes.
 //!
-//! Partage émis : source → images NV12 → fil d'encodage H.264 (débit et
-//! rythme selon le plafond et l'estimation de bande passante) → session `screen` ; son du partage → Opus
-//! stéréo 128 kbit/s → même session. Partage regardé : session `screen` →
-//! images à décoder (à partir d'une image clé) → fil de décodage → dernière
-//! image ([`LatestFrame`]) ; son → moteur audio ([`crate::VoiceLink::share`]),
-//! joué à son propre volume.
+//! Outgoing share: source → NV12 images → H.264 encoding thread (bitrate and
+//! pacing according to the ceiling and the bandwidth estimate) → `screen` session; share sound → stereo
+//! Opus 128 kbit/s → same session. Watched share: `screen` session →
+//! images to decode (starting from a key frame) → decoding thread → latest
+//! image ([`LatestFrame`]); sound → audio engine ([`crate::VoiceLink::share`]),
+//! played at its own volume.
 //!
-//! Disponible avec la feature `share` (par défaut) ; le MCP et le bot s'en
-//! passent.
+//! Available with the `share` feature (default); the MCP and the bot do
+//! without it.
 
 mod backend;
 mod bgra;
@@ -49,34 +49,34 @@ pub use viewer::LatestFrame;
 use crate::audio::AudioError;
 use crate::voice::VoiceError;
 
-/// Erreur de la chaîne de partage.
+/// Share chain error.
 #[derive(Debug, thiserror::Error)]
 pub enum MediaError {
-    /// Image mal formée (dimensions, taille des plans).
+    /// Malformed image (dimensions, plane sizes).
     #[error("image invalide : {0}")]
     InvalidFrame(&'static str),
-    /// Fonction indisponible sur ce système, ou refusée (autorisation).
+    /// Function unavailable on this system, or refused (permission).
     #[error("indisponible : {0}")]
     Unavailable(String),
-    /// Erreur de l'encodeur ou du décodeur vidéo.
+    /// Video encoder or decoder error.
     #[error("codec vidéo : {0}")]
     Codec(String),
-    /// Erreur du codec du son du partage.
+    /// Share sound codec error.
     #[error(transparent)]
     Audio(#[from] AudioError),
-    /// Erreur de la session `screen`.
+    /// `screen` session error.
     #[error(transparent)]
     Transport(#[from] VoiceError),
-    /// Un partage est déjà en cours dans cette session.
+    /// A share is already in progress in this session.
     #[error("un partage est déjà en cours")]
     AlreadySharing,
-    /// La chaîne est arrêtée.
+    /// The chain is stopped.
     #[error("chaîne de partage arrêtée")]
     Stopped,
 }
 
 impl MediaError {
-    /// Erreur d'un codec vidéo.
+    /// Error of a video codec.
     pub fn codec(error: impl std::fmt::Display) -> Self {
         Self::Codec(error.to_string())
     }

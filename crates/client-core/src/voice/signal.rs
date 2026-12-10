@@ -1,25 +1,25 @@
-//! Messages du serveur qui concernent le transport vocal.
+//! Server messages that concern voice transport.
 
 use disvoice_protocol::{
     IceCandidateLine, MediaId, MediaSession, ServerMessage, SessionDescription, UserId,
 };
 
-/// Signalisation WebRTC reçue du serveur.
+/// WebRTC signalling received from the server.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum VoiceSignal {
-    /// Réponse à l'offre du client.
+    /// Answer to the client's offer.
     Answer(SessionDescription),
-    /// Renégociation à l'initiative du serveur.
+    /// Renegotiation initiated by the server.
     Offer(SessionDescription),
-    /// La piste `mid` porte la voix de cet utilisateur.
+    /// The `mid` track carries this user's voice.
     Track(UserId, MediaId),
-    /// Candidat ICE du serveur.
+    /// ICE candidate from the server.
     Candidate(IceCandidateLine),
 }
 
 impl VoiceSignal {
-    /// Extrait la signalisation de la session vocale d'un message ; `None`
-    /// pour les autres, dont la session « écran » (chaîne de partage, T27).
+    /// Extracts the voice session signalling from a message; `None`
+    /// for the others, including the "screen" session (share chain, T27).
     pub(crate) fn from_message(message: &ServerMessage) -> Option<Self> {
         match message {
             ServerMessage::SdpAnswer {

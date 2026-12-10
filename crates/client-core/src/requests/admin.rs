@@ -1,5 +1,5 @@
-//! Requêtes de modération et d'administration (F40, F41, F90), et de
-//! modération vocale (F108, F110, F111), réservées aux admins.
+//! Moderation and administration requests (F40, F41, F90), and voice
+//! moderation (F108, F110, F111), reserved for admins.
 
 use disvoice_protocol::{
     BanDuration, ChannelId, ClientMessage, PublicKey, Role, ServerMute, ServerName, ServerPassword,
@@ -9,12 +9,12 @@ use disvoice_protocol::{
 use crate::connection::{Connection, ConnectionError};
 
 impl Connection {
-    /// Expulse un utilisateur connecté ; il peut revenir.
+    /// Kicks a connected user; they can come back.
     pub async fn kick(&mut self, user_id: UserId) -> Result<(), ConnectionError> {
         self.request(ClientMessage::Kick { user_id }).await
     }
 
-    /// Bannit une identité, définitivement ou pour une durée (F41).
+    /// Bans an identity, permanently or for a duration (F41).
     pub async fn ban(
         &mut self,
         user_id: UserId,
@@ -23,18 +23,18 @@ impl Connection {
         self.request(ClientMessage::Ban { user_id, duration }).await
     }
 
-    /// Lève le bannissement d'une identité (F90) ; `not_found` si elle n'est
-    /// pas bannie.
+    /// Lifts the ban on an identity (F90); `not_found` if it is not
+    /// banned.
     pub async fn unban(&mut self, public_key: PublicKey) -> Result<(), ConnectionError> {
         self.request(ClientMessage::Unban { public_key }).await
     }
 
-    /// Promeut ou rétrograde un utilisateur.
+    /// Promotes or demotes a user.
     pub async fn set_role(&mut self, user_id: UserId, role: Role) -> Result<(), ConnectionError> {
         self.request(ClientMessage::SetRole { user_id, role }).await
     }
 
-    /// Coupe ou rétablit le micro d'un utilisateur, connecté ou non (F108).
+    /// Mutes or unmutes a user's microphone, connected or not (F108).
     pub async fn server_mute(
         &mut self,
         user_id: UserId,
@@ -44,7 +44,7 @@ impl Connection {
             .await
     }
 
-    /// Déplace un utilisateur en vocal vers un autre canal vocal (F110).
+    /// Moves a voice user to another voice channel (F110).
     pub async fn move_voice(
         &mut self,
         user_id: UserId,
@@ -57,18 +57,18 @@ impl Connection {
         .await
     }
 
-    /// Sort un utilisateur du vocal ; il reste connecté (F111).
+    /// Removes a user from voice; they stay connected (F111).
     pub async fn remove_from_voice(&mut self, user_id: UserId) -> Result<(), ConnectionError> {
         self.request(ClientMessage::RemoveFromVoice { user_id })
             .await
     }
 
-    /// Renomme le serveur.
+    /// Renames the server.
     pub async fn set_server_name(&mut self, name: ServerName) -> Result<(), ConnectionError> {
         self.request(ClientMessage::SetServerName { name }).await
     }
 
-    /// Change le mot de passe du serveur ; `None` le rend public.
+    /// Changes the server password; `None` makes it public.
     pub async fn set_server_password(
         &mut self,
         password: Option<ServerPassword>,

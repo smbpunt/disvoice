@@ -1,6 +1,6 @@
-//! Lien d'invitation (F104 à F107) : copie depuis le menu du serveur,
-//! lien cliqué pour un nouveau serveur ou un serveur de la liste, lien
-//! invalide. Rien n'est ajouté ni contacté sans validation.
+//! Invitation link (F104 to F107): copy from the server menu,
+//! link clicked for a new server or a server of the list, invalid
+//! link. Nothing is added or contacted without validation.
 
 use disvoice_protocol::Role;
 
@@ -20,7 +20,7 @@ pub(super) fn link(host: &str, certificate: &[u8]) -> (Invite, String) {
     (invite, text)
 }
 
-/// Aucun effet qui contacte ou enregistre un serveur.
+/// No effect that contacts or saves a server.
 fn nothing_contacted(commands: &[Command]) {
     assert!(
         !commands.iter().any(|command| matches!(
@@ -34,8 +34,8 @@ fn nothing_contacted(commands: &[Command]) {
     );
 }
 
-/// F104 : tout membre copie le lien du serveur affiché, avec l'empreinte
-/// connue et sans pseudo ni mot de passe.
+/// F104: any member copies the displayed server's link, with the known
+/// fingerprint and without nickname or password.
 #[test]
 fn the_server_menu_copies_the_invite_link() {
     let mut harness = Harness::new();
@@ -68,9 +68,9 @@ fn the_server_menu_copies_the_invite_link() {
     assert_eq!(harness.server_view().menu, None);
 }
 
-/// F105 : un lien cliqué ouvre l'ajout prérempli, hôte et empreinte
-/// affichés ; rien n'est contacté avant la validation, qui épingle
-/// l'empreinte (F107).
+/// F105: a clicked link opens the prefilled add, host and fingerprint
+/// displayed; nothing is contacted before validation, which pins
+/// the fingerprint (F107).
 #[test]
 fn a_clicked_link_prefills_the_form_and_pins_on_confirmation() {
     let mut harness = Harness::new();
@@ -82,7 +82,7 @@ fn a_clicked_link_prefills_the_form_and_pins_on_confirmation() {
     };
     assert_eq!(form.host.text, "jeux.example.org");
     assert_eq!(form.port.text, "9000");
-    let shown = form.invite.expect("lien affiché");
+    let shown = form.invite.expect("link displayed");
     assert_eq!(shown.server, "jeux.example.org:9000");
     assert_eq!(shown.fingerprint, invite.fingerprint().to_string());
 
@@ -102,7 +102,7 @@ fn a_clicked_link_prefills_the_form_and_pins_on_confirmation() {
     assert_eq!(*pin, Some(invite.fingerprint()));
 }
 
-/// F105 : sans validation, rien n'est ajouté.
+/// F105: without validation, nothing is added.
 #[test]
 fn a_cancelled_link_adds_nothing() {
     let mut harness = Harness::new();
@@ -114,8 +114,8 @@ fn a_cancelled_link_adds_nothing() {
     assert!(harness.model.saved.iter().next().is_none());
 }
 
-/// F105 : un lien invalide est refusé avec un message clair, sans ouvrir
-/// le formulaire.
+/// F105: an invalid link is refused with a clear message, without opening
+/// the form.
 #[test]
 fn an_invalid_link_is_refused_clearly() {
     let mut harness = Harness::new();
@@ -133,8 +133,8 @@ fn an_invalid_link_is_refused_clearly() {
     }
 }
 
-/// F107 : le lien d'un serveur de la liste avec la même empreinte
-/// l'affiche, sans rien ajouter.
+/// F107: the link of a server of the list with the same fingerprint
+/// displays it, without adding anything.
 #[test]
 fn a_link_to_a_listed_server_with_the_same_fingerprint_opens_it() {
     let mut harness = Harness::new();
@@ -153,8 +153,8 @@ fn a_link_to_a_listed_server_with_the_same_fingerprint_opens_it() {
     assert!(harness.view().modal.is_none());
 }
 
-/// F107 : le lien d'un serveur de la liste avec une autre empreinte ouvre
-/// l'alerte ; l'empreinte connue est gardée, rien n'est relancé.
+/// F107: the link of a server of the list with a different fingerprint opens
+/// the alert; the known fingerprint is kept, nothing is relaunched.
 #[test]
 fn a_link_with_another_fingerprint_raises_the_alert_and_keeps_the_known_one() {
     let mut harness = Harness::new();
@@ -170,8 +170,8 @@ fn a_link_with_another_fingerprint_raises_the_alert_and_keeps_the_known_one() {
     assert_eq!(alert.expected, known.to_string());
     assert_eq!(alert.presented, invite.fingerprint().to_string());
 
-    // Ni un clic extérieur, ni la confiance (réservée au certificat
-    // présenté par le serveur) : seule la fermeture explicite passe.
+    // Neither an outside click, nor trust (reserved to the certificate
+    // presented by the server): only explicit closing goes through.
     nothing_contacted(&harness.intent(Intent::DismissOutside));
     nothing_contacted(&harness.intent(Intent::TrustCertificate));
     assert!(matches!(
@@ -183,7 +183,7 @@ fn a_link_with_another_fingerprint_raises_the_alert_and_keeps_the_known_one() {
     assert_eq!(harness.model.selected(), Some(ServerId(1)));
 }
 
-/// Un lien qui arrive pendant un ajout en cours ne l'écrase pas.
+/// A link that arrives during an add in progress does not overwrite it.
 #[test]
 fn a_link_does_not_replace_a_pending_addition() {
     let mut harness = Harness::new();
@@ -206,8 +206,8 @@ fn a_link_does_not_replace_a_pending_addition() {
     );
 }
 
-/// Un lien cliqué n'écrase pas un ajout en cours de saisie (pseudo ou
-/// mot de passe perdus) ; un formulaire vierge est remplacé.
+/// A clicked link does not overwrite an add being typed (nickname or
+/// password lost); a blank form is replaced.
 #[test]
 fn a_link_does_not_overwrite_a_typed_form() {
     let mut harness = Harness::new();
@@ -238,8 +238,8 @@ fn a_link_does_not_overwrite_a_typed_form() {
     assert_eq!(form.host.text, "jeux.example.org");
 }
 
-/// F106, F107 : un lien collé vers un serveur de la liste avec la même
-/// empreinte l'ouvre à la validation, sans rien ajouter ni contacter.
+/// F106, F107: a pasted link to a server of the list with the same
+/// fingerprint opens it on validation, without adding or contacting anything.
 #[test]
 fn a_pasted_link_to_a_listed_server_opens_it() {
     let mut harness = Harness::new();
@@ -253,14 +253,14 @@ fn a_pasted_link_to_a_listed_server_opens_it() {
         .insert(invite.address().clone(), invite.fingerprint());
     harness.intent(Intent::OpenAddServer);
     harness.intent(Intent::Edit(Field::Host, text));
-    // Sans pseudo : ouvrir un serveur connu ne demande rien d'autre.
+    // Without a nickname: opening a known server asks for nothing else.
     nothing_contacted(&harness.intent(Intent::ConfirmAddServer));
     assert!(harness.view().modal.is_none());
     assert_eq!(harness.model.selected(), Some(ServerId(1)));
 }
 
-/// F106, F107 : un lien collé vers un serveur de la liste avec une autre
-/// empreinte ouvre l'alerte ; l'empreinte connue est gardée.
+/// F106, F107: a pasted link to a server of the list with a different
+/// fingerprint opens the alert; the known fingerprint is kept.
 #[test]
 fn a_pasted_link_with_another_fingerprint_raises_the_alert() {
     let mut harness = Harness::new();

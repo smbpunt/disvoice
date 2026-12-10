@@ -1,20 +1,20 @@
-//! Micro et haut-parleur ouverts, vus du thread de traitement : conversion
-//! de fréquence et découpage entre les tampons circulaires des
-//! périphériques et les blocs de 48 kHz des chaînes.
+//! Open microphone and speaker, as seen by the processing thread: rate
+//! conversion and splitting between the devices' ring buffers
+//! and the chains' 48 kHz blocks.
 
 use crate::audio::codec::STEREO_FRAME_SAMPLES;
 use crate::audio::device::{CaptureLink, PlaybackLink};
 use crate::audio::resample::Resampler;
 use crate::audio::{BLOCK_SAMPLES, SAMPLE_RATE};
 
-/// Audio gardé d'avance pour le haut-parleur, en ms, au-delà du plus gros
-/// appel de son rappel : couvre le rythme du thread de traitement (`POLL`)
-/// et ses retards. Plus d'avance retarderait la voix d'autant (délai
-/// bouche-oreille).
+/// Audio kept ahead for the speaker, in ms, beyond the largest
+/// call of its callback: covers the rhythm of the processing thread (`POLL`)
+/// and its delays. More lead would delay the voice by as much (mouth-to-ear
+/// delay).
 const OUTPUT_MARGIN_MS: u32 = 10;
 
-/// Micro ouvert : échantillons à la fréquence du périphérique, convertis à
-/// 48 kHz puis découpés en blocs de 10 ms.
+/// Open microphone: samples at the device's rate, converted to
+/// 48 kHz then split into 10 ms blocks.
 pub(super) struct InputPath {
     link: CaptureLink,
     resampler: Resampler,
@@ -32,7 +32,7 @@ impl InputPath {
         }
     }
 
-    /// Lit tout ce que le rappel du micro a écrit.
+    /// Reads everything the microphone callback has written.
     pub(super) fn read(&mut self) {
         while let Ok(sample) = self.link.consumer.pop() {
             self.raw.push(sample);
@@ -50,8 +50,8 @@ impl InputPath {
     }
 }
 
-/// Haut-parleur ouvert : trames stéréo de 48 kHz converties à sa
-/// fréquence, canal par canal.
+/// Open speaker: 48 kHz stereo frames converted to its
+/// rate, channel by channel.
 pub(super) struct OutputPath {
     pub(super) link: PlaybackLink,
     resamplers: [Resampler; 2],
@@ -73,13 +73,13 @@ impl OutputPath {
         }
     }
 
-    /// Le haut-parleur doit toujours trouver de quoi remplir son prochain
-    /// appel, mais pas davantage : chaque échantillon d'avance est du délai.
+    /// The speaker must always find enough to fill its next
+    /// call, but no more: each sample of lead is delay.
     pub(super) fn needs_more(&self) -> bool {
         self.link.queued() < self.link.period() + self.margin
     }
 
-    /// Écrit une trame stéréo entrelacée.
+    /// Writes an interleaved stereo frame.
     pub(super) fn write(&mut self, frame: &[f32; STEREO_FRAME_SAMPLES]) {
         let [left, right] = &mut self.channels;
         for pair in frame.as_chunks::<2>().0 {

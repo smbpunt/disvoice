@@ -1,7 +1,7 @@
-//! Menu de modération vocale de la fiche d'un participant (F108, F110,
-//! F111) : couper ou rétablir son micro, le déplacer vers un autre canal
-//! vocal, le sortir du vocal. Présent pour un admin seulement, jamais sur
-//! soi-même.
+//! Voice moderation menu of a participant's card (F108, F110,
+//! F111): cut or restore their microphone, move them to another voice
+//! channel, remove them from voice. Present for an admin only, never on
+//! oneself.
 
 use disvoice_protocol::{ChannelKind, ServerMute, UserId};
 
@@ -10,29 +10,29 @@ use super::super::model::can_moderate;
 use crate::i18n::{Lang, VoiceLabel, VoiceText};
 use crate::state::ServerState;
 
-/// Action du menu de modération.
+/// Moderation menu action.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModerationAction {
-    /// Libellé du bouton.
+    /// Button label.
     pub label: String,
-    /// Action d'un clic.
+    /// Click action.
     pub intent: Intent,
 }
 
-/// Menu de modération vocale d'un participant, pour un admin.
+/// Voice moderation menu of a participant, for an admin.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModerationView {
-    /// Couper ou rétablir son micro (F108), qu'il soit en vocal ou non.
+    /// Cut or restore their microphone (F108), whether in voice or not.
     pub mute: ModerationAction,
-    /// Le déplacer vers chacun des autres canaux vocaux (F110), réservés
-    /// compris ; vide hors du vocal.
+    /// Move them to each of the other voice channels (F110), reserved
+    /// ones included; empty outside voice.
     pub moves: Vec<ModerationAction>,
-    /// Le sortir du vocal (F111) ; absent hors du vocal.
+    /// Remove them from voice (F111); absent outside voice.
     pub remove: Option<ModerationAction>,
 }
 
-/// Menu de `user` vu par l'utilisateur de `state` ; `None` pour un membre
-/// ou sur soi-même.
+/// Menu of `user` as seen by the user of `state`; `None` for a member
+/// or on oneself.
 pub(super) fn menu(state: &ServerState, user: UserId, lang: Lang) -> Option<ModerationView> {
     if !can_moderate(state, user) {
         return None;

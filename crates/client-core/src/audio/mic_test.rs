@@ -1,50 +1,50 @@
-//! « Tester mon micro » (F127), type pur : on enregistre jusqu'à
-//! 20 secondes la voix telle qu'elle partirait (après gain, annulation
-//! d'écho et réduction de bruit choisie), on arrête quand on veut, puis
-//! elle est rejouée localement. Rien n'est envoyé : la porte du micro reste
-//! fermée pendant tout le test.
+//! "Test my microphone" (F127), pure type: we record up to
+//! 20 seconds of the voice as it would go out (after gain, echo
+//! cancellation and the chosen noise reduction), stop whenever we want, then
+//! it is replayed locally. Nothing is sent: the microphone gate stays
+//! closed for the whole test.
 //!
-//! Le tampon de 20 s est réservé d'un coup au début de l'enregistrement,
-//! sur le thread de traitement : aucune réallocation ensuite, et rien dans
-//! les rappels temps réel.
+//! The 20 s buffer is reserved all at once at the start of the recording,
+//! on the processing thread: no reallocation afterwards, and nothing in
+//! the real-time callbacks.
 
 use super::SAMPLE_RATE;
 
-/// Durée maximale d'un enregistrement, en secondes.
+/// Maximum duration of a recording, in seconds.
 pub(crate) const MAX_TEST_SECONDS: usize = 20;
 
-/// Échantillons d'un enregistrement de 20 s.
+/// Samples of a 20 s recording.
 const MAX_TEST_SAMPLES: usize = MAX_TEST_SECONDS * SAMPLE_RATE as usize;
 
-/// Étape du test du micro.
+/// Microphone test step.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum MicTestPhase {
     /// Pas de test.
     #[default]
     Idle,
-    /// Enregistrement, 20 s au plus.
+    /// Recording, 20 s at most.
     Recording,
-    /// Relecture de l'enregistrement.
+    /// Playback of the recording.
     Playing,
 }
 
-/// Action de l'utilisateur sur le test.
+/// User action on the test.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum MicTestAction {
     /// Commence un enregistrement (en abandonnant un test en cours).
     Start,
-    /// Arrête l'enregistrement, qui est alors rejoué, ou la relecture.
+    /// Stops the recording, which is then replayed, or the playback.
     Stop,
-    /// Abandonne le test, sans relecture (réglages quittés).
+    /// Abandons the test, without playback (settings left).
     Cancel,
 }
 
-/// Test du micro.
+/// Microphone test.
 #[derive(Debug, Default)]
 pub(crate) struct MicTest {
     phase: MicTestPhase,
     recording: Vec<f32>,
-    /// Prochain échantillon rejoué.
+    /// Next sample replayed.
     position: usize,
 }
 
@@ -76,8 +76,8 @@ impl MicTest {
         }
     }
 
-    /// Ajoute un bloc traité à l'enregistrement en cours ; à 20 s,
-    /// l'enregistrement s'arrête et la relecture commence.
+    /// Adds a processed block to the current recording; at 20 s,
+    /// the recording stops and playback begins.
     pub(crate) fn record(&mut self, block: &[f32]) {
         if self.phase != MicTestPhase::Recording {
             return;
@@ -90,8 +90,8 @@ impl MicTest {
         }
     }
 
-    /// Ajoute la suite de la relecture à ce que joue le haut-parleur ; à la
-    /// fin de l'enregistrement, le test est terminé.
+    /// Adds the rest of the playback to what the speaker plays; at the
+    /// end of the recording, the test is over.
     pub(crate) fn replay_into(&mut self, out: &mut [f32]) {
         if self.phase != MicTestPhase::Playing {
             return;
@@ -111,7 +111,7 @@ impl MicTest {
         self.phase = MicTestPhase::Playing;
     }
 
-    /// Fin du test : le tampon de 20 s est rendu.
+    /// End of the test: the 20 s buffer is returned.
     fn finish(&mut self) {
         self.recording = Vec::new();
         self.position = 0;
@@ -134,7 +134,7 @@ mod tests {
         played
     }
 
-    /// F127 : l'enregistrement est borné à 20 s, puis rejoué de lui-même.
+    /// F127: the recording is bounded to 20 s, then replayed by itself.
     #[test]
     fn the_recording_is_bounded_to_20_seconds() {
         let mut test = MicTest::default();
@@ -145,13 +145,13 @@ mod tests {
         }
         assert_eq!(test.phase(), MicTestPhase::Playing);
         assert_eq!(test.recording.len(), 20 * 48_000);
-        assert_eq!(test.recording.capacity(), capacity, "aucune réallocation");
+        assert_eq!(test.recording.capacity(), capacity, "no reallocation");
         let played = replay_all(&mut test);
         assert_eq!(played.iter().filter(|s| **s != 0.0).count(), 20 * 48_000);
         assert_eq!(test.phase(), MicTestPhase::Idle);
     }
 
-    /// F127 : arrêté plus tôt, l'enregistrement est rejoué tel quel.
+    /// F127: stopped earlier, the recording is replayed as is.
     #[test]
     fn stopped_early_the_recording_is_replayed_as_is() {
         let mut test = MicTest::default();
@@ -180,14 +180,14 @@ mod tests {
         test.apply(MicTestAction::Stop);
         assert_eq!(test.phase(), MicTestPhase::Idle);
         test.replay_into(&mut out);
-        assert_eq!(out, [0.5; BLOCK_SAMPLES], "plus rien n'est ajouté");
+        assert_eq!(out, [0.5; BLOCK_SAMPLES], "nothing more is added");
 
         test.apply(MicTestAction::Start);
         test.apply(MicTestAction::Stop);
         assert_eq!(test.phase(), MicTestPhase::Idle);
     }
 
-    /// Réglages quittés : le test s'arrête net, sans relecture.
+    /// Settings left: the test stops dead, without playback.
     #[test]
     fn a_cancelled_test_ends_without_replay() {
         let mut test = MicTest::default();

@@ -11,6 +11,6 @@ pub enum MessageMenuIntent {
     /// other.
     Open(MessageId),
     /// Click outside the menu, the thread scrolled, or the text copied by
-    /// "Copier le texte": closes it.
+    /// "Copy the text": closes it.
     Close,
 }

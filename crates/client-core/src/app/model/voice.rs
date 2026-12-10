@@ -1,8 +1,8 @@
-//! Vocal : rejoindre et quitter (F07), micro et casque (F21) et leur état
-//! annoncé au serveur (F140), qui parle (F25), volume par utilisateur
-//! (F24) et volume des voix (F182), état du transport vocal, sons
-//! d'interface de mes gestes (F58, F137) et ce que doit faire la chaîne
-//! audio (pilotée par le moteur).
+//! Voice: join and leave (F07), microphone and headset (F21) and their state
+//! announced to the server (F140), who speaks (F25), per-user volume
+//! (F24) and voices volume (F182), voice transport state, interface
+//! sounds of my gestures (F58, F137) and what the audio chain must do
+//! (driven by the engine).
 
 use disvoice_protocol::{Bitrate, ChannelId, ClientMessage, SelfVoice, SpeakingState, UserId};
 
@@ -17,20 +17,20 @@ use crate::i18n::{ConnectionText, ErrorText, Translated, VoiceText};
 use crate::servers::{ConnectionStatus, RequestError, ServerId, VoiceStatus};
 use crate::state::ServerState;
 
-/// Ce que doit faire la chaîne audio quand elle doit tourner.
+/// What the audio chain must do when it must run.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct AudioPlan {
-    /// Réglages, avec les volumes du serveur du vocal actif.
+    /// Settings, with the volumes of the active voice's server.
     pub(crate) settings: AudioSettings,
-    /// Débit du canal vocal actif (F26), ou par défaut.
+    /// Bitrate of the active voice channel (F26), or default.
     pub(crate) bitrate: Bitrate,
-    /// Micro coupé par un admin sur le serveur du vocal actif (F108).
+    /// Microphone cut by an admin on the active voice's server (F108).
     pub(crate) admin_mute: AdminMute,
 }
 
 impl AppModel {
-    /// Rejoint un canal vocal du serveur affiché et montre sa vue d'appel
-    /// (F07, F181) ; déjà rejoint, ramène seulement la vue d'appel (F184).
+    /// Joins a voice channel of the displayed server and shows its call view
+    /// (F07, F181); already joined, only brings back the call view (F184).
     pub(super) fn join_voice(
         &mut self,
         channel: ChannelId,
@@ -64,7 +64,7 @@ impl AppModel {
         commands
     }
 
-    /// Raccroche ; le son de départ part avant que la chaîne ne s'arrête.
+    /// Hangs up; the leaving sound goes out before the chain stops.
     pub(super) fn leave_voice(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         match states.active_voice() {
             Some(_) => self
@@ -76,17 +76,17 @@ impl AppModel {
         }
     }
 
-    /// Son d'interface, s'il doit être joué : « Sons d'interface » coché,
-    /// casque ouvert sauf pour « Casque coupé » (F138).
+    /// Interface sound, if it must be played: "Interface sounds" ticked,
+    /// headset open except for "Headset muted" (F138).
     pub(super) fn cue_command(&self, kind: CueKind) -> Option<Command> {
         let audio = &self.prefs.audio;
         cue_allowed(kind, audio.cues, audio.mute).then_some(Command::Cue(kind))
     }
 
-    /// Micro coupé ou ouvert ; avec le casque coupé, rouvre tout (F21).
-    /// Sans effet ni son tant qu'un admin a coupé le micro (F109) : le
-    /// réglage local changerait sans que rien ne se voie. Joue « Micro
-    /// coupé » ou « Micro rétabli », au clic comme au raccourci (F137).
+    /// Microphone muted or open; with the headset muted, reopens everything (F21).
+    /// No effect or sound as long as an admin has cut the microphone (F109): the
+    /// local setting would change without anything showing. Plays "Microphone
+    /// muted" or "Microphone restored", on click as on shortcut (F137).
     pub(super) fn toggle_mic(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         if server_muted(states) {
             return Vec::new();
@@ -99,8 +99,8 @@ impl AppModel {
         self.set_mute(mute, cue)
     }
 
-    /// Casque coupé (micro compris) ou rouvert, en retrouvant l'état du
-    /// micro d'avant (F21). Joue « Casque coupé » ou « Casque rétabli »
+    /// Headset muted (microphone included) or reopened, restoring the previous
+    /// microphone state (F21). Plays "Headset muted" or "Headset restored"
     /// (F137).
     pub(super) fn toggle_deafen(&mut self) -> Vec<Command> {
         let (mute, cue) = match self.prefs.audio.mute {
@@ -116,9 +116,9 @@ impl AppModel {
         self.set_mute(mute, cue)
     }
 
-    /// Nouvel état du micro et du casque, enregistré, puis son de la
-    /// bascule, décidé avec le nouvel état : le moteur le donne à la
-    /// chaîne audio avant de jouer le son.
+    /// New state of the microphone and headset, saved, then the toggle's
+    /// sound, decided with the new state: the engine gives it to the
+    /// audio chain before playing the sound.
     fn set_mute(&mut self, mute: MuteState, cue: CueKind) -> Vec<Command> {
         self.prefs.audio.mute = mute;
         let mut commands = vec![self.save_audio()];
@@ -126,9 +126,9 @@ impl AppModel {
         commands
     }
 
-    /// Micro et casque à annoncer au serveur (F140) : `join_voice`, puis
-    /// `set_self_voice` à chaque bascule, reconnexion comprise. Le moteur
-    /// le donne au gestionnaire de serveurs après chaque changement.
+    /// Microphone and headset to announce to the server (F140): `join_voice`, then
+    /// `set_self_voice` at each toggle, reconnection included. The engine
+    /// gives it to the server manager after each change.
     pub(crate) fn self_voice(&self) -> SelfVoice {
         match self.prefs.audio.mute {
             MuteState::Open => SelfVoice::Open,
@@ -137,7 +137,7 @@ impl AppModel {
         }
     }
 
-    /// Fiche d'un utilisateur en ligne du serveur affiché (F24).
+    /// Card of an online user of the displayed server (F24).
     pub(super) fn open_user(&mut self, user: UserId, states: &dyn ServerStates) -> Vec<Command> {
         let Some(server) = self.selected() else {
             return Vec::new();
@@ -151,8 +151,8 @@ impl AppModel {
         Vec::new()
     }
 
-    /// Le transport vocal d'un serveur change d'état. Une fois connecté, un
-    /// début de parole en cours est annoncé (F25).
+    /// A server's voice transport changes state. Once connected, a speech
+    /// start in progress is announced (F25).
     pub(crate) fn voice_changed(
         &mut self,
         server: ServerId,
@@ -180,7 +180,7 @@ impl AppModel {
         }
     }
 
-    /// L'activation vocale détecte un début ou une fin de parole (F25).
+    /// Voice activation detects a start or an end of speech (F25).
     pub(crate) fn speaking_changed(
         &mut self,
         speaking: SpeakingState,
@@ -193,7 +193,7 @@ impl AppModel {
         self.announce_speaking(states)
     }
 
-    /// Annonce l'état de parole au serveur du vocal actif.
+    /// Announces the speech state to the active voice's server.
     fn announce_speaking(&self, states: &dyn ServerStates) -> Vec<Command> {
         let Some((server, _)) = states.active_voice() else {
             return Vec::new();
@@ -207,10 +207,10 @@ impl AppModel {
         }]
     }
 
-    /// Ce que doit faire la chaîne audio : rien hors du vocal, sauf pendant
-    /// le test du micro de l'onglet audio des réglages ; sinon les réglages,
-    /// les volumes du serveur du vocal, multipliés par le volume des voix
-    /// (F182), et le débit de son canal (F26).
+    /// What the audio chain must do: nothing outside voice, except during
+    /// the microphone test of the settings audio tab; otherwise the settings,
+    /// the volumes of the voice's server, multiplied by the voices volume
+    /// (F182), and its channel's bitrate (F26).
     pub(crate) fn audio_plan(&self, states: &dyn ServerStates) -> Option<AudioPlan> {
         let voice = states.active_voice();
         if voice.is_none() && !self.wants_level() {
@@ -222,10 +222,10 @@ impl AppModel {
         let bitrate = voice
             .and_then(|(server, channel)| states.state(server)?.channel_bitrate(channel))
             .unwrap_or(Bitrate::DEFAULT);
-        // Volume des voix (F182) : multiplié ici, la chaîne audio reçoit
-        // des volumes par utilisateur comme avant. Tous les utilisateurs en
-        // ligne du serveur sont réglés, pas seulement ceux du canal : une
-        // voix qui arrive avant son `VoiceJoined` est déjà atténuée.
+        // Voices volume (F182): multiplied here, the audio chain receives
+        // per-user volumes as before. All the online users of the
+        // server are set, not only those of the channel: a voice
+        // that arrives before its `VoiceJoined` is already attenuated.
         let present = voice
             .and_then(|(server, channel)| Some(audible_users(states.state(server)?, channel)))
             .unwrap_or_default();
@@ -243,8 +243,8 @@ impl AppModel {
         })
     }
 
-    /// Le gestionnaire refuse de rejoindre le canal (serveur arrêté…) : la
-    /// vue d'appel laisse place au chat.
+    /// The manager refuses to join the channel (server stopped...): the
+    /// call view gives way to the chat.
     pub(crate) fn join_failed(
         &mut self,
         server: ServerId,
@@ -260,7 +260,7 @@ impl AppModel {
         self.follow_voice(states)
     }
 
-    /// La chaîne audio s'est arrêtée : on ne parle plus, plus de niveau.
+    /// The audio chain stopped: no one speaks any more, no level.
     pub(crate) fn audio_stopped(&mut self) {
         self.speaking = SpeakingState::Silent;
         self.level = None;
@@ -268,7 +268,7 @@ impl AppModel {
         self.noise_status_changed(crate::audio::NoiseStatus::AsChosen);
     }
 
-    /// Échec de la chaîne audio (périphérique absent, accès refusé…).
+    /// Audio chain failure (device absent, access denied...).
     pub(crate) fn audio_failed(&mut self, error: &crate::audio::AudioError) {
         self.notice = Some(Translated::new(|lang| {
             VoiceText::AudioFailed(ErrorText::Audio(error).text(lang)).text(lang)
@@ -276,8 +276,8 @@ impl AppModel {
     }
 }
 
-/// Mon micro est-il coupé par un admin sur le serveur du vocal actif
-/// (F108) ?
+/// Is my microphone cut by an admin on the active voice's server
+/// (F108)?
 pub(crate) fn server_muted(states: &dyn ServerStates) -> bool {
     states
         .active_voice()
@@ -285,8 +285,8 @@ pub(crate) fn server_muted(states: &dyn ServerStates) -> bool {
         .is_some_and(|state| state.is_server_muted(state.user_id()))
 }
 
-/// Utilisateurs que le volume des voix doit régler (F182) : ceux en ligne
-/// sur le serveur et ceux du canal vocal, même pas encore annoncés en ligne.
+/// Users whom the voices volume must set (F182): those online
+/// on the server and those of the voice channel, even not yet announced online.
 fn audible_users(state: &ServerState, channel: ChannelId) -> Vec<UserId> {
     let mut users: Vec<UserId> = state.users().iter().map(|user| user.user_id).collect();
     users.extend(state.voice_participants(channel));

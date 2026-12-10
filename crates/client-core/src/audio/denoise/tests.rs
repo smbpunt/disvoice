@@ -1,5 +1,5 @@
-//! Tests de l'étage de réduction de bruit : choix du niveau, fondu au
-//! changement. « Avancée » est testée dans `tests/advanced.rs`.
+//! Tests of the noise reduction stage: level choice, crossfade at
+//! the change. "Advanced" is tested in `tests/advanced.rs`.
 
 #[cfg(feature = "deepfilter")]
 mod advanced;
@@ -23,14 +23,14 @@ fn plain_stage(level: NoiseReduction) -> NoiseStage {
     NoiseStage::with(level, Box::new(Scale(0.5)))
 }
 
-/// Un bloc constant passé dans l'étage.
+/// A constant block passed through the stage.
 fn processed(stage: &mut NoiseStage, value: f32) -> [f32; BLOCK_SAMPLES] {
     let mut block = [value; BLOCK_SAMPLES];
     stage.process(&mut block);
     block
 }
 
-/// Plus grand écart entre deux échantillons voisins.
+/// Largest gap between two neighbouring samples.
 fn largest_step(samples: &[f32]) -> f32 {
     samples
         .windows(2)
@@ -51,7 +51,7 @@ fn the_level_chooses_whether_the_denoiser_runs() {
     assert_eq!(stage.status(), NoiseStatus::AsChosen);
 }
 
-/// Changement de niveau : fondu enchaîné sur un bloc, sans saut du signal.
+/// Level change: crossfade over one block, without a jump in the signal.
 #[test]
 fn a_level_change_fades_over_one_block_without_a_jump() {
     let mut stage = plain_stage(NoiseReduction::Off);

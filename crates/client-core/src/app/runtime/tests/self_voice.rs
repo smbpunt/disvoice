@@ -1,7 +1,7 @@
-//! État micro/casque de chacun (F140) contre un vrai serveur : celui de
-//! Bob apparaît chez Alice dès son arrivée (coupé avant de rejoindre), à
-//! chaque bascule pendant le vocal, au clic comme au raccourci, et après
-//! une reconnexion.
+//! Microphone/headset state of everyone (F140) against a real server: Bob's
+//! appears at Alice's from his arrival (muted before joining), at
+//! each toggle during voice, by click as by shortcut, and after
+//! a reconnection.
 
 use std::time::Duration;
 
@@ -22,7 +22,7 @@ const HEADPHONE_CORAL: ParticipantIcon = ParticipantIcon {
     tone: IconTone::SelfMuted,
 };
 
-/// Icônes de `nickname` dans le salon, s'il y est.
+/// Icons of `nickname` in the room, if they are there.
 fn icons(view: &AppView, nickname: &str) -> Option<Vec<ParticipantIcon>> {
     channel(view, "salon")?
         .participants
@@ -31,7 +31,7 @@ fn icons(view: &AppView, nickname: &str) -> Option<Vec<ParticipantIcon>> {
         .map(|participant| participant.icons.clone())
 }
 
-/// Attend que `client` voie Bob dans le salon avec ces icônes.
+/// Waits for `client` to see Bob in the room with these icons.
 async fn sees_bob(client: &mut Client, what: &str, expected: &[ParticipantIcon]) {
     client
         .wait(what, |view| {
@@ -49,21 +49,31 @@ async fn self_voice_is_seen_on_arrival_and_live() {
     alice.add_server(&server, "alice").await;
     bob.add_server(&server, "bob").await;
 
-    // Micro coupé avant de rejoindre : visible dès l'arrivée.
+    // Microphone muted before joining: visible from the arrival.
     bob.send(Intent::ToggleMic);
-    bob.wait("micro coupé", |view| view.controls.mic_muted)
+    bob.wait("microphone muted", |view| view.controls.mic_muted)
         .await;
     join_salon(&mut bob).await;
-    sees_bob(&mut alice, "Bob arrivé micro coupé", &[MIC_CORAL]).await;
-    sees_bob(&mut bob, "Bob se voit micro coupé", &[MIC_CORAL]).await;
+    sees_bob(
+        &mut alice,
+        "Bob arrived with microphone muted",
+        &[MIC_CORAL],
+    )
+    .await;
+    sees_bob(
+        &mut bob,
+        "Bob sees himself with microphone muted",
+        &[MIC_CORAL],
+    )
+    .await;
 
-    // Bascules pendant le vocal.
+    // Toggles during voice.
     bob.send(Intent::ToggleDeafen);
-    sees_bob(&mut alice, "casque de Bob coupé", &[HEADPHONE_CORAL]).await;
+    sees_bob(&mut alice, "Bob's headset muted", &[HEADPHONE_CORAL]).await;
     bob.send(Intent::ToggleDeafen);
     sees_bob(
         &mut alice,
-        "casque rouvert, micro toujours coupé",
+        "headset reopened, microphone still muted",
         &[MIC_CORAL],
     )
     .await;
@@ -75,8 +85,8 @@ async fn self_voice_is_seen_on_arrival_and_live() {
     server.shutdown().await;
 }
 
-/// F08 et F140 : Bob coupe son casque pendant la coupure ; revenu dans le
-/// salon après la reconnexion, son état est celui choisi.
+/// F08 and F140: Bob mutes his headset during the cut; back in the
+/// room after the reconnection, his state is the one chosen.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn self_voice_is_sent_again_after_a_reconnection() {
     let data = tempfile::tempdir().expect("dossier temporaire");
@@ -87,7 +97,7 @@ async fn self_voice_is_sent_again_after_a_reconnection() {
     alice.add_server(&first, "alice").await;
     bob.add_server(&first, "bob").await;
     join_salon(&mut bob).await;
-    sees_bob(&mut alice, "Bob dans le salon", &[]).await;
+    sees_bob(&mut alice, "Bob in the room", &[]).await;
 
     first.shutdown().await;
     bob.wait("liaison vocale perdue", |view| {
@@ -97,14 +107,14 @@ async fn self_voice_is_sent_again_after_a_reconnection() {
     })
     .await;
     bob.send(Intent::ToggleDeafen);
-    bob.wait("casque coupé", |view| view.controls.deafened)
+    bob.wait("headset muted", |view| view.controls.deafened)
         .await;
 
     let again = server_on(data.path(), port).await;
-    sees_bob(&mut alice, "Bob revenu, casque coupé", &[HEADPHONE_CORAL]).await;
+    sees_bob(&mut alice, "Bob back, headset muted", &[HEADPHONE_CORAL]).await;
     sees_bob(
         &mut bob,
-        "Bob se voit revenu, casque coupé",
+        "Bob sees himself back, headset muted",
         &[HEADPHONE_CORAL],
     )
     .await;
@@ -114,8 +124,8 @@ async fn self_voice_is_sent_again_after_a_reconnection() {
     again.shutdown().await;
 }
 
-/// Le raccourci du micro passe par la même bascule que le bouton : l'état
-/// part au serveur de la même façon.
+/// The microphone shortcut goes through the same toggle as the button: the state
+/// goes to the server the same way.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_shortcut_toggle_is_seen_by_the_others() {
     let data = tempfile::tempdir().expect("dossier temporaire");
@@ -126,17 +136,25 @@ async fn a_shortcut_toggle_is_seen_by_the_others() {
     alice.add_server(&server, "alice").await;
     bob.add_server(&server, "bob").await;
     join_salon(&mut bob).await;
-    sees_bob(&mut alice, "Bob dans le salon", &[]).await;
+    sees_bob(&mut alice, "Bob in the room", &[]).await;
 
     let deadline = tokio::time::Instant::now() + super::WAIT;
     while fake.watching().is_none() {
-        assert!(tokio::time::Instant::now() < deadline, "raccourcis écoutés");
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "shortcuts listened to"
+        );
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     let mic = ShortcutLine::Toggle(ShortcutAction::ToggleMic);
     fake.send_line(mic, InputEvent::Pressed);
     fake.send_line(mic, InputEvent::Released);
-    sees_bob(&mut alice, "micro de Bob coupé au raccourci", &[MIC_CORAL]).await;
+    sees_bob(
+        &mut alice,
+        "Bob's microphone muted by shortcut",
+        &[MIC_CORAL],
+    )
+    .await;
 
     alice.shutdown().await;
     bob.shutdown().await;

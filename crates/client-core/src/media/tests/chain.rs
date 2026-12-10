@@ -1,4 +1,4 @@
-//! Partager, regarder, perdre des paquets, basculer d'un partage à l'autre.
+//! Sharing, watching, losing packets, switching from one share to another.
 
 use std::time::Duration;
 
@@ -12,14 +12,14 @@ use crate::audio::codec::{STEREO_FRAME_SAMPLES, ShareAudioDecoder};
 use crate::audio::test_signals::rising_zero_crossings;
 use crate::voice::IncomingFrame;
 
-/// Qualité minimale d'une image reçue, en dB.
+/// Minimum quality of a received image, in dB.
 const MIN_PSNR: f64 = 30.0;
 
-/// Toutes les images vues sont fidèles à l'image envoyée et viennent de `tag`.
+/// All the images seen are faithful to the sent image and come from `tag`.
 fn assert_faithful(frames: &[Seen], tag: u8) {
     for frame in frames {
-        assert_eq!(frame.tag, tag, "image d'un autre partage : {frame:?}");
-        assert!(frame.psnr > MIN_PSNR, "image dégradée : {frame:?}");
+        assert_eq!(frame.tag, tag, "image from another share: {frame:?}");
+        assert!(frame.psnr > MIN_PSNR, "degraded image: {frame:?}");
     }
 }
 
@@ -37,20 +37,20 @@ async fn a_viewer_sees_the_shared_screen_and_hears_it_in_stereo() {
     let mut audio = bob.watch(alice.id()).await;
 
     let first = first_frame_of(&bob, 1).await;
-    assert!(first.psnr > MIN_PSNR, "première image dégradée : {first:?}");
-    assert_eq!(first.size, FULL_HD, "image reçue d'une autre taille");
-    // Cinq images de suite, sans fenêtre de temps : OpenH264 logiciel en
-    // 1080p est lent sur une petite machine.
+    assert!(first.psnr > MIN_PSNR, "first image degraded: {first:?}");
+    assert_eq!(first.size, FULL_HD, "image received at another size");
+    // Five images in a row, without a time window: software OpenH264 at
+    // 1080p is slow on a small machine.
     let frames = frames_until(&bob, 5).await;
     assert_faithful(&frames, 1);
     assert!(frames.iter().all(|frame| frame.size == FULL_HD));
     assert!(
         frames.windows(2).all(|pair| pair[1].index > pair[0].index),
-        "images dans le désordre"
+        "images out of order"
     );
 
-    // Deux secondes de son (100 trames de 20 ms), le temps qu'elles
-    // arrivent.
+    // Two seconds of sound (100 frames of 20 ms), the time for them to
+    // arrive.
     let packets = audio_until(&mut audio, alice.id(), 100).await;
     let (left, right) = decode(&packets);
     let (left_hz, right_hz) = (frequency(&left), frequency(&right));
@@ -62,10 +62,7 @@ async fn a_viewer_sees_the_shared_screen_and_hears_it_in_stereo() {
         (right_hz - BEEP_HZ.1).abs() < BEEP_HZ.1 * 0.1,
         "droite : {right_hz} Hz"
     );
-    assert!(
-        rms(&left) > 1.5 * rms(&right),
-        "gauche plus forte que droite"
-    );
+    assert!(rms(&left) > 1.5 * rms(&right), "left louder than right");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -74,7 +71,7 @@ async fn the_image_recovers_after_five_percent_loss() {
     let server = server(&data).await;
     let mut alice = Peer::join(&server, "alice").await;
     let mut bob = Peer::join(&server, "bob").await;
-    // Avant la première offre : le relais se glisse dans la réponse.
+    // Before the first offer: the relay slips into the answer.
     bob.proxy = Some(LossyProxy::start().await);
 
     alice
@@ -83,22 +80,22 @@ async fn the_image_recovers_after_five_percent_loss() {
     let _audio = bob.watch(alice.id()).await;
     first_frame_of(&bob, 1).await;
 
-    // Pertes jusqu'à ce que 30 paquets aient été perdus (quelques
-    // secondes à la cadence d'une machine rapide), quelle que soit la
-    // vitesse de la machine.
+    // Losses until 30 packets have been lost (a few
+    // seconds at the pace of a fast machine), whatever the
+    // machine's speed.
     let proxy = bob.proxy.as_ref().unwrap();
     proxy.set_loss_percent(5);
     let lossy = frames_while(&bob, |_| proxy.dropped() < 30).await;
     proxy.set_loss_percent(0);
     let last_lossy = lossy.last().map_or(0, |frame| frame.index);
-    // Reprise : cinq images plus récentes que la dernière vue pendant les
-    // pertes (une demande d'image clé et sa réponse).
+    // Resumption: five images more recent than the last one seen during the
+    // losses (a key frame request and its response).
     let after = frames_while(&bob, |seen| {
         seen.iter().filter(|frame| frame.index > last_lossy).count() < 5
     })
     .await;
 
-    // Une image décodée pendant ou après une perte n'est jamais abîmée.
+    // An image decoded during or after a loss is never damaged.
     assert_faithful(&lossy, 1);
     assert_faithful(&after, 1);
 }
@@ -114,8 +111,8 @@ async fn a_viewer_switches_from_one_share_to_another() {
     alice
         .share_pattern(small(), 1, Box::new(StereoBeep::default()))
         .await;
-    // Son impossible à capturer (F122) : la chaîne annonce le partage sans
-    // son, et le serveur le diffuse ainsi.
+    // Sound impossible to capture (F122): the chain announces the share without
+    // sound, and the server broadcasts it so.
     let announced = carol
         .share_pattern(small(), 2, Box::new(NoShareAudio))
         .await;
@@ -127,29 +124,29 @@ async fn a_viewer_switches_from_one_share_to_another() {
         })
         .await;
     let ServerMessage::ShareStarted { share } = started else {
-        unreachable!("filtré par expect");
+        unreachable!("filtered by expect");
     };
     assert_eq!(share.audio, ShareAudio::Silent);
     let _alice_audio = bob.watch(alice.id()).await;
     first_frame_of(&bob, 1).await;
 
-    // Les pistes de réception existent : pas de nouvelle offre. Rien
-    // d'Alice ne doit plus être montré une fois la bascule demandée.
+    // The receiving tracks exist: no new offer. Nothing from Alice must
+    // be shown any more once the switch is requested.
     let request = bob.share.request_watch(carol.id()).await.unwrap();
     bob.request(request).await;
     let (sender, mut carol_audio) = mpsc::channel(1_000);
     let decoder = Box::new(super::OpenH264Decoder::new().unwrap());
     let offer = bob.share.watch(carol.id(), decoder, sender).await.unwrap();
-    assert!(offer.is_none(), "renégociation inutile : {offer:?}");
+    assert!(offer.is_none(), "needless renegotiation: {offer:?}");
     first_frame_of(&bob, 2).await;
     let frames = frames_until(&bob, 5).await;
     assert_faithful(&frames, 2);
-    // Absence de son : fenêtre fixe d'observation (une machine lente ne
-    // peut que la rendre plus facile, pas faire échouer le test).
+    // No sound: fixed observation window (a slow machine can
+    // only make it easier, not make the test fail).
     let heard = collect_audio(&mut carol_audio, carol.id(), Duration::from_secs(1)).await;
-    assert!(heard.is_empty(), "son d'un partage sans son");
+    assert!(heard.is_empty(), "sound of a share without sound");
 
-    // Carol arrête : bob ne regarde plus rien.
+    // Carol stops: bob no longer watches anything.
     carol
         .request(ClientMessage::StopShare {
             user_id: carol.id(),
@@ -163,8 +160,8 @@ async fn a_viewer_switches_from_one_share_to_another() {
     assert_eq!(bob.share.watched(), None);
 }
 
-/// Attend `count` paquets de son du partage de `sharer` ; les rend dans
-/// l'ordre. Échoue après [`WAIT`].
+/// Waits for `count` share sound packets from `sharer`; returns them in
+/// order. Fails after [`WAIT`].
 async fn audio_until(
     audio: &mut mpsc::Receiver<IncomingFrame>,
     sharer: UserId,
@@ -173,8 +170,8 @@ async fn audio_until(
     let mut packets = Vec::new();
     tokio::time::timeout(WAIT, async {
         while packets.len() < count {
-            let frame = audio.recv().await.expect("son du partage coupé");
-            assert_eq!(frame.user_id, sharer, "son d'un autre partageur");
+            let frame = audio.recv().await.expect("share sound cut");
+            assert_eq!(frame.user_id, sharer, "sound from another sharer");
             packets.push(frame);
         }
     })
@@ -184,7 +181,7 @@ async fn audio_until(
     packets
 }
 
-/// Paquets de son du partage de `sharer` reçus pendant `duration`.
+/// Share sound packets from `sharer` received during `duration`.
 async fn collect_audio(
     audio: &mut mpsc::Receiver<IncomingFrame>,
     sharer: UserId,
@@ -193,15 +190,15 @@ async fn collect_audio(
     let deadline = tokio::time::Instant::now() + duration.min(WAIT);
     let mut packets = Vec::new();
     while let Ok(Some(frame)) = tokio::time::timeout_at(deadline, audio.recv()).await {
-        assert_eq!(frame.user_id, sharer, "son d'un autre partageur");
+        assert_eq!(frame.user_id, sharer, "sound from another sharer");
         packets.push(frame);
     }
     packets.sort_by_key(|frame| frame.rtp_time);
     packets
 }
 
-/// Canaux gauche et droit des paquets, sans la première demi-seconde
-/// (mise en route du codec).
+/// Left and right channels of the packets, without the first half-second
+/// (codec warm-up).
 fn decode(packets: &[IncomingFrame]) -> (Vec<f32>, Vec<f32>) {
     let mut decoder = ShareAudioDecoder::new().unwrap();
     let mut frame = [0.0f32; STEREO_FRAME_SAMPLES];
@@ -216,7 +213,7 @@ fn decode(packets: &[IncomingFrame]) -> (Vec<f32>, Vec<f32>) {
     (left, right)
 }
 
-/// Fréquence d'un son pur, par ses passages à zéro montants.
+/// Frequency of a pure tone, from its rising zero crossings.
 fn frequency(samples: &[f32]) -> f32 {
     rising_zero_crossings(samples) as f32 * 48_000.0 / samples.len() as f32
 }

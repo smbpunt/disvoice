@@ -1,14 +1,14 @@
-//! Ce que produit chaque bouton, relu par l'analyseur (F190, F191, F195) :
-//! sélections variées, sélections qui contiennent déjà des signes,
-//! lignes de liste et de citation, limites connues.
+//! What each button produces, read back by the parser (F190, F191, F195):
+//! varied selections, selections that already contain signs,
+//! list and quote lines, known limits.
 
 use super::*;
 
-/// Boutons à paire de signes.
+/// Buttons with a pair of signs.
 const PAIRS: [FormatButton; 5] = [Bold, Italic, Strike, Code, Spoiler];
 
-/// Morceaux (texte, style, place) de toutes les lignes de texte du
-/// document, hors blocs de code.
+/// Pieces (text, style, place) of all the text lines of the
+/// document, outside code blocks.
 fn all_spans(text: &str) -> Vec<(String, Style, &'static str)> {
     disvoice_text::parse(text)
         .blocks
@@ -26,7 +26,7 @@ fn all_spans(text: &str) -> Vec<(String, Style, &'static str)> {
         .collect()
 }
 
-/// Texte affiché, morceau après morceau.
+/// Displayed text, piece after piece.
 fn shown(text: &str) -> String {
     all_spans(text)
         .into_iter()
@@ -34,7 +34,7 @@ fn shown(text: &str) -> String {
         .collect()
 }
 
-/// Le morceau porte-t-il la mise en forme de `button` ?
+/// Does the piece carry the formatting of `button`?
 fn has(button: FormatButton, (_, style, place): &(String, Style, &str)) -> bool {
     match button {
         Bold => style.bold,
@@ -46,8 +46,8 @@ fn has(button: FormatButton, (_, style, place): &(String, Style, &str)) -> bool 
     }
 }
 
-/// Tout le texte affiché de `marked` porte-t-il la mise en forme de
-/// `button` ?
+/// Does all the displayed text of `marked` carry the formatting of
+/// `button`?
 fn all_have(marked: &str, button: FormatButton) -> bool {
     let spans = all_spans(&plain(marked));
     !spans.is_empty()
@@ -56,9 +56,9 @@ fn all_have(marked: &str, button: FormatButton) -> bool {
             .all(|span| span.0.trim().is_empty() || has(button, span))
 }
 
-/// Appuie sur `button` : le résultat est lu avec sa mise en forme partout
-/// et affiche le même texte ; le second clic revient au départ, ou
-/// enlève toute cette mise en forme, texte affiché inchangé.
+/// Presses `button`: the result is read with its formatting everywhere
+/// and displays the same text; the second click returns to the start, or
+/// removes all this formatting, displayed text unchanged.
 fn reads_and_toggles(start: &str, button: FormatButton) {
     let once = press(start, button);
     assert!(all_have(&once, button), "{start:?} {button:?} : {once:?}");
@@ -73,8 +73,8 @@ fn reads_and_toggles(start: &str, button: FormatButton) {
     assert_eq!(shown(&plain(&twice)), shown(&plain(start)), "{twice:?}");
 }
 
-/// F195 : accents, emoji, texte autour, sélection sur une ligne de liste,
-/// de citation ou numérotée : chaque bouton à paire est lu partout.
+/// F195: accents, emoji, surrounding text, selection on a list,
+/// quote or numbered line: each pair button is read everywhere.
 #[test]
 fn each_pair_button_is_read_on_varied_selections() {
     for button in PAIRS {
@@ -92,8 +92,8 @@ fn each_pair_button_is_read_on_varied_selections() {
     }
 }
 
-/// F195 : plusieurs lignes, dont des lignes de liste : chaque ligne est
-/// entourée après son signe de début de ligne, la liste reste une liste.
+/// F195: several lines, including list lines: each line is
+/// wrapped after its line-start sign, the list stays a list.
 #[test]
 fn list_and_quote_lines_keep_their_sign_first() {
     assert_eq!(press("«- un\n- deux»", Bold), "- **«un**\n- **deux»**");
@@ -110,8 +110,8 @@ fn list_and_quote_lines_keep_their_sign_first() {
     }
 }
 
-/// F195 : une sélection qui contient déjà des signes du même bouton en
-/// reçoit de nouveaux, lus par l'analyseur : jamais de signe resté visible.
+/// F195: a selection that already contains signs of the same button
+/// receives new ones, read by the parser: never a sign left visible.
 #[test]
 fn a_selection_holding_signs_of_the_same_button() {
     for (start, button) in [
@@ -129,23 +129,23 @@ fn a_selection_holding_signs_of_the_same_button() {
     ] {
         reads_and_toggles(start, button);
     }
-    // Italique et code : les signes du dedans sont fondus dans la paire.
+    // Italic and code: the inner signs are merged into the pair.
     assert_eq!(press("«*a* b»", Italic), "*«a b»*");
     assert_eq!(press("«`a` b»", Code), "`«a b»`");
-    // Gras : la paire du dedans reste, l'analyseur lit tout en gras.
+    // Bold: the inner pair stays, the parser reads everything as bold.
     assert_eq!(press("«**a** et **b**»", Bold), "**«**a** et **b**»**");
 }
 
-/// Limites connues : sans écriture que l'analyseur lirait correctement,
-/// le bouton laisse la ligne telle quelle plutôt que d'afficher des signes.
+/// Known limits: without a writing the parser would read correctly,
+/// the button leaves the line as is rather than displaying signs.
 #[test]
 fn known_limits_leave_the_line() {
-    // Un accent grave seul ne peut pas entrer dans du code (pas
-    // d'échappement dans la grammaire, F192).
+    // A lone backtick cannot go into code (no
+    // escape in the grammar, F192).
     assert_eq!(press("«a`b»", Code), "«a`b»");
-    // Sortir du gras un mot entouré de blancs : la fermeture devrait
-    // suivre un blanc, ce que la grammaire refuse (F190).
+    // Taking a word surrounded by blanks out of bold: the closing should
+    // follow a blank, which the grammar refuses (F190).
     assert_eq!(press("**a «b» c**", Bold), "**a «b» c**");
-    // Collé à des lettres des deux côtés, c'est possible.
+    // Stuck to letters on both sides, it is possible.
     assert_eq!(press("**ab«c»d**", Bold), "**ab**«c»**d**");
 }

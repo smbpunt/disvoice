@@ -1,30 +1,30 @@
-//! Icônes du micro et du casque à l'écran : mes boutons (F139) et l'état
-//! de chaque participant (F140).
+//! Microphone and headset icons on screen: my buttons (F139) and the state
+//! of each participant (F140).
 
-/// Icône du jeu Lucide pour le micro et le casque (F139, F140).
+/// Lucide icon set icon for the microphone and the headset (F139, F140).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VoiceIcon {
     /// Micro ouvert (`mic`).
     Mic,
-    /// Micro barré (`mic-off`).
+    /// Crossed-out microphone (`mic-off`).
     MicOff,
     /// Casque ouvert (`headphones`).
     Headphones,
-    /// Casque barré (`headphone-off`).
+    /// Crossed-out headset (`headphone-off`).
     HeadphoneOff,
 }
 
-/// Couleur d'une icône d'état d'un participant (F140).
+/// Color of a participant's state icon (F140).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IconTone {
-    /// Corail : micro ou casque coupé par l'utilisateur lui-même (R5 des
-    /// essais de la V1.4, comme sur la maquette `Appel`).
+    /// Coral: microphone or headset cut by the user themselves (R5 of the
+    /// V1.4 trials, like the `Appel` mockup).
     SelfMuted,
-    /// Rouge : coupé par un admin.
+    /// Red: cut by an admin.
     Danger,
 }
 
-/// Icône affichée à droite du nom d'un participant (F140).
+/// Icon displayed to the right of a participant's name (F140).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ParticipantIcon {
     /// Dessin.
@@ -33,40 +33,40 @@ pub struct ParticipantIcon {
     pub tone: IconTone,
 }
 
-/// État affiché sous le nom d'un participant dans la vue d'appel (F181) :
-/// un seul, le premier vrai dans l'ordre des variantes.
+/// State displayed under a participant's name in the call view (F181):
+/// one only, the first true in the order of the variants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CallStatus {
-    /// « Coupé par un admin » (F108, F109).
+    /// "Cut by an admin" (F108, F109).
     AdminMuted,
-    /// « Casque coupé ».
+    /// "Headset muted".
     Deafened,
-    /// « Micro coupé ».
+    /// "Microphone muted".
     Muted,
-    /// « Partage son écran » (F117).
+    /// "Shares their screen" (F117).
     Sharing,
     /// « Parle » (F25).
     Speaking,
     /// « Vous ».
     You,
-    /// « Écoute ».
+    /// "Listening".
     Listening,
 }
 
-/// Couleur de l'état sous un nom de la vue d'appel (F181).
+/// Color of the state under a name in the call view (F181).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StatusTone {
     /// Accent : il parle.
     Accent,
-    /// Rouge : coupé par un admin.
+    /// Red: cut by an admin.
     Danger,
-    /// Atténuée : tout le reste.
+    /// Muted: everything else.
     Muted,
 }
 
 impl CallStatus {
-    /// Couleur de cet état : l'accent pour la parole, comme l'anneau, le
-    /// rouge pour la coupure par un admin, comme son pictogramme (F140).
+    /// Color of this state: the accent for speech, like the ring, the
+    /// red for the cut by an admin, like its pictogram (F140).
     pub fn tone(self) -> StatusTone {
         match self {
             CallStatus::Speaking => StatusTone::Accent,

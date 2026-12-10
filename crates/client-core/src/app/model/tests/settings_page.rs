@@ -1,7 +1,7 @@
-//! Page de réglages à onglets (F61), micro ouvert sur l'onglet audio
-//! seulement (F62), menu sur le nom du serveur (F65) et réduction
-//! « Avancée » indisponible (F126), « Tester mon micro » (F127). Les
-//! journaux (F64, F149) sont dans `about`.
+//! Tabbed settings page (F61), microphone opened on the audio tab
+//! only (F62), menu on the server name (F65) and "Advanced"
+//! reduction unavailable (F126), "Test my microphone" (F127). The
+//! logs (F64, F149) are in `about`.
 
 use disvoice_protocol::{Role, ServerMessage};
 
@@ -15,19 +15,19 @@ use crate::servers::ServerId;
 fn page(harness: &Harness) -> SettingsView {
     match harness.view().modal {
         Some(ModalView::Settings(settings)) => *settings,
-        other => panic!("page de réglages attendue, reçu {other:?}"),
+        other => panic!("settings page expected, got {other:?}"),
     }
 }
 
 fn audio(harness: &Harness) -> AudioView {
     match page(harness) {
         SettingsView::Audio(audio) => *audio,
-        other => panic!("onglet audio attendu, reçu {other:?}"),
+        other => panic!("audio tab expected, got {other:?}"),
     }
 }
 
-/// F61 : la page s'ouvre sans aucun serveur, sur l'onglet audio, et
-/// passe d'un onglet à l'autre ; Échap la ferme.
+/// F61: the page opens without any server, on the audio tab, and
+/// goes from one tab to another; Esc closes it.
 #[test]
 fn settings_page_opens_without_a_server() {
     let mut harness = Harness::new();
@@ -39,15 +39,15 @@ fn settings_page_opens_without_a_server() {
         harness.intent(Intent::ShowSettingsTab(tab));
         assert_eq!(page(&harness).tab(), tab);
     }
-    // Les actions d'un autre onglet sont ignorées.
+    // The actions of another tab are ignored.
     assert!(harness.intent(Intent::ToggleCues).is_empty());
     assert_eq!(harness.model.prefs.audio.cues, crate::audio::Toggle::On);
     harness.intent(Intent::Cancel);
     assert!(harness.view().modal.is_none());
 }
 
-/// F62 : le micro (test et niveau en direct) ne s'ouvre que sur l'onglet
-/// audio ; hors du vocal, quitter l'onglet arrête la chaîne audio.
+/// F62: the microphone (test and live level) only opens on the audio
+/// tab; outside voice, leaving the tab stops the audio chain.
 #[test]
 fn microphone_opens_on_the_audio_tab_only() {
     let mut harness = Harness::new();
@@ -71,8 +71,8 @@ fn microphone_opens_on_the_audio_tab_only() {
     assert!(harness.model.audio_plan(&harness.states).is_some());
 }
 
-/// F65 : le menu sur le nom du serveur propose le jeton admin à un membre
-/// et l'administration à un admin ; toute autre action le ferme.
+/// F65: the menu on the server name offers the admin token to a member
+/// and administration to an admin; any other action closes it.
 #[test]
 fn server_menu_follows_the_role() {
     let mut harness = Harness::new();
@@ -115,13 +115,13 @@ fn server_menu_follows_the_role() {
     assert_eq!(harness.server_view().menu, None);
 }
 
-/// F126 : « Avancée » indisponible sur cette machine (publié par la chaîne
-/// audio) : l'onglet audio le dit, jusqu'à l'arrêt de la chaîne.
+/// F126: "Advanced" unavailable on this machine (published by the audio
+/// chain): the audio tab says so, until the chain stops.
 #[test]
 fn an_unavailable_advanced_level_is_shown() {
     let notice = |harness: &Harness| match page(harness) {
         SettingsView::Audio(audio) => audio.noise_notice,
-        other => panic!("onglet audio attendu, reçu {other:?}"),
+        other => panic!("audio tab expected, got {other:?}"),
     };
     let mut harness = Harness::new();
     harness.intent(Intent::OpenSettings);
@@ -140,7 +140,7 @@ fn an_unavailable_advanced_level_is_shown() {
     assert_eq!(notice(&harness), None);
 }
 
-/// F127 : le bouton du test suit l'étape publiée par la chaîne audio.
+/// F127: the test button follows the step published by the audio chain.
 #[test]
 fn the_mic_test_button_follows_the_phase() {
     let mut harness = Harness::new();

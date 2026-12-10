@@ -29,8 +29,8 @@ fn answer(ui: &ReactUi, key: TipKey) -> Option<Answer> {
     ui.open_tip(key).map(|tip| tip.answer.clone())
 }
 
-/// F208 : l'infobulle demande qui a réagi à son ouverture seulement ; la
-/// survoler à nouveau ne redemande rien tant que rien ne change.
+/// F208: the tooltip asks who reacted on opening only;
+/// hovering it again asks for nothing as long as nothing changes.
 #[test]
 fn the_tip_asks_once_and_keeps_the_answer() {
     let mut ui = ReactUi::default();
@@ -40,16 +40,16 @@ fn the_tip_asks_once_and_keeps_the_answer() {
     assert!(!ui.reactors_arrived(thumbs, reactors(&["alice"], 1)));
     ui.pointer(thumbs, Chip, Left);
     assert!(ui.open_tip(thumbs).is_none());
-    assert!(!ui.pointer(thumbs, Chip, Entered), "réponse gardée");
+    assert!(!ui.pointer(thumbs, Chip, Entered), "response kept");
     assert_eq!(
         answer(&ui, thumbs),
         Some(Answer::Known(reactors(&["alice"], 1)))
     );
 }
 
-/// B1 : GPUI annonce l'entrée dans l'infobulle avant la sortie de la
-/// pastille ; dans les deux ordres, l'infobulle reste ouverte, puis se
-/// ferme quand le curseur quitte l'infobulle.
+/// B1: GPUI announces entry into the tooltip before exit from the
+/// pill; in both orders, the tooltip stays open, then
+/// closes when the cursor leaves the tooltip.
 #[test]
 fn moving_from_the_chip_to_the_tip_keeps_it_open_in_both_orders() {
     for tip_first in [true, false] {
@@ -69,7 +69,7 @@ fn moving_from_the_chip_to_the_tip_keeps_it_open_in_both_orders() {
     }
 }
 
-/// Une demande à la fois : un survol pendant la demande n'en ajoute pas.
+/// One request at a time: a hover during the request adds none.
 #[test]
 fn only_one_request_is_in_flight() {
     let mut ui = ReactUi::default();
@@ -77,7 +77,7 @@ fn only_one_request_is_in_flight() {
     assert!(ui.pointer(thumbs, Chip, Entered));
     ui.pointer(thumbs, Chip, Left);
     assert!(!ui.pointer(thumbs, Chip, Entered));
-    // Une réaction change pendant la demande : on redemande à l'arrivée.
+    // A reaction changes during the request: we ask again on arrival.
     assert!(!ui.reactions_changed(thumbs, false));
     assert!(ui.reactors_arrived(thumbs, reactors(&["alice"], 1)));
     assert!(!ui.reactors_arrived(thumbs, reactors(&["alice", "bob"], 2)));
@@ -87,7 +87,7 @@ fn only_one_request_is_in_flight() {
     );
 }
 
-/// Échec : l'infobulle le dit ; un nouveau survol redemande.
+/// Failure: the tooltip says so; a new hover asks again.
 #[test]
 fn a_failure_is_shown_and_a_new_hover_retries() {
     let mut ui = ReactUi::default();
@@ -95,8 +95,8 @@ fn a_failure_is_shown_and_a_new_hover_retries() {
     ui.pointer(thumbs, Chip, Entered);
     ui.reactors_failed(thumbs);
     assert_eq!(answer(&ui, thumbs), Some(Answer::Failed));
-    // Passer de la pastille à l'infobulle ne la rouvre pas : pas de
-    // nouvelle demande ; la quitter puis revenir redemande.
+    // Going from the pill to the tooltip does not reopen it: no
+    // new request; leaving it then coming back asks again.
     assert!(!ui.pointer(thumbs, OnTip, Entered));
     ui.pointer(thumbs, Chip, Left);
     ui.pointer(thumbs, OnTip, Left);
@@ -104,8 +104,8 @@ fn a_failure_is_shown_and_a_new_hover_retries() {
     assert_eq!(answer(&ui, thumbs), Some(Answer::Asked { again: false }));
 }
 
-/// Réponse en retard pour un autre emoji, ou pour une infobulle
-/// remplacée : ignorée. Sortie d'une autre pastille : rien.
+/// Late response for another emoji, or for a replaced
+/// tooltip: ignored. Exit from another pill: nothing.
 #[test]
 fn a_late_answer_for_another_chip_is_ignored() {
     let mut ui = ReactUi::default();
@@ -120,8 +120,8 @@ fn a_late_answer_for_another_chip_is_ignored() {
     assert!(ui.open_tip(thumbs).is_none());
 }
 
-/// Une réaction change : l'infobulle ouverte redemande ; fermée, ou sa
-/// pastille disparue, elle est oubliée.
+/// A reaction changes: the open tooltip asks again; closed, or its
+/// pill gone, it is forgotten.
 #[test]
 fn a_change_refreshes_the_open_tip_and_forgets_a_closed_one() {
     let mut ui = ReactUi::default();
@@ -139,8 +139,8 @@ fn a_change_refreshes_the_open_tip_and_forgets_a_closed_one() {
     assert!(ui.tip.is_none());
 }
 
-/// Message supprimé : son infobulle et le sélecteur ouvert pour lui se
-/// ferment, pas ceux d'un autre message.
+/// Message deleted: its tooltip and the picker open for it
+/// close, not those of another message.
 #[test]
 fn a_deleted_message_closes_its_tip_and_picker() {
     let mut revisions = Revisions::default();
@@ -163,8 +163,8 @@ fn a_deleted_message_closes_its_tip_and_picker() {
     assert!(!ui.close_picker());
 }
 
-/// C2 : une coupure ou une vue rafraîchie oublie l'infobulle et le
-/// sélecteur de ce serveur seulement.
+/// C2: a disconnection or a refreshed view forgets the tooltip and the
+/// picker of that server only.
 #[test]
 fn a_server_going_away_forgets_its_tip_and_picker() {
     let mut revisions = Revisions::default();
@@ -178,7 +178,7 @@ fn a_server_going_away_forgets_its_tip_and_picker() {
     assert!(ui.tip.is_none() && ui.picker.is_none());
 }
 
-/// Chaque ouverture du sélecteur a son numéro (focus de la recherche).
+/// Each opening of the picker has its number (search focus).
 #[test]
 fn each_opening_has_its_number() {
     let mut revisions = Revisions::default();
@@ -188,8 +188,8 @@ fn each_opening_has_its_number() {
     assert_ne!(first.opened(), second.opened());
 }
 
-/// F203, mémoire (T56) : une catégorie à la fois, ou les résultats bornés
-/// de la recherche ; choisir un onglet vide la recherche.
+/// F203, memory (T56): one category at a time, or the bounded results
+/// of the search; choosing a tab clears the search.
 #[test]
 fn the_picker_shows_one_category_or_bounded_results() {
     let mut revisions = Revisions::default();
@@ -211,7 +211,10 @@ fn the_picker_shows_one_category_or_bounded_results() {
     let before = picker.search().revision();
     picker.show(EmojiCategory::Animals, &mut revisions);
     assert!(!picker.searching());
-    assert!(picker.search().revision() > before, "le champ est réécrit");
+    assert!(
+        picker.search().revision() > before,
+        "the field is rewritten"
+    );
     assert!(
         picker
             .shown()

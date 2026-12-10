@@ -1,9 +1,9 @@
-//! Chaîne d'émission, sans périphérique : blocs de 10 ms à 48 kHz en entrée,
-//! trames Opus de 20 ms en sortie. Gain → annulation d'écho → réduction de
-//! bruit → niveau → porte du micro (détection de voix ou push-to-talk) →
-//! Opus. Seules les trames où l'on parle, porte ouverte, sont encodées ; les
-//! autres laissent un trou dans la numérotation (silence). Le test du micro
-//! (F127) enregistre ici la voix traitée, porte fermée.
+//! Transmit chain, without device: 10 ms blocks at 48 kHz in,
+//! 20 ms Opus frames out. Gain → echo cancellation → noise
+//! reduction → level → microphone gate (voice detection or push-to-talk) →
+//! Opus. Only the frames where one speaks, gate open, are encoded; the
+//! others leave a gap in the numbering (silence). The microphone test
+//! (F127) records the processed voice here, gate closed.
 
 use disvoice_protocol::{Bitrate, SpeakingState};
 
@@ -21,18 +21,18 @@ use super::vad::VoiceDetector;
 use super::{AudioError, BLOCK_SAMPLES, FRAME_SAMPLES, OutgoingFrame};
 use crate::input::KeyPosition;
 
-/// Résultat d'un bloc de 10 ms.
+/// Result of a 10 ms block.
 #[derive(Debug)]
 pub(crate) struct BlockOutput {
-    /// Niveau du micro après traitement (F20).
+    /// Microphone level after processing (F20).
     pub(crate) level: Level,
-    /// Début ou fin de parole (F25).
+    /// Start or end of speech (F25).
     pub(crate) speaking: Option<SpeakingState>,
-    /// Trame à envoyer, à la fin d'une trame de 20 ms.
+    /// Frame to send, at the end of a 20 ms frame.
     pub(crate) frame: Option<OutgoingFrame>,
 }
 
-/// Chaîne d'émission.
+/// Transmit chain.
 pub(crate) struct CapturePipeline {
     gain: MicGain,
     echo: EchoCanceller,
@@ -43,9 +43,9 @@ pub(crate) struct CapturePipeline {
     mic_test: MicTest,
     frame: [f32; FRAME_SAMPLES],
     filled: usize,
-    /// La trame en cours contient-elle de la parole ?
+    /// Does the current frame contain speech?
     voiced: bool,
-    /// Numéro de la trame en cours.
+    /// Number of the current frame.
     sequence: u64,
 }
 
@@ -78,12 +78,12 @@ impl CapturePipeline {
         self.denoise.set(level);
     }
 
-    /// État de la réduction de bruit, pour l'interface (F126).
+    /// State of the noise reduction, for the interface (F126).
     pub(crate) fn noise_status(&self) -> NoiseStatus {
         self.denoise.status()
     }
 
-    /// Remplace l'étage de réduction de bruit (tests à faux réducteurs).
+    /// Replaces the noise reduction stage (tests with fake reducers).
     #[cfg(all(test, feature = "deepfilter"))]
     pub(crate) fn replace_noise_stage(&mut self, stage: NoiseStage) {
         self.denoise = stage;
@@ -97,25 +97,25 @@ impl CapturePipeline {
         self.encoder.set_bitrate(bitrate)
     }
 
-    /// Micro ou casque coupé (F21) : la parole s'arrête aussitôt.
+    /// Microphone or headset muted (F21): speech stops immediately.
     pub(crate) fn set_mute(&mut self, mute: MuteState) -> Option<SpeakingState> {
         self.gate.set_mute(mute);
         self.close_if_blocked()
     }
 
-    /// Micro coupé par un admin (F102, F108) : la parole s'arrête aussitôt.
+    /// Microphone muted by an admin (F102, F108): speech stops immediately.
     pub(crate) fn set_admin_mute(&mut self, admin: AdminMute) -> Option<SpeakingState> {
         self.gate.set_admin(admin);
         self.close_if_blocked()
     }
 
-    /// Activation vocale ou push-to-talk (F99) ; le nouveau mode décide dès
-    /// le bloc suivant.
+    /// Voice activation or push-to-talk (F99); the new mode decides from
+    /// the next block.
     pub(crate) fn set_activation(&mut self, activation: Activation) {
         self.gate.set_activation(activation);
     }
 
-    /// Test du micro (F127) : la porte reste fermée tant qu'il dure.
+    /// Microphone test (F127): the gate stays closed as long as it lasts.
     pub(crate) fn mic_test(&mut self, action: MicTestAction) -> Option<SpeakingState> {
         self.mic_test.apply(action);
         self.sync_testing()
@@ -125,7 +125,7 @@ impl CapturePipeline {
         self.mic_test.phase()
     }
 
-    /// Ajoute la relecture du test du micro à une trame jouée.
+    /// Adds the microphone test playback to a played frame.
     pub(crate) fn replay_into(&mut self, frame: &mut [f32; FRAME_SAMPLES]) {
         self.mic_test.replay_into(frame);
         self.sync_testing();
@@ -140,7 +140,7 @@ impl CapturePipeline {
         self.close_if_blocked()
     }
 
-    /// Coupure prioritaire : la trame en cours ne partira pas.
+    /// Priority cut: the current frame will not go out.
     fn close_if_blocked(&mut self) -> Option<SpeakingState> {
         if !self.gate.blocked() {
             return None;
@@ -149,13 +149,13 @@ impl CapturePipeline {
         self.detector.silence()
     }
 
-    /// Bloc de 10 ms joué par le haut-parleur : référence de l'écho.
+    /// 10 ms block played by the speaker: echo reference.
     pub(crate) fn render(&mut self, block: &[f32; BLOCK_SAMPLES]) {
         self.echo.render(block);
     }
 
-    /// Traite un bloc de 10 ms du micro, la touche de push-to-talk étant
-    /// dans `key`.
+    /// Processes a 10 ms block from the microphone, the push-to-talk key being
+    /// in `key`.
     pub(crate) fn process(
         &mut self,
         mut block: [f32; BLOCK_SAMPLES],
@@ -182,7 +182,7 @@ impl CapturePipeline {
         }
     }
 
-    /// Termine la trame de 20 ms si elle est pleine ; l'encode si l'on parle.
+    /// Finishes the 20 ms frame if it is full; encodes it if one is speaking.
     fn complete_frame(&mut self, transmit: Transmit) -> Option<OutgoingFrame> {
         if self.filled < FRAME_SAMPLES {
             return None;
@@ -200,7 +200,7 @@ impl CapturePipeline {
                 payload: packet.to_vec(),
             }),
             Err(error) => {
-                tracing::warn!("encodage de la voix : {error}");
+                tracing::warn!("voice encoding: {error}");
                 None
             }
         }

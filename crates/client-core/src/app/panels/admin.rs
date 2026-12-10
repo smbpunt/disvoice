@@ -1,7 +1,7 @@
-//! Menu d'administration (F13, F26, F40, F41, F57, F73, F119, F199) : état des
-//! formulaires et règles pures (pas du débit, durée de bannissement,
-//! positions, réglages d'un canal). Les requêtes sont construites par le
-//! modèle ; le serveur reste seul juge.
+//! Admin menu (F13, F26, F40, F41, F57, F73, F119, F199): state of the
+//! forms and pure rules (bitrate step, ban duration,
+//! positions, settings of a channel). The requests are built by the
+//! model; the server remains the sole judge.
 
 use disvoice_protocol::{
     BanDuration, BanSeconds, Bitrate, CategoryId, CategoryInfo, ChannelAudience, ChannelFormatting,
@@ -15,10 +15,10 @@ use super::super::view::ChannelKindView;
 use crate::i18n::{AdminLabel, Translated};
 use crate::servers::ServerId;
 
-/// Pas du débit d'un canal vocal, en kbit/s (F26).
+/// Bitrate step of a voice channel, in kbit/s (F26).
 const BITRATE_STEP: u32 = 16;
 
-/// Bannissement en préparation.
+/// Ban being prepared.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct BanDraft {
     pub(crate) user: UserId,
@@ -34,7 +34,7 @@ pub(crate) enum Pending {
     Kick(UserId),
 }
 
-/// Menu d'administration d'un serveur.
+/// Admin menu of a server.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct AdminPanel {
     pub(crate) server: ServerId,
@@ -48,12 +48,12 @@ pub(crate) struct AdminPanel {
     pub(crate) server_password: FieldText,
     pub(crate) ban: Option<BanDraft>,
     pub(crate) pending: Option<Pending>,
-    /// Dernier refus du serveur ou erreur de saisie, rendu dans la langue
-    /// affichée.
+    /// Last server refusal or input error, rendered in the displayed
+    /// language.
     pub(crate) error: Option<Translated>,
 }
 
-/// Champs du menu d'administration.
+/// Fields of the admin menu.
 pub(crate) fn owns(field: Field) -> bool {
     match field {
         Field::NewCategory
@@ -94,7 +94,7 @@ impl AdminPanel {
         }
     }
 
-    /// Champ édité du menu, s'il existe en ce moment.
+    /// Edited field of the menu, if it exists at the moment.
     pub(crate) fn field_mut(&mut self, field: Field) -> Option<&mut FieldText> {
         match field {
             Field::NewCategory => Some(&mut self.new_category),
@@ -117,8 +117,8 @@ impl AdminPanel {
         }
     }
 
-    /// Échap : annule la confirmation, le bannissement ou le renommage en
-    /// cours ; `false` s'il n'y avait rien (le menu se ferme alors).
+    /// Escape: cancels the confirmation, the ban or the rename in
+    /// progress; `false` if there was nothing (the menu then closes).
     pub(crate) fn cancel(&mut self) -> bool {
         self.error = None;
         if self.pending.take().is_some() || self.ban.take().is_some() {
@@ -127,10 +127,10 @@ impl AdminPanel {
         self.rename.take().is_some()
     }
 
-    /// Le menu a-t-il une saisie en cours (F68) : champ modifié, renommage,
-    /// bannissement ou confirmation ouverts ? Le type et la catégorie du
-    /// prochain canal n'en sont pas : ils restent choisis après une
-    /// création, et se rechoisissent d'un clic.
+    /// Does the menu have an input in progress (F68): modified field, rename,
+    /// ban or confirmation open? The type and category of the
+    /// next channel are not: they stay chosen after a
+    /// creation, and are rechosen with a click.
     pub(crate) fn changes(&self) -> Changes {
         let in_progress = self.rename.is_some() || self.ban.is_some() || self.pending.is_some();
         [
@@ -145,7 +145,7 @@ impl AdminPanel {
         })
     }
 
-    /// Formulaire de l'onglet affiché, pour le clavier (F71).
+    /// Form of the displayed tab, for the keyboard (F71).
     pub(crate) fn form(&self) -> Form {
         match self.tab {
             AdminTab::Channels => Form::AdminChannels(match self.rename {
@@ -161,7 +161,7 @@ impl AdminPanel {
         }
     }
 
-    /// Prépare le bannissement d'un utilisateur.
+    /// Prepares the ban of a user.
     pub(crate) fn start_ban(&mut self, user: UserId, revisions: &mut Revisions) {
         self.pending = None;
         self.ban = Some(BanDraft {
@@ -173,8 +173,8 @@ impl AdminPanel {
     }
 }
 
-/// Débit suivant d'un canal vocal, par pas de 16 kbit/s dans 32–128 (F26) ;
-/// `None` en butée.
+/// Next bitrate of a voice channel, in steps of 16 kbit/s within 32–128 (F26);
+/// `None` at the limit.
 pub(crate) fn step_bitrate(current: Bitrate, step: Step) -> Option<Bitrate> {
     let kbps = current.kbps();
     let next = match step {
@@ -187,7 +187,7 @@ pub(crate) fn step_bitrate(current: Bitrate, step: Step) -> Option<Bitrate> {
         .flatten()
 }
 
-/// Historique proposé par le bouton d'un canal : l'autre réglage (F57).
+/// History offered by a channel's button: the other setting (F57).
 pub(crate) fn other_history(current: HistoryMode) -> HistoryMode {
     match current {
         HistoryMode::Full => HistoryMode::SinceJoin,
@@ -195,7 +195,7 @@ pub(crate) fn other_history(current: HistoryMode) -> HistoryMode {
     }
 }
 
-/// Mise en forme proposée par le bouton d'un canal : l'autre réglage
+/// Formatting offered by a channel's button: the other setting
 /// (F199).
 pub(crate) fn other_formatting(current: ChannelFormatting) -> ChannelFormatting {
     match current {
@@ -204,7 +204,7 @@ pub(crate) fn other_formatting(current: ChannelFormatting) -> ChannelFormatting 
     }
 }
 
-/// Accès proposé par le bouton d'un canal : l'autre réglage (F73).
+/// Access offered by a channel's button: the other setting (F73).
 pub(crate) fn other_audience(current: ChannelAudience) -> ChannelAudience {
     match current {
         ChannelAudience::Everyone => ChannelAudience::Admins,
@@ -212,8 +212,8 @@ pub(crate) fn other_audience(current: ChannelAudience) -> ChannelAudience {
     }
 }
 
-/// Droit de partager proposé par le bouton d'un canal vocal : le réglage
-/// suivant, « tout le monde » après « personne » (F119).
+/// Share right offered by the button of a voice channel: the next
+/// setting, "everyone" after "nobody" (F119).
 pub(crate) fn next_share(current: SharePolicy) -> SharePolicy {
     match current {
         SharePolicy::Everyone => SharePolicy::Admins,
@@ -222,7 +222,7 @@ pub(crate) fn next_share(current: SharePolicy) -> SharePolicy {
     }
 }
 
-/// Durée du bannissement choisi (F41).
+/// Duration of the chosen ban (F41).
 pub(crate) fn ban_duration(choice: BanChoice, custom: &str) -> Result<BanDuration, AdminLabel> {
     let seconds = match choice {
         BanChoice::Permanent => return Ok(BanDuration::Permanent),
@@ -237,8 +237,8 @@ pub(crate) fn ban_duration(choice: BanChoice, custom: &str) -> Result<BanDuratio
         .map_err(|_| AdminLabel::DurationTooLong)
 }
 
-/// Durée saisie : un nombre suivi de `m` (minutes), `h` (heures), `j` ou `d`
-/// (jours), par exemple « 45m », « 2h », « 3j » ou « 3d ».
+/// Duration typed: a number followed by `m` (minutes), `h` (hours), `j` or `d`
+/// (days), for example "45m", "2h", "3j" or "3d".
 pub(crate) fn parse_duration(text: &str) -> Result<u64, AdminLabel> {
     let invalid = || AdminLabel::DurationInvalid;
     let text = text.trim().to_lowercase();
@@ -259,8 +259,8 @@ pub(crate) fn parse_duration(text: &str) -> Result<u64, AdminLabel> {
     }
 }
 
-/// Nouvelle position d'un élément d'index `index` parmi `count` voisins ;
-/// `None` en butée.
+/// New position of an element of index `index` among `count` neighbors;
+/// `None` at the limit.
 pub(crate) fn moved(index: usize, count: usize, step: Step) -> Option<Position> {
     let target = match step {
         Step::Down => index.checked_sub(1)?,
@@ -272,8 +272,8 @@ pub(crate) fn moved(index: usize, count: usize, step: Step) -> Option<Position> 
     u32::try_from(target).ok().map(Position)
 }
 
-/// Catégorie suivante d'un canal : la première après la sienne, puis hors
-/// catégorie, puis la première.
+/// Next category of a channel: the first after its own, then none,
+/// then the first.
 pub(crate) fn next_category(
     current: Option<CategoryId>,
     categories: &[CategoryInfo],

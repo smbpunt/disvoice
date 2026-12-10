@@ -1,7 +1,7 @@
-//! Lien d'invitation (F104 à F107) : `disvoice://hôte:port?fp=<empreinte>`.
-//! Fabrication et analyse, sans réseau ni système : le lien vient d'un clic
-//! (texte transmis tel quel par le système) ou d'un collage, il n'est donc
-//! jamais cru sur parole. Il ne porte ni mot de passe ni pseudo.
+//! Invitation link (F104 to F107): `disvoice://host:port?fp=<fingerprint>`.
+//! Building and parsing, with no network or system: the link comes from a click
+//! (text passed as is by the system) or a paste, so it is never
+//! trusted. It carries neither password nor nickname.
 
 use std::fmt;
 use std::str::FromStr;
@@ -9,56 +9,56 @@ use std::str::FromStr;
 use crate::address::ServerAddress;
 use crate::fingerprint::Fingerprint;
 
-/// Longueur maximale d'un lien, en octets : au-delà, il est refusé sans
-/// être analysé.
+/// Maximum length of a link, in bytes: beyond it, it is refused without
+/// being parsed.
 pub const MAX_INVITE_LEN: usize = 512;
 
-/// Schéma des liens, sans le « : ».
+/// Link scheme, without the ":".
 const SCHEME: &str = "disvoice";
 
-/// Longueur maximale d'un nom d'hôte (DNS).
+/// Maximum length of a host name (DNS).
 const MAX_HOST_LEN: usize = 253;
 
-/// Caractères au plus d'une adresse affichée pour confirmation.
+/// Maximum characters of an address shown for confirmation.
 const MAX_SHOWN: usize = 60;
 
-/// Lien d'invitation valide : l'adresse d'un serveur et l'empreinte de son
-/// certificat, à épingler dès la première connexion.
+/// Valid invitation link: a server's address and its certificate
+/// fingerprint, to be pinned from the first connection.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Invite {
     address: ServerAddress,
     fingerprint: Fingerprint,
 }
 
-/// Lien refusé, avec la raison affichée à l'utilisateur.
+/// Refused link, with the reason shown to the user.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum InviteError {
     /// Plus de [`MAX_INVITE_LEN`] octets.
     #[error("lien trop long")]
     TooLong,
-    /// Autre schéma que `disvoice://`.
+    /// Scheme other than `disvoice://`.
     #[error("ce n'est pas un lien disvoice://")]
     ForeignScheme,
-    /// Hôte absent ou avec des caractères interdits, identifiants
-    /// (`nom@hôte`), chemin ou fragment.
+    /// Missing host or with forbidden characters, credentials
+    /// (`name@host`), path or fragment.
     #[error("adresse du serveur invalide")]
     InvalidHost,
-    /// Port absent, nul ou hors bornes.
+    /// Missing, zero or out-of-range port.
     #[error("port invalide")]
     InvalidPort,
-    /// Pas d'empreinte (`fp=`) : lien tronqué ?
+    /// No fingerprint (`fp=`): truncated link?
     #[error("empreinte du certificat absente, le lien est peut-être tronqué")]
     MissingFingerprint,
-    /// Empreinte qui n'a pas 64 caractères hexadécimaux.
+    /// Fingerprint that is not 64 hexadecimal characters.
     #[error("empreinte du certificat invalide, le lien est peut-être tronqué")]
     InvalidFingerprint,
-    /// Paramètre inconnu ou répété.
+    /// Unknown or repeated parameter.
     #[error("paramètre inattendu dans le lien")]
     UnexpectedParameter,
 }
 
 impl Invite {
-    /// Lien vers ce serveur, avec l'empreinte de son certificat (F104).
+    /// Link to this server, with its certificate fingerprint (F104).
     pub fn new(address: ServerAddress, fingerprint: Fingerprint) -> Self {
         Self {
             address,
@@ -66,18 +66,18 @@ impl Invite {
         }
     }
 
-    /// Adresse du serveur.
+    /// Server address.
     pub fn address(&self) -> &ServerAddress {
         &self.address
     }
 
-    /// Empreinte du certificat à épingler.
+    /// Certificate fingerprint to pin.
     pub fn fingerprint(&self) -> Fingerprint {
         self.fingerprint
     }
 
-    /// Le texte ressemble-t-il à un lien (même invalide) ? Sert à expliquer
-    /// le refus d'un lien collé au lieu d'un « hôte invalide ».
+    /// Does the text look like a link (even an invalid one)? Used to explain
+    /// the refusal of a pasted link instead of an "invalid host".
     pub fn looks_like_link(text: &str) -> bool {
         let text = text.trim_start();
         text.get(..SCHEME.len() + 1)
@@ -86,7 +86,7 @@ impl Invite {
 }
 
 impl fmt::Display for Invite {
-    /// `disvoice://hôte:port?fp=<64 hex>`, port toujours écrit.
+    /// `disvoice://host:port?fp=<64 hex>`, port always written.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{SCHEME}://{}?fp={}", self.address, self.fingerprint)
     }
@@ -95,9 +95,9 @@ impl fmt::Display for Invite {
 impl FromStr for Invite {
     type Err = InviteError;
 
-    /// Analyse un lien cliqué ou collé. Les blancs autour sont ignorés, le
-    /// schéma est insensible à la casse et une barre oblique avant `?` est
-    /// tolérée (certaines messageries l'ajoutent).
+    /// Parses a clicked or pasted link. Surrounding blanks are ignored, the
+    /// scheme is case-insensitive and a slash before `?` is
+    /// tolerated (some messengers add it).
     fn from_str(text: &str) -> Result<Self, InviteError> {
         if text.len() > MAX_INVITE_LEN {
             return Err(InviteError::TooLong);
@@ -115,10 +115,10 @@ impl FromStr for Invite {
     }
 }
 
-/// Adresse à afficher pour confirmation : une adresse trop longue est
-/// raccourcie par le début (« … »), pour que la fin du nom, le domaine
-/// réel, reste visible (`jeux.example.org.attaquant.net` ne doit pas se
-/// lire `jeux.example.org…`).
+/// Address to show for confirmation: an address that is too long is
+/// shortened from the start ("…"), so that the end of the name, the real
+/// domain, stays visible (`jeux.example.org.attaquant.net` must not be
+/// read as `jeux.example.org…`).
 pub(crate) fn shown_address(address: &ServerAddress) -> String {
     let text = address.to_string();
     let count = text.chars().count();
@@ -129,14 +129,14 @@ pub(crate) fn shown_address(address: &ServerAddress) -> String {
     format!("…{tail}")
 }
 
-/// Reste du lien après `disvoice://`, schéma insensible à la casse.
+/// Rest of the link after `disvoice://`, scheme case-insensitive.
 fn strip_scheme(text: &str) -> Option<&str> {
     let (scheme, rest) = text.split_once("://")?;
     scheme.eq_ignore_ascii_case(SCHEME).then_some(rest)
 }
 
-/// `hôte:port` ou `[ipv6]:port` ; le port est obligatoire, et ni
-/// identifiants, ni chemin, ni fragment, ni encodage `%` ne passent.
+/// `host:port` or `[ipv6]:port`; the port is mandatory, and no
+/// credentials, path, fragment or `%` encoding get through.
 fn parse_authority(authority: &str) -> Result<ServerAddress, InviteError> {
     let (host, port_text) = match authority.strip_prefix('[') {
         Some(rest) => {
@@ -155,15 +155,15 @@ fn parse_authority(authority: &str) -> Result<ServerAddress, InviteError> {
         }
     };
     let port = match port_text.parse::<u16>() {
-        // Relu à l'écriture : refuse `+80` ou `080`.
+        // Re-read at write time: refuses `+80` or `080`.
         Ok(port) if port > 0 && port.to_string() == port_text => port,
         _ => return Err(InviteError::InvalidPort),
     };
     ServerAddress::new(host, port).map_err(|_| InviteError::InvalidHost)
 }
 
-/// Nom d'hôte ou IPv4 : lettres, chiffres, `-` et `.`, 253 caractères au
-/// plus.
+/// Host name or IPv4: letters, digits, `-` and `.`, 253 characters at
+/// most.
 fn is_host_name(host: &str) -> bool {
     !host.is_empty()
         && host.len() <= MAX_HOST_LEN
@@ -172,7 +172,7 @@ fn is_host_name(host: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.')
 }
 
-/// `fp=<64 hex>`, seul paramètre admis.
+/// `fp=<64 hex>`, the only accepted parameter.
 fn parse_query(query: &str) -> Result<Fingerprint, InviteError> {
     let mut fingerprint = None;
     for pair in query.split('&') {
@@ -205,7 +205,7 @@ mod tests {
         format!("disvoice://{rest}")
     }
 
-    /// F104 : le lien fabriqué a la forme attendue et se relit à l'identique.
+    /// F104: the built link has the expected form and reads back identically.
     #[test]
     fn a_made_link_reads_back() {
         let address = ServerAddress::new("Jeux.Example.org", 7443).unwrap();
@@ -221,8 +221,8 @@ mod tests {
         assert!(ipv6.to_string().starts_with("disvoice://[::1]:9000?fp="));
     }
 
-    /// F105, F106 : un lien valide donne l'hôte, le port et l'empreinte,
-    /// quelle que soit la casse ; blancs et barre finale tolérés.
+    /// F105, F106: a valid link gives the host, port and fingerprint,
+    /// whatever the case; blanks and trailing slash tolerated.
     #[test]
     fn a_valid_link_gives_address_and_fingerprint() {
         let upper = fingerprint().to_string().to_uppercase();
@@ -233,7 +233,7 @@ mod tests {
         assert_eq!(invite.fingerprint(), fingerprint());
     }
 
-    /// F105 : un lien tronqué est refusé, à chaque endroit de la coupure.
+    /// F105: a truncated link is refused, at every cut point.
     #[test]
     fn a_truncated_link_is_refused() {
         let full = Invite::new(
@@ -255,7 +255,7 @@ mod tests {
         );
     }
 
-    /// F105 : au-delà de 512 octets, le lien est refusé avant analyse.
+    /// F105: beyond 512 bytes, the link is refused before parsing.
     #[test]
     fn a_too_long_link_is_refused() {
         let host = "a".repeat(MAX_INVITE_LEN);
@@ -265,7 +265,7 @@ mod tests {
         );
     }
 
-    /// F105 : empreinte fausse (longueur, caractères), refusée.
+    /// F105: wrong fingerprint (length, characters), refused.
     #[test]
     fn a_wrong_fingerprint_is_refused() {
         let good = fingerprint().to_string();
@@ -283,7 +283,7 @@ mod tests {
         }
     }
 
-    /// F105 : un autre schéma, ou pas de schéma du tout, est refusé.
+    /// F105: another scheme, or no scheme at all, is refused.
     #[test]
     fn a_foreign_scheme_is_refused() {
         let query = format!("fp={}", fingerprint());
@@ -302,8 +302,8 @@ mod tests {
         }
     }
 
-    /// F104 : ni identifiants, ni chemin, ni paramètre en plus ; le port
-    /// est obligatoire.
+    /// F104: no credentials, no path, no extra parameter; the port
+    /// is mandatory.
     #[test]
     fn anything_else_in_the_link_is_refused() {
         let fp = fingerprint();
@@ -335,8 +335,8 @@ mod tests {
         }
     }
 
-    /// Un hôte non ASCII (homographe : « е » cyrillique), un blanc dans
-    /// l'hôte ou une zone IPv6 sont refusés.
+    /// A non-ASCII host (homograph: Cyrillic "е"), a blank in
+    /// the host or an IPv6 zone are refused.
     #[test]
     fn lookalike_hosts_are_refused() {
         let fp = fingerprint();
@@ -356,8 +356,8 @@ mod tests {
         }
     }
 
-    /// Une adresse longue s'affiche raccourcie par le début : le domaine
-    /// réel reste lisible ; une adresse courte est inchangée.
+    /// A long address is shown shortened from the start: the real
+    /// domain stays readable; a short address is unchanged.
     #[test]
     fn a_long_address_is_shown_by_its_end() {
         let short: ServerAddress = "jeux.example.org:9000".parse().unwrap();

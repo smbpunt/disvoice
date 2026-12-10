@@ -1,56 +1,56 @@
-//! Vue d'appel (F181) et membres en ligne (F183), tels que l'interface
-//! les dessine.
+//! Call view (F181) and online members (F183), as the interface
+//! draws them.
 
 use disvoice_protocol::{ChannelId, UserId};
 
 use super::{ParticipantView, ViewerView};
 use crate::app::monogram::Monogram;
 
-/// Vue d'appel : le salon vocal où l'on est, ses participants en grand
-/// (F181), ou en petit au-dessus du partage regardé (F185). Le chat du
-/// salon s'ouvre par un bouton, qui transmet `Intent::SelectChannel(channel)`
+/// Call view: the voice room one is in, its participants large
+/// (F181), or small above the watched share (F185). The room's chat
+/// opens through a button, which sends `Intent::SelectChannel(channel)`
 /// (F184).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CallView {
     /// Salon vocal.
     pub channel: ChannelId,
-    /// Nom du salon.
+    /// Room name.
     pub title: String,
     /// Nombre de participants.
     pub count: String,
-    /// Participants, avec l'anneau de qui parle, les pictogrammes du micro
-    /// et du casque et l'état sous le nom ; un clic ouvre la fiche.
+    /// Participants, with the ring of who speaks, the microphone and headset
+    /// pictograms and the state under the name; a click opens the card.
     pub participants: Vec<ParticipantView>,
-    /// Partage regardé dans la vue d'appel (F185) : il prend la place des
-    /// avatars, qui passent en petit au-dessus. Absent : avatars en grand.
+    /// Share watched in the call view (F185): it takes the place of the
+    /// avatars, which go small above. Absent: avatars large.
     pub share: Option<CallShareView>,
 }
 
-/// Partage regardé dans la vue d'appel (F185), avec ce qu'il faut pour le
-/// dessiner.
+/// Share watched in the call view (F185), with what is needed to
+/// draw it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CallShareView {
-    /// Ce qui prend la place des avatars.
+    /// What takes the place of the avatars.
     pub stage: ShareStage,
-    /// Titre, état, volume et commandes du partage (F122, F123, F154).
+    /// Title, state, volume and controls of the share (F122, F123, F154).
     pub viewer: ViewerView,
 }
 
-/// Ce qui prend la place des avatars quand un partage est regardé dans la
-/// vue d'appel (F185).
+/// What takes the place of the avatars when a share is watched in the
+/// call view (F185).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShareStage {
-    /// L'image du partage.
+    /// The share's image.
     Video,
-    /// L'image est en plein écran (F154) : un rappel à sa place.
+    /// The image is fullscreen (F154): a reminder in its place.
     Fullscreen,
-    /// Une fenêtre bloquante, un panneau ou le sélecteur de source couvre
-    /// la fenêtre principale : la place de l'image reste vide.
+    /// A blocking window, a panel or the source picker covers
+    /// the main window: the image's place stays empty.
     Covered,
 }
 
-/// Colonne des membres en ligne (F183). Le protocole ne donne pas les
-/// membres hors ligne : ils n'y sont pas.
+/// Online members column (F183). The protocol does not give the
+/// offline members: they are not there.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MembersView {
     /// « En ligne · {n} ».
@@ -66,8 +66,8 @@ pub struct MemberView {
     pub user: UserId,
     /// Pseudo.
     pub name: String,
-    /// Initiales et teinte de son avatar (F160).
+    /// Initials and tint of their avatar (F160).
     pub monogram: Monogram,
-    /// « En vocal · {salon} » s'il est dans un salon vocal.
+    /// "In voice · {room}" if they are in a voice room.
     pub activity: Option<String>,
 }

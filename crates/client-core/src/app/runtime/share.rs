@@ -1,13 +1,13 @@
-//! Chaîne de partage d'écran du moteur (F117–F125) : la session `screen`
-//! ([`ScreenShare`]) du vocal actif, la source ouverte avant l'annonce et
-//! l'image du partage regardé, publiée pour l'interface. Couche fine : le
-//! modèle décide ([`crate::app::command::ShareCommand`]), ce module
-//! exécute et rend ce qui arrive ([`ShareEvent`]).
+//! Engine screen share chain (F117–F125): the `screen` session
+//! ([`ScreenShare`]) of the active voice, the source opened before the announcement and
+//! the watched share's image, published for the interface. Thin layer: the
+//! model decides ([`crate::app::command::ShareCommand`]), this module
+//! executes and returns what arrives ([`ShareEvent`]).
 //!
-//! Le choix de la source et l'ouverture de la capture peuvent prendre des
-//! secondes (sélecteur du système) : ils tournent hors du moteur, et leur
-//! résultat revient par une boîte aux lettres, marqué d'un numéro de
-//! génération pour écarter celui d'un choix abandonné entre-temps.
+//! Choosing the source and opening the capture can take
+//! seconds (system picker): they run outside the engine, and their
+//! result comes back through a mailbox, marked with a generation
+//! number to discard that of a choice abandoned in the meantime.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -23,62 +23,62 @@ use crate::media::{
 };
 use crate::servers::ServerId;
 
-/// Relève de l'état d'envoi du partage émis (F125).
+/// Poll of the outgoing share's send state (F125).
 const SEND_STATE_POLL: Duration = Duration::from_millis(500);
 
-/// Ce que le système fournit au partage d'écran (F117, F129) :
-/// implémenté par `disvoice-platform`, ou par des faux en test.
+/// What the system provides to screen share (F117, F129):
+/// implemented by `disvoice-platform`, or by fakes in tests.
 #[derive(Clone)]
 pub struct ShareBackend {
-    /// Disponibilité et choix de la source.
+    /// Availability and source choice.
     pub picker: Arc<dyn SourcePicker>,
-    /// Encodeur et décodeur H.264.
+    /// H.264 encoder and decoder.
     pub codecs: Arc<dyn VideoCodecs>,
 }
 
-/// Image du partage regardé, la dernière seulement ; `None` quand rien
-/// n'est regardé.
+/// Image of the watched share, the latest only; `None` when nothing
+/// is watched.
 pub type VideoFeed = watch::Receiver<Option<Arc<VideoFrame>>>;
 
-/// Ce qui réveille la chaîne.
+/// What wakes the chain.
 pub(super) enum Wake {
-    /// Sources listées pour le choix de cette génération.
+    /// Sources listed for the choice of this generation.
     Listed(u64, Option<Vec<SourceOption>>),
-    /// Source ouverte (ou échec) pour le choix de cette génération.
+    /// Source opened (or failure) for the choice of this generation.
     Opened(u64, Result<PreparedShare, PickError>),
-    /// Nouvel état de la session `screen`.
+    /// New state of the `screen` session.
     Connection(Link),
-    /// La source partagée s'est arrêtée d'elle-même.
+    /// The shared source stopped by itself.
     SourceEnded,
-    /// Relève de l'état d'envoi.
+    /// Poll of the send state.
     Tick,
-    /// Un décodeur peut-il être créé (vérifié au lancement) ?
+    /// Can a decoder be created (checked at launch)?
     Decoder(bool),
-    /// Coupe la session `screen` sous la chaîne, comme une perte ICE
+    /// Cuts the `screen` session under the chain, like an ICE loss
     /// (tests).
     #[cfg(test)]
     LoseSession,
 }
 
-/// État de la session `screen` vu par la chaîne.
+/// State of the `screen` session as seen by the chain.
 pub(super) enum Link {
-    /// Établie.
+    /// Established.
     Up,
-    /// Pas (ou plus) établie, la boucle de la session tourne encore.
+    /// Not (or no longer) established, the session loop still runs.
     Down,
-    /// Boucle de la session terminée (échec ICE, fermeture).
+    /// Session loop ended (ICE failure, closing).
     Ended,
 }
 
-/// Session `screen` ouverte et ce qu'on en suit.
+/// `screen` session open and what is followed of it.
 pub(super) struct Screen {
     pub(super) server: ServerId,
     pub(super) share: ScreenShare,
     connected: watch::Receiver<bool>,
     up: bool,
-    /// Fin de la source du partage émis, suivie tant qu'il part.
+    /// End of the outgoing share's source, followed as long as it goes out.
     pub(super) ended: Option<watch::Receiver<bool>>,
-    /// Dernier état d'envoi rendu au modèle.
+    /// Last send state returned to the model.
     sent: Option<SendState>,
 }
 
@@ -95,13 +95,13 @@ impl Screen {
     }
 }
 
-/// Chaîne de partage tenue par le moteur.
+/// Share chain held by the engine.
 pub(super) struct ShareDriver {
     pub(super) backend: Option<ShareBackend>,
     pub(super) screen: Option<Screen>,
-    /// Source ouverte, pas encore reliée à la session.
+    /// Source opened, not yet linked to the session.
     pub(super) prepared: Option<PreparedShare>,
-    /// Numéro du choix de source en cours.
+    /// Number of the source choice in progress.
     pub(super) generation: u64,
     pub(super) inbox: mpsc::UnboundedSender<Wake>,
     wakes: mpsc::UnboundedReceiver<Wake>,
@@ -111,7 +111,7 @@ pub(super) struct ShareDriver {
 }
 
 impl ShareDriver {
-    /// Chaîne au repos ; la vérification du décodeur part en tâche de fond.
+    /// Chain at rest; the decoder check starts in a background task.
     pub(super) fn new(backend: Option<ShareBackend>) -> (Self, VideoFeed) {
         let (inbox, wakes) = mpsc::unbounded_channel();
         let (video, feed) = watch::channel(None);
@@ -132,8 +132,8 @@ impl ShareDriver {
         (driver, feed)
     }
 
-    /// Vérifie hors du moteur qu'un décodeur se crée (F129) ; la réponse
-    /// arrive comme un réveil.
+    /// Checks outside the engine that a decoder is created (F129); the response
+    /// arrives as a wake-up.
     fn check_decoder(&self) {
         let Some(backend) = self.backend.clone() else {
             return;
@@ -147,7 +147,7 @@ impl ShareDriver {
         });
     }
 
-    /// Prochain réveil ; n'aboutit jamais sans cause.
+    /// Next wake-up; never ends without a cause.
     pub(super) async fn next_wake(&mut self) -> Wake {
         let sharing = self
             .screen
@@ -166,7 +166,7 @@ impl ShareDriver {
         }
     }
 
-    /// Traite un réveil ; rend ce que le modèle doit savoir.
+    /// Handles a wake-up; returns what the model must know.
     pub(super) async fn wake(&mut self, wake: Wake) -> Option<ShareEvent> {
         match wake {
             Wake::Listed(generation, sources) => {
@@ -178,8 +178,8 @@ impl ShareDriver {
                 screen.up = true;
                 Some(ShareEvent::SessionUp)
             }
-            // Pas encore établie : rien de perdu ; la fin de la boucle
-            // (`Ended`) dira l'échec.
+            // Not yet established: nothing lost; the end of the loop
+            // (`Ended`) will say the failure.
             Wake::Connection(Link::Down) if !self.screen.as_ref()?.up => None,
             Wake::Connection(Link::Down | Link::Ended) => {
                 self.close_screen().await;
@@ -213,7 +213,7 @@ impl ShareDriver {
         result: Result<PreparedShare, PickError>,
     ) -> Option<ShareEvent> {
         if generation != self.generation {
-            // Choix abandonné entre-temps.
+            // Choice abandoned in the meantime.
             if let Ok(prepared) = result {
                 release(prepared);
             }
@@ -232,7 +232,7 @@ impl ShareDriver {
         Some(ShareEvent::Opened(announced))
     }
 
-    /// Lâche la source ouverte et écarte le choix en cours.
+    /// Drops the open source and discards the choice in progress.
     pub(super) fn discard(&mut self) {
         self.generation += 1;
         if let Some(prepared) = self.prepared.take() {
@@ -240,7 +240,7 @@ impl ShareDriver {
         }
     }
 
-    /// Publie l'image du partage regardé, la dernière seulement.
+    /// Publishes the watched share's image, the latest only.
     pub(super) fn show(&mut self, mut frames: LatestFrame) {
         self.hide();
         let video = self.video.clone();
@@ -252,7 +252,7 @@ impl ShareDriver {
         }));
     }
 
-    /// Plus aucune image publiée.
+    /// No image published any more.
     pub(super) fn hide(&mut self) {
         if let Some(forward) = self.forward.take() {
             forward.abort();
@@ -260,7 +260,7 @@ impl ShareDriver {
         self.video.send_replace(None);
     }
 
-    /// Ferme la session `screen` et tout ce qui en dépend.
+    /// Closes the `screen` session and everything that depends on it.
     pub(super) async fn close_screen(&mut self) {
         self.hide();
         if let Some(screen) = self.screen.take() {
@@ -280,13 +280,13 @@ impl Drop for ShareDriver {
     }
 }
 
-/// Lâche une source hors du moteur : arrêter la capture du système peut
-/// prendre du temps.
+/// Drops a source outside the engine: stopping the system capture can
+/// take time.
 pub(super) fn release<T: Send + 'static>(source: T) {
     drop(tokio::task::spawn_blocking(move || drop(source)));
 }
 
-/// Prochain changement d'état de la session ; attend sans fin sans
+/// Next state change of the session; waits forever without a
 /// session.
 async fn changed(connected: Option<&mut watch::Receiver<bool>>) -> Link {
     let Some(connected) = connected else {
@@ -299,13 +299,13 @@ async fn changed(connected: Option<&mut watch::Receiver<bool>>) -> Link {
     }
 }
 
-/// Fin de la source du partage émis ; attend sans fin sinon.
+/// End of the outgoing share's source; waits forever otherwise.
 async fn source_end(ended: Option<&mut watch::Receiver<bool>>) {
     let Some(ended) = ended else {
         return std::future::pending().await;
     };
     if ended.wait_for(|ended| *ended).await.is_err() {
-        // Partage arrêté : plus rien à suivre.
+        // Share stopped: nothing left to follow.
         std::future::pending::<()>().await;
     }
 }

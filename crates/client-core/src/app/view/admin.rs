@@ -1,7 +1,7 @@
-//! Menu d'administration à l'écran (F13, F26, F40, F41, F57, F73, F119,
-//! F199) :
-//! catégories et canaux avec ce qu'on peut en faire, membres en ligne, nom
-//! et mot de passe du serveur.
+//! Administration menu on screen (F13, F26, F40, F41, F57, F73, F119,
+//! F199):
+//! categories and channels with what can be done with them, online members, server
+//! name and password.
 
 use disvoice_protocol::{
     ChannelAudience, ChannelFormatting, ChannelInfo, ChannelKind, HistoryMode, Role, SharePolicy,
@@ -151,7 +151,7 @@ fn channel_view(
     }
 }
 
-/// Historique d'un canal (F57).
+/// History of a channel (F57).
 fn history_setting(channel: &ChannelInfo, lang: Lang) -> ChannelSettingView {
     ChannelSettingView {
         label: AdminLabel::HistoryMode(channel.history)
@@ -162,7 +162,7 @@ fn history_setting(channel: &ChannelInfo, lang: Lang) -> ChannelSettingView {
     }
 }
 
-/// Accès à un canal (F73).
+/// Access to a channel (F73).
 fn audience_setting(channel: &ChannelInfo, lang: Lang) -> ChannelSettingView {
     ChannelSettingView {
         label: AdminLabel::ChannelAudience(channel.audience)
@@ -173,7 +173,7 @@ fn audience_setting(channel: &ChannelInfo, lang: Lang) -> ChannelSettingView {
     }
 }
 
-/// Mise en forme du chat d'un canal, texte ou vocal (F199).
+/// Chat formatting of a channel, text or voice (F199).
 fn formatting_setting(channel: &ChannelInfo, lang: Lang) -> ChannelSettingView {
     ChannelSettingView {
         label: FormattingLabel::Setting(channel.formatting)
@@ -184,7 +184,7 @@ fn formatting_setting(channel: &ChannelInfo, lang: Lang) -> ChannelSettingView {
     }
 }
 
-/// Droit de partager l'écran d'un canal vocal (F119).
+/// Right to share the screen of a voice channel (F119).
 fn share_setting(channel: &ChannelInfo, share: SharePolicy, lang: Lang) -> ChannelSettingView {
     ChannelSettingView {
         label: AdminLabel::SharePolicy(share).text(lang).to_owned(),

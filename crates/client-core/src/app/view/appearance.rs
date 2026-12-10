@@ -1,38 +1,38 @@
-//! Onglet « Apparence » (F161, F186, F216) : « Thème » et « Langue »,
-//! chacun avec ses choix, dans la langue affichée, puis la case « Me
-//! prévenir quand on répond à mes messages ».
+//! "Appearance" tab (F161, F186, F216): "Theme" and "Language",
+//! each with its choices, in the displayed language, then the "Notify
+//! me when someone replies to my messages" checkbox.
 
 use super::super::intent::{Intent, SettingsTab};
 use super::super::interface_prefs::ThemeChoice;
 use super::super::model::AppModel;
 use crate::i18n::{LanguageChoice, SettingsLabel};
 
-/// Un choix de l'onglet.
+/// A choice of the tab.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppearanceOption {
-    /// Libellé (« Système », « Clair »…).
+    /// Label ("System", "Light"...).
     pub label: String,
     /// Choix actuel.
     pub selected: bool,
-    /// Action transmise au clic.
+    /// Action sent on click.
     pub intent: Intent,
 }
 
 /// Onglet « Apparence ».
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppearanceView {
-    /// Titre de l'onglet.
+    /// Tab title.
     pub title: String,
-    /// « Thème ».
+    /// "Theme".
     pub theme_title: String,
-    /// « Système », « Clair », « Sombre ».
+    /// "System", "Light", "Dark".
     pub themes: Vec<AppearanceOption>,
     /// « Langue ».
     pub language_title: String,
-    /// « Système », « Français », « English ».
+    /// "System", "Français", "English".
     pub languages: Vec<AppearanceOption>,
-    /// « Me prévenir quand on répond à mes messages » (F216), faute
-    /// d'onglet de notifications.
+    /// "Notify me when someone replies to my messages" (F216), for lack
+    /// of a notifications tab.
     pub reply_notice: super::ReplyNoticeView,
 }
 

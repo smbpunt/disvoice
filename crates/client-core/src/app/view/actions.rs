@@ -14,7 +14,7 @@ use crate::i18n::{ActionLabel, CommonLabel, Lang, PinsLabel, ReactionText, Reply
 pub enum MessageAction {
     /// Opens the emoji picker for a reaction (F206).
     React,
-    /// Shows the "Réponse à {pseudo}" band (F211).
+    /// Shows the "Reply to {nickname}" band (F211).
     Reply,
     /// Edits one's own message (F33).
     Edit,
@@ -91,7 +91,7 @@ pub(super) struct Standing {
 }
 
 /// Actions permitted on a message, in menu order: the rules of F33, F34,
-/// F206, F211 and F217 as they were before F226, plus "Copier le texte"
+/// F206, F211 and F217 as they were before F226, plus "Copy text"
 /// for every reader (F227). Reacting and replying need the connection;
 /// the five-emoji limit is the picker's (F209).
 pub(super) fn permitted(standing: Standing) -> Vec<MessageAction> {
@@ -121,7 +121,7 @@ pub(super) fn permitted(standing: Standing) -> Vec<MessageAction> {
 
 /// Actions of `message` on screen, with their text and their effect: the
 /// bar always (the head of the permitted list), the whole list only while
-/// the menu is open. The menu alone offers "Copier le texte": only the
+/// the menu is open. The menu alone offers "Copy text": only the
 /// message whose menu is open carries its text.
 pub(super) fn views(
     message: &ChatMessage,
@@ -146,7 +146,7 @@ pub(super) fn views(
 }
 
 /// Text of an action: the existing label of each action, and the new one
-/// of "Copier le texte".
+/// of "Copy text".
 fn label(action: MessageAction, lang: Lang) -> String {
     match action {
         MessageAction::React => ReactionText::React.text(lang),
@@ -213,7 +213,7 @@ mod tests {
     }
 
     /// F34, F217: an admin deletes and pins any message, and edits only
-    /// their own; a pinned message offers "Désépingler" instead.
+    /// their own; a pinned message offers "Unpin" instead.
     #[test]
     fn an_admin_pins_and_deletes_any_message() {
         assert_eq!(

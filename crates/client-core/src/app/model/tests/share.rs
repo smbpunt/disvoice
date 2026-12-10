@@ -1,6 +1,6 @@
-//! Partage d'écran émis, sans réseau : états du partage, refus affichés
-//! (limite, droit), source fermée, partage sans son, image trop lourde,
-//! indisponibilité par système, arrêt par un admin, vocal quitté.
+//! Outgoing screen share, without a network: share states, displayed refusals
+//! (limit, right), closed source, share without sound, image too heavy,
+//! unavailability by system, stop by an admin, voice left.
 
 use disvoice_protocol::{
     ClientMessage, ErrorCode, Role, ServerMessage, ShareAudio, ShareInfo, ShareSource,
@@ -20,7 +20,7 @@ use crate::servers::{
 
 pub(super) const A: ServerId = ServerId(1);
 
-/// Connecté à « Alpha », dans le salon, liaison vocale établie, partage
+/// Connected to "Alpha", in the room, voice link established, sharing
 /// possible.
 pub(super) fn in_voice(role: Role) -> Harness {
     let mut harness = Harness::new();
@@ -35,7 +35,7 @@ pub(super) fn in_voice(role: Role) -> Harness {
     harness
 }
 
-/// Requête du partage parmi les effets.
+/// Share request among the effects.
 pub(super) fn share_request(commands: &[Command]) -> Option<(ClientMessage, ShareRequest)> {
     commands.iter().find_map(|command| match command {
         Command::Request {
@@ -47,7 +47,7 @@ pub(super) fn share_request(commands: &[Command]) -> Option<(ClientMessage, Shar
     })
 }
 
-/// Effets de la chaîne de partage parmi les effets.
+/// Effects of the share chain among the effects.
 pub(super) fn share_commands(commands: &[Command]) -> Vec<ShareCommand> {
     commands
         .iter()
@@ -58,7 +58,7 @@ pub(super) fn share_commands(commands: &[Command]) -> Vec<ShareCommand> {
         .collect()
 }
 
-/// Partage annoncé par le serveur.
+/// Share announced by the server.
 pub(super) fn started(id: u64, audio: ShareAudio) -> ServerMessage {
     ServerMessage::ShareStarted {
         share: ShareInfo {
@@ -70,7 +70,7 @@ pub(super) fn started(id: u64, audio: ShareAudio) -> ServerMessage {
     }
 }
 
-/// « Partager » jusqu'à l'annonce : sélecteur du système, source ouverte.
+/// "Share" until the announcement: system picker, source open.
 fn announce(harness: &mut Harness, audio: ShareAudio) -> Vec<Command> {
     let commands = harness.intent(Intent::Share(ShareIntent::Open));
     assert_eq!(share_commands(&commands), [ShareCommand::ListSources]);
@@ -87,7 +87,7 @@ fn announce(harness: &mut Harness, audio: ShareAudio) -> Vec<Command> {
     harness.model.share_event(opened, &harness.states)
 }
 
-/// Partage annoncé et accepté.
+/// Share announced and accepted.
 fn go_live(harness: &mut Harness, audio: ShareAudio) {
     announce(harness, audio);
     let commands = harness.model.request_answered(
@@ -100,11 +100,11 @@ fn go_live(harness: &mut Harness, audio: ShareAudio) {
     harness.message(A, started(ME, audio));
 }
 
-/// F117 : du bouton à l'indicateur permanent, puis « Arrêter ».
+/// F117: from the button to the permanent indicator, then "Stop".
 #[test]
 fn sharing_goes_from_the_button_to_the_permanent_indicator() {
     let mut harness = in_voice(Role::Member);
-    let button = harness.view().share.button.expect("bouton dans le vocal");
+    let button = harness.view().share.button.expect("button in voice");
     assert!(button.enabled);
 
     let commands = announce(&mut harness, ShareAudio::WithAudio);
@@ -138,7 +138,7 @@ fn sharing_goes_from_the_button_to_the_permanent_indicator() {
     assert!(harness.view().share.sending.is_none());
 }
 
-/// F118, F119 : refus du serveur en clair ; la source est lâchée.
+/// F118, F119: server refusal in plain words; the source is dropped.
 #[test]
 fn refusals_are_readable() {
     let cases = [
@@ -171,7 +171,7 @@ fn refusals_are_readable() {
     }
 }
 
-/// F122 : partage sans son, dit au partageur et aux autres.
+/// F122: share without sound, told to the sharer and to the others.
 #[test]
 fn a_silent_share_is_announced_and_shown() {
     let mut harness = in_voice(Role::Member);
@@ -190,12 +190,12 @@ fn a_silent_share_is_announced_and_shown() {
         .flat_map(|group| group.channels)
         .find(|item| item.id == channel(SALON))
         .and_then(|item| item.shares.into_iter().next())
-        .expect("partage listé");
+        .expect("listed share");
     assert!(item.silent && !item.can_watch && !item.can_stop);
     assert_eq!(item.label, "Vous partagez votre écran");
 }
 
-/// F124 : la source fermée arrête le partage, annoncé au serveur.
+/// F124: the closed source stops the share, announced to the server.
 #[test]
 fn a_source_that_ends_stops_and_announces_the_share() {
     let mut harness = in_voice(Role::Member);
@@ -214,8 +214,8 @@ fn a_source_that_ends_stops_and_announces_the_share() {
     );
 }
 
-/// F117 : la chaîne n'a pas pu relier la source annoncée ; le partage est
-/// retiré du serveur et l'échec dit.
+/// F117: the chain could not link the announced source; the share is
+/// removed from the server and the failure said.
 #[test]
 fn a_share_that_cannot_begin_is_withdrawn_and_explained() {
     let mut harness = in_voice(Role::Member);
@@ -231,7 +231,7 @@ fn a_share_that_cannot_begin_is_withdrawn_and_explained() {
     assert_eq!(view.notice.as_deref(), Some(notice));
 }
 
-/// F125 : image trop lourde pour le plafond, dite en clair.
+/// F125: image too heavy for the ceiling, said in plain words.
 #[test]
 fn a_share_too_large_for_the_cap_is_explained() {
     let mut harness = in_voice(Role::Member);
@@ -257,7 +257,7 @@ fn a_share_too_large_for_the_cap_is_explained() {
     );
 }
 
-/// F124 : arrêté par un admin ; le partageur est prévenu.
+/// F124: stopped by an admin; the sharer is notified.
 #[test]
 fn an_admin_stop_is_announced_to_the_sharer() {
     let mut harness = in_voice(Role::Member);
@@ -277,8 +277,8 @@ fn an_admin_stop_is_announced_to_the_sharer() {
     );
 }
 
-/// Quitter le vocal ferme la session `screen` et efface tout, dès que la
-/// liaison vocale le confirme.
+/// Leaving voice closes the `screen` session and clears everything, as soon as the
+/// voice link confirms it.
 #[test]
 fn leaving_voice_closes_everything() {
     let mut harness = in_voice(Role::Member);
@@ -290,8 +290,8 @@ fn leaving_voice_closes_everything() {
     assert!(view.share.sending.is_none() && view.share.button.is_none());
 }
 
-/// Liaison vocale tombée, place gardée : le partage s'arrête et le serveur
-/// en est prévenu, sans quoi il resterait annoncé sans image.
+/// Voice link dropped, place kept: the share stops and the server
+/// is notified, otherwise it would stay announced without an image.
 #[test]
 fn a_dropped_voice_link_stops_the_share_on_the_server_too() {
     let mut harness = in_voice(Role::Member);
@@ -308,8 +308,8 @@ fn a_dropped_voice_link_stops_the_share_on_the_server_too() {
     ));
 }
 
-/// F129 : système sans partage : bouton indisponible avec sa raison,
-/// « Regarder » absent sans décodeur.
+/// F129: system without share: button unavailable with its reason,
+/// "Watch" absent without a decoder.
 #[test]
 fn unavailability_is_shown_with_its_reason() {
     let mut harness = in_voice(Role::Member);
@@ -319,7 +319,7 @@ fn unavailability_is_shown_with_its_reason() {
     harness
         .model
         .set_share_support(ShareSupport::Unavailable(too_old), false);
-    let button = harness.view().share.button.expect("bouton dans le vocal");
+    let button = harness.view().share.button.expect("button in voice");
     assert!(!button.enabled);
     assert_eq!(
         button.hint,
@@ -335,13 +335,13 @@ fn unavailability_is_shown_with_its_reason() {
         .into_iter()
         .flat_map(|group| group.channels)
         .find_map(|item| item.shares.into_iter().next())
-        .expect("partage de Bob listé");
+        .expect("Bob's listed share");
     assert!(!item.can_watch);
 }
 
-/// F119 : le partage n'est plus permis, arrêt reçu avant même l'`ack` de
-/// `start_share` : la source ouverte est lâchée (elle n'était pas encore
-/// reliée), le partageur est prévenu, et l'`ack` tardif ne relance rien.
+/// F119: the share is no longer allowed, stop received even before the `ack` of
+/// `start_share`: the open source is dropped (it was not yet
+/// linked), the sharer is notified, and the late `ack` relaunches nothing.
 #[test]
 fn a_stop_before_the_ack_releases_the_source() {
     let mut harness = in_voice(Role::Member);
@@ -367,8 +367,8 @@ fn a_stop_before_the_ack_releases_the_source() {
     assert!(harness.view().share.sending.is_none());
 }
 
-/// Réseau coupé pendant un partage : tout se ferme sans demander l'arrêt
-/// au serveur injoignable (pas de « Arrêt du partage impossible »).
+/// Network cut during a share: everything closes without asking to stop
+/// the unreachable server (no "Share stop impossible").
 #[test]
 fn a_network_cut_closes_the_share_without_asking_the_server() {
     let mut harness = in_voice(Role::Member);

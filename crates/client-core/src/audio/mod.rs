@@ -1,17 +1,17 @@
-//! Chaîne audio du client, indépendante du transport.
+//! Client audio chain, independent of the transport.
 //!
-//! Émission : capture → gain → annulation d'écho → réduction de bruit →
-//! porte du micro (activation vocale ou push-to-talk) → Opus →
-//! [`OutgoingFrame`]. Réception :
-//! [`IncomingFrame`] → tampon de gigue par locuteur → Opus (avec masquage
-//! des pertes) → volume par utilisateur → mixage (avec les sons
-//! d'interface, joués localement) → lecture.
+//! Transmit: capture → gain → echo cancellation → noise reduction →
+//! microphone gate (voice activation or push-to-talk) → Opus →
+//! [`OutgoingFrame`]. Receive:
+//! [`IncomingFrame`] → per-speaker jitter buffer → Opus (with loss
+//! concealment) → per-user volume → mixing (with the interface
+//! sounds, played locally) → playback.
 //!
-//! En interne, tout est mono à 48 kHz, en blocs de 10 ms (annulation d'écho,
-//! réduction de bruit, détection de voix) et en trames de 20 ms (Opus).
-//! Chaque étage est un petit type testable seul ; [`AudioEngine`] les
-//! assemble sur un thread de traitement, relié aux rappels temps réel des
-//! périphériques par des tampons circulaires sans verrou.
+//! Internally, everything is mono at 48 kHz, in 10 ms blocks (echo cancellation,
+//! noise reduction, voice detection) and in 20 ms frames (Opus).
+//! Each stage is a small type testable on its own; [`AudioEngine`]
+//! assembles them on a processing thread, linked to the real-time callbacks
+//! of the devices by lock-free ring buffers.
 
 mod capture;
 mod clock;
@@ -74,58 +74,58 @@ pub use settings::{
 
 use crate::voice::{IncomingFrame, OutgoingFrame, SAMPLES_PER_FRAME};
 
-/// Fréquence d'échantillonnage interne.
+/// Internal sampling rate.
 pub(crate) const SAMPLE_RATE: u32 = 48_000;
 
-/// Échantillons d'un bloc de 10 ms.
+/// Samples of a 10 ms block.
 pub(crate) const BLOCK_SAMPLES: usize = 480;
 
-/// Échantillons d'une trame Opus de 20 ms.
+/// Samples of a 20 ms Opus frame.
 pub(crate) const FRAME_SAMPLES: usize = SAMPLES_PER_FRAME as usize;
 
-/// Réglage audio borné, nommé quand une valeur sort de ses bornes ; son
-/// nom, en français, est celui des journaux.
+/// Bounded audio setting, named when a value goes out of its bounds; its
+/// name, in French, is the one of the logs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum BoundedSetting {
-    /// Gain du micro.
+    /// Microphone gain.
     #[error("gain du micro")]
     MicGain,
-    /// Seuil d'activation vocale.
+    /// Voice activation threshold.
     #[error("seuil d'activation vocale")]
     VoiceThreshold,
-    /// Volume d'un utilisateur.
+    /// Volume of a user.
     #[error("volume d'un utilisateur")]
     UserVolume,
-    /// Volume des sons d'interface.
+    /// Volume of the interface sounds.
     #[error("volume des sons d'interface")]
     CueVolume,
-    /// Débit Opus.
+    /// Opus bitrate.
     #[error("débit")]
     Bitrate,
 }
 
-/// Erreur de la chaîne audio.
+/// Audio chain error.
 #[derive(Debug, thiserror::Error)]
 pub enum AudioError {
-    /// Réglage hors de ses bornes.
+    /// Setting out of its bounds.
     #[error("valeur hors bornes : {0}")]
     OutOfRange(BoundedSetting),
-    /// Périphérique demandé absent.
+    /// Requested device absent.
     #[error("périphérique audio introuvable : {0}")]
     UnknownDevice(String),
-    /// Erreur du système audio (ouverture, format, flux).
+    /// Audio system error (opening, format, stream).
     #[error("périphérique audio : {0}")]
     Device(String),
     /// Erreur Opus.
     #[error("Opus : {0}")]
     Codec(String),
-    /// Erreur du module d'annulation d'écho.
+    /// Echo cancellation module error.
     #[error("annulation d'écho : {0}")]
     Echo(String),
-    /// Erreur du réducteur de bruit (chargement du modèle « Avancée »).
+    /// Noise reducer error (loading the "Advanced" model).
     #[error("réduction de bruit : {0}")]
     Denoise(String),
-    /// Le moteur audio est arrêté.
+    /// The audio engine is stopped.
     #[error("moteur audio arrêté")]
     Stopped,
 }

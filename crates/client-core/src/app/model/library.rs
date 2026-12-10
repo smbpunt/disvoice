@@ -1,8 +1,8 @@
-//! Onglet « Vos serveurs » (F173 à F179) : le rangement, le dossier en
-//! cours de renommage et le menu ouvert. Le rangement lui-même est décidé
-//! par [`Library`] ; ici, les serveurs passent de leur numéro de session à
-//! leur adresse, et chaque changement est enregistré dans le dossier du
-//! client, jamais envoyé à un serveur.
+//! "Your servers" tab (F173 to F179): the arrangement, the folder being
+//! renamed and the open menu. The arrangement itself is decided
+//! by [`Library`]; here, servers go from their session number to
+//! their address, and each change is saved in the client
+//! folder, never sent to a server.
 
 use super::super::command::Command;
 use super::super::field_text::{FieldText, Revisions};
@@ -14,50 +14,50 @@ use crate::address::ServerAddress;
 use crate::i18n::{Lang, LibraryLabel};
 use crate::servers::ServerId;
 
-/// Rangement et ce que l'onglet a en cours.
+/// Arrangement and what the tab has in progress.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Shelf {
     pub(crate) library: Library,
-    /// Dossier dont le nom est un champ (F176).
+    /// Folder whose name is a field (F176).
     pub(crate) renaming: Option<FolderRename>,
-    /// Dossier dont le menu est ouvert (F176).
+    /// Folder whose menu is open (F176).
     pub(crate) menu: Option<FolderId>,
 }
 
-/// Renommage d'un dossier en cours.
+/// Renaming of a folder in progress.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FolderRename {
     pub(crate) folder: FolderId,
     pub(crate) name: FieldText,
-    /// Le dernier nom validé a été refusé.
+    /// The last validated name was refused.
     pub(crate) invalid: bool,
 }
 
 impl Shelf {
-    /// Le nom du dossier en renommage a été modifié.
+    /// The name of the folder being renamed was edited.
     pub(super) fn edit_name(&mut self, text: String) {
         if let Some(renaming) = self.renaming.as_mut() {
             renaming.name.edited(text);
         }
     }
 
-    /// Échap : ferme le menu s'il est ouvert, sinon abandonne le
-    /// renommage ; faux s'il n'y avait ni l'un ni l'autre.
+    /// Esc: closes the menu if it is open, otherwise abandons the
+    /// renaming; false if there was neither.
     pub(super) fn cancel(&mut self) -> bool {
         self.menu.take().is_some() || self.renaming.take().is_some()
     }
 
-    /// Toute autre action que celles de l'onglet ferme le menu ; Échap le
-    /// ferme aussi, mais seul (voir [`Shelf::cancel`]).
+    /// Any action other than those of the tab closes the menu; Esc closes it
+    /// too, but alone (see [`Shelf::cancel`]).
     pub(super) fn close_menu_unless(&mut self, intent: &Intent) {
         if !matches!(intent, Intent::Library(_) | Intent::Cancel) {
             self.menu = None;
         }
     }
 
-    /// Renommage clos sans Entrée ni Échap (champ quitté) : le nom est
-    /// validé s'il est acceptable, abandonné sinon. Vrai si le rangement a
-    /// changé.
+    /// Renaming closed without Enter or Esc (field left): the name is
+    /// validated if acceptable, abandoned otherwise. True if the arrangement
+    /// changed.
     fn finish_rename(&mut self) -> bool {
         let Some(renaming) = self.renaming.take() else {
             return false;
@@ -68,8 +68,8 @@ impl Shelf {
         }
     }
 
-    /// Ouvre le nom d'un dossier en champ ; un autre renommage en cours
-    /// est d'abord clos. Vrai si le rangement a changé.
+    /// Opens the name of a folder as a field; another renaming in progress
+    /// is closed first. True if the arrangement changed.
     fn start_rename(&mut self, folder: FolderId, revisions: &mut Revisions) -> bool {
         let finished = self.finish_rename();
         if let Some(name) = self
@@ -86,8 +86,8 @@ impl Shelf {
         finished
     }
 
-    /// Entrée dans le champ : le nom est validé, ou refusé et le champ
-    /// reste ouvert.
+    /// Enter in the field: the name is validated, or refused and the field
+    /// stays open.
     fn confirm_rename(&mut self) -> bool {
         let Some(renaming) = self.renaming.as_mut() else {
             return false;
@@ -117,22 +117,22 @@ impl Shelf {
     }
 }
 
-/// Nom d'un dossier qu'on vient de créer (F176).
+/// Name of a folder just created (F176).
 fn new_folder_name(lang: Lang) -> Option<FolderName> {
     FolderName::new(LibraryLabel::NewFolder.text(lang)).ok()
 }
 
 impl AppModel {
-    /// Rangement relu au lancement ; ce qui désigne un serveur absent de
-    /// la liste est ignoré (F179).
+    /// Arrangement read back at launch; what designates a server absent from
+    /// the list is ignored (F179).
     pub(crate) fn set_library(&mut self, mut library: Library) {
         let saved = &self.saved;
         library.retain_known(|server| saved.get(server).is_some());
         self.shelf.library = library;
     }
 
-    /// Action de l'onglet « Vos serveurs » ; le rangement changé est
-    /// enregistré.
+    /// Action of the "Your servers" tab; the changed arrangement is
+    /// saved.
     pub(super) fn library_intent(&mut self, intent: LibraryIntent) -> Vec<Command> {
         let open = self.shelf.menu.take();
         let changed = match intent {
@@ -167,12 +167,12 @@ impl AppModel {
         }
     }
 
-    /// Enregistrement du rangement (F179).
+    /// Saving of the arrangement (F179).
     pub(super) fn save_library(&self) -> Command {
         Command::SaveLibrary(Box::new(self.shelf.library.clone()))
     }
 
-    /// « Nouveau dossier » : créé, puis ouvert en renommage (F176).
+    /// "New folder": created, then opened for renaming (F176).
     fn new_folder(&mut self) -> bool {
         let Some(name) = new_folder_name(self.lang()) else {
             return false;
@@ -182,9 +182,9 @@ impl AppModel {
         true
     }
 
-    /// Le champ du nom n'a plus la main (autre onglet, serveur ouvert,
-    /// fenêtre bloquante, panneau) : le renommage est clos, validé si le
-    /// nom est acceptable (F176).
+    /// The name field no longer has focus (other tab, server opened,
+    /// blocking window, panel): the renaming is closed, validated if the
+    /// name is acceptable (F176).
     pub(super) fn end_rename_out_of_focus(&mut self) -> Vec<Command> {
         if self.shelf.renaming.is_none() || self.keyboard_form() == Some(Form::FolderName) {
             return Vec::new();
@@ -196,8 +196,8 @@ impl AppModel {
         }
     }
 
-    /// Carte déposée (F178) ; un dossier créé par la zone de dépôt
-    /// s'ouvre en renommage, comme « Nouveau dossier ».
+    /// Card dropped (F178); a folder created by the drop zone
+    /// opens for renaming, like "New folder".
     fn drop_card(&mut self, server: ServerId, target: DropTarget) -> bool {
         let Some(address) = self.address(server) else {
             return false;
@@ -229,7 +229,7 @@ impl AppModel {
         changed
     }
 
-    /// Adresse d'un serveur de la liste.
+    /// Address of a server of the list.
     fn address(&self, server: ServerId) -> Option<ServerAddress> {
         self.slot(server).map(|slot| slot.saved.address.clone())
     }

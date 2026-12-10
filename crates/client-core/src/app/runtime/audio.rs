@@ -1,9 +1,9 @@
-//! Pilotage de la chaîne audio : le modèle dit ce qu'elle doit faire
-//! ([`AudioPlan`]), ce module la démarre, l'arrête ou lui applique les
-//! écarts. Couche fine autour d'[`AudioEngine`]. Elle lui transmet aussi
-//! les sons d'interface décidés par le modèle (F58, F115), le test du micro
-//! (F127) et la coupure par un admin (F108), et lui donne l'état de la
-//! touche de push-to-talk (F102).
+//! Audio chain control: the model says what it must do
+//! ([`AudioPlan`]), this module starts it, stops it or applies the
+//! differences to it. Thin layer around [`AudioEngine`]. It also passes
+//! the interface sounds decided by the model (F58, F115), the microphone test
+//! (F127) and the cut by an admin (F108), and gives it the state of the
+//! push-to-talk key (F102).
 
 use std::sync::Arc;
 
@@ -17,14 +17,14 @@ use crate::audio::{
     Level, LoneCue, MicTestAction, MicTestPhase, NoiseStatus,
 };
 
-/// Ce qui s'est passé lors d'une mise en conformité.
+/// What happened during a conformance pass.
 #[derive(Debug)]
 pub(super) enum AudioReport {
-    /// La chaîne vient de s'arrêter.
+    /// The chain has just stopped.
     Stopped,
-    /// Démarrage ou réglage impossible.
+    /// Start or setting impossible.
     Failed(AudioError),
-    /// Le périphérique demandé ne s'ouvre pas : ceux-ci restent en service.
+    /// The requested device does not open: these stay in service.
     DeviceRefused {
         input: DeviceChoice,
         output: DeviceChoice,
@@ -32,26 +32,26 @@ pub(super) enum AudioReport {
     },
 }
 
-/// Changement publié par la chaîne en marche.
+/// Change published by the running chain.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum AudioEvent {
-    /// Début ou fin de parole (F25).
+    /// Start or end of speech (F25).
     Speaking(SpeakingState),
-    /// Étape du test du micro (F127).
+    /// Microphone test step (F127).
     MicTest(MicTestPhase),
-    /// « Avancée » indisponible, ou de nouveau comme choisie (F126).
+    /// "Advanced" unavailable, or available again as chosen (F126).
     Noise(NoiseStatus),
 }
 
-/// Périphériques du système, auxquels on revient en cas d'échec.
+/// System devices, to which we return on failure.
 const SYSTEM_DEFAULT: (DeviceChoice, DeviceChoice) =
     (DeviceChoice::SystemDefault, DeviceChoice::SystemDefault);
 
-/// Chaîne audio en marche.
+/// Running audio chain.
 struct Running {
     engine: AudioEngine,
     bitrate: Bitrate,
-    /// Coupure par un admin appliquée à la porte du micro (F108).
+    /// Cut by an admin applied at the microphone gate (F108).
     admin_mute: AdminMute,
     speaking: watch::Receiver<SpeakingState>,
     level: watch::Receiver<Level>,
@@ -59,20 +59,20 @@ struct Running {
     noise: watch::Receiver<NoiseStatus>,
 }
 
-/// Chaîne audio, démarrée seulement quand le modèle le demande.
+/// Audio chain, started only when the model asks.
 pub(super) struct AudioDriver {
     devices: Arc<Devices>,
-    /// Touche de push-to-talk, écrite par l'écoute du système.
+    /// Push-to-talk key, written by the system listener.
     key: KeyState,
     running: Option<Running>,
-    /// Périphériques dont le démarrage a échoué : pas de nouvel essai tant
-    /// qu'ils restent demandés.
+    /// Devices whose start failed: no new attempt as long as
+    /// they stay requested.
     refused: Option<(DeviceChoice, DeviceChoice)>,
-    /// Son demandé avant le démarrage de la chaîne (arrivée dans un canal),
-    /// joué dès qu'elle tourne.
+    /// Sound requested before the chain starts (arrival in a channel),
+    /// played as soon as it runs.
     pending_cue: Option<CueKind>,
-    /// Son joué hors du vocal (mention, action d'un admin, bascule), un
-    /// seul à la fois (F115, F135, F137).
+    /// Sound played outside voice (mention, admin action, switch), only
+    /// one at a time (F115, F135, F137).
     lone_cue: LoneCue,
 }
 
@@ -88,19 +88,19 @@ impl AudioDriver {
         }
     }
 
-    /// Son d'interface (F58, F115, F135 à F137) : joué tout de suite si la
-    /// chaîne tourne, après lui avoir donné l'état du micro et du casque
-    /// déjà choisi (`settings`) : « Casque rétabli » ne doit pas tomber
-    /// sur un casque encore coupé. Sinon, l'arrivée dans un canal (et le
-    /// départ) attend son démarrage, et tout autre son est joué seul sur la
-    /// sortie choisie.
+    /// Interface sound (F58, F115, F135 to F137): played right away if the
+    /// chain runs, after giving it the microphone and headset state
+    /// already chosen (`settings`): "Headset restored" must not fall
+    /// on a still-muted headset. Otherwise, arrival in a channel (and
+    /// leaving) waits for its start, and any other sound is played alone on the
+    /// chosen output.
     pub(super) fn cue(&mut self, kind: CueKind, settings: &AudioSettings) {
         match (self.running.as_mut(), kind) {
             (Some(running), _) => {
                 if settings.mute != running.engine.settings().mute
                     && let Err(error) = running.engine.set_mute(settings.mute)
                 {
-                    tracing::debug!("micro et casque : {error}");
+                    tracing::debug!("microphone and headset: {error}");
                 }
                 play_cue(&running.engine, kind);
             }
@@ -124,7 +124,7 @@ impl AudioDriver {
                 | CueKind::Deafened
                 | CueKind::Undeafened,
             ) => {
-                // Un son joue déjà : celui-ci est abandonné.
+                // A sound is already playing: this one is dropped.
                 self.lone_cue.play(
                     Arc::clone(&self.devices),
                     settings.output.clone(),
@@ -135,12 +135,12 @@ impl AudioDriver {
         }
     }
 
-    /// Périphériques, pour les énumérer (F22).
+    /// Devices, to enumerate them (F22).
     pub(super) fn devices(&self) -> &Arc<Devices> {
         &self.devices
     }
 
-    /// Met la chaîne en conformité avec le plan.
+    /// Brings the chain into conformance with the plan.
     pub(super) async fn reconcile(
         &mut self,
         plan: Option<AudioPlan>,
@@ -158,7 +158,7 @@ impl AudioDriver {
         }
     }
 
-    /// Arrête la chaîne, s'il y en a une.
+    /// Stops the chain, if there is one.
     pub(super) async fn stop(&mut self, bridge: &mut VoiceBridge) -> Option<AudioReport> {
         let running = self.running.take()?;
         bridge.detach();
@@ -166,10 +166,10 @@ impl AudioDriver {
         Some(AudioReport::Stopped)
     }
 
-    /// Plus besoin de la chaîne (vocal quitté) : plus rien ne part tout de
-    /// suite, mais la sortie reste ouverte le temps que le son de départ
-    /// soit joué en entier (F58). Sans attendre : le moteur continue de
-    /// suivre l'interface pendant ce temps.
+    /// The chain is no longer needed (voice left): nothing goes out right
+    /// away, but the output stays open while the leaving sound
+    /// plays in full (F58). Without waiting: the engine keeps
+    /// following the interface in the meantime.
     fn finish(&mut self, bridge: &mut VoiceBridge) -> Option<AudioReport> {
         let running = self.running.take()?;
         bridge.detach();
@@ -177,9 +177,9 @@ impl AudioDriver {
         Some(AudioReport::Stopped)
     }
 
-    /// Prochain début ou fin de parole (F25), prochaine étape du test du
-    /// micro (F127) ou changement d'état de la réduction de bruit (F126) ;
-    /// n'aboutit jamais à l'arrêt.
+    /// Next start or end of speech (F25), next microphone test
+    /// step (F127) or noise reduction state change (F126);
+    /// never leads to the stop.
     pub(super) async fn next_event(&mut self) -> AudioEvent {
         let Some(Running {
             speaking,
@@ -198,17 +198,17 @@ impl AudioDriver {
         }
     }
 
-    /// Commence ou arrête le test du micro (F127) ; sans chaîne en marche,
-    /// rien à tester.
+    /// Starts or stops the microphone test (F127); without a running chain,
+    /// nothing to test.
     pub(super) fn mic_test(&self, action: MicTestAction) {
         if let Some(running) = self.running.as_ref()
             && let Err(error) = running.engine.drive_mic_test(action)
         {
-            tracing::debug!("test du micro : {error}");
+            tracing::debug!("microphone test: {error}");
         }
     }
 
-    /// Niveau actuel du micro (F20).
+    /// Current microphone level (F20).
     pub(super) fn level(&self) -> Option<Level> {
         self.running.as_ref().map(|running| *running.level.borrow())
     }
@@ -240,7 +240,7 @@ impl AudioDriver {
                 None
             }
             Err(error) if wanted != SYSTEM_DEFAULT => {
-                // Périphérique choisi absent : retour à ceux du système.
+                // Chosen device absent: back to the system's.
                 Some(AudioReport::DeviceRefused {
                     input: DeviceChoice::SystemDefault,
                     output: DeviceChoice::SystemDefault,
@@ -268,8 +268,8 @@ impl AudioDriver {
             Ok(())
         });
         if let Err(error) = applied {
-            // Thread de traitement arrêté : la chaîne est abandonnée, elle
-            // redémarrera au prochain tour.
+            // Processing thread stopped: the chain is abandoned, it
+            // will restart on the next turn.
             self.stop(bridge).await;
             return Some(AudioReport::Failed(error));
         }
@@ -277,26 +277,26 @@ impl AudioDriver {
     }
 }
 
-/// Un son perdu (thread de traitement arrêté) est sans conséquence.
+/// A lost sound (processing thread stopped) has no consequence.
 fn play_cue(engine: &AudioEngine, kind: CueKind) {
     if let Err(error) = engine.play_cue(kind) {
-        tracing::debug!("son d'interface : {error}");
+        tracing::debug!("interface sound: {error}");
     }
 }
 
-/// Coupure par un admin dès le démarrage (F108) ; sans elle, rien à
-/// faire : la porte part libre. Un son perdu ou un ordre perdu (thread de
-/// traitement arrêté) est rattrapé au tour suivant, qui arrête la chaîne.
+/// Cut by an admin from the start (F108); without it, nothing to
+/// do: the gate starts free. A lost sound or a lost order (processing
+/// thread stopped) is caught up on the next turn, which stops the chain.
 fn apply_admin(engine: &AudioEngine, admin: AdminMute) {
     if admin == AdminMute::Muted
         && let Err(error) = engine.set_admin_mute(admin)
     {
-        tracing::debug!("coupure par un admin : {error}");
+        tracing::debug!("muted by an admin: {error}");
     }
 }
 
-/// Réglages instantanés : gain, seuil, traitements, mode d'activation,
-/// micro et casque, volumes (dont celui du partage), sons d'interface.
+/// Instant settings: gain, threshold, processing, activation mode,
+/// microphone and headset, volumes (including the share's), interface sounds.
 fn apply_values(engine: &mut AudioEngine, wanted: &AudioSettings) -> Result<(), AudioError> {
     let current = engine.settings().clone();
     if wanted.gain != current.gain {
@@ -332,7 +332,7 @@ fn apply_values(engine: &mut AudioEngine, wanted: &AudioSettings) -> Result<(), 
     Ok(())
 }
 
-/// Changement de périphérique (F22) ; en cas d'échec, l'ancien reste.
+/// Device change (F22); on failure, the old one stays.
 async fn apply_devices(engine: &mut AudioEngine, wanted: &AudioSettings) -> Option<AudioReport> {
     let refused = |engine: &AudioEngine, error| {
         let settings = engine.settings();

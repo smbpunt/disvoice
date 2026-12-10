@@ -1,12 +1,12 @@
-//! Partage émis (F117, F121, F122) : capture démarrée avant l'annonce, puis
-//! deux fils dédiés, jamais une tâche Tokio, puisque l'encodage bloque.
+//! Outgoing share (F117, F121, F122): capture started before the announcement, then
+//! two dedicated threads, never a Tokio task, since encoding blocks.
 //!
-//! - Fil vidéo : image capturée → rythme ([`FrameGate`]) → encodeur réglé
-//!   par [`Pacing`] → session `screen`. Une image clé est forcée à
-//!   l'ouverture de la session, sur demande du serveur, et après toute image
-//!   encodée qui n'est pas partie (la suite ne se décoderait pas).
-//! - Fil du son : stéréo 48 kHz de la source → Opus stéréo 128 kbit/s →
-//!   session. Ni annulation d'écho, ni réduction de bruit.
+//! - Video thread: captured image → pacing ([`FrameGate`]) → encoder set
+//!   by [`Pacing`] → `screen` session. A key frame is forced at
+//!   session opening, on the server's request, and after any encoded
+//!   image that did not go out (the rest would not decode).
+//! - Sound thread: 48 kHz stereo from the source → 128 kbit/s stereo Opus →
+//!   session. Neither echo cancellation nor noise reduction.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -30,25 +30,25 @@ mod audio;
 
 use audio::AudioWorker;
 
-/// Attente maximale d'une image avant de revérifier l'arrêt.
+/// Maximum wait for an image before rechecking the stop.
 const FRAME_WAIT: Duration = Duration::from_millis(100);
 
-/// Ce qu'il faut pour partager, fourni par l'implémentation du système
-/// (`crates/platform`) ou par les faux de test.
+/// What is needed to share, provided by the system implementation
+/// (`crates/platform`) or by the test fakes.
 pub struct ShareInputs {
-    /// Écran ou fenêtre choisi.
+    /// Screen or window chosen.
     pub screen: Box<dyn ScreenSource>,
-    /// Son du partage ; `None` si le système ne sait pas le capturer
+    /// Share sound; `None` if the system cannot capture it
     /// (F122).
     pub audio: Option<Box<dyn ShareAudioSource>>,
     /// Encodeur H.264.
     pub encoder: Box<dyn VideoEncoder>,
-    /// Qualité choisie (F121).
+    /// Quality chosen (F121).
     pub quality: ShareQuality,
 }
 
-/// Capture démarrée, pas encore reliée à la session : de quoi annoncer le
-/// partage (`start_share`) avec le son réellement capturé.
+/// Capture started, not yet linked to the session: enough to announce the
+/// share (`start_share`) with the sound actually captured.
 pub struct PreparedShare {
     kind: ShareSource,
     quality: ShareQuality,
@@ -59,9 +59,9 @@ pub struct PreparedShare {
 }
 
 impl PreparedShare {
-    /// Démarre la capture de l'image et du son, hors des tâches Tokio (le
-    /// système peut prendre son temps). Si le son ne démarre pas, le
-    /// partage part sans son.
+    /// Starts the image and sound capture, outside Tokio tasks (the
+    /// system may take its time). If the sound does not start, the
+    /// share goes out without sound.
     pub async fn start(inputs: ShareInputs) -> Result<Self, MediaError> {
         tokio::task::spawn_blocking(move || Self::start_blocking(inputs))
             .await
@@ -86,7 +86,7 @@ impl PreparedShare {
             match source.start(sink) {
                 Ok(()) => Some((source, queue)),
                 Err(error) => {
-                    tracing::warn!("partage sans son : {error}");
+                    tracing::warn!("share without sound: {error}");
                     None
                 }
             }
@@ -101,12 +101,12 @@ impl PreparedShare {
         })
     }
 
-    /// Écran ou fenêtre, à annoncer par `start_share`.
+    /// Screen or window, to announce through `start_share`.
     pub fn source(&self) -> ShareSource {
         self.kind
     }
 
-    /// Avec ou sans son, à annoncer par `start_share` (F122).
+    /// With or without sound, to announce through `start_share` (F122).
     pub fn audio(&self) -> ShareAudio {
         announced_audio(self.audio.is_some())
     }
@@ -123,39 +123,39 @@ impl std::fmt::Debug for PreparedShare {
     }
 }
 
-/// État d'un partage émis.
+/// State of an outgoing share.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SendState {
-    /// Les images partent (ou partiront dès la session établie).
+    /// The images go out (or will as soon as the session is established).
     Sending,
-    /// Les images clés restent plus grosses qu'une seconde de plafond du
-    /// serveur, même au débit le plus bas : le serveur ne les relaierait
-    /// pas, le partage ne peut pas partir à ce plafond (F125).
+    /// The key frames stay bigger than one second of the server's
+    /// ceiling, even at the lowest bitrate: the server would not relay them,
+    /// the share cannot go out at this ceiling (F125).
     TooLargeForCap,
 }
 
-/// Sources d'un partage : l'image, et le son s'il a démarré.
+/// Sources of a share: the image, and the sound if it started.
 type Sources = (Box<dyn ScreenSource>, Option<Box<dyn ShareAudioSource>>);
 
-/// Partage émis en cours : sources et fils d'encodage. Lâché sans
-/// [`Self::stop`] (ou à moitié construit), il arrête quand même ses fils,
-/// sans les attendre.
+/// Outgoing share in progress: sources and encoding threads. Dropped without
+/// [`Self::stop`] (or half built), it stops its threads anyway,
+/// without waiting for them.
 pub(crate) struct ShareSender {
     stop: Arc<AtomicBool>,
     cap: Arc<AtomicU32>,
     blocked: Arc<AtomicBool>,
     video: Option<JoinHandle<()>>,
     audio: Option<JoinHandle<()>>,
-    /// Gardées vivantes : les lâcher arrête la capture.
+    /// Kept alive: dropping them stops the capture.
     sources: Option<Sources>,
-    /// Fin de la source signalée par elle-même ([`super::FrameSink::end`]).
+    /// End of the source signalled by itself ([`super::FrameSink::end`]).
     ended: watch::Receiver<bool>,
 }
 
 impl ShareSender {
-    /// Lance les fils d'encodage vers `outlet`, sous le plafond `cap` ;
-    /// `signals` vient de la session. Si un fil ne démarre pas, ceux déjà
-    /// lancés s'arrêtent.
+    /// Launches the encoding threads towards `outlet`, under the ceiling `cap`;
+    /// `signals` comes from the session. If a thread does not start, those already
+    /// launched stop.
     pub(crate) fn start(
         prepared: PreparedShare,
         outlet: &ScreenOutlet,
@@ -201,17 +201,17 @@ impl ShareSender {
         Ok(sender)
     }
 
-    /// Nouveau plafond du serveur (`share_bitrate_changed`).
+    /// New server ceiling (`share_bitrate_changed`).
     pub(crate) fn set_cap(&self, cap: VideoBitrate) {
         self.cap.store(cap.kbps(), Ordering::Relaxed);
     }
 
-    /// Fin de la source : passe à `true` quand elle s'arrête d'elle-même.
+    /// End of the source: becomes `true` when it stops by itself.
     pub(crate) fn ended(&self) -> watch::Receiver<bool> {
         self.ended.clone()
     }
 
-    /// État du partage.
+    /// State of the share.
     pub(crate) fn state(&self) -> SendState {
         if self.blocked.load(Ordering::Relaxed) {
             SendState::TooLargeForCap
@@ -220,14 +220,14 @@ impl ShareSender {
         }
     }
 
-    /// Arrête la capture et les fils, et les attend sans bloquer la tâche
-    /// appelante.
+    /// Stops the capture and the threads, and waits for them without blocking the
+    /// calling task.
     pub(crate) async fn stop(mut self) {
         self.stop.store(true, Ordering::Relaxed);
         let sources = self.sources.take();
         let threads = [self.video.take(), self.audio.take()];
         let joined = tokio::task::spawn_blocking(move || {
-            // Lâcher les sources arrête la capture du système.
+            // Dropping the sources stops the system capture.
             drop(sources);
             for thread in threads.into_iter().flatten() {
                 let _ = thread.join();
@@ -235,24 +235,24 @@ impl ShareSender {
         })
         .await;
         if joined.is_err() {
-            tracing::warn!("arrêt des fils du partage interrompu");
+            tracing::warn!("stopping the share threads interrupted");
         }
     }
 }
 
 impl Drop for ShareSender {
     fn drop(&mut self) {
-        // Les fils le voient au plus tard après `FRAME_WAIT` ou
-        // `audio::AUDIO_POLL`, sans être attendus.
+        // The threads see it after `FRAME_WAIT` or
+        // `audio::AUDIO_POLL` at the latest, without being waited for.
         self.stop.store(true, Ordering::Relaxed);
-        // Lâcher une source arrête la capture du système, ce qui peut
-        // prendre du temps : hors de l'appelant, souvent une tâche Tokio.
+        // Dropping a source stops the system capture, which can
+        // take time: off the caller, often a Tokio task.
         if let Some(sources) = self.sources.take() {
             let released = std::thread::Builder::new()
                 .name("disvoice-share-release".into())
                 .spawn(move || drop(sources));
             if let Err(error) = released {
-                tracing::warn!("sources du partage lâchées sur place : {error}");
+                tracing::warn!("share sources dropped in place: {error}");
             }
         }
     }
@@ -265,7 +265,7 @@ fn spawn(name: &str, body: impl FnOnce() + Send + 'static) -> Result<JoinHandle<
         .map_err(|error| MediaError::Unavailable(error.to_string()))
 }
 
-/// Fil vidéo : capture → encodeur → session.
+/// Video thread: capture → encoder → session.
 struct VideoWorker {
     frames: FrameQueue,
     encoder: Box<dyn VideoEncoder>,
@@ -273,7 +273,7 @@ struct VideoWorker {
     signals: Arc<SenderSignals>,
     cap: Arc<AtomicU32>,
     stop: Arc<AtomicBool>,
-    /// Images clés trop grosses pour le plafond, même au plus bas.
+    /// Key frames too big for the ceiling, even at the lowest.
     blocked: Arc<AtomicBool>,
     pacing: Pacing,
     share: OutgoingShare,
@@ -291,10 +291,10 @@ impl VideoWorker {
             }
         }
         let dropped = self.frames.dropped.load(Ordering::Relaxed);
-        tracing::debug!("partage arrêté ; {dropped} images perdues avant l'encodeur");
+        tracing::debug!("share stopped; {dropped} images lost before the encoder");
     }
 
-    /// Lit les signaux de la session et règle l'encodeur.
+    /// Reads the session signals and sets the encoder.
     fn refresh(&mut self, now: Instant) -> EncoderTarget {
         self.share
             .set_connected(self.signals.ready.load(Ordering::Relaxed));
@@ -312,7 +312,7 @@ impl VideoWorker {
         if self.target != Some(target) {
             match self.encoder.set_target(target) {
                 Ok(()) => self.target = Some(target),
-                Err(error) => tracing::warn!("réglage de l'encodeur : {error}"),
+                Err(error) => tracing::warn!("encoder setting: {error}"),
             }
         }
         target
@@ -336,7 +336,7 @@ impl VideoWorker {
             Ok(Some(encoded)) => self.send(encoded, now),
             Ok(None) => {}
             Err(error) => {
-                tracing::warn!("encodage d'une image : {error}");
+                tracing::warn!("encoding an image: {error}");
                 self.share.keyframe_lost();
             }
         }
@@ -351,27 +351,25 @@ impl VideoWorker {
         if self.outlet.video(encoded) {
             self.share.sent(keyframe);
         } else {
-            // La suite ne se décoderait pas sans cette image.
+            // The rest would not decode without this image.
             self.share.keyframe_lost();
         }
     }
 
-    /// Une image clé de `bytes` octets peut-elle partir ? Sinon le débit
-    /// baisse, et au plus bas l'état du partage le dit.
+    /// Can a key frame of `bytes` bytes go out? Otherwise the bitrate
+    /// drops, and at the lowest the share state says so.
     fn admit_keyframe(&mut self, bytes: usize, now: Instant) -> bool {
         let verdict = self.pacing.judge_keyframe(bytes, now);
         let unsendable = verdict == KeyframeVerdict::Unsendable;
         let was_blocked = self.blocked.swap(unsendable, Ordering::Relaxed);
-        // Signalé une fois, au passage à l'état bloqué.
+        // Signalled once, on switching to the blocked state.
         if unsendable && !was_blocked {
-            tracing::warn!("image clé de {bytes} octets : le partage ne passe pas sous le plafond");
+            tracing::warn!("key frame of {bytes} bytes: the share does not fit under the ceiling");
         }
         match verdict {
             KeyframeVerdict::Send | KeyframeVerdict::SendAndSlowDown => true,
             KeyframeVerdict::Drop | KeyframeVerdict::Unsendable => {
-                tracing::debug!(
-                    "image clé de {bytes} octets, trop grosse pour le plafond : refaite"
-                );
+                tracing::debug!("key frame of {bytes} bytes, too big for the ceiling: redone");
                 false
             }
         }

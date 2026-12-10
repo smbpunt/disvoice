@@ -1,34 +1,34 @@
-//! Table des emojis du client (F203 à F205) : catégories du sélecteur et
-//! recherche par nom, lues dans la crate `emojis`, celle qui valide le type
-//! `Emoji` du protocole (même version, épinglée dans le workspace). Seule
-//! la teinte de base est proposée ; les autres teintes, venues d'un autre
-//! client, s'affichent dans les pastilles.
+//! Emoji table of the client (F203 to F205): picker categories and
+//! search by name, read from the `emojis` crate, the one that validates the
+//! protocol's `Emoji` type (same version, pinned in the workspace). Only
+//! the base skin tone is offered; the other tones, coming from another
+//! client, are displayed in the pills.
 //!
-//! Les noms sont les noms courts de GitHub (`smile`, `thumbsup`), en
-//! français comme en anglais (F205). Un nom correspond à ce qui est tapé
-//! s'il commence par lui ou si l'un de ses mots (après un `_`) commence
-//! par lui : « heart » trouve `heart`, `heart_eyes` puis `broken_heart`.
-//! Les noms qui commencent par le texte tapé passent devant, les plus
-//! courts d'abord (le plus proche de ce qui est tapé), puis l'ordre de la
-//! table. La même règle sert au sélecteur et à la complétion.
+//! The names are GitHub's short names (`smile`, `thumbsup`), in
+//! French as in English (F205). A name matches what is typed
+//! if it starts with it or if one of its words (after a `_`) starts
+//! with it: "heart" finds `heart`, `heart_eyes` then `broken_heart`.
+//! Names that start with the typed text come first, the shortest
+//! first (the closest to what is typed), then the table order. The same
+//! rule serves the picker and the completion.
 
 use disvoice_protocol::Emoji;
 
-/// Catégorie du sélecteur : une seule est dessinée à la fois (repli de
-/// T56, mémoire de l'atlas des glyphes).
+/// Picker category: only one is drawn at a time (fallback from
+/// T56, glyph atlas memory).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum EmojiCategory {
-    /// Visages et émotions.
+    /// Faces and emotions.
     Smileys,
-    /// Personnes et corps.
+    /// People and body.
     People,
-    /// Animaux et nature.
+    /// Animals and nature.
     Animals,
-    /// Nourriture et boissons.
+    /// Food and drink.
     Food,
-    /// Voyages et lieux.
+    /// Travel and places.
     Travel,
-    /// Activités.
+    /// Activities.
     Activities,
     /// Objets.
     Objects,
@@ -39,7 +39,7 @@ pub enum EmojiCategory {
 }
 
 impl EmojiCategory {
-    /// Toutes les catégories, dans l'ordre de la table.
+    /// All the categories, in table order.
     pub const ALL: [Self; 9] = [
         Self::Smileys,
         Self::People,
@@ -67,17 +67,17 @@ impl EmojiCategory {
     }
 }
 
-/// Emoji de la table proposé au choix : l'emoji et son nom court.
+/// Emoji of the table offered for choice: the emoji and its short name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Entry {
     pub(crate) emoji: Emoji,
-    /// Premier nom court ; vide si la table n'en donne pas.
+    /// First short name; empty if the table gives none.
     pub(crate) name: &'static str,
 }
 
 impl Entry {
-    /// Infobulle d'une case du sélecteur : `:nom:`, ou le nom long de la
-    /// table pour un emoji sans nom court ; rien sans nom du tout.
+    /// Tooltip of a picker cell: `:name:`, or the long name from the
+    /// table for an emoji without a short name; nothing without any name.
     pub(crate) fn label(&self) -> Option<String> {
         if !self.name.is_empty() {
             return Some(format!(":{}:", self.name));
@@ -87,12 +87,12 @@ impl Entry {
     }
 }
 
-/// Résultats au plus d'une recherche du sélecteur : la mémoire suit le
-/// nombre d'emojis distincts dessinés (T56, environ 70 Ko chacun).
+/// Results at most of a picker search: memory follows the
+/// number of distinct emojis drawn (T56, about 70 KB each).
 pub(crate) const MAX_FOUND: usize = 80;
 
-/// Emojis d'une catégorie, teinte de base seulement, dans l'ordre de la
-/// table.
+/// Emojis of a category, base skin tone only, in
+/// table order.
 pub(crate) fn in_category(category: EmojiCategory) -> Vec<Entry> {
     category
         .group()
@@ -102,13 +102,13 @@ pub(crate) fn in_category(category: EmojiCategory) -> Vec<Entry> {
         .collect()
 }
 
-/// Premier emoji d'une catégorie : son onglet.
+/// First emoji of a category: its tab.
 pub(crate) fn symbol(category: EmojiCategory) -> Option<Emoji> {
     category.group().emojis().find_map(entry).map(|e| e.emoji)
 }
 
-/// Emojis dont un nom correspond à `typed` (voir le module), `limit` au
-/// plus ; rien pour un texte vide.
+/// Emojis one of whose names matches `typed` (see the module), `limit` at
+/// most; nothing for an empty text.
 pub(crate) fn find(typed: &str, limit: usize) -> Vec<Entry> {
     // « thumbs up » cherche comme `thumbs_up`.
     let typed = typed.trim().to_lowercase().replace(' ', "_");
@@ -130,9 +130,9 @@ pub(crate) fn find(typed: &str, limit: usize) -> Vec<Entry> {
         .collect()
 }
 
-/// Meilleur nom de l'emoji pour ce texte, montré tel quel : rang 0 s'il
-/// commence par le texte, 1 si l'un de ses mots commence par lui, puis sa
-/// longueur ; `None` : aucun ne correspond.
+/// Best name of the emoji for this text, shown as is: rank 0 if it
+/// starts with the text, 1 if one of its words starts with it, then its
+/// length; `None`: none matches.
 fn rank(emoji: &'static emojis::Emoji, typed: &str) -> Option<(u8, usize, &'static str)> {
     emoji
         .shortcodes()
@@ -152,8 +152,8 @@ fn base_tone(emoji: &emojis::Emoji) -> bool {
     matches!(emoji.skin_tone(), None | Some(emojis::SkinTone::Default))
 }
 
-/// L'emoji de la table, s'il est aussi un `Emoji` du protocole (toujours,
-/// la table étant la même).
+/// The emoji of the table, if it is also a protocol `Emoji` (always,
+/// the table being the same).
 fn entry(emoji: &'static emojis::Emoji) -> Option<Entry> {
     Some(Entry {
         emoji: Emoji::new(emoji.as_str()).ok()?,
@@ -169,8 +169,8 @@ mod tests {
         entries.iter().map(|entry| entry.emoji.as_str()).collect()
     }
 
-    /// F205 : les noms courts de GitHub ; le début d'un nom passe devant
-    /// le début d'un de ses mots.
+    /// F205: GitHub's short names; the start of a name comes before
+    /// the start of one of its words.
     #[test]
     fn names_are_found_by_their_start_then_by_a_word() {
         let found = find("heart", MAX_FOUND);
@@ -184,7 +184,7 @@ mod tests {
         assert!(eyes < broken);
         assert_eq!(emojis(&find("THUMBSUP", 8)), ["👍"]);
         assert_eq!(emojis(&find("+1", 8)), ["👍"]);
-        // Pas de nom au milieu d'un mot, pas de nom français.
+        // No name in the middle of a word, no French name.
         assert!(find("umbsup", 8).is_empty());
         // Un espace vaut `_`.
         assert_eq!(emojis(&find("broken hea", 8)), ["💔"]);
@@ -192,15 +192,15 @@ mod tests {
         assert!(find("  ", 8).is_empty());
     }
 
-    /// Mémoire (T56) : la recherche est bornée.
+    /// Memory (T56): the search is bounded.
     #[test]
     fn a_search_is_bounded() {
         assert_eq!(find("a", MAX_FOUND).len(), MAX_FOUND);
         assert_eq!(find("a", 3).len(), 3);
     }
 
-    /// F209 : teinte de base seulement ; chaque catégorie a des emojis et
-    /// son onglet est son premier.
+    /// F209: base skin tone only; each category has emojis and
+    /// its tab is its first.
     #[test]
     fn categories_hold_base_tones_only() {
         let people = in_category(EmojiCategory::People);
@@ -215,7 +215,7 @@ mod tests {
         assert!(smileys.iter().any(|entry| entry.name == "smile"));
     }
 
-    /// Emojis sans nom court : le nom long en infobulle, jamais « :: ».
+    /// Emojis without a short name: the long name in the tooltip, never "::".
     #[test]
     fn every_cell_has_a_real_label_or_none() {
         let mut unnamed = 0;
@@ -230,6 +230,6 @@ mod tests {
                 }
             }
         }
-        assert!(unnamed > 0, "la table a des emojis sans nom court");
+        assert!(unnamed > 0, "the table has emojis without a short name");
     }
 }

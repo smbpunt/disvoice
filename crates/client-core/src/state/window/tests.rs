@@ -1,5 +1,5 @@
-//! Fenêtre de messages : pages attendues, pages en retard, messages en
-//! direct, fenêtre détachée (F32, F35, F214).
+//! Message window: awaited pages, late pages, live messages,
+//! detached window (F32, F35, F214).
 
 use disvoice_protocol::{
     ChannelId, ChatMessage, HistoryAnchor, HistoryState, MessageBody, MessageId, Nickname,
@@ -27,7 +27,7 @@ fn message(value: u64) -> ChatMessage {
     }
 }
 
-/// Messages `from..=to`, du plus récent au plus ancien, comme le serveur.
+/// Messages `from..=to`, from newest to oldest, like the server.
 fn messages(from: u64, to: u64) -> Vec<ChatMessage> {
     (from..=to).rev().map(message).collect()
 }
@@ -53,7 +53,7 @@ fn around(value: u64) -> HistoryAnchor {
     }
 }
 
-/// Fenêtre détachée sur 100..=149 (page `around 125`).
+/// Window detached on 100..=149 (page `around 125`).
 fn detached() -> MessageWindow {
     let mut window = MessageWindow::default();
     window.requested(around(125));
@@ -70,8 +70,8 @@ fn a_page_nobody_asked_for_is_ignored() {
     assert!(ids(&window).is_empty());
 }
 
-/// F214 : le message visé est entouré, le fil est détaché, et un message
-/// reçu en direct n'y entre pas (il laisserait un trou).
+/// F214: the target message is surrounded, the thread is detached, and a
+/// message received live does not enter it (it would leave a gap).
 #[test]
 fn a_jump_detaches_the_window_and_keeps_live_messages_out() {
     let mut window = MessageWindow::default();
@@ -89,8 +89,8 @@ fn a_jump_detaches_the_window_and_keeps_live_messages_out() {
     assert_eq!(window.newest(), Some(id(149)));
 }
 
-/// F32 : vers le bas, la suite rejoint les derniers messages ; les
-/// messages reçus ensuite s'ajoutent.
+/// F32: downwards, the continuation reaches the latest messages; the
+/// messages received afterwards are added.
 #[test]
 fn loading_newer_pages_reaches_the_latest_messages() {
     let mut window = detached();
@@ -111,7 +111,7 @@ fn loading_newer_pages_reaches_the_latest_messages() {
     assert_eq!(ids(&window).len(), 112);
 }
 
-/// F32 : vers le haut, jusqu'au début du canal, page courte comprise.
+/// F32: upwards, up to the start of the channel, short page included.
 #[test]
 fn loading_older_pages_reaches_the_start() {
     let mut window = detached();
@@ -125,8 +125,8 @@ fn loading_older_pages_reaches_the_start() {
     assert_eq!(window.place(), WindowPlace::Detached);
 }
 
-/// La suite demandée après un message supprimé depuis : la page touche
-/// le nouveau bord, elle est prise.
+/// The continuation requested after a message deleted since: the page touches
+/// the new edge, it is taken.
 #[test]
 fn the_next_page_after_a_deleted_edge_is_taken() {
     let mut window = detached();
@@ -146,7 +146,7 @@ fn the_next_page_after_a_deleted_edge_is_taken() {
     assert_eq!(window.oldest(), Some(id(80)));
 }
 
-/// Une page en retard (requête remplacée par un saut) n'écrase rien.
+/// A late page (request replaced by a jump) overwrites nothing.
 #[test]
 fn a_late_page_of_a_replaced_request_is_ignored() {
     let mut window = MessageWindow::default();
@@ -157,11 +157,11 @@ fn a_late_page_of_a_replaced_request_is_ignored() {
     assert!(ids(&window).is_empty());
     let target = messages(100, 149);
     assert!(window.received(page(&target, MORE, MORE)));
-    // Le saut suivant, puis la page du premier, revenue après coup.
+    // The next jump, then the page of the first, coming back afterwards.
     window.requested(around(300));
     assert!(!window.received(page(&target, MORE, MORE)));
     assert_eq!(window.oldest(), Some(id(100)));
-    // Une page plus ancienne en retard ne se colle pas à la fenêtre.
+    // An older late page does not stick to the window.
     let mut window = detached();
     window.requested(HistoryAnchor::Before {
         message_id: id(100),
@@ -170,8 +170,8 @@ fn a_late_page_of_a_replaced_request_is_ignored() {
     assert!(!window.received(page(&stale, MORE, MORE)));
 }
 
-/// Une page en retard qui contient le message visé forme une fenêtre
-/// valable : elle est prise, et la vraie réponse ensuite ignorée.
+/// A late page that contains the target message forms a valid
+/// window: it is taken, and the real answer then ignored.
 #[test]
 fn a_late_page_holding_the_target_is_a_valid_window() {
     let mut window = MessageWindow::default();
@@ -184,16 +184,16 @@ fn a_late_page_holding_the_target_is_a_valid_window() {
     assert!(!window.received(page(&answer, MORE, DONE)));
 }
 
-/// Retour aux derniers messages : la fenêtre détachée ne change qu'à
-/// l'arrivée de la page, qui la remplace (une demande qui échoue la laisse
-/// telle quelle) ; les messages reçus ensuite s'y ajoutent.
+/// Return to the latest messages: the detached window changes only on
+/// the arrival of the page, which replaces it (a request that fails leaves it
+/// as it is); the messages received afterwards are added to it.
 #[test]
 fn going_back_to_the_latest_replaces_a_detached_window() {
     let mut window = detached();
     window.requested(HistoryAnchor::Latest);
     assert_eq!(ids(&window).len(), 50);
     assert_eq!(window.place(), WindowPlace::Detached);
-    // Reçu avant la réponse : la page le contient.
+    // Received before the response: the page contains it.
     window.created(message(500));
     let latest = messages(451, 500);
     assert!(window.received(page(&latest, MORE, DONE)));
@@ -204,9 +204,9 @@ fn going_back_to_the_latest_replaces_a_detached_window() {
     assert!(!window.start_reached());
 }
 
-/// Un message reçu en direct fenêtre détachée, puis une page « jusqu'au
-/// bout » lue avant lui : la fenêtre ne rejoint pas les derniers messages
-/// sans lui, elle reste détachée et la suite le ramène.
+/// A message received live while the window is detached, then a page "all the
+/// way" read before it: the window does not reach the latest messages
+/// without it, it stays detached and the continuation brings it back.
 #[test]
 fn a_complete_page_older_than_a_live_message_keeps_the_window_detached() {
     let mut window = detached();
@@ -224,14 +224,14 @@ fn a_complete_page_older_than_a_live_message_keeps_the_window_detached() {
     assert!(window.received(page(&rest, MORE, DONE)));
     assert_eq!(window.place(), WindowPlace::Latest);
     assert_eq!(window.newest(), Some(id(170)));
-    // Même chose pour un saut dont la page dit « jusqu'au bout ».
+    // Same thing for a jump whose page says "all the way".
     let mut window = detached();
     window.created(message(300));
     window.requested(around(120));
     let target = messages(100, 149);
     assert!(window.received(page(&target, MORE, DONE)));
     assert_eq!(window.place(), WindowPlace::Detached);
-    // Supprimé depuis, il ne retient plus la fenêtre.
+    // Deleted since, it no longer holds the window back.
     window.deleted(id(300));
     window.requested(HistoryAnchor::After {
         message_id: id(149),
@@ -240,8 +240,8 @@ fn a_complete_page_older_than_a_live_message_keeps_the_window_detached() {
     assert_eq!(window.place(), WindowPlace::Latest);
 }
 
-/// Des messages reçus en direct ne font pas une page : la fenêtre n'en a
-/// reçu aucune tant qu'aucune n'est arrivée.
+/// Messages received live do not make a page: the window has received
+/// none as long as none has arrived.
 #[test]
 fn live_messages_are_not_a_page() {
     let mut window = MessageWindow::default();
@@ -255,8 +255,8 @@ fn live_messages_are_not_a_page() {
     assert_eq!(window.first_after(id(9)), None);
 }
 
-/// Les derniers messages joints à une fenêtre déjà aux derniers messages
-/// gardent les pages plus anciennes chargées.
+/// The latest messages joined to a window already at the latest messages
+/// keep the older loaded pages.
 #[test]
 fn the_latest_page_joins_a_latest_window() {
     let mut window = MessageWindow::default();
@@ -273,7 +273,7 @@ fn the_latest_page_joins_a_latest_window() {
     assert!(window.start_reached());
 }
 
-/// Message modifié ou supprimé dans la fenêtre ; hors d'elle, rien.
+/// Message edited or deleted in the window; outside it, nothing.
 #[test]
 fn edits_and_deletions_follow_the_window() {
     let mut window = detached();
@@ -288,8 +288,8 @@ fn edits_and_deletions_follow_the_window() {
     assert_eq!(ids(&window).len(), 49);
 }
 
-/// `after` n'a de sens que pour une fenêtre détachée : une page qui
-/// arriverait aux derniers messages ne s'y colle pas.
+/// `after` only makes sense for a detached window: a page that
+/// would arrive at the latest messages does not stick to it.
 #[test]
 fn an_after_page_needs_a_detached_window() {
     let mut window = MessageWindow::default();

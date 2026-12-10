@@ -1,7 +1,7 @@
-//! Un seul canal vocal actif à la fois, tous serveurs confondus (F07).
-//! Logique pure : dit quel serveur quitter quand on en rejoint un autre.
-//! Avec, côté gestionnaire, l'état micro/casque choisi, commun à tous les
-//! serveurs (F140).
+//! A single active voice channel at a time, across all servers (F07).
+//! Pure logic: says which server to leave when joining another.
+//! Plus, on the manager side, the chosen microphone/headset state, common to all
+//! servers (F140).
 
 use disvoice_protocol::{ChannelId, SelfVoice};
 
@@ -9,9 +9,9 @@ use super::ServerManager;
 use super::events::ServerId;
 
 impl ServerManager {
-    /// Micro et casque choisis (F140), `open` au départ : envoyés dans
-    /// chaque `join_voice`, reconnexion comprise, et par `set_self_voice`
-    /// au serveur où l'on est assis dès qu'ils changent.
+    /// Microphone and headset chosen (F140), `open` at the start: sent in
+    /// each `join_voice`, reconnection included, and by `set_self_voice`
+    /// to the server where we are seated as soon as they change.
     pub fn set_self_voice(&self, state: SelfVoice) {
         self.self_voice.send_if_modified(|current| {
             let changed = *current != state;
@@ -21,16 +21,16 @@ impl ServerManager {
     }
 }
 
-/// Canal vocal où l'utilisateur veut être, s'il y en a un.
+/// Voice channel where the user wants to be, if there is one.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct VoiceTarget {
     current: Option<(ServerId, ChannelId)>,
 }
 
 impl VoiceTarget {
-    /// Rejoindre `channel` sur `server` ; rend le serveur à quitter d'abord,
-    /// s'il est autre. Sur le même serveur, `join_voice` suffit : le
-    /// serveur quitte lui-même l'ancien canal.
+    /// Join `channel` on `server`; returns the server to leave first,
+    /// if it is another. On the same server, `join_voice` is enough: the
+    /// server leaves the old channel itself.
     pub(crate) fn join(&mut self, server: ServerId, channel: ChannelId) -> Option<ServerId> {
         let leave = self
             .current
@@ -40,33 +40,33 @@ impl VoiceTarget {
         leave
     }
 
-    /// Quitter le vocal ; rend le serveur à prévenir.
+    /// Leave voice; returns the server to notify.
     pub(crate) fn leave(&mut self) -> Option<ServerId> {
         self.current.take().map(|(server, _)| server)
     }
 
-    /// `server` n'a plus de canal vocal (canal supprimé, connexion
-    /// arrêtée…) : s'il était la cible, il n'y en a plus.
+    /// `server` no longer has a voice channel (channel deleted, connection
+    /// stopped...): if it was the target, there is none any more.
     pub(crate) fn lost(&mut self, server: ServerId) {
         if self.server() == Some(server) {
             self.current = None;
         }
     }
 
-    /// `server` rouvre sa session dans `channel` (déplacé par un admin,
-    /// F110) : s'il est la cible, elle suit ce canal.
+    /// `server` reopens its session in `channel` (moved by an admin,
+    /// F110): if it is the target, it follows that channel.
     pub(crate) fn moved(&mut self, server: ServerId, channel: ChannelId) {
         if self.server() == Some(server) {
             self.current = Some((server, channel));
         }
     }
 
-    /// Serveur et canal visés.
+    /// Server and channel targeted.
     pub(crate) fn current(&self) -> Option<(ServerId, ChannelId)> {
         self.current
     }
 
-    /// Serveur visé.
+    /// Server targeted.
     pub(crate) fn server(&self) -> Option<ServerId> {
         self.current.map(|(server, _)| server)
     }

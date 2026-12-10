@@ -1,5 +1,5 @@
-//! Fin de vie de la chaîne : lâchée sans `close`, ou session perdue sous
-//! un partage qui démarre. Sans serveur : rien n'a besoin d'être négocié.
+//! End of life of the chain: dropped without `close`, or session lost under
+//! a share that is starting. Without a server: nothing needs to be negotiated.
 
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::{Arc, Mutex};
@@ -13,7 +13,7 @@ use super::super::traits::{CaptureRequest, Delivery, FrameSink, ShareAudioSink};
 use super::{FrameSize, MediaError, PreparedShare, ScreenShare, ShareInputs, WAIT};
 use crate::media::{ScreenSource, ShareAudioSource};
 
-/// Source d'écran qui garde son entrée, pour voir quand la chaîne la ferme.
+/// Screen source that keeps its entry, to see when the chain closes it.
 #[derive(Clone, Default)]
 struct Probe {
     frames: Arc<Mutex<Option<FrameSink>>>,
@@ -21,7 +21,7 @@ struct Probe {
 }
 
 impl Probe {
-    /// La chaîne a-t-elle lâché l'image et le son ?
+    /// Has the chain dropped the image and the sound?
     fn closed(&self) -> bool {
         let frame = pattern(FrameSize::new(64, 36).unwrap(), 1, 0);
         let frames = self.frames.lock().unwrap();
@@ -39,7 +39,7 @@ impl Probe {
             }
         })
         .await
-        .expect("fils du partage arrêtés");
+        .expect("share threads stopped");
     }
 }
 
@@ -78,8 +78,8 @@ async fn prepared(probe: &Probe) -> PreparedShare {
     PreparedShare::start(inputs).await.unwrap()
 }
 
-/// A3 : lâchée sans `close`, la chaîne arrête ses fils d'encodage et de
-/// décodage et sa tâche (socket et `Rtc` lâchés).
+/// A3: dropped without `close`, the chain stops its encoding and
+/// decoding threads and its task (socket and `Rtc` dropped).
 #[tokio::test(flavor = "multi_thread")]
 async fn a_chain_dropped_without_close_stops_everything() {
     let mut share = open().await;
@@ -100,8 +100,8 @@ async fn a_chain_dropped_without_close_stops_everything() {
 
     drop(share);
     probe.wait_closed().await;
-    // Tâche finie : l'état de la session n'a plus d'émetteur ; fil de
-    // décodage fini : la dernière image non plus.
+    // Task finished: the session state no longer has a sender; decoding
+    // thread finished: the last image neither.
     let ended = tokio::time::timeout(WAIT, async {
         (
             session.changed().await.is_err(),
@@ -111,8 +111,8 @@ async fn a_chain_dropped_without_close_stops_everything() {
     assert_eq!(ended.await.unwrap(), (true, true));
 }
 
-/// R2 : un partage qui ne peut pas être relié à la session (perdue) n'est
-/// pas noté en cours, et ses fils s'arrêtent.
+/// R2: a share that cannot be linked to the session (lost) is not
+/// noted in progress, and its threads stop.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_share_that_cannot_start_leaves_nothing_behind() {
     let mut share = open().await;
@@ -127,9 +127,9 @@ async fn a_share_that_cannot_start_leaves_nothing_behind() {
     probe.wait_closed().await;
 }
 
-/// Une source qui s'arrête d'elle-même (fenêtre fermée, écran débranché) le
-/// dit à la chaîne, qui le dit à l'appelant ; après l'arrêt du partage, plus
-/// rien n'est suivi.
+/// A source that stops by itself (window closed, screen unplugged) tells
+/// the chain, which tells the caller; after the share stops, nothing
+/// is followed any more.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_source_that_ends_by_itself_is_reported() {
     let mut share = open().await;
@@ -146,11 +146,11 @@ async fn a_source_that_ends_by_itself_is_reported() {
         .lock()
         .unwrap()
         .clone()
-        .expect("capture démarrée");
+        .expect("capture started");
     sink.end();
     tokio::time::timeout(WAIT, ended.wait_for(|ended| *ended))
         .await
-        .expect("fin de la source signalée")
+        .expect("end of the source signalled")
         .unwrap();
     share.stop_sharing().await;
     assert!(share.source_ended().is_none());

@@ -1,4 +1,4 @@
-//! Tests des sons d'interface : formes d'onde et lecteur.
+//! Tests of the interface sounds: waveforms and player.
 
 use super::*;
 use crate::audio::FRAME_SAMPLES;
@@ -24,26 +24,26 @@ fn waveforms_are_bounded_short_and_distinct() {
         assert_eq!(CUE_SAMPLES, 155 * 48);
         assert!(samples.iter().all(|sample| sample.abs() <= PEAK));
         assert!(rms(samples) > 0.15, "{}", rms(samples));
-        // Sans clic : le son part et finit au silence.
+        // No click: the sound starts and ends in silence.
         assert_eq!(samples[0], 0.0);
         assert!(samples[CUE_SAMPLES - 1].abs() < 1e-3);
     }
-    // Entrée : grave puis aigu ; sortie : l'inverse.
+    // Entry: low then high; exit: the reverse.
     let note = NOTE_MS * PER_MS;
     let low = rising_zero_crossings(&joined[..note]);
     let high = rising_zero_crossings(&joined[CUE_SAMPLES - note..]);
     assert!(low < high, "{low} / {high}");
     assert_eq!(rising_zero_crossings(&left[..note]), high);
     assert_ne!(joined, left);
-    // F115 : la mention commence là où l'arrivée finit, et monte plus haut.
+    // F115: the mention starts where the arrival ends, and goes higher.
     assert_eq!(rising_zero_crossings(&mention[..note]), high);
     let top = rising_zero_crossings(&mention[CUE_SAMPLES - note..]);
     assert!(top > high, "{top} / {high}");
 }
 
-/// F138 : chaque événement a son propre son, de même longueur, borné,
-/// sans clic ; deux sons ne se ressemblent jamais (écart nettement
-/// audible sur les échantillons générés).
+/// F138: each event has its own sound, of the same length, bounded,
+/// without click; no two sounds ever resemble each other (clearly
+/// audible gap on the generated samples).
 #[test]
 fn every_cue_is_distinct_from_every_other() {
     let all: Vec<(CueKind, Box<[f32]>)> = CueKind::ALL
@@ -62,14 +62,14 @@ fn every_cue_is_distinct_from_every_other() {
         for (second, b) in &all[rank + 1..] {
             let difference: Vec<f32> = a.iter().zip(b.iter()).map(|(x, y)| x - y).collect();
             let gap = rms(&difference);
-            assert!(gap > 0.1, "{first:?} et {second:?} : écart {gap}");
+            assert!(gap > 0.1, "{first:?} and {second:?}: gap {gap}");
             assert_ne!(first.melody(), second.melody(), "{first:?} / {second:?}");
         }
     }
 }
 
-/// F138 : « Casque coupé » passe en entier quand le casque se coupe ;
-/// tout autre son en cours se tait.
+/// F138: "Headset muted" plays in full when the headset mutes;
+/// any other sound in progress goes quiet.
 #[test]
 fn only_the_deafened_cue_survives_deafening() {
     let mut player = CuePlayer::new(Toggle::On, CueVolume::from_percent(100).unwrap());

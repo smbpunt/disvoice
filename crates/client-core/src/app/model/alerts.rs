@@ -1,10 +1,10 @@
-//! Événements → sons et bandeau (F134 à F138), règle pure : pour un
-//! message d'un serveur et ce que je sais (moi, mon canal vocal), quel son
-//! jouer et quel texte mettre dans le bandeau rouge. Ce qui me vise
-//! (cible) donne un son et un bandeau, où que je sois ; ce qui arrive à un
-//! autre participant de mon canal vocal (témoin) donne le même son, sans
-//! bandeau ; rien pour le reste. Un son précis remplace celui d'arrivée ou
-//! de départ. Textes : tableau du § 2 de `docs/v1.3/spec.md`, mot pour mot.
+//! Events → sounds and banner (F134 to F138), pure rule: for a
+//! server message and what I know (myself, my voice channel), which sound
+//! to play and which text to put in the red banner. What targets me
+//! (target) gives a sound and a banner, wherever I am; what happens to
+//! another participant of my voice channel (witness) gives the same sound, without
+//! a banner; nothing for the rest. A specific sound replaces the arrival or
+//! departure one. Texts: table of § 2 of `docs/v1.3/spec.md`, word for word.
 
 use std::collections::HashMap;
 
@@ -19,17 +19,17 @@ use crate::i18n::AlertText;
 use crate::servers::{ServerId, StopReason};
 use crate::state::ServerState;
 
-/// Ce qu'un événement donne : un son, un texte de bandeau, les deux ou
-/// rien.
+/// What an event gives: a sound, a banner text, both or
+/// nothing.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Alert {
     pub(crate) cue: Option<CueKind>,
-    /// Texte du bandeau, rendu dans la langue de l'interface à l'affichage.
+    /// Banner text, rendered in the interface language at display time.
     pub(crate) banner: Option<AlertText>,
 }
 
 impl Alert {
-    /// Son seul : un témoin ne voit rien (F136).
+    /// Sound only: a witness sees nothing (F136).
     fn cue(kind: CueKind) -> Self {
         Self {
             cue: Some(kind),
@@ -37,7 +37,7 @@ impl Alert {
         }
     }
 
-    /// Son et bandeau : une action d'un admin qui me vise (F134, F135).
+    /// Sound and banner: an admin action that targets me (F134, F135).
     fn target(kind: CueKind, banner: AlertText) -> Self {
         Self {
             cue: Some(kind),
@@ -46,32 +46,32 @@ impl Alert {
     }
 }
 
-/// Ce que le modèle retient entre deux messages pour les bandeaux (F134).
+/// What the model keeps between two messages for the banners (F134).
 #[derive(Debug, Clone, Default)]
 pub(crate) struct AlertMemory {
-    /// Dernier canal vocal où j'étais, et son nom.
+    /// Last voice channel I was in, and its name.
     pub(crate) room: Option<(ServerId, ChannelId, String)>,
-    /// Serveur où mon jeton admin est envoyé, sans réponse encore.
+    /// Server where my admin token is sent, no answer yet.
     pub(crate) redeeming: Option<ServerId>,
-    /// Déplacé dans un canal dont je ne sais pas encore le nom (membre
-    /// invité dans un canal réservé, F110) : le bandeau attend la vue
-    /// rafraîchie qui le montre.
+    /// Moved to a channel whose name I do not yet know (member
+    /// invited to a reserved channel, F110): the banner waits for the refreshed
+    /// view that shows it.
     pub(crate) pending_move: Option<(ServerId, ChannelId)>,
-    /// Mon rôle connu sur chaque serveur, avant le message en cours : le
-    /// serveur annonce aussi un rôle inchangé.
+    /// My known role on each server, before the current message: the
+    /// server also announces an unchanged role.
     pub(crate) roles: HashMap<ServerId, Role>,
 }
 
 impl AlertMemory {
-    /// Oublie le bandeau « déplacé » en attente sur ce serveur : je n'y
-    /// suis plus en vocal, ou plus connecté.
+    /// Forgets the pending "moved" banner on this server: I am no longer
+    /// in voice there, or no longer connected.
     pub(crate) fn drop_move(&mut self, server: ServerId) {
         if self.pending_move.is_some_and(|(at, _)| at == server) {
             self.pending_move = None;
         }
     }
 
-    /// Oublie tout d'un serveur retiré de la liste.
+    /// Forgets everything about a server removed from the list.
     pub(crate) fn forget(&mut self, server: ServerId) {
         self.drop_move(server);
         self.roles.remove(&server);
@@ -84,18 +84,18 @@ impl AlertMemory {
     }
 }
 
-/// Ce que je sais au moment d'un message, l'état du serveur déjà mis à
-/// jour par le message.
+/// What I know at the time of a message, the server state already
+/// updated by the message.
 pub(crate) struct Known<'a> {
     pub(crate) state: &'a ServerState,
-    /// Mon canal vocal sur ce serveur, s'il y en a un.
+    /// My voice channel on this server, if there is one.
     pub(crate) my_channel: Option<ChannelId>,
-    /// Dernier canal vocal où j'étais sur ce serveur et son nom : un canal
-    /// devenu réservé a déjà disparu de l'état quand j'en sors.
+    /// Last voice channel I was in on this server and its name: a channel
+    /// made reserved has already disappeared from the state when I leave it.
     pub(crate) last_room: Option<(ChannelId, &'a str)>,
-    /// J'attends la réponse à mon propre jeton admin sur ce serveur.
+    /// I am waiting for the answer to my own admin token on this server.
     pub(crate) redeeming: bool,
-    /// Mon rôle avant ce message, s'il est connu.
+    /// My role before this message, if known.
     pub(crate) previous_role: Option<Role>,
 }
 
@@ -108,12 +108,12 @@ impl Known<'_> {
         self.state.name().to_string()
     }
 
-    /// Un autre que moi, dans mon canal vocal de ce serveur ?
+    /// Someone other than me, in my voice channel of this server?
     fn witnessed(&self, user: UserId, channel: Option<ChannelId>) -> bool {
         user != self.me() && channel.is_some() && channel == self.my_channel
     }
 
-    /// Nom d'un canal : celui de l'état, sinon celui gardé.
+    /// Name of a channel: that of the state, otherwise the kept one.
     fn channel_name(&self, channel: ChannelId) -> Option<String> {
         match (channel_info(self.state, channel), self.last_room) {
             (Some(info), _) => Some(info.name.to_string()),
@@ -123,18 +123,18 @@ impl Known<'_> {
     }
 }
 
-/// Canal du serveur, tel que je le vois.
+/// Channel of the server, as I see it.
 pub(crate) fn channel_info(state: &ServerState, channel: ChannelId) -> Option<&ChannelInfo> {
     state.channels().iter().find(|info| info.id == channel)
 }
 
-/// Un son est-il joué ? « Sons d'interface » coché, et casque ouvert, sauf
-/// pour « Casque coupé » lui-même (F138).
+/// Is a sound played? "Interface sounds" ticked, and headset open, except
+/// for "Headset muted" itself (F138).
 pub(crate) fn cue_allowed(kind: CueKind, cues: Toggle, mute: MuteState) -> bool {
     cues == Toggle::On && (mute.plays() || kind.plays_when_deafened())
 }
 
-/// Son et bandeau d'un message du serveur (F134 à F136).
+/// Sound and banner of a server message (F134 to F136).
 pub(crate) fn alert(message: &ServerMessage, known: &Known) -> Alert {
     match message {
         ServerMessage::VoiceJoined {
@@ -193,8 +193,8 @@ pub(crate) fn alert(message: &ServerMessage, known: &Known) -> Alert {
     }
 }
 
-/// Fin de session annoncée par le serveur : expulsé ou banni (F134). La
-/// page « hors ligne » ne change pas, le bandeau s'y ajoute.
+/// End of session announced by the server: kicked or banned (F134). The
+/// "offline" page does not change, the banner is added to it.
 pub(crate) fn stop_alert(server: &str, reason: &StopReason, zone: TimeZoneChoice) -> Alert {
     match reason {
         StopReason::Kicked => Alert::target(CueKind::Kicked, AlertText::Kicked(server.to_owned())),
@@ -211,7 +211,7 @@ pub(crate) fn stop_alert(server: &str, reason: &StopReason, zone: TimeZoneChoice
     }
 }
 
-/// Bandeau « déplacé » (F134).
+/// "Moved" banner (F134).
 pub(crate) fn moved_banner(server: &str, channel: &str) -> AlertText {
     AlertText::Moved {
         server: server.to_owned(),
@@ -219,9 +219,9 @@ pub(crate) fn moved_banner(server: &str, channel: &str) -> AlertText {
     }
 }
 
-/// Déplacé par un admin (F110) : le son tout de suite ; le bandeau dès
-/// que le nom du canal est connu (un canal réservé où je suis invité
-/// n'arrive qu'avec la vue rafraîchie qui suit).
+/// Moved by an admin (F110): the sound right away; the banner as soon
+/// as the channel name is known (a reserved channel where I am invited
+/// only arrives with the refreshed view that follows).
 fn moved(channel: ChannelId, known: &Known) -> Alert {
     Alert {
         cue: Some(CueKind::MovedIn),
@@ -231,8 +231,8 @@ fn moved(channel: ChannelId, known: &Known) -> Alert {
     }
 }
 
-/// Arrivée dans un canal : seulement dans le mien, pour un autre que moi
-/// (mon arrivée sonne à ma demande, mon déplacement par `voice_moved`).
+/// Arrival in a channel: only in mine, for someone other than me
+/// (my arrival rings at my request, my move through `voice_moved`).
 fn joined(user: UserId, channel: ChannelId, reason: VoiceJoinReason, known: &Known) -> Alert {
     if !known.witnessed(user, Some(channel)) {
         return Alert::default();
@@ -243,7 +243,7 @@ fn joined(user: UserId, channel: ChannelId, reason: VoiceJoinReason, known: &Kno
     })
 }
 
-/// Départ d'un canal : le mien, ou celui d'un autre dans mon canal.
+/// Departure from a channel: mine, or that of another in my channel.
 fn left(user: UserId, channel: ChannelId, reason: VoiceLeaveReason, known: &Known) -> Alert {
     if user == known.me() {
         return own_departure(channel, reason, known);
@@ -263,11 +263,11 @@ fn left(user: UserId, channel: ChannelId, reason: VoiceLeaveReason, known: &Know
     })
 }
 
-/// Mon départ annoncé par le serveur. Sorti par un admin, ou canal devenu
-/// réservé : son et bandeau. Un canal réservé encore connu est celui que
-/// je quitte parce qu'on m'a retiré le rôle admin : « retiré le rôle
-/// admin » suffit. Mon départ volontaire a déjà sonné ; expulsion et
-/// bannissement sonnent à la fin de la session, déplacement à
+/// My departure announced by the server. Removed by an admin, or channel made
+/// reserved: sound and banner. A still-known reserved channel is the one
+/// I leave because the admin role was removed: "removed the admin
+/// role" is enough. My voluntary departure has already rung; kick and
+/// ban ring at the end of the session, move at
 /// `voice_moved`.
 fn own_departure(channel: ChannelId, reason: VoiceLeaveReason, known: &Known) -> Alert {
     let server = known.server();
@@ -293,8 +293,8 @@ fn own_departure(channel: ChannelId, reason: VoiceLeaveReason, known: &Known) ->
     }
 }
 
-/// Micro coupé ou rétabli par un admin (F109) : moi, où que je sois, ou un
-/// participant de mon canal.
+/// Microphone cut or restored by an admin (F109): me, wherever I am, or a
+/// participant of my channel.
 fn mute(user: UserId, state: ServerMute, known: &Known) -> Alert {
     let kind = match state {
         ServerMute::Muted => CueKind::AdminMuted,
@@ -318,7 +318,7 @@ fn mute(user: UserId, state: ServerMute, known: &Known) -> Alert {
     )
 }
 
-/// Partage démarré dans mon canal (F136).
+/// Share started in my channel (F136).
 fn share_started(share: &ShareInfo, known: &Known) -> Alert {
     Alert {
         cue: known
@@ -328,7 +328,7 @@ fn share_started(share: &ShareInfo, known: &Known) -> Alert {
     }
 }
 
-/// Partage arrêté : seul l'arrêt par un admin sonne (F135, F136).
+/// Share stopped: only the stop by an admin rings (F135, F136).
 fn share_stopped(
     user: UserId,
     channel: ChannelId,
@@ -350,8 +350,8 @@ fn share_stopped(
     }
 }
 
-/// Mon rôle change (F134) : rien pour les autres, rien quand il ne change
-/// pas vraiment, rien quand je deviens admin par mon propre jeton.
+/// My role changes (F134): nothing for the others, nothing when it does not
+/// really change, nothing when I become admin through my own token.
 fn role_changed(user: UserId, role: Role, known: &Known) -> Alert {
     if user != known.me() || known.previous_role == Some(role) {
         return Alert::default();

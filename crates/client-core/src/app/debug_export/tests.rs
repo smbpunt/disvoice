@@ -1,5 +1,5 @@
-//! Nom de l'archive, contenu du résumé et archive écrite (F148), sans
-//! secret (F132).
+//! Archive name, summary content and written archive (F148), without
+//! secrets (F132).
 
 use std::io::Read as _;
 
@@ -37,7 +37,7 @@ fn servers() -> Vec<ServerLine> {
     ]
 }
 
-/// F148 : le nom porte la date et l'heure à la seconde.
+/// F148: the name carries the date and time to the second.
 #[test]
 fn the_archive_name_has_the_date_and_time() {
     assert_eq!(
@@ -46,8 +46,8 @@ fn the_archive_name_has_the_date_and_time() {
     );
 }
 
-/// F148 : version, commit, date de construction, système, architecture,
-/// périphériques, réglages audio et serveurs (adresse, pseudo, état).
+/// F148: version, commit, build date, system, architecture,
+/// devices, audio settings and servers (address, nickname, state).
 #[test]
 fn the_summary_describes_build_system_audio_and_servers() {
     let mut prefs = AudioPrefs::default();
@@ -101,7 +101,7 @@ fn the_summary_describes_build_system_audio_and_servers() {
     assert!(text.contains("Serveurs\n  (aucun)"), "{text}");
 }
 
-/// Noms et contenus des entrées d'une archive.
+/// Names and contents of the entries of an archive.
 pub(crate) fn entries(path: &Path) -> Vec<(String, String)> {
     let mut archive = zip::ZipArchive::new(File::open(path).unwrap()).unwrap();
     (0..archive.len())
@@ -114,8 +114,8 @@ pub(crate) fn entries(path: &Path) -> Vec<(String, String)> {
         .collect()
 }
 
-/// F148 : l'archive contient les journaux, sous leur seul nom, et le
-/// résumé ; une archive du même nom n'est pas écrasée.
+/// F148: the archive contains the logs, under their name alone, and the
+/// summary; an archive of the same name is not overwritten.
 #[test]
 fn the_archive_holds_the_logs_and_the_summary() {
     let dir = tempfile::tempdir().unwrap();
@@ -134,9 +134,9 @@ fn the_archive_holds_the_logs_and_the_summary() {
         ]
     );
     assert!(write_archive(&target, &[], "autre").is_err());
-    assert_eq!(entries(&target).len(), 2, "archive existante gardée");
+    assert_eq!(entries(&target).len(), 2, "existing archive kept");
 
-    // Journal disparu entre-temps : erreur, et pas d'archive à moitié.
+    // Log vanished in the meantime: error, and no half archive.
     let missing = dir.path().join(file_name("20261205-100001"));
     assert!(write_archive(&missing, &[dir.path().join("absent.log")], "r").is_err());
     assert!(!missing.exists());

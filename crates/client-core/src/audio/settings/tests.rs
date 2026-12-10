@@ -1,5 +1,5 @@
-//! Tests des réglages audio : bornes, sérialisation, reprise des anciens
-//! réglages.
+//! Tests of the audio settings: bounds, serialization, taking over the old
+//! settings.
 
 use super::*;
 
@@ -64,7 +64,7 @@ fn settings_round_trip_and_reject_invalid_values() {
     assert!(serde_json::from_str::<AudioSettings>("{\"cue_volume\":101}").is_err());
 }
 
-/// F99 : par défaut, activation vocale ; F126 : par défaut, « Standard ».
+/// F99: by default, voice activation; F126: by default, "Standard".
 #[test]
 fn voice_activation_and_standard_noise_reduction_by_default() {
     let settings = AudioSettings::default();
@@ -89,7 +89,7 @@ fn labels() -> Vec<&'static str> {
         .collect()
 }
 
-/// F126 : l'ancien réglage booléen est repris, sans erreur.
+/// F126: the old boolean setting is taken over, without error.
 #[test]
 fn old_noise_settings_are_taken_over() {
     assert_eq!(
@@ -107,8 +107,8 @@ fn old_noise_settings_are_taken_over() {
     assert!(written.contains("\"activation\":\"voice\""), "{written}");
 }
 
-/// F126 : avec la feature, trois niveaux ; « Avancée » relue est gardée et
-/// réécrite telle quelle ; elle seule porte la mise en garde de latence.
+/// F126: with the feature, three levels; a read-back "Advanced" is kept and
+/// rewritten as is; it alone carries the latency warning.
 #[cfg(feature = "deepfilter")]
 #[test]
 fn advanced_is_offered_and_kept_with_the_feature() {
@@ -134,8 +134,8 @@ fn advanced_is_offered_and_kept_with_the_feature() {
     );
 }
 
-/// F128 : sans la feature, « Avancée » n'est pas proposée et un réglage
-/// « Avancée » relu retombe sur « Standard », sans erreur.
+/// F128: without the feature, "Advanced" is not offered and a read-back
+/// "Advanced" setting falls back to "Standard", without error.
 #[cfg(not(feature = "deepfilter"))]
 #[test]
 fn advanced_falls_back_to_standard_without_the_feature() {

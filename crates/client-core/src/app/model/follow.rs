@@ -1,7 +1,7 @@
-//! Le fil suit le chat réellement affiché (F214, F35) : un autre chat, ou
-//! le même rouvert (après la vue d'appel, l'accueil ou une reconnexion),
-//! repart en bas sur ses derniers messages ; la place du fil vient de ce
-//! que l'interface rapporte.
+//! The thread follows the chat actually displayed (F214, F35): another chat, or
+//! the same one reopened (after the call view, the home or a reconnection),
+//! starts again at the bottom on its latest messages; the thread's position comes from what
+//! the interface reports.
 
 use disvoice_protocol::ChannelId;
 
@@ -13,8 +13,8 @@ use crate::servers::ServerId;
 use crate::state::{ServerState, WindowPlace};
 
 impl AppModel {
-    /// Chat affiché : le canal choisi du serveur affiché, sauf derrière la
-    /// vue d'appel (même règle que la vue).
+    /// Displayed chat: the chosen channel of the displayed server, except behind the
+    /// call view (same rule as the view).
     pub(super) fn chat_shown(&self, states: &dyn ServerStates) -> Option<(ServerId, ChannelId)> {
         let (server, channel) = self.current()?;
         let in_call = states.active_voice().is_some_and(|(at, _)| at == server);
@@ -25,8 +25,8 @@ impl AppModel {
         }
     }
 
-    /// L'interface dit si le fil est en bas (F35) : en y arrivant, les
-    /// derniers messages affichés sont lus. Un rapport périmé est ignoré.
+    /// The interface says whether the thread is at the bottom (F35): on arriving there, the
+    /// latest displayed messages are read. A stale report is ignored.
     pub(super) fn thread_scrolled(
         &mut self,
         report: ScrollReport,
@@ -42,10 +42,10 @@ impl AppModel {
         }
     }
 
-    /// Le fil suit le chat affiché. Un canal quitté détaché, ou en attente
-    /// d'un saut, redemande ses derniers messages : rouvert, il s'affiche
-    /// toujours sur eux (F214). Le chat affiché repart en bas, sans mise
-    /// en évidence.
+    /// The thread follows the displayed chat. A channel left detached, or waiting for
+    /// a jump, requests its latest messages again: reopened, it always displays
+    /// them (F214). The displayed chat starts again at the bottom, without
+    /// highlight.
     pub(super) fn settle_thread(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         self.search_follows_server();
         let shown = self.chat_shown(states);
@@ -78,9 +78,9 @@ impl AppModel {
         }
     }
 
-    /// Le canal affiché montre-t-il ses derniers messages, fil en bas
-    /// (F35, F214) ? Seulement alors ce qui arrive est lu. Un fil pas
-    /// encore suivi (canal qu'on vient d'ouvrir) est en bas.
+    /// Does the displayed channel show its latest messages, thread at the bottom
+    /// (F35, F214)? Only then is what arrives read. A thread not
+    /// yet followed (channel just opened) is at the bottom.
     pub(super) fn sees_latest(
         &self,
         server: ServerId,
@@ -95,10 +95,10 @@ impl AppModel {
         }
     }
 
-    /// L'état du serveur est reconstruit sans ses messages : ceux du canal
-    /// affiché sont redemandés, et son fil repart en bas. Effet de bord :
-    /// un changement de rôle ou d'accès ramène aussi en bas un fil
-    /// détaché.
+    /// The server state is rebuilt without its messages: those of the displayed
+    /// channel are requested again, and its thread starts again at the bottom. Side effect:
+    /// a role or access change also brings a detached thread
+    /// back to the bottom.
     pub(super) fn view_refreshed(
         &mut self,
         server: ServerId,
@@ -112,8 +112,8 @@ impl AppModel {
         self.layout_changed(server, states)
     }
 
-    /// Ce que la session voit est remplacé (reconnexion, vue rafraîchie) :
-    /// le fil de ce serveur repart des derniers messages.
+    /// What the session sees is replaced (reconnection, refreshed view):
+    /// the thread of this server starts again from the latest messages.
     pub(super) fn forget_thread(&mut self, server: ServerId) {
         self.reacting.forget_server(server);
         if self.thread.channel().is_some_and(|(at, _)| at == server) {

@@ -1,7 +1,7 @@
-//! Lecture de la fin du fichier des journaux pendant que leur vue est
-//! affichée (F64, F149) : le même fichier que « Ouvrir le fichier », lu hors
-//! des tâches asynchrones. Et l'export de débogage (F148) : archive écrite
-//! hors des tâches asynchrones.
+//! Reading the end of the log file while their view is
+//! displayed (F64, F149): the same file as "Open the file", read outside
+//! the async tasks. And the debug export (F148): archive written
+//! outside the async tasks.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -16,8 +16,8 @@ use crate::i18n::SettingsText;
 use crate::logs::{LogTail, log_file, log_files};
 
 impl Engine {
-    /// Lit les lignes ajoutées au fichier depuis la lecture précédente et
-    /// les remet au modèle.
+    /// Reads the lines added to the file since the previous read and
+    /// hands them to the model.
     pub(super) async fn read_logs(&mut self) {
         let mut tail = self
             .log_tail
@@ -45,18 +45,18 @@ impl Engine {
         }
     }
 
-    /// Onglet fermé : la lecture s'arrête ; à la prochaine ouverture, elle
-    /// repart des derniers octets du fichier (au plus 128 Kio).
+    /// Tab closed: the reading stops; at the next opening, it
+    /// restarts from the last bytes of the file (128 KiB at most).
     pub(super) fn forget_logs(&mut self) {
         if !self.model.wants_logs() {
             self.log_tail = None;
         }
     }
 
-    /// Lance l'écriture de l'archive de débogage (F148) dans une tâche à
-    /// part : périphériques énumérés à l'instant, résumé, journaux du
-    /// dossier du client. La boucle continue pendant ce temps ; le chemin
-    /// écrit, ou l'erreur, revient par [`Exports::next`].
+    /// Starts writing the debug archive (F148) in a separate
+    /// task: devices enumerated just now, summary, logs from the
+    /// client folder. The loop continues in the meantime; the written path,
+    /// or the error, comes back through [`Exports::next`].
     pub(super) fn export_logs(&mut self, request: ExportRequest) {
         let devices = Arc::clone(self.audio.devices());
         let dir = self.data_dir.clone();
@@ -64,22 +64,22 @@ impl Engine {
         tokio::spawn(async move {
             let result = write_export(request, &devices, dir).await;
             if let Err(error) = &result {
-                tracing::warn!("export des journaux impossible : {error}");
+                tracing::warn!("log export impossible: {error}");
             }
-            // Moteur arrêté : plus personne pour l'afficher.
+            // Engine stopped: nobody left to display it.
             let _ = done.send(result);
         });
     }
 }
 
-/// Exports des journaux en cours : chacun rend son issue par ce canal,
-/// lu par la boucle du moteur.
+/// Log exports in progress: each returns its outcome through this channel,
+/// read by the engine loop.
 pub(super) struct Exports {
     done: mpsc::UnboundedSender<ExportResult>,
     finished: mpsc::UnboundedReceiver<ExportResult>,
 }
 
-/// Chemin de l'archive écrite, ou l'erreur expliquée.
+/// Path of the written archive, or the explained error.
 type ExportResult = Result<PathBuf, String>;
 
 impl Exports {
@@ -88,14 +88,14 @@ impl Exports {
         Self { done, finished }
     }
 
-    /// Issue du prochain export terminé.
+    /// Outcome of the next finished export.
     pub(super) async fn next(&mut self) -> Option<ExportResult> {
         self.finished.recv().await
     }
 }
 
-/// Écrit l'archive dans le dossier choisi ; l'écriture elle-même est un
-/// appel bloquant, fait hors des tâches asynchrones.
+/// Writes the archive in the chosen folder; the writing itself is a
+/// blocking call, made outside the async tasks.
 async fn write_export(
     request: ExportRequest,
     devices: &Arc<Devices>,

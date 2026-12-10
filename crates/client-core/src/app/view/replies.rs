@@ -1,6 +1,6 @@
-//! Réponses à l'écran (F211 à F213, F216) : ligne du message cité au-dessus
-//! d'une réponse, bande « Réponse à {pseudo} » au-dessus de la saisie, case
-//! de l'onglet « Apparence ». Tout est préparé ici ; l'interface dessine.
+//! Replies on screen (F211 to F213, F216): quoted message line above
+//! a reply, "Reply to {nickname}" band above the input, checkbox
+//! of the "Appearance" tab. Everything is prepared here; the interface draws.
 
 use disvoice_protocol::{ChatMessage, Reply};
 
@@ -10,47 +10,47 @@ use super::super::model::AppModel;
 use super::excerpt::{ExcerptPart, parts};
 use crate::i18n::{CommonLabel, ReplyLabel, ReplyText};
 
-/// Ligne du message cité, au-dessus d'une réponse (F212, F213).
+/// Quoted message line, above a reply (F212, F213).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum QuoteView {
-    /// Message cité lisible : un clic y saute (F214).
+    /// Readable quoted message: a click jumps to it (F214).
     Available {
         /// Pseudo courant de son auteur.
         author: String,
-        /// Début de son texte, sur une ligne, spoilers masqués (F193).
+        /// Start of its text, on one line, spoilers hidden (F193).
         excerpt: Vec<ExcerptPart>,
-        /// Action du clic : saut au message cité.
+        /// Click action: jump to the quoted message.
         jump: Intent,
     },
-    /// Message cité supprimé, ou illisible pour moi : « Message supprimé »
-    /// (texte du catalogue), sans clic.
+    /// Quoted message deleted, or unreadable to me: "Message deleted"
+    /// (catalogue text), without a click.
     Unavailable,
 }
 
-/// Bande au-dessus de la saisie pendant l'écriture d'une réponse (F211).
+/// Band above the input while writing a reply (F211).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReplyBandView {
-    /// « Réponse à {pseudo} ».
+    /// "Reply to {nickname}".
     pub label: String,
-    /// « Annuler » : bouton d'annulation, qui transmet
-    /// `Intent::Reply(ReplyIntent::Cancel)` (Échap aussi).
+    /// "Cancel": cancel button, which sends
+    /// `Intent::Reply(ReplyIntent::Cancel)` (Esc too).
     pub cancel_label: String,
 }
 
-/// Case « Me prévenir quand on répond à mes messages » (F216).
+/// "Notify me when someone replies to my messages" checkbox (F216).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReplyNoticeView {
-    /// Libellé de la case.
+    /// Checkbox label.
     pub label: String,
-    /// Cochée.
+    /// Ticked.
     pub on: bool,
-    /// Action d'un clic.
+    /// Click action.
     pub intent: Intent,
 }
 
-/// Ligne du message cité par ce message, s'il est une réponse. L'extrait
-/// vient de ceux que le modèle garde (`AppModel::sync_bodies`) : un
-/// message cité qu'il n'a pas vu a un extrait vide.
+/// Line of the message quoted by this message, if it is a reply. The excerpt
+/// comes from those the model keeps (`AppModel::sync_bodies`): a
+/// quoted message it has not seen has an empty excerpt.
 pub(super) fn quote(model: &AppModel, message: &ChatMessage) -> Option<QuoteView> {
     Some(match message.reply.as_ref()? {
         Reply::Available {
@@ -71,7 +71,7 @@ pub(super) fn quote(model: &AppModel, message: &ChatMessage) -> Option<QuoteView
     })
 }
 
-/// Bande de la zone d'écriture, si le brouillon répond à un message.
+/// Band of the composer, if the draft replies to a message.
 pub(super) fn band(model: &AppModel) -> Option<ReplyBandView> {
     let target = model.composer.replying()?;
     let lang = model.lang();
@@ -81,7 +81,7 @@ pub(super) fn band(model: &AppModel) -> Option<ReplyBandView> {
     })
 }
 
-/// Case de l'onglet « Apparence ».
+/// Checkbox of the "Appearance" tab.
 pub(super) fn notice(model: &AppModel) -> ReplyNoticeView {
     ReplyNoticeView {
         label: ReplyLabel::Notice.text(model.lang()).to_owned(),

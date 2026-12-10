@@ -1,8 +1,8 @@
-//! Extraits des résultats ouverts (F193, F222) : tirés par `crates/text`
-//! (`search_excerpt`) du texte analysé selon le réglage de son canal
-//! (F200), mots trouvés en évidence sauf dans un spoiler masqué ; gardés
-//! tant que le texte et le réglage ne changent pas, pour que l'écran
-//! n'analyse rien.
+//! Excerpts of the open results (F193, F222): drawn by `crates/text`
+//! (`search_excerpt`) from the text parsed according to the setting of its channel
+//! (F200), found words highlighted except in a hidden spoiler; kept
+//! as long as the text and the setting do not change, so that the screen
+//! parses nothing.
 
 use std::collections::HashMap;
 
@@ -12,7 +12,7 @@ use disvoice_text::{Excerpt, Query, search_excerpt};
 use super::super::bodies::analyse;
 use crate::state::ServerState;
 
-/// Extrait de chaque résultat, avec le texte et le réglage dont il vient.
+/// Excerpt of each result, with the text and the setting it comes from.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct SearchExcerpts {
     kept: HashMap<MessageId, Kept>,
@@ -26,9 +26,9 @@ struct Kept {
 }
 
 impl SearchExcerpts {
-    /// Met les extraits à jour pour ces résultats : seuls les nouveaux,
-    /// les modifiés et ceux dont le canal a changé de réglage sont
-    /// analysés. Un résultat d'un canal inconnu n'a pas d'extrait.
+    /// Updates the excerpts for these results: only the new,
+    /// the edited and those whose channel changed setting are
+    /// parsed. A result of an unknown channel has no excerpt.
     pub(crate) fn sync<'a>(
         &mut self,
         query: &Query,
@@ -54,13 +54,13 @@ impl SearchExcerpts {
         self.kept = kept;
     }
 
-    /// Extrait d'un résultat, s'il a été tiré.
+    /// Excerpt of a result, if it was drawn.
     pub(crate) fn get(&self, id: MessageId) -> Option<&Excerpt> {
         self.kept.get(&id).map(|entry| &entry.excerpt)
     }
 }
 
-/// Réglage de mise en forme du canal d'un message.
+/// Formatting setting of a message's channel.
 fn formatting(state: &ServerState, message: &ChatMessage) -> Option<ChannelFormatting> {
     state
         .channel(message.channel_id)

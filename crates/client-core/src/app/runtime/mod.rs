@@ -1,11 +1,11 @@
-//! Moteur de l'application : une tâche Tokio qui tient le modèle, le
-//! gestionnaire de serveurs, la chaîne audio et l'écoute de la touche de
-//! push-to-talk, reçoit les actions de l'interface, lit les événements des
-//! serveurs et de la chaîne audio, exécute les effets et publie l'écran à
-//! jour.
+//! Application engine: a Tokio task that holds the model, the
+//! server manager, the audio chain and the listening of the
+//! push-to-talk key, receives the interface actions, reads the server
+//! and audio chain events, executes the effects and publishes the up-to-date
+//! screen.
 //!
-//! L'interface n'échange avec lui que par messages : elle envoie des
-//! [`Intent`] sans jamais attendre, et lit le dernier [`AppView`] publié.
+//! The interface exchanges with it only by messages: it sends
+//! [`Intent`]s without ever waiting, and reads the last published [`AppView`].
 
 mod audio;
 mod bridge;
@@ -49,118 +49,118 @@ pub use share::{ShareBackend, VideoFeed};
 pub use visit::Closing;
 use visit::now;
 
-/// Rafraîchissement du niveau du micro affiché (F20).
+/// Refresh of the displayed microphone level (F20).
 const LEVEL_REFRESH: Duration = Duration::from_millis(50);
 
-/// Relecture du fichier des journaux, vue des journaux ouverte (F64).
+/// Re-reading of the log file, log view open (F64).
 const LOG_REFRESH: Duration = Duration::from_millis(300);
 
-/// Réglages du lancement.
+/// Launch settings.
 pub struct AppConfig {
-    /// Dossier du client : identité, serveurs connus, liste des serveurs.
+    /// Client folder: identity, known servers, server list.
     pub data_dir: PathBuf,
-    /// Fuseau d'affichage des dates.
+    /// Time zone for displaying dates.
     pub zone: TimeZoneChoice,
-    /// Réglages du gestionnaire de serveurs.
+    /// Server manager settings.
     pub manager: ManagerOptions,
-    /// Partage d'écran du système (F117, F129) ; `None` : ni partager ni
-    /// regarder.
+    /// System screen share (F117, F129); `None`: neither sharing nor
+    /// watching.
     pub share: Option<ShareBackend>,
-    /// Construction du client et système, pour « À propos » et l'export des
-    /// journaux (F147, F148).
+    /// Client build and system, for "About" and the log export
+    /// (F147, F148).
     pub about: AboutInfo,
-    /// Langue du système, telle que le système la rend (`fr-FR`,
-    /// `en_US.UTF-8`…), lue avant la fenêtre (F186) ; vide : l'anglais.
+    /// System language, as the system returns it (`fr-FR`,
+    /// `en_US.UTF-8`...), read before the window (F186); empty: English.
     pub locale: String,
-    /// Apparence claire ou sombre du système, lue avant la fenêtre
-    /// (F162) : la première vue a déjà le bon thème, sans éclair.
+    /// Light or dark system appearance, read before the window
+    /// (F162): the first view already has the right theme, without a flash.
     pub appearance: Appearance,
 }
 
-/// Échec du lancement.
+/// Launch failure.
 #[derive(Debug, thiserror::Error)]
 pub enum LaunchError {
-    /// Identité locale illisible.
+    /// Unreadable local identity.
     #[error(transparent)]
     Identity(#[from] IdentityError),
-    /// Fichier des serveurs connus illisible.
+    /// Unreadable known servers file.
     #[error(transparent)]
     KnownServers(#[from] KnownServersError),
-    /// Liste des serveurs illisible.
+    /// Unreadable server list.
     #[error(transparent)]
     ServerList(#[from] ServerListError),
-    /// La lecture des fichiers a été interrompue.
+    /// The reading of the files was interrupted.
     #[error("lecture des fichiers du client interrompue")]
     Interrupted,
 }
 
-/// Accès de l'interface au moteur.
+/// Interface access to the engine.
 pub struct AppHandle {
     intents: mpsc::UnboundedSender<Intent>,
     views: watch::Receiver<Arc<AppView>>,
     video: VideoFeed,
-    /// Demandes d'enregistrer la dernière visite, à la fermeture (F167).
+    /// Requests to save the last visit, at closing (F167).
     visits: mpsc::UnboundedSender<oneshot::Sender<()>>,
     task: JoinHandle<()>,
-    /// Boîte aux lettres de la chaîne de partage, pour provoquer en test ce
-    /// que le réseau ou le système feraient.
+    /// Mailbox of the share chain, to provoke in tests what
+    /// the network or the system would do.
     #[cfg(test)]
     share_probe: mpsc::UnboundedSender<share::Wake>,
 }
 
 impl AppHandle {
-    /// Transmet une action de l'utilisateur ; ne bloque jamais. `false` si
-    /// le moteur est arrêté.
+    /// Passes on a user action; never blocks. `false` if
+    /// the engine is stopped.
     pub fn send(&self, intent: Intent) -> bool {
         self.intents.send(intent).is_ok()
     }
 
-    /// Expéditeur des actions, clonable, pour les gestionnaires
-    /// d'événements de l'interface.
+    /// Sender of the actions, cloneable, for the interface's
+    /// event handlers.
     pub fn sender(&self) -> mpsc::UnboundedSender<Intent> {
         self.intents.clone()
     }
 
-    /// Écrans publiés : le dernier est toujours disponible.
+    /// Published screens: the latest is always available.
     pub fn views(&self) -> watch::Receiver<Arc<AppView>> {
         self.views.clone()
     }
 
-    /// Image du partage regardé (F120), à part des écrans : seule la vue
-    /// vidéo se redessine à chaque image.
+    /// Image of the watched share (F120), apart from the screens: only the
+    /// video view redraws at each image.
     pub fn video(&self) -> VideoFeed {
         self.video.clone()
     }
 
-    /// Enregistrement de la dernière visite, à demander à la fermeture du
-    /// client (F167).
+    /// Saving of the last visit, to request when the client
+    /// closes (F167).
     pub fn closing(&self) -> Closing {
         Closing::new(self.visits.clone())
     }
 
-    /// Provoque la perte de la session `screen` sous la chaîne (tests).
+    /// Provokes the loss of the `screen` session under the chain (tests).
     #[cfg(test)]
     pub(crate) fn lose_screen_session(&self) {
         let _ = self.share_probe.send(share::Wake::LoseSession);
     }
 
-    /// Arrête le moteur et ferme les connexions.
+    /// Stops the engine and closes the connections.
     pub async fn shutdown(self) {
         drop(self.intents);
         if let Err(error) = self.task.await {
-            tracing::warn!("arrêt du moteur de l'application : {error}");
+            tracing::warn!("application engine stop: {error}");
         }
     }
 }
 
-/// Charge les fichiers du client, démarre le moteur et la connexion aux
-/// serveurs enregistrés, sans écoute de la touche de push-to-talk (signalé
-/// indisponible, F103). À appeler dans un runtime Tokio.
+/// Loads the client files, starts the engine and the connection to the
+/// saved servers, without listening to the push-to-talk key (reported
+/// unavailable, F103). To call inside a Tokio runtime.
 pub async fn launch(config: AppConfig) -> Result<AppHandle, LaunchError> {
     launch_with(config, Arc::new(system_devices()), None).await
 }
 
-/// Comme [`launch`], avec l'écoute de la touche de push-to-talk du système
+/// Like [`launch`], with the listening of the system's push-to-talk key
 /// (F101).
 pub async fn launch_with_input(
     config: AppConfig,
@@ -169,7 +169,7 @@ pub async fn launch_with_input(
     launch_with(config, Arc::new(system_devices()), Some(input)).await
 }
 
-/// Lancement sur des périphériques audio et une écoute de la touche donnés.
+/// Launch on given audio devices and a given key listener.
 pub(crate) async fn launch_with(
     config: AppConfig,
     devices: Arc<Devices>,
@@ -222,35 +222,35 @@ pub(crate) async fn launch_with(
     })
 }
 
-/// Minuterie qui saute les tops manqués.
+/// Timer that skips the missed ticks.
 fn ticker(period: Duration) -> tokio::time::Interval {
     let mut ticker = tokio::time::interval(period);
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     ticker
 }
 
-/// Réponse à une requête revenue au moteur : un refus, ou un `ack` attendu
-/// par le modèle ([`Purpose::wants_ack`]).
+/// Response to a request returned to the engine: a refusal, or an `ack` awaited
+/// by the model ([`Purpose::wants_ack`]).
 type Answer = (ServerId, Purpose, Result<(), RequestError>);
 
-/// Modèle, gestionnaire, chaîne audio et canaux de la tâche du moteur.
+/// Model, manager, audio chain and channels of the engine task.
 struct Engine {
     model: AppModel,
     manager: ServerManager,
     identity: Arc<Identity>,
     options: ManagerOptions,
     audio: AudioDriver,
-    /// Écoute de la touche de push-to-talk et des raccourcis (F101, F145).
+    /// Listening to the push-to-talk key and the shortcuts (F101, F145).
     input: InputDriver,
     bridge: VoiceBridge,
     data_dir: PathBuf,
     publish: watch::Sender<Arc<AppView>>,
     answers: mpsc::UnboundedSender<Answer>,
-    /// Lecture du fichier des journaux, leur vue affichée (F64, F149).
+    /// Reading of the log file, its view displayed (F64, F149).
     log_tail: Option<LogTail>,
-    /// Exports des journaux en cours d'écriture (F148).
+    /// Log exports being written (F148).
     exports: Exports,
-    /// Partage d'écran (F117–F125).
+    /// Screen share (F117–F125).
     share: ShareDriver,
 }
 
@@ -306,8 +306,8 @@ impl Engine {
         self.stop().await;
     }
 
-    /// Après chaque réveil : effets exécutés, chaîne audio réglée,
-    /// journaux oubliés s'ils ne sont plus affichés, écran publié.
+    /// After each wake-up: effects executed, audio chain set,
+    /// logs forgotten if no longer displayed, screen published.
     async fn settle(&mut self, commands: Vec<super::command::Command>) {
         self.execute(commands).await;
         self.drive_audio().await;
@@ -315,7 +315,7 @@ impl Engine {
         self.publish_view();
     }
 
-    /// Ferme le partage, la chaîne audio et les connexions.
+    /// Closes the share, the audio chain and the connections.
     async fn stop(mut self) {
         self.share.discard();
         self.share.close_screen().await;
@@ -323,8 +323,8 @@ impl Engine {
         self.manager.shutdown().await;
     }
 
-    /// Changement publié par la chaîne audio : parole (F25), test du micro
-    /// (F127), réduction de bruit (F126).
+    /// Change published by the audio chain: speech (F25), microphone test
+    /// (F127), noise reduction (F126).
     fn audio_event(&mut self, event: AudioEvent) -> Vec<super::command::Command> {
         match event {
             AudioEvent::Speaking(speaking) => self.model.speaking_changed(speaking, &self.manager),
@@ -339,9 +339,9 @@ impl Engine {
         }
     }
 
-    /// Démarre, arrête ou règle la chaîne audio selon le modèle ; la touche
-    /// de push-to-talk et les raccourcis sont écoutés pendant que la chaîne
-    /// tourne, et sur l'onglet « Raccourcis ».
+    /// Starts, stops or sets the audio chain according to the model; the
+    /// push-to-talk key and the shortcuts are listened to while the chain
+    /// runs, and on the "Shortcuts" tab.
     async fn drive_audio(&mut self) {
         let plan = self.model.audio_plan(&self.manager);
         let wanted = self.model.inputs_wanted(plan.is_some());
@@ -355,7 +355,7 @@ impl Engine {
             None => {}
             Some(AudioReport::Stopped) => self.model.audio_stopped(),
             Some(AudioReport::Failed(error)) => {
-                tracing::warn!("chaîne audio : {error}");
+                tracing::warn!("audio chain: {error}");
                 self.model.audio_failed(&error);
             }
             Some(AudioReport::DeviceRefused {
@@ -363,15 +363,15 @@ impl Engine {
                 output,
                 error,
             }) => {
-                tracing::warn!("périphérique audio : {error}");
+                tracing::warn!("audio device: {error}");
                 let commands = self.model.device_refused(input, output, &error);
                 self.execute(commands).await;
             }
         }
     }
 
-    /// Publie l'écran ; le texte des messages nouveaux ou modifiés du
-    /// canal affiché est analysé juste avant, une fois (F190, F200).
+    /// Publishes the screen; the text of the new or edited messages of the
+    /// displayed channel is parsed just before, once (F190, F200).
     fn publish_view(&mut self) {
         self.model.sync_bodies(&self.manager);
         let view = self.model.view(&self.manager);

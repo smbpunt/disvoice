@@ -1,6 +1,6 @@
-//! Ce que le gestionnaire offre à la chaîne de partage d'écran, tenue par
-//! l'application : l'adresse locale où ouvrir la session `screen` et
-//! l'envoi de ses offres SDP (F117).
+//! What the manager offers to the screen share chain, held by
+//! the application: the local address where to open the `screen` session and
+//! the sending of its SDP offers (F117).
 
 use std::net::IpAddr;
 
@@ -11,18 +11,18 @@ use super::link::LinkCommand;
 use super::{RequestError, ServerId, ServerManager};
 
 impl ServerManager {
-    /// Adresse locale de la connexion à un serveur, une fois connecté : les
-    /// sessions WebRTC s'y ouvrent (session `screen` du partage).
+    /// Local address of the connection to a server, once connected: the
+    /// WebRTC sessions open there (`screen` session of the share).
     pub(crate) fn local_ip(&self, id: ServerId) -> Option<IpAddr> {
         self.servers.get(&id)?.local_ip
     }
 
-    /// Envoie une offre SDP de la session `screen` (partage d'écran, F117)
-    /// et rend l'identifiant de sa requête, à donner à
-    /// [`crate::media::ScreenShare::offer_sent`]. Sa réponse n'est pas
-    /// attendue ici : l'`ack`, l'`error` et la `sdp_answer` arrivent par
-    /// [`Self::next_event`], pour la chaîne de partage. Tout autre message
-    /// est refusé (`Reserved`).
+    /// Sends an SDP offer of the `screen` session (screen share, F117)
+    /// and returns its request identifier, to give to
+    /// [`crate::media::ScreenShare::offer_sent`]. Its response is not
+    /// awaited here: the `ack`, the `error` and the `sdp_answer` arrive through
+    /// [`Self::next_event`], for the share chain.
+    /// Any other message is refused (`Reserved`).
     pub(crate) async fn screen_offer(
         &self,
         id: ServerId,

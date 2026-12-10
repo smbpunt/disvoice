@@ -1,6 +1,6 @@
-//! Recherche (F220, F222) : ce qui arrive autour des résultats ouverts —
-//! reconnexion, changement de serveur ou de portée, mise en forme du canal
-//! changée, Échap avec le sélecteur d'emojis ouvert, serveur hors ligne.
+//! Search (F220, F222): what happens around the open results —
+//! reconnection, server or scope change, channel formatting
+//! changed, Esc with the emoji picker open, offline server.
 
 use std::time::Duration;
 
@@ -25,25 +25,25 @@ fn cut(harness: &mut Harness) {
     harness.event(SERVER, ServerEventKind::Status(status));
 }
 
-/// Reconnexion dans l'ordre réel : `Welcome` (synchronisé) puis
-/// `Connected`. La relance faite à la synchronisation n'est pas oubliée à
-/// `Connected` : sa page s'affiche.
+/// Reconnection in the real order: `Welcome` (synchronized) then
+/// `Connected`. The relaunch done on synchronization is not forgotten at
+/// `Connected`: its page is displayed.
 fn reconnect(harness: &mut Harness) -> Vec<crate::app::command::Command> {
     let commands = harness.event(SERVER, ServerEventKind::Synchronized);
     harness.event(SERVER, ServerEventKind::Status(ConnectionStatus::Connected));
     commands
 }
 
-/// Coupure : la page attendue n'arrivera pas, la recherche échoue au lieu
-/// d'attendre sans fin ; resynchronisée, elle est relancée et sa page
-/// s'affiche.
+/// Cut: the awaited page will not arrive, the search fails instead
+/// of waiting endlessly; resynchronized, it is relaunched and its page
+/// is displayed.
 #[test]
 fn a_lost_connection_fails_then_relaunches() {
     let mut harness = opened(Role::Member);
     search(&mut harness, "été");
     cut(&mut harness);
     assert!(matches!(shown(&harness).body, SearchBody::Failed(_)));
-    // Hors ligne, « Réessayer » ne part pas et l'échec reste dit.
+    // Offline, "Retry" does not go out and the failure stays said.
     let retry = harness.intent(Intent::Search(SearchIntent::Retry));
     assert!(retry.is_empty());
     assert!(matches!(shown(&harness).body, SearchBody::Failed(_)));
@@ -53,9 +53,9 @@ fn a_lost_connection_fails_then_relaunches() {
     assert_eq!(found(&harness), [160]);
 }
 
-/// Une recherche lancée juste après la reconnexion attend la page de la
-/// relance : jamais deux demandes sur le fil, et la page de la relance
-/// n'est pas montrée sous la nouvelle recherche.
+/// A search launched right after reconnection waits for the relaunch's
+/// page: never two requests on the wire, and the relaunch's page
+/// is not shown under the new search.
 #[test]
 fn a_search_after_reconnecting_waits_for_the_relaunch() {
     let mut harness = opened(Role::Member);
@@ -74,8 +74,8 @@ fn a_search_after_reconnecting_waits_for_the_relaunch() {
     assert_eq!(found(&harness), [120]);
 }
 
-/// F222 : passer à un autre serveur ferme les résultats, même s'il ne
-/// montre pas de chat (hors ligne) ; revenu, ils ne sont plus là.
+/// F222: switching to another server closes the results, even if it does not
+/// show a chat (offline); back, they are no longer there.
 #[test]
 fn a_detour_through_another_server_closes_the_results() {
     let mut harness = opened(Role::Member);
@@ -91,8 +91,8 @@ fn a_detour_through_another_server_closes_the_results() {
     assert_eq!(harness.server_view().side, SideView::Members);
 }
 
-/// F222 : changer de serveur avec une page en route : elle est ignorée à
-/// son arrivée, et la recherche qui attendait son tour ne part pas.
+/// F222: changing server with a page on its way: it is ignored on
+/// its arrival, and the search that was waiting its turn does not go out.
 #[test]
 fn a_server_change_drops_the_pending_search() {
     let mut harness = opened(Role::Member);
@@ -104,12 +104,12 @@ fn a_server_change_drops_the_pending_search() {
     assert_eq!(search_request(&commands), None);
     harness.intent(Intent::SelectServer(SERVER));
     assert_eq!(harness.server_view().side, SideView::Members);
-    // Plus rien en route : une nouvelle recherche part tout de suite.
+    // Nothing more on its way: a new search goes out right away.
     assert!(search_request(&search(&mut harness, "été")).is_some());
 }
 
-/// F200, F222 : l'extrait suit la mise en forme du canal ; changée, il
-/// est tiré à nouveau, signes compris.
+/// F200, F222: the excerpt follows the channel's formatting; changed, it
+/// is drawn again, markers included.
 #[test]
 fn the_excerpt_follows_the_channel_formatting() {
     let mut harness = opened(Role::Member);
@@ -144,13 +144,13 @@ fn the_excerpt_follows_the_channel_formatting() {
             channels,
         },
     );
-    // Même accès : rien n'est redemandé, l'extrait seul change.
+    // Same access: nothing is requested again, only the excerpt changes.
     assert_eq!(search_request(&commands), None);
     assert_eq!(text(&harness), "**été**");
 }
 
-/// Échap dans la barre ferme d'abord le sélecteur d'emojis ouvert, puis
-/// la recherche.
+/// Esc in the bar first closes the open emoji picker, then
+/// the search.
 #[test]
 fn escape_closes_the_emoji_picker_first() {
     let mut harness = opened(Role::Member);
@@ -167,8 +167,8 @@ fn escape_closes_the_emoji_picker_first() {
     assert_eq!(harness.server_view().side, SideView::Members);
 }
 
-/// F220 : la portée changée vaut aussi pour la relance faite à la
-/// reconnexion.
+/// F220: the changed scope also applies to the relaunch done at
+/// reconnection.
 #[test]
 fn a_relaunch_after_reconnecting_keeps_the_new_scope() {
     let mut harness = opened(Role::Member);
@@ -185,8 +185,8 @@ fn a_relaunch_after_reconnecting_keeps_the_new_scope() {
     assert!(shown(&harness).scopes[1].selected);
 }
 
-/// F220 : sans canal affiché, la recherche ne peut pas être relancée ; la
-/// pastille ne change pas au-dessus des résultats de l'ancienne portée.
+/// F220: without a displayed channel, the search cannot be relaunched; the
+/// pill does not change above the results of the old scope.
 #[test]
 fn a_scope_change_without_a_channel_changes_nothing() {
     let mut harness = opened(Role::Member);
@@ -202,8 +202,8 @@ fn a_scope_change_without_a_channel_changes_nothing() {
     assert_eq!(found(&harness), [160]);
 }
 
-/// F228 : un serveur hors ligne n'a dans la rangée du haut ni onglets ni
-/// barre de recherche ; elle ne sert qu'à déplacer la fenêtre.
+/// F228: an offline server has in the top row neither tabs nor
+/// search bar; it only serves to move the window.
 #[test]
 fn an_offline_server_has_a_blank_title_bar() {
     let mut harness = opened(Role::Member);

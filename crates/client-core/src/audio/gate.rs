@@ -1,50 +1,50 @@
-//! Porte du micro (F20, F21, F102, F127), fonction pure du thread de
-//! traitement : selon le mode d'activation, la position de la touche et le
-//! maintien de 200 ms, elle dit si la voix peut partir. Micro coupé, casque
-//! coupé, coupure par un admin et test du micro passent avant la touche.
+//! Microphone gate (F20, F21, F102, F127), pure function of the processing
+//! thread: depending on the activation mode, the key position and the
+//! 200 ms hold, it says whether the voice may go out. Muted microphone, muted
+//! headset, cut by an admin and microphone test take precedence over the key.
 
 use super::settings::{Activation, MuteState};
 use crate::input::KeyPosition;
 
-/// Maintien après le relâchement de la touche, en blocs de 10 ms (200 ms).
+/// Hold after the key is released, in 10 ms blocks (200 ms).
 pub(crate) const RELEASE_BLOCKS: u32 = 20;
 
-/// Coupure du micro par un admin (F108), décidée par le serveur.
+/// Microphone cut by an admin (F108), decided by the server.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum AdminMute {
     /// Pas de coupure.
     #[default]
     Free,
-    /// Micro coupé par un admin : rien ne part, quelle que soit la touche.
+    /// Microphone muted by an admin: nothing goes out, whatever the key.
     Muted,
 }
 
-/// Test du micro en cours (F127) : rien ne part au serveur.
+/// Microphone test in progress (F127): nothing goes to the server.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Testing {
     Off,
     On,
 }
 
-/// Décision pour un bloc de 10 ms.
+/// Decision for a 10 ms block.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Transmit {
-    /// Rien ne part, et l'on ne parle pas.
+    /// Nothing goes out, and we are not speaking.
     Closed,
-    /// La détection de voix décide (activation vocale).
+    /// Voice detection decides (voice activation).
     ByVoice,
-    /// Tout part (push-to-talk enfoncé ou dans son maintien).
+    /// Everything goes out (push-to-talk pressed or within its hold).
     Open,
 }
 
-/// Porte du micro.
+/// Microphone gate.
 #[derive(Debug, Clone)]
 pub(crate) struct MicGate {
     activation: Activation,
     mute: MuteState,
     admin: AdminMute,
     testing: Testing,
-    /// Blocs restant ouverts après le relâchement de la touche.
+    /// Blocks remaining open after the key is released.
     hold: u32,
 }
 
@@ -76,15 +76,15 @@ impl MicGate {
         self.testing = testing;
     }
 
-    /// Une coupure prioritaire est-elle en cours ?
+    /// Is a priority cut in progress?
     pub(crate) fn blocked(&self) -> bool {
         !self.mute.transmits() || self.admin == AdminMute::Muted || self.testing == Testing::On
     }
 
-    /// Décision pour le bloc suivant, la touche étant dans `key`.
+    /// Decision for the next block, the key being in `key`.
     pub(crate) fn update(&mut self, key: KeyPosition) -> Transmit {
         if self.blocked() {
-            // Lever la coupure, touche relâchée, ne rouvre pas le micro.
+            // Lifting the cut, key released, does not reopen the microphone.
             self.hold = 0;
             return Transmit::Closed;
         }
@@ -112,13 +112,13 @@ mod tests {
         MicGate::new(Activation::PushToTalk, MuteState::Open)
     }
 
-    /// Fait passer `blocks` blocs avec la touche dans `key`.
+    /// Passes `blocks` blocks with the key in `key`.
     fn run(gate: &mut MicGate, key: KeyPosition, blocks: u32) -> Vec<Transmit> {
         (0..blocks).map(|_| gate.update(key)).collect()
     }
 
-    /// F102 : table de la porte en push-to-talk : fermée sans appui,
-    /// ouverte à l'appui, encore 200 ms après le relâchement.
+    /// F102: push-to-talk gate table: closed without a press,
+    /// open on press, still 200 ms after the release.
     #[test]
     fn push_to_talk_opens_on_press_and_closes_200_ms_after_release() {
         let mut gate = ptt();
@@ -155,8 +155,8 @@ mod tests {
         assert_eq!(after.iter().filter(|t| **t == Transmit::Open).count(), 20);
     }
 
-    /// F20 : en activation vocale, la détection de voix décide, la touche
-    /// est sans effet.
+    /// F20: in voice activation, voice detection decides, the key
+    /// has no effect.
     #[test]
     fn voice_activation_ignores_the_key() {
         let mut gate = MicGate::new(Activation::Voice, MuteState::Open);
@@ -166,9 +166,9 @@ mod tests {
         assert_eq!(gate.update(Up), Transmit::Closed);
     }
 
-    /// F102 : micro coupé, casque coupé, coupure par un admin (et test du
-    /// micro, F127) passent avant la touche, et leur levée ne rouvre pas un
-    /// micro dont la touche est relâchée.
+    /// F102: muted microphone, muted headset, cut by an admin (and microphone
+    /// test, F127) take precedence over the key, and lifting them does not reopen a
+    /// microphone whose key is released.
     #[test]
     fn mutes_and_the_mic_test_take_priority_over_the_key() {
         type Block = fn(&mut MicGate);

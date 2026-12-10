@@ -1,6 +1,6 @@
-//! Canaux et chat : catégories et participants (F10–F12), messages (F30,
-//! F31), historique (F32), modification et suppression (F33, F34), temps
-//! réel et non-lus (F35), chat d'un canal vocal sans le rejoindre (F06).
+//! Channels and chat: categories and participants (F10–F12), messages (F30,
+//! F31), history (F32), editing and deletion (F33, F34), real
+//! time and unreads (F35), chat of a voice channel without joining it (F06).
 
 use disvoice_protocol::{
     ChatMessage, ClientMessage, HistoryState, MAX_MESSAGE_CHARS, MessageBody, Role, ServerMessage,
@@ -20,11 +20,15 @@ use crate::servers::{RequestError, ServerId};
 const SERVER: ServerId = ServerId(1);
 
 fn chat(harness: &Harness) -> ChatView {
-    harness.server_view().chat().cloned().expect("chat affiché")
+    harness
+        .server_view()
+        .chat()
+        .cloned()
+        .expect("displayed chat")
 }
 
-/// Page d'historique de `count` messages de bob, du plus récent au plus
-/// ancien, sous `below`.
+/// History page of `count` messages from bob, from most recent to
+/// oldest, under `below`.
 fn page(channel_id: u64, below: u64, count: u64, state: HistoryState) -> ServerMessage {
     ServerMessage::History {
         channel_id: channel(channel_id),
@@ -82,7 +86,7 @@ fn channels_are_grouped_by_category_with_voice_participants() {
     assert_eq!(groups[1].channels[0].kind, ChannelKindView::Text);
     assert_eq!(groups[1].channels[0].unread.as_deref(), Some("2"));
     assert!(groups[0].channels[0].selected);
-    // Présence en direct, sans rejoindre le canal (F12).
+    // Live presence, without joining the channel (F12).
     harness.message(
         SERVER,
         ServerMessage::VoiceJoined {
@@ -207,7 +211,7 @@ fn authors_edit_their_messages_which_then_show_edited() {
     let shown = &chat(&harness).messages[0];
     assert!(shown.edited);
     assert_eq!(shown.body, "corrigé");
-    // Échap abandonne une modification.
+    // Esc abandons an edit.
     harness.intent(Intent::StartEdit(message_id(5)));
     harness.intent(Intent::Cancel);
     assert!(!chat(&harness).composer.editing);
@@ -251,7 +255,7 @@ fn deletion_is_for_authors_and_admins() {
 fn live_messages_count_as_unread_until_their_channel_is_shown() {
     let mut harness = Harness::new();
     harness.connect(1, "Un", Role::Member);
-    // Canal affiché : lu tout de suite.
+    // Displayed channel: read right away.
     let commands = created(&mut harness, message(30, ANNONCES, BOB));
     assert!(matches!(
         commands.as_slice(),
@@ -266,10 +270,10 @@ fn live_messages_count_as_unread_until_their_channel_is_shown() {
     };
     assert_eq!(unread(&harness).as_deref(), Some("3"));
     assert_eq!(harness.view().servers[0].unread.as_deref(), Some("3"));
-    // Ses propres messages ne comptent pas.
+    // One's own messages do not count.
     created(&mut harness, message(32, DISCUSSION, ME));
     assert_eq!(unread(&harness).as_deref(), Some("3"));
-    // Ouvrir le canal le marque lu jusqu'au dernier message.
+    // Opening the channel marks it read up to the last message.
     let commands = harness.intent(Intent::SelectChannel(channel(DISCUSSION)));
     assert!(commands.iter().any(|command| matches!(
         command,

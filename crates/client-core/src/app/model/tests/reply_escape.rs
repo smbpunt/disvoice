@@ -1,7 +1,7 @@
-//! Échap et la bande de réponse (F211) : ce qui est ouvert par-dessus se
-//! ferme d'abord (liste des pseudos, complétion `:nom:`, sélecteur
-//! d'emojis, modification d'un message) ; une bande cachée derrière la
-//! vue d'appel n'est pas annulée.
+//! Esc and the reply band (F211): what is open over it
+//! closes first (nickname list, `:name:` completion, emoji
+//! picker, editing a message); a band hidden behind the
+//! call view is not cancelled.
 
 use disvoice_protocol::Role;
 
@@ -24,19 +24,19 @@ fn suggested(harness: &Harness) -> bool {
     !chat(harness).composer.suggestions.is_empty()
 }
 
-/// F113, F204, F211 : Échap ferme la liste des pseudos, puis celle des
-/// emojis, sans toucher à la bande ; un Échap de plus l'annule.
+/// F113, F204, F211: Esc closes the nickname list, then the emoji
+/// one, without touching the band; one more Esc cancels it.
 #[test]
 fn escape_closes_the_lists_before_the_band() {
     let mut harness = opened(Role::Member);
     start(&mut harness, 160);
     harness.intent(Intent::Edit(Field::Composer, "@bo".into()));
-    assert!(suggested(&harness), "liste des pseudos");
+    assert!(suggested(&harness), "nickname list");
     harness.intent(Intent::Cancel);
     assert!(!suggested(&harness));
     assert!(has_band(&harness));
     harness.intent(Intent::Edit(Field::Composer, "ok :smile".into()));
-    assert!(suggested(&harness), "liste des emojis");
+    assert!(suggested(&harness), "emoji list");
     harness.intent(Intent::Cancel);
     assert!(!suggested(&harness));
     assert!(has_band(&harness));
@@ -45,8 +45,8 @@ fn escape_closes_the_lists_before_the_band() {
     assert_eq!(chat(&harness).composer.draft.text, "ok :smile");
 }
 
-/// F203, F33, F211 : Échap ferme le sélecteur d'emojis, puis annule la
-/// modification (la bande revient), puis annule la bande.
+/// F203, F33, F211: Esc closes the emoji picker, then cancels the
+/// edit (the band comes back), then cancels the band.
 #[test]
 fn escape_goes_picker_then_edit_then_band() {
     let mut harness = opened(Role::Member);
@@ -66,8 +66,8 @@ fn escape_goes_picker_then_edit_then_band() {
     assert!(!has_band(&harness));
 }
 
-/// F211, F184 : derrière la vue d'appel, Échap n'annule pas la bande du
-/// chat caché ; elle est là au retour sur ce chat.
+/// F211, F184: behind the call view, Esc does not cancel the band of the
+/// hidden chat; it is there on returning to that chat.
 #[test]
 fn escape_keeps_a_band_hidden_behind_the_call_view() {
     let mut harness = in_call();

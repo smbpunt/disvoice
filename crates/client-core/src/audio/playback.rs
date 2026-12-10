@@ -1,13 +1,13 @@
-//! Chaîne de réception, sans périphérique : trames Opus reçues → tampon de
-//! gigue par locuteur → décodage (masquage des pertes) → volume par
-//! utilisateur (F24) → mixage, par trames de 20 ms à 48 kHz. Les sons
-//! d'interface (F58) s'ajoutent au mixage.
+//! Receive chain, without device: received Opus frames → per-speaker
+//! jitter buffer → decoding (loss concealment) → per-user
+//! volume (F24) → mixing, in 20 ms frames at 48 kHz. The interface
+//! sounds (F58) are added to the mix.
 //!
-//! Le son du partage regardé (F122, F123) suit le même chemin dans sa
-//! propre voie : tampon de gigue, décodage stéréo, volume du partage, puis
-//! ajout à la voix (mono, recopiée à gauche et à droite) dans la trame
-//! stéréo jouée. « Casque coupé » le coupe aussi. Le limiteur passe une
-//! seule fois, sur la trame stéréo finale ([`PlaybackPipeline::render`]).
+//! The watched share's sound (F122, F123) follows the same path in its
+//! own lane: jitter buffer, stereo decoding, share volume, then
+//! added to the voice (mono, copied left and right) in the played
+//! stereo frame. "Headset muted" mutes it too. The limiter goes through
+//! only once, on the final stereo frame ([`PlaybackPipeline::render`]).
 
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap};
@@ -22,17 +22,17 @@ use super::mixer::{add_share, add_voice, limit, spread};
 use super::settings::{CueVolume, MuteState, Toggle, UserVolume};
 use super::{AudioError, FRAME_SAMPLES, IncomingFrame};
 
-/// Un locuteur muet depuis ce délai est oublié (tampon et décodeur).
+/// A speaker silent for this delay is forgotten (buffer and decoder).
 const IDLE_SPEAKER: Duration = Duration::from_secs(10);
 
-/// Voix d'un autre participant.
+/// Voice of another participant.
 struct Speaker {
     jitter: JitterBuffer,
     decoder: VoiceDecoder,
     last_frame: Duration,
 }
 
-/// Son du partage regardé : celui d'un seul partageur à la fois.
+/// Watched share's sound: that of a single sharer at a time.
 struct ShareStream {
     sharer: UserId,
     jitter: JitterBuffer,
@@ -40,7 +40,7 @@ struct ShareStream {
     last_frame: Duration,
 }
 
-/// Chaîne de réception.
+/// Receive chain.
 pub(crate) struct PlaybackPipeline {
     speakers: HashMap<UserId, Speaker>,
     volumes: BTreeMap<UserId, UserVolume>,
@@ -55,7 +55,7 @@ pub(crate) struct PlaybackPipeline {
 }
 
 impl PlaybackPipeline {
-    /// Chaîne de réception, avec son lecteur de sons d'interface.
+    /// Receive chain, with its interface sound player.
     pub(crate) fn new(
         volumes: BTreeMap<UserId, UserVolume>,
         mute: MuteState,
@@ -75,43 +75,43 @@ impl PlaybackPipeline {
         }
     }
 
-    /// Case « Sons d'interface » (F60).
+    /// "Interface sounds" checkbox (F60).
     pub(crate) fn set_cues(&mut self, enabled: Toggle) {
         self.cues.set_enabled(enabled);
     }
 
-    /// Volume des sons d'interface (F60).
+    /// Volume of the interface sounds (F60).
     pub(crate) fn set_cue_volume(&mut self, volume: CueVolume) {
         self.cues.set_volume(volume);
     }
 
-    /// Lance un son d'interface (F58) ; casque coupé, rien n'est joué, sauf
-    /// « Casque coupé » lui-même (F138).
+    /// Starts an interface sound (F58); headset muted, nothing is played, except
+    /// "Headset muted" itself (F138).
     pub(crate) fn play_cue(&mut self, kind: CueKind) {
         if self.mute.plays() || kind.plays_when_deafened() {
             self.cues.start(kind);
         }
     }
 
-    /// Un son d'interface est-il en cours ?
+    /// Is an interface sound in progress?
     pub(crate) fn cue_playing(&self) -> bool {
         self.cues.is_playing()
     }
 
-    /// Oublie les voix et le son du partage reçus (canal quitté) ; un son
-    /// d'interface en cours continue.
+    /// Forgets the voices and the received share sound (channel left); an
+    /// interface sound in progress continues.
     pub(crate) fn forget_voices(&mut self) {
         self.speakers.clear();
         self.share = None;
     }
 
-    /// Volume du partage regardé (F123), à part de celui des voix.
+    /// Volume of the watched share (F123), separate from that of the voices.
     pub(crate) fn set_share_volume(&mut self, volume: UserVolume) {
         self.share_volume = volume;
     }
 
-    /// Range une trame du son du partage reçue à `now`. Une trame d'un
-    /// autre partageur (bascule) remplace la voie : horloges différentes.
+    /// Files a share sound frame received at `now`. A frame from
+    /// another sharer (switch) replaces the lane: different clocks.
     pub(crate) fn push_share(
         &mut self,
         frame: IncomingFrame,
@@ -138,9 +138,9 @@ impl PlaybackPipeline {
         Ok(())
     }
 
-    /// Ajoute le son du partage à la trame mono `voice` (voix, sons
-    /// d'interface, relecture du test du micro) et rend la trame stéréo
-    /// entrelacée à jouer, passée une fois au limiteur.
+    /// Adds the share sound to the mono frame `voice` (voice, interface
+    /// sounds, microphone test playback) and returns the interleaved
+    /// stereo frame to play, passed once through the limiter.
     pub(crate) fn render(
         &mut self,
         voice: &[f32; FRAME_SAMPLES],
@@ -168,13 +168,13 @@ impl PlaybackPipeline {
         self.volumes.insert(user, volume);
     }
 
-    /// Remplace tous les volumes (autre serveur, autres identifiants).
+    /// Replaces all the volumes (other server, other identifiers).
     pub(crate) fn set_volumes(&mut self, volumes: BTreeMap<UserId, UserVolume>) {
         self.volumes = volumes;
     }
 
-    /// Casque coupé (F21) : plus rien n'est joué, son d'interface compris,
-    /// sauf « Casque coupé » qui finit de passer (F137).
+    /// Headset muted (F21): nothing is played any more, interface sound included,
+    /// except "Headset muted" which finishes playing (F137).
     pub(crate) fn set_mute(&mut self, mute: MuteState) {
         self.mute = mute;
         if !mute.plays() {
@@ -182,7 +182,7 @@ impl PlaybackPipeline {
         }
     }
 
-    /// Range une trame reçue à `now`.
+    /// Files a frame received at `now`.
     pub(crate) fn push(&mut self, frame: IncomingFrame, now: Duration) -> Result<(), AudioError> {
         let speaker = match self.speakers.entry(frame.user_id) {
             Entry::Occupied(entry) => entry.into_mut(),
@@ -198,8 +198,8 @@ impl PlaybackPipeline {
         Ok(())
     }
 
-    /// Mixe les 20 ms suivantes, à `now` : voix, puis son d'interface, sans
-    /// limiteur (il passe dans [`Self::render`]).
+    /// Mixes the next 20 ms, at `now`: voices, then interface sound, without
+    /// the limiter (it goes through [`Self::render`]).
     pub(crate) fn voices(&mut self, now: Duration) -> &[f32; FRAME_SAMPLES] {
         self.mix.fill(0.0);
         self.speakers
@@ -217,7 +217,7 @@ impl PlaybackPipeline {
     }
 }
 
-/// Décode ou masque la trame du locuteur ; `false` s'il n'y a rien à jouer.
+/// Decodes or conceals the speaker's frame; `false` if there is nothing to play.
 fn decode(speaker: &mut Speaker, playout: Playout, voice: &mut [f32; FRAME_SAMPLES]) -> bool {
     let result = match playout {
         Playout::Idle => return false,
@@ -230,13 +230,13 @@ fn decode(speaker: &mut Speaker, playout: Playout, voice: &mut [f32; FRAME_SAMPL
     match result {
         Ok(()) => true,
         Err(error) => {
-            tracing::debug!("décodage de la voix : {error}");
+            tracing::debug!("voice decoding: {error}");
             false
         }
     }
 }
 
-/// Décode ou masque la trame du partage ; `false` s'il n'y a rien à jouer.
+/// Decodes or conceals the share's frame; `false` if there is nothing to play.
 fn decode_share(
     stream: &mut ShareStream,
     playout: Playout,
@@ -253,7 +253,7 @@ fn decode_share(
     match result {
         Ok(()) => true,
         Err(error) => {
-            tracing::debug!("décodage du son du partage : {error}");
+            tracing::debug!("share sound decoding: {error}");
             false
         }
     }

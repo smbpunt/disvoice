@@ -1,7 +1,7 @@
-//! La vue d'appel suit le vocal (F181, F184) : hors du vocal, le serveur
-//! revient au chat du salon, alors lu ; déplacé par un admin (F110), elle
-//! montre le nouveau salon ; tant qu'elle est affichée, le chat caché du
-//! salon n'est jamais marqué lu.
+//! The call view follows the voice (F181, F184): outside voice, the server
+//! goes back to the room's chat, then read; moved by an admin (F110), it
+//! shows the new room; as long as it is displayed, the room's hidden chat
+//! is never marked read.
 
 use std::time::Duration;
 
@@ -19,7 +19,7 @@ use crate::servers::{
     ConnectionStatus, RetryCause, ServerEventKind, ServerId, StopReason, VoiceStatus,
 };
 
-/// Bob écrit le message `id` dans le salon `channel_id`.
+/// Bob writes message `id` in room `channel_id`.
 fn bob_posts(harness: &mut Harness, id: u64, channel_id: u64) {
     harness.message(
         SERVER,
@@ -37,7 +37,7 @@ fn pane(harness: &Harness, server: ServerId) -> Option<Pane> {
     harness.model.slot(server).map(|slot| slot.pane)
 }
 
-/// Le chat du salon vocal est affiché, et `commands` le marque lu.
+/// The voice room's chat is displayed, and `commands` marks it read.
 fn shows_the_voice_chat_read(harness: &Harness, commands: &[Command]) {
     assert!(marks_read(commands), "{commands:?}");
     assert_eq!(chat_channel(harness), Some(channel(SALON)));
@@ -45,7 +45,7 @@ fn shows_the_voice_chat_read(harness: &Harness, commands: &[Command]) {
     assert_eq!(pane(harness, SERVER), Some(Pane::Chat));
 }
 
-/// Dans l'appel, un message non lu de bob dans le salon.
+/// In the call, an unread message from bob in the room.
 fn in_call_with_unread() -> Harness {
     let mut harness = in_call();
     bob_posts(&mut harness, 40, SALON);
@@ -53,7 +53,7 @@ fn in_call_with_unread() -> Harness {
     harness
 }
 
-/// F07 : raccrocher montre le chat du salon, lu.
+/// F07: hanging up shows the room's chat, read.
 #[test]
 fn leaving_shows_the_voice_chat_read() {
     let mut harness = in_call_with_unread();
@@ -62,7 +62,7 @@ fn leaving_shows_the_voice_chat_read() {
     shows_the_voice_chat_read(&harness, &commands);
 }
 
-/// Salon refusé par le serveur : le chat du salon, lu.
+/// Room refused by the server: the room's chat, read.
 #[test]
 fn a_refused_voice_shows_the_voice_chat_read() {
     let mut harness = in_call_with_unread();
@@ -72,7 +72,7 @@ fn a_refused_voice_shows_the_voice_chat_read() {
     shows_the_voice_chat_read(&harness, &commands);
 }
 
-/// F111 : sorti du vocal par un admin, le chat du salon, lu.
+/// F111: removed from voice by an admin, the room's chat, read.
 #[test]
 fn removed_by_an_admin_shows_the_voice_chat_read() {
     let mut harness = in_call_with_unread();
@@ -82,8 +82,8 @@ fn removed_by_an_admin_shows_the_voice_chat_read() {
     shows_the_voice_chat_read(&harness, &commands);
 }
 
-/// F07 : le vocal rejoint sur un autre serveur, le premier revient à son
-/// chat, lu dès qu'on y retourne.
+/// F07: voice joined on another server, the first goes back to its
+/// chat, read as soon as one returns to it.
 #[test]
 fn voice_on_another_server_brings_back_the_chat() {
     let mut harness = in_call_with_unread();
@@ -97,8 +97,8 @@ fn voice_on_another_server_brings_back_the_chat() {
     shows_the_voice_chat_read(&harness, &commands);
 }
 
-/// F134 : expulsé puis reconnecté, le serveur montre le chat du salon,
-/// lu.
+/// F134: kicked then reconnected, the server shows the room's chat,
+/// read.
 #[test]
 fn a_kick_then_reconnection_shows_the_voice_chat_read() {
     let mut harness = in_call_with_unread();
@@ -111,8 +111,8 @@ fn a_kick_then_reconnection_shows_the_voice_chat_read() {
     shows_the_voice_chat_read(&harness, &commands);
 }
 
-/// Déplacé dans « jeux » par un admin : session vocale rouverte, comme
-/// la rapporte le gestionnaire.
+/// Moved to "jeux" by an admin: voice session reopened, as
+/// the manager reports it.
 pub(super) fn moved_to_jeux(harness: &mut Harness) -> Vec<Command> {
     harness.states.voice = Some((SERVER, channel(JEUX)));
     let moved = ServerMessage::VoiceMoved {
@@ -126,8 +126,8 @@ pub(super) fn moved_to_jeux(harness: &mut Harness) -> Vec<Command> {
     commands
 }
 
-/// F110 : déplacé pendant la vue d'appel, elle montre le nouveau salon ;
-/// ni l'ancien ni le nouveau chat n'est marqué lu.
+/// F110: moved during the call view, it shows the new room;
+/// neither the old nor the new chat is marked read.
 #[test]
 fn a_move_by_an_admin_is_followed_by_the_call_view() {
     let mut harness = in_call_with_unread();
@@ -141,8 +141,8 @@ fn a_move_by_an_admin_is_followed_by_the_call_view() {
     assert_eq!(state.unread(channel(JEUX)), 1);
 }
 
-/// F110 : déplacé pendant qu'un chat est affiché, le chat reste et la
-/// barre d'appel nomme le nouveau salon.
+/// F110: moved while a chat is displayed, the chat stays and the
+/// call bar names the new room.
 #[test]
 fn a_move_keeps_the_shown_chat() {
     let mut harness = in_call();
@@ -150,12 +150,12 @@ fn a_move_keeps_the_shown_chat() {
     harness.intent(Intent::SelectChannel(channel(DISCUSSION)));
     moved_to_jeux(&mut harness);
     assert_eq!(chat_channel(&harness), Some(channel(DISCUSSION)));
-    let place = harness.view().call.expect("barre d'appel").place;
+    let place = harness.view().call.expect("call bar").place;
     assert_eq!(place.as_deref(), Some("jeux / Les Veilleurs"));
 }
 
-/// F181 : rejoindre un salon qui a des non-lus montre la vue d'appel sans
-/// lire son chat, avant même que le vocal soit établi.
+/// F181: joining a room that has unreads shows the call view without
+/// reading its chat, even before the voice is established.
 #[test]
 fn joining_keeps_the_voice_chat_unread() {
     let mut harness = Harness::new();
@@ -167,7 +167,7 @@ fn joining_keeps_the_voice_chat_unread() {
     assert_eq!(salon_item(&harness).unread.as_deref(), Some("1"));
 }
 
-/// F166 : la barre d'appel ramène la vue d'appel sans lire le chat caché.
+/// F166: the call bar brings back the call view without reading the hidden chat.
 #[test]
 fn the_call_bar_keeps_the_voice_chat_unread() {
     let mut harness = in_call();
@@ -179,8 +179,8 @@ fn the_call_bar_keeps_the_voice_chat_unread() {
     assert_eq!(salon_item(&harness).unread.as_deref(), Some("1"));
 }
 
-/// F184 : revenir sur le serveur, sur sa vue d'appel, ne lit pas le chat
-/// caché.
+/// F184: coming back to the server, on its call view, does not read the
+/// hidden chat.
 #[test]
 fn coming_back_to_the_server_keeps_the_voice_chat_unread() {
     let mut harness = in_call_with_unread();
@@ -191,8 +191,8 @@ fn coming_back_to_the_server_keeps_the_voice_chat_unread() {
     assert_eq!(salon_item(&harness).unread.as_deref(), Some("1"));
 }
 
-/// Reconnexion pendant l'appel : la vue d'appel reste, le chat caché
-/// n'est pas lu.
+/// Reconnection during the call: the call view stays, the hidden chat
+/// is not read.
 #[test]
 fn a_reconnection_keeps_the_call_and_the_voice_chat_unread() {
     let mut harness = in_call_with_unread();

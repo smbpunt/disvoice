@@ -1,15 +1,15 @@
-//! Gestionnaire multi-serveurs (F06–F08) : une connexion par serveur
-//! ajouté, chacune avec son [`ServerState`], un flux d'événements étiquetés
-//! par serveur, un seul canal vocal actif tous serveurs confondus, et la
-//! reconnexion automatique avec retour dans le dernier canal vocal.
+//! Multi-server manager (F06–F08): one connection per added
+//! server, each with its [`ServerState`], a stream of events tagged
+//! by server, a single active voice channel across all servers, and
+//! automatic reconnection with return to the last voice channel.
 //!
-//! Chaque connexion vit dans sa propre tâche et parle au gestionnaire par
-//! messages. Le gestionnaire applique les événements à l'état de chaque
-//! serveur quand l'application les lit avec [`ServerManager::next_event`] :
-//! il faut donc la lire en continu.
+//! Each connection lives in its own task and talks to the manager by
+//! messages. The manager applies the events to each server's
+//! state when the application reads them with [`ServerManager::next_event`]:
+//! it must therefore be read continuously.
 //!
-//! Les trames vocales passent par [`VoiceIo`], indépendamment du serveur :
-//! la chaîne audio s'y branche une fois pour toutes.
+//! Voice frames go through [`VoiceIo`], independently of the server:
+//! the audio chain plugs into it once and for all.
 
 mod backoff;
 mod chat;
@@ -49,40 +49,40 @@ pub use policy::{ConnectionStatus, RetryCause, StopReason, UnusableAddress};
 use reserved::is_reserved;
 use voice_target::VoiceTarget;
 
-/// Trames vocales reçues en attente de lecture (une seconde de cinq locuteurs).
+/// Received voice frames waiting to be played (one second of five speakers).
 const INCOMING_FRAMES: usize = 256;
 
-/// Trames à émettre en attente, par serveur.
+/// Frames to send waiting, per server.
 const OUTGOING_FRAMES: usize = 64;
 
-/// Le serveur est déjà ajouté.
+/// The server is already added.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("serveur déjà ajouté ({0})")]
+#[error("server already added ({0})")]
 pub struct AlreadyAdded(pub ServerId);
 
-/// Serveur ajouté et ce qu'on en sait.
+/// Added server and what we know about it.
 struct Entry {
     address: ServerAddress,
-    /// Ce qu'a saisi l'utilisateur, mot de passe (saisi ou gardé) compris :
-    /// de quoi relancer la connexion (nouveau mot de passe, nouveau
-    /// certificat accepté).
+    /// What the user typed, password (typed or kept) included:
+    /// enough to restart the connection (new password, new
+    /// certificate accepted).
     request: ConnectRequest,
-    /// Empreinte d'un lien d'invitation, épinglée tant que le serveur n'a
-    /// pas d'empreinte enregistrée (F107).
+    /// Fingerprint of an invitation link, pinned as long as the server has no
+    /// recorded fingerprint (F107).
     invite_pin: Option<Fingerprint>,
     link: LinkHandle,
     status: ConnectionStatus,
     state: Option<ServerState>,
-    /// Adresse locale de la dernière connexion établie (session `screen`).
+    /// Local address of the last established connection (`screen` session).
     #[cfg(feature = "share")]
     local_ip: Option<std::net::IpAddr>,
 }
 
-/// Connexions à plusieurs serveurs à la fois (F06).
+/// Connections to several servers at once (F06).
 pub struct ServerManager {
     shared: LinkShared,
     known: KnownServers,
-    /// Mots de passe gardés (F130) ; `None` : aucun n'est gardé.
+    /// Kept passwords (F130); `None`: none is kept.
     passwords: Option<passwords::PasswordStore>,
     servers: BTreeMap<ServerId, Entry>,
     events: mpsc::UnboundedReceiver<(ServerId, LinkEvent)>,
@@ -93,9 +93,9 @@ pub struct ServerManager {
 }
 
 impl ServerManager {
-    /// Gestionnaire vide ; rend aussi les canaux des trames vocales. Les
-    /// certificats sont épinglés dans `known` (enregistré à chaque nouvel
-    /// épinglage).
+    /// Empty manager; also returns the voice frame channels. Certificates
+    /// are pinned in `known` (saved at each new
+    /// pinning).
     pub fn new(
         identity: Arc<Identity>,
         known: KnownServers,
@@ -135,17 +135,17 @@ impl ServerManager {
         (manager, io)
     }
 
-    /// Ajoute un serveur et commence à s'y connecter (F01). Sans mot de
-    /// passe saisi, celui gardé est envoyé (F130) ; il reste en mémoire pour
-    /// les reconnexions.
+    /// Adds a server and starts connecting to it (F01). With no typed
+    /// password, the kept one is sent (F130); it stays in memory for
+    /// reconnections.
     pub fn add_server(&mut self, request: ConnectRequest) -> Result<ServerId, AlreadyAdded> {
         self.add_server_pinned(request, None)
     }
 
-    /// Comme [`Self::add_server`], avec l'empreinte d'un lien d'invitation
-    /// (F107) : épinglée dès la première connexion, sans alerte, un autre
-    /// certificat arrêtant la connexion. Une empreinte déjà enregistrée
-    /// pour cette adresse passe avant : jamais remplacée en silence.
+    /// Like [`Self::add_server`], with the fingerprint of an invitation link
+    /// (F107): pinned from the first connection, without alert, another
+    /// certificate stopping the connection. A fingerprint already saved
+    /// for this address takes precedence: never silently replaced.
     pub fn add_server_pinned(
         &mut self,
         mut request: ConnectRequest,
@@ -176,8 +176,8 @@ impl ServerManager {
         Ok(id)
     }
 
-    /// Se déconnecte d'un serveur et l'oublie, mot de passe gardé compris
-    /// (F132) ; `false` s'il était inconnu.
+    /// Disconnects from a server and forgets it, kept password included
+    /// (F132); `false` if it was unknown.
     pub async fn remove_server(&mut self, id: ServerId) -> bool {
         let Some(entry) = self.servers.remove(&id) else {
             return false;
@@ -191,7 +191,7 @@ impl ServerManager {
         true
     }
 
-    /// Serveur ajouté à cette adresse.
+    /// Server added at this address.
     pub fn find(&self, address: &ServerAddress) -> Option<ServerId> {
         self.servers
             .iter()
@@ -199,22 +199,22 @@ impl ServerManager {
             .map(|(id, _)| *id)
     }
 
-    /// Empreinte enregistrée pour cette adresse (F104, F107).
+    /// Fingerprint saved for this address (F104, F107).
     pub fn pinned(&self, address: &ServerAddress) -> Option<Fingerprint> {
         self.known.pinned(address)
     }
 
-    /// Serveurs ajoutés, dans l'ordre d'ajout.
+    /// Added servers, in order of addition.
     pub fn servers(&self) -> impl Iterator<Item = (ServerId, &ServerAddress)> {
         self.servers.iter().map(|(id, entry)| (*id, &entry.address))
     }
 
-    /// État de la connexion à un serveur.
+    /// State of the connection to a server.
     pub fn status(&self, id: ServerId) -> Option<&ConnectionStatus> {
         self.servers.get(&id).map(|entry| &entry.status)
     }
 
-    /// État du serveur, une fois connecté (gardé pendant une reconnexion).
+    /// Server state, once connected (kept during a reconnection).
     pub fn state(&self, id: ServerId) -> Option<&ServerState> {
         self.servers.get(&id)?.state.as_ref()
     }
@@ -224,9 +224,9 @@ impl ServerManager {
         self.voice.current()
     }
 
-    /// Rejoint un canal vocal ; le canal actif d'un autre serveur est
-    /// quitté d'abord (F07). Sur un serveur en reconnexion, le canal est
-    /// rejoint dès le retour de la connexion.
+    /// Joins a voice channel; the active channel of another server is
+    /// left first (F07). On a server being reconnected, the channel is
+    /// joined as soon as the connection returns.
     pub fn join_voice(&mut self, id: ServerId, channel: ChannelId) -> Result<(), RequestError> {
         let entry = self.servers.get(&id).ok_or(RequestError::UnknownServer)?;
         if matches!(entry.status, ConnectionStatus::Stopped(_)) {
@@ -237,7 +237,7 @@ impl ServerManager {
         {
             entry.link.send(LinkCommand::LeaveVoice);
         }
-        // Dès maintenant, seul le nouveau serveur émet et rend des trames.
+        // From now on, only the new server sends and returns frames.
         self.publish_active();
         if !entry.link.send(LinkCommand::JoinVoice(channel)) {
             self.voice.lost(id);
@@ -247,7 +247,7 @@ impl ServerManager {
         Ok(())
     }
 
-    /// Quitte le canal vocal actif, s'il y en a un.
+    /// Leaves the active voice channel, if there is one.
     pub fn leave_voice(&mut self) {
         if let Some(server) = self.voice.leave()
             && let Some(entry) = self.servers.get(&server)
@@ -257,16 +257,16 @@ impl ServerManager {
         self.publish_active();
     }
 
-    /// Envoie une requête à un serveur (chat, canaux, administration…) et
-    /// attend son `ack`. L'authentification et la signalisation vocale sont
-    /// réservées au gestionnaire (`Reserved`).
+    /// Sends a request to a server (chat, channels, administration...) and
+    /// waits for its `ack`. Authentication and voice signalling are
+    /// reserved for the manager (`Reserved`).
     pub async fn request(&self, id: ServerId, message: ClientMessage) -> Result<(), RequestError> {
         self.submit(id, message)?.await
     }
 
-    /// Envoie une requête sans en attendre la réponse : la réponse se lit
-    /// sur le [`PendingRequest`] rendu, pendant que le gestionnaire
-    /// continue de lire les événements.
+    /// Sends a request without waiting for the response: the response is read
+    /// on the returned [`PendingRequest`], while the manager
+    /// keeps reading events.
     pub fn submit(
         &self,
         id: ServerId,
@@ -283,8 +283,8 @@ impl ServerManager {
         Ok(PendingRequest(response))
     }
 
-    /// Prochain événement d'un des serveurs, après l'avoir appliqué à son
-    /// état ; `None` ne se produit pas tant que le gestionnaire existe.
+    /// Next event of one of the servers, after applying it to its
+    /// state; `None` does not happen as long as the manager exists.
     pub async fn next_event(&mut self) -> Option<ServerEvent> {
         loop {
             let (server, event) = self.events.recv().await?;
@@ -294,8 +294,8 @@ impl ServerManager {
         }
     }
 
-    /// Ferme toutes les connexions, et attend l'écriture des mots de passe
-    /// gardés.
+    /// Closes all connections, and waits for the kept passwords to be
+    /// written.
     pub async fn shutdown(mut self) {
         for (_, entry) in std::mem::take(&mut self.servers) {
             entry.link.stop().await;
@@ -305,8 +305,8 @@ impl ServerManager {
         }
     }
 
-    /// Applique un événement de connexion ; `None` pour un serveur retiré
-    /// ou un événement sans intérêt pour l'application.
+    /// Applies a connection event; `None` for a removed server
+    /// or an event of no interest to the application.
     async fn apply(&mut self, server: ServerId, event: LinkEvent) -> Option<ServerEventKind> {
         self.track_password(server, &event);
         let entry = self.servers.get_mut(&server)?;
@@ -349,14 +349,14 @@ impl ServerManager {
         Some(kind)
     }
 
-    /// Suit le canal vocal actif d'après la session vocale d'un serveur.
+    /// Follows the active voice channel from a server's voice session.
     fn voice_changed(&mut self, server: ServerId, status: &VoiceStatus) {
         match status {
             VoiceStatus::Left | VoiceStatus::Refused(..) => {
                 self.voice.lost(server);
                 self.publish_active();
             }
-            // Le canal visé suit la session (déplacement par un admin).
+            // The targeted channel follows the session (move by an admin).
             VoiceStatus::Joining(channel) | VoiceStatus::Connected(channel) => {
                 self.voice.moved(server, *channel);
             }
@@ -364,7 +364,7 @@ impl ServerManager {
         }
     }
 
-    /// Annonce aux connexions quel serveur porte le canal vocal actif.
+    /// Tells the connections which server carries the active voice channel.
     fn publish_active(&self) {
         let server = self.voice.server();
         self.active.send_if_modified(|active| {

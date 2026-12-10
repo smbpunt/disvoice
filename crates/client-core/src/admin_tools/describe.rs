@@ -1,5 +1,5 @@
-//! Texte rendu au LLM : résultats des outils, et refus expliqués avec ce
-//! qu'il faut faire ensuite. Fonctions pures.
+//! Text returned to the LLM: tool results, and refusals explained with what
+//! to do next. Pure functions.
 
 use std::fmt::Write as _;
 
@@ -10,24 +10,24 @@ use super::link::Presence;
 use super::spec::ToolName;
 use crate::requests::{ConfigOutcome, ServerConfig};
 
-/// Réponse d'un outil au LLM.
+/// A tool's reply to the LLM.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ToolReply {
     /// L'outil a abouti.
     Done(String),
-    /// L'outil n'a rien fait : pourquoi, et quoi faire.
+    /// The tool did nothing: why, and what to do.
     Refused(String),
 }
 
 impl ToolReply {
-    /// Texte de la réponse.
+    /// Text of the reply.
     pub fn text(&self) -> &str {
         match self {
             ToolReply::Done(text) | ToolReply::Refused(text) => text,
         }
     }
 
-    /// L'outil a-t-il été refusé ?
+    /// Was the tool refused?
     pub fn is_refused(&self) -> bool {
         match self {
             ToolReply::Done(_) => false,
@@ -36,7 +36,7 @@ impl ToolReply {
     }
 }
 
-/// Résultat de `read_config`.
+/// Result of `read_config`.
 pub(crate) fn config(config: &ServerConfig) -> String {
     format!(
         "Révision : {}\n(à passer en base_revision à plan_config et apply_config)\n\n{}",
@@ -44,7 +44,7 @@ pub(crate) fn config(config: &ServerConfig) -> String {
     )
 }
 
-/// Résultat de `plan_config`.
+/// Result of `plan_config`.
 pub(crate) fn plan(plan: &ConfigOutcome) -> String {
     if plan.changes.is_empty() {
         return format!(
@@ -70,7 +70,7 @@ pub(crate) fn plan(plan: &ConfigOutcome) -> String {
     text
 }
 
-/// Résultat de `apply_config`.
+/// Result of `apply_config`.
 pub(crate) fn applied(applied: &ConfigOutcome) -> String {
     if applied.changes.is_empty() {
         return format!(
@@ -94,12 +94,12 @@ fn push_changes(text: &mut String, changes: &[ConfigChange]) {
             ChangeAction::Delete => "suppression",
             ChangeAction::Restart => "au redémarrage du serveur seulement",
         };
-        // Écrire dans une `String` ne peut pas échouer.
+        // Writing into a `String` cannot fail.
         let _ = writeln!(text, "- [{action}] {}", change.summary.as_str());
     }
 }
 
-/// Résultat de `list_users`.
+/// Result of `list_users`.
 pub(crate) fn users(presence: &Presence) -> String {
     let mut text = format!("{} utilisateur(s) connecté(s) :\n", presence.users.len());
     for user in &presence.users {
@@ -121,12 +121,12 @@ pub(crate) fn users(presence: &Presence) -> String {
     text
 }
 
-/// Résultat de `kick`.
+/// Result of `kick`.
 pub(crate) fn kicked(user_id: UserId) -> String {
     format!("Utilisateur {user_id} expulsé : il peut revenir.")
 }
 
-/// Résultat de `ban`.
+/// Result of `ban`.
 pub(crate) fn banned(user_id: UserId, duration: BanDuration) -> String {
     match duration {
         BanDuration::Permanent => format!("Utilisateur {user_id} banni définitivement."),
@@ -136,12 +136,12 @@ pub(crate) fn banned(user_id: UserId, duration: BanDuration) -> String {
     }
 }
 
-/// Résultat de `unban`.
+/// Result of `unban`.
 pub(crate) fn unbanned(public_key: PublicKey) -> String {
     format!("Bannissement de la clé {public_key} levé.")
 }
 
-/// Appel refusé avant envoi au serveur.
+/// Call refused before being sent to the server.
 pub(crate) fn invalid_call(error: &ToolError) -> String {
     match error {
         ToolError::UnknownTool(name) => {

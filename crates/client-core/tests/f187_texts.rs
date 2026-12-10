@@ -1,10 +1,10 @@
-//! F187 : tout texte de l'interface vient des catalogues de traduction.
-//! Le test lit les sources du client graphique (`crates/client/src`) et
-//! du modèle de l'application (`client-core/src/app`), hors tests et hors
-//! catalogues (`i18n/`, qui n'est pas sous ces dossiers), et échoue sur
-//! chaque littéral affichable écrit ailleurs. Il tourne dans
-//! `client-core` pour passer aussi sur la CI Linux, qui ne construit pas
-//! le client graphique.
+//! F187: every interface text comes from the translation catalogues.
+//! The test reads the sources of the graphical client (`crates/client/src`) and
+//! of the app model (`client-core/src/app`), outside tests and outside
+//! catalogues (`i18n/`, which is not under those folders), and fails on
+//! each displayable literal written elsewhere. It runs in
+//! `client-core` so as to also pass on the Linux CI, which does not build
+//! the graphical client.
 
 mod f187;
 
@@ -14,7 +14,7 @@ use f187::lexer::{Token, tokens};
 use f187::rules::Place;
 use f187::{Finding, findings, rules, rust_files};
 
-/// Dossiers lus, depuis ce crate.
+/// Folders read, from this crate.
 fn scanned_dirs() -> [PathBuf; 2] {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     [root.join("../client/src"), root.join("src/app")]
@@ -36,11 +36,11 @@ fn interface_texts_come_from_the_catalogs() {
             }
         }
     }
-    // Un chemin faux ne doit pas faire passer le test sans rien lire.
+    // A wrong path must not make the test pass without reading anything.
     assert!(read > 60, "{read} fichiers lus seulement");
     assert!(
         report.is_empty(),
-        "{} texte(s) d'interface hors des catalogues (F187) :\n{}",
+        "{} interface text(s) outside the catalogues (F187):\n{}",
         report.len(),
         report.join("\n")
     );
@@ -127,15 +127,15 @@ fn test_code_logs_and_exempt_positions_are_skipped() {
     "#;
     assert_eq!(found(source), ["Texte en dur", "Après les tests"]);
     assert!(found("#![cfg(test)]\nconst A: &str = \"Tout le fichier\";").is_empty());
-    // Un attribut non exempté est lu comme du code.
+    // A non-exempted attribute is read as code.
     assert_eq!(
         found(r#"#[doc = "Documentation"] fn f() {}"#),
         ["Documentation"]
     );
 }
 
-/// `#[cfg(test)]` ne saute que ce qu'il porte : un champ, une variante, un
-/// champ de littéral, un bras de `match`, une instruction, un élément.
+/// `#[cfg(test)]` only skips what it carries: a field, a variant, a
+/// literal field, a `match` arm, a statement, an item.
 #[test]
 fn cfg_test_skips_only_what_it_marks() {
     let field = r#"struct S { a: u8, #[cfg(test)] probe: Map<K, V>, b: u8 }
@@ -160,8 +160,8 @@ fn cfg_test_skips_only_what_it_marks() {
     assert_eq!(found(items), ["Élément suivant"]);
 }
 
-/// `.context(…)` n'est exempté que dans `main.rs`, `.font_family(…)` que
-/// pour une police connue, `%x` que dans un format de date.
+/// `.context(…)` is only exempted in `main.rs`, `.font_family(…)` only
+/// for a known font, `%x` only in a date format.
 #[test]
 fn exemptions_hold_only_at_their_position() {
     let launch = r#"fn main() { let d = dirs::data_dir().context("dossier introuvable")?; }"#;
@@ -178,8 +178,8 @@ fn exemptions_hold_only_at_their_position() {
     assert_eq!(found(r#"self.render(utc, "%Hors")"#), ["%Hors"]);
 }
 
-/// Un mot seul en minuscules est trouvé là où il s'affiche, pas dans un
-/// identifiant.
+/// A lone lowercase word is found where it is displayed, not in an
+/// identifier.
 #[test]
 fn lowercase_words_are_found_where_they_are_shown() {
     let shown = [
@@ -249,8 +249,8 @@ fn display_rule_flags_words_and_spares_keys_names_and_placeholders() {
         "Disvoice",
         "macOS",
         "TRACE",
-        // Un mot seul en minuscules a la forme d'une clé : il n'est
-        // trouvé qu'en position d'affichage.
+        // A lone lowercase word has the form of a key: it is only
+        // found in display position.
         "chat",
     ] {
         assert!(!rules::is_display_text(text, Place::Other), "{text}");

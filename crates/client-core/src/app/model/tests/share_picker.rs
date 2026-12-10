@@ -1,5 +1,5 @@
-//! Sélecteur de source du partage, sans réseau : liste du client
-//! (Windows), sélecteur du système (macOS), qualité (F121), annulation.
+//! Share source picker, without a network: client list
+//! (Windows), system picker (macOS), quality (F121), cancellation.
 
 use disvoice_protocol::{Role, ShareAudio, ShareSource};
 
@@ -12,7 +12,7 @@ use crate::app::view::PickerStageView;
 use crate::media::{Definition, PickError, Smoothness, SourceKey, SourceOption, SourceTitle};
 use crate::servers::{ServerEventKind, VoiceStatus};
 
-/// Fenêtre listée par le sélecteur du client.
+/// Window listed by the client picker.
 pub(super) fn window(key: u64, title: &str) -> SourceOption {
     SourceOption {
         key: SourceKey(key),
@@ -23,8 +23,8 @@ pub(super) fn window(key: u64, title: &str) -> SourceOption {
     }
 }
 
-/// Sélecteur du client (Windows) : sources listées, qualité réglable,
-/// source désignée par sa clé, choix annulé sans message, échec dit.
+/// Client picker (Windows): sources listed, adjustable quality,
+/// source designated by its key, choice cancelled without a message, failure said.
 #[test]
 fn the_client_drawn_picker_lists_sources_and_reports_failures() {
     let mut harness = in_voice(Role::Member);
@@ -33,7 +33,7 @@ fn the_client_drawn_picker_lists_sources_and_reports_failures() {
     harness.model.share_event(listed, &harness.states);
     harness.intent(Intent::Share(ShareIntent::ToggleDefinition));
     harness.intent(Intent::Share(ShareIntent::ToggleSmoothness));
-    let picker = harness.view().share.picker.expect("sélecteur");
+    let picker = harness.view().share.picker.expect("picker");
     let PickerStageView::List(items) = &picker.stage else {
         panic!("liste attendue : {picker:?}");
     };
@@ -69,9 +69,9 @@ fn the_client_drawn_picker_lists_sources_and_reports_failures() {
     );
 }
 
-/// Échap ferme le sélecteur à toute étape ; une source en cours
-/// d'ouverture est lâchée, y compris pendant le sélecteur du système : si
-/// sa réponse n'arrive jamais, rien ne reste bloqué derrière le voile.
+/// Esc closes the picker at any step; a source being
+/// opened is dropped, including during the system picker: if
+/// its response never arrives, nothing stays blocked behind the veil.
 #[test]
 fn escape_always_closes_the_picker() {
     let mut harness = in_voice(Role::Member);
@@ -95,15 +95,15 @@ fn escape_always_closes_the_picker() {
     let commands = harness.intent(Intent::Share(ShareIntent::CancelPicker));
     assert_eq!(share_commands(&commands), vec![ShareCommand::Discard]);
     assert!(harness.view().share.picker.is_none());
-    // Choix tardif du système après l'annulation : lâché, rien d'annoncé.
+    // Late system choice after the cancellation: dropped, nothing announced.
     let late = ShareEvent::Opened(Ok((ShareSource::Screen, ShareAudio::Silent)));
     let commands = harness.model.share_event(late, &harness.states);
     assert_eq!(share_commands(&commands), vec![ShareCommand::Discard]);
     assert!(harness.view().share.sending.is_none());
 }
 
-/// Vocal perdu pendant le sélecteur du système : tout se ferme ; revenu,
-/// un nouveau « Partager » repart d'un sélecteur neuf.
+/// Voice lost during the system picker: everything closes; back,
+/// a new "Share" starts from a fresh picker.
 #[test]
 fn losing_voice_during_the_system_picker_allows_a_new_share() {
     let mut harness = in_voice(Role::Member);
@@ -123,8 +123,8 @@ fn losing_voice_during_the_system_picker_allows_a_new_share() {
     assert_eq!(share_commands(&commands), vec![ShareCommand::ListSources]);
 }
 
-/// Sélecteur du système (macOS) : la qualité se règle avant de l'ouvrir
-/// (F121), et part avec la demande d'ouverture.
+/// System picker (macOS): the quality is set before opening it
+/// (F121), and goes with the open request.
 #[test]
 fn quality_is_chosen_before_the_system_picker_opens() {
     let mut harness = in_voice(Role::Member);
@@ -132,7 +132,7 @@ fn quality_is_chosen_before_the_system_picker_opens() {
     harness
         .model
         .share_event(ShareEvent::Listed(None), &harness.states);
-    let picker = harness.view().share.picker.expect("sélecteur");
+    let picker = harness.view().share.picker.expect("picker");
     assert_eq!(picker.stage, PickerStageView::System);
     assert!(picker.can_change_quality);
     harness.intent(Intent::Share(ShareIntent::ToggleDefinition));

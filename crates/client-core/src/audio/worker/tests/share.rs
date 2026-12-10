@@ -1,10 +1,10 @@
-//! Son du partage regardé (F122, F123) : stéréo, volume, casque coupé, écho.
+//! Watched share's sound (F122, F123): stereo, volume, headset muted, echo.
 
 use super::*;
 
-/// Le partage de `sharer` joue deux secondes stéréo à partir de la trame
-/// `first` : 440 Hz à gauche, rien à droite, pendant que le micro capte
-/// `echo × ce que joue le haut-parleur` ; rend les trames de voix envoyées.
+/// The share of `sharer` plays two seconds of stereo from frame
+/// `first`: 440 Hz on the left, nothing on the right, while the microphone picks up
+/// `echo × what the speaker plays`; returns the voice frames sent.
 fn share_over_speaker(rig: &mut Rig, sharer: UserId, first: u64, echo: f32) -> usize {
     use crate::audio::codec::{STEREO_FRAME_SAMPLES, ShareAudioEncoder};
     let left = sine_at(440.0, 0.5, 2 * 48_000, SAMPLE_RATE);
@@ -42,7 +42,7 @@ fn the_share_is_played_in_stereo_at_its_own_volume_and_cut_when_deafened() {
     assert!(rms(right) < 0.02, "droite {}", rms(right));
     assert!((rising_zero_crossings(left) as i64 - 660).abs() <= 3);
 
-    // Volume du partage à 50 % : le volume des voix n'y change rien.
+    // Share volume at 50%: the voices' volume changes nothing there.
     rig.commands
         .send(Command::UserVolume(
             user(7),
@@ -59,7 +59,7 @@ fn the_share_is_played_in_stereo_at_its_own_volume_and_cut_when_deafened() {
     let half = rms(&rig.played[24_000..]);
     assert!((half / full - 0.5).abs() < 0.05, "{half} / {full}");
 
-    // Casque coupé : plus rien du partage.
+    // Headset muted: nothing more from the share.
     rig.commands
         .send(Command::Mute(MuteState::Deafened))
         .unwrap();
@@ -72,9 +72,9 @@ fn the_share_is_played_in_stereo_at_its_own_volume_and_cut_when_deafened() {
 
 #[test]
 fn the_share_heard_by_the_microphone_is_cancelled_like_a_voice() {
-    // Le son du partage n'est pas traité, mais il sert de référence à
-    // l'annulation d'écho : un spectateur sur haut-parleurs ne le renvoie
-    // pas dans le vocal.
+    // The share sound is not processed, but it serves as the reference for
+    // echo cancellation: a viewer on speakers does not send it back
+    // into voice.
     let threshold = VoiceThreshold::from_dbfs(-40.0).unwrap();
     let settings = AudioSettings {
         threshold,
@@ -89,9 +89,9 @@ fn the_share_heard_by_the_microphone_is_cancelled_like_a_voice() {
     };
     let mut without = rig(settings, SAMPLE_RATE, 2);
     let echoed = share_over_speaker(&mut without, user(7), 0, 0.5);
-    assert!(echoed >= 80, "sans annulation : {echoed} trames");
+    assert!(echoed >= 80, "without cancellation: {echoed} frames");
     assert!(
         cancelled * 4 <= echoed,
-        "avec annulation : {cancelled} trames sur {echoed}"
+        "with cancellation: {cancelled} frames out of {echoed}"
     );
 }

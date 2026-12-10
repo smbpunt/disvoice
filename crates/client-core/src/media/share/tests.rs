@@ -1,4 +1,4 @@
-//! Tests de l'état des partages émis et regardés.
+//! Tests of the state of outgoing and watched shares.
 
 use disvoice_protocol::{ChannelId, ErrorCode};
 
@@ -17,11 +17,11 @@ fn audio_is_announced_only_if_its_capture_started() {
 #[test]
 fn the_sharer_starts_and_restarts_on_keyframes() {
     let mut share = OutgoingShare::default();
-    // Rien avant la session établie : str0m perdrait l'écriture.
+    // Nothing before the session is established: str0m would lose the write.
     assert_eq!(share.plan(), FramePlan::Skip);
     share.set_connected(true);
     assert_eq!(share.plan(), FramePlan::Encode { keyframe: true });
-    // Une image non clé ne satisfait pas la demande.
+    // A non-key frame does not satisfy the request.
     share.sent(false);
     assert_eq!(share.plan(), FramePlan::Encode { keyframe: true });
     share.sent(true);
@@ -32,7 +32,7 @@ fn the_sharer_starts_and_restarts_on_keyframes() {
     share.keyframe_lost();
     assert_eq!(share.plan(), FramePlan::Encode { keyframe: true });
     share.sent(true);
-    // Session perdue puis rouverte : le flux repart de zéro.
+    // Session lost then reopened: the stream starts again from zero.
     share.set_connected(false);
     assert_eq!(share.plan(), FramePlan::Skip);
     share.set_connected(true);
@@ -44,9 +44,9 @@ fn the_viewer_decodes_from_a_keyframe_and_asks_again_after_a_loss() {
     let start = Instant::now();
     let mut gate = WatchGate::new(user(2));
     assert_eq!(gate.sharer(), user(2));
-    // Avant la première image clé : ignorées, et demandée tout de suite
-    // (celle du serveur a pu se perdre pendant une bascule), puis pas
-    // plus d'une fois par intervalle. Pas de son non plus.
+    // Before the first key frame: ignored, and requested right away
+    // (the server's may have been lost during a switch), then no
+    // more than once per interval. No sound either.
     assert_eq!(
         gate.on_frame(true, false, start),
         FrameVerdict::SkipAndRequest
@@ -61,8 +61,8 @@ fn the_viewer_decodes_from_a_keyframe_and_asks_again_after_a_loss() {
     assert_eq!(gate.on_frame(true, true, missed), FrameVerdict::Decode);
     assert!(gate.audio_allowed());
     assert_eq!(gate.on_frame(true, false, missed), FrameVerdict::Decode);
-    // Paquets perdus : PLI, puis attente de l'image clé ; le son
-    // continue.
+    // Lost packets: PLI, then wait for the key frame; the sound
+    // continues.
     let lost = missed + KEYFRAME_REQUEST_INTERVAL;
     assert_eq!(
         gate.on_frame(false, false, lost),
@@ -70,15 +70,15 @@ fn the_viewer_decodes_from_a_keyframe_and_asks_again_after_a_loss() {
     );
     assert_eq!(gate.on_frame(true, false, lost), FrameVerdict::Skip);
     assert!(gate.audio_allowed());
-    // La demande est répétée si l'image clé tarde, pas plus d'une fois
-    // par intervalle.
+    // The request is repeated if the key frame is late, no more than once
+    // per interval.
     let later = lost + KEYFRAME_REQUEST_INTERVAL;
     assert_eq!(
         gate.on_frame(true, false, later),
         FrameVerdict::SkipAndRequest
     );
     assert_eq!(gate.on_frame(true, true, later), FrameVerdict::Decode);
-    // Erreur de décodage : même chose.
+    // Decoding error: same thing.
     let broken = later + Duration::from_millis(1);
     assert!(!gate.lost(broken));
     assert_eq!(gate.on_frame(true, false, broken), FrameVerdict::Skip);
@@ -90,7 +90,7 @@ fn an_answer_applied_before_the_first_keyframe_asks_for_one() {
     let start = Instant::now();
     let mut gate = WatchGate::new(user(2));
     assert!(gate.answered(start));
-    // Pas deux fois dans l'intervalle, ni une fois l'image clé reçue.
+    // Not twice within the interval, nor once the key frame is received.
     assert!(!gate.answered(start));
     assert_eq!(gate.on_frame(true, true, start), FrameVerdict::Decode);
     assert!(!gate.answered(start + KEYFRAME_REQUEST_INTERVAL));
@@ -166,7 +166,7 @@ fn only_the_error_of_the_pending_offer_refuses_it() {
         ScreenSignal::from_message(&error(Some(7)), &context(None, Some(7))),
         Some(ScreenSignal::OfferRefused)
     );
-    // Erreur d'une autre requête, sans requête, ou sans offre en attente.
+    // Error of another request, without a request, or without a pending offer.
     assert_eq!(
         ScreenSignal::from_message(&error(Some(6)), &context(None, Some(7))),
         None

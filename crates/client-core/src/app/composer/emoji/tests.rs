@@ -11,8 +11,8 @@ fn emoji(text: &str) -> Emoji {
     Emoji::new(text).unwrap()
 }
 
-/// Brouillon tapé, curseur à l'endroit marqué par `|` (à la fin sans
-/// marque).
+/// Typed draft, cursor at the place marked by `|` (at the end without a
+/// mark).
 fn composer(text: &str) -> Composer {
     let mut composer = Composer::default();
     let caret = text.find('|');
@@ -30,8 +30,8 @@ fn names(composer: &Composer, formatting: ChannelFormatting) -> Vec<&'static str
         .unwrap_or_default()
 }
 
-/// F203 : l'emoji va à la place du curseur, le curseur juste après lui ;
-/// le message contient l'emoji, pas son nom.
+/// F203: the emoji goes at the cursor place, the cursor just after it;
+/// the message contains the emoji, not its name.
 #[test]
 fn a_picked_emoji_is_inserted_at_the_caret() {
     let mut revisions = Revisions::default();
@@ -39,38 +39,38 @@ fn a_picked_emoji_is_inserted_at_the_caret() {
     assert!(draft.insert_emoji(emoji("👋"), &mut revisions));
     assert_eq!(draft.draft().text(), "salut👋 toi");
     assert_eq!(&draft.draft().text()[draft.caret()..], " toi");
-    // Curseur jamais signalé : à la fin.
+    // Cursor never reported: at the end.
     let mut draft = composer("fin");
     assert!(draft.insert_emoji(emoji("❤️"), &mut revisions));
     assert_eq!(draft.draft().text(), "fin❤️");
     assert_eq!(draft.caret(), draft.draft().text().len());
-    // 2 000 caractères : rien.
+    // 2,000 characters: nothing.
     let mut full = composer(&"a".repeat(MAX_MESSAGE_CHARS));
     assert!(!full.insert_emoji(emoji("👋"), &mut revisions));
     assert_eq!(full.chars(), MAX_MESSAGE_CHARS);
 }
 
-/// F204 : un `:` en début de texte ou après un blanc, puis deux
-/// caractères au moins.
+/// F204: a `:` at the start of the text or after a blank, then at least
+/// two characters.
 #[test]
 fn completion_needs_a_colon_after_a_blank_and_two_characters() {
     assert!(names(&composer(":s"), ON).is_empty());
     assert_eq!(names(&composer(":smil"), ON)[0], "smile");
     assert_eq!(names(&composer("bonjour :thumbsu"), ON), ["thumbsup"]);
     assert_eq!(names(&composer("vu :+1"), ON), ["+1"]);
-    // « 10:10 » : le `:` suit un chiffre.
+    // "10:10": the `:` follows a digit.
     assert!(names(&composer("rendez-vous à 10:10"), ON).is_empty());
     assert!(names(&composer("std::fmt"), ON).is_empty());
-    // Un nom fermé reste du texte ; un blanc arrête le nom.
+    // A closed name stays text; a blank stops the name.
     assert!(names(&composer(":smile:"), ON).is_empty());
     assert!(names(&composer(":smile "), ON).is_empty());
-    // Le nom est celui devant le curseur.
+    // The name is the one before the cursor.
     assert_eq!(names(&composer(":smi| et la suite"), ON)[0], "smile");
     assert!(names(&composer(":smi et| la suite"), ON).is_empty());
 }
 
-/// F204 : pas dans du code quand le canal a la mise en forme ; sans elle,
-/// il n'y a pas de code (F200).
+/// F204: not in code when the channel has formatting; without it,
+/// there is no code (F200).
 #[test]
 fn completion_stays_out_of_code() {
     assert!(names(&composer("`a :smi|`"), ON).is_empty());
@@ -79,8 +79,8 @@ fn completion_stays_out_of_code() {
     assert_eq!(names(&composer("`code` :smi"), ON)[0], "smile");
 }
 
-/// F204 : les flèches font le tour, Entrée ou Tab valide, l'emoji
-/// remplace le nom tapé.
+/// F204: the arrows wrap around, Enter or Tab validates, the emoji
+/// replaces the typed name.
 #[test]
 fn arrows_choose_and_validation_replaces_the_name() {
     let mut revisions = Revisions::default();
@@ -99,13 +99,13 @@ fn arrows_choose_and_validation_replaces_the_name() {
     let expected = format!("bravo {} !", chosen.as_str());
     assert_eq!(draft.draft().text(), expected);
     assert_eq!(&draft.draft().text()[draft.caret()..], " !");
-    // Liste fermée jusqu'à la prochaine frappe : Entrée enverra.
+    // List closed until the next keystroke: Enter will send.
     assert!(draft.emoji_proposed(ON).is_none());
     assert!(!draft.emoji_accept(None, ON, &mut revisions));
 }
 
-/// F204 : un clic choisit par la place ; Échap ferme la liste sans rien
-/// changer, et la frappe suivante la rouvre.
+/// F204: a click chooses by place; Escape closes the list without
+/// changing anything, and the next keystroke reopens it.
 #[test]
 fn a_click_picks_and_escape_closes() {
     let mut revisions = Revisions::default();
@@ -120,12 +120,12 @@ fn a_click_picks_and_escape_closes() {
     assert_eq!(draft.draft().text(), ":heart");
     draft.edited(":hearts".to_owned());
     assert!(draft.emoji_proposed(ON).is_some());
-    // Sans liste, les flèches ne font rien.
+    // Without a list, the arrows do nothing.
     let mut plain = composer("rien");
     assert!(!plain.emoji_arrow(Arrow::Down, ON));
 }
 
-/// Fonctions pures : remplacement et insertion.
+/// Pure functions: replacement and insertion.
 #[test]
 fn replacing_keeps_the_rest_of_the_draft() {
     let draft = "a :smi b";

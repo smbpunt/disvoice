@@ -1,6 +1,6 @@
-//! Panneaux à l'écran : page de réglages (audio F20 F22 F23 F60 F146,
-//! raccourcis F142, identité F03, à propos F147 à F149), jeton admin (F42),
-//! fiche d'un utilisateur (F24) ; le menu d'administration est dans
+//! Panels on screen: settings page (audio F20 F22 F23 F60 F146,
+//! shortcuts F142, identity F03, about F147 to F149), admin token (F42),
+//! user card (F24); the administration menu is in
 //! [`super::admin`].
 
 use super::super::intent::{Intent, SettingsTab, Slider};
@@ -19,7 +19,7 @@ use crate::audio::{Activation, DeviceChoice, DeviceInfo, MicTestPhase, NoiseStat
 use crate::i18n::{Lang, SettingsLabel, SettingsText};
 use crate::input::InputError;
 
-/// Panneau ouvert, à afficher par-dessus l'écran.
+/// Open panel, to display over the screen.
 pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<ModalView> {
     let panel = model.panel.as_ref()?;
     match panel {
@@ -85,7 +85,7 @@ fn audio_view(model: &AppModel, devices: &DeviceList) -> AudioView {
     }
 }
 
-/// Avertissement quand « Avancée » est choisie mais indisponible (F126).
+/// Warning when "Advanced" is chosen but unavailable (F126).
 fn noise_notice(status: NoiseStatus, lang: Lang) -> Option<String> {
     match status {
         NoiseStatus::AsChosen => None,
@@ -95,8 +95,8 @@ fn noise_notice(status: NoiseStatus, lang: Lang) -> Option<String> {
     }
 }
 
-/// Touche choisie, lien vers l'onglet « Raccourcis » où elle se change
-/// (F142) et consigne : écoute indisponible (F103) ou touche à choisir.
+/// Chosen key, link to the "Shortcuts" tab where it is changed
+/// (F142) and instruction: listening unavailable (F103) or key to choose.
 fn push_to_talk_view(model: &AppModel) -> PushToTalkView {
     let lang = model.lang();
     let key = model
@@ -120,7 +120,7 @@ fn push_to_talk_view(model: &AppModel) -> PushToTalkView {
     }
 }
 
-/// Bouton et explication de la zone « Tester mon micro » (F127).
+/// Button and explanation of the "Test my microphone" area (F127).
 fn mic_test_view(phase: MicTestPhase, lang: Lang) -> MicTestView {
     let (label, intent, hint) = match phase {
         MicTestPhase::Idle => (
@@ -146,8 +146,8 @@ fn mic_test_view(phase: MicTestPhase, lang: Lang) -> MicTestView {
     }
 }
 
-/// « Par défaut du système » puis chaque périphérique ; un choix enregistré
-/// mais absent reste affiché, pour qu'on voie ce qui est demandé.
+/// "System default" then each device; a saved choice
+/// that is absent stays displayed, so that one sees what is requested.
 fn options(devices: &[DeviceInfo], current: &DeviceChoice, lang: Lang) -> Vec<DeviceOption> {
     let mut options = vec![DeviceOption {
         choice: DeviceChoice::SystemDefault,

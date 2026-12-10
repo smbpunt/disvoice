@@ -1,14 +1,14 @@
-//! Réactions des messages chargés d'un canal (F206, F207, F209), en
-//! logique pure : une pastille par emoji, dans l'ordre de `history` puis
-//! d'arrivée, avec le nombre de personnes et ma réaction notée à part.
+//! Reactions of a channel's loaded messages (F206, F207, F209), as
+//! pure logic: one badge per emoji, in the order of `history` then of
+//! arrival, with the number of people and my reaction noted apart.
 //!
-//! `history` remplace les réactions des messages de sa page ; en direct,
-//! `reaction_changed` donne le nouveau nombre et `reaction_cleared` retire
-//! une pastille. Un événement sur un message qui n'est pas chargé (fenêtre
-//! détachée, message inconnu ou déjà supprimé) est ignoré : la page qui le
-//! chargera portera ses réactions. Deux `reaction_changed` arrivés dans
-//! l'ordre inverse laissent l'avant-dernier nombre jusqu'au rechargement
-//! (limite connue du protocole) : rien ne se bloque.
+//! `history` replaces the reactions of the messages of its page; live,
+//! `reaction_changed` gives the new count and `reaction_cleared` removes
+//! a badge. An event on a message that is not loaded (detached window,
+//! unknown or already deleted message) is ignored: the page that
+//! loads it will carry its reactions. Two `reaction_changed` arriving in
+//! reverse order leave the second-to-last count until reload
+//! (known protocol limit): nothing gets stuck.
 
 use std::collections::{HashMap, HashSet};
 
@@ -23,13 +23,13 @@ use disvoice_protocol::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Chip {
     pub(crate) emoji: Emoji,
-    /// Nombre de personnes, au moins 1.
+    /// Number of people, at least 1.
     pub(crate) count: u32,
-    /// J'ai réagi avec cet emoji (F206).
+    /// I reacted with this emoji (F206).
     pub(crate) mine: bool,
 }
 
-/// `reaction_changed` : qui, quel sens, et le nouveau nombre.
+/// `reaction_changed`: who, which direction, and the new count.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Changed {
     pub(crate) emoji: Emoji,
@@ -38,30 +38,30 @@ pub(crate) struct Changed {
     pub(crate) count: ReactionCount,
 }
 
-/// Pastilles des messages chargés d'un canal.
+/// Badges of a channel's loaded messages.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Reactions {
     by_message: HashMap<MessageId, Vec<Chip>>,
-    /// Messages de la page que la fenêtre vient de prendre, en attente de
-    /// ses réactions.
+    /// Messages of the page the window has just taken, waiting for
+    /// their reactions.
     taken: Option<HashSet<MessageId>>,
 }
 
 impl Reactions {
-    /// Pastilles d'un message, dans leur ordre d'affichage.
+    /// Badges of a message, in their display order.
     #[cfg(any(feature = "share", test))]
     pub(crate) fn of(&self, message: MessageId) -> &[Chip] {
         self.by_message.get(&message).map_or(&[], Vec::as_slice)
     }
 
-    /// La fenêtre a pris une page : ses messages attendent ses réactions.
+    /// The window has taken a page: its messages await their reactions.
     pub(crate) fn taken(&mut self, messages: impl Iterator<Item = MessageId>) {
         self.taken = Some(messages.collect());
     }
 
-    /// Réactions de la page prise : ses messages ont désormais exactement
-    /// celles qu'elle porte, rangées comme elle les range. `false` si
-    /// aucune page n'a été prise (page ignorée par la fenêtre).
+    /// Reactions of the page taken: its messages now have exactly
+    /// those it carries, filed as it files them. `false` if
+    /// no page was taken (page ignored by the window).
     pub(crate) fn page(&mut self, reactions: &[MessageReaction]) -> bool {
         let Some(page) = self.taken.take() else {
             return false;
@@ -87,9 +87,9 @@ impl Reactions {
         true
     }
 
-    /// `reaction_changed` d'un message chargé : le nombre suit le serveur ;
-    /// un emoji nouveau se place après les autres, une pastille à 0
-    /// disparaît, et rien ne bouge quand quelqu'un se retire (F206, F207).
+    /// `reaction_changed` of a loaded message: the count follows the server;
+    /// a new emoji goes after the others, a badge at 0
+    /// disappears, and nothing moves when someone withdraws (F206, F207).
     pub(crate) fn changed(&mut self, message: MessageId, event: Changed, me: UserId) {
         let chips = self.by_message.entry(message).or_default();
         let found = chips.iter().position(|chip| chip.emoji == event.emoji);
@@ -116,7 +116,7 @@ impl Reactions {
         }
     }
 
-    /// `reaction_cleared` : la pastille disparaît pour tous (F210).
+    /// `reaction_cleared`: the badge disappears for everyone (F210).
     pub(crate) fn cleared(&mut self, message: MessageId, emoji: Emoji) {
         if let Some(chips) = self.by_message.get_mut(&message) {
             chips.retain(|chip| chip.emoji != emoji);
@@ -126,20 +126,20 @@ impl Reactions {
         }
     }
 
-    /// Message supprimé : ses réactions avec lui (F207).
+    /// Deleted message: its reactions with it (F207).
     pub(crate) fn forget(&mut self, message: MessageId) {
         self.by_message.remove(&message);
     }
 
-    /// Ne garde que les réactions des messages encore chargés.
+    /// Keeps only the reactions of the messages still loaded.
     pub(crate) fn retain(&mut self, loaded: impl Fn(MessageId) -> bool) {
         self.by_message.retain(|id, _| loaded(*id));
     }
 }
 
-/// Réactions vues du modèle et tenues à jour par les événements.
+/// Reactions as seen by the model and kept up to date by the events.
 impl super::ServerState {
-    /// Pastilles d'un message chargé d'un canal (F206).
+    /// Badges of a loaded message of a channel (F206).
     #[cfg(any(feature = "share", test))]
     pub(crate) fn reactions(&self, channel: ChannelId, message: MessageId) -> &[Chip] {
         self.chats
@@ -147,7 +147,7 @@ impl super::ServerState {
             .map_or(&[], |chat| chat.reactions().of(message))
     }
 
-    /// `reaction_changed`, pour un message chargé seulement.
+    /// `reaction_changed`, for a loaded message only.
     pub(super) fn reaction_changed(&mut self, message: &ServerMessage) {
         let ServerMessage::ReactionChanged {
             channel_id,
@@ -172,7 +172,7 @@ impl super::ServerState {
         }
     }
 
-    /// `reaction_cleared`, pour un message chargé seulement.
+    /// `reaction_cleared`, for a loaded message only.
     pub(super) fn reaction_cleared(&mut self, message: &ServerMessage) {
         let ServerMessage::ReactionCleared {
             channel_id,
@@ -187,8 +187,8 @@ impl super::ServerState {
         }
     }
 
-    /// Après chaque message : `history` dont la page vient d'être prise
-    /// donne ses réactions.
+    /// After each message: `history` whose page has just been taken
+    /// gives its reactions.
     pub(super) fn page_reactions(&mut self, message: &ServerMessage) {
         if let ServerMessage::History {
             channel_id,

@@ -1,4 +1,4 @@
-//! Répartition des cartes en sections et tri (F173, F177).
+//! Distribution of the cards into sections and sorting (F173, F177).
 
 use std::cmp::Ordering;
 
@@ -6,30 +6,30 @@ use super::super::home::Reach;
 use super::{FolderId, Library, SortMode};
 use crate::address::ServerAddress;
 
-/// Serveur ajouté, tel que le tri le voit.
+/// Server added, as the sort sees it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Entry {
     pub(crate) address: ServerAddress,
-    /// Nom du serveur, ou son adresse avant la première connexion.
+    /// Name of the server, or its address before the first connection.
     pub(crate) name: String,
-    /// Non-lus s'il est connecté.
+    /// Unreads if connected.
     pub(crate) reach: Reach,
 }
 
-/// Cartes de chaque section, en places dans la liste donnée, déjà triées.
+/// Cards of each section, as places in the given list, already sorted.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub(crate) struct Arrangement {
     /// « Favoris ».
     pub(crate) favorites: Vec<usize>,
-    /// Chaque dossier, dans l'ordre de création, même vide.
+    /// Each folder, in creation order, even empty.
     pub(crate) folders: Vec<(FolderId, Vec<usize>)>,
     /// « Sans dossier ».
     pub(crate) unfiled: Vec<usize>,
 }
 
 impl Library {
-    /// Range les serveurs `entries`, donnés dans l'ordre de la liste, en
-    /// sections triées. Un favori est aussi dans son dossier (F175).
+    /// Arranges the servers `entries`, given in list order, into
+    /// sorted sections. A favorite is also in its folder (F175).
     pub(crate) fn arrange(&self, entries: &[Entry]) -> Arrangement {
         let mut arrangement = Arrangement {
             folders: self
@@ -58,8 +58,8 @@ impl Library {
         arrangement
     }
 
-    /// Places de toutes les cartes, dans l'ordre du tri choisi ; à
-    /// égalité, l'ordre de la liste (tri stable).
+    /// Places of all the cards, in the order of the chosen sort; on a
+    /// tie, the list order (stable sort).
     fn sorted(&self, entries: &[Entry]) -> Vec<usize> {
         let mut order: Vec<usize> = (0..entries.len()).collect();
         match self.sort {
@@ -84,8 +84,8 @@ impl Library {
     }
 }
 
-/// Activité décroissante (mentions personnelles, `@tous`, non-lus), puis
-/// nom ; les serveurs non connectés en dernier, par nom (F177).
+/// Decreasing activity (personal mentions, `@all`, unreads), then
+/// name; unconnected servers last, by name (F177).
 fn by_activity(left: &Entry, right: &Entry) -> Ordering {
     match (left.reach, right.reach) {
         (Reach::Online(left_activity), Reach::Online(right_activity)) => right_activity
@@ -97,7 +97,7 @@ fn by_activity(left: &Entry, right: &Entry) -> Ordering {
     }
 }
 
-/// Nom, sans tenir compte des capitales.
+/// Name, ignoring capitals.
 fn by_name(left: &Entry, right: &Entry) -> Ordering {
     left.name.to_lowercase().cmp(&right.name.to_lowercase())
 }

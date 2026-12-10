@@ -1,19 +1,19 @@
-//! Autocomplétion des mentions (F113), en logique pure : taper `@` propose
-//! les pseudos, filtrés à la frappe ; les flèches choisissent, Entrée ou
-//! Tab valide, Échap ferme la liste.
+//! Mention autocompletion (F113), in pure logic: typing `@` offers
+//! the nicknames, filtered as you type; the arrows choose, Enter or
+//! Tab validates, Escape closes the list.
 //!
-//! La mention en cours de frappe est le dernier `@` avant le curseur, en
-//! début de texte ou après un blanc, et tout ce qui le sépare du curseur :
-//! un pseudo peut contenir des espaces. Le client ne fait que proposer du
-//! texte : c'est le serveur qui décide qui est mentionné (F112).
+//! The mention being typed is the last `@` before the cursor, at the
+//! start of the text or after a blank, and everything that separates it from the cursor:
+//! a nickname can contain spaces. The client only offers
+//! text: it is the server that decides who is mentioned (F112).
 
 use disvoice_protocol::MAX_NICKNAME_CHARS;
 
-/// Nombre maximal de pseudos proposés à la fois.
+/// Maximum number of nicknames offered at a time.
 pub(crate) const MAX_SUGGESTIONS: usize = 8;
 
-/// Mention en cours de frappe : place du `@` dans le brouillon (en octets)
-/// et texte tapé entre lui et le curseur.
+/// Mention being typed: place of the `@` in the draft (in bytes)
+/// and text typed between it and the cursor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Typed<'a> {
     pub(crate) at: usize,
@@ -21,14 +21,14 @@ pub(crate) struct Typed<'a> {
 }
 
 impl Typed<'_> {
-    /// Fin de la mention tapée : la place du curseur, en octets.
+    /// End of the typed mention: the cursor place, in bytes.
     fn end(self) -> usize {
         self.at + 1 + self.text.len()
     }
 }
 
-/// Mention en cours de frappe juste avant le curseur `caret` (en octets),
-/// s'il y en a une.
+/// Mention being typed just before the cursor `caret` (in bytes),
+/// if there is one.
 pub(crate) fn typed(draft: &str, caret: usize) -> Option<Typed<'_>> {
     let draft = draft.get(..caret)?;
     let at = draft.rfind('@')?;
@@ -45,8 +45,8 @@ pub(crate) fn typed(draft: &str, caret: usize) -> Option<Typed<'_>> {
     (fits && starts).then_some(Typed { at, text })
 }
 
-/// Pseudos qui commencent par `typed`, sans tenir compte de la casse, triés
-/// sur leurs minuscules, sans doublon, [`MAX_SUGGESTIONS`] au plus.
+/// Nicknames that start with `typed`, ignoring case, sorted
+/// on their lowercase, without duplicates, [`MAX_SUGGESTIONS`] at most.
 pub(crate) fn filter<'a>(candidates: &'a [String], typed: &str) -> Vec<&'a str> {
     let wanted = typed.to_lowercase();
     let mut found: Vec<(String, &str)> = candidates
@@ -63,12 +63,12 @@ pub(crate) fn filter<'a>(candidates: &'a [String], typed: &str) -> Vec<&'a str> 
         .collect()
 }
 
-/// Règle : une mention déjà tapée en entier, c'est-à-dire un pseudo connu
-/// suivi d'un blanc (« @bob le » quand « bob » est connu), ne rouvre pas
-/// la liste d'elle-même, même si un pseudo plus long commence pareil
-/// (« bob le bricoleur ») : Entrée envoie alors le message tel quel au
-/// lieu de compléter par surprise. Pour le pseudo plus long, on le choisit
-/// dans la liste ouverte par « @bob ».
+/// Rule: a mention already typed in full, that is, a known nickname
+/// followed by a blank ("@bob le" when "bob" is known), does not reopen
+/// the list by itself, even if a longer nickname starts the same way
+/// ("bob le bricoleur"): Enter then sends the message as is
+/// instead of completing by surprise. For the longer nickname, it is chosen
+/// in the list opened by "@bob".
 pub(crate) fn settled(candidates: &[String], typed: &str) -> bool {
     let typed = typed.to_lowercase();
     candidates.iter().any(|name| {
@@ -78,10 +78,10 @@ pub(crate) fn settled(candidates: &[String], typed: &str) -> bool {
     })
 }
 
-/// Brouillon une fois le pseudo choisi, et la nouvelle place du curseur :
-/// la mention tapée devant le curseur est remplacée par `@pseudo` suivi
-/// d'une espace (celle qui suit déjà, s'il y en a une), le reste du texte
-/// est gardé et le curseur passe après l'espace.
+/// Draft once the nickname is chosen, and the new cursor place:
+/// the mention typed before the cursor is replaced by `@nickname` followed
+/// by a space (the one that already follows, if there is one), the rest of the text
+/// is kept and the cursor moves after the space.
 pub(crate) fn complete(draft: &str, typed: Typed<'_>, nickname: &str) -> (String, usize) {
     let rest = &draft[typed.end()..];
     let blank = rest.chars().next().filter(|next| next.is_whitespace());
@@ -91,7 +91,7 @@ pub(crate) fn complete(draft: &str, typed: Typed<'_>, nickname: &str) -> (String
     (completed, caret)
 }
 
-/// État de la liste proposée : pseudo choisi, liste fermée par Échap.
+/// State of the offered list: chosen nickname, list closed by Escape.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct Suggestions {
     selected: usize,
@@ -99,27 +99,27 @@ pub(crate) struct Suggestions {
 }
 
 impl Suggestions {
-    /// Nouvelle frappe : la liste se rouvre sur le premier pseudo.
+    /// New keystroke: the list reopens on the first nickname.
     pub(crate) fn reset(&mut self) {
         *self = Self::default();
     }
 
-    /// Échap : la liste se ferme jusqu'à la prochaine frappe.
+    /// Escape: the list closes until the next keystroke.
     pub(crate) fn dismiss(&mut self) {
         self.dismissed = true;
     }
 
-    /// La liste a-t-elle été fermée par Échap ?
+    /// Was the list closed by Escape?
     pub(crate) fn dismissed(self) -> bool {
         self.dismissed
     }
 
-    /// Place du pseudo choisi parmi `count` proposés.
+    /// Place of the chosen nickname among `count` offered.
     pub(crate) fn selected(self, count: usize) -> usize {
         self.selected.min(count.saturating_sub(1))
     }
 
-    /// Flèche haut : pseudo précédent, le dernier après le premier.
+    /// Up arrow: previous nickname, the last after the first.
     pub(crate) fn previous(&mut self, count: usize) {
         let current = self.selected(count);
         self.selected = if current == 0 {
@@ -129,7 +129,7 @@ impl Suggestions {
         };
     }
 
-    /// Flèche bas : pseudo suivant, le premier après le dernier.
+    /// Down arrow: next nickname, the first after the last.
     pub(crate) fn next(&mut self, count: usize) {
         let current = self.selected(count);
         self.selected = if current + 1 >= count { 0 } else { current + 1 };
@@ -144,8 +144,8 @@ mod tests {
         list.iter().map(|name| (*name).to_owned()).collect()
     }
 
-    /// F113 : `@` en début de texte ou après un blanc ouvre la recherche,
-    /// pas au milieu d'un mot (une adresse électronique).
+    /// F113: `@` at the start of the text or after a blank opens the search,
+    /// not in the middle of a word (an email address).
     #[test]
     fn a_mention_starts_after_a_blank() {
         fn at_end(draft: &str) -> Option<(usize, &str)> {
@@ -156,14 +156,14 @@ mod tests {
         assert_eq!(at_end("moi@exemple.org"), None);
         assert_eq!(at_end("sans arobase"), None);
         assert_eq!(at_end("@ blanc"), None);
-        // Un pseudo avec espaces reste en cours de frappe.
+        // A nickname with spaces stays in progress.
         assert_eq!(at_end("@jean pi"), Some((0, "jean pi")));
         let long = format!("@{}", "a".repeat(MAX_NICKNAME_CHARS + 1));
         assert_eq!(at_end(&long), None);
     }
 
-    /// F113 : la mention en cours est celle devant le curseur, pas celle de
-    /// la fin du brouillon.
+    /// F113: the mention in progress is the one before the cursor, not that of
+    /// the end of the draft.
     #[test]
     fn the_mention_in_progress_is_the_one_at_the_caret() {
         let draft = "@bo et la suite @carol";
@@ -174,13 +174,13 @@ mod tests {
             typed(draft, draft.len()).map(|typed| typed.text),
             Some("carol")
         );
-        // Curseur hors du texte ou au milieu d'un caractère : rien.
+        // Cursor outside the text or in the middle of a character: nothing.
         assert_eq!(typed("é", 1), None);
         assert_eq!(typed("@a", 9), None);
     }
 
-    /// F113 : un pseudo connu tapé en entier puis un blanc clôt la mention,
-    /// même si un pseudo plus long commence pareil.
+    /// F113: a known nickname typed in full then a blank closes the mention,
+    /// even if a longer nickname starts the same way.
     #[test]
     fn a_known_nickname_followed_by_a_blank_is_settled() {
         let candidates = names(&["bob", "bob le bricoleur"]);
@@ -191,7 +191,7 @@ mod tests {
         assert!(!settled(&names(&["bob le bricoleur"]), "bob le"));
     }
 
-    /// F113 : filtre à la frappe, sans casse, pseudo avec espaces compris.
+    /// F113: filter as you type, case-insensitive, nickname with spaces included.
     #[test]
     fn candidates_are_filtered_as_you_type() {
         let candidates = names(&["bob", "Jean Pierre", "jean", "Béa", "bob", "carol"]);
@@ -215,7 +215,7 @@ mod tests {
             complete(draft, typed_at_end, "Jean Pierre"),
             ("salut @Jean Pierre ".to_owned(), 19)
         );
-        // Au milieu du texte : la suite est gardée, sans double espace.
+        // In the middle of the text: the rest is kept, without a double space.
         let draft = "@bo et toi";
         let (completed, caret) = complete(draft, typed(draft, 3).unwrap(), "bob");
         assert_eq!(completed, "@bob et toi");
@@ -225,7 +225,7 @@ mod tests {
         assert_eq!((completed.as_str(), caret), ("@bob ,", 5));
     }
 
-    /// F113 : les flèches font le tour de la liste.
+    /// F113: the arrows wrap around the list.
     #[test]
     fn arrows_wrap_around_the_list() {
         let mut list = Suggestions::default();
@@ -236,7 +236,7 @@ mod tests {
         assert_eq!(list.selected(3), 0);
         list.next(3);
         assert_eq!(list.selected(3), 1);
-        // La liste raccourcit : le choix reste dedans.
+        // The list shortens: the choice stays inside.
         assert_eq!(list.selected(1), 0);
         list.dismiss();
         assert!(list.dismissed());

@@ -1,4 +1,4 @@
-//! Tests de l'édition d'un champ.
+//! Tests of field editing.
 
 mod clicks;
 mod history;
@@ -110,9 +110,9 @@ fn lines(text: &str) -> TextField {
     field
 }
 
-/// F197 : un collage garde ses sauts de ligne ; ceux de Windows
-/// deviennent `\n`, les autres caractères de contrôle sont retirés,
-/// tabulation exceptée. Sur une ligne, rien ne change.
+/// F197: a paste keeps its line breaks; those of Windows
+/// become `\n`, the other control characters are removed,
+/// tab excepted. On a single line, nothing changes.
 #[test]
 fn a_paste_is_cleaned_in_a_multiline_field() {
     let pasted = "un\r\ndeux\rtrois\nquatre\u{7}\tcinq\u{0}\u{1b}";
@@ -125,7 +125,7 @@ fn a_paste_is_cleaned_in_a_multiline_field() {
     single.replace(None, pasted);
     assert_eq!(single.text(), "un  deux trois quatre\u{7}\tcinq\u{0}\u{1b}");
     assert!(!single.is_multiline());
-    // Le texte repris du modèle et la composition sont nettoyés de même.
+    // The text taken back from the model and the composition are cleaned the same way.
     let mut field = lines("a\r\nb\u{7}");
     assert_eq!(field.text(), "a\nb");
     field.replace_and_mark(None, "c\rd\u{1}", None);
@@ -133,7 +133,7 @@ fn a_paste_is_cleaned_in_a_multiline_field() {
     assert_eq!(field.marked(), Some(3..6));
 }
 
-/// F197 : la limite compte les sauts de ligne gardés.
+/// F197: the limit counts the kept line breaks.
 #[test]
 fn the_limit_counts_kept_line_breaks() {
     let mut field = TextField::multiline(Some(5));
@@ -141,8 +141,8 @@ fn the_limit_counts_kept_line_breaks() {
     assert_eq!(field.text(), "ab\ncd");
 }
 
-/// Début et fin de ligne : la ligne du curseur dans un champ à plusieurs
-/// lignes, le champ entier sur une ligne.
+/// Start and end of line: the cursor's line in a multi-line
+/// field, the whole field on a single line.
 #[test]
 fn home_and_end_stay_on_the_line_of_the_cursor() {
     let mut field = lines("un\ndeux\ntrois");
@@ -166,7 +166,7 @@ fn home_and_end_stay_on_the_line_of_the_cursor() {
     assert_eq!(field.cursor(), 2);
 }
 
-/// Un saut de ligne s'efface et se traverse comme un caractère.
+/// A line break is erased and crossed like a character.
 #[test]
 fn a_line_break_is_one_character() {
     let mut field = lines("a\nb");

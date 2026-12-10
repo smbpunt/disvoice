@@ -1,14 +1,14 @@
-//! Changement de fréquence (F22) par interpolation linéaire, quand le
-//! périphérique ne tourne pas à 48 kHz. Le passage en mono et la
-//! duplication sur les canaux se font dans les rappels (voir `device`).
+//! Rate conversion (F22) by linear interpolation, when the
+//! device does not run at 48 kHz. The downmix to mono and the
+//! duplication onto the channels happen in the callbacks (see `device`).
 
-/// Convertisseur de fréquence d'un flux mono continu.
+/// Rate converter of a continuous mono stream.
 #[derive(Debug, Clone)]
 pub(crate) struct Resampler {
-    /// Échantillons d'entrée par échantillon de sortie.
+    /// Input samples per output sample.
     step: f64,
-    /// Instant du prochain échantillon de sortie, relatif à `previous`
-    /// (0 = `previous`, 1 = l'échantillon d'entrée suivant).
+    /// Instant of the next output sample, relative to `previous`
+    /// (0 = `previous`, 1 = the next input sample).
     position: f64,
     previous: f32,
 }
@@ -22,7 +22,7 @@ impl Resampler {
         }
     }
 
-    /// Convertit `input` et ajoute le résultat à `output`.
+    /// Converts `input` and appends the result to `output`.
     pub(crate) fn process(&mut self, input: &[f32], output: &mut Vec<f32>) {
         if self.step == 1.0 {
             output.extend_from_slice(input);
@@ -49,7 +49,7 @@ mod tests {
         let input = sine_at(frequency, 0.5, from as usize, from);
         let mut resampler = Resampler::new(from, to);
         let mut output = Vec::new();
-        // Par morceaux irréguliers, comme les rappels d'un périphérique.
+        // In irregular chunks, like a device's callbacks.
         for chunk in input.chunks(441) {
             resampler.process(chunk, &mut output);
         }
@@ -65,12 +65,12 @@ mod tests {
             (96_000, 48_000),
         ] {
             let (input, output) = convert(from, to, 440.0);
-            // Une seconde en entrée, une seconde en sortie.
+            // One second in, one second out.
             assert!(
                 (output.len() as i64 - to as i64).abs() <= 2,
                 "{from} → {to}"
             );
-            // Même hauteur et même niveau.
+            // Same pitch and same level.
             let crossings = rising_zero_crossings(&output) as i64;
             assert!((crossings - 440).abs() <= 1, "{from} → {to} : {crossings}");
             assert!((rms(&output) / rms(&input) - 1.0).abs() < 0.02);

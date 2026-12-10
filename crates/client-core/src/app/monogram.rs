@@ -1,9 +1,9 @@
-//! Initiales et teinte d'un serveur ou d'une personne sans image (F160) :
-//! deux lettres et une teinte parmi cinq, toujours les mêmes pour un même
-//! nom. Le thème de l'interface fait de la teinte un fond et une encre.
+//! Initials and tint of a server or a person without an image (F160):
+//! two letters and one tint among five, always the same for the same
+//! name. The interface theme makes the tint a background and an ink.
 
-/// Teinte d'une tuile d'initiales ou d'un avatar (F160), et couleur d'un
-/// dossier de « Vos serveurs » (F176), gardée par son nom dans
+/// Tint of an initials tile or an avatar (F160), and color of a
+/// folder of "Your servers" (F176), kept by its name in
 /// `library.json`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -21,7 +21,7 @@ pub enum Tint {
 }
 
 impl Tint {
-    /// Les cinq teintes, dans l'ordre du tirage.
+    /// The five tints, in draw order.
     pub const ALL: [Tint; 5] = [
         Tint::Coral,
         Tint::Periwinkle,
@@ -30,14 +30,14 @@ impl Tint {
         Tint::Violet,
     ];
 
-    /// Teinte d'un nom : empreinte FNV-1a de ses octets, modulo cinq.
-    /// Stable d'un lancement et d'une machine à l'autre (pas de
-    /// `DefaultHasher`, dont l'algorithme peut changer).
+    /// Tint of a name: FNV-1a fingerprint of its bytes, modulo five.
+    /// Stable from one launch to the next and from one machine to another (no
+    /// `DefaultHasher`, whose algorithm may change).
     pub fn of(name: &str) -> Tint {
         let hash = name.trim().bytes().fold(FNV_OFFSET, |hash, byte| {
             (hash ^ u32::from(byte)).wrapping_mul(FNV_PRIME)
         });
-        // Le reste d'une division par cinq tient dans un `usize`.
+        // The remainder of a division by five fits in a `usize`.
         Tint::ALL[(hash % 5) as usize]
     }
 }
@@ -45,18 +45,18 @@ impl Tint {
 const FNV_OFFSET: u32 = 0x811c_9dc5;
 const FNV_PRIME: u32 = 0x0100_0193;
 
-/// Initiales et teinte d'un nom.
+/// Initials and tint of a name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Monogram {
-    /// Deux lettres en capitales (une seule si le nom n'en a qu'une, aucune
-    /// pour un nom vide).
+    /// Two letters in capitals (only one if the name has only one, none
+    /// for an empty name).
     pub initials: String,
-    /// Teinte, la même pour un même nom.
+    /// Tint, the same for the same name.
     pub tint: Tint,
 }
 
 impl Monogram {
-    /// Initiales et teinte de `name`.
+    /// Initials and tint of `name`.
     pub fn of(name: &str) -> Monogram {
         Monogram {
             initials: initials(name),
@@ -65,10 +65,10 @@ impl Monogram {
     }
 }
 
-/// Deux lettres : la première de chacun des deux premiers mots, ou les
-/// deux premières d'un nom d'un seul mot (« Famille » donne « FA », comme
-/// dans la maquette). Seuls les caractères alphanumériques comptent : un
-/// emoji ou une ponctuation ne donne pas d'initiale.
+/// Two letters: the first of each of the first two words, or the
+/// first two of a one-word name ("Famille" gives "FA", as
+/// in the mockup). Only alphanumeric characters count: an
+/// emoji or punctuation gives no initial.
 fn initials(name: &str) -> String {
     let words: Vec<Vec<char>> = name
         .split_whitespace()
@@ -80,8 +80,8 @@ fn initials(name: &str) -> String {
         [only] => only.iter().take(2).copied().collect(),
         [first, second, ..] => vec![first[0], second[0]],
     };
-    // Une lettre dont la capitale en fait plusieurs (« ß ») n'en garde
-    // que la première : toujours deux lettres au plus.
+    // A letter whose capital makes several ("ß") keeps only
+    // the first: always two letters at most.
     letters
         .into_iter()
         .filter_map(|letter| letter.to_uppercase().next())
@@ -98,7 +98,7 @@ mod tests {
             assert_eq!(Tint::of(name), Tint::of(name), "{name}");
             assert_eq!(Monogram::of(name), Monogram::of(name), "{name}");
         }
-        // Les blancs autour du nom ne changent pas la teinte.
+        // The spaces around the name do not change the tint.
         assert_eq!(Tint::of(" Famille "), Tint::of("Famille"));
     }
 
@@ -126,7 +126,7 @@ mod tests {
         assert_eq!(initials("éclair"), "ÉC");
         assert_eq!(initials("élise ëlo"), "ÉË");
         assert_eq!(initials("straße"), "ST");
-        // « ß » en capitales donne « SS » : une seule lettre est gardée.
+        // "ß" in capitals gives "SS": only one letter is kept.
         assert_eq!(initials("ßa"), "SA");
         assert_eq!(initials("😀 fête"), "FÊ");
         assert_eq!(initials("😀"), "");

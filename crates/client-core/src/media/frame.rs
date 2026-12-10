@@ -1,21 +1,21 @@
-//! Images qui traversent les traits de la chaîne de partage : images NV12
-//! en mémoire (capture → encodeur, décodeur → affichage) et images H.264
-//! encodées (encodeur → réseau → décodeur).
+//! Images crossing the share chain traits: in-memory NV12 images
+//! (capture → encoder, decoder → display) and encoded H.264 images
+//! (encoder → network → decoder).
 //!
-//! NV12 : un plan de luminance (Y) de `largeur × hauteur` octets, suivi d'un
-//! plan de chrominance entrelacée (U, V) de `largeur × hauteur / 2` octets,
-//! sans marge en fin de ligne. Une implémentation dont les lignes ont un
-//! pas plus grand (tampon du système) passe par [`VideoFrame::from_planes`].
+//! NV12: a luma plane (Y) of `width × height` bytes, followed by an
+//! interleaved chroma plane (U, V) of `width × height / 2` bytes,
+//! with no padding at the end of a row. An implementation whose rows have a
+//! larger stride (system buffer) goes through [`VideoFrame::from_planes`].
 
 use std::time::Duration;
 
 use super::MediaError;
 
-/// Plus grande dimension acceptée, en pixels (au-delà de la 4K).
+/// Largest accepted dimension, in pixels (beyond 4K).
 pub const MAX_DIMENSION: u32 = 4096;
 
-/// Taille d'une image : dimensions paires (NV12 sous-échantillonne la
-/// chrominance par deux), de 2 à [`MAX_DIMENSION`] pixels.
+/// Size of an image: even dimensions (NV12 subsamples the
+/// chroma by two), from 2 to [`MAX_DIMENSION`] pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct FrameSize {
     width: u32,
@@ -29,13 +29,13 @@ impl FrameSize {
         height: 1080,
     };
 
-    /// 1440p, le plafond du réglage « Source » (F121).
+    /// 1440p, the ceiling of the "Source" setting (F121).
     pub const QUAD_HD: Self = Self {
         width: 2560,
         height: 1440,
     };
 
-    /// Valide une taille : dimensions paires, de 2 à [`MAX_DIMENSION`].
+    /// Validates a size: even dimensions, from 2 to [`MAX_DIMENSION`].
     pub fn new(width: u32, height: u32) -> Result<Self, MediaError> {
         let valid = |side: u32| (2..=MAX_DIMENSION).contains(&side) && side.is_multiple_of(2);
         if valid(width) && valid(height) {
@@ -62,20 +62,20 @@ impl FrameSize {
         self.width as usize * self.height as usize
     }
 
-    /// Octets d'une image NV12 de cette taille.
+    /// Bytes of an NV12 image of this size.
     pub fn nv12_len(self) -> usize {
         self.pixels() * 3 / 2
     }
 
-    /// Plus grande taille qui tient dans `bounds` en gardant les
-    /// proportions, sans jamais agrandir (dimensions arrondies au pair
-    /// inférieur). Une source déjà plus petite garde sa taille (F121).
+    /// Largest size that fits in `bounds` while keeping the
+    /// proportions, never enlarging (dimensions rounded down to the even
+    /// number). A source already smaller keeps its size (F121).
     pub fn fit_within(self, bounds: Self) -> Self {
         if self.width <= bounds.width && self.height <= bounds.height {
             return self;
         }
-        // Le côté le plus contraint décide ; calcul en entiers, sans arrondi
-        // vers le haut.
+        // The most constrained side decides; integer computation, without rounding
+        // up.
         let (width, height) = if u64::from(self.width) * u64::from(bounds.height)
             >= u64::from(self.height) * u64::from(bounds.width)
         {
@@ -93,17 +93,17 @@ impl FrameSize {
     }
 }
 
-/// Plage des valeurs de luminance et de chrominance.
+/// Range of luma and chroma values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ColorRange {
-    /// 16 à 235 (luminance) : la norme vidéo, celle de Media Foundation.
+    /// 16 to 235 (luma): the video standard, that of Media Foundation.
     #[default]
     Limited,
-    /// 0 à 255 : ce que rend ScreenCaptureKit (`420f`).
+    /// 0 to 255: what ScreenCaptureKit returns (`420f`).
     Full,
 }
 
-/// Image NV12 en mémoire, avec son instant de capture.
+/// NV12 image in memory, with its capture instant.
 #[derive(Clone, PartialEq, Eq)]
 pub struct VideoFrame {
     size: FrameSize,
@@ -113,9 +113,9 @@ pub struct VideoFrame {
 }
 
 impl VideoFrame {
-    /// Image NV12 sans marge : `data` fait exactement
-    /// [`FrameSize::nv12_len`] octets. `timestamp` est l'instant de capture,
-    /// compté depuis le début du partage (horloge monotone de la source).
+    /// NV12 image without padding: `data` is exactly
+    /// [`FrameSize::nv12_len`] bytes. `timestamp` is the capture instant,
+    /// counted from the start of the share (the source's monotonic clock).
     pub fn new(
         size: FrameSize,
         range: ColorRange,
@@ -133,9 +133,9 @@ impl VideoFrame {
         })
     }
 
-    /// Copie une image NV12 dont les lignes ont un pas (`luma_stride`,
-    /// `chroma_stride`, en octets) au moins égal à la largeur, comme les
-    /// tampons des systèmes.
+    /// Copies an NV12 image whose rows have a stride (`luma_stride`,
+    /// `chroma_stride`, in bytes) at least equal to the width, like the
+    /// system buffers.
     pub fn from_planes(
         size: FrameSize,
         range: ColorRange,
@@ -164,17 +164,17 @@ impl VideoFrame {
         Self::new(size, range, timestamp, data)
     }
 
-    /// Taille de l'image.
+    /// Size of the image.
     pub fn size(&self) -> FrameSize {
         self.size
     }
 
-    /// Plage des valeurs.
+    /// Range of the values.
     pub fn range(&self) -> ColorRange {
         self.range
     }
 
-    /// Instant de capture, depuis le début du partage.
+    /// Capture instant, from the start of the share.
     pub fn timestamp(&self) -> Duration {
         self.timestamp
     }
@@ -184,18 +184,18 @@ impl VideoFrame {
         &self.data[..self.size.pixels()]
     }
 
-    /// Plan de chrominance entrelacée (U, V), `largeur × hauteur / 2`
-    /// octets.
+    /// Interleaved chroma plane (U, V), `width × height / 2`
+    /// bytes.
     pub fn chroma(&self) -> &[u8] {
         &self.data[self.size.pixels()..]
     }
 
-    /// Les deux plans à la suite.
+    /// The two planes one after the other.
     pub fn data(&self) -> &[u8] {
         &self.data
     }
 
-    /// La même image, à un autre instant.
+    /// The same image, at another instant.
     pub(crate) fn with_timestamp(self, timestamp: Duration) -> Self {
         Self { timestamp, ..self }
     }
@@ -212,20 +212,20 @@ impl std::fmt::Debug for VideoFrame {
     }
 }
 
-/// Nature d'une image H.264 : image clé (IDR, précédée de SPS et PPS) ou
-/// image ordinaire, qui dépend des précédentes.
+/// Kind of an H.264 image: key frame (IDR, preceded by SPS and PPS) or
+/// ordinary image, which depends on the previous ones.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FrameKind {
-    /// Image clé : décodable seule.
+    /// Key frame: decodable alone.
     Key,
     /// Image ordinaire.
     Delta,
 }
 
-/// Image H.264 encodée, telle qu'elle part sur le réseau : NAL au format
-/// Annex B (codes de début `00 00 00 01` ou `00 00 01`), sans image B. Une
-/// image clé (IDR) est précédée de ses jeux de paramètres (SPS, PPS), pour
-/// qu'un spectateur qui arrive puisse décoder à partir d'elle.
+/// Encoded H.264 image, as it goes on the network: NALs in
+/// Annex B format (start codes `00 00 00 01` or `00 00 01`), without B-frames. A
+/// key frame (IDR) is preceded by its parameter sets (SPS, PPS), so
+/// that a viewer who arrives can decode from it.
 #[derive(Clone, PartialEq, Eq)]
 pub struct EncodedFrame {
     data: Vec<u8>,
@@ -234,7 +234,7 @@ pub struct EncodedFrame {
 }
 
 impl EncodedFrame {
-    /// Image encodée de nature `kind`. Une image vide est refusée.
+    /// Encoded image of kind `kind`. An empty image is refused.
     pub fn new(data: Vec<u8>, kind: FrameKind, timestamp: Duration) -> Result<Self, MediaError> {
         if data.is_empty() {
             return Err(MediaError::InvalidFrame("image encodée vide"));
@@ -251,12 +251,12 @@ impl EncodedFrame {
         &self.data
     }
 
-    /// Image clé (IDR, avec SPS et PPS).
+    /// Key frame (IDR, with SPS and PPS).
     pub fn is_keyframe(&self) -> bool {
         self.kind == FrameKind::Key
     }
 
-    /// Instant de capture de l'image source.
+    /// Capture instant of the source image.
     pub fn timestamp(&self) -> Duration {
         self.timestamp
     }
@@ -309,7 +309,7 @@ mod tests {
             size(1080, 1920).fit_within(FrameSize::FULL_HD),
             size(606, 1080)
         );
-        // Une fenêtre plus petite garde sa taille (F121).
+        // A smaller window keeps its size (F121).
         assert_eq!(
             size(1280, 720).fit_within(FrameSize::FULL_HD),
             size(1280, 720)

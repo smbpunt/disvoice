@@ -1,22 +1,22 @@
-//! Thread de traitement : relie les tampons circulaires des périphériques
-//! aux chaînes d'émission et de réception, applique les réglages reçus par
-//! messages et publie niveau du micro et état de parole. Il n'est pas temps
-//! réel : il peut allouer (trames Opus) et tourne par petites étapes. Il
-//! n'ouvre aucun périphérique (appel lent) : il reçoit des flux déjà ouverts.
+//! Processing thread: links the devices' ring buffers
+//! to the transmit and receive chains, applies the settings received by
+//! messages and publishes microphone level and speech state. It is not real
+//! time: it may allocate (Opus frames) and runs in small steps. It
+//! opens no device (slow call): it receives already-open streams.
 //!
-//! Les sons d'interface (F58) et la relecture du test du micro (F127) sont
-//! ajoutés ici au mixage, avant qu'il serve de référence à l'annulation
-//! d'écho, et non dans le rappel du haut-parleur : celui-ci ne fait que lire
-//! le tampon circulaire.
+//! The interface sounds (F58) and the microphone test playback (F127) are
+//! added here to the mix, before it serves as the reference for echo
+//! cancellation, and not in the speaker callback: the latter only reads
+//! the ring buffer.
 //!
-//! La touche de push-to-talk (F102) est lue à chaque bloc dans un atomique
-//! ([`KeyState`]), écrit par l'écoute du système, sans verrou.
+//! The push-to-talk key (F102) is read at each block in an atomic
+//! ([`KeyState`]), written by the system listener, lock-free.
 //!
-//! Le son du partage regardé (F123) est ajouté après la voix, en stéréo. Il
-//! ne passe jamais par l'annulation d'écho ni par la réduction de bruit :
-//! la trame jouée, ramenée en mono, sert seulement de référence à
-//! l'annulation d'écho, pour que le micro d'un spectateur sur haut-parleurs
-//! ne renvoie pas ce son dans le vocal.
+//! The watched share's sound (F123) is added after the voice, in stereo. It
+//! never goes through echo cancellation or noise reduction:
+//! the played frame, downmixed to mono, serves only as a reference for
+//! echo cancellation, so that a viewer's microphone on speakers
+//! does not send this sound back into voice.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -40,74 +40,74 @@ use super::{AudioError, BLOCK_SAMPLES, FRAME_SAMPLES, IncomingFrame, NoiseStatus
 use crate::input::KeyState;
 use paths::{InputPath, OutputPath};
 
-/// Pause entre deux étapes.
+/// Pause between two steps.
 const POLL: Duration = Duration::from_millis(2);
 
-/// Attente maximale de la fin d'un son avant l'arrêt : un haut-parleur qui
-/// ne lit plus son tampon ne retient pas le thread.
+/// Maximum wait for a sound to end before stopping: a speaker that
+/// no longer reads its buffer does not hold the thread.
 const FINISH_LIMIT: Duration = Duration::from_secs(1);
 
-/// Ordre du moteur au thread de traitement.
+/// Engine order to the processing thread.
 pub(crate) enum Command {
     Gain(MicGain),
     Threshold(VoiceThreshold),
     NoiseReduction(NoiseReduction),
     EchoCancellation(Toggle),
     Mute(MuteState),
-    /// Activation vocale ou push-to-talk (F99).
+    /// Voice activation or push-to-talk (F99).
     Activation(Activation),
-    /// Coupure du micro par un admin (F102).
+    /// Microphone cut by an admin (F102).
     AdminMute(AdminMute),
-    /// Test du micro (F127).
+    /// Microphone test (F127).
     MicTest(MicTestAction),
     UserVolume(UserId, UserVolume),
-    /// Volume du partage regardé (F123).
+    /// Volume of the watched share (F123).
     ShareVolume(UserVolume),
-    /// Tous les volumes, remplacés d'un coup.
+    /// All the volumes, replaced at once.
     Volumes(BTreeMap<UserId, UserVolume>),
     Bitrate(Bitrate),
-    /// Nouveau micro, déjà ouvert : l'ancien est fermé.
+    /// New microphone, already open: the old one is closed.
     Input(CaptureLink),
-    /// Nouveau haut-parleur, déjà ouvert : l'ancien est fermé.
+    /// New speaker, already open: the old one is closed.
     Output(PlaybackLink),
-    /// Son d'interface à jouer localement (F58).
+    /// Interface sound to play locally (F58).
     Cue(CueKind),
-    /// Case « Sons d'interface » (F60).
+    /// "Interface sounds" checkbox (F60).
     CuesEnabled(Toggle),
-    /// Volume des sons d'interface (F60).
+    /// Volume of the interface sounds (F60).
     CueVolume(CueVolume),
-    /// Arrêt dès que le son en cours est joué : plus rien n'est capté ni
-    /// envoyé, plus aucune voix n'est jouée.
+    /// Stop as soon as the current sound has played: nothing is captured or
+    /// sent any more, no voice is played any more.
     Finish,
-    /// Arrêt immédiat.
+    /// Immediate stop.
     Stop,
 }
 
-/// Suite d'une étape.
+/// Outcome of a step.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Flow {
     Continue,
     Stop,
 }
 
-/// Canaux vers le moteur et le transport.
+/// Channels to the engine and the transport.
 pub(crate) struct WorkerLinks {
     pub(crate) commands: mpsc::UnboundedReceiver<Command>,
     pub(crate) incoming: mpsc::Receiver<IncomingFrame>,
-    /// Son du partage regardé, le partageur dans `user_id`.
+    /// Watched share's sound, the sharer in `user_id`.
     pub(crate) share: mpsc::Receiver<IncomingFrame>,
     pub(crate) outgoing: mpsc::Sender<OutgoingFrame>,
     pub(crate) level: watch::Sender<Level>,
     pub(crate) speaking: watch::Sender<SpeakingState>,
-    /// Étape du test du micro (F127).
+    /// Microphone test step (F127).
     pub(crate) mic_test: watch::Sender<MicTestPhase>,
-    /// État de la réduction de bruit (F126).
+    /// State of the noise reduction (F126).
     pub(crate) noise: watch::Sender<NoiseStatus>,
-    /// Touche de push-to-talk, écrite par l'écoute du système.
+    /// Push-to-talk key, written by the system listener.
     pub(crate) key: KeyState,
 }
 
-/// État du thread de traitement.
+/// State of the processing thread.
 pub(crate) struct Worker {
     capture: CapturePipeline,
     playback: PlaybackPipeline,
@@ -115,13 +115,13 @@ pub(crate) struct Worker {
     output: OutputPath,
     clock: Box<dyn Clock>,
     links: WorkerLinks,
-    /// Arrêt demandé après le son en cours, au plus tard à cet instant.
+    /// Stop requested after the current sound, at the latest at this instant.
     finish_by: Option<Duration>,
 }
 
 impl Worker {
-    /// Prépare les chaînes sur des périphériques déjà ouverts ; les formes
-    /// d'onde des sons d'interface sont calculées ici, une fois.
+    /// Prepares the chains on already-open devices; the waveforms
+    /// of the interface sounds are computed here, once.
     pub(crate) fn new(
         settings: &AudioSettings,
         bitrate: Bitrate,
@@ -144,15 +144,15 @@ impl Worker {
         })
     }
 
-    /// Boucle jusqu'à l'arrêt du moteur.
+    /// Loops until the engine stops.
     pub(crate) fn run(mut self) {
         while self.step() == Flow::Continue {
             std::thread::sleep(POLL);
         }
     }
 
-    /// Une étape : commandes, trames reçues, lecture, puis capture (la
-    /// référence de l'écho précède le micro qui l'entend).
+    /// One step: commands, received frames, playback, then capture (the
+    /// echo reference precedes the microphone that hears it).
     pub(crate) fn step(&mut self) -> Flow {
         if self.handle_commands() == Flow::Stop {
             return Flow::Stop;
@@ -163,12 +163,12 @@ impl Worker {
         }
         while let Ok(frame) = self.links.incoming.try_recv() {
             if let Err(error) = self.playback.push(frame, now) {
-                tracing::warn!("réception de la voix : {error}");
+                tracing::warn!("voice reception: {error}");
             }
         }
         while let Ok(frame) = self.links.share.try_recv() {
             if let Err(error) = self.playback.push_share(frame, now) {
-                tracing::warn!("réception du son du partage : {error}");
+                tracing::warn!("share sound reception: {error}");
             }
         }
         self.play(now);
@@ -221,7 +221,7 @@ impl Worker {
             Command::Volumes(volumes) => self.playback.set_volumes(volumes),
             Command::Bitrate(bitrate) => {
                 if let Err(error) = self.capture.set_bitrate(bitrate) {
-                    tracing::warn!("débit de l'encodeur : {error}");
+                    tracing::warn!("encoder bitrate: {error}");
                 }
             }
             Command::Input(link) => self.input = InputPath::new(link),
@@ -243,9 +243,9 @@ impl Worker {
         }
     }
 
-    /// Étape d'arrêt : le son en cours est écrit jusqu'au bout, puis le
-    /// thread attend que le haut-parleur l'ait lu. Ni capture ni voix
-    /// reçues : rien ne part après le départ du canal.
+    /// Stop step: the current sound is written to the end, then the
+    /// thread waits for the speaker to have read it. Neither capture nor voice
+    /// received: nothing goes out after leaving the channel.
     fn finish_step(&mut self, now: Duration, deadline: Duration) -> Flow {
         while self.links.incoming.try_recv().is_ok() {}
         while self.links.share.try_recv().is_ok() {}
@@ -260,9 +260,9 @@ impl Worker {
         }
     }
 
-    /// Garde le haut-parleur alimenté ; chaque trame jouée, relecture du
-    /// test du micro et son du partage compris, sert aussi de référence à
-    /// l'annulation d'écho (ramenée en mono).
+    /// Keeps the speaker fed; each played frame, microphone test
+    /// playback and share sound included, also serves as the reference for
+    /// echo cancellation (downmixed to mono).
     fn play(&mut self, now: Duration) {
         while self.output.needs_more() {
             let mut mix = *self.playback.voices(now);
@@ -295,7 +295,7 @@ impl Worker {
         if let Some(frame) = output.frame
             && let Err(mpsc::error::TrySendError::Full(_)) = self.links.outgoing.try_send(frame)
         {
-            tracing::debug!("file d'envoi pleine : trame perdue");
+            tracing::debug!("send queue full: frame lost");
         }
     }
 }

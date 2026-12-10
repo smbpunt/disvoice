@@ -1,6 +1,6 @@
-//! Requêtes de gestion des catégories et canaux (F13, F26, F53, F73),
-//! réservées aux admins. Le serveur diffuse ensuite `layout_changed` à
-//! chacun, avec les canaux qu'il voit.
+//! Category and channel management requests (F13, F26, F53, F73),
+//! reserved for admins. The server then broadcasts `layout_changed` to
+//! everyone, with the channels they see.
 
 use disvoice_protocol::{
     Bitrate, CategoryId, CategoryName, ChannelAudience, ChannelId, ChannelName, ChannelType,
@@ -10,12 +10,12 @@ use disvoice_protocol::{
 use crate::connection::{Connection, ConnectionError};
 
 impl Connection {
-    /// Crée une catégorie en dernière position.
+    /// Creates a category in last position.
     pub async fn create_category(&mut self, name: CategoryName) -> Result<(), ConnectionError> {
         self.request(ClientMessage::CreateCategory { name }).await
     }
 
-    /// Renomme une catégorie.
+    /// Renames a category.
     pub async fn rename_category(
         &mut self,
         category_id: CategoryId,
@@ -25,7 +25,7 @@ impl Connection {
             .await
     }
 
-    /// Déplace une catégorie ; les autres se décalent.
+    /// Moves a category; the others shift.
     pub async fn move_category(
         &mut self,
         category_id: CategoryId,
@@ -38,7 +38,7 @@ impl Connection {
         .await
     }
 
-    /// Supprime une catégorie ; ses canaux passent hors catégorie.
+    /// Deletes a category; its channels become uncategorised.
     pub async fn delete_category(
         &mut self,
         category_id: CategoryId,
@@ -47,7 +47,7 @@ impl Connection {
             .await
     }
 
-    /// Crée un canal vocal ou texte (F11) en dernière position de sa catégorie.
+    /// Creates a voice or text channel (F11) in last position of its category.
     pub async fn create_channel(
         &mut self,
         category_id: Option<CategoryId>,
@@ -72,7 +72,7 @@ impl Connection {
             .await
     }
 
-    /// Déplace un canal, éventuellement vers une autre catégorie.
+    /// Moves a channel, possibly to another category.
     pub async fn move_channel(
         &mut self,
         channel_id: ChannelId,
@@ -87,13 +87,13 @@ impl Connection {
         .await
     }
 
-    /// Supprime un canal et son historique.
+    /// Deletes a channel and its history.
     pub async fn delete_channel(&mut self, channel_id: ChannelId) -> Result<(), ConnectionError> {
         self.request(ClientMessage::DeleteChannel { channel_id })
             .await
     }
 
-    /// Règle le débit d'un canal vocal (F26).
+    /// Sets the bitrate of a voice channel (F26).
     pub async fn set_channel_bitrate(
         &mut self,
         channel_id: ChannelId,
@@ -106,7 +106,7 @@ impl Connection {
         .await
     }
 
-    /// Règle l'historique d'un canal : complet ou depuis l'arrivée (F53).
+    /// Sets the history of a channel: full or since arrival (F53).
     pub async fn set_channel_history(
         &mut self,
         channel_id: ChannelId,
@@ -119,7 +119,7 @@ impl Connection {
         .await
     }
 
-    /// Règle le droit de partager son écran d'un canal vocal (F119).
+    /// Sets the right to share one's screen of a voice channel (F119).
     pub async fn set_channel_share(
         &mut self,
         channel_id: ChannelId,
@@ -129,7 +129,7 @@ impl Connection {
             .await
     }
 
-    /// Réserve un canal aux admins ou le rend à tous (F73).
+    /// Makes a channel admin-only or gives it back to everyone (F73).
     pub async fn set_channel_audience(
         &mut self,
         channel_id: ChannelId,

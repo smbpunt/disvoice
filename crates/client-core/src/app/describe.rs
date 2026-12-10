@@ -1,5 +1,5 @@
-//! État des connexions en français, pour l'export de débogage, qui n'est
-//! pas traduit (F189). L'interface prend ces textes dans sa langue par
+//! State of the connections in French, for the debug export, which is not
+//! translated (F189). The interface takes these texts in its language through
 //! [`ConnectionText`] (F188).
 
 use super::time::TimeZoneChoice;
@@ -10,13 +10,13 @@ use crate::servers::{RetryCause, StopReason};
 #[cfg(test)]
 use disvoice_protocol::{BanExpiry, ErrorCode};
 
-/// État d'une connexion, en quelques mots, en français.
+/// State of a connection, in a few words, in French.
 pub(crate) fn status(status: &ConnectionStatus, zone: TimeZoneChoice) -> String {
     ConnectionText::Status(status.clone(), zone).text(Lang::Fr)
 }
 
-/// Pourquoi la connexion est arrêtée, en français, tel que les tests du
-/// module le vérifient.
+/// Why the connection is stopped, in French, as the module's tests
+/// check it.
 #[cfg(test)]
 fn stop_reason(reason: &StopReason, zone: TimeZoneChoice) -> String {
     ConnectionText::Stopped(reason.clone(), zone).text(Lang::Fr)
@@ -44,7 +44,7 @@ mod tests {
             stop_reason(&taken, UTC),
             "Ce pseudo est lié à une autre identité sur ce serveur"
         );
-        // Serveur de la liste : la marche à suivre est donnée.
+        // Server of the list: the way forward is given.
         let stopped = super::status(&ConnectionStatus::Stopped(taken), UTC);
         assert!(stopped.contains("importé une identité"), "{stopped}");
         assert!(stopped.contains("retirez ce serveur"), "{stopped}");

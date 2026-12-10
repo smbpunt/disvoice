@@ -1,26 +1,26 @@
-//! Session `screen` du client (F117, F120, F122) : second `Rtc` str0m, sur
-//! sa propre socket UDP (le serveur route le premier STUN d'une adresse par
-//! son `ufrag`, une socket par session), dans sa propre tâche. Elle porte le
-//! partage émis (vidéo H.264 108 et son RTX 109, son Opus stéréo) et celui
-//! qu'on regarde (une piste vidéo et une piste audio de réception, fixes :
-//! le serveur en change la source sans renégocier).
+//! Client `screen` session (F117, F120, F122): a second str0m `Rtc`, on
+//! its own UDP socket (the server routes the first STUN of an address by
+//! its `ufrag`, one socket per session), in its own task. It carries the
+//! outgoing share (H.264 video 108 and its RTX 109, stereo Opus sound) and the one
+//! being watched (a receiving video track and a receiving audio track, fixed:
+//! the server changes their source without renegotiating).
 //!
-//! Toutes les offres viennent du client (`docs/PROTOCOL.md`, « Session
-//! `screen` ») : une piste ajoutée pendant qu'une offre attend sa réponse
-//! part dans l'offre suivante, rendue avec cette réponse. Une offre refusée
-//! par le serveur est annulée : la suivante repart (règles dans
+//! All offers come from the client (`docs/PROTOCOL.md`, "`screen`
+//! session"): a track added while an offer awaits its answer
+//! goes in the next offer, sent with that answer. An offer refused
+//! by the server is cancelled: the next one goes out (rules in
 //! [`tracks::Negotiation`]).
 //!
-//! Lâchée sans [`ScreenSession::close`], la session s'arrête quand même :
-//! la tâche est interrompue, ce qui ferme la socket et lâche le `Rtc` (sans
-//! fin DTLS) ; les fils d'encodage et de décodage voient la session fermée
-//! et s'arrêtent.
+//! Dropped without [`ScreenSession::close`], the session stops anyway:
+//! the task is interrupted, which closes the socket and drops the `Rtc` (with no
+//! DTLS end); the encoding and decoding threads see the session closed
+//! and stop.
 //!
-//! Les décisions (image clé demandée, image à décoder) viennent de
-//! [`crate::media::share`] ; la tâche ne fait que les appliquer. Le fil
-//! d'encodage et le fil de décodage ne l'attendent jamais : ils lui passent
-//! des commandes sans attente, et elle leur répond par des atomiques et une
-//! file bornée.
+//! The decisions (key frame requested, frame to decode) come from
+//! [`crate::media::share`]; the task only applies them. The
+//! encoding thread and the decoding thread never wait for it: they pass it
+//! commands without waiting, and it answers them through atomics and a
+//! bounded queue.
 
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -40,92 +40,92 @@ mod transport;
 pub(crate) use tracks::ScreenTracks;
 use transport::Transport;
 
-/// Commandes en attente : une seconde d'images et de son.
+/// Pending commands: one second of frames and sound.
 const COMMAND_CAPACITY: usize = 128;
 
-/// Ce que la session dit au fil d'encodage, sans verrou.
+/// What the session tells the encoding thread, lock-free.
 #[derive(Debug, Default)]
 pub(crate) struct SenderSignals {
-    /// Session établie et piste vidéo émise négociée : avant, une image
-    /// serait perdue.
+    /// Session established and outgoing video track negotiated: before that, a frame
+    /// would be lost.
     pub(crate) ready: AtomicBool,
-    /// Le serveur demande une image clé ; remis à zéro par le lecteur.
+    /// The server asks for a key frame; reset by the reader.
     pub(crate) keyframe: AtomicBool,
-    /// Bande passante montante estimée, en kbit/s ; 0 : pas d'estimation.
+    /// Estimated upstream bandwidth, in kbit/s; 0: no estimate.
     pub(crate) estimate_kbps: AtomicU32,
 }
 
-/// Image reçue, à décoder.
+/// Received frame, to decode.
 #[derive(Debug)]
 pub(crate) struct ReceivedVideo {
     pub(crate) data: Arc<[u8]>,
-    /// Horodatage RTP, ramené en durée.
+    /// RTP timestamp, converted to a duration.
     pub(crate) timestamp: Duration,
 }
 
-/// Où va ce que l'on reçoit du partage regardé.
+/// Where what is received from the watched share goes.
 #[derive(Debug)]
 pub(crate) struct ViewerRoutes {
-    /// File du fil de décodage ; pleine, l'image est perdue.
+    /// Queue of the decoding thread; when full, the frame is lost.
     pub(crate) video: std::sync::mpsc::SyncSender<ReceivedVideo>,
-    /// Son du partage, vers le moteur audio.
+    /// Share sound, towards the audio engine.
     pub(crate) audio: mpsc::Sender<IncomingFrame>,
 }
 
-/// Réponse de la tâche à une commande : l'offre à envoyer, s'il y en a une.
+/// Task's response to a command: the offer to send, if there is one.
 type Reply = oneshot::Sender<Result<Option<String>, VoiceError>>;
 
-/// Commande passée à la tâche.
+/// Command passed to the task.
 enum Command {
-    /// Réponse du serveur à l'offre en cours ; rend l'offre suivante s'il
-    /// reste des pistes à ajouter.
+    /// Server answer to the current offer; returns the next offer if
+    /// tracks remain to add.
     Answer(String, Reply),
-    /// Pistes voulues ; rend une offre s'il faut renégocier maintenant.
+    /// Wanted tracks; returns an offer if renegotiation is needed now.
     Want(ScreenTracks, Reply),
-    /// Le serveur a refusé l'offre en attente ; rend l'offre suivante s'il
-    /// reste des pistes demandées depuis.
+    /// The server refused the pending offer; returns the next offer if
+    /// tracks were requested since.
     Refused(Reply),
-    /// Image encodée à envoyer.
+    /// Encoded frame to send.
     Video(EncodedFrame),
-    /// Trame Opus stéréo du son du partage.
+    /// Stereo Opus frame of the share sound.
     Audio(OutgoingFrame),
-    /// Partage émis : signaux du fil d'encodage, ou fin du partage.
+    /// Outgoing share: signals from the encoding thread, or end of the share.
     Sender(Option<Arc<SenderSignals>>),
-    /// Routes du spectateur (fil de décodage, moteur audio).
+    /// Viewer routes (decoding thread, audio engine).
     Viewer(Option<ViewerRoutes>),
-    /// Partageur regardé, ou plus rien.
+    /// Watched sharer, or nothing any more.
     Watch(Option<disvoice_protocol::UserId>),
-    /// Le fil de décodage n'a pas pu décoder une image.
+    /// The decoding thread could not decode a frame.
     DecodeFailed,
-    /// Fermeture, avec la fin DTLS.
+    /// Closing, with the DTLS end.
     Close,
 }
 
-/// Envoi de média vers la session, utilisable depuis un fil quelconque et
-/// sans attendre : une commande qui ne trouve pas de place est perdue,
-/// comme un paquet en retard.
+/// Sending media to the session, usable from any thread and
+/// without waiting: a command that finds no room is lost,
+/// like a late packet.
 #[derive(Debug, Clone)]
 pub(crate) struct ScreenOutlet {
     commands: mpsc::Sender<Command>,
 }
 
 impl ScreenOutlet {
-    /// Image encodée ; `false` si elle est perdue.
+    /// Encoded frame; `false` if it is lost.
     pub(crate) fn video(&self, frame: EncodedFrame) -> bool {
         self.commands.try_send(Command::Video(frame)).is_ok()
     }
 
-    /// Trame du son du partage ; `false` si elle est perdue.
+    /// Frame of the share sound; `false` if it is lost.
     pub(crate) fn audio(&self, frame: OutgoingFrame) -> bool {
         self.commands.try_send(Command::Audio(frame)).is_ok()
     }
 
-    /// Une image n'a pas pu être décodée.
+    /// A frame could not be decoded.
     pub(crate) fn decode_failed(&self) {
         let _ = self.commands.try_send(Command::DecodeFailed);
     }
 
-    /// La session est-elle fermée ?
+    /// Is the session closed?
     pub(crate) fn is_closed(&self) -> bool {
         self.commands.is_closed()
     }
@@ -145,17 +145,17 @@ impl std::fmt::Debug for Command {
     }
 }
 
-/// Session `screen` ouverte vers le relais d'écran du serveur.
+/// `screen` session open to the server's screen relay.
 pub(crate) struct ScreenSession {
     commands: mpsc::Sender<Command>,
     connected: watch::Receiver<bool>,
-    /// Tâche de la session ; `None` une fois fermée.
+    /// Session task; `None` once closed.
     task: Option<JoinHandle<()>>,
 }
 
 impl ScreenSession {
-    /// Prépare la session sur `local_ip` (adresse locale vers le serveur),
-    /// sans piste : la première offre vient avec la première piste voulue
+    /// Prepares the session on `local_ip` (local address towards the server),
+    /// with no track: the first offer comes with the first wanted track
     /// ([`Self::want`]).
     pub(crate) async fn start(local_ip: IpAddr) -> Result<Self, VoiceError> {
         let socket = UdpSocket::bind((local_ip, 0)).await?;
@@ -170,25 +170,25 @@ impl ScreenSession {
         })
     }
 
-    /// Réponse du serveur ; rend l'offre suivante s'il reste des pistes à
-    /// ajouter.
+    /// Server answer; returns the next offer if tracks remain to
+    /// add.
     pub(crate) async fn accept_answer(&self, sdp: String) -> Result<Option<String>, VoiceError> {
         self.ask(|reply| Command::Answer(sdp, reply)).await
     }
 
-    /// Ajoute ces pistes si elles manquent ; rend l'offre à envoyer, ou
-    /// `None` si rien ne manque ou si une offre attend déjà sa réponse.
+    /// Adds these tracks if they are missing; returns the offer to send, or
+    /// `None` if nothing is missing or if an offer already awaits its answer.
     pub(crate) async fn want(&self, tracks: ScreenTracks) -> Result<Option<String>, VoiceError> {
         self.ask(|reply| Command::Want(tracks, reply)).await
     }
 
-    /// Le serveur a refusé l'offre en attente : elle est annulée. Rend
-    /// l'offre suivante s'il reste des pistes demandées depuis.
+    /// The server refused the pending offer: it is cancelled. Returns
+    /// the next offer if tracks were requested since.
     pub(crate) async fn refused(&self) -> Result<Option<String>, VoiceError> {
         self.ask(Command::Refused).await
     }
 
-    /// Branche (ou débranche) le fil d'encodage.
+    /// Plugs (or unplugs) the encoding thread.
     pub(crate) async fn set_sender(
         &self,
         signals: Option<Arc<SenderSignals>>,
@@ -196,12 +196,12 @@ impl ScreenSession {
         self.command(Command::Sender(signals)).await
     }
 
-    /// Branche (ou débranche) le fil de décodage et le moteur audio.
+    /// Plugs (or unplugs) the decoding thread and the audio engine.
     pub(crate) async fn set_viewer(&self, routes: Option<ViewerRoutes>) -> Result<(), VoiceError> {
         self.command(Command::Viewer(routes)).await
     }
 
-    /// Partage regardé : rien n'est décodé avant sa prochaine image clé.
+    /// Watched share: nothing is decoded before its next key frame.
     pub(crate) async fn watch(
         &self,
         sharer: Option<disvoice_protocol::UserId>,
@@ -209,37 +209,37 @@ impl ScreenSession {
         self.command(Command::Watch(sharer)).await
     }
 
-    /// Envoi de média sans attente.
+    /// Sending media without waiting.
     pub(crate) fn outlet(&self) -> ScreenOutlet {
         ScreenOutlet {
             commands: self.commands.clone(),
         }
     }
 
-    /// Suivi de l'état de la session : `true` une fois établie.
+    /// Follows the session state: `true` once established.
     pub(crate) fn connection_state(&self) -> watch::Receiver<bool> {
         self.connected.clone()
     }
 
-    /// Arrête la tâche de la session sans la lâcher : les commandes
-    /// suivantes échouent (tests d'une session perdue).
+    /// Stops the session task without dropping it: the following
+    /// commands fail (tests of a lost session).
     #[cfg(test)]
     pub(crate) async fn shut_down(&self) {
         let _ = self.commands.send(Command::Close).await;
         self.commands.closed().await;
     }
 
-    /// Ferme la session (fin DTLS envoyée au serveur).
+    /// Closes the session (DTLS end sent to the server).
     pub(crate) async fn close(mut self) {
         let _ = self.commands.send(Command::Close).await;
         if let Some(task) = self.task.take()
             && let Err(error) = task.await
         {
-            tracing::warn!("arrêt de la session « écran » : {error}");
+            tracing::warn!("\"screen\" session stopped: {error}");
         }
     }
 
-    /// Commande qui attend une offre en retour.
+    /// Command that waits for an offer in return.
     async fn ask(
         &self,
         command: impl FnOnce(Reply) -> Command,

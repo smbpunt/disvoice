@@ -1,17 +1,17 @@
-//! Raccourcis globaux du micro et du casque (F143 à F145) : modificateurs,
-//! raccourci validé à la construction, valeurs par défaut de chaque
-//! système, libellés, et refus d'un raccourci déjà pris par une autre ligne.
-//! Règles pures, sans écoute ni fichier.
+//! Global microphone and headset shortcuts (F143 to F145): modifiers,
+//! shortcut validated at construction, default values for each
+//! system, labels, and refusal of a shortcut already taken by another line.
+//! Pure rules, no listening or file.
 
 use serde::{Deserialize, Serialize};
 
 use super::{InputBinding, KeyName};
 use crate::i18n::{InputLabel, InputText, Lang};
 
-/// Nombre maximal de modificateurs d'un raccourci (F143).
+/// Maximum number of modifiers of a shortcut (F143).
 const MAX_MODIFIERS: usize = 3;
 
-/// Modificateur du clavier.
+/// Keyboard modifier.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ModifierKey {
@@ -26,11 +26,11 @@ pub enum ModifierKey {
 }
 
 impl ModifierKey {
-    /// Tous les modificateurs.
+    /// All the modifiers.
     pub const ALL: [Self; 4] = [Self::Control, Self::Alt, Self::Shift, Self::Command];
 
-    /// Nom de touche retenu quand le modificateur sert seul de touche de
-    /// push-to-talk.
+    /// Key name used when the modifier serves alone as push-to-talk
+    /// key.
     pub(crate) fn key_name(self) -> &'static str {
         match self {
             Self::Control => "ctrl",
@@ -40,7 +40,7 @@ impl ModifierKey {
         }
     }
 
-    /// Modificateur que désigne ce nom de touche, s'il en est un.
+    /// Modifier designated by this key name, if it is one.
     fn of_key_name(name: &KeyName) -> Option<Self> {
         Self::ALL
             .into_iter()
@@ -56,8 +56,8 @@ impl ModifierKey {
         }
     }
 
-    /// Libellé du modificateur dans un raccourci, selon le clavier : un
-    /// symbole sur Mac, un nom traduit sur PC.
+    /// Label of the modifier in a shortcut, depending on the keyboard: a
+    /// symbol on Mac, a translated name on PC.
     fn label(self, style: KeyboardStyle, lang: Lang) -> &'static str {
         match (style, self) {
             (KeyboardStyle::Mac, Self::Control) => "⌃",
@@ -69,8 +69,8 @@ impl ModifierKey {
     }
 }
 
-/// Ensemble des modificateurs tenus (Ctrl, Maj, Alt, Cmd), de zéro à
-/// quatre.
+/// Set of held modifiers (Ctrl, Shift, Alt, Cmd), from zero to
+/// four.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(from = "Vec<ModifierKey>", into = "Vec<ModifierKey>")]
 pub struct Modifiers(u8);
@@ -79,7 +79,7 @@ impl Modifiers {
     /// Aucun modificateur.
     pub const NONE: Self = Self(0);
 
-    /// Ensemble de ces modificateurs (les doublons comptent une fois).
+    /// Set of these modifiers (duplicates count once).
     pub fn from_keys(keys: impl IntoIterator<Item = ModifierKey>) -> Self {
         Self(keys.into_iter().fold(0, |bits, key| bits | key.bit()))
     }
@@ -89,12 +89,12 @@ impl Modifiers {
         self.0 == 0
     }
 
-    /// Ce modificateur est-il tenu ?
+    /// Is this modifier held?
     pub fn contains(self, key: ModifierKey) -> bool {
         self.0 & key.bit() != 0
     }
 
-    /// Modificateurs tenus, dans l'ordre de [`ModifierKey::ALL`].
+    /// Held modifiers, in the order of [`ModifierKey::ALL`].
     pub fn keys(self) -> impl Iterator<Item = ModifierKey> {
         ModifierKey::ALL
             .into_iter()
@@ -118,18 +118,18 @@ impl From<Modifiers> for Vec<ModifierKey> {
     }
 }
 
-/// Disposition des modificateurs : celle d'un Mac (⌘⇧M) ou d'un PC
-/// (Ctrl+Maj+M).
+/// Layout of the modifiers: a Mac's (⌘⇧M) or a PC's
+/// (Ctrl+Shift+M).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KeyboardStyle {
     /// macOS.
     Mac,
-    /// Windows (et tout autre système).
+    /// Windows (and any other system).
     Pc,
 }
 
 impl KeyboardStyle {
-    /// Disposition du système où tourne le client.
+    /// Layout of the system the client runs on.
     pub fn current() -> Self {
         if cfg!(target_os = "macos") {
             Self::Mac
@@ -139,21 +139,21 @@ impl KeyboardStyle {
     }
 }
 
-/// Raccourci refusé à la construction (F143).
+/// Shortcut refused at construction (F143).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum ShortcutError {
-    /// La touche est un modificateur : un modificateur seul n'est pas un
-    /// raccourci.
-    #[error("un modificateur seul n'est pas un raccourci")]
+    /// The key is a modifier: a lone modifier is not a
+    /// shortcut.
+    #[error("a lone modifier is not a shortcut")]
     ModifierAlone,
-    /// Plus de trois modificateurs.
-    #[error("trois modificateurs au plus")]
+    /// More than three modifiers.
+    #[error("three modifiers at most")]
     TooManyModifiers,
 }
 
-/// Raccourci du micro ou du casque (F143) : une touche ou un bouton de
-/// souris (jamais le clic gauche : [`super::MouseButton`] ne l'a pas),
-/// avec 0 à 3 modificateurs. La touche n'est jamais un modificateur.
+/// Microphone or headset shortcut (F143): a key or a mouse
+/// button (never the left click: [`super::MouseButton`] does not have it),
+/// with 0 to 3 modifiers. The key is never a modifier.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "ShortcutParts", into = "ShortcutParts")]
 pub struct Shortcut {
@@ -161,7 +161,7 @@ pub struct Shortcut {
     modifiers: Modifiers,
 }
 
-/// Forme enregistrée d'un raccourci, validée à la relecture.
+/// Saved form of a shortcut, validated on read.
 #[derive(Serialize, Deserialize)]
 struct ShortcutParts {
     key: InputBinding,
@@ -200,27 +200,27 @@ impl Shortcut {
         Ok(Self { key, modifiers })
     }
 
-    /// Touche ou bouton.
+    /// Key or button.
     pub fn key(&self) -> &InputBinding {
         &self.key
     }
 
-    /// Modificateurs à tenir.
+    /// Modifiers to hold.
     pub fn modifiers(&self) -> Modifiers {
         self.modifiers
     }
 
-    /// Libellé en français (export de débogage, F189) ; l'interface prend
+    /// Label in French (debug export, F189); the interface uses
     /// [`Self::text`].
     pub fn label(&self, style: KeyboardStyle) -> String {
         self.text(style, Lang::Fr)
     }
 
-    /// Libellé : « Ctrl+Maj+M » sur PC, « ⌘⇧M » sur Mac (F144), dans la
-    /// langue de l'interface.
+    /// Label: "Ctrl+Maj+M" on PC, "⌘⇧M" on Mac (F144), in the
+    /// interface language.
     pub fn text(&self, style: KeyboardStyle, lang: Lang) -> String {
-        // Ordre affiché : Ctrl, Alt, Cmd, Maj sur Mac (« ⌘⇧M ») ; Ctrl,
-        // Alt, Maj, Win sur PC (« Ctrl+Maj+M »).
+        // Displayed order: Ctrl, Alt, Cmd, Shift on Mac ("⌘⇧M"); Ctrl,
+        // Alt, Shift, Win on PC ("Ctrl+Maj+M").
         let order = match style {
             KeyboardStyle::Mac => [
                 ModifierKey::Control,
@@ -249,8 +249,8 @@ impl Shortcut {
         parts.join(separator)
     }
 
-    /// Raccourci par défaut d'une touche caractère avec Cmd+Maj (Mac) ou
-    /// Ctrl+Maj (PC).
+    /// Default shortcut of a character key with Cmd+Shift (Mac) or
+    /// Ctrl+Shift (PC).
     fn default_for(letter: &str, style: KeyboardStyle) -> Option<Self> {
         let main = match style {
             KeyboardStyle::Mac => ModifierKey::Command,
@@ -261,52 +261,52 @@ impl Shortcut {
     }
 }
 
-/// Ce que fait un raccourci : exactement ce que fait le bouton (F145).
+/// What a shortcut does: exactly what the button does (F145).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ShortcutAction {
-    /// Couper ou rétablir le micro.
+    /// Mute or unmute the microphone.
     ToggleMic,
-    /// Couper ou rétablir le son (casque).
+    /// Mute or unmute the sound (headset).
     ToggleDeafen,
 }
 
 impl ShortcutAction {
-    /// Les deux actions, dans l'ordre de l'onglet.
+    /// The two actions, in the order of the tab.
     pub const ALL: [Self; 2] = [Self::ToggleMic, Self::ToggleDeafen];
 }
 
-/// Ligne de l'onglet « Raccourcis » (F142).
+/// Row of the "Shortcuts" tab (F142).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ShortcutLine {
-    /// Touche de push-to-talk (F100 : une touche, sans combinaison).
+    /// Push-to-talk key (F100: a key, no combination).
     PushToTalk,
-    /// Raccourci du micro ou du casque (F143).
+    /// Microphone or headset shortcut (F143).
     Toggle(ShortcutAction),
 }
 
 impl ShortcutLine {
-    /// Les trois lignes, dans l'ordre de l'onglet.
+    /// The three rows, in the order of the tab.
     pub const ALL: [Self; 3] = [
         Self::PushToTalk,
         Self::Toggle(ShortcutAction::ToggleMic),
         Self::Toggle(ShortcutAction::ToggleDeafen),
     ];
 
-    /// Nom de la ligne dans la langue de l'interface.
+    /// Name of the row in the interface language.
     pub fn text(self, lang: Lang) -> &'static str {
         InputLabel::Line(self).text(lang)
     }
 }
 
-/// Raccourcis du micro et du casque choisis, gardés d'un lancement à
-/// l'autre (F144) ; `None` : raccourci effacé. Un fichier sans raccourci
-/// prend les valeurs par défaut du système.
+/// Microphone and headset shortcuts chosen, kept from one launch to
+/// the next (F144); `None`: shortcut cleared. A file without shortcuts
+/// takes the system's default values.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Shortcuts {
-    /// Couper ou rétablir le micro.
+    /// Mute or unmute the microphone.
     pub mic: Option<Shortcut>,
-    /// Couper ou rétablir le son.
+    /// Mute or unmute the sound.
     pub deafen: Option<Shortcut>,
 }
 
@@ -317,8 +317,8 @@ impl Default for Shortcuts {
 }
 
 impl Shortcuts {
-    /// Valeurs par défaut (F144) : « ⌘⇧M » et « ⌘⇧D » sur Mac,
-    /// « Ctrl+Maj+M » et « Ctrl+Maj+D » sur PC.
+    /// Default values (F144): "⌘⇧M" and "⌘⇧D" on Mac,
+    /// "Ctrl+Maj+M" and "Ctrl+Maj+D" on PC.
     pub fn defaults(style: KeyboardStyle) -> Self {
         Self {
             mic: Shortcut::default_for("m", style),
@@ -326,7 +326,7 @@ impl Shortcuts {
         }
     }
 
-    /// Raccourci d'une action.
+    /// Shortcut of an action.
     pub fn get(&self, action: ShortcutAction) -> Option<&Shortcut> {
         match action {
             ShortcutAction::ToggleMic => self.mic.as_ref(),
@@ -334,7 +334,7 @@ impl Shortcuts {
         }
     }
 
-    /// Choisit (ou efface) le raccourci d'une action.
+    /// Chooses (or clears) the shortcut of an action.
     pub fn set(&mut self, action: ShortcutAction, shortcut: Option<Shortcut>) {
         match action {
             ShortcutAction::ToggleMic => self.mic = shortcut,
@@ -343,12 +343,12 @@ impl Shortcuts {
     }
 }
 
-/// Ligne qui a déjà ce raccourci, autre que `line` (F145). L'écoute ouvre
-/// le push-to-talk quels que soient les modificateurs tenus : sa touche
-/// est donc prise pour tout raccourci sur la même touche, avec ou sans
-/// modificateurs, dans les deux sens. Un push-to-talk sur un modificateur
-/// (« Ctrl ») ne prend pas les raccourcis qui l'exigent : ceux-ci ouvrent
-/// alors aussi le push-to-talk le temps de l'appui (choix assumé).
+/// Line that already has this shortcut, other than `line` (F145). The listener opens
+/// push-to-talk whatever the modifiers held: its key
+/// is therefore taken for any shortcut on the same key, with or without
+/// modifiers, in both directions. A push-to-talk on a modifier
+/// ("Ctrl") does not take the shortcuts that require it: those then
+/// also open push-to-talk for the duration of the press (deliberate choice).
 #[cfg_attr(not(feature = "share"), allow(dead_code))]
 pub(crate) fn taken_by(
     line: ShortcutLine,
@@ -371,13 +371,13 @@ pub(crate) fn taken_by(
     })
 }
 
-/// Refus d'un raccourci déjà pris (F145), dans la langue de l'interface.
+/// Refusal of an already-taken shortcut (F145), in the interface language.
 #[cfg_attr(not(feature = "share"), allow(dead_code))]
 pub(crate) fn taken_text(line: ShortcutLine, lang: Lang) -> String {
     InputText::TakenBy(line).text(lang)
 }
 
-/// Le même refus, en français, tel que les tests du module le vérifient.
+/// The same refusal, in French, as the module's tests check it.
 #[cfg(test)]
 fn taken_message(line: ShortcutLine) -> String {
     taken_text(line, Lang::Fr)

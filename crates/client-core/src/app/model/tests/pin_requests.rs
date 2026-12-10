@@ -1,7 +1,7 @@
-//! Épinglés dans le désordre (F218, F219) : redemandes dues pendant
-//! qu'une page est en route, première page refusée, refus arrivé après
-//! la page suivante, liste vidée, saut refusé, ligne d'épinglage et
-//! fenêtre remplacée, liste fermée par la vue d'appel.
+//! Pinned messages out of order (F218, F219): requests due while
+//! a page is on its way, first page refused, refusal arriving after
+//! the next page, list emptied, jump refused, pin line and
+//! replaced window, list closed by the call view.
 
 use disvoice_protocol::{ErrorCode, HistoryState, Role, ServerMessage};
 
@@ -31,8 +31,8 @@ fn more(harness: &mut super::Harness) -> Vec<Command> {
     harness.intent(Intent::Pins(PinIntent::More))
 }
 
-/// Liste d'« annonces » ouverte sur [190, 100], d'autres plus anciens à
-/// charger.
+/// "annonces" list open on [190, 100], with older ones to
+/// load.
 fn listed_with_more() -> super::Harness {
     let mut harness = opened(Role::Member);
     toggle(&mut harness);
@@ -40,8 +40,8 @@ fn listed_with_more() -> super::Harness {
     harness
 }
 
-/// F218 : un épinglé inconnu annoncé pendant que « plus anciens » est en
-/// route : la redemande part à l'arrivée de cette page, pas avant.
+/// F218: an unknown pinned message announced while "older" is
+/// on its way: the request goes out on the arrival of that page, not before.
 #[test]
 fn a_reload_waits_for_the_page_in_flight() {
     let mut harness = listed_with_more();
@@ -56,8 +56,8 @@ fn a_reload_waits_for_the_page_in_flight() {
     assert_eq!(listed(&harness), [190, 120, 100, 60]);
 }
 
-/// Vingt annonces avant la première page : une seule redemande, à son
-/// arrivée.
+/// Twenty announcements before the first page: a single request, on its
+/// arrival.
 #[test]
 fn a_burst_before_the_first_page_asks_once() {
     let mut harness = opened(Role::Member);
@@ -71,8 +71,8 @@ fn a_burst_before_the_first_page_asks_once() {
     assert!(pins_request(&commands).is_none());
 }
 
-/// F218 : première page refusée : la liste dit qu'elle est indisponible,
-/// et rouverte, elle est redemandée.
+/// F218: first page refused: the list says it is unavailable,
+/// and reopened, it is requested again.
 #[test]
 fn a_refused_first_page_can_be_asked_again() {
     let mut harness = opened(Role::Member);
@@ -92,9 +92,9 @@ fn a_refused_first_page_can_be_asked_again() {
     assert_eq!(listed(&harness), [160]);
 }
 
-/// « Plus » refusé, la liste rouverte entre-temps : la page de la
-/// redemande, qui ne peut pas suivre « plus », arrive avant le refus et
-/// remplace la liste ; ensuite, plus rien n'est attendu.
+/// "More" refused, the list reopened in the meantime: the request's page,
+/// which cannot follow "more", arrives before the refusal and
+/// replaces the list; afterwards, nothing is awaited any more.
 #[test]
 fn a_late_refusal_after_a_newer_first_page() {
     let mut harness = listed_with_more();
@@ -114,9 +114,9 @@ fn a_late_refusal_after_a_newer_first_page() {
     assert_eq!(list(&harness).more, HistoryView::Complete);
 }
 
-/// Même course, mais la page de la redemande aurait pu suivre « plus » :
-/// elle lui est rattachée (et ignorée), puis le refus dit qu'elle a été
-/// mal lue : la liste est redemandée, et rien ne reste en attente.
+/// Same race, but the request's page could have followed "more":
+/// it is attached to it (and ignored), then the refusal says it was
+/// misread: the list is requested again, and nothing stays pending.
 #[test]
 fn a_misread_page_is_asked_again() {
     let mut harness = listed_with_more();
@@ -136,8 +136,8 @@ fn a_misread_page_is_asked_again() {
     assert_eq!(list(&harness).more, HistoryView::Complete);
 }
 
-/// Les épinglés chargés tous désépinglés alors qu'il en reste : la liste
-/// est redemandée au lieu de se dire vide.
+/// The loaded pinned messages all unpinned while some remain: the list
+/// is requested again instead of saying it is empty.
 #[test]
 fn an_emptied_list_with_older_pins_asks_again() {
     let mut harness = listed_with_more();
@@ -149,8 +149,8 @@ fn an_emptied_list_with_older_pins_asks_again() {
     assert_eq!(listed(&harness), [60]);
 }
 
-/// F214 : un saut refusé (`not_found`) redemande la liste, pour que
-/// l'épinglé disparu n'y reste pas.
+/// F214: a refused jump (`not_found`) requests the list again, so that
+/// the vanished pinned message does not stay in it.
 #[test]
 fn a_refused_jump_asks_the_list_again() {
     let mut harness = listed_with_more();
@@ -164,8 +164,8 @@ fn a_refused_jump_asks_the_list_again() {
     assert_eq!(pins_request(&commands), Some((ANNONCES, None)));
 }
 
-/// F219 : la ligne d'épinglage s'en va avec la fenêtre qu'un saut
-/// remplace, et ne revient pas avec les derniers messages.
+/// F219: the pin line goes away with the window a jump
+/// replaces, and does not come back with the latest messages.
 #[test]
 fn a_jump_takes_the_notices_away() {
     let mut harness = opened(Role::Member);
@@ -201,8 +201,8 @@ fn a_jump_takes_the_notices_away() {
     );
 }
 
-/// F183, F218 : la vue d'appel ferme la liste et rend la colonne aux
-/// membres.
+/// F183, F218: the call view closes the list and gives the column back to the
+/// members.
 #[test]
 fn the_call_view_closes_the_list() {
     let mut harness = super::call::in_call();

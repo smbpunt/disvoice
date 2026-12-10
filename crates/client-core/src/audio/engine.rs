@@ -1,11 +1,11 @@
-//! Moteur audio : démarre le thread de traitement et les périphériques, et
-//! l'expose par messages. Il ne connaît pas le transport : il rend des
-//! trames Opus à envoyer et accepte celles reçues, à relier par l'appelant
-//! à une [`crate::VoiceSession`].
+//! Audio engine: starts the processing thread and the devices, and
+//! exposes it by messages. It does not know the transport: it returns
+//! Opus frames to send and accepts those received, to be linked by the caller
+//! to a [`crate::VoiceSession`].
 //!
-//! Énumérer et ouvrir un périphérique peut prendre du temps : ces appels
-//! passent par `spawn_blocking`, ni sur une tâche Tokio ni sur le thread de
-//! traitement, qui reçoit ensuite les flux déjà ouverts.
+//! Enumerating and opening a device can take time: these calls
+//! go through `spawn_blocking`, neither on a Tokio task nor on the processing
+//! thread, which then receives the already-open streams.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -28,30 +28,30 @@ use super::worker::{Command, Worker, WorkerLinks};
 use super::{AudioError, IncomingFrame, NoiseStatus, OutgoingFrame};
 use crate::input::KeyState;
 
-/// Trames à envoyer en attente (un peu plus d'une seconde).
+/// Frames to send waiting (a little over a second).
 const OUTGOING_CAPACITY: usize = 64;
 
-/// Trames reçues en attente de traitement.
+/// Received frames waiting to be processed.
 const INCOMING_CAPACITY: usize = 256;
 
-/// Extrémités « transport » du moteur. Typiquement, une tâche envoie chaque
-/// trame de `outgoing` par [`crate::VoiceSession::send_frame`] et pousse
-/// dans `incoming` (par `try_send`) chaque trame de
+/// "Transport" ends of the engine. Typically, a task sends each
+/// frame of `outgoing` through [`crate::VoiceSession::send_frame`] and pushes
+/// into `incoming` (through `try_send`) each frame of
 /// [`crate::VoiceSession::next_frame`].
 #[derive(Debug)]
 pub struct VoiceLink {
-    /// Trames Opus de la voix locale, seulement quand on parle.
+    /// Opus frames of the local voice, only when one speaks.
     pub outgoing: mpsc::Receiver<OutgoingFrame>,
-    /// Trames Opus des autres participants.
+    /// Opus frames of the other participants.
     pub incoming: mpsc::Sender<IncomingFrame>,
-    /// Trames Opus stéréo du son du partage regardé (F122, F123), le
-    /// partageur dans `user_id` : jouées à leur propre volume, sans
-    /// annulation d'écho ni réduction de bruit.
+    /// Stereo Opus frames of the watched share's sound (F122, F123), the
+    /// sharer in `user_id`: played at their own volume, without echo
+    /// cancellation or noise reduction.
     pub share: mpsc::Sender<IncomingFrame>,
 }
 
-/// Chaîne audio en marche : capture, traitement, lecture. Les réglages
-/// s'appliquent à chaud.
+/// Audio chain running: capture, processing, playback. The settings
+/// apply live.
 pub struct AudioEngine {
     devices: Arc<Devices>,
     commands: mpsc::UnboundedSender<Command>,
@@ -64,9 +64,9 @@ pub struct AudioEngine {
 }
 
 impl AudioEngine {
-    /// Démarre le moteur sur les périphériques du système, avec ces
-    /// réglages, le débit du canal vocal (F26) et l'état de la touche de
-    /// push-to-talk (F102), écrit par une [`super::InputListener`].
+    /// Starts the engine on the system devices, with these
+    /// settings, the voice channel bitrate (F26) and the push-to-talk key
+    /// state (F102), written by an [`super::InputListener`].
     pub async fn start(
         settings: AudioSettings,
         bitrate: Bitrate,
@@ -75,8 +75,8 @@ impl AudioEngine {
         Self::start_on(settings, bitrate, Arc::new(system_devices()), key).await
     }
 
-    /// Démarre le moteur sur des périphériques donnés, à l'horloge du
-    /// système.
+    /// Starts the engine on given devices, with the system
+    /// clock.
     pub(crate) async fn start_on(
         settings: AudioSettings,
         bitrate: Bitrate,
@@ -87,7 +87,7 @@ impl AudioEngine {
         Self::start_with(settings, bitrate, devices, clock, key).await
     }
 
-    /// Démarre le moteur sur des périphériques et une horloge donnés.
+    /// Starts the engine on given devices and clock.
     pub(crate) async fn start_with(
         settings: AudioSettings,
         bitrate: Bitrate,
@@ -140,103 +140,103 @@ impl AudioEngine {
         Ok((engine, link))
     }
 
-    /// Réglages en vigueur, à persister.
+    /// Settings in force, to persist.
     pub fn settings(&self) -> &AudioSettings {
         &self.settings
     }
 
-    /// Niveau du micro après traitement, mis à jour toutes les 10 ms (F20).
+    /// Microphone level after processing, updated every 10 ms (F20).
     pub fn level(&self) -> watch::Receiver<Level> {
         self.level.clone()
     }
 
-    /// Parle-t-on ? Chaque changement est à envoyer au serveur par
+    /// Are we speaking? Each change is to be sent to the server through
     /// [`crate::Connection::set_speaking`] (F25).
     pub fn speaking(&self) -> watch::Receiver<SpeakingState> {
         self.speaking.clone()
     }
 
-    /// Gain du micro (F23).
+    /// Microphone gain (F23).
     pub fn set_gain(&mut self, gain: MicGain) -> Result<(), AudioError> {
         self.command(Command::Gain(gain))?;
         self.settings.gain = gain;
         Ok(())
     }
 
-    /// Seuil d'activation vocale (F20).
+    /// Voice activation threshold (F20).
     pub fn set_threshold(&mut self, threshold: VoiceThreshold) -> Result<(), AudioError> {
         self.command(Command::Threshold(threshold))?;
         self.settings.threshold = threshold;
         Ok(())
     }
 
-    /// Étape du test du micro (F127).
+    /// Microphone test step (F127).
     pub(crate) fn mic_test(&self) -> watch::Receiver<MicTestPhase> {
         self.mic_test.clone()
     }
 
-    /// État de la réduction de bruit : « Avancée » indisponible (F126).
+    /// State of the noise reduction: "Advanced" unavailable (F126).
     pub(crate) fn noise_status(&self) -> watch::Receiver<NoiseStatus> {
         self.noise.clone()
     }
 
-    /// Commence ou arrête le test du micro (F127) ; rien n'est envoyé
-    /// pendant le test.
+    /// Starts or stops the microphone test (F127); nothing is sent
+    /// during the test.
     pub(crate) fn drive_mic_test(&self, action: MicTestAction) -> Result<(), AudioError> {
         self.command(Command::MicTest(action))
     }
 
-    /// Réduction de bruit (F126).
+    /// Noise reduction (F126).
     pub fn set_noise_reduction(&mut self, level: NoiseReduction) -> Result<(), AudioError> {
         self.command(Command::NoiseReduction(level))?;
         self.settings.noise_reduction = level;
         Ok(())
     }
 
-    /// Activation vocale ou push-to-talk (F99).
+    /// Voice activation or push-to-talk (F99).
     pub fn set_activation(&mut self, activation: Activation) -> Result<(), AudioError> {
         self.command(Command::Activation(activation))?;
         self.settings.activation = activation;
         Ok(())
     }
 
-    /// Coupure du micro par un admin (F102, F108) : elle passe avant la
-    /// touche de push-to-talk et l'activation vocale.
+    /// Microphone cut by an admin (F102, F108): it takes precedence over the
+    /// push-to-talk key and voice activation.
     pub(crate) fn set_admin_mute(&self, admin: AdminMute) -> Result<(), AudioError> {
         self.command(Command::AdminMute(admin))
     }
 
-    /// Annulation d'écho (F23).
+    /// Echo cancellation (F23).
     pub fn set_echo_cancellation(&mut self, toggle: Toggle) -> Result<(), AudioError> {
         self.command(Command::EchoCancellation(toggle))?;
         self.settings.echo_cancellation = toggle;
         Ok(())
     }
 
-    /// Micro et casque (F21).
+    /// Microphone and headset (F21).
     pub fn set_mute(&mut self, mute: MuteState) -> Result<(), AudioError> {
         self.command(Command::Mute(mute))?;
         self.settings.mute = mute;
         Ok(())
     }
 
-    /// Volume local d'un autre utilisateur (F24).
+    /// Local volume of another user (F24).
     pub fn set_user_volume(&mut self, user: UserId, volume: UserVolume) -> Result<(), AudioError> {
         self.command(Command::UserVolume(user, volume))?;
         self.settings.user_volumes.insert(user, volume);
         Ok(())
     }
 
-    /// Volume du partage regardé (F123), à part de celui des voix ;
-    /// « Casque coupé » le coupe aussi.
+    /// Volume of the watched share (F123), separate from that of the voices;
+    /// "Headset muted" mutes it too.
     pub fn set_share_volume(&mut self, volume: UserVolume) -> Result<(), AudioError> {
         self.command(Command::ShareVolume(volume))?;
         self.settings.share_volume = volume;
         Ok(())
     }
 
-    /// Remplace tous les volumes par utilisateur (F24), par exemple en
-    /// passant au vocal d'un autre serveur, où les identifiants diffèrent.
+    /// Replaces all the per-user volumes (F24), for example when
+    /// switching to another server's voice, where the identifiers differ.
     pub fn set_user_volumes(
         &mut self,
         volumes: BTreeMap<UserId, UserVolume>,
@@ -246,42 +246,42 @@ impl AudioEngine {
         Ok(())
     }
 
-    /// Débit d'encodage, celui du canal vocal (F26).
+    /// Encoding bitrate, that of the voice channel (F26).
     pub fn set_bitrate(&self, bitrate: Bitrate) -> Result<(), AudioError> {
         self.command(Command::Bitrate(bitrate))
     }
 
-    /// Joue un son d'interface, localement (F58, F59) ; rien si les sons
-    /// sont coupés ou le casque coupé (F60).
+    /// Plays an interface sound, locally (F58, F59); nothing if the sounds
+    /// are off or the headset muted (F60).
     pub fn play_cue(&self, kind: CueKind) -> Result<(), AudioError> {
         self.command(Command::Cue(kind))
     }
 
-    /// Case « Sons d'interface » (F60).
+    /// "Interface sounds" checkbox (F60).
     pub fn set_cues(&mut self, toggle: Toggle) -> Result<(), AudioError> {
         self.command(Command::CuesEnabled(toggle))?;
         self.settings.cues = toggle;
         Ok(())
     }
 
-    /// Volume des sons d'interface (F60).
+    /// Volume of the interface sounds (F60).
     pub fn set_cue_volume(&mut self, volume: CueVolume) -> Result<(), AudioError> {
         self.command(Command::CueVolume(volume))?;
         self.settings.cue_volume = volume;
         Ok(())
     }
 
-    /// Périphériques d'entrée disponibles (F22).
+    /// Available input devices (F22).
     pub async fn input_devices(&self) -> Result<Vec<DeviceInfo>, AudioError> {
         blocking(&self.devices, |devices| devices.inputs.inputs()).await
     }
 
-    /// Périphériques de sortie disponibles (F22).
+    /// Available output devices (F22).
     pub async fn output_devices(&self) -> Result<Vec<DeviceInfo>, AudioError> {
         blocking(&self.devices, |devices| devices.outputs.outputs()).await
     }
 
-    /// Change de micro à chaud (F22) ; en cas d'échec, l'ancien reste actif.
+    /// Changes microphone live (F22); on failure, the old one stays active.
     pub async fn set_input_device(&mut self, choice: DeviceChoice) -> Result<(), AudioError> {
         let device = choice.clone();
         let link: CaptureLink = blocking(&self.devices, move |devices| {
@@ -293,8 +293,8 @@ impl AudioEngine {
         Ok(())
     }
 
-    /// Change de haut-parleur à chaud (F22) ; en cas d'échec, l'ancien reste
-    /// actif.
+    /// Changes speaker live (F22); on failure, the old one stays
+    /// active.
     pub async fn set_output_device(&mut self, choice: DeviceChoice) -> Result<(), AudioError> {
         let device = choice.clone();
         let link: PlaybackLink = blocking(&self.devices, move |devices| {
@@ -306,14 +306,14 @@ impl AudioEngine {
         Ok(())
     }
 
-    /// Arrête le moteur et attend la fermeture des périphériques.
+    /// Stops the engine and waits for the devices to close.
     pub async fn stop(self) {
         self.stop_with(Command::Stop).await;
     }
 
-    /// Arrête le moteur une fois le son d'interface en cours joué en entier
-    /// (son de départ, F58) ; dès l'appel, plus rien n'est capté ni envoyé.
-    /// Attend la fermeture des périphériques.
+    /// Stops the engine once the interface sound in progress has played in full
+    /// (departure sound, F58); from the call on, nothing is captured or sent.
+    /// Waits for the devices to close.
     pub async fn finish(self) {
         self.stop_with(Command::Finish).await;
     }
@@ -330,7 +330,7 @@ impl AudioEngine {
     }
 }
 
-/// Périphériques du système, par cpal.
+/// System devices, through cpal.
 pub(crate) fn system_devices() -> Devices {
     Devices {
         inputs: Box::new(CpalDevices),
@@ -338,8 +338,8 @@ pub(crate) fn system_devices() -> Devices {
     }
 }
 
-/// Périphériques d'entrée et de sortie disponibles (F22), sans moteur en
-/// marche.
+/// Available input and output devices (F22), without a running
+/// engine.
 pub(crate) async fn list_devices(
     devices: &Arc<Devices>,
 ) -> Result<(Vec<DeviceInfo>, Vec<DeviceInfo>), AudioError> {
@@ -349,7 +349,7 @@ pub(crate) async fn list_devices(
     .await
 }
 
-/// Lance le fil du moteur ; le récepteur rendu se ferme quand il s'arrête.
+/// Starts the engine thread; the returned receiver closes when it stops.
 fn spawn_worker(worker: Worker) -> Result<oneshot::Receiver<()>, AudioError> {
     let (finished_tx, finished) = oneshot::channel::<()>();
     std::thread::Builder::new()
@@ -362,7 +362,7 @@ fn spawn_worker(worker: Worker) -> Result<oneshot::Receiver<()>, AudioError> {
     Ok(finished)
 }
 
-/// Appel lent aux périphériques, hors des tâches Tokio.
+/// Slow call to the devices, outside Tokio tasks.
 async fn blocking<T, F>(devices: &Arc<Devices>, call: F) -> Result<T, AudioError>
 where
     T: Send + 'static,
@@ -385,7 +385,7 @@ impl std::fmt::Debug for AudioEngine {
 
 impl Drop for AudioEngine {
     fn drop(&mut self) {
-        // Sans attendre : le thread s'arrête de lui-même à la prochaine étape.
+        // Without waiting: the thread stops by itself at the next step.
         let _ = self.commands.send(Command::Stop);
     }
 }

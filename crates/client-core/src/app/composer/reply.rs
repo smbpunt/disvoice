@@ -1,51 +1,51 @@
-//! Message auquel le brouillon répond (F211) : la bande « Réponse à
-//! {pseudo} », posée par « Répondre », annulée par son bouton ou Échap,
-//! retirée quand le message visé est supprimé (le brouillon reste) et au
-//! changement de canal ([`Composer::park`]). Pendant la modification d'un
-//! message, elle est cachée et revient avec le brouillon.
+//! Message the draft replies to (F211): the "Reply to
+//! {nickname}" strip, put by "Reply", cancelled by its button or Escape,
+//! removed when the targeted message is deleted (the draft stays) and on
+//! channel change ([`Composer::park`]). During the editing of a
+//! message, it is hidden and comes back with the draft.
 
 use disvoice_protocol::{ChannelId, MessageBody, MessageId};
 
 use super::Composer;
 use crate::app::field_text::Revisions;
 
-/// Message visé par la réponse en cours d'écriture.
+/// Message targeted by the reply being written.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ReplyTarget {
-    /// Message visé.
+    /// Targeted message.
     pub(crate) message: MessageId,
-    /// Pseudo de son auteur, tel qu'affiché au clic sur « Répondre ».
+    /// Nickname of its author, as displayed on clicking "Reply".
     pub(crate) author: String,
 }
 
-/// Réponse envoyée, gardée avec sa requête : en cas d'échec, son texte
-/// et sa bande reviennent dans la saisie de son canal.
+/// Reply sent, kept with its request: on failure, its text
+/// and its strip come back into the input of its channel.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct SentReply {
-    /// Texte envoyé.
+    /// Text sent.
     pub(crate) body: MessageBody,
-    /// Canal de l'envoi.
+    /// Channel of the send.
     pub(crate) channel: ChannelId,
-    /// Message visé.
+    /// Targeted message.
     pub(crate) target: ReplyTarget,
 }
 
 impl Composer {
-    /// « Répondre » : le brouillon répondra à ce message ; rien pendant la
-    /// modification d'un message, qui ne peut pas devenir une réponse.
+    /// "Reply": the draft will reply to this message; nothing during the
+    /// editing of a message, which cannot become a reply.
     pub(crate) fn start_reply(&mut self, target: ReplyTarget) {
         if self.editing.is_none() {
             self.reply = Some(target);
         }
     }
 
-    /// Bande affichée : celle du brouillon, sauf pendant une modification.
+    /// Strip displayed: that of the draft, except during an edit.
     pub(crate) fn replying(&self) -> Option<&ReplyTarget> {
         self.reply.as_ref().filter(|_| self.editing.is_none())
     }
 
-    /// Bouton de la bande ou Échap : la bande disparaît, le brouillon
-    /// reste ; `false` s'il n'y en avait pas d'affichée.
+    /// Strip button or Escape: the strip disappears, the draft
+    /// stays; `false` if none was displayed.
     pub(crate) fn cancel_reply(&mut self) -> bool {
         if self.replying().is_none() {
             return false;
@@ -54,8 +54,8 @@ impl Composer {
         true
     }
 
-    /// Réponse non envoyée : son texte revient comme celui d'un envoi
-    /// échoué, et sa bande avec lui si `target` est donnée.
+    /// Reply not sent: its text comes back like that of a failed
+    /// send, and its strip with it if `target` is given.
     pub(crate) fn restore_reply(
         &mut self,
         body: &MessageBody,
@@ -70,8 +70,8 @@ impl Composer {
         }
     }
 
-    /// Un message est supprimé : la bande qui le vise disparaît, le
-    /// brouillon reste et partira comme un message ordinaire.
+    /// A message is deleted: the strip that targets it disappears, the
+    /// draft stays and will go out as an ordinary message.
     pub(crate) fn reply_target_deleted(&mut self, id: MessageId) {
         if self
             .reply
@@ -102,8 +102,8 @@ mod tests {
         composer
     }
 
-    /// F211 : la bande posée, le brouillon part comme réponse, puis elle
-    /// disparaît ; annulée, il part comme un message ordinaire.
+    /// F211: the strip placed, the draft goes out as a reply, then it
+    /// disappears; cancelled, it goes out as an ordinary message.
     #[test]
     fn the_band_makes_the_next_message_a_reply() {
         let mut revisions = Revisions::default();
@@ -125,8 +125,8 @@ mod tests {
         ));
     }
 
-    /// F211 : le message visé supprimé, la bande part et le brouillon
-    /// reste ; un autre message supprimé ne la touche pas.
+    /// F211: the targeted message deleted, the strip goes and the draft
+    /// stays; another deleted message does not touch it.
     #[test]
     fn a_deleted_target_removes_the_band_but_keeps_the_draft() {
         let mut composer = typed("brouillon");
@@ -138,9 +138,9 @@ mod tests {
         assert_eq!(composer.draft().text(), "brouillon");
     }
 
-    /// F211, F33 : pendant une modification, la bande est cachée et
-    /// « Répondre » ne fait rien ; elle revient avec le brouillon, et la
-    /// modification envoyée reste une modification.
+    /// F211, F33: during an edit, the strip is hidden and
+    /// "Reply" does nothing; it comes back with the draft, and the
+    /// edit sent stays an edit.
     #[test]
     fn editing_hides_the_band_until_it_ends() {
         let mut revisions = Revisions::default();
@@ -150,7 +150,7 @@ mod tests {
         composer.start_edit(edited, "ancien", &mut revisions);
         assert_eq!(composer.replying(), None);
         composer.start_reply(target(9));
-        assert!(!composer.cancel_reply(), "Échap annule la modification");
+        assert!(!composer.cancel_reply(), "Escape cancels the edit");
         assert!(matches!(
             composer.take(&mut revisions),
             Some(Outgoing::Edit(id, _)) if id == edited
@@ -159,8 +159,8 @@ mod tests {
         assert_eq!(composer.draft().text(), "ma réponse");
     }
 
-    /// F211 : la bande est propre au canal, elle disparaît quand on en
-    /// change.
+    /// F211: the strip is specific to the channel, it disappears when
+    /// the channel is changed.
     #[test]
     fn changing_channel_drops_the_band() {
         let mut revisions = Revisions::default();

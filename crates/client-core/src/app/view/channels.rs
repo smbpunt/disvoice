@@ -1,6 +1,6 @@
-//! Liste des canaux par catégories (F10, F11, F180), avec les participants
-//! des canaux vocaux et leur nombre (F12, F180), les non-lus par canal
-//! (F35) et, à part, ceux qui me mentionnent (F115).
+//! Channel list by categories (F10, F11, F180), with the participants
+//! of voice channels and their count (F12, F180), unreads per channel
+//! (F35) and, apart, those that mention me (F115).
 
 use disvoice_protocol::{ChannelId, ChannelInfo, ChannelKind};
 
@@ -10,8 +10,8 @@ use super::super::model::{AppModel, Slot};
 use super::{ChannelGroup, ChannelItem, ChannelKindView, badge, share, voice};
 use crate::state::ServerState;
 
-/// Canaux hors catégorie d'abord, puis chaque catégorie dans l'ordre,
-/// même vide : les catégories du serveur sont gardées (F180).
+/// Channels outside a category first, then each category in order,
+/// even empty: the server's categories are kept (F180).
 pub(super) fn groups(
     model: &AppModel,
     slot: &Slot,
@@ -46,7 +46,7 @@ pub(super) fn groups(
     groups
 }
 
-/// Ligne d'un canal de la liste.
+/// Row of a channel of the list.
 fn item(
     model: &AppModel,
     slot: &Slot,
@@ -64,7 +64,7 @@ fn item(
         mentions: badge(
             home::channel_activity(state, channel.id, model.interface.reply_notice).mentions(),
         ),
-        // Salon vocal vide : aucun nombre, plutôt qu'un « 0 » (F180).
+        // Empty voice room: no number, rather than a "0" (F180).
         count: match channel.kind {
             ChannelKind::Text => None,
             ChannelKind::Voice { .. } => {
@@ -75,8 +75,8 @@ fn item(
         participants,
         in_voice,
         shares: share::items(model, slot.id, state, channel.id, in_voice),
-        // Un salon vocal cliqué est rejoint, ou ramène sa vue d'appel si
-        // l'on y est déjà (F184).
+        // A clicked voice room is joined, or brings back its call view if
+        // one is already in it (F184).
         action: match channel.kind {
             ChannelKind::Text => Intent::SelectChannel(channel.id),
             ChannelKind::Voice { .. } => Intent::JoinVoice(channel.id),

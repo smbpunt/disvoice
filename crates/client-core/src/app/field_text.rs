@@ -1,35 +1,35 @@
-//! Texte d'un champ tenu par le modèle. L'interface édite le champ et
-//! envoie chaque changement ; le modèle ne réécrit le champ que dans des cas
-//! précis (formulaire ouvert, message envoyé, modification commencée) et
-//! numérote alors sa révision, pour que l'interface sache quand reprendre
-//! son texte sans écraser une frappe en cours. Le champ retient aussi si
-//! l'utilisateur l'a modifié : une popup modifiée ne se ferme pas au clic
-//! extérieur (F68).
+//! Text of a field held by the model. The interface edits the field and
+//! sends each change; the model rewrites the field only in specific cases
+//! (form open, message sent, edit started) and
+//! then numbers its revision, so that the interface knows when to take back
+//! its text without overwriting a keystroke in progress. The field also remembers whether
+//! the user modified it: a modified popup does not close on an
+//! outside click (F68).
 
-/// Compteur des réécritures de champs par le modèle.
+/// Counter of field rewrites by the model.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct Revisions(u64);
 
 impl Revisions {
-    /// Révision suivante.
+    /// Next revision.
     pub(crate) fn next(&mut self) -> u64 {
         self.0 += 1;
         self.0
     }
 }
 
-/// Saisie intacte, ou modifiée par l'utilisateur.
+/// Input untouched, or modified by the user.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) enum Changes {
-    /// Rien n'a été modifié.
+    /// Nothing was modified.
     #[default]
     Untouched,
-    /// L'utilisateur a modifié quelque chose.
+    /// The user modified something.
     Modified,
 }
 
 impl Changes {
-    /// Modifié si l'une des deux saisies l'est.
+    /// Modified if either of the two inputs is.
     pub(crate) fn or(self, other: Changes) -> Changes {
         match (self, other) {
             (Changes::Untouched, Changes::Untouched) => Changes::Untouched,
@@ -37,7 +37,7 @@ impl Changes {
         }
     }
 
-    /// Modifié si `modified` est vrai.
+    /// Modified if `modified` is true.
     pub(crate) fn when(modified: bool) -> Changes {
         if modified {
             Changes::Modified
@@ -60,8 +60,8 @@ pub enum Rewrite {
     Edit,
 }
 
-/// Texte d'un champ, révision de sa dernière réécriture par le modèle, et
-/// modification par l'utilisateur depuis.
+/// Text of a field, revision of its last rewrite by the model, and
+/// modification by the user since.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct FieldText {
     text: String,
@@ -71,7 +71,7 @@ pub(crate) struct FieldText {
 }
 
 impl FieldText {
-    /// Champ écrit par le modèle.
+    /// Field written by the model.
     pub(crate) fn written(text: &str, revisions: &mut Revisions) -> Self {
         Self {
             text: text.to_owned(),
@@ -81,7 +81,7 @@ impl FieldText {
         }
     }
 
-    /// Le modèle réécrit le champ.
+    /// The model rewrites the field.
     pub(crate) fn write(&mut self, text: &str, revisions: &mut Revisions) {
         *self = Self::written(text, revisions);
     }
@@ -93,20 +93,20 @@ impl FieldText {
         self.rewrite = Rewrite::Edit;
     }
 
-    /// L'utilisateur a modifié le champ : pas de nouvelle révision.
+    /// The user modified the field: no new revision.
     pub(crate) fn edited(&mut self, text: String) {
         self.text = text;
         self.changes = Changes::Modified;
     }
 
-    /// La saisie a été envoyée telle quelle : le champ la garde, mais elle
-    /// ne compte plus comme une modification en cours.
+    /// The input was sent as is: the field keeps it, but it
+    /// no longer counts as a modification in progress.
     pub(crate) fn accept(&mut self) {
         self.changes = Changes::Untouched;
     }
 
-    /// Modification par l'utilisateur depuis la dernière réécriture par le
-    /// modèle.
+    /// Modification by the user since the last rewrite by the
+    /// model.
     pub(crate) fn changes(&self) -> Changes {
         self.changes
     }
@@ -116,7 +116,7 @@ impl FieldText {
         &self.text
     }
 
-    /// Révision de la dernière réécriture par le modèle.
+    /// Revision of the last rewrite by the model.
     pub(crate) fn revision(&self) -> u64 {
         self.revision
     }
@@ -157,8 +157,8 @@ mod tests {
         assert_eq!(field.rewrite(), Rewrite::Reset);
     }
 
-    /// F68 : une frappe marque le champ modifié ; une réécriture par le
-    /// modèle ou une saisie envoyée le rend intact.
+    /// F68: a keystroke marks the field modified; a rewrite by the
+    /// model or a sent input makes it untouched.
     #[test]
     fn user_edits_mark_the_field_modified() {
         let mut revisions = Revisions::default();

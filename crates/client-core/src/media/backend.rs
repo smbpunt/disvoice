@@ -1,39 +1,39 @@
-//! Ce que le système fournit à l'interface du partage (F117, F129) : la
-//! disponibilité du partage, le choix de la source et les codecs. Deux
-//! petits traits définis ici, côté consommateur : [`SourcePicker`] et
-//! [`VideoCodecs`], implémentés par `crates/platform` (macOS, Windows,
-//! « indisponible » ailleurs) et par les faux de test. Le client les passe
-//! au lancement de l'application (`app::ShareBackend`).
+//! What the system provides to the share interface (F117, F129):
+//! share availability, source choice and codecs. Two
+//! small traits defined here, on the consumer side: [`SourcePicker`] and
+//! [`VideoCodecs`], implemented by `crates/platform` (macOS, Windows,
+//! "unavailable" elsewhere) and by the test fakes. The client passes them
+//! at application launch (`app::ShareBackend`).
 
 use disvoice_protocol::ShareSource;
 
 use super::MediaError;
 use super::traits::{ScreenSource, ShareAudioSource, VideoDecoder, VideoEncoder};
 
-/// Le partage d'écran est-il possible sur ce système ? (F129)
+/// Is screen sharing possible on this system? (F129)
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShareSupport {
-    /// Partager est possible : le bouton « Partager » est proposé.
+    /// Sharing is possible: the "Share" button is offered.
     Available,
-    /// Partager est impossible : le bouton est signalé indisponible.
-    /// Regarder reste possible si un décodeur existe.
+    /// Sharing is impossible: the button is shown as unavailable.
+    /// Watching remains possible if a decoder exists.
     Unavailable(UnavailableReason),
 }
 
-/// Pourquoi le partage est indisponible.
+/// Why sharing is unavailable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UnavailableReason {
-    /// Le système est trop ancien ; `minimum` est la première version qui
-    /// convient, telle qu'on l'affiche (par exemple « macOS 14 »).
+    /// The system is too old; `minimum` is the first version that
+    /// is suitable, as it is displayed (for example "macOS 14").
     SystemTooOld {
         /// Version minimale, en clair.
         minimum: &'static str,
     },
-    /// Ce système n'a pas d'implémentation (Linux en V1.2).
+    /// This system has no implementation (Linux in V1.2).
     NotSupported,
-    /// Un composant du système manque ; `component` dit lequel, tel qu'on
-    /// l'affiche (Media Foundation, absente des éditions N de Windows sans
-    /// le Media Feature Pack).
+    /// A system component is missing; `component` says which, as it is
+    /// displayed (Media Foundation, absent from N editions of Windows without
+    /// the Media Feature Pack).
     MissingComponent {
         /// Composant manquant, en clair.
         component: &'static str,
@@ -52,12 +52,12 @@ impl std::fmt::Display for UnavailableReason {
     }
 }
 
-/// Source choisie : l'image, et le son s'il peut être capturé (F122).
+/// Chosen source: the image, and the sound if it can be captured (F122).
 pub struct PickedShare {
-    /// Écran ou fenêtre choisi.
+    /// Screen or window chosen.
     pub video: Box<dyn ScreenSource>,
-    /// Son de l'écran (sans Disvoice) ou de l'application de la fenêtre ;
-    /// `None` : le partage part sans son.
+    /// Sound of the screen (without Disvoice) or of the window's application;
+    /// `None`: the share goes out without sound.
     pub audio: Option<Box<dyn ShareAudioSource>>,
 }
 
@@ -71,60 +71,60 @@ impl std::fmt::Debug for PickedShare {
     }
 }
 
-/// Échec du choix d'une source.
+/// Failure of a source choice.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum PickError {
-    /// L'utilisateur a fermé le sélecteur sans rien choisir.
+    /// The user closed the picker without choosing anything.
     #[error("aucune source choisie")]
     Cancelled,
-    /// Partager est impossible sur ce système.
+    /// Sharing is impossible on this system.
     #[error("partage indisponible : {0}")]
     Unavailable(UnavailableReason),
-    /// Le système a refusé ou échoué (autorisation, source disparue…).
+    /// The system refused or failed (permission, source gone...).
     #[error("{0}")]
     Failed(String),
 }
 
-/// Identifiant d'une source listée, propre à une liste : choisir une source
-/// d'une liste remplacée depuis échoue au lieu d'en ouvrir une autre.
+/// Identifier of a listed source, specific to a list: choosing a source
+/// of a list replaced since fails instead of opening another one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SourceKey(pub u64);
 
-/// Source proposée par le sélecteur dessiné par le client (Windows) :
-/// l'implémentation garde de quoi l'ouvrir, la liste ne porte que de quoi
-/// l'afficher et la désigner.
+/// Source offered by the picker drawn by the client (Windows):
+/// the implementation keeps what is needed to open it, the list carries only what is needed to
+/// display and designate it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SourceOption {
-    /// De quoi la désigner à [`SourcePicker::pick`].
+    /// What designates it to [`SourcePicker::pick`].
     pub key: SourceKey,
-    /// Écran entier ou fenêtre.
+    /// Whole screen or window.
     pub kind: ShareSource,
-    /// Nom de l'écran ou titre de la fenêtre.
+    /// Name of the screen or title of the window.
     pub title: SourceTitle,
-    /// Exécutable de la fenêtre, s'il est connu.
+    /// Executable of the window, if known.
     pub process: Option<String>,
-    /// Fenêtre réduite : sa capture ne montre rien tant qu'elle n'est pas
-    /// restaurée.
+    /// Minimised window: its capture shows nothing until it is
+    /// restored.
     pub minimized: bool,
 }
 
-/// Nom d'une source du sélecteur. Un écran est décrit par des données, et
-/// son libellé se forme dans la langue affichée (F187) ; une fenêtre garde
-/// le titre que lui donne le système.
+/// Name of a picker source. A screen is described by data, and
+/// its label is formed in the displayed language (F187); a window keeps
+/// the title the system gives it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SourceTitle {
-    /// Écran entier.
+    /// Whole screen.
     Screen(ScreenName),
-    /// Fenêtre, avec son titre.
+    /// Window, with its title.
     Window(String),
 }
 
-/// Ce qui nomme un écran dans le sélecteur.
+/// What names a screen in the picker.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ScreenName {
-    /// Rang dans la liste : 1 pour le principal, puis de gauche à droite.
+    /// Rank in the list: 1 for the main one, then left to right.
     pub rank: usize,
-    /// Écran principal du système.
+    /// Main screen of the system.
     pub primary: bool,
     /// Largeur, en pixels.
     pub width: u32,
@@ -132,33 +132,33 @@ pub struct ScreenName {
     pub height: u32,
 }
 
-/// Rappel du choix d'une source, appelé une fois, depuis n'importe quel fil.
+/// Callback of a source choice, called once, from any thread.
 pub type PickDone = Box<dyn FnOnce(Result<PickedShare, PickError>) + Send>;
 
-/// Disponibilité du partage et choix de la source (F117, F129).
+/// Share availability and source choice (F117, F129).
 pub trait SourcePicker: Send + Sync {
-    /// Partager est-il possible ici ?
+    /// Is sharing possible here?
     fn support(&self) -> ShareSupport;
 
-    /// Sources à montrer dans le sélecteur du client, ou `None` si le
-    /// système a son propre sélecteur (macOS). Peut bloquer : appelée hors
-    /// des tâches Tokio.
+    /// Sources to show in the client's picker, or `None` if the
+    /// system has its own picker (macOS). May block: called outside
+    /// Tokio tasks.
     fn sources(&self) -> Option<Vec<SourceOption>>;
 
-    /// Ouvre la source `choice` (une clé de la dernière liste rendue par
-    /// [`Self::sources`], sinon échec) ou, avec `None`, le sélecteur du
-    /// système ; `done` reçoit le résultat, une fois. Peut bloquer :
-    /// appelée hors des tâches Tokio.
+    /// Opens the source `choice` (a key of the last list returned by
+    /// [`Self::sources`], otherwise failure) or, with `None`, the system's
+    /// picker; `done` receives the result, once. May block:
+    /// called outside Tokio tasks.
     fn pick(&self, choice: Option<SourceKey>, done: PickDone);
 }
 
-/// Codecs H.264 du système (F117, F120). Peuvent bloquer à la création :
-/// appelés hors des tâches Tokio.
+/// System H.264 codecs (F117, F120). May block on creation:
+/// called outside Tokio tasks.
 pub trait VideoCodecs: Send + Sync {
-    /// Encodeur d'un partage émis.
+    /// Encoder of an outgoing share.
     fn encoder(&self) -> Result<Box<dyn VideoEncoder>, MediaError>;
 
-    /// Décodeur d'un partage regardé.
+    /// Decoder of a watched share.
     fn decoder(&self) -> Result<Box<dyn VideoDecoder>, MediaError>;
 }
 

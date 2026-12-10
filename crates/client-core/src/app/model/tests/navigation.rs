@@ -1,6 +1,6 @@
-//! Navigation (F164 à F166) et volume des voix de la barre d'appel
-//! (F182) : onglets, ouvrir un serveur et en sortir, barre d'appel sur
-//! chaque écran en vocal, retour à la vue d'appel.
+//! Navigation (F164 to F166) and voices volume of the call bar
+//! (F182): tabs, open a server and leave it, call bar on
+//! each screen in voice, return to the call view.
 
 use disvoice_protocol::{
     Nickname, OnlineUser, Role, SelfVoice, ServerMessage, ServerMute, VoiceJoinReason,
@@ -16,7 +16,7 @@ use crate::servers::{ConnectionStatus, ServerEventKind, ServerId, StopReason};
 const A: ServerId = ServerId(1);
 const B: ServerId = ServerId(2);
 
-/// Deux serveurs connectés ; l'accueil est affiché.
+/// Two connected servers; the home is displayed.
 fn two_servers_at_home() -> Harness {
     let mut harness = Harness::new();
     harness.connect(1, "Alpha", Role::Member);
@@ -33,7 +33,7 @@ fn shown_server(view: &AppView) -> Option<ServerId> {
     }
 }
 
-/// Canal affiché au centre, en chat ou en vue d'appel.
+/// Channel displayed in the centre, as chat or call view.
 fn shown_channel(harness: &Harness) -> Option<u64> {
     match harness.server_view().center {
         CenterView::Chat(chat) => Some(chat.id.get()),
@@ -42,12 +42,12 @@ fn shown_channel(harness: &Harness) -> Option<u64> {
     }
 }
 
-/// Salon et serveur nommés par la barre d'appel ; `None` sans barre.
+/// Room and server named by the call bar; `None` without a bar.
 fn call_place(harness: &Harness) -> Option<Option<String>> {
     harness.view().call.map(|call| call.place)
 }
 
-/// F164 : le client s'ouvre sur l'accueil, avec la barre du haut.
+/// F164: the client opens on the home, with the top bar.
 #[test]
 fn the_client_opens_on_home() {
     let harness = Harness::new();
@@ -58,8 +58,8 @@ fn the_client_opens_on_home() {
     assert_eq!(view.call, None);
 }
 
-/// F164 : « Accueil » et « Vos serveurs » ; la liste montre tous les
-/// serveurs, connectés ou non, et ouvre celui qu'on choisit.
+/// F164: "Home" and "Your servers"; the list shows all the
+/// servers, connected or not, and opens the chosen one.
 #[test]
 fn each_tab_shows_its_screen() {
     let mut harness = two_servers_at_home();
@@ -77,16 +77,16 @@ fn each_tab_shows_its_screen() {
     harness.intent(Intent::OpenServers);
     harness.intent(Intent::OpenHome);
     assert!(matches!(harness.view().main, MainView::Home(_)));
-    // Sans serveur, « Vos serveurs » reste une liste, vide.
+    // Without a server, "Your servers" stays a list, empty.
     let mut empty = Harness::new();
     empty.intent(Intent::OpenServers);
     assert!(matches!(empty.view().main, MainView::Servers(_)));
     assert!(empty.view().servers.is_empty());
 }
 
-/// F165 : un serveur ouvert est seul à l'écran, sans barre du haut ;
-/// « ← Accueil » ramène à l'accueil. Hors ligne, il s'ouvre sur son état
-/// de connexion, sans barre du haut non plus.
+/// F165: an opened server is alone on screen, without the top bar;
+/// "← Home" goes back to the home. Offline, it opens on its connection
+/// state, without the top bar either.
 #[test]
 fn a_server_is_opened_then_left() {
     let mut harness = two_servers_at_home();
@@ -111,15 +111,15 @@ fn a_server_is_opened_then_left() {
     let view = harness.view();
     assert!(matches!(view.main, MainView::Offline(_)), "{:?}", view.main);
     assert_eq!(view.title_bar.tab(), None);
-    // Un serveur retiré pendant qu'il est affiché : retour à l'accueil.
+    // A server removed while displayed: back to the home.
     harness.intent(Intent::RemoveServer(B));
     harness.intent(Intent::ConfirmRemoveServer);
     assert_eq!(harness.model.screen, Screen::Home);
 }
 
-/// F166 : la barre d'appel est là sur chaque écran tant qu'on est en
-/// vocal, réglages exclus, et absente hors vocal. Hors de la vue d'appel,
-/// elle nomme le salon et le serveur.
+/// F166: the call bar is there on every screen as long as one is in
+/// voice, settings excluded, and absent outside voice. Outside the call view,
+/// it names the room and the server.
 #[test]
 fn the_call_bar_is_on_every_screen_in_voice() {
     let mut harness = two_servers_at_home();
@@ -134,12 +134,12 @@ fn the_call_bar_is_on_every_screen_in_voice() {
     }
     harness.intent(Intent::SelectServer(A));
     harness.intent(Intent::JoinVoice(channel(SALON)));
-    assert_eq!(call_place(&harness), Some(None), "vue d'appel");
+    assert_eq!(call_place(&harness), Some(None), "call view");
     let away = Some(Some("salon / Alpha".to_owned()));
     harness.intent(Intent::SelectChannel(channel(DISCUSSION)));
-    assert_eq!(call_place(&harness), away, "chat d'un salon textuel");
-    // Le serveur du vocal se rouvre sur son salon textuel : hors de la vue
-    // d'appel aussi.
+    assert_eq!(call_place(&harness), away, "text room chat");
+    // The voice's server reopens on its text room: outside the call
+    // view too.
     for intent in everywhere {
         harness.intent(intent);
         assert_eq!(call_place(&harness), away, "{:?}", harness.model.screen);
@@ -147,16 +147,16 @@ fn the_call_bar_is_on_every_screen_in_voice() {
     harness.intent(Intent::SelectServer(B));
     assert_eq!(call_place(&harness), away, "autre serveur");
     harness.intent(Intent::OpenSettings);
-    assert_eq!(harness.view().call, None, "réglages");
+    assert_eq!(harness.view().call, None, "settings");
     harness.intent(Intent::Cancel);
     assert_eq!(call_place(&harness), away);
     harness.intent(Intent::LeaveVoice);
     assert_eq!(harness.view().call, None);
 }
 
-/// F166 : un clic sur le salon de la barre d'appel ramène au serveur du
-/// vocal, sur la vue d'appel de son salon vocal, d'où qu'on vienne, chat
-/// du salon vocal compris (F184) ; hors vocal, rien.
+/// F166: a click on the call bar's room brings back to the voice's server,
+/// on the call view of its voice room, wherever one comes from, voice
+/// room chat included (F184); outside voice, nothing.
 #[test]
 fn the_call_place_returns_to_the_call() {
     let mut harness = two_servers_at_home();
@@ -185,8 +185,8 @@ fn the_call_place_returns_to_the_call() {
     }
 }
 
-/// F07, F166 : un seul vocal pour tous les serveurs ; en rejoindre un sur
-/// un autre serveur, la barre d'appel le suit, et son clic y ramène.
+/// F07, F166: a single voice for all servers; joining one on
+/// another server, the call bar follows it, and its click brings back to it.
 #[test]
 fn the_call_bar_follows_the_one_voice_channel() {
     let mut harness = two_servers_at_home();
@@ -203,7 +203,7 @@ fn the_call_bar_follows_the_one_voice_channel() {
     assert_eq!(harness.model.screen, Screen::Server(B));
 }
 
-/// Volume des voix donné au moteur pour bob, ou `None` (100 %).
+/// Voices volume given to the engine for bob, or `None` (100%).
 fn bob_volume(harness: &Harness) -> Option<u16> {
     let plan = harness.model.audio_plan(&harness.states).expect("plan");
     plan.settings
@@ -212,23 +212,23 @@ fn bob_volume(harness: &Harness) -> Option<u16> {
         .map(|volume| volume.percent())
 }
 
-/// F182 : le volume des voix multiplie le volume de chacun, borné à
-/// 0–100 %, et s'applique à un participant qui arrive ; la barre d'appel montre
-/// sa valeur.
+/// F182: the voices volume multiplies each person's volume, bounded to
+/// 0–100%, and applies to a participant who arrives; the call bar shows
+/// its value.
 #[test]
 fn the_voice_volume_scales_every_voice() {
     let mut harness = two_servers_at_home();
     harness.intent(Intent::SelectServer(A));
     harness.intent(Intent::JoinVoice(channel(SALON)));
     assert_eq!(bob_volume(&harness), None);
-    let call = harness.view().call.expect("barre d'appel");
+    let call = harness.view().call.expect("call bar");
     assert_eq!(
         (call.volume.value.as_str(), call.volume.permille),
         ("100 %", 1000)
     );
     assert_eq!(call.volume.slider, Slider::VoiceVolume);
 
-    // Bob est à 150 % sur sa fiche ; les voix à 50 % : 75 %.
+    // Bob is at 150% on his card; voices at 50%: 75%.
     harness.intent(Intent::OpenUser(user(BOB)));
     harness.intent(slide(Slider::UserVolume(user(BOB)), 750));
     harness.intent(Intent::Cancel);
@@ -237,7 +237,7 @@ fn the_voice_volume_scales_every_voice() {
     assert_eq!(bob_volume(&harness), Some(75));
     assert_eq!(harness.view().call.expect("barre").volume.value, "50 %");
 
-    // Un participant qui arrive est entendu à 50 %.
+    // A participant who arrives is heard at 50%.
     let carol = user(3);
     harness.message(
         A,
@@ -252,8 +252,8 @@ fn the_voice_volume_scales_every_voice() {
     let plan = harness.model.audio_plan(&harness.states).expect("plan");
     assert_eq!(plan.settings.user_volumes[&carol].percent(), 50);
 
-    // Bornes : au-delà du bord droit, 100 % ; au-delà du gauche, 0 % ; la
-    // même valeur ne s'enregistre pas deux fois.
+    // Bounds: beyond the right edge, 100%; beyond the left, 0%; the
+    // same value is not saved twice.
     harness.intent(slide(Slider::VoiceVolume, 1300));
     assert!(harness.intent(slide(Slider::VoiceVolume, 1000)).is_empty());
     assert_eq!(harness.model.prefs.voice_volume.percent(), 100);
@@ -263,8 +263,8 @@ fn the_voice_volume_scales_every_voice() {
     assert_eq!(bob_volume(&harness), Some(0));
 }
 
-/// F182 : le volume des voix se règle aussi sous une fiche ouverte, et
-/// il est enregistré avec les réglages audio.
+/// F182: the voices volume is also set under an open card, and
+/// it is saved with the audio settings.
 #[test]
 fn the_voice_volume_is_saved() {
     let mut harness = two_servers_at_home();
@@ -273,13 +273,13 @@ fn the_voice_volume_is_saved() {
     harness.intent(Intent::OpenUser(user(BOB)));
     let commands = harness.click(Slider::VoiceVolume, 300);
     let [crate::app::command::Command::SaveAudio(prefs)] = commands.as_slice() else {
-        panic!("enregistrement attendu, reçu {commands:?}");
+        panic!("saving expected, got {commands:?}");
     };
     assert_eq!(prefs.voice_volume.percent(), 30);
 }
 
-/// F166 : sous une fenêtre bloquante, le clic sur la barre d'appel ne
-/// change pas l'écran, comme les onglets.
+/// F166: under a blocking window, the click on the call bar does not
+/// change the screen, like the tabs.
 #[test]
 fn the_call_place_waits_for_a_modal() {
     let mut harness = two_servers_at_home();
@@ -292,8 +292,8 @@ fn the_call_place_waits_for_a_modal() {
     assert!(harness.view().modal.is_some());
 }
 
-/// F70, F166 : le serveur du vocal retiré pendant l'appel, la barre
-/// d'appel disparaît ; s'il était affiché, l'accueil revient.
+/// F70, F166: the voice's server removed during the call, the call
+/// bar disappears; if it was displayed, the home returns.
 #[test]
 fn removing_the_voice_server_drops_the_call_bar() {
     for shown in [false, true] {
@@ -305,15 +305,15 @@ fn removing_the_voice_server_drops_the_call_bar() {
         }
         harness.intent(Intent::RemoveServer(A));
         harness.intent(Intent::ConfirmRemoveServer);
-        assert_eq!(harness.view().call, None, "affiché : {shown}");
+        assert_eq!(harness.view().call, None, "displayed: {shown}");
         let screen = if shown { Screen::Home } else { Screen::Servers };
         assert_eq!(harness.model.screen, screen);
     }
 }
 
-/// F182 : sans état du serveur du vocal (resynchronisation), les volumes
-/// réglés restent atténués ; un utilisateur en ligne pas encore annoncé
-/// dans le canal l'est déjà, sa voix pouvant précéder son `VoiceJoined`.
+/// F182: without the voice server's state (resynchronization), the set
+/// volumes stay attenuated; an online user not yet announced
+/// in the channel already is, their voice possibly preceding their `VoiceJoined`.
 #[test]
 fn the_voice_volume_holds_without_the_voice_roster() {
     let mut harness = two_servers_at_home();
@@ -341,8 +341,8 @@ fn the_voice_volume_holds_without_the_voice_roster() {
     assert_eq!(bob_volume(&harness), Some(75));
 }
 
-/// R2 : mon avatar à droite de la barre du haut, celui du pseudo du
-/// bonjour ; ni sans serveur, ni dans un serveur (pas de barre du haut).
+/// R2: my avatar on the right of the top bar, that of the greeting's
+/// nickname; neither without a server, nor in a server (no top bar).
 #[test]
 fn the_top_bar_shows_my_avatar() {
     let mut harness = Harness::new();
@@ -359,9 +359,9 @@ fn the_top_bar_shows_my_avatar() {
     assert_eq!(harness.view().me, None);
 }
 
-/// R4 : « Retirer ce serveur » est dans le menu du serveur, pour un membre
-/// comme pour un admin, et demande la même confirmation que l'écran hors
-/// ligne.
+/// R4: "Remove this server" is in the server menu, for a member
+/// as for an admin, and asks for the same confirmation as the offline
+/// screen.
 #[test]
 fn the_server_menu_removes_the_server() {
     for role in [Role::Member, Role::Admin] {

@@ -1,9 +1,9 @@
-//! Pages de résultats demandées au serveur, une à la fois (F222) : une
-//! page `search_results` ne dit pas à quelle demande elle répond, elle
-//! est donc rattachée à la seule demande en route. Une demande faite
-//! entre-temps attend son tour, et part quand la précédente a sa page,
-//! son refus ou sa coupure. Chaque demande finit ainsi : jamais de
-//! « Recherche… » sans fin.
+//! Pages of results requested from the server, one at a time (F222): a
+//! `search_results` page does not say which request it answers, so it
+//! is attached to the only request on its way. A request made
+//! in the meantime waits its turn, and goes out when the previous one has its page,
+//! its refusal or its cut. Each request ends that way: never an endless
+//! "Searching…".
 
 use disvoice_protocol::{ChatMessage, ClientMessage, HistoryState};
 
@@ -14,9 +14,9 @@ use crate::servers::{RequestError, ServerId};
 use crate::state::search::{SearchCursor, SearchRequest};
 
 impl AppModel {
-    /// Demande une page de la recherche ouverte : tout de suite si rien
-    /// n'est en route, sinon à son tour. Hors ligne, la recherche échoue
-    /// et « Réessayer » la redemandera.
+    /// Requests a page of the open search: right away if nothing
+    /// is on its way, otherwise in its turn. Offline, the search fails
+    /// and "Retry" will request it again.
     pub(super) fn request_results(&mut self, cursor: SearchCursor) -> Vec<Command> {
         let Some(server) = self.side.shown.search().map(|panel| panel.server) else {
             return Vec::new();
@@ -44,8 +44,8 @@ impl AppModel {
         }
     }
 
-    /// La demande en route est finie : celle qui attendait part, si sa
-    /// recherche est toujours ouverte.
+    /// The request on its way is finished: the one that was waiting goes out, if its
+    /// search is still open.
     pub(super) fn next_results(&mut self) -> Vec<Command> {
         while let Some(sent) = self.side.search.requests.next() {
             let commands = self.send_or_drop(sent);
@@ -56,8 +56,8 @@ impl AppModel {
         Vec::new()
     }
 
-    /// Commande d'une demande qui vient de passer en route ; si sa
-    /// recherche n'est plus ouverte, elle est oubliée sans partir.
+    /// Command of a request that has just gone on its way; if its
+    /// search is no longer open, it is forgotten without going out.
     fn send_or_drop(&mut self, request: SearchRequest) -> Vec<Command> {
         let message = self
             .side
@@ -84,8 +84,8 @@ impl AppModel {
         }
     }
 
-    /// Page `search_results` reçue : celle de la demande en route de ce
-    /// serveur, montrée si elle sert la recherche ouverte.
+    /// `search_results` page received: that of the request on its way for this
+    /// server, shown if it serves the open search.
     pub(super) fn results_arrived(
         &mut self,
         server: ServerId,
@@ -101,9 +101,9 @@ impl AppModel {
         self.next_results()
     }
 
-    /// Demande refusée, ou partie sans réponse (connexion coupée) : la
-    /// recherche ouverte dit pourquoi, et « Réessayer » la redemande. Un
-    /// refus d'une demande déjà oubliée est ignoré.
+    /// Request refused, or gone without an answer (connection cut): the
+    /// open search says why, and "Retry" requests it again. A
+    /// refusal of an already forgotten request is ignored.
     pub(in super::super) fn search_refused(
         &mut self,
         ticket: u64,
@@ -120,8 +120,8 @@ impl AppModel {
         self.next_results()
     }
 
-    /// Connexion perdue : ses demandes n'auront pas de page, la recherche
-    /// ouverte sur ce serveur échoue si elle en attendait une.
+    /// Connection lost: its requests will not get a page, the search
+    /// open on this server fails if it was awaiting one.
     pub(super) fn results_lost(&mut self, server: ServerId) -> Vec<Command> {
         self.side.search.requests.lost(server);
         if let Some(running) = self.running_on(server)

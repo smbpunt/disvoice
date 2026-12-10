@@ -1,15 +1,15 @@
-//! Horloge du thread de traitement (arrivée des trames, tampon de gigue),
-//! remplaçable en test.
+//! Clock of the processing thread (frame arrival, jitter buffer),
+//! replaceable in tests.
 
 use std::time::{Duration, Instant};
 
-/// Source du temps écoulé.
+/// Source of elapsed time.
 pub(crate) trait Clock: Send {
-    /// Temps écoulé depuis une origine fixe.
+    /// Time elapsed since a fixed origin.
     fn now(&self) -> Duration;
 }
 
-/// Horloge monotone du système.
+/// Monotonic system clock.
 pub(crate) struct SystemClock {
     origin: Instant,
 }
@@ -28,7 +28,7 @@ impl Clock for SystemClock {
     }
 }
 
-/// Horloge de test, avancée à la main.
+/// Test clock, advanced by hand.
 #[cfg(test)]
 #[derive(Clone, Default)]
 pub(crate) struct ManualClock {

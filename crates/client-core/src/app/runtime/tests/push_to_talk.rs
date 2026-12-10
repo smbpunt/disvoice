@@ -1,6 +1,6 @@
-//! Push-to-talk de bout en bout (F99, F102) : moteur complet d'Alice, avec
-//! l'écoute de test de la touche, contre un vrai serveur. Sans appui, rien
-//! ne part, même en parlant fort ; à l'appui, Bob l'entend.
+//! Push-to-talk end to end (F99, F102): Alice's complete engine, with
+//! the test key listener, against a real server. Without a press, nothing
+//! goes out, even speaking loudly; on a press, Bob hears her.
 
 use std::time::Duration;
 
@@ -13,7 +13,7 @@ use crate::audio::{Activation, FakeInput, InputBinding, InputEvent, MouseButton}
 
 const KEY: InputBinding = InputBinding::Mouse(MouseButton::Back);
 
-/// Attend que l'écoute suive `wanted`.
+/// Waits for the listener to follow `wanted`.
 pub(super) async fn watched(fake: &FakeInput, wanted: Option<InputBinding>) {
     let deadline = tokio::time::Instant::now() + super::WAIT;
     while fake.watched() != wanted {
@@ -37,22 +37,22 @@ async fn push_to_talk_sends_nothing_without_the_key() {
     let mut bob = Client::launch().await;
     alice.add_server(&server, "alice").await;
     bob.add_server(&server, "bob").await;
-    // Hors du vocal, la touche n'est pas écoutée.
+    // Outside voice, the key is not listened to.
     assert_eq!(fake.watched(), None);
 
     join_salon(&mut alice).await;
     let mut alice_sound = Sound::open(&alice).await;
     join_salon(&mut bob).await;
     let mut bob_sound = Sound::open(&bob).await;
-    bob.wait("Bob connecté", connected).await;
-    bob.wait("Alice dans le salon", |view| {
+    bob.wait("Bob connected", connected).await;
+    bob.wait("Alice in the room", |view| {
         speaking(view, "alice").is_some()
     })
     .await;
     watched(&fake, Some(KEY)).await;
 
-    // Alice parle fort sans appuyer : rien n'arrive chez Bob (passée la
-    // première demi-seconde, où Bob entend son propre son d'arrivée).
+    // Alice speaks loudly without pressing: nothing arrives at Bob's (after
+    // the first half-second, where Bob hears his own arrival sound).
     let mut heard = Vec::new();
     run_for(
         &mut alice_sound,
@@ -72,9 +72,9 @@ async fn push_to_talk_sends_nothing_without_the_key() {
     )
     .await;
     assert_eq!(speaking(&bob.views.borrow(), "alice"), Some(false));
-    assert!(rms(&heard) < 1e-4, "entendu sans appui : {}", rms(&heard));
+    assert!(rms(&heard) < 1e-4, "heard without a press: {}", rms(&heard));
 
-    // Appui : Bob l'entend et la voit parler.
+    // Press: Bob hears her and sees her speak.
     fake.send(InputEvent::Pressed);
     play_until(
         &mut alice_sound,
@@ -84,7 +84,7 @@ async fn push_to_talk_sends_nothing_without_the_key() {
         |view, heard| speaking(view, "alice") == Some(true) && hears_alice(heard),
     )
     .await;
-    // Relâchement : la parole s'arrête, même si Alice continue.
+    // Release: speech stops, even if Alice keeps going.
     fake.send(InputEvent::Released);
     play_until(
         &mut alice_sound,
@@ -95,7 +95,7 @@ async fn push_to_talk_sends_nothing_without_the_key() {
     )
     .await;
 
-    // Hors du vocal, la touche n'est plus écoutée.
+    // Outside voice, the key is no longer listened to.
     alice.send(Intent::LeaveVoice);
     watched(&fake, None).await;
     alice.shutdown().await;

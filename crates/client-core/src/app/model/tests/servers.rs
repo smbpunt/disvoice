@@ -1,5 +1,5 @@
-//! Serveurs : liste (F05), ajout (F01), plusieurs serveurs (F06),
-//! reconnexion visible, alerte d'empreinte et mot de passe redemandé.
+//! Servers: list (F05), adding (F01), several servers (F06),
+//! visible reconnection, fingerprint alert and password asked again.
 
 use std::time::Duration;
 
@@ -27,7 +27,7 @@ fn fill_form(harness: &mut Harness, host: &str, nickname: &str, password: &str) 
     harness.intent(Intent::Edit(Field::Password, password.to_owned()));
 }
 
-/// Formulaire validé et confié au gestionnaire sous l'identifiant `id`.
+/// Form validated and entrusted to the manager under identifier `id`.
 fn submit_form(harness: &mut Harness, id: u32) {
     let commands = harness.intent(Intent::ConfirmAddServer);
     let [
@@ -51,7 +51,7 @@ fn submit_form(harness: &mut Harness, id: u32) {
 fn form_error(harness: &Harness) -> Option<String> {
     match harness.view().modal {
         Some(ModalView::AddServer(form)) => form.error,
-        other => panic!("formulaire attendu, reçu {other:?}"),
+        other => panic!("form expected, got {other:?}"),
     }
 }
 
@@ -80,7 +80,7 @@ fn saved_servers_are_connected_and_listed_at_startup() {
     let view = model.view(&super::TestStates::default());
     let names: Vec<&str> = view.servers.iter().map(|item| item.name.as_str()).collect();
     assert_eq!(names, ["a.example.org:7443", "b.example.org:9000"]);
-    // Le client s'ouvre sur l'accueil (F150) : aucun serveur affiché.
+    // The client opens on the home (F150): no server displayed.
     assert_eq!(model.selected(), None);
     assert_eq!(view.servers[0].badge, ConnectionBadge::Connecting);
     assert!(matches!(view.main, MainView::Home(_)));
@@ -125,7 +125,7 @@ fn refused_additions_explain_why_and_are_dropped() {
             ConnectionStatus::Stopped(StopReason::Refused(ErrorCode::WrongPassword)),
             "Mot de passe du serveur incorrect",
         ),
-        // F66 : serveur protégé, aucun mot de passe saisi.
+        // F66: protected server, no password typed.
         (
             ConnectionStatus::Stopped(StopReason::Refused(ErrorCode::PasswordRequired)),
             "Serveur protégé par mot de passe. Veuillez le saisir.",
@@ -157,7 +157,7 @@ fn refused_additions_explain_why_and_are_dropped() {
             [Command::Remove(ServerId(7))]
         ));
         assert_eq!(form_error(&harness).as_deref(), Some(expected));
-        // L'utilisateur corrige et réessaie.
+        // The user corrects and tries again.
         assert_eq!(harness.intent(Intent::ConfirmAddServer).len(), 1);
     }
 }
@@ -195,7 +195,7 @@ fn changed_certificate_blocks_until_an_explicit_choice() {
     };
     assert_eq!(alert.expected, expected.to_string());
     assert_eq!(alert.presented, presented.to_string());
-    // Bloquante : ni Échap ni autre action ne passent.
+    // Blocking: neither Esc nor any other action goes through.
     assert!(harness.intent(Intent::Cancel).is_empty());
     harness.intent(Intent::SelectServer(ServerId(2)));
     assert_eq!(harness.model.selected(), Some(ServerId(1)));
@@ -221,7 +221,7 @@ fn rejected_certificate_keeps_the_server_blocked() {
     assert_eq!(view.modal, None);
     assert_eq!(view.servers[0].badge, ConnectionBadge::Offline);
     let MainView::Offline(offline) = view.main else {
-        panic!("serveur arrêté attendu");
+        panic!("stopped server expected");
     };
     assert!(offline.status.contains("certificat"));
     assert!(offline.can_reconnect);
@@ -248,7 +248,7 @@ fn wrong_password_at_startup_asks_for_it() {
         [Command::ReconnectWithPassword { server: ServerId(1), password }] if password.as_str() == "sésame"
     ));
     assert_eq!(harness.view().servers[0].badge, ConnectionBadge::Connecting);
-    // Fermé sans répondre, le mot de passe se redemande par « Réessayer ».
+    // Closed without answering, the password is asked again through "Retry".
     status(
         &mut harness,
         1,
@@ -260,16 +260,16 @@ fn wrong_password_at_startup_asks_for_it() {
     assert!(matches!(harness.view().modal, Some(ModalView::Password(_))));
 }
 
-/// Raison affichée dans la fenêtre de mot de passe.
+/// Reason displayed in the password window.
 fn prompt_reason(harness: &Harness) -> String {
     match harness.view().modal {
         Some(ModalView::Password(prompt)) => prompt.reason,
-        other => panic!("mot de passe attendu, reçu {other:?}"),
+        other => panic!("password expected, got {other:?}"),
     }
 }
 
-/// F66 : la fenêtre de mot de passe distingue le mot de passe absent du
-/// mot de passe faux.
+/// F66: the password window tells a missing password from a
+/// wrong one.
 #[test]
 fn password_window_says_whether_it_was_missing_or_wrong() {
     let mut harness = Harness::new();
@@ -313,7 +313,7 @@ fn several_servers_stay_connected_and_switch() {
     harness.connect(1, "Un", Role::Member);
     harness.connect(2, "Deux", Role::Member);
     assert_eq!(harness.server_view().name, "Un");
-    // Un message arrive sur le serveur non affiché : non-lu du serveur.
+    // A message arrives on the undisplayed server: unread of the server.
     harness.message(
         ServerId(2),
         ServerMessage::MessageCreated {
@@ -329,8 +329,8 @@ fn several_servers_stay_connected_and_switch() {
     assert_eq!(harness.model.selected(), Some(ServerId(2)));
 }
 
-/// F70 : retirer un serveur demande une confirmation ; annulé, rien ne
-/// change ; confirmé, le serveur est oublié.
+/// F70: removing a server asks for confirmation; cancelled, nothing
+/// changes; confirmed, the server is forgotten.
 #[test]
 fn removing_a_server_is_confirmed_then_forgets_it() {
     let mut harness = Harness::new();
@@ -341,7 +341,7 @@ fn removing_a_server_is_confirmed_then_forgets_it() {
         panic!("confirmation attendue");
     };
     assert!(confirm.question.contains("« Un »"), "{}", confirm.question);
-    // Bloquante : rien d'autre ne passe, Échap annule.
+    // Blocking: nothing else goes through, Esc cancels.
     assert!(harness.intent(Intent::SelectServer(ServerId(2))).is_empty());
     assert!(harness.intent(Intent::Cancel).is_empty());
     assert_eq!(harness.view().modal, None);
@@ -353,7 +353,7 @@ fn removing_a_server_is_confirmed_then_forgets_it() {
         commands.as_slice(),
         [Command::Remove(ServerId(1)), Command::SaveServers(list)] if list.iter().count() == 1
     ));
-    // Le serveur affiché retiré, l'accueil revient (F150).
+    // The displayed server removed, the home returns (F150).
     let view = harness.view();
     assert_eq!(view.servers.len(), 1);
     assert_eq!(harness.model.selected(), None);

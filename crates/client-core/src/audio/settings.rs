@@ -1,6 +1,6 @@
-//! Réglages audio personnels (F20–F24, F60, F99, F126) : valeurs bornées,
-//! validées à la construction, et leur ensemble sérialisable pour être
-//! persisté par l'interface.
+//! Personal audio settings (F20–F24, F60, F99, F126): bounded values,
+//! validated at construction, and their serializable set to be
+//! persisted by the interface.
 
 use std::collections::BTreeMap;
 
@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use super::{AudioError, BoundedSetting};
 use crate::i18n::{AudioLabel, Lang};
 
-/// Gain du micro en décibels (F23), de -20 à +20 dB, 0 par défaut.
+/// Microphone gain in decibels (F23), from -20 to +20 dB, 0 by default.
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Default, Serialize, Deserialize)]
 #[serde(try_from = "f32", into = "f32")]
 pub struct MicGain(f32);
@@ -21,7 +21,7 @@ impl MicGain {
     /// Gain maximal, en dB.
     pub const MAX_DB: f32 = 20.0;
 
-    /// Construit un gain ; refuse les valeurs hors bornes ou non finies.
+    /// Builds a gain; refuses out-of-bounds or non-finite values.
     pub fn from_db(db: f32) -> Result<Self, AudioError> {
         if (Self::MIN_DB..=Self::MAX_DB).contains(&db) {
             Ok(Self(db))
@@ -55,18 +55,18 @@ impl From<MicGain> for f32 {
     }
 }
 
-/// Seuil d'activation vocale en dBFS (F20), de -70 à 0, -50 par défaut.
+/// Voice activation threshold in dBFS (F20), from -70 to 0, -50 by default.
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Serialize, Deserialize)]
 #[serde(try_from = "f32", into = "f32")]
 pub struct VoiceThreshold(f32);
 
 impl VoiceThreshold {
-    /// Seuil minimal (le plus sensible), en dBFS.
+    /// Minimum threshold (the most sensitive), in dBFS.
     pub const MIN_DBFS: f32 = -70.0;
     /// Seuil maximal, en dBFS.
     pub const MAX_DBFS: f32 = 0.0;
 
-    /// Construit un seuil ; refuse les valeurs hors bornes ou non finies.
+    /// Builds a threshold; refuses out-of-bounds or non-finite values.
     pub fn from_dbfs(dbfs: f32) -> Result<Self, AudioError> {
         if (Self::MIN_DBFS..=Self::MAX_DBFS).contains(&dbfs) {
             Ok(Self(dbfs))
@@ -101,7 +101,7 @@ impl From<VoiceThreshold> for f32 {
     }
 }
 
-/// Volume d'un autre utilisateur, local au client (F24), de 0 à 200 %.
+/// Volume of another user, local to the client (F24), from 0 to 200%.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(try_from = "u16", into = "u16")]
 pub struct UserVolume(u16);
@@ -152,7 +152,7 @@ impl From<UserVolume> for u16 {
     }
 }
 
-/// Volume des sons d'interface (F60), de 0 à 100 %, 50 % par défaut.
+/// Volume of the interface sounds (F60), from 0 to 100%, 50% by default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(try_from = "u16", into = "u16")]
 pub struct CueVolume(u16);
@@ -201,51 +201,51 @@ impl From<CueVolume> for u16 {
     }
 }
 
-/// Étage ou fonction activé ou non (annulation d'écho, F23 ; sons
-/// d'interface, F60).
+/// Stage or function on or off (echo cancellation, F23; interface
+/// sounds, F60).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Toggle {
-    /// L'étage traite le signal.
+    /// The stage processes the signal.
     #[default]
     On,
-    /// L'étage laisse passer le signal tel quel.
+    /// The stage lets the signal through as is.
     Off,
 }
 
-/// Mode d'activation du micro (F20, F99).
+/// Microphone activation mode (F20, F99).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Activation {
-    /// La voix est transmise quand elle dépasse le seuil.
+    /// The voice is transmitted when it exceeds the threshold.
     #[default]
     Voice,
-    /// La voix est transmise tant que la touche est enfoncée, et 200 ms
-    /// après (F102).
+    /// The voice is transmitted as long as the key is pressed, and 200 ms
+    /// after (F102).
     PushToTalk,
 }
 
 impl Activation {
-    /// Les deux modes, dans l'ordre d'affichage.
+    /// The two modes, in display order.
     pub const ALL: [Activation; 2] = [Activation::Voice, Activation::PushToTalk];
 
-    /// Libellé du mode en français (export de débogage, F189) ;
-    /// l'interface prend [`Self::text`].
+    /// Label of the mode in French (debug export, F189);
+    /// the interface uses [`Self::text`].
     pub fn label(self) -> &'static str {
         self.text(Lang::Fr)
     }
 
-    /// Libellé du mode dans la langue de l'interface.
+    /// Label of the mode in the interface language.
     pub fn text(self, lang: Lang) -> &'static str {
         AudioLabel::Activation(self).text(lang)
     }
 }
 
-/// Niveau de réduction de bruit (F126). « Avancée » (DeepFilterNet) n'existe
-/// que dans un client construit avec la feature `deepfilter` : sans elle, un
-/// réglage `advanced` relu retombe sur « Standard » (F128). L'ancien réglage
-/// activé (`on`) devient « Standard », l'ancien réglage désactivé (`off`)
-/// reste « Désactivée ».
+/// Noise reduction level (F126). "Advanced" (DeepFilterNet) exists
+/// only in a client built with the `deepfilter` feature: without it, a read-back
+/// `advanced` setting falls back to "Standard" (F128). The old setting
+/// enabled (`on`) becomes "Standard", the old setting disabled (`off`)
+/// stays "Disabled".
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum NoiseReduction {
@@ -256,13 +256,13 @@ pub enum NoiseReduction {
     #[serde(alias = "on")]
     #[cfg_attr(not(feature = "deepfilter"), serde(alias = "advanced"))]
     Standard,
-    /// DeepFilterNet 3 : filtre mieux, mais ajoute 30 ms de latence.
+    /// DeepFilterNet 3: filters better, but adds 30 ms of latency.
     #[cfg(feature = "deepfilter")]
     Advanced,
 }
 
 impl NoiseReduction {
-    /// Les niveaux proposés par ce client, dans l'ordre d'affichage.
+    /// The levels offered by this client, in display order.
     #[cfg(feature = "deepfilter")]
     pub const AVAILABLE: &'static [NoiseReduction] = &[
         NoiseReduction::Off,
@@ -270,25 +270,25 @@ impl NoiseReduction {
         NoiseReduction::Advanced,
     ];
 
-    /// Les niveaux proposés par ce client, dans l'ordre d'affichage.
+    /// The levels offered by this client, in display order.
     #[cfg(not(feature = "deepfilter"))]
     pub const AVAILABLE: &'static [NoiseReduction] =
         &[NoiseReduction::Off, NoiseReduction::Standard];
 
-    /// Libellé du niveau en français (export de débogage, F189) ;
-    /// l'interface prend [`Self::text`].
+    /// Label of the level in French (debug export, F189);
+    /// the interface uses [`Self::text`].
     pub fn label(self) -> &'static str {
         self.text(Lang::Fr)
     }
 
-    /// Libellé du niveau dans la langue de l'interface.
+    /// Label of the level in the interface language.
     pub fn text(self, lang: Lang) -> &'static str {
         AudioLabel::Noise(self).text(lang)
     }
 
-    /// Mise en garde à afficher sous les niveaux quand celui-ci est
-    /// proposé (F126 : « Avancée » peut ajouter de la latence), dans la
-    /// langue de l'interface.
+    /// Warning to show under the levels when this one is
+    /// offered (F126: "Advanced" may add latency), in the
+    /// interface language.
     #[cfg_attr(not(feature = "deepfilter"), allow(unused_variables))]
     pub fn caveat_text(self, lang: Lang) -> Option<&'static str> {
         match self {
@@ -299,22 +299,22 @@ impl NoiseReduction {
     }
 }
 
-/// Micro et casque (F21). Le casque coupé coupe aussi le micro : il n'existe
-/// pas d'état « casque coupé, micro ouvert ».
+/// Microphone and headset (F21). A muted headset also mutes the microphone: there is
+/// no "headset muted, microphone open" state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MuteState {
-    /// Micro et casque ouverts.
+    /// Microphone and headset open.
     #[default]
     Open,
-    /// Micro coupé, on entend toujours les autres.
+    /// Microphone muted, others still heard.
     MicMuted,
-    /// Casque coupé : on n'entend plus rien et le micro est coupé.
+    /// Headset muted: nothing is heard and the microphone is muted.
     Deafened,
 }
 
 impl MuteState {
-    /// Le micro est-il transmis ?
+    /// Is the microphone transmitted?
     pub fn transmits(self) -> bool {
         match self {
             Self::Open => true,
@@ -322,7 +322,7 @@ impl MuteState {
         }
     }
 
-    /// Entend-on les autres ?
+    /// Are the others heard?
     pub fn plays(self) -> bool {
         match self {
             Self::Open | Self::MicMuted => true,
@@ -331,56 +331,56 @@ impl MuteState {
     }
 }
 
-/// Périphérique choisi (F22) : celui du système ou un périphérique précis,
-/// désigné par l'identifiant stable rendu par
-/// [`super::AudioEngine::input_devices`] ou
+/// Device chosen (F22): the system's or a specific device,
+/// designated by the stable identifier returned by
+/// [`super::AudioEngine::input_devices`] or
 /// [`super::AudioEngine::output_devices`].
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "type", content = "id")]
 pub enum DeviceChoice {
-    /// Périphérique par défaut du système.
+    /// System default device.
     #[default]
     SystemDefault,
-    /// Périphérique désigné par son identifiant.
+    /// Device designated by its identifier.
     Device(String),
 }
 
-/// Ensemble des réglages audio personnels, sérialisable pour être persisté
-/// par l'interface.
+/// Set of personal audio settings, serializable to be persisted
+/// by the interface.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AudioSettings {
-    /// Périphérique d'entrée (F22).
+    /// Input device (F22).
     pub input: DeviceChoice,
-    /// Périphérique de sortie (F22).
+    /// Output device (F22).
     pub output: DeviceChoice,
-    /// Seuil d'activation vocale (F20).
+    /// Voice activation threshold (F20).
     pub threshold: VoiceThreshold,
-    /// Gain du micro (F23).
+    /// Microphone gain (F23).
     pub gain: MicGain,
-    /// Mode d'activation du micro (F99).
+    /// Microphone activation mode (F99).
     pub activation: Activation,
-    /// Réduction de bruit (F126) ; l'ancien nom du champ est repris.
+    /// Noise reduction (F126); the field's old name is accepted.
     #[serde(alias = "noise_suppression")]
     pub noise_reduction: NoiseReduction,
-    /// Annulation d'écho (F23).
+    /// Echo cancellation (F23).
     pub echo_cancellation: Toggle,
-    /// Micro et casque (F21).
+    /// Microphone and headset (F21).
     pub mute: MuteState,
-    /// Sons d'interface du canal vocal (F58, F60).
+    /// Interface sounds of the voice channel (F58, F60).
     pub cues: Toggle,
-    /// Volume des sons d'interface (F60).
+    /// Volume of the interface sounds (F60).
     pub cue_volume: CueVolume,
-    /// Volume par utilisateur du serveur où l'on parle (F24) ; absent :
-    /// 100 %. Les identifiants étant propres à un serveur, l'interface
-    /// garde une table par serveur.
+    /// Per-user volume of the server where one speaks (F24); absent:
+    /// 100%. The identifiers being specific to a server, the interface
+    /// keeps one table per server.
     pub user_volumes: BTreeMap<UserId, UserVolume>,
-    /// Volume du partage regardé (F123), à part de celui des voix.
+    /// Volume of the watched share (F123), separate from that of the voices.
     pub share_volume: UserVolume,
 }
 
 impl AudioSettings {
-    /// Volume d'un utilisateur (100 % s'il n'a pas été réglé).
+    /// Volume of a user (100% if not set).
     pub fn user_volume(&self, user: UserId) -> UserVolume {
         self.user_volumes.get(&user).copied().unwrap_or_default()
     }

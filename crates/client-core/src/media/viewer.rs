@@ -1,8 +1,8 @@
-//! Partage regardé (F120, F123) : un fil dédié décode les images que la
-//! session `screen` juge décodables et publie la dernière pour
-//! l'affichage. Une erreur de décodage fait redemander une image clé. Le son
-//! du partage ne passe pas par ici : la session le donne directement au
-//! moteur audio, qui le joue à son volume.
+//! Watched share (F120, F123): a dedicated thread decodes the images the
+//! `screen` session judges decodable and publishes the latest for
+//! display. A decoding error makes a key frame be requested again. The share
+//! sound does not go through here: the session gives it directly to the
+//! audio engine, which plays it at its volume.
 
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
@@ -15,21 +15,21 @@ use super::frame::VideoFrame;
 use super::traits::VideoDecoder;
 use crate::voice::screen_transport::{ReceivedVideo, ScreenOutlet};
 
-/// Images reçues en attente de décodage (un quart de seconde à 30 images
-/// par seconde) ; au-delà, la session attend l'image clé suivante.
+/// Images received awaiting decoding (a quarter second at 30 images
+/// per second); beyond that, the session waits for the next key frame.
 const DECODE_QUEUE: usize = 8;
 
-/// Dernière image décodée du partage regardé ; `None` avant la première.
+/// Latest decoded image of the watched share; `None` before the first.
 pub type LatestFrame = watch::Receiver<Option<Arc<VideoFrame>>>;
 
-/// Partage regardé : fil de décodage.
+/// Watched share: decoding thread.
 pub(crate) struct ShareViewer {
     thread: JoinHandle<()>,
     frames: LatestFrame,
 }
 
 impl ShareViewer {
-    /// Lance le fil de décodage ; rend la file à donner à la session.
+    /// Starts the decoding thread; returns the queue to give to the session.
     pub(crate) fn start(
         decoder: Box<dyn VideoDecoder>,
         outlet: ScreenOutlet,
@@ -43,19 +43,19 @@ impl ShareViewer {
         Ok((Self { thread, frames }, queue))
     }
 
-    /// Dernière image décodée.
+    /// Latest decoded image.
     pub(crate) fn frames(&self) -> LatestFrame {
         self.frames.clone()
     }
 
-    /// Attend la fin du fil, qui s'arrête quand la session lâche sa file.
+    /// Waits for the end of the thread, which stops when the session drops its queue.
     pub(crate) async fn join(self) {
         let thread = self.thread;
         if tokio::task::spawn_blocking(move || thread.join())
             .await
             .is_err()
         {
-            tracing::warn!("arrêt du fil de décodage interrompu");
+            tracing::warn!("decoding thread stop interrupted");
         }
     }
 }
@@ -73,7 +73,7 @@ fn decode_loop(
             }
             Ok(None) => {}
             Err(error) => {
-                tracing::debug!("décodage d'une image : {error}");
+                tracing::debug!("decoding an image: {error}");
                 outlet.decode_failed();
             }
         }

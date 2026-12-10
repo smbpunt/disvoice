@@ -1,5 +1,5 @@
-//! Recherche (F220 à F222) : barre de l'en-tête, portée, colonne des
-//! résultats, pages demandées une à une, refus et fermeture.
+//! Search (F220 to F222): header bar, scope, results column,
+//! pages requested one by one, refusal and closing.
 
 use disvoice_protocol::{
     ChatMessage, ClientMessage, ErrorCode, MAX_SEARCH_CHARS, MessageBody, Role, SearchScope,
@@ -16,7 +16,7 @@ use crate::app::view::{
 };
 use crate::servers::RequestError;
 
-/// Message `id` de bob dans `channel_id`, au texte `body`.
+/// Message `id` from bob in `channel_id`, with text `body`.
 pub(super) fn written(id: u64, channel_id: u64, body: &str) -> ChatMessage {
     ChatMessage {
         body: MessageBody::new(body).unwrap(),
@@ -24,7 +24,7 @@ pub(super) fn written(id: u64, channel_id: u64, body: &str) -> ChatMessage {
     }
 }
 
-/// Page `search_results` des messages `ids` d'« annonces », « été {id} ».
+/// `search_results` page of messages `ids` of "annonces", "été {id}".
 pub(super) fn results(ids: &[u64], state: disvoice_protocol::HistoryState) -> ServerMessage {
     ServerMessage::SearchResults {
         messages: ids
@@ -35,13 +35,13 @@ pub(super) fn results(ids: &[u64], state: disvoice_protocol::HistoryState) -> Se
     }
 }
 
-/// Tape `text` dans la barre puis Entrée.
+/// Types `text` in the bar then Enter.
 pub(super) fn search(harness: &mut Harness, text: &str) -> Vec<Command> {
     harness.intent(Intent::Edit(Field::Search, text.to_owned()));
     harness.intent(Intent::Submit(Field::Search))
 }
 
-/// Recherche envoyée parmi les effets : portée, texte, curseur et numéro.
+/// Search sent among the effects: scope, text, cursor and number.
 pub(super) fn search_request(
     commands: &[Command],
 ) -> Option<(SearchScope, String, Option<u64>, u64)> {
@@ -65,36 +65,36 @@ pub(super) fn search_request(
     })
 }
 
-/// Barre de recherche de la rangée du haut, serveur ouvert.
+/// Search bar of the top row, server open.
 fn bar(harness: &Harness) -> SearchBarView {
     match harness.view().title_bar {
         TitleBarView::Search(bar) => bar,
-        other => panic!("barre de recherche attendue, reçu {other:?}"),
+        other => panic!("search bar expected, got {other:?}"),
     }
 }
 
-/// Résultats ouverts dans la colonne de droite.
+/// Results open in the right column.
 pub(super) fn shown(harness: &Harness) -> SearchView {
     match harness.server_view().side {
         SideView::Search(search) => search,
-        other => panic!("résultats attendus, reçu {other:?}"),
+        other => panic!("results expected, got {other:?}"),
     }
 }
 
 pub(super) fn items(harness: &Harness) -> Vec<SearchItemView> {
     match shown(harness).body {
         SearchBody::Items(items) => items,
-        other => panic!("résultats attendus, reçu {other:?}"),
+        other => panic!("results expected, got {other:?}"),
     }
 }
 
-/// Résultats affichés, par le saut de chacun.
+/// Displayed results, by each one's jump.
 pub(super) fn found(harness: &Harness) -> Vec<u64> {
     items(harness)
         .iter()
         .map(|item| match item.jump {
             Intent::JumpToMessage(_, id) => id.get(),
-            ref other => panic!("saut attendu, reçu {other:?}"),
+            ref other => panic!("jump expected, got {other:?}"),
         })
         .collect()
 }
@@ -115,9 +115,9 @@ fn this_channel(id: u64) -> SearchScope {
     }
 }
 
-/// F220, F221 : une recherche vide ou faite de mots d'un seul caractère
-/// n'est pas envoyée ; vide, rien ne s'ouvre ; d'un seul caractère, la
-/// colonne le dit.
+/// F220, F221: an empty search or one made of single-character words
+/// is not sent; empty, nothing opens; single-character, the
+/// column says so.
 #[test]
 fn an_empty_or_one_letter_search_is_not_sent() {
     let mut harness = opened(Role::Member);
@@ -131,7 +131,7 @@ fn an_empty_or_one_letter_search_is_not_sent() {
         assert_eq!(shown(&harness).body, SearchBody::TooShort);
         assert_eq!(shown(&harness).more, SearchMore::Complete);
     }
-    // Un mot de deux caractères suffit, même avec d'autres d'un seul.
+    // A two-character word is enough, even with single-character ones.
     let commands = search(&mut harness, "a été");
     assert_eq!(
         search_request(&commands).map(|(_, text, ..)| text),
@@ -140,9 +140,9 @@ fn an_empty_or_one_letter_search_is_not_sent() {
     assert_eq!(shown(&harness).body, SearchBody::Searching);
 }
 
-/// F221 : la barre prend 100 caractères au plus, la borne du protocole ;
-/// un collage plus long est coupé. `Field::empty_text` est le contenu que
-/// l'interface crée pour le champ (`TextInput::new`).
+/// F221: the bar takes 100 characters at most, the protocol's bound;
+/// a longer paste is cut. `Field::empty_text` is the content the
+/// interface creates for the field (`TextInput::new`).
 #[test]
 fn the_search_bar_takes_a_hundred_characters_at_most() {
     assert_eq!(Field::Search.max_chars(), Some(MAX_SEARCH_CHARS));
@@ -152,9 +152,9 @@ fn the_search_bar_takes_a_hundred_characters_at_most() {
     assert_eq!(bar.text().chars().count(), 100);
 }
 
-/// F220 : « Ce canal » par défaut, le canal affiché, en haut des
-/// résultats ; « Tout le serveur » choisi relance tout de suite la
-/// recherche affichée, depuis sa première page.
+/// F220: "This channel" by default, the displayed channel, at the top of the
+/// results; "Whole server" chosen relaunches the displayed
+/// search right away, from its first page.
 #[test]
 fn this_channel_is_the_default_scope() {
     let mut harness = opened(Role::Member);
@@ -170,7 +170,7 @@ fn this_channel_is_the_default_scope() {
     );
     assert!(scopes[0].selected && !scopes[1].selected);
     harness.message(SERVER, results(&[160], MORE));
-    // La barre a changé depuis : la relance garde le texte cherché.
+    // The bar has changed since: the relaunch keeps the searched text.
     harness.intent(Intent::Edit(Field::Search, "hiver".to_owned()));
     let commands = harness.intent(scopes[1].intent.clone());
     assert_eq!(
@@ -181,19 +181,19 @@ fn this_channel_is_the_default_scope() {
     assert_eq!(shown(&harness).body, SearchBody::Searching);
     harness.message(SERVER, results(&[150], DONE));
     assert_eq!(found(&harness), [150]);
-    // La portée déjà choisie ne relance rien.
+    // The scope already chosen relaunches nothing.
     assert!(harness.intent(scopes[1].intent.clone()).is_empty());
 }
 
-/// F220 : sans recherche affichée, changer de portée ne lance rien ; la
-/// portée vaut pour la recherche suivante.
+/// F220: without a displayed search, changing scope launches nothing; the
+/// scope applies to the next search.
 #[test]
 fn a_scope_change_without_a_search_sends_nothing() {
     let mut harness = opened(Role::Member);
     let server = Intent::Search(SearchIntent::Scope(SearchScopeChoice::Server));
     assert!(harness.intent(server.clone()).is_empty());
     assert_eq!(harness.server_view().side, SideView::Members);
-    // Un seul caractère : rien d'envoyé, rien à relancer.
+    // A single character: nothing sent, nothing to relaunch.
     search(&mut harness, "a");
     let channel = Intent::Search(SearchIntent::Scope(SearchScopeChoice::Channel));
     assert!(harness.intent(channel).is_empty());
@@ -205,9 +205,9 @@ fn a_scope_change_without_a_search_sends_nothing() {
     );
 }
 
-/// F220 : changer de portée pendant qu'une page est en route : une seule
-/// demande sur le fil, la relance attend son tour et la page en retard
-/// n'est pas montrée.
+/// F220: changing scope while a page is on its way: a single
+/// request on the wire, the relaunch waits its turn and the late page
+/// is not shown.
 #[test]
 fn a_scope_change_waits_for_the_page_on_its_way() {
     let mut harness = opened(Role::Member);
@@ -224,9 +224,9 @@ fn a_scope_change_waits_for_the_page_on_its_way() {
     assert_eq!(found(&harness), [120]);
 }
 
-/// F220, F228 : la rangée du haut porte la barre dans un serveur ouvert,
-/// avec son nom dans l'invite ; sur l'accueil et « Vos serveurs », les
-/// onglets et pas de barre.
+/// F220, F228: the top row carries the bar in an open server,
+/// with its name in the prompt; on the home and "Your servers", the
+/// tabs and no bar.
 #[test]
 fn the_bar_exists_only_in_an_open_server() {
     let mut harness = opened(Role::Member);
@@ -243,8 +243,8 @@ fn the_bar_exists_only_in_an_open_server() {
     assert_eq!(view.field(Field::Search), None);
 }
 
-/// F222 : 25 par page, « Voir plus de résultats » demande ceux d'avant le
-/// dernier reçu, sans doublon ; « Aucun résultat. » sans résultat.
+/// F222: 25 per page, "See more results" requests those before the
+/// last one received, without duplicates; "No results." without a result.
 #[test]
 fn results_are_paged_from_the_last_one_received() {
     let mut harness = opened(Role::Member);
@@ -263,7 +263,7 @@ fn results_are_paged_from_the_last_one_received() {
         Some(Some(90))
     );
     assert_eq!(shown(&harness).more, SearchMore::Loading);
-    // Une seule page à la fois.
+    // A single page at a time.
     assert!(
         harness
             .intent(Intent::Search(SearchIntent::More))
@@ -283,13 +283,13 @@ fn results_are_paged_from_the_last_one_received() {
     assert_eq!(shown(&harness).body, SearchBody::Empty);
 }
 
-/// Une nouvelle recherche rend caduque celle en route : elle attend son
-/// tour, et la page en retard n'est pas montrée.
+/// A new search makes the one on its way obsolete: it waits its
+/// turn, and the late page is not shown.
 #[test]
 fn a_new_search_makes_the_late_page_stale() {
     let mut harness = opened(Role::Member);
     assert!(search_request(&search(&mut harness, "été")).is_some());
-    // Rien ne part tant que la première n'a pas sa page.
+    // Nothing goes out as long as the first has not had its page.
     assert_eq!(search_request(&search(&mut harness, "hiver")), None);
     assert_eq!(shown(&harness).body, SearchBody::Searching);
     let commands = harness.message(SERVER, results(&[160], DONE));
@@ -302,8 +302,8 @@ fn a_new_search_makes_the_late_page_stale() {
     assert_eq!(found(&harness), [120]);
 }
 
-/// Un refus : texte du catalogue et « Réessayer », jamais « Recherche… »
-/// sans fin ; la redemande repart de la page refusée.
+/// A refusal: catalogue text and "Retry", never an endless "Searching…";
+/// the new request restarts from the refused page.
 #[test]
 fn a_refusal_can_be_retried() {
     let mut harness = opened(Role::Member);
@@ -314,11 +314,11 @@ fn a_refusal_can_be_retried() {
         RequestError::Rejected(ErrorCode::NotFound),
     );
     let SearchBody::Failed(failure) = shown(&harness).body else {
-        panic!("échec attendu");
+        panic!("failure expected");
     };
     assert!(failure.text.starts_with("Recherche impossible : "));
     assert_eq!(failure.retry, Intent::Search(SearchIntent::Retry));
-    // Un refus d'une demande inconnue ne change rien.
+    // A refusal of an unknown request changes nothing.
     refuse_search(&mut harness, ticket + 7, RequestError::Interrupted);
     let commands = harness.intent(failure.retry);
     let (.., before, again) = search_request(&commands).unwrap();
@@ -333,7 +333,7 @@ fn a_refusal_can_be_retried() {
     );
     assert_eq!(found(&harness), [160, 120]);
     let SearchMore::Failed(failure) = shown(&harness).more else {
-        panic!("échec de la page suivante attendu");
+        panic!("next page failure expected");
     };
     let commands = harness.intent(failure.retry);
     assert_eq!(
@@ -342,8 +342,8 @@ fn a_refusal_can_be_retried() {
     );
 }
 
-/// F222 : les résultats restent au changement de canal ; « Ce canal » vaut
-/// alors le canal affiché. Un autre serveur rend la colonne aux membres.
+/// F222: the results stay on channel change; "This channel" then
+/// means the displayed channel. Another server gives the column back to the members.
 #[test]
 fn results_stay_when_the_channel_changes() {
     let mut harness = opened(Role::Member);
@@ -364,7 +364,7 @@ fn results_stay_when_the_channel_changes() {
     harness.connect(2, "Deux", Role::Member);
     harness.intent(Intent::SelectServer(crate::servers::ServerId(2)));
     assert_eq!(harness.server_view().side, SideView::Members);
-    // La barre de l'autre serveur ne garde ni le texte ni la portée.
+    // The other server's bar keeps neither the text nor the scope.
     assert_eq!(bar(&harness).query.text, "");
     assert_eq!(harness.model.side.search.scope, SearchScopeChoice::Channel);
 }
@@ -381,8 +381,8 @@ fn another_server_gets_an_empty_bar() {
     assert_eq!(harness.server_view().side, SideView::Members);
 }
 
-/// F183, F218, F222 : épinglés, puis résultats à leur place, puis les
-/// épinglés à nouveau à la place des résultats.
+/// F183, F218, F222: pinned, then results in their place, then the
+/// pinned again in place of the results.
 #[test]
 fn pins_then_results_then_pins() {
     let mut harness = opened(Role::Member);
@@ -396,10 +396,10 @@ fn pins_then_results_then_pins() {
     assert_eq!(bar(&harness).query.text, "");
 }
 
-/// F222 : fermer la recherche rend la colonne aux membres, qu'elle ait
-/// remplacé les épinglés ou non ; la barre se vide, « Ce canal » revient
-/// et la zone d'écriture reprend le focus. Rouvrir les épinglés remplace
-/// les résultats.
+/// F222: closing the search gives the column back to the members, whether it
+/// replaced the pinned or not; the bar empties, "This channel" comes back
+/// and the composer takes the focus back. Reopening the pinned replaces
+/// the results.
 #[test]
 fn closing_gives_the_column_back_to_the_members() {
     let mut harness = opened(Role::Member);
@@ -419,11 +419,11 @@ fn closing_gives_the_column_back_to_the_members() {
     assert_eq!(closed.query.text, "");
     assert!(closed.query.revision > before.field(Field::Search).unwrap().revision);
     assert_eq!(harness.model.side.search.scope, SearchScopeChoice::Channel);
-    // La page en retard de la recherche fermée est ignorée.
+    // The late page of the closed search is ignored.
     harness.message(SERVER, results(&[160], DONE));
     assert_eq!(harness.server_view().side, SideView::Members);
-    // Ouverts par-dessus les épinglés, fermés : les membres, pas les
-    // épinglés ; les épinglés rouverts remplacent les résultats.
+    // Opened over the pinned, closed: the members, not the
+    // pinned; the reopened pinned replace the results.
     toggle(&mut harness);
     harness.intent(Intent::Search(SearchIntent::Scope(
         SearchScopeChoice::Server,

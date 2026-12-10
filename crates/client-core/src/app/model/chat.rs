@@ -1,7 +1,7 @@
-//! Canaux et chat : canal affiché (F06, F11), historique par pages de 50
-//! en remontant (F32), envoi, modification et suppression (F30, F33, F34),
-//! marquage comme lu (F35), texte analysé gardé et spoilers révélés
-//! (F190 à F194, F200).
+//! Channels and chat: displayed channel (F06, F11), history by pages of 50
+//! going back (F32), sending, editing and deleting (F30, F33, F34),
+//! marking as read (F35), parsed text kept and revealed spoilers
+//! (F190 to F194, F200).
 
 use std::ops::Range;
 
@@ -19,8 +19,8 @@ use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
 
 impl AppModel {
-    /// Affiche le chat d'un canal du serveur affiché, salon vocal compris :
-    /// l'appel continue, réduit à sa barre (F184).
+    /// Displays the chat of a channel of the displayed server, voice room included:
+    /// the call continues, reduced to its bar (F184).
     pub(super) fn select_channel(
         &mut self,
         channel: ChannelId,
@@ -42,8 +42,8 @@ impl AppModel {
         self.refresh_current(states)
     }
 
-    /// Donne un canal affiché au serveur s'il n'en a pas (ou plus) : le
-    /// premier canal texte, sinon le premier canal.
+    /// Gives a displayed channel to the server if it has none (or no longer): the
+    /// first text channel, otherwise the first channel.
     pub(super) fn ensure_channel(&mut self, server: ServerId, states: &dyn ServerStates) {
         let Some(state) = states.state(server) else {
             return;
@@ -67,9 +67,9 @@ impl AppModel {
         slot.fetched.clear();
     }
 
-    /// Canal affiché : première page d'historique si elle n'a pas été
-    /// demandée, puis marquage comme lu, sauf derrière la vue d'appel, qui
-    /// cache son chat (F181).
+    /// Displayed channel: first history page if it has not been
+    /// requested, then marking as read, except behind the call view, which
+    /// hides its chat (F181).
     pub(super) fn refresh_current(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let Some((server, channel)) = self.current() else {
             return Vec::new();
@@ -95,7 +95,7 @@ impl AppModel {
         commands
     }
 
-    /// Page d'historique précédente du canal affiché (F32).
+    /// Previous history page of the displayed channel (F32).
     pub(super) fn load_older(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let Some((server, channel)) = self.current() else {
             return Vec::new();
@@ -103,7 +103,7 @@ impl AppModel {
         let Some(state) = states.state(server) else {
             return Vec::new();
         };
-        // Pendant un saut, la page attendue est celle du saut (F214).
+        // During a jump, the awaited page is that of the jump (F214).
         let jumping = self.thread.awaiting().is_some();
         let Some(slot) = self.slot_mut(server) else {
             return Vec::new();
@@ -159,16 +159,16 @@ impl AppModel {
             message,
             purpose,
         }];
-        // Envoyer un message ramène au bas du fil (F214) ; le serveur
-        // traite l'envoi avant la page des derniers messages, qui le
-        // contient donc.
+        // Sending a message brings back to the bottom of the thread (F214); the server
+        // processes the send before the latest messages page, which
+        // therefore contains it.
         if sending {
             commands.extend(self.return_to_latest(server, channel, states));
         }
         commands
     }
 
-    /// Modifier un de ses messages du canal affiché (F33).
+    /// Edit one of one's messages of the displayed channel (F33).
     pub(super) fn start_edit(&mut self, id: MessageId, states: &dyn ServerStates) -> Vec<Command> {
         let Some((server, channel)) = self.current() else {
             return Vec::new();
@@ -187,8 +187,8 @@ impl AppModel {
         Vec::new()
     }
 
-    /// Supprimer un message du canal affiché : le sien, ou n'importe lequel
-    /// pour un admin (F33, F34).
+    /// Delete a message of the displayed channel: one's own, or any
+    /// for an admin (F33, F34).
     pub(super) fn delete_message(
         &mut self,
         id: MessageId,
@@ -214,11 +214,11 @@ impl AppModel {
         }]
     }
 
-    /// Garde le texte analysé des messages chargés du canal affiché (F190
-    /// à F194, F200) : appelé avant chaque écran publié, il n'analyse que
-    /// les messages nouveaux ou modifiés, ou tous si le canal affiché ou
-    /// son réglage de mise en forme a changé (F199, bascule à chaud). Les
-    /// extraits de la liste des épinglés ouverte suivent (F218).
+    /// Keeps the parsed text of the loaded messages of the displayed channel (F190
+    /// to F194, F200): called before each published screen, it only parses
+    /// the new or edited messages, or all of them if the displayed channel or
+    /// its formatting setting changed (F199, live toggle). The
+    /// excerpts of the open pinned list follow (F218).
     pub(crate) fn sync_bodies(&mut self, states: &dyn ServerStates) {
         self.sync_pin_excerpts(states);
         self.sync_search_excerpts(states);
@@ -246,9 +246,9 @@ impl AppModel {
         );
     }
 
-    /// Bouton de la barre d'outils ou raccourci de la zone d'écriture,
-    /// pendant l'écriture comme pendant la modification d'un message
-    /// (F195, F196) ; sans effet dans un canal sans mise en forme (F200).
+    /// Toolbar button or composer shortcut,
+    /// while writing as while editing a message
+    /// (F195, F196); no effect in a channel without formatting (F200).
     pub(super) fn format(
         &mut self,
         button: FormatButton,
@@ -261,7 +261,7 @@ impl AppModel {
         Vec::new()
     }
 
-    /// Réglage de mise en forme du canal affiché (F199).
+    /// Formatting setting of the displayed channel (F199).
     pub(super) fn current_formatting(
         &self,
         states: &dyn ServerStates,
@@ -272,7 +272,7 @@ impl AppModel {
         Some(info.formatting)
     }
 
-    /// Révèle un spoiler d'un message du canal affiché (F193).
+    /// Reveals a spoiler of a message of the displayed channel (F193).
     pub(super) fn reveal_spoiler(
         &mut self,
         id: MessageId,
@@ -284,7 +284,7 @@ impl AppModel {
         Vec::new()
     }
 
-    /// Page d'historique non reçue : elle pourra être redemandée.
+    /// History page not received: it can be requested again.
     fn history_failed(&mut self, server: ServerId, channel: ChannelId) {
         if let Some(slot) = self.slot_mut(server) {
             slot.loading.remove(&channel);
@@ -292,8 +292,8 @@ impl AppModel {
         }
     }
 
-    /// Une requête a échoué : on l'explique, et le brouillon d'un message
-    /// non envoyé est rendu.
+    /// A request failed: it is explained, and the draft of a message
+    /// not sent is given back.
     pub(crate) fn request_failed(
         &mut self,
         server: ServerId,
@@ -302,28 +302,28 @@ impl AppModel {
     ) {
         let failed: fn(String) -> ChatText = match purpose {
             Purpose::Share(why) => {
-                // Refus du partage : passés par `request_answered`.
-                tracing::debug!("requête du partage refusée ({why:?}) : {error}");
+                // Share refusal: passed through `request_answered`.
+                tracing::debug!("share request refused ({why:?}): {error}");
                 return;
             }
             Purpose::Speaking => {
-                tracing::debug!("début ou fin de parole non annoncé : {error}");
+                tracing::debug!("speech start or end not announced: {error}");
                 return;
             }
-            // Saut refusé : passé par `jump_refused`.
+            // Jump refused: passed through `jump_refused`.
             Purpose::Jump(..) => return,
-            // Épinglés : passés par `pins_refused`.
+            // Pinned: passed through `pins_refused`.
             Purpose::Pin(_) | Purpose::Pins(..) => return,
-            // Recherche : passée par `search_refused`.
+            // Search: passed through `search_refused`.
             Purpose::Search(_) => return,
             Purpose::Admin(action) => return self.admin_failed(action, error),
             Purpose::Token => return self.token_failed(error),
             Purpose::React => return self.reaction_failed(error),
             Purpose::Reactors(message, emoji) => {
-                tracing::debug!("qui a réagi : demande refusée : {error}");
+                tracing::debug!("who reacted: request refused: {error}");
                 return self.reactors_failed(server, message, emoji);
             }
-            // Réponse : passée par `reply_failed`.
+            // Reply: passed through `reply_failed`.
             Purpose::Reply(_) => return,
             Purpose::Send(body) => {
                 self.composer.restore(&body, &mut self.revisions);
@@ -343,14 +343,14 @@ impl AppModel {
     }
 }
 
-/// Demande la page d'historique antérieure au plus ancien message chargé,
-/// ou les derniers messages s'il n'y en a aucun (F32).
+/// Requests the history page prior to the oldest loaded message,
+/// or the latest messages if there are none (F32).
 fn fetch_older(server: ServerId, channel: ChannelId, state: &ServerState) -> Command {
     let anchor = HistoryAnchor::older_than(state.oldest_loaded(channel));
     fetch(server, channel, anchor)
 }
 
-/// Marque le canal lu jusqu'au dernier message chargé, s'il a des non-lus.
+/// Marks the channel read up to the last loaded message, if it has unreads.
 pub(super) fn mark_read(
     server: ServerId,
     channel: ChannelId,

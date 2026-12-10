@@ -1,5 +1,5 @@
-//! Tests purs du rangement (F173 à F179), sans disque : chaque opération,
-//! les trois tris, les dépôts ; le fichier dans `file.rs`.
+//! Pure tests of the arrangement (F173 to F179), without disk: each operation,
+//! the three sorts, the drops; the file in `file.rs`.
 
 mod drops;
 mod file;
@@ -15,7 +15,7 @@ fn address(name: &str) -> ServerAddress {
     format!("{name}.example.org").parse().unwrap()
 }
 
-/// Serveurs ajoutés, dans l'ordre de la liste.
+/// Servers added, in list order.
 fn known(names: &[&str]) -> Vec<ServerAddress> {
     names.iter().map(|name| address(name)).collect()
 }
@@ -24,7 +24,7 @@ fn name(text: &str) -> FolderName {
     FolderName::new(text).unwrap()
 }
 
-/// Serveur connecté sans non-lu, nommé comme son adresse.
+/// Connected server with no unread, named like its address.
 fn quiet(name: &str) -> Entry {
     online(name, Activity::default())
 }
@@ -37,7 +37,7 @@ fn online(name: &str, activity: Activity) -> Entry {
     }
 }
 
-/// Noms des cartes aux places données.
+/// Names of the cards at the given places.
 fn names(entries: &[Entry], places: &[usize]) -> Vec<String> {
     places
         .iter()
@@ -45,7 +45,7 @@ fn names(entries: &[Entry], places: &[usize]) -> Vec<String> {
         .collect()
 }
 
-/// F176 : 1 à 32 caractères, sur une ligne, sans blancs autour.
+/// F176: 1 to 32 characters, on one line, without blanks around.
 #[test]
 fn folder_names_are_checked() {
     assert_eq!(name("  Jeux ").as_str(), "Jeux");
@@ -71,8 +71,8 @@ fn folder_names_are_checked() {
     );
 }
 
-/// F175 : l'étoile ajoute aux favoris puis en retire ; un favori reste
-/// dans son dossier et apparaît dans les deux sections.
+/// F175: the star adds to the favorites then removes; a favorite stays
+/// in its folder and appears in both sections.
 #[test]
 fn a_favorite_stays_in_its_folder() {
     let mut library = Library::default();
@@ -92,21 +92,21 @@ fn a_favorite_stays_in_its_folder() {
     assert_eq!(library.folder_of(&servers[0]), Some(jeux));
 }
 
-/// F176 : créer, renommer, colorer, replier, supprimer ; les serveurs d'un
-/// dossier supprimé reviennent dans « Sans dossier ».
+/// F176: create, rename, color, collapse, delete; the servers of a
+/// deleted folder go back to "No folder".
 #[test]
 fn folders_are_created_renamed_colored_collapsed_and_deleted() {
     let mut library = Library::default();
     let first = library.create_folder(name("Nouveau dossier"));
     let second = library.create_folder(name("Nouveau dossier"));
-    assert_ne!(first, second, "deux dossiers peuvent porter le même nom");
+    assert_ne!(first, second, "two folders can have the same name");
     assert_ne!(
         library.folder(first).unwrap().color,
         library.folder(second).unwrap().color
     );
     assert!(!library.folder(first).unwrap().collapsed);
     assert!(library.rename_folder(first, name("Jeux")));
-    assert!(!library.rename_folder(first, name("Jeux")), "même nom");
+    assert!(!library.rename_folder(first, name("Jeux")), "same name");
     assert_eq!(library.folder(first).unwrap().name.as_str(), "Jeux");
     assert!(library.set_color(first, Tint::Violet));
     assert!(!library.set_color(first, Tint::Violet));
@@ -116,14 +116,14 @@ fn folders_are_created_renamed_colored_collapsed_and_deleted() {
     let servers = known(&["a"]);
     library.drop_server(&servers[0], Destination::Folder(first), &servers);
     assert!(library.delete_folder(first));
-    assert!(!library.delete_folder(first), "déjà supprimé");
+    assert!(!library.delete_folder(first), "already deleted");
     assert_eq!(library.folder_of(&servers[0]), None);
     assert_eq!(library.arrange(&[quiet("a")]).unfiled, [0]);
     assert_eq!(library.folders().len(), 1);
 }
 
-/// F176 : un serveur est dans un dossier au plus ; le déposer ailleurs le
-/// sort du premier.
+/// F176: a server is in one folder at most; dropping it elsewhere takes it
+/// out of the first.
 #[test]
 fn a_server_is_in_one_folder_at_most() {
     let mut library = Library::default();
@@ -142,7 +142,7 @@ fn a_server_is_in_one_folder_at_most() {
     assert_eq!(library.folder_of(&servers[0]), None);
 }
 
-/// F178 : la zone de dépôt crée un dossier qui contient la carte.
+/// F178: the drop zone creates a folder that contains the card.
 #[test]
 fn the_drop_zone_creates_a_folder() {
     let mut library = Library::default();
@@ -158,8 +158,8 @@ fn the_drop_zone_creates_a_folder() {
     assert_eq!(library.folders().len(), 1);
 }
 
-/// F178 : hors ordre manuel, déposer sur une carte range seulement dans
-/// sa section ; sur un favori, rien ne change.
+/// F178: outside manual order, dropping on a card only places it in
+/// its section; on a favorite, nothing changes.
 #[test]
 fn dropping_on_a_card_outside_manual_order_only_files_it() {
     let mut library = Library::default();
@@ -171,12 +171,12 @@ fn dropping_on_a_card_outside_manual_order_only_files_it() {
     assert!(changed);
     assert_eq!(library.folder_of(&servers[2]), Some(jeux));
     let (_, changed) = library.drop_server(&servers[1], drop_on_a(Section::Favorites), &servers);
-    assert!(!changed, "« Favoris » n'est pas un dossier");
-    assert_eq!(library.manual_order(&servers), servers, "ordre inchangé");
+    assert!(!changed, "\"Favorites\" is not a folder");
+    assert_eq!(library.manual_order(&servers), servers, "order unchanged");
 }
 
-/// F178 : en ordre manuel, la carte se place juste avant celle où elle est
-/// déposée, et prend sa section.
+/// F178: in manual order, the card is placed just before the one it is
+/// dropped on, and takes its section.
 #[test]
 fn dropping_on_a_card_in_manual_order_places_it_before() {
     let mut library = Library::default();
@@ -192,10 +192,10 @@ fn dropping_on_a_card_in_manual_order_places_it_before() {
         ["c", "a", "b"]
     );
     let (_, changed) = library.drop_server(&servers[2], before(0), &servers);
-    assert!(!changed, "déjà juste avant");
+    assert!(!changed, "already just before");
     let (_, changed) = library.drop_server(&servers[0], before(0), &servers);
-    assert!(!changed, "sur elle-même");
-    // Déposée sur une carte d'un dossier, elle y entre aussi.
+    assert!(!changed, "on itself");
+    // Dropped on a card of a folder, it enters it too.
     let jeux = library.create_folder(name("Jeux"));
     library.drop_server(&servers[1], Destination::Folder(jeux), &servers);
     let on_b = Destination::Card(servers[1].clone(), Section::Folder(jeux));
@@ -204,9 +204,9 @@ fn dropping_on_a_card_in_manual_order_places_it_before() {
     assert_eq!(library.manual_order(&servers), known(&["c", "a", "b"]));
 }
 
-/// F179 : un serveur retiré disparaît du rangement ; un serveur ajouté
-/// arrive dans « Sans dossier », en fin d'ordre manuel ; un serveur
-/// inconnu ne se range pas.
+/// F179: a removed server disappears from the arrangement; a server added
+/// arrives in "No folder", at the end of the manual order; an unknown
+/// server is not arranged.
 #[test]
 fn removed_and_added_servers() {
     let mut library = Library::default();
@@ -221,7 +221,7 @@ fn removed_and_added_servers() {
         &servers,
     );
     assert!(library.forget(&servers[0]));
-    assert!(!library.forget(&servers[0]), "déjà oublié");
+    assert!(!library.forget(&servers[0]), "already forgotten");
     assert!(!library.is_favorite(&servers[0]));
     assert_eq!(library.folder_of(&servers[0]), None);
     let now = known(&["b", "c"]);

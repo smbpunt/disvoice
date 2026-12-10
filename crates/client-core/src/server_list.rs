@@ -1,11 +1,11 @@
-//! Serveurs ajoutés par l'utilisateur (F01, F05), dans l'ordre de la liste
-//! « Vos serveurs » (F164), gardés d'un lancement à l'autre.
+//! Servers added by the user (F01, F05), in the order of the
+//! "Your servers" list (F164), kept from one launch to the next.
 //!
-//! Le mot de passe serveur n'est jamais écrit dans ce fichier. Depuis la
-//! V1.3, un mot de passe accepté est gardé à part, dans `passwords.json`,
-//! lisible par le seul propriétaire (module `passwords`, F130 à F132) : ce
-//! fichier-ci reste lisible par tous et peut être copié ou partagé sans
-//! secret.
+//! The server password is never written to this file. Since
+//! V1.3, an accepted password is kept apart, in `passwords.json`,
+//! readable by the owner only (`passwords` module, F130 to F132): this
+//! file stays readable by everyone and can be copied or shared without
+//! secrets.
 
 use std::path::Path;
 
@@ -15,43 +15,43 @@ use serde::{Deserialize, Serialize};
 use crate::address::ServerAddress;
 use crate::files::{Visibility, write_atomic};
 
-/// Nom du fichier de la liste dans le dossier du client.
+/// Name of the list file in the client folder.
 pub const SERVER_LIST_FILE: &str = "servers.json";
 
-/// Version du format du fichier.
+/// Version of the file format.
 const FORMAT_VERSION: u32 = 1;
 
-/// Erreur de lecture ou d'écriture de la liste.
+/// Error reading or writing the list.
 #[derive(Debug, thiserror::Error)]
 pub enum ServerListError {
-    /// Lecture ou écriture du fichier.
+    /// Reading or writing the file.
     #[error("liste des serveurs : {0}")]
     Io(#[from] std::io::Error),
-    /// Contenu illisible.
+    /// Unreadable content.
     #[error("liste des serveurs invalide : {0}")]
     Invalid(String),
 }
 
-/// Serveur ajouté : ce que l'utilisateur a saisi, sans le mot de passe (F01).
+/// Added server: what the user typed, without the password (F01).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SavedServer {
-    /// Hôte et port.
+    /// Host and port.
     pub address: ServerAddress,
-    /// Pseudo sur ce serveur.
+    /// Nickname on this server.
     pub nickname: Nickname,
 }
 
-/// Effet d'un ajout.
+/// Effect of an addition.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Added {
-    /// Nouveau serveur, placé en fin de liste.
+    /// New server, placed at the end of the list.
     New,
-    /// Serveur déjà présent : pseudo mis à jour, place conservée.
+    /// Server already present: nickname updated, place kept.
     Updated,
 }
 
-/// Liste ordonnée des serveurs ajoutés ; une entrée par adresse (une même
-/// identité n'a qu'une session par serveur).
+/// Ordered list of added servers; one entry per address (a given
+/// identity has only one session per server).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ServerList {
     servers: Vec<SavedServer>,
@@ -70,7 +70,7 @@ struct EntryFile {
 }
 
 impl ServerList {
-    /// Ajoute un serveur, ou met à jour le pseudo d'un serveur déjà présent.
+    /// Adds a server, or updates the nickname of a server already present.
     pub fn add(&mut self, server: SavedServer) -> Added {
         match self
             .servers
@@ -88,26 +88,26 @@ impl ServerList {
         }
     }
 
-    /// Retire un serveur ; rend `true` s'il était présent.
+    /// Removes a server; returns `true` if it was present.
     pub fn remove(&mut self, address: &ServerAddress) -> bool {
         let before = self.servers.len();
         self.servers.retain(|server| server.address != *address);
         self.servers.len() != before
     }
 
-    /// Serveur à cette adresse.
+    /// Server at this address.
     pub fn get(&self, address: &ServerAddress) -> Option<&SavedServer> {
         self.servers
             .iter()
             .find(|server| server.address == *address)
     }
 
-    /// Serveurs, dans l'ordre d'ajout.
+    /// Servers, in the order they were added.
     pub fn iter(&self) -> impl Iterator<Item = &SavedServer> {
         self.servers.iter()
     }
 
-    /// Texte JSON du fichier.
+    /// JSON text of the file.
     fn to_json(&self) -> Result<String, ServerListError> {
         let file = ListFile {
             version: FORMAT_VERSION,
@@ -124,7 +124,7 @@ impl ServerList {
             .map_err(|error| ServerListError::Invalid(error.to_string()))
     }
 
-    /// Relit le texte JSON du fichier ; les adresses sont revalidées.
+    /// Reads the file's JSON text back; addresses are re-validated.
     fn from_json(text: &str) -> Result<Self, ServerListError> {
         let invalid = |error: &dyn std::fmt::Display| ServerListError::Invalid(error.to_string());
         let file: ListFile = serde_json::from_str(text).map_err(|error| invalid(&error))?;
@@ -142,7 +142,7 @@ impl ServerList {
         Ok(list)
     }
 
-    /// Charge la liste du dossier du client ; vide si le fichier n'existe pas.
+    /// Loads the list from the client folder; empty if the file does not exist.
     pub fn load(dir: &Path) -> Result<Self, ServerListError> {
         let path = dir.join(SERVER_LIST_FILE);
         if !path.exists() {
@@ -151,7 +151,7 @@ impl ServerList {
         Self::from_json(&std::fs::read_to_string(path)?)
     }
 
-    /// Écrit la liste dans le dossier du client.
+    /// Writes the list to the client folder.
     pub fn save(&self, dir: &Path) -> Result<(), ServerListError> {
         let text = self.to_json()?;
         write_atomic(

@@ -1,17 +1,17 @@
-//! Boutons à paire de signes (gras, italique, barré, code en ligne,
-//! spoiler) : autour du curseur ou de chaque ligne de la sélection.
+//! Buttons with a pair of signs (bold, italic, strikethrough, inline code,
+//! spoiler): around the cursor or each line of the selection.
 //!
-//! Ce qui est déjà mis en forme est demandé à l'analyseur ([`read`]) ;
-//! un ajout n'est gardé que si l'analyseur lit ensuite toute la ligne
-//! sélectionnée avec la mise en forme, sans signe resté visible.
+//! What is already formatted is asked of the parser ([`read`]);
+//! an addition is kept only if the parser then reads the whole selected
+//! line with the formatting, without a sign left visible.
 
 use std::ops::Range;
 
 use super::block::code_block;
 use super::{Edits, FormatButton, Lean, Pair, Run, line_start, read, segments, trimmed};
 
-/// Paire : autour du curseur, de chaque ligne de la sélection, ou bloc de
-/// code sur plusieurs lignes.
+/// Pair: around the cursor, each line of the selection, or code block
+/// on several lines.
 pub(super) fn pair_edits(
     text: &str,
     selection: Range<usize>,
@@ -56,8 +56,8 @@ pub(super) fn pair_edits(
 
 type Changes = Vec<(Range<usize>, String)>;
 
-/// Une ligne de liste ou de citation est mise en forme après son signe de
-/// début de ligne, qui doit rester en tête pour être lu.
+/// A list or quote line is formatted after its line-start
+/// sign, which must stay at the head to be read.
 fn after_marker(text: &str, segment: Range<usize>) -> Range<usize> {
     let start = line_start(text, segment.start);
     let content = start + read::marker_len(&text[start..super::line_end(text, start)]);
@@ -68,9 +68,9 @@ fn after_marker(text: &str, segment: Range<usize>) -> Range<usize> {
     }
 }
 
-/// Ligne déjà mise en forme : signes juste dedans ou juste autour
-/// enlevés, sinon la ligne est sortie de la mise en forme qui l'entoure.
-/// Gardé seulement si l'analyseur ne la lit plus mise en forme.
+/// Line already formatted: signs just inside or just around
+/// removed, otherwise the line is taken out of the formatting that surrounds it.
+/// Kept only if the parser no longer reads it as formatted.
 fn unformatted(
     text: &str,
     segment: &Range<usize>,
@@ -96,10 +96,10 @@ fn unformatted(
     checked(text, segment, button, changes, false)
 }
 
-/// Ligne pas (ou pas entièrement) mise en forme : entourée de signes,
-/// ou, si l'analyseur ne lit pas le résultat, entourée après avoir retiré
-/// les signes du même bouton qu'elle contient. `None` si aucune écriture
-/// n'est lue correctement : la ligne est laissée.
+/// Line not (or not entirely) formatted: wrapped in signs,
+/// or, if the parser does not read the result, wrapped after removing
+/// the signs of the same button it contains. `None` if no writing
+/// is read correctly: the line is left.
 fn formatted(
     text: &str,
     segment: &Range<usize>,
@@ -113,7 +113,7 @@ fn formatted(
     })
 }
 
-/// Signes ajoutés aux deux bords de `segment`, autour de `inside`.
+/// Signs added at the two edges of `segment`, around `inside`.
 fn wrap(segment: &Range<usize>, pair: Pair, inside: Changes) -> Changes {
     let signs = pair.text();
     let mut changes = vec![(segment.start..segment.start, signs.clone())];
@@ -122,8 +122,8 @@ fn wrap(segment: &Range<usize>, pair: Pair, inside: Changes) -> Changes {
     changes
 }
 
-/// `changes` gardés si l'analyseur lit ensuite la ligne avec (`wanted`)
-/// ou sans la mise en forme, et affiche le même texte qu'avant.
+/// `changes` kept if the parser then reads the line with (`wanted`)
+/// or without the formatting, and displays the same text as before.
 fn checked(
     text: &str,
     segment: &Range<usize>,
@@ -141,8 +141,8 @@ fn checked(
     (reads && read::visible_text(&after) == read::visible_text(text)).then_some(changes)
 }
 
-/// Une couche de signes de `button` retirée de chaque suite de signes
-/// dans `segment` (pour le code : les accents graves des codes en ligne).
+/// One layer of `button` signs removed from each run of signs
+/// in `segment` (for code: the backticks of inline codes).
 fn inner_signs(text: &str, segment: &Range<usize>, pair: Pair, button: FormatButton) -> Changes {
     if button == FormatButton::Code {
         return disvoice_text::code_ranges(text)
@@ -177,10 +177,10 @@ fn inner_signs(text: &str, segment: &Range<usize>, pair: Pair, button: FormatBut
     changes
 }
 
-/// Sans sélection : la paire vide autour du curseur est enlevée, sinon une
-/// paire est insérée, curseur dedans. La paire est vide si l'analyseur la
-/// laisse en texte ordinaire ([`read::empty_pair`]) : `a**‸**b` l'est,
-/// `*a*‸*b*` ne l'est pas.
+/// Without a selection: the empty pair around the cursor is removed, otherwise a
+/// pair is inserted, cursor inside. The pair is empty if the parser
+/// leaves it as ordinary text ([`read::empty_pair`]): `a**‸**b` is,
+/// `*a*‸*b*` is not.
 fn at_cursor(text: &str, cursor: usize, pair: Pair) -> (Edits, Range<usize>) {
     let left = run_back(text, cursor, 0, pair.ch);
     let right = run_forward(text, cursor, text.len(), pair.ch);
@@ -196,8 +196,8 @@ fn at_cursor(text: &str, cursor: usize, pair: Pair) -> (Edits, Range<usize>) {
     (edits, at..at)
 }
 
-/// Signes collés à un bord d'une ligne sélectionnée : dehors (avant le
-/// début, après la fin) et dedans.
+/// Signs stuck to an edge of a selected line: outside (before the
+/// start, after the end) and inside.
 #[derive(Debug, Clone, Copy)]
 struct Side {
     outside: usize,
@@ -223,7 +223,7 @@ fn sides(text: &str, segment: &Range<usize>, ch: char) -> (Side, Side) {
     (left, right)
 }
 
-/// Nombre de `ch` juste avant `at`, sans descendre sous `floor`.
+/// Number of `ch` just before `at`, not going below `floor`.
 fn run_back(text: &str, at: usize, floor: usize, ch: char) -> usize {
     text[floor..at]
         .chars()
@@ -232,7 +232,7 @@ fn run_back(text: &str, at: usize, floor: usize, ch: char) -> usize {
         .count()
 }
 
-/// Nombre de `ch` juste après `at`, sans dépasser `ceiling`.
+/// Number of `ch` just after `at`, not exceeding `ceiling`.
 fn run_forward(text: &str, at: usize, ceiling: usize, ch: char) -> usize {
     text[at..ceiling].chars().take_while(|c| *c == ch).count()
 }

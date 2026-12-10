@@ -1,5 +1,5 @@
-//! Session vocale rouverte ou abandonnée : déplacement par un admin (F110)
-//! et refus de `join_voice`.
+//! Voice session reopened or given up: move by an admin (F110)
+//! and refusal of `join_voice`.
 
 use disvoice_protocol::{ChannelId, ErrorCode};
 
@@ -10,9 +10,9 @@ use crate::servers::link::voice::{LiveSession, VoiceLeg};
 use crate::voice::VoiceSession;
 
 impl Online<'_> {
-    /// Un admin nous a déplacés (F110) : le serveur ferme notre session et
-    /// annonce ensuite notre départ, qui n'est pas une sortie du vocal. On
-    /// rouvre une session dans le nouveau canal, sans `join_voice`.
+    /// An admin moved us (F110): the server closes our session and
+    /// then announces our departure, which is not an exit from voice. We
+    /// reopen a session in the new channel, without `join_voice`.
     pub(super) async fn moved(&mut self, channel: ChannelId) -> Result<(), ConnectionError> {
         self.seat.will_move();
         self.link.desired_voice = Some(channel);
@@ -29,23 +29,23 @@ impl Online<'_> {
                 self.emit_voice(VoiceStatus::Joining(channel));
             }
             Err(error) => {
-                tracing::warn!("ouverture de la session vocale impossible : {error}");
+                tracing::warn!("cannot open the voice session: {error}");
                 self.voice_lost().await;
             }
         }
         Ok(())
     }
 
-    /// `join_voice` refusé : abandon si le canal n'est plus rejoignable,
-    /// nouvel essai plus tard sinon.
+    /// `join_voice` refused: given up if the channel can no longer be joined,
+    /// new try later otherwise.
     pub(super) async fn join_refused(&mut self, channel: ChannelId, error: ErrorCode) {
         if self.leg.channel() != Some(channel) {
             return;
         }
         match error {
-            // Passager : nouvel essai après une attente.
+            // Transient: new try after a wait.
             ErrorCode::Internal => self.voice_lost().await,
-            // Canal supprimé, devenu texte, droits… : abandon.
+            // Channel deleted, became text, rights...: given up.
             ErrorCode::NotFound
             | ErrorCode::InvalidState
             | ErrorCode::Forbidden

@@ -41,9 +41,9 @@ fn messages_of_others_are_unread_until_marked() {
     assert_eq!(chat.unread(), 1);
 }
 
-/// F170 : le texte d'une mention n'est connu que pour celles reçues
-/// pendant la session ; la plus récente, `@tous` compris, jusqu'à la
-/// lecture.
+/// F170: the text of a mention is known only for those received
+/// during the session; the most recent one, `@all` included, until
+/// it is read.
 #[test]
 fn the_last_mention_is_known_only_for_this_session() {
     let mut chat = ChannelChat::with_unread(&UnreadCount {
@@ -56,7 +56,7 @@ fn the_last_mention_is_known_only_for_this_session() {
     assert_eq!(
         chat.last_mention(),
         None,
-        "compteurs seuls avant la session"
+        "counters only before the session"
     );
     let mut personal = message(10, 2);
     personal.mentions = MentionSet::Users {
@@ -98,8 +98,8 @@ fn edits_replace_known_messages_only() {
     assert_eq!(chat.messages().collect::<Vec<_>>(), [&edited]);
 }
 
-/// F35, F214 : pendant que la fenêtre est détachée, un message reçu
-/// reste non lu sans entrer dans la fenêtre.
+/// F35, F214: while the window is detached, a received message
+/// stays unread without entering the window.
 #[test]
 fn a_message_received_while_detached_is_unread_but_not_loaded() {
     let mut chat = ChannelChat::default();
@@ -117,9 +117,9 @@ fn a_message_received_while_detached_is_unread_but_not_loaded() {
     assert_eq!(chat.window().newest(), MessageId::new(21).ok());
 }
 
-/// F170, F214 : une mention reçue pendant que la fenêtre est détachée
-/// garde son texte pour « On parle de vous », suit ses modifications, et
-/// disparaît supprimée ou lue.
+/// F170, F214: a mention received while the window is detached
+/// keeps its text for the "mentioned you" entry, follows its edits, and
+/// disappears when deleted or read.
 #[test]
 fn a_mention_received_while_detached_keeps_its_text() {
     let mut chat = ChannelChat::default();
@@ -147,8 +147,8 @@ fn a_mention_received_while_detached_keeps_its_text() {
     chat.created(older, me());
     assert_eq!(chat.last_mention(), Some(&mention));
     chat.deleted(mention.id);
-    // L'autre mention, reçue fil détaché elle aussi, n'est plus connue que
-    // par son nombre.
+    // The other mention, also received while detached, is only known
+    // by its count.
     assert_eq!(chat.last_mention(), None);
     assert_eq!(chat.unread_mentions(), 1);
     chat.created(mention.clone(), me());

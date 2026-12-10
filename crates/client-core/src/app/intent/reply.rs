@@ -1,18 +1,18 @@
-//! Actions sur les réponses (F211, F216). Le clic sur le message cité est
-//! un saut ordinaire (`Intent::JumpToMessage`, F214) ; Échap annule la
-//! bande comme son bouton (`Intent::Cancel`).
+//! Actions on replies (F211, F216). A click on the quoted message is
+//! an ordinary jump (`Intent::JumpToMessage`, F214); Escape cancels the
+//! strip like its button (`Intent::Cancel`).
 
 use disvoice_protocol::MessageId;
 
-/// Action de l'utilisateur sur les réponses.
+/// User action on replies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ReplyIntent {
-    /// « Répondre » sur un message du canal affiché : la bande « Réponse
-    /// à {pseudo} » s'affiche au-dessus de la saisie (F211).
+    /// "Reply" on a message of the displayed channel: the "Reply
+    /// to {nickname}" strip is displayed above the input (F211).
     Start(MessageId),
-    /// Bouton d'annulation de la bande (F211).
+    /// Cancel button of the strip (F211).
     Cancel,
-    /// Case « Me prévenir quand on répond à mes messages » de l'onglet
-    /// « Apparence » (F216).
+    /// "Notify me when my messages are replied to" box of the
+    /// "Appearance" tab (F216).
     ToggleNotice,
 }

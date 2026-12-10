@@ -1,12 +1,12 @@
-//! Application cliente sans interface : modèle d'écran pur (serveurs,
-//! canaux, chat, formulaires, alertes, vocal, réglages audio, identité,
-//! administration, partage d'écran), projection en [`AppView`] et moteur
-//! qui le relie au gestionnaire de serveurs, à la chaîne audio et à la
-//! chaîne de partage d'écran.
+//! Client application without interface: pure screen model (servers,
+//! channels, chat, forms, alerts, voice, audio settings, identity,
+//! administration, screen share), projection into [`AppView`] and engine
+//! that links it to the server manager, the audio chain and the
+//! screen share chain.
 //!
-//! Une interface graphique se contente de dessiner les [`AppView`] publiés
-//! par [`AppHandle::views`] et de transmettre les actions de l'utilisateur
-//! par [`AppHandle::send`]. Toute décision d'écran se prend ici.
+//! A graphical interface merely draws the [`AppView`]s published
+//! by [`AppHandle::views`] and passes on the user's actions
+//! through [`AppHandle::send`]. Every screen decision is taken here.
 
 mod about;
 mod audio_prefs;
@@ -43,36 +43,36 @@ mod voice_volume;
 pub use about::{AboutInfo, BuildInfo, SystemInfo};
 pub(crate) use audio_prefs::AudioPrefsError;
 pub use audio_prefs::Disclosure;
-/// Fond de la fenêtre (F157), calculé sans interface.
+/// Window background (F157), computed without an interface.
 pub use backdrop::{
     BLOB_STEP, BlobImage, BlobRect, GrainTile, TILE, TileSpan, base_color, blob_images, grain_tile,
     tile_spans,
 };
-/// Boutons de la barre d'outils de la zone d'écriture (F195).
+/// Toolbar buttons of the writing area (F195).
 pub use composer::{COMPOSER_LINES, FormatButton};
-/// Emojis et réactions (F203 à F210).
+/// Emojis and reactions (F203 to F210).
 pub use disvoice_protocol::Emoji;
-/// Identifiants et valeurs du protocole présents dans les écrans.
+/// Protocol identifiers and values present in the screens.
 pub use disvoice_protocol::{
     CategoryId, ChannelAudience, ChannelId, HistoryMode, MessageId, Role, UserId,
 };
-/// Droit de partager l'écran d'un canal (F119) et coupure par un admin
-/// (F108), présents dans les actions.
+/// Right to share a channel's screen (F119) and cut by an admin
+/// (F108), present in the actions.
 pub use disvoice_protocol::{ServerMute, SharePolicy};
 pub use emoji::EmojiCategory;
 pub use field_text::Rewrite;
 /// Actions of a message: hover bar and menu (F226, F227).
 pub use intent::MessageMenuIntent;
-/// Messages épinglés (F217, F218).
+/// Pinned messages (F217, F218).
 pub use intent::PinIntent;
-/// Réponses (F211 à F216).
+/// Replies (F211 to F216).
 pub use intent::ReplyIntent;
 pub use intent::{
     AdminIntent, AdminTab, AdminTarget, BanChoice, Field, Intent, KeyPress, LogLevelFilter,
     Moderation, ModifierKey, Modifiers, SettingsTab, ShareIntent, ShortcutAction, ShortcutLine,
     Slider, Step, TrackPoint,
 };
-/// Rangement de « Vos serveurs » (F173 à F179).
+/// Arrangement of "Your servers" (F173 to F179).
 pub use intent::{DropTarget, LibraryIntent};
 pub use intent::{HoverSpot, PointerMove, ReactIntent};
 /// Recherche (F220, F222).
@@ -88,7 +88,7 @@ pub use runtime::{
     AppConfig, AppHandle, Closing, LaunchError, ShareBackend, VideoFeed, launch, launch_with_input,
 };
 pub use text_field::{Motion, TextField};
-/// Fil du chat : en bas ou non, défilement demandé (F214).
+/// Chat thread: at the bottom or not, requested scroll (F214).
 pub use thread::{Reading, ScrollOrder, ScrollReport, ScrollTo};
 pub use time::TimeZoneChoice;
 pub use view::{
@@ -111,20 +111,20 @@ pub use view::{
     ActionView, CategoryTabView, ChipView, EmojiCellView, EmojiPickerView, GridKey, PickerContent,
     ReactionsView, TipView,
 };
-/// Accueil (F167 à F171).
+/// Home (F167 to F171).
 pub use view::{
     BusyHomeView, CalmHomeView, CardVoiceView, FigureView, HomeFigure, HomePage, LiveRoomView,
     MentionEntryView, MentionMessageView, ServerChipView,
 };
-/// Texte d'un message mis en forme (F190 à F202).
+/// Message text formatted (F190 to F202).
 pub use view::{Emphasis, Look, NumberedLine, RichBlock, RichLine, RichText, Run};
-/// Épinglés et colonne de droite (F183, F217 à F219).
+/// Pinned and right column (F183, F217 to F219).
 pub use view::{
     ExcerptLook, ExcerptPart, MessagePinView, PinItemView, PinsBody, PinsView, SideView,
 };
 pub use view::{FolderView, LibraryCard, LibraryView, RenamingView};
 pub use view::{QuoteView, ReplyBandView, ReplyNoticeView};
-/// Recherche (F220 à F224).
+/// Search (F220 to F224).
 pub use view::{
     SearchBarView, SearchBody, SearchFailureView, SearchItemView, SearchMore, SearchScopeView,
     SearchView,

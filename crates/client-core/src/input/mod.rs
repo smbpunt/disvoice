@@ -1,9 +1,9 @@
-//! Touche de push-to-talk (F100, F102) et raccourcis du micro et du casque
-//! (F143 à F145) : la touche et les raccourcis choisis ([`shortcut`]), la
-//! frontière avec l'écoute propre à chaque système ([`InputListener`],
-//! implémentée par `crates/platform`), l'état de la touche, partagé sans
-//! verrou avec le thread de traitement ([`KeyState`]), et les appuis sur
-//! les raccourcis ([`InputSink`]).
+//! Push-to-talk key (F100, F102) and microphone and headset shortcuts
+//! (F143 to F145): the chosen key and shortcuts ([`shortcut`]), the
+//! boundary with each system's own listener ([`InputListener`],
+//! implemented by `crates/platform`), the key state, shared without a
+//! lock with the processing thread ([`KeyState`]), and the presses on
+//! the shortcuts ([`InputSink`]).
 
 #[cfg(test)]
 mod fake;
@@ -27,28 +27,28 @@ pub use shortcut::{
 pub(crate) use shortcut::{taken_by, taken_text};
 pub use watch::{InputSink, Refusals, WatchList};
 
-/// Longueur maximale d'un nom de touche.
+/// Maximum length of a key name.
 const MAX_KEY_NAME: usize = 24;
 
-/// Bouton de souris utilisable comme touche (F100). Le clic gauche n'en
-/// fait pas partie : il sert à tout le reste de l'interface.
+/// Mouse button usable as a key (F100). The left click is not one of
+/// them: it is used for everything else in the interface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MouseButton {
     /// Clic droit.
     Right,
-    /// Clic du milieu (molette).
+    /// Middle click (wheel).
     Middle,
-    /// Bouton latéral « précédent ».
+    /// "Previous" side button.
     Back,
-    /// Bouton latéral « suivant ».
+    /// "Next" side button.
     Forward,
 }
 
-/// Nom d'une touche du clavier : celui que donne l'interface (« f13 »,
-/// « a », « é », « space »…), ou un modificateur seul (« ctrl », « alt »,
-/// « shift », « cmd »), en minuscules, 24 caractères au plus, sans espace
-/// ni « + » (pas de combinaison, F100).
+/// Name of a keyboard key: the one the interface gives ("f13",
+/// "a", "é", "space"...), or a lone modifier ("ctrl", "alt",
+/// "shift", "cmd"), lowercase, at most 24 characters, with no space
+/// or "+" (no combination, F100).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct KeyName(String);
@@ -68,7 +68,7 @@ impl KeyName {
         }
     }
 
-    /// Nom de la touche.
+    /// Name of the key.
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -88,26 +88,26 @@ impl From<KeyName> for String {
     }
 }
 
-/// Touche de push-to-talk choisie par l'utilisateur (F100) : une touche du
-/// clavier ou un bouton de souris, jamais une combinaison.
+/// Push-to-talk key chosen by the user (F100): a keyboard key or a
+/// mouse button, never a combination.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "type", content = "name")]
 pub enum InputBinding {
-    /// Touche du clavier.
+    /// Keyboard key.
     Key(KeyName),
     /// Bouton de souris.
     Mouse(MouseButton),
 }
 
 impl InputBinding {
-    /// Libellé en français (« F13 », « Espace », « Clic du milieu »…),
-    /// pour l'export de débogage, qui n'est pas traduit (F189) ;
-    /// l'interface prend [`Self::text`].
+    /// Label in French ("F13", "Espace", "Clic du milieu"...),
+    /// for the debug export, which is not translated (F189);
+    /// the interface uses [`Self::text`].
     pub fn label(&self) -> String {
         self.text(Lang::Fr)
     }
 
-    /// Libellé affiché dans la langue de l'interface.
+    /// Label shown in the interface language.
     pub fn text(&self, lang: Lang) -> String {
         match self {
             Self::Key(name) => key_label(name.as_str(), lang),
@@ -126,8 +126,8 @@ fn key_label(name: &str, lang: Lang) -> String {
         "alt" => NamedKey::Alt,
         "shift" => NamedKey::Shift,
         "cmd" => NamedKey::Command,
-        // Touches courtes (« a », « f13 ») en capitales, les autres avec
-        // une capitale initiale : le nom vient du système, pas d'un
+        // Short keys ("a", "f13") in capitals, the others with
+        // an initial capital: the name comes from the system, not from a
         // catalogue.
         _ if name.chars().count() <= 3 => return name.to_uppercase(),
         _ => {
@@ -141,16 +141,16 @@ fn key_label(name: &str, lang: Lang) -> String {
     InputLabel::Key(named).text(lang).to_owned()
 }
 
-/// Mouvement de la touche suivie, tel que l'écoute du système le rapporte.
+/// Movement of the tracked key, as the system listener reports it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InputEvent {
-    /// Touche enfoncée (les répétitions automatiques sont sans effet).
+    /// Key pressed (automatic repeats have no effect).
     Pressed,
-    /// Touche relâchée.
+    /// Key released.
     Released,
 }
 
-/// Position de la touche lue par le thread de traitement.
+/// Position of the key as read by the processing thread.
 #[cfg_attr(not(feature = "audio"), allow(dead_code))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum KeyPosition {
@@ -158,19 +158,19 @@ pub(crate) enum KeyPosition {
     Down,
 }
 
-/// État de la touche suivie, partagé entre l'écoute du système, qui
-/// l'écrit, et le thread de traitement audio, qui le lit à chaque bloc de
-/// 10 ms : un simple atomique, sans verrou ni allocation.
+/// State of the tracked key, shared between the system listener, which
+/// writes it, and the audio processing thread, which reads it at each
+/// 10 ms block: a plain atomic, with no lock or allocation.
 #[derive(Debug, Clone, Default)]
 pub struct KeyState(Arc<AtomicBool>);
 
 impl KeyState {
-    /// Nouvel état, touche relâchée.
+    /// New state, key released.
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Prend en compte un appui ou un relâchement.
+    /// Takes a press or a release into account.
     pub fn apply(&self, event: InputEvent) {
         let down = match event {
             InputEvent::Pressed => true,
@@ -179,8 +179,8 @@ impl KeyState {
         self.0.store(down, Ordering::Release);
     }
 
-    /// La touche est-elle enfoncée ? Lecture pour les écoutes du système
-    /// (leur garde-fou et leurs tests) ; l'audio lit la position.
+    /// Is the key pressed? Read for the system listeners
+    /// (their safeguard and their tests); audio reads the position.
     pub fn is_down(&self) -> bool {
         self.0.load(Ordering::Acquire)
     }
@@ -195,37 +195,37 @@ impl KeyState {
     }
 }
 
-/// Erreur de la touche de push-to-talk.
+/// Push-to-talk key error.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum InputError {
-    /// Nom de touche refusé (vide, trop long, combinaison).
-    #[error("touche invalide")]
+    /// Key name refused (empty, too long, combination).
+    #[error("invalid key")]
     InvalidKey,
-    /// Le système refuse l'écoute des touches (autorisation manquante).
-    #[error("lecture des touches non autorisée par le système")]
+    /// The system refuses key listening (missing permission).
+    #[error("key listening not allowed by the system")]
     PermissionDenied,
-    /// Pas d'écoute des touches sur ce système.
-    #[error("pas d'écoute des touches sur ce système")]
+    /// No key listening on this system.
+    #[error("no key listening on this system")]
     Unavailable,
 }
 
-/// Écoute globale de la touche de push-to-talk et des raccourcis, propre à
-/// chaque système (F101, F145) : elle les voit quand une autre application
-/// a le focus, et ne les avale pas.
+/// Global listening of the push-to-talk key and of the shortcuts, specific to
+/// each system (F101, F145): it sees them when another application
+/// has focus, and does not swallow them.
 ///
-/// Contrat : rien ne doit rester enfoncé sans écoute. L'implémentation
-/// écrit [`InputEvent::Released`] pour chaque ligne dans l'[`InputSink`]
-/// reçu ([`InputSink::release_all`]) à toute fin ou perte de l'écoute
-/// (autorisation retirée, crochet désactivé par le système…) et dans
-/// [`InputListener::unwatch`], et n'écrit plus rien dans cet [`InputSink`]
-/// ensuite.
+/// Contract: nothing must stay pressed without listening. The implementation
+/// writes [`InputEvent::Released`] for each line into the received
+/// [`InputSink`] ([`InputSink::release_all`]) at any end or loss of the listening
+/// (permission removed, hook disabled by the system...) and in
+/// [`InputListener::unwatch`], and writes nothing more into that [`InputSink`]
+/// afterwards.
 ///
-/// Push-to-talk : chaque appui et relâchement de la touche, modificateurs
-/// ignorés (F100). Raccourci : « appuyé » quand sa touche s'enfonce avec
-/// exactement ses modificateurs, « relâché » quand elle remonte.
+/// Push-to-talk: each press and release of the key, modifiers
+/// ignored (F100). Shortcut: "pressed" when its key goes down with
+/// exactly its modifiers, "released" when it comes back up.
 pub trait InputListener: Send {
-    /// Suit `list` à la place de ce qui l'était jusque-là, en écrivant dans
-    /// `sink` ; rend les lignes refusées (les autres sont suivies).
+    /// Tracks `list` in place of what was tracked until then, writing into
+    /// `sink`; returns the refused lines (the others are tracked).
     fn watch(&mut self, list: &WatchList, sink: InputSink) -> Refusals;
 
     /// Ne suit plus rien.
@@ -236,7 +236,7 @@ pub trait InputListener: Send {
 mod tests {
     use super::*;
 
-    /// F100 : une seule touche, sans combinaison ; le nom est normalisé.
+    /// F100: a single key, no combination; the name is normalised.
     #[test]
     fn key_names_are_single_keys() {
         assert_eq!(KeyName::new("F13").unwrap().as_str(), "f13");

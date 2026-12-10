@@ -1,10 +1,10 @@
-//! Push-to-talk et coupure par un admin (F99, F102).
+//! Push-to-talk and cut by an admin (F99, F102).
 
 use super::*;
 
-/// F102 : en push-to-talk, aucune trame sortante sans appui, même en
-/// parlant fort ; la touche, lue dans l'atomique à chaque bloc, ouvre le
-/// micro, qui se ferme 200 ms après le relâchement.
+/// F102: in push-to-talk, no outgoing frame without a press, even when
+/// speaking loudly; the key, read in the atomic at each block, opens the
+/// microphone, which closes 200 ms after the release.
 #[test]
 fn push_to_talk_sends_no_frame_without_the_key() {
     let settings = AudioSettings {
@@ -26,7 +26,7 @@ fn push_to_talk_sends_no_frame_without_the_key() {
     assert_eq!(*rig.speaking.borrow(), SpeakingState::Silent);
     assert_eq!(rig.sent().len(), 10, "maintien de 200 ms");
 
-    // Le mode se change à chaud.
+    // The mode changes live.
     rig.commands
         .send(Command::Activation(Activation::Voice))
         .unwrap();
@@ -34,7 +34,7 @@ fn push_to_talk_sends_no_frame_without_the_key() {
     assert_eq!(rig.sent().len(), 5);
 }
 
-/// F102 : la coupure par un admin passe avant la touche.
+/// F102: the cut by an admin takes precedence over the key.
 #[test]
 fn an_admin_mute_overrides_the_key() {
     let settings = AudioSettings {
@@ -59,8 +59,8 @@ fn an_admin_mute_overrides_the_key() {
     assert_eq!(rig.sent().len(), 5);
 }
 
-/// Contrat de l'écoute : perdue en plein appui (autorisation retirée), elle
-/// relâche la touche, et le micro se ferme après le maintien.
+/// Listener contract: lost in the middle of a press (permission removed), it
+/// releases the key, and the microphone closes after the hold.
 #[test]
 fn losing_the_listener_while_pressed_closes_the_microphone() {
     let settings = AudioSettings {

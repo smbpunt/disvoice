@@ -1,6 +1,6 @@
-//! Mentions côté interface : autocomplétion à la frappe de `@` (F113),
-//! mise en évidence (F112), surlignage, pastille distincte du compteur de
-//! non-lus et son, soumis à « Sons d'interface » (F115).
+//! Interface-side mentions: autocompletion on typing `@` (F113),
+//! highlighting (F112), highlight, pill distinct from the unread
+//! counter and sound, subject to "Interface sounds" (F115).
 
 use disvoice_protocol::{
     ClientMessage, MentionSet, MentionedUsers, MessageBody, Nickname, OnlineUser, Role,
@@ -15,10 +15,10 @@ use crate::audio::CueKind;
 use crate::servers::ServerId;
 
 const SERVER: ServerId = ServerId(1);
-/// Troisième utilisateur, au pseudo avec espace.
+/// Third user, with a nickname containing a space.
 const JEAN: u64 = 3;
 
-/// Serveur affiché, avec « Jean Pierre » en ligne en plus de bob.
+/// Displayed server, with "Jean Pierre" online in addition to bob.
 fn harness(role: Role) -> Harness {
     let mut harness = Harness::new();
     harness.connect(1, "Un", role);
@@ -40,11 +40,11 @@ fn composer(harness: &Harness) -> ComposerView {
         .server_view()
         .chat()
         .cloned()
-        .expect("chat affiché")
+        .expect("displayed chat")
         .composer
 }
 
-/// Pseudos proposés et place du choisi.
+/// Nicknames proposed and place of the chosen one.
 fn proposed(harness: &Harness) -> (Vec<String>, Option<usize>) {
     let suggestions = composer(harness).suggestions;
     let selected = suggestions.iter().position(|item| item.selected);
@@ -68,7 +68,7 @@ fn sent(commands: &[Command]) -> bool {
     })
 }
 
-/// Message de bob dans `channel_id` qui mentionne `mentions`.
+/// Message from bob in `channel_id` that mentions `mentions`.
 fn mentioning(id: u64, channel_id: u64, body: &str, mentions: MentionSet) -> ServerMessage {
     let mut message = message(id, channel_id, BOB);
     message.body = MessageBody::new(body).unwrap();
@@ -92,8 +92,8 @@ fn cues(commands: &[Command]) -> Vec<CueKind> {
         .collect()
 }
 
-/// F113 : `@` propose les pseudos des autres, filtrés à la frappe ; les
-/// flèches font le tour ; Entrée valide sans envoyer, puis envoie.
+/// F113: `@` proposes the others' nicknames, filtered as one types; the
+/// arrows cycle; Enter validates without sending, then sends.
 #[test]
 fn typing_at_proposes_nicknames_and_enter_picks_one() {
     let mut harness = harness(Role::Member);
@@ -111,14 +111,17 @@ fn typing_at_proposes_nicknames_and_enter_picks_one() {
     type_draft(&mut harness, "salut @B");
     assert_eq!(proposed(&harness), (vec!["@bob".into()], Some(0)));
     let commands = harness.intent(Intent::Submit(Field::Composer));
-    assert!(!sent(&commands), "Entrée valide le pseudo, sans envoyer");
+    assert!(
+        !sent(&commands),
+        "Enter validates the nickname, without sending"
+    );
     let draft = composer(&harness).draft;
     assert_eq!(draft.text, "salut @bob ");
     assert!(proposed(&harness).0.is_empty());
     assert!(sent(&harness.intent(Intent::Submit(Field::Composer))));
 }
 
-/// F113 : un pseudo avec espaces se filtre mot après mot, et Tab valide.
+/// F113: a nickname with spaces is filtered word by word, and Tab validates.
 #[test]
 fn tab_completes_a_nickname_with_spaces() {
     let mut harness = harness(Role::Member);
@@ -132,8 +135,8 @@ fn tab_completes_a_nickname_with_spaces() {
     assert_eq!(composer(&harness).draft.text, "@Jean Pierre et @bob ");
 }
 
-/// F113 : un pseudo choisi qui en commence un autre (« Jean » et « Jean
-/// Pierre ») ne rouvre pas la liste : l'Entrée suivante envoie.
+/// F113: a chosen nickname that starts another ("Jean" and "Jean
+/// Pierre") does not reopen the list: the next Enter sends.
 #[test]
 fn a_picked_prefix_nickname_does_not_reopen_the_list() {
     let mut harness = harness(Role::Member);
@@ -155,8 +158,8 @@ fn a_picked_prefix_nickname_does_not_reopen_the_list() {
     assert!(sent(&harness.intent(Intent::Submit(Field::Composer))));
 }
 
-/// F113 : Échap ferme la liste sans toucher au brouillon ; Entrée envoie
-/// alors le texte tel quel. La frappe suivante la rouvre.
+/// F113: Esc closes the list without touching the draft; Enter then sends
+/// the text as is. The next keystroke reopens it.
 #[test]
 fn escape_closes_the_list() {
     let mut harness = harness(Role::Member);
@@ -169,13 +172,13 @@ fn escape_closes_the_list() {
     assert_eq!(proposed(&harness).0, ["@bob"]);
     harness.intent(Intent::Cancel);
     assert!(sent(&harness.intent(Intent::Submit(Field::Composer))));
-    // Sans correspondance, pas de liste : Entrée envoie.
+    // Without a match, no list: Enter sends.
     type_draft(&mut harness, "@zoé");
     assert!(proposed(&harness).0.is_empty());
     assert!(sent(&harness.intent(Intent::Submit(Field::Composer))));
 }
 
-/// F114 : `@tous` n'est proposé qu'à un admin ; soi-même jamais.
+/// F114: `@all` is only proposed to an admin; oneself never.
 #[test]
 fn everyone_is_proposed_to_admins_only() {
     let mut member = harness(Role::Member);
@@ -193,16 +196,16 @@ fn shown_message(harness: &Harness, id: u64) -> MessageView {
         .server_view()
         .chat()
         .cloned()
-        .expect("chat affiché")
+        .expect("displayed chat")
         .messages
         .iter()
         .find(|message| message.id.get() == id)
         .cloned()
-        .expect("message affiché")
+        .expect("displayed message")
 }
 
-/// F112, F115 : un message qui me mentionne est surligné et sa mention
-/// mise en évidence ; un message qui mentionne un autre ne l'est pas.
+/// F112, F115: a message that mentions me is highlighted and its mention
+/// emphasized; a message that mentions someone else is not.
 #[test]
 fn a_message_that_mentions_me_is_highlighted() {
     let mut harness = harness(Role::Member);
@@ -229,8 +232,8 @@ fn a_message_that_mentions_me_is_highlighted() {
     assert_eq!(first.text, "@Jean Pierre");
 }
 
-/// F115 : la pastille de mention, sur le canal et sur le serveur, est
-/// distincte du compteur de non-lus.
+/// F115: the mention pill, on the channel and on the server, is
+/// distinct from the unread counter.
 #[test]
 fn mention_badge_is_distinct_from_the_unread_counter() {
     let mut harness = harness(Role::Member);
@@ -265,13 +268,13 @@ fn mention_badge_is_distinct_from_the_unread_counter() {
             Some("1".into())
         )
     );
-    // Lu en l'affichant : les deux s'effacent.
+    // Read by displaying it: both clear.
     harness.intent(Intent::SelectChannel(super::channel(DISCUSSION)));
     assert_eq!(item(&harness), (None, None, None, None));
 }
 
-/// F115 : un son court pour un message qui me mentionne, `@tous` compris,
-/// jamais pour le sien ; soumis à « Sons d'interface ».
+/// F115: a short sound for a message that mentions me, `@all` included,
+/// never for one's own; subject to "Interface sounds".
 #[test]
 fn the_mention_cue_follows_the_interface_sounds_setting() {
     let mut harness = harness(Role::Admin);
@@ -295,8 +298,8 @@ fn the_mention_cue_follows_the_interface_sounds_setting() {
     assert!(cues(&muted).is_empty());
 }
 
-/// F113 : modifier un message « salut @bob » n'ouvre pas la liste ; la
-/// première Entrée enregistre la modification.
+/// F113: editing a message "salut @bob" does not open the list; the
+/// first Enter saves the edit.
 #[test]
 fn editing_a_message_with_a_mention_saves_on_enter() {
     let mut harness = harness(Role::Member);
@@ -316,9 +319,9 @@ fn editing_a_message_with_a_mention_saves_on_enter() {
     )));
 }
 
-/// F113 : avec « bob » et « bob le bricoleur », « @bob le » est déjà une
-/// mention complète : pas de liste, Entrée envoie tel quel. « @bob »
-/// propose les deux.
+/// F113: with "bob" and "bob le bricoleur", "@bob le" is already a
+/// complete mention: no list, Enter sends as is. "@bob"
+/// offers both.
 #[test]
 fn a_complete_mention_is_sent_as_typed() {
     let mut harness = harness(Role::Member);
@@ -339,9 +342,9 @@ fn a_complete_mention_is_sent_as_typed() {
     assert!(sent(&harness.intent(Intent::Submit(Field::Composer))));
 }
 
-/// F113 : la mention en cours est celle devant le curseur signalé par
-/// l'interface ; curseur au début, Entrée envoie ; dans la mention,
-/// Entrée complète là, la suite est gardée et le curseur la précède.
+/// F113: the current mention is the one before the cursor reported by
+/// the interface; cursor at the start, Enter sends; in the mention,
+/// Enter completes there, the rest is kept and the cursor precedes it.
 #[test]
 fn the_caret_decides_which_mention_is_completed() {
     let mut harness = harness(Role::Member);
@@ -359,9 +362,9 @@ fn the_caret_decides_which_mention_is_completed() {
     assert!(sent(&harness.intent(Intent::Submit(Field::Composer))));
 }
 
-/// Haut et bas sont liés dans tous les champs : liste fermée, ils ne
-/// font rien (pas de commande, texte et révision intacts) ; un champ sur
-/// une ligne n'a pas d'autre usage de ces touches.
+/// Up and down are bound in all fields: list closed, they
+/// do nothing (no command, text and revision intact); a single-line field
+/// has no other use for these keys.
 #[test]
 fn arrows_do_nothing_without_a_list() {
     let mut harness = harness(Role::Member);

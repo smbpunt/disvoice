@@ -1,11 +1,11 @@
-//! Réglages d'interface persistés (F161, F186, F216) : thème et langue
-//! choisis, « Me prévenir quand on répond à mes messages », et date de la
-//! dernière visite, qui ne sert qu'à la phrase du bonjour
-//! (F167), gardés dans `interface.json` du dossier du client. Lecture
-//! tolérante : une valeur inconnue vaut celle par défaut sans perdre
-//! l'autre réglage.
-//! Le thème appliqué et la langue affichée se déduisent du choix et du
-//! système par des fonctions pures ([`ThemeChoice::resolve`],
+//! Persisted interface settings (F161, F186, F216): chosen theme and language,
+//! "Notify me when my messages are replied to", and date of the
+//! last visit, which is used only for the greeting sentence
+//! (F167), kept in `interface.json` of the client folder. Tolerant
+//! reading: an unknown value gives the default without losing
+//! the other setting.
+//! The applied theme and the displayed language are deduced from the choice and the
+//! system by pure functions ([`ThemeChoice::resolve`],
 //! [`LanguageChoice::resolve`](crate::i18n::LanguageChoice::resolve)).
 
 use std::path::Path;
@@ -17,10 +17,10 @@ use super::audio_prefs::lenient;
 use crate::files::{Visibility, write_atomic};
 use crate::i18n::LanguageChoice;
 
-/// Nom du fichier des réglages d'interface dans le dossier du client.
+/// Name of the interface settings file in the client folder.
 pub(crate) const INTERFACE_FILE: &str = "interface.json";
 
-/// Apparence claire ou sombre : celle du système, ou celle appliquée au
+/// Light or dark appearance: the system's, or the one applied to the
 /// client.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Appearance {
@@ -30,11 +30,11 @@ pub enum Appearance {
     Dark,
 }
 
-/// Thème choisi dans les réglages (F161).
+/// Theme chosen in the settings (F161).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ThemeChoice {
-    /// Celui du système, suivi quand il change (F162). Par défaut.
+    /// The system's, followed when it changes (F162). Default.
     #[default]
     System,
     /// Clair.
@@ -44,10 +44,10 @@ pub enum ThemeChoice {
 }
 
 impl ThemeChoice {
-    /// Tous les choix, dans l'ordre d'affichage.
+    /// All the choices, in display order.
     pub const ALL: [Self; 3] = [Self::System, Self::Light, Self::Dark];
 
-    /// Apparence appliquée pour ce choix et l'apparence du système.
+    /// Appearance applied for this choice and the system appearance.
     pub fn resolve(self, system: Appearance) -> Appearance {
         match self {
             Self::System => system,
@@ -57,22 +57,22 @@ impl ThemeChoice {
     }
 }
 
-/// « Me prévenir quand on répond à mes messages » (F216), coché par
-/// défaut. Décoché, une réponse à un de mes messages n'est ni surlignée,
-/// ni comptée, ni annoncée par un son ; une réponse qui me mentionne
-/// aussi reste une mention.
+/// "Notify me when my messages are replied to" (F216), checked by
+/// default. Unchecked, a reply to one of my messages is neither highlighted,
+/// nor counted, nor announced by a sound; a reply that mentions me
+/// too remains a mention.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum ReplyNotice {
-    /// Les réponses me préviennent comme une mention. Par défaut.
+    /// Replies notify me like a mention. Default.
     #[default]
     On,
-    /// Les réponses sont des messages ordinaires.
+    /// Replies are ordinary messages.
     Off,
 }
 
 impl ReplyNotice {
-    /// L'autre choix : un clic sur la case.
+    /// The other choice: a click on the box.
     pub(crate) fn toggled(self) -> Self {
         match self {
             Self::On => Self::Off,
@@ -80,8 +80,8 @@ impl ReplyNotice {
         }
     }
 
-    /// Ce que comptent `replies` réponses non lues : elles-mêmes si elles
-    /// me préviennent, rien sinon.
+    /// What `replies` unread replies count for: themselves if they
+    /// notify me, nothing otherwise.
     pub(crate) fn counted(self, replies: u64) -> u64 {
         match self {
             Self::On => replies,
@@ -90,41 +90,41 @@ impl ReplyNotice {
     }
 }
 
-/// Erreur de lecture ou d'écriture des réglages d'interface.
+/// Error reading or writing the interface settings.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum InterfacePrefsError {
-    /// Lecture ou écriture du fichier.
+    /// Reading or writing the file.
     #[error("fichier des réglages d'interface : {0}")]
     Io(#[from] std::io::Error),
-    /// Contenu illisible.
+    /// Unreadable content.
     #[error("réglages d'interface invalides : {0}")]
     Invalid(String),
 }
 
-/// Réglages d'interface de l'utilisateur.
+/// The user's interface settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct InterfacePrefs {
-    /// Thème choisi ; illisible : « Système ».
+    /// Chosen theme; unreadable: "System".
     #[serde(deserialize_with = "lenient")]
     pub(crate) theme: ThemeChoice,
-    /// Langue choisie ; illisible : « Système ».
+    /// Chosen language; unreadable: "System".
     #[serde(deserialize_with = "lenient")]
     pub(crate) language: LanguageChoice,
-    /// Dernière visite : lancement, puis fermeture (F167) ; illisible ou
-    /// absente : aucune.
+    /// Last visit: launch, then closing (F167); unreadable or
+    /// absent: none.
     #[serde(deserialize_with = "lenient")]
     pub(crate) last_visit: Option<Timestamp>,
-    /// Me prévenir des réponses (F216) ; illisible ou absent (fichier
-    /// d'avant la V1.5) : coché.
+    /// Notify me of replies (F216); unreadable or absent (file
+    /// from before V1.5): checked.
     #[serde(deserialize_with = "lenient")]
     pub(crate) reply_notice: ReplyNotice,
 }
 
 impl InterfacePrefs {
-    /// Relit les réglages du dossier : valeurs par défaut s'il n'y en a
-    /// pas ; erreur si le fichier n'est pas un objet JSON (l'appelant prend
-    /// alors les valeurs par défaut).
+    /// Reads the settings back from the folder: default values if there are
+    /// none; error if the file is not a JSON object (the caller then takes
+    /// the default values).
     pub(crate) fn load(dir: &Path) -> Result<Self, InterfacePrefsError> {
         let path = dir.join(INTERFACE_FILE);
         if !path.exists() {
@@ -134,16 +134,16 @@ impl InterfacePrefs {
         serde_json::from_str(&text).map_err(|error| InterfacePrefsError::Invalid(error.to_string()))
     }
 
-    /// Relit les réglages du dossier ; illisibles, ceux par défaut, sans
-    /// bandeau : un choix d'apparence perdu se refait d'un clic.
+    /// Reads the settings back from the folder; if unreadable, the default ones, without a
+    /// banner: a lost appearance choice is redone in a click.
     pub(crate) fn load_or_default(dir: &Path) -> Self {
         Self::load(dir).unwrap_or_else(|error| {
-            tracing::warn!("{error} : réglages d'interface par défaut");
+            tracing::warn!("{error}: default interface settings");
             Self::default()
         })
     }
 
-    /// Enregistre les réglages dans le dossier.
+    /// Saves the settings in the folder.
     pub(crate) fn save(&self, dir: &Path) -> Result<(), InterfacePrefsError> {
         let text = serde_json::to_string_pretty(self)
             .map_err(|error| InterfacePrefsError::Invalid(error.to_string()))?;
@@ -160,8 +160,8 @@ impl InterfacePrefs {
 mod tests {
     use super::*;
 
-    /// F216 : un fichier d'avant la V1.5, sans la case, se lit sans erreur
-    /// et la case y est cochée ; décochée, elle est gardée.
+    /// F216: a file from before V1.5, without the box, reads without an error
+    /// and the box is checked there; unchecked, it is kept.
     #[test]
     fn the_reply_notice_is_on_unless_saved_off() {
         let dir = tempfile::tempdir().unwrap();
@@ -192,14 +192,14 @@ mod tests {
         assert_eq!(ThemeChoice::Dark.resolve(Light), Dark);
     }
 
-    /// F161, F186 : les choix sont gardés d'un lancement à l'autre.
+    /// F161, F186: the choices are kept from one launch to the next.
     #[test]
     fn choices_survive_a_restart() {
         let dir = tempfile::tempdir().unwrap();
         assert_eq!(
             InterfacePrefs::load(dir.path()).unwrap(),
             InterfacePrefs::default(),
-            "premier lancement : « Système » partout"
+            "first launch: \"System\" everywhere"
         );
         let chosen = InterfacePrefs {
             theme: ThemeChoice::Light,
@@ -211,8 +211,8 @@ mod tests {
         assert_eq!(InterfacePrefs::load(dir.path()).unwrap(), chosen);
     }
 
-    /// Une valeur inconnue ne fait perdre que ce réglage ; un fichier
-    /// abîmé est signalé, et l'appelant repart des valeurs par défaut.
+    /// An unknown value loses only that setting; a damaged
+    /// file is reported, and the caller starts again from the default values.
     #[test]
     fn a_damaged_file_is_tolerated() {
         let dir = tempfile::tempdir().unwrap();

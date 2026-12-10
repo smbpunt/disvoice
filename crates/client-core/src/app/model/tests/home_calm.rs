@@ -1,6 +1,6 @@
-//! Accueil calme et bonjour (F167, F171) : seuil du calme, salons en
-//! direct, pastilles des autres serveurs, pseudo du bonjour et dernière
-//! visite.
+//! Calm home and greeting (F167, F171): calm threshold, live
+//! rooms, pills of the other servers, greeting nickname and last
+//! visit.
 
 use disvoice_protocol::{Nickname, Role, ServerMessage, Timestamp, VoiceState};
 
@@ -12,14 +12,14 @@ use crate::app::view::{CalmHomeView, HomePage};
 use crate::servers::{ConnectionStatus, RetryCause, ServerEventKind, ServerId};
 use crate::state::ServerState;
 
-/// Mardi 1er décembre 2026, 21:40 UTC.
+/// Tuesday 1 December 2026, 21:40 UTC.
 const TUESDAY: i64 = 1_796_161_200_000;
 const DAY: i64 = 24 * 3_600_000;
 
 fn calm(harness: &Harness) -> CalmHomeView {
     match home(harness).page {
         HomePage::Calm(calm) => calm,
-        HomePage::Busy(busy) => panic!("accueil calme attendu, reçu {busy:?}"),
+        HomePage::Busy(busy) => panic!("calm home expected, got {busy:?}"),
     }
 }
 
@@ -27,8 +27,8 @@ fn is_calm(harness: &Harness) -> bool {
     matches!(home(harness).page, HomePage::Calm(_))
 }
 
-/// F171 : 10 non-lus sur l'ensemble des serveurs, calme ; 11, non ; une
-/// mention personnelle ou `@tous`, non.
+/// F171: 10 unreads across all servers, calm; 11, not; a
+/// personal mention or `@all`, not.
 #[test]
 fn calm_until_ten_unread_without_mention() {
     let mut harness = Harness::new();
@@ -55,7 +55,7 @@ fn calm_until_ten_unread_without_mention() {
     assert_eq!(calm(&harness).reading, "Tout est lu.");
 }
 
-/// F171 : les non-lus d'un serveur injoignable ne comptent pas.
+/// F171: the unreads of an unreachable server do not count.
 #[test]
 fn an_unreachable_server_does_not_break_the_calm() {
     let mut harness = Harness::new();
@@ -74,13 +74,13 @@ fn an_unreachable_server_does_not_break_the_calm() {
     );
     let page = calm(&harness);
     assert_eq!(page.reading, "2 messages non lus, aucune mention.");
-    // Le serveur injoignable reste en pastille, sans non-lus.
+    // The unreachable server stays as a pill, without unreads.
     let deux = page.others.iter().find(|chip| chip.server == ServerId(2));
     assert_eq!(deux.map(|chip| chip.unread.clone()), Some(None));
 }
 
-/// Serveur « name » dont le salon vocal compte `people` personnes (bob
-/// compris), personne ne parlant sauf bob.
+/// Server "name" whose voice room has `people` people (bob
+/// included), nobody speaking except bob.
 fn with_voice(harness: &mut Harness, id: u32, name: &str, people: u64) {
     let mut welcome = welcome(name, Role::Member);
     welcome.server.unread.clear();
@@ -108,9 +108,9 @@ fn with_voice(harness: &mut Harness, id: u32, name: &str, people: u64) {
     harness.states.servers.insert(ServerId(id), state);
 }
 
-/// F171 : une grande carte par salon occupé, les plus peuplés d'abord ;
-/// quatre avatars au plus, qui parle, les noms ; les autres serveurs en
-/// pastilles ; « Revenir à l'appel » si j'y suis.
+/// F171: a large card per busy room, the most populated first;
+/// four avatars at most, who speaks, the names; the other servers as
+/// pills; "Back to the call" if I am in it.
 #[test]
 fn live_rooms_come_first_and_others_shrink_to_chips() {
     let mut harness = Harness::new();
@@ -144,7 +144,7 @@ fn live_rooms_come_first_and_others_shrink_to_chips() {
     let chips: Vec<&str> = page.others.iter().map(|chip| chip.name.as_str()).collect();
     assert_eq!(chips, ["Deux"]);
     assert_eq!(page.elsewhere.as_deref(), Some("Ailleurs, tout est à jour"));
-    // J'y suis : « Revenir à l'appel ».
+    // I am in it: "Back to the call".
     harness.states.voice = Some((ServerId(1), channel(SALON)));
     assert!(calm(&harness).live[1].joined);
     with_voice(&mut harness, 3, "Trois", 0);
@@ -152,7 +152,7 @@ fn live_rooms_come_first_and_others_shrink_to_chips() {
     assert_eq!(calm(&harness).talking, "Personne ne parle en ce moment.");
 }
 
-/// F171 : « Ouvrir le serveur » et « Rejoindre l'appel » d'une carte.
+/// F171: "Open the server" and "Join the call" of a card.
 #[test]
 fn a_live_room_opens_or_joins() {
     let mut harness = Harness::new();
@@ -161,7 +161,7 @@ fn a_live_room_opens_or_joins() {
     harness.intent(Intent::OpenHome);
     let page = calm(&harness);
     assert_eq!(page.talking, "2 salons parlent en ce moment.");
-    // Tous les serveurs sont en direct : ni pastille, ni « Ailleurs ».
+    // All servers are live: neither pill nor "Elsewhere".
     assert!(page.others.is_empty());
     assert_eq!(page.elsewhere, None);
     let commands = harness.intent(Intent::JoinFromHome(ServerId(2), channel(SALON)));
@@ -175,9 +175,9 @@ fn a_live_room_opens_or_joins() {
     assert_eq!(harness.server_view().id, ServerId(1));
 }
 
-/// F167 : le bonjour prend le pseudo du premier serveur ; la dernière
-/// visite est lue au lancement, absente la toute première fois, et
-/// l'instant du lancement est enregistré.
+/// F167: the greeting takes the nickname of the first server; the last
+/// visit is read at launch, absent the very first time, and
+/// the launch instant is recorded.
 #[test]
 fn greeting_and_last_visit() {
     let mut harness = Harness::new();
@@ -194,7 +194,7 @@ fn greeting_and_last_visit() {
         home(&harness).last_visit.as_deref(),
         Some("Depuis votre dernier passage · hier, 21 h 40")
     );
-    // La fermeture enregistre son instant, sans changer la phrase.
+    // Closing records its instant, without changing the sentence.
     let closed = harness.model.visit_recorded(Timestamp(TUESDAY + 2 * DAY));
     assert!(matches!(
         closed.as_slice(),
@@ -208,8 +208,8 @@ fn greeting_and_last_visit() {
     assert_eq!(super::home::busy(&harness).title, "Bon retour, alice.");
 }
 
-/// F167 : le bonjour prend le pseudo du premier serveur de la liste, même
-/// quand c'est un autre qui est connecté et a des non-lus.
+/// F167: the greeting takes the nickname of the first server of the list, even
+/// when another is the one connected and has unreads.
 #[test]
 fn the_greeting_uses_the_first_server_nickname() {
     let mut harness = Harness::new();

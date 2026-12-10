@@ -1,5 +1,5 @@
-//! Récap, tri des cartes et choix du canal de l'accueil (F151, F153), sans
-//! réseau.
+//! Recap, card sorting and choice of the home channel (F151, F153), without
+//! network.
 
 use super::{
     Activity, CALM_UNREAD_MAX, MAX_CARDS, Reach, Summary, best_channel, is_calm, most_active,
@@ -36,8 +36,8 @@ fn summary_adds_up_connected_servers_only() {
 
 #[test]
 fn unreachable_servers_never_count_in_the_figures() {
-    // Un serveur hors ligne ou en connexion n'a pas de chiffres à donner :
-    // il ne compte que dans « injoignable(s) ».
+    // An offline or connecting server has no figures to give:
+    // it counts only in "unreachable".
     let away = summary(&[Reach::Unreachable, Reach::Unreachable]);
     assert_eq!(away.active_servers, 0);
     assert_eq!(away.total, Activity::default());
@@ -66,8 +66,8 @@ fn cards_rank_personal_then_everyone_then_unread() {
         ('e', activity(1, 0, 3)),
     ];
     let order: Vec<char> = most_active(servers).into_iter().map(|(id, _)| id).collect();
-    // Mentions personnelles d'abord (e, c : 3 non-lus contre 1), puis
-    // `@tous` (d, b : 2 non-lus contre 1), puis non-lus (a).
+    // Personal mentions first (e, c: 3 unreads against 1), then
+    // `@all` (d, b: 2 unreads against 1), then unreads (a).
     assert_eq!(order, ['e', 'c', 'd', 'b', 'a']);
 }
 
@@ -125,13 +125,13 @@ fn best_channel_ties_go_to_the_first_in_the_list() {
         ("premier", Activity::default()),
         ("second", Activity::default()),
     ];
-    // Plus rien à lire : aucun canal n'est imposé.
+    // Nothing left to read: no channel is imposed.
     assert_eq!(best_channel(quiet), None);
     assert_eq!(best_channel::<&str>(Vec::new()), None);
 }
 
-/// F171 : calme à 10 non-lus, plus à 11 ; une seule mention, personnelle
-/// ou `@tous`, suffit à quitter le calme.
+/// F171: calm at 10 unreads, no longer at 11; a single mention, personal
+/// or `@all`, is enough to leave calm.
 #[test]
 fn calm_threshold_is_ten_unread_and_no_mention() {
     assert_eq!(CALM_UNREAD_MAX, 10);

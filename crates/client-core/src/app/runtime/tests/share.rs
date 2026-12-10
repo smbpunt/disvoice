@@ -1,7 +1,7 @@
-//! Partage d'écran de bout en bout, depuis l'application, contre un vrai
-//! serveur, avec le faux système de partage (mire et codec de test) :
-//! partager, regarder et recevoir l'image, basculer, arrêt par un admin
-//! (F117, F120, F124), source fermée (F124), partage sans son (F122).
+//! Screen share end to end, from the application, against a real
+//! server, with the fake share system (test pattern and codec):
+//! share, watch and receive the image, switch, stop by an admin
+//! (F117, F120, F124), closed source (F124), share without sound (F122).
 
 use std::sync::Arc;
 
@@ -20,12 +20,12 @@ use crate::media::{
     UnavailableReason,
 };
 
-/// Client avec le faux système de partage, mire `tag`.
+/// Client with the fake share system, pattern `tag`.
 pub(super) async fn sharing_client(tag: u8) -> (Client, Arc<FakeShareSystem>) {
     client_on(FakeShareSystem::new(tag)).await
 }
 
-/// Client avec ce faux système de partage.
+/// Client with this fake share system.
 pub(super) async fn client_on(system: FakeShareSystem) -> (Client, Arc<FakeShareSystem>) {
     let system = Arc::new(system);
     let backend = ShareBackend {
@@ -35,15 +35,15 @@ pub(super) async fn client_on(system: FakeShareSystem) -> (Client, Arc<FakeShare
     (Client::launch_sharing(backend).await, system)
 }
 
-/// Partages affichés dans le salon.
+/// Shares displayed in the room.
 pub(super) fn shares(view: &AppView) -> Vec<ShareItemView> {
     channel(view, "salon").map_or_else(Vec::new, |item| item.shares.clone())
 }
 
-/// Identifiant d'un participant du salon, d'après la liste des canaux.
+/// Identifier of a room participant, from the channel list.
 pub(super) async fn participant(client: &mut Client, name: &str) -> UserId {
     let view = client
-        .wait("participant du salon", |view| {
+        .wait("room participant", |view| {
             channel(view, "salon")
                 .is_some_and(|item| item.participants.iter().any(|p| p.name == name))
         })
@@ -54,10 +54,10 @@ pub(super) async fn participant(client: &mut Client, name: &str) -> UserId {
         .user
 }
 
-/// Partage de l'écran, choisi dans le « sélecteur du système ».
+/// Screen share, chosen in the "system picker".
 pub(super) async fn share(client: &mut Client) {
     client
-        .wait("« Partager » proposé", |view| {
+        .wait("\"Share\" offered", |view| {
             view.share
                 .button
                 .as_ref()
@@ -66,7 +66,7 @@ pub(super) async fn share(client: &mut Client) {
         .await;
     client.send(Intent::Share(ShareIntent::Open));
     client
-        .wait("sélecteur du système à ouvrir", |view| {
+        .wait("system picker to open", |view| {
             view.share
                 .picker
                 .as_ref()
@@ -84,7 +84,7 @@ pub(super) async fn share(client: &mut Client) {
         .await;
 }
 
-/// Attend une image décodée de la mire `tag` dans la vue vidéo.
+/// Waits for a decoded image of the pattern `tag` in the video view.
 pub(super) async fn frame_tagged(client: &Client, tag: u8) {
     let mut video = client.app.video();
     let seen = tokio::time::timeout(WAIT, async {
@@ -96,13 +96,13 @@ pub(super) async fn frame_tagged(client: &Client, tag: u8) {
             video.changed().await.expect("moteur actif");
         }
     });
-    seen.await.expect("image de la mire reçue");
+    seen.await.expect("pattern image received");
 }
 
-/// Regarde le partage de `sharer` et attend son image.
+/// Watches the share of `sharer` and waits for its image.
 pub(super) async fn watch(client: &mut Client, sharer: UserId, tag: u8) {
     client
-        .wait("partage proposé", |view| {
+        .wait("share offered", |view| {
             shares(view)
                 .iter()
                 .any(|item| item.sharer == sharer && item.can_watch)
@@ -110,7 +110,7 @@ pub(super) async fn watch(client: &mut Client, sharer: UserId, tag: u8) {
         .await;
     client.send(Intent::Share(ShareIntent::Watch(sharer)));
     client
-        .wait("partage regardé", |view| {
+        .wait("share watched", |view| {
             view.share
                 .viewer
                 .as_ref()
@@ -120,13 +120,13 @@ pub(super) async fn watch(client: &mut Client, sharer: UserId, tag: u8) {
     frame_tagged(client, tag).await;
 }
 
-/// Alice partage, Bob regarde et reçoit l'image ; un admin arrête le
-/// partage : Alice et Bob le voient (F117, F120, F124).
+/// Alice shares, Bob watches and receives the image; an admin stops the
+/// share: Alice and Bob see it (F117, F120, F124).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn alice_shares_bob_watches_and_an_admin_stops_it() {
     let data = tempfile::tempdir().expect("dossier temporaire");
     let server = super::server(data.path()).await;
-    let token = server.admin_token().expect("jeton du premier démarrage");
+    let token = server.admin_token().expect("first-start token");
     let (mut alice, _alice_system) = sharing_client(1).await;
     let (mut bob, _) = sharing_client(2).await;
     let mut carole = Client::launch().await;
@@ -142,7 +142,7 @@ async fn alice_shares_bob_watches_and_an_admin_stops_it() {
     watch(&mut bob, alice_id, 1).await;
 
     carole
-        .wait("« Arrêter » proposé à l'admin", |view| {
+        .wait("\"Stop\" offered to the admin", |view| {
             shares(view)
                 .iter()
                 .any(|item| item.sharer == alice_id && item.can_stop && !item.can_watch)
@@ -150,18 +150,18 @@ async fn alice_shares_bob_watches_and_an_admin_stops_it() {
         .await;
     carole.send(Intent::Share(ShareIntent::StopOther(alice_id)));
     alice
-        .wait("Alice prévenue", |view| {
+        .wait("Alice notified", |view| {
             view.share.sending.is_none()
                 && view.notice.as_deref()
                     == Some("Un admin de « Chez nous » a arrêté votre partage d'écran")
         })
         .await;
-    // Témoin : il le voit, sans bandeau (F136).
-    bob.wait("Bob le voit", |view| {
+    // Witness: he sees it, without a banner (F136).
+    bob.wait("Bob sees it", |view| {
         view.share.viewer.is_none() && shares(view).is_empty() && view.notice.is_none()
     })
     .await;
-    assert!(bob.app.video().borrow().is_none(), "plus d'image montrée");
+    assert!(bob.app.video().borrow().is_none(), "no more image shown");
 
     alice.shutdown().await;
     bob.shutdown().await;
@@ -169,9 +169,9 @@ async fn alice_shares_bob_watches_and_an_admin_stops_it() {
     server.shutdown().await;
 }
 
-/// Bob bascule d'un partage à l'autre ; le partage sans son est signalé
-/// (F122) ; une source fermée arrête le partage, annoncé à tous ; quitter
-/// le vocal arrête le partage.
+/// Bob switches from one share to another; the share without sound is signalled
+/// (F122); a closed source stops the share, announced to all; leaving
+/// voice stops the share.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn switching_silent_share_source_end_and_leaving_voice() {
     let data = tempfile::tempdir().expect("dossier temporaire");
@@ -199,18 +199,18 @@ async fn switching_silent_share_source_end_and_leaving_voice() {
 
     watch(&mut bob, alice_id, 1).await;
     let view = bob.views.borrow().clone();
-    let viewer = view.share.viewer.as_ref().expect("partage regardé");
+    let viewer = view.share.viewer.as_ref().expect("share watched");
     assert_eq!(
         viewer.status.as_deref(),
         Some("Sans son"),
-        "partage sans son signalé"
+        "share without sound signalled"
     );
     assert!(
         shares(&view)
             .iter()
             .any(|item| item.sharer == alice_id && item.silent)
     );
-    // Bascule : un seul partage regardé, l'image change de mire.
+    // Switch: only one share watched, the image changes pattern.
     watch(&mut bob, carole_id, 3).await;
     let view = bob.views.borrow().clone();
     let watched: Vec<_> = shares(&view)
@@ -220,21 +220,21 @@ async fn switching_silent_share_source_end_and_leaving_voice() {
     assert_eq!(watched.len(), 1);
     assert_eq!(watched[0].sharer, carole_id);
 
-    // La fenêtre partagée par Alice se ferme.
+    // The window shared by Alice closes.
     alice_system.end_source();
     alice
-        .wait("partage arrêté et dit", |view| {
+        .wait("share stopped and said", |view| {
             view.share.sending.is_none()
                 && view.notice.as_deref()
                     == Some("La source partagée s'est fermée : partage arrêté")
         })
         .await;
-    bob.wait("arrêt annoncé", |view| {
+    bob.wait("stop announced", |view| {
         !shares(view).iter().any(|item| item.sharer == alice_id)
     })
     .await;
 
-    // Carole quitte le vocal : son partage s'arrête, Bob ne regarde plus.
+    // Carol leaves voice: her share stops, Bob no longer watches anything.
     carole.send(Intent::LeaveVoice);
     carole
         .wait("plus de partage", |view| view.share.sending.is_none())
@@ -250,9 +250,9 @@ async fn switching_silent_share_source_end_and_leaving_voice() {
     server.shutdown().await;
 }
 
-/// Sélecteur dessiné par le client (Windows) : sources listées, choix
-/// annulé puis choix d'une fenêtre ; système sans partage : bouton
-/// indisponible avec sa raison (F129).
+/// Picker drawn by the client (Windows): sources listed, choice
+/// cancelled then choice of a window; system without share: button
+/// unavailable with its reason (F129).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn client_drawn_picker_and_unavailable_system() {
     let data = tempfile::tempdir().expect("dossier temporaire");
@@ -279,7 +279,7 @@ async fn client_drawn_picker_and_unavailable_system() {
     join_salon(&mut bob).await;
 
     let view = bob.views.borrow().clone();
-    let button = view.share.button.as_ref().expect("bouton dans le vocal");
+    let button = view.share.button.as_ref().expect("button in voice");
     assert!(!button.enabled);
     assert_eq!(
         button.hint,
@@ -293,10 +293,10 @@ async fn client_drawn_picker_and_unavailable_system() {
     };
     alice_system.will_pick(FakePick::Cancel);
     alice.send(Intent::Share(ShareIntent::Open));
-    alice.wait("sources listées", listed).await;
+    alice.wait("sources listed", listed).await;
     alice.send(Intent::Share(ShareIntent::Pick(0)));
     alice
-        .wait("choix annulé, sans message", |view| {
+        .wait("choice cancelled, without a message", |view| {
             view.share.picker.is_none() && view.share.sending.is_none() && view.notice.is_none()
         })
         .await;
@@ -306,19 +306,19 @@ async fn client_drawn_picker_and_unavailable_system() {
         audio: true,
     });
     alice.send(Intent::Share(ShareIntent::Open));
-    alice.wait("sources listées", listed).await;
+    alice.wait("sources listed", listed).await;
     alice.send(Intent::Share(ShareIntent::ToggleDefinition));
     alice.send(Intent::Share(ShareIntent::ToggleSmoothness));
     alice.send(Intent::Share(ShareIntent::Pick(1)));
     alice
-        .wait("fenêtre partagée", |view| {
+        .wait("window shared", |view| {
             view.share.sending.as_ref().is_some_and(|sending| {
                 sending.live && sending.silent.is_none() && sending.label.contains("fenêtre")
             })
         })
         .await;
-    // La source choisie est désignée par sa clé, la qualité (F121) arrive
-    // jusqu'à la capture.
+    // The chosen source is designated by its key, the quality (F121) arrives
+    // all the way to the capture.
     assert_eq!(
         alice_system.picked(),
         [Some(SourceKey(7)), Some(SourceKey(8))]

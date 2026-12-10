@@ -1,8 +1,8 @@
-//! Vocal de bout en bout : deux clients complets dans un canal, le son
-//! généré chez l'un est restitué chez l'autre et l'indicateur de parole
-//! suit l'activation vocale (F20, F25) ; un seul canal actif entre deux
-//! serveurs (F07) ; délai logiciel de la chaîne complète ; sons d'entrée
-//! et de sortie (F58, F59).
+//! Voice end to end: two complete clients in a channel, the sound
+//! generated at one is rendered at the other and the speech indicator
+//! follows voice activation (F20, F25); a single active channel between two
+//! servers (F07); software delay of the complete chain; entry
+//! and exit sounds (F58, F59).
 
 use std::time::{Duration, Instant};
 
@@ -20,7 +20,7 @@ fn identity(sample: f32) -> f32 {
     sample
 }
 
-/// Micro et haut-parleur simulés, tenus au rythme du temps réel.
+/// Simulated microphone and speaker, kept at real-time pace.
 pub(super) struct Sound {
     mic: CaptureSink,
     pub(super) speaker: PlaybackSource,
@@ -49,7 +49,7 @@ impl Sound {
         }
     }
 
-    /// Écrit le micro et lit le haut-parleur jusqu'à maintenant.
+    /// Writes the microphone and reads the speaker up to now.
     fn tick(&mut self, voice: Option<f32>, heard: &mut Vec<f32>) {
         let due = (self.start.elapsed().as_secs_f64() * RATE as f64) as usize;
         let samples: Vec<f32> = (self.written..due)
@@ -83,8 +83,8 @@ pub(super) fn connected(view: &AppView) -> bool {
         .is_some_and(|bar| bar.link == VoiceLinkView::Connected)
 }
 
-/// Fait tourner les deux chaînes audio jusqu'à ce que `done` soit vrai sur
-/// l'écran de Bob.
+/// Runs the two audio chains until `done` is true on
+/// Bob's screen.
 pub(super) async fn play_until(
     alice: &mut Sound,
     bob: (&mut Sound, &mut Client),
@@ -102,13 +102,13 @@ pub(super) async fn play_until(
         if done(&bob_client.views.borrow(), heard) {
             return;
         }
-        assert!(Instant::now() < deadline, "attente dépassée");
+        assert!(Instant::now() < deadline, "wait exceeded");
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
 }
 
-/// La voix d'Alice arrive chez Bob : niveau et hauteur du dernier
-/// demi-seconde entendu.
+/// Alice's voice arrives at Bob's: level and pitch of the last
+/// half-second heard.
 pub(super) fn hears_alice(heard: &[f32]) -> bool {
     let Some(tail) = heard.get(heard.len().saturating_sub(RATE / 2)..) else {
         return false;
@@ -129,15 +129,15 @@ async fn voice_from_one_client_is_heard_by_the_other_with_speaking_indicator() {
         .wait("salon", |view| channel(view, "salon").is_some())
         .await;
     let salon = channel(&view, "salon").expect("salon").id;
-    // Hors du vocal, la chaîne audio ne tourne pas (micro fermé).
+    // Outside voice, the audio chain does not run (microphone closed).
     assert!(alice.streams.try_recv().is_err());
 
     alice.send(Intent::JoinVoice(salon));
     let mut alice_sound = Sound::open(&alice).await;
     bob.send(Intent::JoinVoice(salon));
     let mut bob_sound = Sound::open(&bob).await;
-    alice.wait("Alice connectée au vocal", connected).await;
-    bob.wait("Bob connecté au vocal", connected).await;
+    alice.wait("Alice connected to voice", connected).await;
+    bob.wait("Bob connected to voice", connected).await;
 
     let mut heard = Vec::new();
     play_until(
@@ -148,7 +148,7 @@ async fn voice_from_one_client_is_heard_by_the_other_with_speaking_indicator() {
         |view, heard| speaking(view, "alice") == Some(true) && hears_alice(heard),
     )
     .await;
-    // Alice se tait : l'activation vocale retombe, l'indicateur s'éteint.
+    // Alice goes quiet: voice activation drops, the indicator goes out.
     play_until(
         &mut alice_sound,
         (&mut bob_sound, &mut bob),
@@ -164,7 +164,7 @@ async fn voice_from_one_client_is_heard_by_the_other_with_speaking_indicator() {
     server.shutdown().await;
 }
 
-/// Joue `voice` chez Alice pendant `span` ; Bob écoute.
+/// Plays `voice` at Alice's during `span`; Bob listens.
 pub(super) async fn run_for(
     alice: &mut Sound,
     bob: &mut Sound,
@@ -182,11 +182,11 @@ pub(super) async fn run_for(
     }
 }
 
-/// Délai entre le début d'un son au micro d'Alice et son arrivée au
-/// haut-parleur de Bob, en ms : capture → activation vocale → Opus → RTP →
-/// relais du serveur → tampon de gigue → décodage → mixage → lecture.
+/// Delay between the start of a sound at Alice's microphone and its arrival at
+/// Bob's speaker, in ms: capture → voice activation → Opus → RTP →
+/// server relay → jitter buffer → decoding → mixing → playback.
 async fn onset_delay_ms(alice: &mut Sound, bob: &mut Sound, heard: &mut Vec<f32>) -> f64 {
-    // Silence : fin de parole et tampon de gigue vidé.
+    // Silence: end of speech and jitter buffer emptied.
     run_for(alice, bob, None, Duration::from_millis(700), heard).await;
     let onset = alice.start + Duration::from_secs_f64(alice.written as f64 / RATE as f64);
     let from = heard.len();
@@ -199,10 +199,10 @@ async fn onset_delay_ms(alice: &mut Sound, bob: &mut Sound, heard: &mut Vec<f32>
     arrived.duration_since(onset).as_secs_f64() * 1000.0
 }
 
-/// Délai logiciel de bout en bout sur la boucle locale, périphériques de
-/// test lus et écrits par pas de 5 ms (la granularité d'un vrai rappel
-/// audio). Cible de la spec : bouche-oreille < 80 ms en réseau local ; la
-/// latence matérielle (carte son, pilote) n'est pas comptée ici.
+/// End-to-end software delay on the loopback, test devices
+/// read and written in 5 ms steps (the granularity of a real audio
+/// callback). Spec target: mouth-to-ear < 80 ms on a local network; the
+/// hardware latency (sound card, driver) is not counted here.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn software_delay_of_the_voice_chain_stays_under_80_ms() {
     let data = tempfile::tempdir().expect("dossier temporaire");
@@ -219,8 +219,8 @@ async fn software_delay_of_the_voice_chain_stays_under_80_ms() {
     let mut alice_sound = Sound::open(&alice).await;
     bob.send(Intent::JoinVoice(salon));
     let mut bob_sound = Sound::open(&bob).await;
-    alice.wait("Alice connectée au vocal", connected).await;
-    bob.wait("Bob connecté au vocal", connected).await;
+    alice.wait("Alice connected to voice", connected).await;
+    bob.wait("Bob connected to voice", connected).await;
 
     let mut heard = Vec::new();
     let mut delays = Vec::new();
@@ -229,31 +229,30 @@ async fn software_delay_of_the_voice_chain_stays_under_80_ms() {
     }
     delays.sort_by(f64::total_cmp);
     let median = delays[delays.len() / 2];
-    eprintln!("délai logiciel bout en bout (ms, triés) : {delays:.1?} ; médiane {median:.1}");
-    assert!(median < 80.0, "médiane {median:.1} ms : {delays:.1?}");
+    eprintln!("software end-to-end delay (ms, sorted): {delays:.1?}; median {median:.1}");
+    assert!(median < 80.0, "median {median:.1} ms: {delays:.1?}");
 
     alice.shutdown().await;
     bob.shutdown().await;
     server.shutdown().await;
 }
 
-/// Alice puis Bob raccrochent ; Bob voit Alice quitter le salon.
+/// Alice then Bob hang up; Bob sees Alice leave the room.
 async fn hang_up(alice: &mut Client, bob: &mut Client) {
     alice.send(Intent::LeaveVoice);
     alice
-        .wait("Alice a raccroché", |view| view.voice.is_none())
+        .wait("Alice hung up", |view| view.voice.is_none())
         .await;
-    bob.wait("Alice n'est plus dans le salon", |view| {
+    bob.wait("Alice is no longer in the room", |view| {
         speaking(view, "alice").is_none()
     })
     .await;
     bob.send(Intent::LeaveVoice);
-    bob.wait("Bob a raccroché", |view| view.voice.is_none())
-        .await;
+    bob.wait("Bob hung up", |view| view.voice.is_none()).await;
 }
 
-/// Rejoint le salon du serveur affiché et attend la liaison établie ;
-/// rend le serveur.
+/// Joins the displayed server's room and waits for the link to be established;
+/// returns the server.
 pub(super) async fn join_salon(client: &mut Client) -> ServerId {
     let view = client
         .wait("salon", |view| channel(view, "salon").is_some())
@@ -263,15 +262,15 @@ pub(super) async fn join_salon(client: &mut Client) -> ServerId {
         channel(&view, "salon").expect("salon").id,
     ));
     client
-        .wait("dans le salon", |view| {
+        .wait("in the room", |view| {
             connected(view) && view.voice.as_ref().is_some_and(|bar| bar.server == server)
         })
         .await;
     server
 }
 
-/// F07 : rejoindre le canal d'un autre serveur quitte le précédent ; la
-/// chaîne audio reste unique.
+/// F07: joining another server's channel leaves the previous one; the
+/// audio chain stays single.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn one_voice_channel_across_two_servers() {
     let (first_data, second_data) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
@@ -282,7 +281,7 @@ async fn one_voice_channel_across_two_servers() {
     let first_id = join_salon(&mut alice).await;
     alice.add_server(&second, "alice").await;
     alice
-        .wait("second serveur affiché", |view| {
+        .wait("second server displayed", |view| {
             shown(view).is_some_and(|server| server.id != first_id)
         })
         .await;
@@ -295,7 +294,7 @@ async fn one_voice_channel_across_two_servers() {
     );
     alice.send(Intent::SelectServer(first_id));
     alice
-        .wait("plus personne dans le premier salon", |view| {
+        .wait("nobody left in the first room", |view| {
             shown(view).is_some_and(|server| server.id == first_id)
                 && channel(view, "salon").is_some_and(|salon| salon.participants.is_empty())
         })
@@ -306,8 +305,8 @@ async fn one_voice_channel_across_two_servers() {
     second.shutdown().await;
 }
 
-/// F08 : après une coupure (serveur redémarré), le client se reconnecte
-/// seul, revient dans le salon et la chaîne audio continue.
+/// F08: after a cut (server restarted), the client reconnects
+/// by itself, returns to the room and the audio chain continues.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn back_in_the_voice_channel_after_a_cut() {
     let data = tempfile::tempdir().expect("dossier temporaire");
@@ -325,13 +324,13 @@ async fn back_in_the_voice_channel_after_a_cut() {
 
     let again = server_on(data.path(), port).await;
     alice
-        .wait("de retour dans le salon, présent côté serveur", |view| {
+        .wait("back in the room, present server side", |view| {
             connected(view)
                 && channel(view, "salon")
                     .is_some_and(|salon| salon.participants.iter().any(|p| p.me))
         })
         .await;
-    // La chaîne audio n'a pas été rouverte : un seul micro depuis le début.
+    // The audio chain was not reopened: a single microphone since the start.
     let _ = alice.stream().await;
     let _ = alice.stream().await;
     assert!(alice.streams.try_recv().is_err());
@@ -339,9 +338,9 @@ async fn back_in_the_voice_channel_after_a_cut() {
     again.shutdown().await;
 }
 
-/// Écoute le haut-parleur par appels de 5 ms, comme un rappel audio,
-/// jusqu'à avoir entendu un son d'interface entier ; rend ce son, depuis
-/// son premier échantillon, suivi de 50 ms.
+/// Listens to the speaker in 5 ms calls, like an audio callback,
+/// until a whole interface sound has been heard; returns that sound, from
+/// its first sample, followed by 50 ms.
 pub(super) async fn next_cue(sound: &mut Sound) -> Vec<f32> {
     let deadline = Instant::now() + super::WAIT;
     let mut heard = Vec::new();
@@ -349,33 +348,33 @@ pub(super) async fn next_cue(sound: &mut Sound) -> Vec<f32> {
         let mut block = [0.0; RATE / 200];
         sound.speaker.fill(&mut block, identity);
         heard.extend_from_slice(&block);
-        // Un son commence par un zéro (montée sans clic).
+        // A sound starts with a zero (click-free ramp).
         let start = heard.iter().position(|sample| *sample != 0.0);
         if let Some(start) = start.map(|index| index - 1)
             && heard.len() - start >= CUE_SAMPLES + RATE / 20
         {
             return heard.split_off(start);
         }
-        assert!(Instant::now() < deadline, "son d'interface attendu");
+        assert!(Instant::now() < deadline, "interface sound expected");
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
 }
 
-/// Le son entendu est exactement `kind` au volume par défaut, en entier,
-/// suivi du silence.
+/// The heard sound is exactly `kind` at the default volume, in full,
+/// followed by silence.
 fn assert_cue(heard: &[f32], kind: CueKind) {
     let factor = CueVolume::default().factor();
     let expected = waveform(kind);
     for (index, wanted) in expected.iter().enumerate() {
         let gap = (heard[index] - wanted * factor).abs();
-        assert!(gap < 1e-5, "{kind:?} [{index}] : écart {gap}");
+        assert!(gap < 1e-5, "{kind:?} [{index}]: gap {gap}");
     }
     assert!(heard[CUE_SAMPLES..].iter().all(|sample| *sample == 0.0));
 }
 
-/// F58, F59 : chez Alice, son d'entrée quand elle rejoint et quand Bob la
-/// rejoint ; quand elle raccroche, le son de départ est joué en entier
-/// avant l'arrêt de la chaîne audio. Rien de cela ne part chez Bob.
+/// F58, F59: at Alice's, entry sound when she joins and when Bob
+/// joins her; when she hangs up, the leaving sound is played in full
+/// before the audio chain stops. None of this goes out at Bob's.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn arrival_and_departure_cues_are_played_locally_in_full() {
     let data = tempfile::tempdir().expect("dossier temporaire");
@@ -396,14 +395,14 @@ async fn arrival_and_departure_cues_are_played_locally_in_full() {
     ));
     let mut bob_sound = Sound::open(&bob).await;
     assert_cue(&next_cue(&mut alice_sound).await, CueKind::Joined);
-    // Bob n'entend que son propre son d'entrée, puis le départ d'Alice :
-    // rien de ce qui est joué chez Alice ne lui parvient.
+    // Bob hears only his own entry sound, then Alice's departure:
+    // nothing played at Alice's comes through to him.
     assert_cue(&next_cue(&mut bob_sound).await, CueKind::Joined);
 
     alice.send(Intent::LeaveVoice);
     assert_cue(&next_cue(&mut alice_sound).await, CueKind::Left);
     alice
-        .wait("Alice a raccroché", |view| view.voice.is_none())
+        .wait("Alice hung up", |view| view.voice.is_none())
         .await;
     assert_cue(&next_cue(&mut bob_sound).await, CueKind::Left);
 

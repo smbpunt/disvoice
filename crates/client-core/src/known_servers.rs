@@ -1,5 +1,5 @@
-//! Serveurs connus : empreinte du certificat épinglée à la première
-//! connexion, comme SSH.
+//! Known servers: certificate fingerprint pinned at the first
+//! connection, like SSH.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -8,37 +8,37 @@ use crate::address::ServerAddress;
 use crate::files::{Visibility, write_atomic};
 use crate::fingerprint::Fingerprint;
 
-/// Nom du fichier des serveurs connus dans le dossier du client.
+/// Name of the known servers file in the client folder.
 pub const KNOWN_SERVERS_FILE: &str = "known_servers.json";
 
-/// Erreur de lecture ou d'écriture des serveurs connus.
+/// Error reading or writing the known servers.
 #[derive(Debug, thiserror::Error)]
 pub enum KnownServersError {
-    /// Lecture ou écriture du fichier.
+    /// Reading or writing the file.
     #[error("fichier des serveurs connus : {0}")]
     Io(#[from] std::io::Error),
-    /// Contenu illisible.
+    /// Unreadable content.
     #[error("fichier des serveurs connus invalide : {0}")]
     Invalid(#[from] serde_json::Error),
 }
 
-/// Verdict sur le certificat présenté par un serveur.
+/// Verdict on the certificate presented by a server.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PinCheck {
-    /// Empreinte identique à celle épinglée.
+    /// Fingerprint identical to the pinned one.
     Trusted,
-    /// Première connexion : l'empreinte sera épinglée.
+    /// First connection: the fingerprint will be pinned.
     FirstUse,
-    /// L'empreinte a changé : possible usurpation, la connexion est refusée.
+    /// The fingerprint changed: possible impersonation, the connection is refused.
     Mismatch {
-        /// Empreinte épinglée.
+        /// Pinned fingerprint.
         expected: Fingerprint,
-        /// Empreinte présentée.
+        /// Presented fingerprint.
         presented: Fingerprint,
     },
 }
 
-/// Compare l'empreinte présentée à celle épinglée.
+/// Compares the presented fingerprint with the pinned one.
 pub(crate) fn check_pin(pinned: Option<Fingerprint>, presented: Fingerprint) -> PinCheck {
     match pinned {
         None => PinCheck::FirstUse,
@@ -50,7 +50,7 @@ pub(crate) fn check_pin(pinned: Option<Fingerprint>, presented: Fingerprint) -> 
     }
 }
 
-/// Empreintes épinglées, par adresse de serveur.
+/// Pinned fingerprints, by server address.
 #[derive(Debug, Clone)]
 pub struct KnownServers {
     path: PathBuf,
@@ -58,7 +58,7 @@ pub struct KnownServers {
 }
 
 impl KnownServers {
-    /// Charge le fichier du dossier ; liste vide s'il n'existe pas.
+    /// Loads the folder's file; empty list if it does not exist.
     pub fn load(dir: &Path) -> Result<Self, KnownServersError> {
         let path = dir.join(KNOWN_SERVERS_FILE);
         let entries = if path.exists() {
@@ -69,23 +69,23 @@ impl KnownServers {
         Ok(Self { path, entries })
     }
 
-    /// Empreinte épinglée pour ce serveur.
+    /// Pinned fingerprint for this server.
     pub fn pinned(&self, address: &ServerAddress) -> Option<Fingerprint> {
         self.entries.get(&address.to_string()).copied()
     }
 
-    /// Épingle l'empreinte de ce serveur (en mémoire ; voir `save`).
+    /// Pins this server's fingerprint (in memory; see `save`).
     pub fn trust(&mut self, address: &ServerAddress, fingerprint: Fingerprint) {
         self.entries.insert(address.to_string(), fingerprint);
     }
 
-    /// Oublie ce serveur : la prochaine connexion épinglera le nouveau
-    /// certificat. Rend `true` s'il était connu.
+    /// Forgets this server: the next connection will pin the new
+    /// certificate. Returns `true` if it was known.
     pub fn forget(&mut self, address: &ServerAddress) -> bool {
         self.entries.remove(&address.to_string()).is_some()
     }
 
-    /// Écrit le fichier.
+    /// Writes the file.
     pub fn save(&self) -> Result<(), KnownServersError> {
         let text = serde_json::to_string_pretty(&self.entries)?;
         write_atomic(&self.path, text.as_bytes(), Visibility::Default)?;

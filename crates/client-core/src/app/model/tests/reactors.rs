@@ -1,5 +1,5 @@
-//! Infobulle « qui a réagi » (F208), « Retirer » d'un admin (F210),
-//! message supprimé ou serveur coupé pendant qu'elle est ouverte.
+//! "Who reacted" tooltip (F208), an admin's "Remove" (F210),
+//! message deleted or server cut while it is open.
 
 use disvoice_protocol::{
     ClientMessage, Nickname, OwnReaction, ReactionChange, ReactionCount, Reactor, Role,
@@ -22,28 +22,28 @@ fn enter_chip(harness: &mut Harness) -> Vec<Command> {
     react(harness, pointer(HoverSpot::Chip, PointerMove::Entered))
 }
 
-/// F208 : l'infobulle demande qui a réagi à son ouverture seulement, et
-/// montre « Chargement… » d'ici là.
+/// F208: the tooltip requests who reacted only on its opening, and
+/// shows "Loading…" until then.
 #[test]
 fn the_tip_asks_who_reacted_once() {
     let mut harness = harness(Role::Member, vec![reaction("👍", 3, OwnReaction::None)]);
     assert_eq!(requests(&enter_chip(&mut harness)), [fetch("👍")]);
     assert_eq!(tip_text(&harness), Some("Chargement…".into()));
-    // Un nouveau survol avant la réponse : pas de seconde demande.
+    // A new hover before the response: no second request.
     react(&mut harness, pointer(HoverSpot::Chip, PointerMove::Left));
     assert!(requests(&enter_chip(&mut harness)).is_empty());
     harness.message(SERVER, reactors("👍", &["alice", "bob", "carol"], 3));
     assert_eq!(tip_text(&harness), Some("alice, bob, carol".into()));
     react(&mut harness, pointer(HoverSpot::Chip, PointerMove::Left));
     assert_eq!(tip_text(&harness), None);
-    assert!(requests(&enter_chip(&mut harness)).is_empty(), "gardé");
-    // Une réaction change pendant que l'infobulle est ouverte : on redemande.
+    assert!(requests(&enter_chip(&mut harness)).is_empty(), "kept");
+    // A reaction changes while the tooltip is open: it requests again.
     let commands = harness.message(SERVER, changed("👍", BOB, ReactionChange::Removed, 2));
     assert_eq!(requests(&commands), [fetch("👍")]);
 }
 
-/// B1 : de la pastille à l'infobulle, l'infobulle reste ouverte quel que
-/// soit l'ordre des deux annonces ; « Retirer » s'atteint donc.
+/// B1: from the pill to the tooltip, the tooltip stays open whatever
+/// the order of the two announcements; "Remove" is therefore reachable.
 #[test]
 fn the_tip_stays_open_from_chip_to_tip_in_both_orders() {
     let orders = [
@@ -67,8 +67,8 @@ fn the_tip_stays_open_from_chip_to_tip_in_both_orders() {
     }
 }
 
-/// C3 : la demande refusée est dite dans l'infobulle ; un nouveau survol
-/// redemande.
+/// C3: the refused request is said in the tooltip; a new hover
+/// requests again.
 #[test]
 fn a_failed_request_is_shown_and_retried() {
     let mut harness = harness(Role::Member, vec![reaction("👍", 1, OwnReaction::None)]);
@@ -82,8 +82,8 @@ fn a_failed_request_is_shown_and_retried() {
     assert_eq!(requests(&enter_chip(&mut harness)), [fetch("👍")]);
 }
 
-/// F208 : 50 noms au plus, puis « et 1 autre » au singulier, « et 2
-/// autres » au pluriel ; une réponse pour un autre emoji est ignorée.
+/// F208: 50 names at most, then "and 1 other" in the singular, "and 2
+/// others" in the plural; a response for another emoji is ignored.
 #[test]
 fn the_tip_names_fifty_then_counts_the_others() {
     let mut harness = harness(
@@ -108,8 +108,8 @@ fn the_tip_names_fifty_then_counts_the_others() {
     assert!(text.ends_with("u49 et 2 autres"), "{text}");
 }
 
-/// F210 : « Retirer » dans l'infobulle d'un admin seulement ; un membre
-/// n'envoie rien.
+/// F210: "Remove" in an admin's tooltip only; a member
+/// sends nothing.
 #[test]
 fn only_an_admin_can_remove_an_emoji() {
     for role in [Role::Member, Role::Admin] {
@@ -133,8 +133,8 @@ fn only_an_admin_can_remove_an_emoji() {
     }
 }
 
-/// Un message supprimé emporte ses pastilles, son infobulle et le
-/// sélecteur ouvert pour lui.
+/// A deleted message takes its pills, its tooltip and the
+/// picker open for it with it.
 #[test]
 fn a_deleted_message_closes_what_was_open_for_it() {
     let mut harness = harness(Role::Member, vec![reaction("👍", 1, OwnReaction::None)]);
@@ -148,13 +148,13 @@ fn a_deleted_message_closes_what_was_open_for_it() {
         },
     );
     assert!(chat(&harness).picker.is_none());
-    // Réponse en retard : ignorée.
+    // Late response: ignored.
     harness.message(SERVER, reactors("👍", &["bob"], 1));
     assert!(harness.model.reacting.tip.is_none());
 }
 
-/// C2 : une coupure oublie la réponse gardée et le sélecteur : après la
-/// reconnexion, le survol redemande.
+/// C2: a cut forgets the kept response and the picker: after the
+/// reconnection, hovering requests again.
 #[test]
 fn a_cut_forgets_the_answer_and_the_picker() {
     let mut harness = harness(Role::Member, vec![reaction("👍", 1, OwnReaction::None)]);
@@ -172,7 +172,7 @@ fn a_cut_forgets_the_answer_and_the_picker() {
     assert!(harness.model.reacting.picker.is_none());
 }
 
-/// C2 : une vue rafraîchie oublie aussi la réponse gardée.
+/// C2: a refreshed view also forgets the kept response.
 #[test]
 fn a_refreshed_view_forgets_the_answer() {
     let mut harness = harness(Role::Member, vec![reaction("👍", 1, OwnReaction::None)]);

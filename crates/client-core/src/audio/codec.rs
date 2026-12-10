@@ -1,24 +1,24 @@
-//! Codec Opus (libopus compilée par le crate `opus`), 48 kHz, trames de
-//! 20 ms : la voix en mono, au débit du canal (F26) ; le son d'un partage
-//! d'écran en stéréo à 128 kbit/s (F122, F123), sans aucun traitement de la
-//! voix (ni annulation d'écho, ni réduction de bruit).
+//! Opus codec (libopus compiled by the `opus` crate), 48 kHz, 20 ms
+//! frames: voice in mono, at the channel bitrate (F26); the sound of a screen
+//! share in stereo at 128 kbit/s (F122, F123), without any voice
+//! processing (no echo cancellation, no noise reduction).
 
 use disvoice_protocol::Bitrate;
 use opus::{Application, Channels, Decoder, Encoder};
 
 use super::{AudioError, BoundedSetting, FRAME_SAMPLES, SAMPLE_RATE};
 
-/// Taille maximale d'un paquet Opus.
+/// Maximum size of an Opus packet.
 const MAX_PACKET: usize = 1275;
 
-/// Échantillons entrelacés (gauche, droite) d'une trame stéréo de 20 ms.
+/// Interleaved samples (left, right) of a 20 ms stereo frame.
 pub(crate) const STEREO_FRAME_SAMPLES: usize = 2 * FRAME_SAMPLES;
 
-/// Débit du son d'un partage d'écran, en bit/s.
+/// Bitrate of the screen-share sound, in bit/s.
 #[cfg(feature = "share")]
 const SHARE_AUDIO_BITS: i32 = 128_000;
 
-/// Encodeur de la voix locale.
+/// Local voice encoder.
 pub(crate) struct VoiceEncoder {
     encoder: Encoder,
     packet: [u8; MAX_PACKET],
@@ -36,7 +36,7 @@ impl VoiceEncoder {
         Ok(voice)
     }
 
-    /// Règle le débit (F26).
+    /// Sets the bitrate (F26).
     pub(crate) fn set_bitrate(&mut self, bitrate: Bitrate) -> Result<(), AudioError> {
         let bits = u32::from(bitrate) * 1000;
         let bits =
@@ -46,7 +46,7 @@ impl VoiceEncoder {
             .map_err(AudioError::codec)
     }
 
-    /// Encode une trame de 20 ms ; rend le paquet.
+    /// Encodes a 20 ms frame; returns the packet.
     pub(crate) fn encode(&mut self, frame: &[f32; FRAME_SAMPLES]) -> Result<&[u8], AudioError> {
         let len = self
             .encoder
@@ -56,7 +56,7 @@ impl VoiceEncoder {
     }
 }
 
-/// Décodeur de la voix d'un locuteur.
+/// Decoder of a speaker's voice.
 pub(crate) struct VoiceDecoder {
     decoder: Decoder,
 }
@@ -67,7 +67,7 @@ impl VoiceDecoder {
         Ok(Self { decoder })
     }
 
-    /// Décode un paquet en une trame de 20 ms.
+    /// Decodes a packet into a 20 ms frame.
     pub(crate) fn decode(
         &mut self,
         packet: &[u8],
@@ -76,7 +76,7 @@ impl VoiceDecoder {
         self.decode_into(packet, frame)
     }
 
-    /// Masque une trame perdue (PLC d'Opus).
+    /// Conceals a lost frame (Opus PLC).
     pub(crate) fn conceal(&mut self, frame: &mut [f32; FRAME_SAMPLES]) -> Result<(), AudioError> {
         self.decode_into(&[], frame)
     }
@@ -97,8 +97,8 @@ impl VoiceDecoder {
     }
 }
 
-/// Encodeur du son d'un partage d'écran : stéréo, 128 kbit/s, réglé pour
-/// la musique et le son des applications plutôt que pour la voix.
+/// Encoder of the screen-share sound: stereo, 128 kbit/s, tuned for
+/// music and application sound rather than voice.
 #[cfg(feature = "share")]
 pub(crate) struct ShareAudioEncoder {
     encoder: Encoder,
@@ -119,7 +119,7 @@ impl ShareAudioEncoder {
         })
     }
 
-    /// Encode une trame stéréo entrelacée de 20 ms ; rend le paquet.
+    /// Encodes a 20 ms interleaved stereo frame; returns the packet.
     pub(crate) fn encode(
         &mut self,
         frame: &[f32; STEREO_FRAME_SAMPLES],
@@ -132,7 +132,7 @@ impl ShareAudioEncoder {
     }
 }
 
-/// Décodeur du son d'un partage d'écran, stéréo.
+/// Decoder of the screen-share sound, stereo.
 pub(crate) struct ShareAudioDecoder {
     decoder: Decoder,
 }
@@ -143,14 +143,14 @@ impl ShareAudioDecoder {
         Ok(Self { decoder })
     }
 
-    /// Décode un paquet en une trame stéréo entrelacée de 20 ms ; un paquet
-    /// vide masque une trame perdue.
+    /// Decodes a packet into a 20 ms interleaved stereo frame; an empty
+    /// packet conceals a lost frame.
     pub(crate) fn decode(
         &mut self,
         packet: &[u8],
         frame: &mut [f32; STEREO_FRAME_SAMPLES],
     ) -> Result<(), AudioError> {
-        // `decode_float` compte les échantillons par canal.
+        // `decode_float` counts samples per channel.
         let per_channel = self
             .decoder
             .decode_float(packet, frame, false)
@@ -183,7 +183,7 @@ mod tests {
             decoder.decode(&packet, &mut decoded).unwrap();
             output.extend_from_slice(&decoded);
         }
-        // Après la mise en route du codec, même niveau et même hauteur.
+        // After the codec warms up, same level and same pitch.
         let (input, output) = (&input[9_600..], &output[9_600..]);
         let ratio = rms(output) / rms(input);
         assert!((0.8..1.2).contains(&ratio), "rapport de niveau {ratio}");
@@ -201,9 +201,9 @@ mod tests {
                 .sum::<usize>()
         };
         let (low, high) = (size(32), size(128));
-        // Une seconde de signal : environ 4 Ko à 32 kbit/s, 16 Ko à 128.
-        assert!(low < 5_000, "{low} octets à 32 kbit/s");
-        assert!(high > 2 * low, "{high} octets à 128 kbit/s");
+        // One second of signal: about 4 KB at 32 kbit/s, 16 KB at 128.
+        assert!(low < 5_000, "{low} bytes at 32 kbit/s");
+        assert!(high > 2 * low, "{high} bytes at 128 kbit/s");
         let mut encoder = VoiceEncoder::new(Bitrate::from_kbps(32).unwrap()).unwrap();
         encoder
             .set_bitrate(Bitrate::from_kbps(128).unwrap())
@@ -219,7 +219,7 @@ mod tests {
             let packet = encoder.encode(&input).unwrap().to_vec();
             decoder.decode(&packet, &mut frame).unwrap();
         }
-        // La trame perdue est extrapolée : ni silence brutal, ni saturation.
+        // The lost frame is extrapolated: neither abrupt silence nor saturation.
         decoder.conceal(&mut frame).unwrap();
         assert!(rms(&frame) > 0.05, "masquage {}", rms(&frame));
         assert!(frame.iter().all(|sample| sample.abs() <= 1.0));
@@ -246,14 +246,14 @@ mod tests {
             decoded_left.extend(out.iter().step_by(2));
             decoded_right.extend(out.iter().skip(1).step_by(2));
         }
-        // Après la mise en route du codec : chaque canal garde sa hauteur
-        // et son niveau.
+        // After the codec warms up: each channel keeps its pitch
+        // and its level.
         let (decoded_left, decoded_right) = (&decoded_left[9_600..], &decoded_right[9_600..]);
         let crossings = |signal: &[f32]| rising_zero_crossings(signal) as i64;
         assert!((crossings(decoded_left) - crossings(&left[9_600..])).abs() <= 2);
         assert!((crossings(decoded_right) - crossings(&right[9_600..])).abs() <= 2);
         assert!(rms(decoded_left) > 1.5 * rms(decoded_right));
-        // Trame perdue : masquée, sans saturation.
+        // Lost frame: concealed, without saturation.
         let mut out = [0.0; STEREO_FRAME_SAMPLES];
         decoder.decode(&[], &mut out).unwrap();
         assert!(out.iter().all(|sample| sample.abs() <= 1.0));

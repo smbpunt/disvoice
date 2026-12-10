@@ -1,30 +1,30 @@
-//! Fichier des journaux du client, dans son dossier de données. Au
-//! lancement, un fichier devenu trop gros est mis de côté (il remplace le
-//! précédent) : au plus deux fichiers, sans croissance sans fin. Le client
-//! en relit la fin pour la vue des journaux (F64) et les joint à l'export de
-//! débogage (F148).
+//! Client log file, in its data folder. At
+//! launch, a file that has grown too big is set aside (it replaces the
+//! previous one): at most two files, no endless growth. The client
+//! reads its end back for the logs view (F64) and attaches them to the
+//! debug export (F148).
 
 use std::fs::{File, OpenOptions};
 #[cfg(any(feature = "share", test))]
 use std::io::{Read as _, Seek as _, SeekFrom};
 use std::path::{Path, PathBuf};
 
-/// Nom du fichier des journaux dans le dossier du client.
+/// Name of the log file in the client folder.
 pub const LOG_FILE: &str = "disvoice.log";
 
-/// Nom du fichier mis de côté au lancement.
+/// Name of the file set aside at launch.
 const PREVIOUS_LOG_FILE: &str = "disvoice.log.1";
 
-/// Taille au-delà de laquelle le fichier est mis de côté au lancement.
+/// Size beyond which the file is set aside at launch.
 const MAX_LOG_SIZE: u64 = 5 * 1024 * 1024;
 
-/// Chemin du fichier des journaux dans le dossier du client `dir`.
+/// Path of the log file in the client folder `dir`.
 pub fn log_file(dir: &Path) -> PathBuf {
     dir.join(LOG_FILE)
 }
 
-/// Fichiers des journaux du client qui existent dans `dir`, le précédent
-/// d'abord, pour l'export de débogage (F148). Appel bloquant.
+/// Client log files that exist in `dir`, the previous one
+/// first, for the debug export (F148). Blocking call.
 #[cfg(feature = "share")]
 pub(crate) fn log_files(dir: &Path) -> Vec<PathBuf> {
     [PREVIOUS_LOG_FILE, LOG_FILE]
@@ -34,13 +34,13 @@ pub(crate) fn log_files(dir: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Un fichier de cette taille doit-il être mis de côté au lancement ?
+/// Should a file of this size be set aside at launch?
 fn needs_rotation(size: u64) -> bool {
     size > MAX_LOG_SIZE
 }
 
-/// Ouvre le fichier des journaux en ajout, après avoir créé le dossier et
-/// mis de côté un fichier trop gros. Appel bloquant, à faire au lancement.
+/// Opens the log file for appending, after creating the folder and
+/// setting aside a file that is too big. Blocking call, to make at launch.
 pub fn open_log_file(dir: &Path) -> std::io::Result<File> {
     std::fs::create_dir_all(dir)?;
     let path = log_file(dir);
@@ -51,21 +51,21 @@ pub fn open_log_file(dir: &Path) -> std::io::Result<File> {
     OpenOptions::new().create(true).append(true).open(path)
 }
 
-/// Octets relus au plus à chaque lecture : la fin du fichier suffit pour
-/// les dernières lignes affichées.
+/// At most this many bytes read on each read: the end of the file is enough for
+/// the last lines shown.
 #[cfg(any(feature = "share", test))]
 const TAIL_BYTES: u64 = 128 * 1024;
 
-/// Lecture de la fin du fichier des journaux, ligne par ligne, au fil de
-/// son remplissage (F64). Tenue par le moteur pendant que l'onglet est
-/// ouvert, utilisée hors des tâches asynchrones.
+/// Reading the end of the log file, line by line, as it
+/// fills up (F64). Held by the engine while the tab is
+/// open, used outside async tasks.
 #[cfg(any(feature = "share", test))]
 #[derive(Debug)]
 pub(crate) struct LogTail {
     path: PathBuf,
-    /// Position lue jusqu'ici ; `None` avant la première lecture.
+    /// Position read so far; `None` before the first read.
     offset: Option<u64>,
-    /// Début de la dernière ligne, pas encore terminée.
+    /// Start of the last line, not finished yet.
     partial: Vec<u8>,
 }
 
@@ -79,9 +79,9 @@ impl LogTail {
         }
     }
 
-    /// Lignes complètes ajoutées depuis la lecture précédente ; la première
-    /// part de la fin du fichier. Un fichier raccourci (remis à zéro au
-    /// lancement) est relu depuis le début. Appel bloquant.
+    /// Complete lines added since the previous read; the first
+    /// starts from the end of the file. A shortened file (reset
+    /// at launch) is read again from the start. Blocking call.
     pub(crate) fn read_new(&mut self) -> std::io::Result<Vec<String>> {
         let mut file = File::open(&self.path)?;
         let len = file.metadata()?.len();
@@ -93,8 +93,8 @@ impl LogTail {
             }
         };
         let start = from.max(len.saturating_sub(TAIL_BYTES));
-        // Lecture qui ne part pas d'un début de ligne connu : la première
-        // ligne, coupée, est écartée.
+        // A read that does not start at a known line start: the first
+        // line, cut off, is discarded.
         let skip_first = start > 0 && (start != from || self.offset.is_none());
         if start != from {
             self.partial.clear();
@@ -106,8 +106,8 @@ impl LogTail {
         Ok(self.split_lines(bytes, skip_first))
     }
 
-    /// Lignes terminées de `bytes` ; la fin sans retour à la ligne est
-    /// gardée pour la lecture suivante.
+    /// Finished lines of `bytes`; the end without a line break is
+    /// kept for the next read.
     fn split_lines(&mut self, bytes: Vec<u8>, skip_first: bool) -> Vec<String> {
         let mut pieces: Vec<&[u8]> = bytes.split(|byte| *byte == b'\n').collect();
         self.partial = pieces.pop().map(<[u8]>::to_vec).unwrap_or_default();
@@ -139,7 +139,7 @@ mod tests {
             .unwrap();
     }
 
-    /// F64 : seules les lignes terminées sont rendues, une seule fois.
+    /// F64: only finished lines are returned, only once.
     #[test]
     fn tail_returns_each_finished_line_once() {
         let dir = tempfile::tempdir().unwrap();
@@ -151,12 +151,12 @@ mod tests {
         assert!(tail.read_new().unwrap().is_empty());
         append(&path, "is\r\nquatre\n");
         assert_eq!(tail.read_new().unwrap(), ["trois", "quatre"]);
-        // Fichier remis à zéro : relu depuis le début.
+        // File reset: read again from the start.
         std::fs::write(&path, "neuf\n").unwrap();
         assert_eq!(tail.read_new().unwrap(), ["neuf"]);
     }
 
-    /// F64 : un gros fichier n'est lu que par sa fin, sans ligne coupée.
+    /// F64: a big file is read only from its end, with no cut line.
     #[test]
     fn tail_of_a_big_file_starts_at_a_line() {
         let dir = tempfile::tempdir().unwrap();

@@ -1,6 +1,6 @@
-//! Modération vocale côté interface : menu d'un participant pour un admin
-//! seulement (F108, F110, F111), coupure visible de tous et subie par la
-//! cible (F109), droit de partager d'un canal (F119).
+//! Interface-side voice moderation: participant menu for an admin
+//! only (F108, F110, F111), cut visible to all and suffered by the
+//! target (F109), right to share of a channel (F119).
 
 use disvoice_protocol::{
     Bitrate, CategoryInfo, ChannelInfo, ChannelKind, ChannelName, ClientMessage, Position, Role,
@@ -16,13 +16,13 @@ use crate::i18n::AdminAction;
 use crate::servers::ServerId;
 
 const SERVER: ServerId = ServerId(1);
-/// Second canal vocal, ajouté par [`with_second_voice_channel`].
+/// Second voice channel, added by [`with_second_voice_channel`].
 const JEUX: u64 = 9;
 
 fn card(harness: &Harness) -> UserCardView {
     match harness.view().modal {
         Some(ModalView::User(card)) => card,
-        other => panic!("fiche attendue, reçu {other:?}"),
+        other => panic!("card expected, got {other:?}"),
     }
 }
 
@@ -39,7 +39,7 @@ fn request(commands: &[Command]) -> Option<(&ClientMessage, &Purpose)> {
     })
 }
 
-/// Ajoute le canal vocal « jeux » à la disposition du serveur.
+/// Adds the voice channel "jeux" to the server layout.
 fn with_second_voice_channel(harness: &mut Harness) {
     let state = harness.states.servers.get(&SERVER).expect("serveur");
     let categories: Vec<CategoryInfo> = state.categories().to_vec();
@@ -66,20 +66,20 @@ fn with_second_voice_channel(harness: &mut Harness) {
     );
 }
 
-/// F108, F110, F111 : un admin voit le menu de bob, qui est en vocal :
-/// couper, déplacer vers l'autre canal vocal, sortir. Chaque action part
-/// au serveur.
+/// F108, F110, F111: an admin sees bob's menu, who is in voice:
+/// cut, move to the other voice channel, remove. Each action goes
+/// to the server.
 #[test]
 fn an_admin_moderates_a_participant_from_his_card() {
     let mut harness = Harness::new();
     harness.connect(1, "Un", Role::Admin);
     with_second_voice_channel(&mut harness);
     harness.intent(Intent::OpenUser(user(BOB)));
-    let menu = moderation_menu(&harness).expect("menu de modération pour un admin");
+    let menu = moderation_menu(&harness).expect("moderation menu for an admin");
     assert_eq!(menu.mute.label, "Couper son micro");
     let labels: Vec<&str> = menu.moves.iter().map(|m| m.label.as_str()).collect();
     assert_eq!(labels, ["Déplacer vers « jeux »"]);
-    let remove = menu.remove.clone().expect("bob est en vocal");
+    let remove = menu.remove.clone().expect("bob is in voice");
     let commands = harness.intent(menu.mute.intent.clone());
     assert_eq!(
         request(&commands),
@@ -104,8 +104,8 @@ fn an_admin_moderates_a_participant_from_his_card() {
         request(&commands).map(|(message, _)| message),
         Some(&ClientMessage::RemoveFromVoice { user_id: user(BOB) })
     );
-    // Une fois coupé, le menu propose de rétablir ; hors du vocal, ni
-    // déplacement ni sortie.
+    // Once cut, the menu offers to restore; outside voice, neither
+    // move nor removal.
     harness.message(
         SERVER,
         ServerMessage::ServerMuteChanged {
@@ -127,8 +127,8 @@ fn an_admin_moderates_a_participant_from_his_card() {
     assert!(card(&harness).server_muted);
 }
 
-/// Refusé si un membre voit le menu : ni menu, ni requête, même en
-/// transmettant l'action ; et personne ne se modère soi-même.
+/// Refused if a member sees the menu: neither menu nor request, even when
+/// passing the action; and nobody moderates themselves.
 #[test]
 fn a_member_sees_no_moderation_menu() {
     let mut harness = Harness::new();
@@ -145,16 +145,16 @@ fn a_member_sees_no_moderation_menu() {
     assert_eq!(moderation_menu(&admin), None);
     let own = Intent::Moderate(Moderation::ServerMute(user(ME), ServerMute::Muted));
     assert!(request(&admin.intent(own)).is_none());
-    // L'action ne vaut que pour la fiche ouverte.
+    // The action only applies to the open card.
     admin.intent(Intent::Cancel);
     admin.intent(Intent::OpenUser(user(BOB)));
     let other = Intent::Moderate(Moderation::RemoveFromVoice(user(ME)));
     assert!(request(&admin.intent(other)).is_none());
 }
 
-/// F109 : la coupure se voit sur le participant ; la cible est prévenue,
-/// son bouton micro le signale et la porte du micro est fermée par la
-/// chaîne audio (F102, F108).
+/// F109: the cut shows on the participant; the target is notified,
+/// their microphone button signals it and the microphone gate is closed by the
+/// audio chain (F102, F108).
 #[test]
 fn a_server_mute_is_shown_and_closes_my_microphone() {
     let mut harness = Harness::new();
@@ -213,8 +213,8 @@ fn a_server_mute_is_shown_and_closes_my_microphone() {
         Some("Un admin de « Un » a coupé votre micro : seul un admin peut le rétablir")
     );
     assert_eq!(plan(&harness), Some(AdminMute::Muted));
-    // Le bouton micro est sans effet pendant la coupure : le réglage local
-    // ne change pas en douce.
+    // The microphone button has no effect during the cut: the local setting
+    // does not change on the sly.
     assert!(harness.intent(Intent::ToggleMic).is_empty());
     assert_eq!(harness.model.prefs.audio.mute, MuteState::Open);
     assert_eq!(plan(&harness), Some(AdminMute::Muted));
@@ -232,7 +232,7 @@ fn a_server_mute_is_shown_and_closes_my_microphone() {
     );
 }
 
-/// F110 : la cible d'un déplacement en est prévenue.
+/// F110: the target of a move is notified of it.
 #[test]
 fn a_moved_user_is_told_where() {
     let mut harness = Harness::new();
@@ -250,15 +250,15 @@ fn a_moved_user_is_told_where() {
     );
 }
 
-/// F119 : un admin règle le droit de partager d'un canal vocal dans le
-/// menu d'administration ; un canal texte n'en a pas.
+/// F119: an admin sets a voice channel's right to share in the
+/// administration menu; a text channel has none.
 #[test]
 fn an_admin_sets_the_share_right_of_a_voice_channel() {
     let mut harness = Harness::new();
     harness.connect(1, "Un", Role::Admin);
     harness.intent(Intent::Admin(AdminIntent::Open));
     let Some(ModalView::Admin(admin)) = harness.view().modal else {
-        panic!("menu d'administration attendu");
+        panic!("administration menu expected");
     };
     let salon = admin
         .channels
@@ -268,7 +268,7 @@ fn an_admin_sets_the_share_right_of_a_voice_channel() {
     let share = salon
         .share
         .clone()
-        .expect("droit de partager d'un canal vocal");
+        .expect("right to share of a voice channel");
     assert_eq!(share.label, "Partage d'écran : tout le monde");
     assert!(!share.highlighted);
     assert!(

@@ -1,6 +1,6 @@
-//! Annulation d'écho (F23) par le module de traitement audio de WebRTC
-//! (AEC3, crate `webrtc-audio-processing`, compilé depuis les sources). Le
-//! signal joué sert de référence pour retirer son écho du micro. Débrayable.
+//! Echo cancellation (F23) by WebRTC's audio processing module
+//! (AEC3, `webrtc-audio-processing` crate, built from source). The
+//! played signal serves as a reference to remove its echo from the microphone. Can be switched off.
 
 use webrtc_audio_processing::Processor;
 use webrtc_audio_processing::config::{Config, EchoCanceller as Aec3, HighPassFilter};
@@ -8,7 +8,7 @@ use webrtc_audio_processing::config::{Config, EchoCanceller as Aec3, HighPassFil
 use super::settings::Toggle;
 use super::{AudioError, BLOCK_SAMPLES, SAMPLE_RATE};
 
-/// Étage d'annulation d'écho, sur des blocs mono de 10 ms à 48 kHz.
+/// Echo cancellation stage, on mono 10 ms blocks at 48 kHz.
 pub(crate) struct EchoCanceller {
     processor: Processor,
     toggle: Toggle,
@@ -22,8 +22,8 @@ impl EchoCanceller {
         Ok(canceller)
     }
 
-    /// Active ou désactive l'annulation ; la réactiver repart d'un état
-    /// neuf.
+    /// Enables or disables the cancellation; re-enabling it starts from a
+    /// fresh state.
     pub(crate) fn set(&mut self, toggle: Toggle) {
         let config = match toggle {
             Toggle::On => Config {
@@ -40,23 +40,23 @@ impl EchoCanceller {
         self.toggle = toggle;
     }
 
-    /// Signal joué (référence de l'écho), bloc de 10 ms.
+    /// Played signal (echo reference), 10 ms block.
     pub(crate) fn render(&mut self, block: &[f32; BLOCK_SAMPLES]) {
         if self.toggle == Toggle::Off {
             return;
         }
         if let Err(error) = self.processor.analyze_render_frame([&block[..]]) {
-            tracing::debug!("annulation d'écho, référence : {error}");
+            tracing::debug!("echo cancellation, reference: {error}");
         }
     }
 
-    /// Retire l'écho d'un bloc de 10 ms du micro, en place.
+    /// Removes the echo from a 10 ms microphone block, in place.
     pub(crate) fn capture(&mut self, block: &mut [f32; BLOCK_SAMPLES]) {
         if self.toggle == Toggle::Off {
             return;
         }
         if let Err(error) = self.processor.process_capture_frame([&mut block[..]]) {
-            tracing::debug!("annulation d'écho, micro : {error}");
+            tracing::debug!("echo cancellation, microphone: {error}");
         }
     }
 }
@@ -66,9 +66,9 @@ mod tests {
     use super::*;
     use crate::audio::test_signals::{rms, white_noise};
 
-    /// Simule un haut-parleur entendu par le micro : le micro capte la
-    /// référence atténuée et retardée de 30 ms. Rend la valeur efficace du
-    /// micro avant et après l'étage, sur la dernière seconde (sur quatre).
+    /// Simulates a speaker heard by the microphone: the microphone picks up the
+    /// reference attenuated and delayed by 30 ms. Returns the RMS value of the
+    /// microphone before and after the stage, over the last second (out of four).
     fn echo_rms(toggle: Toggle) -> (f32, f32) {
         let mut canceller = EchoCanceller::new(toggle).unwrap();
         let reference = white_noise(0.3, 4 * 48_000, 5);
@@ -96,7 +96,7 @@ mod tests {
     fn echo_of_the_reference_is_removed() {
         let (before, after) = echo_rms(Toggle::On);
         let reduction_db = 20.0 * (before / after).log10();
-        assert!(reduction_db > 15.0, "réduction de {reduction_db} dB");
+        assert!(reduction_db > 15.0, "reduction of {reduction_db} dB");
     }
 
     #[test]

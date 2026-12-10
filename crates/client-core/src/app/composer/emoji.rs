@@ -1,13 +1,13 @@
-//! Emojis dans la zone d'écriture, en logique pure : insertion à la place
-//! du curseur (F203) et complétion `:nom:` (F204).
+//! Emojis in the writing area, in pure logic: insertion at the cursor
+//! place (F203) and `:name:` completion (F204).
 //!
-//! La complétion part du dernier `:` avant le curseur, en début de texte
-//! ou après un blanc, hors du code quand le canal a la mise en forme
-//! (`text::code_ranges` ; sans mise en forme il n'y a pas de code, F200),
-//! suivi d'au moins deux caractères d'un nom (lettres, chiffres, `_`, `+`,
-//! `-`). « 10:10 » n'ouvre donc rien, ni un `:nom:` déjà fermé, qui reste
-//! du texte. L'emoji choisi remplace ce qui a été tapé : le message
-//! contient l'emoji, jamais son nom.
+//! The completion starts from the last `:` before the cursor, at the start of the text
+//! or after a blank, outside code when the channel has formatting
+//! (`text::code_ranges`; without formatting there is no code, F200),
+//! followed by at least two characters of a name (letters, digits, `_`, `+`,
+//! `-`). "10:10" therefore opens nothing, nor does an already closed `:name:`, which stays
+//! text. The chosen emoji replaces what was typed: the message
+//! contains the emoji, never its name.
 
 use std::ops::Range;
 
@@ -17,28 +17,28 @@ use super::super::emoji::{Entry, find};
 use super::super::field_text::Revisions;
 use super::{Arrow, Composer};
 
-/// Emojis proposés à la fois, comme les pseudos (F113).
+/// Emojis offered at a time, like the nicknames (F113).
 pub(crate) const MAX_PROPOSED: usize = 8;
 
-/// Caractères tapés au plus après le `:` : au-delà, ce n'est plus un nom.
+/// Characters typed at most after the `:`: beyond that, it is no longer a name.
 const MAX_NAME_CHARS: usize = 32;
 
-/// Emojis proposés pour le nom en cours de frappe, et le choisi.
+/// Emojis offered for the name being typed, and the chosen one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct EmojiProposed {
     pub(crate) entries: Vec<Entry>,
     pub(crate) selected: usize,
 }
 
-/// Nom en cours de frappe : place du `:` (en octets) et ce qui le suit
-/// jusqu'au curseur.
+/// Name being typed: place of the `:` (in bytes) and what follows it
+/// up to the cursor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Typed<'a> {
     pub(crate) colon: usize,
     pub(crate) name: &'a str,
 }
 
-/// Nom en cours de frappe juste avant `caret`, hors des plages de `code`.
+/// Name being typed just before `caret`, outside the `code` ranges.
 pub(crate) fn typed<'a>(draft: &'a str, caret: usize, code: &[Range<usize>]) -> Option<Typed<'a>> {
     let before = draft.get(..caret)?;
     let colon = before.rfind(':')?;
@@ -57,15 +57,15 @@ fn name_char(character: char) -> bool {
     character.is_ascii_alphanumeric() || matches!(character, '_' | '+' | '-')
 }
 
-/// Brouillon où l'emoji remplace le nom tapé, et la place du curseur,
-/// juste après l'emoji ; `None` au-delà de 2 000 caractères.
+/// Draft where the emoji replaces the typed name, and the cursor place,
+/// just after the emoji; `None` beyond 2,000 characters.
 pub(crate) fn complete(draft: &str, typed: Typed<'_>, emoji: Emoji) -> Option<(String, usize)> {
     let end = typed.colon + 1 + typed.name.len();
     replace(draft, typed.colon..end, emoji)
 }
 
-/// Brouillon où l'emoji est inséré à `caret`, et la place du curseur ;
-/// `None` au-delà de 2 000 caractères ou hors du texte.
+/// Draft where the emoji is inserted at `caret`, and the cursor place;
+/// `None` beyond 2,000 characters or outside the text.
 pub(crate) fn insert(draft: &str, caret: usize, emoji: Emoji) -> Option<(String, usize)> {
     replace(draft, caret..caret, emoji)
 }
@@ -78,7 +78,7 @@ fn replace(draft: &str, range: Range<usize>, emoji: Emoji) -> Option<(String, us
 }
 
 impl Composer {
-    /// Plages de code du brouillon, s'il y a du code dans ce canal.
+    /// Code ranges of the draft, if there is code in this channel.
     fn code(&self, formatting: ChannelFormatting) -> Vec<Range<usize>> {
         match formatting {
             ChannelFormatting::Enabled => disvoice_text::code_ranges(self.draft.text()),
@@ -86,8 +86,8 @@ impl Composer {
         }
     }
 
-    /// Emojis proposés pour le nom en cours de frappe devant le curseur ;
-    /// `None` sans nom en cours, sans emoji qui corresponde ou après Échap
+    /// Emojis offered for the name being typed before the cursor;
+    /// `None` without a name in progress, without a matching emoji or after Escape
     /// (F204).
     pub(crate) fn emoji_proposed(&self, formatting: ChannelFormatting) -> Option<EmojiProposed> {
         if self.suggestions.dismissed() {
@@ -100,7 +100,7 @@ impl Composer {
         (!entries.is_empty()).then_some(EmojiProposed { entries, selected })
     }
 
-    /// Flèche haut ou bas dans la liste des emojis ; `false` sans liste.
+    /// Up or down arrow in the emoji list; `false` without a list.
     pub(crate) fn emoji_arrow(&mut self, arrow: Arrow, formatting: ChannelFormatting) -> bool {
         let Some(count) = self
             .emoji_proposed(formatting)
@@ -115,8 +115,8 @@ impl Composer {
         true
     }
 
-    /// Entrée, Tab ou clic : l'emoji choisi (ou celui à la place `pick`)
-    /// remplace le nom tapé ; `false` sans liste.
+    /// Enter, Tab or click: the chosen emoji (or the one at place `pick`)
+    /// replaces the typed name; `false` without a list.
     pub(crate) fn emoji_accept(
         &mut self,
         pick: Option<usize>,
@@ -138,13 +138,13 @@ impl Composer {
                 self.rewrite_for_user(&text, revisions);
                 self.caret = Some(caret);
             }
-            // Trop long : la liste se ferme, le nom reste tel quel.
+            // Too long: the list closes, the name stays as is.
             None => self.suggestions.dismiss(),
         }
         true
     }
 
-    /// Échap : ferme la liste des emojis ; `false` s'il n'y en avait pas.
+    /// Escape: closes the emoji list; `false` if there was none.
     pub(crate) fn emoji_dismiss(&mut self, formatting: ChannelFormatting) -> bool {
         if self.emoji_proposed(formatting).is_none() {
             return false;
@@ -153,9 +153,9 @@ impl Composer {
         true
     }
 
-    /// Emoji choisi dans le sélecteur : inséré à la place du curseur
-    /// (F203), le curseur juste après lui. Rien au-delà de 2 000
-    /// caractères, comme un bouton de mise en forme.
+    /// Emoji chosen in the picker: inserted at the cursor place
+    /// (F203), the cursor just after it. Nothing beyond 2,000
+    /// characters, like a formatting button.
     pub(crate) fn insert_emoji(&mut self, emoji: Emoji, revisions: &mut Revisions) -> bool {
         let Some((text, caret)) = insert(self.draft.text(), self.caret(), emoji) else {
             return false;

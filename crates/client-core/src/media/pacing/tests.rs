@@ -1,4 +1,4 @@
-//! Tests des règles de débit et de rythme.
+//! Tests of the bitrate and pace rules.
 
 use super::*;
 
@@ -16,7 +16,7 @@ fn target(smoothness: Smoothness, cap_kbps: u32, estimate: Option<u32>) -> Encod
 
 #[test]
 fn nominal_bitrates_under_the_default_cap() {
-    // 4 Mbit/s visés et 6 au plus à 30 images par seconde.
+    // 4 Mbit/s targeted and 6 at most at 30 frames per second.
     let standard = target(Smoothness::Standard, 8_000, None);
     assert_eq!(
         standard,
@@ -26,8 +26,8 @@ fn nominal_bitrates_under_the_default_cap() {
             frame_rate: 30
         }
     );
-    // 6 et 8 à 60, mais le plafond de 8 Mbit/s compte aussi le son et
-    // garde une marge : la pointe est ramenée dessous.
+    // 6 and 8 at 60, but the 8 Mbit/s ceiling also counts sound and
+    // keeps a margin: the peak is brought down below it.
     let fluid = target(Smoothness::Fluid, 8_000, None);
     assert_eq!(fluid.bitrate_kbps, 6_000);
     assert_eq!(fluid.max_bitrate_kbps, (8_000 - 128) * 85 / 100);
@@ -38,22 +38,22 @@ fn nominal_bitrates_under_the_default_cap() {
 
 #[test]
 fn a_weak_network_lowers_the_frame_rate_not_the_bitrate_floor() {
-    // Estimation confortable : rien ne change.
+    // Comfortable estimate: nothing changes.
     assert_eq!(
         target(Smoothness::Standard, 8_000, Some(20_000)).frame_rate,
         30
     );
-    // 3 Mbit/s estimés : débit réduit, rythme encore plein.
+    // 3 Mbit/s estimated: reduced bitrate, pace still full.
     let reduced = target(Smoothness::Standard, 8_000, Some(3_000));
     assert_eq!(reduced.bitrate_kbps, 3_000 * 85 / 100 - 128);
     assert_eq!(reduced.max_bitrate_kbps, reduced.bitrate_kbps);
     assert_eq!(reduced.frame_rate, 30);
-    // 1 Mbit/s : sous la moitié du débit visé, le rythme baisse.
+    // 1 Mbit/s: under half of the target bitrate, the pace drops.
     let weak = target(Smoothness::Standard, 8_000, Some(1_000));
     assert_eq!(weak.bitrate_kbps, 722);
     assert_eq!(weak.frame_rate, 30 * 722 * 2 / 4_000);
-    // Effondrement : jamais sous 5 images par seconde, ni sous le
-    // débit minimal.
+    // Collapse: never under 5 frames per second, nor under the
+    // minimum bitrate.
     assert_eq!(target(Smoothness::Standard, 8_000, Some(100)).frame_rate, 5);
     assert_eq!(
         target(Smoothness::Standard, 8_000, Some(100)).bitrate_kbps,
@@ -67,9 +67,9 @@ fn a_weak_network_lowers_the_frame_rate_not_the_bitrate_floor() {
 
 #[test]
 fn the_bitrate_floor_stays_under_the_lowest_cap() {
-    // Plafond minimal du serveur, images clés trop grosses : le débit
-    // réduit à 30 % tomberait sous le plancher, qui reste sous le
-    // plafond.
+    // Minimum server ceiling, too-big key frames: the bitrate
+    // reduced to 30% would fall below the floor, which stays under the
+    // ceiling.
     let mut pacing = Pacing::new(Smoothness::Standard, cap(1_000));
     let start = Instant::now();
     for _ in 0..10 {
@@ -83,8 +83,8 @@ fn the_bitrate_floor_stays_under_the_lowest_cap() {
 
 #[test]
 fn an_estimate_from_the_network_is_bounded() {
-    // Une estimation démesurée (paquet forgé, compteur faux) ne fait
-    // pas déborder le calcul : elle vaut une absence de limite.
+    // An oversized estimate (forged packet, wrong counter) does not
+    // overflow the computation: it is the same as no limit.
     for estimate in [u32::MAX, u32::MAX / 85 + 1, MAX_ESTIMATE_KBPS + 1] {
         assert_eq!(
             target(Smoothness::Fluid, 20_000, Some(estimate)),
@@ -107,7 +107,7 @@ fn the_server_cap_bounds_everything_and_follows_its_changes() {
 fn keyframes_stay_under_half_a_second_of_cap() {
     let start = Instant::now();
     let mut pacing = Pacing::new(Smoothness::Standard, cap(8_000));
-    // 8 000 kbit/s : une seconde vaut 1 Mo, la limite est 500 Ko.
+    // 8,000 kbit/s: one second is 1 MB, the limit is 500 KB.
     assert_eq!(pacing.keyframe_budget(), 500_000);
     assert_eq!(pacing.judge_keyframe(400_000, start), KeyframeVerdict::Send);
     assert_eq!(pacing.target(start).bitrate_kbps, 4_000);
@@ -130,17 +130,17 @@ fn keyframes_stay_under_half_a_second_of_cap() {
     }
     let floor = 4_000 * 30 / 100;
     assert_eq!(pacing.target(start).bitrate_kbps, floor);
-    // Au plus bas, une image clé encore trop grosse ne peut pas partir :
-    // l'état est rendu, pas une boucle muette.
+    // At the lowest, a key frame that is still too big cannot go out:
+    // the state is returned, not a silent loop.
     assert_eq!(
         pacing.judge_keyframe(2_000_000, start),
         KeyframeVerdict::Unsendable
     );
     assert_eq!(pacing.judge_keyframe(400_000, start), KeyframeVerdict::Send);
-    // Dix secondes sans image clé trop grosse : le débit revient.
+    // Ten seconds without a too-big key frame: the bitrate returns.
     let later = start + OVERSIZE_RECOVERY;
     assert_eq!(pacing.target(later).bitrate_kbps, 4_000);
-    // Au plafond minimal, la limite est de 62,5 Ko.
+    // At the minimum ceiling, the limit is 62.5 KB.
     assert_eq!(
         Pacing::new(Smoothness::Fluid, cap(1_000)).keyframe_budget(),
         62_500
@@ -150,12 +150,12 @@ fn keyframes_stay_under_half_a_second_of_cap() {
 #[test]
 fn the_frame_gate_keeps_the_average_rate() {
     let mut gate = FrameGate::default();
-    // Capture à 60 images par seconde, rythme visé 30 : une sur deux.
+    // Capture at 60 frames per second, target pace 30: one in two.
     let admitted = (0..60u32)
         .filter(|index| gate.admit(Duration::from_secs(1) * *index / 60, 30))
         .count();
     assert_eq!(admitted, 30);
-    // Capture à 30 avec de la gigue, rythme visé 30 : toutes passent.
+    // Capture at 30 with jitter, target pace 30: all pass.
     let mut gate = FrameGate::default();
     let admitted = (0..30u64)
         .filter(|index| {
@@ -164,7 +164,7 @@ fn the_frame_gate_keeps_the_average_rate() {
         })
         .count();
     assert_eq!(admitted, 30);
-    // Une pause de la capture ne provoque pas de rafale.
+    // A pause in the capture does not cause a burst.
     assert!(gate.admit(Duration::from_secs(5), 30));
     assert!(!gate.admit(Duration::from_millis(5_010), 30));
 }

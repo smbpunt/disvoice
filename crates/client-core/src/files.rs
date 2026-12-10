@@ -1,19 +1,19 @@
-//! Écriture atomique de fichiers locaux.
+//! Atomic writes of local files.
 
 use std::io::Write;
 use std::path::Path;
 
-/// Visibilité d'un fichier écrit.
+/// Visibility of a written file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Visibility {
-    /// Lisible par le seul propriétaire (secret).
+    /// Readable by the owner only (secret).
     Private,
-    /// Droits par défaut.
+    /// Default permissions.
     Default,
 }
 
-/// Écrit `contents` dans un fichier temporaire voisin puis le renomme :
-/// le fichier n'est jamais vu à moitié écrit.
+/// Writes `contents` to a neighbouring temporary file then renames it:
+/// the file is never seen half-written.
 pub(crate) fn write_atomic(
     path: &Path,
     contents: &[u8],

@@ -1,6 +1,6 @@
-//! Réglages de la V1.3 : ordre des onglets et onglet « Raccourcis »
-//! (F142), réglages audio avancés repliés (F146), « À propos » (F147),
-//! export des journaux (F148) et journaux ouverts par le triple clic sur la
+//! V1.3 settings: tab order and "Shortcuts" tab
+//! (F142), folded advanced audio settings (F146), "About" (F147),
+//! log export (F148) and logs opened by the triple click on the
 //! version (F149).
 
 use std::path::PathBuf;
@@ -26,28 +26,28 @@ use crate::input::{KeyboardStyle, ShortcutAction, ShortcutLine, Shortcuts};
 fn page(harness: &Harness) -> SettingsView {
     match harness.view().modal {
         Some(ModalView::Settings(settings)) => *settings,
-        other => panic!("page de réglages attendue, reçu {other:?}"),
+        other => panic!("settings page expected, got {other:?}"),
     }
 }
 
 fn audio(harness: &Harness) -> AudioView {
     match page(harness) {
         SettingsView::Audio(audio) => *audio,
-        other => panic!("onglet audio attendu, reçu {other:?}"),
+        other => panic!("audio tab expected, got {other:?}"),
     }
 }
 
 fn shortcuts(harness: &Harness) -> ShortcutsView {
     match page(harness) {
         SettingsView::Shortcuts(shortcuts) => shortcuts,
-        other => panic!("onglet raccourcis attendu, reçu {other:?}"),
+        other => panic!("shortcuts tab expected, got {other:?}"),
     }
 }
 
 fn about(harness: &Harness) -> AboutView {
     match page(harness) {
         SettingsView::About(about) => *about,
-        other => panic!("onglet à propos attendu, reçu {other:?}"),
+        other => panic!("about tab expected, got {other:?}"),
     }
 }
 
@@ -56,8 +56,8 @@ fn open(harness: &mut Harness, tab: SettingsTab) {
     harness.intent(Intent::ShowSettingsTab(tab));
 }
 
-/// F142, F147 et F161 : « Audio et micro », « Raccourcis », « Apparence »,
-/// « Identité », « À propos », dans cet ordre ; plus d'onglet « Journaux ».
+/// F142, F147 and F161: "Audio et micro", "Raccourcis", "Apparence",
+/// "Identité", "À propos", in that order; no more "Journaux" tab.
 #[test]
 fn the_tabs_come_in_the_spec_order() {
     let labels = SettingsTab::ALL.map(|tab| tab.text(Lang::Fr));
@@ -76,8 +76,8 @@ fn the_tabs_come_in_the_spec_order() {
     assert_eq!(page(&harness).tab(), SettingsTab::Audio);
 }
 
-/// F146 : repliés par défaut ; le lien ouvre puis replie, et l'état part
-/// à l'enregistrement (relu au lancement suivant, voir `audio_prefs`).
+/// F146: folded by default; the link opens then folds, and the state goes
+/// to saving (read back at the next launch, see `audio_prefs`).
 #[test]
 fn the_advanced_audio_settings_are_collapsed_and_their_state_is_saved() {
     let mut harness = Harness::new();
@@ -98,7 +98,7 @@ fn the_advanced_audio_settings_are_collapsed_and_their_state_is_saved() {
         expanded.toggle_text(Lang::Fr),
         "Masquer les réglages avancés"
     );
-    // Fermer et rouvrir la page ne change rien : c'est un réglage.
+    // Closing and reopening the page changes nothing: it is a setting.
     harness.intent(Intent::Cancel);
     harness.intent(Intent::OpenSettings);
     assert_eq!(audio(&harness).advanced, Disclosure::Expanded);
@@ -106,8 +106,8 @@ fn the_advanced_audio_settings_are_collapsed_and_their_state_is_saved() {
     assert_eq!(harness.model.prefs.advanced, Disclosure::Collapsed);
 }
 
-/// F146 et F127 : replier les réglages avancés pendant « Tester mon
-/// micro » arrête le test ; replier hors test n'arrête rien.
+/// F146 and F127: folding the advanced settings during "Test my
+/// microphone" stops the test; folding outside a test stops nothing.
 #[test]
 fn collapsing_the_advanced_settings_stops_the_mic_test() {
     let mut harness = Harness::new();
@@ -132,9 +132,9 @@ fn collapsing_the_advanced_settings_stops_the_mic_test() {
     assert!(matches!(commands.as_slice(), [Command::SaveAudio(_)]));
 }
 
-/// F142 : en push-to-talk, l'onglet audio montre la touche et « Changer
-/// la touche », qui ouvre l'onglet « Raccourcis » ; la saisie n'est plus
-/// possible depuis l'onglet audio.
+/// F142: in push-to-talk, the audio tab shows the key and "Change
+/// the key", which opens the "Shortcuts" tab; input is no longer
+/// possible from the audio tab.
 #[test]
 fn change_the_key_opens_the_shortcuts_tab() {
     let mut harness = Harness::new();
@@ -163,8 +163,8 @@ fn change_the_key_opens_the_shortcuts_tab() {
     );
 }
 
-/// F142 et F145 : « Modifier » attend une touche dans l'onglet ; un
-/// raccourci déjà pris est refusé sous sa ligne, avec le texte de la spec.
+/// F142 and F145: "Edit" waits for a key in the tab; a shortcut
+/// already taken is refused under its row, with the spec's text.
 #[test]
 fn a_conflict_is_shown_in_the_shortcuts_tab() {
     let mut harness = Harness::new();
@@ -176,7 +176,7 @@ fn a_conflict_is_shown_in_the_shortcuts_tab() {
             .rows
             .into_iter()
             .find(|row| row.line == deafen)
-            .expect("ligne du casque")
+            .expect("headset row")
     };
     assert_eq!(row(&harness).button, "Modifier");
     assert_eq!(row(&harness).hint, None);
@@ -196,9 +196,9 @@ fn a_conflict_is_shown_in_the_shortcuts_tab() {
     );
 }
 
-/// F142 et F103 : un refus d'écoute des raccourcis s'explique dans
-/// l'onglet avec le texte de F103, et propose les réglages du système
-/// quand il manque l'autorisation.
+/// F142 and F103: a refusal to listen to the shortcuts is explained in
+/// the tab with the text of F103, and offers the system settings
+/// when the permission is missing.
 #[test]
 fn a_refused_watch_is_explained_in_the_shortcuts_tab() {
     let mut harness = Harness::new();
@@ -213,10 +213,10 @@ fn a_refused_watch_is_explained_in_the_shortcuts_tab() {
     assert!(!shortcuts(&harness).system_settings);
 }
 
-/// F142 et F103 : en push-to-talk, sans raccourci du micro ni du casque,
-/// un refus d'écoute de la touche s'explique aussi dans « Raccourcis » ;
-/// une touche choisie là est écoutée tout de suite, même hors du vocal,
-/// et l'explication part quand l'écoute réussit.
+/// F142 and F103: in push-to-talk, without a microphone or headset shortcut,
+/// a refusal to listen to the key is also explained in "Shortcuts";
+/// a key chosen there is listened to right away, even outside voice,
+/// and the explanation goes away when the listening succeeds.
 #[test]
 fn a_refused_push_to_talk_key_is_explained_in_the_shortcuts_tab() {
     let mut harness = Harness::new();
@@ -235,10 +235,16 @@ fn a_refused_push_to_talk_key_is_explained_in_the_shortcuts_tab() {
     assert!(notice.contains("Surveillance des saisies"), "{notice}");
     assert!(view.system_settings);
 
-    let first = harness.model.inputs_wanted(false).expect("écoutée ici");
+    let first = harness
+        .model
+        .inputs_wanted(false)
+        .expect("listened to here");
     harness.intent(Intent::EditShortcut(ShortcutLine::PushToTalk));
     harness.intent(Intent::CaptureMouse(MouseButton::Back, Modifiers::NONE));
-    let retry = harness.model.inputs_wanted(false).expect("écoutée ici");
+    let retry = harness
+        .model
+        .inputs_wanted(false)
+        .expect("listened to here");
     assert_ne!(retry, first, "nouvelle tentative");
     assert_eq!(
         retry.list.push_to_talk,
@@ -250,12 +256,12 @@ fn a_refused_push_to_talk_key_is_explained_in_the_shortcuts_tab() {
     assert_eq!(
         harness.model.inputs_wanted(false),
         None,
-        "hors de la chaîne"
+        "outside the chain"
     );
 }
 
-/// F147 : nom, version, commit, date de construction, licence, dépôt,
-/// système et dossier des données.
+/// F147: name, version, commit, build date, licence, repository,
+/// system and data folder.
 #[test]
 fn the_about_tab_shows_build_system_and_data_dir() {
     let mut harness = Harness::new();
@@ -294,9 +300,9 @@ fn the_about_tab_shows_build_system_and_data_dir() {
     assert!(view.logs.is_none());
 }
 
-/// F148 : le dossier choisi part au moteur avec les serveurs (adresse,
-/// pseudo, état) ; un seul export à la fois ; le chemin écrit ou l'erreur
-/// s'affiche sous le bouton.
+/// F148: the chosen folder goes to the engine with the servers (address,
+/// nickname, state); only one export at a time; the written path or the error
+/// is displayed under the button.
 #[test]
 fn an_export_is_requested_once_and_its_outcome_is_shown() {
     let mut harness = Harness::new();
@@ -304,7 +310,7 @@ fn an_export_is_requested_once_and_its_outcome_is_shown() {
     open(&mut harness, SettingsTab::About);
     let commands = harness.intent(Intent::ExportLogs(PathBuf::from("/bureau")));
     let [Command::ExportLogs(request)] = commands.as_slice() else {
-        panic!("export attendu, reçu {commands:?}");
+        panic!("export expected, got {commands:?}");
     };
     assert_eq!(request.dir, PathBuf::from("/bureau"));
     let server = &request.servers[0];
@@ -321,8 +327,8 @@ fn an_export_is_requested_once_and_its_outcome_is_shown() {
     );
 
     let archive = PathBuf::from("/bureau/disvoice-debug-20261205-100000.zip");
-    // L'issue arrive pendant que l'onglet « Audio et micro » est affiché :
-    // elle s'affiche au retour sur « À propos ».
+    // The outcome arrives while the "Audio et micro" tab is displayed:
+    // it is displayed on returning to "About".
     harness.intent(Intent::ShowSettingsTab(SettingsTab::Audio));
     harness.model.logs_exported(Ok(archive.clone()));
     harness.intent(Intent::ShowSettingsTab(SettingsTab::About));
@@ -338,9 +344,9 @@ fn an_export_is_requested_once_and_its_outcome_is_shown() {
     );
 }
 
-/// F149 et F64 : un ou deux clics sur la version ne font rien ; le
-/// troisième ouvre la vue des journaux (lignes, filtre), qui reste ouverte
-/// d'un onglet à l'autre jusqu'à la sortie des réglages.
+/// F149 and F64: one or two clicks on the version do nothing; the
+/// third opens the log view (lines, filter), which stays open
+/// from one tab to the next until the settings are left.
 #[test]
 fn a_triple_click_reveals_the_logs_until_the_settings_close() {
     let mut harness = Harness::new();
@@ -365,15 +371,15 @@ fn a_triple_click_reveals_the_logs_until_the_settings_close() {
     harness.intent(Intent::FilterLogs(LogLevelFilter::Warn));
     assert_eq!(about(&harness).logs.expect("journaux").lines.len(), 1);
 
-    // Lecture impossible : l'erreur s'affiche, les lignes lues restent.
+    // Reading impossible: the error is displayed, the lines read stay.
     harness.model.logs_read(Err("illisible".to_owned()));
     let logs = about(&harness).logs.expect("journaux");
     assert_eq!(logs.error.as_deref(), Some("illisible"));
     assert_eq!(logs.lines.len(), 1);
 
-    // Autre onglet : plus de lecture, une ligne lue entre-temps est
-    // ignorée ; au retour, la vue est encore là, relue depuis la fin du
-    // fichier.
+    // Other tab: no more reading, a line read in the meantime is
+    // ignored; on return, the view is still there, read again from the end of the
+    // file.
     harness.intent(Intent::ShowSettingsTab(SettingsTab::Identity));
     assert!(!harness.model.wants_logs());
     harness.model.logs_read(Ok(vec!["perdue".to_owned()]));
@@ -384,7 +390,7 @@ fn a_triple_click_reveals_the_logs_until_the_settings_close() {
             .is_some_and(|logs| logs.lines.is_empty())
     );
 
-    // Sortie des réglages : cachée de nouveau.
+    // Leaving the settings: hidden again.
     harness.intent(Intent::Cancel);
     assert!(harness.view().modal.is_none() && !harness.model.wants_logs());
     open(&mut harness, SettingsTab::About);

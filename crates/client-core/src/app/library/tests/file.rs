@@ -1,11 +1,11 @@
-//! F179 : `library.json`, relu après relance, abîmé toléré.
+//! F179: `library.json`, read back after restart, damage tolerated.
 
 use super::super::file::{LIBRARY_BACKUP, LIBRARY_FILE};
 use super::{Library, SortMode, Tint, known, name};
 use crate::app::library::{Destination, Section};
 
-/// Rangement complet : favori, deux dossiers (dont un replié et coloré),
-/// ordre manuel.
+/// Complete arrangement: favorite, two folders (one collapsed and colored),
+/// manual order.
 fn arranged() -> Library {
     let mut library = Library::default();
     let servers = known(&["a", "b", "c"]);
@@ -32,8 +32,8 @@ fn the_library_survives_a_restart() {
     assert_eq!(Library::load(dir.path()).unwrap(), library);
 }
 
-/// Un fichier qui n'est pas du JSON, ou d'une autre version, donne une
-/// erreur ; l'appelant repart d'un rangement vide.
+/// A file that is not JSON, or of another version, gives an
+/// error; the caller starts again from an empty arrangement.
 #[test]
 fn a_broken_file_gives_an_empty_library() {
     let dir = tempfile::tempdir().unwrap();
@@ -45,8 +45,8 @@ fn a_broken_file_gives_an_empty_library() {
     assert!(Library::load(dir.path()).is_err());
 }
 
-/// Un fichier illisible est copié à côté avant d'être réécrit : ni un JSON
-/// cassé ni une version inconnue ne se perdent au premier changement.
+/// An unreadable file is copied beside it before being rewritten: neither a broken
+/// JSON nor an unknown version is lost on the first change.
 #[test]
 fn a_broken_file_is_kept_aside() {
     let dir = tempfile::tempdir().unwrap();
@@ -62,14 +62,14 @@ fn a_broken_file_is_kept_aside() {
         assert_eq!(std::fs::read_to_string(&backup).unwrap(), broken);
         assert_eq!(Library::load(dir.path()).unwrap(), Library::default());
     }
-    // Un fichier lisible n'est pas copié.
+    // A readable file is not copied.
     std::fs::remove_file(&backup).unwrap();
     Library::load_or_default(dir.path());
     assert!(!backup.exists());
 }
 
-/// Un serveur écrit plusieurs fois dans l'ordre manuel n'y compte qu'une
-/// fois, à sa première place.
+/// A server written several times in the manual order counts only once
+/// there, at its first place.
 #[test]
 fn duplicates_in_the_manual_order_are_dropped() {
     let dir = tempfile::tempdir().unwrap();
@@ -86,9 +86,9 @@ fn duplicates_in_the_manual_order_are_dropped() {
     assert_eq!(Library::load(dir.path()).unwrap(), library);
 }
 
-/// Une valeur illisible ne fait perdre qu'elle-même : adresse invalide,
-/// dossier au nom refusé ou mal formé, couleur ou tri inconnus ; un
-/// serveur rangé deux fois reste dans le premier dossier.
+/// An unreadable value loses only itself: invalid address,
+/// folder with a refused or malformed name, unknown color or sort; a
+/// server arranged twice stays in the first folder.
 #[test]
 fn damaged_entries_are_skipped() {
     let dir = tempfile::tempdir().unwrap();

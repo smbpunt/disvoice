@@ -1,6 +1,6 @@
-//! Vocal : rejoindre et quitter, un seul canal actif (F07), qui parle
-//! (F25), micro et casque (F21), débit du canal (F26), volumes par serveur
-//! (F24), état de la liaison.
+//! Voice: join and leave, a single active channel (F07), who speaks
+//! (F25), microphone and headset (F21), channel bitrate (F26), per-server
+//! volumes (F24), link state.
 
 use std::time::Duration;
 
@@ -18,7 +18,7 @@ use crate::servers::{ConnectionStatus, RetryCause, ServerEventKind, ServerId, Vo
 const A: ServerId = ServerId(1);
 const B: ServerId = ServerId(2);
 
-/// Deux serveurs connectés, le premier affiché.
+/// Two connected servers, the first displayed.
 fn two_servers() -> Harness {
     let mut harness = Harness::new();
     harness.connect(1, "Alpha", Role::Member);
@@ -45,8 +45,8 @@ fn speaking_request(commands: &[Command]) -> Option<(ServerId, SpeakingState)> {
     })
 }
 
-/// F07 : rejoindre un canal d'un autre serveur remplace le canal actif,
-/// indiqué dans la barre d'appel et dans la liste des serveurs.
+/// F07: joining a channel of another server replaces the active channel,
+/// shown in the call bar and in the server list.
 #[test]
 fn one_voice_channel_across_servers() {
     let mut harness = two_servers();
@@ -57,7 +57,7 @@ fn one_voice_channel_across_servers() {
     assert_eq!((bar.server, bar.place.as_str()), (A, "salon / Alpha"));
     assert_eq!(bar.link, VoiceLinkView::Connecting);
     assert!(view.servers[0].in_voice && !view.servers[1].in_voice);
-    // Le même canal n'est pas rejoint deux fois.
+    // The same channel is not joined twice.
     assert_eq!(
         joined(&harness.intent(Intent::JoinVoice(channel(SALON)))),
         None
@@ -78,7 +78,7 @@ fn one_voice_channel_across_servers() {
         .expect("salon");
     assert!(salon.in_voice && salon.selected);
 
-    // Le son de départ part avant que la chaîne audio ne s'arrête (F58).
+    // The leaving sound goes out before the audio chain stops (F58).
     assert!(matches!(
         harness.intent(Intent::LeaveVoice).as_slice(),
         [Command::Cue(CueKind::Left), Command::LeaveVoice]
@@ -97,8 +97,8 @@ fn cues(commands: &[Command]) -> Vec<CueKind> {
         .collect()
 }
 
-/// F58 : les présences diffusées par les serveurs donnent un son seulement
-/// pour mon canal vocal du serveur où je suis.
+/// F58: presences broadcast by the servers give a sound only
+/// for my voice channel of the server where I am.
 #[test]
 fn cues_follow_my_voice_channel() {
     let mut harness = two_servers();
@@ -126,7 +126,7 @@ fn cues_follow_my_voice_channel() {
     assert_eq!(cues(&harness.message(A, left)), [CueKind::Left]);
 }
 
-/// Un canal texte ne se rejoint pas.
+/// A text channel cannot be joined.
 #[test]
 fn text_channels_are_not_joined() {
     let mut harness = two_servers();
@@ -137,7 +137,7 @@ fn text_channels_are_not_joined() {
     );
 }
 
-/// État de la liaison : connexion, connecté, reconnexion (F08), refus.
+/// Link state: connecting, connected, reconnecting, refusal.
 #[test]
 fn voice_link_state_is_visible() {
     let mut harness = two_servers();
@@ -166,9 +166,9 @@ fn voice_link_state_is_visible() {
     );
 }
 
-/// Échecs vocaux répétés, serveur joignable : audio injoignable affiché
-/// jusqu'au retour de la session ; une reconnexion au serveur garde son
-/// propre texte.
+/// Repeated voice failures, server reachable: unreachable audio displayed
+/// until the session returns; a server reconnection keeps its
+/// own text.
 #[test]
 fn unreachable_audio_is_explained() {
     let mut harness = two_servers();
@@ -211,7 +211,7 @@ fn unreachable_audio_is_explained() {
     );
 }
 
-/// F25 : les participants qui parlent sont signalés.
+/// F25: the participants who speak are signalled.
 #[test]
 fn who_is_speaking() {
     let mut harness = two_servers();
@@ -252,8 +252,8 @@ fn who_is_speaking() {
     );
 }
 
-/// F25 : l'activation vocale locale est annoncée au serveur du vocal actif,
-/// et de nouveau une fois la liaison établie ; hors du vocal, rien.
+/// F25: local voice activation is announced to the active voice's server,
+/// and again once the link is established; outside voice, nothing.
 #[test]
 fn own_speaking_is_announced() {
     let mut harness = two_servers();
@@ -285,8 +285,8 @@ fn own_speaking_is_announced() {
     );
 }
 
-/// F21 : le casque coupé coupe aussi le micro, et le rouvrir rend l'état
-/// du micro d'avant.
+/// F21: the muted headset also mutes the microphone, and reopening it gives back the state
+/// of the previous microphone.
 #[test]
 fn microphone_and_headphones() {
     let mut harness = two_servers();
@@ -310,8 +310,8 @@ fn microphone_and_headphones() {
     assert!(!controls.deafened && !controls.mic_muted);
 }
 
-/// La chaîne audio ne tourne qu'en vocal (ou pendant le test du micro),
-/// au débit du canal, mis à jour quand un admin le change (F26).
+/// The audio chain only runs in voice (or during the microphone test),
+/// at the channel's bitrate, updated when an admin changes it (F26).
 #[test]
 fn audio_follows_the_voice_channel_and_its_bitrate() {
     let mut harness = two_servers();
@@ -345,7 +345,7 @@ fn audio_follows_the_voice_channel_and_its_bitrate() {
     assert!(harness.model.audio_plan(&harness.states).is_some());
 }
 
-/// F24 : volume réglé sur la fiche d'un participant, propre à son serveur.
+/// F24: volume set on a participant's card, specific to their server.
 #[test]
 fn user_volume_is_kept_per_server() {
     let mut harness = two_servers();
@@ -375,7 +375,7 @@ fn user_volume_is_kept_per_server() {
     harness.intent(Intent::JoinVoice(channel(SALON)));
     let plan = harness.model.audio_plan(&harness.states).expect("plan");
     assert!(plan.settings.user_volumes.is_empty());
-    // Sa propre fiche n'a pas de volume.
+    // One's own card has no volume.
     harness.intent(Intent::OpenUser(user(ME)));
     let Some(ModalView::User(card)) = harness.view().modal else {
         panic!("fiche attendue");
@@ -393,21 +393,21 @@ fn mic_test_intent(harness: &Harness) -> Intent {
     match harness.view().modal {
         Some(ModalView::Settings(settings)) => match *settings {
             SettingsView::Audio(audio) => audio.mic_test.intent,
-            other => panic!("onglet audio attendu, reçu {other:?}"),
+            other => panic!("audio tab expected, got {other:?}"),
         },
-        other => panic!("réglages attendus, reçu {other:?}"),
+        other => panic!("settings expected, got {other:?}"),
     }
 }
 
-/// F127 : en vocal, la chaîne audio continue après les réglages ; quitter
-/// l'onglet audio (fermeture ou autre onglet) arrête donc le test, et le
-/// bouton suit l'étape réelle publiée par la chaîne.
+/// F127: in voice, the audio chain continues after the settings; leaving
+/// the audio tab (closing or another tab) therefore stops the test, and the
+/// button follows the actual step published by the chain.
 #[test]
 fn leaving_the_audio_tab_stops_the_mic_test_while_in_voice() {
     let mut harness = two_servers();
     harness.intent(Intent::JoinVoice(channel(SALON)));
     harness.intent(Intent::OpenSettings);
-    // Sans test en cours, rien à arrêter.
+    // Without a test in progress, nothing to stop.
     harness.intent(Intent::ShowSettingsTab(SettingsTab::About));
     harness.intent(Intent::ShowSettingsTab(SettingsTab::Audio));
     harness.intent(Intent::StartMicTest);
@@ -416,7 +416,7 @@ fn leaving_the_audio_tab_stops_the_mic_test_while_in_voice() {
     assert!(harness.view().modal.is_none());
     assert!(harness.model.audio_plan(&harness.states).is_some(), "vocal");
 
-    // Rouverts avant que la chaîne ait publié la fin : l'étape réelle.
+    // Reopened before the chain has published the end: the actual step.
     harness.intent(Intent::OpenSettings);
     assert_eq!(mic_test_intent(&harness), Intent::StopMicTest);
     harness.model.mic_test_changed(MicTestPhase::Idle);

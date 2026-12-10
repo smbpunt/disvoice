@@ -1,5 +1,5 @@
-//! Requêtes du chat qui touchent aussi l'état local : marquage comme lu
-//! (F35) et page d'historique ancrée (F32, F214).
+//! Chat requests that also touch the local state: marking as read
+//! (F35) and anchored history page (F32, F214).
 
 use disvoice_protocol::{ChannelId, ClientMessage, HistoryAnchor, MessageId};
 
@@ -7,8 +7,8 @@ use super::{PendingRequest, RequestError, ServerId, ServerManager};
 use crate::state::ServerState;
 
 impl ServerManager {
-    /// Marque un canal lu jusqu'à ce message (F35) : tout de suite dans
-    /// l'état local, puis auprès du serveur.
+    /// Marks a channel read up to this message (F35): immediately in
+    /// the local state, then with the server.
     pub fn mark_read(
         &mut self,
         id: ServerId,
@@ -25,9 +25,9 @@ impl ServerManager {
         )
     }
 
-    /// Demande une page d'historique placée par `anchor` (F32, F214) : la
-    /// fenêtre du canal ne prendra plus que cette page-là, une réponse en
-    /// retard à une demande précédente n'écrasant rien.
+    /// Requests a history page placed by `anchor` (F32, F214): the
+    /// channel window will take only that page, a late response to a
+    /// previous request overwriting nothing.
     pub fn fetch_history(
         &mut self,
         id: ServerId,

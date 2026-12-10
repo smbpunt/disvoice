@@ -1,7 +1,7 @@
-//! « Avancée » : construction hors du chemin audio, amorçage, prise de
-//! relais, abandon d'un réducteur en échec, lent ou figé. Les faux
-//! réducteurs sont commandés par le test ; les attentes portent sur des
-//! conditions, avec un délai large, jamais sur des durées.
+//! "Advanced": construction off the audio path, priming, takeover,
+//! giving up a failed, slow or frozen reducer. The fake
+//! reducers are driven by the test; the waits are on
+//! conditions, with a generous delay, never on durations.
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -10,15 +10,15 @@ use super::*;
 use crate::audio::denoise::fakes::{FakeBuild, Recorder, failing, stalling};
 use crate::audio::test_signals::{rms, white_noise};
 
-/// Délai de réponse quand le réducteur doit toujours répondre : large,
-/// pour qu'une machine de CI chargée ne le fasse jamais abandonner.
+/// Response delay when the reducer must always answer: generous,
+/// so that a loaded CI machine never makes it give up.
 const PATIENT: Duration = Duration::from_secs(10);
 
-/// Délai de réponse des tests où le réducteur se fige : assez long pour
-/// les blocs auxquels il répond, assez court pour ne pas traîner.
+/// Response delay of the tests where the reducer freezes: long enough for
+/// the blocks it answers, short enough not to drag on.
 const STALL_TIMEOUT: Duration = Duration::from_secs(2);
 
-/// Attente maximale d'une condition qui dépend d'un autre thread.
+/// Maximum wait for a condition that depends on another thread.
 const DEADLINE: Duration = Duration::from_secs(20);
 
 const N: usize = BLOCK_SAMPLES;
@@ -32,8 +32,8 @@ fn stage_with(level: NoiseReduction, fake: &FakeBuild, timeout: Duration) -> Noi
     )
 }
 
-/// Passe des blocs constants jusqu'à ce que `done` soit vrai ; rend les
-/// sorties. Brève pause entre deux blocs : on attend un autre thread.
+/// Passes constant blocks until `done` is true; returns the
+/// outputs. Brief pause between two blocks: we are waiting for another thread.
 fn run_until(stage: &mut NoiseStage, value: f32, done: impl Fn(&NoiseStage) -> bool) -> Vec<f32> {
     let deadline = Instant::now() + DEADLINE;
     let mut output = Vec::new();
@@ -42,14 +42,14 @@ fn run_until(stage: &mut NoiseStage, value: f32, done: impl Fn(&NoiseStage) -> b
         if done(stage) {
             return output;
         }
-        assert!(Instant::now() < deadline, "condition jamais atteinte");
+        assert!(Instant::now() < deadline, "condition never reached");
         std::thread::sleep(Duration::from_millis(1));
     }
 }
 
-/// F126, changement en cours d'appel : tant que la construction est
-/// retenue, RNNoise filtre sans attendre ; puis le passage se fait par un
-/// fondu, et le réducteur quitté est rendu.
+/// F126, change during a call: while construction is
+/// held, RNNoise filters without waiting; then the switch is a
+/// crossfade, and the reducer that is left is returned.
 #[test]
 fn advanced_loads_off_the_audio_path_then_takes_over_smoothly() {
     let (fake, go) = FakeBuild::gated(|| Box::new(Scale(0.25)));
@@ -77,8 +77,8 @@ fn advanced_loads_off_the_audio_path_then_takes_over_smoothly() {
     assert_eq!(fake.count(), 1);
 }
 
-/// Amorçage puis relais : chaque bloc arrive une seule fois au réducteur
-/// « Avancée » (à état), dans l'ordre, sans bloc rejoué au relais.
+/// Priming then takeover: each block reaches the stateful "Advanced"
+/// reducer only once, in order, with no block replayed at takeover.
 #[test]
 fn each_block_reaches_advanced_once_in_order() {
     let seen = Arc::new(Mutex::new(Vec::new()));
@@ -96,21 +96,21 @@ fn each_block_reaches_advanced_once_in_order() {
         if stage.applied() == NoiseReduction::Advanced {
             relayed += 1;
         } else {
-            assert!(Instant::now() < deadline, "« Avancée » jamais appliquée");
+            assert!(Instant::now() < deadline, "\"Advanced\" never applied");
             std::thread::sleep(Duration::from_millis(1));
         }
     }
-    let seen = seen.lock().expect("journal du faux").clone();
+    let seen = seen.lock().expect("fake's log").clone();
     assert!(seen.len() >= WARMUP_BLOCKS + 10, "{seen:?}");
     assert!(
         seen.windows(2).all(|pair| pair[1] == pair[0] + 1.0),
-        "blocs reçus : {seen:?}"
+        "blocks received: {seen:?}"
     );
     assert_eq!(seen.last(), Some(&(index - 1.0)));
 }
 
-/// Construction en échec : « Standard » reste appliqué, l'état le dit, et
-/// rien n'est réessayé avant un nouveau choix du niveau.
+/// Construction failed: "Standard" stays applied, the state says so, and
+/// nothing is retried before a new level choice.
 #[test]
 fn a_failed_load_keeps_standard_and_is_reported() {
     let fake = failing();
@@ -125,7 +125,7 @@ fn a_failed_load_keeps_standard_and_is_reported() {
     }
     stage.set(NoiseReduction::Advanced);
     assert_eq!(stage.status(), NoiseStatus::AdvancedUnavailable);
-    assert_eq!(fake.count(), 1, "pas de nouvel essai");
+    assert_eq!(fake.count(), 1, "no new attempt");
 
     stage.set(NoiseReduction::Off);
     assert_eq!(stage.status(), NoiseStatus::AsChosen);
@@ -134,10 +134,10 @@ fn a_failed_load_keeps_standard_and_is_reported() {
     run_until(&mut stage, 0.4, |stage| {
         stage.status() == NoiseStatus::AdvancedUnavailable
     });
-    assert_eq!(fake.count(), 2, "nouvel essai au nouveau choix");
+    assert_eq!(fake.count(), 2, "new attempt at the new choice");
 }
 
-/// Niveau quitté avant la fin de la construction : elle est abandonnée.
+/// Level left before construction finished: it is given up.
 #[test]
 fn an_abandoned_load_leaves_the_chosen_level() {
     let (fake, _go) = FakeBuild::gated(|| Box::new(Scale(0.25)));
@@ -148,10 +148,10 @@ fn an_abandoned_load_leaves_the_chosen_level() {
     assert_eq!(processed(&mut stage, 0.4), [0.4; N]);
 }
 
-/// Réducteur qui se fige en plein appel : le bloc en cours est rendu par
-/// RNNoise après le délai, le réducteur est abandonné, sa réponse en retard
-/// n'est jamais prise pour celle d'un bloc suivant, et rien n'est
-/// réessayé.
+/// Reducer that freezes in the middle of a call: the current block is returned by
+/// RNNoise after the delay, the reducer is given up, its late response
+/// is never taken for that of a later block, and nothing is
+/// retried.
 #[test]
 fn a_slow_advanced_denoiser_is_dropped_for_standard() {
     let (fake, release) = stalling(WARMUP_BLOCKS + 3);
@@ -165,7 +165,7 @@ fn a_slow_advanced_denoiser_is_dropped_for_standard() {
     });
     assert_eq!(output[output.len() - N..], [0.2; N]);
     assert_eq!(stage.applied(), NoiseReduction::Standard);
-    release.send(()).expect("réponse en retard");
+    release.send(()).expect("late response");
     for _ in 0..20 {
         assert_eq!(processed(&mut stage, 0.4), [0.2; N]);
     }
@@ -173,17 +173,17 @@ fn a_slow_advanced_denoiser_is_dropped_for_standard() {
     assert_eq!(fake.count(), 1);
 }
 
-/// Réducteur qui panique au premier bloc (comme libDF en erreur grave).
+/// Reducer that panics on the first block (like libDF on a serious error).
 struct Panicking;
 
 impl Denoiser for Panicking {
     fn denoise(&mut self, _: &mut [f32; BLOCK_SAMPLES]) {
-        panic!("panique de test du réducteur hébergé");
+        panic!("hosted reducer test panic");
     }
 }
 
-/// Thread du réducteur arrêté (panique) : aucun blocage, « Standard » est
-/// appliqué au lieu du signal brut.
+/// Reducer thread stopped (panic): no blocking, "Standard" is
+/// applied instead of the raw signal.
 #[test]
 fn a_crashed_advanced_denoiser_falls_back_to_standard() {
     let fake = FakeBuild::new(|| Ok(Box::new(Panicking)));
@@ -195,8 +195,8 @@ fn a_crashed_advanced_denoiser_falls_back_to_standard() {
     assert_eq!(processed(&mut stage, 0.4), [0.2; N]);
 }
 
-/// Le vrai DeepFilterNet, choisi en cours d'appel sur du bruit : aucun
-/// échantillon invalide, puis plus de 10 dB de bruit en moins.
+/// The real DeepFilterNet, chosen during a call on noise: no invalid
+/// sample, then more than 10 dB less noise.
 #[test]
 fn real_deepfilter_chosen_mid_call() {
     let build: Build = Arc::new(deepfilter::build);
@@ -218,7 +218,7 @@ fn real_deepfilter_chosen_mid_call() {
         if stage.applied() == NoiseReduction::Advanced {
             break;
         }
-        assert!(Instant::now() < deadline, "« Avancée » jamais prête");
+        assert!(Instant::now() < deadline, "\"Advanced\" never ready");
         std::thread::sleep(Duration::from_millis(1));
     }
     for chunk in blocks {
@@ -229,5 +229,5 @@ fn real_deepfilter_chosen_mid_call() {
     assert!(output.iter().all(|sample| sample.is_finite()));
     let tail = &output[output.len() - 24_000..];
     let reduction_db = 20.0 * (rms(&noise[24_000..]) / rms(tail)).log10();
-    assert!(reduction_db > 10.0, "réduction de {reduction_db} dB");
+    assert!(reduction_db > 10.0, "reduction of {reduction_db} dB");
 }

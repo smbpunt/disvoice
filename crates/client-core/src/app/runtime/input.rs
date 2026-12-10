@@ -1,8 +1,8 @@
-//! Écoute de la touche de push-to-talk et des raccourcis (F101, F103,
-//! F145) : le modèle dit quoi suivre, ce module le confie à l'écoute du
-//! système, qui écrit l'état de la touche dans le [`KeyState`] lu par la
-//! chaîne audio et transmet les appuis sur les raccourcis au moteur.
-//! Couche fine autour d'une [`InputListener`].
+//! Listening to the push-to-talk key and the shortcuts (F101, F103,
+//! F145): the model says what to follow, this module entrusts it to the system
+//! listener, which writes the key state into the [`KeyState`] read by the
+//! audio chain and passes the shortcut presses to the engine.
+//! Thin layer around an [`InputListener`].
 
 use tokio::sync::mpsc;
 
@@ -10,25 +10,25 @@ use crate::app::model::WatchRequest;
 use crate::audio::{InputError, InputListener, KeyState};
 use crate::input::{InputSink, Refusals, ShortcutAction};
 
-/// Écoute, démarrée seulement quand le modèle le demande.
+/// Listener, started only when the model asks.
 pub(super) struct InputDriver {
-    /// Écoute du système ; aucune là où elle n'existe pas.
+    /// System listener; none where it does not exist.
     listener: Option<Box<dyn InputListener>>,
     key: KeyState,
     sink: InputSink,
     hits: mpsc::UnboundedReceiver<ShortcutAction>,
-    /// Dernière demande essayée, et son issue. Une demande refusée, même
-    /// en partie, n'est retentée qu'à une nouvelle saisie (autre tentative)
-    /// ou si ce qu'elle suit change.
+    /// Last request tried, and its outcome. A refused request, even
+    /// in part, is retried only on a new input (another attempt)
+    /// or if what it follows changes.
     current: Option<(WatchRequest, Outcome)>,
 }
 
-/// Issue d'une écoute.
+/// Outcome of a listen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Outcome {
-    /// Tout est suivi.
+    /// Everything is followed.
     Watched,
-    /// Au moins une ligne a été refusée.
+    /// At least one row was refused.
     Refused,
 }
 
@@ -45,18 +45,18 @@ impl InputDriver {
         }
     }
 
-    /// État de la touche, à donner à la chaîne audio.
+    /// Key state, to give to the audio chain.
     pub(super) fn key(&self) -> KeyState {
         self.key.clone()
     }
 
-    /// Prochain appui sur un raccourci suivi.
+    /// Next press of a followed shortcut.
     pub(super) async fn next_hit(&mut self) -> Option<ShortcutAction> {
         self.hits.recv().await
     }
 
-    /// Suit ce qui est demandé (ou plus rien) ; rend les refus d'une
-    /// nouvelle écoute, s'il y en a eu une.
+    /// Follows what is requested (or nothing any more); returns the refusals of a
+    /// new listen, if there was one.
     pub(super) fn reconcile(&mut self, wanted: Option<&WatchRequest>) -> Option<Refusals> {
         let Some(request) = wanted else {
             self.stop();
@@ -86,9 +86,9 @@ impl InputDriver {
         Some(refusals)
     }
 
-    /// Arrête l'écoute, puis écrit « relâché » partout et oublie les appuis
-    /// en attente : dans cet ordre, un appui tardif de l'ancienne écoute ne
-    /// peut ni laisser la touche enfoncée ni basculer le micro.
+    /// Stops the listening, then writes "released" everywhere and forgets the pending
+    /// presses: in that order, a late press from the old listen
+    /// can neither leave the key pressed nor toggle the microphone.
     fn stop(&mut self) {
         if self.current.take().is_some()
             && let Some(listener) = self.listener.as_mut()

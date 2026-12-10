@@ -1,7 +1,7 @@
-//! Présence vocale d'un serveur : qui est dans quel canal (F12), qui
-//! parle (F25), qui a le micro coupé par un admin (F109) et l'état
-//! micro/casque choisi par chacun (F140). Logique pure, tenue par
-//! [`super::ServerState`] qui détient déjà les canaux.
+//! Voice presence of a server: who is in which channel (F12), who
+//! is speaking (F25), who is muted by an admin (F109) and the
+//! microphone/headset state chosen by each one (F140). Pure logic, kept by
+//! [`super::ServerState`] which already holds the channels.
 
 use std::collections::{HashMap, HashSet};
 
@@ -9,19 +9,19 @@ use disvoice_protocol::{
     ChannelId, ChannelInfo, SelfVoice, ServerMute, SpeakingState, UserId, VoiceState,
 };
 
-/// Canal vocal de chaque utilisateur, locuteurs en cours, micros coupés
-/// et état micro/casque.
+/// Voice channel of each user, current speakers, muted microphones
+/// and microphone/headset state.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct VoicePresence {
     channels: HashMap<UserId, ChannelId>,
     speaking: HashSet<UserId>,
     muted: HashSet<UserId>,
-    /// État micro/casque des présents ; oublié à la sortie du vocal.
+    /// Microphone/headset state of those present; forgotten on leaving voice.
     self_voice: HashMap<UserId, SelfVoice>,
 }
 
 impl VoicePresence {
-    /// Présence initiale, d'après `welcome`.
+    /// Initial presence, from `welcome`.
     pub(crate) fn new(states: &[VoiceState]) -> Self {
         Self {
             channels: states
@@ -41,7 +41,7 @@ impl VoicePresence {
         }
     }
 
-    /// `voice_joined` : on ne parle pas en arrivant.
+    /// `voice_joined`: one does not speak on arrival.
     pub(crate) fn joined(
         &mut self,
         user: UserId,
@@ -55,19 +55,19 @@ impl VoicePresence {
         self.mute_changed(user, mute);
     }
 
-    /// `self_voice_changed` : ignoré pour un utilisateur hors du vocal.
+    /// `self_voice_changed`: ignored for a user outside voice.
     pub(crate) fn self_voice_changed(&mut self, user: UserId, state: SelfVoice) {
         if self.channels.contains_key(&user) {
             self.self_voice.insert(user, state);
         }
     }
 
-    /// État micro/casque de cet utilisateur, s'il est en vocal.
+    /// Microphone/headset state of this user, if they are in voice.
     pub(crate) fn self_voice(&self, user: UserId) -> Option<SelfVoice> {
         self.self_voice.get(&user).copied()
     }
 
-    /// `server_mute_changed` : coupé, on ne parle plus.
+    /// `server_mute_changed`: muted, one no longer speaks.
     pub(crate) fn mute_changed(&mut self, user: UserId, mute: ServerMute) {
         match mute {
             ServerMute::Muted => {
@@ -80,12 +80,12 @@ impl VoicePresence {
         }
     }
 
-    /// Micro de cet utilisateur coupé par un admin ?
+    /// Is this user's microphone muted by an admin?
     pub(crate) fn is_muted(&self, user: UserId) -> bool {
         self.muted.contains(&user)
     }
 
-    /// `voice_left` ou déconnexion.
+    /// `voice_left` or disconnection.
     pub(crate) fn left(&mut self, user: UserId) {
         self.channels.remove(&user);
         self.speaking.remove(&user);
@@ -100,7 +100,7 @@ impl VoicePresence {
         };
     }
 
-    /// Nouvelle disposition : la présence dans un canal supprimé disparaît.
+    /// New layout: the presence in a deleted channel disappears.
     pub(crate) fn layout_changed(&mut self, channels: &[ChannelInfo]) {
         let known: HashSet<ChannelId> = channels.iter().map(|channel| channel.id).collect();
         self.channels.retain(|_, channel| known.contains(channel));
@@ -109,12 +109,12 @@ impl VoicePresence {
         self.self_voice.retain(|user, _| present.contains_key(user));
     }
 
-    /// Canal vocal d'un utilisateur.
+    /// Voice channel of a user.
     pub(crate) fn channel_of(&self, user: UserId) -> Option<ChannelId> {
         self.channels.get(&user).copied()
     }
 
-    /// Participants d'un canal, par identifiant croissant.
+    /// Participants of a channel, by increasing identifier.
     pub(crate) fn participants(&self, channel: ChannelId) -> Vec<UserId> {
         let mut users: Vec<UserId> = self
             .channels

@@ -1,11 +1,11 @@
-//! Outils d'administration partagés par le MCP et le bot (F85 à F90) :
-//! liste des outils et schémas de leurs arguments ([`ToolSpec`]), appel
-//! validé ([`ToolCall`]), exécution sur une connexion ([`AdminLink`]) et
-//! texte rendu au LLM ([`ToolReply`]).
+//! Administration tools shared by the MCP and the bot (F85 to F90):
+//! list of tools and schemas of their arguments ([`ToolSpec`]), validated
+//! call ([`ToolCall`]), execution on a connection ([`AdminLink`]) and
+//! text returned to the LLM ([`ToolReply`]).
 //!
-//! Aucune logique de configuration ici : les outils envoient du TOML au
-//! serveur par le protocole et rendent ce qu'il répond. Les droits sont
-//! vérifiés par le serveur ; un refus est expliqué au LLM.
+//! No configuration logic here: the tools send TOML to the
+//! server through the protocol and return what it answers. Rights are
+//! checked by the server; a refusal is explained to the LLM.
 
 mod call;
 mod describe;

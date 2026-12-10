@@ -1,26 +1,26 @@
-//! Bibliothèque client Disvoice, sans interface : identité locale,
-//! connexion WebSocket TLS avec épinglage du certificat, authentification,
-//! requêtes typées (canaux, chat, administration, vocal), état local du
-//! serveur, liste des serveurs ajoutés, gestionnaire multi-serveurs avec
-//! reconnexion automatique, transport vocal, outils d'administration
-//! partagés par le MCP et le bot ([`admin_tools`]), chaîne audio (capture,
-//! traitement, Opus, lecture) et modèle de l'application graphique (`app`).
-//! Aussi : analyse du lien d'invitation `disvoice://` (module `invite`) et
-//! contrat de l'écoute de la touche de push-to-talk et des raccourcis
-//! globaux ([`InputListener`]),
-//! implémenté pour chaque système par `disvoice-platform`.
+//! Disvoice client library, without UI: local identity,
+//! TLS WebSocket connection with certificate pinning, authentication,
+//! typed requests (channels, chat, administration, voice), local server
+//! state, list of added servers, multi-server manager with
+//! automatic reconnection, voice transport, administration tools
+//! shared by the MCP and the bot ([`admin_tools`]), audio chain (capture,
+//! processing, Opus, playback) and graphical application model (`app`).
+//! Also: parsing of the `disvoice://` invitation link (`invite` module) and
+//! contract of the push-to-talk key and global shortcut listening
+//! ([`InputListener`]),
+//! implemented for each system by `disvoice-platform`.
 //!
-//! La chaîne audio dépend de la feature `audio`, active par défaut : sans
-//! elle, la bibliothèque se compile sans cpal, Opus ni
-//! webrtc-audio-processing. La chaîne de partage d'écran ([`media`]) et
-//! `app`, qui s'en sert, dépendent de la feature `share`, active par défaut,
-//! qui implique `audio`. La
-//! réduction de bruit « Avancée » (DeepFilterNet, [`DeepFilter`]) dépend de
-//! la feature `deepfilter`, que seul le client graphique active.
+//! The audio chain depends on the `audio` feature, on by default: without
+//! it, the library builds without cpal, Opus or
+//! webrtc-audio-processing. The screen-share chain ([`media`]) and
+//! `app`, which uses it, depend on the `share` feature, on by default,
+//! which implies `audio`. The
+//! "Advanced" noise reduction (DeepFilterNet, [`DeepFilter`]) depends on
+//! the `deepfilter` feature, which only the graphical client enables.
 //!
-//! Les fonctions de fichiers (identité, serveurs connus, journaux) sont
-//! synchrones :
-//! les appeler hors d'une tâche asynchrone, ou via `spawn_blocking`.
+//! The file functions (identity, known servers, logs) are
+//! synchronous:
+//! call them outside an async task, or through `spawn_blocking`.
 
 #![warn(missing_docs)]
 

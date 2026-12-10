@@ -1,23 +1,23 @@
-//! Affichage des dates et heures des messages (F31) et des fins de
-//! bannissement ; horodatage du nom de l'export des journaux (F148).
+//! Display of message dates and times (F31) and of ends of
+//! bans; timestamp of the log export name (F148).
 
 use chrono::{DateTime, FixedOffset, Local, NaiveDateTime, Utc};
 use disvoice_protocol::Timestamp;
 
 use crate::i18n::{FormatText, Lang};
 
-/// Fuseau dans lequel afficher les dates.
+/// Time zone in which to display the dates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TimeZoneChoice {
-    /// Fuseau du système (heure d'été comprise).
+    /// System time zone (daylight saving time included).
     Local,
-    /// Décalage fixe par rapport à UTC, en secondes (tests, réglages).
+    /// Fixed offset from UTC, in seconds (tests, settings).
     Fixed(i32),
 }
 
 impl TimeZoneChoice {
-    /// Date et heure d'un instant dans la langue de l'interface :
-    /// `27/11/2026 14:05` en français, `11/27/2026 2:05 PM` en anglais
+    /// Date and time of an instant in the interface language:
+    /// `27/11/2026 14:05` in French, `11/27/2026 2:05 PM` in English
     /// (F188).
     pub(crate) fn format_in(self, timestamp: Timestamp, lang: Lang) -> String {
         let Some(utc) = DateTime::<Utc>::from_timestamp_millis(timestamp.0) else {
@@ -26,20 +26,20 @@ impl TimeZoneChoice {
         self.render(utc, FormatText::DateTimePattern.text(lang))
     }
 
-    /// La même date en français, telle que les tests du module la
-    /// vérifient.
+    /// The same date in French, as the module's tests
+    /// check it.
     #[cfg(test)]
     fn format(self, timestamp: Timestamp) -> String {
         self.format_in(timestamp, Lang::Fr)
     }
 
-    /// Instant au format `AAAAMMJJ-HHMMSS`, pour un nom de fichier (F148).
+    /// Instant in the format `YYYYMMDD-HHMMSS`, for a file name (F148).
     pub(crate) fn file_stamp(self, utc: DateTime<Utc>) -> String {
         self.render(utc, "%Y%m%d-%H%M%S")
     }
 
-    /// Date et heure d'un instant dans ce fuseau, pour les calculs de jour
-    /// (dernière visite, F167).
+    /// Date and time of an instant in this time zone, for day
+    /// calculations (last visit, F167).
     pub(crate) fn local(self, utc: DateTime<Utc>) -> NaiveDateTime {
         match self {
             Self::Local => utc.with_timezone(&Local).naive_local(),
@@ -80,7 +80,7 @@ mod tests {
         );
     }
 
-    /// F188 : la date suit la langue.
+    /// F188: the date follows the language.
     #[test]
     fn formats_follow_the_language() {
         let instant = Timestamp(1_795_784_709_000);
@@ -90,7 +90,7 @@ mod tests {
         assert_eq!(utc.format_in(Timestamp(i64::MAX), Lang::En), "unknown date");
     }
 
-    /// F148 : horodatage du nom de l'export, dans le fuseau choisi.
+    /// F148: timestamp of the export name, in the chosen time zone.
     #[test]
     fn file_stamp_has_date_and_second() {
         let instant = DateTime::<Utc>::from_timestamp_millis(1_795_784_709_000).unwrap();

@@ -1,5 +1,5 @@
-//! Onglet « Vos serveurs » (F173 à F178) : sections et cartes, telles que
-//! le rangement ([`Library::arrange`]) les a triées.
+//! "Your servers" tab (F173 to F178): sections and cards, as
+//! the arrangement ([`Library::arrange`]) sorted them.
 
 use super::super::home::{self, Activity, Reach};
 use super::super::library::{Entry, Folder, FolderId, Library, SortMode};
@@ -14,14 +14,14 @@ use crate::state::ServerState;
 /// Onglet « Vos serveurs ».
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LibraryView {
-    /// « {n} serveurs rangés dans {m} dossiers. Glissez une carte pour la
-    /// déplacer. »
+    /// "{n} servers arranged in {m} folders. Drag a card to
+    /// move it."
     pub summary: String,
     /// Tri choisi (F177).
     pub sort: SortMode,
-    /// « Favoris », absent sans favori (F173).
+    /// "Favorites", absent without a favorite (F173).
     pub favorites: Vec<LibraryCard>,
-    /// Dossiers, dans l'ordre de création.
+    /// Folders, in creation order.
     pub folders: Vec<FolderView>,
     /// « Sans dossier ».
     pub unfiled: Vec<LibraryCard>,
@@ -34,52 +34,52 @@ pub struct FolderView {
     pub id: FolderId,
     /// Nom.
     pub name: String,
-    /// Couleur, une des cinq teintes.
+    /// Color, one of the five tints.
     pub color: Tint,
-    /// Replié : ses cartes ne sont pas montrées.
+    /// Collapsed: its cards are not shown.
     pub collapsed: bool,
     /// « {n} serveurs ».
     pub count: String,
-    /// Cartes, triées.
+    /// Cards, sorted.
     pub cards: Vec<LibraryCard>,
-    /// Son menu est ouvert.
+    /// Its menu is open.
     pub menu_open: bool,
-    /// Son nom est un champ.
+    /// Its name is a field.
     pub renaming: Option<RenamingView>,
 }
 
-/// Nom d'un dossier en renommage.
+/// Name of a folder being renamed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RenamingView {
-    /// Champ du nom ([`Field::FolderName`](super::super::intent::Field)).
+    /// Name field ([`Field::FolderName`](super::super::intent::Field)).
     pub name: FieldView,
-    /// Nom refusé.
+    /// Refused name.
     pub error: Option<String>,
 }
 
-/// Carte d'un serveur (F174) ; un clic l'ouvre.
+/// Card of a server (F174); a click opens it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LibraryCard {
     /// Serveur.
     pub server: ServerId,
-    /// Initiales et teinte (F160).
+    /// Initials and tint (F160).
     pub monogram: Monogram,
-    /// Nom, ou adresse avant la première connexion.
+    /// Name, or address before the first connection.
     pub name: String,
-    /// « {n} non lus · @ {m} », « À jour », ou l'état d'un serveur qui
-    /// n'est pas connecté.
+    /// "{n} unread · @ {m}", "Up to date", or the state of a server that
+    /// is not connected.
     pub meta: String,
-    /// Au moins une mention non lue : la ligne est mise en avant.
+    /// At least one unread mention: the line is highlighted.
     pub mentioned: bool,
-    /// Pastille d'état.
+    /// State pill.
     pub badge: ConnectionBadge,
-    /// « {n} en vocal » quand un vocal est en cours.
+    /// "{n} in voice" when a voice is in progress.
     pub in_voice: Option<String>,
-    /// Favori : l'étoile est pleine (F175).
+    /// Favorite: the star is filled (F175).
     pub favorite: bool,
 }
 
-/// L'onglet, d'après le rangement et l'état des serveurs.
+/// The tab, from the arrangement and the state of the servers.
 pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> LibraryView {
     let lang = model.lang();
     let library = &model.shelf.library;
@@ -156,7 +156,7 @@ fn folder_view(
     }
 }
 
-/// Carte d'un serveur ; `online` est son état s'il est connecté.
+/// Card of a server; `online` is its state if connected.
 fn card(
     model: &AppModel,
     slot: &Slot,
@@ -187,7 +187,7 @@ fn card(
     }
 }
 
-/// Ligne d'une carte connectée, et si elle porte une mention (F174).
+/// Row of a connected card, and whether it carries a mention (F174).
 fn meta(activity: Activity, lang: Lang) -> (String, bool) {
     let mentions = activity.personal + activity.everyone;
     if !activity.has_unread() {
@@ -213,8 +213,8 @@ mod tests {
         }
     }
 
-    /// F174 : « {n} non lus · @ {m} », ou « À jour », dans les deux
-    /// langues ; une mention, personnelle ou `@tous`, met la ligne en avant.
+    /// F174: "{n} unread · @ {m}", or "Up to date", in both
+    /// languages; a mention, personal or `@all`, highlights the line.
     #[test]
     fn card_lines() {
         let line = |activity, lang| meta(activity, lang);
@@ -241,7 +241,7 @@ mod tests {
         );
     }
 
-    /// F173 : la phrase sous le titre, au singulier et au pluriel.
+    /// F173: the sentence under the title, in singular and plural.
     #[test]
     fn summary_line() {
         let summary = |servers, folders, lang| LibraryText::Summary { servers, folders }.text(lang);

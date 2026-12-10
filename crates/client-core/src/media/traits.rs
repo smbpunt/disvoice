@@ -1,15 +1,15 @@
-//! Frontières de la chaîne de partage avec le système (F129) : capture de
-//! l'écran ou d'une fenêtre, son du partage, encodeur et décodeur H.264.
-//! Définis ici, côté consommateur ; implémentés par `crates/platform`
-//! (ScreenCaptureKit et VideoToolbox sous macOS, Windows.Graphics.Capture,
-//! WASAPI et Media Foundation sous Windows) et par les faux de test
-//! (`media::fake`). Aucun type propre à un système ne les traverse : des
-//! images en mémoire ([`VideoFrame`], [`EncodedFrame`]) et des échantillons.
+//! Borders of the share chain with the system (F129): capture of
+//! the screen or a window, share sound, H.264 encoder and decoder.
+//! Defined here, on the consumer side; implemented by `crates/platform`
+//! (ScreenCaptureKit and VideoToolbox on macOS, Windows.Graphics.Capture,
+//! WASAPI and Media Foundation on Windows) and by the test fakes
+//! (`media::fake`). No system-specific type crosses them: in-memory
+//! images ([`VideoFrame`], [`EncodedFrame`]) and samples.
 //!
-//! Fils d'exécution : une source pousse depuis le fil que lui donne le
-//! système (rappel de capture), sans jamais attendre ; l'encodeur et le
-//! décodeur sont appelés depuis un fil dédié de `client-core`, jamais depuis
-//! une tâche Tokio, et peuvent donc bloquer le temps d'une image.
+//! Threads: a source pushes from the thread the system gives it
+//! (capture callback), never waiting; the encoder and the
+//! decoder are called from a dedicated `client-core` thread, never from
+//! a Tokio task, and may therefore block for the duration of one image.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -23,30 +23,30 @@ use super::MediaError;
 use super::frame::{EncodedFrame, FrameKind, FrameSize, VideoFrame};
 use super::pacing::EncoderTarget;
 
-/// Images capturées en attente d'encodage : au-delà, la plus récente est
-/// perdue (l'encodeur est en retard, rien ne sert d'en garder plus).
+/// Captured images awaiting encoding: beyond that, the most recent is
+/// lost (the encoder is late, no point keeping more).
 const FRAME_QUEUE: usize = 2;
 
-/// Son du partage tamponné entre le rappel du système et l'encodeur
-/// Opus : 200 ms de stéréo à 48 kHz.
+/// Share sound buffered between the system callback and the Opus
+/// encoder: 200 ms of stereo at 48 kHz.
 const AUDIO_RING_SAMPLES: usize = 2 * 48_000 / 5;
 
-/// Ce qu'est devenue une image poussée dans un [`FrameSink`].
+/// What became of an image pushed into a [`FrameSink`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Delivery {
-    /// L'image attend l'encodeur.
+    /// The image awaits the encoder.
     Queued,
-    /// L'encodeur est en retard : l'image est perdue.
+    /// The encoder is late: the image is lost.
     Dropped,
-    /// Le partage est fini : la source peut s'arrêter.
+    /// The share is over: the source may stop.
     Closed,
 }
 
-/// Où une [`ScreenSource`] pousse ses images. Ne bloque jamais : la file
-/// est bornée et n'attend pas de place (une file pleine perd l'image).
-/// Appelable depuis un rappel du système de capture, qui n'est pas un
-/// rappel audio temps réel : la file de la bibliothèque standard peut y
-/// prendre un verrou bref, et l'image arrive déjà allouée.
+/// Where a [`ScreenSource`] pushes its images. Never blocks: the queue
+/// is bounded and does not wait for room (a full queue loses the image).
+/// Callable from a capture system callback, which is not a real-time
+/// audio callback: the standard library queue may take a brief lock there,
+/// and the image arrives already allocated.
 #[derive(Debug, Clone)]
 pub struct FrameSink {
     frames: SyncSender<VideoFrame>,
@@ -55,7 +55,7 @@ pub struct FrameSink {
 }
 
 impl FrameSink {
-    /// Pousse une image capturée.
+    /// Pushes a captured image.
     pub fn push(&self, frame: VideoFrame) -> Delivery {
         match self.frames.try_send(frame) {
             Ok(()) => Delivery::Queued,
@@ -67,24 +67,24 @@ impl FrameSink {
         }
     }
 
-    /// La source s'est arrêtée d'elle-même (fenêtre fermée, écran
-    /// débranché, arrêt par le système) : la chaîne arrête alors le
-    /// partage et l'annonce (F124). Appelable depuis n'importe quel fil,
-    /// sans attente ; sans effet après la fin du partage.
+    /// The source stopped by itself (window closed, screen
+    /// unplugged, stop by the system): the chain then stops the
+    /// share and announces it (F124). Callable from any thread,
+    /// without waiting; no effect after the share ends.
     pub fn end(&self) {
         self.ended.send_replace(true);
     }
 }
 
-/// Fin « encodeur » d'un [`FrameSink`].
+/// "Encoder" end of a [`FrameSink`].
 pub(crate) struct FrameQueue {
     pub(crate) frames: Receiver<VideoFrame>,
     pub(crate) dropped: Arc<AtomicU64>,
-    /// Passe à `true` quand la source signale sa fin ([`FrameSink::end`]).
+    /// Becomes `true` when the source signals its end ([`FrameSink::end`]).
     pub(crate) ended: watch::Receiver<bool>,
 }
 
-/// File entre une source et le fil d'encodage.
+/// Queue between a source and the encoding thread.
 pub(crate) fn frame_queue() -> (FrameSink, FrameQueue) {
     let (frames, receiver) = sync_channel(FRAME_QUEUE);
     let dropped = Arc::new(AtomicU64::new(0));
@@ -102,18 +102,18 @@ pub(crate) fn frame_queue() -> (FrameSink, FrameQueue) {
     (sink, queue)
 }
 
-/// Où une [`ShareAudioSource`] écrit le son du partage : stéréo entrelacé
-/// (gauche, droite), 48 kHz, en `f32` de -1 à 1. La source convertit elle
-/// même son format (entiers, canaux séparés) avant d'écrire. Sans
-/// allocation ni verrou : appelable depuis un rappel temps réel.
+/// Where a [`ShareAudioSource`] writes the share sound: interleaved stereo
+/// (left, right), 48 kHz, as `f32` from -1 to 1. The source converts its
+/// own format (integers, separate channels) before writing. Without
+/// allocation or lock: callable from a real-time callback.
 pub struct ShareAudioSink {
     samples: Producer<f32>,
     closed: Arc<AtomicBool>,
 }
 
 impl ShareAudioSink {
-    /// Écrit des échantillons stéréo entrelacés ; rend le nombre d'images
-    /// (paires) écrites. Si l'encodeur ne suit plus, l'excédent est perdu.
+    /// Writes interleaved stereo samples; returns the number of images
+    /// (pairs) written. If the encoder no longer keeps up, the excess is lost.
     pub fn write(&mut self, interleaved: &[f32]) -> usize {
         let pairs = (interleaved.len() / 2).min(self.samples.slots() / 2);
         let Ok(chunk) = self.samples.write_chunk_uninit(pairs * 2) else {
@@ -123,7 +123,7 @@ impl ShareAudioSink {
         pairs
     }
 
-    /// Le partage est-il fini ? La source peut alors s'arrêter.
+    /// Is the share over? The source may then stop.
     pub fn is_closed(&self) -> bool {
         self.closed.load(Ordering::Relaxed)
     }
@@ -137,13 +137,13 @@ impl std::fmt::Debug for ShareAudioSink {
     }
 }
 
-/// Fin « encodeur » d'un [`ShareAudioSink`].
+/// "Encoder" end of a [`ShareAudioSink`].
 pub(crate) struct AudioQueue {
     pub(crate) samples: rtrb::Consumer<f32>,
     pub(crate) closed: Arc<AtomicBool>,
 }
 
-/// Tampon entre une source de son et le fil d'encodage Opus.
+/// Buffer between a sound source and the Opus encoding thread.
 pub(crate) fn audio_queue() -> (ShareAudioSink, AudioQueue) {
     let (producer, consumer) = RingBuffer::new(AUDIO_RING_SAMPLES);
     let closed = Arc::new(AtomicBool::new(false));
@@ -158,67 +158,67 @@ pub(crate) fn audio_queue() -> (ShareAudioSink, AudioQueue) {
     (sink, queue)
 }
 
-/// Ce que demande la chaîne à la capture.
+/// What the chain asks of the capture.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CaptureRequest {
-    /// Taille maximale des images : la source garde ses proportions et ne
-    /// les agrandit pas ([`FrameSize::fit_within`]). 1080p par défaut,
-    /// 1440p en « Source » (F121).
+    /// Maximum size of the images: the source keeps its proportions and does not
+    /// enlarge them ([`FrameSize::fit_within`]). 1080p by default,
+    /// 1440p in "Source" (F121).
     pub max_size: FrameSize,
-    /// Images par seconde visées (30, ou 60 en « Fluide »).
+    /// Frames per second targeted (30, or 60 in "Smooth").
     pub frame_rate: u32,
 }
 
-/// Capture d'un écran ou d'une fenêtre, choisi avant (sélecteur du système
-/// ou de l'interface). Le curseur est visible dans les images (F121). Lâcher
-/// la source arrête la capture.
+/// Capture of a screen or a window, chosen beforehand (system picker
+/// or the interface's). The cursor is visible in the images (F121). Dropping
+/// the source stops the capture.
 pub trait ScreenSource: Send {
-    /// Écran entier ou fenêtre, annoncé par `start_share`.
+    /// Whole screen or window, announced by `start_share`.
     fn kind(&self) -> ShareSource;
 
-    /// Démarre la capture : la source pousse ses images NV12 dans `sink`,
-    /// depuis son propre fil, au plus au rythme demandé, jusqu'à ce que
-    /// `sink` rende [`Delivery::Closed`] ou qu'elle soit lâchée. La taille
-    /// des images peut changer en cours (fenêtre redimensionnée). Une
-    /// source qui s'arrête d'elle-même (fenêtre fermée, écran débranché)
-    /// le dit par [`FrameSink::end`].
+    /// Starts the capture: the source pushes its NV12 images into `sink`,
+    /// from its own thread, at most at the requested pace, until
+    /// `sink` returns [`Delivery::Closed`] or it is dropped. The size
+    /// of the images may change along the way (window resized). A
+    /// source that stops by itself (window closed, screen unplugged)
+    /// says so through [`FrameSink::end`].
     fn start(&mut self, request: CaptureRequest, sink: FrameSink) -> Result<(), MediaError>;
 }
 
-/// Son du partage (F122) : celui du système sans la voix de Disvoice pour
-/// un écran, celui de la seule application pour une fenêtre. Lâcher la
-/// source arrête la capture.
+/// Share sound (F122): the system's without Disvoice's voice for
+/// a screen, that of the window's application alone for a window. Dropping the
+/// source stops the capture.
 pub trait ShareAudioSource: Send {
-    /// Démarre la capture : la source écrit dans `sink` depuis son propre
-    /// fil. Une erreur fait partir le partage sans son.
+    /// Starts the capture: the source writes into `sink` from its own
+    /// thread. An error makes the share go out without sound.
     fn start(&mut self, sink: ShareAudioSink) -> Result<(), MediaError>;
 }
 
-/// Encodeur H.264 sans images B (profil Constrained Baseline `42e01f`).
+/// H.264 encoder without B-frames (Constrained Baseline profile `42e01f`).
 pub trait VideoEncoder: Send {
-    /// Encode une image ; `wanted` à [`FrameKind::Key`] force une image clé
-    /// (IDR, précédée de SPS et PPS), [`FrameKind::Delta`] laisse
-    /// l'encodeur choisir. Rend l'image encodée prête, ou `None` si l'encodeur
-    /// l'a sautée (régulation du débit) ou la rendra plus tard. Une
-    /// implémentation asynchrone peut rendre ici une image d'un appel
-    /// précédent, une au plus par appel. Une image d'une autre taille que
-    /// la précédente commence par une image clé.
+    /// Encodes an image; `wanted` at [`FrameKind::Key`] forces a key frame
+    /// (IDR, preceded by SPS and PPS), [`FrameKind::Delta`] lets the
+    /// encoder choose. Returns the encoded image ready, or `None` if the encoder
+    /// skipped it (bitrate regulation) or will return it later. An
+    /// asynchronous implementation may return here an image from a previous
+    /// call, at most one per call. An image of a size different from
+    /// the previous one starts with a key frame.
     fn encode(
         &mut self,
         frame: &VideoFrame,
         wanted: FrameKind,
     ) -> Result<Option<EncodedFrame>, MediaError>;
 
-    /// Débit et rythme visés, appliqués dès l'image suivante.
+    /// Bitrate and pace targeted, applied from the next image.
     fn set_target(&mut self, target: EncoderTarget) -> Result<(), MediaError>;
 }
 
-/// Décodeur H.264.
+/// H.264 decoder.
 pub trait VideoDecoder: Send {
-    /// Décode une image reçue (Annex B, telle que rendue par un
-    /// [`VideoEncoder`]) ; rend l'image décodée, ou `None` si le décodeur
-    /// n'a encore rien à montrer. Une erreur fait redemander une image clé.
-    /// L'horodatage de l'image rendue est remplacé par celui du réseau.
+    /// Decodes a received image (Annex B, as returned by a
+    /// [`VideoEncoder`]); returns the decoded image, or `None` if the decoder
+    /// has nothing to show yet. An error makes a key frame be requested again.
+    /// The timestamp of the returned image is replaced by the network's.
     fn decode(&mut self, data: &[u8]) -> Result<Option<VideoFrame>, MediaError>;
 }
 
@@ -244,7 +244,7 @@ mod tests {
         assert!(*queue.ended.borrow());
         drop(queue);
         assert_eq!(sink.push(frame), Delivery::Closed);
-        // Sans effet une fois le partage fini.
+        // No effect once the share is over.
         sink.end();
     }
 

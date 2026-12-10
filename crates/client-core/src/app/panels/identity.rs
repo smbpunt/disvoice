@@ -1,5 +1,5 @@
-//! Export et import de l'identité (F03) : chemin du fichier, avertissement
-//! avant de remplacer l'identité actuelle, résultat lisible.
+//! Identity export and import (F03): file path, warning
+//! before replacing the current identity, readable result.
 
 use std::path::PathBuf;
 
@@ -7,34 +7,34 @@ use super::super::field_text::{FieldText, Revisions};
 use super::parse_path;
 use crate::i18n::{SettingsLabel, Translated};
 
-/// Où en est le panneau d'identité.
+/// Where the identity panel stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum IdentityStage {
-    /// Saisie du chemin.
+    /// Path input.
     Editing,
-    /// Import demandé : l'utilisateur doit confirmer qu'il remplace son
-    /// identité actuelle.
+    /// Import requested: the user must confirm that it replaces their
+    /// current identity.
     ConfirmImport(PathBuf),
-    /// Export ou import en cours.
+    /// Export or import in progress.
     Busy,
 }
 
-/// Résultat de la dernière opération.
+/// Result of the last operation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Outcome {
     Done(Translated),
     Failed(Reason),
 }
 
-/// Raison d'un échec : un chemin à corriger, ou l'échec de l'export ou de
-/// l'import ; l'un et l'autre sont écrits dans la langue affichée.
+/// Reason for a failure: a path to correct, or the failure of the export or
+/// the import; both are written in the displayed language.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Reason {
     Path(SettingsLabel),
     Said(Translated),
 }
 
-/// Panneau d'identité.
+/// Identity panel.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct IdentityPanel {
     pub(crate) path: FieldText,
@@ -42,7 +42,7 @@ pub(crate) struct IdentityPanel {
     pub(crate) outcome: Option<Outcome>,
 }
 
-/// Ce que demande le panneau.
+/// What the panel asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum IdentityRequest {
     Export(PathBuf),
@@ -58,7 +58,7 @@ impl IdentityPanel {
         }
     }
 
-    /// Chemin choisi dans le sélecteur natif.
+    /// Path chosen in the native picker.
     pub(crate) fn chosen(&mut self, path: &std::path::Path, revisions: &mut Revisions) {
         if self.stage == IdentityStage::Editing {
             self.path.write(&path.to_string_lossy(), revisions);
@@ -66,21 +66,21 @@ impl IdentityPanel {
         }
     }
 
-    /// Export vers le chemin saisi.
+    /// Export to the typed path.
     pub(crate) fn export(&mut self) -> Option<IdentityRequest> {
         let path = self.valid_path()?;
         self.stage = IdentityStage::Busy;
         Some(IdentityRequest::Export(path))
     }
 
-    /// Import : d'abord l'avertissement, rien n'est remplacé.
+    /// Import: first the warning, nothing is replaced.
     pub(crate) fn ask_import(&mut self) {
         if let Some(path) = self.valid_path() {
             self.stage = IdentityStage::ConfirmImport(path);
         }
     }
 
-    /// Import confirmé.
+    /// Import confirmed.
     pub(crate) fn confirm_import(&mut self) -> Option<IdentityRequest> {
         let IdentityStage::ConfirmImport(path) = &self.stage else {
             return None;
@@ -90,8 +90,8 @@ impl IdentityPanel {
         Some(IdentityRequest::Import(path))
     }
 
-    /// Échap : renonce à l'import confirmé ; `false` s'il n'y avait rien à
-    /// annuler (le panneau se ferme alors).
+    /// Escape: gives up the confirmed import; `false` if there was nothing to
+    /// cancel (the panel then closes).
     pub(crate) fn cancel(&mut self) -> bool {
         match self.stage {
             IdentityStage::ConfirmImport(_) => {
@@ -102,7 +102,7 @@ impl IdentityPanel {
         }
     }
 
-    /// Fin de l'opération.
+    /// End of the operation.
     pub(crate) fn finished(&mut self, outcome: Outcome) {
         self.stage = IdentityStage::Editing;
         self.outcome = Some(outcome);
@@ -129,7 +129,7 @@ impl IdentityPanel {
 mod tests {
     use super::*;
 
-    /// F03 : l'import demande confirmation avant de remplacer l'identité.
+    /// F03: the import asks for confirmation before replacing the identity.
     #[test]
     fn import_warns_before_replacing() {
         let mut revisions = Revisions::default();

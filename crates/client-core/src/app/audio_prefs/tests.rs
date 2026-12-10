@@ -1,4 +1,4 @@
-//! Tests des réglages audio gardés (`audio.json`).
+//! Tests of the kept audio settings (`audio.json`).
 
 use super::*;
 use crate::app::voice_volume::VoiceVolume;
@@ -10,7 +10,7 @@ fn address(text: &str) -> ServerAddress {
     text.parse().unwrap()
 }
 
-/// F24 : un même identifiant n'a pas le même volume sur deux serveurs.
+/// F24: the same identifier does not have the same volume on two servers.
 #[test]
 fn volumes_are_kept_per_server() {
     let (a, b) = (address("a.example.org"), address("b.example.org"));
@@ -47,8 +47,8 @@ fn saved_then_reloaded() {
     assert_eq!(AudioPrefs::load(dir.path()).unwrap(), prefs);
 }
 
-/// F154 : une place de la fenêtre du partage illisible ou absurde est
-/// oubliée, les réglages audio restent ; une place valide est relue.
+/// F154: an unreadable or absurd share window place is
+/// forgotten, the audio settings stay; a valid place is read back.
 #[test]
 fn an_invalid_window_place_keeps_the_audio_settings() {
     let dir = tempfile::tempdir().unwrap();
@@ -86,8 +86,8 @@ fn invalid_file_is_reported() {
     ));
 }
 
-/// F99 et F100 : le mode et la touche sont conservés d'un lancement à
-/// l'autre.
+/// F99 and F100: the mode and the key are kept from one launch to
+/// the next.
 #[test]
 fn activation_and_key_survive_a_restart() {
     let dir = tempfile::tempdir().unwrap();
@@ -105,9 +105,9 @@ fn activation_and_key_survive_a_restart() {
     );
 }
 
-/// F144 : les raccourcis choisis, et un raccourci effacé, sont gardés
-/// d'un lancement à l'autre ; un fichier sans raccourci (version
-/// précédente) prend les valeurs par défaut du système.
+/// F144: the chosen shortcuts, and a cleared shortcut, are kept
+/// from one launch to the next; a file without a shortcut (previous
+/// version) takes the system's default values.
 #[test]
 fn shortcuts_survive_a_restart() {
     use crate::input::{ModifierKey, Modifiers, Shortcut, ShortcutAction, Shortcuts};
@@ -128,11 +128,11 @@ fn shortcuts_survive_a_restart() {
     prefs.save(dir.path()).unwrap();
     let reloaded = AudioPrefs::load(dir.path()).unwrap();
     assert_eq!(reloaded.shortcuts, prefs.shortcuts);
-    assert_eq!(reloaded.shortcuts.deafen, None, "effacé, pas remis");
+    assert_eq!(reloaded.shortcuts.deafen, None, "cleared, not put back");
 }
 
-/// F146 : repliés par défaut (fichier d'une version précédente
-/// compris), ouverts ou repliés d'un lancement à l'autre.
+/// F146: collapsed by default (file from a previous version
+/// included), open or collapsed from one launch to the next.
 #[test]
 fn the_advanced_settings_state_survives_a_restart() {
     let dir = tempfile::tempdir().unwrap();
@@ -147,8 +147,8 @@ fn the_advanced_settings_state_survives_a_restart() {
     }
 }
 
-/// F146 : un état des réglages avancés illisible vaut « repliés », sans
-/// perdre la touche, les raccourcis ni les volumes du fichier.
+/// F146: an unreadable advanced settings state gives "collapsed", without
+/// losing the key, the shortcuts or the volumes of the file.
 #[test]
 fn an_invalid_advanced_state_keeps_the_other_settings() {
     let dir = tempfile::tempdir().unwrap();
@@ -172,12 +172,12 @@ fn an_invalid_advanced_state_keeps_the_other_settings() {
     let reloaded = AudioPrefs::load(dir.path()).unwrap();
     assert_eq!(reloaded.advanced, Disclosure::Collapsed);
     prefs.advanced = Disclosure::Collapsed;
-    assert_eq!(reloaded, prefs, "le reste du fichier est gardé");
+    assert_eq!(reloaded, prefs, "the rest of the file is kept");
 }
 
-/// F126 et F128 : un fichier d'une version précédente (case cochée ou
-/// non) ou réglé sur « Avancée » se relit sans erreur ; « Avancée » est
-/// gardée par un client qui la propose, « Standard » sinon.
+/// F126 and F128: a file from a previous version (box checked or
+/// not) or set to "Advanced" reads back without error; "Advanced" is
+/// kept by a client that offers it, "Standard" otherwise.
 #[test]
 fn old_files_and_the_advanced_level_are_taken_over() {
     let dir = tempfile::tempdir().unwrap();
@@ -204,9 +204,9 @@ fn old_files_and_the_advanced_level_are_taken_over() {
     }
 }
 
-/// F126 et F99 : un fichier complet écrit par la V1.1 se relit en
-/// entier ; la case de réduction de bruit devient un niveau, le mode
-/// d'activation est l'activation vocale, aucune touche n'est choisie.
+/// F126 and F99: a complete file written by V1.1 reads back
+/// in full; the noise reduction box becomes a level, the activation
+/// mode is voice activation, no key is chosen.
 #[test]
 fn a_complete_v1_1_file_is_taken_over() {
     let server = address("a.example.org");
@@ -248,9 +248,9 @@ fn a_complete_v1_1_file_is_taken_over() {
     assert_eq!(prefs.volume(&server, UserId::new(3).unwrap()).percent(), 40);
 }
 
-/// F182 : le volume des voix est gardé d'un lancement à l'autre ; absent
-/// (fichier d'une version précédente), illisible ou au-delà de 100 %, il
-/// vaut 100 % sans perdre le reste du fichier.
+/// F182: the voices volume is kept from one launch to the next; absent
+/// (file from a previous version), unreadable or above 100%, it
+/// is 100% without losing the rest of the file.
 #[test]
 fn the_voice_volume_is_kept_after_a_relaunch() {
     let dir = tempfile::tempdir().unwrap();

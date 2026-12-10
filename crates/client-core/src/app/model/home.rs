@@ -1,8 +1,8 @@
-//! Accueil (F153, F167 à F171) : ouvrir le serveur d'une carte sur son
-//! canal le plus actif, ouvrir le salon d'une mention, rejoindre un salon
-//! vocal, déplier « On parle de vous », et la date de la dernière visite,
-//! gardée dans `interface.json` pour la seule phrase du bonjour.
-//! L'accueil lui-même s'affiche par la navigation (F164).
+//! Home (F153, F167 to F171): open the server of a card on its
+//! most active channel, open the room of a mention, join a voice
+//! room, expand "Talking about you", and the date of the last visit,
+//! kept in `interface.json` for the greeting sentence only.
+//! The home itself is displayed through navigation (F164).
 
 use disvoice_protocol::{ChannelId, Timestamp};
 
@@ -14,45 +14,45 @@ use super::super::time::TimeZoneChoice;
 use super::{AppModel, Pane, Screen};
 use crate::servers::ServerId;
 
-/// Ce que l'accueil retient entre deux écrans.
+/// What the home keeps between two screens.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct HomeMemory {
-    /// « Voir les {n} autres mentions » a été cliqué (F170) ; oublié en
-    /// revenant à l'accueil.
+    /// "See the other {n} mentions" was clicked (F170); forgotten on
+    /// returning to the home.
     pub(crate) expanded: bool,
-    /// Visite précédente, lue au lancement ; aucune au tout premier.
+    /// Previous visit, read at launch; none on the very first.
     previous_visit: Option<Timestamp>,
-    /// Instant du lancement, d'où la visite précédente est vue.
+    /// Instant of launch, from which the previous visit is seen.
     launched_at: Option<Timestamp>,
 }
 
 impl HomeMemory {
-    /// Dernière visite, vue depuis le lancement (F167).
+    /// Last visit, seen since launch (F167).
     pub(crate) fn last_visit(&self, zone: TimeZoneChoice) -> Option<LastVisit> {
         visit::last_visit(self.previous_visit?, self.launched_at?, zone)
     }
 }
 
 impl AppModel {
-    /// Lancement à l'instant `now` (F167) : la visite précédente est gardée
-    /// pour la phrase, et `now` devient la dernière visite enregistrée.
+    /// Launch at instant `now` (F167): the previous visit is kept
+    /// for the sentence, and `now` becomes the last recorded visit.
     pub(crate) fn visit_started(&mut self, now: Timestamp) -> Vec<Command> {
         self.home.previous_visit = self.interface.last_visit;
         self.home.launched_at = Some(now);
         self.visit_recorded(now)
     }
 
-    /// Fermeture à l'instant `now` : elle devient la dernière visite.
+    /// Closing at instant `now`: it becomes the last visit.
     pub(crate) fn visit_recorded(&mut self, now: Timestamp) -> Vec<Command> {
         self.interface.last_visit = Some(now);
         vec![Command::SaveVisit(self.interface)]
     }
 
-    /// Carte de l'accueil (F153) : le serveur s'ouvre sur son canal qui a
-    /// le plus de mentions personnelles, puis `@tous`, puis de non-lus,
-    /// puis le premier de la liste. Sans état connu (serveur déconnecté
-    /// entre-temps) ou sans plus rien à lire, il s'ouvre comme depuis
-    /// « Vos serveurs ».
+    /// Home card (F153): the server opens on its channel that has
+    /// the most personal mentions, then `@all`, then unreads,
+    /// then the first of the list. Without a known state (server disconnected
+    /// in the meantime) or with nothing left to read, it opens as from
+    /// "Your servers".
     pub(super) fn open_home_card(
         &mut self,
         id: ServerId,
@@ -74,9 +74,9 @@ impl AppModel {
         self.select_server(id, states)
     }
 
-    /// Entrée de « On parle de vous » (F170) : le serveur s'ouvre sur ce
-    /// salon ; le salon mémorisé du serveur, quitté sans avoir été montré,
-    /// n'est pas marqué comme lu.
+    /// Entry of "Talking about you" (F170): the server opens on this
+    /// room; the server's remembered room, left without having been shown,
+    /// is not marked as read.
     pub(super) fn open_home_channel(
         &mut self,
         id: ServerId,
@@ -87,9 +87,9 @@ impl AppModel {
         self.select_server(id, states)
     }
 
-    /// « Rejoindre », « Rejoindre l'appel » ou « Revenir à l'appel » (F169,
-    /// F171) : le serveur s'ouvre sur le salon vocal, rejoint s'il ne l'est
-    /// pas déjà ; aucun salon texte n'est marqué comme lu au passage.
+    /// "Join", "Join the call" or "Back to the call" (F169,
+    /// F171): the server opens on the voice room, joined if it is not
+    /// already; no text room is marked as read along the way.
     pub(super) fn join_from_home(
         &mut self,
         id: ServerId,
@@ -108,8 +108,8 @@ impl AppModel {
         }
         self.screen = Screen::Server(id);
         self.ensure_channel(id, states);
-        // `join_voice` montre le salon (historique, lu) puis le rejoint ;
-        // déjà rejoint ou impossible à rejoindre, il est seulement montré.
+        // `join_voice` shows the room (history, read) then joins it;
+        // already joined or impossible to join, it is only shown.
         let joined = if states.active_voice() == Some((id, channel)) {
             Vec::new()
         } else {
@@ -122,7 +122,7 @@ impl AppModel {
         }
     }
 
-    /// Salon à montrer à l'ouverture du serveur, s'il existe encore.
+    /// Room to show on opening the server, if it still exists.
     fn remember_channel(&mut self, id: ServerId, channel: ChannelId, states: &dyn ServerStates) {
         let exists = states
             .state(id)
@@ -132,7 +132,7 @@ impl AppModel {
         }
     }
 
-    /// « Voir les {n} autres mentions » (F170).
+    /// "See the other {n} mentions" (F170).
     pub(super) fn show_all_mentions(&mut self) -> Vec<Command> {
         self.home.expanded = true;
         Vec::new()

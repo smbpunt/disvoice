@@ -1,6 +1,6 @@
-//! Onglet « À propos » : construction et système donnés au lancement
-//! (F147), export des journaux (F148) et triple clic sur la version qui
-//! ouvre la vue des journaux (F149).
+//! "About" tab: build and system given at launch
+//! (F147), log export (F148) and triple click on the version that
+//! opens the log view (F149).
 
 use std::path::PathBuf;
 
@@ -12,18 +12,18 @@ use super::super::panels::settings::ExportState;
 use super::AppModel;
 use crate::i18n::{SettingsText, Translated};
 
-/// Nombre de clics rapprochés sur la version qui ouvre les journaux (F149).
+/// Number of close clicks on the version that opens the logs (F149).
 const REVEAL_CLICKS: usize = 3;
 
 impl AppModel {
-    /// Construction, système et dossier des données, donnés au lancement.
+    /// Build, system and data folder, given at launch.
     pub(crate) fn set_about(&mut self, about: AboutInfo, data_dir: PathBuf) {
         self.about = about;
         self.data_dir = data_dir;
     }
 
-    /// Clic sur la version (F149) : au troisième clic rapproché, la vue des
-    /// journaux s'ouvre sous la page, jusqu'à la sortie des réglages.
+    /// Click on the version (F149): on the third close click, the log
+    /// view opens under the page, until the settings are left.
     pub(super) fn click_version(&mut self, clicks: usize) -> Vec<Command> {
         if clicks >= REVEAL_CLICKS
             && let Some(settings) = self.settings_mut()
@@ -33,8 +33,8 @@ impl AppModel {
         Vec::new()
     }
 
-    /// Dossier choisi pour l'export (F148) : l'archive s'écrit à part ;
-    /// un seul export à la fois.
+    /// Folder chosen for the export (F148): the archive is written apart;
+    /// only one export at a time.
     pub(super) fn export_logs(&mut self, dir: PathBuf) -> Vec<Command> {
         let request = ExportRequest {
             dir,
@@ -53,8 +53,8 @@ impl AppModel {
         vec![Command::ExportLogs(Box::new(request))]
     }
 
-    /// Fin de l'export : le chemin écrit ou l'erreur, sous le bouton
-    /// (F148), si les réglages sont encore ouverts.
+    /// End of the export: the written path or the error, under the button
+    /// (F148), if the settings are still open.
     pub(crate) fn logs_exported(&mut self, result: Result<PathBuf, String>) {
         if let Some(settings) = self.settings_mut() {
             settings.export = match result {
@@ -66,8 +66,8 @@ impl AppModel {
         }
     }
 
-    /// Serveurs ajoutés, pour le résumé : adresse, pseudo et état de
-    /// la connexion, jamais de mot de passe.
+    /// Added servers, for the summary: address, nickname and connection
+    /// state, never a password.
     fn server_lines(&self) -> Vec<ServerLine> {
         self.slots
             .iter()

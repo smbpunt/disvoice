@@ -1,7 +1,7 @@
-//! Exécution des effets demandés par le modèle. Aucune attente de réponse
-//! réseau ici : les requêtes partent, leurs refus reviennent par un canal.
-//! Les fichiers (liste des serveurs, réglages, identité) sont lus et écrits
-//! hors des tâches asynchrones.
+//! Execution of the effects requested by the model. No waiting for a network
+//! response here: requests go out, their refusals come back through a channel.
+//! The files (server list, settings, identity) are read and written
+//! outside the async tasks.
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -25,9 +25,9 @@ use crate::server_list::{SavedServer, ServerList};
 use crate::servers::{PendingRequest, RequestError, ServerId, ServerManager};
 
 impl Engine {
-    /// Exécute les effets dans l'ordre, puis ceux qu'ils entraînent. Avant
-    /// chacun, le gestionnaire (même tout juste remplacé) reprend mon état
-    /// micro/casque, pour `join_voice` et `set_self_voice` (F140).
+    /// Executes the effects in order, then those they lead to. Before
+    /// each one, the manager (even just replaced) takes back my
+    /// microphone/headset state, for `join_voice` and `set_self_voice` (F140).
     pub(super) async fn execute(&mut self, commands: Vec<Command>) {
         let mut queue = VecDeque::from(commands);
         loop {
@@ -61,7 +61,7 @@ impl Engine {
                 channel,
                 message,
             } => {
-                // Un marquage perdu se refait au prochain message lu.
+                // A lost marking is redone at the next message read.
                 if let Err(error) = self.manager.mark_read(server, channel, message) {
                     tracing::debug!("marquage comme lu impossible : {error}");
                 }
@@ -106,8 +106,8 @@ impl Engine {
         Vec::new()
     }
 
-    /// Ajoute un serveur au gestionnaire, avec l'empreinte d'un lien
-    /// d'invitation s'il y en a une (F107).
+    /// Adds a server to the manager, with the fingerprint of an
+    /// invitation link if there is one (F107).
     fn connect(&mut self, request: ConnectRequest, origin: Origin, pin: Option<Fingerprint>) {
         let saved = SavedServer {
             address: request.address.clone(),
@@ -117,22 +117,22 @@ impl Engine {
         self.model.server_added(saved, origin, result);
     }
 
-    /// Envoie une requête ; son refus éventuel, ou son `ack` si le modèle
-    /// l'attend, reviendra au moteur.
+    /// Sends a request; its possible refusal, or its `ack` if the model
+    /// awaits it, will come back to the engine.
     pub(super) fn request(&mut self, server: ServerId, message: ClientMessage, purpose: Purpose) {
         let pending = self.manager.submit(server, message);
         self.submitted(server, purpose, pending);
     }
 
-    /// Demande une page d'historique (F32, F214) ; la fenêtre du canal
-    /// retient la page attendue.
+    /// Requests a history page (F32, F214); the channel window
+    /// remembers the awaited page.
     fn fetch_history(&mut self, server: ServerId, channel: ChannelId, anchor: HistoryAnchor) {
         let pending = self.manager.fetch_history(server, channel, anchor);
         self.submitted(server, Purpose::of_history(channel, anchor), pending);
     }
 
-    /// Requête partie (ou refusée avant de partir) : sa réponse reviendra
-    /// au moteur si le modèle l'attend.
+    /// Request sent (or refused before leaving): its response will come back
+    /// to the engine if the model awaits it.
     fn submitted(
         &mut self,
         server: ServerId,
@@ -145,30 +145,30 @@ impl Engine {
                 tokio::spawn(async move {
                     let result = pending.await;
                     if result.is_err() || purpose.wants_ack() {
-                        // Moteur arrêté : plus personne à prévenir.
+                        // Engine stopped: nobody left to notify.
                         let _ = answers.send((server, purpose, result));
                     }
                 });
             }
             Err(error) => {
-                // Rendu par le même chemin qu'un refus du serveur.
+                // Rendered the same way as a server refusal.
                 let _ = self.answers.send((server, purpose, Err(error)));
             }
         }
     }
 
-    /// Relance refusée : le modèle reprend l'état réel de la connexion.
+    /// Retry refused: the model takes back the real state of the connection.
     fn restarted(&mut self, server: ServerId, result: Result<(), RequestError>) {
         let Err(error) = result else {
             return;
         };
-        tracing::warn!("relance de la connexion impossible : {error}");
+        tracing::warn!("connection retry impossible: {error}");
         if let Some(status) = self.manager.status(server).cloned() {
             self.model.status_changed(server, &status);
         }
     }
 
-    /// Enregistre la liste hors de la tâche asynchrone (F05).
+    /// Saves the list outside the async task (F05).
     async fn save_servers(&mut self, list: ServerList) {
         let dir = self.data_dir.clone();
         let saved = translated(
@@ -180,7 +180,7 @@ impl Engine {
         }
     }
 
-    /// Enregistre les réglages audio hors de la tâche asynchrone.
+    /// Saves the audio settings outside the async task.
     async fn save_audio(&mut self, prefs: AudioPrefs) {
         let dir = self.data_dir.clone();
         let saved = translated(
@@ -192,7 +192,7 @@ impl Engine {
         }
     }
 
-    /// Enregistre les réglages d'interface hors de la tâche asynchrone
+    /// Saves the interface settings outside the async task
     /// (F161, F186).
     async fn save_interface(&mut self, prefs: InterfacePrefs) {
         let dir = self.data_dir.clone();
@@ -205,8 +205,8 @@ impl Engine {
         }
     }
 
-    /// Enregistre le rangement de « Vos serveurs » hors de la tâche
-    /// asynchrone, dans le dossier du client seulement (F179).
+    /// Saves the arrangement of "Your servers" outside the async
+    /// task, in the client folder only (F179).
     async fn save_library(&mut self, library: Library) {
         let dir = self.data_dir.clone();
         let saved = translated(
@@ -218,7 +218,7 @@ impl Engine {
         }
     }
 
-    /// Export de l'identité (F03).
+    /// Identity export (F03).
     async fn export_identity(&mut self, path: PathBuf) {
         let identity = Arc::clone(&self.identity);
         let target = path.clone();
@@ -237,8 +237,8 @@ impl Engine {
         self.model.identity_finished(outcome);
     }
 
-    /// Import de l'identité (F03) : elle remplace l'actuelle, puis toutes
-    /// les connexions sont refaites avec elle.
+    /// Identity import (F03): it replaces the current one, then all
+    /// connections are redone with it.
     async fn import_identity(&mut self, path: PathBuf) -> Vec<Command> {
         let (identity, known) = match read_import(path, self.data_dir.clone()).await {
             Ok(loaded) => loaded,
@@ -251,8 +251,8 @@ impl Engine {
         self.model.audio_stopped();
         self.bridge = VoiceBridge::new(voice);
         let previous = std::mem::replace(&mut self.manager, manager);
-        // Relus une fois les dernières écritures de l'ancien gestionnaire
-        // faites, avant toute connexion du nouveau.
+        // Read back once the last writes of the old manager
+        // are done, before any connection of the new one.
         previous.shutdown().await;
         let dir = self.data_dir.clone();
         let passwords =
@@ -279,8 +279,8 @@ impl Engine {
     }
 }
 
-/// Appel aux fichiers hors des tâches asynchrones ; l'erreur, ou
-/// l'interruption de l'appel, est rendue en texte.
+/// Call to the files outside the async tasks; the error, or
+/// the interruption of the call, is returned as text.
 pub(super) async fn blocking<T, E, F>(call: F) -> Result<T, String>
 where
     T: Send + 'static,
@@ -293,8 +293,8 @@ where
     }
 }
 
-/// Identité importée, puis serveurs connus relus, hors des tâches
-/// asynchrones.
+/// Identity imported, then known servers read back, outside the
+/// async tasks.
 async fn read_import(path: PathBuf, dir: PathBuf) -> Result<(Identity, KnownServers), Translated> {
     let data = dir.clone();
     let imported = move || Identity::import(&path, &data, ImportMode::Replace);
@@ -310,9 +310,9 @@ async fn read_import(path: PathBuf, dir: PathBuf) -> Result<(Identity, KnownServ
     Ok((identity, known))
 }
 
-/// Appel aux fichiers hors des tâches asynchrones ; l'erreur est expliquée
-/// dans chaque langue par `explain`, l'interruption de l'appel reprise
-/// telle quelle.
+/// Call to the files outside the async tasks; the error is explained
+/// in each language by `explain`, the interruption of the call taken
+/// as is.
 pub(super) async fn translated<T, E, F>(
     call: F,
     explain: fn(&E, Lang) -> String,

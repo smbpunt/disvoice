@@ -1,5 +1,5 @@
-//! Projection du modèle en écran : ce que l'interface dessine, calculé à
-//! partir du modèle et de l'état des serveurs.
+//! Projection of the model into a screen: what the interface draws, computed
+//! from the model and the servers' state.
 
 mod about;
 mod actions;
@@ -42,7 +42,7 @@ pub use about::{AboutView, ExportStatus, ExportView, LogsView};
 pub use actions::{ActionEffect, MessageAction, MessageActionView};
 pub use appearance::{AppearanceOption, AppearanceView};
 pub use call_types::{CallShareView, CallView, MemberView, MembersView, ShareStage};
-/// Épinglés et colonne de droite (F183, F217 à F219).
+/// Pinned and right column (F183, F217 to F219).
 pub use excerpt::{ExcerptLook, ExcerptPart};
 pub use home_types::{
     BusyHomeView, CalmHomeView, CardVoiceView, FigureView, HomeCardView, HomeFigure, HomePage,
@@ -66,7 +66,7 @@ pub use reactions::{
 };
 pub use replies::{QuoteView, ReplyBandView, ReplyNoticeView};
 pub use rich::{Emphasis, Look, NumberedLine, RichBlock, RichLine, RichText, Run};
-/// Recherche (F220 à F224).
+/// Search (F220 to F224).
 pub use search::{
     SearchBarView, SearchBody, SearchFailureView, SearchItemView, SearchMore, SearchScopeView,
     SearchView,
@@ -97,12 +97,12 @@ use crate::invite::Invite;
 use crate::servers::ConnectionStatus;
 
 impl AppModel {
-    /// Écran à afficher.
+    /// Screen to display.
     pub(crate) fn view(&self, states: &dyn ServerStates) -> AppView {
         let modal = modal::view(self, states).or_else(|| panels::view(self, states));
         let share = share::view(self, states);
-        // L'image du partage se cache sous ce que la racine peint
-        // par-dessus, déduit de la vue elle-même.
+        // The share's image hides under what the root paints
+        // on top, deduced from the view itself.
         let covered = covers(modal.as_ref(), share.picker.as_ref());
         let in_call = share::in_call(self, share.viewer.as_ref(), covered);
         let main = self.main_view(states, in_call.as_ref());
@@ -165,19 +165,19 @@ impl AppModel {
     }
 }
 
-/// La racine peint-elle quelque chose par-dessus la fenêtre principale :
-/// fenêtre bloquante ou panneau ([`ModalView`]), sélecteur de source
-/// ([`PickerView`]) ? Une seule règle, pour la racine
-/// ([`AppView::covered`]) et pour l'image du partage, qui passerait devant
+/// Does the root paint something over the main window:
+/// blocking window or panel ([`ModalView`]), source picker
+/// ([`PickerView`])? A single rule, for the root
+/// ([`AppView::covered`]) and for the share's image, which would go in front
 /// (F185).
 fn covers(modal: Option<&ModalView>, picker: Option<&PickerView>) -> bool {
     modal.is_some() || picker.is_some()
 }
 
 impl AppView {
-    /// L'image du partage regardé est-elle à l'écran, au centre de la vue
-    /// d'appel (F185) ? Hors de la vue d'appel, sous une fenêtre bloquante
-    /// ou en plein écran, non : le partage continue sans elle.
+    /// Is the watched share's image on screen, in the centre of the call
+    /// view (F185)? Outside the call view, under a blocking window
+    /// or fullscreen, no: the share continues without it.
     pub fn share_in_call(&self) -> bool {
         let MainView::Server(server) = &self.main else {
             return false;
@@ -191,14 +191,14 @@ impl AppView {
         }
     }
 
-    /// Quelque chose est peint par-dessus la fenêtre principale : fenêtre
-    /// bloquante, panneau ou sélecteur de source. L'image du partage est
-    /// alors retirée de la vue d'appel (F185).
+    /// Something is painted over the main window: blocking window,
+    /// panel or source picker. The share's image is
+    /// then removed from the call view (F185).
     pub fn covered(&self) -> bool {
         covers(self.modal.as_ref(), self.share.picker.as_ref())
     }
 
-    /// Texte d'un champ affiché, pour synchroniser le widget qui l'édite.
+    /// Text of a displayed field, to synchronize the widget that edits it.
     pub fn field(&self, field: Field) -> Option<&FieldView> {
         match (field, &self.modal, &self.main) {
             (Field::Host, Some(ModalView::AddServer(form)), _) => Some(&form.host),
@@ -255,7 +255,7 @@ impl AppView {
     }
 }
 
-/// Champ du menu d'administration.
+/// Admin menu field.
 fn admin_field(admin: &AdminView, field: Field) -> Option<&FieldView> {
     match field {
         Field::NewCategory => Some(&admin.new_category),
@@ -279,10 +279,10 @@ fn admin_field(admin: &AdminView, field: Field) -> Option<&FieldView> {
 }
 
 impl AppModel {
-    /// Champ à activer et numéro de son dernier déplacement par Tab : champ
-    /// du formulaire affiché (F71), sinon la recherche du sélecteur
-    /// d'emojis ouvert (F203), sinon la zone d'écriture si l'on peut
-    /// écrire.
+    /// Field to activate and number of its last Tab move: field
+    /// of the displayed form (F71), otherwise the search of the open emoji
+    /// picker (F203), otherwise the composer if one can
+    /// write.
     fn focus_target(&self, modal: Option<&ModalView>, main: &MainView) -> (Option<Field>, u64) {
         if let Some(form) = self.keyboard_form() {
             return focus::current(form, self.focus_moved);
@@ -301,10 +301,10 @@ impl AppModel {
                 MainView::Empty | MainView::Home(_) | MainView::Servers(_) | MainView::Offline(_),
             ) => None,
         };
-        // Chaque ouverture du sélecteur a son numéro : le focus revient à
-        // sa recherche même quand il se rouvre aussitôt fermé. La zone
-        // d'écriture reprend le focus à chaque fermeture de la recherche
-        // (F220), où que l'utilisateur ait cliqué.
+        // Each opening of the picker has its number: focus returns to
+        // its search even when it reopens right after closing. The composer
+        // takes focus back at each closing of the search
+        // (F220), wherever the user clicked.
         let opened = match composer {
             Some(Field::EmojiSearch) => self.reacting.picker.as_ref().map_or(0, |p| p.opened()),
             _ => self.side.search.closes(),
@@ -313,7 +313,7 @@ impl AppModel {
     }
 }
 
-/// Champ du modèle tel que l'interface le reçoit.
+/// Model field as the interface receives it.
 fn field_view(field: &FieldText) -> FieldView {
     FieldView {
         text: field.text().to_owned(),
@@ -324,7 +324,7 @@ fn field_view(field: &FieldText) -> FieldView {
     }
 }
 
-/// Compteur de non-lus affiché : rien à zéro, plafonné à « 99+ ».
+/// Unread counter displayed: nothing at zero, capped at "99+".
 fn badge(count: u64) -> Option<String> {
     match count {
         0 => None,

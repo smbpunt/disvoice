@@ -1,6 +1,6 @@
-//! Où est regardé le partage (F120, F154, F185) : vue d'appel de la
-//! fenêtre principale, fenêtre à part, plein écran, et place gardée de la
-//! fenêtre à part. L'interface ouvre et ferme ses fenêtres d'après cet état.
+//! Where the share is watched (F120, F154, F185): call view of the
+//! main window, separate window, fullscreen, and kept place of the
+//! separate window. The interface opens and closes its windows from this state.
 
 use disvoice_protocol::UserId;
 
@@ -10,46 +10,46 @@ use super::super::states::ServerStates;
 use super::super::viewer_window::WindowPlacement;
 use super::{AppModel, Watching};
 
-/// Où est regardé le partage. Une seule image décodée, montrée à un seul
-/// endroit à la fois.
+/// Where the share is watched. A single decoded image, shown in a single
+/// place at a time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ViewerPlace {
-    /// Dans la vue d'appel de la fenêtre principale, à la place des
-    /// avatars (F185). Hors de la vue d'appel, il continue sans image.
+    /// In the main window's call view, in place of the
+    /// avatars (F185). Outside the call view, it continues without an image.
     #[default]
     Call,
-    /// Dans sa fenêtre à part : la fenêtre principale n'a plus que le
-    /// rappel.
+    /// In its own separate window: the main window only has the
+    /// reminder.
     Window,
-    /// En plein écran, dans une fenêtre à lui ; Échap revient là d'où il
-    /// est parti.
+    /// Fullscreen, in a window of its own; Esc goes back to where it
+    /// came from.
     Fullscreen(ViewerOrigin),
 }
 
-/// Ce que retrouve le partage en quittant le plein écran.
+/// What the share goes back to on leaving fullscreen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ViewerOrigin {
-    /// La vue d'appel de la fenêtre principale.
+    /// The main window's call view.
     Call,
-    /// La fenêtre du partage, restée ouverte derrière le plein écran.
+    /// The share window, left open behind fullscreen.
     Window,
 }
 
 impl ViewerPlace {
-    /// La fenêtre du partage est-elle ouverte (montrant l'image, ou restée
-    /// derrière le plein écran) ? La fenêtre principale n'a alors plus
-    /// l'image, mais le rappel.
+    /// Is the share window open (showing the image, or left
+    /// behind fullscreen)? The main window then no longer has
+    /// the image, but the reminder.
     pub fn window_open(self) -> bool {
         matches!(self, Self::Window | Self::Fullscreen(ViewerOrigin::Window))
     }
 
-    /// Le plein écran est-il ouvert ?
+    /// Is fullscreen open?
     pub fn fullscreen(self) -> bool {
         matches!(self, Self::Fullscreen(_))
     }
 
-    /// Place après une action de l'utilisateur sur le partage regardé.
-    /// La fenêtre s'ouvre dès la demande ; le plein écran attend l'image.
+    /// Place after a user action on the watched share.
+    /// The window opens as soon as requested; fullscreen waits for the image.
     fn after(self, action: ShareIntent, watching: Watching) -> Self {
         let viewing = matches!(watching, Watching::Viewing { .. });
         match action {
@@ -59,8 +59,8 @@ impl ViewerPlace {
             },
             ShareIntent::BringBack => match self {
                 Self::Window => Self::Call,
-                // Fenêtre fermée derrière le plein écran : Échap mènera à
-                // la vue d'appel.
+                // Window closed behind fullscreen: Esc will lead to
+                // the call view.
                 Self::Fullscreen(ViewerOrigin::Window) => Self::Fullscreen(ViewerOrigin::Call),
                 place => place,
             },
@@ -98,13 +98,13 @@ impl From<ViewerOrigin> for ViewerPlace {
 }
 
 impl AppModel {
-    /// Plein écran, fenêtre à part, « Ramener » (F154). Le partage qui
-    /// revient dans la vue d'appel (« Ramener », fermeture de sa fenêtre
-    /// par le système, sortie du plein écran parti de la vue d'appel) la
-    /// ramène à l'écran, comme « Regarder » (F185) ; sauf sous une fenêtre
-    /// bloquante qui refuse ce changement d'écran (comme « Revenir à
-    /// l'appel » de la barre d'appel) : l'écran ne change pas, et la barre
-    /// d'appel dit que le partage est regardé.
+    /// Fullscreen, separate window, "Bring back" (F154). The share that
+    /// comes back to the call view ("Bring back", closing of its window
+    /// by the system, exit from fullscreen started from the call view)
+    /// brings it back on screen, like "Watch" (F185); except under a blocking
+    /// window that refuses this screen change (like "Back to
+    /// the call" of the call bar): the screen does not change, and the call
+    /// bar says the share is watched.
     pub(super) fn move_viewer(
         &mut self,
         action: ShareIntent,
@@ -120,10 +120,10 @@ impl AppModel {
         }
     }
 
-    /// « Regarder » (F120, F185) : le partage s'affiche à la place des
-    /// avatars, et la vue d'appel de son salon vient à l'écran (depuis le
-    /// chat du salon, par exemple). Regardé dans sa fenêtre à part, il y
-    /// reste, et l'écran ne change pas.
+    /// "Watch" (F120, F185): the share is displayed in place of the
+    /// avatars, and the call view of its room comes on screen (from the
+    /// room's chat, for example). Watched in its separate window, it stays
+    /// there, and the screen does not change.
     pub(super) fn watch_in_call(
         &mut self,
         sharer: UserId,
@@ -136,17 +136,17 @@ impl AppModel {
         commands
     }
 
-    /// La fenêtre du partage a bougé ou changé de taille : sa place est
-    /// retenue, sans écrire ni changer l'écran ; elle sera gardée à la
-    /// fermeture de la fenêtre (F154).
+    /// The share window moved or changed size: its place is
+    /// remembered, without writing or changing the screen; it will be kept on
+    /// the window's closing (F154).
     pub(super) fn place_viewer_window(&mut self, placement: WindowPlacement) -> Vec<Command> {
         self.share.window_moved = Some(placement);
         Vec::new()
     }
 
-    /// Fenêtre du partage fermée (« Ramener », par le système, fin de
-    /// regard) : sa dernière place est gardée, pour la prochaine ouverture
-    /// et le prochain lancement, en une seule écriture.
+    /// Share window closed ("Bring back", by the system, end of
+    /// watching): its last place is kept, for the next opening
+    /// and the next launch, in a single write.
     pub(super) fn keep_window_place(&mut self) -> Vec<Command> {
         if self.share.viewer.window_open() {
             return Vec::new();
@@ -162,10 +162,10 @@ impl AppModel {
     }
 }
 
-/// Action venue de la fenêtre du partage ou du plein écran : elle passe
-/// quoi qu'il soit ouvert dans la fenêtre principale, sans quoi l'état du
-/// modèle et les fenêtres ouvertes divergeraient (fenêtre fermée par le
-/// système sous une popup, par exemple).
+/// Action coming from the share window or fullscreen: it goes through
+/// whatever is open in the main window, otherwise the model's
+/// state and the open windows would diverge (window closed by the
+/// system under a popup, for example).
 pub(super) fn from_viewer_windows(intent: &Intent) -> bool {
     matches!(
         intent,
@@ -191,7 +191,7 @@ mod tests {
         ViewerPlace::Fullscreen(ViewerOrigin::Window),
     ];
 
-    /// Rien de regardé : aucune action ne quitte la vue d'appel.
+    /// Nothing watched: no action leaves the call view.
     #[test]
     fn nothing_moves_without_a_watched_share() {
         for action in [
@@ -206,8 +206,8 @@ mod tests {
         }
     }
 
-    /// Image demandée, pas encore acceptée : la fenêtre s'ouvre, pas le
-    /// plein écran.
+    /// Image requested, not yet accepted: the window opens, not
+    /// fullscreen.
     #[test]
     fn the_window_opens_before_the_picture_comes() {
         let requested = Watching::Requested {
@@ -230,7 +230,7 @@ mod tests {
         assert_eq!(full, [false, false, true, true]);
     }
 
-    /// Une autre action sur le partage ne déplace pas l'image.
+    /// Another action on the share does not move the image.
     #[test]
     fn other_actions_keep_the_place() {
         for place in ALL {

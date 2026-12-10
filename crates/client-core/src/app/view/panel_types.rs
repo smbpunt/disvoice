@@ -1,6 +1,6 @@
-//! Panneaux affichés, déjà calculés : page de réglages (audio, raccourcis,
-//! identité, à propos), administration, jeton admin, fiche d'un
-//! utilisateur.
+//! Panels displayed, already computed: settings page (audio, shortcuts,
+//! identity, about), administration, admin token, user
+//! card.
 
 use disvoice_protocol::{CategoryId, ChannelId, Role, UserId};
 
@@ -11,26 +11,26 @@ use super::{
 use crate::app::audio_prefs::Disclosure;
 use crate::audio::{Activation, DeviceChoice, NoiseReduction};
 
-/// Curseur : barre continue avec sa poignée (R6), valeur affichée et
-/// place sur la course. Un clic ou un glisser sur la barre transmet
+/// Slider: continuous bar with its handle (R6), displayed value and
+/// position on the track. A click or drag on the bar sends
 /// `Intent::Slide`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SliderView {
-    /// Réglage.
+    /// Setting.
     pub slider: Slider,
-    /// Libellé.
+    /// Label.
     pub label: String,
     /// Valeur lisible.
     pub value: String,
-    /// Place de la poignée sur la course, de 0 à 1000 (aussi le repère du
-    /// seuil sur le niveau du micro).
+    /// Handle position on the track, from 0 to 1000 (also the marker of the
+    /// threshold on the microphone level).
     pub permille: u16,
 }
 
-/// Périphérique proposé (F22).
+/// Device offered (F22).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DeviceOption {
-    /// Choix à transmettre.
+    /// Choice to send.
     pub choice: DeviceChoice,
     /// Nom lisible.
     pub name: String,
@@ -38,100 +38,100 @@ pub struct DeviceOption {
     pub selected: bool,
 }
 
-/// Périphériques disponibles (F22).
+/// Available devices (F22).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DevicesView {
-    /// Énumération en cours.
+    /// Enumeration in progress.
     Loading,
-    /// Entrées et sorties, « par défaut du système » en tête.
+    /// Inputs and outputs, "system default" first.
     Ready {
         /// Micros.
         inputs: Vec<DeviceOption>,
         /// Sorties.
         outputs: Vec<DeviceOption>,
     },
-    /// Énumération impossible.
+    /// Enumeration impossible.
     Failed(String),
 }
 
-/// Niveau du micro en direct (F20), sur la même échelle que le seuil.
+/// Live microphone level (F20), on the same scale as the threshold.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LevelView {
-    /// Position sur la course, de 0 à 1000.
+    /// Position on the track, from 0 to 1000.
     pub permille: u16,
-    /// Au-dessus du seuil : la voix serait transmise.
+    /// Above the threshold: the voice would be transmitted.
     pub above_threshold: bool,
 }
 
-/// Touche de push-to-talk dans l'onglet audio (F100, F103, F142).
+/// Push-to-talk key in the audio tab (F100, F103, F142).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PushToTalkView {
-    /// Libellé de la touche choisie, ou « Aucune ».
+    /// Label of the chosen key, or "None".
     pub key: String,
-    /// Libellé du lien vers l'onglet « Raccourcis ».
+    /// Label of the link to the "Shortcuts" tab.
     pub link: String,
-    /// Action du lien : ouvre l'onglet « Raccourcis », où la touche se
-    /// change.
+    /// Link action: opens the "Shortcuts" tab, where the key
+    /// is changed.
     pub intent: Intent,
-    /// Consigne ou problème à afficher (touche à choisir, push-to-talk
-    /// indisponible).
+    /// Instruction or problem to display (key to choose, push-to-talk
+    /// unavailable).
     pub hint: Option<String>,
-    /// Le système refuse la lecture des touches : l'interface propose
-    /// d'ouvrir ses réglages (F103).
+    /// The system refuses to read keys: the interface offers
+    /// to open its settings (F103).
     pub system_settings: bool,
 }
 
 /// Zone « Tester mon micro » (F127).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MicTestView {
-    /// Libellé du bouton.
+    /// Button label.
     pub label: String,
-    /// Action du bouton.
+    /// Button action.
     pub intent: Intent,
-    /// Explication de l'étape en cours.
+    /// Explanation of the current step.
     pub hint: String,
 }
 
-/// Réglages audio (F20, F22, F23, F99, F100, F126, F127) et sons
-/// d'interface (F60). Toujours affichés : périphériques, mode d'activation,
-/// seuil et niveau ou touche ; le reste est replié tant que `advanced` le
-/// dit (F146).
+/// Audio settings (F20, F22, F23, F99, F100, F126, F127) and interface
+/// sounds (F60). Always displayed: devices, activation mode,
+/// threshold and level or key; the rest is folded as long as `advanced`
+/// says so (F146).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AudioView {
-    /// Périphériques.
+    /// Devices.
     pub devices: DevicesView,
-    /// Mode d'activation du micro.
+    /// Microphone activation mode.
     pub activation: Activation,
     /// Touche de push-to-talk.
     pub push_to_talk: PushToTalkView,
-    /// Réglages avancés repliés ou ouverts ; le libellé du lien est
-    /// [`Disclosure::toggle_text`], son action `Intent::ToggleAdvancedAudio`.
+    /// Advanced settings folded or open; the link label is
+    /// [`Disclosure::toggle_text`], its action `Intent::ToggleAdvancedAudio`.
     pub advanced: Disclosure,
-    /// Seuil d'activation vocale.
+    /// Voice activation threshold.
     pub threshold: SliderView,
-    /// Gain du micro.
+    /// Microphone gain.
     pub gain: SliderView,
-    /// Niveau du micro, quand la chaîne audio tourne.
+    /// Microphone level, when the audio chain runs.
     pub level: Option<LevelView>,
-    /// Niveau de réduction de bruit.
+    /// Noise reduction level.
     pub noise_reduction: NoiseReduction,
-    /// Le niveau choisi n'est pas celui appliqué (« Avancée » indisponible
-    /// sur cette machine) : phrase à afficher sous le choix.
+    /// The chosen level is not the applied one ("Advanced" unavailable
+    /// on this machine): sentence to display under the choice.
     pub noise_notice: Option<String>,
-    /// Test du micro.
+    /// Microphone test.
     pub mic_test: MicTestView,
-    /// Annulation d'écho activée.
+    /// Echo cancellation enabled.
     pub echo_cancellation: bool,
-    /// Case « Sons d'interface » cochée.
+    /// "Interface sounds" checkbox ticked.
     pub cues: bool,
-    /// Volume des sons d'interface.
+    /// Interface sounds volume.
     pub cue_volume: SliderView,
 }
 
 impl AppView {
-    /// L'interface doit-elle transmettre la prochaine touche ou le prochain
-    /// bouton de souris (saisie de la touche de push-to-talk, F100, ou d'un
-    /// raccourci, F143) ?
+    /// Must the interface pass on the next key or the next mouse
+    /// button (input of the push-to-talk key, F100, or of a
+    /// shortcut, F143)?
     pub fn captures_input(&self) -> bool {
         match &self.modal {
             Some(ModalView::Settings(settings)) => match settings.as_ref() {
@@ -156,23 +156,23 @@ impl AppView {
     }
 }
 
-/// Page de réglages (F61) : l'onglet affiché et son contenu.
+/// Settings page (F61): the displayed tab and its content.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SettingsView {
-    /// Audio et micro (F62, F146).
+    /// Audio and microphone (F62, F146).
     Audio(Box<AudioView>),
     /// Raccourcis (F142).
     Shortcuts(ShortcutsView),
-    /// Thème et langue (F161, F186).
+    /// Theme and language (F161, F186).
     Appearance(AppearanceView),
-    /// Export et import de l'identité (F63).
+    /// Identity export and import (F63).
     Identity(IdentityView),
-    /// À propos (F147 à F149).
+    /// About (F147 to F149).
     About(Box<AboutView>),
 }
 
 impl SettingsView {
-    /// Onglet affiché.
+    /// Displayed tab.
     pub fn tab(&self) -> SettingsTab {
         match self {
             SettingsView::Audio(_) => SettingsTab::Audio,
@@ -184,10 +184,10 @@ impl SettingsView {
     }
 }
 
-/// Catégorie possible d'un nouveau canal.
+/// Possible category of a new channel.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParentOption {
-    /// Catégorie ; `None` : hors catégorie.
+    /// Category; `None`: outside a category.
     pub id: Option<CategoryId>,
     /// Nom.
     pub name: String,
@@ -195,14 +195,14 @@ pub struct ParentOption {
     pub selected: bool,
 }
 
-/// Catégorie dans le menu d'administration.
+/// Category in the administration menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdminCategoryView {
-    /// Catégorie.
+    /// Category.
     pub id: CategoryId,
     /// Nom.
     pub name: String,
-    /// En cours de renommage : le champ s'affiche à sa place.
+    /// Being renamed: the field is displayed in its place.
     pub renaming: bool,
     /// Peut monter.
     pub can_up: bool,
@@ -210,176 +210,176 @@ pub struct AdminCategoryView {
     pub can_down: bool,
 }
 
-/// Canal dans le menu d'administration.
+/// Channel in the administration menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdminChannelView {
     /// Canal.
     pub id: ChannelId,
     /// Nom.
     pub name: String,
-    /// Texte ou vocal.
+    /// Text or voice.
     pub kind: ChannelKindView,
-    /// Nom de sa catégorie, ou « Hors catégorie ».
+    /// Name of its category, or "No category".
     pub category: String,
-    /// Débit d'un canal vocal (F26).
+    /// Bitrate of a voice channel (F26).
     pub bitrate: Option<String>,
-    /// Le débit peut baisser.
+    /// The bitrate can go down.
     pub can_slower: bool,
-    /// Le débit peut monter.
+    /// The bitrate can go up.
     pub can_faster: bool,
-    /// Historique : complet ou depuis l'arrivée (F57).
+    /// History: full or since arrival (F57).
     pub history: ChannelSettingView,
-    /// Accès : tous ou réservé aux admins (F73).
+    /// Access: everyone or reserved to admins (F73).
     pub audience: ChannelSettingView,
-    /// Mise en forme du chat : activée ou désactivée (F199).
+    /// Chat formatting: enabled or disabled (F199).
     pub formatting: ChannelSettingView,
-    /// Droit de partager l'écran d'un canal vocal (F119).
+    /// Right to share the screen of a voice channel (F119).
     pub share: Option<ChannelSettingView>,
     /// En cours de renommage.
     pub renaming: bool,
-    /// Peut monter dans sa catégorie.
+    /// Can move up in its category.
     pub can_up: bool,
-    /// Peut descendre dans sa catégorie.
+    /// Can move down in its category.
     pub can_down: bool,
 }
 
-/// Réglage d'un canal, changé d'un clic vers l'autre valeur.
+/// Setting of a channel, changed with a click to the other value.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChannelSettingView {
     /// Valeur actuelle en toutes lettres.
     pub label: String,
-    /// La valeur diffère de celle par défaut (historique complet, canal
-    /// réservé, partage restreint, mise en forme désactivée) : à mettre en
-    /// évidence.
+    /// The value differs from the default one (full history, reserved
+    /// channel, restricted share, formatting disabled): to
+    /// highlight.
     pub highlighted: bool,
-    /// Action d'un clic : passer à l'autre valeur (à la suivante pour le
-    /// droit de partager).
+    /// Click action: switch to the other value (to the next one for the
+    /// right to share).
     pub action: AdminIntent,
 }
 
-/// Utilisateur en ligne dans le menu d'administration.
+/// Online user in the administration menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdminMemberView {
     /// Utilisateur.
     pub id: UserId,
     /// Pseudo.
     pub nickname: String,
-    /// Rôle en toutes lettres, « (vous) » pour soi-même.
+    /// Role in full words, "(you)" for oneself.
     pub role: String,
-    /// Promotion ou rétrogradation proposée.
+    /// Promotion or demotion offered.
     pub role_change: RoleChange,
-    /// L'utilisateur lui-même : ni expulsion ni bannissement.
+    /// The user themselves: neither kick nor ban.
     pub me: bool,
 }
 
-/// Changement de rôle proposé pour un membre.
+/// Role change offered for a member.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RoleChange {
-    /// Libellé du bouton.
+    /// Button label.
     pub label: String,
-    /// Rôle donné.
+    /// Role given.
     pub role: Role,
 }
 
-/// Durée de bannissement proposée.
+/// Ban duration offered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BanOption {
     /// Choix.
     pub choice: BanChoice,
-    /// Libellé.
+    /// Label.
     pub label: String,
     /// Choix actuel.
     pub selected: bool,
 }
 
-/// Bannissement en préparation (F41).
+/// Ban being prepared (F41).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BanView {
-    /// Pseudo visé.
+    /// Targeted nickname.
     pub nickname: String,
-    /// Durées proposées.
+    /// Durations offered.
     pub choices: Vec<BanOption>,
-    /// Durée saisie, affichée pour le choix « autre durée ».
+    /// Duration typed, displayed for the "other duration" choice.
     pub custom: Option<FieldView>,
-    /// Durée invalide.
+    /// Invalid duration.
     pub error: Option<String>,
 }
 
-/// Menu d'administration (F13, F26, F40, F41).
+/// Administration menu (F13, F26, F40, F41).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdminView {
-    /// Nom du serveur administré.
+    /// Name of the administered server.
     pub title: String,
-    /// Onglet affiché.
+    /// Displayed tab.
     pub tab: AdminTab,
-    /// Refus du serveur ou erreur de saisie.
+    /// Server refusal or input error.
     pub error: Option<String>,
-    /// Confirmation demandée avant une action destructrice.
+    /// Confirmation requested before a destructive action.
     pub confirm: Option<String>,
-    /// Nom d'une nouvelle catégorie.
+    /// Name of a new category.
     pub new_category: FieldView,
-    /// Nom d'un nouveau canal.
+    /// Name of a new channel.
     pub new_channel: FieldView,
-    /// Type du nouveau canal.
+    /// Type of the new channel.
     pub new_kind: ChannelKindView,
-    /// Catégories possibles du nouveau canal.
+    /// Possible categories of the new channel.
     pub parents: Vec<ParentOption>,
-    /// Catégories, dans l'ordre.
+    /// Categories, in order.
     pub categories: Vec<AdminCategoryView>,
-    /// Canaux, dans l'ordre.
+    /// Channels, in order.
     pub channels: Vec<AdminChannelView>,
     /// Nouveau nom en cours de saisie.
     pub rename: Option<FieldView>,
     /// Utilisateurs en ligne.
     pub members: Vec<AdminMemberView>,
-    /// Bannissement en préparation.
+    /// Ban being prepared.
     pub ban: Option<BanView>,
-    /// Nom du serveur.
+    /// Server name.
     pub server_name: FieldView,
     /// Nouveau mot de passe.
     pub server_password: FieldView,
-    /// Accès actuel en toutes lettres.
+    /// Current access in full words.
     pub access: String,
 }
 
-/// Export et import de l'identité (F03).
+/// Identity export and import (F03).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IdentityView {
-    /// Clé publique actuelle.
+    /// Current public key.
     pub public_key: String,
-    /// Chemin du fichier.
+    /// File path.
     pub path: FieldView,
-    /// Avertissement avant de remplacer l'identité.
+    /// Warning before replacing the identity.
     pub confirm: Option<String>,
-    /// Opération réussie.
+    /// Operation succeeded.
     pub message: Option<String>,
-    /// Échec.
+    /// Failure.
     pub error: Option<String>,
-    /// Opération en cours.
+    /// Operation in progress.
     pub busy: bool,
 }
 
-/// Jeton admin du premier démarrage (F42).
+/// First-start admin token (F42).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TokenView {
     /// Jeton saisi.
     pub token: FieldView,
     /// Refus.
     pub error: Option<String>,
-    /// Réponse attendue.
+    /// Expected response.
     pub busy: bool,
 }
 
-/// Fiche d'un utilisateur (F24), avec le menu de modération vocale pour
-/// un admin (F108, F110, F111).
+/// User card (F24), with the voice moderation menu for
+/// an admin (F108, F110, F111).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UserCardView {
     /// Pseudo.
     pub nickname: String,
-    /// Volume local ; absent pour soi-même.
+    /// Local volume; absent for oneself.
     pub volume: Option<SliderView>,
-    /// Micro coupé par un admin (F109).
+    /// Microphone cut by an admin (F109).
     pub server_muted: bool,
-    /// Modération vocale ; absente pour un membre et sur soi-même.
+    /// Voice moderation; absent for a member and on oneself.
     pub moderation: Option<super::ModerationView>,
 }

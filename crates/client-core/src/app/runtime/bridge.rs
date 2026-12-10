@@ -1,7 +1,7 @@
-//! Pont entre la chaîne audio et le gestionnaire de serveurs : trames
-//! encodées vers le canal vocal actif, trames reçues vers la lecture, et
-//! son du partage regardé (F122) vers la lecture. De petites tâches, sans
-//! verrou partagé : les cibles de réception sont publiées par des `watch`.
+//! Bridge between the audio chain and the server manager: encoded
+//! frames towards the active voice channel, received frames towards playback, and
+//! the watched share's sound (F122) towards playback. Small tasks, without a
+//! shared lock: the receive targets are published by `watch`es.
 
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
@@ -10,28 +10,28 @@ use crate::audio::VoiceLink;
 use crate::servers::{ServerFrame, VoiceIo, VoiceSender};
 use crate::voice::IncomingFrame;
 
-/// Où remettre les trames reçues : l'entrée du moteur audio en marche.
+/// Where to put received frames back: the running audio engine's input.
 type Target = Option<mpsc::Sender<IncomingFrame>>;
 
-/// Trames du son du partage en attente (une seconde et demie).
+/// Share sound frames awaiting (a second and a half).
 const SHARE_FRAMES: usize = 64;
 
-/// Pont tenu par le moteur de l'application.
+/// Bridge held by the application engine.
 pub(super) struct VoiceBridge {
     outgoing: VoiceSender,
     target: watch::Sender<Target>,
     incoming: JoinHandle<()>,
     pump: Option<JoinHandle<()>>,
-    /// Entrée stable du son du partage regardé : la chaîne de partage n'a
-    /// pas à suivre les démarrages du moteur audio.
+    /// Stable input of the watched share's sound: the share chain does not
+    /// have to follow the audio engine's starts.
     share: mpsc::Sender<IncomingFrame>,
     share_target: watch::Sender<Target>,
     share_forward: JoinHandle<()>,
 }
 
 impl VoiceBridge {
-    /// Branche les trames reçues du gestionnaire ; sans moteur audio, elles
-    /// sont jetées.
+    /// Plugs in the frames received from the manager; without an audio engine, they
+    /// are dropped.
     pub(super) fn new(io: VoiceIo) -> Self {
         let (target, watched) = watch::channel(None);
         let incoming = tokio::spawn(forward_incoming(io.incoming, watched));
@@ -49,13 +49,13 @@ impl VoiceBridge {
         }
     }
 
-    /// Entrée du son du partage regardé, jouée par le moteur audio en
-    /// marche ; sans moteur, les trames sont jetées.
+    /// Input of the watched share's sound, played by the running audio
+    /// engine; without an engine, the frames are dropped.
     pub(super) fn share_audio(&self) -> mpsc::Sender<IncomingFrame> {
         self.share.clone()
     }
 
-    /// Relie un moteur audio qui vient de démarrer.
+    /// Links an audio engine that has just started.
     pub(super) fn attach(&mut self, link: VoiceLink) {
         self.detach();
         self.target.send_replace(Some(link.incoming));
@@ -69,7 +69,7 @@ impl VoiceBridge {
         }));
     }
 
-    /// Détache le moteur audio arrêté.
+    /// Detaches the stopped audio engine.
     pub(super) fn detach(&mut self) {
         self.target.send_replace(None);
         self.share_target.send_replace(None);
@@ -89,8 +89,8 @@ impl Drop for VoiceBridge {
     }
 }
 
-/// Remet chaque trame reçue au moteur audio en marche, sans attendre : si
-/// sa file est pleine, la trame est perdue (le tampon de gigue masque).
+/// Hands each received frame to the running audio engine, without waiting: if
+/// its queue is full, the frame is lost (the jitter buffer masks it).
 async fn forward_incoming(
     mut frames: mpsc::Receiver<ServerFrame>,
     target: watch::Receiver<Target>,
@@ -100,7 +100,7 @@ async fn forward_incoming(
     }
 }
 
-/// Même chose pour le son du partage regardé.
+/// Same thing for the watched share's sound.
 async fn forward_share(mut frames: mpsc::Receiver<IncomingFrame>, target: watch::Receiver<Target>) {
     while let Some(frame) = frames.recv().await {
         deliver(&target, frame);

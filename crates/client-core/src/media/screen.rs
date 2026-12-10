@@ -1,21 +1,21 @@
-//! Chaîne de partage d'un participant du vocal : sa session `screen`, le
-//! partage qu'il émet et celui qu'il regarde (F117, F120–F123). Comme
-//! [`crate::VoiceSession`], elle ne lit pas le WebSocket : l'appelant lui
-//! donne chaque message du serveur ([`ScreenShare::handle_server_message`])
-//! et envoie les offres qu'elle rend.
+//! Share chain of a voice participant: their `screen` session, the
+//! share they send and the one they watch (F117, F120–F123). Like
+//! [`crate::VoiceSession`], it does not read the WebSocket: the caller
+//! gives it each server message ([`ScreenShare::handle_server_message`])
+//! and sends the offers it returns.
 //!
-//! Séquences (`docs/PROTOCOL.md`, « Session `screen` ») :
+//! Sequences (`docs/PROTOCOL.md`, "`screen` session"):
 //!
-//! - partager : [`PreparedShare::start`], `start_share` avec
-//!   [`PreparedShare::source`] et [`PreparedShare::audio`], puis, après
-//!   l'`ack`, [`ScreenShare::start_sharing`] et l'offre rendue ;
-//! - regarder : `watch_share` rendu par [`ScreenShare::request_watch`],
-//!   puis, après l'`ack`, [`ScreenShare::watch`] et l'offre rendue s'il y en
-//!   a une (pas d'offre pour basculer d'un partage à l'autre : le serveur
-//!   change la source des pistes) ;
-//! - chaque offre envoyée : [`ScreenShare::offer_sent`] avec l'identifiant
-//!   de sa requête, pour qu'un refus du serveur l'annule au lieu de bloquer
-//!   les suivantes.
+//! - share: [`PreparedShare::start`], `start_share` with
+//!   [`PreparedShare::source`] and [`PreparedShare::audio`], then, after
+//!   the `ack`, [`ScreenShare::start_sharing`] and the returned offer;
+//! - watch: `watch_share` returned by [`ScreenShare::request_watch`],
+//!   then, after the `ack`, [`ScreenShare::watch`] and the returned offer if
+//!   there is one (no offer to switch from one share to another: the server
+//!   changes the source of the tracks);
+//! - each sent offer: [`ScreenShare::offer_sent`] with the identifier
+//!   of its request, so that a server refusal cancels it instead of blocking
+//!   the following ones.
 
 use std::net::IpAddr;
 
@@ -32,20 +32,20 @@ use super::viewer::{LatestFrame, ShareViewer};
 use crate::voice::screen_transport::{ScreenSession, ScreenTracks, SenderSignals, ViewerRoutes};
 use crate::voice::{IncomingFrame, VoiceError};
 
-/// Session `screen` d'un participant du vocal, et ses partages.
+/// `screen` session of a voice participant, and its shares.
 pub struct ScreenShare {
     me: UserId,
     session: ScreenSession,
     sender: Option<ShareSender>,
     viewer: Option<(UserId, ShareViewer)>,
-    /// Requête de l'offre qui attend sa réponse.
+    /// Request of the offer awaiting its answer.
     offer: Option<RequestId>,
 }
 
 impl ScreenShare {
-    /// Prépare la session sur `local_ip` (adresse locale vers le serveur,
-    /// [`crate::Connection::local_addr`]) pour l'utilisateur `me`. Rien ne
-    /// part avant le premier partage émis ou regardé.
+    /// Prepares the session on `local_ip` (local address towards the server,
+    /// [`crate::Connection::local_addr`]) for user `me`. Nothing
+    /// goes out before the first outgoing or watched share.
     pub async fn open(local_ip: IpAddr, me: UserId) -> Result<Self, MediaError> {
         let session = ScreenSession::start(local_ip).await?;
         Ok(Self {
@@ -57,9 +57,9 @@ impl ScreenShare {
         })
     }
 
-    /// Relie la capture démarrée à la session, sous le plafond `cap` du
-    /// serveur (`share_max_bitrate`). À appeler après l'`ack` de
-    /// `start_share` ; rend l'offre à envoyer, s'il y en a une.
+    /// Links the started capture to the session, under the server's ceiling `cap`
+    /// (`share_max_bitrate`). To call after the `ack` of
+    /// `start_share`; returns the offer to send, if there is one.
     pub async fn start_sharing(
         &mut self,
         prepared: PreparedShare,
@@ -76,8 +76,8 @@ impl ScreenShare {
             std::sync::Arc::clone(&signals),
             cap,
         )?;
-        // Le partage n'est noté en cours qu'une fois son offre faite : en
-        // cas d'échec, rien ne reste branché.
+        // The share is noted in progress only once its offer is made: on
+        // failure, nothing stays plugged in.
         let offer = match self.session.set_sender(Some(signals)).await {
             Ok(()) => offer(&self.session, tracks).await,
             Err(error) => Err(error.into()),
@@ -95,8 +95,8 @@ impl ScreenShare {
         }
     }
 
-    /// Arrête le partage émis (capture et encodage). Le `stop_share` reste
-    /// à envoyer par l'appelant s'il en est à l'origine.
+    /// Stops the outgoing share (capture and encoding). The `stop_share` is still
+    /// to be sent by the caller if it is the origin.
     pub async fn stop_sharing(&mut self) {
         if let Some(sender) = self.sender.take() {
             let _ = self.session.set_sender(None).await;
@@ -104,21 +104,21 @@ impl ScreenShare {
         }
     }
 
-    /// Message `watch_share` vers `sharer`, à envoyer. D'ici à
-    /// [`Self::watch`], plus rien de ce qui arrive n'est montré ni joué : le
-    /// serveur change la source des pistes dès sa requête, et une trame du
-    /// nouveau partage ne doit pas passer pour une de l'ancien. Si le
-    /// serveur refuse, [`Self::watch`] reprend l'ancien partage, ou
-    /// [`Self::unwatch`] arrête.
+    /// `watch_share` message towards `sharer`, to send. From here to
+    /// [`Self::watch`], nothing that arrives is shown or played any more: the
+    /// server changes the source of the tracks as soon as its request, and a frame of the
+    /// new share must not pass for one of the old. If the
+    /// server refuses, [`Self::watch`] resumes the old share, or
+    /// [`Self::unwatch`] stops.
     pub async fn request_watch(&mut self, sharer: UserId) -> Result<ClientMessage, MediaError> {
         self.session.watch(None).await?;
         Ok(ClientMessage::WatchShare { user_id: sharer })
     }
 
-    /// Regarde le partage de `sharer`, décodé par `decoder`, son joué par le
-    /// moteur audio (`audio` : [`crate::VoiceLink::share`]). À appeler après
-    /// l'`ack` de `watch_share` ; remplace le partage regardé. Rend l'offre à
-    /// envoyer si les pistes de réception manquent encore.
+    /// Watches the share of `sharer`, decoded by `decoder`, sound played by the
+    /// audio engine (`audio`: [`crate::VoiceLink::share`]). To call after
+    /// the `ack` of `watch_share`; replaces the watched share. Returns the offer to
+    /// send if the receiving tracks are still missing.
     pub async fn watch(
         &mut self,
         sharer: UserId,
@@ -135,18 +135,18 @@ impl ScreenShare {
         offer(&self.session, ScreenTracks::watching()).await
     }
 
-    /// Ne regarde plus rien. Le `unwatch_share` reste à envoyer par
-    /// l'appelant s'il en est à l'origine.
+    /// Watches nothing any more. The `unwatch_share` is still to be sent by
+    /// the caller if it is the origin.
     pub async fn unwatch(&mut self) {
         if let Some((_, viewer)) = self.viewer.take() {
             let _ = self.session.watch(None).await;
-            // La session lâche la file du décodeur : son fil s'arrête.
+            // The session drops the decoder's queue: its thread stops.
             let _ = self.session.set_viewer(None).await;
             viewer.join().await;
         }
     }
 
-    /// Partage regardé.
+    /// Watched share.
     pub fn watched(&self) -> Option<UserId> {
         self.viewer.as_ref().map(|(sharer, _)| *sharer)
     }
@@ -156,39 +156,39 @@ impl ScreenShare {
         self.sender.is_some()
     }
 
-    /// État du partage émis, s'il y en a un : il part, ou ses images clés
-    /// sont trop grosses pour le plafond du serveur (F125) même au débit le
-    /// plus bas.
+    /// State of the outgoing share, if there is one: it goes out, or its key frames
+    /// are too big for the server's ceiling (F125) even at the
+    /// lowest bitrate.
     pub fn send_state(&self) -> Option<SendState> {
         self.sender.as_ref().map(ShareSender::state)
     }
 
-    /// Fin de la source du partage émis, s'il y en a un : passe à `true`
-    /// quand la fenêtre partagée se ferme ou que l'écran disparaît. Le
-    /// partage est alors à arrêter et à annoncer (`stop_share`).
+    /// End of the outgoing share's source, if there is one: becomes `true`
+    /// when the shared window closes or the screen disappears. The
+    /// share is then to be stopped and announced (`stop_share`).
     pub fn source_ended(&self) -> Option<watch::Receiver<bool>> {
         self.sender.as_ref().map(ShareSender::ended)
     }
 
-    /// L'offre rendue est partie dans la requête `request` : un refus du
-    /// serveur à cette requête l'annule, et la suivante repart.
+    /// The returned offer went out in request `request`: a server refusal
+    /// of that request cancels it, and the next one goes out.
     pub fn offer_sent(&mut self, request: RequestId) {
         self.offer = Some(request);
     }
 
-    /// Dernière image décodée du partage regardé.
+    /// Last decoded image of the watched share.
     pub fn frames(&self) -> Option<LatestFrame> {
         self.viewer.as_ref().map(|(_, viewer)| viewer.frames())
     }
 
-    /// Suivi de l'état de la session : `true` une fois établie.
+    /// Follows the session state: `true` once established.
     pub fn connection_state(&self) -> watch::Receiver<bool> {
         self.session.connection_state()
     }
 
-    /// Traite un message du serveur s'il concerne la chaîne de partage :
-    /// réponse SDP de la session `screen`, nouveau plafond, fin du partage
-    /// émis ou regardé. Rend l'offre suivante à envoyer, le cas échéant.
+    /// Handles a server message if it concerns the share chain:
+    /// SDP answer of the `screen` session, new ceiling, end of the outgoing
+    /// or watched share. Returns the next offer to send, if any.
     pub async fn handle_server_message(
         &mut self,
         message: &ServerMessage,
@@ -205,7 +205,7 @@ impl ScreenShare {
                 return offer_message(next);
             }
             Some(ScreenSignal::OfferRefused) => {
-                tracing::info!("offre « écran » refusée par le serveur");
+                tracing::info!("\"screen\" offer refused by the server");
                 self.offer = None;
                 let next = self.session.refused().await?;
                 return offer_message(next);
@@ -216,7 +216,7 @@ impl ScreenShare {
                 }
             }
             Some(ScreenSignal::OwnShareEnded(reason)) => {
-                tracing::info!("partage arrêté : {reason:?}");
+                tracing::info!("share stopped: {reason:?}");
                 self.stop_sharing().await;
             }
             Some(ScreenSignal::WatchedShareEnded) => self.unwatch().await,
@@ -225,37 +225,37 @@ impl ScreenShare {
         Ok(None)
     }
 
-    /// Ferme la session et arrête les partages (le serveur ferme aussi la
-    /// session quand on quitte le vocal).
+    /// Closes the session and stops the shares (the server also closes the
+    /// session when one leaves voice).
     pub async fn close(mut self) {
         self.stop_sharing().await;
         self.unwatch().await;
         self.session.close().await;
     }
 
-    /// Session perdue sous la chaîne (tests).
+    /// Session lost under the chain (tests).
     #[cfg(test)]
     pub(crate) async fn lose_session(&self) {
         lose(&self.session).await;
     }
 
-    /// Session, pour la couper sans tenir la chaîne pendant l'attente : la
-    /// chaîne n'est pas partageable entre fils (tests).
+    /// Session, to cut it without holding the chain while waiting: the
+    /// chain cannot be shared between threads (tests).
     #[cfg(test)]
     pub(crate) fn session(&self) -> &ScreenSession {
         &self.session
     }
 }
 
-/// Coupe la session sous la chaîne (tests).
+/// Cuts the session under the chain (tests).
 #[cfg(test)]
 pub(crate) async fn lose(session: &ScreenSession) {
     session.shut_down().await;
 }
 
-/// Offre des pistes voulues, s'il en faut une. Ne tient que la session
-/// pendant l'attente : la chaîne, qui garde des sources non partageables
-/// entre fils, peut vivre dans une tâche Tokio.
+/// Offers the wanted tracks, if one is needed. Holds only the session
+/// while waiting: the chain, which keeps sources not shareable
+/// between threads, can live in a Tokio task.
 async fn offer(
     session: &ScreenSession,
     tracks: ScreenTracks,
@@ -274,7 +274,7 @@ impl std::fmt::Debug for ScreenShare {
     }
 }
 
-/// Offre SDP de la session `screen`, en message.
+/// SDP offer of the `screen` session, as a message.
 fn offer_message(sdp: Option<String>) -> Result<Option<ClientMessage>, MediaError> {
     sdp.map(|sdp| {
         let sdp = SessionDescription::new(sdp).map_err(VoiceError::sdp)?;

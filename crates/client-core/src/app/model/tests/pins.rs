@@ -1,5 +1,5 @@
-//! Épinglés (F217, F218) : colonne de droite, liste et ses pages, clic
-//! qui saute, actions selon le rôle et refus du serveur.
+//! Pinned messages (F217, F218): right column, list and its pages, click
+//! that jumps, actions by role and server refusal.
 
 use disvoice_protocol::{
     ChannelFormatting, ChatMessage, ClientMessage, ErrorCode, HistoryState, MessageBody, PinState,
@@ -20,8 +20,8 @@ pub(super) const SERVER: ServerId = ServerId(1);
 pub(super) const MORE: HistoryState = HistoryState::More;
 pub(super) const DONE: HistoryState = HistoryState::Complete;
 
-/// Page d'historique des messages `from..=to` de bob, du plus récent au
-/// plus ancien.
+/// History page of messages `from..=to` from bob, from most recent to
+/// oldest.
 pub(super) fn page(channel_id: u64, (from, to): (u64, u64), older: HistoryState) -> ServerMessage {
     ServerMessage::History {
         channel_id: channel(channel_id),
@@ -35,7 +35,7 @@ pub(super) fn page(channel_id: u64, (from, to): (u64, u64), older: HistoryState)
     }
 }
 
-/// Message `id` de bob, épinglé.
+/// Message `id` from bob, pinned.
 pub(super) fn pinned(id: u64, channel_id: u64) -> ChatMessage {
     ChatMessage {
         pin: PinState::Pinned,
@@ -43,7 +43,7 @@ pub(super) fn pinned(id: u64, channel_id: u64) -> ChatMessage {
     }
 }
 
-/// Page `pins` des épinglés `ids`, dans l'ordre donné.
+/// `pins` page of the pinned messages `ids`, in the given order.
 pub(super) fn pins(channel_id: u64, ids: &[u64], state: HistoryState) -> ServerMessage {
     ServerMessage::Pins {
         channel_id: channel(channel_id),
@@ -52,7 +52,7 @@ pub(super) fn pins(channel_id: u64, ids: &[u64], state: HistoryState) -> ServerM
     }
 }
 
-/// « annonces » ouvert sur ses derniers messages, 151 à 200.
+/// "annonces" open on its latest messages, 151 to 200.
 pub(super) fn opened(role: Role) -> Harness {
     let mut harness = Harness::new();
     harness.connect(1, "Un", role);
@@ -64,7 +64,7 @@ pub(super) fn toggle(harness: &mut Harness) -> Vec<Command> {
     harness.intent(Intent::Pins(PinIntent::Toggle))
 }
 
-/// Page d'épinglés demandée parmi les effets : canal et curseur.
+/// Pinned page requested among the effects: channel and cursor.
 pub(super) fn pins_request(commands: &[Command]) -> Option<(u64, Option<u64>)> {
     commands.iter().find_map(|command| match command {
         Command::Request {
@@ -76,7 +76,11 @@ pub(super) fn pins_request(commands: &[Command]) -> Option<(u64, Option<u64>)> {
 }
 
 pub(super) fn chat(harness: &Harness) -> ChatView {
-    harness.server_view().chat().cloned().expect("chat affiché")
+    harness
+        .server_view()
+        .chat()
+        .cloned()
+        .expect("displayed chat")
 }
 
 pub(super) fn shown(harness: &Harness, id: u64) -> MessageView {
@@ -85,31 +89,31 @@ pub(super) fn shown(harness: &Harness, id: u64) -> MessageView {
         .iter()
         .find(|shown| shown.id == message_id(id))
         .cloned()
-        .expect("message affiché")
+        .expect("displayed message")
 }
 
-/// Liste ouverte dans la colonne de droite.
+/// List open in the right column.
 pub(super) fn list(harness: &Harness) -> PinsView {
     match harness.server_view().side {
         SideView::Pins(pins) => pins,
-        SideView::Members | SideView::Search(_) => panic!("liste des épinglés attendue"),
+        SideView::Members | SideView::Search(_) => panic!("pinned list expected"),
     }
 }
 
 pub(super) fn items(harness: &Harness) -> Vec<PinItemView> {
     match list(harness).body {
         PinsBody::Items(items) => items,
-        other => panic!("épinglés attendus, reçu {other:?}"),
+        other => panic!("pinned expected, got {other:?}"),
     }
 }
 
-/// Messages de la liste ouverte, par le saut de chacun.
+/// Messages of the open list, by each one's jump.
 pub(super) fn listed(harness: &Harness) -> Vec<u64> {
     items(harness)
         .iter()
         .map(|item| match item.jump {
             Intent::JumpToMessage(_, id) => id.get(),
-            ref other => panic!("saut attendu, reçu {other:?}"),
+            ref other => panic!("jump expected, got {other:?}"),
         })
         .collect()
 }
@@ -125,8 +129,8 @@ pub(super) fn refuse(harness: &mut Harness, purpose: Purpose, code: ErrorCode) -
     commands
 }
 
-/// F183, F218 : le bouton de l'en-tête remplace les membres par la liste,
-/// demande ses épinglés les plus récents, puis la referme.
+/// F183, F218: the header button replaces the members with the list,
+/// requests its most recent pinned messages, then closes it.
 #[test]
 fn the_button_switches_the_column_to_pins_and_back() {
     let mut harness = opened(Role::Member);
@@ -144,9 +148,9 @@ fn the_button_switches_the_column_to_pins_and_back() {
     assert!(!chat(&harness).pins_open);
 }
 
-/// F218 : changer de canal ferme la liste et rend la colonne aux membres ;
-/// la page en retard de l'ancien canal n'est plus montrée nulle part, ni
-/// dans la liste d'un autre canal.
+/// F218: changing channel closes the list and gives the column back to the members;
+/// the late page of the old channel is no longer shown anywhere, nor
+/// in another channel's list.
 #[test]
 fn changing_channel_gives_the_column_back_to_the_members() {
     let mut harness = opened(Role::Member);
@@ -159,7 +163,7 @@ fn changing_channel_gives_the_column_back_to_the_members() {
     assert_eq!(list(&harness).body, PinsBody::Loading);
     harness.message(SERVER, pins(DISCUSSION, &[7], DONE));
     assert_eq!(listed(&harness), [7]);
-    // Fermée puis page en retard : la colonne reste aux membres.
+    // Closed then late page: the column stays with the members.
     toggle(&mut harness);
     toggle(&mut harness);
     toggle(&mut harness);
@@ -167,7 +171,7 @@ fn changing_channel_gives_the_column_back_to_the_members() {
     assert_eq!(harness.server_view().side, SideView::Members);
 }
 
-/// F218 : sans épinglé, « Aucun message épinglé. ».
+/// F218: without a pinned message, "No pinned message.".
 #[test]
 fn an_empty_list_says_so() {
     let mut harness = opened(Role::Member);
@@ -176,7 +180,7 @@ fn an_empty_list_says_so() {
     assert_eq!(list(&harness).body, PinsBody::Empty);
 }
 
-/// F218 : chaque épinglé donne son auteur et sa date.
+/// F218: each pinned message gives its author and its date.
 #[test]
 fn each_pin_gives_its_author_and_date() {
     let mut harness = opened(Role::Member);
@@ -189,8 +193,8 @@ fn each_pin_gives_its_author_and_date() {
     );
 }
 
-/// F218 : une page coupée laisse charger les plus anciens, une seule
-/// demande à la fois, avec le plus ancien reçu pour curseur.
+/// F218: a cut page lets one load the older ones, a single
+/// request at a time, with the oldest received as cursor.
 #[test]
 fn the_list_loads_older_pins_page_by_page() {
     let mut harness = opened(Role::Member);
@@ -207,8 +211,8 @@ fn the_list_loads_older_pins_page_by_page() {
     assert!(harness.intent(Intent::Pins(PinIntent::More)).is_empty());
 }
 
-/// F218, F214 : un clic saute au message, chargé ou non, sans fermer la
-/// liste ; un saut refusé laisse le fil et la liste où ils sont.
+/// F218, F214: a click jumps to the message, loaded or not, without closing the
+/// list; a refused jump leaves the thread and the list where they are.
 #[test]
 fn clicking_a_pin_jumps_to_its_message() {
     let mut harness = opened(Role::Member);
@@ -236,7 +240,7 @@ fn clicking_a_pin_jumps_to_its_message() {
     assert_eq!(listed(&harness), [160, 40]);
 }
 
-/// F217 : « Épingler » et « Désépingler » ne sont montrés qu'aux admins.
+/// F217: "Pin" and "Unpin" are only shown to admins.
 #[test]
 fn only_admins_see_the_pin_actions() {
     let mut member = opened(Role::Member);
@@ -281,9 +285,9 @@ fn only_admins_see_the_pin_actions() {
     );
 }
 
-/// F217 : épingler et désépingler partent au serveur, qui juge du droit
-/// et de la limite ; le 51ᵉ est refusé avec le texte de F217, sans que le
-/// client l'ait retenu lui-même.
+/// F217: pinning and unpinning go to the server, which judges the right
+/// and the limit; the 51st is refused with the text of F217, without the
+/// client having retained it itself.
 #[test]
 fn the_server_refuses_the_fifty_first_pin() {
     let mut harness = opened(Role::Admin);
@@ -328,9 +332,9 @@ fn the_server_refuses_the_fifty_first_pin() {
     assert!(notice.starts_with("Désépinglage impossible : "), "{notice}");
 }
 
-/// F218, F193, F200 : l'extrait d'un épinglé masque ses spoilers comme
-/// le fil (un `x` par caractère, emoji compris) ; dans un
-/// canal sans mise en forme, il est en texte brut.
+/// F218, F193, F200: the excerpt of a pinned message hides its spoilers like
+/// the thread (an `x` per character, emoji included); in a
+/// channel without formatting, it is raw text.
 #[test]
 fn excerpts_hide_spoilers() {
     let mut harness = opened(Role::Member);
@@ -355,7 +359,7 @@ fn excerpts_hide_spoilers() {
         .filter(|part| part.look == ExcerptLook::Spoiler)
         .map(|part| part.text.as_str())
         .collect();
-    assert_eq!(hidden, ["xx xxx x"], "ni le texte ni l'emoji");
+    assert_eq!(hidden, ["xx xxx x"], "neither the text nor the emoji");
     let mut channels = harness.states.servers[&SERVER].channels().to_vec();
     channels[0].formatting = ChannelFormatting::Disabled;
     let categories = harness.states.servers[&SERVER].categories().to_vec();

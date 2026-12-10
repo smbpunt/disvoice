@@ -158,8 +158,8 @@ fn voice_channel(value: u64, kbps: u32) -> ChannelInfo {
     }
 }
 
-/// Canaux 1 (texte), 2 (vocal 64) et 3 (vocal 96) ; l'utilisateur 5 est
-/// dans le canal 3.
+/// Channels 1 (text), 2 (voice 64) and 3 (voice 96); user 5 is
+/// in channel 3.
 fn voice_welcome() -> Welcome {
     let mut welcome = welcome();
     welcome.server.channels = vec![channel(1), voice_channel(2, 64), voice_channel(3, 96)];
@@ -210,7 +210,7 @@ fn active_bitrate_follows_channel_and_layout() {
         channels: vec![channel(1), voice_channel(2, 64), voice_channel(3, 48)],
     });
     assert_eq!(state.active_bitrate().map(Bitrate::kbps), Some(48));
-    // Canal supprimé : on n'y est plus.
+    // Channel deleted: we are no longer in it.
     state.apply(&ServerMessage::LayoutChanged {
         categories: Vec::new(),
         channels: vec![channel(1)],
@@ -235,8 +235,8 @@ fn speaking_state_is_tracked() {
     assert!(!state.is_speaking(id(5)));
 }
 
-/// `view_refreshed` remplace tout l'état : canaux, non-lus, présences et
-/// rôle (lu dans la liste des utilisateurs).
+/// `view_refreshed` replaces the whole state: channels, unread messages, presences and
+/// role (read from the user list).
 #[test]
 fn view_refreshed_replaces_the_whole_state() {
     let mut state = ServerState::from_welcome(&welcome());
@@ -274,8 +274,8 @@ fn view_refreshed_replaces_the_whole_state() {
     assert!(state.messages(id(1)).is_empty());
 }
 
-/// V1.2 : coupures, partages annoncés, plafond de débit et mentions non
-/// lues suivent les messages du serveur.
+/// V1.2: cuts, announced shares, bitrate ceiling and unread
+/// mentions follow the server messages.
 #[test]
 fn mutes_shares_and_mentions_follow_the_server() {
     use disvoice_protocol::{
@@ -315,8 +315,8 @@ fn mutes_shares_and_mentions_follow_the_server() {
     assert_eq!(state.unread_mentions(channel), 0);
 }
 
-/// F140 : l'état micro/casque vient de l'instantané, de `voice_joined` et
-/// de `self_voice_changed` ; il est oublié à la sortie du vocal.
+/// F140: the microphone/headset state comes from the snapshot, from `voice_joined` and
+/// from `self_voice_changed`; it is forgotten on leaving voice.
 #[test]
 fn self_voice_follows_presence() {
     use disvoice_protocol::{SelfVoice, VoiceJoinReason, VoiceLeaveReason};
@@ -340,7 +340,7 @@ fn self_voice_follows_presence() {
     };
     state.apply(&changed(1, SelfVoice::Open));
     assert_eq!(state.self_voice(id(1)), Some(SelfVoice::Open));
-    // Hors du vocal, un changement est ignoré.
+    // Outside voice, a change is ignored.
     state.apply(&changed(9, SelfVoice::Muted));
     assert_eq!(state.self_voice(id(9)), None);
     state.apply(&ServerMessage::VoiceLeft {
@@ -351,8 +351,8 @@ fn self_voice_follows_presence() {
     assert_eq!(state.self_voice(id(1)), None);
 }
 
-/// F152 : mentions `@pseudo` et `@tous` comptées à part, depuis
-/// l'instantané puis en direct ; les pastilles gardent leur total.
+/// F152: `@nickname` and `@all` mentions counted apart, from
+/// the snapshot then live; the badges keep their total.
 #[test]
 fn personal_and_everyone_mentions_are_counted_apart() {
     use disvoice_protocol::{MentionSet, MentionedUsers};
@@ -382,7 +382,7 @@ fn personal_and_everyone_mentions_are_counted_apart() {
     assert_eq!(state.unread_personal_mentions(channel), 2);
     assert_eq!(state.unread_everyone_mentions(channel), 3);
     assert_eq!(state.total_unread_mentions(), 5);
-    // Modifié par un admin en `@tous`, le message change de compteur.
+    // Edited by an admin into `@all`, the message changes counter.
     personal.mentions = MentionSet::Everyone;
     state.apply(&ServerMessage::MessageEdited { message: personal });
     assert_eq!(state.unread_personal_mentions(channel), 1);

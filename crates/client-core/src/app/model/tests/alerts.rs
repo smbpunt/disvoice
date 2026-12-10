@@ -1,6 +1,6 @@
-//! Bandeau rouge des actions d'un admin qui me visent (F134, F135) : un
-//! test par ligne du tableau du § 2 de `docs/v1.3/spec.md`, texte exact et son
-//! de l'événement, quel que soit le serveur affiché.
+//! Red banner of admin actions that target me (F134, F135): one
+//! test per row of the table of § 2 of `docs/v1.3/spec.md`, exact text and sound
+//! of the event, whichever server is displayed.
 
 use disvoice_protocol::{
     BanExpiry, Bitrate, ChannelAudience, ChannelInfo, ChannelKind, ChannelName, Position, Role,
@@ -17,7 +17,7 @@ use crate::servers::{ConnectionStatus, ServerEventKind, ServerId, StopReason};
 
 pub(super) const A: ServerId = ServerId(1);
 const B: ServerId = ServerId(2);
-/// Canal vocal ajouté par [`with_voice_channel`].
+/// Voice channel added by [`with_voice_channel`].
 pub(super) const JEUX: u64 = 9;
 
 pub(super) fn cues(commands: &[Command]) -> Vec<CueKind> {
@@ -61,8 +61,8 @@ pub(super) fn share_of(who: u64, channel_id: u64) -> ShareInfo {
     }
 }
 
-/// Canal vocal « jeux » (réservé aux admins si demandé), ajouté à la
-/// disposition du serveur.
+/// Voice channel "jeux" (reserved to admins if requested), added to the
+/// server layout.
 pub(super) fn with_voice_channel(harness: &mut Harness, audience: ChannelAudience) {
     let state = harness.states.servers.get(&A).expect("serveur");
     let categories = state.categories().to_vec();
@@ -93,8 +93,8 @@ fn jeux(audience: ChannelAudience) -> ChannelInfo {
     }
 }
 
-/// Connecté à « Un » (affiché) et à « Deux », dans le salon de « Un » ;
-/// le son de mon arrivée est passé.
+/// Connected to "Un" (displayed) and to "Deux", in the room of "Un";
+/// the sound of my arrival is passed.
 pub(super) fn in_salon(role: Role) -> Harness {
     let mut harness = Harness::new();
     harness.connect(1, "Un", role);
@@ -105,8 +105,8 @@ pub(super) fn in_salon(role: Role) -> Harness {
     harness
 }
 
-/// Micro coupé, puis rétabli, par un admin : texte existant, son, même
-/// hors du vocal et sur un serveur qui n'est pas affiché.
+/// Microphone cut, then restored, by an admin: existing text, sound, even
+/// outside voice and on a server that is not displayed.
 #[test]
 fn row_mic_muted_and_restored_by_an_admin() {
     let mut harness = in_salon(Role::Member);
@@ -120,7 +120,7 @@ fn row_mic_muted_and_restored_by_an_admin() {
         notice(&harness).as_deref(),
         Some("Un admin de « Un » a coupé votre micro : seul un admin peut le rétablir")
     );
-    // Sur « Deux », où je ne suis pas en vocal et qui n'est pas affiché.
+    // On "Deux", where I am not in voice and which is not displayed.
     let commands = harness.message(B, muted(ServerMute::Unmuted));
     assert_eq!(cues(&commands), [CueKind::AdminUnmuted]);
     assert_eq!(
@@ -129,8 +129,8 @@ fn row_mic_muted_and_restored_by_an_admin() {
     );
 }
 
-/// Déplacé : « Déplacé (arrivée) », puis ni arrivée ni départ pour mes
-/// propres présences qui suivent.
+/// Moved: "Moved (arrival)", then neither arrival nor departure for my
+/// own presences that follow.
 #[test]
 fn row_moved_by_an_admin() {
     let mut harness = in_salon(Role::Member);
@@ -152,9 +152,9 @@ fn row_moved_by_an_admin() {
     assert!(cues(&left).is_empty() && cues(&joined).is_empty());
 }
 
-/// Déplacé dans un canal réservé que je ne vois pas encore (membre
-/// invité) : le son tout de suite, le bandeau avec le nom quand la vue
-/// rafraîchie le montre.
+/// Moved to a reserved channel I do not yet see (invited
+/// member): the sound right away, the banner with the name when the refreshed
+/// view shows it.
 #[test]
 fn moved_into_a_reserved_channel_names_it_once_seen() {
     let mut harness = in_salon(Role::Member);
@@ -173,7 +173,7 @@ fn moved_into_a_reserved_channel_names_it_once_seen() {
     );
 }
 
-/// Sorti du vocal.
+/// Removed from voice.
 #[test]
 fn row_removed_from_voice() {
     let mut harness = in_salon(Role::Member);
@@ -186,7 +186,7 @@ fn row_removed_from_voice() {
     );
 }
 
-/// Partage arrêté par un admin.
+/// Share stopped by an admin.
 #[test]
 fn row_share_stopped_by_an_admin() {
     let mut harness = in_salon(Role::Member);
@@ -211,8 +211,8 @@ fn row_share_stopped_by_an_admin() {
     );
 }
 
-/// Expulsé et banni : la page « hors ligne » ne change pas, le bandeau
-/// s'y ajoute, avec le son.
+/// Kicked and banned: the "offline" page does not change, the banner
+/// is added to it, with the sound.
 fn stopped(harness: &mut Harness, reason: StopReason) -> Vec<CueKind> {
     harness.states.voice = None;
     let status = ServerEventKind::Status(ConnectionStatus::Stopped(reason));
@@ -222,7 +222,7 @@ fn stopped(harness: &mut Harness, reason: StopReason) -> Vec<CueKind> {
 fn offline_status(harness: &Harness) -> String {
     match harness.view().main {
         MainView::Offline(offline) => offline.status,
-        other => panic!("page hors ligne attendue, reçu {other:?}"),
+        other => panic!("offline page expected, got {other:?}"),
     }
 }
 
@@ -291,8 +291,8 @@ pub(super) fn role(who: u64, role: Role) -> ServerMessage {
     }
 }
 
-/// Nommé admin ; devenir admin par son propre jeton n'affiche rien et ne
-/// sonne pas.
+/// Named admin; becoming admin through one's own token displays nothing and does not
+/// ring.
 #[test]
 fn row_promoted_but_not_by_my_own_token() {
     let mut harness = in_salon(Role::Member);
@@ -310,7 +310,7 @@ fn row_promoted_but_not_by_my_own_token() {
     let commands = harness.message(A, role(ME, Role::Admin));
     assert!(cues(&commands).is_empty());
     assert_eq!(notice(&harness), None);
-    // Le jeton servi, une promotion suivante est de nouveau annoncée.
+    // The token served, a following promotion is announced again.
     harness.message(A, role(ME, Role::Member));
     harness.message(A, role(ME, Role::Admin));
     assert_eq!(
@@ -319,8 +319,8 @@ fn row_promoted_but_not_by_my_own_token() {
     );
 }
 
-/// Rôle admin retiré ; s'il me fait quitter un canal réservé, je ne vois
-/// que « retiré le rôle admin », sans autre son.
+/// Admin role removed; if it makes me leave a reserved channel, I see
+/// only "removed the admin role", with no other sound.
 #[test]
 fn row_demoted_even_when_leaving_a_reserved_channel() {
     let mut harness = in_salon(Role::Admin);
@@ -337,8 +337,8 @@ fn row_demoted_even_when_leaving_a_reserved_channel() {
     assert_eq!(notice(&harness).as_deref(), demoted);
 }
 
-/// Canal devenu réservé : il a déjà disparu de l'état quand j'en sors ;
-/// son nom est gardé pour le bandeau.
+/// Channel made reserved: it has already disappeared from the state when I leave it;
+/// its name is kept for the banner.
 #[test]
 fn row_channel_became_reserved() {
     let mut harness = in_salon(Role::Member);
@@ -368,8 +368,8 @@ fn row_channel_became_reserved() {
     );
 }
 
-/// Un seul message à la fois : le dernier remplace le précédent, quel que
-/// soit le serveur ; « Fermer » le retire.
+/// One message at a time: the last replaces the previous one, whichever
+/// server; "Close" removes it.
 #[test]
 fn one_banner_at_a_time_whatever_the_shown_server() {
     let mut harness = in_salon(Role::Member);

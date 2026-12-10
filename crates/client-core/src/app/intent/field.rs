@@ -1,4 +1,4 @@
-//! Champs de saisie de l'application : limite, plusieurs lignes, masque.
+//! Input fields of the application: limit, multi-line, mask.
 
 use disvoice_protocol::{
     ADMIN_TOKEN_BYTES, MAX_MESSAGE_CHARS, MAX_NAME_CHARS, MAX_PASSWORD_CHARS, MAX_SEARCH_CHARS,
@@ -7,47 +7,47 @@ use disvoice_protocol::{
 use super::super::TextField;
 use super::super::library::MAX_FOLDER_NAME_CHARS;
 
-/// Champ de saisie de l'application.
+/// Input field of the application.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Field {
-    /// Ajout d'un serveur : hôte.
+    /// Add a server: host.
     Host,
-    /// Ajout d'un serveur : port.
+    /// Add a server: port.
     Port,
-    /// Ajout d'un serveur : pseudo.
+    /// Add a server: nickname.
     Nickname,
-    /// Ajout d'un serveur : mot de passe du serveur, facultatif.
+    /// Add a server: server password, optional.
     Password,
-    /// Mot de passe redemandé pour un serveur déjà ajouté.
+    /// Password asked again for an already added server.
     PromptPassword,
-    /// Message en cours d'écriture ou de modification.
+    /// Message being written or edited.
     Composer,
-    /// Chemin du fichier d'identité à exporter ou importer (F03).
+    /// Path of the identity file to export or import (F03).
     IdentityPath,
-    /// Jeton admin du premier démarrage (F42).
+    /// First-start admin token (F42).
     AdminToken,
-    /// Administration : nom d'une nouvelle catégorie.
+    /// Administration: name of a new category.
     NewCategory,
-    /// Administration : nom d'un nouveau canal.
+    /// Administration: name of a new channel.
     NewChannel,
-    /// Administration : nouveau nom d'une catégorie ou d'un canal.
+    /// Administration: new name of a category or a channel.
     Rename,
-    /// Administration : nom du serveur.
+    /// Administration: server name.
     ServerName,
-    /// Administration : nouveau mot de passe du serveur.
+    /// Administration: new server password.
     ServerPassword,
-    /// Administration : durée de bannissement saisie (ex. « 2h », « 3j »).
+    /// Administration: ban duration typed (e.g. "2h", "3j").
     BanDuration,
-    /// « Vos serveurs » : nom du dossier en cours de renommage (F176).
+    /// "Your servers": name of the folder being renamed (F176).
     FolderName,
-    /// Recherche du sélecteur d'emojis (F203).
+    /// Emoji picker search (F203).
     EmojiSearch,
-    /// Barre de recherche de l'en-tête du chat (F220).
+    /// Chat header search bar (F220).
     Search,
 }
 
 impl Field {
-    /// Tous les champs.
+    /// All the fields.
     pub const ALL: [Field; 17] = [
         Field::Host,
         Field::Port,
@@ -68,7 +68,7 @@ impl Field {
         Field::Search,
     ];
 
-    /// Nombre maximal de caractères saisissables.
+    /// Maximum number of characters that can be typed.
     pub fn max_chars(self) -> Option<usize> {
         match self {
             Field::Port => Some(5),
@@ -88,7 +88,7 @@ impl Field {
         }
     }
 
-    /// Le champ accepte-t-il plusieurs lignes (zone d'écriture, F197) ?
+    /// Does the field accept several lines (writing area, F197)?
     pub fn multiline(self) -> bool {
         match self {
             Field::Composer => true,
@@ -126,7 +126,7 @@ impl Field {
         }
     }
 
-    /// Le texte est-il masqué à l'écran (mot de passe) ?
+    /// Is the text masked on screen (password)?
     pub fn masked(self) -> bool {
         match self {
             Field::Password | Field::PromptPassword | Field::ServerPassword => true,
@@ -148,6 +148,6 @@ impl Field {
     }
 }
 
-/// Caractères au plus de la recherche du sélecteur d'emojis : un nom court
-/// de GitHub n'en a jamais autant.
+/// Characters at most of the emoji picker search: a GitHub short name
+/// never has that many.
 const MAX_EMOJI_SEARCH_CHARS: usize = 40;

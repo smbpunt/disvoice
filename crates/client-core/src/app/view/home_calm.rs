@@ -1,5 +1,5 @@
-//! Accueil calme (F171) : salons vocaux occupés en grandes cartes, les
-//! autres serveurs en pastilles.
+//! Calm home (F171): busy voice rooms as large cards, the
+//! other servers as pills.
 
 use std::collections::HashSet;
 
@@ -16,7 +16,7 @@ use crate::i18n::{WelcomeLabel, WelcomeText};
 use crate::servers::ServerId;
 use crate::state::ServerState;
 
-/// Accueil calme, sous le titre `title`, avec `unread` non-lus en tout.
+/// Calm home, under the title `title`, with `unread` unreads in all.
 pub(super) fn view(
     model: &AppModel,
     states: &dyn ServerStates,
@@ -57,7 +57,7 @@ pub(super) fn view(
     }
 }
 
-/// Carte « En direct » d'un salon vocal occupé.
+/// "Live" card of a busy voice room.
 fn live_room(
     model: &AppModel,
     states: &dyn ServerStates,
@@ -83,8 +83,8 @@ fn live_room(
     }
 }
 
-/// Pastille d'un serveur : initiales, nom et, s'il est connecté, ses
-/// non-lus.
+/// Pill of a server: initials, name and, if connected, its
+/// unreads.
 fn chip(slot: &Slot, online: Option<(&ServerState, Activity)>) -> ServerChipView {
     let name = server_items::name(slot, online.map(|(state, _)| state));
     ServerChipView {

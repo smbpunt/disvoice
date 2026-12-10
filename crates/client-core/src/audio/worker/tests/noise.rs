@@ -1,5 +1,5 @@
-//! Réducteur « Avancée » figé : le thread de traitement, qui alimente aussi
-//! le haut-parleur et lit les commandes, ne l'attend pas au-delà du délai.
+//! Frozen "Advanced" reducer: the processing thread, which also feeds
+//! the speaker and reads the commands, does not wait for it beyond the delay.
 
 use std::time::Instant;
 
@@ -7,12 +7,12 @@ use super::*;
 use crate::audio::denoise::fakes::{Scale, stalling};
 use crate::audio::denoise::{NoiseStage, REPLY_TIMEOUT};
 
-/// Attente maximale d'une condition qui dépend d'un autre thread.
+/// Maximum wait for a condition that depends on another thread.
 const DEADLINE: Duration = Duration::from_secs(20);
 
-/// Étage « Avancée » (« Standard » laisse passer le signal) dont le
-/// réducteur, construit, se fige dès son premier bloc. La file rendue le
-/// libère ; tant qu'elle vit, il reste figé.
+/// "Advanced" stage ("Standard" lets the signal through) whose
+/// reducer, built, freezes from its first block. The returned queue
+/// releases it; as long as it lives, it stays frozen.
 fn frozen_stage() -> (NoiseStage, std_mpsc::Sender<()>) {
     let (fake, release) = stalling(0);
     let mut stage = NoiseStage::with(
@@ -23,14 +23,14 @@ fn frozen_stage() -> (NoiseStage, std_mpsc::Sender<()>) {
     );
     let deadline = Instant::now() + DEADLINE;
     while !stage.advanced_ready() {
-        assert!(Instant::now() < deadline, "réducteur jamais construit");
+        assert!(Instant::now() < deadline, "reducer never built");
         std::thread::sleep(Duration::from_millis(1));
     }
     (stage, release)
 }
 
-/// La voix continue de partir, et l'interface apprend que « Avancée » est
-/// indisponible.
+/// The voice keeps going out, and the interface learns that "Advanced" is
+/// unavailable.
 #[test]
 fn a_frozen_advanced_denoiser_does_not_hold_the_voice() {
     let mut rig = rig(plain_settings(), 48_000, 1);
@@ -42,7 +42,7 @@ fn a_frozen_advanced_denoiser_does_not_hold_the_voice() {
     assert!(frames >= 15, "{frames} trames en 500 ms");
 }
 
-/// L'arrêt du moteur aboutit même si le réducteur reste figé.
+/// The engine's stop succeeds even if the reducer stays frozen.
 #[test]
 fn stop_ends_the_worker_despite_a_frozen_denoiser() {
     let mut rig = rig(plain_settings(), 48_000, 1);
@@ -64,11 +64,11 @@ fn stop_ends_the_worker_despite_a_frozen_denoiser() {
     });
     let deadline = Instant::now() + DEADLINE;
     while *noise.borrow() != NoiseStatus::AdvancedUnavailable {
-        assert!(Instant::now() < deadline, "réducteur jamais abandonné");
+        assert!(Instant::now() < deadline, "reducer never given up");
         std::thread::sleep(Duration::from_millis(1));
     }
     commands.send(Command::Stop).expect("thread de traitement");
     done.recv_timeout(DEADLINE)
-        .expect("thread de traitement jamais arrêté");
-    assert!(outgoing.try_recv().is_ok(), "aucune trame envoyée");
+        .expect("processing thread never stopped");
+    assert!(outgoing.try_recv().is_ok(), "no frame sent");
 }

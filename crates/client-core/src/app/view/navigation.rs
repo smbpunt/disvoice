@@ -10,7 +10,7 @@ use super::panels::slider;
 use super::{MainView, SearchBarView, SliderView, search};
 use crate::i18n::VoiceLabel;
 
-/// Onglet de la barre du haut (F164).
+/// Top bar tab (F164).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NavTab {
     /// « Accueil ».
@@ -19,18 +19,18 @@ pub enum NavTab {
     Servers,
 }
 
-/// Barre d'appel (F166, F182). Micro, casque, partage et état de la
-/// liaison sont ceux de [`super::AppView`] (`controls`, `share`, `voice`).
+/// Call bar (F166, F182). Microphone, headset, share and link state
+/// are those of [`super::AppView`] (`controls`, `share`, `voice`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CallBarView {
-    /// Volume des voix, de 0 à 100 % (F182).
+    /// Voices volume, from 0 to 100% (F182).
     pub volume: SliderView,
-    /// Hors de la vue d'appel : « salon / serveur » ; un clic transmet
-    /// `Intent::OpenCall`, qui ramène à la vue d'appel (F166).
+    /// Outside the call view: "room / server"; a click sends
+    /// `Intent::OpenCall`, which brings back the call view (F166).
     pub place: Option<String>,
-    /// Hors de la vue d'appel, un partage est regardé sans être montré
-    /// ailleurs : « Vous regardez le partage de {pseudo} » (F185). Il
-    /// continue, sans image.
+    /// Outside the call view, a share is watched without being shown
+    /// elsewhere: "You are watching {nickname}'s share" (F185). It
+    /// continues, without image.
     pub watching: Option<String>,
 }
 
@@ -68,9 +68,9 @@ pub(super) fn title_bar(model: &AppModel, main: &MainView) -> TitleBarView {
     }
 }
 
-/// Barre d'appel : tant qu'on est en vocal, sauf sur la page de réglages
-/// (F166). Hors de la vue d'appel (F181), chat du salon vocal compris
-/// (F184), elle nomme le salon et le serveur, et le partage regardé
+/// Call bar: as long as one is in voice, except on the settings page
+/// (F166). Outside the call view (F181), voice room chat included
+/// (F184), it names the room and the server, and the watched share
 /// (F185).
 pub(super) fn call_bar(model: &AppModel, states: &dyn ServerStates) -> Option<CallBarView> {
     match model.panel {

@@ -1,14 +1,14 @@
-//! « On parle de vous » (F170) : une entrée par salon qui a des mentions
-//! non lues, triées, trois montrées puis « Voir les {n} autres mentions ».
+//! "Talking about you" (F170): one entry per room that has unread
+//! mentions, sorted, three shown then "See the {n} other mentions".
 
 use super::Activity;
 
-/// Entrées montrées avant « Voir les {n} autres mentions ».
+/// Entries shown before "See the {n} other mentions".
 pub(crate) const SHOWN_MENTIONS: usize = 3;
 
-/// Salons qui ont des mentions non lues, personnelles ou `@tous`, donnés
-/// dans l'ordre de `servers.json` puis de la liste des salons : triés par
-/// mentions personnelles, puis `@tous` ; l'ordre reçu à égalité.
+/// Rooms that have unread mentions, personal or `@all`, given
+/// in the order of `servers.json` then of the room list: sorted by
+/// personal mentions, then `@all`; the received order on a tie.
 pub(crate) fn mention_entries<T>(channels: Vec<(T, Activity)>) -> Vec<(T, Activity)> {
     let mut entries: Vec<(T, Activity)> = channels
         .into_iter()
@@ -20,8 +20,8 @@ pub(crate) fn mention_entries<T>(channels: Vec<(T, Activity)>) -> Vec<(T, Activi
     entries
 }
 
-/// Entrées montrées et nombre d'entrées cachées : toutes une fois
-/// dépliées.
+/// Entries shown and number of hidden entries: all once
+/// unfolded.
 pub(crate) fn shown<T>(mut entries: Vec<T>, expanded: bool) -> (Vec<T>, usize) {
     if expanded || entries.len() <= SHOWN_MENTIONS {
         return (entries, 0);
@@ -43,8 +43,8 @@ mod tests {
         }
     }
 
-    /// F170 : mentions personnelles, puis `@tous`, puis l'ordre reçu ; les
-    /// non-lus sans mention n'ont pas d'entrée et ne départagent pas.
+    /// F170: personal mentions, then `@all`, then the received order; unreads
+    /// without a mention have no entry and do not break ties.
     #[test]
     fn entries_are_sorted_by_personal_then_everyone() {
         let channels = vec![
@@ -64,7 +64,7 @@ mod tests {
         );
     }
 
-    /// F170 : trois entrées, puis le nombre des autres ; dépliées, toutes.
+    /// F170: three entries, then the number of the others; unfolded, all.
     #[test]
     fn three_entries_then_the_rest_on_demand() {
         assert_eq!(shown(vec![1, 2, 3], false), (vec![1, 2, 3], 0));

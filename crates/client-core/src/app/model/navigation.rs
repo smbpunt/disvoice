@@ -1,7 +1,7 @@
-//! Navigation (F164 à F166) : l'écran affiché (accueil, « Vos serveurs »
-//! ou un serveur), les onglets de la barre du haut, « ← Accueil » et le
-//! retour à la vue d'appel depuis la barre d'appel ; dans un serveur, le
-//! chat d'un salon ou la vue d'appel (F181, F184).
+//! Navigation (F164 to F166): the displayed screen (home, "Your servers"
+//! or a server), the top bar tabs, "← Home" and the
+//! return to the call view from the call bar; within a server, the
+//! chat of a room or the call view (F181, F184).
 
 use disvoice_protocol::ChannelId;
 
@@ -10,34 +10,34 @@ use super::super::states::ServerStates;
 use super::{AppModel, Slot};
 use crate::servers::{ServerId, VoiceStatus};
 
-/// Écran affiché. Le client s'ouvre sur l'accueil (F164).
+/// Displayed screen. The client opens on the home (F164).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum Screen {
-    /// Onglet « Accueil », ou l'invitation à ajouter un serveur s'il n'y
-    /// en a aucun.
+    /// "Home" tab, or the invitation to add a server if there
+    /// are none.
     #[default]
     Home,
     /// Onglet « Vos serveurs ».
     Servers,
-    /// Un serveur, seul à l'écran, sans la barre du haut (F165).
+    /// A server, alone on screen, without the top bar (F165).
     Server(ServerId),
 }
 
-/// Ce que montre le centre d'un serveur quand son canal affiché est le
-/// vocal où l'on est (F181, F184). Sur tout autre canal, c'est son chat.
+/// What the centre of a server shows when its displayed channel is the
+/// voice one is in (F181, F184). On any other channel, it is its chat.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum Pane {
-    /// Le chat du canal : un salon textuel cliqué, ou le chat d'un salon
-    /// vocal ouvert par son lien ou par le bouton de la vue d'appel.
+    /// The channel chat: a clicked text room, or the chat of a voice
+    /// room opened through its link or the call view button.
     #[default]
     Chat,
-    /// La vue d'appel : le salon vocal cliqué, rejoint, ou retrouvé par la
-    /// barre d'appel.
+    /// The call view: the voice room clicked, joined, or found again through the
+    /// call bar.
     Call,
 }
 
 impl Slot {
-    /// Affiche `channel` sur ce serveur, en chat ou en vue d'appel.
+    /// Displays `channel` on this server, as chat or call view.
     pub(crate) fn show(&mut self, channel: ChannelId, pane: Pane) {
         self.channel = Some(channel);
         self.pane = pane;
@@ -45,10 +45,10 @@ impl Slot {
 }
 
 impl AppModel {
-    /// Le centre montre-t-il la vue d'appel (F181) ? Oui quand le serveur
-    /// affiché l'est sur le salon vocal où l'on est (ou que l'on rejoint),
-    /// sauf si son chat a été ouvert (F184). Le chat caché n'est alors pas
-    /// marqué comme lu.
+    /// Does the centre show the call view (F181)? Yes when the displayed
+    /// server is on the voice room one is in (or joining),
+    /// unless its chat was opened (F184). The hidden chat is then not
+    /// marked as read.
     pub(crate) fn call_shown(&self, states: &dyn ServerStates) -> bool {
         let Some(slot) = self.selected().and_then(|id| self.slot(id)) else {
             return false;
@@ -60,10 +60,10 @@ impl AppModel {
         slot.pane == Pane::Call && (states.active_voice() == Some((slot.id, channel)) || joining)
     }
 
-    /// Après chaque changement, la vue d'appel suit le vocal : déplacé par
-    /// un admin (F110), elle montre le nouveau salon sans rien marquer lu ;
-    /// hors du vocal du serveur (départ, refus, exclusion, vocal ailleurs),
-    /// le serveur revient au chat, rafraîchi et marqué lu s'il est affiché.
+    /// After each change, the call view follows the voice: moved by
+    /// an admin (F110), it shows the new room without marking anything read;
+    /// outside the server's voice (departure, refusal, exclusion, voice elsewhere),
+    /// the server goes back to the chat, refreshed and marked read if displayed.
     pub(super) fn follow_voice(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let active = states.active_voice();
         let selected = self.selected();
@@ -90,7 +90,7 @@ impl AppModel {
         }
     }
 
-    /// Serveur affiché, s'il y en a un.
+    /// Displayed server, if there is one.
     pub(crate) fn selected(&self) -> Option<ServerId> {
         match self.screen {
             Screen::Server(id) => Some(id),
@@ -98,7 +98,7 @@ impl AppModel {
         }
     }
 
-    /// Onglet « Accueil » ou « ← Accueil » (F164, F165).
+    /// "Home" or "← Home" tab (F164, F165).
     pub(super) fn open_home(&mut self) -> Vec<Command> {
         self.screen = Screen::Home;
         self.home.expanded = false;
@@ -116,8 +116,8 @@ impl AppModel {
         Vec::new()
     }
 
-    /// Clic sur le salon de la barre d'appel (F166) : le serveur du vocal
-    /// s'affiche, sur la vue d'appel de son salon vocal.
+    /// Click on the call bar's room (F166): the voice's server
+    /// is displayed, on the call view of its voice room.
     pub(super) fn open_call(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let Some((server, channel)) = states.active_voice() else {
             return Vec::new();
@@ -129,8 +129,8 @@ impl AppModel {
         self.select_server(server, states)
     }
 
-    /// Après une action ou un événement : si le canal affiché a changé, son
-    /// brouillon est gardé et celui du nouveau canal repris.
+    /// After an action or an event: if the displayed channel changed, its
+    /// draft is kept and that of the new channel taken back.
     pub(super) fn shown_changed(&mut self, before: Option<(ServerId, ChannelId)>) {
         let after = self.current();
         if before == after {

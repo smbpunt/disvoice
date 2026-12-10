@@ -1,6 +1,6 @@
-//! Retour à l'appel depuis le chat d'un salon vocal (R7) : seul le chat du
-//! salon vocal où l'on est porte le bouton, qui ramène à la vue d'appel
-//! sans rien marquer lu pendant l'appel (F184).
+//! Return to the call from a voice room's chat (R7): only the chat of the
+//! voice room one is in carries the button, which brings back the call view
+//! without marking anything read during the call (F184).
 
 use disvoice_protocol::{ChannelAudience, ChannelId, Role, ServerMessage};
 
@@ -12,7 +12,7 @@ use crate::app::intent::Intent;
 use crate::app::view::{CenterView, ChatCall};
 use crate::servers::ServerId;
 
-/// Canal du chat affiché et sa place par rapport à l'appel ; `None` sans
+/// Channel of the displayed chat and its place relative to the call; `None` without a
 /// chat.
 fn shown_chat(harness: &Harness) -> Option<(ChannelId, ChatCall)> {
     harness
@@ -21,8 +21,8 @@ fn shown_chat(harness: &Harness) -> Option<(ChannelId, ChatCall)> {
         .map(|chat| (chat.id, chat.call))
 }
 
-/// R7 : le chat du salon vocal où l'on est, ouvert depuis la vue
-/// d'appel, est « dans l'appel » ; celui d'un salon texte ne l'est pas.
+/// R7: the chat of the voice room one is in, opened from the call
+/// view, is "in the call"; that of a text room is not.
 #[test]
 fn the_joined_voice_chat_is_in_the_call() {
     let mut harness = in_call();
@@ -38,9 +38,9 @@ fn the_joined_voice_chat_is_in_the_call() {
     );
 }
 
-/// R7 : appel en cours de connexion (ni `VoiceJoined` ni liaison
-/// établie), le chat du salon est déjà « dans l'appel » et le bouton
-/// ramène à la vue d'appel.
+/// R7: call being connected (neither `VoiceJoined` nor voice link
+/// established), the room's chat is already "in the call" and the button
+/// brings back the call view.
 #[test]
 fn a_connecting_call_already_shows_the_button() {
     let mut harness = Harness::new();
@@ -53,7 +53,7 @@ fn a_connecting_call_already_shows_the_button() {
     assert!(matches!(harness.server_view().center, CenterView::Call(_)));
 }
 
-/// R7 : sans appel, le chat d'un salon vocal n'a pas de bouton.
+/// R7: without a call, the chat of a voice room has no button.
 #[test]
 fn a_voice_chat_without_a_call_is_outside() {
     let mut harness = Harness::new();
@@ -66,8 +66,8 @@ fn a_voice_chat_without_a_call_is_outside() {
     );
 }
 
-/// R7 : en appel sur un autre serveur, le chat du salon vocal de même
-/// numéro n'est pas dans l'appel.
+/// R7: in a call on another server, the chat of the voice room of the same
+/// number is not in the call.
 #[test]
 fn a_voice_chat_of_another_server_is_outside() {
     let mut harness = in_call();
@@ -82,10 +82,10 @@ fn a_voice_chat_of_another_server_is_outside() {
     );
 }
 
-/// R7 : dans l'appel du salon, le chat d'un autre salon vocal du même
-/// serveur n'a pas de bouton ; déplacé par un admin (F110) pendant qu'on
-/// lit le chat de l'ancien salon, le bouton disparaît, et le chat du
-/// nouveau salon l'a.
+/// R7: in the room's call, the chat of another voice room of the same
+/// server has no button; moved by an admin (F110) while one is
+/// reading the chat of the old room, the button disappears, and the chat of the
+/// new room has it.
 #[test]
 fn another_voice_chat_of_the_server_is_outside() {
     let mut harness = in_call();
@@ -113,9 +113,9 @@ fn another_voice_chat_of_the_server_is_outside() {
     );
 }
 
-/// R7, F184 : le bouton ramène à la vue d'appel ; les messages qui
-/// arrivent ensuite dans le salon ne sont pas marqués lus tant que la vue
-/// d'appel cache son chat.
+/// R7, F184: the button brings back the call view; messages that
+/// arrive afterwards in the room are not marked read as long as the call
+/// view hides its chat.
 #[test]
 fn back_to_call_returns_to_the_call_without_reading() {
     let mut harness = in_call();

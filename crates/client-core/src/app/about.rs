@@ -1,31 +1,31 @@
-//! Ce que montre « À propos » (F147) et que reprend le résumé de l'export
-//! des journaux (F148) : version, commit et date de construction, licence,
-//! dépôt, système, sa version et l'architecture. Le client les donne au
-//! lancement ([`super::AppConfig`]) : le commit et la date viennent de son
-//! `build.rs`, la version du système de `disvoice-platform`.
+//! What "About" shows (F147) and what the summary of the log export
+//! reuses (F148): version, commit and build date, license,
+//! repository, system, its version and the architecture. The client gives them at
+//! launch ([`super::AppConfig`]): the commit and the date come from its
+//! `build.rs`, the system version from `disvoice-platform`.
 
-/// Nom affiché en tête de « À propos ».
+/// Name displayed at the top of "About".
 pub(crate) const NAME: &str = "Disvoice";
 
-/// Licence du client (F147).
+/// License of the client (F147).
 pub(crate) const LICENSE: &str = "AGPL-3.0-or-later";
 
-/// Dépôt du code source, ouvert dans le navigateur (F147).
+/// Source code repository, opened in the browser (F147).
 pub(crate) const REPOSITORY: &str = "https://github.com/smbpunt/disvoice";
 
-/// Construction du client (F147).
+/// Build of the client (F147).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BuildInfo {
     /// Version (« 0.3.0-beta.1 »).
     pub version: String,
-    /// Commit court, 7 caractères, ou « inconnu » hors d'un dépôt git.
+    /// Short commit, 7 characters, or "unknown" outside a git repository.
     pub commit: String,
-    /// Date et heure UTC de la construction.
+    /// UTC date and time of the build.
     pub built_at: String,
 }
 
 impl Default for BuildInfo {
-    /// Version de cette bibliothèque, commit et date inconnus (tests).
+    /// Version of this library, commit and date unknown (tests).
     fn default() -> Self {
         Self {
             version: env!("CARGO_PKG_VERSION").to_owned(),
@@ -35,19 +35,19 @@ impl Default for BuildInfo {
     }
 }
 
-/// Système sur lequel tourne le client (F147).
+/// System the client runs on (F147).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SystemInfo {
-    /// Nom du système (« macOS », « Windows »).
+    /// Name of the system ("macOS", "Windows").
     pub name: String,
-    /// Sa version, si le système la donne.
+    /// Its version, if the system gives it.
     pub version: Option<String>,
-    /// Architecture du processeur (« aarch64 », « x86_64 »).
+    /// Processor architecture ("aarch64", "x86_64").
     pub arch: String,
 }
 
 impl SystemInfo {
-    /// Ce système, avec sa version lue par l'appelant.
+    /// This system, with its version read by the caller.
     pub fn current(version: Option<String>) -> Self {
         Self {
             name: system_name(std::env::consts::OS),
@@ -56,7 +56,7 @@ impl SystemInfo {
         }
     }
 
-    /// Une ligne : système, version, architecture.
+    /// One line: system, version, architecture.
     pub(crate) fn label(&self) -> String {
         match &self.version {
             Some(version) => format!("{} {version} · {}", self.name, self.arch),
@@ -66,22 +66,22 @@ impl SystemInfo {
 }
 
 impl Default for SystemInfo {
-    /// Ce système, sans sa version (tests).
+    /// This system, without its version (tests).
     fn default() -> Self {
         Self::current(None)
     }
 }
 
-/// Construction et système, donnés au lancement.
+/// Build and system, given at launch.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AboutInfo {
-    /// Construction du client.
+    /// Build of the client.
     pub build: BuildInfo,
-    /// Système.
+    /// System.
     pub system: SystemInfo,
 }
 
-/// Nom lisible d'un système d'après `std::env::consts::OS`.
+/// Readable name of a system from `std::env::consts::OS`.
 fn system_name(os: &str) -> String {
     match os {
         "macos" => "macOS".to_owned(),
@@ -95,8 +95,8 @@ fn system_name(os: &str) -> String {
 mod tests {
     use super::*;
 
-    /// F147 : le système s'affiche par son nom usuel, avec sa version
-    /// quand elle est connue, puis l'architecture.
+    /// F147: the system is displayed by its usual name, with its version
+    /// when known, then the architecture.
     #[test]
     fn the_system_line_names_the_system_its_version_and_architecture() {
         assert_eq!(system_name("macos"), "macOS");

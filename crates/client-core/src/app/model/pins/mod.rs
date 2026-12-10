@@ -1,7 +1,7 @@
-//! Messages épinglés (F217 à F219), côté modèle : liste ouverte dans la
-//! colonne de droite et ses pages, actions « Épingler » et « Désépingler »,
-//! refus, et lignes d'épinglage du fil. Ce qui est lisible est décidé par
-//! le serveur : la liste ne montre que ce qu'il rend ou annonce.
+//! Pinned messages (F217 to F219), model side: list open in the
+//! right column and its pages, "Pin" and "Unpin" actions,
+//! refusals, and pin lines of the thread. What is readable is decided by
+//! the server: the list only shows what it returns or announces.
 
 mod events;
 mod notices;
@@ -22,45 +22,45 @@ use crate::servers::{RequestError, ServerId};
 use crate::state::{PinCursor, PinList, PinRequests};
 use notices::PinNotices;
 
-/// Liste des épinglés d'un chat, ouverte dans la colonne de droite (F218).
+/// Pinned list of a chat, open in the right column (F218).
 #[derive(Debug, Clone)]
 pub(crate) struct PinsPanel {
     server: ServerId,
     channel: ChannelId,
     pub(crate) list: PinList,
-    /// Réglage d'historique du canal à la dernière demande : s'il change,
-    /// ce que le lecteur peut lire change, la liste est redemandée (F55).
+    /// Channel history setting at the last request: if it changes,
+    /// what the reader can read changes, the list is requested again (F55).
     history: Option<HistoryMode>,
-    /// Un changement est arrivé pendant qu'une page était en route : la
-    /// première page sera redemandée à son arrivée ou à son refus.
+    /// A change arrived while a page was on its way: the
+    /// first page will be requested again on its arrival or refusal.
     reload_due: bool,
     pub(crate) excerpts: Excerpts,
 }
 
 impl PinsPanel {
-    /// Serveur et canal de la liste.
+    /// Server and channel of the list.
     pub(crate) fn place(&self) -> (ServerId, ChannelId) {
         (self.server, self.channel)
     }
 }
 
-/// Ce que le modèle retient des épinglés hors de la liste ouverte.
+/// What the model keeps of the pinned messages outside the open list.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct PinMemory {
-    /// Pages demandées et pas encore reçues, par connexion.
+    /// Pages requested and not yet received, per connection.
     requests: HashMap<ServerId, PinRequests>,
-    /// Lignes d'épinglage du fil affiché (F219).
+    /// Pin lines of the displayed thread (F219).
     pub(crate) notices: PinNotices,
 }
 
 impl PinMemory {
-    /// Le fil affiché a changé, ou sa fenêtre est remplacée (saut, retour
-    /// aux derniers messages, rechargement) : plus aucune ligne.
+    /// The displayed thread changed, or its window is replaced (jump, return
+    /// to the latest messages, reload): no line any more.
     pub(in super::super) fn thread_changed(&mut self) {
         self.notices.clear();
     }
 
-    /// Une page est-elle attendue pour ce canal de ce serveur ?
+    /// Is a page awaited for this channel of this server?
     pub(crate) fn waiting(&self, (server, channel): (ServerId, ChannelId)) -> bool {
         self.requests
             .get(&server)
@@ -69,7 +69,7 @@ impl PinMemory {
 }
 
 impl AppModel {
-    /// Action sur les épinglés du canal affiché (F217, F218).
+    /// Action on the pinned messages of the displayed channel (F217, F218).
     pub(super) fn pins_intent(
         &mut self,
         action: PinIntent,
@@ -83,9 +83,9 @@ impl AppModel {
         }
     }
 
-    /// Bouton de l'en-tête : la liste du chat affiché s'ouvre à la place
-    /// des membres et ses épinglés les plus récents sont demandés ; ouverte,
-    /// elle se ferme (F218). Rouverte après un échec, elle est redemandée.
+    /// Header button: the displayed chat's list opens in place
+    /// of the members and its most recent pinned messages are requested; open,
+    /// it closes (F218). Reopened after a failure, it is requested again.
     fn toggle_pins(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         if self.side.shown.pins().is_some() {
             self.side.shown = Side::Members;
@@ -107,8 +107,8 @@ impl AppModel {
         self.request_pins(None).into_iter().collect()
     }
 
-    /// Épinglés plus anciens que ceux de la liste, s'il en reste et
-    /// qu'aucune page n'est attendue.
+    /// Pinned messages older than those of the list, if some remain and
+    /// no page is awaited.
     fn more_pins(&mut self) -> Vec<Command> {
         let Some(panel) = self.side.shown.pins() else {
             return Vec::new();
@@ -121,9 +121,9 @@ impl AppModel {
         }
     }
 
-    /// Demande une page de la liste ouverte, serveur connecté. Une
-    /// première page partie maintenant tient compte de tout changement
-    /// déjà annoncé : plus de redemande due.
+    /// Requests a page of the open list, server connected. A
+    /// first page sent now takes into account any change
+    /// already announced: no new request due.
     pub(super) fn request_pins(&mut self, cursor: PinCursor) -> Option<Command> {
         let (server, channel) = self.side.shown.pins()?.place();
         if !self.slot(server).is_some_and(Slot::is_online) {
@@ -144,9 +144,9 @@ impl AppModel {
         })
     }
 
-    /// « Épingler » ou « Désépingler » un message du canal affiché
-    /// (F217). Le bouton n'est montré qu'aux admins, mais c'est le serveur
-    /// qui juge : rien n'est refusé ici, pas même un 51ᵉ épinglé.
+    /// "Pin" or "Unpin" a message of the displayed channel
+    /// (F217). The button is only shown to admins, but it is the server
+    /// that judges: nothing is refused here, not even a 51st pinned message.
     fn set_pin(&mut self, message_id: MessageId, pin: PinState) -> Vec<Command> {
         let Some((server, _)) = self.current() else {
             return Vec::new();
@@ -165,10 +165,10 @@ impl AppModel {
         }]
     }
 
-    /// Refus d'une requête des épinglés : la limite de F217 avec son
-    /// texte, les autres avec leur raison. Une page refusée n'est plus
-    /// attendue ; la liste, si elle attendait sa première page, dit
-    /// qu'elle est indisponible.
+    /// Refusal of a pinned-messages request: the limit of F217 with its
+    /// text, the others with their reason. A refused page is no longer
+    /// awaited; the list, if it was awaiting its first page, says
+    /// it is unavailable.
     pub(super) fn pins_refused(
         &mut self,
         server: ServerId,
@@ -205,8 +205,8 @@ impl AppModel {
         commands
     }
 
-    /// Tire les extraits des épinglés de la liste ouverte, avant chaque
-    /// écran publié (F193, F200).
+    /// Draws the excerpts of the open list's pinned messages, before each
+    /// published screen (F193, F200).
     pub(super) fn sync_pin_excerpts(&mut self, states: &dyn ServerStates) {
         let Some(panel) = self.side.shown.pins_mut() else {
             return;

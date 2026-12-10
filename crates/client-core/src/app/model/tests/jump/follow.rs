@@ -1,5 +1,5 @@
-//! Le fil suit le chat réellement affiché (F214, F35) : vue d'appel,
-//! rapports de l'interface périmés, canal jamais ouvert, vue rafraîchie.
+//! The thread follows the chat actually displayed (F214, F35): call view,
+//! stale interface reports, channel never opened, refreshed view.
 
 use disvoice_protocol::{HistoryAnchor, Role, ServerMessage};
 
@@ -14,7 +14,7 @@ use crate::app::intent::Intent;
 use crate::app::thread::{Reading, ScrollReport, ScrollTo};
 use crate::app::view::{CenterView, HistoryView};
 
-/// Ancres des pages demandées, par canal.
+/// Anchors of the requested pages, per channel.
 fn fetched(commands: &[Command]) -> Vec<(u64, HistoryAnchor)> {
     commands
         .iter()
@@ -33,9 +33,9 @@ fn created(id: u64, channel_id: u64) -> ServerMessage {
     }
 }
 
-/// F214 : le chat d'un salon vocal, détaché puis caché par la vue
-/// d'appel, se rouvre sur ses derniers messages, sans mise en évidence,
-/// comme la liste de l'interface qui repart du bas.
+/// F214: the chat of a voice room, detached then hidden by the call
+/// view, reopens on its latest messages, without highlight,
+/// like the interface's list that restarts from the bottom.
 #[test]
 fn a_voice_chat_hidden_by_the_call_reopens_on_its_latest_messages() {
     let mut harness = in_call();
@@ -56,13 +56,13 @@ fn a_voice_chat_hidden_by_the_call_reopens_on_its_latest_messages() {
     assert!(focused(&view).is_empty() && !view.back_to_latest);
     assert_eq!(scroll(&view), Some(ScrollTo::Bottom));
     assert_eq!(view.newer, HistoryView::Complete);
-    // En bas, sur ses derniers messages : ce qui arrive est lu.
+    // At the bottom, on its latest messages: what arrives is read.
     let commands = harness.message(SERVER, created(201, SALON));
     assert_eq!(marked_read(&commands), Some(201));
 }
 
-/// F35 : un rapport parti de l'ancien canal, arrivé après le changement,
-/// ne s'applique pas au nouveau.
+/// F35: a report sent from the old channel, arrived after the change,
+/// does not apply to the new one.
 #[test]
 fn a_report_from_the_previous_channel_is_ignored() {
     let mut harness = opened();
@@ -79,9 +79,9 @@ fn a_report_from_the_previous_channel_is_ignored() {
     assert_eq!(marked_read(&commands), Some(6));
 }
 
-/// Un canal jamais ouvert, qui n'a reçu que des messages en direct, n'a
-/// pas d'historique : un saut vers l'un d'eux demande la page qui
-/// l'entoure, et l'ouvre sur elle.
+/// A channel never opened, which only received live messages, has no
+/// history: a jump to one of them requests the page that
+/// surrounds it, and opens on it.
 #[test]
 fn a_jump_to_a_live_message_of_an_unopened_channel_loads_its_history() {
     let mut harness = opened();
@@ -94,8 +94,8 @@ fn a_jump_to_a_live_message_of_an_unopened_channel_loads_its_history() {
     assert_eq!(focused(&view), [300]);
 }
 
-/// Saut refusé vers un canal jamais ouvert mais pas vide (messages reçus
-/// en direct) : il reçoit ses derniers messages.
+/// Refused jump to a never-opened but non-empty channel (messages received
+/// live): it receives its latest messages.
 #[test]
 fn a_refused_jump_to_an_unopened_channel_loads_its_latest_messages() {
     let mut harness = opened();
@@ -105,9 +105,9 @@ fn a_refused_jump_to_an_unopened_channel_loads_its_latest_messages() {
     assert_eq!(fetched(&commands), [(DISCUSSION, HistoryAnchor::Latest)]);
 }
 
-/// La vue rafraîchie (rôle ou accès changés) reconstruit l'état sans ses
-/// messages : le canal affiché redemande ses derniers messages, et un fil
-/// détaché repart en bas.
+/// The refreshed view (role or access changed) rebuilds the state without its
+/// messages: the displayed channel requests its latest messages again, and a
+/// detached thread starts again at the bottom.
 #[test]
 fn a_refreshed_view_reloads_the_shown_channel_at_the_bottom() {
     let mut harness = detached();

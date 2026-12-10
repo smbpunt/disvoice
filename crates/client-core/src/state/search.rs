@@ -1,17 +1,17 @@
-//! Résultats d'une recherche (F222, F224) et demandes en cours, en logique
-//! pure.
+//! Search results (F222, F224) and requests in progress, as pure
+//! logic.
 //!
-//! Les résultats ne contiennent que ce que le serveur a rendu : il ne rend
-//! jamais un message que le demandeur ne peut pas lire (F223). Le client
-//! n'y retire que ce que le serveur lui dit de retirer (message supprimé,
-//! modifié au point de ne plus correspondre).
+//! The results contain only what the server returned: it never returns
+//! a message the requester cannot read (F223). The client
+//! removes from it only what the server tells it to remove (deleted message,
+//! edited so that it no longer matches).
 //!
-//! Une page `search_results` ne dit pas à quelle demande elle répond. Le
-//! client n'a donc jamais plus d'une demande en route : une nouvelle
-//! recherche lancée pendant qu'une page est attendue attend son tour
-//! ([`SearchRequests`]), et la page en retard, rattachée à la demande
-//! qu'elle sert, n'est pas montrée. Une page, un refus ou une coupure
-//! termine la demande en route : rien ne reste « en recherche » sans fin.
+//! A `search_results` page does not say which request it answers. The
+//! client therefore never has more than one request in flight: a new
+//! search started while a page is awaited waits its turn
+//! ([`SearchRequests`]), and the late page, attached to the request
+//! it serves, is not shown. A page, a refusal or a cut
+//! ends the request in flight: nothing stays "searching" forever.
 
 use std::collections::BTreeMap;
 
@@ -20,22 +20,22 @@ use disvoice_text::Query;
 
 use crate::servers::ServerId;
 
-/// Résultats reçus d'une recherche, du plus récent au plus ancien.
+/// Results received from a search, from newest to oldest.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct SearchList {
-    /// Résultats, par identifiant.
+    /// Results, by identifier.
     messages: BTreeMap<MessageId, ChatMessage>,
-    /// Plus ancien résultat reçu, même retiré depuis : borne de la page
-    /// suivante (`before`).
+    /// Oldest result received, even if removed since: bound of the next
+    /// page (`before`).
     oldest: Option<MessageId>,
-    /// La première page est arrivée.
+    /// The first page has arrived.
     loaded: bool,
-    /// Reste-t-il des résultats plus anciens que `oldest` ?
+    /// Are there results older than `oldest`?
     older: HistoryState,
 }
 
 impl Default for SearchList {
-    /// Liste vide, en attente de sa première page.
+    /// Empty list, waiting for its first page.
     fn default() -> Self {
         Self {
             messages: BTreeMap::new(),
@@ -46,31 +46,31 @@ impl Default for SearchList {
     }
 }
 
-/// Page demandée : `None` pour les plus récents, sinon les résultats plus
-/// anciens que ce message.
+/// Page requested: `None` for the newest, otherwise the results older
+/// than this message.
 pub(crate) type SearchCursor = Option<MessageId>;
 
 impl SearchList {
-    /// Résultats, du plus récent au plus ancien (F222).
+    /// Results, from newest to oldest (F222).
     pub(crate) fn messages(&self) -> impl Iterator<Item = &ChatMessage> {
         self.messages.values().rev()
     }
 
-    /// La première page est-elle arrivée ?
+    /// Has the first page arrived?
     pub(crate) fn loaded(&self) -> bool {
         self.loaded
     }
 
-    /// Borne de la page suivante, s'il reste des résultats plus anciens :
-    /// le plus ancien résultat reçu (« Voir plus de résultats »).
+    /// Bound of the next page, if older results remain:
+    /// the oldest result received ("See more results").
     pub(crate) fn next_page(&self) -> Option<MessageId> {
         let oldest = self.oldest?;
         (self.loaded && self.older == HistoryState::More).then_some(oldest)
     }
 
-    /// Page reçue en réponse à la demande `cursor` : la première remplace
-    /// la liste ; une suivante n'y ajoute que les résultats plus anciens
-    /// que son curseur, sans doublon.
+    /// Page received in response to request `cursor`: the first replaces
+    /// the list; a later one adds only the results older
+    /// than its cursor, without duplicates.
     pub(crate) fn page(
         &mut self,
         cursor: SearchCursor,
@@ -96,15 +96,15 @@ impl SearchList {
         self.older = older;
     }
 
-    /// Message supprimé : il disparaît des résultats (F224).
+    /// Deleted message: it disappears from the results (F224).
     pub(crate) fn removed(&mut self, id: MessageId) {
         self.messages.remove(&id);
     }
 
-    /// Message modifié : un résultat affiché montre le nouveau texte s'il
-    /// correspond encore à la recherche, et disparaît sinon (F224). La
-    /// règle est celle de `crates/text` ([`Query::matches`]), la même que
-    /// celle du serveur.
+    /// Edited message: a displayed result shows the new text if it
+    /// still matches the search, and disappears otherwise (F224). The
+    /// rule is that of `crates/text` ([`Query::matches`]), the same as
+    /// the server's.
     pub(crate) fn edited(&mut self, message: &ChatMessage, query: &Query) {
         if !self.messages.contains_key(&message.id) {
             return;
@@ -117,26 +117,26 @@ impl SearchList {
     }
 }
 
-/// Une demande de page : la recherche qu'elle sert, son numéro et son
-/// curseur.
+/// A page request: the search it serves, its number and its
+/// cursor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct SearchRequest {
-    /// Connexion qui la porte.
+    /// Connection that carries it.
     pub(crate) server: ServerId,
-    /// Recherche servie : une nouvelle recherche rend caduques les pages
-    /// des précédentes.
+    /// Search served: a new search makes the pages
+    /// of the previous ones obsolete.
     pub(crate) search: u64,
-    /// Numéro de la demande, propre à chacune : un refus nomme sa demande.
+    /// Request number, specific to each: a refusal names its request.
     pub(crate) ticket: u64,
-    /// Page demandée.
+    /// Page requested.
     pub(crate) cursor: SearchCursor,
 }
 
-/// Demande en route et demande qui attend son tour.
+/// Request in flight and request waiting its turn.
 ///
-/// Une seule demande est en route : la page qui arrive est la sienne. Une
-/// demande faite entre-temps attend que la première ait sa page, son refus
-/// ou sa coupure ; une plus récente la remplace.
+/// A single request is in flight: the page that arrives is its own. A
+/// request made meanwhile waits until the first has its page, its refusal
+/// or its cut; a more recent one replaces it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct SearchRequests {
     sent: Option<SearchRequest>,
@@ -144,9 +144,9 @@ pub(crate) struct SearchRequests {
 }
 
 impl SearchRequests {
-    /// Une demande est prête : partie tout de suite si rien n'est en
-    /// route (rendue pour être envoyée), sinon gardée pour plus tard, à la
-    /// place de celle qui attendait.
+    /// A request is ready: sent right away if nothing is in
+    /// flight (returned to be sent), otherwise kept for later, in place
+    /// of the one that was waiting.
     pub(crate) fn submit(&mut self, request: SearchRequest) -> Option<SearchRequest> {
         if self.sent.is_some() {
             self.queued = Some(request);
@@ -156,34 +156,34 @@ impl SearchRequests {
         Some(request)
     }
 
-    /// Page reçue de `server` : la demande en route qu'elle termine, si
-    /// elle venait de cette connexion.
+    /// Page received from `server`: the request in flight that it ends, if
+    /// it came from that connection.
     pub(crate) fn answered(&mut self, server: ServerId) -> Option<SearchRequest> {
         self.sent.take_if(|request| request.server == server)
     }
 
-    /// Refus de la demande `ticket` : la demande en route qu'il termine,
-    /// s'il la nomme. Un refus d'une demande déjà oubliée (coupure) est
-    /// ignoré.
+    /// Refusal of request `ticket`: the request in flight that it ends,
+    /// if it names it. A refusal of an already forgotten request (cut) is
+    /// ignored.
     pub(crate) fn refused(&mut self, ticket: u64) -> Option<SearchRequest> {
         self.sent.take_if(|request| request.ticket == ticket)
     }
 
-    /// Connexion perdue : ses demandes, en route ou en attente, n'auront
-    /// pas de page. Rend celle qui était en route.
+    /// Connection lost: its requests, in flight or waiting, will have
+    /// no page. Returns the one that was in flight.
     pub(crate) fn lost(&mut self, server: ServerId) -> Option<SearchRequest> {
         self.queued.take_if(|request| request.server == server);
         self.sent.take_if(|request| request.server == server)
     }
 
-    /// La recherche est fermée : la demande qui attendait ne part plus.
-    /// Celle en route aura sa page, ignorée.
+    /// The search is closed: the waiting request no longer goes out.
+    /// The one in flight will have its page, ignored.
     pub(crate) fn drop_queued(&mut self) {
         self.queued = None;
     }
 
-    /// Plus rien en route : la demande qui attendait part (rendue pour être
-    /// envoyée).
+    /// Nothing in flight any more: the waiting request goes out (returned to be
+    /// sent).
     pub(crate) fn next(&mut self) -> Option<SearchRequest> {
         if self.sent.is_some() {
             return None;

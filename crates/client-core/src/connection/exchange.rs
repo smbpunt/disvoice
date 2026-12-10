@@ -1,5 +1,5 @@
-//! Requête et réponse : envoie un message, attend son `ack` ou son erreur,
-//! et garde de côté les événements reçus entre-temps pour `next_message`.
+//! Request and response: sends a message, waits for its `ack` or its error,
+//! and keeps aside the events received meanwhile for `next_message`.
 
 use std::collections::VecDeque;
 
@@ -7,7 +7,7 @@ use disvoice_protocol::{ClientMessage, RequestId, ServerMessage};
 
 use super::{Connection, ConnectionError};
 
-/// Réponse du serveur à une requête donnée, si `message` en est une.
+/// Server response to a given request, if `message` is one.
 fn answer_to(
     request_id: RequestId,
     message: &ServerMessage,
@@ -29,7 +29,7 @@ fn answer_to(
 }
 
 impl Connection {
-    /// Envoie une requête et attend son `ack` ; une erreur du serveur devient
+    /// Sends a request and waits for its `ack`; a server error becomes
     /// `ConnectionError::Rejected`.
     pub(crate) async fn request(&mut self, message: ClientMessage) -> Result<(), ConnectionError> {
         let request_id = self.send(message).await?;
@@ -42,9 +42,9 @@ impl Connection {
         }
     }
 
-    /// Retire le premier message reçu que `extract` accepte (déjà mis de
-    /// côté ou à venir) et rend ce qu'il en tire ; `extract` rend les autres
-    /// messages intacts (en boîte), qui restent disponibles pour
+    /// Removes the first received message that `extract` accepts (already set
+    /// aside or still to come) and returns what it extracts; `extract` returns the
+    /// other messages intact (boxed), which remain available to
     /// `next_message`.
     pub(crate) async fn take_message<T, F>(&mut self, extract: F) -> Result<T, ConnectionError>
     where

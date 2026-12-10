@@ -1,5 +1,5 @@
-//! Tests du moteur en marche (thread de traitement réel), sur périphériques
-//! de test : la chaîne complète émission → réception, et les réglages.
+//! Tests of the running engine (real processing thread), on test
+//! devices: the complete transmit → receive chain, and the settings.
 
 use std::sync::{Arc, mpsc as std_mpsc};
 use std::time::Duration;
@@ -17,8 +17,8 @@ fn identity(sample: f32) -> f32 {
     sample
 }
 
-/// Moteur sur des périphériques de test ; rend aussi le micro et le
-/// haut-parleur simulés.
+/// Engine on test devices; also returns the simulated microphone and
+/// speaker.
 async fn engine(
     settings: AudioSettings,
     rate: u32,
@@ -58,7 +58,7 @@ fn plain_settings() -> AudioSettings {
 
 #[tokio::test]
 async fn voice_goes_from_one_microphone_to_another_speaker() {
-    // Alice : micro stéréo à 44,1 kHz ; Bob : haut-parleur mono à 48 kHz.
+    // Alice: stereo microphone at 44.1 kHz; Bob: mono speaker at 48 kHz.
     let (alice, mut alice_link, mut alice_mic, _, _streams_a) =
         engine(plain_settings(), 44_100, 2).await;
     let (bob, bob_link, _, mut bob_speaker, _streams_b) =
@@ -84,15 +84,12 @@ async fn voice_goes_from_one_microphone_to_another_speaker() {
     }
     assert_eq!(*alice.speaking().borrow(), SpeakingState::Speaking);
     assert!((alice.level().borrow().dbfs() + 13.5).abs() < 1.5);
-    // La dernière seconde entendue par Bob : la voix d'Alice, à la bonne
-    // hauteur.
+    // The last second heard by Bob: Alice's voice, at the right
+    // pitch.
     let tail = &heard[heard.len() - 48_000..];
     assert!(rms(tail) > 0.1, "niveau entendu {}", rms(tail));
     let crossings = rising_zero_crossings(tail) as i64;
-    assert!(
-        (crossings - 440).abs() <= 30,
-        "{crossings} passages par zéro"
-    );
+    assert!((crossings - 440).abs() <= 30, "{crossings} zero crossings");
     alice.stop().await;
     bob.stop().await;
 }
@@ -166,7 +163,7 @@ async fn settings_apply_while_running_and_are_kept_for_persistence() {
     engine.stop().await;
 }
 
-/// F24 : les volumes d'un autre serveur remplacent tous les précédents.
+/// F24: the volumes of another server replace all the previous ones.
 #[tokio::test]
 async fn all_user_volumes_are_replaced_at_once() {
     let (mut engine, _link, _mic, _speaker, _streams) =
@@ -182,8 +179,8 @@ async fn all_user_volumes_are_replaced_at_once() {
     engine.stop().await;
 }
 
-/// F58 : à l'arrêt après un son, le haut-parleur reste ouvert jusqu'à ce
-/// que le son entier ait été lu, puis le moteur s'arrête de lui-même.
+/// F58: on stop after a sound, the speaker stays open until
+/// the whole sound has been read, then the engine stops by itself.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn finishing_lets_the_cue_play_in_full() {
     let (engine, _link, _mic, mut speaker, _streams) =
@@ -197,16 +194,12 @@ async fn finishing_lets_the_cue_play_in_full() {
         heard.extend_from_slice(&out);
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
-    // Le son commence par un zéro (montée sans clic).
+    // The sound starts with a zero (rise without click).
     let start = heard.iter().position(|sample| *sample != 0.0).unwrap() - 1;
     let expected = crate::audio::waveform(CueKind::Left);
     let factor = CueVolume::default().factor();
     let played = &heard[start..];
-    assert!(
-        played.len() >= expected.len(),
-        "{} échantillons",
-        played.len()
-    );
+    assert!(played.len() >= expected.len(), "{} samples", played.len());
     for (sample, wanted) in played.iter().zip(expected.iter()) {
         assert!((sample - wanted * factor).abs() < 1e-5);
     }

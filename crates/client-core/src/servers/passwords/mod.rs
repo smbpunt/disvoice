@@ -1,9 +1,9 @@
-//! Mots de passe gardés (F130 à F133), côté gestionnaire : joints à
-//! chaque connexion, suivis d'après les événements des connexions
-//! (accepté, refusé, serveur devenu public, changé par ce client) et
-//! enregistrés par une tâche d'écriture à part.
+//! Kept passwords (F130 to F133), manager side: attached to
+//! each connection, tracked from the connections' events
+//! (accepted, refused, server became public, changed by this client) and
+//! saved by a separate writer task.
 
-// Seule l'application graphique (feature `share`) garde les mots de passe.
+// Only the graphical application (`share` feature) keeps the passwords.
 #![cfg_attr(not(feature = "share"), allow(dead_code))]
 
 use disvoice_protocol::{ErrorCode, ServerMessage, ServerPassword};
@@ -18,8 +18,8 @@ use super::policy::{ConnectionStatus, StopReason};
 use crate::address::ServerAddress;
 use crate::passwords::{PasswordEvent, SavedPasswords, next_sent};
 
-/// Ce qu'un événement d'une connexion dit de son mot de passe ; `sent` est
-/// celui que la connexion envoie.
+/// What a connection event says about its password; `sent` is
+/// the one the connection sends.
 fn password_event<'a>(
     event: &'a LinkEvent,
     sent: Option<&'a ServerPassword>,
@@ -48,10 +48,10 @@ fn password_event<'a>(
     }
 }
 
-/// Mots de passe gardés et tâche qui écrit leur fichier : chaque
-/// changement lui envoie une image du fichier, la dernière gagne, et les
-/// écritures se font dans l'ordre, hors des tâches Tokio. Ainsi, aucune
-/// attente d'écriture n'interrompt la lecture des événements.
+/// Kept passwords and the task that writes their file: each
+/// change sends it an image of the file, the last one wins, and the
+/// writes happen in order, outside Tokio tasks. So no
+/// write wait interrupts the reading of events.
 pub(super) struct PasswordStore {
     saved: SavedPasswords,
     images: watch::Sender<SavedPasswords>,
@@ -72,25 +72,25 @@ impl PasswordStore {
         self.saved.get(address)
     }
 
-    /// Applique l'événement ; s'il change le fichier, la tâche d'écriture
-    /// en reçoit l'image.
+    /// Applies the event; if it changes the file, the writer task
+    /// receives its image.
     pub(super) fn apply(&mut self, address: &ServerAddress, event: PasswordEvent<'_>) {
         if self.saved.apply(address, event) {
             self.images.send_replace(self.saved.clone());
         }
     }
 
-    /// Attend que la dernière image soit écrite.
+    /// Waits for the last image to be written.
     pub(super) async fn close(self) {
         drop(self.images);
         if let Err(error) = self.writer.await {
-            tracing::warn!("écriture des mots de passe gardés : {error}");
+            tracing::warn!("writing kept passwords: {error}");
         }
     }
 }
 
-/// Écrit chaque nouvelle image, jusqu'à la fermeture du canal (la dernière
-/// image envoyée est écrite avant).
+/// Writes each new image, until the channel closes (the last
+/// image sent is written first).
 async fn write_images(mut images: watch::Receiver<SavedPasswords>) {
     while images.changed().await.is_ok() {
         let image = images.borrow_and_update().clone();
@@ -99,28 +99,28 @@ async fn write_images(mut images: watch::Receiver<SavedPasswords>) {
             Err(error) => Err(error.to_string()),
         };
         if let Err(error) = saved {
-            tracing::warn!("mots de passe gardés non enregistrés : {error}");
+            tracing::warn!("kept passwords not saved: {error}");
         }
     }
 }
 
 impl ServerManager {
-    /// Garde les mots de passe acceptés dans ce fichier et les joint aux
-    /// connexions (F130). Sans cet appel, aucun mot de passe n'est gardé.
-    /// À appeler dans un runtime Tokio.
+    /// Keeps the accepted passwords in this file and attaches them to
+    /// connections (F130). Without this call, no password is kept.
+    /// To call within a Tokio runtime.
     pub(crate) fn keep_passwords(&mut self, passwords: SavedPasswords) {
         self.passwords = Some(PasswordStore::new(passwords));
     }
 
-    /// Mot de passe gardé pour ce serveur.
+    /// Password kept for this server.
     pub(super) fn kept_password(&self, address: &ServerAddress) -> Option<ServerPassword> {
         self.passwords.as_ref()?.get(address).cloned()
     }
 
-    /// Suit le mot de passe d'un serveur d'après un événement de sa
-    /// connexion : celui du fichier, et celui gardé en mémoire pour
-    /// relancer la connexion. Sans attente : la lecture des événements
-    /// peut être abandonnée à tout moment.
+    /// Tracks a server's password from an event of its
+    /// connection: the one in the file, and the one kept in memory to
+    /// restart the connection. Without waiting: reading events
+    /// can be abandoned at any moment.
     pub(super) fn track_password(&mut self, server: ServerId, event: &LinkEvent) {
         let Some(entry) = self.servers.get_mut(&server) else {
             return;

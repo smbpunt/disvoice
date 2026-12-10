@@ -1,7 +1,7 @@
-//! Fenêtres bloquantes, une à la fois et dans l'ordre d'arrivée : alerte
-//! d'empreinte (certificat changé, comme SSH, ou lien d'invitation qui ne
-//! porte pas l'empreinte connue, F107), mot de passe redemandé (absent ou
-//! faux, F66) et confirmation du retrait d'un serveur (F70).
+//! Blocking windows, one at a time and in order of arrival: fingerprint
+//! alert (certificate changed, like SSH, or invitation link that does not
+//! carry the known fingerprint, F107), password asked again (missing or
+//! wrong, F66) and confirmation of a server removal (F70).
 
 use std::collections::VecDeque;
 
@@ -13,28 +13,28 @@ use crate::fingerprint::Fingerprint;
 use crate::i18n::Translated;
 use crate::servers::{ServerId, StopReason};
 
-/// Le certificat d'un serveur a changé depuis la première connexion.
+/// The certificate of a server changed since the first connection.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FingerprintAlert {
     pub(crate) server: ServerId,
     pub(crate) address: ServerAddress,
-    /// Empreinte épinglée à la première connexion.
+    /// Fingerprint pinned at the first connection.
     pub(crate) expected: Fingerprint,
-    /// Empreinte présentée maintenant.
+    /// Fingerprint presented now.
     pub(crate) presented: Fingerprint,
 }
 
-/// Pourquoi le serveur a refusé la connexion faute de bon mot de passe.
+/// Why the server refused the connection for lack of a good password.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PasswordRefusal {
-    /// Aucun mot de passe envoyé à un serveur protégé (F66).
+    /// No password sent to a protected server (F66).
     Missing,
     /// Mot de passe faux.
     Wrong,
 }
 
 impl PasswordRefusal {
-    /// Code d'erreur du serveur correspondant.
+    /// Corresponding server error code.
     pub(crate) fn code(self) -> ErrorCode {
         match self {
             Self::Missing => ErrorCode::PasswordRequired,
@@ -43,7 +43,7 @@ impl PasswordRefusal {
     }
 }
 
-/// Mot de passe redemandé pour un serveur de la liste.
+/// Password asked again for a server of the list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct PasswordPrompt {
     pub(crate) server: ServerId,
@@ -53,16 +53,16 @@ pub(crate) struct PasswordPrompt {
     pub(crate) error: Option<Translated>,
 }
 
-/// Fenêtre bloquante.
+/// Blocking window.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Modal {
     Fingerprint(FingerprintAlert),
-    /// Lien d'invitation d'un serveur de la liste, avec une autre empreinte
-    /// que celle connue (F107) : `expected` est l'empreinte connue, gardée,
-    /// `presented` celle du lien.
+    /// Invitation link of a server of the list, with another fingerprint
+    /// than the known one (F107): `expected` is the known fingerprint, kept,
+    /// `presented` that of the link.
     InviteMismatch(FingerprintAlert),
     Password(PasswordPrompt),
-    /// Retrait d'un serveur de la liste, à confirmer (F70).
+    /// Removal of a server of the list, to confirm (F70).
     ConfirmRemoval(ServerId),
 }
 
@@ -76,8 +76,8 @@ impl Modal {
     }
 }
 
-/// Fenêtre à ouvrir quand la connexion à un serveur de la liste s'arrête :
-/// alerte si le certificat a changé, mot de passe si le serveur le refuse.
+/// Window to open when the connection to a server of the list stops:
+/// alert if the certificate changed, password if the server refuses it.
 pub(crate) fn for_stop(
     server: ServerId,
     address: &ServerAddress,
@@ -131,36 +131,36 @@ fn password_prompt(
     })
 }
 
-/// File des fenêtres bloquantes.
+/// Queue of blocking windows.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Modals {
     queue: VecDeque<Modal>,
 }
 
 impl Modals {
-    /// Fenêtre affichée.
+    /// Window displayed.
     pub(crate) fn front(&self) -> Option<&Modal> {
         self.queue.front()
     }
 
-    /// Fenêtre affichée, modifiable.
+    /// Window displayed, modifiable.
     pub(crate) fn front_mut(&mut self) -> Option<&mut Modal> {
         self.queue.front_mut()
     }
 
-    /// Ajoute une fenêtre, en remplaçant celle déjà en attente pour ce
-    /// serveur.
+    /// Adds a window, replacing the one already waiting for this
+    /// server.
     pub(crate) fn push(&mut self, modal: Modal) {
         self.forget(modal.server());
         self.queue.push_back(modal);
     }
 
-    /// Ferme la fenêtre affichée.
+    /// Closes the displayed window.
     pub(crate) fn pop(&mut self) -> Option<Modal> {
         self.queue.pop_front()
     }
 
-    /// Oublie les fenêtres d'un serveur (retiré, reconnecté).
+    /// Forgets the windows of a server.
     pub(crate) fn forget(&mut self, server: ServerId) {
         self.queue.retain(|modal| modal.server() != server);
     }
@@ -201,7 +201,7 @@ mod tests {
                 ..
             }))
         ));
-        // F66 : serveur protégé, aucun mot de passe envoyé.
+        // F66: protected server, no password sent.
         let missing = StopReason::Refused(ErrorCode::PasswordRequired);
         let modal = for_stop(ServerId(1), &address(), &missing, &mut revisions);
         assert!(matches!(

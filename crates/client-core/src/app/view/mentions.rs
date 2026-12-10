@@ -1,7 +1,7 @@
-//! Mentions à l'écran : `@pseudo` mis en évidence dans un message (F112),
-//! message qui me mentionne surligné (F115), pseudos proposés sous la zone
-//! d'écriture (F113). Qui est mentionné vient du serveur (`mentions` du
-//! message) : on ne met en évidence que les pseudos qu'il a retenus.
+//! Mentions on screen: `@nickname` highlighted in a message (F112),
+//! message that mentions me highlighted (F115), nicknames proposed under the
+//! composer (F113). Who is mentioned comes from the server (`mentions` of the
+//! message): only the nicknames it retained are highlighted.
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -13,8 +13,8 @@ use super::super::intent::Intent;
 use super::SuggestionView;
 use crate::state::ServerState;
 
-/// Pseudos connus du client dans un canal : utilisateurs en ligne et
-/// auteurs des messages chargés. Empruntés à l'état : aucune copie.
+/// Nicknames known to the client in a channel: online users and
+/// authors of the loaded messages. Borrowed from the state: no copy.
 pub(super) fn known_nicknames(state: &ServerState, channel: ChannelId) -> HashMap<UserId, &str> {
     let mut known: HashMap<UserId, &str> = state
         .messages(channel)
@@ -30,11 +30,11 @@ pub(super) fn known_nicknames(state: &ServerState, channel: ChannelId) -> HashMa
     known
 }
 
-/// Pseudos des mentions retenues par le serveur, connus du client ; un
-/// mentionné dont le pseudo est inconnu reste du texte. Avec `@tous`, le
-/// serveur ne donne pas la liste des mentionnés : seul `@tous` est mis en
-/// évidence, un `@pseudo` voisin reste du texte faute de savoir si le
-/// serveur l'a retenu.
+/// Nicknames of the mentions retained by the server, known to the client; a
+/// mentioned user whose nickname is unknown stays text. With `@all`, the
+/// server does not give the list of the mentioned: only `@all` is
+/// highlighted, a neighbouring `@nickname` stays text for lack of knowing whether the
+/// server retained it.
 pub(super) fn mentioned_names<'a>(
     message: &ChatMessage,
     known: &HashMap<UserId, &'a str>,
@@ -49,11 +49,11 @@ pub(super) fn mentioned_names<'a>(
     }
 }
 
-/// Plages de `text` (en octets) à mettre en évidence : chaque `@nom` en
-/// début de texte ou après un blanc (`previous` : caractère qui précède
-/// `text` sur sa ligne), sans tenir compte de la casse, suivi de la fin du
-/// texte ou d'un caractère qui n'est ni lettre ni chiffre, le plus long
-/// nom l'emportant.
+/// Ranges of `text` (in bytes) to highlight: each `@name` at the
+/// start of the text or after a blank (`previous`: character that precedes
+/// `text` on its line), ignoring case, followed by the end of the
+/// text or a character that is neither letter nor digit, the longest
+/// name winning.
 pub(super) fn mention_ranges(
     text: &str,
     names: &[&str],
@@ -78,14 +78,14 @@ pub(super) fn mention_ranges(
     out
 }
 
-/// Longueur, en octets de `rest`, du plus long nom par lequel il commence.
+/// Length, in bytes of `rest`, of the longest name it starts with.
 fn longest(rest: &str, names: &[&str]) -> Option<usize> {
     names.iter().filter_map(|name| prefix_len(rest, name)).max()
 }
 
-/// `rest` commence-t-il par `name`, sans tenir compte de la casse, suivi
-/// de la fin ou d'un caractère qui n'est ni lettre ni chiffre ? Rend la
-/// longueur correspondante dans `rest`, en octets.
+/// Does `rest` start with `name`, ignoring case, followed
+/// by the end or a character that is neither letter nor digit? Returns the
+/// matching length in `rest`, in bytes.
 fn prefix_len(rest: &str, name: &str) -> Option<usize> {
     if name.is_empty() {
         return None;
@@ -106,7 +106,7 @@ fn prefix_len(rest: &str, name: &str) -> Option<usize> {
     bounded.then_some(end)
 }
 
-/// Pseudos proposés sous la zone d'écriture, le choisi marqué (F113).
+/// Nicknames proposed under the composer, the chosen one marked (F113).
 pub(super) fn suggestions(proposed: Option<Proposed<'_>>) -> Vec<SuggestionView> {
     let Some(proposed) = proposed else {
         return Vec::new();
@@ -134,7 +134,7 @@ mod tests {
             .collect()
     }
 
-    /// F112 : les mentions retenues sont mises en évidence, le reste non.
+    /// F112: the retained mentions are highlighted, the rest is not.
     #[test]
     fn mentions_are_cut_out_of_the_text() {
         let names = ["Jean Pierre", "jean", "bob"];
@@ -142,19 +142,19 @@ mod tests {
             shown("salut @jean pierre, et @Bob!", &names),
             ["@jean pierre", "@Bob"]
         );
-        // Ni au milieu d'un mot, ni suivi d'une lettre, ni pour un inconnu.
+        // Neither in the middle of a word, nor followed by a letter, nor for an unknown.
         assert!(shown("moi@bob @bobby @carol", &names).is_empty());
         assert!(shown("@tous", &names).is_empty());
         assert_eq!(shown("@tous", &[EVERYONE_MENTION]), ["@tous"]);
         assert!(shown("", &names).is_empty());
-        // Le caractère qui précède, venu d'un morceau voisin, compte.
+        // The preceding character, coming from a neighbouring piece, counts.
         assert!(mention_ranges("@bob", &names, Some('x')).is_empty());
         assert_eq!(shown("@bob", &names), ["@bob"]);
         let ranges = mention_ranges("@bob", &names, Some(' '));
         assert_eq!((ranges.len(), ranges.first()), (1, Some(&(0..4))));
     }
 
-    /// F113 : la liste montre chaque pseudo et le choisi.
+    /// F113: the list shows each nickname and the chosen one.
     #[test]
     fn suggestions_mark_the_selected_name() {
         let proposed = Proposed {

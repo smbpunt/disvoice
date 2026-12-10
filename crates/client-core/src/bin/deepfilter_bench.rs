@@ -1,18 +1,18 @@
-//! Banc de mesure de la réduction de bruit « Avancée » (T33) : le réducteur
-//! du client ([`DeepFilter`]), mesuré hors de tout rappel audio, sur des
-//! blocs de 480 échantillons (10 ms à 48 kHz).
+//! Measurement bench for the "Advanced" noise reduction (T33): the client's
+//! reducer ([`DeepFilter`]), measured outside any audio callback, on
+//! blocks of 480 samples (10 ms at 48 kHz).
 //!
-//! Mesures : chargement du modèle et libération, temps par bloc sur 60 s de
-//! voix synthétique bruitée, appel direct (critère : médiane < 2 ms, p99
-//! < 4 ms), puis 30 s par le thread du réducteur ([`HostedDeepFilter`],
-//! chemin du client : un bloc toutes les 10 ms, aller-retour mesuré),
-//! latence annoncée et retrouvée par corrélation (≤ 40 ms), silence
-//! numérique (aucun échantillon invalide), baisse d'un bruit blanc. Imprime
-//! un récapitulatif puis une ligne `T33_JSON {...}` ; `--out <fichier>`
-//! ajoute cette ligne au fichier.
+//! Measurements: model loading and release, time per block over 60 s of
+//! noisy synthetic voice, direct call (criterion: median < 2 ms, p99
+//! < 4 ms), then 30 s through the reducer thread ([`HostedDeepFilter`],
+//! the client's path: one block every 10 ms, round trip measured),
+//! announced latency and latency found by correlation (≤ 40 ms), digital
+//! silence (no invalid sample), reduction of a white noise. Prints
+//! a summary then a `T33_JSON {...}` line; `--out <file>`
+//! appends that line to the file.
 //!
-//! Binaire à part (et non exemple) : sa construction ne compile pas les
-//! dépendances de test de la bibliothèque.
+//! Separate binary (not an example): building it does not compile the
+//! library's test dependencies.
 //!
 //! ```text
 //! cargo run --release -p disvoice-client-core --features deepfilter --bin deepfilter_bench
@@ -44,10 +44,10 @@ Usage : deepfilter_bench [--silence-seconds <n>] [--out <fichier>]
 Durée : 1,5 à 2,5 minutes avec les réglages par défaut. Machine au repos,
 binaire compilé en --release.";
 
-/// Durée de la série par le thread du réducteur, jouée en temps réel.
+/// Duration of the run through the reducer thread, played in real time.
 const HOSTED_SECONDS: usize = 30;
 
-/// Options de la ligne de commande.
+/// Command-line options.
 struct Options {
     silence_seconds: usize,
     out: Option<PathBuf>,
@@ -73,7 +73,7 @@ fn parse_args() -> Result<Option<Options>> {
     Ok(Some(options))
 }
 
-/// Générateur pseudo-aléatoire déterministe (xorshift64*), dans [-1, 1).
+/// Deterministic pseudo-random generator (xorshift64*), in [-1, 1).
 struct Rng(u64);
 
 impl Rng {
@@ -93,8 +93,8 @@ fn white_noise(rms: f32, len: usize, seed: u64) -> Vec<f32> {
     (0..len).map(|_| rng.uniform() * scale).collect()
 }
 
-/// Voix synthétique : harmoniques d'une fondamentale qui glisse entre 100
-/// et 220 Hz, deux formants qui bougent, syllabes d'environ 4 Hz et pauses.
+/// Synthetic voice: harmonics of a fundamental sliding between 100
+/// and 220 Hz, two moving formants, syllables of about 4 Hz and pauses.
 fn synthetic_voice(len: usize) -> Vec<f32> {
     let mut phase = 0.0f32;
     (0..len)
@@ -123,19 +123,19 @@ fn formant(f: f32, center: f32, width: f32) -> f32 {
     1.0 / (1.0 + d * d)
 }
 
-/// Valeur efficace de sortie sous laquelle la sortie est tenue pour nulle
-/// (-180 dBFS) : en dessous, un rapport d'entrée sur sortie mesure ce
-/// plancher et non le réducteur.
+/// RMS output value under which the output is considered null
+/// (-180 dBFS): below it, an input-to-output ratio measures that
+/// floor and not the reducer.
 const SILENT_OUTPUT_RMS: f32 = 1e-9;
 
-/// Baisse d'un bruit, en dB ; `None` si la sortie est nulle, le rapport
-/// n'ayant alors pas de sens.
+/// Reduction of a noise, in dB; `None` if the output is null, the ratio
+/// then being meaningless.
 fn white_noise_reduction_db(input_rms: f32, output_rms: f32) -> Option<f64> {
     (output_rms >= SILENT_OUTPUT_RMS).then(|| 20.0 * f64::from(input_rms / output_rms).log10())
 }
 
-/// Bruit blanc seul pendant 20 s : valeur efficace de sortie (hors première
-/// seconde), baisse en dB et échantillons invalides.
+/// White noise alone for 20 s: RMS output value (excluding the first
+/// second), reduction in dB and invalid samples.
 fn white_noise_pass(filter: &mut DeepFilter) -> (f32, Option<f64>, usize) {
     let white = white_noise(0.05, 20 * RATE, 6);
     let reduced = run(filter, &white);
@@ -149,7 +149,7 @@ fn rms(samples: &[f32]) -> f32 {
     (energy / samples.len().max(1) as f64).sqrt() as f32
 }
 
-/// Sortie d'un passage, temps de chaque bloc (µs) et échantillons invalides.
+/// Output of a pass, time of each block (µs) and invalid samples.
 struct Pass {
     output: Vec<f32>,
     times_us: Vec<f64>,
@@ -173,10 +173,10 @@ fn run(filter: &mut DeepFilter, input: &[f32]) -> Pass {
     pass
 }
 
-/// Voix bruitée passée par le thread du réducteur, comme dans le client :
-/// un bloc toutes les 10 ms, aller-retour mesuré. Un bloc sans réponse
-/// dans le délai du client arrête la série (le client abandonnerait
-/// « Avancée ») et est noté.
+/// Noisy voice passed through the reducer thread, as in the client:
+/// one block every 10 ms, round trip measured. A block with no answer
+/// within the client's delay stops the run (the client would give up
+/// "Advanced") and is noted.
 fn run_hosted(input: &[f32]) -> Result<Value> {
     let start = Instant::now();
     let mut hosted = HostedDeepFilter::start()?;
@@ -203,7 +203,7 @@ fn run_hosted(input: &[f32]) -> Result<Value> {
     }))
 }
 
-/// Médiane, p95, p99 et maximum, en millisecondes.
+/// Median, p95, p99 and maximum, in milliseconds.
 fn stats(times_us: &[f64]) -> Value {
     let mut sorted = times_us.to_vec();
     sorted.sort_by(f64::total_cmp);
@@ -224,8 +224,8 @@ fn round3(x: f64) -> f64 {
     (x * 1000.0).round() / 1000.0
 }
 
-/// Décalage (en échantillons, de 0 à `max_lag`) qui maximise la corrélation
-/// normalisée entre l'entrée et la sortie.
+/// Shift (in samples, from 0 to `max_lag`) that maximises the normalised
+/// correlation between input and output.
 fn best_lag(input: &[f32], output: &[f32], max_lag: usize) -> (usize, f64) {
     let len = input.len().min(output.len()).saturating_sub(max_lag);
     let mut best = (0, f64::MIN);
@@ -262,14 +262,14 @@ fn cpu_name() -> String {
         .unwrap_or_else(|| "inconnu".to_owned())
 }
 
-/// Toutes les passes, assemblées en un rapport JSON.
+/// All the passes, assembled into a JSON report.
 fn measure(options: &Options) -> Result<Value> {
     let start = Instant::now();
     let mut filter = DeepFilter::new()?;
     let load_ms = ms_since(start);
     let latency = filter.latency_samples();
 
-    // 60 s de voix et de bruit blanc (rapport signal sur bruit de 10 dB).
+    // 60 s of voice and white noise (signal-to-noise ratio of 10 dB).
     let voice = synthetic_voice(60 * RATE);
     let noise = white_noise(rms(&voice) / 10f32.sqrt(), voice.len(), 2);
     let noisy: Vec<f32> = voice.iter().zip(&noise).map(|(v, n)| v + n).collect();

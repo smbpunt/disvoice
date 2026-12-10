@@ -1,6 +1,6 @@
-//! Partage d'écran de bout en bout quand ça se passe mal, contre un vrai
-//! serveur : session vidéo perdue puis rouverte, décodeur en panne, image
-//! trop lourde pour le plafond (F125), limite de partages du canal (F118).
+//! Screen share end to end when things go wrong, against a real
+//! server: video session lost then reopened, decoder down, image
+//! too heavy for the ceiling (F125), channel share limit (F118).
 
 use super::share::{client_on, frame_tagged, participant, share, sharing_client, watch};
 use super::voice::join_salon;
@@ -9,8 +9,8 @@ use crate::app::intent::{Intent, ShareIntent};
 use crate::app::view::PickerStageView;
 use crate::media::fake_backend::FakeShareSystem;
 
-/// Attend que l'image montrée disparaisse, puis revienne avec la mire
-/// `tag` : la session a été rouverte et le partage redemandé.
+/// Waits for the shown image to disappear, then come back with the pattern
+/// `tag`: the session was reopened and the share requested again.
 async fn image_comes_back(client: &Client, tag: u8) {
     let mut video = client.app.video();
     let cleared = tokio::time::timeout(WAIT, async {
@@ -18,13 +18,13 @@ async fn image_comes_back(client: &Client, tag: u8) {
             video.changed().await.expect("moteur actif");
         }
     });
-    cleared.await.expect("image retirée pendant la reprise");
+    cleared.await.expect("image removed during the recovery");
     frame_tagged(client, tag).await;
 }
 
-/// Session vidéo perdue sous Bob (comme un échec ICE) : une nouvelle
-/// session s'ouvre, le partage est redemandé (`watch_share`) et l'image
-/// revient, sans message.
+/// Video session lost under Bob (like an ICE failure): a new
+/// session opens, the share is requested again (`watch_share`) and the image
+/// comes back, without a message.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_lost_screen_session_is_reopened_and_the_image_comes_back() {
     let data = tempfile::tempdir().expect("dossier temporaire");
@@ -43,11 +43,7 @@ async fn a_lost_screen_session_is_reopened_and_the_image_comes_back() {
     image_comes_back(&bob, 1).await;
     let view = bob.views.borrow().clone();
     assert!(view.notice.is_none(), "reprise silencieuse : {view:?}");
-    let viewer = view
-        .share
-        .viewer
-        .as_ref()
-        .expect("partage toujours regardé");
+    let viewer = view.share.viewer.as_ref().expect("share still watched");
     assert_eq!(viewer.sharer, alice_id);
 
     alice.shutdown().await;
@@ -55,8 +51,8 @@ async fn a_lost_screen_session_is_reopened_and_the_image_comes_back() {
     server.shutdown().await;
 }
 
-/// Décodeur impossible à créer au moment de regarder : l'échec est dit, le
-/// serveur cesse d'envoyer (`unwatch_share`), rien ne reste affiché.
+/// Decoder impossible to create when watching: the failure is said, the
+/// server stops sending (`unwatch_share`), nothing stays displayed.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_decoder_failure_is_explained() {
     let data = tempfile::tempdir().expect("dossier temporaire");
@@ -69,7 +65,7 @@ async fn a_decoder_failure_is_explained() {
     join_salon(&mut bob).await;
     let alice_id = participant(&mut bob, "alice").await;
     share(&mut alice).await;
-    bob.wait("partage proposé", |view| {
+    bob.wait("share offered", |view| {
         super::share::shares(view)
             .iter()
             .any(|item| item.sharer == alice_id && item.can_watch)
@@ -78,7 +74,7 @@ async fn a_decoder_failure_is_explained() {
 
     bob_system.break_decoder();
     bob.send(Intent::Share(ShareIntent::Watch(alice_id)));
-    bob.wait("échec dit", |view| {
+    bob.wait("failure said", |view| {
         view.share.viewer.is_none()
             && view.notice.as_deref()
                 == Some(
@@ -93,8 +89,8 @@ async fn a_decoder_failure_is_explained() {
     server.shutdown().await;
 }
 
-/// F125 : images clés trop lourdes pour le plafond du serveur : la relève
-/// de l'état d'envoi le dit au partageur, en clair.
+/// F125: key frames too heavy for the server's ceiling: the poll
+/// of the send state tells the sharer, in plain words.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_share_too_large_for_the_cap_is_reported_to_the_sharer() {
     let data = tempfile::tempdir().expect("dossier temporaire");
@@ -105,7 +101,7 @@ async fn a_share_too_large_for_the_cap_is_reported_to_the_sharer() {
     join_salon(&mut alice).await;
     share(&mut alice).await;
     alice
-        .wait("image trop lourde signalée", |view| {
+        .wait("heavy image signalled", |view| {
             view.share
                 .sending
                 .as_ref()
@@ -118,8 +114,8 @@ async fn a_share_too_large_for_the_cap_is_reported_to_the_sharer() {
     server.shutdown().await;
 }
 
-/// F118 : trois partages en cours dans le salon ; le quatrième est refusé
-/// par le serveur, et le refus est dit en clair.
+/// F118: three shares in progress in the room; the fourth is refused
+/// by the server, and the refusal is said in plain words.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_fourth_share_in_a_channel_is_refused_by_the_server() {
     let data = tempfile::tempdir().expect("dossier temporaire");
@@ -141,7 +137,7 @@ async fn a_fourth_share_in_a_channel_is_refused_by_the_server() {
     })
     .await;
     dave.send(Intent::Share(ShareIntent::Open));
-    dave.wait("sélecteur du système à ouvrir", |view| {
+    dave.wait("system picker to open", |view| {
         view.share
             .picker
             .as_ref()

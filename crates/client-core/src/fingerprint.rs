@@ -1,4 +1,4 @@
-//! Empreinte d'un certificat TLS.
+//! TLS certificate fingerprint.
 
 use std::fmt;
 use std::str::FromStr;
@@ -6,18 +6,18 @@ use std::str::FromStr;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use sha2::{Digest, Sha256};
 
-/// Empreinte SHA-256 d'un certificat, affichée en hexadécimal minuscule
-/// (même format que dans les logs du serveur).
+/// SHA-256 fingerprint of a certificate, shown as lowercase hexadecimal
+/// (same format as in the server logs).
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Fingerprint([u8; 32]);
 
-/// Texte qui n'est pas une empreinte valide.
+/// Text that is not a valid fingerprint.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("empreinte invalide : 64 caractères hexadécimaux attendus")]
+#[error("invalid fingerprint: 64 hexadecimal characters expected")]
 pub struct FingerprintError;
 
 impl Fingerprint {
-    /// Empreinte d'un certificat encodé en DER.
+    /// Fingerprint of a DER-encoded certificate.
     pub fn of_certificate(der: &[u8]) -> Self {
         Self(Sha256::digest(der).into())
     }

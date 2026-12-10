@@ -1,7 +1,7 @@
-//! Vue d'appel contre un vrai serveur (F181, F183, F184) : chez Bob,
-//! Alice qui parle porte l'anneau et l'état « Parle », son micro coupé se
-//! voit sur son avatar et sous son nom ; les membres disent qui est en
-//! vocal ; un salon textuel ouvert ne coupe pas l'appel.
+//! Call view against a real server (F181, F183, F184): at Bob's,
+//! Alice who speaks carries the ring and the "Speaking" state, her muted microphone
+//! shows on her avatar and under her name; the members say who is in
+//! voice; an open text room does not cut the call.
 
 use super::voice::{Sound, connected, hears_alice, join_salon, play_until};
 use super::{Client, channel, server, shown};
@@ -10,7 +10,7 @@ use crate::app::view::{
     AppView, CallStatus, CenterView, IconTone, ParticipantIcon, ParticipantView, VoiceIcon,
 };
 
-/// Avatar de `nickname` dans la vue d'appel, si elle est affichée.
+/// Avatar of `nickname` in the call view, if it is displayed.
 fn avatar<'a>(view: &'a AppView, nickname: &str) -> Option<&'a ParticipantView> {
     match &shown(view)?.center {
         CenterView::Call(call) => call
@@ -33,14 +33,14 @@ async fn the_call_view_shows_who_speaks_and_who_is_muted() {
     let mut alice_sound = Sound::open(&alice).await;
     join_salon(&mut bob).await;
     let mut bob_sound = Sound::open(&bob).await;
-    alice.wait("Alice connectée au vocal", connected).await;
-    bob.wait("Bob voit Alice dans la vue d'appel", |view| {
+    alice.wait("Alice connected to voice", connected).await;
+    bob.wait("Bob sees Alice in the call view", |view| {
         avatar(view, "alice").is_some_and(|alice| alice.status == CallStatus::Listening)
             && avatar(view, "bob").is_some_and(|bob| bob.status == CallStatus::You)
     })
     .await;
 
-    // Alice parle : l'anneau (`speaking`) et « Parle » chez Bob.
+    // Alice speaks: the ring (`speaking`) and "Speaking" at Bob's.
     let mut heard = Vec::new();
     play_until(
         &mut alice_sound,
@@ -55,13 +55,13 @@ async fn the_call_view_shows_who_speaks_and_who_is_muted() {
     )
     .await;
 
-    // Alice coupe son micro : pictogramme et « Micro coupé » chez Bob.
+    // Alice mutes her microphone: icon and "Microphone muted" at Bob's.
     alice.send(Intent::ToggleMic);
     let muted = ParticipantIcon {
         icon: VoiceIcon::MicOff,
         tone: IconTone::SelfMuted,
     };
-    bob.wait("micro d'Alice coupé dans la vue d'appel", |view| {
+    bob.wait("Alice's microphone muted in the call view", |view| {
         avatar(view, "alice")
             .is_some_and(|alice| alice.icons == [muted] && alice.status == CallStatus::Muted)
     })
@@ -73,9 +73,9 @@ async fn the_call_view_shows_who_speaks_and_who_is_muted() {
     server.shutdown().await;
 }
 
-/// Chez Bob, en vue d'appel avec Alice : les membres en ligne (F183), puis
-/// un salon textuel ouvert sans quitter l'appel et le retour par le salon
-/// vocal (F184).
+/// At Bob's, in call view with Alice: the online members (F183), then
+/// a text room opened without leaving the call and the return through the voice
+/// room (F184).
 async fn members_then_text_chat(bob: &mut Client) {
     // Membres en ligne (F183) : tous deux « En vocal · salon ».
     let view = bob.views.borrow().clone();
@@ -89,12 +89,12 @@ async fn members_then_text_chat(bob: &mut Client) {
         "{members:?}"
     );
 
-    // F184 : le salon textuel s'ouvre sans quitter l'appel ; un clic sur
-    // le salon vocal ramène la vue d'appel.
+    // F184: the text room opens without leaving the call; a click on
+    // the voice room brings back the call view.
     let accueil = channel(&view, "accueil").expect("accueil").id;
     let salon = channel(&view, "salon").expect("salon").id;
     bob.send(Intent::SelectChannel(accueil));
-    bob.wait("chat d'accueil, toujours en vocal", |view| {
+    bob.wait("home chat, still in voice", |view| {
         connected(view)
             && view.call.as_ref().is_some_and(|call| call.place.is_some())
             && shown(view)
@@ -103,7 +103,7 @@ async fn members_then_text_chat(bob: &mut Client) {
     })
     .await;
     bob.send(Intent::JoinVoice(salon));
-    bob.wait("vue d'appel revenue", |view| {
+    bob.wait("call view back", |view| {
         connected(view) && avatar(view, "alice").is_some()
     })
     .await;

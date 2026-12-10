@@ -1,13 +1,13 @@
-//! Lecture du brouillon par l'analyseur (`disvoice_text::parse`) : les
-//! boutons ne réécrivent aucune règle de mise en forme, ils demandent à
-//! l'analyseur ce qu'il lit.
+//! Reading of the draft by the parser (`disvoice_text::parse`): the
+//! buttons rewrite no formatting rule, they ask the
+//! parser what it reads.
 //!
-//! Le document analysé ne garde pas les positions : elles sont retrouvées
-//! en suivant, dans l'ordre, les caractères affichés qui ne sont pas des
-//! signes jusqu'au même caractère du texte. Un caractère enlevé par
-//! l'analyseur (début de citation ou de liste, clôture de bloc) et égal au
-//! suivant affiché peut décaler cette lecture : cas sans effet sur les
-//! sélections ordinaires.
+//! The parsed document does not keep the positions: they are found
+//! by following, in order, the displayed characters that are not
+//! signs up to the same character of the text. A character removed by
+//! the parser (start of a quote or list, block fence) and equal to the
+//! next displayed one can shift this reading: a case with no effect on ordinary
+//! selections.
 
 use std::ops::Range;
 
@@ -15,10 +15,10 @@ use disvoice_text::{Block, Document, Line, Piece, Span, Style};
 
 use super::FormatButton;
 
-/// Caractères des signes de mise en forme en ligne.
+/// Characters of the inline formatting signs.
 const SIGNS: [char; 4] = ['*', '~', '|', '`'];
 
-/// Aspect d'un caractère affiché.
+/// Look of a displayed character.
 #[derive(Debug, Clone, Copy, Default)]
 struct Look {
     style: Style,
@@ -39,8 +39,8 @@ impl Look {
     }
 }
 
-/// Texte affiché du brouillon, signes restés du texte ordinaire compris,
-/// lignes séparées par `\n`.
+/// Displayed text of the draft, signs left as ordinary text included,
+/// lines separated by `\n`.
 pub(super) fn visible_text(text: &str) -> String {
     shown(&disvoice_text::parse(text))
         .into_iter()
@@ -48,8 +48,8 @@ pub(super) fn visible_text(text: &str) -> String {
         .collect()
 }
 
-/// Tout ce que l'analyseur affiche de `segment` (hors signes) porte-t-il
-/// la mise en forme de `button` ? `false` s'il n'en affiche rien.
+/// Does everything the parser displays of `segment` (outside signs) carry
+/// the formatting of `button`? `false` if it displays nothing of it.
 pub(super) fn covers(text: &str, segment: &Range<usize>, button: FormatButton) -> bool {
     let mut inside = located(text)
         .into_iter()
@@ -58,19 +58,19 @@ pub(super) fn covers(text: &str, segment: &Range<usize>, button: FormatButton) -
     inside.peek().is_some() && inside.all(|(_, look)| look.has(button))
 }
 
-/// Les signes `signs` juste avant et juste après `cursor` sont-ils une
-/// paire vide, c'est-à-dire laissés en texte ordinaire par l'analyseur ?
-/// Un blanc posé au curseur les sépare : collés à du texte des deux côtés
-/// (`*a*‸*b*`), ils ferment et ouvrent une mise en forme et disparaissent
-/// de l'affichage ; une paire vide, elle, reste affichée.
+/// Are the signs `signs` just before and just after `cursor` an
+/// empty pair, that is, left as ordinary text by the parser?
+/// A blank placed at the cursor separates them: stuck to text on both sides
+/// (`*a*‸*b*`), they close and open a formatting and disappear
+/// from the display; an empty pair, for its part, stays displayed.
 pub(super) fn empty_pair(text: &str, cursor: usize, signs: &str) -> bool {
     let probe = format!("{} {}", &text[..cursor], &text[cursor..]);
     let pair = format!("{signs} {signs}");
     visible_text(&probe).matches(&pair).count() >= probe.matches(&pair).count()
 }
 
-/// Longueur du signe de début de ligne (citation, puce, numéro) que
-/// l'analyseur lit au début de `line`, 0 s'il n'y en a pas.
+/// Length of the line-start sign (quote, bullet, number) that
+/// the parser reads at the start of `line`, 0 if there is none.
 pub(super) fn marker_len(line: &str) -> usize {
     match disvoice_text::parse(line).blocks.as_slice() {
         [Block::Quote(_) | Block::BulletList(_)] => 2,
@@ -79,7 +79,7 @@ pub(super) fn marker_len(line: &str) -> usize {
     }
 }
 
-/// Position et aspect de chaque caractère affiché qui n'est pas un signe.
+/// Position and look of each displayed character that is not a sign.
 fn located(text: &str) -> Vec<(usize, Look)> {
     let mut source = text.char_indices();
     let mut out = Vec::new();
@@ -95,7 +95,7 @@ fn located(text: &str) -> Vec<(usize, Look)> {
     out
 }
 
-/// Caractères affichés du document, dans l'ordre, avec leur aspect.
+/// Displayed characters of the document, in order, with their look.
 fn shown(document: &Document) -> Vec<(char, Look)> {
     let mut out = Vec::new();
     let plain = Look::default();

@@ -1,13 +1,13 @@
-//! Mise en forme de bout en bout (F190, F193, F199, F200) : un message mis
-//! en forme lu par un autre, son spoiler révélé chez lui seul, puis le
-//! réglage du canal changé par un admin et appliqué à chaud.
+//! Formatting end to end (F190, F193, F199, F200): a formatted
+//! message read by another, its spoiler revealed at his place only, then the
+//! channel setting changed by an admin and applied live.
 
 use super::admin::{admin_view, redeem};
 use super::{Client, channel, server, shown};
 use crate::app::intent::{AdminIntent, Field, Intent};
 use crate::app::view::{AppView, Look, MessageView};
 
-/// Message affiché de ce texte brut.
+/// Message displayed from this plain text.
 fn message<'a>(view: &'a AppView, body: &str) -> Option<&'a MessageView> {
     shown(view)?
         .chat()?
@@ -31,7 +31,7 @@ fn bold(message: &MessageView) -> bool {
         .any(|run| matches!(run.look, Look::Text(style) if style.bold))
 }
 
-/// Réglage de mise en forme d'« accueil » dans le menu d'Alice.
+/// Formatting setting of "accueil" in Alice's menu.
 fn formatting_label(view: &AppView) -> Option<&str> {
     admin_view(view)?
         .channels
@@ -40,10 +40,10 @@ fn formatting_label(view: &AppView) -> Option<&str> {
         .map(|row| row.formatting.label.as_str())
 }
 
-/// Alice clique le réglage de mise en forme d'« accueil ».
+/// Alice clicks the formatting setting of "accueil".
 async fn toggle(alice: &mut Client, expected: &str) {
     let view = alice
-        .wait("réglage dans le menu", |view| {
+        .wait("setting in the menu", |view| {
             formatting_label(view).is_some()
         })
         .await;
@@ -61,7 +61,7 @@ async fn formatting_is_shown_revealed_and_switched_live() {
     const BODY: &str = "**gras** ||un|| ||deux||";
     let data = tempfile::tempdir().expect("dossier temporaire");
     let server = server(data.path()).await;
-    let token = server.admin_token().expect("jeton du premier démarrage");
+    let token = server.admin_token().expect("first-start token");
     let mut alice = Client::launch().await;
     alice.add_server(&server, "alice").await;
     redeem(&mut alice, &token.to_hex()).await;
@@ -74,7 +74,7 @@ async fn formatting_is_shown_revealed_and_switched_live() {
     alice.send(Intent::Edit(Field::Composer, BODY.into()));
     alice.send(Intent::SendDraft);
 
-    // F190, F193 : Bob lit le gras et deux spoilers masqués.
+    // F190, F193: Bob reads the bold and two hidden spoilers.
     let view = bob
         .wait("message mis en forme", |view| {
             message(view, BODY).is_some_and(|shown| bold(shown) && hidden(shown) == 2)
@@ -82,18 +82,18 @@ async fn formatting_is_shown_revealed_and_switched_live() {
         .await;
     let id = message(&view, BODY).expect("message").id;
     bob.send(Intent::RevealSpoiler(id, 1));
-    bob.wait("second spoiler révélé", |view| {
+    bob.wait("second spoiler revealed", |view| {
         message(view, BODY).is_some_and(|shown| hidden(shown) == 1)
     })
     .await;
-    // Chez Alice, rien n'est révélé.
+    // At Alice's, nothing is revealed.
     alice
-        .wait("spoilers masqués chez Alice", |view| {
+        .wait("spoilers hidden at Alice's", |view| {
             message(view, BODY).is_some_and(|shown| hidden(shown) == 2)
         })
         .await;
 
-    // F199, F200 : désactivée, le texte brut s'affiche chez Bob, à chaud.
+    // F199, F200: disabled, the plain text is displayed at Bob's, live.
     alice.send(Intent::Admin(AdminIntent::Open));
     toggle(&mut alice, "Mise en forme : désactivée").await;
     bob.wait("texte brut chez Bob", |view| {
@@ -109,9 +109,9 @@ async fn formatting_is_shown_revealed_and_switched_live() {
         })
     })
     .await;
-    // Réactivée : mise en forme retrouvée, spoilers remasqués.
+    // Re-enabled: formatting back, spoilers hidden again.
     toggle(&mut alice, "Mise en forme : activée").await;
-    bob.wait("mise en forme retrouvée", |view| {
+    bob.wait("formatting back", |view| {
         message(view, BODY).is_some_and(|shown| bold(shown) && hidden(shown) == 2)
     })
     .await;

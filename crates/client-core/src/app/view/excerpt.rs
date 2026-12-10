@@ -1,36 +1,36 @@
-//! Extrait d'un message sur une ligne (F193), prêt à dessiner : rien n'y
-//! est cliquable, un spoiler y reste masqué. Tiré par `crates/text`.
+//! One-line excerpt of a message (F193), ready to draw: nothing in it
+//! is clickable, a spoiler stays hidden. Drawn from `crates/text`.
 
 use disvoice_text::{Excerpt, SegmentKind};
 
 use super::rich::mask;
 
-/// Morceau d'un extrait.
+/// Piece of an excerpt.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExcerptPart {
-    /// Texte, sans saut de ligne.
+    /// Text, without line breaks.
     pub text: String,
-    /// Façon de l'afficher.
+    /// How to display it.
     pub look: ExcerptLook,
 }
 
-/// Façon d'afficher un morceau d'extrait.
+/// How to display a piece of an excerpt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExcerptLook {
     /// Texte ordinaire.
     Text,
-    /// Spoiler, toujours masqué (F193) : son texte est déjà remplacé par
-    /// le cache du fil (un `x` par caractère, blancs gardés).
+    /// Spoiler, always hidden (F193): its text is already replaced by
+    /// the thread's mask (one `x` per character, blanks kept).
     Spoiler,
-    /// Mot trouvé par la recherche, mis en évidence (F222) ; jamais dans
-    /// un spoiler masqué.
+    /// Word found by the search, highlighted (F222); never in
+    /// a hidden spoiler.
     Highlight,
 }
 
-/// Morceaux d'un extrait : seul chemin des quatre extraits (ligne citée,
-/// épinglés, résultats, « On parle de vous ») vers la vue. Le texte d'un
-/// spoiler y est caché par la règle du fil (`rich::mask`) : la vue ne
-/// reçoit jamais le vrai texte (F193).
+/// Pieces of an excerpt: the only path of the four excerpts (quoted line,
+/// pinned, results, "Talking about you") to the view. The text of a
+/// spoiler is hidden there by the thread's rule (`rich::mask`): the view
+/// never receives the real text (F193).
 pub(super) fn parts(excerpt: &Excerpt) -> Vec<ExcerptPart> {
     excerpt
         .segments()
@@ -38,8 +38,8 @@ pub(super) fn parts(excerpt: &Excerpt) -> Vec<ExcerptPart> {
         .map(|segment| match segment.kind {
             SegmentKind::Text => part(segment.text.clone(), ExcerptLook::Text),
             SegmentKind::Spoiler => part(mask(&segment.text), ExcerptLook::Spoiler),
-            // Seul l'extrait d'un résultat de recherche
-            // (`search_excerpt`) en a, jamais dans un spoiler.
+            // Only the excerpt of a search result
+            // (`search_excerpt`) has any, never in a spoiler.
             SegmentKind::Highlight => part(segment.text.clone(), ExcerptLook::Highlight),
         })
         .collect()
@@ -62,8 +62,8 @@ mod tests {
         }
     }
 
-    /// F193 : le chemin commun des quatre extraits ne laisse passer ni le
-    /// texte ni l'emoji d'un spoiler ; le cache est celui du fil.
+    /// F193: the common path of the four excerpts lets neither the
+    /// text nor the emoji of a spoiler through; the mask is the thread's.
     #[test]
     fn a_spoiler_reaches_the_view_masked() {
         let parts = parts(&excerpt(&parse("fin : ||il meurt 😱||")));
@@ -77,8 +77,8 @@ mod tests {
         assert_eq!(parts[1].text, mask("il meurt 😱"));
     }
 
-    /// F222, F193 : dans un résultat, un mot trouvé dans le spoiler n'est
-    /// pas mis en évidence ; seul le mot visible l'est.
+    /// F222, F193: in a result, a word found in the spoiler is not
+    /// highlighted; only the visible word is.
     #[test]
     fn a_found_word_in_a_spoiler_stays_masked() {
         let document = parse("Été ||été 🌞||");

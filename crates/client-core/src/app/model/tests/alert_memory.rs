@@ -1,5 +1,5 @@
-//! Ce que les alertes retiennent ou oublient (F134, F135) : rôle annoncé
-//! sans changement, mes propres départs, bandeau « déplacé » en attente.
+//! What the alerts keep or forget (F134, F135): role announced
+//! without change, my own departures, pending "moved" banner.
 
 use disvoice_protocol::{Role, ServerMessage, VoiceLeaveReason};
 
@@ -8,8 +8,8 @@ use super::{Harness, ME, SALON, channel};
 use crate::app::intent::Intent;
 use crate::servers::{ConnectionStatus, ServerEventKind, StopReason};
 
-/// Le serveur annonce aussi un rôle inchangé : ni son ni bandeau ; un
-/// vrai changement reste annoncé.
+/// The server also announces an unchanged role: neither sound nor banner; a
+/// real change is still announced.
 #[test]
 fn a_role_announced_again_raises_nothing() {
     let mut harness = in_salon(Role::Admin);
@@ -25,9 +25,9 @@ fn a_role_announced_again_raises_nothing() {
     );
 }
 
-/// Mes propres départs annoncés par le serveur, hors « sorti » et canal
-/// devenu réservé : ni son ni bandeau (mon départ volontaire a déjà
-/// sonné ; expulsion, bannissement et déplacement sonnent ailleurs).
+/// My own departures announced by the server, outside "removed" and channel
+/// made reserved: neither sound nor banner (my voluntary departure has already
+/// rung; kick, ban and move ring elsewhere).
 #[test]
 fn my_own_departures_raise_nothing() {
     let reasons = [
@@ -47,7 +47,7 @@ fn my_own_departures_raise_nothing() {
     }
 }
 
-/// Déplacé dans un canal encore inconnu : le bandeau attend.
+/// Moved to a still-unknown channel: the banner waits.
 fn moved_unseen() -> Harness {
     let mut harness = in_salon(Role::Member);
     harness.states.voice = Some((A, channel(JEUX)));
@@ -61,9 +61,9 @@ fn moved_unseen() -> Harness {
     harness
 }
 
-/// Le bandeau « déplacé » en attente est oublié quand je quitte le vocal
-/// de ce serveur, quand la connexion s'arrête et quand le serveur est
-/// retiré : il ne sort pas plus tard.
+/// The pending "moved" banner is forgotten when I leave the voice
+/// of this server, when the connection stops and when the server is
+/// removed: it does not come out later.
 #[test]
 fn a_pending_move_banner_is_forgotten() {
     let mut harness = moved_unseen();

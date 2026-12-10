@@ -31,15 +31,15 @@ fn the_wanted_key_is_watched_then_released() {
     assert_eq!(driver.reconcile(Some(&middle)), Some(Refusals::new()));
     assert_eq!(fake.watched(), middle.list.push_to_talk.clone());
     assert_eq!(driver.key().position(), KeyPosition::Up);
-    // Plus rien à suivre, en plein appui : relâchée.
+    // Nothing left to follow, in the middle of a press: released.
     fake.send(InputEvent::Pressed);
     assert_eq!(driver.reconcile(None), None);
     assert_eq!(fake.watched(), None);
     assert_eq!(driver.key().position(), KeyPosition::Up);
 }
 
-/// F103 : sans écoute (système sans implémentation, autorisation
-/// refusée), le refus est rapporté une fois par saisie.
+/// F103: without a listener (system without an implementation, permission
+/// refused), the refusal is reported once per input.
 #[test]
 fn a_refused_watch_is_reported_once_per_attempt() {
     let back = request(MouseButton::Back, 0);
@@ -60,17 +60,17 @@ fn a_refused_watch_is_reported_once_per_attempt() {
         )])
     );
     assert_eq!(driver.reconcile(Some(&back)), None);
-    // Autorisation accordée puis même touche saisie de nouveau :
-    // l'écoute est retentée et réussit.
+    // Permission granted then the same key typed again:
+    // the listen is retried and succeeds.
     fake.set_refusal(None);
     let again = request(MouseButton::Back, 1);
     assert_eq!(driver.reconcile(Some(&again)), Some(Refusals::new()));
     assert_eq!(fake.watched(), again.list.push_to_talk);
 }
 
-/// F145 : la touche de push-to-talk et les raccourcis sont suivis
-/// ensemble ; un raccourci tenu ne compte qu'une fois, et un appui en
-/// attente est oublié quand l'écoute s'arrête.
+/// F145: the push-to-talk key and the shortcuts are followed
+/// together; a held shortcut counts only once, and a pending press
+/// is forgotten when the listen stops.
 #[tokio::test]
 async fn shortcuts_are_watched_with_the_key_and_count_once_per_press() {
     let fake = FakeInput::default();
@@ -88,6 +88,6 @@ async fn shortcuts_are_watched_with_the_key_and_count_once_per_press() {
     fake.send_line(MIC, InputEvent::Released);
     fake.send_line(MIC, InputEvent::Pressed);
     assert_eq!(driver.reconcile(None), None);
-    assert!(driver.hits.try_recv().is_err(), "appui oublié à l'arrêt");
+    assert!(driver.hits.try_recv().is_err(), "press forgotten on stop");
     assert_eq!(driver.key().position(), KeyPosition::Up);
 }

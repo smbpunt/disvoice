@@ -1,26 +1,26 @@
-//! Colonne de droite d'un serveur (F183) : les membres en ligne, la liste
-//! des épinglés du chat affiché (F218) ou les résultats d'une recherche
-//! dans ce serveur (F222), un seul à la fois, selon l'état du modèle.
+//! Right column of a server (F183): the online members, the list
+//! of pinned messages of the displayed chat (F218) or the results of a search
+//! in this server (F222), only one at a time, according to the model's state.
 
 use super::super::model::{AppModel, Slot};
 use super::pins::{self, PinsView};
 use super::search::{self, SearchView};
 use crate::state::ServerState;
 
-/// Ce que montre la colonne de droite.
+/// What the right column shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SideView {
     /// Les membres en ligne, [`ServerView::members`](super::ServerView::members).
     Members,
-    /// La liste des épinglés du chat affiché.
+    /// The list of pinned messages of the displayed chat.
     Pins(PinsView),
-    /// Les résultats d'une recherche dans ce serveur.
+    /// The results of a search in this server.
     Search(SearchView),
 }
 
-/// Colonne de droite du serveur affiché : la liste des épinglés si elle
-/// est ouverte sur son chat, les résultats d'une recherche lancée dans ce
-/// serveur, sinon les membres.
+/// Right column of the displayed server: the pinned list if it
+/// is open on its chat, the results of a search started in this
+/// server, otherwise the members.
 pub(super) fn view(model: &AppModel, slot: &Slot, state: &ServerState) -> SideView {
     let chat = slot.channel.map(|channel| (slot.id, channel));
     if let Some(panel) = model.side.shown.pins()

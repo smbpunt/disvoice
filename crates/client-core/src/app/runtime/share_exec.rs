@@ -1,6 +1,6 @@
-//! Effets du partage d'écran exécutés par le moteur : choix de la source,
-//! session `screen` du vocal actif, partage émis et regardé, offres SDP et
-//! messages du serveur pour la chaîne (F117–F125).
+//! Screen share effects executed by the engine: source choice,
+//! `screen` session of the active voice, outgoing and watched share, SDP offers and
+//! server messages for the chain (F117–F125).
 
 use disvoice_protocol::{ClientMessage, UserId};
 use tokio::sync::oneshot;
@@ -16,7 +16,7 @@ use crate::media::{
 use crate::servers::{ServerEvent, ServerEventKind, ServerId};
 
 impl Engine {
-    /// Exécute un effet du partage ; rend les effets qui en découlent.
+    /// Executes a share effect; returns the effects that follow from it.
     pub(super) async fn share_command(&mut self, command: ShareCommand) -> Vec<Command> {
         let event = match command {
             ShareCommand::ListSources => {
@@ -62,7 +62,7 @@ impl Engine {
         }
     }
 
-    /// Réveil de la chaîne de partage.
+    /// Share chain wake-up.
     pub(super) async fn share_wake(&mut self, wake: Wake) -> Vec<Command> {
         match self.share.wake(wake).await {
             Some(event) => self.model.share_event(event, &self.manager),
@@ -70,8 +70,8 @@ impl Engine {
         }
     }
 
-    /// Message d'un serveur pour la chaîne : réponse SDP, refus d'une
-    /// offre, plafond, fin d'un partage.
+    /// Server message for the chain: SDP answer, refusal of an
+    /// offer, ceiling, end of a share.
     pub(super) async fn share_message(&mut self, event: &ServerEvent) -> Vec<Command> {
         let ServerEventKind::Message(message) = &event.kind else {
             return Vec::new();
@@ -87,11 +87,11 @@ impl Engine {
         let event = match screen.share.handle_server_message(message).await {
             Ok(offer) => self.send_offer(offer).await,
             Err(error) => {
-                tracing::warn!("session « écran » : {error}");
+                tracing::warn!("\"screen\" session: {error}");
                 Some(self.lose_screen().await)
             }
         };
-        // Partage arrêté par le serveur : sa source n'est plus suivie.
+        // Share stopped by the server: its source is no longer followed.
         if let Some(screen) = self.share.screen.as_mut()
             && !screen.share.is_sharing()
         {
@@ -103,8 +103,8 @@ impl Engine {
         }
     }
 
-    /// Sources du sélecteur du client, listées hors du moteur. Nouvelle
-    /// génération : la réponse d'un listage abandonné est écartée.
+    /// Sources of the client's picker, listed outside the engine. New
+    /// generation: the response of an abandoned listing is discarded.
     fn list_sources(&mut self) {
         self.share.generation += 1;
         let Some(backend) = self.share.backend.clone() else {
@@ -124,8 +124,8 @@ impl Engine {
         });
     }
 
-    /// Choix de la source et démarrage de sa capture, hors du moteur : le
-    /// sélecteur du système attend l'utilisateur.
+    /// Source choice and start of its capture, outside the engine: the
+    /// system picker waits for the user.
     fn open_source(&mut self, choice: Option<SourceKey>, quality: ShareQuality) {
         self.share.generation += 1;
         let generation = self.share.generation;
@@ -142,7 +142,7 @@ impl Engine {
         });
     }
 
-    /// Relie la source annoncée à la session `screen` (F117).
+    /// Links the announced source to the `screen` session (F117).
     async fn begin_share(&mut self, server: ServerId) -> Option<ShareEvent> {
         let Some(prepared) = self.share.prepared.take() else {
             return Some(ShareEvent::BeginFailed(ShareLabel::SourceLost.translated()));
@@ -167,7 +167,7 @@ impl Engine {
         }
     }
 
-    /// Coupe l'image montrée et envoie `watch_share` (F120).
+    /// Cuts the shown image and sends `watch_share` (F120).
     async fn request_watch(&mut self, server: ServerId, sharer: UserId) -> Option<ShareEvent> {
         if self.ensure_screen(server).await.is_err() {
             return Some(ShareEvent::SessionLost);
@@ -181,13 +181,13 @@ impl Engine {
                 None
             }
             Err(error) => {
-                tracing::warn!("session « écran » : {error}");
+                tracing::warn!("\"screen\" session: {error}");
                 Some(self.lose_screen().await)
             }
         }
     }
 
-    /// Décode et publie le partage accepté.
+    /// Decodes and publishes the accepted share.
     async fn view_share(&mut self, server: ServerId, sharer: UserId) -> Option<ShareEvent> {
         let failed = |why: ShareLabel| Some(ShareEvent::ViewFailed(why.translated()));
         let Some(backend) = self.share.backend.clone() else {
@@ -215,7 +215,7 @@ impl Engine {
         }
     }
 
-    /// Ouvre la session `screen` sur ce serveur, si besoin.
+    /// Opens the `screen` session on this server, if needed.
     async fn ensure_screen(&mut self, server: ServerId) -> Result<(), ()> {
         if self
             .share
@@ -234,13 +234,13 @@ impl Engine {
                 Ok(())
             }
             Err(error) => {
-                tracing::warn!("ouverture de la session « écran » impossible : {error}");
+                tracing::warn!("opening the \"screen\" session impossible: {error}");
                 Err(())
             }
         }
     }
 
-    /// Envoie l'offre rendue par la chaîne et la lui signale.
+    /// Sends the offer returned by the chain and signals it to it.
     async fn send_offer(&mut self, offer: Option<ClientMessage>) -> Option<ShareEvent> {
         let offer = offer?;
         let server = self.share.screen.as_ref()?.server;
@@ -250,21 +250,21 @@ impl Engine {
                 None
             }
             Err(error) => {
-                tracing::warn!("offre « écran » non envoyée : {error}");
+                tracing::warn!("\"screen\" offer not sent: {error}");
                 Some(self.lose_screen().await)
             }
         }
     }
 
-    /// La session ne peut plus servir : fermée, et dite perdue.
+    /// The session can no longer be used: closed, and reported lost.
     async fn lose_screen(&mut self) -> ShareEvent {
         self.share.close_screen().await;
         ShareEvent::SessionLost
     }
 }
 
-/// Choix de la source, puis encodeur et capture : tout ce qui bloque
-/// passe hors des tâches Tokio.
+/// Source choice, then encoder and capture: everything that blocks
+/// goes outside the Tokio tasks.
 async fn open(
     backend: super::ShareBackend,
     choice: Option<SourceKey>,
@@ -308,7 +308,7 @@ async fn open(
         .map_err(|error| PickError::Failed(error.to_string()))
 }
 
-/// Échec de la chaîne de partage, dans chaque langue.
+/// Share chain failure, in each language.
 fn media(error: &MediaError) -> Translated {
     Translated::new(|lang| ErrorText::Media(error).text(lang))
 }

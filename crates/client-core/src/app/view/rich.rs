@@ -1,8 +1,8 @@
-//! Texte d'un message prêt à dessiner (F190 à F202) : blocs, lignes et
-//! morceaux, tirés du document analysé une fois et gardé avec le message
-//! (`crates/text`, [`super::super::model`]), avec les mentions mises en
-//! évidence hors du code (F112, F198) et les spoilers masqués ou révélés
-//! (F193). L'interface ne fait que dessiner ces morceaux.
+//! Text of a message ready to draw (F190 to F202): blocks, lines and
+//! pieces, drawn from the document parsed once and kept with the message
+//! (`crates/text`, [`super::super::model`]), with mentions highlighted
+//! outside code (F112, F198) and spoilers hidden or revealed
+//! (F193). The interface only draws these pieces.
 
 use std::collections::BTreeSet;
 use std::ops::Range;
@@ -13,19 +13,19 @@ use disvoice_text::{Block, Document, Line, Piece, Span};
 use super::super::intent::Intent;
 use super::mentions::mention_ranges;
 
-/// Styles d'un morceau : gras, italique, barré (F190).
+/// Styles of a piece: bold, italic, strikethrough (F190).
 pub use disvoice_text::Style as Emphasis;
 
-/// Texte d'un message, bloc par bloc (F191).
+/// Text of a message, block by block (F191).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RichText {
-    /// Blocs dans l'ordre du texte.
+    /// Blocks in text order.
     pub blocks: Vec<RichBlock>,
 }
 
 #[cfg(test)]
 impl RichText {
-    /// Tous les morceaux du texte, bloc après bloc (code en bloc exclu).
+    /// All the pieces of the text, block after block (block code excluded).
     pub(crate) fn runs(&self) -> impl Iterator<Item = &Run> {
         self.blocks.iter().flat_map(|block| {
             let lines: Vec<&RichLine> = match block {
@@ -40,90 +40,90 @@ impl RichText {
     }
 }
 
-/// Bloc d'un message. Les blocs ne s'emboîtent pas.
+/// Block of a message. Blocks do not nest.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RichBlock {
     /// Lignes ordinaires, lignes vides comprises.
     Paragraph(Vec<RichLine>),
-    /// Bloc de code, tel qu'écrit, sans mot de langage (F192) : police à
-    /// chasse fixe, fond distinct, ni lien ni mention.
+    /// Code block, as written, without a language word (F192): fixed-width
+    /// font, distinct background, neither link nor mention.
     Code(String),
-    /// Citation, sans ses `> `.
+    /// Quote, without its `> `.
     Quote(Vec<RichLine>),
-    /// Liste à puces, sans ses `- `.
+    /// Bulleted list, without its `- `.
     BulletList(Vec<RichLine>),
-    /// Liste numérotée, avec les numéros écrits.
+    /// Numbered list, with the numbers as written.
     NumberedList(Vec<NumberedLine>),
 }
 
-/// Élément d'une liste numérotée.
+/// Item of a numbered list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NumberedLine {
-    /// Numéro tel qu'écrit, sans le point.
+    /// Number as written, without the dot.
     pub number: String,
-    /// Texte de l'élément.
+    /// Text of the item.
     pub line: RichLine,
 }
 
-/// Ligne d'un bloc : ses morceaux, dans l'ordre.
+/// Line of a block: its pieces, in order.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RichLine {
-    /// Morceaux ; vide pour une ligne vide.
+    /// Pieces; empty for an empty line.
     pub runs: Vec<Run>,
 }
 
-/// Morceau de texte d'une ligne, avec son apparence.
+/// Piece of text of a line, with its look.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Run {
-    /// Texte affiché. Pour un lien, c'est l'adresse ouverte (F202) ; pour
-    /// un spoiler masqué, un cache sans le texte caché.
+    /// Displayed text. For a link, it is the opened address (F202); for
+    /// a hidden spoiler, a mask without the hidden text.
     pub text: String,
-    /// Apparence et effet d'un clic.
+    /// Look and effect of a click.
     pub look: Look,
-    /// Morceau d'un spoiler révélé : dessiné sur un fond distinct.
+    /// Piece of a revealed spoiler: drawn on a distinct background.
     pub in_spoiler: bool,
 }
 
-/// Apparence d'un morceau.
+/// Look of a piece.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Look {
     /// Texte ordinaire.
     Text(Emphasis),
-    /// `@pseudo` ou `@tous` retenu par le serveur (F112), hors du code
+    /// `@nickname` or `@all` retained by the server (F112), outside code
     /// (F198).
     Mention(Emphasis),
     /// Code en ligne : chasse fixe, fond distinct (F192).
     Code,
-    /// Lien `http` ou `https` (F201) : un clic ouvre l'adresse affichée,
-    /// le texte du morceau, dans le navigateur du système.
+    /// `http` or `https` link (F201): a click opens the displayed address,
+    /// the text of the piece, in the system browser.
     Link(Emphasis),
-    /// Spoiler masqué (F193) : un clic le révèle. Rien de ce qu'il cache
-    /// n'est cliquable, liens compris.
+    /// Hidden spoiler (F193): a click reveals it. Nothing it hides
+    /// is clickable, links included.
     Hidden(Intent),
 }
 
-/// Ce que le dessin d'un message doit savoir en plus de son document.
+/// What the drawing of a message must know beyond its document.
 pub(super) struct Marks<'a> {
-    /// Message dessiné.
+    /// Message drawn.
     pub(super) message: MessageId,
-    /// Pseudos mentionnés que le serveur a retenus (F112).
+    /// Mentioned nicknames retained by the server (F112).
     pub(super) names: &'a [&'a str],
-    /// Rangs des spoilers révélés (F193).
+    /// Ranks of the revealed spoilers (F193).
     pub(super) revealed: &'a BTreeSet<usize>,
-    /// Plages de code du texte brut quand le canal est sans mise en forme
-    /// (F198, F200) : ses lignes sont alors celles du texte, signes
-    /// compris. Vide si le canal a la mise en forme : le code y est déjà à
-    /// part.
+    /// Code ranges of the raw text when the channel has no formatting
+    /// (F198, F200): its lines are then those of the text, markers
+    /// included. Empty if the channel has formatting: code is already
+    /// apart there.
     pub(super) raw_code: &'a [Range<usize>],
 }
 
-/// Caractère qui remplace, dans un spoiler masqué, tout ce qui n'est pas
-/// un blanc : le texte caché n'est pas dessiné, même en partie (un emoji
-/// en couleur se verrait sous un fond uni), et les blancs gardés laissent
-/// le cache passer à la ligne comme le texte.
+/// Character that replaces, in a hidden spoiler, everything that is not
+/// a blank: the hidden text is not drawn, even in part (a colour
+/// emoji would show under a plain background), and the kept blanks let
+/// the mask wrap like the text.
 const MASK: char = 'x';
 
-/// Texte d'un message, morceau par morceau.
+/// Text of a message, piece by piece.
 pub(super) fn rich_text(document: &Document, marks: &Marks<'_>) -> RichText {
     let mut builder = Builder {
         marks,
@@ -138,7 +138,7 @@ pub(super) fn rich_text(document: &Document, marks: &Marks<'_>) -> RichText {
     RichText { blocks }
 }
 
-/// Cache d'un spoiler masqué : même nombre de caractères, blancs gardés.
+/// Mask of a hidden spoiler: same number of characters, blanks kept.
 pub(super) fn mask(text: &str) -> String {
     text.chars()
         .map(|character| {
@@ -153,11 +153,11 @@ pub(super) fn mask(text: &str) -> String {
 
 struct Builder<'a> {
     marks: &'a Marks<'a>,
-    /// Position dans le texte brut du prochain caractère, comptée pour un
-    /// canal sans mise en forme seulement (ses morceaux, bout à bout,
-    /// rendent le texte).
+    /// Position in the raw text of the next character, counted for a
+    /// channel without formatting only (its pieces, end to end,
+    /// give back the text).
     raw: usize,
-    /// Rang du prochain spoiler du message.
+    /// Rank of the next spoiler of the message.
     spoiler: usize,
 }
 
@@ -235,7 +235,7 @@ impl Builder<'_> {
         self.raw += text.len();
     }
 
-    /// Texte ordinaire, ses mentions à part, hors du code du texte brut.
+    /// Ordinary text, its mentions apart, outside the raw text's code.
     fn text(
         &self,
         text: &str,

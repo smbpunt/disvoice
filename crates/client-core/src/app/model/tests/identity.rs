@@ -1,4 +1,4 @@
-//! Identité (F03) et jeton admin du premier démarrage (F42).
+//! Identity (F03) and first-start admin token (F42).
 
 use disvoice_protocol::{ClientMessage, ErrorCode, Role, ServerMessage};
 
@@ -12,13 +12,13 @@ fn identity(harness: &Harness) -> IdentityView {
     match harness.view().modal {
         Some(ModalView::Settings(settings)) => match *settings {
             SettingsView::Identity(view) => view,
-            other => panic!("onglet identité attendu, reçu {other:?}"),
+            other => panic!("identity tab expected, got {other:?}"),
         },
-        other => panic!("page de réglages attendue, reçu {other:?}"),
+        other => panic!("settings page expected, got {other:?}"),
     }
 }
 
-/// Page de réglages ouverte sur l'onglet « Identité » (F63).
+/// Settings page open on the "Identity" tab (F63).
 fn open_identity(harness: &mut Harness) {
     harness.intent(Intent::OpenSettings);
     harness.intent(Intent::ShowSettingsTab(SettingsTab::Identity));
@@ -27,12 +27,12 @@ fn open_identity(harness: &mut Harness) {
 fn token(harness: &Harness) -> TokenView {
     match harness.view().modal {
         Some(ModalView::AdminToken(view)) => view,
-        other => panic!("jeton attendu, reçu {other:?}"),
+        other => panic!("token expected, got {other:?}"),
     }
 }
 
-/// F03 : export vers un fichier ; import après un avertissement, qui
-/// refait toutes les connexions avec la nouvelle identité.
+/// F03: export to a file; import after a warning, which
+/// redoes all the connections with the new identity.
 #[test]
 fn export_and_import_with_warning() {
     let mut harness = Harness::new();
@@ -40,7 +40,7 @@ fn export_and_import_with_warning() {
     harness.model.public_key = "abcd".into();
     open_identity(&mut harness);
     assert_eq!(harness.view().focus, Some(Field::IdentityPath));
-    // Entrée ne valide rien : à l'utilisateur de choisir l'action.
+    // Enter validates nothing: up to the user to choose the action.
     assert!(
         harness
             .intent(Intent::Submit(Field::IdentityPath))
@@ -81,8 +81,8 @@ fn export_and_import_with_warning() {
     assert!(identity(&harness).error.is_some());
 }
 
-/// F42 : un membre saisit le jeton ; refusé, l'erreur est lisible ;
-/// accepté, le rôle change et le menu d'administration apparaît.
+/// F42: a member enters the token; refused, the error is readable;
+/// accepted, the role changes and the administration menu appears.
 #[test]
 fn admin_token_makes_the_admin_menu_appear() {
     let mut harness = Harness::new();

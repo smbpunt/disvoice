@@ -1,9 +1,9 @@
-//! Administration et identité de bout en bout : menu sur le nom du serveur
-//! selon le rôle (F65), jeton admin → menu d'administration (F42, F40),
-//! créer un canal (F13), changer son débit
-//! (F26), bannir pour une durée (F41), historique et accès d'un canal
-//! (F57, F73) ; export puis import de l'identité → même utilisateur côté
-//! serveur (F03), retrait confirmé du serveur (F70).
+//! Administration and identity end to end: menu on the server name
+//! according to the role (F65), admin token → admin menu (F42, F40),
+//! create a channel (F13), change its bitrate
+//! (F26), ban for a duration (F41), history and access of a channel
+//! (F57, F73); identity export then import → same user on the
+//! server side (F03), confirmed removal of the server (F70).
 
 use disvoice_protocol::UserId;
 
@@ -21,7 +21,7 @@ pub(super) fn admin_view(view: &AppView) -> Option<&AdminView> {
     }
 }
 
-/// Onglet « Identité » de la page de réglages (F63).
+/// "Identity" tab of the settings page (F63).
 fn identity_view(view: &AppView) -> Option<&IdentityView> {
     match &view.modal {
         Some(ModalView::Settings(settings)) => match &**settings {
@@ -35,7 +35,7 @@ fn identity_view(view: &AppView) -> Option<&IdentityView> {
     }
 }
 
-/// Ouvre la page de réglages sur l'onglet « Identité » (F61, F63).
+/// Opens the settings page on the "Identity" tab (F61, F63).
 fn open_identity(client: &Client) {
     client.send(Intent::OpenSettings);
     client.send(Intent::ShowSettingsTab(SettingsTab::Identity));
@@ -48,28 +48,28 @@ fn token_error(view: &AppView) -> Option<&str> {
     }
 }
 
-/// Entrées du menu sur le nom du serveur (F65), ouvert puis refermé.
+/// Entries of the menu on the server name (F65), opened then closed.
 async fn server_menu(client: &mut Client) -> Vec<ServerMenuItem> {
     client.send(Intent::ToggleServerMenu);
     let view = client
-        .wait("menu du serveur ouvert", |view| {
+        .wait("server menu open", |view| {
             shown(view).is_some_and(|server| server.menu.is_some())
         })
         .await;
     client.send(Intent::ToggleServerMenu);
     client
-        .wait("menu du serveur fermé", |view| {
+        .wait("server menu closed", |view| {
             shown(view).is_some_and(|server| server.menu.is_none())
         })
         .await;
     shown(&view)
         .and_then(|server| server.menu.clone())
-        .expect("entrées du menu")
+        .expect("menu entries")
 }
 
-/// Devient admin par le jeton du premier démarrage, saisi depuis le menu
-/// du serveur (F65), qui propose ensuite l'administration ; un jeton faux
-/// est refusé lisiblement.
+/// Becomes admin through the first-start token, typed from the server
+/// menu (F65), which then offers administration; a wrong token
+/// is refused readably.
 pub(super) async fn redeem(client: &mut Client, token: &str) {
     assert_eq!(
         server_menu(client).await,
@@ -81,13 +81,13 @@ pub(super) async fn redeem(client: &mut Client, token: &str) {
     );
     let server = shown(&client.views.borrow())
         .map(|server| server.id)
-        .expect("serveur affiché");
+        .expect("server displayed");
     client.send(Intent::ToggleServerMenu);
     client.send(ServerMenuItem::AdminToken.intent(server));
     client.send(Intent::Edit(Field::AdminToken, "00".repeat(16)));
     client.send(Intent::RedeemToken);
     client
-        .wait("jeton refusé", |view| {
+        .wait("token refused", |view| {
             token_error(view) == Some("Jeton invalide ou déjà utilisé")
         })
         .await;
@@ -108,7 +108,7 @@ pub(super) async fn redeem(client: &mut Client, token: &str) {
     );
 }
 
-/// Identifiant de l'utilisateur, lu dans le menu d'administration.
+/// Identifier of the user, read in the admin menu.
 async fn own_id(client: &mut Client) -> UserId {
     client.send(Intent::Admin(AdminIntent::Open));
     client.send(Intent::Admin(AdminIntent::ShowTab(AdminTab::Members)));
@@ -119,13 +119,13 @@ async fn own_id(client: &mut Client) -> UserId {
         .await;
     let me = admin_view(&view)
         .and_then(|admin| admin.members.iter().find(|member| member.me))
-        .expect("soi-même parmi les membres")
+        .expect("oneself among the members")
         .id;
     client.send(Intent::Cancel);
     me
 }
 
-/// F13, F26 : crée un canal vocal puis monte son débit.
+/// F13, F26: creates a voice channel then raises its bitrate.
 async fn create_voice_channel_and_raise_bitrate(alice: &mut Client, bob: &mut Client) {
     alice.send(Intent::Admin(AdminIntent::Open));
     alice.send(Intent::Edit(Field::NewChannel, "raid".into()));
@@ -134,7 +134,7 @@ async fn create_voice_channel_and_raise_bitrate(alice: &mut Client, bob: &mut Cl
     )));
     alice.send(Intent::Admin(AdminIntent::CreateChannel));
     let view = alice
-        .wait("canal créé", |view| {
+        .wait("channel created", |view| {
             admin_view(view).is_some_and(|admin| admin.channels.iter().any(|c| c.name == "raid"))
         })
         .await;
@@ -148,7 +148,7 @@ async fn create_voice_channel_and_raise_bitrate(alice: &mut Client, bob: &mut Cl
     })
     .await;
     alice
-        .wait("débit à 80 kbit/s", |view| {
+        .wait("bitrate at 80 kbit/s", |view| {
             admin_view(view).is_some_and(|admin| {
                 admin
                     .channels
@@ -159,8 +159,8 @@ async fn create_voice_channel_and_raise_bitrate(alice: &mut Client, bob: &mut Cl
         .await;
 }
 
-/// Identifiant d'un membre en ligne, lu dans le menu d'administration
-/// (laissé ouvert sur l'onglet des membres).
+/// Identifier of an online member, read in the admin menu
+/// (left open on the members tab).
 pub(super) async fn member_id(admin: &mut Client, nickname: &str) -> UserId {
     admin.send(Intent::Admin(AdminIntent::Open));
     admin.send(Intent::Admin(AdminIntent::ShowTab(AdminTab::Members)));
@@ -178,20 +178,20 @@ pub(super) async fn member_id(admin: &mut Client, nickname: &str) -> UserId {
         .id
 }
 
-/// F41 : bannit Bob pour deux heures ; il est déconnecté avec la date de fin.
+/// F41: bans Bob for two hours; he is disconnected with the end date.
 async fn ban_for_two_hours(alice: &mut Client, bob: &mut Client) {
     let bob_id = member_id(alice, "bob").await;
     alice.send(Intent::Admin(AdminIntent::StartBan(bob_id)));
     alice.send(Intent::Admin(AdminIntent::SelectBan(BanChoice::Custom)));
     alice.send(Intent::Edit(Field::BanDuration, "2h".into()));
     alice.send(Intent::Submit(Field::BanDuration));
-    bob.wait("Bob banni pour une durée", |view| match &view.main {
+    bob.wait("Bob banned for a duration", |view| match &view.main {
         MainView::Offline(offline) => offline.status.starts_with("Banni jusqu'au"),
         MainView::Empty | MainView::Home(_) | MainView::Servers(_) | MainView::Server(_) => false,
     })
     .await;
     alice
-        .wait("Bob n'est plus en ligne", |view| {
+        .wait("Bob is no longer online", |view| {
             admin_view(view).is_some_and(|admin| admin.members.iter().all(|m| m.nickname != "bob"))
         })
         .await;
@@ -201,13 +201,13 @@ async fn ban_for_two_hours(alice: &mut Client, bob: &mut Client) {
 async fn token_then_channel_bitrate_and_timed_ban() {
     let data = tempfile::tempdir().expect("dossier temporaire");
     let server = server(data.path()).await;
-    let token = server.admin_token().expect("jeton du premier démarrage");
+    let token = server.admin_token().expect("first-start token");
     let mut alice = Client::launch().await;
     let mut bob = Client::launch().await;
     alice.add_server(&server, "alice").await;
     bob.add_server(&server, "bob").await;
     redeem(&mut alice, &token.to_hex()).await;
-    // F65 : Bob, resté membre, n'a que le jeton admin dans son menu.
+    // F65: Bob, who stayed a member, has only the admin token in his menu.
     assert_eq!(
         server_menu(&mut bob).await,
         [
@@ -225,7 +225,7 @@ async fn token_then_channel_bitrate_and_timed_ban() {
     server.shutdown().await;
 }
 
-/// Ligne d'un canal dans le menu d'administration ouvert.
+/// Row of a channel in the open admin menu.
 fn admin_channel<'a>(view: &'a AppView, name: &str) -> Option<&'a AdminChannelView> {
     admin_view(view)?
         .channels
@@ -241,8 +241,8 @@ fn audience(row: &AdminChannelView) -> &ChannelSettingView {
     &row.audience
 }
 
-/// Clique le bouton d'un réglage du canal (F57, F73) et attend la
-/// nouvelle valeur dans le menu.
+/// Clicks a channel setting's button (F57, F73) and waits for the
+/// new value in the menu.
 async fn toggle_channel(
     alice: &mut Client,
     name: &str,
@@ -250,7 +250,7 @@ async fn toggle_channel(
     expected: &str,
 ) {
     let view = alice
-        .wait("canal dans le menu", |view| {
+        .wait("channel in the menu", |view| {
             admin_channel(view, name).is_some()
         })
         .await;
@@ -263,21 +263,21 @@ async fn toggle_channel(
         .await;
 }
 
-/// Le chat affiché montre un message de ce texte.
+/// The displayed chat shows a message with this text.
 fn chat_shows(view: &AppView, body: &str) -> bool {
     shown(view)
         .and_then(|server| server.chat())
         .is_some_and(|chat| chat.messages.iter().any(|message| message.body == body))
 }
 
-/// F57, F73 : Alice règle l'historique et l'accès d'« accueil » depuis
-/// l'application ; Bob, arrivé après son message, le lit, puis ne voit
-/// plus le canal tant qu'il est réservé aux admins.
+/// F57, F73: Alice sets the history and access of "accueil" from
+/// the application; Bob, who arrived after his message, reads it, then no longer
+/// sees the channel as long as it is reserved to admins.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn channel_history_and_audience_set_from_the_app() {
     let data = tempfile::tempdir().expect("dossier temporaire");
     let server = server(data.path()).await;
-    let token = server.admin_token().expect("jeton du premier démarrage");
+    let token = server.admin_token().expect("first-start token");
     let mut alice = Client::launch().await;
     alice.add_server(&server, "alice").await;
     redeem(&mut alice, &token.to_hex()).await;
@@ -287,7 +287,7 @@ async fn channel_history_and_audience_set_from_the_app() {
     alice.send(Intent::Edit(Field::Composer, "bienvenue".into()));
     alice.send(Intent::SendDraft);
     alice
-        .wait("message envoyé", |view| chat_shows(view, "bienvenue"))
+        .wait("message sent", |view| chat_shows(view, "bienvenue"))
         .await;
 
     alice.send(Intent::Admin(AdminIntent::Open));
@@ -295,18 +295,18 @@ async fn channel_history_and_audience_set_from_the_app() {
     let mut bob = Client::launch().await;
     bob.add_server(&server, "bob").await;
     bob.send(Intent::SelectChannel(accueil));
-    bob.wait("message antérieur lu par Bob", |view| {
+    bob.wait("earlier message read by Bob", |view| {
         chat_shows(view, "bienvenue")
     })
     .await;
 
     toggle_channel(&mut alice, "accueil", audience, "Réservé aux admins").await;
-    bob.wait("canal caché à Bob", |view| {
+    bob.wait("channel hidden from Bob", |view| {
         channel(view, "accueil").is_none()
     })
     .await;
     toggle_channel(&mut alice, "accueil", audience, "Pour tous").await;
-    bob.wait("canal rendu à Bob", |view| {
+    bob.wait("channel given back to Bob", |view| {
         channel(view, "accueil").is_some()
     })
     .await;
@@ -316,7 +316,7 @@ async fn channel_history_and_audience_set_from_the_app() {
     server.shutdown().await;
 }
 
-/// F03 : importe l'identité d'un fichier, après l'avertissement.
+/// F03: imports the identity from a file, after the warning.
 async fn import_identity(carol: &mut Client, file: &std::path::Path) {
     open_identity(carol);
     carol.send(Intent::Edit(
@@ -331,7 +331,7 @@ async fn import_identity(carol: &mut Client, file: &std::path::Path) {
         .await;
     carol.send(Intent::ConfirmImport);
     carol
-        .wait("identité importée", |view| {
+        .wait("identity imported", |view| {
             identity_view(view).is_some_and(|identity| identity.message.is_some())
         })
         .await;
@@ -341,7 +341,7 @@ async fn import_identity(carol: &mut Client, file: &std::path::Path) {
 async fn exported_identity_imported_elsewhere_is_the_same_user() {
     let data = tempfile::tempdir().expect("dossier temporaire");
     let server = server(data.path()).await;
-    let token = server.admin_token().expect("jeton du premier démarrage");
+    let token = server.admin_token().expect("first-start token");
     let mut alice = Client::launch().await;
     alice.add_server(&server, "alice").await;
     redeem(&mut alice, &token.to_hex()).await;
@@ -353,22 +353,22 @@ async fn exported_identity_imported_elsewhere_is_the_same_user() {
     alice.send(Intent::PathChosen(file.clone()));
     alice.send(Intent::ExportIdentity);
     alice
-        .wait("identité exportée", |view| {
+        .wait("identity exported", |view| {
             identity_view(view).is_some_and(|identity| identity.message.is_some())
         })
         .await;
     alice.shutdown().await;
 
-    // Un autre poste, avec sa propre identité générée au lancement, où le
-    // serveur est déjà enregistré sous le pseudo « carol ».
+    // Another machine, with its own identity generated at launch, where the
+    // server is already registered under the nickname "carol".
     let mut carol = Client::launch().await;
     carol.add_server(&server, "carol").await;
     import_identity(&mut carol, &file).await;
     carol.send(Intent::Cancel);
-    // « carol » reste lié à l'ancienne identité (F04) : la reconnexion est
-    // refusée et l'écran dit quoi faire.
+    // "carol" stays tied to the old identity (F04): the reconnection is
+    // refused and the screen says what to do.
     let view = carol
-        .wait("pseudo refusé, expliqué", |view| {
+        .wait("nickname refused, explained", |view| {
             view.servers
                 .iter()
                 .any(|item| item.status.contains("importé une identité"))
@@ -376,15 +376,15 @@ async fn exported_identity_imported_elsewhere_is_the_same_user() {
         .await;
     carol.send(Intent::RemoveServer(view.servers[0].id));
     carol
-        .wait("retrait à confirmer", |view| {
+        .wait("removal to confirm", |view| {
             matches!(view.modal, Some(ModalView::RemoveServer(_)))
         })
         .await;
     carol.send(Intent::ConfirmRemoveServer);
-    // Le pseudo de l'identité importée : c'est bien celui d'Alice.
+    // The nickname of the imported identity: it is indeed Alice's.
     carol.add_server(&server, "alice").await;
     carol
-        .wait("même rôle qu'Alice", |view| {
+        .wait("same role as Alice", |view| {
             shown(view).is_some_and(|server| server.admin)
         })
         .await;

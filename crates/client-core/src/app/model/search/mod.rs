@@ -1,9 +1,9 @@
-//! Recherche (F220 à F224), côté modèle : barre de la rangée du haut
-//! (texte et portée), résultats ouverts dans la colonne de droite, pages
-//! demandées une à une. Ce qui est lisible est décidé par le serveur : la
-//! liste ne montre que ce qu'il rend, et ne retire que ce qu'il annonce
-//! supprimé, modifié, ou devenu illisible (saut refusé, disposition
-//! changée : la recherche est alors relancée).
+//! Search (F220 to F224), model side: top row bar
+//! (text and scope), results open in the right column, pages
+//! requested one by one. What is readable is decided by the server: the
+//! list only shows what it returns, and only removes what it announces
+//! deleted, edited, or become unreadable (jump refused, layout
+//! changed: the search is then relaunched).
 
 mod events;
 mod excerpts;
@@ -23,37 +23,37 @@ use crate::state::ServerState;
 use crate::state::search::{SearchList, SearchRequest, SearchRequests};
 use excerpts::SearchExcerpts;
 
-/// Barre de recherche et demandes en route, hors des résultats ouverts.
+/// Search bar and requests on their way, apart from the open results.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct SearchMemory {
-    /// Texte de la barre (F220).
+    /// Bar text (F220).
     pub(crate) bar: FieldText,
     /// Server shown when the bar was last followed: the bar is emptied
     /// when another one is shown.
     bar_server: Option<ServerId>,
-    /// Portée choisie pour la recherche suivante ; « Ce canal » par
-    /// défaut (F220).
+    /// Scope chosen for the next search; "This channel" by
+    /// default (F220).
     pub(crate) scope: SearchScopeChoice,
-    /// Demande en route et demande qui attend son tour.
+    /// Request on its way and request waiting its turn.
     requests: SearchRequests,
-    /// Numéro de la dernière recherche lancée.
+    /// Number of the last search launched.
     searches: u64,
-    /// Numéro de la dernière demande de page.
+    /// Number of the last page request.
     tickets: u64,
-    /// Fermetures de la recherche : chacune rend le focus à la zone
-    /// d'écriture.
+    /// Closings of the search: each gives the focus back to the
+    /// composer.
     closes: u64,
 }
 
 impl SearchMemory {
-    /// Nombre de fermetures de la recherche, numéro du focus de la zone
-    /// d'écriture.
+    /// Number of closings of the search, focus number of the
+    /// composer.
     pub(crate) fn closes(&self) -> u64 {
         self.closes
     }
 }
 
-/// Recherche ouverte dans la colonne de droite (F222).
+/// Search open in the right column (F222).
 #[derive(Debug, Clone)]
 pub(crate) struct SearchPanel {
     server: ServerId,
@@ -61,23 +61,23 @@ pub(crate) struct SearchPanel {
 }
 
 impl SearchPanel {
-    /// Serveur où la recherche a été lancée.
+    /// Server where the search was launched.
     pub(crate) fn server(&self) -> ServerId {
         self.server
     }
 }
 
-/// Ce que la recherche ouverte a donné.
+/// What the open search gave.
 #[derive(Debug, Clone)]
 pub(crate) enum Lookup {
-    /// Aucun mot d'au moins deux caractères : rien n'est envoyé (F221).
+    /// No word of at least two characters: nothing is sent (F221).
     TooShort,
-    /// Recherche envoyée, et ses résultats.
+    /// Search sent, and its results.
     Sent(Box<Running>),
 }
 
 impl Lookup {
-    /// Recherche envoyée, s'il y en a une.
+    /// Search sent, if there is one.
     fn sent(&self) -> Option<&Running> {
         match self {
             Self::Sent(running) => Some(running),
@@ -85,7 +85,7 @@ impl Lookup {
         }
     }
 
-    /// Recherche envoyée, à modifier.
+    /// Search sent, to modify.
     fn sent_mut(&mut self) -> Option<&mut Running> {
         match self {
             Self::Sent(running) => Some(running),
@@ -94,45 +94,45 @@ impl Lookup {
     }
 }
 
-/// Recherche envoyée au serveur et ses résultats.
+/// Search sent to the server and its results.
 #[derive(Debug, Clone)]
 pub(crate) struct Running {
     scope: SearchScope,
     query: SearchQuery,
-    /// Mots cherchés, pour suivre un résultat modifié (F224) et mettre
-    /// les mots trouvés en évidence (F222) par la règle de `crates/text`.
+    /// Searched words, to follow an edited result (F224) and highlight
+    /// the found words (F222) by the rule of `crates/text`.
     pub(crate) words: Query,
-    /// Numéro de la recherche : une page d'une recherche plus ancienne
-    /// n'est pas montrée.
+    /// Number of the search: a page of an older search
+    /// is not shown.
     search: u64,
     pub(crate) list: SearchList,
     pub(crate) fetch: Fetch,
-    /// Canaux du serveur et leur réglage d'historique à la dernière
-    /// demande : s'ils changent, ce que le lecteur peut lire a pu changer.
+    /// Channels of the server and their history setting at the last
+    /// request: if they change, what the reader can read may have changed.
     layout: Vec<(ChannelId, HistoryMode)>,
     pub(crate) excerpts: SearchExcerpts,
 }
 
 impl Running {
-    /// Cette demande de page sert-elle cette recherche ?
+    /// Does this page request serve this search?
     fn serves(&self, request: &SearchRequest) -> bool {
         self.search == request.search
     }
 }
 
-/// Où en est la dernière page demandée.
+/// Where the last requested page stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Fetch {
-    /// Demandée, en route ou en attente de son tour.
+    /// Requested, on its way or waiting its turn.
     Waiting,
-    /// Arrivée.
+    /// Arrived.
     Settled,
-    /// Refusée ou perdue : « Réessayer » la redemande.
+    /// Refused or lost: "Retry" requests it again.
     Failed(RequestError),
 }
 
 impl AppModel {
-    /// Action sur la recherche (F220, F222).
+    /// Action on the search (F220, F222).
     pub(super) fn search_intent(
         &mut self,
         action: SearchIntent,
@@ -146,8 +146,8 @@ impl AppModel {
             }
             SearchIntent::More => self.more_results(),
             SearchIntent::Retry => self.retry_search(),
-            // Échap dans la barre ferme d'abord le sélecteur d'emojis
-            // ouvert par-dessus (F206), comme partout ailleurs.
+            // Esc in the bar first closes the emoji picker
+            // open over it (F206), as everywhere else.
             SearchIntent::Close if self.reacting.close_picker() => Vec::new(),
             SearchIntent::Close => {
                 self.close_search();
@@ -229,8 +229,8 @@ impl AppModel {
         self.request_results(None)
     }
 
-    /// « Voir plus de résultats » : les résultats plus anciens que le
-    /// dernier reçu (F222), une fois la page précédente arrivée.
+    /// "See more results": the results older than the
+    /// last one received (F222), once the previous page has arrived.
     fn more_results(&mut self) -> Vec<Command> {
         let next = self
             .running()
@@ -242,8 +242,8 @@ impl AppModel {
         }
     }
 
-    /// « Réessayer » : la page refusée ou perdue est redemandée, la
-    /// première si aucune n'est arrivée.
+    /// "Retry": the refused or lost page is requested again, the
+    /// first one if none has arrived.
     fn retry_search(&mut self) -> Vec<Command> {
         let Some(running) = self.running() else {
             return Vec::new();
@@ -259,9 +259,9 @@ impl AppModel {
         self.request_results(cursor)
     }
 
-    /// Ferme la recherche : la colonne revient aux membres, la barre se
-    /// vide et reprend « Ce canal », la zone d'écriture reprend le focus.
-    /// Une page encore en route sera ignorée.
+    /// Closes the search: the column goes back to the members, the bar
+    /// empties and goes back to "This channel", the composer takes the focus back.
+    /// A page still on its way will be ignored.
     fn close_search(&mut self) {
         if self.side.shown.search().is_some() {
             self.show_side(Side::Members);
@@ -271,9 +271,9 @@ impl AppModel {
         self.side.search.closes += 1;
     }
 
-    /// Les résultats ne sont plus montrés (fermés, remplacés par les
-    /// épinglés, autre serveur) : la barre se vide et reprend « Ce
-    /// canal ». Une page encore en route sera ignorée.
+    /// The results are no longer shown (closed, replaced by the
+    /// pinned, other server): the bar empties and goes back to "This
+    /// channel". A page still on its way will be ignored.
     pub(super) fn search_closed(&mut self) {
         self.side.search.requests.drop_queued();
         self.side.search.bar.write("", &mut self.revisions);
@@ -295,12 +295,12 @@ impl AppModel {
         }
     }
 
-    /// Recherche envoyée et ouverte.
+    /// Search sent and open.
     pub(super) fn running(&self) -> Option<&Running> {
         self.side.shown.search()?.lookup.sent()
     }
 
-    /// Recherche envoyée et ouverte sur ce serveur, à modifier.
+    /// Search sent and open on this server, to modify.
     pub(super) fn running_on(&mut self, server: ServerId) -> Option<&mut Running> {
         let panel = self.side.shown.search_mut()?;
         if panel.server != server {
@@ -309,15 +309,15 @@ impl AppModel {
         panel.lookup.sent_mut()
     }
 
-    /// Un saut vers ce message a été refusé : il n'est plus lisible, son
-    /// résultat est retiré (F224).
+    /// A jump to this message was refused: it is no longer readable, its
+    /// result is removed (F224).
     pub(super) fn search_result_gone(&mut self, server: ServerId, message: MessageId) {
         if let Some(running) = self.running_on(server) {
             running.list.removed(message);
         }
     }
 
-    /// Tire les extraits des résultats ouverts, avant chaque écran publié
+    /// Draws the excerpts of the open results, before each published screen
     /// (F193, F222).
     pub(super) fn sync_search_excerpts(&mut self, states: &dyn ServerStates) {
         let Some(server) = self.side.shown.search().map(SearchPanel::server) else {
@@ -334,7 +334,7 @@ impl AppModel {
     }
 }
 
-/// Canaux du serveur et leur réglage d'historique.
+/// Channels of the server and their history setting.
 fn layout(state: &ServerState) -> Vec<(ChannelId, HistoryMode)> {
     state
         .channels()

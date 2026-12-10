@@ -1,7 +1,7 @@
-//! Mise en forme des messages vue par le modèle (F190 à F202) : chaque
-//! mise en forme, bascule à chaud du réglage du canal, spoilers révélés et
-//! oubliés, analyse gardée avec le message, barre d'outils et raccourcis de
-//! la zone d'écriture (F195, F196).
+//! Message formatting seen by the model (F190 to F202): each
+//! formatting, live toggle of the channel setting, spoilers revealed and
+//! forgotten, parsing kept with the message, toolbar and shortcuts of
+//! the composer (F195, F196).
 
 use std::sync::Arc;
 
@@ -18,7 +18,7 @@ use crate::servers::ServerId;
 
 const SERVER: ServerId = ServerId(1);
 
-/// Les huit mises en forme dans un même message.
+/// The eight formattings in a single message.
 const ALL: &str =
     "**gras** *italique* ~~barré~~ `code` ||caché||\n```\nbloc\n```\n> cité\n- puce\n1. un";
 
@@ -28,7 +28,7 @@ fn harness() -> Harness {
     harness
 }
 
-/// Bob écrit `body` (message `id`) dans « annonces », le canal affiché.
+/// Bob writes `body` (message `id`) in "annonces", the displayed channel.
 fn post(harness: &mut Harness, id: u64, body: &str) {
     let mut sent = message(id, ANNONCES, BOB);
     sent.body = MessageBody::new(body).unwrap();
@@ -39,16 +39,16 @@ fn shown(harness: &Harness, id: u64) -> MessageView {
     harness
         .server_view()
         .chat()
-        .expect("chat affiché")
+        .expect("displayed chat")
         .messages
         .iter()
         .find(|message| message.id == message_id(id))
         .cloned()
-        .expect("message affiché")
+        .expect("displayed message")
 }
 
-/// Réglage de mise en forme d'« annonces », reçu comme le fait le serveur
-/// (`layout_changed`, F199) ; rend les effets.
+/// Formatting setting of "annonces", received as the server does
+/// (`layout_changed`, F199); returns the effects.
 fn set_formatting(harness: &mut Harness, formatting: ChannelFormatting) -> Vec<Command> {
     let state = harness.states.servers.get(&SERVER).expect("serveur");
     let categories = state.categories().to_vec();
@@ -67,7 +67,7 @@ fn set_formatting(harness: &mut Harness, formatting: ChannelFormatting) -> Vec<C
     )
 }
 
-/// Effets qui redemandent l'historique d'un canal.
+/// Effects that request a channel's history again.
 fn reloads(commands: &[Command]) -> bool {
     commands
         .iter()
@@ -84,7 +84,7 @@ fn hidden(text: &RichText) -> usize {
         .count()
 }
 
-/// F190, F191, F192 : la vue du message porte chaque mise en forme.
+/// F190, F191, F192: the message view carries each formatting.
 #[test]
 fn every_format_reaches_the_message_view() {
     let mut harness = harness();
@@ -105,22 +105,19 @@ fn every_format_reaches_the_message_view() {
         .blocks
         .iter()
         .map(|block| match block {
-            RichBlock::Paragraph(_) => "paragraphe",
+            RichBlock::Paragraph(_) => "paragraph",
             RichBlock::Code(_) => "code",
-            RichBlock::Quote(_) => "citation",
-            RichBlock::BulletList(_) => "puces",
-            RichBlock::NumberedList(_) => "numéros",
+            RichBlock::Quote(_) => "quote",
+            RichBlock::BulletList(_) => "bullets",
+            RichBlock::NumberedList(_) => "numbers",
         })
         .collect();
-    assert_eq!(
-        kinds,
-        ["paragraphe", "code", "citation", "puces", "numéros"]
-    );
+    assert_eq!(kinds, ["paragraph", "code", "quote", "bullets", "numbers"]);
 }
 
-/// F199, F200 : désactivée, le message s'affiche en texte brut, signes
-/// compris ; réactivée, il retrouve sa mise en forme, sans rien
-/// redemander au serveur.
+/// F199, F200: disabled, the message is displayed as raw text, markers
+/// included; re-enabled, it gets its formatting back, without asking
+/// the server for anything.
 #[test]
 fn the_channel_setting_switches_without_reloading() {
     let mut harness = harness();
@@ -147,8 +144,8 @@ fn the_channel_setting_switches_without_reloading() {
     assert_eq!(shown(&harness, 10).text, formatted);
 }
 
-/// F193 : un clic révèle un spoiler sur deux ; le changement de canal,
-/// la modification du message et le changement de réglage le remasquent.
+/// F193: a click reveals one spoiler out of two; changing channel,
+/// editing the message and changing the setting mask them again.
 #[test]
 fn a_revealed_spoiler_is_forgotten() {
     let mut harness = harness();
@@ -163,7 +160,7 @@ fn a_revealed_spoiler_is_forgotten() {
     harness.intent(Intent::SelectChannel(channel(ANNONCES)));
     assert_eq!(hidden(&shown(&harness, 10).text), 2);
 
-    // Modification du message.
+    // Edit of the message.
     harness.intent(Intent::RevealSpoiler(message_id(10), 0));
     assert_eq!(hidden(&shown(&harness, 10).text), 1);
     let mut edited = message(10, ANNONCES, BOB);
@@ -172,15 +169,15 @@ fn a_revealed_spoiler_is_forgotten() {
     harness.message(SERVER, ServerMessage::MessageEdited { message: edited });
     assert_eq!(hidden(&shown(&harness, 10).text), 2);
 
-    // Changement de réglage, aller et retour.
+    // Setting change, back and forth.
     harness.intent(Intent::RevealSpoiler(message_id(10), 0));
     set_formatting(&mut harness, ChannelFormatting::Disabled);
     set_formatting(&mut harness, ChannelFormatting::Enabled);
     assert_eq!(hidden(&shown(&harness, 10).text), 2);
 }
 
-/// L'analyse est gardée avec le message : la frappe dans la zone
-/// d'écriture, qui republie l'écran, ne la refait pas.
+/// The parsing is kept with the message: typing in the composer,
+/// which republishes the screen, does not redo it.
 #[test]
 fn the_analysis_is_kept_with_the_message() {
     let mut harness = harness();
@@ -191,7 +188,7 @@ fn the_analysis_is_kept_with_the_message() {
             .model
             .bodies
             .shown(place, message_id(10), ALL)
-            .expect("document gardé");
+            .expect("kept document");
         Arc::clone(kept.document)
     };
     let before = kept(&harness);
@@ -200,8 +197,8 @@ fn the_analysis_is_kept_with_the_message() {
     assert!(Arc::ptr_eq(&before, &kept(&harness)));
 }
 
-/// F199 : « Mise en forme : activée / désactivée » dans l'administration
-/// du canal ; le clic demande l'autre réglage au serveur.
+/// F199: "Formatting: enabled / disabled" in the channel
+/// administration; the click asks the server for the other setting.
 #[test]
 fn an_admin_switches_the_channel_formatting() {
     let mut harness = harness();
@@ -238,19 +235,19 @@ fn composer(harness: &Harness) -> ComposerView {
     harness
         .server_view()
         .chat()
-        .expect("chat affiché")
+        .expect("displayed chat")
         .composer
         .clone()
 }
 
-/// Brouillon publié : texte, sélection à reprendre (ancre, curseur) et
-/// révision.
+/// Published draft: text, selection to restore (anchor, cursor) and
+/// revision.
 fn draft(harness: &Harness) -> (String, Option<usize>, Option<usize>, u64) {
     let draft = composer(harness).draft;
     (draft.text, draft.anchor, draft.cursor, draft.revision)
 }
 
-/// Texte de la requête d'envoi ou de modification partie.
+/// Text of the send or edit request that went out.
 fn body_sent(commands: &[Command]) -> Option<&str> {
     commands.iter().find_map(|command| match command {
         Command::Request {
@@ -262,10 +259,10 @@ fn body_sent(commands: &[Command]) -> Option<&str> {
     })
 }
 
-/// F195 : la barre propose les sept boutons, dans l'ordre ; un bouton
-/// réécrit le brouillon et la sélection qui en résulte (que l'interface
-/// reprend par la révision) ; le second clic enlève. Une sélection hors
-/// du brouillon ne fait rien.
+/// F195: the toolbar offers the seven buttons, in order; a button
+/// rewrites the draft and the resulting selection (which the interface
+/// takes back through the revision); the second click removes. A selection outside
+/// the draft does nothing.
 #[test]
 fn the_toolbar_formats_the_draft() {
     let mut harness = harness();
@@ -295,26 +292,26 @@ fn the_toolbar_formats_the_draft() {
         (text.as_str(), anchor, cursor),
         ("un mot", Some(3), Some(6))
     );
-    // Sans sélection : curseur entre les signes, sans ancre.
+    // Without a selection: cursor between the markers, without an anchor.
     harness.intent(Intent::Format(FormatButton::Spoiler, 6..6));
     let (text, anchor, cursor, last) = draft(&harness);
     assert_eq!(
         (text.as_str(), anchor, cursor),
         ("un mot||||", None, Some(8))
     );
-    // Sélection hors du brouillon : rien.
+    // Selection outside the draft: nothing.
     harness.intent(Intent::Format(FormatButton::Bold, 3..99));
     assert_eq!(draft(&harness).3, last);
-    // Le curseur signalé ensuite par l'interface remplace la sélection.
+    // The cursor then reported by the interface replaces the selection.
     harness.intent(Intent::Format(FormatButton::Bold, 0..2));
     assert!(draft(&harness).1.is_some());
     harness.intent(Intent::Caret(Field::Composer, 2));
     assert_eq!(draft(&harness).1, None);
 }
 
-/// F200 : dans un canal sans mise en forme, la barre disparaît et les
-/// boutons comme les raccourcis ne font rien ; réactivée, la barre
-/// revient.
+/// F200: in a channel without formatting, the toolbar disappears and the
+/// buttons as well as the shortcuts do nothing; re-enabled, the toolbar
+/// comes back.
 #[test]
 fn no_toolbar_nor_shortcut_without_formatting() {
     let mut harness = harness();
@@ -331,8 +328,8 @@ fn no_toolbar_nor_shortcut_without_formatting() {
     assert_eq!(composer(&harness).toolbar.len(), FormatButton::ALL.len());
 }
 
-/// F195, F33 : la barre sert pendant la modification d'un message, et la
-/// modification part avec la mise en forme.
+/// F195, F33: the toolbar works while editing a message, and the
+/// edit goes out with the formatting.
 #[test]
 fn the_toolbar_works_while_editing_a_message() {
     let mut harness = harness();
@@ -348,8 +345,8 @@ fn the_toolbar_works_while_editing_a_message() {
     assert_eq!(body_sent(&commands), Some("*à revoir*"));
 }
 
-/// F197 : Entrée envoie le brouillon, sauts de ligne compris (Maj+Entrée,
-/// côté interface, ne fait qu'en insérer un).
+/// F197: Enter sends the draft, line breaks included (Shift+Enter,
+/// on the interface side, only inserts one).
 #[test]
 fn enter_sends_a_draft_of_several_lines() {
     let mut harness = harness();

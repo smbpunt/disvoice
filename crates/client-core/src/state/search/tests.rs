@@ -1,5 +1,5 @@
-//! Résultats d'une recherche et demandes en route (F222, F224), sans
-//! réseau.
+//! Search results and requests in flight (F222, F224), without
+//! network.
 
 use disvoice_protocol::{
     ChannelId, ChatMessage, HistoryState, MentionSet, MessageBody, MessageId, Nickname, PinState,
@@ -32,7 +32,7 @@ fn message(number: u64, body: &str) -> ChatMessage {
     }
 }
 
-/// Résultats `ids`, du plus récent au plus ancien comme dans
+/// Results `ids`, from newest to oldest as in
 /// `search_results`.
 fn found(ids: &[u64]) -> Vec<ChatMessage> {
     ids.iter()
@@ -53,9 +53,9 @@ fn request(server: u32, search: u64, ticket: u64) -> SearchRequest {
     }
 }
 
-/// F222 : la première page remplit la liste ; la suivante part du plus
-/// ancien résultat reçu et n'ajoute que des résultats plus anciens, sans
-/// doublon.
+/// F222: the first page fills the list; the next one starts from the
+/// oldest result received and adds only older results, without
+/// duplicates.
 #[test]
 fn pages_follow_the_oldest_result_without_duplicates() {
     let mut list = SearchList::default();
@@ -64,14 +64,14 @@ fn pages_follow_the_oldest_result_without_duplicates() {
     list.page(None, &found(&[90, 70, 50]), MORE);
     assert_eq!(listed(&list), [90, 70, 50]);
     assert_eq!(list.next_page(), Some(id(50)));
-    // Une page qui reprendrait un résultat déjà là n'en fait pas un double.
+    // A page that would repeat a result already there does not make it a duplicate.
     list.page(Some(id(50)), &found(&[50, 40, 30]), DONE);
     assert_eq!(listed(&list), [90, 70, 50, 40, 30]);
     assert_eq!(list.next_page(), None);
 }
 
-/// La borne de la page suivante reste le plus ancien résultat reçu, même
-/// s'il a été retiré depuis.
+/// The bound of the next page stays the oldest result received, even
+/// if it was removed since.
 #[test]
 fn the_cursor_survives_a_removed_result() {
     let mut list = SearchList::default();
@@ -83,7 +83,7 @@ fn the_cursor_survives_a_removed_result() {
     assert_eq!(list.next_page(), Some(id(50)));
 }
 
-/// Une première page vide, complète : aucun résultat, rien à charger.
+/// An empty, complete first page: no result, nothing to load.
 #[test]
 fn an_empty_first_page_is_complete() {
     let mut list = SearchList::default();
@@ -93,8 +93,8 @@ fn an_empty_first_page_is_complete() {
     assert_eq!(list.next_page(), None);
 }
 
-/// Une page suivante sans première page n'est pas montrée ; une nouvelle
-/// première page remplace tout.
+/// A later page without a first page is not shown; a new
+/// first page replaces everything.
 #[test]
 fn a_first_page_replaces_everything() {
     let mut list = SearchList::default();
@@ -106,9 +106,9 @@ fn a_first_page_replaces_everything() {
     assert_eq!(list.next_page(), None);
 }
 
-/// F224 : un résultat modifié qui correspond encore montre son nouveau
-/// texte, sinon il sort ; un message qui n'est pas un résultat n'entre
-/// pas.
+/// F224: an edited result that still matches shows its new
+/// text, otherwise it leaves; a message that is not a result does not
+/// enter.
 #[test]
 fn an_edited_result_stays_only_if_it_still_matches() {
     let query = Query::new("ete");
@@ -123,8 +123,8 @@ fn an_edited_result_stays_only_if_it_still_matches() {
     assert_eq!(listed(&list), [90]);
 }
 
-/// Une seule demande en route : la suivante attend, une plus récente la
-/// remplace, et part quand la première a sa page.
+/// A single request in flight: the next one waits, a more recent one
+/// replaces it, and goes out when the first has its page.
 #[test]
 fn one_request_at_a_time() {
     let mut requests = SearchRequests::default();
@@ -132,7 +132,7 @@ fn one_request_at_a_time() {
     assert_eq!(requests.submit(request(1, 2, 2)), None);
     assert_eq!(requests.submit(request(1, 3, 3)), None);
     assert_eq!(requests.next(), None);
-    // La page en retard est rattachée à la première demande.
+    // The late page is attached to the first request.
     assert_eq!(requests.answered(ServerId(1)), Some(request(1, 1, 1)));
     assert_eq!(requests.next(), Some(request(1, 3, 3)));
     assert_eq!(requests.answered(ServerId(2)), None);
@@ -140,8 +140,8 @@ fn one_request_at_a_time() {
     assert_eq!(requests.answered(ServerId(1)), None);
 }
 
-/// Un refus termine sa demande, et seulement elle ; une coupure oublie les
-/// demandes de sa connexion ; une recherche fermée n'envoie plus la sienne.
+/// A refusal ends its request, and only it; a cut forgets the
+/// requests of its connection; a closed search no longer sends its own.
 #[test]
 fn refusals_and_losses_end_their_requests() {
     let mut requests = SearchRequests::default();

@@ -1,6 +1,6 @@
-//! Colonne de droite d'un serveur (F183) : ce qu'elle montre est un état
-//! du modèle, les membres en ligne, la liste des épinglés du chat affiché
-//! (F218) ou les résultats d'une recherche (F222), un seul à la fois.
+//! Right column of a server (F183): what it shows is a model state,
+//! the online members, the pinned list of the displayed chat
+//! (F218) or the results of a search (F222), only one at a time.
 
 use disvoice_protocol::ChannelId;
 
@@ -9,32 +9,32 @@ use super::pins::{PinMemory, PinsPanel};
 use super::search::{SearchMemory, SearchPanel};
 use crate::servers::ServerId;
 
-/// Colonne de droite et ce que le modèle suit des épinglés et de la
-/// recherche.
+/// Right column and what the model follows of the pinned and of the
+/// search.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct SideColumn {
-    /// Ce que montre la colonne.
+    /// What the column shows.
     pub(crate) shown: Side,
-    /// Pages d'épinglés attendues et lignes d'épinglage (F218, F219).
+    /// Pinned pages awaited and pin lines (F218, F219).
     pub(crate) pins: PinMemory,
-    /// Barre de recherche et demandes de résultats en route (F220).
+    /// Search bar and result requests on their way (F220).
     pub(crate) search: SearchMemory,
 }
 
-/// Ce que montre la colonne de droite.
+/// What the right column shows.
 #[derive(Debug, Clone, Default)]
 pub(crate) enum Side {
     /// Les membres en ligne (F183).
     #[default]
     Members,
-    /// La liste des épinglés d'un chat (F218).
+    /// The pinned list of a chat (F218).
     Pins(Box<PinsPanel>),
-    /// Les résultats d'une recherche dans un serveur (F222).
+    /// The results of a search in a server (F222).
     Search(Box<SearchPanel>),
 }
 
 impl Side {
-    /// Liste des épinglés ouverte.
+    /// Pinned list open.
     pub(crate) fn pins(&self) -> Option<&PinsPanel> {
         match self {
             Side::Pins(panel) => Some(panel),
@@ -42,7 +42,7 @@ impl Side {
         }
     }
 
-    /// Liste des épinglés ouverte, à modifier.
+    /// Pinned list open, to modify.
     pub(super) fn pins_mut(&mut self) -> Option<&mut PinsPanel> {
         match self {
             Side::Pins(panel) => Some(panel),
@@ -58,7 +58,7 @@ impl Side {
         }
     }
 
-    /// Recherche ouverte, à modifier.
+    /// Search open, to modify.
     pub(super) fn search_mut(&mut self) -> Option<&mut SearchPanel> {
         match self {
             Side::Search(panel) => Some(panel),
@@ -68,9 +68,9 @@ impl Side {
 }
 
 impl AppModel {
-    /// Montre `side` dans la colonne. Des résultats de recherche qui
-    /// disparaissent ainsi emportent le texte de la barre et la portée
-    /// choisie (F220).
+    /// Shows `side` in the column. Search results that
+    /// disappear this way take with them the bar text and the chosen
+    /// scope (F220).
     pub(super) fn show_side(&mut self, side: Side) {
         if self.side.shown.search().is_some() && side.search().is_none() {
             self.search_closed();
@@ -78,11 +78,11 @@ impl AppModel {
         self.side.shown = side;
     }
 
-    /// Le fil passe à un autre chat (autre canal, autre serveur, vue
-    /// d'appel), ou au même rechargé (reconnexion, vue rafraîchie) : la
-    /// liste des épinglés d'un autre chat se ferme et la colonne revient
-    /// aux membres (F218). Les lignes d'épinglage du fil disparaissent
-    /// avec lui (F219).
+    /// The thread moves to another chat (other channel, other server, call
+    /// view), or to the same one reloaded (reconnection, refreshed view): the
+    /// pinned list of another chat closes and the column goes back
+    /// to the members (F218). The thread's pin lines disappear
+    /// with it (F219).
     pub(super) fn side_follows(&mut self, shown: Option<(ServerId, ChannelId)>) {
         if self
             .side
@@ -95,9 +95,9 @@ impl AppModel {
         self.side.pins.thread_changed();
     }
 
-    /// Les résultats d'une recherche restent tant qu'on ne passe pas à un
-    /// autre serveur (F222), quoi que celui-ci montre (chat, vue d'appel,
-    /// hors ligne). The bar belongs to the server it was typed in: another
+    /// Search results stay as long as one does not move to
+    /// another server (F222), whatever it shows (chat, call view,
+    /// offline). The bar belongs to the server it was typed in: another
     /// server gets it empty, even with no results shown (F220).
     pub(super) fn search_follows_server(&mut self) {
         let other = self.selected();

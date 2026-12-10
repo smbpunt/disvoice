@@ -1,7 +1,7 @@
-//! Épinglés sous les événements du serveur (F218, F219) : la liste suit
-//! épinglages, désépinglages, suppressions et modifications, dans le
-//! désordre aussi ; la ligne d'épinglage du fil ; la liste redemandée
-//! quand ce que le lecteur peut lire change.
+//! Pinned messages under server events (F218, F219): the list follows
+//! pins, unpins, deletions and edits, out of order too; the
+//! thread's pin line; the list requested again
+//! when what the reader can read changes.
 
 use std::time::Duration;
 
@@ -46,7 +46,7 @@ fn edited(message: ChatMessage, body: &str) -> ServerMessage {
     }
 }
 
-/// Texte de l'extrait du premier épinglé de la liste.
+/// Text of the excerpt of the list's first pinned message.
 fn first_excerpt(harness: &super::Harness) -> String {
     items(harness)[0]
         .excerpt
@@ -55,9 +55,9 @@ fn first_excerpt(harness: &super::Harness) -> String {
         .collect()
 }
 
-/// F218, F219 : `message_pinned` d'un message chargé l'ajoute en tête de
-/// la liste et le marque dans le fil ; d'un message non chargé, la liste
-/// est redemandée.
+/// F218, F219: `message_pinned` of a loaded message adds it at the head of
+/// the list and marks it in the thread; of an unloaded message, the list
+/// is requested again.
 #[test]
 fn the_list_follows_message_pinned() {
     let mut harness = opened(Role::Member);
@@ -68,13 +68,13 @@ fn the_list_follows_message_pinned() {
     assert!(shown(&harness, 160).pin.pinned);
     let commands = harness.message(SERVER, pin(130, ANNONCES));
     assert_eq!(pins_request(&commands), Some((ANNONCES, None)));
-    // Une seconde annonce avant la réponse n'en redemande pas une autre.
+    // A second announcement before the response does not request another.
     assert!(pins_request(&harness.message(SERVER, pin(140, ANNONCES))).is_none());
     harness.message(SERVER, pins(ANNONCES, &[160, 140, 130, 120], DONE));
     assert_eq!(listed(&harness), [160, 140, 130, 120]);
 }
 
-/// F218 : désépinglé, il sort de la liste et perd sa marque.
+/// F218: unpinned, it leaves the list and loses its mark.
 #[test]
 fn the_list_follows_message_unpinned() {
     let mut harness = opened(Role::Member);
@@ -86,8 +86,8 @@ fn the_list_follows_message_unpinned() {
     assert!(!shown(&harness, 160).pin.pinned);
 }
 
-/// F218 : supprimé, il sort de la liste ; annoncé épinglé après sa
-/// suppression (désordre), il n'y revient pas.
+/// F218: deleted, it leaves the list; announced pinned after its
+/// deletion (out of order), it does not come back.
 #[test]
 fn the_list_follows_message_deleted() {
     let mut harness = opened(Role::Member);
@@ -107,14 +107,14 @@ fn the_list_follows_message_deleted() {
     );
 }
 
-/// F218 : modifié, son extrait suit, qu'il soit chargé dans le fil ou non.
+/// F218: edited, its excerpt follows, whether it is loaded in the thread or not.
 #[test]
 fn the_list_follows_message_edited() {
     let mut harness = opened(Role::Member);
     toggle(&mut harness);
     harness.message(SERVER, pins(ANNONCES, &[160, 40], DONE));
     harness.message(SERVER, edited(pinned(160, ANNONCES), "corrigé ||fin||"));
-    assert_eq!(first_excerpt(&harness), "corrigé xxx", "spoiler masqué");
+    assert_eq!(first_excerpt(&harness), "corrigé xxx", "spoiler hidden");
     assert!(shown(&harness, 160).pin.pinned);
     harness.message(SERVER, edited(pinned(40, ANNONCES), "ancien corrigé"));
     let old: String = items(&harness)[1]
@@ -125,7 +125,7 @@ fn the_list_follows_message_edited() {
     assert_eq!(old, "ancien corrigé");
 }
 
-/// Non-lus de « discussion » et d'« annonces ».
+/// Unreads of "discussion" and "annonces".
 fn unread_counts(harness: &super::Harness) -> (u64, u64) {
     let state = &harness.states.servers[&SERVER];
     (
@@ -134,8 +134,8 @@ fn unread_counts(harness: &super::Harness) -> (u64, u64) {
     )
 }
 
-/// F219 : « Un message a été épinglé. » sous le plus récent du fil ; ni
-/// non-lu ni message du canal, elle disparaît au rechargement du fil.
+/// F219: "A message was pinned." under the most recent of the thread; neither
+/// unread nor channel message, it disappears when the thread reloads.
 #[test]
 fn the_pin_notice_is_not_a_message() {
     let mut harness = opened(Role::Member);
@@ -144,12 +144,12 @@ fn the_pin_notice_is_not_a_message() {
     let unread = unread_counts(&harness);
     harness.message(SERVER, pin(3, DISCUSSION));
     assert_eq!(shown(&harness, 5).pin.notices, 1);
-    // La ligne ne compte pas comme non-lu dans son canal.
+    // The line does not count as unread in its channel.
     assert_eq!(unread_counts(&harness), unread);
     assert_eq!(chat(&harness).messages.len(), 5);
     let state = &harness.states.servers[&SERVER];
     assert_eq!(state.messages(channel(DISCUSSION)).len(), 5);
-    // Un message de bob arrive : la ligne reste où elle était.
+    // A message from bob arrives: the line stays where it was.
     harness.message(
         SERVER,
         ServerMessage::MessageCreated {
@@ -162,10 +162,10 @@ fn the_pin_notice_is_not_a_message() {
     let unread = unread_counts(&harness);
     harness.message(SERVER, pin(160, ANNONCES));
     assert_eq!(unread_counts(&harness), unread);
-    // Une suppression dans un autre canal laisse la ligne.
+    // A deletion in another channel leaves the line.
     harness.message(SERVER, deleted(160, ANNONCES));
     assert_eq!(shown(&harness, 5).pin.notices, 1);
-    // Rechargé (vue rafraîchie), le fil n'a plus la ligne.
+    // Reloaded (refreshed view), the thread no longer has the line.
     let snapshot = super::welcome("Un", Role::Member).server;
     harness.message(SERVER, ServerMessage::ViewRefreshed { server: snapshot });
     harness.message(SERVER, page(DISCUSSION, (1, 6), DONE));
@@ -177,8 +177,8 @@ fn the_pin_notice_is_not_a_message() {
     );
 }
 
-/// F214, F219 : fil détaché après un saut, pas de ligne ; l'épingle des
-/// messages chargés suit quand même.
+/// F214, F219: thread detached after a jump, no line; the pin of the
+/// loaded messages follows all the same.
 #[test]
 fn a_detached_thread_gets_no_notice() {
     let mut harness = opened(Role::Member);
@@ -207,9 +207,9 @@ fn a_detached_thread_gets_no_notice() {
     assert!(shown(&harness, 40).pin.pinned);
 }
 
-/// F55, F218 : la liste ouverte est redemandée à la vue rafraîchie, au
-/// changement du réglage d'historique du canal et à la reconnexion ; une
-/// page en retard d'avant la coupure est ignorée.
+/// F55, F218: the open list is requested again on the refreshed view, on
+/// the change of the channel's history setting and on reconnection; a
+/// late page from before the cut is ignored.
 #[test]
 fn the_list_is_asked_again_when_access_changes() {
     let mut harness = opened(Role::Member);
@@ -219,7 +219,7 @@ fn the_list_is_asked_again_when_access_changes() {
     let commands = harness.message(SERVER, ServerMessage::ViewRefreshed { server: snapshot });
     assert_eq!(pins_request(&commands), Some((ANNONCES, None)));
     harness.message(SERVER, pins(ANNONCES, &[160], DONE));
-    // Même disposition : rien ; réglage d'historique changé : redemandée.
+    // Same layout: nothing; history setting changed: requested again.
     let state = &harness.states.servers[&SERVER];
     let categories = state.categories().to_vec();
     let mut channels = state.channels().to_vec();
@@ -235,8 +235,8 @@ fn the_list_is_asked_again_when_access_changes() {
     }
     let commands = harness.message(SERVER, layout(channels));
     assert_eq!(pins_request(&commands), Some((ANNONCES, None)));
-    // Coupure : la page attendue n'arrivera pas, une page en retard est
-    // ignorée ; resynchronisé, la liste est redemandée.
+    // Cut: the awaited page will not arrive, a late page is
+    // ignored; resynchronized, the list is requested again.
     let cut = ConnectionStatus::Reconnecting {
         attempt: 1,
         retry_in: Duration::from_secs(1),
@@ -252,8 +252,8 @@ fn the_list_is_asked_again_when_access_changes() {
     assert_eq!(listed(&harness), [190, 160]);
 }
 
-/// Un épinglage dans un autre canal ne touche ni la liste ouverte ni le
-/// fil affiché.
+/// A pin in another channel touches neither the open list nor the
+/// displayed thread.
 #[test]
 fn another_channel_pin_leaves_the_list_alone() {
     let mut harness = opened(Role::Member);
@@ -272,9 +272,9 @@ fn another_channel_pin_leaves_the_list_alone() {
     assert!(!shown(&harness, 160).pin.pinned);
 }
 
-/// F218 : un épinglage ou un désépinglage annoncé avant la première page
-/// la redemande à son arrivée, car elle a pu être lue avant lui ; la
-/// page redemandée fait foi.
+/// F218: a pin or unpin announced before the first page
+/// requests it again on its arrival, because it may have been read before it; the
+/// requested page is authoritative.
 #[test]
 fn a_pin_change_before_the_first_page_asks_again() {
     let mut harness = opened(Role::Member);
@@ -289,9 +289,9 @@ fn a_pin_change_before_the_first_page_asks_again() {
     assert_eq!(listed(&harness), [160]);
 }
 
-/// F218 : reconnexion dans l'ordre réel, `Welcome` (synchronisé) puis
-/// `Connected` : la liste redemandée à la synchronisation n'est pas
-/// oubliée à `Connected`, sa page s'affiche.
+/// F218: reconnection in the real order, `Welcome` (synchronized) then
+/// `Connected`: the list requested again on synchronization is not
+/// forgotten at `Connected`, its page is displayed.
 #[test]
 fn the_list_asked_at_synchronization_survives_connected() {
     let mut harness = opened(Role::Member);

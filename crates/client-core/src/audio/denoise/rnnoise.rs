@@ -1,15 +1,15 @@
-//! Réduction de bruit « Standard » (F126) : nnnoiseless, portage Rust de
-//! RNNoise, sur des blocs de 10 ms à 48 kHz.
+//! "Standard" noise reduction (F126): nnnoiseless, Rust port of
+//! RNNoise, on 10 ms blocks at 48 kHz.
 
 use nnnoiseless::DenoiseState;
 
 use super::Denoiser;
 use crate::audio::BLOCK_SAMPLES;
 
-/// nnnoiseless travaille sur l'échelle des entiers 16 bits.
+/// nnnoiseless works on the 16-bit integer scale.
 const SCALE: f32 = 32_768.0;
 
-/// Réducteur RNNoise ; son état est alloué une fois, à la construction.
+/// RNNoise reducer; its state is allocated once, at construction.
 pub(crate) struct Rnnoise {
     state: Box<DenoiseState<'static>>,
     input: [f32; BLOCK_SAMPLES],
@@ -41,8 +41,8 @@ mod tests {
     use super::*;
     use crate::audio::test_signals::{rms, white_noise};
 
-    /// F126 : « Standard » baisse un bruit généré de plus de 10 dB (mesuré
-    /// après une demi-seconde de mise en route).
+    /// F126: "Standard" lowers a generated noise by more than 10 dB (measured
+    /// after half a second of warm-up).
     #[test]
     fn rnnoise_reduces_generated_noise_by_more_than_10_db() {
         let mut rnnoise = Rnnoise::new();
@@ -54,6 +54,6 @@ mod tests {
             output.extend_from_slice(&block);
         }
         let reduction_db = 20.0 * (rms(&noise[24_000..]) / rms(&output[24_000..])).log10();
-        assert!(reduction_db > 10.0, "réduction de {reduction_db} dB");
+        assert!(reduction_db > 10.0, "reduction of {reduction_db} dB");
     }
 }

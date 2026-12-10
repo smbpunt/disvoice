@@ -1,20 +1,20 @@
-//! Curseurs des réglages : barre continue où l'on clique ou glisse (R6),
-//! valeur bornée et arrondie au pas, place sur la course (en millièmes)
-//! et textes. Logique pure.
+//! Settings sliders: continuous bar where one clicks or drags (R6),
+//! value bounded and rounded to the step, place on the travel (in thousandths)
+//! and texts. Pure logic.
 //!
-//! La valeur sous un point de la barre ([`value_at`]) et la place de la
-//! poignée ([`permille_of`]) viennent d'ici : l'interface ne refait aucun
-//! calcul.
+//! The value under a point of the bar ([`value_at`]) and the place of the
+//! handle ([`permille_of`]) come from here: the interface does no
+//! calculation of its own.
 
 use super::intent::{Slider, TrackPoint};
 use super::voice_volume::VoiceVolume;
 use crate::audio::{CueVolume, Level, MicGain, UserVolume, VoiceThreshold};
 use crate::i18n::{Lang, percent};
 
-/// Course complète d'un curseur, en millièmes.
+/// Full travel of a slider, in thousandths.
 pub(crate) const FULL: u16 = 1000;
 
-/// Bornes et pas d'un curseur.
+/// Bounds and step of a slider.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Range {
     min: f32,
@@ -52,9 +52,9 @@ fn range(slider: Slider) -> Range {
     }
 }
 
-/// Valeur sous un point de la barre (R6) : la place du point sur la barre
-/// (bornée à ses bords) donne une valeur entre les bornes, arrondie au pas
-/// du curseur.
+/// Value under a point of the bar (R6): the place of the point on the bar
+/// (bounded to its edges) gives a value between the bounds, rounded to the step
+/// of the slider.
 pub(crate) fn value_at(slider: Slider, point: TrackPoint) -> f32 {
     let range = range(slider);
     snap(
@@ -63,22 +63,22 @@ pub(crate) fn value_at(slider: Slider, point: TrackPoint) -> f32 {
     )
 }
 
-/// Place d'une valeur sur la course, en millièmes.
+/// Place of a value on the travel, in thousandths.
 pub(crate) fn permille_of(slider: Slider, value: f32) -> u16 {
     let range = range(slider);
     let fraction = ((value - range.min) / (range.max - range.min)).clamp(0.0, 1.0);
-    // Arrondi d'une fraction dans [0, 1] : tient dans un u16.
+    // Rounding of a fraction in [0, 1]: fits in a u16.
     (fraction * f32::from(FULL)).round() as u16
 }
 
-/// Niveau du micro sur la même échelle que le seuil (F20).
+/// Microphone level on the same scale as the threshold (F20).
 pub(crate) fn level_permille(level: Level) -> u16 {
     permille_of(Slider::Threshold, level.dbfs())
 }
 
-/// Texte de la valeur d'un curseur, dans la langue de l'interface : les
-/// unités ne changent pas, le pourcentage suit la langue (« 150 % »,
-/// « 150% », F188).
+/// Text of a slider's value, in the interface language: the
+/// units do not change, the percentage follows the language ("150 %",
+/// "150%", F188).
 pub(crate) fn text_in(slider: Slider, value: f32, lang: Lang) -> String {
     match slider {
         Slider::Threshold => format!("{value:.0} dBFS"),
@@ -89,7 +89,7 @@ pub(crate) fn text_in(slider: Slider, value: f32, lang: Lang) -> String {
     }
 }
 
-/// La même valeur en français, telle que les tests du module la vérifient.
+/// The same value in French, as the module's tests check it.
 #[cfg(test)]
 fn text(slider: Slider, value: f32) -> String {
     text_in(slider, value, Lang::Fr)
@@ -103,13 +103,13 @@ fn snap(range: Range, value: f32) -> f32 {
 mod tests {
     use super::*;
 
-    /// Point à `permille` millièmes d'une barre de 1000 points.
+    /// Point at `permille` thousandths of a 1000-point bar.
     fn at(permille: i32) -> TrackPoint {
         TrackPoint::new(permille, 1000).unwrap()
     }
 
-    /// R6 : les bords de la barre donnent les bornes, son milieu la valeur
-    /// du milieu.
+    /// R6: the edges of the bar give the bounds, its middle the middle
+    /// value.
     #[test]
     fn the_edges_and_the_middle() {
         assert_eq!(value_at(Slider::Threshold, at(0)), -70.0);
@@ -125,7 +125,7 @@ mod tests {
         assert_eq!(value_at(Slider::ShareVolume, at(500)), 100.0);
     }
 
-    /// R6 : au-delà d'un bord, la borne de ce côté.
+    /// R6: beyond an edge, the bound on that side.
     #[test]
     fn outside_the_bar_is_the_nearest_bound() {
         assert_eq!(value_at(Slider::VoiceVolume, at(-40)), 0.0);
@@ -135,13 +135,13 @@ mod tests {
         assert_eq!(TrackPoint::new(10, 0), None);
     }
 
-    /// R6 : la valeur est arrondie au pas le plus proche.
+    /// R6: the value is rounded to the nearest step.
     #[test]
     fn values_snap_to_the_step() {
-        // 10 % par pas : 44 % → 40 %, 46 % → 50 %.
+        // 10% per step: 44% → 40%, 46% → 50%.
         assert_eq!(value_at(Slider::VoiceVolume, at(440)), 40.0);
         assert_eq!(value_at(Slider::VoiceVolume, at(460)), 50.0);
-        // 1 dB par pas sur 40 dB : 512/1000 → +0,48 → 0 dB ; 530 → +1 dB.
+        // 1 dB per step over 40 dB: 512/1000 → +0.48 → 0 dB; 530 → +1 dB.
         assert_eq!(value_at(Slider::Gain, at(512)), 0.0);
         assert_eq!(value_at(Slider::Gain, at(530)), 1.0);
         // Barre de 200 points, 33 points : 16,5 % → 20 %.
@@ -149,8 +149,8 @@ mod tests {
         assert_eq!(value_at(Slider::CueVolume, point), 20.0);
     }
 
-    /// Chaque valeur placée revient au même point de la barre : la poignée
-    /// suit le clic.
+    /// Each value placed returns to the same point of the bar: the handle
+    /// follows the click.
     #[test]
     fn the_handle_follows_the_value() {
         for (permille, value) in [(0, 0.0), (500, 50.0), (1000, 100.0)] {
@@ -168,7 +168,7 @@ mod tests {
         assert_eq!(text(user, 150.0), "150 %");
     }
 
-    /// F188 : les pourcentages suivent la langue, les décibels non.
+    /// F188: percentages follow the language, decibels do not.
     #[test]
     fn values_follow_the_language() {
         let user = Slider::UserVolume(disvoice_protocol::UserId::new(1).unwrap());

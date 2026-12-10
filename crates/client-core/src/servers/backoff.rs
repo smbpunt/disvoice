@@ -1,23 +1,23 @@
-//! Attente avant une nouvelle tentative (F08) : exponentielle, bornée, avec
-//! une gigue pour que les clients coupés ensemble ne reviennent pas tous à
-//! la même milliseconde. Logique pure ; l'aléa est injecté.
+//! Wait before a new attempt (F08): exponential, bounded, with
+//! jitter so that clients cut off together do not all come back at
+//! the same millisecond. Pure logic; the randomness is injected.
 
 use std::time::Duration;
 
-/// Source d'aléa de la gigue.
+/// Source of randomness for the jitter.
 pub trait Jitter: Send + Sync {
-    /// Nombre uniforme dans [0, 1).
+    /// Uniform number in [0, 1).
     fn sample(&self) -> f64;
 }
 
-/// Gigue tirée du générateur du système.
+/// Jitter drawn from the system generator.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SystemJitter;
 
 impl Jitter for SystemJitter {
     fn sample(&self) -> f64 {
         let mut bytes = [0u8; 4];
-        // Sans aléa, la gigue maximale reste une attente valable.
+        // Without randomness, the maximum jitter remains a valid wait.
         if getrandom::fill(&mut bytes).is_err() {
             return 0.0;
         }
@@ -25,17 +25,17 @@ impl Jitter for SystemJitter {
     }
 }
 
-/// Bornes de l'attente entre deux tentatives.
+/// Bounds of the wait between two attempts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReconnectPolicy {
-    /// Attente avant le premier essai après une coupure (avant gigue).
+    /// Wait before the first try after a cut (before jitter).
     pub initial: Duration,
     /// Attente maximale (avant gigue).
     pub max: Duration,
 }
 
 impl Default for ReconnectPolicy {
-    /// 500 ms, doublées à chaque échec, jusqu'à 30 s.
+    /// 500 ms, doubled at each failure, up to 30 s.
     fn default() -> Self {
         Self {
             initial: Duration::from_millis(500),
@@ -45,9 +45,9 @@ impl Default for ReconnectPolicy {
 }
 
 impl ReconnectPolicy {
-    /// Attente avant l'essai numéro `attempt` (1 pour le premier) :
-    /// `initial × 2^(attempt−1)`, bornée par `max`, puis réduite d'au plus
-    /// moitié selon `jitter` (dans [0, 1)), jamais sous `at_least`.
+    /// Wait before try number `attempt` (1 for the first):
+    /// `initial × 2^(attempt−1)`, bounded by `max`, then reduced by at most
+    /// half according to `jitter` (in [0, 1)), never below `at_least`.
     pub fn delay(&self, attempt: u32, jitter: f64, at_least: Duration) -> Duration {
         let doublings = attempt.saturating_sub(1).min(31);
         let full = self.initial.saturating_mul(1u32 << doublings).min(self.max);

@@ -1,6 +1,6 @@
-//! Accueil (F150, F153) : cartes vers un serveur absent, brouillon gardé,
-//! fenêtre bloquante, limite de 5 cartes dans la vue, boutons vers
-//! « Vos serveurs » et l'ajout d'un serveur (F169, F171).
+//! Home (F150, F153): cards towards an absent server, kept draft,
+//! blocking window, limit of 5 cards in the view, buttons towards
+//! "Your servers" and adding a server (F169, F171).
 
 use disvoice_protocol::Role;
 
@@ -11,8 +11,8 @@ use crate::app::intent::{Field, Intent};
 use crate::app::view::{HomePage, MainView, ModalView};
 use crate::servers::ServerId;
 
-/// F153 : une carte vers un serveur retiré entre-temps ne fait rien ; vers
-/// un serveur sans état (en connexion), il s'ouvre comme depuis la liste.
+/// F153: a card towards a server removed in the meantime does nothing; towards
+/// a server without state (connecting), it opens as from the list.
 #[test]
 fn a_card_to_a_removed_or_unsynced_server() {
     let mut harness = Harness::new();
@@ -29,7 +29,7 @@ fn a_card_to_a_removed_or_unsynced_server() {
     assert_eq!(harness.model.selected(), Some(ServerId(2)));
 }
 
-/// F150 : le brouillon du canal affiché est gardé pendant l'accueil.
+/// F150: the displayed channel's draft is kept during the home.
 #[test]
 fn the_draft_survives_a_visit_home() {
     let mut harness = Harness::new();
@@ -44,8 +44,8 @@ fn the_draft_survives_a_visit_home() {
     assert_eq!(draft.as_deref(), Some("à finir"));
 }
 
-/// F153, F164 : sous une fenêtre bloquante, ni les onglets ni une carte ne
-/// changent l'écran.
+/// F153, F164: under a blocking window, neither the tabs nor a card
+/// change the screen.
 #[test]
 fn home_and_cards_wait_for_a_modal() {
     let mut harness = Harness::new();
@@ -59,7 +59,7 @@ fn home_and_cards_wait_for_a_modal() {
     assert!(harness.view().modal.is_some());
 }
 
-/// F153 : la vue ne donne pas plus de 5 cartes.
+/// F153: the view gives no more than 5 cards.
 #[test]
 fn home_shows_five_cards_at_most() {
     let mut harness = Harness::new();
@@ -80,12 +80,12 @@ fn home_shows_five_cards_at_most() {
             "Serveur 5"
         ]
     );
-    // 14 non-lus, 7 serveurs actifs, Bob en vocal sur chacun.
+    // 14 unreads, 7 active servers, Bob in voice on each.
     assert_eq!(figures(&view), [14, 0, 0, 7, 7]);
 }
 
-/// F150, F166 : sur l'accueil, le vocal reste visible et réglable (barre
-/// d'appel, micro), comme sur un serveur.
+/// F150, F166: on the home, the voice stays visible and adjustable (call
+/// bar, microphone), as on a server.
 #[test]
 fn voice_stays_at_hand_on_home() {
     let mut harness = Harness::new();
@@ -103,8 +103,8 @@ fn voice_stays_at_hand_on_home() {
     assert_eq!(harness.view().voice, None);
 }
 
-/// F169, F171 : « Tout voir et ranger » (accueil ordinaire) et « Voir tous
-/// vos serveurs » (accueil calme) ouvrent l'onglet « Vos serveurs ».
+/// F169, F171: "See all and arrange" (ordinary home) and "See all
+/// your servers" (calm home) open the "Your servers" tab.
 #[test]
 fn see_all_opens_the_servers_tab() {
     let mut harness = Harness::new();
@@ -125,8 +125,8 @@ fn see_all_opens_the_servers_tab() {
     assert!(matches!(harness.view().main, MainView::Servers(_)));
 }
 
-/// F169 : « Ajouter un serveur » de l'accueil ouvre le formulaire d'ajout,
-/// l'accueil restant dessous.
+/// F169: "Add a server" on the home opens the add form,
+/// the home staying underneath.
 #[test]
 fn add_a_server_from_home_opens_the_form() {
     let mut harness = Harness::new();

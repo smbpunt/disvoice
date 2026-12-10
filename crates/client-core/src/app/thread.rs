@@ -1,116 +1,116 @@
-//! Fil du chat affiché (F214, F35), en logique pure : s'il est en bas, le
-//! message visé par le dernier saut, et le défilement demandé à
-//! l'interface. Les messages chargés, eux, sont la fenêtre du canal dans
-//! l'état du serveur ; le fil ne fait que la regarder.
+//! Displayed chat thread (F214, F35), in pure logic: whether it is at the bottom, the
+//! message targeted by the last jump, and the scroll requested of
+//! the interface. The loaded messages are the channel window in
+//! the server state; the thread only looks at it.
 //!
-//! La place du fil n'a qu'une source : ce que l'interface en rapporte,
-//! rattaché au dernier défilement demandé. Entre une demande et son
-//! rapport, le fil est supposé là où la demande le met (en bas, ou sur un
-//! message, donc remonté) ; un rapport d'avant la demande est ignoré.
+//! The thread's place has only one source: what the interface reports of it,
+//! attached to the last requested scroll. Between a request and its
+//! report, the thread is assumed to be where the request puts it (at the bottom, or on a
+//! message, hence scrolled up); a report from before the request is ignored.
 
 use disvoice_protocol::{ChannelId, MessageId};
 
 use crate::servers::ServerId;
 use crate::state::WindowPlace;
 
-/// Défilement que l'interface applique une fois, quand son numéro change.
+/// Scroll that the interface applies once, when its number changes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ScrollOrder {
-    /// Numéro croissant de la demande.
+    /// Increasing number of the request.
     pub serial: u64,
-    /// Où aller.
+    /// Where to go.
     pub to: ScrollTo,
 }
 
-/// Destination d'un défilement demandé.
+/// Destination of a requested scroll.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScrollTo {
-    /// Bas du fil.
+    /// Bottom of the thread.
     Bottom,
-    /// Ce message, en haut de la zone visible.
+    /// This message, at the top of the visible area.
     Message(MessageId),
 }
 
-/// Le fil est-il en bas ?
+/// Is the thread at the bottom?
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Reading {
-    /// En bas : un message qui arrive y est lu.
+    /// At the bottom: a message that arrives is read there.
     #[default]
     Bottom,
-    /// Remonté, ou placé sur un message : rien ne bouge et rien n'est lu.
+    /// Scrolled up, or placed on a message: nothing moves and nothing is read.
     Above,
 }
 
-/// Place du fil rapportée par l'interface, après le défilement demandé de
-/// numéro `serial` (le dernier qu'elle a appliqué).
+/// Thread place reported by the interface, after the requested scroll
+/// number `serial` (the last one it applied).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ScrollReport {
-    /// Numéro du dernier défilement demandé appliqué.
+    /// Number of the last requested scroll applied.
     pub serial: u64,
-    /// En bas ou non.
+    /// At the bottom or not.
     pub reading: Reading,
 }
 
-/// Message visé par un saut.
+/// Message targeted by a jump.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 enum Focus {
     /// Aucun.
     #[default]
     Nothing,
-    /// Page `around` attendue ; le message mis en évidence avant le saut
-    /// le reste si le saut est refusé.
+    /// Page `around` awaited; the message highlighted before the jump
+    /// stays so if the jump is refused.
     Awaiting {
         target: MessageId,
         previous: Option<MessageId>,
     },
-    /// Mis en évidence jusqu'au saut suivant ou au retour en bas.
+    /// Highlighted until the next jump or the return to the bottom.
     Shown(MessageId),
 }
 
-/// Fil du chat affiché.
+/// Displayed chat thread.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Thread {
-    /// Canal dont c'est le fil ; tout autre chat affiché repart en bas.
+    /// Channel whose thread this is; any other displayed chat starts again at the bottom.
     channel: Option<(ServerId, ChannelId)>,
     focus: Focus,
     reading: Reading,
-    /// Page suivante demandée après ce message (« Charger les messages
-    /// suivants ») : à son arrivée, le fil se place sur son début.
+    /// Next page requested after this message ("Load the next
+    /// messages"): on its arrival, the thread places itself at its start.
     newer_from: Option<MessageId>,
-    /// Dernier défilement demandé à l'interface.
+    /// Last scroll requested of the interface.
     order: Option<ScrollOrder>,
-    /// Numéro du dernier défilement, jamais remis à zéro.
+    /// Number of the last scroll, never reset to zero.
     serial: u64,
 }
 
 impl Thread {
-    /// Canal dont c'est le fil.
+    /// Channel whose thread this is.
     pub(crate) fn channel(&self) -> Option<(ServerId, ChannelId)> {
         self.channel
     }
 
-    /// Un autre chat est affiché (ou le même, rouvert) : il s'affiche sur
-    /// ses derniers messages, sans mise en évidence (F214).
+    /// Another chat is displayed (or the same, reopened): it displays
+    /// its latest messages, without highlighting (F214).
     pub(crate) fn reset(&mut self, channel: Option<(ServerId, ChannelId)>) {
         self.channel = channel;
         self.back_to_latest();
     }
 
-    /// Les messages ont été remplacés (reconnexion, vue rafraîchie) : le
-    /// fil n'est plus celui d'aucun canal, il repartira en bas.
+    /// The messages were replaced (reconnection, refreshed view): the
+    /// thread is no longer that of any channel, it will start again at the bottom.
     pub(crate) fn forget(&mut self) {
         self.channel = None;
     }
 
-    /// Saut vers un message chargé : le fil défile jusqu'à lui et le met
-    /// en évidence.
+    /// Jump to a loaded message: the thread scrolls to it and
+    /// highlights it.
     pub(crate) fn show(&mut self, target: MessageId) {
         self.focus = Focus::Shown(target);
         self.reveal(target);
     }
 
-    /// Saut vers un message à charger : la page `around` est attendue, le
-    /// fil ne bouge pas encore.
+    /// Jump to a message to load: the page `around` is awaited, the
+    /// thread does not move yet.
     pub(crate) fn await_target(&mut self, target: MessageId) {
         self.newer_from = None;
         self.focus = Focus::Awaiting {
@@ -119,8 +119,8 @@ impl Thread {
         };
     }
 
-    /// Une page est arrivée : le message attendu y est-il ? Le fil se
-    /// place alors dessus.
+    /// A page arrived: is the awaited message in it? The thread
+    /// then places itself on it.
     pub(crate) fn page_arrived(&mut self, loaded: impl Fn(MessageId) -> bool) {
         if let Focus::Awaiting { target, .. } = self.focus
             && loaded(target)
@@ -129,8 +129,8 @@ impl Thread {
         }
     }
 
-    /// Le saut vers `target` est refusé (`not_found`) : le fil reste où il
-    /// est, avec la mise en évidence d'avant.
+    /// The jump to `target` is refused (`not_found`): the thread stays where it
+    /// is, with the highlighting from before.
     pub(crate) fn jump_failed(&mut self, target: MessageId) {
         if let Focus::Awaiting {
             target: awaited,
@@ -142,18 +142,18 @@ impl Thread {
         }
     }
 
-    /// Page suivante demandée après `from`.
+    /// Next page requested after `from`.
     pub(crate) fn newer_requested(&mut self, from: MessageId) {
         self.newer_from = Some(from);
     }
 
-    /// Message après lequel la page suivante est attendue.
+    /// Message after which the next page is awaited.
     pub(crate) fn newer_from(&self) -> Option<MessageId> {
         self.newer_from
     }
 
-    /// La page suivante est arrivée (ou ne viendra plus) : le fil se place
-    /// sur son premier message, s'il y en a un.
+    /// The next page arrived (or will not come any more): the thread places itself
+    /// on its first message, if there is one.
     pub(crate) fn newer_arrived(&mut self, first: Option<MessageId>) {
         self.newer_from = None;
         if let Some(first) = first {
@@ -161,15 +161,15 @@ impl Thread {
         }
     }
 
-    /// Le fil se place sur ce message, en haut de la zone visible, sans le
-    /// mettre en évidence.
+    /// The thread places itself on this message, at the top of the visible area, without
+    /// highlighting it.
     fn reveal(&mut self, target: MessageId) {
         self.newer_from = None;
         self.reading = Reading::Above;
         self.scroll(ScrollTo::Message(target));
     }
 
-    /// Retour aux derniers messages : bouton ou message envoyé (F214).
+    /// Return to the latest messages: button or sent message (F214).
     pub(crate) fn back_to_latest(&mut self) {
         self.focus = Focus::Nothing;
         self.newer_from = None;
@@ -177,8 +177,8 @@ impl Thread {
         self.scroll(ScrollTo::Bottom);
     }
 
-    /// L'interface dit où est le fil ; rend `true` s'il vient d'arriver en
-    /// bas. Un rapport d'avant le dernier défilement demandé est ignoré.
+    /// The interface says where the thread is; returns `true` if it just arrived at the
+    /// bottom. A report from before the last requested scroll is ignored.
     pub(crate) fn scrolled(&mut self, report: ScrollReport) -> bool {
         if report.serial != self.serial {
             return false;
@@ -188,13 +188,13 @@ impl Thread {
         arrived
     }
 
-    /// Les derniers messages sont-ils sous les yeux : fil en bas, fenêtre
-    /// aux derniers messages ? Seulement alors un message est lu (F35).
+    /// Are the latest messages in view: thread at the bottom, window
+    /// at the latest messages? Only then is a message read (F35).
     pub(crate) fn sees_latest(&self, window: WindowPlace) -> bool {
         self.reading == Reading::Bottom && window == WindowPlace::Latest
     }
 
-    /// Message mis en évidence.
+    /// Highlighted message.
     pub(crate) fn focused(&self) -> Option<MessageId> {
         match self.focus {
             Focus::Shown(id) => Some(id),
@@ -203,7 +203,7 @@ impl Thread {
         }
     }
 
-    /// Message dont la page `around` est attendue.
+    /// Message whose page `around` is awaited.
     pub(crate) fn awaiting(&self) -> Option<MessageId> {
         match self.focus {
             Focus::Awaiting { target, .. } => Some(target),
@@ -211,7 +211,7 @@ impl Thread {
         }
     }
 
-    /// Dernier défilement demandé.
+    /// Last scroll requested.
     pub(crate) fn order(&self) -> Option<ScrollOrder> {
         self.order
     }
