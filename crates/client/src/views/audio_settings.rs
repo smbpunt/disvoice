@@ -1,9 +1,9 @@
-//! Onglet « Audio et micro » (F20, F22, F23, F60, F62, F99, F100, F126,
-//! F127) en deux parties (F146) : toujours affichés, les périphériques, le
-//! mode d'activation, puis le seuil et le niveau ou la touche avec
-//! « Changer la touche » ; repliés sous « Afficher les réglages avancés »,
-//! le gain, la réduction de bruit, l'annulation d'écho, « Tester mon
-//! micro » et les sons d'interface.
+//! "Audio et micro" tab (F20, F22, F23, F60, F62, F99, F100, F126,
+//! F127) in two parts (F146): always displayed, the devices, the
+//! activation mode, then the threshold and level or the key with
+//! "Changer la touche"; collapsed under "Afficher les réglages avancés",
+//! the gain, noise reduction, echo cancellation, "Tester mon
+//! micro" and the interface sounds.
 
 use disvoice_client_core::app::{
     AudioView, DeviceOption, DevicesView, Disclosure, Intent, MicTestView, PushToTalkView,
@@ -19,7 +19,7 @@ use super::settings::{section, system_settings};
 use super::slider::{meter, slider};
 use super::widgets::{ButtonKind, button, caption, error_text, link, section_label};
 
-/// Contenu de l'onglet.
+/// Content of the tab.
 pub(crate) fn render(audio: &AudioView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let simple = section(SettingsTab::Audio.text(ctx.lang), ctx)
@@ -49,7 +49,7 @@ pub(crate) fn render(audio: &AudioView, ctx: &Ctx) -> Div {
     }
 }
 
-/// Réglages avancés, une fois ouverts (F146).
+/// Advanced settings, once opened (F146).
 fn advanced(audio: &AudioView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
@@ -95,8 +95,8 @@ fn advanced(audio: &AudioView, ctx: &Ctx) -> Div {
         .child(slider(&audio.cue_volume, "cue-volume", ctx.intents, t))
 }
 
-/// Réglages du mode choisi : seuil et niveau (activation vocale) ou
-/// touche (push-to-talk).
+/// Settings of the chosen mode: threshold and level (voice activation) or
+/// key (push-to-talk).
 fn activation_settings(audio: &AudioView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let level_hint = match audio.level {
@@ -115,7 +115,7 @@ fn activation_settings(audio: &AudioView, ctx: &Ctx) -> Div {
     }
 }
 
-/// Rangée de choix exclusifs, sous un titre.
+/// Row of exclusive choices, under a title.
 fn choices<'a>(
     title: &str,
     id: &str,
@@ -146,8 +146,8 @@ fn choices<'a>(
         )
 }
 
-/// Touche de push-to-talk et lien « Changer la touche » vers l'onglet
-/// « Raccourcis » (F100, F103, F142).
+/// Push-to-talk key and "Changer la touche" link to the
+/// "Raccourcis" tab (F100, F103, F142).
 fn push_to_talk(view: &PushToTalkView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
@@ -175,7 +175,7 @@ fn push_to_talk(view: &PushToTalkView, ctx: &Ctx) -> Div {
         ))
 }
 
-/// Zone « Tester mon micro » (F127).
+/// "Tester mon micro" area (F127).
 fn mic_test(view: &MicTestView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()

@@ -1,7 +1,7 @@
-//! Onglet « Raccourcis » des réglages (F142 à F145) : une ligne par action,
-//! avec son raccourci, « Modifier » (appuyez sur une touche) et
-//! « Effacer » ; sous la ligne en saisie, la consigne ou le refus ; en bas,
-//! le refus d'écoute du système (F103).
+//! "Raccourcis" tab of the settings (F142 to F145): one row per action,
+//! with its shortcut, "Modifier" (press a key) and
+//! "Effacer"; under the row being edited, the instruction or the refusal; at the bottom,
+//! the system listening refusal (F103).
 
 use disvoice_client_core::app::{Intent, SettingsTab, ShortcutRowView, ShortcutsView};
 use disvoice_client_core::i18n::SettingsPageLabel;
@@ -11,7 +11,7 @@ use super::Ctx;
 use super::settings::{section, system_settings};
 use super::widgets::{ButtonKind, button, caption, error_text};
 
-/// Contenu de l'onglet.
+/// Content of the tab.
 pub(crate) fn render(view: &ShortcutsView, ctx: &Ctx) -> Div {
     section(SettingsTab::Shortcuts.text(ctx.lang), ctx)
         .children(
@@ -28,8 +28,8 @@ pub(crate) fn render(view: &ShortcutsView, ctx: &Ctx) -> Div {
         ))
 }
 
-/// Une ligne : nom, raccourci, « Modifier », « Effacer », puis la consigne
-/// ou le refus pendant sa saisie.
+/// A row: name, shortcut, "Modifier", "Effacer", then the instruction
+/// or the refusal while it is being edited.
 fn line(index: usize, row: &ShortcutRowView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let hint = match (&row.error, &row.hint) {

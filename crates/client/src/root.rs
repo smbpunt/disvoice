@@ -1,5 +1,5 @@
-//! Vue racine : reçoit les écrans publiés par le moteur, les dessine, et
-//! tient les champs de saisie et la liste du fil des messages.
+//! Root view: receives the screens published by the engine, draws them, and
+//! holds the input fields and the message thread list.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -20,22 +20,22 @@ use crate::theme;
 use crate::views::viewer::VideoSlot;
 use crate::views::{self, Ctx};
 
-/// Fenêtre de l'application.
+/// Application window.
 pub(crate) struct Root {
     view: Arc<AppView>,
     intents: Intents,
     inputs: Vec<Entity<TextInput>>,
     focus: FocusHandle,
-    /// Fil des messages du chat affiché.
+    /// Message thread of the displayed chat.
     chat_list: ChatList,
-    /// Focus à donner au prochain dessin : un champ, ou la fenêtre
-    /// elle-même quand l'écran n'a pas de champ à activer (les frappes ne
-    /// doivent pas aller à un champ caché). Le modèle le décide, Tab
-    /// compris (F71).
+    /// Focus to give at the next draw: a field, or the window
+    /// itself when the screen has no field to activate (keystrokes must not
+    /// go to a hidden field). The model decides it, Tab
+    /// included (F71).
     pending_focus: Option<Option<Field>>,
-    /// Fichier des journaux du client.
+    /// Client log file.
     log_file: PathBuf,
-    /// Place de l'image du partage dans la vue d'appel (F185).
+    /// Place of the share image in the call view (F185).
     video_slot: VideoSlot,
     _engine: AppHandle,
     _views: Task<()>,
@@ -93,7 +93,7 @@ impl Root {
         root
     }
 
-    /// Transmet au moteur ce que l'utilisateur saisit.
+    /// Passes to the engine what the user types.
     fn input_event(
         &mut self,
         input: Entity<TextInput>,
@@ -114,7 +114,7 @@ impl Root {
         self.intents.send(intent);
     }
 
-    /// Nouvel écran publié par le moteur.
+    /// New screen published by the engine.
     fn show(&mut self, view: Arc<AppView>, cx: &mut Context<Self>) {
         if (view.focus, view.focus_revision) != (self.view.focus, self.view.focus_revision) {
             self.pending_focus = Some(view.focus);
@@ -142,8 +142,8 @@ impl Root {
             });
         }
         self.chat_list.follow(&view);
-        // Thème décidé par le modèle (F161, F162), appliqué à toutes les
-        // fenêtres.
+        // Theme decided by the model (F161, F162), applied to all
+        // windows.
         theme::apply(view.appearance, cx);
         self.view = view;
         cx.notify();
@@ -170,7 +170,7 @@ impl Render for Root {
         self.chat_list.recheck_after_frame(window);
         let view = Arc::clone(&self.view);
         let theme = theme::current(cx);
-        // La vue d'appel relèvera la place de l'image si elle la dessine.
+        // The call view will record the place of the image if it draws it.
         self.video_slot.clear();
         let ctx = Ctx {
             theme: &theme,
@@ -186,8 +186,8 @@ impl Render for Root {
             .key_context("Root")
             .track_focus(&self.focus)
             .on_action(cx.listener(|root, _: &Cancel, _, _| root.intents.send(Intent::Cancel)))
-            // Saisie de la touche de push-to-talk (F100) : la racine a le
-            // focus, elle reçoit le clavier.
+            // Push-to-talk key capture (F100): the root has the
+            // focus, it receives the keyboard.
             .when(view.captures_input(), |root| {
                 root.on_key_down(cx.listener(|root, event: &KeyDownEvent, _, cx| {
                     cx.stop_propagation();
@@ -215,8 +215,8 @@ impl Render for Root {
 /// stands for the top row over them.
 fn screen(view: &AppView, ctx: &Ctx, window: &Window, cx: &gpui::App) -> Vec<gpui::AnyElement> {
     let panels = panels(view, ctx, window, cx).into_any_element();
-    // Rien par-dessus : la vue d'appel montre alors l'image du partage
-    // regardé ; la même règle ([`AppView::covered`]) l'en retire (F185).
+    // Nothing on top: the call view then shows the watched share
+    // image; the same rule ([`AppView::covered`]) removes it from there (F185).
     if !view.covered() {
         return vec![panels];
     }
@@ -255,8 +255,8 @@ fn panels(view: &AppView, ctx: &Ctx, window: &Window, cx: &gpui::App) -> gpui::D
                 .min_h_0()
                 .child(views::main_area::render(view, ctx, cx)),
         )
-        // Dans un serveur, la barre d'appel est au bas de la colonne du
-        // centre, alignée sur le bas des salons et des membres (R1).
+        // In a server, the call bar is at the bottom of the center column,
+        // aligned with the bottom of the channels and members (R1).
         .children(
             (!matches!(view.main, MainView::Server(_)))
                 .then(|| views::call_bar::render(view, ctx))

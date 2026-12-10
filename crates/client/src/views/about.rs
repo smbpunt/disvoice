@@ -1,7 +1,7 @@
-//! Onglet « À propos » des réglages (F147) : nom et version, commit et date
-//! de construction, licence et dépôt, système, dossier des données ;
-//! « Exporter les journaux » (F148) ; et, après un triple clic sur la
-//! version, la vue des journaux sous la page (F149).
+//! "À propos" tab of the settings (F147): name and version, commit and
+//! build date, license and repository, system, data folder;
+//! "Exporter les journaux" (F148); and, after a triple click on the
+//! version, the logs view under the page (F149).
 
 use std::path::PathBuf;
 
@@ -18,7 +18,7 @@ use super::{Ctx, logs};
 use crate::intents::Intents;
 use crate::theme::Theme;
 
-/// Contenu de l'onglet, et les journaux dessous s'ils sont ouverts.
+/// Content of the tab, and the logs below it if they are open.
 pub(crate) fn render(about: &AboutView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     section(SettingsTab::About.text(ctx.lang), ctx)
@@ -43,8 +43,8 @@ pub(crate) fn render(about: &AboutView, ctx: &Ctx) -> Div {
         .children(about.logs.as_ref().map(|view| logs::render(view, ctx)))
 }
 
-/// « Disvoice » et la version ; un triple clic sur la version ouvre les
-/// journaux, sans que rien ne l'indique (F149).
+/// "Disvoice" and the version; a triple click on the version opens the
+/// logs, without anything indicating it (F149).
 fn title(about: &AboutView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let intents = ctx.intents.clone();
@@ -74,7 +74,7 @@ fn text(value: String, t: &Theme) -> Div {
         .child(SharedString::from(value))
 }
 
-/// Dossier des données du client et « Ouvrir le dossier ».
+/// Client data folder and "Ouvrir le dossier".
 fn data_dir(path: PathBuf, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
@@ -95,7 +95,7 @@ fn data_dir(path: PathBuf, ctx: &Ctx) -> Div {
         ))
 }
 
-/// « Exporter les journaux », puis le chemin écrit ou l'erreur (F148).
+/// "Exporter les journaux", then the path written or the error (F148).
 fn export(view: &ExportView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let (enabled, outcome) = match &view.status {
@@ -127,7 +127,7 @@ fn export(view: &ExportView, ctx: &Ctx) -> Div {
         .children(outcome)
 }
 
-/// Sélecteur de dossier du système, puis l'export vers le dossier choisi.
+/// System folder picker, then the export to the chosen folder.
 fn pick_folder(intents: Intents) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
     move |_, _, cx| {
         let answer = cx.prompt_for_paths(PathPromptOptions {
@@ -148,7 +148,7 @@ fn pick_folder(intents: Intents) -> impl Fn(&ClickEvent, &mut Window, &mut App) 
     }
 }
 
-/// Ouvre `url` dans le navigateur.
+/// Opens `url` in the browser.
 fn open_url(url: String) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
     move |_, _, cx| cx.open_url(&url)
 }

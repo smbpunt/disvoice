@@ -1,10 +1,10 @@
-//! Racine de la fenêtre principale : le fond ([`Backdrop`], F157) sous tout
-//! le reste, puis l'application ([`Root`]) et, par-dessus, l'image du
-//! partage regardé ([`ShareViewer`], F185), peinte à la place que la vue
-//! d'appel lui laisse ([`VideoSlot`]). Ce sont des entités sœurs ; le fond
-//! et `Root` sont dessinés en cache (`AnyView::cached`) : une image du
-//! partage ne redessine que sa surface et son calque, jamais le fond, la
-//! vue d'appel, le chat ni les salons.
+//! Root of the main window: the backdrop ([`Backdrop`], F157) under everything
+//! else, then the application ([`Root`]) and, on top, the image of the
+//! watched share ([`ShareViewer`], F185), painted at the place the call
+//! view leaves it ([`VideoSlot`]). These are sibling entities; the backdrop
+//! and `Root` are drawn cached (`AnyView::cached`): a share image
+//! only redraws its surface and its layer, never the backdrop, the
+//! call view, the chat or the channels.
 
 use std::path::PathBuf;
 
@@ -20,7 +20,7 @@ use crate::root::Root;
 use crate::theme;
 use crate::views::viewer::{ShareViewer, VideoSlot};
 
-/// Contenu de la fenêtre principale.
+/// Content of the main window.
 pub(crate) struct Shell {
     backdrop: Entity<Backdrop>,
     root: Entity<Root>,
@@ -57,8 +57,8 @@ impl Render for Shell {
             .cached(StyleRefinement::default().absolute().inset_0().size_full());
         let app = AnyView::from(self.root.clone())
             .cached(StyleRefinement::default().flex_1().h_full().min_w_0());
-        // L'image vient après la racine : elle lit la place que la vue
-        // d'appel vient de relever.
+        // The image comes after the root: it reads the place the
+        // call view just recorded.
         div()
             .relative()
             .size_full()

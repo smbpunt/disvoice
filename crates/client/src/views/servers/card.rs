@@ -1,7 +1,7 @@
-//! Carte d'un serveur (F174) : initiales, nom, non-lus et mentions (ou
-//! « À jour », ou l'état), pastille du vocal et étoile (F175). Un clic
-//! ouvre le serveur ; la carte se glisse (F178) et, déposée sur une autre,
-//! le dit au modèle, qui décide du rangement.
+//! Server card (F174): initials, name, unread and mentions (or
+//! "À jour", or the state), voice badge and star (F175). A click
+//! opens the server; the card can be dragged (F178) and, dropped on another,
+//! tells the model, which decides the arrangement.
 
 use disvoice_client_core::ServerId;
 use disvoice_client_core::app::{
@@ -20,7 +20,7 @@ use crate::icons;
 use crate::theme;
 use crate::tooltip::Tooltip;
 
-/// Carte en cours de glisser : ce que porte la souris, et son aperçu.
+/// Card being dragged: what the mouse carries, and its preview.
 #[derive(Clone)]
 pub(super) struct DraggedCard {
     pub(super) server: ServerId,
@@ -50,7 +50,7 @@ impl Render for DraggedCard {
     }
 }
 
-/// Carte montrée dans `section`.
+/// Card shown in `section`.
 pub(super) fn render(card: &LibraryCard, section: Section, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let accent = t.color.accent;
@@ -67,11 +67,11 @@ pub(super) fn render(card: &LibraryCard, section: Section, ctx: &Ctx) -> impl In
         .gap(t.space.xl)
         .p(t.space.xl)
         .w(t.size.library_card)
-        // Sous la carte, le panneau de sa section n'est pas survolé : il ne
-        // prend pas la bordure d'un dépôt en même temps qu'elle.
+        // Under the card, the panel of its section is not hovered: it does not
+        // take the drop border at the same time as it.
         .block_mouse_except_scroll()
         .on_drag(dragged, |dragged, _, _, cx| cx.new(|_| dragged.clone()));
-    // « Favoris » n'est pas une cible de dépôt (F178).
+    // "Favoris" is not a drop target (F178).
     surface
         .when(section != Section::Favorites, |surface| {
             drop_target(surface, server, section, accent, ctx)
@@ -79,8 +79,8 @@ pub(super) fn render(card: &LibraryCard, section: Section, ctx: &Ctx) -> impl In
         .on_click(ctx.intents.on_click(Intent::SelectServer(server)))
         .child(monogram_tile(&card.monogram, t))
         .child(text(card, ctx))
-        // Hors ligne ou en connexion, la pastille d'état s'ajoute à la
-        // ligne qui le dit.
+        // Offline or connecting, the status badge is added to the
+        // line that says so.
         .children(
             (card.badge != ConnectionBadge::Online)
                 .then(|| status_dot(badge_color(card.badge, t), t)),
@@ -89,8 +89,8 @@ pub(super) fn render(card: &LibraryCard, section: Section, ctx: &Ctx) -> impl In
         .child(star(card, section, ctx))
 }
 
-/// Carte où l'on dépose une autre carte ; celle qu'on glisse ne s'éclaire
-/// pas sur elle-même.
+/// Card onto which another card is dropped; the one being dragged does not light up
+/// on itself.
 fn drop_target(
     surface: Stateful<Div>,
     server: ServerId,
@@ -113,7 +113,7 @@ fn drop_target(
         })
 }
 
-/// Nom, et la ligne des non-lus mise en avant s'il y a une mention.
+/// Name, and the unread line highlighted if there is a mention.
 fn text(card: &LibraryCard, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let meta = if card.mentioned {
@@ -142,7 +142,7 @@ fn text(card: &LibraryCard, ctx: &Ctx) -> impl IntoElement {
         )
 }
 
-/// Pastille « {n} en vocal ».
+/// "{n} en vocal" badge.
 fn voice_pill(count: &str, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     div()
@@ -161,7 +161,7 @@ fn voice_pill(count: &str, ctx: &Ctx) -> impl IntoElement {
         .child(SharedString::from(count.to_owned()))
 }
 
-/// Étoile : ajoute aux favoris ou en retire, sans ouvrir le serveur.
+/// Star: adds to or removes from favorites, without opening the server.
 fn star(card: &LibraryCard, section: Section, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let (icon, ink, label) = if card.favorite {

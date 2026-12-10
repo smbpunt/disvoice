@@ -1,18 +1,18 @@
-//! Script de construction du client.
+//! Build script of the client.
 //!
-//! Sous macOS, le pont Swift de `screencapturekit` (partage d'écran, via
-//! `disvoice-platform`) lie `libswift_Concurrency.dylib` par `@rpath` : sans
-//! rpath vers `/usr/lib/swift`, le binaire s'arrête au chargement. Le
-//! `build.rs` de `disvoice-platform` ne vaut que pour ses propres cibles ;
-//! le client pose donc le même chemin sur les siennes.
+//! On macOS, the Swift bridge of `screencapturekit` (screen share, via
+//! `disvoice-platform`) links `libswift_Concurrency.dylib` through `@rpath`: without
+//! an rpath to `/usr/lib/swift`, the binary stops at load time. The
+//! `build.rs` of `disvoice-platform` only applies to its own targets;
+//! the client therefore sets the same path on its own.
 //!
-//! « À propos » (F147) affiche le commit et la date de construction :
-//! `DISVOICE_COMMIT` (`git rev-parse --short=7 HEAD`, « inconnu » sans git
-//! ni dépôt, par exemple depuis une archive des sources) et `DISVOICE_BUILT_AT` (date UTC,
-//! `AAAA-MM-JJ HH:MM UTC`). Le script est relancé quand `HEAD` bouge.
+//! "About" (F147) shows the commit and the build date:
+//! `DISVOICE_COMMIT` (`git rev-parse --short=7 HEAD`, "inconnu" without git
+//! or repository, for example from a source archive) and `DISVOICE_BUILT_AT` (UTC date,
+//! `YYYY-MM-DD HH:MM UTC`). The script reruns when `HEAD` moves.
 //!
-//! Sous Windows, l'icône de l'application (F163) est embarquée dans l'exe
-//! (`windows/disvoice.rc`), à côté du manifeste que GPUI embarque déjà.
+//! On Windows, the application icon (F163) is embedded in the exe
+//! (`windows/disvoice.rc`), next to the manifest that GPUI already embeds.
 
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -24,8 +24,8 @@ fn main() -> Result<(), embed_resource::CompilationResult> {
         Ok("windows") => embed_windows_resources()?,
         _ => {}
     }
-    // `--short=7` peut rendre plus long pour lever une ambiguïté : on garde
-    // 7 caractères.
+    // `--short=7` may return longer output to resolve an ambiguity: we keep
+    // 7 characters.
     let commit = git(&["rev-parse", "--short=7", "HEAD"])
         .map(|commit| commit.chars().take(7).collect::<String>())
         .unwrap_or_else(|| "inconnu".to_owned());
@@ -35,17 +35,17 @@ fn main() -> Result<(), embed_resource::CompilationResult> {
     Ok(())
 }
 
-/// Compile `windows/disvoice.rc` (icône) et la lie à l'exe. Requise comme le
-/// manifeste de GPUI : sans compilateur de ressources, la construction
-/// échoue au lieu de produire un exe sans icône.
+/// Compiles `windows/disvoice.rc` (icon) and links it into the exe. Required like the
+/// GPUI manifest: without a resource compiler, the build
+/// fails instead of producing an exe without an icon.
 fn embed_windows_resources() -> Result<(), embed_resource::CompilationResult> {
     println!("cargo:rerun-if-changed=windows/disvoice.rc");
     println!("cargo:rerun-if-changed=assets/app-icon/disvoice.ico");
     embed_resource::compile("windows/disvoice.rc", embed_resource::NONE).manifest_required()
 }
 
-/// Sortie d'une commande git, sans retour à la ligne ; `None` sans git,
-/// hors d'un dépôt ou en cas d'échec.
+/// Output of a git command, without trailing newline; `None` without git,
+/// outside a repository or on failure.
 fn git(args: &[&str]) -> Option<String> {
     let output = Command::new("git").args(args).output().ok()?;
     if !output.status.success() {
@@ -55,12 +55,12 @@ fn git(args: &[&str]) -> Option<String> {
     Some(text.trim().to_owned()).filter(|text| !text.is_empty())
 }
 
-/// Relance le script quand `HEAD` bouge : `HEAD` lui-même (changement de
-/// branche, ou commit en `HEAD` détaché) et `logs/HEAD`, le journal des
-/// mouvements de `HEAD`, allongé à chaque commit, même sur une branche.
-/// git donne les chemins, worktrees compris. Seuls les fichiers présents
-/// sont surveillés : cargo tient un fichier absent pour toujours modifié,
-/// ce qui relancerait le script, et la date, à chaque construction.
+/// Reruns the script when `HEAD` moves: `HEAD` itself (branch
+/// change, or commit on a detached `HEAD`) and `logs/HEAD`, the log of
+/// `HEAD` movements, extended on every commit, even on a branch.
+/// git provides the paths, worktrees included. Only existing files
+/// are watched: cargo treats a missing file as always modified,
+/// which would rerun the script, and the date, on every build.
 fn watch_head() {
     for reference in ["HEAD", "logs/HEAD"] {
         if let Some(path) = git(&["rev-parse", "--git-path", reference])
@@ -71,7 +71,7 @@ fn watch_head() {
     }
 }
 
-/// Date et heure UTC de la construction, `AAAA-MM-JJ HH:MM UTC`.
+/// UTC date and time of the build, `YYYY-MM-DD HH:MM UTC`.
 fn built_at() -> String {
     let seconds = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -86,8 +86,8 @@ fn built_at() -> String {
     )
 }
 
-/// Jour du calendrier grégorien d'un nombre de jours depuis le 1970-01-01
-/// (algorithme « civil_from_days » de Howard Hinnant).
+/// Calendar day (Gregorian) from a number of days since 1970-01-01
+/// (algorithm "civil_from_days" by Howard Hinnant).
 fn civil_from_days(days: i64) -> (i64, i64, i64) {
     let z = days + 719_468;
     let era = z.div_euclid(146_097);

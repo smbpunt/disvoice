@@ -1,23 +1,23 @@
-//! Image du partage regardé dans la vue d'appel (F185), et fenêtres du
-//! partage (F154).
+//! Image of the watched share in the call view (F185), and share
+//! windows (F154).
 //!
-//! L'image n'est pas dans l'arbre de la racine : une entité qu'on notifie
-//! fait redessiner toutes les vues qui la contiennent, et la racine (chat,
-//! salons, vue d'appel) se redessinerait à chaque image. [`ShareViewer`]
-//! est donc une entité sœur de la racine, posée par-dessus elle. La vue
-//! d'appel ne dessine qu'une place vide ([`VideoSlot::marker`]), dont elle
-//! relève le rectangle quand elle se place à l'écran ; [`ShareViewer`]
-//! peint l'image ([`VideoSurface`], dans son entité à elle) dans ce
-//! rectangle, au même tour de dessin. Une nouvelle image ne redessine que
-//! la surface, ce calque et la coquille ; la racine et le fond, en cache,
-//! sont repris tels quels.
+//! The image is not in the root tree: a notified entity
+//! redraws every view that contains it, and the root (chat,
+//! channels, call view) would be redrawn on every frame. [`ShareViewer`]
+//! is therefore a sibling entity of the root, laid on top of it. The call
+//! view only draws an empty place ([`VideoSlot::marker`]), whose
+//! rectangle it records when it is placed on screen; [`ShareViewer`]
+//! paints the image ([`VideoSurface`], in its own entity) in that
+//! rectangle, in the same draw turn. A new frame only redraws
+//! the surface, this layer and the shell; the root and the backdrop, cached,
+//! are reused as they are.
 //!
-//! [`ShareViewer`] ouvre et ferme aussi, d'après le modèle, la fenêtre à
-//! part ([`super::share_window`]) et la fenêtre plein écran
-//! ([`super::viewer_window`]). Une seule chaîne de décodage (celle du
-//! moteur) et une seule image affichée à la fois : chaque changement
-//! retire d'abord l'image de là où elle n'est plus, puis la montre là où
-//! elle va.
+//! [`ShareViewer`] also opens and closes, following the model, the separate
+//! window ([`super::share_window`]) and the full-screen window
+//! ([`super::viewer_window`]). A single decoding chain (that of the
+//! engine) and a single image displayed at a time: each change
+//! first removes the image from where it no longer is, then shows it where
+//! it goes.
 
 use std::cell::Cell;
 use std::panic::Location;
@@ -37,19 +37,19 @@ use super::video::VideoSurface;
 use super::viewer_window::{self, FullscreenViewer};
 use crate::intents::Intents;
 
-/// Place de l'image dans la vue d'appel, en coordonnées de la fenêtre :
-/// relevée par la vue d'appel, lue par [`ShareViewer`].
+/// Place of the image in the call view, in window coordinates:
+/// recorded by the call view, read by [`ShareViewer`].
 #[derive(Clone, Default)]
 pub(crate) struct VideoSlot(Rc<Cell<Option<Bounds<Pixels>>>>);
 
 impl VideoSlot {
-    /// Oublie la place : la racine se redessine, peut-être sans elle.
+    /// Forgets the place: the root is redrawn, perhaps without it.
     pub(crate) fn clear(&self) {
         self.0.set(None);
     }
 
-    /// Place vide, de toute la taille de son parent, qui relève son
-    /// rectangle quand elle se place à l'écran.
+    /// Empty place, of the full size of its parent, which records its
+    /// rectangle when it is placed on screen.
     pub(crate) fn marker(&self) -> impl IntoElement {
         let slot = self.clone();
         canvas(
@@ -60,14 +60,14 @@ impl VideoSlot {
     }
 }
 
-/// Partage regardé : son image dans la vue d'appel, ses fenêtres.
+/// Watched share: its image in the call view, its windows.
 pub(crate) struct ShareViewer {
     intents: Intents,
     feed: VideoFeed,
     viewer: Option<ViewerView>,
-    /// L'image est à l'écran au centre de la vue d'appel (modèle).
+    /// The image is on screen at the center of the call view (model).
     in_call: bool,
-    /// Image dans la vue d'appel ; absente ailleurs.
+    /// Image in the call view; absent elsewhere.
     surface: Option<Entity<VideoSurface>>,
     slot: VideoSlot,
     window: Option<WindowHandle<ShareWindow>>,
@@ -76,7 +76,7 @@ pub(crate) struct ShareViewer {
 }
 
 impl ShareViewer {
-    /// Suit les écrans du moteur pour n'en garder que le partage regardé.
+    /// Follows the engine screens to keep only the watched share.
     pub(crate) fn new(
         mut views: watch::Receiver<Arc<AppView>>,
         feed: VideoFeed,
@@ -111,8 +111,8 @@ impl ShareViewer {
         }
     }
 
-    /// Nouvel état du partage regardé ; rien à faire s'il n'a pas changé.
-    /// Retire l'image de là où elle n'est plus avant de la montrer ailleurs.
+    /// New state of the watched share; nothing to do if it did not change.
+    /// Removes the image from where it no longer is before showing it elsewhere.
     fn set(
         &mut self,
         viewer: Option<ViewerView>,
@@ -149,7 +149,7 @@ impl ShareViewer {
         cx.notify();
     }
 
-    /// Ouvre, met à jour ou ferme la fenêtre à part (F154).
+    /// Opens, updates or closes the separate window (F154).
     fn follow_window(&mut self, viewer: Option<&ViewerView>, cx: &mut Context<Self>) {
         let wanted = viewer.filter(|viewer| viewer.place.window_open());
         match (wanted, self.window.take()) {
@@ -157,9 +157,9 @@ impl ShareViewer {
                 let updated = handle.update(cx, |share, window, cx| {
                     share.set(viewer.clone(), window, cx);
                 });
-                // Fenêtre disparue sans passer par le modèle : il ramène le
-                // partage dans la vue d'appel, comme pour une fermeture par
-                // le système.
+                // Window gone without going through the model: it brings the
+                // share back into the call view, as for a close by
+                // the system.
                 match updated {
                     Ok(()) => self.window = Some(handle),
                     Err(_) => self.intents.send(Intent::Share(ShareIntent::BringBack)),
@@ -167,8 +167,8 @@ impl ShareViewer {
             }
             (Some(viewer), None) => {
                 self.window = share_window::open(viewer, self.feed.clone(), &self.intents, cx);
-                // Fenêtre refusée : le modèle ramène le partage dans la vue
-                // d'appel.
+                // Window refused: the model brings the share back into the call
+                // view.
                 if self.window.is_none() {
                     self.intents.send(Intent::Share(ShareIntent::BringBack));
                 }
@@ -178,8 +178,8 @@ impl ShareViewer {
         }
     }
 
-    /// Ouvre la fenêtre plein écran, sur l'écran de la fenêtre à part si
-    /// elle est ouverte, sinon sur l'écran principal.
+    /// Opens the full-screen window, on the screen of the separate window if
+    /// it is open, otherwise on the main screen.
     fn open_fullscreen(&mut self, viewer: &ViewerView, cx: &mut Context<Self>) {
         let display = self.window.and_then(|handle| {
             handle
@@ -192,7 +192,7 @@ impl ShareViewer {
         let feed = self.feed.clone();
         self.fullscreen =
             viewer_window::open(&viewer.title, viewer.lang, feed, &self.intents, display, cx);
-        // Fenêtre refusée : le modèle revient d'où il venait.
+        // Window refused: the model goes back to where it came from.
         if self.fullscreen.is_none() {
             self.intents
                 .send(Intent::Share(ShareIntent::ExitFullscreen));
@@ -202,7 +202,7 @@ impl ShareViewer {
 
 impl Render for ShareViewer {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        // Calque sans action par-dessus la racine : il n'arrête aucun clic.
+        // Action-less layer on top of the root: it stops no click.
         div()
             .absolute()
             .inset_0()
@@ -214,9 +214,9 @@ impl Render for ShareViewer {
     }
 }
 
-/// Surface de l'image, placée au rectangle relevé par la vue d'appel au
-/// même tour de dessin (la racine se place avant ce calque). Sans place
-/// relevée (vue d'appel pas encore à jour), rien n'est peint.
+/// Surface of the image, placed at the rectangle recorded by the call view in the
+/// same draw turn (the root is placed before this layer). Without a recorded
+/// place (call view not yet up to date), nothing is painted.
 struct InSlot {
     slot: VideoSlot,
     surface: Entity<VideoSurface>,

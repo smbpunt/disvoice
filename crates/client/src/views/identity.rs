@@ -1,6 +1,6 @@
-//! Onglet « Identité » des réglages : export et import (F03, F63), avec
-//! sélecteur de fichier natif ; et saisie du jeton admin du premier
-//! démarrage (F42).
+//! "Identité" tab of the settings: export and import (F03, F63), with
+//! native file picker; and entry of the admin token of the first
+//! launch (F42).
 
 use std::path::PathBuf;
 
@@ -17,15 +17,15 @@ use super::settings::section;
 use super::widgets::{ButtonKind, button, caption};
 use crate::intents::Intents;
 
-/// Explication en langage simple (F63) : à quoi sert le fichier, ce qu'on
-/// perd sans lui, où le garder.
+/// Plain-language explanation (F63): what the file is for, what is
+/// lost without it, where to keep it.
 const EXPLANATIONS: [(IdentityLabel, IdentityLabel); 3] = [
     (IdentityLabel::PurposeTitle, IdentityLabel::Purpose),
     (IdentityLabel::LossTitle, IdentityLabel::Loss),
     (IdentityLabel::KeepTitle, IdentityLabel::Keep),
 ];
 
-/// Onglet « Identité » de la page de réglages.
+/// "Identité" tab of the settings page.
 pub(crate) fn render(identity: &IdentityView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     let idle = !identity.busy && identity.confirm.is_none();
@@ -132,7 +132,7 @@ fn confirm(warning: &str, ctx: &Ctx) -> Div {
         )
 }
 
-/// Sélecteur natif d'un nouveau fichier (export).
+/// Native picker of a new file (export).
 fn pick_new(intents: Intents) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
     move |_, _, cx| {
         let directory = dirs_home();
@@ -147,7 +147,7 @@ fn pick_new(intents: Intents) -> impl Fn(&ClickEvent, &mut Window, &mut App) + '
     }
 }
 
-/// Sélecteur natif d'un fichier existant (import).
+/// Native picker of an existing file (import).
 fn pick_existing(intents: Intents) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
     move |_, _, cx| {
         let answer = cx.prompt_for_paths(PathPromptOptions {
@@ -172,7 +172,7 @@ fn dirs_home() -> PathBuf {
     dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"))
 }
 
-/// Carte du jeton admin.
+/// Admin token card.
 pub(crate) fn token(token: &TokenView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     let send = (!token.busy).then(|| ctx.intents.on_click(Intent::RedeemToken));

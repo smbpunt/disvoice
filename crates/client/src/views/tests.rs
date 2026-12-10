@@ -1,9 +1,9 @@
-//! Ce que les vues ne doivent plus faire, vérifié sur leur texte : le
-//! client n'a pas de rendu en test.
+//! What the views must no longer do, checked on their text: the
+//! client has no rendering in tests.
 
-/// R4 : l'en-tête du serveur n'a plus le lien « Retirer » ; la colonne
-/// des salons ne retire un serveur que par l'entrée de son menu, et
-/// « Retirer ce serveur » de l'écran hors ligne ne change pas.
+/// R4: the server header no longer has the "Retirer" link; the channels
+/// column only removes a server through its menu entry, and
+/// "Retirer ce serveur" of the offline screen does not change.
 #[test]
 fn the_server_header_has_no_remove_link() {
     let channels = include_str!("channels.rs");
@@ -15,8 +15,8 @@ fn the_server_header_has_no_remove_link() {
     assert!(main_area.contains("ServersLabel::RemoveThisServer"));
 }
 
-/// R2, R3 : les boutons sans action n'ont pas d'intent ; − et + des
-/// curseurs ont disparu.
+/// R2, R3: the buttons without action have no intent; the − and + of the
+/// sliders are gone.
 #[test]
 fn buttons_without_action_send_nothing() {
     let call = include_str!("call.rs");
@@ -30,9 +30,9 @@ fn buttons_without_action_send_nothing() {
     assert!(!slider.contains("\"−\""));
 }
 
-/// Texte de `source` de `start` jusqu'à la première `end` qui suit.
+/// Text of `source` from `start` up to the first `end` that follows.
 fn section<'a>(source: &'a str, start: &str, end: &str) -> &'a str {
-    let from = source.find(start).expect("début");
+    let from = source.find(start).expect("start");
     let rest = &source[from..];
-    &rest[..rest.find(end).expect("fin")]
+    &rest[..rest.find(end).expect("end")]
 }

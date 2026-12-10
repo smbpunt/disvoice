@@ -1,10 +1,10 @@
-//! Barre d'appel flottante, en bas de tous les écrans tant qu'on est en
-//! vocal, réglages exclus (F166, F182) : état de la liaison (F07) et, hors
-//! de la vue d'appel, le salon et le serveur, qui y ramènent, et le partage
-//! qu'on regarde (F185) ; volume des voix ; micro et casque (F21, F139) ;
-//! partage d'écran (« Partager » F117, F129 ; indicateur et « Arrêter »
-//! F122, F124, F125) ; « Quitter ».
-//! Tout est calculé par `client-core`.
+//! Floating call bar, at the bottom of every screen while in
+//! voice, settings excluded (F166, F182): link status (F07) and, outside
+//! the call view, the channel and the server, which lead back to it, and the share
+//! being watched (F185); voices volume; microphone and headset (F21, F139);
+//! screen share ("Partager" F117, F129; indicator and "Arrêter"
+//! F122, F124, F125); "Quitter".
+//! Everything is computed by `client-core`.
 
 use disvoice_client_core::app::{
     AppView, CallBarView, Intent, SendingView, ShareIntent, ShareView, VoiceBarView, VoiceLinkView,
@@ -21,11 +21,11 @@ use super::slider::slider;
 use super::widgets::{ButtonKind, button, caption, error_text, raised};
 use crate::tooltip::Tooltip;
 
-/// Barre d'appel, centrée en bas de l'écran ; rien hors vocal. Jamais plus
-/// large que la colonne : l'état de la liaison se coupe et le curseur
-/// rétrécit jusqu'à sa largeur minimale ; au-delà, les boutons, qui
-/// gardent leur taille, passent sur une seconde ligne. La taille minimale
-/// de la fenêtre (thème) garantit que cette ligne tient.
+/// Call bar, centered at the bottom of the screen; nothing outside voice. Never wider
+/// than the column: the link status is cut and the slider
+/// shrinks down to its minimum width; beyond that, the buttons, which
+/// keep their size, wrap onto a second row. The minimum size
+/// of the window (theme) guarantees that this row fits.
 pub(crate) fn render(view: &AppView, ctx: &Ctx) -> Option<Div> {
     let call = view.call.as_ref()?;
     let voice = view.voice.as_ref()?;
@@ -52,10 +52,10 @@ pub(crate) fn render(view: &AppView, ctx: &Ctx) -> Option<Div> {
     )
 }
 
-/// État de la liaison et volume des voix : la partie qui cède. Le
-/// curseur part de sa largeur minimale et prend la place laissée par
-/// l'état, jusqu'à sa largeur normale ; l'état se coupe quand le curseur
-/// est à son minimum.
+/// Link status and voices volume: the part that yields. The
+/// slider starts from its minimum width and takes the room left by
+/// the status, up to its normal width; the status is cut when the slider
+/// is at its minimum.
 fn status(voice: &VoiceBarView, call: &CallBarView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let volume = div()
@@ -74,9 +74,9 @@ fn status(voice: &VoiceBarView, call: &CallBarView, ctx: &Ctx) -> Div {
         .child(volume)
 }
 
-/// Micro et casque, partage d'écran et « Quitter » : les boutons gardent
-/// leur taille. Seul le libellé du partage émis se coupe, pour que la
-/// rangée ne dépasse jamais la barre.
+/// Microphone and headset, screen share and "Quitter": the buttons keep
+/// their size. Only the label of the emitted share is cut, so that the
+/// row never exceeds the bar.
 fn actions(view: &AppView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
@@ -99,8 +99,8 @@ fn actions(view: &AppView, ctx: &Ctx) -> Div {
         )
 }
 
-/// État de la liaison et, hors de la vue d'appel, « salon / serveur »,
-/// qui ramène à la vue d'appel (F166), et le partage regardé (F185).
+/// Link status and, outside the call view, "channel / server",
+/// which leads back to the call view (F166), and the watched share (F185).
 fn link(voice: &VoiceBarView, call: &CallBarView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let color = match voice.link {
@@ -136,7 +136,7 @@ fn link(voice: &VoiceBarView, call: &CallBarView, ctx: &Ctx) -> Div {
         )
 }
 
-/// « Partager », ou l'indicateur du partage émis tant qu'il dure.
+/// "Partager", or the indicator of the emitted share while it lasts.
 fn share(share: &ShareView, ctx: &Ctx) -> Option<Div> {
     if let Some(sending) = &share.sending {
         return Some(sending_bar(sending, ctx));
@@ -159,8 +159,8 @@ fn share(share: &ShareView, ctx: &Ctx) -> Option<Div> {
     )
 }
 
-/// Indicateur permanent : ce qui est partagé, « sans son » (F122), le
-/// problème en cours (F125), et « Arrêter ».
+/// Permanent indicator: what is shared, "sans son" (F122), the
+/// current problem (F125), and "Arrêter".
 fn sending_bar(sending: &SendingView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let color = if sending.live {

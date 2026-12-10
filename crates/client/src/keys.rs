@@ -1,4 +1,4 @@
-//! Actions clavier et raccourcis.
+//! Keyboard actions and shortcuts.
 
 use disvoice_client_core::app::FormatButton;
 use gpui::{Action, App, KeyBinding, actions};
@@ -51,19 +51,19 @@ actions!(
     ]
 );
 
-/// Contexte des champs de saisie.
+/// Context of the input fields.
 pub(crate) const TEXT_INPUT: &str = "TextInput";
 
-/// Contexte ajouté au champ à plusieurs lignes (zone d'écriture, F197) :
-/// ses raccourcis ne changent rien aux champs sur une ligne.
+/// Context added to the multi-line field (composer, F197):
+/// its shortcuts change nothing for single-line fields.
 pub(crate) const MULTILINE: &str = "Multiline";
 
-/// Contextes du champ à plusieurs lignes : ceux de tout champ, plus le
-/// sien.
+/// Contexts of the multi-line field: those of any field, plus the
+/// its own.
 pub(crate) const MULTILINE_INPUT: &str = "TextInput Multiline";
 
-/// Bouton de mise en forme d'un raccourci de la zone d'écriture (F196),
-/// appliqué par le même chemin que la barre d'outils.
+/// Formatting button of a composer shortcut (F196),
+/// applied through the same path as the toolbar.
 pub(crate) fn format_button(action: &dyn Action) -> Option<FormatButton> {
     let any = action.as_any();
     if any.is::<FormatBold>() {
@@ -75,7 +75,7 @@ pub(crate) fn format_button(action: &dyn Action) -> Option<FormatButton> {
     }
 }
 
-/// Raccourcis de l'application.
+/// Application shortcuts.
 pub(crate) fn bind(cx: &mut App) {
     cx.bind_keys(bindings());
     cx.on_action(|_: &Quit, cx| cx.quit());
@@ -102,9 +102,9 @@ fn bindings() -> Vec<KeyBinding> {
         KeyBinding::new("enter", Submit, input),
         KeyBinding::new("tab", FocusNext, input),
         KeyBinding::new("shift-tab", FocusPrevious, input),
-        // Zone d'écriture : Maj+Entrée insère un saut de ligne, Entrée
-        // envoie (F197) ; sélection sur plusieurs lignes ; gras et
-        // italique (F196).
+        // Composer: Shift+Enter inserts a line break, Enter
+        // sends (F197); multi-line selection; bold and
+        // italic (F196).
         KeyBinding::new("shift-enter", Newline, multiline),
         KeyBinding::new("shift-up", SelectUp, multiline),
         KeyBinding::new("shift-down", SelectDown, multiline),
@@ -174,22 +174,22 @@ mod tests {
 
     use super::*;
 
-    /// Raccourci tapé `keys` dans un élément de contextes `context`.
+    /// Shortcut typed `keys` in an element with contexts `context`.
     fn binding(keys: &str, context: &str) -> Option<KeyBinding> {
         let keymap = Keymap::new(bindings());
-        let typed = [Keystroke::parse(keys).expect("touche")];
-        let contexts = [KeyContext::parse(context).expect("contexte")];
+        let typed = [Keystroke::parse(keys).expect("key")];
+        let contexts = [KeyContext::parse(context).expect("context")];
         let (found, _) = keymap.bindings_for_input(&typed, &contexts);
         found.into_iter().next()
     }
 
-    /// Nom de l'action déclenchée par `keys` dans `context`.
+    /// Name of the action triggered by `keys` in `context`.
     fn action(keys: &str, context: &str) -> Option<&'static str> {
         binding(keys, context).map(|binding| binding.action().name())
     }
 
-    /// F196 : ⌘B / Ctrl+B et ⌘I / Ctrl+I donnent le bouton « Gras » et
-    /// « Italique » de la barre ; aucune autre touche ne donne de bouton.
+    /// F196: ⌘B / Ctrl+B and ⌘I / Ctrl+I give the "Bold" and
+    /// "Italic" button of the toolbar; no other key gives a button.
     #[test]
     fn shortcuts_give_the_buttons_of_the_toolbar() {
         let button = |keys| {
@@ -202,10 +202,10 @@ mod tests {
         }
     }
 
-    /// F197 : dans la zone d'écriture, Entrée envoie et Maj+Entrée insère
-    /// un saut de ligne ; Maj+flèches sélectionnent sur plusieurs lignes.
-    /// F196 : ⌘B / Ctrl+B et ⌘I / Ctrl+I y mettent en gras et en
-    /// italique. Les champs sur une ligne n'ont aucun de ces raccourcis.
+    /// F197: in the composer, Enter sends and Shift+Enter inserts
+    /// a line break; Shift+arrows select across several lines.
+    /// F196: ⌘B / Ctrl+B and ⌘I / Ctrl+I bold and
+    /// italicize there. Single-line fields have none of these shortcuts.
     #[test]
     fn the_multiline_field_has_its_own_keys() {
         assert_eq!(action("enter", MULTILINE_INPUT), Some(Submit.name()));

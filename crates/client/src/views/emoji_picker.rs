@@ -1,8 +1,8 @@
-//! Sélecteur d'emojis (F203), au-dessus de la zone d'écriture : sa
-//! recherche, les onglets des catégories, puis la grille d'une seule
-//! catégorie ou des résultats bornés de la recherche (repli de T56), dont
-//! seules les lignes visibles sont dessinées ; ou le texte de la limite à
-//! 5 emojis d'un message (F209). Un clic hors du sélecteur le ferme.
+//! Emoji picker (F203), above the composer: its
+//! search, the category tabs, then the grid of a single
+//! category or the bounded search results (fallback of T56), of which
+//! only the visible rows are drawn; or the text of the limit of
+//! 5 emojis per message (F209). A click outside the picker closes it.
 
 use std::sync::Arc;
 
@@ -20,8 +20,8 @@ use super::widgets::{floating_menu, keep_focus, raised};
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
-/// Sélecteur ouvert, posé au-dessus de l'élément qui le contient, à
-/// droite.
+/// Open picker, laid above the element that contains it, on the
+/// right.
 pub(crate) fn render(picker: &EmojiPickerView, ctx: &Ctx, cx: &App) -> impl IntoElement {
     let t = ctx.theme;
     let intents = ctx.intents.clone();
@@ -35,8 +35,8 @@ pub(crate) fn render(picker: &EmojiPickerView, ctx: &Ctx, cx: &App) -> impl Into
         .gap(t.space.sm)
         .p(t.space.md)
         .rounded(t.radius.xl)
-        // Un clic dans le sélecteur hors d'un champ laisse le focus à la
-        // recherche.
+        // A click in the picker outside a field leaves the focus on the
+        // search.
         .on_mouse_down(MouseButton::Left, keep_focus)
         .child(ctx.input(Field::EmojiSearch, cx))
         .child(tabs(&picker.tabs, ctx))
@@ -47,7 +47,7 @@ pub(crate) fn render(picker: &EmojiPickerView, ctx: &Ctx, cx: &App) -> impl Into
     floating_menu(body)
 }
 
-/// Onglets : le premier emoji de chaque catégorie, son nom en infobulle.
+/// Tabs: the first emoji of each category, its name in a tooltip.
 fn tabs(list: &[CategoryTabView], ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let tabs = list.iter().map(|tab| {
@@ -70,9 +70,9 @@ fn tabs(list: &[CategoryTabView], ctx: &Ctx) -> Div {
             .text_size(t.text.lg)
             .child(tab.symbol.as_str())
             .tooltip(Tooltip::text(tab.label.clone()))
-            // Le clic laisse le focus à la recherche.
+            // The click leaves the focus on the search.
             .on_mouse_down(MouseButton::Left, keep_focus)
-            // Inactif quand la limite remplace la grille (F209).
+            // Inactive when the limit replaces the grid (F209).
             .map(|tab_view| match tab.intent.clone() {
                 Some(intent) => tab_view
                     .cursor_pointer()
@@ -107,8 +107,8 @@ fn content(content: &PickerContent, t: &Theme, ctx: &Ctx) -> AnyElement {
     }
 }
 
-/// Grille, par lignes de `columns` cases : seules les lignes visibles
-/// sont construites. Elle repart du haut quand ce qu'elle montre change.
+/// Grid, in rows of `columns` cells: only the visible rows
+/// are built. It restarts from the top when what it shows changes.
 fn grid(key: &impl std::hash::Hash, cells: Arc<[EmojiCellView]>, ctx: &Ctx) -> AnyElement {
     let t = ctx.theme;
     let columns = t.emoji.columns.max(1);
@@ -157,7 +157,7 @@ fn cell_view(
         .on_click(intents.on_click_here(cell.intent.clone()))
 }
 
-/// Empreinte de ce que montre la grille, pour son identifiant.
+/// Fingerprint of what the grid shows, for its identifier.
 fn hash(key: &impl std::hash::Hash) -> u64 {
     use std::hash::{BuildHasher as _, BuildHasherDefault, DefaultHasher};
     BuildHasherDefault::<DefaultHasher>::default().hash_one(key)

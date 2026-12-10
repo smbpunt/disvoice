@@ -13,22 +13,22 @@ path = "src/main.rs"
 
 [features]
 default = ["deepfilter"]
-# Réduction de bruit « Avancée » (DeepFilterNet, F126). Un client construit
-# sans elle (`--no-default-features`) ne la propose pas (F128).
+# "Advanced" noise reduction (DeepFilterNet, F126). A client built
+# without it (`--no-default-features`) does not offer it (F128).
 deepfilter = ["disvoice-client-core/deepfilter"]
 
 [dependencies]
 disvoice-client-core.workspace = true
-# `share` : partage d'écran du système (T31).
+# `share`: system screen share (T31).
 disvoice-platform = { workspace = true, features = ["share"] }
 anyhow.workspace = true
 clap.workspace = true
 dirs.workspace = true
 gpui.workspace = true
-# Image BGRA d'un partage regardé (`gpui::RenderImage`), même version que
-# celle de GPUI.
+# BGRA image of a watched share (`gpui::RenderImage`), same version as
+# GPUI's.
 image = { version = "0.25", default-features = false }
-# Langue du système, pour l'interface (F186).
+# System language, for the interface (F186).
 sys-locale.workspace = true
 tokio.workspace = true
 tracing.workspace = true
@@ -36,7 +36,7 @@ tracing-appender.workspace = true
 tracing-subscriber.workspace = true
 
 [build-dependencies]
-# Icône de l'exe sous Windows (build.rs), même version que celle de GPUI.
-# Sans condition de plateforme : build.rs ne l'appelle que pour une cible
-# Windows, et clippy le vérifie aussi sous macOS.
+# Exe icon on Windows (build.rs), same version as GPUI's.
+# Without a platform condition: build.rs only calls it for a
+# Windows target, and clippy also checks it on macOS.
 embed-resource = "3.0.12"

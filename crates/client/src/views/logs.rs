@@ -1,6 +1,6 @@
-//! Vue « Journaux » (F64), sous « À propos » après un triple clic sur la
-//! version (F149) : dernières lignes, la plus récente en tête, filtre par
-//! niveau, « Copier » et « Ouvrir le fichier ».
+//! "Journaux" view (F64), under "À propos" after a triple click on the
+//! version (F149): latest lines, most recent first, filter by
+//! level, "Copier" and "Ouvrir le fichier".
 
 use std::path::PathBuf;
 
@@ -17,7 +17,7 @@ use super::settings::section;
 use super::widgets::{ButtonKind, button, caption, error_text};
 use crate::theme::Theme;
 
-/// Vue des journaux.
+/// Logs view.
 pub(crate) fn render(logs: &LogsView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     section(SettingsPageLabel::LogsTitle.text(ctx.lang), ctx)
@@ -27,7 +27,7 @@ pub(crate) fn render(logs: &LogsView, ctx: &Ctx) -> Div {
         .child(lines(&logs.lines, ctx))
 }
 
-/// Filtres de niveau à gauche, « Copier » et « Ouvrir le fichier » à droite.
+/// Level filters on the left, "Copier" and "Ouvrir le fichier" on the right.
 fn toolbar(logs: &LogsView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let filters =
@@ -96,7 +96,7 @@ fn lines(lines: &[LogLine], ctx: &Ctx) -> Div {
     }))
 }
 
-/// Couleur d'une ligne selon son niveau.
+/// Color of a line according to its level.
 fn color(level: Option<LogLevel>, t: &Theme) -> Hsla {
     match level {
         Some(LogLevel::Error) => t.color.danger_text,
@@ -106,12 +106,12 @@ fn color(level: Option<LogLevel>, t: &Theme) -> Hsla {
     }
 }
 
-/// Copie `text` dans le presse-papiers.
+/// Copies `text` to the clipboard.
 fn copy(text: String) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
     move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(text.clone()))
 }
 
-/// Ouvre `path` avec l'application par défaut du système.
+/// Opens `path` with the system default application.
 fn open_with_system(path: PathBuf) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
     move |_, _, cx| cx.open_with_system(&path)
 }

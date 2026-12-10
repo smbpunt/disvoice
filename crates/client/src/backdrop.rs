@@ -1,17 +1,17 @@
-//! Fond de la fenêtre principale (F157), dans son entité à part, posée
-//! sous tout le reste et dessinée en cache : il ne se redessine que si le
-//! thème, la taille ou le facteur d'échelle change, jamais fenêtre au
-//! repos. Les pixels (taches et tuile de grain) sont calculés par
-//! `client-core`, hors du fil de l'interface ; ici, on les étire et on les
-//! répète (piste B du prototype T43, consignes de `docs/v1.4/decisions.md`).
+//! Backdrop of the main window (F157), in its own entity, laid
+//! under everything else and drawn cached: it only redraws if the
+//! theme, the size or the scale factor changes, never when the window is
+//! idle. The pixels (blobs and grain tile) are computed by
+//! `client-core`, off the interface thread; here, we stretch and
+//! repeat them (approach B of the T43 prototype, guidelines in `docs/v1.4/decisions.md`).
 //!
-//! - Les images des deux thèmes sont calculées une fois et gardées : un
-//!   `drop_image` ne libère l'atlas que quand toute sa texture est vide, et
-//!   un second `drop_image` de la même image peut libérer une texture
-//!   encore utilisée (Metal). Rien n'est donc retiré de l'atlas.
-//! - La tuile de grain dépend du facteur d'échelle : elle est recalculée
-//!   quand il change (fenêtre déplacée sur un autre écran), et gardée pour
-//!   chaque facteur déjà vu. Un changement de taille ne recalcule rien.
+//! - The images of both themes are computed once and kept: a
+//!   `drop_image` only frees the atlas when its whole texture is empty, and
+//!   a second `drop_image` of the same image can free a texture
+//!   still in use (Metal). Nothing is therefore removed from the atlas.
+//! - The grain tile depends on the scale factor: it is recomputed
+//!   when it changes (window moved to another screen), and kept for
+//!   each factor already seen. A size change recomputes nothing.
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -25,7 +25,7 @@ use image::{Frame, RgbaImage};
 
 use crate::theme::{self, ActiveTheme};
 
-/// Une valeur par apparence.
+/// One value per appearance.
 struct PerTheme<T> {
     light: T,
     dark: T,
@@ -40,24 +40,24 @@ impl<T> PerTheme<T> {
     }
 }
 
-/// Une tache prête à étirer : son placement et son image.
+/// A blob ready to stretch: its placement and its image.
 struct Blob {
     placement: BlobImage,
     image: Arc<RenderImage>,
 }
 
-/// Tuiles de grain d'un facteur d'échelle.
+/// Grain tiles of a scale factor.
 struct Tiles {
     scale: f32,
     images: PerTheme<Option<Arc<RenderImage>>>,
 }
 
-/// Fond de la fenêtre.
+/// Window backdrop.
 pub(crate) struct Backdrop {
     blobs: Option<PerTheme<Vec<Blob>>>,
-    /// Tuiles de chaque facteur d'échelle déjà vu.
+    /// Tiles of each scale factor already seen.
     tiles: Vec<Tiles>,
-    /// Facteur d'échelle de la fenêtre.
+    /// Scale factor of the window.
     scale: f32,
     blobs_task: Option<Task<()>>,
     tiles_task: Option<Task<()>>,
@@ -83,8 +83,8 @@ impl Backdrop {
         this
     }
 
-    /// Facteur d'échelle de la fenêtre, à chaque changement de ses bornes :
-    /// une tuile est calculée pour un facteur encore jamais vu.
+    /// Scale factor of the window, on every change of its bounds:
+    /// a tile is computed for a factor never seen yet.
     fn follow_scale(&mut self, scale: f32, cx: &mut Context<Self>) {
         if scale == self.scale {
             return;
@@ -96,7 +96,7 @@ impl Backdrop {
         cx.notify();
     }
 
-    /// Taches des deux thèmes, calculées hors du fil de l'interface.
+    /// Blobs of both themes, computed off the interface thread.
     fn compute_blobs(&self, cx: &mut Context<Self>) -> Task<()> {
         cx.spawn(async move |this, cx| {
             let started = Instant::now();
@@ -110,7 +110,7 @@ impl Backdrop {
                 })
                 .await;
             tracing::info!(
-                "taches du fond calculées en {} ms",
+                "backdrop blobs computed in {} ms",
                 started.elapsed().as_millis()
             );
             let installed = this.update(cx, |this, cx| {
@@ -118,12 +118,12 @@ impl Backdrop {
                 cx.notify();
             });
             if installed.is_err() {
-                tracing::debug!("fond fermé avant la fin du calcul des taches");
+                tracing::debug!("backdrop closed before the blobs computation finished");
             }
         })
     }
 
-    /// Tuiles de grain des deux thèmes pour un facteur d'échelle.
+    /// Grain tiles of both themes for a scale factor.
     fn compute_tiles(&self, scale: f32, cx: &mut Context<Self>) -> Task<()> {
         cx.spawn(async move |this, cx| {
             let started = Instant::now();
@@ -137,7 +137,7 @@ impl Backdrop {
                 })
                 .await;
             tracing::info!(
-                "grain du fond (×{scale}) calculé en {} ms",
+                "backdrop grain (×{scale}) computed in {} ms",
                 started.elapsed().as_millis()
             );
             let installed = this.update(cx, |this, cx| {
@@ -145,13 +145,13 @@ impl Backdrop {
                 cx.notify();
             });
             if installed.is_err() {
-                tracing::debug!("fond fermé avant la fin du calcul du grain");
+                tracing::debug!("backdrop closed before the grain computation finished");
             }
         })
     }
 }
 
-/// Taches d'une apparence, en images.
+/// Blobs of an appearance, as images.
 fn blobs(appearance: Appearance) -> Vec<Blob> {
     blob_images(appearance)
         .into_iter()
@@ -163,20 +163,20 @@ fn blobs(appearance: Appearance) -> Vec<Blob> {
         .collect()
 }
 
-/// Tuile de grain d'une apparence, en image.
+/// Grain tile of an appearance, as an image.
 fn tile(appearance: Appearance, scale: f32) -> Option<Arc<RenderImage>> {
     let tile = grain_tile(appearance, scale);
     let side = u32::try_from(tile.size).ok()?;
     render_image(side, side, tile.bgra)
 }
 
-/// Image GPUI de pixels BGRA ; des tailles qui ne correspondent pas sont
-/// une erreur de calcul, journalisée, et l'élément manque au fond.
+/// GPUI image of BGRA pixels; sizes that do not match are
+/// a computation error, logged, and the element is missing from the backdrop.
 fn render_image(width: u32, height: u32, bgra: Vec<u8>) -> Option<Arc<RenderImage>> {
     match RgbaImage::from_raw(width, height, bgra) {
         Some(image) => Some(Arc::new(RenderImage::new([Frame::new(image)]))),
         None => {
-            tracing::warn!("image du fond de {width} × {height} mal formée, ignorée");
+            tracing::warn!("backdrop image of {width} × {height} malformed, ignored");
             None
         }
     }
@@ -214,7 +214,7 @@ impl Render for Backdrop {
     }
 }
 
-/// Taches accrochées aux coins de `bounds`, puis grain répété.
+/// Blobs attached to the corners of `bounds`, then repeated grain.
 fn paint(
     bounds: Bounds<Pixels>,
     blobs: &[(BlobImage, Arc<RenderImage>)],
@@ -255,6 +255,6 @@ fn paint(
 
 fn draw(window: &mut Window, target: Bounds<Pixels>, image: Arc<RenderImage>) {
     if let Err(error) = window.paint_image(target, Corners::default(), image, 0, false) {
-        tracing::warn!("fond non dessiné : {error:#}");
+        tracing::warn!("backdrop not drawn: {error:#}");
     }
 }

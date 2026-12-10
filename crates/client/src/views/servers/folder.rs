@@ -1,6 +1,6 @@
-//! Dossiers et « Sans dossier » (F176, F178) : en-tête (replier, couleur,
-//! nom ou champ du nom, nombre de serveurs, menu), cartes, et dépôt d'une
-//! carte transmis au modèle.
+//! Folders and "Sans dossier" (F176, F178): header (collapse, color,
+//! name or name field, server count, menu), cards, and drop of a
+//! card passed to the model.
 
 use disvoice_client_core::app::{
     DropTarget, Field, FolderView, Intent, LibraryCard, LibraryIntent, Section, Tint,
@@ -18,7 +18,7 @@ use super::cards;
 use crate::icons;
 use crate::tooltip::Tooltip;
 
-/// Panneau d'une section où l'on peut déposer une carte.
+/// Panel of a section where a card can be dropped.
 fn drop_panel(id: SharedString, target: DropTarget, ctx: &Ctx) -> Stateful<Div> {
     let t = ctx.theme;
     let accent = t.color.accent;
@@ -35,7 +35,7 @@ fn drop_panel(id: SharedString, target: DropTarget, ctx: &Ctx) -> Stateful<Div> 
         })
 }
 
-/// Un dossier.
+/// A folder.
 pub(super) fn render(folder: &FolderView, ctx: &Ctx, cx: &App) -> impl IntoElement {
     let target = DropTarget::Folder(folder.id);
     let id = SharedString::from(format!("library-folder-{:?}", folder.id));
@@ -46,7 +46,7 @@ pub(super) fn render(folder: &FolderView, ctx: &Ctx, cx: &App) -> impl IntoEleme
         )
 }
 
-/// « Sans dossier » : on y dépose une carte pour la sortir de son dossier.
+/// "Sans dossier": a card is dropped there to take it out of its folder.
 pub(super) fn unfiled(cards_shown: &[LibraryCard], ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     drop_panel("library-unfiled".into(), DropTarget::Unfiled, ctx)
@@ -105,7 +105,7 @@ fn header(folder: &FolderView, ctx: &Ctx, cx: &App) -> impl IntoElement {
         .children(folder.menu_open.then(|| floating_menu(menu(folder, ctx))))
 }
 
-/// Titre d'une section.
+/// Title of a section.
 fn title(text: &str, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
@@ -116,7 +116,7 @@ fn title(text: &str, ctx: &Ctx) -> Div {
         .child(SharedString::from(text.to_owned()))
 }
 
-/// Petit carré de la couleur d'un dossier.
+/// Small square of a folder's color.
 fn color_mark(color: Hsla, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
@@ -126,7 +126,7 @@ fn color_mark(color: Hsla, ctx: &Ctx) -> Div {
         .bg(color)
 }
 
-/// Petit bouton d'icône sans cadre, avec son infobulle.
+/// Small frameless icon button, with its tooltip.
 fn icon_action(
     id: String,
     icon: &'static str,
@@ -153,8 +153,8 @@ fn icon_action(
     button.tooltip(Tooltip::text(tooltip))
 }
 
-/// Menu d'un dossier : « Renommer », « Couleur » (les cinq teintes) et
-/// « Supprimer le dossier », sans confirmation (F176).
+/// Menu of a folder: "Renommer", "Couleur" (the five tints) and
+/// "Supprimer le dossier", without confirmation (F176).
 fn menu(folder: &FolderView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let id = folder.id;
@@ -217,7 +217,7 @@ fn menu_item(name: &str, label: LibraryLabel, intent: LibraryIntent, ctx: &Ctx) 
         .on_click(ctx.intents.on_click(Intent::Library(intent)))
 }
 
-/// Pastille d'une teinte ; celle du dossier est entourée.
+/// Badge of a tint; the folder's own is outlined.
 fn swatch(folder: &FolderView, tint: Tint, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let ring = if folder.color == tint {

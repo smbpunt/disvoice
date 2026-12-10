@@ -1,10 +1,10 @@
-//! Colonne des salons (F180) : « ← Accueil » (F165), le serveur (initiales,
-//! nom, « {n} en ligne ») et son menu (F65, dont la copie du lien
-//! d'invitation F104), canaux par catégories (F10, F11), participants des
-//! canaux vocaux et leur nombre, qui parle (F12, F25), leur état
-//! micro/casque et la coupure par un admin en icônes (F109, F140), non-lus
-//! par canal (F35) et mentions à part (F115), partages d'écran en cours
-//! (F120, F124), et en bas le panneau utilisateur.
+//! Channels column (F180): "← Accueil" (F165), the server (initials,
+//! name, "{n} en ligne") and its menu (F65, including copying the invitation
+//! link F104), channels by category (F10, F11), participants of
+//! voice channels and their count, who is speaking (F12, F25), their
+//! microphone/headset state and the mute by an admin as icons (F109, F140), unread
+//! per channel (F35) and mentions apart (F115), screen shares in progress
+//! (F120, F124), and at the bottom the user panel.
 
 use disvoice_client_core::app::{
     AppView, ChannelGroup, ChannelItem, ChannelKindView, Intent, ServerMenuItem, ServerView,
@@ -26,7 +26,7 @@ use super::{Ctx, participants, top_bar, user_panel};
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
-/// Colonne des canaux d'un serveur synchronisé.
+/// Channels column of a synced server.
 pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     panel(t)
@@ -56,8 +56,8 @@ pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl Int
         )
 }
 
-/// Le serveur : ses initiales, son nom qui ouvre ou ferme son menu,
-/// « {n} en ligne » (F180). « Retirer ce serveur » est dans le menu (R4).
+/// The server: its initials, its name which opens or closes its menu,
+/// "{n} en ligne" (F180). "Retirer ce serveur" is in the menu (R4).
 fn header(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     div()
@@ -81,7 +81,7 @@ fn header(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
         )
 }
 
-/// Nom du serveur, qui ouvre ou ferme son menu (F65).
+/// Name of the server, which opens or closes its menu (F65).
 fn menu_toggle(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let arrow = if server.menu.is_some() {
@@ -111,10 +111,10 @@ fn menu_toggle(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
         .on_click(ctx.intents.on_click(Intent::ToggleServerMenu))
 }
 
-/// Menu ouvert sous le nom du serveur, par-dessus la liste des canaux :
-/// ses entrées dépendent du rôle (F65), « Retirer ce serveur » pour tous
-/// (R4). « Copier le lien d'invitation » écrit le lien du serveur dans le
-/// presse-papiers avant de transmettre l'action.
+/// Menu open under the server name, over the channel list:
+/// its entries depend on the role (F65), "Retirer ce serveur" for everyone
+/// (R4). "Copier le lien d'invitation" writes the server link to the
+/// clipboard before passing the action along.
 fn server_menu(items: &[ServerMenuItem], server: &ServerView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let hover = t.color.hover;
@@ -176,7 +176,7 @@ fn group_view(group: &ChannelGroup, ctx: &Ctx) -> Div {
         )
 }
 
-/// Canal, puis les participants d'un canal vocal.
+/// Channel, then the participants of a voice channel.
 fn channel_view(channel: &ChannelItem, ctx: &Ctx) -> Div {
     div()
         .child(channel_row(channel, ctx))
@@ -189,8 +189,8 @@ fn channel_view(channel: &ChannelItem, ctx: &Ctx) -> Div {
         .children(channel.shares.iter().map(|share| share_row(share, ctx)))
 }
 
-/// Partage en cours dans ce canal (F120) : « Regarder », « Arrêter » pour
-/// un admin (F124), « sans son » (F122).
+/// Share in progress in this channel (F120): "Regarder", "Arrêter" for
+/// an admin (F124), "sans son" (F122).
 fn share_row(share: &ShareItemView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let id = |what: &str| SharedString::from(format!("share-{what}-{}", share.sharer));
@@ -242,8 +242,8 @@ fn share_row(share: &ShareItemView, ctx: &Ctx) -> impl IntoElement {
         })
 }
 
-/// Couleur du nom : encre d'accent dans le vocal où l'on est, pleine s'il
-/// y a du nouveau ou s'il est affiché, atténuée sinon.
+/// Name color: accent ink in the voice channel one is in, full if
+/// there is something new or if it is displayed, muted otherwise.
 fn channel_color(channel: &ChannelItem, t: &Theme) -> Hsla {
     let strong = channel.selected || channel.unread.is_some() || channel.mentions.is_some();
     match (channel.in_voice, strong) {
@@ -253,10 +253,10 @@ fn channel_color(channel: &ChannelItem, t: &Theme) -> Hsla {
     }
 }
 
-/// Ligne d'un canal : icône, nom, pastilles de mention et de non-lus,
-/// nombre de participants et lien vers le chat d'un canal vocal (F180).
-/// Le salon vocal où l'on est est mis en avant sur le fond doux de
-/// l'accent.
+/// Channel row: icon, name, mention and unread badges,
+/// participant count and link to the chat of a voice channel (F180).
+/// The voice channel one is in is highlighted on the soft background of
+/// the accent.
 fn channel_row(channel: &ChannelItem, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let chat = (channel.kind == ChannelKindView::Voice).then(|| {
@@ -303,8 +303,8 @@ fn channel_row(channel: &ChannelItem, ctx: &Ctx) -> impl IntoElement {
         .on_click(ctx.intents.on_click(channel.action.clone()))
 }
 
-/// Signe du canal (« # » ou note), discret, en encre d'accent dans le
-/// vocal où l'on est.
+/// Sign of the channel ("#" or note), discreet, in accent ink in the
+/// voice channel one is in.
 fn channel_mark(channel: &ChannelItem, t: &Theme) -> Div {
     let icon = super::widgets::channel_sign(channel.kind);
     let color = if channel.in_voice {

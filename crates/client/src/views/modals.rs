@@ -1,8 +1,8 @@
-//! Fenêtres par-dessus l'écran : ajout d'un serveur (F01), alerte
-//! d'empreinte (à la SSH), mot de passe redemandé (F66), retrait d'un
-//! serveur (F70), lien d'invitation contredit par l'empreinte connue
-//! (F107), et les panneaux (page de réglages, administration, jeton
-//! admin, fiche d'utilisateur).
+//! Windows over the screen: adding a server (F01), fingerprint
+//! alert (SSH-style), password asked again (F66), removing a
+//! server (F70), invitation link contradicted by the known fingerprint
+//! (F107), and the panels (settings page, administration, admin
+//! token, user profile).
 
 use disvoice_client_core::app::{
     AddServerView, Field, FingerprintView, Intent, ModalView, PasswordView, RemoveServerView,
@@ -18,9 +18,9 @@ use super::widgets::{ButtonKind, button, caption, error_text, raised};
 use super::{Ctx, admin, identity, settings};
 use crate::theme::Theme;
 
-/// Voile sur toute la fenêtre et carte centrée ; la page de réglages prend
-/// toute la fenêtre. Un clic sur le voile est signalé au modèle, qui
-/// décide de fermer ou non (F68, F69).
+/// Scrim over the whole window and centered card; the settings page takes
+/// the whole window. A click on the scrim is reported to the model, which
+/// decides whether to close (F68, F69).
 pub(crate) fn render(modal: &ModalView, ctx: &Ctx, cx: &App) -> AnyElement {
     let card = match modal {
         ModalView::AddServer(form) => add_server(form, ctx, cx),
@@ -47,7 +47,7 @@ pub(crate) fn render(modal: &ModalView, ctx: &Ctx, cx: &App) -> AnyElement {
             intents.send(Intent::DismissOutside);
         })
         .child(
-            // Un clic dans la carte n'atteint pas le voile.
+            // A click in the card does not reach the scrim.
             div()
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .child(card),
@@ -55,7 +55,7 @@ pub(crate) fn render(modal: &ModalView, ctx: &Ctx, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-/// Carte centrée, avec son titre.
+/// Centered card, with its title.
 pub(crate) fn card(title: &str, t: &Theme) -> Div {
     raised(t)
         .flex()
@@ -72,7 +72,7 @@ pub(crate) fn card(title: &str, t: &Theme) -> Div {
         )
 }
 
-/// Champ et son libellé, avec l'erreur éventuelle.
+/// Field and its label, with the possible error.
 pub(crate) fn labeled(label: &str, input: AnyElement, error: Option<&String>, t: &Theme) -> Div {
     div()
         .flex()
@@ -83,12 +83,12 @@ pub(crate) fn labeled(label: &str, input: AnyElement, error: Option<&String>, t:
         .children(error_text(error, t))
 }
 
-/// Rangée de boutons, à droite.
+/// Row of buttons, on the right.
 pub(crate) fn buttons(t: &Theme) -> Div {
     div().flex().justify_end().gap(t.space.md).mt(t.space.md)
 }
 
-/// Paragraphe d'explication d'une fenêtre.
+/// Explanatory paragraph of a window.
 pub(crate) fn paragraph(text: impl Into<SharedString>, t: &Theme) -> Div {
     div()
         .text_size(t.text.sm)
@@ -144,7 +144,7 @@ fn add_server(form: &AddServerView, ctx: &Ctx, cx: &App) -> Div {
         )
 }
 
-/// Adresse et port, sur une ligne.
+/// Address and port, on one line.
 fn address_fields(form: &AddServerView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     div()
@@ -164,7 +164,7 @@ fn address_fields(form: &AddServerView, ctx: &Ctx, cx: &App) -> Div {
         )))
 }
 
-/// Serveur et empreinte donnés par un lien d'invitation (F105).
+/// Server and fingerprint given by an invitation link (F105).
 fn invite_lines(server: &str, fingerprint: &str, ctx: &Ctx) -> Div {
     let (t, lang) = (ctx.theme, ctx.lang);
     div()
@@ -219,8 +219,8 @@ fn fingerprint(alert: &FingerprintView, ctx: &Ctx) -> Div {
         )
 }
 
-/// Lien d'invitation dont l'empreinte contredit celle déjà mémorisée
-/// (F107) : l'empreinte connue est gardée, le lien n'a rien changé.
+/// Invitation link whose fingerprint contradicts the one already stored
+/// (F107): the known fingerprint is kept, the link changed nothing.
 fn invite_mismatch(alert: &FingerprintView, ctx: &Ctx) -> Div {
     let (t, lang) = (ctx.theme, ctx.lang);
     card(DialogLabel::InviteMismatch.text(lang), t)
@@ -247,7 +247,7 @@ fn invite_mismatch(alert: &FingerprintView, ctx: &Ctx) -> Div {
         )))
 }
 
-/// Empreinte (ou adresse) en police à chasse fixe, sous son libellé.
+/// Fingerprint (or address) in monospace font, under its label.
 fn fingerprint_line(label: &str, value: &str, t: &Theme) -> Div {
     div()
         .flex()
@@ -298,7 +298,7 @@ fn password(prompt: &PasswordView, ctx: &Ctx, cx: &App) -> Div {
         )
 }
 
-/// Confirmation avant de retirer un serveur (F70).
+/// Confirmation before removing a server (F70).
 fn remove_server(confirm: &RemoveServerView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     card(DialogLabel::RemoveServerTitle.text(ctx.lang), t)

@@ -1,5 +1,5 @@
-//! Onglet « Canaux » (F13, F26, F57, F73) du menu d'administration, et les
-//! lignes de liste qu'il partage avec l'onglet « Membres »
+//! "Canaux" tab (F13, F26, F57, F73) of the administration menu, and the
+//! list rows it shares with the "Membres" tab
 //! ([`super::admin_members`]).
 
 use disvoice_client_core::app::{
@@ -15,7 +15,7 @@ use super::Ctx;
 use super::controls::{chip, danger_chip};
 use super::widgets::caption;
 
-/// Clic qui transmet une action d'administration.
+/// Click that passes along an administration action.
 pub(super) fn admin(
     ctx: &Ctx,
     action: AdminIntent,
@@ -23,7 +23,7 @@ pub(super) fn admin(
     ctx.intents.on_click(Intent::Admin(action))
 }
 
-/// Bouton seulement actif si l'action est possible.
+/// Button only active if the action is possible.
 fn step_chip(
     id: String,
     label: &'static str,
@@ -40,12 +40,12 @@ fn step_chip(
     )
 }
 
-/// Ligne de liste, séparée de la suivante par un filet.
+/// List row, separated from the next by a rule.
 pub(super) fn row(ctx: &Ctx) -> Div {
     separated(line(ctx), ctx)
 }
 
-/// Élément de liste, séparé du suivant par un filet.
+/// List item, separated from the next by a rule.
 fn separated(element: Div, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     element
@@ -58,7 +58,7 @@ fn line(ctx: &Ctx) -> Div {
     div().flex().items_center().gap(ctx.theme.space.md)
 }
 
-/// Nom, ou champ de renommage à sa place.
+/// Name, or rename field in its place.
 fn name_or_rename(name: &str, renaming: bool, ctx: &Ctx, cx: &App) -> AnyElement {
     if renaming {
         div()
@@ -74,7 +74,7 @@ fn name_or_rename(name: &str, renaming: bool, ctx: &Ctx, cx: &App) -> AnyElement
     }
 }
 
-/// Catégories et canaux.
+/// Categories and channels.
 pub(crate) fn channels_tab(view: &AdminView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     div()
@@ -194,7 +194,7 @@ fn new_channel(view: &AdminView, ctx: &Ctx, cx: &App) -> Div {
         .child(parents(view, ctx))
 }
 
-/// Catégorie du nouveau canal, au choix.
+/// Category of the new channel, as chosen.
 fn parents(view: &AdminView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let parents = view.parents.iter().enumerate().map(|(index, parent)| {
@@ -214,7 +214,7 @@ fn parents(view: &AdminView, ctx: &Ctx) -> Div {
         .children(parents)
 }
 
-/// Débit d'un canal vocal, par pas (F26).
+/// Bitrate of a voice channel, by step (F26).
 fn bitrate(channel: &AdminChannelView, ctx: &Ctx) -> Option<Div> {
     let id = |what: &str| format!("channel-{what}-{}", channel.id);
     let text = channel.bitrate.as_ref()?;
@@ -241,15 +241,15 @@ fn bitrate(channel: &AdminChannelView, ctx: &Ctx) -> Option<Div> {
     )
 }
 
-/// Canal : ses actions, puis ses réglages sur une seconde ligne.
+/// Channel: its actions, then its settings on a second row.
 fn channel_row(channel: &AdminChannelView, ctx: &Ctx, cx: &App) -> Div {
     separated(div().flex().flex_col().gap(ctx.theme.space.xs), ctx)
         .child(channel_actions(channel, ctx, cx))
         .child(channel_settings(channel, ctx))
 }
 
-/// Historique (F57), accès (F73), mise en forme (F199) et, pour un canal
-/// vocal, droit de partager l'écran (F119), changés d'un clic.
+/// History (F57), access (F73), formatting (F199) and, for a voice
+/// channel, the right to share the screen (F119), changed with a click.
 fn channel_settings(channel: &AdminChannelView, ctx: &Ctx) -> Div {
     let setting = |what: &str, setting: &ChannelSettingView| {
         chip(

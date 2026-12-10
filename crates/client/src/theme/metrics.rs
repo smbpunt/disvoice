@@ -1,39 +1,39 @@
-//! Tailles de texte, graisses, rayons, espacements, dimensions, ombres et
-//! polices, relevés sur la maquette. Les mêmes en clair et en sombre, sauf
-//! la couleur des ombres.
+//! Text sizes, weights, radii, spacings, dimensions, shadows and
+//! fonts, taken from the mockup. The same in light and dark, except
+//! the color of the shadows.
 
 use gpui::{BoxShadow, FontWeight, Pixels, Rgba, point, px};
 
-/// Tailles de texte.
+/// Text sizes.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct TextSizes {
-    /// Initiales d'un petit avatar (10).
+    /// Initials of a small avatar (10).
     pub(crate) micro: Pixels,
-    /// Pastilles et petites légendes (11).
+    /// Badges and small captions (11).
     pub(crate) xs: Pixels,
-    /// Titres de section en capitales, compteurs (12).
+    /// Section titles in capitals, counters (12).
     pub(crate) caption: Pixels,
-    /// Texte secondaire, dates, puces (13).
+    /// Secondary text, dates, chips (13).
     pub(crate) sm: Pixels,
-    /// Texte courant de l'interface (14).
+    /// Regular interface text (14).
     pub(crate) md: Pixels,
-    /// Lignes des listes, messages (15).
+    /// List rows, messages (15).
     pub(crate) lg: Pixels,
-    /// Titre d'une carte ou d'une fenêtre (17).
+    /// Title of a card or window (17).
     pub(crate) xl: Pixels,
-    /// Titre d'une page ou d'une section, grand titre en deux tons (22).
+    /// Title of a page or section, big two-tone title (22).
     pub(crate) title: Pixels,
-    /// Chiffre de la bande de l'accueil (44).
+    /// Figure of the home strip (44).
     pub(crate) figure: Pixels,
-    /// Bonjour de l'accueil, en deux tons (56).
+    /// Home greeting, two-tone (56).
     pub(crate) display: Pixels,
-    /// Initiales d'un avatar de la vue d'appel (40).
+    /// Initials of an avatar of the call view (40).
     pub(crate) avatar: Pixels,
-    /// Nom du salon en tête de la vue d'appel (34).
+    /// Channel name at the top of the call view (34).
     pub(crate) call_title: Pixels,
 }
 
-/// Graisses de Geist embarquées (F159).
+/// Weights of the embedded Geist (F159).
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Weights {
     /// 400.
@@ -44,26 +44,26 @@ pub(crate) struct Weights {
     pub(crate) semibold: FontWeight,
 }
 
-/// Rayons des coins.
+/// Corner radii.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Radii {
-    /// Petite marque, case (4).
+    /// Small mark, checkbox (4).
     pub(crate) xs: Pixels,
-    /// Puce, petit bouton (8).
+    /// Chip, small button (8).
     pub(crate) sm: Pixels,
-    /// Ligne d'une liste, onglet (10).
+    /// List row, tab (10).
     pub(crate) md: Pixels,
-    /// Bouton, champ (12).
+    /// Button, field (12).
     pub(crate) lg: Pixels,
-    /// Tuile d'initiales, bouton d'icône, menu (14).
+    /// Initials tile, icon button, menu (14).
     pub(crate) xl: Pixels,
-    /// Carte (18).
+    /// Card (18).
     pub(crate) card: Pixels,
-    /// Panneau, fenêtre bloquante (22).
+    /// Panel, modal window (22).
     pub(crate) panel: Pixels,
 }
 
-/// Espacements (marges intérieures, écarts).
+/// Spacings (inner margins, gaps).
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Spacing {
     /// 2.
@@ -88,130 +88,130 @@ pub(crate) struct Spacing {
     pub(crate) x5l: Pixels,
 }
 
-/// Dimensions des éléments et des colonnes.
+/// Dimensions of elements and columns.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Sizes {
-    /// Trait fin des panneaux, des cartes et des champs.
+    /// Thin stroke of panels, cards and fields.
     pub(crate) border: Pixels,
-    /// Trait appuyé : anneau de celui qui parle, bord d'une pastille.
+    /// Strong stroke: ring of the speaker, edge of a badge.
     pub(crate) border_thick: Pixels,
-    /// Hauteur d'une ligne de texte d'un champ.
+    /// Height of a text line of a field.
     pub(crate) line: Pixels,
-    /// Curseur d'un champ de saisie.
+    /// Caret of an input field.
     pub(crate) caret: Pixels,
-    /// Petite icône (état d'un participant).
+    /// Small icon (state of a participant).
     pub(crate) icon_sm: Pixels,
-    /// Icône d'un bouton.
+    /// Icon of a button.
     pub(crate) icon: Pixels,
-    /// Grande icône (accueil).
+    /// Large icon (home).
     pub(crate) icon_lg: Pixels,
-    /// Pastille d'état.
+    /// Status badge.
     pub(crate) dot: Pixels,
-    /// Avatar d'un participant dans la liste des salons.
+    /// Avatar of a participant in the channel list.
     pub(crate) avatar_sm: Pixels,
-    /// Tuile d'initiales d'un serveur.
+    /// Initials tile of a server.
     pub(crate) tile: Pixels,
-    /// Hauteur minimale d'une pastille de compteur.
+    /// Minimum height of a counter badge.
     pub(crate) pill: Pixels,
-    /// Hauteur d'une barre d'en-tête (chat, serveur).
+    /// Height of a header bar (chat, server).
     pub(crate) header: Pixels,
-    /// Logo de la barre du haut (F163, F164), carré.
+    /// Logo of the top bar (F163, F164), square.
     pub(crate) logo: Pixels,
-    /// Largeur de la colonne des canaux (et du panneau de l'accueil).
+    /// Width of the channels column (and of the home panel).
     pub(crate) channels_column: Pixels,
-    /// Largeur de la colonne des onglets des réglages.
+    /// Width of the settings tabs column.
     pub(crate) settings_column: Pixels,
-    /// Largeur d'une fenêtre bloquante.
+    /// Width of a modal window.
     pub(crate) dialog: Pixels,
-    /// Largeur du menu d'administration.
+    /// Width of the administration menu.
     pub(crate) dialog_wide: Pixels,
-    /// Largeur du champ du port.
+    /// Width of the port field.
     pub(crate) port_field: Pixels,
-    /// Largeur du nom d'un raccourci.
+    /// Width of the name of a shortcut.
     pub(crate) shortcut_label: Pixels,
-    /// Largeur de la marque d'un canal (« # »).
+    /// Width of the mark of a channel ("#").
     pub(crate) channel_mark: Pixels,
-    /// Retrait des participants et des partages sous leur canal.
+    /// Indent of participants and shares under their channel.
     pub(crate) indent: Pixels,
-    /// Retrait des réglages d'un canal dans l'administration.
+    /// Indent of a channel's settings in the administration.
     pub(crate) admin_indent: Pixels,
-    /// Largeur de lecture de l'accueil.
+    /// Reading width of the home.
     pub(crate) page: Pixels,
-    /// Largeur de lecture des réglages.
+    /// Reading width of the settings.
     pub(crate) settings_page: Pixels,
-    /// Hauteur des listes défilantes d'une fenêtre bloquante.
+    /// Height of the scrolling lists of a modal window.
     pub(crate) dialog_list: Pixels,
-    /// Hauteur du corps du menu d'administration.
+    /// Height of the body of the administration menu.
     pub(crate) admin_body: Pixels,
-    /// Épaisseur de la barre d'un curseur (R6).
+    /// Thickness of a slider bar (R6).
     pub(crate) slider_track: Pixels,
-    /// Poignée ronde d'un curseur, et hauteur de la zone où l'on clique.
+    /// Round handle of a slider, and height of the clickable area.
     pub(crate) slider_handle: Pixels,
-    /// Bouton carré de la maquette (`Main`, `Appel`), côté : réglages,
-    /// chat du salon, « Plus d'options » (R2, R3) ; aussi mon avatar de la
-    /// barre du haut.
+    /// Square button of the mockup (`Main`, `Appel`), side: settings,
+    /// room chat, "Plus d'options" (R2, R3); also my avatar of the
+    /// top bar.
     pub(crate) square_button: Pixels,
-    /// Icône d'un bouton carré.
+    /// Icon of a square button.
     pub(crate) square_icon: Pixels,
-    /// Hauteur de la barre de niveau du micro.
+    /// Height of the microphone level bar.
     pub(crate) meter: Pixels,
-    /// Largeur et hauteur d'une bascule.
+    /// Width and height of a toggle.
     pub(crate) switch: (Pixels, Pixels),
-    /// Largeur du curseur du volume des voix de la barre d'appel (F182).
+    /// Width of the voice volume slider of the call bar (F182).
     pub(crate) call_volume: Pixels,
-    /// Largeur sous laquelle ce curseur ne descend pas : en dessous, les
-    /// boutons de la barre d'appel passent à la ligne.
+    /// Width under which this slider does not shrink: below that, the
+    /// buttons of the call bar wrap.
     pub(crate) call_volume_min: Pixels,
-    /// Largeur minimale de l'état de la liaison dans la barre d'appel,
-    /// coupé au-delà.
+    /// Minimum width of the link status in the call bar,
+    /// cut beyond.
     pub(crate) call_link_min: Pixels,
-    /// Largeur et hauteur sous lesquelles la fenêtre principale ne
-    /// descend pas, relevées à l'écran : dans un serveur, entre les
-    /// colonnes des salons et des membres, la barre d'appel tient sur deux
-    /// lignes sans que ses boutons débordent.
+    /// Width and height under which the main window does not
+    /// shrink, measured on screen: in a server, between the
+    /// rooms and members columns, the call bar fits on two
+    /// lines without its buttons overflowing.
     pub(crate) window_min: (Pixels, Pixels),
-    /// Avatar de l'auteur d'une mention, tuile d'une pastille de serveur
-    /// (accueil).
+    /// Avatar of the author of a mention, tile of a server badge
+    /// (home).
     pub(crate) avatar_md: Pixels,
-    /// Avatar d'une carte « En direct » de l'accueil calme.
+    /// Avatar of a "En direct" card of the calm home.
     pub(crate) avatar_lg: Pixels,
-    /// Largeur de lecture de l'accueil (F167 à F171).
+    /// Reading width of the home (F167 to F171).
     pub(crate) home_page: Pixels,
-    /// Largeur minimale d'une carte de serveur de l'accueil (F169).
+    /// Minimum width of a server card of the home (F169).
     pub(crate) home_card: Pixels,
-    /// Largeur de la colonne « On parle de vous » (F170).
+    /// Width of the "On parle de vous" column (F170).
     pub(crate) mention_column: Pixels,
-    /// Largeur minimale d'une carte « En direct » (F171).
+    /// Minimum width of a "En direct" card (F171).
     pub(crate) live_card: Pixels,
-    /// Lignes au plus du texte d'une mention de l'accueil (F170).
+    /// Maximum lines of the text of a mention of the home (F170).
     pub(crate) mention_lines: usize,
-    /// Largeur de lecture de « Vos serveurs », plus large pour les cartes
-    /// côte à côte (F173).
+    /// Reading width of "Vos serveurs", wider for the cards
+    /// side by side (F173).
     pub(crate) library_page: Pixels,
-    /// Largeur d'une carte de « Vos serveurs » (F174).
+    /// Width of a card of "Vos serveurs" (F174).
     pub(crate) library_card: Pixels,
-    /// Largeur du menu d'un dossier (F176).
+    /// Width of the menu of a folder (F176).
     pub(crate) folder_menu: Pixels,
     /// Width of the menu of a message (F226).
     pub(crate) message_menu: Pixels,
-    /// Avatar de la vue d'appel (F181).
+    /// Avatar of the call view (F181).
     pub(crate) avatar_xl: Pixels,
-    /// Pastille du pictogramme micro ou casque coupé sur un avatar de la
-    /// vue d'appel (F181).
+    /// Badge of the muted microphone or headset pictogram on an avatar of the
+    /// call view (F181).
     pub(crate) avatar_badge: Pixels,
-    /// Anneau d'accent autour de celui qui parle, dans la vue d'appel
+    /// Accent ring around the speaker, in the call view
     /// (F181).
     pub(crate) ring: Pixels,
-    /// Largeur de la colonne des membres en ligne (F183).
+    /// Width of the online members column (F183).
     pub(crate) members_column: Pixels,
 }
 
-/// Opacités d'un élément entier.
+/// Opacities of a whole element.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Opacities {
-    /// Bouton survolé.
+    /// Hovered button.
     pub(crate) hover: f32,
-    /// Bouton inactif.
+    /// Inactive button.
     pub(crate) disabled: f32,
 }
 
@@ -224,24 +224,24 @@ impl Opacities {
     }
 }
 
-/// Ombres : couleur du thème, géométrie de la maquette.
+/// Shadows: theme color, geometry of the mockup.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Shadows {
-    /// Carte (`0 10px 30px -18px`, 0,3).
+    /// Card (`0 10px 30px -18px`, 0.3).
     pub(crate) card: BoxShadow,
-    /// Élément flottant (`0 24px 50px -20px`, 0,35).
+    /// Floating element (`0 24px 50px -20px`, 0.35).
     pub(crate) floating: BoxShadow,
 }
 
-/// Familles de polices.
+/// Font families.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Fonts {
-    /// Police de l'interface, embarquée (F159).
+    /// Interface font, embedded (F159).
     pub(crate) ui: &'static str,
-    /// Chasse fixe (empreintes, journaux), celle du système.
+    /// System monospace (fingerprints, logs).
     pub(crate) mono: &'static str,
-    /// Code des messages (F192) : Geist Mono, embarquée. L'italique des
-    /// messages est celui de Geist (`ui`), embarqué aussi.
+    /// Message code (F192): Geist Mono, embedded. The italic of
+    /// messages is that of Geist (`ui`), also embedded.
     pub(crate) code: &'static str,
 }
 
@@ -364,7 +364,7 @@ impl Sizes {
 }
 
 impl Shadows {
-    /// Ombres de la couleur `color` (sans opacité).
+    /// Shadows of color `color` (without opacity).
     pub(crate) fn new(color: Rgba) -> Self {
         let shadow = |y: f32, blur: f32, spread: f32, a: f32| BoxShadow {
             color: Rgba { a, ..color }.into(),
@@ -389,7 +389,7 @@ impl Fonts {
     }
 }
 
-/// Chasse fixe du système : « Menlo » n'existe que sous macOS.
+/// System monospace: "Menlo" only exists on macOS.
 #[cfg(target_os = "macos")]
 const MONO: &str = "Menlo";
 #[cfg(target_os = "windows")]

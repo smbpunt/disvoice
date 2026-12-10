@@ -1,5 +1,5 @@
-//! Dessin du champ : texte (ou invite), sélection, composition soulignée et
-//! curseur.
+//! Drawing of the field: text (or placeholder), selection, underlined composition and
+//! caret.
 
 use std::ops::Range;
 
@@ -12,7 +12,7 @@ use gpui::{
 use super::TextInput;
 use crate::theme::{self, Theme};
 
-/// Élément dessinant un [`TextInput`].
+/// Element drawing a [`TextInput`].
 pub(super) struct TextElement {
     input: Entity<TextInput>,
 }
@@ -23,7 +23,7 @@ impl TextElement {
     }
 }
 
-/// Ce que la mise en page prépare pour le dessin.
+/// What layout prepares for drawing.
 pub(super) struct Prepared {
     line: ShapedLine,
     cursor: Option<PaintQuad>,
@@ -119,7 +119,7 @@ impl Element for TextElement {
         }
         let line_height = window.line_height();
         if let Err(error) = prepared.line.paint(bounds.origin, line_height, window, cx) {
-            tracing::warn!("dessin d'un champ de saisie : {error}");
+            tracing::warn!("input field drawing: {error}");
         }
         if focus.is_focused(window)
             && let Some(cursor) = prepared.cursor.take()
@@ -134,7 +134,7 @@ impl Element for TextElement {
     }
 }
 
-/// Met en forme le texte affiché, ou l'invite si le champ est vide.
+/// Shapes the displayed text, or the placeholder if the field is empty.
 fn shape(input: &TextInput, t: &Theme, window: &mut Window) -> ShapedLine {
     let style = window.text_style();
     let state = &input.state;
@@ -170,8 +170,8 @@ fn shape(input: &TextInput, t: &Theme, window: &mut Window) -> ShapedLine {
         .shape_line(text.into(), font_size, &runs, None)
 }
 
-/// Découpe `run` en trois : avant, pendant (souligné) et après la
-/// composition en cours ; les morceaux vides sont retirés.
+/// Splits `run` in three: before, during (underlined) and after the
+/// current composition; empty pieces are removed.
 pub(super) fn marked_runs(
     run: TextRun,
     marked: Range<usize>,

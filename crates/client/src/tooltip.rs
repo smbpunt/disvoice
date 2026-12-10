@@ -1,4 +1,4 @@
-//! Infobulle de texte simple.
+//! Simple text tooltip.
 
 use gpui::{
     AnyView, App, AppContext as _, Context, IntoElement, ParentElement as _, Render, SharedString,
@@ -7,11 +7,11 @@ use gpui::{
 
 use crate::theme;
 
-/// Infobulle affichant un texte.
+/// Tooltip showing a text.
 pub(crate) struct Tooltip(SharedString);
 
 impl Tooltip {
-    /// Constructeur pour `.tooltip(...)`.
+    /// Constructor for `.tooltip(...)`.
     pub(crate) fn text(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> AnyView {
         let text = text.into();
         move |_, cx| cx.new(|_| Tooltip(text.clone())).into()

@@ -1,41 +1,41 @@
-//! Lignes visuelles d'un champ à plusieurs lignes (F197) : les lignes
-//! écrites, repliées à la largeur du champ, lues dans les `wrap_boundaries`
-//! de GPUI (piste retenue par T56). Elles servent au dessin du curseur et
-//! de la sélection, aux clics, aux flèches haut et bas et aux méthodes de
-//! saisie du système.
+//! Visual lines of a multi-line field (F197): the written
+//! lines, wrapped at the field width, read from the `wrap_boundaries`
+//! of GPUI (approach chosen by T56). They serve the drawing of the caret and
+//! of the selection, clicks, up and down arrows and the system input
+//! methods.
 //!
-//! Deux défauts de GPUI 0.2.2 sont évités ici : `closest_index_for_x` rend
-//! la fin de la ligne pour tout point de son dernier glyphe (on compare au
-//! milieu de chaque caractère, fin de ligne comprise), et
-//! `position_for_index` place une position de repli à la fin de la ligne
-//! précédente (elle appartient ici à la ligne qu'elle commence).
+//! Two defects of GPUI 0.2.2 are avoided here: `closest_index_for_x` returns
+//! the end of the line for any point of its last glyph (we compare to the
+//! middle of each character, end of line included), and
+//! `position_for_index` places a wrap position at the end of the
+//! previous line (here it belongs to the line it starts).
 
 use std::ops::Range;
 
 use gpui::{Pixels, Point, WrapBoundary, WrappedLine, point};
 
-/// Sens d'une flèche verticale.
+/// Direction of a vertical arrow.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Direction {
     Up,
     Down,
 }
 
-/// Une ligne visuelle.
+/// A visual line.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Row {
-    /// Octets du texte qu'elle couvre, sans le saut de ligne.
+    /// Bytes of the text it covers, without the line break.
     pub(super) range: Range<usize>,
-    /// Bord gauche de chaque caractère dessiné (octet, abscisse depuis le
-    /// début de la ligne visuelle), puis la fin de la ligne.
+    /// Left edge of each drawn character (byte, x from the
+    /// start of the visual line), then the end of the line.
     pub(super) stops: Vec<(usize, Pixels)>,
-    /// Dernière ligne visuelle de sa ligne écrite : la position de sa fin
-    /// lui appartient (sinon c'est le début de la ligne suivante).
+    /// Last visual line of its written line: the position of its end
+    /// belongs to it (otherwise it is the start of the next line).
     pub(super) last: bool,
 }
 
 impl Row {
-    /// Abscisse d'une position de la ligne.
+    /// X of a position of the line.
     fn x(&self, index: usize) -> Pixels {
         self.stops
             .iter()
@@ -44,14 +44,14 @@ impl Row {
             .map_or(Pixels::ZERO, |(_, x)| *x)
     }
 
-    /// Fin de la ligne dessinée.
+    /// End of the drawn line.
     pub(super) fn end_x(&self) -> Pixels {
         self.stops.last().map_or(Pixels::ZERO, |(_, x)| *x)
     }
 
-    /// Position la plus proche de l'abscisse `x`, au milieu des
-    /// caractères. Une ligne repliée ne rend pas sa fin, qui est le début
-    /// de la suivante : on reste sur la ligne visée.
+    /// Position closest to x `x`, at the middle of the
+    /// characters. A wrapped line does not return its end, which is the start
+    /// of the next one: we stay on the targeted line.
     fn index_at(&self, x: Pixels) -> usize {
         let usable = if self.last {
             self.stops.len()
@@ -65,7 +65,7 @@ impl Row {
     }
 }
 
-/// Lignes visuelles d'un texte mis en forme.
+/// Visual lines of a shaped text.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(super) struct Rows {
     rows: Vec<Row>,
@@ -73,9 +73,9 @@ pub(super) struct Rows {
 }
 
 impl Rows {
-    /// Lignes visuelles des lignes écrites mises en forme par
-    /// `shape_text` (une `WrappedLine` par ligne écrite, séparées par un
-    /// `\n` dans le texte).
+    /// Visual lines of the written lines shaped by
+    /// `shape_text` (one `WrappedLine` per written line, separated by a
+    /// `\n` in the text).
     pub(super) fn from_lines(lines: &[WrappedLine], line_height: Pixels) -> Self {
         Self::from_shaped(lines.iter().map(Shaped::of), line_height)
     }
@@ -105,12 +105,12 @@ impl Rows {
         Self { rows, line_height }
     }
 
-    /// Aucune ligne : la mise en forme a échoué.
+    /// No line: shaping failed.
     pub(super) fn is_empty(&self) -> bool {
         self.rows.is_empty()
     }
 
-    /// Nombre de lignes visuelles, une au moins.
+    /// Number of visual lines, at least one.
     pub(super) fn count(&self) -> usize {
         self.rows.len().max(1)
     }
@@ -123,7 +123,7 @@ impl Rows {
         self.rows.get(row)
     }
 
-    /// Ligne visuelle d'une position.
+    /// Visual line of a position.
     pub(super) fn row_of(&self, index: usize) -> usize {
         self.rows
             .iter()
@@ -131,14 +131,14 @@ impl Rows {
             .unwrap_or(self.rows.len().saturating_sub(1))
     }
 
-    /// Coin haut gauche du curseur placé à `index`.
+    /// Top left corner of the caret placed at `index`.
     pub(super) fn position(&self, index: usize) -> Point<Pixels> {
         let at = self.row_of(index);
         let x = self.rows.get(at).map_or(Pixels::ZERO, |row| row.x(index));
         point(x, self.line_height * at as f32)
     }
 
-    /// Position la plus proche d'un point (repère du texte).
+    /// Position closest to a point (text coordinates).
     pub(super) fn index_at(&self, at: Point<Pixels>) -> usize {
         let Some(last) = self.rows.len().checked_sub(1) else {
             return 0;
@@ -147,9 +147,9 @@ impl Rows {
         self.rows[row.min(last)].index_at(at.x)
     }
 
-    /// Flèche haut ou bas depuis `index`, en visant l'abscisse `goal` :
-    /// au-delà de la première ou de la dernière ligne, le début ou la fin
-    /// du texte. `None` sans lignes.
+    /// Up or down arrow from `index`, aiming at x `goal`:
+    /// beyond the first or the last line, the start or the end
+    /// of the text. `None` without lines.
     pub(super) fn vertical(
         &self,
         index: usize,
@@ -171,10 +171,10 @@ impl Rows {
     }
 }
 
-/// Ligne écrite mise en forme, réduite à ce que les lignes visuelles en
-/// lisent : glyphes (octet dans la ligne, abscisse), replis (rang du
-/// glyphe qui commence la ligne visuelle suivante, dans la suite de tous
-/// les glyphes), longueur en octets et largeur.
+/// Written line shaped, reduced to what the visual lines read
+/// from it: glyphs (byte in the line, x), wraps (rank of the
+/// glyph that starts the next visual line, in the sequence of all
+/// glyphs), length in bytes and width.
 struct Shaped {
     glyphs: Vec<(usize, Pixels)>,
     breaks: Vec<usize>,
@@ -200,9 +200,9 @@ impl Shaped {
     }
 }
 
-/// Rang, dans la suite de tous les glyphes, de chaque repli que GPUI
-/// donne par (suite de glyphes, glyphe dans la suite), dans l'ordre ; un
-/// repli hors des glyphes est ignoré.
+/// Rank, in the sequence of all glyphs, of each wrap that GPUI
+/// gives as (glyph run, glyph in the run), in order; a
+/// wrap outside the glyphs is ignored.
 fn flat_breaks(run_lengths: &[usize], boundaries: &[WrapBoundary]) -> Vec<usize> {
     let mut starts = Vec::with_capacity(run_lengths.len());
     let mut count = 0;
@@ -215,8 +215,8 @@ fn flat_breaks(run_lengths: &[usize], boundaries: &[WrapBoundary]) -> Vec<usize>
         .filter_map(|boundary| Some(starts.get(boundary.run_ix)? + boundary.glyph_ix))
         .filter(|flat| *flat < count)
         .collect();
-    // Croissants et distincts : chaque ligne visuelle est une tranche des
-    // glyphes qui suit la précédente.
+    // Increasing and distinct: each visual line is a slice of the
+    // glyphs that follows the previous one.
     flat.sort_unstable();
     flat.dedup();
     flat
@@ -226,8 +226,8 @@ fn distance(a: Pixels, b: Pixels) -> f32 {
     (f32::from(a) - f32::from(b)).abs()
 }
 
-/// Ligne visuelle faite des glyphes `glyphs` d'une ligne écrite qui
-/// commence à l'octet `base`.
+/// Visual line made of the glyphs `glyphs` of a written line that
+/// starts at byte `base`.
 fn row(
     glyphs: &[(usize, Pixels)],
     base: usize,
@@ -254,7 +254,7 @@ mod tests {
 
     use super::*;
 
-    /// Ligne écrite de `len` caractères d'un octet, 10 points chacun.
+    /// Written line of `len` one-byte characters, 10 points each.
     fn shaped(len: usize, breaks: Vec<usize>) -> Shaped {
         Shaped {
             glyphs: (0..len)
@@ -266,16 +266,16 @@ mod tests {
         }
     }
 
-    /// « ab cd » replié avant « cd », puis « ef », puis une ligne vide.
+    /// "ab cd" wrapped before "cd", then "ef", then an empty line.
     fn sample() -> Rows {
         let lines = [shaped(5, vec![3]), shaped(2, vec![]), shaped(0, vec![])];
         Rows::from_shaped(lines, px(20.))
     }
 
-    /// Les replis de GPUI deviennent des lignes visuelles : positions du
-    /// texte entier (saut de ligne compté), abscisses depuis le début de
-    /// chaque ligne visuelle, dernière ligne visuelle de chaque ligne
-    /// écrite marquée.
+    /// GPUI wraps become visual lines: positions in the
+    /// whole text (line break counted), x from the start of
+    /// each visual line, last visual line of each
+    /// written line marked.
     #[test]
     fn wrap_boundaries_become_rows() {
         let stops = |from: usize, to: usize| -> Vec<(usize, Pixels)> {
@@ -297,8 +297,8 @@ mod tests {
         assert_eq!(sample().rows, expected);
     }
 
-    /// Repli donné par (suite de glyphes, glyphe) : rang dans la suite de
-    /// tous les glyphes ; un repli hors des glyphes est ignoré.
+    /// Wrap given as (glyph run, glyph): rank in the sequence of
+    /// all glyphs; a wrap outside the glyphs is ignored.
     #[test]
     fn wrap_boundaries_are_counted_across_runs() {
         let at = |run_ix, glyph_ix| WrapBoundary { run_ix, glyph_ix };
@@ -317,8 +317,8 @@ mod tests {
         );
     }
 
-    /// Une position de repli appartient à la ligne qu'elle commence ; la
-    /// fin d'une ligne écrite à cette ligne.
+    /// A wrap position belongs to the line it starts; the
+    /// end of a written line to that line.
     #[test]
     fn a_wrap_position_belongs_to_the_next_row() {
         let rows = sample();
@@ -332,25 +332,25 @@ mod tests {
         assert_eq!(rows.position(9), point(Pixels::ZERO, px(60.)));
     }
 
-    /// Clic : le caractère le plus proche, au milieu des glyphes, dernier
-    /// glyphe compris (défaut de `closest_index_for_x`) ; au-delà de la fin
-    /// d'une ligne repliée, on reste sur elle.
+    /// Click: the closest character, at the middle of the glyphs, last
+    /// glyph included (defect of `closest_index_for_x`); beyond the end
+    /// of a wrapped line, we stay on it.
     #[test]
     fn a_click_lands_on_the_closest_character() {
         let rows = sample();
         assert_eq!(rows.index_at(point(px(4.), px(5.))), 0);
         assert_eq!(rows.index_at(point(px(6.), px(5.))), 1);
-        // Dernier glyphe de « cd » : moitié gauche, moitié droite.
+        // Last glyph of "cd": left half, right half.
         assert_eq!(rows.index_at(point(px(14.), px(25.))), 4);
         assert_eq!(rows.index_at(point(px(16.), px(25.))), 5);
-        // Au-delà de la fin de « ab  », ligne repliée.
+        // Beyond the end of "ab  ", wrapped line.
         assert_eq!(rows.index_at(point(px(90.), px(5.))), 2);
-        // Au-dessus et au-dessous du texte.
+        // Above and below the text.
         assert_eq!(rows.index_at(point(px(6.), px(-30.))), 1);
         assert_eq!(rows.index_at(point(px(6.), px(500.))), 9);
     }
 
-    /// Flèches : même abscisse visée, début et fin du texte au bord.
+    /// Arrows: same target x, start and end of the text at the edge.
     #[test]
     fn arrows_keep_the_column() {
         let rows = sample();
@@ -360,11 +360,11 @@ mod tests {
         assert_eq!(rows.vertical(9, px(10.), Direction::Down), Some(9));
         assert_eq!(rows.vertical(7, px(10.), Direction::Up), Some(4));
         assert_eq!(rows.vertical(1, px(10.), Direction::Up), Some(0));
-        // Colonne plus loin que la ligne visée : sa fin.
+        // Column further than the targeted line: its end.
         assert_eq!(rows.vertical(2, px(90.), Direction::Down), Some(5));
     }
 
-    /// Mise en forme échouée : aucune ligne, rien ne panique.
+    /// Shaping failed: no line, nothing panics.
     #[test]
     fn no_rows_when_shaping_failed() {
         let rows = Rows::default();

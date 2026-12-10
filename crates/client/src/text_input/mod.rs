@@ -1,8 +1,8 @@
-//! Champ de saisie, sur une ligne ou sur plusieurs (zone d'écriture,
-//! F197). L'édition (curseur, sélection, composition, limite de longueur,
-//! nettoyage d'un collage, mots, annulation) est celle de `TextField`,
-//! dans `client-core` ; ce widget traduit touches et clics, dessine le
-//! résultat et signale chaque changement à la vue racine.
+//! Input field, single-line or multi-line (composer,
+//! F197). Editing (caret, selection, composition, length limit,
+//! paste cleaning, words, undo) is that of `TextField`,
+//! in `client-core`; this widget translates keys and clicks, draws the
+//! result and signals every change to the root view.
 
 mod editing;
 mod element;
@@ -32,44 +32,44 @@ use lines_element::LinesElement;
 use multiline::{ArrowTarget, Extend, Lines, arrow_target, newline};
 use rows::Direction;
 
-/// Ce que le champ signale à la vue racine.
+/// What the field signals to the root view.
 pub(crate) enum InputEvent {
-    /// Le texte a changé.
+    /// The text changed.
     Changed(String),
-    /// Entrée.
+    /// Enter.
     Submit,
-    /// Tab : le modèle choisit le champ suivant.
+    /// Tab: the model picks the next field.
     FocusNext,
-    /// Maj+Tab : le modèle choisit le champ précédent.
+    /// Shift+Tab: the model picks the previous field.
     FocusPrevious,
-    /// Flèche haut : le modèle parcourt la liste proposée, s'il y en a une.
+    /// Up arrow: the model walks the proposed list, if there is one.
     ArrowUp,
-    /// Flèche bas : idem, dans l'autre sens.
+    /// Down arrow: same, in the other direction.
     ArrowDown,
-    /// Le curseur a bougé : sa place, en octets.
+    /// The caret moved: its place, in bytes.
     Caret(usize),
-    /// Bouton de la barre d'outils ou raccourci (F195, F196), avec la
-    /// sélection à ce moment, en octets : le modèle calcule l'effet.
+    /// Toolbar button or shortcut (F195, F196), with the
+    /// selection at that moment, in bytes: the model computes the effect.
     Format(FormatButton, Range<usize>),
 }
 
-/// Champ de saisie.
+/// Input field.
 pub(crate) struct TextInput {
     field: Field,
     state: TextField,
     masked: bool,
     placeholder: SharedString,
     focus: FocusHandle,
-    /// Dernière révision du modèle reprise dans le champ.
+    /// Last model revision taken into the field.
     applied: u64,
-    /// Ligne dessinée et sa place, pour les clics et la saisie (champ sur
-    /// une ligne).
+    /// Line drawn and its place, for clicks and input (single-line
+    /// field).
     layout: Option<ShapedLine>,
     bounds: Option<Bounds<Pixels>>,
-    /// Mise en page et défilement de la variante à plusieurs lignes.
+    /// Layout and scroll of the multi-line variant.
     lines: Lines,
-    /// Liste des pseudos proposés ouverte (F113) : les flèches haut et bas
-    /// lui reviennent au lieu de déplacer le curseur.
+    /// Proposed nicknames list open (F113): the up and down arrows
+    /// go to it instead of moving the caret.
     list_open: bool,
     selecting: bool,
 }
@@ -77,8 +77,8 @@ pub(crate) struct TextInput {
 impl EventEmitter<InputEvent> for TextInput {}
 
 impl TextInput {
-    /// Champ vide, avec la limite, le masquage et les lignes propres au
-    /// champ.
+    /// Empty field, with the limit, the masking and the lines specific to the
+    /// field.
     pub(crate) fn new(field: Field, cx: &mut Context<Self>) -> Self {
         Self {
             field,
@@ -95,14 +95,14 @@ impl TextInput {
         }
     }
 
-    /// Champ édité.
+    /// Edited field.
     pub(crate) fn field(&self) -> Field {
         self.field
     }
 
-    /// Reprend le texte du modèle s'il l'a réécrit depuis, curseur (et
-    /// sélection, après un bouton de mise en forme) à la place qu'il
-    /// demande ; `TextField::sync` décide de l'historique d'annulation.
+    /// Takes the model text if it rewrote it since, caret (and
+    /// selection, after a formatting button) at the place it
+    /// requests; `TextField::sync` decides the undo history.
     pub(crate) fn sync(&mut self, view: &FieldView, cx: &mut Context<Self>) {
         if view.revision > self.applied {
             self.applied = view.revision;
@@ -112,7 +112,7 @@ impl TextInput {
         }
     }
 
-    /// Texte d'invite affiché quand le champ est vide.
+    /// Placeholder text displayed when the field is empty.
     pub(crate) fn set_placeholder(&mut self, text: &str, cx: &mut Context<Self>) {
         if self.placeholder != text {
             self.placeholder = SharedString::from(text.to_owned());
@@ -120,20 +120,20 @@ impl TextInput {
         }
     }
 
-    /// Signale si la liste des pseudos proposés est ouverte (F113) : les
-    /// flèches haut et bas vont alors à elle.
+    /// Signals whether the proposed nicknames list is open (F113): the
+    /// up and down arrows then go to it.
     pub(crate) fn set_list_open(&mut self, open: bool) {
         self.list_open = open;
     }
 
-    /// Bouton de la barre d'outils ou raccourci : transmis avec la
-    /// sélection (F195, F196).
+    /// Toolbar button or shortcut: passed along with the
+    /// selection (F195, F196).
     pub(crate) fn format(&mut self, button: FormatButton, cx: &mut Context<Self>) {
         cx.emit(InputEvent::Format(button, self.state.selection()));
     }
 
-    /// Modifie l'état et signale le nouveau texte s'il a changé, puis la
-    /// place du curseur si elle a changé ou si le texte a changé.
+    /// Changes the state and signals the new text if it changed, then the
+    /// caret place if it changed or if the text changed.
     fn change(&mut self, cx: &mut Context<Self>, edit: impl FnOnce(&mut TextField)) {
         let before = self.state.text().to_owned();
         let cursor = self.state.cursor();
@@ -149,7 +149,7 @@ impl TextInput {
         cx.notify();
     }
 
-    /// Flèche haut ou bas, à la liste des pseudos ou au curseur
+    /// Up or down arrow, to the nicknames list or to the caret
     /// ([`arrow_target`]).
     fn arrow(&mut self, direction: Direction, window: &mut Window, cx: &mut Context<Self>) {
         match arrow_target(self.state.is_multiline(), self.list_open) {
@@ -161,7 +161,7 @@ impl TextInput {
         }
     }
 
-    /// Raccourci de mise en forme (F196) : le bouton qu'il donne.
+    /// Formatting shortcut (F196): the button it gives.
     fn shortcut(&mut self, action: &dyn gpui::Action, cx: &mut Context<Self>) {
         if let Some(button) = keys::format_button(action) {
             self.format(button, cx);
@@ -250,7 +250,7 @@ impl TextInput {
         }
     }
 
-    /// Touches propres à la variante à plusieurs lignes (F196, F197).
+    /// Keys specific to the multi-line variant (F196, F197).
     fn multiline_actions(&self, base: gpui::Div, cx: &mut Context<Self>) -> gpui::Div {
         base.on_action(cx.listener(|this, _: &Newline, _, cx| {
             this.change(cx, newline);

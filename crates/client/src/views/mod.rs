@@ -1,5 +1,5 @@
-//! Vues : une fonction de rendu par partie de l'écran, qui dessine ce que
-//! le modèle a calculé et transmet les clics en actions.
+//! Views: one render function per part of the screen, which draws what
+//! the model computed and passes the clicks along as actions.
 
 pub(crate) mod about;
 pub(crate) mod admin;
@@ -60,27 +60,27 @@ use crate::intents::Intents;
 use crate::text_input::TextInput;
 use crate::theme::Theme;
 
-/// Ce dont les vues ont besoin en plus de l'écran à dessiner.
+/// What the views need in addition to the screen to draw.
 pub(crate) struct Ctx<'a> {
-    /// Thème appliqué (F156) : toute valeur de style en vient.
+    /// Applied theme (F156): every style value comes from it.
     pub(crate) theme: &'a Theme,
-    /// Langue affichée (F186), celle de l'écran : les vues demandent leurs
-    /// textes aux catalogues dans cette langue (F187).
+    /// Displayed language (F186), that of the screen: the views ask the
+    /// catalogues for their texts in this language (F187).
     pub(crate) lang: Lang,
     pub(crate) intents: &'a Intents,
     pub(crate) inputs: &'a [Entity<TextInput>],
-    /// Liste virtualisée du fil des messages, tenue par la racine.
+    /// Virtualized list of the message thread, held by the root.
     pub(crate) chat_list: &'a ChatList,
-    /// Fichier des journaux, ouvert par « Ouvrir le fichier » de la vue
-    /// des journaux (F64, F149) ; le moteur relit le même.
+    /// Log file, opened by "Ouvrir le fichier" of the logs
+    /// view (F64, F149); the engine rereads the same one.
     pub(crate) log_file: &'a Path,
-    /// Place de l'image du partage regardé, relevée par la vue d'appel
-    /// (F185) et peinte par-dessus par [`viewer::ShareViewer`].
+    /// Place of the watched share image, recorded by the call view
+    /// (F185) and painted over it by [`viewer::ShareViewer`].
     pub(crate) video_slot: &'a viewer::VideoSlot,
 }
 
 impl Ctx<'_> {
-    /// Champ de saisie d'un champ du modèle.
+    /// Input field of a model field.
     pub(crate) fn input(&self, field: Field, cx: &gpui::App) -> AnyElement {
         self.inputs
             .iter()

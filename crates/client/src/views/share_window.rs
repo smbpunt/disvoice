@@ -1,9 +1,9 @@
-//! Partage regardé dans sa fenêtre à part (F154) : fenêtre normale,
-//! redimensionnable et déplaçable, avec la vidéo, le volume du partage,
-//! « Plein écran », « Ramener » et « Arrêter de regarder ». Le modèle
-//! décide où est le partage et où ouvrir la fenêtre ; ici, on l'ouvre, on
-//! la remplit, et on rend au modèle sa fermeture par le système et chaque
-//! changement de place.
+//! Watched share in its separate window (F154): normal window,
+//! resizable and movable, with the video, the share volume,
+//! "Plein écran", "Ramener" and "Arrêter de regarder". The model
+//! decides where the share is and where to open the window; here, we open it,
+//! fill it, and give back to the model its close by the system and every
+//! change of place.
 
 use disvoice_client_core::app::{
     Intent, Screen, ScreenRect, ShareIntent, VideoFeed, ViewerPlace, ViewerView, WindowPlacement,
@@ -23,12 +23,12 @@ use super::widgets::caption;
 use crate::intents::Intents;
 use crate::theme::{self, Theme};
 
-/// Contenu de la fenêtre du partage.
+/// Content of the share window.
 pub(crate) struct ShareWindow {
     intents: Intents,
     feed: VideoFeed,
     viewer: ViewerView,
-    /// Image, absente pendant le plein écran : une seule surface à la fois.
+    /// Image, absent during full screen: a single surface at a time.
     surface: Option<Entity<VideoSurface>>,
     _bounds: Subscription,
 }
@@ -41,10 +41,10 @@ impl ShareWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        // Fermeture par le système : le modèle ramène le partage dans la vue
-        // d'appel, puis c'est lui qui fait fermer la fenêtre. Une vue
-        // publiée entre les deux la trouve donc encore ouverte, et ne la
-        // rouvre pas.
+        // Close by the system: the model brings the share back into the call
+        // view, then it is the one that has the window closed. A view
+        // published in between therefore finds it still open, and does not
+        // reopen it.
         let closing = intents.clone();
         window.on_window_should_close(cx, move |_, _| {
             closing.send(Intent::Share(ShareIntent::BringBack));
@@ -66,8 +66,8 @@ impl ShareWindow {
         this
     }
 
-    /// Nouvel état du partage regardé : image montrée ici seulement hors
-    /// du plein écran ; titre suivant le partage regardé.
+    /// New state of the watched share: image shown here only outside
+    /// full screen; title following the watched share.
     pub(crate) fn set(&mut self, viewer: ViewerView, window: &mut Window, cx: &mut Context<Self>) {
         let shown = (viewer.place == ViewerPlace::Window).then_some(viewer.lang);
         show_video(&mut self.surface, shown, &self.feed, window, cx);
@@ -79,10 +79,10 @@ impl ShareWindow {
     }
 }
 
-/// Montre l'image à un emplacement (`shown` donne alors la langue
-/// affichée), ou l'en retire (`None`) : la surface est créée quand l'image
-/// arrive et retirée de l'atlas quand elle part. Le flux est celui, unique,
-/// du moteur : rien n'est décodé ici.
+/// Shows the image at a location (`shown` then gives the displayed
+/// language), or removes it (`None`): the surface is created when the image
+/// arrives and removed from the atlas when it leaves. The stream is the single
+/// one of the engine: nothing is decoded here.
 pub(crate) fn show_video<T>(
     slot: &mut Option<Entity<VideoSurface>>,
     shown: Option<Lang>,
@@ -104,9 +104,9 @@ pub(crate) fn show_video<T>(
     }
 }
 
-/// Ouvre la fenêtre du partage à la place que donne le modèle ; `None` si
-/// le système la refuse (le modèle ramène alors le partage dans la vue
-/// d'appel).
+/// Opens the share window at the place given by the model; `None` if
+/// the system refuses it (the model then brings the share back into the
+/// call view).
 pub(crate) fn open(
     viewer: &ViewerView,
     feed: VideoFeed,
@@ -147,24 +147,24 @@ pub(crate) fn open(
     match opened {
         Ok(handle) => Some(handle),
         Err(error) => {
-            tracing::warn!("fenêtre du partage refusée : {error}");
+            tracing::warn!("share window refused: {error}");
             None
         }
     }
 }
 
-/// Ferme la fenêtre du partage.
+/// Closes the share window.
 pub(crate) fn close(handle: WindowHandle<ShareWindow>, cx: &mut App) {
     let closed = handle.update(cx, |share, window, cx| {
         show_video(&mut share.surface, None, &share.feed, window, cx);
         window.remove_window();
     });
     if closed.is_err() {
-        tracing::debug!("fenêtre du partage déjà fermée");
+        tracing::debug!("share window already closed");
     }
 }
 
-/// Écran tel que le modèle le connaît ; sans identifiant stable, ignoré.
+/// Screen as the model knows it; without a stable identifier, ignored.
 fn screen_of(display: &dyn PlatformDisplay) -> Option<Screen> {
     let id = display.uuid().ok()?.to_string();
     Some(Screen {
@@ -173,9 +173,9 @@ fn screen_of(display: &dyn PlatformDisplay) -> Option<Screen> {
     })
 }
 
-/// Place actuelle de la fenêtre : son écran, et son rectangle dans la
-/// grandeur qu'attend `open_window`, pour que la taille fasse l'aller-retour
-/// exact (voir [`opening_bounds`]).
+/// Current place of the window: its screen, and its rectangle in the
+/// size that `open_window` expects, so that the size round-trips
+/// exactly (see [`opening_bounds`]).
 fn placement_of(window: &Window, cx: &App) -> Option<WindowPlacement> {
     let screen = screen_of(window.display(cx)?.as_ref())?;
     Some(WindowPlacement {
@@ -184,12 +184,12 @@ fn placement_of(window: &Window, cx: &App) -> Option<WindowPlacement> {
     })
 }
 
-/// macOS : `window_bounds()` rend le cadre entier, barre de titre
-/// comprise (`NSWindow::frame`), mais `open_window` prend la taille comme
-/// celle du contenu (`initWithContentRect`) ; l'origine, elle, est le coin
-/// haut gauche du cadre dans les deux sens (`setFrameTopLeftPoint`). On
-/// garde donc l'origine du cadre et la taille du contenu. Plein écran du
-/// système : rien de gardé.
+/// macOS: `window_bounds()` returns the whole frame, title bar
+/// included (`NSWindow::frame`), but `open_window` takes the size as
+/// that of the content (`initWithContentRect`); the origin, for its part, is the top
+/// left corner of the frame both ways (`setFrameTopLeftPoint`). We
+/// therefore keep the origin of the frame and the size of the content. System full
+/// screen: nothing kept.
 #[cfg(target_os = "macos")]
 fn opening_bounds(window: &Window) -> Option<Bounds<gpui::Pixels>> {
     match window.window_bounds() {
@@ -198,14 +198,14 @@ fn opening_bounds(window: &Window) -> Option<Bounds<gpui::Pixels>> {
     }
 }
 
-/// Windows (et ailleurs) : `window_bounds()` rend déjà le rectangle du
-/// contenu, hors agrandissement, celui que prend `open_window`.
+/// Windows (and elsewhere): `window_bounds()` already returns the rectangle of the
+/// content, without maximization, the one `open_window` takes.
 #[cfg(not(target_os = "macos"))]
 fn opening_bounds(window: &Window) -> Option<Bounds<gpui::Pixels>> {
     Some(window.window_bounds().get_bounds())
 }
 
-/// Conversion d'unité : points GPUI en points entiers.
+/// Unit conversion: GPUI points to whole points.
 fn rect_of(bounds: Bounds<gpui::Pixels>) -> Option<ScreenRect> {
     let whole = |value: gpui::Pixels| f32::from(value).round();
     ScreenRect::new(
@@ -251,7 +251,7 @@ impl Render for ShareWindow {
     }
 }
 
-/// État, volume et commandes du partage, sous l'image.
+/// State, volume and controls of the share, under the image.
 fn controls(viewer: &ViewerView, intents: &Intents, t: &Theme) -> impl IntoElement {
     let share = |intent| intents.on_click(Intent::Share(intent));
     let lang = viewer.lang;

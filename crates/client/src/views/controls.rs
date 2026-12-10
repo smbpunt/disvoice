@@ -1,7 +1,7 @@
-//! Commandes compactes : puces (petits boutons à choix), onglets, bascule,
-//! boutons micro et casque, bouton carré et engrenage des réglages. Elles
-//! dessinent ce que le modèle a calculé et transmettent les clics ; le
-//! style vient du thème. Les curseurs sont dans [`super::slider`].
+//! Compact controls: chips (small choice buttons), tabs, toggle,
+//! microphone and headset buttons, square button and settings gear. They
+//! draw what the model computed and pass the clicks along; the
+//! style comes from the theme. Sliders are in [`super::slider`].
 
 use disvoice_client_core::app::{ControlsView, Intent, VoiceIcon};
 use disvoice_client_core::i18n::CommonLabel;
@@ -17,8 +17,8 @@ use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
-/// Puce : petit bouton ; `active` la met en avant (bouton plein) ;
-/// inactive sans gestionnaire.
+/// Chip: small button; `active` highlights it (solid button);
+/// inactive without a handler.
 pub(crate) fn chip(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -47,7 +47,7 @@ pub(crate) fn chip(
     clickable(base, on_click, t)
 }
 
-/// Puce d'une action risquée (raccrocher, supprimer).
+/// Chip for a risky action (hang up, delete).
 pub(crate) fn danger_chip(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -60,7 +60,7 @@ pub(crate) fn danger_chip(
         .text_color(t.color.on_danger)
 }
 
-/// Barre d'onglets : les onglets côte à côte dans un cadre translucide.
+/// Tab bar: tabs side by side in a translucent frame.
 pub(crate) fn tab_bar(t: &Theme) -> Div {
     div()
         .flex()
@@ -72,7 +72,7 @@ pub(crate) fn tab_bar(t: &Theme) -> Div {
         .bg(t.color.field)
 }
 
-/// Onglet d'une barre ; l'onglet ouvert est plein.
+/// Tab of a bar; the open tab is solid.
 pub(crate) fn tab(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -104,7 +104,7 @@ pub(crate) fn tab(
         .on_click(on_click)
 }
 
-/// Bascule avec son libellé.
+/// Toggle with its label.
 pub(crate) fn toggle(
     id: impl Into<ElementId>,
     label: &str,
@@ -144,8 +144,8 @@ pub(crate) fn toggle(
         .on_click(ctx.intents.on_click(intent))
 }
 
-/// Boutons micro et casque (F21, F139), côte à côte ; `place` distingue
-/// leurs identifiants d'un panneau à l'autre.
+/// Microphone and headset buttons (F21, F139), side by side; `place` tells
+/// their identifiers apart from one panel to another.
 pub(crate) fn mute_buttons(place: &str, controls: &ControlsView, ctx: &Ctx) -> Div {
     div()
         .flex()
@@ -168,8 +168,8 @@ pub(crate) fn mute_buttons(place: &str, controls: &ControlsView, ctx: &Ctx) -> D
         ))
 }
 
-/// Bouton micro ou casque (F139) : une icône sans texte ; rouge quand il
-/// est coupé, inactif sans `intent` (micro coupé par un admin).
+/// Microphone or headset button (F139): an icon without text; red when it
+/// is muted, inactive without `intent` (microphone muted by an admin).
 fn mute_button(
     id: SharedString,
     icon: VoiceIcon,
@@ -183,9 +183,9 @@ fn mute_button(
         .tooltip(Tooltip::text(hint.to_owned()))
 }
 
-/// Bouton carré de la maquette (R2, R3) : icône dessinée sur le fond du
-/// panneau, bordure légère. Sans `intent`, il ne fait rien : ni main ni
-/// survol, et son infobulle (`hint`) le dit.
+/// Square button of the mockup (R2, R3): icon drawn on the background of the
+/// panel, light border. Without `intent`, it does nothing: no hand nor
+/// hover, and its tooltip (`hint`) says so.
 pub(crate) fn square_button(
     id: impl Into<ElementId>,
     icon: &'static str,
@@ -223,9 +223,9 @@ pub(crate) fn square_button(
     }
 }
 
-/// Bouton icône et texte teinté de l'accent, comme le salon vocal où l'on
-/// est dans la colonne des salons : il se détache du panneau en clair
-/// comme en sombre (R7). Il garde sa taille quand la place manque.
+/// Icon and text button tinted with the accent, like the voice channel one
+/// is in in the channels column: it stands out from the panel in light
+/// as in dark (R7). It keeps its size when room is short.
 pub(crate) fn accent_button(
     id: impl Into<ElementId>,
     icon: &'static str,
@@ -255,7 +255,7 @@ pub(crate) fn accent_button(
     clickable(base, Some(ctx.intents.on_click(intent)), t)
 }
 
-/// Engrenage de la barre du haut : ouvre la page de réglages (F61, F164).
+/// Gear of the top bar: opens the settings page (F61, F164).
 pub(crate) fn settings_gear(id: &'static str, ctx: &Ctx) -> impl IntoElement {
     square_button(
         id,
@@ -266,8 +266,8 @@ pub(crate) fn settings_gear(id: &'static str, ctx: &Ctx) -> impl IntoElement {
     )
 }
 
-/// Engrenage du panneau utilisateur, à la taille des boutons micro et
-/// casque voisins : ouvre la page de réglages (F61).
+/// Gear of the user panel, at the size of the neighbouring microphone and
+/// headset buttons: opens the settings page (F61).
 pub(crate) fn small_settings_gear(id: &'static str, ctx: &Ctx) -> impl IntoElement {
     icon_button(
         id,

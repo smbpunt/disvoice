@@ -1,7 +1,7 @@
-//! Partage regardé en plein écran (F120), dans sa propre fenêtre : la
-//! fenêtre principale garde chat et canaux, sans les redessiner. Échap, ou
-//! la fermeture de la fenêtre par le système, rend la main à la vue d'appel
-//! ou à la fenêtre du partage.
+//! Watched share in full screen (F120), in its own window: the
+//! main window keeps chat and channels, without redrawing them. Escape, or
+//! the closing of the window by the system, hands control back to the call view
+//! or to the share window.
 
 use disvoice_client_core::app::{Intent, ShareIntent, VideoFeed};
 use disvoice_client_core::i18n::{Lang, ViewerLabel};
@@ -17,20 +17,20 @@ use crate::intents::Intents;
 use crate::keys::Cancel;
 use crate::theme;
 
-/// Taille de la fenêtre quand le système ne donne aucun écran.
+/// Size of the window when the system gives no screen.
 const FALLBACK_SIZE: (f32, f32) = (1280., 720.);
 
-/// Contenu de la fenêtre plein écran.
+/// Content of the full-screen window.
 pub(crate) struct FullscreenViewer {
     surface: Entity<VideoSurface>,
     intents: Intents,
     focus: FocusHandle,
-    /// Langue affichée, suivie dès qu'elle change (F186).
+    /// Displayed language, followed as soon as it changes (F186).
     lang: Lang,
 }
 
 impl FullscreenViewer {
-    /// Langue affichée : textes de la fenêtre, titre et attente de l'image.
+    /// Displayed language: window texts, title and image wait.
     fn set_lang(&mut self, title: &str, lang: Lang, window: &mut Window, cx: &mut Context<Self>) {
         if lang != self.lang {
             self.lang = lang;
@@ -71,9 +71,9 @@ fn exit() -> Intent {
     Intent::Share(ShareIntent::ExitFullscreen)
 }
 
-/// Ouvre la fenêtre plein écran sur l'écran donné (celui de la fenêtre du
-/// partage, F154), sinon sur l'écran principal ; `None` si le système la
-/// refuse (journalisé ; le modèle revient alors d'où il venait).
+/// Opens the full-screen window on the given screen (that of the
+/// share window, F154), otherwise on the main screen; `None` if the system
+/// refuses it (logged; the model then goes back to where it came from).
 pub(crate) fn open(
     title: &str,
     lang: Lang,
@@ -107,14 +107,14 @@ pub(crate) fn open(
     match opened {
         Ok(handle) => Some(handle),
         Err(error) => {
-            tracing::warn!("fenêtre plein écran refusée : {error}");
+            tracing::warn!("full-screen window refused: {error}");
             None
         }
     }
 }
 
-/// Fait suivre la langue affichée à la fenêtre plein écran ouverte ;
-/// déjà fermée par l'utilisateur : rien.
+/// Passes the displayed language to the open full-screen window;
+/// already closed by the user: nothing.
 pub(crate) fn follow_lang(
     handle: WindowHandle<FullscreenViewer>,
     title: &str,
@@ -125,11 +125,11 @@ pub(crate) fn follow_lang(
         viewer.set_lang(title, lang, window, cx);
     });
     if updated.is_err() {
-        tracing::debug!("fenêtre plein écran déjà fermée");
+        tracing::debug!("full-screen window already closed");
     }
 }
 
-/// Ferme la fenêtre plein écran ; déjà fermée par l'utilisateur : rien.
+/// Closes the full-screen window; already closed by the user: nothing.
 pub(crate) fn close(handle: WindowHandle<FullscreenViewer>, cx: &mut App) {
     let closed = handle.update(cx, |viewer, window, cx| {
         viewer
@@ -138,7 +138,7 @@ pub(crate) fn close(handle: WindowHandle<FullscreenViewer>, cx: &mut App) {
         window.remove_window();
     });
     if closed.is_err() {
-        tracing::debug!("fenêtre plein écran déjà fermée");
+        tracing::debug!("full-screen window already closed");
     }
 }
 

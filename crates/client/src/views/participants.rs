@@ -1,6 +1,6 @@
-//! Participant d'un salon vocal dans la colonne des salons (F12, F25,
-//! F140, F180) : avatar cerclé d'accent quand il parle, pictogrammes du
-//! micro et du casque, clic vers sa fiche (F24).
+//! Participant of a voice channel in the channels column (F12, F25,
+//! F140, F180): avatar ringed with the accent when speaking, pictograms of the
+//! microphone and headset, click to their profile (F24).
 
 use disvoice_client_core::app::{IconTone, Intent, ParticipantIcon, ParticipantView};
 use disvoice_client_core::i18n::VoiceLabel;
@@ -15,10 +15,10 @@ use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
-/// Participant d'un canal vocal, sous son nom (F12) : son avatar (F160),
-/// entouré d'un anneau d'accent quand il parle (F25), à droite du nom les
-/// icônes de son micro et de son casque (F109, F140) ; un clic ouvre sa
-/// fiche (volume F24, modération pour un admin F108–F111).
+/// Participant of a voice channel, under its name (F12): their avatar (F160),
+/// surrounded by an accent ring when speaking (F25), to the right of the name the
+/// icons of their microphone and headset (F109, F140); a click opens their
+/// profile (volume F24, moderation for an admin F108–F111).
 pub(crate) fn row(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let text = t.color.text;
@@ -52,15 +52,15 @@ pub(crate) fn row(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElement 
         .on_click(ctx.intents.on_click(Intent::OpenUser(participant.user)))
 }
 
-/// Avatar d'un participant, entouré d'un anneau d'accent quand il parle
+/// Avatar of a participant, surrounded by an accent ring when speaking
 /// (F25).
 fn ringed_avatar(participant: &ParticipantView, t: &Theme) -> Div {
     let picture = avatar(&participant.monogram, t.size.avatar_sm, t.text.micro, t);
     speaking_ring(participant.speaking, t.size.border_thick, picture, t)
 }
 
-/// Icône d'état d'un participant (F140) : corail s'il s'est coupé
-/// lui-même (R5), rouge s'il est coupé par un admin.
+/// State icon of a participant (F140): coral if they muted
+/// themselves (R5), red if muted by an admin.
 pub(crate) fn icon(icon: &ParticipantIcon, t: &Theme) -> impl IntoElement {
     let color = match icon.tone {
         IconTone::SelfMuted => t.color.self_muted,

@@ -1,6 +1,6 @@
-//! Colonne de droite d'un serveur synchronisé (F183) : les membres en
-//! ligne, la liste des épinglés du chat affiché (F218) ou les résultats
-//! d'une recherche (F222), selon ce que dit le modèle.
+//! Right column of a synced server (F183): the online members,
+//! the pins list of the displayed chat (F218) or the results
+//! of a search (F222), depending on what the model says.
 
 use disvoice_client_core::app::{ServerView, SideView};
 use disvoice_client_core::i18n::PinsLabel;
@@ -9,7 +9,7 @@ use gpui::{AnyElement, IntoElement, ParentElement as _, Styled as _};
 use super::widgets::{panel, section_label};
 use super::{Ctx, members, pins, search_results};
 
-/// Colonne de droite : titre en capitales, puis son contenu.
+/// Right column: title in capitals, then its content.
 pub(crate) fn render(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let (title, body): (AnyElement, AnyElement) = match &server.side {

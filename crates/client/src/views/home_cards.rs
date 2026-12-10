@@ -1,5 +1,5 @@
-//! Accueil ordinaire : « Vos serveurs » et ses cartes (F169), « On parle
-//! de vous » (F170).
+//! Ordinary home: "Vos serveurs" and its cards (F169), "On parle
+//! de vous" (F170).
 
 use disvoice_client_core::app::{
     BusyHomeView, CardVoiceView, HomeCardView, Intent, MentionEntryView,
@@ -17,7 +17,7 @@ use super::widgets::{
 };
 use crate::theme::Theme;
 
-/// « Vos serveurs » : titre, liens et cartes des serveurs actifs.
+/// "Vos serveurs": title, links and cards of the active servers.
 pub(crate) fn servers(cards: &[HomeCardView], ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let lang = ctx.lang;
@@ -63,7 +63,7 @@ pub(crate) fn servers(cards: &[HomeCardView], ctx: &Ctx) -> Div {
         )
 }
 
-/// Carte d'un serveur actif ; un clic l'ouvre sur son canal le plus actif
+/// Card of an active server; a click opens it on its most active channel
 /// (F153, F169).
 fn server_card(card: &HomeCardView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
@@ -90,7 +90,7 @@ fn server_card(card: &HomeCardView, ctx: &Ctx) -> impl IntoElement {
         .on_click(ctx.intents.on_click(Intent::OpenHomeCard(card.server)))
 }
 
-/// Initiales, nom, « {n} en ligne » et pastille des mentions.
+/// Initials, name, "{n} en ligne" and mentions badge.
 fn card_header(card: &HomeCardView, t: &Theme) -> Div {
     div()
         .flex()
@@ -116,8 +116,8 @@ fn card_header(card: &HomeCardView, t: &Theme) -> Div {
         .children(card.mentions.as_deref().map(|count| mention_pill(count, t)))
 }
 
-/// « {salon} · {n} en vocal » et « Rejoindre », qui rejoint ce salon
-/// sans passer par le clic de la carte.
+/// "{salon} · {n} en vocal" and "Rejoindre", which joins this channel
+/// without going through the click of the card.
 fn card_voice(card: &HomeCardView, voice: &CardVoiceView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let join = Intent::JoinFromHome(card.server, voice.channel);
@@ -148,7 +148,7 @@ fn card_voice(card: &HomeCardView, voice: &CardVoiceView, ctx: &Ctx) -> Div {
         )
 }
 
-/// « On parle de vous », s'il y a des mentions (F170).
+/// "On parle de vous", if there are mentions (F170).
 pub(crate) fn mentions(busy: &BusyHomeView, ctx: &Ctx) -> Option<Div> {
     let t = ctx.theme;
     if busy.mentions.is_empty() {
@@ -182,7 +182,7 @@ pub(crate) fn mentions(busy: &BusyHomeView, ctx: &Ctx) -> Option<Div> {
     )
 }
 
-/// Auteur de la mention si elle est connue, salon et serveur, heure.
+/// Author of the mention if known, channel and server, time.
 fn mention_heading(entry: &MentionEntryView, t: &Theme) -> Div {
     div()
         .flex()
@@ -202,8 +202,8 @@ fn mention_heading(entry: &MentionEntryView, t: &Theme) -> Div {
         )
 }
 
-/// Entrée d'un salon : où, combien et, si elle est connue, la dernière
-/// mention ; un clic ouvre le salon.
+/// Entry of a channel: where, how many and, if known, the latest
+/// mention; a click opens the channel.
 fn mention(entry: &MentionEntryView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let id = format!("home-mention-{}-{}", entry.server, entry.channel);

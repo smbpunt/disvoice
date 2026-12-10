@@ -1,8 +1,8 @@
-//! Dimensions de la recherche (F220). Les mêmes en clair et en sombre.
+//! Search dimensions (F220). The same in light and dark.
 
 use gpui::{Pixels, px};
 
-/// Dimensions de la recherche.
+/// Search dimensions.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct SearchSizes {
     /// Width of the search bar of the top row, magnifier included; it

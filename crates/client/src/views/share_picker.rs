@@ -1,6 +1,6 @@
-//! Sélecteur de source du partage d'écran (F117, F121), par-dessus la
-//! fenêtre : liste des écrans et fenêtres (Windows), ou attente du
-//! sélecteur du système (macOS) ; définition et rythme ; « Annuler ».
+//! Screen share source picker (F117, F121), over the
+//! window: list of screens and windows (Windows), or wait for the
+//! system picker (macOS); definition and frame rate; "Annuler".
 
 use disvoice_client_core::app::{Intent, PickerStageView, PickerView, ShareIntent, SourceItemView};
 use disvoice_client_core::i18n::{CommonLabel, ShareLabel};
@@ -14,7 +14,7 @@ use super::controls::chip;
 use super::modals::card;
 use super::widgets::{ButtonKind, button, caption};
 
-/// Voile et carte du sélecteur ; un clic sur le voile l'annule.
+/// Scrim and card of the picker; a click on the scrim cancels it.
 pub(crate) fn render(picker: &PickerView, ctx: &Ctx) -> AnyElement {
     let intents = ctx.intents.clone();
     div()
@@ -37,7 +37,7 @@ pub(crate) fn render(picker: &PickerView, ctx: &Ctx) -> AnyElement {
         .into_any_element()
 }
 
-/// Contenu, réglages de qualité (F121) et « Annuler ».
+/// Content, quality settings (F121) and "Annuler".
 fn picker_card(picker: &PickerView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let share = |intent| ctx.intents.on_click(Intent::Share(intent));
@@ -77,8 +77,8 @@ fn picker_card(picker: &PickerView, ctx: &Ctx) -> Div {
         )))
 }
 
-/// Ce que montre le sélecteur à son étape : recherche, liste, bouton du
-/// sélecteur du système, ou attente.
+/// What the picker shows at its step: search, list, button of the
+/// system picker, or wait.
 fn picker_body(picker: &PickerView, ctx: &Ctx) -> AnyElement {
     let t = ctx.theme;
     match &picker.stage {
@@ -103,7 +103,7 @@ fn picker_body(picker: &PickerView, ctx: &Ctx) -> AnyElement {
     }
 }
 
-/// Sources proposées par le client : un clic partage la source.
+/// Sources offered by the client: a click shares the source.
 fn source_list(items: &[SourceItemView], ctx: &Ctx) -> AnyElement {
     let t = ctx.theme;
     if items.is_empty() {

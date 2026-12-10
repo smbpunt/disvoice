@@ -1,10 +1,10 @@
-//! Envoi des actions de l'utilisateur au moteur de l'application.
+//! Sending the user's actions to the application engine.
 
 use disvoice_client_core::app::Intent;
 use gpui::{App, ClickEvent, Window};
 use tokio::sync::mpsc::UnboundedSender;
 
-/// Expéditeur des actions ; ne bloque jamais.
+/// Sender of actions; never blocks.
 #[derive(Clone)]
 pub(crate) struct Intents(UnboundedSender<Intent>);
 
@@ -13,14 +13,14 @@ impl Intents {
         Self(sender)
     }
 
-    /// Transmet une action.
+    /// Forwards an action.
     pub(crate) fn send(&self, intent: Intent) {
         if self.0.send(intent).is_err() {
-            tracing::error!("moteur de l'application arrêté : action perdue");
+            tracing::error!("application engine stopped: action lost");
         }
     }
 
-    /// Gestionnaire de clic qui transmet `intent`.
+    /// Click handler that forwards `intent`.
     pub(crate) fn on_click(
         &self,
         intent: Intent,
@@ -29,8 +29,8 @@ impl Intents {
         move |_, _, _| intents.send(intent.clone())
     }
 
-    /// Gestionnaire de clic qui transmet `intent` sans que le clic
-    /// n'atteigne l'élément qui contient le bouton.
+    /// Click handler that forwards `intent` without the click
+    /// reaching the element that contains the button.
     pub(crate) fn on_click_here(
         &self,
         intent: Intent,

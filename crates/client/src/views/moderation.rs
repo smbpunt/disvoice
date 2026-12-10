@@ -1,5 +1,5 @@
-//! Menu de modération vocale de la fiche d'un participant (F108, F110,
-//! F111), tel que le modèle le donne : il n'existe que pour un admin.
+//! Voice moderation menu of a participant's profile (F108, F110,
+//! F111), as the model gives it: it only exists for an admin.
 
 use disvoice_client_core::app::{ModerationAction, UserCardView};
 use disvoice_client_core::i18n::VoiceLabel;
@@ -9,8 +9,8 @@ use super::Ctx;
 use super::controls::chip;
 use super::widgets::caption;
 
-/// Micro coupé (visible de tous) et actions de l'admin ; rien à dessiner
-/// pour un membre qui regarde un participant non coupé.
+/// Muted microphone (visible to all) and admin actions; nothing to draw
+/// for a member looking at a participant who is not muted.
 pub(crate) fn render(user: &UserCardView, ctx: &Ctx) -> Option<Div> {
     let t = ctx.theme;
     let muted = user.server_muted.then(|| {

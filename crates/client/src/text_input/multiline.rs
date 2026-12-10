@@ -1,11 +1,11 @@
-//! Variante à plusieurs lignes du champ (zone d'écriture, F197) : le
-//! texte se replie à la largeur du champ, qui grandit jusqu'à
-//! [`COMPOSER_LINES`] lignes puis défile. Flèches haut et bas, clics et
-//! sélection passent par les lignes visuelles de [`Rows`].
+//! Multi-line variant of the field (composer, F197): the
+//! text wraps at the field width, which grows up to
+//! [`COMPOSER_LINES`] lines then scrolls. Up and down arrows, clicks and
+//! selection go through the visual lines of [`Rows`].
 //!
-//! La mise en page gardée est celle du texte qu'elle a mis en forme : si
-//! deux touches arrivent avant un dessin, la seconde remet le texte en
-//! forme au lieu de lire une mise en page périmée.
+//! The kept layout is that of the text it shaped: if
+//! two keys arrive before a draw, the second reshapes the text
+//! instead of reading a stale layout.
 
 use disvoice_client_core::app::COMPOSER_LINES;
 use std::ops::Range;
@@ -20,15 +20,15 @@ use disvoice_client_core::app::TextField;
 use super::TextInput;
 use super::rows::{Direction, Rows};
 
-/// Flèche seule, ou avec Maj pour étendre la sélection.
+/// Arrow alone, or with Shift to extend the selection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Extend {
     Move,
     Select,
 }
 
-/// Police, taille et largeur du dernier dessin : de quoi remettre le texte
-/// en forme entre deux dessins.
+/// Font, size and width of the last draw: what is needed to reshape the text
+/// between two draws.
 #[derive(Clone)]
 pub(super) struct Shaping {
     font: Font,
@@ -38,29 +38,29 @@ pub(super) struct Shaping {
     width: Pixels,
 }
 
-/// Lignes visuelles d'un texte, et ce texte.
+/// Visual lines of a text, and that text.
 #[derive(Default)]
 pub(super) struct Laid {
     pub(super) text: String,
     pub(super) rows: Rows,
 }
 
-/// État propre à la variante à plusieurs lignes.
+/// State specific to the multi-line variant.
 #[derive(Default)]
 pub(super) struct Lines {
     pub(super) shaping: Option<Shaping>,
     pub(super) laid: Option<Laid>,
-    /// Origine du texte dans la fenêtre, défilement compris.
+    /// Origin of the text in the window, scroll included.
     pub(super) origin: Point<Pixels>,
     pub(super) scroll_y: Pixels,
-    /// Ramener le curseur dans la zone visible au prochain dessin.
+    /// Bring the caret back into the visible area at the next draw.
     pub(super) autoscroll: bool,
-    /// Abscisse visée par les flèches haut et bas successives.
+    /// Target x of successive up and down arrows.
     goal_x: Option<Pixels>,
 }
 
 impl Lines {
-    /// Après toute modification ou tout déplacement autre que vertical.
+    /// After any edit or any move other than vertical.
     pub(super) fn changed(&mut self) {
         self.goal_x = None;
         self.autoscroll = true;
@@ -68,8 +68,8 @@ impl Lines {
 }
 
 impl TextInput {
-    /// Lignes visuelles du texte actuel (voir l'en-tête du module) ;
-    /// `None` avant le premier dessin.
+    /// Visual lines of the current text (see the module header);
+    /// `None` before the first draw.
     fn rows(&mut self, window: &mut Window) -> Option<&Rows> {
         let shaping = self.lines.shaping.clone()?;
         let text = self.state.text();
@@ -87,14 +87,14 @@ impl TextInput {
         self.lines.laid.as_ref().map(|laid| &laid.rows)
     }
 
-    /// Position du texte sous un point de la fenêtre.
+    /// Position of the text under a point of the window.
     pub(super) fn index_at_point(&mut self, position: Point<Pixels>, window: &mut Window) -> usize {
         let origin = self.lines.origin;
         self.rows(window)
             .map_or(0, |rows| rows.index_at(position - origin))
     }
 
-    /// Coins, dans la fenêtre, d'une plage du texte (méthodes de saisie).
+    /// Corners, in the window, of a range of the text (input methods).
     pub(super) fn range_bounds(
         &mut self,
         range: Range<usize>,
@@ -110,8 +110,8 @@ impl TextInput {
         ))
     }
 
-    /// Flèche haut ou bas, avec Maj pour étendre la sélection ; la colonne
-    /// visée est gardée d'une flèche à la suivante.
+    /// Up or down arrow, with Shift to extend the selection; the target
+    /// column is kept from one arrow to the next.
     pub(super) fn vertical(
         &mut self,
         direction: Direction,
@@ -135,7 +135,7 @@ impl TextInput {
         self.lines.goal_x = Some(goal);
     }
 
-    /// Molette : défile le texte, borné au dessin suivant.
+    /// Wheel: scrolls the text, bounded at the next draw.
     pub(super) fn scroll(
         &mut self,
         event: &ScrollWheelEvent,
@@ -151,17 +151,17 @@ impl TextInput {
     }
 }
 
-/// Où va une flèche haut ou bas.
+/// Where an up or down arrow goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum ArrowTarget {
-    /// À la liste des pseudos proposés (F113), qui la parcourt.
+    /// To the proposed nicknames list (F113), which walks it.
     List,
-    /// Au curseur, qui change de ligne (F197).
+    /// To the caret, which changes line (F197).
     Cursor,
 }
 
-/// Flèche haut ou bas : à la liste des pseudos si elle est ouverte ou si
-/// le champ tient sur une ligne, sinon au curseur.
+/// Up or down arrow: to the nicknames list if it is open or if
+/// the field fits on one line, otherwise to the caret.
 pub(super) fn arrow_target(multiline: bool, list_open: bool) -> ArrowTarget {
     if multiline && !list_open {
         ArrowTarget::Cursor
@@ -170,19 +170,19 @@ pub(super) fn arrow_target(multiline: bool, list_open: bool) -> ArrowTarget {
     }
 }
 
-/// Maj+Entrée (F197) : un saut de ligne à la place de la sélection.
+/// Shift+Enter (F197): a line break in place of the selection.
 pub(super) fn newline(state: &mut TextField) {
     state.replace(None, "\n");
 }
 
-/// Lignes visibles pour `rows` lignes de texte : le champ grandit jusqu'à
-/// [`COMPOSER_LINES`], puis défile (F197).
+/// Lines visible for `rows` lines of text: the field grows up to
+/// [`COMPOSER_LINES`], then scrolls (F197).
 pub(super) fn visible_rows(rows: usize) -> usize {
     rows.clamp(1, COMPOSER_LINES)
 }
 
-/// Défilement : ramené pour que le curseur (ordonnée `caret`, s'il faut le
-/// suivre) soit visible, puis borné au texte.
+/// Scroll: brought back so that the caret (y `caret`, if it must be
+/// followed) is visible, then bounded to the text.
 pub(super) fn scrolled(
     current: Pixels,
     caret: Option<Pixels>,
@@ -198,7 +198,7 @@ pub(super) fn scrolled(
     followed.clamp(Pixels::ZERO, (content - visible).max(Pixels::ZERO))
 }
 
-/// Police et tailles du texte à dessiner, pour la largeur `width`.
+/// Font and sizes of the text to draw, for width `width`.
 pub(super) fn shaping(window: &Window, width: Pixels) -> Shaping {
     let style = window.text_style();
     Shaping {
@@ -221,14 +221,14 @@ pub(super) fn plain_run(text: &str, shaping: &Shaping, color: Hsla) -> TextRun {
     }
 }
 
-/// Lignes visuelles du texte écrit d'une seule couleur.
+/// Visual lines of the text written in a single color.
 pub(super) fn plain_rows(text: &str, shaping: &Shaping, window: &Window) -> Rows {
     let run = plain_run(text, shaping, shaping.color);
     Rows::from_lines(&shape(text, &[run], shaping, window), shaping.line_height)
 }
 
-/// Lignes écrites mises en forme et repliées ; aucune si la mise en forme
-/// échoue (le champ reste alors utilisable, sans dessin du texte).
+/// Written lines shaped and wrapped; none if shaping
+/// fails (the field then stays usable, without drawing the text).
 pub(super) fn shape(
     text: &str,
     runs: &[TextRun],
@@ -244,7 +244,7 @@ pub(super) fn shape(
     ) {
         Ok(lines) => lines.into_iter().collect(),
         Err(error) => {
-            tracing::warn!("mise en forme de la zone d'écriture : {error}");
+            tracing::warn!("composer shaping: {error}");
             Vec::new()
         }
     }
@@ -256,8 +256,8 @@ mod tests {
 
     use super::*;
 
-    /// F113, F197 : les flèches vont à la liste des pseudos quand elle est
-    /// ouverte, et toujours dans un champ sur une ligne ; sinon au curseur.
+    /// F113, F197: the arrows go to the nicknames list when it is
+    /// open, and always in a single-line field; otherwise to the caret.
     #[test]
     fn arrows_go_to_the_list_when_it_is_open() {
         assert_eq!(arrow_target(true, false), ArrowTarget::Cursor);
@@ -266,8 +266,8 @@ mod tests {
         assert_eq!(arrow_target(false, true), ArrowTarget::List);
     }
 
-    /// F197 : Maj+Entrée insère un saut de ligne au curseur, ou à la place
-    /// de la sélection.
+    /// F197: Shift+Enter inserts a line break at the caret, or in place
+    /// of the selection.
     #[test]
     fn newline_inserts_a_line_break() {
         let mut state = TextField::multiline(Some(2000));
@@ -281,7 +281,7 @@ mod tests {
         assert_eq!((state.text(), state.cursor()), ("\n\nb", 1));
     }
 
-    /// F197 : une ligne au moins, huit au plus.
+    /// F197: at least one line, at most eight.
     #[test]
     fn the_field_grows_up_to_eight_lines() {
         assert_eq!(visible_rows(0), 1);
@@ -290,22 +290,22 @@ mod tests {
         assert_eq!(visible_rows(40), 8);
     }
 
-    /// F197 : au-delà de huit lignes, le texte défile pour garder le
-    /// curseur visible, borné au texte.
+    /// F197: beyond eight lines, the text scrolls to keep the
+    /// caret visible, bounded to the text.
     #[test]
     fn scrolling_follows_the_cursor() {
         let (line, visible, content) = (px(20.), px(160.), px(800.));
-        // Curseur sur la dixième ligne : défilé de deux lignes.
+        // Caret on the tenth line: scrolled by two lines.
         assert_eq!(
             scrolled(Pixels::ZERO, Some(px(180.)), content, visible, line),
             px(40.)
         );
-        // Curseur remonté au-dessus : défilé jusqu'à lui.
+        // Caret moved up above: scrolled up to it.
         assert_eq!(
             scrolled(px(300.), Some(px(100.)), content, visible, line),
             px(100.)
         );
-        // Sans curseur à suivre (molette) : borné au texte.
+        // Without a caret to follow (wheel): bounded to the text.
         assert_eq!(scrolled(px(900.), None, content, visible, line), px(640.));
         assert_eq!(
             scrolled(px(50.), None, px(100.), visible, line),

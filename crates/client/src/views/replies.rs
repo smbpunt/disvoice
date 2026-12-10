@@ -15,9 +15,9 @@ use super::message::Painter;
 use super::pins::excerpt;
 use super::widgets::link;
 
-/// Ligne du message cité, au-dessus de l'en-tête de la réponse : auteur et
-/// début du texte, un clic saute au message (F212, F214). « Message
-/// supprimé » ne se clique pas (F213).
+/// Quoted message line, above the header of the reply: author and
+/// start of the text, a click jumps to the message (F212, F214). "Message
+/// supprimé" is not clickable (F213).
 pub(crate) fn quote(id: MessageId, quote: &QuoteView, ctx: &Painter<'_>) -> AnyElement {
     let t = ctx.theme;
     let row = div()
@@ -58,7 +58,7 @@ pub(crate) fn quote(id: MessageId, quote: &QuoteView, ctx: &Painter<'_>) -> AnyE
     }
 }
 
-/// Bande au-dessus de la saisie : « Réponse à {pseudo} » et « Annuler »
+/// Band above the input: "Réponse à {pseudo}" and "Annuler"
 /// (F211).
 pub(crate) fn band(band: &ReplyBandView, ctx: &Ctx) -> Div {
     let t = ctx.theme;

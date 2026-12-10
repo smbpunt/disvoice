@@ -1,8 +1,8 @@
-//! Onglet « Apparence » des réglages (F161, F186) : « Thème » et « Langue »,
-//! chacun en une rangée de choix exclusifs, puis la case « Me prévenir
-//! quand on répond à mes messages » (F216). Les textes et les choix
-//! viennent de la vue ; le thème choisi s'applique à toutes les fenêtres
-//! dès le clic (T47).
+//! "Apparence" tab of the settings (F161, F186): "Thème" and "Langue",
+//! each as a row of exclusive choices, then the "Me prévenir
+//! quand on répond à mes messages" checkbox (F216). The texts and choices
+//! come from the view; the chosen theme applies to all windows
+//! as soon as clicked (T47).
 
 use disvoice_client_core::app::{AppearanceOption, AppearanceView};
 use gpui::{Div, ParentElement as _, SharedString, Styled as _, div};
@@ -12,7 +12,7 @@ use super::controls::{chip, toggle};
 use super::settings::section;
 use super::widgets::section_label;
 
-/// Contenu de l'onglet.
+/// Content of the tab.
 pub(crate) fn render(view: &AppearanceView, ctx: &Ctx) -> Div {
     section(&view.title, ctx)
         .child(choices(&view.theme_title, "theme", &view.themes, ctx))
@@ -31,7 +31,7 @@ pub(crate) fn render(view: &AppearanceView, ctx: &Ctx) -> Div {
         ))
 }
 
-/// Rangée de choix exclusifs, sous un titre.
+/// Row of exclusive choices, under a title.
 fn choices(title: &str, id: &str, options: &[AppearanceOption], ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()

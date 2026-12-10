@@ -1,20 +1,20 @@
-//! Haut de lecture du fil quand ses éléments changent (F32, F35) : ce que
-//! l'on lit ne bouge pas, sauf un message arrivé sous les yeux.
+//! Reading top of the thread when its items change (F32, F35): what
+//! is being read does not move, except for a message arriving before the eyes.
 
 use disvoice_client_core::app::MessageView;
 use gpui::Pixels;
 
-/// Haut de lecture de la liste : un élément, et le décalage dans cet
-/// élément.
+/// Reading top of the list: an item, and the offset in that
+/// item.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Top {
     pub(super) item: usize,
     pub(super) offset: Pixels,
 }
 
-/// Haut de lecture après le changement `changed` d'une liste passée de
-/// `old_count` à `new_count` éléments : le bas si un message est arrivé
-/// sous les yeux (`arrived`), sinon [`top_after`].
+/// Reading top after the change `changed` of a list going from
+/// `old_count` to `new_count` items: the bottom if a message arrived
+/// before the eyes (`arrived`), otherwise [`top_after`].
 pub(super) fn next_top(
     before: Top,
     old_count: usize,
@@ -31,10 +31,10 @@ pub(super) fn next_top(
     top_after(before, old_count, changed)
 }
 
-/// Haut de lecture à reposer après le remplacement des messages `changed`
-/// (la ligne de l'historique, élément 0, garde sa place) ; `None` si la
-/// liste suivait le bas (`top` après le dernier des `old_count`
-/// éléments) : elle continue seule.
+/// Reading top to set after the replacement of messages `changed`
+/// (the history row, item 0, keeps its place); `None` if the
+/// list was following the bottom (`top` after the last of the `old_count`
+/// items): it continues on its own.
 pub(super) fn top_after(top: Top, old_count: usize, changed: &Changed) -> Option<Top> {
     if top.item >= old_count {
         return None;
@@ -46,24 +46,24 @@ pub(super) fn top_after(top: Top, old_count: usize, changed: &Changed) -> Option
     };
     let older_page = changed.start == 0 && changed.old_end == 0 && changed.new_end > 0;
     Some(match top.item {
-        // Sur la ligne de l'historique : la page plus ancienne arrive
-        // au-dessus du message qu'on lisait, qui reste en haut.
+        // On the history row: the older page arrives
+        // above the message being read, which stays at the top.
         0 if older_page => first,
         item if item < start => top,
         item if item >= old_end => Top {
             item: item + new_end - old_end,
             ..top
         },
-        // Dans la plage remplacée : le même élément s'il existe encore,
-        // sinon le suivant.
+        // In the replaced range: the same item if it still exists,
+        // otherwise the next one.
         item if item < new_end => top,
         _ => first,
     })
 }
 
-/// Partie changée entre deux suites de messages : `old[start..old_end]`
-/// est devenu `new[start..new_end]`, le début et la fin communs étant
-/// gardés.
+/// Changed part between two message sequences: `old[start..old_end]`
+/// became `new[start..new_end]`, the common start and end being
+/// kept.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Changed {
     pub(super) start: usize,

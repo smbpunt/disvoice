@@ -1,5 +1,5 @@
-//! Accueil calme (F171) : « Tout est calme », salons vocaux occupés en
-//! grandes cartes (« En direct »), les autres serveurs en pastilles.
+//! Calm home (F171): "Tout est calme", busy voice channels as
+//! large cards ("En direct"), the other servers as badges.
 
 use disvoice_client_core::app::{
     CalmHomeView, HomeView, Intent, LiveRoomView, ParticipantView, ServerChipView,
@@ -18,7 +18,7 @@ use super::widgets::{
 };
 use crate::theme::Theme;
 
-/// Accueil calme : bonjour, « En direct », puis les autres serveurs.
+/// Calm home: greeting, "En direct", then the other servers.
 pub(crate) fn render(home: &HomeView, calm: &CalmHomeView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let header = greeting(
@@ -40,7 +40,7 @@ pub(crate) fn render(home: &HomeView, calm: &CalmHomeView, ctx: &Ctx) -> Div {
         .child(others(calm, ctx))
 }
 
-/// « En direct », s'il y a un salon vocal occupé.
+/// "En direct", if there is a busy voice channel.
 fn live(rooms: &[LiveRoomView], ctx: &Ctx) -> Option<Div> {
     let t = ctx.theme;
     if rooms.is_empty() {
@@ -63,8 +63,8 @@ fn live(rooms: &[LiveRoomView], ctx: &Ctx) -> Option<Div> {
     )
 }
 
-/// Carte d'un salon : salon et serveur, avatars, noms, « Rejoindre
-/// l'appel » (ou « Revenir à l'appel ») et « Ouvrir le serveur ».
+/// Card of a channel: channel and server, avatars, names, "Rejoindre
+/// l'appel" (or "Revenir à l'appel") and "Ouvrir le serveur".
 fn live_room(room: &LiveRoomView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     card_surface(t)
@@ -98,7 +98,7 @@ fn live_room(room: &LiveRoomView, ctx: &Ctx) -> impl IntoElement {
         .child(room_actions(room, ctx))
 }
 
-/// Initiales du serveur, nom du salon et du serveur.
+/// Initials of the server, name of the channel and of the server.
 fn room_title(room: &LiveRoomView, t: &Theme) -> Div {
     div()
         .flex()
@@ -122,8 +122,8 @@ fn room_title(room: &LiveRoomView, t: &Theme) -> Div {
         )
 }
 
-/// « Rejoindre l'appel » (« Revenir à l'appel » si j'y suis) et « Ouvrir
-/// le serveur ».
+/// "Rejoindre l'appel" ("Revenir à l'appel" if I am in it) and "Ouvrir
+/// le serveur".
 fn room_actions(room: &LiveRoomView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let lang = ctx.lang;
@@ -159,14 +159,14 @@ fn room_actions(room: &LiveRoomView, ctx: &Ctx) -> Div {
         ))
 }
 
-/// Avatar d'un participant, cerclé d'accent quand il parle (F25).
+/// Avatar of a participant, ringed with the accent when speaking (F25).
 fn ringed(face: &ParticipantView, t: &Theme) -> Div {
     let picture = avatar(&face.monogram, t.size.avatar_lg, t.text.xl, t);
     speaking_ring(face.speaking, t.size.border_thick, picture, t)
 }
 
-/// « Ailleurs, tout est à jour » s'il y a des pastilles, les autres
-/// serveurs en pastilles, et « Voir tous vos serveurs ».
+/// "Ailleurs, tout est à jour" if there are badges, the other
+/// servers as badges, and "Voir tous vos serveurs".
 fn others(calm: &CalmHomeView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
@@ -196,7 +196,7 @@ fn others(calm: &CalmHomeView, ctx: &Ctx) -> Div {
         )
 }
 
-/// Pastille d'un serveur : initiales, nom, non-lus ; un clic l'ouvre.
+/// Badge of a server: initials, name, unread; a click opens it.
 fn server_chip(chip: &ServerChipView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let tile = monogram_tile(&chip.monogram, t)

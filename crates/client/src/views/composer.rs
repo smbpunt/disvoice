@@ -1,8 +1,8 @@
-//! Zone d'écriture (F30) : barre d'outils (F195), champ à plusieurs
-//! lignes (F197), compteur sur 2 000, erreur, mode modification (F33),
-//! bande « Réponse à {pseudo} » (F211),
-//! pseudos proposés après `@` (F113) ou emojis après `:` (F204), bouton
-//! emoji et son sélecteur (F203).
+//! Composer (F30): toolbar (F195), multi-line field
+//! (F197), counter out of 2,000, error, edit mode (F33),
+//! "Réponse à {pseudo}" strip (F211),
+//! proposed nicknames after `@` (F113) or emojis after `:` (F204), emoji
+//! button and its picker (F203).
 
 use disvoice_client_core::app::{
     ActionView, ChatView, ComposerView, Field, SuggestionView, ToolbarButtonView,
@@ -20,7 +20,7 @@ use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
-/// Zone d'écriture sous les messages.
+/// Composer under the messages.
 pub(crate) fn render(chat: &ChatView, ctx: &Ctx, cx: &App) -> impl IntoElement {
     let t = ctx.theme;
     let composer = &chat.composer;
@@ -50,7 +50,7 @@ pub(crate) fn render(chat: &ChatView, ctx: &Ctx, cx: &App) -> impl IntoElement {
         )
 }
 
-/// Rappel du mode modification (F33).
+/// Reminder of edit mode (F33).
 fn editing_hint(ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
@@ -60,7 +60,7 @@ fn editing_hint(ctx: &Ctx) -> Div {
         .child(ChatText::EditingHint.text(ctx.lang))
 }
 
-/// Sous le champ : l'erreur à gauche, le compteur sur 2 000 à droite.
+/// Under the field: the error on the left, the counter out of 2,000 on the right.
 fn footer(composer: &ComposerView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let counter_color = if composer.over_limit {
@@ -80,8 +80,8 @@ fn footer(composer: &ComposerView, ctx: &Ctx) -> Div {
         )
 }
 
-/// Barre d'outils de mise en forme et bouton emoji, au-dessus du champ ;
-/// le bouton emoji reste dans un canal sans mise en forme (F200).
+/// Formatting toolbar and emoji button, above the field;
+/// the emoji button stays in a channel without formatting (F200).
 fn tools(composer: &ComposerView, ctx: &Ctx, cx: &App) -> Option<Div> {
     let toolbar = toolbar(&composer.toolbar, ctx, cx);
     let emoji = composer
@@ -101,8 +101,8 @@ fn tools(composer: &ComposerView, ctx: &Ctx, cx: &App) -> Option<Div> {
     )
 }
 
-/// Bouton emoji : ouvre le sélecteur (un second clic ne le ferme pas, le
-/// clic hors du sélecteur l'ayant déjà fermé).
+/// Emoji button: opens the picker (a second click does not close it, the
+/// click outside the picker having already closed it).
 fn emoji_button(emoji: &ActionView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     div()
@@ -121,9 +121,9 @@ fn emoji_button(emoji: &ActionView, ctx: &Ctx) -> impl IntoElement {
         .on_click(ctx.intents.on_click_here(emoji.intent.clone()))
 }
 
-/// Barre d'outils au-dessus du champ (F195) ; rien dans un canal sans
-/// mise en forme (F200). Un bouton transmet son action au champ, qui la
-/// signale avec sa sélection ; le champ garde le focus.
+/// Toolbar above the field (F195); nothing in a channel without
+/// formatting (F200). A button passes its action to the field, which
+/// signals it with its selection; the field keeps the focus.
 fn toolbar(items: &[ToolbarButtonView], ctx: &Ctx, cx: &App) -> Option<Div> {
     let t = ctx.theme;
     let input = ctx
@@ -148,7 +148,7 @@ fn toolbar(items: &[ToolbarButtonView], ctx: &Ctx, cx: &App) -> Option<Div> {
                     .text_color(t.color.secondary),
             )
             .tooltip(Tooltip::text(item.label.clone()))
-            // Le clic ne prend pas le focus au champ.
+            // The click does not take the focus from the field.
             .on_mouse_down(MouseButton::Left, keep_focus)
             .on_click(move |_, _, cx| {
                 cx.stop_propagation();
@@ -158,7 +158,7 @@ fn toolbar(items: &[ToolbarButtonView], ctx: &Ctx, cx: &App) -> Option<Div> {
     Some(div().flex().gap(t.space.xs).children(buttons))
 }
 
-/// Champ inactif, serveur hors ligne.
+/// Inactive field, offline server.
 fn offline_field(ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
@@ -172,9 +172,9 @@ fn offline_field(ctx: &Ctx) -> Div {
         .child(ChatText::Offline.text(ctx.lang))
 }
 
-/// Fond, texte et fond au survol d'un pseudo proposé : la ligne choisie
-/// garde son fond d'accent au survol, sans quoi son texte blanc
-/// disparaîtrait.
+/// Background, text and hover background of a proposed nickname: the chosen row
+/// keeps its accent background on hover, otherwise its white text
+/// would disappear.
 pub(crate) fn suggestion_colors(selected: bool, t: &Theme) -> (Hsla, Hsla, Option<Hsla>) {
     if selected {
         (t.color.accent, t.color.on_accent, None)
@@ -183,8 +183,8 @@ pub(crate) fn suggestion_colors(selected: bool, t: &Theme) -> (Hsla, Hsla, Optio
     }
 }
 
-/// Liste des pseudos proposés, au-dessus du champ : le choisi aux flèches
-/// en accent, un clic en choisit un (F113). Rien quand elle est fermée.
+/// List of proposed nicknames, above the field: the one chosen with the arrows
+/// in accent, a click picks one (F113). Nothing when it is closed.
 fn suggestions(list: &[SuggestionView], ctx: &Ctx) -> Option<Div> {
     let t = ctx.theme;
     if list.is_empty() {

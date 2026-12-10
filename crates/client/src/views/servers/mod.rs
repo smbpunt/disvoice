@@ -1,8 +1,8 @@
-//! Onglet « Vos serveurs » (F173 à F178) : titre et phrase des serveurs
-//! rangés, tri, « Nouveau dossier », « Ajouter un serveur » ; puis
-//! « Favoris », les dossiers, « Sans dossier » et la zone qui crée un
-//! dossier. Tout ce qui est montré vient de [`LibraryView`] ; un clic ou un
-//! dépôt ne fait qu'envoyer une action.
+//! "Vos serveurs" tab (F173 to F178): title and sentence of the
+//! arranged servers, sort, "Nouveau dossier", "Ajouter un serveur"; then
+//! "Favoris", the folders, "Sans dossier" and the area that creates a
+//! folder. Everything shown comes from [`LibraryView`]; a click or a
+//! drop only sends an action.
 
 mod card;
 mod folder;
@@ -22,7 +22,7 @@ use super::widgets::{ButtonKind, button, caption, heading, panel};
 use crate::icons;
 use card::DraggedCard;
 
-/// Page de l'onglet, centrée et défilante.
+/// Page of the tab, centered and scrolling.
 pub(crate) fn render(library: &LibraryView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     let favorites = (!library.favorites.is_empty()).then(|| favorites(&library.favorites, ctx));
@@ -55,7 +55,7 @@ pub(crate) fn render(library: &LibraryView, ctx: &Ctx, cx: &App) -> Div {
     )
 }
 
-/// Titre, phrase, tri et boutons.
+/// Title, sentence, sort and buttons.
 fn header(library: &LibraryView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     div()
@@ -81,7 +81,7 @@ fn header(library: &LibraryView, ctx: &Ctx) -> impl IntoElement {
         .child(tools(library.sort, ctx))
 }
 
-/// « Trier », « Nouveau dossier » et « Ajouter un serveur ».
+/// "Trier", "Nouveau dossier" and "Ajouter un serveur".
 fn tools(current: SortMode, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let sorts = SortMode::ALL.map(|sort| {
@@ -111,7 +111,7 @@ fn tools(current: SortMode, ctx: &Ctx) -> impl IntoElement {
         ))
 }
 
-/// « Nouveau dossier », avec son icône.
+/// "Nouveau dossier", with its icon.
 fn new_folder(ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     button(
@@ -133,7 +133,7 @@ fn new_folder(ctx: &Ctx) -> impl IntoElement {
     )
 }
 
-/// Section « Favoris », sans panneau : on n'y dépose rien.
+/// "Favoris" section, without panel: nothing is dropped there.
 fn favorites(shown: &[LibraryCard], ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     div()
@@ -159,7 +159,7 @@ fn favorites(shown: &[LibraryCard], ctx: &Ctx) -> impl IntoElement {
         .child(cards(shown, Section::Favorites, ctx))
 }
 
-/// Cartes d'une section, côte à côte, à la ligne quand la place manque.
+/// Cards of a section, side by side, wrapping when room is short.
 fn cards(shown: &[LibraryCard], section: Section, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
@@ -169,7 +169,7 @@ fn cards(shown: &[LibraryCard], section: Section, ctx: &Ctx) -> Div {
         .children(shown.iter().map(|shown| card::render(shown, section, ctx)))
 }
 
-/// « Déposez un serveur ici pour créer un dossier » (F178).
+/// "Déposez un serveur ici pour créer un dossier" (F178).
 fn drop_zone(ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let accent = t.color.accent;

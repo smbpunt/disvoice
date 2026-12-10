@@ -1,10 +1,10 @@
-//! Partage regardé dans la vue d'appel (F185) : les avatars en petit
-//! au-dessus, le titre et l'état du partage (« Sans son », F122), son
-//! volume (F123), « Plein écran », « Ouvrir dans une fenêtre » et « Ne plus
-//! regarder » (F154), puis la place de l'image. L'image n'est pas dessinée
-//! ici : la place vide relève son rectangle, et [`super::viewer`] y peint
-//! l'image par-dessus, sans redessiner cette vue à chaque image. Tout est
-//! calculé par `client-core`.
+//! Watched share in the call view (F185): the small avatars
+//! above, the title and state of the share ("Sans son", F122), its
+//! volume (F123), "Plein écran", "Ouvrir dans une fenêtre" and "Ne plus
+//! regarder" (F154), then the place of the image. The image is not drawn
+//! here: the empty place records its rectangle, and [`super::viewer`] paints
+//! the image over it, without redrawing this view on every frame. Everything is
+//! computed by `client-core`.
 
 use disvoice_client_core::app::{
     CallShareView, CallView, Intent, ParticipantView, ShareIntent, ShareStage, ViewerView,
@@ -22,7 +22,7 @@ use super::{Ctx, participants};
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
-/// Avatars en petit, commandes du partage, puis la place de l'image.
+/// Small avatars, share controls, then the place of the image.
 pub(crate) fn render(call: &CallView, share: &CallShareView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
@@ -48,9 +48,9 @@ pub(crate) fn render(call: &CallView, share: &CallShareView, ctx: &Ctx) -> Div {
         .child(picture(share.stage, ctx).flex_1().min_h_0())
 }
 
-/// Un participant en petit : avatar cerclé d'accent quand il parle (F25),
-/// nom et pictogrammes du micro et du casque (F140) ; un clic ouvre sa
-/// fiche (F24).
+/// A small participant: avatar ringed with the accent when speaking (F25),
+/// name and microphone and headset pictograms (F140); a click opens their
+/// profile (F24).
 fn small(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     div()
@@ -87,13 +87,13 @@ fn small(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElement {
         .on_click(ctx.intents.on_click(Intent::OpenUser(participant.user)))
 }
 
-/// Petit avatar cerclé d'accent quand il parle (F25).
+/// Small avatar ringed with the accent when speaking (F25).
 fn ringed(participant: &ParticipantView, t: &Theme) -> Div {
     let picture = avatar(&participant.monogram, t.size.avatar_lg, t.text.xl, t);
     speaking_ring(participant.speaking, t.size.border_thick, picture, t).p(t.space.hair)
 }
 
-/// Titre et état du partage, volume, et ses commandes.
+/// Title and state of the share, volume, and its controls.
 fn controls(viewer: &ViewerView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
@@ -126,7 +126,7 @@ fn controls(viewer: &ViewerView, ctx: &Ctx) -> Div {
         .child(commands(viewer, ctx, t))
 }
 
-/// « Plein écran », « Ouvrir dans une fenêtre » et « Ne plus regarder ».
+/// "Plein écran", "Ouvrir dans une fenêtre" and "Ne plus regarder".
 fn commands(viewer: &ViewerView, ctx: &Ctx, t: &Theme) -> Div {
     let share = |intent| ctx.intents.on_click(Intent::Share(intent));
     div()
@@ -144,7 +144,7 @@ fn commands(viewer: &ViewerView, ctx: &Ctx, t: &Theme) -> Div {
             "viewer-window",
             ViewerLabel::OpenInWindow.text(ctx.lang),
             false,
-            // Inactif en plein écran (F154).
+            // Inactive in full screen (F154).
             viewer.window_button.then(|| share(ShareIntent::OpenWindow)),
             t,
         ))
@@ -157,8 +157,8 @@ fn commands(viewer: &ViewerView, ctx: &Ctx, t: &Theme) -> Div {
         ))
 }
 
-/// Place de l'image : relevée pour y peindre l'image, rappel du plein
-/// écran, ou vide sous une fenêtre qui couvre la fenêtre principale.
+/// Place of the image: recorded to paint the image in it, full-screen
+/// reminder, or empty under a window that covers the main window.
 fn picture(stage: ShareStage, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let place = div()

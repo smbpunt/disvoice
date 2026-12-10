@@ -1,20 +1,20 @@
-//! Liste virtualisée du fil des messages (piste retenue par T56) : GPUI ne
-//! dessine que les messages visibles et garde la hauteur des autres. Ce
-//! module tient le nombre d'éléments de la liste à jour avec les messages
-//! publiés par le modèle, fait remesurer ceux qui ont changé, et garde le
-//! comportement du fil de la V1.4 : un autre canal s'ouvre en bas, un
-//! message qui arrive fait défiler seulement si l'on était en bas (F35),
-//! un message affiché qui change (bascule de la mise en forme, message
-//! modifié, spoiler révélé) ou une page plus ancienne ou plus récente
-//! (F32) ne déplace pas ce que l'on lit. GPUI ramène le haut de lecture au
-//! début d'une plage remplacée : il est relu avant et reposé après
+//! Virtualized list of the message thread (approach chosen by T56): GPUI
+//! only draws the visible messages and keeps the height of the others. This
+//! module keeps the number of list items up to date with the messages
+//! published by the model, has the changed ones remeasured, and keeps the
+//! V1.4 thread behaviour: another channel opens at the bottom, an
+//! arriving message scrolls only if we were at the bottom (F35),
+//! a displayed message that changes (formatting toggle, edited
+//! message, spoiler revealed) or an older or newer page
+//! (F32) does not move what is being read. GPUI brings the reading top back to the
+//! start of a replaced range: it is read before and set again after
 //! ([`place::top_after`]).
 //!
-//! Le défilement décidé par le modèle (saut à un message, retour en bas,
-//! début d'une page plus récente, F214) est appliqué une fois par numéro.
-//! La liste ne décide pas où est le fil : elle rapporte au modèle ce
-//! qu'elle mesure, rattaché au dernier défilement appliqué, après chaque
-//! défilement posé et quand l'utilisateur arrive en bas ou le quitte.
+//! The scroll decided by the model (jump to a message, back to the bottom,
+//! start of a newer page, F214) is applied once per number.
+//! The list does not decide where the thread is: it reports to the model what
+//! it measures, tied to the last applied scroll, after every
+//! set scroll and when the user reaches the bottom or leaves it.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -33,15 +33,15 @@ use place::{Changed, Top, changed, next_top};
 
 mod place;
 
-/// Distance au bas du fil, en points, sous laquelle un nouveau message le
-/// fait défiler et le fil compte comme en bas (F35).
+/// Distance to the bottom of the thread, in points, under which a new message
+/// scrolls it and the thread counts as at the bottom (F35).
 const FOLLOW_MARGIN: f32 = 48.;
 
-/// Hauteur dessinée au-delà de la partie visible, en points : les messages
-/// voisins sont prêts avant d'apparaître.
+/// Height drawn beyond the visible part, in points: the neighbouring
+/// messages are ready before they appear.
 const OVERDRAW: f32 = 600.;
 
-/// Fil affiché : serveur, canal, lignes du haut et du bas, messages.
+/// Displayed thread: server, channel, top and bottom rows, messages.
 struct Shown {
     server: ServerId,
     channel: ChannelId,
@@ -51,52 +51,52 @@ struct Shown {
     scroll: Option<ScrollOrder>,
 }
 
-/// Ce que la liste a dit au modèle : le dernier défilement demandé
-/// qu'elle a appliqué, la dernière place rapportée, et de quoi savoir si
-/// la place mesurée correspond à la liste dessinée.
+/// What the list told the model: the last requested scroll
+/// it applied, the last reported place, and what is needed to know whether
+/// the measured place matches the drawn list.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct Reported {
     applied: Option<u64>,
     sent: Option<Reading>,
-    /// Numéro de la liste, changé à chaque remise à zéro, remplacement
-    /// d'éléments ou défilement posé : ses éléments ne sont mesurés qu'au
-    /// dessin suivant.
+    /// Number of the list, changed on every reset, replacement
+    /// of items or set scroll: its items are only measured at the
+    /// next draw.
     generation: u64,
-    /// Numéro de la liste au dernier dessin.
+    /// Number of the list at the last draw.
     drawn: u64,
 }
 
-/// Ce qui déclenche un rapport.
+/// What triggers a report.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Trigger {
-    /// Défilement de l'utilisateur.
+    /// Scroll by the user.
     User,
-    /// Image suivant le dessin de la liste de ce numéro, après une remise
-    /// à zéro ou un défilement posé.
+    /// Frame following the draw of the list with this number, after a reset
+    /// or a set scroll.
     Frame(u64),
 }
 
-/// Ce que `follow` a fait à la liste.
+/// What `follow` did to the list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Change {
     Nothing,
-    /// Éléments remplacés, haut de lecture inchangé.
+    /// Items replaced, reading top unchanged.
     Replaced,
-    /// Éléments remplacés et haut de lecture reposé.
+    /// Items replaced and reading top set again.
     Moved,
 }
 
-/// Liste du fil et ce qu'elle montre. Élément 0 : la ligne de
-/// l'historique ; élément `i + 1` : le message `i` ; dernier élément : la
-/// ligne des messages suivants (vide aux derniers messages).
+/// List of the thread and what it shows. Item 0: the
+/// history row; item `i + 1`: message `i`; last item: the
+/// next-messages row (empty at the latest messages).
 pub(crate) struct ChatList {
     state: ListState,
     shown: Option<Shown>,
     reported: Rc<Cell<Reported>>,
     intents: Intents,
-    /// La liste vient d'être remise à zéro ou défilée sans l'utilisateur :
-    /// sa place réelle se rapporte après le prochain dessin (un message
-    /// proche du bas ne peut pas monter tout en haut).
+    /// The list was just reset or scrolled without the user:
+    /// its real place is reported after the next draw (a message
+    /// near the bottom cannot go all the way up).
     recheck: bool,
     /// Point where the open menu of a message is drawn (F226).
     menu: MenuAnchor,
@@ -107,15 +107,15 @@ pub(crate) struct ChatList {
 }
 
 impl ChatList {
-    /// Liste qui rapporte au modèle, par `intents`, la place du fil.
+    /// List that reports the place of the thread to the model, through `intents`.
     pub(crate) fn new(intents: Intents) -> Self {
         let state = ListState::new(0, ListAlignment::Bottom, px(OVERDRAW));
         let reported = Rc::new(Cell::new(Reported::default()));
         let menu_at = Rc::new(Cell::new(None));
         let (list, known, sender) = (state.clone(), Rc::clone(&reported), intents.clone());
         let at = Rc::clone(&menu_at);
-        // Appelé pendant le défilement, liste empruntée : la place est lue
-        // juste après.
+        // Called during scrolling, list borrowed: the place is read
+        // right after.
         state.set_scroll_handler(move |_, _, cx| {
             let (list, known, sender) = (list.clone(), Rc::clone(&known), sender.clone());
             let at = Rc::clone(&at);
@@ -135,11 +135,11 @@ impl ChatList {
         }
     }
 
-    /// Appelé à chaque dessin : la liste de ce numéro est mise en page dans
-    /// cette image. Après une remise à zéro ou un défilement posé, rapporte
-    /// la place du fil à l'image suivante, sans en demander une ; rien si
-    /// la liste a changé entre-temps (elle sera rapportée après son propre
-    /// dessin).
+    /// Called on every draw: the list with this number is laid out in
+    /// this frame. After a reset or a set scroll, reports
+    /// the place of the thread on the next frame, without requesting one; nothing if
+    /// the list changed in the meantime (it will be reported after its own
+    /// draw).
     pub(crate) fn recheck_after_frame(&mut self, window: &gpui::Window) {
         let mut reported = self.reported.get();
         reported.drawn = reported.generation;
@@ -156,15 +156,15 @@ impl ChatList {
         window.on_next_frame(move |_, _| report(&list, &known, &sender, Trigger::Frame(drawn)));
     }
 
-    /// Les éléments ou le haut de lecture viennent de changer : la place
-    /// mesurée ne vaut plus avant le prochain dessin.
+    /// The items or the reading top just changed: the measured
+    /// place is no longer valid before the next draw.
     fn touch(&self) {
         let mut reported = self.reported.get();
         reported.generation += 1;
         self.reported.set(reported);
     }
 
-    /// État de la liste, donné à l'élément `list` du chat.
+    /// State of the list, given to the `list` element of the chat.
     pub(crate) fn state(&self) -> &ListState {
         &self.state
     }
@@ -174,7 +174,7 @@ impl ChatList {
         &self.menu
     }
 
-    /// Suit l'écran publié par le modèle.
+    /// Follows the screen published by the model.
     pub(crate) fn follow(&mut self, view: &AppView) {
         let next = shown(view);
         match (&self.shown, &next) {
@@ -185,7 +185,7 @@ impl ChatList {
                 }
                 self.recheck |= change == Change::Moved;
             }
-            // Autre canal (ou retour au chat) : la liste repart du bas.
+            // Another channel (or back to the chat): the list restarts from the bottom.
             (_, Some(new)) => {
                 self.state.reset(2 + new.messages.len());
                 self.touch();
@@ -204,7 +204,7 @@ impl ChatList {
         self.shown = next;
     }
 
-    /// Défilement demandé par le modèle, s'il est nouveau.
+    /// Scroll requested by the model, if it is new.
     fn apply_order(&mut self, new: &Shown) {
         let Some(order) = new.scroll else {
             return;
@@ -229,8 +229,8 @@ impl ChatList {
         });
     }
 
-    /// Même canal : seuls les éléments changés sont remplacés, et la liste
-    /// suit un message arrivé si l'on était en bas.
+    /// Same channel: only the changed items are replaced, and the list
+    /// follows an arrived message if we were at the bottom.
     fn update(&self, old: &Shown, new: &Shown) -> Change {
         let changed = changed(&old.messages, &new.messages);
         let history = old.history != new.history;
@@ -241,7 +241,7 @@ impl ChatList {
         let near_bottom = near_bottom(&self.state);
         let old_count = self.state.item_count();
         let before = self.state.logical_scroll_top();
-        // Le bas d'abord : les indices des messages n'en dépendent pas.
+        // The bottom first: the message indices do not depend on it.
         if newer {
             let last = 1 + old.messages.len();
             self.state.splice(last..last + 1, 1);
@@ -258,8 +258,8 @@ impl ChatList {
             self.state.splice(1 + start..1 + old_end, new_end - start);
         }
         let last = |messages: &[MessageView]| messages.last().map(|message| message.id);
-        // Seul un message arrivé aux derniers messages fait suivre le bas ;
-        // une page plus récente (F214) est placée par le modèle.
+        // Only a message arrived at the latest messages makes the bottom followed;
+        // a newer page (F214) is placed by the model.
         let live = old.newer == HistoryView::Complete && !newer;
         let arrived = live && near_bottom && last(&new.messages) != last(&old.messages);
         let before = Top {
@@ -279,7 +279,7 @@ impl ChatList {
     }
 }
 
-/// Le fil est-il en bas, à la marge près ?
+/// Is the thread at the bottom, within the margin?
 fn near_bottom(state: &ListState) -> bool {
     let max = state.max_offset_for_scrollbar().height;
     let offset = state.scroll_px_offset_for_scrollbar().y;
@@ -298,7 +298,7 @@ fn close_menu_if_moved(list: &ListState, menu_at: &Cell<Option<Point<Pixels>>>, 
     }
 }
 
-/// Rapporte au modèle la place mesurée du fil (F35, F214).
+/// Reports to the model the measured place of the thread (F35, F214).
 fn report(list: &ListState, known: &Cell<Reported>, intents: &Intents, trigger: Trigger) {
     let now = if near_bottom(list) {
         Reading::Bottom
@@ -315,12 +315,12 @@ fn report(list: &ListState, known: &Cell<Reported>, intents: &Intents, trigger: 
     }
 }
 
-/// Rapport à envoyer pour la place `now` : toujours à l'image qui suit le
-/// dessin d'une remise à zéro ou d'un défilement posé, sinon seulement si
-/// elle change ; jamais avant le premier défilement demandé, auquel il se
-/// rattache. La place n'est lue que sur une liste dessinée telle qu'elle
-/// est : si elle a changé depuis (éléments pas encore mesurés), rien ne
-/// part, le dessin suivant la rapportera.
+/// Report to send for place `now`: always on the frame following the
+/// draw of a reset or a set scroll, otherwise only if
+/// it changes; never before the first requested scroll, to which it
+/// is tied. The place is only read on a list drawn as it
+/// is: if it changed since (items not yet measured), nothing
+/// goes out, the next draw will report it.
 fn decide(now: Reading, reported: Reported, trigger: Trigger) -> Option<ScrollReport> {
     let serial = reported.applied?;
     let send = match trigger {
@@ -333,7 +333,7 @@ fn decide(now: Reading, reported: Reported, trigger: Trigger) -> Option<ScrollRe
     })
 }
 
-/// Fil du chat affiché, s'il y en a un.
+/// Chat thread displayed, if there is one.
 fn shown(view: &AppView) -> Option<Shown> {
     let MainView::Server(server) = &view.main else {
         return None;
@@ -349,16 +349,16 @@ fn shown(view: &AppView) -> Option<Shown> {
     })
 }
 
-/// Où mène un défilement demandé.
+/// Where a requested scroll leads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Target {
     Bottom,
-    /// Élément de la liste : le message, en haut de la zone visible.
+    /// Item of the list: the message, at the top of the visible area.
     Item(usize),
 }
 
-/// Défilement à appliquer pour `order`, s'il n'a pas déjà été appliqué
-/// (`applied`) et si son message est affiché.
+/// Scroll to apply for `order`, if it has not already been applied
+/// (`applied`) and if its message is displayed.
 fn target(messages: &[MessageView], order: ScrollOrder, applied: Option<u64>) -> Option<Target> {
     if applied == Some(order.serial) {
         return None;

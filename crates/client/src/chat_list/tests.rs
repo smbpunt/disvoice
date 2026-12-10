@@ -30,8 +30,8 @@ fn top(item: usize, offset: f32) -> Top {
     }
 }
 
-/// Bascule de la mise en forme : tous les messages changent, à nombre
-/// égal ; la lecture ne bouge pas.
+/// Formatting toggle: all messages change, with an equal
+/// count; the reading does not move.
 #[test]
 fn a_formatting_switch_keeps_the_reading_place() {
     let all = range(0, 20, 20);
@@ -39,36 +39,36 @@ fn a_formatting_switch_keeps_the_reading_place() {
     assert_eq!(top_after(top(0, 12.), 22, &all), Some(top(0, 12.)));
 }
 
-/// Le message du haut, à moitié défilé, est modifié (ou un spoiler y
-/// est révélé) : il reste en haut, au même décalage.
+/// The top message, half scrolled, is edited (or a spoiler is
+/// revealed in it): it stays at the top, at the same offset.
 #[test]
 fn an_edited_top_message_keeps_the_reading_place() {
-    // Message 2 = élément 3.
+    // Message 2 = item 3.
     assert_eq!(
         top_after(top(3, 40.), 12, &range(2, 3, 3)),
         Some(top(3, 40.))
     );
-    // Un message plus haut supprimé : la lecture remonte d'un élément.
+    // A message higher up deleted: the reading moves up by one item.
     assert_eq!(
         top_after(top(5, 40.), 12, &range(1, 2, 1)),
         Some(top(4, 40.))
     );
-    // Le message du haut supprimé : le suivant prend sa place.
+    // The top message deleted: the next one takes its place.
     assert_eq!(
         top_after(top(3, 40.), 12, &range(2, 3, 2)),
         Some(top(3, 0.))
     );
 }
 
-/// En bas, la liste suit le bas : rien à reposer.
+/// At the bottom, the list follows the bottom: nothing to set again.
 #[test]
 fn at_the_bottom_the_list_stays_at_the_bottom() {
     assert_eq!(top_after(top(12, 0.), 12, &range(10, 10, 11)), None);
     assert_eq!(top_after(top(12, 0.), 12, &range(0, 10, 10)), None);
 }
 
-/// F32 : une page plus ancienne ne déplace pas ce qu'on lit, que le
-/// haut soit sur un message ou sur la ligne « Charger plus ancien ».
+/// F32: an older page does not move what is being read, whether the
+/// top is on a message or on the "Charger plus ancien" row.
 #[test]
 fn an_older_page_keeps_the_reading_place() {
     let older = range(0, 0, 50);
@@ -76,8 +76,8 @@ fn an_older_page_keeps_the_reading_place() {
     assert_eq!(top_after(top(0, 8.), 12, &older), Some(top(51, 0.)));
 }
 
-/// F32, F214 : une page plus récente, ajoutée sous ce qu'on lit, ne le
-/// déplace pas.
+/// F32, F214: a newer page, added below what is being read, does not
+/// move it.
 #[test]
 fn a_newer_page_keeps_the_reading_place() {
     assert_eq!(
@@ -86,12 +86,12 @@ fn a_newer_page_keeps_the_reading_place() {
     );
 }
 
-/// F35, F214 : en bas, un message arrivé fait suivre le bas ; une page
-/// plus récente ne déplace rien (le modèle place le fil sur son début) ;
-/// ailleurs, rien ne bouge.
+/// F35, F214: at the bottom, an arrived message makes the bottom followed; a
+/// newer page does not move anything (the model places the thread on its start);
+/// elsewhere, nothing moves.
 #[test]
 fn the_bottom_is_followed_only_for_arrived_messages() {
-    // 10 messages, lignes du haut et du bas : 12 éléments.
+    // 10 messages, top and bottom rows: 12 items.
     let bottom = top(12, 0.);
     assert_eq!(
         next_top(bottom, 12, 13, &range(10, 10, 11), true),
@@ -105,14 +105,14 @@ fn the_bottom_is_followed_only_for_arrived_messages() {
     );
 }
 
-/// F35, F214 : la place du fil est rapportée après chaque défilement posé
-/// ou remise à zéro, même inchangée, puis seulement quand elle change ;
-/// jamais avant un premier défilement demandé, auquel elle se rattache.
+/// F35, F214: the place of the thread is reported after each set scroll
+/// or reset, even unchanged, then only when it changes;
+/// never before a first requested scroll, to which it is tied.
 #[test]
 fn the_reading_is_reported_after_each_order_and_on_change() {
     let nothing = Reported::default();
     assert_eq!(decide(Reading::Bottom, nothing, Trigger::Frame(0)), None);
-    // Liste de numéro 7, dessinée telle quelle.
+    // List with number 7, drawn as is.
     let applied = Reported {
         applied: Some(4),
         sent: Some(Reading::Bottom),
@@ -139,13 +139,13 @@ fn the_reading_is_reported_after_each_order_and_on_change() {
     );
 }
 
-/// F35, F214 : la liste a changé après le dessin qui a demandé le rapport
-/// (page `around` arrivée, nouvel ordre appliqué, éléments pas encore
-/// mesurés) : ni ce rapport ni un défilement de l'utilisateur ne partent
-/// avec le nouveau numéro ; le dessin suivant rapportera la vraie place.
+/// F35, F214: the list changed after the draw that requested the report
+/// (`around` page arrived, new order applied, items not yet
+/// measured): neither this report nor a user scroll go out
+/// with the new number; the next draw will report the real place.
 #[test]
 fn nothing_is_reported_from_an_undrawn_list() {
-    // Dessin de la liste 7 ; puis remplacement et ordre 5 : liste 9.
+    // Draw of list 7; then replacement and order 5: list 9.
     let changed = Reported {
         applied: Some(5),
         sent: Some(Reading::Above),
@@ -154,7 +154,7 @@ fn nothing_is_reported_from_an_undrawn_list() {
     };
     assert_eq!(decide(Reading::Bottom, changed, Trigger::Frame(7)), None);
     assert_eq!(decide(Reading::Bottom, changed, Trigger::User), None);
-    // Dessinée à son tour : le rapport suivant part.
+    // Drawn in turn: the next report goes out.
     let drawn = Reported {
         drawn: 9,
         ..changed
@@ -176,8 +176,8 @@ fn range(start: usize, old_end: usize, new_end: usize) -> Changed {
     }
 }
 
-/// Message reçu, page plus ancienne, message modifié, message supprimé :
-/// seul ce qui change est remesuré.
+/// Received message, older page, edited message, deleted message:
+/// only what changes is remeasured.
 #[test]
 fn only_changed_messages_are_replaced() {
     let base = [message(1, "a"), message(2, "b"), message(3, "c")];
@@ -195,7 +195,7 @@ fn only_changed_messages_are_replaced() {
     assert!(changed(&[], &[]).is_empty());
 }
 
-/// F214 : un défilement demandé est appliqué une fois, à son message.
+/// F214: a requested scroll is applied once, to its message.
 #[test]
 fn a_scroll_order_points_at_its_message_once() {
     let shown = [message(4, "a"), message(7, "b"), message(9, "c")];

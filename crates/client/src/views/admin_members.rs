@@ -1,5 +1,5 @@
-//! Onglet « Membres » (F41) du menu d'administration : membres en ligne,
-//! rôle, expulsion, bannissement.
+//! "Membres" tab (F41) of the administration menu: online members,
+//! role, kick, ban.
 
 use disvoice_client_core::app::{AdminIntent, AdminMemberView, AdminView, BanView, Field, Intent};
 use disvoice_client_core::i18n::{AdminLabel, AdminText, CommonLabel};
@@ -10,7 +10,7 @@ use super::admin_lists::{admin, row};
 use super::controls::{chip, danger_chip};
 use super::widgets::{caption, error_text};
 
-/// Membres en ligne : rôle, expulsion, bannissement (F41).
+/// Online members: role, kick, ban (F41).
 pub(crate) fn members_tab(view: &AdminView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     div()
@@ -102,7 +102,7 @@ fn ban_box(ban: &BanView, ctx: &Ctx, cx: &App) -> Div {
         .child(ban_buttons(ctx))
 }
 
-/// « Annuler » et « Bannir », à droite.
+/// "Annuler" and "Bannir", on the right.
 fn ban_buttons(ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()

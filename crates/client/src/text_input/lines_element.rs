@@ -1,6 +1,6 @@
-//! Élément de dessin de la zone d'écriture à plusieurs lignes (F197) :
-//! hauteur mesurée sur le texte replié, puis texte, sélection, curseur et
-//! défilement. L'état gardé entre deux dessins est dans [`Lines`].
+//! Drawing element of the multi-line composer (F197):
+//! height measured on the wrapped text, then text, selection, caret and
+//! scroll. The state kept between two draws is in [`Lines`].
 //!
 //! [`Lines`]: super::multiline::Lines
 
@@ -18,7 +18,7 @@ use super::multiline::{
 use super::rows::Rows;
 use crate::theme::{self, Theme};
 
-/// Élément de dessin de la variante à plusieurs lignes.
+/// Drawing element of the multi-line variant.
 pub(super) struct LinesElement {
     input: Entity<TextInput>,
 }
@@ -37,13 +37,13 @@ impl IntoElement for LinesElement {
     }
 }
 
-/// Ce que la mise en place prépare pour le dessin.
+/// What layout prepares for drawing.
 pub(super) struct Prepared {
     origin: Point<Pixels>,
     scroll_y: Pixels,
     caret: Point<Pixels>,
     shaping: Shaping,
-    /// Lignes dessinées : le texte, ou l'invite.
+    /// Lines drawn: the text, or the placeholder.
     shown: Vec<WrappedLine>,
     laid: Laid,
 }
@@ -97,7 +97,7 @@ impl Element for LinesElement {
         let input = self.input.read(cx);
         let text = input.state.text().to_owned();
         let shown = shown_lines(input, &shaping, &t, window);
-        // Les lignes de l'invite ne sont pas celles du texte vide.
+        // The placeholder lines are not those of the empty text.
         let rows = if text.is_empty() {
             plain_rows(&text, &shaping, window)
         } else {
@@ -155,7 +155,7 @@ impl Element for LinesElement {
 }
 
 impl LinesElement {
-    /// Sélection, texte, puis curseur s'il n'y a pas de sélection.
+    /// Selection, text, then caret if there is no selection.
     fn paint_content(&self, prepared: &Prepared, focused: bool, window: &mut Window, cx: &mut App) {
         let t = theme::current(cx);
         let selection = self.input.read(cx).state.selection();
@@ -168,7 +168,7 @@ impl LinesElement {
         for line in &prepared.shown {
             let at = point(origin.x, y);
             if let Err(error) = line.paint(at, line_height, TextAlign::Left, None, window, cx) {
-                tracing::warn!("dessin de la zone d'écriture : {error}");
+                tracing::warn!("composer drawing: {error}");
             }
             y += line.size(line_height).height;
         }
@@ -179,8 +179,8 @@ impl LinesElement {
     }
 }
 
-/// Lignes à dessiner : le texte, composition en cours soulignée, ou
-/// l'invite quand il est vide.
+/// Lines to draw: the text, current composition underlined, or
+/// the placeholder when it is empty.
 fn shown_lines(
     input: &TextInput,
     shaping: &Shaping,
@@ -206,8 +206,8 @@ fn shown_lines(
     shape(text, &runs, shaping, window)
 }
 
-/// Un rectangle par ligne visuelle touchée par la sélection ; une ligne
-/// entièrement prise déborde de `newline` pour montrer son saut de ligne.
+/// One rectangle per visual line touched by the selection; a line
+/// entirely selected overflows by `newline` to show its line break.
 fn selection_quads(
     rows: &Rows,
     selection: std::ops::Range<usize>,

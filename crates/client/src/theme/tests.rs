@@ -1,5 +1,5 @@
-//! Contraste des couples texte/fond de chaque thème (WCAG 2) : au moins
-//! 4,5 pour le texte courant, 3 pour le texte atténué, large ou décoratif.
+//! Contrast of the text/background pairs of each theme (WCAG 2): at least
+//! 4.5 for regular text, 3 for muted, large or decorative text.
 
 use gpui::{Hsla, Rgba};
 
@@ -9,7 +9,7 @@ use super::{ActiveTheme, Colors, Theme};
 use crate::views::composer::suggestion_colors;
 use crate::views::widgets::{LinkGround, link_colors};
 
-/// Couleur opaque d'une couleur translucide posée sur `below`.
+/// Opaque color of a translucent color laid on `below`.
 fn over(color: Hsla, below: Rgba) -> Rgba {
     let top = Rgba::from(color);
     let mix = |a: f32, b: f32| a * top.a + b * (1.0 - top.a);
@@ -32,29 +32,29 @@ fn luminance(color: Rgba) -> f32 {
     0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b)
 }
 
-/// Rapport de contraste WCAG entre deux couleurs opaques.
+/// WCAG contrast ratio between two opaque colors.
 fn contrast(a: Rgba, b: Rgba) -> f32 {
     let (la, lb) = (luminance(a), luminance(b));
     (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
 }
 
-/// Couple vérifié : nom, texte, fond (déjà opaque), seuil.
+/// Verified pair: name, text, background (already opaque), threshold.
 struct Pair {
     name: String,
     ratio: f32,
     minimum: f32,
 }
 
-/// Seuils.
+/// Thresholds.
 const BODY: f32 = 4.5;
 const SOFT: f32 = 3.0;
 
-/// Couples de la maquette gardés tels quels sous leur seuil (listés dans le
-/// rapport de T47) : texte blanc sur l'accent corail `#E2552F` (3,77),
-/// celui des boutons et du pseudo choisi après `@` de la maquette.
+/// Mockup pairs kept as they are under their threshold (listed in the
+/// T47 report): white text on the coral accent `#E2552F` (3.77),
+/// that of the buttons and of the chosen nickname after `@` of the mockup.
 const KEPT_FROM_MOCKUP: [&str; 1] = ["on_accent / accent"];
 
-/// Couple à vérifier : nom, texte, fond opaque, seuil.
+/// Pair to verify: name, text, opaque background, threshold.
 type Check = (String, Hsla, Rgba, f32);
 
 fn pairs(theme: &Theme) -> Vec<Pair> {
@@ -79,7 +79,7 @@ fn pairs(theme: &Theme) -> Vec<Pair> {
     out
 }
 
-/// Textes posés sur le fond, les panneaux, les cartes et les champs.
+/// Texts laid on the background, panels, cards and fields.
 fn surface_checks(c: &Colors, background: Rgba, panel: Rgba) -> Vec<Check> {
     let card = over(c.card, background);
     let raised = over(c.raised, background);
@@ -131,7 +131,7 @@ fn surface_checks(c: &Colors, background: Rgba, panel: Rgba) -> Vec<Check> {
     checks
 }
 
-/// Textes sur un fond de couleur : boutons, pastilles, mentions, bandeaux.
+/// Texts on a colored background: buttons, badges, mentions, banners.
 fn colored_checks(c: &Colors, background: Rgba, panel: Rgba) -> Vec<Check> {
     let opaque = |color: Hsla| over(color, background);
     [
@@ -174,17 +174,17 @@ fn every_text_pair_is_readable() {
             if !kept {
                 failures.push(line);
             } else {
-                // Même gardé, un couple de la maquette reste lisible en
-                // texte large ou atténué ; sa valeur est affichée
-                // (`--nocapture`) pour le rapport.
-                println!("gardé de la maquette : {line}");
+                // Even when kept, a mockup pair stays readable as
+                // large or muted text; its value is printed
+                // (`--nocapture`) for the report.
+                println!("kept from the mockup: {line}");
                 assert!(pair.ratio >= 2.0, "{line}");
             }
         }
     }
     assert!(
         failures.is_empty(),
-        "contraste insuffisant :\n{}",
+        "insufficient contrast:\n{}",
         failures.join("\n")
     );
 }
@@ -217,8 +217,8 @@ fn light_and_dark_differ_but_share_their_metrics() {
     assert_eq!(light.color.accent, dark.color.accent);
 }
 
-/// États de survol réellement dessinés : lien sur un panneau et sur le
-/// bandeau d'erreur, pseudo proposé (choisi ou non) dans sa liste.
+/// Hover states actually drawn: link on a panel and on the
+/// error banner, proposed nickname (selected or not) in its list.
 fn hover_pairs(theme: &Theme) -> Vec<Pair> {
     let c = &theme.color;
     let background = Rgba::from(c.background);
@@ -227,11 +227,11 @@ fn hover_pairs(theme: &Theme) -> Vec<Pair> {
     let danger = over(c.danger, background);
     let mut out = Vec::new();
     for (name, ground, below, minimum) in [
-        ("lien / panneau", LinkGround::Panel, panel, SOFT),
-        ("lien / bandeau d'erreur", LinkGround::Danger, danger, BODY),
+        ("link / panel", LinkGround::Panel, panel, SOFT),
+        ("link / error banner", LinkGround::Danger, danger, BODY),
     ] {
         let (rest, hover) = link_colors(ground, theme);
-        for (state, ink) in [("repos", rest), ("survol", hover)] {
+        for (state, ink) in [("rest", rest), ("hover", hover)] {
             out.push(Pair {
                 name: format!("{name} ({state})"),
                 ratio: contrast(over(ink, below), below),
@@ -243,9 +243,9 @@ fn hover_pairs(theme: &Theme) -> Vec<Pair> {
         let (rest, text, hover) = suggestion_colors(selected, theme);
         let below = over(hover.unwrap_or(rest), raised);
         out.push(Pair {
-            name: format!("pseudo proposé survolé (choisi : {selected})"),
+            name: format!("hovered proposed nickname (selected: {selected})"),
             ratio: contrast(over(text, below), below),
-            // Le pseudo choisi est l'accent de la maquette, gardé à 3,77.
+            // The chosen nickname is the mockup accent, kept at 3.77.
             minimum: SOFT,
         });
     }
@@ -266,12 +266,12 @@ fn hovered_states_stay_readable() {
         .collect();
     assert!(
         failures.is_empty(),
-        "survol illisible :\n{}",
+        "unreadable hover:\n{}",
         failures.join("\n")
     );
 }
 
-/// Couleur `0xRRGGBB` opaque.
+/// Opaque color `0xRRGGBB`.
 fn hex(color: u32) -> Rgba {
     let [_, r, g, b] = color.to_be_bytes().map(|byte| f32::from(byte) / 255.0);
     Rgba { r, g, b, a: 1.0 }
@@ -284,7 +284,7 @@ fn same(a: Hsla, b: Rgba) -> bool {
         .all(|(x, y)| (x - y).abs() < 0.002)
 }
 
-/// F160 : l'accent corail est le même dans les deux thèmes.
+/// F160: the coral accent is the same in both themes.
 #[test]
 fn the_accent_is_coral_in_both_themes() {
     for theme in [Theme::light(), Theme::dark()] {
@@ -296,14 +296,14 @@ fn the_accent_is_coral_in_both_themes() {
     }
 }
 
-/// F157, F161 : fond uni de chaque thème.
+/// F157, F161: plain background of each theme.
 #[test]
 fn each_theme_has_its_background() {
     assert!(same(Theme::light().color.background, hex(0xF6F5F2)));
     assert!(same(Theme::dark().color.background, hex(0x101115)));
 }
 
-/// F158 : les panneaux laissent voir le fond.
+/// F158: the panels let the background show through.
 #[test]
 fn panels_are_translucent_in_both_themes() {
     for theme in [Theme::light(), Theme::dark()] {
@@ -312,7 +312,7 @@ fn panels_are_translucent_in_both_themes() {
     }
 }
 
-/// F161, F162 : l'apparence donnée par le modèle choisit le thème.
+/// F161, F162: the appearance given by the model chooses the theme.
 #[test]
 fn the_appearance_picks_the_theme() {
     let active = ActiveTheme::new(Appearance::Dark);

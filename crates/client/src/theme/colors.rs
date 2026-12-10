@@ -1,129 +1,129 @@
-//! Couleurs du thème, relevées sur la maquette (`docs/design/v1.4/`) : chaque
-//! écran clair et son `*Sombre` donnent les couples. Les couleurs que la
-//! maquette ne montre pas (danger, attente, voile, survol, sélection) sont
-//! choisies dans le même esprit et notées « à valider par Bastien ».
+//! Theme colors, taken from the mockup (`docs/design/v1.4/`): each
+//! light screen and its `*Sombre` counterpart give the pairs. The colors the
+//! mockup does not show (danger, pending, scrim, hover, selection) are
+//! chosen in the same spirit and marked "à valider par Bastien".
 
 use disvoice_client_core::app::Appearance;
 use disvoice_client_core::app::{Tint, base_color};
 use gpui::{Hsla, Rgba};
 
-/// Fond et encre d'une teinte (F160).
+/// Background and ink of a tint (F160).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct TintColors {
-    /// Fond de la tuile ou de l'avatar.
+    /// Background of the tile or avatar.
     pub(crate) fill: Hsla,
-    /// Initiales.
+    /// Initials.
     pub(crate) ink: Hsla,
 }
 
-/// Toutes les couleurs d'un thème.
+/// All the colors of a theme.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Colors {
-    /// Fond uni de la fenêtre, sous les taches (`#F6F5F2` / `#101115`).
+    /// Solid window background, under the blobs (`#F6F5F2` / `#101115`).
     pub(crate) background: Hsla,
-    /// Panneau translucide posé sur le fond (colonnes, cartes larges).
+    /// Translucent panel laid on the background (columns, wide cards).
     pub(crate) panel: Hsla,
-    /// Carte dans un panneau ou sur le fond.
+    /// Card in a panel or on the background.
     pub(crate) card: Hsla,
-    /// Élément qui flotte : menu, fenêtre bloquante, infobulle, barre.
+    /// Floating element: menu, modal window, tooltip, bar.
     pub(crate) raised: Hsla,
-    /// Champ de saisie, bouton discret, puce.
+    /// Input field, discreet button, chip.
     pub(crate) field: Hsla,
-    /// Survol d'une ligne.
+    /// Row hover.
     pub(crate) hover: Hsla,
-    /// Ligne choisie (canal affiché, onglet).
+    /// Selected row (displayed channel, tab).
     pub(crate) selected: Hsla,
-    /// Voile sous une fenêtre bloquante.
+    /// Scrim under a modal window.
     pub(crate) overlay: Hsla,
-    /// Trait fin des panneaux et des cartes.
+    /// Thin stroke of panels and cards.
     pub(crate) border: Hsla,
-    /// Trait d'un bouton discret ou d'un champ.
+    /// Stroke of a discreet button or a field.
     pub(crate) border_strong: Hsla,
-    /// Filet entre deux lignes d'une liste.
+    /// Rule between two rows of a list.
     pub(crate) divider: Hsla,
-    /// Texte principal, titres.
+    /// Main text, titles.
     pub(crate) text: Hsla,
-    /// Texte courant d'un message ou d'une ligne.
+    /// Regular text of a message or a row.
     pub(crate) body: Hsla,
-    /// Texte secondaire (paragraphe sous un titre, onglet inactif).
+    /// Secondary text (paragraph under a title, inactive tab).
     pub(crate) secondary: Hsla,
-    /// Texte atténué : légendes, dates, seconde phrase d'un titre.
+    /// Muted text: captions, dates, second sentence of a title.
     pub(crate) muted: Hsla,
-    /// Signe discret (« # » d'un canal).
+    /// Discreet sign ("#" of a channel).
     pub(crate) faint: Hsla,
-    /// Invite d'un champ vide.
+    /// Placeholder of an empty field.
     pub(crate) placeholder: Hsla,
-    /// Fond du bouton plein (presque noir en clair, presque blanc en
-    /// sombre) et des pastilles de non-lus.
+    /// Background of the solid button (almost black in light, almost white in
+    /// dark) and of the unread badges.
     pub(crate) solid: Hsla,
-    /// Texte sur `solid`.
+    /// Text on `solid`.
     pub(crate) on_solid: Hsla,
-    /// Accent corail `#E2552F`, fixe (F160).
+    /// Coral accent `#E2552F`, fixed (F160).
     pub(crate) accent: Hsla,
-    /// Texte sur l'accent.
+    /// Text on the accent.
     pub(crate) on_accent: Hsla,
-    /// Fond doux de l'accent (salon vocal où l'on est).
+    /// Soft accent background (voice channel one is in).
     pub(crate) accent_soft: Hsla,
-    /// Texte sur `accent_soft`.
+    /// Text on `accent_soft`.
     pub(crate) accent_ink: Hsla,
-    /// Texte d'accent sur le fond (lien survolé, celui qui parle, auteur).
+    /// Accent text on the background (hovered link, the one speaking, author).
     pub(crate) accent_text: Hsla,
-    /// Fond de la pastille des mentions.
+    /// Background of the mentions badge.
     pub(crate) mention: Hsla,
-    /// Texte sur `mention`.
+    /// Text on `mention`.
     pub(crate) on_mention: Hsla,
-    /// Fond d'une mention dans un message (F112).
+    /// Background of a mention in a message (F112).
     pub(crate) mention_chip: Hsla,
-    /// Texte d'une mention dans un message.
+    /// Text of a mention in a message.
     pub(crate) mention_ink: Hsla,
-    /// Fond d'un message qui me mentionne (F115).
+    /// Background of a message that mentions me (F115).
     pub(crate) mentioned: Hsla,
-    /// Fond du message visé par un saut (F214), jusqu'au saut suivant ou
-    /// au retour aux derniers messages.
+    /// Background of the message targeted by a jump (F214), until the next jump or
+    /// the return to the latest messages.
     pub(crate) target: Hsla,
-    /// Fond du code d'un message, en ligne ou en bloc (F192).
+    /// Background of the code of a message, inline or block (F192).
     pub(crate) code: Hsla,
-    /// Lien d'un message (F201), souligné.
+    /// Link of a message (F201), underlined.
     pub(crate) link: Hsla,
-    /// Spoiler masqué (F193) : fond et cache, de la même couleur.
+    /// Hidden spoiler (F193): background and cover, of the same color.
     pub(crate) spoiler: Hsla,
-    /// Fond d'un spoiler révélé.
+    /// Background of a revealed spoiler.
     pub(crate) spoiler_open: Hsla,
-    /// En ligne, connecté (pastille).
+    /// Online, connected (badge).
     pub(crate) online: Hsla,
-    /// Texte « en vocal », « connecté ».
+    /// Text "en vocal", "connecté".
     pub(crate) online_text: Hsla,
-    /// Connexion en cours (pastille).
+    /// Connection in progress (badge).
     pub(crate) pending: Hsla,
-    /// Fond d'un bandeau d'attente (reconnexion).
+    /// Background of a pending banner (reconnection).
     pub(crate) pending_soft: Hsla,
-    /// Texte d'attente ou d'avertissement.
+    /// Pending or warning text.
     pub(crate) pending_ink: Hsla,
-    /// Action risquée, erreur (fond).
+    /// Risky action, error (background).
     pub(crate) danger: Hsla,
-    /// Texte sur `danger`.
+    /// Text on `danger`.
     pub(crate) on_danger: Hsla,
-    /// Texte d'erreur sur le fond.
+    /// Error text on the background.
     pub(crate) danger_text: Hsla,
-    /// Micro ou casque coupé par l'utilisateur lui-même : corail de la
-    /// maquette `Appel` (`#B23A17` / `#F08A68`, R5).
+    /// Microphone or headset muted by the user themselves: coral of the
+    /// `Appel` mockup (`#B23A17` / `#F08A68`, R5).
     pub(crate) self_muted: Hsla,
-    /// Sélection de texte.
+    /// Text selection.
     pub(crate) selection: Hsla,
-    /// Fond d'une image de partage (bandes autour de la vidéo).
+    /// Background of a share image (bands around the video).
     pub(crate) video: Hsla,
-    /// Texte sur `video` (attente de la première image).
+    /// Text on `video` (waiting for the first frame).
     pub(crate) on_video: Hsla,
-    /// Transparent : bord ou fond absent.
+    /// Transparent: absent edge or background.
     pub(crate) transparent: Hsla,
-    /// Couleur des ombres, sans son opacité.
+    /// Color of the shadows, without its opacity.
     pub(crate) shadow: Rgba,
-    /// Les cinq teintes, dans l'ordre de [`Tint::ALL`].
+    /// The five tints, in the order of [`Tint::ALL`].
     pub(crate) tints: [TintColors; 5],
 }
 
-/// Teintes claires (fond, encre), dans l'ordre de [`Tint::ALL`] : corail,
-/// pervenche, vert, sable, violet.
+/// Light tints (background, ink), in the order of [`Tint::ALL`]: coral,
+/// periwinkle, green, sand, purple.
 const LIGHT_TINTS: [(u32, u32); 5] = [
     (0xFBE0D6, 0x8E2F13),
     (0xDDE3F8, 0x2E3C82),
@@ -132,7 +132,7 @@ const LIGHT_TINTS: [(u32, u32); 5] = [
     (0xE9DCF5, 0x4B2D73),
 ];
 
-/// Teintes sombres, même ordre.
+/// Dark tints, same order.
 const DARK_TINTS: [(u32, u32); 5] = [
     (0x3D231B, 0xF4A88E),
     (0x232C52, 0xB7C3F5),
@@ -142,7 +142,7 @@ const DARK_TINTS: [(u32, u32); 5] = [
 ];
 
 impl Colors {
-    /// Fond et encre d'une teinte.
+    /// Background and ink of a tint.
     pub(crate) fn tint(&self, tint: Tint) -> TintColors {
         let index = match tint {
             Tint::Coral => 0,
@@ -154,9 +154,9 @@ impl Colors {
         self.tints[index]
     }
 
-    /// Thème clair (écrans `Main`, `Calme`, `Serveurs`, `Appel`).
+    /// Light theme (screens `Main`, `Calme`, `Serveurs`, `Appel`).
     pub(crate) fn light() -> Self {
-        // Encre de la maquette, `rgba(21,22,26,a)`, et blanc translucide.
+        // Ink of the mockup, `rgba(21,22,26,a)`, and translucent white.
         let ink = |a| alpha(0x15161A, a);
         let white = |a| alpha(0xFFFFFF, a);
         Self {
@@ -212,9 +212,9 @@ impl Colors {
         }
     }
 
-    /// Thème sombre (écrans `*Sombre`).
+    /// Dark theme (`*Sombre` screens).
     pub(crate) fn dark() -> Self {
-        // Blanc translucide pour les traits, panneau `rgba(32,33,42,a)`.
+        // Translucent white for the strokes, panel `rgba(32,33,42,a)`.
         let light = |a| alpha(0xFFFFFF, a);
         let panel = |a| alpha(0x20212A, a);
         Self {
@@ -271,12 +271,12 @@ impl Colors {
     }
 }
 
-/// Couleur opaque `0xRRGGBB`.
+/// Opaque color `0xRRGGBB`.
 fn hex(color: u32) -> Hsla {
     rgba_of(color).into()
 }
 
-/// Couleur `0xRRGGBB` d'opacité `a`.
+/// Color `0xRRGGBB` with opacity `a`.
 fn alpha(color: u32, a: f32) -> Hsla {
     Rgba {
         a,

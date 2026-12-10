@@ -1,8 +1,8 @@
-//! Page de réglages en plein écran, onglets à gauche (F61) : audio et micro
-//! ([`super::audio_settings`]), raccourcis ([`super::shortcuts`]),
-//! apparence ([`super::appearance`]), identité (F63), à propos
-//! ([`super::about`]) ; saisie d'une touche (F100, F143) ; et fiche d'un
-//! utilisateur (F24).
+//! Full-screen settings page, tabs on the left (F61): audio and microphone
+//! ([`super::audio_settings`]), shortcuts ([`super::shortcuts`]),
+//! appearance ([`super::appearance`]), identity (F63), about
+//! ([`super::about`]); key capture (F100, F143); and a user's
+//! profile (F24).
 
 use disvoice_client_core::MouseButton;
 use disvoice_client_core::app::{
@@ -23,8 +23,8 @@ use super::{
     Ctx, about, appearance, audio_settings, identity, shortcuts, top_bar, window_controls,
 };
 
-/// Page complète, par-dessus toute la fenêtre : fond uni du thème, onglets
-/// et contenu sur deux panneaux.
+/// Full page, over the whole window: plain theme background, tabs
+/// and content on two panels.
 pub(crate) fn page(settings: &SettingsView, ctx: &Ctx, cx: &App) -> AnyElement {
     let t = ctx.theme;
     let content = match settings {
@@ -58,10 +58,10 @@ pub(crate) fn page(settings: &SettingsView, ctx: &Ctx, cx: &App) -> AnyElement {
     page.when(capturing, |page| capture_mouse(page, ctx))
         .child(tabs(settings.tab(), ctx))
         .child(
-            // Colonne flex, et non bloc : un conteneur bloc mesure ses enfants
-            // sous une hauteur « min-content », où le texte n'est pas replié et
-            // la rangée de boutons l'est entièrement. `flex_none` empêche le
-            // contenu de rétrécir quand il dépasse : on fait défiler.
+            // Flex column, not block: a block container measures its children
+            // under a "min-content" height, where the text is not wrapped and
+            // the button row is entirely. `flex_none` stops the
+            // content from shrinking when it overflows: it scrolls.
             panel(t).flex().flex_1().min_w_0().h_full().child(
                 div()
                     .id("settings-content")
@@ -79,7 +79,7 @@ pub(crate) fn page(settings: &SettingsView, ctx: &Ctx, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-/// Colonne des onglets, et le bouton de fermeture.
+/// Tabs column, and the close button.
 fn tabs(current: SettingsTab, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let hover = t.color.hover;
@@ -131,7 +131,7 @@ fn tabs(current: SettingsTab, ctx: &Ctx) -> Div {
         ))
 }
 
-/// Titre d'un onglet et son contenu, en colonne.
+/// Title of a tab and its content, in a column.
 pub(crate) fn section(title: &str, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
@@ -141,10 +141,10 @@ pub(crate) fn section(title: &str, ctx: &Ctx) -> Div {
         .child(heading(title.to_owned(), t))
 }
 
-/// Saisie de la touche de push-to-talk (F100) ou d'un raccourci (F143) :
-/// les boutons de souris autres que le clic gauche, n'importe où sur la
-/// page. Le clavier passe par
-/// la racine, qui a le focus.
+/// Capture of the push-to-talk key (F100) or of a shortcut (F143):
+/// the mouse buttons other than the left click, anywhere on the
+/// page. The keyboard goes through
+/// the root, which has the focus.
 fn capture_mouse(page: Stateful<Div>, ctx: &Ctx) -> Stateful<Div> {
     let buttons = [
         (GpuiButton::Right, MouseButton::Right),
@@ -170,9 +170,9 @@ fn capture_mouse(page: Stateful<Div>, ctx: &Ctx) -> Stateful<Div> {
         })
 }
 
-/// Touche appuyée pendant la saisie, telle que GPUI la donne. La touche
-/// « fn » n'est pas un modificateur : macOS la signale sur les touches de
-/// fonction.
+/// Key pressed during capture, as GPUI gives it. The "fn"
+/// key is not a modifier: macOS reports it on the function
+/// keys.
 pub(crate) fn key_press(event: &KeyDownEvent) -> Intent {
     Intent::CaptureKey(KeyPress {
         key: event.keystroke.key.clone(),
@@ -180,7 +180,7 @@ pub(crate) fn key_press(event: &KeyDownEvent) -> Intent {
     })
 }
 
-/// Modificateurs tenus d'après GPUI (sans « fn »).
+/// Modifiers held according to GPUI (without "fn").
 fn held(modifiers: &gpui::Modifiers) -> Vec<ModifierKey> {
     [
         (modifiers.control, ModifierKey::Control),
@@ -193,15 +193,15 @@ fn held(modifiers: &gpui::Modifiers) -> Vec<ModifierKey> {
     .collect()
 }
 
-/// Modificateurs tenus, tels que GPUI les donne (la touche « fn » n'en
-/// est pas un : macOS la signale sur les touches de fonction). Le modèle
-/// décide de ce qu'ils valent pendant la saisie.
+/// Modifiers held, as GPUI gives them (the "fn" key is not
+/// one: macOS reports it on the function keys). The model
+/// decides what they are worth during capture.
 pub(crate) fn held_modifiers(event: &ModifiersChangedEvent) -> Intent {
     Intent::ModifiersChanged(held(&event.modifiers))
 }
 
-/// Bouton qui ouvre les réglages du système où autoriser la lecture des
-/// touches, quand le système l'a refusée et sait l'ouvrir (F103).
+/// Button that opens the system settings where to allow reading
+/// the keys, when the system refused it and knows how to open it (F103).
 pub(crate) fn system_settings(
     id: &'static str,
     shown: bool,
@@ -217,8 +217,8 @@ pub(crate) fn system_settings(
     )))
 }
 
-/// Fiche d'un utilisateur : volume local (F24), micro coupé par un admin
-/// (F109) et, pour un admin, la modération vocale (F108, F110, F111).
+/// User profile: local volume (F24), microphone muted by an admin
+/// (F109) and, for an admin, voice moderation (F108, F110, F111).
 pub(crate) fn user_card(user: &UserCardView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let body = match &user.volume {

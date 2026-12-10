@@ -1,8 +1,8 @@
-//! Pastilles des réactions sous un message (F206) : la mienne mise en
-//! avant, un clic qui ajoute ou retire (F207), et l'infobulle « qui a
-//! réagi » au survol, avec « Retirer » pour un admin (F208, F210). Le
-//! contenu de l'infobulle vient du modèle : le survol ne fait que
-//! l'ouvrir et la fermer.
+//! Reaction badges under a message (F206): mine put
+//! first, a click that adds or removes (F207), and the "who
+//! reacted" tooltip on hover, with "Retirer" for an admin (F208, F210). The
+//! tooltip content comes from the model: hovering only
+//! opens and closes it.
 
 use disvoice_client_core::app::{ChipView, ReactionsView, TipView};
 use gpui::prelude::FluentBuilder as _;
@@ -14,7 +14,7 @@ use gpui::{
 use super::message::Painter;
 use super::widgets::{TIP_LAYER, link, raised};
 
-/// Rangée des pastilles d'un message ; rien sans réaction.
+/// Row of the badges of a message; nothing without reactions.
 pub(crate) fn chips(
     id: impl std::fmt::Display,
     view: &ReactionsView,
@@ -83,8 +83,8 @@ fn chip_view(key: &str, chip: &ChipView, ctx: &Painter<'_>) -> AnyElement {
         .into_any_element()
 }
 
-/// Infobulle au-dessus de la pastille, peinte après le fil ; la survoler
-/// la garde ouverte, pour atteindre « Retirer ».
+/// Tooltip above the badge, painted after the thread; hovering it
+/// keeps it open, to reach "Retirer".
 fn tip_view(key: &str, chip: &ChipView, tip: &TipView, ctx: &Painter<'_>) -> impl IntoElement {
     let t = ctx.theme;
     let intents = ctx.intents.clone();

@@ -1,7 +1,7 @@
-//! Saisie par le système (méthodes de saisie, accents, palette de
-//! caractères) : positions en unités UTF-16, converties par `TextField`,
-//! qui nettoie aussi le texte composé dans un champ à plusieurs lignes
-//! comme le texte tapé.
+//! System input (input methods, accents, character
+//! palette): positions in UTF-16 units, converted by `TextField`,
+//! which also cleans composed text in a multi-line field
+//! like typed text.
 
 use std::ops::Range;
 

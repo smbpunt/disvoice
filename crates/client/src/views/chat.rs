@@ -1,7 +1,7 @@
-//! Chat du canal affiché : en-tête, historique (F32), messages (F31) et
-//! zone d'écriture (F30). Le chat d'un canal vocal se lit sans le
-//! rejoindre (F06, F11). Le fil est une liste virtualisée de GPUI (piste
-//! retenue par T56) : seuls les messages visibles sont dessinés.
+//! Chat of the displayed channel: header, history (F32), messages (F31) and
+//! composer (F30). The chat of a voice channel can be read without
+//! joining it (F06, F11). The thread is a GPUI virtualized list (approach
+//! chosen by T56): only the visible messages are drawn.
 
 use std::sync::Arc;
 
@@ -18,7 +18,7 @@ use super::{Ctx, composer, message, pins};
 use crate::icons;
 use crate::theme::{self, Theme};
 
-/// Colonne du chat.
+/// Chat column.
 pub(crate) fn render(server: &ServerView, ctx: &Ctx, cx: &App) -> impl IntoElement {
     let t = ctx.theme;
     let Some(chat) = server.chat() else {
@@ -57,11 +57,11 @@ fn header(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
         .border_b(t.size.border)
         .border_color(t.color.divider)
         .child(div().flex_none().text_color(t.color.faint).child(icon))
-        // Place prise dans l'ordre : le bouton « Revenir à l'appel » garde
-        // sa taille, le nom prend la sienne, la note (sans base, `flex_1`)
-        // n'a que le reste et cède la première ; le nom ne se tronque que
-        // quand la note a disparu. La note vide pousse aussi le bouton à
-        // droite.
+        // Room taken in order: the "Revenir à l'appel" button keeps
+        // its size, the name takes its own, the note (no flex basis, `flex_1`)
+        // has only what is left and yields first; the name is only truncated
+        // when the note is gone. The empty note also pushes the button to the
+        // right.
         .child(
             div()
                 .min_w_0()
@@ -84,8 +84,8 @@ fn header(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
         .children(back_to_call(chat, ctx))
 }
 
-/// « Revenir à l'appel » (R7), icône et texte, à droite de l'en-tête :
-/// seulement sur le chat du salon vocal où l'on est.
+/// "Revenir à l'appel" (R7), icon and text, at the right of the header:
+/// only on the chat of the voice channel one is in.
 fn back_to_call(chat: &ChatView, ctx: &Ctx) -> Option<impl IntoElement> {
     let intent = chat.call.back_to_call()?;
     Some(accent_button(
@@ -97,11 +97,11 @@ fn back_to_call(chat: &ChatView, ctx: &Ctx) -> Option<impl IntoElement> {
     ))
 }
 
-/// Fil des messages : la ligne de l'historique, un élément par message,
-/// puis la ligne des messages suivants (F214). Le nombre d'éléments de la
-/// liste est tenu par `chat_list.rs`, qui suit les messages publiés par le
-/// modèle. Hors des derniers messages, « Revenir aux derniers messages »
-/// flotte en bas du fil.
+/// Thread of messages: the history row, one item per message,
+/// then the next-messages row (F214). The number of items of the
+/// list is kept by `chat_list.rs`, which follows the messages published by the
+/// model. Away from the latest messages, "Revenir aux derniers messages"
+/// floats at the bottom of the thread.
 fn messages(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let shown = Arc::clone(&chat.messages);
@@ -130,7 +130,7 @@ fn messages(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
         }
     })
     .size_full();
-    // Marges posées autour de la liste : elle n'applique pas les siennes.
+    // Margins set around the list: it does not apply its own.
     div()
         .relative()
         .flex_1()
@@ -141,7 +141,7 @@ fn messages(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
         .children(chat.back_to_latest.then(|| back_to_latest(ctx)))
 }
 
-/// « Revenir aux derniers messages » (F214), centré au bas du fil.
+/// "Revenir aux derniers messages" (F214), centered at the bottom of the thread.
 fn back_to_latest(ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let button = chip(
@@ -162,7 +162,7 @@ fn back_to_latest(ctx: &Ctx) -> impl IntoElement {
         .child(button)
 }
 
-/// Ligne de l'historique, centrée, en petit.
+/// History row, centered, small.
 fn row(t: &Theme) -> Div {
     div()
         .w_full()
@@ -173,8 +173,8 @@ fn row(t: &Theme) -> Div {
         .text_size(t.text.sm)
 }
 
-/// Bas de l'historique (F214) : charger les messages suivants,
-/// chargement, ou rien aux derniers messages.
+/// Bottom of the history (F214): load the next messages,
+/// loading, or nothing at the latest messages.
 fn newer_row(newer: HistoryView, painter: &Painter<'_>) -> AnyElement {
     let t = painter.theme;
     let lang = painter.lang;
@@ -195,7 +195,7 @@ fn newer_row(newer: HistoryView, painter: &Painter<'_>) -> AnyElement {
     }
 }
 
-/// Haut de l'historique : charger plus ancien, chargement, ou début.
+/// Top of the history: load older, loading, or start.
 fn history_row(history: HistoryView, title: &str, painter: &Painter<'_>) -> AnyElement {
     let t = painter.theme;
     let lang = painter.lang;

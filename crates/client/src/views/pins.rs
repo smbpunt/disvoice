@@ -1,7 +1,7 @@
-//! Épinglés (F217 à F219), tels que le modèle les a préparés : bouton de
-//! l'en-tête du chat, marque et lignes d'épinglage du fil, liste de la
-//! colonne de droite avec l'extrait de chaque épinglé. Rien n'est décidé
-//! ici.
+//! Pins (F217 to F219), as the model prepared them: button of the
+//! chat header, mark and pin lines of the thread, list of the
+//! right column with the excerpt of each pin. Nothing is decided
+//! here.
 
 use disvoice_client_core::app::{
     ChatView, ExcerptLook, ExcerptPart, HistoryView, Intent, MessageView, PinIntent, PinItemView,
@@ -20,8 +20,8 @@ use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
-/// Bouton de l'en-tête du chat (F218) : ouvre la liste des épinglés,
-/// teinté de l'accent tant qu'elle est ouverte ; le même clic la ferme.
+/// Button of the chat header (F218): opens the pins list,
+/// tinted with the accent while it is open; the same click closes it.
 pub(crate) fn header_button(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let c = &t.color;
@@ -50,7 +50,7 @@ pub(crate) fn header_button(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
     )
 }
 
-/// Marque d'un message épinglé, à côté de sa date (F219).
+/// Mark of a pinned message, next to its date (F219).
 pub(crate) fn marker(painter: &Painter<'_>) -> Div {
     let t = painter.theme;
     div()
@@ -68,8 +68,8 @@ pub(crate) fn marker(painter: &Painter<'_>) -> Div {
         .child(PinsLabel::Pinned.text(painter.lang))
 }
 
-/// Message du fil suivi de ses lignes « Un message a été épinglé. »
-/// (F219), hors de la ligne du message : elles ne sont pas des messages.
+/// Thread message followed by its lines "Un message a été épinglé."
+/// (F219), outside the message line: they are not messages.
 pub(crate) fn with_notices(
     row: AnyElement,
     message: &MessageView,
@@ -87,7 +87,7 @@ pub(crate) fn with_notices(
         .into_any_element()
 }
 
-/// Ligne discrète, en petit et atténuée.
+/// Discreet line, small and muted.
 fn notice(painter: &Painter<'_>) -> Div {
     let t = painter.theme;
     div()
@@ -108,7 +108,7 @@ fn notice(painter: &Painter<'_>) -> Div {
         .child(PinsLabel::Notice.text(painter.lang))
 }
 
-/// Liste des épinglés, sous le titre de la colonne de droite (F218).
+/// List of pins, under the title of the right column (F218).
 pub(crate) fn list(pins: &PinsView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let body: Vec<AnyElement> = match &pins.body {
@@ -145,7 +145,7 @@ pub(crate) fn list(pins: &PinsView, ctx: &Ctx) -> impl IntoElement {
         .children(more(pins.more, ctx))
 }
 
-/// Un épinglé : auteur, date, début du texte ; un clic saute au message
+/// A pin: author, date, start of the text; a click jumps to the message
 /// (F214).
 fn row(index: usize, item: &PinItemView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
@@ -191,8 +191,8 @@ fn row(index: usize, item: &PinItemView, ctx: &Ctx) -> impl IntoElement {
         .on_click(ctx.intents.on_click(item.jump.clone()))
 }
 
-/// Extrait sur une ligne : un spoiler y reste masqué (F193) ; un mot
-/// trouvé par la recherche est mis en évidence (F222).
+/// Excerpt on one line: a spoiler stays hidden in it (F193); a word
+/// found by the search is highlighted (F222).
 pub(crate) fn excerpt(parts: &[ExcerptPart], t: &Theme) -> StyledText {
     let mut text = String::new();
     let mut runs = Vec::with_capacity(parts.len());
@@ -200,7 +200,7 @@ pub(crate) fn excerpt(parts: &[ExcerptPart], t: &Theme) -> StyledText {
         text.push_str(&part.text);
         let (color, background) = match part.look {
             ExcerptLook::Text => (t.color.body, None),
-            // Texte et fond de la même couleur : rien ne se lit.
+            // Text and background of the same color: nothing can be read.
             ExcerptLook::Spoiler => (t.color.spoiler, Some(t.color.spoiler)),
             ExcerptLook::Highlight => (t.color.accent_ink, Some(t.color.accent_soft)),
         };
@@ -220,7 +220,7 @@ fn run(len: usize, color: Hsla, background_color: Option<Hsla>, t: &Theme) -> Te
     }
 }
 
-/// Bas de la liste : épinglés plus anciens à charger, ou chargement.
+/// Bottom of the list: older pins to load, or loading.
 fn more(more: HistoryView, ctx: &Ctx) -> Option<Div> {
     let t = ctx.theme;
     let row = div().flex().justify_center().py(t.space.md);

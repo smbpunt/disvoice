@@ -22,7 +22,7 @@ use super::rich_text;
 use crate::intents::Intents;
 use crate::theme::Theme;
 
-/// Ce que le dessin d'un message lit.
+/// What the drawing of a message reads.
 pub(crate) struct Painter<'a> {
     pub(crate) theme: &'a Theme,
     pub(crate) lang: Lang,
@@ -31,13 +31,13 @@ pub(crate) struct Painter<'a> {
     pub(crate) menu: &'a MenuAnchor,
 }
 
-/// Ligne d'un message.
+/// Row of a message.
 pub(crate) fn render(message: &MessageView, ctx: &Painter<'_>) -> impl IntoElement {
     let t = ctx.theme;
     let group = SharedString::from(format!("message-{}", message.id));
     let hover = t.color.hover;
-    // Police, taille et couleur posées ici : la liste du fil met chaque
-    // message en page à part, sans hériter de la racine.
+    // Font, size and color set here: the thread list lays out each
+    // message separately, without inheriting from the root.
     div()
         .group(group.clone())
         .relative()
@@ -56,8 +56,8 @@ pub(crate) fn render(message: &MessageView, ctx: &Painter<'_>) -> impl IntoEleme
                 .border_l(t.size.border_thick)
                 .border_color(t.color.accent)
         })
-        // Message visé par un saut (F214) : couleur du thème, sans
-        // animation ni minuterie.
+        // Message targeted by a jump (F214): theme color, without
+        // animation or timer.
         .when(message.focused, |row| {
             row.bg(t.color.target)
                 .border_l(t.size.border_thick)

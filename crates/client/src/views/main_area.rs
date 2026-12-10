@@ -1,9 +1,9 @@
-//! Partie principale : accueil (F150), ou invitation à ajouter un serveur
-//! quand il n'y en a aucun, onglet « Vos serveurs » (F164), serveur hors
-//! ligne, ou un serveur synchronisé : salons avec « ← Accueil » (F165,
-//! F180), chat ou vue d'appel au centre (F181, F184) et colonne de
-//! droite, membres en ligne ou épinglés (F183, F218) ; bandeaux
-//! d'information, et rappel du partage regardé dans sa fenêtre à part
+//! Main part: home (F150), or invitation to add a server
+//! when there is none, "Vos serveurs" tab (F164), offline
+//! server, or a synced server: channels with "← Accueil" (F165,
+//! F180), chat or call view in the center (F181, F184) and right
+//! column, online members or pins (F183, F218); information
+//! banners, and reminder of the share watched in its separate window
 //! (F154).
 
 use disvoice_client_core::app::{
@@ -17,7 +17,7 @@ use super::widgets::{ButtonKind, LinkGround, button, link_on, panel, two_tone};
 use super::{Ctx, call, call_bar, channels, chat, home, servers, side_panel, top_bar};
 use crate::theme::Theme;
 
-/// Tout ce qui est sous la barre du haut, ou tout l'écran d'un serveur.
+/// Everything under the top bar, or the whole screen of a server.
 pub(crate) fn render(view: &AppView, ctx: &Ctx, cx: &App) -> impl IntoElement {
     let t = ctx.theme;
     let body = match &view.main {
@@ -48,10 +48,10 @@ pub(crate) fn render(view: &AppView, ctx: &Ctx, cx: &App) -> impl IntoElement {
         .child(body.flex_1().min_h_0())
 }
 
-/// Serveur synchronisé : colonne des salons, au centre le chat dans son
-/// panneau ou la vue d'appel sur le fond, sous le rappel du partage et
-/// au-dessus de la barre d'appel, dont le bas est celui des colonnes (R1),
-/// puis la colonne de droite (F183).
+/// Synced server: channels column, in the center the chat in its
+/// panel or the call view on the backdrop, under the share reminder and
+/// above the call bar, whose bottom is that of the columns (R1),
+/// then the right column (F183).
 fn server_view(server: &ServerView, view: &AppView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     let center = match &server.center {
@@ -108,8 +108,8 @@ fn notice_bar(notice: &str, ctx: &Ctx) -> impl IntoElement {
         ))
 }
 
-/// Écran sans chat (accueil, aucun serveur, serveur hors ligne) : le
-/// rappel du partage passe au-dessus.
+/// Screen without chat (home, no server, offline server): the
+/// share reminder goes above.
 fn with_reminder(body: Div, view: &AppView, ctx: &Ctx) -> Div {
     div()
         .flex()
@@ -119,8 +119,8 @@ fn with_reminder(body: Div, view: &AppView, ctx: &Ctx) -> Div {
         .child(body.flex_1().min_h_0())
 }
 
-/// Partage regardé dans sa fenêtre à part : rappel au-dessus du chat, avec
-/// « Ramener », tant que la vue le donne (F154).
+/// Share watched in its separate window: reminder above the chat, with
+/// "Ramener", as long as the view gives it (F154).
 fn share_reminder(view: &AppView, ctx: &Ctx) -> Option<Div> {
     let t = ctx.theme;
     let reminder = view.share.viewer.as_ref()?.reminder.as_ref()?;
@@ -146,7 +146,7 @@ fn share_reminder(view: &AppView, ctx: &Ctx) -> Option<Div> {
     )
 }
 
-/// Reconnexion en cours sur le serveur affiché.
+/// Reconnection in progress on the displayed server.
 fn banner(view: &AppView, t: &Theme) -> Option<Div> {
     let MainView::Server(server) = &view.main else {
         return None;
@@ -194,7 +194,7 @@ fn offline_view(offline: &OfflineView, ctx: &Ctx) -> Div {
             ))
             .child(settings_button(ctx)),
     );
-    // Hors ligne, le serveur s'ouvre sur son état, avec « ← Accueil »
+    // Offline, the server opens on its state, with "← Accueil"
     // (F165).
     panel(t)
         .flex()
@@ -203,8 +203,8 @@ fn offline_view(offline: &OfflineView, ctx: &Ctx) -> Div {
         .child(page.flex_1().min_h_0())
 }
 
-/// Ajout d'un serveur (F01) et page de réglages, accessible sans serveur
-/// (pour importer son identité sur un nouveau poste, par exemple).
+/// Adding a server (F01) and settings page, reachable without a server
+/// (to import one's identity on a new machine, for example).
 fn local_actions(ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
@@ -231,7 +231,7 @@ fn settings_button(ctx: &Ctx) -> impl IntoElement {
     )
 }
 
-/// Écran vide, au centre : titre en deux tons (F158).
+/// Empty screen, in the center: two-tone title (F158).
 fn centered(title: &str, text: &str, t: &Theme) -> Div {
     div()
         .flex()

@@ -126,8 +126,8 @@ fn navigation(open: NavTab, me: Option<&Monogram>, ctx: &Ctx) -> Div {
         )
 }
 
-/// Mon avatar, après l'engrenage (R2) : initiales, teinte et pastille
-/// verte ; sans action pour l'instant, ce que dit son infobulle.
+/// My avatar, after the gear (R2): initials, tint and
+/// green badge; without action for now, which is what its tooltip says.
 fn my_avatar(monogram: &Monogram, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     online_avatar(monogram, t.size.square_button, t.text.lg, t)
@@ -135,8 +135,8 @@ fn my_avatar(monogram: &Monogram, ctx: &Ctx) -> impl IntoElement {
         .tooltip(Tooltip::text(CommonLabel::ProfileSoon.text(ctx.lang)))
 }
 
-/// Logo de l'application (F163) : les barres dans la couleur du texte, le
-/// point dans celle de l'accent, puis « disvoice ».
+/// Application logo (F163): the bars in the text color, the
+/// dot in the accent color, then "disvoice".
 fn logo(ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let mark = div()
@@ -169,8 +169,8 @@ fn logo(ctx: &Ctx) -> Div {
         )
 }
 
-/// « ← Accueil », en haut du panneau des salons ou de l'écran d'un
-/// serveur hors ligne (F165).
+/// "← Accueil", at the top of the channels panel or of the screen of an
+/// offline server (F165).
 pub(crate) fn back_home(ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let hover = t.color.text;

@@ -1,7 +1,7 @@
-//! Menu d'administration (F13, F26, F40, F41) : onglets, refus du serveur,
-//! confirmation des actions destructrices, nom et mot de passe du serveur.
-//! Les listes des onglets « Canaux » et « Membres » sont dans
-//! [`super::admin_lists`] et [`super::admin_members`].
+//! Administration menu (F13, F26, F40, F41): tabs, server refusal,
+//! confirmation of destructive actions, server name and password.
+//! The lists of the "Canaux" and "Membres" tabs are in
+//! [`super::admin_lists`] and [`super::admin_members`].
 
 use disvoice_client_core::app::{AdminIntent, AdminTab, AdminView, Field, Intent};
 use disvoice_client_core::i18n::{AdminLabel, AdminText, CommonLabel};
@@ -16,7 +16,7 @@ use super::modals::{buttons, card, labeled};
 use super::widgets::{ButtonKind, button, caption, error_text};
 use super::{admin_lists, admin_members};
 
-/// Carte du menu d'administration.
+/// Card of the administration menu.
 pub(crate) fn render(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     let body = match admin.tab {
@@ -73,7 +73,7 @@ fn tabs(current: AdminTab, ctx: &Ctx) -> Div {
     )
 }
 
-/// Confirmation avant une suppression ou une expulsion.
+/// Confirmation before a deletion or a kick.
 fn confirm(text: &str, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
@@ -112,7 +112,7 @@ fn confirm(text: &str, ctx: &Ctx) -> Div {
         )
 }
 
-/// Nom et mot de passe du serveur.
+/// Server name and password.
 fn server_tab(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     let action = |action| Some(ctx.intents.on_click(Intent::Admin(action)));

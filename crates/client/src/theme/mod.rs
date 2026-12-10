@@ -1,11 +1,11 @@
-//! Thème de l'interface (F156) : toutes les couleurs, tailles de texte,
-//! graisses, rayons, espacements, dimensions, ombres et polices, en deux
-//! valeurs relevées sur la maquette, [`Theme::light`] et [`Theme::dark`].
+//! Interface theme (F156): all the colors, text sizes,
+//! weights, radii, spacings, dimensions, shadows and fonts, in two
+//! values taken from the mockup, [`Theme::light`] and [`Theme::dark`].
 //!
-//! Le thème appliqué est une valeur globale de GPUI ([`ActiveTheme`]), la
-//! même pour toutes les fenêtres du client. L'apparence à appliquer est
-//! décidée par le modèle (`AppView::appearance`, F161, F162) ; [`apply`] ne
-//! fait que choisir la valeur correspondante et redessiner les fenêtres.
+//! The applied theme is a GPUI global value ([`ActiveTheme`]), the
+//! same for all windows of the client. The appearance to apply is
+//! decided by the model (`AppView::appearance`, F161, F162); [`apply`] only
+//! picks the matching value and redraws the windows.
 
 mod colors;
 mod emoji;
@@ -28,10 +28,10 @@ pub(crate) use search::SearchSizes;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) use title_bar::TitleBarSizes;
 
-/// Un thème complet.
+/// A complete theme.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Theme {
-    /// Apparence dont c'est le thème.
+    /// Appearance this theme is for.
     pub(crate) appearance: Appearance,
     pub(crate) color: Colors,
     pub(crate) text: TextSizes,
@@ -42,9 +42,9 @@ pub(crate) struct Theme {
     pub(crate) shadow: Shadows,
     pub(crate) opacity: Opacities,
     pub(crate) font: Fonts,
-    /// Sélecteur d'emojis et réactions.
+    /// Emoji picker and reactions.
     pub(crate) emoji: EmojiSizes,
-    /// Barre de recherche.
+    /// Search bar.
     pub(crate) search: SearchSizes,
     /// Top row, title bar of the window (F228), where the client draws it.
     #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -52,12 +52,12 @@ pub(crate) struct Theme {
 }
 
 impl Theme {
-    /// Thème clair.
+    /// Light theme.
     pub(crate) fn light() -> Self {
         Self::with(Appearance::Light, Colors::light())
     }
 
-    /// Thème sombre.
+    /// Dark theme.
     pub(crate) fn dark() -> Self {
         Self::with(Appearance::Dark, Colors::dark())
     }
@@ -82,7 +82,7 @@ impl Theme {
     }
 }
 
-/// Les deux thèmes, calculés une fois, et celui qui s'applique.
+/// The two themes, computed once, and the one that applies.
 pub(crate) struct ActiveTheme {
     light: Rc<Theme>,
     dark: Rc<Theme>,
@@ -92,7 +92,7 @@ pub(crate) struct ActiveTheme {
 impl Global for ActiveTheme {}
 
 impl ActiveTheme {
-    /// Les deux thèmes, `appearance` appliquée.
+    /// The two themes, with `appearance` applied.
     fn new(appearance: Appearance) -> Self {
         Self {
             light: Rc::new(Theme::light()),
@@ -101,7 +101,7 @@ impl ActiveTheme {
         }
     }
 
-    /// Les mêmes thèmes, `appearance` appliquée.
+    /// The same themes, with `appearance` applied.
     fn with(&self, appearance: Appearance) -> Self {
         Self {
             light: Rc::clone(&self.light),
@@ -110,7 +110,7 @@ impl ActiveTheme {
         }
     }
 
-    /// Thème de l'apparence appliquée.
+    /// Theme of the applied appearance.
     fn theme(&self) -> Rc<Theme> {
         match self.appearance {
             Appearance::Light => Rc::clone(&self.light),
@@ -119,16 +119,16 @@ impl ActiveTheme {
     }
 }
 
-/// Pose le thème global au lancement, avant toute fenêtre, dans
-/// l'apparence de la première vue du modèle (celle du système quand le
-/// choix est « Système », F162) : pas d'éclair d'un autre thème.
+/// Sets the global theme at launch, before any window, in
+/// the appearance of the model's first view (the system one when the
+/// choice is "System", F162): no flash of another theme.
 pub(crate) fn install(appearance: Appearance, cx: &mut App) {
     cx.set_global(ActiveTheme::new(appearance));
 }
 
-/// Applique l'apparence décidée par le modèle ; si elle change, toutes les
-/// fenêtres du client sont redessinées, et ceux qui observent le thème
-/// (le fond, dessiné en cache) prévenus par `set_global`.
+/// Applies the appearance decided by the model; if it changes, all the
+/// windows of the client are redrawn, and those observing the theme
+/// (the backdrop, drawn cached) are notified by `set_global`.
 pub(crate) fn apply(appearance: Appearance, cx: &mut App) {
     let Some(active) = cx.try_global::<ActiveTheme>() else {
         return;
@@ -141,7 +141,7 @@ pub(crate) fn apply(appearance: Appearance, cx: &mut App) {
     cx.refresh_windows();
 }
 
-/// Thème appliqué ; sombre s'il n'est pas encore posé.
+/// Applied theme; dark if not yet set.
 pub(crate) fn current(cx: &App) -> Rc<Theme> {
     match cx.try_global::<ActiveTheme>() {
         Some(active) => active.theme(),

@@ -1,7 +1,7 @@
-//! Composants communs (F158, F160) : panneau translucide, boutons, lien,
-//! pastilles, tuile d'initiales, avatar, titre en deux tons, légende et
-//! texte d'erreur. Ils portent tout le style, pris dans le thème ; les
-//! vues les assemblent.
+//! Common components (F158, F160): translucent panel, buttons, link,
+//! badges, initials tile, avatar, two-tone title, caption and
+//! error text. They carry all the style, taken from the theme; the
+//! views assemble them.
 
 use disvoice_client_core::app::{ChannelKindView, ConnectionBadge, Monogram};
 use gpui::{
@@ -12,18 +12,18 @@ use gpui::{
 
 use crate::theme::Theme;
 
-/// Apparence d'un bouton.
+/// Appearance of a button.
 #[derive(Clone, Copy)]
 pub(crate) enum ButtonKind {
-    /// Action principale : bouton plein.
+    /// Primary action: solid button.
     Primary,
-    /// Action secondaire : bouton discret.
+    /// Secondary action: discreet button.
     Secondary,
-    /// Action risquée.
+    /// Risky action.
     Danger,
 }
 
-/// Bouton texte ; inactif (atténué) sans gestionnaire de clic.
+/// Text button; inactive (muted) without a click handler.
 pub(crate) fn button(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -55,7 +55,7 @@ pub(crate) fn button(
     clickable(base, on_click, t)
 }
 
-/// Clic, curseur et survol d'un bouton ; inactif sans gestionnaire.
+/// Click, cursor and hover of a button; inactive without a handler.
 pub(crate) fn clickable(
     base: Stateful<Div>,
     on_click: Option<impl Fn(&ClickEvent, &mut Window, &mut App) + 'static>,
@@ -71,8 +71,8 @@ pub(crate) fn clickable(
     }
 }
 
-/// Bouton d'icône carré (micro, casque) ; `alert` le met en rouge (coupé),
-/// inactif sans gestionnaire.
+/// Square icon button (microphone, headset); `alert` makes it red (muted),
+/// inactive without a handler.
 pub(crate) fn icon_button(
     id: impl Into<ElementId>,
     icon: &'static str,
@@ -100,17 +100,17 @@ pub(crate) fn icon_button(
     clickable(base, on_click, t)
 }
 
-/// Fond sous un lien.
+/// Background under a link.
 #[derive(Clone, Copy)]
 pub(crate) enum LinkGround {
-    /// Fond, panneau, carte : fonds clairs en clair, sombres en sombre.
+    /// Background, panel, card: light backgrounds in light, dark in dark.
     Panel,
-    /// Bandeau plein d'erreur.
+    /// Solid error banner.
     Danger,
 }
 
-/// Couleur d'un lien au repos et au survol, sur son fond : sur un fond
-/// plein, le lien garde l'encre de ce fond.
+/// Color of a link at rest and on hover, on its background: on a solid
+/// background, the link keeps the ink of that background.
 pub(crate) fn link_colors(ground: LinkGround, t: &Theme) -> (Hsla, Hsla) {
     match ground {
         LinkGround::Panel => (t.color.secondary, t.color.accent_text),
@@ -118,7 +118,7 @@ pub(crate) fn link_colors(ground: LinkGround, t: &Theme) -> (Hsla, Hsla) {
     }
 }
 
-/// Lien discret (actions sur un message, retirer un serveur).
+/// Discreet link (actions on a message, remove a server).
 pub(crate) fn link(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -128,7 +128,7 @@ pub(crate) fn link(
     link_on(id, label, on_click, LinkGround::Panel, t)
 }
 
-/// Lien posé sur `ground`.
+/// Link laid on `ground`.
 pub(crate) fn link_on(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -149,8 +149,8 @@ pub(crate) fn link_on(
         .on_click(on_click)
 }
 
-/// Panneau translucide, arrondi, bordé d'un trait fin, qui flotte au-dessus
-/// du fond (F158).
+/// Translucent panel, rounded, edged with a thin stroke, that floats above
+/// the background (F158).
 pub(crate) fn panel(t: &Theme) -> Div {
     div()
         .rounded(t.radius.panel)
@@ -159,7 +159,7 @@ pub(crate) fn panel(t: &Theme) -> Div {
         .bg(t.color.panel)
 }
 
-/// Élément qui flotte au-dessus des panneaux : menu, fenêtre bloquante.
+/// Element that floats above the panels: menu, modal window.
 pub(crate) fn raised(t: &Theme) -> Div {
     div()
         .rounded(t.radius.panel)
@@ -169,7 +169,7 @@ pub(crate) fn raised(t: &Theme) -> Div {
         .shadow(vec![t.shadow.floating.clone()])
 }
 
-/// Carte posée dans une page (carte d'un serveur, chiffre du récap).
+/// Card laid in a page (card of a server, figure of the recap).
 pub(crate) fn card_surface(t: &Theme) -> Div {
     div()
         .rounded(t.radius.card)
@@ -179,12 +179,12 @@ pub(crate) fn card_surface(t: &Theme) -> Div {
         .shadow(vec![t.shadow.card.clone()])
 }
 
-/// Pastille de compteur (non-lus).
+/// Counter badge (unread).
 pub(crate) fn unread_pill(count: &str, t: &Theme) -> Div {
     pill(t.color.solid, t.color.on_solid, t).child(SharedString::from(count.to_owned()))
 }
 
-/// Pastille des mentions non lues (F115), distincte des non-lus.
+/// Unread mentions badge (F115), distinct from the unread.
 pub(crate) fn mention_pill(count: &str, t: &Theme) -> Div {
     pill(t.color.mention, t.color.on_mention, t).child(SharedString::from(format!("@{count}")))
 }
@@ -205,7 +205,7 @@ fn pill(background: Hsla, text: Hsla, t: &Theme) -> Div {
         .font_weight(t.weight.semibold)
 }
 
-/// Pastille d'état ronde, bordée de la couleur de ce qu'elle recouvre.
+/// Round status badge, edged with the color of what it covers.
 pub(crate) fn status_dot(color: Hsla, t: &Theme) -> Div {
     div()
         .size(t.size.dot)
@@ -215,7 +215,7 @@ pub(crate) fn status_dot(color: Hsla, t: &Theme) -> Div {
         .bg(color)
 }
 
-/// Couleur de la pastille d'état de connexion.
+/// Color of the connection status badge.
 pub(crate) fn badge_color(badge: ConnectionBadge, t: &Theme) -> Hsla {
     match badge {
         ConnectionBadge::Online => t.color.online,
@@ -224,8 +224,8 @@ pub(crate) fn badge_color(badge: ConnectionBadge, t: &Theme) -> Hsla {
     }
 }
 
-/// Tuile d'initiales d'un serveur (F160) : carré arrondi, fond et encre de
-/// sa teinte.
+/// Initials tile of a server (F160): rounded square, background and ink of
+/// its tint.
 pub(crate) fn monogram_tile(monogram: &Monogram, t: &Theme) -> Div {
     let tint = t.color.tint(monogram.tint);
     div()
@@ -242,7 +242,7 @@ pub(crate) fn monogram_tile(monogram: &Monogram, t: &Theme) -> Div {
         .child(SharedString::from(monogram.initials.clone()))
 }
 
-/// Avatar rond d'une personne (F160) : initiales sur sa teinte.
+/// Round avatar of a person (F160): initials on their tint.
 pub(crate) fn avatar(monogram: &Monogram, diameter: Pixels, text: Pixels, t: &Theme) -> Div {
     let tint = t.color.tint(monogram.tint);
     div()
@@ -259,8 +259,8 @@ pub(crate) fn avatar(monogram: &Monogram, diameter: Pixels, text: Pixels, t: &Th
         .child(SharedString::from(monogram.initials.clone()))
 }
 
-/// Avatar d'une personne en ligne : sa pastille verte en bas à droite
-/// (membres en ligne F183, mon avatar de la barre du haut R2).
+/// Avatar of an online person: their green badge at the bottom right
+/// (online members F183, my avatar of the top bar R2).
 pub(crate) fn online_avatar(monogram: &Monogram, diameter: Pixels, text: Pixels, t: &Theme) -> Div {
     div()
         .relative()
@@ -274,8 +274,8 @@ pub(crate) fn online_avatar(monogram: &Monogram, diameter: Pixels, text: Pixels,
         )
 }
 
-/// Anneau d'accent d'épaisseur `width` autour de l'avatar de qui parle
-/// (F25), transparent sinon.
+/// Accent ring of thickness `width` around the avatar of whoever speaks
+/// (F25), transparent otherwise.
 pub(crate) fn speaking_ring(speaking: bool, width: Pixels, avatar: Div, t: &Theme) -> Div {
     let ring = if speaking {
         t.color.accent
@@ -290,8 +290,8 @@ pub(crate) fn speaking_ring(speaking: bool, width: Pixels, avatar: Div, t: &Them
         .child(avatar)
 }
 
-/// Titre en deux tons (F158) : la première phrase dans la couleur du
-/// texte, la seconde atténuée.
+/// Two-tone title (F158): the first sentence in the text
+/// color, the second muted.
 pub(crate) fn two_tone(
     first: impl Into<SharedString>,
     second: impl Into<SharedString>,
@@ -308,7 +308,7 @@ pub(crate) fn two_tone(
         .child(div().text_color(t.color.muted).child(second.into()))
 }
 
-/// Titre d'une page ou d'une section.
+/// Title of a page or section.
 pub(crate) fn heading(text: impl Into<SharedString>, t: &Theme) -> Div {
     div()
         .text_size(t.text.title)
@@ -317,7 +317,7 @@ pub(crate) fn heading(text: impl Into<SharedString>, t: &Theme) -> Div {
         .child(text.into())
 }
 
-/// Texte d'erreur sous un champ ou en tête d'une fenêtre.
+/// Error text under a field or at the top of a window.
 pub(crate) fn error_text(text: Option<&String>, t: &Theme) -> Option<Div> {
     text.map(|text| {
         div()
@@ -327,8 +327,8 @@ pub(crate) fn error_text(text: Option<&String>, t: &Theme) -> Option<Div> {
     })
 }
 
-/// Signe devant le nom d'un canal : `#` pour le texte, une note pour le
-/// vocal.
+/// Sign before the name of a channel: `#` for text, a note for
+/// voice.
 pub(crate) fn channel_sign(kind: ChannelKindView) -> &'static str {
     match kind {
         ChannelKindView::Text => "#",
@@ -336,7 +336,7 @@ pub(crate) fn channel_sign(kind: ChannelKindView) -> &'static str {
     }
 }
 
-/// Petite légende atténuée (libellés de champs, titres de catégories).
+/// Small muted caption (field labels, category titles).
 pub(crate) fn caption(text: impl Into<SharedString>, t: &Theme) -> Div {
     div()
         .text_size(t.text.caption)
@@ -344,12 +344,12 @@ pub(crate) fn caption(text: impl Into<SharedString>, t: &Theme) -> Div {
         .child(text.into())
 }
 
-/// Titre de section en capitales (catégories, groupes de réglages).
+/// Section title in capitals (categories, settings groups).
 pub(crate) fn section_label(text: &str, t: &Theme) -> Div {
     caption(text.to_uppercase(), t).font_weight(t.weight.semibold)
 }
 
-/// Carte cliquable : main au survol et bordure plus marquée.
+/// Clickable card: hand on hover and stronger border.
 pub(crate) fn clickable_card(id: SharedString, t: &Theme) -> Stateful<Div> {
     let hover = t.color.border_strong;
     card_surface(t)
@@ -358,21 +358,21 @@ pub(crate) fn clickable_card(id: SharedString, t: &Theme) -> Stateful<Div> {
         .hover(move |style| style.border_color(hover))
 }
 
-/// Rang de peinture des menus déroulants, au-dessus du reste de la page.
+/// Paint order of the dropdown menus, above the rest of the page.
 const MENU_LAYER: usize = 1;
-/// Rang de peinture des infobulles des réactions (F208), au-dessus des
+/// Paint order of the reaction tooltips (F208), above the
 /// menus.
 pub(crate) const TIP_LAYER: usize = 2;
 
-/// Appui qui laisse le focus où il est (barre d'outils, sélecteur
-/// d'emojis) : `.on_mouse_down(MouseButton::Left, keep_focus)`.
+/// Press that leaves the focus where it is (toolbar, emoji
+/// picker): `.on_mouse_down(MouseButton::Left, keep_focus)`.
 pub(crate) fn keep_focus(_: &MouseDownEvent, window: &mut Window, _: &mut App) {
     window.prevent_default();
 }
 
-/// Menu déroulant (menu du serveur, menu d'un dossier) : peint après la
-/// page (`deferred`), à la place que lui donne la mise en page, et qui
-/// arrête les clics destinés à ce qu'il couvre.
+/// Dropdown menu (server menu, folder menu): painted after the
+/// page (`deferred`), at the place given by the layout, and which
+/// stops the clicks meant for what it covers.
 pub(crate) fn floating_menu(menu: Div) -> Deferred {
     deferred(menu.occlude()).with_priority(MENU_LAYER)
 }

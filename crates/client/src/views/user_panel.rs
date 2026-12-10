@@ -1,8 +1,8 @@
-//! Panneau en bas de la colonne des canaux : mon avatar, mon pseudo, mon
-//! rôle et « En vocal · {salon} » sur le serveur affiché (F180), micro et
-//! casque en icônes (F21, F139), réglables ici hors appel, et l'engrenage
-//! de la page de réglages (F61). Le vocal et le partage d'écran sont dans
-//! la barre d'appel (F166, F182).
+//! Panel at the bottom of the channels column: my avatar, my nickname, my
+//! role and "En vocal · {salon}" on the displayed server (F180), microphone and
+//! headset as icons (F21, F139), adjustable here outside a call, and the gear
+//! of the settings page (F61). Voice and screen share are in
+//! the call bar (F166, F182).
 
 use disvoice_client_core::app::{AppView, ServerView};
 use gpui::{Div, IntoElement, ParentElement as _, SharedString, Styled as _, div};
@@ -11,8 +11,8 @@ use super::Ctx;
 use super::controls::{mute_buttons, small_settings_gear};
 use super::widgets::{avatar, caption};
 
-/// Panneau complet ; `server` est le serveur affiché, dont le pseudo et le
-/// rôle sont montrés.
+/// Full panel; `server` is the displayed server, whose nickname and
+/// role are shown.
 pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     div()
@@ -29,9 +29,9 @@ pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl Int
         .child(identity_row(server, view, ctx))
 }
 
-/// Avatar, pseudo, rôle et salon vocal sur le serveur affiché, boutons
-/// micro et casque (F21, F139) quand `client-core` les y met (hors appel,
-/// F180) : sinon, ils sont dans la barre d'appel.
+/// Avatar, nickname, role and voice channel on the displayed server, microphone
+/// and headset buttons (F21, F139) when `client-core` puts them there (outside a call,
+/// F180): otherwise, they are in the call bar.
 fn identity_row(server: &ServerView, view: &AppView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()

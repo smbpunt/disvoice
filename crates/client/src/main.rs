@@ -1,17 +1,17 @@
-//! Binaire `disvoice` : interface graphique GPUI au-dessus de
-//! `disvoice-client-core`. Le moteur de l'application tourne dans un
-//! runtime Tokio à part ; l'interface dessine ses écrans et lui transmet
-//! les actions de l'utilisateur, sans jamais attendre le réseau.
+//! `disvoice` binary: GPUI graphical interface on top of
+//! `disvoice-client-core`. The application engine runs in a separate
+//! Tokio runtime; the interface draws its screens and passes the
+//! user's actions to it, without ever waiting on the network.
 //!
-//! Sous Windows, en release, le binaire n'ouvre pas de console. Revers :
-//! lancé depuis un terminal, `--help`, `--version`, les journaux et les
-//! erreurs de démarrage n'y sont plus affichés. Les journaux restent dans
-//! le fichier `disvoice.log` du dossier du client.
+//! On Windows, in release, the binary opens no console. Downside:
+//! launched from a terminal, `--help`, `--version`, logs and
+//! startup errors are no longer shown there. Logs stay in
+//! the `disvoice.log` file of the client folder.
 //!
-//! Un lien `disvoice://` arrive par le système (macOS : `on_open_urls`) ou
-//! en argument après `--` (Windows), éventuellement transmis par une
-//! seconde instance. Son texte va tel quel au moteur, qui l'analyse et ne
-//! connecte rien sans confirmation (F105).
+//! A `disvoice://` link arrives through the system (macOS: `on_open_urls`) or
+//! as an argument after `--` (Windows), possibly forwarded by a
+//! second instance. Its text goes as is to the engine, which parses it and
+//! connects nothing without confirmation (F105).
 
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
@@ -74,10 +74,10 @@ fn main() -> anyhow::Result<()> {
     let data_dir = match args.data_dir {
         Some(dir) => dir,
         None => dirs::data_dir()
-            .context("dossier de données introuvable, utiliser --data-dir")?
+            .context("data folder not found, use --data-dir")?
             .join("disvoice"),
     };
-    // Vit jusqu'à la fin : vide le reste des journaux dans le fichier.
+    // Lives until the end: flushes the remaining logs into the file.
     let log_guard = init_logs(&data_dir);
     let (links, received) = unbounded_channel();
     if !claim_instance(args.link.as_deref(), &data_dir, &links) {
@@ -91,7 +91,7 @@ fn main() -> anyhow::Result<()> {
         let _ = links.send(Received::Link(link));
     }
     let log_file = disvoice_client_core::log_file(&data_dir);
-    // Icônes embarquées dans le binaire, jamais lues sur le disque (F139).
+    // Icons embedded in the binary, never read from disk (F139).
     let app = Application::new().with_assets(icons::Assets);
     app.on_open_urls(move |opened| {
         for link in opened {
@@ -109,7 +109,7 @@ fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Ce que le lancement passe à la boucle de l'interface.
+/// What the launch passes to the interface loop.
 struct Launch {
     data_dir: PathBuf,
     log_guard: Option<WorkerGuard>,
@@ -119,23 +119,23 @@ struct Launch {
 }
 
 impl Launch {
-    /// Démarre le moteur puis ouvre la fenêtre ; un échec du moteur est
-    /// écrit sur la sortie d'erreur et termine le processus en échec.
+    /// Starts the engine then opens the window; an engine failure is
+    /// written to the error output and ends the process with a failure.
     fn run(self, cx: &mut App) {
-        // Apparence du système (F162), lue avant le moteur : sa première
-        // vue a déjà le bon thème, sans éclair du thème sombre par défaut.
+        // System appearance (F162), read before the engine: its first
+        // view already has the right theme, without a flash of the default dark theme.
         let system = appearance(cx.window_appearance());
         let (runtime, handle) = match start_engine(self.data_dir, system) {
             Ok(started) => started,
             Err(error) => {
                 tracing::error!("{error:#}");
                 eprintln!("{error:#}");
-                // Vide les journaux avant de quitter en échec.
+                // Flushes the logs before exiting on failure.
                 drop(self.log_guard);
                 std::process::exit(1);
             }
         };
-        // Le runtime et les journaux vivent autant que l'application.
+        // The runtime and the logs live as long as the application.
         cx.set_global(Engine {
             _runtime: runtime,
             _logs: self.log_guard,
@@ -146,8 +146,8 @@ impl Launch {
     }
 }
 
-/// Runtime Tokio du moteur et écriture des journaux, gardés par
-/// l'application GPUI jusqu'à la fin.
+/// Tokio runtime of the engine and log writer, kept alive by
+/// the GPUI application until the end.
 struct Engine {
     _runtime: tokio::runtime::Runtime,
     _logs: Option<WorkerGuard>,
@@ -155,8 +155,8 @@ struct Engine {
 
 impl gpui::Global for Engine {}
 
-/// Démarre le moteur de l'application dans son runtime Tokio, avec
-/// l'écoute de la touche de push-to-talk du système (F101).
+/// Starts the application engine in its Tokio runtime, with
+/// listening for the system push-to-talk key (F101).
 fn start_engine(
     data_dir: PathBuf,
     appearance: Appearance,
@@ -166,9 +166,9 @@ fn start_engine(
         .thread_name("disvoice-moteur")
         .enable_all()
         .build()
-        .context("démarrage du runtime Tokio")?;
-    // Partage d'écran du système (F117, F129) : sélecteur, capture et
-    // codecs de `disvoice-platform`, indisponible là où il n'existe pas.
+        .context("starting the Tokio runtime")?;
+    // System screen share (F117, F129): picker, capture and
+    // codecs of `disvoice-platform`, unavailable where it does not exist.
     let system = Arc::new(SystemShare::new());
     let config = AppConfig {
         data_dir,
@@ -179,20 +179,20 @@ fn start_engine(
             codecs: system,
         }),
         about: about(),
-        // Langue du système (F186) : lue une fois au lancement, avant le
-        // premier message. Inconnue : chaîne vide, donc l'anglais.
+        // System language (F186): read once at launch, before the
+        // first message. Unknown: empty string, hence English.
         locale: sys_locale::get_locale().unwrap_or_default(),
         appearance,
     };
     let input = disvoice_platform::input::listener();
     let handle = runtime
         .block_on(launch_with_input(config, input))
-        .context("lancement du client")?;
+        .context("launching the client")?;
     Ok((runtime, handle))
 }
 
-/// Version, commit et date de construction (`build.rs`), système et sa
-/// version (`disvoice-platform`), pour « À propos » (F147).
+/// Version, commit and build date (`build.rs`), system and its
+/// version (`disvoice-platform`), for "About" (F147).
 fn about() -> AboutInfo {
     AboutInfo {
         build: BuildInfo {
@@ -204,10 +204,10 @@ fn about() -> AboutInfo {
     }
 }
 
-/// Prend la place de première instance pour ce dossier de données
-/// (`true`), ou passe le lien à celle qui tourne déjà (`false` : ce
-/// processus quitte). Instance unique indisponible : ce processus continue
-/// seul.
+/// Takes the first-instance role for this data folder
+/// (`true`), or passes the link to the one already running (`false`: this
+/// process exits). Single instance unavailable: this process continues
+/// alone.
 fn claim_instance(link: Option<&str>, data_dir: &Path, links: &UnboundedSender<Received>) -> bool {
     let data_dir = std::path::absolute(data_dir).unwrap_or_else(|_| data_dir.to_path_buf());
     let links = links.clone();
@@ -217,7 +217,7 @@ fn claim_instance(link: Option<&str>, data_dir: &Path, links: &UnboundedSender<R
     match url::claim_instance(link, &data_dir, deliver) {
         Ok(Instance::Primary) => true,
         Ok(Instance::Forwarded) => {
-            tracing::info!("client déjà lancé : lien transmis, fin de ce processus");
+            tracing::info!("client already running: link forwarded, this process ends");
             false
         }
         Err(error) => {
@@ -227,8 +227,8 @@ fn claim_instance(link: Option<&str>, data_dir: &Path, links: &UnboundedSender<R
     }
 }
 
-/// Passe la fenêtre au premier plan à chaque lien ou relance reçus, et
-/// transmet le texte des liens au moteur.
+/// Brings the window to the front on every link or relaunch received, and
+/// forwards the link text to the engine.
 fn follow_links(
     cx: &mut App,
     mut received: UnboundedReceiver<Received>,
@@ -252,9 +252,9 @@ fn follow_links(
     .detach();
 }
 
-/// Journaux vers la console et vers le fichier du dossier du client,
-/// écrit par un thread dédié : ni l'interface ni les tâches Tokio
-/// n'attendent le disque. Fichier inaccessible : console seule.
+/// Logs to the console and to the file in the client folder,
+/// written by a dedicated thread: neither the interface nor the Tokio tasks
+/// wait on the disk. File inaccessible: console only.
 fn init_logs(data_dir: &Path) -> Option<WorkerGuard> {
     let filter =
         || tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into());
@@ -274,19 +274,19 @@ fn init_logs(data_dir: &Path) -> Option<WorkerGuard> {
         }
         Err(error) => {
             tracing_subscriber::registry().with(console).init();
-            tracing::warn!("fichier des journaux inaccessible : {error}");
+            tracing::warn!("log file inaccessible: {error}");
             None
         }
     }
 }
 
-/// Fichier des journaux : rien de plus bavard que `info` pour la couche
-/// WebSocket, quel que soit `RUST_LOG`. En `trace`, tungstenite écrit le
-/// contenu de chaque trame, donc le `hello` et le mot de passe du serveur ;
-/// or ce fichier part dans l'export de débogage, qui ne doit jamais en
-/// contenir (F132, F148). Un filtre à part, et non une directive ajoutée
-/// au filtre de `RUST_LOG`, qu'une directive plus précise contournerait.
-/// La console garde le filtre demandé.
+/// Log file: nothing more verbose than `info` for the
+/// WebSocket layer, whatever `RUST_LOG` says. At `trace`, tungstenite writes the
+/// content of every frame, hence the `hello` and the server password;
+/// yet this file goes into the debug export, which must never
+/// contain them (F132, F148). A separate filter, not a directive added
+/// to the `RUST_LOG` filter, which a more specific directive would bypass.
+/// The console keeps the requested filter.
 fn quiet_websocket(metadata: &tracing::Metadata<'_>) -> bool {
     let websocket = ["tungstenite", "tokio_tungstenite"].iter().any(|name| {
         metadata
@@ -297,9 +297,9 @@ fn quiet_websocket(metadata: &tracing::Metadata<'_>) -> bool {
     !websocket || *metadata.level() <= tracing::Level::INFO
 }
 
-/// Apparence claire ou sombre du système (F162) : transmise à l'ouverture
-/// de la fenêtre, puis à chacun de ses changements, tant que la fenêtre
-/// vit.
+/// Light or dark system appearance (F162): passed when the window
+/// opens, then on each of its changes, as long as the window
+/// lives.
 fn follow_appearance(window: &mut gpui::Window, intents: UnboundedSender<Intent>) {
     let _ = intents.send(Intent::SystemAppearance(appearance(window.appearance())));
     window
@@ -309,8 +309,8 @@ fn follow_appearance(window: &mut gpui::Window, intents: UnboundedSender<Intent>
         .detach();
 }
 
-/// Apparence du système selon GPUI : les variantes « vibrantes » de macOS
-/// comptent comme claires ou sombres.
+/// System appearance according to GPUI: the macOS "vibrant" variants
+/// count as light or dark.
 fn appearance(system: WindowAppearance) -> Appearance {
     match system {
         WindowAppearance::Light | WindowAppearance::VibrantLight => Appearance::Light,
@@ -318,14 +318,14 @@ fn appearance(system: WindowAppearance) -> Appearance {
     }
 }
 
-/// Taille de la fenêtre principale à son ouverture.
+/// Size of the main window when it opens.
 const WINDOW_SIZE: (f32, f32) = (1100., 720.);
 
-/// Ouvre la fenêtre principale ; le délai depuis le lancement est journalisé
-/// (exigence : démarrage du client < 2 s).
+/// Opens the main window; the delay since launch is logged
+/// (requirement: client startup < 2 s).
 fn open_window(cx: &mut App, handle: AppHandle, log_file: PathBuf, started: Instant) {
     keys::bind(cx);
-    // Police embarquée (F159) et thème, avant la première fenêtre (F156).
+    // Embedded font (F159) and theme, before the first window (F156).
     fonts::load(cx);
     theme::install(handle.views().borrow().appearance, cx);
     let (width, height) = WINDOW_SIZE;
@@ -340,7 +340,7 @@ fn open_window(cx: &mut App, handle: AppHandle, log_file: PathBuf, started: Inst
         ..WindowOptions::default()
     };
     let intents = handle.sender();
-    // Dernière visite (F167) : écrite par le moteur avant de quitter.
+    // Last visit (F167): written by the engine before exiting.
     let closing = handle.closing();
     cx.on_app_quit(move |_| closing.record_visit()).detach();
     let opened = cx.open_window(options, |window, cx| {
@@ -350,13 +350,13 @@ fn open_window(cx: &mut App, handle: AppHandle, log_file: PathBuf, started: Inst
     let main = match opened {
         Ok(main) => main.window_id(),
         Err(error) => {
-            tracing::error!("ouverture de la fenêtre impossible : {error}");
+            tracing::error!("cannot open the window: {error}");
             cx.quit();
             return;
         }
     };
-    // Seule la fenêtre principale fait quitter : fermer le plein écran
-    // d'un partage regardé n'arrête pas l'application.
+    // Only the main window quits: closing the full screen
+    // of a watched share does not stop the application.
     cx.on_window_closed(move |cx| {
         if !cx.windows().iter().any(|window| window.window_id() == main) {
             cx.quit();
@@ -365,7 +365,7 @@ fn open_window(cx: &mut App, handle: AppHandle, log_file: PathBuf, started: Inst
     .detach();
     cx.activate(true);
     tracing::info!(
-        "fenêtre ouverte {} ms après le lancement",
+        "window opened {} ms after launch",
         started.elapsed().as_millis()
     );
 }

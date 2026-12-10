@@ -74,8 +74,8 @@ fn scopes(search: &SearchView, ctx: &Ctx) -> Div {
         .children(chips)
 }
 
-/// Titre de la colonne : « Résultats » et le bouton qui ferme la
-/// recherche.
+/// Column title: "Résultats" and the button that closes the
+/// search.
 pub(crate) fn title(search: &SearchView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
@@ -136,7 +136,7 @@ pub(crate) fn list(search: &SearchView, ctx: &Ctx) -> impl IntoElement {
         .child(results)
 }
 
-/// Un résultat : auteur, date, canal, extrait ; un clic saute au message
+/// A result: author, date, channel, excerpt; a click jumps to the message
 /// (F214).
 fn row(index: usize, item: &SearchItemView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
@@ -191,7 +191,7 @@ fn row(index: usize, item: &SearchItemView, ctx: &Ctx) -> impl IntoElement {
         .on_click(ctx.intents.on_click(item.jump.clone()))
 }
 
-/// Échec d'une page : sa raison et « Réessayer ».
+/// Failure of a page: its reason and "Réessayer".
 fn failed(id: &'static str, failure: &SearchFailureView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
@@ -211,7 +211,7 @@ fn failed(id: &'static str, failure: &SearchFailureView, ctx: &Ctx) -> Div {
         )
 }
 
-/// Bas de la liste : « Voir plus de résultats », chargement, ou échec.
+/// Bottom of the list: "Voir plus de résultats", loading, or failure.
 fn more(more: &SearchMore, ctx: &Ctx) -> Option<Div> {
     let t = ctx.theme;
     let row = div().flex().justify_center().py(t.space.md);

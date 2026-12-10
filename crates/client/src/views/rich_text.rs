@@ -1,9 +1,9 @@
-//! Texte d'un message mis en forme (F190 à F202), tel que le modèle l'a
-//! préparé : chaque bloc devient un `StyledText` (une police et un style
-//! par morceau) dans un `InteractiveText` dont les plages cliquables sont
-//! les liens et les spoilers masqués. Rien n'est décidé ici : un lien
-//! ouvre le texte même de son morceau, un spoiler masqué envoie l'action
-//! que le modèle lui a donnée.
+//! Text of a formatted message (F190 to F202), as the model
+//! prepared it: each block becomes a `StyledText` (one font and style
+//! per piece) in an `InteractiveText` whose clickable ranges are
+//! the links and hidden spoilers. Nothing is decided here: a link
+//! opens the very text of its piece, a hidden spoiler sends the action
+//! the model gave it.
 
 use std::ops::Range;
 
@@ -19,18 +19,18 @@ use gpui::{
 use crate::intents::Intents;
 use crate::theme::Theme;
 
-/// Puce d'une liste.
+/// Bullet of a list.
 const BULLET: &str = "\u{2022}";
 
-/// Effet d'un clic sur une plage.
+/// Effect of a click on a range.
 enum Target {
-    /// Ouvre cette adresse, le texte affiché du lien (F202).
+    /// Opens this address, the displayed text of the link (F202).
     Open(SharedString),
-    /// Action du modèle (spoiler révélé).
+    /// Model action (spoiler revealed).
     Send(Intent),
 }
 
-/// Texte d'un message, bloc par bloc.
+/// Text of a message, block by block.
 pub(crate) fn render(message: MessageId, text: &RichText, t: &Theme, intents: &Intents) -> Div {
     let place = |block: usize, item: usize| {
         ElementId::Name(SharedString::from(format!("{message}-{block}-{item}")))
@@ -72,7 +72,7 @@ pub(crate) fn render(message: MessageId, text: &RichText, t: &Theme, intents: &I
         }))
 }
 
-/// Liste : la marque (puce ou numéro tel qu'écrit), puis la ligne.
+/// List: the mark (bullet or number as written), then the line.
 fn list<'a>(
     items: impl Iterator<Item = (SharedString, ElementId, &'a RichLine)>,
     t: &Theme,
@@ -98,8 +98,8 @@ fn list<'a>(
         .into_any_element()
 }
 
-/// Bloc de code (F192) : tel quel, chasse fixe, fond distinct, sans
-/// couleurs.
+/// Code block (F192): as is, monospace, distinct background, without
+/// colors.
 fn code_block(code: &str, t: &Theme) -> Div {
     div()
         .bg(t.color.code)
@@ -111,8 +111,8 @@ fn code_block(code: &str, t: &Theme) -> Div {
         .child(SharedString::from(code.to_owned()))
 }
 
-/// Lignes d'un bloc, jointes par des sauts de ligne, dans un seul texte ;
-/// liens et spoilers masqués cliquables.
+/// Lines of a block, joined by line breaks, in a single text;
+/// clickable links and hidden spoilers.
 fn styled(
     id: ElementId,
     lines: &[RichLine],
@@ -159,7 +159,7 @@ fn styled(
         .into_any_element()
 }
 
-/// Police et couleurs d'un morceau.
+/// Font and colors of a piece.
 fn style(run: &Run, ink: Hsla, t: &Theme) -> TextRun {
     let len = run.text.len();
     let mut out = match &run.look {
@@ -185,7 +185,7 @@ fn style(run: &Run, ink: Hsla, t: &Theme) -> TextRun {
             });
             out
         }
-        // Cache et fond de la même couleur : rien ne se lit.
+        // Cover and background of the same color: nothing can be read.
         Look::Hidden(_) => {
             let mut out = text_run(len, Emphasis::default(), t.color.spoiler, t);
             out.background_color = Some(t.color.spoiler);
@@ -198,7 +198,7 @@ fn style(run: &Run, ink: Hsla, t: &Theme) -> TextRun {
     out
 }
 
-/// Texte de la police de l'interface, avec ses styles (F190).
+/// Text in the interface font, with its styles (F190).
 fn text_run(len: usize, emphasis: Emphasis, color: Hsla, t: &Theme) -> TextRun {
     let mut face = font(t.font.ui);
     face.weight = if emphasis.bold {

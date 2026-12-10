@@ -1,8 +1,8 @@
-//! Accueil (F167 à F171) : bonjour et dernière visite, puis l'accueil
-//! ordinaire (bande de chiffres, cartes, « On parle de vous ») ou calme
-//! (`home_calm`). Tout est calculé par `client-core` ; cette vue ne fait
-//! que dessiner. Les réglages sont dans la barre du haut, le vocal dans la
-//! barre d'appel (F164, F166).
+//! Home (F167 to F171): greeting and last visit, then the ordinary
+//! home (figures strip, cards, "On parle de vous") or calm
+//! (`home_calm`). Everything is computed by `client-core`; this view only
+//! draws. The settings are in the top bar, voice in the
+//! call bar (F164, F166).
 
 use disvoice_client_core::app::{BusyHomeView, FigureView, HomePage, HomeView};
 use disvoice_client_core::i18n::WelcomeLabel;
@@ -15,8 +15,8 @@ use super::widgets::{caption, card_surface, panel, two_tone};
 use super::{Ctx, home_calm, home_cards};
 use crate::theme::Theme;
 
-/// Écran d'accueil, quand au moins un serveur est ajouté : centré et
-/// défilant.
+/// Home screen, when at least one server is added: centered and
+/// scrolling.
 pub(crate) fn render(home: &HomeView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let body = match &home.page {
@@ -42,7 +42,7 @@ pub(crate) fn render(home: &HomeView, ctx: &Ctx) -> Div {
     )
 }
 
-/// Accueil ordinaire : bonjour, chiffres, cartes et mentions.
+/// Ordinary home: greeting, figures, cards and mentions.
 fn busy_page(home: &HomeView, busy: &BusyHomeView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let greeting = greeting(
@@ -66,8 +66,8 @@ fn busy_page(home: &HomeView, busy: &BusyHomeView, ctx: &Ctx) -> Div {
         )
 }
 
-/// Bonjour en deux tons, centré, sous la dernière visite marquée d'un
-/// point de couleur `dot`, et la ligne des serveurs injoignables.
+/// Two-tone greeting, centered, under the last visit marked with a
+/// colored dot `dot`, and the line of unreachable servers.
 pub(crate) fn greeting(
     home: &HomeView,
     title: String,
@@ -95,7 +95,7 @@ pub(crate) fn greeting(
         )
 }
 
-/// « Depuis votre dernier passage · {jour}, {heure} », en pastille.
+/// "Depuis votre dernier passage · {jour}, {heure}", as a badge.
 fn last_visit(text: &str, dot: Hsla, t: &Theme) -> Div {
     div()
         .flex()
@@ -113,13 +113,13 @@ fn last_visit(text: &str, dot: Hsla, t: &Theme) -> Div {
         .child(SharedString::from(text.to_owned()))
 }
 
-/// Petit point de couleur devant un texte.
+/// Small colored dot before a text.
 pub(crate) fn dot_mark(color: Hsla, t: &Theme) -> Div {
     div().flex_none().size(t.space.md).rounded_full().bg(color)
 }
 
-/// Bande des cinq chiffres (F168) ; les mentions de votre nom en corail
-/// quand il y en a.
+/// Strip of the five figures (F168); mentions of your name in coral
+/// when there are any.
 fn figures(figures: &[FigureView], ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     card_surface(t)

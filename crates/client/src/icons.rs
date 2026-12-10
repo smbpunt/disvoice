@@ -1,7 +1,7 @@
-//! Icônes du jeu Lucide (https://lucide.dev, licence ISC, texte dans
-//! `assets/icons/LICENSE`) et logo de l'application (F163), embarqués dans
-//! le binaire par `include_bytes!` : GPUI les lit par cette source, rien
-//! n'est lu sur le disque (F139, F140).
+//! Icons of the Lucide set (https://lucide.dev, ISC license, text in
+//! `assets/icons/LICENSE`) and application logo (F163), embedded in
+//! the binary by `include_bytes!`: GPUI reads them through this source, nothing
+//! is read from disk (F139, F140).
 
 use std::borrow::Cow;
 
@@ -12,34 +12,34 @@ const MIC: &str = "icons/mic.svg";
 const MIC_OFF: &str = "icons/mic-off.svg";
 const HEADPHONES: &str = "icons/headphones.svg";
 const HEADPHONE_OFF: &str = "icons/headphone-off.svg";
-/// Chevron de « ← Accueil », en haut d'un serveur (F165).
+/// Chevron of "← Accueil", at the top of a server (F165).
 pub(crate) const CHEVRON_LEFT: &str = "icons/chevron-left.svg";
-/// Logo de la barre du haut (F163, F164) : les barres de son, dans la
-/// couleur du texte.
+/// Logo of the top bar (F163, F164): the sound bars, in the
+/// text color.
 pub(crate) const LOGO_BARS: &str = "logo/bars.svg";
-/// Logo : le point, dans la couleur de l'accent.
+/// Logo: the dot, in the accent color.
 pub(crate) const LOGO_DOT: &str = "logo/dot.svg";
 
-/// Étoile d'une carte de « Vos serveurs », vide et pleine (F175).
+/// Star of a "Vos serveurs" card, empty and filled (F175).
 pub(crate) const STAR: &str = "icons/star.svg";
 pub(crate) const STAR_FILLED: &str = "icons/star-filled.svg";
-/// Dossier déplié et replié (F176).
+/// Folder expanded and collapsed (F176).
 pub(crate) const CHEVRON_DOWN: &str = "icons/chevron-down.svg";
 pub(crate) const CHEVRON_RIGHT: &str = "icons/chevron-right.svg";
-/// Menu d'un dossier (F176).
+/// Menu of a folder (F176).
 pub(crate) const ELLIPSIS: &str = "icons/ellipsis.svg";
-/// « Nouveau dossier » (F176).
+/// "Nouveau dossier" (F176).
 pub(crate) const FOLDER_PLUS: &str = "icons/folder-plus.svg";
-/// Chat du salon vocal, ouvert depuis la vue d'appel (F184).
+/// Voice channel chat, opened from the call view (F184).
 pub(crate) const MESSAGE_SQUARE: &str = "icons/message-square.svg";
-/// Retour à la vue d'appel depuis le chat du salon vocal (R7).
+/// Back to the call view from the voice channel chat (R7).
 pub(crate) const PHONE: &str = "icons/phone.svg";
-/// Engrenage de la page de réglages (F61, R2).
+/// Gear of the settings page (F61, R2).
 pub(crate) const SETTINGS: &str = "icons/settings.svg";
-/// Bouton emoji de la zone d'écriture (F203).
+/// Emoji button of the composer (F203).
 pub(crate) const SMILE: &str = "icons/smile.svg";
-/// Épinglés : bouton de l'en-tête du chat, marque et ligne d'épinglage
-/// du fil (F218, F219).
+/// Pinned: button of the chat header, mark and pin line
+/// of the thread (F218, F219).
 pub(crate) const PIN: &str = "icons/pin.svg";
 /// Magnifier of the search bar, in the top row (F220).
 pub(crate) const SEARCH: &str = "icons/search.svg";
@@ -50,7 +50,7 @@ pub(crate) const WINDOW_MAXIMIZE: &str = "icons/square.svg";
 pub(crate) const WINDOW_RESTORE: &str = "icons/copy.svg";
 pub(crate) const WINDOW_CLOSE: &str = "icons/x.svg";
 
-/// Boutons de la barre d'outils de la zone d'écriture (F195).
+/// Buttons of the composer toolbar (F195).
 const BOLD: &str = "icons/bold.svg";
 const ITALIC: &str = "icons/italic.svg";
 const STRIKETHROUGH: &str = "icons/strikethrough.svg";
@@ -68,7 +68,7 @@ const PIN_OFF: &str = "icons/pin-off.svg";
 const COPY: &str = WINDOW_RESTORE;
 const TRASH: &str = "icons/trash-2.svg";
 
-/// Fichiers embarqués, par chemin.
+/// Embedded files, by path.
 const EMBEDDED: [(&str, &[u8]); 34] = [
     (MIC, include_bytes!("../assets/icons/mic.svg")),
     (SMILE, include_bytes!("../assets/icons/smile.svg")),
@@ -133,7 +133,7 @@ const EMBEDDED: [(&str, &[u8]); 34] = [
     (TRASH, include_bytes!("../assets/icons/trash-2.svg")),
 ];
 
-/// Source des fichiers de l'interface, donnée à GPUI au lancement.
+/// Source of the interface files, given to GPUI at launch.
 pub(crate) struct Assets;
 
 impl AssetSource for Assets {
@@ -153,7 +153,7 @@ impl AssetSource for Assets {
     }
 }
 
-/// Chemin d'une icône du micro ou du casque, pour `gpui::svg`.
+/// Path of a microphone or headset icon, for `gpui::svg`.
 pub(crate) fn path(icon: VoiceIcon) -> &'static str {
     match icon {
         VoiceIcon::Mic => MIC,
@@ -163,7 +163,7 @@ pub(crate) fn path(icon: VoiceIcon) -> &'static str {
     }
 }
 
-/// Icône d'un bouton de la barre d'outils (F195).
+/// Icon of a toolbar button (F195).
 pub(crate) fn format(button: FormatButton) -> &'static str {
     match button {
         FormatButton::Bold => BOLD,
@@ -210,8 +210,8 @@ mod tests {
         VoiceIcon::HeadphoneOff,
     ];
 
-    /// Chaque icône se charge par la source, depuis le binaire (`Borrowed` :
-    /// les octets embarqués, sans lecture de fichier), et c'est un SVG.
+    /// Each icon loads through the source, from the binary (`Borrowed`:
+    /// the embedded bytes, without reading a file), and is an SVG.
     #[test]
     fn every_embedded_icon_loads_from_the_binary() {
         let library = [
@@ -248,19 +248,19 @@ mod tests {
         for path in logo {
             assert!(loaded_svg(path).contains("viewBox=\"0 0 30 30\""), "{path}");
         }
-        // Chaque fichier embarqué est vérifié ci-dessus, et listé.
+        // Each embedded file is verified above, and listed.
         assert_eq!(icons.len() + logo.len(), EMBEDDED.len());
-        let icons_listed = Assets.list("icons/").expect("liste").len();
-        let logo_listed = Assets.list("logo/").expect("liste").len();
+        let icons_listed = Assets.list("icons/").expect("list").len();
+        let logo_listed = Assets.list("logo/").expect("list").len();
         assert_eq!(icons_listed + logo_listed, EMBEDDED.len());
     }
 
-    /// Fichier chargé par la source, depuis le binaire (`Borrowed`), et
-    /// qui est un SVG.
+    /// File loaded by the source, from the binary (`Borrowed`), and
+    /// which is an SVG.
     fn loaded_svg(path: &str) -> String {
-        let loaded = Assets.load(path).expect("chargement").expect(path);
-        assert!(matches!(loaded, Cow::Borrowed(_)), "{path} lu ailleurs");
-        let text = std::str::from_utf8(&loaded).expect("texte");
+        let loaded = Assets.load(path).expect("loading").expect(path);
+        assert!(matches!(loaded, Cow::Borrowed(_)), "{path} read elsewhere");
+        let text = std::str::from_utf8(&loaded).expect("text");
         assert!(text.trim_start().starts_with("<svg"), "{path}");
         text.to_owned()
     }
@@ -288,7 +288,7 @@ mod tests {
         assert_eq!(paths.len(), ACTIONS.len());
     }
 
-    /// F195 : chaque bouton de la barre a sa propre icône.
+    /// F195: each button of the bar has its own icon.
     #[test]
     fn each_format_button_has_its_own_icon() {
         let mut paths = FormatButton::ALL.map(format).to_vec();

@@ -1,9 +1,9 @@
-//! Vue d'appel (F181) : le nom du salon vocal où l'on est, son nombre de
-//! participants, le bouton de son chat (F184), puis les avatars en grand,
-//! cerclés d'accent quand ils parlent, avec le pictogramme d'un micro ou
-//! d'un casque coupé et un seul état sous le nom. Un clic sur un avatar
-//! ouvre la fiche (F24). Un partage regardé prend la place des avatars
-//! ([`super::call_share`], F185). Tout est calculé par `client-core`.
+//! Call view (F181): the name of the voice channel one is in, its
+//! participant count, the button of its chat (F184), then the large avatars,
+//! ringed with the accent when they speak, with the pictogram of a muted microphone or
+//! headset and a single state under the name. A click on an avatar
+//! opens the profile (F24). A watched share takes the place of the avatars
+//! ([`super::call_share`], F185). Everything is computed by `client-core`.
 
 use disvoice_client_core::app::{CallView, Intent, ParticipantView, StatusTone};
 use disvoice_client_core::i18n::{CommonLabel, VoiceLabel};
@@ -19,8 +19,8 @@ use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
-/// Vue d'appel, à la place du chat : les avatars en grand, ou le partage
-/// regardé avec les avatars en petit au-dessus (F185).
+/// Call view, in place of the chat: the large avatars, or the watched
+/// share with the small avatars above (F185).
 pub(crate) fn render(call: &CallView, ctx: &Ctx) -> Div {
     let body = match &call.share {
         Some(share) => call_share::render(call, share, ctx),
@@ -36,7 +36,7 @@ pub(crate) fn render(call: &CallView, ctx: &Ctx) -> Div {
         .child(body.flex_1().min_h_0())
 }
 
-/// Les participants en grand.
+/// The participants, large.
 fn avatars(call: &CallView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div().flex().child(
@@ -58,9 +58,9 @@ fn avatars(call: &CallView, ctx: &Ctx) -> Div {
     )
 }
 
-/// Nom du salon, nombre de participants, le bouton qui ouvre le chat du
-/// salon sans quitter l'appel (F184) et « Plus d'options », sans action
-/// pour l'instant (R3).
+/// Channel name, participant count, the button that opens the chat of the
+/// channel without leaving the call (F184) and "Plus d'options", without action
+/// for now (R3).
 fn header(call: &CallView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
@@ -75,7 +75,7 @@ fn header(call: &CallView, ctx: &Ctx) -> Div {
         .child(header_buttons(call, ctx))
 }
 
-/// Nom du salon, tronqué s'il le faut, et nombre de participants.
+/// Channel name, truncated if needed, and participant count.
 fn title(call: &CallView, t: &Theme) -> Div {
     div()
         .flex()
@@ -102,8 +102,8 @@ fn title(call: &CallView, t: &Theme) -> Div {
         )
 }
 
-/// Boutons carrés de l'en-tête : le chat du salon, puis « Plus
-/// d'options ».
+/// Square buttons of the header: the channel chat, then "Plus
+/// d'options".
 fn header_buttons(call: &CallView, ctx: &Ctx) -> Div {
     div()
         .flex()
@@ -125,7 +125,7 @@ fn header_buttons(call: &CallView, ctx: &Ctx) -> Div {
         ))
 }
 
-/// Un participant : grand avatar, nom, état ; un clic ouvre sa fiche.
+/// A participant: large avatar, name, state; a click opens their profile.
 fn person(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let status_color = match participant.status.tone() {
@@ -168,8 +168,8 @@ fn person(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElement {
         .on_click(ctx.intents.on_click(Intent::OpenUser(participant.user)))
 }
 
-/// Grand avatar cerclé d'accent quand il parle (F25), avec en bas à
-/// droite le pictogramme de son micro ou de son casque coupé (F140).
+/// Large avatar ringed with the accent when speaking (F25), with at the bottom
+/// right the pictogram of their muted microphone or headset (F140).
 fn ringed(participant: &ParticipantView, t: &Theme) -> Div {
     let badge = (!participant.icons.is_empty()).then(|| {
         raised(t)

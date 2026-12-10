@@ -1,22 +1,22 @@
-//! Dimensions des emojis : sélecteur (F203) et pastilles des réactions
-//! (F206). Les mêmes en clair et en sombre.
+//! Emoji dimensions: picker (F203) and reaction badges
+//! (F206). The same in light and dark.
 
 use gpui::{Pixels, px};
 
-/// Dimensions des emojis.
+/// Emoji dimensions.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct EmojiSizes {
-    /// Côté d'une case de la grille du sélecteur.
+    /// Side of a cell of the picker grid.
     pub(crate) cell: Pixels,
-    /// Emoji d'une case.
+    /// Emoji of a cell.
     pub(crate) glyph: Pixels,
-    /// Cases par ligne de la grille.
+    /// Cells per row of the grid.
     pub(crate) columns: usize,
-    /// Largeur du sélecteur.
+    /// Width of the picker.
     pub(crate) picker_width: Pixels,
-    /// Hauteur de la grille, qui défile.
+    /// Height of the grid, which scrolls.
     pub(crate) grid_height: Pixels,
-    /// Largeur de l'infobulle « qui a réagi ».
+    /// Width of the "who reacted" tooltip.
     pub(crate) tip_width: Pixels,
 }
 
