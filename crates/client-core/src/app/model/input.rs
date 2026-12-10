@@ -97,6 +97,7 @@ impl AppModel {
                 }
             }
             Field::FolderName => self.shelf.edit_name(text),
+            Field::EmojiSearch => self.search_emoji(text),
         }
     }
 
@@ -161,7 +162,7 @@ impl AppModel {
 
     /// Échap : sélecteur de source du partage, fenêtre de mot de passe ou
     /// de confirmation, formulaire, panneau (d'abord ce qu'il a en cours),
-    /// puis modification d'un message.
+    /// sélecteur d'emojis (F203), puis modification d'un message.
     pub(super) fn cancel(&mut self) -> Vec<Command> {
         if self.share.picker_open() {
             return self.cancel_picker();
@@ -190,6 +191,9 @@ impl AppModel {
             return Vec::new();
         }
         if self.screen == Screen::Servers && self.shelf.cancel() {
+            return Vec::new();
+        }
+        if self.reacting.close_picker() {
             return Vec::new();
         }
         self.composer.cancel_edit(&mut self.revisions);

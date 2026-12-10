@@ -22,6 +22,7 @@ mod navigation;
 mod panel_types;
 mod panels;
 mod pins;
+mod reactions;
 mod rich;
 mod server;
 mod server_items;
@@ -55,6 +56,10 @@ pub use panel_types::{
     ParentOption, PushToTalkView, RoleChange, SettingsView, SliderView, TokenView, UserCardView,
 };
 pub use pins::{MessagePinView, PinActionView, PinItemView, PinsBody, PinsView};
+pub use reactions::{
+    ActionView, CategoryTabView, ChipView, EmojiCellView, EmojiPickerView, GridKey, PickerContent,
+    ReactionsView, TipView,
+};
 pub use rich::{Emphasis, Look, NumberedLine, RichBlock, RichLine, RichText, Run};
 pub use server_types::{
     CenterView, ChannelGroup, ChannelItem, ChannelKindView, ChatCall, ServerMenuItem, ServerView,
@@ -207,6 +212,10 @@ impl AppView {
                 .folders
                 .iter()
                 .find_map(|folder| folder.renaming.as_ref().map(|renaming| &renaming.name)),
+            (Field::EmojiSearch, None, MainView::Server(server)) => server
+                .chat()
+                .and_then(|chat| chat.picker.as_ref())
+                .map(|picker| &picker.search),
             (
                 Field::Host
                 | Field::Port
@@ -222,7 +231,8 @@ impl AppView {
                 | Field::ServerName
                 | Field::ServerPassword
                 | Field::BanDuration
-                | Field::FolderName,
+                | Field::FolderName
+                | Field::EmojiSearch,
                 _,
                 _,
             ) => None,
@@ -247,13 +257,15 @@ fn admin_field(admin: &AdminView, field: Field) -> Option<&FieldView> {
         | Field::Composer
         | Field::IdentityPath
         | Field::AdminToken
-        | Field::FolderName => None,
+        | Field::FolderName
+        | Field::EmojiSearch => None,
     }
 }
 
 impl AppModel {
     /// Champ à activer et numéro de son dernier déplacement par Tab : champ
-    /// du formulaire affiché (F71), sinon la zone d'écriture si l'on peut
+    /// du formulaire affiché (F71), sinon la recherche du sélecteur
+    /// d'emojis ouvert (F203), sinon la zone d'écriture si l'on peut
     /// écrire.
     fn focus_target(&self, modal: Option<&ModalView>, main: &MainView) -> (Option<Field>, u64) {
         if let Some(form) = self.keyboard_form() {
@@ -263,14 +275,23 @@ impl AppModel {
             (None, MainView::Server(server)) => server
                 .chat()
                 .filter(|chat| chat.composer.enabled)
-                .map(|_| Field::Composer),
+                .map(|chat| match chat.picker {
+                    Some(_) => Field::EmojiSearch,
+                    None => Field::Composer,
+                }),
             (Some(_), _)
             | (
                 None,
                 MainView::Empty | MainView::Home(_) | MainView::Servers(_) | MainView::Offline(_),
             ) => None,
         };
-        (composer, 0)
+        // Chaque ouverture du sélecteur a son numéro : le focus revient à
+        // sa recherche même quand il se rouvre aussitôt fermé.
+        let opened = match composer {
+            Some(Field::EmojiSearch) => self.reacting.picker.as_ref().map_or(0, |p| p.opened()),
+            _ => 0,
+        };
+        (composer, opened)
     }
 }
 

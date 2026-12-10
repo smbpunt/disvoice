@@ -1,8 +1,9 @@
 //! Zone d'écriture du chat : brouillon en texte brut limité à 2 000
 //! caractères (F30), modification d'un de ses messages (F33), liste des
-//! pseudos proposés après `@` (F113) et boutons de mise en forme (F195,
-//! F196).
+//! pseudos proposés après `@` (F113), boutons de mise en forme (F195,
+//! F196), emoji inséré et complétion `:nom:` (F203, F204).
 
+mod emoji;
 mod format;
 mod mention;
 

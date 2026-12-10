@@ -50,6 +50,12 @@ pub(crate) enum Purpose {
     Token,
     /// Partage d'écran (F117–F124) : la réponse compte, `ack` compris.
     Share(ShareRequest),
+    /// Réaction ajoutée, retirée ou effacée (F207, F210) : un refus de la
+    /// limite à 5 emojis dit le texte de F209.
+    React,
+    /// Qui a réagi à cet emoji de ce message (F208) : un échec est dit
+    /// dans l'infobulle.
+    Reactors(MessageId, disvoice_protocol::Emoji),
     /// Épingler (`Pinned`) ou désépingler (`Unpinned`) un message (F217).
     Pin(PinState),
     /// Page de la liste des épinglés d'un canal (F218) : `None` pour les

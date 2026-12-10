@@ -5,9 +5,9 @@
 
 use disvoice_client_core::app::{ConnectionBadge, Monogram};
 use gpui::{
-    App, ClickEvent, Deferred, Div, ElementId, Hsla, InteractiveElement as _, ParentElement as _,
-    Pixels, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, deferred,
-    div, svg,
+    App, ClickEvent, Deferred, Div, ElementId, Hsla, InteractiveElement as _, MouseDownEvent,
+    ParentElement as _, Pixels, SharedString, Stateful, StatefulInteractiveElement as _,
+    Styled as _, Window, deferred, div, svg,
 };
 
 use crate::theme::Theme;
@@ -351,6 +351,15 @@ pub(crate) fn clickable_card(id: SharedString, t: &Theme) -> Stateful<Div> {
 
 /// Rang de peinture des menus déroulants, au-dessus du reste de la page.
 const MENU_LAYER: usize = 1;
+/// Rang de peinture des infobulles des réactions (F208), au-dessus des
+/// menus.
+pub(crate) const TIP_LAYER: usize = 2;
+
+/// Appui qui laisse le focus où il est (barre d'outils, sélecteur
+/// d'emojis) : `.on_mouse_down(MouseButton::Left, keep_focus)`.
+pub(crate) fn keep_focus(_: &MouseDownEvent, window: &mut Window, _: &mut App) {
+    window.prevent_default();
+}
 
 /// Menu déroulant (menu du serveur, menu d'un dossier) : peint après la
 /// page (`deferred`), à la place que lui donne la mise en page, et qui

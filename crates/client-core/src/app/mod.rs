@@ -16,6 +16,7 @@ mod composer;
 mod debug_export;
 mod describe;
 mod dismiss;
+mod emoji;
 mod field_text;
 mod focus;
 mod form;
@@ -28,6 +29,7 @@ mod modal;
 mod model;
 mod monogram;
 mod panels;
+mod reactions;
 mod runtime;
 mod sliders;
 mod states;
@@ -48,6 +50,8 @@ pub use backdrop::{
 };
 /// Boutons de la barre d'outils de la zone d'écriture (F195).
 pub use composer::{COMPOSER_LINES, FormatButton};
+/// Emojis et réactions (F203 à F210).
+pub use disvoice_protocol::Emoji;
 /// Identifiants et valeurs du protocole présents dans les écrans.
 pub use disvoice_protocol::{
     CategoryId, ChannelAudience, ChannelId, HistoryMode, MessageId, Role, UserId,
@@ -55,6 +59,7 @@ pub use disvoice_protocol::{
 /// Droit de partager l'écran d'un canal (F119) et coupure par un admin
 /// (F108), présents dans les actions.
 pub use disvoice_protocol::{ServerMute, SharePolicy};
+pub use emoji::EmojiCategory;
 /// Messages épinglés (F217, F218).
 pub use intent::PinIntent;
 pub use intent::{
@@ -64,6 +69,7 @@ pub use intent::{
 };
 /// Rangement de « Vos serveurs » (F173 à F179).
 pub use intent::{DropTarget, LibraryIntent};
+pub use intent::{HoverSpot, PointerMove, ReactIntent};
 pub(crate) use interface_prefs::InterfacePrefsError;
 pub use interface_prefs::{Appearance, ThemeChoice};
 pub(crate) use library::LibraryError;
@@ -92,6 +98,10 @@ pub use view::{
     ShareView, ShortcutRowView, ShortcutsView, SliderView, SourceItemView, StatusTone,
     SuggestionView, TokenView, ToolbarButtonView, UserCardView, ViewerView, VoiceBarView,
     VoiceIcon, VoiceLinkView,
+};
+pub use view::{
+    ActionView, CategoryTabView, ChipView, EmojiCellView, EmojiPickerView, GridKey, PickerContent,
+    ReactionsView, TipView,
 };
 /// Accueil (F167 à F171).
 pub use view::{

@@ -128,4 +128,24 @@ impl AppModel {
         slot.show(channel, Pane::Call);
         self.select_server(server, states)
     }
+
+    /// Après une action ou un événement : si le canal affiché a changé, son
+    /// brouillon est gardé et celui du nouveau canal repris.
+    pub(super) fn shown_changed(&mut self, before: Option<(ServerId, ChannelId)>) {
+        let after = self.current();
+        if before == after {
+            return;
+        }
+        self.reacting.forget();
+        let parked = self.composer.park(&mut self.revisions);
+        if let Some(before) = before
+            && !parked.is_empty()
+            && self.slot(before.0).is_some()
+        {
+            self.drafts.insert(before, parked);
+        }
+        let restored = after.and_then(|after| self.drafts.remove(&after));
+        self.composer
+            .unpark(restored.as_deref().unwrap_or_default(), &mut self.revisions);
+    }
 }

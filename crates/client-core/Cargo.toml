@@ -25,7 +25,7 @@ audio = [
 # messages : disvoice-text). Le MCP et le bot s'en
 # passent. L'export de débogage de l'application (F148) y écrit son archive
 # `.zip` (`zip`).
-share = ["audio", "dep:chrono", "dep:disvoice-text", "dep:unicode-segmentation", "dep:zip"]
+share = ["audio", "dep:chrono", "dep:disvoice-text", "dep:emojis", "dep:unicode-segmentation", "dep:zip"]
 # Réduction de bruit « Avancée » (DeepFilterNet 3 par libDF, F126) : modèle
 # et `tract` alourdissent le binaire d'environ 25 Mo. Activée par le client
 # graphique (feature par défaut de `disvoice-client`) ; jamais par le MCP, le
@@ -40,6 +40,10 @@ deep_filter = { workspace = true, optional = true }
 disvoice-protocol.workspace = true
 disvoice-text = { workspace = true, optional = true }
 ed25519-dalek.workspace = true
+# Table des emojis du sélecteur et de la complétion `:nom:` (F203 à F205),
+# feature `share` : la même que celle du type `Emoji` du protocole (version
+# épinglée dans le workspace).
+emojis = { workspace = true, optional = true }
 futures-util.workspace = true
 getrandom.workspace = true
 hex.workspace = true

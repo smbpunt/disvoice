@@ -7,6 +7,7 @@
 mod chat;
 #[cfg(feature = "share")]
 mod pins;
+mod reactions;
 mod unread;
 mod voice;
 mod window;
@@ -24,6 +25,7 @@ use crate::requests::HistoryPage;
 use chat::ChannelChat;
 #[cfg(feature = "share")]
 pub(crate) use pins::{PinAnswer, PinCursor, PinList, PinRefusal, PinRequests, Pinned};
+pub(crate) use reactions::Chip;
 use voice::VoicePresence;
 use window::Page;
 pub(crate) use window::WindowPlace;
@@ -163,11 +165,12 @@ impl ServerState {
             | ServerMessage::SdpAnswer { .. }
             | ServerMessage::IceCandidate { .. }
             | ServerMessage::VoiceTrack { .. } => {}
-            // Protocole 5 : réactions (T66), épinglés (T67) et recherche
-            // (T69) ne sont pas encore tenus dans l'état connu.
-            ServerMessage::ReactionChanged { .. }
-            | ServerMessage::ReactionCleared { .. }
-            | ServerMessage::Reactors { .. }
+            // Réactions (T66) : `state/reactions.rs`.
+            ServerMessage::ReactionChanged { .. } => self.reaction_changed(message),
+            ServerMessage::ReactionCleared { .. } => self.reaction_cleared(message),
+            // `reactors` et `pins` sont tenus par le modèle ; la recherche
+            // (T69) n'est pas encore tenue dans l'état connu.
+            ServerMessage::Reactors { .. }
             | ServerMessage::Pins { .. }
             | ServerMessage::SearchResults { .. } => {}
             // Épingle des messages chargés (F219) ; la liste des épinglés
@@ -189,6 +192,8 @@ impl ServerState {
                 disvoice_protocol::PinState::Unpinned,
             ),
         }
+        // Réactions de la page d'historique prise, s'il y en a une (T66).
+        self.page_reactions(message);
     }
 
     /// Ajoute une page d'historique reçue par `Connection::fetch_history`.

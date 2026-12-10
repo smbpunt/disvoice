@@ -126,6 +126,11 @@ impl Root {
                     input.set_placeholder(&chat.composer.placeholder, cx);
                     input.set_list_open(!chat.composer.suggestions.is_empty());
                 }
+                if let (Field::EmojiSearch, MainView::Server(server)) = (input.field(), &view.main)
+                    && let Some(picker) = server.chat().and_then(|chat| chat.picker.as_ref())
+                {
+                    input.set_placeholder(&picker.placeholder, cx);
+                }
             });
         }
         self.chat_list.follow(&view);

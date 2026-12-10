@@ -7,6 +7,7 @@ mod admin;
 mod field;
 mod library;
 mod pins;
+mod react;
 mod settings;
 mod share;
 
@@ -24,6 +25,7 @@ pub use admin::{AdminIntent, AdminTab, AdminTarget, BanChoice, Moderation};
 pub use field::Field;
 pub use library::{DropTarget, LibraryIntent};
 pub use pins::PinIntent;
+pub use react::{HoverSpot, PointerMove, ReactIntent};
 pub use settings::{LogLevelFilter, SettingsTab};
 pub use share::ShareIntent;
 
@@ -302,6 +304,8 @@ pub enum Intent {
     ShowAllMentions,
     /// Rangement de l'onglet « Vos serveurs » (F173 à F179).
     Library(LibraryIntent),
+    /// Emojis et réactions (F203 à F210).
+    React(ReactIntent),
     /// Messages épinglés du canal affiché (F217, F218).
     Pins(PinIntent),
 }

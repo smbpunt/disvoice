@@ -17,6 +17,7 @@ fn message(id: u64, body: &str) -> MessageView {
         can_delete: false,
         editing: false,
         focused: false,
+        reactions: disvoice_client_core::app::ReactionsView::default(),
         pin: MessagePinView::default(),
     }
 }

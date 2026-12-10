@@ -1942,6 +1942,7 @@ dependencies = [
  "disvoice-server",
  "disvoice-text",
  "ed25519-dalek",
+ "emojis",
  "futures-util",
  "getrandom 0.4.3",
  "hex",
