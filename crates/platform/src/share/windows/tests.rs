@@ -99,7 +99,7 @@ fn check_annex_b(frame: &EncodedFrame) {
         assert_eq!(
             sps[1..3],
             [0x42, 0xe0],
-            "profile {:02x}{:02x}"
+            "profile {:02x}{:02x}",
             sps[1],
             sps[2]
         );
