@@ -1,4 +1,4 @@
-//! Messages envoyés par le client.
+//! Messages sent by the client.
 
 use serde::{Deserialize, Serialize};
 
@@ -18,367 +18,367 @@ use crate::types::text::{
 use crate::types::values::{BanDuration, Bitrate, Position, RequestId};
 use crate::types::voice::{MediaSession, SelfVoice, ServerMute};
 
-/// Trame envoyée par le client : un numéro de requête et le message.
+/// Frame sent by the client: a request number and the message.
 ///
-/// En JSON, les champs du message sont à plat à côté de `request_id` :
+/// In JSON, the message fields are flattened next to `request_id`:
 /// `{"request_id":1,"type":"leave_voice"}`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ClientFrame {
-    /// Numéro choisi par le client, renvoyé dans l'erreur éventuelle.
+    /// Number chosen by the client, returned in the error if any.
     pub request_id: RequestId,
-    /// Message proprement dit.
+    /// The message proper.
     #[serde(flatten)]
     pub message: ClientMessage,
 }
 
-/// Message du client vers le serveur, typé par le champ `type`.
+/// Message from the client to the server, tagged by the `type` field.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ClientMessage {
-    // --- Connexion ---
-    /// Réponse au défi de `hello` : premier et seul message accepté avant
-    /// l'authentification.
+    // --- Connection ---
+    /// Answer to the `hello` challenge: first and only message accepted
+    /// before authentication.
     Auth {
-        /// Version de protocole du client.
+        /// Protocol version of the client.
         protocol_version: u32,
-        /// Clé publique de l'identité (F02).
+        /// Public key of the identity (F02).
         public_key: PublicKey,
-        /// Pseudo demandé (unique sur le serveur, F04).
+        /// Requested nickname (unique on the server, F04).
         nickname: Nickname,
-        /// Mot de passe serveur ; `null` ou absent pour un serveur public.
+        /// Server password; `null` or absent for a public server.
         #[serde(default)]
         password: Option<ServerPassword>,
-        /// Signature Ed25519 de `auth_payload(challenge)`.
+        /// Ed25519 signature of `auth_payload(challenge)`.
         signature: Signature,
     },
-    /// Saisie du jeton admin du premier démarrage (F42).
+    /// Entry of the first-start admin token (F42).
     RedeemAdminToken {
-        /// Jeton affiché dans les logs du serveur.
+        /// Token displayed in the server logs.
         token: AdminToken,
     },
 
-    // --- Catégories et canaux (admins, F13) ---
-    /// Crée une catégorie en dernière position.
+    // --- Categories and channels (admins, F13) ---
+    /// Creates a category in last position.
     CreateCategory {
-        /// Nom de la catégorie.
+        /// Name of the category.
         name: CategoryName,
     },
-    /// Renomme une catégorie.
+    /// Renames a category.
     RenameCategory {
-        /// Catégorie visée.
+        /// Targeted category.
         category_id: CategoryId,
-        /// Nouveau nom.
+        /// New name.
         name: CategoryName,
     },
-    /// Déplace une catégorie à une nouvelle position.
+    /// Moves a category to a new position.
     MoveCategory {
-        /// Catégorie visée.
+        /// Targeted category.
         category_id: CategoryId,
-        /// Nouvelle position (bornée au nombre de catégories).
+        /// New position (bounded by the number of categories).
         position: Position,
     },
-    /// Supprime une catégorie ; ses canaux passent hors catégorie.
+    /// Deletes a category; its channels move outside any category.
     DeleteCategory {
-        /// Catégorie visée.
+        /// Targeted category.
         category_id: CategoryId,
     },
-    /// Crée un canal en dernière position de sa catégorie.
+    /// Creates a channel in last position of its category.
     CreateChannel {
-        /// Catégorie parente ; `null` pour hors catégorie.
+        /// Parent category; `null` for outside any category.
         category_id: Option<CategoryId>,
-        /// Nom du canal.
+        /// Name of the channel.
         name: ChannelName,
-        /// Vocal ou texte ; un canal vocal prend le débit par défaut.
+        /// Voice or text; a voice channel takes the default bitrate.
         channel_type: ChannelType,
     },
-    /// Renomme un canal.
+    /// Renames a channel.
     RenameChannel {
-        /// Canal visé.
+        /// Targeted channel.
         channel_id: ChannelId,
-        /// Nouveau nom.
+        /// New name.
         name: ChannelName,
     },
-    /// Déplace un canal, éventuellement dans une autre catégorie.
+    /// Moves a channel, possibly into another category.
     MoveChannel {
-        /// Canal visé.
+        /// Targeted channel.
         channel_id: ChannelId,
-        /// Catégorie de destination ; `null` pour hors catégorie.
+        /// Destination category; `null` for outside any category.
         category_id: Option<CategoryId>,
-        /// Position dans la catégorie de destination.
+        /// Position in the destination category.
         position: Position,
     },
-    /// Supprime un canal et son historique.
+    /// Deletes a channel and its history.
     DeleteChannel {
-        /// Canal visé.
+        /// Targeted channel.
         channel_id: ChannelId,
     },
-    /// Règle le débit audio d'un canal vocal (F26).
+    /// Sets the audio bitrate of a voice channel (F26).
     SetChannelBitrate {
-        /// Canal vocal visé.
+        /// Targeted voice channel.
         channel_id: ChannelId,
-        /// Nouveau débit.
+        /// New bitrate.
         bitrate: Bitrate,
     },
-    /// Règle l'historique d'un canal (F53, F57).
+    /// Sets the history of a channel (F53, F57).
     SetChannelHistory {
-        /// Canal visé.
+        /// Targeted channel.
         channel_id: ChannelId,
-        /// Nouveau réglage.
+        /// New setting.
         history: HistoryMode,
     },
-    /// Réserve un canal aux admins ou le rend à tous (F73).
+    /// Restricts a channel to admins or gives it back to everyone (F73).
     SetChannelAudience {
-        /// Canal visé.
+        /// Targeted channel.
         channel_id: ChannelId,
-        /// Nouveau réglage.
+        /// New setting.
         audience: ChannelAudience,
     },
-    /// Règle le droit de partager son écran d'un canal vocal (F119).
+    /// Sets the right to share one's screen in a voice channel (F119).
     SetChannelShare {
-        /// Canal vocal visé.
+        /// Targeted voice channel.
         channel_id: ChannelId,
-        /// Nouveau réglage.
+        /// New setting.
         share: SharePolicy,
     },
-    /// Active ou désactive la mise en forme du chat d'un canal (F199).
+    /// Enables or disables the chat formatting of a channel (F199).
     SetChannelFormatting {
-        /// Canal visé.
+        /// Targeted channel.
         channel_id: ChannelId,
-        /// Nouveau réglage.
+        /// New setting.
         formatting: ChannelFormatting,
     },
 
-    // --- Vocal ---
-    /// Rejoint un canal vocal ; quitte le précédent sur ce serveur (F07).
+    // --- Voice ---
+    /// Joins a voice channel; leaves the previous one on this server (F07).
     JoinVoice {
-        /// Canal vocal à rejoindre.
+        /// Voice channel to join.
         channel_id: ChannelId,
-        /// Micro et casque choisis, connus dès l'arrivée (F140).
+        /// Chosen microphone and headset, known from arrival (F140).
         self_voice: SelfVoice,
     },
-    /// Quitte le canal vocal courant.
+    /// Leaves the current voice channel.
     LeaveVoice,
-    /// Change son état micro/casque pendant qu'on est en vocal (F140).
+    /// Changes one's microphone/headset state while in voice (F140).
     SetSelfVoice {
-        /// Nouvel état.
+        /// New state.
         state: SelfVoice,
     },
-    /// Offre SDP du client (ouverture ou renégociation d'une session WebRTC).
+    /// SDP offer from the client (opening or renegotiation of a WebRTC session).
     SdpOffer {
-        /// Session visée.
+        /// Targeted session.
         session: MediaSession,
-        /// Description de session.
+        /// Session description.
         sdp: SessionDescription,
     },
-    /// Réponse SDP du client à une offre du serveur (renégociation).
+    /// SDP answer from the client to an offer of the server (renegotiation).
     SdpAnswer {
-        /// Session visée.
+        /// Targeted session.
         session: MediaSession,
-        /// Description de session.
+        /// Session description.
         sdp: SessionDescription,
     },
-    /// Candidat ICE local du client.
+    /// Local ICE candidate of the client.
     IceCandidate {
-        /// Session visée.
+        /// Targeted session.
         session: MediaSession,
-        /// Ligne de candidat.
+        /// Candidate line.
         candidate: IceCandidateLine,
     },
-    /// Le client commence ou arrête de parler (F25).
+    /// The client starts or stops speaking (F25).
     SetSpeaking {
-        /// Nouvel état.
+        /// New state.
         state: SpeakingState,
     },
 
-    // --- Modération vocale (admins, F108 à F111) ---
-    /// Coupe ou rétablit le micro d'un utilisateur, connecté ou non.
+    // --- Voice moderation (admins, F108 to F111) ---
+    /// Mutes or unmutes the microphone of a user, connected or not.
     ServerMute {
-        /// Utilisateur visé.
+        /// Targeted user.
         user_id: UserId,
-        /// Coupé ou rétabli.
+        /// Muted or restored.
         state: ServerMute,
     },
-    /// Déplace un utilisateur en vocal vers un autre canal vocal.
+    /// Moves a user in voice to another voice channel.
     MoveVoice {
-        /// Utilisateur visé.
+        /// Targeted user.
         user_id: UserId,
-        /// Canal vocal de destination.
+        /// Destination voice channel.
         channel_id: ChannelId,
     },
-    /// Sort un utilisateur du vocal ; il reste connecté.
+    /// Removes a user from voice; they stay connected.
     RemoveFromVoice {
-        /// Utilisateur visé.
+        /// Targeted user.
         user_id: UserId,
     },
 
-    // --- Partage d'écran (F117 à F124) ---
-    /// Annonce un partage dans son canal vocal.
+    // --- Screen sharing (F117 to F124) ---
+    /// Announces a share in one's voice channel.
     StartShare {
-        /// Écran entier ou fenêtre.
+        /// Whole screen or window.
         source: ShareSource,
-        /// Avec ou sans son.
+        /// With or without sound.
         audio: ShareAudio,
     },
-    /// Arrête son partage, ou celui d'un autre pour un admin.
+    /// Stops one's share, or another's for an admin.
     StopShare {
-        /// Partageur.
+        /// Sharer.
         user_id: UserId,
     },
-    /// Regarde ce partage ; remplace celui qu'on regardait.
+    /// Watches this share; replaces the one being watched.
     WatchShare {
-        /// Partageur.
+        /// Sharer.
         user_id: UserId,
     },
-    /// Ne regarde plus aucun partage.
+    /// Stops watching any share.
     UnwatchShare,
 
     // --- Chat ---
-    /// Envoie un message dans un canal (F30).
+    /// Sends a message in a channel (F30).
     SendMessage {
-        /// Canal visé.
+        /// Targeted channel.
         channel_id: ChannelId,
-        /// Texte tel qu'écrit.
+        /// Text as written.
         body: MessageBody,
-        /// Message auquel il répond (F211) ; `null` ou absent : aucun.
+        /// Message it replies to (F211); `null` or absent: none.
         #[serde(default)]
         reply_to: Option<MessageId>,
     },
-    /// Modifie un de ses messages (F33).
+    /// Edits one of one's messages (F33).
     EditMessage {
-        /// Message visé.
+        /// Targeted message.
         message_id: MessageId,
-        /// Nouveau texte.
+        /// New text.
         body: MessageBody,
     },
-    /// Supprime un message : le sien, ou n'importe lequel pour un admin (F33, F34).
+    /// Deletes a message: one's own, or any for an admin (F33, F34).
     DeleteMessage {
-        /// Message visé.
+        /// Targeted message.
         message_id: MessageId,
     },
-    /// Demande une page de 50 messages au plus, placée par son ancre
-    /// (F32, F214) ; réponse `history`.
+    /// Requests a page of at most 50 messages, placed by its anchor
+    /// (F32, F214); answer `history`.
     FetchHistory {
-        /// Canal visé.
+        /// Targeted channel.
         channel_id: ChannelId,
-        /// Où commence la page.
+        /// Where the page starts.
         anchor: HistoryAnchor,
     },
-    /// Marque un canal comme lu jusqu'à ce message inclus (F35).
+    /// Marks a channel as read up to this message included (F35).
     MarkRead {
-        /// Canal visé.
+        /// Targeted channel.
         channel_id: ChannelId,
-        /// Dernier message lu.
+        /// Last read message.
         message_id: MessageId,
     },
-    /// Ajoute sa réaction à un message (F206).
+    /// Adds one's reaction to a message (F206).
     AddReaction {
-        /// Message visé.
+        /// Targeted message.
         message_id: MessageId,
         /// Emoji.
         emoji: Emoji,
     },
-    /// Retire sa réaction d'un message (F206).
+    /// Removes one's reaction from a message (F206).
     RemoveReaction {
-        /// Message visé.
+        /// Targeted message.
         message_id: MessageId,
         /// Emoji.
         emoji: Emoji,
     },
-    /// Retire cet emoji du message, pour tous (admins, F210).
+    /// Removes this emoji from the message, for everyone (admins, F210).
     ClearReaction {
-        /// Message visé.
+        /// Targeted message.
         message_id: MessageId,
         /// Emoji.
         emoji: Emoji,
     },
-    /// Demande qui a réagi avec cet emoji (F208) ; réponse `reactors`.
+    /// Asks who reacted with this emoji (F208); answer `reactors`.
     FetchReactors {
-        /// Message visé.
+        /// Targeted message.
         message_id: MessageId,
         /// Emoji.
         emoji: Emoji,
     },
-    /// Épingle un message (admins, F217).
+    /// Pins a message (admins, F217).
     PinMessage {
-        /// Message visé.
+        /// Targeted message.
         message_id: MessageId,
     },
-    /// Désépingle un message (admins, F217).
+    /// Unpins a message (admins, F217).
     UnpinMessage {
-        /// Message visé.
+        /// Targeted message.
         message_id: MessageId,
     },
-    /// Demande une page de messages épinglés (F218) ; réponse `pins`.
+    /// Requests a page of pinned messages (F218); answer `pins`.
     FetchPins {
-        /// Canal visé.
+        /// Targeted channel.
         channel_id: ChannelId,
-        /// Épinglés plus anciens que ce message ; `null` : les plus récents.
+        /// Pinned messages older than this message; `null`: the most recent.
         before: Option<MessageId>,
     },
-    /// Cherche dans les messages (F220, F221) ; réponse `search_results`.
+    /// Searches in messages (F220, F221); answer `search_results`.
     SearchMessages {
-        /// Un canal ou tout le serveur.
+        /// A channel or the whole server.
         scope: SearchScope,
-        /// Texte cherché.
+        /// Searched text.
         query: SearchQuery,
-        /// Résultats plus anciens que ce message ; `null` : les plus récents.
+        /// Results older than this message; `null`: the most recent.
         before: Option<MessageId>,
     },
 
-    // --- Modération et administration (admins) ---
-    /// Expulse un utilisateur connecté.
+    // --- Moderation and administration (admins) ---
+    /// Kicks a connected user.
     Kick {
-        /// Utilisateur visé.
+        /// Targeted user.
         user_id: UserId,
     },
-    /// Bannit une identité, définitivement ou pour une durée (F41).
+    /// Bans an identity, permanently or for a duration (F41).
     Ban {
-        /// Utilisateur visé.
+        /// Targeted user.
         user_id: UserId,
-        /// Durée du bannissement.
+        /// Duration of the ban.
         duration: BanDuration,
     },
-    /// Lève le bannissement d'une identité (F90).
+    /// Lifts the ban of an identity (F90).
     Unban {
-        /// Identité bannie.
+        /// Banned identity.
         public_key: PublicKey,
     },
-    /// Promeut ou rétrograde un utilisateur.
+    /// Promotes or demotes a user.
     SetRole {
-        /// Utilisateur visé.
+        /// Targeted user.
         user_id: UserId,
-        /// Nouveau rôle.
+        /// New role.
         role: Role,
     },
-    /// Renomme le serveur.
+    /// Renames the server.
     SetServerName {
-        /// Nouveau nom.
+        /// New name.
         name: ServerName,
     },
-    /// Change le mot de passe serveur ; `null` rend le serveur public.
+    /// Changes the server password; `null` makes the server public.
     SetServerPassword {
-        /// Nouveau mot de passe.
+        /// New password.
         password: Option<ServerPassword>,
     },
 
-    // --- Configuration (admins, F87 à F89) ---
-    /// Demande la configuration courante ; réponse `config`.
+    // --- Configuration (admins, F87 to F89) ---
+    /// Requests the current configuration; answer `config`.
     GetConfig,
-    /// Demande ce qu'appliquer ce TOML changerait, sans rien modifier ;
-    /// réponse `config_plan`.
+    /// Asks what applying this TOML would change, without modifying
+    /// anything; answer `config_plan`.
     PlanConfig {
-        /// Configuration voulue.
+        /// Desired configuration.
         toml: ConfigText,
-        /// Révision reçue dans `config`.
+        /// Revision received in `config`.
         base_revision: ConfigRevision,
     },
-    /// Applique ce TOML, en entier ou pas du tout ; réponse `config_applied`.
+    /// Applies this TOML, entirely or not at all; answer `config_applied`.
     ApplyConfig {
-        /// Configuration voulue.
+        /// Desired configuration.
         toml: ConfigText,
-        /// Révision reçue dans `config`.
+        /// Revision received in `config`.
         base_revision: ConfigRevision,
-        /// Suppressions acceptées ou non (F89).
+        /// Deletions accepted or not (F89).
         deletions: DeletionPolicy,
     },
 }

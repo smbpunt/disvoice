@@ -1,5 +1,5 @@
-//! Configuration du serveur échangée par le protocole (F87 à F89) : texte
-//! TOML borné, changements d'un plan et politique de suppression.
+//! Server configuration exchanged over the protocol (F87 to F89): bounded
+//! TOML text, changes of a plan and deletion policy.
 
 use std::fmt;
 
@@ -9,14 +9,14 @@ use crate::constants::{MAX_CHANGE_SUMMARY_CHARS, MAX_CONFIG_BYTES};
 use crate::error::ValidationError;
 use crate::types::text::{BoundedText, Edges, Lines, TextRule};
 
-/// Configuration TOML, 1 à 32 768 octets, sans caractère de contrôle autre
-/// que saut de ligne, retour chariot et tabulation : elle tient dans une
-/// trame de 64 Kio, échappement JSON compris. En JSON : une chaîne.
+/// TOML configuration, 1 to 32,768 bytes, without control characters other
+/// than line feed, carriage return and tab: it fits in a 64 KiB frame, JSON
+/// escaping included. In JSON: a string.
 #[derive(Clone, PartialEq, Eq)]
 pub struct ConfigText(String);
 
 impl ConfigText {
-    /// Valide et construit le texte.
+    /// Validates and builds the text.
     pub fn new(value: impl Into<String>) -> Result<Self, ValidationError> {
         let value = value.into();
         if value.is_empty() {
@@ -42,12 +42,12 @@ impl ConfigText {
         Ok(Self(value))
     }
 
-    /// Contenu du texte.
+    /// Content of the text.
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
-    /// Rend la chaîne sous-jacente.
+    /// Returns the underlying string.
     pub fn into_inner(self) -> String {
         self.0
     }
@@ -55,7 +55,7 @@ impl ConfigText {
 
 impl fmt::Debug for ConfigText {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "ConfigText({} octets)", self.0.len())
+        write!(f, "ConfigText({} bytes)", self.0.len())
     }
 }
 
@@ -78,7 +78,7 @@ impl<'de> Deserialize<'de> for ConfigText {
     }
 }
 
-/// Règle du résumé d'un changement : 1 à 512 caractères, une ligne.
+/// Rule for the summary of a change: 1 to 512 characters, one line.
 #[derive(Debug)]
 pub enum ChangeSummaryRule {}
 impl TextRule for ChangeSummaryRule {
@@ -89,41 +89,41 @@ impl TextRule for ChangeSummaryRule {
     const EDGES: Edges = Edges::Trimmed;
 }
 
-/// Phrase en clair qui décrit un changement, par exemple « supprime
-/// #général et ses 340 messages » (F88).
+/// Plain-language sentence describing a change, for example "supprime
+/// #général et ses 340 messages" (F88).
 pub type ChangeSummary = BoundedText<ChangeSummaryRule>;
 
-/// Nature d'un changement du plan.
+/// Kind of a plan change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChangeAction {
-    /// Élément créé (canal, catégorie, admin, bannissement).
+    /// Element created (channel, category, admin, ban).
     Create,
-    /// Élément modifié (nom, place, réglage, fin d'un bannissement).
+    /// Element modified (name, position, setting, end of a ban).
     Modify,
-    /// Élément supprimé (canal et son historique, catégorie, admin,
-    /// bannissement).
+    /// Element deleted (channel and its history, category, admin,
+    /// ban).
     Delete,
-    /// Changement pris en compte au redémarrage seulement (réseau).
+    /// Change taken into account only at restart (network).
     Restart,
 }
 
-/// Un changement d'un plan de configuration.
+/// A change of a configuration plan.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConfigChange {
-    /// Nature du changement.
+    /// Kind of the change.
     pub action: ChangeAction,
-    /// Description en clair.
+    /// Plain-language description.
     pub summary: ChangeSummary,
 }
 
-/// Que faire d'un plan qui supprime quelque chose (F89).
+/// What to do with a plan that deletes something (F89).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DeletionPolicy {
-    /// Refuser tout le plan (`deletions_not_allowed`).
+    /// Reject the whole plan (`deletions_not_allowed`).
     Refuse,
-    /// Appliquer les suppressions.
+    /// Apply the deletions.
     Allow,
 }
 
@@ -149,7 +149,7 @@ mod tests {
         assert!(ConfigText::new("").is_err());
         assert!(ConfigText::new("a".repeat(MAX_CONFIG_BYTES)).is_ok());
         assert!(ConfigText::new("a".repeat(MAX_CONFIG_BYTES + 1)).is_err());
-        // « é » compte deux octets.
+        // "é" counts as two bytes.
         assert!(ConfigText::new("é".repeat(MAX_CONFIG_BYTES / 2 + 1)).is_err());
         assert!(ConfigText::new("a = 1\r\n\tb = 2\n").is_ok());
         assert!(ConfigText::new("a = \u{1}").is_err());
@@ -194,8 +194,8 @@ mod tests {
         );
     }
 
-    /// Une configuration de taille maximale, pleine de caractères à échapper,
-    /// tient dans une trame WebSocket.
+    /// A maximum-size configuration, full of characters to escape, fits in a
+    /// WebSocket frame.
     #[test]
     fn largest_config_fits_in_a_frame() {
         let line = "# \"commentaire\"\tcité\n";
@@ -209,6 +209,6 @@ mod tests {
             },
         };
         let json = serde_json::to_string(&message).unwrap();
-        assert!(json.len() <= MAX_FRAME_BYTES, "{} octets", json.len());
+        assert!(json.len() <= MAX_FRAME_BYTES, "{} bytes", json.len());
     }
 }

@@ -1,4 +1,4 @@
-//! Textes bornés, validés à la construction.
+//! Bounded texts, validated at construction.
 
 use std::fmt;
 use std::marker::PhantomData;
@@ -11,47 +11,47 @@ use crate::constants::{
 };
 use crate::error::ValidationError;
 
-/// Sauts de ligne autorisés ou non.
+/// Whether line breaks are allowed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lines {
-    /// Une seule ligne.
+    /// A single line.
     Single,
-    /// Sauts de ligne et tabulations autorisés.
+    /// Line breaks and tabs allowed.
     Multi,
 }
 
-/// Espaces en début et en fin de texte.
+/// Whitespace at the start and end of the text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Edges {
-    /// Interdits.
+    /// Forbidden.
     Trimmed,
-    /// Autorisés.
+    /// Allowed.
     Free,
 }
 
-/// Règle de validation d'un texte borné.
+/// Validation rule of a bounded text.
 pub trait TextRule {
-    /// Nom du champ, repris dans les erreurs.
+    /// Name of the field, repeated in errors.
     const FIELD: &'static str;
-    /// Longueur minimale, en caractères.
+    /// Minimum length, in characters.
     const MIN_CHARS: usize;
-    /// Longueur maximale, en caractères.
+    /// Maximum length, in characters.
     const MAX_CHARS: usize;
-    /// Une ou plusieurs lignes.
+    /// One or several lines.
     const LINES: Lines;
-    /// Espaces en bord interdits ou non.
+    /// Whether edge whitespace is forbidden.
     const EDGES: Edges;
 }
 
-/// Texte dont la longueur et le contenu respectent la règle `R`.
-/// En JSON : une chaîne.
+/// Text whose length and content comply with the rule `R`.
+/// In JSON: a string.
 pub struct BoundedText<R> {
     value: String,
     rule: PhantomData<fn() -> R>,
 }
 
 impl<R: TextRule> BoundedText<R> {
-    /// Valide et construit le texte.
+    /// Validates and builds the text.
     pub fn new(value: impl Into<String>) -> Result<Self, ValidationError> {
         let value = value.into();
         validate::<R>(&value)?;
@@ -61,12 +61,12 @@ impl<R: TextRule> BoundedText<R> {
         })
     }
 
-    /// Contenu du texte.
+    /// Content of the text.
     pub fn as_str(&self) -> &str {
         &self.value
     }
 
-    /// Rend la chaîne sous-jacente.
+    /// Returns the underlying string.
     pub fn into_inner(self) -> String {
         self.value
     }
@@ -142,7 +142,7 @@ impl<'de, R: TextRule> Deserialize<'de> for BoundedText<R> {
     }
 }
 
-/// Règle des pseudos : 2 à 32 caractères, une ligne, sans espace en bord.
+/// Rule for nicknames: 2 to 32 characters, one line, no edge whitespace.
 #[derive(Debug)]
 pub enum NicknameRule {}
 impl TextRule for NicknameRule {
@@ -153,7 +153,7 @@ impl TextRule for NicknameRule {
     const EDGES: Edges = Edges::Trimmed;
 }
 
-/// Règle des messages de chat : 1 à 2000 caractères, texte brut multiligne (F30).
+/// Rule for chat messages: 1 to 2000 characters, multiline plain text (F30).
 #[derive(Debug)]
 pub enum MessageBodyRule {}
 impl TextRule for MessageBodyRule {
@@ -164,7 +164,7 @@ impl TextRule for MessageBodyRule {
     const EDGES: Edges = Edges::Free;
 }
 
-/// Règle des noms (serveur, catégorie, canal) : 1 à 64 caractères, une ligne.
+/// Rule for names (server, category, channel): 1 to 64 characters, one line.
 #[derive(Debug)]
 pub enum NameRule {}
 impl TextRule for NameRule {
@@ -175,7 +175,7 @@ impl TextRule for NameRule {
     const EDGES: Edges = Edges::Trimmed;
 }
 
-/// Règle du mot de passe serveur : 1 à 128 caractères, une ligne.
+/// Rule for the server password: 1 to 128 characters, one line.
 #[derive(Debug)]
 pub enum PasswordRule {}
 impl TextRule for PasswordRule {
@@ -186,7 +186,7 @@ impl TextRule for PasswordRule {
     const EDGES: Edges = Edges::Free;
 }
 
-/// Règle des descriptions de session SDP.
+/// Rule for SDP session descriptions.
 #[derive(Debug)]
 pub enum SdpRule {}
 impl TextRule for SdpRule {
@@ -197,7 +197,7 @@ impl TextRule for SdpRule {
     const EDGES: Edges = Edges::Free;
 }
 
-/// Règle des lignes de candidat ICE.
+/// Rule for ICE candidate lines.
 #[derive(Debug)]
 pub enum IceCandidateRule {}
 impl TextRule for IceCandidateRule {
@@ -208,7 +208,7 @@ impl TextRule for IceCandidateRule {
     const EDGES: Edges = Edges::Trimmed;
 }
 
-/// Règle des identifiants de média WebRTC (`mid`).
+/// Rule for WebRTC media identifiers (`mid`).
 #[derive(Debug)]
 pub enum MediaIdRule {}
 impl TextRule for MediaIdRule {
@@ -219,8 +219,8 @@ impl TextRule for MediaIdRule {
     const EDGES: Edges = Edges::Trimmed;
 }
 
-/// Règle d'une recherche : 1 à 100 caractères, une ligne, pas uniquement
-/// des blancs (F221).
+/// Rule for a search: 1 to 100 characters, one line, not whitespace-only
+/// (F221).
 #[derive(Debug)]
 pub enum SearchQueryRule {}
 impl TextRule for SearchQueryRule {
@@ -231,41 +231,41 @@ impl TextRule for SearchQueryRule {
     const EDGES: Edges = Edges::Free;
 }
 
-/// Pseudo d'un utilisateur.
+/// Nickname of a user.
 pub type Nickname = BoundedText<NicknameRule>;
-/// Corps d'un message de chat.
+/// Body of a chat message.
 pub type MessageBody = BoundedText<MessageBodyRule>;
-/// Nom d'un serveur.
+/// Name of a server.
 pub type ServerName = BoundedText<NameRule>;
-/// Nom d'une catégorie.
+/// Name of a category.
 pub type CategoryName = BoundedText<NameRule>;
-/// Nom d'un canal.
+/// Name of a channel.
 pub type ChannelName = BoundedText<NameRule>;
-/// Mot de passe serveur en clair (transmis uniquement sous TLS).
+/// Server password in clear (transmitted over TLS only).
 pub type ServerPassword = BoundedText<PasswordRule>;
-/// Description de session SDP (offre ou réponse WebRTC).
+/// SDP session description (WebRTC offer or answer).
 pub type SessionDescription = BoundedText<SdpRule>;
-/// Ligne de candidat ICE (`candidate:…`).
+/// ICE candidate line (`candidate:…`).
 pub type IceCandidateLine = BoundedText<IceCandidateRule>;
-/// Identifiant de média WebRTC (`mid`) d'une piste audio.
+/// WebRTC media identifier (`mid`) of an audio track.
 pub type MediaId = BoundedText<MediaIdRule>;
-/// Texte d'une recherche dans les messages.
+/// Text of a search in messages.
 pub type SearchQuery = BoundedText<SearchQueryRule>;
 
-/// Clé de comparaison d'un pseudo : deux pseudos de même clé sont considérés
-/// identiques pour l'unicité (F04), sans tenir compte de la casse.
+/// Comparison key of a nickname: two nicknames with the same key are
+/// considered identical for uniqueness (F04), ignoring case.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct NicknameKey(String);
 
 impl NicknameKey {
-    /// Contenu de la clé.
+    /// Content of the key.
     pub fn as_str(&self) -> &str {
         &self.0
     }
 }
 
 impl BoundedText<NicknameRule> {
-    /// Clé d'unicité du pseudo (insensible à la casse).
+    /// Uniqueness key of the nickname (case-insensitive).
     pub fn key(&self) -> NicknameKey {
         NicknameKey(self.value.to_lowercase())
     }

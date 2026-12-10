@@ -1,4 +1,4 @@
-//! Mentions d'un message, résolues par le serveur (F112, F114).
+//! Mentions of a message, resolved by the server (F112, F114).
 
 use serde::{Deserialize, Serialize};
 
@@ -6,14 +6,14 @@ use crate::constants::MAX_MENTIONS;
 use crate::error::ValidationError;
 use crate::types::ids::UserId;
 
-/// Utilisateurs mentionnés : 0 à `MAX_MENTIONS`, sans doublon, par
-/// identifiant croissant. En JSON : une liste d'entiers.
+/// Mentioned users: 0 to `MAX_MENTIONS`, without duplicates, by ascending
+/// identifier. In JSON: a list of integers.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "Vec<UserId>", into = "Vec<UserId>")]
 pub struct MentionedUsers(Vec<UserId>);
 
 impl MentionedUsers {
-    /// Valide et construit la liste ; l'ordre reçu ne compte pas.
+    /// Validates and builds the list; the received order does not matter.
     pub fn new(mut users: Vec<UserId>) -> Result<Self, ValidationError> {
         if users.len() > MAX_MENTIONS {
             return Err(ValidationError::OutOfRange {
@@ -32,12 +32,12 @@ impl MentionedUsers {
         Ok(Self(users))
     }
 
-    /// Utilisateurs, par identifiant croissant.
+    /// Users, by ascending identifier.
     pub fn as_slice(&self) -> &[UserId] {
         &self.0
     }
 
-    /// Cet utilisateur est-il dans la liste ?
+    /// Is this user in the list?
     pub fn contains(&self, user: UserId) -> bool {
         self.0.binary_search(&user).is_ok()
     }
@@ -56,32 +56,32 @@ impl From<MentionedUsers> for Vec<UserId> {
     }
 }
 
-/// Qui un message mentionne.
+/// Whom a message mentions.
 ///
-/// En JSON : `{"kind":"users","users":[3,7]}` ou `{"kind":"everyone"}`.
+/// In JSON: `{"kind":"users","users":[3,7]}` or `{"kind":"everyone"}`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum MentionSet {
-    /// Ces utilisateurs (`@pseudo`).
+    /// These users (`@nickname`).
     Users {
-        /// Utilisateurs mentionnés.
+        /// Mentioned users.
         users: MentionedUsers,
     },
-    /// Tous ceux qui peuvent lire le canal (`@tous`, écrit par un admin).
+    /// Everyone who can read the channel (`@tous`, written by an admin).
     Everyone,
 }
 
 impl MentionSet {
-    /// Aucune mention.
+    /// No mention.
     pub fn none() -> Self {
         MentionSet::Users {
             users: MentionedUsers::default(),
         }
     }
 
-    /// Le message mentionne-t-il cet utilisateur ? `@tous` mentionne tout
-    /// le monde ; l'auteur ne se mentionne jamais, c'est à l'appelant de
-    /// l'écarter.
+    /// Does the message mention this user? `@tous` mentions everyone; the
+    /// author never mentions themselves, it is up to the caller to rule
+    /// them out.
     pub fn mentions(&self, user: UserId) -> bool {
         match self {
             MentionSet::Users { users } => users.contains(user),

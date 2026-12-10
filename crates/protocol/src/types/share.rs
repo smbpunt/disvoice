@@ -1,5 +1,5 @@
-//! Partage d'écran (F117 à F125) : droit de partager d'un canal, partages
-//! en cours et plafond de débit.
+//! Screen sharing (F117 to F125): a channel's right to share, ongoing
+//! shares and bitrate cap.
 
 use serde::{Deserialize, Serialize};
 
@@ -9,68 +9,68 @@ use crate::constants::{
 use crate::error::ValidationError;
 use crate::types::ids::{ChannelId, UserId};
 
-/// Qui peut partager son écran dans un canal vocal (F119). En JSON :
-/// `"everyone"`, `"admins"` ou `"nobody"`.
+/// Who can share their screen in a voice channel (F119). In JSON:
+/// `"everyone"`, `"admins"` or `"nobody"`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SharePolicy {
-    /// Tout participant du canal ; valeur par défaut.
+    /// Any participant of the channel; default value.
     #[default]
     Everyone,
-    /// Les admins seulement.
+    /// Admins only.
     Admins,
-    /// Personne.
+    /// Nobody.
     Nobody,
 }
 
-/// Ce qui est partagé. En JSON : `"screen"` ou `"window"`.
+/// What is shared. In JSON: `"screen"` or `"window"`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ShareSource {
-    /// Un écran entier.
+    /// A whole screen.
     Screen,
-    /// Une fenêtre.
+    /// A window.
     Window,
 }
 
-/// Le partage porte-t-il du son (F122) ? En JSON : `"with_audio"` ou
+/// Does the share carry sound (F122)? In JSON: `"with_audio"` or
 /// `"silent"`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ShareAudio {
-    /// Avec le son du système ou de l'application.
+    /// With the sound of the system or of the application.
     WithAudio,
-    /// Sans son : le système ne sait pas le capturer.
+    /// Without sound: the system cannot capture it.
     Silent,
 }
 
-/// Pourquoi un partage s'arrête (F119, F124). En JSON : `"stopped"`,
-/// `"left_voice"`, `"not_allowed"` ou `"stopped_by_admin"`.
+/// Why a share stops (F119, F124). In JSON: `"stopped"`,
+/// `"left_voice"`, `"not_allowed"` or `"stopped_by_admin"`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ShareStopReason {
-    /// Le partageur l'a arrêté.
+    /// The sharer stopped it.
     Stopped,
-    /// Le partageur a quitté le vocal : départ, déplacement, sortie ou
-    /// déconnexion.
+    /// The sharer left voice: departure, move, removal or
+    /// disconnection.
     LeftVoice,
-    /// Le droit de partager du canal ne le permet plus.
+    /// The channel's right to share no longer allows it.
     NotAllowed,
-    /// Un admin l'a arrêté.
+    /// An admin stopped it.
     StoppedByAdmin,
 }
 
-/// Débit maximal d'un partage, en kbit/s, de 1 000 à 20 000 (F125). En
-/// JSON : un entier (ex. `8000`).
+/// Maximum bitrate of a share, in kbit/s, from 1,000 to 20,000 (F125). In
+/// JSON: an integer (e.g. `8000`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "u32", into = "u32")]
 pub struct VideoBitrate(u32);
 
 impl VideoBitrate {
-    /// Plafond par défaut : 8 000 kbit/s.
+    /// Default cap: 8,000 kbit/s.
     pub const DEFAULT: VideoBitrate = VideoBitrate(DEFAULT_VIDEO_BITRATE_KBPS);
 
-    /// Valide et construit un débit en kbit/s.
+    /// Validates and builds a bitrate in kbit/s.
     pub fn from_kbps(kbps: u32) -> Result<Self, ValidationError> {
         if (MIN_VIDEO_BITRATE_KBPS..=MAX_VIDEO_BITRATE_KBPS).contains(&kbps) {
             Ok(Self(kbps))
@@ -84,7 +84,7 @@ impl VideoBitrate {
         }
     }
 
-    /// Débit en kbit/s.
+    /// Bitrate in kbit/s.
     pub fn kbps(self) -> u32 {
         self.0
     }
@@ -109,16 +109,16 @@ impl From<VideoBitrate> for u32 {
     }
 }
 
-/// Partage en cours dans un canal vocal (F120).
+/// Ongoing share in a voice channel (F120).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ShareInfo {
-    /// Partageur.
+    /// Sharer.
     pub user_id: UserId,
-    /// Canal vocal du partage.
+    /// Voice channel of the share.
     pub channel_id: ChannelId,
-    /// Écran entier ou fenêtre.
+    /// Whole screen or window.
     pub source: ShareSource,
-    /// Avec ou sans son.
+    /// With or without sound.
     pub audio: ShareAudio,
 }
 

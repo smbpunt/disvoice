@@ -1,4 +1,4 @@
-//! Messages WebSocket, dans chaque sens.
+//! WebSocket messages, in each direction.
 
 pub(crate) mod client;
 pub(crate) mod server;

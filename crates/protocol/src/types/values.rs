@@ -1,21 +1,21 @@
-//! Valeurs numériques bornées et durées.
+//! Bounded numeric values and durations.
 
 use serde::{Deserialize, Serialize};
 
 use crate::constants::{DEFAULT_BITRATE_KBPS, MAX_BAN_SECONDS, MAX_BITRATE_KBPS, MIN_BITRATE_KBPS};
 use crate::error::ValidationError;
 
-/// Débit audio d'un canal vocal, en kbit/s, entre 32 et 128 (F26).
-/// En JSON : un entier (ex. `64`).
+/// Audio bitrate of a voice channel, in kbit/s, between 32 and 128 (F26).
+/// In JSON: an integer (e.g. `64`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "u32", into = "u32")]
 pub struct Bitrate(u32);
 
 impl Bitrate {
-    /// Débit par défaut : 64 kbit/s.
+    /// Default bitrate: 64 kbit/s.
     pub const DEFAULT: Bitrate = Bitrate(DEFAULT_BITRATE_KBPS);
 
-    /// Valide et construit un débit en kbit/s.
+    /// Validates and builds a bitrate in kbit/s.
     pub fn from_kbps(kbps: u32) -> Result<Self, ValidationError> {
         if (MIN_BITRATE_KBPS..=MAX_BITRATE_KBPS).contains(&kbps) {
             Ok(Self(kbps))
@@ -29,7 +29,7 @@ impl Bitrate {
         }
     }
 
-    /// Débit en kbit/s.
+    /// Bitrate in kbit/s.
     pub fn kbps(self) -> u32 {
         self.0
     }
@@ -48,39 +48,39 @@ impl From<Bitrate> for u32 {
     }
 }
 
-/// Position d'affichage d'une catégorie ou d'un canal parmi ses voisins
-/// (0 = premier). En JSON : un entier.
+/// Display position of a category or channel among its siblings
+/// (0 = first). In JSON: an integer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Position(pub u32);
 
-/// Instant UTC en millisecondes depuis l'époque Unix. En JSON : un entier.
+/// UTC instant in milliseconds since the Unix epoch. In JSON: an integer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Timestamp(pub i64);
 
 impl Timestamp {
-    /// Instant décalé de `seconds` secondes (saturé en cas de débordement).
+    /// Instant shifted by `seconds` seconds (saturating on overflow).
     pub fn plus_seconds(self, seconds: u64) -> Timestamp {
         let millis = i64::try_from(seconds.saturating_mul(1000)).unwrap_or(i64::MAX);
         Timestamp(self.0.saturating_add(millis))
     }
 }
 
-/// Numéro de requête choisi par le client, renvoyé tel quel dans les erreurs
-/// pour les relier à la requête fautive. En JSON : un entier.
+/// Request number chosen by the client, returned as is in errors to link
+/// them to the faulty request. In JSON: an integer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct RequestId(pub u32);
 
-/// Durée d'un bannissement temporaire, en secondes, de 1 à `MAX_BAN_SECONDS`.
-/// En JSON : un entier.
+/// Duration of a temporary ban, in seconds, from 1 to `MAX_BAN_SECONDS`.
+/// In JSON: an integer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "u64", into = "u64")]
 pub struct BanSeconds(u64);
 
 impl BanSeconds {
-    /// Valide et construit la durée.
+    /// Validates and builds the duration.
     pub fn new(seconds: u64) -> Result<Self, ValidationError> {
         if (1..=MAX_BAN_SECONDS).contains(&seconds) {
             Ok(Self(seconds))
@@ -94,7 +94,7 @@ impl BanSeconds {
         }
     }
 
-    /// Durée en secondes.
+    /// Duration in seconds.
     pub fn get(self) -> u64 {
         self.0
     }
@@ -113,23 +113,23 @@ impl From<BanSeconds> for u64 {
     }
 }
 
-/// Durée d'un bannissement demandé par un admin (F41).
+/// Duration of a ban requested by an admin (F41).
 ///
-/// En JSON : `{"kind":"permanent"}` ou `{"kind":"temporary","seconds":3600}`.
+/// In JSON: `{"kind":"permanent"}` or `{"kind":"temporary","seconds":3600}`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum BanDuration {
-    /// Bannissement définitif.
+    /// Permanent ban.
     Permanent,
-    /// Bannissement temporaire.
+    /// Temporary ban.
     Temporary {
-        /// Durée du bannissement.
+        /// Duration of the ban.
         seconds: BanSeconds,
     },
 }
 
 impl BanDuration {
-    /// Fin du bannissement s'il commence à `now`.
+    /// End of the ban if it starts at `now`.
     pub fn expiry_from(self, now: Timestamp) -> BanExpiry {
         match self {
             BanDuration::Permanent => BanExpiry::Permanent,
@@ -140,23 +140,23 @@ impl BanDuration {
     }
 }
 
-/// Fin d'un bannissement en cours.
+/// End of an ongoing ban.
 ///
-/// En JSON : `{"kind":"permanent"}` ou `{"kind":"until","at":1764250000000}`.
+/// In JSON: `{"kind":"permanent"}` or `{"kind":"until","at":1764250000000}`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum BanExpiry {
-    /// Le bannissement ne finit jamais.
+    /// The ban never ends.
     Permanent,
-    /// Le bannissement finit à cet instant.
+    /// The ban ends at this instant.
     Until {
-        /// Instant de fin.
+        /// End instant.
         at: Timestamp,
     },
 }
 
 impl BanExpiry {
-    /// Le bannissement est-il encore actif à `now` ?
+    /// Is the ban still active at `now`?
     pub fn is_active_at(self, now: Timestamp) -> bool {
         match self {
             BanExpiry::Permanent => true,

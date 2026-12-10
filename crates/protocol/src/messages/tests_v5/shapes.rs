@@ -1,13 +1,13 @@
-//! Forme JSON des messages de la version 5 qui ne passaient que par
-//! l'aller-retour : chaque trame est comparée à un JSON écrit à la main
-//! d'après `docs/PROTOCOL.md` (noms de champs, variantes).
+//! JSON shape of the version 5 messages that only went through the round
+//! trip: each frame is compared to a hand-written JSON based on
+//! `docs/PROTOCOL.md` (field names, variants).
 
 use serde_json::{Value, json};
 
 use super::{channel, emoji, frame, message, message_id};
 use crate::*;
 
-/// `message(body, reply)` de `tests_v5`, en JSON écrit à la main.
+/// `message(body, reply)` of `tests_v5`, as hand-written JSON.
 fn message_json(body: &str, reply: Value) -> Value {
     json!({"id": 9, "channel_id": 2, "author_id": 1, "author_nickname": "alice",
            "body": body, "created_at": 0, "edited_at": null,

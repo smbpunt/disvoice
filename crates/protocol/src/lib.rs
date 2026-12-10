@@ -1,9 +1,9 @@
-//! Protocole Disvoice : messages WebSocket (JSON typés par un champ `type`),
-//! types partagés validés à la construction et constantes communes.
+//! Disvoice protocol: WebSocket messages (JSON tagged by a `type` field),
+//! shared types validated at construction and common constants.
 //!
-//! Ce crate ne fait aucune entrée/sortie : il décrit seulement ce qui circule
-//! entre le client et le serveur. La description complète du protocole est
-//! dans `docs/PROTOCOL.md`.
+//! This crate does no I/O: it only describes what flows between the client
+//! and the server. The full description of the protocol is in
+//! `docs/PROTOCOL.md`.
 
 #![warn(missing_docs)]
 

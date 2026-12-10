@@ -1,4 +1,4 @@
-//! Forme exacte des trames ajoutées par la version 3 (V1.2).
+//! Exact shape of the frames added by version 3 (V1.2).
 
 use serde_json::{Value, json};
 
@@ -22,7 +22,7 @@ fn signaling_names_its_session() {
         value,
         json!({"request_id": 1, "type": "sdp_offer", "session": "screen", "sdp": "v=0\r\n"})
     );
-    // Le champ est obligatoire : une trame de la version 2 est refusée.
+    // The field is mandatory: a version 2 frame is rejected.
     let old = json!({"request_id": 1, "type": "sdp_offer", "sdp": "v=0\r\n"});
     assert!(serde_json::from_value::<ClientFrame>(old).is_err());
 }

@@ -1,4 +1,4 @@
-//! Types partagés du protocole.
+//! Shared protocol types.
 
 pub(crate) mod binary;
 pub(crate) mod chat;

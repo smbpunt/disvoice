@@ -1,6 +1,6 @@
-//! Emoji d'une réaction (F205), validé contre la table Unicode de la crate
-//! `emojis`, épinglée exactement : la table fait partie de la version 5 du
-//! protocole.
+//! Emoji of a reaction (F205), validated against the Unicode table of the
+//! `emojis` crate, pinned exactly: the table is part of version 5 of the
+//! protocol.
 
 use std::fmt;
 
@@ -8,16 +8,17 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::error::ValidationError;
 
-/// Un emoji de la table, dans la forme exacte de la table (« pleinement
-/// qualifiée », avec U+FE0F quand la table l'a), et rien d'autre. Chaque
-/// teinte de peau est un emoji à part. Deux `Emoji` sont le même emoji
-/// s'ils sont la même chaîne. En JSON : une chaîne (ex. `"👍"`).
+/// An emoji of the table, in the exact form of the table ("fully
+/// qualified", with U+FE0F when the table has it), and nothing else. Each
+/// skin tone is a separate emoji. Two `Emoji` are the same emoji if they
+/// are the same string. In JSON: a string (e.g. `"👍"`).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Emoji(&'static str);
 
 impl Emoji {
-    /// Valide et construit l'emoji : une autre écriture du même emoji (forme
-    /// sans U+FE0F, par exemple), deux emojis ou une lettre sont refusés.
+    /// Validates and builds the emoji: another spelling of the same emoji
+    /// (form without U+FE0F, for example), two emojis or a letter are
+    /// rejected.
     pub fn new(text: &str) -> Result<Self, ValidationError> {
         match emojis::get(text) {
             Some(found) if found.as_str() == text => Ok(Self(found.as_str())),
@@ -25,7 +26,7 @@ impl Emoji {
         }
     }
 
-    /// L'emoji, tel qu'il s'écrit dans un message.
+    /// The emoji, as written in a message.
     pub fn as_str(self) -> &'static str {
         self.0
     }
@@ -63,20 +64,20 @@ mod tests {
     #[test]
     fn table_forms_are_accepted() {
         assert_eq!(Emoji::new("👍").unwrap().as_str(), "👍");
-        // Forme pleinement qualifiée, avec U+FE0F.
+        // Fully qualified form, with U+FE0F.
         assert!(Emoji::new("\u{2764}\u{fe0f}").is_ok());
-        // Chaque teinte de peau est un emoji à part.
+        // Each skin tone is a separate emoji.
         let toned = Emoji::new("👍🏽").unwrap();
         assert_ne!(toned, Emoji::new("👍").unwrap());
     }
 
     #[test]
     fn other_texts_are_refused() {
-        // Lettre, chiffre, texte vide, deux emojis, emoji suivi d'un blanc.
+        // Letter, number, empty text, two emojis, emoji followed by whitespace.
         for text in ["a", "1", "", "👍👍", "👍 ", ":thumbsup:"] {
-            assert!(Emoji::new(text).is_err(), "{text:?} accepté");
+            assert!(Emoji::new(text).is_err(), "{text:?} accepted");
         }
-        // Forme sans U+FE0F d'un emoji que la table écrit avec.
+        // Form without U+FE0F of an emoji that the table writes with it.
         assert!(Emoji::new("\u{2764}").is_err());
     }
 

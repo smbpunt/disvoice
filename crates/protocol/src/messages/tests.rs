@@ -1,5 +1,5 @@
-//! Tests de sérialisation des messages : aller-retour JSON de chaque variante
-//! et forme exacte de quelques trames de référence.
+//! Message serialization tests: JSON round trip of each variant and exact
+//! shape of a few reference frames.
 
 use serde_json::{Value, json};
 
@@ -448,7 +448,7 @@ fn every_client_message_round_trips_inside_a_frame() {
         };
         let json = serde_json::to_string(&frame).unwrap();
         let back: ClientFrame = serde_json::from_str(&json).unwrap();
-        assert_eq!(back, frame, "aller-retour de {json}");
+        assert_eq!(back, frame, "round trip of {json}");
     }
 }
 
@@ -457,7 +457,7 @@ fn every_server_message_round_trips() {
     for message in all_server_messages() {
         let json = serde_json::to_string(&message).unwrap();
         let back: ServerMessage = serde_json::from_str(&json).unwrap();
-        assert_eq!(back, message, "aller-retour de {json}");
+        assert_eq!(back, message, "round trip of {json}");
     }
 }
 
@@ -549,13 +549,13 @@ fn invalid_values_are_rejected_at_deserialization() {
     for case in cases {
         assert!(
             serde_json::from_value::<ClientFrame>(case.clone()).is_err(),
-            "{case} devrait être refusé"
+            "{case} should be rejected"
         );
     }
 }
 
-/// Une description SDP de taille maximale, faite de lignes réalistes, tient
-/// dans une trame WebSocket une fois sérialisée (sauts de ligne échappés).
+/// A maximum-size SDP description, made of realistic lines, fits in a
+/// WebSocket frame once serialized (line breaks escaped).
 #[test]
 fn largest_sdp_fits_in_a_frame() {
     let line = "a=ssrc:3957432721 msid:user-12 zac3aKN7XnyCYIfcMkVf\r\n";
@@ -565,7 +565,7 @@ fn largest_sdp_fits_in_a_frame() {
         sdp: SessionDescription::new(text).unwrap(),
     };
     let json = serde_json::to_string(&message).unwrap();
-    assert!(json.len() <= MAX_FRAME_BYTES, "{} octets", json.len());
+    assert!(json.len() <= MAX_FRAME_BYTES, "{} bytes", json.len());
 }
 
 #[test]

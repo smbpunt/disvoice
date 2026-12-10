@@ -1,159 +1,159 @@
-//! Erreurs du protocole : erreurs de validation des types et codes d'erreur
-//! envoyés par le serveur.
+//! Protocol errors: type validation errors and error codes sent by the
+//! server.
 
 use serde::{Deserialize, Serialize};
 
 use crate::types::binary::ConfigRevision;
 use crate::types::values::BanExpiry;
 
-/// Valeur refusée à la construction d'un type validé.
+/// Value rejected when constructing a validated type.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ValidationError {
-    /// Texte trop court (en caractères).
+    /// Text too short (in characters).
     #[error("{field} : au moins {min} caractère(s) attendu(s), {actual} reçu(s)")]
     TooShort {
-        /// Nom du champ concerné.
+        /// Name of the field concerned.
         field: &'static str,
-        /// Longueur minimale.
+        /// Minimum length.
         min: usize,
-        /// Longueur reçue.
+        /// Length received.
         actual: usize,
     },
-    /// Texte trop long (en caractères).
+    /// Text too long (in characters).
     #[error("{field} : au plus {max} caractère(s) attendu(s), {actual} reçu(s)")]
     TooLong {
-        /// Nom du champ concerné.
+        /// Name of the field concerned.
         field: &'static str,
-        /// Longueur maximale.
+        /// Maximum length.
         max: usize,
-        /// Longueur reçue.
+        /// Length received.
         actual: usize,
     },
-    /// Caractère de contrôle interdit (ou saut de ligne dans un texte sur une ligne).
+    /// Forbidden control character (or line break in a single-line text).
     #[error("{field} : caractère de contrôle interdit")]
     ControlCharacter {
-        /// Nom du champ concerné.
+        /// Name of the field concerned.
         field: &'static str,
     },
-    /// Espaces en début ou en fin de texte, ou texte uniquement blanc.
+    /// Whitespace at the start or end of the text, or whitespace-only text.
     #[error("{field} : espaces superflus en début ou en fin")]
     Untrimmed {
-        /// Nom du champ concerné.
+        /// Name of the field concerned.
         field: &'static str,
     },
-    /// Nombre hors de l'intervalle autorisé.
+    /// Number outside the allowed range.
     #[error("{field} : {actual} hors de l'intervalle {min}..={max}")]
     OutOfRange {
-        /// Nom du champ concerné.
+        /// Name of the field concerned.
         field: &'static str,
-        /// Borne basse incluse.
+        /// Lower bound, inclusive.
         min: u64,
-        /// Borne haute incluse.
+        /// Upper bound, inclusive.
         max: u64,
-        /// Valeur reçue.
+        /// Value received.
         actual: u64,
     },
-    /// Élément présent deux fois dans une liste qui n'en admet pas.
+    /// Element present twice in a list that does not allow duplicates.
     #[error("{field} : doublon")]
     Duplicate {
-        /// Nom du champ concerné.
+        /// Name of the field concerned.
         field: &'static str,
     },
-    /// Encodage hexadécimal invalide ou de mauvaise longueur.
+    /// Invalid hexadecimal encoding or wrong length.
     #[error("{field} : {expected_bytes} octets attendus en hexadécimal")]
     InvalidHex {
-        /// Nom du champ concerné.
+        /// Name of the field concerned.
         field: &'static str,
-        /// Nombre d'octets attendus.
+        /// Number of bytes expected.
         expected_bytes: usize,
     },
-    /// Texte qui n'est pas un emoji de la table, dans sa forme exacte (F205).
+    /// Text that is not an emoji of the table, in its exact form (F205).
     #[error("{field} : emoji inconnu ou mal écrit")]
     NotAnEmoji {
-        /// Nom du champ concerné.
+        /// Name of the field concerned.
         field: &'static str,
     },
 }
 
-/// Code d'erreur renvoyé par le serveur dans `ServerMessage::Error`.
+/// Error code returned by the server in `ServerMessage::Error`.
 ///
-/// En JSON, l'objet porte un champ `code` (ex. `{"code":"forbidden"}`).
+/// In JSON, the object carries a `code` field (e.g. `{"code":"forbidden"}`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "code", rename_all = "snake_case")]
 pub enum ErrorCode {
-    /// Le client annonce une version de protocole différente de celle du serveur.
+    /// The client announces a protocol version different from the server's.
     UnsupportedVersion {
-        /// Version parlée par le serveur.
+        /// Version spoken by the server.
         server_version: u32,
     },
-    /// Trame illisible : JSON invalide, type inconnu ou valeur hors bornes.
+    /// Unreadable frame: invalid JSON, unknown type or out-of-range value.
     MalformedMessage,
-    /// Un message autre que `auth` a été reçu avant l'authentification.
+    /// A message other than `auth` was received before authentication.
     AuthRequired,
-    /// `auth` reçu alors que la session est déjà authentifiée.
+    /// `auth` received while the session is already authenticated.
     AlreadyAuthenticated,
-    /// Signature du défi invalide ou clé publique invalide.
+    /// Invalid challenge signature or invalid public key.
     AuthenticationFailed,
-    /// Mot de passe serveur incorrect.
+    /// Wrong server password.
     WrongPassword,
-    /// Serveur protégé et aucun mot de passe fourni (F66).
+    /// Protected server and no password provided (F66).
     PasswordRequired,
-    /// Pseudo déjà lié à une autre identité (F04).
+    /// Nickname already bound to another identity (F04).
     NicknameTaken,
-    /// L'identité est bannie (F41).
+    /// The identity is banned (F41).
     Banned {
-        /// Fin du bannissement.
+        /// End of the ban.
         expiry: BanExpiry,
     },
-    /// Nombre maximal d'utilisateurs connectés atteint.
+    /// Maximum number of connected users reached.
     ServerFull,
-    /// Trop de tentatives de connexion échouées depuis cette adresse IP.
+    /// Too many failed connection attempts from this IP address.
     TooManyAttempts {
-        /// Délai avant de pouvoir réessayer, en secondes.
+        /// Delay before being able to retry, in seconds.
         retry_after_secs: u64,
     },
-    /// L'authentification n'a pas abouti dans le délai imparti.
+    /// Authentication did not complete within the allotted time.
     HandshakeTimeout,
-    /// Action refusée par les droits, sur une cible que l'appelant voit :
-    /// action réservée aux admins tentée par un membre (canaux, catégories,
-    /// nom et mot de passe du serveur, configuration, rôles, expulsion et
-    /// bannissement, message d'un autre supprimé, vocal ou partage d'un
-    /// autre, emoji retiré pour tous, épingle) ;
-    /// message d'un autre modifié, admin compris ; se couper, se déplacer
-    /// ou se sortir soi-même du vocal ; partage d'écran refusé par le
-    /// réglage du canal ; chat du canal réservé où l'on n'est qu'invité au
-    /// vocal. Une cible que l'appelant ne voit pas répond [`Self::NotFound`].
+    /// Action refused by permissions, on a target the caller can see:
+    /// admin-only action attempted by a member (channels, categories,
+    /// server name and password, configuration, roles, kick and ban,
+    /// deleting another user's message, another user's voice or share,
+    /// emoji removed for everyone, pin);
+    /// editing another user's message, admin included; muting, moving or
+    /// removing oneself from voice; screen share refused by the channel
+    /// setting; chat of a restricted channel where one is only a voice
+    /// guest. A target the caller cannot see answers [`Self::NotFound`].
     Forbidden,
-    /// Canal, catégorie, message ou utilisateur introuvable.
+    /// Channel, category, message or user not found.
     NotFound,
-    /// Action impossible dans l'état courant (ex. offre SDP hors canal vocal,
-    /// texte envoyé dans un canal qui n'accepte pas de chat).
+    /// Action impossible in the current state (e.g. SDP offer outside a voice
+    /// channel, text sent to a channel that does not accept chat).
     InvalidState,
-    /// Jeton admin incorrect ou déjà utilisé (F42).
+    /// Wrong or already used admin token (F42).
     InvalidAdminToken,
-    /// Le canal porte déjà le nombre maximal de partages d'écran (F118).
+    /// The channel already carries the maximum number of screen shares (F118).
     ShareLimitReached,
-    /// Configuration TOML refusée (syntaxe, valeur hors bornes, identifiant
-    /// inconnu ou en double, dernier admin retiré, `[network]` modifié).
+    /// TOML configuration rejected (syntax, out-of-range value, unknown or
+    /// duplicate identifier, last admin removed, `[network]` modified).
     InvalidConfig {
-        /// Ligne en cause, comptée à partir de 1 ; `null` si inconnue.
+        /// Offending line, counted from 1; `null` if unknown.
         line: Option<u32>,
-        /// Raison, en clair.
+        /// Reason, in plain language.
         message: String,
     },
-    /// L'état a changé depuis la révision de base du TOML.
+    /// The state has changed since the base revision of the TOML.
     ConfigConflict {
-        /// Révision courante.
+        /// Current revision.
         revision: ConfigRevision,
     },
-    /// Le plan supprime quelque chose et les suppressions sont refusées (F89).
+    /// The plan deletes something and deletions are refused (F89).
     DeletionsNotAllowed,
-    /// La configuration courante dépasse la taille d'un `ConfigText`.
+    /// The current configuration exceeds the size of a `ConfigText`.
     ConfigTooLarge,
-    /// Le message porte déjà 5 emojis différents (F209).
+    /// The message already carries 5 different emojis (F209).
     ReactionLimitReached,
-    /// Le canal porte déjà 50 messages épinglés (F217).
+    /// The channel already carries 50 pinned messages (F217).
     PinLimitReached,
-    /// Erreur interne du serveur.
+    /// Internal server error.
     Internal,
 }

@@ -1,4 +1,4 @@
-//! Valeurs binaires de taille fixe, encodées en hexadécimal minuscule en JSON.
+//! Fixed-size binary values, encoded as lowercase hexadecimal in JSON.
 
 use std::fmt;
 
@@ -7,44 +7,44 @@ use serde::{Deserialize, Serialize};
 use crate::constants::{ADMIN_TOKEN_BYTES, CHALLENGE_BYTES};
 use crate::error::ValidationError;
 
-/// Clé publique Ed25519 d'une identité (32 octets, 64 caractères hex).
+/// Ed25519 public key of an identity (32 bytes, 64 hex characters).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct PublicKey(#[serde(with = "hex_array")] [u8; 32]);
 
-/// Signature Ed25519 (64 octets, 128 caractères hex).
+/// Ed25519 signature (64 bytes, 128 hex characters).
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Signature(#[serde(with = "hex_array")] [u8; 64]);
 
-/// Défi aléatoire envoyé par le serveur (32 octets, 64 caractères hex).
+/// Random challenge sent by the server (32 bytes, 64 hex characters).
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Challenge(#[serde(with = "hex_array")] [u8; CHALLENGE_BYTES]);
 
-/// Jeton admin à usage unique du premier démarrage (16 octets, 32 caractères hex, F42).
+/// Single-use admin token of the first start (16 bytes, 32 hex characters, F42).
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AdminToken(#[serde(with = "hex_array")] [u8; ADMIN_TOKEN_BYTES]);
 
-/// Révision de la configuration : SHA-256 de la forme canonique de l'état
-/// configurable (32 octets, 64 caractères hex).
+/// Configuration revision: SHA-256 of the canonical form of the
+/// configurable state (32 bytes, 64 hex characters).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ConfigRevision(#[serde(with = "hex_array")] [u8; 32]);
 
 impl ConfigRevision {
-    /// Construit la révision depuis ses octets bruts.
+    /// Builds the revision from its raw bytes.
     pub fn from_bytes(bytes: [u8; 32]) -> Self {
         Self(bytes)
     }
 
-    /// Octets bruts de la révision.
+    /// Raw bytes of the revision.
     pub fn as_bytes(&self) -> &[u8; 32] {
         &self.0
     }
 
-    /// Lit la révision depuis 64 caractères hexadécimaux.
+    /// Reads the revision from 64 hexadecimal characters.
     pub fn from_hex(text: &str) -> Result<Self, ValidationError> {
         decode_hex(text, "revision").map(Self)
     }
 
-    /// Représentation hexadécimale minuscule.
+    /// Lowercase hexadecimal representation.
     pub fn to_hex(&self) -> String {
         hex::encode(self.0)
     }
@@ -63,68 +63,68 @@ impl fmt::Display for ConfigRevision {
 }
 
 impl PublicKey {
-    /// Construit la clé depuis ses octets bruts.
+    /// Builds the key from its raw bytes.
     pub fn from_bytes(bytes: [u8; 32]) -> Self {
         Self(bytes)
     }
 
-    /// Octets bruts de la clé.
+    /// Raw bytes of the key.
     pub fn as_bytes(&self) -> &[u8; 32] {
         &self.0
     }
 
-    /// Lit la clé depuis 64 caractères hexadécimaux.
+    /// Reads the key from 64 hexadecimal characters.
     pub fn from_hex(text: &str) -> Result<Self, ValidationError> {
         decode_hex(text, "public_key").map(Self)
     }
 
-    /// Représentation hexadécimale minuscule.
+    /// Lowercase hexadecimal representation.
     pub fn to_hex(&self) -> String {
         hex::encode(self.0)
     }
 }
 
 impl Signature {
-    /// Construit la signature depuis ses octets bruts.
+    /// Builds the signature from its raw bytes.
     pub fn from_bytes(bytes: [u8; 64]) -> Self {
         Self(bytes)
     }
 
-    /// Octets bruts de la signature.
+    /// Raw bytes of the signature.
     pub fn as_bytes(&self) -> &[u8; 64] {
         &self.0
     }
 }
 
 impl Challenge {
-    /// Construit le défi depuis ses octets bruts.
+    /// Builds the challenge from its raw bytes.
     pub fn from_bytes(bytes: [u8; CHALLENGE_BYTES]) -> Self {
         Self(bytes)
     }
 
-    /// Octets bruts du défi.
+    /// Raw bytes of the challenge.
     pub fn as_bytes(&self) -> &[u8; CHALLENGE_BYTES] {
         &self.0
     }
 }
 
 impl AdminToken {
-    /// Construit le jeton depuis ses octets bruts.
+    /// Builds the token from its raw bytes.
     pub fn from_bytes(bytes: [u8; ADMIN_TOKEN_BYTES]) -> Self {
         Self(bytes)
     }
 
-    /// Octets bruts du jeton.
+    /// Raw bytes of the token.
     pub fn as_bytes(&self) -> &[u8; ADMIN_TOKEN_BYTES] {
         &self.0
     }
 
-    /// Lit le jeton depuis 32 caractères hexadécimaux (tel qu'affiché dans les logs).
+    /// Reads the token from 32 hexadecimal characters (as displayed in the logs).
     pub fn from_hex(text: &str) -> Result<Self, ValidationError> {
         decode_hex(text.trim(), "admin_token").map(Self)
     }
 
-    /// Représentation hexadécimale minuscule, à afficher dans les logs.
+    /// Lowercase hexadecimal representation, to display in the logs.
     pub fn to_hex(&self) -> String {
         hex::encode(self.0)
     }
@@ -164,13 +164,13 @@ impl fmt::Debug for Challenge {
 }
 
 impl fmt::Debug for AdminToken {
-    /// Le jeton est un secret : il n'apparaît pas dans les traces de débogage.
+    /// The token is a secret: it does not appear in debug traces.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("AdminToken(…)")
     }
 }
 
-/// Sérialisation d'un tableau d'octets de taille fixe en chaîne hexadécimale.
+/// Serialization of a fixed-size byte array as a hexadecimal string.
 mod hex_array {
     use serde::{Deserialize, Deserializer, Serializer};
 

@@ -1,4 +1,4 @@
-//! Structures d'état partagées : rôles, canaux, utilisateurs, messages.
+//! Shared state structures: roles, channels, users, messages.
 
 use serde::{Deserialize, Serialize};
 
@@ -10,56 +10,56 @@ use crate::types::text::{CategoryName, ChannelName, MessageBody, Nickname, Serve
 use crate::types::values::{BanExpiry, Bitrate, Position, Timestamp};
 use crate::types::voice::{SelfVoice, ServerMute};
 
-/// Rôle d'un utilisateur sur un serveur. En JSON : `"member"` ou `"admin"`.
+/// Role of a user on a server. In JSON: `"member"` or `"admin"`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Role {
-    /// Membre : rejoindre, parler, écrire, gérer ses propres messages.
+    /// Member: join, speak, write, manage their own messages.
     Member,
-    /// Admin : tous les droits du tableau des rôles.
+    /// Admin: all the rights of the roles table.
     Admin,
 }
 
-/// Accès au serveur. En JSON : `"public"` ou `"password_protected"`.
+/// Access to the server. In JSON: `"public"` or `"password_protected"`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ServerAccess {
-    /// Aucun mot de passe demandé.
+    /// No password asked.
     Public,
-    /// Un mot de passe serveur est demandé à la connexion.
+    /// A server password is asked at connection.
     PasswordProtected,
 }
 
-/// Type de canal demandé à la création (F11). En JSON : `"voice"` ou `"text"`.
+/// Channel type requested at creation (F11). In JSON: `"voice"` or `"text"`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChannelType {
-    /// Canal vocal, avec son propre chat.
+    /// Voice channel, with its own chat.
     Voice,
-    /// Canal texte seul.
+    /// Text-only channel.
     Text,
 }
 
-/// Nature d'un canal existant, avec ses réglages propres.
+/// Kind of an existing channel, with its own settings.
 ///
-/// En JSON : `{"type":"text"}` ou
+/// In JSON: `{"type":"text"}` or
 /// `{"type":"voice","bitrate":64,"share":"everyone"}`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ChannelKind {
-    /// Canal vocal, son débit audio (F26) et son droit de partager (F119).
+    /// Voice channel, its audio bitrate (F26) and its right to share (F119).
     Voice {
-        /// Débit audio du canal.
+        /// Audio bitrate of the channel.
         bitrate: Bitrate,
-        /// Qui peut y partager son écran.
+        /// Who can share their screen there.
         share: SharePolicy,
     },
-    /// Canal texte seul.
+    /// Text-only channel.
     Text,
 }
 
 impl ChannelKind {
-    /// Type du canal, sans ses réglages.
+    /// Type of the channel, without its settings.
     pub fn channel_type(self) -> ChannelType {
         match self {
             ChannelKind::Voice { .. } => ChannelType::Voice,
@@ -68,205 +68,205 @@ impl ChannelKind {
     }
 }
 
-/// Historique d'un canal (F53). En JSON : `"full"` ou `"since_join"`.
+/// History of a channel (F53). In JSON: `"full"` or `"since_join"`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HistoryMode {
-    /// Tout l'historique est lisible par chacun.
+    /// The whole history is readable by everyone.
     Full,
-    /// Un utilisateur ne lit que les messages postés après son arrivée
-    /// (F54) ; valeur par défaut.
+    /// A user only reads the messages posted after their arrival
+    /// (F54); default value.
     #[default]
     SinceJoin,
 }
 
-/// Qui voit un canal (F73). En JSON : `"everyone"` ou `"admins"`.
+/// Who sees a channel (F73). In JSON: `"everyone"` or `"admins"`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChannelAudience {
-    /// Tous les utilisateurs ; valeur par défaut.
+    /// All users; default value.
     #[default]
     Everyone,
-    /// Réservé aux admins : pour un membre, le canal n'existe pas (F74).
+    /// Admins only: for a member, the channel does not exist (F74).
     Admins,
 }
 
-/// Mise en forme du chat d'un canal (F199). En JSON : `"enabled"` ou
-/// `"disabled"`. Le réglage ne touche aucun message : le client affiche le
-/// texte brut ou mis en forme.
+/// Formatting of a channel's chat (F199). In JSON: `"enabled"` or
+/// `"disabled"`. The setting touches no message: the client displays the
+/// plain or formatted text.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChannelFormatting {
-    /// Texte mis en forme ; valeur par défaut.
+    /// Formatted text; default value.
     #[default]
     Enabled,
-    /// Texte brut, signes compris (F200).
+    /// Plain text, markup characters included (F200).
     Disabled,
 }
 
-/// Catégorie de canaux (F10).
+/// Category of channels (F10).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CategoryInfo {
     /// Identifiant.
     pub id: CategoryId,
-    /// Nom affiché.
+    /// Displayed name.
     pub name: CategoryName,
-    /// Position parmi les catégories.
+    /// Position among the categories.
     pub position: Position,
 }
 
-/// Canal, rangé dans une catégorie ou hors catégorie (F10, F11).
+/// Channel, placed in a category or outside any category (F10, F11).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChannelInfo {
     /// Identifiant.
     pub id: ChannelId,
-    /// Catégorie parente ; `null` pour un canal hors catégorie.
+    /// Parent category; `null` for a channel outside any category.
     pub category_id: Option<CategoryId>,
-    /// Nom affiché.
+    /// Displayed name.
     pub name: ChannelName,
-    /// Vocal ou texte.
+    /// Voice or text.
     pub kind: ChannelKind,
-    /// Position parmi les canaux de la même catégorie.
+    /// Position among the channels of the same category.
     pub position: Position,
-    /// Historique complet ou depuis l'arrivée (F53).
+    /// Full history or since arrival (F53).
     pub history: HistoryMode,
-    /// Tous, ou réservé aux admins (F73).
+    /// Everyone, or admins only (F73).
     pub audience: ChannelAudience,
-    /// Mise en forme du chat, pour un canal texte comme vocal (F199).
+    /// Chat formatting, for a text channel as well as a voice one (F199).
     pub formatting: ChannelFormatting,
 }
 
-/// Utilisateur actuellement connecté au serveur.
+/// User currently connected to the server.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OnlineUser {
     /// Identifiant.
     pub user_id: UserId,
-    /// Pseudo.
+    /// Nickname.
     pub nickname: Nickname,
-    /// Rôle.
+    /// Role.
     pub role: Role,
 }
 
-/// Présence d'un utilisateur dans un canal vocal (F12).
+/// Presence of a user in a voice channel (F12).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VoiceState {
-    /// Utilisateur présent.
+    /// User present.
     pub user_id: UserId,
-    /// Canal vocal rejoint.
+    /// Voice channel joined.
     pub channel_id: ChannelId,
-    /// Micro coupé ou non par un admin (F108, F109).
+    /// Microphone muted or not by an admin (F108, F109).
     pub server_mute: ServerMute,
-    /// Micro et casque choisis par l'utilisateur (F140).
+    /// Microphone and headset chosen by the user (F140).
     pub self_voice: SelfVoice,
 }
 
-/// Nombre de messages non lus d'un canal pour l'utilisateur connecté (F35).
+/// Number of unread messages of a channel for the connected user (F35).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UnreadCount {
-    /// Canal concerné.
+    /// Channel concerned.
     pub channel_id: ChannelId,
-    /// Nombre de messages postérieurs au dernier message lu.
+    /// Number of messages after the last read message.
     pub count: u64,
-    /// Parmi eux, ceux qui mentionnent l'utilisateur par `@pseudo`
+    /// Among them, those that mention the user by `@nickname`
     /// (F115, F152).
     pub mentions: u64,
-    /// Parmi eux, ceux qui portent `@tous` (F116, F152). Un message ne
-    /// compte jamais dans les deux.
+    /// Among them, those that carry `@tous` (F116, F152). A message never
+    /// counts in both.
     pub everyone_mentions: u64,
-    /// Parmi eux, ceux qui répondent à un message de l'utilisateur sans le
-    /// mentionner (F215). Un message compte dans un seul de `mentions`,
-    /// `everyone_mentions` et `replies`, dans cet ordre de priorité.
+    /// Among them, those that reply to a message of the user without
+    /// mentioning them (F215). A message counts in only one of `mentions`,
+    /// `everyone_mentions` and `replies`, in that order of priority.
     pub replies: u64,
 }
 
-/// État du serveur envoyé une fois l'authentification réussie.
+/// State of the server sent once authentication has succeeded.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ServerSnapshot {
-    /// Nom du serveur.
+    /// Name of the server.
     pub name: ServerName,
-    /// Public ou protégé par mot de passe.
+    /// Public or password-protected.
     pub access: ServerAccess,
-    /// Débit appliqué aux nouveaux canaux vocaux.
+    /// Bitrate applied to new voice channels.
     pub default_bitrate: Bitrate,
-    /// Catégories, dans l'ordre des positions.
+    /// Categories, in position order.
     pub categories: Vec<CategoryInfo>,
-    /// Canaux, triés par catégorie puis position.
+    /// Channels, sorted by category then position.
     pub channels: Vec<ChannelInfo>,
-    /// Utilisateurs connectés, y compris soi-même.
+    /// Connected users, oneself included.
     pub users: Vec<OnlineUser>,
-    /// Présences dans les canaux vocaux.
+    /// Presences in voice channels.
     pub voice_states: Vec<VoiceState>,
-    /// Non-lus par canal ; un canal absent n'a aucun non-lu.
+    /// Unread per channel; an absent channel has no unread.
     pub unread: Vec<UnreadCount>,
-    /// Partages d'écran en cours (F120).
+    /// Ongoing screen shares (F120).
     pub shares: Vec<ShareInfo>,
-    /// Plafond de débit d'un partage d'écran (F125).
+    /// Bitrate cap of a screen share (F125).
     pub share_max_bitrate: VideoBitrate,
 }
 
-/// Message de chat (F30, F31, F33).
+/// Chat message (F30, F31, F33).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChatMessage {
-    /// Identifiant, croissant dans le temps.
+    /// Identifier, increasing over time.
     pub id: MessageId,
-    /// Canal du message.
+    /// Channel of the message.
     pub channel_id: ChannelId,
-    /// Auteur.
+    /// Author.
     pub author_id: UserId,
-    /// Pseudo de l'auteur au moment de l'affichage.
+    /// Nickname of the author at display time.
     pub author_nickname: Nickname,
-    /// Texte brut.
+    /// Plain text.
     pub body: MessageBody,
-    /// Date et heure d'envoi.
+    /// Date and time of sending.
     pub created_at: Timestamp,
-    /// Date de la dernière modification ; `null` si jamais modifié (F33).
+    /// Date of the last edit; `null` if never edited (F33).
     pub edited_at: Option<Timestamp>,
-    /// Mentions résolues par le serveur (F112, F114).
+    /// Mentions resolved by the server (F112, F114).
     pub mentions: MentionSet,
-    /// Message cité, vu par le destinataire ; `null` : pas une réponse
+    /// Quoted message, as seen by the recipient; `null`: not a reply
     /// (F211).
     pub reply: Option<Reply>,
-    /// Épinglé ou non (F219).
+    /// Pinned or not (F219).
     pub pin: PinState,
 }
 
-/// Reste-t-il des messages de ce côté d'une page (F32, F214) ? En JSON :
-/// `"more"` ou `"complete"`.
+/// Are there messages left on this side of a page (F32, F214)? In JSON:
+/// `"more"` or `"complete"`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HistoryState {
-    /// D'autres messages existent de ce côté.
+    /// More messages exist on this side.
     More,
-    /// Le bout du canal est atteint de ce côté.
+    /// The end of the channel is reached on this side.
     Complete,
 }
 
-/// L'utilisateur parle-t-il (F25) ? En JSON : `"speaking"` ou `"silent"`.
+/// Is the user speaking (F25)? In JSON: `"speaking"` or `"silent"`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SpeakingState {
-    /// La détection de voix du client est active.
+    /// The client's voice detection is active.
     Speaking,
     /// Silence.
     Silent,
 }
 
-/// Raison d'une déconnexion décidée par le serveur.
+/// Reason for a disconnection decided by the server.
 ///
-/// En JSON : `{"kind":"kicked"}`, `{"kind":"banned","expiry":{…}}`,
-/// `{"kind":"session_replaced"}` ou `{"kind":"server_shutdown"}`.
+/// In JSON: `{"kind":"kicked"}`, `{"kind":"banned","expiry":{…}}`,
+/// `{"kind":"session_replaced"}` or `{"kind":"server_shutdown"}`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum DisconnectReason {
-    /// Expulsé par un admin.
+    /// Kicked by an admin.
     Kicked,
-    /// Banni par un admin (F41).
+    /// Banned by an admin (F41).
     Banned {
-        /// Fin du bannissement.
+        /// End of the ban.
         expiry: BanExpiry,
     },
-    /// La même identité s'est connectée depuis une autre session.
+    /// The same identity connected from another session.
     SessionReplaced,
-    /// Le serveur s'arrête.
+    /// The server is shutting down.
     ServerShutdown,
 }

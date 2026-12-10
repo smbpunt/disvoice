@@ -1,4 +1,4 @@
-//! Identifiants attribués par le serveur.
+//! Identifiers assigned by the server.
 
 use std::fmt;
 use std::hash::{Hash, Hasher};
@@ -9,38 +9,37 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::error::ValidationError;
 
-/// Identifiant typé, strictement positif. Le paramètre `M` empêche de
-/// confondre un identifiant d'utilisateur avec un identifiant de canal.
-/// En JSON : un entier.
+/// Typed identifier, strictly positive. The `M` parameter prevents mixing
+/// up a user identifier with a channel identifier. In JSON: an integer.
 pub struct Id<M> {
     value: NonZeroU64,
     marker: PhantomData<fn() -> M>,
 }
 
-/// Marqueur des identifiants d'utilisateur.
+/// Marker of user identifiers.
 #[derive(Debug)]
 pub enum UserMarker {}
-/// Marqueur des identifiants de canal.
+/// Marker of channel identifiers.
 #[derive(Debug)]
 pub enum ChannelMarker {}
-/// Marqueur des identifiants de catégorie.
+/// Marker of category identifiers.
 #[derive(Debug)]
 pub enum CategoryMarker {}
-/// Marqueur des identifiants de message.
+/// Marker of message identifiers.
 #[derive(Debug)]
 pub enum MessageMarker {}
 
-/// Identifiant d'un utilisateur (une identité connue du serveur).
+/// Identifier of a user (an identity known to the server).
 pub type UserId = Id<UserMarker>;
-/// Identifiant d'un canal.
+/// Identifier of a channel.
 pub type ChannelId = Id<ChannelMarker>;
-/// Identifiant d'une catégorie.
+/// Identifier of a category.
 pub type CategoryId = Id<CategoryMarker>;
-/// Identifiant d'un message de chat.
+/// Identifier of a chat message.
 pub type MessageId = Id<MessageMarker>;
 
 impl<M> Id<M> {
-    /// Construit un identifiant ; refuse zéro.
+    /// Builds an identifier; rejects zero.
     pub fn new(value: u64) -> Result<Self, ValidationError> {
         NonZeroU64::new(value)
             .map(|value| Self {
@@ -55,7 +54,7 @@ impl<M> Id<M> {
             })
     }
 
-    /// Valeur numérique de l'identifiant.
+    /// Numeric value of the identifier.
     pub fn get(self) -> u64 {
         self.value.get()
     }

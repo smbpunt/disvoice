@@ -1,4 +1,4 @@
-//! Forme exacte des trames ajoutées ou modifiées par la version 4 (V1.3).
+//! Exact shape of the frames added or modified by version 4 (V1.3).
 
 use serde_json::{Value, json};
 
@@ -25,7 +25,7 @@ fn join_voice_carries_self_voice() {
         serde_json::to_value(&frame).unwrap(),
         json!({"request_id": 1, "type": "join_voice", "channel_id": 2, "self_voice": "deafened"})
     );
-    // Le champ est obligatoire : une trame de la version 3 est refusée.
+    // The field is mandatory: a version 3 frame is rejected.
     let old = json!({"request_id": 1, "type": "join_voice", "channel_id": 2});
     assert!(serde_json::from_value::<ClientFrame>(old).is_err());
 }
@@ -48,7 +48,7 @@ fn self_voice_messages_shapes() {
         serde_json::to_value(&changed).unwrap(),
         json!({"type": "self_voice_changed", "user_id": 3, "channel_id": 2, "state": "open"})
     );
-    // « Casque coupé, micro ouvert » n'existe pas.
+    // "Headset off, microphone open" does not exist.
     let unknown = json!({"type": "set_self_voice", "state": "deaf_only"});
     assert!(serde_json::from_value::<ClientMessage>(unknown).is_err());
 }
@@ -114,15 +114,15 @@ fn unread_counts_both_mentions_apart() {
         everyone_mentions: 1,
         replies: 0,
     };
-    // Version 5 : `replies` s'ajoute aux deux compteurs de la version 4.
+    // Version 5: `replies` is added to the two counters of version 4.
     assert_eq!(
         serde_json::to_value(unread).unwrap(),
         json!({"channel_id": 2, "count": 5, "mentions": 2, "everyone_mentions": 1, "replies": 0})
     );
 }
 
-/// La version 4 est remplacée par la version 5 (V1.5) : client et serveur
-/// se mettent à jour ensemble.
+/// Version 4 is superseded by version 5 (V1.5): client and server are
+/// updated together.
 #[test]
 fn version_four_is_superseded() {
     assert_eq!(PROTOCOL_VERSION, 5);

@@ -1,4 +1,4 @@
-//! Messages envoyés par le serveur.
+//! Messages sent by the server.
 
 use serde::{Deserialize, Serialize};
 
@@ -17,334 +17,335 @@ use crate::types::text::{IceCandidateLine, MediaId, ServerName, SessionDescripti
 use crate::types::values::{Bitrate, RequestId};
 use crate::types::voice::{MediaSession, SelfVoice, ServerMute, VoiceJoinReason, VoiceLeaveReason};
 
-/// Message du serveur vers le client, typé par le champ `type`.
+/// Message from the server to the client, tagged by the `type` field.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ServerMessage {
-    // --- Connexion ---
-    /// Premier message après l'ouverture du WebSocket : le défi à signer.
+    // --- Connection ---
+    /// First message after the WebSocket opens: the challenge to sign.
     Hello {
-        /// Version de protocole du serveur.
+        /// Protocol version of the server.
         protocol_version: u32,
-        /// Nom du serveur.
+        /// Name of the server.
         server_name: ServerName,
-        /// Public ou protégé par mot de passe.
+        /// Public or password-protected.
         access: ServerAccess,
-        /// Défi aléatoire, propre à cette connexion.
+        /// Random challenge, specific to this connection.
         challenge: Challenge,
     },
-    /// Authentification réussie : identité, rôle et état complet du serveur.
+    /// Authentication succeeded: identity, role and full state of the server.
     Welcome {
-        /// Identifiant attribué à l'identité.
+        /// Identifier assigned to the identity.
         user_id: UserId,
-        /// Rôle de l'utilisateur.
+        /// Role of the user.
         role: Role,
-        /// État du serveur.
+        /// State of the server.
         server: ServerSnapshot,
     },
-    /// Requête réussie. Envoyé pour toute requête acceptée après `welcome` ;
-    /// les événements qu'elle provoque peuvent arriver avant ou après.
+    /// Request succeeded. Sent for every request accepted after `welcome`;
+    /// the events it triggers may arrive before or after.
     Ack {
-        /// Requête acceptée.
+        /// Accepted request.
         request_id: RequestId,
     },
-    /// Erreur, en réponse à une requête ou spontanée (`request_id` nul).
+    /// Error, in answer to a request or spontaneous (`request_id` null).
     Error {
-        /// Requête en cause, si l'erreur y répond.
+        /// Request concerned, if the error answers one.
         request_id: Option<RequestId>,
-        /// Nature de l'erreur.
+        /// Kind of the error.
         error: ErrorCode,
     },
-    /// Le serveur va fermer la connexion.
+    /// The server is about to close the connection.
     Disconnected {
-        /// Raison de la fermeture.
+        /// Reason for the closure.
         reason: DisconnectReason,
     },
 
-    // --- Utilisateurs et serveur ---
-    /// Un utilisateur vient de se connecter.
+    // --- Users and server ---
+    /// A user just connected.
     UserConnected {
-        /// Utilisateur connecté.
+        /// Connected user.
         user: OnlineUser,
     },
-    /// Un utilisateur s'est déconnecté.
+    /// A user disconnected.
     UserDisconnected {
-        /// Utilisateur parti.
+        /// User who left.
         user_id: UserId,
     },
-    /// Le rôle d'un utilisateur a changé (promotion, rétrogradation, jeton admin).
+    /// A user's role changed (promotion, demotion, admin token).
     RoleChanged {
-        /// Utilisateur concerné.
+        /// User concerned.
         user_id: UserId,
-        /// Nouveau rôle.
+        /// New role.
         role: Role,
     },
-    /// Le serveur a été renommé.
+    /// The server was renamed.
     ServerRenamed {
-        /// Nouveau nom.
+        /// New name.
         name: ServerName,
     },
-    /// Le serveur est devenu public ou protégé.
+    /// The server became public or protected.
     ServerAccessChanged {
-        /// Nouvel accès.
+        /// New access.
         access: ServerAccess,
     },
-    /// Le débit par défaut des nouveaux canaux vocaux a changé.
+    /// The default bitrate of new voice channels changed.
     DefaultBitrateChanged {
-        /// Nouveau débit par défaut.
+        /// New default bitrate.
         bitrate: Bitrate,
     },
-    /// Ce que la session a le droit de voir a changé (rôle, canal rendu à
-    /// tous) : état complet qui remplace l'état local, non-lus compris.
+    /// What the session is allowed to see changed (role, channel given back
+    /// to everyone): full state that replaces the local state, unread
+    /// included.
     ViewRefreshed {
-        /// État du serveur vu par la session.
+        /// State of the server as seen by the session.
         server: ServerSnapshot,
     },
 
-    // --- Catégories et canaux ---
-    /// Nouvelle disposition complète des catégories et canaux, envoyée après
-    /// toute création, modification, déplacement ou suppression.
+    // --- Categories and channels ---
+    /// New complete layout of categories and channels, sent after every
+    /// creation, modification, move or deletion.
     LayoutChanged {
-        /// Catégories, dans l'ordre des positions.
+        /// Categories, in position order.
         categories: Vec<CategoryInfo>,
-        /// Canaux, triés par catégorie puis position.
+        /// Channels, sorted by category then position.
         channels: Vec<ChannelInfo>,
     },
 
-    // --- Vocal ---
-    /// Un utilisateur a rejoint un canal vocal (F12), envoyé à ceux qui
-    /// voient le canal.
+    // --- Voice ---
+    /// A user joined a voice channel (F12), sent to those who see the
+    /// channel.
     VoiceJoined {
-        /// Utilisateur.
+        /// User.
         user_id: UserId,
-        /// Canal rejoint.
+        /// Channel joined.
         channel_id: ChannelId,
-        /// Micro coupé ou non par un admin (F109).
+        /// Microphone muted or not by an admin (F109).
         server_mute: ServerMute,
-        /// Micro et casque choisis par l'utilisateur (F140).
+        /// Microphone and headset chosen by the user (F140).
         self_voice: SelfVoice,
-        /// Arrivée volontaire ou déplacement par un admin (F136).
+        /// Voluntary arrival or move by an admin (F136).
         reason: VoiceJoinReason,
     },
-    /// Un utilisateur a quitté un canal vocal (F12), envoyé à ceux qui
-    /// voient le canal.
+    /// A user left a voice channel (F12), sent to those who see the
+    /// channel.
     VoiceLeft {
-        /// Utilisateur.
+        /// User.
         user_id: UserId,
-        /// Canal quitté.
+        /// Channel left.
         channel_id: ChannelId,
-        /// Raison de la sortie (F136).
+        /// Reason for leaving (F136).
         reason: VoiceLeaveReason,
     },
-    /// Un utilisateur en vocal a changé son état micro/casque (F140),
-    /// envoyé à ceux qui voient le canal.
+    /// A user in voice changed their microphone/headset state (F140), sent
+    /// to those who see the channel.
     SelfVoiceChanged {
-        /// Utilisateur.
+        /// User.
         user_id: UserId,
-        /// Canal vocal où il est.
+        /// Voice channel they are in.
         channel_id: ChannelId,
-        /// Nouvel état.
+        /// New state.
         state: SelfVoice,
     },
-    /// Offre SDP du serveur (renégociation après ajout ou retrait de pistes).
+    /// SDP offer from the server (renegotiation after tracks are added or removed).
     SdpOffer {
-        /// Session visée.
+        /// Targeted session.
         session: MediaSession,
-        /// Description de session.
+        /// Session description.
         sdp: SessionDescription,
     },
-    /// Réponse SDP du serveur à l'offre du client.
+    /// SDP answer from the server to the client's offer.
     SdpAnswer {
-        /// Session visée.
+        /// Targeted session.
         session: MediaSession,
-        /// Description de session.
+        /// Session description.
         sdp: SessionDescription,
     },
-    /// Candidat ICE du serveur.
+    /// ICE candidate of the server.
     IceCandidate {
-        /// Session visée.
+        /// Targeted session.
         session: MediaSession,
-        /// Ligne de candidat.
+        /// Candidate line.
         candidate: IceCandidateLine,
     },
-    /// La piste audio `mid` transporte la voix de cet utilisateur.
+    /// The audio track `mid` carries the voice of this user.
     VoiceTrack {
-        /// Utilisateur émetteur.
+        /// Sending user.
         user_id: UserId,
-        /// Identifiant de média de la piste dans la session WebRTC.
+        /// Media identifier of the track in the WebRTC session.
         mid: MediaId,
     },
-    /// Un utilisateur commence ou arrête de parler (F25), envoyé à tous.
+    /// A user starts or stops speaking (F25), sent to everyone.
     SpeakingChanged {
-        /// Utilisateur.
+        /// User.
         user_id: UserId,
-        /// Canal vocal où il parle.
+        /// Voice channel where they speak.
         channel_id: ChannelId,
-        /// Nouvel état.
+        /// New state.
         state: SpeakingState,
     },
 
-    // --- Modération vocale (F108 à F111) ---
-    /// Le micro d'un utilisateur a été coupé ou rétabli par un admin,
-    /// envoyé à tous (cible comprise).
+    // --- Voice moderation (F108 to F111) ---
+    /// A user's microphone was muted or restored by an admin, sent to
+    /// everyone (target included).
     ServerMuteChanged {
-        /// Utilisateur concerné.
+        /// User concerned.
         user_id: UserId,
-        /// Coupé ou rétabli.
+        /// Muted or restored.
         state: ServerMute,
     },
-    /// Un admin vient de déplacer la session vers ce canal vocal : sa
-    /// session WebRTC vocale est fermée, à rouvrir par `sdp_offer`.
+    /// An admin just moved the session to this voice channel: its voice
+    /// WebRTC session is closed, to be reopened by `sdp_offer`.
     VoiceMoved {
-        /// Canal vocal de destination.
+        /// Destination voice channel.
         channel_id: ChannelId,
     },
 
-    // --- Partage d'écran (F117 à F125) ---
-    /// Un partage commence, envoyé à ceux qui voient le canal.
+    // --- Screen sharing (F117 to F125) ---
+    /// A share starts, sent to those who see the channel.
     ShareStarted {
-        /// Partage annoncé.
+        /// Announced share.
         share: ShareInfo,
     },
-    /// Un partage s'arrête, envoyé à ceux qui voient le canal.
+    /// A share stops, sent to those who see the channel.
     ShareStopped {
-        /// Partageur.
+        /// Sharer.
         user_id: UserId,
-        /// Canal vocal du partage.
+        /// Voice channel of the share.
         channel_id: ChannelId,
-        /// Raison de l'arrêt.
+        /// Reason for stopping.
         reason: ShareStopReason,
     },
-    /// Le plafond de débit d'un partage a changé, envoyé à tous.
+    /// The bitrate cap of a share changed, sent to everyone.
     ShareBitrateChanged {
-        /// Nouveau plafond.
+        /// New cap.
         max_bitrate: VideoBitrate,
     },
 
     // --- Chat ---
-    /// Nouveau message (F35), envoyé à tous, auteur compris.
+    /// New message (F35), sent to everyone, author included.
     MessageCreated {
-        /// Message créé.
+        /// Created message.
         message: ChatMessage,
     },
-    /// Message modifié (F33), envoyé à tous.
+    /// Message edited (F33), sent to everyone.
     MessageEdited {
-        /// Message dans sa nouvelle version.
+        /// Message in its new version.
         message: ChatMessage,
     },
-    /// Message supprimé (F33, F34), envoyé à tous.
+    /// Message deleted (F33, F34), sent to everyone.
     MessageDeleted {
-        /// Canal du message.
+        /// Channel of the message.
         channel_id: ChannelId,
-        /// Message supprimé.
+        /// Deleted message.
         message_id: MessageId,
     },
-    /// Page d'historique en réponse à `fetch_history` (F32, F214), au seul
-    /// demandeur.
+    /// History page in answer to `fetch_history` (F32, F214), to the
+    /// requester only.
     History {
-        /// Canal concerné.
+        /// Channel concerned.
         channel_id: ChannelId,
-        /// Au plus 50 messages, du plus récent au plus ancien, et moins si
-        /// la trame dépasserait `MAX_PAGE_BYTES`.
+        /// At most 50 messages, from most recent to oldest, and fewer if
+        /// the frame would exceed `MAX_PAGE_BYTES`.
         messages: Vec<ChatMessage>,
-        /// Reste-t-il des messages plus anciens ?
+        /// Are there older messages left?
         older: HistoryState,
-        /// Reste-t-il des messages plus récents ?
+        /// Are there more recent messages left?
         newer: HistoryState,
-        /// Réactions des messages de la page, vues par le demandeur ; pour
-        /// un message, par la plus ancienne réaction encore présente.
+        /// Reactions of the messages of the page, as seen by the requester;
+        /// for a message, by the oldest reaction still present.
         reactions: Vec<MessageReaction>,
     },
-    /// Une réaction a été ajoutée ou retirée (F206), envoyé à ceux qui
-    /// peuvent lire le message.
+    /// A reaction was added or removed (F206), sent to those who can read
+    /// the message.
     ReactionChanged {
-        /// Canal du message.
+        /// Channel of the message.
         channel_id: ChannelId,
         /// Message.
         message_id: MessageId,
         /// Emoji.
         emoji: Emoji,
-        /// Qui a réagi ou retiré sa réaction.
+        /// Who reacted or removed their reaction.
         user_id: UserId,
-        /// Ajout ou retrait.
+        /// Addition or removal.
         change: ReactionChange,
-        /// Nouveau nombre ; 0 : la pastille disparaît.
+        /// New count; 0: the badge disappears.
         count: ReactionCount,
     },
-    /// Un admin a retiré cet emoji du message, pour tous (F210).
+    /// An admin removed this emoji from the message, for everyone (F210).
     ReactionCleared {
-        /// Canal du message.
+        /// Channel of the message.
         channel_id: ChannelId,
         /// Message.
         message_id: MessageId,
-        /// Emoji retiré.
+        /// Removed emoji.
         emoji: Emoji,
     },
-    /// Qui a réagi, en réponse à `fetch_reactors` (F208), juste après son
+    /// Who reacted, in answer to `fetch_reactors` (F208), right after its
     /// `ack`.
     Reactors {
         /// Message.
         message_id: MessageId,
         /// Emoji.
         emoji: Emoji,
-        /// Les 50 premiers à avoir réagi au plus.
+        /// At most the first 50 to have reacted.
         users: Vec<Reactor>,
-        /// Nombre total de personnes.
+        /// Total number of people.
         total: ReactionCount,
     },
-    /// Un message a été épinglé (F219), envoyé à ceux qui peuvent le lire.
+    /// A message was pinned (F219), sent to those who can read it.
     MessagePinned {
-        /// Canal du message.
+        /// Channel of the message.
         channel_id: ChannelId,
         /// Message.
         message_id: MessageId,
     },
-    /// Un message a été désépinglé, envoyé à ceux qui peuvent le lire.
+    /// A message was unpinned, sent to those who can read it.
     MessageUnpinned {
-        /// Canal du message.
+        /// Channel of the message.
         channel_id: ChannelId,
         /// Message.
         message_id: MessageId,
     },
-    /// Page de messages épinglés, en réponse à `fetch_pins` (F218), juste
-    /// après son `ack`.
+    /// Page of pinned messages, in answer to `fetch_pins` (F218), right
+    /// after its `ack`.
     Pins {
-        /// Canal concerné.
+        /// Channel concerned.
         channel_id: ChannelId,
-        /// Épinglés lisibles, du plus récent au plus ancien.
+        /// Readable pinned messages, from most recent to oldest.
         messages: Vec<ChatMessage>,
-        /// Reste-t-il des épinglés plus anciens ?
+        /// Are there older pinned messages left?
         state: HistoryState,
     },
-    /// Résultats d'une recherche, en réponse à `search_messages` (F222),
-    /// juste après son `ack`.
+    /// Search results, in answer to `search_messages` (F222), right after
+    /// its `ack`.
     SearchResults {
-        /// Au plus 25 messages, du plus récent au plus ancien.
+        /// At most 25 messages, from most recent to oldest.
         messages: Vec<ChatMessage>,
-        /// Reste-t-il des résultats plus anciens ?
+        /// Are there older results left?
         state: HistoryState,
     },
 
-    // --- Configuration (au seul demandeur) ---
-    /// Configuration courante, en réponse à `get_config` (F87).
+    // --- Configuration (to the requester only) ---
+    /// Current configuration, in answer to `get_config` (F87).
     Config {
-        /// Même TOML que le fichier du serveur.
+        /// Same TOML as the server's file.
         toml: ConfigText,
-        /// Révision de l'état décrit.
+        /// Revision of the described state.
         revision: ConfigRevision,
     },
-    /// Plan d'un TOML, en réponse à `plan_config` ; rien n'est modifié (F88).
+    /// Plan of a TOML, in answer to `plan_config`; nothing is modified (F88).
     ConfigPlan {
-        /// Révision courante, sur laquelle porte le plan.
+        /// Current revision, which the plan applies to.
         revision: ConfigRevision,
-        /// Changements, dans l'ordre d'application.
+        /// Changes, in order of application.
         changes: Vec<ConfigChange>,
     },
-    /// Configuration appliquée, en réponse à `apply_config` (F89).
+    /// Configuration applied, in answer to `apply_config` (F89).
     ConfigApplied {
-        /// Nouvelle révision.
+        /// New revision.
         revision: ConfigRevision,
-        /// Changements appliqués.
+        /// Applied changes.
         changes: Vec<ConfigChange>,
     },
 }

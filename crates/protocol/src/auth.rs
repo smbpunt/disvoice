@@ -1,13 +1,13 @@
-//! Contenu signé lors de l'authentification.
+//! Content signed during authentication.
 
 use crate::types::binary::Challenge;
 
-/// Préfixe de séparation de domaine : la signature d'authentification ne peut
-/// pas être réutilisée pour autre chose.
+/// Domain-separation prefix: the authentication signature cannot be reused
+/// for anything else.
 pub const AUTH_DOMAIN: &[u8] = b"disvoice-auth-v1:";
 
-/// Octets que le client signe avec sa clé Ed25519 pour répondre au défi :
-/// `AUTH_DOMAIN` suivi des octets bruts du défi.
+/// Bytes the client signs with its Ed25519 key to answer the challenge:
+/// `AUTH_DOMAIN` followed by the raw bytes of the challenge.
 pub fn auth_payload(challenge: &Challenge) -> Vec<u8> {
     let mut payload = Vec::with_capacity(AUTH_DOMAIN.len() + challenge.as_bytes().len());
     payload.extend_from_slice(AUTH_DOMAIN);

@@ -1,4 +1,4 @@
-//! Forme exacte des trames ajoutées ou modifiées par la version 5 (V1.5).
+//! Exact shape of the frames added or modified by version 5 (V1.5).
 
 use serde_json::{Value, json};
 
@@ -115,10 +115,10 @@ fn history_anchor_shapes() {
             json!({"request_id": 1, "type": "fetch_history", "channel_id": 2, "anchor": expected})
         );
     }
-    // La forme de la version 4 (`before`) est refusée.
+    // The version 4 form (`before`) is rejected.
     let old = json!({"request_id": 1, "type": "fetch_history", "channel_id": 2, "before": null});
     assert!(serde_json::from_value::<ClientFrame>(old).is_err());
-    // Pagination vers le haut, comme en version 4.
+    // Upward pagination, as in version 4.
     assert_eq!(HistoryAnchor::older_than(None), HistoryAnchor::Latest);
     assert_eq!(
         HistoryAnchor::older_than(Some(message_id(7))),
@@ -181,7 +181,7 @@ fn send_message_reply_to_may_be_omitted() {
     assert_eq!(serde_json::to_value(&reply).unwrap()["reply_to"], json!(4));
 }
 
-/// F205 : seule la forme exacte d'un emoji de la table passe.
+/// F205: only the exact form of an emoji of the table is accepted.
 #[test]
 fn reactions_validate_their_emoji() {
     let add = |text: &str| json!({"request_id": 1, "type": "add_reaction", "message_id": 9, "emoji": text});
@@ -190,7 +190,7 @@ fn reactions_validate_their_emoji() {
     for refused in ["a", "👍👍", "\u{2764}", ""] {
         assert!(
             serde_json::from_value::<ClientFrame>(add(refused)).is_err(),
-            "{refused:?} accepté"
+            "{refused:?} accepted"
         );
     }
 }
@@ -319,17 +319,17 @@ fn new_messages_round_trip() {
     for message in new_client_messages() {
         let json = serde_json::to_string(&message).unwrap();
         let back: ClientMessage = serde_json::from_str(&json).unwrap();
-        assert_eq!(back, message, "aller-retour de {json}");
+        assert_eq!(back, message, "round trip of {json}");
     }
     for message in new_server_messages() {
         let json = serde_json::to_string(&message).unwrap();
         let back: ServerMessage = serde_json::from_str(&json).unwrap();
-        assert_eq!(back, message, "aller-retour de {json}");
+        assert_eq!(back, message, "round trip of {json}");
     }
 }
 
-/// « Un message avec le texte qu'il cite tient toujours dans une trame de
-/// 64 Kio » : deux textes de 2 000 caractères de 4 octets.
+/// "A message with the text it quotes always fits in a 64 KiB frame": two
+/// texts of 2,000 characters of 4 bytes.
 #[test]
 fn largest_reply_fits_in_a_frame() {
     let longest = "😀".repeat(MAX_MESSAGE_CHARS);
@@ -337,5 +337,5 @@ fn largest_reply_fits_in_a_frame() {
         message: message(&longest, Some(available(&longest))),
     };
     let json = serde_json::to_string(&created).unwrap();
-    assert!(json.len() <= MAX_FRAME_BYTES, "{} octets", json.len());
+    assert!(json.len() <= MAX_FRAME_BYTES, "{} bytes", json.len());
 }
