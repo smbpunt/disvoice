@@ -45,9 +45,10 @@ impl AppModel {
             .unwrap_or_default()
     }
 
-    /// Entrée ou Tab dans la zone d'écriture valide le pseudo choisi, et
-    /// Échap ferme la liste, quand elle est ouverte (F113) ; `true` si
-    /// l'action a servi à la liste.
+    /// Entrée ou Tab dans la zone d'écriture valide le pseudo (ou l'emoji,
+    /// F204) choisi, et Échap ferme la liste, quand elle est ouverte
+    /// (F113) ; `true` si l'action a servi à la liste. La liste des emojis
+    /// passe d'abord.
     pub(super) fn handled_by_suggestions(
         &mut self,
         intent: &Intent,
@@ -58,6 +59,9 @@ impl AppModel {
             Intent::Submit(Field::Composer) | Intent::FocusNext(Field::Composer)
         );
         let closes = *intent == Intent::Cancel && self.nothing_over_the_chat();
+        if (validates || closes) && self.emoji_list_key(validates, states) {
+            return true;
+        }
         if (!validates && !closes) || !self.composer.mentioning() {
             return false;
         }
@@ -76,7 +80,7 @@ impl AppModel {
         arrow: Arrow,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
-        if field == Field::Composer {
+        if field == Field::Composer && !self.emoji_list_arrow(arrow, states) {
             let candidates = self.mention_candidates(states);
             self.composer.arrow(arrow, &candidates);
         }
@@ -98,6 +102,9 @@ impl AppModel {
         index: usize,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
+        if self.emoji_list_pick(index, states) {
+            return Vec::new();
+        }
         let candidates = self.mention_candidates(states);
         self.composer
             .accept(Some(index), &candidates, &mut self.revisions);
@@ -117,6 +124,9 @@ impl AppModel {
 
     /// Rien n'est ouvert par-dessus le chat : Échap s'adresse à lui.
     fn nothing_over_the_chat(&self) -> bool {
-        self.modals.front().is_none() && self.form.is_none() && self.panel.is_none()
+        self.modals.front().is_none()
+            && self.form.is_none()
+            && self.panel.is_none()
+            && self.reacting.picker.is_none()
     }
 }

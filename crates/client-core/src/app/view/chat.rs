@@ -17,7 +17,7 @@ use super::channels::kind;
 use super::rich::{Marks, RichText, rich_text};
 use super::{
     ChatCall, ChatView, ComposerView, FieldView, HistoryView, MessageView, ToolbarButtonView,
-    field_view, mentions,
+    field_view, mentions, reactions,
 };
 use crate::i18n::{ChatText, FormattingLabel};
 use crate::servers::ServerId;
@@ -54,6 +54,7 @@ pub(super) fn view(
         back_to_latest: !model.thread.sees_latest(state.window_place(channel_id)),
         scroll: model.thread.order(),
         composer: composer_view(model, slot, channel.name.as_str(), state, place),
+        picker: reactions::picker(model, state, (slot.id, channel_id)),
     })
 }
 
@@ -101,6 +102,7 @@ fn message_view(
         can_delete: own || state.role() == Role::Admin,
         editing: model.composer.editing() == Some(message.id),
         focused: model.thread.focused() == Some(message.id),
+        reactions: reactions::message(model, state, (place.0, place.1), message.id),
     }
 }
 
@@ -159,8 +161,10 @@ fn composer_view(
         editing,
         error: composer.error_in(model.lang()),
         enabled: slot.is_online(),
-        suggestions: mentions::suggestions(composer.proposed(&candidates)),
+        suggestions: reactions::suggestions(model, formatting)
+            .unwrap_or_else(|| mentions::suggestions(composer.proposed(&candidates))),
         toolbar: toolbar(model, slot, formatting),
+        emoji: reactions::emoji_button(model, slot),
     }
 }
 

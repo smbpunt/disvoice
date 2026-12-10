@@ -46,6 +46,7 @@ impl AppModel {
                 // bannissement lu à la connexion n'est pas une action (F134).
                 let live = self.slot(server).is_some_and(Slot::is_online);
                 self.status_changed(server, status);
+                self.reacting.forget_server(server);
                 match status {
                     ConnectionStatus::Stopped(reason) => {
                         self.voice_links.remove(&server);
@@ -114,6 +115,7 @@ impl AppModel {
             }
             ServerMessage::MessageDeleted { message_id, .. } => {
                 self.message_deleted(server, *message_id);
+                self.reacting.message_gone(server, *message_id);
                 Vec::new()
             }
             ServerMessage::LayoutChanged { .. } => self.layout_changed(server, states),
@@ -159,11 +161,24 @@ impl AppModel {
             // plafond elle-même.
             | ServerMessage::ShareStarted { .. }
             | ServerMessage::ShareBitrateChanged { .. } => Vec::new(),
+            // Réactions (T66) : l'infobulle « qui a réagi » suit.
+            ServerMessage::ReactionChanged {
+                message_id,
+                emoji,
+                count,
+                ..
+            } => self.reaction_moved(server, *message_id, *emoji, count.0 == 0),
+            ServerMessage::ReactionCleared {
+                message_id, emoji, ..
+            } => self.reaction_moved(server, *message_id, *emoji, true),
+            ServerMessage::Reactors {
+                message_id,
+                emoji,
+                users,
+                total,
+            } => self.reactors_arrived(server, *message_id, *emoji, (users, *total)),
             // Protocole 5 pas encore montré : réactions (T66), épinglés
             // (T67) et recherche (T69) remplacent ces bras.
-            ServerMessage::ReactionChanged { .. }
-            | ServerMessage::ReactionCleared { .. }
-            | ServerMessage::Reactors { .. } => Vec::new(),
             ServerMessage::MessagePinned { .. }
             | ServerMessage::MessageUnpinned { .. }
             | ServerMessage::Pins { .. } => Vec::new(),

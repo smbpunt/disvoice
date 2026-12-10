@@ -36,6 +36,8 @@ pub(crate) const MESSAGE_SQUARE: &str = "icons/message-square.svg";
 pub(crate) const PHONE: &str = "icons/phone.svg";
 /// Engrenage de la page de réglages (F61, R2).
 pub(crate) const SETTINGS: &str = "icons/settings.svg";
+/// Bouton emoji de la zone d'écriture (F203).
+pub(crate) const SMILE: &str = "icons/smile.svg";
 
 /// Boutons de la barre d'outils de la zone d'écriture (F195).
 const BOLD: &str = "icons/bold.svg";
@@ -47,8 +49,9 @@ const LIST: &str = "icons/list.svg";
 const EYE_OFF: &str = "icons/eye-off.svg";
 
 /// Fichiers embarqués, par chemin.
-const EMBEDDED: [(&str, &[u8]); 23] = [
+const EMBEDDED: [(&str, &[u8]); 24] = [
     (MIC, include_bytes!("../assets/icons/mic.svg")),
+    (SMILE, include_bytes!("../assets/icons/smile.svg")),
     (MIC_OFF, include_bytes!("../assets/icons/mic-off.svg")),
     (HEADPHONES, include_bytes!("../assets/icons/headphones.svg")),
     (
@@ -165,6 +168,7 @@ mod tests {
             MESSAGE_SQUARE,
             PHONE,
             SETTINGS,
+            SMILE,
         ];
         let icons: Vec<&str> = ALL
             .map(path)

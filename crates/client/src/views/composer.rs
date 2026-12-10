@@ -1,8 +1,11 @@
 //! Zone d'écriture (F30) : barre d'outils (F195), champ à plusieurs
 //! lignes (F197), compteur sur 2 000, erreur, mode modification (F33),
-//! pseudos proposés après `@` (F113).
+//! pseudos proposés après `@` (F113) ou emojis après `:` (F204), bouton
+//! emoji et son sélecteur (F203).
 
-use disvoice_client_core::app::{ChatView, Field, SuggestionView, ToolbarButtonView};
+use disvoice_client_core::app::{
+    ActionView, ChatView, ComposerView, Field, SuggestionView, ToolbarButtonView,
+};
 use disvoice_client_core::i18n::ChatText;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -10,8 +13,8 @@ use gpui::{
     SharedString, StatefulInteractiveElement as _, Styled as _, div, svg,
 };
 
-use super::Ctx;
-use super::widgets::{error_text, raised};
+use super::widgets::{error_text, keep_focus, raised};
+use super::{Ctx, emoji_picker};
 use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
@@ -31,6 +34,7 @@ pub(crate) fn render(chat: &ChatView, ctx: &Ctx, cx: &App) -> impl IntoElement {
         offline_field(ctx).into_any_element()
     };
     div()
+        .relative()
         .flex()
         .flex_col()
         .gap(t.space.xs)
@@ -45,7 +49,7 @@ pub(crate) fn render(chat: &ChatView, ctx: &Ctx, cx: &App) -> impl IntoElement {
                 .text_color(t.color.accent_text)
                 .child(ChatText::EditingHint.text(ctx.lang))
         }))
-        .children(toolbar(&composer.toolbar, ctx, cx))
+        .children(tools(composer, ctx, cx))
         .child(field)
         .child(
             div()
@@ -59,6 +63,52 @@ pub(crate) fn render(chat: &ChatView, ctx: &Ctx, cx: &App) -> impl IntoElement {
                         .child(SharedString::from(composer.counter.clone())),
                 ),
         )
+        .children(
+            chat.picker
+                .as_ref()
+                .map(|picker| emoji_picker::render(picker, ctx, cx)),
+        )
+}
+
+/// Barre d'outils de mise en forme et bouton emoji, au-dessus du champ ;
+/// le bouton emoji reste dans un canal sans mise en forme (F200).
+fn tools(composer: &ComposerView, ctx: &Ctx, cx: &App) -> Option<Div> {
+    let toolbar = toolbar(&composer.toolbar, ctx, cx);
+    let emoji = composer
+        .emoji
+        .as_ref()
+        .map(|emoji| emoji_button(emoji, ctx));
+    if toolbar.is_none() && emoji.is_none() {
+        return None;
+    }
+    Some(
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .child(div().children(toolbar))
+            .children(emoji),
+    )
+}
+
+/// Bouton emoji : ouvre le sélecteur (un second clic ne le ferme pas, le
+/// clic hors du sélecteur l'ayant déjà fermé).
+fn emoji_button(emoji: &ActionView, ctx: &Ctx) -> impl IntoElement {
+    let t = ctx.theme;
+    div()
+        .id("composer-emoji")
+        .p(t.space.xs)
+        .rounded(t.radius.md)
+        .cursor_pointer()
+        .hover(|style| style.bg(t.color.hover))
+        .child(
+            svg()
+                .path(icons::SMILE)
+                .size(t.size.icon_sm)
+                .text_color(t.color.secondary),
+        )
+        .tooltip(Tooltip::text(emoji.label.clone()))
+        .on_click(ctx.intents.on_click_here(emoji.intent.clone()))
 }
 
 /// Barre d'outils au-dessus du champ (F195) ; rien dans un canal sans
@@ -89,7 +139,7 @@ fn toolbar(items: &[ToolbarButtonView], ctx: &Ctx, cx: &App) -> Option<Div> {
             )
             .tooltip(Tooltip::text(item.label.clone()))
             // Le clic ne prend pas le focus au champ.
-            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+            .on_mouse_down(MouseButton::Left, keep_focus)
             .on_click(move |_, _, cx| {
                 cx.stop_propagation();
                 input.update(cx, |input, cx| input.format(button, cx));

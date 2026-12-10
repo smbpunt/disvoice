@@ -113,6 +113,7 @@ impl AppModel {
     /// Ce que la session voit est remplacé (reconnexion, vue rafraîchie) :
     /// le fil de ce serveur repart des derniers messages.
     pub(super) fn forget_thread(&mut self, server: ServerId) {
+        self.reacting.forget_server(server);
         if self.thread.channel().is_some_and(|(at, _)| at == server) {
             self.thread.forget();
         }

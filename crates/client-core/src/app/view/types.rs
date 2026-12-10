@@ -9,6 +9,7 @@ use super::super::composer::FormatButton;
 use super::super::intent::{Field, Intent};
 use super::super::thread::ScrollOrder;
 use super::modal_types::ModalView;
+use super::reactions::{ActionView, EmojiPickerView, ReactionsView};
 use super::rich::RichText;
 use super::server_types::{ChannelKindView, ChatCall, ServerView};
 use super::voice_types::{CallStatus, ParticipantIcon, VoiceIcon};
@@ -225,6 +226,8 @@ pub struct ChatView {
     pub scroll: Option<ScrollOrder>,
     /// Zone d'écriture.
     pub composer: ComposerView,
+    /// Sélecteur d'emojis ouvert (F203, F206).
+    pub picker: Option<EmojiPickerView>,
 }
 
 /// Historique au-dessus des messages chargés.
@@ -268,6 +271,8 @@ pub struct MessageView {
     pub editing: bool,
     /// Message visé par le dernier saut, mis en évidence (F214).
     pub focused: bool,
+    /// Pastilles et « Réagir » (F206 à F210).
+    pub reactions: ReactionsView,
 }
 
 /// Pseudo proposé sous la zone d'écriture (F113).
@@ -331,4 +336,6 @@ pub struct ComposerView {
     /// comme pendant la modification d'un message ; vide dans un canal
     /// sans mise en forme (F200) ou hors ligne.
     pub toolbar: Vec<ToolbarButtonView>,
+    /// Bouton emoji (F203), mise en forme ou non ; absent hors ligne.
+    pub emoji: Option<ActionView>,
 }

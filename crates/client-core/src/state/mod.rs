@@ -5,6 +5,7 @@
 //! Logique pure, sans réseau.
 
 mod chat;
+mod reactions;
 mod unread;
 mod voice;
 mod window;
@@ -20,6 +21,7 @@ use disvoice_protocol::{
 use crate::connection::Welcome;
 use crate::requests::HistoryPage;
 use chat::ChannelChat;
+pub(crate) use reactions::Chip;
 use voice::VoicePresence;
 use window::Page;
 pub(crate) use window::WindowPlace;
@@ -159,16 +161,19 @@ impl ServerState {
             | ServerMessage::SdpAnswer { .. }
             | ServerMessage::IceCandidate { .. }
             | ServerMessage::VoiceTrack { .. } => {}
+            // Réactions (T66) : `state/reactions.rs`.
+            ServerMessage::ReactionChanged { .. } => self.reaction_changed(message),
+            ServerMessage::ReactionCleared { .. } => self.reaction_cleared(message),
             // Protocole 5 : réactions (T66), épinglés (T67) et recherche
             // (T69) ne sont pas encore tenus dans l'état connu.
-            ServerMessage::ReactionChanged { .. }
-            | ServerMessage::ReactionCleared { .. }
-            | ServerMessage::Reactors { .. }
+            ServerMessage::Reactors { .. }
             | ServerMessage::MessagePinned { .. }
             | ServerMessage::MessageUnpinned { .. }
             | ServerMessage::Pins { .. }
             | ServerMessage::SearchResults { .. } => {}
         }
+        // Réactions de la page d'historique prise, s'il y en a une (T66).
+        self.page_reactions(message);
     }
 
     /// Ajoute une page d'historique reçue par `Connection::fetch_history`.

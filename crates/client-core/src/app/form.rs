@@ -126,7 +126,8 @@ impl AddServerForm {
             | Field::ServerName
             | Field::ServerPassword
             | Field::BanDuration
-            | Field::FolderName => return false,
+            | Field::FolderName
+            | Field::EmojiSearch => return false,
         };
         // L'interface renvoie aussi le texte qu'écrit le modèle : seul un
         // vrai changement d'adresse oublie le lien.

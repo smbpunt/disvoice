@@ -8,6 +8,7 @@
 //! fait que choisir la valeur correspondante et redessiner les fenêtres.
 
 mod colors;
+mod emoji;
 mod metrics;
 #[cfg(test)]
 mod tests;
@@ -18,6 +19,7 @@ use disvoice_client_core::app::Appearance;
 use gpui::{App, Global};
 
 pub(crate) use colors::Colors;
+pub(crate) use emoji::EmojiSizes;
 pub(crate) use metrics::{Fonts, Opacities, Radii, Shadows, Sizes, Spacing, TextSizes, Weights};
 
 /// Un thème complet.
@@ -34,6 +36,8 @@ pub(crate) struct Theme {
     pub(crate) shadow: Shadows,
     pub(crate) opacity: Opacities,
     pub(crate) font: Fonts,
+    /// Sélecteur d'emojis et réactions.
+    pub(crate) emoji: EmojiSizes,
 }
 
 impl Theme {
@@ -59,6 +63,7 @@ impl Theme {
             size: Sizes::new(),
             opacity: Opacities::new(),
             font: Fonts::new(),
+            emoji: EmojiSizes::new(),
         }
     }
 }

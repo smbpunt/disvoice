@@ -8,6 +8,7 @@ use disvoice_protocol::{
     ChannelId, ChatMessage, HistoryAnchor, HistoryState, MentionSet, MessageId, UnreadCount, UserId,
 };
 
+use super::reactions::Reactions;
 use super::window::{MessageWindow, Page, WindowPlace};
 
 /// Chat d'un canal tel que le client le connaît.
@@ -30,6 +31,8 @@ pub(crate) struct ChannelChat {
     /// Le plus récent d'entre eux qui nous mentionne, gardé en entier :
     /// reçu fil détaché, il n'est pas dans la fenêtre (F170).
     last_mentioned: Option<ChatMessage>,
+    /// Réactions des messages chargés (F206).
+    reactions: Reactions,
 }
 
 impl ChannelChat {
@@ -134,6 +137,7 @@ impl ChannelChat {
     /// Message supprimé : retiré, et des non-lus s'il en faisait partie.
     pub(crate) fn deleted(&mut self, id: MessageId) {
         self.window.deleted(id);
+        self.reactions.forget(id);
         self.unread_ids.remove(&id);
         self.mention_ids.remove(&id);
         self.everyone_ids.remove(&id);
@@ -154,7 +158,30 @@ impl ChannelChat {
     /// Page d'historique reçue : prise si elle est attendue (F214) ;
     /// n'ajoute aucun non-lu.
     pub(crate) fn page_received(&mut self, page: Page<'_>) {
-        self.window.received(page);
+        if self.window.received(page) {
+            // Ses réactions suivent (`ServerState::page_reactions`).
+            self.reactions
+                .taken(page.messages.iter().map(|message| message.id));
+        }
+    }
+
+    /// Réactions des messages chargés (F206).
+    pub(crate) fn reactions(&self) -> &Reactions {
+        &self.reactions
+    }
+
+    /// Réactions de la dernière page prise, désormais celles de `history`,
+    /// puis oubli de celles des messages sortis de la fenêtre.
+    pub(crate) fn page_reactions(&mut self, reactions: &[disvoice_protocol::MessageReaction]) {
+        if self.reactions.page(reactions) {
+            let window = &self.window;
+            self.reactions.retain(|id| window.get(id).is_some());
+        }
+    }
+
+    /// Réactions à changer pour ce message, s'il est chargé.
+    pub(crate) fn loaded_reactions(&mut self, id: MessageId) -> Option<&mut Reactions> {
+        self.window.get(id).is_some().then_some(&mut self.reactions)
     }
 
     /// Page plus ancienne demandée hors du gestionnaire : n'ajoute aucun

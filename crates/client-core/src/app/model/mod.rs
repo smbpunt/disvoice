@@ -24,6 +24,7 @@ mod library;
 mod mentions;
 mod moderation;
 mod navigation;
+mod reactions;
 mod servers;
 mod settings;
 pub(crate) mod share;
@@ -149,6 +150,8 @@ pub(crate) struct AppModel {
     /// Fil du canal affiché : en bas ou non, message visé par un saut
     /// (F214, F35).
     pub(crate) thread: Thread,
+    /// Sélecteur d'emojis et infobulle des réactions (F203, F208).
+    pub(crate) reacting: super::reactions::ReactUi,
 }
 
 impl AppModel {
@@ -191,6 +194,7 @@ impl AppModel {
             shelf: library::Shelf::default(),
             bodies: bodies::Bodies::default(),
             thread: Thread::default(),
+            reacting: super::reactions::ReactUi::default(),
         }
     }
 
@@ -345,26 +349,8 @@ impl AppModel {
             Intent::JoinFromHome(id, channel) => self.join_from_home(id, channel, states),
             Intent::ShowAllMentions => self.show_all_mentions(),
             Intent::Library(action) => self.library_intent(action),
+            Intent::React(action) => self.react(action, states),
         }
-    }
-
-    /// Après une action ou un événement : si le canal affiché a changé, son
-    /// brouillon est gardé et celui du nouveau canal repris.
-    fn shown_changed(&mut self, before: Option<(ServerId, ChannelId)>) {
-        let after = self.current();
-        if before == after {
-            return;
-        }
-        let parked = self.composer.park(&mut self.revisions);
-        if let Some(before) = before
-            && !parked.is_empty()
-            && self.slot(before.0).is_some()
-        {
-            self.drafts.insert(before, parked);
-        }
-        let restored = after.and_then(|after| self.drafts.remove(&after));
-        self.composer
-            .unpark(restored.as_deref().unwrap_or_default(), &mut self.revisions);
     }
 
     pub(crate) fn slot(&self, id: ServerId) -> Option<&Slot> {

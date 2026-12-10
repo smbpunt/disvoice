@@ -37,11 +37,13 @@ pub enum Field {
     BanDuration,
     /// « Vos serveurs » : nom du dossier en cours de renommage (F176).
     FolderName,
+    /// Recherche du sélecteur d'emojis (F203).
+    EmojiSearch,
 }
 
 impl Field {
     /// Tous les champs.
-    pub const ALL: [Field; 15] = [
+    pub const ALL: [Field; 16] = [
         Field::Host,
         Field::Port,
         Field::Nickname,
@@ -57,6 +59,7 @@ impl Field {
         Field::ServerPassword,
         Field::BanDuration,
         Field::FolderName,
+        Field::EmojiSearch,
     ];
 
     /// Nombre maximal de caractères saisissables.
@@ -73,6 +76,7 @@ impl Field {
             }
             Field::BanDuration => Some(16),
             Field::FolderName => Some(MAX_FOLDER_NAME_CHARS),
+            Field::EmojiSearch => Some(MAX_EMOJI_SEARCH_CHARS),
             Field::Host | Field::Nickname | Field::IdentityPath => None,
         }
     }
@@ -94,7 +98,8 @@ impl Field {
             | Field::ServerName
             | Field::ServerPassword
             | Field::BanDuration
-            | Field::FolderName => false,
+            | Field::FolderName
+            | Field::EmojiSearch => false,
         }
     }
 
@@ -113,7 +118,12 @@ impl Field {
             | Field::Rename
             | Field::ServerName
             | Field::BanDuration
-            | Field::FolderName => false,
+            | Field::FolderName
+            | Field::EmojiSearch => false,
         }
     }
 }
+
+/// Caractères au plus de la recherche du sélecteur d'emojis : un nom court
+/// de GitHub n'en a jamais autant.
+const MAX_EMOJI_SEARCH_CHARS: usize = 40;

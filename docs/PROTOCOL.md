@@ -482,6 +482,7 @@ Historique des versions :
 - **V1.5, T62** : le serveur sert les réactions (`add_reaction`, `remove_reaction`, `clear_reaction`, `fetch_reactors`, `reaction_changed`, `reaction_cleared`, `reactors`, `reaction_limit_reached`, `history.reactions` compté dans la taille des pages) et les épinglés (`pin_message`, `unpin_message`, `fetch_pins`, `message_pinned`, `message_unpinned`, `pins`, `pin_limit_reached`, `ChatMessage.pin`), migration `0007`. `client-core`, le bot, le MCP et la ligne de commande n'envoient encore aucune de ces requêtes et ignorent ces messages.
 - **V1.5, T64** : le serveur sert la recherche (`search_messages`, `search_results`, pages de 25 bornées par `MAX_PAGE_BYTES`), migration `0008` (index FTS5 des mots pliés, construit au démarrage pour les messages existants). Plus aucune requête ne répond `invalid_state` en attendant sa tâche. `client-core`, le bot, le MCP et la ligne de commande n'envoient pas encore de recherche et ignorent `search_results`.
 - **V1.5, T65** : `client-core` demande les quatre ancres (`after` et `around` pour le saut, F214) et lit `older` et `newer` ; le bot, le MCP et la ligne de commande ne demandent toujours que `latest` et `before`.
+- **V1.5, T66** : `client-core` envoie `add_reaction`, `remove_reaction`, `clear_reaction` et `fetch_reactors`, et suit `reaction_changed`, `reaction_cleared`, `reactors`, `reaction_limit_reached` et `history.reactions` ; les épinglés restent ignorés.
 
 Limites connues de la V1 :
 

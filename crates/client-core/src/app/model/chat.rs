@@ -241,7 +241,10 @@ impl AppModel {
     }
 
     /// Réglage de mise en forme du canal affiché (F199).
-    fn current_formatting(&self, states: &dyn ServerStates) -> Option<ChannelFormatting> {
+    pub(super) fn current_formatting(
+        &self,
+        states: &dyn ServerStates,
+    ) -> Option<ChannelFormatting> {
         let (server, channel) = self.current()?;
         let state = states.state(server)?;
         let info = state.channels().iter().find(|info| info.id == channel)?;
@@ -282,6 +285,11 @@ impl AppModel {
             Purpose::Jump(..) => return,
             Purpose::Admin(action) => return self.admin_failed(action, error),
             Purpose::Token => return self.token_failed(error),
+            Purpose::React => return self.reaction_failed(error),
+            Purpose::Reactors(message, emoji) => {
+                tracing::debug!("qui a réagi : demande refusée : {error}");
+                return self.reactors_failed(server, message, emoji);
+            }
             Purpose::Send(body) => {
                 self.composer.restore(&body, &mut self.revisions);
                 ChatText::SendFailed

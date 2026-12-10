@@ -12,6 +12,7 @@ use gpui::{
     Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString, Styled as _, div,
 };
 
+use super::reactions;
 use super::rich_text;
 use super::widgets::link;
 use crate::intents::Intents;
@@ -63,6 +64,7 @@ pub(crate) fn render(message: &MessageView, ctx: &Painter<'_>) -> impl IntoEleme
                 .whitespace_normal()
                 .child(rich_text::render(message.id, &message.text, t, ctx.intents)),
         )
+        .children(reactions::chips(message.id, &message.reactions, ctx))
 }
 
 fn heading(message: &MessageView, ctx: &Painter<'_>, group: SharedString) -> Div {
@@ -105,6 +107,7 @@ fn actions(message: &MessageView, ctx: &Painter<'_>, group: SharedString) -> imp
         .ml(t.space.x2l)
         .invisible()
         .group_hover(group, |style| style.visible())
+        .children(reactions::react_link(id, &message.reactions, ctx))
         .when(message.can_edit, |row| {
             row.child(link(
                 SharedString::from(format!("edit-{id}")),
