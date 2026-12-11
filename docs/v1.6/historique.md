@@ -36,3 +36,12 @@ Partie V1.6 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Vérification** par le chef d'orchestre, après correction : aucun `_ =>` ajouté, aucun `unwrap()` ni `unsafe` hors tests ; `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, clippy de `disvoice-bot` et `disvoice-mcp`, de `client-core` sans features par défaut ; `cargo test --workspace --no-fail-fast` : 2 137 réussis, 0 échec, 1 ignoré.
   - **Choix faits en route** : dans [decisions.md](decisions.md), « en cours de route », à valider par Bastien.
   - **Laissé** : trois fichiers de tests déjà au-dessus de 400 lignes avant la tâche (`messages/tests.rs` passe de 587 à 595).
+
+### Étape 50 — Transport et fichiers des messages
+
+- [x] **T79** — Client : préparation des images et fichiers joints au brouillon. F234, F235 (état), F239, F243 (noms).
+  - **Fait le 11/12/2026** par un agent Opus, dans `crates/client-core` seul : image reconnue par sa signature, orientation appliquée, métadonnées retirées (décodage puis réécriture), réduction à 2 560 px, miniature de 400 px, GIF envoyé octet pour octet avec miniature fixe ; nom sûr et nom libre ; fichiers joints au brouillon par canal (5 au plus, taille, vide, doublon, canal sans droit) ; préparation par `spawn_blocking`, une à la fois. Rien sur le réseau, rien dans `crates/client`.
+  - **Relecture** par un sous-agent Fable. Un renvoi en correction : aucune limite sur la taille décodée d'une image (un PNG de 100 octets pouvait annoncer 50 000 × 50 000 px), une image lisible qui partait avec ses métadonnées quand sa préparation échouait, la taille jugée sur une réécriture parfois plus lourde que l'original, et neuf points mineurs.
+  - **Vérification** par le chef d'orchestre, après correction : aucun `_ =>`, aucun `unwrap()` hors tests, aucun fichier au-dessus de 400 lignes ; `cargo fmt --all --check`, clippy du workspace, de `disvoice-bot` et `disvoice-mcp`, de `client-core` sans features par défaut et avec `files` seule ; `cargo test --workspace --no-fail-fast` : 2 196 réussis, 0 échec, 1 ignoré. `image` absent de l'arbre du bot et du MCP (`cargo tree -i image`).
+  - **Non vérifié** : la mémoire pendant la préparation d'une très grande image, une vraie photo de téléphone, les refus « encodage » et « miniature » (non provoqués par une vraie image, seul leur texte est testé). Essais T79.1 à T79.3.
+  - **Choix faits en route** : dans [decisions.md](decisions.md), « T79 », à valider par Bastien.

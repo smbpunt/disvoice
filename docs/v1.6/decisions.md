@@ -232,3 +232,24 @@ Choix faits par la tâche ou à sa relecture, là où `PROTOCOL.md` « prévu »
 - **`FileName`** : refuse aussi les séparateurs de ligne U+2028 et U+2029 et les caractères de sens d'écriture (U+202A à U+202E, U+2066 à U+2069), qui permettent un nom trompeur (« exe.gnp » affiché « png.exe »). Les autres textes ne changent pas.
 - **Code** : les 15 requêtes nouvelles sont dans un `enum` à part, `FileRequest`, porté par `ClientMessage::Files` (pour garder `client.rs` sous 400 lignes). Le JSON ne change pas. Une trame illisible donne le message d'erreur générique de serde ; le serveur répond `malformed_message` comme avant.
 - **Listes** : `GifPage.items`, `StorageReport.channels` et `.largest` ne sont pas bornées par leur type, comme les pages existantes.
+
+### T79 — préparation des images
+
+**Dépendance** : `image` 0.25.10 dans `client-core`, sans features par défaut, avec `gif`, `jpeg`, `png` et `webp`. C'est la version que GPUI tire déjà : aucune crate nouvelle. Facultative, derrière la feature `files` que `share` active ; absente de l'arbre du bot et du MCP, du serveur (hors tests) et de `crates/protocol`.
+
+Choix faits là où la spec ne dit rien. **À valider par Bastien.**
+
+- **Mémoire pendant la préparation** : une image est décodée en entier pour être réduite, jusqu'à 256 Mio décodés (8 000 × 8 000 px passe). C'est un pic, le temps de la préparation, une image à la fois, mais il dépasse les 150 Mo du client. Non mesuré : essai T79.2. Au-delà de 256 Mio, l'image est refusée (« Image trop grande pour être préparée »).
+- **Une image lisible ne part jamais avec ses métadonnées** : si elle ne peut pas être préparée (trop grande, échec d'encodage ou de miniature), elle est refusée, pas envoyée brute. Seule une image illisible (tronquée, faux PNG) part comme fichier ordinaire, telle quelle (F239).
+- **Réécriture** : JPEG en qualité 90, PNG en PNG, WebP en WebP sans perte (la crate n'a pas d'encodeur WebP avec perte). Le profil de couleur est perdu.
+- **Image qui grossit à la réécriture** : une image opaque plus lourde que l'original, ou au-dessus de la limite, est retentée en JPEG qualité 90 et la plus légère est gardée ; son nom prend alors `.jpg`. Une image avec transparence garde son format. Un JPEG très compressé peut grossir et être refusé comme trop volumineux alors que l'original passait.
+- **WebP animé et APNG** : envoyés figés sur leur première image. La spec ne parle que des GIF.
+- **Miniature** : PNG si l'image a de la transparence, sinon JPEG qualité 80 ; au-dessus de 256 Kio, JPEG 60 puis 40 sur fond blanc.
+- **GIF de plus de 32 767 px de côté** : refusé (les dimensions du protocole ne le portent pas).
+- **Taille** : jugée sur ce qui sera envoyé (l'image préparée), pas sur l'original.
+- **Nom à l'envoi** : le nom d'origine, changé seulement pour être un nom valide du protocole (`.gitignore` reste `.gitignore`).
+- **Nom sûr à la réception (F243)** : coupé à 200 octets en gardant l'extension, points et espaces retirés aux bouts, noms réservés de Windows précédés de `_`, nom vide remplacé par `file`, numéros de nom libre jusqu'à 9 999.
+- **Doublon** : même chemin, ou mêmes octets collés. Deux fichiers différents de même contenu ne sont pas vus comme doublons.
+- **Fichier ajouté en modifiant un message** : refusé, « On ne peut pas ajouter de fichier en modifiant un message. »
+- **Textes nouveaux** : « Fichier vide : il n'est pas joint. », « Ce fichier est déjà joint. », « Impossible de lire « … ». », « Préparation… », « Retirer ». Tailles en unités de 1 024 (« 10 Mo », « 1,5 Ko »).
+- **Laissé tel quel** : une préparation n'est pas annulée quand son fichier est retiré (son résultat est jeté) ; les fichiers joints restent en mémoire tant que le brouillon existe, sans plafond global ; un décodeur qui panique donne « Impossible de lire ».

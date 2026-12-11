@@ -46,9 +46,9 @@ La V1.5 est dans [v1.5/plan.md](v1.5/plan.md).
 
 **T75 tranchée par Bastien le 11/12/2026** : « Résultat de T75 » sous l'étape 48. La V1.6 reprend.
 
-**Fait et sur `main`** : T74, T75 (prototype, décisions), T76, T77 (protocole 6), les exigences F229 à F265, le protocole 6 (« prévu »), ce plan. Version dans `Cargo.toml` : toujours `0.5.0-beta.2`. Code des deux prototypes : branche `proto/v1.6`, non fusionnée.
+**Fait et sur `main`** : T74, T75 (prototype, décisions), T76, T77 (protocole 6), T79 (préparation des images), les exigences F229 à F265, le protocole 6 (« prévu »), ce plan. Version dans `Cargo.toml` : toujours `0.5.0-beta.2`. Code des deux prototypes : branche `proto/v1.6`, non fusionnée.
 
-**En cours** : étape 50, T78 (serveur : transport et fichiers des messages) et T79 (client : préparation des images), un agent chacun.
+**En cours** : étape 50. T79 est faite. T78 (serveur : transport et fichiers des messages) est en correction après relecture, premier renvoi, dans le worktree `.claude/worktrees/agent-a31d0f8280e15d55e`, sans commit.
 
 **Reste aussi à Bastien** (rien de cela ne bloque la V1.6) :
 
@@ -211,12 +211,12 @@ T77 est faite : voir [v1.6/historique.md](v1.6/historique.md).
   - **Tests** (vrai serveur) : envoyer puis télécharger, contenu identique ; sans jeton, jeton d'une session fermée ; fichier d'un canal réservé demandé par un membre, d'un message sous le plancher, par un invité : `404` identique à un fichier inconnu ; taille juste au-dessous et juste au-dessus ; corps plus long et plus court qu'annoncé ; 5 fichiers acceptés, 6 refusés ; envoi d'une autre session, d'un autre canal, incomplet ; canal « admins » et « personne » ; fichier retiré par son auteur, par un autre, dernier fichier d'un message sans texte ; message supprimé : fichier absent du disque ; deux messages portant le même contenu, l'un supprimé : l'autre se télécharge toujours ; envoi abandonné effacé (horloge de test) ; 11ᵉ envoi en attente ; recherche par nom de fichier, droits compris ; en-tête trop long, méthode inconnue, corps muet ; WebSocket toujours servi sur le même port.
   - **Refusé si** : un corps gardé en mémoire ; un `GET` qui ne relit pas les droits ; un chemin de disque construit depuis un nom reçu.
   - **Dépend de** : T76, T77.
-- [ ] **T79** — Client : préparation des images et fichiers joints au brouillon. F234, F235 (état), F239, F243 (noms).
-  - **Fichiers** : `crates/client-core/` : `files/` (image, noms), `state/` et `app/` (fichiers joints d'un brouillon, leurs erreurs), `i18n/files.rs`, `i18n/mod.rs`, `Cargo.toml`.
-  - **Contenu** : reconnaissance par signature ; orientation, retrait des métadonnées, réduction à 2 560 px, miniature à la taille retenue par T75, miniature fixe d'un GIF ; image illisible rendue comme fichier ordinaire ; nom sûr et nom libre dans un dossier ; état des fichiers joints (5 au plus, taille, doublon, canal sans droit) ; rien sur le réseau, rien dans `crates/client`. La préparation tourne hors de la tâche de l'interface.
-  - **Tests** : JPEG avec EXIF et GPS : plus aucune métadonnée dans le résultat, orientation appliquée (les 8 valeurs) ; 2 560 px laissé, 2 561 px réduit, proportions gardées ; PNG avec transparence ; WebP ; GIF inchangé octet pour octet, miniature fixe ; fichier tronqué, faux PNG ; noms `../x`, `C:\x`, `CON`, vide, 300 caractères, `a.png` déjà pris trois fois ; sixième fichier, fichier trop gros, fichier vide.
-  - **Refusé si** : une dépendance de décodage ajoutée au serveur ou à `crates/protocol` ; la mémoire d'une image de 8 000 px gardée après la préparation.
-  - **Dépend de** : T75, T77.
+T79 est faite : voir [v1.6/historique.md](v1.6/historique.md). À savoir pour T81 :
+
+- La préparation est dans `client-core/src/files/` (`picture.rs`, `encode.rs`, `thumbnail.rs`, `attach.rs`, `name.rs`), derrière la feature `files` de `client-core`, que `share` active : T81 y ajoute le transport.
+- `free_name`, `Thumbnail::bytes` et `ReadyFile::content` attendent T81 sous un `expect(dead_code)` : à retirer quand ils servent.
+- `ComposerView.files` porte déjà les fichiers joints (nom, détail, miniature, « Retirer ») : T81 n'a qu'à les dessiner.
+- `upload_name` ne change un nom que pour en faire un `FileName` valide ; `safe_file_name` est la règle de la réception.
 
 ### Étape 51 — Quotas et stockage, envoi et téléchargement (2 agents)
 

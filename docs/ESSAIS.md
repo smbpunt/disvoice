@@ -246,6 +246,7 @@ Les retours RS1 à RS7 de la séance du 10/12/2026 ne sont pas des essais (RS1, 
 | T75.1 à T75.3 | Windows : mémoire du fil de 200 miniatures, GIF et WebP affichés, visionneuse ouverte 20 fois. À faire dans le vrai client, après T83. | |
 | T75.4 à T75.6 | macOS : netteté des miniatures sur Retina, GIF animé au vrai survol, mesure sur un écran à l'échelle 1. | |
 | T76.1 | Image Docker du serveur construite avec `hyper` : taille sous 50 Mo (non mesurée par le prototype). | |
+| T79.1 à T79.3 | Photo de téléphone affichée droite et reçue sans EXIF ni GPS ; mémoire pendant la préparation d'une image de 8 000 px ; taille d'un WebP photo envoyé. À faire après T81 et T83. | |
 
 ## 12. Mesures chiffrées
 

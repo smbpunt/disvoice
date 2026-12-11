@@ -23,3 +23,11 @@ Rien ici n'est vérifié. Les cases « Revu » sont à Bastien. La liste se remp
 - [ ] **T75.4** — macOS : netteté des miniatures à la taille retenue sur un écran Retina, à l'œil.
 - [ ] **T75.5** — macOS : un vrai survol anime le GIF, et l'animation s'arrête quand la souris sort.
 - [ ] **T75.6** — macOS : mesure (a) refaite sur un écran externe à l'échelle 1 et à 60 Hz.
+
+### T79 — préparation des images
+
+À faire une fois T81 et T83 fusionnées (il faut l'envoi et l'affichage).
+
+- [ ] **T79.1** — Joindre une vraie photo de téléphone prise en portrait : elle s'affiche droite, et le fichier téléchargé de l'autre côté n'a plus ni EXIF ni position GPS (`exiftool`).
+- [ ] **T79.2** — Joindre une image de 8 000 px de côté : mémoire du client avant, pendant la préparation et 3 s après (Moniteur d'activité).
+- [ ] **T79.3** — Joindre un WebP photo de quelques Mo : taille et format du fichier envoyé.
