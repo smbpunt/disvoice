@@ -27,3 +27,12 @@ Partie V1.6 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Vérification** par le chef d'orchestre : tests du serveur relancés sur l'aiguillage du prototype, piste A : 572 réussis, 0 échec. Les autres chiffres sont ceux de l'agent, non refaits.
   - **Non mesuré** : l'image Docker (Docker ne tourne pas sur la machine), le binaire musl, un vrai réseau, Windows. Le binaire macOS grossit de 331 Ko : l'image est attendue vers 19 Mo, essai T76.1.
   - **Trouvé en route** : l'annulation d'un envoi par un client HTTP écrit à la main n'est pas fiable (9 lentes sur 16, cause non trouvée) ; `cancel_upload` doit couper le `PUT` côté serveur.
+
+### Étape 49 — Protocole
+
+- [x] **T77** — Protocole 6. F229 à F262 (types et messages).
+  - **Fait le 11/12/2026** par un agent Opus : tout « V1.6 — prévu (protocole 6) » dans `crates/protocol` (types validés à la construction et à la lecture, `ChatMessage` avec l'invariant « texte ou fichier », messages, erreurs, constantes, `PROTOCOL_VERSION = 6`), corrections mécaniques des `match` dans le serveur, `client-core`, `client-cli`, le bot et le MCP. Le serveur rend les valeurs par défaut et répond `invalid_state` aux requêtes nouvelles. Aucune migration.
+  - **Relecture** par un sous-agent Fable : rien de bloquant sur le fond. Un renvoi en correction, huit points : deux fichiers et une fonction trop longs, `apply_cleanup` qui acceptait la cible `retention`, `edit_message` sans champ `body` lu comme « retire le texte », `BoundedInt::constant` publique, constantes absentes de `PROTOCOL.md`, caractères trompeurs dans `FileName`, tests manquants.
+  - **Vérification** par le chef d'orchestre, après correction : aucun `_ =>` ajouté, aucun `unwrap()` ni `unsafe` hors tests ; `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, clippy de `disvoice-bot` et `disvoice-mcp`, de `client-core` sans features par défaut ; `cargo test --workspace --no-fail-fast` : 2 137 réussis, 0 échec, 1 ignoré.
+  - **Choix faits en route** : dans [decisions.md](decisions.md), « en cours de route », à valider par Bastien.
+  - **Laissé** : trois fichiers de tests déjà au-dessus de 400 lignes avant la tâche (`messages/tests.rs` passe de 587 à 595).

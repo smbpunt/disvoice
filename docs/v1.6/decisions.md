@@ -221,4 +221,14 @@ Conditions :
 
 ## V1.6 — en cours de route
 
-Rien encore.
+### T77 — protocole 6
+
+Choix faits par la tâche ou à sa relecture, là où `PROTOCOL.md` « prévu » ne disait rien. **À valider par Bastien.**
+
+- **Deux types en plus** : `MaxFileSize` (1 Mo à 1 Go, la borne de F259) pour la taille maximale d'un fichier, et `QuotaBytes` (jamais 0) pour les quotas. `FileLimits.max_file_bytes` et `file_too_large.max_bytes` sont des `MaxFileSize`.
+- **Sans doublon** : `ChatMessage.attachments` et `edit_message.remove_attachments` refusent deux fois le même fichier. Un message cité porte un texte ou un fichier, au moins l'un des deux.
+- **`edit_message.body`** : le champ est obligatoire, `null` compris. Une trame sans ce champ est refusée, pour qu'une trame incomplète ne retire pas le texte d'un message.
+- **`apply_cleanup`** : sa cible est un type sans `retention` ; la trame est refusée à la lecture (`malformed_message`), comme `PROTOCOL.md` le demandait.
+- **`FileName`** : refuse aussi les séparateurs de ligne U+2028 et U+2029 et les caractères de sens d'écriture (U+202A à U+202E, U+2066 à U+2069), qui permettent un nom trompeur (« exe.gnp » affiché « png.exe »). Les autres textes ne changent pas.
+- **Code** : les 15 requêtes nouvelles sont dans un `enum` à part, `FileRequest`, porté par `ClientMessage::Files` (pour garder `client.rs` sous 400 lignes). Le JSON ne change pas. Une trame illisible donne le message d'erreur générique de serde ; le serveur répond `malformed_message` comme avant.
+- **Listes** : `GifPage.items`, `StorageReport.channels` et `.largest` ne sont pas bornées par leur type, comme les pages existantes.

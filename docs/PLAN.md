@@ -46,9 +46,9 @@ La V1.5 est dans [v1.5/plan.md](v1.5/plan.md).
 
 **T75 tranchée par Bastien le 11/12/2026** : « Résultat de T75 » sous l'étape 48. La V1.6 reprend.
 
-**Fait et sur `main`** : T74, T75 (prototype, décisions), T76, les exigences F229 à F265, le protocole 6 (« prévu »), ce plan. Version dans `Cargo.toml` : toujours `0.5.0-beta.2`. Code des deux prototypes : branche `proto/v1.6`, non fusionnée.
+**Fait et sur `main`** : T74, T75 (prototype, décisions), T76, T77 (protocole 6), les exigences F229 à F265, le protocole 6 (« prévu »), ce plan. Version dans `Cargo.toml` : toujours `0.5.0-beta.2`. Code des deux prototypes : branche `proto/v1.6`, non fusionnée.
 
-**En cours** : vérification de T77 (protocole 6), dans le worktree `.claude/worktrees/agent-a9c35432f627463f9`, sans commit. Ce dossier ne doit pas être supprimé avant la fusion. Ensuite : étape 50 (T78 et T79).
+**En cours** : étape 50, T78 (serveur : transport et fichiers des messages) et T79 (client : préparation des images), un agent chacun.
 
 **Reste aussi à Bastien** (rien de cela ne bloque la V1.6) :
 
@@ -195,12 +195,13 @@ Client (T81) :
 
 ### Étape 49 — Protocole
 
-- [ ] **T77** — Protocole 6. F229 à F262 (types et messages).
-  - **Fichiers** : `crates/protocol/` ; corrections mécaniques des `match` dans `crates/server`, `client-core`, `client-cli`, `bot`, `mcp` ; `docs/PROTOCOL.md` (« Ordre de livraison »).
-  - **Contenu** : tout « V1.6 — prévu (protocole 6) » : types validés à la construction, `ChatMessage.body` facultatif avec l'invariant « texte ou fichier », messages, erreurs, constantes, `PROTOCOL_VERSION = 6`. Le serveur rend les valeurs par défaut et répond `invalid_state` aux requêtes nouvelles ; migration des colonnes par défaut laissée aux tâches du serveur.
-  - **Tests** : aller-retour JSON de chaque type et message ; bornes de chaque type (juste dedans, juste dehors) ; message sans texte ni fichier refusé ; `FileName` (séparateurs, `..`, contrôle, 255 et 256 caractères) ; `GifId` et `GifCursor` (caractères, longueurs) ; client en version 5 refusé.
-  - **Refusé si** : un `_ =>` ajouté ; un état invalide représentable (miniature sans image, quota à 0, message vide).
-  - **Dépend de** : T74.
+T77 est faite : voir [v1.6/historique.md](v1.6/historique.md).
+
+À savoir pour les tâches suivantes :
+
+- Les requêtes du protocole 6 sont dans `FileRequest` (`crates/protocol/src/messages/file_requests.rs`), portées par `ClientMessage::Files`. Le serveur répond aujourd'hui `invalid_state` à `ClientMessage::Files(_)` (`net/dispatch.rs`) : T78, T80 et T82 le remplacent par un `match` exhaustif sur `FileRequest`.
+- `MessageContent::body_text()` rend `""` pour un message sans texte. Une quinzaine d'appels s'en servent (bot, copie du texte, début de modification, recherche) : T78 (index de recherche, noms de fichiers), T81 et T83 (extraits, modification) les revoient un par un.
+- `FileToken` se compare par un `PartialEq` dérivé, pas à temps constant : T78 retrouve la session par une table indexée par le jeton, ou compare à temps constant.
 
 ### Étape 50 — Transport et fichiers des messages (2 agents)
 
