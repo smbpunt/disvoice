@@ -50,8 +50,6 @@ La V1.5 est dans [v1.5/plan.md](v1.5/plan.md).
 
 **En cours** : étape 52. T82 (serveur : banque de GIF) et T83 (client : miniatures, cartes, visionneuse), un agent chacun.
 
-**BLOQUÉ, à trancher par Bastien** : le collage d'un fichier copié (F235, morceau de T81). GPUI 0.2.2 ne le donne pas ; le lire demande du code système avec de l'`unsafe` dans `crates/platform`, hors de ce que `CLAUDE.md` permet. Détail dans [v1.6/decisions.md](v1.6/decisions.md), « À trancher ». Le reste de T81 est fait.
-
 **Reste aussi à Bastien** (rien de cela ne bloque la V1.6) :
 
 - la séance d'essais à la main des versions précédentes : [ESSAIS.md](ESSAIS.md), en commençant par T71.1 à T71.3 ;
@@ -232,7 +230,7 @@ T80 est faite : voir [v1.6/historique.md](v1.6/historique.md). À savoir pour T8
 - `gif_library_bytes` vaut 0 et la clé `gif_library` du fichier de configuration n'existe pas : T82 les branche (ligne de la banque dans `fetch_storage` et dans le quota total).
 - Un quota va de 1 octet à 2^63 − 1 octets ; au-delà : `malformed_message`, ou une erreur de validation sur le champ du fichier.
 
-T81 est faite, sauf le collage d'un fichier copié (BLOQUÉ, à trancher par Bastien) : voir [v1.6/historique.md](v1.6/historique.md). À savoir pour T83, T84 et T85 :
+T81 est faite (le collage d'un fichier copié est retiré de la V1.6, tranché par Bastien) : voir [v1.6/historique.md](v1.6/historique.md). À savoir pour T83, T84 et T85 :
 
 - Une carte de fichier lit `MessageFileView` (`ChatView.files` : message, fichier, nom, taille, `download: Option<DownloadView>`). T83 peut le déplacer dans `MessageView`.
 - « Télécharger » envoie `FilesIntent::Download(file)` ; pendant le téléchargement (`running`), « Annuler » envoie `FilesIntent::CancelDownload(file)` ; la barre lit `DownloadView.permille` et `detail`.

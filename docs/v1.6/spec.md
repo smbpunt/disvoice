@@ -22,7 +22,7 @@ Lis d'abord `CLAUDE.md` et ce fichier. Ce qui n'est pas écrit ici n'est pas dan
 
 ## 2. Envoyer un fichier
 
-- Trois façons de joindre : un bouton « Joindre » dans la saisie, le glisser-déposer sur la fenêtre du chat, et le collage (Ctrl/Cmd+V d'une capture d'écran ou d'un fichier copié).
+- Trois façons de joindre : un bouton « Joindre » dans la saisie, le glisser-déposer sur la fenêtre du chat, et le collage (Ctrl/Cmd+V d'une capture d'écran). Un fichier copié ne se colle pas : il passe par « Joindre » ou le glisser-déposer (tranché par Bastien le 11/12/2026).
 - Tout type de fichier est accepté.
 - **5 fichiers au maximum par message**, avec du texte possible. **10 Mo par fichier par défaut**, réglable par l'admin.
 - **Images** : PNG, JPEG, WebP et GIF sont affichés comme images. Avant l'envoi, le client retire les métadonnées (EXIF, position GPS), réduit l'image à 2 560 px sur son côté le plus long si elle est plus grande, et fabrique la miniature. Les GIF partent tels quels.
