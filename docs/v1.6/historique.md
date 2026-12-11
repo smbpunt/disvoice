@@ -16,6 +16,11 @@ Partie V1.6 de [HISTORIQUE.md](../HISTORIQUE.md).
 
 ### Étape 48 — Prototypes
 
+- [x] **T75** — Prototype : mémoire des images dans GPUI.
+  - **Fait le 10/12/2026** par un agent Opus, sur la branche `proto/v1.6` (non fusionnée). Trois passages par cas, chacun dans un processus neuf.
+  - **Résultat** : les critères ne tenaient pas tels qu'écrits (une fenêtre qui dessine dépasse 183 Mo sans image ; `malloc` garde environ 45 Mo après la visionneuse). Tranché par Bastien le 11/12/2026 : pic jugé au-dessus d'un témoin (moins de 66 Mo), retour jugé sur la RSS (moins de 20 Mo), mémoire de `malloc` acceptée car bornée, miniatures de 400 px, GIF figés dans le fil et animés au survol et dans la visionneuse, décodés image par image. Chiffres dans [decisions.md](decisions.md), consignes pour T79, T83 et T84 dans [PLAN.md](../PLAN.md).
+  - **Vérification** par le chef d'orchestre : chiffres du rapport recoupés avec deux sorties brutes. Les mesures n'ont pas été refaites.
+  - **Non mesuré** : Windows, un écran à l'échelle 1, WebP dans une fenêtre, un GIF animé dans la visionneuse. Essais T75.1 à T75.6.
 - [x] **T76** — Prototype : HTTP sur le port du WebSocket.
   - **Fait le 10/12/2026** par un agent Opus, sur la branche `proto/v1.6` (non fusionnée). Deux pistes mesurées sur un vrai serveur, trois passages chacune.
   - **Résultat** : les deux pistes tiennent tous les critères mesurés. Piste retenue : A, `hyper` 1.x côté serveur et côté client. Chiffres dans [decisions.md](decisions.md), consignes pour T78 et T81 dans [PLAN.md](../PLAN.md).

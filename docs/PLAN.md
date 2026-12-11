@@ -42,15 +42,13 @@ Fichiers et stockage : images, pièces jointes, banque de GIF du serveur, vue et
 
 La V1.5 est dans [v1.5/plan.md](v1.5/plan.md).
 
-### Reprise — état au 10/12/2026
+### Reprise — état au 11/12/2026
 
-**ARRÊT sur le prototype T75 (mémoire des images) : à trancher par Bastien.** Ses critères ne tiennent pas tels qu'écrits, et la visionneuse ne tient sur aucun repli de la liste. Trois questions, à la fin de la section T75 de [v1.6/decisions.md](v1.6/decisions.md) : comment lire « moins de 150 Mo » (une fenêtre qui dessine dépasse 183 Mo sans image), que faire de la mémoire gardée par `malloc` (+45 Mo après la visionneuse, bornée), miniatures de 240 ou 400 px et GIF animés décodés image par image.
+**T75 tranchée par Bastien le 11/12/2026** : « Résultat de T75 » sous l'étape 48. La V1.6 reprend.
 
-**Fait et sur `main`** : T74 (code en anglais), les exigences F229 à F265, le protocole 6 (« prévu »), ce plan, T76 (transport : `hyper` retenu, consignes pour T78 et T81 plus bas). Version dans `Cargo.toml` : toujours `0.5.0-beta.2`. Code des deux prototypes : branche `proto/v1.6`, non fusionnée.
+**Fait et sur `main`** : T74, T75 (prototype, décisions), T76, les exigences F229 à F265, le protocole 6 (« prévu »), ce plan. Version dans `Cargo.toml` : toujours `0.5.0-beta.2`. Code des deux prototypes : branche `proto/v1.6`, non fusionnée.
 
-**En attente** : T77 (protocole 6), lancée avant le rapport de T75 et indépendante de lui. L'agent a rendu son travail (il annonce 2 130 tests réussis, 0 échec), **ni vérifié ni fusionné** : il est dans le worktree `.claude/worktrees/agent-a9c35432f627463f9`, sans commit. Ce dossier ne doit pas être supprimé avant la fusion.
-
-**À la reprise** : une fois les trois questions tranchées, écrire « Résultat de T75 » sous l'étape 48 (cache, taille de miniature, GIF, consignes pour T79, T83 et T84), cocher T75, vérifier et fusionner T77, puis étape 50 (T78 et T79).
+**En cours** : vérification de T77 (protocole 6), dans le worktree `.claude/worktrees/agent-a9c35432f627463f9`, sans commit. Ce dossier ne doit pas être supprimé avant la fusion. Ensuite : étape 50 (T78 et T79).
 
 **Reste aussi à Bastien** (rien de cela ne bloque la V1.6) :
 
@@ -134,10 +132,40 @@ T74 est faite : voir [v1.6/historique.md](v1.6/historique.md).
 
 ### Étape 48 — Prototypes (2 agents)
 
-- [ ] **T75** — Prototype : mémoire des images dans GPUI. Ligne T75 du tableau.
-  - **Fichiers** : branche `proto/v1.6`, `crates/client/examples/` ; rien sur `main` hors de `docs/v1.6/decisions.md`.
-  - **Rend** : les chiffres de chaque mesure, la piste retenue (cache de GPUI ou repli, taille de miniature, GIF animés ou figés), et les consignes pour T79, T83 et T84.
-T76 est faite : voir [v1.6/historique.md](v1.6/historique.md). Mesures dans [v1.6/decisions.md](v1.6/decisions.md).
+T75 et T76 sont faites : voir [v1.6/historique.md](v1.6/historique.md). Mesures dans [v1.6/decisions.md](v1.6/decisions.md).
+
+#### Résultat de T75 — consignes pour T79, T83 et T84
+
+Tranché par Bastien le 11/12/2026. Le code du prototype est sur la branche `proto/v1.6` (`crates/client/examples/proto_images/`) : à lire, pas à fusionner.
+
+Critères, tels qu'ils se lisent désormais (ils remplacent ceux de la ligne T75 du tableau) :
+
+- **Pic** : coût des images au-dessus d'un fil témoin sans image, défilé de la même façon : moins de 66 Mo. C'est ainsi que se lit « le client sous 150 Mo » pour une fenêtre qui dessine.
+- **Retour après avoir quitté le fil** : RSS à moins de 20 Mo au-dessus du départ.
+- **Visionneuse** : pas de croissance d'une ouverture à l'autre, moins de 5 Mo de la 2ᵉ à la 20ᵉ. La mémoire que `malloc` garde une fois (environ 45 Mo) est acceptée, car bornée.
+- **Allocateur** : celui du système. Pas d'allocateur maison, pas d'`unsafe`.
+
+Piste retenue :
+
+- **Cache** : le nôtre (repli 1), qui ne garde que les images visibles et leurs voisines.
+- **Miniatures** : 400 px sur le côté le plus long.
+- **GIF** : figés dans le fil (leur miniature fixe), animés au survol et dans la visionneuse, décodés image par image. Jamais par `img()`.
+
+T79 :
+
+- Miniature à 400 px sur le côté le plus long, proportions gardées ; une image plus petite n'est pas agrandie.
+- Miniature fixe d'un GIF : sa première image, à 400 px.
+
+T83 et T84 :
+
+- Le cache se pose sur chaque image (`img(..).image_cache(&cache)`), jamais autour de la `list` : un `list` enveloppé dans `image_cache(...)` décode chaque image deux fois, dont une par le magasin global, jamais libéré.
+- L'éviction se fait dans le `render` de la vue qui possède le cache, pas seulement dans `load` (sinon tout reste quand plus rien n'est demandé).
+- `drop_image` une seule fois par image, pendant un dessin ou à la libération de la vue.
+- Pas de `ImageSource::Image(Arc<gpui::Image>)` : il passe par le magasin global et garde tout.
+- Jamais `img()` sur un GIF : GPUI le décode en entier (environ 115 Mo pour 400×300 sur 100 images). Une animation ne garde qu'une image décodée à la fois ; le décodage image par image est de la logique, il vit dans `client-core`.
+- Un seul GIF animé à la fois dans le fil (celui survolé) ; l'animation s'arrête et sa mémoire est lâchée quand la souris sort. Dans l'onglet GIF (T84), même règle : miniatures fixes, animation au survol.
+- Mesure refaite dans le vrai client (T83 ; T84 pour l'onglet GIF) avec les critères ci-dessus, plus p95 entre deux dessins < 16,7 ms et aucune miniature absente. Un seuil dépassé de moins de 20 % : le chiffre est noté « à valider par Bastien » dans [v1.6/decisions.md](v1.6/decisions.md) et la tâche continue ; au-delà, la tâche est BLOQUÉE.
+- Point à surveiller : dans le prototype, le GIF animé au survol revient à +19,9 / +20,6 / +21,6 Mo de RSS, au ras du seuil de 20 Mo.
 
 #### Résultat de T76 — consignes pour T78 et T81
 

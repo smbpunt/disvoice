@@ -73,7 +73,7 @@ Journaux changés qu'un admin connaît peut-être : le jeton admin du premier d�
 
 ### T75 — mémoire des images dans GPUI 0.2.2
 
-**État : critères non tenus tels qu'écrits, à trancher par Bastien** (les trois points sont à la fin de cette section). T79, T83 et T84 attendent.
+**État : tranché par Bastien le 11/12/2026** (décisions à la fin de cette section). Retenu : notre cache, miniatures de 400 px, GIF figés dans le fil et animés au survol et dans la visionneuse, décodés image par image, allocateur du système.
 
 Mesuré le 10/12/2026 sur un Apple M3 Pro (18 Go, écran intégré à l'échelle 2 et à 120 Hz), fenêtre de 1440×900. Prototype et sorties brutes : `crates/client/examples/proto_images/` (dossier `out/`) de la branche `proto/v1.6`.
 
@@ -86,7 +86,7 @@ Conditions :
 - « sys » : allocateur du système. « mmap » : allocateur d'essai qui prend et rend directement au système les blocs de 256 Kio et plus (environ 60 lignes d'`unsafe`, hors de ce que CLAUDE.md permet).
 - Une partie des passages a tourné pendant que d'autres agents compilaient.
 
-**Deux lectures des critères faites par l'agent, non validées** :
+**Deux lectures des critères faites par l'agent** (validées par Bastien le 11/12/2026, avec un seuil de retour porté à 20 Mo ; la colonne « Tenu » garde le seuil d'origine de 10 Mo) :
 
 - **Pic.** Un fil sans aucune image, défilé de la même façon (témoin), monte déjà à 183 à 196 Mo d'empreinte : ce sont les surfaces Metal de la fenêtre pendant qu'elle dessine (environ 100 Mo, rendues au repos). Une fenêtre au repos pèse 63 à 87 Mo. « Pic < 150 Mo » est donc hors d'atteinte tel qu'écrit. L'agent l'a jugé sur le coût des images : pic moins pic du témoin, à tenir sous 66 Mo (150 moins 84 au repos).
 - **Retour.** L'empreinte au repos bouge de ±20 à 40 Mo selon l'état des surfaces (le témoin lui-même « revient » entre +4 et +40 Mo). Le retour est jugé sur la RSS, stable (témoin : +3,0 à +3,7 Mo).
@@ -145,11 +145,23 @@ Non mesuré : Windows (essais T75.1 à T75.3), un écran à l'échelle 1, `mimal
 
 Fenêtre du prototype : environ 30 minutes à l'écran sur 89 lancements, sans clic ni frappe simulés. Deux lancements du début (16 s chacun) ont pu prendre le clavier ; corrigé ensuite (application « accessory », désactivée au premier dessin).
 
-**À trancher par Bastien** :
+**Tranché par Bastien le 11/12/2026** (les trois questions posées étaient : comment lire « moins de 150 Mo », que faire de la mémoire gardée par `malloc`, miniatures de 240 ou 400 px et GIF animés) :
 
-1. **Comment lire « moins de 150 Mo ».** L'empreinte d'une fenêtre qui dessine dépasse déjà 183 Mo sans image. Choix : l'empreinte au repos, la RSS, ou le coût des images au-dessus d'un témoin (lecture de l'agent).
-2. **La mémoire gardée par `malloc`** (visionneuse : +45 Mo une fois ; fil en 400 px : +2 Mo de trop). Choix : l'accepter comme bornée (le critère (b) deviendrait « pas de croissance d'une ouverture à l'autre ») ; ou un autre allocateur (`mimalloc`, non mesuré ; ou l'allocateur d'essai, qui demande de l'`unsafe` hors du cadre de CLAUDE.md).
-3. **Miniatures de 240 px ou de 400 px, et GIF animés au survol décodés image par image** (hors de la liste des replis). Sans décodage image par image, aucune animation ne tient ; sans réponse au point 2, les miniatures sont en 240 px.
+1. **Pic** : jugé sur le coût des images au-dessus d'un fil témoin sans image, moins de 66 Mo.
+2. **Retour après avoir quitté le fil** : jugé sur la RSS, moins de 20 Mo au-dessus du départ.
+3. **Mémoire gardée par `malloc`** : acceptée, car bornée. Le critère (b) devient « pas de croissance d'une ouverture à l'autre » : moins de 5 Mo de la 2ᵉ à la 20ᵉ. Allocateur du système, pas d'`unsafe`.
+4. **Miniatures en 400 px. GIF figés dans le fil, animés au survol et dans la visionneuse, décodés image par image, jamais par `img()`.** Les pièges de GPUI relevés plus haut deviennent des consignes pour T79, T83 et T84 ([PLAN.md](../PLAN.md), « Résultat de T75 »).
+
+Les mesures du prototype relues avec ces critères (allocateur du système) :
+
+| Essai | Mesuré | Tenu |
+| --- | --- | --- |
+| (a) Notre cache, 400 px | pic +25 à +33 Mo sur le témoin ; retour RSS +8,2 à +12,4 Mo ; p95 10,06 à 10,19 ms ; 0 miniature manquante | oui |
+| (b) Visionneuse, 20 fois | +1,6 Mo de la 2ᵉ à la 20ᵉ ouverture | oui |
+| (c) GIF figés 400×300 | pic 211,3 à 212,9 Mo (témoin : 183 à 196) ; sortis de la vue : RSS +11,9 à +13,5 Mo | oui |
+| (c) Survol, un GIF décodé image par image | pic 225,0 à 227,4 Mo (témoin : 183 à 196) ; RSS +19,9 / +20,6 / +21,6 Mo | au ras du seuil : deux passages sur trois dépassent 20 Mo, de 3 % et 8 % |
+
+Le dernier chiffre est celui du prototype ; il est remesuré dans le vrai client par T83. Un GIF animé dans la visionneuse n'a pas été mesuré.
 
 ### T76 — HTTP sur le port du WebSocket
 
