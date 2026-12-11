@@ -6,7 +6,8 @@ use std::hash::Hash;
 
 use disvoice_protocol::{
     BanExpiry, Bitrate, CategoryId, CategoryName, ChannelAudience, ChannelFormatting, ChannelId,
-    ChannelKind, ChannelName, HistoryMode, PublicKey, ServerName, VideoBitrate,
+    ChannelKind, ChannelName, HistoryMode, PublicKey, Retention, ServerName, StorageLimits,
+    VideoBitrate,
 };
 
 use super::{MaxUsers, NetworkConfig};
@@ -25,6 +26,8 @@ pub(crate) struct ServerSettings {
     pub(crate) default_bitrate: Bitrate,
     /// Bitrate ceiling of a screen share (F125).
     pub(crate) share_max_bitrate: VideoBitrate,
+    /// Maximum size of a file and quotas, section `[storage]` (F259).
+    pub(crate) storage: StorageLimits,
 }
 
 /// Ban of a public key.
@@ -49,6 +52,10 @@ pub(crate) struct ChannelSettings {
     pub(crate) formatting: ChannelFormatting,
     /// Who sends files (F236).
     pub(crate) files: disvoice_protocol::FilePolicy,
+    /// How long its files are kept (F258).
+    pub(crate) keep_files: Retention,
+    /// How long its messages are kept (F258).
+    pub(crate) keep_messages: Retention,
 }
 
 /// Channel of the document.

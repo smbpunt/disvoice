@@ -4,12 +4,15 @@
 //! are no longer allowed stop and the connected banned identities are
 //! disconnected.
 
-use disvoice_protocol::{DisconnectReason, ErrorCode, PublicKey, ServerMessage, UserId};
+use disvoice_protocol::{
+    DisconnectReason, ErrorCode, PublicKey, ServerMessage, StorageLimits, UserId,
+};
 
 use super::apply::Effects;
 use crate::auth::login::UserLookup;
 use crate::config::BanEntry;
 use crate::hub::{LayoutRevision, Scope};
+use crate::layout::Applied;
 use crate::net::{Context, internal};
 
 /// Broadcasts the effects of an application. `revision` numbers the new
@@ -25,6 +28,7 @@ pub(crate) async fn publish(
         max_users,
         default_bitrate,
         share_max_bitrate,
+        storage_limits,
         roles,
         bans,
     } = effects;
@@ -43,10 +47,11 @@ pub(crate) async fn publish(
         // Re-read from the database at each connection: nobody is disconnected.
         tracing::info!("maximum users set to {}", max_users.value());
     }
+    if let Some(limits) = storage_limits {
+        publish_limits(context, limits).await?;
+    }
     if let Some(applied) = layout {
-        // Also empties the voice of channels deleted or that became invisible,
-        // and stops the shares that the right of their channel no longer allows.
-        crate::view::publish_layout(context, applied, revision).await?;
+        publish_layout(context, applied, revision).await?;
     }
     for (key, role) in roles {
         if let Some(user) = user_of(context, key).await? {
@@ -54,6 +59,37 @@ pub(crate) async fn publish(
         }
     }
     disconnect_banned(context, bans).await
+}
+
+/// New maximum size to everyone; the alert follows the new total quota.
+async fn publish_limits(context: &Context, limits: StorageLimits) -> Result<(), ErrorCode> {
+    let limits = disvoice_protocol::FileLimits {
+        max_file_bytes: limits.max_file_bytes,
+    };
+    broadcast(context, ServerMessage::FileLimitsChanged { limits }).await?;
+    crate::files::refresh_alert(context).await;
+    Ok(())
+}
+
+/// Also empties the voice of channels deleted or that became invisible, and
+/// stops the shares that the right of their channel no longer allows. A
+/// changed retention applies right away (F258).
+async fn publish_layout(
+    context: &Context,
+    applied: Applied,
+    revision: LayoutRevision,
+) -> Result<(), ErrorCode> {
+    let retention_changed = applied.before.channels.iter().any(|before| {
+        let after = applied.after.channels.iter().find(|c| c.id == before.id);
+        after.is_some_and(|after| {
+            (after.keep_files, after.keep_messages) != (before.keep_files, before.keep_messages)
+        })
+    });
+    crate::view::publish_layout(context, applied, revision).await?;
+    if retention_changed {
+        context.retention.request();
+    }
+    Ok(())
 }
 
 async fn broadcast(context: &Context, message: ServerMessage) -> Result<(), ErrorCode> {

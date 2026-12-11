@@ -2,8 +2,10 @@
 //! messages (F229 to F238): contents stored by SHA-256 (`blob`, `disk`),
 //! uploads received while streaming (`receive`), their limits (`quota`),
 //! their rules on the database thread (`store`), the WebSocket requests
-//! (`requests`) and the erasing of what nothing references (`lifecycle`).
+//! (`requests`), the erasing of what nothing references (`lifecycle`) and
+//! the storage alert (`alert`).
 
+mod alert;
 mod blob;
 mod disk;
 mod lifecycle;
@@ -18,14 +20,16 @@ mod transfers;
 use std::io::Write;
 use std::path::Path;
 
+pub(crate) use alert::{current_alert, refresh_alert};
 pub(crate) use blob::{BlobHash, BlobStore};
 pub(crate) use disk::DiskBlobs;
 pub(crate) use lifecycle::{Files, Received, collect, complete_part, end_session, expire, start};
+pub(crate) use quota::{MAX_STORED_QUOTA, default_limits, storable, storable_limits};
 pub(crate) use receive::{ReceiveError, receive};
 pub(crate) use requests::handle;
 pub(crate) use store::{
     BlobIndex, FileReader, Part, PartRefusal, PendingUpload, StoredBlob, UploadDraft, UploadFilter,
-    UploadReader, UploadUse, UploadWriter, readable_file, ready_upload, writable_part,
+    UploadReader, UploadUse, UploadWriter, UsageReader, readable_file, ready_upload, writable_part,
 };
 pub(crate) use transfers::Transfer;
 

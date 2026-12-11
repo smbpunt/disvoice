@@ -7,10 +7,12 @@
 //! everyone (F114), what a member invited into a reserved channel sees
 //! (F110), what a reader sees of the message quoted by a reply (F213),
 //! what a requester can search (F223, `search`), who sends files where and
-//! who reads or writes a file (F232, F236, `files`).
+//! who reads or writes a file (F232, F236, `files`), who sets and sees the
+//! storage and who is bound by the member quota (F255 to F260, `storage`).
 
 mod files;
 mod search;
+mod storage;
 
 use disvoice_protocol::{
     ChannelAudience, ChannelId, ChannelInfo, ChatMessage, ErrorCode, FilePolicy, HistoryMode,
@@ -19,6 +21,7 @@ use disvoice_protocol::{
 
 pub(crate) use files::{SessionKey, authorize_files, can_read_file, can_use_upload};
 pub(crate) use search::{Searchable, search_in_channel, search_on_server};
+pub(crate) use storage::{bound_by_member_quota, sees_storage, storage_alert_for};
 
 use crate::server_info::Layout;
 
@@ -149,6 +152,8 @@ pub(crate) enum Action {
     Pin,
     /// Send files in a channel set up that way (F236).
     SendFiles(FilePolicy),
+    /// See the storage, set the quotas and clean up (F255 to F259).
+    ManageStorage,
 }
 
 /// Action refused for this role.
@@ -180,7 +185,8 @@ impl From<Denied> for ErrorCode {
             | Action::StopShare(_)
             | Action::MentionEveryone
             | Action::ClearReaction
-            | Action::Pin => ErrorCode::Forbidden,
+            | Action::Pin
+            | Action::ManageStorage => ErrorCode::Forbidden,
             Action::SendFiles(_) => ErrorCode::FilesNotAllowed,
         }
     }
@@ -350,7 +356,8 @@ pub(crate) fn is_allowed(role: Role, action: Action) -> bool {
         | Action::StopShare(Ownership::Others)
         | Action::MentionEveryone
         | Action::ClearReaction
-        | Action::Pin => role == Role::Admin,
+        | Action::Pin
+        | Action::ManageStorage => role == Role::Admin,
     }
 }
 

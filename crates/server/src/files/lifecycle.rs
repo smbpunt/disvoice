@@ -12,6 +12,7 @@ use std::time::Duration;
 use disvoice_protocol::{ErrorCode, UploadId};
 use tokio::sync::Mutex;
 
+use super::alert;
 use super::blob::{BlobHash, BlobStore, BlobWriter};
 use super::disk::DiskBlobs;
 use super::store::{self as files_store, BlobIndex, Part, UploadFilter, UploadWriter};
@@ -32,6 +33,8 @@ pub(crate) struct Files {
     pub(crate) idle_timeout: Duration,
     /// Held while a content is put in place or erased.
     gate: Arc<Mutex<()>>,
+    /// Last storage alert computed (F260).
+    pub(super) alert: alert::AlertState,
 }
 
 impl Files {
@@ -43,6 +46,7 @@ impl Files {
             transfers: Transfers::default(),
             idle_timeout,
             gate: Arc::new(Mutex::new(())),
+            alert: alert::AlertState::default(),
         }
     }
 }
@@ -70,14 +74,17 @@ async fn sweep<B: BlobStore>(database: &Database, blobs: &B) -> Result<(), Store
 
 /// Erases what nothing references any more: to be called only after a
 /// change that removed a reference to a content (file of a message,
-/// message with files, channel, upload).
+/// message with files, channel, upload). The storage alert follows.
 pub(crate) async fn collect(context: &Context) {
-    let _gate = context.files.gate.lock().await;
-    // The change that freed the contents is already committed: a failure
-    // leaves them for the next collection or the next start.
-    if let Err(error) = sweep(&context.database, &context.files.blobs).await {
-        tracing::warn!("unreferenced files left on disk: {error}");
+    {
+        let _gate = context.files.gate.lock().await;
+        // The change that freed the contents is already committed: a failure
+        // leaves them for the next collection or the next start.
+        if let Err(error) = sweep(&context.database, &context.files.blobs).await {
+            tracing::warn!("unreferenced files left on disk: {error}");
+        }
     }
+    alert::refresh_alert(context).await;
 }
 
 /// A received part to put in place: which part, its content, its hash and
@@ -151,7 +158,9 @@ pub(crate) async fn complete_part(
     let gate = Arc::clone(&context.files.gate);
     settle_detached(database, blobs, gate, received)
         .await
-        .map_err(internal)
+        .map_err(internal)?;
+    alert::refresh_alert(context).await;
+    Ok(())
 }
 
 /// Removes these uploads from the registry of transfers and erases what

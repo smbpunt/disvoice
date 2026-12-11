@@ -29,7 +29,7 @@ pub(crate) use datetime::from_timestamp;
 pub(crate) use diff::{Change, Parent, diff};
 pub(crate) use document::{
     BanEntry, CategoryEntry, ChannelEntry, ChannelSettings, ConfigDocument, DocumentParts,
-    ServerSettings,
+    ServerSettings, all_channels,
 };
 pub(crate) use parse::{Element, LegacyFile, ParseError, Problem, legacy, locate, parse};
 pub(crate) use patch::{PatchError, patch};

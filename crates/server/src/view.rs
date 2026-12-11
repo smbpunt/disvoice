@@ -40,6 +40,7 @@ pub(crate) async fn snapshot_for(
         voice_states: voice.states,
         shares: voice.shares,
         unread,
+        alert: crate::files::current_alert(context),
     };
     Ok(server_info::snapshot(viewer, view))
 }

@@ -216,3 +216,25 @@ fn file_without_sections_receives_them() {
     );
     patched(&bare, &target);
 }
+
+/// F258, F259: retention of a channel and `[storage]` are written into the
+/// file, commented, and read back; a quota removed loses its line.
+#[test]
+fn storage_and_retention_are_written() {
+    let target = edited(
+        "files = \"everyone\"       # ou \"admins\", \"nobody\"",
+        "files = \"everyone\"\n# r\nkeep_files = 7\n# r\nkeep_messages = \"forever\"",
+    );
+    let with_storage =
+        format!("{target}\n# s\n[storage]\n# m\nmax_file_mb = 20\n# t\ntotal_quota_mb = 0.5\n");
+    let result = patched(FIXTURE, &with_storage);
+    assert!(result.contains("keep_files = 7"), "{result}");
+    assert!(result.contains("total_quota_mb = 0.5"), "{result}");
+    let without_quota = with_storage.replace("# t\ntotal_quota_mb = 0.5\n", "");
+    let result = patched(&result, &without_quota);
+    assert!(!result.contains("total_quota_mb"), "{result}");
+    // A file without `[storage]` receives it, commented.
+    let limits = format!("{FIXTURE}\n# s\n[storage]\n# m\nmax_file_mb = 1.5\n");
+    let result = patched(FIXTURE, &limits);
+    assert!(result.contains("max_file_mb = 1.5"), "{result}");
+}

@@ -9,6 +9,8 @@ use std::io;
 use sha2::{Digest, Sha256};
 use tokio::io::AsyncRead;
 
+use super::quota::DiskSpace;
+
 /// SHA-256 of a content: 64 lowercase hexadecimal characters.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(crate) struct BlobHash(String);
@@ -56,6 +58,9 @@ pub(crate) trait BlobStore: Send + Sync + 'static {
     fn remove(&self, hash: &BlobHash) -> impl Future<Output = io::Result<()>> + Send;
     /// Hashes of the stored contents (startup check against the database).
     fn stored(&self) -> impl Future<Output = io::Result<Vec<BlobHash>>> + Send;
+    /// Free and total bytes of the disk that carries the contents (F255,
+    /// F260); an error when the system does not tell.
+    fn space(&self) -> impl Future<Output = io::Result<DiskSpace>> + Send;
 }
 
 /// Content being written. Dropped before `commit`, what was written is

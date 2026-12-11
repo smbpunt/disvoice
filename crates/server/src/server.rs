@@ -1,5 +1,7 @@
 //! Server startup and shutdown.
 
+mod error;
+
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -13,21 +15,21 @@ use tokio::task::JoinHandle;
 use crate::announce::{self, Announced, SystemResolver};
 use crate::auth::admin_token::AdminTokenStore;
 use crate::auth::limiter::{AttemptLimiter, LimiterPolicy};
-use crate::auth::password::PasswordError;
 use crate::bootstrap::{BootstrapStore, seed};
+use crate::cleanup::RetentionTask;
 use crate::clock::{Clock, SystemClock};
 use crate::config::{Config, NetworkConfig, PublicAudioAddress, diff};
 use crate::files::{DiskBlobs, Files};
 use crate::hub::{HubHandle, LayoutRevisions};
 use crate::mirror::{self, BootContext, Booted, MirrorLink, MirrorPaths, MirrorTask};
 use crate::moderation::MuteStore;
-use crate::net::tls::{TlsError, TlsIdentity};
+use crate::net::tls::TlsIdentity;
 use crate::net::{Context, listener};
-use crate::provisioning::{BACKUP_DIR, ProvisioningError, Stamp, apply_changes, read_state};
-use crate::random::RandomError;
+use crate::provisioning::{BACKUP_DIR, Stamp, apply_changes, read_state};
 use crate::server_info::{LayoutStore, SettingsStore};
-use crate::storage::{Database, StoreError};
+use crate::storage::Database;
 use crate::voice::{VoiceHandle, VoiceTask};
+pub use error::StartError;
 
 /// Name of the database file in the data folder.
 const DATABASE_FILE: &str = "disvoice.sqlite";
@@ -39,45 +41,8 @@ const ATTEMPT_QUEUE: usize = 1024;
 pub const DEFAULT_POLL_INTERVAL: Duration = Duration::from_secs(2);
 /// Delay without progress after which a file transfer is cut.
 pub const DEFAULT_TRANSFER_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
-
-/// Startup error.
-#[derive(Debug, thiserror::Error)]
-pub enum StartError {
-    /// Data folder or network listening.
-    #[error("I/O: {0}")]
-    Io(#[from] std::io::Error),
-    /// TLS certificate.
-    #[error(transparent)]
-    Tls(#[from] TlsError),
-    /// Database.
-    #[error(transparent)]
-    Store(#[from] StoreError),
-    /// Random generator.
-    #[error(transparent)]
-    Random(#[from] RandomError),
-    /// Password hashing.
-    #[error("{0}")]
-    Password(String),
-    /// Configuration refused (invalid file, old format on an empty
-    /// database…), with the reason.
-    #[error("{0}")]
-    Config(String),
-    /// Preparation task interrupted.
-    #[error("preparation interrupted: {0}")]
-    Join(#[from] tokio::task::JoinError),
-}
-
-impl From<PasswordError> for StartError {
-    fn from(error: PasswordError) -> Self {
-        StartError::Password(error.to_string())
-    }
-}
-
-impl From<ProvisioningError> for StartError {
-    fn from(error: ProvisioningError) -> Self {
-        StartError::Config(error.to_string())
-    }
-}
+/// Period of the retention passes (F258).
+pub const DEFAULT_RETENTION_INTERVAL: Duration = Duration::from_secs(60 * 60);
 
 /// Where the configuration comes from.
 #[derive(Debug, Clone)]
@@ -110,6 +75,9 @@ pub struct ServerOptions {
     pub poll_interval: Duration,
     /// Delay without progress after which a file transfer is cut.
     pub transfer_idle_timeout: Duration,
+    /// Period of the retention passes, the first one at startup (F258);
+    /// zero: only the startup pass and those a setting change asks for.
+    pub retention_interval: Duration,
 }
 
 impl ServerOptions {
@@ -132,6 +100,7 @@ impl ServerOptions {
             public_audio_address: None,
             poll_interval: DEFAULT_POLL_INTERVAL,
             transfer_idle_timeout: DEFAULT_TRANSFER_IDLE_TIMEOUT,
+            retention_interval: DEFAULT_RETENTION_INTERVAL,
         }
     }
 }
@@ -362,6 +331,7 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
     let (udp, announced) = bind_audio(&network).await?;
     let (hub, voice, voice_task) = spawn_voice(&prepared.database, udp, announced).await?;
     let (attempts, attempt_queue) = mpsc::channel(ATTEMPT_QUEUE);
+    let (trigger, retention) = RetentionTask::new(options.retention_interval);
     let (link, mirror) = link_mirror(mirror);
     let context = Arc::new(Context {
         hub,
@@ -376,15 +346,16 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         attempts,
         mirror: link,
         files: Files::new(prepared.blobs, options.transfer_idle_timeout),
+        retention: trigger,
     });
     let mirror = spawn_mirror(&context, mirror, options.poll_interval);
     let (shutdown, shutdown_signal) = oneshot::channel();
-    let limiter = AttemptLimiter::new(LimiterPolicy::DEFAULT);
     let task = tokio::spawn(listener::run(
         tcp,
         context,
-        limiter,
+        AttemptLimiter::new(LimiterPolicy::DEFAULT),
         attempt_queue,
+        retention,
         shutdown_signal,
     ));
     Ok(RunningServer {

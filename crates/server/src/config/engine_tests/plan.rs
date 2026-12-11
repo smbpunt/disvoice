@@ -85,3 +85,50 @@ fn changing_the_type_of_an_existing_channel_is_refused() {
         Err(PlanError::ChannelTypeChanged(channel_id(4)))
     );
 }
+
+/// F258: a shortened retention that removes something right away is a
+/// deletion; one that removes nothing is not.
+#[test]
+fn a_shortened_retention_that_removes_is_a_deletion() {
+    let target = edited(
+        "files = \"everyone\"       # ou \"admins\", \"nobody\"",
+        "files = \"everyone\"\nkeep_messages = 30\nkeep_files = 7",
+    );
+    let quiet = plan(&target, &Counts::default()).unwrap();
+    assert_eq!(
+        quiet.lines(),
+        ["modifie #accueil : messages gardés 30 jours, fichiers gardés 7 jours"]
+    );
+    assert!(!quiet.has_deletions());
+    let mut counts = Counts::default();
+    let cut = disvoice_protocol::CleanupCount {
+        messages: 1240,
+        files: 85,
+        bytes: 9,
+    };
+    counts.1.insert(channel_id(1), cut);
+    let cutting = plan(&target, &counts).unwrap();
+    assert_eq!(
+        cutting.lines(),
+        [
+            "modifie #accueil : messages gardés 30 jours, fichiers gardés 7 jours : \
+             supprime 1240 messages et 85 fichiers"
+        ]
+    );
+    assert!(cutting.has_deletions());
+    assert_eq!(cutting.losses(), [true]);
+}
+
+/// F259: the `[storage]` section is a setting like the others.
+#[test]
+fn storage_limits_are_planned() {
+    let target = format!("{FIXTURE}\n[storage]\nmax_file_mb = 20\ntotal_quota_mb = 0.5\n");
+    let plan = plan(&target, &Counts::default()).unwrap();
+    assert_eq!(
+        plan.lines(),
+        [
+            "modifie le stockage : taille maximale d'un fichier 10 Mio → 20 Mio, quota total aucun → 0.5 Mio"
+        ]
+    );
+    assert!(!plan.has_deletions());
+}

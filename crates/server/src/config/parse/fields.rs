@@ -4,7 +4,7 @@ use std::net::IpAddr;
 
 use disvoice_protocol::{
     Bitrate, BoundedText, ChannelAudience, ChannelFormatting, ChannelType, FilePolicy, HistoryMode,
-    Id, PublicKey, SharePolicy, TextRule, VideoBitrate,
+    Id, MaxFileSize, PublicKey, QuotaBytes, Retention, SharePolicy, TextRule, VideoBitrate,
 };
 use toml_edit::{Item, Table};
 
@@ -79,9 +79,18 @@ impl<'a> Fields<'a> {
 
     /// Required sub-table (`[network]`).
     pub(super) fn required_table(&self, key: &'static str) -> Result<&'a Table, ParseError> {
+        self.optional_table(key)?
+            .ok_or_else(|| self.error_here(Problem::MissingField(key)))
+    }
+
+    /// Optional sub-table (`[storage]`).
+    pub(super) fn optional_table(
+        &self,
+        key: &'static str,
+    ) -> Result<Option<&'a Table>, ParseError> {
         match self.table.get(key) {
-            None => Err(self.error_here(Problem::MissingField(key))),
-            Some(item) => item.as_table().ok_or_else(|| ParseError {
+            None => Ok(None),
+            Some(item) => item.as_table().map(Some).ok_or_else(|| ParseError {
                 location: Location::of_span(self.text, item.span()),
                 problem: Problem::InvalidValue {
                     field: key,
@@ -274,5 +283,60 @@ impl FromItem for SharePolicy {
             word::share_from,
             "\"everyone\", \"admins\" ou \"nobody\"",
         )
+    }
+}
+
+impl FromItem for Retention {
+    fn from_item(item: &Item) -> Result<Self, String> {
+        const EXPECTED: &str = "\"forever\", 7, 30, 90 ou 365 attendu";
+        if item.as_str() == Some(word::FOREVER) {
+            return Ok(Retention::Forever);
+        }
+        let days = item.as_integer().ok_or(EXPECTED)?;
+        word::retention_from_days(days).ok_or_else(|| EXPECTED.to_owned())
+    }
+}
+
+/// Bytes in a mebibyte, the unit of the sizes of `[storage]`.
+pub(crate) const MIB: u64 = 1024 * 1024;
+
+/// Size written in mebibytes, whole or decimal, as bytes: the decimal
+/// must give a whole number of bytes (a size set in bytes by a client is
+/// written back exactly).
+fn mebibytes(item: &Item) -> Result<u64, String> {
+    if let Some(whole) = item.as_integer() {
+        let whole = u64::try_from(whole).map_err(|_| format!("{whole} est négatif"))?;
+        return whole
+            .checked_mul(MIB)
+            .ok_or_else(|| format!("{whole} Mio est trop grand"));
+    }
+    let decimal = item.as_float().ok_or("nombre de Mio attendu")?;
+    let bytes = decimal * MIB as f64;
+    let exact =
+        bytes.is_finite() && bytes >= 0.0 && bytes.fract() == 0.0 && bytes < u64::MAX as f64;
+    if !exact {
+        return Err(format!(
+            "{decimal} Mio ne fait pas un nombre entier d'octets"
+        ));
+    }
+    // Whole and within bounds: the conversion is exact.
+    Ok(bytes as u64)
+}
+
+impl FromItem for MaxFileSize {
+    fn from_item(item: &Item) -> Result<Self, String> {
+        MaxFileSize::new(mebibytes(item)?).map_err(|_| "de 1 à 1024 Mio".to_owned())
+    }
+}
+
+impl FromItem for QuotaBytes {
+    fn from_item(item: &Item) -> Result<Self, String> {
+        let quota = QuotaBytes::new(mebibytes(item)?)
+            .map_err(|_| "plus de 0 Mio ; retirer la ligne pour n'avoir aucun quota".to_owned())?;
+        if !crate::files::storable(quota) {
+            let most = crate::files::MAX_STORED_QUOTA / MIB;
+            return Err(format!("{most} Mio au plus"));
+        }
+        Ok(quota)
     }
 }

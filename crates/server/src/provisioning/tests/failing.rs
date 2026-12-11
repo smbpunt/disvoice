@@ -125,6 +125,13 @@ impl<S: LimitsWriter> LimitsWriter for Failing<'_, S> {
         self.spend()?;
         self.inner.set_share_max_bitrate(bitrate)
     }
+    fn set_storage_limits(
+        &mut self,
+        limits: disvoice_protocol::StorageLimits,
+    ) -> Result<(), StoreError> {
+        self.spend()?;
+        self.inner.set_storage_limits(limits)
+    }
 }
 
 /// For each write of the complete plan, a failure at that point leaves the
@@ -133,7 +140,14 @@ fn all_or_nothing<S: Store>(mut store: S) {
     let before = read_state(&store, &network()).unwrap();
     let counts = store.message_counts().unwrap();
     let base = revision(&store);
-    let planned = plan_text(&store, &network(), &super::scenarios::full_target(), base).unwrap();
+    let planned = plan_text(
+        &store,
+        &network(),
+        &super::scenarios::full_target(),
+        base,
+        Timestamp(0),
+    )
+    .unwrap();
     let stamp = Stamp {
         now: Timestamp(5),
         author: None,

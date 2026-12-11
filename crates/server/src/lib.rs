@@ -10,6 +10,7 @@ mod announce;
 mod auth;
 mod bootstrap;
 mod chat;
+mod cleanup;
 mod clock;
 mod config;
 mod files;

@@ -2,8 +2,9 @@
 //! et ses 340 messages ».
 
 use disvoice_protocol::{
-    BanExpiry, ChannelAudience, ChannelFormatting, ChannelKind, ChannelName, FilePolicy,
-    HistoryMode, Position, PublicKey, SharePolicy,
+    BanExpiry, ChannelAudience, ChannelFormatting, ChannelKind, ChannelName, CleanupCount,
+    FilePolicy, HistoryMode, Position, PublicKey, QuotaBytes, Retention, SharePolicy,
+    StorageLimits,
 };
 
 use super::datetime::from_timestamp;
@@ -25,6 +26,7 @@ pub(crate) fn describe(
         Change::SetShareMaxBitrate { from, to } => {
             between(SHARE_BITRATE, from.kbps(), to.kbps(), KBPS)
         }
+        Change::SetStorageLimits { from, to } => storage_text(from, to),
         Change::SetNetwork(_) => NETWORK.to_owned(),
         Change::AddAdmin(key) => format!("ajoute l'admin {}", short_key(key)),
         Change::RemoveAdmin(key) => format!("retire l'admin {}", short_key(key)),
@@ -63,8 +65,8 @@ pub(crate) fn describe(
             position,
             ..
         } => moved(&format!("#{name}"), *position, &place(*parent, target)),
-        Change::UpdateChannel { name, from, to, .. } => {
-            format!("modifie #{name} : {}", settings_delta(from, to).join(", "))
+        Change::UpdateChannel { id, name, from, to } => {
+            update_text(name, (from, to), counts.retention_cut(*id))
         }
         Change::DeleteChannel { id, name } => deletion_text(name, counts.message_count(*id)),
     }
@@ -108,6 +110,85 @@ fn deletion_text(name: &ChannelName, messages: u64) -> String {
         0 => format!("supprime #{name}, qui n'a aucun message"),
         1 => format!("supprime #{name} et son message"),
         count => format!("supprime #{name} et ses {count} messages"),
+    }
+}
+
+/// « modifie #accueil : messages gardés 30 jours », followed by what a
+/// shortened retention removes right away (F258).
+fn update_text(
+    name: &ChannelName,
+    (from, to): (&ChannelSettings, &ChannelSettings),
+    cut: CleanupCount,
+) -> String {
+    let changed = format!("modifie #{name} : {}", settings_delta(from, to).join(", "));
+    let retention_changed =
+        (from.keep_files, from.keep_messages) != (to.keep_files, to.keep_messages);
+    if retention_changed && cut != CleanupCount::default() {
+        format!("{changed} : supprime {}", removed_text(cut))
+    } else {
+        changed
+    }
+}
+
+/// « 1240 messages et 85 fichiers » removed by a retention (F258).
+fn removed_text(cut: CleanupCount) -> String {
+    let plural = |count: u64, one: &str, many: &str| match count {
+        1 => format!("1 {one}"),
+        count => format!("{count} {many}"),
+    };
+    let messages = plural(cut.messages, "message", "messages");
+    let files = plural(cut.files, "fichier", "fichiers");
+    if cut.files == 0 {
+        messages
+    } else if cut.messages == 0 {
+        files
+    } else {
+        format!("{messages} et {files}")
+    }
+}
+
+/// Size in mebibytes, as the file writes it.
+fn mebibytes(bytes: u64) -> String {
+    let mib = bytes as f64 / (1024.0 * 1024.0);
+    format!("{mib} Mio")
+}
+
+fn quota_text(quota: Option<QuotaBytes>) -> String {
+    quota.map_or_else(|| "aucun".to_owned(), |quota| mebibytes(quota.get()))
+}
+
+/// « modifie le stockage : taille maximale d'un fichier 10 Mio → 20 Mio ».
+fn storage_text(from: &StorageLimits, to: &StorageLimits) -> String {
+    let mut parts = Vec::new();
+    if from.max_file_bytes != to.max_file_bytes {
+        let (old, new) = (from.max_file_bytes.get(), to.max_file_bytes.get());
+        parts.push(format!(
+            "taille maximale d'un fichier {} → {}",
+            mebibytes(old),
+            mebibytes(new)
+        ));
+    }
+    let quotas = [
+        ("quota total", from.total_quota_bytes, to.total_quota_bytes),
+        (
+            "quota par membre",
+            from.member_quota_bytes,
+            to.member_quota_bytes,
+        ),
+    ];
+    for (what, old, new) in quotas {
+        if old != new {
+            parts.push(format!("{what} {} → {}", quota_text(old), quota_text(new)));
+        }
+    }
+    format!("modifie le stockage : {}", parts.join(", "))
+}
+
+/// « messages gardés 30 jours ».
+fn kept_text(what: &str, retention: Retention) -> String {
+    match super::vocabulary::retention_days(retention) {
+        Some(days) => format!("{what} gardés {days} jours"),
+        None => format!("{what} gardés pour toujours"),
     }
 }
 
@@ -169,6 +250,12 @@ fn settings_delta(from: &ChannelSettings, to: &ChannelSettings) -> Vec<String> {
             FilePolicy::Admins => "fichiers envoyés par les admins seulement".to_owned(),
             FilePolicy::Nobody => "aucun fichier envoyé".to_owned(),
         });
+    }
+    if from.keep_messages != to.keep_messages {
+        parts.push(kept_text("messages", to.keep_messages));
+    }
+    if from.keep_files != to.keep_files {
+        parts.push(kept_text("fichiers", to.keep_files));
     }
     parts
 }
@@ -244,6 +331,8 @@ mod tests {
             audience: ChannelAudience::Everyone,
             formatting: ChannelFormatting::Enabled,
             files,
+            keep_files: Retention::Forever,
+            keep_messages: Retention::Forever,
         };
         let closed = settings_delta(
             &settings(FilePolicy::Everyone),
@@ -254,5 +343,33 @@ mod tests {
         assert_eq!(admins, ["fichiers envoyés par les admins seulement"]);
         let same = settings(FilePolicy::Admins);
         assert!(settings_delta(&same, &same).is_empty());
+    }
+
+    /// F258: a shortened retention that removes something right away says
+    /// what leaves; the storage limits say what changes.
+    #[test]
+    fn retention_and_storage_are_spelled_out() {
+        let cut = |messages, files| CleanupCount {
+            messages,
+            files,
+            bytes: 0,
+        };
+        assert_eq!(removed_text(cut(1240, 85)), "1240 messages et 85 fichiers");
+        assert_eq!(removed_text(cut(1, 0)), "1 message");
+        assert_eq!(removed_text(cut(0, 1)), "1 fichier");
+        assert_eq!(
+            kept_text("messages", Retention::Days30),
+            "messages gardés 30 jours"
+        );
+        let limits = crate::files::default_limits();
+        let quota = StorageLimits {
+            total_quota_bytes: QuotaBytes::new(512 * 1024 * 1024).ok(),
+            member_quota_bytes: QuotaBytes::new(1024 * 1024 + 512 * 1024).ok(),
+            ..limits
+        };
+        assert_eq!(
+            storage_text(&limits, &quota),
+            "modifie le stockage : quota total aucun → 512 Mio, quota par membre aucun → 1.5 Mio"
+        );
     }
 }

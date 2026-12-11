@@ -5,6 +5,13 @@ use std::io;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use super::blob::{BlobHash, BlobStore, BlobWriter};
+use super::quota::DiskSpace;
+
+/// Disk of the tests: 1 GiB, half free.
+const TEST_DISK: DiskSpace = DiskSpace {
+    free: 1 << 29,
+    total: 1 << 30,
+};
 
 /// Contents of a test, shared by its writers.
 #[derive(Debug, Clone, Default)]
@@ -48,6 +55,10 @@ impl BlobStore for MemoryBlobs {
 
     async fn stored(&self) -> io::Result<Vec<BlobHash>> {
         Ok(self.contents().into_keys().collect())
+    }
+
+    async fn space(&self) -> io::Result<DiskSpace> {
+        Ok(TEST_DISK)
     }
 }
 

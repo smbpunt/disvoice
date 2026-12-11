@@ -18,9 +18,9 @@ use crate::storage::StoreError;
 
 /// File of a message, with its contents.
 #[derive(Debug, Clone)]
-struct StoredFile {
-    message: MessageId,
-    attachment: Attachment,
+pub(super) struct StoredFile {
+    pub(super) message: MessageId,
+    pub(super) attachment: Attachment,
     blob: BlobHash,
     thumbnail: Option<BlobHash>,
 }
@@ -28,10 +28,10 @@ struct StoredFile {
 /// Files part of the memory store.
 #[derive(Debug, Clone, Default)]
 pub(super) struct MemoryFiles {
-    uploads: Vec<PendingUpload>,
-    files: Vec<StoredFile>,
+    pub(super) uploads: Vec<PendingUpload>,
+    pub(super) files: Vec<StoredFile>,
     /// Known contents and their size.
-    blobs: BTreeMap<BlobHash, u64>,
+    pub(super) blobs: BTreeMap<BlobHash, u64>,
     /// Last identifiers given, never reused.
     last_upload: u64,
     last_file: u64,

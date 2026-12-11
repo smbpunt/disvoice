@@ -3,7 +3,7 @@
 //! new name in `hello` and must provide the new password.
 
 use disvoice_protocol::{
-    Bitrate, ErrorCode, ServerMessage, ServerName, ServerPassword, VideoBitrate,
+    Bitrate, ErrorCode, ServerMessage, ServerName, ServerPassword, StorageLimits, VideoBitrate,
 };
 
 use crate::auth::password::{self, PasswordDigest};
@@ -32,6 +32,8 @@ pub(crate) trait LimitsWriter {
     fn set_default_bitrate(&mut self, bitrate: Bitrate) -> Result<(), StoreError>;
     /// Stores the bitrate ceiling of a screen share (F125).
     fn set_share_max_bitrate(&mut self, bitrate: VideoBitrate) -> Result<(), StoreError>;
+    /// Stores the maximum size of a file and the quotas (F259).
+    fn set_storage_limits(&mut self, limits: StorageLimits) -> Result<(), StoreError>;
 }
 
 /// `set_server_name`: stores then broadcasts `server_renamed`.
@@ -129,6 +131,14 @@ mod tests {
         assert_eq!(settings.max_users, max_users);
         assert_eq!(settings.default_bitrate, bitrate);
         assert_eq!(settings.share_max_bitrate, video);
+        assert_eq!(settings.limits, crate::files::default_limits());
+        let limits = StorageLimits {
+            max_file_bytes: disvoice_protocol::MaxFileSize::new(1 << 20).unwrap(),
+            total_quota_bytes: disvoice_protocol::QuotaBytes::new(7).ok(),
+            member_quota_bytes: None,
+        };
+        store.set_storage_limits(limits).unwrap();
+        assert_eq!(store.server_settings().unwrap().limits, limits);
     }
 
     #[test]

@@ -51,6 +51,8 @@ pub(crate) struct Context {
     pub(crate) mirror: MirrorLink,
     /// Files of the messages: contents on the disk, parts being received.
     pub(crate) files: Files,
+    /// Asks the retention task for a pass (F258).
+    pub(crate) retention: crate::cleanup::RetentionTrigger,
 }
 
 /// Login attempt event, addressed to the listening loop that

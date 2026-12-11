@@ -6,9 +6,9 @@ mod plan;
 mod request;
 mod store;
 
-use disvoice_protocol::{ChannelId, ClientMessage, ErrorCode, FilePolicy};
+use disvoice_protocol::{ChannelId, ClientMessage, ErrorCode, FilePolicy, Retention};
 
-use plan::LayoutEdit;
+use plan::{LayoutEdit, LayoutError};
 pub(crate) use store::{Applied, CategoryWriter, ChannelDraft, ChannelWriter};
 
 use crate::net::dispatch::Caller;
@@ -43,6 +43,33 @@ pub(crate) async fn set_files(
         LayoutEdit::SetChannelFiles { channel_id, files },
     )
     .await
+}
+
+/// `set_channel_retention` (F258): admin only; the new retention is applied
+/// right away, after the new layout is broadcast.
+pub(crate) async fn set_retention(
+    context: &Context,
+    caller: Caller,
+    channel_id: ChannelId,
+    (keep_files, keep_messages): (Retention, Retention),
+) -> Result<(), ErrorCode> {
+    let edit = LayoutEdit::SetChannelRetention {
+        channel_id,
+        keep_files,
+        keep_messages,
+    };
+    self::edit(context, caller, edit).await?;
+    context.retention.request();
+    Ok(())
+}
+
+impl From<LayoutError> for ErrorCode {
+    fn from(error: LayoutError) -> Self {
+        match error {
+            LayoutError::NotFound => ErrorCode::NotFound,
+            LayoutError::NotVoice => ErrorCode::InvalidState,
+        }
+    }
 }
 
 /// Applies a change requested by `caller` then broadcasts the

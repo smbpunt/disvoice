@@ -10,6 +10,7 @@ mod provisioning;
 mod reactions;
 mod search;
 mod settings;
+mod storage;
 mod users;
 
 use std::path::Path;

@@ -5,8 +5,8 @@
 use std::collections::HashMap;
 
 use disvoice_protocol::{
-    Bitrate, CategoryId, CategoryInfo, ChannelId, ChannelInfo, Position, PublicKey, Retention,
-    Role, ServerName, Timestamp, UserId, VideoBitrate,
+    Bitrate, CategoryId, CategoryInfo, ChannelId, ChannelInfo, Position, PublicKey, Role,
+    ServerName, StorageLimits, Timestamp, UserId, VideoBitrate,
 };
 
 use crate::administration::{LimitsWriter, SettingsWriter};
@@ -66,6 +66,8 @@ pub(crate) struct Effects {
     pub(crate) default_bitrate: Option<Bitrate>,
     /// New bitrate ceiling of a screen share (F125).
     pub(crate) share_max_bitrate: Option<VideoBitrate>,
+    /// New maximum size of a file and quotas (F259).
+    pub(crate) storage_limits: Option<StorageLimits>,
     /// Keys entered into or left from the admins, and their new role.
     pub(crate) roles: Vec<(PublicKey, Role)>,
     /// Bans set or extended.
@@ -156,6 +158,10 @@ fn execute<S: ConfigWriter>(
             store.set_share_max_bitrate(*to)?;
             effects.share_max_bitrate = Some(*to);
         }
+        Change::SetStorageLimits { to, .. } => {
+            store.set_storage_limits(*to)?;
+            effects.storage_limits = Some(*to);
+        }
         Change::SetNetwork(_) => return Err(ApplyError::NetworkChange),
         Change::AddAdmin(_) | Change::RemoveAdmin(_) | Change::Ban(_) | Change::Unban(_) => {
             execute_access(store, change, stamp, effects)?;
@@ -212,6 +218,7 @@ fn execute_access<S: ConfigWriter>(
         | Change::SetMaxUsers { .. }
         | Change::SetDefaultBitrate { .. }
         | Change::SetShareMaxBitrate { .. }
+        | Change::SetStorageLimits { .. }
         | Change::SetNetwork(_)
         | Change::CreateCategory { .. }
         | Change::RenameCategory { .. }
@@ -247,6 +254,8 @@ fn create_channel<S: ConfigWriter>(
         audience: channel.settings.audience,
         formatting: channel.settings.formatting,
         files: channel.settings.files,
+        keep_files: channel.settings.keep_files,
+        keep_messages: channel.settings.keep_messages,
     };
     let id = store.insert_channel(&draft)?;
     created.channels.insert((category_id, position), id);
@@ -302,8 +311,8 @@ fn push_channels(
             audience: channel.settings.audience,
             formatting: channel.settings.formatting,
             files: channel.settings.files,
-            keep_files: Retention::default(),
-            keep_messages: Retention::default(),
+            keep_files: channel.settings.keep_files,
+            keep_messages: channel.settings.keep_messages,
         });
     }
     Ok(())

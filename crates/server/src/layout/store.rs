@@ -42,6 +42,10 @@ pub(crate) struct ChannelDraft {
     pub(crate) files: disvoice_protocol::FilePolicy,
     /// Formatted or raw text (F199).
     pub(crate) formatting: ChannelFormatting,
+    /// How long its files are kept (F258).
+    pub(crate) keep_files: disvoice_protocol::Retention,
+    /// How long its messages are kept (F258).
+    pub(crate) keep_messages: disvoice_protocol::Retention,
 }
 
 /// Writing of channels.
@@ -49,7 +53,7 @@ pub(crate) trait ChannelWriter {
     /// Creates a channel.
     fn insert_channel(&mut self, draft: &ChannelDraft) -> Result<ChannelId, StoreError>;
     /// Stores these channels (name, kind, category, position, history,
-    /// access, formatting), in one go.
+    /// access, formatting, files, retention), in one go.
     fn save_channels(&mut self, channels: &[ChannelInfo]) -> Result<(), StoreError>;
     /// Deletes a channel, its history and its unread counts.
     fn delete_channel(&mut self, id: ChannelId) -> Result<(), StoreError>;
@@ -114,6 +118,8 @@ fn execute<S: CategoryWriter + ChannelWriter>(store: &mut S, step: Step) -> Resu
                 audience: ChannelAudience::default(),
                 formatting: ChannelFormatting::default(),
                 files: disvoice_protocol::FilePolicy::default(),
+                keep_files: disvoice_protocol::Retention::default(),
+                keep_messages: disvoice_protocol::Retention::default(),
             };
             store.insert_channel(&draft).map(|_| ())
         }

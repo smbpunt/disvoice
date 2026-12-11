@@ -19,9 +19,9 @@ use crate::storage::StoreError;
 pub(super) struct StoredMessage {
     pub(super) id: MessageId,
     pub(super) channel_id: ChannelId,
-    author_id: UserId,
-    body: Option<MessageBody>,
-    created_at: Timestamp,
+    pub(super) author_id: UserId,
+    pub(super) body: Option<MessageBody>,
+    pub(super) created_at: Timestamp,
     edited_at: Option<Timestamp>,
     mentions: MentionSet,
     reply_to: Option<MessageId>,

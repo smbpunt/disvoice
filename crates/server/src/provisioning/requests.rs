@@ -33,10 +33,10 @@ pub(crate) async fn plan_config(
     base: WireRevision,
 ) -> Result<(), ErrorCode> {
     authorize(caller.role, Action::ManageConfig)?;
-    let network = context.network.clone();
+    let (network, now) = (context.network.clone(), context.clock.now());
     let planned = context
         .database
-        .call(move |store| plan_text(store, &network, toml.as_str(), base))
+        .call(move |store| plan_text(store, &network, toml.as_str(), base, now))
         .await
         .map_err(internal)??;
     let message = ServerMessage::ConfigPlan {

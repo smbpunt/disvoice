@@ -2,7 +2,10 @@
 //! shared by the rendering of a new file and the patching of an
 //! existing file.
 
-use disvoice_protocol::{BanExpiry, CategoryId, CategoryName, ChannelKind, PublicKey};
+use disvoice_protocol::{
+    BanExpiry, CategoryId, CategoryName, ChannelKind, PublicKey, QuotaBytes, Retention,
+    StorageLimits,
+};
 use toml_edit::{Array, Item, Key, Table, Value};
 
 use super::super::NetworkConfig;
@@ -117,6 +120,59 @@ pub(crate) fn apply_network(table: &mut Table, network: &NetworkConfig, style: S
     }
 }
 
+/// `[storage]` section.
+pub(crate) fn storage_table(limits: &StorageLimits, style: Style) -> Table {
+    let mut table = Table::new();
+    header_decor(&mut table, comments::STORAGE, style);
+    apply_storage(&mut table, limits, style);
+    table
+}
+
+/// Size in mebibytes: whole when it is, decimal otherwise (exact: a
+/// number of bytes divided by a power of two).
+fn mebibytes(bytes: u64) -> Value {
+    const MIB: u64 = super::super::parse::MIB;
+    if bytes.is_multiple_of(MIB) {
+        integer(bytes / MIB)
+    } else {
+        Value::from(bytes as f64 / MIB as f64)
+    }
+}
+
+/// Writes the maximum size and the quotas; no quota: no line.
+pub(crate) fn apply_storage(table: &mut Table, limits: &StorageLimits, style: Style) {
+    let max = mebibytes(limits.max_file_bytes.get());
+    set_field(table, word::MAX_FILE_MB, max, comments::MAX_FILE_MB, style);
+    let quotas = [
+        (
+            word::TOTAL_QUOTA_MB,
+            limits.total_quota_bytes,
+            comments::TOTAL_QUOTA_MB,
+        ),
+        (
+            word::MEMBER_QUOTA_MB,
+            limits.member_quota_bytes,
+            comments::MEMBER_QUOTA_MB,
+        ),
+    ];
+    for (key, quota, comment) in quotas {
+        match quota.map(QuotaBytes::get) {
+            Some(bytes) => set_field(table, key, mebibytes(bytes), comment, style),
+            None => {
+                table.remove(key);
+            }
+        }
+    }
+}
+
+/// Retention as written in the file: « forever » or a number of days.
+fn retention_value(retention: Retention) -> Value {
+    match word::retention_days(retention) {
+        Some(days) => Value::from(days),
+        None => Value::from(word::FOREVER),
+    }
+}
+
 /// `[[bans]]` block.
 pub(crate) fn ban_table(ban: &BanEntry, style: Style) -> Table {
     let mut table = Table::new();
@@ -153,8 +209,8 @@ pub(crate) fn channel_table(channel: &ChannelEntry, style: Style, header: &str) 
     table
 }
 
-/// Writes type, bitrate, sharing right, history, access, formatting and
-/// file setting of a channel.
+/// Writes type, bitrate, sharing right, history, access, formatting, file
+/// setting and retention of a channel.
 pub(crate) fn apply_channel_settings(table: &mut Table, settings: &ChannelSettings, style: Style) {
     let kind = Value::from(word::channel_type_word(settings.kind.channel_type()));
     set_field(table, word::TYPE, kind, comments::CHANNEL_TYPE, style);
@@ -196,6 +252,16 @@ pub(crate) fn apply_channel_settings(table: &mut Table, settings: &ChannelSettin
     );
     let files = Value::from(word::files_word(settings.files));
     set_field(table, word::FILES, files, comments::CHANNEL_FILES, style);
+    apply_retention(table, settings, style);
+}
+
+/// `keep_files` and `keep_messages`, always written (F258).
+fn apply_retention(table: &mut Table, settings: &ChannelSettings, style: Style) {
+    let files = retention_value(settings.keep_files);
+    set_field(table, word::KEEP_FILES, files, comments::KEEP_FILES, style);
+    let messages = retention_value(settings.keep_messages);
+    let comment = comments::KEEP_MESSAGES;
+    set_field(table, word::KEEP_MESSAGES, messages, comment, style);
 }
 
 /// `[[categories]]` block, without its channels.

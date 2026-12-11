@@ -41,7 +41,9 @@ pub(crate) const HEADER: &str = "\
 #   \"since_join\"), audience (\"everyone\" ou \"admins\" ; absent :
 #   \"everyone\"), formatting (\"enabled\" ou \"disabled\" ; absent :
 #   \"enabled\"), files (\"everyone\", \"admins\" ou \"nobody\" ; absent :
-#   \"everyone\").
+#   \"everyone\"), keep_files et keep_messages (\"forever\", 7, 30, 90 ou 365
+#   jours ; absent : \"forever\"). Raccourcir une durée supprime tout de suite
+#   ce qui est plus vieux, sauf les messages épinglés.
 #
 # Syntaxe TOML : « # » commence un commentaire, un texte s'écrit entre
 # guillemets, un nombre sans guillemets, une liste entre crochets.
@@ -74,6 +76,14 @@ pub(crate) const PUBLIC_AUDIO: &str = "Adresse audio annoncée aux clients derri
      un nom d'hôte (résolu chaque minute), suivi de :port si le port vu de l'extérieur\n\
      diffère. Ligne absente : adresse d'écoute.";
 
+pub(crate) const STORAGE: &str = "Stockage des fichiers des messages. Tailles en Mio (1 Mio = 1 048 576 octets),\n\
+     entières ou décimales. Appliqué à chaud.";
+pub(crate) const MAX_FILE_MB: &str = "Taille maximale d'un fichier envoyé, de 1 à 1024 Mio.";
+pub(crate) const TOTAL_QUOTA_MB: &str = "Place totale des fichiers sur le disque, miniatures comprises. Au-delà, les\n\
+     envois sont refusés. Ligne absente : aucun quota.";
+pub(crate) const MEMBER_QUOTA_MB: &str = "Taille totale des fichiers des messages de chaque membre ; les admins n'en ont\n\
+     pas. Ligne absente : aucun quota.";
+
 pub(crate) const BAN: &str = "Clé bannie : elle ne peut plus se connecter.";
 pub(crate) const BAN_KEY: &str = "Clé publique bannie, 64 caractères hexadécimaux.";
 pub(crate) const BAN_EXPIRES: &str =
@@ -96,5 +106,10 @@ pub(crate) const CHANNEL_AUDIENCE: &str =
     "« everyone » : tout le monde ; « admins » : réservé aux admins, invisible aux membres.";
 pub(crate) const CHANNEL_FORMATTING: &str = "« enabled » : messages mis en forme (gras, code, spoiler…) ; « disabled » :\n\
      texte brut, signes compris. Aucun message n'est modifié.";
+pub(crate) const KEEP_FILES: &str = "Durée de garde des fichiers de ce canal : « forever » (toujours) ou 7, 30, 90\n\
+     ou 365 jours. Les fichiers des messages plus vieux sont supprimés, sauf ceux\n\
+     des messages épinglés.";
+pub(crate) const KEEP_MESSAGES: &str = "Durée de garde des messages de ce canal : « forever » (toujours) ou 7, 30, 90\n\
+     ou 365 jours. Les messages plus vieux sont supprimés, sauf les épinglés.";
 pub(crate) const CHANNEL_FILES: &str = "Qui peut envoyer des fichiers dans ce canal : « everyone » (tout le monde),\n\
      « admins » (admins seulement) ou « nobody » (personne).";

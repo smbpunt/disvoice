@@ -129,4 +129,12 @@ impl LimitsWriter for MemoryStore {
         self.settings_mut()?.share_max_bitrate = bitrate;
         Ok(())
     }
+
+    fn set_storage_limits(
+        &mut self,
+        limits: disvoice_protocol::StorageLimits,
+    ) -> Result<(), StoreError> {
+        self.settings_mut()?.limits = limits;
+        Ok(())
+    }
 }

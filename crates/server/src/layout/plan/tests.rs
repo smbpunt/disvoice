@@ -196,8 +196,8 @@ fn bitrate_applies_to_voice_channels_only() {
         })
     );
     assert_eq!(
-        ErrorCode::from(LayoutError::NotVoice),
-        ErrorCode::InvalidState
+        disvoice_protocol::ErrorCode::from(LayoutError::NotVoice),
+        disvoice_protocol::ErrorCode::InvalidState
     );
 }
 
@@ -291,4 +291,20 @@ fn the_file_setting_is_saved_on_the_channel() {
         files: disvoice_protocol::FilePolicy::Admins,
     };
     assert_eq!(run(unknown), Err(LayoutError::NotFound));
+}
+
+#[test]
+fn the_retention_is_saved_on_the_channel() {
+    use disvoice_protocol::Retention;
+    let edit = LayoutEdit::SetChannelRetention {
+        channel_id: chan(3),
+        keep_files: Retention::Days7,
+        keep_messages: Retention::Days365,
+    };
+    let kept = ChannelInfo {
+        keep_files: Retention::Days7,
+        keep_messages: Retention::Days365,
+        ..channel(3, Some(1), 1)
+    };
+    assert_eq!(run(edit).unwrap(), [Step::SaveChannels(vec![kept])]);
 }

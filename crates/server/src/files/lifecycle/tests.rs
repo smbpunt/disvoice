@@ -40,6 +40,8 @@ async fn database_with_upload(dir: &std::path::Path) -> (Database, UploadId) {
                     audience: ChannelAudience::Everyone,
                     formatting: ChannelFormatting::Enabled,
                     files: FilePolicy::Everyone,
+                    keep_files: disvoice_protocol::Retention::default(),
+                    keep_messages: disvoice_protocol::Retention::default(),
                 })
                 .unwrap();
             let draft = UploadDraft {

@@ -21,11 +21,11 @@ mod tests;
 use std::path::PathBuf;
 
 use disvoice_protocol::{
-    ChangeAction, ConfigChange, ConfigText, DeletionPolicy, ErrorCode, ValidationError,
+    ChangeAction, ConfigChange, ConfigText, DeletionPolicy, ErrorCode, Timestamp, ValidationError,
 };
 
 pub(crate) use apply::{Atomic, ConfigWriter, Effects, Stamp};
-pub(crate) use backup::Snapshot;
+pub(crate) use backup::{BackupError, Snapshot, back_up};
 pub(crate) use effects::publish;
 pub(crate) use requests::{apply_config, get_config, plan_config};
 pub(crate) use seed::seed_and_apply;
@@ -38,7 +38,6 @@ use crate::config::{
 use crate::net::internal;
 use crate::storage::StoreError;
 use apply::ApplyError;
-use backup::{BackupError, back_up};
 use describe::describe;
 use state::ChannelCounts;
 
@@ -195,13 +194,15 @@ pub(crate) fn plan_for(
     Plan::new(current, target, counts).map_err(|error| refused_plan(text, error))
 }
 
-/// Plan leading the current state to `text`, without modifying anything. Refused if
-/// the state changed since `base` or if the TOML touches `[network]`.
+/// Plan leading the current state to `text` at `now`, without modifying
+/// anything. Refused if the state changed since `base` or if the TOML
+/// touches `[network]`.
 pub(crate) fn plan_text<S: ConfigStateStore>(
     store: &S,
     network: &NetworkConfig,
     text: &str,
     base: WireRevision,
+    now: Timestamp,
 ) -> Result<Planned, ProvisioningError> {
     let target = parse_text(text)?;
     let current = read_state(store, network)?;
@@ -209,7 +210,7 @@ pub(crate) fn plan_text<S: ConfigStateStore>(
     if WireRevision::from(revision) != base {
         return Err(ProvisioningError::Conflict(revision));
     }
-    let counts = ChannelCounts::read(store)?;
+    let counts = ChannelCounts::read(store, (&current, &target), now)?;
     let plan = plan_for(&current, &target, text, &counts)?;
     let changes = describe(&plan, &current)?;
     if changes
@@ -243,7 +244,8 @@ pub(crate) fn apply_text<S>(
 where
     S: ConfigStateStore + ConfigWriter + Atomic + Snapshot,
 {
-    let planned = plan_text(store, network, &request.text, request.base)?;
+    let now = request.stamp.now;
+    let planned = plan_text(store, network, &request.text, request.base, now)?;
     let deletes = |change: &ConfigChange| change.action == ChangeAction::Delete;
     match request.deletions {
         DeletionPolicy::Refuse if planned.changes.iter().any(deletes) => {
@@ -290,7 +292,7 @@ pub(crate) fn apply_changes<S>(
 where
     S: ConfigStateStore + ConfigWriter + Atomic + Snapshot,
 {
-    let (plan, target) = plan_changes(store, network, changes)?;
+    let (plan, target) = plan_changes(store, network, changes, stamp.now)?;
     let effects = execute(store, &plan, &target, stamp, backup_dir)?;
     Ok(FileApplied {
         summary: plan.text(),
@@ -304,10 +306,11 @@ fn plan_changes<S: ConfigStateStore>(
     store: &S,
     network: &NetworkConfig,
     changes: &[Change],
+    now: Timestamp,
 ) -> Result<(Plan, ConfigDocument), ProvisioningError> {
     let current = read_state(store, network)?;
     let target = rebase(&current, changes).map_err(conflict)?;
-    let counts = ChannelCounts::read(store)?;
+    let counts = ChannelCounts::read(store, (&current, &target), now)?;
     let plan = Plan::new(&current, &target, &counts).map_err(conflict)?;
     Ok((plan, target))
 }
@@ -329,7 +332,8 @@ where
     }
     // Two intended notions: any deletion (admin, ban included)
     // requires agreement through the protocol (F89); only data loss
-    // (channel, category) justifies a backup (F84, decision T9).
+    // (channel, category, shortened retention) justifies a backup (F84,
+    // decision T9).
     if plan.has_deletions() {
         back_up(store, backup_dir, stamp.now)?;
     }

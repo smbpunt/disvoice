@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use disvoice_protocol::ChannelId;
+use disvoice_protocol::{ChannelId, CleanupCount};
 
 use super::document::ConfigDocument;
 use super::parse::parse;
@@ -139,13 +139,21 @@ pub(super) fn assert_fully_commented(text: &str) {
     }
 }
 
-/// Number of messages per channel, in memory.
+/// Number of messages per channel, and what a retention removes, in
+/// memory.
 #[derive(Default)]
-pub(super) struct Counts(pub(super) HashMap<ChannelId, u64>);
+pub(super) struct Counts(
+    pub(super) HashMap<ChannelId, u64>,
+    pub(super) HashMap<ChannelId, CleanupCount>,
+);
 
 impl MessageCounts for Counts {
     fn message_count(&self, channel: ChannelId) -> u64 {
         self.0.get(&channel).copied().unwrap_or(0)
+    }
+
+    fn retention_cut(&self, channel: ChannelId) -> CleanupCount {
+        self.1.get(&channel).copied().unwrap_or_default()
     }
 }
 

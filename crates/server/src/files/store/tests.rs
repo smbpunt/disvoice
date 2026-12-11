@@ -1,14 +1,15 @@
 //! Each scenario runs on both storages: memory and SQLite.
 
 use disvoice_protocol::{
-    ChannelAudience, ChannelFormatting, ChannelKind, ChannelName, FileLimits, FileName, FilePolicy,
-    FileSize, HistoryMode, ImageFormat, MAX_PENDING_UPLOADS, Nickname, PixelSize, Position,
-    PublicKey, Role, ThumbnailSize, UploadContent,
+    ChannelAudience, ChannelFormatting, ChannelKind, ChannelName, FileName, FilePolicy, FileSize,
+    HistoryMode, ImageFormat, MAX_PENDING_UPLOADS, Nickname, PixelSize, Position, PublicKey, Role,
+    ThumbnailSize, UploadContent,
 };
 use sha2::{Digest, Sha256};
 
 use super::*;
 use crate::auth::login::UserWriter;
+use crate::bootstrap::{BootstrapStore, InitialLayout, InitialSettings};
 use crate::chat::{AttachmentWriter, MessageDraft, MessageWriter};
 use crate::layout::{ChannelDraft, ChannelWriter};
 use crate::rights::HistoryFloor;
@@ -25,6 +26,9 @@ trait Store:
     + MessageWriter
     + UserWriter
     + ChannelWriter
+    + UsageReader
+    + SettingsStore
+    + crate::administration::LimitsWriter
     + Atomic
 {
 }
@@ -38,13 +42,30 @@ impl<S> Store for S where
         + MessageWriter
         + UserWriter
         + ChannelWriter
+        + UsageReader
+        + SettingsStore
+        + crate::administration::LimitsWriter
         + Atomic
 {
 }
 
+/// Store with its settings (10 MiB per file, no quota) and no channel.
+fn initialized<S: BootstrapStore>(mut store: S) -> S {
+    let settings = InitialSettings {
+        name: disvoice_protocol::ServerName::new("Serveur").unwrap(),
+        password: None,
+        admin_token: disvoice_protocol::AdminToken::from_bytes([1; 16]),
+        now: Timestamp(0),
+    };
+    store
+        .initialize(&settings, &InitialLayout::default())
+        .unwrap();
+    store
+}
+
 fn on_both(scenario_memory: fn(MemoryStore), scenario_sqlite: fn(SqliteStore)) {
-    scenario_memory(MemoryStore::default());
-    scenario_sqlite(SqliteStore::open_in_memory().unwrap());
+    scenario_memory(initialized(MemoryStore::default()));
+    scenario_sqlite(initialized(SqliteStore::open_in_memory().unwrap()));
 }
 
 fn hash_of(bytes: &[u8]) -> BlobHash {
@@ -72,6 +93,8 @@ fn channel_with<S: Store>(
         audience,
         formatting: ChannelFormatting::Enabled,
         files,
+        keep_files: disvoice_protocol::Retention::default(),
+        keep_messages: disvoice_protocol::Retention::default(),
     };
     store.insert_channel(&draft).unwrap()
 }
@@ -121,8 +144,7 @@ fn begin_as<S: Store>(
     (owner, role): (SessionKey, Role),
     request: BeginUpload,
 ) -> Result<UploadId, BeginError> {
-    let limits = FileLimits::default();
-    begin(store, (owner, viewer(role)), request, limits, Timestamp(0))
+    begin(store, (owner, viewer(role)), request, Timestamp(0))
 }
 
 fn begin_checks_right_then_size_then_count<S: Store>(mut store: S) {
@@ -357,38 +379,4 @@ fn a_file_is_read_like_its_message_on_both_stores() {
     );
 }
 
-fn uploads_expire_and_leave_with_their_session<S: Store>(mut store: S) {
-    let alice = session(&mut store, 1);
-    let open = channel(&mut store, ChannelAudience::Everyone, FilePolicy::Everyone);
-    let first = begin_as(&mut store, (alice, Role::Member), request(open, 1, false)).unwrap();
-    let limits = FileLimits::default();
-    let late = begin(
-        &mut store,
-        (alice, viewer(Role::Member)),
-        request(open, 1, false),
-        limits,
-        Timestamp(1_000),
-    )
-    .unwrap();
-    let ttl = i64::try_from(disvoice_protocol::UPLOAD_TTL_SECS * 1000).unwrap();
-    let before = store
-        .remove_uploads(UploadFilter::ExpiredAt(Timestamp(ttl - 1)))
-        .unwrap();
-    assert!(before.is_empty());
-    let expired = store
-        .remove_uploads(UploadFilter::ExpiredAt(Timestamp(ttl)))
-        .unwrap();
-    assert_eq!(expired, [first]);
-    let mut of = |owner| store.remove_uploads(UploadFilter::Session(owner)).unwrap();
-    assert!(of(SessionKey { serial: 2, ..alice }).is_empty());
-    assert_eq!(of(alice), [late]);
-    assert_eq!(store.pending_count(alice).unwrap(), 0);
-}
-
-#[test]
-fn uploads_expire_and_leave_with_their_session_on_both_stores() {
-    on_both(
-        uploads_expire_and_leave_with_their_session,
-        uploads_expire_and_leave_with_their_session,
-    );
-}
+mod pending;

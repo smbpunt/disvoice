@@ -1,13 +1,11 @@
-//! Requests of protocol 6 received on the WebSocket (F233, F236). Those of
-//! T80 (storage, quotas, cleanups) and T82 (GIF library) still answer
-//! `invalid_state`.
+//! Requests of protocol 6 received on the WebSocket (F233, F236, F255 to
+//! F259). Those of T82 (GIF library) still answer `invalid_state`.
 
-use disvoice_protocol::{
-    BeginUpload, ErrorCode, FileLimits, FileRequest, RequestId, ServerMessage,
-};
+use disvoice_protocol::{BeginUpload, ErrorCode, FileRequest, RequestId, ServerMessage};
 
 use super::lifecycle;
 use super::store;
+use crate::cleanup;
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 
@@ -29,12 +27,24 @@ pub(crate) async fn handle(
         FileRequest::SetChannelFiles { channel_id, files } => {
             crate::layout::set_files(context, caller, channel_id, files).await
         }
-        // T80: storage, quotas, cleanups and retention.
-        FileRequest::SetChannelRetention { .. }
-        | FileRequest::SetStorageLimits(_)
-        | FileRequest::FetchStorage
-        | FileRequest::PlanCleanup { .. }
-        | FileRequest::ApplyCleanup(_) => Err(ErrorCode::InvalidState),
+        FileRequest::SetChannelRetention {
+            channel_id,
+            keep_files,
+            keep_messages,
+        } => {
+            let kept = (keep_files, keep_messages);
+            crate::layout::set_retention(context, caller, channel_id, kept).await
+        }
+        FileRequest::SetStorageLimits(limits) => {
+            cleanup::set_storage_limits(context, caller, limits).await
+        }
+        FileRequest::FetchStorage => cleanup::fetch_storage(context, caller, request_id).await,
+        FileRequest::PlanCleanup { target } => {
+            cleanup::plan_cleanup(context, caller, request_id, target).await
+        }
+        FileRequest::ApplyCleanup(request) => {
+            cleanup::apply_cleanup(context, caller, request_id, request).await
+        }
         // T82: GIF library.
         FileRequest::FetchGifs(_)
         | FileRequest::SendGif(_)
@@ -57,11 +67,9 @@ async fn begin_upload(
     lifecycle::expire(context).await?;
     let viewer = crate::chat::viewer_of(context, caller).await?;
     let (session, now) = (caller.session(), context.clock.now());
-    // T80 makes the maximum size adjustable (F259).
-    let limits = FileLimits::default();
     let upload_id = context
         .database
-        .call(move |db| store::begin(db, (session, viewer), request, limits, now))
+        .call(move |db| store::begin(db, (session, viewer), request, now))
         .await
         .map_err(internal)?
         .map_err(ErrorCode::from)?;

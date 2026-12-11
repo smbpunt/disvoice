@@ -138,3 +138,76 @@ fn revision_is_stable_and_follows_content() {
     assert_eq!(revision.to_hex().len(), 64);
     assert_eq!(revision.to_string(), revision.to_hex());
 }
+
+/// F258, F259: retention and storage limits are read, defaulted and
+/// rendered back; a size set in bytes stays exact.
+#[test]
+fn storage_and_retention_round_trip() {
+    use disvoice_protocol::Retention;
+    let text = format!(
+        "{}\n[storage]\nmax_file_mb = 1.25\nmember_quota_mb = 3\n",
+        edited(
+            "files = \"everyone\"",
+            "keep_files = 30\nkeep_messages = 365\nfiles = \"everyone\""
+        )
+    );
+    let document = doc(&text);
+    let welcome = &document.channels()[0].settings;
+    assert_eq!(
+        (welcome.keep_files, welcome.keep_messages),
+        (Retention::Days30, Retention::Days365)
+    );
+    let general = &document.categories()[0].channels[0].settings;
+    assert_eq!(general.keep_messages, Retention::Forever);
+    let storage = document.settings().storage;
+    assert_eq!(storage.max_file_bytes.get(), 1_310_720);
+    assert_eq!(
+        storage.member_quota_bytes.map(|q| q.get()),
+        Some(3 * 1024 * 1024)
+    );
+    assert_eq!(storage.total_quota_bytes, None);
+    let rendered = render(&document);
+    assert_eq!(doc(&rendered), document, "{rendered}");
+    assert_fully_commented(&rendered);
+    assert_eq!(
+        doc(FIXTURE).settings().storage,
+        crate::files::default_limits()
+    );
+    for refused in ["keep_files = 8", "keep_files = \"30\""] {
+        let bad = edited(
+            "files = \"everyone\"",
+            &format!("{refused}\nfiles = \"everyone\""),
+        );
+        assert!(super::super::parse::parse(&bad).is_err(), "{refused}");
+    }
+    for refused in [
+        "max_file_mb = 0.5",
+        "max_file_mb = 2000",
+        "total_quota_mb = 0",
+        "max_file_mb = 1.0000001",
+    ] {
+        let bad = format!("{FIXTURE}\n[storage]\n{refused}\n");
+        assert!(super::super::parse::parse(&bad).is_err(), "{refused}");
+    }
+}
+
+/// F259: the database holds 2^63 - 1 bytes, 8796093022207 Mio at most; one
+/// more is refused with the field.
+#[test]
+fn a_quota_beyond_the_database_is_refused() {
+    // The database holds 2^63 - 1 bytes: 8796093022207 Mio at most.
+    let most = doc(&format!(
+        "{FIXTURE}\n[storage]\ntotal_quota_mb = 8796093022207\n"
+    ));
+    let quota = most.settings().storage.total_quota_bytes.map(|q| q.get());
+    assert_eq!(quota, Some(8_796_093_022_207 * 1024 * 1024));
+    let above = format!("{FIXTURE}\n[storage]\ntotal_quota_mb = 8796093022208\n");
+    let error = super::super::parse::parse(&above).unwrap_err();
+    let expected = super::super::parse::Problem::InvalidValue {
+        field: "total_quota_mb",
+        reason: "8796093022207 Mio au plus".to_owned(),
+    };
+    assert_eq!(error.problem, expected);
+    let above = format!("{FIXTURE}\n[storage]\nmember_quota_mb = 8796093022208\n");
+    assert!(super::super::parse::parse(&above).is_err());
+}

@@ -1,12 +1,13 @@
 //! Admin keys, bans and settings modified by admins.
 
 use disvoice_protocol::{
-    BanExpiry, Bitrate, PublicKey, ServerMute, ServerName, Timestamp, UserId, VideoBitrate,
+    BanExpiry, Bitrate, PublicKey, QuotaBytes, ServerMute, ServerName, StorageLimits, Timestamp,
+    UserId, VideoBitrate,
 };
 use rusqlite::params;
 
 use super::users::{expiry_from_sql, key_from_sql};
-use super::{SqliteStore, id_from_sql, id_to_sql};
+use super::{SqliteStore, decode, id_from_sql, id_to_sql};
 use crate::administration::{LimitsWriter, SettingsWriter};
 use crate::auth::login::UserRecord;
 use crate::auth::password::PasswordDigest;
@@ -169,6 +170,21 @@ impl LimitsWriter for SqliteStore {
         self.connection.execute(
             "UPDATE settings SET share_max_bitrate_kbps = ?1 WHERE id = 1",
             [bitrate.kbps()],
+        )?;
+        Ok(())
+    }
+
+    fn set_storage_limits(&mut self, limits: StorageLimits) -> Result<(), StoreError> {
+        let bytes = |value: u64| decode(i64::try_from(value));
+        let quota = |value: Option<QuotaBytes>| value.map(|q| bytes(q.get())).transpose();
+        self.connection.execute(
+            "UPDATE settings SET max_file_bytes = ?1, total_quota_bytes = ?2,
+             member_quota_bytes = ?3 WHERE id = 1",
+            params![
+                bytes(limits.max_file_bytes.get())?,
+                quota(limits.total_quota_bytes)?,
+                quota(limits.member_quota_bytes)?
+            ],
         )?;
         Ok(())
     }

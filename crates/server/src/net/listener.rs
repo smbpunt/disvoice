@@ -11,6 +11,7 @@ use tokio::sync::{mpsc, oneshot};
 use super::session;
 use super::{AttemptEvent, Context};
 use crate::auth::limiter::AttemptLimiter;
+use crate::cleanup::RetentionTask;
 
 /// Pause after an accept error (e.g. too many open files).
 const ACCEPT_BACKOFF: Duration = Duration::from_millis(100);
@@ -18,16 +19,19 @@ const ACCEPT_BACKOFF: Duration = Duration::from_millis(100);
 /// sweeps them too.
 const EXPIRY_PERIOD: Duration = Duration::from_secs(60);
 
-/// Accepts connections until the shutdown signal.
+/// Accepts connections until the shutdown signal; runs the sweeps and the
+/// retention task meanwhile (F258), stopped before the registry.
 pub(crate) async fn run(
     listener: TcpListener,
     context: Arc<Context>,
     mut limiter: AttemptLimiter,
     mut attempts: mpsc::Receiver<AttemptEvent>,
+    retention: RetentionTask,
     mut shutdown: oneshot::Receiver<()>,
 ) {
     let start = tokio::time::Instant::now() + EXPIRY_PERIOD;
     let mut expiry = tokio::time::interval_at(start, EXPIRY_PERIOD);
+    let retention = retention.spawn(Arc::clone(&context));
     loop {
         tokio::select! {
             // Attempts go before new connections: a
@@ -35,14 +39,7 @@ pub(crate) async fn run(
             biased;
             _ = &mut shutdown => break,
             Some(event) = attempts.recv() => record_attempt(&mut limiter, event, &context),
-            _ = expiry.tick() => {
-                let context = Arc::clone(&context);
-                tokio::spawn(async move {
-                    if let Err(error) = crate::files::expire(&context).await {
-                        tracing::warn!("abandoned uploads not erased: {error:?}");
-                    }
-                });
-            }
+            _ = expiry.tick() => spawn_expiry(&context),
             accepted = listener.accept() => match accepted {
                 Ok((tcp, address)) => {
                     let ip = address.ip();
@@ -64,9 +61,21 @@ pub(crate) async fn run(
             },
         }
     }
+    // The pass under way ends before the registry stops.
+    retention.stop().await;
     if context.hub.shutdown().await.is_err() {
         tracing::warn!("registry already stopped");
     }
+}
+
+/// Erases the abandoned uploads, in the background.
+fn spawn_expiry(context: &Arc<Context>) {
+    let context = Arc::clone(context);
+    tokio::spawn(async move {
+        if let Err(error) = crate::files::expire(&context).await {
+            tracing::warn!("abandoned uploads not erased: {error:?}");
+        }
+    });
 }
 
 fn record_attempt(limiter: &mut AttemptLimiter, event: AttemptEvent, context: &Context) {

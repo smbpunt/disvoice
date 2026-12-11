@@ -69,6 +69,7 @@ impl<'a> LayoutChanges<'a> {
             | Change::SetMaxUsers { .. }
             | Change::SetDefaultBitrate { .. }
             | Change::SetShareMaxBitrate { .. }
+            | Change::SetStorageLimits { .. }
             | Change::SetNetwork(_)
             | Change::AddAdmin(_)
             | Change::RemoveAdmin(_)

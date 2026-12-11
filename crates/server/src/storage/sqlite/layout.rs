@@ -112,8 +112,31 @@ fn share_from_sql(text: &str) -> Result<SharePolicy, StoreError> {
     }
 }
 
+/// Retention as written in the columns `keep_files` and `keep_messages`.
+pub(super) fn retention_to_sql(retention: Retention) -> &'static str {
+    match retention {
+        Retention::Forever => "forever",
+        Retention::Days7 => "days_7",
+        Retention::Days30 => "days_30",
+        Retention::Days90 => "days_90",
+        Retention::Days365 => "days_365",
+    }
+}
+
+fn retention_from_sql(text: &str) -> Result<Retention, StoreError> {
+    match text {
+        "forever" => Ok(Retention::Forever),
+        "days_7" => Ok(Retention::Days7),
+        "days_30" => Ok(Retention::Days30),
+        "days_90" => Ok(Retention::Days90),
+        "days_365" => Ok(Retention::Days365),
+        other => Err(StoreError::Corrupt(format!("unknown retention: {other}"))),
+    }
+}
+
 /// Row read from `channels`: identifier, category, name, type, bitrate,
-/// position, history, access, sharing right, formatting.
+/// position, history, access, sharing right, formatting, files, then the
+/// retention of the files and of the messages.
 type ChannelRow = (
     i64,
     Option<i64>,
@@ -126,11 +149,14 @@ type ChannelRow = (
     String,
     String,
     String,
+    (String, String),
 );
 
 fn channel_from_row(row: ChannelRow) -> Result<ChannelInfo, StoreError> {
-    let (id, category, name, kind, bitrate, position, history, audience, share, formatting, files) =
-        row;
+    let (id, category, name, kind, bitrate, position, history, audience, share, formatting, files) = (
+        row.0, row.1, row.2, row.3, row.4, row.5, row.6, row.7, row.8, row.9, row.10,
+    );
+    let (keep_files, keep_messages) = row.11;
     Ok(ChannelInfo {
         id: id_from_sql(id)?,
         category_id: category.map(id_from_sql).transpose()?,
@@ -141,8 +167,8 @@ fn channel_from_row(row: ChannelRow) -> Result<ChannelInfo, StoreError> {
         audience: audience_from_sql(&audience)?,
         formatting: formatting_from_sql(&formatting)?,
         files: files_from_sql(&files)?,
-        keep_files: Retention::default(),
-        keep_messages: Retention::default(),
+        keep_files: retention_from_sql(&keep_files)?,
+        keep_messages: retention_from_sql(&keep_messages)?,
     })
 }
 
@@ -212,7 +238,8 @@ impl SqliteStore {
     fn channels(&self) -> Result<Vec<ChannelInfo>, StoreError> {
         let mut statement = self.connection.prepare(
             "SELECT c.id, c.category_id, c.name, c.kind, c.bitrate_kbps, c.position,
-                    c.history, c.audience, c.share, c.formatting, c.files
+                    c.history, c.audience, c.share, c.formatting, c.files, c.keep_files,
+                    c.keep_messages
              FROM channels c LEFT JOIN categories k ON k.id = c.category_id
              ORDER BY k.position IS NOT NULL, k.position, k.id, c.position, c.id",
         )?;
@@ -229,6 +256,7 @@ impl SqliteStore {
                 row.get(8)?,
                 row.get(9)?,
                 row.get(10)?,
+                (row.get(11)?, row.get(12)?),
             ))
         })?;
         rows.map(|row| channel_from_row(row?)).collect()

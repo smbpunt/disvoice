@@ -5,7 +5,7 @@ use std::ops::Range;
 
 use disvoice_protocol::{
     Bitrate, ChannelAudience, ChannelFormatting, ChannelKind, ChannelType, FilePolicy, HistoryMode,
-    PublicKey, ServerName, SharePolicy, VideoBitrate,
+    PublicKey, Retention, ServerName, SharePolicy, StorageLimits, VideoBitrate,
 };
 use toml_edit::{Document, Table};
 
@@ -21,6 +21,7 @@ mod fields;
 mod legacy;
 mod locate;
 
+pub(crate) use fields::MIB;
 pub(crate) use legacy::{LegacyFile, legacy};
 pub(crate) use locate::{Element, locate};
 
@@ -181,6 +182,7 @@ fn document_parts(root: &Fields) -> Result<DocumentParts, ParseError> {
         share_max_bitrate: root
             .optional(word::SHARE_MAX_BITRATE, convert::<VideoBitrate>)?
             .unwrap_or_default(),
+        storage: storage(root)?,
     };
     let default_bitrate = settings.default_bitrate;
     let admins = root
@@ -216,6 +218,23 @@ fn network(fields: &Fields) -> Result<NetworkConfig, ParseError> {
         websocket_port: fields.required(word::WEBSOCKET_PORT, convert)?,
         audio_port: fields.required(word::AUDIO_PORT, convert)?,
         public_audio_address: fields.optional(word::PUBLIC_AUDIO_ADDRESS, convert)?,
+    })
+}
+
+/// `[storage]` section, optional: 10 MiB per file and no quota when absent
+/// (F259).
+fn storage(root: &Fields) -> Result<StorageLimits, ParseError> {
+    let defaults = crate::files::default_limits();
+    let Some(table) = root.optional_table(word::STORAGE)? else {
+        return Ok(defaults);
+    };
+    let fields = Fields::new(root.text(), table, word::STORAGE_KEYS)?;
+    Ok(StorageLimits {
+        max_file_bytes: fields
+            .optional(word::MAX_FILE_MB, convert)?
+            .unwrap_or(defaults.max_file_bytes),
+        total_quota_bytes: fields.optional(word::TOTAL_QUOTA_MB, convert)?,
+        member_quota_bytes: fields.optional(word::MEMBER_QUOTA_MB, convert)?,
     })
 }
 
@@ -256,6 +275,8 @@ fn channel(fields: &Fields, default_bitrate: Bitrate) -> Result<ChannelEntry, Pa
     let audience = fields.optional(word::AUDIENCE, convert::<ChannelAudience>)?;
     let formatting = fields.optional(word::FORMATTING, convert::<ChannelFormatting>)?;
     let files = fields.optional(word::FILES, convert::<FilePolicy>)?;
+    let keep_files = fields.optional(word::KEEP_FILES, convert::<Retention>)?;
+    let keep_messages = fields.optional(word::KEEP_MESSAGES, convert::<Retention>)?;
     Ok(ChannelEntry {
         id: fields.optional(word::ID, convert)?,
         name: fields.required(word::NAME, convert)?,
@@ -265,6 +286,8 @@ fn channel(fields: &Fields, default_bitrate: Bitrate) -> Result<ChannelEntry, Pa
             audience: audience.unwrap_or_default(),
             formatting: formatting.unwrap_or_default(),
             files: files.unwrap_or_default(),
+            keep_files: keep_files.unwrap_or_default(),
+            keep_messages: keep_messages.unwrap_or_default(),
         },
     })
 }

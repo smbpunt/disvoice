@@ -89,6 +89,8 @@ fn create_channel<S: Setup>(
         audience,
         formatting: disvoice_protocol::ChannelFormatting::Enabled,
         files: disvoice_protocol::FilePolicy::default(),
+        keep_files: disvoice_protocol::Retention::default(),
+        keep_messages: disvoice_protocol::Retention::default(),
     };
     store.insert_channel(&draft).unwrap()
 }

@@ -3,15 +3,16 @@
 //! may do what is decided by `rights`.
 
 use disvoice_protocol::{
-    BeginUpload, ChannelId, ErrorCode, FileId, FileLimits, FilePolicy, MessageId, Timestamp,
-    UPLOAD_TTL_SECS, UploadId, UploadSpec, UploadTarget,
+    BeginUpload, ChannelId, ErrorCode, FileId, FilePolicy, MessageId, Timestamp, UPLOAD_TTL_SECS,
+    UploadId, UploadSpec, UploadTarget, UserId,
 };
 
 use super::blob::BlobHash;
-use super::quota::{self, LimitRefusal};
+use super::quota::{self, Asked, LimitRefusal, Usage};
 use crate::chat::ChannelLookup;
 use crate::provisioning::Atomic;
 use crate::rights::{self, Denied, SessionKey, Viewer};
+use crate::server_info::SettingsStore;
 use crate::storage::StoreError;
 
 /// Part of an upload or of a file: the file itself, or the thumbnail of an
@@ -123,6 +124,18 @@ pub(crate) trait UploadWriter {
     fn remove_uploads(&mut self, which: UploadFilter) -> Result<Vec<UploadId>, StoreError>;
 }
 
+/// Bytes counted against the quotas (F259).
+pub(crate) trait UsageReader {
+    /// Bytes of the contents on the disk (files, thumbnails).
+    fn stored_bytes(&self) -> Result<u64, StoreError>;
+    /// Bytes on the disk, plus the parts still to receive of the pending
+    /// uploads.
+    fn server_usage(&self) -> Result<u64, StoreError>;
+    /// Size of the files of the messages of `user`, plus the files of their
+    /// pending uploads, all sessions included.
+    fn member_usage(&self, user: UserId) -> Result<u64, StoreError>;
+}
+
 /// Contents known to the database.
 pub(crate) trait BlobIndex {
     /// Removes the contents that nothing references any more and returns
@@ -185,18 +198,25 @@ impl From<BeginError> for ErrorCode {
     }
 }
 
-/// `begin_upload` (F233): in one transaction, checks in this order the
+/// `begin_upload` (F233, F259): in one transaction, checks in this order the
 /// right to send files in the channel, the size, the number of uploads of
-/// the session, then reserves the upload.
+/// the session and the quotas, then reserves the upload. The pending uploads
+/// count in the quotas: two uploads asked at once never both pass under a
+/// quota that accepts only one.
 pub(crate) fn begin<S>(
     store: &mut S,
     (owner, viewer): (SessionKey, Viewer),
     request: BeginUpload,
-    limits: FileLimits,
     now: Timestamp,
 ) -> Result<UploadId, BeginError>
 where
-    S: ChannelLookup + FileReader + UploadReader + UploadWriter + Atomic,
+    S: ChannelLookup
+        + FileReader
+        + UploadReader
+        + UploadWriter
+        + UsageReader
+        + SettingsStore
+        + Atomic,
 {
     let channel = match request.target {
         UploadTarget::Channel { channel_id } => channel_id,
@@ -206,8 +226,18 @@ where
         let policy = store.channel_policy(channel)?.ok_or(BeginError::NotFound)?;
         let files = store.file_policy(channel)?.ok_or(BeginError::NotFound)?;
         rights::authorize_files(viewer, channel, policy, files)?;
-        let pending = store.pending_count(owner)?;
-        quota::check(request.file.size, pending, limits).map_err(BeginError::Limit)?;
+        let limits = store.server_settings()?.limits;
+        let asked = Asked {
+            size: request.file.size,
+            thumbnail: request.file.content.thumbnail_size().map_or(0, |t| t.get()),
+            pending: store.pending_count(owner)?,
+            member_bound: rights::bound_by_member_quota(viewer.role),
+        };
+        let usage = Usage {
+            server: store.server_usage()?,
+            member: store.member_usage(owner.user)?,
+        };
+        quota::check(asked, limits, usage).map_err(BeginError::Limit)?;
         let lifetime = i64::try_from(UPLOAD_TTL_SECS * 1000).unwrap_or(i64::MAX);
         let draft = UploadDraft {
             owner,

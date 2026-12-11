@@ -6,6 +6,7 @@ mod layout;
 mod moderation;
 mod provisioning;
 mod reactions;
+mod storage;
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -203,6 +204,7 @@ impl BootstrapStore for MemoryStore {
             max_users: MaxUsers::DEFAULT,
             default_bitrate: Bitrate::DEFAULT,
             share_max_bitrate: VideoBitrate::DEFAULT,
+            limits: crate::files::default_limits(),
         });
         self.admin_token = Some(settings.admin_token);
         self.push_channels(None, &layout.channels)?;

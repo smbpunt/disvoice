@@ -43,6 +43,8 @@ fn large_state_drops_comments<S: Store>(mut store: S) {
             audience: ChannelAudience::Everyone,
             formatting: disvoice_protocol::ChannelFormatting::Enabled,
             files: disvoice_protocol::FilePolicy::default(),
+            keep_files: disvoice_protocol::Retention::default(),
+            keep_messages: disvoice_protocol::Retention::default(),
         };
         store.insert_channel(&draft).unwrap();
     }
@@ -80,7 +82,7 @@ fn plan_changes_nothing<S: Store>(store: S) {
         "[[categories.channels]]\nid = 3\nname = \"discussion\"\ntype = \"text\"\n",
         "",
     );
-    let planned = plan_text(&store, &network(), &text, before).unwrap();
+    let planned = plan_text(&store, &network(), &text, before, Timestamp(0)).unwrap();
     assert_eq!(WireRevision::from(planned.revision), before);
     assert_eq!(planned.changes.len(), 1);
     assert_eq!(planned.changes[0].action, ChangeAction::Delete);

@@ -2,8 +2,8 @@
 
 use disvoice_protocol::{
     Bitrate, CategoryInfo, ChannelInfo, ChannelKind, FileLimits, GifLibraryState, OnlineUser,
-    ServerName, ServerSnapshot, ShareInfo, SharePolicy, StorageAlert, UnreadCount, VideoBitrate,
-    VoiceState,
+    ServerName, ServerSnapshot, ShareInfo, SharePolicy, StorageAlert, StorageLimits, UnreadCount,
+    VideoBitrate, VoiceState,
 };
 
 use crate::auth::password::{self, PasswordDigest};
@@ -24,6 +24,8 @@ pub(crate) struct ServerSettings {
     pub(crate) default_bitrate: Bitrate,
     /// Bitrate ceiling of a screen share (F125).
     pub(crate) share_max_bitrate: VideoBitrate,
+    /// Maximum size of a file and quotas (F259).
+    pub(crate) limits: StorageLimits,
 }
 
 /// Categories and channels, sorted for display.
@@ -62,6 +64,8 @@ pub(crate) struct ServerView {
     pub(crate) shares: Vec<ShareInfo>,
     /// Unread counts of the session, all channels combined.
     pub(crate) unread: Vec<UnreadCount>,
+    /// Current storage alert, before filtering by role (F260).
+    pub(crate) alert: StorageAlert,
 }
 
 /// State sent in `welcome` and `view_refreshed`: only the channels that
@@ -102,9 +106,11 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
         unread,
         shares,
         share_max_bitrate: view.settings.share_max_bitrate,
-        file_limits: FileLimits::default(),
+        file_limits: FileLimits {
+            max_file_bytes: view.settings.limits.max_file_bytes,
+        },
         gif_library: GifLibraryState::default(),
-        storage_alert: StorageAlert::None,
+        storage_alert: rights::storage_alert_for(viewer.role, view.alert),
     }
 }
 
@@ -147,6 +153,7 @@ mod tests {
                 max_users: MaxUsers::DEFAULT,
                 default_bitrate: Bitrate::DEFAULT,
                 share_max_bitrate: VideoBitrate::DEFAULT,
+                limits: crate::files::default_limits(),
             },
             layout: Layout {
                 categories: Vec::new(),
@@ -181,6 +188,7 @@ mod tests {
                     replies: 0,
                 })
                 .to_vec(),
+            alert: StorageAlert::None,
         }
     }
 

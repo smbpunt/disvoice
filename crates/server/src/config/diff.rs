@@ -7,7 +7,7 @@
 
 use disvoice_protocol::{
     Bitrate, CategoryId, CategoryName, ChannelId, ChannelName, Position, PublicKey, ServerName,
-    VideoBitrate,
+    StorageLimits, VideoBitrate,
 };
 
 use super::document::{BanEntry, ChannelEntry, ChannelSettings, ConfigDocument, ServerSettings};
@@ -39,6 +39,11 @@ pub(crate) enum Change {
     SetShareMaxBitrate {
         from: VideoBitrate,
         to: VideoBitrate,
+    },
+    /// New maximum size of a file and quotas (F259).
+    SetStorageLimits {
+        from: StorageLimits,
+        to: StorageLimits,
     },
     /// Network modified, applied at restart only (F79).
     SetNetwork(NetworkConfig),
@@ -90,8 +95,9 @@ pub(crate) enum Change {
         parent: Parent,
         position: Position,
     },
-    /// Type, bitrate, sharing right, history or access of a modified
-    /// channel.
+    /// Type, bitrate, sharing right, history, access, formatting, files or
+    /// retention of a modified channel. A shortened retention that removes
+    /// something right away is a deletion for the plan (F258).
     UpdateChannel {
         id: ChannelId,
         name: ChannelName,
@@ -111,6 +117,7 @@ impl Change {
             | Change::SetMaxUsers { .. }
             | Change::SetDefaultBitrate { .. }
             | Change::SetShareMaxBitrate { .. }
+            | Change::SetStorageLimits { .. }
             | Change::SetNetwork(_)
             | Change::AddAdmin(_)
             | Change::RemoveAdmin(_)
@@ -165,6 +172,12 @@ fn settings(before: &ServerSettings, after: &ServerSettings) -> Vec<Change> {
         changes.push(Change::SetShareMaxBitrate {
             from: before.share_max_bitrate,
             to: after.share_max_bitrate,
+        });
+    }
+    if before.storage != after.storage {
+        changes.push(Change::SetStorageLimits {
+            from: before.storage,
+            to: after.storage,
         });
     }
     changes

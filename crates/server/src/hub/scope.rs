@@ -34,6 +34,11 @@ pub(crate) enum Scope {
         /// Message concerned.
         id: MessageId,
     },
+    /// The sessions that read the chat of this channel, whatever their
+    /// history floor (`history_reset`).
+    Chat(ChannelId),
+    /// The sessions that see the storage: admins (`storage_alert`).
+    Storage,
 }
 
 /// Number of a layout, increasing in the order of the writes in the database.
@@ -108,6 +113,11 @@ impl Policies {
                 .channels
                 .get(&channel)
                 .is_some_and(|policy| rights::can_read_message(viewer, *policy, id)),
+            Scope::Chat(channel) => self
+                .channels
+                .get(&channel)
+                .is_some_and(|policy| rights::can_read_chat(viewer, *policy)),
+            Scope::Storage => rights::sees_storage(viewer.role),
         }
     }
 
@@ -186,6 +196,13 @@ mod tests {
         };
         assert!(policies.admits(other(), guest, Scope::Channel(reserved)));
         assert!(!policies.admits(other(), guest, message(reserved, 9)));
+        // Chat of a channel, whatever the floor; storage: admins only.
+        assert!(policies.admits(other(), member, Scope::Chat(public)));
+        assert!(!policies.admits(other(), member, Scope::Chat(reserved)));
+        assert!(!policies.admits(other(), guest, Scope::Chat(reserved)));
+        assert!(policies.admits(other(), admin, Scope::Chat(reserved)));
+        assert!(!policies.admits(other(), member, Scope::Storage));
+        assert!(policies.admits(other(), admin, Scope::Storage));
     }
 
     #[test]

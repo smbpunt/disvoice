@@ -2,7 +2,8 @@
 //! for parsing, rendering and patching.
 
 use disvoice_protocol::{
-    ChannelAudience, ChannelFormatting, ChannelType, FilePolicy, HistoryMode, SharePolicy,
+    ChannelAudience, ChannelFormatting, ChannelType, FilePolicy, HistoryMode, Retention,
+    SharePolicy,
 };
 
 pub(crate) const CONFIG_VERSION: &str = "config_version";
@@ -16,6 +17,11 @@ pub(crate) const NETWORK: &str = "network";
 pub(crate) const BANS: &str = "bans";
 pub(crate) const CHANNELS: &str = "channels";
 pub(crate) const CATEGORIES: &str = "categories";
+pub(crate) const STORAGE: &str = "storage";
+
+pub(crate) const MAX_FILE_MB: &str = "max_file_mb";
+pub(crate) const TOTAL_QUOTA_MB: &str = "total_quota_mb";
+pub(crate) const MEMBER_QUOTA_MB: &str = "member_quota_mb";
 
 pub(crate) const BIND_ADDRESS: &str = "bind_address";
 pub(crate) const WEBSOCKET_PORT: &str = "websocket_port";
@@ -33,6 +39,10 @@ pub(crate) const AUDIENCE: &str = "audience";
 pub(crate) const SHARE: &str = "share";
 pub(crate) const FORMATTING: &str = "formatting";
 pub(crate) const FILES: &str = "files";
+pub(crate) const KEEP_FILES: &str = "keep_files";
+pub(crate) const KEEP_MESSAGES: &str = "keep_messages";
+/// Retention without limit; the others are a number of days.
+pub(crate) const FOREVER: &str = "forever";
 
 /// Fields allowed at the root (`password` is handled separately).
 pub(crate) const ROOT_KEYS: &[&str] = &[
@@ -43,6 +53,7 @@ pub(crate) const ROOT_KEYS: &[&str] = &[
     SHARE_MAX_BITRATE,
     ADMINS,
     NETWORK,
+    STORAGE,
     BANS,
     CHANNELS,
     CATEGORIES,
@@ -54,11 +65,23 @@ pub(crate) const NETWORK_KEYS: &[&str] = &[
     AUDIO_PORT,
     PUBLIC_AUDIO_ADDRESS,
 ];
+/// Fields allowed in `[storage]` (`gif_library` arrives with T82).
+pub(crate) const STORAGE_KEYS: &[&str] = &[MAX_FILE_MB, TOTAL_QUOTA_MB, MEMBER_QUOTA_MB];
 /// Fields allowed in a `[[bans]]` block.
 pub(crate) const BAN_KEYS: &[&str] = &[PUBLIC_KEY, EXPIRES];
 /// Fields allowed in a channel block.
 pub(crate) const CHANNEL_KEYS: &[&str] = &[
-    ID, NAME, TYPE, BITRATE, HISTORY, AUDIENCE, SHARE, FORMATTING, FILES,
+    ID,
+    NAME,
+    TYPE,
+    BITRATE,
+    HISTORY,
+    AUDIENCE,
+    SHARE,
+    FORMATTING,
+    FILES,
+    KEEP_FILES,
+    KEEP_MESSAGES,
 ];
 /// Fields allowed in a `[[categories]]` block.
 pub(crate) const CATEGORY_KEYS: &[&str] = &[ID, NAME, CHANNELS];
@@ -169,6 +192,20 @@ pub(crate) fn files_from(word: &str) -> Option<FilePolicy> {
         files_word,
         word,
     )
+}
+
+pub(crate) use crate::cleanup::retention_days;
+
+/// Retention of a number of days written in the file.
+pub(crate) fn retention_from_days(days: i64) -> Option<Retention> {
+    [
+        Retention::Days7,
+        Retention::Days30,
+        Retention::Days90,
+        Retention::Days365,
+    ]
+    .into_iter()
+    .find(|retention| retention_days(*retention) == Some(days))
 }
 
 /// Value whose word is `word`, among all the values of the type.

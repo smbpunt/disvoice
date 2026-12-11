@@ -3,22 +3,23 @@
 
 use std::collections::HashMap;
 
-use disvoice_protocol::{ChannelId, ChannelInfo};
+use disvoice_protocol::{ChannelId, ChannelInfo, CleanupCount, CleanupTarget, Timestamp};
 
+use crate::cleanup::CleanupReader;
 use crate::config::{
     BanEntry, CategoryEntry, ChannelEntry, ChannelSettings, ConfigDocument, DocumentParts,
-    MessageCounts, NetworkConfig, ServerSettings,
+    MessageCounts, NetworkConfig, ServerSettings, all_channels,
 };
 use crate::moderation::{AdminKeys, BanList};
 use crate::server_info::{Layout, LayoutStore, SettingsStore};
 use crate::storage::StoreError;
 
 /// Reading of the whole configurable state, and of the number of messages of each
-/// channel for the plan text (« supprime #général et ses 340 messages »).
-/// Admins and bans are rendered in a stable order: the revision
-/// depends on it.
+/// channel and of what a retention removes, for the plan text (« supprime
+/// #général et ses 340 messages »). Admins and bans are rendered in a
+/// stable order: the revision depends on it.
 pub(crate) trait ConfigStateStore:
-    SettingsStore + LayoutStore + AdminKeys + BanList
+    SettingsStore + LayoutStore + AdminKeys + BanList + CleanupReader
 {
     /// Number of messages of each channel that has at least one.
     fn message_counts(&self) -> Result<Vec<(ChannelId, u64)>, StoreError>;
@@ -46,6 +47,7 @@ pub(crate) fn read_state<S: ConfigStateStore>(
             max_users: stored.max_users,
             default_bitrate: stored.default_bitrate,
             share_max_bitrate: stored.share_max_bitrate,
+            storage: stored.limits,
         },
         network: network.clone(),
         admins: store.admin_keys()?,
@@ -89,24 +91,70 @@ fn channel_entry(channel: &ChannelInfo) -> ChannelEntry {
             audience: channel.audience,
             formatting: channel.formatting,
             files: channel.files,
+            keep_files: channel.keep_files,
+            keep_messages: channel.keep_messages,
         },
     }
 }
 
-/// Number of messages per channel, read once from the database.
+/// Number of messages per channel, and what each retention changed by the
+/// target removes at once, read once from the database.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct ChannelCounts(HashMap<ChannelId, u64>);
+pub(crate) struct ChannelCounts {
+    messages: HashMap<ChannelId, u64>,
+    cuts: HashMap<ChannelId, CleanupCount>,
+}
 
 impl ChannelCounts {
-    /// Database counts.
-    pub(crate) fn read<S: ConfigStateStore>(store: &S) -> Result<Self, StoreError> {
-        Ok(Self(store.message_counts()?.into_iter().collect()))
+    /// Database counts, for the plan from `current` to `target` at `now`.
+    pub(crate) fn read<S: ConfigStateStore>(
+        store: &S,
+        (current, target): (&ConfigDocument, &ConfigDocument),
+        now: Timestamp,
+    ) -> Result<Self, StoreError> {
+        let mut cuts = HashMap::new();
+        for (id, kept) in retention_changes(current, target) {
+            let (keep_files, keep_messages) = kept;
+            let retention = CleanupTarget::Retention {
+                channel_id: id,
+                keep_files,
+                keep_messages,
+            };
+            cuts.insert(id, crate::cleanup::preview(store, retention, now)?.count);
+        }
+        let messages = store.message_counts()?.into_iter().collect();
+        Ok(Self { messages, cuts })
     }
+}
+
+/// Channels whose retention `target` changes, with the new one.
+fn retention_changes(
+    current: &ConfigDocument,
+    target: &ConfigDocument,
+) -> Vec<(
+    ChannelId,
+    (disvoice_protocol::Retention, disvoice_protocol::Retention),
+)> {
+    let kept = |channel: &ChannelEntry| {
+        let settings = channel.settings;
+        (settings.keep_files, settings.keep_messages)
+    };
+    let before: HashMap<ChannelId, _> = all_channels(current.channels(), current.categories())
+        .filter_map(|channel| Some((channel.id?, kept(channel))))
+        .collect();
+    all_channels(target.channels(), target.categories())
+        .filter_map(|channel| Some((channel.id?, kept(channel))))
+        .filter(|(id, after)| before.get(id).is_some_and(|old| old != after))
+        .collect()
 }
 
 impl MessageCounts for ChannelCounts {
     fn message_count(&self, channel: ChannelId) -> u64 {
-        self.0.get(&channel).copied().unwrap_or(0)
+        self.messages.get(&channel).copied().unwrap_or(0)
+    }
+
+    fn retention_cut(&self, channel: ChannelId) -> CleanupCount {
+        self.cuts.get(&channel).copied().unwrap_or_default()
     }
 }
 
@@ -162,7 +210,10 @@ mod tests {
     #[test]
     fn unknown_channel_has_no_message() {
         let id = ChannelId::new(4).unwrap();
-        let counts = ChannelCounts(HashMap::from([(id, 3)]));
+        let counts = ChannelCounts {
+            messages: HashMap::from([(id, 3)]),
+            cuts: HashMap::new(),
+        };
         assert_eq!(counts.message_count(id), 3);
         assert_eq!(counts.message_count(ChannelId::new(5).unwrap()), 0);
     }

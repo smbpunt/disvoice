@@ -5,8 +5,8 @@
 
 use disvoice_protocol::{
     Bitrate, CategoryId, CategoryInfo, CategoryName, ChannelAudience, ChannelFormatting, ChannelId,
-    ChannelInfo, ChannelKind, ChannelName, ChannelType, ErrorCode, FilePolicy, HistoryMode,
-    Position, SharePolicy,
+    ChannelInfo, ChannelKind, ChannelName, ChannelType, FilePolicy, HistoryMode, Position,
+    Retention, SharePolicy,
 };
 
 use crate::server_info::Layout;
@@ -80,6 +80,12 @@ pub(crate) enum LayoutEdit {
         channel_id: ChannelId,
         files: FilePolicy,
     },
+    /// How long a channel keeps its files and its messages (F258).
+    SetChannelRetention {
+        channel_id: ChannelId,
+        keep_files: Retention,
+        keep_messages: Retention,
+    },
 }
 
 /// Refused change.
@@ -91,15 +97,6 @@ pub(crate) enum LayoutError {
     /// Bitrate or sharing right requested for a text channel.
     #[error("the channel is not a voice channel")]
     NotVoice,
-}
-
-impl From<LayoutError> for ErrorCode {
-    fn from(error: LayoutError) -> Self {
-        match error {
-            LayoutError::NotFound => ErrorCode::NotFound,
-            LayoutError::NotVoice => ErrorCode::InvalidState,
-        }
-    }
 }
 
 /// Write to do on the database, in order.
@@ -179,6 +176,15 @@ pub(crate) fn plan(
         LayoutEdit::SetChannelFiles { channel_id, files } => {
             update_channel(layout, channel_id, |c| ChannelInfo { files, ..c })
         }
+        LayoutEdit::SetChannelRetention {
+            channel_id,
+            keep_files,
+            keep_messages,
+        } => update_channel(layout, channel_id, |c| ChannelInfo {
+            keep_files,
+            keep_messages,
+            ..c
+        }),
     }
 }
 

@@ -34,7 +34,7 @@ where
                 });
             }
         }
-        let (plan, target) = plan_changes(store, network, changes)?;
+        let (plan, target) = plan_changes(store, network, changes, stamp.now)?;
         let effects = apply::apply(store, &plan, &target, stamp)?;
         Ok(FileApplied {
             summary: plan.text(),

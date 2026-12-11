@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use tokio::io::AsyncWriteExt;
 
 use super::blob::{BlobHash, BlobStore, BlobWriter};
+use super::quota::DiskSpace;
 
 /// Folder of the contents, in the data folder.
 const FILES_DIR: &str = "files";
@@ -48,6 +49,23 @@ impl DiskBlobs {
     }
 }
 
+/// Space of the disk that carries `path`, as `statvfs` tells it: free bytes
+/// are those available to the server, not to `root`. Blocking.
+#[cfg(unix)]
+fn disk_space(path: &Path) -> io::Result<DiskSpace> {
+    let stats = rustix::fs::statvfs(path)?;
+    Ok(DiskSpace {
+        free: stats.f_bavail.saturating_mul(stats.f_frsize),
+        total: stats.f_blocks.saturating_mul(stats.f_frsize),
+    })
+}
+
+/// Outside Unix, the space of the disk is unknown: no disk alert.
+#[cfg(not(unix))]
+fn disk_space(_path: &Path) -> io::Result<DiskSpace> {
+    Err(io::ErrorKind::Unsupported.into())
+}
+
 impl BlobStore for DiskBlobs {
     type Writer = DiskWriter;
     type Reader = tokio::fs::File;
@@ -79,6 +97,13 @@ impl BlobStore for DiskBlobs {
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
             other => other,
         }
+    }
+
+    async fn space(&self) -> io::Result<DiskSpace> {
+        let root = self.root.clone();
+        tokio::task::spawn_blocking(move || disk_space(&root))
+            .await
+            .map_err(io::Error::other)?
     }
 
     /// Any other file than a content is ignored.
@@ -250,5 +275,16 @@ mod tests {
         std::fs::write(tmp.join("3.part"), b"x").unwrap();
         DiskBlobs::prepare(data.path()).unwrap();
         assert_eq!(std::fs::read_dir(&tmp).unwrap().count(), 0);
+    }
+
+    /// F255: the disk of the data folder tells its free and total space.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn the_disk_tells_its_space() {
+        let data = tempfile::tempdir().unwrap();
+        let blobs = DiskBlobs::prepare(data.path()).unwrap();
+        let space = blobs.space().await.unwrap();
+        assert!(space.total > 0);
+        assert!(space.free <= space.total);
     }
 }

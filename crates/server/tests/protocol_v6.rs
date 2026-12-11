@@ -1,7 +1,7 @@
 //! Protocol 6 before its server tasks (T77), against a real server: a
 //! version 5 client is refused, `welcome` carries a file token and the
 //! default values of the new fields, and every new request answers
-//! `invalid_state` until T80 and T82 serve it.
+//! `invalid_state` until T82 serves it (T78 and T80 serve theirs).
 
 mod common;
 mod config_common;
@@ -11,10 +11,9 @@ mod support;
 
 use common::{Client, config, start_server};
 use disvoice_protocol::{
-    ApplyCleanup, ChannelId, CleanupAction, CleanupTarget, ClientMessage, Days, DeletionPolicy,
-    ErrorCode, FetchGifs, FileLimits, FilePolicy, FileRequest, FileToken, GifId, GifLibraryState,
-    GifName, ImportGif, PROTOCOL_VERSION, RenameGif, RequestId, Retention, SendGif, ServerMessage,
-    StorageAlert, StorageLimits, UploadId,
+    ChannelId, ClientMessage, ErrorCode, FetchGifs, FileLimits, FilePolicy, FileRequest, FileToken,
+    GifId, GifLibraryState, GifName, ImportGif, PROTOCOL_VERSION, RenameGif, RequestId, Retention,
+    SendGif, ServerMessage, StorageAlert, UploadId,
 };
 use raw_common::{Raw, Received};
 
@@ -119,45 +118,16 @@ fn gif_requests() -> Vec<FileRequest> {
     ]
 }
 
-fn storage_requests() -> Vec<FileRequest> {
-    vec![
-        FileRequest::SetChannelRetention {
-            channel_id: channel(),
-            keep_files: Retention::Days7,
-            keep_messages: Retention::Forever,
-        },
-        FileRequest::SetStorageLimits(StorageLimits {
-            max_file_bytes: FileLimits::default().max_file_bytes,
-            total_quota_bytes: None,
-            member_quota_bytes: None,
-        }),
-        FileRequest::FetchStorage,
-        FileRequest::PlanCleanup {
-            target: CleanupTarget::ChannelFiles {
-                channel_id: channel(),
-            },
-        },
-        FileRequest::ApplyCleanup(ApplyCleanup {
-            target: CleanupAction::FilesOlderThan {
-                days: Days::new(30).unwrap(),
-            },
-            deletions: DeletionPolicy::Allow,
-        }),
-    ]
-}
-
 fn new_requests() -> Vec<ClientMessage> {
-    let files = [gif_requests(), storage_requests()];
-    files
+    gif_requests()
         .into_iter()
-        .flatten()
         .map(ClientMessage::Files)
         .collect()
 }
 
-/// Until their server task (T80, T82), the requests of the storage and of
-/// the GIF library answer `invalid_state`, even to an admin; the session
-/// stays usable. Those of T78 are tested by the `files_*` tests.
+/// Until their server task (T82), the requests of the GIF library answer
+/// `invalid_state`, even to an admin; the session stays usable. Those of T78
+/// are tested by the `files_*` tests, those of T80 by the `storage_*` tests.
 #[tokio::test]
 async fn new_requests_answer_invalid_state() {
     let mut setup = config_common::setup().await;

@@ -4,17 +4,24 @@ use disvoice_protocol::{ChangeAction, ChangeSummary, ConfigChange, ValidationErr
 
 use crate::config::{Change, ConfigDocument, Plan};
 
-/// Changes of the plan as sent to the client.
+/// Changes of the plan as sent to the client; a change that loses data
+/// (shortened retention included, F258) is a `delete`.
 pub(super) fn describe(
     plan: &Plan,
     current: &ConfigDocument,
 ) -> Result<Vec<ConfigChange>, ValidationError> {
+    let lines = plan.lines().iter().zip(plan.losses());
     plan.changes()
         .iter()
-        .zip(plan.lines())
-        .map(|(change, line)| {
+        .zip(lines)
+        .map(|(change, (line, loses))| {
+            let action = if *loses {
+                ChangeAction::Delete
+            } else {
+                action_of(change, current)
+            };
             Ok(ConfigChange {
-                action: action_of(change, current),
+                action,
                 summary: ChangeSummary::new(line.as_str())?,
             })
         })
@@ -48,6 +55,7 @@ fn action_of(change: &Change, current: &ConfigDocument) -> ChangeAction {
         | Change::SetMaxUsers { .. }
         | Change::SetDefaultBitrate { .. }
         | Change::SetShareMaxBitrate { .. }
+        | Change::SetStorageLimits { .. }
         | Change::RenameCategory { .. }
         | Change::MoveCategory { .. }
         | Change::RenameChannel { .. }

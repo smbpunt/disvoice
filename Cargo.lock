@@ -2046,6 +2046,7 @@ dependencies = [
  "hyper-util",
  "rcgen",
  "rusqlite",
+ "rustix 1.1.6",
  "rustls",
  "serde_json",
  "sha2 0.11.2",
